@@ -6,7 +6,8 @@ Fabric Value Inspector, or `fvi`, is a reader, writer, and modifier of
 though the modification syntax is not particularly related.
 
 Its reference implementation is pure JavaScript (ECMAScript 2026). It also has
-an implementation in Rust.
+an implementation in Rust. It is shipped as both standalone CLI binaries for
+the `fvi` utility as well as in the form of a WebAssembly (WASM) library.
 
 ## Quick guide (examples)
 
