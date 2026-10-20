@@ -18,6 +18,9 @@ the `fvi` utility as well as in the form of a WebAssembly (WASM) library.
 Defaults to "simple indented form" with two-space indents. Also works with
 `--format=simple-indented`.
 
+Defaults to reading a single value from stdin. Value can be instead taken from
+an option as `--value=<value>`.
+
 ```
 $ fvi <<<'undefined'
 undefined
@@ -25,7 +28,7 @@ undefined
 $ fvi --format=simple-indented <<<'true'
 true
 
-$ fvi <<<'123'
+$ fvi --value='123'
 123
 
 $ fvi <<<'"blorp"'
