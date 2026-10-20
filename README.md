@@ -102,6 +102,14 @@ false
 
 ### Types
 
+`FabricValue` is a data type that encompasses:
+
+* types and syntax for everything representable in JSON.
+* a set of additional types to cover further territory available in JavaScript.
+* a general "instance" type which is meant to be a catch-all for type-tagged
+  data (which isn't mistaken for any other type).
+* TODO: eventually, other sensible basic types.
+
 * array: `[ 1, "x", null ]`
   * Square bracket-surrounded.
   * Comma-separated values.
