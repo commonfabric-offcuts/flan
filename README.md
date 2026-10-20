@@ -90,9 +90,77 @@ $ fvi 'value["x"] <<<'{ x: 10.2, y: 56.7 }'
 $ fvi 'value[1].x[2]' <<<'[null, { x: [0, 10, 20] }]'
 20
 
-$ fvi 'value.type' <<<'{: Donut@2: { filled: false, coated: true } :}'
+$ fvi 'value.tag' <<<'{: Donut@2: { filled: false, coated: true } :}'
 "Donut@2"
 
 $ fvi 'value.payload.filled' <<<'{: Donut@2: { filled: false, coated: true } :}'
 false
 ```
+
+### Types
+
+* array: `[ 1, "x", null ]`
+  * Square bracket-surrounded.
+  * Comma-separated values.
+  * Values must be specified.
+  * TODO: Sparse array support.
+
+* boolean: `true`
+  * Just `true` or `false`.
+
+* float: `3.14159`
+  * IEEE754 64-bit.
+  * `eNNN`, `e+NNN`, or `e-NNN` for exponents.
+  * `-` prefix for negative numbers.
+  * Optional `+` prefix for positive numbers.
+  * Special non-finite values: `infinity`, `+infinity`, `-infinity`, `nan`.
+  * Must include either a dot or an `e`, or be one of the special non-finite
+    values. (Otherwise it's either an integer or a syntax error.)
+  * When converted to a string:
+    * Always in minimal-required-digits form.
+    * No leading `+`.
+    * _Always_ `e+NNN` (with `+`) for positive exponents.
+
+* instance: `{: MyType@123: { x: 876 } :}`
+  * General form for type-tagged values.
+  * Unquoted type tag syntax is an identifier followed optionally by an `@` and
+    a whole number version (no leading zeros). Tag can be an arbitrary quoted
+    string if it doesn't fit the syntax.
+  * Payload can be any value.
+
+* integer: `76543`
+  * Big integer, arbitrary length.
+  * `-` prefix for negative numbers.
+  * Optional `+` prefix for positive numbers.
+
+* null: `null`
+  * Singleton type.
+
+* object: `{ key: "value", otherKey: ["other", "value"] }`
+  * "Plain object" form.
+  * On output, keys are always sorted by Unicode code point order.
+  * Unquoted key syntax allowed if the key is in identifier form _or_ in minimal
+    whole number form (no leading zeros). Numeric-looking keys are nonetheless
+    considered strings.
+  * Quoted string syntax for keys can be used to represent arbitrary string
+    keys.
+
+* string: `"I am stringy!"`
+  * Always double-quote-delimited.
+  * Allows arbitrary Unicode content.
+  * Recognizes backslash escapes: `\\` `\"` `\n` `\t` `\r`
+  * Recognizes arbitrary Unicode value escape `\u{xxxx}`, where `xxxx` is the
+    hex for any Unicode code point, _including unpaired surrogates._
+  * Recognizes `\` followed by a newline to ignore the newline.
+
+* symbol: `@MySymbol`
+  * Unquoted syntax is allowed if the symbol value is an identifier.
+  * Quoted string syntax `@"MySymbol"` can be used for arbitrary symbol values
+    (including empty `@""`).
+
+* undefined: `undefined`
+  * Singleton type.
+
+**Note:** An "identifier" is a non-empty sequence of ASCII-alphanumeric
+characters of length up to 256, which must start with an alpha (non-numeric)
+character.

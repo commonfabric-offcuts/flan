@@ -2,5 +2,5 @@
   Bloop: null
 :}
 
-value.type == "Bloop"
+value.tag == "Bloop"
 value.payload == null
