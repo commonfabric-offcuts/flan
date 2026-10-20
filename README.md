@@ -132,6 +132,9 @@ false
     * Always in minimal-required-digits form.
     * No leading `+`.
     * _Always_ `e+NNN` (with `+`) for positive exponents.
+    * Integers whose absolute value is less than 2**64 are represented as the
+      integer value followed by a dot (e.g., `1234.`). Larger integers are
+      represented using `e+` form (e.g., `1.234e+56`).
 
 * instance: `{: MyType@123: { x: 876 } :}`
   * General form for type-tagged values.
