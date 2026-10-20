@@ -1,0 +1,6 @@
+{ a: 10, b: true }
+
+value["a"] == 10
+value.a == 10
+value["b"] == true
+value.b == true

@@ -1,0 +1,7 @@
+"florp"
+
+value[0] == "f"
+value[1] == "l"
+value[2] == "o"
+value[3] == "r"
+value[4] == "p"
