@@ -84,7 +84,7 @@ $ fvi 'value[2]' <<<'["a", "b", "c", "d"]'
 $ fvi 'value.length' <<<'["a", "b", "c", "d"]'
 4
 
-$ fvi 'value.x <<<'{ x: 10.2, y: 56.7 }'
+$ fvi 'value["x"] <<<'{ x: 10.2, y: 56.7 }'
 10.2
 
 $ fvi 'value["x"] <<<'{ x: 10.2, y: 56.7 }'
@@ -96,7 +96,7 @@ $ fvi 'value[1]["x"][2]' <<<'[null, { x: [0, 10, 20] }]'
 $ fvi 'value.tag' <<<'{: Donut@2: { filled: false, coated: true } :}'
 "Donut@2"
 
-$ fvi 'value.payload.filled' <<<'{: Donut@2: { filled: false, coated: true } :}'
+$ fvi 'value.payload["filled"]' <<<'{: Donut@2: { filled: false, coated: true } :}'
 false
 ```
 
