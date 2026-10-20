@@ -142,11 +142,13 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Must include either a dot or an `e`, or be one of the special non-finite
     values. (Otherwise it's either an integer or a syntax error.)
   * When converted to a string:
-    * Always in minimal-required-digits form.
+    * Always in minimal-required-digits form, except _always_ at least one digit
+      to the right of the dot (`1.0` and not just `1.`).
     * No leading `+`.
-    * _Always_ `e+NNN` (with `+`) for positive exponents.
-    * Values in the range 10**-4 to 10**15 are represented without an `e`
-      exponent. Values outside that range _do_ get represented with an `e`
+    * _Always_ `e+NNN` (with `+`) for positive exponents, when emitting an `e`
+      form. No zero-padding of the exponent (whatever the sign).
+    * Values in the range `10**-4 < value < 10**16` are represented without an
+      `e` exponent. Values outside that range _do_ get represented with an `e`
       exponent. (This is meant to match Python.)
 
 * instance: `{: MyType@123: { x: 876 } :}`
@@ -211,7 +213,8 @@ character.
 * `.string` -- Gets the "key string" of a symbol.
 * `.tag` -- Gets the type tag of an instance.
 * `.type` -- Gets the type of any value, e.g. `integer` for an integer or
-  (notably) `instance` for an instance (and not its tag).
+  (notably) `instance` for an instance (and not its tag). The type is
+  represented as a string.
 
 #### Access errors
 
