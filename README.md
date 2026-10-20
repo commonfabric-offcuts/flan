@@ -64,6 +64,9 @@ $ fvi --format=compact <<<'[ 10, 20 ]'
 
 $ fvi --format=compact <<<'{ "a": [1, 2], "b": undefined }'
 {a:[1,2],b:undefined}
+
+$ fvi --format=compact <<<'{: Zoop: @boop :}'
+{:Zoop:@boop:}
 ```
 
 #### Access
@@ -96,6 +99,18 @@ $ fvi 'value.tag' <<<'{: Donut@2: { filled: false, coated: true } :}'
 $ fvi 'value.payload["filled"]' <<<'{: Donut@2: { filled: false, coated: true } :}'
 false
 ```
+
+### Formats
+
+"Compact single-line" form is always output as a single line, and omits all
+spaces other than those in quoted strings.
+
+"Simple indented" form represents unstructured values (and "barely structured
+values", i.e. symbols) the same as compact form. Structured values are
+represented with the opening indicator ending the line it started on, followed
+by each element starting a new line, and finally the closing indicator on its
+own line. Each layer of structure nesting increases the indentation by the
+defined indentation amount (which is fixed at two spaces, as of this writing).
 
 ### Types
 
