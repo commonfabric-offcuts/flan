@@ -139,17 +139,21 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * `-` prefix for negative numbers.
   * Optional `+` prefix for positive numbers.
   * Special non-finite values: `infinity`, `+infinity`, `-infinity`, `nan`.
+  * Negative zero (e.g. `-0.0`) is considered distinct from regular zero.
   * Must include either a dot or an `e`, or be one of the special non-finite
     values. (Otherwise it's either an integer or a syntax error.)
   * When converted to a string:
-    * Always in minimal-required-digits form, except _always_ at least one digit
-      to the right of the dot (`1.0` and not just `1.`).
     * No leading `+`.
+    * Zeros are represented as `0.0` and `-0.0`, per se.
+    * Always in minimal-required-digits form, while still abiding by the other
+      constraints as stated here.
+    * When a dot is used, there is always at least one digit to the right of the
+      dot (`1.0` and not just `1.`).
     * _Always_ `e+NNN` (with `+`) for positive exponents, when emitting an `e`
       form. No zero-padding of the exponent (whatever the sign).
-    * Values in the range `10**-4 < value < 10**16` are represented without an
-      `e` exponent. Values outside that range _do_ get represented with an `e`
-      exponent. (This is meant to match Python.)
+    * Values in the range `10**-4 <= |value| < 10**16` are represented without
+      an `e` exponent. Values outside that range _do_ get represented with an
+      `e` exponent. (This is meant to match Python.)
 
 * instance: `{: MyType@123: { x: 876 } :}`
   * General form for type-tagged values.
