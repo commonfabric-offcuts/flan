@@ -41,6 +41,14 @@ $ fvi <<<'{ a: 914, b: 226 }'
   a: 914,
   b: 226
 }
+
+$ fvi <<<'{: Donut@2: { filled: false, coated: true } :}'
+{:
+  Donut@2: {
+    coated: true,
+    filled: false
+  }
+:}
 ```
 
 #### Compact single-line form.
@@ -77,4 +85,10 @@ $ fvi 'value["x"] <<<'{ x: 10.2, y: 56.7 }'
 
 $ fvi 'value[1].x[2]' <<<'[null, { x: [0, 10, 20] }]'
 20
+
+$ fvi 'value.type' <<<'{: Donut@2: { filled: false, coated: true } :}'
+"Donut@2"
+
+$ fvi 'value.payload.filled' <<<'{: Donut@2: { filled: false, coated: true } :}'
+false
 ```

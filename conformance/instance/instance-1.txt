@@ -1,0 +1,10 @@
+{:
+  Biscuit@1: {
+    flavor: "butter",
+    flaky: true
+  }
+:}
+
+value.type == "Biscuit@1"
+value.payload == { flaky: true, flavor: "butter" }
+value.payload.flavor == "butter"

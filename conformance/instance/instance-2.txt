@@ -1,0 +1,6 @@
+{:
+  Bloop: null
+:}
+
+value.type == "Bloop"
+value.payload == null
