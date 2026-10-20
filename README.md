@@ -112,6 +112,7 @@ false
   * Comma-separated values.
   * Values must be specified.
   * `.length` can be applied to get the length.
+  * Square bracket syntax to retrieve values by index.
   * TODO: Sparse array support.
 
 * boolean: `true`
@@ -129,9 +130,9 @@ false
     * Always in minimal-required-digits form.
     * No leading `+`.
     * _Always_ `e+NNN` (with `+`) for positive exponents.
-    * Integers whose absolute value is less than 2**64 are represented as the
-      integer value followed by a dot (e.g., `1234.`). Larger integers are
-      represented using `e+` form (e.g., `1.234e+56`).
+    * Values in the range 10**-4 to 10**15 are represented without an `e`
+      exponent. Values outside that range _do_ get represented with an `e`
+      exponent. (This is meant to match Python.)
 
 * instance: `{: MyType@123: { x: 876 } :}`
   * General form for type-tagged values.
@@ -171,6 +172,7 @@ false
   * Recognizes `\` followed by a newline to ignore the newline.
   * `.length` can be applied to get the Unicode code point length (notably, not
     UTF-8 or UTF-16 length).
+  * Square bracket syntax to retrieve values by index.
 
 * symbol: `@MySymbol`
   * Unquoted syntax is allowed if the symbol value is an identifier.
@@ -187,10 +189,20 @@ character.
 
 ### Accessors
 
-* `[key]` or `[index]` -- Gets the value based on a record key or array index.
+* `[key]` or `[index]` -- Gets the value based on a record key, array index, or
+  string index.
 * `.length` -- Gets the length of a record, array, or string.
 * `.payload` -- Gets the payload of an instance.
 * `.string` -- Gets the "key string" of a symbol.
 * `.tag` -- Gets the type tag of an instance.
 * `.type` -- Gets the type of any value, e.g. `integer` for an integer or
   (notably) `instance` for an instance (and not its tag).
+
+#### Access errors
+
+The system reports an error due to:
+
+* An attempt to access a key or index that doesn't exist on a value (including
+  if the value has no keys or indices).
+* An attempt to use a `.getter` form on a value which does not support that
+  form.
