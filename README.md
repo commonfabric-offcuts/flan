@@ -81,13 +81,16 @@ $ fvi 'value' <<<'"stuff"'
 $ fvi 'value[2]' <<<'["a", "b", "c", "d"]'
 "c"
 
+$ fvi 'value.length' <<<'["a", "b", "c", "d"]'
+4
+
 $ fvi 'value.x <<<'{ x: 10.2, y: 56.7 }'
 10.2
 
 $ fvi 'value["x"] <<<'{ x: 10.2, y: 56.7 }'
 10.2
 
-$ fvi 'value[1].x[2]' <<<'[null, { x: [0, 10, 20] }]'
+$ fvi 'value[1]["x"][2]' <<<'[null, { x: [0, 10, 20] }]'
 20
 
 $ fvi 'value.tag' <<<'{: Donut@2: { filled: false, coated: true } :}'
@@ -103,6 +106,7 @@ false
   * Square bracket-surrounded.
   * Comma-separated values.
   * Values must be specified.
+  * `.length` can be applied to get the length.
   * TODO: Sparse array support.
 
 * boolean: `true`
@@ -127,6 +131,8 @@ false
     a whole number version (no leading zeros). Tag can be an arbitrary quoted
     string if it doesn't fit the syntax.
   * Payload can be any value.
+  * `.tag` to get the tag.
+  * `.payload` to get the payload.
 
 * integer: `76543`
   * Big integer, arbitrary length.
@@ -136,14 +142,17 @@ false
 * null: `null`
   * Singleton type.
 
-* object: `{ key: "value", otherKey: ["other", "value"] }`
-  * "Plain object" form.
+* record: `{ key: "value", otherKey: ["other", "value"] }`
+  * Ad-hoc record form ("plain object" in JavaScript terms).
   * On output, keys are always sorted by Unicode code point order.
   * Unquoted key syntax allowed if the key is in identifier form _or_ in minimal
     whole number form (no leading zeros). Numeric-looking keys are nonetheless
     considered strings.
   * Quoted string syntax for keys can be used to represent arbitrary string
     keys.
+  * Properties are always accessed with bracket syntax (`["key"]`) syntax, not
+    dot syntax (not `.key`).
+  * `.length` can be applied to get the length (count of properties).
 
 * string: `"I am stringy!"`
   * Always double-quote-delimited.
@@ -152,11 +161,14 @@ false
   * Recognizes arbitrary Unicode value escape `\u{xxxx}`, where `xxxx` is the
     hex for any Unicode code point, _including unpaired surrogates._
   * Recognizes `\` followed by a newline to ignore the newline.
+  * `.length` can be applied to get the Unicode code point length (notably, not
+    UTF-8 or UTF-16 length).
 
 * symbol: `@MySymbol`
   * Unquoted syntax is allowed if the symbol value is an identifier.
   * Quoted string syntax `@"MySymbol"` can be used for arbitrary symbol values
     (including empty `@""`).
+  * `.string` can be applied to get the string value.
 
 * undefined: `undefined`
   * Singleton type.
@@ -164,3 +176,13 @@ false
 **Note:** An "identifier" is a non-empty sequence of ASCII-alphanumeric
 characters of length up to 256, which must start with an alpha (non-numeric)
 character.
+
+### Accessors
+
+* `[key]` or `[index]` -- Gets the value based on a record key or array index.
+* `.length` -- Gets the length of a record, array, or string.
+* `.payload` -- Gets the payload of an instance.
+* `.string` -- Gets the "key string" of a symbol.
+* `.tag` -- Gets the type tag of an instance.
+* `.type` -- Gets the type of any value, e.g. `integer` for an integer or
+  (notably) `instance` for an instance (and not its tag).

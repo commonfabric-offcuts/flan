@@ -5,6 +5,7 @@
   }
 :}
 
+value.type == "instance"
 value.tag == "Biscuit@1"
 value.payload == { flaky: true, flavor: "butter" }
 value.payload.flavor == "butter"

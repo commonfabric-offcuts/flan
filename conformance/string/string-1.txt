@@ -1,5 +1,7 @@
 "florp"
 
+value.type == "string"
+value.length == 5
 value[0] == "f"
 value[1] == "l"
 value[2] == "o"
