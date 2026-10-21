@@ -153,9 +153,12 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * `.size` to get the count of elements, which _does not_ include sparse array
     holes.
   * Square bracket syntax to retrieve values by index.
-  * TODO: Sparse array syntactic and stringification support.
+  * Array holes are indicated by `void` instead of a value. Runs of array holes
+    can be indicated by `void * <N>` where `<N>` is a non-negative integer.
   * When converting to a string:
     * Empty array always represented as `[]` no matter the conversion format.
+    * Holes are represented as `void` for a single hole and `void * <N>` for
+      a run of two or more.
 
 * boolean: `true`
   * Just `true` or `false`.

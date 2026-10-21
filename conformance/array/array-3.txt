@@ -1,0 +1,12 @@
+[1, void, void * 2, 3, void]
+
+value.type == "array"
+value.length == 6
+value.size == 3
+value[0] == 1
+value[4] == 3
+error value[1]
+error value[2]
+error value[3]
+error value[5]
+error value[6]

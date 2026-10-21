@@ -1,0 +1,11 @@
+[undefined, void, null, [void]]
+
+value.length == 4
+value.size == 3
+value[0] == undefined
+value[0].type == "undefined"
+error value[1]
+value[2] == null
+value[3].length == 1
+value[3].size == 0
+error value[3][0]

@@ -9,3 +9,33 @@
 1]
 
 [,]
+
+[void,]
+
+[void * ]
+
+[void *]
+
+[void * -1]
+
+[void * 2.0]
+
+[void * 02]
+
+[* 2]
+
+[void 2]
+
+[void * 2 * 2]
+
+[void * void]
+
+[2 * void]
+
+void
+
+void * 2
+
+{ a: void }
+
+(: X: void :)
