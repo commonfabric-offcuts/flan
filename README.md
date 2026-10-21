@@ -262,10 +262,12 @@ character.
 * `[key]` or `[index]` -- Gets the value based on a record key, array index,
   string index, or byte array index. Non-existent keys and indices (including
   negative indices and array holes) are errors.
-* `.length` -- Gets the length of an array, string, or byte array.
+* `.length` -- Gets the length of an array, string, or byte array. `.length` is
+  generally applicable to value types that have a defined order of elements.
 * `.payload` -- Gets the payload of an instance.
 * `.size` -- Gets the size (value count) of a record, array, string, or byte
-  array.
+  array. `.size` is generally applicable to value types that have a variable
+  number of elements within them, whether or not ordered.
 * `.string` -- Gets the "key string" of a symbol.
 * `.tag` -- Gets the type tag of an instance.
 * `.type` -- Gets the type of any value, e.g. `integer` for an integer or
