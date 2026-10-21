@@ -1,0 +1,17 @@
+[0x1F, 0xab, -0x10, +0x10, 0b101, -0b101, 1_000_000, 0x_ff, 0b_1010, +7, 0x1e5, 0x1_0000_0000_0000_0000, 0x0]
+
+value.size == 13
+value[0] == 31
+value[1] == 171
+value[2] == -16
+value[3] == 16
+value[4] == 5
+value[5] == -5
+value[6] == 1000000
+value[7] == 255
+value[8] == 10
+value[9] == 7
+value[10] == 485
+value[10].type == "integer"
+value[11] == 18446744073709551616
+value[12] == 0

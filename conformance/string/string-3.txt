@@ -1,0 +1,6 @@
+"abc\
+def"
+
+value.length == 6
+value[2] == "c"
+value[3] == "d"

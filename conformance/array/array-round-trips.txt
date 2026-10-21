@@ -27,3 +27,17 @@
     ]
   ]
 ]
+
+[
+  1,
+  2.5,
+  "s",
+  @sym,
+  null,
+  undefined,
+  true,
+  false,
+  (:0x:),
+  [],
+  {}
+]

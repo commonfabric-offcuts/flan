@@ -1,0 +1,11 @@
+[@abc, @"abc", @"with space", @"a@b", @""]
+
+value.size == 5
+value[0] == @abc
+value[1] == @abc
+value[1].string == "abc"
+value[1].type == "symbol"
+value[2].string == "with space"
+value[3].string == "a@b"
+value[4].string == ""
+value[4] == @""

@@ -1,0 +1,14 @@
+"a\"b\\c\td\re\u{41}\u{1F600}\u{D800}"
+
+value.type == "string"
+value.length == 12
+value.size == 12
+value[1] == "\""
+value[3] == "\\"
+value[5] == "\t"
+value[7] == "\r"
+value[9] == "A"
+value[10] == "\u{1F600}"
+value[10].length == 1
+value[11] == "\u{D800}"
+value[11].length == 1

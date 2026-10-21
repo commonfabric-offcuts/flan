@@ -5,3 +5,11 @@
 "blorp"
 
 "x\ny"
+
+"hello world"
+
+"  padded  "
+
+"quote\"inside"
+
+"back\\slash"

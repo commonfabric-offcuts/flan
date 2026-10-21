@@ -1,0 +1,7 @@
+(: Ver@10: (: 0x 00 ff :) :)
+
+value.tag == "Ver@10"
+value.payload.type == "bytes"
+value.payload.size == 2
+value.payload[1] == 255
+value.payload == (:0x00ff:)

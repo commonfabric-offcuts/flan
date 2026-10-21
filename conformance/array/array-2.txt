@@ -1,0 +1,8 @@
+[ [1, 2], [3, [4, 5]] ]
+
+value.length == 2
+value.size == 2
+value[0].type == "array"
+value[1][1][0] == 4
+value[1][1].length == 2
+value[1][1] == [4, 5]

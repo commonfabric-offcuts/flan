@@ -1,0 +1,10 @@
+{ "a": { b: [ 1, { c: "deep" } ] }, 10: "ten", "x y": true }
+
+value.type == "record"
+value.size == 3
+value["a"]["b"][1]["c"] == "deep"
+value["a"].size == 1
+value["a"]["b"].length == 2
+value["10"] == "ten"
+value["x y"] == true
+value["a"] == { b: [1, { c: "deep" }] }

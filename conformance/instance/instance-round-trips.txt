@@ -24,3 +24,35 @@
 (:
   "J K L@7": null
 :)
+
+(:
+  Abc@0: null
+:)
+
+(:
+  Zoop: @boop
+:)
+
+(:
+  Pi: 3.14159
+:)
+
+(:
+  WithBytes: (: 0x
+    ff
+  :)
+:)
+
+(:
+  Outer: (:
+    Inner: 1
+  :)
+:)
+
+(:
+  Empties: [
+    [],
+    {},
+    (:0x:)
+  ]
+:)

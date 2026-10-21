@@ -1,0 +1,7 @@
+(: "Abc": [1, 2] :)
+
+value.type == "instance"
+value.tag == "Abc"
+value.payload.type == "array"
+value.payload.length == 2
+value.payload[1] == 2
