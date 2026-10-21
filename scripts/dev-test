@@ -1,12 +1,14 @@
 #!/bin/bash
 #
-# Runs the JavaScript unit tests from the built trees under `out/`.
+# Runs the unit tests.
 #
-#     scripts/dev-test [--build] [--node] [--browser] [--tree=<name>]
+#     scripts/dev-test [--build] [--node] [--browser] [--rust] [--tree=<name>]
 #
-# With neither `--node` nor `--browser`, runs both: Jest under Node, and the
-# bundled tests in headless Chromium via Playwright. `--build` runs
-# `scripts/dev-build` first. `--tree` selects the tree (default `fabrival-js`).
+# With none of `--node`, `--browser`, or `--rust`, runs all three: Jest under
+# Node and the bundled tests in headless Chromium (both from the built JS tree
+# under `out/`), and `cargo test` in the Rust workspace. `--build` runs
+# `scripts/dev-build` first. `--tree` selects the JS tree (default
+# `fabrival-js`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -18,6 +20,7 @@
 doBuild=0
 doNode=0
 doBrowser=0
+doRust=0
 tree='fabrival-js'
 
 for arg in "$@"; do
@@ -25,6 +28,7 @@ for arg in "$@"; do
         --build)   doBuild=1 ;;
         --node)    doNode=1 ;;
         --browser) doBrowser=1 ;;
+        --rust)    doRust=1 ;;
         --tree=*)  tree="${arg#--tree=}" ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
@@ -37,9 +41,10 @@ for arg in "$@"; do
     esac
 done
 
-if (( !doNode && !doBrowser )); then
+if (( !doNode && !doBrowser && !doRust )); then
     doNode=1
     doBrowser=1
+    doRust=1
 fi
 
 
@@ -54,7 +59,8 @@ fi
 treeDir="${outDir}/${tree}"
 testerDir="${outDir}/tester"
 
-if [[ ! -d ${treeDir} || ! -d ${testerDir}/node_modules ]]; then
+if (( doNode || doBrowser )) \
+    && [[ ! -d ${treeDir} || ! -d ${testerDir}/node_modules ]]; then
     echo 'Not built. Run `scripts/dev-build` (or pass `--build`).' 1>&2
     exit 1
 fi
@@ -82,6 +88,11 @@ if (( doBrowser )); then
         && node browser/run.js "${bundleDir}"
     ) \
     || (( errors++ ))
+fi
+
+if (( doRust )); then
+    echo '=== Rust (cargo test)'
+    cargo-in-workspace test || (( errors++ ))
 fi
 
 echo ''

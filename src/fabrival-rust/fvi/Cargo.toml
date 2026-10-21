@@ -1,0 +1,13 @@
+[package]
+name = "fvi"
+description = "Fabric Value tools: the `fvi` CLI"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "fvi"
+path = "src/main.rs"
+
+[dependencies]
+fabrival.workspace = true

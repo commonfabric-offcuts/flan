@@ -115,47 +115,61 @@ source-controlled directories of the project.
 ## Linting
 
 ```
-scripts/dev-lint
+scripts/dev-lint [--js] [--rust] [--fix]
 ```
 
-Lints the JavaScript trees under `src/` with the configuration in
+JavaScript: ESLint over the trees under `src/`, with the configuration in
 `src/eslint.config.mjs`. On first use it installs ESLint and its plugins into
-`out/lint/`; nothing lands in `src/`. `--fix` applies ESLint's automatic fixes,
-`--rebuild` reinstalls the linter, and paths (relative to `src/`) narrow the
-run. See `docs/development/coding-guidelines/javascript.md` for what the rules
-mean.
+`out/lint/`; nothing lands in `src/`. `--rebuild` reinstalls the linter, and
+paths (relative to `src/`) narrow the run.
+
+Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors.
+
+`--fix` applies ESLint's automatic fixes and runs `rustfmt`. See the coding
+guidelines under `docs/development/coding-guidelines/` for what the rules mean.
 
 ## Building
 
 ```
-scripts/dev-build [--clean]
+scripts/dev-build [--clean] [--js] [--rust]
 ```
 
-Copies `src/fabrival-js` to `out/fabrival-js` and `src/tester` to `out/tester`,
-installs each one's `npm` dependencies there (only when its `package.json` has
-changed since the last install), and makes sure Playwright's Chromium is
-present. `--clean` removes `out/` first; `scripts/dev-clean` does only that.
+JavaScript: copies `src/fabrival-js` to `out/fabrival-js` and `src/tester` to
+`out/tester`, installs each one's `npm` dependencies there (only when its
+`package.json` has changed since the last install), and makes sure Playwright's
+Chromium is present. The copies are exact, so `out/fabrival-js` is the library
+and CLI as they will ship, with nothing pointing back at `src/`.
 
-The copies are exact, so `out/fabrival-js` is the library and CLI as they will
-ship, with nothing pointing back at `src/`.
+Rust: builds the workspace in `src/fabrival-rust` natively and for
+`wasm32-wasip2`. Cargo's own output goes to `out/rust-target` (the workspace's
+`.cargo/config.toml` says so), and the deliverables are collected in
+`out/fabrival-rust/`: `fvi` (native CLI), `fvi.wasm` (the CLI for `wasmtime`),
+and `fabrival.wasm` with its extracted `fabrival.wit`. Debug builds for now.
+The one exception to "nothing outside `out/`" is `Cargo.lock` in the
+workspace, which Cargo updates when dependencies change and which is checked
+in.
+
+`--js` or `--rust` builds just that side. `--clean` removes `out/` first;
+`scripts/dev-clean` does only that.
 
 ## Testing
 
 ```
-scripts/dev-test [--build] [--node] [--browser] [--tree=<name>]
+scripts/dev-test [--build] [--node] [--browser] [--rust] [--tree=<name>]
 ```
 
-Runs the unit tests of a built tree (default `fabrival-js`) two ways, from
-`out/`:
+Runs the unit tests three ways:
 
-* Under Node, with Jest, via `out/tester/jest.config.mjs`.
+* Under Node, with Jest, via `out/tester/jest.config.mjs`, on the built JS tree
+  (default `fabrival-js`).
 * In headless Chromium, via Playwright: `out/tester/browser/build-bundle.js`
   bundles the tree's `tests/**/*.test.js` with a small Jest-compatible harness
   (see `src/tester/README.md`), and `run.js` drives the page and reports.
+* `cargo test` in the Rust workspace.
 
-`--node` or `--browser` selects one run; `--build` builds first. The same test
-files run in both places, so write them to Jest's API and stay within what the
-browser harness supports.
+`--node`, `--browser`, or `--rust` selects runs; `--build` builds first. The
+same JS test files run in Node and in the browser, so write them to Jest's API
+and stay within what the browser harness supports.
 
 ## Placeholder
 

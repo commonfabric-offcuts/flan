@@ -1,20 +1,25 @@
 #!/bin/bash
 #
-# Lints the JavaScript trees under `src/`, using `src/eslint.config.mjs`.
+# Lints the source trees.
 #
-#     scripts/dev-lint [--fix] [--rebuild] [<path> ...]
+#     scripts/dev-lint [--js] [--rust] [--fix] [--rebuild] [<path> ...]
 #
-# On first use (or with `--rebuild`), installs ESLint and its plugins into
-# `out/lint/`; per `docs/development/building.md`, nothing lands outside `out/`.
-# The config file is copied next to that install so that its imports resolve,
-# and ESLint runs with `src/` as the working directory. <path>s are relative to
-# `src/`; the default is every JS tree that exists, plus the config file itself.
-# `--fix` passes through to ESLint.
+# JavaScript: ESLint with `src/eslint.config.mjs`. On first use (or with
+# `--rebuild`), installs ESLint and its plugins into `out/lint/`; per
+# `docs/development/building.md`, nothing lands outside `out/`. The config file
+# is copied next to that install so that its imports resolve, and ESLint runs
+# with `src/` as the working directory. <path>s are relative to `src/`; the
+# default is every JS tree that exists, plus the config file itself. `--fix`
+# passes through to ESLint.
+#
+# Rust: `cargo fmt --check` and `cargo clippy` (warnings are errors) over the
+# workspace. `--fix` runs `cargo fmt` instead of checking.
+#
+# `--js` or `--rust` lints just that side; <path>s imply `--js`.
 
-scriptDir="$(cd "$(dirname "$0")" && pwd)"
-projectDir="$(cd "${scriptDir}/.." && pwd)"
-srcDir="${projectDir}/src"
-lintDir="${projectDir}/out/lint"
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+lintDir="${outDir}/lint"
 
 
 #
@@ -23,12 +28,16 @@ lintDir="${projectDir}/out/lint"
 
 doFix=0
 doRebuild=0
+doJs=0
+doRust=0
 paths=()
 
 while (( $# > 0 )); do
     case "$1" in
         --fix)     doFix=1 ;;
         --rebuild) doRebuild=1 ;;
+        --js)      doJs=1 ;;
+        --rust)    doRust=1 ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -46,6 +55,15 @@ while (( $# > 0 )); do
     esac
     shift
 done
+
+if (( ${#paths[@]} > 0 )); then
+    doJs=1
+fi
+
+if (( !doJs && !doRust )); then
+    doJs=1
+    doRust=1
+fi
 
 
 #
@@ -92,12 +110,34 @@ function install-linter {
     fi
 }
 
-install-linter || exit "$?"
-
 
 #
 # Main script
 #
+
+errors=0
+
+if (( doRust )); then
+    echo '=== Rust'
+    if (( doFix )); then
+        cargo-in-workspace fmt || (( errors++ ))
+    else
+        cargo-in-workspace fmt --check || (( errors++ ))
+    fi
+    cargo-in-workspace clippy --workspace --all-targets -- -D warnings \
+    || (( errors++ ))
+fi
+
+if (( !doJs )); then
+    if (( errors == 0 )); then
+        echo 'No linter errors! Yay!'
+        exit 0
+    fi
+    exit 1
+fi
+
+echo '=== JavaScript'
+install-linter || exit "$?"
 
 cp "${srcDir}/eslint.config.mjs" "${lintDir}/eslint.config.mjs" || exit "$?"
 
@@ -123,7 +163,10 @@ fi
 
 cd "${srcDir}" || exit "$?"
 
-if "${lintDir}/node_modules/.bin/eslint" "${eslintOpts[@]}" "${paths[@]}"; then
+"${lintDir}/node_modules/.bin/eslint" "${eslintOpts[@]}" "${paths[@]}" \
+|| (( errors++ ))
+
+if (( errors == 0 )); then
     echo 'No linter errors! Yay!'
 else
     exit 1

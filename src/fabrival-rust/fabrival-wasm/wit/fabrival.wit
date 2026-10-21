@@ -1,0 +1,24 @@
+// The WASM Component Model interface of `fabrival`. Text in, text out (see
+// BL-010): values and expressions are passed as text in the project's syntax,
+// and results come back as text in the requested format.
+
+package fabrival:fabrival@0.0.1;
+
+interface inspector {
+    /// Output format, as the `fvi` CLI's `--format` option names it.
+    enum format {
+        simple-indented,
+        compact,
+    }
+
+    /// Parses `text` as a single value and re-renders it in `format`.
+    reformat: func(text: string, format: format) -> result<string, string>;
+
+    /// Parses `text` as a single value, evaluates `expr` (e.g. `value[0]`)
+    /// against it, and renders the result in `format`.
+    evaluate: func(text: string, expr: string, format: format) -> result<string, string>;
+}
+
+world fabrival {
+    export inspector;
+}

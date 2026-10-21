@@ -1,13 +1,20 @@
 #!/bin/bash
 #
-# Builds the JavaScript trees into `out/`. See `docs/development/building.md`.
+# Builds everything into `out/`. See `docs/development/building.md`.
 #
-#     scripts/dev-build [--clean]
+#     scripts/dev-build [--clean] [--js] [--rust]
 #
-# Copies `src/fabrival-js` to `out/fabrival-js` and `src/tester` to
+# JavaScript: copies `src/fabrival-js` to `out/fabrival-js` and `src/tester` to
 # `out/tester`, installs each one's dependencies there, and makes sure the
 # Chromium build that Playwright wants is present (in Playwright's own cache,
-# outside this tree). `--clean` removes `out/` first.
+# outside this tree).
+#
+# Rust: builds the workspace in `src/fabrival-rust` (Cargo's own output goes to
+# `out/rust-target`), natively and for `wasm32-wasip2`, and collects the
+# results in `out/fabrival-rust`: `fvi` (native CLI), `fvi.wasm` (CLI for
+# `wasmtime`), and `fabrival.wasm` with its extracted `fabrival.wit`.
+#
+# `--js` or `--rust` builds just that side; `--clean` removes `out/` first.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -17,10 +24,14 @@
 #
 
 doClean=0
+doJs=0
+doRust=0
 
 for arg in "$@"; do
     case "${arg}" in
         --clean) doClean=1 ;;
+        --js)    doJs=1 ;;
+        --rust)  doRust=1 ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -37,16 +48,41 @@ done
 # Main script
 #
 
+if (( !doJs && !doRust )); then
+    doJs=1
+    doRust=1
+fi
+
 if (( doClean )); then
     rm -rf "${outDir}" || exit "$?"
 fi
 
-for tree in fabrival-js tester; do
-    sync-tree "${tree}" || exit "$?"
-    npm-install-if-needed "${outDir}/${tree}" || exit "$?"
-done
+if (( doJs )); then
+    echo '=== JavaScript'
+    for tree in fabrival-js tester; do
+        sync-tree "${tree}" || exit "$?"
+        npm-install-if-needed "${outDir}/${tree}" || exit "$?"
+    done
 
-# Idempotent and quick when the browser is already present.
-(cd "${outDir}/tester" && npx playwright install chromium) || exit "$?"
+    # Idempotent and quick when the browser is already present.
+    (cd "${outDir}/tester" && npx playwright install chromium) || exit "$?"
+fi
+
+if (( doRust )); then
+    echo '=== Rust'
+    cargo-in-workspace build || exit "$?"
+    cargo-in-workspace build --target wasm32-wasip2 -p fvi -p fabrival-wasm \
+    || exit "$?"
+
+    rustOut="${outDir}/fabrival-rust"
+    wasmBuilt="${rustTargetDir}/wasm32-wasip2/debug"
+    mkdir -p "${rustOut}" \
+    && cp "${rustTargetDir}/debug/fvi" "${rustOut}/fvi" \
+    && cp "${wasmBuilt}/fvi.wasm" "${rustOut}/fvi.wasm" \
+    && cp "${wasmBuilt}/fabrival_wasm.wasm" "${rustOut}/fabrival.wasm" \
+    && wasm-tools component wit "${rustOut}/fabrival.wasm" \
+        > "${rustOut}/fabrival.wit" \
+    || exit "$?"
+fi
 
 echo 'Build complete!'

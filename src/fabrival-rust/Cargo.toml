@@ -1,0 +1,21 @@
+# The Rust workspace: the `fabrival` library, the `fvi` CLI, and the WASM
+# Component Model build of the library. See `README.md` here and
+# `docs/development/building.md`.
+
+[workspace]
+resolver = "3"
+members = ["fabrival", "fvi", "fabrival-wasm"]
+
+# The component only builds for `wasm32-wasip2`, so a plain `cargo build` or
+# `cargo test` (for the host) leaves it out. `scripts/dev-build` builds it with
+# `--target wasm32-wasip2 -p fabrival-wasm`.
+default-members = ["fabrival", "fvi"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+fabrival = { path = "fabrival" }
+wit-bindgen = "0.63"

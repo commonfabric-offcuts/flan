@@ -1,0 +1,13 @@
+[package]
+name = "fabrival-wasm"
+description = "Fabric Value tools: the library as a WASM component"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+fabrival.workspace = true
+wit-bindgen.workspace = true

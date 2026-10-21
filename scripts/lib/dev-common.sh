@@ -29,6 +29,18 @@ function npm-install-if-needed {
     && cp "${dir}/package.json" "${stamp}"
 }
 
+# The Rust workspace, and where Cargo puts its output (see the workspace's
+# `.cargo/config.toml`).
+rustDir="${srcDir}/fabrival-rust"
+rustTargetDir="${outDir}/rust-target"
+
+# Runs `cargo` in the Rust workspace, with the project's `PATH` additions in
+# effect (so that `cargo` is the `rustup` proxy).
+function cargo-in-workspace {
+    . "${projectDir}/scripts/dev-setup.sh"
+    (cd "${rustDir}" && cargo "$@")
+}
+
 # Copies a source tree to its place under `out/`, exactly, except that an
 # existing `node_modules` in the destination is preserved.
 function sync-tree {
