@@ -139,6 +139,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
     holes.
   * Square bracket syntax to retrieve values by index.
   * TODO: Sparse array syntactic and stringification support.
+  * When converting to a string:
+    * Empty array always represented as `[]` no matter the conversion format.
 
 * boolean: `true`
   * Just `true` or `false`.
@@ -156,9 +158,13 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
       * `:)` on its own line.
   * `.length` or `.size` to get the length in bytes.
   * Square bracket syntax to retrieve bytes by index.
+  * When converting to a string:
+    * Empty byte array always represented as `(:0x:)` no matter the conversion
+      format.
 
 * float: `3.14159`
   * IEEE754 64-bit.
+  * Decimal representation only. (No `0x` or `0b` prefixes.)
   * `eNNN`, `e+NNN`, or `e-NNN` for exponents.
   * `-` prefix for negative numbers.
   * Optional `+` prefix for positive numbers.
@@ -166,8 +172,11 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Negative zero (e.g. `-0.0`) is considered distinct from regular zero.
   * Must include either a dot or an `e`, or be one of the special non-finite
     values. (Otherwise it's either an integer or a syntax error.)
+  * Accepts `_` in the middle of numbers (for spacing); not accepted at the
+    start or end.
   * When converted to a string:
     * No leading `+`.
+    * No `_` spacing.
     * Zeros are represented as `0.0` and `-0.0`, per se.
     * Always in minimal-required-digits form, while still abiding by the other
       constraints as stated here.
@@ -196,6 +205,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Accepts `0b` prefix to denote binary. `+` or `-` goes _before_ `0b`.
   * Accepts `_` in the middle of numbers (for spacing); not accepted at the
     start or end. Allowed after a `0x` or `0b` prefex.
+  * When converting to a string, always plain decimal with no `_`s and no `+`
+    prefix.
 
 * null: `null`
   * Singleton type.
@@ -211,6 +222,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Properties are always accessed with bracket syntax (`["key"]`) syntax, not
     dot syntax (not `.key`).
   * `.size` to get the count of properties.
+  * When converting to a string:
+    * Empty record always represented as `{}` no matter the conversion format.
 
 * string: `"I am stringy!"`
   * Always double-quote-delimited.
