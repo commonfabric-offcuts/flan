@@ -5,9 +5,10 @@
 #     . scripts/dev-setup.sh
 #
 # Puts the `rustup`-managed Rust toolchain ahead of everything else on `PATH`,
-# so that `cargo` and friends come from `~/.cargo/bin` rather than from a
-# Homebrew `rust` formula or other system install. Safe to source repeatedly:
-# nothing is added twice.
+# so that `cargo` and friends are `rustup` proxies (from `~/.cargo/bin` or from
+# the keg-only `rustup` formula's `bin`) rather than from a Homebrew `rust`
+# formula or other system install. Safe to source repeatedly: nothing is added
+# twice.
 #
 # See `docs/development/building.md` for the installation steps this assumes.
 

@@ -32,10 +32,11 @@ brew uninstall rust       # only if `brew list rust` shows it
 brew install rustup
 ```
 
-The `rustup` formula is keg-only, and the toolchain it installs lives under
-`~/.cargo/bin`; neither is on the default `PATH`. Rather than editing your shell
-profile, source the project's setup script in each shell you work in (it is
-safe to source repeatedly):
+The `rustup` formula is keg-only, so neither its `bin` (which carries `rustup`
+and proxies for `cargo`, `rustc`, etc.) nor `~/.cargo/bin` (which `rustup` may
+also populate) is on the default `PATH`. Rather than editing your shell profile,
+source the project's setup script in each shell you work in (it is safe to
+source repeatedly):
 
 ```
 . scripts/dev-setup.sh
@@ -66,12 +67,12 @@ brew install wasm-tools wasmtime cargo-component
 ### Verify
 
 With `scripts/dev-setup.sh` sourced, each of these should print a version, and
-`cargo` should come from `~/.cargo/bin`:
+`cargo` should be a `rustup` proxy, not a Homebrew `rust` binary:
 
 ```
 node --version
 npm --version
-which cargo              # expect: ~/.cargo/bin/cargo
+which cargo              # expect a rustup proxy, per the note above
 cargo --version
 rustup target list --installed   # expect a line: wasm32-wasip2
 wasm-tools --version
