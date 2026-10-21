@@ -32,11 +32,13 @@ brew uninstall rust       # only if `brew list rust` shows it
 brew install rustup
 ```
 
-The `rustup` formula is keg-only. Put both of these on your `PATH`, in this
-order and ahead of `/opt/homebrew/bin`:
+The `rustup` formula is keg-only, and the toolchain it installs lives under
+`~/.cargo/bin`; neither is on the default `PATH`. Rather than editing your shell
+profile, source the project's setup script in each shell you work in (it is
+safe to source repeatedly):
 
 ```
-export PATH="$HOME/.cargo/bin:$(brew --prefix rustup)/bin:$PATH"
+. scripts/dev-setup.sh
 ```
 
 Then install the stable toolchain (which includes `cargo`, `rustfmt`, and
@@ -63,8 +65,8 @@ brew install wasm-tools wasmtime cargo-component
 
 ### Verify
 
-Each of these should print a version, and `cargo` should come from
-`~/.cargo/bin`:
+With `scripts/dev-setup.sh` sourced, each of these should print a version, and
+`cargo` should come from `~/.cargo/bin`:
 
 ```
 node --version
