@@ -1,0 +1,3 @@
+/* block */ 7 // no newline after this comment
+
+value.type == "integer"

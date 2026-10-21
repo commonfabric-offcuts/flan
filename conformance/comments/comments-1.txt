@@ -1,0 +1,16 @@
+// leading line comment
+[ // after an opener
+  1, /* inline */ 2,
+  "a // not a comment", "/* nor this */",
+  { a: /* between key and value */ 3 }, // trailing
+  /* multi
+     line */ 4
+] // after the closer
+
+value.size == 6
+value[0] == 1
+value[1] == 2
+value[2].length == 18
+value[3].length == 14
+value[4]["a"] == 3
+value[5] == 4
