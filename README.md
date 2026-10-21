@@ -37,6 +37,11 @@ $ fvi --value='123'
 $ fvi <<<'"blorp"'
 "blorp"
 
+$ fvi <<<'(:0x 1234 5678:)'
+(: 0x
+  12345678
+:)
+
 $ fvi <<<'["x", "y"]'
 [
   "x",
@@ -136,6 +141,17 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
 * boolean: `true`
   * Just `true` or `false`.
 
+* bytes: `(: 0x 01ab9927 5678 :)`
+  * Sequence of zero or more two-hex-digit bytes, in order.
+  * Spaces allowed at byte boundaries (for clarity, not significant for
+    parsing).
+  * When converted to a string:
+    * In compact mode, no internal spaces.
+    * In simple indented mode:
+      * `(: 0x` on its own line.
+      * Up to 16 bytes per content line, with a space every four bytes.
+      * `:)` on its own line.
+
 * float: `3.14159`
   * IEEE754 64-bit.
   * `eNNN`, `e+NNN`, or `e-NNN` for exponents.
@@ -171,6 +187,10 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Big integer, arbitrary length.
   * `-` prefix for negative numbers.
   * Optional `+` prefix for positive numbers.
+  * Accepts `0x` prefix to denote hex. `+` or `-` goes _before_ `0x`.
+  * Accepts `0b` prefix to denote binary. `+` or `-` goes _before_ `0b`.
+  * Accepts `_` in the middle of numbers (for spacing); not accepted at the
+    start or end. Allowed after a `0x` or `0b` prefex.
 
 * null: `null`
   * Singleton type.
