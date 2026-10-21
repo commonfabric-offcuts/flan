@@ -54,13 +54,13 @@ $ fvi <<<'{ a: 914, b: 226 }'
   b: 226
 }
 
-$ fvi <<<'{: Donut@2: { filled: false, coated: true } :}'
-{:
+$ fvi <<<'(: Donut@2: { filled: false, coated: true } :)'
+(:
   Donut@2: {
     coated: true,
     filled: false
   }
-:}
+:)
 ```
 
 #### Compact single-line form.
@@ -73,8 +73,8 @@ $ fvi --format=compact <<<'[ 10, 20 ]'
 $ fvi --format=compact <<<'{ "a": [1, 2], "b": undefined }'
 {a:[1,2],b:undefined}
 
-$ fvi --format=compact <<<'{: Zoop: @boop :}'
-{:Zoop:@boop:}
+$ fvi --format=compact <<<'(: Zoop: @boop :)'
+(:Zoop:@boop:)
 ```
 
 #### Access
@@ -101,10 +101,10 @@ $ fvi 'value["x"]' <<<'{ x: 10.2, y: 56.7 }'
 $ fvi 'value[1]["x"][2]' <<<'[null, { x: [0, 10, 20] }]'
 20
 
-$ fvi 'value.tag' <<<'{: Donut@2: { filled: false, coated: true } :}'
+$ fvi 'value.tag' <<<'(: Donut@2: { filled: false, coated: true } :)'
 "Donut@2"
 
-$ fvi 'value.payload["filled"]' <<<'{: Donut@2: { filled: false, coated: true } :}'
+$ fvi 'value.payload["filled"]' <<<'(: Donut@2: { filled: false, coated: true } :)'
 false
 ```
 
@@ -141,7 +141,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
 * boolean: `true`
   * Just `true` or `false`.
 
-* bytes: `(: 0x 01ab9927 5678 :)`
+* bytes (a/k/a byte array, byte buffer, or byte string): 
+  `(: 0x 01ab9927 5678 :)`
   * Sequence of zero or more two-hex-digit bytes, in order.
   * Spaces allowed at byte boundaries (for clarity, not significant for
     parsing).
@@ -151,6 +152,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
       * `(: 0x` on its own line.
       * Up to 16 bytes per content line, with a space every four bytes.
       * `:)` on its own line.
+  * `.length` to get the length in bytes.
+  * Square bracket syntax to retrieve bytes by index.
 
 * float: `3.14159`
   * IEEE754 64-bit.
@@ -174,7 +177,7 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
       an `e` exponent. Values outside that range _do_ get represented with an
       `e` exponent. (This is meant to match Python.)
 
-* instance: `{: MyType@123: { x: 876 } :}`
+* instance: `(: MyType@123: { x: 876 } :)`
   * General form for type-tagged values.
   * Unquoted type tag syntax is an identifier followed optionally by an `@` and
     a whole number version (no leading zeros). Tag can be an arbitrary quoted
@@ -216,7 +219,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Recognizes `\` followed by a newline to ignore the newline.
   * `.length` can be applied to get the Unicode code point length (notably, not
     UTF-8 or UTF-16 length).
-  * Square bracket syntax to retrieve values by index.
+  * Square bracket syntax to retrieve values (single-character strings) by
+    index.
 
 * symbol: `@MySymbol`
   * Unquoted syntax is allowed if the symbol value is an identifier.
@@ -233,9 +237,9 @@ character.
 
 ### Accessors
 
-* `[key]` or `[index]` -- Gets the value based on a record key, array index, or
-  string index.
-* `.length` -- Gets the length of a record, array, or string.
+* `[key]` or `[index]` -- Gets the value based on a record key, array index,
+  string index, or byte array index.
+* `.length` -- Gets the length of a record, array, string, or byte array.
 * `.payload` -- Gets the payload of an instance.
 * `.string` -- Gets the "key string" of a symbol.
 * `.tag` -- Gets the type tag of an instance.

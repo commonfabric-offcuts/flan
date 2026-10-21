@@ -1,9 +1,9 @@
-{:
+(:
   Biscuit@1: {
     flavor: "butter",
     flaky: true
   }
-:}
+:)
 
 value.type == "instance"
 value.tag == "Biscuit@1"

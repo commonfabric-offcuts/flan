@@ -1,6 +1,6 @@
-{:
+(:
   Bloop: null
-:}
+:)
 
 value.tag == "Bloop"
 value.payload == null
