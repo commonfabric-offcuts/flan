@@ -279,7 +279,8 @@ const jsdocRules = {
 
 // The JS trees, and the per-directory layout within each (see BL-004):
 // `lib/` (runtime-neutral library), `bin/` (CLI entry points, Node), and
-// `tests/` (Jest-style unit tests).
+// `tests/` (Jest-style unit tests). `tester/` is test tooling, not a product
+// tree; it is covered separately below.
 const jsTrees = ['fabrival-js', 'fabrival-js-wasm'];
 const inTrees = (pattern) => jsTrees.map((tree) => `${tree}/${pattern}`);
 
@@ -314,9 +315,9 @@ export default [
     }
   },
 
-  // Library files: ECMAScript built-ins only.
+  // Library files, and each tree's entry point: ECMAScript built-ins only.
   {
-    files: inTrees('lib/**/*.{js,mjs,cjs}'),
+    files: [...inTrees('lib/**/*.{js,mjs,cjs}'), ...inTrees('index.js')],
     rules: {
       ...disallowedFunctionalityNonTesting,
       ...disallowedFunctionalityLibrary
@@ -350,6 +351,23 @@ export default [
           comments: 120
         }
       ]
+    }
+  },
+
+  // Test tooling: Node scripts, plus the browser harness.
+  {
+    files: ['tester/**/*.{js,mjs,cjs}'],
+    languageOptions: {
+      globals: globals.node
+    },
+    rules: {
+      'no-console': 'off'
+    }
+  },
+  {
+    files: ['tester/browser/shim.js'],
+    languageOptions: {
+      globals: globals.browser
     }
   },
 

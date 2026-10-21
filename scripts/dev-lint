@@ -103,7 +103,7 @@ cp "${srcDir}/eslint.config.mjs" "${lintDir}/eslint.config.mjs" || exit "$?"
 
 if (( ${#paths[@]} == 0 )); then
     paths=('eslint.config.mjs')
-    for tree in fabrival-js fabrival-js-wasm; do
+    for tree in fabrival-js fabrival-js-wasm tester; do
         if [[ -d ${srcDir}/${tree} ]]; then
             paths+=("${tree}")
         fi

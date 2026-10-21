@@ -1,0 +1,52 @@
+#!/bin/bash
+#
+# Builds the JavaScript trees into `out/`. See `docs/development/building.md`.
+#
+#     scripts/dev-build [--clean]
+#
+# Copies `src/fabrival-js` to `out/fabrival-js` and `src/tester` to
+# `out/tester`, installs each one's dependencies there, and makes sure the
+# Chromium build that Playwright wants is present (in Playwright's own cache,
+# outside this tree). `--clean` removes `out/` first.
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+doClean=0
+
+for arg in "$@"; do
+    case "${arg}" in
+        --clean) doClean=1 ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+
+#
+# Main script
+#
+
+if (( doClean )); then
+    rm -rf "${outDir}" || exit "$?"
+fi
+
+for tree in fabrival-js tester; do
+    sync-tree "${tree}" || exit "$?"
+    npm-install-if-needed "${outDir}/${tree}" || exit "$?"
+done
+
+# Idempotent and quick when the browser is already present.
+(cd "${outDir}/tester" && npx playwright install chromium) || exit "$?"
+
+echo 'Build complete!'

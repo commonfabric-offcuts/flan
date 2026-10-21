@@ -1,0 +1,93 @@
+#!/bin/bash
+#
+# Runs the JavaScript unit tests from the built trees under `out/`.
+#
+#     scripts/dev-test [--build] [--node] [--browser] [--tree=<name>]
+#
+# With neither `--node` nor `--browser`, runs both: Jest under Node, and the
+# bundled tests in headless Chromium via Playwright. `--build` runs
+# `scripts/dev-build` first. `--tree` selects the tree (default `fabrival-js`).
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+doBuild=0
+doNode=0
+doBrowser=0
+tree='fabrival-js'
+
+for arg in "$@"; do
+    case "${arg}" in
+        --build)   doBuild=1 ;;
+        --node)    doNode=1 ;;
+        --browser) doBrowser=1 ;;
+        --tree=*)  tree="${arg#--tree=}" ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+if (( !doNode && !doBrowser )); then
+    doNode=1
+    doBrowser=1
+fi
+
+
+#
+# Main script
+#
+
+if (( doBuild )); then
+    "${projectDir}/scripts/dev-build" || exit "$?"
+fi
+
+treeDir="${outDir}/${tree}"
+testerDir="${outDir}/tester"
+
+if [[ ! -d ${treeDir} || ! -d ${testerDir}/node_modules ]]; then
+    echo 'Not built. Run `scripts/dev-build` (or pass `--build`).' 1>&2
+    exit 1
+fi
+
+errors=0
+
+if (( doNode )); then
+    echo '=== Node (Jest)'
+    (
+        cd "${treeDir}" \
+        && node --experimental-vm-modules --no-warnings=ExperimentalWarning \
+            "${testerDir}/node_modules/jest/bin/jest.js" \
+            --config "${testerDir}/jest.config.mjs" \
+            --rootDir "${treeDir}"
+    ) \
+    || (( errors++ ))
+fi
+
+if (( doBrowser )); then
+    echo '=== Browser (Chromium via Playwright)'
+    bundleDir="${testerDir}/browser-build/${tree}"
+    (
+        cd "${testerDir}" \
+        && node browser/build-bundle.js "${treeDir}" "${bundleDir}" \
+        && node browser/run.js "${bundleDir}"
+    ) \
+    || (( errors++ ))
+fi
+
+echo ''
+if (( errors == 0 )); then
+    echo 'No errors! Yay!'
+else
+    echo "${errors} run(s) had errors. Alas."
+    exit 1
+fi

@@ -125,6 +125,38 @@ Lints the JavaScript trees under `src/` with the configuration in
 run. See `docs/development/coding-guidelines/javascript.md` for what the rules
 mean.
 
+## Building
+
+```
+scripts/dev-build [--clean]
+```
+
+Copies `src/fabrival-js` to `out/fabrival-js` and `src/tester` to `out/tester`,
+installs each one's `npm` dependencies there (only when its `package.json` has
+changed since the last install), and makes sure Playwright's Chromium is
+present. `--clean` removes `out/` first; `scripts/dev-clean` does only that.
+
+The copies are exact, so `out/fabrival-js` is the library and CLI as they will
+ship, with nothing pointing back at `src/`.
+
+## Testing
+
+```
+scripts/dev-test [--build] [--node] [--browser] [--tree=<name>]
+```
+
+Runs the unit tests of a built tree (default `fabrival-js`) two ways, from
+`out/`:
+
+* Under Node, with Jest, via `out/tester/jest.config.mjs`.
+* In headless Chromium, via Playwright: `out/tester/browser/build-bundle.js`
+  bundles the tree's `tests/**/*.test.js` with a small Jest-compatible harness
+  (see `src/tester/README.md`), and `run.js` drives the page and reports.
+
+`--node` or `--browser` selects one run; `--build` builds first. The same test
+files run in both places, so write them to Jest's API and stay within what the
+browser harness supports.
+
 ## Placeholder
 
 More to come!
