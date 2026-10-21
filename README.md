@@ -8,9 +8,14 @@ but for `FabricValue`, though the modification syntax is not particularly
 related.
 
 The reference implementation is pure JavaScript (ECMAScript 2026). It also has
-an implementation in Rust. It is shipped as both standalone CLI binaries for
-the `fvi` utility as well as libraries available for use in JavaScript and
-Rust.
+an implementation in Rust. It can be built as both a standalone CLI and in
+library form for these target environments:
+
+* JavaScript on POSIX (using Node)
+* JavaScript in a browser environment (library only, no CLI)
+* Rust on POSIX (compiled to binary)
+* WASM native (compiled library)
+* WASM on POSIX (using Node)
 
 ## Quick guide (examples)
 
@@ -163,6 +168,7 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * When converting to a string:
     * Empty byte array always represented as `(:0x:)` no matter the conversion
       format.
+    * Alpha hex values are always lower case.
 
 * float: `3.14159`
   * IEEE754 64-bit.
@@ -175,7 +181,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Must include either a dot or an `e`, or be one of the special non-finite
     values. (Otherwise it's either an integer or a syntax error.)
   * Accepts `_` in the middle of numbers (for spacing); not accepted at the
-    start or end.
+    start or end. (This is looser than Python, which only allows `_` between
+    digits.)
   * When converted to a string:
     * No leading `+`.
     * No `_` spacing.
