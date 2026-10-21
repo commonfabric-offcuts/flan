@@ -12,6 +12,7 @@ Each directory contains:
 
 * An optional "round trip" file.
 * Zero or more "access" case files.
+* An optional "rejects" file.
 
 ## Round Trip Cases
 
@@ -48,3 +49,14 @@ To be considered correct, an implementation must demonstrate:
   can be performed textually, after converting `<result>` into a consistent
   output form (e.g. compact single-line form).
 * For each `error` access, reporting an error when evaluating it.
+
+## Reject Cases
+
+A "rejects" file, named `<area>-rejects.txt`, consists of a series of one or
+more cases, separated by a blank line. Each case is a text which is _not_ a
+valid single value (and so no case can itself contain a blank line).
+
+To be considered correct, an implementation must demonstrate:
+
+* For each case, reporting a parse error when asked to parse the text as a
+  single value.

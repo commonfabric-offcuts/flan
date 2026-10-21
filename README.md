@@ -126,8 +126,9 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   characters are space, newline (`\n`), carriage return (`\r`), and tab
   (`\t`).
 * Trailing commas (e.g. `[1, 2,]`) are a syntax error.
-* Unnecessary leading zeros on numbers (e.g. `007` or `00.5`) are a syntax
-  error. (This avoids any confusion with octal notation.)
+* Unnecessary leading zeros on decimal-form numbers (e.g. `007` or `00.5`) are
+  a syntax error. (This avoids any confusion with octal notation.) Leading
+  zeros after a `0x` or `0b` prefix are fine (e.g. `0x00ff`).
 
 ### Types
 
@@ -255,7 +256,10 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
     index.
   * When converted to a string, characters are output unescaped, except for
     ASCII control characters (`U+0000` through `U+001F`, and `U+007F` DEL) and
-    unpaired surrogates, which are escaped.
+    unpaired surrogates, which are escaped. `\"`, `\\`, `\n`, `\r`, and `\t`
+    use those forms; everything else that is escaped uses `\u{...}` with the
+    minimal number of lower case hex digits (e.g. `\u{1}`, `\u{7f}`,
+    `\u{d800}`).
 
 * symbol: `@MySymbol`
   * Unquoted syntax is allowed if the symbol value is an identifier.
