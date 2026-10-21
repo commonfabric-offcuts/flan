@@ -1,0 +1,109 @@
+#!/bin/bash
+#
+# Runs the conformance cases (`conformance/`) against built `fvi`
+# implementations. See `docs/development/building.md`.
+#
+#     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] \
+#         [--only=<text>] [--jobs=<n>] [--fvi=<path>]
+#
+# With none of `--js`, `--rust`, `--wasm`, or `--fvi`, runs against all three
+# built implementations: the JS CLI (`out/fabrival-js/bin/fvi.js`), the native
+# Rust CLI (`out/fabrival-rust/fvi`), and the Rust WASM CLI
+# (`out/fabrival-rust/fvi.wasm`, under `wasmtime`). `--fvi` instead runs
+# against the given executable. `--build` runs `scripts/dev-build` first.
+# `--only` and `--jobs` pass through to the runner,
+# `src/tester/conformance/run-cli.js`.
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+doBuild=0
+doJs=0
+doRust=0
+doWasm=0
+fviPath=''
+runnerArgs=()
+
+for arg in "$@"; do
+    case "${arg}" in
+        --build)  doBuild=1 ;;
+        --js)     doJs=1 ;;
+        --rust)   doRust=1 ;;
+        --wasm)   doWasm=1 ;;
+        --fvi=*)  fviPath="${arg#--fvi=}" ;;
+        --only=*|--jobs=*)
+            runnerArgs+=("${arg}")
+            ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+if (( !doJs && !doRust && !doWasm )) && [[ ${fviPath} == '' ]]; then
+    doJs=1
+    doRust=1
+    doWasm=1
+fi
+
+
+#
+# Main script
+#
+
+if (( doBuild )); then
+    "${projectDir}/scripts/dev-build" || exit "$?"
+fi
+
+runner="${outDir}/tester/conformance/run-cli.js"
+
+if [[ ! -r ${runner} ]]; then
+    echo 'Not built. Run `scripts/dev-build` (or pass `--build`).' 1>&2
+    exit 1
+fi
+
+# Runs the runner against one implementation, given a label and a command.
+function run-against {
+    local label="$1"
+    shift
+
+    echo "=== ${label}"
+    node "${runner}" "${runnerArgs[@]}" "${projectDir}/conformance" "$@"
+}
+
+errors=0
+
+if [[ ${fviPath} != '' ]]; then
+    run-against "${fviPath}" "${fviPath}" || (( errors++ ))
+fi
+
+if (( doJs )); then
+    run-against 'JS' node "${outDir}/fabrival-js/bin/fvi.js" || (( errors++ ))
+fi
+
+if (( doRust )); then
+    run-against 'Rust (native)' "${outDir}/fabrival-rust/fvi" || (( errors++ ))
+fi
+
+if (( doWasm )); then
+    . "${projectDir}/scripts/dev-setup.sh"
+    run-against 'Rust (WASM)' wasmtime run "${outDir}/fabrival-rust/fvi.wasm" \
+    || (( errors++ ))
+fi
+
+echo ''
+if (( errors == 0 )); then
+    echo 'All conformant! Yay!'
+else
+    echo "${errors} implementation(s) had failures. Alas."
+    exit 1
+fi

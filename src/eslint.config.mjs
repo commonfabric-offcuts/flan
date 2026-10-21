@@ -280,7 +280,8 @@ const jsdocRules = {
 // The JS trees, and the per-directory layout within each (see BL-004):
 // `lib/` (runtime-neutral library), `bin/` (CLI entry points, Node), and
 // `tests/` (Jest-style unit tests). `tester/` is test tooling, not a product
-// tree; it is covered separately below.
+// tree; it is covered separately below, though its own `tests/` are treated
+// like any other.
 const jsTrees = ['fabrival-js', 'fabrival-js-wasm'];
 const inTrees = (pattern) => jsTrees.map((tree) => `${tree}/${pattern}`);
 
@@ -373,7 +374,7 @@ export default [
 
   // Testing files.
   {
-    files: inTrees('tests/**/*.test.{js,mjs,cjs}'),
+    files: [...inTrees('tests/**/*.test.{js,mjs,cjs}'), 'tester/tests/**/*.test.{js,mjs,cjs}'],
     ...jestPlugin.configs['flat/recommended'],
     plugins: {
       jest: jestPlugin

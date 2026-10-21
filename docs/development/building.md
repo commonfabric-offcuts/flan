@@ -160,16 +160,44 @@ scripts/dev-test [--build] [--node] [--browser] [--rust] [--tree=<name>]
 
 Runs the unit tests three ways:
 
-* Under Node, with Jest, via `out/tester/jest.config.mjs`, on the built JS tree
-  (default `fabrival-js`).
+* Under Node, with Jest, via `out/tester/jest.config.mjs`, on each built JS
+  tree (default: `fabrival-js` and `tester`, the test tooling's own tests).
 * In headless Chromium, via Playwright: `out/tester/browser/build-bundle.js`
   bundles the tree's `tests/**/*.test.js` with a small Jest-compatible harness
   (see `src/tester/README.md`), and `run.js` drives the page and reports.
 * `cargo test` in the Rust workspace.
 
-`--node`, `--browser`, or `--rust` selects runs; `--build` builds first. The
-same JS test files run in Node and in the browser, so write them to Jest's API
-and stay within what the browser harness supports.
+`--node`, `--browser`, or `--rust` selects runs; `--tree=<name>` (repeatable)
+selects JS trees; `--build` builds first. The same JS test files run in Node
+and in the browser, so write them to Jest's API and stay within what the
+browser harness supports.
+
+## Conformance
+
+```
+scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--only=<text>] \
+    [--jobs=<n>] [--fvi=<path>]
+```
+
+Runs the conformance cases in `conformance/` against the built `fvi`
+implementations, by default all three: the JS CLI, the native Rust CLI, and
+the Rust `wasip2` CLI under `wasmtime`. `--fvi=<path>` runs against any other
+executable instead. `--only=<text>` restricts the run to case files whose path
+contains the text (an area name such as `float/` is the usual choice), and
+`--jobs=<n>` sets how many `fvi` processes run at once.
+
+The runner is `src/tester/conformance/run-cli.js`; its header comment says
+exactly what is checked. It is the one judge for every implementation, and
+the exit criterion for the implementation backlog items. Any failing case is
+reported with the command line, the input, the expected and actual output,
+and `stderr`. Note that a wholly broken `fvi` passes every `error` and reject
+case, since those only require a nonzero exit; the round-trip and `==` cases
+are the positive controls.
+
+The same cases also reach the unit tests, in Node and in the browser, via the
+generated module `out/tester/conformance/generated/files.js` and the parser
+`ConformanceUtil` (see `src/tester/README.md`), so that a library can be held
+to them in-process, without going through its CLI.
 
 ## Placeholder
 

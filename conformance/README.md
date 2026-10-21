@@ -50,6 +50,14 @@ To be considered correct, an implementation must demonstrate:
   output form (e.g. compact single-line form).
 * For each `error` access, reporting an error when evaluating it.
 
+## Running
+
+`scripts/dev-conformance` runs every case here against the built `fvi`
+implementations (see `docs/development/building.md`). The runner,
+`src/tester/conformance/run-cli.js`, is implementation-agnostic: it drives any
+`fvi` command line, feeding each case on stdin, and spells out in its header
+comment exactly which invocations it makes and compares.
+
 ## Reject Cases
 
 A "rejects" file, named `<area>-rejects.txt`, consists of a series of one or

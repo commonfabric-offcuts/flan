@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 import esbuild from 'esbuild';
 
-const thisDir = dirname(fileURLToPath(import.meta.url));
+const thisDir   = dirname(fileURLToPath(import.meta.url));
+const testerDir = dirname(thisDir);
 
 async function findTests(dir) {
   const found   = [];
@@ -60,7 +61,8 @@ async function main() {
     outfile:     join(outDir, 'bundle.js'),
     sourcemap:   'inline',
     logLevel:    'warning',
-    define:      { 'process.env.NODE_ENV': '"test"' }
+    define:      { 'process.env.NODE_ENV': '"test"' },
+    alias:       { 'fabrival-tester': testerDir } // Same as Jest's `moduleNameMapper`.
   });
 
   await copyFile(join(thisDir, 'index.html'), join(outDir, 'index.html'));

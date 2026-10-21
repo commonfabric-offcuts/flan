@@ -1,0 +1,166 @@
+/**
+ * Parser for the conformance case files under `conformance/`, as described
+ * by `conformance/README.md`. Runtime-neutral (no file access): callers hand
+ * in `{ path, text }` pairs. Under Node, `FileLoader` reads them from disk;
+ * in the browser they come from the generated module
+ * `conformance/generated/files.js`.
+ *
+ * Case shapes, all plain objects:
+ *
+ * * Round-trip file: `{ path, area, kind: 'round-trip', cases }`, where each
+ *   case is `{ line, text }`, `text` being a value in simple indented form.
+ * * Access file: `{ path, area, kind: 'access', value, accesses }`, where
+ *   `value` is `{ line, text }` and each access is `{ line, expr, expected }`.
+ *   `expr` always starts with `value`. `expected` is the result text, or
+ *   `null` for an `error` line.
+ * * Reject file: `{ path, area, kind: 'reject', cases }`, each case being
+ *   `{ line, text }`, a text which must fail to parse.
+ *
+ * `line` is the 1-based line number in the file at which the item starts.
+ */
+export class ConformanceUtil {
+  //
+  // Static members
+  //
+
+  /** @type {RegExp} Matcher for an `error` access line. */
+  static #ERROR_LINE_REGEX = /^error (value.*)$/;
+
+  /** @type {RegExp} Matcher for an `==` access line. */
+  static #EQUALS_LINE_REGEX = /^(value.*?) == (.+)$/;
+
+  /** @type {RegExp} Matcher for case file paths, with the area and the kind. */
+  static #PATH_REGEX = /^(?:.*\/)?([a-z]+)\/\1-(round-trips|rejects|[0-9]+)\.txt$/;
+
+  /**
+   * Parses all the given files, in order. Files which are not conformance
+   * case files (notably, `README.md`) are skipped.
+   *
+   * @param {Array<{ path: string, text: string }>} files The files.
+   * @returns {Array<object>} The parsed files.
+   */
+  static parseAll(files) {
+    const result = [];
+
+    for (const { path, text } of files) {
+      if (ConformanceUtil.isCaseFile(path)) {
+        result.push(ConformanceUtil.parseFile(path, text));
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Parses one conformance case file.
+   *
+   * @param {string} path Path of the file, used to determine the area and kind
+   *   of file, and for error messages. Only the final two components matter.
+   * @param {string} text Contents of the file.
+   * @returns {object} The parsed file.
+   */
+  static parseFile(path, text) {
+    const match = ConformanceUtil.#PATH_REGEX.exec(path);
+
+    if (!match) {
+      throw new Error(`Not a conformance case file: ${path}`);
+    }
+
+    const [, area, which] = match;
+    const paragraphs      = ConformanceUtil.#splitParagraphs(path, text);
+
+    switch (which) {
+      case 'round-trips': {
+        return { path, area, kind: 'round-trip', cases: paragraphs };
+      }
+      case 'rejects': {
+        return { path, area, kind: 'reject', cases: paragraphs };
+      }
+      default: {
+        return ConformanceUtil.#parseAccess(path, area, paragraphs);
+      }
+    }
+  }
+
+  /**
+   * Indicates whether the given path names a conformance case file.
+   *
+   * @param {string} path The path.
+   * @returns {boolean} `true` iff it names a case file.
+   */
+  static isCaseFile(path) {
+    return ConformanceUtil.#PATH_REGEX.test(path);
+  }
+
+  /**
+   * Parses an access file, given its paragraphs.
+   *
+   * @param {string} path Path of the file, for error messages.
+   * @param {string} area The area name.
+   * @param {Array<{ line: number, text: string }>} paragraphs The paragraphs.
+   * @returns {object} The parsed file.
+   */
+  static #parseAccess(path, area, paragraphs) {
+    if (paragraphs.length !== 2) {
+      throw new Error(`${path}: Expected exactly two paragraphs; got ${paragraphs.length}.`);
+    }
+
+    const [value, rest] = paragraphs;
+    const accesses      = [];
+    let   line          = rest.line;
+
+    for (const text of rest.text.split('\n')) {
+      const errorMatch  = ConformanceUtil.#ERROR_LINE_REGEX.exec(text);
+      const equalsMatch = ConformanceUtil.#EQUALS_LINE_REGEX.exec(text);
+
+      if (errorMatch) {
+        accesses.push({ line, expr: errorMatch[1], expected: null });
+      } else if (equalsMatch) {
+        accesses.push({ line, expr: equalsMatch[1], expected: equalsMatch[2] });
+      } else {
+        throw new Error(`${path}:${line}: Not an access line: ${text}`);
+      }
+
+      line++;
+    }
+
+    return { path, area, kind: 'access', value, accesses };
+  }
+
+  /**
+   * Splits text into paragraphs: runs of non-blank lines, separated by one or
+   * more blank lines. Leading and trailing blank lines are ignored. Each
+   * paragraph's text has no trailing newline. Only a completely empty line is
+   * blank; in particular, a line consisting of just `\r` is not, since the
+   * cases exercise `\r` as whitespace.
+   *
+   * @param {string} path Path of the file, for error messages.
+   * @param {string} text The text.
+   * @returns {Array<{ line: number, text: string }>} The paragraphs, each with
+   *   its starting line number.
+   */
+  static #splitParagraphs(path, text) {
+    const lines  = text.split('\n');
+    const result = [];
+    let   current = null;
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+
+      if (line === '') {
+        current = null;
+      } else if (current) {
+        current.text += `\n${line}`;
+      } else {
+        current = { line: i + 1, text: line };
+        result.push(current);
+      }
+    }
+
+    if (result.length === 0) {
+      throw new Error(`${path}: No cases.`);
+    }
+
+    return result;
+  }
+}

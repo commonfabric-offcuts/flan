@@ -5,9 +5,10 @@
 #     scripts/dev-build [--clean] [--js] [--rust]
 #
 # JavaScript: copies `src/fabrival-js` to `out/fabrival-js` and `src/tester` to
-# `out/tester`, installs each one's dependencies there, and makes sure the
-# Chromium build that Playwright wants is present (in Playwright's own cache,
-# outside this tree).
+# `out/tester`, installs each one's dependencies there, generates the module of
+# conformance cases (`out/tester/conformance/generated/files.js`), and makes
+# sure the Chromium build that Playwright wants is present (in Playwright's own
+# cache, outside this tree).
 #
 # Rust: builds the workspace in `src/fabrival-rust` (Cargo's own output goes to
 # `out/rust-target`), natively and for `wasm32-wasip2`, and collects the
@@ -63,6 +64,12 @@ if (( doJs )); then
         sync-tree "${tree}" || exit "$?"
         npm-install-if-needed "${outDir}/${tree}" || exit "$?"
     done
+
+    # Make the conformance cases available to the tests as a module.
+    node "${outDir}/tester/conformance/generate-files.js" \
+        "${projectDir}/conformance" \
+        "${outDir}/tester/conformance/generated/files.js" \
+    || exit "$?"
 
     # Idempotent and quick when the browser is already present.
     (cd "${outDir}/tester" && npx playwright install chromium) || exit "$?"

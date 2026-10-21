@@ -4,6 +4,10 @@
   "type": "module",
   "private": true,
 
+  "exports": {
+    "./conformance/*": "./conformance/*"
+  },
+
   "dependencies": {
     "@vitest/expect": "^5.0.5",
     "chai": "^6.3.0",
