@@ -1,0 +1,8 @@
+[	1 ,
+	{ a : 2 ,	b:3 }	,
+  "x" ]
+
+value.size == 3
+value[1]["a"] == 2
+value[1]["b"] == 3
+value[2] == "x"

@@ -1,3 +1,7 @@
 -12345
 
 value.type == "integer"
+error value.length
+error value.size
+error value[0]
+error value.tag

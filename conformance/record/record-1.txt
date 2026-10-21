@@ -4,3 +4,6 @@ value.type == "record"
 value.size == 2
 value["a"] == 10
 value["b"] == true
+error value["c"]
+error value.length
+error value.tag

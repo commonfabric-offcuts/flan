@@ -9,3 +9,8 @@ value.type == "instance"
 value.tag == "Biscuit@1"
 value.payload == { flaky: true, flavor: "butter" }
 value.payload["flavor"] == "butter"
+error value.size
+error value.length
+error value.string
+error value[0]
+error value["flavor"]

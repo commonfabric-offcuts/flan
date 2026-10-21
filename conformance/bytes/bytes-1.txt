@@ -8,3 +8,6 @@ value[0] == 0x10
 value[0] == 0b_0001_0000
 value[1] == 17
 value[2] == 18
+error value[9]
+error value[-1]
+error value.tag

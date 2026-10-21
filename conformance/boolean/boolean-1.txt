@@ -1,3 +1,5 @@
 true
 
 value.type == "boolean"
+error value.length
+error value[0]

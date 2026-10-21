@@ -1,3 +1,5 @@
 1.235
 
 value.type == "float"
+error value.size
+error value[0]

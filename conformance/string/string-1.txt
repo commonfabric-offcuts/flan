@@ -8,3 +8,6 @@ value[1] == "l"
 value[2] == "o"
 value[3] == "r"
 value[4] == "p"
+error value[5]
+error value[-1]
+error value.payload

@@ -1,3 +1,5 @@
 undefined
 
 value.type == "undefined"
+error value.size
+error value[0]

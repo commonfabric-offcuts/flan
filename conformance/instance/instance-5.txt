@@ -1,0 +1,5 @@
+(: "": 1 :)
+
+value.type == "instance"
+value.tag == ""
+value.payload == 1

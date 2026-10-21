@@ -2,3 +2,7 @@
 
 value.type == "symbol"
 value.string == "florp"
+error value.length
+error value.size
+error value[0]
+error value.payload

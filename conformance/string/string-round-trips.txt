@@ -13,3 +13,13 @@
 "quote\"inside"
 
 "back\\slash"
+
+"é"
+
+"日本語"
+
+"😀"
+
+"tab\there"
+
+"cr\rhere"
