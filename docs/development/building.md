@@ -5,38 +5,51 @@ Instructions for building this project.
 
 ## Prerequisites
 
-Written for macOS with Homebrew. The `brew` lines are the only platform-specific
-part; everything else is the same on Linux.
+Two platforms are covered: macOS with Homebrew, and Linux. The Linux notes
+assume you know your distribution's package manager and do not enumerate
+alternatives.
 
-### JavaScript
+### Node
 
-* Node and `npm`. The project is developed with Node 26.
-  ```
-  brew install node
-  ```
-* Nothing global beyond that. Playwright, `jco`, `eslint`, and `prettier` are
-  `devDependencies` of the JS trees, installed by the build into `out/`.
-* Playwright needs a Chromium build, which it downloads to its own cache
-  (`~/Library/Caches/ms-playwright` on macOS), outside this tree. The build
-  does this, but it can be done ahead of time from any directory with a
-  Playwright install, via `npx playwright install chromium`.
+Node (the project is developed with Node 26) and `npm`.
+
+* macOS: `brew install node`.
+* Linux: your distribution's package, or `nvm`/`fnm`, or NodeSource; whatever
+  gets you a current Node and `npm` on `PATH`.
+
+Nothing global beyond that. Playwright, `jco`, `eslint`, and `prettier` are
+`devDependencies` of the JS trees, installed by the build into `out/`.
+
+Playwright needs a Chromium build, which it downloads to its own cache outside
+this tree (`~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright`
+on Linux). The build does this, but it can be done ahead of time from any
+directory with a Playwright install, via `npx playwright install chromium`. On
+Linux, that Chromium also needs system libraries; `npx playwright install
+--deps chromium` installs them on Debian and Ubuntu, and Playwright's docs list
+them for other distributions.
 
 ### Rust
 
 The Rust toolchain must be managed by `rustup`, because the WASM target is
-added through it. Homebrew's `rust` formula does _not_ include `rustup` and
-conflicts with the `rustup` formula, so remove it first if present:
+added through it.
 
-```
-brew uninstall rust       # only if `brew list rust` shows it
-brew install rustup
-```
+* macOS: Homebrew's `rust` formula does _not_ include `rustup` and conflicts
+  with the `rustup` formula, so remove it first if present:
+  ```
+  brew uninstall rust       # only if `brew list rust` shows it
+  brew install rustup
+  ```
+  The `rustup` formula is keg-only, so neither its `bin` (which carries
+  `rustup` and proxies for `cargo`, `rustc`, etc.) nor `~/.cargo/bin` (which
+  `rustup` may also populate) is on the default `PATH`.
+* Linux: the standard installer from <https://rustup.rs>, or a distribution
+  package of `rustup` (not of `rust`, which generally lacks it). The installer
+  puts everything under `~/.rustup` and `~/.cargo`, with the binaries in
+  `~/.cargo/bin`; decline its offer to edit your shell profile if you prefer,
+  since the setup script below handles `PATH`.
 
-The `rustup` formula is keg-only, so neither its `bin` (which carries `rustup`
-and proxies for `cargo`, `rustc`, etc.) nor `~/.cargo/bin` (which `rustup` may
-also populate) is on the default `PATH`. Rather than editing your shell profile,
-source the project's setup script in each shell you work in (it is safe to
-source repeatedly):
+Rather than editing your shell profile, source the project's setup script in
+each shell you work in (it is safe to source repeatedly):
 
 ```
 . scripts/dev-setup.sh
@@ -52,10 +65,6 @@ rustup target add wasm32-wasip2
 
 ### WASM tooling
 
-```
-brew install wasm-tools wasmtime cargo-component
-```
-
 * `wasm-tools`: validates components and extracts the `.wit` from a built
   `.wasm`, for the matched-pair check.
 * `wasmtime`: runs the `wasip2` build of the `fvi` CLI and hosts the
@@ -64,10 +73,20 @@ brew install wasm-tools wasmtime cargo-component
   (If the build ends up using `wit-bindgen` with the plain `wasm32-wasip2`
   target instead, this one becomes unnecessary; harmless to have.)
 
+Install them:
+
+* macOS: `brew install wasm-tools wasmtime cargo-component`.
+* Linux: `cargo install wasm-tools cargo-component` puts both in
+  `~/.cargo/bin`. For `wasmtime`, either `cargo install wasmtime-cli` (same
+  place, but a long build) or the installer from <https://wasmtime.dev>, which
+  puts it in `~/.wasmtime/bin`; the setup script knows about that directory
+  too.
+
 ### Verify
 
 With `scripts/dev-setup.sh` sourced, each of these should print a version, and
-`cargo` should be a `rustup` proxy, not a Homebrew `rust` binary:
+`cargo` should be a `rustup` proxy, not a distribution or Homebrew `rust`
+binary:
 
 ```
 node --version

@@ -6,9 +6,10 @@
 #
 # Puts the `rustup`-managed Rust toolchain ahead of everything else on `PATH`,
 # so that `cargo` and friends are `rustup` proxies (from `~/.cargo/bin` or from
-# the keg-only `rustup` formula's `bin`) rather than from a Homebrew `rust`
-# formula or other system install. Safe to source repeatedly: nothing is added
-# twice.
+# the keg-only `rustup` Homebrew formula's `bin`) rather than from a Homebrew
+# or distribution `rust` package. Also adds `~/.wasmtime/bin`, where the
+# `wasmtime` installer script puts its binary. Safe to source repeatedly:
+# nothing is added twice.
 #
 # See `docs/development/building.md` for the installation steps this assumes.
 
@@ -36,6 +37,7 @@ function fabrival-prepend-path {
 if command -v brew >/dev/null 2>&1; then
     fabrival-prepend-path "$(brew --prefix rustup 2>/dev/null)/bin"
 fi
+fabrival-prepend-path "${HOME}/.wasmtime/bin"
 fabrival-prepend-path "${HOME}/.cargo/bin"
 
 export PATH
