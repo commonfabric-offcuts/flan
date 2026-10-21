@@ -39,3 +39,13 @@ void * 2
 { a: void }
 
 (: X: void :)
+
+[void * 0]
+
+[void * 0x0]
+
+[void * -0]
+
+[void * -0x1]
+
+[void * 1e2]

@@ -154,11 +154,14 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
     holes.
   * Square bracket syntax to retrieve values by index.
   * Array holes are indicated by `void` instead of a value. Runs of array holes
-    can be indicated by `void * <N>` where `<N>` is a non-negative integer.
+    can be indicated by `void * <N>` where `<N>` is a positive integer, in any
+    of the accepted integer syntaxes (so, for example, `0x10` and `1_000` are
+    fine). `void * 0` and negative counts are syntax errors.
   * When converting to a string:
     * Empty array always represented as `[]` no matter the conversion format.
     * Holes are represented as `void` for a single hole and `void * <N>` for
-      a run of two or more.
+      a run of two or more, with `<N>` in plain decimal. In compact mode, no
+      internal spaces: `void*<N>`.
 
 * boolean: `true`
   * Just `true` or `false`.

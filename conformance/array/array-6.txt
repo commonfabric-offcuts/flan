@@ -1,0 +1,10 @@
+[void * 0x3, 1, void * 0B10, 2, void * 1_0, void * +2]
+
+value.length == 20
+value.size == 2
+value[3] == 1
+value[6] == 2
+error value[0]
+error value[19]
+error value[20]
+value == [void * 3, 1, void * 2, 2, void * 12]
