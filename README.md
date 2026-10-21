@@ -120,11 +120,16 @@ by each element starting a new line, and finally the closing indicator on its
 own line. Each layer of structure nesting increases the indentation by the
 defined indentation amount (which is fixed at two spaces, as of this writing).
 
-### Whitespace and punctuation
+### Whitespace, comments, and punctuation
 
 * Whitespace is allowed between any two tokens. The recognized whitespace
   characters are space, newline (`\n`), carriage return (`\r`), and tab
   (`\t`).
+* Comments are allowed wherever whitespace is, and are treated as whitespace.
+  Two forms are recognized: `// ...` through the end of the line, and
+  `/* ... */`, which ends at the first `*/` (that is, block comments do not
+  nest). An unterminated `/*` is a syntax error. Comments never appear in
+  output.
 * Trailing commas (e.g. `[1, 2,]`) are a syntax error.
 * Unnecessary leading zeros on decimal-form numbers (e.g. `007` or `00.5`) are
   a syntax error. (This avoids any confusion with octal notation.) Leading
