@@ -147,7 +147,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
 
 * bytes (a/k/a byte array, byte buffer, or byte string): 
   `(: 0x 01ab9927 5678 :)`
-  * Sequence of zero or more two-hex-digit bytes, in order.
+  * Sequence of zero or more two-hex-digit bytes, in order. Lower and upper case
+    are both accepted.
   * Spaces allowed at byte boundaries (for clarity, not significant for
     parsing).
   * When converted to a string:
@@ -202,7 +203,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Big integer, arbitrary length.
   * `-` prefix for negative numbers.
   * Optional `+` prefix for positive numbers.
-  * Accepts `0x` prefix to denote hex. `+` or `-` goes _before_ `0x`.
+  * Accepts `0x` prefix to denote hex. `+` or `-` goes _before_ `0x`. Lower and
+    upper case are both accepted.
   * Accepts `0b` prefix to denote binary. `+` or `-` goes _before_ `0b`.
   * Accepts `_` in the middle of numbers (for spacing); not accepted at the
     start or end. Allowed after a `0x` or `0b` prefix.
