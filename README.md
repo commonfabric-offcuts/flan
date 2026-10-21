@@ -157,7 +157,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
       * Up to 16 bytes per content line, with a space every four bytes.
       * `:)` on its own line.
   * `.length` or `.size` to get the length in bytes.
-  * Square bracket syntax to retrieve bytes by index.
+  * Square bracket syntax to retrieve individual bytes (as integers in the range
+    0..255) by index.
   * When converting to a string:
     * Empty byte array always represented as `(:0x:)` no matter the conversion
       format.
@@ -257,7 +258,8 @@ character.
 ### Accessors
 
 * `[key]` or `[index]` -- Gets the value based on a record key, array index,
-  string index, or byte array index.
+  string index, or byte array index. Non-existent keys and indices (including
+  negative indices and array holes) are errors.
 * `.length` -- Gets the length of a array, string, or byte array.
 * `.payload` -- Gets the payload of an instance.
 * `.size` -- Gets the size (value count) of a record, array, string, or byte
