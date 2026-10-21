@@ -1,0 +1,357 @@
+#!/bin/bash
+#
+# Checks the development prerequisites described in
+# `docs/development/building.md`, and optionally installs what is missing.
+#
+#     scripts/dev-check-prerequisites [--install] [--dry-run] [--help]
+#
+# Without options, reports each prerequisite as present or missing, with the
+# install command beside each miss, and exits nonzero if anything is missing.
+# `--install` performs the missing steps that can be automated, in order, and
+# asks before anything destructive. `--dry-run` with `--install` prints the
+# steps without running them.
+#
+# On macOS, installs go through Homebrew. On Linux, only the steps that
+# `rustup` and `cargo` can do are automated; Node and `rustup` itself are
+# reported with a pointer to the doc.
+
+scriptDir="$(cd "$(dirname "$0")" && pwd)"
+projectDir="$(cd "${scriptDir}/.." && pwd)"
+
+
+#
+# Argument parsing
+#
+
+doInstall=0
+dryRun=0
+
+for arg in "$@"; do
+    case "${arg}" in
+        --install) doInstall=1 ;;
+        --dry-run) dryRun=1 ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+if (( dryRun && !doInstall )); then
+    echo 'Note: `--dry-run` only matters with `--install`.' 1>&2
+fi
+
+
+#
+# Platform
+#
+
+platform=''
+if [[ $(uname -s) == 'Darwin' ]]; then
+    platform='mac'
+else
+    platform='linux'
+fi
+
+# Make sure the project's `PATH` additions are in effect.
+function refresh-path {
+    . "${scriptDir}/dev-setup.sh"
+}
+
+refresh-path
+
+
+#
+# Checks
+#
+# Each `check-*` function sets these globals:
+#
+# * `itemName` -- short name of the prerequisite.
+# * `itemStatus` -- `ok`, `missing` (fixable by `itemFix`), or `manual`
+#   (missing, and not something this script will install).
+# * `itemDetail` -- version or other detail for an `ok`; advice otherwise.
+# * `itemFix` -- shell command that installs it, when `itemStatus` is `missing`.
+# * `itemDestructive` -- `1` if `itemFix` removes something; else `0`.
+
+docPointer='see docs/development/building.md, "Prerequisites"'
+
+function reset-item {
+    itemName="$1"
+    itemStatus='ok'
+    itemDetail=''
+    itemFix=''
+    itemDestructive=0
+}
+
+function version-of {
+    "$@" 2>/dev/null | head -1
+}
+
+function check-homebrew {
+    reset-item 'homebrew'
+    if [[ ${platform} != 'mac' ]]; then
+        itemStatus='skip'
+    elif command -v brew >/dev/null 2>&1; then
+        itemDetail="$(version-of brew --version)"
+    else
+        itemStatus='manual'
+        itemDetail="install from https://brew.sh; ${docPointer}"
+    fi
+}
+
+function check-node {
+    reset-item 'node'
+    if command -v node >/dev/null 2>&1; then
+        itemDetail="$(version-of node --version)"
+    elif [[ ${platform} == 'mac' ]]; then
+        itemStatus='missing'
+        itemDetail='not found'
+        itemFix='brew install node'
+    else
+        itemStatus='manual'
+        itemDetail="install a current Node with npm; ${docPointer}"
+    fi
+}
+
+function check-npm {
+    reset-item 'npm'
+    if command -v npm >/dev/null 2>&1; then
+        itemDetail="$(version-of npm --version)"
+    else
+        itemStatus='manual'
+        itemDetail="comes with Node; ${docPointer}"
+    fi
+}
+
+# Homebrew's `rust` formula conflicts with `rustup`; it must be absent.
+function check-no-brew-rust {
+    reset-item 'no homebrew rust'
+    if [[ ${platform} != 'mac' ]] || ! command -v brew >/dev/null 2>&1; then
+        itemStatus='skip'
+    elif brew list --formula 2>/dev/null | grep -qx 'rust'; then
+        itemStatus='missing'
+        itemDetail='the `rust` formula is installed; it conflicts with `rustup`'
+        itemFix='brew uninstall rust'
+        itemDestructive=1
+    else
+        itemDetail='the `rust` formula is not installed'
+    fi
+}
+
+function check-rustup {
+    reset-item 'rustup'
+    if command -v rustup >/dev/null 2>&1; then
+        itemDetail="$(version-of rustup --version)"
+    elif [[ ${platform} == 'mac' ]]; then
+        itemStatus='missing'
+        itemDetail='not found'
+        itemFix='brew install rustup'
+    else
+        itemStatus='manual'
+        itemDetail="install via https://rustup.rs; ${docPointer}"
+    fi
+}
+
+function check-toolchain {
+    reset-item 'rust toolchain'
+    if ! command -v rustup >/dev/null 2>&1; then
+        itemStatus='manual'
+        itemDetail='needs rustup first'
+    elif ! rustup default >/dev/null 2>&1; then
+        itemStatus='missing'
+        itemDetail='no default toolchain'
+        itemFix='rustup default stable'
+    else
+        local cargoPath
+        cargoPath="$(command -v cargo)"
+        case "${cargoPath}" in
+            */.cargo/bin/cargo|*/rustup/bin/cargo)
+                itemDetail="$(version-of cargo --version) (${cargoPath})"
+                ;;
+            '')
+                itemStatus='manual'
+                itemDetail='no `cargo` on PATH; is `scripts/dev-setup.sh`'
+                itemDetail+=' sourced?'
+                ;;
+            *)
+                itemStatus='manual'
+                itemDetail="cargo at ${cargoPath} is not a rustup proxy;"
+                itemDetail+=" ${docPointer}"
+                ;;
+        esac
+    fi
+}
+
+function check-wasm-target {
+    reset-item 'wasm32-wasip2 target'
+    if ! command -v rustup >/dev/null 2>&1 \
+        || ! rustup default >/dev/null 2>&1; then
+        itemStatus='manual'
+        itemDetail='needs a rust toolchain first'
+    elif rustup target list --installed 2>/dev/null \
+        | grep -qx 'wasm32-wasip2'; then
+        itemDetail='installed'
+    else
+        itemStatus='missing'
+        itemDetail='not installed'
+        itemFix='rustup target add wasm32-wasip2'
+    fi
+}
+
+# Common shape for two of the WASM tools: `$1` is the command to probe, `$2`
+# the Homebrew formula, `$3` the `cargo install` crate.
+function check-wasm-tool {
+    local name="$1" formula="$2" crate="$3"
+    reset-item "${name}"
+    local versionText
+    versionText="$(version-of ${name} --version)"
+    if [[ -n ${versionText} ]]; then
+        itemDetail="${versionText}"
+    elif [[ ${platform} == 'mac' ]]; then
+        itemStatus='missing'
+        itemDetail='not found'
+        itemFix="brew install ${formula}"
+    else
+        itemStatus='missing'
+        itemDetail='not found'
+        itemFix="cargo install ${crate}"
+    fi
+}
+
+function check-wasm-tools {
+    check-wasm-tool 'wasm-tools' 'wasm-tools' 'wasm-tools'
+}
+
+function check-wasmtime {
+    check-wasm-tool 'wasmtime' 'wasmtime' 'wasmtime-cli'
+}
+
+function check-cargo-component {
+    reset-item 'cargo-component'
+    local versionText
+    versionText="$(version-of cargo component --version)"
+    if [[ -n ${versionText} ]]; then
+        itemDetail="${versionText}"
+    elif [[ ${platform} == 'mac' ]]; then
+        itemStatus='missing'
+        itemDetail='not found'
+        itemFix='brew install cargo-component'
+    else
+        itemStatus='missing'
+        itemDetail='not found'
+        itemFix='cargo install cargo-component'
+    fi
+}
+
+# In dependency order: each fix may be a precondition for the checks after it.
+allChecks=(
+    check-homebrew
+    check-node
+    check-npm
+    check-no-brew-rust
+    check-rustup
+    check-toolchain
+    check-wasm-target
+    check-wasm-tools
+    check-wasmtime
+    check-cargo-component
+)
+
+
+#
+# Reporting and installing
+#
+
+function report-item {
+    case "${itemStatus}" in
+        ok)      printf 'ok       %-22s %s\n' "${itemName}" "${itemDetail}" ;;
+        skip)    ;;
+        missing)
+            printf 'MISSING  %-22s %s\n' "${itemName}" "${itemDetail}"
+            printf '         %-22s install: %s\n' '' "${itemFix}"
+            ;;
+        manual)  printf 'MISSING  %-22s %s\n' "${itemName}" "${itemDetail}" ;;
+    esac
+}
+
+# Runs all checks, reporting each. Sets `missingCount` and `manualCount`.
+function run-checks {
+    missingCount=0
+    manualCount=0
+    local c
+    for c in "${allChecks[@]}"; do
+        "${c}"
+        report-item
+        case "${itemStatus}" in
+            missing) (( missingCount++ )) ;;
+            manual)  (( manualCount++ )) ;;
+        esac
+    done
+}
+
+# Runs the fix for the current item, honoring `--dry-run` and confirming
+# destructive steps. Returns nonzero if the fix was declined or failed.
+function apply-fix {
+    echo ''
+    echo "==> ${itemName}: ${itemFix}"
+    if (( dryRun )); then
+        echo '    (dry run; not executed)'
+        return 0
+    fi
+    if (( itemDestructive )); then
+        local answer
+        read -r -p '    This removes something. Proceed? [y/N] ' answer
+        if [[ ${answer} != 'y' && ${answer} != 'Y' ]]; then
+            echo '    Skipped.'
+            return 1
+        fi
+    fi
+    bash -c "${itemFix}" || return 1
+    refresh-path
+}
+
+echo "Platform: ${platform}"
+echo ''
+run-checks
+
+if (( !doInstall )); then
+    echo ''
+    if (( missingCount + manualCount == 0 )); then
+        echo 'All prerequisites present.'
+        exit 0
+    fi
+    echo "Missing: $(( missingCount + manualCount )). Run with \`--install\`" \
+        'to install the automatable ones.'
+    exit 1
+fi
+
+# Install mode. Walk the checks again, fixing as we go, since earlier fixes
+# change the outcome of later checks.
+failures=0
+for c in "${allChecks[@]}"; do
+    "${c}"
+    if [[ ${itemStatus} == 'missing' ]]; then
+        apply-fix || (( failures++ ))
+    fi
+done
+
+echo ''
+echo 'Rechecking:'
+echo ''
+run-checks
+echo ''
+
+if (( dryRun )); then
+    echo 'Dry run complete.'
+    exit 0
+elif (( failures + missingCount + manualCount == 0 )); then
+    echo 'All prerequisites present.'
+    exit 0
+else
+    echo "Still missing: $(( missingCount + manualCount )); see above."
+    exit 1
+fi

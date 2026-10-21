@@ -84,9 +84,15 @@ Install them:
 
 ### Verify
 
-With `scripts/dev-setup.sh` sourced, each of these should print a version, and
-`cargo` should be a `rustup` proxy, not a distribution or Homebrew `rust`
-binary:
+`scripts/dev-check-prerequisites` checks all of the above and reports each item
+as present or missing, with the install command beside each miss. With
+`--install` it performs the automatable missing steps (asking before anything
+destructive); add `--dry-run` to see what it would do. On Linux it does not
+install Node or `rustup` itself, only what those two can then install.
+
+By hand, with `scripts/dev-setup.sh` sourced, each of these should print a
+version, and `cargo` should be a `rustup` proxy, not a distribution or Homebrew
+`rust` binary:
 
 ```
 node --version
