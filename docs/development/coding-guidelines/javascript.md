@@ -147,3 +147,5 @@ run provides the Jest API is a build matter (see BL-004).
 * Methods that throw on trouble are not specially named; methods that return
   `null` on trouble carry the `ElseNull` suffix.
 * A CLI entry point under `bin/` may use `console`; library code may not.
+* No copyright or license header comments, for now. The `commonfabric` project
+  has not yet settled on a license; headers come when it does.
