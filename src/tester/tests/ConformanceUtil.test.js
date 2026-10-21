@@ -8,6 +8,8 @@ describe('isCaseFile()', () => {
     ${'array/array-rejects.txt'}          | ${true}
     ${'array/array-1.txt'}                | ${true}
     ${'array/array-12.txt'}               | ${true}
+    ${'array/array-conversions.txt'}      | ${true}
+    ${'array/array-conversion.txt'}       | ${false}
     ${'x/y/array/array-1.txt'}            | ${true}
     ${'README.md'}                        | ${false}
     ${'array/README.md'}                  | ${false}
@@ -68,6 +70,21 @@ describe('parseFile()', () => {
     });
   });
 
+  test('parses a conversions file', () => {
+    const text = '[ 1 ]\n--> simple-indented\n[\n  1\n]\n\n{ b: 1,\n  a: 2 }\n--> compact\n{a:2,b:1}\n';
+    const got  = ConformanceUtil.parseFile('array/array-conversions.txt', text);
+
+    expect(got).toStrictEqual({
+      path:  'array/array-conversions.txt',
+      area:  'array',
+      kind:  'conversion',
+      cases: [
+        { line: 1, format: 'simple-indented', source: '[ 1 ]',             expected: '[\n  1\n]' },
+        { line: 7, format: 'compact',         source: '{ b: 1,\n  a: 2 }', expected: '{a:2,b:1}' }
+      ]
+    });
+  });
+
   test('splits an access line at the first ` == `', () => {
     const got = ConformanceUtil.parseFile('string/string-1.txt', '"a == b"\n\nvalue == "a == b"\n');
 
@@ -82,6 +99,11 @@ describe('parseFile()', () => {
     ${'an access file with a stray blank'} | ${'null/null-1.txt'}   | ${'null\n\nvalue == null\n\nvalue.type == "null"\n'}
     ${'a malformed access line'}  | ${'null/null-1.txt'}            | ${'null\n\nvalue.type: "null"\n'}
     ${'an access not on `value`'} | ${'null/null-1.txt'}            | ${'null\n\nx == 1\n'}
+    ${'a conversion case with no format line'}   | ${'null/null-conversions.txt'} | ${'null\nnull\n'}
+    ${'a conversion case with a bare `-->`'}     | ${'null/null-conversions.txt'} | ${'null\n-->\nnull\n'}
+    ${'a conversion case with two format lines'} | ${'null/null-conversions.txt'} | ${'null\n--> compact\nnull\n--> compact\nnull\n'}
+    ${'a conversion case with no value'}         | ${'null/null-conversions.txt'} | ${'--> compact\nnull\n'}
+    ${'a conversion case with no expected text'} | ${'null/null-conversions.txt'} | ${'null\n--> compact\n'}
   `('rejects $label', ({ path, text }) => {
     expect(() => ConformanceUtil.parseFile(path, text)).toThrow();
   });

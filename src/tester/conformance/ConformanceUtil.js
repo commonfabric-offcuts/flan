@@ -15,6 +15,10 @@
  *   `null` for an `error` line.
  * * Reject file: `{ path, area, kind: 'reject', cases }`, each case being
  *   `{ line, text }`, a text which must fail to parse.
+ * * Conversions file: `{ path, area, kind: 'conversion', cases }`, each case
+ *   being `{ line, format, source, expected }`: converting `source` to the
+ *   named format (`compact` or `simple-indented`) must produce exactly
+ *   `expected`.
  *
  * `line` is the 1-based line number in the file at which the item starts.
  */
@@ -30,7 +34,10 @@ export class ConformanceUtil {
   static #EQUALS_LINE_REGEX = /^(value.*?) == (.+)$/;
 
   /** @type {RegExp} Matcher for case file paths, with the area and the kind. */
-  static #PATH_REGEX = /^(?:.*\/)?([a-z]+)\/\1-(round-trips|rejects|[0-9]+)\.txt$/;
+  static #PATH_REGEX = /^(?:.*\/)?([a-z]+)\/\1-(round-trips|rejects|conversions|[0-9]+)\.txt$/;
+
+  /** @type {RegExp} Matcher for the format line within a conversion case. */
+  static #FORMAT_LINE_REGEX = /^--> ([a-z-]+)$/gm;
 
   /**
    * Parses all the given files, in order. Files which are not conformance
@@ -75,6 +82,9 @@ export class ConformanceUtil {
       }
       case 'rejects': {
         return { path, area, kind: 'reject', cases: paragraphs };
+      }
+      case 'conversions': {
+        return ConformanceUtil.#parseConversions(path, area, paragraphs);
       }
       default: {
         return ConformanceUtil.#parseAccess(path, area, paragraphs);
@@ -125,6 +135,40 @@ export class ConformanceUtil {
     }
 
     return { path, area, kind: 'access', value, accesses };
+  }
+
+  /**
+   * Parses a conversions file, given its paragraphs.
+   *
+   * @param {string} path Path of the file, for error messages.
+   * @param {string} area The area name.
+   * @param {Array<{ line: number, text: string }>} paragraphs The paragraphs.
+   * @returns {object} The parsed file.
+   */
+  static #parseConversions(path, area, paragraphs) {
+    const cases = [];
+
+    for (const { line, text } of paragraphs) {
+      const matches = [...text.matchAll(ConformanceUtil.#FORMAT_LINE_REGEX)];
+
+      if (matches.length !== 1) {
+        throw new Error(`${path}:${line}: Expected exactly one \`--> <format>\` line in the case.`);
+      }
+
+      const [match]  = matches;
+      const format   = match[1];
+      const source   = text.slice(0, match.index - 1);
+      const expected = text.slice(match.index + match[0].length + 1);
+
+      if ((source === '') || (expected === '') || (match.index === 0)
+          || ((match.index + match[0].length) === text.length)) {
+        throw new Error(`${path}:${line}: Missing value or expected text in the case.`);
+      }
+
+      cases.push({ line, format, source, expected });
+    }
+
+    return { path, area, kind: 'conversion', cases };
   }
 
   /**

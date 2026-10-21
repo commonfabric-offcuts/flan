@@ -1,0 +1,19 @@
+0x1F
+--> compact
+31
+
++1_000
+--> compact
+1000
+
+-0b101
+--> compact
+-5
+
+-0
+--> compact
+0
+
+0X_ff
+--> simple-indented
+255

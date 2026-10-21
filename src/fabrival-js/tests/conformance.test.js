@@ -12,6 +12,6 @@ describe('conformance cases', () => {
     const kinds = new Set(files.map((f) => f.kind));
 
     expect(files.length).toBeGreaterThan(10);
-    expect([...kinds].sort()).toStrictEqual(['access', 'reject', 'round-trip']);
+    expect([...kinds].sort()).toStrictEqual(['access', 'conversion', 'reject', 'round-trip']);
   });
 });

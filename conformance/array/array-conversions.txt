@@ -1,0 +1,22 @@
+[void, void, 1]
+--> compact
+[void*2,1]
+
+[void, void, 1]
+--> simple-indented
+[
+  void * 2,
+  1
+]
+
+[void * 1, 2, void * 0x2, void]
+--> compact
+[void,2,void*3]
+
+[ 1 , [ 2 ] ]
+--> compact
+[1,[2]]
+
+[ ]
+--> simple-indented
+[]

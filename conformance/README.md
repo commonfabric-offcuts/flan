@@ -13,6 +13,7 @@ Each directory contains:
 * An optional "round trip" file.
 * Zero or more "access" case files.
 * An optional "rejects" file.
+* An optional "conversions" file.
 
 ## Round Trip Cases
 
@@ -57,6 +58,33 @@ implementations (see `docs/development/building.md`). The runner,
 `src/tester/conformance/run-cli.js`, is implementation-agnostic: it drives any
 `fvi` command line, feeding each case on stdin, and spells out in its header
 comment exactly which invocations it makes and compares.
+
+## Conversion Cases
+
+A "conversions" file, named `<area>-conversions.txt`, consists of a series of
+one or more cases, separated by a blank line. Each case is, in order:
+
+* The text of a single value (no specific spacing requirement, and typically
+  _not_ in canonical form).
+* A line of the form `--> <format>`, where `<format>` names a conversion
+  format: `compact` or `simple-indented`. (The names are the same as the
+  `--format` option values of `fvi`.)
+* The exact text which the implementation must produce when converting that
+  value to that format.
+
+Neither the value nor the expected text may contain a blank line.
+
+These exist because the other case kinds cannot see every normalization: the
+round-trip cases start from canonical text, and the access cases compare both
+sides after conversion. A conversion case pins the output for a specific
+non-canonical input, such as key order in a record, merging of adjacent array
+holes, or the plain-decimal form of a hex integer. The set is intentionally
+limited to such special cases; the round-trip files remain the broad check.
+
+To be considered correct, an implementation must demonstrate:
+
+* For each case, converting the value to the named format, producing the
+  expected text exactly.
 
 ## Reject Cases
 

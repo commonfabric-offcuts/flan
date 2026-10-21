@@ -1,0 +1,35 @@
+1E5
+--> compact
+100000.
+
+.5
+--> compact
+0.5
+
++1.50
+--> compact
+1.5
+
+1_000.0
+--> compact
+1000.
+
+-0.
+--> compact
+-0.
+
++infinity
+--> compact
+infinity
+
+1e-7
+--> simple-indented
+1e-7
+
+1e21
+--> compact
+1e+21
+
+100000000000000000000.
+--> compact
+100000000000000000000.

@@ -1,0 +1,16 @@
+"a\u{41}"
+--> compact
+"aA"
+
+"\u{7F}\u{0A}\u{9}"
+--> compact
+"\u{7f}\n\t"
+
+"a\
+b"
+--> compact
+"ab"
+
+"\u{E9}"
+--> compact
+"é"

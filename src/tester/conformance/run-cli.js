@@ -20,6 +20,8 @@
 //   expression against the compact output of `<result>`, and `error ...`
 //   requires a nonzero exit.
 // * Reject case: parsing must exit nonzero.
+// * Conversion case: `--format=<format>` of the value must yield the expected
+//   text exactly.
 //
 // Mind that a broken `fvi` which fails on everything passes all the `error`
 // and reject cases; the round-trip and `==` cases are the positive controls.
@@ -173,6 +175,16 @@ function casesForFile(command, file) {
         result.push({
           id:  label(line, 'reject'),
           run: () => check(ctx('parse'), ['--format=compact'], text, { ok: false })
+        });
+      }
+      break;
+    }
+
+    case 'conversion': {
+      for (const { line, format, source, expected } of file.cases) {
+        result.push({
+          id:  label(line, `conversion to ${format}`),
+          run: () => check(ctx('convert'), [`--format=${format}`], source, { ok: true, stdout: expected })
         });
       }
       break;
