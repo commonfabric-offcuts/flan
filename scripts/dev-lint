@@ -1,0 +1,130 @@
+#!/bin/bash
+#
+# Lints the JavaScript trees under `src/`, using `src/eslint.config.mjs`.
+#
+#     scripts/dev-lint [--fix] [--rebuild] [<path> ...]
+#
+# On first use (or with `--rebuild`), installs ESLint and its plugins into
+# `out/lint/`; per `docs/development/building.md`, nothing lands outside `out/`.
+# The config file is copied next to that install so that its imports resolve,
+# and ESLint runs with `src/` as the working directory. <path>s are relative to
+# `src/`; the default is every JS tree that exists, plus the config file itself.
+# `--fix` passes through to ESLint.
+
+scriptDir="$(cd "$(dirname "$0")" && pwd)"
+projectDir="$(cd "${scriptDir}/.." && pwd)"
+srcDir="${projectDir}/src"
+lintDir="${projectDir}/out/lint"
+
+
+#
+# Argument parsing
+#
+
+doFix=0
+doRebuild=0
+paths=()
+
+while (( $# > 0 )); do
+    case "$1" in
+        --fix)     doFix=1 ;;
+        --rebuild) doRebuild=1 ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        --)
+            shift
+            paths+=("$@")
+            break
+            ;;
+        -*)
+            echo "Unknown option: $1" 1>&2
+            exit 2
+            ;;
+        *) paths+=("$1") ;;
+    esac
+    shift
+done
+
+
+#
+# Linter installation
+#
+
+# Pinned at the major versions the Lactoserv project uses.
+packageJson=$'{
+  "name": "fabrival-lint",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "eslint": "^10.10.0",
+    "eslint-plugin-jest": "^29.16.6",
+    "eslint-plugin-jsdoc": "^64.3.6",
+    "globals": "^17.12.0"
+  }
+}'
+
+function install-linter {
+    local needInstall=0
+
+    if (( doRebuild )); then
+        rm -rf "${lintDir}"
+    fi
+
+    mkdir -p "${lintDir}" || return "$?"
+
+    if [[ ! -r ${lintDir}/package.json ]] \
+        || [[ "$(cat "${lintDir}/package.json")" != "${packageJson}" ]]; then
+        echo "${packageJson}" > "${lintDir}/package.json" || return "$?"
+        needInstall=1
+    elif [[ ! -x ${lintDir}/node_modules/.bin/eslint ]]; then
+        needInstall=1
+    fi
+
+    if (( needInstall )); then
+        echo 'Installing the linter...'
+        (cd "${lintDir}" && npm install --no-audit --no-fund --loglevel=error) \
+        || return "$?"
+    fi
+}
+
+install-linter || exit "$?"
+
+
+#
+# Main script
+#
+
+cp "${srcDir}/eslint.config.mjs" "${lintDir}/eslint.config.mjs" || exit "$?"
+
+if (( ${#paths[@]} == 0 )); then
+    paths=('eslint.config.mjs')
+    for tree in fabrival-js fabrival-js-wasm; do
+        if [[ -d ${srcDir}/${tree} ]]; then
+            paths+=("${tree}")
+        fi
+    done
+fi
+
+eslintOpts=(
+    --config "${lintDir}/eslint.config.mjs"
+    --cache --cache-location "${lintDir}/cache"
+    --no-warn-ignored
+    --no-error-on-unmatched-pattern
+)
+
+if (( doFix )); then
+    eslintOpts+=(--fix)
+fi
+
+cd "${srcDir}" || exit "$?"
+
+if "${lintDir}/node_modules/.bin/eslint" "${eslintOpts[@]}" "${paths[@]}"; then
+    echo 'No linter errors! Yay!'
+else
+    exit 1
+fi

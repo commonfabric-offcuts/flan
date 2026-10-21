@@ -1,7 +1,149 @@
 Coding Guidelines: JavaScript
 =============================
 
+These apply to the JavaScript trees under `src/` (`fabrival-js` and
+`fabrival-js-wasm`). They are adapted from the conventions of the
+[Lactoserv](https://github.com/danfuzz/lactoserv) project; where this document
+is silent, that project's practice is a reasonable default.
+
 ## Basic style and language conformance
 
-We use `eslint` and `prettier` to enforce basic style and language conformance.
-Code must pass the defined linter and layout rules in order to be checked in.
+Basic style (indentation, quoting, semicolons, JSDoc shape, and so on) is
+enforced by `eslint` with the `@stylistic` plugin. See `src/eslint.config.mjs`
+for the rules and `scripts/dev-lint` to run them. Anything the linter complains
+about is a problem to be fixed before merging to `main`.
+
+There is no separate formatter. The lint rules _are_ the layout rules, and they
+allow (and the code uses) column-aligned object values, which a formatter such
+as Prettier would undo.
+
+TLDR of the enforced style, for orientation:
+
+* Two-space indentation; 120-column lines for code, 80 for comments.
+* Single quotes; semicolons; no trailing commas; `1tbs` braces.
+* `const` by default and never `var`; `===` always.
+* Core Node modules are imported with the `node:` prefix.
+* Unused variables and parameters are errors unless suffixed `_unused`.
+
+### Imports
+
+`import` lines go from "general" to "specific," with a blank line between each
+related section: external packages first, then other packages of this project,
+then intra-package `#` imports. Two blank lines follow the last import.
+
+## Runtime neutrality
+
+Everything under `lib/` runs unchanged in Node, in a browser, and (for
+`fabrival-js-wasm`) wherever the transpiled component runs. So `lib/` uses only
+ECMAScript built-ins: no `node:` imports, and no `process`, `Buffer`, or
+filesystem access. Those belong in `bin/` (the CLI) and in build scripts. The
+linter enforces this per directory.
+
+## Code comments
+
+Use GitHub-flavored Markdown in all code comments, JSDoc and otherwise, with
+`*` for unordered list items.
+
+Use JSDoc comments to document every class member and top-level module
+definition (classes, functions, other variables). A missing JSDoc comment means
+"I forgot to write a comment," not "no comment needed." A bare
+`/** @override */` is the way to say "no comment needed" on an overriding
+method.
+
+Two conventional comments:
+
+* `// @defaultConstructor` in place of an intentionally omitted constructor.
+* `// @emptyBlock` as the sole line of an intentionally empty block, when there
+  is nothing more specific to say.
+
+## Canonical order of items in a class declaration
+
+Other than direct fields, each section of a class is sorted alphabetically,
+unless there is a readability-related reason not to. Order of sections:
+
+```javascript
+export class Florp {
+  #privateField;
+  ...
+
+  constructor() { ... }
+
+  get publicAccessor() { ... }
+  set publicAccessor() { ... }
+  ...
+
+  publicMethod() { ... }
+  ...
+
+  _impl_method() { ... }
+  ...
+  _prot_method() { ... }
+  ...
+
+  get #privateAccessor() { ... }
+  #privateMethod() { ... }
+  ...
+
+  //
+  // Static members
+  //
+
+  ... same order as instance members, plus ...
+
+  static InnerClass = class InnerClass { ... }
+  ...
+}
+```
+
+## Class naming
+
+* `Base<Name>`: an abstract base class. Methods for subclasses to fill in are
+  named `_impl_<name>()` (see below) and throw if the base implementation is
+  reached.
+* `Intf<Name>`: an interface, used with `@interface` and `@implements` and as
+  the declared type of variables and properties.
+* `Type<Name>`: a `@typedef`, used to annotate arguments and properties.
+* `<Name>Util`: a utility class with only `static` methods, never instantiated.
+
+## Member naming
+
+### Prefixes
+
+* `_impl_<name>()`: declared by a base class, either abstract or with a default
+  implementation, for subclasses to override. Called only by the defining base
+  class. Members _not_ so marked are effectively `final`.
+* `_prot_<name>()`: defined by a base class for subclasses to call; neither
+  overridden nor used outside the class hierarchy. Effectively `protected
+  final`.
+* `_testing_<name>()`: exists only to let unit tests break encapsulation. Only
+  test files may call it, and the linter checks.
+
+### Morphemes
+
+* `<thing>From<thing>()`: the pattern for conversions, phrased with "from" so
+  that in `foo = fooFromBar(bar)` each name sits next to its label.
+* `*OrNull*`: the method accepts or returns (depending on position) a nullable
+  value without treating `null` as an error. `fooOrNullFromString()` returns a
+  `foo` or `null`; `fooFromStringOrNull()` accepts `null` and always returns a
+  `foo`.
+* `*ElseNull()`: the method returns `null` on an expected error instead of
+  throwing. Often paired with a same-named method without the suffix, which
+  does throw.
+* `mustBe<thing>()`: a `static` method that checks its argument's type and
+  returns it, or an instance method that checks `this`. Both throw on mismatch.
+
+## Testing
+
+Unit tests live in `tests/` directly under each JS tree, in files named
+`<Subject>.test.js`, and use Jest's `describe()`, `test()`, and `expect()`.
+Disabled (`.skip`) and focused (`.only`) tests are lint errors. The same test
+files are meant to run in Node and, via Playwright, in Chromium; how the browser
+run provides the Jest API is a build matter (see BL-004).
+
+## Ledger of arbitrary decisions
+
+* Anything the linter complains about is fixed before merging to `main`.
+* `'utf-8'` (with the hyphen) is the spelling of the UTF-8 encoding.
+* Methods that throw on trouble are not specially named; methods that return
+  `null` on trouble carry the `ElseNull` suffix.
+* A CLI entry point under `bin/` may use `console`; library code may not.

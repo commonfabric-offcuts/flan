@@ -112,6 +112,19 @@ is _not_ source-controlled. After building, `out` hermetically contains
 everything needed to run; that is, it does not refer back to the
 source-controlled directories of the project.
 
+## Linting
+
+```
+scripts/dev-lint
+```
+
+Lints the JavaScript trees under `src/` with the configuration in
+`src/eslint.config.mjs`. On first use it installs ESLint and its plugins into
+`out/lint/`; nothing lands in `src/`. `--fix` applies ESLint's automatic fixes,
+`--rebuild` reinstalls the linter, and paths (relative to `src/`) narrow the
+run. See `docs/development/coding-guidelines/javascript.md` for what the rules
+mean.
+
 ## Placeholder
 
 More to come!
