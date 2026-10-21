@@ -134,9 +134,11 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Square bracket-surrounded.
   * Comma-separated values.
   * Values must be specified.
-  * `.length` can be applied to get the length.
+  * `.length` to get the length, which includes sparse array holes.
+  * `.size` to get the count of elements, which _does not_ include sparse array
+    holes.
   * Square bracket syntax to retrieve values by index.
-  * TODO: Sparse array support.
+  * TODO: Sparse array syntactic and stringification support.
 
 * boolean: `true`
   * Just `true` or `false`.
@@ -152,7 +154,7 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
       * `(: 0x` on its own line.
       * Up to 16 bytes per content line, with a space every four bytes.
       * `:)` on its own line.
-  * `.length` to get the length in bytes.
+  * `.length` or `.size` to get the length in bytes.
   * Square bracket syntax to retrieve bytes by index.
 
 * float: `3.14159`
@@ -208,7 +210,7 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
     keys.
   * Properties are always accessed with bracket syntax (`["key"]`) syntax, not
     dot syntax (not `.key`).
-  * `.length` can be applied to get the length (count of properties).
+  * `.size` to get the count of properties.
 
 * string: `"I am stringy!"`
   * Always double-quote-delimited.
@@ -217,8 +219,8 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Recognizes arbitrary Unicode value escape `\u{xxxx}`, where `xxxx` is the
     hex for any Unicode code point, _including unpaired surrogates._
   * Recognizes `\` followed by a newline to ignore the newline.
-  * `.length` can be applied to get the Unicode code point length (notably, not
-    UTF-8 or UTF-16 length).
+  * `.length` or `.size` can be applied to get the Unicode code point length
+    (notably, not UTF-8 or UTF-16 length).
   * Square bracket syntax to retrieve values (single-character strings) by
     index.
 
@@ -239,8 +241,10 @@ character.
 
 * `[key]` or `[index]` -- Gets the value based on a record key, array index,
   string index, or byte array index.
-* `.length` -- Gets the length of a record, array, string, or byte array.
+* `.length` -- Gets the length of a array, string, or byte array.
 * `.payload` -- Gets the payload of an instance.
+* `.size` -- Gets the size (value count) of a record, array, string, or byte
+  array.
 * `.string` -- Gets the "key string" of a symbol.
 * `.tag` -- Gets the type tag of an instance.
 * `.type` -- Gets the type of any value, e.g. `integer` for an integer or

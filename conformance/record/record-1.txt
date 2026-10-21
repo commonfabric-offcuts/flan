@@ -1,6 +1,6 @@
 { a: 10, b: true }
 
 value.type == "record"
+value.size == 2
 value["a"] == 10
 value["b"] == true
-value.length == 2

@@ -2,4 +2,5 @@
 
 value.type == "array"
 value.length == 1
+value.size == 1
 value[0] == 1
