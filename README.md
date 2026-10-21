@@ -1,13 +1,16 @@
-`fvi`: Fabric Value Inspector
-=============================
+`fabrival` and `fvi`: Fabric Value tools
+========================================
 
-Fabric Value Inspector, or `fvi`, is a reader, writer, and modifier of
-`FabricValue` data. It is notionally like `jq` but for `FabricValue`,
-though the modification syntax is not particularly related.
+The Fabric Value tools implement reading, writing, access, and modification of
+`FabricValue` data. It is delivered both as a library called `fabrival` and a
+CLI tool called `fvi` ("Fabric Value Inspector"). `fvi` is notionally like `jq`
+but for `FabricValue`, though the modification syntax is not particularly
+related.
 
-Its reference implementation is pure JavaScript (ECMAScript 2026). It also has
+The reference implementation is pure JavaScript (ECMAScript 2026). It also has
 an implementation in Rust. It is shipped as both standalone CLI binaries for
-the `fvi` utility as well as in the form of a WebAssembly (WASM) library.
+the `fvi` utility as well as libraries available for use in JavaScript and
+Rust.
 
 ## Quick guide (examples)
 
