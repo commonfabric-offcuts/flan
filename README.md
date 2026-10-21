@@ -198,16 +198,27 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * When converted to a string:
     * No leading `+`.
     * No `_` spacing.
-    * Zeros are represented as `0.0` and `-0.0`, per se.
-    * Always in minimal-required-digits form, while still abiding by the other
-      constraints as stated here.
-    * When a dot is used, there is always at least one digit to the right of the
-      dot (`1.0` and not just `1.`).
-    * _Always_ `e+NNN` (with `+`) for positive exponents, when emitting an `e`
-      form. No zero-padding of the exponent (whatever the sign).
-    * Values in the range `10**-4 <= |value| < 10**16` are represented without
-      an `e` exponent. Values outside that range _do_ get represented with an
-      `e` exponent. (This is meant to match Python.)
+    * The non-finite values are `infinity`, `-infinity`, and `nan`.
+    * Finite values follow the ECMAScript specification for converting a
+      number to a string, [ECMA-262 `Number::toString(x, 10)`
+      ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring), with one
+      exception, noted below. In summary:
+      * The digits are the shortest sequence which uniquely identifies the
+        value (minimal round-trip digits). Where more than one such sequence
+        exists, the one closest to the value is used, with ties going to an
+        even final digit. (ECMA-262 only recommends this tie-breaking; here it
+        is required, so that all implementations agree.)
+      * With `n` the position of the decimal point relative to those digits,
+        values with `-6 < n <= 21` (that is, `10**-6 <= |value| < 10**21`,
+        along with zero) are represented without an `e` exponent, and values
+        outside that range are represented with one, as `d.ddde+NNN` or
+        `d.ddde-NNN`. A single digit has no dot (`5e-324`). There is _always_
+        a `+` or `-` on the exponent and no zero-padding of it.
+    * The exception: a float is always distinguishable from an integer, so when
+      the ECMAScript conversion would produce only digits (an integral value
+      below `10**21`), a dot is appended: `1.`, `100.`, `-0.`, and
+      `1000000000000000.`, but `1e+21`. There is no requirement for a digit
+      after the dot.
 
 * instance: `(: MyType@123: { x: 876 } :)`
   * General form for type-tagged values.
