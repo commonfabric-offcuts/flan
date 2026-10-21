@@ -9,13 +9,8 @@ related.
 
 The reference implementation is pure JavaScript (ECMAScript 2026). It also has
 an implementation in Rust. It can be built as both a standalone CLI and in
-library form for these target environments:
-
-* JavaScript on POSIX (using Node)
-* JavaScript in a browser environment (library only, no CLI)
-* Rust on POSIX (compiled to binary)
-* WASM library for browsers and other environments (compiled library)
-* WASM CLI on POSIX (using `wasip2`)
+library form for POSIX, WASM, and browser environments. (See the `README.md`
+files in the `src` subdirectories for more detail.)
 
 ## Quick guide (examples)
 
