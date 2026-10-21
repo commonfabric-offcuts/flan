@@ -233,6 +233,10 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
 * undefined: `undefined`
   * Singleton type.
 
+* TODO
+  * set, possibly `[: value, value :]`.
+  * map, possibly `{: key: value, key: value :}`.
+
 **Note:** An "identifier" is a non-empty sequence of ASCII-alphanumeric
 characters of length up to 256, which must start with an alpha (non-numeric)
 character.
