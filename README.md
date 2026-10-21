@@ -14,8 +14,8 @@ library form for these target environments:
 * JavaScript on POSIX (using Node)
 * JavaScript in a browser environment (library only, no CLI)
 * Rust on POSIX (compiled to binary)
-* WASM native (compiled library)
-* WASM on POSIX (using Node)
+* WASM library for browsers and other environments (compiled library)
+* WASM CLI on POSIX (using `wasip2`)
 
 ## Quick guide (examples)
 
