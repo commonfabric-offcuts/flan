@@ -33,13 +33,18 @@ An "access" file consists of, in order:
 * A blank line.
 * One or more access expressions, each starting at the start of a line.
 
-Access expressions are of the form `value<path> == <result>`, where `value` is
-literal and `<path>` is one or more path components, and `<result>` is the
-expected result in text form (no specific spacing requirement).
+Access expressions are of one of these forms:
+
+* `value<path> == <result>`, where `value` is literal, `<path>` is one or more
+  path components, and `<result>` is the expected result in text form (no
+  specific spacing requirement).
+* `error value<path>`, where `value` and `<path>` are as above, and evaluation
+  is expected to report an error rather than produce a value.
 
 To be considered correct, an implementation must demonstrate:
 
-* For each access, extracting the indicated component of the value, outputting a
-  value which is equal to the corresponding `<result>`. Comparison can be
-  performed textually, after converting `<result>` into a consistent output
-  form (e.g. compact single-line form).
+* For each `==` access, extracting the indicated component of the value,
+  outputting a value which is equal to the corresponding `<result>`. Comparison
+  can be performed textually, after converting `<result>` into a consistent
+  output form (e.g. compact single-line form).
+* For each `error` access, reporting an error when evaluating it.

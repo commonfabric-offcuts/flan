@@ -120,6 +120,15 @@ by each element starting a new line, and finally the closing indicator on its
 own line. Each layer of structure nesting increases the indentation by the
 defined indentation amount (which is fixed at two spaces, as of this writing).
 
+### Whitespace and punctuation
+
+* Whitespace is allowed between any two tokens. The recognized whitespace
+  characters are space, newline (`\n`), carriage return (`\r`), and tab
+  (`\t`).
+* Trailing commas (e.g. `[1, 2,]`) are a syntax error.
+* Unnecessary leading zeros on numbers (e.g. `007` or `00.5`) are a syntax
+  error. (This avoids any confusion with octal notation.)
+
 ### Types
 
 `FabricValue` is a data type that encompasses:
@@ -168,7 +177,9 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
 * float: `3.14159`
   * IEEE754 64-bit.
   * Decimal representation only. (No `0x` or `0b` prefixes.)
-  * `eNNN`, `e+NNN`, or `e-NNN` for exponents.
+  * The dot may be at the start or end of the number (`.5` and `5.` are both
+    accepted).
+  * `eNNN`, `e+NNN`, or `e-NNN` for exponents. `e` and `E` are both accepted.
   * `-` prefix for negative numbers.
   * Optional `+` prefix for positive numbers.
   * Special non-finite values: `infinity`, `+infinity`, `-infinity`, `nan`.
@@ -196,7 +207,7 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * General form for type-tagged values.
   * Unquoted type tag syntax is an identifier followed optionally by an `@` and
     a whole number version (no leading zeros). Tag can be an arbitrary quoted
-    string if it doesn't fit the syntax.
+    string (including the empty string) if it doesn't fit the syntax.
   * Payload can be any value.
   * `.tag` to get the tag.
   * `.payload` to get the payload.
@@ -206,8 +217,9 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * `-` prefix for negative numbers.
   * Optional `+` prefix for positive numbers.
   * Accepts `0x` prefix to denote hex. `+` or `-` goes _before_ `0x`. Lower and
-    upper case are both accepted.
-  * Accepts `0b` prefix to denote binary. `+` or `-` goes _before_ `0b`.
+    upper case are both accepted, for the `x` as well as the digits.
+  * Accepts `0b` prefix to denote binary. `+` or `-` goes _before_ `0b`. Lower
+    and upper case are both accepted for the `b`.
   * Accepts `_` in the middle of numbers (for spacing); not accepted at the
     start or end. Allowed after a `0x` or `0b` prefix.
   * When converting to a string, always plain decimal with no `_`s and no `+`
@@ -241,6 +253,9 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
     (notably, not UTF-8 or UTF-16 length).
   * Square bracket syntax to retrieve values (single-character strings) by
     index.
+  * When converted to a string, characters are output unescaped, except for
+    ASCII control characters (`U+0000` through `U+001F`, and `U+007F` DEL) and
+    unpaired surrogates, which are escaped.
 
 * symbol: `@MySymbol`
   * Unquoted syntax is allowed if the symbol value is an identifier.
