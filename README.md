@@ -205,7 +205,7 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * Accepts `0x` prefix to denote hex. `+` or `-` goes _before_ `0x`.
   * Accepts `0b` prefix to denote binary. `+` or `-` goes _before_ `0b`.
   * Accepts `_` in the middle of numbers (for spacing); not accepted at the
-    start or end. Allowed after a `0x` or `0b` prefex.
+    start or end. Allowed after a `0x` or `0b` prefix.
   * When converting to a string, always plain decimal with no `_`s and no `+`
     prefix.
 
@@ -260,7 +260,7 @@ character.
 * `[key]` or `[index]` -- Gets the value based on a record key, array index,
   string index, or byte array index. Non-existent keys and indices (including
   negative indices and array holes) are errors.
-* `.length` -- Gets the length of a array, string, or byte array.
+* `.length` -- Gets the length of an array, string, or byte array.
 * `.payload` -- Gets the payload of an instance.
 * `.size` -- Gets the size (value count) of a record, array, string, or byte
   array.
