@@ -5,7 +5,10 @@
 //         <command> [<arg>...]
 //
 // `<command>` plus `<arg>`s is how to run `fvi`; the runner appends its own
-// arguments (`--format=...` and an expression) and feeds the value on stdin.
+// arguments (`--read=one-value`, `--format=...`, and an expression) and feeds
+// the value on stdin. Every case is about exactly one value, and `fvi` reads a
+// series of values by default, hence `--read=one-value`; without it, a reject
+// case such as `1 2` would be two fine values.
 // `--only` restricts the run to files whose path contains the given text.
 // `--jobs` sets how many `fvi` processes run at once (default 8).
 //
@@ -79,7 +82,7 @@ function runFvi(command, stdin) {
 async function check(ctx, extraArgs, input, want) {
   const command = [...ctx.command, ...extraArgs];
   const result  = await runFvi(command, `${input}\n`);
-  const failure = { step: ctx.step, args: extraArgs, input, result };
+  const failure = { step: ctx.step, command, input, result };
 
   if (want.ok) {
     if (result.code !== 0) {
@@ -114,11 +117,12 @@ function casesForFile(command, file) {
         result.push({
           id:  label(line, 'round-trip'),
           run: async () => {
-            const c = ctx('compact of indented');
-            const r = await runFvi([...command, '--format=compact'], `${text}\n`);
+            const c   = ctx('compact of indented');
+            const cmd = [...command, '--format=compact'];
+            const r   = await runFvi(cmd, `${text}\n`);
 
             if (r.code !== 0) {
-              return { step: c.step, args: ['--format=compact'], input: text,
+              return { step: c.step, command: cmd, input: text,
                 result: r, problem: 'Expected success (exit 0).' };
             }
 
@@ -154,10 +158,11 @@ function casesForFile(command, file) {
           result.push({
             id:  label(line, `${expr} == ${expected}`),
             run: async () => {
-              const want = await runFvi([...command, '--format=compact'], `${expected}\n`);
+              const cmd  = [...command, '--format=compact'];
+              const want = await runFvi(cmd, `${expected}\n`);
 
               if (want.code !== 0) {
-                return { step: 'parse expected result', args: ['--format=compact'],
+                return { step: 'parse expected result', command: cmd,
                   input: expected, result: want, problem: 'Expected success (exit 0).' };
               }
 
@@ -211,7 +216,7 @@ async function runAll(cases, jobs) {
       try {
         results[i] = await cases[i].run();
       } catch (e) {
-        results[i] = { step: 'run', args: [], input: '', problem: `Runner error: ${e.message}` };
+        results[i] = { step: 'run', command: [], input: '', problem: `Runner error: ${e.message}` };
       }
     }
   }
@@ -242,7 +247,7 @@ function report(id, f) {
     `FAIL ${id}`,
     `  step:    ${f.step}`,
     `  problem: ${f.problem}`,
-    `  args:    ${f.args.map((a) => JSON.stringify(a)).join(' ')}`,
+    `  command: ${f.command.map((a) => JSON.stringify(a)).join(' ')}`,
     `  stdin:\n${indent(f.input)}`
   ];
 
@@ -280,9 +285,10 @@ async function main() {
     }
   }
 
-  const [dir, ...command] = rest;
+  const [dir, ...baseCommand] = rest;
+  const command = [...baseCommand, '--read=one-value'];
 
-  if (!(dir && (command.length > 0) && Number.isInteger(jobs) && (jobs > 0))) {
+  if (!(dir && (baseCommand.length > 0) && Number.isInteger(jobs) && (jobs > 0))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--only=<text>] <conformance-dir> <command> [<arg>...]');
     return 2;
   }

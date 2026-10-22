@@ -56,8 +56,10 @@ To be considered correct, an implementation must demonstrate:
 `scripts/dev-conformance` runs every case here against the built `fvi`
 implementations (see `docs/development/building.md`). The runner,
 `src/tester/conformance/run-cli.js`, is implementation-agnostic: it drives any
-`fvi` command line, feeding each case on stdin, and spells out in its header
-comment exactly which invocations it makes and compares.
+`fvi` command line, feeding each case on stdin with `--read=one-value` (every
+case is about exactly one value, whereas `fvi` reads a series by default), and
+spells out in its header comment exactly which invocations it makes and
+compares.
 
 ## Conversion Cases
 
