@@ -51,6 +51,12 @@ $ fvi <<<'(:0x 1234 5678:)'
   12345678
 :)
 
+$ fvi <<<$'
+  (# goodHash7: AAECAwQFBgcI #)
+  (# "abc def": (: 0x000102030405060708 :) #)'
+(# goodHash7: AAECAwQFBgcI #)
+(# "abc def": AAECAwQFBgcI #)
+
 $ fvi <<<'["x", "y"]'
 [
   "x",
@@ -235,6 +241,20 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
       below `10**21`), a dot is appended: `1.`, `100.`, `-0.`, and
       `1000000000000000.`, but `1e+21`. There is no requirement for a digit
       after the dot.
+
+* hash: `(# xyz9: 12384919ab-86_4901826eddz #)`
+  * General form for hashes, represented as a hash algorithm followed by a colon
+    and then a hash value.
+  * Algorithm can be unquoted if it is a valid identifier; otherwise it must be
+    double-quoted as a string.
+  * Hash payload is taken to be base64url-encoded (no padding allowed) if
+    unmarked, or hex-bytes if written as a byte array (including delimiters).
+  * `.algorithm` to get the algorithm (as a string).
+  * `.bytes` to get the hash payload (as a byte array).
+  * When converted to a string:
+    * Always a single line (no matter what output format).
+    * Algorithm only quoted if necessary.
+    * Always base64url for the payload.
 
 * instance: `(: MyType@123: { x: 876 } :)`
   * General form for type-tagged values.
