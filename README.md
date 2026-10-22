@@ -245,15 +245,15 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
 * hash: `(# xyz9: 12384919ab-86_4901826eddz #)`
   * General form for hashes, represented as a hash algorithm followed by a colon
     and then a hash value.
-  * Algorithm can be unquoted if it is a valid identifier; otherwise it must be
-    double-quoted as a string.
+  * Algorithm tag can be unquoted if it is a valid identifier; otherwise it must
+    be double-quoted as a string.
   * Hash payload is taken to be base64url-encoded (no padding allowed) if
     unmarked, or hex-bytes if written as a byte array (including delimiters).
-  * `.algorithm` to get the algorithm (as a string).
+  * `.tag` to get the algorithm tag (as a string).
   * `.bytes` to get the hash payload (as a byte array).
   * When converted to a string:
     * Always a single line (no matter what output format).
-    * Algorithm only quoted if necessary.
+    * Algorithm tag only quoted if necessary.
     * Always base64url for the payload.
 
 * instance: `(: MyType@123: { x: 876 } :)`
