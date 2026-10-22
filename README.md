@@ -21,21 +21,30 @@ files in the `src` subdirectories for more detail.)
 Defaults to "simple indented form" with two-space indents. Also works with
 `--format=simple-indented`.
 
-Defaults to reading a single value from stdin. Value can be instead taken from
-an option as `--value=<value>`.
+Defaults to reading a series of values from stdin. Values can be instead taken
+from the commandline via the `--value=<value>` option, which may be specified
+more than once, with values fed to the system in the order given. The option
+`--read=one-value` indicates that the input on stdin is expected to be exactly
+one value (zero or more than one are both errors). `--read` and `--value` are
+mutually exclusive.
 
 ```
 $ fvi <<<'undefined'
 undefined
 
-$ fvi --format=simple-indented <<<'true'
+$ fvi --format=simple-indented <<<$'true\nfalse'
 true
+false
+
+$ fvi --read=one-value <<<'@florp'
+@florp
 
 $ fvi --value='123'
 123
 
-$ fvi <<<'"blorp"'
+$ fvi --value='"blorp"' --value='"bloop"'
 "blorp"
+"bloop"
 
 $ fvi <<<'(:0x 1234 5678:)'
 (: 0x
@@ -67,8 +76,9 @@ $ fvi <<<'(: Donut@2: { filled: false, coated: true } :)'
 `--format=compact` for "compact single-line" form.
 
 ```
-$ fvi --format=compact <<<'[ 10, 20 ]'
+$ fvi --format=compact <<<$'[ 10, 20 ]\n[30]'
 [10,20]
+[30]
 
 $ fvi --format=compact <<<'{ "a": [1, 2], "b": undefined }'
 {a:[1,2],b:undefined}
