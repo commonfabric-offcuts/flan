@@ -252,9 +252,13 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
   * General form for hashes, represented as a hash algorithm followed by a colon
     and then a hash value.
   * Algorithm tag can be unquoted if it is a valid identifier; otherwise it must
-    be double-quoted as a string.
+    be double-quoted as a string (including the empty string, though that is
+    not expected to be useful in practice).
   * Hash payload is taken to be base64url-encoded (no padding allowed) if
     unmarked, or hex-bytes if written as a byte array (including delimiters).
+    The payload must be non-empty. Base64url payloads must be canonical: any
+    leftover bits in the final character must be zero (e.g. `AB` is a syntax
+    error, whereas `AA` is fine).
   * `.tag` to get the algorithm tag (as a string).
   * `.bytes` to get the hash payload (as a byte array).
   * When converted to a string:

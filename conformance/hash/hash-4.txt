@@ -1,0 +1,5 @@
+(# "": AA #)
+
+value.tag == ""
+value.tag.length == 0
+value.bytes == (: 0x00 :)
