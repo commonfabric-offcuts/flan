@@ -1,0 +1,7 @@
+(# boop: abc-def_GHI-9876 #)
+--> compact
+(#boop:abc-def_GHI-9876#)
+
+(# boop: (: 0x 69b73e75 e7ff1872 3ef7cefa :) #)
+--> compact
+(#boop:abc-def_GHI-9876#)
