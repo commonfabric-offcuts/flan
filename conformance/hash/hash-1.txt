@@ -1,5 +1,16 @@
-(# boop: abc-def_GHI-9876 #)
+(# goodHash7: AAECAwQFBgcI #)
 
 value.type == "hash"
-value.tag == "boop"
-value.bytes == (: 0x 69b73e75 e7ff1872 3ef7cefa :)
+value.tag == "goodHash7"
+value.tag.type == "string"
+value.bytes == (: 0x 00010203 04050607 08 :)
+value.bytes.type == "bytes"
+value.bytes.length == 9
+value.bytes[8] == 8
+error value.length
+error value.size
+error value.payload
+error value.string
+error value[0]
+error value["tag"]
+error value.bytes.tag

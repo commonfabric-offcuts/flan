@@ -1,0 +1,7 @@
+(# "abc def": (: 0x00ff :) #)
+
+value.tag == "abc def"
+value.bytes == (: 0x00ff :)
+value.bytes.size == 2
+value.bytes[1] == 255
+value == (# "abc def": AP8 #)

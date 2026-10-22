@@ -21,9 +21,15 @@ files in the `src` subdirectories for more detail.)
 Defaults to "simple indented form" with two-space indents. Also works with
 `--format=simple-indented`.
 
-Defaults to reading a series of values from stdin. Values can be instead taken
-from the commandline via the `--value=<value>` option, which may be specified
-more than once, with values fed to the system in the order given. The option
+Defaults to reading a series of values from stdin (`--read=value-stream`).
+Values in the series need no delimiting between them beyond whatever is
+required for the syntax to be unambiguous (e.g., two adjacent numbers need
+whitespace between them, but `[1][2]` is two values). Zero values is fine (no
+output, success). Processing stops at the first value that cannot be parsed or
+(if an expression is given) evaluated, with an error after any output already
+produced for the values before it. Values can be instead taken from the
+commandline via the `--value=<value>` option, which may be specified more than
+once, with values fed to the system in the order given. The option
 `--read=one-value` indicates that the input on stdin is expected to be exactly
 one value (zero or more than one are both errors). `--read` and `--value` are
 mutually exclusive.
@@ -242,7 +248,7 @@ defined indentation amount (which is fixed at two spaces, as of this writing).
       `1000000000000000.`, but `1e+21`. There is no requirement for a digit
       after the dot.
 
-* hash: `(# xyz9: 12384919ab-86_4901826eddz #)`
+* hash: `(# xyz9: 12384919ab-86_4901826edd #)`
   * General form for hashes, represented as a hash algorithm followed by a colon
     and then a hash value.
   * Algorithm tag can be unquoted if it is a valid identifier; otherwise it must
@@ -335,6 +341,7 @@ character.
 * `[key]` or `[index]` -- Gets the value based on a record key, array index,
   string index, or byte array index. Non-existent keys and indices (including
   negative indices and array holes) are errors.
+* `.bytes` -- Gets the payload of a hash (as a byte array).
 * `.length` -- Gets the length of an array, string, or byte array. `.length` is
   generally applicable to value types that have a defined order of elements.
 * `.payload` -- Gets the payload of an instance.
@@ -342,7 +349,7 @@ character.
   array. `.size` is generally applicable to value types that have a variable
   number of elements within them, whether or not ordered.
 * `.string` -- Gets the "key string" of a symbol.
-* `.tag` -- Gets the type tag of an instance.
+* `.tag` -- Gets the type tag of an instance, or the algorithm tag of a hash.
 * `.type` -- Gets the type of any value, e.g. `integer` for an integer or
   (notably) `instance` for an instance (and not its tag). The type is
   represented as a string.

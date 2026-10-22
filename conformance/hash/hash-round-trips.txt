@@ -1,0 +1,26 @@
+(# sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU #)
+
+(# md5: 1B2M2Y8AsgTpgAmY7PhCfg #)
+
+(# goodHash7: AAECAwQFBgcI #)
+
+(# "abc def": AAECAwQFBgcI #)
+
+(# x: AA #)
+
+(# x: _w #)
+
+(# x: -_8 #)
+
+[
+  (# a: AA #),
+  (# b: AAE #)
+]
+
+{
+  h: (# a: AA #)
+}
+
+(:
+  Digest@1: (# sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU #)
+:)
