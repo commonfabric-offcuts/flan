@@ -1,4 +1,347 @@
 Manual: `fvi` CLI tool
 ======================
 
-## Placeholder
+`fvi` ("Fabric Value Inspector") is a command-line tool for reading, rewriting,
+and inspecting `FabricValue` data. It is notionally like `jq` but for
+`FabricValue`, though the expression syntax is its own and is (as of this
+writing) intentionally minimal.
+
+In a single run, `fvi`:
+
+1. Reads one or more values, from stdin or from the command line.
+2. Optionally evaluates an [accessor expression](./language/accessors.md)
+   against each value.
+3. Writes each result to stdout in one of the defined
+   [output forms](./language/README.md#output-forms).
+
+The syntax of values and expressions is covered by the [language
+manual](./language); this page covers how the tool is driven from a shell.
+
+## Synopsis
+
+```
+fvi [<option> ...] [--] [<expression>]
+fvi --help
+fvi --version
+```
+
+| Option                      | Meaning                                       |
+|-----------------------------|-----------------------------------------------|
+| `--format=simple-indented`  | Output in simple indented form. The default.  |
+| `--format=compact`          | Output in compact single-line form.           |
+| `--read=value-stream`       | Read a series of values. The default.         |
+| `--read=one-value`          | Read exactly one value from stdin.            |
+| `--read-from=<path>`        | Read from this file instead of stdin. `-`     |
+|                             | means stdin. May be repeated, but only in     |
+|                             | value-stream mode.                            |
+| `--value=<value>`           | Take a value from the command line instead of |
+|                             | reading any input. May be repeated.           |
+| `--`                        | End of options; what follows is the           |
+|                             | expression even if it starts with `-`.        |
+| `--help`                    | Print a usage summary and exit.               |
+| `--version`                 | Print the version and exit.                   |
+
+`--value` is mutually exclusive with `--read` and `--read-from`. `--read-from`
+may be repeated only in value-stream mode (whether explicit or implied).
+
+The single optional non-option argument is an expression to evaluate against
+each value. Passing no expression is the same as passing `value`.
+
+## Input
+
+### Reading a series of values (the default)
+
+By default, `fvi` reads stdin as a series of values (`--read=value-stream`).
+Values in the series need no delimiting between them beyond whatever is
+required for the syntax to be unambiguous: two adjacent numbers need whitespace
+between them, but `[1][2]` is two values. Whitespace and comments between
+values are allowed and ignored, just as they are within a value.
+
+Zero values is fine: there is no output, and the run succeeds.
+
+The series is read from stdin unless one or more `--read-from=<path>` options
+are given; see below.
+
+Each value is processed as soon as it has been read. Processing stops at the
+first value that cannot be parsed or (if an expression is given) evaluated,
+with an error after any output already produced for the values before it.
+
+```
+$ fvi <<<$'true\nfalse'
+true
+false
+
+$ fvi --format=compact <<<$'[10, 20]\n[30]'
+[10,20]
+[30]
+
+$ fvi <<<'[1][2]'
+[
+  1
+]
+[
+  2
+]
+
+$ fvi <<<''
+$ echo $?
+0
+```
+
+### Reading from files
+
+`--read-from=<path>` names a file to read from instead of stdin. A `<path>` of
+`-` means stdin.
+
+In value-stream mode, the option may be repeated. The files are read in the
+order given, each as its own series of values (a value cannot straddle the
+boundary between two files), and `-` can be mixed freely with file names.
+
+```
+$ fvi --read-from=first.txt --read-from=second.txt
+...
+
+$ fvi --format=compact --read-from=header.txt --read-from=- < body.txt
+...
+```
+
+Combining `--read-from` with `--value` is an error. A file that cannot be
+opened or read is an error at the point it is reached, after any output already
+produced for earlier files.
+
+### Reading exactly one value
+
+`--read=one-value` indicates that the input is expected to be exactly one
+value. Zero values and more than one value are both errors. The input is stdin
+by default, or the one file named by `--read-from=<path>`; in this mode the
+option may not be repeated.
+
+```
+$ fvi --read=one-value --read-from=config.txt 'value["port"]'
+8080
+```
+
+```
+$ fvi --read=one-value <<<'@florp'
+@florp
+```
+
+This is the mode to use when a caller needs to be sure it is looking at a
+single value, for instance when `fvi` is used as a validator or inside a test
+harness.
+
+### Values from the command line
+
+Instead of reading stdin, values can be given with `--value=<value>`. The option
+may be specified more than once, and the values are fed to the system in the
+order given. stdin is not read.
+
+```
+$ fvi --value='123'
+123
+
+$ fvi --value='"blorp"' --value='"bloop"'
+"blorp"
+"bloop"
+```
+
+`--value` cannot be combined with `--read` or `--read-from`.
+
+## Expressions
+
+A single (non-option) command-line argument is an expression to evaluate
+against each value that was read. Within the expression, `value` denotes the
+value that was read. Passing no argument is the same as just passing `value`,
+which is why the examples above simply echo their input back in canonical form.
+
+An argument of `--` marks the end of options: whatever follows it is taken as
+the expression, even if it begins with `-`. (No expression currently needs
+this, since every expression begins with `value`, but it behaves as a shell
+user would expect.)
+
+The expression syntax is described in the [accessors](./language/accessors.md)
+page of the language manual, and each [datatype](./language/datatypes) page
+lists the accessors that apply to that type.
+
+```
+$ fvi 'value' <<<'"stuff"'
+"stuff"
+
+$ fvi 'value[2]' <<<'["a", "b", "c", "d"]'
+"c"
+
+$ fvi 'value.length' <<<'["a", "b", "c", "d"]'
+4
+
+$ fvi 'value["x"]' <<<'{ x: 10.2, y: 56.7 }'
+10.2
+
+$ fvi 'value[1]["x"][2]' <<<'[null, { x: [0, 10, 20] }]'
+20
+
+$ fvi 'value.tag' <<<'(: Donut@2: { filled: false, coated: true } :)'
+"Donut@2"
+
+$ fvi 'value.payload["filled"]' <<<'(: Donut@2: { filled: false, coated: true } :)'
+false
+
+$ fvi 'value.type' <<<'(: Donut@2: { filled: false, coated: true } :)'
+"instance"
+```
+
+An expression that fails on a value (a missing key, an index out of range, a
+getter the value doesn't support) is an error for that value, and processing
+stops there.
+
+```
+$ fvi 'value[0]' <<<$'[1]\n[2]\n[]\n[4]'
+1
+2
+<error>
+```
+
+## Output
+
+Each result is written to stdout in the selected output form, followed by a
+newline. The output is canonical: it does not depend on how the input was
+spelled, so `fvi` with no expression works as a pretty-printer or a normalizer.
+
+### Simple indented form (the default)
+
+Also selectable with `--format=simple-indented`. Unstructured values take one
+line; structured values are spread across lines with two-space indentation.
+
+```
+$ fvi <<<'undefined'
+undefined
+
+$ fvi <<<'(:0x 1234 5678:)'
+(: 0x
+  12345678
+:)
+
+$ fvi <<<$'
+  (# goodHash7: AAECAwQFBgcI #)
+  (# "abc def": (: 0x000102030405060708 :) #)'
+(# goodHash7: AAECAwQFBgcI #)
+(# "abc def": AAECAwQFBgcI #)
+
+$ fvi <<<'["x", "y"]'
+[
+  "x",
+  "y"
+]
+
+$ fvi <<<'{ a: 914, b: 226 }'
+{
+  a: 914,
+  b: 226
+}
+
+$ fvi <<<'(: Donut@2: { filled: false, coated: true } :)'
+(:
+  Donut@2: {
+    coated: true,
+    filled: false
+  }
+:)
+```
+
+### Compact single-line form
+
+`--format=compact` selects compact single-line form: one line per result, with
+no spaces other than those inside quoted strings.
+
+```
+$ fvi --format=compact <<<$'[10, 20]\n[30]'
+[10,20]
+[30]
+
+$ fvi --format=compact <<<'{ "a": [1, 2], "b": undefined }'
+{a:[1,2],b:undefined}
+
+$ fvi --format=compact <<<'(: Zoop: @boop :)'
+(:Zoop:@boop:)
+```
+
+Compact form is the right choice when the output is going to be consumed by
+another program line by line, or compared textually.
+
+## Help and version
+
+`--help` prints a usage summary and `--version` prints the tool's version, each
+to stdout. Either one does nothing else: no input is read, no expression is
+evaluated, and the exit status is zero.
+
+```
+$ fvi --version
+fvi <version>
+```
+
+## Errors and exit status
+
+`fvi` exits with a zero status when every value was read and every result
+written. It exits with a nonzero status, after reporting the error on stderr,
+when:
+
+* An option is unrecognized, malformed, or combined with an incompatible
+  option (such as `--read` with `--value`, or a repeated `--read-from` with
+  `--read=one-value`).
+* A `--read-from` file cannot be opened or read.
+* More than one non-option argument is given.
+* The expression cannot be parsed.
+* A value cannot be parsed. In the default series mode, this includes anything
+  left over on stdin that is not a value.
+* `--read=one-value` was given and the input held zero values or more than
+  one.
+* The expression cannot be evaluated against a value.
+
+In every case, any output already produced for earlier values stays produced;
+`fvi` does not buffer results in order to withhold them on a later error.
+
+## Typical shell usage
+
+Pretty-print a value held in a file, or normalize it to a canonical spelling:
+
+```
+$ fvi < some-value.txt
+$ fvi --format=compact < some-value.txt > some-value.compact.txt
+```
+
+Pull one field out of a value:
+
+```
+$ fvi 'value["config"]["port"]' < service.txt
+8080
+```
+
+Validate that a file holds exactly one well-formed value, caring only about
+the exit status:
+
+```
+$ if fvi --read=one-value < candidate.txt > /dev/null; then
+    echo valid
+  fi
+```
+
+Check a value written inline, without a here-string:
+
+```
+$ fvi --value='{ a: 1, b: [2, 3] }' 'value["b"].length'
+2
+```
+
+## Implementations
+
+`fvi` is delivered by every implementation tree in this project, and all of
+them are required to behave identically; the conformance suite (see
+`conformance/README.md`) checks each of them against the same cases.
+
+* `src/fabrival-js`: pure JavaScript, run with Node.
+* `src/fabrival-rust`: a native Rust binary, and a WASM build (`fvi.wasm`,
+  targeting `wasip2`) runnable via `wasmtime`.
+* `src/fabrival-js-wasm`: JavaScript bindings to the Rust WASM library, run with
+  Node.
+
+See the `README.md` in each of those directories, and
+`docs/development/building.md` for how to build them.
