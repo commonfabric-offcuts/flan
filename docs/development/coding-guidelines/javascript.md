@@ -31,6 +31,22 @@ TLDR of the enforced style, for orientation:
 related section: external packages first, then other packages of this project,
 then intra-package `#` imports. Two blank lines follow the last import.
 
+### Submodules
+
+A library's `lib/` is organized as submodules: one subdirectory each, with an
+`index.js` that re-exports the submodule's public classes. Rules, checked by
+`scripts/dev-lint` (via `src/tester/lint/check-deps.js`):
+
+* No circular dependencies, between files or between submodules.
+* Within a submodule, files import siblings directly, as `#x/<module>/<Name>`.
+* Across submodules, files import only the other submodule's entry point, as
+  `#x/<module>`. Nothing reaches into another submodule's files.
+* The package's top-level `index.js` re-exports every submodule's entry point.
+
+Each `package.json` lists the submodule entry points explicitly in `imports`
+(`"#x/<module>": "./lib/<module>/index.js"`), ahead of the general
+`"#x/*": "./lib/*.js"` pattern.
+
 ## Runtime neutrality
 
 Everything under `lib/` runs unchanged in Node, in a browser, and (for

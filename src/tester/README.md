@@ -23,6 +23,9 @@ there, and `scripts/dev-test` drives it.
   * `run-cli.js`: the implementation-agnostic runner, which drives any `fvi`
     command line against the cases and reports. `scripts/dev-conformance`
     wraps it.
+* `lint/check-deps.js`: checks a product tree's `lib/` submodule structure
+  (no circular dependencies; cross-submodule imports only through entry
+  points). `scripts/dev-lint` runs it.
 * `tests/`: this tooling's own unit tests (for `ConformanceUtil`), run the same
   way as a product tree's.
 

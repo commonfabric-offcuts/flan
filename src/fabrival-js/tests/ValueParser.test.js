@@ -1,7 +1,7 @@
-import { FabricSyntaxError } from '#x/FabricSyntaxError';
-import { Hole } from '#x/Hole';
-import { Stringifier } from '#x/Stringifier';
-import { ValueParser } from '#x/ValueParser';
+import { Hole } from '#x/data-model';
+import { FabricSyntaxError } from '#x/error';
+import { Stringifier } from '#x/output';
+import { ValueParser } from '#x/parser';
 
 
 const compact = (text) => Stringifier.stringify(ValueParser.parseOne(text), Stringifier.COMPACT);

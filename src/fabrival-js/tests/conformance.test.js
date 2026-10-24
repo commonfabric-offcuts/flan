@@ -5,12 +5,11 @@
 import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 
-import { Expression } from '#x/Expression';
-import { FabricAccessError } from '#x/FabricAccessError';
-import { FabricSyntaxError } from '#x/FabricSyntaxError';
-import { Stringifier } from '#x/Stringifier';
-import { ValueParser } from '#x/ValueParser';
-import { ValueUtil } from '#x/ValueUtil';
+import { ValueUtil } from '#x/data-model';
+import { FabricAccessError, FabricSyntaxError } from '#x/error';
+import { Expression } from '#x/expression';
+import { Stringifier } from '#x/output';
+import { ValueParser } from '#x/parser';
 
 
 const files = ConformanceUtil.parseAll(CONFORMANCE_FILES);

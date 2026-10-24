@@ -1,4 +1,4 @@
-import { IdentifierUtil } from '#x/IdentifierUtil';
+import { IdentifierUtil } from '#x/util';
 
 
 describe('isIdentifier()', () => {

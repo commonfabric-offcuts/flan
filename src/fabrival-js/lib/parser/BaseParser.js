@@ -1,5 +1,5 @@
-import { FabricSyntaxError } from '#x/FabricSyntaxError';
-import { IdentifierUtil } from '#x/IdentifierUtil';
+import { FabricSyntaxError } from '#x/error';
+import { IdentifierUtil } from '#x/util';
 
 
 /**

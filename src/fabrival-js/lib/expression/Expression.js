@@ -1,7 +1,6 @@
-import { BaseParser } from '#x/BaseParser';
-import { FabricAccessError } from '#x/FabricAccessError';
-import { Hole } from '#x/Hole';
-import { ValueUtil } from '#x/ValueUtil';
+import { Hole, ValueUtil } from '#x/data-model';
+import { FabricAccessError } from '#x/error';
+import { BaseParser } from '#x/parser';
 
 
 /**

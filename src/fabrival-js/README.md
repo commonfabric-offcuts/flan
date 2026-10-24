@@ -17,10 +17,24 @@ It is also built to be run in a browser environment.
 
 * `index.js`: the library's entry point; re-exports everything public.
 * `lib/`: the library proper. Runtime-neutral: ECMAScript built-ins only, so
-  that it runs unchanged in Node and in a browser. Modules import each other
-  as `#x/<Name>`. `ValueUtil.js` documents the in-memory representation of
-  each type; `BaseParser.js` is the shared lexical layer under `ValueParser`
-  and `Expression`; `Stringifier.js` produces the output forms.
+  that it runs unchanged in Node and in a browser. It is organized as
+  submodules, one subdirectory each, with an `index.js` entry point. Listed
+  from the bottom of the dependency order up:
+  * `util/`: general utilities with no `FabricValue` knowledge (`Base64Url`,
+    `IdentifierUtil`).
+  * `error/`: the error classes (`FabricError` and its subclasses).
+  * `data-model/`: the in-memory representation of each datatype (`ValueUtil`
+    documents it), the value classes (`FabricSymbol`, `FabricInstance`,
+    `FabricHash`), and the `Hole` sentinel.
+  * `parser/`: `BaseParser` (the shared lexical layer) and `ValueParser`.
+  * `output/`: `Stringifier`, which produces the output forms.
+  * `expression/`: `Expression`, accessor expression parsing and evaluation.
+
+  Dependencies only point downward in that list, and never in a cycle. A file
+  imports a sibling in its own submodule as `#x/<module>/<Name>`, and anything
+  in another submodule only through that submodule's entry point, as
+  `#x/<module>`. `scripts/dev-lint` checks all of this
+  (`src/tester/lint/check-deps.js`).
 * `bin/fvi.js`: the CLI. The only place that touches Node-specific things
   (`process`, stdin, the filesystem).
 * `tests/`: unit tests, `<Subject>.test.js`, Jest-style. They run under Node

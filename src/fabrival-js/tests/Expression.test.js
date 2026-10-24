@@ -1,7 +1,6 @@
-import { Expression } from '#x/Expression';
-import { FabricAccessError } from '#x/FabricAccessError';
-import { FabricSyntaxError } from '#x/FabricSyntaxError';
-import { ValueParser } from '#x/ValueParser';
+import { FabricAccessError, FabricSyntaxError } from '#x/error';
+import { Expression } from '#x/expression';
+import { ValueParser } from '#x/parser';
 
 
 const evaluate = (expr, text) => Expression.parse(expr).evaluate(ValueParser.parseOne(text));

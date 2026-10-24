@@ -8,6 +8,12 @@
     ".": "./index.js"
   },
   "imports": {
+    "#x/data-model": "./lib/data-model/index.js",
+    "#x/error": "./lib/error/index.js",
+    "#x/expression": "./lib/expression/index.js",
+    "#x/output": "./lib/output/index.js",
+    "#x/parser": "./lib/parser/index.js",
+    "#x/util": "./lib/util/index.js",
     "#x/*": "./lib/*.js",
     "#tests/*": "./tests/*.js"
   },

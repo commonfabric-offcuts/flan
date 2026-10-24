@@ -10,7 +10,9 @@
 # is copied next to that install so that its imports resolve, and ESLint runs
 # with `src/` as the working directory. <path>s are relative to `src/`; the
 # default is every JS tree that exists, plus the config file itself. `--fix`
-# passes through to ESLint.
+# passes through to ESLint. Also runs `src/tester/lint/check-deps.js` over each
+# product tree's `lib/`: no circular dependencies, and cross-submodule imports
+# only through submodule entry points.
 #
 # Rust: `cargo fmt --check` and `cargo clippy` (warnings are errors) over the
 # workspace. `--fix` runs `cargo fmt` instead of checking.
@@ -165,6 +167,15 @@ cd "${srcDir}" || exit "$?"
 
 "${lintDir}/node_modules/.bin/eslint" "${eslintOpts[@]}" "${paths[@]}" \
 || (( errors++ ))
+
+# Submodule dependency structure (no cycles, entry-point-only cross-module
+# imports) of each product tree that has a `lib/`.
+for tree in fabrival-js fabrival-js-wasm; do
+    if [[ -d ${srcDir}/${tree}/lib ]]; then
+        node "${srcDir}/tester/lint/check-deps.js" "${srcDir}/${tree}" \
+        || (( errors++ ))
+    fi
+done
 
 if (( errors == 0 )); then
     echo 'No linter errors! Yay!'

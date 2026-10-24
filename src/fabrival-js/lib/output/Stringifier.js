@@ -1,7 +1,5 @@
-import { Base64Url } from '#x/Base64Url';
-import { Hole } from '#x/Hole';
-import { IdentifierUtil } from '#x/IdentifierUtil';
-import { ValueUtil } from '#x/ValueUtil';
+import { Hole, ValueUtil } from '#x/data-model';
+import { Base64Url, IdentifierUtil } from '#x/util';
 
 
 /**

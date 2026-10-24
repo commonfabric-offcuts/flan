@@ -1,4 +1,4 @@
-import { FabricError } from '#x/FabricError';
+import { FabricError } from '#x/error/FabricError';
 
 
 /**

@@ -1,6 +1,6 @@
-import { Stringifier } from '#x/Stringifier';
-import { ValueParser } from '#x/ValueParser';
-import { ValueUtil } from '#x/ValueUtil';
+import { ValueUtil } from '#x/data-model';
+import { Stringifier } from '#x/output';
+import { ValueParser } from '#x/parser';
 
 
 describe('stringify()', () => {

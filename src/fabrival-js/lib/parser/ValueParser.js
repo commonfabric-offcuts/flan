@@ -1,11 +1,6 @@
-import { Base64Url } from '#x/Base64Url';
-import { BaseParser } from '#x/BaseParser';
-import { FabricHash } from '#x/FabricHash';
-import { FabricInstance } from '#x/FabricInstance';
-import { FabricSymbol } from '#x/FabricSymbol';
-import { Hole } from '#x/Hole';
-import { IdentifierUtil } from '#x/IdentifierUtil';
-import { ValueUtil } from '#x/ValueUtil';
+import { FabricHash, FabricInstance, FabricSymbol, Hole, ValueUtil } from '#x/data-model';
+import { BaseParser } from '#x/parser/BaseParser';
+import { Base64Url, IdentifierUtil } from '#x/util';
 
 
 /**

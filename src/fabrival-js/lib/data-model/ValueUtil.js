@@ -1,7 +1,7 @@
-import { FabricHash } from '#x/FabricHash';
-import { FabricInstance } from '#x/FabricInstance';
-import { FabricSymbol } from '#x/FabricSymbol';
-import { Hole } from '#x/Hole';
+import { FabricHash } from '#x/data-model/FabricHash';
+import { FabricInstance } from '#x/data-model/FabricInstance';
+import { FabricSymbol } from '#x/data-model/FabricSymbol';
+import { Hole } from '#x/data-model/Hole';
 
 
 /**

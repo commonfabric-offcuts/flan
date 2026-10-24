@@ -1,15 +1,9 @@
-// Library entry point. Everything the library exports is re-exported here.
+// Library entry point. Everything the library exports is re-exported here, by
+// submodule.
 
-export { Base64Url } from '#x/Base64Url';
-export { Expression } from '#x/Expression';
-export { FabricAccessError } from '#x/FabricAccessError';
-export { FabricError } from '#x/FabricError';
-export { FabricHash } from '#x/FabricHash';
-export { FabricInstance } from '#x/FabricInstance';
-export { FabricSymbol } from '#x/FabricSymbol';
-export { FabricSyntaxError } from '#x/FabricSyntaxError';
-export { Hole } from '#x/Hole';
-export { IdentifierUtil } from '#x/IdentifierUtil';
-export { Stringifier } from '#x/Stringifier';
-export { ValueParser } from '#x/ValueParser';
-export { ValueUtil } from '#x/ValueUtil';
+export * from '#x/data-model';
+export * from '#x/error';
+export * from '#x/expression';
+export * from '#x/output';
+export * from '#x/parser';
+export * from '#x/util';
