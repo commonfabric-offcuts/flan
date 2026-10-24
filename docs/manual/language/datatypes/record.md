@@ -1,0 +1,91 @@
+Types: `record`
+===============
+
+A `record` is an ad-hoc collection of named properties, each a value of any
+type. It is a "plain object" in JavaScript terms, or an object in JSON terms.
+
+Property keys are always strings, and a record has at most one property per
+key. Properties have no inherent order. (On output they are sorted, so that the
+text of a record is fully determined.)
+
+## Syntax
+
+```
+record   ::= "{" "}" | "{" property ("," property)* "}"
+property ::= key ":" value
+key      ::= identifier | wholeNumber | string
+```
+
+* Curly brace-surrounded, with comma-separated properties. A trailing comma is
+  a syntax error, as is a property with no value (`{a}` or `{a:}`).
+* A key may be unquoted if it is an [identifier](README.md#identifiers) _or_ a
+  whole number in [minimal form](README.md#minimal-whole-numbers) (so `{01: 1}`
+  is a syntax error). Numeric-looking keys are nonetheless strings: `{ 10: "x"
+  }` has the single key `"10"`.
+* Quoted [`string`](string.md) syntax for keys can be used to represent
+  arbitrary string keys, including ones with spaces or other non-identifier
+  characters, and the empty string.
+* The same key may appear more than once. The last occurrence wins: `{ a: 1, a:
+  2 }` is the same record as `{ a: 2 }`.
+
+Examples:
+
+```
+{}
+{ a: 914, b: 226 }
+{ key: "value", otherKey: ["other", "value"] }
+{ "x y": true, "": false, 10: "ten" }
+```
+
+### Output forms
+
+* An empty record is always represented as `{}`, no matter the output form.
+* Keys are always sorted by Unicode code point order.
+* A key is written unquoted if it fits either unquoted syntax (identifier or
+  minimal whole number), and quoted otherwise. A key that was quoted on input
+  but didn't need to be is unquoted on output.
+* In compact form, there are no spaces: `{a:[1,2],b:undefined}`.
+* In simple indented form, `{` ends its line, each property starts a new line
+  at one deeper indentation level as `key: value` (with a single space after
+  the colon) and is followed by a comma unless it is the last property, and `}`
+  is on its own line.
+
+```
+$ fvi <<<'{ b: 226, a: 914 }'
+{
+  a: 914,
+  b: 226
+}
+
+$ fvi --format=compact <<<'{ "a": [1, 2], "b": undefined }'
+{a:[1,2],b:undefined}
+
+$ fvi --format=compact <<<'{ "x y": 1, 10: 2, Zed: 3, abc: 4 }'
+{10:2,Zed:3,abc:4,"x y":1}
+```
+
+## Accessors
+
+* `.type` -- `"record"`.
+* `["key"]` -- Gets the value of the property with the given key, which must
+  be a string. A key that isn't present is an error. Because keys are always
+  strings, an integer in the brackets is also an error: `value[10]` on a record
+  is not the same as `value["10"]`, it is an error.
+* `.size` -- Gets the count of properties.
+
+Properties are always accessed with bracket syntax (`["key"]`), not dot syntax
+(not `.key`). The dot syntax is reserved for the fixed set of getters, so
+`value.size` is the count of properties even if the record happens to have a
+property named `size`; that property is `value["size"]`. A record has no
+`.length`, since its properties are unordered.
+
+```
+$ fvi 'value["x"]' <<<'{ x: 10.2, y: 56.7 }'
+10.2
+
+$ fvi 'value.size' <<<'{ x: 10.2, y: 56.7 }'
+2
+
+$ fvi 'value["10"]' <<<'{ 10: "ten" }'
+"ten"
+```

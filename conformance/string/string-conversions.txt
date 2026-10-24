@@ -14,3 +14,16 @@ b"
 "\u{E9}"
 --> compact
 "é"
+
+"x	y"
+--> compact
+"x\ty"
+
+"ab"
+--> compact
+"a\u{1}b"
+
+"line one
+line two"
+--> compact
+"line one\nline two"

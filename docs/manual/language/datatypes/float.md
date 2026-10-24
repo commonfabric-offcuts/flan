@@ -1,0 +1,110 @@
+Types: `float`
+==============
+
+A `float` is an IEEE 754 64-bit binary floating-point number (a "double"),
+including the non-finite values positive and negative infinity and NaN.
+
+Floats and [integers](integer.md) are distinct types: `1` is an integer and `1.`
+is a float. Every float is written in a way that cannot be mistaken for an
+integer, and vice versa.
+
+## Syntax
+
+```
+float    ::= sign? finite | sign? "infinity" | "nan"
+finite   ::= digits "." digits? exponent?
+           | "." digits exponent?
+           | digits exponent
+exponent ::= ("e" | "E") sign? digits
+sign     ::= "+" | "-"
+digits   ::= digit+
+```
+
+A float is a token: no whitespace is allowed inside it.
+
+* Decimal representation only. There are no `0x` or `0b` prefixes for floats.
+* A finite float must include either a dot or an exponent. (Otherwise it is
+  either an integer or a syntax error.)
+* The dot may be at the start or the end of the number: `.5` and `5.` are both
+  accepted. A lone `.` is not.
+* `eNNN`, `e+NNN`, or `e-NNN` for exponents. `e` and `E` are both accepted. The
+  exponent digits are required (`1e` and `1e+` are syntax errors).
+* `-` prefix for negative numbers. Optional `+` prefix for positive numbers.
+* The special non-finite values are `infinity`, `+infinity`, `-infinity`, and
+  `nan`. (There is no signed `nan`.)
+* Negative zero (e.g. `-0.0`) is considered distinct from regular zero.
+* Unnecessary leading zeros are a syntax error: `01.0` and `00.5` are rejected,
+  while `0.5` and `0.` are fine.
+* `_` is accepted in the middle of a number (for spacing), but not at the start
+  or the end. It may appear between any two characters of the number, not just
+  between digits: `1_.5`, `1._5`, and `1_e5` are all accepted. This is looser
+  than Python, which only allows `_` between digits.
+
+Examples:
+
+```
+3.14159
+-0.5
+.5
+5.
+1e10
+1.5E-3
++2.0e+6
+1_000_000.
+infinity
+-infinity
+nan
+```
+
+### Output forms
+
+A float is written the same way in every output form.
+
+* No leading `+`.
+* No `_` spacing.
+* The non-finite values are `infinity`, `-infinity`, and `nan`.
+* Finite values follow the ECMAScript specification for converting a number to
+  a string, [ECMA-262 `Number::toString(x, 10)`
+  ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring), with one
+  exception, noted below. In summary:
+  * The digits are the shortest sequence which uniquely identifies the value
+    (minimal round-trip digits). Where more than one such sequence exists, the
+    one closest to the value is used, with ties going to an even final digit.
+    (ECMA-262 only recommends this tie-breaking; here it is required, so that
+    all implementations agree.)
+  * With `n` the position of the decimal point relative to those digits, values
+    with `-6 < n <= 21` (that is, `10**-6 <= |value| < 10**21`, along with
+    zero) are represented without an `e` exponent, and values outside that
+    range are represented with one, as `d.ddde+NNN` or `d.ddde-NNN`. A single
+    digit has no dot (`5e-324`). There is _always_ a `+` or `-` on the exponent
+    and no zero-padding of it.
+* The exception: a float is always distinguishable from an integer, so when the
+  ECMAScript conversion would produce only digits (an integral value below
+  `10**21`), a dot is appended: `1.`, `100.`, `-0.`, and `1000000000000000.`,
+  but `1e+21`. There is no requirement for a digit after the dot.
+
+```
+$ fvi <<<'+1_000.000'
+1000.
+
+$ fvi <<<'.5'
+0.5
+
+$ fvi <<<'1e21'
+1e+21
+
+$ fvi <<<'0.000001'
+0.000001
+
+$ fvi <<<'0.0000001'
+1e-7
+
+$ fvi <<<'-0.0'
+-0.
+```
+
+## Accessors
+
+* `.type` -- `"float"`.
+
+No other accessors apply.

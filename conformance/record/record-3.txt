@@ -1,0 +1,9 @@
+{ 1: "one", a: 2 }
+
+value.type == "record"
+value.size == 2
+value["1"] == "one"
+value["a"] == 2
+error value[1]
+error value[0]
+error value[-1]

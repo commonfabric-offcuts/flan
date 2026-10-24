@@ -1,0 +1,9 @@
+[10, 20]
+
+value [1] == 20
+value[ 1 ] == 20
+value [ 0 ] == 10
+value .length == 2
+value . size == 2
+error value["1"]
+error value["0"]

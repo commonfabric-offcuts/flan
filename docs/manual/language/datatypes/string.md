@@ -1,0 +1,87 @@
+Types: `string`
+===============
+
+A `string` is a sequence of zero or more Unicode code points. Any code point is
+allowed, _including unpaired surrogates_, so every JavaScript string is
+representable.
+
+Strings are measured and indexed by code point, not by UTF-8 byte or UTF-16
+code unit.
+
+## Syntax
+
+```
+string ::= '"' stringChar* '"'
+```
+
+A string is a token: it is always double-quote-delimited, and everything between
+the quotes is content (whitespace included). Single-quote delimiters are not
+accepted.
+
+Each `stringChar` is one of:
+
+* Any character other than `"` and `\`, which stands for itself. This allows
+  arbitrary Unicode content to be written directly.
+* One of the backslash escapes `\\` (backslash), `\"` (double quote), `\n`
+  (newline), `\t` (tab), and `\r` (carriage return).
+* The arbitrary Unicode value escape `\u{xxxx}`, where `xxxx` is one or more
+  hex digits (either case) for any Unicode code point from `0` through
+  `10ffff`, _including unpaired surrogates_ such as `\u{d800}`. The braces are
+  required; the JavaScript forms `A` and `\x41` are syntax errors, as is
+  an empty `\u{}`.
+* `\` followed by a newline, which is ignored entirely (neither the backslash
+  nor the newline is part of the string). This allows a long string to be
+  continued across lines.
+
+Any other character after a backslash (e.g. `\q`) is a syntax error.
+
+Examples:
+
+```
+""
+"I am stringy!"
+"quote\"inside and back\\slash"
+"tab\there, newline\nthere"
+"é and 🎉 written directly"
+"\u{e9} and \u{1f389} written as escapes"
+"a\u{0}b\u{dfff}c"
+"one long line, \
+continued"
+```
+
+### Output forms
+
+A string is written the same way in every output form.
+
+* Characters are output unescaped, except for ASCII control characters
+  (`U+0000` through `U+001F`, and `U+007F` DEL), unpaired surrogates, `"`, and
+  `\`, which are escaped.
+* `\"`, `\\`, `\n`, `\r`, and `\t` use those forms. Everything else that is
+  escaped uses `\u{...}` with the minimal number of lower case hex digits (e.g.
+  `\u{1}`, `\u{7f}`, `\u{d800}`).
+
+```
+$ fvi <<<'"\u{41}\u{e9}"'
+"Aé"
+
+$ fvi <<<'"\u{0}\u{7F}"'
+"\u{0}\u{7f}"
+```
+
+## Accessors
+
+* `.type` -- `"string"`.
+* `[index]` -- Gets the code point at the given zero-based index, as a
+  single-character string. An index that is negative or at or beyond the length
+  is an error.
+* `.length` -- Gets the length in code points (notably, not UTF-8 or UTF-16
+  length).
+* `.size` -- Also gets the length in code points (the same as `.length`).
+
+```
+$ fvi 'value[1]' <<<'"aé🎉"'
+"é"
+
+$ fvi 'value.length' <<<'"aé🎉"'
+3
+```
