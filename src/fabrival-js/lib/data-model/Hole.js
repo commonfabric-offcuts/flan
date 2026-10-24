@@ -4,7 +4,17 @@
  * an element of an array, and reading it through an accessor is an error.
  */
 export class Hole {
-  // @defaultConstructor
+  /**
+   * Constructs the one instance. Throws if called again, since
+   * {@link Hole.INSTANCE} is the only one allowed to exist.
+   */
+  constructor() {
+    if (Hole.INSTANCE !== undefined) {
+      throw new Error('Use `Hole.INSTANCE`; there is exactly one hole.');
+    }
+
+    Object.freeze(this);
+  }
 
   /** @returns {string} A description, for debugging. */
   toString() {
@@ -16,5 +26,5 @@ export class Hole {
   //
 
   /** @type {Hole} The one and only instance. */
-  static INSTANCE = Object.freeze(new Hole());
+  static INSTANCE = new Hole();
 }
