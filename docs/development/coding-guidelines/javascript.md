@@ -118,7 +118,9 @@ export class Florp {
 Every class ends with that `static` block, which freezes the class itself (not
 its prototype or instances): no one can add, remove, or replace static members
 after definition. It goes last so that it runs after every other static
-initializer.
+initializer. The linter flags any library class without such a block; a block
+in the wrong place reports itself, since a static initializer that runs after
+the freeze throws.
 
 ## Class naming
 

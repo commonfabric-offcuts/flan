@@ -233,6 +233,24 @@ const disallowedFunctionalityNonTesting = {
   ]
 };
 
+// Every library class freezes itself, in a `static { Object.freeze(this); }`
+// block at the end of the class (see the coding guidelines). This flags any
+// class body with no such block. Note: rule options replace rather than merge,
+// so this repeats the non-testing restrictions.
+const freezeBlockSelector =
+  'ClassBody:not(:has(StaticBlock > ExpressionStatement > CallExpression'
+  + '[callee.object.name="Object"][callee.property.name="freeze"] > ThisExpression))';
+const disallowedSyntaxLibrary = {
+  'no-restricted-syntax': [
+    'error',
+    ...disallowedFunctionalityNonTesting['no-restricted-syntax'].slice(1),
+    {
+      selector: freezeBlockSelector,
+      message:  'Library classes must end with `static { Object.freeze(this); }`.'
+    }
+  ]
+};
+
 // Handy links:
 //
 // * JSDoc plugin for ESLint: <https://github.com/gajus/eslint-plugin-jsdoc>
@@ -316,12 +334,14 @@ export default [
     }
   },
 
-  // Library files, and each tree's entry point: ECMAScript built-ins only.
+  // Library files, and each tree's entry point: ECMAScript built-ins only, and
+  // self-freezing classes.
   {
     files: [...inTrees('lib/**/*.{js,mjs,cjs}'), ...inTrees('index.js')],
     rules: {
       ...disallowedFunctionalityNonTesting,
-      ...disallowedFunctionalityLibrary
+      ...disallowedFunctionalityLibrary,
+      ...disallowedSyntaxLibrary
     }
   },
 
