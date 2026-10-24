@@ -15,3 +15,7 @@
 [
   (# x: AA #)
 ]
+
+(# x: 0x00 #) // Looks like naked hex, but is four valid base64url characters.
+--> compact
+(#x:0x00#)
