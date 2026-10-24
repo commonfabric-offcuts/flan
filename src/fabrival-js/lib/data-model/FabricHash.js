@@ -39,4 +39,12 @@ export class FabricHash {
   get tag() {
     return this.#tag;
   }
+
+  //
+  // Static members
+  //
+
+  static {
+    Object.freeze(this);
+  }
 }

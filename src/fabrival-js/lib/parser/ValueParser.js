@@ -433,4 +433,8 @@ export class ValueParser extends BaseParser {
   static parseStream(text) {
     return new ValueParser(text).parseAll();
   }
+
+  static {
+    Object.freeze(this);
+  }
 }

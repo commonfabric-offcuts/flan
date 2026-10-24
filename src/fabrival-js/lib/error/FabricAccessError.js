@@ -7,4 +7,12 @@ import { FabricError } from '#x/error/FabricError';
  */
 export class FabricAccessError extends FabricError {
   // @defaultConstructor
+
+  //
+  // Static members
+  //
+
+  static {
+    Object.freeze(this);
+  }
 }

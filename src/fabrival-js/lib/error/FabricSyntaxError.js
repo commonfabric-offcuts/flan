@@ -35,4 +35,12 @@ export class FabricSyntaxError extends FabricError {
   get line() {
     return this.#line;
   }
+
+  //
+  // Static members
+  //
+
+  static {
+    Object.freeze(this);
+  }
 }

@@ -13,4 +13,12 @@ export class FabricError extends Error {
     super(message);
     this.name = new.target.name;
   }
+
+  //
+  // Static members
+  //
+
+  static {
+    Object.freeze(this);
+  }
 }

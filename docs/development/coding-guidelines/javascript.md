@@ -108,8 +108,17 @@ export class Florp {
 
   static InnerClass = class InnerClass { ... }
   ...
+
+  static {
+    Object.freeze(this);
+  }
 }
 ```
+
+Every class ends with that `static` block, which freezes the class itself (not
+its prototype or instances): no one can add, remove, or replace static members
+after definition. It goes last so that it runs after every other static
+initializer.
 
 ## Class naming
 

@@ -35,4 +35,12 @@ export class FabricInstance {
   get tag() {
     return this.#tag;
   }
+
+  //
+  // Static members
+  //
+
+  static {
+    Object.freeze(this);
+  }
 }

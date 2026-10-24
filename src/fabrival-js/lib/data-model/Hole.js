@@ -27,4 +27,8 @@ export class Hole {
 
   /** @type {Hole} The one and only instance. */
   static INSTANCE = new Hole();
+
+  static {
+    Object.freeze(this);
+  }
 }

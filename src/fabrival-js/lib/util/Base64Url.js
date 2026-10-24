@@ -87,4 +87,8 @@ export class Base64Url {
 
     return parts.join('');
   }
+
+  static {
+    Object.freeze(this);
+  }
 }

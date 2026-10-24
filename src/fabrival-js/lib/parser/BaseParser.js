@@ -390,4 +390,8 @@ export class BaseParser {
 
     return Number(stripped);
   }
+
+  static {
+    Object.freeze(this);
+  }
 }

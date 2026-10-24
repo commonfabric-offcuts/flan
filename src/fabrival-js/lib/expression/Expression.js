@@ -248,5 +248,13 @@ export class Expression {
 
       return key;
     }
+
+    static {
+      Object.freeze(this);
+    }
   };
+
+  static {
+    Object.freeze(this);
+  }
 }

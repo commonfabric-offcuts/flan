@@ -20,4 +20,8 @@ export class IdentifierUtil {
   static isIdentifier(string) {
     return IdentifierUtil.#IDENTIFIER_REGEX.test(string);
   }
+
+  static {
+    Object.freeze(this);
+  }
 }

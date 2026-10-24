@@ -254,4 +254,8 @@ export class ValueUtil {
       }
     }
   }
+
+  static {
+    Object.freeze(this);
+  }
 }

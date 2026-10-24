@@ -25,4 +25,12 @@ export class FabricSymbol {
   get string() {
     return this.#string;
   }
+
+  //
+  // Static members
+  //
+
+  static {
+    Object.freeze(this);
+  }
 }

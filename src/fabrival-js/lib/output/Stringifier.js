@@ -300,4 +300,8 @@ export class Stringifier {
 
     return Stringifier.#stringText(tag);
   }
+
+  static {
+    Object.freeze(this);
+  }
 }
