@@ -74,9 +74,6 @@ $ fvi <<<'(= unavailable: { reason: "error", errorKind: "network" } =)'
 * `.errorMessage` -- Gets the error message, as a string. An error on a value
   that carries no message.
 
-There is no `.payload`, `.size`, or bracket access: the payload record is a
-spelling of the value, not a part of it.
-
 ```
 $ fvi 'value.reason' <<<'(= unavailable: { reason: "pending" } =)'
 "pending"

@@ -75,9 +75,6 @@ In simple indented form the value spreads across lines like an instance:
 * `.publicKey` -- Gets the public key, as a byte array.
 * `.privateKey` -- Gets the private key, as a byte array.
 
-There is no `.payload`, `.size`, or bracket access: the payload record is a
-spelling of the value, not a part of it.
-
 ```
 $ fvi 'value.algorithm' <<<'(= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)'
 "Ed25519"

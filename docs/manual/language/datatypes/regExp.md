@@ -66,9 +66,6 @@ $ fvi <<<'(= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)'
 * `.flags` -- Gets the flag string.
 * `.flavor` -- Gets the dialect name, as a string.
 
-There is no `.payload`, `.size`, or bracket access: the payload record is a
-spelling of the value, not a part of it.
-
 ```
 $ fvi 'value.source' <<<'(= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)'
 "a+b"
