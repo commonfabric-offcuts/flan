@@ -1,4 +1,5 @@
 import { FabricBytes, FabricHash, FabricInstance, FabricString, FabricSymbol } from '#x/data-model';
+import { FabrivalArgumentError } from '#x/error';
 
 
 describe('FabricBytes.copyInto()', () => {
@@ -23,7 +24,7 @@ describe('FabricBytes.copyInto()', () => {
   });
 
   test('rejects a non-array target', () => {
-    expect(() => bytes.copyInto([])).toThrow(TypeError);
+    expect(() => bytes.copyInto([])).toThrow(FabrivalArgumentError);
   });
 
   test.each`
@@ -35,7 +36,7 @@ describe('FabricBytes.copyInto()', () => {
     ${[new Uint8Array(5), 1]}
     ${[new Uint8Array(5), 0.5]}
   `('rejects out-of-range arguments $args', ({ args }) => {
-    expect(() => bytes.copyInto(...args)).toThrow(RangeError);
+    expect(() => bytes.copyInto(...args)).toThrow(FabrivalArgumentError);
   });
 
   test('does not expose the internal array', () => {
@@ -57,15 +58,15 @@ describe('string-taking constructors', () => {
   });
 
   test('reject other things', () => {
-    expect(() => new FabricSymbol(123)).toThrow(TypeError);
-    expect(() => new FabricInstance(null, FabricString.from('x'))).toThrow(TypeError);
-    expect(() => new FabricHash(undefined, new FabricBytes(new Uint8Array([1])))).toThrow(TypeError);
+    expect(() => new FabricSymbol(123)).toThrow(FabrivalArgumentError);
+    expect(() => new FabricInstance(null, FabricString.from('x'))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricHash(undefined, new FabricBytes(new Uint8Array([1])))).toThrow(FabrivalArgumentError);
   });
 
   test('`FabricString.from()` returns the same instance for a `FabricString`', () => {
     const s = new FabricString('q');
     expect(FabricString.from(s)).toBe(s);
     expect(FabricString.from('q').equals(s)).toBe(true);
-    expect(() => FabricString.from(1n)).toThrow(TypeError);
+    expect(() => FabricString.from(1n)).toThrow(FabrivalArgumentError);
   });
 });

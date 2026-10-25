@@ -1,6 +1,7 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricBytes } from '#x/data-model/FabricBytes';
 import { FabricString } from '#x/data-model/FabricString';
+import { FabrivalArgumentError } from '#x/error';
 
 
 /**
@@ -24,9 +25,9 @@ export class FabricHash extends BaseFabricValue {
     super();
 
     if (!(bytes instanceof FabricBytes)) {
-      throw new TypeError('Hash payload must be a `FabricBytes`.');
+      throw FabrivalArgumentError.mustBe('bytes', 'FabricBytes');
     } else if (bytes.length === 0) {
-      throw new TypeError('Hash payload must be non-empty.');
+      throw FabrivalArgumentError.mustBeNonEmpty('bytes');
     }
 
     this.#tag   = FabricString.from(tag);

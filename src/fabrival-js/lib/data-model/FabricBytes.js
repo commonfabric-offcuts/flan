@@ -1,5 +1,6 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricInteger } from '#x/data-model/FabricInteger';
+import { FabrivalArgumentError } from '#x/error';
 
 
 /**
@@ -21,7 +22,7 @@ export class FabricBytes extends BaseFabricValue {
     super();
 
     if (!(bytes instanceof Uint8Array)) {
-      throw new TypeError('Bytes value must be a `Uint8Array`.');
+      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
     }
 
     this.#bytes = new Uint8Array(bytes);
@@ -55,31 +56,31 @@ export class FabricBytes extends BaseFabricValue {
    * @param {number} [sliceEnd] Index just past the last byte to copy. Default
    *   is the length of this instance.
    * @returns {number} The number of bytes copied.
-   * @throws {TypeError} Thrown if `target` is not a `Uint8Array`.
-   * @throws {RangeError} Thrown if the slice or the target range is out of
-   *   bounds.
+   * @throws {FabrivalArgumentError} Thrown if `target` is not a `Uint8Array`.
+   * @throws {FabrivalArgumentError} Thrown if the slice or the target range is
+   *   out of bounds.
    */
   copyInto(target, targetOffset = 0, sliceStart = 0, sliceEnd = this.#bytes.length) {
     const length = this.#bytes.length;
 
     if (!(target instanceof Uint8Array)) {
-      throw new TypeError('Copy target must be a `Uint8Array`.');
+      throw FabrivalArgumentError.mustBe('target', 'Uint8Array');
     }
 
     for (const [name, n] of [['targetOffset', targetOffset], ['sliceStart', sliceStart], ['sliceEnd', sliceEnd]]) {
       if (!Number.isInteger(n) || (n < 0)) {
-        throw new RangeError(`\`${name}\` must be a non-negative integer; got ${n}.`);
+        throw FabrivalArgumentError.mustBeNonNegativeInteger(name, n);
       }
     }
 
     if ((sliceStart > sliceEnd) || (sliceEnd > length)) {
-      throw new RangeError(`Slice [${sliceStart}, ${sliceEnd}) out of range (length ${length}).`);
+      throw FabrivalArgumentError.sliceOutOfRange(sliceStart, sliceEnd, length);
     }
 
     const count = sliceEnd - sliceStart;
 
     if ((targetOffset + count) > target.length) {
-      throw new RangeError(`Copy of ${count} byte(s) at offset ${targetOffset} overruns target (length ${target.length}).`);
+      throw FabrivalArgumentError.copyOverrunsTarget(count, targetOffset, target.length);
     }
 
     target.set(this.#bytes.subarray(sliceStart, sliceEnd), targetOffset);

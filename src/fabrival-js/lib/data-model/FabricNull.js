@@ -1,4 +1,5 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
+import { FabrivalArgumentError } from '#x/error';
 
 
 /**
@@ -13,7 +14,7 @@ export class FabricNull extends BaseFabricValue {
     super();
 
     if (FabricNull.INSTANCE !== undefined) {
-      throw new Error('Use `FabricNull.INSTANCE`; there is exactly one null.');
+      throw FabrivalArgumentError.limitedInstances('FabricNull', 'FabricNull.INSTANCE', 1);
     }
   }
 

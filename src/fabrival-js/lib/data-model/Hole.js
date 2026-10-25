@@ -1,3 +1,6 @@
+import { FabrivalArgumentError } from '#x/error';
+
+
 /**
  * The sentinel which represents an array hole. There is exactly one instance,
  * {@link Hole.INSTANCE}. A hole is not a `FabricValue`; it can only appear as
@@ -10,7 +13,7 @@ export class Hole {
    */
   constructor() {
     if (Hole.INSTANCE !== undefined) {
-      throw new Error('Use `Hole.INSTANCE`; there is exactly one hole.');
+      throw FabrivalArgumentError.limitedInstances('Hole', 'Hole.INSTANCE', 1);
     }
 
     Object.freeze(this);

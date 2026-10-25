@@ -215,11 +215,16 @@ export class ValueParser extends BaseParser {
         throw FabrivalSyntaxError.expected('a hash payload', this._prot_location());
       }
 
-      try {
-        bytes = new FabricBytes(Base64Url.decode(run));
-      } catch (e) {
-        throw FabrivalSyntaxError.invalidHashPayload(e, this._prot_location(start));
+      const problem = Base64Url.problemOf(run);
+
+      switch (problem?.kind) {
+        case undefined:      break;
+        case 'badLength':    throw FabrivalSyntaxError.hashPayloadBadLength(this._prot_location(start));
+        case 'badCharacter': throw FabrivalSyntaxError.hashPayloadBadCharacter(problem.char, this._prot_location(start));
+        case 'nonCanonical': throw FabrivalSyntaxError.hashPayloadNonCanonical(this._prot_location(start));
       }
+
+      bytes = new FabricBytes(Base64Url.decode(run));
     }
 
     if (bytes.length === 0) {
@@ -380,15 +385,25 @@ export class ValueParser extends BaseParser {
         return new FabricRegExp(parts.source, parts.flags, parts.flavor);
       }
       case 'unavailable': {
-        const parts = this.#recordParts(typeName, payload, location, { reason: 'string' }, ['errorKind', 'errorMessage']);
-        try {
-          return new FabricUnavailable(parts.reason, parts.errorKind ?? null, parts.errorMessage ?? null);
-        } catch (e) {
-          if (e instanceof TypeError) {
-            throw FabrivalSyntaxError.primitivePayloadInvalid(typeName, e, location);
-          }
-          throw e;
+        const parts   = this.#recordParts(typeName, payload, location, { reason: 'string' }, ['errorKind', 'errorMessage']);
+        const reason  = parts.reason.value;
+        const kind    = parts.errorKind?.value ?? null;
+        const message = parts.errorMessage?.value ?? null;
+        const isError = (reason === 'error');
+
+        if (!FabricUnavailable.REASONS.includes(reason)) {
+          throw FabrivalSyntaxError.unavailableUnknownReason(reason, location);
+        } else if (isError && (kind === null)) {
+          throw FabrivalSyntaxError.unavailableErrorNeedsKind(location);
+        } else if (!isError && (kind !== null)) {
+          throw FabrivalSyntaxError.unavailableReasonTakesNoKind(reason, location);
+        } else if (!isError && (message !== null)) {
+          throw FabrivalSyntaxError.unavailableReasonTakesNoMessage(reason, location);
+        } else if (isError && !FabricUnavailable.ERROR_KINDS.includes(kind)) {
+          throw FabrivalSyntaxError.unavailableUnknownErrorKind(kind, location);
         }
+
+        return new FabricUnavailable(parts.reason, parts.errorKind ?? null, parts.errorMessage ?? null);
       }
       default: {
         // A type with a direct syntax: the payload must simply be of that type.

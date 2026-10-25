@@ -1,5 +1,6 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricInteger } from '#x/data-model/FabricInteger';
+import { FabrivalArgumentError } from '#x/error';
 
 
 /**
@@ -21,7 +22,7 @@ export class BaseTemporal extends BaseFabricValue {
     super();
 
     if (new.target === BaseTemporal) {
-      throw new TypeError('`BaseTemporal` is abstract.');
+      throw FabrivalArgumentError.abstractClass('BaseTemporal');
     }
 
     if (value instanceof FabricInteger) {
@@ -29,7 +30,7 @@ export class BaseTemporal extends BaseFabricValue {
     } else if (typeof value === 'bigint') {
       this.#value = new FabricInteger(value);
     } else {
-      throw new TypeError(`${new.target.name} value must be a \`FabricInteger\` or a \`bigint\`.`);
+      throw FabrivalArgumentError.mustBeOneOf('value', ['FabricInteger', 'bigint']);
     }
   }
 

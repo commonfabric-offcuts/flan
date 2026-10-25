@@ -14,6 +14,11 @@ checks them: a reject case may state the expected syntax error and an `error`
 access line may state the expected runtime error, and an implementation must
 match both.
 
+An implementation also reports misuse of its own programming interface, such
+as an argument of the wrong host-language type, in whatever way is idiomatic
+for its host. Those reports are about the implementation, not the language,
+and this page does not specify them.
+
 ## Syntax errors
 
 A syntax error's message has the form

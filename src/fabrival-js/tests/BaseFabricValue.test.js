@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricHash, FabricInstance, FabricInteger,
   FabricNull, FabricRecord, FabricString, FabricSymbol, FabricUndefined, Hole
 } from '#x/data-model';
-import { FabrivalRuntimeError } from '#x/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '#x/error';
 import { Expression } from '#x/expression';
 import { ValueParser } from '#x/parser';
 
@@ -14,7 +14,7 @@ const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, (:
 
 describe('BaseFabricValue', () => {
   test('is abstract', () => {
-    expect(() => new BaseFabricValue()).toThrow(TypeError);
+    expect(() => new BaseFabricValue()).toThrow(FabrivalArgumentError);
   });
 
   test('knows all nineteen types', () => {
@@ -23,7 +23,7 @@ describe('BaseFabricValue', () => {
       'instance', 'integer', 'keyPair', 'null', 'record', 'regExp', 'string', 'symbol', 'unavailable', 'undefined'
     ]);
     expect(BaseFabricValue.classForTypeName('string')).toBe(FabricString);
-    expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(RangeError);
+    expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(FabrivalArgumentError);
   });
 
   test('every value has a `_model_type` and a `typeName`', () => {
@@ -77,7 +77,7 @@ describe('BaseFabricValue', () => {
     expect(() => parse('[1]')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('"ab"')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('(:0x00:)')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[1]')._model_get(0n)).toThrow(TypeError);
+    expect(() => parse('[1]')._model_get(0n)).toThrow(FabrivalArgumentError);
   });
 
   test('bracket access checks the range', () => {
@@ -99,7 +99,7 @@ describe('BaseFabricValue', () => {
     expect(parse('@a').equals(parse('@"a"'))).toBe(true);
     expect(parse('{ a: 1 }').equals(parse('{ "a": 1 }'))).toBe(true);
     expect(parse('{ a: 1 }').equals(parse('{ a: 1, b: 2 }'))).toBe(false);
-    expect(() => int(1).equals(1n)).toThrow(TypeError);
+    expect(() => int(1).equals(1n)).toThrow(FabrivalArgumentError);
   });
 });
 
@@ -112,22 +112,22 @@ describe('singletons and constructors', () => {
     expect(FabricBoolean.from(false)).toBe(FabricBoolean.FALSE);
     expect(FabricBoolean.TRUE.value).toBe(true);
     expect(FabricBoolean.FALSE.value).toBe(false);
-    expect(() => FabricBoolean.from(1)).toThrow(TypeError);
+    expect(() => FabricBoolean.from(1)).toThrow(FabrivalArgumentError);
   });
 
   test('constructors validate their arguments', () => {
-    expect(() => new FabricInteger(1)).toThrow(TypeError);
-    expect(() => new FabricFloat(1n)).toThrow(TypeError);
-    expect(() => new FabricString(1)).toThrow(TypeError);
-    expect(() => new FabricBytes([1])).toThrow(TypeError);
-    expect(() => new FabricArray([1n])).toThrow(TypeError);
-    expect(() => new FabricRecord([[1, int(1)]])).toThrow(TypeError);
-    expect(() => new FabricRecord([['a', 1n]])).toThrow(TypeError);
-    expect(() => new FabricSymbol(1)).toThrow(TypeError);
-    expect(() => new FabricInstance('T', 1n)).toThrow(TypeError);
-    expect(() => new FabricInstance(1, int(1))).toThrow(TypeError);
-    expect(() => new FabricHash('h', new Uint8Array([1]))).toThrow(TypeError);
-    expect(() => new FabricHash('h', new FabricBytes(new Uint8Array(0)))).toThrow(TypeError);
+    expect(() => new FabricInteger(1)).toThrow(FabrivalArgumentError);
+    expect(() => new FabricFloat(1n)).toThrow(FabrivalArgumentError);
+    expect(() => new FabricString(1)).toThrow(FabrivalArgumentError);
+    expect(() => new FabricBytes([1])).toThrow(FabrivalArgumentError);
+    expect(() => new FabricArray([1n])).toThrow(FabrivalArgumentError);
+    expect(() => new FabricRecord([[1, int(1)]])).toThrow(FabrivalArgumentError);
+    expect(() => new FabricRecord([['a', 1n]])).toThrow(FabrivalArgumentError);
+    expect(() => new FabricSymbol(1)).toThrow(FabrivalArgumentError);
+    expect(() => new FabricInstance('T', 1n)).toThrow(FabrivalArgumentError);
+    expect(() => new FabricInstance(1, int(1))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricHash('h', new Uint8Array([1]))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricHash('h', new FabricBytes(new Uint8Array(0)))).toThrow(FabrivalArgumentError);
   });
 
   test('bytes are copied in and out', () => {

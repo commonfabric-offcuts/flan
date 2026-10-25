@@ -1,3 +1,6 @@
+import { FabrivalArgumentError } from '#x/error';
+
+
 /**
  * Encoding and decoding of base64url (RFC 4648 section 5) without padding,
  * as used for hash payloads. Runtime-neutral: no `Buffer`, no `atob()`.
@@ -19,29 +22,27 @@ export class Base64Url {
    *
    * @param {string} text The text to decode.
    * @returns {Uint8Array} The decoded bytes.
-   * @throws {Error} Thrown if `text` is not valid canonical unpadded base64url.
-   *   The message says why, and is suitable for wrapping in a syntax error.
+   * @throws {FabrivalArgumentError} Thrown if `text` is not valid canonical
+   *   unpadded base64url. Use {@link #problemOf} to find out why without
+   *   throwing.
    */
   static decode(text) {
-    const length = text.length;
+    const problem = Base64Url.problemOf(text);
 
-    if ((length % 4) === 1) {
-      throw new Error('Invalid base64url length.');
+    switch (problem?.kind) {
+      case undefined:      break;
+      case 'badLength':    throw FabrivalArgumentError.base64urlBadLength();
+      case 'badCharacter': throw FabrivalArgumentError.base64urlBadCharacter(problem.char);
+      case 'nonCanonical': throw FabrivalArgumentError.base64urlNonCanonical();
     }
 
-    const result = new Uint8Array(Math.floor((length * 6) / 8));
+    const result = new Uint8Array(Math.floor((text.length * 6) / 8));
     let   bits   = 0;
     let   count  = 0;
     let   at     = 0;
 
     for (const c of text) {
-      const value = Base64Url.#VALUES.get(c);
-
-      if (value === undefined) {
-        throw new Error(`Invalid base64url character: \`${c}\`.`);
-      }
-
-      bits   = (bits << 6) | value;
+      bits   = (bits << 6) | Base64Url.#VALUES.get(c);
       count += 6;
 
       if (count >= 8) {
@@ -51,11 +52,50 @@ export class Base64Url {
       }
     }
 
-    if (bits !== 0) {
-      throw new Error('Non-canonical base64url: leftover bits are not zero.');
+    return result;
+  }
+
+  /**
+   * Checks whether a string is valid canonical unpadded base64url, reporting
+   * the first problem found, if any. This is what {@link #decode} checks
+   * before decoding; a caller that wants to report the problem in its own
+   * terms (as the parser does) uses this directly.
+   *
+   * @param {string} text The text to check.
+   * @returns {?{ kind: string, char: (string|undefined) }} `null` if `text` is
+   *   valid;
+   *   otherwise the problem: `kind` is `badLength` (the length is 1 more than
+   *   a multiple of 4), `badCharacter` (with `char`, the first character
+   *   outside the alphabet), or `nonCanonical` (the final character carries
+   *   non-zero leftover bits).
+   */
+  static problemOf(text) {
+    const length = text.length;
+
+    if ((length % 4) === 1) {
+      return { kind: 'badLength' };
     }
 
-    return result;
+    let bits  = 0;
+    let count = 0;
+
+    for (const c of text) {
+      const value = Base64Url.#VALUES.get(c);
+
+      if (value === undefined) {
+        return { kind: 'badCharacter', char: c };
+      }
+
+      bits   = (bits << 6) | value;
+      count += 6;
+
+      if (count >= 8) {
+        count -= 8;
+        bits &= (1 << count) - 1;
+      }
+    }
+
+    return (bits === 0) ? null : { kind: 'nonCanonical' };
   }
 
   /**

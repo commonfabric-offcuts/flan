@@ -1,4 +1,5 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
+import { FabrivalArgumentError } from '#x/error';
 
 
 /**
@@ -19,9 +20,9 @@ export class FabricBoolean extends BaseFabricValue {
     super();
 
     if (typeof value !== 'boolean') {
-      throw new TypeError('Boolean value must be a `boolean`.');
+      throw FabrivalArgumentError.mustBe('value', 'boolean');
     } else if ((FabricBoolean.TRUE !== undefined) && (FabricBoolean.FALSE !== undefined)) {
-      throw new Error('Use `FabricBoolean.from()`; there are exactly two booleans.');
+      throw FabrivalArgumentError.limitedInstances('FabricBoolean', 'FabricBoolean.from()', 2);
     }
 
     this.#value = value;
@@ -58,7 +59,7 @@ export class FabricBoolean extends BaseFabricValue {
    */
   static from(value) {
     if (typeof value !== 'boolean') {
-      throw new TypeError('Boolean value must be a `boolean`.');
+      throw FabrivalArgumentError.mustBe('value', 'boolean');
     }
 
     return value ? FabricBoolean.TRUE : FabricBoolean.FALSE;

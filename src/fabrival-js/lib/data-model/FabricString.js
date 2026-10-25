@@ -1,5 +1,6 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricInteger } from '#x/data-model/FabricInteger';
+import { FabrivalArgumentError } from '#x/error';
 
 
 /**
@@ -20,7 +21,7 @@ export class FabricString extends BaseFabricValue {
     super();
 
     if (typeof value !== 'string') {
-      throw new TypeError('String value must be a `string`.');
+      throw FabrivalArgumentError.mustBe('value', 'string');
     }
 
     this.#value = value;
@@ -93,7 +94,7 @@ export class FabricString extends BaseFabricValue {
    *
    * @param {string|FabricString} value The value.
    * @returns {FabricString} The corresponding instance.
-   * @throws {TypeError} Thrown if `value` is neither.
+   * @throws {FabrivalArgumentError} Thrown if `value` is neither.
    */
   static from(value) {
     if (value instanceof FabricString) {
@@ -102,7 +103,7 @@ export class FabricString extends BaseFabricValue {
       return new FabricString(value);
     }
 
-    throw new TypeError('String value must be a `string` or a `FabricString`.');
+    throw FabrivalArgumentError.mustBeOneOf('value', ['string', 'FabricString']);
   }
 
   static {

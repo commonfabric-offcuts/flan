@@ -1,4 +1,4 @@
-import { FabrivalRuntimeError } from '#x/error';
+import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } from '#x/error';
 
 
 /**
@@ -36,7 +36,7 @@ export class BaseFabricValue {
    */
   constructor() {
     if (new.target === BaseFabricValue) {
-      throw new TypeError('`BaseFabricValue` is abstract.');
+      throw FabrivalArgumentError.abstractClass('BaseFabricValue');
     }
 
     Object.freeze(this);
@@ -73,7 +73,7 @@ export class BaseFabricValue {
    * @returns {boolean} `true` iff the two are equal.
    */
   _impl_equals(other_unused) {
-    throw new Error('Abstract method.');
+    throw FabrivalInternalError.abstractMethod('_impl_equals');
   }
 
   /**
@@ -148,13 +148,13 @@ export class BaseFabricValue {
    *
    * @param {string} typeName The type name.
    * @returns {function(new:BaseFabricValue)} The class.
-   * @throws {RangeError} Thrown if there is no such type.
+   * @throws {FabrivalArgumentError} Thrown if there is no such type.
    */
   static classForTypeName(typeName) {
     const result = BaseFabricValue.#classes.get(typeName);
 
     if (result === undefined) {
-      throw new RangeError(`No such type: \`${typeName}\`.`);
+      throw FabrivalArgumentError.unknownTypeName(typeName);
     }
 
     return result;
@@ -165,11 +165,11 @@ export class BaseFabricValue {
    *
    * @param {*} value The thing in question.
    * @returns {BaseFabricValue} `value`.
-   * @throws {TypeError} Thrown if `value` is not a `FabricValue`.
+   * @throws {FabrivalArgumentError} Thrown if `value` is not a `FabricValue`.
    */
   static mustBeValue(value) {
     if (!(value instanceof BaseFabricValue)) {
-      throw new TypeError(`Not a FabricValue: ${String(value)}`);
+      throw FabrivalArgumentError.notFabricValue(value);
     }
 
     return value;
@@ -183,9 +183,9 @@ export class BaseFabricValue {
     const typeName = this.TYPE_NAME;
 
     if (typeof typeName !== 'string') {
-      throw new Error(`Missing \`TYPE_NAME\` on class \`${this.name}\`.`);
+      throw FabrivalInternalError.missingTypeName(this.name);
     } else if (BaseFabricValue.#classes.has(typeName)) {
-      throw new Error(`Duplicate registration of type \`${typeName}\`.`);
+      throw FabrivalInternalError.duplicateTypeName(typeName);
     }
 
     BaseFabricValue.#classes.set(typeName, this);

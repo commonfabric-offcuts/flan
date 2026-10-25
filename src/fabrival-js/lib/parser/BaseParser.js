@@ -1,4 +1,4 @@
-import { FabrivalSyntaxError } from '#x/error';
+import { FabrivalArgumentError, FabrivalSyntaxError } from '#x/error';
 import { IdentifierUtil } from '#x/util';
 
 
@@ -30,9 +30,9 @@ export class BaseParser {
    */
   constructor(text, path = null) {
     if (typeof text !== 'string') {
-      throw new TypeError('Text to parse must be a string.');
+      throw FabrivalArgumentError.mustBe('text', 'string');
     } else if ((path !== null) && (typeof path !== 'string')) {
-      throw new TypeError('Source path must be a string or `null`.');
+      throw FabrivalArgumentError.mustBeOneOf('path', ['string', 'null']);
     }
 
     this.#text = text;

@@ -2,7 +2,7 @@ import {
   BaseTemporal, FabricBytes, FabricDurationDay, FabricDurationNsec, FabricEpochDay, FabricEpochNsec,
   FabricInteger, FabricKeyPair, FabricRegExp, FabricString, FabricUnavailable
 } from '#x/data-model';
-import { FabrivalRuntimeError } from '#x/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '#x/error';
 import { Stringifier } from '#x/output';
 import { ValueParser } from '#x/parser';
 
@@ -25,14 +25,14 @@ describe('temporal types', () => {
     expect(new cls(new FabricInteger(5n)).equals(v)).toBe(true);
     expect(new cls(6n).equals(v)).toBe(false);
     expect(Object.isFrozen(v)).toBe(true);
-    expect(() => new cls(5)).toThrow(TypeError);
-    expect(() => new cls('5')).toThrow(TypeError);
+    expect(() => new cls(5)).toThrow(FabrivalArgumentError);
+    expect(() => new cls('5')).toThrow(FabrivalArgumentError);
     expect('_model_length' in v).toBe(false);
     expect('_model_payload' in v).toBe(false);
   });
 
   test('the base is abstract and types are distinct', () => {
-    expect(() => new BaseTemporal(1n)).toThrow(TypeError);
+    expect(() => new BaseTemporal(1n)).toThrow(FabrivalArgumentError);
     expect(new FabricEpochNsec(1n).equals(new FabricDurationNsec(1n))).toBe(false);
   });
 });
@@ -52,10 +52,10 @@ describe('FabricKeyPair', () => {
   });
 
   test('rejects bad parts', () => {
-    expect(() => new FabricKeyPair('', bytes(1), bytes(2))).toThrow(TypeError);
-    expect(() => new FabricKeyPair(1, bytes(1), bytes(2))).toThrow(TypeError);
-    expect(() => new FabricKeyPair('a', 'AQ', bytes(2))).toThrow(TypeError);
-    expect(() => new FabricKeyPair('a', bytes(1), null)).toThrow(TypeError);
+    expect(() => new FabricKeyPair('', bytes(1), bytes(2))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricKeyPair(1, bytes(1), bytes(2))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricKeyPair('a', 'AQ', bytes(2))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricKeyPair('a', bytes(1), null)).toThrow(FabrivalArgumentError);
   });
 });
 
@@ -70,8 +70,8 @@ describe('FabricRegExp', () => {
     expect(re._model_flavor.value).toBe('es2025');
     expect(re.equals(new FabricRegExp('a+b', 'i', 'es2025'))).toBe(true);
     expect(re.equals(new FabricRegExp('a+b', 'i', 'pcre2'))).toBe(false);
-    expect(() => new FabricRegExp('a+b', 'i')).toThrow(TypeError);
-    expect(() => new FabricRegExp('a+b', null, 'es2025')).toThrow(TypeError);
+    expect(() => new FabricRegExp('a+b', 'i')).toThrow(FabrivalArgumentError);
+    expect(() => new FabricRegExp('a+b', null, 'es2025')).toThrow(FabrivalArgumentError);
   });
 });
 
@@ -112,7 +112,7 @@ describe('FabricUnavailable', () => {
     ${['error', 'bogus']}
     ${[1]}
   `('rejects $args', ({ args }) => {
-    expect(() => new FabricUnavailable(...args)).toThrow(TypeError);
+    expect(() => new FabricUnavailable(...args)).toThrow(FabrivalArgumentError);
   });
 });
 

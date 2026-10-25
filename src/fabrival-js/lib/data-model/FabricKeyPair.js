@@ -1,6 +1,7 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricBytes } from '#x/data-model/FabricBytes';
 import { FabricString } from '#x/data-model/FabricString';
+import { FabrivalArgumentError } from '#x/error';
 
 
 /**
@@ -32,11 +33,11 @@ export class FabricKeyPair extends BaseFabricValue {
     this.#algorithm = FabricString.from(algorithm);
 
     if (this.#algorithm.value === '') {
-      throw new TypeError('Key pair algorithm must be non-empty.');
+      throw FabrivalArgumentError.mustBeNonEmpty('algorithm');
     } else if (!(publicKey instanceof FabricBytes)) {
-      throw new TypeError('Key pair public key must be a `FabricBytes`.');
+      throw FabrivalArgumentError.mustBe('publicKey', 'FabricBytes');
     } else if (!(privateKey instanceof FabricBytes)) {
-      throw new TypeError('Key pair private key must be a `FabricBytes`.');
+      throw FabrivalArgumentError.mustBe('privateKey', 'FabricBytes');
     }
 
     this.#publicKey  = publicKey;

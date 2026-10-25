@@ -1,4 +1,5 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
+import { FabrivalArgumentError } from '#x/error';
 
 
 /**
@@ -14,7 +15,7 @@ export class FabricUndefined extends BaseFabricValue {
     super();
 
     if (FabricUndefined.INSTANCE !== undefined) {
-      throw new Error('Use `FabricUndefined.INSTANCE`; there is exactly one undefined.');
+      throw FabrivalArgumentError.limitedInstances('FabricUndefined', 'FabricUndefined.INSTANCE', 1);
     }
   }
 

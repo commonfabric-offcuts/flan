@@ -1,4 +1,4 @@
-import { FabrivalRuntimeError, FabrivalSyntaxError } from '#x/error';
+import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '#x/error';
 import { Expression } from '#x/expression';
 import { ValueParser } from '#x/parser';
 
@@ -47,7 +47,7 @@ describe('evaluate()', () => {
   });
 
   test('rejects a non-value', () => {
-    expect(() => Expression.parse('value').evaluate(1n)).toThrow(TypeError);
+    expect(() => Expression.parse('value').evaluate(1n)).toThrow(FabrivalArgumentError);
   });
 
   test.each([

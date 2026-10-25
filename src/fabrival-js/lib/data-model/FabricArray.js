@@ -1,7 +1,7 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricInteger } from '#x/data-model/FabricInteger';
 import { Hole } from '#x/data-model/Hole';
-import { FabrivalRuntimeError } from '#x/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '#x/error';
 
 
 /**
@@ -26,7 +26,7 @@ export class FabricArray extends BaseFabricValue {
 
     for (const element of copy) {
       if (!((element instanceof BaseFabricValue) || (element === Hole.INSTANCE))) {
-        throw new TypeError('Array elements must be `FabricValue`s or `Hole.INSTANCE`.');
+        throw FabrivalArgumentError.mustBeOneOf('element', ['FabricValue', 'Hole']);
       }
     }
 

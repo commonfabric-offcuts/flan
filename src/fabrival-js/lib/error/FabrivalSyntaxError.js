@@ -94,6 +94,39 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * An unmarked hash payload with a character outside the base64url alphabet.
+   *
+   * @param {string} char The character.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static hashPayloadBadCharacter(char, location) {
+    return new FabrivalSyntaxError(`Invalid hash payload: Invalid base64url character: \`${char}\`.`, location);
+  }
+
+  /**
+   * An unmarked hash payload whose length is 1 more than a multiple of 4,
+   * which no byte sequence encodes to.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static hashPayloadBadLength(location) {
+    return new FabrivalSyntaxError('Invalid hash payload: Invalid base64url length.', location);
+  }
+
+  /**
+   * An unmarked hash payload whose final character carries non-zero leftover
+   * bits.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static hashPayloadNonCanonical(location) {
+    return new FabrivalSyntaxError('Invalid hash payload: Non-canonical base64url: leftover bits are not zero.', location);
+  }
+
+  /**
    * A hole count (`void * <N>`) which is not a positive integer.
    *
    * @param {object} location Where.
@@ -112,17 +145,6 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static invalidEscape(char, location) {
     return new FabrivalSyntaxError(`Invalid escape: \`\\${char}\`.`, location);
-  }
-
-  /**
-   * An unmarked hash payload which is not valid canonical base64url.
-   *
-   * @param {Error} cause The decoding error, whose message says what is wrong.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static invalidHashPayload(cause, location) {
-    return new FabrivalSyntaxError(`Invalid hash payload: ${cause.message}`, location);
   }
 
   /**
@@ -261,21 +283,6 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A primitive-form payload whose parts are each well-formed but which, taken
-   * together, do not make a valid value of the type (for example, an
-   * `unavailable` kind paired with a transient reason).
-   *
-   * @param {string} typeName The primitive type name.
-   * @param {Error} cause The error from constructing the value, whose message
-   *   says what is wrong.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static primitivePayloadInvalid(typeName, cause, location) {
-    return FabrivalSyntaxError.#badPayload(typeName, cause.message, location);
-  }
-
-  /**
    * A record-payload property (in a primitive form) which is required but
    * absent.
    *
@@ -316,6 +323,64 @@ export class FabrivalSyntaxError extends FabrivalError {
   static primitivePayloadWrongType(typeName, expectedTypeName, actualTypeName, location) {
     return FabrivalSyntaxError.#badPayload(typeName,
       `expected a value of type \`${expectedTypeName}\`; got \`${actualTypeName}\`.`, location);
+  }
+
+  /**
+   * An `unavailable` payload with reason `error` but no error kind.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static unavailableErrorNeedsKind(location) {
+    return FabrivalSyntaxError.#badPayload('unavailable', 'Unavailable reason `error` requires an error kind.', location);
+  }
+
+  /**
+   * An `unavailable` payload whose reason does not take an error kind, but
+   * which has one.
+   *
+   * @param {string} reason The reason.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static unavailableReasonTakesNoKind(reason, location) {
+    return FabrivalSyntaxError.#badPayload('unavailable',
+      `Unavailable reason \`${reason}\` does not take an error kind.`, location);
+  }
+
+  /**
+   * An `unavailable` payload whose reason does not take an error message, but
+   * which has one.
+   *
+   * @param {string} reason The reason.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static unavailableReasonTakesNoMessage(reason, location) {
+    return FabrivalSyntaxError.#badPayload('unavailable',
+      `Unavailable reason \`${reason}\` does not take an error message.`, location);
+  }
+
+  /**
+   * An `unavailable` payload whose error kind is outside the allowed set.
+   *
+   * @param {string} kind The kind as written.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static unavailableUnknownErrorKind(kind, location) {
+    return FabrivalSyntaxError.#badPayload('unavailable', `Unknown unavailable error kind: \`${kind}\`.`, location);
+  }
+
+  /**
+   * An `unavailable` payload whose reason is outside the allowed set.
+   *
+   * @param {string} reason The reason as written.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static unavailableUnknownReason(reason, location) {
+    return FabrivalSyntaxError.#badPayload('unavailable', `Unknown unavailable reason: \`${reason}\`.`, location);
   }
 
   /**

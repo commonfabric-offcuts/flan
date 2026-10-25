@@ -1,6 +1,6 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricInteger } from '#x/data-model/FabricInteger';
-import { FabrivalRuntimeError } from '#x/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '#x/error';
 import { StringUtil } from '#x/util';
 
 
@@ -31,7 +31,7 @@ export class FabricRecord extends BaseFabricValue {
 
     for (const [key, value] of entries) {
       if (typeof key !== 'string') {
-        throw new TypeError('Record key must be a string.');
+        throw FabrivalArgumentError.mustBe('key', 'string');
       }
 
       properties.set(key, BaseFabricValue.mustBeValue(value));

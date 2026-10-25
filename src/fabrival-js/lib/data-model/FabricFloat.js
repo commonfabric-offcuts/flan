@@ -1,4 +1,5 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
+import { FabrivalArgumentError } from '#x/error';
 
 
 /**
@@ -18,7 +19,7 @@ export class FabricFloat extends BaseFabricValue {
     super();
 
     if (typeof value !== 'number') {
-      throw new TypeError('Float value must be a `number`.');
+      throw FabrivalArgumentError.mustBe('value', 'number');
     }
 
     this.#value = value;

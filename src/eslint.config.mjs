@@ -251,6 +251,10 @@ const disallowedFunctionalityNonTesting = {
 const freezeBlockSelector =
   'ClassBody:not(:has(StaticBlock > ExpressionStatement > CallExpression'
   + '[callee.object.name="Object"][callee.property.name="freeze"] > ThisExpression))';
+// The library reports every problem through its own error classes (see the
+// coding guidelines, "Errors"): never a bare host error.
+const hostErrorSelector = 'NewExpression[callee.name=/^(Error|TypeError|RangeError)$/]';
+
 const disallowedSyntaxLibrary = {
   'no-restricted-syntax': [
     'error',
@@ -258,6 +262,10 @@ const disallowedSyntaxLibrary = {
     {
       selector: freezeBlockSelector,
       message:  'Library classes must end with `static { Object.freeze(this); }`.'
+    },
+    {
+      selector: hostErrorSelector,
+      message:  'Throw a `Fabrival*Error` from `lib/error/` (via a factory), not a host error.'
     }
   ]
 };

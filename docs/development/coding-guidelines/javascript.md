@@ -182,14 +182,34 @@ run provides the Jest API is a build matter (see BL-004).
 
 ## Errors
 
-The library's own error classes (`FabrivalError` and its subclasses) compose
-their message text in `static` factory methods, one per distinct situation,
-named for the situation: `FabrivalRuntimeError.indexOutOfRange(index, length)`,
-`FabrivalSyntaxError.expected(what, location)`, and so on. Code that detects
-a problem calls the factory with the facts and never writes message text
-itself, so the prose is collated on the error class and stays out of the main
-logic. A syntax-error factory takes the facts followed by a `location`,
-`{ line, column }`, which a parser gets from `_prot_location()`.
+Everything the library reports goes through its own error classes, all
+subclasses of `FabrivalError`, each with a `static NAME`:
+
+* `FabrivalSyntaxError`: text does not parse. Carries a location.
+* `FabrivalRuntimeError`: an expression cannot be evaluated against a value.
+* `FabrivalArgumentError`: a caller misused the library's own API (an argument
+  of the wrong type or out of range, or an attempt to construct a value the
+  API hands out only as a fixed instance).
+* `FabrivalInternalError`: a library invariant was violated, which is a bug in
+  the library itself.
+
+The first two are the language-level errors whose texts the manual specifies
+(`docs/manual/language/errors.md`); the other two are about the JavaScript
+API, and their texts are not specified. The linter forbids `new Error()`,
+`new TypeError()`, and `new RangeError()` anywhere under `lib/`.
+
+Each class composes its message text in `static` factory methods, one per
+distinct situation, named for the situation:
+`FabrivalRuntimeError.indexOutOfRange(index, length)`,
+`FabrivalSyntaxError.expected(what, location)`,
+`FabrivalArgumentError.mustBe(argumentName, typeName)`, and so on. Code that
+detects a problem calls the factory with the facts and never writes message
+text itself, so the prose is collated on the error class and stays out of the
+main logic. A syntax-error factory takes the facts followed by a `location`,
+`{ path, line, column }`, which a parser gets from `_prot_location()`. A lower
+layer's error is never passed through into a higher layer's message; the higher
+layer detects the condition itself (or asks the lower layer to describe it
+structurally) and uses its own factory.
 
 `Fabric<Name>` is the naming pattern for data-model classes (the value types),
 while `Fabrival<Name>` marks a class of the library implementation itself,

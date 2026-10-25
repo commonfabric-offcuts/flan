@@ -1,4 +1,5 @@
 import { BaseFabricValue, FabricInteger, FabricRecord, FabricString, Hole } from '#x/data-model';
+import { FabrivalArgumentError, FabrivalInternalError } from '#x/error';
 import { Base64Url, IdentifierUtil } from '#x/util';
 
 
@@ -39,7 +40,7 @@ export class Stringifier {
       case Stringifier.SIMPLE_INDENTED: return Stringifier.#indented(value, 0);
     }
 
-    throw new RangeError(`Unknown format: ${format}`);
+    throw FabrivalArgumentError.unknownFormat(format);
   }
 
   /**
@@ -166,7 +167,7 @@ export class Stringifier {
       case 'undefined': return 'undefined';
     }
 
-    throw new Error(`Unexpected value type: ${value.typeName}`);
+    throw FabrivalInternalError.unexpectedTypeName(value.typeName);
   }
 
   /**

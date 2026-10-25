@@ -1,4 +1,5 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
+import { FabrivalArgumentError } from '#x/error';
 
 
 /**
@@ -18,7 +19,7 @@ export class FabricInteger extends BaseFabricValue {
     super();
 
     if (typeof value !== 'bigint') {
-      throw new TypeError('Integer value must be a `bigint`.');
+      throw FabrivalArgumentError.mustBe('value', 'bigint');
     }
 
     this.#value = value;

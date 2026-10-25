@@ -1,6 +1,6 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricString } from '#x/data-model/FabricString';
-import { FabrivalRuntimeError } from '#x/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '#x/error';
 
 
 /**
@@ -39,15 +39,15 @@ export class FabricUnavailable extends BaseFabricValue {
     const isError = (this.#reason.value === 'error');
 
     if (!FabricUnavailable.REASONS.includes(this.#reason.value)) {
-      throw new TypeError(`Unknown unavailable reason: \`${this.#reason.value}\`.`);
+      throw FabrivalArgumentError.unavailableUnknownReason(this.#reason.value);
     } else if (isError && (this.#errorKind === null)) {
-      throw new TypeError('Unavailable reason `error` requires an error kind.');
+      throw FabrivalArgumentError.unavailableErrorNeedsKind();
     } else if (!isError && (this.#errorKind !== null)) {
-      throw new TypeError(`Unavailable reason \`${this.#reason.value}\` does not take an error kind.`);
+      throw FabrivalArgumentError.unavailableReasonTakesNoKind(this.#reason.value);
     } else if (!isError && (this.#errorMessage !== null)) {
-      throw new TypeError(`Unavailable reason \`${this.#reason.value}\` does not take an error message.`);
+      throw FabrivalArgumentError.unavailableReasonTakesNoMessage(this.#reason.value);
     } else if (isError && !FabricUnavailable.ERROR_KINDS.includes(this.#errorKind.value)) {
-      throw new TypeError(`Unknown unavailable error kind: \`${this.#errorKind.value}\`.`);
+      throw FabrivalArgumentError.unavailableUnknownErrorKind(this.#errorKind.value);
     }
   }
 

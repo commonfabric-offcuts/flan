@@ -1,4 +1,5 @@
 import { FabricBytes, FabricFloat, FabricInteger, FabricRecord, FabricString } from '#x/data-model';
+import { FabrivalArgumentError } from '#x/error';
 import { Stringifier } from '#x/output';
 import { ValueParser } from '#x/parser';
 
@@ -58,11 +59,11 @@ describe('stringify()', () => {
   });
 
   test('rejects an unknown format', () => {
-    expect(() => Stringifier.stringify(new FabricInteger(1n), 'pretty')).toThrow(RangeError);
+    expect(() => Stringifier.stringify(new FabricInteger(1n), 'pretty')).toThrow(FabrivalArgumentError);
   });
 
   test('rejects a non-value', () => {
-    expect(() => Stringifier.stringify(1n)).toThrow(TypeError);
-    expect(() => Stringifier.stringify('x')).toThrow(TypeError);
+    expect(() => Stringifier.stringify(1n)).toThrow(FabrivalArgumentError);
+    expect(() => Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
   });
 });
