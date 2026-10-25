@@ -2,6 +2,6 @@
 
 value.type == "integer"
 value == 1234
-error value.length
-error value.payload
-error value.value
+error value.length --> In step `.length`: Cannot get `.length` of a value of type `integer`.
+error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `integer`.
+error value.value --> In step `.value`: Cannot get `.value` of a value of type `integer`.

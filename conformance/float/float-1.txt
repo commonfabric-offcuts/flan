@@ -1,5 +1,5 @@
 1.235
 
 value.type == "float"
-error value.size
-error value[0]
+error value.size --> In step `.size`: Cannot get `.size` of a value of type `float`.
+error value[0] --> In step `[0]`: Cannot index a value of type `float`.

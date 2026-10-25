@@ -3,4 +3,4 @@
 value.type == "unavailable"
 value.reason == "error"
 value.errorKind == "network"
-error value.errorMessage
+error value.errorMessage --> In step `.errorMessage`: Cannot get `.errorMessage` of an `unavailable` that carries no message.

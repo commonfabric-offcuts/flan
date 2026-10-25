@@ -1,23 +1,35 @@
 00.5
+--> error: 1:1: Invalid number: `00.5`.
 
 01.0
+--> error: 1:1: Invalid number: `01.0`.
 
 1.0_
+--> error: 1:1: Invalid number: `1.0_`.
 
 _1.0
+--> error: 1:1: Unexpected character: `_`.
 
 1e
+--> error: 1:1: Invalid number: `1e`.
 
 1e+
+--> error: 1:1: Invalid number: `1e+`.
 
 .
+--> error: 1:1: Invalid number: `.`.
 
 .e5
+--> error: 1:1: Invalid number: `.e5`.
 
 1.0.0
+--> error: 1:1: Invalid number: `1.0.0`.
 
 0x1.0
+--> error: 1:1: Invalid number: `0x1.0`.
 
 1e5.0
+--> error: 1:1: Invalid number: `1e5.0`.
 
 e5
+--> error: 1:1: Unexpected word: `e5`.

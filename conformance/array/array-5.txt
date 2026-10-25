@@ -3,6 +3,6 @@
 value.length == 6
 value.size == 1
 value[1] == 5
-error value[0]
-error value[5]
+error value[0] --> In step `[0]`: Index 0 is a hole.
+error value[5] --> In step `[5]`: Index 5 is a hole.
 value == [void, 5, void * 4]

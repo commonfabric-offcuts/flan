@@ -1,13 +1,20 @@
 (:0x1:)
+--> error: 1:5: Odd number of hex digits: `1`.
 
 (:0x123:)
+--> error: 1:5: Odd number of hex digits: `123`.
 
 (:0xgg:)
+--> error: 1:5: Invalid hex digits: `gg`.
 
 (:0x 12 3 4:)
+--> error: 1:9: Odd number of hex digits: `3`.
 
 (:0x12
+--> error: 1:7: Expected hex digits or `:)`.
 
 (:0x12,34:)
+--> error: 1:7: Expected hex digits or `:)`.
 
 (:0x 12_34 :)
+--> error: 1:6: Invalid hex digits: `12_34`.

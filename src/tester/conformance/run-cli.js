@@ -21,8 +21,19 @@
 // * Access file: the value must parse (checked once, as its own case). Then
 //   `value<path> == <result>` compares the compact output of evaluating the
 //   expression against the compact output of `<result>`, and `error ...`
-//   requires a nonzero exit.
-// * Reject case: parsing must exit nonzero.
+//   requires a nonzero exit. When the line states an expected message
+//   (`error value<path> --> <message>`), stderr must also contain the line
+//   `fvi: stdin: <message>`.
+// * Reject case: parsing must exit nonzero. The case text is fed exactly, with
+//   no trailing newline, so that the position of an error at the end of the
+//   input is well defined. When the case states an expected message (a final
+//   `--> error: <line>:<column>: <message>` line), stderr must also contain
+//   the line `fvi: stdin:<line>:<column>: <message>`.
+//
+// Those two stderr shapes are how `fvi` reports a language-level error read
+// from stdin: `fvi: <source>:<message>` for a syntax error (whose message
+// begins with its `<line>:<column>: `) and `fvi: <source>: <message>` for an
+// runtime error; see `docs/manual/fvi.md` and `docs/manual/language/errors.md`.
 // * Conversion case: `--format=<format>` of the value must yield the expected
 //   text exactly.
 //
@@ -75,13 +86,16 @@ function runFvi(command, stdin) {
  *
  * @param {object} ctx Run context: `command` and `step` label.
  * @param {Array<string>} extraArgs Arguments to append.
- * @param {string} input Value text to feed on stdin (newline gets appended).
- * @param {object} want What to expect: `{ ok: boolean, stdout?: string }`.
+ * @param {string} input Value text to feed on stdin. A newline gets appended
+ *   unless `want.exactInput` is set.
+ * @param {object} want What to expect: `{ ok: boolean, stdout?: string,
+ *   stderrLine?: string, exactInput?: boolean }`. With `stderrLine`, a failing
+ *   run must have exactly that line somewhere on stderr.
  * @returns {Promise<?object>} The failure, or `null`.
  */
 async function check(ctx, extraArgs, input, want) {
   const command = [...ctx.command, ...extraArgs];
-  const result  = await runFvi(command, `${input}\n`);
+  const result  = await runFvi(command, want.exactInput ? input : `${input}\n`);
   const failure = { step: ctx.step, command, input, result };
 
   if (want.ok) {
@@ -92,6 +106,8 @@ async function check(ctx, extraArgs, input, want) {
     }
   } else if (result.code === 0) {
     return { ...failure, problem: 'Expected failure (nonzero exit).' };
+  } else if ((want.stderrLine !== undefined) && !result.stderr.split('\n').includes(want.stderrLine)) {
+    return { ...failure, problem: 'Error message differs (expected it as a line of stderr).', expected: want.stderrLine };
   }
 
   return null;
@@ -148,11 +164,12 @@ function casesForFile(command, file) {
         run: () => check(ctx('parse value'), ['--format=compact'], value.text, { ok: true })
       });
 
-      for (const { line, expr, expected } of accesses) {
+      for (const { line, expr, expected, expectedError } of accesses) {
         if (expected === null) {
+          const stderrLine = (expectedError === null) ? undefined : `fvi: stdin: ${expectedError}`;
           result.push({
             id:  label(line, `error ${expr}`),
-            run: () => check(ctx('evaluate'), [expr], value.text, { ok: false })
+            run: () => check(ctx('evaluate'), [expr], value.text, { ok: false, stderrLine })
           });
         } else {
           result.push({
@@ -176,10 +193,11 @@ function casesForFile(command, file) {
     }
 
     case 'reject': {
-      for (const { line, text } of file.cases) {
+      for (const { line, text, expectedError } of file.cases) {
+        const stderrLine = (expectedError === null) ? undefined : `fvi: stdin:${expectedError}`;
         result.push({
           id:  label(line, 'reject'),
-          run: () => check(ctx('parse'), ['--format=compact'], text, { ok: false })
+          run: () => check(ctx('parse'), ['--format=compact'], text, { ok: false, stderrLine, exactInput: true })
         });
       }
       break;

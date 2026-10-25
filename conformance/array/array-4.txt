@@ -4,8 +4,8 @@ value.length == 4
 value.size == 3
 value[0] == undefined
 value[0].type == "undefined"
-error value[1]
+error value[1] --> In step `[1]`: Index 1 is a hole.
 value[2] == null
 value[3].length == 1
 value[3].size == 0
-error value[3][0]
+error value[3][0] --> In step `[0]`: Index 0 is a hole.

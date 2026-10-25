@@ -42,6 +42,9 @@ Access expressions are of one of these forms:
   specific spacing requirement).
 * `error value<path>`, where `value` and `<path>` are as above, and evaluation
   is expected to report an error rather than produce a value.
+* `error value<path> --> <message>`, the same, additionally stating the exact
+  text of the runtime error, as the language manual's errors page specifies it
+  (for example `` In step `[5]`: Index 5 out of range (length 1). ``).
 
 To be considered correct, an implementation must demonstrate:
 
@@ -49,7 +52,8 @@ To be considered correct, an implementation must demonstrate:
   outputting a value which is equal to the corresponding `<result>`. Comparison
   can be performed textually, after converting `<result>` into a consistent
   output form (e.g. compact single-line form).
-* For each `error` access, reporting an error when evaluating it.
+* For each `error` access, reporting an error when evaluating it, and, when
+  the line states a `<message>`, reporting exactly that message.
 
 ## Running
 
@@ -59,7 +63,9 @@ implementations (see `docs/development/building.md`). The runner,
 `fvi` command line, feeding each case on stdin with `--read=one-value` (every
 case is about exactly one value, whereas `fvi` reads a series by default), and
 spells out in its header comment exactly which invocations it makes and
-compares.
+compares. An expected error is checked as a line of `fvi`'s stderr:
+`fvi: stdin:<line>:<column>: <message>` for a reject case and
+`fvi: stdin: <message>` for an `error` access.
 
 ## Conversion Cases
 
@@ -92,9 +98,18 @@ To be considered correct, an implementation must demonstrate:
 
 A "rejects" file, named `<area>-rejects.txt`, consists of a series of one or
 more cases, separated by a blank line. Each case is a text which is _not_ a
-valid single value (and so no case can itself contain a blank line).
+valid single value (and so no case can itself contain a blank line), optionally
+followed by one line of the form `--> error: <line>:<column>: <message>`
+stating the exact syntax error the text must produce, as the language manual's
+errors page specifies it. The text is the lines before that line; the text
+itself never begins a line with `--> error: `.
+
+The text is parsed exactly as given, with no trailing newline, so that the
+location of an error at the end of the input is well defined (`[1` fails at
+`1:3`, not `2:1`).
 
 To be considered correct, an implementation must demonstrate:
 
 * For each case, reporting a parse error when asked to parse the text as a
-  single value.
+  single value, and, when the case states an expected error, reporting exactly
+  that error.

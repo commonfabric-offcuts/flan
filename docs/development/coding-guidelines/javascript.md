@@ -184,7 +184,7 @@ run provides the Jest API is a build matter (see BL-004).
 
 The library's own error classes (`FabrivalError` and its subclasses) compose
 their message text in `static` factory methods, one per distinct situation,
-named for the situation: `FabrivalAccessError.indexOutOfRange(index, length)`,
+named for the situation: `FabrivalRuntimeError.indexOutOfRange(index, length)`,
 `FabrivalSyntaxError.expected(what, location)`, and so on. Code that detects
 a problem calls the factory with the facts and never writes message text
 itself, so the prose is collated on the error class and stays out of the main

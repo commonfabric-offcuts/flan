@@ -1,6 +1,6 @@
 null
 
 value.type == "null"
-error value.size
-error value[0]
-error value.payload
+error value.size --> In step `.size`: Cannot get `.size` of a value of type `null`.
+error value[0] --> In step `[0]`: Cannot index a value of type `null`.
+error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `null`.

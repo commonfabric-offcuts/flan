@@ -50,10 +50,21 @@ describe('parseFile()', () => {
       area:  'syntax',
       kind:  'reject',
       cases: [
-        { line: 3, text: '1 2' },
-        { line: 5, text: ']\r' }
+        { line: 3, text: '1 2',  expectedError: null },
+        { line: 5, text: ']\r', expectedError: null }
       ]
     });
+  });
+
+  test('parses a reject case with an expected error', () => {
+    const text = '[1\n--> error: 1:3: Expected `,` or `]`.\n\n[1,\n  2\n--> error: 2:4: Expected `,` or `]`.\n\n]\n';
+    const got  = ConformanceUtil.parseFile('array/array-rejects.txt', text);
+
+    expect(got.cases).toStrictEqual([
+      { line: 1, text: '[1',        expectedError: '1:3: Expected `,` or `]`.' },
+      { line: 4, text: '[1,\n  2', expectedError: '2:4: Expected `,` or `]`.' },
+      { line: 8, text: ']',         expectedError: null }
+    ]);
   });
 
   test('parses an access file', () => {
@@ -66,11 +77,21 @@ describe('parseFile()', () => {
       kind:     'access',
       value:    { line: 1, text: '{ a: 10,\n  b: true }' },
       accesses: [
-        { line: 4, expr: 'value["a"]', expected: '10' },
-        { line: 5, expr: 'value["c"]', expected: null },
-        { line: 6, expr: 'value.size', expected: '2' }
+        { line: 4, expr: 'value["a"]', expected: '10', expectedError: null },
+        { line: 5, expr: 'value["c"]', expected: null, expectedError: null },
+        { line: 6, expr: 'value.size', expected: '2',  expectedError: null }
       ]
     });
+  });
+
+  test('parses an `error` access line with an expected message', () => {
+    const text = '[1]\n\nerror value[5] --> In step `[5]`: Index 5 out of range (length 1).\nerror value.tag\n';
+    const got  = ConformanceUtil.parseFile('array/array-1.txt', text);
+
+    expect(got.accesses).toStrictEqual([
+      { line: 3, expr: 'value[5]',  expected: null, expectedError: 'In step `[5]`: Index 5 out of range (length 1).' },
+      { line: 4, expr: 'value.tag', expected: null, expectedError: null }
+    ]);
   });
 
   test('parses a conversions file', () => {
@@ -91,7 +112,7 @@ describe('parseFile()', () => {
   test('splits an access line at the first ` == `', () => {
     const got = ConformanceUtil.parseFile('string/string-1.txt', '"a == b"\n\nvalue == "a == b"\n');
 
-    expect(got.accesses).toStrictEqual([{ line: 3, expr: 'value', expected: '"a == b"' }]);
+    expect(got.accesses).toStrictEqual([{ line: 3, expr: 'value', expected: '"a == b"', expectedError: null }]);
   });
 
   test.each`
@@ -107,6 +128,7 @@ describe('parseFile()', () => {
     ${'a conversion case with two format lines'} | ${'null/null-conversions.txt'} | ${'null\n--> compact\nnull\n--> compact\nnull\n'}
     ${'a conversion case with no value'}         | ${'null/null-conversions.txt'} | ${'--> compact\nnull\n'}
     ${'a conversion case with no expected text'} | ${'null/null-conversions.txt'} | ${'null\n--> compact\n'}
+    ${'a reject case that is only an expected error'} | ${'null/null-rejects.txt'} | ${'--> error: 1:1: Expected a value.\n'}
   `('rejects $label', ({ path, text }) => {
     expect(() => ConformanceUtil.parseFile(path, text)).toThrow();
   });

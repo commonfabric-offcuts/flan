@@ -1,6 +1,6 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricString } from '#x/data-model/FabricString';
-import { FabrivalAccessError } from '#x/error';
+import { FabrivalRuntimeError } from '#x/error';
 
 
 /**
@@ -75,11 +75,11 @@ export class FabricUnavailable extends BaseFabricValue {
 
   /**
    * @returns {FabricString} The error kind.
-   * @throws {FabrivalAccessError} Thrown if this value carries no error kind.
+   * @throws {FabrivalRuntimeError} Thrown if this value carries no error kind.
    */
   get _model_errorKind() {
     if (this.#errorKind === null) {
-      throw FabrivalAccessError.noErrorKind(this.reason);
+      throw FabrivalRuntimeError.noErrorKind(this.reason);
     }
 
     return this.#errorKind;
@@ -87,12 +87,12 @@ export class FabricUnavailable extends BaseFabricValue {
 
   /**
    * @returns {FabricString} The error message.
-   * @throws {FabrivalAccessError} Thrown if this value carries no error
+   * @throws {FabrivalRuntimeError} Thrown if this value carries no error
    *   message.
    */
   get _model_errorMessage() {
     if (this.#errorMessage === null) {
-      throw FabrivalAccessError.noErrorMessage();
+      throw FabrivalRuntimeError.noErrorMessage();
     }
 
     return this.#errorMessage;

@@ -1,21 +1,32 @@
 import { FabricInteger } from '#x/data-model';
-import { FabrivalAccessError, FabrivalError, FabrivalSyntaxError } from '#x/error';
+import { FabrivalError, FabrivalRuntimeError, FabrivalSyntaxError } from '#x/error';
 import { Expression } from '#x/expression';
 import { ValueParser } from '#x/parser';
 
 
-describe('FabrivalAccessError', () => {
-  test('factories make instances of the class', () => {
-    const error = FabrivalAccessError.indexOutOfRange(5n, 2);
+describe('error class names', () => {
+  test('are stable literals, not derived from the class bindings', () => {
+    expect(FabrivalError.NAME).toBe('FabrivalError');
+    expect(FabrivalRuntimeError.NAME).toBe('FabrivalRuntimeError');
+    expect(FabrivalSyntaxError.NAME).toBe('FabrivalSyntaxError');
+    expect(new FabrivalError('x').name).toBe('FabrivalError');
+    expect(FabrivalRuntimeError.unknownGetter('x').name).toBe('FabrivalRuntimeError');
+    expect(FabrivalSyntaxError.unterminatedString({ line: 1, column: 1 }).name).toBe('FabrivalSyntaxError');
+  });
+});
 
-    expect(error).toBeInstanceOf(FabrivalAccessError);
+describe('FabrivalRuntimeError', () => {
+  test('factories make instances of the class', () => {
+    const error = FabrivalRuntimeError.indexOutOfRange(5n, 2);
+
+    expect(error).toBeInstanceOf(FabrivalRuntimeError);
     expect(error).toBeInstanceOf(FabrivalError);
     expect(error.message).toBe('Index 5 out of range (length 2).');
   });
 
   test('`inStep()` prefixes the step and keeps the cause', () => {
-    const cause = FabrivalAccessError.unsupportedGetter('length', 'integer');
-    const error = FabrivalAccessError.inStep('.length', cause);
+    const cause = FabrivalRuntimeError.unsupportedGetter('length', 'integer');
+    const error = FabrivalRuntimeError.inStep('.length', cause);
 
     expect(error.message).toBe('In step `.length`: Cannot get `.length` of a value of type `integer`.');
     expect(error.cause).toBe(cause);
@@ -30,13 +41,28 @@ describe('FabrivalAccessError', () => {
       caught = e;
     }
 
-    expect(caught).toBeInstanceOf(FabrivalAccessError);
-    expect(caught.cause).toBeInstanceOf(FabrivalAccessError);
+    expect(caught).toBeInstanceOf(FabrivalRuntimeError);
+    expect(caught.cause).toBeInstanceOf(FabrivalRuntimeError);
     expect(caught.cause.message).toBe('Cannot index a value of type `integer`.');
   });
 });
 
 describe('FabrivalSyntaxError', () => {
+  test('a location may carry the source path, which prefixes the message', () => {
+    const error = FabrivalSyntaxError.expected('a value', { path: 'some/file.txt', line: 2, column: 5 });
+    expect(error.message).toBe('some/file.txt:2:5: Expected a value.');
+    expect(error.path).toBe('some/file.txt');
+    expect(error.line).toBe(2);
+    expect(error.column).toBe(5);
+
+    const pathless = FabrivalSyntaxError.expected('a value', { line: 2, column: 5 });
+    expect(pathless.message).toBe('2:5: Expected a value.');
+    expect(pathless.path).toBeNull();
+
+    expect(() => ValueParser.parseOne('[1', 'in.txt')).toThrow('in.txt:1:3: Expected `,` or `]`.');
+    expect(() => ValueParser.parseOne('[1')).toThrow('1:3: Expected `,` or `]`.');
+  });
+
   test('factories carry the location and prefix the message with it', () => {
     const error = FabrivalSyntaxError.expected('`]`', { line: 3, column: 7 });
 

@@ -1,7 +1,7 @@
 -12345
 
 value.type == "integer"
-error value.length
-error value.size
-error value[0]
-error value.tag
+error value.length --> In step `.length`: Cannot get `.length` of a value of type `integer`.
+error value.size --> In step `.size`: Cannot get `.size` of a value of type `integer`.
+error value[0] --> In step `[0]`: Cannot index a value of type `integer`.
+error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `integer`.

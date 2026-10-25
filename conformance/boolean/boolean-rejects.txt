@@ -1,3 +1,5 @@
 tru
+--> error: 1:1: Unexpected word: `tru`.
 
 truefalse
+--> error: 1:1: Unexpected word: `truefalse`.

@@ -1,5 +1,5 @@
 import { BaseFabricValue, FabricInteger, FabricString } from '#x/data-model';
-import { FabrivalAccessError, FabrivalSyntaxError } from '#x/error';
+import { FabrivalRuntimeError, FabrivalSyntaxError } from '#x/error';
 import { BaseParser } from '#x/parser';
 
 
@@ -36,11 +36,11 @@ export class Expression {
    * Evaluates this expression against the given value. A getter step reads
    * the like-named `_model_<name>` getter on the current value; a bracket step
    * calls its `_model_get()`. Either way, the value classes do the checking and
-   * throw the access errors; this method just adds which step failed.
+   * throw the runtime errors; this method just adds which step failed.
    *
    * @param {BaseFabricValue} value The value to evaluate against.
    * @returns {BaseFabricValue} The result.
-   * @throws {FabrivalAccessError} Thrown if any step cannot be applied.
+   * @throws {FabrivalRuntimeError} Thrown if any step cannot be applied.
    */
   evaluate(value) {
     let current = BaseFabricValue.mustBeValue(value);
@@ -51,8 +51,8 @@ export class Expression {
           ? Expression.#applyGetter(current, step.name)
           : Expression.#applyIndex(current, step.key);
       } catch (e) {
-        if (e instanceof FabrivalAccessError) {
-          throw FabrivalAccessError.inStep(step.text, e);
+        if (e instanceof FabrivalRuntimeError) {
+          throw FabrivalRuntimeError.inStep(step.text, e);
         }
         throw e;
       }
@@ -69,12 +69,14 @@ export class Expression {
    * Parses expression text.
    *
    * @param {string} text The text.
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
    * @returns {Expression} The parsed expression.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
    *   valid expression.
    */
-  static parse(text) {
-    return new Expression(new Expression.#Parser(text).parseExpression());
+  static parse(text, path = null) {
+    return new Expression(new Expression.#Parser(text, path).parseExpression());
   }
 
   /**
@@ -86,13 +88,13 @@ export class Expression {
    */
   static #applyGetter(value, name) {
     if (!BaseFabricValue.ACCESSOR_NAMES.includes(name)) {
-      throw FabrivalAccessError.unknownGetter(name);
+      throw FabrivalRuntimeError.unknownGetter(name);
     }
 
     const member = `_model_${name}`;
 
     if (!(member in value)) {
-      throw FabrivalAccessError.unsupportedGetter(name, value.typeName);
+      throw FabrivalRuntimeError.unsupportedGetter(name, value.typeName);
     }
 
     return value[member];
@@ -108,7 +110,7 @@ export class Expression {
    */
   static #applyIndex(value, key) {
     if (!('_model_get' in value)) {
-      throw FabrivalAccessError.notIndexable(value.typeName);
+      throw FabrivalRuntimeError.notIndexable(value.typeName);
     }
 
     return value._model_get(key);

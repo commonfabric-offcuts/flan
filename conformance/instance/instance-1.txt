@@ -9,8 +9,8 @@ value.type == "instance"
 value.tag == "Biscuit@1"
 value.payload == { flaky: true, flavor: "butter" }
 value.payload["flavor"] == "butter"
-error value.size
-error value.length
-error value.string
-error value[0]
-error value["flavor"]
+error value.size --> In step `.size`: Cannot get `.size` of a value of type `instance`.
+error value.length --> In step `.length`: Cannot get `.length` of a value of type `instance`.
+error value.string --> In step `.string`: Cannot get `.string` of a value of type `instance`.
+error value[0] --> In step `[0]`: Cannot index a value of type `instance`.
+error value["flavor"] --> In step `["flavor"]`: Cannot index a value of type `instance`.

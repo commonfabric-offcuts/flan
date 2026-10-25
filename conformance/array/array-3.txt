@@ -5,8 +5,8 @@ value.length == 6
 value.size == 2
 value[0] == 1
 value[4] == 3
-error value[1]
-error value[2]
-error value[3]
-error value[5]
-error value[6]
+error value[1] --> In step `[1]`: Index 1 is a hole.
+error value[2] --> In step `[2]`: Index 2 is a hole.
+error value[3] --> In step `[3]`: Index 3 is a hole.
+error value[5] --> In step `[5]`: Index 5 is a hole.
+error value[6] --> In step `[6]`: Index 6 out of range (length 6).

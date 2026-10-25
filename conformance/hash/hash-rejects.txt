@@ -1,43 +1,65 @@
 (# x: AAECAwQFBgcI= #)
+--> error: 1:19: Expected `#)`.
 
 (# x: AA== #)
+--> error: 1:9: Expected `#)`.
 
 (# x: AA+/ #)
+--> error: 1:9: Expected `#)`.
 
 (# x: A #)
+--> error: 1:7: Invalid hash payload: Invalid base64url length.
 
 (# x: AAECA #)
+--> error: 1:7: Invalid hash payload: Invalid base64url length.
 
 (# x: AA EC #)
+--> error: 1:10: Expected `#)`.
 
 (# x #)
+--> error: 1:6: Expected `:`.
 
 (# x: #)
+--> error: 1:7: Expected a hash payload.
 
 (# : AA #)
+--> error: 1:4: Expected a tag.
 
 (# 1x: AA #)
+--> error: 1:4: Invalid tag: `1x`.
 
 (# a b: AA #)
+--> error: 1:6: Expected `:`.
 
 (# x: AA :)
+--> error: 1:10: Expected `#)`.
 
 (: x: AA #)
+--> error: 1:7: Unexpected word: `AA`.
 
 (# x: AA
+--> error: 1:9: Expected `#)`.
 
 (# x: "AA" #)
+--> error: 1:7: Expected a hash payload.
 
 (# x: 0x00ff #)
+--> error: 1:7: Invalid hash payload: Non-canonical base64url: leftover bits are not zero.
 
 (# x: (: 0x0 :) #)
+--> error: 1:12: Odd number of hex digits: `0`.
 
 (# x: AA #) extra
+--> error: 1:13: Expected end of input after the value.
 
 (# x: AB #)
+--> error: 1:7: Invalid hash payload: Non-canonical base64url: leftover bits are not zero.
 
 (# x: AAF #)
+--> error: 1:7: Invalid hash payload: Non-canonical base64url: leftover bits are not zero.
 
 (# x: (: 0x :) #)
+--> error: 1:15: Hash payload must be non-empty.
 
 (# "": #)
+--> error: 1:8: Expected a hash payload.

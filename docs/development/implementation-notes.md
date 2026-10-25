@@ -28,6 +28,17 @@ the dependency check forbids), so each concrete class registers itself with
 the base in its static block, and the base looks up the string class by type
 name the first time it needs one. The `type` values are cached and shared.
 
+## Error messages
+
+The text of every language-level error (syntax and access) is specified in the
+manual, `docs/manual/language/errors.md`, down to the character, including
+where a syntax error is located. The conformance suite checks the texts: reject
+cases and `error` access lines state the expected message. So another
+implementation copies the catalog rather than inventing its own wording, and
+its error classes report stable names (`FabrivalError`, `FabrivalSyntaxError`,
+`FabrivalRuntimeError` in JS, where each class holds its name as a literal so
+that bundling cannot change it).
+
 ## Parsers
 
 Parsers are PEG style: ordered choice, with backtracking only where a choice

@@ -6,10 +6,10 @@ value.source.type == "string"
 value.flags == "i"
 value.flavor == "es2025"
 value.source.length == 3
-error value.payload
-error value.value
-error value.size
-error value.length
-error value.tag
-error value[0]
-error value["source"]
+error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `regExp`.
+error value.value --> In step `.value`: Cannot get `.value` of a value of type `regExp`.
+error value.size --> In step `.size`: Cannot get `.size` of a value of type `regExp`.
+error value.length --> In step `.length`: Cannot get `.length` of a value of type `regExp`.
+error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `regExp`.
+error value[0] --> In step `[0]`: Cannot index a value of type `regExp`.
+error value["source"] --> In step `["source"]`: Cannot index a value of type `regExp`.

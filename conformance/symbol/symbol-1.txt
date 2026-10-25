@@ -2,7 +2,7 @@
 
 value.type == "symbol"
 value.string == "florp"
-error value.length
-error value.size
-error value[0]
-error value.payload
+error value.length --> In step `.length`: Cannot get `.length` of a value of type `symbol`.
+error value.size --> In step `.size`: Cannot get `.size` of a value of type `symbol`.
+error value[0] --> In step `[0]`: Cannot index a value of type `symbol`.
+error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `symbol`.

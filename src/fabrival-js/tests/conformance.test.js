@@ -5,7 +5,7 @@
 import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 
-import { FabrivalAccessError, FabrivalSyntaxError } from '#x/error';
+import { FabrivalRuntimeError, FabrivalSyntaxError } from '#x/error';
 import { Expression } from '#x/expression';
 import { Stringifier } from '#x/output';
 import { ValueParser } from '#x/parser';
@@ -15,6 +15,22 @@ const files = ConformanceUtil.parseAll(CONFORMANCE_FILES);
 
 const compact  = (value) => Stringifier.stringify(value, Stringifier.COMPACT);
 const indented = (value) => Stringifier.stringify(value, Stringifier.SIMPLE_INDENTED);
+
+/**
+ * Runs a function which is expected to throw, and returns the message of what
+ * it threw (or `null` if it did not throw).
+ *
+ * @param {Function} fn The function.
+ * @returns {?string} The message.
+ */
+function errorMessageOf(fn) {
+  try {
+    fn();
+    return null;
+  } catch (e) {
+    return e.message;
+  }
+}
 
 describe('conformance suite', () => {
   test('has files of every kind', () => {
@@ -42,12 +58,16 @@ describe('conformance suite', () => {
           test('value parses', () => {
             expect(() => ValueParser.parseOne(file.value.text)).not.toThrow();
           });
-          test.each(file.accesses.map((a) => [a.line, a.expr, a.expected]))('line %s: %s', (line_unused, expr, expected) => {
+          test.each(file.accesses.map((a) => [a.line, a.expr, a.expected, a.expectedError]))('line %s: %s', (line_unused, expr, expected, expectedError) => {
             const value      = ValueParser.parseOne(file.value.text);
             const expression = Expression.parse(expr);
 
             if (expected === null) {
-              expect(() => expression.evaluate(value)).toThrow(FabrivalAccessError);
+              expect(() => expression.evaluate(value)).toThrow(FabrivalRuntimeError);
+              if (expectedError !== null) {
+                expect(() => expression.evaluate(value)).toThrow(expectedError);
+                expect(errorMessageOf(() => expression.evaluate(value))).toBe(expectedError);
+              }
             } else {
               const result = expression.evaluate(value);
               const want   = ValueParser.parseOne(expected);
@@ -58,8 +78,11 @@ describe('conformance suite', () => {
           break;
         }
         case 'reject': {
-          test.each(file.cases.map((c) => [c.line, c.text]))('line %s is rejected', (line_unused, text) => {
+          test.each(file.cases.map((c) => [c.line, c.text, c.expectedError]))('line %s is rejected', (line_unused, text, expectedError) => {
             expect(() => ValueParser.parseOne(text)).toThrow(FabrivalSyntaxError);
+            if (expectedError !== null) {
+              expect(errorMessageOf(() => ValueParser.parseOne(text))).toBe(expectedError);
+            }
           });
           break;
         }

@@ -1,7 +1,7 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricInteger } from '#x/data-model/FabricInteger';
 import { Hole } from '#x/data-model/Hole';
-import { FabrivalAccessError } from '#x/error';
+import { FabrivalRuntimeError } from '#x/error';
 
 
 /**
@@ -88,7 +88,7 @@ export class FabricArray extends BaseFabricValue {
    *
    * @param {BaseFabricValue} key The index, an integer.
    * @returns {BaseFabricValue} The element.
-   * @throws {FabrivalAccessError} Thrown if the index is out of range or at a
+   * @throws {FabrivalRuntimeError} Thrown if the index is out of range or at a
    *   hole.
    */
   _model_get(key) {
@@ -96,7 +96,7 @@ export class FabricArray extends BaseFabricValue {
     const result = this.#elements[index];
 
     if (result === Hole.INSTANCE) {
-      throw FabrivalAccessError.indexIsHole(index);
+      throw FabrivalRuntimeError.indexIsHole(index);
     }
 
     return result;

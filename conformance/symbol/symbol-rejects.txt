@@ -1,14 +1,21 @@
 @
+--> error: 1:2: Expected an identifier.
 
 @1abc
+--> error: 1:2: Not an identifier: `1abc`.
 
 @"abc
+--> error: 1:6: Unterminated string.
 
 @-
+--> error: 1:2: Expected an identifier.
 
 @ florp
+--> error: 1:2: Expected an identifier.
 
 @ "florp"
+--> error: 1:2: Expected an identifier.
 
 @
 florp
+--> error: 1:2: Expected an identifier.

@@ -3,12 +3,12 @@
 value.type == "unavailable"
 value.reason == "pending"
 value.reason.type == "string"
-error value.errorKind
-error value.errorMessage
-error value.payload
-error value.value
-error value.size
-error value.length
-error value.tag
-error value[0]
-error value["reason"]
+error value.errorKind --> In step `.errorKind`: Cannot get `.errorKind` of an `unavailable` with reason `pending`.
+error value.errorMessage --> In step `.errorMessage`: Cannot get `.errorMessage` of an `unavailable` that carries no message.
+error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `unavailable`.
+error value.value --> In step `.value`: Cannot get `.value` of a value of type `unavailable`.
+error value.size --> In step `.size`: Cannot get `.size` of a value of type `unavailable`.
+error value.length --> In step `.length`: Cannot get `.length` of a value of type `unavailable`.
+error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `unavailable`.
+error value[0] --> In step `[0]`: Cannot index a value of type `unavailable`.
+error value["reason"] --> In step `["reason"]`: Cannot index a value of type `unavailable`.

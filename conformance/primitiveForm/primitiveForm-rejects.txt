@@ -1,57 +1,86 @@
 (= array: [] =)
+--> error: 1:4: Not a primitive type name: `array`.
 
 (= record: {} =)
+--> error: 1:4: Not a primitive type name: `record`.
 
 (= instance: (: X: 1 :) =)
+--> error: 1:4: Not a primitive type name: `instance`.
 
 (= integer: 1.5 =)
+--> error: 1:12: Bad payload for `integer`: expected a value of type `integer`; got `float`.
 
 (= float: 1 =)
+--> error: 1:10: Bad payload for `float`: expected a value of type `float`; got `integer`.
 
 (= string: @x =)
+--> error: 1:11: Bad payload for `string`: expected a value of type `string`; got `symbol`.
 
 (= symbol: "x" =)
+--> error: 1:11: Bad payload for `symbol`: expected a value of type `symbol`; got `string`.
 
 (= boolean: null =)
+--> error: 1:12: Bad payload for `boolean`: expected a value of type `boolean`; got `null`.
 
 (= null: undefined =)
+--> error: 1:9: Bad payload for `null`: expected a value of type `null`; got `undefined`.
 
 (= undefined: null =)
+--> error: 1:14: Bad payload for `undefined`: expected a value of type `undefined`; got `null`.
 
 (= bytes: "00" =)
+--> error: 1:10: Bad payload for `bytes`: expected a value of type `bytes`; got `string`.
 
 (= hash: (: 0x 00 :) =)
+--> error: 1:9: Bad payload for `hash`: expected a value of type `hash`; got `bytes`.
 
 (= "integer": 1 =)
+--> error: 1:4: Expected a primitive type name.
 
 (= Integer: 1 =)
+--> error: 1:4: Not a primitive type name: `Integer`.
 
 (= INTEGER: 1 =)
+--> error: 1:4: Not a primitive type name: `INTEGER`.
 
 (= bogus: 1 =)
+--> error: 1:4: Not a primitive type name: `bogus`.
 
 (= integer@1: 1 =)
+--> error: 1:11: Expected `:`.
 
 (= integer 1 =)
+--> error: 1:12: Expected `:`.
 
 (= integer: =)
+--> error: 1:13: Unexpected character: `=`.
 
 (= : 1 =)
+--> error: 1:4: Expected a primitive type name.
 
 (= integer: 1 2 =)
+--> error: 1:15: Expected `=)`.
 
 (= integer: 1, =)
+--> error: 1:14: Expected `=)`.
 
 (= integer: 1 =
+--> error: 1:15: Expected `=)`.
 
 (= integer: 1
+--> error: 1:14: Expected `=)`.
 
 (= integer: 1 :)
+--> error: 1:15: Expected `=)`.
 
 (: integer: 1 =)
+--> error: 1:15: Expected `:)`.
 
 (=
+--> error: 1:3: Expected a primitive type name.
 
 =)
+--> error: 1:1: Unexpected character: `=`.
 
 (= =)
+--> error: 1:4: Expected a primitive type name.

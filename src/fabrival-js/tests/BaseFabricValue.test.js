@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricHash, FabricInstance, FabricInteger,
   FabricNull, FabricRecord, FabricString, FabricSymbol, FabricUndefined, Hole
 } from '#x/data-model';
-import { FabrivalAccessError } from '#x/error';
+import { FabrivalRuntimeError } from '#x/error';
 import { Expression } from '#x/expression';
 import { ValueParser } from '#x/parser';
 
@@ -44,7 +44,7 @@ describe('BaseFabricValue', () => {
     expect(int(1)._model_type._model_type).toBe(str('x')._model_type);
   });
 
-  test('unsupported model accessors throw access errors', () => {
+  test('unsupported model accessors throw runtime errors', () => {
     const cases = [
       [int(1),   ['bytes', 'length', 'payload', 'size', 'string', 'tag', 'value']],
       [str('x'), ['bytes', 'payload', 'string', 'tag', 'value']],
@@ -60,7 +60,7 @@ describe('BaseFabricValue', () => {
       for (const name of names) {
         expect(BaseFabricValue.ACCESSOR_NAMES).toContain(name);
         expect(`_model_${name}` in value).toBe(false);
-        expect(() => Expression.parse(`value.${name}`).evaluate(value)).toThrow(FabrivalAccessError);
+        expect(() => Expression.parse(`value.${name}`).evaluate(value)).toThrow(FabrivalRuntimeError);
       }
     }
   });
@@ -72,19 +72,19 @@ describe('BaseFabricValue', () => {
 
   test('bracket access checks the key type', () => {
     expect('_model_get' in int(1)).toBe(false);
-    expect(() => Expression.parse('value[0]').evaluate(int(1))).toThrow(FabrivalAccessError);
-    expect(() => parse('{ 1: "x" }')._model_get(int(1))).toThrow(FabrivalAccessError);
-    expect(() => parse('[1]')._model_get(str('0'))).toThrow(FabrivalAccessError);
-    expect(() => parse('"ab"')._model_get(str('0'))).toThrow(FabrivalAccessError);
-    expect(() => parse('(:0x00:)')._model_get(str('0'))).toThrow(FabrivalAccessError);
+    expect(() => Expression.parse('value[0]').evaluate(int(1))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('{ 1: "x" }')._model_get(int(1))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[1]')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('"ab"')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('(:0x00:)')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('[1]')._model_get(0n)).toThrow(TypeError);
   });
 
   test('bracket access checks the range', () => {
-    expect(() => parse('[1]')._model_get(int(1))).toThrow(FabrivalAccessError);
-    expect(() => parse('[1]')._model_get(int(-1))).toThrow(FabrivalAccessError);
-    expect(() => parse('[void]')._model_get(int(0))).toThrow(FabrivalAccessError);
-    expect(() => parse('{ a: 1 }')._model_get(str('b'))).toThrow(FabrivalAccessError);
+    expect(() => parse('[1]')._model_get(int(1))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[1]')._model_get(int(-1))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[void]')._model_get(int(0))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('{ a: 1 }')._model_get(str('b'))).toThrow(FabrivalRuntimeError);
     expect(parse('{ a: 1 }')._model_get(str('a')).value).toBe(1n);
     expect(parse('(:0x00ff:)')._model_get(int(1)).value).toBe(255n);
   });

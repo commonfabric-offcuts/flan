@@ -17,12 +17,20 @@ export class FabrivalError extends Error {
    */
   constructor(message, options = undefined) {
     super(message, options);
-    this.name = new.target.name;
+    this.name = new.target.NAME;
   }
 
   //
   // Static members
   //
+
+  /**
+   * @type {string} The name of this class, as reported by `.name` on its
+   * instances. Each subclass defines its own. This is a literal rather than
+   * the class binding's own name, so that it survives bundling and
+   * minification unchanged.
+   */
+  static NAME = 'FabrivalError';
 
   static {
     Object.freeze(this);

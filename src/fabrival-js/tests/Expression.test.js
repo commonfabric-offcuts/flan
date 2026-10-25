@@ -1,4 +1,4 @@
-import { FabrivalAccessError, FabrivalSyntaxError } from '#x/error';
+import { FabrivalRuntimeError, FabrivalSyntaxError } from '#x/error';
 import { Expression } from '#x/expression';
 import { ValueParser } from '#x/parser';
 
@@ -60,7 +60,7 @@ describe('evaluate()', () => {
     ['value.size', '1'],
     ['value.florp', '[]'],
     ['value["a"]', '{ b: 1 }']
-  ])('reports an access error for %s on %s', (expr, text) => {
-    expect(() => evaluate(expr, text)).toThrow(FabrivalAccessError);
+  ])('reports a runtime error for %s on %s', (expr, text) => {
+    expect(() => evaluate(expr, text)).toThrow(FabrivalRuntimeError);
   });
 });

@@ -5,5 +5,5 @@ value[ 1 ] == 20
 value [ 0 ] == 10
 value .length == 2
 value . size == 2
-error value["1"]
-error value["0"]
+error value["1"] --> In step `["1"]`: Index must be an integer; got a value of type `string`.
+error value["0"] --> In step `["0"]`: Index must be an integer; got a value of type `string`.

@@ -176,8 +176,9 @@ function readInput(path) {
  * @returns {string} The message line.
  */
 function formatError(error, source) {
+  // A syntax error's message already carries its location, source included.
   return (error instanceof FabrivalSyntaxError)
-    ? `fvi: ${source}:${error.message}`
+    ? `fvi: ${error.message}`
     : `fvi: ${source}: ${error.message}`;
 }
 
@@ -241,7 +242,9 @@ function main() {
     }
 
     try {
-      const values = source.oneValue ? [ValueParser.parseOne(text)] : ValueParser.parseStream(text);
+      const values = source.oneValue
+        ? [ValueParser.parseOne(text, source.name)]
+        : ValueParser.parseStream(text, source.name);
 
       for (const value of values) {
         const result = expression.evaluate(value);

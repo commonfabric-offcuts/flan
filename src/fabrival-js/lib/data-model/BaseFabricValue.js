@@ -1,4 +1,4 @@
-import { FabrivalAccessError } from '#x/error';
+import { FabrivalRuntimeError } from '#x/error';
 
 
 /**
@@ -86,25 +86,25 @@ export class BaseFabricValue {
 
   /**
    * Converts a bracket-form key to a JS array index, for the indexable types
-   * (array, bytes, string), or throws the appropriate access error.
+   * (array, bytes, string), or throws the appropriate runtime error.
    *
    * @param {BaseFabricValue} key The key.
    * @param {number} length The length of the thing being indexed.
    * @returns {number} The index, in `0 <= index < length`.
-   * @throws {FabrivalAccessError} Thrown if `key` is not an integer or is out
+   * @throws {FabrivalRuntimeError} Thrown if `key` is not an integer or is out
    *   of range (including negative).
    */
   _prot_indexFromKey(key, length) {
     BaseFabricValue.mustBeValue(key);
 
     if (key.typeName !== 'integer') {
-      throw FabrivalAccessError.indexNotInteger(key.typeName);
+      throw FabrivalRuntimeError.indexNotInteger(key.typeName);
     }
 
     const index = key.value;
 
     if ((index < 0n) || (index >= BigInt(length))) {
-      throw FabrivalAccessError.indexOutOfRange(index, length);
+      throw FabrivalRuntimeError.indexOutOfRange(index, length);
     }
 
     return Number(index);

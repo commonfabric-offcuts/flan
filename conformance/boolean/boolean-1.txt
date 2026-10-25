@@ -1,5 +1,5 @@
 true
 
 value.type == "boolean"
-error value.length
-error value[0]
+error value.length --> In step `.length`: Cannot get `.length` of a value of type `boolean`.
+error value[0] --> In step `[0]`: Cannot index a value of type `boolean`.

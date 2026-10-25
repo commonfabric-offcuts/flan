@@ -1,21 +1,32 @@
 007
+--> error: 1:1: Invalid number: `007`.
 
 00
+--> error: 1:1: Invalid number: `00`.
 
 -01
+--> error: 1:1: Invalid number: `-01`.
 
 _1
+--> error: 1:1: Unexpected character: `_`.
 
 1_
+--> error: 1:1: Invalid number: `1_`.
 
 0x
+--> error: 1:1: Invalid number: `0x`.
 
 0b
+--> error: 1:1: Invalid number: `0b`.
 
 0x_
+--> error: 1:1: Invalid number: `0x_`.
 
 0b2
+--> error: 1:1: Invalid number: `0b2`.
 
 0xg
+--> error: 1:1: Invalid number: `0xg`.
 
 +-1
+--> error: 1:1: Invalid number: `+-1`.

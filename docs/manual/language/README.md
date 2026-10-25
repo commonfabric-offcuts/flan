@@ -95,3 +95,4 @@ Contents:
 
 * [Datatypes](./datatypes)
 * [Accessors](./accessors.md)
+* [Errors](./errors.md)

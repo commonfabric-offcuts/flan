@@ -8,6 +8,6 @@ value[0] == 0x10
 value[0] == 0b_0001_0000
 value[1] == 17
 value[2] == 18
-error value[9]
-error value[-1]
-error value.tag
+error value[9] --> In step `[9]`: Index 9 out of range (length 9).
+error value[-1] --> In step `[-1]`: Index -1 out of range (length 9).
+error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `bytes`.

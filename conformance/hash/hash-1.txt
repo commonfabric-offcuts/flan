@@ -7,10 +7,10 @@ value.bytes == (: 0x 00010203 04050607 08 :)
 value.bytes.type == "bytes"
 value.bytes.length == 9
 value.bytes[8] == 8
-error value.length
-error value.size
-error value.payload
-error value.string
-error value[0]
-error value["tag"]
-error value.bytes.tag
+error value.length --> In step `.length`: Cannot get `.length` of a value of type `hash`.
+error value.size --> In step `.size`: Cannot get `.size` of a value of type `hash`.
+error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `hash`.
+error value.string --> In step `.string`: Cannot get `.string` of a value of type `hash`.
+error value[0] --> In step `[0]`: Cannot index a value of type `hash`.
+error value["tag"] --> In step `["tag"]`: Cannot index a value of type `hash`.
+error value.bytes.tag --> In step `.tag`: Cannot get `.tag` of a value of type `bytes`.

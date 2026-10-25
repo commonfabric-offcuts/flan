@@ -3,11 +3,11 @@
 value.type == "epochNsec"
 value.value == 1000
 value.value.type == "integer"
-error value.length
-error value.size
-error value.payload
-error value.tag
-error value.string
-error value.bytes
-error value[0]
-error value["value"]
+error value.length --> In step `.length`: Cannot get `.length` of a value of type `epochNsec`.
+error value.size --> In step `.size`: Cannot get `.size` of a value of type `epochNsec`.
+error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `epochNsec`.
+error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `epochNsec`.
+error value.string --> In step `.string`: Cannot get `.string` of a value of type `epochNsec`.
+error value.bytes --> In step `.bytes`: Cannot get `.bytes` of a value of type `epochNsec`.
+error value[0] --> In step `[0]`: Cannot index a value of type `epochNsec`.
+error value["value"] --> In step `["value"]`: Cannot index a value of type `epochNsec`.

@@ -10,11 +10,16 @@
  * * Round-trip file: `{ path, area, kind: 'round-trip', cases }`, where each
  *   case is `{ line, text }`, `text` being a value in simple indented form.
  * * Access file: `{ path, area, kind: 'access', value, accesses }`, where
- *   `value` is `{ line, text }` and each access is `{ line, expr, expected }`.
- *   `expr` always starts with `value`. `expected` is the result text, or
- *   `null` for an `error` line.
+ *   `value` is `{ line, text }` and each access is
+ *   `{ line, expr, expected, expectedError }`. `expr` always starts with
+ *   `value`. For a `==` line, `expected` is the result text and
+ *   `expectedError` is `null`. For an `error` line, `expected` is `null` and
+ *   `expectedError` is the exact error message the line states after ` --> `,
+ *   or `null` if it states none.
  * * Reject file: `{ path, area, kind: 'reject', cases }`, each case being
- *   `{ line, text }`, a text which must fail to parse.
+ *   `{ line, text, expectedError }`: a text which must fail to parse, and the
+ *   exact error message (`<line>:<column>: <message>`) given on a final
+ *   `--> error: ` line, or `null` if the case gives none.
  * * Conversions file: `{ path, area, kind: 'conversion', cases }`, each case
  *   being `{ line, format, source, expected }`: converting `source` to the
  *   named format (`compact` or `simple-indented`) must produce exactly
@@ -27,8 +32,14 @@ export class ConformanceUtil {
   // Static members
   //
 
-  /** @type {RegExp} Matcher for an `error` access line. */
-  static #ERROR_LINE_REGEX = /^error (value.*)$/;
+  /**
+   * @type {RegExp} Matcher for an `error` access line, with an optional
+   * ` --> <message>` suffix.
+   */
+  static #ERROR_LINE_REGEX = /^error (value.*?)(?: --> (.+))?$/;
+
+  /** @type {RegExp} Matcher for the expected-error line of a reject case. */
+  static #REJECT_ERROR_LINE_REGEX = /^--> error: (.+)$/;
 
   /** @type {RegExp} Matcher for an `==` access line. */
   static #EQUALS_LINE_REGEX = /^(value.*?) == (.+)$/;
@@ -81,7 +92,7 @@ export class ConformanceUtil {
         return { path, area, kind: 'round-trip', cases: paragraphs };
       }
       case 'rejects': {
-        return { path, area, kind: 'reject', cases: paragraphs };
+        return ConformanceUtil.#parseRejects(path, area, paragraphs);
       }
       case 'conversions': {
         return ConformanceUtil.#parseConversions(path, area, paragraphs);
@@ -124,9 +135,9 @@ export class ConformanceUtil {
       const equalsMatch = ConformanceUtil.#EQUALS_LINE_REGEX.exec(text);
 
       if (errorMatch) {
-        accesses.push({ line, expr: errorMatch[1], expected: null });
+        accesses.push({ line, expr: errorMatch[1], expected: null, expectedError: errorMatch[2] ?? null });
       } else if (equalsMatch) {
-        accesses.push({ line, expr: equalsMatch[1], expected: equalsMatch[2] });
+        accesses.push({ line, expr: equalsMatch[1], expected: equalsMatch[2], expectedError: null });
       } else {
         throw new Error(`${path}:${line}: Not an access line: ${text}`);
       }
@@ -169,6 +180,34 @@ export class ConformanceUtil {
     }
 
     return { path, area, kind: 'conversion', cases };
+  }
+
+  /**
+   * Parses a rejects file, given its paragraphs.
+   *
+   * @param {string} path Path of the file, for error messages.
+   * @param {string} area The area name.
+   * @param {Array<{ line: number, text: string }>} paragraphs The paragraphs.
+   * @returns {object} The parsed file.
+   */
+  static #parseRejects(path, area, paragraphs) {
+    const cases = [];
+
+    for (const { line, text } of paragraphs) {
+      const lines = text.split('\n');
+      const match = ConformanceUtil.#REJECT_ERROR_LINE_REGEX.exec(lines.at(-1));
+
+      if (match) {
+        if (lines.length === 1) {
+          throw new Error(`${path}:${line}: Expected-error line with no case text before it.`);
+        }
+        cases.push({ line, text: lines.slice(0, -1).join('\n'), expectedError: match[1] });
+      } else {
+        cases.push({ line, text, expectedError: null });
+      }
+    }
+
+    return { path, area, kind: 'reject', cases };
   }
 
   /**

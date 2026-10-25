@@ -1,6 +1,6 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricInteger } from '#x/data-model/FabricInteger';
-import { FabrivalAccessError } from '#x/error';
+import { FabrivalRuntimeError } from '#x/error';
 import { StringUtil } from '#x/util';
 
 
@@ -100,20 +100,20 @@ export class FabricRecord extends BaseFabricValue {
    *
    * @param {BaseFabricValue} key The key, a string.
    * @returns {BaseFabricValue} The property's value.
-   * @throws {FabrivalAccessError} Thrown if `key` is not a string or if there
+   * @throws {FabrivalRuntimeError} Thrown if `key` is not a string or if there
    *   is no such property.
    */
   _model_get(key) {
     BaseFabricValue.mustBeValue(key);
 
     if (key.typeName !== 'string') {
-      throw FabrivalAccessError.recordKeyNotString(key.typeName);
+      throw FabrivalRuntimeError.recordKeyNotString(key.typeName);
     }
 
     const result = this.getOrNull(key.value);
 
     if (result === null) {
-      throw FabrivalAccessError.noSuchKey(key.value);
+      throw FabrivalRuntimeError.noSuchKey(key.value);
     }
 
     return result;

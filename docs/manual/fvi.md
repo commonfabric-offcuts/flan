@@ -299,6 +299,19 @@ when:
 In every case, any output already produced for earlier values stays produced;
 `fvi` does not buffer results in order to withhold them on a later error.
 
+A language-level error (a value or expression that does not parse, or an
+expression that cannot be evaluated) is reported as one line on stderr:
+
+```
+fvi: <source>:<line>:<column>: <message>     (a syntax error)
+fvi: <source>: In step `<step>`: <message>   (a runtime error)
+```
+
+`<source>` names the input: `stdin`, the path given to `--read-from`, or
+`--value #<N>` for the N-th `--value` option. The rest is the error's message,
+which the language manual's [errors page](./language/errors.md) specifies
+exactly, so every implementation of `fvi` reports the same text.
+
 ## Typical shell usage
 
 Pretty-print a value held in a file, or normalize it to a canonical spelling:

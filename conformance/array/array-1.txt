@@ -4,8 +4,8 @@ value.type == "array"
 value.length == 1
 value.size == 1
 value[0] == 1
-error value[1]
-error value[-1]
-error value.tag
-error value.string
-error value.payload
+error value[1] --> In step `[1]`: Index 1 out of range (length 1).
+error value[-1] --> In step `[-1]`: Index -1 out of range (length 1).
+error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `array`.
+error value.string --> In step `.string`: Cannot get `.string` of a value of type `array`.
+error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `array`.

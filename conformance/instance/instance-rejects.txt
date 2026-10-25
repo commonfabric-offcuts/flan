@@ -1,17 +1,26 @@
 (: :)
+--> error: 1:4: Expected a tag.
 
 (: Abc :)
+--> error: 1:9: Unexpected character: `)`.
 
 (: Abc: :)
+--> error: 1:9: Unexpected character: `:`.
 
 (: 1abc: 1 :)
+--> error: 1:4: Invalid tag: `1abc`.
 
 (: Abc@01: 1 :)
+--> error: 1:4: Invalid tag version: `Abc@01`.
 
 (: Abc@: 1 :)
+--> error: 1:4: Invalid tag version: `Abc@`.
 
 (: Abc: 1
+--> error: 1:10: Expected `:)`.
 
 {: Abc: 1 :}
+--> error: 1:2: Expected a record key.
 
 (: Abc: 1, :)
+--> error: 1:10: Expected `:)`.

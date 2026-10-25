@@ -9,6 +9,9 @@ import { FabrivalError } from '#x/error/FabrivalError';
  * `{ line, column }`.
  */
 export class FabrivalSyntaxError extends FabrivalError {
+  /** @type {?string} The path (or other designation) of the source, if any. */
+  #path;
+
   /** @type {number} The 1-based line number. */
   #line;
 
@@ -19,11 +22,14 @@ export class FabrivalSyntaxError extends FabrivalError {
    * Constructs an instance.
    *
    * @param {string} message The message, without any location information.
-   * @param {{ line: number, column: number }} location Where the problem was
-   *   detected.
+   * @param {{ path: ?string, line: number, column: number }} location Where
+   *   the problem was detected. `path` is the file path or other designation
+   *   of the source (such as `stdin`), or `null` if the source has no name;
+   *   when present it prefixes the message.
    */
-  constructor(message, { line, column }) {
-    super(`${line}:${column}: ${message}`);
+  constructor(message, { path = null, line, column }) {
+    super(`${(path === null) ? '' : `${path}:`}${line}:${column}: ${message}`);
+    this.#path   = path;
     this.#line   = line;
     this.#column = column;
   }
@@ -38,9 +44,20 @@ export class FabrivalSyntaxError extends FabrivalError {
     return this.#line;
   }
 
+  /**
+   * @returns {?string} The path (or other designation) of the source text, or
+   * `null` if it has none.
+   */
+  get path() {
+    return this.#path;
+  }
+
   //
   // Static members
   //
+
+  /** @override */
+  static NAME = 'FabrivalSyntaxError';
 
   /**
    * A `\u{...}` escape whose code point is beyond `10ffff`.

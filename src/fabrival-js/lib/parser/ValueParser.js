@@ -573,12 +573,14 @@ export class ValueParser extends BaseParser {
    * comments allowed around it).
    *
    * @param {string} text The text.
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
    * @returns {BaseFabricValue} The value.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not
    *   exactly one value.
    */
-  static parseOne(text) {
-    return new ValueParser(text).parseExactlyOne();
+  static parseOne(text, path = null) {
+    return new ValueParser(text, path).parseExactlyOne();
   }
 
   /**
@@ -587,10 +589,12 @@ export class ValueParser extends BaseParser {
    * found, after all earlier values have been yielded.
    *
    * @param {string} text The text.
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
    * @returns {object} Iterator over the values, in order.
    */
-  static parseStream(text) {
-    return new ValueParser(text).parseAll();
+  static parseStream(text, path = null) {
+    return new ValueParser(text, path).parseAll();
   }
 
   static {

@@ -1,33 +1,50 @@
 (= keyPair: { algorithm: "a", publicKey: (: 0x 01 :) } =)
+--> error: 1:12: Bad payload for `keyPair`: missing property `privateKey`.
 
 (= keyPair: { algorithm: "a", privateKey: (: 0x 02 :) } =)
+--> error: 1:12: Bad payload for `keyPair`: missing property `publicKey`.
 
 (= keyPair: { publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+--> error: 1:12: Bad payload for `keyPair`: missing property `algorithm`.
 
 (= keyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :), extra: 1 } =)
+--> error: 1:12: Bad payload for `keyPair`: unexpected property `extra`.
 
 (= keyPair: { algorithm: "", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+--> error: 1:12: Bad payload for `keyPair`: `algorithm` must be non-empty.
 
 (= keyPair: { algorithm: @a, publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+--> error: 1:12: Bad payload for `keyPair`: `algorithm` must be a value of type `string`; got `symbol`.
 
 (= keyPair: { algorithm: 1, publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+--> error: 1:12: Bad payload for `keyPair`: `algorithm` must be a value of type `string`; got `integer`.
 
 (= keyPair: { algorithm: "a", publicKey: "AQ", privateKey: (: 0x 02 :) } =)
+--> error: 1:12: Bad payload for `keyPair`: `publicKey` must be a value of type `bytes`; got `string`.
 
 (= keyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: [2] } =)
+--> error: 1:12: Bad payload for `keyPair`: `privateKey` must be a value of type `bytes`; got `array`.
 
 (= keyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: null } =)
+--> error: 1:12: Bad payload for `keyPair`: `privateKey` must be a value of type `bytes`; got `null`.
 
 (= keyPair: {} =)
+--> error: 1:12: Bad payload for `keyPair`: missing property `algorithm`.
 
 (= keyPair: "Ed25519" =)
+--> error: 1:12: Bad payload for `keyPair`: expected a value of type `record`; got `string`.
 
 (= keyPair: [ "a", (: 0x 01 :), (: 0x 02 :) ] =)
+--> error: 1:12: Bad payload for `keyPair`: expected a value of type `record`; got `array`.
 
 (= keyPair: (: X: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } :) =)
+--> error: 1:12: Bad payload for `keyPair`: expected a value of type `record`; got `instance`.
 
 (= keyPair: =)
+--> error: 1:13: Unexpected character: `=`.
 
 (= keypair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+--> error: 1:4: Not a primitive type name: `keypair`.
 
 (= KeyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+--> error: 1:4: Not a primitive type name: `KeyPair`.

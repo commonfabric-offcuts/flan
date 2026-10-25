@@ -4,7 +4,7 @@ value.length == 19
 value.size == 2
 value[3] == 1
 value[6] == 2
-error value[0]
-error value[19]
-error value[20]
+error value[0] --> In step `[0]`: Index 0 is a hole.
+error value[19] --> In step `[19]`: Index 19 out of range (length 19).
+error value[20] --> In step `[20]`: Index 20 out of range (length 19).
 value == [void * 3, 1, void * 2, 2, void * 12]

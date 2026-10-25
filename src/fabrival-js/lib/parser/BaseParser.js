@@ -14,6 +14,9 @@ export class BaseParser {
   /** @type {string} The text being parsed. */
   #text;
 
+  /** @type {?string} The path (or other designation) of the source, if any. */
+  #path;
+
   /** @type {number} The current position (index into `#text`). */
   #pos = 0;
 
@@ -21,13 +24,19 @@ export class BaseParser {
    * Constructs an instance.
    *
    * @param {string} text The text to parse.
+   * @param {?string} [path] The file path or other designation of the source
+   *   (such as `stdin`), carried into syntax errors' locations; `null` if the
+   *   source has no name.
    */
-  constructor(text) {
+  constructor(text, path = null) {
     if (typeof text !== 'string') {
       throw new TypeError('Text to parse must be a string.');
+    } else if ((path !== null) && (typeof path !== 'string')) {
+      throw new TypeError('Source path must be a string or `null`.');
     }
 
     this.#text = text;
+    this.#path = path;
   }
 
   /** @returns {boolean} Whether the cursor is at the end of the text. */
@@ -52,10 +61,13 @@ export class BaseParser {
 
   /**
    * Gets the location (1-based line and column) of the given position
-   * (default: the current one), for constructing a syntax error.
+   * (default: the current one), for constructing a syntax error. Per the
+   * manual's errors page: lines are separated by `\n` alone, and a column
+   * counts code points (a surrogate pair is one column), with every other
+   * character, including `\r` and tab, counting as one.
    *
    * @param {number} [pos] The position.
-   * @returns {{ line: number, column: number }} The location.
+   * @returns {{ path: ?string, line: number, column: number }} The location.
    */
   _prot_location(pos = this.#pos) {
     const text   = this.#text;
@@ -63,15 +75,22 @@ export class BaseParser {
     let   column = 1;
 
     for (let i = 0; (i < pos) && (i < text.length); i++) {
-      if (text[i] === '\n') {
+      const c = text[i];
+
+      if (c === '\n') {
         line++;
         column = 1;
+      } else if ((c >= '\ud800') && (c <= '\udbff') && (i + 1 < pos)
+          && (text[i + 1] >= '\udc00') && (text[i + 1] <= '\udfff')) {
+        // A surrogate pair is one code point, hence one column.
+        column++;
+        i++;
       } else {
         column++;
       }
     }
 
-    return { line, column };
+    return { path: this.#path, line, column };
   }
 
   /**
