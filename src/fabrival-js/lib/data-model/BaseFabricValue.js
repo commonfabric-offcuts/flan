@@ -2,21 +2,30 @@ import { FabricAccessError } from '#x/error';
 
 
 /**
- * Abstract base class for all `FabricValue`s. Every one of the twelve
- * datatypes in the language manual is a concrete subclass, and nothing else
- * is a `FabricValue`. (Notably, `Hole` is not; it is a sentinel which
- * can only appear inside an array.)
+ * Abstract base class for all `FabricValue`s. Every one of the datatypes in
+ * the language manual is a concrete subclass, and nothing else is a
+ * `FabricValue`. (Notably, `Hole` is not; it is a sentinel which can only
+ * appear inside an array.)
  *
- * The manual's accessors are getters here: `.type`, `.length`, `.size`,
- * `.tag`, `.payload`, `.bytes`, and `.string`. Each yields a `FabricValue`.
- * The base implementations throw a {@link FabricAccessError} (except `type`,
- * which every value supports); subclasses override the ones that apply to
- * them. The manual's bracket form is {@link #get}.
+ * Each value has members in two namespaces:
+ *
+ * * The **model protocol** is the language's accessors, as the manual defines
+ *   them: one `_model_<name>` getter per name in
+ *   {@link BaseFabricValue.ACCESSOR_NAMES} (`.type`, `.length`, `.size`,
+ *   `.tag`, and so on), and `_model_get(key)` for the bracket form. Every one
+ *   of these yields a `FabricValue`. The base implementations throw a
+ *   {@link FabricAccessError} (except `_model_type`, which every value
+ *   supports); subclasses override the ones that apply to them. The expression
+ *   evaluator is the one reader of these members, which the linter checks.
+ * * The **implementation API** is everything else: `typeName`, `equals()`, and
+ *   each class's plain-named getters and methods, which are free to return
+ *   host-language values (a JS `number` for an array's `length`, a `string`
+ *   for an instance's `tag`, and so on).
  *
  * Every instance is frozen, and every subclass has a static `TYPE_NAME` and
  * registers itself with this class (via `_prot_register()`) in its static
- * block, so that `type` values can be constructed without this module having
- * to import any subclass.
+ * block, so that `_model_type` values can be constructed without this module
+ * having to import any subclass.
  */
 export class BaseFabricValue {
   /**
@@ -26,74 +35,6 @@ export class BaseFabricValue {
     if (new.target === BaseFabricValue) {
       throw new TypeError('`BaseFabricValue` is abstract.');
     }
-  }
-
-  /**
-   * The `.bytes` of this value. Not supported here; subclasses that support
-   * it override this getter.
-   *
-   * @throws {FabricAccessError} Always.
-   */
-  get bytes() {
-    throw this.#unsupported('bytes');
-  }
-
-  /**
-   * The `.length` of this value. Not supported here; subclasses that support
-   * it override this getter.
-   *
-   * @throws {FabricAccessError} Always.
-   */
-  get length() {
-    throw this.#unsupported('length');
-  }
-
-  /**
-   * The `.payload` of this value. Not supported here; subclasses that support
-   * it override this getter.
-   *
-   * @throws {FabricAccessError} Always.
-   */
-  get payload() {
-    throw this.#unsupported('payload');
-  }
-
-  /**
-   * The `.size` of this value. Not supported here; subclasses that support
-   * it override this getter.
-   *
-   * @throws {FabricAccessError} Always.
-   */
-  get size() {
-    throw this.#unsupported('size');
-  }
-
-  /**
-   * The `.string` of this value. Not supported here; subclasses that support
-   * it override this getter.
-   *
-   * @throws {FabricAccessError} Always.
-   */
-  get string() {
-    throw this.#unsupported('string');
-  }
-
-  /**
-   * The `.tag` of this value. Not supported here; subclasses that support
-   * it override this getter.
-   *
-   * @throws {FabricAccessError} Always.
-   */
-  get tag() {
-    throw this.#unsupported('tag');
-  }
-
-  /**
-   * @returns {BaseFabricValue} The `.type` of this value: its type name, as a
-   * `FabricValue` of type `string`.
-   */
-  get type() {
-    return BaseFabricValue.#typeValueFor(this.typeName);
   }
 
   /**
@@ -119,20 +60,6 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets an element or property, per the manual's bracket form (`[key]`). The
-   * base implementation always throws; indexable subclasses override it, and
-   * their versions return the element or property (a `FabricValue`) or throw
-   * if `key` is of the wrong type or there is nothing at `key`.
-   *
-   * @param {BaseFabricValue} key The key or index.
-   * @throws {FabricAccessError} Thrown if the value cannot be indexed.
-   */
-  get(key) {
-    BaseFabricValue.mustBeValue(key);
-    throw new FabricAccessError(`Cannot index a value of type \`${this.typeName}\`.`);
-  }
-
-  /**
    * Subclass-specific equality check, called only when `other` is already
    * known to be of the same type as this value.
    *
@@ -142,6 +69,188 @@ export class BaseFabricValue {
    */
   _impl_equals(other_unused) {
     throw new Error('Abstract method.');
+  }
+
+  /**
+   * The model accessor `.algorithm`. Not supported here; subclasses that
+   * support it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_algorithm() {
+    throw this.#unsupported('algorithm');
+  }
+
+  /**
+   * The model accessor `.bytes`. Not supported here; subclasses that support
+   * it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_bytes() {
+    throw this.#unsupported('bytes');
+  }
+
+  /**
+   * The model accessor `.errorKind`. Not supported here; subclasses that
+   * support it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_errorKind() {
+    throw this.#unsupported('errorKind');
+  }
+
+  /**
+   * The model accessor `.errorMessage`. Not supported here; subclasses that
+   * support it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_errorMessage() {
+    throw this.#unsupported('errorMessage');
+  }
+
+  /**
+   * The model accessor `.flags`. Not supported here; subclasses that support
+   * it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_flags() {
+    throw this.#unsupported('flags');
+  }
+
+  /**
+   * The model accessor `.flavor`. Not supported here; subclasses that support
+   * it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_flavor() {
+    throw this.#unsupported('flavor');
+  }
+
+  /**
+   * The model accessor `.length`. Not supported here; subclasses that support
+   * it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_length() {
+    throw this.#unsupported('length');
+  }
+
+  /**
+   * The model accessor `.payload`. Not supported here; subclasses that support
+   * it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_payload() {
+    throw this.#unsupported('payload');
+  }
+
+  /**
+   * The model accessor `.privateKey`. Not supported here; subclasses that
+   * support it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_privateKey() {
+    throw this.#unsupported('privateKey');
+  }
+
+  /**
+   * The model accessor `.publicKey`. Not supported here; subclasses that
+   * support it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_publicKey() {
+    throw this.#unsupported('publicKey');
+  }
+
+  /**
+   * The model accessor `.reason`. Not supported here; subclasses that support
+   * it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_reason() {
+    throw this.#unsupported('reason');
+  }
+
+  /**
+   * The model accessor `.size`. Not supported here; subclasses that support it
+   * override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_size() {
+    throw this.#unsupported('size');
+  }
+
+  /**
+   * The model accessor `.source`. Not supported here; subclasses that support
+   * it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_source() {
+    throw this.#unsupported('source');
+  }
+
+  /**
+   * The model accessor `.string`. Not supported here; subclasses that support
+   * it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_string() {
+    throw this.#unsupported('string');
+  }
+
+  /**
+   * The model accessor `.tag`. Not supported here; subclasses that support it
+   * override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_tag() {
+    throw this.#unsupported('tag');
+  }
+
+  /**
+   * The model accessor `.value`. Not supported here; subclasses that support
+   * it override this getter.
+   *
+   * @throws {FabricAccessError} Always.
+   */
+  get _model_value() {
+    throw this.#unsupported('value');
+  }
+
+  /**
+   * @returns {BaseFabricValue} The model accessor `.type`: this value's type
+   * name, as a `FabricValue` of type `string`.
+   */
+  get _model_type() {
+    return BaseFabricValue.#typeValueFor(this.typeName);
+  }
+
+  /**
+   * The model's bracket form (`[key]`): gets an element or property. The base
+   * implementation always throws; indexable subclasses override it, and their
+   * versions return the element or property (a `FabricValue`) or throw if
+   * `key` is of the wrong type or there is nothing at `key`.
+   *
+   * @param {BaseFabricValue} key The key or index.
+   * @throws {FabricAccessError} Thrown if the value cannot be indexed.
+   */
+  _model_get(key) {
+    BaseFabricValue.mustBeValue(key);
+    throw new FabricAccessError(`Cannot index a value of type \`${this.typeName}\`.`);
   }
 
   /**
@@ -186,9 +295,12 @@ export class BaseFabricValue {
 
   /**
    * @type {Array<string>} The names of all the accessors (getter forms), in
-   * alphabetical order.
+   * alphabetical order. Each corresponds to a `_model_<name>` getter.
    */
-  static ACCESSOR_NAMES = Object.freeze(['bytes', 'length', 'payload', 'size', 'string', 'tag', 'type']);
+  static ACCESSOR_NAMES = Object.freeze([
+    'algorithm', 'bytes', 'errorKind', 'errorMessage', 'flags', 'flavor', 'length', 'payload', 'privateKey',
+    'publicKey', 'reason', 'size', 'source', 'string', 'tag', 'type', 'value'
+  ]);
 
   /**
    * @type {?string} The type name of this class's instances. `null` here;

@@ -28,19 +28,14 @@ export class FabricBytes extends BaseFabricValue {
     Object.freeze(this);
   }
 
-  /** @returns {number} The length in bytes, as a plain JS number. */
-  get byteLength() {
+  /** @returns {number} The length in bytes. */
+  get length() {
     return this.#bytes.length;
   }
 
-  /** @returns {FabricInteger} The length in bytes. */
-  get length() {
-    return FabricInteger.from(this.#bytes.length);
-  }
-
-  /** @returns {FabricInteger} The length in bytes (same as `length`). */
+  /** @returns {number} The length in bytes (same as `length`). */
   get size() {
-    return this.length;
+    return this.#bytes.length;
   }
 
   /** @returns {Uint8Array} A copy of the bytes. */
@@ -92,18 +87,6 @@ export class FabricBytes extends BaseFabricValue {
     return count;
   }
 
-  /**
-   * Gets the byte at the given index.
-   *
-   * @param {BaseFabricValue} key The index, an integer.
-   * @returns {FabricInteger} The byte, in the range 0 through 255.
-   */
-  get(key) {
-    const index = this._prot_indexFromKey(key, this.#bytes.length);
-
-    return FabricInteger.from(this.#bytes[index]);
-  }
-
   /** @override */
   _impl_equals(other) {
     const a = this.#bytes;
@@ -120,6 +103,28 @@ export class FabricBytes extends BaseFabricValue {
     }
 
     return true;
+  }
+
+  /** @override */
+  get _model_length() {
+    return FabricInteger.from(this.#bytes.length);
+  }
+
+  /** @override */
+  get _model_size() {
+    return FabricInteger.from(this.#bytes.length);
+  }
+
+  /**
+   * Gets the byte at the given index.
+   *
+   * @param {BaseFabricValue} key The index, an integer.
+   * @returns {FabricInteger} The byte, in the range 0 through 255.
+   */
+  _model_get(key) {
+    const index = this._prot_indexFromKey(key, this.#bytes.length);
+
+    return FabricInteger.from(this.#bytes[index]);
   }
 
   //

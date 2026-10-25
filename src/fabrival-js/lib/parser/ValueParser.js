@@ -1,6 +1,7 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricHash, FabricInstance, FabricInteger,
-  FabricNull, FabricRecord, FabricString, FabricSymbol, FabricUndefined, Hole
+  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricDurationDay, FabricDurationNsec, FabricEpochDay,
+  FabricEpochNsec, FabricFloat, FabricHash, FabricInstance, FabricInteger, FabricKeyPair, FabricNull, FabricRecord,
+  FabricRegExp, FabricString, FabricSymbol, FabricUnavailable, FabricUndefined, Hole
 } from '#x/data-model';
 import { BaseParser } from '#x/parser/BaseParser';
 import { Base64Url, IdentifierUtil } from '#x/util';
@@ -220,7 +221,7 @@ export class ValueParser extends BaseParser {
       }
     }
 
-    if (bytes.byteLength === 0) {
+    if (bytes.length === 0) {
       throw this._prot_error('Hash payload must be non-empty.');
     }
 
@@ -286,16 +287,18 @@ export class ValueParser extends BaseParser {
 
   /**
    * Parses one of the paren-delimited forms, with the cursor at `(`: a bytes
-   * literal or an instance (`(: ... :)`), or a hash (`(# ... #)`).
+   * literal or an instance (`(: ... :)`), a hash (`(# ... #)`), or the
+   * primitive form (`(= ... =)`).
    *
    * @returns {BaseFabricValue} The value.
    */
   #parseParenForm() {
-    if (this._prot_peek(1) === '#') {
-      return this.#parseHash();
+    switch (this._prot_peek(1)) {
+      case '#': return this.#parseHash();
+      case '=': return this.#parsePrimitiveForm();
     }
 
-    this._prot_expect('(:', '`(:` or `(#`');
+    this._prot_expect('(:', '`(:`, `(#`, or `(=`');
     this._prot_skipSpace();
 
     if (this._prot_consume('0x') || this._prot_consume('0X')) {
@@ -303,6 +306,135 @@ export class ValueParser extends BaseParser {
     }
 
     return this.#parseInstanceRest();
+  }
+
+  /**
+   * Parses the primitive form `(= <type>: <payload> =)`, with the cursor at
+   * `(=`. For a type with a direct syntax, the payload must be a value of that
+   * type and is the result; for the primitive-only types, the payload is an
+   * integer or a record of the shape the manual gives for that type.
+   *
+   * @returns {BaseFabricValue} The value.
+   */
+  #parsePrimitiveForm() {
+    this._prot_expect('(=');
+    this._prot_skipSpace();
+
+    const typeStart = this._prot_position();
+    const typeName  = this._prot_scanRun(/[0-9A-Za-z_]/);
+
+    if (typeName === '') {
+      throw this._prot_error('Expected a primitive type name.');
+    } else if (!ValueParser.#PRIMITIVE_TYPE_NAMES.includes(typeName)) {
+      throw this._prot_error(`Not a primitive type name: \`${typeName}\`.`, typeStart);
+    }
+
+    this._prot_skipSpace();
+    this._prot_expect(':');
+
+    const payloadStart = this._prot_position();
+    const payload      = this.parseValue();
+    const result       = this.#primitiveFromPayload(typeName, payload, payloadStart);
+
+    this._prot_skipSpace();
+    this._prot_expect('=)');
+
+    return result;
+  }
+
+  /**
+   * Converts a primitive form's parsed payload to the value it denotes, or
+   * throws a syntax error (positioned at the payload) if the payload does not
+   * fit the type.
+   *
+   * @param {string} typeName The primitive type name.
+   * @param {BaseFabricValue} payload The payload.
+   * @param {number} start Position of the payload, for errors.
+   * @returns {BaseFabricValue} The value.
+   */
+  #primitiveFromPayload(typeName, payload, start) {
+    const fail = (why) => this._prot_error(`Bad payload for \`${typeName}\`: ${why}`, start);
+
+    switch (typeName) {
+      case 'epochNsec':
+      case 'epochDay':
+      case 'durationNsec':
+      case 'durationDay': {
+        if (payload.typeName !== 'integer') {
+          throw fail('expected an integer.');
+        }
+        return new (ValueParser.#TEMPORAL_CLASSES.get(typeName))(payload);
+      }
+      case 'keyPair': {
+        const parts = this.#recordParts(payload, fail,
+          { algorithm: 'string', publicKey: 'bytes', privateKey: 'bytes' }, []);
+        if (parts.algorithm.value === '') {
+          throw fail('`algorithm` must be non-empty.');
+        }
+        return new FabricKeyPair(parts.algorithm, parts.publicKey, parts.privateKey);
+      }
+      case 'regExp': {
+        const parts = this.#recordParts(payload, fail, { source: 'string', flags: 'string', flavor: 'string' }, []);
+        return new FabricRegExp(parts.source, parts.flags, parts.flavor);
+      }
+      case 'unavailable': {
+        const parts = this.#recordParts(payload, fail, { reason: 'string' }, ['errorKind', 'errorMessage']);
+        try {
+          return new FabricUnavailable(parts.reason, parts.errorKind ?? null, parts.errorMessage ?? null);
+        } catch (e) {
+          if (e instanceof TypeError) {
+            throw fail(e.message);
+          }
+          throw e;
+        }
+      }
+      default: {
+        // A type with a direct syntax: the payload must simply be of that type.
+        if (payload.typeName !== typeName) {
+          throw fail(`expected a value of type \`${typeName}\`; got \`${payload.typeName}\`.`);
+        }
+        return payload;
+      }
+    }
+  }
+
+  /**
+   * Validates a record payload against a shape, returning its parts.
+   *
+   * @param {BaseFabricValue} payload The payload.
+   * @param {function(string): Error} fail Error constructor, given a reason.
+   * @param {object} required Map from required key to the type name its value
+   *   must have.
+   * @param {Array<string>} optional Optional keys, each of which must be a
+   *   string if present.
+   * @returns {object} Map from key to part value, for the keys present.
+   */
+  #recordParts(payload, fail, required, optional) {
+    if (payload.typeName !== 'record') {
+      throw fail('expected a record.');
+    }
+
+    const result = {};
+
+    for (const [key, value] of payload.entries()) {
+      const wantType = required[key] ?? (optional.includes(key) ? 'string' : null);
+
+      if (wantType === null) {
+        throw fail(`unexpected property \`${key}\`.`);
+      } else if (value.typeName !== wantType) {
+        throw fail(`\`${key}\` must be a value of type \`${wantType}\`; got \`${value.typeName}\`.`);
+      }
+
+      result[key] = value;
+    }
+
+    for (const key of Object.keys(required)) {
+      if (!(key in result)) {
+        throw fail(`missing property \`${key}\`.`);
+      }
+    }
+
+    return result;
   }
 
   /**
@@ -413,6 +545,24 @@ export class ValueParser extends BaseParser {
   //
   // Static members
   //
+
+  /**
+   * @type {Array<string>} The type names accepted in the primitive form: every
+   * type other than `array`, `record`, and `instance`.
+   */
+  static #PRIMITIVE_TYPE_NAMES = Object.freeze([
+    'boolean', 'bytes', 'durationDay', 'durationNsec', 'epochDay', 'epochNsec', 'float', 'hash', 'integer',
+    'keyPair', 'null', 'regExp', 'string', 'symbol', 'unavailable', 'undefined'
+  ]);
+
+  /**
+   * @type {Map<string, function(new:BaseFabricValue)>} The temporal classes,
+   * by type name.
+   */
+  static #TEMPORAL_CLASSES = new Map([
+    ['epochNsec', FabricEpochNsec], ['epochDay', FabricEpochDay],
+    ['durationNsec', FabricDurationNsec], ['durationDay', FabricDurationDay]
+  ]);
 
   /**
    * Parses text which must contain exactly one value (with whitespace and

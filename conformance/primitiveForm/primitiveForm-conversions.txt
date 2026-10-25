@@ -78,3 +78,7 @@ undefined
 (: Tag: (= integer: 1 =) :)
 --> compact
 (:Tag:1:)
+
+(= integer: (= integer: 1 =) =)
+--> compact
+1

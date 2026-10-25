@@ -22,14 +22,19 @@ export class FabricSymbol extends BaseFabricValue {
     Object.freeze(this);
   }
 
-  /** @returns {FabricString} The symbol's string. */
+  /** @returns {string} The symbol's string. */
   get string() {
-    return this.#string;
+    return this.#string.value;
   }
 
   /** @override */
   _impl_equals(other) {
-    return this.#string.equals(other.string);
+    return this.string === other.string;
+  }
+
+  /** @override */
+  get _model_string() {
+    return this.#string;
   }
 
   //

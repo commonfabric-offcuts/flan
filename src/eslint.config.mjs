@@ -211,6 +211,13 @@ const disallowedFunctionalityLibrary = {
   ]
 };
 
+// The `_model_*` members are the value model's accessor protocol (see the
+// coding guidelines). Only the expression evaluator reads them on a value other
+// than `this`; that directory gets its own block below, without this selector.
+const modelAccessSelector =
+  ':not(AssignmentExpression) > MemberExpression[property.name=/^_model_/][object.type!=ThisExpression][object.type!=Super]';
+const modelAccessMessage = 'Only access `_model_*` (value model protocol) on `this`, except in the expression evaluator.';
+
 const disallowedFunctionalityNonTesting = {
   'no-restricted-syntax': [
     'error',
@@ -229,6 +236,10 @@ const disallowedFunctionalityNonTesting = {
     {
       selector: ':not(AssignmentExpression) > MemberExpression[property.name=/^_impl_/][object.type!=ThisExpression][object.type!=Super]',
       message:  'Only access `_impl_*` (subclass-implementation method) on `this`.'
+    },
+    {
+      selector: modelAccessSelector,
+      message:  modelAccessMessage
     }
   ]
 };
@@ -342,6 +353,18 @@ export default [
       ...disallowedFunctionalityNonTesting,
       ...disallowedFunctionalityLibrary,
       ...disallowedSyntaxLibrary
+    }
+  },
+
+  // The expression evaluator: the one place that reads `_model_*` members on
+  // arbitrary values. Same rules as the library block, minus that selector.
+  {
+    files: inTrees('lib/expression/**/*.{js,mjs,cjs}'),
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...disallowedSyntaxLibrary['no-restricted-syntax'].slice(1).filter((r) => r.selector !== modelAccessSelector)
+      ]
     }
   },
 

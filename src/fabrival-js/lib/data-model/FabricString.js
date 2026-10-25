@@ -27,12 +27,12 @@ export class FabricString extends BaseFabricValue {
     Object.freeze(this);
   }
 
-  /** @returns {FabricInteger} The length, in code points. */
+  /** @returns {number} The length, in code points. */
   get length() {
-    return FabricInteger.from(this.#codePoints().length);
+    return this.#codePoints().length;
   }
 
-  /** @returns {FabricInteger} The length, in code points (same as `length`). */
+  /** @returns {number} The length, in code points (same as `length`). */
   get size() {
     return this.length;
   }
@@ -42,22 +42,32 @@ export class FabricString extends BaseFabricValue {
     return this.#value;
   }
 
+  /** @override */
+  _impl_equals(other) {
+    return this.#value === other.value;
+  }
+
+  /** @override */
+  get _model_length() {
+    return FabricInteger.from(this.length);
+  }
+
+  /** @override */
+  get _model_size() {
+    return FabricInteger.from(this.length);
+  }
+
   /**
    * Gets the code point at the given index, as a one-code-point string.
    *
    * @param {BaseFabricValue} key The index, an integer.
    * @returns {FabricString} The code point.
    */
-  get(key) {
+  _model_get(key) {
     const codePoints = this.#codePoints();
     const index      = this._prot_indexFromKey(key, codePoints.length);
 
     return new FabricString(codePoints[index]);
-  }
-
-  /** @override */
-  _impl_equals(other) {
-    return this.#value === other.value;
   }
 
   /**

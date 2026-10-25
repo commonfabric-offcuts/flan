@@ -1,4 +1,4 @@
-import { BaseFabricValue, Hole } from '#x/data-model';
+import { BaseFabricValue, FabricInteger, FabricRecord, FabricString, Hole } from '#x/data-model';
 import { Base64Url, IdentifierUtil } from '#x/util';
 
 
@@ -59,10 +59,10 @@ export class Stringifier {
         return `(:0x${Stringifier.#hexOf(value.value)}:)`;
       }
       case 'hash': {
-        return `(#${Stringifier.#tagText(value.tag.value, false)}:${Base64Url.encode(value.bytes.value)}#)`;
+        return `(#${Stringifier.#tagText(value.tag, false)}:${Base64Url.encode(value.bytes.value)}#)`;
       }
       case 'instance': {
-        return `(:${Stringifier.#tagText(value.tag.value, true)}:${Stringifier.#compact(value.payload)}:)`;
+        return `(:${Stringifier.#tagText(value.tag, true)}:${Stringifier.#compact(value.payload)}:)`;
       }
       case 'record': {
         const props = [...value.entries()].map(([k, v]) => (
@@ -71,7 +71,10 @@ export class Stringifier {
         return `{${props.join(',')}}`;
       }
       default: {
-        return Stringifier.#atom(value);
+        const payload = Stringifier.#primitivePayloadOf(value);
+        return (payload === null)
+          ? Stringifier.#atom(value)
+          : `(=${value.typeName}:${Stringifier.#compact(payload)}=)`;
       }
     }
   }
@@ -117,10 +120,10 @@ export class Stringifier {
         return `(: 0x\n${lines.join('\n')}\n${indent}:)`;
       }
       case 'hash': {
-        return `(# ${Stringifier.#tagText(value.tag.value, false)}: ${Base64Url.encode(value.bytes.value)} #)`;
+        return `(# ${Stringifier.#tagText(value.tag, false)}: ${Base64Url.encode(value.bytes.value)} #)`;
       }
       case 'instance': {
-        const tag     = Stringifier.#tagText(value.tag.value, true);
+        const tag     = Stringifier.#tagText(value.tag, true);
         const payload = Stringifier.#indented(value.payload, level + 1);
         return `(:\n${indentIn}${tag}: ${payload}\n${indent}:)`;
       }
@@ -131,7 +134,16 @@ export class Stringifier {
         return multiline(items, '{', '}');
       }
       default: {
-        return Stringifier.#atom(value);
+        const payload = Stringifier.#primitivePayloadOf(value);
+
+        if (payload === null) {
+          return Stringifier.#atom(value);
+        } else if (payload.typeName === 'record') {
+          // Instance-style: the payload record spreads across lines.
+          return `(=\n${indentIn}${value.typeName}: ${Stringifier.#indented(payload, level + 1)}\n${indent}=)`;
+        } else {
+          return `(= ${value.typeName}: ${Stringifier.#indented(payload, level)} =)`;
+        }
       }
     }
   }
@@ -150,7 +162,7 @@ export class Stringifier {
       case 'integer':   return value.value.toString();
       case 'null':      return 'null';
       case 'string':    return Stringifier.#stringText(value.value);
-      case 'symbol':    return `@${Stringifier.#tagText(value.string.value, false)}`;
+      case 'symbol':    return `@${Stringifier.#tagText(value.string, false)}`;
       case 'undefined': return 'undefined';
     }
 
@@ -252,6 +264,52 @@ export class Stringifier {
     return (IdentifierUtil.isIdentifier(key) || /^(?:0|[1-9][0-9]*)$/.test(key))
       ? key
       : Stringifier.#stringText(key);
+  }
+
+  /**
+   * Gets the primitive-form payload of a value whose type has no direct syntax
+   * (the temporal types, `keyPair`, `regExp`, `unavailable`), or `null` for a
+   * value whose type has one and so never prints in primitive form.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {?BaseFabricValue} The payload, or `null`.
+   */
+  static #primitivePayloadOf(value) {
+    switch (value.typeName) {
+      case 'epochNsec':
+      case 'epochDay':
+      case 'durationNsec':
+      case 'durationDay': {
+        return FabricInteger.from(value.value);
+      }
+      case 'keyPair': {
+        return new FabricRecord([
+          ['algorithm', new FabricString(value.algorithm)],
+          ['publicKey', value.publicKey],
+          ['privateKey', value.privateKey]
+        ]);
+      }
+      case 'regExp': {
+        return new FabricRecord([
+          ['source', new FabricString(value.source)],
+          ['flags', new FabricString(value.flags)],
+          ['flavor', new FabricString(value.flavor)]
+        ]);
+      }
+      case 'unavailable': {
+        const entries = [['reason', new FabricString(value.reason)]];
+        if (value.errorKind !== null) {
+          entries.push(['errorKind', new FabricString(value.errorKind)]);
+        }
+        if (value.errorMessage !== null) {
+          entries.push(['errorMessage', new FabricString(value.errorMessage)]);
+        }
+        return new FabricRecord(entries);
+      }
+      default: {
+        return null;
+      }
+    }
   }
 
   /**

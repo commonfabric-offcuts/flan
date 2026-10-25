@@ -42,9 +42,9 @@ export class FabricRecord extends BaseFabricValue {
     Object.freeze(this);
   }
 
-  /** @returns {FabricInteger} The count of properties. */
+  /** @returns {number} The count of properties. */
   get size() {
-    return FabricInteger.from(this.#properties.size);
+    return this.#properties.size;
   }
 
   /** @returns {Array<string>} The keys in code point order; a frozen array. */
@@ -61,30 +61,6 @@ export class FabricRecord extends BaseFabricValue {
     for (const key of this.#sortedKeys) {
       yield [key, this.#properties.get(key)];
     }
-  }
-
-  /**
-   * Gets the property with the given key.
-   *
-   * @param {BaseFabricValue} key The key, a string.
-   * @returns {BaseFabricValue} The property's value.
-   * @throws {FabricAccessError} Thrown if `key` is not a string or if there
-   *   is no such property.
-   */
-  get(key) {
-    BaseFabricValue.mustBeValue(key);
-
-    if (key.typeName !== 'string') {
-      throw new FabricAccessError(`Record keys are strings; got a key of type \`${key.typeName}\`.`);
-    }
-
-    const result = this.getOrNull(key.value);
-
-    if (result === null) {
-      throw new FabricAccessError(`No such key: ${JSON.stringify(key.value)}.`);
-    }
-
-    return result;
   }
 
   /**
@@ -113,6 +89,35 @@ export class FabricRecord extends BaseFabricValue {
     }
 
     return true;
+  }
+
+  /** @override */
+  get _model_size() {
+    return FabricInteger.from(this.#properties.size);
+  }
+
+  /**
+   * Gets the property with the given key.
+   *
+   * @param {BaseFabricValue} key The key, a string.
+   * @returns {BaseFabricValue} The property's value.
+   * @throws {FabricAccessError} Thrown if `key` is not a string or if there
+   *   is no such property.
+   */
+  _model_get(key) {
+    BaseFabricValue.mustBeValue(key);
+
+    if (key.typeName !== 'string') {
+      throw new FabricAccessError(`Record keys are strings; got a key of type \`${key.typeName}\`.`);
+    }
+
+    const result = this.getOrNull(key.value);
+
+    if (result === null) {
+      throw new FabricAccessError(`No such key: ${JSON.stringify(key.value)}.`);
+    }
+
+    return result;
   }
 
   //

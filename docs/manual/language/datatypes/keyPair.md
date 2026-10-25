@@ -59,10 +59,12 @@ In simple indented form the value spreads across lines like an instance:
   keyPair: {
     algorithm: "Ed25519",
     privateKey: (: 0x
-      9d61b19d effd5a60 ba844af4 92ec2cc4 4449c569 7b326919 703bac03 1cae7f60
+      9d61b19d effd5a60 ba844af4 92ec2cc4
+      4449c569 7b326919 703bac03 1cae7f60
     :),
     publicKey: (: 0x
-      d75a9801 82b10ab7 d54bfed3 c964073a 0ee172f3 daa62325 af021a68 f707511a
+      d75a9801 82b10ab7 d54bfed3 c964073a
+      0ee172f3 daa62325 af021a68 f707511a
     :)
   }
 =)

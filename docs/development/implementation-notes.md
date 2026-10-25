@@ -8,11 +8,18 @@ Implementation notes for this project.
 A reference implementation models every one of the twelve types as its own
 class, inheriting from a common base; it does not "pun" types onto the host
 language's native types even where they line up (JS `bigint` for integers, and
-so on). Each accessor from the manual is a getter on the value class, with the
+so on). Each accessor from the manual is a member of the value class, with the
 base class providing the "not supported by this type" error, and the bracket
 form is a method. Accessor results are themselves values, so `.length` yields
-an integer value, `.type` and `.tag` yield string values, and so on. Leaf
-types expose their host-language payload through a `value` getter.
+an integer value, `.type` and `.tag` yield string values, and so on.
+
+The accessor protocol lives in its own namespace, separate from the
+implementation's own API: in JS the accessors are `_model_<name>` getters and
+`_model_get()`, read only by the expression evaluator, while plain-named
+members (`length`, `tag`, `value`, and so on) are for the implementation and
+return host-language values. The mapping from the language's accessor names
+to the protocol happens in exactly one place, the evaluator, so the two sides
+cannot collide however the implementation names its own members.
 
 In the JS implementation (`src/fabrival-js/lib/data-model/`) the base is
 `BaseFabricValue`. One wrinkle: `.type` yields a string value, but the base

@@ -39,33 +39,14 @@ export class FabricArray extends BaseFabricValue {
     return this.#elements;
   }
 
-  /** @returns {FabricInteger} The length, holes included. */
+  /** @returns {number} The length, holes included. */
   get length() {
-    return FabricInteger.from(this.#elements.length);
+    return this.#elements.length;
   }
 
-  /** @returns {FabricInteger} The count of elements, holes excluded. */
+  /** @returns {number} The count of elements, holes excluded. */
   get size() {
-    return FabricInteger.from(this.#elements.filter((e) => e !== Hole.INSTANCE).length);
-  }
-
-  /**
-   * Gets the element at the given index.
-   *
-   * @param {BaseFabricValue} key The index, an integer.
-   * @returns {BaseFabricValue} The element.
-   * @throws {FabricAccessError} Thrown if the index is out of range or at a
-   *   hole.
-   */
-  get(key) {
-    const index  = this._prot_indexFromKey(key, this.#elements.length);
-    const result = this.#elements[index];
-
-    if (result === Hole.INSTANCE) {
-      throw new FabricAccessError(`Index ${index} is a hole.`);
-    }
-
-    return result;
+    return this.#elements.filter((e) => e !== Hole.INSTANCE).length;
   }
 
   /** @override */
@@ -91,6 +72,35 @@ export class FabricArray extends BaseFabricValue {
     }
 
     return true;
+  }
+
+  /** @override */
+  get _model_length() {
+    return FabricInteger.from(this.length);
+  }
+
+  /** @override */
+  get _model_size() {
+    return FabricInteger.from(this.size);
+  }
+
+  /**
+   * Gets the element at the given index.
+   *
+   * @param {BaseFabricValue} key The index, an integer.
+   * @returns {BaseFabricValue} The element.
+   * @throws {FabricAccessError} Thrown if the index is out of range or at a
+   *   hole.
+   */
+  _model_get(key) {
+    const index  = this._prot_indexFromKey(key, this.#elements.length);
+    const result = this.#elements[index];
+
+    if (result === Hole.INSTANCE) {
+      throw new FabricAccessError(`Index ${index} is a hole.`);
+    }
+
+    return result;
   }
 
   //

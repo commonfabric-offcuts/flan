@@ -50,10 +50,10 @@ describe('string-taking constructors', () => {
   test('accept a `FabricString` as well as a `string`', () => {
     const tag = new FabricString('Abc@1');
 
-    expect(new FabricSymbol(tag).string.value).toBe('Abc@1');
+    expect(new FabricSymbol(tag).string).toBe('Abc@1');
     expect(new FabricSymbol('Abc@1').equals(new FabricSymbol(tag))).toBe(true);
-    expect(new FabricInstance(tag, FabricString.from('x')).tag.value).toBe('Abc@1');
-    expect(new FabricHash(tag, new FabricBytes(new Uint8Array([1]))).tag.value).toBe('Abc@1');
+    expect(new FabricInstance(tag, FabricString.from('x')).tag).toBe('Abc@1');
+    expect(new FabricHash(tag, new FabricBytes(new Uint8Array([1]))).tag).toBe('Abc@1');
   });
 
   test('reject other things', () => {

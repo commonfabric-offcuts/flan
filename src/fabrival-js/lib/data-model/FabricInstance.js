@@ -33,14 +33,24 @@ export class FabricInstance extends BaseFabricValue {
     return this.#payload;
   }
 
-  /** @returns {FabricString} The type tag. */
+  /** @returns {string} The type tag. */
   get tag() {
-    return this.#tag;
+    return this.#tag.value;
   }
 
   /** @override */
   _impl_equals(other) {
-    return this.#tag.equals(other.tag) && this.#payload.equals(other.payload);
+    return (this.tag === other.tag) && this.#payload.equals(other.payload);
+  }
+
+  /** @override */
+  get _model_payload() {
+    return this.#payload;
+  }
+
+  /** @override */
+  get _model_tag() {
+    return this.#tag;
   }
 
   //

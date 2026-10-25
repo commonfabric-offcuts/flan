@@ -34,9 +34,9 @@ export class Expression {
 
   /**
    * Evaluates this expression against the given value. A getter step reads
-   * the like-named accessor getter on the current value; a bracket step calls
-   * its `get()`. Either way, the value classes do the checking and throw the
-   * access errors; this method just adds which step failed.
+   * the like-named `_model_<name>` getter on the current value; a bracket step
+   * calls its `_model_get()`. Either way, the value classes do the checking and
+   * throw the access errors; this method just adds which step failed.
    *
    * @param {BaseFabricValue} value The value to evaluate against.
    * @returns {BaseFabricValue} The result.
@@ -49,7 +49,7 @@ export class Expression {
       try {
         current = (step.key === undefined)
           ? Expression.#applyGetter(current, step.name)
-          : current.get(step.key);
+          : current._model_get(step.key);
       } catch (e) {
         if (e instanceof FabricAccessError) {
           throw new FabricAccessError(`In step \`${step.text}\`: ${e.message}`);
@@ -89,7 +89,7 @@ export class Expression {
       throw new FabricAccessError(`Unknown getter \`.${name}\`.`);
     }
 
-    return value[name];
+    return value[`_model_${name}`];
   }
 
   /**

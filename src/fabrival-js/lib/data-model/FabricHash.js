@@ -25,7 +25,7 @@ export class FabricHash extends BaseFabricValue {
 
     if (!(bytes instanceof FabricBytes)) {
       throw new TypeError('Hash payload must be a `FabricBytes`.');
-    } else if (bytes.byteLength === 0) {
+    } else if (bytes.length === 0) {
       throw new TypeError('Hash payload must be non-empty.');
     }
 
@@ -39,14 +39,24 @@ export class FabricHash extends BaseFabricValue {
     return this.#bytes;
   }
 
-  /** @returns {FabricString} The algorithm tag. */
+  /** @returns {string} The algorithm tag. */
   get tag() {
-    return this.#tag;
+    return this.#tag.value;
   }
 
   /** @override */
   _impl_equals(other) {
-    return this.#tag.equals(other.tag) && this.#bytes.equals(other.bytes);
+    return (this.tag === other.tag) && this.#bytes.equals(other.bytes);
+  }
+
+  /** @override */
+  get _model_bytes() {
+    return this.#bytes;
+  }
+
+  /** @override */
+  get _model_tag() {
+    return this.#tag;
   }
 
   //
