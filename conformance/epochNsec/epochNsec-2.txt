@@ -1,0 +1,4 @@
+(= epochNsec: -0x10 =)
+
+value.type == "epochNsec"
+value.value == -16

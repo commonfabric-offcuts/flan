@@ -1,0 +1,13 @@
+(= durationDay: 1_000 =)
+
+value.type == "durationDay"
+value.value == 1000
+value.value.type == "integer"
+error value.length
+error value.size
+error value.payload
+error value.tag
+error value.string
+error value.bytes
+error value[0]
+error value["value"]

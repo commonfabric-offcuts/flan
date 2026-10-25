@@ -1,0 +1,28 @@
+(= durationNsec: 0x10 =)
+--> compact
+(=durationNsec:16=)
+
+(= durationNsec: +1_000 =)
+--> compact
+(=durationNsec:1000=)
+
+(=durationNsec:-5=)
+--> simple-indented
+(= durationNsec: -5 =)
+
+(=
+  durationNsec:
+    0b101
+=)
+--> simple-indented
+(= durationNsec: 5 =)
+
+[(= durationNsec: 1 =)]
+--> simple-indented
+[
+  (= durationNsec: 1 =)
+]
+
+(= durationNsec: 1 =)
+--> compact
+(=durationNsec:1=)

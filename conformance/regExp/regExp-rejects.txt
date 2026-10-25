@@ -1,0 +1,25 @@
+(= regExp: { source: "a+b", flags: "i" } =)
+
+(= regExp: { source: "a+b", flavor: "es2025" } =)
+
+(= regExp: { flags: "i", flavor: "es2025" } =)
+
+(= regExp: { source: "a", flags: "i", flavor: "es2025", extra: 1 } =)
+
+(= regExp: { source: @a, flags: "i", flavor: "es2025" } =)
+
+(= regExp: { source: "a", flags: null, flavor: "es2025" } =)
+
+(= regExp: { source: "a", flags: "i", flavor: 1 } =)
+
+(= regExp: {} =)
+
+(= regExp: "a+b" =)
+
+(= regExp: [ "a+b", "i", "es2025" ] =)
+
+(= regExp: =)
+
+(= regexp: { source: "a", flags: "", flavor: "f" } =)
+
+(= RegExp: { source: "a", flags: "", flavor: "f" } =)

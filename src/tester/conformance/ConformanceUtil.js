@@ -34,7 +34,7 @@ export class ConformanceUtil {
   static #EQUALS_LINE_REGEX = /^(value.*?) == (.+)$/;
 
   /** @type {RegExp} Matcher for case file paths, with the area and the kind. */
-  static #PATH_REGEX = /^(?:.*\/)?([a-z]+)\/\1-(round-trips|rejects|conversions|[0-9]+)\.txt$/;
+  static #PATH_REGEX = /^(?:.*\/)?([a-z][a-zA-Z]*)\/\1-(round-trips|rejects|conversions|[0-9]+)\.txt$/;
 
   /** @type {RegExp} Matcher for the format line within a conversion case. */
   static #FORMAT_LINE_REGEX = /^--> ([a-z-]+)$/gm;

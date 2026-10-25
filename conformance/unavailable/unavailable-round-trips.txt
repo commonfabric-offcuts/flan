@@ -1,0 +1,48 @@
+(=
+  unavailable: {
+    reason: "pending"
+  }
+=)
+
+(=
+  unavailable: {
+    reason: "syncing"
+  }
+=)
+
+(=
+  unavailable: {
+    errorKind: "network",
+    reason: "error"
+  }
+=)
+
+(=
+  unavailable: {
+    errorKind: "decode",
+    errorMessage: "Bad byte at offset 12.",
+    reason: "error"
+  }
+=)
+
+(=
+  unavailable: {
+    errorKind: "general",
+    errorMessage: "",
+    reason: "error"
+  }
+=)
+
+[
+  (=
+    unavailable: {
+      reason: "pending"
+    }
+  =),
+  (=
+    unavailable: {
+      errorKind: "sync",
+      reason: "error"
+    }
+  =)
+]

@@ -1,0 +1,25 @@
+(= durationNsec: 1.5 =)
+
+(= durationNsec: 1. =)
+
+(= durationNsec: 1e3 =)
+
+(= durationNsec: "1" =)
+
+(= durationNsec: =)
+
+(= durationNsec: 1_ =)
+
+(= durationNsec: 01 =)
+
+(= durationNsec: nan =)
+
+(= durationNsec: { value: 1 } =)
+
+(= durationNsec: [1] =)
+
+(= durationNsec: 1 2 =)
+
+(= durationnsec: 1 =)
+
+(= durationNsec: 1 :)

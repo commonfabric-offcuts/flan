@@ -1,0 +1,28 @@
+(= epochDay: 0x10 =)
+--> compact
+(=epochDay:16=)
+
+(= epochDay: +1_000 =)
+--> compact
+(=epochDay:1000=)
+
+(=epochDay:-5=)
+--> simple-indented
+(= epochDay: -5 =)
+
+(=
+  epochDay:
+    0b101
+=)
+--> simple-indented
+(= epochDay: 5 =)
+
+[(= epochDay: 1 =)]
+--> simple-indented
+[
+  (= epochDay: 1 =)
+]
+
+(= epochDay: 1 =)
+--> compact
+(=epochDay:1=)

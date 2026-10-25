@@ -1,0 +1,25 @@
+(= durationDay: 1.5 =)
+
+(= durationDay: 1. =)
+
+(= durationDay: 1e3 =)
+
+(= durationDay: "1" =)
+
+(= durationDay: =)
+
+(= durationDay: 1_ =)
+
+(= durationDay: 01 =)
+
+(= durationDay: nan =)
+
+(= durationDay: { value: 1 } =)
+
+(= durationDay: [1] =)
+
+(= durationDay: 1 2 =)
+
+(= durationday: 1 =)
+
+(= durationDay: 1 :)

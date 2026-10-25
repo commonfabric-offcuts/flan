@@ -1,0 +1,4 @@
+(= durationNsec: -0x10 =)
+
+value.type == "durationNsec"
+value.value == -16

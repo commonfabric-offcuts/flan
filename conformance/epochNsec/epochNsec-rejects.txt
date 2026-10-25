@@ -1,0 +1,25 @@
+(= epochNsec: 1.5 =)
+
+(= epochNsec: 1. =)
+
+(= epochNsec: 1e3 =)
+
+(= epochNsec: "1" =)
+
+(= epochNsec: =)
+
+(= epochNsec: 1_ =)
+
+(= epochNsec: 01 =)
+
+(= epochNsec: nan =)
+
+(= epochNsec: { value: 1 } =)
+
+(= epochNsec: [1] =)
+
+(= epochNsec: 1 2 =)
+
+(= epochnsec: 1 =)
+
+(= epochNsec: 1 :)

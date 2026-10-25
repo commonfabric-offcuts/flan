@@ -1,0 +1,22 @@
+(= epochNsec: 0 =)
+
+(= epochNsec: 1 =)
+
+(= epochNsec: -1 =)
+
+(= epochNsec: 1700000000000000000 =)
+
+(= epochNsec: -123456789012345678901234567890 =)
+
+[
+  (= epochNsec: 1 =),
+  (= epochNsec: 2 =)
+]
+
+{
+  when: (= epochNsec: 5 =)
+}
+
+(:
+  Stamp: (= epochNsec: 7 =)
+:)

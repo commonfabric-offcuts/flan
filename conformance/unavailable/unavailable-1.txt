@@ -1,0 +1,14 @@
+(= unavailable: { reason: "pending" } =)
+
+value.type == "unavailable"
+value.reason == "pending"
+value.reason.type == "string"
+error value.errorKind
+error value.errorMessage
+error value.payload
+error value.value
+error value.size
+error value.length
+error value.tag
+error value[0]
+error value["reason"]

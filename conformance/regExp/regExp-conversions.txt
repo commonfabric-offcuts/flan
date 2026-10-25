@@ -1,0 +1,21 @@
+(= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
+--> compact
+(=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
+
+(=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
+--> simple-indented
+(=
+  regExp: {
+    flags: "i",
+    flavor: "es2025",
+    source: "a+b"
+  }
+=)
+
+(= regExp: { "source": "a", "flags": "", "flavor": "f" } =)
+--> compact
+(=regExp:{flags:"",flavor:"f",source:"a"}=)
+
+(= regExp: { source: "a", source: "b", flags: "", flavor: "f" } =)
+--> compact
+(=regExp:{flags:"",flavor:"f",source:"b"}=)

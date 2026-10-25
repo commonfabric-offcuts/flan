@@ -1,0 +1,22 @@
+(= durationNsec: 0 =)
+
+(= durationNsec: 1 =)
+
+(= durationNsec: -1 =)
+
+(= durationNsec: 1700000000000000000 =)
+
+(= durationNsec: -123456789012345678901234567890 =)
+
+[
+  (= durationNsec: 1 =),
+  (= durationNsec: 2 =)
+]
+
+{
+  when: (= durationNsec: 5 =)
+}
+
+(:
+  Stamp: (= durationNsec: 7 =)
+:)

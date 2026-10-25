@@ -1,0 +1,7 @@
+(= integer: 1234 =)
+
+value.type == "integer"
+value == 1234
+error value.length
+error value.payload
+error value.value

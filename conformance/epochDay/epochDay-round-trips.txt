@@ -1,0 +1,22 @@
+(= epochDay: 0 =)
+
+(= epochDay: 1 =)
+
+(= epochDay: -1 =)
+
+(= epochDay: 1700000000000000000 =)
+
+(= epochDay: -123456789012345678901234567890 =)
+
+[
+  (= epochDay: 1 =),
+  (= epochDay: 2 =)
+]
+
+{
+  when: (= epochDay: 5 =)
+}
+
+(:
+  Stamp: (= epochDay: 7 =)
+:)

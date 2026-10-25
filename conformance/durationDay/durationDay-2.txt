@@ -1,0 +1,4 @@
+(= durationDay: -0x10 =)
+
+value.type == "durationDay"
+value.value == -16

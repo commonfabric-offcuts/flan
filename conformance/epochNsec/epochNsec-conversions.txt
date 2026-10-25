@@ -1,0 +1,28 @@
+(= epochNsec: 0x10 =)
+--> compact
+(=epochNsec:16=)
+
+(= epochNsec: +1_000 =)
+--> compact
+(=epochNsec:1000=)
+
+(=epochNsec:-5=)
+--> simple-indented
+(= epochNsec: -5 =)
+
+(=
+  epochNsec:
+    0b101
+=)
+--> simple-indented
+(= epochNsec: 5 =)
+
+[(= epochNsec: 1 =)]
+--> simple-indented
+[
+  (= epochNsec: 1 =)
+]
+
+(= epochNsec: 1 =)
+--> compact
+(=epochNsec:1=)

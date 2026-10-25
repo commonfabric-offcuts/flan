@@ -1,0 +1,15 @@
+(= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
+
+value.type == "regExp"
+value.source == "a+b"
+value.source.type == "string"
+value.flags == "i"
+value.flavor == "es2025"
+value.source.length == 3
+error value.payload
+error value.value
+error value.size
+error value.length
+error value.tag
+error value[0]
+error value["source"]

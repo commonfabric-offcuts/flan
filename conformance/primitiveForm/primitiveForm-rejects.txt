@@ -1,0 +1,59 @@
+(= array: [] =)
+
+(= record: {} =)
+
+(= instance: (: X: 1 :) =)
+
+(= integer: 1.5 =)
+
+(= float: 1 =)
+
+(= string: @x =)
+
+(= symbol: "x" =)
+
+(= boolean: null =)
+
+(= null: undefined =)
+
+(= undefined: null =)
+
+(= bytes: "00" =)
+
+(= hash: (: 0x 00 :) =)
+
+(= "integer": 1 =)
+
+(= Integer: 1 =)
+
+(= INTEGER: 1 =)
+
+(= bogus: 1 =)
+
+(= integer@1: 1 =)
+
+(= integer 1 =)
+
+(= integer: =)
+
+(= : 1 =)
+
+(= integer: 1 2 =)
+
+(= integer: 1, =)
+
+(= integer: 1 =
+
+(= integer: 1
+
+(= integer: 1 :)
+
+(: integer: 1 =)
+
+(=
+
+=)
+
+(= =)
+
+(= integer: (= integer: 1 =) =)

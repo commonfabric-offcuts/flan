@@ -11,6 +11,9 @@ describe('isCaseFile()', () => {
     ${'array/array-conversions.txt'}      | ${true}
     ${'array/array-conversion.txt'}       | ${false}
     ${'x/y/array/array-1.txt'}            | ${true}
+    ${'keyPair/keyPair-1.txt'}            | ${true}
+    ${'key-pair/key-pair-1.txt'}          | ${false}
+    ${'KeyPair/KeyPair-1.txt'}            | ${false}
     ${'README.md'}                        | ${false}
     ${'array/README.md'}                  | ${false}
     ${'array/float-1.txt'}                | ${false}

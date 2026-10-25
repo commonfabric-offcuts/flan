@@ -1,0 +1,23 @@
+(= unavailable: { reason: "pending" } =)
+--> compact
+(=unavailable:{reason:"pending"}=)
+
+(=unavailable:{reason:"syncing"}=)
+--> simple-indented
+(=
+  unavailable: {
+    reason: "syncing"
+  }
+=)
+
+(= unavailable: { reason: "error", errorKind: "network" } =)
+--> compact
+(=unavailable:{errorKind:"network",reason:"error"}=)
+
+(= unavailable: { reason: "error", errorKind: "network", errorMessage: "x" } =)
+--> compact
+(=unavailable:{errorKind:"network",errorMessage:"x",reason:"error"}=)
+
+(= unavailable: { "reason": "pending" } =)
+--> compact
+(=unavailable:{reason:"pending"}=)

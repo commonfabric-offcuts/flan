@@ -1,0 +1,35 @@
+(= unavailable: { reason: "bogus" } =)
+
+(= unavailable: { reason: "Pending" } =)
+
+(= unavailable: { reason: @pending } =)
+
+(= unavailable: { reason: "pending", errorKind: "network" } =)
+
+(= unavailable: { reason: "syncing", errorMessage: "x" } =)
+
+(= unavailable: { reason: "pending", errorKind: "network", errorMessage: "x" } =)
+
+(= unavailable: { reason: "error" } =)
+
+(= unavailable: { reason: "error", errorMessage: "x" } =)
+
+(= unavailable: { reason: "error", errorKind: "bogus" } =)
+
+(= unavailable: { reason: "error", errorKind: "Network" } =)
+
+(= unavailable: { reason: "error", errorKind: "network", errorMessage: null } =)
+
+(= unavailable: { reason: "error", errorKind: "network", errorMessage: 1 } =)
+
+(= unavailable: { reason: "pending", extra: 1 } =)
+
+(= unavailable: {} =)
+
+(= unavailable: "pending" =)
+
+(= unavailable: @pending =)
+
+(= unavailable: =)
+
+(= Unavailable: { reason: "pending" } =)

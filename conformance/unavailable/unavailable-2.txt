@@ -1,0 +1,6 @@
+(= unavailable: { reason: "error", errorKind: "network" } =)
+
+value.type == "unavailable"
+value.reason == "error"
+value.errorKind == "network"
+error value.errorMessage

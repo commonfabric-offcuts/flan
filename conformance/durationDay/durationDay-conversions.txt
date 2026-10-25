@@ -1,0 +1,28 @@
+(= durationDay: 0x10 =)
+--> compact
+(=durationDay:16=)
+
+(= durationDay: +1_000 =)
+--> compact
+(=durationDay:1000=)
+
+(=durationDay:-5=)
+--> simple-indented
+(= durationDay: -5 =)
+
+(=
+  durationDay:
+    0b101
+=)
+--> simple-indented
+(= durationDay: 5 =)
+
+[(= durationDay: 1 =)]
+--> simple-indented
+[
+  (= durationDay: 1 =)
+]
+
+(= durationDay: 1 =)
+--> compact
+(=durationDay:1=)

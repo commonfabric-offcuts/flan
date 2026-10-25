@@ -1,0 +1,6 @@
+(= keyPair: { privateKey: (: 0x 03 :), publicKey: (: 0x 01 :), algorithm: "a" } =)
+
+value.type == "keyPair"
+value.algorithm == "a"
+value.publicKey == (: 0x 01 :)
+value.privateKey == (: 0x 03 :)

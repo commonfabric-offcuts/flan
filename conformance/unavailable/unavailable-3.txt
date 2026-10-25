@@ -1,0 +1,7 @@
+(= unavailable: { errorMessage: "Boom.", reason: "error", errorKind: "provider" } =)
+
+value.type == "unavailable"
+value.reason == "error"
+value.errorKind == "provider"
+value.errorMessage == "Boom."
+value.errorMessage.length == 5

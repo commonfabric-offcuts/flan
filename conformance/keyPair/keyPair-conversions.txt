@@ -1,0 +1,25 @@
+(= keyPair: { publicKey: (: 0x 01 :), privateKey: (: 0x 02 :), algorithm: "Ed25519" } =)
+--> compact
+(=keyPair:{algorithm:"Ed25519",privateKey:(:0x02:),publicKey:(:0x01:)}=)
+
+(=keyPair:{algorithm:"Ed25519",privateKey:(:0x02:),publicKey:(:0x01:)}=)
+--> simple-indented
+(=
+  keyPair: {
+    algorithm: "Ed25519",
+    privateKey: (: 0x
+      02
+    :),
+    publicKey: (: 0x
+      01
+    :)
+  }
+=)
+
+(= keyPair: { "algorithm": "a", "publicKey": (: 0X 0A :), "privateKey": (: 0x 0b :) } =)
+--> compact
+(=keyPair:{algorithm:"a",privateKey:(:0x0b:),publicKey:(:0x0a:)}=)
+
+(= keyPair: { algorithm: "a", algorithm: "b", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+--> compact
+(=keyPair:{algorithm:"b",privateKey:(:0x02:),publicKey:(:0x01:)}=)

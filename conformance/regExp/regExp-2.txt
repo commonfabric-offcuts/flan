@@ -1,0 +1,8 @@
+(= regExp: { flavor: "pcre2", flags: "", source: "\\d+" } =)
+
+value.type == "regExp"
+value.source == "\\d+"
+value.source.length == 3
+value.flags == ""
+value.flags.length == 0
+value.flavor == "pcre2"

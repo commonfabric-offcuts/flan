@@ -1,0 +1,33 @@
+(= keyPair: { algorithm: "a", publicKey: (: 0x 01 :) } =)
+
+(= keyPair: { algorithm: "a", privateKey: (: 0x 02 :) } =)
+
+(= keyPair: { publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+
+(= keyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :), extra: 1 } =)
+
+(= keyPair: { algorithm: "", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+
+(= keyPair: { algorithm: @a, publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+
+(= keyPair: { algorithm: 1, publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+
+(= keyPair: { algorithm: "a", publicKey: "AQ", privateKey: (: 0x 02 :) } =)
+
+(= keyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: [2] } =)
+
+(= keyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: null } =)
+
+(= keyPair: {} =)
+
+(= keyPair: "Ed25519" =)
+
+(= keyPair: [ "a", (: 0x 01 :), (: 0x 02 :) ] =)
+
+(= keyPair: (: X: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } :) =)
+
+(= keyPair: =)
+
+(= keypair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+
+(= KeyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)

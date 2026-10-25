@@ -1,0 +1,80 @@
+(= integer: 1234 =)
+--> compact
+1234
+
+(= integer: 0x10 =)
+--> simple-indented
+16
+
+(= float: 1.50 =)
+--> compact
+1.5
+
+(= float: nan =)
+--> compact
+nan
+
+(= string: "x" =)
+--> compact
+"x"
+
+(= boolean: true =)
+--> compact
+true
+
+(= boolean: false =)
+--> simple-indented
+false
+
+(= null: null =)
+--> compact
+null
+
+(= undefined: undefined =)
+--> compact
+undefined
+
+(= symbol: @"florp" =)
+--> compact
+@florp
+
+(= bytes: (: 0x 01AB :) =)
+--> compact
+(:0x01ab:)
+
+(= bytes: (:0x:) =)
+--> simple-indented
+(:0x:)
+
+(= hash: (# md5: CY9rzUYh03PK3k6DJie09g #) =)
+--> compact
+(#md5:CY9rzUYh03PK3k6DJie09g#)
+
+(=integer:5=)
+--> compact
+5
+
+(=
+  integer:
+    5
+=)
+--> compact
+5
+
+(= /* comment */ integer /* comment */ : /* comment */ 5 /* comment */ =)
+--> compact
+5
+
+[ (= integer: 1 =), (= string: "a" =) ]
+--> compact
+[1,"a"]
+
+{ a: (= float: 1. =) }
+--> simple-indented
+{
+  a: 1.
+}
+
+(: Tag: (= integer: 1 =) :)
+--> compact
+(:Tag:1:)

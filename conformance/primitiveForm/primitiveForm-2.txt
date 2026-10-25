@@ -1,0 +1,6 @@
+(= string: "abc" =)
+
+value.type == "string"
+value == "abc"
+value.length == 3
+value[1] == "b"

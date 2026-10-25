@@ -1,0 +1,22 @@
+(= durationDay: 0 =)
+
+(= durationDay: 1 =)
+
+(= durationDay: -1 =)
+
+(= durationDay: 1700000000000000000 =)
+
+(= durationDay: -123456789012345678901234567890 =)
+
+[
+  (= durationDay: 1 =),
+  (= durationDay: 2 =)
+]
+
+{
+  when: (= durationDay: 5 =)
+}
+
+(:
+  Stamp: (= durationDay: 7 =)
+:)

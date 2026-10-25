@@ -1,0 +1,25 @@
+(= epochDay: 1.5 =)
+
+(= epochDay: 1. =)
+
+(= epochDay: 1e3 =)
+
+(= epochDay: "1" =)
+
+(= epochDay: =)
+
+(= epochDay: 1_ =)
+
+(= epochDay: 01 =)
+
+(= epochDay: nan =)
+
+(= epochDay: { value: 1 } =)
+
+(= epochDay: [1] =)
+
+(= epochDay: 1 2 =)
+
+(= epochday: 1 =)
+
+(= epochDay: 1 :)

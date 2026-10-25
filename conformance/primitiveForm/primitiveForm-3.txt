@@ -1,0 +1,4 @@
+(= symbol: @florp =)
+
+value.type == "symbol"
+value.string == "florp"

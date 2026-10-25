@@ -1,0 +1,41 @@
+(=
+  regExp: {
+    flags: "i",
+    flavor: "es2025",
+    source: "a+b"
+  }
+=)
+
+(=
+  regExp: {
+    flags: "",
+    flavor: "es2025",
+    source: "^\\d{3}-\\d{4}$"
+  }
+=)
+
+(=
+  regExp: {
+    flags: "x",
+    flavor: "pcre2",
+    source: "(?<year>\\d{4})"
+  }
+=)
+
+(=
+  regExp: {
+    flags: "",
+    flavor: "",
+    source: ""
+  }
+=)
+
+{
+  pattern: (=
+    regExp: {
+      flags: "g",
+      flavor: "es2025",
+      source: "x"
+    }
+  =)
+}
