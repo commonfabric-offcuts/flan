@@ -16,8 +16,6 @@ export class FabricUndefined extends BaseFabricValue {
     if (FabricUndefined.INSTANCE !== undefined) {
       throw new Error('Use `FabricUndefined.INSTANCE`; there is exactly one undefined.');
     }
-
-    Object.freeze(this);
   }
 
   /** @override */

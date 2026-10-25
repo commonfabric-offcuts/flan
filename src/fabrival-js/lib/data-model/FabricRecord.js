@@ -39,7 +39,6 @@ export class FabricRecord extends BaseFabricValue {
 
     this.#properties = properties;
     this.#sortedKeys = Object.freeze([...properties.keys()].sort(StringUtil.compareStrings));
-    Object.freeze(this);
   }
 
   /** @returns {number} The count of properties. */

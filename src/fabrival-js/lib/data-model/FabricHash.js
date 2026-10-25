@@ -31,7 +31,6 @@ export class FabricHash extends BaseFabricValue {
 
     this.#tag   = FabricString.from(tag);
     this.#bytes = bytes;
-    Object.freeze(this);
   }
 
   /** @returns {FabricBytes} The payload. */

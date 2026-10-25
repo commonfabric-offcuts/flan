@@ -31,7 +31,6 @@ export class FabricArray extends BaseFabricValue {
     }
 
     this.#elements = copy;
-    Object.freeze(this);
   }
 
   /** @returns {Array<BaseFabricValue|Hole>} The elements, as a frozen array. */

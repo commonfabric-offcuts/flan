@@ -22,7 +22,6 @@ export class FabricInteger extends BaseFabricValue {
     }
 
     this.#value = value;
-    Object.freeze(this);
   }
 
   /** @returns {bigint} The value. */

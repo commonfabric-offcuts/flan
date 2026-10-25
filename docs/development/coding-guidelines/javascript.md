@@ -143,14 +143,15 @@ the freeze throws.
   implementation, for subclasses to override. Called only by the defining base
   class. Members _not_ so marked are effectively `final`.
 * `_model_<name>`: the language's accessor protocol, as the manual defines it.
-  `BaseFabricValue` declares one `_model_<name>` getter per accessor in the
-  manual (`_model_type`, `_model_length`, and so on), plus `_model_get()` for
-  the bracket form, each throwing "not supported" by default; the value
-  classes override the ones that apply to them. Every `_model_*` member yields
-  a `FabricValue`. Only the expression evaluator reads them on a value other
-  than `this`, and the linter checks. Plain-named members on the value classes
-  are the implementation API, and may return host-language values (a JS
-  `number` for `length`, a `string` for `tag`, and so on).
+  A value class defines one `_model_<name>` getter per accessor it supports
+  (`_model_length`, `_model_tag`, and so on), plus `_model_get()` if it
+  supports the bracket form; `BaseFabricValue` defines only `_model_type`,
+  which every value has. Every `_model_*` member yields a `FabricValue`. The
+  expression evaluator reports an accessor a value lacks as not supported, and
+  is the only code that reads these members on a value other than `this`; the
+  linter checks. Plain-named members on the value classes are the
+  implementation API, and may return host-language values (a JS `number` for
+  `length`, a `string` for `tag`, and so on).
 * `_prot_<name>()`: defined by a base class for subclasses to call; neither
   overridden nor used outside the class hierarchy. Effectively `protected
   final`.

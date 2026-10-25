@@ -3,6 +3,7 @@ import {
   FabricNull, FabricRecord, FabricString, FabricSymbol, FabricUndefined, Hole
 } from '#x/data-model';
 import { FabricAccessError } from '#x/error';
+import { Expression } from '#x/expression';
 import { ValueParser } from '#x/parser';
 
 
@@ -58,19 +59,20 @@ describe('BaseFabricValue', () => {
     for (const [value, names] of cases) {
       for (const name of names) {
         expect(BaseFabricValue.ACCESSOR_NAMES).toContain(name);
-        expect(() => value[`_model_${name}`]).toThrow(FabricAccessError);
+        expect(`_model_${name}` in value).toBe(false);
+        expect(() => Expression.parse(`value.${name}`).evaluate(value)).toThrow(FabricAccessError);
       }
     }
   });
 
-  test('every accessor name has a base `_model_` getter', () => {
-    for (const name of BaseFabricValue.ACCESSOR_NAMES) {
-      expect(Object.getOwnPropertyDescriptor(BaseFabricValue.prototype, `_model_${name}`)?.get).toBeDefined();
-    }
+  test('the base class defines `_model_type` and no other model member', () => {
+    const modelNames = Object.getOwnPropertyNames(BaseFabricValue.prototype).filter((n) => n.startsWith('_model_'));
+    expect(modelNames).toStrictEqual(['_model_type']);
   });
 
   test('bracket access checks the key type', () => {
-    expect(() => int(1)._model_get(int(0))).toThrow(FabricAccessError);
+    expect('_model_get' in int(1)).toBe(false);
+    expect(() => Expression.parse('value[0]').evaluate(int(1))).toThrow(FabricAccessError);
     expect(() => parse('{ 1: "x" }')._model_get(int(1))).toThrow(FabricAccessError);
     expect(() => parse('[1]')._model_get(str('0'))).toThrow(FabricAccessError);
     expect(() => parse('"ab"')._model_get(str('0'))).toThrow(FabricAccessError);

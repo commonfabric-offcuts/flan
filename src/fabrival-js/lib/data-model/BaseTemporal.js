@@ -31,8 +31,6 @@ export class BaseTemporal extends BaseFabricValue {
     } else {
       throw new TypeError(`${new.target.name} value must be a \`FabricInteger\` or a \`bigint\`.`);
     }
-
-    Object.freeze(this);
   }
 
   /** @returns {bigint} The count. */

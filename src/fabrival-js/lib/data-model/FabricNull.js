@@ -15,8 +15,6 @@ export class FabricNull extends BaseFabricValue {
     if (FabricNull.INSTANCE !== undefined) {
       throw new Error('Use `FabricNull.INSTANCE`; there is exactly one null.');
     }
-
-    Object.freeze(this);
   }
 
   /** @override */

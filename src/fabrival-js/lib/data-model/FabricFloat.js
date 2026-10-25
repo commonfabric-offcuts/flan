@@ -22,7 +22,6 @@ export class FabricFloat extends BaseFabricValue {
     }
 
     this.#value = value;
-    Object.freeze(this);
   }
 
   /** @returns {number} The value. */

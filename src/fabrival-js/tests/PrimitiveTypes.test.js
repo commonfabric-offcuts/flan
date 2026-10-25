@@ -27,8 +27,8 @@ describe('temporal types', () => {
     expect(Object.isFrozen(v)).toBe(true);
     expect(() => new cls(5)).toThrow(TypeError);
     expect(() => new cls('5')).toThrow(TypeError);
-    expect(() => v._model_length).toThrow(FabricAccessError);
-    expect(() => v._model_payload).toThrow(FabricAccessError);
+    expect('_model_length' in v).toBe(false);
+    expect('_model_payload' in v).toBe(false);
   });
 
   test('the base is abstract and types are distinct', () => {
@@ -48,7 +48,7 @@ describe('FabricKeyPair', () => {
     expect(kp._model_privateKey).toBe(kp.privateKey);
     expect(kp.equals(new FabricKeyPair(new FabricString('Ed25519'), bytes(1), bytes(2)))).toBe(true);
     expect(kp.equals(new FabricKeyPair('Ed25519', bytes(2), bytes(1)))).toBe(false);
-    expect(() => kp._model_value).toThrow(FabricAccessError);
+    expect('_model_value' in kp).toBe(false);
   });
 
   test('rejects bad parts', () => {

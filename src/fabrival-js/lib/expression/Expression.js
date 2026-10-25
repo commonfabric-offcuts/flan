@@ -49,7 +49,7 @@ export class Expression {
       try {
         current = (step.key === undefined)
           ? Expression.#applyGetter(current, step.name)
-          : current._model_get(step.key);
+          : Expression.#applyIndex(current, step.key);
       } catch (e) {
         if (e instanceof FabricAccessError) {
           throw new FabricAccessError(`In step \`${step.text}\`: ${e.message}`);
@@ -89,7 +89,29 @@ export class Expression {
       throw new FabricAccessError(`Unknown getter \`.${name}\`.`);
     }
 
-    return value[`_model_${name}`];
+    const member = `_model_${name}`;
+
+    if (!(member in value)) {
+      throw new FabricAccessError(`Cannot get \`.${name}\` of a value of type \`${value.typeName}\`.`);
+    }
+
+    return value[member];
+  }
+
+  /**
+   * Applies a bracket (key or index) step. A value class that supports the
+   * bracket form defines `_model_get()`; one that does not simply lacks it.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {BaseFabricValue} key The key or index.
+   * @returns {BaseFabricValue} The result.
+   */
+  static #applyIndex(value, key) {
+    if (!('_model_get' in value)) {
+      throw new FabricAccessError(`Cannot index a value of type \`${value.typeName}\`.`);
+    }
+
+    return value._model_get(key);
   }
 
   /**

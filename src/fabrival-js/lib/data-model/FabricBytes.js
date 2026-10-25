@@ -25,7 +25,6 @@ export class FabricBytes extends BaseFabricValue {
     }
 
     this.#bytes = new Uint8Array(bytes);
-    Object.freeze(this);
   }
 
   /** @returns {number} The length in bytes. */

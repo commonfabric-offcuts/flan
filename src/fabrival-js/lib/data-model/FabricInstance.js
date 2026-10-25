@@ -25,7 +25,6 @@ export class FabricInstance extends BaseFabricValue {
 
     this.#tag     = FabricString.from(tag);
     this.#payload = BaseFabricValue.mustBeValue(payload);
-    Object.freeze(this);
   }
 
   /** @returns {BaseFabricValue} The payload. */

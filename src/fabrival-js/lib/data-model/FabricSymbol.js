@@ -19,7 +19,6 @@ export class FabricSymbol extends BaseFabricValue {
     super();
 
     this.#string = FabricString.from(string);
-    Object.freeze(this);
   }
 
   /** @returns {string} The symbol's string. */

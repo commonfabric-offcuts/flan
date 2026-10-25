@@ -24,7 +24,6 @@ export class FabricString extends BaseFabricValue {
     }
 
     this.#value = value;
-    Object.freeze(this);
   }
 
   /** @returns {number} The length, in code points. */

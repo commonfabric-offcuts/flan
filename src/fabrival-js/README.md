@@ -24,12 +24,13 @@ It is also built to be run in a browser environment.
     `IdentifierUtil`).
   * `error/`: the error classes (`FabricError` and its subclasses).
   * `data-model/`: the in-memory representation of values. `BaseFabricValue`
-    is the abstract base of every value. It defines the manual's accessors as
-    the model protocol, `_model_<name>` getters (`_model_type`,
-    `_model_length`, and so on, one per name in `ACCESSOR_NAMES`) plus
-    `_model_get()` for the bracket form, each yielding a `FabricValue`; and
-    the implementation API, `typeName` and `equals()`, which each class
-    extends with plain-named getters returning natural JS values (`length` as
+    is the abstract base of every value. Each class defines the manual's
+    accessors it supports as the model protocol, `_model_<name>` getters
+    (`_model_length`, `_model_tag`, and so on; the names are listed in
+    `ACCESSOR_NAMES`) plus `_model_get()` for the bracket form, each yielding
+    a `FabricValue`; the base defines only `_model_type`. The implementation
+    API is `typeName`, `equals()`, and each class's plain-named getters
+    returning natural JS values (`length` as
     a number, `tag` as a string, `value` as the JS payload of a leaf type).
     The nineteen datatypes are its concrete subclasses, `FabricArray` through
     `FabricUndefined`; the four temporal types share `BaseTemporal`. `Hole`

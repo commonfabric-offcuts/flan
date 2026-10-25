@@ -41,7 +41,6 @@ export class FabricKeyPair extends BaseFabricValue {
 
     this.#publicKey  = publicKey;
     this.#privateKey = privateKey;
-    Object.freeze(this);
   }
 
   /** @returns {string} The algorithm name. */

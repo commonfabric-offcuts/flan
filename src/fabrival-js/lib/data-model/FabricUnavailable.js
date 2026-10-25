@@ -49,8 +49,6 @@ export class FabricUnavailable extends BaseFabricValue {
     } else if (isError && !FabricUnavailable.ERROR_KINDS.includes(this.#errorKind.value)) {
       throw new TypeError(`Unknown unavailable error kind: ${JSON.stringify(this.#errorKind.value)}.`);
     }
-
-    Object.freeze(this);
   }
 
   /** @returns {?string} The error kind, or `null` if this value has none. */

@@ -25,7 +25,6 @@ export class FabricBoolean extends BaseFabricValue {
     }
 
     this.#value = value;
-    Object.freeze(this);
   }
 
   /** @returns {boolean} The value. */
