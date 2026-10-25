@@ -22,7 +22,7 @@ It is also built to be run in a browser environment.
   from the bottom of the dependency order up:
   * `util/`: general utilities with no `FabricValue` knowledge (`Base64Url`,
     `IdentifierUtil`).
-  * `error/`: the error classes (`FabricError` and its subclasses).
+  * `error/`: the error classes (`FabrivalError` and its subclasses).
   * `data-model/`: the in-memory representation of values. `BaseFabricValue`
     is the abstract base of every value. Each class defines the manual's
     accessors it supports as the model protocol, `_model_<name>` getters

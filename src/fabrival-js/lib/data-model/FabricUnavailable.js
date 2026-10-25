@@ -1,6 +1,6 @@
 import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
 import { FabricString } from '#x/data-model/FabricString';
-import { FabricAccessError } from '#x/error';
+import { FabrivalAccessError } from '#x/error';
 
 
 /**
@@ -75,11 +75,11 @@ export class FabricUnavailable extends BaseFabricValue {
 
   /**
    * @returns {FabricString} The error kind.
-   * @throws {FabricAccessError} Thrown if this value carries no error kind.
+   * @throws {FabrivalAccessError} Thrown if this value carries no error kind.
    */
   get _model_errorKind() {
     if (this.#errorKind === null) {
-      throw new FabricAccessError(`Cannot get \`.errorKind\` of an \`unavailable\` with reason \`${this.reason}\`.`);
+      throw FabrivalAccessError.noErrorKind(this.reason);
     }
 
     return this.#errorKind;
@@ -87,11 +87,12 @@ export class FabricUnavailable extends BaseFabricValue {
 
   /**
    * @returns {FabricString} The error message.
-   * @throws {FabricAccessError} Thrown if this value carries no error message.
+   * @throws {FabrivalAccessError} Thrown if this value carries no error
+   *   message.
    */
   get _model_errorMessage() {
     if (this.#errorMessage === null) {
-      throw new FabricAccessError('Cannot get `.errorMessage` of an `unavailable` that carries no message.');
+      throw FabrivalAccessError.noErrorMessage();
     }
 
     return this.#errorMessage;

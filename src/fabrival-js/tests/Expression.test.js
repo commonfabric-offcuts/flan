@@ -1,4 +1,4 @@
-import { FabricAccessError, FabricSyntaxError } from '#x/error';
+import { FabrivalAccessError, FabrivalSyntaxError } from '#x/error';
 import { Expression } from '#x/expression';
 import { ValueParser } from '#x/parser';
 
@@ -21,7 +21,7 @@ describe('parse()', () => {
     ['value 1'],
     ['values']
   ])('rejects %s', (text) => {
-    expect(() => Expression.parse(text)).toThrow(FabricSyntaxError);
+    expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
   });
 });
 
@@ -61,6 +61,6 @@ describe('evaluate()', () => {
     ['value.florp', '[]'],
     ['value["a"]', '{ b: 1 }']
   ])('reports an access error for %s on %s', (expr, text) => {
-    expect(() => evaluate(expr, text)).toThrow(FabricAccessError);
+    expect(() => evaluate(expr, text)).toThrow(FabrivalAccessError);
   });
 });

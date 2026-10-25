@@ -2,7 +2,7 @@ import {
   FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricInteger, FabricNull, FabricRecord, FabricString,
   FabricUndefined, Hole
 } from '#x/data-model';
-import { FabricSyntaxError } from '#x/error';
+import { FabrivalSyntaxError } from '#x/error';
 import { Stringifier } from '#x/output';
 import { ValueParser } from '#x/parser';
 
@@ -11,13 +11,13 @@ const compact = (text) => Stringifier.stringify(ValueParser.parseOne(text), Stri
 
 describe('parseOne()', () => {
   test('rejects empty input', () => {
-    expect(() => ValueParser.parseOne('')).toThrow(FabricSyntaxError);
-    expect(() => ValueParser.parseOne('  // just a comment\n')).toThrow(FabricSyntaxError);
+    expect(() => ValueParser.parseOne('')).toThrow(FabrivalSyntaxError);
+    expect(() => ValueParser.parseOne('  // just a comment\n')).toThrow(FabrivalSyntaxError);
   });
 
   test('rejects more than one value', () => {
-    expect(() => ValueParser.parseOne('1 2')).toThrow(FabricSyntaxError);
-    expect(() => ValueParser.parseOne('[1][2]')).toThrow(FabricSyntaxError);
+    expect(() => ValueParser.parseOne('1 2')).toThrow(FabrivalSyntaxError);
+    expect(() => ValueParser.parseOne('[1][2]')).toThrow(FabrivalSyntaxError);
   });
 
   test('reports line and column', () => {
@@ -25,7 +25,7 @@ describe('parseOne()', () => {
       ValueParser.parseOne('[\n  1,\n  @\n]');
       throw new Error('Should have thrown.');
     } catch (e) {
-      expect(e).toBeInstanceOf(FabricSyntaxError);
+      expect(e).toBeInstanceOf(FabrivalSyntaxError);
       expect(e.line).toBe(3);
       expect(e.column).toBe(4);
     }
@@ -98,7 +98,7 @@ describe('parseOne()', () => {
     ['"\\u{d800'],
     ['/* unterminated']
   ])('rejects %s', (text) => {
-    expect(() => ValueParser.parseOne(text)).toThrow(FabricSyntaxError);
+    expect(() => ValueParser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
 });
 
@@ -120,7 +120,7 @@ describe('parseStream()', () => {
       for (const v of ValueParser.parseStream('1 2 ] 3')) {
         got.push(v);
       }
-    }).toThrow(FabricSyntaxError);
+    }).toThrow(FabrivalSyntaxError);
     expect(got.map((v) => v.value)).toStrictEqual([1n, 2n]);
   });
 });

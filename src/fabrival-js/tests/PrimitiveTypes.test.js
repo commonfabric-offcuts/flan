@@ -2,7 +2,7 @@ import {
   BaseTemporal, FabricBytes, FabricDurationDay, FabricDurationNsec, FabricEpochDay, FabricEpochNsec,
   FabricInteger, FabricKeyPair, FabricRegExp, FabricString, FabricUnavailable
 } from '#x/data-model';
-import { FabricAccessError } from '#x/error';
+import { FabrivalAccessError } from '#x/error';
 import { Stringifier } from '#x/output';
 import { ValueParser } from '#x/parser';
 
@@ -82,8 +82,8 @@ describe('FabricUnavailable', () => {
     expect(v._model_reason.value).toBe('pending');
     expect(v.errorKind).toBeNull();
     expect(v.errorMessage).toBeNull();
-    expect(() => v._model_errorKind).toThrow(FabricAccessError);
-    expect(() => v._model_errorMessage).toThrow(FabricAccessError);
+    expect(() => v._model_errorKind).toThrow(FabrivalAccessError);
+    expect(() => v._model_errorMessage).toThrow(FabrivalAccessError);
     expect(v.equals(new FabricUnavailable('pending'))).toBe(true);
     expect(v.equals(new FabricUnavailable('syncing'))).toBe(false);
   });
@@ -93,7 +93,7 @@ describe('FabricUnavailable', () => {
     expect(v.errorKind).toBe('network');
     expect(v._model_errorKind.value).toBe('network');
     expect(v.errorMessage).toBeNull();
-    expect(() => v._model_errorMessage).toThrow(FabricAccessError);
+    expect(() => v._model_errorMessage).toThrow(FabrivalAccessError);
     const w = new FabricUnavailable('error', 'network', 'x');
     expect(w.errorMessage).toBe('x');
     expect(w._model_errorMessage.value).toBe('x');

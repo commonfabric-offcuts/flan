@@ -5,7 +5,7 @@
 import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 
-import { FabricAccessError, FabricSyntaxError } from '#x/error';
+import { FabrivalAccessError, FabrivalSyntaxError } from '#x/error';
 import { Expression } from '#x/expression';
 import { Stringifier } from '#x/output';
 import { ValueParser } from '#x/parser';
@@ -47,7 +47,7 @@ describe('conformance suite', () => {
             const expression = Expression.parse(expr);
 
             if (expected === null) {
-              expect(() => expression.evaluate(value)).toThrow(FabricAccessError);
+              expect(() => expression.evaluate(value)).toThrow(FabrivalAccessError);
             } else {
               const result = expression.evaluate(value);
               const want   = ValueParser.parseOne(expected);
@@ -59,7 +59,7 @@ describe('conformance suite', () => {
         }
         case 'reject': {
           test.each(file.cases.map((c) => [c.line, c.text]))('line %s is rejected', (line_unused, text) => {
-            expect(() => ValueParser.parseOne(text)).toThrow(FabricSyntaxError);
+            expect(() => ValueParser.parseOne(text)).toThrow(FabrivalSyntaxError);
           });
           break;
         }

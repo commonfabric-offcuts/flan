@@ -180,6 +180,21 @@ Disabled (`.skip`) and focused (`.only`) tests are lint errors. The same test
 files are meant to run in Node and, via Playwright, in Chromium; how the browser
 run provides the Jest API is a build matter (see BL-004).
 
+## Errors
+
+The library's own error classes (`FabrivalError` and its subclasses) compose
+their message text in `static` factory methods, one per distinct situation,
+named for the situation: `FabrivalAccessError.indexOutOfRange(index, length)`,
+`FabrivalSyntaxError.expected(what, location)`, and so on. Code that detects
+a problem calls the factory with the facts and never writes message text
+itself, so the prose is collated on the error class and stays out of the main
+logic. A syntax-error factory takes the facts followed by a `location`,
+`{ line, column }`, which a parser gets from `_prot_location()`.
+
+`Fabric<Name>` is the naming pattern for data-model classes (the value types),
+while `Fabrival<Name>` marks a class of the library implementation itself,
+such as the error classes. The two never mix.
+
 ## Ledger of arbitrary decisions
 
 * Anything the linter complains about is fixed before merging to `main`.

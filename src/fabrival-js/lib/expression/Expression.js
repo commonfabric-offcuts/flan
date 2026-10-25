@@ -1,5 +1,5 @@
 import { BaseFabricValue, FabricInteger, FabricString } from '#x/data-model';
-import { FabricAccessError } from '#x/error';
+import { FabrivalAccessError, FabrivalSyntaxError } from '#x/error';
 import { BaseParser } from '#x/parser';
 
 
@@ -40,7 +40,7 @@ export class Expression {
    *
    * @param {BaseFabricValue} value The value to evaluate against.
    * @returns {BaseFabricValue} The result.
-   * @throws {FabricAccessError} Thrown if any step cannot be applied.
+   * @throws {FabrivalAccessError} Thrown if any step cannot be applied.
    */
   evaluate(value) {
     let current = BaseFabricValue.mustBeValue(value);
@@ -51,8 +51,8 @@ export class Expression {
           ? Expression.#applyGetter(current, step.name)
           : Expression.#applyIndex(current, step.key);
       } catch (e) {
-        if (e instanceof FabricAccessError) {
-          throw new FabricAccessError(`In step \`${step.text}\`: ${e.message}`);
+        if (e instanceof FabrivalAccessError) {
+          throw FabrivalAccessError.inStep(step.text, e);
         }
         throw e;
       }
@@ -70,7 +70,7 @@ export class Expression {
    *
    * @param {string} text The text.
    * @returns {Expression} The parsed expression.
-   * @throws {Error} Thrown (as a `FabricSyntaxError`) if the text is not a
+   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
    *   valid expression.
    */
   static parse(text) {
@@ -86,13 +86,13 @@ export class Expression {
    */
   static #applyGetter(value, name) {
     if (!BaseFabricValue.ACCESSOR_NAMES.includes(name)) {
-      throw new FabricAccessError(`Unknown getter \`.${name}\`.`);
+      throw FabrivalAccessError.unknownGetter(name);
     }
 
     const member = `_model_${name}`;
 
     if (!(member in value)) {
-      throw new FabricAccessError(`Cannot get \`.${name}\` of a value of type \`${value.typeName}\`.`);
+      throw FabrivalAccessError.unsupportedGetter(name, value.typeName);
     }
 
     return value[member];
@@ -108,7 +108,7 @@ export class Expression {
    */
   static #applyIndex(value, key) {
     if (!('_model_get' in value)) {
-      throw new FabricAccessError(`Cannot index a value of type \`${value.typeName}\`.`);
+      throw FabrivalAccessError.notIndexable(value.typeName);
     }
 
     return value._model_get(key);
@@ -132,7 +132,7 @@ export class Expression {
       const base      = this._prot_scanRun(/[0-9A-Za-z_]/);
 
       if (base !== 'value') {
-        throw this._prot_error('Expected `value`.', baseStart);
+        throw FabrivalSyntaxError.expected('`value`', this._prot_location(baseStart));
       }
 
       const steps = [];
@@ -155,7 +155,7 @@ export class Expression {
           const name = this._prot_parseIdentifier();
           steps.push({ text: this._prot_sliceText(start, this._prot_position()), name });
         } else {
-          throw this._prot_error('Expected `[`, `.`, or end of expression.');
+          throw FabrivalSyntaxError.expected('`[`, `.`, or end of expression', this._prot_location());
         }
       }
     }
@@ -174,7 +174,7 @@ export class Expression {
       const key   = this._prot_parseNumber();
 
       if (typeof key !== 'bigint') {
-        throw this._prot_error('Expected a string or integer key.', start);
+        throw FabrivalSyntaxError.expected('a string or integer key', this._prot_location(start));
       }
 
       return new FabricInteger(key);

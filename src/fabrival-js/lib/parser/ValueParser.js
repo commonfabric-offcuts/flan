@@ -3,6 +3,7 @@ import {
   FabricEpochNsec, FabricFloat, FabricHash, FabricInstance, FabricInteger, FabricKeyPair, FabricNull, FabricRecord,
   FabricRegExp, FabricString, FabricSymbol, FabricUnavailable, FabricUndefined, Hole
 } from '#x/data-model';
+import { FabrivalSyntaxError } from '#x/error';
 import { BaseParser } from '#x/parser/BaseParser';
 import { Base64Url, IdentifierUtil } from '#x/util';
 
@@ -39,20 +40,20 @@ export class ValueParser extends BaseParser {
    * whitespace and comments allowed around it).
    *
    * @returns {BaseFabricValue} The value.
-   * @throws {Error} Thrown (as a `FabricSyntaxError`) if the text is not
+   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not
    *   exactly one value.
    */
   parseExactlyOne() {
     this._prot_skipSpace();
 
     if (this.atEnd) {
-      throw this._prot_error('Expected a value; found none.');
+      throw FabrivalSyntaxError.noValue(this._prot_location());
     }
 
     const result = this.parseValue();
 
     this._prot_skipSpace();
-    this._prot_requireEnd('Expected end of input after the value.');
+    this._prot_requireEnd('end of input after the value');
 
     return result;
   }
@@ -69,7 +70,7 @@ export class ValueParser extends BaseParser {
     const c = this._prot_peek();
 
     switch (c) {
-      case '':  throw this._prot_error('Expected a value.');
+      case '':  throw FabrivalSyntaxError.expected('a value', this._prot_location());
       case '[': return this.#parseArray();
       case '{': return this.#parseRecord();
       case '(': return this.#parseParenForm();
@@ -83,7 +84,7 @@ export class ValueParser extends BaseParser {
       return this.#parseKeyword();
     }
 
-    throw this._prot_error(`Unexpected character: \`${c}\`.`);
+    throw FabrivalSyntaxError.unexpectedCharacter(c, this._prot_location());
   }
 
   /**
@@ -133,11 +134,11 @@ export class ValueParser extends BaseParser {
       const run   = this._prot_scanRun(/[0-9A-Za-z_]/);
 
       if (run === '') {
-        throw this._prot_error('Expected hex digits or `:)`.');
+        throw FabrivalSyntaxError.expected('hex digits or `:)`', this._prot_location());
       } else if (!/^[0-9a-fA-F]*$/.test(run)) {
-        throw this._prot_error(`Invalid hex digits: \`${run}\`.`, start);
+        throw FabrivalSyntaxError.invalidHexDigits(run, this._prot_location(start));
       } else if ((run.length % 2) !== 0) {
-        throw this._prot_error(`Odd number of hex digits: \`${run}\`.`, start);
+        throw FabrivalSyntaxError.oddHexDigits(run, this._prot_location(start));
       }
 
       for (let i = 0; i < run.length; i += 2) {
@@ -172,7 +173,7 @@ export class ValueParser extends BaseParser {
       const n     = this._prot_parseNumber();
 
       if ((typeof n !== 'bigint') || (n <= 0n)) {
-        throw this._prot_error('Hole count must be a positive integer.', start);
+        throw FabrivalSyntaxError.holeCountNotPositive(this._prot_location(start));
       }
 
       count = Number(n);
@@ -203,7 +204,7 @@ export class ValueParser extends BaseParser {
     if (this._prot_consume('(:')) {
       this._prot_skipSpace();
       if (!(this._prot_consume('0x') || this._prot_consume('0X'))) {
-        throw this._prot_error('Expected `0x` (a bytes literal as hash payload).');
+        throw FabrivalSyntaxError.expected('`0x` (a bytes literal as hash payload)', this._prot_location());
       }
       bytes = this.#parseBytesContent();
     } else {
@@ -211,18 +212,18 @@ export class ValueParser extends BaseParser {
       const run   = this._prot_scanRun(/[0-9A-Za-z_-]/);
 
       if (run === '') {
-        throw this._prot_error('Expected a hash payload.');
+        throw FabrivalSyntaxError.expected('a hash payload', this._prot_location());
       }
 
       try {
         bytes = new FabricBytes(Base64Url.decode(run));
       } catch (e) {
-        throw this._prot_error(`Invalid hash payload: ${e.message}`, start);
+        throw FabrivalSyntaxError.invalidHashPayload(e, this._prot_location(start));
       }
     }
 
     if (bytes.length === 0) {
-      throw this._prot_error('Hash payload must be non-empty.');
+      throw FabrivalSyntaxError.emptyHashPayload(this._prot_location());
     }
 
     this._prot_skipSpace();
@@ -270,7 +271,7 @@ export class ValueParser extends BaseParser {
       case 'nan':       return new FabricFloat(NaN);
     }
 
-    throw this._prot_error(`Unexpected word: \`${word}\`.`, start);
+    throw FabrivalSyntaxError.unexpectedWord(word, this._prot_location(start));
   }
 
   /**
@@ -324,9 +325,9 @@ export class ValueParser extends BaseParser {
     const typeName  = this._prot_scanRun(/[0-9A-Za-z_]/);
 
     if (typeName === '') {
-      throw this._prot_error('Expected a primitive type name.');
+      throw FabrivalSyntaxError.expected('a primitive type name', this._prot_location());
     } else if (!ValueParser.#PRIMITIVE_TYPE_NAMES.includes(typeName)) {
-      throw this._prot_error(`Not a primitive type name: \`${typeName}\`.`, typeStart);
+      throw FabrivalSyntaxError.notPrimitiveTypeName(typeName, this._prot_location(typeStart));
     }
 
     this._prot_skipSpace();
@@ -353,7 +354,7 @@ export class ValueParser extends BaseParser {
    * @returns {BaseFabricValue} The value.
    */
   #primitiveFromPayload(typeName, payload, start) {
-    const fail = (why) => this._prot_error(`Bad payload for \`${typeName}\`: ${why}`, start);
+    const location = this._prot_location(start);
 
     switch (typeName) {
       case 'epochNsec':
@@ -361,29 +362,30 @@ export class ValueParser extends BaseParser {
       case 'durationNsec':
       case 'durationDay': {
         if (payload.typeName !== 'integer') {
-          throw fail('expected an integer.');
+          throw FabrivalSyntaxError.primitivePayloadWrongType(typeName, 'integer', payload.typeName, location);
         }
         return new (ValueParser.#TEMPORAL_CLASSES.get(typeName))(payload);
       }
       case 'keyPair': {
-        const parts = this.#recordParts(payload, fail,
+        const parts = this.#recordParts(typeName, payload, location,
           { algorithm: 'string', publicKey: 'bytes', privateKey: 'bytes' }, []);
         if (parts.algorithm.value === '') {
-          throw fail('`algorithm` must be non-empty.');
+          throw FabrivalSyntaxError.primitivePayloadEmptyProperty(typeName, 'algorithm', location);
         }
         return new FabricKeyPair(parts.algorithm, parts.publicKey, parts.privateKey);
       }
       case 'regExp': {
-        const parts = this.#recordParts(payload, fail, { source: 'string', flags: 'string', flavor: 'string' }, []);
+        const parts = this.#recordParts(typeName, payload, location,
+          { source: 'string', flags: 'string', flavor: 'string' }, []);
         return new FabricRegExp(parts.source, parts.flags, parts.flavor);
       }
       case 'unavailable': {
-        const parts = this.#recordParts(payload, fail, { reason: 'string' }, ['errorKind', 'errorMessage']);
+        const parts = this.#recordParts(typeName, payload, location, { reason: 'string' }, ['errorKind', 'errorMessage']);
         try {
           return new FabricUnavailable(parts.reason, parts.errorKind ?? null, parts.errorMessage ?? null);
         } catch (e) {
           if (e instanceof TypeError) {
-            throw fail(e.message);
+            throw FabrivalSyntaxError.primitivePayloadInvalid(typeName, e, location);
           }
           throw e;
         }
@@ -391,7 +393,7 @@ export class ValueParser extends BaseParser {
       default: {
         // A type with a direct syntax: the payload must simply be of that type.
         if (payload.typeName !== typeName) {
-          throw fail(`expected a value of type \`${typeName}\`; got \`${payload.typeName}\`.`);
+          throw FabrivalSyntaxError.primitivePayloadWrongType(typeName, typeName, payload.typeName, location);
         }
         return payload;
       }
@@ -399,19 +401,21 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Validates a record payload against a shape, returning its parts.
+   * Validates a primitive form's record payload against a shape, returning its
+   * parts.
    *
+   * @param {string} typeName The primitive type name, for errors.
    * @param {BaseFabricValue} payload The payload.
-   * @param {function(string): Error} fail Error constructor, given a reason.
+   * @param {object} location Location of the payload, for errors.
    * @param {object} required Map from required key to the type name its value
    *   must have.
    * @param {Array<string>} optional Optional keys, each of which must be a
    *   string if present.
    * @returns {object} Map from key to part value, for the keys present.
    */
-  #recordParts(payload, fail, required, optional) {
+  #recordParts(typeName, payload, location, required, optional) {
     if (payload.typeName !== 'record') {
-      throw fail('expected a record.');
+      throw FabrivalSyntaxError.primitivePayloadWrongType(typeName, 'record', payload.typeName, location);
     }
 
     const result = {};
@@ -420,9 +424,9 @@ export class ValueParser extends BaseParser {
       const wantType = required[key] ?? (optional.includes(key) ? 'string' : null);
 
       if (wantType === null) {
-        throw fail(`unexpected property \`${key}\`.`);
+        throw FabrivalSyntaxError.primitivePayloadExtraProperty(typeName, key, location);
       } else if (value.typeName !== wantType) {
-        throw fail(`\`${key}\` must be a value of type \`${wantType}\`; got \`${value.typeName}\`.`);
+        throw FabrivalSyntaxError.primitivePayloadPropertyWrongType(typeName, key, wantType, value.typeName, location);
       }
 
       result[key] = value;
@@ -430,7 +434,7 @@ export class ValueParser extends BaseParser {
 
     for (const key of Object.keys(required)) {
       if (!(key in result)) {
-        throw fail(`missing property \`${key}\`.`);
+        throw FabrivalSyntaxError.primitivePayloadMissingProperty(typeName, key, location);
       }
     }
 
@@ -488,9 +492,9 @@ export class ValueParser extends BaseParser {
     const word  = this._prot_scanRun(/[0-9A-Za-z_]/);
 
     if (word === '') {
-      throw this._prot_error('Expected a record key.');
+      throw FabrivalSyntaxError.expected('a record key', this._prot_location());
     } else if (!IdentifierUtil.isIdentifier(word) && !/^(?:0|[1-9][0-9]*)$/.test(word)) {
-      throw this._prot_error(`Invalid record key: \`${word}\`.`, start);
+      throw FabrivalSyntaxError.invalidRecordKey(word, this._prot_location(start));
     }
 
     return word;
@@ -527,16 +531,16 @@ export class ValueParser extends BaseParser {
     const word  = this._prot_scanRun(allowVersion ? /[0-9A-Za-z_@]/ : /[0-9A-Za-z_]/);
 
     if (word === '') {
-      throw this._prot_error('Expected a tag.');
+      throw FabrivalSyntaxError.expected('a tag', this._prot_location());
     }
 
     const match = /^([^@]*)(?:@(.*))?$/.exec(word);
     const [, name, version] = match;
 
     if (!IdentifierUtil.isIdentifier(name)) {
-      throw this._prot_error(`Invalid tag: \`${word}\`.`, start);
+      throw FabrivalSyntaxError.invalidTag(word, this._prot_location(start));
     } else if ((version !== undefined) && !/^(?:0|[1-9][0-9]*)$/.test(version)) {
-      throw this._prot_error(`Invalid tag version: \`${word}\`.`, start);
+      throw FabrivalSyntaxError.invalidTagVersion(word, this._prot_location(start));
     }
 
     return word;
@@ -570,7 +574,7 @@ export class ValueParser extends BaseParser {
    *
    * @param {string} text The text.
    * @returns {BaseFabricValue} The value.
-   * @throws {Error} Thrown (as a `FabricSyntaxError`) if the text is not
+   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not
    *   exactly one value.
    */
   static parseOne(text) {

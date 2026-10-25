@@ -11,7 +11,7 @@
 import { readFileSync, writeSync } from 'node:fs';
 import { argv, exit } from 'node:process';
 
-import { Expression, FabricError, FabricSyntaxError, Stringifier, ValueParser } from 'fabrival';
+import { Expression, FabrivalError, FabrivalSyntaxError, Stringifier, ValueParser } from 'fabrival';
 
 
 /** @type {string} Usage summary, for `--help`. */
@@ -171,12 +171,12 @@ function readInput(path) {
 /**
  * Formats an error from the library for stderr.
  *
- * @param {FabricError} error The error.
+ * @param {FabrivalError} error The error.
  * @param {string} source Description of the input source.
  * @returns {string} The message line.
  */
 function formatError(error, source) {
-  return (error instanceof FabricSyntaxError)
+  return (error instanceof FabrivalSyntaxError)
     ? `fvi: ${source}:${error.message}`
     : `fvi: ${source}: ${error.message}`;
 }
@@ -206,7 +206,7 @@ function main() {
   try {
     expression = Expression.parse(options.expression);
   } catch (e) {
-    if (e instanceof FabricError) {
+    if (e instanceof FabrivalError) {
       usageError(`Invalid expression: ${e.message}`);
     }
     throw e;
@@ -248,7 +248,7 @@ function main() {
         write(1, `${Stringifier.stringify(result, options.format)}\n`);
       }
     } catch (e) {
-      if (e instanceof FabricError) {
+      if (e instanceof FabrivalError) {
         write(2, `${formatError(e, source.name)}\n`);
         exit(1);
       }

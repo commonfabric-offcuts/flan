@@ -1,4 +1,4 @@
-import { FabricAccessError } from '#x/error';
+import { FabrivalAccessError } from '#x/error';
 
 
 /**
@@ -91,20 +91,20 @@ export class BaseFabricValue {
    * @param {BaseFabricValue} key The key.
    * @param {number} length The length of the thing being indexed.
    * @returns {number} The index, in `0 <= index < length`.
-   * @throws {FabricAccessError} Thrown if `key` is not an integer or is out of
-   *   range (including negative).
+   * @throws {FabrivalAccessError} Thrown if `key` is not an integer or is out
+   *   of range (including negative).
    */
   _prot_indexFromKey(key, length) {
     BaseFabricValue.mustBeValue(key);
 
     if (key.typeName !== 'integer') {
-      throw new FabricAccessError(`Index must be an integer; got a value of type \`${key.typeName}\`.`);
+      throw FabrivalAccessError.indexNotInteger(key.typeName);
     }
 
     const index = key.value;
 
     if ((index < 0n) || (index >= BigInt(length))) {
-      throw new FabricAccessError(`Index ${index} out of range (length ${length}).`);
+      throw FabrivalAccessError.indexOutOfRange(index, length);
     }
 
     return Number(index);

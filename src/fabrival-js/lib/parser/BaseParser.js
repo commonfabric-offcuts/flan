@@ -1,4 +1,4 @@
-import { FabricSyntaxError } from '#x/error';
+import { FabrivalSyntaxError } from '#x/error';
 import { IdentifierUtil } from '#x/util';
 
 
@@ -51,14 +51,13 @@ export class BaseParser {
   }
 
   /**
-   * Constructs a syntax error at the given position (default: the current
-   * one).
+   * Gets the location (1-based line and column) of the given position
+   * (default: the current one), for constructing a syntax error.
    *
-   * @param {string} message The message.
    * @param {number} [pos] The position.
-   * @returns {FabricSyntaxError} The error, ready to throw.
+   * @returns {{ line: number, column: number }} The location.
    */
-  _prot_error(message, pos = this.#pos) {
+  _prot_location(pos = this.#pos) {
     const text   = this.#text;
     let   line   = 1;
     let   column = 1;
@@ -72,7 +71,7 @@ export class BaseParser {
       }
     }
 
-    return new FabricSyntaxError(message, line, column);
+    return { line, column };
   }
 
   /**
@@ -85,7 +84,7 @@ export class BaseParser {
    */
   _prot_expect(literal, what = `\`${literal}\``) {
     if (!this._prot_consume(literal)) {
-      throw this._prot_error(`Expected ${what}.`);
+      throw FabrivalSyntaxError.expected(what, this._prot_location());
     }
   }
 
@@ -99,9 +98,9 @@ export class BaseParser {
     const word  = this._prot_scanRun(BaseParser.#WORD_CHAR_REGEX);
 
     if (word === '') {
-      throw this._prot_error('Expected an identifier.');
+      throw FabrivalSyntaxError.expected('an identifier', this._prot_location());
     } else if (!IdentifierUtil.isIdentifier(word)) {
-      throw this._prot_error(`Not an identifier: \`${word}\`.`, start);
+      throw FabrivalSyntaxError.notIdentifier(word, this._prot_location(start));
     }
 
     return word;
@@ -127,13 +126,13 @@ export class BaseParser {
     }
 
     if (token === '') {
-      throw this._prot_error('Expected a number.');
+      throw FabrivalSyntaxError.expected('a number', this._prot_location());
     }
 
     const result = BaseParser.#numberFromToken(token);
 
     if (result === null) {
-      throw this._prot_error(`Invalid number: \`${token}\`.`, start);
+      throw FabrivalSyntaxError.invalidNumber(token, this._prot_location(start));
     }
 
     return result;
@@ -154,7 +153,7 @@ export class BaseParser {
 
     for (;;) {
       if (this.#pos >= text.length) {
-        throw this._prot_error('Unterminated string.');
+        throw FabrivalSyntaxError.unterminatedString(this._prot_location());
       }
 
       const c = text[this.#pos];
@@ -212,11 +211,12 @@ export class BaseParser {
   /**
    * Throws a syntax error unless the cursor is at the end of the text.
    *
-   * @param {string} message The message to use if not at the end.
+   * @param {string} what Description of what was expected instead of more
+   *   text, for the error.
    */
-  _prot_requireEnd(message) {
+  _prot_requireEnd(what) {
     if (!this.atEnd) {
-      throw this._prot_error(message);
+      throw FabrivalSyntaxError.expected(what, this._prot_location());
     }
   }
 
@@ -266,7 +266,7 @@ export class BaseParser {
       } else if ((c === '/') && (text[this.#pos + 1] === '*')) {
         const end = text.indexOf('*/', this.#pos + 2);
         if (end === -1) {
-          throw this._prot_error('Unterminated block comment.');
+          throw FabrivalSyntaxError.unterminatedBlockComment(this._prot_location());
         }
         this.#pos = end + 2;
       } else {
@@ -297,25 +297,25 @@ export class BaseParser {
       case '\n': return '';
       case 'u': {
         if (text[this.#pos] !== '{') {
-          throw this._prot_error('Expected `{` after `\\u`.', start);
+          throw FabrivalSyntaxError.expected('`{` after `\\u`', this._prot_location(start));
         }
         this.#pos++;
         const hex = this._prot_scanRun(/[0-9a-fA-F]/);
         if ((hex === '') || (text[this.#pos] !== '}')) {
-          throw this._prot_error('Invalid `\\u{...}` escape.', start);
+          throw FabrivalSyntaxError.invalidUnicodeEscape(this._prot_location(start));
         }
         this.#pos++;
         const codePoint = parseInt(hex, 16);
         if (codePoint > 0x10ffff) {
-          throw this._prot_error(`Code point out of range: \`\\u{${hex}}\`.`, start);
+          throw FabrivalSyntaxError.codePointOutOfRange(hex, this._prot_location(start));
         }
         return String.fromCodePoint(codePoint);
       }
       default: {
         if (c === undefined) {
-          throw this._prot_error('Unterminated string.', start);
+          throw FabrivalSyntaxError.unterminatedString(this._prot_location(start));
         }
-        throw this._prot_error(`Invalid escape: \`\\${c}\`.`, start);
+        throw FabrivalSyntaxError.invalidEscape(c, this._prot_location(start));
       }
     }
   }
