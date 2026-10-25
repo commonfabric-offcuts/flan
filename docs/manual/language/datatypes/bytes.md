@@ -37,6 +37,11 @@ Note that this syntax shares its `(: ... :)` delimiters with
 [`instance`](instance.md). There is no ambiguity, because `0x` starts with a
 digit and so can never be an instance's unquoted type tag.
 
+Like every primitive, a `bytes` can also be written in the long-hand
+[primitive form](README.md#primitives-and-the-primitive-form), which names the
+type and then gives the value as its payload: `(= bytes: (: 0x 01ab :) =)`. This
+spelling is never used on output.
+
 ### Output forms
 
 * An empty byte array is always represented as `(:0x:)`, no matter the output

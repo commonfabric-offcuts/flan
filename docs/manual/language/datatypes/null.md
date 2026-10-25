@@ -13,6 +13,11 @@ null ::= "null"
 
 A token, written in lower case only.
 
+Like every primitive, a `null` can also be written in the long-hand
+[primitive form](README.md#primitives-and-the-primitive-form), which names the
+type and then gives the value as its payload: `(= null: null =)`. This
+spelling is never used on output.
+
 ### Output forms
 
 `null`, in every output form.

@@ -9,14 +9,21 @@ Types:
 * [`array`](array.md) -- `[1, "x", null]`
 * [`boolean`](boolean.md) -- `true`
 * [`bytes`](bytes.md) -- `(: 0x 01ab9927 5678 :)`
+* [`durationDay`](durationDay.md) -- `(= durationDay: 90 =)`
+* [`durationNsec`](durationNsec.md) -- `(= durationNsec: 1_500_000_000 =)`
+* [`epochDay`](epochDay.md) -- `(= epochDay: 20000 =)`
+* [`epochNsec`](epochNsec.md) -- `(= epochNsec: 1700000000000000000 =)`
 * [`float`](float.md) -- `3.14159`
 * [`hash`](hash.md) -- `(# md5: CY9rzUYh03PK3k6DJie09g #)`
 * [`instance`](instance.md) -- `(: MyType@123: { x: 876 } :)`
 * [`integer`](integer.md) -- `76543`
+* [`keyPair`](keyPair.md) -- `(= keyPair: { algorithm: "Ed25519", ... } =)`
 * [`null`](null.md) -- `null`
 * [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
+* [`regExp`](regExp.md) -- `(= regExp: { source: "a+b", flags: "i" } =)`
 * [`string`](string.md) -- `"I am stringy!"`
 * [`symbol`](symbol.md) -- `@MySymbol`
+* [`unavailable`](unavailable.md) -- `(= unavailable: { reason: "pending" } =)`
 * [`undefined`](undefined.md) -- `undefined`
 
 Taken together, these cover:
@@ -29,6 +36,11 @@ Taken together, these cover:
 * A general `instance` type, which is meant to be a catch-all for type-tagged
   data (which isn't mistaken for any other type), and a `hash` type for the
   common special case of a tagged digest.
+* The remaining primitive types of the Fabric data model: the temporal
+  quantities `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`, plus
+  `keyPair`, `regExp`, and `unavailable`. These have no syntax of their own;
+  they are written in the [primitive form](#primitives-and-the-primitive-form)
+  described below.
 
 Other sensible basic types may be added over time. See
 [Future types](#future-types) below.
@@ -68,6 +80,58 @@ So `0`, `7`, and `123` are in minimal form, but `007`, `+7`, and `1_000` are
 not. Minimal whole numbers are used for instance versions and for unquoted
 numeric record keys.
 
+### Primitives and the primitive form
+
+Every type other than `array`, `record`, and `instance` is a **primitive**: a
+value with no elements or properties of its own, whatever its internal
+structure. (`hash` and `keyPair` have parts, but no accessor reaches into them
+the way `[key]` reaches into a record.)
+
+Any primitive can be written in the **primitive form**, which names the type
+explicitly and then gives a payload:
+
+```
+primitiveForm ::= "(=" primitiveType ":" payload "=)"
+primitiveType ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
+                | "epochDay" | "epochNsec" | "float" | "hash" | "integer"
+                | "keyPair" | "null" | "regExp" | "string" | "symbol"
+                | "unavailable" | "undefined"
+```
+
+* `primitiveType` is one of the type names above, written exactly as shown (it
+  is a token, never quoted). Any other name, including `array`, `record`, and
+  `instance`, is a syntax error.
+* `payload` is a value whose syntax depends on the type. For a type that has
+  its own direct syntax, the payload is simply a value of that type, so the
+  primitive form is a long-hand spelling of the same value: `(= integer: 1234
+  =)` is `1234`, `(= string: "x" =)` is `"x"`, and `(= bytes: (: 0x 01 :) =)`
+  is `(: 0x 01 :)`. A payload of the wrong type (`(= integer: 1.5 =)`) is a
+  syntax error. For the types that have no direct syntax, each type's page
+  says what its payload looks like.
+
+The primitive form exists for two reasons. First, it is the only spelling of
+the primitive types that have no direct syntax. Second, it gives every
+primitive a spelling that names its type, which leaves room for alternative
+"spellings" of a type's values to be defined later inside the form, without
+touching the rest of the syntax.
+
+On output, a type that has a direct syntax is always written in that syntax,
+never in the primitive form. A type that has only the primitive form is written
+in it: in compact form with no spaces, `(=epochNsec:123=)`; in simple indented
+form, on one line when the payload is unstructured, `(= epochNsec: 123 =)`, and
+spread across lines like an [`instance`](instance.md) when the payload is a
+record:
+
+```
+(=
+  regExp: {
+    flags: "i",
+    flavor: "es2025",
+    source: "a+b"
+  }
+=)
+```
+
 ### Structured and unstructured values
 
 The [output forms](../README.md#output-forms) treat types differently depending
@@ -82,7 +146,9 @@ on whether they have internal structure:
   forms.
 
 `hash` has internal structure (a tag and a payload) but is nonetheless always
-written on a single line.
+written on a single line. A primitive-form value with a record payload
+(`keyPair`, `regExp`, `unavailable`) follows the `instance` rule: multiple
+lines, with the payload spread out inside.
 
 ### Empty structured values
 
@@ -108,9 +174,12 @@ This section defines what each accessor name means, wherever it applies.
 ### `.type`
 
 Every value supports `.type`, which yields the name of the value's type as a
-string: one of `"array"`, `"boolean"`, `"bytes"`, `"float"`, `"hash"`,
-`"instance"`, `"integer"`, `"null"`, `"record"`, `"string"`, `"symbol"`, or
-`"undefined"`. Notably, the type of an instance is `"instance"` and not its tag.
+string: one of `"array"`, `"boolean"`, `"bytes"`, `"durationDay"`,
+`"durationNsec"`, `"epochDay"`, `"epochNsec"`, `"float"`, `"hash"`,
+`"instance"`, `"integer"`, `"keyPair"`, `"null"`, `"record"`, `"regExp"`,
+`"string"`, `"symbol"`, `"unavailable"`, or `"undefined"`. Notably, the type of
+an instance is `"instance"` and not its tag, and the type of a primitive
+written in primitive form is the type named in the form.
 
 ### Baseline definitions
 
@@ -132,21 +201,41 @@ same wherever it does apply.
 * `.string` -- Gets the "key string" of a symbol.
 * `.tag` -- Gets the type tag of an instance, or the algorithm tag of a hash.
 
+The types that exist only in primitive form each have accessors for their own
+parts, exactly as if they had a syntax of their own:
+
+* `.value` -- Gets the single encapsulated value of a primitive that wraps
+  just one thing: the integer count of an `epochNsec`, `epochDay`,
+  `durationNsec`, or `durationDay`.
+* `.algorithm`, `.publicKey`, `.privateKey` -- Get the parts of a `keyPair`: a
+  string and two byte arrays.
+* `.source`, `.flags`, `.flavor` -- Get the parts of a `regExp`, each a string.
+* `.reason`, `.errorKind`, `.errorMessage` -- Get the parts of an
+  `unavailable`, each a string. `.errorKind` and `.errorMessage` are errors on
+  a value that does not carry them.
+
 ### Summary by type
 
-| Type        | `[key]` | `.length` | `.size` | Others                |
-|-------------|---------|-----------|---------|-----------------------|
-| `array`     | yes     | yes       | yes     |                       |
-| `boolean`   |         |           |         |                       |
-| `bytes`     | yes     | yes       | yes     |                       |
-| `float`     |         |           |         |                       |
-| `hash`      |         |           |         | `.tag`, `.bytes`      |
-| `instance`  |         |           |         | `.tag`, `.payload`    |
-| `integer`   |         |           |         |                       |
-| `null`      |         |           |         |                       |
-| `record`    | yes     |           | yes     |                       |
-| `string`    | yes     | yes       | yes     |                       |
-| `symbol`    |         |           |         | `.string`             |
-| `undefined` |         |           |         |                       |
+| Type           | `[key]` | `.length` | `.size` | Others                |
+|----------------|---------|-----------|---------|-----------------------|
+| `array`        | yes     | yes       | yes     |                       |
+| `boolean`      |         |           |         |                       |
+| `bytes`        | yes     | yes       | yes     |                       |
+| `durationDay`  |         |           |         | `.value`              |
+| `durationNsec` |         |           |         | `.value`              |
+| `epochDay`     |         |           |         | `.value`              |
+| `epochNsec`    |         |           |         | `.value`              |
+| `float`        |         |           |         |                       |
+| `hash`         |         |           |         | `.tag`, `.bytes`      |
+| `instance`     |         |           |         | `.tag`, `.payload`    |
+| `integer`      |         |           |         |                       |
+| `keyPair`      |         |           |         | `.algorithm`, `.publicKey`, `.privateKey` |
+| `null`         |         |           |         |                       |
+| `record`       | yes     |           | yes     |                       |
+| `regExp`       |         |           |         | `.source`, `.flags`, `.flavor` |
+| `string`       | yes     | yes       | yes     |                       |
+| `symbol`       |         |           |         | `.string`             |
+| `unavailable`  |         |           |         | `.reason`, `.errorKind`, `.errorMessage` |
+| `undefined`    |         |           |         |                       |
 
 Every type additionally supports `.type`.
