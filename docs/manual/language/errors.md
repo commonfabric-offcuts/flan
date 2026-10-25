@@ -176,14 +176,11 @@ type name as written.
   `algorithm` is the empty string.
 * `Bad payload for `<type>`: <reason>` -- The parts of an `unavailable` are
   each well-formed but do not go together. `<reason>` is one of:
-  * `Unknown unavailable reason: "<reason>".`
-  * `Unknown unavailable error kind: "<kind>".`
+  * `Unknown unavailable reason: `<reason>`.`
+  * `Unknown unavailable error kind: `<kind>`.`
   * `Unavailable reason `error` requires an error kind.`
   * `Unavailable reason `<reason>` does not take an error kind.`
   * `Unavailable reason `<reason>` does not take an error message.`
-
-  Here the quoted parts are written as string literals, double quotes
-  included.
 
 ## Runtime errors
 

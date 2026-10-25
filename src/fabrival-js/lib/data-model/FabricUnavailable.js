@@ -39,7 +39,7 @@ export class FabricUnavailable extends BaseFabricValue {
     const isError = (this.#reason.value === 'error');
 
     if (!FabricUnavailable.REASONS.includes(this.#reason.value)) {
-      throw new TypeError(`Unknown unavailable reason: ${JSON.stringify(this.#reason.value)}.`);
+      throw new TypeError(`Unknown unavailable reason: \`${this.#reason.value}\`.`);
     } else if (isError && (this.#errorKind === null)) {
       throw new TypeError('Unavailable reason `error` requires an error kind.');
     } else if (!isError && (this.#errorKind !== null)) {
@@ -47,7 +47,7 @@ export class FabricUnavailable extends BaseFabricValue {
     } else if (!isError && (this.#errorMessage !== null)) {
       throw new TypeError(`Unavailable reason \`${this.#reason.value}\` does not take an error message.`);
     } else if (isError && !FabricUnavailable.ERROR_KINDS.includes(this.#errorKind.value)) {
-      throw new TypeError(`Unknown unavailable error kind: ${JSON.stringify(this.#errorKind.value)}.`);
+      throw new TypeError(`Unknown unavailable error kind: \`${this.#errorKind.value}\`.`);
     }
   }
 

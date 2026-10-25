@@ -1,8 +1,8 @@
 (= unavailable: { reason: "bogus" } =)
---> error: 1:16: Bad payload for `unavailable`: Unknown unavailable reason: "bogus".
+--> error: 1:16: Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.
 
 (= unavailable: { reason: "Pending" } =)
---> error: 1:16: Bad payload for `unavailable`: Unknown unavailable reason: "Pending".
+--> error: 1:16: Bad payload for `unavailable`: Unknown unavailable reason: `Pending`.
 
 (= unavailable: { reason: @pending } =)
 --> error: 1:16: Bad payload for `unavailable`: `reason` must be a value of type `string`; got `symbol`.
@@ -23,10 +23,10 @@
 --> error: 1:16: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
 
 (= unavailable: { reason: "error", errorKind: "bogus" } =)
---> error: 1:16: Bad payload for `unavailable`: Unknown unavailable error kind: "bogus".
+--> error: 1:16: Bad payload for `unavailable`: Unknown unavailable error kind: `bogus`.
 
 (= unavailable: { reason: "error", errorKind: "Network" } =)
---> error: 1:16: Bad payload for `unavailable`: Unknown unavailable error kind: "Network".
+--> error: 1:16: Bad payload for `unavailable`: Unknown unavailable error kind: `Network`.
 
 (= unavailable: { reason: "error", errorKind: "network", errorMessage: null } =)
 --> error: 1:16: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `null`.
