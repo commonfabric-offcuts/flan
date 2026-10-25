@@ -85,7 +85,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * @returns {FabrivalRuntimeError} The error.
    */
   static noSuchKey(key) {
-    return new FabrivalRuntimeError(`No such key: ${JSON.stringify(key)}.`);
+    return new FabrivalRuntimeError(`No such key: \`${key}\`.`);
   }
 
   /**

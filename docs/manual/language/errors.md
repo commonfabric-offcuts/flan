@@ -58,6 +58,12 @@ Each entry gives the message template, with `<...>` standing for a part filled
 in from the text, and says when it arises and where it is located. Backticks
 are part of the text. Every message ends with a period.
 
+A literal taken from the text or the value (a token, a word, a name, a key)
+appears in a message between backticks, as is. Where a message shows a value
+whose type may vary, the value's rendering in the language's own syntax goes
+between the backticks instead, so a string shows with its double quotes, as in
+`` `"x"` ``, and an integer as `` `5` ``.
+
 #### Something missing
 
 * `Expected <what>.` -- Located where the parser stopped. `<what>` is one of
@@ -211,8 +217,7 @@ texts in the catalog below.
   a hole.
 * `Record keys are strings; got a key of type `<keyType>`.` -- A bracket-form
   step on a record whose key is not a string.
-* `No such key: "<key>".` -- A string key not present in the record. The key
-  is written as a string literal, double quotes included.
+* `No such key: `<key>`.` -- A string key not present in the record.
 * `Cannot get `.errorKind` of an `unavailable` with reason `<reason>`.` -- The
   value's reason is not `error`, so it carries no kind.
 * `Cannot get `.errorMessage` of an `unavailable` that carries no message.`

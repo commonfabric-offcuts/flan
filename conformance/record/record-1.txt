@@ -4,6 +4,6 @@ value.type == "record"
 value.size == 2
 value["a"] == 10
 value["b"] == true
-error value["c"] --> In step `["c"]`: No such key: "c".
+error value["c"] --> In step `["c"]`: No such key: `c`.
 error value.length --> In step `.length`: Cannot get `.length` of a value of type `record`.
 error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `record`.
