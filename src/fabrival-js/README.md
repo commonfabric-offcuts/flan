@@ -23,9 +23,13 @@ It is also built to be run in a browser environment.
   * `util/`: general utilities with no `FabricValue` knowledge (`Base64Url`,
     `IdentifierUtil`).
   * `error/`: the error classes (`FabricError` and its subclasses).
-  * `data-model/`: the in-memory representation of each datatype (`ValueUtil`
-    documents it), the value classes (`FabricSymbol`, `FabricInstance`,
-    `FabricHash`), and the `Hole` sentinel.
+  * `data-model/`: the in-memory representation of values. `BaseFabricValue`
+    is the abstract base of every value; it defines the manual's accessors
+    (`type`, `length`, `size`, `tag`, `payload`, `bytes`, `string`) as
+    getters, plus `get()` for the bracket form and `equals()`. The twelve
+    datatypes are its concrete subclasses, `FabricArray` through
+    `FabricUndefined`, and leaf types expose their JS payload as `value`.
+    `Hole` is the (non-value) array-hole sentinel.
   * `parser/`: `BaseParser` (the shared lexical layer) and `ValueParser`.
   * `output/`: `Stringifier`, which produces the output forms.
   * `expression/`: `Expression`, accessor expression parsing and evaluation.

@@ -1,4 +1,4 @@
-import { Hole, ValueUtil } from '#x/data-model';
+import { BaseFabricValue, FabricInteger, FabricString } from '#x/data-model';
 import { FabricAccessError } from '#x/error';
 import { BaseParser } from '#x/parser';
 
@@ -10,9 +10,9 @@ import { BaseParser } from '#x/parser';
  */
 export class Expression {
   /**
-   * @type {Array<{ text: string, key?: (string|bigint), name?: string }>} The
-   * steps, each with its source text, and either a `key` (bracket form) or a
-   * `name` (getter form).
+   * @type {Array<{ text: string, key?: BaseFabricValue, name?: string }>} The
+   * steps, each with its source text, and either a `key` (bracket form, a
+   * string or integer value) or a `name` (getter form).
    */
   #steps;
 
@@ -33,19 +33,29 @@ export class Expression {
   }
 
   /**
-   * Evaluates this expression against the given value.
+   * Evaluates this expression against the given value. A getter step reads
+   * the like-named accessor getter on the current value; a bracket step calls
+   * its `get()`. Either way, the value classes do the checking and throw the
+   * access errors; this method just adds which step failed.
    *
-   * @param {*} value The value to evaluate against.
-   * @returns {*} The result.
+   * @param {BaseFabricValue} value The value to evaluate against.
+   * @returns {BaseFabricValue} The result.
    * @throws {FabricAccessError} Thrown if any step cannot be applied.
    */
   evaluate(value) {
-    let current = value;
+    let current = BaseFabricValue.mustBeValue(value);
 
     for (const step of this.#steps) {
-      current = (step.key === undefined)
-        ? Expression.#applyGetter(current, step)
-        : Expression.#applyIndex(current, step);
+      try {
+        current = (step.key === undefined)
+          ? Expression.#applyGetter(current, step.name)
+          : current.get(step.key);
+      } catch (e) {
+        if (e instanceof FabricAccessError) {
+          throw new FabricAccessError(`In step \`${step.text}\`: ${e.message}`);
+        }
+        throw e;
+      }
     }
 
     return current;
@@ -70,117 +80,16 @@ export class Expression {
   /**
    * Applies a getter step.
    *
-   * @param {*} value The value.
-   * @param {object} step The step.
-   * @returns {*} The result.
+   * @param {BaseFabricValue} value The value.
+   * @param {string} name The getter name.
+   * @returns {BaseFabricValue} The result.
    */
-  static #applyGetter(value, step) {
-    const type = ValueUtil.typeOf(value);
-    const fail = () => new FabricAccessError(`Cannot apply \`${step.text}\` to a value of type \`${type}\`.`);
-
-    switch (step.name) {
-      case 'type': {
-        return type;
-      }
-      case 'length': {
-        switch (type) {
-          case 'array':  return BigInt(value.length);
-          case 'bytes':  return BigInt(value.length);
-          case 'string': return BigInt(Expression.#codePointsOf(value).length);
-        }
-        throw fail();
-      }
-      case 'size': {
-        switch (type) {
-          case 'array':  return BigInt(value.filter((e) => !(e instanceof Hole)).length);
-          case 'bytes':  return BigInt(value.length);
-          case 'record': return BigInt(Object.keys(value).length);
-          case 'string': return BigInt(Expression.#codePointsOf(value).length);
-        }
-        throw fail();
-      }
-      case 'tag': {
-        if ((type === 'instance') || (type === 'hash')) {
-          return value.tag;
-        }
-        throw fail();
-      }
-      case 'payload': {
-        if (type === 'instance') {
-          return value.payload;
-        }
-        throw fail();
-      }
-      case 'bytes': {
-        if (type === 'hash') {
-          return value.bytes;
-        }
-        throw fail();
-      }
-      case 'string': {
-        if (type === 'symbol') {
-          return value.string;
-        }
-        throw fail();
-      }
+  static #applyGetter(value, name) {
+    if (!BaseFabricValue.ACCESSOR_NAMES.includes(name)) {
+      throw new FabricAccessError(`Unknown getter \`.${name}\`.`);
     }
 
-    throw new FabricAccessError(`Unknown getter \`${step.text}\`.`);
-  }
-
-  /**
-   * Applies a bracket (key or index) step.
-   *
-   * @param {*} value The value.
-   * @param {object} step The step.
-   * @returns {*} The result.
-   */
-  static #applyIndex(value, step) {
-    const type = ValueUtil.typeOf(value);
-    const key  = step.key;
-    const fail = (why) => new FabricAccessError(`Cannot apply \`${step.text}\` to a value of type \`${type}\`: ${why}`);
-
-    if (type === 'record') {
-      if (typeof key !== 'string') {
-        throw fail('record keys are strings.');
-      } else if (!Object.hasOwn(value, key)) {
-        throw fail('no such key.');
-      }
-      return value[key];
-    }
-
-    let elements;
-
-    switch (type) {
-      case 'array':  elements = value;                             break;
-      case 'bytes':  elements = value;                             break;
-      case 'string': elements = Expression.#codePointsOf(value);   break;
-      default:       throw fail('not indexable.');
-    }
-
-    if (typeof key !== 'bigint') {
-      throw fail('indices are integers.');
-    } else if ((key < 0n) || (key >= BigInt(elements.length))) {
-      throw fail(`index out of range (length ${elements.length}).`);
-    }
-
-    const result = elements[Number(key)];
-
-    if (result instanceof Hole) {
-      throw fail('index is a hole.');
-    }
-
-    return (type === 'bytes') ? BigInt(result) : result;
-  }
-
-  /**
-   * Splits a string into code points (each a one-code-point string).
-   *
-   * @param {string} string The string.
-   * @returns {Array<string>} Its code points.
-   */
-  static #codePointsOf(string) {
-    return [...string];
+    return value[name];
   }
 
   /**
@@ -232,11 +141,11 @@ export class Expression {
     /**
      * Parses a bracket key: a string literal or an integer literal.
      *
-     * @returns {string|bigint} The key.
+     * @returns {FabricString|FabricInteger} The key.
      */
     #parseKey() {
       if (this._prot_peek() === '"') {
-        return this._prot_parseStringLiteral();
+        return new FabricString(this._prot_parseStringLiteral());
       }
 
       const start = this._prot_position();
@@ -246,7 +155,7 @@ export class Expression {
         throw this._prot_error('Expected a string or integer key.', start);
       }
 
-      return key;
+      return new FabricInteger(key);
     }
 
     static {

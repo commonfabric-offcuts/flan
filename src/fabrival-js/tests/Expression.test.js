@@ -27,18 +27,27 @@ describe('parse()', () => {
 
 describe('evaluate()', () => {
   test('applies steps left to right', () => {
-    expect(evaluate('value[1]["x"][2]', '[null, { x: [0, 10, 20] }]')).toBe(20n);
+    expect(evaluate('value[1]["x"][2]', '[null, { x: [0, 10, 20] }]').value).toBe(20n);
   });
 
   test('yields ordinary values from getters', () => {
-    expect(evaluate('value.tag.type', '(: Abc: 1 :)')).toBe('string');
-    expect(evaluate('value.bytes.length', '(# x: AAEC #)')).toBe(3n);
-    expect(evaluate('value.string', '@florp')).toBe('florp');
+    expect(evaluate('value.tag.type', '(: Abc: 1 :)').value).toBe('string');
+    expect(evaluate('value.bytes.length', '(# x: AAEC #)').value).toBe(3n);
+    expect(evaluate('value.string', '@florp').value).toBe('florp');
+    expect(evaluate('value.type.type.type', '1').value).toBe('string');
   });
 
   test('indexes strings by code point', () => {
-    expect(evaluate('value[1]', '"a\u{1f600}b"')).toBe('\u{1f600}');
-    expect(evaluate('value.length', '"a\u{1f600}b"')).toBe(3n);
+    expect(evaluate('value[1]', '"a\u{1f600}b"').value).toBe('\u{1f600}');
+    expect(evaluate('value.length', '"a\u{1f600}b"').value).toBe(3n);
+  });
+
+  test('names the failing step in the error', () => {
+    expect(() => evaluate('value[0].florp', '[1]')).toThrow(/In step `\.florp`/);
+  });
+
+  test('rejects a non-value', () => {
+    expect(() => Expression.parse('value').evaluate(1n)).toThrow(TypeError);
   });
 
   test.each([

@@ -1,50 +1,63 @@
+import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
+import { FabricBytes } from '#x/data-model/FabricBytes';
+import { FabricString } from '#x/data-model/FabricString';
+
+
 /**
- * A `FabricValue` of type `hash`: an algorithm tag paired with a payload of
- * bytes.
+ * A `FabricValue` of type `hash`: an algorithm tag paired with a non-empty
+ * payload of bytes.
  */
-export class FabricHash {
-  /** @type {string} The algorithm tag. */
+export class FabricHash extends BaseFabricValue {
+  /** @type {FabricString} The algorithm tag. */
   #tag;
 
-  /** @type {Uint8Array} The payload. */
+  /** @type {FabricBytes} The payload. */
   #bytes;
 
   /**
    * Constructs an instance.
    *
-   * @param {string} tag The algorithm tag.
-   * @param {Uint8Array} bytes The payload, which must be non-empty. The
-   *   instance keeps a reference to the array, so callers must not alter it.
+   * @param {string|FabricString} tag The algorithm tag.
+   * @param {FabricBytes} bytes The payload, which must be non-empty.
    */
   constructor(tag, bytes) {
-    if (typeof tag !== 'string') {
-      throw new TypeError('Hash tag must be a string.');
-    } else if (!(bytes instanceof Uint8Array)) {
-      throw new TypeError('Hash payload must be a `Uint8Array`.');
-    } else if (bytes.length === 0) {
+    super();
+
+    if (!(bytes instanceof FabricBytes)) {
+      throw new TypeError('Hash payload must be a `FabricBytes`.');
+    } else if (bytes.byteLength === 0) {
       throw new TypeError('Hash payload must be non-empty.');
     }
 
-    this.#tag   = tag;
+    this.#tag   = FabricString.from(tag);
     this.#bytes = bytes;
     Object.freeze(this);
   }
 
-  /** @returns {Uint8Array} The payload. */
+  /** @returns {FabricBytes} The payload. */
   get bytes() {
     return this.#bytes;
   }
 
-  /** @returns {string} The algorithm tag. */
+  /** @returns {FabricString} The algorithm tag. */
   get tag() {
     return this.#tag;
+  }
+
+  /** @override */
+  _impl_equals(other) {
+    return this.#tag.equals(other.tag) && this.#bytes.equals(other.bytes);
   }
 
   //
   // Static members
   //
 
+  /** @override */
+  static TYPE_NAME = 'hash';
+
   static {
+    this._prot_register();
     Object.freeze(this);
   }
 }

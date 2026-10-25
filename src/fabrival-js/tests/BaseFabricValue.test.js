@@ -1,0 +1,163 @@
+import {
+  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricHash, FabricInstance, FabricInteger,
+  FabricNull, FabricRecord, FabricString, FabricSymbol, FabricUndefined, Hole
+} from '#x/data-model';
+import { FabricAccessError } from '#x/error';
+import { ValueParser } from '#x/parser';
+
+
+const int    = (n) => new FabricInteger(BigInt(n));
+const str    = (s) => new FabricString(s);
+const parse  = (text) => ValueParser.parseOne(text);
+const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, (:0x01:), @sym, (: T: 1 :), (# h: AA #)]');
+
+describe('BaseFabricValue', () => {
+  test('is abstract', () => {
+    expect(() => new BaseFabricValue()).toThrow(TypeError);
+  });
+
+  test('knows all twelve types', () => {
+    expect(BaseFabricValue.typeNames).toStrictEqual([
+      'array', 'boolean', 'bytes', 'float', 'hash', 'instance', 'integer',
+      'null', 'record', 'string', 'symbol', 'undefined'
+    ]);
+    expect(BaseFabricValue.classForTypeName('string')).toBe(FabricString);
+    expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(RangeError);
+  });
+
+  test('every value has a `type` and a `typeName`', () => {
+    for (const value of sample().elements) {
+      if (value === Hole.INSTANCE) {
+        continue;
+      }
+      expect(value).toBeInstanceOf(BaseFabricValue);
+      expect(value).toBeInstanceOf(BaseFabricValue.classForTypeName(value.typeName));
+      expect(value.type).toBeInstanceOf(FabricString);
+      expect(value.type.value).toBe(value.typeName);
+      expect(Object.isFrozen(value)).toBe(true);
+    }
+  });
+
+  test('`type` values are shared', () => {
+    expect(int(1).type).toBe(int(2).type);
+    expect(int(1).type.type).toBe(str('x').type);
+  });
+
+  test('unsupported accessors throw access errors', () => {
+    const cases = [
+      [int(1),   ['bytes', 'length', 'payload', 'size', 'string', 'tag']],
+      [str('x'), ['bytes', 'payload', 'string', 'tag']],
+      [parse('{}'),             ['bytes', 'length', 'payload', 'string', 'tag']],
+      [parse('[]'),             ['bytes', 'payload', 'string', 'tag']],
+      [parse('(: T: 1 :)'),     ['bytes', 'length', 'size', 'string']],
+      [parse('(# h: AA #)'),    ['length', 'payload', 'size', 'string']],
+      [parse('@s'),             ['bytes', 'length', 'payload', 'size', 'tag']],
+      [FabricNull.INSTANCE,     ['bytes', 'length', 'payload', 'size', 'string', 'tag']]
+    ];
+
+    for (const [value, names] of cases) {
+      for (const name of names) {
+        expect(() => value[name]).toThrow(FabricAccessError);
+      }
+    }
+  });
+
+  test('bracket access checks the key type', () => {
+    expect(() => int(1).get(int(0))).toThrow(FabricAccessError);
+    expect(() => parse('{ 1: "x" }').get(int(1))).toThrow(FabricAccessError);
+    expect(() => parse('[1]').get(str('0'))).toThrow(FabricAccessError);
+    expect(() => parse('"ab"').get(str('0'))).toThrow(FabricAccessError);
+    expect(() => parse('(:0x00:)').get(str('0'))).toThrow(FabricAccessError);
+    expect(() => parse('[1]').get(0n)).toThrow(TypeError);
+  });
+
+  test('bracket access checks the range', () => {
+    expect(() => parse('[1]').get(int(1))).toThrow(FabricAccessError);
+    expect(() => parse('[1]').get(int(-1))).toThrow(FabricAccessError);
+    expect(() => parse('[void]').get(int(0))).toThrow(FabricAccessError);
+    expect(() => parse('{ a: 1 }').get(str('b'))).toThrow(FabricAccessError);
+    expect(parse('{ a: 1 }').get(str('a')).value).toBe(1n);
+    expect(parse('(:0x00ff:)').get(int(1)).value).toBe(255n);
+  });
+
+  test('equality is structural and type-strict', () => {
+    expect(parse('[1, { a: [void, 2.] }]').equals(parse('[1, { a: [void, 2.0] }]'))).toBe(true);
+    expect(parse('[1, { a: [void, 2.] }]').equals(parse('[1, { a: [void, void] }]'))).toBe(false);
+    expect(int(1).equals(new FabricFloat(1))).toBe(false);
+    expect(parse('1.').equals(parse('1.0'))).toBe(true);
+    expect(parse('-0.').equals(parse('0.'))).toBe(false);
+    expect(parse('nan').equals(parse('nan'))).toBe(true);
+    expect(parse('@a').equals(parse('@"a"'))).toBe(true);
+    expect(parse('{ a: 1 }').equals(parse('{ "a": 1 }'))).toBe(true);
+    expect(parse('{ a: 1 }').equals(parse('{ a: 1, b: 2 }'))).toBe(false);
+    expect(() => int(1).equals(1n)).toThrow(TypeError);
+  });
+});
+
+describe('singletons and constructors', () => {
+  test('null, undefined, and the booleans are singletons', () => {
+    expect(() => new FabricNull()).toThrow(/exactly one/);
+    expect(() => new FabricUndefined()).toThrow(/exactly one/);
+    expect(() => new FabricBoolean(true)).toThrow(/exactly two/);
+    expect(FabricBoolean.from(true)).toBe(FabricBoolean.TRUE);
+    expect(FabricBoolean.from(false)).toBe(FabricBoolean.FALSE);
+    expect(FabricBoolean.TRUE.value).toBe(true);
+    expect(FabricBoolean.FALSE.value).toBe(false);
+    expect(() => FabricBoolean.from(1)).toThrow(TypeError);
+  });
+
+  test('constructors validate their arguments', () => {
+    expect(() => new FabricInteger(1)).toThrow(TypeError);
+    expect(() => new FabricFloat(1n)).toThrow(TypeError);
+    expect(() => new FabricString(1)).toThrow(TypeError);
+    expect(() => new FabricBytes([1])).toThrow(TypeError);
+    expect(() => new FabricArray([1n])).toThrow(TypeError);
+    expect(() => new FabricRecord([[1, int(1)]])).toThrow(TypeError);
+    expect(() => new FabricRecord([['a', 1n]])).toThrow(TypeError);
+    expect(() => new FabricSymbol(1)).toThrow(TypeError);
+    expect(() => new FabricInstance('T', 1n)).toThrow(TypeError);
+    expect(() => new FabricInstance(1, int(1))).toThrow(TypeError);
+    expect(() => new FabricHash('h', new Uint8Array([1]))).toThrow(TypeError);
+    expect(() => new FabricHash('h', new FabricBytes(new Uint8Array(0)))).toThrow(TypeError);
+  });
+
+  test('bytes are copied in and out', () => {
+    const source = new Uint8Array([1, 2, 3]);
+    const bytes  = new FabricBytes(source);
+
+    source[0] = 99;
+    expect([...bytes.value]).toStrictEqual([1, 2, 3]);
+
+    bytes.value[0] = 99;
+    expect([...bytes.value]).toStrictEqual([1, 2, 3]);
+    expect(bytes.byteLength).toBe(3);
+  });
+
+  test('records keep the last of duplicate keys and iterate in key order', () => {
+    const record = new FabricRecord([['b', int(1)], ['a', int(2)], ['b', int(3)]]);
+
+    expect(record.size.value).toBe(2n);
+    expect(record.sortedKeys).toStrictEqual(['a', 'b']);
+    expect([...record.entries()].map(([k, v]) => [k, v.value])).toStrictEqual([['a', 2n], ['b', 3n]]);
+    expect(record.getOrNull('b').value).toBe(3n);
+    expect(record.getOrNull('c')).toBeNull();
+  });
+
+  test('accessor getters yield values', () => {
+    const instance = parse('(: Donut@2: { filled: false } :)');
+    expect(instance.tag).toBeInstanceOf(FabricString);
+    expect(instance.tag.value).toBe('Donut@2');
+    expect(instance.payload).toBeInstanceOf(FabricRecord);
+
+    const hash = parse('(# h: AAEC #)');
+    expect(hash.tag.value).toBe('h');
+    expect(hash.bytes).toBeInstanceOf(FabricBytes);
+    expect(hash.bytes.length.value).toBe(3n);
+
+    expect(parse('@s').string.value).toBe('s');
+    expect(parse('[void, 1]').length.value).toBe(2n);
+    expect(parse('[void, 1]').size.value).toBe(1n);
+    expect(parse('"a\u{1f600}"').length.value).toBe(2n);
+    expect(parse('"a\u{1f600}"').get(int(1)).value).toBe('\u{1f600}');
+  });
+});

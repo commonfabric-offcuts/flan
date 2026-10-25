@@ -5,7 +5,6 @@
 import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 
-import { ValueUtil } from '#x/data-model';
 import { FabricAccessError, FabricSyntaxError } from '#x/error';
 import { Expression } from '#x/expression';
 import { Stringifier } from '#x/output';
@@ -35,7 +34,7 @@ describe('conformance suite', () => {
             expect(indented(value)).toBe(text);
             expect(indented(reparsed)).toBe(text);
             expect(compact(reparsed)).toBe(compactText);
-            expect(ValueUtil.equals(value, reparsed)).toBe(true);
+            expect(value.equals(reparsed)).toBe(true);
           });
           break;
         }
@@ -53,7 +52,7 @@ describe('conformance suite', () => {
               const result = expression.evaluate(value);
               const want   = ValueParser.parseOne(expected);
               expect(compact(result)).toBe(compact(want));
-              expect(ValueUtil.equals(result, want)).toBe(true);
+              expect(result.equals(want)).toBe(true);
             }
           });
           break;

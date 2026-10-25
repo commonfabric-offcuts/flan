@@ -1,0 +1,103 @@
+import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
+import { FabricInteger } from '#x/data-model/FabricInteger';
+
+
+/**
+ * A `FabricValue` of type `string`: a sequence of Unicode code points, held
+ * as a JS string (which may contain unpaired surrogates). Length and indexing
+ * are by code point, not UTF-16 code unit.
+ */
+export class FabricString extends BaseFabricValue {
+  /** @type {string} The value. */
+  #value;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {string} value The value.
+   */
+  constructor(value) {
+    super();
+
+    if (typeof value !== 'string') {
+      throw new TypeError('String value must be a `string`.');
+    }
+
+    this.#value = value;
+    Object.freeze(this);
+  }
+
+  /** @returns {FabricInteger} The length, in code points. */
+  get length() {
+    return FabricInteger.from(this.#codePoints().length);
+  }
+
+  /** @returns {FabricInteger} The length, in code points (same as `length`). */
+  get size() {
+    return this.length;
+  }
+
+  /** @returns {string} The value. */
+  get value() {
+    return this.#value;
+  }
+
+  /**
+   * Gets the code point at the given index, as a one-code-point string.
+   *
+   * @param {BaseFabricValue} key The index, an integer.
+   * @returns {FabricString} The code point.
+   */
+  get(key) {
+    const codePoints = this.#codePoints();
+    const index      = this._prot_indexFromKey(key, codePoints.length);
+
+    return new FabricString(codePoints[index]);
+  }
+
+  /** @override */
+  _impl_equals(other) {
+    return this.#value === other.value;
+  }
+
+  /**
+   * Gets the value split into code points.
+   *
+   * @returns {Array<string>} The code points, each a one-code-point string.
+   */
+  #codePoints() {
+    return [...this.#value];
+  }
+
+  //
+  // Static members
+  //
+
+  /** @override */
+  static TYPE_NAME = 'string';
+
+  /**
+   * Gets an instance for the given value, which may be a JS `string` or
+   * already a `FabricString` (in which case it is returned as is). This is
+   * the lenient form for constructors and factories which want to accept
+   * either.
+   *
+   * @param {string|FabricString} value The value.
+   * @returns {FabricString} The corresponding instance.
+   * @throws {TypeError} Thrown if `value` is neither.
+   */
+  static from(value) {
+    if (value instanceof FabricString) {
+      return value;
+    } else if (typeof value === 'string') {
+      return new FabricString(value);
+    }
+
+    throw new TypeError('String value must be a `string` or a `FabricString`.');
+  }
+
+  static {
+    this._prot_register();
+    Object.freeze(this);
+  }
+}

@@ -1,36 +1,46 @@
+import { BaseFabricValue } from '#x/data-model/BaseFabricValue';
+import { FabricString } from '#x/data-model/FabricString';
+
+
 /**
- * A `FabricValue` of type `symbol`: a name used as a value. Two symbols with
- * the same string are equal. (Not a JS `Symbol`, which carries its description
- * only awkwardly.)
+ * A `FabricValue` of type `symbol`: a name used as a value, like a Lisp symbol
+ * or a registered JS `Symbol`. Two symbols with the same string are equal.
  */
-export class FabricSymbol {
-  /** @type {string} The symbol's string. */
+export class FabricSymbol extends BaseFabricValue {
+  /** @type {FabricString} The symbol's string. */
   #string;
 
   /**
    * Constructs an instance.
    *
-   * @param {string} string The symbol's string.
+   * @param {string|FabricString} string The symbol's string.
    */
   constructor(string) {
-    if (typeof string !== 'string') {
-      throw new TypeError('Symbol string must be a string.');
-    }
+    super();
 
-    this.#string = string;
+    this.#string = FabricString.from(string);
     Object.freeze(this);
   }
 
-  /** @returns {string} The symbol's string. */
+  /** @returns {FabricString} The symbol's string. */
   get string() {
     return this.#string;
+  }
+
+  /** @override */
+  _impl_equals(other) {
+    return this.#string.equals(other.string);
   }
 
   //
   // Static members
   //
 
+  /** @override */
+  static TYPE_NAME = 'symbol';
+
   static {
+    this._prot_register();
     Object.freeze(this);
   }
 }

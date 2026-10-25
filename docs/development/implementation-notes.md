@@ -3,6 +3,24 @@ Implementation Notes
 
 Implementation notes for this project.
 
+## Value model
+
+A reference implementation models every one of the twelve types as its own
+class, inheriting from a common base; it does not "pun" types onto the host
+language's native types even where they line up (JS `bigint` for integers, and
+so on). Each accessor from the manual is a getter on the value class, with the
+base class providing the "not supported by this type" error, and the bracket
+form is a method. Accessor results are themselves values, so `.length` yields
+an integer value, `.type` and `.tag` yield string values, and so on. Leaf
+types expose their host-language payload through a `value` getter.
+
+In the JS implementation (`src/fabrival-js/lib/data-model/`) the base is
+`BaseFabricValue`. One wrinkle: `.type` yields a string value, but the base
+class cannot import `FabricString` without a file-level import cycle (which
+the dependency check forbids), so each concrete class registers itself with
+the base in its static block, and the base looks up the string class by type
+name the first time it needs one. The `type` values are cached and shared.
+
 ## Parsers
 
 Parsers are PEG style: ordered choice, with backtracking only where a choice

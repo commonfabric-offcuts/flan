@@ -1,4 +1,4 @@
-import { ValueUtil } from '#x/data-model';
+import { FabricBytes, FabricFloat, FabricInteger, FabricRecord, FabricString } from '#x/data-model';
 import { Stringifier } from '#x/output';
 import { ValueParser } from '#x/parser';
 
@@ -17,28 +17,37 @@ describe('stringify()', () => {
     ${Infinity}               | ${'infinity'}
     ${-Infinity}              | ${'-infinity'}
     ${NaN}                    | ${'nan'}
+  `('renders float $value as $expected', ({ value, expected }) => {
+    const float = new FabricFloat(value);
+    expect(Stringifier.stringify(float, Stringifier.COMPACT)).toBe(expected);
+    expect(Stringifier.stringify(float, Stringifier.SIMPLE_INDENTED)).toBe(expected);
+  });
+
+  test.each`
+    value                     | expected
     ${123n}                   | ${'123'}
     ${-(2n ** 70n)}           | ${'-1180591620717411303424'}
-  `('renders $value as $expected', ({ value, expected }) => {
-    expect(Stringifier.stringify(value, Stringifier.COMPACT)).toBe(expected);
-    expect(Stringifier.stringify(value, Stringifier.SIMPLE_INDENTED)).toBe(expected);
+  `('renders integer $value as $expected', ({ value, expected }) => {
+    const integer = new FabricInteger(value);
+    expect(Stringifier.stringify(integer, Stringifier.COMPACT)).toBe(expected);
+    expect(Stringifier.stringify(integer, Stringifier.SIMPLE_INDENTED)).toBe(expected);
   });
 
   test('sorts record keys by code point, not UTF-16 unit', () => {
     // U+FF5E (fullwidth tilde) is one code unit; U+1F600 is a surrogate pair
     // whose first unit (0xD83D) sorts before 0xFF5E, though the code point
     // sorts after.
-    const record = ValueUtil.recordFrom([['\u{1f600}', 1n], ['～', 2n]]);
+    const record = new FabricRecord([['\u{1f600}', new FabricInteger(1n)], ['～', new FabricInteger(2n)]]);
     expect(Stringifier.stringify(record, Stringifier.COMPACT)).toBe('{"～":2,"\u{1f600}":1}');
   });
 
   test('escapes exactly what the manual says', () => {
-    const string = 'a"b\\c\nd\re\tf\u{0}g\u{7f}h\u{d800}i\u{e9}j\u{1f600}';
+    const string = new FabricString('a"b\\c\nd\re\tf\u{0}g\u{7f}h\u{d800}i\u{e9}j\u{1f600}');
     expect(Stringifier.stringify(string)).toBe('"a\\"b\\\\c\\nd\\re\\tf\\u{0}g\\u{7f}h\\u{d800}i\u{e9}j\u{1f600}"');
   });
 
   test('lays out bytes 16 per line, spaced every 4', () => {
-    const bytes = new Uint8Array(20).map((b_unused, i) => i);
+    const bytes = new FabricBytes(new Uint8Array(20).map((b_unused, i) => i));
     expect(Stringifier.stringify(bytes)).toBe('(: 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10111213\n:)');
   });
 
@@ -49,6 +58,11 @@ describe('stringify()', () => {
   });
 
   test('rejects an unknown format', () => {
-    expect(() => Stringifier.stringify(1n, 'pretty')).toThrow(RangeError);
+    expect(() => Stringifier.stringify(new FabricInteger(1n), 'pretty')).toThrow(RangeError);
+  });
+
+  test('rejects a non-value', () => {
+    expect(() => Stringifier.stringify(1n)).toThrow(TypeError);
+    expect(() => Stringifier.stringify('x')).toThrow(TypeError);
   });
 });

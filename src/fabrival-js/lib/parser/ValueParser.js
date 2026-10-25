@@ -1,4 +1,7 @@
-import { FabricHash, FabricInstance, FabricSymbol, Hole, ValueUtil } from '#x/data-model';
+import {
+  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricHash, FabricInstance, FabricInteger,
+  FabricNull, FabricRecord, FabricString, FabricSymbol, FabricUndefined, Hole
+} from '#x/data-model';
 import { BaseParser } from '#x/parser/BaseParser';
 import { Base64Url, IdentifierUtil } from '#x/util';
 
@@ -16,7 +19,7 @@ export class ValueParser extends BaseParser {
    * it is parsed. A syntax error is thrown from the iterator at the point it
    * is found, after all earlier values have been yielded.
    *
-   * @yields {*} Each value, in order.
+   * @yields {BaseFabricValue} Each value, in order.
    */
   *parseAll() {
     for (;;) {
@@ -34,7 +37,7 @@ export class ValueParser extends BaseParser {
    * Parses the whole text, which must contain exactly one value (with
    * whitespace and comments allowed around it).
    *
-   * @returns {*} The value.
+   * @returns {BaseFabricValue} The value.
    * @throws {Error} Thrown (as a `FabricSyntaxError`) if the text is not
    *   exactly one value.
    */
@@ -57,7 +60,7 @@ export class ValueParser extends BaseParser {
    * Parses one value starting at the current position (after any whitespace
    * and comments), leaving the cursor just past it.
    *
-   * @returns {*} The value.
+   * @returns {BaseFabricValue} The value.
    */
   parseValue() {
     this._prot_skipSpace();
@@ -69,7 +72,7 @@ export class ValueParser extends BaseParser {
       case '[': return this.#parseArray();
       case '{': return this.#parseRecord();
       case '(': return this.#parseParenForm();
-      case '"': return this._prot_parseStringLiteral();
+      case '"': return new FabricString(this._prot_parseStringLiteral());
       case '@': return this.#parseSymbol();
     }
 
@@ -85,7 +88,7 @@ export class ValueParser extends BaseParser {
   /**
    * Parses an array, with the cursor at `[`.
    *
-   * @returns {Array<*>} The array value.
+   * @returns {FabricArray} The array value.
    */
   #parseArray() {
     this._prot_expect('[');
@@ -94,7 +97,7 @@ export class ValueParser extends BaseParser {
     const elements = [];
 
     if (this._prot_consume(']')) {
-      return ValueUtil.arrayFrom(elements);
+      return new FabricArray(elements);
     }
 
     for (;;) {
@@ -102,7 +105,7 @@ export class ValueParser extends BaseParser {
       this._prot_skipSpace();
 
       if (this._prot_consume(']')) {
-        return ValueUtil.arrayFrom(elements);
+        return new FabricArray(elements);
       }
 
       this._prot_expect(',', '`,` or `]`');
@@ -113,7 +116,7 @@ export class ValueParser extends BaseParser {
    * Parses the content of a bytes literal, with the cursor just past the `0x`,
    * through and including the closing `:)`.
    *
-   * @returns {Uint8Array} The bytes.
+   * @returns {FabricBytes} The bytes.
    */
   #parseBytesContent() {
     const bytes = [];
@@ -122,7 +125,7 @@ export class ValueParser extends BaseParser {
       this._prot_skipSpace();
 
       if (this._prot_consume(':)')) {
-        return new Uint8Array(bytes);
+        return new FabricBytes(new Uint8Array(bytes));
       }
 
       const start = this._prot_position();
@@ -146,7 +149,7 @@ export class ValueParser extends BaseParser {
    * Parses one array element (a value or a hole run) into the given array of
    * elements.
    *
-   * @param {Array<*>} elements The elements so far.
+   * @param {Array<BaseFabricValue|Hole>} elements The elements so far.
    */
   #parseElementInto(elements) {
     this._prot_skipSpace();
@@ -211,13 +214,13 @@ export class ValueParser extends BaseParser {
       }
 
       try {
-        bytes = Base64Url.decode(run);
+        bytes = new FabricBytes(Base64Url.decode(run));
       } catch (e) {
         throw this._prot_error(`Invalid hash payload: ${e.message}`, start);
       }
     }
 
-    if (bytes.length === 0) {
+    if (bytes.byteLength === 0) {
       throw this._prot_error('Hash payload must be non-empty.');
     }
 
@@ -251,19 +254,19 @@ export class ValueParser extends BaseParser {
    * Parses a keyword value (`true`, `false`, `null`, `undefined`, `infinity`,
    * `nan`), with the cursor at its first letter.
    *
-   * @returns {*} The value.
+   * @returns {BaseFabricValue} The value.
    */
   #parseKeyword() {
     const start = this._prot_position();
     const word  = this._prot_scanRun(/[0-9A-Za-z_]/);
 
     switch (word) {
-      case 'true':      return true;
-      case 'false':     return false;
-      case 'null':      return null;
-      case 'undefined': return undefined;
-      case 'infinity':  return Infinity;
-      case 'nan':       return NaN;
+      case 'true':      return FabricBoolean.TRUE;
+      case 'false':     return FabricBoolean.FALSE;
+      case 'null':      return FabricNull.INSTANCE;
+      case 'undefined': return FabricUndefined.INSTANCE;
+      case 'infinity':  return new FabricFloat(Infinity);
+      case 'nan':       return new FabricFloat(NaN);
     }
 
     throw this._prot_error(`Unexpected word: \`${word}\`.`, start);
@@ -273,17 +276,19 @@ export class ValueParser extends BaseParser {
    * Parses a number value (integer or float, including signed `infinity`),
    * with the cursor at its first character.
    *
-   * @returns {bigint|number} The value.
+   * @returns {FabricInteger|FabricFloat} The value.
    */
   #parseNumberValue() {
-    return this._prot_parseNumber();
+    const number = this._prot_parseNumber();
+
+    return (typeof number === 'bigint') ? new FabricInteger(number) : new FabricFloat(number);
   }
 
   /**
    * Parses one of the paren-delimited forms, with the cursor at `(`: a bytes
    * literal or an instance (`(: ... :)`), or a hash (`(# ... #)`).
    *
-   * @returns {*} The value.
+   * @returns {BaseFabricValue} The value.
    */
   #parseParenForm() {
     if (this._prot_peek(1) === '#') {
@@ -303,7 +308,7 @@ export class ValueParser extends BaseParser {
   /**
    * Parses a record, with the cursor at `{`.
    *
-   * @returns {object} The record value.
+   * @returns {FabricRecord} The record value.
    */
   #parseRecord() {
     this._prot_expect('{');
@@ -312,7 +317,7 @@ export class ValueParser extends BaseParser {
     const entries = [];
 
     if (this._prot_consume('}')) {
-      return ValueUtil.recordFrom(entries);
+      return new FabricRecord(entries);
     }
 
     for (;;) {
@@ -329,7 +334,7 @@ export class ValueParser extends BaseParser {
       this._prot_skipSpace();
 
       if (this._prot_consume('}')) {
-        return ValueUtil.recordFrom(entries);
+        return new FabricRecord(entries);
       }
 
       this._prot_expect(',', '`,` or `}`');
@@ -414,7 +419,7 @@ export class ValueParser extends BaseParser {
    * comments allowed around it).
    *
    * @param {string} text The text.
-   * @returns {*} The value.
+   * @returns {BaseFabricValue} The value.
    * @throws {Error} Thrown (as a `FabricSyntaxError`) if the text is not
    *   exactly one value.
    */

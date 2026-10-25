@@ -1,4 +1,7 @@
-import { Hole } from '#x/data-model';
+import {
+  FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricInteger, FabricNull, FabricRecord, FabricString,
+  FabricUndefined, Hole
+} from '#x/data-model';
 import { FabricSyntaxError } from '#x/error';
 import { Stringifier } from '#x/output';
 import { ValueParser } from '#x/parser';
@@ -29,29 +32,46 @@ describe('parseOne()', () => {
   });
 
   test('produces the expected representations', () => {
-    expect(ValueParser.parseOne('123')).toBe(123n);
-    expect(ValueParser.parseOne('1.')).toBe(1);
-    expect(ValueParser.parseOne('"x"')).toBe('x');
-    expect(ValueParser.parseOne('undefined')).toBeUndefined();
-    expect(ValueParser.parseOne('null')).toBeNull();
+    const integer = ValueParser.parseOne('123');
+    expect(integer).toBeInstanceOf(FabricInteger);
+    expect(integer.value).toBe(123n);
+
+    const float = ValueParser.parseOne('1.');
+    expect(float).toBeInstanceOf(FabricFloat);
+    expect(float.value).toBe(1);
+
+    const string = ValueParser.parseOne('"x"');
+    expect(string).toBeInstanceOf(FabricString);
+    expect(string.value).toBe('x');
+
+    expect(ValueParser.parseOne('true')).toBe(FabricBoolean.TRUE);
+    expect(ValueParser.parseOne('false')).toBe(FabricBoolean.FALSE);
+    expect(ValueParser.parseOne('undefined')).toBe(FabricUndefined.INSTANCE);
+    expect(ValueParser.parseOne('null')).toBe(FabricNull.INSTANCE);
 
     const array = ValueParser.parseOne('[void, 1]');
-    expect(Object.isFrozen(array)).toBe(true);
-    expect(array[0]).toBe(Hole.INSTANCE);
-    expect(array[1]).toBe(1n);
+    expect(array).toBeInstanceOf(FabricArray);
+    expect(Object.isFrozen(array.elements)).toBe(true);
+    expect(array.elements[0]).toBe(Hole.INSTANCE);
+    expect(array.elements[1].value).toBe(1n);
 
     const record = ValueParser.parseOne('{ a: 1 }');
-    expect(Object.isFrozen(record)).toBe(true);
-    expect(Object.getPrototypeOf(record)).toBeNull();
+    expect(record).toBeInstanceOf(FabricRecord);
+    expect(record.sortedKeys).toStrictEqual(['a']);
 
-    expect(ValueParser.parseOne('(:0x0102:)')).toBeInstanceOf(Uint8Array);
+    const bytes = ValueParser.parseOne('(:0x0102:)');
+    expect(bytes).toBeInstanceOf(FabricBytes);
+    expect([...bytes.value]).toStrictEqual([1, 2]);
   });
 
   test('keeps `__proto__` as an ordinary record key', () => {
     const record = ValueParser.parseOne('{ "__proto__": 1, constructor: 2 }');
-    expect(Object.getPrototypeOf(record)).toBeNull();
-    expect(Object.keys(record).sort()).toStrictEqual(['__proto__', 'constructor']);
+    expect(record.sortedKeys).toStrictEqual(['__proto__', 'constructor']);
     expect(compact('{ "__proto__": 1 }')).toBe('{"__proto__":1}');
+  });
+
+  test('keeps the last of duplicate record keys', () => {
+    expect(compact('{ a: 1, b: 2, a: 3 }')).toBe('{a:3,b:2}');
   });
 
   test.each`
@@ -101,6 +121,6 @@ describe('parseStream()', () => {
         got.push(v);
       }
     }).toThrow(FabricSyntaxError);
-    expect(got).toStrictEqual([1n, 2n]);
+    expect(got.map((v) => v.value)).toStrictEqual([1n, 2n]);
   });
 });

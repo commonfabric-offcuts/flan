@@ -1,4 +1,4 @@
-import { Hole, ValueUtil } from '#x/data-model';
+import { BaseFabricValue, Hole } from '#x/data-model';
 import { Base64Url, IdentifierUtil } from '#x/util';
 
 
@@ -26,12 +26,14 @@ export class Stringifier {
   /**
    * Converts a value to text in the given format.
    *
-   * @param {*} value The value.
+   * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
    *   Default {@link #SIMPLE_INDENTED}.
    * @returns {string} The text, with no trailing newline.
    */
   static stringify(value, format = Stringifier.SIMPLE_INDENTED) {
+    BaseFabricValue.mustBeValue(value);
+
     switch (format) {
       case Stringifier.COMPACT:         return Stringifier.#compact(value);
       case Stringifier.SIMPLE_INDENTED: return Stringifier.#indented(value, 0);
@@ -43,28 +45,28 @@ export class Stringifier {
   /**
    * Converts a value to text in compact form.
    *
-   * @param {*} value The value.
+   * @param {BaseFabricValue} value The value.
    * @returns {string} The text.
    */
   static #compact(value) {
-    switch (ValueUtil.typeOf(value)) {
+    switch (value.typeName) {
       case 'array': {
         return `[${Stringifier.#elementsOf(value).map((e) => (
           (e.holes === undefined) ? Stringifier.#compact(e.value) : Stringifier.#holeText(e.holes, false)
         )).join(',')}]`;
       }
       case 'bytes': {
-        return `(:0x${Stringifier.#hexOf(value)}:)`;
+        return `(:0x${Stringifier.#hexOf(value.value)}:)`;
       }
       case 'hash': {
-        return `(#${Stringifier.#tagText(value.tag, false)}:${Base64Url.encode(value.bytes)}#)`;
+        return `(#${Stringifier.#tagText(value.tag.value, false)}:${Base64Url.encode(value.bytes.value)}#)`;
       }
       case 'instance': {
-        return `(:${Stringifier.#tagText(value.tag, true)}:${Stringifier.#compact(value.payload)}:)`;
+        return `(:${Stringifier.#tagText(value.tag.value, true)}:${Stringifier.#compact(value.payload)}:)`;
       }
       case 'record': {
-        const props = ValueUtil.sortedKeys(value).map((k) => (
-          `${Stringifier.#keyText(k)}:${Stringifier.#compact(value[k])}`
+        const props = [...value.entries()].map(([k, v]) => (
+          `${Stringifier.#keyText(k)}:${Stringifier.#compact(v)}`
         ));
         return `{${props.join(',')}}`;
       }
@@ -79,7 +81,7 @@ export class Stringifier {
    * level. The first line of the result carries no indentation (the caller
    * places it); subsequent lines are indented relative to `level`.
    *
-   * @param {*} value The value.
+   * @param {BaseFabricValue} value The value.
    * @param {number} level The nesting level.
    * @returns {string} The text.
    */
@@ -92,7 +94,7 @@ export class Stringifier {
         : `${open}\n${items.map((s) => `${indentIn}${s}`).join(',\n')}\n${indent}${close}`
     );
 
-    switch (ValueUtil.typeOf(value)) {
+    switch (value.typeName) {
       case 'array': {
         const items = Stringifier.#elementsOf(value).map((e) => (
           (e.holes === undefined) ? Stringifier.#indented(e.value, level + 1) : Stringifier.#holeText(e.holes, true)
@@ -100,30 +102,31 @@ export class Stringifier {
         return multiline(items, '[', ']');
       }
       case 'bytes': {
-        if (value.length === 0) {
+        const bytes = value.value;
+        if (bytes.length === 0) {
           return '(:0x:)';
         }
         const lines = [];
-        for (let i = 0; i < value.length; i += 16) {
+        for (let i = 0; i < bytes.length; i += 16) {
           const groups = [];
-          for (let j = i; (j < i + 16) && (j < value.length); j += 4) {
-            groups.push(Stringifier.#hexOf(value.subarray(j, Math.min(j + 4, value.length))));
+          for (let j = i; (j < i + 16) && (j < bytes.length); j += 4) {
+            groups.push(Stringifier.#hexOf(bytes.subarray(j, Math.min(j + 4, bytes.length))));
           }
           lines.push(`${indentIn}${groups.join(' ')}`);
         }
         return `(: 0x\n${lines.join('\n')}\n${indent}:)`;
       }
       case 'hash': {
-        return `(# ${Stringifier.#tagText(value.tag, false)}: ${Base64Url.encode(value.bytes)} #)`;
+        return `(# ${Stringifier.#tagText(value.tag.value, false)}: ${Base64Url.encode(value.bytes.value)} #)`;
       }
       case 'instance': {
-        const tag     = Stringifier.#tagText(value.tag, true);
+        const tag     = Stringifier.#tagText(value.tag.value, true);
         const payload = Stringifier.#indented(value.payload, level + 1);
         return `(:\n${indentIn}${tag}: ${payload}\n${indent}:)`;
       }
       case 'record': {
-        const items = ValueUtil.sortedKeys(value).map((k) => (
-          `${Stringifier.#keyText(k)}: ${Stringifier.#indented(value[k], level + 1)}`
+        const items = [...value.entries()].map(([k, v]) => (
+          `${Stringifier.#keyText(k)}: ${Stringifier.#indented(v, level + 1)}`
         ));
         return multiline(items, '{', '}');
       }
@@ -137,44 +140,45 @@ export class Stringifier {
    * Converts an unstructured (or barely structured) value to text, which is
    * the same in both formats.
    *
-   * @param {*} value The value.
+   * @param {BaseFabricValue} value The value.
    * @returns {string} The text.
    */
   static #atom(value) {
-    switch (ValueUtil.typeOf(value)) {
-      case 'boolean':   return value ? 'true' : 'false';
-      case 'float':     return Stringifier.#floatText(value);
-      case 'integer':   return value.toString();
+    switch (value.typeName) {
+      case 'boolean':   return value.value ? 'true' : 'false';
+      case 'float':     return Stringifier.#floatText(value.value);
+      case 'integer':   return value.value.toString();
       case 'null':      return 'null';
-      case 'string':    return Stringifier.#stringText(value);
-      case 'symbol':    return `@${Stringifier.#tagText(value.string, false)}`;
+      case 'string':    return Stringifier.#stringText(value.value);
+      case 'symbol':    return `@${Stringifier.#tagText(value.string.value, false)}`;
       case 'undefined': return 'undefined';
     }
 
-    throw new Error(`Unexpected value type: ${ValueUtil.typeOf(value)}`);
+    throw new Error(`Unexpected value type: ${value.typeName}`);
   }
 
   /**
    * Gets the elements of an array for output, with each run of adjacent holes
    * collapsed into one item.
    *
-   * @param {Array<*>} array The array.
-   * @returns {Array<{ value: * }|{ holes: number }>} The items, in order: a
-   *   value, or a count of adjacent holes.
+   * @param {BaseFabricValue} array The array value.
+   * @returns {Array<{ value: BaseFabricValue }|{ holes: number }>} The items,
+   *   in order: a value, or a count of adjacent holes.
    */
   static #elementsOf(array) {
-    const result = [];
+    const elements = array.elements;
+    const result   = [];
 
-    for (let i = 0; i < array.length; i++) {
-      if (array[i] instanceof Hole) {
+    for (let i = 0; i < elements.length; i++) {
+      if (elements[i] === Hole.INSTANCE) {
         let holes = 1;
-        while ((i + 1 < array.length) && (array[i + 1] instanceof Hole)) {
+        while ((i + 1 < elements.length) && (elements[i + 1] === Hole.INSTANCE)) {
           holes++;
           i++;
         }
         result.push({ holes });
       } else {
-        result.push({ value: array[i] });
+        result.push({ value: elements[i] });
       }
     }
 
