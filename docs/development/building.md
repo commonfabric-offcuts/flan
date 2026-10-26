@@ -191,6 +191,36 @@ selects JS trees; `--build` builds first. The same JS test files run in Node
 and in the browser, so write them to Jest's API and stay within what the
 browser harness supports.
 
+## Typechecking
+
+```
+scripts/dev-typecheck [--rebuild] [--update-baseline]
+```
+
+The JavaScript is plain JavaScript, but its JSDoc types are checked by the
+TypeScript compiler. The script copies `src/fabrival-js` and `src/tester` into
+`out/src-for-typecheck/`, writes a `tsconfig.json` beside them (with the
+`@this/*` and `fabrival-tester/*` path mappings, and a declaration for the
+build-generated conformance module), installs the compiler into
+`out/typecheck/` on first use, and runs it with `checkJs`. Nothing in `src/`
+is touched, and no TypeScript syntax appears in the source.
+
+The diagnostics are filtered by `src/tester/typecheck/filter-diagnostics.js`.
+A diagnostic is kept, and fails the check, unless its only possible fix would
+be an inline annotation in the source (a cast or a `@ts-expect-error`), which
+the project does not use. The suppressed categories, each explained in that
+script's header, are: the `typeName`-dispatch pattern (a member of a specific
+value class used after the type has been checked by name), deliberate misuse
+in tests (wrong argument types or counts passed to assert a rejection), and
+nullability the compiler cannot see past (a `catch` binding, `codePointAt()`).
+A property that exists on no value class, a wrong argument in library code,
+and a wrong JSDoc annotation are all kept.
+
+The suppressed counts are ratcheted: `scripts/lib/typecheck-baseline.json`
+records them, and a category that grows fails the check, so a new instance
+cannot hide in a suppressed category. A deliberate increase is recorded with
+`--update-baseline`.
+
 ## Conformance
 
 ```

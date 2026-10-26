@@ -55,17 +55,17 @@ export class FabricRegExp extends BaseFabricValue {
       && (this.flavor === other.flavor);
   }
 
-  /** @override */
+  /** @returns {FabricString} The model accessor `.flags`: the flags. */
   get _model_flags() {
     return this.#flags;
   }
 
-  /** @override */
+  /** @returns {FabricString} The model accessor `.flavor`: the flavor. */
   get _model_flavor() {
     return this.#flavor;
   }
 
-  /** @override */
+  /** @returns {FabricString} The model accessor `.source`: the source. */
   get _model_source() {
     return this.#source;
   }

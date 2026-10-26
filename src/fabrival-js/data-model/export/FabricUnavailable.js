@@ -106,7 +106,7 @@ export class FabricUnavailable extends BaseFabricValue {
     return this.#errorMessage;
   }
 
-  /** @override */
+  /** @returns {FabricString} The model accessor `.reason`: the reason. */
   get _model_reason() {
     return this.#reason;
   }
@@ -118,10 +118,10 @@ export class FabricUnavailable extends BaseFabricValue {
   /** @override */
   static TYPE_NAME = 'unavailable';
 
-  /** @type {Array<string>} The allowed reasons. */
+  /** @type {ReadonlyArray<string>} The allowed reasons. */
   static REASONS = Object.freeze(['pending', 'syncing', 'error']);
 
-  /** @type {Array<string>} The allowed error kinds. */
+  /** @type {ReadonlyArray<string>} The allowed error kinds. */
   static ERROR_KINDS = Object.freeze([
     'general', 'schemaMismatch', 'invalidInput', 'network', 'decode', 'compile', 'provider', 'sync'
   ]);

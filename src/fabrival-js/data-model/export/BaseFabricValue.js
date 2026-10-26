@@ -1,5 +1,10 @@
 import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 
+/**
+ * @typedef {new (...args: any[]) => BaseFabricValue} ValueClass A concrete
+ * value class: any class whose instances are `FabricValue`s.
+ */
+
 
 /**
  * Abstract base class for all `FabricValue`s. Every one of the datatypes in
@@ -115,8 +120,9 @@ export class BaseFabricValue {
   //
 
   /**
-   * @type {Array<string>} The names of all the accessors (getter forms), in
-   * alphabetical order. Each corresponds to a `_model_<name>` getter.
+   * @type {ReadonlyArray<string>} The names of all the accessors (getter
+   * forms), in alphabetical order. Each corresponds to a `_model_<name>`
+   * getter.
    */
   static ACCESSOR_NAMES = Object.freeze([
     'algorithm', 'bytes', 'errorKind', 'errorMessage', 'flags', 'flavor', 'length', 'payload', 'privateKey',
@@ -130,8 +136,8 @@ export class BaseFabricValue {
   static TYPE_NAME = null;
 
   /**
-   * @type {Map<string, function(new:BaseFabricValue)>} The registered
-   * classes, by type name.
+   * @type {Map<string, ValueClass>} The registered classes, by type
+   * name.
    */
   static #classes = new Map();
 
@@ -147,7 +153,7 @@ export class BaseFabricValue {
    * Gets the class for the given type name.
    *
    * @param {string} typeName The type name.
-   * @returns {function(new:BaseFabricValue)} The class.
+   * @returns {ValueClass} The class.
    * @throws {FabrivalArgumentError} Thrown if there is no such type.
    */
   static classForTypeName(typeName) {

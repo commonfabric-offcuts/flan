@@ -3,6 +3,8 @@ import { BaseTokenizer } from '#p/BaseTokenizer';
 import { Token } from '#p/Token';
 
 
+/** @typedef {import('#p/CharStream').Mark} Mark */
+
 /**
  * Tokenizer for string literals. {@link #next} tokenizes the contents, with
  * the stream positioned just past the opening `"`: `chars` runs, `escape`
@@ -79,7 +81,7 @@ export class StringTokenizer extends BaseTokenizer {
    * Scans an escape sequence or a line continuation, with the stream at the
    * backslash. Every problem with an escape is located at the backslash.
    *
-   * @param {object} mark Mark at the backslash.
+   * @param {Mark} mark Mark at the backslash.
    * @returns {Token} The `escape` or `continuation` token.
    */
   #scanEscape(mark) {

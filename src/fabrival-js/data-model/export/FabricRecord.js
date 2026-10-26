@@ -14,7 +14,7 @@ export class FabricRecord extends BaseFabricValue {
   /** @type {Map<string, BaseFabricValue>} The properties. */
   #properties;
 
-  /** @type {Array<string>} The keys, sorted, frozen. */
+  /** @type {ReadonlyArray<string>} The keys, sorted, frozen. */
   #sortedKeys;
 
   /**
@@ -47,7 +47,7 @@ export class FabricRecord extends BaseFabricValue {
     return this.#properties.size;
   }
 
-  /** @returns {Array<string>} The keys in code point order; a frozen array. */
+  /** @returns {ReadonlyArray<string>} The keys in code point order, frozen. */
   get sortedKeys() {
     return this.#sortedKeys;
   }
@@ -91,7 +91,7 @@ export class FabricRecord extends BaseFabricValue {
     return true;
   }
 
-  /** @override */
+  /** @returns {FabricInteger} The model accessor `.size`: the size. */
   get _model_size() {
     return FabricInteger.from(this.#properties.size);
   }

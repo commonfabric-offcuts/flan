@@ -54,7 +54,7 @@ import { loadFiles } from './FileLoader.js';
  * @param {Array<string>} command The command line, including the extra
  *   arguments for this run.
  * @param {string} stdin What to feed on stdin.
- * @returns {Promise<{ code: number, stdout: string, stderr: string }>} The
+ * @returns {Promise<{ code: ?number, stdout: string, stderr: string }>} The
  *   outcome, with `stdout` stripped of one trailing newline (if any).
  */
 function runFvi(command, stdin) {

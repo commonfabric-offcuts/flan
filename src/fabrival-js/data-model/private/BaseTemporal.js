@@ -44,7 +44,7 @@ export class BaseTemporal extends BaseFabricValue {
     return this.value === other.value;
   }
 
-  /** @override */
+  /** @returns {FabricInteger} The model accessor `.value`: the count. */
   get _model_value() {
     return this.#value;
   }

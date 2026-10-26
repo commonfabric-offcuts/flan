@@ -18,7 +18,7 @@ export class Stringifier {
   /** @type {string} Format name: simple indented form. */
   static SIMPLE_INDENTED = 'simple-indented';
 
-  /** @type {Array<string>} All the format names. */
+  /** @type {ReadonlyArray<string>} All the format names. */
   static FORMATS =
     Object.freeze([Stringifier.COMPACT, Stringifier.SIMPLE_INDENTED]);
 

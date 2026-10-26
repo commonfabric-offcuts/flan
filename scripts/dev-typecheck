@@ -1,0 +1,142 @@
+#!/bin/bash
+#
+# Typechecks the JavaScript trees from their JSDoc, using the TypeScript
+# compiler, without any TypeScript in the source.
+#
+#     scripts/dev-typecheck [--rebuild] [--update-baseline]
+#
+# Copies `src/fabrival-js` and `src/tester` into `out/src-for-typecheck/`,
+# writes a `tsconfig.json` beside them (plus a declaration for the build-time
+# generated conformance module; the browser harness under `tester/browser/`
+# is left out, since it depends on packages installed only into the built
+# tester tree), runs `tsc` from `out/typecheck/` (installed on first use, or
+# with `--rebuild`), and filters the diagnostics through
+# `src/tester/typecheck/filter-diagnostics.js`, which suppresses the categories
+# whose only fix would be an inline annotation in the source and ratchets
+# their counts against `scripts/lib/typecheck-baseline.json`. See the policy
+# in that script's header and "Typechecking" in `docs/development/building.md`.
+#
+# `--update-baseline` records the current suppressed counts as the baseline.
+# Exits 0 if no diagnostic is kept and the ratchet holds.
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+checkDir="${outDir}/typecheck"
+copyDir="${outDir}/src-for-typecheck"
+baselineFile="${projectDir}/scripts/lib/typecheck-baseline.json"
+
+
+#
+# Argument parsing
+#
+
+doRebuild=0
+doUpdateBaseline=0
+
+for arg in "$@"; do
+    case "${arg}" in
+        --rebuild)         doRebuild=1 ;;
+        --update-baseline) doUpdateBaseline=1 ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+
+#
+# Compiler installation
+#
+
+packageJson=$'{
+  "name": "fabrival-typecheck",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}'
+
+function install-compiler {
+    if (( doRebuild )); then
+        rm -rf "${checkDir}"
+    fi
+
+    mkdir -p "${checkDir}" || return "$?"
+
+    if [[ ! -r ${checkDir}/package.json ]] \
+        || [[ "$(cat "${checkDir}/package.json")" != "${packageJson}" ]]; then
+        echo "${packageJson}" > "${checkDir}/package.json" || return "$?"
+    fi
+
+    npm-install-if-needed "${checkDir}"
+}
+
+
+#
+# Main script
+#
+
+install-compiler || exit "$?"
+
+# The source copy. `tsc` reads it in place; nothing in `src/` is touched.
+mkdir -p "${copyDir}" || exit "$?"
+for tree in fabrival-js tester; do
+    rsync -a --delete --exclude node_modules \
+        "${srcDir}/${tree}/" "${copyDir}/${tree}/" \
+    || exit "$?"
+done
+
+# The conformance module that `scripts/dev-build` generates for the tests.
+mkdir -p "${copyDir}/tester/conformance/generated" || exit "$?"
+cat > "${copyDir}/tester/conformance/generated/files.d.ts" << 'EOD'
+// Declaration for the module that `scripts/dev-build` generates; see
+// `src/tester/conformance/generate-files.js`.
+export const CONFORMANCE_FILES: Array<{ path: string, text: string }>;
+EOD
+
+cat > "${copyDir}/tsconfig.json" << EOD
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2023", "DOM"],
+    "types": ["node", "jest"],
+    "typeRoots": ["${checkDir}/node_modules/@types"],
+    "baseUrl": ".",
+    "paths": {
+      "${umbrellaName}/*": ["./fabrival-js/*/index.js"],
+      "${umbrellaName}/fvi/bin/fvi.js": ["./fabrival-js/fvi/bin/fvi.js"],
+      "fabrival-tester/*": ["./tester/*"]
+    },
+    "skipLibCheck": true
+  },
+  "include": ["./fabrival-js/**/*.js", "./tester/**/*.js"],
+  "exclude": ["./tester/browser/**"]
+}
+EOD
+
+filterOpts=()
+if (( doUpdateBaseline )); then
+    filterOpts+=(--update-baseline)
+fi
+
+# `tsc` exits nonzero whenever it reports anything; the filter decides.
+(cd "${copyDir}" && "${checkDir}/node_modules/.bin/tsc" -p tsconfig.json) \
+    2>&1 \
+| node "${srcDir}/tester/typecheck/filter-diagnostics.js" "${filterOpts[@]}" \
+    "${copyDir}" "${baselineFile}"

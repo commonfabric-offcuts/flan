@@ -47,12 +47,12 @@ export class FabricString extends BaseFabricValue {
     return this.#value === other.value;
   }
 
-  /** @override */
+  /** @returns {FabricInteger} The model accessor `.length`: the length. */
   get _model_length() {
     return FabricInteger.from(this.length);
   }
 
-  /** @override */
+  /** @returns {FabricInteger} The model accessor `.size`: the size. */
   get _model_size() {
     return FabricInteger.from(this.length);
   }

@@ -42,12 +42,12 @@ export class FabricInstance extends BaseFabricValue {
     return (this.tag === other.tag) && this.#payload.equals(other.payload);
   }
 
-  /** @override */
+  /** @returns {BaseFabricValue} The model accessor `.payload`: the payload. */
   get _model_payload() {
     return this.#payload;
   }
 
-  /** @override */
+  /** @returns {FabricString} The model accessor `.tag`: the tag. */
   get _model_tag() {
     return this.#tag;
   }

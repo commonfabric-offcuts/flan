@@ -81,7 +81,7 @@ export class Token {
   //
 
   /**
-   * @type {Array<string>} The token kinds: `punctuation` (one of
+   * @type {ReadonlyArray<string>} The token kinds: `punctuation` (one of
    * {@link Token.PUNCTUATION}), `number`, `string`, `word` (a run of letters,
    * digits, and `_`, starting with a letter, possibly with one `@` followed by
    * more word characters, as an instance tag has), `symbol` (`@` immediately
@@ -98,8 +98,8 @@ export class Token {
   ]);
 
   /**
-   * @type {Array<string>} The punctuation tokens, longest first so that a
-   * tokenizer trying them in order gets the longest match.
+   * @type {ReadonlyArray<string>} The punctuation tokens, longest first so
+   * that a tokenizer trying them in order gets the longest match.
    */
   static PUNCTUATION = Object.freeze([
     '(:', ':)', '(#', '#)', '(=', '=)',

@@ -69,7 +69,13 @@ export class FabricBytes extends BaseFabricValue {
       throw FabrivalArgumentError.mustBe('target', 'Uint8Array');
     }
 
-    for (const [name, n] of [['targetOffset', targetOffset], ['sliceStart', sliceStart], ['sliceEnd', sliceEnd]]) {
+    /** @type {Array<[string, number]>} */
+    const counts = [
+      ['targetOffset', targetOffset], ['sliceStart', sliceStart],
+      ['sliceEnd', sliceEnd]
+    ];
+
+    for (const [name, n] of counts) {
       if (!Number.isInteger(n) || (n < 0)) {
         throw FabrivalArgumentError.mustBeNonNegativeInteger(name, n);
       }
@@ -108,12 +114,12 @@ export class FabricBytes extends BaseFabricValue {
     return true;
   }
 
-  /** @override */
+  /** @returns {FabricInteger} The model accessor `.length`: the length. */
   get _model_length() {
     return FabricInteger.from(this.#bytes.length);
   }
 
-  /** @override */
+  /** @returns {FabricInteger} The model accessor `.size`: the size. */
   get _model_size() {
     return FabricInteger.from(this.#bytes.length);
   }

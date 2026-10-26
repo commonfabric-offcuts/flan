@@ -62,6 +62,7 @@ function write(fd, text) {
  * Reports a usage error and exits with status 2.
  *
  * @param {string} message The message.
+ * @returns {never} Never returns; the process exits.
  */
 function usageError(message) {
   write(2, `fvi: ${message}\nTry \`fvi --help\`.\n`);
@@ -69,14 +70,43 @@ function usageError(message) {
 }
 
 /**
+ * @typedef {object} Options The parsed command line, with defaults applied.
+ * @property {string} format The output format name.
+ * @property {string} read The read mode.
+ * @property {Array<string>} readFrom The `--read-from` paths, in order.
+ * @property {?Array<string>} values The `--value` texts, in order, or `null`
+ *   if none was given.
+ * @property {string} expression The expression text.
+ */
+
+/**
+ * @typedef {object} GivenOptions The command line as given, before defaults.
+ * @property {string} format The output format name.
+ * @property {?string} read The read mode, or `null` if not given.
+ * @property {Array<string>} readFrom The `--read-from` paths, in order.
+ * @property {?Array<string>} values The `--value` texts, in order, or `null`
+ *   if none was given.
+ * @property {?string} expression The expression text, or `null` if not given.
+ */
+
+/**
+ * @typedef {object} Source One input to process.
+ * @property {string} name How the source is named in error messages.
+ * @property {string} [text] The text, for a `--value` source.
+ * @property {string} [path] The path to read, for a file or stdin source.
+ * @property {boolean} oneValue Whether the source must hold exactly one
+ *   value.
+ */
+
+/**
  * Parses the command line.
  *
  * @param {Array<string>} args The arguments, without the executable and
  *   script.
- * @returns {object} The parsed options: `format`, `read`, `readFrom`
- *   (array), `values` (array or `null`), and `expression` (text).
+ * @returns {Options} The parsed options.
  */
 function parseArgs(args) {
+  /** @type {GivenOptions} */
   const options = {
     format:     Stringifier.SIMPLE_INDENTED,
     read:       null,
@@ -107,7 +137,7 @@ function parseArgs(args) {
 
     switch (name) {
       case 'format': {
-        if (!Stringifier.FORMATS.includes(value)) {
+        if ((value === undefined) || !Stringifier.FORMATS.includes(value)) {
           usageError(`Unknown format: ${value}`);
         }
         options.format = value;
@@ -152,10 +182,33 @@ function parseArgs(args) {
     usageError('`--read-from` can only be repeated with `--read=value-stream`.');
   }
 
-  options.read       ??= 'value-stream';
-  options.expression ??= 'value';
+  return {
+    format:     options.format,
+    read:       options.read ?? 'value-stream',
+    readFrom:   options.readFrom,
+    values:     options.values,
+    expression: options.expression ?? 'value'
+  };
+}
 
-  return options;
+/**
+ * Gets the text of a source: as given for a `--value` source, or read from the
+ * file or stdin otherwise. A read failure is reported and exits with status 1.
+ *
+ * @param {Source} source The source.
+ * @returns {string} The text.
+ */
+function textOf(source) {
+  if (source.text !== undefined) {
+    return source.text;
+  }
+
+  try {
+    return readInput(source.path ?? '-');
+  } catch (e) {
+    write(2, `fvi: ${source.name}: ${e.message}\n`);
+    return exit(1);
+  }
 }
 
 /**
@@ -213,9 +266,9 @@ function main() {
     throw e;
   }
 
-  // Sources to process: each is `{ name, text, oneValue }`. Each `--value` is
-  // exactly one value; each file is a series, or exactly one value in
-  // `--read=one-value` mode.
+  // Sources to process. Each `--value` is exactly one value; each file is a
+  // series, or exactly one value in `--read=one-value` mode.
+  /** @type {Array<Source>} */
   const sources = [];
 
   if (options.values !== null) {
@@ -230,16 +283,7 @@ function main() {
   }
 
   for (const source of sources) {
-    let text = source.text;
-
-    if (text === undefined) {
-      try {
-        text = readInput(source.path);
-      } catch (e) {
-        write(2, `fvi: ${source.name}: ${e.message}\n`);
-        exit(1);
-      }
-    }
+    const text = textOf(source);
 
     try {
       const values = source.oneValue

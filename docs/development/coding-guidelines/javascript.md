@@ -96,6 +96,19 @@ Two conventional comments:
 * `// @emptyBlock` as the sole line of an intentionally empty block, when there
   is nothing more specific to say.
 
+### JSDoc types are checked
+
+`scripts/dev-typecheck` runs the TypeScript compiler over the JavaScript, with
+the JSDoc as the types. So a JSDoc type is a claim the compiler verifies: a
+wrong `@param` type, a missing `@returns`, or a member used that the declared
+type lacks is reported. Type syntax inside the braces is TypeScript's:
+`typeof X` for a class as a value, `ReadonlyArray<T>` for a frozen array,
+`?T` for nullable, `import('#p/X').T` for a type from another module, and
+`@typedef` for a named shape. Closure's `function(new:X)` is not used. The
+source never carries inline type assertions or `@ts-` comments; the
+diagnostics whose only fix would be one of those are suppressed by policy in
+`src/tester/typecheck/filter-diagnostics.js`.
+
 ## Canonical order of items in a class declaration
 
 Other than direct fields, each section of a class is sorted alphabetically,

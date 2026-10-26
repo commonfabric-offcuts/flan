@@ -5,6 +5,8 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 import { ValueTokenizer } from '#p/ValueTokenizer';
 
 
+/** @typedef {import('#p/CharStream').Mark} Mark */
+
 /**
  * Base class for the parsers: recursive descent over tokens. An instance owns
  * a {@link CharStream} over the text and a {@link ValueTokenizer} on it, which
@@ -116,7 +118,7 @@ export class BaseParser {
    * source text of what gets parsed next (`mark.textSince()`), or to be
    * released unused (`mark.release()`).
    *
-   * @returns {object} The mark (a `CharStream.Mark`).
+   * @returns {Mark} The mark.
    */
   _prot_mark() {
     return this.#stream.mark();

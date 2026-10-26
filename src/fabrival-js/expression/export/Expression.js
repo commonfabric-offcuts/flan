@@ -3,6 +3,13 @@ import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { BaseParser } from '@this/parser';
 import { IdentifierUtil } from '@this/util';
 
+/**
+ * @typedef {{ text: string, key: BaseFabricValue, name?: undefined }
+ *   | { text: string, name: string, key?: undefined }} Step One step of an
+ *   expression: its source text, plus either a `key` (bracket form) or a
+ *   `name` (getter form).
+ */
+
 
 /**
  * A parsed accessor expression, per the manual's accessors page: the base
@@ -11,9 +18,9 @@ import { IdentifierUtil } from '@this/util';
  */
 export class Expression {
   /**
-   * @type {Array<{ text: string, key?: BaseFabricValue, name?: string }>} The
-   * steps, each with its source text, and either a `key` (bracket form, a
-   * string or integer value) or a `name` (getter form).
+   * @type {ReadonlyArray<Step>} The steps, each with its source text, and
+   * either a `key` (bracket form, a string or integer value) or a `name`
+   * (getter form).
    */
   #steps;
 

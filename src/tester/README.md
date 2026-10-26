@@ -34,6 +34,10 @@ there, and `scripts/dev-test` drives it.
   by its entry point; an entry point re-exports only its own `export/` files
   or other entry points; each `package.json` declares exactly the `@this/*`
   packages its runtime files import. `scripts/dev-lint` runs it.
+* `typecheck/filter-diagnostics.js`: filters the TypeScript compiler's output
+  for `scripts/dev-typecheck`, suppressing (and ratcheting the count of) the
+  diagnostic categories whose only fix would be an inline annotation; its
+  header states the policy.
 * `test/`: this tooling's own unit tests (for `ConformanceUtil`), run the same
   way as a product tree's.
 

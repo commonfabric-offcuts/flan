@@ -10,7 +10,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
  * but not `size`, and indexing one is an error.
  */
 export class FabricArray extends BaseFabricValue {
-  /** @type {Array<BaseFabricValue|Hole>} The elements, frozen. */
+  /** @type {ReadonlyArray<BaseFabricValue|Hole>} The elements, frozen. */
   #elements;
 
   /**
@@ -34,7 +34,7 @@ export class FabricArray extends BaseFabricValue {
     this.#elements = copy;
   }
 
-  /** @returns {Array<BaseFabricValue|Hole>} The elements, as a frozen array. */
+  /** @returns {ReadonlyArray<BaseFabricValue|Hole>} The elements, frozen. */
   get elements() {
     return this.#elements;
   }
@@ -62,7 +62,7 @@ export class FabricArray extends BaseFabricValue {
       const ea = a[i];
       const eb = b[i];
 
-      if ((ea === Hole.INSTANCE) || (eb === Hole.INSTANCE)) {
+      if ((ea instanceof Hole) || (eb instanceof Hole)) {
         if (ea !== eb) {
           return false;
         }
@@ -74,12 +74,12 @@ export class FabricArray extends BaseFabricValue {
     return true;
   }
 
-  /** @override */
+  /** @returns {FabricInteger} The model accessor `.length`: the length. */
   get _model_length() {
     return FabricInteger.from(this.length);
   }
 
-  /** @override */
+  /** @returns {FabricInteger} The model accessor `.size`: the size. */
   get _model_size() {
     return FabricInteger.from(this.size);
   }
@@ -96,7 +96,7 @@ export class FabricArray extends BaseFabricValue {
     const index  = this._prot_indexFromKey(key, this.#elements.length);
     const result = this.#elements[index];
 
-    if (result === Hole.INSTANCE) {
+    if (result instanceof Hole) {
       throw FabrivalRuntimeError.indexIsHole(index);
     }
 

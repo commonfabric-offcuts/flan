@@ -56,7 +56,7 @@ export class CharStream {
    */
   #afterHighSurrogate = false;
 
-  /** @type {Set<CharStream.Mark>} The live marks. */
+  /** @type {Set<Mark>} The live marks. */
   #marks = new Set();
 
   /**
@@ -151,7 +151,7 @@ export class CharStream {
    * Takes a mark at the current position. The mark is live until one of its
    * methods (`reset()`, `textSince()`, or `release()`) uses it.
    *
-   * @returns {CharStream.Mark} The mark.
+   * @returns {Mark} The mark.
    */
   mark() {
     const mark = new CharStream.Mark(
@@ -229,7 +229,7 @@ export class CharStream {
    * Retires a mark: checks that it is live and removes it from the live set.
    * Called only by instances of `Mark`.
    *
-   * @param {CharStream.Mark} mark The mark.
+   * @param {Mark} mark The mark.
    * @throws {FabrivalArgumentError} Thrown if the mark is not live.
    */
   #retire(mark) {
@@ -419,3 +419,8 @@ export class CharStream {
     Object.freeze(this);
   }
 }
+
+/**
+ * @typedef {InstanceType<typeof CharStream.Mark>} Mark A mark on a
+ * `CharStream`, as {@link CharStream#mark} makes it.
+ */

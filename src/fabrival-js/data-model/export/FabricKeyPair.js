@@ -66,17 +66,20 @@ export class FabricKeyPair extends BaseFabricValue {
       && this.#privateKey.equals(other.privateKey);
   }
 
-  /** @override */
+  /** @returns {FabricString} The model accessor `.algorithm`: the algorithm. */
   get _model_algorithm() {
     return this.#algorithm;
   }
 
-  /** @override */
+  /**
+   * @returns {FabricBytes} The model accessor `.privateKey`: the private
+   * key.
+   */
   get _model_privateKey() {
     return this.#privateKey;
   }
 
-  /** @override */
+  /** @returns {FabricBytes} The model accessor `.publicKey`: the public key. */
   get _model_publicKey() {
     return this.#publicKey;
   }

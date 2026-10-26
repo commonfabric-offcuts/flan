@@ -3,6 +3,8 @@ import { CharStream } from '#p/CharStream';
 import { Token } from '#p/Token';
 
 
+/** @typedef {import('#p/CharStream').Mark} Mark */
+
 /**
  * Base class for the tokenizers. Each tokenizer attaches to a shared
  * {@link CharStream} and produces {@link Token}s from the stream's current
@@ -96,7 +98,7 @@ export class BaseTokenizer {
    * (not at the end, and past any whitespace and comments).
    *
    * @abstract
-   * @param {object} mark_unused Mark at the token's first character.
+   * @param {Mark} mark_unused Mark at the token's first character.
    * @returns {Token} The token.
    */
   _impl_next(mark_unused) {
@@ -106,7 +108,7 @@ export class BaseTokenizer {
   /**
    * Scans a punctuation token at the current position, if there is one.
    *
-   * @param {object} mark Mark at the token's first character; used (and so
+   * @param {Mark} mark Mark at the token's first character; used (and so
    *   released) only if a punctuation token is made.
    * @returns {?Token} The token, or `null` if no punctuation is at the
    *   position.
@@ -152,7 +154,7 @@ export class BaseTokenizer {
    * current position.
    *
    * @param {string} kind The kind.
-   * @param {object} mark Mark at the token's first character.
+   * @param {Mark} mark Mark at the token's first character.
    * @param {*} value The decoded value, or `null`.
    * @returns {Token} The token.
    */
@@ -165,7 +167,7 @@ export class BaseTokenizer {
    * fallback tokenizer if there is one, and otherwise throws for an
    * unexpected character.
    *
-   * @param {object} mark Mark at the text's first character.
+   * @param {Mark} mark Mark at the text's first character.
    * @returns {Token} The fallback's token.
    * @throws {FabrivalSyntaxError} Thrown if there is no fallback.
    */

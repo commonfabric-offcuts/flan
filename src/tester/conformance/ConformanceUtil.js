@@ -205,7 +205,8 @@ export class ConformanceUtil {
 
     for (const { line, text } of paragraphs) {
       const lines = text.split('\n');
-      const match = ConformanceUtil.#REJECT_ERROR_LINE_REGEX.exec(lines.at(-1));
+      const last  = lines[lines.length - 1];
+      const match = ConformanceUtil.#REJECT_ERROR_LINE_REGEX.exec(last);
 
       if (match) {
         if (lines.length === 1) {

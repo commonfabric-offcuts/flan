@@ -277,6 +277,14 @@ const disallowedSyntaxLibrary = {
 // * The Closure type system:
 //   <https://github.com/google/closure-compiler/wiki/Types-in-the-Closure-Type-System>
 const jsdocRules = {
+  // TypeScript's built-in utility and library types that the JSDoc uses; the
+  // plugin does not know them on its own.
+  'jsdoc/no-undefined-types': [
+    'warn',
+    {
+      definedTypes: ['ReadonlyArray', 'InstanceType', 'Iterator']
+    }
+  ],
   'jsdoc/no-multi-asterisks': [
     'error',
     {
@@ -348,7 +356,10 @@ export default [
     },
     settings: {
       jsdoc: {
-        mode: 'jsdoc'
+        // Type syntax inside braces is TypeScript's (`typeof X`,
+        // `ReadonlyArray<T>`, `import('...').T`), which is what
+        // `scripts/dev-typecheck` checks against.
+        mode: 'typescript'
       }
     }
   },

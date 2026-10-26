@@ -584,8 +584,8 @@ export class ValueParser extends BaseParser {
   //
 
   /**
-   * @type {Array<string>} The type names accepted in the primitive form: every
-   * type other than `array`, `record`, and `instance`.
+   * @type {ReadonlyArray<string>} The type names accepted in the primitive
+   * form: every type other than `array`, `record`, and `instance`.
    */
   static #PRIMITIVE_TYPE_NAMES = Object.freeze([
     'boolean', 'bytes', 'durationDay', 'durationNsec', 'epochDay', 'epochNsec', 'float', 'hash', 'integer',
@@ -593,8 +593,8 @@ export class ValueParser extends BaseParser {
   ]);
 
   /**
-   * @type {Map<string, function(new:BaseFabricValue)>} The temporal classes,
-   * by type name.
+   * @type {Map<string, new (count: FabricInteger) => BaseFabricValue>} The
+   * temporal classes, by type name.
    */
   static #TEMPORAL_CLASSES = new Map([
     ['epochNsec', FabricEpochNsec], ['epochDay', FabricEpochDay],

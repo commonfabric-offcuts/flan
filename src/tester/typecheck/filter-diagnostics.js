@@ -1,0 +1,253 @@
+// Filters the TypeScript compiler's diagnostics for `scripts/dev-typecheck`,
+// which typechecks the JS packages from their JSDoc. Usage:
+//
+//     node filter-diagnostics.js [--update-baseline] <src-dir> \
+//         <baseline-file> < <tsc-output>
+//
+// `<src-dir>` is the directory the compiler ran over (a copy of `src/`), used
+// to find the value classes; `<baseline-file>` is the ratchet (see below). The
+// compiler's output is read from stdin.
+//
+// Policy. A diagnostic is kept, and fails the check, unless its only possible
+// fix would be an inline type annotation in the source (a cast comment or a
+// `@ts-expect-error`), which the project does not want. Each suppressed
+// category:
+//
+// * `dispatch`: TS2339/TS2551 "Property 'X' does not exist on type 'T'" where
+//   `X` is a member (getter, method, field, or static) of some value class in
+//   `fabrival-js/data-model/export/`, or where `T` is a union or object type
+//   that has an `X` property on some member. This is the `typeName`-dispatch
+//   pattern: the code has checked the type by name and then uses the
+//   subclass's members, which the compiler cannot follow; its only fix would
+//   be a cast. A property that exists on no value class is a misnamed
+//   property and is kept. Also TS2345 where an argument of a `BaseFabricValue`
+//   type is passed where a specific value class is expected, for the same
+//   reason.
+// * `tests-misuse`: TS2345, TS2554, and TS2556 in test files, which pass wrong
+//   argument types or counts on purpose to assert that the library rejects
+//   them (or spread `test.each` rows); its only fix would be
+//   `@ts-expect-error` on each such line.
+// * `nullability`: TS18046, TS18048, TS2531, TS2532, and TS2488, where a value
+//   is possibly `undefined` or `null` by the compiler's reckoning (a `catch`
+//   binding, `codePointAt()`, a regex `exec()` that always matches) but not by
+//   the code's logic; its only fix would be a redundant guard or a cast.
+//
+// Ratchet. The baseline file records the count of suppressed diagnostics per
+// category. A category whose count exceeds its baseline fails the check, so
+// that a new instance of a suppressed category cannot slip in unnoticed; a
+// deliberate increase is recorded with `--update-baseline`. Kept diagnostics
+// always fail.
+//
+// Exits 0 if nothing is kept and the ratchet holds, 1 otherwise, 2 on usage
+// problems.
+
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { argv, exit, stdin } from 'node:process';
+
+/**
+ * @type {RegExp} Matcher for one diagnostic line: file, line, column, code,
+ * message.
+ */
+const DIAGNOSTIC_REGEX =
+  /^([^(\n]+)\((\d+),(\d+)\): error (TS\d+): (.*)$/;
+
+/** @type {RegExp} Matcher for a property-not-found message: name, type. */
+const PROPERTY_REGEX =
+  /^Property '([^']+)' does not exist on type '(.*)'\.( Did you mean .*)?$/;
+
+/** @type {RegExp} Matcher for an argument-type message: actual, expected. */
+const ARGUMENT_REGEX =
+  /^Argument of type '(.*)' is not assignable to parameter of type '([A-Za-z]+)'\.$/;
+
+/** @type {Set<string>} Codes suppressed in test files only. */
+const TEST_MISUSE_CODES = new Set(['TS2345', 'TS2554', 'TS2556']);
+
+/** @type {Set<string>} Codes suppressed everywhere. */
+const NULLABILITY_CODES =
+  new Set(['TS18046', 'TS18048', 'TS2531', 'TS2532', 'TS2488']);
+
+/**
+ * Scans the value classes for their member names and class names.
+ *
+ * @param {string} srcDir The source directory.
+ * @returns {{ members: Set<string>, classes: Set<string> }} The names.
+ */
+function scanValueClasses(srcDir) {
+  const dir     = join(srcDir, 'fabrival-js', 'data-model', 'export');
+  const members = new Set();
+  const classes = new Set();
+
+  for (const name of readdirSync(dir)) {
+    if (!name.endsWith('.js')) {
+      continue;
+    }
+
+    const text = readFileSync(join(dir, name), 'utf-8');
+
+    for (const match of text.matchAll(/^export class (\w+)/gm)) {
+      classes.add(match[1]);
+    }
+
+    // Getters, methods (generators included), and fields, instance or
+    // static, public or private.
+    const memberRegex =
+      /^  (?:static )?(?:get |set |\*)?(#?[A-Za-z_]\w*)(?:\(|\s*=|;)/gm;
+
+    for (const match of text.matchAll(memberRegex)) {
+      members.add(match[1]);
+    }
+  }
+
+  return { members, classes };
+}
+
+/**
+ * Classifies one diagnostic.
+ *
+ * @param {{ file: string, code: string, message: string }} d The parsed
+ *   diagnostic.
+ * @param {{ members: Set<string>, classes: Set<string> }} valueClasses The
+ *   value classes' names.
+ * @returns {?string} The suppression category, or `null` if the diagnostic is
+ *   kept.
+ */
+function categoryOf(d, valueClasses) {
+  const inTest = /\/test\/[^/]+\.test\.[cm]?js$/.test(d.file);
+
+  if (NULLABILITY_CODES.has(d.code)) {
+    return 'nullability';
+  }
+
+  if ((d.code === 'TS2339') || (d.code === 'TS2551')) {
+    const match = PROPERTY_REGEX.exec(d.message);
+
+    if (match) {
+      const [, name, type] = match;
+      const onUnionMember  = new RegExp(`\\b${name}\\??:`).test(type);
+
+      if (valueClasses.members.has(name) || onUnionMember) {
+        return 'dispatch';
+      }
+    }
+  }
+
+  if (d.code === 'TS2345') {
+    const match = ARGUMENT_REGEX.exec(d.message);
+
+    if (match
+        && /\bBaseFabricValue\b/.test(match[1])
+        && valueClasses.classes.has(match[2])) {
+      return 'dispatch';
+    }
+  }
+
+  if (inTest && TEST_MISUSE_CODES.has(d.code)) {
+    return 'tests-misuse';
+  }
+
+  return null;
+}
+
+/**
+ * Reads all of stdin.
+ *
+ * @returns {Promise<string>} The text.
+ */
+async function readStdin() {
+  const chunks = [];
+
+  for await (const chunk of stdin) {
+    chunks.push(chunk);
+  }
+
+  return Buffer.concat(chunks).toString('utf-8');
+}
+
+/**
+ * Main entry point.
+ *
+ * @returns {Promise<number>} The exit code.
+ */
+async function main() {
+  const args           = argv.slice(2);
+  const updateBaseline = (args[0] === '--update-baseline');
+
+  if (updateBaseline) {
+    args.shift();
+  }
+
+  const [srcDir, baselineFile] = args;
+
+  if (!srcDir || !baselineFile) {
+    console.error('Usage: node filter-diagnostics.js [--update-baseline] <src-dir> <baseline-file>');
+    return 2;
+  }
+
+  const valueClasses = scanValueClasses(srcDir);
+  const input        = await readStdin();
+  const kept         = [];
+  const suppressed   = { 'dispatch': 0, 'tests-misuse': 0, 'nullability': 0 };
+
+  for (const line of input.split('\n')) {
+    const match = DIAGNOSTIC_REGEX.exec(line);
+
+    if (!match) {
+      continue;
+    }
+
+    const [, file, , , code, message] = match;
+    const d        = { file, code, message };
+    const category = categoryOf(d, valueClasses);
+
+    if (category === null) {
+      kept.push(line);
+    } else {
+      suppressed[category]++;
+    }
+  }
+
+  let baseline = {};
+
+  try {
+    baseline = JSON.parse(readFileSync(baselineFile, 'utf-8'));
+  } catch {
+    if (!updateBaseline) {
+      console.error(`Cannot read baseline: ${baselineFile}`);
+      return 2;
+    }
+  }
+
+  if (updateBaseline) {
+    writeFileSync(baselineFile, `${JSON.stringify(suppressed, null, 2)}\n`);
+    baseline = suppressed;
+  }
+
+  const overBaseline = Object.entries(suppressed)
+    .filter(([category, count]) => count > (baseline[category] ?? 0));
+
+  for (const line of kept) {
+    console.log(line);
+  }
+
+  const total   = Object.values(suppressed).reduce((a, b) => a + b, 0);
+  const detail  = Object.entries(suppressed).map(([c, n]) => `${c} ${n}`).join(', ');
+  let ratchet;
+
+  if (overBaseline.length !== 0) {
+    const over = overBaseline.map(([c, n]) => `${c} ${n} > ${baseline[c] ?? 0}`);
+    ratchet = `over baseline: ${over.join(', ')}`;
+  } else {
+    ratchet = updateBaseline ? 'baseline updated' : 'baseline OK';
+  }
+
+  console.log(`Typecheck: ${kept.length} kept, ${total} suppressed (${detail}); ${ratchet}.`);
+
+  if (overBaseline.length !== 0) {
+    console.log('A deliberate increase is recorded with `scripts/dev-typecheck --update-baseline`.');
+  }
+
+  return ((kept.length === 0) && (overBaseline.length === 0)) ? 0 : 1;
+}
+
+exit(await main());

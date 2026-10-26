@@ -6,6 +6,8 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 import { IdentifierUtil } from '@this/util';
 
 
+/** @typedef {import('#p/CharStream').Mark} Mark */
+
 /**
  * Tokenizer for ordinary value and expression syntax: punctuation (including
  * the two-character delimiters), numbers, strings (whose contents a composed
@@ -102,7 +104,7 @@ export class ValueTokenizer extends BaseTokenizer {
    * Scans a symbol, with the stream at `@`. The name must immediately follow:
    * an identifier, or a string literal.
    *
-   * @param {object} mark Mark at the `@`.
+   * @param {Mark} mark Mark at the `@`.
    * @returns {object} The symbol token.
    */
   #scanSymbol(mark) {

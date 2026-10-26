@@ -156,8 +156,8 @@ export class FabrivalArgumentError extends FabrivalError {
    * An argument which is of none of the types it may be.
    *
    * @param {string} argumentName The argument.
-   * @param {Array<string>} typeNames The allowed types, as JS or library type
-   *   names.
+   * @param {ReadonlyArray<string>} typeNames The allowed types, as JS or
+   *   library type names.
    * @returns {FabrivalArgumentError} The error.
    */
   static mustBeOneOf(argumentName, typeNames) {
@@ -263,7 +263,7 @@ export class FabrivalArgumentError extends FabrivalError {
     return new FabrivalArgumentError(`No such type: \`${FabrivalArgumentError.#describe(typeName)}\`.`);
   }
 
-  /** @type {Array<string>} Words for small counts, indexed by count. */
+  /** @type {ReadonlyArray<string>} Words for small counts, indexed by count. */
   static #COUNT_WORDS = Object.freeze(['zero', 'one', 'two', 'three', 'four']);
 
   /**

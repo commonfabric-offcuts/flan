@@ -1,5 +1,11 @@
 import { FabrivalArgumentError } from '@this/error';
 
+/**
+ * @typedef {{ kind: 'badLength' } | { kind: 'badCharacter', char: string }
+ *   | { kind: 'nonCanonical' }} Base64UrlProblem What is wrong with a string
+ *   that is not valid canonical unpadded base64url.
+ */
+
 
 /**
  * Encoding and decoding of base64url (RFC 4648 section 5) without padding,
@@ -62,12 +68,11 @@ export class Base64Url {
    * terms (as the parser does) uses this directly.
    *
    * @param {string} text The text to check.
-   * @returns {?{ kind: string, char: (string|undefined) }} `null` if `text` is
-   *   valid;
-   *   otherwise the problem: `kind` is `badLength` (the length is 1 more than
-   *   a multiple of 4), `badCharacter` (with `char`, the first character
-   *   outside the alphabet), or `nonCanonical` (the final character carries
-   *   non-zero leftover bits).
+   * @returns {?Base64UrlProblem} `null` if `text` is valid; otherwise the
+   *   problem: `kind` is `badLength` (the length is 1 more than a multiple of
+   *   4), `badCharacter` (with `char`, the first character outside the
+   *   alphabet), or `nonCanonical` (the final character carries non-zero
+   *   leftover bits).
    */
   static problemOf(text) {
     const length = text.length;

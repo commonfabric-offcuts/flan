@@ -49,12 +49,12 @@ export class FabricHash extends BaseFabricValue {
     return (this.tag === other.tag) && this.#bytes.equals(other.bytes);
   }
 
-  /** @override */
+  /** @returns {FabricBytes} The model accessor `.bytes`: the bytes. */
   get _model_bytes() {
     return this.#bytes;
   }
 
-  /** @override */
+  /** @returns {FabricString} The model accessor `.tag`: the tag. */
   get _model_tag() {
     return this.#tag;
   }
