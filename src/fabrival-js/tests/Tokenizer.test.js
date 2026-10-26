@@ -1,7 +1,7 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '#x/error';
 import { Expression } from '#x/expression';
 import { Stringifier } from '#x/output';
-import { Base64UrlTokenizer, CharStream, HexTokenizer, Token, ValueParser, ValueTokenizer } from '#x/parser';
+import { Base64UrlTokenizer, CharStream, HexTokenizer, WhitespaceTokenizer, Token, ValueParser, ValueTokenizer } from '#x/parser';
 
 
 const tokensOf = (text) => {
@@ -83,22 +83,22 @@ describe('CharStream', () => {
     expect(stream.peek()).toBe('c');
     expect(new CharStream(chunkySource('xyz')).peek(2)).toBe('z');
   });
-
-  test('knows nothing of the grammar', () => {
-    expect('skipSpace' in new CharStream('x')).toBe(false);
-  });
 });
 
-describe('BaseTokenizer.skipSpace()', () => {
+describe('WhitespaceTokenizer', () => {
   test('skips whitespace and comments, and reports an unterminated block comment at its start', () => {
     const stream = new CharStream('  // line\n /* block */ x');
-    new ValueTokenizer(stream).skipSpace();
+    new WhitespaceTokenizer(stream).skip();
     expect(stream.peek()).toBe('x');
     expect(stream.location).toStrictEqual({ path: null, line: 2, column: 14 });
 
     const bad = new CharStream('1 /* never');
     bad.advance(2);
-    expect(() => new ValueTokenizer(bad).skipSpace()).toThrow('1:3: Unterminated block comment.');
+    expect(() => new WhitespaceTokenizer(bad).skip()).toThrow('1:3: Unterminated block comment.');
+  });
+
+  test('requires a stream', () => {
+    expect(() => new WhitespaceTokenizer('x')).toThrow(FabrivalArgumentError);
   });
 });
 
@@ -212,7 +212,7 @@ describe('the special-context tokenizers', () => {
     const hex    = new HexTokenizer(stream, value);
 
     expect(value.next().isPunctuation('(:')).toBe(true);
-    value.skipSpace();
+    new WhitespaceTokenizer(stream).skip();
     expect(stream.startsWith('0x')).toBe(true); // The parser's two-character decision.
     expect(hex.next().kind).toBe('hexMarker');
     expect(hex.next().value).toBe('01');

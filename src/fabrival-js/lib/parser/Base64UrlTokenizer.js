@@ -1,4 +1,6 @@
 import { BaseTokenizer } from '#x/parser/BaseTokenizer';
+import { CharStream } from '#x/parser/CharStream';
+import { WhitespaceTokenizer } from '#x/parser/WhitespaceTokenizer';
 
 
 /**
@@ -9,6 +11,29 @@ import { BaseTokenizer } from '#x/parser/BaseTokenizer';
  * wrong token). The parser validates the run.
  */
 export class Base64UrlTokenizer extends BaseTokenizer {
+  /**
+   * @type {WhitespaceTokenizer} Skipper for the whitespace and comments allowed
+   * before a token.
+   */
+  #whitespace;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {CharStream} stream The stream to tokenize.
+   * @param {?BaseTokenizer} [fallback] Tokenizer for text this one does not
+   *   recognize; see {@link BaseTokenizer}.
+   */
+  constructor(stream, fallback = null) {
+    super(stream, fallback);
+    this.#whitespace = new WhitespaceTokenizer(stream);
+  }
+
+  /** @override */
+  _impl_skipLeading() {
+    this.#whitespace.skip();
+  }
+
   // @defaultConstructor
 
   /** @override */

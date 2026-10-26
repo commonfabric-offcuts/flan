@@ -41,8 +41,9 @@ It is also built to be run in a browser environment.
   * `parser/`: `CharStream` (a bounded-lookahead character stream with marks),
     the tokenizers over it (`ValueTokenizer` for ordinary syntax,
     `HexTokenizer` for bytes content, `Base64UrlTokenizer` for a hash
-    payload, on `BaseTokenizer`), `Token`, `BaseParser` (recursive descent
-    over tokens), and `ValueParser`.
+    payload, on `BaseTokenizer`; `WhitespaceTokenizer` for whitespace and
+    comments, which the others compose), `Token`, `BaseParser` (recursive
+    descent over tokens), and `ValueParser`.
   * `output/`: `Stringifier`, which produces the output forms.
   * `expression/`: `Expression`, accessor expression parsing and evaluation.
 

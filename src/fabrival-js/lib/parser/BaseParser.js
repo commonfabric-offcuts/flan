@@ -1,6 +1,7 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '#x/error';
 import { CharStream } from '#x/parser/CharStream';
 import { Token } from '#x/parser/Token';
+import { WhitespaceTokenizer } from '#x/parser/WhitespaceTokenizer';
 import { ValueTokenizer } from '#x/parser/ValueTokenizer';
 
 
@@ -27,6 +28,9 @@ export class BaseParser {
   /** @type {ValueTokenizer} The tokenizer for ordinary syntax. */
   #tokenizer;
 
+  /** @type {WhitespaceTokenizer} Skipper for whitespace and comments. */
+  #whitespace;
+
   /**
    * Constructs an instance.
    *
@@ -39,6 +43,7 @@ export class BaseParser {
   constructor(source, path = null) {
     this.#stream    = new CharStream(source, path);
     this.#tokenizer = new ValueTokenizer(this.#stream);
+    this.#whitespace = new WhitespaceTokenizer(this.#stream);
   }
 
   /** @returns {CharStream} The stream. */
@@ -49,6 +54,15 @@ export class BaseParser {
   /** @returns {ValueTokenizer} The tokenizer for ordinary syntax. */
   get _prot_tokenizer() {
     return this.#tokenizer;
+  }
+
+  /**
+   * Skips whitespace and comments at the stream's current position, for a
+   * decision the parser makes at the character level (such as whether `0x`
+   * follows `(:`).
+   */
+  _prot_skipWhitespace() {
+    this.#whitespace.skip();
   }
 
   /**

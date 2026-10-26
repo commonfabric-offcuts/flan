@@ -196,7 +196,7 @@ export class ValueParser extends BaseParser {
   #parseColonFormRest() {
     const stream = this._prot_stream;
 
-    this._prot_tokenizer.skipSpace();
+    this._prot_skipWhitespace();
 
     if (stream.startsWith('0x') || stream.startsWith('0X')) {
       this.#hexTokenizer.next(); // The marker.
@@ -250,7 +250,7 @@ export class ValueParser extends BaseParser {
     const tag    = this.#parseTag(false);
 
     this._prot_expectPunctuation(':');
-    this._prot_tokenizer.skipSpace();
+    this._prot_skipWhitespace();
 
     let bytes;
 
@@ -350,7 +350,7 @@ export class ValueParser extends BaseParser {
     }
 
     this._prot_expectPunctuation(':');
-    this._prot_tokenizer.skipSpace();
+    this._prot_skipWhitespace();
 
     const location = this._prot_location();
     const payload  = this.parseValue();

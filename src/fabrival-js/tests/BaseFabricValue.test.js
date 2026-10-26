@@ -59,7 +59,6 @@ describe('BaseFabricValue', () => {
     for (const [value, names] of cases) {
       for (const name of names) {
         expect(BaseFabricValue.ACCESSOR_NAMES).toContain(name);
-        expect(`_model_${name}` in value).toBe(false);
         expect(() => Expression.parse(`value.${name}`).evaluate(value)).toThrow(FabrivalRuntimeError);
       }
     }

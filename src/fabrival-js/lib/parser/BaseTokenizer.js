@@ -45,15 +45,15 @@ export class BaseTokenizer {
   }
 
   /**
-   * Reads the next token, consuming it. Whitespace and comments before it are
-   * skipped.
+   * Reads the next token, consuming it. Whatever the context allows before a
+   * token (see {@link #_impl_skipLeading}) is consumed first.
    *
    * @returns {Token} The token; an `end` token at the end of the text.
    */
   next() {
     const stream = this.#stream;
 
-    this.skipSpace();
+    this._impl_skipLeading();
 
     const mark = stream.mark();
 
@@ -82,36 +82,13 @@ export class BaseTokenizer {
   }
 
   /**
-   * Skips whitespace and comments at the stream's current position, which is
-   * the same for every lexical context. Throws on an unterminated block
-   * comment.
+   * Skips whatever may precede a token in this tokenizer's context, before
+   * {@link #next} marks the token's start. The default skips nothing; a
+   * tokenizer whose tokens may be preceded by whitespace and comments
+   * overrides this to use a `WhitespaceTokenizer`.
    */
-  skipSpace() {
-    const stream = this.#stream;
-
-    for (;;) {
-      const c = stream.peek();
-
-      if ((c === ' ') || (c === '\n') || (c === '\r') || (c === '\t')) {
-        stream.advance();
-      } else if ((c === '/') && (stream.peek(1) === '/')) {
-        while (!stream.atEnd && (stream.peek() !== '\n')) {
-          stream.advance();
-        }
-      } else if ((c === '/') && (stream.peek(1) === '*')) {
-        const location = stream.location;
-        stream.advance(2);
-        while (!stream.startsWith('*/')) {
-          if (stream.atEnd) {
-            throw FabrivalSyntaxError.unterminatedBlockComment(location);
-          }
-          stream.advance();
-        }
-        stream.advance(2);
-      } else {
-        return;
-      }
-    }
+  _impl_skipLeading() {
+    // @emptyBlock
   }
 
   /**
