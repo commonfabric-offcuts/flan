@@ -20,9 +20,9 @@ import { FabrivalArgumentError } from '#x/error';
  * consumed. There is no access to the text as a whole and no seeking to an
  * arbitrary position.
  *
- * A mark is used exactly once: {@link #reset} rewinds to it, or
- * {@link #textSince} reads the text consumed since it; either releases it, as
- * does {@link #release} for a mark that turns out not to be needed. A mark
+ * A mark is used exactly once: `mark.reset()` rewinds to it, or
+ * `mark.textSince()` reads the text consumed since it; either releases it, as
+ * does `mark.release()` for a mark that turns out not to be needed. A mark
  * that is never released pins the buffer from its position onward.
  */
 export class CharStream {
@@ -148,9 +148,8 @@ export class CharStream {
   }
 
   /**
-   * Takes a mark at the current position, for {@link #reset} or
-   * {@link #textSince}. The mark is live until one of those (or
-   * {@link #release}) uses it.
+   * Takes a mark at the current position. The mark is live until one of its
+   * methods (`reset()`, `textSince()`, or `release()`) uses it.
    *
    * @returns {CharStream.Mark} The mark.
    */
@@ -177,34 +176,6 @@ export class CharStream {
   }
 
   /**
-   * Releases a live mark without using it.
-   *
-   * @param {CharStream.Mark} mark The mark.
-   */
-  release(mark) {
-    this.#requireLive(mark);
-    this.#marks.delete(mark);
-    this.#trim();
-  }
-
-  /**
-   * Rewinds to a live mark, releasing it.
-   *
-   * @param {CharStream.Mark} mark The mark.
-   */
-  reset(mark) {
-    this.#requireLive(mark);
-
-    this.#position           = mark.position;
-    this.#line               = mark.line;
-    this.#column             = mark.column;
-    this.#afterHighSurrogate = mark.afterHighSurrogate;
-
-    this.#marks.delete(mark);
-    this.#trim();
-  }
-
-  /**
    * Indicates whether the given literal text is at the current position. The
    * literal must be no longer than {@link CharStream.MAX_LOOKAHEAD}.
    *
@@ -216,23 +187,6 @@ export class CharStream {
     CharStream.#checkLookahead(literal.length);
     this.#ensure(literal.length);
     return this.#buffer.startsWith(literal, this.#position - this.#bufferStart);
-  }
-
-  /**
-   * Gets the text consumed since a live mark, releasing it.
-   *
-   * @param {CharStream.Mark} mark The mark.
-   * @returns {string} The text.
-   */
-  textSince(mark) {
-    this.#requireLive(mark);
-
-    const result = this.#buffer.slice(mark.position - this.#bufferStart, this.#position - this.#bufferStart);
-
-    this.#marks.delete(mark);
-    this.#trim();
-
-    return result;
   }
 
   /**
@@ -271,14 +225,47 @@ export class CharStream {
   }
 
   /**
-   * Checks that a mark is live on this stream.
+   * Retires a mark: checks that it is live and removes it from the live set.
+   * Called only by instances of `Mark`.
    *
-   * @param {*} mark The purported mark.
+   * @param {CharStream.Mark} mark The mark.
+   * @throws {FabrivalArgumentError} Thrown if the mark is not live.
    */
-  #requireLive(mark) {
-    if (!(mark instanceof CharStream.Mark) || !this.#marks.has(mark)) {
-      throw FabrivalArgumentError.mustBe('mark', 'live CharStream.Mark of this stream');
+  #retire(mark) {
+    if (!this.#marks.has(mark)) {
+      throw FabrivalArgumentError.markNotLive();
     }
+
+    this.#marks.delete(mark);
+  }
+
+  /**
+   * Rewinds to a position, restoring the location state that goes with it.
+   * Called only by instances of `Mark`.
+   *
+   * @param {number} position The absolute position.
+   * @param {number} line The line there.
+   * @param {number} column The column there.
+   * @param {boolean} afterHighSurrogate The surrogate state there.
+   */
+  #rewind(position, line, column, afterHighSurrogate) {
+    this.#position           = position;
+    this.#line               = line;
+    this.#column             = column;
+    this.#afterHighSurrogate = afterHighSurrogate;
+    this.#trim();
+  }
+
+  /**
+   * Gets the buffered text from an absolute position up to the current
+   * position. Called only by instances of `Mark`.
+   *
+   * @param {number} position The absolute position, at or after the buffer
+   *   start.
+   * @returns {string} The text.
+   */
+  #textFrom(position) {
+    return this.#buffer.slice(position - this.#bufferStart, this.#position - this.#bufferStart);
   }
 
   /**
@@ -319,7 +306,8 @@ export class CharStream {
 
   /**
    * A position in a stream, for rewinding to and for reading the text
-   * consumed since. Opaque to everything but the stream that made it.
+   * consumed since. Made only by {@link CharStream#mark}, and used exactly
+   * once, by one of its three methods.
    */
   static Mark = class Mark {
     /** @type {CharStream} The stream. */
@@ -355,21 +343,6 @@ export class CharStream {
       Object.freeze(this);
     }
 
-    /** @returns {boolean} The stream's surrogate state at the position. */
-    get afterHighSurrogate() {
-      return this.#afterHighSurrogate;
-    }
-
-    /** @returns {number} The column at the position. */
-    get column() {
-      return this.#column;
-    }
-
-    /** @returns {number} The line at the position. */
-    get line() {
-      return this.#line;
-    }
-
     /**
      * @returns {{ path: ?string, line: number, column: number }} The location
      * of the position.
@@ -383,9 +356,36 @@ export class CharStream {
       return this.#position;
     }
 
-    /** @returns {CharStream} The stream. */
-    get stream() {
-      return this.#stream;
+    /**
+     * Releases this mark without using it. The mark must be live.
+     */
+    release() {
+      this.#stream.#retire(this);
+      this.#stream.#trim();
+    }
+
+    /**
+     * Rewinds the stream to this mark, releasing it. The mark must be live.
+     */
+    reset() {
+      this.#stream.#retire(this);
+      this.#stream.#rewind(this.#position, this.#line, this.#column, this.#afterHighSurrogate);
+    }
+
+    /**
+     * Gets the text the stream has consumed since this mark, releasing it. The
+     * mark must be live.
+     *
+     * @returns {string} The text.
+     */
+    textSince() {
+      const stream = this.#stream;
+      const result = stream.#textFrom(this.#position);
+
+      stream.#retire(this);
+      stream.#trim();
+
+      return result;
     }
 
     static {

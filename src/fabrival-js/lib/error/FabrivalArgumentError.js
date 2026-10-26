@@ -20,6 +20,15 @@ export class FabrivalArgumentError extends FabrivalError {
   static NAME = 'FabrivalArgumentError';
 
   /**
+   * A stream mark which has already been used or released.
+   *
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static markNotLive() {
+    return new FabrivalArgumentError('The mark has already been used or released.');
+  }
+
+  /**
    * An attempt to instantiate an abstract class directly.
    *
    * @param {string} className The class.

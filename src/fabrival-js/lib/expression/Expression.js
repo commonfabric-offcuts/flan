@@ -143,12 +143,12 @@ export class Expression {
         const token = this._prot_next();
 
         if (token.kind === 'end') {
-          this._prot_releaseMark(mark);
+          mark.release();
           return steps;
         } else if (token.isPunctuation('[')) {
           const key = this.#parseKey();
           this._prot_expectPunctuation(']');
-          steps.push({ text: this._prot_textSince(mark), key });
+          steps.push({ text: mark.textSince().trim(), key });
         } else if (token.isPunctuation('.')) {
           const name = this._prot_next();
           if (name.kind !== 'word') {
@@ -156,7 +156,7 @@ export class Expression {
           } else if (!IdentifierUtil.isIdentifier(name.text)) {
             throw FabrivalSyntaxError.notIdentifier(name.text, name.location);
           }
-          steps.push({ text: this._prot_textSince(mark), name: name.text });
+          steps.push({ text: mark.textSince().trim(), name: name.text });
         } else {
           throw this._prot_mismatch(token, '`[`, `.`, or end of expression');
         }

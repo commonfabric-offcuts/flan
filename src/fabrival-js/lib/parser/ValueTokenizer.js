@@ -135,11 +135,11 @@ export class ValueTokenizer extends BaseTokenizer {
       const c = stream.peek();
 
       if (c === '"') {
-        parts.push(stream.textSince(runMark));
+        parts.push(runMark.textSince());
         stream.advance();
         return parts.join('');
       } else if (c === '\\') {
-        parts.push(stream.textSince(runMark));
+        parts.push(runMark.textSince());
         parts.push(this.#scanEscape());
         runMark = stream.mark();
       } else {

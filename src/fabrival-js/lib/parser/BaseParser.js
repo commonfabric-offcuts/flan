@@ -98,23 +98,14 @@ export class BaseParser {
   }
 
   /**
-   * Takes a mark at the stream's current position, for
-   * {@link #_prot_textSince}, which releases it; a mark that will not be read
-   * back is released with {@link #_prot_releaseMark} instead.
+   * Takes a mark at the stream's current position, for reading back the
+   * source text of what gets parsed next (`mark.textSince()`), or to be
+   * released unused (`mark.release()`).
    *
    * @returns {object} The mark (a `CharStream.Mark`).
    */
   _prot_mark() {
     return this.#stream.mark();
-  }
-
-  /**
-   * Releases a mark from {@link #_prot_mark} without reading it back.
-   *
-   * @param {object} mark The mark.
-   */
-  _prot_releaseMark(mark) {
-    this.#stream.release(mark);
   }
 
   /**
@@ -153,17 +144,6 @@ export class BaseParser {
    */
   _prot_peek() {
     return this.#tokenizer.peek();
-  }
-
-  /**
-   * Gets the source text consumed since a mark, with surrounding whitespace
-   * trimmed, releasing the mark.
-   *
-   * @param {object} mark The mark, from {@link #_prot_mark}.
-   * @returns {string} The text.
-   */
-  _prot_textSince(mark) {
-    return this.#stream.textSince(mark).trim();
   }
 
   //

@@ -77,7 +77,7 @@ export class BaseTokenizer {
     try {
       return this.next();
     } finally {
-      stream.reset(mark);
+      mark.reset();
     }
   }
 
@@ -162,7 +162,7 @@ export class BaseTokenizer {
       stream.advance();
     }
 
-    return stream.textSince(mark);
+    return mark.textSince();
   }
 
   /** @returns {CharStream} The stream. */
@@ -180,9 +180,7 @@ export class BaseTokenizer {
    * @returns {Token} The token.
    */
   _prot_token(kind, mark, value) {
-    const stream = this.#stream;
-
-    return new Token(kind, stream.textSince(mark), value, mark.location);
+    return new Token(kind, mark.textSince(), value, mark.location);
   }
 
   /**
@@ -197,7 +195,7 @@ export class BaseTokenizer {
   _prot_unrecognized(mark) {
     const stream = this.#stream;
 
-    stream.reset(mark);
+    mark.reset();
 
     if (this.#fallback !== null) {
       return this.#fallback.next();

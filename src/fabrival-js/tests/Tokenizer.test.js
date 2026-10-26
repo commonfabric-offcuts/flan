@@ -51,22 +51,21 @@ describe('CharStream', () => {
     stream.advance(2);
     const mark = stream.mark();
     stream.advance(6);
-    expect(stream.textSince(mark)).toBe('llo\nwo');
-    expect(() => stream.textSince(mark)).toThrow(FabrivalArgumentError); // Released.
+    expect(mark.textSince()).toBe('llo\nwo');
+    expect(() => mark.textSince()).toThrow(FabrivalArgumentError); // Released.
     expect(stream.location.line).toBe(2);
 
     const mark2 = stream.mark();
     stream.advance(2);
-    stream.reset(mark2);
+    mark2.reset();
     expect(stream.location).toStrictEqual({ path: null, line: 2, column: 3 });
     expect(stream.peek()).toBe('r');
-    expect(() => stream.reset(mark2)).toThrow(FabrivalArgumentError); // Released.
+    expect(() => mark2.reset()).toThrow(FabrivalArgumentError); // Released.
 
     const mark3 = stream.mark();
-    stream.release(mark3);
-    expect(() => stream.release(mark3)).toThrow(FabrivalArgumentError);
-    expect(() => stream.reset({ position: 0 })).toThrow(FabrivalArgumentError);
-    expect(() => new CharStream('x').reset(stream.mark())).toThrow(FabrivalArgumentError);
+    mark3.release();
+    expect(() => mark3.release()).toThrow(FabrivalArgumentError);
+    expect(() => mark3.textSince()).toThrow(FabrivalArgumentError);
   });
 
   test('takes a string or an iterator of chunks, and rejects anything else', () => {
@@ -327,7 +326,7 @@ describe('CharStream over a chunk source', () => {
     const mark   = pinned.mark();
     pinned.advance(500);
     expect(pinned._testing_bufferLength()).toBeGreaterThanOrEqual(500);
-    pinned.release(mark);
+    mark.release();
     expect(pinned._testing_bufferLength()).toBeLessThan(10);
   });
 });
