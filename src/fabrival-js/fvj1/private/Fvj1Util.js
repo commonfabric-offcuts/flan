@@ -1,4 +1,4 @@
-import { Base64Url } from '@this/util';
+import { Base64Url, Base64UrlProblem } from '@this/util';
 
 
 /**
@@ -109,26 +109,36 @@ export class Fvj1Util {
   }
 
   /**
-   * Strips the padding a decoder must accept from a base64url state, and
-   * reports what is wrong with the rest, if anything. Padding, when present,
-   * must be what standard base64 would write: enough `=` to make the length
-   * a multiple of 4.
+   * Checks a base64url state, padding included, reporting the first problem
+   * found, if any. Padding, when present, must be what standard base64 would
+   * write: enough `=` to make the length a multiple of 4; anything else is a
+   * `badPadding` problem. The rest is checked as {@link Base64Url.problemOf}
+   * does.
    *
    * @param {string} text The state text.
-   * @returns {{ text: string, problem: ?object }} The unpadded text and the
-   *   problem found, if any: one of {@link Base64Url.problemOf}'s, or
-   *   `{ kind: 'badPadding' }`.
+   * @returns {?Base64UrlProblem} `null` if valid; otherwise the problem.
    */
-  static unpadBase64url(text) {
-    const unpadded = text.replace(/=+$/, '');
+  static base64urlProblemOf(text) {
+    const unpadded = Fvj1Util.unpadBase64url(text);
     const padding  = text.length - unpadded.length;
 
     if ((padding > 0)
         && ((padding > 2) || ((unpadded.length + padding) % 4 !== 0))) {
-      return { text: unpadded, problem: { kind: 'badPadding' } };
+      return new Base64UrlProblem('badPadding');
     }
 
-    return { text: unpadded, problem: Base64Url.problemOf(unpadded) };
+    return Base64Url.problemOf(unpadded);
+  }
+
+  /**
+   * Strips the padding a decoder must accept from a base64url state. This
+   * does not check anything; see {@link #base64urlProblemOf}.
+   *
+   * @param {string} text The state text.
+   * @returns {string} The text without trailing `=`.
+   */
+  static unpadBase64url(text) {
+    return text.replace(/=+$/, '');
   }
 
   static {

@@ -7,6 +7,9 @@
   "exports": {
     "./bin/fvi.js": "./bin/fvi.js"
   },
+  "imports": {
+    "#p/*": "./private/*.js"
+  },
   "bin": {
     "fvi": "./bin/fvi.js"
   },

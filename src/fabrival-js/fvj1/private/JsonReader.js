@@ -1,30 +1,10 @@
 import { FabrivalSyntaxError } from '@this/error';
 import { CharStream, Token } from '@this/lexer';
 
+import { JsonEntry } from '#p/JsonEntry';
+import { JsonNode } from '#p/JsonNode';
 import { JsonTokenizer } from '#p/JsonTokenizer';
 
-
-/**
- * @typedef {object} JsonNode One JSON value as read from the text, with the
- *   location of its first character.
- * @property {string} kind One of `null`, `boolean`, `number`, `string`,
- *   `array`, or `object`.
- * @property {*} value For a scalar kind, the value; otherwise `null`.
- * @property {Array<JsonNode>} items For an array, its elements; otherwise
- *   empty.
- * @property {Array<JsonEntry>} entries For an object, its members in source
- *   order; otherwise empty.
- * @property {{ path: ?string, line: number, column: number }} location Where
- *   the value starts.
- */
-
-/**
- * @typedef {object} JsonEntry One member of a JSON object.
- * @property {string} key The key.
- * @property {{ path: ?string, line: number, column: number }} keyLocation
- *   Where the key starts.
- * @property {JsonNode} value The member's value.
- */
 
 /**
  * Reader of JSON text into {@link JsonNode}s: recursive descent over a
@@ -73,7 +53,7 @@ export class JsonReader {
     let   token = this.#tokenizer.next();
 
     if (token.isPunctuation(']')) {
-      return JsonReader.#node('array', null, location, items, []);
+      return new JsonNode('array', null, location, items);
     }
 
     for (;;) {
@@ -82,7 +62,7 @@ export class JsonReader {
       const next = this.#tokenizer.next();
 
       if (next.isPunctuation(']')) {
-        return JsonReader.#node('array', null, location, items, []);
+        return new JsonNode('array', null, location, items);
       } else if (!next.isPunctuation(',')) {
         throw this.#mismatch(next, '`,` or `]`');
       }
@@ -103,7 +83,7 @@ export class JsonReader {
     let   token   = this.#tokenizer.next();
 
     if (token.isPunctuation('}')) {
-      return JsonReader.#node('object', null, location, [], entries);
+      return new JsonNode('object', null, location, [], entries);
     }
 
     for (;;) {
@@ -127,12 +107,12 @@ export class JsonReader {
 
       const value = this.readValue();
 
-      entries.push({ key, keyLocation: token.location, value });
+      entries.push(new JsonEntry(key, token.location, value));
 
       const next = this.#tokenizer.next();
 
       if (next.isPunctuation('}')) {
-        return JsonReader.#node('object', null, location, [], entries);
+        return new JsonNode('object', null, location, [], entries);
       } else if (!next.isPunctuation(',')) {
         throw this.#mismatch(next, '`,` or `}`');
       }
@@ -165,14 +145,14 @@ export class JsonReader {
 
     switch (token.kind) {
       case 'string': {
-        return JsonReader.#node('string', token.value, location);
+        return new JsonNode('string', token.value, location);
       }
       case 'number': {
-        return JsonReader.#node('number', token.value, location);
+        return new JsonNode('number', token.value, location);
       }
       case 'word': {
         const kind = (token.value === null) ? 'null' : 'boolean';
-        return JsonReader.#node(kind, token.value, location);
+        return new JsonNode(kind, token.value, location);
       }
       case 'punctuation': {
         if (token.text === '[') {
@@ -190,20 +170,6 @@ export class JsonReader {
   //
   // Static members
   //
-
-  /**
-   * Makes a node.
-   *
-   * @param {string} kind The kind.
-   * @param {*} value The scalar value, or `null`.
-   * @param {object} location The location.
-   * @param {Array<JsonNode>} [items] Array elements.
-   * @param {Array<JsonEntry>} [entries] Object members.
-   * @returns {JsonNode} The node.
-   */
-  static #node(kind, value, location, items = [], entries = []) {
-    return Object.freeze({ kind, value, location, items, entries });
-  }
 
   static {
     Object.freeze(this);

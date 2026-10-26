@@ -1,15 +1,11 @@
 import { BaseFabricValue, FabricInteger, FabricString } from '@this/data-model';
-import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
+import {
+  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+} from '@this/error';
 import { BaseParser } from '@this/parser';
 import { IdentifierUtil } from '@this/util';
 
-
-/**
- * @typedef {{ text: string, key: BaseFabricValue, name?: undefined }
- *   | { text: string, name: string, key?: undefined }} Step One step of an
- *   expression: its source text, plus either a `key` (bracket form) or a
- *   `name` (getter form).
- */
+import { Step } from '#p/Step';
 
 
 /**
@@ -18,21 +14,21 @@ import { IdentifierUtil } from '@this/util';
  * literal) or `.<name>`. Evaluate it against a value with {@link #evaluate}.
  */
 export class Expression {
-  /**
-   * @type {ReadonlyArray<Step>} The steps, each with its source text, and
-   * either a `key` (bracket form, a string or integer value) or a `name`
-   * (getter form).
-   */
+  /** @type {ReadonlyArray<Step>} The steps. */
   #steps;
 
   /**
    * Constructs an instance. Use {@link #parse} rather than calling this
    * directly.
    *
-   * @param {Array<object>} steps The steps.
+   * @param {Array<Step>} steps The steps.
    */
   constructor(steps) {
-    this.#steps = Object.freeze(steps.map((s) => Object.freeze({ ...s })));
+    if (!steps.every((step) => step instanceof Step)) {
+      throw FabrivalArgumentError.mustBe('steps', 'Array<Step>');
+    }
+
+    this.#steps = Object.freeze([...steps]);
     Object.freeze(this);
   }
 
@@ -56,7 +52,7 @@ export class Expression {
 
     for (const step of this.#steps) {
       try {
-        current = (step.key === undefined)
+        current = (step.kind === 'getter')
           ? Expression.#applyGetter(current, step.name)
           : Expression.#applyIndex(current, step.key);
       } catch (e) {
@@ -137,7 +133,7 @@ export class Expression {
     /**
      * Parses the whole text as an expression.
      *
-     * @returns {Array<object>} The steps.
+     * @returns {Array<Step>} The steps.
      */
     parseExpression() {
       const base = this._prot_next();
@@ -158,7 +154,7 @@ export class Expression {
         } else if (token.isPunctuation('[')) {
           const key = this.#parseKey();
           this._prot_expectPunctuation(']');
-          steps.push({ text: mark.textSince().trim(), key });
+          steps.push(Step.bracket(mark.textSince().trim(), key));
         } else if (token.isPunctuation('.')) {
           const name = this._prot_next();
           if (name.kind !== 'word') {
@@ -166,7 +162,7 @@ export class Expression {
           } else if (!IdentifierUtil.isIdentifier(name.text)) {
             throw FabrivalSyntaxError.notIdentifier(name.text, name.location);
           }
-          steps.push({ text: mark.textSince().trim(), name: name.text });
+          steps.push(Step.getter(mark.textSince().trim(), name.text));
         } else {
           throw this._prot_mismatch(token, '`[`, `.`, or end of expression');
         }

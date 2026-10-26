@@ -177,6 +177,12 @@ the freeze throws.
 * `Type<Name>`: a `@typedef`, used to annotate arguments and properties.
 * `<Name>Util`: a utility class with only `static` methods, never instantiated.
 
+A piece of structured data is a class, not a `@typedef` describing a plain
+object's shape: its instances are always deep-frozen, its members are
+`#private`, and its parts are read through getters. A `@typedef` is for a
+non-object alias, such as a union of primitives, a constructor type, or an
+instance type of an inner class.
+
 ## Member naming
 
 ### Prefixes

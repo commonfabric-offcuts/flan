@@ -1,0 +1,66 @@
+import { FabrivalArgumentError } from '@this/fabrival';
+
+import { Options } from '#p/Options';
+import { Source } from '#p/Source';
+
+
+describe('Options', () => {
+  test('holds its parts, frozen', () => {
+    const options = new Options({
+      readFormat:  'value-literal',
+      writeFormat: 'compact',
+      read:        'value-stream',
+      readFrom:    ['a.txt'],
+      values:      null,
+      expression:  'value'
+    });
+
+    expect(options.readFormat).toBe('value-literal');
+    expect(options.readFrom).toStrictEqual(['a.txt']);
+    expect(options.values).toBeNull();
+    expect(Object.isFrozen(options)).toBe(true);
+    expect(Object.isFrozen(options.readFrom)).toBe(true);
+  });
+
+  test('rejects a bad part', () => {
+    const good = {
+      readFormat: 'fvj1', writeFormat: 'fvj1', read: 'one-value',
+      readFrom: [], values: ['1'], expression: 'value'
+    };
+
+    expect(() => new Options({ ...good, read: null }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Options({ ...good, readFrom: 'a' }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Options({ ...good, values: [1] }))
+      .toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('Source', () => {
+  test('is either text or a path, never both', () => {
+    const text = Source.forValue(2, '[1]');
+    const file = Source.forPath('-', false);
+
+    expect(text.name).toBe('--value #2');
+    expect(text.hasText).toBe(true);
+    expect(text.text).toBe('[1]');
+    expect(text.oneValue).toBe(true);
+    expect(() => text.path).toThrow(FabrivalArgumentError);
+
+    expect(file.name).toBe('stdin');
+    expect(file.hasText).toBe(false);
+    expect(file.path).toBe('-');
+    expect(() => file.text).toThrow(FabrivalArgumentError);
+    expect(Object.isFrozen(file)).toBe(true);
+  });
+
+  test('rejects bad parts', () => {
+    expect(() => new Source('x', 'a', 'b', true))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Source('x', null, null, true))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Source('x', 'a', null, 'yes'))
+      .toThrow(FabrivalArgumentError);
+  });
+});

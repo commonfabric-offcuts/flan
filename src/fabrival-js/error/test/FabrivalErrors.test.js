@@ -138,9 +138,10 @@ describe('FabrivalArgumentError', () => {
     expect(() => Base64Url.decode('A+')).toThrow('Invalid base64url character: `+`.');
     expect(() => Base64Url.decode('AB')).toThrow('Non-canonical base64url: leftover bits are not zero.');
     expect(Base64Url.problemOf('AA')).toBeNull();
-    expect(Base64Url.problemOf('A')).toStrictEqual({ kind: 'badLength' });
-    expect(Base64Url.problemOf('A+')).toStrictEqual({ kind: 'badCharacter', char: '+' });
-    expect(Base64Url.problemOf('AB')).toStrictEqual({ kind: 'nonCanonical' });
+    expect(Base64Url.problemOf('A')?.kind).toBe('badLength');
+    expect(Base64Url.problemOf('A+')?.kind).toBe('badCharacter');
+    expect(Base64Url.problemOf('A+')?.char).toBe('+');
+    expect(Base64Url.problemOf('AB')?.kind).toBe('nonCanonical');
   });
 
   test('the parser turns payload problems into syntax errors, not argument errors', () => {

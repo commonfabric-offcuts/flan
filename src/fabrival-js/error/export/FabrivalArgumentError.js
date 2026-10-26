@@ -70,6 +70,15 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * A base64url string with padding that standard base64 would not write.
+   *
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static base64urlBadPadding() {
+    return new FabrivalArgumentError('Invalid base64url padding.');
+  }
+
+  /**
    * Base64url text whose final character carries non-zero leftover bits.
    *
    * @returns {FabrivalArgumentError} The error.

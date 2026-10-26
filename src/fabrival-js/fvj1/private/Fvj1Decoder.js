@@ -11,7 +11,7 @@ import { Base64Url, StringUtil } from '@this/util';
 import { Fvj1Util } from '#p/Fvj1Util';
 
 
-/** @typedef {import('#p/JsonReader').JsonNode} JsonNode */
+/** @typedef {import('#p/JsonNode').JsonNode} JsonNode */
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
@@ -239,11 +239,11 @@ export class Fvj1Decoder {
   static #base64urlState(tag, state, key = null) {
     const text     = Fvj1Decoder.#stringState(tag, state, key);
     const location = state.location;
-    const unpadded = Fvj1Util.unpadBase64url(text);
+    const problem  = Fvj1Util.base64urlProblemOf(text);
 
-    switch (unpadded.problem?.kind) {
+    switch (problem?.kind) {
       case undefined: {
-        return Base64Url.decode(unpadded.text);
+        return Base64Url.decode(Fvj1Util.unpadBase64url(text));
       }
       case 'badLength': {
         throw FabrivalSyntaxError.fvj1StateBase64urlBadLength(tag, location);
@@ -253,7 +253,7 @@ export class Fvj1Decoder {
       }
       case 'badCharacter': {
         throw FabrivalSyntaxError.fvj1StateBase64urlBadCharacter(
-          tag, unpadded.problem.char, location);
+          tag, problem.char, location);
       }
       default: {
         throw FabrivalSyntaxError.fvj1StateBase64urlNonCanonical(tag, location);
@@ -352,7 +352,7 @@ export class Fvj1Decoder {
    * Makes a record from object entries, decoding each value with the given
    * function.
    *
-   * @param {Array<object>} entries The entries.
+   * @param {ReadonlyArray<object>} entries The entries.
    * @param {Function} decodeValue The value decoder.
    * @returns {FabricRecord} The record.
    */

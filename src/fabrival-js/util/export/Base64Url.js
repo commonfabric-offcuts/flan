@@ -1,11 +1,6 @@
 import { FabrivalArgumentError } from '@this/error';
 
-
-/**
- * @typedef {{ kind: 'badLength' } | { kind: 'badCharacter', char: string }
- *   | { kind: 'nonCanonical' }} Base64UrlProblem What is wrong with a string
- *   that is not valid canonical unpadded base64url.
- */
+import { Base64UrlProblem } from '#x/Base64UrlProblem';
 
 
 /**
@@ -36,11 +31,8 @@ export class Base64Url {
   static decode(text) {
     const problem = Base64Url.problemOf(text);
 
-    switch (problem?.kind) {
-      case undefined:      break;
-      case 'badLength':    throw FabrivalArgumentError.base64urlBadLength();
-      case 'badCharacter': throw FabrivalArgumentError.base64urlBadCharacter(problem.char);
-      case 'nonCanonical': throw FabrivalArgumentError.base64urlNonCanonical();
+    if (problem !== null) {
+      throw problem.toArgumentError();
     }
 
     const result = new Uint8Array(Math.floor((text.length * 6) / 8));
@@ -70,16 +62,14 @@ export class Base64Url {
    *
    * @param {string} text The text to check.
    * @returns {?Base64UrlProblem} `null` if `text` is valid; otherwise the
-   *   problem: `kind` is `badLength` (the length is 1 more than a multiple of
-   *   4), `badCharacter` (with `char`, the first character outside the
-   *   alphabet), or `nonCanonical` (the final character carries non-zero
-   *   leftover bits).
+   *   problem, of kind `badLength`, `badCharacter` (with the first character
+   *   outside the alphabet), or `nonCanonical`.
    */
   static problemOf(text) {
     const length = text.length;
 
     if ((length % 4) === 1) {
-      return { kind: 'badLength' };
+      return new Base64UrlProblem('badLength');
     }
 
     let bits  = 0;
@@ -89,7 +79,7 @@ export class Base64Url {
       const value = Base64Url.#VALUES.get(c);
 
       if (value === undefined) {
-        return { kind: 'badCharacter', char: c };
+        return new Base64UrlProblem('badCharacter', c);
       }
 
       bits   = (bits << 6) | value;
@@ -101,7 +91,7 @@ export class Base64Url {
       }
     }
 
-    return (bits === 0) ? null : { kind: 'nonCanonical' };
+    return (bits === 0) ? null : new Base64UrlProblem('nonCanonical');
   }
 
   /**

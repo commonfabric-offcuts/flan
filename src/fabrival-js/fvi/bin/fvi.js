@@ -16,6 +16,9 @@ import {
   Stringifier, ValueParser
 } from '@this/fabrival';
 
+import { Options } from '#p/Options';
+import { Source } from '#p/Source';
+
 
 /** @type {string} Usage summary, for `--help`. */
 const USAGE = `fvi: Fabric Value Inspector
@@ -87,37 +90,6 @@ function usageError(message) {
 }
 
 /**
- * @typedef {object} Options The parsed command line, with defaults applied.
- * @property {string} readFormat The input format name.
- * @property {string} writeFormat The output format name.
- * @property {string} read The read mode.
- * @property {Array<string>} readFrom The `--read-from` paths, in order.
- * @property {?Array<string>} values The `--value` texts, in order, or `null`
- *   if none was given.
- * @property {string} expression The expression text.
- */
-
-/**
- * @typedef {object} GivenOptions The command line as given, before defaults.
- * @property {string} readFormat The input format name.
- * @property {string} writeFormat The output format name.
- * @property {?string} read The read mode, or `null` if not given.
- * @property {Array<string>} readFrom The `--read-from` paths, in order.
- * @property {?Array<string>} values The `--value` texts, in order, or `null`
- *   if none was given.
- * @property {?string} expression The expression text, or `null` if not given.
- */
-
-/**
- * @typedef {object} Source One input to process.
- * @property {string} name How the source is named in error messages.
- * @property {string} [text] The text, for a `--value` source.
- * @property {string} [path] The path to read, for a file or stdin source.
- * @property {boolean} oneValue Whether the source must hold exactly one
- *   value.
- */
-
-/**
  * Parses the command line.
  *
  * @param {Array<string>} args The arguments, without the executable and
@@ -125,24 +97,21 @@ function usageError(message) {
  * @returns {Options} The parsed options.
  */
 function parseArgs(args) {
-  /** @type {GivenOptions} */
-  const options = {
-    readFormat:  READ_FORMATS[0],
-    writeFormat: Stringifier.SIMPLE_INDENTED,
-    read:        null,
-    readFrom:   [],
-    values:     null,
-    expression: null
-  };
+  let   readFormat  = READ_FORMATS[0];
+  let   writeFormat = Stringifier.SIMPLE_INDENTED;
+  let   read        = null;
+  const readFrom    = [];
+  let   values      = null;
+  let   expression  = null;
 
   let doneWithOptions = false;
 
   for (const arg of args) {
     if (doneWithOptions || !arg.startsWith('--')) {
-      if (options.expression !== null) {
+      if (expression !== null) {
         usageError('At most one expression argument is allowed.');
       }
-      options.expression = arg;
+      expression = arg;
       continue;
     }
 
@@ -160,35 +129,35 @@ function parseArgs(args) {
         if ((value === undefined) || !READ_FORMATS.includes(value)) {
           usageError(`Unknown read format: ${value}`);
         }
-        options.readFormat = value;
+        readFormat = value;
         break;
       }
       case 'write-format': {
         if ((value === undefined) || !WRITE_FORMATS.includes(value)) {
           usageError(`Unknown write format: ${value}`);
         }
-        options.writeFormat = value;
+        writeFormat = value;
         break;
       }
       case 'read': {
         if ((value !== 'value-stream') && (value !== 'one-value')) {
           usageError(`Unknown read mode: ${value}`);
         }
-        options.read = value;
+        read = value;
         break;
       }
       case 'read-from': {
         if (value === undefined) {
           usageError('`--read-from` needs a path.');
         }
-        options.readFrom.push(value);
+        readFrom.push(value);
         break;
       }
       case 'value': {
         if (value === undefined) {
           usageError('`--value` needs a value.');
         }
-        (options.values ??= []).push(value);
+        (values ??= []).push(value);
         break;
       }
       default: {
@@ -197,26 +166,26 @@ function parseArgs(args) {
     }
   }
 
-  if (options.values !== null) {
-    if (options.read !== null) {
+  if (values !== null) {
+    if (read !== null) {
       usageError('`--value` cannot be combined with `--read`.');
-    } else if (options.readFrom.length !== 0) {
+    } else if (readFrom.length !== 0) {
       usageError('`--value` cannot be combined with `--read-from`.');
     }
   }
 
-  if ((options.read === 'one-value') && (options.readFrom.length > 1)) {
+  if ((read === 'one-value') && (readFrom.length > 1)) {
     usageError('`--read-from` can only be repeated with `--read=value-stream`.');
   }
 
-  return {
-    readFormat:  options.readFormat,
-    writeFormat: options.writeFormat,
-    read:        options.read ?? 'value-stream',
-    readFrom:    options.readFrom,
-    values:      options.values,
-    expression:  options.expression ?? 'value'
-  };
+  return new Options({
+    readFormat,
+    writeFormat,
+    read:       read ?? 'value-stream',
+    readFrom,
+    values,
+    expression: expression ?? 'value'
+  });
 }
 
 /**
@@ -227,12 +196,12 @@ function parseArgs(args) {
  * @returns {string} The text.
  */
 function textOf(source) {
-  if (source.text !== undefined) {
+  if (source.hasText) {
     return source.text;
   }
 
   try {
-    return readInput(source.path ?? '-');
+    return readInput(source.path);
   } catch (e) {
     write(2, `fvi: ${source.name}: ${e.message}\n`);
     return exit(1);
@@ -296,19 +265,10 @@ function main() {
 
   // Sources to process. Each `--value` is exactly one value; each file is a
   // series, or exactly one value in `--read=one-value` mode.
-  /** @type {Array<Source>} */
-  const sources = [];
-
-  if (options.values !== null) {
-    options.values.forEach((text, i) => {
-      sources.push({ name: `--value #${i + 1}`, text, oneValue: true });
-    });
-  } else {
-    const paths = (options.readFrom.length === 0) ? ['-'] : options.readFrom;
-    for (const path of paths) {
-      sources.push({ name: (path === '-') ? 'stdin' : path, path, oneValue: (options.read === 'one-value') });
-    }
-  }
+  const sources = (options.values !== null)
+    ? options.values.map((text, i) => Source.forValue(i + 1, text))
+    : ((options.readFrom.length === 0) ? ['-'] : options.readFrom)
+      .map((path) => Source.forPath(path, options.read === 'one-value'));
 
   for (const source of sources) {
     const text = textOf(source);
