@@ -88,7 +88,8 @@ export class ValueTokenizer extends BaseTokenizer {
     const stream = this._prot_stream;
     let   text   = this._prot_scanRun(ValueTokenizer.#NUMBER_CHAR_REGEX);
 
-    if (/^[+-]?(?![0-9]*[xXbB])[0-9_.]*[eE]$/.test(text) && /^[+-]$/.test(stream.peek())) {
+    if (/^[+-]?(?![0-9]*[xXbB])[0-9_.]*[eE]$/.test(text)
+        && /^[+-]$/.test(stream.peek())) {
       text += stream.peek();
       stream.advance();
       text += this._prot_scanRun(ValueTokenizer.#NUMBER_CHAR_REGEX);

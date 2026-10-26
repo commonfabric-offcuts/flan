@@ -319,7 +319,8 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static primitivePayloadPropertyWrongType(typeName, key, expectedTypeName, actualTypeName, location) {
+  static primitivePayloadPropertyWrongType(
+      typeName, key, expectedTypeName, actualTypeName, location) {
     return FabrivalSyntaxError.#badPayload(typeName,
       `\`${key}\` must be a value of type \`${expectedTypeName}\`; got \`${actualTypeName}\`.`, location);
   }
@@ -333,7 +334,8 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static primitivePayloadWrongType(typeName, expectedTypeName, actualTypeName, location) {
+  static primitivePayloadWrongType(
+      typeName, expectedTypeName, actualTypeName, location) {
     return FabrivalSyntaxError.#badPayload(typeName,
       `expected a value of type \`${expectedTypeName}\`; got \`${actualTypeName}\`.`, location);
   }

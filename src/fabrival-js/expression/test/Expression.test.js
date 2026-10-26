@@ -3,7 +3,8 @@ import { Expression } from '@this/expression';
 import { ValueParser } from '@this/parser';
 
 
-const evaluate = (expr, text) => Expression.parse(expr).evaluate(ValueParser.parseOne(text));
+const evaluate = (expr, text) =>
+  Expression.parse(expr).evaluate(ValueParser.parseOne(text));
 
 describe('parse()', () => {
   test('accepts whitespace between tokens', () => {

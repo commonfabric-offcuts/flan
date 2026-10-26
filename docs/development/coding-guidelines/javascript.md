@@ -19,7 +19,9 @@ as Prettier would undo.
 
 TLDR of the enforced style, for orientation:
 
-* Two-space indentation; 120-column lines for code, 80 for comments.
+* Two-space indentation; 80-column lines for code and comments alike. The
+  exceptions are long string and template literals (error messages, for
+  instance) and long unit test names, which may run past the limit.
 * Single quotes; semicolons; no trailing commas; `1tbs` braces.
 * `const` by default and never `var`; `===` always.
 * Core Node modules are imported with the `node:` prefix.

@@ -47,7 +47,8 @@ describe('CharStream', () => {
     const stream = new CharStream('abcdefghijkl');
 
     expect(stream.peek(CharStream.MAX_LOOKAHEAD - 1)).toBe('h');
-    expect(() => stream.peek(CharStream.MAX_LOOKAHEAD)).toThrow(FabrivalArgumentError);
+    expect(() => stream.peek(CharStream.MAX_LOOKAHEAD))
+      .toThrow(FabrivalArgumentError);
     expect(() => stream.peek(-1)).toThrow(FabrivalArgumentError);
     expect(stream.startsWith('abc')).toBe(true);
     expect(() => stream.startsWith('abcdefghijkl')).toThrow(FabrivalArgumentError);
@@ -81,7 +82,8 @@ describe('CharStream', () => {
     expect(() => new CharStream(() => 'x')).toThrow(FabrivalArgumentError);
     // An iterable is not an iterator.
     expect(() => new CharStream(['a', 'b'])).toThrow(FabrivalArgumentError);
-    expect(() => new CharStream([5][Symbol.iterator]()).peek()).toThrow(FabrivalArgumentError);
+    expect(() => new CharStream([5][Symbol.iterator]()).peek())
+      .toThrow(FabrivalArgumentError);
     expect(() => new CharStream(['', 'x'][Symbol.iterator]()).peek()).toThrow(FabrivalArgumentError);
     expect(new CharStream('').atEnd).toBe(true);
     expect(new CharStream([][Symbol.iterator]()).atEnd).toBe(true);
@@ -259,7 +261,8 @@ describe('StringTokenizer', () => {
 
     for (const [literal, message] of cases) {
       expect(() => literalOf(literal).readString()).toThrow(message);
-      expect(() => tokensOf(literal)).toThrow(message); // Through `ValueTokenizer` too.
+      // Through `ValueTokenizer` too.
+      expect(() => tokensOf(literal)).toThrow(message);
     }
   });
 });
@@ -358,13 +361,16 @@ describe('CharStream over a chunk source', () => {
     }
 
     expect(summarize(chunky)).toStrictEqual(whole);
-    expect(chunky.map((t) => t.value)).toStrictEqual(tokensOf(text).map((t) => t.value));
+    expect(chunky.map((t) => t.value))
+      .toStrictEqual(tokensOf(text).map((t) => t.value));
   });
 
   test('parses the same in small chunks as in one', () => {
     for (const text of ['[1, "x\\ty", (: 0x 0a0b :), (# h: AQ #), (: T@1: { a: 1.5 } :), @s, (= epochDay: 2 =)]']) {
-      const whole  = Stringifier.stringify(ValueParser.parseOne(text), Stringifier.COMPACT);
-      const chunky = Stringifier.stringify(ValueParser.parseOne(chunkySource(text)), Stringifier.COMPACT);
+      const compact = (value) =>
+        Stringifier.stringify(value, Stringifier.COMPACT);
+      const whole   = compact(ValueParser.parseOne(text));
+      const chunky  = compact(ValueParser.parseOne(chunkySource(text)));
       expect(chunky).toBe(whole);
     }
     expect(Expression.parse(chunkySource('value [ 1 ] . length')).stepCount).toBe(2);
@@ -386,8 +392,16 @@ describe('CharStream over a chunk source', () => {
     for (const text of ['(: Abc :)', '[1,\n  2,\n  3', '"\u{1f600}\\q"', '1 /* never']) {
       let whole = null;
       let chunky = null;
-      try { ValueParser.parseOne(text); } catch (e) { whole = e.message; }
-      try { ValueParser.parseOne(chunkySource(text)); } catch (e) { chunky = e.message; }
+      try {
+        ValueParser.parseOne(text);
+      } catch (e) {
+        whole = e.message;
+      }
+      try {
+        ValueParser.parseOne(chunkySource(text));
+      } catch (e) {
+        chunky = e.message;
+      }
       expect(whole).not.toBeNull();
       expect(chunky).toBe(whole);
     }
@@ -409,7 +423,8 @@ describe('CharStream over a chunk source', () => {
       }
     }
 
-    expect(count).toBe(2000 + 1999 + 2 + 1); // Numbers, commas, brackets, and the end.
+    // Numbers, commas, brackets, and the end.
+    expect(count).toBe(2000 + 1999 + 2 + 1);
     expect(text.length).toBeGreaterThan(9000);
     expect(maxBuffer).toBeLessThan(100);
     expect(stream._testing_bufferLength()).toBe(0);

@@ -19,7 +19,8 @@ export class Stringifier {
   static SIMPLE_INDENTED = 'simple-indented';
 
   /** @type {Array<string>} All the format names. */
-  static FORMATS = Object.freeze([Stringifier.COMPACT, Stringifier.SIMPLE_INDENTED]);
+  static FORMATS =
+    Object.freeze([Stringifier.COMPACT, Stringifier.SIMPLE_INDENTED]);
 
   /** @type {string} One level of indentation. */
   static #INDENT = '  ';
@@ -52,9 +53,12 @@ export class Stringifier {
   static #compact(value) {
     switch (value.typeName) {
       case 'array': {
-        return `[${Stringifier.#elementsOf(value).map((e) => (
-          (e.holes === undefined) ? Stringifier.#compact(e.value) : Stringifier.#holeText(e.holes, false)
-        )).join(',')}]`;
+        const items = Stringifier.#elementsOf(value).map((e) => (
+          (e.holes === undefined)
+            ? Stringifier.#compact(e.value)
+            : Stringifier.#holeText(e.holes, false)
+        ));
+        return `[${items.join(',')}]`;
       }
       case 'bytes': {
         return `(:0x${Stringifier.#hexOf(value.value)}:)`;
@@ -101,7 +105,9 @@ export class Stringifier {
     switch (value.typeName) {
       case 'array': {
         const items = Stringifier.#elementsOf(value).map((e) => (
-          (e.holes === undefined) ? Stringifier.#indented(e.value, level + 1) : Stringifier.#holeText(e.holes, true)
+          (e.holes === undefined)
+            ? Stringifier.#indented(e.value, level + 1)
+            : Stringifier.#holeText(e.holes, true)
         ));
         return multiline(items, '[', ']');
       }
@@ -114,7 +120,8 @@ export class Stringifier {
         for (let i = 0; i < bytes.length; i += 16) {
           const groups = [];
           for (let j = i; (j < i + 16) && (j < bytes.length); j += 4) {
-            groups.push(Stringifier.#hexOf(bytes.subarray(j, Math.min(j + 4, bytes.length))));
+            const group = bytes.subarray(j, Math.min(j + 4, bytes.length));
+            groups.push(Stringifier.#hexOf(group));
           }
           lines.push(`${indentIn}${groups.join(' ')}`);
         }
@@ -185,7 +192,8 @@ export class Stringifier {
     for (let i = 0; i < elements.length; i++) {
       if (elements[i] === Hole.INSTANCE) {
         let holes = 1;
-        while ((i + 1 < elements.length) && (elements[i + 1] === Hole.INSTANCE)) {
+        while ((i + 1 < elements.length)
+            && (elements[i + 1] === Hole.INSTANCE)) {
           holes++;
           i++;
         }
@@ -355,7 +363,9 @@ export class Stringifier {
    * @returns {string} The text.
    */
   static #tagText(tag, allowVersion) {
-    const match = allowVersion ? /^([^@]*)(?:@(0|[1-9][0-9]*))?$/.exec(tag) : [tag, tag];
+    const match = allowVersion
+      ? /^([^@]*)(?:@(0|[1-9][0-9]*))?$/.exec(tag)
+      : [tag, tag];
 
     if (match && IdentifierUtil.isIdentifier(match[1])) {
       return tag;

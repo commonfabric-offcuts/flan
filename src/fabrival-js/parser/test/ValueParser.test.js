@@ -1,13 +1,14 @@
 import {
-  FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricInteger, FabricNull, FabricRecord, FabricString,
-  FabricUndefined, Hole
+  FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricInteger,
+  FabricNull, FabricRecord, FabricString, FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
 
-const compact = (text) => Stringifier.stringify(ValueParser.parseOne(text), Stringifier.COMPACT);
+const compact = (text) =>
+  Stringifier.stringify(ValueParser.parseOne(text), Stringifier.COMPACT);
 
 describe('parseOne()', () => {
   test('rejects empty input', () => {

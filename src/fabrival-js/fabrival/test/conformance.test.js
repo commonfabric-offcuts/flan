@@ -14,7 +14,8 @@ import { ValueParser } from '@this/parser';
 const files = ConformanceUtil.parseAll(CONFORMANCE_FILES);
 
 const compact  = (value) => Stringifier.stringify(value, Stringifier.COMPACT);
-const indented = (value) => Stringifier.stringify(value, Stringifier.SIMPLE_INDENTED);
+const indented = (value) =>
+  Stringifier.stringify(value, Stringifier.SIMPLE_INDENTED);
 
 /**
  * Runs a function which is expected to throw, and returns the message of what
@@ -58,18 +59,21 @@ describe('conformance suite', () => {
           test('value parses', () => {
             expect(() => ValueParser.parseOne(file.value.text)).not.toThrow();
           });
-          test.each(file.accesses.map((a) => [a.line, a.expr, a.expected, a.expectedError]))('line %s: %s', (line_unused, expr, expected, expectedError) => {
+          const rows = file.accesses.map(
+            (a) => [a.line, a.expr, a.expected, a.expectedError]);
+          test.each(rows)('line %s: %s', (line_unused, expr, expected, expectedError) => {
             const value      = ValueParser.parseOne(file.value.text);
             const expression = Expression.parse(expr);
+            const evaluate   = () => expression.evaluate(value);
 
             if (expected === null) {
-              expect(() => expression.evaluate(value)).toThrow(FabrivalRuntimeError);
+              expect(evaluate).toThrow(FabrivalRuntimeError);
               if (expectedError !== null) {
-                expect(() => expression.evaluate(value)).toThrow(expectedError);
-                expect(errorMessageOf(() => expression.evaluate(value))).toBe(expectedError);
+                expect(evaluate).toThrow(expectedError);
+                expect(errorMessageOf(evaluate)).toBe(expectedError);
               }
             } else {
-              const result = expression.evaluate(value);
+              const result = evaluate();
               const want   = ValueParser.parseOne(expected);
               expect(compact(result)).toBe(compact(want));
               expect(result.equals(want)).toBe(true);
@@ -78,19 +82,25 @@ describe('conformance suite', () => {
           break;
         }
         case 'reject': {
-          test.each(file.cases.map((c) => [c.line, c.text, c.expectedError]))('line %s is rejected', (line_unused, text, expectedError) => {
-            expect(() => ValueParser.parseOne(text)).toThrow(FabrivalSyntaxError);
+          const rows = file.cases.map((c) => [c.line, c.text, c.expectedError]);
+          test.each(rows)('line %s is rejected', (line_unused, text, expectedError) => {
+            const parse = () => ValueParser.parseOne(text);
+
+            expect(parse).toThrow(FabrivalSyntaxError);
             if (expectedError !== null) {
-              expect(errorMessageOf(() => ValueParser.parseOne(text))).toBe(expectedError);
+              expect(errorMessageOf(parse)).toBe(expectedError);
             }
           });
           break;
         }
         case 'conversion': {
-          test.each(file.cases.map((c) => [c.line, c.format, c.source, c.expected]))(
-            'line %s converts to %s', (line_unused, format, source, expected) => {
-              expect(Stringifier.stringify(ValueParser.parseOne(source), format)).toBe(expected);
-            });
+          const rows = file.cases.map(
+            (c) => [c.line, c.format, c.source, c.expected]);
+          test.each(rows)('line %s converts to %s', (line_unused, format, source, expected) => {
+            const value = ValueParser.parseOne(source);
+
+            expect(Stringifier.stringify(value, format)).toBe(expected);
+          });
           break;
         }
         default: {

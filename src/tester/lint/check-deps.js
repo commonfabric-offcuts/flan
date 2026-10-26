@@ -96,11 +96,14 @@ function main() {
   const packages = readdirSync(treeDir)
     .filter((name) => existsSync(join(treeDir, name, 'package.json')))
     .sort();
-  const files    = packages.flatMap((pkg) => findJsFiles(join(treeDir, pkg))).sort();
+  const files    = packages
+    .flatMap((pkg) => findJsFiles(join(treeDir, pkg)))
+    .sort();
   const fileSet  = new Set(files.map((f) => relative(treeDir, f).split(sep).join('/')));
   const problems = [];
   const graph    = new Map(); // relative path -> array of relative paths
-  const runtimeDeps = new Map(); // package -> Set of packages its runtime files import
+  // Package -> Set of packages its runtime files import.
+  const runtimeDeps = new Map();
 
   const relOf = (path) => relative(treeDir, path).split(sep).join('/');
 

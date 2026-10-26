@@ -21,7 +21,8 @@ export class FabricBoolean extends BaseFabricValue {
 
     if (typeof value !== 'boolean') {
       throw FabrivalArgumentError.mustBe('value', 'boolean');
-    } else if ((FabricBoolean.TRUE !== undefined) && (FabricBoolean.FALSE !== undefined)) {
+    } else if ((FabricBoolean.TRUE !== undefined)
+        && (FabricBoolean.FALSE !== undefined)) {
       throw FabrivalArgumentError.limitedInstances('FabricBoolean', 'FabricBoolean.from()', 2);
     }
 

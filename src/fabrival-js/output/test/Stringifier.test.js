@@ -21,7 +21,8 @@ describe('stringify()', () => {
   `('renders float $value as $expected', ({ value, expected }) => {
     const float = new FabricFloat(value);
     expect(Stringifier.stringify(float, Stringifier.COMPACT)).toBe(expected);
-    expect(Stringifier.stringify(float, Stringifier.SIMPLE_INDENTED)).toBe(expected);
+    expect(Stringifier.stringify(float, Stringifier.SIMPLE_INDENTED))
+      .toBe(expected);
   });
 
   test.each`
@@ -31,7 +32,8 @@ describe('stringify()', () => {
   `('renders integer $value as $expected', ({ value, expected }) => {
     const integer = new FabricInteger(value);
     expect(Stringifier.stringify(integer, Stringifier.COMPACT)).toBe(expected);
-    expect(Stringifier.stringify(integer, Stringifier.SIMPLE_INDENTED)).toBe(expected);
+    expect(Stringifier.stringify(integer, Stringifier.SIMPLE_INDENTED))
+      .toBe(expected);
   });
 
   test('sorts record keys by code point, not UTF-16 unit', () => {

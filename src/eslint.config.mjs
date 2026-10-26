@@ -64,7 +64,7 @@ const stylisticRules = {
   '@stylistic/max-len': [
     'error',
     {
-      code:                   120,
+      code:                   80,
       comments:               80,
       ignoreRegExpLiterals:   true,
       ignoreStrings:          true,
@@ -404,7 +404,7 @@ export default [
         'error',
         {
           ...stylisticRules['@stylistic/max-len'][1],
-          comments: 120
+          comments: 80
         }
       ]
     }
@@ -429,7 +429,10 @@ export default [
 
   // Testing files.
   {
-    files: [...inTrees('*/test/**/*.test.{js,mjs,cjs}'), 'tester/test/**/*.test.{js,mjs,cjs}'],
+    files: [
+      ...inTrees('*/test/**/*.test.{js,mjs,cjs}'),
+      'tester/test/**/*.test.{js,mjs,cjs}'
+    ],
     ...jestPlugin.configs['flat/recommended'],
     plugins: {
       jest: jestPlugin
@@ -440,7 +443,17 @@ export default [
     rules: {
       'jsdoc/require-jsdoc':    'off',
       'jest/no-disabled-tests': 'error',
-      'jest/no-focused-tests':  'error' // That is, no `.only...`.
+      'jest/no-focused-tests':  'error', // That is, no `.only...`.
+
+      // Long test names (on `test(...)` and `describe(...)` lines) are a
+      // sanctioned exception to the line length limit, like long strings.
+      '@stylistic/max-len': [
+        'error',
+        {
+          ...stylisticRules['@stylistic/max-len'][1],
+          ignorePattern: '^\\s*(test|describe|it)(\\.each)?\\('
+        }
+      ]
     }
   }
 ];

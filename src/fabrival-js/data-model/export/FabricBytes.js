@@ -60,7 +60,9 @@ export class FabricBytes extends BaseFabricValue {
    * @throws {FabrivalArgumentError} Thrown if the slice or the target range is
    *   out of bounds.
    */
-  copyInto(target, targetOffset = 0, sliceStart = 0, sliceEnd = this.#bytes.length) {
+  copyInto(
+      target, targetOffset = 0, sliceStart = 0,
+      sliceEnd = this.#bytes.length) {
     const length = this.#bytes.length;
 
     if (!(target instanceof Uint8Array)) {
@@ -80,7 +82,8 @@ export class FabricBytes extends BaseFabricValue {
     const count = sliceEnd - sliceStart;
 
     if ((targetOffset + count) > target.length) {
-      throw FabrivalArgumentError.copyOverrunsTarget(count, targetOffset, target.length);
+      throw FabrivalArgumentError.copyOverrunsTarget(
+        count, targetOffset, target.length);
     }
 
     target.set(this.#bytes.subarray(sliceStart, sliceEnd), targetOffset);

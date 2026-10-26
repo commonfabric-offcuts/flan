@@ -306,7 +306,8 @@ async function main() {
   const [dir, ...baseCommand] = rest;
   const command = [...baseCommand, '--read=one-value'];
 
-  if (!(dir && (baseCommand.length > 0) && Number.isInteger(jobs) && (jobs > 0))) {
+  if (!(dir && (baseCommand.length > 0)
+      && Number.isInteger(jobs) && (jobs > 0))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--only=<text>] <conformance-dir> <command> [<arg>...]');
     return 2;
   }

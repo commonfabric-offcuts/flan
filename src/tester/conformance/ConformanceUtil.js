@@ -135,9 +135,19 @@ export class ConformanceUtil {
       const equalsMatch = ConformanceUtil.#EQUALS_LINE_REGEX.exec(text);
 
       if (errorMatch) {
-        accesses.push({ line, expr: errorMatch[1], expected: null, expectedError: errorMatch[2] ?? null });
+        accesses.push({
+          line,
+          expr:          errorMatch[1],
+          expected:      null,
+          expectedError: errorMatch[2] ?? null
+        });
       } else if (equalsMatch) {
-        accesses.push({ line, expr: equalsMatch[1], expected: equalsMatch[2], expectedError: null });
+        accesses.push({
+          line,
+          expr:          equalsMatch[1],
+          expected:      equalsMatch[2],
+          expectedError: null
+        });
       } else {
         throw new Error(`${path}:${line}: Not an access line: ${text}`);
       }

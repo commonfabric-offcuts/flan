@@ -21,7 +21,15 @@ const rootSuite = { name: '', suites: [], tests: [], beforeAll: [], afterAll: []
 let currentSuite = rootSuite;
 
 function describe(name, fn) {
-  const suite = { name, suites: [], tests: [], beforeAll: [], afterAll: [], beforeEach: [], afterEach: [] };
+  const suite = {
+    name,
+    suites:     [],
+    tests:      [],
+    beforeAll:  [],
+    afterAll:   [],
+    beforeEach: [],
+    afterEach:  []
+  };
   currentSuite.suites.push(suite);
 
   const previous = currentSuite;
@@ -104,8 +112,12 @@ function tableFromTemplate(strings, values) {
 
 test.each = (table, ...templateValues) => {
   const rows = Array.isArray(table) && !('raw' in table)
-    ? table.map((entry) => ({ args: Array.isArray(entry) ? entry : [entry], row: null }))
-    : tableFromTemplate(table, templateValues).map((row) => ({ args: [row], row }));
+    ? table.map((entry) => ({
+      args: Array.isArray(entry) ? entry : [entry],
+      row:  null
+    }))
+    : tableFromTemplate(table, templateValues)
+      .map((row) => ({ args: [row], row }));
 
   return (name, fn) => {
     for (const { args, row } of rows) {
@@ -123,7 +135,8 @@ globalThis.beforeEach = (fn) => currentSuite.beforeEach.push(fn);
 globalThis.afterEach  = (fn) => currentSuite.afterEach.push(fn);
 globalThis.expect     = expect;
 
-async function runSuite(suite, prefix, inheritedBefore, inheritedAfter, results) {
+async function runSuite(
+    suite, prefix, inheritedBefore, inheritedAfter, results) {
   const fullName   = suite.name ? [...prefix, suite.name] : prefix;
   const beforeEach = [...inheritedBefore, ...suite.beforeEach];
   const afterEach  = [...suite.afterEach, ...inheritedAfter];

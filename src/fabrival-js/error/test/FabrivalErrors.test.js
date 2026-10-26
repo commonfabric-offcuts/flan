@@ -121,11 +121,13 @@ describe('FabrivalArgumentError', () => {
       .toBe('Use `FabricNull.INSTANCE`; `FabricNull` has exactly one instance.');
     expect(FabrivalArgumentError.limitedInstances('FabricBoolean', 'FabricBoolean.from()', 2).message)
       .toBe('Use `FabricBoolean.from()`; `FabricBoolean` has exactly two instances.');
-    expect(FabrivalArgumentError.notFabricValue(5n)).toBeInstanceOf(FabrivalError);
+    expect(FabrivalArgumentError.notFabricValue(5n))
+      .toBeInstanceOf(FabrivalError);
   });
 
   test('describes odd values without throwing', () => {
-    expect(() => FabrivalArgumentError.notFabricValue(Object.create(null))).not.toThrow();
+    expect(() => FabrivalArgumentError.notFabricValue(Object.create(null)))
+      .not.toThrow();
     expect(FabrivalArgumentError.notFabricValue(null).message).toBe('Expected a `FabricValue`; got `null`.');
     expect(FabrivalArgumentError.notFabricValue(5n).message).toBe('Expected a `FabricValue`; got `5n`.');
     expect(FabrivalArgumentError.notFabricValue(new Map()).message).toBe('Expected a `FabricValue`; got `Map`.');

@@ -1,6 +1,7 @@
 import {
-  FabricBytes, FabricDurationDay, FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricInteger, FabricKeyPair,
-  FabricRegExp, FabricString, FabricUnavailable
+  FabricBytes, FabricDurationDay, FabricDurationNsec, FabricEpochDay,
+  FabricEpochNsec, FabricInteger, FabricKeyPair, FabricRegExp, FabricString,
+  FabricUnavailable
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Stringifier } from '@this/output';
@@ -33,7 +34,8 @@ describe('temporal types', () => {
 
   test('the base is abstract and types are distinct', () => {
     expect(() => new BaseTemporal(1n)).toThrow(FabrivalArgumentError);
-    expect(new FabricEpochNsec(1n).equals(new FabricDurationNsec(1n))).toBe(false);
+    expect(new FabricEpochNsec(1n).equals(new FabricDurationNsec(1n)))
+      .toBe(false);
   });
 });
 
@@ -52,7 +54,8 @@ describe('FabricKeyPair', () => {
 
   test('rejects bad parts', () => {
     expect(() => new FabricKeyPair('', bytes(1), bytes(2))).toThrow(FabrivalArgumentError);
-    expect(() => new FabricKeyPair(1, bytes(1), bytes(2))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricKeyPair(1, bytes(1), bytes(2)))
+      .toThrow(FabrivalArgumentError);
     expect(() => new FabricKeyPair('a', 'AQ', bytes(2))).toThrow(FabrivalArgumentError);
     expect(() => new FabricKeyPair('a', bytes(1), null)).toThrow(FabrivalArgumentError);
   });

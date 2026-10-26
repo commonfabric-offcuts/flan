@@ -154,7 +154,8 @@ export class CharStream {
    * @returns {CharStream.Mark} The mark.
    */
   mark() {
-    const mark = new CharStream.Mark(this, this.#position, this.#line, this.#column, this.#afterHighSurrogate);
+    const mark = new CharStream.Mark(
+      this, this.#position, this.#line, this.#column, this.#afterHighSurrogate);
 
     this.#marks.add(mark);
     return mark;
@@ -265,7 +266,9 @@ export class CharStream {
    * @returns {string} The text.
    */
   #textFrom(position) {
-    return this.#buffer.slice(position - this.#bufferStart, this.#position - this.#bufferStart);
+    const start = this.#bufferStart;
+
+    return this.#buffer.slice(position - start, this.#position - start);
   }
 
   /**
@@ -348,7 +351,11 @@ export class CharStream {
      * of the position.
      */
     get location() {
-      return { path: this.#stream.path, line: this.#line, column: this.#column };
+      return {
+        path:   this.#stream.path,
+        line:   this.#line,
+        column: this.#column
+      };
     }
 
     /** @returns {number} The absolute position. */
@@ -369,7 +376,8 @@ export class CharStream {
      */
     reset() {
       this.#stream.#retire(this);
-      this.#stream.#rewind(this.#position, this.#line, this.#column, this.#afterHighSurrogate);
+      this.#stream.#rewind(
+        this.#position, this.#line, this.#column, this.#afterHighSurrogate);
     }
 
     /**

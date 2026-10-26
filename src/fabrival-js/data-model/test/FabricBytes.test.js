@@ -60,7 +60,10 @@ describe('string-taking constructors', () => {
   test('reject other things', () => {
     expect(() => new FabricSymbol(123)).toThrow(FabrivalArgumentError);
     expect(() => new FabricInstance(null, FabricString.from('x'))).toThrow(FabrivalArgumentError);
-    expect(() => new FabricHash(undefined, new FabricBytes(new Uint8Array([1])))).toThrow(FabrivalArgumentError);
+    const bytes = new FabricBytes(new Uint8Array([1]));
+
+    expect(() => new FabricHash(undefined, bytes))
+      .toThrow(FabrivalArgumentError);
   });
 
   test('`FabricString.from()` returns the same instance for a `FabricString`', () => {

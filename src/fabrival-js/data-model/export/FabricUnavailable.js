@@ -33,8 +33,12 @@ export class FabricUnavailable extends BaseFabricValue {
     super();
 
     this.#reason       = FabricString.from(reason);
-    this.#errorKind    = (errorKind === null) ? null : FabricString.from(errorKind);
-    this.#errorMessage = (errorMessage === null) ? null : FabricString.from(errorMessage);
+    this.#errorKind    = (errorKind === null)
+      ? null
+      : FabricString.from(errorKind);
+    this.#errorMessage = (errorMessage === null)
+      ? null
+      : FabricString.from(errorMessage);
 
     const isError = (this.#reason.value === 'error');
 
@@ -43,11 +47,15 @@ export class FabricUnavailable extends BaseFabricValue {
     } else if (isError && (this.#errorKind === null)) {
       throw FabrivalArgumentError.unavailableErrorNeedsKind();
     } else if (!isError && (this.#errorKind !== null)) {
-      throw FabrivalArgumentError.unavailableReasonTakesNoKind(this.#reason.value);
+      throw FabrivalArgumentError.unavailableReasonTakesNoKind(
+        this.#reason.value);
     } else if (!isError && (this.#errorMessage !== null)) {
-      throw FabrivalArgumentError.unavailableReasonTakesNoMessage(this.#reason.value);
-    } else if (isError && !FabricUnavailable.ERROR_KINDS.includes(this.#errorKind.value)) {
-      throw FabrivalArgumentError.unavailableUnknownErrorKind(this.#errorKind.value);
+      throw FabrivalArgumentError.unavailableReasonTakesNoMessage(
+        this.#reason.value);
+    } else if (isError
+        && !FabricUnavailable.ERROR_KINDS.includes(this.#errorKind.value)) {
+      throw FabrivalArgumentError.unavailableUnknownErrorKind(
+        this.#errorKind.value);
     }
   }
 

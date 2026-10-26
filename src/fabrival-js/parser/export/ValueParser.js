@@ -1,7 +1,9 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricDurationDay, FabricDurationNsec, FabricEpochDay,
-  FabricEpochNsec, FabricFloat, FabricHash, FabricInstance, FabricInteger, FabricKeyPair, FabricNull, FabricRecord,
-  FabricRegExp, FabricString, FabricSymbol, FabricUnavailable, FabricUndefined, Hole
+  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricDurationDay,
+  FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat, FabricHash,
+  FabricInstance, FabricInteger, FabricKeyPair, FabricNull, FabricRecord,
+  FabricRegExp, FabricString, FabricSymbol, FabricUnavailable, FabricUndefined,
+  Hole
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
@@ -41,8 +43,11 @@ export class ValueParser extends BaseParser {
   constructor(source, path = null) {
     super(source, path);
 
-    this.#hexTokenizer       = new HexTokenizer(this._prot_stream, this._prot_tokenizer);
-    this.#base64UrlTokenizer = new Base64UrlTokenizer(this._prot_stream, this._prot_tokenizer);
+    const stream    = this._prot_stream;
+    const tokenizer = this._prot_tokenizer;
+
+    this.#hexTokenizer       = new HexTokenizer(stream, tokenizer);
+    this.#base64UrlTokenizer = new Base64UrlTokenizer(stream, tokenizer);
   }
 
   /**
@@ -227,7 +232,8 @@ export class ValueParser extends BaseParser {
       if (countToken.kind !== 'number') {
         throw this._prot_mismatch(countToken, 'a number');
       } else if (countToken.value === null) {
-        throw FabrivalSyntaxError.invalidNumber(countToken.text, countToken.location);
+        throw FabrivalSyntaxError.invalidNumber(
+          countToken.text, countToken.location);
       } else if ((typeof countToken.value !== 'bigint') || (countToken.value <= 0n)) {
         throw FabrivalSyntaxError.holeCountNotPositive(countToken.location);
       }
@@ -281,7 +287,8 @@ export class ValueParser extends BaseParser {
       // The run can contain nothing else, since the tokenizer scans exactly
       // the base64url alphabet plus `+`, `/`, and `=`.
       if (standard !== null) {
-        throw FabrivalSyntaxError.hashPayloadStandardBase64Character(standard[0], payloadToken.location);
+        throw FabrivalSyntaxError.hashPayloadStandardBase64Character(
+          standard[0], payloadToken.location);
       } else if (run.includes('=')) {
         throw FabrivalSyntaxError.hashPayloadPadded(payloadToken.location);
       }
@@ -340,7 +347,8 @@ export class ValueParser extends BaseParser {
       case 'number': {
         typeName = typeToken.text;
         if (!ValueParser.#PRIMITIVE_TYPE_NAMES.includes(typeName)) {
-          throw FabrivalSyntaxError.notPrimitiveTypeName(typeName, typeToken.location);
+          throw FabrivalSyntaxError.notPrimitiveTypeName(
+            typeName, typeToken.location);
         }
         break;
       }
@@ -388,7 +396,8 @@ export class ValueParser extends BaseParser {
         if (parts.algorithm.value === '') {
           throw FabrivalSyntaxError.primitivePayloadEmptyProperty(typeName, 'algorithm', location);
         }
-        return new FabricKeyPair(parts.algorithm, parts.publicKey, parts.privateKey);
+        return new FabricKeyPair(
+          parts.algorithm, parts.publicKey, parts.privateKey);
       }
       case 'regExp': {
         const parts = this.#recordParts(typeName, payload, location,
@@ -407,19 +416,23 @@ export class ValueParser extends BaseParser {
         } else if (isError && (kind === null)) {
           throw FabrivalSyntaxError.unavailableErrorNeedsKind(location);
         } else if (!isError && (kind !== null)) {
-          throw FabrivalSyntaxError.unavailableReasonTakesNoKind(reason, location);
+          throw FabrivalSyntaxError.unavailableReasonTakesNoKind(
+            reason, location);
         } else if (!isError && (message !== null)) {
-          throw FabrivalSyntaxError.unavailableReasonTakesNoMessage(reason, location);
+          throw FabrivalSyntaxError.unavailableReasonTakesNoMessage(
+            reason, location);
         } else if (isError && !FabricUnavailable.ERROR_KINDS.includes(kind)) {
           throw FabrivalSyntaxError.unavailableUnknownErrorKind(kind, location);
         }
 
-        return new FabricUnavailable(parts.reason, parts.errorKind ?? null, parts.errorMessage ?? null);
+        return new FabricUnavailable(
+          parts.reason, parts.errorKind ?? null, parts.errorMessage ?? null);
       }
       default: {
         // A type with a direct syntax: the payload must simply be of that type.
         if (payload.typeName !== typeName) {
-          throw FabrivalSyntaxError.primitivePayloadWrongType(typeName, typeName, payload.typeName, location);
+          throw FabrivalSyntaxError.primitivePayloadWrongType(
+            typeName, typeName, payload.typeName, location);
         }
         return payload;
       }
@@ -450,9 +463,11 @@ export class ValueParser extends BaseParser {
       const wantType = required[key] ?? (optional.includes(key) ? 'string' : null);
 
       if (wantType === null) {
-        throw FabrivalSyntaxError.primitivePayloadExtraProperty(typeName, key, location);
+        throw FabrivalSyntaxError.primitivePayloadExtraProperty(
+          typeName, key, location);
       } else if (value.typeName !== wantType) {
-        throw FabrivalSyntaxError.primitivePayloadPropertyWrongType(typeName, key, wantType, value.typeName, location);
+        throw FabrivalSyntaxError.primitivePayloadPropertyWrongType(
+          typeName, key, wantType, value.typeName, location);
       }
 
       result[key] = value;
@@ -460,7 +475,8 @@ export class ValueParser extends BaseParser {
 
     for (const key of Object.keys(required)) {
       if (!(key in result)) {
-        throw FabrivalSyntaxError.primitivePayloadMissingProperty(typeName, key, location);
+        throw FabrivalSyntaxError.primitivePayloadMissingProperty(
+          typeName, key, location);
       }
     }
 
@@ -516,7 +532,8 @@ export class ValueParser extends BaseParser {
       case 'word':
       case 'number': {
         const text = token.text;
-        if (IdentifierUtil.isIdentifier(text) || ValueParser.#WHOLE_NUMBER_REGEX.test(text)) {
+        if (IdentifierUtil.isIdentifier(text)
+            || ValueParser.#WHOLE_NUMBER_REGEX.test(text)) {
           return text;
         }
         throw FabrivalSyntaxError.invalidRecordKey(text, token.location);
@@ -546,9 +563,11 @@ export class ValueParser extends BaseParser {
         const text = token.text;
         const [, name, version] = /^([^@]*)(?:@(.*))?$/.exec(text);
 
-        if (!IdentifierUtil.isIdentifier(name) || ((version !== undefined) && !allowVersion)) {
+        if (!IdentifierUtil.isIdentifier(name)
+            || ((version !== undefined) && !allowVersion)) {
           throw FabrivalSyntaxError.invalidTag(text, token.location);
-        } else if ((version !== undefined) && !ValueParser.#WHOLE_NUMBER_REGEX.test(version)) {
+        } else if ((version !== undefined)
+            && !ValueParser.#WHOLE_NUMBER_REGEX.test(version)) {
           throw FabrivalSyntaxError.invalidTagVersion(text, token.location);
         }
 

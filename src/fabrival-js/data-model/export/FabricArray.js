@@ -25,7 +25,8 @@ export class FabricArray extends BaseFabricValue {
     const copy = Object.freeze([...elements]);
 
     for (const element of copy) {
-      if (!((element instanceof BaseFabricValue) || (element === Hole.INSTANCE))) {
+      if (!((element instanceof BaseFabricValue)
+          || (element === Hole.INSTANCE))) {
         throw FabrivalArgumentError.mustBeOneOf('element', ['FabricValue', 'Hole']);
       }
     }

@@ -78,7 +78,9 @@ export class Expression {
    *   valid expression.
    */
   static parse(source, path = null) {
-    return new Expression(new Expression.#Parser(source, path).parseExpression());
+    const parser = new Expression.#Parser(source, path);
+
+    return new Expression(parser.parseExpression());
   }
 
   /**

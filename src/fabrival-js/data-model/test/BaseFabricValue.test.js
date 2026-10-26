@@ -1,6 +1,7 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricHash, FabricInstance, FabricInteger,
-  FabricNull, FabricRecord, FabricString, FabricSymbol, FabricUndefined, Hole
+  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
+  FabricHash, FabricInstance, FabricInteger, FabricNull, FabricRecord,
+  FabricString, FabricSymbol, FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Expression } from '@this/expression';
@@ -32,7 +33,8 @@ describe('BaseFabricValue', () => {
         continue;
       }
       expect(value).toBeInstanceOf(BaseFabricValue);
-      expect(value).toBeInstanceOf(BaseFabricValue.classForTypeName(value.typeName));
+      expect(value)
+        .toBeInstanceOf(BaseFabricValue.classForTypeName(value.typeName));
       expect(value._model_type).toBeInstanceOf(FabricString);
       expect(value._model_type.value).toBe(value.typeName);
       expect(Object.isFrozen(value)).toBe(true);
@@ -120,7 +122,8 @@ describe('singletons and constructors', () => {
     expect(() => new FabricString(1)).toThrow(FabrivalArgumentError);
     expect(() => new FabricBytes([1])).toThrow(FabrivalArgumentError);
     expect(() => new FabricArray([1n])).toThrow(FabrivalArgumentError);
-    expect(() => new FabricRecord([[1, int(1)]])).toThrow(FabrivalArgumentError);
+    expect(() => new FabricRecord([[1, int(1)]]))
+      .toThrow(FabrivalArgumentError);
     expect(() => new FabricRecord([['a', 1n]])).toThrow(FabrivalArgumentError);
     expect(() => new FabricSymbol(1)).toThrow(FabrivalArgumentError);
     expect(() => new FabricInstance('T', 1n)).toThrow(FabrivalArgumentError);
