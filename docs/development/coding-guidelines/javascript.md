@@ -31,29 +31,51 @@ TLDR of the enforced style, for orientation:
 related section: external packages first, then other packages of this project,
 then intra-package `#` imports. Two blank lines follow the last import.
 
-### Submodules
+### Packages
 
-A library's `lib/` is organized as submodules: one subdirectory each, with an
-`index.js` that re-exports the submodule's public classes. Rules, checked by
-`scripts/dev-lint` (via `src/tester/lint/check-deps.js`):
+A JS tree (such as `src/fabrival-js`) is a set of packages under the umbrella
+name `@this`: one directory per package, named for the package (`parser/` is
+`@this/parser`). Each package has:
 
-* No circular dependencies, between files or between submodules.
-* Within a submodule, files import siblings directly, as `#x/<module>/<Name>`.
-* Across submodules, files import only the other submodule's entry point, as
-  `#x/<module>`. Nothing reaches into another submodule's files.
-* The package's top-level `index.js` re-exports every submodule's entry point.
+* `package.json`: `"name": "@this/<pkg>"`, `"exports": { ".": "./index.js" }`,
+  `"imports": { "#x/*": "./export/*.js", "#p/*": "./private/*.js" }`, and
+  `"dependencies"` naming exactly the `@this/*` packages its runtime code
+  imports, each as `"*"`.
+* `index.js`: the entry point, one `export { Name } from '#x/Name';` line per
+  exported class. An umbrella package such as `@this/fabrival` instead
+  re-exports other packages' entry points, `export * from '@this/<pkg>';`.
+* `export/`: the classes the package exports, one per file.
+* `private/`: classes used only within the package. Present only when there is
+  something to put in it.
+* `test/`: the package's unit tests, `<Subject>.test.js`.
+* `bin/`: CLI entry points, for a package that has them (`@this/fvi`).
+* `README.md`: a sentence or two on what the package is for.
 
-Each `package.json` lists the submodule entry points explicitly in `imports`
-(`"#x/<module>": "./lib/<module>/index.js"`), ahead of the general
-`"#x/*": "./lib/*.js"` pattern.
+Imports name what they import by where it lives: a sibling in the same package
+as `#x/<Name>` (exported) or `#p/<Name>` (private), and another package only
+by its entry point, `@this/<pkg>`. A test may also import its own package's
+entry point and privates, and any other package's entry point. The dependency
+checker (`src/tester/lint/check-deps.js`, run by `scripts/dev-lint`) enforces
+all of this: every import resolves; no circular dependencies between files
+(and so none between packages); no reaching into another package's files; an
+entry point re-exports only its own `export/` files or other entry points; and
+each `package.json` declares exactly the `@this/*` packages that the package's
+runtime files import (test-only imports need no entry, since the built tree
+makes every package available to every test).
+
+`@this` is the development-time umbrella. A library distribution renames it by
+rewriting package names and import specifiers mechanically; nothing else in
+the source depends on the spelling. The build (`scripts/dev-build`) assembles
+a tree as `out/<tree>/node_modules/@this/<pkg>/`, so Node resolves `@this/*`
+the ordinary way; see `docs/development/building.md`.
 
 ## Runtime neutrality
 
-Everything under `lib/` runs unchanged in Node, in a browser, and (for
-`fabrival-js-wasm`) wherever the transpiled component runs. So `lib/` uses only
-ECMAScript built-ins: no `node:` imports, and no `process`, `Buffer`, or
-filesystem access. Those belong in `bin/` (the CLI) and in build scripts. The
-linter enforces this per directory.
+Every package's `export/`, `private/`, and `index.js` runs unchanged in Node,
+in a browser, and (for `fabrival-js-wasm`) wherever the transpiled component
+runs. So they use only ECMAScript built-ins: no `node:` imports, and no
+`process`, `Buffer`, or filesystem access. Those belong in a package's `bin/`
+(the CLI) and in build scripts. The linter enforces this per directory.
 
 ## Code comments
 

@@ -14,8 +14,14 @@ const thisDir   = dirname(fileURLToPath(import.meta.url));
 const testerDir = dirname(thisDir);
 
 async function findTests(dir) {
-  const found   = [];
-  const entries = await readdir(dir, { withFileTypes: true, recursive: true });
+  const found = [];
+  let   entries;
+
+  try {
+    entries = await readdir(dir, { withFileTypes: true, recursive: true });
+  } catch {
+    return found; // No such directory.
+  }
 
   for (const entry of entries) {
     if (entry.isFile() && /\.test\.(js|mjs|cjs)$/.test(entry.name)) {
@@ -34,7 +40,13 @@ async function main() {
     return 2;
   }
 
-  const tests = await findTests(join(treeDir, 'tests'));
+  // A product tree's tests live inside its assembled packages; this tooling's
+  // own live directly in `test/`. Same two places as `jest.config.mjs`.
+  const packagesDir = join(treeDir, 'node_modules', '@this');
+  const tests       = (await findTests(join(treeDir, 'test')))
+    .concat(await findTests(packagesDir))
+    .filter((t) => /[/\\]test[/\\]/.test(t.slice(treeDir.length)))
+    .sort();
 
   if (tests.length === 0) {
     console.error(`No tests found under: ${treeDir}`);

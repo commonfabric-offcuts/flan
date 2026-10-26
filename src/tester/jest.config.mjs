@@ -10,7 +10,12 @@ import { fileURLToPath } from 'node:url';
 const thisDir = dirname(fileURLToPath(import.meta.url));
 
 export default {
-  testMatch: ['<rootDir>/tests/**/*.test.{js,mjs,cjs}'],
+  // A product tree's tests live inside its assembled packages, under
+  // `node_modules/@this/<package>/test/`; this tooling's own live in `test/`.
+  testMatch: [
+    '<rootDir>/node_modules/@this/*/test/**/*.test.{js,mjs,cjs}',
+    '<rootDir>/test/**/*.test.{js,mjs,cjs}'
+  ],
 
   // Tests get at this tooling (notably `conformance/`) as `fabrival-tester/`,
   // without it having to be installed into the tree under test. The browser
@@ -22,6 +27,13 @@ export default {
   // The code is plain ES modules; no transformation wanted.
   transform: {},
 
-  // Do not pick up anything from any `node_modules`.
-  testPathIgnorePatterns: ['/node_modules/']
+  // Without this, there is a "secret" ignore pattern which prevents any files
+  // under a `node_modules` directory from being found.
+  haste: {
+    retainAllFiles: true
+  },
+
+  // Without explicitly setting this to an empty array, `/node_modules/` would
+  // be ignored, which is exactly where a product tree's tests are.
+  testPathIgnorePatterns: []
 };

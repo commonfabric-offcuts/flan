@@ -314,11 +314,11 @@ const jsdocRules = {
   ]
 };
 
-// The JS trees, and the per-directory layout within each (see BL-004):
-// `lib/` (runtime-neutral library), `bin/` (CLI entry points, Node), and
-// `tests/` (Jest-style unit tests). `tester/` is test tooling, not a product
-// tree; it is covered separately below, though its own `tests/` are treated
-// like any other.
+// The JS trees, each a directory of `@this/*` packages, and the layout within
+// each package: `export/` and `private/` (runtime-neutral library code) with an
+// `index.js` entry point, `bin/` (CLI entry points, Node), and `test/`
+// (Jest-style unit tests). `tester/` is test tooling, not a product tree; it is
+// covered separately below, though its own `test/` is treated like any other.
 const jsTrees = ['fabrival-js', 'fabrival-js-wasm'];
 const inTrees = (pattern) => jsTrees.map((tree) => `${tree}/${pattern}`);
 
@@ -353,10 +353,14 @@ export default [
     }
   },
 
-  // Library files, and each tree's entry point: ECMAScript built-ins only, and
-  // self-freezing classes.
+  // Library files (each package's `export/`, `private/`, and `index.js`):
+  // ECMAScript built-ins only, and self-freezing classes.
   {
-    files: [...inTrees('lib/**/*.{js,mjs,cjs}'), ...inTrees('index.js')],
+    files: [
+      ...inTrees('*/export/**/*.{js,mjs,cjs}'),
+      ...inTrees('*/private/**/*.{js,mjs,cjs}'),
+      ...inTrees('*/index.js')
+    ],
     rules: {
       ...disallowedFunctionalityNonTesting,
       ...disallowedFunctionalityLibrary,
@@ -367,7 +371,7 @@ export default [
   // The expression evaluator: the one place that reads `_model_*` members on
   // arbitrary values. Same rules as the library block, minus that selector.
   {
-    files: inTrees('lib/expression/**/*.{js,mjs,cjs}'),
+    files: [...inTrees('expression/export/**/*.{js,mjs,cjs}'), ...inTrees('expression/private/**/*.{js,mjs,cjs}')],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -379,7 +383,7 @@ export default [
   // CLI and other Node-hosted files. A CLI writes to the console, so that is
   // allowed here.
   {
-    files: inTrees('bin/**/*.{js,mjs,cjs}'),
+    files: inTrees('*/bin/**/*.{js,mjs,cjs}'),
     languageOptions: {
       globals: globals.node
     },
@@ -425,7 +429,7 @@ export default [
 
   // Testing files.
   {
-    files: [...inTrees('tests/**/*.test.{js,mjs,cjs}'), 'tester/tests/**/*.test.{js,mjs,cjs}'],
+    files: [...inTrees('*/test/**/*.test.{js,mjs,cjs}'), 'tester/test/**/*.test.{js,mjs,cjs}'],
     ...jestPlugin.configs['flat/recommended'],
     plugins: {
       jest: jestPlugin

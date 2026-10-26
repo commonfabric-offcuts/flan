@@ -21,7 +21,7 @@ return host-language values. The mapping from the language's accessor names
 to the protocol happens in exactly one place, the evaluator, so the two sides
 cannot collide however the implementation names its own members.
 
-In the JS implementation (`src/fabrival-js/lib/data-model/`) the base is
+In the JS implementation (`src/fabrival-js/data-model/`, the `@this/data-model` package) the base is
 `BaseFabricValue`. One wrinkle: `.type` yields a string value, but the base
 class cannot import `FabricString` without a file-level import cycle (which
 the dependency check forbids), so each concrete class registers itself with
@@ -43,7 +43,7 @@ that bundling cannot change it).
 
 Parsers are hand-written recursive descent over tokens, with no parser
 generator (so no codegen step in the build and no runtime dependency). The JS
-implementation (`src/fabrival-js/lib/parser/`) sets the pattern:
+implementation (`src/fabrival-js/parser/`, the `@this/parser` package) sets the pattern:
 
 * A character stream (`CharStream`) with the contract of a source that
   delivers text incrementally: consumption in order, bounded lookahead (two

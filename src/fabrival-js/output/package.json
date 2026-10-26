@@ -1,0 +1,19 @@
+{
+  "name": "@this/output",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+
+  "exports": {
+    ".": "./index.js"
+  },
+  "imports": {
+    "#x/*": "./export/*.js"
+  },
+
+  "dependencies": {
+    "@this/data-model": "*",
+    "@this/error": "*",
+    "@this/util": "*"
+  }
+}

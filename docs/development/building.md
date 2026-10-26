@@ -134,11 +134,28 @@ guidelines under `docs/development/coding-guidelines/` for what the rules mean.
 scripts/dev-build [--clean] [--js] [--rust]
 ```
 
-JavaScript: copies `src/fabrival-js` to `out/fabrival-js` and `src/tester` to
-`out/tester`, installs each one's `npm` dependencies there (only when its
-`package.json` has changed since the last install), and makes sure Playwright's
-Chromium is present. The copies are exact, so `out/fabrival-js` is the library
-and CLI as they will ship, with nothing pointing back at `src/`.
+JavaScript: assembles `src/fabrival-js` as a Node-resolvable tree under
+`out/fabrival-js`, copies `src/tester` to `out/tester`, installs `npm`
+dependencies in each (only when the `package.json` has changed since the last
+install), and makes sure Playwright's Chromium is present. Nothing in `out/`
+points back at `src/`.
+
+### Package layout
+
+`src/fabrival-js` is a set of packages under the umbrella name `@this`
+(`@this/parser`, `@this/fvi`, and so on; see the JavaScript coding guidelines
+for what a package contains). The build makes them resolvable the ordinary
+Node way: each package is copied to `out/fabrival-js/node_modules/@this/<pkg>/`,
+and a generated `out/fabrival-js/package.json` (named `fabrival-js-build`)
+carries the packages' external dependencies, if any, which `npm install`
+satisfies before the packages are copied in (so `npm` never sees them as
+extraneous). The umbrella name is defined once, in `scripts/lib/dev-common.sh`,
+and the source spells `@this/` literally, so a distribution that renames it is a
+mechanical rewrite.
+
+`out/fabrival-js/bin/fvi.js` is a generated two-line runner that imports the
+CLI from `@this/fvi`; it is the stable path that `scripts/dev-conformance` and
+the manual's examples use.
 
 Rust: builds the workspace in `src/fabrival-rust` natively and for
 `wasm32-wasip2`. Cargo's own output goes to `out/rust-target` (the workspace's
@@ -161,9 +178,11 @@ scripts/dev-test [--build] [--node] [--browser] [--rust] [--tree=<name>]
 Runs the unit tests three ways:
 
 * Under Node, with Jest, via `out/tester/jest.config.mjs`, on each built JS
-  tree (default: `fabrival-js` and `tester`, the test tooling's own tests).
+  tree (default: `fabrival-js` and `tester`, the test tooling's own tests). A
+  product tree's tests are found inside its assembled packages, under
+  `node_modules/@this/<pkg>/test/`.
 * In headless Chromium, via Playwright: `out/tester/browser/build-bundle.js`
-  bundles the tree's `tests/**/*.test.js` with a small Jest-compatible harness
+  bundles the tree's `*/test/**/*.test.js` with a small Jest-compatible harness
   (see `src/tester/README.md`), and `run.js` drives the page and reports.
 * `cargo test` in the Rust workspace.
 

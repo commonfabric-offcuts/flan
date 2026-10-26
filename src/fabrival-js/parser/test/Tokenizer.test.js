@@ -1,0 +1,444 @@
+import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { Expression } from '@this/expression';
+import { Stringifier } from '@this/output';
+import { ValueParser } from '@this/parser';
+
+import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
+import { CharStream } from '#p/CharStream';
+import { HexTokenizer } from '#p/HexTokenizer';
+import { StringTokenizer } from '#p/StringTokenizer';
+import { Token } from '#p/Token';
+import { ValueTokenizer } from '#p/ValueTokenizer';
+import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
+
+
+const tokensOf = (text) => {
+  const tokenizer = new ValueTokenizer(new CharStream(text));
+  const result    = [];
+
+  for (;;) {
+    const token = tokenizer.next();
+    result.push(token);
+    if (token.kind === 'end') {
+      return result;
+    }
+  }
+};
+
+const summarize = (tokens) => tokens.map((t) => `${t.kind}:${t.text}@${t.location.line}:${t.location.column}`);
+
+describe('CharStream', () => {
+  test('tracks line and column by code point as it consumes', () => {
+    const stream = new CharStream('a\u{1f600}b\nc', 'f.txt');
+
+    expect(stream.location).toStrictEqual({ path: 'f.txt', line: 1, column: 1 });
+    stream.advance(3); // `a` and both halves of the emoji.
+    expect(stream.location).toStrictEqual({ path: 'f.txt', line: 1, column: 3 });
+    stream.advance(2); // `b` and the newline.
+    expect(stream.location).toStrictEqual({ path: 'f.txt', line: 2, column: 1 });
+    expect(stream.peek()).toBe('c');
+    expect(stream.atEnd).toBe(false);
+    stream.advance();
+    expect(stream.atEnd).toBe(true);
+    expect(stream.peek()).toBe('');
+  });
+
+  test('bounds lookahead', () => {
+    const stream = new CharStream('abcdefghijkl');
+
+    expect(stream.peek(CharStream.MAX_LOOKAHEAD - 1)).toBe('h');
+    expect(() => stream.peek(CharStream.MAX_LOOKAHEAD)).toThrow(FabrivalArgumentError);
+    expect(() => stream.peek(-1)).toThrow(FabrivalArgumentError);
+    expect(stream.startsWith('abc')).toBe(true);
+    expect(() => stream.startsWith('abcdefghijkl')).toThrow(FabrivalArgumentError);
+  });
+
+  test('marks rewind or read back consumed text, and are used once', () => {
+    const stream = new CharStream('hello\nworld');
+
+    stream.advance(2);
+    const mark = stream.mark();
+    stream.advance(6);
+    expect(mark.textSince()).toBe('llo\nwo');
+    expect(() => mark.textSince()).toThrow(FabrivalArgumentError); // Released.
+    expect(stream.location.line).toBe(2);
+
+    const mark2 = stream.mark();
+    stream.advance(2);
+    mark2.reset();
+    expect(stream.location).toStrictEqual({ path: null, line: 2, column: 3 });
+    expect(stream.peek()).toBe('r');
+    expect(() => mark2.reset()).toThrow(FabrivalArgumentError); // Released.
+
+    const mark3 = stream.mark();
+    mark3.release();
+    expect(() => mark3.release()).toThrow(FabrivalArgumentError);
+    expect(() => mark3.textSince()).toThrow(FabrivalArgumentError);
+  });
+
+  test('takes a string or an iterator of chunks, and rejects anything else', () => {
+    expect(() => new CharStream(123)).toThrow(FabrivalArgumentError);
+    expect(() => new CharStream(() => 'x')).toThrow(FabrivalArgumentError);
+    // An iterable is not an iterator.
+    expect(() => new CharStream(['a', 'b'])).toThrow(FabrivalArgumentError);
+    expect(() => new CharStream([5][Symbol.iterator]()).peek()).toThrow(FabrivalArgumentError);
+    expect(() => new CharStream(['', 'x'][Symbol.iterator]()).peek()).toThrow(FabrivalArgumentError);
+    expect(new CharStream('').atEnd).toBe(true);
+    expect(new CharStream([][Symbol.iterator]()).atEnd).toBe(true);
+
+    const stream = new CharStream(['ab', 'c'][Symbol.iterator]());
+    stream.advance(2);
+    expect(stream.peek()).toBe('c');
+    expect(new CharStream(chunkySource('xyz')).peek(2)).toBe('z');
+  });
+});
+
+describe('WhitespaceTokenizer', () => {
+  test('skips whitespace and comments, and reports an unterminated block comment at its start', () => {
+    const stream = new CharStream('  // line\n /* block */ x');
+    new WhitespaceTokenizer(stream).skip();
+    expect(stream.peek()).toBe('x');
+    expect(stream.location).toStrictEqual({ path: null, line: 2, column: 14 });
+
+    const bad = new CharStream('1 /* never');
+    bad.advance(2);
+    expect(() => new WhitespaceTokenizer(bad).skip()).toThrow('1:3: Unterminated block comment.');
+  });
+
+  test('requires a stream', () => {
+    expect(() => new WhitespaceTokenizer('x')).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('ValueTokenizer', () => {
+  test('produces punctuation, including the two-character delimiters, as single tokens', () => {
+    expect(summarize(tokensOf('(:[{,:*.}]:)(##)(==)'))).toStrictEqual([
+      'punctuation:(:@1:1', 'punctuation:[@1:3', 'punctuation:{@1:4', 'punctuation:,@1:5', 'punctuation::@1:6',
+      'punctuation:*@1:7', 'punctuation:.@1:8', 'punctuation:}@1:9', 'punctuation:]@1:10', 'punctuation::)@1:11',
+      'punctuation:(#@1:13', 'punctuation:#)@1:15', 'punctuation:(=@1:17', 'punctuation:=)@1:19', 'end:@1:21'
+    ]);
+  });
+
+  test('classifies numbers, keeping a malformed one as a token with no value', () => {
+    const [a, b, c, d, e, f] = tokensOf('12 1.5 -0x1f +infinity 007 .5');
+
+    expect([a.kind, a.value]).toStrictEqual(['number', 12n]);
+    expect([b.kind, b.value]).toStrictEqual(['number', 1.5]);
+    expect([c.kind, c.value]).toStrictEqual(['number', -31n]);
+    expect([d.kind, d.value]).toStrictEqual(['number', Infinity]);
+    expect([e.kind, e.text, e.value]).toStrictEqual(['number', '007', null]);
+    expect([f.kind, f.value]).toStrictEqual(['number', 0.5]);
+    expect(tokensOf('1e-5')[0].value).toBe(0.00001);
+    expect(tokensOf('.')[0].kind).toBe('punctuation');
+  });
+
+  test('decodes strings and keeps their source text', () => {
+    const [token] = tokensOf('"a\\nb\\u{41}"');
+
+    expect(token.kind).toBe('string');
+    expect(token.value).toBe('a\nbA');
+    expect(token.text).toBe('"a\\nb\\u{41}"');
+    expect(() => tokensOf('"\\q"')).toThrow('1:2: Invalid escape: `\\q`.');
+    expect(() => tokensOf('"abc')).toThrow('1:5: Unterminated string.');
+  });
+
+  test('reads words, with an instance tag version as part of the word', () => {
+    expect(summarize(tokensOf('true Abc@2 x_1'))).toStrictEqual([
+      'word:true@1:1', 'word:Abc@2@1:6', 'word:x_1@1:12', 'end:@1:15'
+    ]);
+  });
+
+  test('reads symbols as one token and requires the name to be adjacent', () => {
+    const [a, b] = tokensOf('@florp @"x y"');
+
+    expect([a.kind, a.value, a.text]).toStrictEqual(['symbol', 'florp', '@florp']);
+    expect([b.kind, b.value]).toStrictEqual(['symbol', 'x y']);
+    expect(() => tokensOf('@ florp')).toThrow('1:2: Expected an identifier.');
+    expect(() => tokensOf('@1abc')).toThrow('1:2: Not an identifier: `1abc`.');
+  });
+
+  test('reports a character which begins no token', () => {
+    expect(() => tokensOf("'x'")).toThrow("1:1: Unexpected character: `'`.");
+    expect(() => tokensOf('( :')).toThrow('1:1: Unexpected character: `(`.');
+    expect(() => tokensOf('\u{1f600}')).toThrow('1:1: Unexpected character: `\u{1f600}`.');
+  });
+
+  test('locates tokens by code point across lines', () => {
+    expect(summarize(tokensOf('"\u{1f600}" [\n  1'))).toStrictEqual([
+      'string:"\u{1f600}"@1:1', 'punctuation:[@1:5', 'number:1@2:3', 'end:@2:4'
+    ]);
+  });
+
+  test('peeks without consuming', () => {
+    const tokenizer = new ValueTokenizer(new CharStream(' 1 , 2'));
+
+    expect(tokenizer.peek().text).toBe('1');
+    expect(tokenizer.peek().text).toBe('1');
+    expect(tokenizer.next().text).toBe('1');
+    expect(tokenizer.peek().text).toBe(',');
+  });
+});
+
+describe('StringTokenizer', () => {
+  /**
+   * Makes a tokenizer positioned just past the opening quote of the given
+   * literal text.
+   *
+   * @param {string} literal The literal, starting with `"`.
+   * @returns {StringTokenizer} The tokenizer.
+   */
+  const contentsOf = (literal) => {
+    const stream = new CharStream(literal);
+    stream.advance(); // The opening quote.
+    return new StringTokenizer(stream);
+  };
+
+  /**
+   * Makes a tokenizer positioned at the opening quote of the given literal
+   * text, as `readString()` wants.
+   *
+   * @param {string} literal The literal, starting with `"`.
+   * @returns {StringTokenizer} The tokenizer.
+   */
+  const literalOf = (literal) => new StringTokenizer(new CharStream(literal));
+
+  const describeToken = (token) => `${token.kind}:${JSON.stringify(token.text)}=${JSON.stringify(token.value)}@${token.location.line}:${token.location.column}`;
+
+  test('tokenizes contents as runs, escapes, continuations, and the close quote, located by code point', () => {
+    const tokenizer = contentsOf('"a\u{1f600}b\\u{1f389}\\n\\\n x"');
+    const tokens    = [];
+
+    for (let token = tokenizer.next(); token.kind !== 'end'; token = tokenizer.next()) {
+      tokens.push(describeToken(token));
+    }
+
+    expect(tokens).toStrictEqual([
+      'chars:"a\u{1f600}b"="a\u{1f600}b"@1:2',
+      'escape:"\\\\u{1f389}"="\u{1f389}"@1:5',
+      'escape:"\\\\n"="\\n"@1:14',
+      'continuation:"\\\\\\n"=""@1:16',
+      'chars:" x"=" x"@2:1',
+      'closeQuote:"\\""=null@2:3'
+    ]);
+  });
+
+  test('`readString()` decodes a whole literal', () => {
+    const cases = [
+      ['""', ''],
+      ['"I am stringy!"', 'I am stringy!'],
+      ['"quote\\"inside and back\\\\slash"', 'quote"inside and back\\slash'],
+      ['"tab\\there, newline\\nthere, cr\\rhere"', 'tab\there, newline\nthere, cr\rhere'],
+      ['"\u{e9} and \u{1f389} written directly"', '\u{e9} and \u{1f389} written directly'],
+      ['"\\u{e9} and \\u{1f389} written as escapes"', '\u{e9} and \u{1f389} written as escapes'],
+      ['"a\\u{0}b\\u{dfff}c"', 'a\u{0}b\udfffc'],
+      ['"one long line, \\\ncontinued"', 'one long line, continued'],
+      ['"x" trailing', 'x']
+    ];
+
+    for (const [literal, expected] of cases) {
+      expect(literalOf(literal).readString()).toBe(expected);
+    }
+  });
+
+  test('`readString()` requires the stream to be at an opening quote', () => {
+    expect(() => literalOf('x"y"').readString()).toThrow(FabrivalArgumentError);
+    expect(() => contentsOf('"abc"').readString()).toThrow(FabrivalArgumentError);
+  });
+
+  test('locates a problem at its token', () => {
+    const cases = [
+      ['"a\\q"',        '1:3: Invalid escape: `\\q`.'],
+      ['"\\u{}"',       '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u{zz}"',     '1:2: Invalid `\\u{...}` escape.'],
+      ['"\\u41"',       '1:2: Expected `{` after `\\u`.'],
+      ['"\\u{110000}"', '1:2: Code point out of range: `\\u{110000}`.'],
+      ['"abc',          '1:5: Unterminated string.'],
+      ['"abc\\',        '1:5: Unterminated string.'],
+      ['"a\u{1f600}\\q"', '1:4: Invalid escape: `\\q`.']
+    ];
+
+    for (const [literal, message] of cases) {
+      expect(() => literalOf(literal).readString()).toThrow(message);
+      expect(() => tokensOf(literal)).toThrow(message); // Through `ValueTokenizer` too.
+    }
+  });
+});
+
+describe('the special-context tokenizers', () => {
+  test('HexTokenizer reads the marker, hex runs, and the closing delimiter', () => {
+    const stream = new CharStream(' 0x 0102 abCD :)');
+    const hex    = new HexTokenizer(stream);
+
+    expect(hex.next().kind).toBe('hexMarker');
+    expect(hex.next()).toMatchObject({ kind: 'hexRun', value: '0102' });
+    expect(hex.next()).toMatchObject({ kind: 'hexRun', value: 'abCD' });
+    expect(hex.next().isPunctuation(':)')).toBe(true);
+    expect(hex.next().kind).toBe('end');
+  });
+
+  test('Base64UrlTokenizer reads one run, with `-` and `_` as payload', () => {
+    const stream = new CharStream('12-ab_cd #)');
+    const b64    = new Base64UrlTokenizer(stream);
+
+    expect(b64.next()).toMatchObject({ kind: 'base64url', value: '12-ab_cd' });
+    expect(b64.next().isPunctuation('#)')).toBe(true);
+  });
+
+  test('Base64UrlTokenizer takes `+`, `/`, and `=` into the run, for topical errors', () => {
+    const b64 = new Base64UrlTokenizer(new CharStream('AB+/== #)'));
+
+    expect(b64.next()).toMatchObject({ kind: 'base64url', value: 'AB+/==' });
+    expect(b64.next().isPunctuation('#)')).toBe(true);
+  });
+
+  test('hand unrecognized text to the fallback tokenizer, and otherwise report the character', () => {
+    const stream = new CharStream('"x"');
+
+    expect(new HexTokenizer(stream, new ValueTokenizer(stream)).peek().kind).toBe('string');
+    expect(new Base64UrlTokenizer(stream, new ValueTokenizer(stream)).peek().kind).toBe('string');
+    expect(() => new HexTokenizer(stream).next()).toThrow('1:1: Unexpected character: `"`.');
+  });
+
+  test('several tokenizers share one stream and position', () => {
+    const stream = new CharStream('(: 0x 01 :) tail');
+    const value  = new ValueTokenizer(stream);
+    const hex    = new HexTokenizer(stream, value);
+
+    expect(value.next().isPunctuation('(:')).toBe(true);
+    new WhitespaceTokenizer(stream).skip();
+    expect(stream.startsWith('0x')).toBe(true); // The parser's two-character decision.
+    expect(hex.next().kind).toBe('hexMarker');
+    expect(hex.next().value).toBe('01');
+    expect(hex.next().isPunctuation(':)')).toBe(true);
+    expect(value.next()).toMatchObject({ kind: 'word', text: 'tail' });
+  });
+});
+
+/**
+ * Delivers the text in small chunks of varying sizes (1 to 3 characters,
+ * cycling), so that chunk boundaries fall inside tokens.
+ *
+ * @param {string} text The text.
+ * @yields {string} The chunks.
+ */
+function* chunkySource(text) {
+  const sizes = [1, 3, 2, 1, 2, 3];
+  let   at    = 0;
+  let   n     = 0;
+
+  while (at < text.length) {
+    const size = sizes[n++ % sizes.length];
+    yield text.slice(at, at + size);
+    at += size;
+  }
+}
+
+const CORPUS = [
+  '(: Abc@2: [1, "a\\nb\\u{41}", 1.5e-3, -0x1F, +infinity] :)',
+  '/* c */ (# x: AAEC #) // tail',
+  '(: 0x 0102 abCD :)',
+  '{ "k": @sym, 10: (= epochNsec: 1_000 =), a: void }',
+  '"\u{1f600}" [\n  1,\n  void * 2\n]',
+  '(= unavailable: { reason: "error", errorKind: "network" } =)',
+  '(# "a b": (: 0x 01 :) #) :) (= =) ]'
+];
+
+describe('CharStream over a chunk source', () => {
+  test.each(CORPUS)('tokenizes %s the same in small chunks as in one', (text) => {
+    const whole  = summarize(tokensOf(text));
+    const chunky = [];
+    const tokenizer = new ValueTokenizer(new CharStream(chunkySource(text)));
+
+    for (;;) {
+      const token = tokenizer.next();
+      chunky.push(token);
+      if (token.kind === 'end') {
+        break;
+      }
+    }
+
+    expect(summarize(chunky)).toStrictEqual(whole);
+    expect(chunky.map((t) => t.value)).toStrictEqual(tokensOf(text).map((t) => t.value));
+  });
+
+  test('parses the same in small chunks as in one', () => {
+    for (const text of ['[1, "x\\ty", (: 0x 0a0b :), (# h: AQ #), (: T@1: { a: 1.5 } :), @s, (= epochDay: 2 =)]']) {
+      const whole  = Stringifier.stringify(ValueParser.parseOne(text), Stringifier.COMPACT);
+      const chunky = Stringifier.stringify(ValueParser.parseOne(chunkySource(text)), Stringifier.COMPACT);
+      expect(chunky).toBe(whole);
+    }
+    expect(Expression.parse(chunkySource('value [ 1 ] . length')).stepCount).toBe(2);
+  });
+
+  test('peeks and resets across chunk boundaries', () => {
+    const stream    = new CharStream(chunkySource('(: "a\\"b" :)'));
+    const tokenizer = new ValueTokenizer(stream);
+
+    expect(tokenizer.peek().text).toBe('(:');
+    expect(tokenizer.next().text).toBe('(:');
+    expect(tokenizer.peek().value).toBe('a"b');
+    expect(tokenizer.next().value).toBe('a"b');
+    expect(tokenizer.next().text).toBe(':)');
+    expect(tokenizer.next().kind).toBe('end');
+  });
+
+  test('reports the same errors and locations in small chunks', () => {
+    for (const text of ['(: Abc :)', '[1,\n  2,\n  3', '"\u{1f600}\\q"', '1 /* never']) {
+      let whole = null;
+      let chunky = null;
+      try { ValueParser.parseOne(text); } catch (e) { whole = e.message; }
+      try { ValueParser.parseOne(chunkySource(text)); } catch (e) { chunky = e.message; }
+      expect(whole).not.toBeNull();
+      expect(chunky).toBe(whole);
+    }
+  });
+
+  test('keeps the buffer bounded as text is consumed and marks are released', () => {
+    const text   = '[' + Array.from({ length: 2000 }, (_unused, i) => String(i)).join(', ') + ']';
+    const stream = new CharStream(chunkySource(text));
+    const tokenizer = new ValueTokenizer(stream);
+    let   maxBuffer = 0;
+    let   count     = 0;
+
+    for (;;) {
+      const token = tokenizer.next();
+      maxBuffer = Math.max(maxBuffer, stream._testing_bufferLength());
+      count++;
+      if (token.kind === 'end') {
+        break;
+      }
+    }
+
+    expect(count).toBe(2000 + 1999 + 2 + 1); // Numbers, commas, brackets, and the end.
+    expect(text.length).toBeGreaterThan(9000);
+    expect(maxBuffer).toBeLessThan(100);
+    expect(stream._testing_bufferLength()).toBe(0);
+
+    // A live mark pins the buffer; releasing it lets it shrink.
+    const pinned = new CharStream(chunkySource(text));
+    const mark   = pinned.mark();
+    pinned.advance(500);
+    expect(pinned._testing_bufferLength()).toBeGreaterThanOrEqual(500);
+    mark.release();
+    expect(pinned._testing_bufferLength()).toBeLessThan(10);
+  });
+});
+
+describe('Token', () => {
+  test('rejects an unknown kind', () => {
+    expect(() => new Token('florp', 'x', null, { path: null, line: 1, column: 1 })).toThrow(FabrivalArgumentError);
+    expect(Token.PUNCTUATION).toContain(':)');
+  });
+
+  test('is frozen', () => {
+    const token = new ValueTokenizer(new CharStream('1')).next();
+    expect(Object.isFrozen(token)).toBe(true);
+    expect(Object.isFrozen(token.location)).toBe(true);
+  });
+});
+
+describe('error classes used by the tokenizers', () => {
+  test('are the syntax error', () => {
+    expect(() => tokensOf('"\\u41"')).toThrow(FabrivalSyntaxError);
+  });
+});

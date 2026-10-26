@@ -6,9 +6,12 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 there, and `scripts/dev-test` drives it.
 
 * `jest.config.mjs`: configuration for the Node run, which uses Jest proper.
-  The tree under test is passed as `--rootDir`.
+  The tree under test is passed as `--rootDir`; tests are found under
+  `node_modules/@this/*/test/` (a product tree) and `test/` (this tooling).
 * `browser/`: the Chromium run. `build-bundle.js` uses `esbuild` to bundle a
-  tree's `tests/**/*.test.js` together with `shim.js`, a small Jest-compatible
+  tree's tests (a product tree's, inside its assembled packages under
+  `node_modules/@this/*/test/`; this tooling's own, in `test/`) together with
+  `shim.js`, a small Jest-compatible
   harness (`describe`, `test`, hooks, `test.each`) whose `expect` is
   `@vitest/expect`. `run.js` loads the bundle in headless Chromium via
   Playwright and reports.
@@ -23,10 +26,15 @@ there, and `scripts/dev-test` drives it.
   * `run-cli.js`: the implementation-agnostic runner, which drives any `fvi`
     command line against the cases and reports. `scripts/dev-conformance`
     wraps it.
-* `lint/check-deps.js`: checks a product tree's `lib/` submodule structure
-  (no circular dependencies; cross-submodule imports only through entry
-  points). `scripts/dev-lint` runs it.
-* `tests/`: this tooling's own unit tests (for `ConformanceUtil`), run the same
+* `build/make-tree-manifest.js`: writes the top-level `package.json` of a built
+  package tree, collecting the packages' external dependencies.
+  `scripts/dev-build` runs it.
+* `lint/check-deps.js`: checks a product tree's package structure: every
+  import resolves; no circular dependencies; another package is imported only
+  by its entry point; an entry point re-exports only its own `export/` files
+  or other entry points; each `package.json` declares exactly the `@this/*`
+  packages its runtime files import. `scripts/dev-lint` runs it.
+* `test/`: this tooling's own unit tests (for `ConformanceUtil`), run the same
   way as a product tree's.
 
 The same test files run in both places; write them to Jest's API and stay

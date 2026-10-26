@@ -50,3 +50,56 @@ function sync-tree {
     rsync -a --delete --exclude='/node_modules/' \
         "${srcDir}/${name}/" "${outDir}/${name}/"
 }
+
+# The umbrella under which the project's own JS packages live, as in
+# `@this/parser`. The sources spell it literally; a library distribution
+# renames it by rewriting package names and import specifiers mechanically.
+umbrellaName='@this'
+
+# Assembles a JS package tree (a `src/` directory of packages, such as
+# `fabrival-js`) under `out/` as a Node-resolvable tree: a generated top-level
+# `package.json` carrying the packages' external dependencies, an `npm install`
+# of those (if any), and then each package copied to
+# `node_modules/<umbrella>/<package>/`. The packages are copied after the
+# install so that `npm` never sees them as extraneous.
+function sync-package-tree {
+    local name="$1"
+    local treeSrc="${srcDir}/${name}"
+    local treeOut="${outDir}/${name}"
+    local modulesOut="${treeOut}/node_modules/${umbrellaName}"
+
+    mkdir -p "${treeOut}" || return "$?"
+
+    # The tree root holds only what is generated here (plus `node_modules`);
+    # anything else is stale.
+    local entry
+    for entry in "${treeOut}"/* "${treeOut}"/.[!.]*; do
+        case "$(basename "${entry}")" in
+            node_modules|package.json|package-lock.json|bin) ;;
+            *) [[ -e ${entry} ]] && rm -rf "${treeOut:?}/$(basename "${entry}")" ;;
+        esac
+    done
+
+    node "${srcDir}/tester/build/make-tree-manifest.js" \
+        "${treeSrc}" "${name}-build" > "${treeOut}/package.json" \
+    || return "$?"
+
+    npm-install-if-needed "${treeOut}" || return "$?"
+
+    mkdir -p "${modulesOut}" || return "$?"
+
+    local pkgDir pkgName
+    for pkgDir in "${treeSrc}"/*/; do
+        pkgName="$(basename "${pkgDir}")"
+        mkdir -p "${modulesOut}/${pkgName}" || return "$?"
+        rsync -a --delete "${pkgDir}" "${modulesOut}/${pkgName}/" || return "$?"
+    done
+
+    # Drop packages that no longer exist in the source.
+    for pkgDir in "${modulesOut}"/*/; do
+        pkgName="$(basename "${pkgDir}")"
+        if [[ ! -d ${treeSrc}/${pkgName} ]]; then
+            rm -rf "${modulesOut:?}/${pkgName}"
+        fi
+    done
+}
