@@ -109,6 +109,18 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * An argument above its maximum.
+   *
+   * @param {string} argumentName The argument.
+   * @param {number} max The maximum allowed.
+   * @param {*} actual What was passed.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static mustBeAtMost(argumentName, max, actual) {
+    return new FabrivalArgumentError(`\`${argumentName}\` must be at most ${max}; got ${FabrivalArgumentError.#describe(actual)}.`);
+  }
+
+  /**
    * An argument which must be a non-negative integer but is not.
    *
    * @param {string} argumentName The argument.

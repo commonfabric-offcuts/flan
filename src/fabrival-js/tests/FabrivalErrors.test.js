@@ -77,6 +77,17 @@ describe('FabrivalSyntaxError', () => {
     expect(error.message).toBe('3:7: Expected `]`.');
   });
 
+  test('`unexpectedToken()` names the token and what was expected', () => {
+    const error = FabrivalSyntaxError.unexpectedToken(':)', '`:`', { line: 1, column: 8 });
+
+    expect(error.message).toBe('1:8: Unexpected token `:)`; expected `:`.');
+    expect(() => ValueParser.parseOne('(: Abc :)')).toThrow('1:8: Unexpected token `:)`; expected `:`.');
+    expect(() => ValueParser.parseOne('[1,]')).toThrow('1:4: Unexpected token `]`; expected a value.');
+    expect(() => ValueParser.parseOne('{a}')).toThrow('1:3: Unexpected token `}`; expected `:`.');
+    expect(() => ValueParser.parseOne('{a')).toThrow('1:3: Expected `:`.');
+    expect(() => ValueParser.parseOne('1 2')).toThrow('1:3: Unexpected token `2`; expected end of input after the value.');
+  });
+
   test('the parser reports where the problem is', () => {
     let caught = null;
 

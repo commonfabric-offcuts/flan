@@ -1,35 +1,35 @@
 (= regExp: { source: "a+b", flags: "i" } =)
---> error: 1:11: Bad payload for `regExp`: missing property `flavor`.
+--> error: 1:12: Bad payload for `regExp`: missing property `flavor`.
 
 (= regExp: { source: "a+b", flavor: "es2025" } =)
---> error: 1:11: Bad payload for `regExp`: missing property `flags`.
+--> error: 1:12: Bad payload for `regExp`: missing property `flags`.
 
 (= regExp: { flags: "i", flavor: "es2025" } =)
---> error: 1:11: Bad payload for `regExp`: missing property `source`.
+--> error: 1:12: Bad payload for `regExp`: missing property `source`.
 
 (= regExp: { source: "a", flags: "i", flavor: "es2025", extra: 1 } =)
---> error: 1:11: Bad payload for `regExp`: unexpected property `extra`.
+--> error: 1:12: Bad payload for `regExp`: unexpected property `extra`.
 
 (= regExp: { source: @a, flags: "i", flavor: "es2025" } =)
---> error: 1:11: Bad payload for `regExp`: `source` must be a value of type `string`; got `symbol`.
+--> error: 1:12: Bad payload for `regExp`: `source` must be a value of type `string`; got `symbol`.
 
 (= regExp: { source: "a", flags: null, flavor: "es2025" } =)
---> error: 1:11: Bad payload for `regExp`: `flags` must be a value of type `string`; got `null`.
+--> error: 1:12: Bad payload for `regExp`: `flags` must be a value of type `string`; got `null`.
 
 (= regExp: { source: "a", flags: "i", flavor: 1 } =)
---> error: 1:11: Bad payload for `regExp`: `flavor` must be a value of type `string`; got `integer`.
+--> error: 1:12: Bad payload for `regExp`: `flavor` must be a value of type `string`; got `integer`.
 
 (= regExp: {} =)
---> error: 1:11: Bad payload for `regExp`: missing property `source`.
+--> error: 1:12: Bad payload for `regExp`: missing property `source`.
 
 (= regExp: "a+b" =)
---> error: 1:11: Bad payload for `regExp`: expected a value of type `record`; got `string`.
+--> error: 1:12: Bad payload for `regExp`: expected a value of type `record`; got `string`.
 
 (= regExp: [ "a+b", "i", "es2025" ] =)
---> error: 1:11: Bad payload for `regExp`: expected a value of type `record`; got `array`.
+--> error: 1:12: Bad payload for `regExp`: expected a value of type `record`; got `array`.
 
 (= regExp: =)
---> error: 1:12: Unexpected character: `=`.
+--> error: 1:12: Unexpected token `=)`; expected a value.
 
 (= regexp: { source: "a", flags: "", flavor: "f" } =)
 --> error: 1:4: Not a primitive type name: `regexp`.

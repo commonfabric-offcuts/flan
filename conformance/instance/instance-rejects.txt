@@ -1,11 +1,11 @@
 (: :)
---> error: 1:4: Expected a tag.
+--> error: 1:4: Unexpected token `:)`; expected a tag.
 
 (: Abc :)
---> error: 1:9: Unexpected character: `)`.
+--> error: 1:8: Unexpected token `:)`; expected `:`.
 
 (: Abc: :)
---> error: 1:9: Unexpected character: `:`.
+--> error: 1:9: Unexpected token `:)`; expected a value.
 
 (: 1abc: 1 :)
 --> error: 1:4: Invalid tag: `1abc`.
@@ -20,7 +20,7 @@
 --> error: 1:10: Expected `:)`.
 
 {: Abc: 1 :}
---> error: 1:2: Expected a record key.
+--> error: 1:2: Unexpected token `:`; expected a record key.
 
 (: Abc: 1, :)
---> error: 1:10: Expected `:)`.
+--> error: 1:10: Unexpected token `,`; expected `:)`.

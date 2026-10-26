@@ -41,22 +41,51 @@ that bundling cannot change it).
 
 ## Parsers
 
-Parsers are PEG style: ordered choice, with backtracking only where a choice
-needs it. They are hand-written recursive-descent parsers, not generated. The
-JS implementation (`src/fabrival-js/lib/BaseParser.js` and its subclasses)
-set the pattern: a shared lexical layer (whitespace and comments, string and
-number literals, identifiers) under separate grammars for values and for
-accessor expressions, with syntax errors carrying line and column. No parser
-generator is involved, so there is no codegen step in the build and no
-runtime dependency.
+Parsers are hand-written recursive descent over tokens, with no parser
+generator (so no codegen step in the build and no runtime dependency). The JS
+implementation (`src/fabrival-js/lib/parser/`) sets the pattern:
+
+* A character stream (`CharStream`) with the contract of a source that
+  delivers text incrementally: consumption in order, bounded lookahead (two
+  characters is all the grammar needs), marks for rewinding and for reading
+  back the text consumed since, and line and column tracked as characters are
+  consumed. It knows nothing of the grammar; whitespace and comments are the
+  tokenizers' business. The current implementation holds the text in memory;
+  the contract is what lets that change.
+* Several tokenizers over that one stream, not one modal tokenizer: the
+  ordinary one (`ValueTokenizer`: punctuation including the two-character
+  delimiters, numbers, strings, words, symbols), one for the inside of a bytes
+  literal (`HexTokenizer`: the `0x` marker and hex runs), and one for an
+  unmarked hash payload (`Base64UrlTokenizer`). The parser picks the tokenizer
+  for its context. A special-context tokenizer hands anything it does not
+  recognize to the ordinary one, so that errors name a wrong token rather than
+  a wrong character. Each token carries its source text and location.
+* Two places choose a tokenizer by looking ahead, and each needs two
+  characters: after `(:`, a `0x` (or `0X`) means a bytes literal and anything
+  else an instance; after a hash tag's `:`, a `(:` means a bytes-literal
+  payload and anything else a base64url one. Beyond that, the parser reads
+  tokens in order, with one-token lookahead (scan and rewind) in a few places.
+* The grammar for values (`ValueParser`) and for accessor expressions (the
+  parser inside `Expression`) sit on a shared token-level base
+  (`BaseParser`), which also implements the one rule for syntax errors: a
+  wrong token present is reported as `Unexpected token ...; expected ...`, and
+  the end of the text where something is required as `Expected ...`. The
+  manual's errors page is the specification of the messages.
 
 Lexical points worth knowing when writing another implementation:
 
-* A number token is scanned greedily over `[0-9A-Za-z_.+-]` and then
-  classified, so `0x1e5` is a hex integer, `1e5` is a float, and `1x` or
-  `1.5-3` is one bad token rather than two values.
+* A number token is scanned greedily over `[0-9A-Za-z_.+-]` (starting with a
+  digit, a sign, or `.` followed by a digit) and then classified, so `0x1e5`
+  is a hex integer, `1e5` is a float, and `1x` or `1.5-3` is one bad token
+  rather than two values. A malformed number is still a token; what error it
+  produces depends on where it appears (a bad value, a bad record key).
+* A word starts with a letter and may contain one `@` followed by more word
+  characters, so an instance tag with a version (`Abc@2`) is one token;
+  elsewhere such a word is simply not a valid keyword, key, or identifier.
 * A keyword followed directly by word characters (`truefalse`, `true_`) is one
   bad token; `true[1]` and `[1][2]` are two values.
+* A symbol is one token, `@` immediately followed by its name; `@ florp` is
+  an error at the character after the `@`.
 * Inside `(: ... :)`, `0x` immediately after the opening delimiter and any
   whitespace selects the bytes form; anything else is an instance tag.
 

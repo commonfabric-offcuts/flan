@@ -17,10 +17,10 @@ _1.0
 --> error: 1:1: Invalid number: `1e+`.
 
 .
---> error: 1:1: Invalid number: `.`.
+--> error: 1:1: Unexpected token `.`; expected a value.
 
 .e5
---> error: 1:1: Invalid number: `.e5`.
+--> error: 1:1: Unexpected token `.`; expected a value.
 
 1.0.0
 --> error: 1:1: Invalid number: `1.0.0`.

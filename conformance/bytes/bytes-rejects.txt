@@ -14,7 +14,7 @@
 --> error: 1:7: Expected hex digits or `:)`.
 
 (:0x12,34:)
---> error: 1:7: Expected hex digits or `:)`.
+--> error: 1:7: Unexpected token `,`; expected hex digits or `:)`.
 
 (:0x 12_34 :)
 --> error: 1:6: Invalid hex digits: `12_34`.

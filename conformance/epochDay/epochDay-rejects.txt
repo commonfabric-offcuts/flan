@@ -1,17 +1,17 @@
 (= epochDay: 1.5 =)
---> error: 1:13: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
+--> error: 1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
 
 (= epochDay: 1. =)
---> error: 1:13: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
+--> error: 1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
 
 (= epochDay: 1e3 =)
---> error: 1:13: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
+--> error: 1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
 
 (= epochDay: "1" =)
---> error: 1:13: Bad payload for `epochDay`: expected a value of type `integer`; got `string`.
+--> error: 1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `string`.
 
 (= epochDay: =)
---> error: 1:14: Unexpected character: `=`.
+--> error: 1:14: Unexpected token `=)`; expected a value.
 
 (= epochDay: 1_ =)
 --> error: 1:14: Invalid number: `1_`.
@@ -20,19 +20,19 @@
 --> error: 1:14: Invalid number: `01`.
 
 (= epochDay: nan =)
---> error: 1:13: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
+--> error: 1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
 
 (= epochDay: { value: 1 } =)
---> error: 1:13: Bad payload for `epochDay`: expected a value of type `integer`; got `record`.
+--> error: 1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `record`.
 
 (= epochDay: [1] =)
---> error: 1:13: Bad payload for `epochDay`: expected a value of type `integer`; got `array`.
+--> error: 1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `array`.
 
 (= epochDay: 1 2 =)
---> error: 1:16: Expected `=)`.
+--> error: 1:16: Unexpected token `2`; expected `=)`.
 
 (= epochday: 1 =)
 --> error: 1:4: Not a primitive type name: `epochday`.
 
 (= epochDay: 1 :)
---> error: 1:16: Expected `=)`.
+--> error: 1:16: Unexpected token `:)`; expected `=)`.

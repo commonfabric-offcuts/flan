@@ -1,17 +1,17 @@
 (= durationNsec: 1.5 =)
---> error: 1:17: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
+--> error: 1:18: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
 
 (= durationNsec: 1. =)
---> error: 1:17: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
+--> error: 1:18: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
 
 (= durationNsec: 1e3 =)
---> error: 1:17: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
+--> error: 1:18: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
 
 (= durationNsec: "1" =)
---> error: 1:17: Bad payload for `durationNsec`: expected a value of type `integer`; got `string`.
+--> error: 1:18: Bad payload for `durationNsec`: expected a value of type `integer`; got `string`.
 
 (= durationNsec: =)
---> error: 1:18: Unexpected character: `=`.
+--> error: 1:18: Unexpected token `=)`; expected a value.
 
 (= durationNsec: 1_ =)
 --> error: 1:18: Invalid number: `1_`.
@@ -20,19 +20,19 @@
 --> error: 1:18: Invalid number: `01`.
 
 (= durationNsec: nan =)
---> error: 1:17: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
+--> error: 1:18: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
 
 (= durationNsec: { value: 1 } =)
---> error: 1:17: Bad payload for `durationNsec`: expected a value of type `integer`; got `record`.
+--> error: 1:18: Bad payload for `durationNsec`: expected a value of type `integer`; got `record`.
 
 (= durationNsec: [1] =)
---> error: 1:17: Bad payload for `durationNsec`: expected a value of type `integer`; got `array`.
+--> error: 1:18: Bad payload for `durationNsec`: expected a value of type `integer`; got `array`.
 
 (= durationNsec: 1 2 =)
---> error: 1:20: Expected `=)`.
+--> error: 1:20: Unexpected token `2`; expected `=)`.
 
 (= durationnsec: 1 =)
 --> error: 1:4: Not a primitive type name: `durationnsec`.
 
 (= durationNsec: 1 :)
---> error: 1:20: Expected `=)`.
+--> error: 1:20: Unexpected token `:)`; expected `=)`.

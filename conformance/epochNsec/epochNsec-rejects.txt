@@ -1,17 +1,17 @@
 (= epochNsec: 1.5 =)
---> error: 1:14: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+--> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
 
 (= epochNsec: 1. =)
---> error: 1:14: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+--> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
 
 (= epochNsec: 1e3 =)
---> error: 1:14: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+--> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
 
 (= epochNsec: "1" =)
---> error: 1:14: Bad payload for `epochNsec`: expected a value of type `integer`; got `string`.
+--> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `string`.
 
 (= epochNsec: =)
---> error: 1:15: Unexpected character: `=`.
+--> error: 1:15: Unexpected token `=)`; expected a value.
 
 (= epochNsec: 1_ =)
 --> error: 1:15: Invalid number: `1_`.
@@ -20,19 +20,19 @@
 --> error: 1:15: Invalid number: `01`.
 
 (= epochNsec: nan =)
---> error: 1:14: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+--> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
 
 (= epochNsec: { value: 1 } =)
---> error: 1:14: Bad payload for `epochNsec`: expected a value of type `integer`; got `record`.
+--> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `record`.
 
 (= epochNsec: [1] =)
---> error: 1:14: Bad payload for `epochNsec`: expected a value of type `integer`; got `array`.
+--> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `array`.
 
 (= epochNsec: 1 2 =)
---> error: 1:17: Expected `=)`.
+--> error: 1:17: Unexpected token `2`; expected `=)`.
 
 (= epochnsec: 1 =)
 --> error: 1:4: Not a primitive type name: `epochnsec`.
 
 (= epochNsec: 1 :)
---> error: 1:17: Expected `=)`.
+--> error: 1:17: Unexpected token `:)`; expected `=)`.

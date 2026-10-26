@@ -1,29 +1,29 @@
 [1,]
---> error: 1:4: Unexpected character: `]`.
+--> error: 1:4: Unexpected token `]`; expected a value.
 
 [,1]
---> error: 1:2: Unexpected character: `,`.
+--> error: 1:2: Unexpected token `,`; expected a value.
 
 [1 2]
---> error: 1:4: Expected `,` or `]`.
+--> error: 1:4: Unexpected token `2`; expected `,` or `]`.
 
 [1
 --> error: 1:3: Expected `,` or `]`.
 
 1]
---> error: 1:2: Expected end of input after the value.
+--> error: 1:2: Unexpected token `]`; expected end of input after the value.
 
 [,]
---> error: 1:2: Unexpected character: `,`.
+--> error: 1:2: Unexpected token `,`; expected a value.
 
 [void,]
---> error: 1:7: Unexpected character: `]`.
+--> error: 1:7: Unexpected token `]`; expected a value.
 
 [void * ]
---> error: 1:9: Expected a number.
+--> error: 1:9: Unexpected token `]`; expected a number.
 
 [void *]
---> error: 1:8: Expected a number.
+--> error: 1:8: Unexpected token `]`; expected a number.
 
 [void * -1]
 --> error: 1:9: Hole count must be a positive integer.
@@ -35,19 +35,19 @@
 --> error: 1:9: Invalid number: `02`.
 
 [* 2]
---> error: 1:2: Unexpected character: `*`.
+--> error: 1:2: Unexpected token `*`; expected a value.
 
 [void 2]
---> error: 1:7: Expected `,` or `]`.
+--> error: 1:7: Unexpected token `2`; expected `,` or `]`.
 
 [void * 2 * 2]
---> error: 1:11: Expected `,` or `]`.
+--> error: 1:11: Unexpected token `*`; expected `,` or `]`.
 
 [void * void]
---> error: 1:9: Invalid number: `void`.
+--> error: 1:9: Unexpected token `void`; expected a number.
 
 [2 * void]
---> error: 1:4: Expected `,` or `]`.
+--> error: 1:4: Unexpected token `*`; expected `,` or `]`.
 
 void
 --> error: 1:1: Unexpected word: `void`.
@@ -77,7 +77,7 @@ void * 2
 --> error: 1:9: Hole count must be a positive integer.
 
 [1,,2]
---> error: 1:4: Unexpected character: `,`.
+--> error: 1:4: Unexpected token `,`; expected a value.
 
 [1,,]
---> error: 1:4: Unexpected character: `,`.
+--> error: 1:4: Unexpected token `,`; expected a value.

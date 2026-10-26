@@ -38,7 +38,11 @@ It is also built to be run in a browser environment.
     The nineteen datatypes are its concrete subclasses, `FabricArray` through
     `FabricUndefined`; the four temporal types share `BaseTemporal`. `Hole`
     is the (non-value) array-hole sentinel.
-  * `parser/`: `BaseParser` (the shared lexical layer) and `ValueParser`.
+  * `parser/`: `CharStream` (a bounded-lookahead character stream with marks),
+    the tokenizers over it (`ValueTokenizer` for ordinary syntax,
+    `HexTokenizer` for bytes content, `Base64UrlTokenizer` for a hash
+    payload, on `BaseTokenizer`), `Token`, `BaseParser` (recursive descent
+    over tokens), and `ValueParser`.
   * `output/`: `Stringifier`, which produces the output forms.
   * `expression/`: `Expression`, accessor expression parsing and evaluation.
 

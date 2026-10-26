@@ -94,14 +94,17 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * An unmarked hash payload with a character outside the base64url alphabet.
+   * An unmarked hash payload containing a standard-base64 character (`+` or
+   * `/`), where base64url is required.
    *
    * @param {string} char The character.
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static hashPayloadBadCharacter(char, location) {
-    return new FabrivalSyntaxError(`Invalid hash payload: Invalid base64url character: \`${char}\`.`, location);
+  static hashPayloadStandardBase64Character(char, location) {
+    return new FabrivalSyntaxError(
+      `Invalid hash payload: \`${char}\` is a standard base64 character; base64url uses \`-\` and \`_\`.`,
+      location);
   }
 
   /**
@@ -113,6 +116,16 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static hashPayloadBadLength(location) {
     return new FabrivalSyntaxError('Invalid hash payload: Invalid base64url length.', location);
+  }
+
+  /**
+   * An unmarked hash payload with `=` padding, which is not allowed.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static hashPayloadPadded(location) {
+    return new FabrivalSyntaxError('Invalid hash payload: Padding is not allowed.', location);
   }
 
   /**
@@ -392,6 +405,20 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static unexpectedCharacter(char, location) {
     return new FabrivalSyntaxError(`Unexpected character: \`${char}\`.`, location);
+  }
+
+  /**
+   * A token which is present but not allowed where it is, where something
+   * else was required.
+   *
+   * @param {string} tokenText The token's source text.
+   * @param {string} what Description of what was expected instead, in the
+   *   same terms as {@link #expected}.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static unexpectedToken(tokenText, what, location) {
+    return new FabrivalSyntaxError(`Unexpected token \`${tokenText}\`; expected ${what}.`, location);
   }
 
   /**

@@ -19,9 +19,24 @@ describe('parse()', () => {
     ['value[a]'],
     ['value.1'],
     ['value 1'],
-    ['values']
+    ['values'],
+    ['value.1abc'],
+    ['value[1 2]']
   ])('rejects %s', (text) => {
     expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
+  });
+
+  test.each`
+    text          | message
+    ${''}         | ${'1:1: Expected `value`.'}
+    ${'x'}        | ${'1:1: Unexpected token `x`; expected `value`.'}
+    ${'value.'}   | ${'1:7: Expected an identifier.'}
+    ${'value.1'}  | ${'1:6: Unexpected token `.1`; expected `[`, `.`, or end of expression.'}
+    ${'value[a]'} | ${'1:7: Unexpected token `a`; expected a string or integer key.'}
+    ${'value['}   | ${'1:7: Expected a string or integer key.'}
+    ${'value 1'}  | ${'1:7: Unexpected token `1`; expected `[`, `.`, or end of expression.'}
+  `('reports $message for $text', ({ text, message }) => {
+    expect(() => Expression.parse(text)).toThrow(message);
   });
 });
 
@@ -42,8 +57,9 @@ describe('evaluate()', () => {
     expect(evaluate('value.length', '"a\u{1f600}b"').value).toBe(3n);
   });
 
-  test('names the failing step in the error', () => {
+  test('names the failing step in the error, with its inner whitespace', () => {
     expect(() => evaluate('value[0].florp', '[1]')).toThrow(/In step `\.florp`/);
+    expect(() => evaluate('value [ 5 ]', '[1]')).toThrow('In step `[ 5 ]`: Index 5 out of range (length 1).');
   });
 
   test('rejects a non-value', () => {

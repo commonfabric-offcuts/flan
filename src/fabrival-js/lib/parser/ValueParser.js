@@ -4,17 +4,46 @@ import {
   FabricRegExp, FabricString, FabricSymbol, FabricUnavailable, FabricUndefined, Hole
 } from '#x/data-model';
 import { FabrivalSyntaxError } from '#x/error';
+import { Base64UrlTokenizer } from '#x/parser/Base64UrlTokenizer';
 import { BaseParser } from '#x/parser/BaseParser';
+import { HexTokenizer } from '#x/parser/HexTokenizer';
 import { Base64Url, IdentifierUtil } from '#x/util';
 
 
 /**
  * Parser for `FabricValue` text, per the language manual
  * (`docs/manual/language/`). Use the static methods {@link #parseOne} and
- * {@link #parseStream}; an instance is the cursor state of one parse.
+ * {@link #parseStream}; an instance is the state of one parse.
+ *
+ * Ordinary syntax comes from the base class's tokenizer. Two contexts have
+ * their own tokenizers on the same stream: the inside of a bytes literal
+ * ({@link HexTokenizer}) and an unmarked hash payload
+ * ({@link Base64UrlTokenizer}). The parser peeks with the hex tokenizer just
+ * after `(:`, where a `0x` marker means bytes and anything else means an
+ * instance, and reads a hash payload with the base64url tokenizer, which
+ * hands back a `(:` for a bytes-literal payload.
  */
 export class ValueParser extends BaseParser {
-  // @defaultConstructor
+  /** @type {HexTokenizer} Tokenizer for the inside of a bytes literal. */
+  #hexTokenizer;
+
+  /** @type {Base64UrlTokenizer} Tokenizer for an unmarked hash payload. */
+  #base64UrlTokenizer;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {string|Iterator<string>} source The text to parse, or an iterator
+   *   of chunks delivering it; see `CharStream`.
+   * @param {?string} [path] The file path or other designation of the source,
+   *   for error locations; `null` if it has none.
+   */
+  constructor(source, path = null) {
+    super(source, path);
+
+    this.#hexTokenizer       = new HexTokenizer(this._prot_stream, this._prot_tokenizer);
+    this.#base64UrlTokenizer = new Base64UrlTokenizer(this._prot_stream, this._prot_tokenizer);
+  }
 
   /**
    * Parses the whole text as a series of zero or more values, yielding each as
@@ -25,13 +54,13 @@ export class ValueParser extends BaseParser {
    */
   *parseAll() {
     for (;;) {
-      this._prot_skipSpace();
+      const token = this._prot_next();
 
-      if (this.atEnd) {
+      if (token.kind === 'end') {
         return;
       }
 
-      yield this.parseValue();
+      yield this.#valueFrom(token);
     }
   }
 
@@ -44,79 +73,90 @@ export class ValueParser extends BaseParser {
    *   exactly one value.
    */
   parseExactlyOne() {
-    this._prot_skipSpace();
+    const first = this._prot_next();
 
-    if (this.atEnd) {
-      throw FabrivalSyntaxError.noValue(this._prot_location());
+    if (first.kind === 'end') {
+      throw FabrivalSyntaxError.noValue(first.location);
     }
 
-    const result = this.parseValue();
+    const result = this.#valueFrom(first);
+    const next   = this._prot_next();
 
-    this._prot_skipSpace();
-    this._prot_requireEnd('end of input after the value');
+    if (next.kind !== 'end') {
+      throw this._prot_mismatch(next, 'end of input after the value');
+    }
 
     return result;
   }
 
   /**
-   * Parses one value starting at the current position (after any whitespace
-   * and comments), leaving the cursor just past it.
+   * Parses one value, consuming its tokens.
    *
    * @returns {BaseFabricValue} The value.
    */
   parseValue() {
-    this._prot_skipSpace();
-
-    const c = this._prot_peek();
-
-    switch (c) {
-      case '':  throw FabrivalSyntaxError.expected('a value', this._prot_location());
-      case '[': return this.#parseArray();
-      case '{': return this.#parseRecord();
-      case '(': return this.#parseParenForm();
-      case '"': return new FabricString(this._prot_parseStringLiteral());
-      case '@': return this.#parseSymbol();
-    }
-
-    if (/[0-9.+-]/.test(c)) {
-      return this.#parseNumberValue();
-    } else if (/[A-Za-z]/.test(c)) {
-      return this.#parseKeyword();
-    }
-
-    throw FabrivalSyntaxError.unexpectedCharacter(c, this._prot_location());
+    return this.#valueFrom(this._prot_next());
   }
 
   /**
-   * Parses an array, with the cursor at `[`.
+   * Parses one value whose first token has been read, consuming the rest of
+   * its tokens.
+   *
+   * @param {object} token The first token.
+   * @returns {BaseFabricValue} The value.
+   */
+  #valueFrom(token) {
+    switch (token.kind) {
+      case 'string': return new FabricString(token.value);
+      case 'symbol': return new FabricSymbol(token.value);
+      case 'number': return ValueParser.#valueFromNumber(token);
+      case 'word':   return ValueParser.#valueFromKeyword(token);
+      case 'punctuation': {
+        switch (token.text) {
+          case '[':  return this.#parseArrayRest();
+          case '{':  return this.#parseRecordRest();
+          case '(:': return this.#parseColonFormRest();
+          case '(#': return this.#parseHashRest();
+          case '(=': return this.#parsePrimitiveFormRest();
+        }
+        break;
+      }
+    }
+
+    throw this._prot_mismatch(token, 'a value');
+  }
+
+  /**
+   * Parses the rest of an array, after the `[`.
    *
    * @returns {FabricArray} The array value.
    */
-  #parseArray() {
-    this._prot_expect('[');
-    this._prot_skipSpace();
-
+  #parseArrayRest() {
     const elements = [];
+    let   token    = this._prot_next();
 
-    if (this._prot_consume(']')) {
+    if (token.isPunctuation(']')) {
       return new FabricArray(elements);
     }
 
     for (;;) {
-      this.#parseElementInto(elements);
-      this._prot_skipSpace();
+      this.#parseElementInto(token, elements);
 
-      if (this._prot_consume(']')) {
+      const separator = this._prot_next();
+
+      if (separator.isPunctuation(']')) {
         return new FabricArray(elements);
+      } else if (!separator.isPunctuation(',')) {
+        throw this._prot_mismatch(separator, '`,` or `]`');
       }
 
-      this._prot_expect(',', '`,` or `]`');
+      token = this._prot_next();
     }
   }
 
   /**
-   * Parses the content of a bytes literal, with the cursor just past the `0x`,
-   * through and including the closing `:)`.
+   * Parses the content of a bytes literal, after the `0x` marker, through and
+   * including the closing `:)`.
    *
    * @returns {FabricBytes} The bytes.
    */
@@ -124,21 +164,20 @@ export class ValueParser extends BaseParser {
     const bytes = [];
 
     for (;;) {
-      this._prot_skipSpace();
+      const token = this.#hexTokenizer.next();
 
-      if (this._prot_consume(':)')) {
+      if (token.isPunctuation(':)')) {
         return new FabricBytes(new Uint8Array(bytes));
+      } else if (token.kind !== 'hexRun') {
+        throw this._prot_mismatch(token, 'hex digits or `:)`');
       }
 
-      const start = this._prot_position();
-      const run   = this._prot_scanRun(/[0-9A-Za-z_]/);
+      const run = token.value;
 
-      if (run === '') {
-        throw FabrivalSyntaxError.expected('hex digits or `:)`', this._prot_location());
-      } else if (!/^[0-9a-fA-F]*$/.test(run)) {
-        throw FabrivalSyntaxError.invalidHexDigits(run, this._prot_location(start));
+      if (!/^[0-9a-fA-F]*$/.test(run)) {
+        throw FabrivalSyntaxError.invalidHexDigits(run, token.location);
       } else if ((run.length % 2) !== 0) {
-        throw FabrivalSyntaxError.oddHexDigits(run, this._prot_location(start));
+        throw FabrivalSyntaxError.oddHexDigits(run, token.location);
       }
 
       for (let i = 0; i < run.length; i += 2) {
@@ -148,35 +187,52 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses one array element (a value or a hole run) into the given array of
-   * elements.
+   * Parses the rest of a `(: ... :)` form, after the `(:`: a bytes literal if
+   * a `0x` marker comes next, otherwise an instance. The decision takes two
+   * characters of lookahead.
    *
+   * @returns {FabricBytes|FabricInstance} The value.
+   */
+  #parseColonFormRest() {
+    const stream = this._prot_stream;
+
+    this._prot_tokenizer.skipSpace();
+
+    if (stream.startsWith('0x') || stream.startsWith('0X')) {
+      this.#hexTokenizer.next(); // The marker.
+      return this.#parseBytesContent();
+    }
+
+    return this.#parseInstanceRest();
+  }
+
+  /**
+   * Parses one array element (a value or a hole run) whose first token has
+   * been read, into the given array of elements.
+   *
+   * @param {object} token The element's first token.
    * @param {Array<BaseFabricValue|Hole>} elements The elements so far.
    */
-  #parseElementInto(elements) {
-    this._prot_skipSpace();
-
-    if (this._prot_peekWord() !== 'void') {
-      elements.push(this.parseValue());
+  #parseElementInto(token, elements) {
+    if (!((token.kind === 'word') && (token.text === 'void'))) {
+      elements.push(this.#valueFrom(token));
       return;
     }
 
-    this._prot_consume('void');
-    this._prot_skipSpace();
-
     let count = 1;
 
-    if (this._prot_consume('*')) {
-      this._prot_skipSpace();
+    if (this._prot_consumePunctuation('*')) {
+      const countToken = this._prot_next();
 
-      const start = this._prot_position();
-      const n     = this._prot_parseNumber();
-
-      if ((typeof n !== 'bigint') || (n <= 0n)) {
-        throw FabrivalSyntaxError.holeCountNotPositive(this._prot_location(start));
+      if (countToken.kind !== 'number') {
+        throw this._prot_mismatch(countToken, 'a number');
+      } else if (countToken.value === null) {
+        throw FabrivalSyntaxError.invalidNumber(countToken.text, countToken.location);
+      } else if ((typeof countToken.value !== 'bigint') || (countToken.value <= 0n)) {
+        throw FabrivalSyntaxError.holeCountNotPositive(countToken.location);
       }
 
-      count = Number(n);
+      count = Number(countToken.value);
     }
 
     for (let i = 0; i < count; i++) {
@@ -185,43 +241,57 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses a hash, with the cursor at `(#`.
+   * Parses the rest of a hash, after the `(#`.
    *
    * @returns {FabricHash} The hash value.
    */
-  #parseHash() {
-    this._prot_expect('(#');
-    this._prot_skipSpace();
+  #parseHashRest() {
+    const stream = this._prot_stream;
+    const tag    = this.#parseTag(false);
 
-    const tag = this.#parseTag(false);
-
-    this._prot_skipSpace();
-    this._prot_expect(':');
-    this._prot_skipSpace();
+    this._prot_expectPunctuation(':');
+    this._prot_tokenizer.skipSpace();
 
     let bytes;
 
-    if (this._prot_consume('(:')) {
-      this._prot_skipSpace();
-      if (!(this._prot_consume('0x') || this._prot_consume('0X'))) {
-        throw FabrivalSyntaxError.expected('`0x` (a bytes literal as hash payload)', this._prot_location());
+    // Two characters of lookahead decide between a bytes-literal payload and
+    // an unmarked (base64url) one.
+    if (stream.startsWith('(:')) {
+      this._prot_next(); // The `(:`.
+
+      const marker = this.#hexTokenizer.next();
+
+      if (marker.kind !== 'hexMarker') {
+        throw this._prot_mismatch(marker, '`0x` (a bytes literal as hash payload)');
       }
+
       bytes = this.#parseBytesContent();
     } else {
-      const start = this._prot_position();
-      const run   = this._prot_scanRun(/[0-9A-Za-z_-]/);
+      const payloadToken = this.#base64UrlTokenizer.next();
 
-      if (run === '') {
-        throw FabrivalSyntaxError.expected('a hash payload', this._prot_location());
+      if (payloadToken.kind !== 'base64url') {
+        throw this._prot_mismatch(payloadToken, 'a hash payload');
+      }
+
+      const run      = payloadToken.value;
+      const standard = /[+/]/.exec(run);
+
+      // Recognition rules, in this order: a standard-base64 character, then
+      // padding, then what `problemOf()` finds (length, then canonical form).
+      // The run can contain nothing else, since the tokenizer scans exactly
+      // the base64url alphabet plus `+`, `/`, and `=`.
+      if (standard !== null) {
+        throw FabrivalSyntaxError.hashPayloadStandardBase64Character(standard[0], payloadToken.location);
+      } else if (run.includes('=')) {
+        throw FabrivalSyntaxError.hashPayloadPadded(payloadToken.location);
       }
 
       const problem = Base64Url.problemOf(run);
 
       switch (problem?.kind) {
         case undefined:      break;
-        case 'badLength':    throw FabrivalSyntaxError.hashPayloadBadLength(this._prot_location(start));
-        case 'badCharacter': throw FabrivalSyntaxError.hashPayloadBadCharacter(problem.char, this._prot_location(start));
-        case 'nonCanonical': throw FabrivalSyntaxError.hashPayloadNonCanonical(this._prot_location(start));
+        case 'badLength':    throw FabrivalSyntaxError.hashPayloadBadLength(payloadToken.location);
+        case 'nonCanonical': throw FabrivalSyntaxError.hashPayloadNonCanonical(payloadToken.location);
       }
 
       bytes = new FabricBytes(Base64Url.decode(run));
@@ -231,119 +301,62 @@ export class ValueParser extends BaseParser {
       throw FabrivalSyntaxError.emptyHashPayload(this._prot_location());
     }
 
-    this._prot_skipSpace();
-    this._prot_expect('#)');
+    this._prot_expectPunctuation('#)');
 
     return new FabricHash(tag, bytes);
   }
 
   /**
-   * Parses an instance, with the cursor just past `(:` and any whitespace, at
-   * the tag.
+   * Parses the rest of an instance, after the `(:`.
    *
    * @returns {FabricInstance} The instance value.
    */
   #parseInstanceRest() {
     const tag = this.#parseTag(true);
 
-    this._prot_skipSpace();
-    this._prot_expect(':');
+    this._prot_expectPunctuation(':');
 
     const payload = this.parseValue();
 
-    this._prot_skipSpace();
-    this._prot_expect(':)');
+    this._prot_expectPunctuation(':)');
 
     return new FabricInstance(tag, payload);
   }
 
   /**
-   * Parses a keyword value (`true`, `false`, `null`, `undefined`, `infinity`,
-   * `nan`), with the cursor at its first letter.
+   * Parses the rest of the primitive form `(= <type>: <payload> =)`, after
+   * the `(=`. For a type with a direct syntax, the payload must be a value of
+   * that type and is the result; for the primitive-only types, the payload is
+   * an integer or a record of the shape the manual gives for that type.
    *
    * @returns {BaseFabricValue} The value.
    */
-  #parseKeyword() {
-    const start = this._prot_position();
-    const word  = this._prot_scanRun(/[0-9A-Za-z_]/);
+  #parsePrimitiveFormRest() {
+    const typeToken = this._prot_next();
+    let   typeName;
 
-    switch (word) {
-      case 'true':      return FabricBoolean.TRUE;
-      case 'false':     return FabricBoolean.FALSE;
-      case 'null':      return FabricNull.INSTANCE;
-      case 'undefined': return FabricUndefined.INSTANCE;
-      case 'infinity':  return new FabricFloat(Infinity);
-      case 'nan':       return new FabricFloat(NaN);
+    switch (typeToken.kind) {
+      case 'word':
+      case 'number': {
+        typeName = typeToken.text;
+        if (!ValueParser.#PRIMITIVE_TYPE_NAMES.includes(typeName)) {
+          throw FabrivalSyntaxError.notPrimitiveTypeName(typeName, typeToken.location);
+        }
+        break;
+      }
+      default: {
+        throw this._prot_mismatch(typeToken, 'a primitive type name');
+      }
     }
 
-    throw FabrivalSyntaxError.unexpectedWord(word, this._prot_location(start));
-  }
+    this._prot_expectPunctuation(':');
+    this._prot_tokenizer.skipSpace();
 
-  /**
-   * Parses a number value (integer or float, including signed `infinity`),
-   * with the cursor at its first character.
-   *
-   * @returns {FabricInteger|FabricFloat} The value.
-   */
-  #parseNumberValue() {
-    const number = this._prot_parseNumber();
+    const location = this._prot_location();
+    const payload  = this.parseValue();
+    const result   = this.#primitiveFromPayload(typeName, payload, location);
 
-    return (typeof number === 'bigint') ? new FabricInteger(number) : new FabricFloat(number);
-  }
-
-  /**
-   * Parses one of the paren-delimited forms, with the cursor at `(`: a bytes
-   * literal or an instance (`(: ... :)`), a hash (`(# ... #)`), or the
-   * primitive form (`(= ... =)`).
-   *
-   * @returns {BaseFabricValue} The value.
-   */
-  #parseParenForm() {
-    switch (this._prot_peek(1)) {
-      case '#': return this.#parseHash();
-      case '=': return this.#parsePrimitiveForm();
-    }
-
-    this._prot_expect('(:', '`(:`, `(#`, or `(=`');
-    this._prot_skipSpace();
-
-    if (this._prot_consume('0x') || this._prot_consume('0X')) {
-      return this.#parseBytesContent();
-    }
-
-    return this.#parseInstanceRest();
-  }
-
-  /**
-   * Parses the primitive form `(= <type>: <payload> =)`, with the cursor at
-   * `(=`. For a type with a direct syntax, the payload must be a value of that
-   * type and is the result; for the primitive-only types, the payload is an
-   * integer or a record of the shape the manual gives for that type.
-   *
-   * @returns {BaseFabricValue} The value.
-   */
-  #parsePrimitiveForm() {
-    this._prot_expect('(=');
-    this._prot_skipSpace();
-
-    const typeStart = this._prot_position();
-    const typeName  = this._prot_scanRun(/[0-9A-Za-z_]/);
-
-    if (typeName === '') {
-      throw FabrivalSyntaxError.expected('a primitive type name', this._prot_location());
-    } else if (!ValueParser.#PRIMITIVE_TYPE_NAMES.includes(typeName)) {
-      throw FabrivalSyntaxError.notPrimitiveTypeName(typeName, this._prot_location(typeStart));
-    }
-
-    this._prot_skipSpace();
-    this._prot_expect(':');
-
-    const payloadStart = this._prot_position();
-    const payload      = this.parseValue();
-    const result       = this.#primitiveFromPayload(typeName, payload, payloadStart);
-
-    this._prot_skipSpace();
-    this._prot_expect('=)');
+    this._prot_expectPunctuation('=)');
 
     return result;
   }
@@ -355,12 +368,10 @@ export class ValueParser extends BaseParser {
    *
    * @param {string} typeName The primitive type name.
    * @param {BaseFabricValue} payload The payload.
-   * @param {number} start Position of the payload, for errors.
+   * @param {object} location Location of the payload, for errors.
    * @returns {BaseFabricValue} The value.
    */
-  #primitiveFromPayload(typeName, payload, start) {
-    const location = this._prot_location(start);
-
+  #primitiveFromPayload(typeName, payload, location) {
     switch (typeName) {
       case 'epochNsec':
       case 'epochDay':
@@ -457,77 +468,63 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses a record, with the cursor at `{`.
+   * Parses the rest of a record, after the `{`.
    *
    * @returns {FabricRecord} The record value.
    */
-  #parseRecord() {
-    this._prot_expect('{');
-    this._prot_skipSpace();
-
+  #parseRecordRest() {
     const entries = [];
+    let   token   = this._prot_next();
 
-    if (this._prot_consume('}')) {
+    if (token.isPunctuation('}')) {
       return new FabricRecord(entries);
     }
 
     for (;;) {
-      this._prot_skipSpace();
+      const key = this.#recordKeyFrom(token);
 
-      const key = this.#parseRecordKey();
-
-      this._prot_skipSpace();
-      this._prot_expect(':');
+      this._prot_expectPunctuation(':');
 
       const value = this.parseValue();
 
       entries.push([key, value]);
-      this._prot_skipSpace();
 
-      if (this._prot_consume('}')) {
+      const separator = this._prot_next();
+
+      if (separator.isPunctuation('}')) {
         return new FabricRecord(entries);
+      } else if (!separator.isPunctuation(',')) {
+        throw this._prot_mismatch(separator, '`,` or `}`');
       }
 
-      this._prot_expect(',', '`,` or `}`');
+      token = this._prot_next();
     }
   }
 
   /**
-   * Parses a record key: a string literal, an identifier, or a minimal whole
-   * number. Always yields a string.
+   * Interprets a token as a record key: a string literal, an identifier, or a
+   * minimal whole number. Always yields a string.
    *
+   * @param {object} token The token.
    * @returns {string} The key.
    */
-  #parseRecordKey() {
-    if (this._prot_peek() === '"') {
-      return this._prot_parseStringLiteral();
+  #recordKeyFrom(token) {
+    switch (token.kind) {
+      case 'string': {
+        return token.value;
+      }
+      case 'word':
+      case 'number': {
+        const text = token.text;
+        if (IdentifierUtil.isIdentifier(text) || ValueParser.#WHOLE_NUMBER_REGEX.test(text)) {
+          return text;
+        }
+        throw FabrivalSyntaxError.invalidRecordKey(text, token.location);
+      }
+      default: {
+        throw this._prot_mismatch(token, 'a record key');
+      }
     }
-
-    const start = this._prot_position();
-    const word  = this._prot_scanRun(/[0-9A-Za-z_]/);
-
-    if (word === '') {
-      throw FabrivalSyntaxError.expected('a record key', this._prot_location());
-    } else if (!IdentifierUtil.isIdentifier(word) && !/^(?:0|[1-9][0-9]*)$/.test(word)) {
-      throw FabrivalSyntaxError.invalidRecordKey(word, this._prot_location(start));
-    }
-
-    return word;
-  }
-
-  /**
-   * Parses a symbol, with the cursor at `@`.
-   *
-   * @returns {FabricSymbol} The symbol value.
-   */
-  #parseSymbol() {
-    this._prot_expect('@');
-
-    if (this._prot_peek() === '"') {
-      return new FabricSymbol(this._prot_parseStringLiteral());
-    }
-
-    return new FabricSymbol(this._prot_parseIdentifier());
   }
 
   /**
@@ -538,27 +535,29 @@ export class ValueParser extends BaseParser {
    * @returns {string} The tag.
    */
   #parseTag(allowVersion) {
-    if (this._prot_peek() === '"') {
-      return this._prot_parseStringLiteral();
+    const token = this._prot_next();
+
+    switch (token.kind) {
+      case 'string': {
+        return token.value;
+      }
+      case 'word':
+      case 'number': {
+        const text = token.text;
+        const [, name, version] = /^([^@]*)(?:@(.*))?$/.exec(text);
+
+        if (!IdentifierUtil.isIdentifier(name) || ((version !== undefined) && !allowVersion)) {
+          throw FabrivalSyntaxError.invalidTag(text, token.location);
+        } else if ((version !== undefined) && !ValueParser.#WHOLE_NUMBER_REGEX.test(version)) {
+          throw FabrivalSyntaxError.invalidTagVersion(text, token.location);
+        }
+
+        return text;
+      }
+      default: {
+        throw this._prot_mismatch(token, 'a tag');
+      }
     }
-
-    const start = this._prot_position();
-    const word  = this._prot_scanRun(allowVersion ? /[0-9A-Za-z_@]/ : /[0-9A-Za-z_]/);
-
-    if (word === '') {
-      throw FabrivalSyntaxError.expected('a tag', this._prot_location());
-    }
-
-    const match = /^([^@]*)(?:@(.*))?$/.exec(word);
-    const [, name, version] = match;
-
-    if (!IdentifierUtil.isIdentifier(name)) {
-      throw FabrivalSyntaxError.invalidTag(word, this._prot_location(start));
-    } else if ((version !== undefined) && !/^(?:0|[1-9][0-9]*)$/.test(version)) {
-      throw FabrivalSyntaxError.invalidTagVersion(word, this._prot_location(start));
-    }
-
-    return word;
   }
 
   //
@@ -583,19 +582,23 @@ export class ValueParser extends BaseParser {
     ['durationNsec', FabricDurationNsec], ['durationDay', FabricDurationDay]
   ]);
 
+  /** @type {RegExp} Matcher for a whole number in minimal form. */
+  static #WHOLE_NUMBER_REGEX = /^(?:0|[1-9][0-9]*)$/;
+
   /**
    * Parses text which must contain exactly one value (with whitespace and
    * comments allowed around it).
    *
-   * @param {string} text The text.
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
    * @returns {BaseFabricValue} The value.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not
    *   exactly one value.
    */
-  static parseOne(text, path = null) {
-    return new ValueParser(text, path).parseExactlyOne();
+  static parseOne(source, path = null) {
+    return new ValueParser(source, path).parseExactlyOne();
   }
 
   /**
@@ -603,13 +606,50 @@ export class ValueParser extends BaseParser {
    * parsed. A syntax error is thrown from the iterator at the point it is
    * found, after all earlier values have been yielded.
    *
-   * @param {string} text The text.
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
    * @returns {object} Iterator over the values, in order.
    */
-  static parseStream(text, path = null) {
-    return new ValueParser(text, path).parseAll();
+  static parseStream(source, path = null) {
+    return new ValueParser(source, path).parseAll();
+  }
+
+  /**
+   * Converts a keyword token (`true`, `false`, `null`, `undefined`,
+   * `infinity`, `nan`) to its value.
+   *
+   * @param {object} token The word token.
+   * @returns {BaseFabricValue} The value.
+   */
+  static #valueFromKeyword(token) {
+    switch (token.text) {
+      case 'true':      return FabricBoolean.TRUE;
+      case 'false':     return FabricBoolean.FALSE;
+      case 'null':      return FabricNull.INSTANCE;
+      case 'undefined': return FabricUndefined.INSTANCE;
+      case 'infinity':  return new FabricFloat(Infinity);
+      case 'nan':       return new FabricFloat(NaN);
+    }
+
+    throw FabrivalSyntaxError.unexpectedWord(token.text, token.location);
+  }
+
+  /**
+   * Converts a number token to its value.
+   *
+   * @param {object} token The number token.
+   * @returns {FabricInteger|FabricFloat} The value.
+   */
+  static #valueFromNumber(token) {
+    const number = token.value;
+
+    if (number === null) {
+      throw FabrivalSyntaxError.invalidNumber(token.text, token.location);
+    }
+
+    return (typeof number === 'bigint') ? new FabricInteger(number) : new FabricFloat(number);
   }
 
   static {

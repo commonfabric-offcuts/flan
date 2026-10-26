@@ -1,17 +1,17 @@
 (= durationDay: 1.5 =)
---> error: 1:16: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
+--> error: 1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
 
 (= durationDay: 1. =)
---> error: 1:16: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
+--> error: 1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
 
 (= durationDay: 1e3 =)
---> error: 1:16: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
+--> error: 1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
 
 (= durationDay: "1" =)
---> error: 1:16: Bad payload for `durationDay`: expected a value of type `integer`; got `string`.
+--> error: 1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `string`.
 
 (= durationDay: =)
---> error: 1:17: Unexpected character: `=`.
+--> error: 1:17: Unexpected token `=)`; expected a value.
 
 (= durationDay: 1_ =)
 --> error: 1:17: Invalid number: `1_`.
@@ -20,19 +20,19 @@
 --> error: 1:17: Invalid number: `01`.
 
 (= durationDay: nan =)
---> error: 1:16: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
+--> error: 1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
 
 (= durationDay: { value: 1 } =)
---> error: 1:16: Bad payload for `durationDay`: expected a value of type `integer`; got `record`.
+--> error: 1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `record`.
 
 (= durationDay: [1] =)
---> error: 1:16: Bad payload for `durationDay`: expected a value of type `integer`; got `array`.
+--> error: 1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `array`.
 
 (= durationDay: 1 2 =)
---> error: 1:19: Expected `=)`.
+--> error: 1:19: Unexpected token `2`; expected `=)`.
 
 (= durationday: 1 =)
 --> error: 1:4: Not a primitive type name: `durationday`.
 
 (= durationDay: 1 :)
---> error: 1:19: Expected `=)`.
+--> error: 1:19: Unexpected token `:)`; expected `=)`.

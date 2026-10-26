@@ -1,6 +1,7 @@
 import { BaseFabricValue, FabricInteger, FabricString } from '#x/data-model';
 import { FabrivalRuntimeError, FabrivalSyntaxError } from '#x/error';
 import { BaseParser } from '#x/parser';
+import { IdentifierUtil } from '#x/util';
 
 
 /**
@@ -68,15 +69,16 @@ export class Expression {
   /**
    * Parses expression text.
    *
-   * @param {string} text The text.
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
    * @returns {Expression} The parsed expression.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
    *   valid expression.
    */
-  static parse(text, path = null) {
-    return new Expression(new Expression.#Parser(text, path).parseExpression());
+  static parse(source, path = null) {
+    return new Expression(new Expression.#Parser(source, path).parseExpression());
   }
 
   /**
@@ -128,36 +130,35 @@ export class Expression {
      * @returns {Array<object>} The steps.
      */
     parseExpression() {
-      this._prot_skipSpace();
+      const base = this._prot_next();
 
-      const baseStart = this._prot_position();
-      const base      = this._prot_scanRun(/[0-9A-Za-z_]/);
-
-      if (base !== 'value') {
-        throw FabrivalSyntaxError.expected('`value`', this._prot_location(baseStart));
+      if (!((base.kind === 'word') && (base.text === 'value'))) {
+        throw this._prot_mismatch(base, '`value`');
       }
 
       const steps = [];
 
       for (;;) {
-        this._prot_skipSpace();
+        const mark  = this._prot_mark();
+        const token = this._prot_next();
 
-        const start = this._prot_position();
-
-        if (this.atEnd) {
+        if (token.kind === 'end') {
+          this._prot_releaseMark(mark);
           return steps;
-        } else if (this._prot_consume('[')) {
-          this._prot_skipSpace();
+        } else if (token.isPunctuation('[')) {
           const key = this.#parseKey();
-          this._prot_skipSpace();
-          this._prot_expect(']');
-          steps.push({ text: this._prot_sliceText(start, this._prot_position()), key });
-        } else if (this._prot_consume('.')) {
-          this._prot_skipSpace();
-          const name = this._prot_parseIdentifier();
-          steps.push({ text: this._prot_sliceText(start, this._prot_position()), name });
+          this._prot_expectPunctuation(']');
+          steps.push({ text: this._prot_textSince(mark), key });
+        } else if (token.isPunctuation('.')) {
+          const name = this._prot_next();
+          if (name.kind !== 'word') {
+            throw this._prot_mismatch(name, 'an identifier');
+          } else if (!IdentifierUtil.isIdentifier(name.text)) {
+            throw FabrivalSyntaxError.notIdentifier(name.text, name.location);
+          }
+          steps.push({ text: this._prot_textSince(mark), name: name.text });
         } else {
-          throw FabrivalSyntaxError.expected('`[`, `.`, or end of expression', this._prot_location());
+          throw this._prot_mismatch(token, '`[`, `.`, or end of expression');
         }
       }
     }
@@ -168,18 +169,15 @@ export class Expression {
      * @returns {FabricString|FabricInteger} The key.
      */
     #parseKey() {
-      if (this._prot_peek() === '"') {
-        return new FabricString(this._prot_parseStringLiteral());
+      const token = this._prot_next();
+
+      if (token.kind === 'string') {
+        return new FabricString(token.value);
+      } else if ((token.kind === 'number') && (typeof token.value === 'bigint')) {
+        return new FabricInteger(token.value);
       }
 
-      const start = this._prot_position();
-      const key   = this._prot_parseNumber();
-
-      if (typeof key !== 'bigint') {
-        throw FabrivalSyntaxError.expected('a string or integer key', this._prot_location(start));
-      }
-
-      return new FabricInteger(key);
+      throw this._prot_mismatch(token, 'a string or integer key');
     }
 
     static {

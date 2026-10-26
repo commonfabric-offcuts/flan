@@ -1,11 +1,11 @@
 (# x: AAECAwQFBgcI= #)
---> error: 1:19: Expected `#)`.
+--> error: 1:7: Invalid hash payload: Padding is not allowed.
 
 (# x: AA== #)
---> error: 1:9: Expected `#)`.
+--> error: 1:7: Invalid hash payload: Padding is not allowed.
 
 (# x: AA+/ #)
---> error: 1:9: Expected `#)`.
+--> error: 1:7: Invalid hash payload: `+` is a standard base64 character; base64url uses `-` and `_`.
 
 (# x: A #)
 --> error: 1:7: Invalid hash payload: Invalid base64url length.
@@ -14,25 +14,25 @@
 --> error: 1:7: Invalid hash payload: Invalid base64url length.
 
 (# x: AA EC #)
---> error: 1:10: Expected `#)`.
+--> error: 1:10: Unexpected token `EC`; expected `#)`.
 
 (# x #)
---> error: 1:6: Expected `:`.
+--> error: 1:6: Unexpected token `#)`; expected `:`.
 
 (# x: #)
---> error: 1:7: Expected a hash payload.
+--> error: 1:7: Unexpected token `#)`; expected a hash payload.
 
 (# : AA #)
---> error: 1:4: Expected a tag.
+--> error: 1:4: Unexpected token `:`; expected a tag.
 
 (# 1x: AA #)
 --> error: 1:4: Invalid tag: `1x`.
 
 (# a b: AA #)
---> error: 1:6: Expected `:`.
+--> error: 1:6: Unexpected token `b`; expected `:`.
 
 (# x: AA :)
---> error: 1:10: Expected `#)`.
+--> error: 1:10: Unexpected token `:)`; expected `#)`.
 
 (: x: AA #)
 --> error: 1:7: Unexpected word: `AA`.
@@ -41,7 +41,7 @@
 --> error: 1:9: Expected `#)`.
 
 (# x: "AA" #)
---> error: 1:7: Expected a hash payload.
+--> error: 1:7: Unexpected token `"AA"`; expected a hash payload.
 
 (# x: 0x00ff #)
 --> error: 1:7: Invalid hash payload: Non-canonical base64url: leftover bits are not zero.
@@ -50,7 +50,7 @@
 --> error: 1:12: Odd number of hex digits: `0`.
 
 (# x: AA #) extra
---> error: 1:13: Expected end of input after the value.
+--> error: 1:13: Unexpected token `extra`; expected end of input after the value.
 
 (# x: AB #)
 --> error: 1:7: Invalid hash payload: Non-canonical base64url: leftover bits are not zero.
@@ -62,4 +62,4 @@
 --> error: 1:15: Hash payload must be non-empty.
 
 (# "": #)
---> error: 1:8: Expected a hash payload.
+--> error: 1:8: Unexpected token `#)`; expected a hash payload.

@@ -1,53 +1,53 @@
 (= unavailable: { reason: "bogus" } =)
---> error: 1:16: Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.
+--> error: 1:17: Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.
 
 (= unavailable: { reason: "Pending" } =)
---> error: 1:16: Bad payload for `unavailable`: Unknown unavailable reason: `Pending`.
+--> error: 1:17: Bad payload for `unavailable`: Unknown unavailable reason: `Pending`.
 
 (= unavailable: { reason: @pending } =)
---> error: 1:16: Bad payload for `unavailable`: `reason` must be a value of type `string`; got `symbol`.
+--> error: 1:17: Bad payload for `unavailable`: `reason` must be a value of type `string`; got `symbol`.
 
 (= unavailable: { reason: "pending", errorKind: "network" } =)
---> error: 1:16: Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.
+--> error: 1:17: Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.
 
 (= unavailable: { reason: "syncing", errorMessage: "x" } =)
---> error: 1:16: Bad payload for `unavailable`: Unavailable reason `syncing` does not take an error message.
+--> error: 1:17: Bad payload for `unavailable`: Unavailable reason `syncing` does not take an error message.
 
 (= unavailable: { reason: "pending", errorKind: "network", errorMessage: "x" } =)
---> error: 1:16: Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.
+--> error: 1:17: Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.
 
 (= unavailable: { reason: "error" } =)
---> error: 1:16: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
+--> error: 1:17: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
 
 (= unavailable: { reason: "error", errorMessage: "x" } =)
---> error: 1:16: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
+--> error: 1:17: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
 
 (= unavailable: { reason: "error", errorKind: "bogus" } =)
---> error: 1:16: Bad payload for `unavailable`: Unknown unavailable error kind: `bogus`.
+--> error: 1:17: Bad payload for `unavailable`: Unknown unavailable error kind: `bogus`.
 
 (= unavailable: { reason: "error", errorKind: "Network" } =)
---> error: 1:16: Bad payload for `unavailable`: Unknown unavailable error kind: `Network`.
+--> error: 1:17: Bad payload for `unavailable`: Unknown unavailable error kind: `Network`.
 
 (= unavailable: { reason: "error", errorKind: "network", errorMessage: null } =)
---> error: 1:16: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `null`.
+--> error: 1:17: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `null`.
 
 (= unavailable: { reason: "error", errorKind: "network", errorMessage: 1 } =)
---> error: 1:16: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `integer`.
+--> error: 1:17: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `integer`.
 
 (= unavailable: { reason: "pending", extra: 1 } =)
---> error: 1:16: Bad payload for `unavailable`: unexpected property `extra`.
+--> error: 1:17: Bad payload for `unavailable`: unexpected property `extra`.
 
 (= unavailable: {} =)
---> error: 1:16: Bad payload for `unavailable`: missing property `reason`.
+--> error: 1:17: Bad payload for `unavailable`: missing property `reason`.
 
 (= unavailable: "pending" =)
---> error: 1:16: Bad payload for `unavailable`: expected a value of type `record`; got `string`.
+--> error: 1:17: Bad payload for `unavailable`: expected a value of type `record`; got `string`.
 
 (= unavailable: @pending =)
---> error: 1:16: Bad payload for `unavailable`: expected a value of type `record`; got `symbol`.
+--> error: 1:17: Bad payload for `unavailable`: expected a value of type `record`; got `symbol`.
 
 (= unavailable: =)
---> error: 1:17: Unexpected character: `=`.
+--> error: 1:17: Unexpected token `=)`; expected a value.
 
 (= Unavailable: { reason: "pending" } =)
 --> error: 1:4: Not a primitive type name: `Unavailable`.
