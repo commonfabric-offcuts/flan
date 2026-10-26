@@ -28,8 +28,8 @@ export class BaseParser {
   /** @type {ValueTokenizer} The tokenizer for ordinary syntax. */
   #tokenizer;
 
-  /** @type {WhitespaceTokenizer} Skipper for whitespace and comments. */
-  #whitespace;
+  /** @type {WhitespaceTokenizer} Tokenizer for whitespace and comments. */
+  #whitespaceTokenizer;
 
   /**
    * Constructs an instance.
@@ -43,7 +43,7 @@ export class BaseParser {
   constructor(source, path = null) {
     this.#stream    = new CharStream(source, path);
     this.#tokenizer = new ValueTokenizer(this.#stream);
-    this.#whitespace = new WhitespaceTokenizer(this.#stream);
+    this.#whitespaceTokenizer = new WhitespaceTokenizer(this.#stream);
   }
 
   /** @returns {CharStream} The stream. */
@@ -62,7 +62,7 @@ export class BaseParser {
    * follows `(:`).
    */
   _prot_skipWhitespace() {
-    this.#whitespace.skip();
+    this.#whitespaceTokenizer.skip();
   }
 
   /**

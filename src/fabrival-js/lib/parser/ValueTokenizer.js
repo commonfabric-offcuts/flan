@@ -1,13 +1,15 @@
 import { FabrivalSyntaxError } from '#x/error';
 import { BaseTokenizer } from '#x/parser/BaseTokenizer';
 import { CharStream } from '#x/parser/CharStream';
+import { StringTokenizer } from '#x/parser/StringTokenizer';
 import { WhitespaceTokenizer } from '#x/parser/WhitespaceTokenizer';
 import { IdentifierUtil } from '#x/util';
 
 
 /**
  * Tokenizer for ordinary value and expression syntax: punctuation (including
- * the two-character delimiters), numbers, strings, words, and symbols.
+ * the two-character delimiters), numbers, strings (whose contents a composed
+ * `StringTokenizer` reads), words, and symbols.
  *
  * A number token is scanned greedily and then classified; one that is not a
  * valid integer or float still comes back as a `number` token, with a `null`
@@ -16,10 +18,13 @@ import { IdentifierUtil } from '#x/util';
  */
 export class ValueTokenizer extends BaseTokenizer {
   /**
-   * @type {WhitespaceTokenizer} Skipper for the whitespace and comments allowed
-   * before a token.
+   * @type {WhitespaceTokenizer} Tokenizer for the whitespace and comments
+   * allowed before a token.
    */
-  #whitespace;
+  #whitespaceTokenizer;
+
+  /** @type {StringTokenizer} Tokenizer for string literals. */
+  #stringTokenizer;
 
   /**
    * Constructs an instance.
@@ -30,15 +35,14 @@ export class ValueTokenizer extends BaseTokenizer {
    */
   constructor(stream, fallback = null) {
     super(stream, fallback);
-    this.#whitespace = new WhitespaceTokenizer(stream);
+    this.#whitespaceTokenizer = new WhitespaceTokenizer(stream);
+    this.#stringTokenizer     = new StringTokenizer(stream);
   }
 
   /** @override */
   _impl_skipLeading() {
-    this.#whitespace.skip();
+    this.#whitespaceTokenizer.skip();
   }
-
-  // @defaultConstructor
 
   /** @override */
   _impl_next(mark) {
@@ -46,7 +50,7 @@ export class ValueTokenizer extends BaseTokenizer {
     const c      = stream.peek();
 
     if (c === '"') {
-      return this._prot_token('string', mark, this.#scanString());
+      return this._prot_token('string', mark, this.#stringTokenizer.readString());
     } else if (c === '@') {
       return this.#scanSymbol(mark);
     } else if (/[0-9+-]/.test(c) || ((c === '.') && /[0-9]/.test(stream.peek(1)))) {
@@ -73,51 +77,6 @@ export class ValueTokenizer extends BaseTokenizer {
   }
 
   /**
-   * Scans a backslash escape within a string literal, with the stream at the
-   * backslash.
-   *
-   * @returns {string} The text the escape stands for (possibly empty).
-   */
-  #scanEscape() {
-    const stream   = this._prot_stream;
-    const location = stream.location;
-    const c        = stream.peek(1);
-
-    stream.advance(2);
-
-    switch (c) {
-      case '\\': return '\\';
-      case '"':  return '"';
-      case 'n':  return '\n';
-      case 't':  return '\t';
-      case 'r':  return '\r';
-      case '\n': return '';
-      case 'u': {
-        if (stream.peek() !== '{') {
-          throw FabrivalSyntaxError.expected('`{` after `\\u`', location);
-        }
-        stream.advance();
-        const hex = this._prot_scanRun(/[0-9a-fA-F]/);
-        if ((hex === '') || (stream.peek() !== '}')) {
-          throw FabrivalSyntaxError.invalidUnicodeEscape(location);
-        }
-        stream.advance();
-        const codePoint = parseInt(hex, 16);
-        if (codePoint > 0x10ffff) {
-          throw FabrivalSyntaxError.codePointOutOfRange(hex, location);
-        }
-        return String.fromCodePoint(codePoint);
-      }
-      default: {
-        if (c === '') {
-          throw FabrivalSyntaxError.unterminatedString(location);
-        }
-        throw FabrivalSyntaxError.invalidEscape(c, location);
-      }
-    }
-  }
-
-  /**
    * Scans the text of a number token, with the stream at its first character:
    * the maximal run of number characters, plus an exponent sign and what
    * follows it (`1e-5`), which is only possible in decimal (non-prefixed)
@@ -139,41 +98,6 @@ export class ValueTokenizer extends BaseTokenizer {
   }
 
   /**
-   * Scans a double-quoted string literal, with the stream at the opening
-   * quote, returning its decoded value.
-   *
-   * @returns {string} The string's value.
-   */
-  #scanString() {
-    const stream = this._prot_stream;
-    const parts  = [];
-
-    stream.advance(); // The opening quote.
-
-    let runMark = stream.mark();
-
-    for (;;) {
-      if (stream.atEnd) {
-        throw FabrivalSyntaxError.unterminatedString(stream.location);
-      }
-
-      const c = stream.peek();
-
-      if (c === '"') {
-        parts.push(runMark.textSince());
-        stream.advance();
-        return parts.join('');
-      } else if (c === '\\') {
-        parts.push(runMark.textSince());
-        parts.push(this.#scanEscape());
-        runMark = stream.mark();
-      } else {
-        stream.advance();
-      }
-    }
-  }
-
-  /**
    * Scans a symbol, with the stream at `@`. The name must immediately follow:
    * an identifier, or a string literal.
    *
@@ -186,7 +110,7 @@ export class ValueTokenizer extends BaseTokenizer {
     stream.advance(); // The `@`.
 
     if (stream.peek() === '"') {
-      return this._prot_token('symbol', mark, this.#scanString());
+      return this._prot_token('symbol', mark, this.#stringTokenizer.readString());
     }
 
     const nameLocation = stream.location;

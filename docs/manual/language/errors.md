@@ -48,7 +48,9 @@ ordinary syntax are:
   starting with a digit, a sign, or a `.` followed by a digit (plus a sign
   right after a decimal exponent's `e`). It is classified afterward, so `1x`
   and `1.0_` are number tokens which are not valid numbers.
-* A string: from `"` through the matching `"`, with its escapes.
+* A string: from `"` through the matching `"`. Its contents are tokenized as
+  runs of ordinary characters, escape sequences, and line continuations, so an
+  invalid escape is located at its backslash.
 * A word: the longest run of letters, digits, and `_` starting with a letter,
   optionally continued by one `@` and more word characters (an instance tag
   with a version is one word).

@@ -14,10 +14,10 @@ import { WhitespaceTokenizer } from '#x/parser/WhitespaceTokenizer';
  */
 export class HexTokenizer extends BaseTokenizer {
   /**
-   * @type {WhitespaceTokenizer} Skipper for the whitespace and comments allowed
-   * before a token.
+   * @type {WhitespaceTokenizer} Tokenizer for the whitespace and comments
+   * allowed before a token.
    */
-  #whitespace;
+  #whitespaceTokenizer;
 
   /**
    * Constructs an instance.
@@ -28,15 +28,13 @@ export class HexTokenizer extends BaseTokenizer {
    */
   constructor(stream, fallback = null) {
     super(stream, fallback);
-    this.#whitespace = new WhitespaceTokenizer(stream);
+    this.#whitespaceTokenizer = new WhitespaceTokenizer(stream);
   }
 
   /** @override */
   _impl_skipLeading() {
-    this.#whitespace.skip();
+    this.#whitespaceTokenizer.skip();
   }
-
-  // @defaultConstructor
 
   /** @override */
   _impl_next(mark) {

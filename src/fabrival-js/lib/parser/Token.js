@@ -27,7 +27,8 @@ export class Token {
    * @param {*} value The decoded value: the string a string token denotes, the
    *   `bigint` or `number` a well-formed number token denotes (`null` for a
    *   malformed one), the name of a symbol token, the run of a hex or
-   *   base64url token; `null` for the other kinds.
+   *   base64url token, the text a string-content token contributes; `null` for
+   *   the other kinds.
    * @param {object} location The location of the first character.
    */
   constructor(kind, text, value, location) {
@@ -86,10 +87,14 @@ export class Token {
    * more word characters, as an instance tag has), `symbol` (`@` immediately
    * followed by its name), `hexMarker` (the `0x` that begins bytes content),
    * `hexRun` (a run of word characters inside bytes content), `base64url` (an
-   * unmarked hash payload), and `end` (the end of the text).
+   * unmarked hash payload), the string-content kinds `chars` (a run of
+   * ordinary characters), `escape` (one escape sequence), `continuation` (a
+   * backslash and the newline it hides), and `closeQuote` (the `"` that ends a
+   * string), and `end` (the end of the text).
    */
   static KINDS = Object.freeze([
-    'punctuation', 'number', 'string', 'word', 'symbol', 'hexMarker', 'hexRun', 'base64url', 'end'
+    'punctuation', 'number', 'string', 'word', 'symbol', 'hexMarker', 'hexRun', 'base64url',
+    'chars', 'escape', 'continuation', 'closeQuote', 'end'
   ]);
 
   /**

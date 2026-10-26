@@ -55,9 +55,11 @@ implementation (`src/fabrival-js/lib/parser/`) sets the pattern:
 * Several tokenizers over that one stream, not one modal tokenizer: the
   ordinary one (`ValueTokenizer`: punctuation including the two-character
   delimiters, numbers, strings, words, symbols), one for the inside of a bytes
-  literal (`HexTokenizer`: the `0x` marker and hex runs), and one for an
-  unmarked hash payload (`Base64UrlTokenizer`). The parser picks the tokenizer
-  for its context. A special-context tokenizer hands anything it does not
+  literal (`HexTokenizer`: the `0x` marker and hex runs), one for an unmarked
+  hash payload (`Base64UrlTokenizer`), and one for the contents of a string
+  literal (`StringTokenizer`: runs, escapes, continuations, and the closing
+  quote, so that a bad escape is reported at its backslash). The parser picks
+  the tokenizer for its context. A special-context tokenizer hands anything it does not
   recognize to the ordinary one, so that errors name a wrong token rather than
   a wrong character. Each token carries its source text and location.
 * Two places choose a tokenizer by looking ahead, and each needs two

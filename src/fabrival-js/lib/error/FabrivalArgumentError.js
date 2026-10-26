@@ -20,6 +20,17 @@ export class FabrivalArgumentError extends FabrivalError {
   static NAME = 'FabrivalArgumentError';
 
   /**
+   * A stream which is not positioned where the called method requires.
+   *
+   * @param {string} what What the stream must be positioned at, e.g.
+   *   `` an opening `"` ``.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static streamNotAt(what) {
+    return new FabrivalArgumentError(`The stream must be positioned at ${what}.`);
+  }
+
+  /**
    * A stream mark which has already been used or released.
    *
    * @returns {FabrivalArgumentError} The error.
