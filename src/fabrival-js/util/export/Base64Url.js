@@ -1,5 +1,6 @@
 import { FabrivalArgumentError } from '@this/error';
 
+
 /**
  * @typedef {{ kind: 'badLength' } | { kind: 'badCharacter', char: string }
  *   | { kind: 'nonCanonical' }} Base64UrlProblem What is wrong with a string

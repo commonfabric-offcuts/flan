@@ -1,5 +1,6 @@
 import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 
+
 /**
  * @typedef {new (...args: any[]) => BaseFabricValue} ValueClass A concrete
  * value class: any class whose instances are `FabricValue`s.

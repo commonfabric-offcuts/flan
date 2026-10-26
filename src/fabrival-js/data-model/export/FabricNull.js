@@ -1,5 +1,6 @@
-import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabrivalArgumentError } from '@this/error';
+
+import { BaseFabricValue } from '#x/BaseFabricValue';
 
 
 /**

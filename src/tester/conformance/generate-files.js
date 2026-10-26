@@ -10,6 +10,7 @@ import { argv, exit } from 'node:process';
 
 import { loadFiles } from './FileLoader.js';
 
+
 async function main() {
   const [dir, outFile] = argv.slice(2);
 

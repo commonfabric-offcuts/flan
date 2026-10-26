@@ -1,8 +1,8 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
+import { CharStream, Token } from '@this/lexer';
 import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
-import { CharStream, Token } from '@this/lexer';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';

@@ -1,4 +1,5 @@
 import { FabrivalArgumentError, FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
+
 import { CharStream } from '#x/CharStream';
 import { Token } from '#x/Token';
 

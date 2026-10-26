@@ -1,7 +1,8 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { CharStream, Token } from '@this/lexer';
-import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
+
 import { ValueTokenizer } from '#p/ValueTokenizer';
+import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
 
 /** @typedef {import('@this/lexer').Mark} Mark */

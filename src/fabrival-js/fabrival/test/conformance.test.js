@@ -2,14 +2,13 @@
 // what `run-cli.js` checks through the CLI (see its header comment), minus
 // the CLI itself.
 
-import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
-import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
-
 import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/fvj1';
 import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
+import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
+import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 
 
 const files = ConformanceUtil.parseAll(CONFORMANCE_FILES);

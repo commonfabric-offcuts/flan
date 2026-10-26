@@ -11,6 +11,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { argv, exit, stdout } from 'node:process';
 
+
 const [treeSrc, name] = argv.slice(2);
 
 if (!(treeSrc && name)) {

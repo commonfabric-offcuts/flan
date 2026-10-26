@@ -1,5 +1,6 @@
 import { FabrivalSyntaxError } from '@this/error';
 import { CharStream } from '@this/lexer';
+
 import { Fvj1Decoder } from '#p/Fvj1Decoder';
 import { Fvj1Util } from '#p/Fvj1Util';
 import { JsonReader } from '#p/JsonReader';

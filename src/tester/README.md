@@ -36,7 +36,12 @@ there, and `scripts/dev-test` drives it.
   import resolves; no circular dependencies; another package is imported only
   by its entry point; an entry point re-exports only its own `export/` files
   or other entry points; each `package.json` declares exactly the `@this/*`
-  packages its runtime files import. `scripts/dev-lint` runs it.
+  packages its runtime files import. It also checks that every file's
+  `import` statements come first and fall into the sections the coding
+  guidelines define (Node builtins, external, project packages,
+  intra-package), separated by single blank lines, with two after the last;
+  with `--sections` it runs only that check, which `scripts/dev-lint` does
+  over this tooling and the lint configuration. `scripts/dev-lint` runs it.
 * `typecheck/filter-diagnostics.js`: filters the TypeScript compiler's output
   for `scripts/dev-typecheck`, suppressing (and ratcheting the count of) the
   diagnostic categories whose only fix would be an inline annotation; its

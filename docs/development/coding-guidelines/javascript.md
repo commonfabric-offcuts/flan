@@ -29,9 +29,14 @@ TLDR of the enforced style, for orientation:
 
 ### Imports
 
-`import` lines go from "general" to "specific," with a blank line between each
-related section: external packages first, then other packages of this project,
-then intra-package `#` imports. Two blank lines follow the last import.
+`import` statements come first in a file (after any header comment) and go
+from "general" to "specific," in four sections with exactly one blank line
+between sections and none within one: Node builtins (`node:` specifiers),
+then external packages, then other packages of this project (`@this/*`, and
+in tests the test tooling's `fabrival-tester/*`), then intra-package `#x/`
+and `#p/` imports. Within a section, imports are sorted by specifier. Two
+blank lines follow the last import. `scripts/dev-lint` checks all of this
+(via `src/tester/lint/check-deps.js`).
 
 ### Packages
 

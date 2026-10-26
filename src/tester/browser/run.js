@@ -2,11 +2,12 @@
 // and reports results Jest-style. Usage: `node run.js <bundle-dir>`. Exits
 // nonzero if any test fails or the page throws.
 
+import { resolve } from 'node:path';
 import { argv, exit } from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { resolve } from 'node:path';
 
 import { chromium } from 'playwright';
+
 
 async function main() {
   const [bundleDir] = argv.slice(2);

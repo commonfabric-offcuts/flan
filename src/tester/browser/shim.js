@@ -8,8 +8,9 @@
 // tagged-template tables, `test.skip()`. Not supported: `test.only()` (a lint
 // error anyway), timeouts, `test.todo()`.
 
-import * as chai from 'chai';
 import { JestAsymmetricMatchers, JestChaiExpect, JestExtend } from '@vitest/expect';
+import * as chai from 'chai';
+
 
 chai.use(JestExtend);
 chai.use(JestChaiExpect);

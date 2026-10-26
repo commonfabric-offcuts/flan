@@ -3,6 +3,7 @@ import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { BaseParser } from '@this/parser';
 import { IdentifierUtil } from '@this/util';
 
+
 /**
  * @typedef {{ text: string, key: BaseFabricValue, name?: undefined }
  *   | { text: string, name: string, key?: undefined }} Step One step of an

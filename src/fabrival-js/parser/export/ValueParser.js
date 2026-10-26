@@ -6,10 +6,11 @@ import {
   Hole
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
-import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
-import { BaseParser } from '#x/BaseParser';
-import { HexTokenizer } from '#p/HexTokenizer';
 import { Base64Url, IdentifierUtil } from '@this/util';
+
+import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
+import { HexTokenizer } from '#p/HexTokenizer';
+import { BaseParser } from '#x/BaseParser';
 
 
 /**

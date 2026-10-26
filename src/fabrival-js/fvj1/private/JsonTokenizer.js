@@ -1,5 +1,6 @@
 import { FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream } from '@this/lexer';
+
 import { JsonStringTokenizer } from '#p/JsonStringTokenizer';
 
 

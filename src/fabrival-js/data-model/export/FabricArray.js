@@ -1,7 +1,8 @@
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInteger } from '#x/FabricInteger';
 import { Hole } from '#x/Hole';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 
 /**

@@ -45,6 +45,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { argv, exit, stdin } from 'node:process';
 
+
 /**
  * @type {RegExp} Matcher for one diagnostic line: file, line, column, code,
  * message.
