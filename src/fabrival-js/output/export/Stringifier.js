@@ -60,21 +60,26 @@ export class Stringifier {
         ));
         return `[${items.join(',')}]`;
       }
+
       case 'bytes': {
         return `(:0x${Stringifier.#hexOf(value.value)}:)`;
       }
+
       case 'hash': {
         return `(#${Stringifier.#tagText(value.tag, false)}:${Base64Url.encode(value.bytes.value)}#)`;
       }
+
       case 'instance': {
         return `(:${Stringifier.#tagText(value.tag, true)}:${Stringifier.#compact(value.payload)}:)`;
       }
+
       case 'record': {
         const props = [...value.entries()].map(([k, v]) => (
           `${Stringifier.#keyText(k)}:${Stringifier.#compact(v)}`
         ));
         return `{${props.join(',')}}`;
       }
+
       default: {
         const payload = Stringifier.#primitivePayloadOf(value);
         return (payload === null)
@@ -111,6 +116,7 @@ export class Stringifier {
         ));
         return multiline(items, '[', ']');
       }
+
       case 'bytes': {
         const bytes = value.value;
         if (bytes.length === 0) {
@@ -127,20 +133,24 @@ export class Stringifier {
         }
         return `(: 0x\n${lines.join('\n')}\n${indent}:)`;
       }
+
       case 'hash': {
         return `(# ${Stringifier.#tagText(value.tag, false)}: ${Base64Url.encode(value.bytes.value)} #)`;
       }
+
       case 'instance': {
         const tag     = Stringifier.#tagText(value.tag, true);
         const payload = Stringifier.#indented(value.payload, level + 1);
         return `(:\n${indentIn}${tag}: ${payload}\n${indent}:)`;
       }
+
       case 'record': {
         const items = [...value.entries()].map(([k, v]) => (
           `${Stringifier.#keyText(k)}: ${Stringifier.#indented(v, level + 1)}`
         ));
         return multiline(items, '{', '}');
       }
+
       default: {
         const payload = Stringifier.#primitivePayloadOf(value);
 
@@ -291,6 +301,7 @@ export class Stringifier {
       case 'durationDay': {
         return FabricInteger.from(value.value);
       }
+
       case 'keyPair': {
         return new FabricRecord([
           ['algorithm', new FabricString(value.algorithm)],
@@ -298,6 +309,7 @@ export class Stringifier {
           ['privateKey', value.privateKey]
         ]);
       }
+
       case 'regExp': {
         return new FabricRecord([
           ['source', new FabricString(value.source)],
@@ -305,6 +317,7 @@ export class Stringifier {
           ['flavor', new FabricString(value.flavor)]
         ]);
       }
+
       case 'unavailable': {
         const entries = [['reason', new FabricString(value.reason)]];
         if (value.errorKind !== null) {
@@ -315,6 +328,7 @@ export class Stringifier {
         }
         return new FabricRecord(entries);
       }
+
       default: {
         return null;
       }

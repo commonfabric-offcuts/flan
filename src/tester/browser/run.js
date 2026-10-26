@@ -47,11 +47,13 @@ async function main() {
         passed++;
         break;
       }
+
       case 'skipped': {
         skipped++;
         console.log(`  SKIP ${r.name}`);
         break;
       }
+
       default: {
         failed++;
         console.log(`  FAIL ${r.name}\n${r.error.replace(/^/gm, '       ')}`);

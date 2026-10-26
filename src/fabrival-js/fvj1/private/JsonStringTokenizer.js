@@ -45,9 +45,11 @@ export class JsonStringTokenizer extends BaseTokenizer {
         case 'closeQuote': {
           return parts.join('');
         }
+
         case 'end': {
           throw FabrivalSyntaxError.unterminatedString(token.location);
         }
+
         default: {
           parts.push(token.value);
         }

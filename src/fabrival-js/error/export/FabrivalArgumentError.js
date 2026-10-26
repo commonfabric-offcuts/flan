@@ -286,16 +286,29 @@ export class FabrivalArgumentError extends FabrivalError {
    */
   static #describe(value) {
     switch (typeof value) {
-      case 'string':    return value;
-      case 'bigint':    return `${value}n`;
-      case 'symbol':    return value.description ?? 'symbol';
-      case 'function':  return value.name ? `function ${value.name}` : 'function';
+      case 'string': {
+        return value;
+      }
+
+      case 'bigint': {
+        return `${value}n`;
+      }
+
+      case 'symbol': {
+        return value.description ?? 'symbol';
+      }
+
+      case 'function': {
+        return value.name ? `function ${value.name}` : 'function';
+      }
+
       case 'object': {
         if (value === null) {
           return 'null';
         }
         return value.constructor?.name ?? 'object';
       }
+
       default: {
         return `${value}`;
       }

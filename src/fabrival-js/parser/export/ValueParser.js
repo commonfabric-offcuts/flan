@@ -113,10 +113,22 @@ export class ValueParser extends BaseParser {
    */
   #valueFrom(token) {
     switch (token.kind) {
-      case 'string': return new FabricString(token.value);
-      case 'symbol': return new FabricSymbol(token.value);
-      case 'number': return ValueParser.#valueFromNumber(token);
-      case 'word':   return ValueParser.#valueFromKeyword(token);
+      case 'string': {
+        return new FabricString(token.value);
+      }
+
+      case 'symbol': {
+        return new FabricSymbol(token.value);
+      }
+
+      case 'number': {
+        return ValueParser.#valueFromNumber(token);
+      }
+
+      case 'word': {
+        return ValueParser.#valueFromKeyword(token);
+      }
+
       case 'punctuation': {
         switch (token.text) {
           case '[':  return this.#parseArrayRest();
@@ -353,6 +365,7 @@ export class ValueParser extends BaseParser {
         }
         break;
       }
+
       default: {
         throw this._prot_mismatch(typeToken, 'a primitive type name');
       }
@@ -391,6 +404,7 @@ export class ValueParser extends BaseParser {
         }
         return new (ValueParser.#TEMPORAL_CLASSES.get(typeName))(payload);
       }
+
       case 'keyPair': {
         const parts = this.#recordParts(typeName, payload, location,
           { algorithm: 'string', publicKey: 'bytes', privateKey: 'bytes' }, []);
@@ -400,11 +414,13 @@ export class ValueParser extends BaseParser {
         return new FabricKeyPair(
           parts.algorithm, parts.publicKey, parts.privateKey);
       }
+
       case 'regExp': {
         const parts = this.#recordParts(typeName, payload, location,
           { source: 'string', flags: 'string', flavor: 'string' }, []);
         return new FabricRegExp(parts.source, parts.flags, parts.flavor);
       }
+
       case 'unavailable': {
         const parts   = this.#recordParts(typeName, payload, location, { reason: 'string' }, ['errorKind', 'errorMessage']);
         const reason  = parts.reason.value;
@@ -429,6 +445,7 @@ export class ValueParser extends BaseParser {
         return new FabricUnavailable(
           parts.reason, parts.errorKind ?? null, parts.errorMessage ?? null);
       }
+
       default: {
         // A type with a direct syntax: the payload must simply be of that type.
         if (payload.typeName !== typeName) {
@@ -530,6 +547,7 @@ export class ValueParser extends BaseParser {
       case 'string': {
         return token.value;
       }
+
       case 'word':
       case 'number': {
         const text = token.text;
@@ -539,6 +557,7 @@ export class ValueParser extends BaseParser {
         }
         throw FabrivalSyntaxError.invalidRecordKey(text, token.location);
       }
+
       default: {
         throw this._prot_mismatch(token, 'a record key');
       }
@@ -559,6 +578,7 @@ export class ValueParser extends BaseParser {
       case 'string': {
         return token.value;
       }
+
       case 'word':
       case 'number': {
         const text = token.text;
@@ -574,6 +594,7 @@ export class ValueParser extends BaseParser {
 
         return text;
       }
+
       default: {
         throw this._prot_mismatch(token, 'a tag');
       }

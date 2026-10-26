@@ -152,11 +152,26 @@ function valueLiteral(d) {
   const state  = d[kind];
 
   switch (kind) {
-    case 'utf16':     return stringLiteral(stringOf(d));
-    case 'number':    return floatLiteral(Number(state.replace('+', '')));
-    case 'undefined': return 'undefined';
-    case 'bigint':    return state;
-    case 'symbol':    return `@${stringLiteral(stringOf(state))}`;
+    case 'utf16': {
+      return stringLiteral(stringOf(d));
+    }
+
+    case 'number': {
+      return floatLiteral(Number(state.replace('+', '')));
+    }
+
+    case 'undefined': {
+      return 'undefined';
+    }
+
+    case 'bigint': {
+      return state;
+    }
+
+    case 'symbol': {
+      return `@${stringLiteral(stringOf(state))}`;
+    }
+
     case 'array': {
       const parts = state.map((e) =>
         (e && (typeof e === 'object') && ('hole' in e))
@@ -164,29 +179,36 @@ function valueLiteral(d) {
           : valueLiteral(e));
       return `[${parts.join(', ')}]`;
     }
+
     case 'record': {
       return recordLiteral(state);
     }
+
     case 'Bytes': {
       return bytesLiteral(state);
     }
+
     case 'EpochNsec': case 'EpochDay': case 'DurationNsec': case 'DurationDay': {
       const type = kind[0].toLowerCase() + kind.slice(1);
       return `(= ${type}: ${state} =)`;
     }
+
     case 'Hash': {
       return `(# ${stringLiteral(stringOf(state.tag))}: ${bytesLiteral(state.hash)} #)`;
     }
+
     case 'KeyPair': {
       return `(= keyPair: { algorithm: ${stringLiteral(stringOf(state.algorithm))}, `
         + `publicKey: ${bytesLiteral(state.publicKey)}, `
         + `privateKey: ${bytesLiteral(state.privateKey)} } =)`;
     }
+
     case 'RegExp': {
       return `(= regExp: { source: ${stringLiteral(stringOf(state.source))}, `
         + `flags: ${stringLiteral(stringOf(state.flags))}, `
         + `flavor: ${stringLiteral(stringOf(state.flavor))} } =)`;
     }
+
     case 'Unavailable': {
       const parts = [`reason: ${stringLiteral(stringOf(state.reason))}`];
       if ('errorKind' in state) {
@@ -197,24 +219,30 @@ function valueLiteral(d) {
       }
       return `(= unavailable: { ${parts.join(', ')} } =)`;
     }
+
     case 'Unknown': {
       return `(: ${instanceTag(state.tag)}: ${valueLiteral(state.state)} :)`;
     }
+
     case 'Link': {
       return `(: Link@1: ${valueLiteral(state)} :)`;
     }
+
     case 'Map': {
       const entries = state.map(([k, v]) => `[${valueLiteral(k)}, ${valueLiteral(v)}]`);
       return `(: Map@1: [${entries.join(', ')}] :)`;
     }
+
     case 'Set': {
       return `(: Set@1: [${state.map(valueLiteral).join(', ')}] :)`;
     }
+
     case 'Problematic': {
       return `(: Problematic@1: ${recordLiteral([
         ['error', state.error], ['state', state.state], ['tag', state.tag]
       ])} :)`;
     }
+
     case 'Error': {
       // The wire writes `null` for a name equal to the type.
       const sameName = stringOf(state.name) === stringOf(state.type);
@@ -231,6 +259,7 @@ function valueLiteral(d) {
       }
       return `(: Error@1: ${recordLiteral(entries)} :)`;
     }
+
     case 'cycle': case 'unregisteredSymbol': {
       throw new Skip(`no value in this language (${kind})`);
     }

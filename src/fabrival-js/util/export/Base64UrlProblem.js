@@ -56,14 +56,21 @@ export class Base64UrlProblem {
    */
   toArgumentError() {
     switch (this.#kind) {
-      case 'badLength':    return FabrivalArgumentError.base64urlBadLength();
+      case 'badLength': {
+        return FabrivalArgumentError.base64urlBadLength();
+      }
+
       case 'badCharacter': {
         return FabrivalArgumentError.base64urlBadCharacter(this.#char);
       }
+
       case 'nonCanonical': {
         return FabrivalArgumentError.base64urlNonCanonical();
       }
-      default: return FabrivalArgumentError.base64urlBadPadding();
+
+      default: {
+        return FabrivalArgumentError.base64urlBadPadding();
+      }
     }
   }
 

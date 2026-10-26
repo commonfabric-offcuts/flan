@@ -147,13 +147,16 @@ export class JsonReader {
       case 'string': {
         return new JsonNode('string', token.value, location);
       }
+
       case 'number': {
         return new JsonNode('number', token.value, location);
       }
+
       case 'word': {
         const kind = (token.value === null) ? 'null' : 'boolean';
         return new JsonNode(kind, token.value, location);
       }
+
       case 'punctuation': {
         if (token.text === '[') {
           return this.#readArray(location);

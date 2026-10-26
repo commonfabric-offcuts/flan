@@ -132,6 +132,7 @@ function parseArgs(args) {
         readFormat = value;
         break;
       }
+
       case 'write-format': {
         if ((value === undefined) || !WRITE_FORMATS.includes(value)) {
           usageError(`Unknown write format: ${value}`);
@@ -139,6 +140,7 @@ function parseArgs(args) {
         writeFormat = value;
         break;
       }
+
       case 'read': {
         if ((value !== 'value-stream') && (value !== 'one-value')) {
           usageError(`Unknown read mode: ${value}`);
@@ -146,6 +148,7 @@ function parseArgs(args) {
         read = value;
         break;
       }
+
       case 'read-from': {
         if (value === undefined) {
           usageError('`--read-from` needs a path.');
@@ -153,6 +156,7 @@ function parseArgs(args) {
         readFrom.push(value);
         break;
       }
+
       case 'value': {
         if (value === undefined) {
           usageError('`--value` needs a value.');
@@ -160,6 +164,7 @@ function parseArgs(args) {
         (values ??= []).push(value);
         break;
       }
+
       default: {
         usageError(`Unknown option: ${arg}`);
       }

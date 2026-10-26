@@ -79,10 +79,22 @@ function formatName(name, args, row) {
 
 function stringify(value) {
   switch (typeof value) {
-    case 'string': return JSON.stringify(value);
-    case 'bigint': return `${value}n`;
-    case 'undefined': return 'undefined';
-    case 'symbol': return value.toString();
+    case 'string': {
+      return JSON.stringify(value);
+    }
+
+    case 'bigint': {
+      return `${value}n`;
+    }
+
+    case 'undefined': {
+      return 'undefined';
+    }
+
+    case 'symbol': {
+      return value.toString();
+    }
+
     default: {
       try {
         return JSON.stringify(value) ?? String(value);

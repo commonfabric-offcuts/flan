@@ -81,6 +81,7 @@ describe('conformance suite', () => {
           });
           break;
         }
+
         case 'access': {
           test('value parses', () => {
             expect(() => parseIn(file.readFormat, file.value.text))
@@ -108,6 +109,7 @@ describe('conformance suite', () => {
           });
           break;
         }
+
         case 'reject': {
           const rows = file.cases.map(
             (c) => [c.line, c.text, c.readFormat, c.expectedError]);
@@ -121,6 +123,7 @@ describe('conformance suite', () => {
           });
           break;
         }
+
         case 'conversion': {
           const rows = file.cases.map(
             (c) => [c.line, c.format, c.source, c.readFormat, c.expected]);
@@ -131,6 +134,7 @@ describe('conformance suite', () => {
           });
           break;
         }
+
         default: {
           throw new Error(`Unknown case kind: ${file.kind}`);
         }

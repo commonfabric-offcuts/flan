@@ -104,12 +104,15 @@ export class ConformanceUtil {
       case 'round-trips': {
         return { path, area, kind: 'round-trip', cases: paragraphs };
       }
+
       case 'rejects': {
         return ConformanceUtil.#parseRejects(path, area, paragraphs);
       }
+
       case 'conversions': {
         return ConformanceUtil.#parseConversions(path, area, paragraphs);
       }
+
       default: {
         return ConformanceUtil.#parseAccess(path, area, paragraphs);
       }

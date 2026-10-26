@@ -322,6 +322,114 @@ const jsdocRules = {
   ]
 };
 
+// Local rule: `switch` case style. Every `case` (and `default`) body is a
+// braced block, with exactly one blank line between consecutive case blocks;
+// the one exception is a `switch` whose cases are all simple one-liners (one
+// or two `return`/`throw`/`break`/`continue`/expression statements on the
+// `case` line itself), which stay unbraced with no blank lines between. A
+// label with no body, stacked before another label, belongs to that next
+// case. See `docs/development/coding-guidelines/javascript.md`.
+const ONE_LINER_TYPES = new Set([
+  'ReturnStatement', 'ThrowStatement', 'BreakStatement', 'ContinueStatement',
+  'ExpressionStatement'
+]);
+
+const switchCaseStyleRule = {
+  meta: {
+    type:   'layout',
+    docs:   {
+      description: 'Braced, blank-line-separated `case`s, or all one-liners.'
+    },
+    schema: []
+  },
+  create(context) {
+    const { sourceCode } = context;
+
+    const kindOf = (node) => {
+      const { consequent } = node;
+
+      if ((consequent.length === 1)
+          && (consequent[0].type === 'BlockStatement')) {
+        return 'block';
+      }
+
+      const sameLine = consequent.every((stmt) => (
+        ONE_LINER_TYPES.has(stmt.type)
+          && (stmt.loc.start.line === node.loc.start.line)
+      ));
+
+      return ((consequent.length >= 1) && (consequent.length <= 2) && sameLine)
+        ? 'one-liner'
+        : 'other';
+    };
+
+    // Counts the blank lines strictly between the end of one node and the
+    // start of another.
+    const blankLinesBetween = (before, after) => {
+      const lines = sourceCode.lines.slice(
+        before.loc.end.line, after.loc.start.line - 1);
+      return lines.filter((line) => line.trim() === '').length;
+    };
+
+    return {
+      SwitchStatement(node) {
+        // Group stacked labels: a bodiless `case` joins the next one.
+        const groups = [];
+        let   group  = [];
+
+        for (const c of node.cases) {
+          group.push(c);
+          if (c.consequent.length !== 0) {
+            groups.push(group);
+            group = [];
+          }
+        }
+
+        if (group.length !== 0) {
+          groups.push(group);
+        }
+
+        if (groups.length === 0) {
+          return;
+        }
+
+        const kinds  = groups.map((g) => kindOf(g[g.length - 1]));
+        const report = (g, message) => context.report({ node: g[0], message });
+        const gap    = (i) => {
+          const prev = groups[i - 1];
+          return blankLinesBetween(prev[prev.length - 1], groups[i][0]);
+        };
+
+        if (kinds.every((k) => k === 'one-liner')) {
+          for (let i = 1; i < groups.length; i++) {
+            if (gap(i) !== 0) {
+              report(groups[i], 'No blank lines between one-liner `case`s.');
+              return;
+            }
+          }
+          return;
+        }
+
+        for (const [i, g] of groups.entries()) {
+          if (kinds[i] !== 'block') {
+            report(g, 'Wrap this `case` body in braces; every `case` is braced unless all are one-liners.');
+            return;
+          } else if ((i > 0) && (gap(i) !== 1)) {
+            report(g, 'Exactly one blank line between braced `case` blocks.');
+            return;
+          }
+        }
+      }
+    };
+  }
+};
+
+const localPlugin = {
+  rules: {
+    'switch-case-style': switchCaseStyleRule
+  }
+};
+
 // The JS trees, each a directory of `@this/*` packages, and the layout within
 // each package: `export/` and `private/` (runtime-neutral library code) with an
 // `index.js` entry point, `bin/` (CLI entry points, Node), and `test/`
@@ -346,13 +454,15 @@ export default [
     },
     plugins: {
       'jsdoc':      jsdocPlugin,
-      '@stylistic': stylisticPlugin
+      '@stylistic': stylisticPlugin,
+      'local':      localPlugin
     },
     rules: {
       ...stylisticRules,
       ...semanticRules,
       ...disallowedFunctionality,
-      ...jsdocRules
+      ...jsdocRules,
+      'local/switch-case-style': 'error'
     },
     settings: {
       jsdoc: {

@@ -66,26 +66,47 @@ export class Fvj1Stringifier {
     const type = value.typeName;
 
     switch (type) {
-      case 'null':      return 'null';
-      case 'boolean':   return value.value ? 'true' : 'false';
-      case 'string':    return Fvj1Stringifier.#stringText(value.value);
-      case 'float':     return Fvj1Stringifier.#floatText(value.value);
-      case 'integer':   return Fvj1Stringifier.#integerText('BigInt@1', value.value);
-      case 'undefined': return Fvj1Stringifier.#tagged('Undefined@1', 'null');
+      case 'null': {
+        return 'null';
+      }
+
+      case 'boolean': {
+        return value.value ? 'true' : 'false';
+      }
+
+      case 'string': {
+        return Fvj1Stringifier.#stringText(value.value);
+      }
+
+      case 'float': {
+        return Fvj1Stringifier.#floatText(value.value);
+      }
+
+      case 'integer': {
+        return Fvj1Stringifier.#integerText('BigInt@1', value.value);
+      }
+
+      case 'undefined': {
+        return Fvj1Stringifier.#tagged('Undefined@1', 'null');
+      }
+
       case 'symbol': {
         return Fvj1Stringifier.#tagged(
           'Symbol@1', Fvj1Stringifier.#stringText(value.string));
       }
+
       case 'bytes': {
         return Fvj1Stringifier.#tagged(
           'Bytes@1', Fvj1Stringifier.#base64urlText(value.value));
       }
+
       case 'hash': {
         return Fvj1Stringifier.#tagged('Hash@1', Fvj1Stringifier.#objectText([
           ['hash', Fvj1Stringifier.#base64urlText(value.bytes.value)],
           ['tag', Fvj1Stringifier.#stringText(value.tag)]
         ]));
       }
+
       case 'keyPair': {
         return Fvj1Stringifier.#tagged('KeyPair@1', Fvj1Stringifier.#objectText([
           ['algorithm', Fvj1Stringifier.#stringText(value.algorithm)],
@@ -93,6 +114,7 @@ export class Fvj1Stringifier {
           ['publicKey', Fvj1Stringifier.#base64urlText(value.publicKey.value)]
         ]));
       }
+
       case 'regExp': {
         return Fvj1Stringifier.#tagged('RegExp@1', Fvj1Stringifier.#objectText([
           ['flags', Fvj1Stringifier.#stringText(value.flags)],
@@ -100,6 +122,7 @@ export class Fvj1Stringifier {
           ['source', Fvj1Stringifier.#stringText(value.source)]
         ]));
       }
+
       case 'unavailable': {
         const members = [];
         if (value.errorKind !== null) {
@@ -112,9 +135,18 @@ export class Fvj1Stringifier {
         return Fvj1Stringifier.#tagged(
           'Unavailable@1', Fvj1Stringifier.#objectText(members));
       }
-      case 'array':    return Fvj1Stringifier.#arrayText(value);
-      case 'record':   return Fvj1Stringifier.#recordText(value);
-      case 'instance': return Fvj1Stringifier.#instanceText(value);
+
+      case 'array': {
+        return Fvj1Stringifier.#arrayText(value);
+      }
+
+      case 'record': {
+        return Fvj1Stringifier.#recordText(value);
+      }
+
+      case 'instance': {
+        return Fvj1Stringifier.#instanceText(value);
+      }
     }
 
     const temporalTag = Fvj1Stringifier.#TEMPORAL_TAGS.get(type);
@@ -222,13 +254,16 @@ export class Fvj1Stringifier {
       case 'null': case 'boolean': case 'string': {
         return true;
       }
+
       case 'float': {
         return Number.isFinite(value.value) && !Object.is(value.value, -0);
       }
+
       case 'array': {
         return value.elements.every(
           (e) => !(e instanceof Hole) && Fvj1Stringifier.#isLiteral(e));
       }
+
       case 'record': {
         for (const [, v] of value.entries()) {
           if (!Fvj1Stringifier.#isLiteral(v)) {
@@ -237,6 +272,7 @@ export class Fvj1Stringifier {
         }
         return true;
       }
+
       default: {
         return false;
       }
@@ -294,6 +330,7 @@ export class Fvj1Stringifier {
       case 'array': {
         return `[${value.elements.map(Fvj1Stringifier.#literalText).join(',')}]`;
       }
+
       case 'record': {
         const members = [];
         for (const [key, v] of value.entries()) {
@@ -301,6 +338,7 @@ export class Fvj1Stringifier {
         }
         return Fvj1Stringifier.#objectText(members);
       }
+
       default: {
         return Fvj1Stringifier.#encode(value);
       }

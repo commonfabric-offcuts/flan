@@ -104,15 +104,18 @@ export class Fvj1Decoder {
       case '/': {
         throw FabrivalSyntaxError.fvj1EmptyTag(keyLocation);
       }
+
       case '/hole': {
         throw FabrivalSyntaxError.fvj1HoleOutsideArray(keyLocation);
       }
+
       case '/object': {
         if (value.kind !== 'object') {
           throw FabrivalSyntaxError.fvj1EscapeNotObject(value.location);
         }
         return Fvj1Decoder.#recordFrom(value.entries, Fvj1Decoder.decode);
       }
+
       case '/quote': {
         return Fvj1Decoder.#decodeLiteral(value);
       }
@@ -140,10 +143,12 @@ export class Fvj1Decoder {
       case 'array': {
         return new FabricArray(node.items.map(Fvj1Decoder.#decodeLiteral));
       }
+
       case 'object': {
         return Fvj1Decoder.#recordFrom(
           node.entries, Fvj1Decoder.#decodeLiteral);
       }
+
       default: {
         return Fvj1Decoder.decode(node);
       }
@@ -168,9 +173,11 @@ export class Fvj1Decoder {
         }
         return FabricUndefined.INSTANCE;
       }
+
       case 'Symbol@1': {
         return new FabricSymbol(Fvj1Decoder.#stringState(tag, state));
       }
+
       case 'SpecialNumber@1': {
         const text  = Fvj1Decoder.#stringState(tag, state);
         const index = Fvj1Decoder.#SPECIAL_NUMBERS.indexOf(text);
@@ -180,12 +187,15 @@ export class Fvj1Decoder {
         }
         return new FabricFloat(Fvj1Decoder.#SPECIAL_VALUES[index]);
       }
+
       case 'BigInt@1': {
         return Fvj1Decoder.#integerState(tag, state);
       }
+
       case 'Bytes@1': {
         return new FabricBytes(Fvj1Decoder.#base64urlState(tag, state));
       }
+
       case 'Hash@1': {
         const parts = Fvj1Decoder.#objectState(tag, state, ['hash', 'tag'], []);
         const bytes = Fvj1Decoder.#base64urlState(tag, parts.hash, 'hash');
@@ -195,6 +205,7 @@ export class Fvj1Decoder {
         return new FabricHash(
           Fvj1Decoder.#stringState(tag, parts.tag, 'tag'), new FabricBytes(bytes));
       }
+
       case 'KeyPair@1': {
         const parts = Fvj1Decoder.#objectState(
           tag, state, ['algorithm', 'privateKey', 'publicKey'], []);
@@ -208,6 +219,7 @@ export class Fvj1Decoder {
           new FabricBytes(Fvj1Decoder.#base64urlState(tag, parts.publicKey, 'publicKey')),
           new FabricBytes(Fvj1Decoder.#base64urlState(tag, parts.privateKey, 'privateKey')));
       }
+
       case 'RegExp@1': {
         const parts = Fvj1Decoder.#objectState(
           tag, state, ['flags', 'flavor', 'source'], []);
@@ -216,6 +228,7 @@ export class Fvj1Decoder {
           Fvj1Decoder.#stringState(tag, parts.flags, 'flags'),
           Fvj1Decoder.#stringState(tag, parts.flavor, 'flavor'));
       }
+
       case 'Unavailable@1': {
         return Fvj1Decoder.#unavailableState(tag, state);
       }
@@ -245,16 +258,20 @@ export class Fvj1Decoder {
       case undefined: {
         return Base64Url.decode(Fvj1Util.unpadBase64url(text));
       }
+
       case 'badLength': {
         throw FabrivalSyntaxError.fvj1StateBase64urlBadLength(tag, location);
       }
+
       case 'badPadding': {
         throw FabrivalSyntaxError.fvj1StateBase64urlBadPadding(tag, location);
       }
+
       case 'badCharacter': {
         throw FabrivalSyntaxError.fvj1StateBase64urlBadCharacter(
           tag, problem.char, location);
       }
+
       default: {
         throw FabrivalSyntaxError.fvj1StateBase64urlNonCanonical(tag, location);
       }

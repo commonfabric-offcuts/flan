@@ -24,6 +24,10 @@ TLDR of the enforced style, for orientation:
   instance) and long unit test names, which may run past the limit.
 * Single quotes; semicolons; no trailing commas; `1tbs` braces.
 * `const` by default and never `var`; `===` always.
+* Every `case` in a `switch` is a braced block, with a blank line between
+  case blocks, unless every case is a one-liner (such as `case 'x':
+  return 1;`), in which case none are braced and no blank lines separate
+  them. The linter checks.
 * Core Node modules are imported with the `node:` prefix.
 * Unused variables and parameters are errors unless suffixed `_unused`.
 

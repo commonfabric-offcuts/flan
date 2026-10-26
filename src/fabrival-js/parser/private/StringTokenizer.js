@@ -45,9 +45,11 @@ export class StringTokenizer extends BaseTokenizer {
         case 'closeQuote': {
           return parts.join('');
         }
+
         case 'end': {
           throw FabrivalSyntaxError.unterminatedString(token.location);
         }
+
         default: {
           parts.push(token.value);
         }
@@ -93,10 +95,12 @@ export class StringTokenizer extends BaseTokenizer {
         stream.advance(2);
         return this._prot_token('escape', mark, StringTokenizer.#SIMPLE_ESCAPES.get(c));
       }
+
       case '\n': {
         stream.advance(2);
         return this._prot_token('continuation', mark, '');
       }
+
       case 'u': {
         stream.advance(2);
         if (stream.peek() !== '{') {
@@ -114,9 +118,11 @@ export class StringTokenizer extends BaseTokenizer {
         }
         return this._prot_token('escape', mark, String.fromCodePoint(codePoint));
       }
+
       case '': {
         throw FabrivalSyntaxError.unterminatedString(location);
       }
+
       default: {
         throw FabrivalSyntaxError.invalidEscape(c, location);
       }
