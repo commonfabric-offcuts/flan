@@ -43,7 +43,7 @@ value is written on one line, since the payload is unstructured:
 $ fvi <<<'(= durationNsec: 1_500_000_000 =)'
 (= durationNsec: 1500000000 =)
 
-$ fvi --format=compact <<<'(= durationNsec: 1_500_000_000 =)'
+$ fvi --write-format=compact <<<'(= durationNsec: 1_500_000_000 =)'
 (=durationNsec:1500000000=)
 ```
 

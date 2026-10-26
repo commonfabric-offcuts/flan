@@ -41,7 +41,7 @@ value is written on one line, since the payload is unstructured:
 $ fvi <<<'(= durationDay: 90 =)'
 (= durationDay: 90 =)
 
-$ fvi --format=compact <<<'(= durationDay: 90 =)'
+$ fvi --write-format=compact <<<'(= durationDay: 90 =)'
 (=durationDay:90=)
 ```
 

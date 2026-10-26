@@ -58,7 +58,7 @@ $ fvi <<<'["x", "y"]'
   "y"
 ]
 
-$ fvi --format=compact <<<'[10, 20]'
+$ fvi --write-format=compact <<<'[10, 20]'
 [10,20]
 
 $ fvi <<<'[void * 1, 2, void * 0x2, void]'

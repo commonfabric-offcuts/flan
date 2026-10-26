@@ -15,6 +15,7 @@
     "@this/data-model": "*",
     "@this/error": "*",
     "@this/expression": "*",
+    "@this/fvj1": "*",
     "@this/output": "*",
     "@this/parser": "*",
     "@this/util": "*"

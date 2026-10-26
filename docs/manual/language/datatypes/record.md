@@ -57,10 +57,10 @@ $ fvi <<<'{ b: 226, a: 914 }'
   b: 226
 }
 
-$ fvi --format=compact <<<'{ "a": [1, 2], "b": undefined }'
+$ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 {a:[1,2],b:undefined}
 
-$ fvi --format=compact <<<'{ "x y": 1, 10: 2, Zed: 3, abc: 4 }'
+$ fvi --write-format=compact <<<'{ "x y": 1, 10: 2, Zed: 3, abc: 4 }'
 {10:2,Zed:3,abc:4,"x y":1}
 ```
 

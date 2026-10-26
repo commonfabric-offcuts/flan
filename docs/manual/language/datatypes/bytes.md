@@ -66,7 +66,7 @@ $ fvi <<<'(: 0x 000102030405060708090a0b0c0d0e0f 10111213 :)'
   10111213
 :)
 
-$ fvi --format=compact <<<'(: 0x 01AB 99 27 :)'
+$ fvi --write-format=compact <<<'(: 0x 01AB 99 27 :)'
 (:0x01ab9927:)
 ```
 

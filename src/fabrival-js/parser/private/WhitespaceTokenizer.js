@@ -1,5 +1,5 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
-import { CharStream } from '#p/CharStream';
+import { CharStream } from '@this/lexer';
 
 
 /**

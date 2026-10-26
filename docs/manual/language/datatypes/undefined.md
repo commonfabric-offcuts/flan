@@ -28,7 +28,7 @@ spelling is never used on output.
 `undefined`, in every output form.
 
 ```
-$ fvi --format=compact <<<'{ "a": [1, 2], "b": undefined }'
+$ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 {a:[1,2],b:undefined}
 ```
 

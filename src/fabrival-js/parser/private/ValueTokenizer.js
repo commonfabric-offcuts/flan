@@ -1,12 +1,11 @@
 import { FabrivalSyntaxError } from '@this/error';
-import { BaseTokenizer } from '#p/BaseTokenizer';
-import { CharStream } from '#p/CharStream';
 import { StringTokenizer } from '#p/StringTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 import { IdentifierUtil } from '@this/util';
+import { BaseTokenizer, CharStream } from '@this/lexer';
 
 
-/** @typedef {import('#p/CharStream').Mark} Mark */
+/** @typedef {import('@this/lexer').Mark} Mark */
 
 /**
  * Tokenizer for ordinary value and expression syntax: punctuation (including
@@ -69,7 +68,8 @@ export class ValueTokenizer extends BaseTokenizer {
       return this._prot_token('word', mark, null);
     }
 
-    const punctuation = this._prot_punctuation(mark);
+    const punctuation =
+      this._prot_punctuation(mark, ValueTokenizer.PUNCTUATION);
 
     if (punctuation !== null) {
       return punctuation;
@@ -131,6 +131,15 @@ export class ValueTokenizer extends BaseTokenizer {
   //
   // Static members
   //
+
+  /**
+   * @type {ReadonlyArray<string>} The punctuation tokens of the value syntax,
+   * longest first so that the longest match wins.
+   */
+  static PUNCTUATION = Object.freeze([
+    '(:', ':)', '(#', '#)', '(=', '=)',
+    '[', ']', '{', '}', ',', ':', '*', '.'
+  ]);
 
   /** @type {RegExp} Matcher for a single character that can be in a number. */
   static #NUMBER_CHAR_REGEX = /[0-9A-Za-z_.+-]/;

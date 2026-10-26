@@ -1,0 +1,244 @@
+42.
+--> fvj1
+fvj1:42
+
+42
+--> fvj1
+fvj1:{"/BigInt@1":"Kg"}
+
+<-- fvj1
+fvj1:42
+--> compact
+42.
+
+<-- fvj1
+fvj1:{"/BigInt@1":"Kg"}
+--> compact
+42
+
+"stringy"
+--> fvj1
+fvj1:"stringy"
+
+true
+--> fvj1
+fvj1:true
+
+null
+--> fvj1
+fvj1:null
+
+undefined
+--> fvj1
+fvj1:{"/Undefined@1":null}
+
+@florp
+--> fvj1
+fvj1:{"/Symbol@1":"florp"}
+
+@"x y"
+--> fvj1
+fvj1:{"/Symbol@1":"x y"}
+
+<-- fvj1
+fvj1:{"/Symbol@1":"x y"}
+--> compact
+@"x y"
+
+(: 0x 0102 :)
+--> fvj1
+fvj1:{"/Bytes@1":"AQI"}
+
+(:0x:)
+--> fvj1
+fvj1:{"/Bytes@1":""}
+
+(# sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg #)
+--> fvj1
+fvj1:{"/Hash@1":{"hash":"n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg","tag":"sha256"}}
+
+<-- fvj1
+fvj1:{"/Hash@1":{"tag":"sha256","hash":"n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg"}}
+--> compact
+(#sha256:n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg#)
+
+(# "": AA #)
+--> fvj1
+fvj1:{"/Hash@1":{"hash":"AA","tag":""}}
+
+(= epochNsec: 1700000000000000000 =)
+--> fvj1
+fvj1:{"/EpochNsec@1":"F5ec_jYqAAA"}
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"F5ec_jYqAAA"}
+--> compact
+(=epochNsec:1700000000000000000=)
+
+(= epochDay: 20000 =)
+--> fvj1
+fvj1:{"/EpochDay@1":"TiA"}
+
+(= durationNsec: -1 =)
+--> fvj1
+fvj1:{"/DurationNsec@1":"_w"}
+
+(= durationDay: 0 =)
+--> fvj1
+fvj1:{"/DurationDay@1":"AA"}
+
+(= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+--> fvj1
+fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Ag","publicKey":"AQ"}}
+
+<-- fvj1
+fvj1:{"/KeyPair@1":{"publicKey":"AQ","algorithm":"Ed25519","privateKey":"Ag"}}
+--> compact
+(=keyPair:{algorithm:"Ed25519",privateKey:(:0x02:),publicKey:(:0x01:)}=)
+
+(= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
+--> fvj1
+fvj1:{"/RegExp@1":{"flags":"i","flavor":"es2025","source":"a+b"}}
+
+<-- fvj1
+fvj1:{"/RegExp@1":{"source":"a+b","flags":"i","flavor":"es2025"}}
+--> compact
+(=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
+
+(= unavailable: { reason: "pending" } =)
+--> fvj1
+fvj1:{"/Unavailable@1":{"reason":"pending"}}
+
+(= unavailable: { reason: "error", errorKind: "decode", errorMessage: "Bad byte." } =)
+--> fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"Bad byte.","reason":"error"}}
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"decode"}}
+--> simple-indented
+(=
+  unavailable: {
+    errorKind: "decode",
+    reason: "error"
+  }
+=)
+
+[1, void * 2, 3.]
+--> fvj1
+fvj1:[{"/BigInt@1":"AQ"},{"/hole":2},3]
+
+[void, undefined]
+--> fvj1
+fvj1:[{"/hole":1},{"/Undefined@1":null}]
+
+<-- fvj1
+fvj1:[{"/hole":1},{"/hole":1},{"/BigInt@1":"AQ"}]
+--> compact
+[void*2,1]
+
+{ b: 1, a: [2., "x"], c: { d: null } }
+--> fvj1
+fvj1:{"a":[2,"x"],"b":{"/BigInt@1":"AQ"},"c":{"d":null}}
+
+<-- fvj1
+fvj1:{"b":1,"a":[2,"x"]}
+--> compact
+{a:[2.,"x"],b:1.}
+
+{ "/x": 1. }
+--> fvj1
+fvj1:{"/quote":{"/x":1}}
+
+{ "/x": 1 }
+--> fvj1
+fvj1:{"/object":{"/x":{"/BigInt@1":"AQ"}}}
+
+{ "/hole": 2. }
+--> fvj1
+fvj1:{"/quote":{"/hole":2}}
+
+<-- fvj1
+fvj1:{"/quote":{"/Bytes@1":"AQ","x":[{"/hole":1}]}}
+--> compact
+{"/Bytes@1":"AQ",x:[{"/hole":1.}]}
+
+<-- fvj1
+fvj1:{"/object":{"/Bytes@1":{"/Bytes@1":"AQ"}}}
+--> compact
+{"/Bytes@1":(:0x01:)}
+
+(: Donut@2: { filled: false, coated: true } :)
+--> fvj1
+fvj1:{"/Donut@2":{"coated":true,"filled":false}}
+
+<-- fvj1
+fvj1:{"/Donut@2":{"filled":false,"coated":true}}
+--> compact
+(:Donut@2:{coated:true,filled:false}:)
+
+(: Future@99: null :)
+--> fvj1
+fvj1:{"/Future@99":null}
+
+<-- fvj1
+fvj1:{"/Abc123@1234":[{"/Symbol@1":"s"}]}
+--> compact
+(:Abc123@1234:[@s]:)
+
+<-- fvj1
+fvj1:{"/Link@1":{"id":"of:x","path":["a","1"]}}
+--> compact
+(:Link@1:{id:"of:x",path:["a","1"]}:)
+
+(: Link@1: { id: "of:x" } :)
+--> fvj1
+fvj1:{"/Link@1":{"id":"of:x"}}
+
+<-- fvj1
+fvj1:{"/Problematic@1":{"error":"e","tag":"x"}}
+--> compact
+(:Problematic@1:{error:"e",tag:"x"}:)
+
+"\u{d800}\u{1f389}\u{0}\u{1f}\u{7f}\u{2028}\n\t\"\\/"
+--> fvj1
+fvj1:"\ud800🎉\u0000\u001f \n\t\"\\/"
+
+<-- fvj1
+fvj1:"🎉\/A"
+--> compact
+"🎉/A"
+
+<-- fvj1
+fvj1:  {  "a" :  [ 1 , 2 ]  }
+--> compact
+{a:[1.,2.]}
+
+<-- fvj1
+fvj1:{"/Bytes@1":"AQID"}
+--> fvj1
+fvj1:{"/Bytes@1":"AQID"}
+
+-0.
+--> fvj1
+fvj1:{"/SpecialNumber@1":"-0"}
+
+nan
+--> fvj1
+fvj1:{"/SpecialNumber@1":"NaN"}
+
+1e21
+--> fvj1
+fvj1:1e+21
+
+0.000001
+--> fvj1
+fvj1:0.000001
+
+123456789012345678901234567890
+--> fvj1
+fvj1:{"/BigInt@1":"AY7pD_bDc-DuTj8K0g"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"AY7pD_bDc-DuTj8K0g"}
+--> compact
+123456789012345678901234567890

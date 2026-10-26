@@ -43,7 +43,9 @@ that bundling cannot change it).
 
 Parsers are hand-written recursive descent over tokens, with no parser
 generator (so no codegen step in the build and no runtime dependency). The JS
-implementation (`src/fabrival-js/parser/`, the `@this/parser` package) sets the pattern:
+implementation (the `@this/lexer` package for the stream, tokens, and
+tokenizer base; `@this/parser` for the value syntax; `@this/fvj1` for the
+FVJ1 encoding's JSON reader) sets the pattern:
 
 * A character stream (`CharStream`) with the contract of a source that
   delivers text incrementally: consumption in order, bounded lookahead (two

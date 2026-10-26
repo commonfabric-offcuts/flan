@@ -26,6 +26,9 @@ there, and `scripts/dev-test` drives it.
   * `run-cli.js`: the implementation-agnostic runner, which drives any `fvi`
     command line against the cases and reports. `scripts/dev-conformance`
     wraps it.
+  * `import-fvj1-fixture.js`: converts the `labs` project's FVJ1 conformance
+    fixture into conversion and reject cases for the `fvj1/labsFixture`
+    area; its header says what it writes and what it skips.
 * `build/make-tree-manifest.js`: writes the top-level `package.json` of a built
   package tree, collecting the packages' external dependencies.
   `scripts/dev-build` runs it.

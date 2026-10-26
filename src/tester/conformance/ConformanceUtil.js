@@ -9,28 +9,34 @@
  *
  * * Round-trip file: `{ path, area, kind: 'round-trip', cases }`, where each
  *   case is `{ line, text }`, `text` being a value in simple indented form.
- * * Access file: `{ path, area, kind: 'access', value, accesses }`, where
- *   `value` is `{ line, text }` and each access is
+ * * Access file: `{ path, area, kind: 'access', value, readFormat,
+ *   accesses }`, where `value` is `{ line, text }` and each access is
  *   `{ line, expr, expected, expectedError }`. `expr` always starts with
  *   `value`. For a `==` line, `expected` is the result text and
  *   `expectedError` is `null`. For an `error` line, `expected` is `null` and
  *   `expectedError` is the exact error message the line states after ` --> `,
  *   or `null` if it states none.
  * * Reject file: `{ path, area, kind: 'reject', cases }`, each case being
- *   `{ line, text, expectedError }`: a text which must fail to parse, and the
- *   exact error message (`<line>:<column>: <message>`) given on a final
- *   `--> error: ` line, or `null` if the case gives none.
+ *   `{ line, text, readFormat, expectedError }`: a text which must fail to
+ *   parse, and the exact error message (`<line>:<column>: <message>`) given
+ *   on a final `--> error: ` line, or `null` if the case gives none.
  * * Conversions file: `{ path, area, kind: 'conversion', cases }`, each case
- *   being `{ line, format, source, expected }`: converting `source` to the
- *   named format (`compact` or `simple-indented`) must produce exactly
- *   `expected`.
+ *   being `{ line, format, source, readFormat, expected }`: reading `source`
+ *   and writing it in the named format (`compact`, `simple-indented`, or
+ *   `fvj1`) must produce exactly `expected`.
  *
- * `line` is the 1-based line number in the file at which the item starts.
+ * `readFormat` is the format the text is written in: `value-literal` unless
+ * the case (or, for an access file, the value paragraph) begins with the
+ * line `<-- fvj1`. `line` is the 1-based line number in the file at which
+ * the item starts.
  */
 export class ConformanceUtil {
   //
   // Static members
   //
+
+  /** @type {ReadonlyArray<string>} The read formats a case may name. */
+  static READ_FORMATS = Object.freeze(['value-literal', 'fvj1']);
 
   /**
    * @type {RegExp} Matcher for an `error` access line, with an optional
@@ -44,11 +50,18 @@ export class ConformanceUtil {
   /** @type {RegExp} Matcher for an `==` access line. */
   static #EQUALS_LINE_REGEX = /^(value.*?) == (.+)$/;
 
-  /** @type {RegExp} Matcher for case file paths, with the area and the kind. */
-  static #PATH_REGEX = /^(?:.*\/)?([a-z][a-zA-Z]*)\/\1-(round-trips|rejects|conversions|[0-9]+)\.txt$/;
+  /**
+   * @type {RegExp} Matcher for case file paths, with the area and the kind.
+   * Any directories before the area (such as the grouping directories under
+   * `conformance/`) are allowed and ignored.
+   */
+  static #PATH_REGEX = /^(?:.*\/)?([a-z][a-zA-Z0-9]*)\/\1-(round-trips|rejects|conversions|[0-9]+)\.txt$/;
 
   /** @type {RegExp} Matcher for the format line within a conversion case. */
-  static #FORMAT_LINE_REGEX = /^--> ([a-z-]+)$/gm;
+  static #FORMAT_LINE_REGEX = /^--> ([a-z0-9-]+)$/gm;
+
+  /** @type {RegExp} Matcher for a read-format line at the start of a case. */
+  static #READ_FORMAT_LINE_REGEX = /^<-- ([a-z0-9-]+)\n/;
 
   /**
    * Parses all the given files, in order. Files which are not conformance
@@ -126,9 +139,12 @@ export class ConformanceUtil {
       throw new Error(`${path}: Expected exactly two paragraphs; got ${paragraphs.length}.`);
     }
 
-    const [value, rest] = paragraphs;
-    const accesses      = [];
-    let   line          = rest.line;
+    const [valueParagraph, rest] = paragraphs;
+    const { readFormat, text: valueText, lines: skipped } =
+      ConformanceUtil.#splitReadFormat(path, valueParagraph);
+    const value    = { line: valueParagraph.line + skipped, text: valueText };
+    const accesses = [];
+    let   line     = rest.line;
 
     for (const text of rest.text.split('\n')) {
       const errorMatch  = ConformanceUtil.#ERROR_LINE_REGEX.exec(text);
@@ -155,7 +171,7 @@ export class ConformanceUtil {
       line++;
     }
 
-    return { path, area, kind: 'access', value, accesses };
+    return { path, area, kind: 'access', value, readFormat, accesses };
   }
 
   /**
@@ -169,7 +185,10 @@ export class ConformanceUtil {
   static #parseConversions(path, area, paragraphs) {
     const cases = [];
 
-    for (const { line, text } of paragraphs) {
+    for (const paragraph of paragraphs) {
+      const { line } = paragraph;
+      const { readFormat, text } =
+        ConformanceUtil.#splitReadFormat(path, paragraph);
       const matches = [...text.matchAll(ConformanceUtil.#FORMAT_LINE_REGEX)];
 
       if (matches.length !== 1) {
@@ -186,7 +205,7 @@ export class ConformanceUtil {
         throw new Error(`${path}:${line}: Missing value or expected text in the case.`);
       }
 
-      cases.push({ line, format, source, expected });
+      cases.push({ line, format, source, readFormat, expected });
     }
 
     return { path, area, kind: 'conversion', cases };
@@ -203,7 +222,10 @@ export class ConformanceUtil {
   static #parseRejects(path, area, paragraphs) {
     const cases = [];
 
-    for (const { line, text } of paragraphs) {
+    for (const paragraph of paragraphs) {
+      const { line } = paragraph;
+      const { readFormat, text } =
+        ConformanceUtil.#splitReadFormat(path, paragraph);
       const lines = text.split('\n');
       const last  = lines[lines.length - 1];
       const match = ConformanceUtil.#REJECT_ERROR_LINE_REGEX.exec(last);
@@ -212,13 +234,42 @@ export class ConformanceUtil {
         if (lines.length === 1) {
           throw new Error(`${path}:${line}: Expected-error line with no case text before it.`);
         }
-        cases.push({ line, text: lines.slice(0, -1).join('\n'), expectedError: match[1] });
+        cases.push({
+          line, text: lines.slice(0, -1).join('\n'), readFormat,
+          expectedError: match[1]
+        });
       } else {
-        cases.push({ line, text, expectedError: null });
+        cases.push({ line, text, readFormat, expectedError: null });
       }
     }
 
     return { path, area, kind: 'reject', cases };
+  }
+
+  /**
+   * Splits a read-format line (`<-- <format>`) off the start of a paragraph,
+   * if it has one.
+   *
+   * @param {string} path Path of the file, for error messages.
+   * @param {{ line: number, text: string }} paragraph The paragraph.
+   * @returns {{ readFormat: string, text: string, lines: number }} The read
+   *   format (`value-literal` if the paragraph names none), the rest of the
+   *   paragraph's text, and how many lines were split off (`0` or `1`).
+   */
+  static #splitReadFormat(path, paragraph) {
+    const match = ConformanceUtil.#READ_FORMAT_LINE_REGEX.exec(paragraph.text);
+
+    if (!match) {
+      return { readFormat: 'value-literal', text: paragraph.text, lines: 0 };
+    } else if (!ConformanceUtil.READ_FORMATS.includes(match[1])) {
+      throw new Error(`${path}:${paragraph.line}: Unknown read format: ${match[1]}`);
+    }
+
+    return {
+      readFormat: match[1],
+      text:       paragraph.text.slice(match[0].length),
+      lines:      1
+    };
   }
 
   /**

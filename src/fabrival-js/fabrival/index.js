@@ -4,6 +4,7 @@
 export * from '@this/data-model';
 export * from '@this/error';
 export * from '@this/expression';
+export * from '@this/fvj1';
 export * from '@this/output';
 export * from '@this/parser';
 export * from '@this/util';

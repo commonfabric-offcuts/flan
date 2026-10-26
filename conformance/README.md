@@ -3,12 +3,22 @@ Conformance
 
 This directory contains a set of conformance test cases.
 
+## Layout
+
+The top level groups the areas by the syntax their cases are mostly about:
+`valueLiteral/` holds the areas for the value syntax, and `fvj1/` the areas
+for the FVJ1 encoding (the project's own cases under `fvj1/core/`, and the
+cases generated from the `labs` fixture under `fvj1/labsFixture/`, beside the
+fixture copy `labs-fixture.json`). The grouping is organizational only: every
+case says for itself which format its text is in, and the tooling finds case
+files by their area directory and name wherever they sit.
+
 ## Directories
 
-The cases are separated into directories named for the general area being
-tested.
+Within a group, the cases are separated into directories named for the general
+area being tested, each `<area>/<area>-<kind>.txt`.
 
-Each directory contains:
+Each area directory contains:
 
 * An optional "round trip" file.
 * Zero or more "access" case files.
@@ -31,6 +41,8 @@ To be considered correct, an implementation must demonstrate:
 
 An "access" file consists of, in order:
 
+* Optionally, a line `<-- <format>` naming the format the value is written
+  in (as in a conversion case).
 * The text of a single value (no specific spacing requirement).
 * A blank line.
 * One or more access expressions, each starting at the start of a line.
@@ -55,6 +67,15 @@ To be considered correct, an implementation must demonstrate:
 * For each `error` access, reporting an error when evaluating it, and, when
   the line states a `<message>`, reporting exactly that message.
 
+## The `fvj1/labsFixture` area
+
+The cases under `fvj1/labsFixture/` are generated from the `labs` project's
+FVJ1 conformance fixture, a copy of which is kept as `fvj1/labs-fixture.json`,
+by `src/tester/conformance/import-fvj1-fixture.js`; see its header comment for
+what it writes and what it skips. Edit the fixture (in `labs`) and regenerate,
+rather than editing the generated files. The project's own FVJ1 cases are
+under `fvj1/core/`.
+
 ## Running
 
 `scripts/dev-conformance` runs every case here against the built `fvi`
@@ -72,13 +93,16 @@ compares. An expected error is checked as a line of `fvi`'s stderr:
 A "conversions" file, named `<area>-conversions.txt`, consists of a series of
 one or more cases, separated by a blank line. Each case is, in order:
 
+* Optionally, a line `<-- <format>` naming the format the text is written
+  in: `fvj1`. Without it, the text is in the value syntax (`value-literal`).
 * The text of a single value (no specific spacing requirement, and typically
   _not_ in canonical form).
-* A line of the form `--> <format>`, where `<format>` names a conversion
-  format: `compact` or `simple-indented`. (The names are the same as the
-  `--format` option values of `fvi`.)
-* The exact text which the implementation must produce when converting that
-  value to that format.
+* A line of the form `--> <format>`, where `<format>` names a write format:
+  `compact`, `simple-indented`, or `fvj1`. (The names are the same as the
+  `--write-format` option values of `fvi`, and `<-- <format>` names a
+  `--read-format` value.)
+* The exact text which the implementation must produce when writing that
+  value in that format.
 
 Neither the value nor the expected text may contain a blank line.
 
@@ -98,7 +122,9 @@ To be considered correct, an implementation must demonstrate:
 
 A "rejects" file, named `<area>-rejects.txt`, consists of a series of one or
 more cases, separated by a blank line. Each case is a text which is _not_ a
-valid single value (and so no case can itself contain a blank line), optionally
+valid single value (and so no case can itself contain a blank line),
+optionally preceded by a `<-- <format>` line naming the format the text is
+written in (as in a conversion case), and optionally
 followed by one line of the form `--> error: <line>:<column>: <message>`
 stating the exact syntax error the text must produce, as the language manual's
 errors page specifies it. The text is the lines before that line; the text

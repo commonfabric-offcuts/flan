@@ -79,6 +79,29 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * An instance whose tag is one of the standard types the FVJ1 format
+   * defines, and so cannot be written as an instance.
+   *
+   * @param {string} tag The tag.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fvj1TagIsStandardType(tag) {
+    return new FabrivalRuntimeError(
+      `Instance tag \`${tag}\` is an FVJ1 standard type.`);
+  }
+
+  /**
+   * An instance whose tag does not fit the FVJ1 tag syntax, and so cannot be
+   * written in that format.
+   *
+   * @param {string} tag The tag.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fvj1TagNotEncodable(tag) {
+    return new FabrivalRuntimeError(`Instance tag \`${tag}\` is not an FVJ1 tag.`);
+  }
+
+  /**
    * A record key which is not present.
    *
    * @param {string} key The key.

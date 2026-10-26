@@ -27,8 +27,11 @@ fvi --version
 
 | Option                      | Meaning                                       |
 |-----------------------------|-----------------------------------------------|
-| `--format=simple-indented`  | Output in simple indented form. The default.  |
-| `--format=compact`          | Output in compact single-line form.           |
+| `--read-format=value-literal` | Read values written in the value syntax. The default. |
+| `--read-format=fvj1`        | Read values in the FVJ1 encoding.             |
+| `--write-format=simple-indented` | Write in simple indented form. The default. |
+| `--write-format=compact`    | Write in compact single-line form.            |
+| `--write-format=fvj1`       | Write in the FVJ1 encoding.                   |
 | `--read=value-stream`       | Read a series of values. The default.         |
 | `--read=one-value`          | Read exactly one value from stdin.            |
 | `--read-from=<path>`        | Read from this file instead of stdin. `-`     |
@@ -71,7 +74,7 @@ $ fvi <<<$'true\nfalse'
 true
 false
 
-$ fvi --format=compact <<<$'[10, 20]\n[30]'
+$ fvi --write-format=compact <<<$'[10, 20]\n[30]'
 [10,20]
 [30]
 
@@ -101,7 +104,7 @@ boundary between two files), and `-` can be mixed freely with file names.
 $ fvi --read-from=first.txt --read-from=second.txt
 ...
 
-$ fvi --format=compact --read-from=header.txt --read-from=- < body.txt
+$ fvi --write-format=compact --read-from=header.txt --read-from=- < body.txt
 ...
 ```
 
@@ -146,6 +149,28 @@ $ fvi --value='"blorp"' --value='"bloop"'
 ```
 
 `--value` cannot be combined with `--read` or `--read-from`.
+
+### Reading FVJ1
+
+`--read-format=fvj1` reads the input as the [FVJ1 encoding](./language/fvj1.md)
+instead of the value syntax, in either read mode. In value-stream mode the
+input is a series of `fvj1:` texts, with JSON whitespace allowed between them.
+
+```
+$ fvi --read-format=fvj1 <<<'fvj1:{"/Donut@2":{"coated":true,"filled":false}}'
+(:
+  Donut@2: {
+    coated: true,
+    filled: false
+  }
+:)
+
+$ fvi --read-format=fvj1 --write-format=compact <<<'fvj1:[1,{"/hole":2},{"/BigInt@1":"AQ"}]'
+[1.,void*2,1]
+```
+
+A syntax error in FVJ1 input is reported the same way as any other, with its
+line and column.
 
 ## Expressions
 
@@ -208,8 +233,9 @@ spelled, so `fvi` with no expression works as a pretty-printer or a normalizer.
 
 ### Simple indented form (the default)
 
-Also selectable with `--format=simple-indented`. Unstructured values take one
-line; structured values are spread across lines with two-space indentation.
+Also selectable with `--write-format=simple-indented`. Unstructured values
+take one line; structured values are spread across lines with two-space
+indentation.
 
 ```
 $ fvi <<<'undefined'
@@ -249,23 +275,40 @@ $ fvi <<<'(: Donut@2: { filled: false, coated: true } :)'
 
 ### Compact single-line form
 
-`--format=compact` selects compact single-line form: one line per result, with
-no spaces other than those inside quoted strings.
+`--write-format=compact` selects compact single-line form: one line per
+result, with no spaces other than those inside quoted strings.
 
 ```
-$ fvi --format=compact <<<$'[10, 20]\n[30]'
+$ fvi --write-format=compact <<<$'[10, 20]\n[30]'
 [10,20]
 [30]
 
-$ fvi --format=compact <<<'{ "a": [1, 2], "b": undefined }'
+$ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 {a:[1,2],b:undefined}
 
-$ fvi --format=compact <<<'(: Zoop: @boop :)'
+$ fvi --write-format=compact <<<'(: Zoop: @boop :)'
 (:Zoop:@boop:)
 ```
 
 Compact form is the right choice when the output is going to be consumed by
 another program line by line, or compared textually.
+
+### FVJ1
+
+`--write-format=fvj1` writes each result in the [FVJ1
+encoding](./language/fvj1.md), one text per line. This is the canonical FVJ1
+form: `fvj1:` and compact JSON with keys in code point order.
+
+```
+$ fvi --write-format=fvj1 <<<'(: Donut@2: { filled: false, coated: true } :)'
+fvj1:{"/Donut@2":{"coated":true,"filled":false}}
+
+$ fvi --write-format=fvj1 <<<'[1, 2., (: 0x 01 :), undefined]'
+fvj1:[{"/BigInt@1":"AQ"},2,{"/Bytes@1":"AQ"},{"/Undefined@1":null}]
+```
+
+An instance whose tag FVJ1 cannot carry is a runtime error, reported like an
+access error and stopping the run.
 
 ## Help and version
 
@@ -318,7 +361,7 @@ Pretty-print a value held in a file, or normalize it to a canonical spelling:
 
 ```
 $ fvi < some-value.txt
-$ fvi --format=compact < some-value.txt > some-value.compact.txt
+$ fvi --write-format=compact < some-value.txt > some-value.compact.txt
 ```
 
 Pull one field out of a value:

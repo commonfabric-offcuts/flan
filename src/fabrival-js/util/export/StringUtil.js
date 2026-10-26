@@ -34,6 +34,40 @@ export class StringUtil {
     return (a.length - i) - (b.length - j);
   }
 
+  /**
+   * Escapes a string's content the way the language's string syntax writes
+   * it, without the surrounding quotes: `\"`, `\\`, `\n`, `\r`, and `\t`
+   * use those forms; every other control character (`U+0000` through
+   * `U+001F`, and `U+007F`) and every unpaired surrogate uses `\u{...}` with
+   * minimal lower case hex; everything else is literal.
+   *
+   * @param {string} string The string.
+   * @returns {string} The escaped content.
+   */
+  static escapeContent(string) {
+    const parts = [];
+
+    for (const ch of string) {
+      const cp = ch.codePointAt(0);
+
+      switch (ch) {
+        case '"':  parts.push('\\"');  continue;
+        case '\\': parts.push('\\\\'); continue;
+        case '\n': parts.push('\\n');  continue;
+        case '\r': parts.push('\\r');  continue;
+        case '\t': parts.push('\\t');  continue;
+      }
+
+      if ((cp < 0x20) || (cp === 0x7f) || ((cp >= 0xd800) && (cp <= 0xdfff))) {
+        parts.push(`\\u{${cp.toString(16)}}`);
+      } else {
+        parts.push(ch);
+      }
+    }
+
+    return parts.join('');
+  }
+
   static {
     Object.freeze(this);
   }

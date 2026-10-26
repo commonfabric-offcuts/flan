@@ -1,0 +1,9 @@
+<-- fvj1
+fvj1:{"/Donut@2":{"coated":true,"filled":false,"n":{"/BigInt@1":"AQ"}}}
+
+value.type == "instance"
+value.tag == "Donut@2"
+value.payload["n"] == 1
+value.payload["n"].type == "integer"
+value.payload["coated"] == true
+value.payload.size == 3

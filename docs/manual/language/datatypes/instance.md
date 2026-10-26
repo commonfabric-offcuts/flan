@@ -65,7 +65,7 @@ $ fvi <<<'(: Zoop: @boop :)'
   Zoop: @boop
 :)
 
-$ fvi --format=compact <<<'(: Zoop: @boop :)'
+$ fvi --write-format=compact <<<'(: Zoop: @boop :)'
 (:Zoop:@boop:)
 ```
 

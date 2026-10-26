@@ -44,7 +44,7 @@ form the value is written on one line, since the payload is unstructured:
 $ fvi <<<'(= epochNsec: 1700000000000000000 =)'
 (= epochNsec: 1700000000000000000 =)
 
-$ fvi --format=compact <<<'(= epochNsec: 1700000000000000000 =)'
+$ fvi --write-format=compact <<<'(= epochNsec: 1700000000000000000 =)'
 (=epochNsec:1700000000000000000=)
 ```
 

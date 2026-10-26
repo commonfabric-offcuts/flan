@@ -11,7 +11,10 @@
 import { readFileSync, writeSync } from 'node:fs';
 import { argv, exit } from 'node:process';
 
-import { Expression, FabrivalError, FabrivalSyntaxError, Stringifier, ValueParser } from '@this/fabrival';
+import {
+  Expression, FabrivalError, FabrivalSyntaxError, Fvj1Parser, Fvj1Stringifier,
+  Stringifier, ValueParser
+} from '@this/fabrival';
 
 
 /** @type {string} Usage summary, for `--help`. */
@@ -25,8 +28,13 @@ Reads FabricValue text, optionally evaluates an accessor expression against
 each value (default: \`value\`, the value itself), and writes each result.
 
 Options:
-  --format=simple-indented  Output in simple indented form. The default.
-  --format=compact          Output in compact single-line form.
+  --read-format=value-literal   Read values written in the value syntax. The
+                                default.
+  --read-format=fvj1            Read values in the FVJ1 encoding.
+  --write-format=simple-indented
+                            Write in simple indented form. The default.
+  --write-format=compact    Write in compact single-line form.
+  --write-format=fvj1       Write in the FVJ1 encoding.
   --read=value-stream       Read a series of values. The default.
   --read=one-value          Read exactly one value.
   --read-from=<path>        Read from this file instead of stdin; \`-\` means
@@ -39,6 +47,15 @@ Options:
 
 Exit status: 0 on success; 1 if a value could not be read, parsed, or
 evaluated; 2 for a usage error.`;
+
+/** @type {ReadonlyArray<string>} The read formats; the first is the default. */
+const READ_FORMATS = Object.freeze(['value-literal', 'fvj1']);
+
+/**
+ * @type {ReadonlyArray<string>} The write formats: the value syntax's output
+ * forms, and the FVJ1 encoding.
+ */
+const WRITE_FORMATS = Object.freeze([...Stringifier.FORMATS, 'fvj1']);
 
 /**
  * Writes text to stdout or stderr, synchronously. If the reader has gone away
@@ -71,7 +88,8 @@ function usageError(message) {
 
 /**
  * @typedef {object} Options The parsed command line, with defaults applied.
- * @property {string} format The output format name.
+ * @property {string} readFormat The input format name.
+ * @property {string} writeFormat The output format name.
  * @property {string} read The read mode.
  * @property {Array<string>} readFrom The `--read-from` paths, in order.
  * @property {?Array<string>} values The `--value` texts, in order, or `null`
@@ -81,7 +99,8 @@ function usageError(message) {
 
 /**
  * @typedef {object} GivenOptions The command line as given, before defaults.
- * @property {string} format The output format name.
+ * @property {string} readFormat The input format name.
+ * @property {string} writeFormat The output format name.
  * @property {?string} read The read mode, or `null` if not given.
  * @property {Array<string>} readFrom The `--read-from` paths, in order.
  * @property {?Array<string>} values The `--value` texts, in order, or `null`
@@ -108,8 +127,9 @@ function usageError(message) {
 function parseArgs(args) {
   /** @type {GivenOptions} */
   const options = {
-    format:     Stringifier.SIMPLE_INDENTED,
-    read:       null,
+    readFormat:  READ_FORMATS[0],
+    writeFormat: Stringifier.SIMPLE_INDENTED,
+    read:        null,
     readFrom:   [],
     values:     null,
     expression: null
@@ -136,11 +156,18 @@ function parseArgs(args) {
     const value = match?.[2];
 
     switch (name) {
-      case 'format': {
-        if ((value === undefined) || !Stringifier.FORMATS.includes(value)) {
-          usageError(`Unknown format: ${value}`);
+      case 'read-format': {
+        if ((value === undefined) || !READ_FORMATS.includes(value)) {
+          usageError(`Unknown read format: ${value}`);
         }
-        options.format = value;
+        options.readFormat = value;
+        break;
+      }
+      case 'write-format': {
+        if ((value === undefined) || !WRITE_FORMATS.includes(value)) {
+          usageError(`Unknown write format: ${value}`);
+        }
+        options.writeFormat = value;
         break;
       }
       case 'read': {
@@ -183,11 +210,12 @@ function parseArgs(args) {
   }
 
   return {
-    format:     options.format,
-    read:       options.read ?? 'value-stream',
-    readFrom:   options.readFrom,
-    values:     options.values,
-    expression: options.expression ?? 'value'
+    readFormat:  options.readFormat,
+    writeFormat: options.writeFormat,
+    read:        options.read ?? 'value-stream',
+    readFrom:    options.readFrom,
+    values:      options.values,
+    expression:  options.expression ?? 'value'
   };
 }
 
@@ -286,13 +314,17 @@ function main() {
     const text = textOf(source);
 
     try {
+      const parser = (options.readFormat === 'fvj1') ? Fvj1Parser : ValueParser;
       const values = source.oneValue
-        ? [ValueParser.parseOne(text, source.name)]
-        : ValueParser.parseStream(text, source.name);
+        ? [parser.parseOne(text, source.name)]
+        : parser.parseStream(text, source.name);
 
       for (const value of values) {
         const result = expression.evaluate(value);
-        write(1, `${Stringifier.stringify(result, options.format)}\n`);
+        const output = (options.writeFormat === 'fvj1')
+          ? Fvj1Stringifier.stringify(result)
+          : Stringifier.stringify(result, options.writeFormat);
+        write(1, `${output}\n`);
       }
     } catch (e) {
       if (e instanceof FabrivalError) {

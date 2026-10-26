@@ -2,12 +2,11 @@ import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
 import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
+import { CharStream, Token } from '@this/lexer';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
-import { CharStream } from '#p/CharStream';
 import { HexTokenizer } from '#p/HexTokenizer';
 import { StringTokenizer } from '#p/StringTokenizer';
-import { Token } from '#p/Token';
 import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
@@ -440,9 +439,11 @@ describe('CharStream over a chunk source', () => {
 });
 
 describe('Token', () => {
-  test('rejects an unknown kind', () => {
-    expect(() => new Token('florp', 'x', null, { path: null, line: 1, column: 1 })).toThrow(FabrivalArgumentError);
-    expect(Token.PUNCTUATION).toContain(':)');
+  test('requires a kind', () => {
+    const location = { path: null, line: 1, column: 1 };
+    expect(() => new Token('', 'x', null, location)).toThrow(FabrivalArgumentError);
+    expect(() => new Token(null, 'x', null, location)).toThrow(FabrivalArgumentError);
+    expect(ValueTokenizer.PUNCTUATION).toContain(':)');
   });
 
   test('is frozen', () => {

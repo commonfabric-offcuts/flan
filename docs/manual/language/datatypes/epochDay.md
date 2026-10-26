@@ -43,7 +43,7 @@ value is written on one line, since the payload is unstructured:
 $ fvi <<<'(= epochDay: 20000 =)'
 (= epochDay: 20000 =)
 
-$ fvi --format=compact <<<'(= epochDay: 20000 =)'
+$ fvi --write-format=compact <<<'(= epochDay: 20000 =)'
 (=epochDay:20000=)
 ```
 

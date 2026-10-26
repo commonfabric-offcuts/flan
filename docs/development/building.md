@@ -232,7 +232,8 @@ Runs the conformance cases in `conformance/` against the built `fvi`
 implementations, by default all three: the JS CLI, the native Rust CLI, and
 the Rust `wasip2` CLI under `wasmtime`. `--fvi=<path>` runs against any other
 executable instead. `--only=<text>` restricts the run to case files whose path
-contains the text (an area name such as `float/` is the usual choice), and
+contains the text (an area path such as `valueLiteral/float/` or a group such
+as `fvj1/` is the usual choice), and
 `--jobs=<n>` sets how many `fvi` processes run at once.
 
 The runner is `src/tester/conformance/run-cli.js`; its header comment says

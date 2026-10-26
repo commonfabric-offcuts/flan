@@ -15,6 +15,7 @@
   "dependencies": {
     "@this/data-model": "*",
     "@this/error": "*",
+    "@this/lexer": "*",
     "@this/util": "*"
   }
 }

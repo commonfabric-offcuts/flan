@@ -455,6 +455,345 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A reserved key which is just `/`, naming no tag.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1EmptyTag(location) {
+    return new FabrivalSyntaxError('Reserved key `/` names no tag.', location);
+  }
+
+  /**
+   * An `/object` escape whose state is not an object.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1EscapeNotObject(location) {
+    return new FabrivalSyntaxError('`/object` must hold an object.', location);
+  }
+
+  /**
+   * A `/hole` marker whose count is not a positive integer.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1HoleCountInvalid(location) {
+    return new FabrivalSyntaxError('`/hole` must be a positive integer.', location);
+  }
+
+  /**
+   * A `/hole` marker somewhere other than directly inside an array.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1HoleOutsideArray(location) {
+    return new FabrivalSyntaxError('`/hole` is allowed only as an array element.', location);
+  }
+
+  /**
+   * A reserved key (one beginning with `/`) which is not a tag, an escape, or
+   * `/hole`.
+   *
+   * @param {string} key The key, slash included.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1NotATag(key, location) {
+    return new FabrivalSyntaxError(`Reserved key \`${key}\` is not a tag.`, location);
+  }
+
+  /**
+   * Text which does not begin with the `fvj1:` prefix.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1PrefixMissing(location) {
+    return new FabrivalSyntaxError('Expected the `fvj1:` prefix.', location);
+  }
+
+  /**
+   * A reserved key in an object which has other keys too.
+   *
+   * @param {string} key The reserved key, slash included.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1ReservedKeyAmongOthers(key, location) {
+    return new FabrivalSyntaxError(
+      `Reserved key \`${key}\` must be the only key of its object.`, location);
+  }
+
+  /**
+   * A standard type's state which is not of the expected kind.
+   *
+   * @param {string} tag The type tag, e.g. `Bytes@1`.
+   * @param {string} what What was expected, e.g. `a string`.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateBadKind(tag, what, location) {
+    return FabrivalSyntaxError.#badState(tag, `expected ${what}.`, location);
+  }
+
+  /**
+   * A base64url state whose character is outside the alphabet.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} char The character.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateBase64urlBadCharacter(tag, char, location) {
+    return FabrivalSyntaxError.#badState(
+      tag, `Invalid base64url character: \`${char}\`.`, location);
+  }
+
+  /**
+   * A base64url state whose length is 1 more than a multiple of 4.
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateBase64urlBadLength(tag, location) {
+    return FabrivalSyntaxError.#badState(tag, 'Invalid base64url length.', location);
+  }
+
+  /**
+   * A base64url state whose padding is not what standard base64 would write.
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateBase64urlBadPadding(tag, location) {
+    return FabrivalSyntaxError.#badState(
+      tag, 'Invalid base64url padding.', location);
+  }
+
+  /**
+   * A base64url state whose final character carries non-zero leftover bits.
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateBase64urlNonCanonical(tag, location) {
+    return FabrivalSyntaxError.#badState(
+      tag, 'Non-canonical base64url: leftover bits are not zero.', location);
+  }
+
+  /**
+   * A string-valued property of a state which must be non-empty but is empty.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} key The property.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateEmptyProperty(tag, key, location) {
+    return FabrivalSyntaxError.#badState(
+      tag, `\`${key}\` must be non-empty.`, location);
+  }
+
+  /**
+   * A state object with a property the type does not allow.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} key The property.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateExtraProperty(tag, key, location) {
+    return FabrivalSyntaxError.#badState(
+      tag, `unexpected property \`${key}\`.`, location);
+  }
+
+  /**
+   * An integer state (a `BigInt@1` or temporal quantity) with no bytes.
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateIntegerEmpty(tag, location) {
+    return FabrivalSyntaxError.#badState(
+      tag, 'an integer needs at least one byte.', location);
+  }
+
+  /**
+   * An integer state whose two's-complement bytes are not minimal.
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateIntegerNotMinimal(tag, location) {
+    return FabrivalSyntaxError.#badState(
+      tag, 'integer bytes are not minimal.', location);
+  }
+
+  /**
+   * A state object missing a required property.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} key The property.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateMissingProperty(tag, key, location) {
+    return FabrivalSyntaxError.#badState(
+      tag, `missing property \`${key}\`.`, location);
+  }
+
+  /**
+   * A state property of the wrong kind.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} key The property.
+   * @param {string} what What was expected, e.g. `a string`.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StatePropertyBadKind(tag, key, what, location) {
+    return FabrivalSyntaxError.#badState(
+      tag, `\`${key}\` must be ${what}.`, location);
+  }
+
+  /**
+   * An `Unavailable@1` state with reason `error` but no error kind.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateUnavailableErrorNeedsKind(location) {
+    return FabrivalSyntaxError.#badState('Unavailable@1',
+      'Unavailable reason `error` requires an error kind.', location);
+  }
+
+  /**
+   * An `Unavailable@1` state with an error kind but a reason other than
+   * `error`.
+   *
+   * @param {string} reason The reason.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateUnavailableReasonTakesNoKind(reason, location) {
+    return FabrivalSyntaxError.#badState('Unavailable@1',
+      `Unavailable reason \`${reason}\` does not take an error kind.`, location);
+  }
+
+  /**
+   * An `Unavailable@1` state with an error message but a reason other than
+   * `error`.
+   *
+   * @param {string} reason The reason.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateUnavailableReasonTakesNoMessage(reason, location) {
+    return FabrivalSyntaxError.#badState('Unavailable@1',
+      `Unavailable reason \`${reason}\` does not take an error message.`, location);
+  }
+
+  /**
+   * An `Unavailable@1` state whose error kind is not one of the kinds.
+   *
+   * @param {string} kind The error kind.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateUnavailableUnknownErrorKind(kind, location) {
+    return FabrivalSyntaxError.#badState('Unavailable@1',
+      `Unknown unavailable error kind: \`${kind}\`.`, location);
+  }
+
+  /**
+   * An `Unavailable@1` state whose reason is not one of the reasons.
+   *
+   * @param {string} reason The reason.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateUnavailableUnknownReason(reason, location) {
+    return FabrivalSyntaxError.#badState('Unavailable@1',
+      `Unknown unavailable reason: \`${reason}\`.`, location);
+  }
+
+  /**
+   * A JSON string containing an unescaped control character.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static jsonControlCharacter(location) {
+    return new FabrivalSyntaxError(
+      'Control character in a string must be escaped.', location);
+  }
+
+  /**
+   * A JSON object naming one key twice.
+   *
+   * @param {string} key The key.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static jsonDuplicateKey(key, location) {
+    return new FabrivalSyntaxError(`Duplicate key: \`${key}\`.`, location);
+  }
+
+  /**
+   * A JSON `\u` escape not followed by four hex digits.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static jsonInvalidUnicodeEscape(location) {
+    return new FabrivalSyntaxError(
+      'Invalid `\\u` escape; four hex digits must follow.', location);
+  }
+
+  /**
+   * The JSON number literal for negative zero, which the format refuses.
+   *
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static jsonNegativeZero(location) {
+    return new FabrivalSyntaxError(
+      'Negative zero is written only as `SpecialNumber@1`.', location);
+  }
+
+  /**
+   * A JSON number too large in magnitude for a double.
+   *
+   * @param {string} token The number as written.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static jsonNumberOutOfRange(token, location) {
+    return new FabrivalSyntaxError(`Number out of range: \`${token}\`.`, location);
+  }
+
+  /**
+   * Constructs a "bad state" error for a standard type.
+   *
+   * @param {string} tag The type tag.
+   * @param {string} why What is wrong, a sentence fragment or sentence.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static #badState(tag, why, location) {
+    return new FabrivalSyntaxError(`Bad state for \`${tag}\`: ${why}`, location);
+  }
+
+  /**
    * Common form of the primitive-payload errors.
    *
    * @param {string} typeName The primitive type name.

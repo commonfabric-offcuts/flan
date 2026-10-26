@@ -11,7 +11,11 @@ describe('isCaseFile()', () => {
     ${'array/array-conversions.txt'}      | ${true}
     ${'array/array-conversion.txt'}       | ${false}
     ${'x/y/array/array-1.txt'}            | ${true}
+    ${'valueLiteral/array/array-1.txt'}   | ${true}
+    ${'fvj1/core/core-1.txt'}             | ${true}
+    ${'fvj1/labsFixture/labsFixture-rejects.txt'} | ${true}
     ${'keyPair/keyPair-1.txt'}            | ${true}
+    ${'fvj1/core/other-1.txt'}            | ${false}
     ${'key-pair/key-pair-1.txt'}          | ${false}
     ${'KeyPair/KeyPair-1.txt'}            | ${false}
     ${'README.md'}                        | ${false}
@@ -50,8 +54,8 @@ describe('parseFile()', () => {
       area:  'syntax',
       kind:  'reject',
       cases: [
-        { line: 3, text: '1 2',  expectedError: null },
-        { line: 5, text: ']\r', expectedError: null }
+        { line: 3, text: '1 2',  expectedError: null, readFormat: 'value-literal' },
+        { line: 5, text: ']\r', expectedError: null, readFormat: 'value-literal' }
       ]
     });
   });
@@ -61,9 +65,9 @@ describe('parseFile()', () => {
     const got  = ConformanceUtil.parseFile('array/array-rejects.txt', text);
 
     expect(got.cases).toStrictEqual([
-      { line: 1, text: '[1',        expectedError: '1:3: Expected `,` or `]`.' },
-      { line: 4, text: '[1,\n  2', expectedError: '2:4: Expected `,` or `]`.' },
-      { line: 8, text: ']',         expectedError: null }
+      { line: 1, text: '[1',        expectedError: '1:3: Expected `,` or `]`.', readFormat: 'value-literal' },
+      { line: 4, text: '[1,\n  2', expectedError: '2:4: Expected `,` or `]`.', readFormat: 'value-literal' },
+      { line: 8, text: ']',         expectedError: null,                       readFormat: 'value-literal' }
     ]);
   });
 
@@ -72,10 +76,11 @@ describe('parseFile()', () => {
     const got  = ConformanceUtil.parseFile('record/record-1.txt', text);
 
     expect(got).toStrictEqual({
-      path:     'record/record-1.txt',
-      area:     'record',
-      kind:     'access',
-      value:    { line: 1, text: '{ a: 10,\n  b: true }' },
+      path:       'record/record-1.txt',
+      readFormat: 'value-literal',
+      area:       'record',
+      kind:       'access',
+      value:      { line: 1, text: '{ a: 10,\n  b: true }' },
       accesses: [
         { line: 4, expr: 'value["a"]', expected: '10', expectedError: null },
         { line: 5, expr: 'value["c"]', expected: null, expectedError: null },
@@ -103,8 +108,8 @@ describe('parseFile()', () => {
       area:  'array',
       kind:  'conversion',
       cases: [
-        { line: 1, format: 'simple-indented', source: '[ 1 ]',             expected: '[\n  1\n]' },
-        { line: 7, format: 'compact',         source: '{ b: 1,\n  a: 2 }', expected: '{a:2,b:1}' }
+        { line: 1, format: 'simple-indented', source: '[ 1 ]',             expected: '[\n  1\n]', readFormat: 'value-literal' },
+        { line: 7, format: 'compact',         source: '{ b: 1,\n  a: 2 }', expected: '{a:2,b:1}', readFormat: 'value-literal' }
       ]
     });
   });

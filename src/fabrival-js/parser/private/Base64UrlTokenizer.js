@@ -1,5 +1,5 @@
-import { BaseTokenizer } from '#p/BaseTokenizer';
-import { CharStream } from '#p/CharStream';
+import { BaseTokenizer, CharStream } from '@this/lexer';
+import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
 
@@ -44,7 +44,8 @@ export class Base64UrlTokenizer extends BaseTokenizer {
       return this._prot_token('base64url', mark, run);
     }
 
-    const punctuation = this._prot_punctuation(mark);
+    const punctuation =
+      this._prot_punctuation(mark, ValueTokenizer.PUNCTUATION);
 
     if (punctuation !== null) {
       return punctuation;

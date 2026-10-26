@@ -1,0 +1,424 @@
+import {
+  FabricArray, FabricBoolean, FabricBytes, FabricDurationDay,
+  FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
+  FabricHash, FabricInstance, FabricInteger, FabricKeyPair, FabricNull,
+  FabricRecord, FabricRegExp, FabricString, FabricSymbol, FabricUnavailable,
+  FabricUndefined, Hole
+} from '@this/data-model';
+import { FabrivalSyntaxError } from '@this/error';
+import { Base64Url, StringUtil } from '@this/util';
+import { Fvj1Util } from '#p/Fvj1Util';
+
+
+/** @typedef {import('#p/JsonReader').JsonNode} JsonNode */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+
+/**
+ * Decoder from JSON nodes (the text's structure, as `JsonReader` reads it) to
+ * values, per the manual's `fvj1.md`: tagged objects become the standard
+ * types or instances, `/object` and `/quote` are unwrapped, `/hole` runs
+ * become array holes, and everything else is itself.
+ */
+export class Fvj1Decoder {
+  //
+  // Static members
+  //
+
+  /** @type {ReadonlyArray<string>} The `SpecialNumber@1` states, in order. */
+  static #SPECIAL_NUMBERS = Object.freeze(['-0', 'NaN', '+Infinity', '-Infinity']);
+
+  /** @type {ReadonlyArray<number>} The values of the special numbers. */
+  static #SPECIAL_VALUES = Object.freeze([-0, NaN, Infinity, -Infinity]);
+
+  /**
+   * @type {Map<string, function(new:*, FabricInteger)>} The temporal classes
+   * by tag.
+   */
+  static #TEMPORAL_CLASSES = new Map([
+    ['DurationDay@1', FabricDurationDay], ['DurationNsec@1', FabricDurationNsec],
+    ['EpochDay@1', FabricEpochDay], ['EpochNsec@1', FabricEpochNsec]
+  ]);
+
+  /**
+   * Decodes a node.
+   *
+   * @param {JsonNode} node The node.
+   * @returns {BaseFabricValue} The value.
+   */
+  static decode(node) {
+    switch (node.kind) {
+      case 'null':    return FabricNull.INSTANCE;
+      case 'boolean': return FabricBoolean.from(node.value);
+      case 'number':  return new FabricFloat(node.value);
+      case 'string':  return new FabricString(node.value);
+      case 'array':   return Fvj1Decoder.#decodeArray(node);
+      default:        return Fvj1Decoder.#decodeObject(node);
+    }
+  }
+
+  /**
+   * Decodes an array, expanding `/hole` runs.
+   *
+   * @param {JsonNode} node The array node.
+   * @returns {FabricArray} The array.
+   */
+  static #decodeArray(node) {
+    const elements = [];
+
+    for (const item of node.items) {
+      const count = Fvj1Decoder.#holeCountOf(item);
+
+      if (count === null) {
+        elements.push(Fvj1Decoder.decode(item));
+      } else {
+        for (let i = 0; i < count; i++) {
+          elements.push(Hole.INSTANCE);
+        }
+      }
+    }
+
+    return new FabricArray(elements);
+  }
+
+  /**
+   * Decodes an object: a record, an escape, a standard type, or an instance.
+   *
+   * @param {JsonNode} node The object node.
+   * @returns {BaseFabricValue} The value.
+   */
+  static #decodeObject(node) {
+    const reserved = node.entries.find((e) => e.key.startsWith('/'));
+
+    if (reserved === undefined) {
+      return Fvj1Decoder.#recordFrom(node.entries, Fvj1Decoder.decode);
+    } else if (node.entries.length !== 1) {
+      throw FabrivalSyntaxError.fvj1ReservedKeyAmongOthers(
+        Fvj1Decoder.#displayKey(reserved.key), reserved.keyLocation);
+    }
+
+    const { key, keyLocation, value } = reserved;
+    const tag = key.slice(1);
+
+    switch (key) {
+      case '/': {
+        throw FabrivalSyntaxError.fvj1EmptyTag(keyLocation);
+      }
+      case '/hole': {
+        throw FabrivalSyntaxError.fvj1HoleOutsideArray(keyLocation);
+      }
+      case '/object': {
+        if (value.kind !== 'object') {
+          throw FabrivalSyntaxError.fvj1EscapeNotObject(value.location);
+        }
+        return Fvj1Decoder.#recordFrom(value.entries, Fvj1Decoder.decode);
+      }
+      case '/quote': {
+        return Fvj1Decoder.#decodeLiteral(value);
+      }
+    }
+
+    if (!Fvj1Util.isTag(tag)) {
+      throw FabrivalSyntaxError.fvj1NotATag(
+        Fvj1Decoder.#displayKey(key), keyLocation);
+    }
+
+    const standard = Fvj1Decoder.#decodeStandard(tag, value);
+
+    return standard ?? new FabricInstance(tag, Fvj1Decoder.decode(value));
+  }
+
+  /**
+   * Decodes a node literally, as inside `/quote`: no key is reserved and no
+   * object is a tagged form.
+   *
+   * @param {JsonNode} node The node.
+   * @returns {BaseFabricValue} The value.
+   */
+  static #decodeLiteral(node) {
+    switch (node.kind) {
+      case 'array': {
+        return new FabricArray(node.items.map(Fvj1Decoder.#decodeLiteral));
+      }
+      case 'object': {
+        return Fvj1Decoder.#recordFrom(
+          node.entries, Fvj1Decoder.#decodeLiteral);
+      }
+      default: {
+        return Fvj1Decoder.decode(node);
+      }
+    }
+  }
+
+  /**
+   * Decodes a standard type's state, if the tag is a standard type.
+   *
+   * @param {string} tag The tag.
+   * @param {JsonNode} state The state node.
+   * @returns {?BaseFabricValue} The value, or `null` if the tag is not a
+   *   standard type.
+   */
+  static #decodeStandard(tag, state) {
+    const location = state.location;
+
+    switch (tag) {
+      case 'Undefined@1': {
+        if (state.kind !== 'null') {
+          throw FabrivalSyntaxError.fvj1StateBadKind(tag, '`null`', location);
+        }
+        return FabricUndefined.INSTANCE;
+      }
+      case 'Symbol@1': {
+        return new FabricSymbol(Fvj1Decoder.#stringState(tag, state));
+      }
+      case 'SpecialNumber@1': {
+        const text  = Fvj1Decoder.#stringState(tag, state);
+        const index = Fvj1Decoder.#SPECIAL_NUMBERS.indexOf(text);
+        if (index < 0) {
+          const what = `one of ${Fvj1Decoder.#SPECIAL_NUMBERS.map((s) => `\`"${s}"\``).join(', ')}`;
+          throw FabrivalSyntaxError.fvj1StateBadKind(tag, what, location);
+        }
+        return new FabricFloat(Fvj1Decoder.#SPECIAL_VALUES[index]);
+      }
+      case 'BigInt@1': {
+        return Fvj1Decoder.#integerState(tag, state);
+      }
+      case 'Bytes@1': {
+        return new FabricBytes(Fvj1Decoder.#base64urlState(tag, state));
+      }
+      case 'Hash@1': {
+        const parts = Fvj1Decoder.#objectState(tag, state, ['hash', 'tag'], []);
+        const bytes = Fvj1Decoder.#base64urlState(tag, parts.hash, 'hash');
+        if (bytes.length === 0) {
+          throw FabrivalSyntaxError.fvj1StateEmptyProperty(tag, 'hash', parts.hash.location);
+        }
+        return new FabricHash(
+          Fvj1Decoder.#stringState(tag, parts.tag, 'tag'), new FabricBytes(bytes));
+      }
+      case 'KeyPair@1': {
+        const parts = Fvj1Decoder.#objectState(
+          tag, state, ['algorithm', 'privateKey', 'publicKey'], []);
+        const algorithm = Fvj1Decoder.#stringState(tag, parts.algorithm, 'algorithm');
+        if (algorithm === '') {
+          throw FabrivalSyntaxError.fvj1StateEmptyProperty(
+            tag, 'algorithm', parts.algorithm.location);
+        }
+        return new FabricKeyPair(
+          algorithm,
+          new FabricBytes(Fvj1Decoder.#base64urlState(tag, parts.publicKey, 'publicKey')),
+          new FabricBytes(Fvj1Decoder.#base64urlState(tag, parts.privateKey, 'privateKey')));
+      }
+      case 'RegExp@1': {
+        const parts = Fvj1Decoder.#objectState(
+          tag, state, ['flags', 'flavor', 'source'], []);
+        return new FabricRegExp(
+          Fvj1Decoder.#stringState(tag, parts.source, 'source'),
+          Fvj1Decoder.#stringState(tag, parts.flags, 'flags'),
+          Fvj1Decoder.#stringState(tag, parts.flavor, 'flavor'));
+      }
+      case 'Unavailable@1': {
+        return Fvj1Decoder.#unavailableState(tag, state);
+      }
+    }
+
+    const temporal = Fvj1Decoder.#TEMPORAL_CLASSES.get(tag);
+
+    return temporal
+      ? new temporal(Fvj1Decoder.#integerState(tag, state))
+      : null;
+  }
+
+  /**
+   * Decodes a base64url string state, padding allowed, to bytes.
+   *
+   * @param {string} tag The tag, for errors.
+   * @param {JsonNode} state The state node.
+   * @param {?string} [key] The property holding the state, if it is one.
+   * @returns {Uint8Array} The bytes.
+   */
+  static #base64urlState(tag, state, key = null) {
+    const text     = Fvj1Decoder.#stringState(tag, state, key);
+    const location = state.location;
+    const unpadded = Fvj1Util.unpadBase64url(text);
+
+    switch (unpadded.problem?.kind) {
+      case undefined: {
+        return Base64Url.decode(unpadded.text);
+      }
+      case 'badLength': {
+        throw FabrivalSyntaxError.fvj1StateBase64urlBadLength(tag, location);
+      }
+      case 'badPadding': {
+        throw FabrivalSyntaxError.fvj1StateBase64urlBadPadding(tag, location);
+      }
+      case 'badCharacter': {
+        throw FabrivalSyntaxError.fvj1StateBase64urlBadCharacter(
+          tag, unpadded.problem.char, location);
+      }
+      default: {
+        throw FabrivalSyntaxError.fvj1StateBase64urlNonCanonical(tag, location);
+      }
+    }
+  }
+
+  /**
+   * Renders a key for an error message: its content as the language's string
+   * syntax writes it (so a control character or unpaired surrogate appears as
+   * a `\u{...}` escape and the message stays on one line), without quotes.
+   *
+   * @param {string} key The key.
+   * @returns {string} The rendering.
+   */
+  static #displayKey(key) {
+    return StringUtil.escapeContent(key);
+  }
+
+  /**
+   * Gets the hole count of an array item, if the item is a `/hole` marker.
+   *
+   * @param {JsonNode} item The item.
+   * @returns {?number} The count, or `null` if the item is not a marker.
+   */
+  static #holeCountOf(item) {
+    if ((item.kind !== 'object') || (item.entries.length !== 1)
+        || (item.entries[0].key !== '/hole')) {
+      return null;
+    }
+
+    const count = item.entries[0].value;
+
+    if ((count.kind !== 'number') || !Number.isInteger(count.value)
+        || (count.value < 1)) {
+      throw FabrivalSyntaxError.fvj1HoleCountInvalid(count.location);
+    }
+
+    return count.value;
+  }
+
+  /**
+   * Decodes an integer state (minimal two's-complement bytes in base64url).
+   *
+   * @param {string} tag The tag, for errors.
+   * @param {JsonNode} state The state node.
+   * @returns {FabricInteger} The integer.
+   */
+  static #integerState(tag, state) {
+    const bytes = Fvj1Decoder.#base64urlState(tag, state);
+
+    if (bytes.length === 0) {
+      throw FabrivalSyntaxError.fvj1StateIntegerEmpty(tag, state.location);
+    } else if (!Fvj1Util.isMinimalInteger(bytes)) {
+      throw FabrivalSyntaxError.fvj1StateIntegerNotMinimal(tag, state.location);
+    }
+
+    return new FabricInteger(Fvj1Util.bigintFromBytes(bytes));
+  }
+
+  /**
+   * Checks that a state is an object with exactly the given properties, and
+   * returns them by key.
+   *
+   * @param {string} tag The tag, for errors.
+   * @param {JsonNode} state The state node.
+   * @param {Array<string>} required The required keys.
+   * @param {Array<string>} optional The allowed optional keys.
+   * @returns {object} The property nodes by key.
+   */
+  static #objectState(tag, state, required, optional) {
+    if (state.kind !== 'object') {
+      throw FabrivalSyntaxError.fvj1StateBadKind(tag, 'an object', state.location);
+    }
+
+    const result = {};
+
+    for (const { key, keyLocation, value } of state.entries) {
+      if (!(required.includes(key) || optional.includes(key))) {
+        throw FabrivalSyntaxError.fvj1StateExtraProperty(tag, key, keyLocation);
+      }
+      result[key] = value;
+    }
+
+    for (const key of required) {
+      if (!(key in result)) {
+        throw FabrivalSyntaxError.fvj1StateMissingProperty(
+          tag, key, state.location);
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Makes a record from object entries, decoding each value with the given
+   * function.
+   *
+   * @param {Array<object>} entries The entries.
+   * @param {Function} decodeValue The value decoder.
+   * @returns {FabricRecord} The record.
+   */
+  static #recordFrom(entries, decodeValue) {
+    return new FabricRecord(entries.map((e) => [e.key, decodeValue(e.value)]));
+  }
+
+  /**
+   * Checks that a state (or one of its properties) is a string, returning it.
+   *
+   * @param {string} tag The tag, for errors.
+   * @param {JsonNode} state The node.
+   * @param {?string} [key] The property holding the state, if it is one.
+   * @returns {string} The string.
+   */
+  static #stringState(tag, state, key = null) {
+    if (state.kind !== 'string') {
+      throw (key === null)
+        ? FabrivalSyntaxError.fvj1StateBadKind(tag, 'a string', state.location)
+        : FabrivalSyntaxError.fvj1StatePropertyBadKind(
+          tag, key, 'a string', state.location);
+    }
+
+    return state.value;
+  }
+
+  /**
+   * Decodes an `Unavailable@1` state.
+   *
+   * @param {string} tag The tag.
+   * @param {JsonNode} state The state node.
+   * @returns {FabricUnavailable} The value.
+   */
+  static #unavailableState(tag, state) {
+    const parts  = Fvj1Decoder.#objectState(
+      tag, state, ['reason'], ['errorKind', 'errorMessage']);
+    const reason = Fvj1Decoder.#stringState(tag, parts.reason, 'reason');
+    const kind   = parts.errorKind
+      ? Fvj1Decoder.#stringState(tag, parts.errorKind, 'errorKind')
+      : null;
+    const message = parts.errorMessage
+      ? Fvj1Decoder.#stringState(tag, parts.errorMessage, 'errorMessage')
+      : null;
+    const location = state.location;
+
+    if (!FabricUnavailable.REASONS.includes(reason)) {
+      throw FabrivalSyntaxError.fvj1StateUnavailableUnknownReason(
+        reason, location);
+    } else if (reason === 'error') {
+      if (kind === null) {
+        throw FabrivalSyntaxError.fvj1StateUnavailableErrorNeedsKind(location);
+      } else if (!FabricUnavailable.ERROR_KINDS.includes(kind)) {
+        throw FabrivalSyntaxError.fvj1StateUnavailableUnknownErrorKind(
+          kind, location);
+      }
+    } else if (kind !== null) {
+      throw FabrivalSyntaxError.fvj1StateUnavailableReasonTakesNoKind(
+        reason, location);
+    } else if (message !== null) {
+      throw FabrivalSyntaxError.fvj1StateUnavailableReasonTakesNoMessage(
+        reason, location);
+    }
+
+    return new FabricUnavailable(reason, kind, message);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

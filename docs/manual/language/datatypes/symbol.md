@@ -47,7 +47,7 @@ form: unquoted if its string is an identifier, and quoted otherwise.
 $ fvi <<<'@"florp"'
 @florp
 
-$ fvi --format=compact <<<'@"x y"'
+$ fvi --write-format=compact <<<'@"x y"'
 @"x y"
 ```
 

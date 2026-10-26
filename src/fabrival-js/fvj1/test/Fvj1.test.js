@@ -1,0 +1,198 @@
+import { FabricInstance, FabricInteger, FabricString } from '@this/data-model';
+import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
+import { Fvj1Parser, Fvj1Stringifier } from '@this/fvj1';
+import { Stringifier } from '@this/output';
+import { ValueParser } from '@this/parser';
+
+
+const compact = (value) => Stringifier.stringify(value, Stringifier.COMPACT);
+
+/**
+ * Makes a chunk source delivering a text in chunks of varying small sizes.
+ *
+ * @param {string} text The text.
+ * @yields {string} The chunks.
+ */
+function* chunky(text) {
+  let size = 1;
+
+  for (let at = 0; at < text.length; /* empty */) {
+    yield text.slice(at, at + size);
+    at   += size;
+    size  = (size % 3) + 1;
+  }
+}
+
+/**
+ * Runs a function which is expected to throw, and returns what it threw.
+ *
+ * @param {Function} fn The function.
+ * @returns {*} The thrown value, or `null` if nothing was thrown.
+ */
+function thrownBy(fn) {
+  try {
+    fn();
+    return null;
+  } catch (e) {
+    return e;
+  }
+}
+
+describe('Fvj1Stringifier.stringify()', () => {
+  test.each`
+    literal                                            | text
+    ${'null'}                                          | ${'fvj1:null'}
+    ${'true'}                                          | ${'fvj1:true'}
+    ${'42.'}                                           | ${'fvj1:42'}
+    ${'0.1'}                                           | ${'fvj1:0.1'}
+    ${'1e21'}                                          | ${'fvj1:1e+21'}
+    ${'-0.'}                                           | ${'fvj1:{"/SpecialNumber@1":"-0"}'}
+    ${'nan'}                                           | ${'fvj1:{"/SpecialNumber@1":"NaN"}'}
+    ${'-infinity'}                                     | ${'fvj1:{"/SpecialNumber@1":"-Infinity"}'}
+    ${'0'}                                             | ${'fvj1:{"/BigInt@1":"AA"}'}
+    ${'128'}                                           | ${'fvj1:{"/BigInt@1":"AIA"}'}
+    ${'-129'}                                          | ${'fvj1:{"/BigInt@1":"_38"}'}
+    ${'"a\\"b\\\\c/\\n\\u{1}\\u{7f}\\u{d800}"'}        | ${'fvj1:"a\\"b\\\\c/\\n\\u0001\x7f\\ud800"'}
+    ${'undefined'}                                     | ${'fvj1:{"/Undefined@1":null}'}
+    ${'@sym'}                                          | ${'fvj1:{"/Symbol@1":"sym"}'}
+    ${'(: 0x ff :)'}                                   | ${'fvj1:{"/Bytes@1":"_w"}'}
+    ${'(# t: AA #)'}                                   | ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"t"}}'}
+    ${'(= epochDay: 20000 =)'}                         | ${'fvj1:{"/EpochDay@1":"TiA"}'}
+    ${'[void, void, 1]'}                               | ${'fvj1:[{"/hole":2},{"/BigInt@1":"AQ"}]'}
+    ${'{ b: 1., a: 2. }'}                              | ${'fvj1:{"a":2,"b":1}'}
+    ${'{ "/a": 1. }'}                                  | ${'fvj1:{"/quote":{"/a":1}}'}
+    ${'{ "/a": 1 }'}                                   | ${'fvj1:{"/object":{"/a":{"/BigInt@1":"AQ"}}}'}
+    ${'(: Donut@2: [1.] :)'}                           | ${'fvj1:{"/Donut@2":[1]}'}
+  `('writes $literal as $text', ({ literal, text }) => {
+    expect(Fvj1Stringifier.stringify(ValueParser.parseOne(literal))).toBe(text);
+  });
+
+  test('refuses an instance whose tag is not an FVJ1 tag', () => {
+    for (const literal of ['(: foo: 1 :)', '(: Abc: 1 :)', '(: "x y": 1 :)', '(: Abc@0: 1 :)']) {
+      const value = ValueParser.parseOne(literal);
+      const error = thrownBy(() => Fvj1Stringifier.stringify(value));
+      expect(error).toBeInstanceOf(FabrivalRuntimeError);
+      expect(error.message).toMatch(/is not an FVJ1 tag\.$/);
+    }
+  });
+
+  test('refuses an instance whose tag is a standard type', () => {
+    const error = thrownBy(() => Fvj1Stringifier.stringify(ValueParser.parseOne('(: Bytes@1: "AQ" :)')));
+    expect(error).toBeInstanceOf(FabrivalRuntimeError);
+    expect(error.message).toBe('Instance tag `Bytes@1` is an FVJ1 standard type.');
+  });
+
+  test('requires a value', () => {
+    expect(() => Fvj1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('Fvj1Parser.parseOne()', () => {
+  test.each`
+    text                                              | literal
+    ${'fvj1:42'}                                      | ${'42.'}
+    ${'fvj1:{"/BigInt@1":"Kg"}'}                      | ${'42'}
+    ${'fvj1:{"/SpecialNumber@1":"+Infinity"}'}        | ${'infinity'}
+    ${'fvj1:"\\ud83c\\udf89\\u0041\\/"'}              | ${'"🎉A/"'}
+    ${'fvj1:[1,{"/hole":1},{"/hole":2},"x"]'}         | ${'[1., void * 3, "x"]'}
+    ${'fvj1:{"/object":{"/a":{"/Bytes@1":"AQ"}}}'}    | ${'{ "/a": (: 0x 01 :) }'}
+    ${'fvj1:{"/quote":{"/Bytes@1":"AQ"}}'}            | ${'{ "/Bytes@1": "AQ" }'}
+    ${'fvj1:{"/Future@2":{"x":null}}'}                | ${'(: Future@2: { x: null } :)'}
+    ${'fvj1:{"/Bytes@1":"AQ=="}'}                     | ${'(: 0x 01 :)'}
+    ${'  fvj1:  [ 1 ]  '}                             | ${'[1.]'}
+  `('reads $text as $literal', ({ text, literal }) => {
+    const value = Fvj1Parser.parseOne(text);
+    expect(compact(value)).toBe(compact(ValueParser.parseOne(literal)));
+    expect(value.equals(ValueParser.parseOne(literal))).toBe(true);
+  });
+
+  test('reads from a chunked source identically', () => {
+    const text = 'fvj1:[{"/Hash@1":{"hash":"AAECAwQFBgcI","tag":"fid"}},{"/hole":3},100000,"a\\u0001"]';
+    const whole = Fvj1Parser.parseOne(text);
+    const chunked = Fvj1Parser.parseOne(chunky(text));
+
+    expect(chunked.equals(whole)).toBe(true);
+    expect(Fvj1Stringifier.stringify(chunked)).toBe(text);
+  });
+
+  test.each`
+    text                                       | message
+    ${'42'}                                    | ${'1:1: Expected the `fvj1:` prefix.'}
+    ${'fvj1:-0'}                               | ${'1:6: Negative zero is written only as `SpecialNumber@1`.'}
+    ${'fvj1:1e400'}                            | ${'1:6: Number out of range: `1e400`.'}
+    ${'fvj1:{"a":1,"a":2}'}                    | ${'1:13: Duplicate key: `a`.'}
+    ${'fvj1:{"/":1}'}                          | ${'1:7: Reserved key `/` names no tag.'}
+    ${'fvj1:{"/Bytes@1\\n":1}'}                | ${'1:7: Reserved key `/Bytes@1\\n` is not a tag.'}
+    ${'fvj1:{"/hole":1}'}                      | ${'1:7: `/hole` is allowed only as an array element.'}
+    ${'fvj1:[{"/hole":0}]'}                    | ${'1:16: `/hole` must be a positive integer.'}
+    ${'fvj1:{"/Undefined@1":1}'}               | ${'1:22: Bad state for `Undefined@1`: expected `null`.'}
+    ${'fvj1:{"/BigInt@1":"AAA"}'}              | ${'1:19: Bad state for `BigInt@1`: integer bytes are not minimal.'}
+    ${'fvj1:{"/Bytes@1":"AQ="}'}               | ${'1:18: Bad state for `Bytes@1`: Invalid base64url padding.'}
+    ${'fvj1:"a\\u00"'}                         | ${'1:8: Invalid `\\u` escape; four hex digits must follow.'}
+    ${'fvj1:"a\\tb"'}                          | ${'1:8: Control character in a string must be escaped.'}
+    ${'fvj1:1 2'}                              | ${'1:8: Unexpected token `2`; expected end of input after the value.'}
+    ${'fvj1:'}                                 | ${'1:6: Expected a value.'}
+  `('rejects $text', ({ text, message }) => {
+    const unescaped = text.replace('\\t', '\t');
+    const error = thrownBy(() => Fvj1Parser.parseOne(unescaped));
+    expect(error).toBeInstanceOf(FabrivalSyntaxError);
+    expect(error.message).toBe(message);
+  });
+
+  test('carries the source path into locations', () => {
+    const error = thrownBy(() => Fvj1Parser.parseOne('42', 'in.txt'));
+    expect(error.message).toBe('in.txt:1:1: Expected the `fvj1:` prefix.');
+  });
+});
+
+describe('Fvj1Parser.parseStream()', () => {
+  test('yields each value in order, with whitespace or nothing between', () => {
+    const values = [...Fvj1Parser.parseStream('fvj1:1 fvj1:[2]fvj1:"x"\nfvj1:{"/Symbol@1":"s"}')];
+    expect(values.map(compact)).toStrictEqual(['1.', '[2.]', '"x"', '@s']);
+  });
+
+  test('yields nothing for whitespace only', () => {
+    expect([...Fvj1Parser.parseStream('  \n ')]).toStrictEqual([]);
+  });
+
+  test('throws at the bad value after yielding the good ones', () => {
+    const iterator = Fvj1Parser.parseStream('fvj1:1 fvj1:{');
+    expect(compact(iterator.next().value)).toBe('1.');
+    expect(() => iterator.next()).toThrow(FabrivalSyntaxError);
+  });
+});
+
+describe('round trips', () => {
+  test('every type survives writing and reading back', () => {
+    const literals = [
+      'null', 'true', '1.5', '7', 'undefined', '@s', '"text"', '(: 0x 00ff :)',
+      '(# h: AQ #)', '(= epochNsec: -5 =)', '(= epochDay: 1 =)',
+      '(= durationNsec: 0 =)', '(= durationDay: 99 =)',
+      '(= keyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)',
+      '(= regExp: { source: "x", flags: "g", flavor: "es2025" } =)',
+      '(= unavailable: { reason: "error", errorKind: "sync", errorMessage: "m" } =)',
+      '[1, void * 2, [2.]]', '{ a: { b: [] } }', '{ "/q": [1.] }', '{ "/o": [1] }',
+      '(: Tag@7: { "/x": undefined } :)'
+    ];
+
+    for (const literal of literals) {
+      const value = ValueParser.parseOne(literal);
+      const back  = Fvj1Parser.parseOne(Fvj1Stringifier.stringify(value));
+      expect(back.equals(value)).toBe(true);
+    }
+  });
+
+  test('an unknown tag round-trips as an instance', () => {
+    const value = Fvj1Parser.parseOne('fvj1:{"/Example@1":"state"}');
+    expect(value).toBeInstanceOf(FabricInstance);
+    expect(value.tag).toBe('Example@1');
+    expect(value.payload).toBeInstanceOf(FabricString);
+    expect(Fvj1Stringifier.stringify(value)).toBe('fvj1:{"/Example@1":"state"}');
+  });
+
+  test('a JSON number reads as a float, not an integer', () => {
+    const value = Fvj1Parser.parseOne('fvj1:5');
+    expect(value.typeName).toBe('float');
+    expect(Fvj1Parser.parseOne('fvj1:{"/BigInt@1":"BQ"}')).toBeInstanceOf(FabricInteger);
+  });
+});

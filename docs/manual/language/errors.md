@@ -154,6 +154,7 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` hex digits or `:)` `` -- inside a bytes literal.
   * `a primitive type name` -- after `(=`.
   * `a string or integer key` -- inside the brackets of an expression step.
+  * `a string key` -- in FVJ1, where a JSON object member must begin.
   * `` `{` after `\u` `` -- in a string, when `\u` is not followed by `{`.
     Always the `Expected` form, located at the backslash.
   * `end of input after the value` -- when exactly one value is required and a
@@ -241,6 +242,68 @@ type name as written.
   * `Unavailable reason `<reason>` does not take an error kind.`
   * `Unavailable reason `<reason>` does not take an error message.`
 
+## FVJ1 syntax errors
+
+Text read as [FVJ1](./fvj1.md) is JSON, so most of what can go wrong is a
+JSON syntax error, reported with the messages above: `Expected <what>.` and
+`` Unexpected token `<token>`; expected <what>. `` with JSON's tokens (`{`,
+`}`, `[`, `]`, `,`, `:`, strings, numbers, and the words `true`, `false`, and
+`null`), `` Unexpected word `<word>`. `` for any other word, `` Invalid number:
+`<token>`. `` for a number-like token outside JSON's number grammar, `` Invalid
+escape: `\<char>`. `` for an escape JSON does not have, `Unterminated string.`,
+and `` Unexpected character: `<char>`. ``. Whitespace between tokens is JSON's
+only (space, tab, newline, carriage return); a `/` outside a string is an
+unexpected character.
+
+The messages particular to FVJ1, each located at the start of the offending
+token (a key's location is that of the key):
+
+* `` Expected the `fvj1:` prefix. `` -- The text does not begin with the prefix
+  where an encoded value is required. Located where the value was required.
+* `` Negative zero is written only as `SpecialNumber@1`. `` -- A number literal
+  whose value is negative zero.
+* `` Number out of range: `<token>`. `` -- A number literal too large in
+  magnitude for a double.
+* `` Invalid `\u` escape; four hex digits must follow. `` -- A `\u` not
+  followed by four hex digits. Located at the backslash.
+* `Control character in a string must be escaped.` -- A character below U+0020
+  inside a string, unescaped. Located at the character.
+* `` Duplicate key: `<key>`. `` -- An object naming one key twice. Located at
+  the second occurrence.
+* `` Reserved key `/` names no tag. ``
+* `` Reserved key `<key>` is not a tag. `` -- A key beginning with `/` which is
+  neither a tag, nor `/object`, `/quote`, or `/hole`.
+* `` Reserved key `<key>` must be the only key of its object. ``
+* `` `/hole` is allowed only as an array element. ``
+* `` `/hole` must be a positive integer. `` -- Located at the count.
+* `` `/object` must hold an object. `` -- Located at the state.
+* `` Bad state for `<tag>`: <reason> `` -- A standard type's state which the
+  type does not accept, located at the state (or, for a property, at that
+  property, or at the state when the property is missing). `<reason>` is one
+  of:
+  * `expected <what>.` -- where `<what>` is `` `null` ``, `a string`,
+    `an object`, or `` one of `"-0"`, `"NaN"`, `"+Infinity"`, `"-Infinity"` ``.
+  * `` missing property `<key>`. ``
+  * `` unexpected property `<key>`. ``
+  * `` `<key>` must be a string. ``
+  * `` `<key>` must be non-empty. `` -- a `Hash@1` hash or a `KeyPair@1`
+    algorithm.
+  * `Invalid base64url length.`, `Invalid base64url padding.`,
+    `` Invalid base64url character: `<char>`. ``, and
+    `Non-canonical base64url: leftover bits are not zero.`
+  * `an integer needs at least one byte.` and `integer bytes are not minimal.`
+  * The `unavailable` vocabulary and pairing rules, in the same words as the
+    [primitive form payload](#primitive-form-payloads) reasons: `` Unknown
+    unavailable reason: `<reason>`. ``, `` Unknown unavailable error kind:
+    `<kind>`. ``, `` Unavailable reason `error` requires an error kind. ``,
+    `` Unavailable reason `<reason>` does not take an error kind. ``, and
+    `` Unavailable reason `<reason>` does not take an error message. ``.
+
+In a message, a key is written as the language's own string syntax writes
+its content (without the quotes), so a control character or unpaired
+surrogate in it appears as a `\u{...}` escape and the message stays on one
+line.
+
 ## Runtime errors
 
 A runtime error arises while evaluating an [accessor
@@ -277,6 +340,16 @@ texts in the catalog below.
 * `Cannot get `.errorKind` of an `unavailable` with reason `<reason>`.` -- The
   value's reason is not `error`, so it carries no kind.
 * `Cannot get `.errorMessage` of an `unavailable` that carries no message.`
+
+### FVJ1 encoding errors
+
+Writing a value as [FVJ1](./fvj1.md) is a runtime error for an instance whose
+tag the format cannot carry. The message has no `In step` prefix:
+
+* `` Instance tag `<tag>` is not an FVJ1 tag. `` -- The tag does not fit
+  FVJ1's tag syntax.
+* `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
+  the standard types, which read back as that type rather than as an instance.
 
 ## In `fvi`
 

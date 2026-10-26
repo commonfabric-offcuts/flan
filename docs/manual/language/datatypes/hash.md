@@ -70,7 +70,7 @@ $ fvi <<<$'
 (# goodHash7: AAECAwQFBgcI #)
 (# "abc def": AAECAwQFBgcI #)
 
-$ fvi --format=compact <<<'(# "goodHash7": AAECAwQFBgcI #)'
+$ fvi --write-format=compact <<<'(# "goodHash7": AAECAwQFBgcI #)'
 (#goodHash7:AAECAwQFBgcI#)
 ```
 

@@ -1,9 +1,9 @@
 import { FabrivalArgumentError, FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
-import { CharStream } from '#p/CharStream';
-import { Token } from '#p/Token';
+import { CharStream } from '#x/CharStream';
+import { Token } from '#x/Token';
 
 
-/** @typedef {import('#p/CharStream').Mark} Mark */
+/** @typedef {import('#x/CharStream').Mark} Mark */
 
 /**
  * Base class for the tokenizers. Each tokenizer attaches to a shared
@@ -110,13 +110,15 @@ export class BaseTokenizer {
    *
    * @param {Mark} mark Mark at the token's first character; used (and so
    *   released) only if a punctuation token is made.
+   * @param {ReadonlyArray<string>} punctuation The punctuation texts to try,
+   *   longest first so that the longest match wins.
    * @returns {?Token} The token, or `null` if no punctuation is at the
    *   position.
    */
-  _prot_punctuation(mark) {
+  _prot_punctuation(mark, punctuation) {
     const stream = this.#stream;
 
-    for (const text of Token.PUNCTUATION) {
+    for (const text of punctuation) {
       if (stream.startsWith(text)) {
         stream.advance(text.length);
         return this._prot_token('punctuation', mark, null);

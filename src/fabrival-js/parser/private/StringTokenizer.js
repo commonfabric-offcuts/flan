@@ -1,9 +1,8 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
-import { BaseTokenizer } from '#p/BaseTokenizer';
-import { Token } from '#p/Token';
+import { BaseTokenizer, Token } from '@this/lexer';
 
 
-/** @typedef {import('#p/CharStream').Mark} Mark */
+/** @typedef {import('@this/lexer').Mark} Mark */
 
 /**
  * Tokenizer for string literals. {@link #next} tokenizes the contents, with

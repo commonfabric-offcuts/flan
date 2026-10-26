@@ -1,6 +1,6 @@
 import { BaseFabricValue, FabricInteger, FabricRecord, FabricString, Hole } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
-import { Base64Url, IdentifierUtil } from '@this/util';
+import { Base64Url, IdentifierUtil, StringUtil } from '@this/util';
 
 
 /**
@@ -328,28 +328,7 @@ export class Stringifier {
    * @returns {string} The text.
    */
   static #stringText(string) {
-    const parts = ['"'];
-
-    for (const ch of string) {
-      const cp = ch.codePointAt(0);
-
-      switch (ch) {
-        case '"':  parts.push('\\"');  continue;
-        case '\\': parts.push('\\\\'); continue;
-        case '\n': parts.push('\\n');  continue;
-        case '\r': parts.push('\\r');  continue;
-        case '\t': parts.push('\\t');  continue;
-      }
-
-      if ((cp < 0x20) || (cp === 0x7f) || ((cp >= 0xd800) && (cp <= 0xdfff))) {
-        parts.push(`\\u{${cp.toString(16)}}`);
-      } else {
-        parts.push(ch);
-      }
-    }
-
-    parts.push('"');
-    return parts.join('');
+    return `"${StringUtil.escapeContent(string)}"`;
   }
 
   /**

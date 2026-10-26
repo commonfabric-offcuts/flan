@@ -95,4 +95,5 @@ Contents:
 
 * [Datatypes](./datatypes)
 * [Accessors](./accessors.md)
+* [FVJ1](./fvj1.md): the JSON-based wire format, and how values map onto it.
 * [Errors](./errors.md)

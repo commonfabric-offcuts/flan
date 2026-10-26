@@ -1,0 +1,890 @@
+null
+--> fvj1
+fvj1:null
+
+<-- fvj1
+fvj1:null
+--> compact
+null
+
+true
+--> fvj1
+fvj1:true
+
+<-- fvj1
+fvj1:true
+--> compact
+true
+
+false
+--> fvj1
+fvj1:false
+
+<-- fvj1
+fvj1:false
+--> compact
+false
+
+0.
+--> fvj1
+fvj1:0
+
+<-- fvj1
+fvj1:0
+--> compact
+0.
+
+42.
+--> fvj1
+fvj1:42
+
+<-- fvj1
+fvj1:42
+--> compact
+42.
+
+-1.5
+--> fvj1
+fvj1:-1.5
+
+<-- fvj1
+fvj1:-1.5
+--> compact
+-1.5
+
+0.1
+--> fvj1
+fvj1:0.1
+
+<-- fvj1
+fvj1:0.1
+--> compact
+0.1
+
+1e+21
+--> fvj1
+fvj1:1e+21
+
+<-- fvj1
+fvj1:1e+21
+--> compact
+1e+21
+
+1e-7
+--> fvj1
+fvj1:1e-7
+
+<-- fvj1
+fvj1:1e-7
+--> compact
+1e-7
+
+5e-324
+--> fvj1
+fvj1:5e-324
+
+<-- fvj1
+fvj1:5e-324
+--> compact
+5e-324
+
+1.7976931348623157e+308
+--> fvj1
+fvj1:1.7976931348623157e+308
+
+<-- fvj1
+fvj1:1.7976931348623157e+308
+--> compact
+1.7976931348623157e+308
+
+9007199254740994.
+--> fvj1
+fvj1:9007199254740994
+
+<-- fvj1
+fvj1:9007199254740994
+--> compact
+9007199254740994.
+
+100.
+--> fvj1
+fvj1:100
+
+<-- fvj1
+fvj1:1.0E2
+--> compact
+100.
+
+[1., 2.]
+--> fvj1
+fvj1:[1,2]
+
+<-- fvj1
+fvj1: [ 1 , 2 ] 
+--> compact
+[1.,2.]
+
+-0.
+--> fvj1
+fvj1:{"/SpecialNumber@1":"-0"}
+
+<-- fvj1
+fvj1:{"/SpecialNumber@1":"-0"}
+--> compact
+-0.
+
+nan
+--> fvj1
+fvj1:{"/SpecialNumber@1":"NaN"}
+
+<-- fvj1
+fvj1:{"/SpecialNumber@1":"NaN"}
+--> compact
+nan
+
+infinity
+--> fvj1
+fvj1:{"/SpecialNumber@1":"+Infinity"}
+
+<-- fvj1
+fvj1:{"/SpecialNumber@1":"+Infinity"}
+--> compact
+infinity
+
+-infinity
+--> fvj1
+fvj1:{"/SpecialNumber@1":"-Infinity"}
+
+<-- fvj1
+fvj1:{"/SpecialNumber@1":"-Infinity"}
+--> compact
+-infinity
+
+""
+--> fvj1
+fvj1:""
+
+<-- fvj1
+fvj1:""
+--> compact
+""
+
+"\"\\/\u{8}\u{c}\u{a}\u{d}\u{9}\u{0}\u{1f}\u{7f} "
+--> fvj1
+fvj1:"\"\\/\b\f\n\r\t\u0000\u001f "
+
+<-- fvj1
+fvj1:"\"\\/\b\f\n\r\t\u0000\u001f "
+--> compact
+"\"\\/\u{8}\u{c}\n\r\t\u{0}\u{1f}\u{7f} "
+
+"é\u{d83d}\u{de00}￿"
+--> fvj1
+fvj1:"é😀￿"
+
+<-- fvj1
+fvj1:"é😀￿"
+--> compact
+"é😀￿"
+
+"é"
+--> fvj1
+fvj1:"é"
+
+<-- fvj1
+fvj1:"é"
+--> compact
+"é"
+
+"é"
+--> fvj1
+fvj1:"é"
+
+<-- fvj1
+fvj1:"é"
+--> compact
+"é"
+
+"\u{d800}"
+--> fvj1
+fvj1:"\ud800"
+
+<-- fvj1
+fvj1:"\ud800"
+--> compact
+"\u{d800}"
+
+"a\u{dc00}b"
+--> fvj1
+fvj1:"a\udc00b"
+
+<-- fvj1
+fvj1:"a\udc00b"
+--> compact
+"a\u{dc00}b"
+
+"\u{dc00}\u{d800}"
+--> fvj1
+fvj1:"\udc00\ud800"
+
+<-- fvj1
+fvj1:"\udc00\ud800"
+--> compact
+"\u{dc00}\u{d800}"
+
+"\u{d800}"
+--> fvj1
+fvj1:"\ud800"
+
+<-- fvj1
+fvj1:"\uD800"
+--> compact
+"\u{d800}"
+
+{  }
+--> fvj1
+fvj1:{}
+
+<-- fvj1
+fvj1:{}
+--> compact
+{}
+
+{ "": 4., "B": 3., "a": 2., "b": 1., "é": 6., "é": 5., "\u{d800}": 10., "\u{dc00}": 9., "￿": 7., "\u{d83d}\u{de00}": 8. }
+--> fvj1
+fvj1:{"":4,"B":3,"a":2,"b":1,"é":6,"é":5,"\ud800":10,"\udc00":9,"￿":7,"😀":8}
+
+<-- fvj1
+fvj1:{"":4,"B":3,"a":2,"b":1,"é":6,"é":5,"\ud800":10,"\udc00":9,"￿":7,"😀":8}
+--> compact
+{"":4.,B:3.,a:2.,b:1.,"é":6.,"é":5.,"\u{d800}":10.,"\u{dc00}":9.,"￿":7.,"😀":8.}
+
+{ "a": 2., "b": 1. }
+--> fvj1
+fvj1:{"a":2,"b":1}
+
+<-- fvj1
+fvj1:{"b":1,"a":2}
+--> compact
+{a:2.,b:1.}
+
+{ "10": "ten", "2": "two", "a": "a" }
+--> fvj1
+fvj1:{"10":"ten","2":"two","a":"a"}
+
+<-- fvj1
+fvj1:{"10":"ten","2":"two","a":"a"}
+--> compact
+{10:"ten",2:"two",a:"a"}
+
+{ "__proto__": 1. }
+--> fvj1
+fvj1:{"__proto__":1}
+
+<-- fvj1
+fvj1:{"__proto__":1}
+--> compact
+{"__proto__":1.}
+
+{ "constructor": 1. }
+--> fvj1
+fvj1:{"constructor":1}
+
+<-- fvj1
+fvj1:{"constructor":1}
+--> compact
+{constructor:1.}
+
+[]
+--> fvj1
+fvj1:[]
+
+<-- fvj1
+fvj1:[]
+--> compact
+[]
+
+[1., void * 1, undefined, 3.]
+--> fvj1
+fvj1:[1,{"/hole":1},{"/Undefined@1":null},3]
+
+<-- fvj1
+fvj1:[1,{"/hole":1},{"/Undefined@1":null},3]
+--> compact
+[1.,void,undefined,3.]
+
+[void * 3]
+--> fvj1
+fvj1:[{"/hole":3}]
+
+<-- fvj1
+fvj1:[{"/hole":3}]
+--> compact
+[void*3]
+
+[1., void * 1]
+--> fvj1
+fvj1:[1,{"/hole":1}]
+
+<-- fvj1
+fvj1:[1,{"/hole":1}]
+--> compact
+[1.,void]
+
+[void * 1000000, "x"]
+--> fvj1
+fvj1:[{"/hole":1000000},"x"]
+
+<-- fvj1
+fvj1:[{"/hole":1000000},"x"]
+--> compact
+[void*1000000,"x"]
+
+[void * 3, 1.]
+--> fvj1
+fvj1:[{"/hole":3},1]
+
+<-- fvj1
+fvj1:[{"/hole":1},{"/hole":2},1]
+--> compact
+[void*3,1.]
+
+undefined
+--> fvj1
+fvj1:{"/Undefined@1":null}
+
+<-- fvj1
+fvj1:{"/Undefined@1":null}
+--> compact
+undefined
+
+{ "u": undefined }
+--> fvj1
+fvj1:{"u":{"/Undefined@1":null}}
+
+<-- fvj1
+fvj1:{"u":{"/Undefined@1":null}}
+--> compact
+{u:undefined}
+
+{ "/a": 1. }
+--> fvj1
+fvj1:{"/quote":{"/a":1}}
+
+<-- fvj1
+fvj1:{"/quote":{"/a":1}}
+--> compact
+{"/a":1.}
+
+{ "/": 1. }
+--> fvj1
+fvj1:{"/quote":{"/":1}}
+
+<-- fvj1
+fvj1:{"/quote":{"/":1}}
+--> compact
+{"/":1.}
+
+{ "/a": 10, "b": [undefined] }
+--> fvj1
+fvj1:{"/object":{"/a":{"/BigInt@1":"Cg"},"b":[{"/Undefined@1":null}]}}
+
+<-- fvj1
+fvj1:{"/object":{"/a":{"/BigInt@1":"Cg"},"b":[{"/Undefined@1":null}]}}
+--> compact
+{"/a":10,b:[undefined]}
+
+{ "/a": { "/b": 1. } }
+--> fvj1
+fvj1:{"/quote":{"/a":{"/b":1}}}
+
+<-- fvj1
+fvj1:{"/quote":{"/a":{"/b":1}}}
+--> compact
+{"/a":{"/b":1.}}
+
+{ "/a": { "/b": 1 } }
+--> fvj1
+fvj1:{"/object":{"/a":{"/object":{"/b":{"/BigInt@1":"AQ"}}}}}
+
+<-- fvj1
+fvj1:{"/object":{"/a":{"/object":{"/b":{"/BigInt@1":"AQ"}}}}}
+--> compact
+{"/a":{"/b":1}}
+
+{ "/x": 1. }
+--> fvj1
+fvj1:{"/quote":{"/x":1}}
+
+<-- fvj1
+fvj1:{"/object":{"/x":1}}
+--> compact
+{"/x":1.}
+
+{ "/Link@1": { "id": "x" } }
+--> fvj1
+fvj1:{"/quote":{"/Link@1":{"id":"x"}}}
+
+<-- fvj1
+fvj1:{"/quote":{"/Link@1":{"id":"x"}}}
+--> compact
+{"/Link@1":{id:"x"}}
+
+[1., { "/hole": 1. }]
+--> fvj1
+fvj1:[1,{"/quote":{"/hole":1}}]
+
+<-- fvj1
+fvj1:{"/quote":[1,{"/hole":1}]}
+--> compact
+[1.,{"/hole":1.}]
+
+@"key"
+--> fvj1
+fvj1:{"/Symbol@1":"key"}
+
+<-- fvj1
+fvj1:{"/Symbol@1":"key"}
+--> compact
+@key
+
+@""
+--> fvj1
+fvj1:{"/Symbol@1":""}
+
+<-- fvj1
+fvj1:{"/Symbol@1":""}
+--> compact
+@""
+
+0
+--> fvj1
+fvj1:{"/BigInt@1":"AA"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"AA"}
+--> compact
+0
+
+1
+--> fvj1
+fvj1:{"/BigInt@1":"AQ"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"AQ"}
+--> compact
+1
+
+-1
+--> fvj1
+fvj1:{"/BigInt@1":"_w"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"_w"}
+--> compact
+-1
+
+128
+--> fvj1
+fvj1:{"/BigInt@1":"AIA"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"AIA"}
+--> compact
+128
+
+-128
+--> fvj1
+fvj1:{"/BigInt@1":"gA"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"gA"}
+--> compact
+-128
+
+-129
+--> fvj1
+fvj1:{"/BigInt@1":"_38"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"_38"}
+--> compact
+-129
+
+18446744073709551616
+--> fvj1
+fvj1:{"/BigInt@1":"AQAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"AQAAAAAAAAAA"}
+--> compact
+18446744073709551616
+
+128
+--> fvj1
+fvj1:{"/BigInt@1":"AIA"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"AIA="}
+--> compact
+128
+
+(: 0x 01 :)
+--> fvj1
+fvj1:{"/Bytes@1":"AQ"}
+
+<-- fvj1
+fvj1:{"/Bytes@1":"AQ=="}
+--> compact
+(:0x01:)
+
+{ "bytes": (: 0x ff :), "link": (: Link@1: { "id": "of:x", "path": ["a", "1"], "space": "did:x" } :), "list": [1., [2., { "deep": [undefined, 3, @"s"] }]] }
+--> fvj1
+fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
+
+<-- fvj1
+fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
+--> compact
+{bytes:(:0xff:),link:(:Link@1:{id:"of:x",path:["a","1"],space:"did:x"}:),list:[1.,[2.,{deep:[undefined,3,@s]}]]}
+
+(: Error@1: { "message": "boom", "name": "CustomError", "type": "TypeError", "stack": "at somewhere", "cause": 5, "code": 7. } :)
+--> fvj1
+fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
+
+<-- fvj1
+fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
+--> compact
+(:Error@1:{cause:5,code:7.,message:"boom",name:"CustomError",stack:"at somewhere",type:"TypeError"}:)
+
+(: Link@1: { "kind": "example", "targets": [1., 2.] } :)
+--> fvj1
+fvj1:{"/Link@1":{"kind":"example","targets":[1,2]}}
+
+<-- fvj1
+fvj1:{"/Link@1":{"kind":"example","targets":[1,2]}}
+--> compact
+(:Link@1:{kind:"example",targets:[1.,2.]}:)
+
+(= unavailable: { reason: "error", errorKind: "network" } =)
+--> fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
+--> compact
+(=unavailable:{errorKind:"network",reason:"error"}=)
+
+(= regExp: { source: "(?<", flags: "", flavor: "other" } =)
+--> fvj1
+fvj1:{"/RegExp@1":{"flags":"","flavor":"other","source":"(?<"}}
+
+<-- fvj1
+fvj1:{"/RegExp@1":{"flags":"","flavor":"other","source":"(?<"}}
+--> compact
+(=regExp:{flags:"",flavor:"other",source:"(?<"}=)
+
+(: Problematic@1: { "error": "e", "state": undefined, "tag": "not a tag" } :)
+--> fvj1
+fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a tag"}}
+
+<-- fvj1
+fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a tag"}}
+--> compact
+(:Problematic@1:{error:"e",state:undefined,tag:"not a tag"}:)
+
+(: Future@2: { "x": (: 0x 01 :) } :)
+--> fvj1
+fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
+
+<-- fvj1
+fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
+--> compact
+(:Future@2:{x:(:0x01:)}:)
+
+[(: Abc123@1234: null :)]
+--> fvj1
+fvj1:[{"/Abc123@1234":null}]
+
+<-- fvj1
+fvj1:[{"/Abc123@1234":null}]
+--> compact
+[(:Abc123@1234:null:)]
+
+(: 0x 010203 :)
+--> fvj1
+fvj1:{"/Bytes@1":"AQID"}
+
+<-- fvj1
+fvj1:{"/Bytes@1":"AQID"}
+--> compact
+(:0x010203:)
+
+(: 0x  :)
+--> fvj1
+fvj1:{"/Bytes@1":""}
+
+<-- fvj1
+fvj1:{"/Bytes@1":""}
+--> compact
+(:0x:)
+
+(= durationDay: 7 =)
+--> fvj1
+fvj1:{"/DurationDay@1":"Bw"}
+
+<-- fvj1
+fvj1:{"/DurationDay@1":"Bw"}
+--> compact
+(=durationDay:7=)
+
+(= durationDay: 0 =)
+--> fvj1
+fvj1:{"/DurationDay@1":"AA"}
+
+<-- fvj1
+fvj1:{"/DurationDay@1":"AA"}
+--> compact
+(=durationDay:0=)
+
+(= durationDay: -1 =)
+--> fvj1
+fvj1:{"/DurationDay@1":"_w"}
+
+<-- fvj1
+fvj1:{"/DurationDay@1":"_w"}
+--> compact
+(=durationDay:-1=)
+
+(= durationNsec: 1000000000 =)
+--> fvj1
+fvj1:{"/DurationNsec@1":"O5rKAA"}
+
+<-- fvj1
+fvj1:{"/DurationNsec@1":"O5rKAA"}
+--> compact
+(=durationNsec:1000000000=)
+
+(= durationNsec: 0 =)
+--> fvj1
+fvj1:{"/DurationNsec@1":"AA"}
+
+<-- fvj1
+fvj1:{"/DurationNsec@1":"AA"}
+--> compact
+(=durationNsec:0=)
+
+(= durationNsec: -1 =)
+--> fvj1
+fvj1:{"/DurationNsec@1":"_w"}
+
+<-- fvj1
+fvj1:{"/DurationNsec@1":"_w"}
+--> compact
+(=durationNsec:-1=)
+
+(= epochDay: 20000 =)
+--> fvj1
+fvj1:{"/EpochDay@1":"TiA"}
+
+<-- fvj1
+fvj1:{"/EpochDay@1":"TiA"}
+--> compact
+(=epochDay:20000=)
+
+(= epochDay: 0 =)
+--> fvj1
+fvj1:{"/EpochDay@1":"AA"}
+
+<-- fvj1
+fvj1:{"/EpochDay@1":"AA"}
+--> compact
+(=epochDay:0=)
+
+(= epochDay: -1 =)
+--> fvj1
+fvj1:{"/EpochDay@1":"_w"}
+
+<-- fvj1
+fvj1:{"/EpochDay@1":"_w"}
+--> compact
+(=epochDay:-1=)
+
+(= epochNsec: 1700 =)
+--> fvj1
+fvj1:{"/EpochNsec@1":"BqQ"}
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"BqQ"}
+--> compact
+(=epochNsec:1700=)
+
+(= epochNsec: 0 =)
+--> fvj1
+fvj1:{"/EpochNsec@1":"AA"}
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"AA"}
+--> compact
+(=epochNsec:0=)
+
+(= epochNsec: -1 =)
+--> fvj1
+fvj1:{"/EpochNsec@1":"_w"}
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"_w"}
+--> compact
+(=epochNsec:-1=)
+
+(# "fid1": (: 0x 0000000000000000000000000000000000000000000000000000000000000000 :) #)
+--> fvj1
+fvj1:{"/Hash@1":{"hash":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","tag":"fid1"}}
+
+<-- fvj1
+fvj1:{"/Hash@1":{"hash":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","tag":"fid1"}}
+--> compact
+(#fid1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA#)
+
+(# "fid1": (: 0x 0909090909090909090909090909090909090909090909090909090909090909 :) #)
+--> fvj1
+fvj1:{"/Hash@1":{"hash":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk","tag":"fid1"}}
+
+<-- fvj1
+fvj1:{"/Hash@1":{"hash":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk","tag":"fid1"}}
+--> compact
+(#fid1:CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk#)
+
+(= keyPair: { algorithm: "ExampleAlgorithm", publicKey: (: 0x 0102 :), privateKey: (: 0x 0304 :) } =)
+--> fvj1
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"AwQ","publicKey":"AQI"}}
+
+<-- fvj1
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"AwQ","publicKey":"AQI"}}
+--> compact
+(=keyPair:{algorithm:"ExampleAlgorithm",privateKey:(:0x0304:),publicKey:(:0x0102:)}=)
+
+(= keyPair: { algorithm: "ExampleAlgorithm", publicKey: (: 0x 0506 :), privateKey: (: 0x 0708 :) } =)
+--> fvj1
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"Bwg","publicKey":"BQY"}}
+
+<-- fvj1
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"Bwg","publicKey":"BQY"}}
+--> compact
+(=keyPair:{algorithm:"ExampleAlgorithm",privateKey:(:0x0708:),publicKey:(:0x0506:)}=)
+
+(= regExp: { source: "a+", flags: "g", flavor: "es2025" } =)
+--> fvj1
+fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a+"}}
+
+<-- fvj1
+fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a+"}}
+--> compact
+(=regExp:{flags:"g",flavor:"es2025",source:"a+"}=)
+
+(= regExp: { source: "^x$", flags: "", flavor: "es2025" } =)
+--> fvj1
+fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":"^x$"}}
+
+<-- fvj1
+fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":"^x$"}}
+--> compact
+(=regExp:{flags:"",flavor:"es2025",source:"^x$"}=)
+
+(= unavailable: { reason: "error", errorKind: "general", errorMessage: "boom" } =)
+--> fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"general","errorMessage":"boom","reason":"error"}}
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"general","errorMessage":"boom","reason":"error"}}
+--> compact
+(=unavailable:{errorKind:"general",errorMessage:"boom",reason:"error"}=)
+
+(= unavailable: { reason: "pending" } =)
+--> fvj1
+fvj1:{"/Unavailable@1":{"reason":"pending"}}
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"reason":"pending"}}
+--> compact
+(=unavailable:{reason:"pending"}=)
+
+(= unavailable: { reason: "syncing" } =)
+--> fvj1
+fvj1:{"/Unavailable@1":{"reason":"syncing"}}
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"reason":"syncing"}}
+--> compact
+(=unavailable:{reason:"syncing"}=)
+
+(: Error@1: { "message": "boom", "name": null, "type": "Error" } :)
+--> fvj1
+fvj1:{"/Error@1":{"message":"boom","name":null,"type":"Error"}}
+
+<-- fvj1
+fvj1:{"/Error@1":{"message":"boom","name":null,"type":"Error"}}
+--> compact
+(:Error@1:{message:"boom",name:null,type:"Error"}:)
+
+(: Error@1: { "message": "not a donut", "name": null, "type": "TypeError" } :)
+--> fvj1
+fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
+
+<-- fvj1
+fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
+--> compact
+(:Error@1:{message:"not a donut",name:null,type:"TypeError"}:)
+
+(: Link@1: { "id": "of:fid1:aaa" } :)
+--> fvj1
+fvj1:{"/Link@1":{"id":"of:fid1:aaa"}}
+
+<-- fvj1
+fvj1:{"/Link@1":{"id":"of:fid1:aaa"}}
+--> compact
+(:Link@1:{id:"of:fid1:aaa"}:)
+
+(: Link@1: { "id": "of:fid1:bbb" } :)
+--> fvj1
+fvj1:{"/Link@1":{"id":"of:fid1:bbb"}}
+
+<-- fvj1
+fvj1:{"/Link@1":{"id":"of:fid1:bbb"}}
+--> compact
+(:Link@1:{id:"of:fid1:bbb"}:)
+
+(: Problematic@1: { "error": "boom", "state": "state-data", "tag": "Example@1" } :)
+--> fvj1
+fvj1:{"/Problematic@1":{"error":"boom","state":"state-data","tag":"Example@1"}}
+
+<-- fvj1
+fvj1:{"/Problematic@1":{"error":"boom","state":"state-data","tag":"Example@1"}}
+--> compact
+(:Problematic@1:{error:"boom",state:"state-data",tag:"Example@1"}:)
+
+(: Problematic@1: { "error": "bang", "state": "other-data", "tag": "Example@1" } :)
+--> fvj1
+fvj1:{"/Problematic@1":{"error":"bang","state":"other-data","tag":"Example@1"}}
+
+<-- fvj1
+fvj1:{"/Problematic@1":{"error":"bang","state":"other-data","tag":"Example@1"}}
+--> compact
+(:Problematic@1:{error:"bang",state:"other-data",tag:"Example@1"}:)
+
+(: Example@1: "state-data" :)
+--> fvj1
+fvj1:{"/Example@1":"state-data"}
+
+<-- fvj1
+fvj1:{"/Example@1":"state-data"}
+--> compact
+(:Example@1:"state-data":)
+
+(: Example@1: "other-data" :)
+--> fvj1
+fvj1:{"/Example@1":"other-data"}
+
+<-- fvj1
+fvj1:{"/Example@1":"other-data"}
+--> compact
+(:Example@1:"other-data":)

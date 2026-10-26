@@ -1,0 +1,143 @@
+<-- fvj1
+fvj1:-0
+--> error: 1:6: Negative zero is written only as `SpecialNumber@1`.
+
+<-- fvj1
+fvj1:1e400
+--> error: 1:6: Number out of range: `1e400`.
+
+<-- fvj1
+fvj1:{"a":1,"a":2}
+--> error: 1:13: Duplicate key: `a`.
+
+<-- fvj1
+fvj1:{"/Undefined@1":{}}
+--> error: 1:22: Bad state for `Undefined@1`: expected `null`.
+
+<-- fvj1
+fvj1:{"/BigInt@1":"AAA"}
+--> error: 1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
+
+<-- fvj1
+fvj1:{"/BigInt@1":""}
+--> error: 1:19: Bad state for `BigInt@1`: an integer needs at least one byte.
+
+<-- fvj1
+fvj1:{"/Bytes@1":"+/8"}
+--> error: 1:18: Bad state for `Bytes@1`: Invalid base64url character: `+`.
+
+<-- fvj1
+fvj1:{"/Bytes@1":"A"}
+--> error: 1:18: Bad state for `Bytes@1`: Invalid base64url length.
+
+<-- fvj1
+fvj1:{"/Bytes@1":"AQ I"}
+--> error: 1:18: Bad state for `Bytes@1`: Invalid base64url character: ` `.
+
+<-- fvj1
+fvj1:{"/Bytes@1":"AR"}
+--> error: 1:18: Bad state for `Bytes@1`: Non-canonical base64url: leftover bits are not zero.
+
+<-- fvj1
+42
+--> error: 1:1: Expected the `fvj1:` prefix.
+
+<-- fvj1
+FVJ1:42
+--> error: 1:1: Expected the `fvj1:` prefix.
+
+<-- fvj1
+fvj1:
+--> error: 1:6: Expected a value.
+
+<-- fvj1
+fvj1:{
+--> error: 1:7: Expected a string key.
+
+<-- fvj1
+fvj1:{"/bytes@1":1}
+--> error: 1:7: Reserved key `/bytes@1` is not a tag.
+
+<-- fvj1
+fvj1:{"/By-tes@1":1}
+--> error: 1:7: Reserved key `/By-tes@1` is not a tag.
+
+<-- fvj1
+fvj1:{"/Bytes@0":1}
+--> error: 1:7: Reserved key `/Bytes@0` is not a tag.
+
+<-- fvj1
+fvj1:{"/Bytes@01":1}
+--> error: 1:7: Reserved key `/Bytes@01` is not a tag.
+
+<-- fvj1
+fvj1:{"/Bytes@1.0":1}
+--> error: 1:7: Reserved key `/Bytes@1.0` is not a tag.
+
+<-- fvj1
+fvj1:{"/ Bytes@1":1}
+--> error: 1:7: Reserved key `/ Bytes@1` is not a tag.
+
+<-- fvj1
+fvj1:{"/Bytes@1\n":1}
+--> error: 1:7: Reserved key `/Bytes@1\n` is not a tag.
+
+<-- fvj1
+fvj1:{"/":1}
+--> error: 1:7: Reserved key `/` names no tag.
+
+<-- fvj1
+fvj1:{"/Bytes@1":"AQ","a":1}
+--> error: 1:7: Reserved key `/Bytes@1` must be the only key of its object.
+
+<-- fvj1
+fvj1:{"/Future@2":null,"/Other@1":1}
+--> error: 1:7: Reserved key `/Future@2` must be the only key of its object.
+
+<-- fvj1
+fvj1:{"/hole":1}
+--> error: 1:7: `/hole` is allowed only as an array element.
+
+<-- fvj1
+fvj1:[{"/hole":0}]
+--> error: 1:16: `/hole` must be a positive integer.
+
+<-- fvj1
+fvj1:[{"/hole":1.5}]
+--> error: 1:16: `/hole` must be a positive integer.
+
+<-- fvj1
+fvj1:[{"/hole":"1"}]
+--> error: 1:16: `/hole` must be a positive integer.
+
+<-- fvj1
+fvj1:{"/object":[1]}
+--> error: 1:17: `/object` must hold an object.
+
+<-- fvj1
+fvj1:{"/Undefined@1":1}
+--> error: 1:22: Bad state for `Undefined@1`: expected `null`.
+
+<-- fvj1
+fvj1:{"/SpecialNumber@1":"Infinity"}
+--> error: 1:26: Bad state for `SpecialNumber@1`: expected one of `"-0"`, `"NaN"`, `"+Infinity"`, `"-Infinity"`.
+
+<-- fvj1
+fvj1:{"/Symbol@1":1}
+--> error: 1:19: Bad state for `Symbol@1`: expected a string.
+
+<-- fvj1
+fvj1:{"/Bytes@1":null}
+--> error: 1:18: Bad state for `Bytes@1`: expected a string.
+
+<-- fvj1
+fvj1:{"/Hash@1":{"hash":7,"tag":"fid1"}}
+--> error: 1:25: Bad state for `Hash@1`: `hash` must be a string.
+
+<-- fvj1
+fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AA","publicKey":"+"}}
+--> error: 1:67: Bad state for `KeyPair@1`: Invalid base64url length.
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"general","reason":"pending"}}
+--> error: 1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error kind.

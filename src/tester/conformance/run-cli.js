@@ -5,19 +5,20 @@
 //         <command> [<arg>...]
 //
 // `<command>` plus `<arg>`s is how to run `fvi`; the runner appends its own
-// arguments (`--read=one-value`, `--format=...`, and an expression) and feeds
-// the value on stdin. Every case is about exactly one value, and `fvi` reads a
-// series of values by default, hence `--read=one-value`; without it, a reject
-// case such as `1 2` would be two fine values.
+// arguments (`--read=one-value`, `--write-format=...`, and an expression)
+// and feeds the value on stdin. Every case is about exactly one value, and
+// `fvi` reads a series of values by default, hence `--read=one-value`;
+// without it, a reject case such as `1 2` would be two fine values.
+// A case that begins with a `<-- fvj1` line is fed with `--read-format=fvj1`.
 // `--only` restricts the run to files whose path contains the given text.
 // `--jobs` sets how many `fvi` processes run at once (default 8).
 //
 // What is checked, per `conformance/README.md`:
 //
-// * Round-trip case `I` (simple indented form): `--format=compact` of `I`
-//   must succeed, yielding `C`; `--format=simple-indented` of `C` must yield
-//   `I` exactly; the default format of `I` must also yield `I`; and
-//   `--format=compact` of `C` must yield `C`.
+// * Round-trip case `I` (simple indented form): `--write-format=compact` of
+//   `I` must succeed, yielding `C`; `--write-format=simple-indented` of `C`
+//   must yield `I` exactly; the default format of `I` must also yield `I`;
+//   and `--write-format=compact` of `C` must yield `C`.
 // * Access file: the value must parse (checked once, as its own case). Then
 //   `value<path> == <result>` compares the compact output of evaluating the
 //   expression against the compact output of `<result>`, and `error ...`
@@ -34,8 +35,8 @@
 // from stdin: `fvi: <source>:<message>` for a syntax error (whose message
 // begins with its `<line>:<column>: `) and `fvi: <source>: <message>` for an
 // runtime error; see `docs/manual/fvi.md` and `docs/manual/language/errors.md`.
-// * Conversion case: `--format=<format>` of the value must yield the expected
-//   text exactly.
+// * Conversion case: `--write-format=<format>` of the value must yield the
+//   expected text exactly.
 //
 // Mind that a broken `fvi` which fails on everything passes all the `error`
 // and reject cases; the round-trip and `==` cases are the positive controls.
@@ -114,6 +115,17 @@ async function check(ctx, extraArgs, input, want) {
 }
 
 /**
+ * Makes the `--read-format` arguments for a case's read format: none for
+ * the default.
+ *
+ * @param {string} readFormat The read format.
+ * @returns {Array<string>} The arguments.
+ */
+function readArgs(readFormat) {
+  return (readFormat === 'value-literal') ? [] : [`--read-format=${readFormat}`];
+}
+
+/**
  * Makes the list of cases for one parsed file. Each case is
  * `{ id, run: () => Promise<?object> }`, where `run` resolves to a failure or
  * `null`.
@@ -134,7 +146,7 @@ function casesForFile(command, file) {
           id:  label(line, 'round-trip'),
           run: async () => {
             const c   = ctx('compact of indented');
-            const cmd = [...command, '--format=compact'];
+            const cmd = [...command, '--write-format=compact'];
             const r   = await runFvi(cmd, `${text}\n`);
 
             if (r.code !== 0) {
@@ -145,11 +157,11 @@ function casesForFile(command, file) {
             const compact = r.stdout;
 
             return await check(ctx('indented of compact'),
-              ['--format=simple-indented'], compact, { ok: true, stdout: text })
+              ['--write-format=simple-indented'], compact, { ok: true, stdout: text })
               ?? await check(ctx('default format of indented'),
                 [], text, { ok: true, stdout: text })
               ?? await check(ctx('compact of compact'),
-                ['--format=compact'], compact, { ok: true, stdout: compact });
+                ['--write-format=compact'], compact, { ok: true, stdout: compact });
           }
         });
       }
@@ -158,10 +170,11 @@ function casesForFile(command, file) {
 
     case 'access': {
       const { value, accesses } = file;
+      const reading = readArgs(file.readFormat);
 
       result.push({
         id:  label(value.line, 'value parses'),
-        run: () => check(ctx('parse value'), ['--format=compact'], value.text, { ok: true })
+        run: () => check(ctx('parse value'), [...reading, '--write-format=compact'], value.text, { ok: true })
       });
 
       for (const { line, expr, expected, expectedError } of accesses) {
@@ -169,13 +182,13 @@ function casesForFile(command, file) {
           const stderrLine = (expectedError === null) ? undefined : `fvi: stdin: ${expectedError}`;
           result.push({
             id:  label(line, `error ${expr}`),
-            run: () => check(ctx('evaluate'), [expr], value.text, { ok: false, stderrLine })
+            run: () => check(ctx('evaluate'), [...reading, expr], value.text, { ok: false, stderrLine })
           });
         } else {
           result.push({
             id:  label(line, `${expr} == ${expected}`),
             run: async () => {
-              const cmd  = [...command, '--format=compact'];
+              const cmd  = [...command, '--write-format=compact'];
               const want = await runFvi(cmd, `${expected}\n`);
 
               if (want.code !== 0) {
@@ -183,7 +196,7 @@ function casesForFile(command, file) {
                   input: expected, result: want, problem: 'Expected success (exit 0).' };
               }
 
-              return check(ctx('evaluate'), [expr, '--format=compact'], value.text,
+              return check(ctx('evaluate'), [...reading, expr, '--write-format=compact'], value.text,
                 { ok: true, stdout: want.stdout });
             }
           });
@@ -193,21 +206,23 @@ function casesForFile(command, file) {
     }
 
     case 'reject': {
-      for (const { line, text, expectedError } of file.cases) {
+      for (const { line, text, readFormat, expectedError } of file.cases) {
         const stderrLine = (expectedError === null) ? undefined : `fvi: stdin:${expectedError}`;
         result.push({
           id:  label(line, 'reject'),
-          run: () => check(ctx('parse'), ['--format=compact'], text, { ok: false, stderrLine, exactInput: true })
+          run: () => check(ctx('parse'), [...readArgs(readFormat), '--write-format=compact'], text,
+            { ok: false, stderrLine, exactInput: true })
         });
       }
       break;
     }
 
     case 'conversion': {
-      for (const { line, format, source, expected } of file.cases) {
+      for (const { line, format, source, readFormat, expected } of file.cases) {
         result.push({
           id:  label(line, `conversion to ${format}`),
-          run: () => check(ctx('convert'), [`--format=${format}`], source, { ok: true, stdout: expected })
+          run: () => check(ctx('convert'), [...readArgs(readFormat), `--write-format=${format}`], source,
+            { ok: true, stdout: expected })
         });
       }
       break;

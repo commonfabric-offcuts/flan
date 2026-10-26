@@ -27,6 +27,9 @@ order, each depending only on those before it:
   `FabrivalInternalError` (a bug in this library).
 * `util/` (`@this/util`): general utilities with no `FabricValue` knowledge:
   `Base64Url`, `IdentifierUtil`, `StringUtil`.
+* `lexer/` (`@this/lexer`): lexing infrastructure with no knowledge of any
+  grammar: `CharStream` (a bounded-lookahead character stream over a chunk
+  source, with marks), `Token`, and `BaseTokenizer`.
 * `data-model/` (`@this/data-model`): the in-memory representation of values.
   `BaseFabricValue` is the abstract base of every value. Each class defines the
   manual's accessors it supports as the model protocol, `_model_<name>`
@@ -37,13 +40,15 @@ order, each depending only on those before it:
   `FabricArray` through `FabricUndefined`; the four temporal types share the
   private `BaseTemporal`. `Hole` is the (non-value) array-hole sentinel.
 * `parser/` (`@this/parser`): `ValueParser` and `BaseParser` (recursive descent
-  over tokens; the expression parser extends it). Private to the package:
-  `CharStream` (a bounded-lookahead character stream over a chunk source, with
-  marks), `Token`, `BaseTokenizer`, and the tokenizers over the stream
-  (`ValueTokenizer` for ordinary syntax, `HexTokenizer` for bytes content,
-  `Base64UrlTokenizer` for a hash payload, `StringTokenizer` for the contents
-  of a string literal, `WhitespaceTokenizer` for whitespace and comments).
+  over tokens; the expression parser extends it). Private to the package: the
+  tokenizers over the stream (`ValueTokenizer` for ordinary syntax,
+  `HexTokenizer` for bytes content, `Base64UrlTokenizer` for a hash payload,
+  `StringTokenizer` for the contents of a string literal,
+  `WhitespaceTokenizer` for whitespace and comments).
 * `output/` (`@this/output`): `Stringifier`, which produces the output forms.
+* `fvj1/` (`@this/fvj1`): the FVJ1 encoding, `Fvj1Parser` and
+  `Fvj1Stringifier`, over a private JSON reader (`JsonReader`,
+  `JsonTokenizer`, `JsonStringTokenizer`) and decoder (`Fvj1Decoder`).
 * `expression/` (`@this/expression`): `Expression`, accessor expression parsing
   and evaluation.
 * `fabrival/` (`@this/fabrival`): the library's public API; re-exports every

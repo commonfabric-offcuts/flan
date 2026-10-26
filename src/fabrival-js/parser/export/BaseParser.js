@@ -1,11 +1,10 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
-import { CharStream } from '#p/CharStream';
-import { Token } from '#p/Token';
+import { CharStream, Token } from '@this/lexer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 import { ValueTokenizer } from '#p/ValueTokenizer';
 
 
-/** @typedef {import('#p/CharStream').Mark} Mark */
+/** @typedef {import('@this/lexer').Mark} Mark */
 
 /**
  * Base class for the parsers: recursive descent over tokens. An instance owns
