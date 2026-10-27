@@ -1,0 +1,6 @@
+<-- fvj1
+fvj1:{"u":{"/Undefined@1":null}}
+
+value.type == "record"
+value.size == 1
+value["u"] == fvj1:{"/Undefined@1":null}

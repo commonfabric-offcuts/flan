@@ -1,0 +1,8 @@
+<-- fvj1
+fvj1:[{"/Abc123@1234":null}]
+
+value.type == "array"
+value.length == 1
+value[0].type == "instance"
+value[0].tag == "Abc123@1234"
+value[0].payload == fvj1:null

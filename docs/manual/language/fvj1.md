@@ -76,8 +76,11 @@ instances with those tags, like any other tag, and write back the same way.
 
 ## Writing
 
-An implementation writes exactly one text for a given value: `fvj1:` and then
-JSON with no whitespace, by this mapping:
+An implementation writes exactly one text for a given value, the canonical
+text that section 11 of the wire-format specification defines: `fvj1:` and
+then JSON with no whitespace, by this mapping. The choice between `/quote` and
+`/object` for a record with a key beginning with `/` is the one section 6 of
+that specification requires, not a preference.
 
 | `FabricValue` | JSON |
 |---------------|------|

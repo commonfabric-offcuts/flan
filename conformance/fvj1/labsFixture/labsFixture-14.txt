@@ -1,0 +1,7 @@
+<-- fvj1
+fvj1: [ 1 , 2 ] 
+
+value.type == "array"
+value.length == 2
+value[0] == fvj1:1
+value[1] == fvj1:2

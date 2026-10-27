@@ -1,0 +1,8 @@
+<-- fvj1
+fvj1:{"/object":{"/a":{"/object":{"/b":{"/BigInt@1":"AQ"}}}}}
+
+value.type == "record"
+value.size == 1
+value["/a"].type == "record"
+value["/a"].size == 1
+value["/a"]["/b"] == fvj1:{"/BigInt@1":"AQ"}

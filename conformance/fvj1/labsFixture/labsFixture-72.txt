@@ -1,0 +1,4 @@
+<-- fvj1
+fvj1:{"/DurationDay@1":"AA"}
+
+value == fvj1:{"/DurationDay@1":"AA"}

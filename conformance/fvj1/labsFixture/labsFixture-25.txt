@@ -1,0 +1,4 @@
+<-- fvj1
+fvj1:"a\udc00b"
+
+value == fvj1:"a\udc00b"

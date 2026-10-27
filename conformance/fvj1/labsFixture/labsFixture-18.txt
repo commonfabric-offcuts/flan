@@ -1,0 +1,4 @@
+<-- fvj1
+fvj1:{"/SpecialNumber@1":"-Infinity"}
+
+value == fvj1:{"/SpecialNumber@1":"-Infinity"}

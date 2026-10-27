@@ -21,7 +21,9 @@
 //   and `--write-format=compact` of `C` must yield `C`.
 // * Access file: the value must parse (checked once, as its own case). Then
 //   `value<path> == <result>` compares the compact output of evaluating the
-//   expression against the compact output of `<result>`, and `error ...`
+//   expression against the compact output of `<result>`; when `<result>`
+//   begins with `fvj1:`, it instead compares the `--write-format=fvj1`
+//   output of evaluating the expression against `<result>` exactly. `error ...`
 //   requires a nonzero exit. When the line states an expected message
 //   (`error value<path> --> <message>`), stderr must also contain the line
 //   `fvi: stdin: <message>`.
@@ -178,8 +180,16 @@ function casesForFile(command, file) {
         run: () => check(ctx('parse value'), [...reading, '--write-format=compact'], value.text, { ok: true })
       });
 
-      for (const { line, expr, expected, expectedError } of accesses) {
-        if (expected === null) {
+      for (const access of accesses) {
+        const { line, expr, expected, expectedFvj1, expectedError } = access;
+
+        if (expectedFvj1 !== null) {
+          result.push({
+            id:  label(line, `${expr} == ${expectedFvj1}`),
+            run: () => check(ctx('evaluate'), [...reading, expr, '--write-format=fvj1'], value.text,
+              { ok: true, stdout: expectedFvj1 })
+          });
+        } else if (expected === null) {
           const stderrLine = (expectedError === null) ? undefined : `fvi: stdin: ${expectedError}`;
           result.push({
             id:  label(line, `error ${expr}`),

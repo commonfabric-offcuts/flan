@@ -1,0 +1,6 @@
+<-- fvj1
+fvj1:{"__proto__":1}
+
+value.type == "record"
+value.size == 1
+value["__proto__"] == fvj1:1

@@ -71,6 +71,17 @@ describe('parseFile()', () => {
     ]);
   });
 
+  test('parses an access line whose result is stated as FVJ1 text', () => {
+    const text = '<-- fvj1\nfvj1:[1]\n\nvalue[0] == fvj1:1\nvalue.length == 1\n';
+    const got  = ConformanceUtil.parseFile('fvj1/core/core-1.txt', text);
+
+    expect(got.readFormat).toBe('fvj1');
+    expect(got.accesses).toStrictEqual([
+      { line: 4, expr: 'value[0]', expected: null, expectedFvj1: 'fvj1:1', expectedError: null },
+      { line: 5, expr: 'value.length', expected: '1', expectedFvj1: null, expectedError: null }
+    ]);
+  });
+
   test('parses an access file', () => {
     const text = '{ a: 10,\n  b: true }\n\nvalue["a"] == 10\nerror value["c"]\nvalue.size == 2\n';
     const got  = ConformanceUtil.parseFile('record/record-1.txt', text);
@@ -82,9 +93,9 @@ describe('parseFile()', () => {
       kind:       'access',
       value:      { line: 1, text: '{ a: 10,\n  b: true }' },
       accesses: [
-        { line: 4, expr: 'value["a"]', expected: '10', expectedError: null },
-        { line: 5, expr: 'value["c"]', expected: null, expectedError: null },
-        { line: 6, expr: 'value.size', expected: '2',  expectedError: null }
+        { line: 4, expr: 'value["a"]', expected: '10', expectedFvj1: null, expectedError: null },
+        { line: 5, expr: 'value["c"]', expected: null, expectedFvj1: null, expectedError: null },
+        { line: 6, expr: 'value.size', expected: '2',  expectedFvj1: null, expectedError: null }
       ]
     });
   });
@@ -94,8 +105,8 @@ describe('parseFile()', () => {
     const got  = ConformanceUtil.parseFile('array/array-1.txt', text);
 
     expect(got.accesses).toStrictEqual([
-      { line: 3, expr: 'value[5]',  expected: null, expectedError: 'In step `[5]`: Index 5 out of range (length 1).' },
-      { line: 4, expr: 'value.tag', expected: null, expectedError: null }
+      { line: 3, expr: 'value[5]',  expected: null, expectedFvj1: null, expectedError: 'In step `[5]`: Index 5 out of range (length 1).' },
+      { line: 4, expr: 'value.tag', expected: null, expectedFvj1: null, expectedError: null }
     ]);
   });
 
@@ -117,7 +128,9 @@ describe('parseFile()', () => {
   test('splits an access line at the first ` == `', () => {
     const got = ConformanceUtil.parseFile('string/string-1.txt', '"a == b"\n\nvalue == "a == b"\n');
 
-    expect(got.accesses).toStrictEqual([{ line: 3, expr: 'value', expected: '"a == b"', expectedError: null }]);
+    expect(got.accesses).toStrictEqual([
+      { line: 3, expr: 'value', expected: '"a == b"', expectedFvj1: null, expectedError: null }
+    ]);
   });
 
   test.each`

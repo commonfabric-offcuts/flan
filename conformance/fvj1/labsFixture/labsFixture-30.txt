@@ -1,0 +1,7 @@
+<-- fvj1
+fvj1:{"b":1,"a":2}
+
+value.type == "record"
+value.size == 2
+value["a"] == fvj1:2
+value["b"] == fvj1:1

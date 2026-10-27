@@ -1,0 +1,8 @@
+<-- fvj1
+fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a tag"}}
+
+value.type == "instance"
+value.tag == "Problematic@1"
+value.payload["tag"] == fvj1:"not a tag"
+value.payload["state"] == fvj1:{"/Undefined@1":null}
+value.payload["error"] == fvj1:"e"

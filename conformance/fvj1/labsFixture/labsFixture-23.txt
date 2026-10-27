@@ -1,0 +1,4 @@
+<-- fvj1
+fvj1:"é"
+
+value == fvj1:"é"

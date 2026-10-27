@@ -1,0 +1,5 @@
+<-- fvj1
+fvj1:{}
+
+value.type == "record"
+value.size == 0

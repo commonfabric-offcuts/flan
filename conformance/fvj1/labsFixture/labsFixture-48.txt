@@ -1,0 +1,8 @@
+<-- fvj1
+fvj1:{"/quote":{"/Link@1":{"id":"x"}}}
+
+value.type == "record"
+value.size == 1
+value["/Link@1"].type == "record"
+value["/Link@1"].size == 1
+value["/Link@1"]["id"] == fvj1:"x"

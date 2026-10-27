@@ -1,0 +1,12 @@
+<-- fvj1
+fvj1:{"/Link@1":{"kind":"example","targets":[1,2]}}
+
+value.type == "instance"
+value.tag == "Link@1"
+value.payload.type == "record"
+value.payload.size == 2
+value.payload["kind"] == fvj1:"example"
+value.payload["targets"].type == "array"
+value.payload["targets"].length == 2
+value.payload["targets"][0] == fvj1:1
+value.payload["targets"][1] == fvj1:2

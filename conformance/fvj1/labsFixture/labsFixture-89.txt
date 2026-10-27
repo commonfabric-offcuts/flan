@@ -1,0 +1,4 @@
+<-- fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"general","errorMessage":"boom","reason":"error"}}
+
+value == fvj1:{"/Unavailable@1":{"errorKind":"general","errorMessage":"boom","reason":"error"}}

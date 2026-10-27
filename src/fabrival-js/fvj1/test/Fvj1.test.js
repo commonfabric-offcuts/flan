@@ -162,6 +162,65 @@ describe('Fvj1Parser.parseStream()', () => {
   });
 });
 
+describe('canonical text pins', () => {
+  // The texts here are pinned value by value, apart from the conformance
+  // fixtures, so that a fragment check in the conformance suite (which
+  // compares the writer's output with a fixture text) rests on a writer
+  // validated independently.
+  test.each`
+    literal                                                | text
+    ${'false'}                                             | ${'fvj1:false'}
+    ${'""'}                                                | ${'fvj1:""'}
+    ${'[]'}                                                | ${'fvj1:[]'}
+    ${'{}'}                                                | ${'fvj1:{}'}
+    ${'(:0x:)'}                                            | ${'fvj1:{"/Bytes@1":""}'}
+    ${'+infinity'}                                         | ${'fvj1:{"/SpecialNumber@1":"+Infinity"}'}
+    ${'0.'}                                                | ${'fvj1:0'}
+    ${'100.'}                                              | ${'fvj1:100'}
+    ${'0.000001'}                                          | ${'fvj1:0.000001'}
+    ${'1e-7'}                                              | ${'fvj1:1e-7'}
+    ${'1.5e-7'}                                            | ${'fvj1:1.5e-7'}
+    ${'1e20'}                                              | ${'fvj1:100000000000000000000'}
+    ${'1.25e21'}                                           | ${'fvj1:1.25e+21'}
+    ${'5e-324'}                                            | ${'fvj1:5e-324'}
+    ${'0.30000000000000004'}                               | ${'fvj1:0.30000000000000004'}
+    ${'-1.'}                                               | ${'fvj1:-1'}
+    ${'1'}                                                 | ${'fvj1:{"/BigInt@1":"AQ"}'}
+    ${'-1'}                                                | ${'fvj1:{"/BigInt@1":"_w"}'}
+    ${'-128'}                                              | ${'fvj1:{"/BigInt@1":"gA"}'}
+    ${'"\\u{8}\\u{c}\\u{1b}"'}                             | ${'fvj1:"\\b\\f\\u001b"'}
+    ${'"\\u{7f}\\u{2028}\\u{2029}/"'}                      | ${'fvj1:"\u{7f}\u{2028}\u{2029}/"'}
+    ${'"\u{1f389}\u{dabc}"'}                             | ${'fvj1:"\u{1f389}\\udabc"'}
+    ${'@""'}                                               | ${'fvj1:{"/Symbol@1":""}'}
+    ${'(# "a b": AQ #)'}                                   | ${'fvj1:{"/Hash@1":{"hash":"AQ","tag":"a b"}}'}
+    ${'(= epochNsec: 1700 =)'}                             | ${'fvj1:{"/EpochNsec@1":"BqQ"}'}
+    ${'(= epochNsec: -1 =)'}                               | ${'fvj1:{"/EpochNsec@1":"_w"}'}
+    ${'(= durationNsec: 0 =)'}                             | ${'fvj1:{"/DurationNsec@1":"AA"}'}
+    ${'(= durationDay: 255 =)'}                            | ${'fvj1:{"/DurationDay@1":"AP8"}'}
+    ${'(= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Ag","publicKey":"AQ"}}'}
+    ${'(= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)'} | ${'fvj1:{"/RegExp@1":{"flags":"i","flavor":"es2025","source":"a+b"}}'}
+    ${'(= unavailable: { reason: "pending" } =)'}          | ${'fvj1:{"/Unavailable@1":{"reason":"pending"}}'}
+    ${'(= unavailable: { reason: "error", errorKind: "network" } =)'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}'}
+    ${'(= unavailable: { reason: "error", errorKind: "decode", errorMessage: "m" } =)'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"m","reason":"error"}}'}
+    ${'[void]'}                                            | ${'fvj1:[{"/hole":1}]'}
+    ${'[1., void * 3]'}                                    | ${'fvj1:[1,{"/hole":3}]'}
+    ${'[void, 1., void, void, 2.]'}                        | ${'fvj1:[{"/hole":1},1,{"/hole":2},2]'}
+    ${'{ "/": 1. }'}                                       | ${'fvj1:{"/quote":{"/":1}}'}
+    ${'{ "/a": { "/b": 1. } }'}                            | ${'fvj1:{"/quote":{"/a":{"/b":1}}}'}
+    ${'{ "/a": { "/b": 1 } }'}                             | ${'fvj1:{"/object":{"/a":{"/object":{"/b":{"/BigInt@1":"AQ"}}}}}'}
+    ${'{ "/a": [void] }'}                                  | ${'fvj1:{"/object":{"/a":[{"/hole":1}]}}'}
+    ${'{ "/a": undefined }'}                               | ${'fvj1:{"/object":{"/a":{"/Undefined@1":null}}}'}
+    ${'{ "/a": nan }'}                                     | ${'fvj1:{"/object":{"/a":{"/SpecialNumber@1":"NaN"}}}'}
+    ${'{ "/a": { "/b": 1. }, c: undefined }'}              | ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}},"c":{"/Undefined@1":null}}}'}
+    ${'{ b: 1., "10": 2., "2": 3., a: 4. }'}               | ${'fvj1:{"10":2,"2":3,"a":4,"b":1}'}
+    ${'{ "\u{e9}": 1., "e\u{301}": 2., "\u{1f600}": 3., "\u{ffff}": 4. }'} | ${'fvj1:{"e\u{301}":2,"\u{e9}":1,"\u{ffff}":4,"\u{1f600}":3}'}
+    ${'(: Future@2: { x: (: 0x 01 :) } :)'}                | ${'fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}'}
+    ${'(: Abc123@1234: null :)'}                           | ${'fvj1:{"/Abc123@1234":null}'}
+  `('writes $literal as $text', ({ literal, text }) => {
+    expect(Fvj1Stringifier.stringify(ValueParser.parseOne(literal))).toBe(text);
+  });
+});
+
 describe('round trips', () => {
   test('every type survives writing and reading back', () => {
     const literals = [

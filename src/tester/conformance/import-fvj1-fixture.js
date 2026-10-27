@@ -4,31 +4,39 @@
 //     node import-fvj1-fixture.js --fvi=<path> <fixture.json> <out-dir>
 //
 // The fixture (`fvj1-conformance.json` in `labs`, a copy of which is kept at
-// `conformance/fvj1/labs-fixture.json`) records, per case, a value as a
-// descriptor (per `value-descriptors.md` beside it) and the exact text it
-// encodes to, and a text and the value it decodes to or the fact that it is
-// refused. This tool writes:
+// `conformance/fvj1/labs-fixture.json`) records, per case, a `text` and
+// either the `probes` that describe what decoding it yields or the fact that
+// it is `refused`; see `value-probes.md` and `fvj1-conformance.md` beside the
+// fixture in `labs`. This tool writes, into `<out-dir>` (whose name is the
+// area):
 //
-// * `<area>-conversions.txt` (the area being the output directory's name):
-//   for each `encode` outcome with a text, a conversion from the value (in the
-//   value syntax) to `fvj1`; for each `decode` outcome with a value, a
-//   conversion `<-- fvj1` from the text to `compact`.
-// * `<area>-rejects.txt`: for each refused `decode`, a reject `<-- fvj1` of
-//   the text. The expected error line is left for the usual regeneration from
-//   the reference implementation.
+// * `<area>-<N>.txt`, one access file per `probes` entry, numbered in
+//   fixture order among those entries: the entry's `text` as the value, read
+//   as FVJ1, followed by one or more access lines per probe. A fragment at a
+//   path becomes `value<path> == <fragment>`, which the tooling checks by
+//   encoding the accessed node canonically and comparing the text (method 2
+//   of `value-probes.md`); a special form becomes type, length, size, tag, and
+//   hole checks, as the translation table in `conformance/README.md` lays
+//   out.
+// * `<area>-conversions.txt`: for each `probes` entry, the re-encode step: a
+//   conversion from the text, read as FVJ1, to `fvj1`, expecting `canonical`
+//   where the entry has it and `text` otherwise.
+// * `<area>-rejects.txt`: for each `refused` entry, a reject of the text read
+//   as FVJ1, with the expected error line taken from the given `fvi`.
 //
 // Where the fixture notes a divergence of the `labs` implementation from the
-// format, the format's outcome is what gets written. A case which has no
-// value in this language (a cycle, an unregistered symbol) is skipped and
-// listed on stderr, as is a refused decode whose top-level tag names one of
-// the `labs` instance types this project treats as an unknown tag (so the
-// text is not refused here), and a refusal that depends on validating a
-// regular expression pattern, which this project's `regExp` type does not do.
-//
-// Descriptors are rendered as value-syntax text and then canonicalized by
-// running the given `fvi` (`--read=one-value --write-format=compact`), so that
-// decode cases compare against exactly the compact form; `fvi` is used only
-// for that normalization, never to decode FVJ1.
+// format, the entry's own fields are the format's outcome and are what gets
+// written; the `divergence` block is ignored, as is `problematicAt` (this
+// project's decoder is strict). An entry with `patches` describes a value this
+// language does not have (a symbol with no registry key) and is skipped. A
+// `refused` entry that this project does not refuse is skipped only if it is
+// one of the known cases (a top-level `labs` instance tag, which is an unknown
+// tag here, or a refusal that depends on validating a regular expression
+// pattern); any other such entry is reported as a finding and fails the run.
+// Within an `Error@1` instance, the `name` probe is skipped where the wire
+// holds `null` for the name (the fixture states the error's name even then,
+// which this project does not synthesize for an unknown tag). Every skip is
+// listed on stderr.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -41,6 +49,15 @@ const LABS_INSTANCE_TAGS = new Set(
   ['Link@1', 'Map@1', 'Set@1', 'Error@1', 'Problematic@1']);
 
 /**
+ * @type {ReadonlyArray<string>} The named fields of an `Error@1` instance,
+ * which the fixture probes by name; everything else under it is an extra.
+ */
+const ERROR_FIELDS = Object.freeze(['type', 'name', 'message', 'stack', 'cause']);
+
+/** Thrown to skip a case. */
+class Skip extends Error {}
+
+/**
  * Renders a JS string as a value-syntax string literal.
  *
  * @param {string} string The string.
@@ -49,17 +66,22 @@ const LABS_INSTANCE_TAGS = new Set(
 function stringLiteral(string) {
   const parts = ['"'];
 
-  for (let i = 0; i < string.length; i++) {
-    const c    = string[i];
-    const unit = string.charCodeAt(i);
+  for (const c of string) {
+    const cp = c.codePointAt(0);
 
     if (c === '"') {
       parts.push('\\"');
     } else if (c === '\\') {
       parts.push('\\\\');
-    } else if ((unit < 0x20) || (unit === 0x7f)
-        || ((unit >= 0xd800) && (unit <= 0xdfff))) {
-      parts.push(`\\u{${unit.toString(16)}}`);
+    } else if (c === '\n') {
+      parts.push('\\n');
+    } else if (c === '\r') {
+      parts.push('\\r');
+    } else if (c === '\t') {
+      parts.push('\\t');
+    } else if ((cp < 0x20) || (cp === 0x7f)
+        || ((cp >= 0xd800) && (cp <= 0xdfff))) {
+      parts.push(`\\u{${cp.toString(16)}}`);
     } else {
       parts.push(c);
     }
@@ -70,236 +92,260 @@ function stringLiteral(string) {
 }
 
 /**
- * Renders a descriptor string (a JSON string or a `utf16` descriptor) as a
- * JS string.
+ * Renders a path step from the fixture as a JS string key.
  *
- * @param {*} descriptor The descriptor.
- * @returns {string} The string.
+ * @param {*} step The step: a string, or `{ utf16: [...] }`.
+ * @returns {string} The key.
  */
-function stringOf(descriptor) {
-  if (typeof descriptor === 'string') {
-    return descriptor;
-  } else if (descriptor && Array.isArray(descriptor.utf16)) {
-    return String.fromCharCode(...descriptor.utf16);
+function keyOf(step) {
+  if (typeof step === 'string') {
+    return step;
+  } else if (step && Array.isArray(step.utf16)) {
+    return String.fromCharCode(...step.utf16);
   }
 
-  throw new Error(`Not a string descriptor: ${JSON.stringify(descriptor)}`);
+  throw new Error(`Not a key step: ${JSON.stringify(step)}`);
 }
 
 /**
- * Renders a JS number as a value-syntax float literal.
+ * Looks up the JSON value at a wire path within a decoded JSON body, for the
+ * few places where the converter needs the wire's shape (the key count of an
+ * instance's payload, and whether an `Error@1` name is written).
  *
- * @param {number} value The number.
- * @returns {string} The literal.
+ * @param {*} json The JSON body.
+ * @param {Array<*>} wirePath The steps, as JSON keys or indices.
+ * @returns {*} The value there.
  */
-function floatLiteral(value) {
-  if (Number.isNaN(value)) {
-    return 'nan';
-  } else if (value === Infinity) {
-    return 'infinity';
-  } else if (value === -Infinity) {
-    return '-infinity';
-  } else if (Object.is(value, -0)) {
-    return '-0.';
+function wireAt(json, wirePath) {
+  let current = json;
+
+  for (const step of wirePath) {
+    current = current[step];
   }
 
-  const text = String(value);
-  return /[.e]/.test(text) ? text : `${text}.`;
+  return current;
 }
 
 /**
- * Renders bytes given as hex as a value-syntax bytes literal.
+ * Translates one fixture path into an accessor expression, given the
+ * instance tags met along the way (which decide how the steps under an
+ * instance map onto its payload).
  *
- * @param {string} hex The hex.
- * @returns {string} The literal.
+ * @param {Array<*>} path The fixture path.
+ * @param {Map<string, string>} instanceTags Map from the JSON text of a path
+ *   prefix to the instance tag found there.
+ * @returns {{ expr: string, wirePath: Array<*>, skip: ?string }} The
+ *   expression, the corresponding wire path, and a reason to skip the probe
+ *   (or `null`).
  */
-function bytesLiteral(hex) {
-  return `(: 0x ${hex} :)`;
-}
+function translatePath(path, instanceTags) {
+  let expr       = 'value';
+  const wirePath = [];
+  let   tag      = null; // The tag of the instance the path is inside, if any.
+  let   fieldAt  = -1;   // Index of the step naming the instance's field.
 
-/**
- * Renders a record's entries.
- *
- * @param {Array<Array<*>>} entries Key (string descriptor) and value
- *   descriptor pairs.
- * @returns {string} The literal.
- */
-function recordLiteral(entries) {
-  const parts = entries.map(
-    ([k, v]) => `${stringLiteral(stringOf(k))}: ${valueLiteral(v)}`);
+  for (let i = 0; i < path.length; i++) {
+    const step   = path[i];
+    const prefix = JSON.stringify(path.slice(0, i));
 
-  return `{ ${parts.join(', ')} }`;
-}
-
-/**
- * Renders a descriptor as value-syntax text.
- *
- * @param {*} d The descriptor.
- * @returns {string} The text.
- */
-function valueLiteral(d) {
-  if (d === null) {
-    return 'null';
-  } else if (typeof d === 'boolean') {
-    return String(d);
-  } else if (typeof d === 'number') {
-    return floatLiteral(d);
-  } else if (typeof d === 'string') {
-    return stringLiteral(d);
-  }
-
-  const [kind] = Object.keys(d);
-  const state  = d[kind];
-
-  switch (kind) {
-    case 'utf16': {
-      return stringLiteral(stringOf(d));
+    if (instanceTags.has(prefix)) {
+      tag     = instanceTags.get(prefix);
+      fieldAt = i;
     }
 
-    case 'number': {
-      return floatLiteral(Number(state.replace('+', '')));
-    }
+    if ((tag !== null) && (i === fieldAt)) {
+      const field = keyOf(step);
 
-    case 'undefined': {
-      return 'undefined';
-    }
+      switch (tag) {
+        case 'Link@1': {
+          if (field !== 'payload') {
+            throw new Error(`Unknown Link@1 field: ${field}`);
+          }
+          expr += '.payload';
+          break;
+        }
 
-    case 'bigint': {
-      return state;
-    }
+        case 'Error@1': {
+          if (field === 'extras') {
+            expr += '.payload';
+          } else if (ERROR_FIELDS.includes(field)) {
+            expr += `.payload[${stringLiteral(field)}]`;
+            wirePath.push(field);
+          } else {
+            throw new Error(`Unknown Error@1 field: ${field}`);
+          }
+          break;
+        }
 
-    case 'symbol': {
-      return `@${stringLiteral(stringOf(state))}`;
-    }
+        case 'Problematic@1': {
+          if (!['tag', 'state', 'error'].includes(field)) {
+            throw new Error(`Unknown Problematic@1 field: ${field}`);
+          }
+          expr += `.payload[${stringLiteral(field)}]`;
+          wirePath.push(field);
+          break;
+        }
 
-    case 'array': {
-      const parts = state.map((e) =>
-        (e && (typeof e === 'object') && ('hole' in e))
-          ? `void * ${e.hole}`
-          : valueLiteral(e));
-      return `[${parts.join(', ')}]`;
-    }
-
-    case 'record': {
-      return recordLiteral(state);
-    }
-
-    case 'Bytes': {
-      return bytesLiteral(state);
-    }
-
-    case 'EpochNsec': case 'EpochDay': case 'DurationNsec': case 'DurationDay': {
-      const type = kind[0].toLowerCase() + kind.slice(1);
-      return `(= ${type}: ${state} =)`;
-    }
-
-    case 'Hash': {
-      return `(# ${stringLiteral(stringOf(state.tag))}: ${bytesLiteral(state.hash)} #)`;
-    }
-
-    case 'KeyPair': {
-      return `(= keyPair: { algorithm: ${stringLiteral(stringOf(state.algorithm))}, `
-        + `publicKey: ${bytesLiteral(state.publicKey)}, `
-        + `privateKey: ${bytesLiteral(state.privateKey)} } =)`;
-    }
-
-    case 'RegExp': {
-      return `(= regExp: { source: ${stringLiteral(stringOf(state.source))}, `
-        + `flags: ${stringLiteral(stringOf(state.flags))}, `
-        + `flavor: ${stringLiteral(stringOf(state.flavor))} } =)`;
-    }
-
-    case 'Unavailable': {
-      const parts = [`reason: ${stringLiteral(stringOf(state.reason))}`];
-      if ('errorKind' in state) {
-        parts.push(`errorKind: ${stringLiteral(stringOf(state.errorKind))}`);
+        default: {
+          // An unknown tag: its one field is `state`, the payload itself.
+          if (field !== 'state') {
+            throw new Error(`Unknown field under unknown tag ${tag}: ${field}`);
+          }
+          expr += '.payload';
+          break;
+        }
       }
-      if ('errorMessage' in state) {
-        parts.push(`errorMessage: ${stringLiteral(stringOf(state.errorMessage))}`);
-      }
-      return `(= unavailable: { ${parts.join(', ')} } =)`;
+
+      tag = null;
+      continue;
     }
 
-    case 'Unknown': {
-      return `(: ${instanceTag(state.tag)}: ${valueLiteral(state.state)} :)`;
-    }
-
-    case 'Link': {
-      return `(: Link@1: ${valueLiteral(state)} :)`;
-    }
-
-    case 'Map': {
-      const entries = state.map(([k, v]) => `[${valueLiteral(k)}, ${valueLiteral(v)}]`);
-      return `(: Map@1: [${entries.join(', ')}] :)`;
-    }
-
-    case 'Set': {
-      return `(: Set@1: [${state.map(valueLiteral).join(', ')}] :)`;
-    }
-
-    case 'Problematic': {
-      return `(: Problematic@1: ${recordLiteral([
-        ['error', state.error], ['state', state.state], ['tag', state.tag]
-      ])} :)`;
-    }
-
-    case 'Error': {
-      // The wire writes `null` for a name equal to the type.
-      const sameName = stringOf(state.name) === stringOf(state.type);
-      const name     = sameName ? null : state.name;
-      const entries = [['message', state.message], ['name', name], ['type', state.type]];
-      if ('stack' in state) {
-        entries.push(['stack', state.stack]);
-      }
-      if ('cause' in state) {
-        entries.push(['cause', state.cause]);
-      }
-      for (const extra of state.extras ?? []) {
-        entries.push(extra);
-      }
-      return `(: Error@1: ${recordLiteral(entries)} :)`;
-    }
-
-    case 'cycle': case 'unregisteredSymbol': {
-      throw new Skip(`no value in this language (${kind})`);
+    if (typeof step === 'number') {
+      expr += `[${step}]`;
+      wirePath.push(step);
+    } else {
+      const key = keyOf(step);
+      expr += `[${stringLiteral(key)}]`;
+      wirePath.push(key);
     }
   }
 
-  throw new Error(`Unknown descriptor kind: ${kind}`);
+  return { expr, wirePath, skip: null };
 }
 
 /**
- * Renders a tag for an instance in the value syntax: unquoted if it fits.
+ * Translates a `probes` entry into access lines.
  *
- * @param {string} tag The tag.
- * @returns {string} The tag text.
+ * @param {object} entry The fixture entry.
+ * @param {Array<string>} notes Where to append per-probe notes.
+ * @returns {Array<string>} The access lines.
  */
-function instanceTag(tag) {
-  return /^[A-Za-z][A-Za-z0-9]*(@(0|[1-9][0-9]*))?$/.test(tag)
-    ? tag
-    : stringLiteral(tag);
-}
+function accessLinesOf(entry, notes) {
+  const json         = JSON.parse(entry.text.slice('fvj1:'.length));
+  const lines        = [];
+  const instanceTags = new Map(); // Path prefix (JSON) -> tag.
+  const holeTotals   = new Map(); // Array expression -> total holes.
+  const arrayLengths = new Map(); // Array expression -> length.
 
-/** Thrown to skip a case. */
-class Skip extends Error {}
-
-/**
- * Canonicalizes value-syntax text to compact form via `fvi`.
- *
- * @param {string} fvi Path to `fvi`.
- * @param {string} text The text.
- * @returns {string} The compact form.
- */
-function canonical(fvi, text) {
-  const result = spawnSync(
-    fvi, ['--read=one-value', '--write-format=compact'],
-    { input: `${text}\n`, encoding: 'utf-8' });
-
-  if (result.status !== 0) {
-    throw new Error(`fvi rejected a rendered value:\n${text}\n${result.stderr}`);
+  for (const [path, expected] of entry.probes) {
+    if ((typeof expected === 'object') && expected
+        && (('instance' in expected) || ('unknown' in expected))) {
+      const tag = expected.instance ?? expected.unknown;
+      instanceTags.set(JSON.stringify(path), tag);
+    }
   }
 
-  return result.stdout.replace(/\n$/, '');
+  for (const [path, expected] of entry.probes) {
+    const { expr } = translatePath(path, instanceTags);
+
+    if (typeof expected === 'string') {
+      const last      = path[path.length - 1];
+      const parentKey = JSON.stringify(path.slice(0, -1));
+      const inError   = (path.length >= 1)
+        && (instanceTags.get(parentKey) === 'Error@1');
+
+      if (inError && (typeof last !== 'number') && (keyOf(last) === 'name')) {
+        const payloadPath = tagPrefixWire(parentKey, instanceTags);
+        const wireName    = wireAt(json, [...payloadPath, 'name']);
+
+        if (wireName === null) {
+          notes.push(`${entry.name}: skipped the Error@1 \`name\` probe (wire holds null).`);
+          continue;
+        }
+      }
+
+      lines.push(`${expr} == ${expected}`);
+      continue;
+    }
+
+    const [kind] = Object.keys(expected);
+    const n      = expected[kind];
+
+    switch (kind) {
+      case 'array': {
+        lines.push(`${expr}.type == "array"`);
+        lines.push(`${expr}.length == ${n}`);
+        arrayLengths.set(expr, n);
+        break;
+      }
+
+      case 'record': {
+        const last     = path[path.length - 1];
+        const field    = ((path.length === 0) || (typeof last === 'number'))
+          ? null
+          : keyOf(last);
+        const tagOwner = (path.length === 0)
+          ? null
+          : instanceTags.get(JSON.stringify(path.slice(0, -1))) ?? null;
+        lines.push(`${expr}.type == "record"`);
+
+        if ((tagOwner === 'Error@1') && (field === 'extras')) {
+          // The payload record holds the named fields as written on the wire
+          // plus the extras; count its keys from the wire.
+          const payloadPath = tagPrefixWire(
+            JSON.stringify(path.slice(0, -1)), instanceTags);
+          const payload     = wireAt(json, payloadPath);
+          lines.push(`${expr}.size == ${Object.keys(payload).length}`);
+        } else {
+          lines.push(`${expr}.size == ${n}`);
+        }
+        break;
+      }
+
+      case 'holes': {
+        const index     = path[path.length - 1];
+        const arrayExpr = expr.slice(0, expr.lastIndexOf('['));
+        const last      = index + n - 1;
+
+        // The run's ends are probed as holes; its extent is fixed by the
+        // array's `.length` and `.size` checks (a run may be a million long).
+        lines.push(`error ${arrayExpr}[${index}]`);
+        if (last !== index) {
+          lines.push(`error ${arrayExpr}[${last}]`);
+        }
+
+        holeTotals.set(arrayExpr, (holeTotals.get(arrayExpr) ?? 0) + n);
+        break;
+      }
+
+      case 'instance':
+      case 'unknown': {
+        lines.push(`${expr}.type == "instance"`);
+        lines.push(`${expr}.tag == ${stringLiteral(n)}`);
+        break;
+      }
+
+      default: {
+        throw new Error(`Unknown special form: ${kind}`);
+      }
+    }
+  }
+
+  for (const [arrayExpr, holes] of holeTotals) {
+    const length = arrayLengths.get(arrayExpr);
+
+    if (length !== undefined) {
+      lines.push(`${arrayExpr}.size == ${length - holes}`);
+    }
+  }
+
+  return lines;
+}
+
+/**
+ * Gets the wire path of the payload of the instance at the given probe path
+ * prefix: the steps to the tagged object, then its one tag key.
+ *
+ * @param {string} prefixJson The probe path prefix, as JSON.
+ * @param {Map<string, string>} instanceTags The instance tags by prefix.
+ * @returns {Array<*>} The wire path to the payload.
+ */
+function tagPrefixWire(prefixJson, instanceTags) {
+  const prefix = JSON.parse(prefixJson);
+  const tag    = instanceTags.get(prefixJson);
+  const inner  = translatePath(prefix, instanceTags).wirePath;
+
+  return [...inner, `/${tag}`];
 }
 
 /**
@@ -311,6 +357,32 @@ function canonical(fvi, text) {
 function topLevelTag(text) {
   const match = /^fvj1:\s*\{\s*"\/([^"]+)"/.exec(text);
   return match ? match[1] : null;
+}
+
+/**
+ * Runs `fvi` on a text which must be refused, and returns the error text as a
+ * reject case states it (what follows `fvi: stdin:` on stderr).
+ *
+ * @param {string} fvi Path to `fvi`.
+ * @param {string} text The FVJ1 text.
+ * @returns {?string} The error text, or `null` if `fvi` accepted the text.
+ */
+function refusalOf(fvi, text) {
+  const result = spawnSync(
+    fvi, ['--read=one-value', '--read-format=fvj1', '--write-format=compact'],
+    { input: text, encoding: 'utf-8' });
+
+  if (result.status === 0) {
+    return null;
+  }
+
+  const line = result.stderr.split('\n').find((l) => l.startsWith('fvi: stdin:'));
+
+  if (!line) {
+    throw new Error(`fvi failed without a syntax error line:\n${result.stderr}`);
+  }
+
+  return line.slice('fvi: stdin:'.length);
 }
 
 function main() {
@@ -333,34 +405,42 @@ function main() {
   }
 
   const fixture     = JSON.parse(readFileSync(fixturePath, 'utf-8'));
+  const area        = basename(outDir);
   const conversions = [];
   const rejects     = [];
   const skipped     = [];
+  const notes       = [];
+  const findings    = [];
+  const accessFiles = [];
 
   for (const c of fixture.cases) {
     try {
-      if (c.encode && ('text' in c.encode)) {
-        conversions.push(
-          `${valueLiteral(c.encode.value)}\n--> fvj1\n${c.encode.text}`);
-      } else if (c.encode && ('refused' in c.encode)) {
-        // Rendering the value says whether this language has it at all; a
-        // refusal of a value it does have is not something a case can state.
-        valueLiteral(c.encode.value);
-        throw new Skip('an encode refusal, which a case cannot state');
+      if ('patches' in c) {
+        throw new Skip('a patched value, which this language does not have');
       }
 
-      if (c.decode && ('value' in c.decode)) {
-        const expected = canonical(fvi, valueLiteral(c.decode.value));
-        conversions.push(
-          `<-- fvj1\n${c.decode.text}\n--> compact\n${expected}`);
-      } else if (c.decode && ('refused' in c.decode)) {
-        const tag = topLevelTag(c.decode.text);
-        if (tag && LABS_INSTANCE_TAGS.has(tag)) {
-          throw new Skip(`refused in labs for \`${tag}\`, an unknown tag here`);
-        } else if (/regular expression that does not construct/.test(c.name)) {
-          throw new Skip('pattern validation, which regExp does not do');
+      if ('probes' in c) {
+        const lines = accessLinesOf(c, notes);
+
+        accessFiles.push(`<-- fvj1\n${c.text}\n\n${lines.join('\n')}\n`);
+        conversions.push(`<-- fvj1\n${c.text}\n--> fvj1\n${c.canonical ?? c.text}`);
+      } else if ('refused' in c) {
+        const error = refusalOf(fvi, c.text);
+
+        if (error === null) {
+          const tag = topLevelTag(c.text);
+          if (tag && LABS_INSTANCE_TAGS.has(tag)) {
+            throw new Skip(`refused in labs for \`${tag}\`, an unknown tag here`);
+          } else if (/regular expression that does not construct/.test(c.name)) {
+            throw new Skip('pattern validation, which regExp does not do');
+          }
+          findings.push(`${c.name}: the fixture refuses this text but fvi accepts it: ${c.text}`);
+          continue;
         }
-        rejects.push(`<-- fvj1\n${c.decode.text}`);
+
+        rejects.push(`<-- fvj1\n${c.text}\n--> error: ${error}`);
+      } else {
+        throw new Error(`Entry with neither probes nor refused: ${c.name}`);
       }
     } catch (e) {
       if (e instanceof Skip) {
@@ -371,19 +451,26 @@ function main() {
     }
   }
 
-  const area = basename(outDir);
-
   mkdirSync(outDir, { recursive: true });
+  accessFiles.forEach((text, i) => {
+    writeFileSync(join(outDir, `${area}-${i + 1}.txt`), text);
+  });
   writeFileSync(
     join(outDir, `${area}-conversions.txt`), `${conversions.join('\n\n')}\n`);
   writeFileSync(join(outDir, `${area}-rejects.txt`), `${rejects.join('\n\n')}\n`);
 
-  console.log(`Wrote ${conversions.length} conversions and ${rejects.length} rejects.`);
+  console.log(`Wrote ${accessFiles.length} access files, ${conversions.length} conversions, and ${rejects.length} rejects.`);
   for (const s of skipped) {
     console.error(`skipped: ${s}`);
   }
+  for (const n of notes) {
+    console.error(`note: ${n}`);
+  }
+  for (const f of findings) {
+    console.error(`FINDING: ${f}`);
+  }
 
-  return 0;
+  return (findings.length === 0) ? 0 : 1;
 }
 
 exit(main());

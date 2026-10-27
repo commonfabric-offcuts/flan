@@ -11,11 +11,14 @@
  *   case is `{ line, text }`, `text` being a value in simple indented form.
  * * Access file: `{ path, area, kind: 'access', value, readFormat,
  *   accesses }`, where `value` is `{ line, text }` and each access is
- *   `{ line, expr, expected, expectedError }`. `expr` always starts with
- *   `value`. For a `==` line, `expected` is the result text and
- *   `expectedError` is `null`. For an `error` line, `expected` is `null` and
- *   `expectedError` is the exact error message the line states after ` --> `,
- *   or `null` if it states none.
+ *   `{ line, expr, expected, expectedFvj1, expectedError }`. `expr` always
+ *   starts with `value`. Exactly one of the three expectations is non-null.
+ *   For a `==` line whose result side begins with `fvj1:`, `expectedFvj1` is
+ *   that text: the FVJ1 encoding of the accessed node, written on its own,
+ *   must equal it exactly. For any other `==` line, `expected` is the result
+ *   text, a value. For an `error` line, `expectedError` is the exact error
+ *   message the line states after ` --> `, or, if it states none, all three
+ *   are `null`.
  * * Reject file: `{ path, area, kind: 'reject', cases }`, each case being
  *   `{ line, text, readFormat, expectedError }`: a text which must fail to
  *   parse, and the exact error message (`<line>:<column>: <message>`) given
@@ -40,15 +43,17 @@ export class ConformanceUtil {
 
   /**
    * @type {RegExp} Matcher for an `error` access line, with an optional
-   * ` --> <message>` suffix.
+   * ` --> <message>` suffix. Dot-all, since a line is split off by `\n`
+   * alone and may hold other line-terminator characters (such as `U+2028`
+   * inside an FVJ1 text).
    */
-  static #ERROR_LINE_REGEX = /^error (value.*?)(?: --> (.+))?$/;
+  static #ERROR_LINE_REGEX = /^error (value.*?)(?: --> (.+))?$/s;
 
   /** @type {RegExp} Matcher for the expected-error line of a reject case. */
-  static #REJECT_ERROR_LINE_REGEX = /^--> error: (.+)$/;
+  static #REJECT_ERROR_LINE_REGEX = /^--> error: (.+)$/s;
 
   /** @type {RegExp} Matcher for an `==` access line. */
-  static #EQUALS_LINE_REGEX = /^(value.*?) == (.+)$/;
+  static #EQUALS_LINE_REGEX = /^(value.*?) == (.+)$/s;
 
   /**
    * @type {RegExp} Matcher for case file paths, with the area and the kind.
@@ -158,13 +163,16 @@ export class ConformanceUtil {
           line,
           expr:          errorMatch[1],
           expected:      null,
+          expectedFvj1:  null,
           expectedError: errorMatch[2] ?? null
         });
       } else if (equalsMatch) {
+        const isFvj1 = equalsMatch[2].startsWith('fvj1:');
         accesses.push({
           line,
           expr:          equalsMatch[1],
-          expected:      equalsMatch[2],
+          expected:      isFvj1 ? null : equalsMatch[2],
+          expectedFvj1:  isFvj1 ? equalsMatch[2] : null,
           expectedError: null
         });
       } else {

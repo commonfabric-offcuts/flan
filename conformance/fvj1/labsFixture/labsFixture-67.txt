@@ -1,0 +1,8 @@
+<-- fvj1
+fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
+
+value.type == "instance"
+value.tag == "Future@2"
+value.payload.type == "record"
+value.payload.size == 1
+value.payload["x"] == fvj1:{"/Bytes@1":"AQ"}

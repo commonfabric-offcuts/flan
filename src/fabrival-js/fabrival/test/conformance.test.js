@@ -88,13 +88,18 @@ describe('conformance suite', () => {
               .not.toThrow();
           });
           const rows = file.accesses.map(
-            (a) => [a.line, a.expr, a.expected, a.expectedError]);
-          test.each(rows)('line %s: %s', (line_unused, expr, expected, expectedError) => {
+            (a) => [
+              a.line, a.expr, a.expected, a.expectedFvj1, a.expectedError
+            ]);
+          test.each(rows)('line %s: %s', (
+              line_unused, expr, expected, expectedFvj1, expectedError) => {
             const value      = parseIn(file.readFormat, file.value.text);
             const expression = Expression.parse(expr);
             const evaluate   = () => expression.evaluate(value);
 
-            if (expected === null) {
+            if (expectedFvj1 !== null) {
+              expect(Fvj1Stringifier.stringify(evaluate())).toBe(expectedFvj1);
+            } else if (expected === null) {
               expect(evaluate).toThrow(FabrivalRuntimeError);
               if (expectedError !== null) {
                 expect(evaluate).toThrow(expectedError);

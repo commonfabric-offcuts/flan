@@ -1,0 +1,4 @@
+<-- fvj1
+fvj1:{"/SpecialNumber@1":"NaN"}
+
+value == fvj1:{"/SpecialNumber@1":"NaN"}

@@ -1,0 +1,10 @@
+<-- fvj1
+fvj1:[1,{"/hole":1},{"/Undefined@1":null},3]
+
+value.type == "array"
+value.length == 4
+value[0] == fvj1:1
+error value[1]
+value[2] == fvj1:{"/Undefined@1":null}
+value[3] == fvj1:3
+value.size == 3

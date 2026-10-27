@@ -1,0 +1,6 @@
+<-- fvj1
+fvj1:{"constructor":1}
+
+value.type == "record"
+value.size == 1
+value["constructor"] == fvj1:1

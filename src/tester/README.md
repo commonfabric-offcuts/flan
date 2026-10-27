@@ -27,8 +27,12 @@ there, and `scripts/dev-test` drives it.
     command line against the cases and reports. `scripts/dev-conformance`
     wraps it.
   * `import-fvj1-fixture.js`: converts the `labs` project's FVJ1 conformance
-    fixture into conversion and reject cases for the `fvj1/labsFixture`
-    area; its header says what it writes and what it skips.
+    fixture into access, conversion, and reject cases for the
+    `fvj1/labsFixture` area; its header and `conformance/README.md` say how
+    the fixture's probes translate and what it skips. A fragment probe is
+    checked by writing the accessed node as FVJ1 and comparing texts, which
+    is why the FVJ1 unit tests pin each type's canonical text apart from
+    the fixture.
 * `build/make-tree-manifest.js`: writes the top-level `package.json` of a built
   package tree, collecting the packages' external dependencies.
   `scripts/dev-build` runs it.

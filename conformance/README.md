@@ -52,6 +52,17 @@ Access expressions are of one of these forms:
 * `value<path> == <result>`, where `value` is literal, `<path>` is one or more
   path components, and `<result>` is the expected result in text form (no
   specific spacing requirement).
+* `value<path> == fvj1:<text>`, the same, except that the expectation is
+  stated as the [FVJ1](../docs/manual/language/fvj1.md) text of the result:
+  the accessed node, written as FVJ1 canonically and on its own, must equal
+  `fvj1:<text>` exactly. (A `<result>` of the first form never begins with
+  `fvj1:`, since no value-syntax text does.) This is the second of the two
+  ways the `labs` fixture allows a fragment to be checked (see
+  `value-probes.md` beside that fixture: encode the node and compare texts),
+  and it rests on the FVJ1 writer being validated apart from these cases,
+  which the FVJ1 unit tests under `src/fabrival-js/fvj1/test/` do by pinning
+  the canonical text of every type. Like the `<-- <format>` line, this form
+  is provisional.
 * `error value<path>`, where `value` and `<path>` are as above, and evaluation
   is expected to report an error rather than produce a value.
 * `error value<path> --> <message>`, the same, additionally stating the exact
@@ -63,7 +74,8 @@ To be considered correct, an implementation must demonstrate:
 * For each `==` access, extracting the indicated component of the value,
   outputting a value which is equal to the corresponding `<result>`. Comparison
   can be performed textually, after converting `<result>` into a consistent
-  output form (e.g. compact single-line form).
+  output form (e.g. compact single-line form). For the `fvj1:` form, writing
+  the component as FVJ1 and comparing with `<result>` exactly.
 * For each `error` access, reporting an error when evaluating it, and, when
   the line states a `<message>`, reporting exactly that message.
 
@@ -71,10 +83,54 @@ To be considered correct, an implementation must demonstrate:
 
 The cases under `fvj1/labsFixture/` are generated from the `labs` project's
 FVJ1 conformance fixture, a copy of which is kept as `fvj1/labs-fixture.json`,
-by `src/tester/conformance/import-fvj1-fixture.js`; see its header comment for
-what it writes and what it skips. Edit the fixture (in `labs`) and regenerate,
-rather than editing the generated files. The project's own FVJ1 cases are
-under `fvj1/core/`.
+by `src/tester/conformance/import-fvj1-fixture.js`. Edit the fixture (in
+`labs`) and regenerate (`node import-fvj1-fixture.js --fvi=<path>
+<fixture.json> <out-dir>`), rather than editing the generated files. The
+project's own FVJ1 cases are under `fvj1/core/`.
+
+The fixture states each entry as a text to decode and either the probes that
+describe the decoded value (each a path and what is found there) or the fact
+that the text is refused; `fvj1-conformance.md` and `value-probes.md` beside
+the fixture in `labs` define that notation. The converter writes:
+
+* One access file per probed entry, `labsFixture-<N>.txt`, numbered in the
+  fixture's order among those entries, with the entry's text as the value and
+  the probes translated to access lines:
+  * A fragment at a path becomes `value<path> == <fragment>`, the `fvj1:`
+    form above.
+  * `{"array": n}` becomes `.type == "array"` and `.length == n`;
+    `{"record": n}` becomes `.type == "record"` and `.size == n`.
+  * `{"holes": k}` at index `i` becomes `error value<array>[j]` for each
+    index `j` from `i` through `i + k - 1`, and the array gets
+    `.size == <length minus its holes>`.
+  * `{"instance": "T"}` and `{"unknown": "T"}` both become
+    `.type == "instance"` and `.tag == "T"`, since an instance of a `labs`
+    type and an unknown tag are the same thing here. The fields the fixture
+    probes under an instance map onto the instance's payload: a `Link@1`'s
+    `payload` is the payload; an unknown tag's `state` is the payload; a
+    `Problematic@1`'s `tag`, `state`, and `error` are the payload's keys; an
+    `Error@1`'s `type`, `message`, `stack`, and `cause` are the payload's
+    keys, its `extras` are the payload's remaining keys (so an `extras`
+    record form becomes a `.size` check of the whole payload, counted from
+    the wire), and its `name` is probed only where the wire writes a name,
+    the fixture stating the error's name even where the wire holds `null`.
+  * A path step that is a number becomes `[n]`; a string, or the fixture's
+    `{"utf16": [...]}` form for a key holding a lone surrogate, becomes
+    `["..."]` as a value-syntax string literal.
+* One conversion per probed entry, from the text read as FVJ1 to `fvj1`,
+  expecting the entry's `canonical` text where it has one and its `text`
+  otherwise: the fixture's re-encode step.
+* One reject per refused entry, with the expected error text taken from the
+  reference implementation at generation time.
+
+Where the fixture notes a divergence of the `labs` implementation from the
+format, the entry's own fields are the format's outcome and are what is
+written. Skipped, and listed by the converter: entries with `patches`, which
+describe a symbol with no registry key, a value this language does not have;
+a refusal that depends on validating a regular expression pattern, which the
+`regExp` type does not do; and a refusal of a text whose top-level tag is a
+`labs` instance type, an unknown tag here. A refusal this project does not
+share and that is not one of those is a finding, and the converter fails.
 
 ## Running
 
