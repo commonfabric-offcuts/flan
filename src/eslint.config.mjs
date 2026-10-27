@@ -282,7 +282,7 @@ const jsdocRules = {
   'jsdoc/no-undefined-types': [
     'warn',
     {
-      definedTypes: ['ReadonlyArray', 'InstanceType', 'Iterator']
+      definedTypes: ['ReadonlyArray', 'ReadonlyMap', 'InstanceType', 'Iterator']
     }
   ],
   'jsdoc/no-multi-asterisks': [

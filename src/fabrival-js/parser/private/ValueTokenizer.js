@@ -139,7 +139,7 @@ export class ValueTokenizer extends BaseTokenizer {
    */
   static PUNCTUATION = Object.freeze([
     '(:', ':)', '(#', '#)', '(=', '=)',
-    '[', ']', '{', '}', ',', ':', '*', '.'
+    '[', ']', '{', '}', '(', ')', ',', ':', '*', '.'
   ]);
 
   /** @type {RegExp} Matcher for a single character that can be in a number. */

@@ -66,9 +66,11 @@ describe('BaseFabricValue', () => {
     }
   });
 
-  test('the base class defines `_model_type` and no other model member', () => {
-    const modelNames = Object.getOwnPropertyNames(BaseFabricValue.prototype).filter((n) => n.startsWith('_model_'));
-    expect(modelNames).toStrictEqual(['_model_type']);
+  test('the base class defines only the model members every value has', () => {
+    const modelNames = Object.getOwnPropertyNames(BaseFabricValue.prototype)
+      .filter((n) => n.startsWith('_model_'))
+      .sort();
+    expect(modelNames).toStrictEqual(['_model_hashUsing', '_model_type']);
   });
 
   test('bracket access checks the key type', () => {
@@ -181,5 +183,25 @@ describe('singletons and constructors', () => {
     expect(parse('"a\u{1f600}"')._model_length.value).toBe(2n);
     expect(parse('"a\u{1f600}"').length).toBe(2);
     expect(parse('"a\u{1f600}"')._model_get(int(1)).value).toBe('\u{1f600}');
+  });
+});
+
+describe('methods', () => {
+  test('are listed with their arities', () => {
+    expect(BaseFabricValue.METHOD_NAMES).toStrictEqual(['hashUsing']);
+    expect(BaseFabricValue.METHOD_ARITIES.get('hashUsing')).toBe(1);
+    expect(BaseFabricValue.HASH_ALGORITHMS).toStrictEqual(['fid1']);
+  });
+
+  test('`_model_hashUsing()` checks its argument, then reports the stub', () => {
+    const value = new FabricInteger(1n);
+
+    expect(() => value._model_hashUsing(new FabricString('fid1')))
+      .toThrow('Hashing is not yet implemented.');
+    expect(() => value._model_hashUsing(new FabricString('md5')))
+      .toThrow('Unknown hash algorithm: `md5`.');
+    expect(() => value._model_hashUsing(FabricNull.INSTANCE))
+      .toThrow(FabrivalRuntimeError);
+    expect(() => value._model_hashUsing('fid1')).toThrow(FabrivalArgumentError);
   });
 });

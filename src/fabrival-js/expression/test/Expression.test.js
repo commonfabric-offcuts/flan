@@ -81,3 +81,59 @@ describe('evaluate()', () => {
     expect(() => evaluate(expr, text)).toThrow(FabrivalRuntimeError);
   });
 });
+
+describe('method steps', () => {
+  test('parse with any value as an argument, and whitespace', () => {
+    expect(Expression.parse('value.hashUsing("fid1")').stepCount).toBe(1);
+    expect(Expression.parse('value . hashUsing ( "fid1" )').stepCount).toBe(1);
+    expect(Expression.parse('value.f()').stepCount).toBe(1);
+    expect(Expression.parse('value.f(1, "a", [1, { b: 2 }], @s)').stepCount)
+      .toBe(1);
+    expect(Expression.parse('value.f((: T: 1 :)).g["x"].h(1)').stepCount)
+      .toBe(4);
+  });
+
+  test.each`
+    text                  | message
+    ${'value.f('}         | ${'1:9: Expected a value.'}
+    ${'value.f(1'}        | ${'1:10: Expected `,` or `)`.'}
+    ${'value.f(1,'}       | ${'1:11: Expected a value.'}
+    ${'value.f(1,)'}      | ${'1:11: Unexpected token `)`; expected a value.'}
+    ${'value.f(,)'}       | ${'1:9: Unexpected token `,`; expected a value.'}
+    ${'value.f(1 2)'}     | ${'1:11: Unexpected token `2`; expected `,` or `)`.'}
+    ${'value.f(1)x'}      | ${'1:11: Unexpected token `x`; expected `[`, `.`, or end of expression.'}
+    ${'value.f(a)'}       | ${'1:9: Unexpected word: `a`.'}
+    ${'value.f([1,)'}     | ${'1:12: Unexpected token `)`; expected a value.'}
+    ${'value.f(1)('}      | ${'1:11: Unexpected token `(`; expected `[`, `.`, or end of expression.'}
+  `('reports $message for $text', ({ text, message }) => {
+    expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
+    expect(() => Expression.parse(text)).toThrow(message);
+  });
+
+  test('the stub reports after checking the argument', () => {
+    expect(() => evaluate('value.hashUsing("fid1")', '[1]'))
+      .toThrow('In step `.hashUsing("fid1")`: Hashing is not yet implemented.');
+    expect(() => evaluate('value.hashUsing("sha256")', '1'))
+      .toThrow('In step `.hashUsing("sha256")`: Unknown hash algorithm: `sha256`.');
+    expect(() => evaluate('value.hashUsing(1)', '"x"'))
+      .toThrow('Argument 1 of `.hashUsing()` must be a value of type `string`; got `integer`.');
+  });
+
+  test('checks names and arity before the value is involved', () => {
+    expect(() => evaluate('value.length()', '[1]'))
+      .toThrow('In step `.length()`: Unknown method `.length()`.');
+    expect(() => evaluate('value.hashUsing', '[1]'))
+      .toThrow('In step `.hashUsing`: Unknown getter `.hashUsing`.');
+    expect(() => evaluate('value.hashUsing()', '[1]'))
+      .toThrow('Method `.hashUsing()` takes 1 argument; got 0.');
+    expect(() => evaluate('value.hashUsing("a", "b", "c")', '[1]'))
+      .toThrow('Method `.hashUsing()` takes 1 argument; got 3.');
+    expect(() => evaluate('value.hashUsing("a")', '[1]'))
+      .toThrow(FabrivalRuntimeError);
+  });
+
+  test('the step text is the whole call as written', () => {
+    expect(() => evaluate('value . hashUsing ( "fid1" )', 'null'))
+      .toThrow('In step `. hashUsing ( "fid1" )`: Hashing is not yet implemented.');
+  });
+});

@@ -11,3 +11,4 @@ error value.string --> In step `.string`: Cannot get `.string` of a value of typ
 error value.bytes --> In step `.bytes`: Cannot get `.bytes` of a value of type `epochNsec`.
 error value[0] --> In step `[0]`: Cannot index a value of type `epochNsec`.
 error value["value"] --> In step `["value"]`: Cannot index a value of type `epochNsec`.
+error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.

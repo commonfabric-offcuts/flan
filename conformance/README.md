@@ -6,10 +6,13 @@ This directory contains a set of conformance test cases.
 ## Layout
 
 The top level groups the areas by the syntax their cases are mostly about:
-`valueLiteral/` holds the areas for the value syntax, and `fvj1/` the areas
-for the FVJ1 encoding (the project's own cases under `fvj1/core/`, and the
-cases generated from the `labs` fixture under `fvj1/labsFixture/`, beside the
-fixture copy `labs-fixture.json`). The grouping is organizational only: every
+`valueLiteral/` holds the areas for the value syntax, `fvj1/` the areas for
+the FVJ1 encoding (the project's own cases under `fvj1/core/`, and the cases
+generated from the `labs` fixture under `fvj1/labsFixture/`, beside the
+fixture copy `labs-fixture.json`), and `expression/` the areas for the
+accessor expression language itself, such as the method form in general
+(`expression/method/`); a type's own area also exercises each accessor and
+method that applies to it. The grouping is organizational only: every
 case says for itself which format its text is in, and the tooling finds case
 files by their area directory and name wherever they sit.
 

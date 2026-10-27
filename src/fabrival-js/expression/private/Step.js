@@ -3,13 +3,14 @@ import { FabrivalArgumentError } from '@this/error';
 
 
 /**
- * One step of an accessor expression: either the bracket form, holding the
- * key or index as a value, or the getter form, holding the accessor name.
- * Every step also carries its source text, for error messages. Make one with
- * {@link Step.bracket} or {@link Step.getter}.
+ * One step of an accessor expression: the bracket form, holding the key or
+ * index as a value; the getter form, holding the accessor name; or the method
+ * form, holding the method name and its argument values. Every step also
+ * carries its source text, for error messages. Make one with
+ * {@link Step.bracket}, {@link Step.getter}, or {@link Step.method}.
  */
 export class Step {
-  /** @type {string} The kind, `bracket` or `getter`. */
+  /** @type {string} The kind, one of {@link Step.KINDS}. */
   #kind;
 
   /** @type {string} The step's source text, whitespace trimmed. */
@@ -18,39 +19,68 @@ export class Step {
   /** @type {?BaseFabricValue} For the bracket form, the key or index. */
   #key;
 
-  /** @type {?string} For the getter form, the accessor name. */
+  /** @type {?string} For the getter and method forms, the name. */
   #name;
+
+  /**
+   * @type {?ReadonlyArray<BaseFabricValue>} For the method form, the
+   * arguments.
+   */
+  #args;
 
   /**
    * Constructs an instance. Use the static factories rather than calling
    * this directly.
    *
-   * @param {string} kind The kind, `bracket` or `getter`.
+   * @param {string} kind The kind, one of {@link Step.KINDS}.
    * @param {string} text The step's source text.
    * @param {?BaseFabricValue} key For the bracket form, the key or index.
-   * @param {?string} name For the getter form, the accessor name.
+   * @param {?string} name For the getter and method forms, the name.
+   * @param {?Array<BaseFabricValue>} args For the method form, the arguments.
    */
-  constructor(kind, text, key, name) {
+  constructor(kind, text, key, name, args) {
+    const isBracket = (kind === 'bracket');
+    const isMethod  = (kind === 'method');
+    const argList   = Array.isArray(args) ? args : [];
+
     if (!Step.KINDS.includes(kind)) {
       throw FabrivalArgumentError.mustBeOneOf('kind', Step.KINDS);
     } else if (typeof text !== 'string') {
       throw FabrivalArgumentError.mustBe('text', 'string');
-    } else if ((kind === 'bracket') !== (key instanceof BaseFabricValue)) {
+    } else if (isBracket !== (key instanceof BaseFabricValue)) {
       throw FabrivalArgumentError.mustBe('key', 'BaseFabricValue for `bracket`');
-    } else if ((kind === 'getter') !== (typeof name === 'string')) {
-      throw FabrivalArgumentError.mustBe('name', 'string for `getter`');
+    } else if (isBracket === (typeof name === 'string')) {
+      throw FabrivalArgumentError.mustBe('name', 'string for `getter` or `method`');
+    } else if (isMethod !== Array.isArray(args)) {
+      throw FabrivalArgumentError.mustBe('args', 'Array<BaseFabricValue> for `method`');
+    } else if (!argList.every((a) => a instanceof BaseFabricValue)) {
+      throw FabrivalArgumentError.mustBe('args', 'Array<BaseFabricValue>');
     }
 
     this.#kind = kind;
     this.#text = text;
     this.#key  = key;
     this.#name = name;
+    this.#args = isMethod ? Object.freeze([...argList]) : null;
     Object.freeze(this);
   }
 
   /**
+   * @returns {ReadonlyArray<BaseFabricValue>} For the method form, the
+   * arguments.
+   * @throws {FabrivalArgumentError} Thrown if this is not a method-form step.
+   */
+  get args() {
+    if (this.#args === null) {
+      throw FabrivalArgumentError.mustBe('step', 'method-form step');
+    }
+
+    return this.#args;
+  }
+
+  /**
    * @returns {BaseFabricValue} For the bracket form, the key or index.
-   * @throws {FabrivalArgumentError} Thrown if this is a getter-form step.
+   * @throws {FabrivalArgumentError} Thrown if this is not a bracket-form step.
    */
   get key() {
     if (this.#key === null) {
@@ -60,18 +90,18 @@ export class Step {
     return this.#key;
   }
 
-  /** @returns {string} The kind, `bracket` or `getter`. */
+  /** @returns {string} The kind, one of {@link Step.KINDS}. */
   get kind() {
     return this.#kind;
   }
 
   /**
-   * @returns {string} For the getter form, the accessor name.
+   * @returns {string} For the getter and method forms, the name.
    * @throws {FabrivalArgumentError} Thrown if this is a bracket-form step.
    */
   get name() {
     if (this.#name === null) {
-      throw FabrivalArgumentError.mustBe('step', 'getter-form step');
+      throw FabrivalArgumentError.mustBe('step', 'getter- or method-form step');
     }
 
     return this.#name;
@@ -87,7 +117,7 @@ export class Step {
   //
 
   /** @type {ReadonlyArray<string>} The kinds. */
-  static KINDS = Object.freeze(['bracket', 'getter']);
+  static KINDS = Object.freeze(['bracket', 'getter', 'method']);
 
   /**
    * Makes a bracket-form step.
@@ -97,7 +127,7 @@ export class Step {
    * @returns {Step} The step.
    */
   static bracket(text, key) {
-    return new Step('bracket', text, key, null);
+    return new Step('bracket', text, key, null, null);
   }
 
   /**
@@ -108,7 +138,19 @@ export class Step {
    * @returns {Step} The step.
    */
   static getter(text, name) {
-    return new Step('getter', text, null, name);
+    return new Step('getter', text, null, name, null);
+  }
+
+  /**
+   * Makes a method-form step.
+   *
+   * @param {string} text The step's source text.
+   * @param {string} name The method name.
+   * @param {Array<BaseFabricValue>} args The arguments.
+   * @returns {Step} The step.
+   */
+  static method(text, name, args) {
+    return new Step('method', text, null, name, args);
   }
 
   static {

@@ -15,9 +15,10 @@ the baseline definition of each accessor name.
 
 ```
 expression ::= base step*
-step       ::= "[" key "]" | "." name
+step       ::= "[" key "]" | "." name | "." name "(" arguments? ")"
 key        ::= string | integer
 name       ::= identifier
+arguments  ::= value ("," value)*
 ```
 
 * The `base` is however the surrounding context names the value being operated
@@ -30,6 +31,13 @@ name       ::= identifier
   itself, such as its length or its type. The set of getter names is fixed by
   the language. In particular, `.name` is never a way to get at a record
   property; records are always accessed with the bracket form.
+* `.name(arguments)` is the **method form**. It applies a named method to the
+  value, with zero or more arguments, each written in the ordinary value
+  syntax (any value, not just a string or integer; the method decides what it
+  accepts). The set of method names is fixed by the language, and is distinct
+  from the set of getter names: `.hashUsing` without parentheses is an unknown
+  getter, and `.length()` is an unknown method. A trailing comma in the
+  argument list is a syntax error.
 * Whitespace is allowed between any two tokens of an expression, so `value [1]`
   and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
   or a number is a single token and cannot contain whitespace.
@@ -62,6 +70,10 @@ false
 * Which accessors a value supports depends only on its type. For example,
   `.length` applies to every array, string, and byte array, and to nothing
   else.
+* A method step applies the method to the current value with its arguments
+  and yields a `FabricValue`, which the next step applies to, like any other
+  step. The methods the language defines, and what each accepts, are listed
+  in the [datatypes overview](./datatypes/README.md#methods).
 
 ## Errors
 
@@ -75,6 +87,8 @@ Accessors are strict. There is no "missing" result, and no silent fallback to
   integers, so `value["1"]` on an array is an error.
 * An attempt to use a `.getter` form on a value which does not support that
   form.
+* A method call whose name is not a method, whose argument count is wrong, or
+  whose arguments are not what the method accepts.
 
 An error in any step is an error for the whole expression; no later step is
 evaluated.

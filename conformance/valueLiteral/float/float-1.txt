@@ -3,3 +3,4 @@
 value.type == "float"
 error value.size --> In step `.size`: Cannot get `.size` of a value of type `float`.
 error value[0] --> In step `[0]`: Cannot index a value of type `float`.
+error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.

@@ -61,7 +61,7 @@ Inside a bytes literal the tokens are the `0x` marker, runs of word characters
 of base64url characters, extended with `+`, `/`, and `=` so that a payload
 written in standard base64 or with padding is reported as such. Whitespace and
 comments between tokens are not tokens. A character which begins no token at all
-(such as `'`, `~`, or a lone `(` or `=`) is an error in itself.
+(such as `'`, `~`, or a lone `=`) is an error in itself.
 
 ### Location
 
@@ -135,6 +135,8 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` `#)` `` -- after a hash payload.
   * `` `=)` `` -- after a primitive form payload.
   * `` `]` `` -- after a bracket-form key in an expression.
+  * `` `,` or `)` `` -- after a method argument in an expression, when
+    neither follows.
   * `` `value` `` -- at the start of an expression which does not begin with
     the word `value`.
   * `` `[`, `.`, or end of expression `` -- after a step in an expression,
@@ -175,8 +177,7 @@ Each of these is located at the start of the offending token.
   of the sequence's first byte, in plain decimal; the location is where that
   sequence begins in the text decoded up to it.
 * `Unexpected character: `<char>`.` -- A character which begins no token at
-  all, such as `'`, `~`, a `(` not followed by `:`, `#`, or `=`, or a `=` not
-  followed by `)`. (A `]` or a `:)` where a value is required is a token, and
+  all, such as `'`, `~`, or a `=` not followed by `)`. (A `]` or a `:)` where a value is required is a token, and
   so an `Unexpected token`.) A character that is not graphic (a control,
   format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
   escape.
@@ -325,9 +326,10 @@ step that fails, and the message names that step:
 In step `<step>`: <message>
 ```
 
-`<step>` is the source text of the failing step (such as `[5]`, `["x"]`, or
-`.length`) with any whitespace around it removed, and `<message>` is one of the
-texts in the catalog below.
+`<step>` is the source text of the failing step (such as `[5]`, `["x"]`,
+`.length`, or `.hashUsing("fid1")`, the whole method call as written) with any
+whitespace around it removed, and `<message>` is one of the texts in the
+catalog below.
 
 ### Runtime error catalog
 
@@ -351,6 +353,19 @@ texts in the catalog below.
 * `Cannot get `.errorKind` of an `unavailable` with reason `<reason>`.` -- The
   value's reason is not `error`, so it carries no kind.
 * `Cannot get `.errorMessage` of an `unavailable` that carries no message.`
+* `Unknown method `.<name>()`.` -- A method-form step whose `<name>` is not
+  one of the language's method names.
+* `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
+  method-form step with the wrong number of arguments. The word is
+  `argument` when `<expected>` is 1 and `arguments` otherwise; both counts
+  are plain decimal.
+* `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
+  `<actual>`.` -- A method argument of the wrong type. `<index>` is the
+  argument's position, counting from 1.
+* `Unknown hash algorithm: `<name>`.` -- The argument of `.hashUsing()` is a
+  string which names no algorithm the language defines.
+* `Hashing is not yet implemented.` -- The placeholder `.hashUsing()` reports
+  once its argument has been checked, until the hashing feature lands.
 
 ### FVJ1 encoding errors
 

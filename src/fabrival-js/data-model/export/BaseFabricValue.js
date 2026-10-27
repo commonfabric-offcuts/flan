@@ -22,8 +22,12 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   bracket form on the indexable types. Every one of these yields a
  *   `FabricValue`. This base class defines only `_model_type`, which every
  *   value supports; each class defines the rest for itself, and the expression
- *   evaluator reports an accessor a value lacks as not supported. That
- *   evaluator is the one reader of these members, which the linter checks.
+ *   evaluator reports an accessor a value lacks as not supported. The
+ *   language's methods are `_model_<name>()` methods likewise; the ones every
+ *   value supports (`_model_hashUsing()`) are defined here, with their names
+ *   and arities in {@link BaseFabricValue.METHOD_NAMES} and
+ *   {@link BaseFabricValue.METHOD_ARITIES}. That evaluator is the one reader
+ *   of these members, which the linter checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
  *   each class's plain-named getters and methods, which are free to return
  *   host-language values (a JS `number` for an array's `length`, a `string`
@@ -91,6 +95,31 @@ export class BaseFabricValue {
   }
 
   /**
+   * The model method `.hashUsing(<algorithm>)`: this value's hash, computed
+   * with the named algorithm. `fid1` is the one algorithm the language
+   * defines. Hashing itself is not yet implemented, so after checking the
+   * argument this throws the placeholder error.
+   *
+   * The result, once implemented, is a `hash` value.
+   *
+   * @param {BaseFabricValue} algorithm The algorithm name, a string value.
+   * @throws {FabrivalRuntimeError} Thrown if the argument is not a string, or
+   *   names no algorithm, or (for now) always.
+   */
+  _model_hashUsing(algorithm) {
+    BaseFabricValue.mustBeValue(algorithm);
+
+    if (algorithm.typeName !== 'string') {
+      throw FabrivalRuntimeError.methodArgumentType(
+        'hashUsing', 1, 'string', algorithm.typeName);
+    } else if (!BaseFabricValue.HASH_ALGORITHMS.includes(algorithm.value)) {
+      throw FabrivalRuntimeError.unknownHashAlgorithm(algorithm.value);
+    }
+
+    throw FabrivalRuntimeError.hashingNotImplemented();
+  }
+
+  /**
    * Converts a bracket-form key to a JS array index, for the indexable types
    * (array, bytes, string), or throws the appropriate runtime error.
    *
@@ -129,6 +158,24 @@ export class BaseFabricValue {
     'algorithm', 'bytes', 'errorKind', 'errorMessage', 'flags', 'flavor', 'length', 'payload', 'privateKey',
     'publicKey', 'reason', 'size', 'source', 'string', 'tag', 'type', 'value'
   ]);
+
+  /**
+   * @type {ReadonlyArray<string>} The names of the hash algorithms the
+   * language defines.
+   */
+  static HASH_ALGORITHMS = Object.freeze(['fid1']);
+
+  /**
+   * @type {ReadonlyMap<string, number>} The arity (argument count) of each
+   * method, by name.
+   */
+  static METHOD_ARITIES = Object.freeze(new Map([['hashUsing', 1]]));
+
+  /**
+   * @type {ReadonlyArray<string>} The names of all the methods, in
+   * alphabetical order. Each corresponds to a `_model_<name>()` method.
+   */
+  static METHOD_NAMES = Object.freeze(['hashUsing']);
 
   /**
    * @type {?string} The type name of this class's instances. `null` here;

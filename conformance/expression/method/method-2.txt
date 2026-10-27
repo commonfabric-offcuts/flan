@@ -1,0 +1,10 @@
+{ a: 1, b: "two" }
+
+value.size == 2
+error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+error value["b"].hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+error value.hashUsing(@fid1) --> In step `.hashUsing(@fid1)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `symbol`.
+error value.hashUsing([1]) --> In step `.hashUsing([1])`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `array`.
+error value.hashUsing(null) --> In step `.hashUsing(null)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `null`.
+error value.hashUsing("") --> In step `.hashUsing("")`: Unknown hash algorithm: ``.
+error value.hashUsing("FID1") --> In step `.hashUsing("FID1")`: Unknown hash algorithm: `FID1`.

@@ -48,6 +48,15 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * The placeholder for hashing, which is not yet implemented.
+   *
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static hashingNotImplemented() {
+    return new FabrivalRuntimeError('Hashing is not yet implemented.');
+  }
+
+  /**
    * A runtime error which occurred while evaluating one step of an
    * expression, wrapped to say which step.
    *
@@ -102,6 +111,36 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A method called with the wrong number of arguments.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} expected How many arguments it takes.
+   * @param {number} actual How many it was given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgumentCount(name, expected, actual) {
+    const noun = (expected === 1) ? 'argument' : 'arguments';
+
+    return new FabrivalRuntimeError(
+      `Method \`.${name}()\` takes ${expected} ${noun}; got ${actual}.`);
+  }
+
+  /**
+   * A method argument of the wrong type.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {number} index The argument's position, 1-based.
+   * @param {string} expectedTypeName The type the argument must have.
+   * @param {string} actualTypeName The type it has.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static methodArgumentType(name, index, expectedTypeName, actualTypeName) {
+    return new FabrivalRuntimeError(
+      `Argument ${index} of \`.${name}()\` must be a value of type`
+      + ` \`${expectedTypeName}\`; got \`${actualTypeName}\`.`);
+  }
+
+  /**
    * A record key which is not present.
    *
    * @param {string} key The key.
@@ -129,6 +168,26 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static recordKeyNotString(keyTypeName) {
     return new FabrivalRuntimeError(`Record keys are strings; got a key of type \`${keyTypeName}\`.`);
+  }
+
+  /**
+   * A hash algorithm name which the language does not define.
+   *
+   * @param {string} name The algorithm name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unknownHashAlgorithm(name) {
+    return new FabrivalRuntimeError(`Unknown hash algorithm: \`${name}\`.`);
+  }
+
+  /**
+   * A method name which is not one of the language's methods at all.
+   *
+   * @param {string} name The method name, without the dot.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unknownMethod(name) {
+    return new FabrivalRuntimeError(`Unknown method \`.${name}()\`.`);
   }
 
   /**

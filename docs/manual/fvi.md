@@ -190,7 +190,8 @@ user would expect.)
 
 The expression syntax is described in the [accessors](./language/accessors.md)
 page of the language manual, and each [datatype](./language/datatypes) page
-lists the accessors that apply to that type.
+lists the accessors that apply to that type. A step may also be a method call
+such as `value.hashUsing("fid1")`, with its arguments written as values.
 
 ```
 $ fvi 'value' <<<'"stuff"'

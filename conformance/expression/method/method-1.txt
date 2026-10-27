@@ -1,0 +1,14 @@
+[1, 2]
+
+value.type == "array"
+error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+error value.hashUsing("sha256") --> In step `.hashUsing("sha256")`: Unknown hash algorithm: `sha256`.
+error value.hashUsing() --> In step `.hashUsing()`: Method `.hashUsing()` takes 1 argument; got 0.
+error value.hashUsing("a", "b") --> In step `.hashUsing("a", "b")`: Method `.hashUsing()` takes 1 argument; got 2.
+error value.hashUsing(1) --> In step `.hashUsing(1)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `integer`.
+error value.hashUsing({ a: 1 }) --> In step `.hashUsing({ a: 1 })`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `record`.
+error value.hashUsing --> In step `.hashUsing`: Unknown getter `.hashUsing`.
+error value.length() --> In step `.length()`: Unknown method `.length()`.
+error value.type() --> In step `.type()`: Unknown method `.type()`.
+error value[0].hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+error value . hashUsing ( "fid1" ) --> In step `. hashUsing ( "fid1" )`: Hashing is not yet implemented.

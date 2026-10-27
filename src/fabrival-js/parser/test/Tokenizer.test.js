@@ -160,8 +160,12 @@ describe('ValueTokenizer', () => {
 
   test('reports a character which begins no token', () => {
     expect(() => tokensOf("'x'")).toThrow("1:1: Unexpected character: `'`.");
-    expect(() => tokensOf('( :')).toThrow('1:1: Unexpected character: `(`.');
+    expect(() => tokensOf('~')).toThrow('1:1: Unexpected character: `~`.');
     expect(() => tokensOf('\u{1f600}')).toThrow('1:1: Unexpected character: `\u{1f600}`.');
+  });
+
+  test('parentheses are tokens', () => {
+    expect(tokensOf('( )').map((t) => t.text)).toStrictEqual(['(', ')', '']);
   });
 
   test('locates tokens by code point across lines', () => {

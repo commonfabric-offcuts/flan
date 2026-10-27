@@ -1,0 +1,5 @@
+(: Donut@2: { filled: false } :)
+
+error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+error value.payload.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+error value.hashUsing((: T: 1 :)) --> In step `.hashUsing((: T: 1 :))`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `instance`.

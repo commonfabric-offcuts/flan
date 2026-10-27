@@ -14,3 +14,4 @@ error value.length --> In step `.length`: Cannot get `.length` of a value of typ
 error value.string --> In step `.string`: Cannot get `.string` of a value of type `instance`.
 error value[0] --> In step `[0]`: Cannot index a value of type `instance`.
 error value["flavor"] --> In step `["flavor"]`: Cannot index a value of type `instance`.
+error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.

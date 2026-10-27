@@ -11,3 +11,4 @@ value[4] == "p"
 error value[5] --> In step `[5]`: Index 5 out of range (length 5).
 error value[-1] --> In step `[-1]`: Index -1 out of range (length 5).
 error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `string`.
+error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.

@@ -214,6 +214,18 @@ parts, exactly as if they had a syntax of their own:
   `unavailable`, each a string. `.errorKind` and `.errorMessage` are errors on
   a value that does not carry them.
 
+### Methods
+
+A method is applied with the [method form](../accessors.md#syntax),
+`.name(arguments)`. The language defines one method, which every type
+supports:
+
+* `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
+  algorithm, yielding a `hash` value whose tag is the algorithm name.
+  `<algorithm>` is a string. The one algorithm defined is `fid1`; any other
+  name is an error. (How `fid1` hashes each type is specified with the
+  hashing feature, and is not part of this page.)
+
 ### Summary by type
 
 | Type           | `[key]` | `.length` | `.size` | Others                |
@@ -238,4 +250,4 @@ parts, exactly as if they had a syntax of their own:
 | `unavailable`  |         |           |         | `.reason`, `.errorKind`, `.errorMessage` |
 | `undefined`    |         |           |         |                       |
 
-Every type additionally supports `.type`.
+Every type additionally supports `.type` and the method `.hashUsing()`.

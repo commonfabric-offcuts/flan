@@ -1,8 +1,9 @@
 import { BaseFabricValue, FabricInteger, FabricString } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
+  FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError,
+  FabrivalSyntaxError
 } from '@this/error';
-import { BaseParser } from '@this/parser';
+import { ValueParser } from '@this/parser';
 import { IdentifierUtil } from '@this/util';
 
 import { Step } from '#p/Step';
@@ -11,7 +12,8 @@ import { Step } from '#p/Step';
 /**
  * A parsed accessor expression, per the manual's accessors page: the base
  * `value` followed by zero or more steps, each `[<key>]` (a string or integer
- * literal) or `.<name>`. Evaluate it against a value with {@link #evaluate}.
+ * literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate it against a value
+ * with {@link #evaluate}.
  */
 export class Expression {
   /** @type {ReadonlyArray<Step>} The steps. */
@@ -40,8 +42,11 @@ export class Expression {
   /**
    * Evaluates this expression against the given value. A getter step reads
    * the like-named `_model_<name>` getter on the current value; a bracket step
-   * calls its `_model_get()`. Either way, the value classes do the checking and
-   * throw the runtime errors; this method just adds which step failed.
+   * calls its `_model_get()`; a method step calls the like-named
+   * `_model_<name>()` method with the step's arguments. Either way, the value
+   * classes do the checking and throw the runtime errors; this method adds
+   * the checks that apply before a value is involved (that the name exists
+   * and the argument count is right) and which step failed.
    *
    * @param {BaseFabricValue} value The value to evaluate against.
    * @returns {BaseFabricValue} The result.
@@ -52,9 +57,7 @@ export class Expression {
 
     for (const step of this.#steps) {
       try {
-        current = (step.kind === 'getter')
-          ? Expression.#applyGetter(current, step.name)
-          : Expression.#applyIndex(current, step.key);
+        current = Expression.#applyStep(current, step);
       } catch (e) {
         if (e instanceof FabrivalRuntimeError) {
           throw FabrivalRuntimeError.inStep(step.text, e);
@@ -85,6 +88,31 @@ export class Expression {
     const parser = new Expression.#Parser(source, path);
 
     return new Expression(parser.parseExpression());
+  }
+
+  /**
+   * Applies one step to a value.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {Step} step The step.
+   * @returns {BaseFabricValue} The result.
+   */
+  static #applyStep(value, step) {
+    switch (step.kind) {
+      case 'bracket': {
+        return Expression.#applyIndex(value, step.key);
+      }
+
+      case 'getter': {
+        return Expression.#applyGetter(value, step.name);
+      }
+
+      case 'method': {
+        return Expression.#applyMethod(value, step.name, step.args);
+      }
+    }
+
+    throw FabrivalArgumentError.mustBeOneOf('step.kind', Step.KINDS);
   }
 
   /**
@@ -125,9 +153,37 @@ export class Expression {
   }
 
   /**
-   * Parser for expression text.
+   * Applies a method step: checks that the name is a method and that the
+   * argument count matches, then calls the value's `_model_<name>()`, which
+   * checks the arguments themselves.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} name The method name.
+   * @param {ReadonlyArray<BaseFabricValue>} args The arguments.
+   * @returns {BaseFabricValue} The result.
    */
-  static #Parser = class Parser extends BaseParser {
+  static #applyMethod(value, name, args) {
+    if (!BaseFabricValue.METHOD_NAMES.includes(name)) {
+      throw FabrivalRuntimeError.unknownMethod(name);
+    }
+
+    const arity = BaseFabricValue.METHOD_ARITIES.get(name);
+
+    if (arity === undefined) {
+      throw FabrivalInternalError.methodWithoutArity(name);
+    } else if (args.length !== arity) {
+      throw FabrivalRuntimeError.methodArgumentCount(name, arity, args.length);
+    }
+
+    return value[`_model_${name}`](...args);
+  }
+
+  /**
+   * Parser for expression text. It is a value parser, so that a method's
+   * arguments can be parsed as ordinary values with the same tokenizer over
+   * the same stream.
+   */
+  static #Parser = class Parser extends ValueParser {
     // @defaultConstructor
 
     /**
@@ -162,9 +218,39 @@ export class Expression {
           } else if (!IdentifierUtil.isIdentifier(name.text)) {
             throw FabrivalSyntaxError.notIdentifier(name.text, name.location);
           }
-          steps.push(Step.getter(mark.textSince().trim(), name.text));
+          if (this._prot_consumePunctuation('(') !== null) {
+            const args = this.#parseArguments();
+            steps.push(Step.method(mark.textSince().trim(), name.text, args));
+          } else {
+            steps.push(Step.getter(mark.textSince().trim(), name.text));
+          }
         } else {
           throw this._prot_mismatch(token, '`[`, `.`, or end of expression');
+        }
+      }
+    }
+
+    /**
+     * Parses a method's argument list, after the `(`, through the `)`.
+     *
+     * @returns {Array<BaseFabricValue>} The argument values.
+     */
+    #parseArguments() {
+      const args = [];
+
+      if (this._prot_consumePunctuation(')') !== null) {
+        return args;
+      }
+
+      for (;;) {
+        args.push(this.parseValue());
+
+        const token = this._prot_next();
+
+        if (token.isPunctuation(')')) {
+          return args;
+        } else if (!token.isPunctuation(',')) {
+          throw this._prot_mismatch(token, '`,` or `)`');
         }
       }
     }

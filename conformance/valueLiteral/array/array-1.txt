@@ -9,3 +9,4 @@ error value[-1] --> In step `[-1]`: Index -1 out of range (length 1).
 error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `array`.
 error value.string --> In step `.string`: Cannot get `.string` of a value of type `array`.
 error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `array`.
+error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.

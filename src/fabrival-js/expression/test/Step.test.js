@@ -35,3 +35,28 @@ describe('Step', () => {
     expect(() => Step.getter(5, 'x')).toThrow(FabrivalArgumentError);
   });
 });
+
+describe('Step.method()', () => {
+  test('holds its name and frozen arguments and refuses a key', () => {
+    const args = [new FabricInteger(1n), new FabricInteger(2n)];
+    const step = Step.method('.f(1, 2)', 'f', args);
+
+    expect(step.kind).toBe('method');
+    expect(step.name).toBe('f');
+    expect(step.args).toHaveLength(2);
+    expect(Object.isFrozen(step.args)).toBe(true);
+    expect(step.args).not.toBe(args);
+    expect(() => step.key).toThrow(FabrivalArgumentError);
+    expect(() => Step.getter('.f', 'f').args).toThrow(FabrivalArgumentError);
+  });
+
+  test('rejects non-value arguments and mismatched parts', () => {
+    const notValues = [1n];
+
+    expect(() => Step.method('.f(1)', 'f', notValues))
+      .toThrow(FabrivalArgumentError);
+    expect(() => Step.method('.f()', 'f', null)).toThrow(FabrivalArgumentError);
+    expect(() => new Step('getter', '.f', null, 'f', []))
+      .toThrow(FabrivalArgumentError);
+  });
+});
