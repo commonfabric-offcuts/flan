@@ -26,7 +26,12 @@ order, each depending only on those before it:
   `FabrivalArgumentError` (misuse of this library's API), and
   `FabrivalInternalError` (a bug in this library).
 * `util/` (`@this/util`): general utilities with no `FabricValue` knowledge:
-  `Base64Url`, `IdentifierUtil`, `StringUtil`.
+  `Base64Url`, `IdentifierUtil`, `StringUtil`, `TwosComplement`, `Utf8`.
+* `sha256/` (`@this/sha256`): `Sha256`, which picks the best available
+  implementation when it loads: the host's `node:crypto` under Node
+  (private `NodeHasher`, the one library file that touches a Node module,
+  behind a runtime check), and otherwise the pure-JS `@noble/hashes`
+  (`NobleHasher`), the project's one external runtime dependency.
 * `lexer/` (`@this/lexer`): lexing infrastructure with no knowledge of any
   grammar: `CharStream` (a bounded-lookahead character stream over a chunk
   source, with marks), `Token`, and `BaseTokenizer`.
@@ -39,6 +44,9 @@ order, each depending only on those before it:
   natural JS values. The twenty datatypes are its concrete subclasses,
   `FabricArray` through `FabricUndefined`; the four temporal types share the
   private `BaseTemporal`. `Hole` is the (non-value) array-hole sentinel.
+  `Fid1` is the `fid1` hash algorithm (the byte stream the manual's hashing
+  page specifies, digested with `Sha256`), which registers itself with the
+  base so that every value's `hashUsing()` can reach it.
 * `parser/` (`@this/parser`): `ValueParser` and `BaseParser` (recursive descent
   over tokens; the expression parser extends it). Private to the package: the
   tokenizers over the stream (`ValueTokenizer` for ordinary syntax,

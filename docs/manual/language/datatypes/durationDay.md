@@ -48,6 +48,8 @@ $ fvi --write-format=compact <<<'(= durationDay: 90 =)'
 ## Accessors
 
 * `.type` -- `"durationDay"`.
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 * `.value` -- Gets the day count, as an integer.
 
 ```

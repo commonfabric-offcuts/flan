@@ -39,6 +39,8 @@ fvi --version
 |                             | value-stream mode.                            |
 | `--value=<value>`           | Take a value from the command line instead of |
 |                             | reading any input. May be repeated.           |
+| `--default-hash=<name>`     | The hash algorithm `.hash` uses. Only `fid1`  |
+|                             | is defined. Without this, `.hash` is an error.|
 | `--`                        | End of options; what follows is the           |
 |                             | expression even if it starts with `-`.        |
 | `--help`                    | Print a usage summary and exit.               |
@@ -223,6 +225,25 @@ An expression that fails on a value (a missing key, an index out of range, a
 getter the value doesn't support) is an error for that value, and processing
 stops there.
 
+### Hashing
+
+`--default-hash=<name>` names the hash algorithm that the `.hash` accessor
+uses; see the [hashing](./language/hashing.md) page. The only name accepted
+is `fid1`, and any other is a usage error. Without the option, an expression
+that reaches a `.hash` step fails with `No default hash algorithm is set.`;
+`.hashUsing("fid1")` names its algorithm and needs no option.
+
+```
+$ fvi --default-hash=fid1 'value.hash' <<<'"hello"'
+(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
+
+$ fvi 'value.hashUsing("fid1")' <<<'"hello"'
+(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
+
+$ fvi 'value.hash' <<<'"hello"'
+fvi: stdin: In step `.hash`: No default hash algorithm is set.
+```
+
 ```
 $ fvi 'value[0]' <<<$'[1]\n[2]\n[]\n[4]'
 1
@@ -334,7 +355,7 @@ when:
 
 * An option is unrecognized, malformed, or combined with an incompatible
   option (such as `--read` with `--value`, or a repeated `--read-from` with
-  `--read=one-value`).
+  `--read=one-value`), or `--default-hash` names an unknown algorithm.
 * A `--read-from` file cannot be opened or read.
 * More than one non-option argument is given.
 * The expression cannot be parsed.

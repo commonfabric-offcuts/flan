@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/EpochDay@1":"Kg"}
+
+value.hashUsing("fid1") == (# fid1: exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE #)
+value.hash == (# fid1: exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE #)

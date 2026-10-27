@@ -28,6 +28,21 @@ the dependency check forbids), so each concrete class registers itself with
 the base in its static block, and the base looks up the string class by type
 name the first time it needs one. The `type` values are cached and shared.
 
+## Hashing
+
+Every value hashes (`.hash`, `.hashUsing()`), but the base class cannot import
+the hasher any more than it can import `FabricString`: the hasher walks every
+concrete type. So the JS implementation uses the same registration pattern:
+`Fid1` registers itself with `BaseFabricValue` in its static block under its
+algorithm name, and `hashUsing()` looks the implementation up by name. The
+language's list of algorithm names (`HASH_ALGORITHMS`) is a constant on the
+base, so that the evaluator and the CLI can validate a name without needing
+the implementation. The default algorithm that `.hash` uses is not state of
+the value or the expression: `Expression#evaluate()` takes it as an option,
+and the CLI passes `--default-hash` through. The byte stream is produced
+whole and digested once, which is what the format calls for; `Fid1.streamOf()`
+exposes it so that tests can compare bytes, not just digests.
+
 ## Error messages
 
 The text of every language-level error (syntax and access) is specified in the

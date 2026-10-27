@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/Symbol@1":"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}
+
+value.hashUsing("fid1") == (# fid1: Bt42zF9-toFCfwJaglFicPVxAxAo_ozZnpPT8b3tHE4 #)
+value.hash == (# fid1: Bt42zF9-toFCfwJaglFicPVxAxAo_ozZnpPT8b3tHE4 #)

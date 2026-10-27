@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/Unavailable@1":{"reason":"syncing"}}
+
+value.hashUsing("fid1") == (# fid1: ctaJC6nlbWQWakYDvKvybXdH8VBivImLnSeHR0v6fhg #)
+value.hash == (# fid1: ctaJC6nlbWQWakYDvKvybXdH8VBivImLnSeHR0v6fhg #)

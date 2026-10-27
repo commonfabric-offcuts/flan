@@ -88,6 +88,15 @@ runs. So they use only ECMAScript built-ins: no `node:` imports, and no
 `process`, `Buffer`, or filesystem access. Those belong in a package's `bin/`
 (the CLI) and in build scripts. The linter enforces this per directory.
 
+The one exception is optional, detected acceleration: `@this/sha256` picks
+its implementation when it loads, and its Node implementation
+(`sha256/private/NodeHasher.js`) imports `node:crypto`, dynamically and only
+after checking that it is running under Node, so that the module graph still
+loads everywhere else. The selector always has a pure-JS fallback
+(`@noble/hashes`), so nothing depends on the host module being there. The
+linter carves out exactly that file, for exactly that module; any other use
+of a Node module in library code is still an error.
+
 ## Code comments
 
 Use GitHub-flavored Markdown in all code comments, JSDoc and otherwise, with

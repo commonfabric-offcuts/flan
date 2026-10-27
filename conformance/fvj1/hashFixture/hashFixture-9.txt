@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/SpecialNumber@1":"NaN"}
+
+value.hashUsing("fid1") == (# fid1: MB3ZRR1nHe2fnW_QB49NPLv12h3T8K9RFwpbDFZexjY #)
+value.hash == (# fid1: MB3ZRR1nHe2fnW_QB49NPLv12h3T8K9RFwpbDFZexjY #)

@@ -1,5 +1,5 @@
 "stringy"
 
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: FNDNHpsOECxMGlbqCcWXPb7T4LimvFdFCOA04qPh9DI #)
 error value.hashUsing("fid1", 1) --> In step `.hashUsing("fid1", 1)`: Method `.hashUsing()` takes 1 argument; got 2.
 error value.hashUsing((: 0x ff :)) --> In step `.hashUsing((: 0x ff :))`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `bytes`.

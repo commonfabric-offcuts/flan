@@ -18,6 +18,7 @@
     "@this/fvj1": "*",
     "@this/output": "*",
     "@this/parser": "*",
+    "@this/sha256": "*",
     "@this/util": "*"
   }
 }

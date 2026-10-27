@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"AwQ","publicKey":"AQI"}}
+
+value.hashUsing("fid1") == (# fid1: h1zsYwu07Ca2-vVf1bVqNwSgM1xqt16eGnH9qstOufo #)
+value.hash == (# fid1: h1zsYwu07Ca2-vVf1bVqNwSgM1xqt16eGnH9qstOufo #)

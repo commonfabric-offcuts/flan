@@ -18,6 +18,16 @@ describe('Options', () => {
     expect(options.readFormat).toBe('value-literal');
     expect(options.readFrom).toStrictEqual(['a.txt']);
     expect(options.values).toBeNull();
+    expect(options.defaultHash).toBeNull();
+    expect(new Options({
+      readFormat:  'value-literal',
+      writeFormat: 'compact',
+      read:        'value-stream',
+      readFrom:    [],
+      values:      null,
+      expression:  'value',
+      defaultHash: 'fid1'
+    }).defaultHash).toBe('fid1');
     expect(Object.isFrozen(options)).toBe(true);
     expect(Object.isFrozen(options.readFrom)).toBe(true);
   });
@@ -33,6 +43,8 @@ describe('Options', () => {
     expect(() => new Options({ ...good, readFrom: 'a' }))
       .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...good, values: [1] }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Options({ ...good, defaultHash: 1 }))
       .toThrow(FabrivalArgumentError);
   });
 });

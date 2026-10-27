@@ -18,7 +18,13 @@ async function main() {
   }
 
   const pageUrl  = pathToFileURL(resolve(bundleDir, 'index.html')).href;
-  const browser  = await chromium.launch();
+
+  // The bundle is a module script, which a `file:` page may only load with
+  // file access allowed (it is otherwise a cross-origin fetch from a null
+  // origin).
+  const browser  = await chromium.launch({
+    args: ['--allow-file-access-from-files']
+  });
   const page     = await browser.newPage();
   const problems = [];
 
@@ -32,6 +38,10 @@ async function main() {
   });
 
   await page.goto(pageUrl);
+
+  // A module script runs deferred, so wait for the harness to be defined.
+  await page.waitForFunction(
+    () => typeof globalThis.__fabrivalRunTests === 'function');
 
   const results = await page.evaluate(() => globalThis.__fabrivalRunTests());
 

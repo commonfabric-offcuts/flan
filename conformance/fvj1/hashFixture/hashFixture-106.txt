@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/Link@1":{"id":"of:fid1:ccc","path":["a","1"],"space":"did:x"}}
+
+value.hashUsing("fid1") == (# fid1: TYGqDbLo3kRqzJU3l5qVYIBBGOO8L2ZuHzQ91_Ki7x8 #)
+value.hash == (# fid1: TYGqDbLo3kRqzJU3l5qVYIBBGOO8L2ZuHzQ91_Ki7x8 #)

@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/DurationDay@1":"AA"}
+
+value.hashUsing("fid1") == (# fid1: eW4CwtQPtGgYpjyYoI51VrblB3G8gCdVbA5GGHuRCQs #)
+value.hash == (# fid1: eW4CwtQPtGgYpjyYoI51VrblB3G8gCdVbA5GGHuRCQs #)

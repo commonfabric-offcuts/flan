@@ -1,5 +1,5 @@
 (= epochNsec: 5 =)
 
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
-error value.value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
-error value.hashUsing("fid1").tag --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: eOvLBYbjPo36bmpcVKCH8-AkbLybn0thJYpYyqEUyak #)
+value.value.hashUsing("fid1") == (# fid1: t2XatPReZkGxksq1Vq4mmnPEQxLyc3VBDHxEoxrZLYo #)
+value.hashUsing("fid1").tag == "fid1"

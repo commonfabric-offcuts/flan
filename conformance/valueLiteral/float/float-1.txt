@@ -1,6 +1,8 @@
+<-- default-hash: fid1
 1.235
 
 value.type == "float"
 error value.size --> In step `.size`: Cannot get `.size` of a value of type `float`.
 error value[0] --> In step `[0]`: Cannot index a value of type `float`.
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: NoCoKdxJDq1fRDjYYe1bSQ-x615EbIeCQZz_GtwrvhY #)
+value.hash == (# fid1: NoCoKdxJDq1fRDjYYe1bSQ-x615EbIeCQZz_GtwrvhY #)

@@ -111,5 +111,7 @@ $ fvi <<<'-0.0'
 ## Accessors
 
 * `.type` -- `"float"`.
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 
 No other accessors apply.

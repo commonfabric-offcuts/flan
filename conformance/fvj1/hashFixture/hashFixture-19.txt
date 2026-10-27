@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:1e+21
+
+value.hashUsing("fid1") == (# fid1: tj7COZyDVBa9fCQ2EfdmLTVfsVAwhd-rGFijDKjZ5vg #)
+value.hash == (# fid1: tj7COZyDVBa9fCQ2EfdmLTVfsVAwhd-rGFijDKjZ5vg #)

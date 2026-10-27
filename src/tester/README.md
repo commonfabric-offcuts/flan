@@ -33,9 +33,15 @@ there, and `scripts/dev-test` drives it.
     checked by writing the accessed node as FVJ1 and comparing texts, which
     is why the FVJ1 unit tests pin each type's canonical text apart from
     the fixture.
+  * `import-hash-fixture.js`: converts the `labs` project's hash conformance
+    fixture into access cases for the `fvj1/hashFixture` area, each
+    expecting the entry's `fid1` hash; its header and `conformance/README.md`
+    say what it skips. The unit test `fabrival/test/hashFixture.test.js`
+    checks the byte stream of every entry in-process.
 * `build/make-tree-manifest.js`: writes the top-level `package.json` of a built
-  package tree, collecting the packages' external dependencies.
-  `scripts/dev-build` runs it.
+  package tree, collecting the packages' external dependencies (plus any
+  extra ones named on its command line, which `scripts/dev-typecheck` uses
+  for the compiler). `scripts/dev-build` runs it.
 * `lint/check-deps.js`: checks a product tree's package structure: every
   import resolves; no circular dependencies; another package is imported only
   by its entry point; an entry point re-exports only its own `export/` files

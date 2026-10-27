@@ -1,0 +1,8 @@
+[1, 2]
+
+value.hashUsing("fid1") == (# fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY #)
+error value.hash --> In step `.hash`: No default hash algorithm is set.
+error value[0].hash --> In step `.hash`: No default hash algorithm is set.
+error value.hashUsing("fid1").hash --> In step `.hash`: No default hash algorithm is set.
+error value.hash() --> In step `.hash()`: Unknown method `.hash()`.
+error value.hash("fid1") --> In step `.hash("fid1")`: Unknown method `.hash()`.

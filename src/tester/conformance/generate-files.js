@@ -1,5 +1,6 @@
-// Writes the conformance case files into a JS module, so that unit tests can
-// get at them without filesystem access (notably, in the browser bundle).
+// Writes the conformance case files (and the fixture copies kept beside them)
+// into a JS module, so that unit tests can get at them without filesystem
+// access (notably, in the browser bundle).
 // Usage: `node generate-files.js <conformance-dir> <output-file>`. The module
 // exports `CONFORMANCE_FILES`, an array of `{ path, text }` in the shape that
 // `ConformanceUtil.parseAll()` takes.

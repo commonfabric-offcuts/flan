@@ -489,6 +489,26 @@ export default [
     }
   },
 
+  // The runtime-detection exception to runtime neutrality: the one library
+  // file that touches a Node module, `@this/sha256`'s Node implementation,
+  // which loads `node:crypto` only after detecting that it is running under
+  // Node (see the coding guidelines, "Runtime neutrality"). It may import that
+  // one module and nothing else from Node.
+  {
+    files: inTrees('sha256/private/NodeHasher.js'),
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^node:(?!crypto$)', message: libraryMessage },
+            { regex: bareCoreModuleRegex, message: libraryMessage }
+          ]
+        }
+      ]
+    }
+  },
+
   // The expression evaluator: the one place that reads `_model_*` members on
   // arbitrary values. Same rules as the library block, minus that selector.
   {

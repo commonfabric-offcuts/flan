@@ -1,3 +1,4 @@
+<-- default-hash: fid1
 (: 0x 101112131415161718 :)
 
 value.type == "bytes"
@@ -11,4 +12,5 @@ value[2] == 18
 error value[9] --> In step `[9]`: Index 9 out of range (length 9).
 error value[-1] --> In step `[-1]`: Index -1 out of range (length 9).
 error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: 2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA #)
+value.hash == (# fid1: 2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA #)

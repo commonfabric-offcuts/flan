@@ -181,6 +181,12 @@ string: one of `"array"`, `"boolean"`, `"bytes"`, `"durationDay"`,
 an instance is `"instance"` and not its tag, and the type of a primitive
 written in primitive form is the type named in the form.
 
+### `.hash`
+
+Every value supports `.hash`, which yields the value's hash under the default
+hash algorithm, as a `hash` value. The [hashing](../hashing.md) page specifies
+it, along with `.hashUsing()` below.
+
 ### Baseline definitions
 
 The remaining accessors are supported by some types but not others. Each
@@ -223,8 +229,8 @@ supports:
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
   algorithm, yielding a `hash` value whose tag is the algorithm name.
   `<algorithm>` is a string. The one algorithm defined is `fid1`; any other
-  name is an error. (How `fid1` hashes each type is specified with the
-  hashing feature, and is not part of this page.)
+  name is an error. The [hashing](../hashing.md) page specifies how `fid1`
+  hashes each type.
 
 ### Summary by type
 

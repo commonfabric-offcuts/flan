@@ -6,7 +6,7 @@ import {
   FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
-import { Base64Url, StringUtil } from '@this/util';
+import { Base64Url, StringUtil, TwosComplement } from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
@@ -324,11 +324,11 @@ export class Fvj1Decoder {
 
     if (bytes.length === 0) {
       throw FabrivalSyntaxError.fvj1StateIntegerEmpty(tag, state.location);
-    } else if (!Fvj1Util.isMinimalInteger(bytes)) {
+    } else if (!TwosComplement.isMinimal(bytes)) {
       throw FabrivalSyntaxError.fvj1StateIntegerNotMinimal(tag, state.location);
     }
 
-    return new FabricInteger(Fvj1Util.bigintFromBytes(bytes));
+    return new FabricInteger(TwosComplement.toBigint(bytes));
   }
 
   /**

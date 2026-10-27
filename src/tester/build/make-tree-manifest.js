@@ -1,7 +1,9 @@
 // Writes, to stdout, the top-level `package.json` for a built package tree: a
 // private manifest named as given, whose `dependencies` are every dependency of
 // the tree's packages that is not itself one of those packages (that is, the
-// external ones). Usage: `node make-tree-manifest.js <tree-src-dir> <name>`.
+// external ones). Usage: `node make-tree-manifest.js <tree-src-dir> <name>
+// [<dep>=<version> ...]`, where each `<dep>=<version>` is an extra dependency
+// to include, as `scripts/dev-typecheck` does for the compiler.
 //
 // The packages themselves are copied into the built tree's `node_modules`
 // after `npm install` has run against this manifest; see `scripts/lib/
@@ -12,10 +14,10 @@ import { join } from 'node:path';
 import { argv, exit, stdout } from 'node:process';
 
 
-const [treeSrc, name] = argv.slice(2);
+const [treeSrc, name, ...extras] = argv.slice(2);
 
 if (!(treeSrc && name)) {
-  console.error('Usage: node make-tree-manifest.js <tree-src-dir> <name>');
+  console.error('Usage: node make-tree-manifest.js <tree-src-dir> <name> [<dep>=<version> ...]');
   exit(2);
 }
 
@@ -41,6 +43,17 @@ for (const m of manifests) {
       dependencies[dep] = version;
     }
   }
+}
+
+for (const extra of extras) {
+  const match = /^([^=]+)=(.+)$/.exec(extra);
+
+  if (!match) {
+    console.error(`Bad extra dependency: ${extra}`);
+    exit(2);
+  }
+
+  dependencies[match[1]] = match[2];
 }
 
 const result = {

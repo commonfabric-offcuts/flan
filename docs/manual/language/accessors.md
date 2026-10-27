@@ -74,6 +74,9 @@ false
   and yields a `FabricValue`, which the next step applies to, like any other
   step. The methods the language defines, and what each accepts, are listed
   in the [datatypes overview](./datatypes/README.md#methods).
+* One getter, `.hash`, depends on something besides the value: the default
+  hash algorithm, which whatever evaluates the expression supplies. See the
+  [hashing](./hashing.md) page.
 
 ## Errors
 

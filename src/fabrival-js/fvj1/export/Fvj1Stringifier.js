@@ -1,6 +1,6 @@
 import { BaseFabricValue, Hole } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Base64Url } from '@this/util';
+import { Base64Url, TwosComplement } from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
@@ -238,7 +238,7 @@ export class Fvj1Stringifier {
    */
   static #integerText(tag, value) {
     return Fvj1Stringifier.#tagged(
-      tag, Fvj1Stringifier.#base64urlText(Fvj1Util.bytesFromBigint(value)));
+      tag, Fvj1Stringifier.#base64urlText(TwosComplement.fromBigint(value)));
   }
 
   /**

@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/Example@1":"state-data"}
+
+value.hashUsing("fid1") == (# fid1: 5cJfNuVoAzSQJK1LjvqF8RYvE0hD8iJqvIEcizhDK2Q #)
+value.hash == (# fid1: 5cJfNuVoAzSQJK1LjvqF8RYvE0hD8iJqvIEcizhDK2Q #)

@@ -102,3 +102,46 @@ describe('a byte order mark', () => {
       .toThrow('1:1: Unexpected character: `\\u{feff}`.');
   });
 });
+
+describe('Utf8.encode()', () => {
+  test.each`
+    text                | expected
+    ${''}               | ${[]}
+    ${'a'}              | ${[0x61]}
+    ${'\u0000'}         | ${[0x00]}
+    ${'\u007f'}         | ${[0x7f]}
+    ${'\u0080'}         | ${[0xc2, 0x80]}
+    ${'é'}         | ${[0xc3, 0xa9]}
+    ${'߿'}         | ${[0xdf, 0xbf]}
+    ${'ࠀ'}         | ${[0xe0, 0xa0, 0x80]}
+    ${'€'}         | ${[0xe2, 0x82, 0xac]}
+    ${'￿'}         | ${[0xef, 0xbf, 0xbf]}
+    ${'\u{10000}'}      | ${[0xf0, 0x90, 0x80, 0x80]}
+    ${'\u{1f600}'}      | ${[0xf0, 0x9f, 0x98, 0x80]}
+    ${'\u{10ffff}'}     | ${[0xf4, 0x8f, 0xbf, 0xbf]}
+    ${'hé\u{1f600}'} | ${[0x68, 0xc3, 0xa9, 0xf0, 0x9f, 0x98, 0x80]}
+  `('encodes $text', ({ text, expected }) => {
+    const got = Utf8.encode(text);
+
+    expect(got).toBeInstanceOf(Uint8Array);
+    expect([...got]).toStrictEqual(expected);
+  });
+
+  test('agrees with `TextEncoder` on well-formed text', () => {
+    const text = 'The quick brown \u{1f98a} jumps over the lazy \u{1f415}: ¿é?';
+
+    expect([...Utf8.encode(text)])
+      .toStrictEqual([...new TextEncoder().encode(text)]);
+  });
+
+  test('encodes an unpaired surrogate as its own three bytes (WTF-8)', () => {
+    expect([...Utf8.encode('\ud800')]).toStrictEqual([0xed, 0xa0, 0x80]);
+    expect([...Utf8.encode('\udfff')]).toStrictEqual([0xed, 0xbf, 0xbf]);
+    expect([...Utf8.encode('a\udc00b')]).toStrictEqual([0x61, 0xed, 0xb0, 0x80, 0x62]);
+    expect([...Utf8.encode('􏿿')]).toStrictEqual([0xf4, 0x8f, 0xbf, 0xbf]);
+  });
+
+  test('rejects a non-string', () => {
+    expect(() => Utf8.encode(bytes(0x61))).toThrow(FabrivalArgumentError);
+  });
+});

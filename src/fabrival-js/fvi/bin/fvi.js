@@ -12,8 +12,8 @@ import { readFileSync, writeSync } from 'node:fs';
 import { argv, exit } from 'node:process';
 
 import {
-  Expression, FabrivalError, FabrivalSyntaxError, Fvj1Parser, Fvj1Stringifier,
-  Stringifier, Utf8, ValueParser
+  BaseFabricValue, Expression, FabrivalError, FabrivalSyntaxError, Fvj1Parser,
+  Fvj1Stringifier, Stringifier, Utf8, ValueParser
 } from '@this/fabrival';
 
 import { Options } from '#p/Options';
@@ -44,6 +44,8 @@ Options:
                             stdin. Repeatable only in value-stream mode.
   --value=<value>           Take a value from the command line instead of
                             reading any input. Repeatable.
+  --default-hash=<name>     Hash algorithm that \`.hash\` uses. Only \`fid1\`
+                            is defined. Without this, \`.hash\` is an error.
   --                        End of options.
   --help                    Print this summary and exit.
   --version                 Print the version and exit.
@@ -103,6 +105,7 @@ function parseArgs(args) {
   const readFrom    = [];
   let   values      = null;
   let   expression  = null;
+  let   defaultHash = null;
 
   let doneWithOptions = false;
 
@@ -165,6 +168,15 @@ function parseArgs(args) {
         break;
       }
 
+      case 'default-hash': {
+        if ((value === undefined)
+            || !BaseFabricValue.HASH_ALGORITHMS.includes(value)) {
+          usageError(`Unknown hash algorithm: ${value}`);
+        }
+        defaultHash = value;
+        break;
+      }
+
       default: {
         usageError(`Unknown option: ${arg}`);
       }
@@ -189,7 +201,8 @@ function parseArgs(args) {
     read:       read ?? 'value-stream',
     readFrom,
     values,
-    expression: expression ?? 'value'
+    expression: expression ?? 'value',
+    defaultHash
   });
 }
 
@@ -298,7 +311,9 @@ function main() {
         : parser.parseStream(text, source.name);
 
       for (const value of values) {
-        const result = expression.evaluate(value);
+        const result = expression.evaluate(value, {
+          defaultHashAlgorithm: options.defaultHash
+        });
         const output = (options.writeFormat === 'fvj1')
           ? Fvj1Stringifier.stringify(result)
           : Stringifier.stringify(result, options.writeFormat);

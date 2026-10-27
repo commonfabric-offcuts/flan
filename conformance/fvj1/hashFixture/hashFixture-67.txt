@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/Hash@1":{"hash":"3q2-7w","tag":"fid1"}}
+
+value.hashUsing("fid1") == (# fid1: PwaXRTyCAoXJBfK2BHQ_vk-euYSJ19RwBZpq_XE50O0 #)
+value.hash == (# fid1: PwaXRTyCAoXJBfK2BHQ_vk-euYSJ19RwBZpq_XE50O0 #)

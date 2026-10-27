@@ -1,0 +1,7 @@
+<-- default-hash: fid1
+[1, 2]
+
+value.hash == (# fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY #)
+error value.hashUsing("sha256") --> In step `.hashUsing("sha256")`: Unknown hash algorithm: `sha256`.
+error value.hash() --> In step `.hash()`: Unknown method `.hash()`.
+value.hash.hash == (# fid1: 1Zgq9UurFMGr-hil8vrdQX72rb4hzM0lZf9xF-CVvpA #)

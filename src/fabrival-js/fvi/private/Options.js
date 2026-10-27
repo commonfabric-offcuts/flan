@@ -24,15 +24,20 @@ export class Options {
   /** @type {string} The expression text. */
   #expression;
 
+  /** @type {?string} The default hash algorithm name, or `null` for none. */
+  #defaultHash;
+
   /**
    * Constructs an instance.
    *
    * @param {object} parts The parts, as named by the getters: `readFormat`,
-   *   `writeFormat`, `read`, `readFrom`, `values` (or `null`), `expression`.
+   *   `writeFormat`, `read`, `readFrom`, `values` (or `null`), `expression`,
+   *   and optionally `defaultHash` (`null`, the default, for none).
    */
   constructor(parts) {
     const {
-      readFormat, writeFormat, read, readFrom, values, expression
+      readFormat, writeFormat, read, readFrom, values, expression,
+      defaultHash = null
     } = parts;
 
     for (const [name, value] of [
@@ -48,6 +53,8 @@ export class Options {
       throw FabrivalArgumentError.mustBe('readFrom', 'Array<string>');
     } else if ((values !== null) && !Options.#isStringArray(values)) {
       throw FabrivalArgumentError.mustBeOneOf('values', ['Array<string>', 'null']);
+    } else if ((defaultHash !== null) && (typeof defaultHash !== 'string')) {
+      throw FabrivalArgumentError.mustBeOneOf('defaultHash', ['string', 'null']);
     }
 
     this.#readFormat  = readFormat;
@@ -56,7 +63,13 @@ export class Options {
     this.#readFrom    = Object.freeze([...readFrom]);
     this.#values      = (values === null) ? null : Object.freeze([...values]);
     this.#expression  = expression;
+    this.#defaultHash = defaultHash;
     Object.freeze(this);
+  }
+
+  /** @returns {?string} The default hash algorithm name, or `null`. */
+  get defaultHash() {
+    return this.#defaultHash;
   }
 
   /** @returns {string} The expression text. */

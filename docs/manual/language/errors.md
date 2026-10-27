@@ -364,8 +364,9 @@ catalog below.
   argument's position, counting from 1.
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hashUsing()` is a
   string which names no algorithm the language defines.
-* `Hashing is not yet implemented.` -- The placeholder `.hashUsing()` reports
-  once its argument has been checked, until the hashing feature lands.
+* `No default hash algorithm is set.` -- A `.hash` step was evaluated with no
+  default hash algorithm supplied (in `fvi`, no `--default-hash` option); see
+  the [hashing](./hashing.md) page.
 
 ### FVJ1 encoding errors
 

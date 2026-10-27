@@ -48,15 +48,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * The placeholder for hashing, which is not yet implemented.
-   *
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static hashingNotImplemented() {
-    return new FabrivalRuntimeError('Hashing is not yet implemented.');
-  }
-
-  /**
    * A runtime error which occurred while evaluating one step of an
    * expression, wrapped to say which step.
    *
@@ -66,6 +57,15 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static inStep(stepText, cause) {
     return new FabrivalRuntimeError(`In step \`${stepText}\`: ${cause.message}`, { cause });
+  }
+
+  /**
+   * A `.hash` step evaluated with no default hash algorithm set.
+   *
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static noDefaultHashAlgorithm() {
+    return new FabrivalRuntimeError('No default hash algorithm is set.');
   }
 
   /**

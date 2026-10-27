@@ -48,16 +48,31 @@ export class Expression {
    * the checks that apply before a value is involved (that the name exists
    * and the argument count is right) and which step failed.
    *
+   * The one getter that is not a `_model_` getter is `.hash`: it is
+   * `.hashUsing()` with the default hash algorithm, which the caller supplies
+   * here (`fvi` takes it from `--default-hash`). With no default, a `.hash`
+   * step is a runtime error.
+   *
    * @param {BaseFabricValue} value The value to evaluate against.
+   * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
+   *   options: `defaultHashAlgorithm` is the algorithm `.hash` uses, one of
+   *   {@link BaseFabricValue.HASH_ALGORITHMS}, or `null` (the default) for
+   *   none.
    * @returns {BaseFabricValue} The result.
    * @throws {FabrivalRuntimeError} Thrown if any step cannot be applied.
    */
-  evaluate(value) {
-    let current = BaseFabricValue.mustBeValue(value);
+  evaluate(value, options = null) {
+    const defaultHashAlgorithm = options?.defaultHashAlgorithm ?? null;
+    let   current              = BaseFabricValue.mustBeValue(value);
+
+    if ((defaultHashAlgorithm !== null)
+        && !BaseFabricValue.HASH_ALGORITHMS.includes(defaultHashAlgorithm)) {
+      throw FabrivalArgumentError.unknownHashAlgorithm(defaultHashAlgorithm);
+    }
 
     for (const step of this.#steps) {
       try {
-        current = Expression.#applyStep(current, step);
+        current = Expression.#applyStep(current, step, defaultHashAlgorithm);
       } catch (e) {
         if (e instanceof FabrivalRuntimeError) {
           throw FabrivalRuntimeError.inStep(step.text, e);
@@ -95,16 +110,18 @@ export class Expression {
    *
    * @param {BaseFabricValue} value The value.
    * @param {Step} step The step.
+   * @param {?string} defaultHashAlgorithm The default hash algorithm, or
+   *   `null` for none.
    * @returns {BaseFabricValue} The result.
    */
-  static #applyStep(value, step) {
+  static #applyStep(value, step, defaultHashAlgorithm) {
     switch (step.kind) {
       case 'bracket': {
         return Expression.#applyIndex(value, step.key);
       }
 
       case 'getter': {
-        return Expression.#applyGetter(value, step.name);
+        return Expression.#applyGetter(value, step.name, defaultHashAlgorithm);
       }
 
       case 'method': {
@@ -120,11 +137,19 @@ export class Expression {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} name The getter name.
+   * @param {?string} defaultHashAlgorithm The default hash algorithm, or
+   *   `null` for none.
    * @returns {BaseFabricValue} The result.
    */
-  static #applyGetter(value, name) {
+  static #applyGetter(value, name, defaultHashAlgorithm) {
     if (!BaseFabricValue.ACCESSOR_NAMES.includes(name)) {
       throw FabrivalRuntimeError.unknownGetter(name);
+    } else if (name === 'hash') {
+      if (defaultHashAlgorithm === null) {
+        throw FabrivalRuntimeError.noDefaultHashAlgorithm();
+      }
+
+      return value._model_hashUsing(new FabricString(defaultHashAlgorithm));
     }
 
     const member = `_model_${name}`;

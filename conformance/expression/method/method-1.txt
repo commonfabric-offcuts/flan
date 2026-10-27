@@ -1,7 +1,8 @@
+<-- default-hash: fid1
 [1, 2]
 
 value.type == "array"
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY #)
 error value.hashUsing("sha256") --> In step `.hashUsing("sha256")`: Unknown hash algorithm: `sha256`.
 error value.hashUsing() --> In step `.hashUsing()`: Method `.hashUsing()` takes 1 argument; got 0.
 error value.hashUsing("a", "b") --> In step `.hashUsing("a", "b")`: Method `.hashUsing()` takes 1 argument; got 2.
@@ -10,5 +11,10 @@ error value.hashUsing({ a: 1 }) --> In step `.hashUsing({ a: 1 })`: Argument 1 o
 error value.hashUsing --> In step `.hashUsing`: Unknown getter `.hashUsing`.
 error value.length() --> In step `.length()`: Unknown method `.length()`.
 error value.type() --> In step `.type()`: Unknown method `.type()`.
-error value[0].hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
-error value . hashUsing ( "fid1" ) --> In step `. hashUsing ( "fid1" )`: Hashing is not yet implemented.
+value[0].hashUsing("fid1") == (# fid1: Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c #)
+value . hashUsing ( "fid1" ) == (# fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY #)
+value.hash == (# fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY #)
+value[0].hash == (# fid1: Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c #)
+value.hash.tag == "fid1"
+value.hash.bytes.length == 32
+value.hashUsing("fid1").type == "hash"

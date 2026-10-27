@@ -9,7 +9,9 @@
 // and feeds the value on stdin. Every case is about exactly one value, and
 // `fvi` reads a series of values by default, hence `--read=one-value`;
 // without it, a reject case such as `1 2` would be two fine values.
-// A case that begins with a `<-- fvj1` line is fed with `--read-format=fvj1`.
+// A case that begins with a `<-- fvj1` line is fed with `--read-format=fvj1`;
+// an access file with a `<-- default-hash: <name>` line has each of its
+// accesses evaluated with `--default-hash=<name>`.
 // `--only` restricts the run to files whose path contains the given text.
 // `--jobs` sets how many `fvi` processes run at once (default 8).
 //
@@ -174,6 +176,9 @@ function casesForFile(command, file) {
     case 'access': {
       const { value, accesses } = file;
       const reading = readArgs(file.readFormat);
+      const hashing = (file.defaultHash === null)
+        ? []
+        : [`--default-hash=${file.defaultHash}`];
 
       result.push({
         id:  label(value.line, 'value parses'),
@@ -186,14 +191,14 @@ function casesForFile(command, file) {
         if (expectedFvj1 !== null) {
           result.push({
             id:  label(line, `${expr} == ${expectedFvj1}`),
-            run: () => check(ctx('evaluate'), [...reading, expr, '--write-format=fvj1'], value.text,
+            run: () => check(ctx('evaluate'), [...reading, ...hashing, expr, '--write-format=fvj1'], value.text,
               { ok: true, stdout: expectedFvj1 })
           });
         } else if (expected === null) {
           const stderrLine = (expectedError === null) ? undefined : `fvi: stdin: ${expectedError}`;
           result.push({
             id:  label(line, `error ${expr}`),
-            run: () => check(ctx('evaluate'), [...reading, expr], value.text, { ok: false, stderrLine })
+            run: () => check(ctx('evaluate'), [...reading, ...hashing, expr], value.text, { ok: false, stderrLine })
           });
         } else {
           result.push({
@@ -207,7 +212,7 @@ function casesForFile(command, file) {
                   input: expected, result: want, problem: 'Expected success (exit 0).' };
               }
 
-              return check(ctx('evaluate'), [...reading, expr, '--write-format=compact'], value.text,
+              return check(ctx('evaluate'), [...reading, ...hashing, expr, '--write-format=compact'], value.text,
                 { ok: true, stdout: want.stdout });
             }
           });

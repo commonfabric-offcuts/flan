@@ -95,16 +95,17 @@ export class BaseFabricValue {
   }
 
   /**
-   * The model method `.hashUsing(<algorithm>)`: this value's hash, computed
-   * with the named algorithm. `fid1` is the one algorithm the language
-   * defines. Hashing itself is not yet implemented, so after checking the
-   * argument this throws the placeholder error.
-   *
-   * The result, once implemented, is a `hash` value.
+   * Applies the `.hashUsing()` method: the argument must be a string value
+   * naming one of the hash algorithms the language defines, and the result
+   * is this value's hash under that algorithm, a `hash` value tagged with the
+   * algorithm's name. The algorithms are implemented by the classes that
+   * register through `registerHashAlgorithm()` (the `fid1` one is
+   * `Fid1`), so that this class need not import them.
    *
    * @param {BaseFabricValue} algorithm The algorithm name, a string value.
+   * @returns {BaseFabricValue} The hash.
    * @throws {FabrivalRuntimeError} Thrown if the argument is not a string, or
-   *   names no algorithm, or (for now) always.
+   *   names no algorithm.
    */
   _model_hashUsing(algorithm) {
     BaseFabricValue.mustBeValue(algorithm);
@@ -112,11 +113,34 @@ export class BaseFabricValue {
     if (algorithm.typeName !== 'string') {
       throw FabrivalRuntimeError.methodArgumentType(
         'hashUsing', 1, 'string', algorithm.typeName);
-    } else if (!BaseFabricValue.HASH_ALGORITHMS.includes(algorithm.value)) {
-      throw FabrivalRuntimeError.unknownHashAlgorithm(algorithm.value);
     }
 
-    throw FabrivalRuntimeError.hashingNotImplemented();
+    return this.hashUsing(algorithm.value);
+  }
+
+  /**
+   * Hashes this value with the named algorithm. This is the implementation
+   * API behind `.hashUsing()` and `.hash`.
+   *
+   * @param {string} name The algorithm name, one of
+   *   {@link BaseFabricValue.HASH_ALGORITHMS}.
+   * @returns {BaseFabricValue} The hash, a `hash` value tagged `name`.
+   * @throws {FabrivalRuntimeError} Thrown if `name` names no algorithm.
+   */
+  hashUsing(name) {
+    if (typeof name !== 'string') {
+      throw FabrivalArgumentError.mustBe('name', 'string');
+    } else if (!BaseFabricValue.HASH_ALGORITHMS.includes(name)) {
+      throw FabrivalRuntimeError.unknownHashAlgorithm(name);
+    }
+
+    const hasher = BaseFabricValue.#hashers.get(name);
+
+    if (hasher === undefined) {
+      throw FabrivalInternalError.hashAlgorithmNotRegistered(name);
+    }
+
+    return hasher.hash(this);
   }
 
   /**
@@ -152,11 +176,12 @@ export class BaseFabricValue {
   /**
    * @type {ReadonlyArray<string>} The names of all the accessors (getter
    * forms), in alphabetical order. Each corresponds to a `_model_<name>`
-   * getter.
+   * getter, except `hash`, which the expression evaluator applies as
+   * `_model_hashUsing()` with its default algorithm.
    */
   static ACCESSOR_NAMES = Object.freeze([
-    'algorithm', 'bytes', 'errorKind', 'errorMessage', 'flags', 'flavor', 'length', 'payload', 'privateKey',
-    'publicKey', 'reason', 'size', 'source', 'string', 'tag', 'type', 'value'
+    'algorithm', 'bytes', 'errorKind', 'errorMessage', 'flags', 'flavor', 'hash', 'length', 'payload',
+    'privateKey', 'publicKey', 'reason', 'size', 'source', 'string', 'tag', 'type', 'value'
   ]);
 
   /**
@@ -188,6 +213,12 @@ export class BaseFabricValue {
    * name.
    */
   static #classes = new Map();
+
+  /**
+   * @type {Map<string, { hash: (value: BaseFabricValue) => BaseFabricValue }>}
+   * The registered hash algorithm implementations, by name.
+   */
+  static #hashers = new Map();
 
   /** @type {Map<string, BaseFabricValue>} Cache of `type` values, by name. */
   static #typeValues = new Map();
@@ -227,6 +258,27 @@ export class BaseFabricValue {
     }
 
     return value;
+  }
+
+  /**
+   * Registers a class as the implementation of the hash algorithm named by
+   * its static `NAME`, which must be one of
+   * {@link BaseFabricValue.HASH_ALGORITHMS}; the class must have a static
+   * `hash(value)` which returns the `hash` value. Each implementation class
+   * (`Fid1`) calls this from its static block; it is not for library users.
+   *
+   * @param {{ NAME: string, hash: (value: BaseFabricValue) => BaseFabricValue
+   *   }} hasher The implementation class.
+   */
+  static registerHashAlgorithm(hasher) {
+    const name = hasher.NAME;
+
+    if (!BaseFabricValue.HASH_ALGORITHMS.includes(name)
+        || BaseFabricValue.#hashers.has(name)) {
+      throw FabrivalInternalError.unexpectedHashAlgorithm(name);
+    }
+
+    BaseFabricValue.#hashers.set(name, hasher);
   }
 
   /**

@@ -1,6 +1,8 @@
+<-- default-hash: fid1
 true
 
 value.type == "boolean"
 error value.length --> In step `.length`: Cannot get `.length` of a value of type `boolean`.
 error value[0] --> In step `[0]`: Cannot index a value of type `boolean`.
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c #)
+value.hash == (# fid1: VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c #)

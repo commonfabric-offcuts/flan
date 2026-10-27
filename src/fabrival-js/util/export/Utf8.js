@@ -39,6 +39,53 @@ export class Utf8 {
   }
 
   /**
+   * Encodes text as UTF-8, generalized to WTF-8: an unpaired surrogate (a
+   * code unit in the range `U+D800` through `U+DFFF` with no partner) is
+   * encoded as the three bytes UTF-8 would use for a code point of that
+   * value, rather than being replaced or rejected. Text with no unpaired
+   * surrogate encodes exactly as UTF-8. This is the encoding the `fid1`
+   * hash byte stream requires for strings.
+   *
+   * @param {string} text The text.
+   * @returns {Uint8Array} The bytes.
+   */
+  static encode(text) {
+    if (typeof text !== 'string') {
+      throw FabrivalArgumentError.mustBe('text', 'string');
+    }
+
+    // Worst case is three bytes per code unit.
+    const result = new Uint8Array(text.length * 3);
+    let   at     = 0;
+
+    for (const char of text) {
+      // `char` is one code point: one code unit, or a surrogate pair.
+      const cp = (char.length === 1)
+        ? char.charCodeAt(0)
+        : 0x10000 + ((char.charCodeAt(0) - 0xd800) << 10)
+          + (char.charCodeAt(1) - 0xdc00);
+
+      if (cp <= 0x7f) {
+        result[at++] = cp;
+      } else if (cp <= 0x7ff) {
+        result[at++] = 0xc0 | (cp >>> 6);
+        result[at++] = 0x80 | (cp & 0x3f);
+      } else if (cp <= 0xffff) {
+        result[at++] = 0xe0 | (cp >>> 12);
+        result[at++] = 0x80 | ((cp >>> 6) & 0x3f);
+        result[at++] = 0x80 | (cp & 0x3f);
+      } else {
+        result[at++] = 0xf0 | (cp >>> 18);
+        result[at++] = 0x80 | ((cp >>> 12) & 0x3f);
+        result[at++] = 0x80 | ((cp >>> 6) & 0x3f);
+        result[at++] = 0x80 | (cp & 0x3f);
+      }
+    }
+
+    return result.slice(0, at);
+  }
+
+  /**
    * Finds the first invalid UTF-8 sequence in bytes, if any.
    *
    * @param {Uint8Array} bytes The bytes.

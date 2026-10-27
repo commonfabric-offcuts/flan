@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/Unavailable@1":{"reason":"pending"}}
+
+value.hashUsing("fid1") == (# fid1: nHtOsWAq5cJs1GkAmPjTlSirty8KVO4IojrKWpwL3ck #)
+value.hash == (# fid1: nHtOsWAq5cJs1GkAmPjTlSirty8KVO4IojrKWpwL3ck #)

@@ -73,5 +73,7 @@ $ fvi <<<'-0b1010'
 ## Accessors
 
 * `.type` -- `"integer"`.
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 
 No other accessors apply.

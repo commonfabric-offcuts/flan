@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"__proto__":1}
+
+value.hashUsing("fid1") == (# fid1: 5C8EhN7KjYTLTxcQOTj5GkChbcIG6isQoeEGTroO_MU #)
+value.hash == (# fid1: 5C8EhN7KjYTLTxcQOTj5GkChbcIG6isQoeEGTroO_MU #)

@@ -8,8 +8,9 @@ import { join, relative } from 'node:path';
 
 
 /**
- * Reads all the case files under the given directory. Paths in the result are
- * relative to that directory, using `/` as the separator, and sorted.
+ * Reads all the case files under the given directory, and the fixture copies
+ * (`.json`) kept beside them. Paths in the result are relative to that
+ * directory, using `/` as the separator, and sorted.
  *
  * @param {string} dir The conformance directory.
  * @returns {Promise<Array<{ path: string, text: string }>>} The files.
@@ -19,7 +20,7 @@ export async function loadFiles(dir) {
   const paths   = [];
 
   for (const entry of entries) {
-    if (entry.isFile() && entry.name.endsWith('.txt')) {
+    if (entry.isFile() && /\.(txt|json)$/.test(entry.name)) {
       const full = join(entry.parentPath, entry.name);
       paths.push(relative(dir, full).split('\\').join('/'));
     }

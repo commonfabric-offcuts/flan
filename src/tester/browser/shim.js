@@ -4,9 +4,10 @@
 // Playwright driver calls. `expect` is `@vitest/expect` (Jest's matchers on
 // top of `chai`), which works in a browser where Jest's own `expect` does not.
 //
-// Supported: nested `describe()`, async tests, `test.each()` with array and
-// tagged-template tables, `test.skip()`. Not supported: `test.only()` (a lint
-// error anyway), timeouts, `test.todo()`.
+// Supported: nested `describe()`, async tests, `test.each()` and
+// `describe.each()` with array and tagged-template tables (an array table's
+// object rows get `$key` names, as in Jest), `test.skip()`. Not supported:
+// `test.only()` (a lint error anyway), timeouts, `test.todo()`.
 
 import { JestAsymmetricMatchers, JestChaiExpect, JestExtend } from '@vitest/expect';
 import * as chai from 'chai';
@@ -123,18 +124,41 @@ function tableFromTemplate(strings, values) {
   return rows;
 }
 
+// Turns an `each` table (an array, or a tagged template's parts) into rows,
+// each `{ args, row }`: the arguments to call with, and the object (if any)
+// that `$key` references in the name resolve against.
+function rowsOf(table, templateValues) {
+  if (Array.isArray(table) && !('raw' in table)) {
+    return table.map((entry) => {
+      const isObject = (entry !== null) && (typeof entry === 'object')
+        && !Array.isArray(entry);
+      return {
+        args: Array.isArray(entry) ? entry : [entry],
+        row:  isObject ? entry : null
+      };
+    });
+  }
+
+  return tableFromTemplate(table, templateValues)
+    .map((row) => ({ args: [row], row }));
+}
+
 test.each = (table, ...templateValues) => {
-  const rows = Array.isArray(table) && !('raw' in table)
-    ? table.map((entry) => ({
-      args: Array.isArray(entry) ? entry : [entry],
-      row:  null
-    }))
-    : tableFromTemplate(table, templateValues)
-      .map((row) => ({ args: [row], row }));
+  const rows = rowsOf(table, templateValues);
 
   return (name, fn) => {
     for (const { args, row } of rows) {
       test(formatName(name, args, row), () => fn(...args));
+    }
+  };
+};
+
+describe.each = (table, ...templateValues) => {
+  const rows = rowsOf(table, templateValues);
+
+  return (name, fn) => {
+    for (const { args, row } of rows) {
+      describe(formatName(name, args, row), () => fn(...args));
     }
   };
 };

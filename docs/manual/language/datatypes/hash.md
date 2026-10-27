@@ -77,6 +77,8 @@ $ fvi --write-format=compact <<<'(# "goodHash7": AAECAwQFBgcI #)'
 ## Accessors
 
 * `.type` -- `"hash"`.
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 * `.tag` -- Gets the algorithm tag, as a string.
 * `.bytes` -- Gets the payload, as a byte array.
 

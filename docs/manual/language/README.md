@@ -119,5 +119,7 @@ Contents:
 
 * [Datatypes](./datatypes)
 * [Accessors](./accessors.md)
+* [Hashing](./hashing.md): `.hash` and `.hashUsing()`, and the `fid1`
+  algorithm.
 * [FVJ1](./fvj1.md): the JSON-based wire format, and how values map onto it.
 * [Errors](./errors.md)

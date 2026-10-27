@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/Unavailable@1":{"errorKind":"general","errorMessage":"boom","reason":"error"}}
+
+value.hashUsing("fid1") == (# fid1: _b3kNI1ZoYLlSW_VhxxbfubOMXnkMeMw2kFtjYkwK38 #)
+value.hash == (# fid1: _b3kNI1ZoYLlSW_VhxxbfubOMXnkMeMw2kFtjYkwK38 #)

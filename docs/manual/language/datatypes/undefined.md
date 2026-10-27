@@ -35,5 +35,7 @@ $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 ## Accessors
 
 * `.type` -- `"undefined"`.
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 
 No other accessors apply.

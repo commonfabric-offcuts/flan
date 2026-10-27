@@ -95,7 +95,9 @@ describe('conformance suite', () => {
               line_unused, expr, expected, expectedFvj1, expectedError) => {
             const value      = parseIn(file.readFormat, file.value.text);
             const expression = Expression.parse(expr);
-            const evaluate   = () => expression.evaluate(value);
+            const evaluate   = () => expression.evaluate(value, {
+              defaultHashAlgorithm: file.defaultHash
+            });
 
             if (expectedFvj1 !== null) {
               expect(Fvj1Stringifier.stringify(evaluate())).toBe(expectedFvj1);

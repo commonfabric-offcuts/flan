@@ -50,6 +50,8 @@ $ fvi --write-format=compact <<<'(= durationNsec: 1_500_000_000 =)'
 ## Accessors
 
 * `.type` -- `"durationNsec"`.
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 * `.value` -- Gets the nanosecond count, as an integer.
 
 ```

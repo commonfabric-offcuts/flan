@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:[{"/hole":1000000},"x"]
+
+value.hashUsing("fid1") == (# fid1: Ew_t_IxPg4ZiyA-YA72ZFyXul7NNcdQUDJLaVLEv_Y8 #)
+value.hash == (# fid1: Ew_t_IxPg4ZiyA-YA72ZFyXul7NNcdQUDJLaVLEv_Y8 #)

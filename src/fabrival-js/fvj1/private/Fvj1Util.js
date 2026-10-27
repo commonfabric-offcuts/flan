@@ -28,49 +28,6 @@ export class Fvj1Util {
   static #TAG_REGEX = /^[A-Z][A-Za-z0-9]*@[1-9][0-9]*$/;
 
   /**
-   * Converts a `bigint` to its minimal two's-complement big-endian bytes.
-   *
-   * @param {bigint} n The integer.
-   * @returns {Uint8Array} The bytes, at least one.
-   */
-  static bytesFromBigint(n) {
-    const negative  = n < 0n;
-    const magnitude = negative ? (-n - 1n) : n;
-    const bitLength = (magnitude === 0n) ? 0 : magnitude.toString(2).length;
-    const byteCount = Math.floor(bitLength / 8) + 1;
-    const result    = new Uint8Array(byteCount);
-    let   value     = negative ? ((1n << BigInt(byteCount * 8)) + n) : n;
-
-    for (let i = byteCount - 1; i >= 0; i--) {
-      result[i] = Number(value & 0xffn);
-      value >>= 8n;
-    }
-
-    return result;
-  }
-
-  /**
-   * Converts minimal two's-complement big-endian bytes to a `bigint`. The
-   * caller checks minimality with {@link #isMinimalInteger} first.
-   *
-   * @param {Uint8Array} bytes The bytes, at least one.
-   * @returns {bigint} The integer.
-   */
-  static bigintFromBytes(bytes) {
-    let value = 0n;
-
-    for (const b of bytes) {
-      value = (value << 8n) | BigInt(b);
-    }
-
-    if ((bytes[0] & 0x80) !== 0) {
-      value -= 1n << BigInt(bytes.length * 8);
-    }
-
-    return value;
-  }
-
-  /**
    * Indicates whether a text is a well-formed tag: an uppercase ASCII letter
    * followed by ASCII letters and digits, `@`, and a decimal version with no
    * leading zero.
@@ -80,32 +37,6 @@ export class Fvj1Util {
    */
   static isTag(text) {
     return Fvj1Util.#TAG_REGEX.test(text);
-  }
-
-  /**
-   * Indicates whether two's-complement bytes are minimal: non-empty, and with
-   * no leading `0x00` or `0xff` byte that the sign does not need.
-   *
-   * @param {Uint8Array} bytes The bytes.
-   * @returns {boolean} `true` iff minimal.
-   */
-  static isMinimalInteger(bytes) {
-    if (bytes.length === 0) {
-      return false;
-    } else if (bytes.length === 1) {
-      return true;
-    }
-
-    const first  = bytes[0];
-    const second = bytes[1];
-
-    if (first === 0x00) {
-      return (second & 0x80) !== 0;
-    } else if (first === 0xff) {
-      return (second & 0x80) === 0;
-    }
-
-    return true;
   }
 
   /**

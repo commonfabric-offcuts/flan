@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/EpochNsec@1":"AA"}
+
+value.hashUsing("fid1") == (# fid1: L5Jj9Sv8gqGM3i46EfTcn-EXxcRGzr61nr805Jtb2C4 #)
+value.hash == (# fid1: L5Jj9Sv8gqGM3i46EfTcn-EXxcRGzr61nr805Jtb2C4 #)

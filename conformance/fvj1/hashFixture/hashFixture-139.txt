@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
+
+value.hashUsing("fid1") == (# fid1: I_0KTU2KOYRzQBnU6CF18gsWjsZ1jBCBPSp__uKpajM #)
+value.hash == (# fid1: I_0KTU2KOYRzQBnU6CF18gsWjsZ1jBCBPSp__uKpajM #)

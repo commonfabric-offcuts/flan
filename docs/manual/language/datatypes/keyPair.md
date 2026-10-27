@@ -73,6 +73,8 @@ In simple indented form the value spreads across lines like an instance:
 ## Accessors
 
 * `.type` -- `"keyPair"`.
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 * `.algorithm` -- Gets the algorithm name, as a string.
 * `.publicKey` -- Gets the public key, as a byte array.
 * `.privateKey` -- Gets the private key, as a byte array.

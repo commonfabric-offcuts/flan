@@ -193,11 +193,26 @@ describe('methods', () => {
     expect(BaseFabricValue.HASH_ALGORITHMS).toStrictEqual(['fid1']);
   });
 
-  test('`_model_hashUsing()` checks its argument, then reports the stub', () => {
+  test('`.hash` is an accessor name, applied by the evaluator with its default', () => {
     const value = new FabricInteger(1n);
 
-    expect(() => value._model_hashUsing(new FabricString('fid1')))
-      .toThrow('Hashing is not yet implemented.');
+    expect(BaseFabricValue.ACCESSOR_NAMES).toContain('hash');
+    expect('_model_hash' in value).toBe(false);
+    expect(Expression.parse('value.hash').evaluate(value, { defaultHashAlgorithm: 'fid1' })
+      .equals(value.hashUsing('fid1'))).toBe(true);
+    expect(() => Expression.parse('value.hash').evaluate(value))
+      .toThrow('In step `.hash`: No default hash algorithm is set.');
+  });
+
+  test('`_model_hashUsing()` checks its argument, then hashes', () => {
+    const value = new FabricInteger(1n);
+    const hash  = value._model_hashUsing(new FabricString('fid1'));
+
+    expect(hash).toBeInstanceOf(FabricHash);
+    expect(hash.tag).toBe('fid1');
+    expect(hash.bytes.length).toBe(32);
+    expect(hash.equals(value.hashUsing('fid1'))).toBe(true);
+    expect(hash.equals(new FabricInteger(2n).hashUsing('fid1'))).toBe(false);
     expect(() => value._model_hashUsing(new FabricString('md5')))
       .toThrow('Unknown hash algorithm: `md5`.');
     expect(() => value._model_hashUsing(FabricNull.INSTANCE))

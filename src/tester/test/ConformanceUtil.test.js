@@ -82,16 +82,43 @@ describe('parseFile()', () => {
     ]);
   });
 
+  test('parses the header lines of an access file, in either order', () => {
+    const lines = ['<-- default-hash: fid1', '<-- fvj1'];
+    for (const headers of [lines, [...lines].reverse()]) {
+      const text = `${headers.join('\n')}\nfvj1:1\n\nvalue.hash == (# fid1: AA #)\n`;
+      const got  = ConformanceUtil.parseFile('fvj1/core/core-1.txt', text);
+
+      expect(got.readFormat).toBe('fvj1');
+      expect(got.defaultHash).toBe('fid1');
+      expect(got.value).toStrictEqual({ line: 3, text: 'fvj1:1' });
+      expect(got.accesses[0].line).toBe(5);
+    }
+  });
+
+  test.each`
+    path                       | text                                              | problem
+    ${'a/a-1.txt'}             | ${'<-- default-hash\n1\n\nvalue == 1\n'}           | ${'needs an algorithm name'}
+    ${'a/a-1.txt'}             | ${'<-- default-hash: x\n<-- default-hash: x\n1\n\nvalue == 1\n'} | ${'Duplicate `default-hash`'}
+    ${'a/a-1.txt'}             | ${'<-- fvj1\n<-- fvj1\nfvj1:1\n\nvalue == 1\n'}      | ${'Duplicate read format'}
+    ${'a/a-1.txt'}             | ${'<-- florp\n1\n\nvalue == 1\n'}                  | ${'Unknown read format: florp'}
+    ${'a/a-1.txt'}             | ${'<-- florp: x\n1\n\nvalue == 1\n'}               | ${'Unknown header: florp'}
+    ${'a/a-rejects.txt'}       | ${'<-- default-hash: fid1\n[1\n'}                   | ${'only allowed in an access file'}
+    ${'a/a-conversions.txt'}   | ${'<-- default-hash: fid1\n1\n--> compact\n1\n'}     | ${'only allowed in an access file'}
+  `('rejects the header lines of $text', ({ path, text, problem }) => {
+    expect(() => ConformanceUtil.parseFile(path, text)).toThrow(problem);
+  });
+
   test('parses an access file', () => {
     const text = '{ a: 10,\n  b: true }\n\nvalue["a"] == 10\nerror value["c"]\nvalue.size == 2\n';
     const got  = ConformanceUtil.parseFile('record/record-1.txt', text);
 
     expect(got).toStrictEqual({
-      path:       'record/record-1.txt',
-      readFormat: 'value-literal',
-      area:       'record',
-      kind:       'access',
-      value:      { line: 1, text: '{ a: 10,\n  b: true }' },
+      path:        'record/record-1.txt',
+      readFormat:  'value-literal',
+      defaultHash: null,
+      area:        'record',
+      kind:        'access',
+      value:       { line: 1, text: '{ a: 10,\n  b: true }' },
       accesses: [
         { line: 4, expr: 'value["a"]', expected: '10', expectedFvj1: null, expectedError: null },
         { line: 5, expr: 'value["c"]', expected: null, expectedFvj1: null, expectedError: null },

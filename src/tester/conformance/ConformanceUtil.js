@@ -10,7 +10,10 @@
  * * Round-trip file: `{ path, area, kind: 'round-trip', cases }`, where each
  *   case is `{ line, text }`, `text` being a value in simple indented form.
  * * Access file: `{ path, area, kind: 'access', value, readFormat,
- *   accesses }`, where `value` is `{ line, text }` and each access is
+ *   defaultHash, accesses }`, where `value` is `{ line, text }`,
+ *   `defaultHash` is the default hash algorithm name the file's
+ *   `<-- default-hash: <name>` line gives (or `null` if it has none), and
+ *   each access is
  *   `{ line, expr, expected, expectedFvj1, expectedError }`. `expr` always
  *   starts with `value`. Exactly one of the three expectations is non-null.
  *   For a `==` line whose result side begins with `fvj1:`, `expectedFvj1` is
@@ -30,8 +33,10 @@
  *
  * `readFormat` is the format the text is written in: `value-literal` unless
  * the case (or, for an access file, the value paragraph) begins with the
- * line `<-- fvj1`. `line` is the 1-based line number in the file at which
- * the item starts.
+ * line `<-- fvj1`. The `<-- ` header lines, in any order, each at most
+ * once, come before the text; only an access file may have
+ * `<-- default-hash: <name>`. `line` is the 1-based line number in the
+ * file at which the item starts.
  */
 export class ConformanceUtil {
   //
@@ -65,8 +70,11 @@ export class ConformanceUtil {
   /** @type {RegExp} Matcher for the format line within a conversion case. */
   static #FORMAT_LINE_REGEX = /^--> ([a-z0-9-]+)$/gm;
 
-  /** @type {RegExp} Matcher for a read-format line at the start of a case. */
-  static #READ_FORMAT_LINE_REGEX = /^<-- ([a-z0-9-]+)\n/;
+  /**
+   * @type {RegExp} Matcher for a header line at the start of a case:
+   * `<-- <format>` or `<-- default-hash: <name>`.
+   */
+  static #HEADER_LINE_REGEX = /^<-- ([a-z0-9-]+)(?:: ([a-z0-9-]+))?\n/;
 
   /**
    * Parses all the given files, in order. Files which are not conformance
@@ -148,8 +156,8 @@ export class ConformanceUtil {
     }
 
     const [valueParagraph, rest] = paragraphs;
-    const { readFormat, text: valueText, lines: skipped } =
-      ConformanceUtil.#splitReadFormat(path, valueParagraph);
+    const { readFormat, defaultHash, text: valueText, lines: skipped } =
+      ConformanceUtil.#splitHeaders(path, valueParagraph, true);
     const value    = { line: valueParagraph.line + skipped, text: valueText };
     const accesses = [];
     let   line     = rest.line;
@@ -182,7 +190,9 @@ export class ConformanceUtil {
       line++;
     }
 
-    return { path, area, kind: 'access', value, readFormat, accesses };
+    return {
+      path, area, kind: 'access', value, readFormat, defaultHash, accesses
+    };
   }
 
   /**
@@ -199,7 +209,7 @@ export class ConformanceUtil {
     for (const paragraph of paragraphs) {
       const { line } = paragraph;
       const { readFormat, text } =
-        ConformanceUtil.#splitReadFormat(path, paragraph);
+        ConformanceUtil.#splitHeaders(path, paragraph, false);
       const matches = [...text.matchAll(ConformanceUtil.#FORMAT_LINE_REGEX)];
 
       if (matches.length !== 1) {
@@ -236,7 +246,7 @@ export class ConformanceUtil {
     for (const paragraph of paragraphs) {
       const { line } = paragraph;
       const { readFormat, text } =
-        ConformanceUtil.#splitReadFormat(path, paragraph);
+        ConformanceUtil.#splitHeaders(path, paragraph, false);
       const lines = text.split('\n');
       const last  = lines[lines.length - 1];
       const match = ConformanceUtil.#REJECT_ERROR_LINE_REGEX.exec(last);
@@ -258,28 +268,59 @@ export class ConformanceUtil {
   }
 
   /**
-   * Splits a read-format line (`<-- <format>`) off the start of a paragraph,
-   * if it has one.
+   * Splits the header lines (`<-- <format>` and, where allowed,
+   * `<-- default-hash: <name>`) off the start of a paragraph, if it has any.
    *
    * @param {string} path Path of the file, for error messages.
    * @param {{ line: number, text: string }} paragraph The paragraph.
-   * @returns {{ readFormat: string, text: string, lines: number }} The read
-   *   format (`value-literal` if the paragraph names none), the rest of the
-   *   paragraph's text, and how many lines were split off (`0` or `1`).
+   * @param {boolean} allowDefaultHash Whether a `default-hash` header is
+   *   allowed (only in an access file).
+   * @returns {{ readFormat: string, defaultHash: ?string, text: string,
+   *   lines: number }} The read format (`value-literal` if the paragraph
+   *   names none), the default hash algorithm name (`null` if none), the
+   *   rest of the paragraph's text, and how many lines were split off.
    */
-  static #splitReadFormat(path, paragraph) {
-    const match = ConformanceUtil.#READ_FORMAT_LINE_REGEX.exec(paragraph.text);
+  static #splitHeaders(path, paragraph, allowDefaultHash) {
+    let readFormat  = null;
+    let defaultHash = null;
+    let text        = paragraph.text;
+    let lines       = 0;
 
-    if (!match) {
-      return { readFormat: 'value-literal', text: paragraph.text, lines: 0 };
-    } else if (!ConformanceUtil.READ_FORMATS.includes(match[1])) {
-      throw new Error(`${path}:${paragraph.line}: Unknown read format: ${match[1]}`);
+    for (;;) {
+      const match = ConformanceUtil.#HEADER_LINE_REGEX.exec(text);
+
+      if (!match) {
+        break;
+      }
+
+      const where = `${path}:${paragraph.line + lines}`;
+      const [, name, arg] = match;
+
+      if (name === 'default-hash') {
+        if (!allowDefaultHash) {
+          throw new Error(`${where}: \`default-hash\` is only allowed in an access file.`);
+        } else if (arg === undefined) {
+          throw new Error(`${where}: \`default-hash\` needs an algorithm name.`);
+        } else if (defaultHash !== null) {
+          throw new Error(`${where}: Duplicate \`default-hash\` line.`);
+        }
+        defaultHash = arg;
+      } else if (arg !== undefined) {
+        throw new Error(`${where}: Unknown header: ${name}`);
+      } else if (!ConformanceUtil.READ_FORMATS.includes(name)) {
+        throw new Error(`${where}: Unknown read format: ${name}`);
+      } else if (readFormat !== null) {
+        throw new Error(`${where}: Duplicate read format line.`);
+      } else {
+        readFormat = name;
+      }
+
+      text = text.slice(match[0].length);
+      lines++;
     }
 
     return {
-      readFormat: match[1],
-      text:       paragraph.text.slice(match[0].length),
-      lines:      1
+      readFormat: readFormat ?? 'value-literal', defaultHash, text, lines
     };
   }
 

@@ -9,8 +9,9 @@
 # writes a `tsconfig.json` beside them (plus a declaration for the build-time
 # generated conformance module; the browser harness under `tester/browser/`
 # is left out, since it depends on packages installed only into the built
-# tester tree), runs `tsc` from `out/typecheck/` (installed on first use, or
-# with `--rebuild`), and filters the diagnostics through
+# tester tree), links the copy's `node_modules` to the compiler's (which
+# holds the packages' external dependencies too), runs `tsc` from
+# `out/typecheck/` (installed on first use, or with `--rebuild`), and filters the diagnostics through
 # `src/tester/typecheck/filter-diagnostics.js`, which suppresses the categories
 # whose only fix would be an inline annotation in the source and ratchets
 # their counts against `scripts/lib/typecheck-baseline.json`. See the policy
@@ -53,17 +54,14 @@ done
 # Compiler installation
 #
 
-packageJson=$'{
-  "name": "fabrival-typecheck",
-  "version": "0.0.1",
-  "type": "module",
-  "private": true,
-  "dependencies": {
-    "@types/jest": "^30.0.0",
-    "@types/node": "^24.0.0",
-    "typescript": "^5.9.0"
-  }
-}'
+# The compiler and type declarations, plus the external runtime dependencies
+# of the packages being checked (so that their imports resolve; see the
+# `node_modules` link below).
+packageJson="$(
+    node "${srcDir}/tester/build/make-tree-manifest.js" \
+        "${srcDir}/fabrival-js" fabrival-typecheck \
+        '@types/jest=^30.0.0' '@types/node=^24.0.0' 'typescript=^5.9.0'
+)" || exit "$?"
 
 function install-compiler {
     if (( doRebuild )); then
@@ -94,6 +92,10 @@ for tree in fabrival-js tester; do
         "${srcDir}/${tree}/" "${copyDir}/${tree}/" \
     || exit "$?"
 done
+
+# The external dependencies, which `tsc` resolves the ordinary Node way, from
+# the copy's own `node_modules`.
+ln -sfn "${checkDir}/node_modules" "${copyDir}/node_modules" || exit "$?"
 
 # The conformance module that `scripts/dev-build` generates for the tests.
 mkdir -p "${copyDir}/tester/conformance/generated" || exit "$?"

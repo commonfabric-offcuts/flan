@@ -1,5 +1,5 @@
 null
 
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg #)
 error value.hashUsing(1.5) --> In step `.hashUsing(1.5)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `float`.
-error value.hashUsing(/* a comment */ "fid1") --> In step `.hashUsing(/* a comment */ "fid1")`: Hashing is not yet implemented.
+value.hashUsing(/* a comment */ "fid1") == (# fid1: Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg #)

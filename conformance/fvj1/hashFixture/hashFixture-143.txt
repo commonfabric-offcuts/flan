@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/Problematic@1":{"error":"bang","state":"other-data","tag":"Example@1"}}
+
+value.hashUsing("fid1") == (# fid1: rspdN1WPW6AqZA9cBoppry7ahqH5xT_dqLLUNj0Fxrg #)
+value.hash == (# fid1: rspdN1WPW6AqZA9cBoppry7ahqH5xT_dqLLUNj0Fxrg #)

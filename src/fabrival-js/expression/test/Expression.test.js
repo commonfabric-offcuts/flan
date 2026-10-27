@@ -110,9 +110,13 @@ describe('method steps', () => {
     expect(() => Expression.parse(text)).toThrow(message);
   });
 
-  test('the stub reports after checking the argument', () => {
-    expect(() => evaluate('value.hashUsing("fid1")', '[1]'))
-      .toThrow('In step `.hashUsing("fid1")`: Hashing is not yet implemented.');
+  test('hashes with the named algorithm after checking the argument', () => {
+    const hash = evaluate('value.hashUsing("fid1")', '[1]');
+
+    expect(hash.typeName).toBe('hash');
+    expect(hash.tag).toBe('fid1');
+    expect(hash.equals(ValueParser.parseOne('[1]').hashUsing('fid1'))).toBe(true);
+    expect(evaluate('value.hashUsing("fid1").tag', '[1]').value).toBe('fid1');
     expect(() => evaluate('value.hashUsing("sha256")', '1'))
       .toThrow('In step `.hashUsing("sha256")`: Unknown hash algorithm: `sha256`.');
     expect(() => evaluate('value.hashUsing(1)', '"x"'))
@@ -133,7 +137,50 @@ describe('method steps', () => {
   });
 
   test('the step text is the whole call as written', () => {
-    expect(() => evaluate('value . hashUsing ( "fid1" )', 'null'))
-      .toThrow('In step `. hashUsing ( "fid1" )`: Hashing is not yet implemented.');
+    expect(() => evaluate('value . hashUsing ( 1 )', 'null'))
+      .toThrow('In step `. hashUsing ( 1 )`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `integer`.');
+  });
+});
+
+describe('`.hash`', () => {
+  const withDefault = (expr, text, defaultHashAlgorithm) =>
+    Expression.parse(expr)
+      .evaluate(ValueParser.parseOne(text), { defaultHashAlgorithm });
+
+  test('is `.hashUsing()` with the default algorithm', () => {
+    const value = ValueParser.parseOne('{ a: [1, "two"] }');
+    const want  = value.hashUsing('fid1');
+
+    expect(withDefault('value.hash', '{ a: [1, "two"] }', 'fid1').equals(want))
+      .toBe(true);
+    expect(withDefault('value["a"][0].hash.tag', '{ a: [1] }', 'fid1').value)
+      .toBe('fid1');
+    expect(withDefault('value.hash.hash', '1', 'fid1')
+      .equals(ValueParser.parseOne('1').hashUsing('fid1').hashUsing('fid1'))).toBe(true);
+  });
+
+  test('is a runtime error with no default', () => {
+    const noDefaults = [undefined, null, {}, { defaultHashAlgorithm: null }];
+
+    for (const options of noDefaults) {
+      expect(() => Expression.parse('value.hash')
+        .evaluate(ValueParser.parseOne('1'), options))
+        .toThrow('In step `.hash`: No default hash algorithm is set.');
+    }
+    expect(() => withDefault('value[0].hash', '[1]', null))
+      .toThrow(FabrivalRuntimeError);
+    expect(() => withDefault('value.hash()', '[1]', 'fid1'))
+      .toThrow('In step `.hash()`: Unknown method `.hash()`.');
+  });
+
+  test('rejects an unknown default algorithm as a caller error', () => {
+    expect(() => withDefault('value.hash', '1', 'md5'))
+      .toThrow(FabrivalArgumentError);
+    expect(() => withDefault('value.hash', '1', 'md5'))
+      .toThrow('Unknown hash algorithm: `md5`.');
+    expect(() => withDefault('value.type', '1', 'md5'))
+      .toThrow(FabrivalArgumentError);
+    expect(() => withDefault('value.hash', '1', 1))
+      .toThrow(FabrivalArgumentError);
   });
 });

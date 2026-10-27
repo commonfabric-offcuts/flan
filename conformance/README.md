@@ -8,8 +8,9 @@ This directory contains a set of conformance test cases.
 The top level groups the areas by the syntax their cases are mostly about:
 `valueLiteral/` holds the areas for the value syntax, `fvj1/` the areas for
 the FVJ1 encoding (the project's own cases under `fvj1/core/`, and the cases
-generated from the `labs` fixture under `fvj1/labsFixture/`, beside the
-fixture copy `labs-fixture.json`), and `expression/` the areas for the
+generated from the `labs` fixtures under `fvj1/labsFixture/` and
+`fvj1/hashFixture/`, beside the fixture copies `labs-fixture.json` and
+`hash-fixture.json`), and `expression/` the areas for the
 accessor expression language itself, such as the method form in general
 (`expression/method/`); a type's own area also exercises each accessor and
 method that applies to it. The grouping is organizational only: every
@@ -46,6 +47,12 @@ An "access" file consists of, in order:
 
 * Optionally, a line `<-- <format>` naming the format the value is written
   in (as in a conversion case).
+* Optionally, a line `<-- default-hash: <name>` naming the default hash
+  algorithm in force for the file's access expressions (the one `.hash`
+  uses; see the manual's [hashing](../docs/manual/language/hashing.md) page).
+  Without it, there is no default, and `.hash` is an error. The two `<--`
+  lines may come in either order. Like the `<-- <format>` line, this line is
+  provisional.
 * The text of a single value (no specific spacing requirement).
 * A blank line.
 * One or more access expressions, each starting at the start of a line.
@@ -81,6 +88,31 @@ To be considered correct, an implementation must demonstrate:
   the component as FVJ1 and comparing with `<result>` exactly.
 * For each `error` access, reporting an error when evaluating it, and, when
   the line states a `<message>`, reporting exactly that message.
+
+## The `fvj1/hashFixture` area
+
+The cases under `fvj1/hashFixture/` are generated from the `labs` project's
+hash conformance fixture, a copy of which is kept as `fvj1/hash-fixture.json`,
+by `src/tester/conformance/import-hash-fixture.js`; regenerate rather than
+edit, as for `fvj1/labsFixture/`. The fixture states, per entry, an FVJ1 text
+and its `fid1` hash (the byte stream, the digest, and the string form); the
+converter writes one access file per entry, `hashFixture-<N>.txt`, numbered
+in the fixture's order among the entries written, with the text as the value,
+`fid1` as the default hash algorithm, and two access lines expecting the
+entry's hash: `value.hashUsing("fid1") == (# fid1: ... #)` and `value.hash ==
+(# fid1: ... #)`. The byte streams themselves are checked by the reference
+implementation's unit tests (`src/fabrival-js/fabrival/test/`), which read
+the same fixture copy.
+
+Skipped, and listed by the converter: entries with `patches` (a symbol with
+no registry key, which this language does not have), an entry that relies on
+a standard tag being unregistered in the fixture's decoder (an instance
+tagged `Bytes@1`, which this project's FVJ1 reader always reads as `bytes`;
+the value-syntax form of that case is in the `instance` area instead), and an
+entry whose text this project refuses by design (a `hash` with an empty
+payload). An entry marked as a divergence of the `labs` implementation keeps
+its own `hash`, the format's outcome; an `equals` note needs nothing, since
+the two entries carry the same hash.
 
 ## The `fvj1/labsFixture` area
 

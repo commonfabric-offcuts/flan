@@ -1,6 +1,8 @@
+<-- default-hash: fid1
 undefined
 
 value.type == "undefined"
 error value.size --> In step `.size`: Cannot get `.size` of a value of type `undefined`.
 error value[0] --> In step `[0]`: Cannot index a value of type `undefined`.
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I #)
+value.hash == (# fid1: u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I #)

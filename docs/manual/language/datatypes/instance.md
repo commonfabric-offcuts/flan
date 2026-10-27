@@ -72,6 +72,8 @@ $ fvi --write-format=compact <<<'(: Zoop: @boop :)'
 ## Accessors
 
 * `.type` -- `"instance"` (and notably not the tag).
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 * `.tag` -- Gets the type tag, as a string. The version, if any, is included
   in the string.
 * `.payload` -- Gets the payload.

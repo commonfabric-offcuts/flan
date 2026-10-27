@@ -7,4 +7,5 @@ export * from '@this/expression';
 export * from '@this/fvj1';
 export * from '@this/output';
 export * from '@this/parser';
+export * from '@this/sha256';
 export * from '@this/util';

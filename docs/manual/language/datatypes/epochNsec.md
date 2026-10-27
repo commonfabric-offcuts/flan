@@ -51,6 +51,8 @@ $ fvi --write-format=compact <<<'(= epochNsec: 1700000000000000000 =)'
 ## Accessors
 
 * `.type` -- `"epochNsec"`.
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 * `.value` -- Gets the nanosecond count, as an integer.
 
 ```

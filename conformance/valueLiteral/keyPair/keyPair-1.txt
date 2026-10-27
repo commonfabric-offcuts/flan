@@ -1,3 +1,4 @@
+<-- default-hash: fid1
 (= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 0102 :), privateKey: (: 0x 03 :) } =)
 
 value.type == "keyPair"
@@ -17,4 +18,5 @@ error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `keyPai
 error value.bytes --> In step `.bytes`: Cannot get `.bytes` of a value of type `keyPair`.
 error value[0] --> In step `[0]`: Cannot index a value of type `keyPair`.
 error value["algorithm"] --> In step `["algorithm"]`: Cannot index a value of type `keyPair`.
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: xiRZ4S0Kv0b27q07_mAsJ5FSUFgyt97OycHrd00eXGk #)
+value.hash == (# fid1: xiRZ4S0Kv0b27q07_mAsJ5FSUFgyt97OycHrd00eXGk #)

@@ -101,6 +101,15 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * A digest context used after its digest was taken.
+   *
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static digestAlreadyTaken() {
+    return new FabrivalArgumentError('The digest has already been taken.');
+  }
+
+  /**
    * An attempt to construct an instance of a class which hands out a fixed
    * set of instances.
    *
@@ -260,6 +269,16 @@ export class FabrivalArgumentError extends FabrivalError {
    */
   static unknownFormat(format) {
     return new FabrivalArgumentError(`Unknown format: \`${FabrivalArgumentError.#describe(format)}\`.`);
+  }
+
+  /**
+   * A hash algorithm name which the language does not define.
+   *
+   * @param {string} name The name.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static unknownHashAlgorithm(name) {
+    return new FabrivalArgumentError(`Unknown hash algorithm: \`${name}\`.`);
   }
 
   /**

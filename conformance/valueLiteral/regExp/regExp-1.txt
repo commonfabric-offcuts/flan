@@ -1,3 +1,4 @@
+<-- default-hash: fid1
 (= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
 
 value.type == "regExp"
@@ -13,4 +14,5 @@ error value.length --> In step `.length`: Cannot get `.length` of a value of typ
 error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `regExp`.
 error value[0] --> In step `[0]`: Cannot index a value of type `regExp`.
 error value["source"] --> In step `["source"]`: Cannot index a value of type `regExp`.
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw #)
+value.hash == (# fid1: A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw #)

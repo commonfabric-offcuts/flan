@@ -25,5 +25,7 @@ spelling is never used on output.
 ## Accessors
 
 * `.type` -- `"null"`.
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 
 No other accessors apply.

@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:"\"\\/\b\f\n\r\t\u0000\u001f "
+
+value.hashUsing("fid1") == (# fid1: q0zHICGgYWPGvnuLPZIbjyzKSB7EYIUj9dqDJU04caA #)
+value.hash == (# fid1: q0zHICGgYWPGvnuLPZIbjyzKSB7EYIUj9dqDJU04caA #)

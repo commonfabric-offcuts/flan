@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/SpecialNumber@1":"+Infinity"}
+
+value.hashUsing("fid1") == (# fid1: MyumcDuMw3oK9wQPrqvr8iMUYH5tE_tFXB7lDU_hEaQ #)
+value.hash == (# fid1: MyumcDuMw3oK9wQPrqvr8iMUYH5tE_tFXB7lDU_hEaQ #)

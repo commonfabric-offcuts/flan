@@ -1,3 +1,4 @@
+<-- default-hash: fid1
 -12345
 
 value.type == "integer"
@@ -5,4 +6,5 @@ error value.length --> In step `.length`: Cannot get `.length` of a value of typ
 error value.size --> In step `.size`: Cannot get `.size` of a value of type `integer`.
 error value[0] --> In step `[0]`: Cannot index a value of type `integer`.
 error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `integer`.
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs #)
+value.hash == (# fid1: pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs #)

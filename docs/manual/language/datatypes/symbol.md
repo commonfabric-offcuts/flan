@@ -54,6 +54,8 @@ $ fvi --write-format=compact <<<'@"x y"'
 ## Accessors
 
 * `.type` -- `"symbol"`.
+* `.hash` -- The value's hash under the default algorithm; see
+  [hashing](../hashing.md).
 * `.string` -- Gets the symbol's string (its "key string").
 
 ```

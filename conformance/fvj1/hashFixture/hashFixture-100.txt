@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/quote":{"/quote":{"/x":1}}}
+
+value.hashUsing("fid1") == (# fid1: p6uzJGnpuTZi3d0zsNRZ8v63zdUG0JZH68l4swmJ92E #)
+value.hash == (# fid1: p6uzJGnpuTZi3d0zsNRZ8v63zdUG0JZH68l4swmJ92E #)

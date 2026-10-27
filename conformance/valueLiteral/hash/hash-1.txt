@@ -1,3 +1,4 @@
+<-- default-hash: fid1
 (# goodHash7: AAECAwQFBgcI #)
 
 value.type == "hash"
@@ -14,4 +15,5 @@ error value.string --> In step `.string`: Cannot get `.string` of a value of typ
 error value[0] --> In step `[0]`: Cannot index a value of type `hash`.
 error value["tag"] --> In step `["tag"]`: Cannot index a value of type `hash`.
 error value.bytes.tag --> In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
-error value.hashUsing("fid1") --> In step `.hashUsing("fid1")`: Hashing is not yet implemented.
+value.hashUsing("fid1") == (# fid1: QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w #)
+value.hash == (# fid1: QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w #)

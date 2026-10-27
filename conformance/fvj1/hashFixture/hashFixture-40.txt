@@ -1,0 +1,6 @@
+<-- fvj1
+<-- default-hash: fid1
+fvj1:{"/BigInt@1":"_w"}
+
+value.hashUsing("fid1") == (# fid1: q7JYAaSFIULBmNCCl6LUXDc3MDAQejfhvukZ5PEhIEo #)
+value.hash == (# fid1: q7JYAaSFIULBmNCCl6LUXDc3MDAQejfhvukZ5PEhIEo #)
