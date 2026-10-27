@@ -16,7 +16,9 @@ it refuses.
 
 ## Reading
 
-An FVJ1 text is the prefix `fvj1:` and then one JSON value. JSON whitespace
+An FVJ1 text is the prefix `fvj1:` and then one JSON value, carried as UTF-8
+under the same [text encoding](./README.md#text-encoding) rules as the value
+syntax. JSON whitespace
 (space, tab, newline, carriage return) may appear before the prefix, between
 the prefix and the JSON, inside the JSON wherever JSON allows it, and after.
 A series of values is simply one such text after another. Reading follows the

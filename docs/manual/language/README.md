@@ -26,6 +26,30 @@ divergence is by design rather than by accident.
 
 ## Lexical structure
 
+### Text encoding
+
+The language is defined over Unicode code points: a text is a sequence of
+code points, and every rule below, and every location in an error message, is
+in those terms. When a text is carried as bytes, the encoding is UTF-8. This
+applies to the value syntax and to [FVJ1](./fvj1.md) alike.
+
+* Input bytes must be well-formed UTF-8. An invalid byte sequence is a syntax
+  error, located at the start of the sequence; it is never read as a
+  replacement character.
+* An unpaired surrogate cannot appear in well-formed UTF-8, so the only way to
+  write one in a [`string`](./datatypes/string.md) is a `\u{...}` escape;
+  on output it is always written as that escape.
+* UTF-8 text carries no byte order mark. A leading `U+FEFF` is an ordinary
+  character, which begins no token and so is a syntax error (`Unexpected
+  character`).
+* Output is UTF-8, with no byte order mark, and is always well-formed.
+
+Nothing is specified for text carried in any other encoding, including the
+other Unicode encodings; whether and how such text is accepted is up to the
+implementation.
+
+### Tokens, whitespace, and comments
+
 The text of a value is a sequence of tokens, optionally separated by whitespace
 and comments.
 

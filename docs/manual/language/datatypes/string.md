@@ -20,8 +20,12 @@ accepted.
 
 Each `stringChar` is one of:
 
-* Any character other than `"` and `\`, which stands for itself. This allows
-  arbitrary Unicode content to be written directly.
+* Any character other than `"`, `\`, and an ASCII control character, which
+  stands for itself. This allows arbitrary Unicode content to be written
+  directly. The ASCII control characters are `U+0000` through `U+001F` and
+  `U+007F` (DEL); of these, only newline, carriage return, and tab may appear
+  raw, and every other one must be written as an escape (below). A raw one is
+  a syntax error.
 * One of the backslash escapes `\\` (backslash), `\"` (double quote), `\n`
   (newline), `\t` (tab), and `\r` (carriage return).
 * The arbitrary Unicode value escape `\u{xxxx}`, where `xxxx` is one or more
@@ -29,6 +33,10 @@ Each `stringChar` is one of:
   `10ffff`, _including unpaired surrogates_ such as `\u{d800}`. The braces are
   required; the JavaScript forms `A` and `\x41` are syntax errors, as is
   an empty `\u{}`.
+* An unpaired surrogate can be written _only_ as a `\u{...}` escape: text is
+  carried as UTF-8 (see [Text encoding](../README.md#text-encoding)), which
+  cannot hold one. On output, an unpaired surrogate is always written as that
+  escape.
 * `\` followed by a newline, which is ignored entirely (neither the backslash
   nor the newline is part of the string). This allows a long string to be
   continued across lines.

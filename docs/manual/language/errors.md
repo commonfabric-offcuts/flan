@@ -169,10 +169,21 @@ between the backticks instead, so a string shows with its double quotes, as in
 
 Each of these is located at the start of the offending token.
 
+* `Invalid UTF-8 byte sequence at byte <offset>.` -- In text carried as
+  bytes, a byte sequence which is not well-formed UTF-8 (see [Text
+  encoding](./README.md#text-encoding)). `<offset>` is the zero-based offset
+  of the sequence's first byte, in plain decimal; the location is where that
+  sequence begins in the text decoded up to it.
 * `Unexpected character: `<char>`.` -- A character which begins no token at
   all, such as `'`, `~`, a `(` not followed by `:`, `#`, or `=`, or a `=` not
   followed by `)`. (A `]` or a `:)` where a value is required is a token, and
-  so an `Unexpected token`.)
+  so an `Unexpected token`.) A character that is not graphic (a control,
+  format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
+  escape.
+* `Unescaped control character `\u{<hex>}` in string.` -- An ASCII control
+  character (`U+0000` through `U+001F`, or `U+007F`) other than newline,
+  carriage return, or tab, appearing raw inside a string literal. `<hex>` is
+  the code point in minimal lower case hex. Located at the character.
 * `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected.
   Includes a keyword run together with more word characters, such as

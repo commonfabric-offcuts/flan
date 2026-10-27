@@ -13,7 +13,7 @@ import { argv, exit } from 'node:process';
 
 import {
   Expression, FabrivalError, FabrivalSyntaxError, Fvj1Parser, Fvj1Stringifier,
-  Stringifier, ValueParser
+  Stringifier, Utf8, ValueParser
 } from '@this/fabrival';
 
 import { Options } from '#p/Options';
@@ -195,7 +195,8 @@ function parseArgs(args) {
 
 /**
  * Gets the text of a source: as given for a `--value` source, or read from the
- * file or stdin otherwise. A read failure is reported and exits with status 1.
+ * file or stdin and decoded as UTF-8 otherwise. A read failure or an invalid
+ * byte sequence is reported and exits with status 1.
  *
  * @param {Source} source The source.
  * @returns {string} The text.
@@ -205,22 +206,34 @@ function textOf(source) {
     return source.text;
   }
 
+  let bytes;
+
   try {
-    return readInput(source.path);
+    bytes = readInput(source.path);
   } catch (e) {
     write(2, `fvi: ${source.name}: ${e.message}\n`);
     return exit(1);
   }
+
+  try {
+    return Utf8.decode(bytes, source.name);
+  } catch (e) {
+    if (e instanceof FabrivalSyntaxError) {
+      write(2, `${formatError(e, source.name)}\n`);
+      return exit(1);
+    }
+    throw e;
+  }
 }
 
 /**
- * Reads all of a file, or of stdin for `-`.
+ * Reads all of a file, or of stdin for `-`, as bytes.
  *
  * @param {string} path The path.
- * @returns {string} The contents.
+ * @returns {Uint8Array} The contents.
  */
 function readInput(path) {
-  return readFileSync((path === '-') ? 0 : path, 'utf-8');
+  return readFileSync((path === '-') ? 0 : path);
 }
 
 /**

@@ -341,6 +341,20 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * An ASCII control character, other than newline, carriage return, or tab,
+   * appearing raw inside a string literal.
+   *
+   * @param {number} codePoint The character's code point.
+   * @param {object} location Where (the character).
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static stringControlCharacter(codePoint, location) {
+    return new FabrivalSyntaxError(
+      `Unescaped control character \`\\u{${codePoint.toString(16)}}\` in string.`,
+      location);
+  }
+
+  /**
    * An `unavailable` payload with reason `error` but no error kind.
    *
    * @param {object} location Where.
@@ -399,15 +413,28 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A character which cannot begin a value.
+   * A character which cannot begin a value. A character that is not graphic
+   * (a control, format, separator, or otherwise invisible character) is shown
+   * as its `\u{...}` escape, so that the message shows something.
    *
    * @param {string} char The character.
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
   static unexpectedCharacter(char, location) {
-    return new FabrivalSyntaxError(`Unexpected character: \`${char}\`.`, location);
+    const shown = FabrivalSyntaxError.#NON_GRAPHIC_REGEX.test(char)
+      ? `\\u{${char.codePointAt(0).toString(16)}}`
+      : char;
+
+    return new FabrivalSyntaxError(`Unexpected character: \`${shown}\`.`, location);
   }
+
+  /**
+   * @type {RegExp} Matcher for a single character which is not graphic: a
+   * control, format, surrogate, private-use, or unassigned character, or a
+   * separator other than an ordinary space.
+   */
+  static #NON_GRAPHIC_REGEX = /^(?:\p{C}|\p{Zl}|\p{Zp}|[^\P{Zs} ])$/u;
 
   /**
    * A token which is present but not allowed where it is, where something
@@ -724,6 +751,20 @@ export class FabrivalSyntaxError extends FabrivalError {
   static fvj1StateUnavailableUnknownReason(reason, location) {
     return FabrivalSyntaxError.#badState('Unavailable@1',
       `Unknown unavailable reason: \`${reason}\`.`, location);
+  }
+
+  /**
+   * A byte sequence which is not well-formed UTF-8, in text carried as
+   * bytes.
+   *
+   * @param {number} byteOffset The offset of the first byte of the sequence.
+   * @param {object} location Where (the start of the sequence, in the text
+   *   decoded so far).
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static invalidUtf8(byteOffset, location) {
+    return new FabrivalSyntaxError(
+      `Invalid UTF-8 byte sequence at byte ${byteOffset}.`, location);
   }
 
   /**

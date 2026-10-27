@@ -60,6 +60,10 @@ required for the syntax to be unambiguous: two adjacent numbers need whitespace
 between them, but `[1][2]` is two values. Whitespace and comments between
 values are allowed and ignored, just as they are within a value.
 
+Input bytes, from stdin or a file, are decoded as UTF-8 (see [Text
+encoding](./language/README.md#text-encoding)); an invalid byte sequence is a
+syntax error, located where it occurs.
+
 Zero values is fine: there is no output, and the run succeeds.
 
 The series is read from stdin unless one or more `--read-from=<path>` options

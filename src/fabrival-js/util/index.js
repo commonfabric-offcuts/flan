@@ -4,3 +4,5 @@ export { Base64Url } from '#x/Base64Url';
 export { Base64UrlProblem } from '#x/Base64UrlProblem';
 export { IdentifierUtil } from '#x/IdentifierUtil';
 export { StringUtil } from '#x/StringUtil';
+export { Utf8 } from '#x/Utf8';
+export { Utf8Problem } from '#x/Utf8Problem';

@@ -69,7 +69,20 @@ export class StringTokenizer extends BaseTokenizer {
       return this.#scanEscape(mark);
     }
 
-    while (!stream.atEnd && (stream.peek() !== '"') && (stream.peek() !== '\\')) {
+    for (;;) {
+      const next = stream.peek();
+
+      if (stream.atEnd || (next === '"') || (next === '\\')) {
+        break;
+      }
+
+      const control = StringTokenizer.#disallowedControlOf(next);
+
+      if (control !== null) {
+        throw FabrivalSyntaxError.stringControlCharacter(
+          control, stream.location);
+      }
+
       stream.advance();
     }
 
@@ -140,6 +153,25 @@ export class StringTokenizer extends BaseTokenizer {
   static #SIMPLE_ESCAPES = new Map([
     ['\\', '\\'], ['"', '"'], ['n', '\n'], ['t', '\t'], ['r', '\r']
   ]);
+
+  /**
+   * Gets the code point of a character if it is an ASCII control character
+   * that may not appear raw in a string: `U+0000` through `U+001F` and
+   * `U+007F`, other than newline, carriage return, and tab.
+   *
+   * @param {string} char The character.
+   * @returns {?number} Its code point if it is such a character, else
+   *   `null`.
+   */
+  static #disallowedControlOf(char) {
+    const cp = char.codePointAt(0) ?? 0;
+
+    if ((char === '\n') || (char === '\r') || (char === '\t')) {
+      return null;
+    }
+
+    return ((cp < 0x20) || (cp === 0x7f)) ? cp : null;
+  }
 
   static {
     Object.freeze(this);

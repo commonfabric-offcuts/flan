@@ -10,6 +10,17 @@ import { ValueParser } from '@this/parser';
 const compact = (text) =>
   Stringifier.stringify(ValueParser.parseOne(text), Stringifier.COMPACT);
 
+describe('non-graphic unexpected characters', () => {
+  test('are shown as escapes in the message', () => {
+    expect(() => ValueParser.parseOne('\ufeff1'))
+      .toThrow('1:1: Unexpected character: `\\u{feff}`.');
+    expect(() => ValueParser.parseOne('\u20281'))
+      .toThrow('1:1: Unexpected character: `\\u{2028}`.');
+    expect(() => ValueParser.parseOne('~'))
+      .toThrow('1:1: Unexpected character: `~`.');
+  });
+});
+
 describe('parseOne()', () => {
   test('rejects empty input', () => {
     expect(() => ValueParser.parseOne('')).toThrow(FabrivalSyntaxError);
@@ -164,5 +175,28 @@ describe('parseStream()', () => {
       }
     }).toThrow(FabrivalSyntaxError);
     expect(got.map((v) => v.value)).toStrictEqual([1n, 2n]);
+  });
+});
+
+describe('control characters in strings', () => {
+  test.each`
+    text                 | message
+    ${'"a\x01b"'}        | ${'1:3: Unescaped control character `\\u{1}` in string.'}
+    ${'"\x7f"'}          | ${'1:2: Unescaped control character `\\u{7f}` in string.'}
+    ${'"ab\x00"'}        | ${'1:4: Unescaped control character `\\u{0}` in string.'}
+    ${'[1,\n "x\x1fy"]'} | ${'2:4: Unescaped control character `\\u{1f}` in string.'}
+  `('rejects a raw control character: $message', ({ text, message }) => {
+    expect(() => ValueParser.parseOne(text)).toThrow(FabrivalSyntaxError);
+    expect(() => ValueParser.parseOne(text)).toThrow(message);
+  });
+
+  test.each`
+    text            | expected
+    ${'"a\tb"'}     | ${'"a\\tb"'}
+    ${'"a\nb"'}     | ${'"a\\nb"'}
+    ${'"a\rb"'}     | ${'"a\\rb"'}
+    ${'"a\\u{1}b"'} | ${'"a\\u{1}b"'}
+  `('accepts raw tab, newline, and carriage return, and escapes: $expected', ({ text, expected }) => {
+    expect(compact(text)).toBe(expected);
   });
 });
