@@ -1,6 +1,19 @@
-import { NobleHasher } from '#p/NobleHasher';
-import { NodeHasher } from '#p/NodeHasher';
+/**
+ * @typedef {typeof import('#p/NodeHasher').NodeHasher} NodeHasherClass
+ * @typedef {typeof import('#p/NobleHasher').NobleHasher} NobleHasherClass
+ */
 
+/**
+ * The implementation in use. Only the chosen one is loaded: under Node the
+ * `node:crypto` hasher, elsewhere the Noble hasher. The choice is made before
+ * either module is imported, so that the unused implementation's code (and,
+ * for Noble, its dependency) is never loaded.
+ *
+ * @type {NodeHasherClass|NobleHasherClass}
+ */
+const Hasher = (globalThis.process?.versions?.node)
+  ? (await import('#p/NodeHasher')).NodeHasher
+  : (await import('#p/NobleHasher')).NobleHasher;
 
 /**
  * SHA-256 (FIPS 180-4), through whichever implementation is best here,
@@ -19,8 +32,8 @@ export class Sha256 {
   // Static members
   //
 
-  /** @type {typeof NodeHasher|typeof NobleHasher} The implementation. */
-  static #Hasher = NodeHasher.isAvailable ? NodeHasher : NobleHasher;
+  /** @type {typeof Hasher} The implementation in use; see {@link Hasher}. */
+  static #Hasher = Hasher;
 
   /**
    * @returns {string} Name of the implementation in use: `node` or `noble`.
@@ -32,7 +45,7 @@ export class Sha256 {
   /**
    * Makes a new incremental hasher.
    *
-   * @returns {NodeHasher|NobleHasher} The hasher.
+   * @returns {InstanceType<typeof Hasher>} The hasher.
    */
   static create() {
     return new Sha256.#Hasher();
