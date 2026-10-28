@@ -348,6 +348,17 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * An options object with a key the callee does not define.
+   *
+   * @param {string} argumentName The argument name.
+   * @param {string} key The unrecognized key.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static unknownOption(argumentName, key) {
+    return new FabrivalArgumentError(`\`${argumentName}\` has unrecognized option \`${key}\`.`);
+  }
+
+  /**
    * A hash algorithm registration under a name already registered to a
    * different class.
    *

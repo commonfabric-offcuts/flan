@@ -23,10 +23,11 @@
 //   property and is kept. Also TS2345 where an argument of a `BaseFabricValue`
 //   type is passed where a specific value class is expected, for the same
 //   reason.
-// * `tests-misuse`: TS2345, TS2554, TS2556, TS2739, and TS2740 in test files,
-//   which pass wrong argument types, shapes, or counts on purpose to assert
-//   that the library rejects them (or spread `test.each` rows); its only fix
-//   would be `@ts-expect-error` on each such line.
+// * `tests-misuse`: TS2345, TS2353, TS2554, TS2556, TS2561, TS2739, and
+//   TS2740 in test files, which pass wrong argument types, shapes, counts, or
+//   option keys on purpose to assert that the library rejects them (or spread
+//   `test.each` rows); its only fix would be `@ts-expect-error` on each such
+//   line.
 // * `nullability`: TS18046, TS18048, TS2531, TS2532, and TS2488, where a value
 //   is possibly `undefined` or `null` by the compiler's reckoning (a `catch`
 //   binding, `codePointAt()`, a regex `exec()` that always matches) but not by
@@ -62,7 +63,7 @@ const ARGUMENT_REGEX =
   /^Argument of type '(.*)' is not assignable to parameter of type '([A-Za-z]+)'\.$/;
 
 /** @type {Set<string>} Codes suppressed in test files only. */
-const TEST_MISUSE_CODES = new Set(['TS2345', 'TS2554', 'TS2556', 'TS2739', 'TS2740']);
+const TEST_MISUSE_CODES = new Set(['TS2345', 'TS2554', 'TS2556', 'TS2739', 'TS2740', 'TS2353', 'TS2561']);
 
 /** @type {Set<string>} Codes suppressed everywhere. */
 const NULLABILITY_CODES =

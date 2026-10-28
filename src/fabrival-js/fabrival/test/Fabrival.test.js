@@ -35,6 +35,10 @@ describe('Fabrival.init()', () => {
 
   test('rejects malformed options', () => {
     expect(() => Fabrival.init(null)).toThrow(FabrivalArgumentError);
+    expect(() => Fabrival.init({ hashAlgorithm: [Fid1] }))
+      .toThrow('`options` has unrecognized option `hashAlgorithm`.');
+    expect(() => Fabrival.init({ hashAlgorithms: [Fid1], florp: 1 }))
+      .toThrow(FabrivalArgumentError);
     expect(() => Fabrival.init({ hashAlgorithms: Fid1 }))
       .toThrow(FabrivalArgumentError);
     expect(() => Fabrival.init({ hashAlgorithms: [{}] }))

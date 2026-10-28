@@ -26,13 +26,20 @@ export class Fabrival {
    *   takes it. The default is the language's own, `[Fid1]`. A program with
    *   an algorithm of its own lists it along with `Fid1`, which `.hash`
    *   needs since `fid1` is the default algorithm.
+   * @throws {FabrivalArgumentError} Thrown if `options` is not an object,
+   *   has a key other than those above, or has a malformed value.
    */
   static init(options = {}) {
     if ((options === null) || (typeof options !== 'object')) {
       throw FabrivalArgumentError.mustBe('options', 'object');
     }
 
-    const { hashAlgorithms = [Fid1] } = options;
+    const { hashAlgorithms = [Fid1], ...rest } = options;
+    const unknown = Object.keys(rest);
+
+    if (unknown.length !== 0) {
+      throw FabrivalArgumentError.unknownOption('options', unknown[0]);
+    }
 
     if (!Array.isArray(hashAlgorithms)) {
       throw FabrivalArgumentError.mustBe('options.hashAlgorithms', 'array');
