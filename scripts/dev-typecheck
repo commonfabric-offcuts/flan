@@ -60,7 +60,8 @@ done
 packageJson="$(
     node "${srcDir}/tester/build/make-tree-manifest.js" \
         "${srcDir}/fabrival-js" fabrival-typecheck \
-        '@types/jest=^30.0.0' '@types/node=^24.0.0' 'typescript=^5.9.0'
+        '@types/jest=^30.0.0' '@types/node=^24.0.0' 'esbuild=^0.28.2' \
+        'typescript=^5.9.0'
 )" || exit "$?"
 
 function install-compiler {
@@ -105,6 +106,14 @@ cat > "${copyDir}/tester/conformance/generated/files.d.ts" << 'EOD'
 export const CONFORMANCE_FILES: Array<{ path: string, text: string }>;
 EOD
 
+# The build-time define of the standalone build (`src/tester/build/
+# build-sea.js`), which the CLI checks for with `typeof`.
+cat > "${copyDir}/build-defines.d.ts" << 'EOD'
+// Declarations for identifiers that a bundling build may define; see
+// `src/tester/build/build-sea.js`.
+declare const FVI_VERSION: string | undefined;
+EOD
+
 cat > "${copyDir}/tsconfig.json" << EOD
 {
   "compilerOptions": {
@@ -127,7 +136,9 @@ cat > "${copyDir}/tsconfig.json" << EOD
     },
     "skipLibCheck": true
   },
-  "include": ["./fabrival-js/**/*.js", "./tester/**/*.js"],
+  "include": [
+    "./build-defines.d.ts", "./fabrival-js/**/*.js", "./tester/**/*.js"
+  ],
   "exclude": ["./tester/browser/**"]
 }
 EOD

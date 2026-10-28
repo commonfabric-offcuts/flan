@@ -131,7 +131,7 @@ guidelines under `docs/development/coding-guidelines/` for what the rules mean.
 ## Building
 
 ```
-scripts/dev-build [--clean] [--js] [--rust]
+scripts/dev-build [--clean] [--js] [--rust] [--sea]
 ```
 
 JavaScript: assembles `src/fabrival-js` as a Node-resolvable tree under
@@ -180,6 +180,33 @@ in.
 
 `--js` or `--rust` builds just that side. `--clean` removes `out/` first;
 `scripts/dev-clean` does only that.
+
+### Standalone binary
+
+```
+scripts/dev-build --sea
+```
+
+Builds `out/node-sea/fvi`, a standalone `fvi` that runs with no Node installation:
+a Node [single-executable
+application](https://nodejs.org/docs/latest-v26.x/api/single-executable-applications.html),
+which is a copy of a `node` binary with the CLI injected. The build
+(`src/tester/build/build-sea.js`) bundles `out/fabrival-js`'s CLI into one ES
+module with esbuild (baking the version in, since the binary carries no
+package manifest), writes the SEA configuration, has Node build the
+executable, and on macOS re-signs it. It is opt-in (`--sea` implies `--js`)
+because the result is the size of Node itself, about 140 MiB.
+
+The `node` that builds the SEA is the one copied into it, and it must have
+been compiled with SEA support. The Homebrew build of Node is not, so on a
+host whose Node lacks it the build fetches the official build of the same
+version for the host platform and architecture from `nodejs.org`, checks it
+against the published SHA-256 sums, and keeps it under `out/node-sea/node-dist/`
+for the next build. That needs network access once per Node version. Official
+builds are tarballs for macOS and Linux; a Windows host needs a Node with SEA
+support on `PATH`.
+
+`scripts/dev-conformance --sea` runs the conformance suite against the binary.
 
 ## Testing
 
@@ -236,7 +263,8 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 ## Conformance
 
 ```
-scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--only=<text>] \
+scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
+    [--only=<text>] \
     [--jobs=<n>] [--fvi=<path>]
 ```
 

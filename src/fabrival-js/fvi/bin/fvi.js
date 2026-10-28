@@ -250,6 +250,24 @@ function readInput(path) {
 }
 
 /**
+ * Gets the version of this program: the one baked in by a standalone build
+ * (`FVI_VERSION`, which `src/tester/build/build-sea.js` defines when it
+ * bundles this file), or else the one in the package manifest beside this
+ * file.
+ *
+ * @returns {string} The version.
+ */
+function versionOf() {
+  if (typeof FVI_VERSION === 'string') {
+    return FVI_VERSION;
+  }
+
+  const manifestUrl = new URL('../package.json', import.meta.url);
+
+  return JSON.parse(readFileSync(manifestUrl, 'utf-8')).version;
+}
+
+/**
  * Formats an error from the library for stderr.
  *
  * @param {FabrivalError} error The error.
@@ -279,8 +297,7 @@ function main() {
     write(1, `${USAGE}\n`);
     exit(0);
   } else if (optionArgs.includes('--version')) {
-    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf-8'));
-    write(1, `fvi ${version}\n`);
+    write(1, `fvi ${versionOf()}\n`);
     exit(0);
   }
 

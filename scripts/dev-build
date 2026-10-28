@@ -2,7 +2,7 @@
 #
 # Builds everything into `out/`. See `docs/development/building.md`.
 #
-#     scripts/dev-build [--clean] [--js] [--rust]
+#     scripts/dev-build [--clean] [--js] [--rust] [--sea]
 #
 # JavaScript: assembles `src/fabrival-js`'s packages under
 # `out/fabrival-js/node_modules/@this/` (with a generated top-level
@@ -18,6 +18,11 @@
 # results in `out/fabrival-rust`: `fvi` (native CLI), `fvi.wasm` (CLI for
 # `wasmtime`), and `fabrival.wasm` with its extracted `fabrival.wit`.
 #
+# Standalone binary (`--sea`, which implies `--js`): bundles the CLI with
+# esbuild and builds a Node single-executable application from it,
+# `out/node-sea/fvi`, which runs without a Node installation. Opt-in, since it
+# copies the whole Node binary.
+#
 # `--js` or `--rust` builds just that side; `--clean` removes `out/` first.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
@@ -30,12 +35,14 @@
 doClean=0
 doJs=0
 doRust=0
+doSea=0
 
 for arg in "$@"; do
     case "${arg}" in
         --clean) doClean=1 ;;
         --js)    doJs=1 ;;
         --rust)  doRust=1 ;;
+        --sea)   doSea=1; doJs=1 ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -52,7 +59,7 @@ done
 # Main script
 #
 
-if (( !doJs && !doRust )); then
+if (( !doJs && !doRust && !doSea )); then
     doJs=1
     doRust=1
 fi
@@ -87,6 +94,13 @@ EOF
 
     # Idempotent and quick when the browser is already present.
     (cd "${outDir}/tester" && npx playwright install chromium) || exit "$?"
+fi
+
+if (( doSea )); then
+    echo '=== Standalone binary'
+    node "${outDir}/tester/build/build-sea.js" \
+        "${outDir}/fabrival-js" "${outDir}/node-sea" \
+    || exit "$?"
 fi
 
 if (( doRust )); then

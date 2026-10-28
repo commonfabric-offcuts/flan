@@ -3,14 +3,16 @@
 # Runs the conformance cases (`conformance/`) against built `fvi`
 # implementations. See `docs/development/building.md`.
 #
-#     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] \
+#     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
 #         [--only=<text>] [--jobs=<n>] [--fvi=<path>]
 #
-# With none of `--js`, `--rust`, `--wasm`, or `--fvi`, runs against all three
-# built implementations: the JS CLI (`out/fabrival-js/bin/fvi.js`), the native
-# Rust CLI (`out/fabrival-rust/fvi`), and the Rust WASM CLI
-# (`out/fabrival-rust/fvi.wasm`, under `wasmtime`). `--fvi` instead runs
-# against the given executable. `--build` runs `scripts/dev-build` first.
+# With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against
+# the three implementations a default build makes: the JS CLI
+# (`out/fabrival-js/bin/fvi.js`), the native Rust CLI (`out/fabrival-rust/fvi`),
+# and the Rust WASM CLI (`out/fabrival-rust/fvi.wasm`, under `wasmtime`).
+# `--sea` runs against the standalone binary (`out/sea/fvi`, which
+# `scripts/dev-build --sea` makes), and `--fvi` against the given executable.
+# `--build` runs `scripts/dev-build` first (with `--sea` when that is asked).
 # `--only` and `--jobs` pass through to the runner,
 # `src/tester/conformance/run-cli.js`.
 
@@ -25,6 +27,7 @@ doBuild=0
 doJs=0
 doRust=0
 doWasm=0
+doSea=0
 fviPath=''
 runnerArgs=()
 
@@ -34,6 +37,7 @@ for arg in "$@"; do
         --js)     doJs=1 ;;
         --rust)   doRust=1 ;;
         --wasm)   doWasm=1 ;;
+        --sea)    doSea=1 ;;
         --fvi=*)  fviPath="${arg#--fvi=}" ;;
         --only=*|--jobs=*)
             runnerArgs+=("${arg}")
@@ -49,7 +53,7 @@ for arg in "$@"; do
     esac
 done
 
-if (( !doJs && !doRust && !doWasm )) && [[ ${fviPath} == '' ]]; then
+if (( !doJs && !doRust && !doWasm && !doSea )) && [[ ${fviPath} == '' ]]; then
     doJs=1
     doRust=1
     doWasm=1
@@ -61,7 +65,11 @@ fi
 #
 
 if (( doBuild )); then
-    "${projectDir}/scripts/dev-build" || exit "$?"
+    buildArgs=()
+    if (( doSea )); then
+        buildArgs+=(--sea)
+    fi
+    "${projectDir}/scripts/dev-build" "${buildArgs[@]}" || exit "$?"
 fi
 
 runner="${outDir}/tester/conformance/run-cli.js"
@@ -98,6 +106,10 @@ if (( doWasm )); then
     . "${projectDir}/scripts/dev-setup.sh"
     run-against 'Rust (WASM)' wasmtime run "${outDir}/fabrival-rust/fvi.wasm" \
     || (( errors++ ))
+fi
+
+if (( doSea )); then
+    run-against 'Standalone (SEA)' "${outDir}/node-sea/fvi" || (( errors++ ))
 fi
 
 echo ''

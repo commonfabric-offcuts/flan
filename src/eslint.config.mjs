@@ -526,7 +526,12 @@ export default [
   {
     files: inTrees('*/bin/**/*.{js,mjs,cjs}'),
     languageOptions: {
-      globals: globals.node
+      globals: {
+        ...globals.node,
+        // Defined at bundle time by the standalone build
+        // (`src/tester/build/build-sea.js`); undefined otherwise.
+        FVI_VERSION: 'readonly'
+      }
     },
     rules: {
       ...disallowedFunctionalityNonTesting,
