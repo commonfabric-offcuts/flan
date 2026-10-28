@@ -10,7 +10,8 @@ The top level groups the areas by the syntax their cases are mostly about:
 the FVJ1 encoding (the project's own cases under `fvj1/core/`, and the cases
 generated from the `labs` fixtures under `fvj1/labsFixture/` and
 `fvj1/hashFixture/`, beside the fixture copies `labs-fixture.json` and
-`hash-fixture.json`), and `expression/` the areas for the
+`hash-fixture.json` and the record of their import,
+`labs-fixtures-provenance.json`), and `expression/` the areas for the
 accessor expression language itself, such as the method form in general
 (`expression/method/`); a type's own area also exercises each accessor and
 method that applies to it. The grouping is organizational only: every
@@ -88,7 +89,8 @@ To be considered correct, an implementation must demonstrate:
 The cases under `fvj1/hashFixture/` are generated from the `labs` project's
 hash conformance fixture, a copy of which is kept as `fvj1/hash-fixture.json`,
 by `src/tester/conformance/import-hash-fixture.js`; regenerate rather than
-edit, as for `fvj1/labsFixture/`. The fixture states, per entry, an FVJ1 text
+edit, as for `fvj1/labsFixture/` (see there for how). The fixture states,
+per entry, an FVJ1 text
 and its `fid1` hash (the byte stream, the digest, and the string form); the
 converter writes one access file per entry, `hashFixture-<N>.txt`, numbered
 in the fixture's order among the entries written, with the text as the value
@@ -113,9 +115,12 @@ the two entries carry the same hash.
 The cases under `fvj1/labsFixture/` are generated from the `labs` project's
 FVJ1 conformance fixture, a copy of which is kept as `fvj1/labs-fixture.json`,
 by `src/tester/conformance/import-fvj1-fixture.js`. Edit the fixture (in
-`labs`) and regenerate (`node import-fvj1-fixture.js --fvi=<path>
-<fixture.json> <out-dir>`), rather than editing the generated files. The
-project's own FVJ1 cases are under `fvj1/core/`.
+`labs`) and import it again, rather than editing the copy or the generated
+files: `scripts/dev-sync-labs-fixtures` copies both fixtures from a committed
+state of the `labs` checkout, writes `fvj1/labs-fixtures-provenance.json`
+(the `labs` commit, and each copy's path within `labs`, SHA-256, and case
+count: the record of exactly what was imported), and regenerates both
+generated areas. The project's own FVJ1 cases are under `fvj1/core/`.
 
 The fixture states each entry as a text to decode and either the probes that
 describe the decoded value (each a path and what is found there) or the fact

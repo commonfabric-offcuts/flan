@@ -10,7 +10,7 @@
 # the three implementations a default build makes: the JS CLI
 # (`out/fabrival-js/bin/fvi.js`), the native Rust CLI (`out/fabrival-rust/fvi`),
 # and the Rust WASM CLI (`out/fabrival-rust/fvi.wasm`, under `wasmtime`).
-# `--sea` runs against the standalone binary (`out/sea/fvi`, which
+# `--sea` runs against the standalone binary (`out/node-sea/fvi`, which
 # `scripts/dev-build --sea` makes), and `--fvi` against the given executable.
 # `--build` runs `scripts/dev-build` first (with `--sea` when that is asked).
 # `--only` and `--jobs` pass through to the runner,

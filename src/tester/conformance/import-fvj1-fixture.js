@@ -52,6 +52,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { argv, exit } from 'node:process';
 
+import { LabsFixtures } from './LabsFixtures.js';
+
 
 /** @type {Set<string>} Tags of `labs` instance types; unknown tags here. */
 const LABS_INSTANCE_TAGS = new Set(
@@ -476,7 +478,8 @@ function main() {
     return 2;
   }
 
-  const fixture     = JSON.parse(readFileSync(fixturePath, 'utf-8'));
+  const fixture     = LabsFixtures.parse(
+    readFileSync(fixturePath, 'utf-8'), basename(fixturePath));
   const area        = basename(outDir);
   const conversions = [];
   const rejects     = [];

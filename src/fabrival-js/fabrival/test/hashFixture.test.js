@@ -1,5 +1,6 @@
 // Checks the `labs` hash conformance fixture (the copy kept at
-// `conformance/fvj1/hash-fixture.json`) in-process: for every entry whose
+// `conformance/fvj1/hash-fixture.json`, with `labs-fixtures-provenance.json`
+// beside it saying what was imported) in-process: for every entry whose
 // value this project can read, the `fid1` byte stream and digest must be
 // exactly the fixture's. The generated cases under `conformance/fvj1/
 // hashFixture/` check the same hashes through the CLI; this test sees the
@@ -12,6 +13,7 @@ import { FabrivalSyntaxError } from '@this/error';
 import { Fabrival } from '@this/fabrival';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
+import { LabsFixtures } from 'fabrival-tester/conformance/LabsFixtures.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 
 
@@ -22,10 +24,8 @@ const LABS_INSTANCE_TAGS = new Set(
 /** @type {RegExp} The one refusal this project makes by design. */
 const KNOWN_REFUSAL_REGEX = /`hash` must be non-empty\.$/;
 
-const fixture = JSON.parse(CONFORMANCE_FILES
-  .filter((f) => f.path === 'fvj1/hash-fixture.json')
-  .map((f) => f.text)
-  .join(''));
+const fixture    = LabsFixtures.fromFiles(CONFORMANCE_FILES, LabsFixtures.HASH);
+const provenance = LabsFixtures.provenanceFromFiles(CONFORMANCE_FILES);
 
 const hex = (bytes) =>
   [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -69,7 +69,9 @@ describe('hash fixture', () => {
   const skipped = fixture.cases.filter((c) => skipReasonOf(c) !== null);
 
   test('has the expected shape and skip count', () => {
-    expect(fixture.cases.length).toBe(163);
+    expect(fixture.cases.length).toBeGreaterThan(0);
+    expect(fixture.cases.length)
+      .toBe(provenance.files[LabsFixtures.HASH.name].cases);
     expect(skipped.length).toBe(18);
     expect(skipped.map((c) => skipReasonOf(c)).filter((r) => r !== 'patches'))
       .toStrictEqual(['refused by design', 'unclaimed standard tag Bytes@1']);

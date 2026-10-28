@@ -1,0 +1,19 @@
+{
+  "labs": {
+    "commit": "cf7d543633dbacf193bd4b93b7636517638e6014",
+    "ref": "origin/main",
+    "date": "2026-10-28T14:57:28-07:00"
+  },
+  "files": {
+    "labs-fixture.json": {
+      "from": "packages/data-model/test/fixtures/fvj1-conformance.json",
+      "sha256": "90e480536820137e2556dd9c86260c557de929a73c1bad33aabe0588c1d48b84",
+      "cases": 218
+    },
+    "hash-fixture.json": {
+      "from": "packages/data-model/test/fixtures/hash-conformance.json",
+      "sha256": "15e891d0c38001689b0a9529469b8362fc36a56b42e67e3d2ae37cd5435c0ee0",
+      "cases": 163
+    }
+  }
+}

@@ -38,6 +38,14 @@ there, and `scripts/dev-test` drives it.
     expecting the entry's `fid1` hash; its header and `conformance/README.md`
     say what it skips. The unit test `fabrival/test/hashFixture.test.js`
     checks the byte stream of every entry in-process.
+  * `LabsFixtures.js`: the two `labs` fixtures (names, paths within `labs`,
+    where their copies live), and the parsing and shape check of a copy and
+    of the provenance file, shared by the converters, the sync, and the
+    unit tests (it has no filesystem access, for the browser's sake).
+  * `sync-labs-fixtures.js`: the import itself: copies both fixtures from a
+    committed state of the `labs` checkout, writes the provenance file, and
+    regenerates both generated areas through the converters.
+    `scripts/dev-sync-labs-fixtures` wraps it.
 * `build/make-tree-manifest.js`: writes the top-level `package.json` of a built
   package tree, collecting the packages' external dependencies (plus any
   extra ones named on its command line, which `scripts/dev-typecheck` uses

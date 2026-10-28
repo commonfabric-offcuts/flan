@@ -280,14 +280,34 @@ The runner is `src/tester/conformance/run-cli.js`; its header comment says
 exactly what is checked. It is the one judge for every implementation, and
 the exit criterion for the implementation backlog items. Any failing case is
 reported with the command line, the input, the expected and actual output,
-and `stderr`. Note that a wholly broken `fvi` passes every `error` and reject
-case, since those only require a nonzero exit; the round-trip and `==` cases
-are the positive controls.
+and `stderr`. Note that an `fvi` which fails every input with exit status 1
+passes every `error` and reject case, since those require exactly that
+status; the round-trip and `==` cases are the positive controls.
 
 The same cases also reach the unit tests, in Node and in the browser, via the
 generated module `out/tester/conformance/generated/files.js` and the parser
 `ConformanceUtil` (see `src/tester/README.md`), so that a library can be held
 to them in-process, without going through its CLI.
+
+### Syncing the labs fixtures
+
+```
+scripts/dev-sync-labs-fixtures [--labs=<dir>] [--ref=<git-ref>]
+```
+
+The areas `conformance/fvj1/labsFixture/` and `conformance/fvj1/hashFixture/`
+are generated from the `labs` project's two conformance fixtures, copies of
+which are kept beside them (`labs-fixture.json` and `hash-fixture.json`) as
+the record of exactly what was imported. This script does the whole import:
+it reads both fixtures from a committed state of the sibling `labs` checkout
+(`--labs`, by default `../labs` beside this project's repository; `--ref`, by
+default `origin/main`, so fetch first to import the latest), writes the
+copies, writes `labs-fixtures-provenance.json` beside them (the `labs` commit
+and date, and each copy's path within `labs`, SHA-256, and case count), and
+regenerates both areas through the converters against a fresh `--js` build.
+It is idempotent at a given ref. The converters list what they skip and fail
+on a finding (a refusal or re-encoding this project does not share and that
+is not among the known differences); see `conformance/README.md`.
 
 ## Placeholder
 

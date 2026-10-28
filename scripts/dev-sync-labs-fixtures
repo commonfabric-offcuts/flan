@@ -1,0 +1,75 @@
+#!/bin/bash
+#
+# Imports the `labs` conformance fixtures and regenerates the case areas
+# derived from them. See `docs/development/building.md`.
+#
+#     scripts/dev-sync-labs-fixtures [--labs=<dir>] [--ref=<git-ref>]
+#
+# Copies the FVJ1 and hash conformance fixtures from a committed state of the
+# sibling `labs` checkout (by default `../labs` beside this project's top-level
+# repository, at `origin/main`) into `conformance/fvj1/`, writes
+# `labs-fixtures-provenance.json` beside them recording the `labs` commit and
+# each copy's path, SHA-256, and case count, and regenerates
+# `conformance/fvj1/labsFixture/` and `conformance/fvj1/hashFixture/` through
+# the converters, against a fresh `--js` build. Fetch `labs` first if the
+# intent is to import its latest. A second run at the same ref changes
+# nothing. The work is done by `src/tester/conformance/sync-labs-fixtures.js`.
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+labsDir=''
+ref='origin/main'
+
+for arg in "$@"; do
+    case "${arg}" in
+        --labs=*) labsDir="${arg#--labs=}" ;;
+        --ref=*)  ref="${arg#--ref=}" ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+if [[ ${labsDir} == '' ]]; then
+    # This project sits two levels below its repository's top level.
+    labsDir="${projectDir}/../../../labs"
+fi
+
+if [[ ! -d "${labsDir}/.git" && ! -f "${labsDir}/.git" ]]; then
+    echo "Not a git checkout: ${labsDir}" 1>&2
+    exit 2
+fi
+
+labsDir="$(cd "${labsDir}" && pwd)"
+
+
+#
+# Main script
+#
+
+"${projectDir}/scripts/dev-build" --js || exit "$?"
+
+echo '=== Syncing labs fixtures'
+node "${outDir}/tester/conformance/sync-labs-fixtures.js" \
+    "--labs=${labsDir}" "--ref=${ref}" \
+    "--fvi=${outDir}/fabrival-js/bin/fvi.js" \
+    "${projectDir}/conformance" \
+|| exit "$?"
+
+# The generated module of case files must see the new copies and cases.
+node "${outDir}/tester/conformance/generate-files.js" \
+    "${projectDir}/conformance" \
+    "${outDir}/tester/conformance/generated/files.js" \
+|| exit "$?"
+
+echo 'Sync complete!'
