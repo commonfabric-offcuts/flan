@@ -1,0 +1,108 @@
+import { FabrivalArgumentError } from '@this/error';
+import { Color } from '@this/output';
+import { ValueParser } from '@this/parser';
+
+const parse = (text) => ValueParser.parseOne(text);
+
+describe('Color', () => {
+  test('knows the sixteen standard colors at their xterm values', () => {
+    expect(Color.NAMES.length).toBe(16);
+    expect(Color.GREEN.name).toBe('green');
+    expect(Color.GREEN.code16).toBe(32);
+    expect(Color.GREEN.index).toBe(2);
+    expect(Color.GREEN.rgb).toBe('00cd00');
+    expect(Color.GREEN.rgbComponents).toStrictEqual([0, 205, 0]);
+    expect(Color.BRIGHT_BLACK.code16).toBe(90);
+    expect(Color.BRIGHT_BLACK.index).toBe(8);
+    expect(Color.BRIGHT_BLACK.rgb).toBe('7f7f7f');
+    expect(Color.BRIGHT_WHITE.code16).toBe(97);
+    expect(Color.BRIGHT_WHITE.index).toBe(15);
+    expect(Color.BRIGHT_WHITE.rgb).toBe('ffffff');
+  });
+
+  test('derives upward from a name through the xterm table', () => {
+    const color = new Color({ name: 'blue' });
+
+    expect(color.index).toBe(4);
+    expect(color.rgb).toBe('0000ee');
+  });
+
+  test('derives from an index: xterm RGB upward, nearest name downward', () => {
+    expect(new Color({ index: 16 }).rgb).toBe('000000');
+    expect(new Color({ index: 16 }).name).toBe('black');
+    expect(new Color({ index: 196 }).rgb).toBe('ff0000');
+    expect(new Color({ index: 196 }).name).toBe('bright-red');
+    expect(new Color({ index: 200 }).rgb).toBe('ff00d7');
+    expect(new Color({ index: 200 }).name).toBe('bright-magenta');
+    expect(new Color({ index: 232 }).rgb).toBe('080808');
+    expect(new Color({ index: 255 }).rgb).toBe('eeeeee');
+    expect(new Color({ index: 255 }).name).toBe('white');
+    expect(new Color({ index: 3 }).name).toBe('yellow');
+  });
+
+  test('derives from RGB: nearest cube or ramp index, nearest name', () => {
+    const color = new Color({ rgb: 'A6E22E' });
+
+    expect(color.rgb).toBe('a6e22e');
+    expect(color.index).toBe(148);
+    expect(color.name).toBe('yellow');
+    expect(new Color({ rgb: '000000' }).index).toBe(16);
+    expect(new Color({ rgb: '808080' }).index).toBe(244);
+    expect(new Color({ rgb: '808080' }).name).toBe('bright-black');
+  });
+
+  test('breaks a tie toward the lowest index', () => {
+    // Blue 115 is exactly between cube levels 95 and 135, so indices 17 and
+    // 18 are equidistant, and 17 wins.
+    expect(new Color({ rgb: '000073' }).index).toBe(17);
+  });
+
+  test('keeps what is given and derives only the rest', () => {
+    const color = new Color({ name: 'red', rgb: '00cd00' });
+
+    expect(color.name).toBe('red');
+    expect(color.rgb).toBe('00cd00');
+    expect(color.index).toBe(40);
+    expect(new Color({ name: 'red', index: 200 }).rgb).toBe('ff00d7');
+  });
+
+  test('rejects malformed parts', () => {
+    expect(() => new Color({})).toThrow('Invalid color: no depth given.');
+    expect(() => new Color({ name: 'florp' }))
+      .toThrow('Unknown color name: `florp`.');
+    expect(() => new Color({ index: 256 })).toThrow(FabrivalArgumentError);
+    expect(() => new Color({ index: 1.5 })).toThrow(FabrivalArgumentError);
+    expect(() => new Color({ rgb: 'abc' })).toThrow(FabrivalArgumentError);
+    expect(() => new Color({ rgb: 'gggggg' })).toThrow(FabrivalArgumentError);
+  });
+
+  test('reads each value form', () => {
+    expect(Color.fromValue(parse('"green"'))).toStrictEqual(Color.GREEN);
+    expect(Color.fromValue(parse('"bright-cyan"')).code16).toBe(96);
+    expect(Color.fromValue(parse('200')).index).toBe(200);
+    expect(Color.fromValue(parse('"a6e22e"')).index).toBe(148);
+
+    const explicit = Color.fromValue(parse('{ "16": "red", "256": 9, rgb: "123456" }'));
+
+    expect(explicit.name).toBe('red');
+    expect(explicit.index).toBe(9);
+    expect(explicit.rgb).toBe('123456');
+    expect(Color.fromValue(parse('{ rgb: "00cd00" }')).name).toBe('green');
+  });
+
+  test('rejects a value which is not a color, by message', () => {
+    const bad = (text, message) => {
+      expect(() => Color.fromValue(parse(text))).toThrow(message);
+    };
+
+    bad('"florp"', 'Invalid color: `"florp"` is neither a standard color name nor six hex digits.');
+    bad('256', 'Invalid color: a 256-color index is an integer 0 through 255.');
+    bad('-1', 'Invalid color: a 256-color index is an integer 0 through 255.');
+    bad('1.5', 'Invalid color: a value of type `float` is not a color.');
+    bad('{}', 'Invalid color: no depth given.');
+    bad('{ "16": 1 }', 'Invalid color: `16` must be a standard color name.');
+    bad('{ "256": "red" }', 'Invalid color: `256` must be an integer 0 through 255.');
+    bad('{ rgb: 1 }', 'Invalid color: `rgb` must be six hex digits.');
+    bad('{ "24": "red" }', 'Invalid color: unknown depth `24`.');
+  });
+});

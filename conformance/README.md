@@ -201,9 +201,14 @@ one or more cases, separated by a blank line. Each case is, in order:
 * A line of the form `--> <format>`, where `<format>` names a write format:
   `compact`, `simple-indented`, or `fvj1`. (The names are the same as the
   `--write-format` option values of `fvi`, and `<-- <format>` names a
-  `--read-format` value.)
+  `--read-format` value.) The line may go on with `fvi` options, each
+  introduced by a space and beginning with `--`, as in
+  `--> compact --color=on:rgb`; the options are passed to `fvi` as given.
+  This form is provisional, like the `<-- <format>` line.
 * The exact text which the implementation must produce when writing that
-  value in that format.
+  value in that format. In a case whose `-->` line has options, the text is
+  written with `\e` for an escape character (`U+001B`) and `\\` for a
+  backslash, since those cases pin colored output.
 
 Neither the value nor the expected text may contain a blank line.
 

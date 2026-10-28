@@ -38,8 +38,9 @@
  * from stdin: `fvi: <source>:<message>` for a syntax error (whose message
  * begins with its `<line>:<column>: `) and `fvi: <source>: <message>` for an
  * runtime error; see `docs/manual/fvi.md` and `docs/manual/language/errors.md`.
- * * Conversion case: `--write-format=<format>` of the value must yield the
- *   expected text exactly.
+ * * Conversion case: `--write-format=<format>` of the value, with any
+ *   options the case's `-->` line lists passed through verbatim, must yield
+ *   the expected text exactly.
  *
  * An expected error must exit with status 1 exactly, the value-error status
  * `docs/manual/fvi.md` specifies, so that a usage error (status 2) cannot
@@ -233,11 +234,12 @@ function casesForFile(command, file) {
     }
 
     case 'conversion': {
-      for (const { line, format, source, readFormat, expected } of file.cases) {
+      for (const c of file.cases) {
+        const { line, format, options, source, readFormat, expected } = c;
+        const args = [...readArgs(readFormat), `--write-format=${format}`, ...options];
         result.push({
-          id:  label(line, `conversion to ${format}`),
-          run: () => check(ctx('convert'), [...readArgs(readFormat), `--write-format=${format}`], source,
-            { ok: true, stdout: expected })
+          id:  label(line, `conversion to ${format}${options.map((o) => ` ${o}`).join('')}`),
+          run: () => check(ctx('convert'), args, source, { ok: true, stdout: expected })
         });
       }
       break;

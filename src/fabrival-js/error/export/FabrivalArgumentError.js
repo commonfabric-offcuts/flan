@@ -377,6 +377,74 @@ export class FabrivalArgumentError extends FabrivalError {
     return new FabrivalArgumentError(`Hash algorithm \`${name}\` is already registered to a different class.`);
   }
 
+  /**
+   * A style with no attribute and no color.
+   *
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static emptyStyle() {
+    return new FabrivalArgumentError('A style must have an attribute or a color.');
+  }
+
+  /**
+   * A color specification which is not one.
+   *
+   * @param {string} reason What is wrong with it.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static invalidColor(reason) {
+    return new FabrivalArgumentError(`Invalid color: ${reason}.`);
+  }
+
+  /**
+   * A span of a kind other than whitespace whose text holds a newline.
+   *
+   * @param {string} kindName The kind's name.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static newlineInSpan(kindName) {
+    return new FabrivalArgumentError(`A span of kind \`${kindName}\` cannot hold a newline.`);
+  }
+
+  /**
+   * A palette styling whitespace spans.
+   *
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static styledWhitespace() {
+    return new FabrivalArgumentError('Spans of kind `whitespace` cannot be styled.');
+  }
+
+  /**
+   * A color depth name which is not one of the defined depths.
+   *
+   * @param {*} depth The depth.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static unknownColorDepth(depth) {
+    return new FabrivalArgumentError(`Unknown color depth: \`${depth}\`.`);
+  }
+
+  /**
+   * A color name which is not one of the sixteen standard ones.
+   *
+   * @param {*} name The name.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static unknownColorName(name) {
+    return new FabrivalArgumentError(`Unknown color name: \`${name}\`.`);
+  }
+
+  /**
+   * A span kind name which is not one of the defined kinds.
+   *
+   * @param {*} name The name.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static unknownSpanKind(name) {
+    return new FabrivalArgumentError(`Unknown span kind: \`${name}\`.`);
+  }
+
   static {
     Object.freeze(this);
   }

@@ -1,9 +1,32 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgumentError, Palette } from '@this/fabrival';
 
+import { ColorChoice } from '#p/ColorChoice';
 import { Options } from '#p/Options';
 import { Source } from '#p/Source';
 
 describe('Options', () => {
+  test('holds the color parts, and checks them', () => {
+    const base = {
+      readFormat:  'value-literal',
+      writeFormat: 'compact',
+      read:        'value-stream',
+      readFrom:    [],
+      values:      null,
+      expression:  'value'
+    };
+    const choice  = new ColorChoice('on', 'rgb');
+    const palette = new Palette([]);
+    const options =
+      new Options({ ...base, color: choice, colorPalette: palette });
+
+    expect(options.color).toBe(choice);
+    expect(options.colorPalette).toBe(palette);
+    expect(() => new Options({ ...base, color: 'on' }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Options({ ...base, colorPalette: {} }))
+      .toThrow(FabrivalArgumentError);
+  });
+
   test('holds its parts, frozen', () => {
     const options = new Options({
       readFormat:  'value-literal',
@@ -18,6 +41,8 @@ describe('Options', () => {
     expect(options.readFrom).toStrictEqual(['a.txt']);
     expect(options.values).toBeNull();
     expect(options.defaultHash).toBe('fid1');
+    expect(options.color).toBe(ColorChoice.DEFAULT);
+    expect(options.colorPalette).toBeNull();
     expect(new Options({
       readFormat:  'value-literal',
       writeFormat: 'compact',

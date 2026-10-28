@@ -2,9 +2,15 @@ import { BaseFabricValue, FabricInteger, FabricRecord, FabricString, Hole } from
 import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 import { Base64Url, IdentifierUtil, StringUtil } from '@this/util';
 
+import { Span } from '#x/Span';
+import { SpanKind } from '#x/SpanKind';
+
 /**
  * Converter from `FabricValue`s to their text forms, per the language
- * manual: compact single-line form and simple indented form.
+ * manual: compact single-line form and simple indented form. The text comes
+ * as a sequence of spans ({@link Stringifier.spans}), each a piece of text
+ * with its kind, which a renderer may style; {@link Stringifier.stringify} is
+ * the spans' text joined.
  */
 export class Stringifier {
   //
@@ -24,6 +30,15 @@ export class Stringifier {
   /** @type {string} One level of indentation. */
   static #INDENT = '  ';
 
+  /** @type {Span} The span for a comma. */
+  static #COMMA = new Span(SpanKind.PUNCTUATION, ',');
+
+  /** @type {Span} The span for a colon. */
+  static #COLON = new Span(SpanKind.PUNCTUATION, ':');
+
+  /** @type {Span} The span for one space. */
+  static #SPACE = new Span(SpanKind.WHITESPACE, ' ');
+
   /**
    * Converts a value to text in the given format.
    *
@@ -33,85 +48,135 @@ export class Stringifier {
    * @returns {string} The text, with no trailing newline.
    */
   static stringify(value, format = Stringifier.SIMPLE_INDENTED) {
+    return Span.textOf(Stringifier.spans(value, format));
+  }
+
+  /**
+   * Converts a value to spans in the given format. The spans' text, joined,
+   * is the text {@link Stringifier.stringify} produces.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} [format] The format name, one of {@link #FORMATS}.
+   *   Default {@link #SIMPLE_INDENTED}.
+   * @returns {ReadonlyArray<Span>} The spans.
+   */
+  static spans(value, format = Stringifier.SIMPLE_INDENTED) {
     BaseFabricValue.mustBeValue(value);
 
     switch (format) {
-      case Stringifier.COMPACT:         return Stringifier.#compact(value);
-      case Stringifier.SIMPLE_INDENTED: return Stringifier.#indented(value, 0);
+      case Stringifier.COMPACT: {
+        return Object.freeze(Stringifier.#compact(value));
+      }
+
+      case Stringifier.SIMPLE_INDENTED: {
+        return Object.freeze(Stringifier.#indented(value, 0));
+      }
     }
 
     throw FabrivalArgumentError.unknownFormat(format);
   }
 
   /**
-   * Converts a value to text in compact form.
+   * Converts a value to spans in compact form.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {string} The text.
+   * @returns {Array<Span>} The spans.
    */
   static #compact(value) {
+    const p = Stringifier.#punctuation;
+
     switch (value.typeName) {
       case 'array': {
         const items = Stringifier.#elementsOf(value).map((e) => (
           (e.holes === undefined)
             ? Stringifier.#compact(e.value)
-            : Stringifier.#holeText(e.holes, false)
+            : Stringifier.#holeSpans(e.holes, false)
         ));
-        return `[${items.join(',')}]`;
+        return [p('['), ...Stringifier.#joined(items, [Stringifier.#COMMA]), p(']')];
       }
 
       case 'bytes': {
-        return `(:0x${Stringifier.#hexOf(value.value)}:)`;
+        const bytes = value.value;
+        if (bytes.length === 0) {
+          return [p('(:'), p('0x'), p(':)')];
+        }
+        return [
+          p('(:'), p('0x'),
+          new Span(SpanKind.PAYLOAD, Stringifier.#hexOf(bytes)),
+          p(':)')
+        ];
       }
 
       case 'hash': {
-        return `(#${Stringifier.#tagText(value.tag, false)}:${Base64Url.encode(value.bytes.value)}#)`;
+        return [
+          p('(#'), Stringifier.#tagSpan(value.tag, false), Stringifier.#COLON,
+          new Span(SpanKind.PAYLOAD, Base64Url.encode(value.bytes.value)),
+          p('#)')
+        ];
       }
 
       case 'instance': {
-        return `(:${Stringifier.#tagText(value.tag, true)}:${Stringifier.#compact(value.payload)}:)`;
+        return [
+          p('(:'), Stringifier.#tagSpan(value.tag, true), Stringifier.#COLON,
+          ...Stringifier.#compact(value.payload),
+          p(':)')
+        ];
       }
 
       case 'record': {
-        const props = [...value.entries()].map(([k, v]) => (
-          `${Stringifier.#keyText(k)}:${Stringifier.#compact(v)}`
-        ));
-        return `{${props.join(',')}}`;
+        const props = [...value.entries()].map(([k, v]) => [
+          Stringifier.#keySpan(k), Stringifier.#COLON,
+          ...Stringifier.#compact(v)
+        ]);
+        return [p('{'), ...Stringifier.#joined(props, [Stringifier.#COMMA]), p('}')];
       }
 
       default: {
         const payload = Stringifier.#primitivePayloadOf(value);
-        return (payload === null)
-          ? Stringifier.#atom(value)
-          : `(=${value.typeName}:${Stringifier.#compact(payload)}=)`;
+        if (payload === null) {
+          return [Stringifier.#atom(value)];
+        }
+        return [
+          p('(='), new Span(SpanKind.NAME, value.typeName),
+          Stringifier.#COLON, ...Stringifier.#compact(payload), p('=)')
+        ];
       }
     }
   }
 
   /**
-   * Converts a value to text in simple indented form, at the given nesting
+   * Converts a value to spans in simple indented form, at the given nesting
    * level. The first line of the result carries no indentation (the caller
    * places it); subsequent lines are indented relative to `level`.
    *
    * @param {BaseFabricValue} value The value.
    * @param {number} level The nesting level.
-   * @returns {string} The text.
+   * @returns {Array<Span>} The spans.
    */
   static #indented(value, level) {
+    const p         = Stringifier.#punctuation;
+    const ws        = Stringifier.#whitespace;
     const indent    = Stringifier.#INDENT.repeat(level);
     const indentIn  = Stringifier.#INDENT.repeat(level + 1);
-    const multiline = (items, open, close) => (
-      (items.length === 0)
-        ? `${open}${close}`
-        : `${open}\n${items.map((s) => `${indentIn}${s}`).join(',\n')}\n${indent}${close}`
-    );
+    const multiline = (items, open, close) => {
+      if (items.length === 0) {
+        return [p(open), p(close)];
+      }
+      return [
+        p(open),
+        ...Stringifier.#joined(
+          items.map((s) => [ws(`\n${indentIn}`), ...s]),
+          [Stringifier.#COMMA]),
+        ws(`\n${indent}`), p(close)
+      ];
+    };
 
     switch (value.typeName) {
       case 'array': {
         const items = Stringifier.#elementsOf(value).map((e) => (
           (e.holes === undefined)
             ? Stringifier.#indented(e.value, level + 1)
-            : Stringifier.#holeText(e.holes, true)
+            : Stringifier.#holeSpans(e.holes, true)
         ));
         return multiline(items, '[', ']');
       }
@@ -119,68 +184,111 @@ export class Stringifier {
       case 'bytes': {
         const bytes = value.value;
         if (bytes.length === 0) {
-          return '(:0x:)';
+          return [p('(:'), p('0x'), p(':)')];
         }
-        const lines = [];
+        const result = [p('(:'), Stringifier.#SPACE, p('0x')];
         for (let i = 0; i < bytes.length; i += 16) {
-          const groups = [];
+          result.push(ws(`\n${indentIn}`));
           for (let j = i; (j < i + 16) && (j < bytes.length); j += 4) {
             const group = bytes.subarray(j, Math.min(j + 4, bytes.length));
-            groups.push(Stringifier.#hexOf(group));
+            if (j !== i) {
+              result.push(Stringifier.#SPACE);
+            }
+            result.push(new Span(SpanKind.PAYLOAD, Stringifier.#hexOf(group)));
           }
-          lines.push(`${indentIn}${groups.join(' ')}`);
         }
-        return `(: 0x\n${lines.join('\n')}\n${indent}:)`;
+        result.push(ws(`\n${indent}`), p(':)'));
+        return result;
       }
 
       case 'hash': {
-        return `(# ${Stringifier.#tagText(value.tag, false)}: ${Base64Url.encode(value.bytes.value)} #)`;
+        return [
+          p('(#'), Stringifier.#SPACE, Stringifier.#tagSpan(value.tag, false),
+          Stringifier.#COLON, Stringifier.#SPACE,
+          new Span(SpanKind.PAYLOAD, Base64Url.encode(value.bytes.value)),
+          Stringifier.#SPACE, p('#)')
+        ];
       }
 
       case 'instance': {
-        const tag     = Stringifier.#tagText(value.tag, true);
-        const payload = Stringifier.#indented(value.payload, level + 1);
-        return `(:\n${indentIn}${tag}: ${payload}\n${indent}:)`;
+        return [
+          p('(:'), ws(`\n${indentIn}`), Stringifier.#tagSpan(value.tag, true),
+          Stringifier.#COLON, Stringifier.#SPACE,
+          ...Stringifier.#indented(value.payload, level + 1),
+          ws(`\n${indent}`), p(':)')
+        ];
       }
 
       case 'record': {
-        const items = [...value.entries()].map(([k, v]) => (
-          `${Stringifier.#keyText(k)}: ${Stringifier.#indented(v, level + 1)}`
-        ));
+        const items = [...value.entries()].map(([k, v]) => [
+          Stringifier.#keySpan(k), Stringifier.#COLON, Stringifier.#SPACE,
+          ...Stringifier.#indented(v, level + 1)
+        ]);
         return multiline(items, '{', '}');
       }
 
       default: {
         const payload = Stringifier.#primitivePayloadOf(value);
+        const name    = () => new Span(SpanKind.NAME, value.typeName);
 
         if (payload === null) {
-          return Stringifier.#atom(value);
+          return [Stringifier.#atom(value)];
         } else if (payload.typeName === 'record') {
           // Instance-style: the payload record spreads across lines.
-          return `(=\n${indentIn}${value.typeName}: ${Stringifier.#indented(payload, level + 1)}\n${indent}=)`;
+          return [
+            p('(='), ws(`\n${indentIn}`), name(), Stringifier.#COLON,
+            Stringifier.#SPACE,
+            ...Stringifier.#indented(payload, level + 1),
+            ws(`\n${indent}`), p('=)')
+          ];
         } else {
-          return `(= ${value.typeName}: ${Stringifier.#indented(payload, level)} =)`;
+          return [
+            p('(='), Stringifier.#SPACE, name(), Stringifier.#COLON,
+            Stringifier.#SPACE, ...Stringifier.#indented(payload, level),
+            Stringifier.#SPACE, p('=)')
+          ];
         }
       }
     }
   }
 
   /**
-   * Converts an unstructured (or barely structured) value to text, which is
-   * the same in both formats.
+   * Converts an unstructured (or barely structured) value to a span, which
+   * is the same in both formats.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {string} The text.
+   * @returns {Span} The span.
    */
   static #atom(value) {
     switch (value.typeName) {
-      case 'boolean':   return value.value ? 'true' : 'false';
-      case 'float':     return Stringifier.#floatText(value.value);
-      case 'integer':   return value.value.toString();
-      case 'null':      return 'null';
-      case 'string':    return Stringifier.#stringText(value.value);
-      case 'symbol':    return `@${Stringifier.#tagText(value.string, false)}`;
-      case 'undefined': return 'undefined';
+      case 'boolean': {
+        return new Span(SpanKind.LITERAL, value.value ? 'true' : 'false');
+      }
+
+      case 'float': {
+        return new Span(SpanKind.FLOAT, Stringifier.#floatText(value.value));
+      }
+
+      case 'integer': {
+        return new Span(SpanKind.INTEGER, value.value.toString());
+      }
+
+      case 'null': {
+        return new Span(SpanKind.LITERAL, 'null');
+      }
+
+      case 'string': {
+        return new Span(SpanKind.STRING, Stringifier.#stringText(value.value));
+      }
+
+      case 'symbol': {
+        return new Span(SpanKind.SYMBOL,
+          `@${Stringifier.#tagText(value.string, false)}`);
+      }
+
+      case 'undefined': {
+        return new Span(SpanKind.LITERAL, 'undefined');
+      }
     }
 
     throw FabrivalInternalError.unexpectedTypeName(value.typeName);
@@ -256,32 +364,64 @@ export class Stringifier {
   }
 
   /**
-   * Converts a run of holes to text: `void` for one, `void * <N>` (indented)
+   * Converts a run of holes to spans: `void` for one, `void * <N>` (indented)
    * or `void*<N>` (compact) for more.
    *
    * @param {number} holes The count.
    * @param {boolean} spaced Whether to space around the `*`.
-   * @returns {string} The text.
+   * @returns {Array<Span>} The spans.
    */
-  static #holeText(holes, spaced) {
-    if (holes === 1) {
-      return 'void';
+  static #holeSpans(holes, spaced) {
+    const result = [new Span(SpanKind.LITERAL, 'void')];
+
+    if (holes !== 1) {
+      const star  = Stringifier.#punctuation('*');
+      const count = new Span(SpanKind.INTEGER, String(holes));
+
+      if (spaced) {
+        result.push(Stringifier.#SPACE, star, Stringifier.#SPACE, count);
+      } else {
+        result.push(star, count);
+      }
     }
 
-    return spaced ? `void * ${holes}` : `void*${holes}`;
+    return result;
   }
 
   /**
-   * Converts a record key to its output text: unquoted if it is an identifier
+   * Joins span sequences with a separator between each adjacent pair.
+   *
+   * @param {Array<Array<Span>>} items The sequences.
+   * @param {Array<Span>} separator The separator.
+   * @returns {Array<Span>} The joined spans.
+   */
+  static #joined(items, separator) {
+    const result = [];
+
+    for (const [i, item] of items.entries()) {
+      if (i !== 0) {
+        result.push(...separator);
+      }
+      result.push(...item);
+    }
+
+    return result;
+  }
+
+  /**
+   * Converts a record key to its output span: unquoted if it is an identifier
    * or a minimal whole number, quoted otherwise.
    *
    * @param {string} key The key.
-   * @returns {string} The text.
+   * @returns {Span} The span.
    */
-  static #keyText(key) {
-    return (IdentifierUtil.isIdentifier(key) || /^(?:0|[1-9][0-9]*)$/.test(key))
-      ? key
-      : Stringifier.#stringText(key);
+  static #keySpan(key) {
+    const text =
+      (IdentifierUtil.isIdentifier(key) || /^(?:0|[1-9][0-9]*)$/.test(key))
+        ? key
+        : Stringifier.#stringText(key);
+
+    return new Span(SpanKind.KEY, text);
   }
 
   /**
@@ -335,6 +475,16 @@ export class Stringifier {
   }
 
   /**
+   * Makes a punctuation span.
+   *
+   * @param {string} text The text.
+   * @returns {Span} The span.
+   */
+  static #punctuation(text) {
+    return new Span(SpanKind.PUNCTUATION, text);
+  }
+
+  /**
    * Converts a string to its quoted-and-escaped output text.
    *
    * @param {string} string The string.
@@ -342,6 +492,19 @@ export class Stringifier {
    */
   static #stringText(string) {
     return `"${StringUtil.escapeContent(string)}"`;
+  }
+
+  /**
+   * Converts a tag (instance type tag or hash algorithm tag) to its output
+   * span, of kind {@link SpanKind.NAME}.
+   *
+   * @param {string} tag The tag.
+   * @param {boolean} allowVersion Whether an `@<version>` suffix is part of
+   *   the unquoted syntax.
+   * @returns {Span} The span.
+   */
+  static #tagSpan(tag, allowVersion) {
+    return new Span(SpanKind.NAME, Stringifier.#tagText(tag, allowVersion));
   }
 
   /**
@@ -364,6 +527,16 @@ export class Stringifier {
     }
 
     return Stringifier.#stringText(tag);
+  }
+
+  /**
+   * Makes a whitespace span.
+   *
+   * @param {string} text The text.
+   * @returns {Span} The span.
+   */
+  static #whitespace(text) {
+    return new Span(SpanKind.WHITESPACE, text);
   }
 
   static {

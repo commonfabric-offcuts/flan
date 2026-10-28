@@ -128,6 +128,27 @@ describe('parseFile()', () => {
     ]);
   });
 
+  test('parses a conversions file with options on the format line', () => {
+    const text = '[1, "x"]\n--> compact --color=on:16 --color-palette={string: {color: "red"}, key: {}}\n[\\e[35m1\\e[0m,\\e[31m"x"\\e[0m]\\\\\n';
+    const got  = ConformanceUtil.parseFile('color/color-conversions.txt', text);
+
+    expect(got.cases).toStrictEqual([{
+      line:       1,
+      format:     'compact',
+      options:    ['--color=on:16', '--color-palette={string: {color: "red"}, key: {}}'],
+      source:     '[1, "x"]',
+      readFormat: 'value-literal',
+      expected:   '[\x1b[35m1\x1b[0m,\x1b[31m"x"\x1b[0m]\\'
+    }]);
+  });
+
+  test('rejects an unknown escape in the expected text of a case with options', () => {
+    const text = '1\n--> compact --color=on:16\n\\x1b\n';
+
+    expect(() => ConformanceUtil.parseFile('color/color-conversions.txt', text))
+      .toThrow('Unknown escape in expected text: `\\x`');
+  });
+
   test('parses a conversions file', () => {
     const text = '[ 1 ]\n--> simple-indented\n[\n  1\n]\n\n{ b: 1,\n  a: 2 }\n--> compact\n{a:2,b:1}\n';
     const got  = ConformanceUtil.parseFile('array/array-conversions.txt', text);
@@ -137,8 +158,8 @@ describe('parseFile()', () => {
       area:  'array',
       kind:  'conversion',
       cases: [
-        { line: 1, format: 'simple-indented', source: '[ 1 ]',             expected: '[\n  1\n]', readFormat: 'value-literal' },
-        { line: 7, format: 'compact',         source: '{ b: 1,\n  a: 2 }', expected: '{a:2,b:1}', readFormat: 'value-literal' }
+        { line: 1, format: 'simple-indented', options: [], source: '[ 1 ]',             expected: '[\n  1\n]', readFormat: 'value-literal' },
+        { line: 7, format: 'compact',         options: [], source: '{ b: 1,\n  a: 2 }', expected: '{a:2,b:1}', readFormat: 'value-literal' }
       ]
     });
   });

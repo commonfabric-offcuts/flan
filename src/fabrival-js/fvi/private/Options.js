@@ -1,8 +1,11 @@
-import { BaseFabricValue, FabrivalArgumentError } from '@this/fabrival';
+import { BaseFabricValue, FabrivalArgumentError, Palette } from '@this/fabrival';
+
+import { ColorChoice } from '#p/ColorChoice';
 
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read
- * and write, how to read, where to read from, and the expression to evaluate.
+ * and write, how to read, where to read from, the expression to evaluate,
+ * and how to color the output.
  */
 export class Options {
   /** @type {string} The input format name. */
@@ -26,17 +29,27 @@ export class Options {
   /** @type {string} The default hash algorithm name. */
   #defaultHash;
 
+  /** @type {ColorChoice} The `--color` choice. */
+  #color;
+
+  /** @type {?Palette} The `--color-palette` overrides, or `null`. */
+  #colorPalette;
+
   /**
    * Constructs an instance.
    *
    * @param {object} parts The parts, as named by the getters: `readFormat`,
    *   `writeFormat`, `read`, `readFrom`, `values` (or `null`), `expression`,
-   *   and optionally `defaultHash` (the language's default when absent).
+   *   and optionally `defaultHash` (the language's default when absent),
+   *   `color` (`auto` at the detected depth when absent), and `colorPalette`
+   *   (`null`, no overrides, when absent).
    */
   constructor(parts) {
     const {
       readFormat, writeFormat, read, readFrom, values, expression,
-      defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM
+      defaultHash  = BaseFabricValue.DEFAULT_HASH_ALGORITHM,
+      color        = ColorChoice.DEFAULT,
+      colorPalette = null
     } = parts;
 
     for (const [name, value] of [
@@ -54,16 +67,32 @@ export class Options {
       throw FabrivalArgumentError.mustBeOneOf('values', ['Array<string>', 'null']);
     } else if (typeof defaultHash !== 'string') {
       throw FabrivalArgumentError.mustBe('defaultHash', 'string');
+    } else if (!(color instanceof ColorChoice)) {
+      throw FabrivalArgumentError.mustBe('color', 'ColorChoice');
+    } else if ((colorPalette !== null) && !(colorPalette instanceof Palette)) {
+      throw FabrivalArgumentError.mustBeOneOf('colorPalette', ['Palette', 'null']);
     }
 
-    this.#readFormat  = readFormat;
-    this.#writeFormat = writeFormat;
-    this.#read        = read;
-    this.#readFrom    = Object.freeze([...readFrom]);
-    this.#values      = (values === null) ? null : Object.freeze([...values]);
-    this.#expression  = expression;
-    this.#defaultHash = defaultHash;
+    this.#readFormat   = readFormat;
+    this.#writeFormat  = writeFormat;
+    this.#read         = read;
+    this.#readFrom     = Object.freeze([...readFrom]);
+    this.#values       = (values === null) ? null : Object.freeze([...values]);
+    this.#expression   = expression;
+    this.#defaultHash  = defaultHash;
+    this.#color        = color;
+    this.#colorPalette = colorPalette;
     Object.freeze(this);
+  }
+
+  /** @returns {ColorChoice} The `--color` choice. */
+  get color() {
+    return this.#color;
+  }
+
+  /** @returns {?Palette} The `--color-palette` overrides, or `null`. */
+  get colorPalette() {
+    return this.#colorPalette;
   }
 
   /** @returns {string} The default hash algorithm name. */

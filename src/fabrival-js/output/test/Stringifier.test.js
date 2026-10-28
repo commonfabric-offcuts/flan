@@ -1,7 +1,11 @@
 import { FabricBytes, FabricFloat, FabricInteger, FabricRecord, FabricString } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Stringifier } from '@this/output';
+import { Span, SpanKind, Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
+
+const kindsOf = (text, format) => Stringifier
+  .spans(ValueParser.parseOne(text), format)
+  .map((s) => `${s.kind.name}:${s.text}`);
 
 describe('stringify()', () => {
   test.each`
@@ -66,5 +70,78 @@ describe('stringify()', () => {
   test('rejects a non-value', () => {
     expect(() => Stringifier.stringify(1n)).toThrow(FabrivalArgumentError);
     expect(() => Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('spans()', () => {
+  test('is what stringify() joins, frozen, with no newline outside whitespace', () => {
+    const value = ValueParser.parseOne('{ a: [1, "x", (: T@1: @s :)], "b c": (# h: AQ #) }');
+
+    for (const format of Stringifier.FORMATS) {
+      const spans = Stringifier.spans(value, format);
+
+      expect(Object.isFrozen(spans)).toBe(true);
+      expect(spans.every((s) => s instanceof Span)).toBe(true);
+      expect(Span.textOf(spans)).toBe(Stringifier.stringify(value, format));
+      expect(spans.every((s) => (s.kind === SpanKind.WHITESPACE) || !s.text.includes('\n')))
+        .toBe(true);
+    }
+  });
+
+  test('gives each piece its kind, compactly', () => {
+    expect(kindsOf('{ a: [1, 2.5, "x", true, null, undefined, @s, void, void, void] }', 'compact'))
+      .toStrictEqual([
+        'punctuation:{', 'key:a', 'punctuation::', 'punctuation:[',
+        'integer:1', 'punctuation:,', 'float:2.5', 'punctuation:,',
+        'string:"x"', 'punctuation:,', 'literal:true', 'punctuation:,',
+        'literal:null', 'punctuation:,', 'literal:undefined', 'punctuation:,',
+        'symbol:@s', 'punctuation:,', 'literal:void', 'punctuation:*',
+        'integer:3', 'punctuation:]', 'punctuation:}'
+      ]);
+    expect(kindsOf('(: Tag@1: (# fid1: AQID #) :)', 'compact')).toStrictEqual([
+      'punctuation:(:', 'name:Tag@1', 'punctuation::', 'punctuation:(#',
+      'name:fid1', 'punctuation::', 'payload:AQID', 'punctuation:#)',
+      'punctuation::)'
+    ]);
+    expect(kindsOf('[(: 0x0102 :), (= epochDay: 7 =), (:0x:)]', 'compact')).toStrictEqual([
+      'punctuation:[', 'punctuation:(:', 'punctuation:0x', 'payload:0102',
+      'punctuation::)', 'punctuation:,', 'punctuation:(=', 'name:epochDay',
+      'punctuation::', 'integer:7', 'punctuation:=)', 'punctuation:,',
+      'punctuation:(:', 'punctuation:0x', 'punctuation::)', 'punctuation:]'
+    ]);
+    expect(kindsOf('{ "a b": 1 }', 'compact'))
+      .toStrictEqual(['punctuation:{', 'key:"a b"', 'punctuation::', 'integer:1', 'punctuation:}']);
+  });
+
+  test('gives each piece its kind, indented', () => {
+    expect(kindsOf('{ a: [void, void], b: (# h: AQ #) }', 'simple-indented'))
+      .toStrictEqual([
+        'punctuation:{', 'whitespace:\n  ', 'key:a', 'punctuation::',
+        'whitespace: ', 'punctuation:[', 'whitespace:\n    ', 'literal:void',
+        'whitespace: ', 'punctuation:*', 'whitespace: ', 'integer:2',
+        'whitespace:\n  ', 'punctuation:]', 'punctuation:,',
+        'whitespace:\n  ', 'key:b', 'punctuation::', 'whitespace: ',
+        'punctuation:(#', 'whitespace: ', 'name:h', 'punctuation::',
+        'whitespace: ', 'payload:AQ', 'whitespace: ', 'punctuation:#)',
+        'whitespace:\n', 'punctuation:}'
+      ]);
+    expect(kindsOf('(: 0x 0102030405 :)', 'simple-indented')).toStrictEqual([
+      'punctuation:(:', 'whitespace: ', 'punctuation:0x', 'whitespace:\n  ',
+      'payload:01020304', 'whitespace: ', 'payload:05', 'whitespace:\n',
+      'punctuation::)'
+    ]);
+    expect(kindsOf('(= epochDay: 7 =)', 'simple-indented')).toStrictEqual([
+      'punctuation:(=', 'whitespace: ', 'name:epochDay', 'punctuation::',
+      'whitespace: ', 'integer:7', 'whitespace: ', 'punctuation:=)'
+    ]);
+    expect(kindsOf('(: T: 1 :)', 'simple-indented')).toStrictEqual([
+      'punctuation:(:', 'whitespace:\n  ', 'name:T', 'punctuation::',
+      'whitespace: ', 'integer:1', 'whitespace:\n', 'punctuation::)'
+    ]);
+  });
+
+  test('rejects an unknown format', () => {
+    expect(() => Stringifier.spans(ValueParser.parseOne('1'), 'florp'))
+      .toThrow(FabrivalArgumentError);
   });
 });

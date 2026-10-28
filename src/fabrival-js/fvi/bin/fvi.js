@@ -10,15 +10,18 @@
  */
 
 import { closeSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
-import { argv, exit } from 'node:process';
+import { argv, env, exit, stdout } from 'node:process';
 
 import {
-  BaseFabricValue, Expression, Fabrival, FabrivalError, FabrivalSyntaxError,
-  Fvj1Parser, Fvj1Stringifier, Stringifier, Utf8Decoder, ValueParser
+  AnsiRenderer, BaseFabricValue, Expression, Fabrival, FabrivalError,
+  FabrivalSyntaxError, Fvj1Parser, Fvj1Stringifier, Palette, Span, Stringifier,
+  Utf8Decoder, ValueParser
 } from '@this/fabrival';
 
+import { ColorChoice } from '#p/ColorChoice';
 import { Options } from '#p/Options';
 import { Source } from '#p/Source';
+import { DefaultPalette } from '#x/DefaultPalette';
 
 /** @type {string} Usage summary, for `--help`. */
 const USAGE = `fvi: Fabric Value Inspector
@@ -46,6 +49,12 @@ Options:
                             reading any input. Repeatable.
   --default-hash=<name>     Hash algorithm that \`.hash\` uses. Only \`fid1\`
                             is defined, and it is the default.
+  --color=<mode>            Whether to color output: \`off\`, \`on\`, or
+                            \`auto\` (the default: when stdout is a terminal),
+                            optionally with a depth, as in \`on:rgb\`; the
+                            depths are \`16\`, \`256\`, and \`rgb\`.
+  --color-palette=<record>  Override the colors, kind by kind, with a record
+                            in the value syntax; see the manual.
   --                        End of options.
   --help                    Print this summary and exit.
   --version                 Print the version and exit.
@@ -126,6 +135,8 @@ function parseArgs(args) {
   let   values      = null;
   let   expression  = null;
   let   defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
+  let   color       = ColorChoice.DEFAULT;
+  let   colorPalette = null;
 
   let doneWithOptions = false;
 
@@ -197,6 +208,23 @@ function parseArgs(args) {
         break;
       }
 
+      case 'color': {
+        const choice = (value === undefined) ? null : ColorChoice.parse(value);
+        if (choice === null) {
+          usageError(`Unknown color mode: ${value}`);
+        }
+        color = choice;
+        break;
+      }
+
+      case 'color-palette': {
+        if (value === undefined) {
+          usageError('`--color-palette` needs a record.');
+        }
+        colorPalette = parsePalette(value);
+        break;
+      }
+
       default: {
         usageError(`Unknown option: ${arg}`);
       }
@@ -222,8 +250,28 @@ function parseArgs(args) {
     readFrom,
     values,
     expression: expression ?? 'value',
-    defaultHash
+    defaultHash,
+    color,
+    colorPalette
   });
+}
+
+/**
+ * Parses the value of a `--color-palette` option. A malformed one is a usage
+ * error.
+ *
+ * @param {string} text The option value.
+ * @returns {Palette} The palette.
+ */
+function parsePalette(text) {
+  try {
+    return Palette.fromValue(ValueParser.parseOne(text));
+  } catch (e) {
+    if (e instanceof FabrivalError) {
+      return usageError(`--color-palette: ${e.message}`);
+    }
+    throw e;
+  }
 }
 
 /**
@@ -385,6 +433,13 @@ function main() {
   }
 
   const options = parseArgs(args);
+  const depth   = options.color.resolve({ isTTY: Boolean(stdout.isTTY), env });
+  const palette = (options.colorPalette === null)
+    ? DefaultPalette.PALETTE
+    : DefaultPalette.PALETTE.withOverrides(options.colorPalette);
+  const renderer = (depth === null)
+    ? null
+    : new AnsiRenderer(depth, palette);
   let   expression;
 
   try {
@@ -416,9 +471,12 @@ function main() {
         const result = expression.evaluate(value, {
           defaultHashAlgorithm: options.defaultHash
         });
-        const output = (options.writeFormat === 'fvj1')
-          ? Fvj1Stringifier.stringify(result)
-          : Stringifier.stringify(result, options.writeFormat);
+        const spans = (options.writeFormat === 'fvj1')
+          ? Fvj1Stringifier.spans(result)
+          : Stringifier.spans(result, options.writeFormat);
+        const output = (renderer === null)
+          ? Span.textOf(spans)
+          : renderer.render(spans);
         write(1, `${output}\n`);
       }
     } catch (e) {

@@ -5,9 +5,11 @@
   "private": true,
 
   "exports": {
+    ".": "./index.js",
     "./bin/fvi.js": "./bin/fvi.js"
   },
   "imports": {
+    "#x/*": "./export/*.js",
     "#p/*": "./private/*.js"
   },
   "bin": {

@@ -52,7 +52,11 @@ order, each depending only on those before it:
   `HexTokenizer` for bytes content, `Base64UrlTokenizer` for a hash payload,
   `StringTokenizer` for the contents of a string literal,
   `WhitespaceTokenizer` for whitespace and comments).
-* `output/` (`@this/output`): `Stringifier`, which produces the output forms.
+* `output/` (`@this/output`): `Stringifier`, which produces the output forms,
+  as text or as `Span`s (each a `SpanKind` plus text); `AnsiRenderer`, which
+  colors spans with ANSI SGR sequences at a depth of `16`, `256`, or `rgb`
+  through a `Palette` of `Style`s (`Color` plus bold or dim), as the manual's
+  `fvi.md` specifies.
 * `codec-fvj1/` (`@this/codec-fvj1`): the FVJ1 encoding, `Fvj1Parser` and
   `Fvj1Stringifier`, over a private JSON reader (`JsonReader`,
   `JsonTokenizer`, `JsonStringTokenizer`) and decoder (`Fvj1Decoder`).
@@ -67,7 +71,9 @@ order, each depending only on those before it:
   hashing: it registers the hash algorithms, `Fid1` by default or the list
   it is given. This is what a library distribution ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
-  Node-specific things (`process`, stdin, the filesystem).
+  Node-specific things (`process`, stdin, the filesystem). Its one export,
+  `DefaultPalette`, is the palette record `--color-palette` overrides, which
+  the conformance tests also need.
 
 Each package's `test/` holds its unit tests, `<Subject>.test.js`, Jest-style;
 `fabrival/test/` holds the conformance tests, which exercise the whole API.

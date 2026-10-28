@@ -1,0 +1,109 @@
+import { FabrivalArgumentError } from '@this/error';
+
+/**
+ * The kinds of span a stringifier emits: what role a piece of output text
+ * plays, which is what a renderer styles by. The instances are the frozen
+ * statics of this class; there are no others.
+ */
+export class SpanKind {
+  /** @type {string} The kind's name. */
+  #name;
+
+  /**
+   * Constructs an instance. Only the static initializers of this class call
+   * this; afterwards, construction is an error.
+   *
+   * @param {string} name The kind's name.
+   */
+  constructor(name) {
+    if (SpanKind.ALL !== undefined) {
+      throw FabrivalArgumentError.limitedInstances(
+        'SpanKind', 'SpanKind.ALL', SpanKind.ALL.length);
+    }
+
+    this.#name = name;
+    Object.freeze(this);
+  }
+
+  /** @returns {string} The kind's name. */
+  get name() {
+    return this.#name;
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {SpanKind} Brackets, braces, commas, colons, and the delimiters of
+   * the primitive, instance, and hash forms, in either syntax.
+   */
+  static PUNCTUATION = new SpanKind('punctuation');
+
+  /** @type {SpanKind} A record key, or an FVJ1 object key. */
+  static KEY = new SpanKind('key');
+
+  /** @type {SpanKind} A string, quotes included. */
+  static STRING = new SpanKind('string');
+
+  /** @type {SpanKind} An integer. */
+  static INTEGER = new SpanKind('integer');
+
+  /** @type {SpanKind} A float, including FVJ1's special-number states. */
+  static FLOAT = new SpanKind('float');
+
+  /**
+   * @type {SpanKind} A literal word: `true`, `false`, `null`, `undefined`,
+   * `void`, and FVJ1's `true`, `false`, and `null`.
+   */
+  static LITERAL = new SpanKind('literal');
+
+  /**
+   * @type {SpanKind} A name: a primitive form's type name, an instance tag, a
+   * hash algorithm tag, and FVJ1's tag and escape keys such as `"/Bytes@1"`.
+   */
+  static NAME = new SpanKind('name');
+
+  /**
+   * @type {SpanKind} Opaque payload text: a hash's base64url, the hex of a
+   * bytes value, and FVJ1's base64url state strings.
+   */
+  static PAYLOAD = new SpanKind('payload');
+
+  /** @type {SpanKind} A symbol, `@` included, or FVJ1's symbol state. */
+  static SYMBOL = new SpanKind('symbol');
+
+  /** @type {SpanKind} Spaces, indentation, and newlines. Never styled. */
+  static WHITESPACE = new SpanKind('whitespace');
+
+  /** @type {SpanKind} FVJ1's `fvj1:` prefix. */
+  static PREFIX = new SpanKind('prefix');
+
+  /** @type {ReadonlyArray<SpanKind>} All the kinds. */
+  static ALL = Object.freeze([
+    SpanKind.PUNCTUATION, SpanKind.KEY, SpanKind.STRING, SpanKind.INTEGER,
+    SpanKind.FLOAT, SpanKind.LITERAL, SpanKind.NAME, SpanKind.PAYLOAD,
+    SpanKind.SYMBOL, SpanKind.WHITESPACE, SpanKind.PREFIX
+  ]);
+
+  /**
+   * Gets the kind with the given name.
+   *
+   * @param {string} name The name.
+   * @returns {SpanKind} The kind.
+   * @throws {FabrivalArgumentError} Thrown if there is no such kind.
+   */
+  static forName(name) {
+    const result = SpanKind.ALL.find((k) => k.name === name);
+
+    if (result === undefined) {
+      throw FabrivalArgumentError.unknownSpanKind(name);
+    }
+
+    return result;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

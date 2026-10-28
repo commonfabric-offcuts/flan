@@ -1,7 +1,7 @@
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import { FabricInstance, FabricInteger, FabricString } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
-import { Stringifier } from '@this/output';
+import { Span, SpanKind, Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
 const compact = (value) => Stringifier.stringify(value, Stringifier.COMPACT);
@@ -291,5 +291,54 @@ describe('round trips', () => {
     const value = Fvj1Parser.parseOne('fvj1:5');
     expect(value.typeName).toBe('float');
     expect(Fvj1Parser.parseOne('fvj1:{"/BigInt@1":"BQ"}')).toBeInstanceOf(FabricInteger);
+  });
+});
+
+describe('Fvj1Stringifier.spans()', () => {
+  const kindsOf = (text) => Fvj1Stringifier
+    .spans(ValueParser.parseOne(text))
+    .map((s) => `${s.kind.name}:${s.text}`);
+
+  test('is what stringify() joins, frozen, with no newline in any span', () => {
+    const value = ValueParser.parseOne('[1, "a\\nb", { "/x": 1 }, (: T@1: [] :)]');
+    const spans = Fvj1Stringifier.spans(value);
+
+    expect(Object.isFrozen(spans)).toBe(true);
+    expect(spans.every((s) => s instanceof Span)).toBe(true);
+    expect(Span.textOf(spans)).toBe(Fvj1Stringifier.stringify(value));
+    expect(spans.every((s) => !s.text.includes('\n'))).toBe(true);
+    expect(spans[0].kind).toBe(SpanKind.PREFIX);
+  });
+
+  test('gives each piece its kind', () => {
+    expect(kindsOf('[1, 2.5, "s", true, null, undefined, @sym, nan]')).toStrictEqual([
+      'prefix:fvj1:', 'punctuation:[',
+      'punctuation:{', 'name:"/BigInt@1"', 'punctuation::', 'payload:"AQ"', 'punctuation:}',
+      'punctuation:,', 'float:2.5', 'punctuation:,', 'string:"s"', 'punctuation:,',
+      'literal:true', 'punctuation:,', 'literal:null', 'punctuation:,',
+      'punctuation:{', 'name:"/Undefined@1"', 'punctuation::', 'literal:null', 'punctuation:}',
+      'punctuation:,',
+      'punctuation:{', 'name:"/Symbol@1"', 'punctuation::', 'symbol:"sym"', 'punctuation:}',
+      'punctuation:,',
+      'punctuation:{', 'name:"/SpecialNumber@1"', 'punctuation::', 'float:"NaN"', 'punctuation:}',
+      'punctuation:]'
+    ]);
+    expect(kindsOf('{ a: (# fid1: AQID #), "/q": [void, void] }')).toStrictEqual([
+      'prefix:fvj1:',
+      'punctuation:{', 'name:"/object"', 'punctuation::',
+      'punctuation:{', 'key:"/q"', 'punctuation::',
+      'punctuation:[', 'punctuation:{', 'name:"/hole"', 'punctuation::', 'integer:2', 'punctuation:}', 'punctuation:]',
+      'punctuation:,', 'key:"a"', 'punctuation::',
+      'punctuation:{', 'name:"/Hash@1"', 'punctuation::',
+      'punctuation:{', 'key:"hash"', 'punctuation::', 'payload:"AQID"', 'punctuation:,',
+      'key:"tag"', 'punctuation::', 'name:"fid1"', 'punctuation:}', 'punctuation:}',
+      'punctuation:}', 'punctuation:}'
+    ]);
+    expect(kindsOf('{ "/q": 1. }')).toStrictEqual([
+      'prefix:fvj1:',
+      'punctuation:{', 'name:"/quote"', 'punctuation::',
+      'punctuation:{', 'key:"/q"', 'punctuation::', 'float:1', 'punctuation:}',
+      'punctuation:}'
+    ]);
   });
 });

@@ -24,9 +24,13 @@
  *   parse, and the exact error message (`<line>:<column>: <message>`) given
  *   on a final `--> error: ` line, or `null` if the case gives none.
  * * Conversions file: `{ path, area, kind: 'conversion', cases }`, each case
- *   being `{ line, format, source, readFormat, expected }`: reading `source`
- *   and writing it in the named format (`compact`, `simple-indented`, or
- *   `fvj1`) must produce exactly `expected`.
+ *   being `{ line, format, options, source, readFormat, expected }`: reading
+ *   `source` and writing it in the named format (`compact`,
+ *   `simple-indented`, or `fvj1`), with the `fvi` options listed after the
+ *   format on the `-->` line (`options`, usually empty), must produce
+ *   exactly `expected`. Where there are options, the expected text in the
+ *   file is written with `\e` for an escape character and `\\` for a
+ *   backslash, and `expected` is the decoded text.
  *
  * `readFormat` is the format the text is written in: `value-literal` unless
  * the case (or, for an access file, the value paragraph) begins with the
@@ -62,8 +66,14 @@ export class ConformanceUtil {
    */
   static #PATH_REGEX = /^(?:.*\/)?([a-z][a-zA-Z0-9]*)\/\1-(round-trips|rejects|conversions|[0-9]+)\.txt$/;
 
-  /** @type {RegExp} Matcher for the format line within a conversion case. */
-  static #FORMAT_LINE_REGEX = /^--> ([a-z0-9-]+)$/gm;
+  /**
+   * @type {RegExp} Matcher for the format line within a conversion case: the
+   * format, then any `fvi` options, each introduced by a space and `--`.
+   */
+  static #FORMAT_LINE_REGEX = /^--> ([a-z0-9-]+)((?: --[a-z][a-z0-9-]*=[^\n]*)?)$/gm;
+
+  /** @type {RegExp} Splitter for the options on a format line. */
+  static #OPTION_SPLIT_REGEX = / (?=--[a-z])/;
 
   /**
    * @type {RegExp} Matcher for the read format line at the start of a case,
@@ -211,15 +221,22 @@ export class ConformanceUtil {
 
       const [match]  = matches;
       const format   = match[1];
+      const options  = (match[2] === '')
+        ? []
+        : match[2].trim().split(ConformanceUtil.#OPTION_SPLIT_REGEX);
       const source   = text.slice(0, match.index - 1);
-      const expected = text.slice(match.index + match[0].length + 1);
+      const rawExpected = text.slice(match.index + match[0].length + 1);
 
-      if ((source === '') || (expected === '') || (match.index === 0)
+      if ((source === '') || (rawExpected === '') || (match.index === 0)
           || ((match.index + match[0].length) === text.length)) {
         throw new Error(`${path}:${line}: Missing value or expected text in the case.`);
       }
 
-      cases.push({ line, format, source, readFormat, expected });
+      const expected = (options.length === 0)
+        ? rawExpected
+        : ConformanceUtil.#unescapeExpected(path, line, rawExpected);
+
+      cases.push({ line, format, options, source, readFormat, expected });
     }
 
     return { path, area, kind: 'conversion', cases };
@@ -290,6 +307,27 @@ export class ConformanceUtil {
     }
 
     return { readFormat, text, lines: 1 };
+  }
+
+  /**
+   * Decodes the expected text of a conversion case with options: `\e` is the
+   * escape character and `\\` a backslash; no other backslash sequence is
+   * allowed.
+   *
+   * @param {string} path Path of the file, for error messages.
+   * @param {number} line Line of the case, for error messages.
+   * @param {string} text The text as written.
+   * @returns {string} The decoded text.
+   */
+  static #unescapeExpected(path, line, text) {
+    return text.replace(/\\(.?)/g, (whole, c) => {
+      switch (c) {
+        case 'e':  return '\x1b';
+        case '\\': return '\\';
+      }
+
+      throw new Error(`${path}:${line}: Unknown escape in expected text: \`${whole}\``);
+    });
   }
 
   /**

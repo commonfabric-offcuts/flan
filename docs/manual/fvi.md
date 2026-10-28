@@ -41,6 +41,11 @@ fvi --version
 |                             | reading any input. May be repeated.           |
 | `--default-hash=<name>`     | The hash algorithm `.hash` uses. Only `fid1`  |
 |                             | is defined, and it is the default.            |
+| `--color=<mode>`            | Whether to color output: `off`, `on`, or      |
+|                             | `auto` (the default), optionally with a depth |
+|                             | as in `on:rgb`. See [Color](#color).          |
+| `--color-palette=<record>`  | Override the colors, kind by kind, with a     |
+|                             | record in the value syntax. See [Color](#color). |
 | `--`                        | End of options; what follows is the           |
 |                             | expression even if it starts with `-`.        |
 | `--help`                    | Print a usage summary and exit.               |
@@ -339,6 +344,126 @@ fvj1:[{"/BigInt@1":"AQ"},2,{"/Bytes@1":"AQ"},{"/Undefined@1":null}]
 An instance whose tag FVJ1 cannot carry is a runtime error, reported like an
 access error and stopping the run.
 
+### Color
+
+Output to stdout, in any write format, may be colored with ANSI escape
+sequences. `--color=<mode>` says when, and at what depth:
+
+| `<mode>`         | Meaning                                                   |
+|------------------|-----------------------------------------------------------|
+| `off`            | Never.                                                    |
+| `on`             | Always, even when stdout is not a terminal.               |
+| `auto`           | When stdout is a terminal, `TERM` is not `dumb`, and      |
+|                  | `NO_COLOR` is unset or empty. The default.                |
+| `on:<depth>`     | As `on`, at the given depth.                              |
+| `auto:<depth>`   | As `auto`, at the given depth.                            |
+
+A depth is `16` (the sixteen standard colors), `256` (the 256-color palette),
+or `rgb` (24-bit color). When the mode gives none, the depth is detected:
+`rgb` when `COLORTERM` is `truecolor` or `24bit`, `256` when `TERM` contains
+`256color`, and `16` otherwise. No other environment variable is consulted,
+and nothing in the environment defines the colors themselves. Diagnostics on
+stderr are never colored. A malformed `<mode>` is a usage error.
+
+```
+$ fvi --color=on:16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
+{^[[1ma^[[0m:[^[[35m1^[[0m,^[[32m"x"^[[0m,^[[36mtrue^[[0m]}
+```
+
+**What is colored.** The output is a sequence of spans, each of one kind:
+
+| Kind          | Text                                                         |
+|---------------|--------------------------------------------------------------|
+| `punctuation` | Brackets, braces, commas, colons, `0x`, `*`, and the         |
+|               | delimiters of the primitive, instance, and hash forms; in    |
+|               | FVJ1, the JSON punctuation.                                  |
+| `key`         | A record key, quoted or not; in FVJ1, an object key.         |
+| `string`      | A string, quotes included.                                   |
+| `integer`     | An integer, including the count of a `void * <N>` hole run.  |
+| `float`       | A float; in FVJ1, a JSON number or a special-number state.   |
+| `literal`     | `true`, `false`, `null`, `undefined`, and `void`.            |
+| `name`        | A primitive form's type name, an instance tag, and a hash    |
+|               | algorithm tag; in FVJ1, a tag or escape key such as          |
+|               | `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.         |
+| `payload`     | A hash's base64url, the hex of a bytes value; in FVJ1, a     |
+|               | base64url state string.                                      |
+| `symbol`      | A symbol, `@` included; in FVJ1, a symbol's state.           |
+| `whitespace`  | Spaces, indentation, and newlines. Never colored.            |
+| `prefix`      | FVJ1's `fvj1:`.                                              |
+
+**How a span is written.** A span whose kind the palette styles is written as
+one SGR sequence, then its text, then the reset sequence `ESC [ 0 m`. The SGR
+sequence is `ESC [`, the parameters joined by `;`, and `m`; the parameters are
+the attributes in a fixed order (`1` for bold, then `2` for dim), then the
+color: at depth `rgb`, `38;2;<R>;<G>;<B>` in decimal; at `256`, `38;5;<N>`;
+at `16`, the color's code, `30` through `37` for the eight normal colors and
+`90` through `97` for the bright ones. A span the palette leaves unstyled, and
+every `whitespace` span, is written as its text alone. Spans are never merged,
+and a newline never falls inside one, so every line of output ends reset.
+
+**The default palette.** This record, in the value syntax, is the palette
+`fvi` uses; `--color-palette` reads the same form:
+
+```
+{
+  key:     { bold: true, color: "blue" },
+  string:  { color: "green" },
+  integer: { color: "magenta" },
+  float:   { color: "magenta" },
+  literal: { color: "cyan" },
+  name:    { color: "blue" },
+  payload: { dim: true },
+  symbol:  { bold: true, color: "cyan" },
+  prefix:  { dim: true }
+}
+```
+
+A kind the record leaves out is unstyled (so `punctuation` is).
+
+**`--color-palette=<record>`** overrides the default, kind by kind: each key
+is a kind other than `whitespace`, each member a style record, and a kind not
+mentioned keeps its default style. A style record has any of `bold` and `dim`
+(booleans) and `color`; an empty style record, `{}`, means unstyled. A `color`
+is one of:
+
+* A string naming a standard color: `black`, `red`, `green`, `yellow`, `blue`,
+  `magenta`, `cyan`, or `white`, or one of those with `bright-` in front.
+* An integer `0` through `255`: a 256-color index.
+* A string of six hex digits: an RGB value, such as `"a6e22e"`.
+* A record giving the color per depth, with any of the keys `16` (a name),
+  `256` (an index), and `rgb` (six hex digits).
+
+At a depth the color gives outright, that is the color written. A depth it
+does not give is derived from the most precise one it does (`rgb`, else
+`256`, else `16`): upward, a name or an index is its xterm value, the sixteen
+names being indices `0` through `15` and the rest the 6x6x6 cube (levels 0,
+95, 135, 175, 215, 255) and the grayscale ramp (8 through 238 in steps of
+10); downward, an RGB value goes to the nearest of the 240 cube and ramp
+colors for `256`, and anything goes to the nearest of the sixteen xterm
+values for `16`, nearest meaning the least Euclidean distance in RGB, with
+the lowest index winning a tie. The sixteen standard colors, with their xterm
+values, are:
+
+```
+black    0 000000   bright-black    8 7f7f7f
+red      1 cd0000   bright-red      9 ff0000
+green    2 00cd00   bright-green   10 00ff00
+yellow   3 cdcd00   bright-yellow  11 ffff00
+blue     4 0000ee   bright-blue    12 5c5cff
+magenta  5 cd00cd   bright-magenta 13 ff00ff
+cyan     6 00cdcd   bright-cyan    14 00ffff
+white    7 e5e5e5   bright-white   15 ffffff
+```
+
+A `<record>` that does not parse, is not a record, names an unknown kind or
+style key, or gives a malformed color is a usage error.
+
+```
+$ fvi --color=on:16 --color-palette='{ string: { color: "red" }, key: {} }' \
+    --write-format=compact <<<'{ a: "x" }' | cat -v
+{a:^[[31m"x"^[[0m}
+```
+
 ## Help and version
 
 `--help` prints a usage summary and `--version` prints the tool's version, each
@@ -376,7 +501,8 @@ A usage error (status `2`) is any of:
 
 * An option is unrecognized, malformed, or combined with an incompatible
   option (such as `--read` with `--value`, or a repeated `--read-from` with
-  `--read=one-value`), or `--default-hash` names an unknown algorithm.
+  `--read=one-value`), `--default-hash` names an unknown algorithm, or
+  `--color` or `--color-palette` has a malformed value.
 * More than one non-option argument is given.
 * The expression cannot be parsed. The expression is part of the command
   line, so a malformed one is a usage error even though the message is a

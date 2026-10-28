@@ -8,7 +8,8 @@ import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
 import { Fabrival } from '@this/fabrival';
-import { Stringifier } from '@this/output';
+import { DefaultPalette } from '@this/fvi';
+import { AnsiRenderer, Palette, Span, Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
@@ -33,16 +34,41 @@ function parseIn(readFormat, text) {
 }
 
 /**
- * Writes a value in the given write format.
+ * Writes a value in the given write format, with the given `fvi` options
+ * applied, of which only `--color=on:<depth>` and `--color-palette=<record>`
+ * are understood (the ones the conversion cases use).
  *
  * @param {string} format The write format.
+ * @param {Array<string>} options The options.
  * @param {object} value The value.
  * @returns {string} The text.
  */
-function writeIn(format, value) {
-  return (format === 'fvj1')
-    ? Fvj1Stringifier.stringify(value)
-    : Stringifier.stringify(value, format);
+function writeIn(format, options, value) {
+  const spans = (format === 'fvj1')
+    ? Fvj1Stringifier.spans(value)
+    : Stringifier.spans(value, format);
+  let   depth   = null;
+  let   palette = DefaultPalette.PALETTE;
+
+  for (const option of options) {
+    const match = /^--(color|color-palette)=(.*)$/s.exec(option);
+
+    if (match?.[1] === 'color') {
+      depth = /^on:(16|256|rgb)$/.exec(match[2])?.[1] ?? null;
+      if (depth === null) {
+        throw new Error(`Unsupported option in a conversion case: ${option}`);
+      }
+    } else if (match?.[1] === 'color-palette') {
+      palette = palette.withOverrides(
+        Palette.fromValue(ValueParser.parseOne(match[2])));
+    } else {
+      throw new Error(`Unsupported option in a conversion case: ${option}`);
+    }
+  }
+
+  return (depth === null)
+    ? Span.textOf(spans)
+    : new AnsiRenderer(depth, palette).render(spans);
 }
 
 /**
@@ -136,12 +162,14 @@ describe('conformance suite', () => {
         }
 
         case 'conversion': {
-          const rows = file.cases.map(
-            (c) => [c.line, c.format, c.source, c.readFormat, c.expected]);
-          test.each(rows)('line %s converts to %s', (line_unused, format, source, readFormat, expected) => {
+          const rows = file.cases.map((c) => [
+            c.line, c.format, c.options, c.source, c.readFormat, c.expected
+          ]);
+          test.each(rows)('line %s converts to %s', (
+              line_unused, format, options, source, readFormat, expected) => {
             const value = parseIn(readFormat, source);
 
-            expect(writeIn(format, value)).toBe(expected);
+            expect(writeIn(format, options, value)).toBe(expected);
           });
           break;
         }
