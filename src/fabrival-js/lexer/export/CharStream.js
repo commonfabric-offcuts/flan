@@ -1,6 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
 
-
 /**
  * A character stream over the text being parsed, shared by the tokenizers and
  * the parser. It is a plain character source with no knowledge of the

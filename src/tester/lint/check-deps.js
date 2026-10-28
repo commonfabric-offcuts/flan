@@ -1,65 +1,66 @@
-// Checks the dependency structure of a JS tree of `@this/*` packages, and
-// the sectioning of `import` statements in every JS file. Usage:
-//
-//     node check-deps.js <tree-dir>
-//     node check-deps.js --sections <path> ...
-//
-// In the first form `<tree-dir>` holds one directory per package, each with a
-// `package.json`, an `index.js` entry point (CLI packages may have none),
-// `export/`, optionally `private/`, optionally `bin/`, and `test/`; every
-// check below runs. In the second form only the import-section check runs,
-// over the given files and directories (recursively, `.js` and `.mjs`), for
-// trees that are not package trees such as the test tooling.
-//
-// Import specifiers and what they resolve to:
-//
-// * `@this/<pkg>` is `<pkg>/index.js`: a package's entry point.
-// * `#x/<Name>` is `<pkg>/export/<Name>.js` and `#p/<Name>` is
-//   `<pkg>/private/<Name>.js`, in the importing file's own package.
-//
-// What is checked:
-//
-// * Every such import resolves to a file that exists.
-// * No circular dependencies, at the file level (and so also at the package
-//   level).
-// * A file imports another package only as `@this/<pkg>`, never a deeper
-//   path. (`@this/<pkg>/...` is also rejected.)
-// * A file imports its own package's entry point only from `test/`; code
-//   imports its siblings as `#x/` or `#p/`.
-// * A package's `index.js` re-exports only its own `export/` files, or (for
-//   an umbrella package such as `@this/fabrival`) other packages' entry points.
-// * `private/` files are imported only from within their package (which the
-//   `#p/` form already guarantees; a file in another package cannot reach
-//   them).
-// * A package's `package.json` `dependencies` lists exactly the `@this/*`
-//   packages that its runtime files (`index.js`, `export/`, `private/`,
-//   `bin/`) import. Test-only imports need no entry, since the built tree
-//   makes every package available to every test.
-//
-// Specifiers outside the `@this/` and `#` namespaces (`node:*`, external
-// packages, the test tooling's `fabrival-tester/`) take no part in the
-// dependency checks.
-//
-// Import sections, checked in every file: the `import` statements come before
-// any other code (only comments and blank lines may precede them), and fall
-// into sections in this order, each separated from the next by exactly one
-// blank line, with no blank line inside a section:
-//
-// 1. Node builtins (`node:...`).
-// 2. External packages.
-// 3. Other packages of this project (`@this/...`, and in tests the test
-//    tooling's `fabrival-tester/...`).
-// 4. Intra-package (`#x/...`, `#p/...`).
-//
-// Exactly two blank lines follow the last import. (Re-exports, `export ...
-// from`, are not imports and are not sectioned.)
-//
-// Exits 0 if all is well, 1 with a report if not, 2 on usage problems.
+/**
+ * Checks the dependency structure of a JS tree of `@this/*` packages, and
+ * the sectioning of `import` statements in every JS file. Usage:
+ *
+ *     node check-deps.js <tree-dir>
+ *     node check-deps.js --sections <path> ...
+ *
+ * In the first form `<tree-dir>` holds one directory per package, each with a
+ * `package.json`, an `index.js` entry point (CLI packages may have none),
+ * `export/`, optionally `private/`, optionally `bin/`, and `test/`; every
+ * check below runs. In the second form only the import-section check runs,
+ * over the given files and directories (recursively, `.js` and `.mjs`), for
+ * trees that are not package trees such as the test tooling.
+ *
+ * Import specifiers and what they resolve to:
+ *
+ * * `@this/<pkg>` is `<pkg>/index.js`: a package's entry point.
+ * * `#x/<Name>` is `<pkg>/export/<Name>.js` and `#p/<Name>` is
+ *   `<pkg>/private/<Name>.js`, in the importing file's own package.
+ *
+ * What is checked:
+ *
+ * * Every such import resolves to a file that exists.
+ * * No circular dependencies, at the file level (and so also at the package
+ *   level).
+ * * A file imports another package only as `@this/<pkg>`, never a deeper
+ *   path. (`@this/<pkg>/...` is also rejected.)
+ * * A file imports its own package's entry point only from `test/`; code
+ *   imports its siblings as `#x/` or `#p/`.
+ * * A package's `index.js` re-exports only its own `export/` files, or (for
+ *   an umbrella package such as `@this/fabrival`) other packages' entry points.
+ * * `private/` files are imported only from within their package (which the
+ *   `#p/` form already guarantees; a file in another package cannot reach
+ *   them).
+ * * A package's `package.json` `dependencies` lists exactly the `@this/*`
+ *   packages that its runtime files (`index.js`, `export/`, `private/`,
+ *   `bin/`) import. Test-only imports need no entry, since the built tree
+ *   makes every package available to every test.
+ *
+ * Specifiers outside the `@this/` and `#` namespaces (`node:*`, external
+ * packages, the test tooling's `fabrival-tester/`) take no part in the
+ * dependency checks.
+ *
+ * Import sections, checked in every file: the `import` statements come before
+ * any other code (only comments and blank lines may precede them), and fall
+ * into sections in this order, each separated from the next by exactly one
+ * blank line, with no blank line inside a section:
+ *
+ * 1. Node builtins (`node:...`).
+ * 2. External packages.
+ * 3. Other packages of this project (`@this/...`, and in tests the test
+ *    tooling's `fabrival-tester/...`).
+ * 4. Intra-package (`#x/...`, `#p/...`).
+ *
+ * Exactly one blank line follows the last import. (Re-exports, `export ...
+ * from`, are not imports and are not sectioned.)
+ *
+ * Exits 0 if all is well, 1 with a report if not, 2 on usage problems.
+ */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { argv, exit } from 'node:process';
-
 
 /**
  * Finds all `.js` (and optionally `.mjs`) files under a directory,
@@ -216,8 +217,8 @@ function sectionProblemsOf(path, text) {
   while ((last + 1 + blank < lines.length) && (lines[last + 1 + blank].trim() === '')) {
     blank++;
   }
-  if ((last + 1 + blank < lines.length) && (blank !== 2)) {
-    report(last + 1, `expected two blank lines after the last import; found ${blank}.`);
+  if ((last + 1 + blank < lines.length) && (blank !== 1)) {
+    report(last + 1, `expected one blank line after the last import; found ${blank}.`);
   }
 
   return problems;

@@ -1,7 +1,6 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
-
 /**
  * One step of an accessor expression: the bracket form, holding the key or
  * index as a value; the getter form, holding the accessor name; or the method

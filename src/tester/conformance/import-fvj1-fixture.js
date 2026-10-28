@@ -1,51 +1,53 @@
-// Converts the `labs` project's FVJ1 conformance fixture into conformance
-// case files for this project. Usage:
-//
-//     node import-fvj1-fixture.js --fvi=<path> <fixture.json> <out-dir>
-//
-// The fixture (`fvj1-conformance.json` in `labs`, a copy of which is kept at
-// `conformance/fvj1/labs-fixture.json`) records, per case, a `text` and
-// either the `probes` that describe what decoding it yields or the fact that
-// it is `refused`; see `value-probes.md` and `fvj1-conformance.md` beside the
-// fixture in `labs`. This tool writes, into `<out-dir>` (whose name is the
-// area):
-//
-// * `<area>-<N>.txt`, one access file per `probes` entry, numbered in
-//   fixture order among those entries: the entry's `text` as the value, read
-//   as FVJ1, followed by one or more access lines per probe. A fragment at a
-//   path becomes `value<path> == <fragment>`, which the tooling checks by
-//   encoding the accessed node canonically and comparing the text (method 2
-//   of `value-probes.md`); a special form becomes type, length, size, tag, and
-//   hole checks, as the translation table in `conformance/README.md` lays
-//   out.
-// * `<area>-conversions.txt`: for each `probes` entry, the re-encode step: a
-//   conversion from the text, read as FVJ1, to `fvj1`, expecting `canonical`
-//   where the entry has it and `text` otherwise.
-// * `<area>-rejects.txt`: for each `refused` entry, a reject of the text read
-//   as FVJ1, with the expected error line taken from the given `fvi`.
-//
-// Where the fixture notes a divergence of the `labs` implementation from the
-// format, the entry's own fields are the format's outcome and are what gets
-// written; the `divergence` block is ignored, as is `problematicAt` (this
-// project's decoder is strict). An entry with `requires` applies only to a
-// reader that meets it (`value-probes.md`, "Requirements"): one naming a
-// regular-expression flavor is skipped, since this project constructs no
-// flavor, and one naming a size past this project's stated guarantee for
-// that measure (the floors of section 12 of the format, as `fvj1.md` states)
-// is skipped. An entry with `patches` describes a value this language does
-// not have (a symbol with no registry key) and is skipped; so is one with
-// `reencode`, whose value has no text. A `refused` entry that this project
-// does not refuse is skipped only if its top-level tag is a `labs` instance
-// type, an unknown tag here; any other such entry is reported as a finding
-// and fails the run. Likewise, the re-encode step of a probed entry is
-// checked against the given `fvi` at generation time: where the texts differ
-// and the top-level tag is a `labs` instance type (whose state the format
-// normalizes, as it writes `null` for an `Error@1` name the text omits), the
-// conversion is skipped with a note; any other difference is a finding.
-// Within an `Error@1` instance, the `name` probe is skipped where the wire
-// holds `null` for the name or no name at all (the fixture states the error's
-// name even then, which this project does not synthesize for an unknown tag).
-// Every skip is listed on stderr.
+/**
+ * Converts the `labs` project's FVJ1 conformance fixture into conformance
+ * case files for this project. Usage:
+ *
+ *     node import-fvj1-fixture.js --fvi=<path> <fixture.json> <out-dir>
+ *
+ * The fixture (`fvj1-conformance.json` in `labs`, a copy of which is kept at
+ * `conformance/fvj1/labs-fixture.json`) records, per case, a `text` and
+ * either the `probes` that describe what decoding it yields or the fact that
+ * it is `refused`; see `value-probes.md` and `fvj1-conformance.md` beside the
+ * fixture in `labs`. This tool writes, into `<out-dir>` (whose name is the
+ * area):
+ *
+ * * `<area>-<N>.txt`, one access file per `probes` entry, numbered in
+ *   fixture order among those entries: the entry's `text` as the value, read
+ *   as FVJ1, followed by one or more access lines per probe. A fragment at a
+ *   path becomes `value<path> == <fragment>`, which the tooling checks by
+ *   encoding the accessed node canonically and comparing the text (method 2
+ *   of `value-probes.md`); a special form becomes type, length, size, tag, and
+ *   hole checks, as the translation table in `conformance/README.md` lays
+ *   out.
+ * * `<area>-conversions.txt`: for each `probes` entry, the re-encode step: a
+ *   conversion from the text, read as FVJ1, to `fvj1`, expecting `canonical`
+ *   where the entry has it and `text` otherwise.
+ * * `<area>-rejects.txt`: for each `refused` entry, a reject of the text read
+ *   as FVJ1, with the expected error line taken from the given `fvi`.
+ *
+ * Where the fixture notes a divergence of the `labs` implementation from the
+ * format, the entry's own fields are the format's outcome and are what gets
+ * written; the `divergence` block is ignored, as is `problematicAt` (this
+ * project's decoder is strict). An entry with `requires` applies only to a
+ * reader that meets it (`value-probes.md`, "Requirements"): one naming a
+ * regular-expression flavor is skipped, since this project constructs no
+ * flavor, and one naming a size past this project's stated guarantee for
+ * that measure (the floors of section 12 of the format, as `fvj1.md` states)
+ * is skipped. An entry with `patches` describes a value this language does
+ * not have (a symbol with no registry key) and is skipped; so is one with
+ * `reencode`, whose value has no text. A `refused` entry that this project
+ * does not refuse is skipped only if its top-level tag is a `labs` instance
+ * type, an unknown tag here; any other such entry is reported as a finding
+ * and fails the run. Likewise, the re-encode step of a probed entry is
+ * checked against the given `fvi` at generation time: where the texts differ
+ * and the top-level tag is a `labs` instance type (whose state the format
+ * normalizes, as it writes `null` for an `Error@1` name the text omits), the
+ * conversion is skipped with a note; any other difference is a finding.
+ * Within an `Error@1` instance, the `name` probe is skipped where the wire
+ * holds `null` for the name or no name at all (the fixture states the error's
+ * name even then, which this project does not synthesize for an unknown tag).
+ * Every skip is listed on stderr.
+ */
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -53,7 +55,6 @@ import { basename, join } from 'node:path';
 import { argv, exit } from 'node:process';
 
 import { LabsFixtures } from './LabsFixtures.js';
-
 
 /** @type {Set<string>} Tags of `labs` instance types; unknown tags here. */
 const LABS_INSTANCE_TAGS = new Set(

@@ -4,7 +4,6 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInteger } from '#x/FabricInteger';
 import { Hole } from '#x/Hole';
 
-
 /**
  * A `FabricValue` of type `array`: an ordered sequence of elements, each a
  * `FabricValue` or a hole ({@link Hole.INSTANCE}). Holes count toward `length`

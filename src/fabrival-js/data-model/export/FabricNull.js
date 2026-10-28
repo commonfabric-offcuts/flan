@@ -2,7 +2,6 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
-
 /**
  * A `FabricValue` of type `null`. There is exactly one instance,
  * {@link FabricNull.INSTANCE}.

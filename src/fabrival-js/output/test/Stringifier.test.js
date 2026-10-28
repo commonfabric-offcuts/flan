@@ -3,7 +3,6 @@ import { FabrivalArgumentError } from '@this/error';
 import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
-
 describe('stringify()', () => {
   test.each`
     value                     | expected

@@ -5,7 +5,6 @@ import { JsonEntry } from '#p/JsonEntry';
 import { JsonNode } from '#p/JsonNode';
 import { JsonTokenizer } from '#p/JsonTokenizer';
 
-
 /**
  * Reader of JSON text into {@link JsonNode}s: recursive descent over a
  * {@link JsonTokenizer}. It enforces the format's refusals that are purely

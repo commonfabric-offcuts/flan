@@ -1,6 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
 
-
 /**
  * Conversion between `bigint`s and their minimal two's-complement big-endian
  * byte form, the form in which the FVJ1 encoding and the `fid1` hash byte

@@ -6,7 +6,6 @@ import { FabrivalSyntaxError } from '@this/error';
 import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
-
 const compact = (text) =>
   Stringifier.stringify(ValueParser.parseOne(text), Stringifier.COMPACT);
 

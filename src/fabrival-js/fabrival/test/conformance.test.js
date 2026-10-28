@@ -1,6 +1,8 @@
-// Runs every conformance case through the library, in-process. This mirrors
-// what `run-cli.js` checks through the CLI (see its header comment), minus
-// the CLI itself.
+/**
+ * Runs every conformance case through the library, in-process. This mirrors
+ * what `run-cli.js` checks through the CLI (see its header comment), minus
+ * the CLI itself.
+ */
 
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
@@ -10,7 +12,6 @@ import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
-
 
 const files = ConformanceUtil.parseAll(CONFORMANCE_FILES);
 

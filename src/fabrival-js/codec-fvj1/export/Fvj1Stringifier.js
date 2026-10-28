@@ -4,7 +4,6 @@ import { Base64Url, TwosComplement } from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
-
 /**
  * Converter from values to the FVJ1 encoding in its canonical form, per the
  * manual's `fvj1.md`: `fvj1:` followed by compact JSON with keys in code

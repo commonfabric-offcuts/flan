@@ -4,7 +4,6 @@ import { CharStream, Token } from '@this/lexer';
 import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
-
 /** @typedef {import('@this/lexer').Mark} Mark */
 
 /**

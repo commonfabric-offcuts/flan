@@ -10,7 +10,6 @@ import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { Utf8 } from '@this/util';
 
-
 const hex    = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const stream = (value) => hex(Fid1.streamOf(value)).replace(/(..)/g, '$1 ').trim();
 const bytes  = (...b) => new FabricBytes(new Uint8Array(b));

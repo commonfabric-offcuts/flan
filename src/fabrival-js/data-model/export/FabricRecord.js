@@ -4,7 +4,6 @@ import { StringUtil } from '@this/util';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInteger } from '#x/FabricInteger';
 
-
 /**
  * A `FabricValue` of type `record`: an unordered collection of properties,
  * each a string key mapped to a `FabricValue`. Keys are always strings, so the

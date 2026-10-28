@@ -38,9 +38,17 @@ from "general" to "specific," in four sections with exactly one blank line
 between sections and none within one: Node builtins (`node:` specifiers),
 then external packages, then other packages of this project (`@this/*`, and
 in tests the test tooling's `fabrival-tester/*`), then intra-package `#x/`
-and `#p/` imports. Within a section, imports are sorted by specifier. Two
-blank lines follow the last import. `scripts/dev-lint` checks all of this
+and `#p/` imports. Within a section, imports are sorted by specifier. One
+blank line follows the last import. `scripts/dev-lint` checks all of this
 (via `src/tester/lint/check-deps.js`).
+
+### File header comments
+
+A comment that describes a file as a whole (what a module, script, or test
+file is for) is a JSDoc-style block comment, `/** ... */`, at the top of the
+file (after a shebang, if any), followed by one blank line and then the
+imports. A header that fits on one line is written as one line, `/** ... */`.
+Line comments (`//`) are for remarks inside code, not for file headers.
 
 ### Packages
 

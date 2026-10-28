@@ -1,6 +1,4 @@
-/**
- * Utilities for plain JS strings.
- */
+/** Utilities for plain JS strings. */
 export class StringUtil {
   //
   // Static members

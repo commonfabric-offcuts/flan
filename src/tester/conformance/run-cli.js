@@ -1,59 +1,60 @@
-// Runs any `fvi` command line against the conformance cases, and reports.
-// Implementation-agnostic: this is the one judge for every `fvi` build.
-//
-//     node run-cli.js [--jobs=<n>] [--only=<text>] <conformance-dir> \
-//         <command> [<arg>...]
-//
-// `<command>` plus `<arg>`s is how to run `fvi`; the runner appends its own
-// arguments (`--read=one-value`, `--write-format=...`, and an expression)
-// and feeds the value on stdin. Every case is about exactly one value, and
-// `fvi` reads a series of values by default, hence `--read=one-value`;
-// without it, a reject case such as `1 2` would be two fine values.
-// A case that begins with a `<-- fvj1` line is fed with `--read-format=fvj1`.
-// `--only` restricts the run to files whose path contains the given text.
-// `--jobs` sets how many `fvi` processes run at once (default 8).
-//
-// What is checked, per `conformance/README.md`:
-//
-// * Round-trip case `I` (simple indented form): `--write-format=compact` of
-//   `I` must succeed, yielding `C`; `--write-format=simple-indented` of `C`
-//   must yield `I` exactly; the default format of `I` must also yield `I`;
-//   and `--write-format=compact` of `C` must yield `C`.
-// * Access file: the value must parse (checked once, as its own case). Then
-//   `value<path> == <result>` compares the compact output of evaluating the
-//   expression against the compact output of `<result>`; when `<result>`
-//   begins with `fvj1:`, it instead compares the `--write-format=fvj1`
-//   output of evaluating the expression against `<result>` exactly. `error ...`
-//   requires exit status 1. When the line states an expected message
-//   (`error value<path> --> <message>`), stderr must also contain the line
-//   `fvi: stdin: <message>`.
-// * Reject case: parsing must exit with status 1. The case text is fed
-//   exactly, with no trailing newline, so that the position of an error at
-//   the end of the input is well defined. When the case states an expected
-//   message (a final `--> error: <line>:<column>: <message>` line), stderr
-//   must also contain the line `fvi: stdin:<line>:<column>: <message>`.
-//
-// Those two stderr shapes are how `fvi` reports a language-level error read
-// from stdin: `fvi: <source>:<message>` for a syntax error (whose message
-// begins with its `<line>:<column>: `) and `fvi: <source>: <message>` for an
-// runtime error; see `docs/manual/fvi.md` and `docs/manual/language/errors.md`.
-// * Conversion case: `--write-format=<format>` of the value must yield the
-//   expected text exactly.
-//
-// An expected error must exit with status 1 exactly, the value-error status
-// `docs/manual/fvi.md` specifies, so that a usage error (status 2) cannot
-// pass as a conformance failure. Mind that a broken `fvi` which fails on
-// everything with status 1 still passes all the `error` and reject cases;
-// the round-trip and `==` cases are the positive controls.
-//
-// Exits 0 if every case passes, 1 if any fails, 2 on usage problems.
+/**
+ * Runs any `fvi` command line against the conformance cases, and reports.
+ * Implementation-agnostic: this is the one judge for every `fvi` build.
+ *
+ *     node run-cli.js [--jobs=<n>] [--only=<text>] <conformance-dir> \
+ *         <command> [<arg>...]
+ *
+ * `<command>` plus `<arg>`s is how to run `fvi`; the runner appends its own
+ * arguments (`--read=one-value`, `--write-format=...`, and an expression)
+ * and feeds the value on stdin. Every case is about exactly one value, and
+ * `fvi` reads a series of values by default, hence `--read=one-value`;
+ * without it, a reject case such as `1 2` would be two fine values.
+ * A case that begins with a `<-- fvj1` line is fed with `--read-format=fvj1`.
+ * `--only` restricts the run to files whose path contains the given text.
+ * `--jobs` sets how many `fvi` processes run at once (default 8).
+ *
+ * What is checked, per `conformance/README.md`:
+ *
+ * * Round-trip case `I` (simple indented form): `--write-format=compact` of
+ *   `I` must succeed, yielding `C`; `--write-format=simple-indented` of `C`
+ *   must yield `I` exactly; the default format of `I` must also yield `I`;
+ *   and `--write-format=compact` of `C` must yield `C`.
+ * * Access file: the value must parse (checked once, as its own case). Then
+ *   `value<path> == <result>` compares the compact output of evaluating the
+ *   expression against the compact output of `<result>`; when `<result>`
+ *   begins with `fvj1:`, it instead compares the `--write-format=fvj1`
+ *   output of evaluating the expression against `<result>` exactly. `error ...`
+ *   requires exit status 1. When the line states an expected message
+ *   (`error value<path> --> <message>`), stderr must also contain the line
+ *   `fvi: stdin: <message>`.
+ * * Reject case: parsing must exit with status 1. The case text is fed
+ *   exactly, with no trailing newline, so that the position of an error at
+ *   the end of the input is well defined. When the case states an expected
+ *   message (a final `--> error: <line>:<column>: <message>` line), stderr
+ *   must also contain the line `fvi: stdin:<line>:<column>: <message>`.
+ *
+ * Those two stderr shapes are how `fvi` reports a language-level error read
+ * from stdin: `fvi: <source>:<message>` for a syntax error (whose message
+ * begins with its `<line>:<column>: `) and `fvi: <source>: <message>` for an
+ * runtime error; see `docs/manual/fvi.md` and `docs/manual/language/errors.md`.
+ * * Conversion case: `--write-format=<format>` of the value must yield the
+ *   expected text exactly.
+ *
+ * An expected error must exit with status 1 exactly, the value-error status
+ * `docs/manual/fvi.md` specifies, so that a usage error (status 2) cannot
+ * pass as a conformance failure. Mind that a broken `fvi` which fails on
+ * everything with status 1 still passes all the `error` and reject cases;
+ * the round-trip and `==` cases are the positive controls.
+ *
+ * Exits 0 if every case passes, 1 if any fails, 2 on usage problems.
+ */
 
 import { spawn } from 'node:child_process';
 import { argv, exit } from 'node:process';
 
 import { ConformanceUtil } from './ConformanceUtil.js';
 import { loadFiles } from './FileLoader.js';
-
 
 /**
  * Runs `fvi` once.

@@ -1,7 +1,6 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { CharStream } from '@this/lexer';
 
-
 /**
  * Tokenizer for whitespace and comments: the one lexical rule that several
  * contexts share. It produces no tokens; {@link #skip} consumes what is at the

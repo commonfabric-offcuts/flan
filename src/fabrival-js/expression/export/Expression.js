@@ -8,7 +8,6 @@ import { IdentifierUtil } from '@this/util';
 
 import { Step } from '#p/Step';
 
-
 /**
  * A parsed accessor expression, per the manual's accessors page: the base
  * `value` followed by zero or more steps, each `[<key>]` (a string or integer

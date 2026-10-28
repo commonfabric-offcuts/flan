@@ -1,6 +1,5 @@
 import { BaseTemporal } from '#p/BaseTemporal';
 
-
 /**
  * A `FabricValue` of type `epochNsec`: a count of nanoseconds since the POSIX
  * Epoch (1970-01-01T00:00:00Z). See {@link BaseTemporal}.

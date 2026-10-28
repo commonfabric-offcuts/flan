@@ -2,7 +2,6 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
-
 /**
  * A `FabricValue` of type `float`: an IEEE 754 64-bit floating-point number,
  * held as a JS `number`, including the non-finite values.

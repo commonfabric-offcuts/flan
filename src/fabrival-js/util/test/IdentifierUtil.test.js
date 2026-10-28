@@ -1,6 +1,5 @@
 import { IdentifierUtil } from '@this/util';
 
-
 describe('isIdentifier()', () => {
   test.each`
     string            | expected

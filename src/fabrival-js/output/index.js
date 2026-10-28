@@ -1,3 +1,3 @@
-// Entry point for the `@this/output` package.
+/** Entry point for the `@this/output` package. */
 
 export { Stringifier } from '#x/Stringifier';

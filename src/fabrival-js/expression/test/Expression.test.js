@@ -4,7 +4,6 @@ import { Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { ValueParser } from '@this/parser';
 
-
 const evaluate = (expr, text) =>
   Expression.parse(expr).evaluate(ValueParser.parseOne(text));
 

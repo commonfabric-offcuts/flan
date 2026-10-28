@@ -1,17 +1,18 @@
-// Jest-compatible test harness for the browser bundle: defines the globals
-// `describe`, `test` (and `it`), `beforeAll`, `afterAll`, `beforeEach`,
-// `afterEach`, and `expect`, and `globalThis.__fabrivalRunTests()` which the
-// Playwright driver calls. `expect` is `@vitest/expect` (Jest's matchers on
-// top of `chai`), which works in a browser where Jest's own `expect` does not.
-//
-// Supported: nested `describe()`, async tests, `test.each()` and
-// `describe.each()` with array and tagged-template tables (an array table's
-// object rows get `$key` names, as in Jest), `test.skip()`. Not supported:
-// `test.only()` (a lint error anyway), timeouts, `test.todo()`.
+/**
+ * Jest-compatible test harness for the browser bundle: defines the globals
+ * `describe`, `test` (and `it`), `beforeAll`, `afterAll`, `beforeEach`,
+ * `afterEach`, and `expect`, and `globalThis.__fabrivalRunTests()` which the
+ * Playwright driver calls. `expect` is `@vitest/expect` (Jest's matchers on
+ * top of `chai`), which works in a browser where Jest's own `expect` does not.
+ *
+ * Supported: nested `describe()`, async tests, `test.each()` and
+ * `describe.each()` with array and tagged-template tables (an array table's
+ * object rows get `$key` names, as in Jest), `test.skip()`. Not supported:
+ * `test.only()` (a lint error anyway), timeouts, `test.todo()`.
+ */
 
 import { JestAsymmetricMatchers, JestChaiExpect, JestExtend } from '@vitest/expect';
 import * as chai from 'chai';
-
 
 chai.use(JestExtend);
 chai.use(JestChaiExpect);

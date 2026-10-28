@@ -3,7 +3,6 @@ import { BaseTokenizer, CharStream } from '@this/lexer';
 
 import { JsonStringTokenizer } from '#p/JsonStringTokenizer';
 
-
 /** @typedef {import('@this/lexer').Mark} Mark */
 /** @typedef {import('@this/lexer').Token} Token */
 

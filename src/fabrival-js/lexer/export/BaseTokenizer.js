@@ -3,7 +3,6 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalSyntaxError } fro
 import { CharStream } from '#x/CharStream';
 import { Token } from '#x/Token';
 
-
 /** @typedef {import('#x/CharStream').Mark} Mark */
 
 /**

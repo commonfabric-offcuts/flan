@@ -1,4 +1,4 @@
-// Entry point for the `@this/error` package.
+/** Entry point for the `@this/error` package. */
 
 export { FabrivalArgumentError } from '#x/FabrivalArgumentError';
 export { FabrivalError } from '#x/FabrivalError';

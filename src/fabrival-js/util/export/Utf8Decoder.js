@@ -2,7 +2,6 @@ import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 
 import { Utf8Problem } from '#x/Utf8Problem';
 
-
 /**
  * Incremental strict UTF-8 decoder: takes bytes in chunks of any size, in
  * order, and yields the text they decode to as each chunk arrives, holding

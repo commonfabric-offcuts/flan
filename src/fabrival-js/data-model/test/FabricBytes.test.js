@@ -1,7 +1,6 @@
 import { FabricBytes, FabricHash, FabricInstance, FabricString, FabricSymbol } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
-
 describe('FabricBytes.copyInto()', () => {
   const bytes = new FabricBytes(new Uint8Array([10, 20, 30, 40, 50]));
 

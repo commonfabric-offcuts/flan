@@ -3,7 +3,6 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { Utf8, Utf8Decoder } from '@this/util';
 
-
 const bytes  = (...values) => new Uint8Array(values);
 const encode = (text) => new TextEncoder().encode(text);
 

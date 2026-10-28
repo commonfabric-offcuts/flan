@@ -3,7 +3,6 @@ import { FabrivalArgumentError } from '@this/fabrival';
 import { Options } from '#p/Options';
 import { Source } from '#p/Source';
 
-
 describe('Options', () => {
   test('holds its parts, frozen', () => {
     const options = new Options({

@@ -5,7 +5,6 @@ import { IdentifierUtil } from '@this/util';
 import { StringTokenizer } from '#p/StringTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
-
 /** @typedef {import('@this/lexer').Mark} Mark */
 
 /**

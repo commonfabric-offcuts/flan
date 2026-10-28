@@ -1,17 +1,18 @@
-// Linter configuration for the JavaScript trees under `src/` (`fabrival-js` and
-// `fabrival-js-wasm`). Adapted from the Lactoserv project's configuration.
-//
-// Run via `scripts/dev-lint`, which installs ESLint into `out/lint/`, copies
-// this file next to it (so the imports below resolve), and runs it with `src/`
-// as the working directory. The `files` patterns below are therefore relative
-// to `src/`.
+/**
+ * Linter configuration for the JavaScript trees under `src/` (`fabrival-js` and
+ * `fabrival-js-wasm`). Adapted from the Lactoserv project's configuration.
+ *
+ * Run via `scripts/dev-lint`, which installs ESLint into `out/lint/`, copies
+ * this file next to it (so the imports below resolve), and runs it with `src/`
+ * as the working directory. The `files` patterns below are therefore relative
+ * to `src/`.
+ */
 
 import js from '@eslint/js';
 import stylisticPlugin from '@stylistic/eslint-plugin';
 import jestPlugin from 'eslint-plugin-jest';
 import jsdocPlugin from 'eslint-plugin-jsdoc';
 import globals from 'globals';
-
 
 // "Stylistic" rules (indentation, semicolon hygiene, etc.).
 const stylisticRules = {

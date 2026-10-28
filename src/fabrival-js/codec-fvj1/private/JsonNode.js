@@ -1,6 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
 
-
 /**
  * One JSON value as read from the text: its kind, its scalar value if it has
  * one, its elements or members if it is a container, and where it starts.

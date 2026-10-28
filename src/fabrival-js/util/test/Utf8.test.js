@@ -4,7 +4,6 @@ import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { ValueParser } from '@this/parser';
 import { Utf8, Utf8Problem } from '@this/util';
 
-
 const bytes = (...values) => new Uint8Array(values);
 
 describe('Utf8.decode()', () => {

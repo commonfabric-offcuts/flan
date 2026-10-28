@@ -1,6 +1,5 @@
 import { BaseHasher } from '#p/BaseHasher';
 
-
 /**
  * @type {?object} The `node:crypto` module, when running under Node, or
  * `null` otherwise. This is the one place the library touches a Node

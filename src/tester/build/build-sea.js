@@ -1,25 +1,27 @@
-// Builds the standalone `fvi` binary: bundles the CLI from a built JS tree
-// into one ES module with esbuild, and has Node build a single-executable
-// application (SEA) from it, which is a copy of a `node` binary with the
-// bundle injected, so it runs wherever that binary does, with no Node
-// installation. On macOS the result is re-signed (ad hoc), which the SEA
-// documentation requires after injection. Usage: `node build-sea.js
-// <tree-dir> <output-dir>`, where `<tree-dir>` is the built `fabrival-js`
-// tree under `out/` and `<output-dir>` receives the bundle (`fvi.bundle.mjs`),
-// the SEA configuration (`sea-config.json`), and the binary (`fvi`).
-//
-// The `node` that builds the SEA is also the one copied into it, and it must
-// have been compiled with SEA support, which the Homebrew build of Node (the
-// one the prerequisites recommend on macOS) is not. So, when the running Node
-// lacks it, this script downloads the official build of the same version for
-// the host platform and architecture from `nodejs.org` (checking its SHA-256
-// against the published sums), keeps it under `<output-dir>/node-dist/`, and
-// builds with that. Official builds are tarballs for macOS and Linux; a
-// Windows host needs a Node with SEA support on `PATH`.
-//
-// The CLI's `--version` reads its package manifest, which the binary does not
-// carry, so the bundle defines `FVI_VERSION` as the manifest's version at
-// build time; see `versionOf()` in the CLI.
+/**
+ * Builds the standalone `fvi` binary: bundles the CLI from a built JS tree
+ * into one ES module with esbuild, and has Node build a single-executable
+ * application (SEA) from it, which is a copy of a `node` binary with the
+ * bundle injected, so it runs wherever that binary does, with no Node
+ * installation. On macOS the result is re-signed (ad hoc), which the SEA
+ * documentation requires after injection. Usage: `node build-sea.js
+ * <tree-dir> <output-dir>`, where `<tree-dir>` is the built `fabrival-js`
+ * tree under `out/` and `<output-dir>` receives the bundle (`fvi.bundle.mjs`),
+ * the SEA configuration (`sea-config.json`), and the binary (`fvi`).
+ *
+ * The `node` that builds the SEA is also the one copied into it, and it must
+ * have been compiled with SEA support, which the Homebrew build of Node (the
+ * one the prerequisites recommend on macOS) is not. So, when the running Node
+ * lacks it, this script downloads the official build of the same version for
+ * the host platform and architecture from `nodejs.org` (checking its SHA-256
+ * against the published sums), keeps it under `<output-dir>/node-dist/`, and
+ * builds with that. Official builds are tarballs for macOS and Linux; a
+ * Windows host needs a Node with SEA support on `PATH`.
+ *
+ * The CLI's `--version` reads its package manifest, which the binary does not
+ * carry, so the bundle defines `FVI_VERSION` as the manifest's version at
+ * build time; see `versionOf()` in the CLI.
+ */
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -28,7 +30,6 @@ import { join, resolve } from 'node:path';
 import { argv, arch, config, execPath, exit, platform, version } from 'node:process';
 
 import esbuild from 'esbuild';
-
 
 /**
  * Whether a file exists.

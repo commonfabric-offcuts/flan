@@ -1,6 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
 
-
 /**
  * Where a byte sequence stops being well-formed UTF-8: the offset of the
  * first byte of the invalid sequence, and the line and column (counted in

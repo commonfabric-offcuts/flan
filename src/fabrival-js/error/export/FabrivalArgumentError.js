@@ -1,6 +1,5 @@
 import { FabrivalError } from '#x/FabrivalError';
 
-
 /**
  * Error reported when a caller misuses the library's own API: an argument of
  * the wrong type or out of range, or an attempt to construct a value that the

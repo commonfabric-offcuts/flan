@@ -1,36 +1,38 @@
-// Converts the `labs` project's hash conformance fixture into conformance
-// case files for this project. Usage:
-//
-//     node import-hash-fixture.js --fvi=<path> <fixture.json> <out-dir>
-//
-// The fixture (`hash-conformance.json` in `labs`, a copy of which is kept at
-// `conformance/fvj1/hash-fixture.json`) records, per case, a `text` (FVJ1)
-// and its `hash` under `fid1` (the byte `stream` fed to SHA-256, the
-// `digest`, and the `string` form `fid1:<base64url>`); see
-// `hash-conformance.md` beside the fixture in `labs`. This tool writes, into
-// `<out-dir>` (whose name is the area), one access file per entry,
-// `<area>-<N>.txt`, numbered in fixture order among the entries written: the
-// entry's `text` as the value, read as FVJ1, followed by two access lines
-// which both expect the entry's hash, `value.hashUsing("fid1") ==
-// (# fid1: <base64url> #)` and `value.hash == (# fid1: <base64url> #)`
-// (`fid1` being the language's default algorithm). The unit test
-// `fabrival/test/hashFixture.test.js` checks the `stream` and `digest` of
-// every entry in-process; these cases check the same hashes through the
-// CLI.
-//
-// Where the fixture notes a divergence of the `labs` implementation from the
-// format, the entry's own `hash` is the format's outcome and is what gets
-// written. An `equals` note (two entries hash alike) needs nothing: the two
-// entries carry the same hash. An `unclaimed` note (the fixture decoded the
-// text with the named tags unregistered) needs nothing for a `labs` instance
-// tag, which is an unknown tag here anyway, but an entry that relies on a
-// standard tag (`Bytes@1` and the like) being unclaimed describes a value
-// this project's FVJ1 reader cannot produce and is skipped. An entry with
-// `patches` describes a value this language does not have (a symbol with no
-// registry key) and is skipped. An entry whose text the given `fvi` refuses
-// is skipped if the refusal is one this project makes by design (a `hash`
-// whose payload is empty); any other refusal is reported as a finding and
-// fails the run. Every skip is listed on stderr.
+/**
+ * Converts the `labs` project's hash conformance fixture into conformance
+ * case files for this project. Usage:
+ *
+ *     node import-hash-fixture.js --fvi=<path> <fixture.json> <out-dir>
+ *
+ * The fixture (`hash-conformance.json` in `labs`, a copy of which is kept at
+ * `conformance/fvj1/hash-fixture.json`) records, per case, a `text` (FVJ1)
+ * and its `hash` under `fid1` (the byte `stream` fed to SHA-256, the
+ * `digest`, and the `string` form `fid1:<base64url>`); see
+ * `hash-conformance.md` beside the fixture in `labs`. This tool writes, into
+ * `<out-dir>` (whose name is the area), one access file per entry,
+ * `<area>-<N>.txt`, numbered in fixture order among the entries written: the
+ * entry's `text` as the value, read as FVJ1, followed by two access lines
+ * which both expect the entry's hash, `value.hashUsing("fid1") ==
+ * (# fid1: <base64url> #)` and `value.hash == (# fid1: <base64url> #)`
+ * (`fid1` being the language's default algorithm). The unit test
+ * `fabrival/test/hashFixture.test.js` checks the `stream` and `digest` of
+ * every entry in-process; these cases check the same hashes through the
+ * CLI.
+ *
+ * Where the fixture notes a divergence of the `labs` implementation from the
+ * format, the entry's own `hash` is the format's outcome and is what gets
+ * written. An `equals` note (two entries hash alike) needs nothing: the two
+ * entries carry the same hash. An `unclaimed` note (the fixture decoded the
+ * text with the named tags unregistered) needs nothing for a `labs` instance
+ * tag, which is an unknown tag here anyway, but an entry that relies on a
+ * standard tag (`Bytes@1` and the like) being unclaimed describes a value
+ * this project's FVJ1 reader cannot produce and is skipped. An entry with
+ * `patches` describes a value this language does not have (a symbol with no
+ * registry key) and is skipped. An entry whose text the given `fvi` refuses
+ * is skipped if the refusal is one this project makes by design (a `hash`
+ * whose payload is empty); any other refusal is reported as a finding and
+ * fails the run. Every skip is listed on stderr.
+ */
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -38,7 +40,6 @@ import { basename, join } from 'node:path';
 import { argv, exit } from 'node:process';
 
 import { LabsFixtures } from './LabsFixtures.js';
-
 
 /** @type {Set<string>} Tags of `labs` instance types; unknown tags here. */
 const LABS_INSTANCE_TAGS = new Set(

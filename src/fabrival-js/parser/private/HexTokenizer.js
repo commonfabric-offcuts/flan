@@ -3,7 +3,6 @@ import { BaseTokenizer, CharStream } from '@this/lexer';
 import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
-
 /**
  * Tokenizer for the inside of a bytes literal, `(: 0x ... :)`: the `0x`
  * marker, runs of word characters (which the parser validates as pairs of hex

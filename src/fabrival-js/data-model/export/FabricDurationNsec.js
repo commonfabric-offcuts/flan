@@ -1,6 +1,5 @@
 import { BaseTemporal } from '#p/BaseTemporal';
 
-
 /**
  * A `FabricValue` of type `durationNsec`: a count of nanoseconds, a span of
  * time. See {@link BaseTemporal}.

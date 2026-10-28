@@ -2,7 +2,6 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
-
 /**
  * A `FabricValue` of type `boolean`. There are exactly two instances,
  * {@link FabricBoolean.TRUE} and {@link FabricBoolean.FALSE}; use

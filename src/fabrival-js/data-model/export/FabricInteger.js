@@ -2,7 +2,6 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
-
 /**
  * A `FabricValue` of type `integer`: a whole number of arbitrary size, held
  * as a `bigint`.

@@ -1,6 +1,5 @@
 import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
 
-
 describe('isCaseFile()', () => {
   test.each`
     path                                  | expected

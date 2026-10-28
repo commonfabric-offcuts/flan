@@ -2,7 +2,6 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { JsonNode } from '#p/JsonNode';
 
-
 /**
  * One member of a JSON object as read from the text: its key, where the key
  * starts, and its value.

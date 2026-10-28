@@ -1,6 +1,5 @@
 import { BaseTemporal } from '#p/BaseTemporal';
 
-
 /**
  * A `FabricValue` of type `durationDay`: a count of days, a span of whole days.
  * See {@link BaseTemporal}.

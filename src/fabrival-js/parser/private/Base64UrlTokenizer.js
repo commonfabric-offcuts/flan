@@ -3,7 +3,6 @@ import { BaseTokenizer, CharStream } from '@this/lexer';
 import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
-
 /**
  * Tokenizer for an unmarked hash payload: one run over the base64url alphabet
  * plus the characters a standard-base64 or padded payload would have (`+`,

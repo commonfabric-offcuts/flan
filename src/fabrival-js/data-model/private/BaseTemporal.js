@@ -3,7 +3,6 @@ import { FabrivalArgumentError } from '@this/error';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInteger } from '#x/FabricInteger';
 
-
 /**
  * Abstract base for the temporal types (`epochNsec`, `epochDay`,
  * `durationNsec`, `durationDay`), each of which wraps exactly one integer

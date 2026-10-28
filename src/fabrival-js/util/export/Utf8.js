@@ -3,7 +3,6 @@ import { FabrivalArgumentError } from '@this/error';
 import { Utf8Decoder } from '#x/Utf8Decoder';
 import { Utf8Problem } from '#x/Utf8Problem';
 
-
 /**
  * UTF-8 as a whole: decoding of a complete byte sequence, by the strict rule
  * of {@link Utf8Decoder} (which decodes incrementally), and encoding of text.

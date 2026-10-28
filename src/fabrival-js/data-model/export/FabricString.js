@@ -3,7 +3,6 @@ import { FabrivalArgumentError } from '@this/error';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInteger } from '#x/FabricInteger';
 
-
 /**
  * A `FabricValue` of type `string`: a sequence of Unicode code points, held
  * as a JS string (which may contain unpaired surrogates). Length and indexing

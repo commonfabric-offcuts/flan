@@ -4,7 +4,6 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricBytes } from '#x/FabricBytes';
 import { FabricString } from '#x/FabricString';
 
-
 /**
  * A `FabricValue` of type `hash`: an algorithm tag paired with a non-empty
  * payload of bytes.

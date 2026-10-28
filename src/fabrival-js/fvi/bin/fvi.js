@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-//
-// The `fvi` CLI, per `docs/manual/fvi.md`. This file is only the shell-facing
-// layer: argument parsing, reading input, writing output, and exit codes. All
-// `FabricValue` behavior (parsing, evaluation, stringifying) is in the
-// `fabrival` library.
-//
-// Exit codes: 0 success; 1 for a parse, evaluation, or input error; 2 for a
-// usage error.
+/**
+ * The `fvi` CLI, per `docs/manual/fvi.md`. This file is only the shell-facing
+ * layer: argument parsing, reading input, writing output, and exit codes. All
+ * `FabricValue` behavior (parsing, evaluation, stringifying) is in the
+ * `fabrival` library.
+ *
+ * Exit codes: 0 success; 1 for a parse, evaluation, or input error; 2 for a
+ * usage error.
+ */
 
 import { closeSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
 import { argv, exit } from 'node:process';
@@ -18,7 +19,6 @@ import {
 
 import { Options } from '#p/Options';
 import { Source } from '#p/Source';
-
 
 /** @type {string} Usage summary, for `--help`. */
 const USAGE = `fvi: Fabric Value Inspector

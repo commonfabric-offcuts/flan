@@ -1,7 +1,6 @@
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricString } from '#x/FabricString';
 
-
 /**
  * A `FabricValue` of type `instance`: a type tag paired with a payload, which
  * can be any value. The tag is kept as the full string, version included, so

@@ -3,7 +3,6 @@ import { FabrivalArgumentError } from '@this/error';
 import { Fabrival } from '@this/fabrival';
 import { Fid1 } from '@this/hash-fid1';
 
-
 describe('Fabrival.init()', () => {
   test('registers `fid1` by default, and may be called again', () => {
     Fabrival.init();

@@ -1,9 +1,11 @@
-// Bundles a JS tree's unit tests, plus the harness in `shim.js`, into a single
-// browser module script (a module, so that the library's top-level `await`
-// bundles; `index.html` loads it as one). Usage: `node build-bundle.js
-// <tree-dir> <output-dir>`, where `<tree-dir>` is a built tree under `out/`
-// (so that its `package.json` `imports` resolve) and `<output-dir>` receives
-// `bundle.js` and `index.html`.
+/**
+ * Bundles a JS tree's unit tests, plus the harness in `shim.js`, into a single
+ * browser module script (a module, so that the library's top-level `await`
+ * bundles; `index.html` loads it as one). Usage: `node build-bundle.js
+ * <tree-dir> <output-dir>`, where `<tree-dir>` is a built tree under `out/`
+ * (so that its `package.json` `imports` resolve) and `<output-dir>` receives
+ * `bundle.js` and `index.html`.
+ */
 
 import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -11,7 +13,6 @@ import { argv, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import esbuild from 'esbuild';
-
 
 const thisDir   = dirname(fileURLToPath(import.meta.url));
 const testerDir = dirname(thisDir);

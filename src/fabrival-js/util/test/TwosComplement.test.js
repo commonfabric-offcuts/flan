@@ -1,7 +1,6 @@
 import { FabrivalArgumentError } from '@this/error';
 import { TwosComplement } from '@this/util';
 
-
 const bytes = (...values) => new Uint8Array(values);
 
 describe('TwosComplement', () => {

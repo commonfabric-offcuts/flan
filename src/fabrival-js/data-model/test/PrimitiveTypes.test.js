@@ -9,7 +9,6 @@ import { ValueParser } from '@this/parser';
 
 import { BaseTemporal } from '#p/BaseTemporal';
 
-
 const bytes = (...b) => new FabricBytes(new Uint8Array(b));
 
 describe('temporal types', () => {

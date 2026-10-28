@@ -1,6 +1,5 @@
 import { Hole } from '@this/data-model';
 
-
 describe('Hole', () => {
   test('has exactly one instance, which is frozen', () => {
     expect(Hole.INSTANCE).toBeInstanceOf(Hole);

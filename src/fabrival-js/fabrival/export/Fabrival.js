@@ -2,7 +2,6 @@ import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
 
-
 /**
  * Library setup. {@link Fabrival.init} wires together the parts of the
  * library that do not find each other on their own, which today means the

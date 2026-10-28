@@ -7,7 +7,6 @@ import { TwosComplement, Utf8 } from '@this/util';
 
 import { ByteSink } from '#p/ByteSink';
 
-
 /**
  * The `fid1` hash algorithm: SHA-256 over a tagged byte stream which encodes
  * a value unambiguously, as the manual's hashing page specifies (and, behind

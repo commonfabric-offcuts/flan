@@ -1,7 +1,6 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, Token } from '@this/lexer';
 
-
 /** @typedef {import('@this/lexer').Mark} Mark */
 
 /**

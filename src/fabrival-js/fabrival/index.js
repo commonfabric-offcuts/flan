@@ -1,6 +1,8 @@
-// Entry point for the `@this/fabrival` package: the public API of the
-// `fabrival` library, which is everything the other packages export, plus
-// `Fabrival`, whose `init()` a program calls first.
+/**
+ * Entry point for the `@this/fabrival` package: the public API of the
+ * `fabrival` library, which is everything the other packages export, plus
+ * `Fabrival`, whose `init()` a program calls first.
+ */
 
 export { Fabrival } from '#x/Fabrival';
 

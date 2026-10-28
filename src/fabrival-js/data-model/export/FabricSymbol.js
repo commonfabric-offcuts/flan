@@ -1,7 +1,6 @@
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricString } from '#x/FabricString';
 
-
 /**
  * A `FabricValue` of type `symbol`: a name used as a value, like a Lisp symbol
  * or a registered JS `Symbol`. Two symbols with the same string are equal.

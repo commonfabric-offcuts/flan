@@ -1,7 +1,6 @@
 import { FabrivalArgumentError } from '@this/error';
 import { Base64UrlProblem } from '@this/util';
 
-
 describe('Base64UrlProblem', () => {
   test('holds its kind and, for a bad character, the character', () => {
     const bad = new Base64UrlProblem('badCharacter', '+');

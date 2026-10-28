@@ -1,16 +1,17 @@
-// Writes the conformance case files (and the fixture copies kept beside them)
-// into a JS module, so that unit tests can get at them without filesystem
-// access (notably, in the browser bundle).
-// Usage: `node generate-files.js <conformance-dir> <output-file>`. The module
-// exports `CONFORMANCE_FILES`, an array of `{ path, text }` in the shape that
-// `ConformanceUtil.parseAll()` takes.
+/**
+ * Writes the conformance case files (and the fixture copies kept beside them)
+ * into a JS module, so that unit tests can get at them without filesystem
+ * access (notably, in the browser bundle).
+ * Usage: `node generate-files.js <conformance-dir> <output-file>`. The module
+ * exports `CONFORMANCE_FILES`, an array of `{ path, text }` in the shape that
+ * `ConformanceUtil.parseAll()` takes.
+ */
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { argv, exit } from 'node:process';
 
 import { loadFiles } from './FileLoader.js';
-
 
 async function main() {
   const [dir, outFile] = argv.slice(2);

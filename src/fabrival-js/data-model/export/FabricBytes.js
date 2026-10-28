@@ -3,7 +3,6 @@ import { FabrivalArgumentError } from '@this/error';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInteger } from '#x/FabricInteger';
 
-
 /**
  * A `FabricValue` of type `bytes`: an ordered sequence of bytes. The contents
  * are copied in on construction and copied out by {@link #value}, so an

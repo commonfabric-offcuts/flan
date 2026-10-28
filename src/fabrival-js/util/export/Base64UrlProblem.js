@@ -1,6 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
 
-
 /**
  * What is wrong with a string that is not valid base64url: its kind, and for
  * a bad character, which character. See {@link Base64UrlProblem.KINDS}.

@@ -10,7 +10,6 @@ import { Base64Url, StringUtil, TwosComplement } from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
-
 /** @typedef {import('#p/JsonNode').JsonNode} JsonNode */
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 

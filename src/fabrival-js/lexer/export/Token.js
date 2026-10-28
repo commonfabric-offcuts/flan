@@ -1,6 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
 
-
 /**
  * One token of source text, as a tokenizer produces it: its kind, its source
  * text (captured as it was scanned), its decoded value (for the kinds that

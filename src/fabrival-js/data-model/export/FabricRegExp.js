@@ -1,7 +1,6 @@
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricString } from '#x/FabricString';
 
-
 /**
  * A `FabricValue` of type `regExp`: a regular expression, as its pattern
  * (`source`), its flag string (`flags`), and the name of the dialect it is

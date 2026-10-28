@@ -1,6 +1,5 @@
 import { FabrivalError } from '#x/FabrivalError';
 
-
 /**
  * Error reported when text (a value, a stream of values, or an expression)
  * does not parse. Carries the 1-based line and column at which the problem

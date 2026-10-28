@@ -6,7 +6,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
-
 /**
  * Reads all the case files under the given directory, and the fixture copies
  * (`.json`) kept beside them. Paths in the result are relative to that

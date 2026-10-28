@@ -1,6 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
 
-
 /**
  * The sentinel which represents an array hole. There is exactly one instance,
  * {@link Hole.INSTANCE}. A hole is not a `FabricValue`; it can only appear as

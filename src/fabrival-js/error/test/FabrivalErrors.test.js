@@ -4,7 +4,6 @@ import { Expression } from '@this/expression';
 import { ValueParser } from '@this/parser';
 import { Base64Url } from '@this/util';
 
-
 describe('error class names', () => {
   test('are stable literals, not derived from the class bindings', () => {
     expect(FabrivalError.NAME).toBe('FabrivalError');

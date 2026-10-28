@@ -1,18 +1,19 @@
-// Writes, to stdout, the top-level `package.json` for a built package tree: a
-// private manifest named as given, whose `dependencies` are every dependency of
-// the tree's packages that is not itself one of those packages (that is, the
-// external ones). Usage: `node make-tree-manifest.js <tree-src-dir> <name>
-// [<dep>=<version> ...]`, where each `<dep>=<version>` is an extra dependency
-// to include, as `scripts/dev-typecheck` does for the compiler.
-//
-// The packages themselves are copied into the built tree's `node_modules`
-// after `npm install` has run against this manifest; see `scripts/lib/
-// dev-common.sh`.
+/**
+ * Writes, to stdout, the top-level `package.json` for a built package tree: a
+ * private manifest named as given, whose `dependencies` are every dependency of
+ * the tree's packages that is not itself one of those packages (that is, the
+ * external ones). Usage: `node make-tree-manifest.js <tree-src-dir> <name>
+ * [<dep>=<version> ...]`, where each `<dep>=<version>` is an extra dependency
+ * to include, as `scripts/dev-typecheck` does for the compiler.
+ *
+ * The packages themselves are copied into the built tree's `node_modules`
+ * after `npm install` has run against this manifest; see `scripts/lib/
+ * dev-common.sh`.
+ */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { argv, exit, stdout } from 'node:process';
-
 
 const [treeSrc, name, ...extras] = argv.slice(2);
 

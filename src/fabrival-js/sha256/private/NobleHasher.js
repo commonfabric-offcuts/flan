@@ -2,7 +2,6 @@ import { sha256 } from '@noble/hashes/sha2.js';
 
 import { BaseHasher } from '#p/BaseHasher';
 
-
 /**
  * SHA-256 hasher over `@noble/hashes`, pure JS and so available everywhere.
  * This is the fallback when no host implementation is available.

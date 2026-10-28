@@ -5,7 +5,6 @@ import { BaseHasher } from '#p/BaseHasher';
 import { NobleHasher } from '#p/NobleHasher';
 import { NodeHasher } from '#p/NodeHasher';
 
-
 const hex = (bytes) =>
   [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 const ascii = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));

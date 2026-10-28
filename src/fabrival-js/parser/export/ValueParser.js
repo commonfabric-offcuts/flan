@@ -12,7 +12,6 @@ import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
 import { BaseParser } from '#x/BaseParser';
 
-
 /**
  * Parser for `FabricValue` text, per the language manual
  * (`docs/manual/language/`). Use the static methods {@link #parseOne} and

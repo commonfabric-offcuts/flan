@@ -1,6 +1,5 @@
 import { FabrivalError } from '#x/FabrivalError';
 
-
 /**
  * Error reported when the library finds one of its own invariants violated:
  * a bug in the library (or in a subclass that extends it), never a problem

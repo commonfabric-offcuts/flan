@@ -2,7 +2,6 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { Base64UrlProblem } from '#x/Base64UrlProblem';
 
-
 /**
  * Encoding and decoding of base64url (RFC 4648 section 5) without padding,
  * as used for hash payloads. Runtime-neutral: no `Buffer`, no `atob()`.

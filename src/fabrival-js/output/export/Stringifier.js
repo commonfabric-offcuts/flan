@@ -2,7 +2,6 @@ import { BaseFabricValue, FabricInteger, FabricRecord, FabricString, Hole } from
 import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 import { Base64Url, IdentifierUtil, StringUtil } from '@this/util';
 
-
 /**
  * Converter from `FabricValue`s to their text forms, per the language
  * manual: compact single-line form and simple indented form.

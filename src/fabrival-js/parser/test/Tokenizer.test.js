@@ -10,7 +10,6 @@ import { StringTokenizer } from '#p/StringTokenizer';
 import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
-
 const tokensOf = (text) => {
   const tokenizer = new ValueTokenizer(new CharStream(text));
   const result    = [];

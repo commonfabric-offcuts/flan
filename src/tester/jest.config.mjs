@@ -1,12 +1,13 @@
-// Jest configuration for the Node run of a JS tree's unit tests. `rootDir` is
-// supplied on the command line by `scripts/dev-test`, pointing at the built
-// tree under `out/`.
-//
-// See <https://jestjs.io/docs/configuration>.
+/**
+ * Jest configuration for the Node run of a JS tree's unit tests. `rootDir` is
+ * supplied on the command line by `scripts/dev-test`, pointing at the built
+ * tree under `out/`.
+ *
+ * See <https://jestjs.io/docs/configuration>.
+ */
 
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 
 const thisDir = dirname(fileURLToPath(import.meta.url));
 

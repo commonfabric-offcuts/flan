@@ -1,4 +1,4 @@
-// Entry point for the `@this/data-model` package.
+/** Entry point for the `@this/data-model` package. */
 
 export { BaseFabricValue } from '#x/BaseFabricValue';
 export { FabricArray } from '#x/FabricArray';

@@ -1,6 +1,5 @@
 import { BaseTemporal } from '#p/BaseTemporal';
 
-
 /**
  * A `FabricValue` of type `epochDay`: a count of days since the POSIX Epoch
  * (1970-01-01). See {@link BaseTemporal}.

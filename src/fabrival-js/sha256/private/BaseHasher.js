@@ -1,6 +1,5 @@
 import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 
-
 /**
  * Base class of the incremental SHA-256 hashers, which does the argument
  * and state checking so that each implementation is just the calls into

@@ -4,7 +4,6 @@ import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from
 import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
-
 const compact = (value) => Stringifier.stringify(value, Stringifier.COMPACT);
 
 /**

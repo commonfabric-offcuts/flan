@@ -1,51 +1,52 @@
-// Filters the TypeScript compiler's diagnostics for `scripts/dev-typecheck`,
-// which typechecks the JS packages from their JSDoc. Usage:
-//
-//     node filter-diagnostics.js [--update-baseline] <src-dir> \
-//         <baseline-file> < <tsc-output>
-//
-// `<src-dir>` is the directory the compiler ran over (a copy of `src/`), used
-// to find the value classes; `<baseline-file>` is the ratchet (see below). The
-// compiler's output is read from stdin.
-//
-// Policy. A diagnostic is kept, and fails the check, unless its only possible
-// fix would be an inline type annotation in the source (a cast comment or a
-// `@ts-expect-error`), which the project does not want. Each suppressed
-// category:
-//
-// * `dispatch`: TS2339/TS2551 "Property 'X' does not exist on type 'T'" where
-//   `X` is a member (getter, method, field, or static) of some value class in
-//   `fabrival-js/data-model/export/`, or where `T` is a union or object type
-//   that has an `X` property on some member. This is the `typeName`-dispatch
-//   pattern: the code has checked the type by name and then uses the
-//   subclass's members, which the compiler cannot follow; its only fix would
-//   be a cast. A property that exists on no value class is a misnamed
-//   property and is kept. Also TS2345 where an argument of a `BaseFabricValue`
-//   type is passed where a specific value class is expected, for the same
-//   reason.
-// * `tests-misuse`: TS2345, TS2353, TS2554, TS2556, TS2561, TS2739, and
-//   TS2740 in test files, which pass wrong argument types, shapes, counts, or
-//   option keys on purpose to assert that the library rejects them (or spread
-//   `test.each` rows); its only fix would be `@ts-expect-error` on each such
-//   line.
-// * `nullability`: TS18046, TS18048, TS2531, TS2532, and TS2488, where a value
-//   is possibly `undefined` or `null` by the compiler's reckoning (a `catch`
-//   binding, `codePointAt()`, a regex `exec()` that always matches) but not by
-//   the code's logic; its only fix would be a redundant guard or a cast.
-//
-// Ratchet. The baseline file records the count of suppressed diagnostics per
-// category. A category whose count exceeds its baseline fails the check, so
-// that a new instance of a suppressed category cannot slip in unnoticed; a
-// deliberate increase is recorded with `--update-baseline`. Kept diagnostics
-// always fail.
-//
-// Exits 0 if nothing is kept and the ratchet holds, 1 otherwise, 2 on usage
-// problems.
+/**
+ * Filters the TypeScript compiler's diagnostics for `scripts/dev-typecheck`,
+ * which typechecks the JS packages from their JSDoc. Usage:
+ *
+ *     node filter-diagnostics.js [--update-baseline] <src-dir> \
+ *         <baseline-file> < <tsc-output>
+ *
+ * `<src-dir>` is the directory the compiler ran over (a copy of `src/`), used
+ * to find the value classes; `<baseline-file>` is the ratchet (see below). The
+ * compiler's output is read from stdin.
+ *
+ * Policy. A diagnostic is kept, and fails the check, unless its only possible
+ * fix would be an inline type annotation in the source (a cast comment or a
+ * `@ts-expect-error`), which the project does not want. Each suppressed
+ * category:
+ *
+ * * `dispatch`: TS2339/TS2551 "Property 'X' does not exist on type 'T'" where
+ *   `X` is a member (getter, method, field, or static) of some value class in
+ *   `fabrival-js/data-model/export/`, or where `T` is a union or object type
+ *   that has an `X` property on some member. This is the `typeName`-dispatch
+ *   pattern: the code has checked the type by name and then uses the
+ *   subclass's members, which the compiler cannot follow; its only fix would
+ *   be a cast. A property that exists on no value class is a misnamed
+ *   property and is kept. Also TS2345 where an argument of a `BaseFabricValue`
+ *   type is passed where a specific value class is expected, for the same
+ *   reason.
+ * * `tests-misuse`: TS2345, TS2353, TS2554, TS2556, TS2561, TS2739, and
+ *   TS2740 in test files, which pass wrong argument types, shapes, counts, or
+ *   option keys on purpose to assert that the library rejects them (or spread
+ *   `test.each` rows); its only fix would be `@ts-expect-error` on each such
+ *   line.
+ * * `nullability`: TS18046, TS18048, TS2531, TS2532, and TS2488, where a value
+ *   is possibly `undefined` or `null` by the compiler's reckoning (a `catch`
+ *   binding, `codePointAt()`, a regex `exec()` that always matches) but not by
+ *   the code's logic; its only fix would be a redundant guard or a cast.
+ *
+ * Ratchet. The baseline file records the count of suppressed diagnostics per
+ * category. A category whose count exceeds its baseline fails the check, so
+ * that a new instance of a suppressed category cannot slip in unnoticed; a
+ * deliberate increase is recorded with `--update-baseline`. Kept diagnostics
+ * always fail.
+ *
+ * Exits 0 if nothing is kept and the ratchet holds, 1 otherwise, 2 on usage
+ * problems.
+ */
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { argv, exit, stdin } from 'node:process';
-
 
 /**
  * @type {RegExp} Matcher for one diagnostic line: file, line, column, code,

@@ -1,12 +1,14 @@
-// Checks the `labs` hash conformance fixture (the copy kept at
-// `conformance/fvj1/hash-fixture.json`, with `labs-fixtures-provenance.json`
-// beside it saying what was imported) in-process: for every entry whose
-// value this project can read, the `fid1` byte stream and digest must be
-// exactly the fixture's. The generated cases under `conformance/fvj1/
-// hashFixture/` check the same hashes through the CLI; this test sees the
-// byte stream itself, which a hash mismatch alone would not explain. The
-// entries skipped here are the ones `import-hash-fixture.js` skips, for the
-// same reasons (see its header).
+/**
+ * Checks the `labs` hash conformance fixture (the copy kept at
+ * `conformance/fvj1/hash-fixture.json`, with `labs-fixtures-provenance.json`
+ * beside it saying what was imported) in-process: for every entry whose
+ * value this project can read, the `fid1` byte stream and digest must be
+ * exactly the fixture's. The generated cases under `conformance/fvj1/
+ * hashFixture/` check the same hashes through the CLI; this test sees the
+ * byte stream itself, which a hash mismatch alone would not explain. The
+ * entries skipped here are the ones `import-hash-fixture.js` skips, for the
+ * same reasons (see its header).
+ */
 
 import { Fvj1Parser } from '@this/codec-fvj1';
 import { FabrivalSyntaxError } from '@this/error';
@@ -15,7 +17,6 @@ import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { LabsFixtures } from 'fabrival-tester/conformance/LabsFixtures.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
-
 
 /** @type {Set<string>} Tags of `labs` instance types; unknown tags here. */
 const LABS_INSTANCE_TAGS = new Set(

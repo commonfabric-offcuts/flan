@@ -3,7 +3,6 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { Step } from '#p/Step';
 
-
 describe('Step', () => {
   test('a bracket step holds its key and refuses a name', () => {
     const step = Step.bracket('[5]', new FabricInteger(5n));

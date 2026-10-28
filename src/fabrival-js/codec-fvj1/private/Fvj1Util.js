@@ -1,6 +1,5 @@
 import { Base64Url, Base64UrlProblem } from '@this/util';
 
-
 /**
  * Facts about the FVJ1 format shared by the decoder and the encoder: the tag
  * syntax, the standard types that correspond to fabrival types, and the

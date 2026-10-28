@@ -4,7 +4,6 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricBytes } from '#x/FabricBytes';
 import { FabricString } from '#x/FabricString';
 
-
 /**
  * A `FabricValue` of type `keyPair`: an asymmetric key pair, as the name of
  * its algorithm plus the raw bytes of its public and private keys. The

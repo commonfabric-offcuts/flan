@@ -1,6 +1,5 @@
 import { BaseFabricValue, FabrivalArgumentError } from '@this/fabrival';
 
-
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read
  * and write, how to read, where to read from, and the expression to evaluate.

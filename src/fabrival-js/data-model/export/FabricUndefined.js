@@ -2,7 +2,6 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
-
 /**
  * A `FabricValue` of type `undefined`. There is exactly one instance,
  * {@link FabricUndefined.INSTANCE}. It is a value in its own right: a record

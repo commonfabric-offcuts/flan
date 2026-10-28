@@ -3,7 +3,6 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricString } from '#x/FabricString';
 
-
 /**
  * A `FabricValue` of type `unavailable`: a marker standing in for data that is
  * not available, saying why. The reason is `pending`, `syncing`, or `error`;

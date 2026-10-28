@@ -8,7 +8,6 @@ import { Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { ValueParser } from '@this/parser';
 
-
 const int    = (n) => new FabricInteger(BigInt(n));
 const str    = (s) => new FabricString(s);
 const parse  = (text) => ValueParser.parseOne(text);
