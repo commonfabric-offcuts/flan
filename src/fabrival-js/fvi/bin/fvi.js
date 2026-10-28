@@ -8,12 +8,12 @@
 // Exit codes: 0 success; 1 for a parse, evaluation, or input error; 2 for a
 // usage error.
 
-import { readFileSync, writeSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
 import { argv, exit } from 'node:process';
 
 import {
   BaseFabricValue, Expression, Fabrival, FabrivalError, FabrivalSyntaxError,
-  Fvj1Parser, Fvj1Stringifier, Stringifier, Utf8, ValueParser
+  Fvj1Parser, Fvj1Stringifier, Stringifier, Utf8Decoder, ValueParser
 } from '@this/fabrival';
 
 import { Options } from '#p/Options';
@@ -61,6 +61,26 @@ const READ_FORMATS = Object.freeze(['value-literal', 'fvj1']);
  * forms, and the FVJ1 encoding.
  */
 const WRITE_FORMATS = Object.freeze([...Stringifier.FORMATS, 'fvj1']);
+
+/** @type {number} How many bytes to read from an input at a time. */
+const READ_CHUNK_SIZE = 65536;
+
+/**
+ * @type {Int32Array} A cell to wait on, for pausing when a non-blocking input
+ * has nothing to read yet.
+ */
+const WAIT_CELL = new Int32Array(new SharedArrayBuffer(4));
+
+/**
+ * @type {number} How long to pause, in milliseconds, the first time in a row
+ * that a non-blocking input has nothing to read yet. Each further empty read
+ * doubles the pause, up to {@link WAIT_MAX_MSEC}, so that a long wait is not
+ * a busy loop; a successful read resets it.
+ */
+const WAIT_INITIAL_MSEC = 10;
+
+/** @type {number} The longest pause between empty reads, in milliseconds. */
+const WAIT_MAX_MSEC = 500;
 
 /**
  * Writes text to stdout or stderr, synchronously. If the reader has gone away
@@ -207,46 +227,109 @@ function parseArgs(args) {
 }
 
 /**
- * Gets the text of a source: as given for a `--value` source, or read from the
- * file or stdin and decoded as UTF-8 otherwise. A read failure or an invalid
- * byte sequence is reported and exits with status 1.
+ * Gets the text of a source, for a parser: as given for a `--value` source,
+ * or, for a file or stdin, as an iterator of chunks of text, which reads and
+ * decodes the input incrementally as the parser consumes it, so that each
+ * value is processed as soon as it has been read. A file that cannot be
+ * opened is reported here, and exits with status 1.
  *
  * @param {Source} source The source.
- * @returns {string} The text.
+ * @returns {string|Iterator<string>} The text, or the chunks.
  */
 function textOf(source) {
   if (source.hasText) {
     return source.text;
   }
 
-  let bytes;
+  let fd;
 
   try {
-    bytes = readInput(source.path);
+    fd = (source.path === '-') ? 0 : openSync(source.path, 'r');
   } catch (e) {
     write(2, `fvi: ${source.name}: ${e.message}\n`);
     return exit(1);
   }
 
+  return readChunks(fd, source.name);
+}
+
+/**
+ * Reads an input in chunks, decoding each as UTF-8 and yielding the text,
+ * until the input ends; then closes it (unless it is stdin). A read failure
+ * is reported and exits with status 1; an invalid byte sequence is thrown as
+ * the decoder's syntax error, for the caller to report like any other.
+ *
+ * @param {number} fd The open file descriptor to read.
+ * @param {string} name How the input is named in error messages.
+ * @yields {string} Each non-empty chunk of decoded text.
+ */
+function* readChunks(fd, name) {
+  const decoder = new Utf8Decoder(name);
+  const buffer  = new Uint8Array(READ_CHUNK_SIZE);
+
   try {
-    return Utf8.decode(bytes, source.name);
-  } catch (e) {
-    if (e instanceof FabrivalSyntaxError) {
-      write(2, `${formatError(e, source.name)}\n`);
-      return exit(1);
+    for (;;) {
+      const count = readSome(fd, buffer, name);
+
+      if (count === 0) {
+        break;
+      }
+
+      const text = decoder.decode(buffer.subarray(0, count));
+
+      if (text !== '') {
+        yield text;
+      }
     }
-    throw e;
+
+    const rest = decoder.finish();
+
+    if (rest !== '') {
+      yield rest;
+    }
+  } finally {
+    if (fd !== 0) {
+      closeSync(fd);
+    }
   }
 }
 
 /**
- * Reads all of a file, or of stdin for `-`, as bytes.
+ * Reads some bytes from an input, blocking until at least one is available
+ * or the input ends. A read failure is reported and exits with status 1.
  *
- * @param {string} path The path.
- * @returns {Uint8Array} The contents.
+ * @param {number} fd The open file descriptor to read.
+ * @param {Uint8Array} buffer The buffer to read into.
+ * @param {string} name How the input is named in error messages.
+ * @returns {number} How many bytes were read; `0` at the end of the input.
  */
-function readInput(path) {
-  return readFileSync((path === '-') ? 0 : path);
+function readSome(fd, buffer, name) {
+  let waitMsec = WAIT_INITIAL_MSEC;
+
+  for (;;) {
+    try {
+      return readSync(fd, buffer, 0, buffer.length, null);
+    } catch (e) {
+      switch (e.code) {
+        case 'EAGAIN': {
+          // A non-blocking input (as stdin can be) with nothing to read yet.
+          Atomics.wait(WAIT_CELL, 0, 0, waitMsec);
+          waitMsec = Math.min(waitMsec * 2, WAIT_MAX_MSEC);
+          break;
+        }
+
+        case 'EOF': {
+          // How some platforms report the end of a console input.
+          return 0;
+        }
+
+        default: {
+          write(2, `fvi: ${name}: ${e.message}\n`);
+          return exit(1);
+        }
+      }
+    }
+  }
 }
 
 /**

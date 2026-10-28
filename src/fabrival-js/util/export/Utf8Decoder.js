@@ -1,0 +1,352 @@
+import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+
+import { Utf8Problem } from '#x/Utf8Problem';
+
+
+/**
+ * Incremental strict UTF-8 decoder: takes bytes in chunks of any size, in
+ * order, and yields the text they decode to as each chunk arrives, holding
+ * back only the bytes of a sequence that a chunk boundary splits until the
+ * rest of it comes. The rule is exactly the well-formed byte sequences of the
+ * Unicode Standard (no overlong forms, no surrogate code points, nothing past
+ * `U+10FFFF`, no truncated sequences, no stray continuation bytes), the
+ * byte-level rule of the language manual's "Text encoding" section, and an
+ * invalid sequence is an error, never a replacement character. The error
+ * locates the sequence by byte offset, line, and column, counted across
+ * chunks exactly as a decode of the whole would count them.
+ *
+ * {@link Utf8Decoder#decode} takes each chunk, and {@link Utf8Decoder#finish}
+ * ends the input, which is when a sequence still waiting for its remaining
+ * bytes becomes an error.
+ */
+export class Utf8Decoder {
+  /** @type {?string} The path (or other designation) of the source, if any. */
+  #path;
+
+  /**
+   * @type {Uint8Array} The bytes of a sequence that the last chunk ended in
+   * the middle of, awaiting the rest; empty when the last chunk ended on a
+   * sequence boundary.
+   */
+  #pending = new Uint8Array(0);
+
+  /** @type {number} The byte offset of the first pending byte. */
+  #offset = 0;
+
+  /** @type {number} The 1-based line at the first pending byte. */
+  #line = 1;
+
+  /** @type {number} The 1-based column at the first pending byte. */
+  #column = 1;
+
+  /** @type {boolean} Whether {@link #finish} has been called. */
+  #finished = false;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for the error's location; `null` if it has none.
+   */
+  constructor(path = null) {
+    if ((path !== null) && (typeof path !== 'string')) {
+      throw FabrivalArgumentError.mustBeOneOf('path', ['string', 'null']);
+    }
+
+    this.#path = path;
+  }
+
+  /**
+   * @returns {number} How many bytes have been decoded into text so far: the
+   * offset of the first byte, if any, still awaiting the rest of its
+   * sequence.
+   */
+  get byteOffset() {
+    return this.#offset;
+  }
+
+  /**
+   * @returns {{ path: ?string, line: number, column: number }} The location
+   * just past the text decoded so far, per the manual's errors page: lines
+   * are separated by `\n` alone, and a column counts code points.
+   */
+  get location() {
+    return { path: this.#path, line: this.#line, column: this.#column };
+  }
+
+  /**
+   * Decodes the next chunk of bytes.
+   *
+   * @param {Uint8Array} chunk The bytes.
+   * @returns {string} The text of every sequence completed by this chunk,
+   *   possibly empty.
+   * @throws {FabrivalSyntaxError} Thrown if the bytes so far hold a
+   *   sequence that is not well-formed UTF-8.
+   * @throws {FabrivalArgumentError} Thrown if `chunk` is not a `Uint8Array`,
+   *   or the decoder is finished.
+   */
+  decode(chunk) {
+    if (!(chunk instanceof Uint8Array)) {
+      throw FabrivalArgumentError.mustBe('chunk', 'Uint8Array');
+    } else if (this.#finished) {
+      throw FabrivalArgumentError.decoderFinished();
+    }
+
+    return this.#decodeOrThrow(chunk, false);
+  }
+
+  /**
+   * Ends the input. A sequence still awaiting bytes is an error.
+   *
+   * @returns {string} The remaining text, which is always empty; the return
+   *   is for symmetry with {@link #decode}, so that a caller can concatenate
+   *   the results of every call.
+   * @throws {FabrivalSyntaxError} Thrown if the input ended in the middle of
+   *   a sequence.
+   * @throws {FabrivalArgumentError} Thrown if the decoder is already
+   *   finished.
+   */
+  finish() {
+    if (this.#finished) {
+      throw FabrivalArgumentError.decoderFinished();
+    }
+
+    this.#finished = true;
+
+    return this.#decodeOrThrow(Utf8Decoder.#NO_BYTES, true);
+  }
+
+  /**
+   * Decodes a chunk, throwing the syntax error for a problem.
+   *
+   * @param {Uint8Array} chunk The bytes.
+   * @param {boolean} final Whether this is the end of the input.
+   * @returns {string} The decoded text.
+   */
+  #decodeOrThrow(chunk, final) {
+    const result = this.#scan(chunk, final, true);
+
+    if (result instanceof Utf8Problem) {
+      throw FabrivalSyntaxError.invalidUtf8(result.offset, {
+        path:   this.#path,
+        line:   result.line,
+        column: result.column
+      });
+    }
+
+    return result;
+  }
+
+  /**
+   * Scans the pending bytes plus a chunk, decoding as it goes if asked,
+   * stopping at the first invalid sequence, or at the start of a sequence
+   * which the chunk ends in the middle of (which then becomes the pending
+   * bytes, unless this is the end of the input, in which case it is a
+   * problem).
+   *
+   * @param {Uint8Array} chunk The bytes.
+   * @param {boolean} final Whether this is the end of the input.
+   * @param {boolean} wantText Whether to produce the decoded text.
+   * @returns {string|Utf8Problem} The text (`''` when not wanted), or the
+   *   problem.
+   */
+  #scan(chunk, final, wantText) {
+    const bytes = (this.#pending.length === 0)
+      ? chunk
+      : Utf8Decoder.#concat(this.#pending, chunk);
+    const parts = [];
+    let   codePoints = [];
+    let   line       = this.#line;
+    let   column     = this.#column;
+    let   at         = 0;
+
+    const flush = () => {
+      if (codePoints.length !== 0) {
+        parts.push(String.fromCodePoint(...codePoints));
+        codePoints = [];
+      }
+    };
+
+    while (at < bytes.length) {
+      const length = Utf8Decoder.#sequenceLength(bytes, at);
+
+      if (length < 0) {
+        // Well-formed so far but incomplete: wait for more, unless there is
+        // no more.
+        if (!final) {
+          break;
+        }
+        return new Utf8Problem(this.#offset + at, line, column);
+      } else if (length === 0) {
+        return new Utf8Problem(this.#offset + at, line, column);
+      }
+
+      const codePoint = Utf8Decoder.#codePointAt(bytes, at, length);
+
+      if (wantText) {
+        codePoints.push(codePoint);
+        if (codePoints.length >= Utf8Decoder.#CODE_POINTS_PER_PART) {
+          flush();
+        }
+      }
+
+      if (codePoint === 0x0a) {
+        line++;
+        column = 1;
+      } else {
+        column++;
+      }
+
+      at += length;
+    }
+
+    flush();
+
+    // The chunk is the caller's buffer, which it may reuse, so what is kept
+    // is a copy.
+    this.#pending = (at === bytes.length)
+      ? Utf8Decoder.#NO_BYTES
+      : bytes.slice(at);
+    this.#offset += at;
+    this.#line    = line;
+    this.#column  = column;
+
+    return parts.join('');
+  }
+
+
+  //
+  // Static members
+  //
+
+  /** @type {Uint8Array} The empty byte array. */
+  static #NO_BYTES = new Uint8Array(0);
+
+  /**
+   * @type {number} How many code points to decode before joining them into
+   * a string, which keeps `String.fromCodePoint()` argument lists bounded.
+   */
+  static #CODE_POINTS_PER_PART = 4096;
+
+  /**
+   * Finds the first invalid UTF-8 sequence in bytes taken as a whole input,
+   * if any.
+   *
+   * @param {Uint8Array} bytes The bytes.
+   * @returns {?Utf8Problem} The problem, or `null` if the bytes are
+   *   well-formed.
+   */
+  static problemOf(bytes) {
+    if (!(bytes instanceof Uint8Array)) {
+      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+    }
+
+    const result = new Utf8Decoder().#scan(bytes, true, false);
+
+    return (result instanceof Utf8Problem) ? result : null;
+  }
+
+  /**
+   * Concatenates two byte arrays.
+   *
+   * @param {Uint8Array} first The first.
+   * @param {Uint8Array} second The second.
+   * @returns {Uint8Array} The concatenation.
+   */
+  static #concat(first, second) {
+    const result = new Uint8Array(first.length + second.length);
+
+    result.set(first, 0);
+    result.set(second, first.length);
+
+    return result;
+  }
+
+  /**
+   * Classifies the UTF-8 sequence starting at a byte offset: its length when
+   * it is complete and well-formed; the negation of its expected length when
+   * the bytes end before it does but are well-formed as far as they go; or
+   * `0` when no well-formed sequence starts there.
+   *
+   * @param {Uint8Array} bytes The bytes.
+   * @param {number} at The offset.
+   * @returns {number} The sequence length, `1` through `4`; `-2` through
+   *   `-4` for an incomplete sequence; or `0`.
+   */
+  static #sequenceLength(bytes, at) {
+    const lead = bytes[at];
+    let   expected;
+    let   low  = 0x80;
+    let   high = 0xbf;
+
+    // The second byte's range depends on the lead byte, for the forms where
+    // the plain continuation range would admit an overlong form, a surrogate,
+    // or a code point past `U+10FFFF`.
+    if (lead <= 0x7f) {
+      return 1;
+    } else if ((lead >= 0xc2) && (lead <= 0xdf)) {
+      expected = 2;
+    } else if (lead === 0xe0) {
+      expected = 3;
+      low      = 0xa0;
+    } else if (((lead >= 0xe1) && (lead <= 0xec))
+        || (lead === 0xee) || (lead === 0xef)) {
+      expected = 3;
+    } else if (lead === 0xed) {
+      expected = 3;
+      high     = 0x9f;
+    } else if (lead === 0xf0) {
+      expected = 4;
+      low      = 0x90;
+    } else if ((lead >= 0xf1) && (lead <= 0xf3)) {
+      expected = 4;
+    } else if (lead === 0xf4) {
+      expected = 4;
+      high     = 0x8f;
+    } else {
+      return 0;
+    }
+
+    for (let i = 1; i < expected; i++) {
+      if ((at + i) >= bytes.length) {
+        return -expected;
+      }
+
+      const b = bytes[at + i];
+
+      if ((b < low) || (b > high)) {
+        return 0;
+      }
+
+      low  = 0x80;
+      high = 0xbf;
+    }
+
+    return expected;
+  }
+
+  /**
+   * Gets the code point of a well-formed sequence.
+   *
+   * @param {Uint8Array} bytes The bytes.
+   * @param {number} at The offset of the sequence.
+   * @param {number} length Its length, from {@link #sequenceLength}.
+   * @returns {number} The code point.
+   */
+  static #codePointAt(bytes, at, length) {
+    const lead = bytes[at];
+
+    switch (length) {
+      case 1: return lead;
+      case 2: return ((lead & 0x1f) << 6) | (bytes[at + 1] & 0x3f);
+      case 3: return ((lead & 0x0f) << 12) | ((bytes[at + 1] & 0x3f) << 6)
+        | (bytes[at + 2] & 0x3f);
+      default: return ((lead & 0x07) << 18) | ((bytes[at + 1] & 0x3f) << 12)
+        | ((bytes[at + 2] & 0x3f) << 6) | (bytes[at + 3] & 0x3f);
+    }
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

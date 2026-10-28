@@ -101,6 +101,15 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * A decoder given input after being told the input had ended.
+   *
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static decoderFinished() {
+    return new FabrivalArgumentError('The decoder is finished; it takes no more input.');
+  }
+
+  /**
    * A digest context used after its digest was taken.
    *
    * @returns {FabrivalArgumentError} The error.
