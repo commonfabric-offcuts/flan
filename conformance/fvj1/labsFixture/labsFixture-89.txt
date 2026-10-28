@@ -1,4 +1,4 @@
 <-- fvj1
-fvj1:{"/Unavailable@1":{"errorKind":"general","errorMessage":"boom","reason":"error"}}
+fvj1:{"/EpochNsec@1":"gAAAAAAAAAA"}
 
-value == fvj1:{"/Unavailable@1":{"errorKind":"general","errorMessage":"boom","reason":"error"}}
+value == fvj1:{"/EpochNsec@1":"gAAAAAAAAAA"}

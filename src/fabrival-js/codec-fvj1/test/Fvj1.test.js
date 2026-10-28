@@ -99,6 +99,13 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/quote":{"/Bytes@1":"AQ"}}'}            | ${'{ "/Bytes@1": "AQ" }'}
     ${'fvj1:{"/Future@2":{"x":null}}'}                | ${'(: Future@2: { x: null } :)'}
     ${'fvj1:{"/Bytes@1":"AQ=="}'}                     | ${'(: 0x 01 :)'}
+    ${'fvj1:{"/Bytes@1":"AQI="}'}                     | ${'(: 0x 0102 :)'}
+    ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}}}}'}  | ${'{ "/a": { "/b": 1. } }'}
+    ${'fvj1:{"/quote":{"/object":{"/x":1}}}'}         | ${'{ "/object": { "/x": 1. } }'}
+    ${'fvj1:{"/object":{}}'}                          | ${'{}'}
+    ${'fvj1:{"/quote":{"/Undefined@1":null}}'}        | ${'{ "/Undefined@1": null }'}
+    ${'fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}'} | ${'(: Link@1: { "/Bytes@1": 1 } :)'}
+    ${'fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}'} | ${'(: Error@1: { message: "m", type: "TypeError" } :)'}
     ${'  fvj1:  [ 1 ]  '}                             | ${'[1.]'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value = Fvj1Parser.parseOne(text);
@@ -127,7 +134,28 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:[{"/hole":0}]'}                    | ${'1:16: `/hole` must be a positive integer.'}
     ${'fvj1:{"/Undefined@1":1}'}               | ${'1:22: Bad state for `Undefined@1`: expected `null`.'}
     ${'fvj1:{"/BigInt@1":"AAA"}'}              | ${'1:19: Bad state for `BigInt@1`: integer bytes are not minimal.'}
+    ${'fvj1:{"/BigInt@1":"__8"}'}              | ${'1:19: Bad state for `BigInt@1`: integer bytes are not minimal.'}
+    ${'fvj1:{"/BigInt@1":"AH8"}'}              | ${'1:19: Bad state for `BigInt@1`: integer bytes are not minimal.'}
+    ${'fvj1:{"/BigInt@1":"_4A"}'}              | ${'1:19: Bad state for `BigInt@1`: integer bytes are not minimal.'}
+    ${'fvj1:{"/EpochDay@1":"__8"}'}            | ${'1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.'}
+    ${'fvj1:{"/DurationNsec@1":"AH8"}'}        | ${'1:25: Bad state for `DurationNsec@1`: integer bytes are not minimal.'}
     ${'fvj1:{"/Bytes@1":"AQ="}'}               | ${'1:18: Bad state for `Bytes@1`: Invalid base64url padding.'}
+    ${'fvj1:{"/Bytes@1":"AA="}'}               | ${'1:18: Bad state for `Bytes@1`: Invalid base64url padding.'}
+    ${'fvj1:{"/Bytes@1":"AAA=="}'}             | ${'1:18: Bad state for `Bytes@1`: Invalid base64url padding.'}
+    ${'fvj1:{"/Bytes@1":"AAAA="}'}             | ${'1:18: Bad state for `Bytes@1`: Invalid base64url padding.'}
+    ${'fvj1:{"/Bytes@1":"=="}'}                | ${'1:18: Bad state for `Bytes@1`: Invalid base64url padding.'}
+    ${'fvj1:{"/Bytes@1":"AQ I"}'}              | ${'1:18: Bad state for `Bytes@1`: Invalid base64url character: ` `.'}
+    ${'fvj1:{"/Bytes@1":"AR"}'}                | ${'1:18: Bad state for `Bytes@1`: Non-canonical base64url: leftover bits are not zero.'}
+    ${'fvj1:[{"/hole":-1}]'}                   | ${'1:16: `/hole` must be a positive integer.'}
+    ${'fvj1:{"/EpochNsec":"AA"}'}              | ${'1:7: Reserved key `/EpochNsec` is not a tag.'}
+    ${'fvj1:{"/SpecialNumber@1":0}'}           | ${'1:26: Bad state for `SpecialNumber@1`: expected a string.'}
+    ${'fvj1:{"/RegExp@1":"a"}'}                | ${'1:19: Bad state for `RegExp@1`: expected an object.'}
+    ${'fvj1:{"/RegExp@1":{"flags":"","source":"a"}}'} | ${'1:19: Bad state for `RegExp@1`: missing property `flavor`.'}
+    ${'fvj1:{"/RegExp@1":{"flags":"","flavor":1,"source":"a"}}'} | ${'1:40: Bad state for `RegExp@1`: `flavor` must be a string.'}
+    ${'fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":null,"reason":"error"}}'} | ${'1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.'}
+    ${'fvj1:{"/Unavailable@1":{"errorMessage":"m","reason":"pending"}}'} | ${'1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.'}
+    ${'fvj1:{"/object":{"a":1},"b":2}'}        | ${'1:7: Reserved key `/object` must be the only key of its object.'}
+    ${'fvj1:{"/Link@1":{"/x":1}}'}             | ${'1:18: Reserved key `/x` is not a tag.'}
     ${'fvj1:"a\\u00"'}                         | ${'1:8: Invalid `\\u` escape; four hex digits must follow.'}
     ${'fvj1:"a\\tb"'}                          | ${'1:8: Control character in a string must be escaped.'}
     ${'fvj1:1 2'}                              | ${'1:8: Unexpected token `2`; expected end of input after the value.'}
@@ -247,6 +275,17 @@ describe('round trips', () => {
     expect(value.tag).toBe('Example@1');
     expect(value.payload).toBeInstanceOf(FabricString);
     expect(Fvj1Stringifier.stringify(value)).toBe('fvj1:{"/Example@1":"state"}');
+  });
+
+  test('a pattern under any flavor is stored, not constructed', () => {
+    const texts = [
+      'fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":"("}}',
+      'fvj1:{"/RegExp@1":{"flags":"z","flavor":"es2025","source":"a"}}'
+    ];
+
+    for (const text of texts) {
+      expect(Fvj1Stringifier.stringify(Fvj1Parser.parseOne(text))).toBe(text);
+    }
   });
 
   test('a JSON number reads as a float, not an integer', () => {

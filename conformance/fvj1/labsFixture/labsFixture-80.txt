@@ -1,4 +1,8 @@
 <-- fvj1
-fvj1:{"/EpochNsec@1":"BqQ"}
+fvj1:{"a":{"constructor":1}}
 
-value == fvj1:{"/EpochNsec@1":"BqQ"}
+value.type == "record"
+value.size == 1
+value["a"].type == "record"
+value["a"].size == 1
+value["a"]["constructor"] == fvj1:1

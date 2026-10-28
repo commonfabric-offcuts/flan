@@ -1,4 +1,4 @@
 <-- fvj1
-fvj1:{"/Hash@1":{"hash":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk","tag":"fid1"}}
+fvj1:{"/BigInt@1":"AIAAAAAAAAAA"}
 
-value == fvj1:{"/Hash@1":{"hash":"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk","tag":"fid1"}}
+value == fvj1:{"/BigInt@1":"AIAAAAAAAAAA"}

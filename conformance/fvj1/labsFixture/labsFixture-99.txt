@@ -1,6 +1,4 @@
 <-- fvj1
-fvj1:{"/Example@1":"other-data"}
+fvj1:{"/DurationDay@1":"AIAAAAAAAAAA"}
 
-value.type == "instance"
-value.tag == "Example@1"
-value.payload == fvj1:"other-data"
+value == fvj1:{"/DurationDay@1":"AIAAAAAAAAAA"}

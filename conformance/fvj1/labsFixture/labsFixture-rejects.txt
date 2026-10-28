@@ -19,6 +19,34 @@ fvj1:{"/BigInt@1":"AAA"}
 --> error: 1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
 
 <-- fvj1
+fvj1:{"/BigInt@1":"__8"}
+--> error: 1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
+
+<-- fvj1
+fvj1:{"/BigInt@1":"AH8"}
+--> error: 1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
+
+<-- fvj1
+fvj1:{"/BigInt@1":"_4A"}
+--> error: 1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"AAA"}
+--> error: 1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
+
+<-- fvj1
+fvj1:{"/EpochDay@1":"__8"}
+--> error: 1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
+
+<-- fvj1
+fvj1:{"/DurationNsec@1":"AH8"}
+--> error: 1:25: Bad state for `DurationNsec@1`: integer bytes are not minimal.
+
+<-- fvj1
+fvj1:{"/DurationDay@1":"_4A"}
+--> error: 1:24: Bad state for `DurationDay@1`: integer bytes are not minimal.
+
+<-- fvj1
 fvj1:{"/BigInt@1":""}
 --> error: 1:19: Bad state for `BigInt@1`: an integer needs at least one byte.
 
@@ -37,6 +65,22 @@ fvj1:{"/Bytes@1":"AQ I"}
 <-- fvj1
 fvj1:{"/Bytes@1":"AR"}
 --> error: 1:18: Bad state for `Bytes@1`: Non-canonical base64url: leftover bits are not zero.
+
+<-- fvj1
+fvj1:{"/Bytes@1":"AA="}
+--> error: 1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+
+<-- fvj1
+fvj1:{"/Bytes@1":"AAA=="}
+--> error: 1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+
+<-- fvj1
+fvj1:{"/Bytes@1":"AAAA="}
+--> error: 1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+
+<-- fvj1
+fvj1:{"/Bytes@1":"=="}
+--> error: 1:18: Bad state for `Bytes@1`: Invalid base64url padding.
 
 <-- fvj1
 42
@@ -141,3 +185,83 @@ fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AA","publicKey":"+"}}
 <-- fvj1
 fvj1:{"/Unavailable@1":{"errorKind":"general","reason":"pending"}}
 --> error: 1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error kind.
+
+<-- fvj1
+fvj1:{"/object":{"a":1},"b":2}
+--> error: 1:7: Reserved key `/object` must be the only key of its object.
+
+<-- fvj1
+fvj1:{"/quote":1,"a":1}
+--> error: 1:7: Reserved key `/quote` must be the only key of its object.
+
+<-- fvj1
+fvj1:{"/Link@1":{"/x":1}}
+--> error: 1:18: Reserved key `/x` is not a tag.
+
+<-- fvj1
+fvj1:[{"/hole":-1}]
+--> error: 1:16: `/hole` must be a positive integer.
+
+<-- fvj1
+fvj1:{"/Unavailable@1":"pending"}
+--> error: 1:24: Bad state for `Unavailable@1`: expected an object.
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"reason":"gone"}}
+--> error: 1:24: Bad state for `Unavailable@1`: Unknown unavailable reason: `gone`.
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"reason":"error"}}
+--> error: 1:24: Bad state for `Unavailable@1`: Unavailable reason `error` requires an error kind.
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"nope","reason":"error"}}
+--> error: 1:24: Bad state for `Unavailable@1`: Unknown unavailable error kind: `nope`.
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":5,"reason":"error"}}
+--> error: 1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":null,"reason":"error"}}
+--> error: 1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.
+
+<-- fvj1
+fvj1:{"/Unavailable@1":{"errorMessage":"m","reason":"pending"}}
+--> error: 1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.
+
+<-- fvj1
+fvj1:{"/RegExp@1":"a"}
+--> error: 1:19: Bad state for `RegExp@1`: expected an object.
+
+<-- fvj1
+fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":1}}
+--> error: 1:58: Bad state for `RegExp@1`: `source` must be a string.
+
+<-- fvj1
+fvj1:{"/RegExp@1":{"flags":"","flavor":1,"source":"a"}}
+--> error: 1:40: Bad state for `RegExp@1`: `flavor` must be a string.
+
+<-- fvj1
+fvj1:{"/RegExp@1":{"flavor":"es2025","source":"a"}}
+--> error: 1:19: Bad state for `RegExp@1`: missing property `flags`.
+
+<-- fvj1
+fvj1:{"/RegExp@1":{"flags":"","source":"a"}}
+--> error: 1:19: Bad state for `RegExp@1`: missing property `flavor`.
+
+<-- fvj1
+fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025"}}
+--> error: 1:19: Bad state for `RegExp@1`: missing property `source`.
+
+<-- fvj1
+fvj1:{"/RegExp@1":{}}
+--> error: 1:19: Bad state for `RegExp@1`: missing property `flags`.
+
+<-- fvj1
+fvj1:{"/EpochNsec":"AA"}
+--> error: 1:7: Reserved key `/EpochNsec` is not a tag.
+
+<-- fvj1
+fvj1:{"/SpecialNumber@1":0}
+--> error: 1:26: Bad state for `SpecialNumber@1`: expected a string.

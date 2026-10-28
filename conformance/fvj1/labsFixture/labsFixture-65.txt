@@ -1,4 +1,4 @@
 <-- fvj1
-fvj1:{"/RegExp@1":{"flags":"","flavor":"other","source":"(?<"}}
+fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
 
-value == fvj1:{"/RegExp@1":{"flags":"","flavor":"other","source":"(?<"}}
+value == fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}

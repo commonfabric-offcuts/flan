@@ -1,0 +1,8 @@
+<-- fvj1
+fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}
+
+value.type == "instance"
+value.tag == "Link@1"
+value.payload.type == "record"
+value.payload.size == 1
+value.payload["/Bytes@1"] == fvj1:{"/BigInt@1":"AQ"}

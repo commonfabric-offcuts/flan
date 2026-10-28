@@ -27,16 +27,25 @@
 // Where the fixture notes a divergence of the `labs` implementation from the
 // format, the entry's own fields are the format's outcome and are what gets
 // written; the `divergence` block is ignored, as is `problematicAt` (this
-// project's decoder is strict). An entry with `patches` describes a value this
-// language does not have (a symbol with no registry key) and is skipped. A
-// `refused` entry that this project does not refuse is skipped only if it is
-// one of the known cases (a top-level `labs` instance tag, which is an unknown
-// tag here, or a refusal that depends on validating a regular expression
-// pattern); any other such entry is reported as a finding and fails the run.
+// project's decoder is strict). An entry with `requires` applies only to a
+// reader that meets it (`value-probes.md`, "Requirements"): one naming a
+// regular-expression flavor is skipped, since this project constructs no
+// flavor, and one naming a size past this project's stated guarantee for
+// that measure (the floors of section 12 of the format, as `fvj1.md` states)
+// is skipped. An entry with `patches` describes a value this language does
+// not have (a symbol with no registry key) and is skipped; so is one with
+// `reencode`, whose value has no text. A `refused` entry that this project
+// does not refuse is skipped only if its top-level tag is a `labs` instance
+// type, an unknown tag here; any other such entry is reported as a finding
+// and fails the run. Likewise, the re-encode step of a probed entry is
+// checked against the given `fvi` at generation time: where the texts differ
+// and the top-level tag is a `labs` instance type (whose state the format
+// normalizes, as it writes `null` for an `Error@1` name the text omits), the
+// conversion is skipped with a note; any other difference is a finding.
 // Within an `Error@1` instance, the `name` probe is skipped where the wire
-// holds `null` for the name (the fixture states the error's name even then,
-// which this project does not synthesize for an unknown tag). Every skip is
-// listed on stderr.
+// holds `null` for the name or no name at all (the fixture states the error's
+// name even then, which this project does not synthesize for an unknown tag).
+// Every skip is listed on stderr.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -54,8 +63,52 @@ const LABS_INSTANCE_TAGS = new Set(
  */
 const ERROR_FIELDS = Object.freeze(['type', 'name', 'message', 'stack', 'cause']);
 
+/**
+ * @type {Map<string, number>} This project's guarantees by each size measure
+ * of section 12 of the format, keyed as `requires` names them: the floors.
+ */
+const GUARANTEES = new Map([
+  ['arrayLength',     2 ** 24],
+  ['propertyCount',   2 ** 14],
+  ['stringLength',    2 ** 24],
+  ['bytesLength',     2 ** 24],
+  ['symbolKeyLength', 2 ** 10],
+  ['depth',           2 ** 10]
+]);
+
 /** Thrown to skip a case. */
 class Skip extends Error {}
+
+/**
+ * Checks an entry's `requires` against what this project supports, throwing
+ * a `Skip` if the entry does not apply.
+ *
+ * @param {object} entry The fixture entry.
+ */
+function checkRequires(entry) {
+  const requires = entry.requires;
+
+  if (!requires) {
+    return;
+  }
+
+  for (const [measure, figure] of Object.entries(requires)) {
+    if (measure === 'flavors') {
+      if (figure.length !== 0) {
+        throw new Skip(`requires constructing the regular-expression flavor \`${figure[0]}\`, which this project does not`);
+      }
+      continue;
+    }
+
+    const guarantee = GUARANTEES.get(measure);
+
+    if (guarantee === undefined) {
+      throw new Error(`${entry.name}: unknown requirement \`${measure}\``);
+    } else if (figure > guarantee) {
+      throw new Skip(`requires a ${measure} of ${figure}, past this project's guarantee of ${guarantee}`);
+    }
+  }
+}
 
 /**
  * Renders a JS string as a value-syntax string literal.
@@ -248,8 +301,8 @@ function accessLinesOf(entry, notes) {
         const payloadPath = tagPrefixWire(parentKey, instanceTags);
         const wireName    = wireAt(json, [...payloadPath, 'name']);
 
-        if (wireName === null) {
-          notes.push(`${entry.name}: skipped the Error@1 \`name\` probe (wire holds null).`);
+        if ((wireName === null) || (wireName === undefined)) {
+          notes.push(`${entry.name}: skipped the Error@1 \`name\` probe (wire holds no name).`);
           continue;
         }
       }
@@ -385,6 +438,25 @@ function refusalOf(fvi, text) {
   return line.slice('fvi: stdin:'.length);
 }
 
+/**
+ * Runs `fvi` to re-encode a text, returning the canonical text it writes.
+ *
+ * @param {string} fvi Path to `fvi`.
+ * @param {string} text The FVJ1 text.
+ * @returns {string} The re-encoded text.
+ */
+function reencodeOf(fvi, text) {
+  const result = spawnSync(
+    fvi, ['--read=one-value', '--read-format=fvj1', '--write-format=fvj1'],
+    { input: text, encoding: 'utf-8' });
+
+  if (result.status !== 0) {
+    throw new Error(`fvi refused a probed text:\n${result.stderr}`);
+  }
+
+  return result.stdout.trimEnd();
+}
+
 function main() {
   let fvi = null;
   const rest = [];
@@ -415,15 +487,31 @@ function main() {
 
   for (const c of fixture.cases) {
     try {
+      checkRequires(c);
+
       if ('patches' in c) {
         throw new Skip('a patched value, which this language does not have');
+      } else if ('reencode' in c) {
+        throw new Skip('a value with no text');
       }
 
       if ('probes' in c) {
-        const lines = accessLinesOf(c, notes);
+        const lines    = accessLinesOf(c, notes);
+        const expected = c.canonical ?? c.text;
+        const actual   = reencodeOf(fvi, c.text);
 
         accessFiles.push(`<-- fvj1\n${c.text}\n\n${lines.join('\n')}\n`);
-        conversions.push(`<-- fvj1\n${c.text}\n--> fvj1\n${c.canonical ?? c.text}`);
+
+        if (actual === expected) {
+          conversions.push(`<-- fvj1\n${c.text}\n--> fvj1\n${expected}`);
+        } else {
+          const tag = topLevelTag(c.text);
+          if (tag && LABS_INSTANCE_TAGS.has(tag)) {
+            notes.push(`${c.name}: skipped the re-encode (the format normalizes \`${tag}\` state, an unknown tag here).`);
+          } else {
+            findings.push(`${c.name}: the fixture re-encodes to ${expected} but fvi writes ${actual}`);
+          }
+        }
       } else if ('refused' in c) {
         const error = refusalOf(fvi, c.text);
 
@@ -431,8 +519,6 @@ function main() {
           const tag = topLevelTag(c.text);
           if (tag && LABS_INSTANCE_TAGS.has(tag)) {
             throw new Skip(`refused in labs for \`${tag}\`, an unknown tag here`);
-          } else if (/regular expression that does not construct/.test(c.name)) {
-            throw new Skip('pattern validation, which regExp does not do');
           }
           findings.push(`${c.name}: the fixture refuses this text but fvi accepts it: ${c.text}`);
           continue;

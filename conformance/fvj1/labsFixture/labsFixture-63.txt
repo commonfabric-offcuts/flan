@@ -1,12 +1,13 @@
 <-- fvj1
-fvj1:{"/Link@1":{"kind":"example","targets":[1,2]}}
+fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
 
 value.type == "instance"
-value.tag == "Link@1"
+value.tag == "Error@1"
+value.payload["type"] == fvj1:"TypeError"
+value.payload["name"] == fvj1:"CustomError"
+value.payload["message"] == fvj1:"boom"
+value.payload["stack"] == fvj1:"at somewhere"
+value.payload["cause"] == fvj1:{"/BigInt@1":"BQ"}
 value.payload.type == "record"
-value.payload.size == 2
-value.payload["kind"] == fvj1:"example"
-value.payload["targets"].type == "array"
-value.payload["targets"].length == 2
-value.payload["targets"][0] == fvj1:1
-value.payload["targets"][1] == fvj1:2
+value.payload.size == 6
+value.payload["code"] == fvj1:7

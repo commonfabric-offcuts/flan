@@ -1,0 +1,4 @@
+<-- fvj1
+fvj1:{"/DurationNsec@1":"_w"}
+
+value == fvj1:{"/DurationNsec@1":"_w"}

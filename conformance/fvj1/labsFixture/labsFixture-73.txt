@@ -1,4 +1,5 @@
 <-- fvj1
-fvj1:{"/DurationDay@1":"_w"}
+fvj1:{"/object":{}}
 
-value == fvj1:{"/DurationDay@1":"_w"}
+value.type == "record"
+value.size == 0

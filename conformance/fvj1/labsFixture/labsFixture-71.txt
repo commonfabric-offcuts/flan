@@ -1,4 +1,8 @@
 <-- fvj1
-fvj1:{"/DurationDay@1":"Bw"}
+fvj1:{"/object":{"/a":{"/quote":{"/b":1}}}}
 
-value == fvj1:{"/DurationDay@1":"Bw"}
+value.type == "record"
+value.size == 1
+value["/a"].type == "record"
+value["/a"].size == 1
+value["/a"]["/b"] == fvj1:1

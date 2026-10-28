@@ -1,9 +1,4 @@
 <-- fvj1
-fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
+fvj1:{"/EpochNsec@1":"8AAAAAAAAAAAAAAAAA"}
 
-value.type == "instance"
-value.tag == "Error@1"
-value.payload["type"] == fvj1:"TypeError"
-value.payload["message"] == fvj1:"not a donut"
-value.payload.type == "record"
-value.payload.size == 3
+value == fvj1:{"/EpochNsec@1":"8AAAAAAAAAAAAAAAAA"}

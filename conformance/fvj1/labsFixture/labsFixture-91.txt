@@ -1,4 +1,4 @@
 <-- fvj1
-fvj1:{"/Unavailable@1":{"reason":"syncing"}}
+fvj1:{"/EpochNsec@1":"_3__________"}
 
-value == fvj1:{"/Unavailable@1":{"reason":"syncing"}}
+value == fvj1:{"/EpochNsec@1":"_3__________"}

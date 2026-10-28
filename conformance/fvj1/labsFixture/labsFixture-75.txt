@@ -1,4 +1,6 @@
 <-- fvj1
-fvj1:{"/DurationNsec@1":"AA"}
+fvj1:{"/quote":{"/Undefined@1":null}}
 
-value == fvj1:{"/DurationNsec@1":"AA"}
+value.type == "record"
+value.size == 1
+value["/Undefined@1"] == fvj1:null

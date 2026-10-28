@@ -154,12 +154,21 @@ the fixture in `labs` define that notation. The converter writes:
 
 Where the fixture notes a divergence of the `labs` implementation from the
 format, the entry's own fields are the format's outcome and are what is
-written. Skipped, and listed by the converter: entries with `patches`, which
-describe a symbol with no registry key, a value this language does not have;
-a refusal that depends on validating a regular expression pattern, which the
-`regExp` type does not do; and a refusal of a text whose top-level tag is a
-`labs` instance type, an unknown tag here. A refusal this project does not
-share and that is not one of those is a finding, and the converter fails.
+written. An entry with `requires` applies only to a reader that meets it
+(`value-probes.md`, "Requirements"): the converter skips one that names a
+regular-expression flavor, since this project constructs none, and one that
+names a size past the guarantee the manual's [FVJ1
+page](../docs/manual/language/fvj1.md#implementation-guarantees) states for
+that measure. Also skipped, and listed by the converter: entries with
+`patches` or `reencode`, which describe a symbol with no registry key, a
+value this language does not have; and a refusal of a text whose top-level
+tag is a `labs` instance type, an unknown tag here. A refusal this project
+does not share and that is not one of those is a finding, and the converter
+fails. The re-encode step is likewise checked at generation time: where the
+reference implementation writes a different text and the top-level tag is a
+`labs` instance type (whose state the format normalizes, writing `null` for
+an `Error@1` name the text omits), the conversion is skipped with a note; any
+other difference is a finding.
 
 ## Running
 

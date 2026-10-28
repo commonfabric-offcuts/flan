@@ -1,0 +1,9 @@
+<-- fvj1
+fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}
+
+value.type == "instance"
+value.tag == "Error@1"
+value.payload["type"] == fvj1:"TypeError"
+value.payload["message"] == fvj1:"m"
+value.payload.type == "record"
+value.payload.size == 2

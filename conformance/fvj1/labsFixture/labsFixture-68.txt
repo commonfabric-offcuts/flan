@@ -1,8 +1,8 @@
 <-- fvj1
-fvj1:[{"/Abc123@1234":null}]
+fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
 
-value.type == "array"
-value.length == 1
-value[0].type == "instance"
-value[0].tag == "Abc123@1234"
-value[0].payload == fvj1:null
+value.type == "instance"
+value.tag == "Future@2"
+value.payload.type == "record"
+value.payload.size == 1
+value.payload["x"] == fvj1:{"/Bytes@1":"AQ"}

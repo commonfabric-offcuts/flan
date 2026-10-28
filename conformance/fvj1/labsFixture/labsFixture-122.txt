@@ -1,0 +1,4 @@
+<-- fvj1
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"Bwg","publicKey":"BQY"}}
+
+value == fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"Bwg","publicKey":"BQY"}}

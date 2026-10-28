@@ -299,6 +299,11 @@ fvj1:{"/Bytes@1":"AQ=="}
 fvj1:{"/Bytes@1":"AQ"}
 
 <-- fvj1
+fvj1:{"/Bytes@1":"AQI="}
+--> fvj1
+fvj1:{"/Bytes@1":"AQI"}
+
+<-- fvj1
 fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
 --> fvj1
 fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
@@ -337,6 +342,176 @@ fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
 fvj1:[{"/Abc123@1234":null}]
 --> fvj1
 fvj1:[{"/Abc123@1234":null}]
+
+<-- fvj1
+fvj1:{"/quote":{"/Bytes@1":"AQ"}}
+--> fvj1
+fvj1:{"/quote":{"/Bytes@1":"AQ"}}
+
+<-- fvj1
+fvj1:{"/object":{"/a":{"/quote":{"/b":1}}}}
+--> fvj1
+fvj1:{"/quote":{"/a":{"/b":1}}}
+
+<-- fvj1
+fvj1:{"/quote":{"/object":{"/x":1}}}
+--> fvj1
+fvj1:{"/quote":{"/object":{"/x":1}}}
+
+<-- fvj1
+fvj1:{"/object":{}}
+--> fvj1
+fvj1:{}
+
+<-- fvj1
+fvj1:{"/quote":{}}
+--> fvj1
+fvj1:{}
+
+<-- fvj1
+fvj1:{"/quote":{"/Undefined@1":null}}
+--> fvj1
+fvj1:{"/quote":{"/Undefined@1":null}}
+
+<-- fvj1
+fvj1:{"/quote":{"/bytes@1":1}}
+--> fvj1
+fvj1:{"/quote":{"/bytes@1":1}}
+
+<-- fvj1
+fvj1:{"/object":{"/quote":1}}
+--> fvj1
+fvj1:{"/quote":{"/quote":1}}
+
+<-- fvj1
+fvj1:{"/object":{"/x":1,"y":2}}
+--> fvj1
+fvj1:{"/quote":{"/x":1,"y":2}}
+
+<-- fvj1
+fvj1:{"a":{"__proto__":1}}
+--> fvj1
+fvj1:{"a":{"__proto__":1}}
+
+<-- fvj1
+fvj1:{"a":{"constructor":1}}
+--> fvj1
+fvj1:{"a":{"constructor":1}}
+
+<-- fvj1
+fvj1:{"/quote":{"__proto__":1}}
+--> fvj1
+fvj1:{"__proto__":1}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"f_________8"}
+--> fvj1
+fvj1:{"/BigInt@1":"f_________8"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"gAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/BigInt@1":"gAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"AIAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/BigInt@1":"AIAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"_3__________"}
+--> fvj1
+fvj1:{"/BigInt@1":"_3__________"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"EAAAAAAAAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/BigInt@1":"EAAAAAAAAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/BigInt@1":"8AAAAAAAAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/BigInt@1":"8AAAAAAAAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"f_________8"}
+--> fvj1
+fvj1:{"/EpochNsec@1":"f_________8"}
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"gAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/EpochNsec@1":"gAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"AIAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/EpochNsec@1":"AIAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"_3__________"}
+--> fvj1
+fvj1:{"/EpochNsec@1":"_3__________"}
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"EAAAAAAAAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/EpochNsec@1":"EAAAAAAAAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/EpochNsec@1":"8AAAAAAAAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/EpochNsec@1":"8AAAAAAAAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/EpochDay@1":"gAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/EpochDay@1":"gAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/EpochDay@1":"AIAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/EpochDay@1":"AIAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/DurationNsec@1":"gAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/DurationNsec@1":"gAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/DurationNsec@1":"AIAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/DurationNsec@1":"AIAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/DurationDay@1":"gAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/DurationDay@1":"gAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/DurationDay@1":"AIAAAAAAAAAA"}
+--> fvj1
+fvj1:{"/DurationDay@1":"AIAAAAAAAAAA"}
+
+<-- fvj1
+fvj1:{"/Error@1":{"bigint":{"/BigInt@1":"Ag"},"boolean":true,"message":"m","name":null,"null":null,"number":-1.5,"string":"s","symbol":{"/Symbol@1":"key"},"type":"Error","undefined":{"/Undefined@1":null}}}
+--> fvj1
+fvj1:{"/Error@1":{"bigint":{"/BigInt@1":"Ag"},"boolean":true,"message":"m","name":null,"null":null,"number":-1.5,"string":"s","symbol":{"/Symbol@1":"key"},"type":"Error","undefined":{"/Undefined@1":null}}}
+
+<-- fvj1
+fvj1:{"/Link@1":{"/quote":{"/quote":{"/Link@1":{"id":"x"}}}}}
+--> fvj1
+fvj1:{"/Link@1":{"/quote":{"/quote":{"/Link@1":{"id":"x"}}}}}
+
+<-- fvj1
+fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}
+--> fvj1
+fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}
+
+<-- fvj1
+fvj1:{"/Link@1":{}}
+--> fvj1
+fvj1:{"/Link@1":{}}
 
 <-- fvj1
 fvj1:{"/Bytes@1":"AQID"}

@@ -1,0 +1,4 @@
+<-- fvj1
+fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a+"}}
+
+value == fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a+"}}

@@ -1,0 +1,6 @@
+<-- fvj1
+fvj1:{"/Example@1":"state-data"}
+
+value.type == "instance"
+value.tag == "Example@1"
+value.payload == fvj1:"state-data"

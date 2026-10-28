@@ -1,8 +1,4 @@
 <-- fvj1
-fvj1:{"/Problematic@1":{"error":"boom","state":"state-data","tag":"Example@1"}}
+fvj1:{"/DurationNsec@1":"gAAAAAAAAAA"}
 
-value.type == "instance"
-value.tag == "Problematic@1"
-value.payload["tag"] == fvj1:"Example@1"
-value.payload["state"] == fvj1:"state-data"
-value.payload["error"] == fvj1:"boom"
+value == fvj1:{"/DurationNsec@1":"gAAAAAAAAAA"}

@@ -1,29 +1,4 @@
 <-- fvj1
-fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
+fvj1:{"/Bytes@1":"AQI="}
 
-value.type == "record"
-value.size == 3
-value["bytes"] == fvj1:{"/Bytes@1":"_w"}
-value["link"].type == "instance"
-value["link"].tag == "Link@1"
-value["link"].payload.type == "record"
-value["link"].payload.size == 3
-value["link"].payload["id"] == fvj1:"of:x"
-value["link"].payload["path"].type == "array"
-value["link"].payload["path"].length == 2
-value["link"].payload["path"][0] == fvj1:"a"
-value["link"].payload["path"][1] == fvj1:"1"
-value["link"].payload["space"] == fvj1:"did:x"
-value["list"].type == "array"
-value["list"].length == 2
-value["list"][0] == fvj1:1
-value["list"][1].type == "array"
-value["list"][1].length == 2
-value["list"][1][0] == fvj1:2
-value["list"][1][1].type == "record"
-value["list"][1][1].size == 1
-value["list"][1][1]["deep"].type == "array"
-value["list"][1][1]["deep"].length == 3
-value["list"][1][1]["deep"][0] == fvj1:{"/Undefined@1":null}
-value["list"][1][1]["deep"][1] == fvj1:{"/BigInt@1":"Aw"}
-value["list"][1][1]["deep"][2] == fvj1:{"/Symbol@1":"s"}
+value == fvj1:{"/Bytes@1":"AQI"}

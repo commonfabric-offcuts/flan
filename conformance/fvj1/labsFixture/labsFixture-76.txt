@@ -1,4 +1,6 @@
 <-- fvj1
-fvj1:{"/DurationNsec@1":"_w"}
+fvj1:{"/quote":{"/bytes@1":1}}
 
-value == fvj1:{"/DurationNsec@1":"_w"}
+value.type == "record"
+value.size == 1
+value["/bytes@1"] == fvj1:1

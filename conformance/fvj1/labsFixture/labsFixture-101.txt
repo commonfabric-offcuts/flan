@@ -1,0 +1,12 @@
+<-- fvj1
+fvj1:{"/Link@1":{"/quote":{"/quote":{"/Link@1":{"id":"x"}}}}}
+
+value.type == "instance"
+value.tag == "Link@1"
+value.payload.type == "record"
+value.payload.size == 1
+value.payload["/quote"].type == "record"
+value.payload["/quote"].size == 1
+value.payload["/quote"]["/Link@1"].type == "record"
+value.payload["/quote"]["/Link@1"].size == 1
+value.payload["/quote"]["/Link@1"]["id"] == fvj1:"x"

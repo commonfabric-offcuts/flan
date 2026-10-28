@@ -33,7 +33,7 @@ The JSON value becomes a `FabricValue` by this mapping:
 | `null`, `true`, `false` | `null`, `boolean` |
 | A number | `float`. JSON has one kind of number, and it is this one; `fvj1:42` reads as the float `42.`. |
 | A string | `string` |
-| An array | `array`. An element `{"/hole":<n>}` stands for `<n>` holes (a positive integer); adjacent runs merge. |
+| An array | `array`. An element `{"/hole":<n>}` stands for `<n>` holes, `<n>` a positive integer (zero and negative counts are refused); adjacent runs merge. |
 | An object with no key beginning with `/` | `record`, with the keys as written. |
 | `{"/object":<object>}` | `record`, with the inner object's keys taken literally (even ones beginning with `/`) and its values read normally. |
 | `{"/quote":<value>}` | The value read literally: objects become records with their keys as written, arrays become arrays, and nothing is a tagged form or a hole marker. |
@@ -44,9 +44,22 @@ A tag is an uppercase ASCII letter, then ASCII letters and digits, then `@`,
 then a decimal version of at least 1 with no leading zero: `Bytes@1`,
 `Abc123@1234`. Any other key beginning with `/` is a reserved-form violation
 and is refused: a bare `/`, a key that is not a tag (`/bytes@1`, `/Bytes@0`,
-`/Bytes@01`, `/ Bytes@1`), a reserved key in an object that has other keys,
-`/hole` anywhere but directly inside an array or with a count that is not a
-positive integer, and `/object` over anything but an object.
+`/Bytes@01`, `/ Bytes@1`, and `/Bytes`, a name with no version), a reserved
+key in an object that has other keys (`{"/object":{"a":1},"b":2}`,
+`{"/quote":1,"a":1}`), `/hole` anywhere but directly inside an array or with
+a count that is not a positive integer, and `/object` over anything but an
+object.
+
+The two escapes compose, and each is read on its own terms where it appears:
+inside `/object` the inner object's keys are literal but its values are read
+normally, so a value `{"/quote":...}` there is a quote, and `{"/Bytes@1":...}`
+there is a `bytes`; inside `/quote` nothing is a form, so `{"/object":{...}}`
+there is a record with the key `/object`, and `{"/Bytes@1":"AQ"}` there is a
+record with the key `/Bytes@1` and the string `"AQ"`. `{"/object":{}}` and
+`{"/quote":{}}` are both the empty record. The same rules apply inside the
+payload of an instance, which is read normally: `{"/Link@1":{"/x":1}}` is
+refused, since `/x` is not a tag, while `{"/Link@1":{"/object":{"/x":1}}}`
+is an instance whose payload has the key `/x`.
 
 The standard types and their states, exactly as the wire format defines them:
 
@@ -60,19 +73,71 @@ The standard types and their states, exactly as the wire format defines them:
 | `Bytes@1` | base64url, possibly empty | `bytes` |
 | `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the hash non-empty | `hash` |
 | `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":<base64url>,"privateKey":<base64url>}` | `keyPair` |
-| `RegExp@1` | `{"source":<string>,"flags":<string>,"flavor":<string>}` | `regExp` |
-| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally; the vocabularies are the [`unavailable`](./datatypes/unavailable.md) type's | `unavailable` |
+| `RegExp@1` | `{"source":<string>,"flags":<string>,"flavor":<string>}`, all three required; see below | `regExp` |
+| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are the [`unavailable`](./datatypes/unavailable.md) type's | `unavailable` |
 
-A state of the wrong shape, with a missing or extra property, or with a value
-outside its vocabulary is refused. Base64url states accept standard base64's
-`=` padding (and only correct padding) but not the standard base64 characters
-`+` and `/`, nor non-canonical trailing bits, nor a length one more than a
-multiple of four. An integer state must be at least one byte and must be
-minimal: no leading `0x00` or `0xff` byte the sign does not need.
+A state of the wrong shape (a string where an object is required, a number
+where a string is), with a missing or extra property, or with a value outside
+its vocabulary is refused. So an `Unavailable@1` whose `errorMessage` is
+`null`, or which pairs a message with a reason other than `"error"`, is
+refused, and so is a `SpecialNumber@1` whose state is a number.
+
+A base64url state is RFC 4648 section 5 text, with these rules:
+
+* Padding is accepted exactly as RFC 4648 section 3.2 writes it: `=` only at
+  the end, and exactly as many as complete the final group of characters to
+  four. `AQ==` and `AQI=` are accepted (and read the same as `AQ` and `AQI`);
+  `AA=`, `AAA==`, `AAAA=`, and `==` are refused.
+* The characters before any padding never number one more than a multiple of
+  four.
+* The standard base64 characters `+` and `/` are refused, as is any other
+  character outside the alphabet, whitespace included (`AQ I`).
+* The bits the characters carry past the last whole byte must be zero: `AQ`
+  is the one spelling of the byte `0x01`, and `AR` is refused.
+
+An integer state (`BigInt@1` and the four temporal types) is the base64url of
+the value's minimal two's-complement big-endian bytes: at least one byte, and
+with no leading `0x00` or `0xff` byte the sign does not need. `AAA` (`00 00`),
+`AH8` (`00 7f`), `__8` (`ff ff`), and `_4A` (`ff 80`) are refused; `AA`,
+`fw`, `_w`, and `gA` are the spellings of `0`, `127`, `-1`, and `-128`.
+
+A `RegExp@1` state names its pattern's dialect in `flavor`, and the format
+has no default flavor and requires no implementation to construct any. This
+implementation constructs no flavor: it stores every pattern and flag string
+as written and validates none, as the [`regExp`](./datatypes/regExp.md) type
+says, so `{"source":"(","flags":"","flavor":"es2025"}` reads as a `regExp`.
+(A `labs` fixture entry that requires constructing a flavor does not apply
+here; see [Implementation guarantees](#implementation-guarantees).)
 
 The Fabric data model's own instance types, `Link@1`, `Map@1`, `Set@1`,
 `Error@1`, and `Problematic@1`, are not standard types here: they read as
-instances with those tags, like any other tag, and write back the same way.
+instances with those tags, like any other tag, with the state read normally
+as the payload, and write back the same way. The rules the wire format sets
+on those types' states (such as the required `type` and `message` of an
+`Error@1`, its `name` that is `null` or absent for a name the same as the
+type, or the object a `Link@1` payload must be) are not applied: an
+`Error@1` with no `message` reads as an instance whose payload lacks that
+key, and writes back without it.
+
+## Implementation guarantees
+
+Section 12 of the wire-format specification has an implementation state how
+large a value it guarantees to encode and decode, by six measures, each with
+a floor. This implementation guarantees exactly the floors:
+
+| Measure | Guarantee |
+|---------|-----------|
+| Length of an array, holes counted | 2^24 (16,777,216) elements |
+| Members of a record, including a type's state | 2^14 (16,384) members |
+| Length of a string, in code points | 2^24 (16,777,216) |
+| Length of a byte sequence | 2^24 (16,777,216) bytes |
+| Length of a symbol's key, in code points | 2^10 (1,024) |
+| Depth, in containers | 2^10 (1,024) |
+
+Past a guarantee the implementation may still handle the value, and says
+nothing either way. A `labs` fixture entry whose `requires` names a figure
+past one of these, or names a regular-expression flavor, does not apply to
+this implementation, and the conformance tooling skips it.
 
 ## Writing
 
