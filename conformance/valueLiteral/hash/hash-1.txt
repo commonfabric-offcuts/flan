@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 (# goodHash7: AAECAwQFBgcI #)
 
 value.type == "hash"

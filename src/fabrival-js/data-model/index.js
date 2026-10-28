@@ -20,5 +20,4 @@ export { FabricString } from '#x/FabricString';
 export { FabricSymbol } from '#x/FabricSymbol';
 export { FabricUnavailable } from '#x/FabricUnavailable';
 export { FabricUndefined } from '#x/FabricUndefined';
-export { Fid1 } from '#x/Fid1';
 export { Hole } from '#x/Hole';

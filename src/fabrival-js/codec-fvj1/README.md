@@ -1,4 +1,4 @@
-@this/fvj1
+@this/codec-fvj1
 ==========
 
 The FVJ1 encoding (`fvj1:` followed by JSON, the Fabric data model's JSON wire

@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 (= epochNsec: 1_000 =)
 
 value.type == "epochNsec"

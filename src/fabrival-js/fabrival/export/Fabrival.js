@@ -1,0 +1,49 @@
+import { BaseFabricValue } from '@this/data-model';
+import { FabrivalArgumentError } from '@this/error';
+import { Fid1 } from '@this/hash-fid1';
+
+
+/**
+ * Library setup. {@link Fabrival.init} wires together the parts of the
+ * library that do not find each other on their own, which today means the
+ * hash algorithms: the data model's `hashUsing()` looks an algorithm up by
+ * name in a registry, and `init()` is what fills the registry. A program
+ * calls it once before hashing anything (`fvi` does so at startup); calling
+ * it again with the same algorithms is harmless.
+ */
+export class Fabrival {
+  //
+  // Static members
+  //
+
+  /**
+   * Initializes the library.
+   *
+   * @param {object} [options] Options.
+   * @param {Array<{ NAME: string, hash: (value: BaseFabricValue) =>
+   *   BaseFabricValue }>} [options.hashAlgorithms] The hash algorithm
+   *   classes to register, each as `BaseFabricValue.registerHashAlgorithm()`
+   *   takes it. The default is the language's own, `[Fid1]`. A program with
+   *   an algorithm of its own lists it along with `Fid1`, which `.hash`
+   *   needs since `fid1` is the default algorithm.
+   */
+  static init(options = {}) {
+    if ((options === null) || (typeof options !== 'object')) {
+      throw FabrivalArgumentError.mustBe('options', 'object');
+    }
+
+    const { hashAlgorithms = [Fid1] } = options;
+
+    if (!Array.isArray(hashAlgorithms)) {
+      throw FabrivalArgumentError.mustBe('options.hashAlgorithms', 'array');
+    }
+
+    for (const hasher of hashAlgorithms) {
+      BaseFabricValue.registerHashAlgorithm(hasher);
+    }
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

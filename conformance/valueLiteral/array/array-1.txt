@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 [1]
 
 value.type == "array"

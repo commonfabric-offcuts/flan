@@ -49,26 +49,30 @@ export class Expression {
    * and the argument count is right) and which step failed.
    *
    * The one getter that is not a `_model_` getter is `.hash`: it is
-   * `.hashUsing()` with the default hash algorithm, which the caller supplies
-   * here (`fvi` takes it from `--default-hash`). With no default, a `.hash`
-   * step is a runtime error.
+   * `.hashUsing()` with the default hash algorithm,
+   * {@link BaseFabricValue.DEFAULT_HASH_ALGORITHM} unless the caller names
+   * another here (`fvi` takes it from `--default-hash`).
    *
    * @param {BaseFabricValue} value The value to evaluate against.
    * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
-   *   options: `defaultHashAlgorithm` is the algorithm `.hash` uses, one of
-   *   {@link BaseFabricValue.HASH_ALGORITHMS}, or `null` (the default) for
-   *   none.
+   *   options: `defaultHashAlgorithm` is the algorithm `.hash` uses, which
+   *   must be registered (one of {@link BaseFabricValue.HASH_ALGORITHMS});
+   *   `null` or absent means the language's default, whose registration is
+   *   `Fabrival.init()`'s business, so a `.hash` step without it fails as a
+   *   runtime error naming the default.
    * @returns {BaseFabricValue} The result.
    * @throws {FabrivalRuntimeError} Thrown if any step cannot be applied.
    */
   evaluate(value, options = null) {
-    const defaultHashAlgorithm = options?.defaultHashAlgorithm ?? null;
-    let   current              = BaseFabricValue.mustBeValue(value);
+    const given = options?.defaultHashAlgorithm ?? null;
+    let   current = BaseFabricValue.mustBeValue(value);
 
-    if ((defaultHashAlgorithm !== null)
-        && !BaseFabricValue.HASH_ALGORITHMS.includes(defaultHashAlgorithm)) {
-      throw FabrivalArgumentError.unknownHashAlgorithm(defaultHashAlgorithm);
+    if ((given !== null) && !BaseFabricValue.HASH_ALGORITHMS.includes(given)) {
+      throw FabrivalArgumentError.unknownHashAlgorithm(given);
     }
+
+    const defaultHashAlgorithm =
+      given ?? BaseFabricValue.DEFAULT_HASH_ALGORITHM;
 
     for (const step of this.#steps) {
       try {
@@ -110,8 +114,7 @@ export class Expression {
    *
    * @param {BaseFabricValue} value The value.
    * @param {Step} step The step.
-   * @param {?string} defaultHashAlgorithm The default hash algorithm, or
-   *   `null` for none.
+   * @param {string} defaultHashAlgorithm The default hash algorithm.
    * @returns {BaseFabricValue} The result.
    */
   static #applyStep(value, step, defaultHashAlgorithm) {
@@ -137,18 +140,13 @@ export class Expression {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} name The getter name.
-   * @param {?string} defaultHashAlgorithm The default hash algorithm, or
-   *   `null` for none.
+   * @param {string} defaultHashAlgorithm The default hash algorithm.
    * @returns {BaseFabricValue} The result.
    */
   static #applyGetter(value, name, defaultHashAlgorithm) {
     if (!BaseFabricValue.ACCESSOR_NAMES.includes(name)) {
       throw FabrivalRuntimeError.unknownGetter(name);
     } else if (name === 'hash') {
-      if (defaultHashAlgorithm === null) {
-        throw FabrivalRuntimeError.noDefaultHashAlgorithm();
-      }
-
       return value._model_hashUsing(new FabricString(defaultHashAlgorithm));
     }
 

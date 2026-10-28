@@ -1,5 +1,4 @@
 <-- fvj1
-<-- default-hash: fid1
 fvj1:{"/EpochDay@1":"AA"}
 
 value.hashUsing("fid1") == (# fid1: v8VMT1eKt_tLZYZnOU1F54wZubSVYCPuOjfKUqWd7z4 #)

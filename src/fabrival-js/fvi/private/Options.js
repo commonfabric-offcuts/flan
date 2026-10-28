@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { BaseFabricValue, FabrivalArgumentError } from '@this/fabrival';
 
 
 /**
@@ -24,7 +24,7 @@ export class Options {
   /** @type {string} The expression text. */
   #expression;
 
-  /** @type {?string} The default hash algorithm name, or `null` for none. */
+  /** @type {string} The default hash algorithm name. */
   #defaultHash;
 
   /**
@@ -32,12 +32,12 @@ export class Options {
    *
    * @param {object} parts The parts, as named by the getters: `readFormat`,
    *   `writeFormat`, `read`, `readFrom`, `values` (or `null`), `expression`,
-   *   and optionally `defaultHash` (`null`, the default, for none).
+   *   and optionally `defaultHash` (the language's default when absent).
    */
   constructor(parts) {
     const {
       readFormat, writeFormat, read, readFrom, values, expression,
-      defaultHash = null
+      defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM
     } = parts;
 
     for (const [name, value] of [
@@ -53,8 +53,8 @@ export class Options {
       throw FabrivalArgumentError.mustBe('readFrom', 'Array<string>');
     } else if ((values !== null) && !Options.#isStringArray(values)) {
       throw FabrivalArgumentError.mustBeOneOf('values', ['Array<string>', 'null']);
-    } else if ((defaultHash !== null) && (typeof defaultHash !== 'string')) {
-      throw FabrivalArgumentError.mustBeOneOf('defaultHash', ['string', 'null']);
+    } else if (typeof defaultHash !== 'string') {
+      throw FabrivalArgumentError.mustBe('defaultHash', 'string');
     }
 
     this.#readFormat  = readFormat;
@@ -67,7 +67,7 @@ export class Options {
     Object.freeze(this);
   }
 
-  /** @returns {?string} The default hash algorithm name, or `null`. */
+  /** @returns {string} The default hash algorithm name. */
   get defaultHash() {
     return this.#defaultHash;
   }

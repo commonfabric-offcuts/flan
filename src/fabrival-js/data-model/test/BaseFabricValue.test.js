@@ -5,6 +5,7 @@ import {
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Expression } from '@this/expression';
+import { Fid1 } from '@this/hash-fid1';
 import { ValueParser } from '@this/parser';
 
 
@@ -12,6 +13,10 @@ const int    = (n) => new FabricInteger(BigInt(n));
 const str    = (s) => new FabricString(s);
 const parse  = (text) => ValueParser.parseOne(text);
 const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, (:0x01:), @sym, (: T: 1 :), (# h: AA #)]');
+
+beforeAll(() => {
+  BaseFabricValue.registerHashAlgorithm(Fid1);
+});
 
 describe('BaseFabricValue', () => {
   test('is abstract', () => {
@@ -190,7 +195,36 @@ describe('methods', () => {
   test('are listed with their arities', () => {
     expect(BaseFabricValue.METHOD_NAMES).toStrictEqual(['hashUsing']);
     expect(BaseFabricValue.METHOD_ARITIES.get('hashUsing')).toBe(1);
-    expect(BaseFabricValue.HASH_ALGORITHMS).toStrictEqual(['fid1']);
+    expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
+    expect(BaseFabricValue.DEFAULT_HASH_ALGORITHM).toBe('fid1');
+  });
+
+  test('hash algorithms register by class, once per name', () => {
+    class Other {
+      static NAME = 'fid1';
+      static hash(value) { return Fid1.hash(value); }
+    }
+    class Twice {
+      static NAME = 'test-twice';
+      static hash(value) {
+        return new FabricHash('test-twice', Fid1.hash(Fid1.hash(value)).bytes);
+      }
+    }
+
+    expect(() => BaseFabricValue.registerHashAlgorithm(Fid1)).not.toThrow();
+    expect(() => BaseFabricValue.registerHashAlgorithm(Other))
+      .toThrow('Hash algorithm `fid1` is already registered to a different class.');
+    expect(() => BaseFabricValue.registerHashAlgorithm({ hash: Fid1.hash }))
+      .toThrow('`hasher` must have a `NAME` of type `string`.');
+    expect(() => BaseFabricValue.registerHashAlgorithm({ NAME: 'x' }))
+      .toThrow('`hasher` must have a `hash` of type `function`.');
+
+    BaseFabricValue.registerHashAlgorithm(Twice);
+
+    const one = new FabricInteger(1n);
+
+    expect(BaseFabricValue.HASH_ALGORITHMS).toContain('test-twice');
+    expect(one.hashUsing('test-twice').equals(Twice.hash(one))).toBe(true);
   });
 
   test('`.hash` is an accessor name, applied by the evaluator with its default', () => {
@@ -199,9 +233,9 @@ describe('methods', () => {
     expect(BaseFabricValue.ACCESSOR_NAMES).toContain('hash');
     expect('_model_hash' in value).toBe(false);
     expect(Expression.parse('value.hash').evaluate(value, { defaultHashAlgorithm: 'fid1' })
-      .equals(value.hashUsing('fid1'))).toBe(true);
-    expect(() => Expression.parse('value.hash').evaluate(value))
-      .toThrow('In step `.hash`: No default hash algorithm is set.');
+      .equals(Fid1.hash(value))).toBe(true);
+    expect(Expression.parse('value.hash').evaluate(value)
+      .equals(Fid1.hash(value))).toBe(true);
   });
 
   test('`_model_hashUsing()` checks its argument, then hashes', () => {

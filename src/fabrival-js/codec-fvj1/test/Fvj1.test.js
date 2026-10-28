@@ -1,6 +1,6 @@
+import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import { FabricInstance, FabricInteger, FabricString } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
-import { Fvj1Parser, Fvj1Stringifier } from '@this/fvj1';
 import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 

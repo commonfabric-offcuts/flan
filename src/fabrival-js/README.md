@@ -43,10 +43,9 @@ order, each depending only on those before it:
   `typeName`, `equals()`, and each class's plain-named getters returning
   natural JS values. The twenty datatypes are its concrete subclasses,
   `FabricArray` through `FabricUndefined`; the four temporal types share the
-  private `BaseTemporal`. `Hole` is the (non-value) array-hole sentinel.
-  `Fid1` is the `fid1` hash algorithm (the byte stream the manual's hashing
-  page specifies, digested with `Sha256`), which registers itself with the
-  base so that every value's `hashUsing()` can reach it.
+  private `BaseTemporal`. `Hole` is the (non-value) array-hole sentinel. The
+  base also holds the registry of hash algorithms that `hashUsing()` looks
+  up by name; `registerHashAlgorithm()` fills it.
 * `parser/` (`@this/parser`): `ValueParser` and `BaseParser` (recursive descent
   over tokens; the expression parser extends it). Private to the package: the
   tokenizers over the stream (`ValueTokenizer` for ordinary syntax,
@@ -54,13 +53,19 @@ order, each depending only on those before it:
   `StringTokenizer` for the contents of a string literal,
   `WhitespaceTokenizer` for whitespace and comments).
 * `output/` (`@this/output`): `Stringifier`, which produces the output forms.
-* `fvj1/` (`@this/fvj1`): the FVJ1 encoding, `Fvj1Parser` and
+* `codec-fvj1/` (`@this/codec-fvj1`): the FVJ1 encoding, `Fvj1Parser` and
   `Fvj1Stringifier`, over a private JSON reader (`JsonReader`,
   `JsonTokenizer`, `JsonStringTokenizer`) and decoder (`Fvj1Decoder`).
 * `expression/` (`@this/expression`): `Expression`, accessor expression parsing
   and evaluation.
+* `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
+  byte stream the manual's hashing page specifies, digested with `Sha256`),
+  over a private `ByteSink`. Nothing registers it on import; `Fabrival.init()`
+  does.
 * `fabrival/` (`@this/fabrival`): the library's public API; re-exports every
-  package above. This is what a library distribution ships.
+  package above, plus `Fabrival`, whose `init()` a program calls once before
+  hashing: it registers the hash algorithms, `Fid1` by default or the list
+  it is given. This is what a library distribution ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
   Node-specific things (`process`, stdin, the filesystem).
 

@@ -1,10 +1,16 @@
+import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
+import { Fid1 } from '@this/hash-fid1';
 import { ValueParser } from '@this/parser';
 
 
 const evaluate = (expr, text) =>
   Expression.parse(expr).evaluate(ValueParser.parseOne(text));
+
+beforeAll(() => {
+  BaseFabricValue.registerHashAlgorithm(Fid1);
+});
 
 describe('parse()', () => {
   test('accepts whitespace between tokens', () => {
@@ -115,7 +121,7 @@ describe('method steps', () => {
 
     expect(hash.typeName).toBe('hash');
     expect(hash.tag).toBe('fid1');
-    expect(hash.equals(ValueParser.parseOne('[1]').hashUsing('fid1'))).toBe(true);
+    expect(hash.equals(Fid1.hash(ValueParser.parseOne('[1]')))).toBe(true);
     expect(evaluate('value.hashUsing("fid1").tag', '[1]').value).toBe('fid1');
     expect(() => evaluate('value.hashUsing("sha256")', '1'))
       .toThrow('In step `.hashUsing("sha256")`: Unknown hash algorithm: `sha256`.');
@@ -159,16 +165,19 @@ describe('`.hash`', () => {
       .equals(ValueParser.parseOne('1').hashUsing('fid1').hashUsing('fid1'))).toBe(true);
   });
 
-  test('is a runtime error with no default', () => {
+  test('uses the language default when the caller names none', () => {
     const noDefaults = [undefined, null, {}, { defaultHashAlgorithm: null }];
+    const value      = ValueParser.parseOne('[1]');
+    const want       = value.hashUsing(BaseFabricValue.DEFAULT_HASH_ALGORITHM);
+
+    expect(BaseFabricValue.DEFAULT_HASH_ALGORITHM).toBe('fid1');
 
     for (const options of noDefaults) {
-      expect(() => Expression.parse('value.hash')
-        .evaluate(ValueParser.parseOne('1'), options))
-        .toThrow('In step `.hash`: No default hash algorithm is set.');
+      expect(Expression.parse('value.hash').evaluate(value, options)
+        .equals(want)).toBe(true);
     }
-    expect(() => withDefault('value[0].hash', '[1]', null))
-      .toThrow(FabrivalRuntimeError);
+    expect(withDefault('value[0].hash', '[1]', null)
+      .equals(ValueParser.parseOne('1').hashUsing('fid1'))).toBe(true);
     expect(() => withDefault('value.hash()', '[1]', 'fid1'))
       .toThrow('In step `.hash()`: Unknown method `.hash()`.');
   });

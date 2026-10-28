@@ -2,9 +2,10 @@
 // what `run-cli.js` checks through the CLI (see its header comment), minus
 // the CLI itself.
 
+import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
-import { Fvj1Parser, Fvj1Stringifier } from '@this/fvj1';
+import { Fabrival } from '@this/fabrival';
 import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
@@ -59,6 +60,10 @@ function errorMessageOf(fn) {
   }
 }
 
+beforeAll(() => {
+  Fabrival.init();
+});
+
 describe('conformance suite', () => {
   test('has files of every kind', () => {
     const kinds = new Set(files.map((f) => f.kind));
@@ -95,9 +100,7 @@ describe('conformance suite', () => {
               line_unused, expr, expected, expectedFvj1, expectedError) => {
             const value      = parseIn(file.readFormat, file.value.text);
             const expression = Expression.parse(expr);
-            const evaluate   = () => expression.evaluate(value, {
-              defaultHashAlgorithm: file.defaultHash
-            });
+            const evaluate   = () => expression.evaluate(value);
 
             if (expectedFvj1 !== null) {
               expect(Fvj1Stringifier.stringify(evaluate())).toBe(expectedFvj1);

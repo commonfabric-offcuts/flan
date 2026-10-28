@@ -48,17 +48,6 @@ export class FabrivalInternalError extends FabrivalError {
   }
 
   /**
-   * A hash algorithm listed in `HASH_ALGORITHMS` for which no implementation
-   * has registered.
-   *
-   * @param {string} name The algorithm name.
-   * @returns {FabrivalInternalError} The error.
-   */
-  static hashAlgorithmNotRegistered(name) {
-    return new FabrivalInternalError(`No implementation registered for hash algorithm \`${name}\`.`);
-  }
-
-  /**
    * A value class registering without a `TYPE_NAME`.
    *
    * @param {string} className The class.
@@ -66,17 +55,6 @@ export class FabrivalInternalError extends FabrivalError {
    */
   static missingTypeName(className) {
     return new FabrivalInternalError(`Missing \`TYPE_NAME\` on class \`${className}\`.`);
-  }
-
-  /**
-   * A hash implementation registering under a name which is not one of the
-   * language's algorithms, or which is already taken.
-   *
-   * @param {string} name The algorithm name.
-   * @returns {FabrivalInternalError} The error.
-   */
-  static unexpectedHashAlgorithm(name) {
-    return new FabrivalInternalError(`Unexpected hash algorithm registration: \`${name}\`.`);
   }
 
   /**

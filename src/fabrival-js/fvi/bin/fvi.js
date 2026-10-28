@@ -12,8 +12,8 @@ import { readFileSync, writeSync } from 'node:fs';
 import { argv, exit } from 'node:process';
 
 import {
-  BaseFabricValue, Expression, FabrivalError, FabrivalSyntaxError, Fvj1Parser,
-  Fvj1Stringifier, Stringifier, Utf8, ValueParser
+  BaseFabricValue, Expression, Fabrival, FabrivalError, FabrivalSyntaxError,
+  Fvj1Parser, Fvj1Stringifier, Stringifier, Utf8, ValueParser
 } from '@this/fabrival';
 
 import { Options } from '#p/Options';
@@ -45,7 +45,7 @@ Options:
   --value=<value>           Take a value from the command line instead of
                             reading any input. Repeatable.
   --default-hash=<name>     Hash algorithm that \`.hash\` uses. Only \`fid1\`
-                            is defined. Without this, \`.hash\` is an error.
+                            is defined, and it is the default.
   --                        End of options.
   --help                    Print this summary and exit.
   --version                 Print the version and exit.
@@ -105,7 +105,7 @@ function parseArgs(args) {
   const readFrom    = [];
   let   values      = null;
   let   expression  = null;
-  let   defaultHash = null;
+  let   defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
 
   let doneWithOptions = false;
 
@@ -267,6 +267,8 @@ function formatError(error, source) {
  * Main entry point.
  */
 function main() {
+  Fabrival.init();
+
   const args = argv.slice(2);
 
   // `--help` and `--version` take precedence over everything else, including

@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 (= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
 
 value.type == "regExp"

@@ -47,12 +47,6 @@ An "access" file consists of, in order:
 
 * Optionally, a line `<-- <format>` naming the format the value is written
   in (as in a conversion case).
-* Optionally, a line `<-- default-hash: <name>` naming the default hash
-  algorithm in force for the file's access expressions (the one `.hash`
-  uses; see the manual's [hashing](../docs/manual/language/hashing.md) page).
-  Without it, there is no default, and `.hash` is an error. The two `<--`
-  lines may come in either order. Like the `<-- <format>` line, this line is
-  provisional.
 * The text of a single value (no specific spacing requirement).
 * A blank line.
 * One or more access expressions, each starting at the start of a line.
@@ -70,7 +64,7 @@ Access expressions are of one of these forms:
   ways the `labs` fixture allows a fragment to be checked (see
   `value-probes.md` beside that fixture: encode the node and compare texts),
   and it rests on the FVJ1 writer being validated apart from these cases,
-  which the FVJ1 unit tests under `src/fabrival-js/fvj1/test/` do by pinning
+  which the FVJ1 unit tests under `src/fabrival-js/codec-fvj1/test/` do by pinning
   the canonical text of every type. Like the `<-- <format>` line, this form
   is provisional.
 * `error value<path>`, where `value` and `<path>` are as above, and evaluation
@@ -97,12 +91,12 @@ by `src/tester/conformance/import-hash-fixture.js`; regenerate rather than
 edit, as for `fvj1/labsFixture/`. The fixture states, per entry, an FVJ1 text
 and its `fid1` hash (the byte stream, the digest, and the string form); the
 converter writes one access file per entry, `hashFixture-<N>.txt`, numbered
-in the fixture's order among the entries written, with the text as the value,
-`fid1` as the default hash algorithm, and two access lines expecting the
-entry's hash: `value.hashUsing("fid1") == (# fid1: ... #)` and `value.hash ==
-(# fid1: ... #)`. The byte streams themselves are checked by the reference
-implementation's unit tests (`src/fabrival-js/fabrival/test/`), which read
-the same fixture copy.
+in the fixture's order among the entries written, with the text as the value
+and two access lines expecting the entry's hash: `value.hashUsing("fid1") ==
+(# fid1: ... #)` and `value.hash == (# fid1: ... #)` (`fid1` being the
+language's default algorithm). The byte streams themselves are checked by the
+reference implementation's unit tests (`src/fabrival-js/fabrival/test/`),
+which read the same fixture copy.
 
 Skipped, and listed by the converter: entries with `patches` (a symbol with
 no registry key, which this language does not have), an entry that relies on
@@ -177,7 +171,9 @@ case is about exactly one value, whereas `fvi` reads a series by default), and
 spells out in its header comment exactly which invocations it makes and
 compares. An expected error is checked as a line of `fvi`'s stderr:
 `fvi: stdin:<line>:<column>: <message>` for a reject case and
-`fvi: stdin: <message>` for an `error` access.
+`fvi: stdin: <message>` for an `error` access. The runner requires exit status
+1 (a value error, per the manual's `fvi.md`) for every expected error, so a
+usage error cannot pass as a conformance failure.
 
 ## Conversion Cases
 

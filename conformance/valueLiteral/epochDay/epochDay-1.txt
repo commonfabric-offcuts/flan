@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 (= epochDay: 1_000 =)
 
 value.type == "epochDay"

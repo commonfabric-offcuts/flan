@@ -1,5 +1,4 @@
 <-- fvj1
-<-- default-hash: fid1
 fvj1:{"a":1,"b":2}
 
 value.hashUsing("fid1") == (# fid1: mrsKFz7OV2jKsYemZpanpR4fGkkAZuKUyYBY_LMb48s #)

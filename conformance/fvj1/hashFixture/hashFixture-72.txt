@@ -1,5 +1,4 @@
 <-- fvj1
-<-- default-hash: fid1
 fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
 
 value.hashUsing("fid1") == (# fid1: r4lEa6UTV8R-eesUYZbqMromgxR_Z4Oo2wcHjCFTpjo #)

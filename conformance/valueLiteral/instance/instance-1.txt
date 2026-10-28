@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 (:
   Biscuit@1: {
     flavor: "butter",

@@ -40,7 +40,7 @@ fvi --version
 | `--value=<value>`           | Take a value from the command line instead of |
 |                             | reading any input. May be repeated.           |
 | `--default-hash=<name>`     | The hash algorithm `.hash` uses. Only `fid1`  |
-|                             | is defined. Without this, `.hash` is an error.|
+|                             | is defined, and it is the default.            |
 | `--`                        | End of options; what follows is the           |
 |                             | expression even if it starts with `-`.        |
 | `--help`                    | Print a usage summary and exit.               |
@@ -227,21 +227,21 @@ stops there.
 
 ### Hashing
 
-`--default-hash=<name>` names the hash algorithm that the `.hash` accessor
-uses; see the [hashing](./language/hashing.md) page. The only name accepted
-is `fid1`, and any other is a usage error. Without the option, an expression
-that reaches a `.hash` step fails with `No default hash algorithm is set.`;
-`.hashUsing("fid1")` names its algorithm and needs no option.
+The `.hash` accessor uses the default hash algorithm, `fid1` unless
+`--default-hash=<name>` names another; see the
+[hashing](./language/hashing.md) page. The option exists so that a future
+algorithm can be chosen. Today the only name accepted is `fid1`, and any
+other is a usage error. `.hashUsing("fid1")` names its algorithm outright.
 
 ```
+$ fvi 'value.hash' <<<'"hello"'
+(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
+
 $ fvi --default-hash=fid1 'value.hash' <<<'"hello"'
 (# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
 
 $ fvi 'value.hashUsing("fid1")' <<<'"hello"'
 (# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
-
-$ fvi 'value.hash' <<<'"hello"'
-fvi: stdin: In step `.hash`: No default hash algorithm is set.
 ```
 
 ```
@@ -349,26 +349,41 @@ fvi <version>
 
 ## Errors and exit status
 
-`fvi` exits with a zero status when every value was read and every result
-written. It exits with a nonzero status, after reporting the error on stderr,
-when:
+`fvi` reports every error on stderr, and its exit status says what kind it
+was:
 
-* An option is unrecognized, malformed, or combined with an incompatible
-  option (such as `--read` with `--value`, or a repeated `--read-from` with
-  `--read=one-value`), or `--default-hash` names an unknown algorithm.
-* A `--read-from` file cannot be opened or read.
-* More than one non-option argument is given.
-* The expression cannot be parsed.
+| Status | Meaning                                                           |
+|--------|-------------------------------------------------------------------|
+| `0`    | Success: every value was read and every result written.           |
+| `1`    | A value error: something about the input, or about evaluating the |
+|        | expression against a value.                                       |
+| `2`    | A usage error: something about the command line.                  |
+
+A value error (status `1`) is any of:
+
+* A `--read-from` file cannot be opened or read, or an input is not valid
+  UTF-8.
 * A value cannot be parsed. In the default series mode, this includes anything
   left over on stdin that is not a value.
 * `--read=one-value` was given and the input held zero values or more than
   one.
 * The expression cannot be evaluated against a value.
 
-In every case, any output already produced for earlier values stays produced;
-`fvi` does not buffer results in order to withhold them on a later error.
+A usage error (status `2`) is any of:
 
-A language-level error (a value or expression that does not parse, or an
+* An option is unrecognized, malformed, or combined with an incompatible
+  option (such as `--read` with `--value`, or a repeated `--read-from` with
+  `--read=one-value`), or `--default-hash` names an unknown algorithm.
+* More than one non-option argument is given.
+* The expression cannot be parsed. The expression is part of the command
+  line, so a malformed one is a usage error even though the message is a
+  language-level syntax error.
+
+In every case, any output already produced for earlier values stays produced;
+`fvi` does not buffer results in order to withhold them on a later error. A
+usage error is reported before any input is read, so it produces no output.
+
+A language-level error in the input (a value that does not parse, or an
 expression that cannot be evaluated) is reported as one line on stderr:
 
 ```
@@ -379,7 +394,10 @@ fvi: <source>: In step `<step>`: <message>   (a runtime error)
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
 `--value #<N>` for the N-th `--value` option. The rest is the error's message,
 which the language manual's [errors page](./language/errors.md) specifies
-exactly, so every implementation of `fvi` reports the same text.
+exactly, so every implementation of `fvi` reports the same text. An expression
+that does not parse is reported as a usage error, `fvi: Invalid expression:
+<line>:<column>: <message>`, with the same `<message>` the errors page
+specifies.
 
 ## Typical shell usage
 

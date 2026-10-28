@@ -9,9 +9,7 @@
 // and feeds the value on stdin. Every case is about exactly one value, and
 // `fvi` reads a series of values by default, hence `--read=one-value`;
 // without it, a reject case such as `1 2` would be two fine values.
-// A case that begins with a `<-- fvj1` line is fed with `--read-format=fvj1`;
-// an access file with a `<-- default-hash: <name>` line has each of its
-// accesses evaluated with `--default-hash=<name>`.
+// A case that begins with a `<-- fvj1` line is fed with `--read-format=fvj1`.
 // `--only` restricts the run to files whose path contains the given text.
 // `--jobs` sets how many `fvi` processes run at once (default 8).
 //
@@ -26,14 +24,14 @@
 //   expression against the compact output of `<result>`; when `<result>`
 //   begins with `fvj1:`, it instead compares the `--write-format=fvj1`
 //   output of evaluating the expression against `<result>` exactly. `error ...`
-//   requires a nonzero exit. When the line states an expected message
+//   requires exit status 1. When the line states an expected message
 //   (`error value<path> --> <message>`), stderr must also contain the line
 //   `fvi: stdin: <message>`.
-// * Reject case: parsing must exit nonzero. The case text is fed exactly, with
-//   no trailing newline, so that the position of an error at the end of the
-//   input is well defined. When the case states an expected message (a final
-//   `--> error: <line>:<column>: <message>` line), stderr must also contain
-//   the line `fvi: stdin:<line>:<column>: <message>`.
+// * Reject case: parsing must exit with status 1. The case text is fed
+//   exactly, with no trailing newline, so that the position of an error at
+//   the end of the input is well defined. When the case states an expected
+//   message (a final `--> error: <line>:<column>: <message>` line), stderr
+//   must also contain the line `fvi: stdin:<line>:<column>: <message>`.
 //
 // Those two stderr shapes are how `fvi` reports a language-level error read
 // from stdin: `fvi: <source>:<message>` for a syntax error (whose message
@@ -42,8 +40,11 @@
 // * Conversion case: `--write-format=<format>` of the value must yield the
 //   expected text exactly.
 //
-// Mind that a broken `fvi` which fails on everything passes all the `error`
-// and reject cases; the round-trip and `==` cases are the positive controls.
+// An expected error must exit with status 1 exactly, the value-error status
+// `docs/manual/fvi.md` specifies, so that a usage error (status 2) cannot
+// pass as a conformance failure. Mind that a broken `fvi` which fails on
+// everything with status 1 still passes all the `error` and reject cases;
+// the round-trip and `==` cases are the positive controls.
 //
 // Exits 0 if every case passes, 1 if any fails, 2 on usage problems.
 
@@ -110,8 +111,8 @@ async function check(ctx, extraArgs, input, want) {
     } else if ((want.stdout !== undefined) && (result.stdout !== want.stdout)) {
       return { ...failure, problem: 'Output differs.', expected: want.stdout };
     }
-  } else if (result.code === 0) {
-    return { ...failure, problem: 'Expected failure (nonzero exit).' };
+  } else if (result.code !== 1) {
+    return { ...failure, problem: 'Expected a value error (exit 1).' };
   } else if ((want.stderrLine !== undefined) && !result.stderr.split('\n').includes(want.stderrLine)) {
     return { ...failure, problem: 'Error message differs (expected it as a line of stderr).', expected: want.stderrLine };
   }
@@ -176,9 +177,6 @@ function casesForFile(command, file) {
     case 'access': {
       const { value, accesses } = file;
       const reading = readArgs(file.readFormat);
-      const hashing = (file.defaultHash === null)
-        ? []
-        : [`--default-hash=${file.defaultHash}`];
 
       result.push({
         id:  label(value.line, 'value parses'),
@@ -191,14 +189,14 @@ function casesForFile(command, file) {
         if (expectedFvj1 !== null) {
           result.push({
             id:  label(line, `${expr} == ${expectedFvj1}`),
-            run: () => check(ctx('evaluate'), [...reading, ...hashing, expr, '--write-format=fvj1'], value.text,
+            run: () => check(ctx('evaluate'), [...reading, expr, '--write-format=fvj1'], value.text,
               { ok: true, stdout: expectedFvj1 })
           });
         } else if (expected === null) {
           const stderrLine = (expectedError === null) ? undefined : `fvi: stdin: ${expectedError}`;
           result.push({
             id:  label(line, `error ${expr}`),
-            run: () => check(ctx('evaluate'), [...reading, ...hashing, expr], value.text, { ok: false, stderrLine })
+            run: () => check(ctx('evaluate'), [...reading, expr], value.text, { ok: false, stderrLine })
           });
         } else {
           result.push({
@@ -212,7 +210,7 @@ function casesForFile(command, file) {
                   input: expected, result: want, problem: 'Expected success (exit 0).' };
               }
 
-              return check(ctx('evaluate'), [...reading, ...hashing, expr, '--write-format=compact'], value.text,
+              return check(ctx('evaluate'), [...reading, expr, '--write-format=compact'], value.text,
                 { ok: true, stdout: want.stdout });
             }
           });

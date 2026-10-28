@@ -18,7 +18,7 @@ describe('Options', () => {
     expect(options.readFormat).toBe('value-literal');
     expect(options.readFrom).toStrictEqual(['a.txt']);
     expect(options.values).toBeNull();
-    expect(options.defaultHash).toBeNull();
+    expect(options.defaultHash).toBe('fid1');
     expect(new Options({
       readFormat:  'value-literal',
       writeFormat: 'compact',

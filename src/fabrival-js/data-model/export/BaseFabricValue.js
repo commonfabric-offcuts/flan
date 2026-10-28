@@ -98,9 +98,9 @@ export class BaseFabricValue {
    * Applies the `.hashUsing()` method: the argument must be a string value
    * naming one of the hash algorithms the language defines, and the result
    * is this value's hash under that algorithm, a `hash` value tagged with the
-   * algorithm's name. The algorithms are implemented by the classes that
-   * register through `registerHashAlgorithm()` (the `fid1` one is
-   * `Fid1`), so that this class need not import them.
+   * algorithm's name. The algorithms are the classes registered through
+   * `registerHashAlgorithm()`, which `Fabrival.init()` does for the
+   * language's `fid1` (`Fid1`), so that this class need not import them.
    *
    * @param {BaseFabricValue} algorithm The algorithm name, a string value.
    * @returns {BaseFabricValue} The hash.
@@ -122,22 +122,21 @@ export class BaseFabricValue {
    * Hashes this value with the named algorithm. This is the implementation
    * API behind `.hashUsing()` and `.hash`.
    *
-   * @param {string} name The algorithm name, one of
+   * @param {string} name The algorithm name, one of the registered ones,
    *   {@link BaseFabricValue.HASH_ALGORITHMS}.
    * @returns {BaseFabricValue} The hash, a `hash` value tagged `name`.
-   * @throws {FabrivalRuntimeError} Thrown if `name` names no algorithm.
+   * @throws {FabrivalRuntimeError} Thrown if `name` names no registered
+   *   algorithm.
    */
   hashUsing(name) {
     if (typeof name !== 'string') {
       throw FabrivalArgumentError.mustBe('name', 'string');
-    } else if (!BaseFabricValue.HASH_ALGORITHMS.includes(name)) {
-      throw FabrivalRuntimeError.unknownHashAlgorithm(name);
     }
 
     const hasher = BaseFabricValue.#hashers.get(name);
 
     if (hasher === undefined) {
-      throw FabrivalInternalError.hashAlgorithmNotRegistered(name);
+      throw FabrivalRuntimeError.unknownHashAlgorithm(name);
     }
 
     return hasher.hash(this);
@@ -185,10 +184,20 @@ export class BaseFabricValue {
   ]);
 
   /**
-   * @type {ReadonlyArray<string>} The names of the hash algorithms the
-   * language defines.
+   * @returns {Array<string>} The names of the registered hash algorithms, in
+   *   registration order. Empty until `registerHashAlgorithm()` is called,
+   *   which `Fabrival.init()` does for the language's `fid1`.
    */
-  static HASH_ALGORITHMS = Object.freeze(['fid1']);
+  static get HASH_ALGORITHMS() {
+    return [...BaseFabricValue.#hashers.keys()];
+  }
+
+  /**
+   * @type {string} The default hash algorithm: the one `.hash` uses unless
+   * whatever evaluates an expression names another. Its implementation,
+   * `Fid1`, is registered by `Fabrival.init()`.
+   */
+  static DEFAULT_HASH_ALGORITHM = 'fid1';
 
   /**
    * @type {ReadonlyMap<string, number>} The arity (argument count) of each
@@ -261,24 +270,35 @@ export class BaseFabricValue {
   }
 
   /**
-   * Registers a class as the implementation of the hash algorithm named by
-   * its static `NAME`, which must be one of
-   * {@link BaseFabricValue.HASH_ALGORITHMS}; the class must have a static
-   * `hash(value)` which returns the `hash` value. Each implementation class
-   * (`Fid1`) calls this from its static block; it is not for library users.
+   * Registers a class as the implementation of a hash algorithm. The class's
+   * static `NAME` is the algorithm's name, which is also the tag of the
+   * hashes it makes, and its static `hash(value)` returns the `hash` value.
+   * Registering a class again under its own name is a no-op; registering a
+   * different class under a taken name is an error. `Fabrival.init()` calls
+   * this for the language's algorithms and for any a program adds.
    *
    * @param {{ NAME: string, hash: (value: BaseFabricValue) => BaseFabricValue
    *   }} hasher The implementation class.
+   * @throws {FabrivalArgumentError} Thrown if `hasher` lacks a non-empty
+   *   string `NAME` or a `hash` function, or if its name is already
+   *   registered to a different class.
    */
   static registerHashAlgorithm(hasher) {
-    const name = hasher.NAME;
+    const name = hasher?.NAME;
 
-    if (!BaseFabricValue.HASH_ALGORITHMS.includes(name)
-        || BaseFabricValue.#hashers.has(name)) {
-      throw FabrivalInternalError.unexpectedHashAlgorithm(name);
+    if ((typeof name !== 'string') || (name === '')) {
+      throw FabrivalArgumentError.mustHaveProperty('hasher', 'NAME', 'string');
+    } else if (typeof hasher.hash !== 'function') {
+      throw FabrivalArgumentError.mustHaveProperty('hasher', 'hash', 'function');
     }
 
-    BaseFabricValue.#hashers.set(name, hasher);
+    const registered = BaseFabricValue.#hashers.get(name);
+
+    if (registered === undefined) {
+      BaseFabricValue.#hashers.set(name, hasher);
+    } else if (registered !== hasher) {
+      throw FabrivalArgumentError.hashAlgorithmTaken(name);
+    }
   }
 
   /**

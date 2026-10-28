@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 (: Bytes@1: "AQ" :)
 
 value.type == "instance"

@@ -10,7 +10,7 @@ language defines one hash algorithm, `fid1`, and leaves room for others.
 $ fvi 'value.hashUsing("fid1")' <<<'{ a: 1, b: "two" }'
 (# fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho #)
 
-$ fvi --default-hash=fid1 'value.hash' <<<'{ a: 1, b: "two" }'
+$ fvi 'value.hash' <<<'{ a: 1, b: "two" }'
 (# fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho #)
 ```
 
@@ -23,13 +23,13 @@ Two accessors expose hashing, and every type supports both:
   is a string. The result is a `hash` whose tag is the algorithm name and
   whose payload is the digest. A name that is not an algorithm the language
   defines is an error (`` Unknown hash algorithm: `<name>`. ``).
-* `.hash` -- The same, with the **default hash algorithm**. The default is
-  not part of the language: whatever evaluates an expression supplies it
-  (`fvi` takes it from its [`--default-hash`](../fvi.md#hashing) option, and
-  the library from its caller), and when none has been supplied a `.hash`
-  step is an error (`No default hash algorithm is set.`). So a value written
-  down with `.hash` means the same thing wherever it is read, as long as the
-  same default is in force.
+* `.hash` -- The same, with the **default hash algorithm**, which is `fid1`
+  unless whatever evaluates the expression names another (`fvi` takes one
+  from its [`--default-hash`](../fvi.md#hashing) option, and the library from
+  its caller). The option exists so that a future algorithm can be chosen;
+  today only `fid1` is accepted. So a value written down with `.hash` means
+  the same thing wherever it is read, as long as the same default is in
+  force.
 
 Both yield an ordinary `hash` value, so `.hash.tag` is the algorithm name,
 `.hash.bytes` the digest, and a hash can itself be hashed.
@@ -153,8 +153,6 @@ format's section 7 examples.
 
 * `` Unknown hash algorithm: `<name>`. `` -- `.hashUsing()` was given a
   string naming no algorithm.
-* `No default hash algorithm is set.` -- `.hash` was evaluated with no
-  default supplied.
 * The [general method errors](./errors.md#runtime-error-catalog) apply to
   `.hashUsing()`: the wrong argument count or an argument that is not a
   string.

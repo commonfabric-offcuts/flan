@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 (= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 0102 :), privateKey: (: 0x 03 :) } =)
 
 value.type == "keyPair"

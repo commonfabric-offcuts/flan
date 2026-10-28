@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 (= unavailable: { reason: "pending" } =)
 
 value.type == "unavailable"

@@ -1,10 +1,11 @@
+import {
+  BaseFabricValue, FabricBytes, FabricHash, Hole
+} from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Sha256 } from '@this/sha256';
 import { TwosComplement, Utf8 } from '@this/util';
 
 import { ByteSink } from '#p/ByteSink';
-import { BaseFabricValue } from '#x/BaseFabricValue';
-import { Hole } from '#x/Hole';
 
 
 /**
@@ -54,14 +55,10 @@ export class Fid1 {
    * Hashes a value.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {BaseFabricValue} The hash, a `hash` value tagged `fid1`.
+   * @returns {FabricHash} The hash, tagged `fid1`.
    */
   static hash(value) {
-    const FabricBytes = BaseFabricValue.classForTypeName('bytes');
-    const FabricHash  = BaseFabricValue.classForTypeName('hash');
-    const digest      = Fid1.digestOf(value);
-
-    return new FabricHash(Fid1.NAME, new FabricBytes(digest));
+    return new FabricHash(Fid1.NAME, new FabricBytes(Fid1.digestOf(value)));
   }
 
   /**
@@ -326,7 +323,6 @@ export class Fid1 {
   }
 
   static {
-    BaseFabricValue.registerHashAlgorithm(this);
     Object.freeze(this);
   }
 }

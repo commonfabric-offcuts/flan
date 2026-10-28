@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 null
 
 value.type == "null"

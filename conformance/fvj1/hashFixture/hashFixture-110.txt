@@ -1,5 +1,4 @@
 <-- fvj1
-<-- default-hash: fid1
 fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
 
 value.hashUsing("fid1") == (# fid1: 2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU #)

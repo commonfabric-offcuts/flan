@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 (= durationNsec: 1_000 =)
 
 value.type == "durationNsec"

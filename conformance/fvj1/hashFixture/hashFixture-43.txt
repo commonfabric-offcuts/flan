@@ -1,5 +1,4 @@
 <-- fvj1
-<-- default-hash: fid1
 fvj1:{"/BigInt@1":"Kg"}
 
 value.hashUsing("fid1") == (# fid1: vqPvkS5_kwyk82qUQMFEBX4HgJHFrzhnt1cv48QPCj4 #)

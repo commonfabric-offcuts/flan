@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 [1, 2]
 
 value.hash == (# fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY #)

@@ -3,9 +3,10 @@ import {
   FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
   FabricHash, FabricInstance, FabricInteger, FabricKeyPair, FabricNull,
   FabricRecord, FabricRegExp, FabricString, FabricSymbol, FabricUnavailable,
-  FabricUndefined, Fid1, Hole
+  FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { Utf8 } from '@this/util';
 
@@ -19,11 +20,15 @@ const float  = (n) => new FabricFloat(n);
 const arr    = (...e) => new FabricArray(e);
 const rec    = (entries) => new FabricRecord(Object.entries(entries));
 
+beforeAll(() => {
+  BaseFabricValue.registerHashAlgorithm(Fid1);
+});
+
 describe('Fid1', () => {
-  test('is the registered `fid1` algorithm', () => {
+  test('registers as the `fid1` algorithm, repeatably', () => {
     expect(Fid1.NAME).toBe('fid1');
-    expect(BaseFabricValue.HASH_ALGORITHMS).toStrictEqual(['fid1']);
-    expect(() => BaseFabricValue.registerHashAlgorithm(Fid1)).toThrow();
+    expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
+    expect(() => BaseFabricValue.registerHashAlgorithm(Fid1)).not.toThrow();
   });
 
   // Section 7 of the hash byte format specification, with the section

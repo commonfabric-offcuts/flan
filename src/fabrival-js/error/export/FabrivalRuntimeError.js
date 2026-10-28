@@ -60,15 +60,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A `.hash` step evaluated with no default hash algorithm set.
-   *
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static noDefaultHashAlgorithm() {
-    return new FabrivalRuntimeError('No default hash algorithm is set.');
-  }
-
-  /**
    * A `.errorKind` access on an `unavailable` whose reason carries no kind.
    *
    * @param {string} reason The value's reason.

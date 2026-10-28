@@ -334,6 +334,30 @@ export class FabrivalArgumentError extends FabrivalError {
     }
   }
 
+  /**
+   * An argument lacking a required property, or having it with the wrong
+   * type.
+   *
+   * @param {string} argumentName The argument name.
+   * @param {string} propertyName The property name.
+   * @param {string} typeName The required type.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static mustHaveProperty(argumentName, propertyName, typeName) {
+    return new FabrivalArgumentError(`\`${argumentName}\` must have a \`${propertyName}\` of type \`${typeName}\`.`);
+  }
+
+  /**
+   * A hash algorithm registration under a name already registered to a
+   * different class.
+   *
+   * @param {string} name The algorithm name.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static hashAlgorithmTaken(name) {
+    return new FabrivalArgumentError(`Hash algorithm \`${name}\` is already registered to a different class.`);
+  }
+
   static {
     Object.freeze(this);
   }

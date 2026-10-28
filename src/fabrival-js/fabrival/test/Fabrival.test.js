@@ -1,0 +1,43 @@
+import { BaseFabricValue, FabricHash, FabricInteger } from '@this/data-model';
+import { FabrivalArgumentError } from '@this/error';
+import { Fabrival } from '@this/fabrival';
+import { Fid1 } from '@this/hash-fid1';
+
+
+describe('Fabrival.init()', () => {
+  test('registers `fid1` by default, and may be called again', () => {
+    Fabrival.init();
+    Fabrival.init();
+
+    const one = new FabricInteger(1n);
+
+    expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
+    expect(one.hashUsing('fid1').equals(Fid1.hash(one))).toBe(true);
+  });
+
+  test('registers the algorithms it is given', () => {
+    class Rehashed {
+      static NAME = 'test-rehashed';
+      static hash(value) {
+        return new FabricHash('test-rehashed', Fid1.hash(Fid1.hash(value)).bytes);
+      }
+    }
+
+    Fabrival.init({ hashAlgorithms: [Fid1, Rehashed] });
+
+    const one = new FabricInteger(1n);
+
+    expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
+    expect(BaseFabricValue.HASH_ALGORITHMS).toContain('test-rehashed');
+    expect(one.hashUsing('test-rehashed').equals(Rehashed.hash(one)))
+      .toBe(true);
+  });
+
+  test('rejects malformed options', () => {
+    expect(() => Fabrival.init(null)).toThrow(FabrivalArgumentError);
+    expect(() => Fabrival.init({ hashAlgorithms: Fid1 }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => Fabrival.init({ hashAlgorithms: [{}] }))
+      .toThrow(FabrivalArgumentError);
+  });
+});

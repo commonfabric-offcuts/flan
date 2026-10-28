@@ -7,9 +7,10 @@
 // entries skipped here are the ones `import-hash-fixture.js` skips, for the
 // same reasons (see its header).
 
-import { Fid1 } from '@this/data-model';
+import { Fvj1Parser } from '@this/codec-fvj1';
 import { FabrivalSyntaxError } from '@this/error';
-import { Fvj1Parser } from '@this/fvj1';
+import { Fabrival } from '@this/fabrival';
+import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 
@@ -58,6 +59,10 @@ function skipReasonOf(entry) {
 
   return null;
 }
+
+beforeAll(() => {
+  Fabrival.init();
+});
 
 describe('hash fixture', () => {
   const checked = fixture.cases.filter((c) => skipReasonOf(c) === null);

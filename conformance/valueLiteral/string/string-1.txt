@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 "florp"
 
 value.type == "string"

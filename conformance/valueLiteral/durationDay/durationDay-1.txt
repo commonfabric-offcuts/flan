@@ -1,4 +1,3 @@
-<-- default-hash: fid1
 (= durationDay: 1_000 =)
 
 value.type == "durationDay"

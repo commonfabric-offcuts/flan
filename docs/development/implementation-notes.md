@@ -32,16 +32,19 @@ name the first time it needs one. The `type` values are cached and shared.
 
 Every value hashes (`.hash`, `.hashUsing()`), but the base class cannot import
 the hasher any more than it can import `FabricString`: the hasher walks every
-concrete type. So the JS implementation uses the same registration pattern:
-`Fid1` registers itself with `BaseFabricValue` in its static block under its
-algorithm name, and `hashUsing()` looks the implementation up by name. The
-language's list of algorithm names (`HASH_ALGORITHMS`) is a constant on the
-base, so that the evaluator and the CLI can validate a name without needing
-the implementation. The default algorithm that `.hash` uses is not state of
-the value or the expression: `Expression#evaluate()` takes it as an option,
-and the CLI passes `--default-hash` through. The byte stream is produced
-whole and digested once, which is what the format calls for; `Fid1.streamOf()`
-exposes it so that tests can compare bytes, not just digests.
+concrete type. So `BaseFabricValue` keeps a registry of hash algorithm
+classes by name, and `hashUsing()` looks the implementation up there.
+Registration is explicit, not a side effect of loading a module:
+`Fabrival.init()`, in the umbrella package, registers the language's `Fid1`
+(from `@this/hash-fid1`), and is also where a program hooks up an algorithm
+of its own, by listing it in the `hashAlgorithms` option. `HASH_ALGORITHMS`
+on the base reports what is registered, which is what the evaluator and the
+CLI validate a name against. The default algorithm that `.hash` uses is not
+state of the value or the expression: `DEFAULT_HASH_ALGORITHM` on the base is
+`fid1`, `Expression#evaluate()` takes an override as an option, and the CLI
+passes `--default-hash` through. The byte stream is produced whole and
+digested once, which is what the format calls for; `Fid1.streamOf()` exposes
+it so that tests can compare bytes, not just digests.
 
 ## Error messages
 
@@ -59,7 +62,7 @@ that bundling cannot change it).
 Parsers are hand-written recursive descent over tokens, with no parser
 generator (so no codegen step in the build and no runtime dependency). The JS
 implementation (the `@this/lexer` package for the stream, tokens, and
-tokenizer base; `@this/parser` for the value syntax; `@this/fvj1` for the
+tokenizer base; `@this/parser` for the value syntax; `@this/codec-fvj1` for the
 FVJ1 encoding's JSON reader) sets the pattern:
 
 * A character stream (`CharStream`) with the contract of a source that

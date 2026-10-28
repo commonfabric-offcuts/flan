@@ -12,10 +12,11 @@
   },
 
   "dependencies": {
+    "@this/codec-fvj1": "*",
     "@this/data-model": "*",
     "@this/error": "*",
     "@this/expression": "*",
-    "@this/fvj1": "*",
+    "@this/hash-fid1": "*",
     "@this/output": "*",
     "@this/parser": "*",
     "@this/sha256": "*",
