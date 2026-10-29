@@ -74,6 +74,12 @@ export class Command {
   #status;
 
   /**
+   * @type {boolean} Whether the expected stdout was written out in the case
+   * (as opposed to taken from a file section by a `-- < <name>` terminator).
+   */
+  #stdoutIsLiteral;
+
+  /**
    * Constructs an instance.
    *
    * @param {number} line The line of the `$` line.
@@ -81,13 +87,16 @@ export class Command {
    * @param {Uint8Array} stdout The expected stdout.
    * @param {?Uint8Array} stderr The expected stderr, or `null`.
    * @param {number} status The expected exit status.
+   * @param {boolean} stdoutIsLiteral Whether the expected stdout was written
+   *   out in the case rather than taken from a file section.
    */
-  constructor(line, text, stdout, stderr, status) {
-    this.#line   = line;
-    this.#text   = text;
-    this.#stdout = stdout;
-    this.#stderr = stderr;
-    this.#status = status;
+  constructor(line, text, stdout, stderr, status, stdoutIsLiteral) {
+    this.#line            = line;
+    this.#text            = text;
+    this.#stdout          = stdout;
+    this.#stderr          = stderr;
+    this.#status          = status;
+    this.#stdoutIsLiteral = stdoutIsLiteral;
     Object.freeze(this);
   }
 
@@ -112,6 +121,16 @@ export class Command {
   /** @returns {Uint8Array} The expected stdout. */
   get stdout() {
     return this.#stdout;
+  }
+
+  /**
+   * @returns {boolean} Whether the expected stdout was written out in the
+   * case, as opposed to taken from a file section. A `| quote` command's
+   * written-out expectation is compared as a string value; one taken from a
+   * file section is compared bytewise like any other.
+   */
+  get stdoutIsLiteral() {
+    return this.#stdoutIsLiteral;
   }
 
   /** @returns {string} The command line, after `$ `. */
@@ -366,10 +385,11 @@ export class CaseFile {
 
       this.#at++;
 
-      const stdout = this.#expectationBytes(
-        this.#parseBlock(commandAt, 'expected output'));
-      let   stderr = null;
-      let   status = 0;
+      const stdoutBlock     = this.#parseBlock(commandAt, 'expected output');
+      const stdout          = this.#expectationBytes(stdoutBlock);
+      const stdoutIsLiteral = stdoutBlock.reference === null;
+      let   stderr          = null;
+      let   status          = 0;
 
       if ((this.#at < this.#lines.length)
           && CaseFile.#STDERR_REGEX.test(this.#lines[this.#at])) {
@@ -392,8 +412,8 @@ export class CaseFile {
         }
       }
 
-      this.#commands.push(
-        new Command(commandAt + 1, text, stdout, stderr, status));
+      this.#commands.push(new Command(
+        commandAt + 1, text, stdout, stderr, status, stdoutIsLiteral));
     }
 
     /**

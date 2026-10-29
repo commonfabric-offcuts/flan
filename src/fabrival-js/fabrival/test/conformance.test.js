@@ -15,11 +15,14 @@ import { ValueParser } from '@this/parser';
 import { Utf8 } from '@this/util';
 import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
 import { CommandLine } from 'fabrival-tester/conformance/CommandLine.js';
+import { QuotedOutput } from 'fabrival-tester/conformance/QuotedOutput.js';
 import { ValuesDecoder } from 'fabrival-tester/conformance/ValuesDecoder.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 
 const files = CaseFile.parseAll(
   CONFORMANCE_FILES, ValuesDecoder.forLibrary({ ValueParser, Utf8 }));
+
+const quotedOutput = QuotedOutput.forLibrary({ ValueParser, Utf8 });
 
 /** Collects what a run writes, as the CLI would send it on. */
 class Output {
@@ -157,7 +160,13 @@ describe('conformance suite', () => {
         test(`line ${command.line}: ${command.text}`, () => {
           const result = runCommand(file, recognized);
 
-          expect(result.stdout).toBe(text(command.stdout));
+          if (recognized.quoted && command.stdoutIsLiteral) {
+            // A `| quote` expectation is compared as a string value.
+            expect(quotedOutput.contentOf(Utf8.encode(result.stdout)))
+              .toBe(quotedOutput.contentOf(command.stdout));
+          } else {
+            expect(result.stdout).toBe(text(command.stdout));
+          }
           expect(result.stderr).toBe(text(command.stderr));
           expect(result.status).toBe(command.status);
         });

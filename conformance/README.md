@@ -81,6 +81,14 @@ line) expects no output at all. A terminator of `-- < <name>` instead
 expects exactly the content of the named file section, which must come
 earlier in the file; that is how a canonical round trip is stated.
 
+When the command line ends in `| quote`, the expected output and the
+command's stdout are each read as one string value in the value syntax and
+compared by content, so an expectation may be split across lines with the
+string syntax's `\`-continuation, and may spell an escape either way. (An
+expectation taken from a file section with `-- < <name>` is compared
+bytewise even then.) Stderr and the exit status are checked as for any other
+command.
+
 The expected output may be followed by
 
 ```
@@ -166,9 +174,10 @@ implements and a runner in another language must implement alike:
   terminal never leaks into the suite: a case that wants `TERM` or
   `COLORTERM` sets it on its own command line, as `TERM=xterm-256color fvi
   ...`.
-* Stdout and stderr are compared bytewise with the expectations, and the
-  status with the `exit` line (0 when there is none). A case is identified
-  in a report by its file and the line of its `$`.
+* Stdout and stderr are compared bytewise with the expectations (stdout as
+  a string value after `| quote`, as described above), and the status with
+  the `exit` line (0 when there is none). A case is identified in a report
+  by its file and the line of its `$`.
 
 ### The in-process run
 

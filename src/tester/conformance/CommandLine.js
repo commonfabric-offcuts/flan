@@ -75,6 +75,28 @@ export class CommandLine {
   static #ASSIGNMENT_REGEX = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
 
   /**
+   * @type {RegExp} Matches a command line ending in `| quote`, for a line
+   * outside the recognized shape.
+   */
+  static #ENDS_IN_QUOTE_REGEX = /\|\s*quote\s*$/;
+
+  /**
+   * Tells whether a command line pipes its output through `quote`, which
+   * decides how its expected output is compared: through the recognizer for
+   * a line of the recognized shape, and by the line's ending otherwise.
+   *
+   * @param {string} text The command line.
+   * @returns {boolean} `true` iff it ends in `| quote`.
+   */
+  static endsInQuote(text) {
+    const recognized = CommandLine.recognize(text);
+
+    return (recognized !== null)
+      ? recognized.quoted
+      : CommandLine.#ENDS_IN_QUOTE_REGEX.test(text);
+  }
+
+  /**
    * Recognizes a command line.
    *
    * @param {string} text The command line.

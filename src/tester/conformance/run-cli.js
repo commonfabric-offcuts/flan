@@ -14,11 +14,13 @@
  * runs as `bash -c` with `set -o pipefail`, in an environment of just `PATH`
  * (the wrappers' directory, then this process's `PATH`) and `HOME` (the
  * working directory); its stdout and stderr are compared bytewise with the
- * case's expectations and its status with the case's `exit`. `--only`
- * restricts the run to files whose path contains the given text; `--jobs`
- * sets how many commands run at once (default 8). `--library` names the
- * library's entry point, used only to decode `values` sections (default:
- * the built JS tree beside this tooling).
+ * case's expectations (stdout as a string value when the command line ends
+ * in `| quote` and the expectation is written out) and its status with the
+ * case's `exit`. `--only` restricts the run to files whose path contains the
+ * given text; `--jobs` sets how many commands run at once (default 8).
+ * `--library` names the library's entry point, used to decode `values`
+ * sections and to read `| quote` outputs (default: the built JS tree beside
+ * this tooling).
  *
  * Exits 0 if every case passes, 1 if any fails, 2 on usage problems.
  */
@@ -32,7 +34,9 @@ import { argv, env, exit, hrtime } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { CaseFile } from './CaseFile.js';
+import { CommandLine } from './CommandLine.js';
 import { loadFiles } from './FileLoader.js';
+import { QuotedOutput } from './QuotedOutput.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
 
 /** @type {string} The directory this script is in. */
@@ -142,21 +146,53 @@ function show(bytes) {
 }
 
 /**
+ * Tells whether a command's stdout is compared as a string value: it pipes
+ * through `quote` and its expectation is written out in the case.
+ *
+ * @param {object} command The `Command`.
+ * @returns {boolean} `true` iff so.
+ */
+function comparesAsString(command) {
+  return command.stdoutIsLiteral && CommandLine.endsInQuote(command.text);
+}
+
+/**
+ * Checks a command's stdout against its expectation, as bytes or as a
+ * string value.
+ *
+ * @param {object} command The `Command`.
+ * @param {Buffer} stdout The actual stdout.
+ * @param {{ compare: Function }} quoted The comparer for `| quote` outputs.
+ * @returns {?string} A problem description, or `null` if it matches.
+ */
+function stdoutProblemOf(command, stdout, quoted) {
+  if (!comparesAsString(command)) {
+    return bytesEqual(stdout, command.stdout) ? null : 'stdout differs';
+  }
+
+  return quoted.compare(command.stdout, stdout).problem;
+}
+
+/**
  * Checks one command's outcome against its expectations.
  *
  * @param {object} command The `Command`.
  * @param {{ status: ?number, stdout: Buffer, stderr: Buffer }} result The
  *   outcome.
+ * @param {{ compare: Function }} quoted The comparer for `| quote` outputs.
  * @returns {?string} A problem description, or `null` if it passed.
  */
-function problemOf(command, result) {
+function problemOf(command, result, quoted) {
   const problems = [];
 
   if (result.status !== command.status) {
     problems.push(`exit status ${result.status}; expected ${command.status}`);
   }
-  if (!bytesEqual(result.stdout, command.stdout)) {
-    problems.push('stdout differs');
+
+  const stdoutProblem = stdoutProblemOf(command, result.stdout, quoted);
+
+  if (stdoutProblem !== null) {
+    problems.push(stdoutProblem);
   }
   if (!bytesEqual(result.stderr, command.stderr)) {
     problems.push('stderr differs');
@@ -173,8 +209,9 @@ function problemOf(command, result) {
  * @param {string} problem The problem.
  * @param {{ status: ?number, stdout: Buffer, stderr: Buffer }} result The
  *   outcome.
+ * @param {{ compare: Function }} quoted The comparer for `| quote` outputs.
  */
-function report(path, command, problem, result) {
+function report(path, command, problem, result, quoted) {
   const lines = [
     `FAIL ${path}:${command.line}`,
     `  problem: ${problem}`,
@@ -182,7 +219,17 @@ function report(path, command, problem, result) {
     `  exit:    ${result.status} (expected ${command.status})`
   ];
 
-  if (!bytesEqual(result.stdout, command.stdout)) {
+  if (comparesAsString(command)) {
+    const { equal, expected, actual } =
+      quoted.compare(command.stdout, result.stdout);
+    if (!equal) {
+      lines.push(`  expected string:\n${show(Buffer.from(expected))}`);
+      lines.push(`  actual string:\n${show(Buffer.from(actual ?? ''))}`);
+      if (actual === null) {
+        lines.push(`  actual stdout:\n${show(result.stdout)}`);
+      }
+    }
+  } else if (!bytesEqual(result.stdout, command.stdout)) {
     lines.push(`  expected stdout:\n${show(command.stdout)}`);
     lines.push(`  actual stdout:\n${show(result.stdout)}`);
   }
@@ -249,6 +296,8 @@ async function main() {
   const { ValueParser, Utf8 } =
     await import(pathToFileURL(resolve(library)).href);
   const decodeValues = ValuesDecoder.forLibrary({ ValueParser, Utf8 });
+
+  const quoted       = QuotedOutput.forLibrary({ ValueParser, Utf8 });
   const files        = CaseFile.parseAll(await loadFiles(dir), decodeValues)
     .filter((f) => (only === null) || f.path.includes(only));
 
@@ -278,7 +327,7 @@ async function main() {
         total++;
         tasks.push(async () => {
           const result  = await runCommand(cmd.text, workDir, binDir);
-          const problem = problemOf(cmd, result);
+          const problem = problemOf(cmd, result, quoted);
           return { file, cmd, problem, result };
         });
       }
@@ -289,7 +338,7 @@ async function main() {
     for (const { file, cmd, problem, result } of results) {
       if (problem !== null) {
         failed++;
-        report(file.path, cmd, problem, result);
+        report(file.path, cmd, problem, result, quoted);
       }
     }
   } finally {
