@@ -148,7 +148,7 @@ export class Stringifier {
           return [Stringifier.#atom(value)];
         }
         return [
-          d('(='), new Span(SpanKind.NAME, value.typeName),
+          d('(='), new Span(SpanKind.TYPE, value.typeName),
           Stringifier.#COLON, ...Stringifier.#compact(payload), d('=)')
         ];
       }
@@ -243,7 +243,7 @@ export class Stringifier {
 
       default: {
         const payload = Stringifier.#primitivePayloadOf(value);
-        const name    = () => new Span(SpanKind.NAME, value.typeName);
+        const name    = () => new Span(SpanKind.TYPE, value.typeName);
 
         if (payload === null) {
           return [Stringifier.#atom(value)];
@@ -530,7 +530,7 @@ export class Stringifier {
 
   /**
    * Converts a tag (instance type tag or hash algorithm tag) to its output
-   * span, of kind {@link SpanKind.NAME}.
+   * span, of kind {@link SpanKind.TYPE}.
    *
    * @param {string} tag The tag.
    * @param {boolean} allowVersion Whether an `@<version>` suffix is part of
@@ -538,7 +538,7 @@ export class Stringifier {
    * @returns {Span} The span.
    */
   static #tagSpan(tag, allowVersion) {
-    return new Span(SpanKind.NAME, Stringifier.#tagText(tag, allowVersion));
+    return new Span(SpanKind.TYPE, Stringifier.#tagText(tag, allowVersion));
   }
 
   /**

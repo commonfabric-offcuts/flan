@@ -112,13 +112,13 @@ describe('spans()', () => {
         'integer:3', 'delimiter:]', 'delimiter:}'
       ]);
     expect(kindsOf('(: Tag@1: (# fid1: AQID #) :)', 'compact')).toStrictEqual([
-      'delimiter:(:', 'name:Tag@1', 'punctuation::', 'delimiter:(#',
-      'name:fid1', 'punctuation::', 'payload:AQID', 'delimiter:#)',
+      'delimiter:(:', 'type:Tag@1', 'punctuation::', 'delimiter:(#',
+      'type:fid1', 'punctuation::', 'payload:AQID', 'delimiter:#)',
       'delimiter::)'
     ]);
     expect(kindsOf('[(: 0x0102 :), (= epochDay: 7 =), (:0x:)]', 'compact')).toStrictEqual([
       'delimiter:[', 'delimiter:(:', 'keyword:0x', 'payload:0102',
-      'delimiter::)', 'punctuation:,', 'delimiter:(=', 'name:epochDay',
+      'delimiter::)', 'punctuation:,', 'delimiter:(=', 'type:epochDay',
       'punctuation::', 'integer:7', 'delimiter:=)', 'punctuation:,',
       'delimiter:(:', 'keyword:0x', 'delimiter::)', 'delimiter:]'
     ]);
@@ -135,7 +135,7 @@ describe('spans()', () => {
         'whitespace: ', 'integer:2', 'whitespace:\n', 'indent:  ',
         'delimiter:]', 'punctuation:,', 'whitespace:\n', 'indent:  ',
         'key:b', 'punctuation::', 'whitespace: ',
-        'delimiter:(#', 'whitespace: ', 'name:h', 'punctuation::',
+        'delimiter:(#', 'whitespace: ', 'type:h', 'punctuation::',
         'whitespace: ', 'payload:AQ', 'whitespace: ', 'delimiter:#)',
         'whitespace:\n', 'delimiter:}'
       ]);
@@ -153,11 +153,11 @@ describe('spans()', () => {
         'whitespace:\n', 'delimiter::)'
       ]);
     expect(kindsOf('(= epochDay: 7 =)', 'simple-indented')).toStrictEqual([
-      'delimiter:(=', 'whitespace: ', 'name:epochDay', 'punctuation::',
+      'delimiter:(=', 'whitespace: ', 'type:epochDay', 'punctuation::',
       'whitespace: ', 'integer:7', 'whitespace: ', 'delimiter:=)'
     ]);
     expect(kindsOf('(: T: 1 :)', 'simple-indented')).toStrictEqual([
-      'delimiter:(:', 'whitespace:\n', 'indent:  ', 'name:T',
+      'delimiter:(:', 'whitespace:\n', 'indent:  ', 'type:T',
       'punctuation::', 'whitespace: ', 'integer:1', 'whitespace:\n',
       'delimiter::)'
     ]);

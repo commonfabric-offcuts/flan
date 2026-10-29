@@ -75,7 +75,7 @@ export class SpanKind {
    * @type {SpanKind} A name: a primitive form's type name, an instance tag, a
    * hash algorithm tag, and FVJ1's tag and escape keys such as `"/Bytes@1"`.
    */
-  static NAME = new SpanKind('name');
+  static TYPE = new SpanKind('type');
 
   /**
    * @type {SpanKind} Opaque payload text: a hash's base64url, the hex of a
@@ -117,7 +117,7 @@ export class SpanKind {
     SpanKind.PUNCTUATION, SpanKind.DELIMITER, SpanKind.KEY, SpanKind.STRING,
     SpanKind.INTEGER, SpanKind.FLOAT, SpanKind.BOOLEAN, SpanKind.NULL,
     SpanKind.KEYWORD,
-    SpanKind.NAME, SpanKind.PAYLOAD, SpanKind.SYMBOL, SpanKind.WHITESPACE,
+    SpanKind.TYPE, SpanKind.PAYLOAD, SpanKind.SYMBOL, SpanKind.WHITESPACE,
     SpanKind.INDENT, SpanKind.RIGHT_MARGIN, SpanKind.BORDER, SpanKind.PREFIX
   ]);
 

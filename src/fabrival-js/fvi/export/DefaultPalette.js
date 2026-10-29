@@ -22,7 +22,7 @@ export class DefaultPalette {
   boolean: { color: "cyan" },
   null:    { color: "cyan" },
   keyword: { color: "cyan" },
-  name:    { color: "blue" },
+  type:    { color: "blue" },
   payload: { dim: true },
   symbol:  { bold: true, color: "cyan" },
   prefix:  { dim: true }
@@ -38,7 +38,7 @@ export class DefaultPalette {
   boolean: { color: "cyan" },
   null:    { color: "cyan" },
   keyword: { color: "cyan" },
-  name:    { color: "brightBlue" },
+  type:    { color: "brightBlue" },
   payload: { dim: true },
   symbol:  { bold: true, color: "cyan" },
   prefix:  { dim: true }

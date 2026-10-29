@@ -51,17 +51,17 @@ describe('Palette', () => {
     const onWh  = new Style({ background: Color.WHITE });
     const base  = new Palette([['key', bold], ['string', red]]);
     const over  = new Palette([
-      ['string', onWh], ['name', red], ['key', new Style({ bold: null })]
+      ['string', onWh], ['type', red], ['key', new Style({ bold: null })]
     ]);
     const mixed = base.withOverrides(over);
 
     expect(mixed.styleFor(SpanKind.KEY).isEmpty).toBe(true);
     expect(mixed.styleFor(SpanKind.STRING).color).toBe(Color.RED);
     expect(mixed.styleFor(SpanKind.STRING).background).toBe(Color.WHITE);
-    expect(mixed.styleFor(SpanKind.NAME)).toStrictEqual(red);
+    expect(mixed.styleFor(SpanKind.TYPE)).toStrictEqual(red);
     expect(base.styleFor(SpanKind.STRING)).toStrictEqual(red);
     expect(mixed.entries.map(([name]) => name))
-      .toStrictEqual(['key', 'string', 'name']);
+      .toStrictEqual(['key', 'string', 'type']);
     expect(() => base.withOverrides(null)).toThrow(FabrivalArgumentError);
   });
 
@@ -69,7 +69,7 @@ describe('Palette', () => {
     const red  = new Style({ color: Color.RED, background: Color.WHITE });
     const bold = new Style({ bold: true });
     const pal  = new Palette([
-      ['default', red], ['key', bold], ['name', Style.EMPTY],
+      ['default', red], ['key', bold], ['type', Style.EMPTY],
       ['string', new Style({ color: null, dim: true })]
     ]);
     const key    = pal.styleFor(SpanKind.KEY);
@@ -80,7 +80,7 @@ describe('Palette', () => {
     expect(key.background).toBe(Color.WHITE);
     expect(string.dim).toBe(true);
     expect(string.color).toBe(Color.RED);
-    expect(pal.styleFor(SpanKind.NAME)).toStrictEqual(red);
+    expect(pal.styleFor(SpanKind.TYPE)).toStrictEqual(red);
     expect(pal.styleFor(SpanKind.PUNCTUATION)).toStrictEqual(red);
     expect(pal.styleFor(SpanKind.WHITESPACE)).toStrictEqual(red);
     expect(pal.styleFor(SpanKind.RIGHT_MARGIN)).toStrictEqual(red);
@@ -123,7 +123,7 @@ describe('Palette', () => {
       string: { color: "red" },
       symbol: { bold: true, dim: true, color: 200 },
       float:  {},
-      name:   { color: null, bold: null, background: null }
+      type:   { color: null, bold: null, background: null }
     }`));
 
     expect(palette.styleFor(SpanKind.KEY).bold).toBe(true);
@@ -134,14 +134,14 @@ describe('Palette', () => {
     expect(palette.styleFor(SpanKind.FLOAT).isEmpty).toBe(true);
     expect(palette.styleFor(SpanKind.INTEGER).isEmpty).toBe(true);
     expect(palette.entries.map(([name]) => name))
-      .toStrictEqual(['float', 'key', 'name', 'string', 'symbol']);
+      .toStrictEqual(['float', 'key', 'string', 'symbol', 'type']);
 
-    const name = palette.entries.find(([n]) => n === 'name')?.[1];
+    const type = palette.entries.find(([n]) => n === 'type')?.[1];
 
-    expect(name?.unsets('color')).toBe(true);
-    expect(name?.unsets('bold')).toBe(true);
-    expect(name?.unsets('background')).toBe(true);
-    expect(name?.unsets('dim')).toBe(false);
+    expect(type?.unsets('color')).toBe(true);
+    expect(type?.unsets('bold')).toBe(true);
+    expect(type?.unsets('background')).toBe(true);
+    expect(type?.unsets('dim')).toBe(false);
   });
 
   test('rejects a malformed palette record, by message', () => {

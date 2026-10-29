@@ -142,7 +142,7 @@ export class Fvj1Stringifier {
       case 'hash': {
         return Fvj1Stringifier.#tagged('Hash@1', Fvj1Stringifier.#objectSpans(new Map([
           ['hash', [Fvj1Stringifier.#base64urlSpan(value.bytes.value)]],
-          ['tag', [Fvj1Stringifier.#stringSpan(SpanKind.NAME, value.tag)]]
+          ['tag', [Fvj1Stringifier.#stringSpan(SpanKind.TYPE, value.tag)]]
         ])));
       }
 
@@ -511,7 +511,7 @@ export class Fvj1Stringifier {
 
   /**
    * Makes a single-key object: the tagged form, or an escape. The key is a
-   * span of kind {@link SpanKind.NAME}.
+   * span of kind {@link SpanKind.TYPE}.
    *
    * @param {string} key The tag (without its `/`) or an escape key (with).
    * @param {Array<Span>} spans The encoded state.
@@ -522,7 +522,7 @@ export class Fvj1Stringifier {
 
     return [
       Fvj1Stringifier.#OPEN_BRACE,
-      Fvj1Stringifier.#stringSpan(SpanKind.NAME, fullKey),
+      Fvj1Stringifier.#stringSpan(SpanKind.TYPE, fullKey),
       Fvj1Stringifier.#COLON,
       ...spans,
       Fvj1Stringifier.#CLOSE_BRACE

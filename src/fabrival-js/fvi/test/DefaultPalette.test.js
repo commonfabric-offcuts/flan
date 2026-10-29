@@ -57,7 +57,7 @@ describe('DefaultPalette', () => {
     expect(style('boolean')?.color?.name).toBe('cyan');
     expect(style('null')?.color?.name).toBe('cyan');
     expect(style('keyword')?.color?.name).toBe('cyan');
-    expect(style('name')?.color?.name).toBe('blue');
+    expect(style('type')?.color?.name).toBe('blue');
     expect(style('payload')?.dim).toBe(true);
     expect(style('symbol')?.bold).toBe(true);
     expect(style('symbol')?.color?.name).toBe('cyan');
@@ -76,7 +76,7 @@ describe('DefaultPalette', () => {
     expect(style('boolean')?.color?.name).toBe('cyan');
     expect(style('null')?.color?.name).toBe('cyan');
     expect(style('keyword')?.color?.name).toBe('cyan');
-    expect(style('name')?.color?.name).toBe('brightBlue');
+    expect(style('type')?.color?.name).toBe('brightBlue');
     expect(style('payload')?.dim).toBe(true);
     expect(style('symbol')?.bold).toBe(true);
     expect(style('symbol')?.color?.name).toBe('cyan');

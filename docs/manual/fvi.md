@@ -391,7 +391,7 @@ $ fvi --tty-color=on:16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat 
 | `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
 | `keyword`     | A keyword of the value syntax: `void`, and `0x`. More will   |
 |               | come.                                                        |
-| `name`        | A primitive form's type name, an instance tag, and a hash    |
+| `type`        | A primitive form's type name, an instance tag, and a hash    |
 |               | algorithm tag; in FVJ1, a tag or escape key such as          |
 |               | `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.         |
 | `payload`     | A hash's base64url, the hex of a bytes value; in FVJ1, a     |
@@ -491,7 +491,7 @@ reads the same form. The `light` palette:
   boolean: { color: "cyan" },
   null:    { color: "cyan" },
   keyword: { color: "cyan" },
-  name:    { color: "blue" },
+  type:    { color: "blue" },
   payload: { dim: true },
   symbol:  { bold: true, color: "cyan" },
   prefix:  { dim: true }
@@ -510,7 +510,7 @@ The `dark` palette:
   boolean: { color: "cyan" },
   null:    { color: "cyan" },
   keyword: { color: "cyan" },
-  name:    { color: "brightBlue" },
+  type:    { color: "brightBlue" },
   payload: { dim: true },
   symbol:  { bold: true, color: "cyan" },
   prefix:  { dim: true }
