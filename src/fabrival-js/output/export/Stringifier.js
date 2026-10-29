@@ -93,7 +93,8 @@ export class Stringifier {
    * @returns {Array<Span>} The spans.
    */
   static #compact(value) {
-    const p = Stringifier.#punctuation;
+    const d  = Stringifier.#delimiter;
+    const kw = Stringifier.#keyword;
 
     switch (value.typeName) {
       case 'array': {
@@ -102,34 +103,34 @@ export class Stringifier {
             ? Stringifier.#compact(e.value)
             : Stringifier.#holeSpans(e.holes, false)
         ));
-        return [p('['), ...Stringifier.#joined(items, [Stringifier.#COMMA]), p(']')];
+        return [d('['), ...Stringifier.#joined(items, [Stringifier.#COMMA]), d(']')];
       }
 
       case 'bytes': {
         const bytes = value.value;
         if (bytes.length === 0) {
-          return [p('(:'), p('0x'), p(':)')];
+          return [d('(:'), kw('0x'), d(':)')];
         }
         return [
-          p('(:'), p('0x'),
+          d('(:'), kw('0x'),
           new Span(SpanKind.PAYLOAD, Stringifier.#hexOf(bytes)),
-          p(':)')
+          d(':)')
         ];
       }
 
       case 'hash': {
         return [
-          p('(#'), Stringifier.#tagSpan(value.tag, false), Stringifier.#COLON,
+          d('(#'), Stringifier.#tagSpan(value.tag, false), Stringifier.#COLON,
           new Span(SpanKind.PAYLOAD, Base64Url.encode(value.bytes.value)),
-          p('#)')
+          d('#)')
         ];
       }
 
       case 'instance': {
         return [
-          p('(:'), Stringifier.#tagSpan(value.tag, true), Stringifier.#COLON,
+          d('(:'), Stringifier.#tagSpan(value.tag, true), Stringifier.#COLON,
           ...Stringifier.#compact(value.payload),
-          p(':)')
+          d(':)')
         ];
       }
 
@@ -138,7 +139,7 @@ export class Stringifier {
           Stringifier.#keySpan(k), Stringifier.#COLON,
           ...Stringifier.#compact(v)
         ]);
-        return [p('{'), ...Stringifier.#joined(props, [Stringifier.#COMMA]), p('}')];
+        return [d('{'), ...Stringifier.#joined(props, [Stringifier.#COMMA]), d('}')];
       }
 
       default: {
@@ -147,8 +148,8 @@ export class Stringifier {
           return [Stringifier.#atom(value)];
         }
         return [
-          p('(='), new Span(SpanKind.NAME, value.typeName),
-          Stringifier.#COLON, ...Stringifier.#compact(payload), p('=)')
+          d('(='), new Span(SpanKind.NAME, value.typeName),
+          Stringifier.#COLON, ...Stringifier.#compact(payload), d('=)')
         ];
       }
     }
@@ -164,20 +165,21 @@ export class Stringifier {
    * @returns {Array<Span>} The spans.
    */
   static #indented(value, level) {
-    const p         = Stringifier.#punctuation;
+    const d         = Stringifier.#delimiter;
+    const kw        = Stringifier.#keyword;
     const nl        = Stringifier.#newline;
     const indent    = Stringifier.#INDENT.repeat(level);
     const indentIn  = Stringifier.#INDENT.repeat(level + 1);
     const multiline = (items, open, close) => {
       if (items.length === 0) {
-        return [p(open), p(close)];
+        return [d(open), d(close)];
       }
       return [
-        p(open),
+        d(open),
         ...Stringifier.#joined(
           items.map((s) => [...nl(indentIn), ...s]),
           [Stringifier.#COMMA]),
-        ...nl(indent), p(close)
+        ...nl(indent), d(close)
       ];
     };
 
@@ -194,9 +196,9 @@ export class Stringifier {
       case 'bytes': {
         const bytes = value.value;
         if (bytes.length === 0) {
-          return [p('(:'), p('0x'), p(':)')];
+          return [d('(:'), kw('0x'), d(':)')];
         }
-        const result  = [p('(:'), Stringifier.#SPACE, p('0x')];
+        const result  = [d('(:'), Stringifier.#SPACE, kw('0x')];
         const oneLine = (bytes.length <= Stringifier.#BYTES_PER_LINE);
         for (let i = 0; i < bytes.length; i += Stringifier.#BYTES_PER_LINE) {
           result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indentIn)));
@@ -209,25 +211,25 @@ export class Stringifier {
             result.push(new Span(SpanKind.PAYLOAD, Stringifier.#hexOf(group)));
           }
         }
-        result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indent)), p(':)'));
+        result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indent)), d(':)'));
         return result;
       }
 
       case 'hash': {
         return [
-          p('(#'), Stringifier.#SPACE, Stringifier.#tagSpan(value.tag, false),
+          d('(#'), Stringifier.#SPACE, Stringifier.#tagSpan(value.tag, false),
           Stringifier.#COLON, Stringifier.#SPACE,
           new Span(SpanKind.PAYLOAD, Base64Url.encode(value.bytes.value)),
-          Stringifier.#SPACE, p('#)')
+          Stringifier.#SPACE, d('#)')
         ];
       }
 
       case 'instance': {
         return [
-          p('(:'), ...nl(indentIn), Stringifier.#tagSpan(value.tag, true),
+          d('(:'), ...nl(indentIn), Stringifier.#tagSpan(value.tag, true),
           Stringifier.#COLON, Stringifier.#SPACE,
           ...Stringifier.#indented(value.payload, level + 1),
-          ...nl(indent), p(':)')
+          ...nl(indent), d(':)')
         ];
       }
 
@@ -248,16 +250,16 @@ export class Stringifier {
         } else if (payload.typeName === 'record') {
           // Instance-style: the payload record spreads across lines.
           return [
-            p('(='), ...nl(indentIn), name(), Stringifier.#COLON,
+            d('(='), ...nl(indentIn), name(), Stringifier.#COLON,
             Stringifier.#SPACE,
             ...Stringifier.#indented(payload, level + 1),
-            ...nl(indent), p('=)')
+            ...nl(indent), d('=)')
           ];
         } else {
           return [
-            p('(='), Stringifier.#SPACE, name(), Stringifier.#COLON,
+            d('(='), Stringifier.#SPACE, name(), Stringifier.#COLON,
             Stringifier.#SPACE, ...Stringifier.#indented(payload, level),
-            Stringifier.#SPACE, p('=)')
+            Stringifier.#SPACE, d('=)')
           ];
         }
       }
@@ -274,7 +276,7 @@ export class Stringifier {
   static #atom(value) {
     switch (value.typeName) {
       case 'boolean': {
-        return new Span(SpanKind.LITERAL, value.value ? 'true' : 'false');
+        return new Span(SpanKind.BOOLEAN, value.value ? 'true' : 'false');
       }
 
       case 'float': {
@@ -286,7 +288,7 @@ export class Stringifier {
       }
 
       case 'null': {
-        return new Span(SpanKind.LITERAL, 'null');
+        return new Span(SpanKind.NULL, 'null');
       }
 
       case 'string': {
@@ -299,7 +301,7 @@ export class Stringifier {
       }
 
       case 'undefined': {
-        return new Span(SpanKind.LITERAL, 'undefined');
+        return new Span(SpanKind.NULL, 'undefined');
       }
     }
 
@@ -384,7 +386,7 @@ export class Stringifier {
    * @returns {Array<Span>} The spans.
    */
   static #holeSpans(holes, spaced) {
-    const result = [new Span(SpanKind.LITERAL, 'void')];
+    const result = [new Span(SpanKind.KEYWORD, 'void')];
 
     if (holes !== 1) {
       const star  = Stringifier.#punctuation('*');
@@ -494,6 +496,26 @@ export class Stringifier {
    */
   static #punctuation(text) {
     return new Span(SpanKind.PUNCTUATION, text);
+  }
+
+  /**
+   * Makes a delimiter span.
+   *
+   * @param {string} text The text.
+   * @returns {Span} The span.
+   */
+  static #delimiter(text) {
+    return new Span(SpanKind.DELIMITER, text);
+  }
+
+  /**
+   * Makes a keyword span.
+   *
+   * @param {string} text The text.
+   * @returns {Span} The span.
+   */
+  static #keyword(text) {
+    return new Span(SpanKind.KEYWORD, text);
   }
 
   /**

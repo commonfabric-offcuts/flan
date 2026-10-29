@@ -378,14 +378,19 @@ $ fvi --tty-color=on:16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat 
 
 | Kind          | Text                                                         |
 |---------------|--------------------------------------------------------------|
-| `punctuation` | Brackets, braces, commas, colons, `0x`, `*`, and the         |
-|               | delimiters of the primitive, instance, and hash forms; in    |
-|               | FVJ1, the JSON punctuation.                                  |
+| `punctuation` | A separator: a comma, a colon, or the `*` of a `void * <N>`  |
+|               | hole run; in FVJ1, a comma or a colon.                       |
+| `delimiter`   | A bracket or brace, or a delimiter of the primitive,         |
+|               | instance, or hash forms (`(=`, `=)`, `(:`, `:)`, `(#`, `#)`);|
+|               | in FVJ1, a bracket or brace.                                 |
 | `key`         | A record key, quoted or not; in FVJ1, an object key.         |
 | `string`      | A string, quotes included.                                   |
 | `integer`     | An integer, including the count of a `void * <N>` hole run.  |
 | `float`       | A float; in FVJ1, a JSON number or a special-number state.   |
-| `literal`     | `true`, `false`, `null`, `undefined`, and `void`.            |
+| `boolean`     | `true` and `false`; in FVJ1, the same.                       |
+| `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
+| `keyword`     | A keyword of the value syntax: `void`, and `0x`. More will   |
+|               | come.                                                        |
 | `name`        | A primitive form's type name, an instance tag, and a hash    |
 |               | algorithm tag; in FVJ1, a tag or escape key such as          |
 |               | `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.         |
@@ -474,7 +479,9 @@ reads the same form. The `light` palette:
   string:  { color: "green" },
   integer: { color: "magenta" },
   float:   { color: "magenta" },
-  literal: { color: "cyan" },
+  boolean: { color: "cyan" },
+  null:    { color: "cyan" },
+  keyword: { color: "cyan" },
   name:    { color: "blue" },
   payload: { dim: true },
   symbol:  { bold: true, color: "cyan" },
@@ -491,7 +498,9 @@ The `dark` palette:
   string:  { color: "green" },
   integer: { color: "brightMagenta" },
   float:   { color: "brightMagenta" },
-  literal: { color: "cyan" },
+  boolean: { color: "cyan" },
+  null:    { color: "cyan" },
+  keyword: { color: "cyan" },
   name:    { color: "brightBlue" },
   payload: { dim: true },
   symbol:  { bold: true, color: "cyan" },
@@ -509,9 +518,9 @@ unset; a span whose every property is unset is written bare. So the key
 strings green on white. An empty style record, `{}`, gives nothing of its
 own, so a kind with one takes everything from `default`; in both palettes
 above `default` is itself empty, which means the terminal's own colors for
-`punctuation`, `whitespace`, `indent`, and `rightMargin`, and so does a
-record with no `default` at all. `border` is the one kind `default` never
-stands in for: a border is drawn only when the palette names `border`
+`punctuation`, `delimiter`, `whitespace`, `indent`, and `rightMargin`, and so
+does a record with no `default` at all. `border` is the one kind `default`
+never stands in for: a border is drawn only when the palette names `border`
 itself, though its properties then resolve through `default` like any
 other kind's.
 
@@ -606,8 +615,8 @@ A usage error (status `2`) is any of:
 * An option is unrecognized, malformed, or combined with an incompatible
   option (such as `--read` with `--value`, or a repeated `--read-from` with
   `--read=one-value`), `--default-hash` names an unknown algorithm, or
-  `--tty-color`, `--tty-color-mode`, `--tty-color-palette`, or `--tty-width` has a malformed
-  value.
+  `--tty-color`, `--tty-color-mode`, `--tty-color-palette`, or `--tty-width`
+  has a malformed value.
 * More than one non-option argument is given.
 * The expression cannot be parsed. The expression is part of the command
   line, so a malformed one is a usage error even though the message is a

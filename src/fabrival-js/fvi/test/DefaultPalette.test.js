@@ -15,7 +15,7 @@ describe('DefaultPalette', () => {
 
       expect(value.typeName).toBe('record');
       expect(Palette.fromValue(value).entries).toStrictEqual(palette.entries);
-      expect(palette.entries[0]).toStrictEqual(['default', Style.EMPTY]);
+      expect(palette.entries).toContainEqual(['default', Style.EMPTY]);
       expect(palette).toBe((mode === 'light')
         ? DefaultPalette.LIGHT
         : DefaultPalette.DARK);
@@ -26,8 +26,8 @@ describe('DefaultPalette', () => {
       const palette  = DefaultPalette.forMode(mode);
       const given    = new Set(palette.entries.map(([name]) => name));
       const toDefault = [
-        SpanKind.PUNCTUATION, SpanKind.WHITESPACE, SpanKind.INDENT,
-        SpanKind.RIGHT_MARGIN, SpanKind.BORDER
+        SpanKind.PUNCTUATION, SpanKind.DELIMITER, SpanKind.WHITESPACE,
+        SpanKind.INDENT, SpanKind.RIGHT_MARGIN, SpanKind.BORDER
       ];
 
       for (const kind of SpanKind.ALL) {
@@ -54,7 +54,9 @@ describe('DefaultPalette', () => {
     expect(style('string')?.color?.name).toBe('green');
     expect(style('integer')?.color?.name).toBe('magenta');
     expect(style('float')?.color?.name).toBe('magenta');
-    expect(style('literal')?.color?.name).toBe('cyan');
+    expect(style('boolean')?.color?.name).toBe('cyan');
+    expect(style('null')?.color?.name).toBe('cyan');
+    expect(style('keyword')?.color?.name).toBe('cyan');
     expect(style('name')?.color?.name).toBe('blue');
     expect(style('payload')?.dim).toBe(true);
     expect(style('symbol')?.bold).toBe(true);
@@ -71,7 +73,9 @@ describe('DefaultPalette', () => {
     expect(style('string')?.color?.name).toBe('green');
     expect(style('integer')?.color?.name).toBe('brightMagenta');
     expect(style('float')?.color?.name).toBe('brightMagenta');
-    expect(style('literal')?.color?.name).toBe('cyan');
+    expect(style('boolean')?.color?.name).toBe('cyan');
+    expect(style('null')?.color?.name).toBe('cyan');
+    expect(style('keyword')?.color?.name).toBe('cyan');
     expect(style('name')?.color?.name).toBe('brightBlue');
     expect(style('payload')?.dim).toBe(true);
     expect(style('symbol')?.bold).toBe(true);

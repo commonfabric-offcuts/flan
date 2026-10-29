@@ -45,16 +45,16 @@ export class Fvj1Stringifier {
   static #COLON = Fvj1Stringifier.#punctuation(':');
 
   /** @type {Span} The span for an opening brace. */
-  static #OPEN_BRACE = Fvj1Stringifier.#punctuation('{');
+  static #OPEN_BRACE = Fvj1Stringifier.#delimiter('{');
 
   /** @type {Span} The span for a closing brace. */
-  static #CLOSE_BRACE = Fvj1Stringifier.#punctuation('}');
+  static #CLOSE_BRACE = Fvj1Stringifier.#delimiter('}');
 
   /** @type {Span} The span for an opening bracket. */
-  static #OPEN_BRACKET = Fvj1Stringifier.#punctuation('[');
+  static #OPEN_BRACKET = Fvj1Stringifier.#delimiter('[');
 
   /** @type {Span} The span for a closing bracket. */
-  static #CLOSE_BRACKET = Fvj1Stringifier.#punctuation(']');
+  static #CLOSE_BRACKET = Fvj1Stringifier.#delimiter(']');
 
   /**
    * Converts a value to its FVJ1 encoding.
@@ -105,11 +105,11 @@ export class Fvj1Stringifier {
 
     switch (type) {
       case 'null': {
-        return [new Span(SpanKind.LITERAL, 'null')];
+        return [new Span(SpanKind.NULL, 'null')];
       }
 
       case 'boolean': {
-        return [new Span(SpanKind.LITERAL, value.value ? 'true' : 'false')];
+        return [new Span(SpanKind.BOOLEAN, value.value ? 'true' : 'false')];
       }
 
       case 'string': {
@@ -126,7 +126,7 @@ export class Fvj1Stringifier {
 
       case 'undefined': {
         return Fvj1Stringifier.#tagged(
-          'Undefined@1', [new Span(SpanKind.LITERAL, 'null')]);
+          'Undefined@1', [new Span(SpanKind.NULL, 'null')]);
       }
 
       case 'symbol': {
@@ -411,6 +411,16 @@ export class Fvj1Stringifier {
    */
   static #punctuation(text) {
     return new Span(SpanKind.PUNCTUATION, text);
+  }
+
+  /**
+   * Makes a delimiter span.
+   *
+   * @param {string} text The text.
+   * @returns {Span} The span.
+   */
+  static #delimiter(text) {
+    return new Span(SpanKind.DELIMITER, text);
   }
 
   /**

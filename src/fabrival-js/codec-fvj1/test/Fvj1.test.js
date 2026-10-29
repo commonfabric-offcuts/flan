@@ -312,33 +312,33 @@ describe('Fvj1Stringifier.spans()', () => {
 
   test('gives each piece its kind', () => {
     expect(kindsOf('[1, 2.5, "s", true, null, undefined, @sym, nan]')).toStrictEqual([
-      'prefix:fvj1:', 'punctuation:[',
-      'punctuation:{', 'name:"/BigInt@1"', 'punctuation::', 'payload:"AQ"', 'punctuation:}',
+      'prefix:fvj1:', 'delimiter:[',
+      'delimiter:{', 'name:"/BigInt@1"', 'punctuation::', 'payload:"AQ"', 'delimiter:}',
       'punctuation:,', 'float:2.5', 'punctuation:,', 'string:"s"', 'punctuation:,',
-      'literal:true', 'punctuation:,', 'literal:null', 'punctuation:,',
-      'punctuation:{', 'name:"/Undefined@1"', 'punctuation::', 'literal:null', 'punctuation:}',
+      'boolean:true', 'punctuation:,', 'null:null', 'punctuation:,',
+      'delimiter:{', 'name:"/Undefined@1"', 'punctuation::', 'null:null', 'delimiter:}',
       'punctuation:,',
-      'punctuation:{', 'name:"/Symbol@1"', 'punctuation::', 'symbol:"sym"', 'punctuation:}',
+      'delimiter:{', 'name:"/Symbol@1"', 'punctuation::', 'symbol:"sym"', 'delimiter:}',
       'punctuation:,',
-      'punctuation:{', 'name:"/SpecialNumber@1"', 'punctuation::', 'float:"NaN"', 'punctuation:}',
-      'punctuation:]'
+      'delimiter:{', 'name:"/SpecialNumber@1"', 'punctuation::', 'float:"NaN"', 'delimiter:}',
+      'delimiter:]'
     ]);
     expect(kindsOf('{ a: (# fid1: AQID #), "/q": [void, void] }')).toStrictEqual([
       'prefix:fvj1:',
-      'punctuation:{', 'name:"/object"', 'punctuation::',
-      'punctuation:{', 'key:"/q"', 'punctuation::',
-      'punctuation:[', 'punctuation:{', 'name:"/hole"', 'punctuation::', 'integer:2', 'punctuation:}', 'punctuation:]',
+      'delimiter:{', 'name:"/object"', 'punctuation::',
+      'delimiter:{', 'key:"/q"', 'punctuation::',
+      'delimiter:[', 'delimiter:{', 'name:"/hole"', 'punctuation::', 'integer:2', 'delimiter:}', 'delimiter:]',
       'punctuation:,', 'key:"a"', 'punctuation::',
-      'punctuation:{', 'name:"/Hash@1"', 'punctuation::',
-      'punctuation:{', 'key:"hash"', 'punctuation::', 'payload:"AQID"', 'punctuation:,',
-      'key:"tag"', 'punctuation::', 'name:"fid1"', 'punctuation:}', 'punctuation:}',
-      'punctuation:}', 'punctuation:}'
+      'delimiter:{', 'name:"/Hash@1"', 'punctuation::',
+      'delimiter:{', 'key:"hash"', 'punctuation::', 'payload:"AQID"', 'punctuation:,',
+      'key:"tag"', 'punctuation::', 'name:"fid1"', 'delimiter:}', 'delimiter:}',
+      'delimiter:}', 'delimiter:}'
     ]);
     expect(kindsOf('{ "/q": 1. }')).toStrictEqual([
       'prefix:fvj1:',
-      'punctuation:{', 'name:"/quote"', 'punctuation::',
-      'punctuation:{', 'key:"/q"', 'punctuation::', 'float:1', 'punctuation:}',
-      'punctuation:}'
+      'delimiter:{', 'name:"/quote"', 'punctuation::',
+      'delimiter:{', 'key:"/q"', 'punctuation::', 'float:1', 'delimiter:}',
+      'delimiter:}'
     ]);
   });
 });

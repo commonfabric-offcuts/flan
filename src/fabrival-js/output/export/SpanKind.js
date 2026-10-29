@@ -35,10 +35,17 @@ export class SpanKind {
   //
 
   /**
-   * @type {SpanKind} Brackets, braces, commas, colons, and the delimiters of
-   * the primitive, instance, and hash forms, in either syntax.
+   * @type {SpanKind} A separator: a comma, a colon, or the `*` of a hole
+   * run, in either syntax.
    */
   static PUNCTUATION = new SpanKind('punctuation');
+
+  /**
+   * @type {SpanKind} A delimiter: a bracket or brace, or an opening or
+   * closing delimiter of the primitive, instance, or hash forms; in FVJ1,
+   * a bracket or brace.
+   */
+  static DELIMITER = new SpanKind('delimiter');
 
   /** @type {SpanKind} A record key, or an FVJ1 object key. */
   static KEY = new SpanKind('key');
@@ -52,11 +59,17 @@ export class SpanKind {
   /** @type {SpanKind} A float, including FVJ1's special-number states. */
   static FLOAT = new SpanKind('float');
 
+  /** @type {SpanKind} A boolean, `true` or `false`; FVJ1's too. */
+  static BOOLEAN = new SpanKind('boolean');
+
   /**
-   * @type {SpanKind} A literal word: `true`, `false`, `null`, `undefined`,
-   * `void`, and FVJ1's `true`, `false`, and `null`.
+   * @type {SpanKind} The absence words `null` and `undefined`, and FVJ1's
+   * `null`.
    */
-  static LITERAL = new SpanKind('literal');
+  static NULL = new SpanKind('null');
+
+  /** @type {SpanKind} A keyword of the value syntax: `void`, and `0x`. */
+  static KEYWORD = new SpanKind('keyword');
 
   /**
    * @type {SpanKind} A name: a primitive form's type name, an instance tag, a
@@ -101,10 +114,11 @@ export class SpanKind {
 
   /** @type {ReadonlyArray<SpanKind>} All the kinds. */
   static ALL = Object.freeze([
-    SpanKind.PUNCTUATION, SpanKind.KEY, SpanKind.STRING, SpanKind.INTEGER,
-    SpanKind.FLOAT, SpanKind.LITERAL, SpanKind.NAME, SpanKind.PAYLOAD,
-    SpanKind.SYMBOL, SpanKind.WHITESPACE, SpanKind.INDENT,
-    SpanKind.RIGHT_MARGIN, SpanKind.BORDER, SpanKind.PREFIX
+    SpanKind.PUNCTUATION, SpanKind.DELIMITER, SpanKind.KEY, SpanKind.STRING,
+    SpanKind.INTEGER, SpanKind.FLOAT, SpanKind.BOOLEAN, SpanKind.NULL,
+    SpanKind.KEYWORD,
+    SpanKind.NAME, SpanKind.PAYLOAD, SpanKind.SYMBOL, SpanKind.WHITESPACE,
+    SpanKind.INDENT, SpanKind.RIGHT_MARGIN, SpanKind.BORDER, SpanKind.PREFIX
   ]);
 
   /**

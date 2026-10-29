@@ -104,62 +104,62 @@ describe('spans()', () => {
   test('gives each piece its kind, compactly', () => {
     expect(kindsOf('{ a: [1, 2.5, "x", true, null, undefined, @s, void, void, void] }', 'compact'))
       .toStrictEqual([
-        'punctuation:{', 'key:a', 'punctuation::', 'punctuation:[',
+        'delimiter:{', 'key:a', 'punctuation::', 'delimiter:[',
         'integer:1', 'punctuation:,', 'float:2.5', 'punctuation:,',
-        'string:"x"', 'punctuation:,', 'literal:true', 'punctuation:,',
-        'literal:null', 'punctuation:,', 'literal:undefined', 'punctuation:,',
-        'symbol:@s', 'punctuation:,', 'literal:void', 'punctuation:*',
-        'integer:3', 'punctuation:]', 'punctuation:}'
+        'string:"x"', 'punctuation:,', 'boolean:true', 'punctuation:,',
+        'null:null', 'punctuation:,', 'null:undefined', 'punctuation:,',
+        'symbol:@s', 'punctuation:,', 'keyword:void', 'punctuation:*',
+        'integer:3', 'delimiter:]', 'delimiter:}'
       ]);
     expect(kindsOf('(: Tag@1: (# fid1: AQID #) :)', 'compact')).toStrictEqual([
-      'punctuation:(:', 'name:Tag@1', 'punctuation::', 'punctuation:(#',
-      'name:fid1', 'punctuation::', 'payload:AQID', 'punctuation:#)',
-      'punctuation::)'
+      'delimiter:(:', 'name:Tag@1', 'punctuation::', 'delimiter:(#',
+      'name:fid1', 'punctuation::', 'payload:AQID', 'delimiter:#)',
+      'delimiter::)'
     ]);
     expect(kindsOf('[(: 0x0102 :), (= epochDay: 7 =), (:0x:)]', 'compact')).toStrictEqual([
-      'punctuation:[', 'punctuation:(:', 'punctuation:0x', 'payload:0102',
-      'punctuation::)', 'punctuation:,', 'punctuation:(=', 'name:epochDay',
-      'punctuation::', 'integer:7', 'punctuation:=)', 'punctuation:,',
-      'punctuation:(:', 'punctuation:0x', 'punctuation::)', 'punctuation:]'
+      'delimiter:[', 'delimiter:(:', 'keyword:0x', 'payload:0102',
+      'delimiter::)', 'punctuation:,', 'delimiter:(=', 'name:epochDay',
+      'punctuation::', 'integer:7', 'delimiter:=)', 'punctuation:,',
+      'delimiter:(:', 'keyword:0x', 'delimiter::)', 'delimiter:]'
     ]);
     expect(kindsOf('{ "a b": 1 }', 'compact'))
-      .toStrictEqual(['punctuation:{', 'key:"a b"', 'punctuation::', 'integer:1', 'punctuation:}']);
+      .toStrictEqual(['delimiter:{', 'key:"a b"', 'punctuation::', 'integer:1', 'delimiter:}']);
   });
 
   test('gives each piece its kind, indented', () => {
     expect(kindsOf('{ a: [void, void], b: (# h: AQ #) }', 'simple-indented'))
       .toStrictEqual([
-        'punctuation:{', 'whitespace:\n', 'indent:  ', 'key:a',
-        'punctuation::', 'whitespace: ', 'punctuation:[', 'whitespace:\n',
-        'indent:    ', 'literal:void', 'whitespace: ', 'punctuation:*',
+        'delimiter:{', 'whitespace:\n', 'indent:  ', 'key:a',
+        'punctuation::', 'whitespace: ', 'delimiter:[', 'whitespace:\n',
+        'indent:    ', 'keyword:void', 'whitespace: ', 'punctuation:*',
         'whitespace: ', 'integer:2', 'whitespace:\n', 'indent:  ',
-        'punctuation:]', 'punctuation:,', 'whitespace:\n', 'indent:  ',
+        'delimiter:]', 'punctuation:,', 'whitespace:\n', 'indent:  ',
         'key:b', 'punctuation::', 'whitespace: ',
-        'punctuation:(#', 'whitespace: ', 'name:h', 'punctuation::',
-        'whitespace: ', 'payload:AQ', 'whitespace: ', 'punctuation:#)',
-        'whitespace:\n', 'punctuation:}'
+        'delimiter:(#', 'whitespace: ', 'name:h', 'punctuation::',
+        'whitespace: ', 'payload:AQ', 'whitespace: ', 'delimiter:#)',
+        'whitespace:\n', 'delimiter:}'
       ]);
     expect(kindsOf('(: 0x 0102030405 :)', 'simple-indented')).toStrictEqual([
-      'punctuation:(:', 'whitespace: ', 'punctuation:0x', 'whitespace: ',
+      'delimiter:(:', 'whitespace: ', 'keyword:0x', 'whitespace: ',
       'payload:01020304', 'whitespace: ', 'payload:05', 'whitespace: ',
-      'punctuation::)'
+      'delimiter::)'
     ]);
     expect(kindsOf(`(: 0x ${'01'.repeat(17)} :)`, 'simple-indented'))
       .toStrictEqual([
-        'punctuation:(:', 'whitespace: ', 'punctuation:0x', 'whitespace:\n',
+        'delimiter:(:', 'whitespace: ', 'keyword:0x', 'whitespace:\n',
         'indent:  ', 'payload:01010101', 'whitespace: ', 'payload:01010101',
         'whitespace: ', 'payload:01010101', 'whitespace: ',
         'payload:01010101', 'whitespace:\n', 'indent:  ', 'payload:01',
-        'whitespace:\n', 'punctuation::)'
+        'whitespace:\n', 'delimiter::)'
       ]);
     expect(kindsOf('(= epochDay: 7 =)', 'simple-indented')).toStrictEqual([
-      'punctuation:(=', 'whitespace: ', 'name:epochDay', 'punctuation::',
-      'whitespace: ', 'integer:7', 'whitespace: ', 'punctuation:=)'
+      'delimiter:(=', 'whitespace: ', 'name:epochDay', 'punctuation::',
+      'whitespace: ', 'integer:7', 'whitespace: ', 'delimiter:=)'
     ]);
     expect(kindsOf('(: T: 1 :)', 'simple-indented')).toStrictEqual([
-      'punctuation:(:', 'whitespace:\n', 'indent:  ', 'name:T',
+      'delimiter:(:', 'whitespace:\n', 'indent:  ', 'name:T',
       'punctuation::', 'whitespace: ', 'integer:1', 'whitespace:\n',
-      'punctuation::)'
+      'delimiter::)'
     ]);
   });
 
