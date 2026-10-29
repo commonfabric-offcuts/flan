@@ -413,11 +413,13 @@ with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
 These are its renderings in the two default palettes, made from that file by
 `scripts/dev-render-docs` with a `default` background added:
 
-![The default light palette](images/style-demo-light.png)
+<img src="images/style-demo-light.png" width="641"
+  alt="The default light palette">
 
 The default light palette.
 
-![The default dark palette](images/style-demo-dark.png)
+<img src="images/style-demo-dark.png" width="641"
+  alt="The default dark palette">
 
 The default dark palette.
 
