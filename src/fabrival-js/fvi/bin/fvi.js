@@ -24,6 +24,7 @@ import { Options } from '#p/Options';
 import { Source } from '#p/Source';
 import { TerminalQuery } from '#p/TerminalQuery';
 import { DefaultPalette } from '#x/DefaultPalette';
+import { PaletteOverride } from '#x/PaletteOverride';
 
 /** @type {string} Usage summary, for `--help`. */
 const USAGE = `fvi: Fabric Value Inspector
@@ -59,7 +60,8 @@ Options:
                             \`dark\`, or \`auto\` (the default: ask the
                             terminal for its background, else \`light\`).
   --tty-color-palette=<record>  Override the colors, kind by kind, with a record
-                            in the value syntax; see the manual.
+                            in the value syntax, or give one per mode as
+                            \`{ light: ..., dark: ... }\`; see the manual.
   --tty-width=<columns>         Output width, for a palette which colors the
                             right margin. Default: the terminal's width when
                             stdout is a terminal, else 80.
@@ -324,23 +326,22 @@ function paletteFor(options, isTTY) {
       : ColorMode.modeOf(background);
   }
 
-  const base = DefaultPalette.forMode(mode);
+  const base     = DefaultPalette.forMode(mode);
+  const override = options.colorPalette?.forMode(mode) ?? null;
 
-  return (options.colorPalette === null)
-    ? base
-    : base.withOverrides(options.colorPalette);
+  return (override === null) ? base : base.withOverrides(override);
 }
 
 /**
- * Parses the value of a `--tty-color-palette` option. A malformed one is a
- * usage error.
+ * Parses the value of a `--tty-color-palette` option, a palette record or a
+ * per-mode record. A malformed one is a usage error.
  *
  * @param {string} text The option value.
- * @returns {Palette} The palette.
+ * @returns {PaletteOverride} The override.
  */
 function parsePalette(text) {
   try {
-    return Palette.fromValue(ValueParser.parseOne(text));
+    return PaletteOverride.fromValue(ValueParser.parseOne(text));
   } catch (e) {
     if (e instanceof FabrivalError) {
       return usageError(`--tty-color-palette: ${e.message}`);

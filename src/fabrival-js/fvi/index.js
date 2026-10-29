@@ -4,3 +4,4 @@
  */
 
 export { DefaultPalette } from '#x/DefaultPalette';
+export { PaletteOverride } from '#x/PaletteOverride';

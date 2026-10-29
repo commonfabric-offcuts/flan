@@ -44,7 +44,8 @@ fvi --version
 * `--tty-color-mode=<mode>`: Which default palette to color with: `light`,
   `dark`, or `auto` (the default: ask the terminal). See [Color](#color).
 * `--tty-color-palette=<record>`: Override the colors, kind by kind, with a
-  record in the value syntax. See [Color](#color).
+  record in the value syntax, either one palette or one per color mode as
+  `{ light: ..., dark: ... }`. See [Color](#color).
 * `--tty-width=<columns>`: The output width, for a palette which colors the
   right margin. Default: the terminal's width when stdout is a terminal, else
   80. See [Color](#color).
@@ -534,15 +535,21 @@ never stands in for: a border is drawn only when the palette names `border`
 itself, though its properties then resolve through `default` like any
 other kind's.
 
-**`--tty-color-palette=<record>`** overrides the mode's palette, kind by kind
-and property by property: each key is a kind or `default`, each member a
-style record, and for each entry given, each property it gives replaces the
-palette entry's, each it leaves out is kept, and each it gives as `null` is
-removed (so that resolution falls through to `default`, or leaves it
-unset). A kind not mentioned keeps the palette's entry. So
-`{ string: { background: "white" } }` keeps strings green and adds the
-background, and `{ key: { color: null } }` leaves keys bold in the
-terminal's own color. A `color` or `background` is one of:
+**`--tty-color-palette=<record>`** overrides the default palettes. The
+record is either a palette record, which overrides the palette of whichever
+mode is in effect, or a per-mode record, `{ light: <palette>, dark:
+<palette> }`, which overrides each mode's palette with the one under its key
+and leaves a mode with no key unchanged; a non-empty record whose keys are
+all among `light` and `dark` is a per-mode record, any other record is a
+palette, and a record mixing a mode key with other keys is an error. A
+palette record overrides kind by kind and property by property: each key is
+a kind or `default`, each member a style record, and for each entry given,
+each property it gives replaces the palette entry's, each it leaves out is
+kept, and each it gives as `null` is removed (so that resolution falls
+through to `default`, or leaves it unset). A kind not mentioned keeps the
+palette's entry. So `{ string: { background: "white" } }` keeps strings green
+and adds the background, and `{ key: { color: null } }` leaves keys bold in
+the terminal's own color. A `color` or `background` is one of:
 
 * A string naming a standard color: `black`, `red`, `green`, `yellow`, `blue`,
   `magenta`, `cyan`, or `white`, or the bright one of those, named with

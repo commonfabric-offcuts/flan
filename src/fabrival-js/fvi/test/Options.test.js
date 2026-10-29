@@ -1,4 +1,5 @@
 import { FabrivalArgumentError, Palette } from '@this/fabrival';
+import { PaletteOverride } from '@this/fvi';
 
 import { ColorChoice } from '#p/ColorChoice';
 import { Options } from '#p/Options';
@@ -15,7 +16,7 @@ describe('Options', () => {
       expression:  'value'
     };
     const choice  = new ColorChoice('on', 'rgb');
-    const palette = new Palette([]);
+    const palette = new PaletteOverride(new Palette([]), null);
     const options =
       new Options({ ...base, color: choice, colorPalette: palette });
 

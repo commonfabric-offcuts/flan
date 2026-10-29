@@ -1,7 +1,8 @@
-import { BaseFabricValue, FabrivalArgumentError, Palette } from '@this/fabrival';
+import { BaseFabricValue, FabrivalArgumentError } from '@this/fabrival';
 
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
+import { PaletteOverride } from '#x/PaletteOverride';
 
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read
@@ -33,7 +34,10 @@ export class Options {
   /** @type {ColorChoice} The `--tty-color` choice. */
   #color;
 
-  /** @type {?Palette} The `--tty-color-palette` overrides, or `null`. */
+  /**
+   * @type {?PaletteOverride} The `--tty-color-palette` overrides, or
+   * `null`.
+   */
   #colorPalette;
 
   /**
@@ -84,8 +88,10 @@ export class Options {
       throw FabrivalArgumentError.mustBe('defaultHash', 'string');
     } else if (!(color instanceof ColorChoice)) {
       throw FabrivalArgumentError.mustBe('color', 'ColorChoice');
-    } else if ((colorPalette !== null) && !(colorPalette instanceof Palette)) {
-      throw FabrivalArgumentError.mustBeOneOf('colorPalette', ['Palette', 'null']);
+    } else if ((colorPalette !== null)
+        && !(colorPalette instanceof PaletteOverride)) {
+      throw FabrivalArgumentError.mustBeOneOf(
+        'colorPalette', ['PaletteOverride', 'null']);
     } else if ((width !== null) && (!Number.isInteger(width) || (width < 1))) {
       throw FabrivalArgumentError.mustBeOneOf(
         'width', ['positive integer', 'null']);
@@ -121,7 +127,10 @@ export class Options {
     return this.#colorMode;
   }
 
-  /** @returns {?Palette} The `--tty-color-palette` overrides, or `null`. */
+  /**
+   * @returns {?PaletteOverride} The `--tty-color-palette` overrides, or
+   * `null`.
+   */
   get colorPalette() {
     return this.#colorPalette;
   }

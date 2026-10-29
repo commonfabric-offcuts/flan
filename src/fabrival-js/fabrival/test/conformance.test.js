@@ -8,8 +8,8 @@ import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
 import { Fabrival } from '@this/fabrival';
-import { DefaultPalette } from '@this/fvi';
-import { AnsiRenderer, Palette, Span, Stringifier } from '@this/output';
+import { DefaultPalette, PaletteOverride } from '@this/fvi';
+import { AnsiRenderer, Span, Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
@@ -68,7 +68,7 @@ function writeIn(format, options, value) {
         throw new Error(`Unsupported option in a conversion case: ${option}`);
       }
     } else if (match?.[1] === 'color-palette') {
-      overrides.push(Palette.fromValue(ValueParser.parseOne(match[2])));
+      overrides.push(PaletteOverride.fromValue(ValueParser.parseOne(match[2])));
     } else if (match?.[1] === 'width') {
       width = Number(match[2]);
     } else {
@@ -77,7 +77,11 @@ function writeIn(format, options, value) {
   }
 
   const palette = overrides.reduce(
-    (p, o) => p.withOverrides(o), DefaultPalette.forMode(mode));
+    (p, o) => {
+      const forMode = o.forMode(mode);
+      return (forMode === null) ? p : p.withOverrides(forMode);
+    },
+    DefaultPalette.forMode(mode));
 
   return (depth === null)
     ? Span.textOf(spans)

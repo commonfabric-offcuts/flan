@@ -3,8 +3,10 @@
 
 The `fvi` command-line tool, per `docs/manual/fvi.md`. The one place in the
 JS implementation that touches Node-specific things. `bin/fvi.js` is the
-tool; `DefaultPalette`, the package's one export, is the color palette it
-uses unless `--tty-color-palette` overrides it.
+tool. The package exports `DefaultPalette`, the color palettes it uses, and
+`PaletteOverride`, what a `--tty-color-palette` option gives (one palette, or
+one per color mode), so that the conformance tests can apply them as the
+CLI does.
 
 The manual's `docs/manual/style-demo.txt` is a value that exercises every
 span kind the stringifiers emit, for seeing a palette in situ:

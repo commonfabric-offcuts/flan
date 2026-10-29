@@ -367,6 +367,28 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * A palette option record mixing a color-mode key (`light` or `dark`) with
+   * other keys.
+   *
+   * @param {string} key The stray key.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static mixedPaletteRecord(key) {
+    return new FabrivalArgumentError(`A per-mode palette record may only have the keys \`light\` and \`dark\`; got \`${key}\`.`);
+  }
+
+  /**
+   * A problem within one mode's palette of a per-mode palette record.
+   *
+   * @param {string} mode The mode key, `light` or `dark`.
+   * @param {Error} cause The problem.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static inPaletteMode(mode, cause) {
+    return new FabrivalArgumentError(`In \`${mode}\`: ${cause.message}`, { cause });
+  }
+
+  /**
    * A hash algorithm registration under a name already registered to a
    * different class.
    *

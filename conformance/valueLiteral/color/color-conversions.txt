@@ -252,3 +252,11 @@
 {\e[1;38;2;0;0;238malpha\e[0m:[\e[38;2;205;0;0m1\e[0m,\e[38;2;205;0;0m2\e[0m,\e[38;2;205;0;0m3\e[0m],\e[1;38;2;0;0;238mbeta\e[0m:
 \e[38;2;0;205;0m"a long string value\e[0m
 \e[38;2;0;205;0m"\e[0m,\e[1;38;2;0;0;238mgamma\e[0m:\e[38;2;205;0;0mtrue\e[0m}\e[48;2;229;229;229m       \e[0m
+
+{ a: [1, "s"] }
+--> compact --tty-color=on:ansi16 --tty-color-mode=light --tty-color-palette={ light: { string: { color: "red" } }, dark: { string: { color: "blue" }, integer: { bold: true } } }
+{\e[1;34ma\e[0m:[\e[31m1\e[0m,\e[31m"s"\e[0m]}
+
+{ a: [1, "s"] }
+--> compact --tty-color=on:ansi16 --tty-color-mode=dark --tty-color-palette={ light: { string: { color: "red" } }, dark: { string: { color: "blue" }, integer: { bold: true } } }
+{\e[1;94ma\e[0m:[\e[1;91m1\e[0m,\e[34m"s"\e[0m]}
