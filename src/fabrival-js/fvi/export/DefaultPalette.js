@@ -17,15 +17,15 @@ export class DefaultPalette {
   default: {},
   key:     { bold: true, color: "blue" },
   string:  { color: "green" },
-  integer: { color: "magenta" },
-  float:   { color: "magenta" },
-  boolean: { color: "cyan" },
-  null:    { color: "cyan" },
-  keyword: { color: "cyan" },
-  type:    { color: "blue" },
-  payload: { dim: true },
-  symbol:  { bold: true, color: "cyan" },
-  prefix:  { dim: true }
+  integer: { color: "red" },
+  float:   { color: "red" },
+  boolean: { color: "red" },
+  null:    { color: "red" },
+  keyword: { bold: true, dim: true },
+  type:    { bold: true, color: "blue" },
+  payload: { color: "yellow" },
+  symbol:  { color: "green" },
+  prefix:  { bold: true, dim: true }
 }`;
 
   /** @type {string} The `dark` palette record, as text. */
@@ -33,15 +33,15 @@ export class DefaultPalette {
   default: {},
   key:     { bold: true, color: "brightBlue" },
   string:  { color: "green" },
-  integer: { color: "brightMagenta" },
-  float:   { color: "brightMagenta" },
-  boolean: { color: "cyan" },
-  null:    { color: "cyan" },
-  keyword: { color: "cyan" },
-  type:    { color: "brightBlue" },
-  payload: { dim: true },
-  symbol:  { bold: true, color: "cyan" },
-  prefix:  { dim: true }
+  integer: { color: "brightRed" },
+  float:   { color: "brightRed" },
+  boolean: { color: "brightRed" },
+  null:    { color: "brightRed" },
+  keyword: { bold: true, dim: true },
+  type:    { bold: true, color: "brightBlue" },
+  payload: { color: "yellow" },
+  symbol:  { color: "green" },
+  prefix:  { bold: true, dim: true }
 }`;
 
   /** @type {Palette} The `light` palette. */

@@ -372,7 +372,7 @@ usage error.
 
 ```
 $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
-{^[[1ma^[[0m:[^[[35m1^[[0m,^[[32m"x"^[[0m,^[[36mtrue^[[0m]}
+{^[[1;34ma^[[0m:[^[[31m1^[[0m,^[[32m"x"^[[0m,^[[31mtrue^[[0m]}
 ```
 
 **What is colored.** The output is a sequence of spans, each of one kind:
@@ -487,15 +487,15 @@ reads the same form. The `light` palette:
   default: {},
   key:     { bold: true, color: "blue" },
   string:  { color: "green" },
-  integer: { color: "magenta" },
-  float:   { color: "magenta" },
-  boolean: { color: "cyan" },
-  null:    { color: "cyan" },
-  keyword: { color: "cyan" },
-  type:    { color: "blue" },
-  payload: { dim: true },
-  symbol:  { bold: true, color: "cyan" },
-  prefix:  { dim: true }
+  integer: { color: "red" },
+  float:   { color: "red" },
+  boolean: { color: "red" },
+  null:    { color: "red" },
+  keyword: { bold: true, dim: true },
+  type:    { bold: true, color: "blue" },
+  payload: { color: "yellow" },
+  symbol:  { color: "green" },
+  prefix:  { bold: true, dim: true }
 }
 ```
 
@@ -506,15 +506,15 @@ The `dark` palette:
   default: {},
   key:     { bold: true, color: "brightBlue" },
   string:  { color: "green" },
-  integer: { color: "brightMagenta" },
-  float:   { color: "brightMagenta" },
-  boolean: { color: "cyan" },
-  null:    { color: "cyan" },
-  keyword: { color: "cyan" },
-  type:    { color: "brightBlue" },
-  payload: { dim: true },
-  symbol:  { bold: true, color: "cyan" },
-  prefix:  { dim: true }
+  integer: { color: "brightRed" },
+  float:   { color: "brightRed" },
+  boolean: { color: "brightRed" },
+  null:    { color: "brightRed" },
+  keyword: { bold: true, dim: true },
+  type:    { bold: true, color: "brightBlue" },
+  payload: { color: "yellow" },
+  symbol:  { color: "green" },
+  prefix:  { bold: true, dim: true }
 }
 ```
 
@@ -582,8 +582,8 @@ A `<record>` that does not parse, is not a record, names an unknown kind or
 style key, or gives a malformed color is a usage error.
 
 ```
-$ fvi --tty-color=on:ansi16 --tty-color-palette='{ string: { color: "red" }, key: {} }' \
-    --write-format=compact <<<'{ a: "x" }' | cat -v
+$ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: "x" }' \
+    --tty-color-palette='{ string: { color: "red" }, key: { bold: null, color: null } }' | cat -v
 {a:^[[31m"x"^[[0m}
 ```
 
