@@ -1,30 +1,66 @@
+source-1.txt:
 "a\u{41}"
---> compact
+--
+
+$ fvi --write-format=compact < source-1.txt
 "aA"
+--
 
+source-2.txt:
 "\u{7F}\u{0A}\u{9}"
---> compact
-"\u{7f}\n\t"
+--
 
+$ fvi --write-format=compact < source-2.txt
+"\u{7f}\n\t"
+--
+
+source-3.txt:
 "a\
 b"
---> compact
-"ab"
+--
 
+$ fvi --write-format=compact < source-3.txt
+"ab"
+--
+
+source-4.txt:
 "c\
 d"
---> compact
+--
+
+$ fvi --write-format=compact < source-4.txt
 "cd"
+--
 
+source-5.txt:
 "\u{E9}"
---> compact
+--
+
+$ fvi --write-format=compact < source-5.txt
 "é"
+--
 
+source-6.txt:
 "x	y"
---> compact
-"x\ty"
+--
 
+$ fvi --write-format=compact < source-6.txt
+"x\ty"
+--
+
+source-7.txt:
 "line one
 line two"
---> compact
+--
+
+$ fvi --write-format=compact < source-7.txt
 "line one\nline two"
+--
+
+source-8.txt:
+"\u{1b}[0m \e \u{1c}"
+--
+
+$ fvi --write-format=compact < source-8.txt
+"\e[0m \e \u{1c}"
+--

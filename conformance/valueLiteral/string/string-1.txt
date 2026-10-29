@@ -1,15 +1,64 @@
+value.txt:
 "florp"
+--
 
-value.type == "string"
-value.length == 5
-value.size == 5
-value[0] == "f"
-value[1] == "l"
-value[2] == "o"
-value[3] == "r"
-value[4] == "p"
-error value[5] --> In step `[5]`: Index 5 out of range (length 5).
-error value[-1] --> In step `[-1]`: Index -1 out of range (length 5).
-error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `string`.
-value.hashUsing("fid1") == (# fid1: lWCR8xdQT6piW9ye_02-uUejEwSdBC3ZRkXdftDwsHE #)
-value.hash == (# fid1: lWCR8xdQT6piW9ye_02-uUejEwSdBC3ZRkXdftDwsHE #)
+$ fvi --write-format=compact value.type < value.txt
+"string"
+--
+
+$ fvi --write-format=compact value.length < value.txt
+5
+--
+
+$ fvi --write-format=compact value.size < value.txt
+5
+--
+
+$ fvi --write-format=compact 'value[0]' < value.txt
+"f"
+--
+
+$ fvi --write-format=compact 'value[1]' < value.txt
+"l"
+--
+
+$ fvi --write-format=compact 'value[2]' < value.txt
+"o"
+--
+
+$ fvi --write-format=compact 'value[3]' < value.txt
+"r"
+--
+
+$ fvi --write-format=compact 'value[4]' < value.txt
+"p"
+--
+
+$ fvi 'value[5]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[5]`: Index 5 out of range (length 5).
+--
+exit 1
+
+$ fvi 'value[-1]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[-1]`: Index -1 out of range (length 5).
+--
+exit 1
+
+$ fvi value.payload < value.txt
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `string`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:lWCR8xdQT6piW9ye_02-uUejEwSdBC3ZRkXdftDwsHE#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:lWCR8xdQT6piW9ye_02-uUejEwSdBC3ZRkXdftDwsHE#)
+--

@@ -1,38 +1,142 @@
+reject-1.txt:
 (= epochNsec: 1.5 =)
---> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+-- no-newline
 
+$ fvi --read=one-value < reject-1.txt
+--
+stderr:
+fvi: stdin:1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+--
+exit 1
+
+reject-2.txt:
 (= epochNsec: 1. =)
---> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+-- no-newline
 
+$ fvi --read=one-value < reject-2.txt
+--
+stderr:
+fvi: stdin:1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+--
+exit 1
+
+reject-3.txt:
 (= epochNsec: 1e3 =)
---> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+-- no-newline
 
+$ fvi --read=one-value < reject-3.txt
+--
+stderr:
+fvi: stdin:1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+--
+exit 1
+
+reject-4.txt:
 (= epochNsec: "1" =)
---> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `string`.
+-- no-newline
 
+$ fvi --read=one-value < reject-4.txt
+--
+stderr:
+fvi: stdin:1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `string`.
+--
+exit 1
+
+reject-5.txt:
 (= epochNsec: =)
---> error: 1:15: Unexpected token `=)`; expected a value.
+-- no-newline
 
+$ fvi --read=one-value < reject-5.txt
+--
+stderr:
+fvi: stdin:1:15: Unexpected token `=)`; expected a value.
+--
+exit 1
+
+reject-6.txt:
 (= epochNsec: 1_ =)
---> error: 1:15: Invalid number: `1_`.
+-- no-newline
 
+$ fvi --read=one-value < reject-6.txt
+--
+stderr:
+fvi: stdin:1:15: Invalid number: `1_`.
+--
+exit 1
+
+reject-7.txt:
 (= epochNsec: 01 =)
---> error: 1:15: Invalid number: `01`.
+-- no-newline
 
+$ fvi --read=one-value < reject-7.txt
+--
+stderr:
+fvi: stdin:1:15: Invalid number: `01`.
+--
+exit 1
+
+reject-8.txt:
 (= epochNsec: nan =)
---> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+-- no-newline
 
+$ fvi --read=one-value < reject-8.txt
+--
+stderr:
+fvi: stdin:1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.
+--
+exit 1
+
+reject-9.txt:
 (= epochNsec: { value: 1 } =)
---> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `record`.
+-- no-newline
 
+$ fvi --read=one-value < reject-9.txt
+--
+stderr:
+fvi: stdin:1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `record`.
+--
+exit 1
+
+reject-10.txt:
 (= epochNsec: [1] =)
---> error: 1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `array`.
+-- no-newline
 
+$ fvi --read=one-value < reject-10.txt
+--
+stderr:
+fvi: stdin:1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `array`.
+--
+exit 1
+
+reject-11.txt:
 (= epochNsec: 1 2 =)
---> error: 1:17: Unexpected token `2`; expected `=)`.
+-- no-newline
 
+$ fvi --read=one-value < reject-11.txt
+--
+stderr:
+fvi: stdin:1:17: Unexpected token `2`; expected `=)`.
+--
+exit 1
+
+reject-12.txt:
 (= epochnsec: 1 =)
---> error: 1:4: Not a primitive type name: `epochnsec`.
+-- no-newline
 
+$ fvi --read=one-value < reject-12.txt
+--
+stderr:
+fvi: stdin:1:4: Not a primitive type name: `epochnsec`.
+--
+exit 1
+
+reject-13.txt:
 (= epochNsec: 1 :)
---> error: 1:17: Unexpected token `:)`; expected `=)`.
+-- no-newline
+
+$ fvi --read=one-value < reject-13.txt
+--
+stderr:
+fvi: stdin:1:17: Unexpected token `:)`; expected `=)`.
+--
+exit 1

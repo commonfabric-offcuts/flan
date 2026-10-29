@@ -1,5 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/RegExp@1":{"flags":"gi","flavor":"other","source":"abc"}}
+--
 
-value.hashUsing("fid1") == (# fid1: mIZVMrG8pNi2pcZq9J0KqDGjHGTJaX7D4g2PP41Gpp0 #)
-value.hash == (# fid1: mIZVMrG8pNi2pcZq9J0KqDGjHGTJaX7D4g2PP41Gpp0 #)
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:mIZVMrG8pNi2pcZq9J0KqDGjHGTJaX7D4g2PP41Gpp0#)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
+(#fid1:mIZVMrG8pNi2pcZq9J0KqDGjHGTJaX7D4g2PP41Gpp0#)
+--

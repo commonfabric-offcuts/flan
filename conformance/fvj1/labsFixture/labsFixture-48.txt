@@ -1,8 +1,27 @@
-<-- fvj1
+value.txt:
 fvj1:{"/quote":{"/Link@1":{"id":"x"}}}
+--
 
-value.type == "record"
-value.size == 1
-value["/Link@1"].type == "record"
-value["/Link@1"].size == 1
-value["/Link@1"]["id"] == fvj1:"x"
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["/Link@1"].type' < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["/Link@1"].size' < value.txt
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["/Link@1"]["id"]' < value.txt
+fvj1:"x"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/quote":{"/Link@1":{"id":"x"}}}
+--

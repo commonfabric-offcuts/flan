@@ -1,6 +1,19 @@
+value.txt:
 (: Bytes@1: "AQ" :)
+--
 
-value.type == "instance"
-value.tag == "Bytes@1"
-value.hashUsing("fid1") == (# fid1: 7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg #)
-value.hash == (# fid1: 7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg #)
+$ fvi --write-format=compact value.type < value.txt
+"instance"
+--
+
+$ fvi --write-format=compact value.tag < value.txt
+"Bytes@1"
+--
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg#)
+--

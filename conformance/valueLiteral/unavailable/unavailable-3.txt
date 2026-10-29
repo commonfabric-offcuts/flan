@@ -1,7 +1,23 @@
+value.txt:
 (= unavailable: { errorMessage: "Boom.", reason: "error", errorKind: "provider" } =)
+--
 
-value.type == "unavailable"
-value.reason == "error"
-value.errorKind == "provider"
-value.errorMessage == "Boom."
-value.errorMessage.length == 5
+$ fvi --write-format=compact value.type < value.txt
+"unavailable"
+--
+
+$ fvi --write-format=compact value.reason < value.txt
+"error"
+--
+
+$ fvi --write-format=compact value.errorKind < value.txt
+"provider"
+--
+
+$ fvi --write-format=compact value.errorMessage < value.txt
+"Boom."
+--
+
+$ fvi --write-format=compact value.errorMessage.length < value.txt
+5
+--

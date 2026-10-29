@@ -1,9 +1,31 @@
-<-- fvj1
+value.txt:
 fvj1:{"/object":{"/a":{"/BigInt@1":"Cg"},"b":[{"/Undefined@1":null}]}}
+--
 
-value.type == "record"
-value.size == 2
-value["/a"] == fvj1:{"/BigInt@1":"Cg"}
-value["b"].type == "array"
-value["b"].length == 1
-value["b"][0] == fvj1:{"/Undefined@1":null}
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["/a"]' < value.txt
+fvj1:{"/BigInt@1":"Cg"}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["b"].type' < value.txt
+"array"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["b"].length' < value.txt
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["b"][0]' < value.txt
+fvj1:{"/Undefined@1":null}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/object":{"/a":{"/BigInt@1":"Cg"},"b":[{"/Undefined@1":null}]}}
+--

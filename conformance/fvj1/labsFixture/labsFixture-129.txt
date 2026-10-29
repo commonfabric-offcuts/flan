@@ -1,9 +1,31 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
+--
 
-value.type == "instance"
-value.tag == "Error@1"
-value.payload["type"] == fvj1:"TypeError"
-value.payload["message"] == fvj1:"not a donut"
-value.payload.type == "record"
-value.payload.size == 3
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"instance"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.tag < value.txt
+"Error@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["type"]' < value.txt
+fvj1:"TypeError"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["message"]' < value.txt
+fvj1:"not a donut"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.payload.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.payload.size < value.txt
+3
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
+--

@@ -1,28 +1,52 @@
+source-1.txt:
 (= durationNsec: 0x10 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-1.txt
 (=durationNsec:16=)
+--
 
+source-2.txt:
 (= durationNsec: +1_000 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-2.txt
 (=durationNsec:1000=)
+--
 
+source-3.txt:
 (=durationNsec:-5=)
---> simple-indented
-(= durationNsec: -5 =)
+--
 
+$ fvi --write-format=simple-indented < source-3.txt
+(= durationNsec: -5 =)
+--
+
+source-4.txt:
 (=
   durationNsec:
     0b101
 =)
---> simple-indented
-(= durationNsec: 5 =)
+--
 
+$ fvi --write-format=simple-indented < source-4.txt
+(= durationNsec: 5 =)
+--
+
+source-5.txt:
 [(= durationNsec: 1 =)]
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-5.txt
 [
   (= durationNsec: 1 =)
 ]
+--
 
+source-6.txt:
 (= durationNsec: 1 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-6.txt
 (=durationNsec:1=)
+--

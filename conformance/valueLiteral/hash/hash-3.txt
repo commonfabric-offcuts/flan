@@ -1,7 +1,23 @@
+value.txt:
 (#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#)
+--
 
-value.tag == "sha256"
-value.bytes.length == 32
-value.bytes[0] == 0xe3
-value.bytes[31] == 0x55
-value == (# "sha256": (: 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855 :) #)
+$ fvi --write-format=compact value.tag < value.txt
+"sha256"
+--
+
+$ fvi --write-format=compact value.bytes.length < value.txt
+32
+--
+
+$ fvi --write-format=compact 'value.bytes[0]' < value.txt
+227
+--
+
+$ fvi --write-format=compact 'value.bytes[31]' < value.txt
+85
+--
+
+$ fvi --write-format=compact value < value.txt
+(#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#)
+--

@@ -103,7 +103,7 @@ export class StringTokenizer extends BaseTokenizer {
     const c        = stream.peek(1);
 
     switch (c) {
-      case '\\': case '"': case 'n': case 't': case 'r': {
+      case '\\': case '"': case 'n': case 't': case 'r': case 'e': {
         stream.advance(2);
         return this._prot_token('escape', mark, StringTokenizer.#SIMPLE_ESCAPES.get(c));
       }
@@ -155,7 +155,8 @@ export class StringTokenizer extends BaseTokenizer {
    * after the backslash to the text it stands for.
    */
   static #SIMPLE_ESCAPES = new Map([
-    ['\\', '\\'], ['"', '"'], ['n', '\n'], ['t', '\t'], ['r', '\r']
+    ['\\', '\\'], ['"', '"'], ['n', '\n'], ['t', '\t'], ['r', '\r'],
+    ['e', '\x1b']
   ]);
 
   /**

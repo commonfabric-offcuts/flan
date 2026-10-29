@@ -1,5 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/BigInt@1":"_v__________________________________________________________________________________________________________________________________________________________________________"}
+--
 
-value.hashUsing("fid1") == (# fid1: DDAvIgj1hdGhGnDPQxJJy9ofeGKS30GRXLOLs_kRX-A #)
-value.hash == (# fid1: DDAvIgj1hdGhGnDPQxJJy9ofeGKS30GRXLOLs_kRX-A #)
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:DDAvIgj1hdGhGnDPQxJJy9ofeGKS30GRXLOLs_kRX-A#)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
+(#fid1:DDAvIgj1hdGhGnDPQxJJy9ofeGKS30GRXLOLs_kRX-A#)
+--

@@ -1,200 +1,174 @@
 /**
- * Runs every conformance case through the library, in-process. This mirrors
- * what `run-cli.js` checks through the CLI (see its header comment), minus
- * the CLI itself.
+ * Runs the conformance cases through the library, in-process: the same case
+ * files the CLI runner (`run-cli.js`) hands to a real shell, for the
+ * commands of the one shape `CommandLine` recognizes (see
+ * `conformance/README.md`, "The in-process run"). Each recognized command is
+ * run through `Fvi.run()` with the case's file sections as its inputs, and
+ * `| quote` as a second run; anything else is counted as skipped. Every
+ * command the migration tool writes is of that shape, so this run covers the
+ * whole migrated suite, in Node and in the browser.
  */
 
-import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
-import { FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
-import { Expression } from '@this/expression';
 import { Fabrival } from '@this/fabrival';
-import { DefaultPalette, PaletteOverride } from '@this/fvi';
-import { AnsiRenderer, Span, Stringifier } from '@this/output';
+import { Fvi } from '@this/fvi';
 import { ValueParser } from '@this/parser';
-import { ConformanceUtil } from 'fabrival-tester/conformance/ConformanceUtil.js';
+import { Utf8 } from '@this/util';
+import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
+import { CommandLine } from 'fabrival-tester/conformance/CommandLine.js';
+import { ValuesDecoder } from 'fabrival-tester/conformance/ValuesDecoder.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 
-const files = ConformanceUtil.parseAll(CONFORMANCE_FILES);
+const files = CaseFile.parseAll(
+  CONFORMANCE_FILES, ValuesDecoder.forLibrary({ ValueParser, Utf8 }));
 
-const compact  = (value) => Stringifier.stringify(value, Stringifier.COMPACT);
-const indented = (value) =>
-  Stringifier.stringify(value, Stringifier.SIMPLE_INDENTED);
+/** Collects what a run writes, as the CLI would send it on. */
+class Output {
+  /** @type {Array<string>} The stdout pieces. */
+  #stdout = [];
 
-/**
- * Parses a text in the given read format.
- *
- * @param {string} readFormat The read format.
- * @param {string} text The text.
- * @returns {object} The value.
- */
-function parseIn(readFormat, text) {
-  return (readFormat === 'fvj1')
-    ? Fvj1Parser.parseOne(text)
-    : ValueParser.parseOne(text);
+  /** @type {Array<string>} The stderr pieces. */
+  #stderr = [];
+
+  /** @returns {string} All of stdout. */
+  get stdout() {
+    return this.#stdout.join('');
+  }
+
+  /** @returns {string} All of stderr. */
+  get stderr() {
+    return this.#stderr.join('');
+  }
+
+  /**
+   * Writes a piece.
+   *
+   * @param {number} fd `1` or `2`.
+   * @param {string} text The text.
+   */
+  write(fd, text) {
+    ((fd === 1) ? this.#stdout : this.#stderr).push(text);
+  }
 }
 
 /**
- * Writes a value in the given write format, with the given `fvi` options
- * applied, of which only `--tty-color=on:<depth>`,
- * `--tty-color-mode=light|dark`, `--tty-color-palette=<record>`, and
- * `--tty-width=<n>` are understood (the ones the conversion cases use).
+ * Makes an input over bytes, as `Fvi.run()` opens one.
  *
- * @param {string} format The write format.
- * @param {Array<string>} options The options.
- * @param {object} value The value.
- * @returns {string} The text.
+ * @param {Uint8Array} bytes The bytes.
+ * @returns {{ read: Function, close: Function }} The input.
  */
-function writeIn(format, options, value) {
-  const spans = (format === 'fvj1')
-    ? Fvj1Stringifier.spans(value)
-    : Stringifier.spans(value, format);
-  let   depth     = null;
-  let   mode      = 'light';
-  let   width     = AnsiRenderer.DEFAULT_WIDTH;
-  const overrides = [];
+function inputOver(bytes) {
+  let at = 0;
 
-  for (const option of options) {
-    const match =
-      /^--tty-(color|color-mode|color-palette|width)=(.*)$/s.exec(option);
-
-    if (match?.[1] === 'color') {
-      depth = /^on:(ansi16|xterm256|rgb)$/.exec(match[2])?.[1] ?? null;
-      if (depth === null) {
-        throw new Error(`Unsupported option in a conversion case: ${option}`);
-      }
-    } else if (match?.[1] === 'color-mode') {
-      mode = match[2];
-      if (!['light', 'dark'].includes(mode)) {
-        throw new Error(`Unsupported option in a conversion case: ${option}`);
-      }
-    } else if (match?.[1] === 'color-palette') {
-      overrides.push(PaletteOverride.fromValue(ValueParser.parseOne(match[2])));
-    } else if (match?.[1] === 'width') {
-      width = Number(match[2]);
-    } else {
-      throw new Error(`Unsupported option in a conversion case: ${option}`);
-    }
-  }
-
-  const palette = overrides.reduce(
-    (p, o) => {
-      const forMode = o.forMode(mode);
-      return (forMode === null) ? p : p.withOverrides(forMode);
+  return {
+    read: (buffer) => {
+      const count = Math.min(buffer.length, bytes.length - at);
+      buffer.set(bytes.subarray(at, at + count));
+      at += count;
+      return count;
     },
-    DefaultPalette.forMode(mode));
-
-  return (depth === null)
-    ? Span.textOf(spans)
-    : new AnsiRenderer(depth, palette, { width }).render(spans);
+    close: () => null
+  };
 }
 
 /**
- * Runs a function which is expected to throw, and returns the message of what
- * it threw (or `null` if it did not throw).
+ * Runs `fvi` in-process with the given arguments, stdin, and environment,
+ * reading file sections of the given case file as files.
  *
- * @param {Function} fn The function.
- * @returns {?string} The message.
+ * @param {object} file The `CaseFile`.
+ * @param {Array<string>} args The arguments.
+ * @param {Uint8Array} stdin What stdin holds.
+ * @param {Map<string, string>} env The environment.
+ * @returns {{ status: number, stdout: string, stderr: string }} The result.
  */
-function errorMessageOf(fn) {
-  try {
-    fn();
-    return null;
-  } catch (e) {
-    return e.message;
-  }
+function runFvi(file, args, stdin, env) {
+  const output = new Output();
+  const status = Fvi.run(args, {
+    version:         'test',
+    isTTY:           false,
+    columns:         null,
+    env:             Object.fromEntries(env),
+    queryBackground: () => null,
+    write:           (fd, text) => output.write(fd, text),
+    openSource:      (path) => {
+      if (path === '-') {
+        return inputOver(stdin);
+      }
+      const section = file.fileNamed(path);
+      if (section === null) {
+        throw new Error(`ENOENT: no such file or directory, open '${path}'`);
+      }
+      return inputOver(section.bytes);
+    }
+  });
+
+  return { status, stdout: output.stdout, stderr: output.stderr };
 }
+
+/**
+ * Runs a recognized command: `fvi` with its arguments, then `quote` if the
+ * command pipes into it, as the shell would under `set -o pipefail`.
+ *
+ * @param {object} file The `CaseFile`.
+ * @param {object} command The `CommandLine`.
+ * @returns {{ status: number, stdout: string, stderr: string }} The result.
+ */
+function runCommand(file, command) {
+  const stdin  = (command.stdinFile === null)
+    ? new Uint8Array(0)
+    : file.fileNamed(command.stdinFile)?.bytes ?? new Uint8Array(0);
+  const first  = runFvi(file, command.args, stdin, command.env);
+
+  if (!command.quoted) {
+    return first;
+  }
+
+  const second = runFvi(file, ['--read=one-literal-string', 'value'],
+    Utf8.encode(first.stdout), command.env);
+
+  return {
+    status: (first.status !== 0) ? first.status : second.status,
+    stdout: second.stdout,
+    stderr: first.stderr + second.stderr
+  };
+}
+
+const text = (bytes) => Utf8.decode(bytes);
 
 beforeAll(() => {
   Fabrival.init();
 });
 
 describe('conformance suite', () => {
-  test('has files of every kind', () => {
-    const kinds = new Set(files.map((f) => f.kind));
-    expect([...kinds].sort()).toStrictEqual(['access', 'conversion', 'reject', 'round-trip']);
-  });
+  const skipped = [];
+  let   total   = 0;
 
   for (const file of files) {
     describe(file.path, () => {
-      switch (file.kind) {
-        case 'round-trip': {
-          test.each(file.cases.map((c) => [c.line, c.text]))('line %s round-trips', (line_unused, text) => {
-            const value       = ValueParser.parseOne(text);
-            const compactText = compact(value);
-            const reparsed    = ValueParser.parseOne(compactText);
+      for (const command of file.commands) {
+        const recognized = CommandLine.recognize(command.text);
 
-            expect(indented(value)).toBe(text);
-            expect(indented(reparsed)).toBe(text);
-            expect(compact(reparsed)).toBe(compactText);
-            expect(value.equals(reparsed)).toBe(true);
-          });
-          break;
+        total++;
+
+        if (recognized === null) {
+          skipped.push(`${file.path}:${command.line}: ${command.text}`);
+          continue;
         }
 
-        case 'access': {
-          test('value parses', () => {
-            expect(() => parseIn(file.readFormat, file.value.text))
-              .not.toThrow();
-          });
-          const rows = file.accesses.map(
-            (a) => [
-              a.line, a.expr, a.expected, a.expectedFvj1, a.expectedError
-            ]);
-          test.each(rows)('line %s: %s', (
-              line_unused, expr, expected, expectedFvj1, expectedError) => {
-            const value      = parseIn(file.readFormat, file.value.text);
-            const expression = Expression.parse(expr);
-            const evaluate   = () => expression.evaluate(value);
+        test(`line ${command.line}: ${command.text}`, () => {
+          const result = runCommand(file, recognized);
 
-            if (expectedFvj1 !== null) {
-              expect(Fvj1Stringifier.stringify(evaluate())).toBe(expectedFvj1);
-            } else if (expected === null) {
-              expect(evaluate).toThrow(FabrivalRuntimeError);
-              if (expectedError !== null) {
-                expect(evaluate).toThrow(expectedError);
-                expect(errorMessageOf(evaluate)).toBe(expectedError);
-              }
-            } else {
-              const result = evaluate();
-              const want   = ValueParser.parseOne(expected);
-              expect(compact(result)).toBe(compact(want));
-              expect(result.equals(want)).toBe(true);
-            }
-          });
-          break;
-        }
-
-        case 'reject': {
-          const rows = file.cases.map(
-            (c) => [c.line, c.text, c.readFormat, c.expectedError]);
-          test.each(rows)('line %s is rejected', (line_unused, text, readFormat, expectedError) => {
-            const parse = () => parseIn(readFormat, text);
-
-            expect(parse).toThrow(FabrivalSyntaxError);
-            if (expectedError !== null) {
-              expect(errorMessageOf(parse)).toBe(expectedError);
-            }
-          });
-          break;
-        }
-
-        case 'conversion': {
-          const rows = file.cases.map((c) => [
-            c.line, c.format, c.options, c.source, c.readFormat, c.expected
-          ]);
-          test.each(rows)('line %s converts to %s', (
-              line_unused, format, options, source, readFormat, expected) => {
-            const value = parseIn(readFormat, source);
-
-            expect(writeIn(format, options, value)).toBe(expected);
-          });
-          break;
-        }
-
-        default: {
-          throw new Error(`Unknown case kind: ${file.kind}`);
-        }
+          expect(result.stdout).toBe(text(command.stdout));
+          expect(result.stderr).toBe(text(command.stderr));
+          expect(result.status).toBe(command.status);
+        });
       }
     });
   }
+
+  test('runs most of the suite in-process', () => {
+    // Commands outside the recognized shape are CLI-only; there should be
+    // few of them, and the migrated suite has none.
+    expect(files.length).toBeGreaterThan(0);
+    expect(skipped.length).toBeLessThan(total / 10);
+  });
 });

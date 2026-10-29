@@ -1,7 +1,23 @@
+value.txt:
 (# "abc def": (: 0x00ff :) #)
+--
 
-value.tag == "abc def"
-value.bytes == (: 0x00ff :)
-value.bytes.size == 2
-value.bytes[1] == 255
-value == (# "abc def": AP8 #)
+$ fvi --write-format=compact value.tag < value.txt
+"abc def"
+--
+
+$ fvi --write-format=compact value.bytes < value.txt
+(:0x00ff:)
+--
+
+$ fvi --write-format=compact value.bytes.size < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value.bytes[1]' < value.txt
+255
+--
+
+$ fvi --write-format=compact value < value.txt
+(#"abc def":AP8#)
+--

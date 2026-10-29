@@ -1,12 +1,58 @@
+value.txt:
 [1, void, void * 2, 3, void]
+--
 
-value.type == "array"
-value.length == 6
-value.size == 2
-value[0] == 1
-value[4] == 3
-error value[1] --> In step `[1]`: Index 1 is a hole.
-error value[2] --> In step `[2]`: Index 2 is a hole.
-error value[3] --> In step `[3]`: Index 3 is a hole.
-error value[5] --> In step `[5]`: Index 5 is a hole.
-error value[6] --> In step `[6]`: Index 6 out of range (length 6).
+$ fvi --write-format=compact value.type < value.txt
+"array"
+--
+
+$ fvi --write-format=compact value.length < value.txt
+6
+--
+
+$ fvi --write-format=compact value.size < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value[0]' < value.txt
+1
+--
+
+$ fvi --write-format=compact 'value[4]' < value.txt
+3
+--
+
+$ fvi 'value[1]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[1]`: Index 1 is a hole.
+--
+exit 1
+
+$ fvi 'value[2]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[2]`: Index 2 is a hole.
+--
+exit 1
+
+$ fvi 'value[3]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[3]`: Index 3 is a hole.
+--
+exit 1
+
+$ fvi 'value[5]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[5]`: Index 5 is a hole.
+--
+exit 1
+
+$ fvi 'value[6]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[6]`: Index 6 out of range (length 6).
+--
+exit 1

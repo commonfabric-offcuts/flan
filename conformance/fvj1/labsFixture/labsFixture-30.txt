@@ -1,7 +1,23 @@
-<-- fvj1
+value.txt:
 fvj1:{"b":1,"a":2}
+--
 
-value.type == "record"
-value.size == 2
-value["a"] == fvj1:2
-value["b"] == fvj1:1
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["a"]' < value.txt
+fvj1:2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["b"]' < value.txt
+fvj1:1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"a":2,"b":1}
+--

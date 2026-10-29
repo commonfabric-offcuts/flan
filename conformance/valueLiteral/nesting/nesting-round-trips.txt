@@ -1,3 +1,4 @@
+indented-1.txt:
 [
   (:
     Tagged@1: {
@@ -18,3 +19,20 @@
     rec: {}
   }
 ]
+--
+
+compact-1.txt:
+[(:Tagged@1:{k:@sym}:),(:0x0102:),{bytes:(:0x:),empty:[],nested:[{deep:(:T:"x":)}],rec:{}}]
+--
+
+$ fvi --write-format=compact < indented-1.txt
+-- < compact-1.txt
+
+$ fvi < compact-1.txt
+-- < indented-1.txt
+
+$ fvi < indented-1.txt
+-- < indented-1.txt
+
+$ fvi --write-format=compact < compact-1.txt
+-- < compact-1.txt

@@ -1,7 +1,23 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Link@1":{}}
+--
 
-value.type == "instance"
-value.tag == "Link@1"
-value.payload.type == "record"
-value.payload.size == 0
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"instance"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.tag < value.txt
+"Link@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.payload.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.payload.size < value.txt
+0
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/Link@1":{}}
+--

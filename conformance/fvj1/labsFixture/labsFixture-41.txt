@@ -1,6 +1,19 @@
-<-- fvj1
+value.txt:
 fvj1:{"u":{"/Undefined@1":null}}
+--
 
-value.type == "record"
-value.size == 1
-value["u"] == fvj1:{"/Undefined@1":null}
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["u"]' < value.txt
+fvj1:{"/Undefined@1":null}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"u":{"/Undefined@1":null}}
+--

@@ -1,5 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/DurationNsec@1":"O5rKAA"}
+--
 
-value.hashUsing("fid1") == (# fid1: qL_BInV_8Nj8w-9m8htBjvYCxJw7iFdpr5nQeWiq9gc #)
-value.hash == (# fid1: qL_BInV_8Nj8w-9m8htBjvYCxJw7iFdpr5nQeWiq9gc #)
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:qL_BInV_8Nj8w-9m8htBjvYCxJw7iFdpr5nQeWiq9gc#)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
+(#fid1:qL_BInV_8Nj8w-9m8htBjvYCxJw7iFdpr5nQeWiq9gc#)
+--

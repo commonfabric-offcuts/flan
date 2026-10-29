@@ -1,9 +1,37 @@
-<-- fvj1
+value.txt:
 fvj1:[{"/hole":1000000},"x"]
+--
 
-value.type == "array"
-value.length == 1000001
-error value[0]
-error value[999999]
-value[1000000] == fvj1:"x"
-value.size == 1
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"array"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.length < value.txt
+1000001
+--
+
+$ fvi --read-format=fvj1 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Index 0 is a hole.
+--
+exit 1
+
+$ fvi --read-format=fvj1 'value[999999]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[999999]`: Index 999999 is a hole.
+--
+exit 1
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value[1000000]' < value.txt
+fvj1:"x"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:[{"/hole":1000000},"x"]
+--

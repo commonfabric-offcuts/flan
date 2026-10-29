@@ -1,8 +1,21 @@
+value.txt:
 [	1 ,
 	{ a : 2 ,	b:3 }	,
   "x" ]
+--
 
-value.size == 3
-value[1]["a"] == 2
-value[1]["b"] == 3
-value[2] == "x"
+$ fvi --write-format=compact value.size < value.txt
+3
+--
+
+$ fvi --write-format=compact 'value[1]["a"]' < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value[1]["b"]' < value.txt
+3
+--
+
+$ fvi --write-format=compact 'value[2]' < value.txt
+"x"
+--

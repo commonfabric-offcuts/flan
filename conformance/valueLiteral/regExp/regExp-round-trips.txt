@@ -1,3 +1,4 @@
+indented-1.txt:
 (=
   regExp: {
     flags: "i",
@@ -5,7 +6,25 @@
     source: "a+b"
   }
 =)
+--
 
+compact-1.txt:
+(=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
+--
+
+$ fvi --write-format=compact < indented-1.txt
+-- < compact-1.txt
+
+$ fvi < compact-1.txt
+-- < indented-1.txt
+
+$ fvi < indented-1.txt
+-- < indented-1.txt
+
+$ fvi --write-format=compact < compact-1.txt
+-- < compact-1.txt
+
+indented-2.txt:
 (=
   regExp: {
     flags: "",
@@ -13,7 +32,25 @@
     source: "^\\d{3}-\\d{4}$"
   }
 =)
+--
 
+compact-2.txt:
+(=regExp:{flags:"",flavor:"es2025",source:"^\\d{3}-\\d{4}$"}=)
+--
+
+$ fvi --write-format=compact < indented-2.txt
+-- < compact-2.txt
+
+$ fvi < compact-2.txt
+-- < indented-2.txt
+
+$ fvi < indented-2.txt
+-- < indented-2.txt
+
+$ fvi --write-format=compact < compact-2.txt
+-- < compact-2.txt
+
+indented-3.txt:
 (=
   regExp: {
     flags: "x",
@@ -21,7 +58,25 @@
     source: "(?<year>\\d{4})"
   }
 =)
+--
 
+compact-3.txt:
+(=regExp:{flags:"x",flavor:"pcre2",source:"(?<year>\\d{4})"}=)
+--
+
+$ fvi --write-format=compact < indented-3.txt
+-- < compact-3.txt
+
+$ fvi < compact-3.txt
+-- < indented-3.txt
+
+$ fvi < indented-3.txt
+-- < indented-3.txt
+
+$ fvi --write-format=compact < compact-3.txt
+-- < compact-3.txt
+
+indented-4.txt:
 (=
   regExp: {
     flags: "",
@@ -29,7 +84,25 @@
     source: ""
   }
 =)
+--
 
+compact-4.txt:
+(=regExp:{flags:"",flavor:"",source:""}=)
+--
+
+$ fvi --write-format=compact < indented-4.txt
+-- < compact-4.txt
+
+$ fvi < compact-4.txt
+-- < indented-4.txt
+
+$ fvi < indented-4.txt
+-- < indented-4.txt
+
+$ fvi --write-format=compact < compact-4.txt
+-- < compact-4.txt
+
+indented-5.txt:
 {
   pattern: (=
     regExp: {
@@ -39,3 +112,20 @@
     }
   =)
 }
+--
+
+compact-5.txt:
+{pattern:(=regExp:{flags:"g",flavor:"es2025",source:"x"}=)}
+--
+
+$ fvi --write-format=compact < indented-5.txt
+-- < compact-5.txt
+
+$ fvi < compact-5.txt
+-- < indented-5.txt
+
+$ fvi < indented-5.txt
+-- < indented-5.txt
+
+$ fvi --write-format=compact < compact-5.txt
+-- < compact-5.txt

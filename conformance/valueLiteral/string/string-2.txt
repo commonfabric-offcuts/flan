@@ -1,14 +1,51 @@
+value.txt:
 "a\"b\\c\td\re\u{41}\u{1F600}\u{D800}"
+--
 
-value.type == "string"
-value.length == 12
-value.size == 12
-value[1] == "\""
-value[3] == "\\"
-value[5] == "\t"
-value[7] == "\r"
-value[9] == "A"
-value[10] == "\u{1F600}"
-value[10].length == 1
-value[11] == "\u{D800}"
-value[11].length == 1
+$ fvi --write-format=compact value.type < value.txt
+"string"
+--
+
+$ fvi --write-format=compact value.length < value.txt
+12
+--
+
+$ fvi --write-format=compact value.size < value.txt
+12
+--
+
+$ fvi --write-format=compact 'value[1]' < value.txt
+"\""
+--
+
+$ fvi --write-format=compact 'value[3]' < value.txt
+"\\"
+--
+
+$ fvi --write-format=compact 'value[5]' < value.txt
+"\t"
+--
+
+$ fvi --write-format=compact 'value[7]' < value.txt
+"\r"
+--
+
+$ fvi --write-format=compact 'value[9]' < value.txt
+"A"
+--
+
+$ fvi --write-format=compact 'value[10]' < value.txt
+"😀"
+--
+
+$ fvi --write-format=compact 'value[10].length' < value.txt
+1
+--
+
+$ fvi --write-format=compact 'value[11]' < value.txt
+"\u{d800}"
+--
+
+$ fvi --write-format=compact 'value[11].length' < value.txt
+1
+--

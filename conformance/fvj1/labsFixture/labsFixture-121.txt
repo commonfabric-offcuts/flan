@@ -1,4 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"AwQ","publicKey":"AQI"}}
+--
 
-value == fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"AwQ","publicKey":"AQI"}}
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.txt
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"AwQ","publicKey":"AQI"}}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"AwQ","publicKey":"AQI"}}
+--

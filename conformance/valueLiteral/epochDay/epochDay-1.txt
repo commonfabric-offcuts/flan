@@ -1,15 +1,79 @@
+value.txt:
 (= epochDay: 1_000 =)
+--
 
-value.type == "epochDay"
-value.value == 1000
-value.value.type == "integer"
-error value.length --> In step `.length`: Cannot get `.length` of a value of type `epochDay`.
-error value.size --> In step `.size`: Cannot get `.size` of a value of type `epochDay`.
-error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `epochDay`.
-error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `epochDay`.
-error value.string --> In step `.string`: Cannot get `.string` of a value of type `epochDay`.
-error value.bytes --> In step `.bytes`: Cannot get `.bytes` of a value of type `epochDay`.
-error value[0] --> In step `[0]`: Cannot index a value of type `epochDay`.
-error value["value"] --> In step `["value"]`: Cannot index a value of type `epochDay`.
-value.hashUsing("fid1") == (# fid1: T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY #)
-value.hash == (# fid1: T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY #)
+$ fvi --write-format=compact value.type < value.txt
+"epochDay"
+--
+
+$ fvi --write-format=compact value.value < value.txt
+1000
+--
+
+$ fvi --write-format=compact value.value.type < value.txt
+"integer"
+--
+
+$ fvi value.length < value.txt
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi value.size < value.txt
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi value.payload < value.txt
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi value.tag < value.txt
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi value.string < value.txt
+--
+stderr:
+fvi: stdin: In step `.string`: Cannot get `.string` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi value.bytes < value.txt
+--
+stderr:
+fvi: stdin: In step `.bytes`: Cannot get `.bytes` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `epochDay`.
+--
+exit 1
+
+$ fvi 'value["value"]' < value.txt
+--
+stderr:
+fvi: stdin: In step `["value"]`: Cannot index a value of type `epochDay`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#)
+--

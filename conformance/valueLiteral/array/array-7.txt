@@ -1,9 +1,37 @@
+value.txt:
 [10, 20]
+--
 
-value [1] == 20
-value[ 1 ] == 20
-value [ 0 ] == 10
-value .length == 2
-value . size == 2
-error value["1"] --> In step `["1"]`: Index must be an integer; got a value of type `string`.
-error value["0"] --> In step `["0"]`: Index must be an integer; got a value of type `string`.
+$ fvi --write-format=compact 'value [1]' < value.txt
+20
+--
+
+$ fvi --write-format=compact 'value[ 1 ]' < value.txt
+20
+--
+
+$ fvi --write-format=compact 'value [ 0 ]' < value.txt
+10
+--
+
+$ fvi --write-format=compact 'value .length' < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value . size' < value.txt
+2
+--
+
+$ fvi 'value["1"]' < value.txt
+--
+stderr:
+fvi: stdin: In step `["1"]`: Index must be an integer; got a value of type `string`.
+--
+exit 1
+
+$ fvi 'value["0"]' < value.txt
+--
+stderr:
+fvi: stdin: In step `["0"]`: Index must be an integer; got a value of type `string`.
+--
+exit 1

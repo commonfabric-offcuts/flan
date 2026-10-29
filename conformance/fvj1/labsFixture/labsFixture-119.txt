@@ -1,4 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Hash@1":{"hash":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","tag":"fid1"}}
+--
 
-value == fvj1:{"/Hash@1":{"hash":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","tag":"fid1"}}
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.txt
+fvj1:{"/Hash@1":{"hash":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","tag":"fid1"}}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/Hash@1":{"hash":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","tag":"fid1"}}
+--

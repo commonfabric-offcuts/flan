@@ -1,4 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:false
+--
 
-value == fvj1:false
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.txt
+fvj1:false
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:false
+--

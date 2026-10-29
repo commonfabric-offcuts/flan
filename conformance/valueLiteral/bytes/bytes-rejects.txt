@@ -1,20 +1,76 @@
+reject-1.txt:
 (:0x1:)
---> error: 1:5: Odd number of hex digits: `1`.
+-- no-newline
 
+$ fvi --read=one-value < reject-1.txt
+--
+stderr:
+fvi: stdin:1:5: Odd number of hex digits: `1`.
+--
+exit 1
+
+reject-2.txt:
 (:0x123:)
---> error: 1:5: Odd number of hex digits: `123`.
+-- no-newline
 
+$ fvi --read=one-value < reject-2.txt
+--
+stderr:
+fvi: stdin:1:5: Odd number of hex digits: `123`.
+--
+exit 1
+
+reject-3.txt:
 (:0xgg:)
---> error: 1:5: Invalid hex digits: `gg`.
+-- no-newline
 
+$ fvi --read=one-value < reject-3.txt
+--
+stderr:
+fvi: stdin:1:5: Invalid hex digits: `gg`.
+--
+exit 1
+
+reject-4.txt:
 (:0x 12 3 4:)
---> error: 1:9: Odd number of hex digits: `3`.
+-- no-newline
 
+$ fvi --read=one-value < reject-4.txt
+--
+stderr:
+fvi: stdin:1:9: Odd number of hex digits: `3`.
+--
+exit 1
+
+reject-5.txt:
 (:0x12
---> error: 1:7: Expected hex digits or `:)`.
+-- no-newline
 
+$ fvi --read=one-value < reject-5.txt
+--
+stderr:
+fvi: stdin:1:7: Expected hex digits or `:)`.
+--
+exit 1
+
+reject-6.txt:
 (:0x12,34:)
---> error: 1:7: Unexpected token `,`; expected hex digits or `:)`.
+-- no-newline
 
+$ fvi --read=one-value < reject-6.txt
+--
+stderr:
+fvi: stdin:1:7: Unexpected token `,`; expected hex digits or `:)`.
+--
+exit 1
+
+reject-7.txt:
 (:0x 12_34 :)
---> error: 1:6: Invalid hex digits: `12_34`.
+-- no-newline
+
+$ fvi --read=one-value < reject-7.txt
+--
+stderr:
+fvi: stdin:1:6: Invalid hex digits: `12_34`.
+--
+exit 1

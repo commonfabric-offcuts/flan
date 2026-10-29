@@ -1,2 +1,10 @@
+reject-1.txt:
 nul
---> error: 1:1: Unexpected word: `nul`.
+-- no-newline
+
+$ fvi --read=one-value < reject-1.txt
+--
+stderr:
+fvi: stdin:1:1: Unexpected word: `nul`.
+--
+exit 1

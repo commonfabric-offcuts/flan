@@ -1,15 +1,55 @@
-<-- fvj1
+value.txt:
 fvj1:{"":4,"B":3,"a":2,"b":1,"é":6,"é":5,"\ud800":10,"\udc00":9,"￿":7,"😀":8}
+--
 
-value.type == "record"
-value.size == 10
-value[""] == fvj1:4
-value["B"] == fvj1:3
-value["a"] == fvj1:2
-value["b"] == fvj1:1
-value["é"] == fvj1:6
-value["é"] == fvj1:5
-value["\u{d800}"] == fvj1:10
-value["\u{dc00}"] == fvj1:9
-value["￿"] == fvj1:7
-value["😀"] == fvj1:8
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+10
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value[""]' < value.txt
+fvj1:4
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["B"]' < value.txt
+fvj1:3
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["a"]' < value.txt
+fvj1:2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["b"]' < value.txt
+fvj1:1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["é"]' < value.txt
+fvj1:6
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["é"]' < value.txt
+fvj1:5
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["\u{d800}"]' < value.txt
+fvj1:10
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["\u{dc00}"]' < value.txt
+fvj1:9
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["￿"]' < value.txt
+fvj1:7
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["😀"]' < value.txt
+fvj1:8
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"":4,"B":3,"a":2,"b":1,"é":6,"é":5,"\ud800":10,"\udc00":9,"￿":7,"😀":8}
+--

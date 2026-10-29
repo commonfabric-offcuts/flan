@@ -1,7 +1,23 @@
+value.txt:
 (: "Abc": [1, 2] :)
+--
 
-value.type == "instance"
-value.tag == "Abc"
-value.payload.type == "array"
-value.payload.length == 2
-value.payload[1] == 2
+$ fvi --write-format=compact value.type < value.txt
+"instance"
+--
+
+$ fvi --write-format=compact value.tag < value.txt
+"Abc"
+--
+
+$ fvi --write-format=compact value.payload.type < value.txt
+"array"
+--
+
+$ fvi --write-format=compact value.payload.length < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value.payload[1]' < value.txt
+2
+--

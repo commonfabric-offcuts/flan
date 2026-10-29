@@ -1,6 +1,19 @@
+value.txt:
 (= string: "abc" =)
+--
 
-value.type == "string"
-value == "abc"
-value.length == 3
-value[1] == "b"
+$ fvi --write-format=compact value.type < value.txt
+"string"
+--
+
+$ fvi --write-format=compact value < value.txt
+"abc"
+--
+
+$ fvi --write-format=compact value.length < value.txt
+3
+--
+
+$ fvi --write-format=compact 'value[1]' < value.txt
+"b"
+--

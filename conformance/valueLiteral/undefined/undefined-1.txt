@@ -1,7 +1,29 @@
+value.txt:
 undefined
+--
 
-value.type == "undefined"
-error value.size --> In step `.size`: Cannot get `.size` of a value of type `undefined`.
-error value[0] --> In step `[0]`: Cannot index a value of type `undefined`.
-value.hashUsing("fid1") == (# fid1: u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I #)
-value.hash == (# fid1: u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I #)
+$ fvi --write-format=compact value.type < value.txt
+"undefined"
+--
+
+$ fvi value.size < value.txt
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `undefined`.
+--
+exit 1
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `undefined`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I#)
+--

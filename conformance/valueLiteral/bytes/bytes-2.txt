@@ -1,9 +1,31 @@
+value.txt:
 (:0x AB cD 12 ef:)
+--
 
-value.type == "bytes"
-value.length == 4
-value.size == 4
-value[0] == 171
-value[1] == 205
-value[2] == 0x12
-value[3] == 239
+$ fvi --write-format=compact value.type < value.txt
+"bytes"
+--
+
+$ fvi --write-format=compact value.length < value.txt
+4
+--
+
+$ fvi --write-format=compact value.size < value.txt
+4
+--
+
+$ fvi --write-format=compact 'value[0]' < value.txt
+171
+--
+
+$ fvi --write-format=compact 'value[1]' < value.txt
+205
+--
+
+$ fvi --write-format=compact 'value[2]' < value.txt
+18
+--
+
+$ fvi --write-format=compact 'value[3]' < value.txt
+239
+--

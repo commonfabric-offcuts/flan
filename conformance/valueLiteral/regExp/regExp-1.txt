@@ -1,17 +1,84 @@
+value.txt:
 (= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
+--
 
-value.type == "regExp"
-value.source == "a+b"
-value.source.type == "string"
-value.flags == "i"
-value.flavor == "es2025"
-value.source.length == 3
-error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `regExp`.
-error value.value --> In step `.value`: Cannot get `.value` of a value of type `regExp`.
-error value.size --> In step `.size`: Cannot get `.size` of a value of type `regExp`.
-error value.length --> In step `.length`: Cannot get `.length` of a value of type `regExp`.
-error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `regExp`.
-error value[0] --> In step `[0]`: Cannot index a value of type `regExp`.
-error value["source"] --> In step `["source"]`: Cannot index a value of type `regExp`.
-value.hashUsing("fid1") == (# fid1: A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw #)
-value.hash == (# fid1: A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw #)
+$ fvi --write-format=compact value.type < value.txt
+"regExp"
+--
+
+$ fvi --write-format=compact value.source < value.txt
+"a+b"
+--
+
+$ fvi --write-format=compact value.source.type < value.txt
+"string"
+--
+
+$ fvi --write-format=compact value.flags < value.txt
+"i"
+--
+
+$ fvi --write-format=compact value.flavor < value.txt
+"es2025"
+--
+
+$ fvi --write-format=compact value.source.length < value.txt
+3
+--
+
+$ fvi value.payload < value.txt
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `regExp`.
+--
+exit 1
+
+$ fvi value.value < value.txt
+--
+stderr:
+fvi: stdin: In step `.value`: Cannot get `.value` of a value of type `regExp`.
+--
+exit 1
+
+$ fvi value.size < value.txt
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `regExp`.
+--
+exit 1
+
+$ fvi value.length < value.txt
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `regExp`.
+--
+exit 1
+
+$ fvi value.tag < value.txt
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `regExp`.
+--
+exit 1
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `regExp`.
+--
+exit 1
+
+$ fvi 'value["source"]' < value.txt
+--
+stderr:
+fvi: stdin: In step `["source"]`: Cannot index a value of type `regExp`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw#)
+--

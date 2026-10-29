@@ -1,8 +1,33 @@
+value.txt:
 [1, 2]
+--
 
-value.hashUsing("fid1") == (# fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY #)
-value.hash == (# fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY #)
-value[0].hash == (# fid1: Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c #)
-value.hashUsing("fid1").hash == (# fid1: 1Zgq9UurFMGr-hil8vrdQX72rb4hzM0lZf9xF-CVvpA #)
-error value.hash() --> In step `.hash()`: Unknown method `.hash()`.
-error value.hash("fid1") --> In step `.hash("fid1")`: Unknown method `.hash()`.
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY#)
+--
+
+$ fvi --write-format=compact 'value[0].hash' < value.txt
+(#fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c#)
+--
+
+$ fvi --write-format=compact 'value.hashUsing("fid1").hash' < value.txt
+(#fid1:1Zgq9UurFMGr-hil8vrdQX72rb4hzM0lZf9xF-CVvpA#)
+--
+
+$ fvi 'value.hash()' < value.txt
+--
+stderr:
+fvi: stdin: In step `.hash()`: Unknown method `.hash()`.
+--
+exit 1
+
+$ fvi 'value.hash("fid1")' < value.txt
+--
+stderr:
+fvi: stdin: In step `.hash("fid1")`: Unknown method `.hash()`.
+--
+exit 1

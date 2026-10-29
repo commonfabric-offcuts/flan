@@ -166,7 +166,7 @@ $ printf 'hello\nworld' | fvi --read=one-literal-string
 "hello\nworld"
 
 $ fvi --tty-color=on:ansi16 --write-format=compact <<<'[1]' | fvi --read=one-literal-string
-"[\u{1b}[31m1\u{1b}[0m]\n"
+"[\e[31m1\e[0m]\n"
 ```
 
 ### Values from the command line

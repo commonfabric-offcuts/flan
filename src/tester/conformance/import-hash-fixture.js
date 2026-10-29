@@ -9,12 +9,12 @@
  * and its `hash` under `fid1` (the byte `stream` fed to SHA-256, the
  * `digest`, and the `string` form `fid1:<base64url>`); see
  * `hash-conformance.md` beside the fixture in `labs`. This tool writes, into
- * `<out-dir>` (whose name is the area), one access file per entry,
+ * `<out-dir>` (whose name is the area), one case file per entry,
  * `<area>-<N>.txt`, numbered in fixture order among the entries written: the
- * entry's `text` as the value, read as FVJ1, followed by two access lines
- * which both expect the entry's hash, `value.hashUsing("fid1") ==
- * (# fid1: <base64url> #)` and `value.hash == (# fid1: <base64url> #)`
- * (`fid1` being the language's default algorithm). The unit test
+ * entry's `text` as a `value.txt` section, and two commands which read it as
+ * FVJ1 and expect the entry's hash in compact form, `(#fid1:<base64url>#)`,
+ * one for `value.hashUsing("fid1")` and one for `value.hash` (`fid1` being
+ * the language's default algorithm). The unit test
  * `fabrival/test/hashFixture.test.js` checks the `stream` and `digest` of
  * every entry in-process; these cases check the same hashes through the
  * CLI.
@@ -39,6 +39,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { argv, exit } from 'node:process';
 
+import { CaseWriter } from './CaseWriter.js';
 import { LabsFixtures } from './LabsFixtures.js';
 
 /** @type {Set<string>} Tags of `labs` instance types; unknown tags here. */
@@ -107,16 +108,19 @@ function caseTextOf(fvi, entry) {
     throw new Error(`Unexpected hash string: ${entry.hash.string}`);
   }
 
-  const expected = `(# fid1: ${match[1]} #)`;
+  const expected = `(#fid1:${match[1]}#)\n`;
+  const writer   = new CaseWriter();
+  const args     = ['--read-format=fvj1', '--write-format=compact'];
 
-  return [
-    '<-- fvj1',
-    entry.text,
-    '',
-    `value.hashUsing("fid1") == ${expected}`,
-    `value.hash == ${expected}`,
-    ''
-  ].join('\n');
+  writer.file('value.txt', `${entry.text}\n`);
+  writer.command(
+    CaseWriter.fviCommand([...args, 'value.hashUsing("fid1")'], 'value.txt'),
+    { stdout: expected });
+  writer.command(
+    CaseWriter.fviCommand([...args, 'value.hash'], 'value.txt'),
+    { stdout: expected });
+
+  return writer.text;
 }
 
 /**

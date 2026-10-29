@@ -1,19 +1,39 @@
+source-1.txt:
 0x1F
---> compact
+--
+
+$ fvi --write-format=compact < source-1.txt
 31
+--
 
+source-2.txt:
 +1_000
---> compact
+--
+
+$ fvi --write-format=compact < source-2.txt
 1000
+--
 
+source-3.txt:
 -0b101
---> compact
+--
+
+$ fvi --write-format=compact < source-3.txt
 -5
+--
 
+source-4.txt:
 -0
---> compact
-0
+--
 
+$ fvi --write-format=compact < source-4.txt
+0
+--
+
+source-5.txt:
 0X_ff
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-5.txt
 255
+--

@@ -1,6 +1,6 @@
 /**
  * Loads the conformance case files from disk, in the shape that
- * `ConformanceUtil` wants. Node-only.
+ * `CaseFile.parseAll()` takes. Node-only.
  */
 
 import { readdir, readFile } from 'node:fs/promises';

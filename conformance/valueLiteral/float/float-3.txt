@@ -1,11 +1,39 @@
+value.txt:
 [.5, 5., -.5, +.5, 1E5, 1.5E-3, 2.E+1]
+--
 
-value.size == 7
-value[0] == 0.5
-value[1] == 5.0
-value[1].type == "float"
-value[2] == -0.5
-value[3] == 0.5
-value[4] == 100000.0
-value[5] == 0.0015
-value[6] == 20.0
+$ fvi --write-format=compact value.size < value.txt
+7
+--
+
+$ fvi --write-format=compact 'value[0]' < value.txt
+0.5
+--
+
+$ fvi --write-format=compact 'value[1]' < value.txt
+5.
+--
+
+$ fvi --write-format=compact 'value[1].type' < value.txt
+"float"
+--
+
+$ fvi --write-format=compact 'value[2]' < value.txt
+-0.5
+--
+
+$ fvi --write-format=compact 'value[3]' < value.txt
+0.5
+--
+
+$ fvi --write-format=compact 'value[4]' < value.txt
+100000.
+--
+
+$ fvi --write-format=compact 'value[5]' < value.txt
+0.0015
+--
+
+$ fvi --write-format=compact 'value[6]' < value.txt
+20.
+--

@@ -1,6 +1,22 @@
+value.txt:
 (= unavailable: { reason: "error", errorKind: "network" } =)
+--
 
-value.type == "unavailable"
-value.reason == "error"
-value.errorKind == "network"
-error value.errorMessage --> In step `.errorMessage`: Cannot get `.errorMessage` of an `unavailable` that carries no message.
+$ fvi --write-format=compact value.type < value.txt
+"unavailable"
+--
+
+$ fvi --write-format=compact value.reason < value.txt
+"error"
+--
+
+$ fvi --write-format=compact value.errorKind < value.txt
+"network"
+--
+
+$ fvi value.errorMessage < value.txt
+--
+stderr:
+fvi: stdin: In step `.errorMessage`: Cannot get `.errorMessage` of an `unavailable` that carries no message.
+--
+exit 1

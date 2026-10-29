@@ -1,4 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/DurationNsec@1":"O5rKAA"}
+--
 
-value == fvj1:{"/DurationNsec@1":"O5rKAA"}
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.txt
+fvj1:{"/DurationNsec@1":"O5rKAA"}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/DurationNsec@1":"O5rKAA"}
+--

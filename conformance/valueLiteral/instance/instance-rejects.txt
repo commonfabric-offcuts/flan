@@ -1,26 +1,98 @@
+reject-1.txt:
 (: :)
---> error: 1:4: Unexpected token `:)`; expected a tag.
+-- no-newline
 
+$ fvi --read=one-value < reject-1.txt
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `:)`; expected a tag.
+--
+exit 1
+
+reject-2.txt:
 (: Abc :)
---> error: 1:8: Unexpected token `:)`; expected `:`.
+-- no-newline
 
+$ fvi --read=one-value < reject-2.txt
+--
+stderr:
+fvi: stdin:1:8: Unexpected token `:)`; expected `:`.
+--
+exit 1
+
+reject-3.txt:
 (: Abc: :)
---> error: 1:9: Unexpected token `:)`; expected a value.
+-- no-newline
 
+$ fvi --read=one-value < reject-3.txt
+--
+stderr:
+fvi: stdin:1:9: Unexpected token `:)`; expected a value.
+--
+exit 1
+
+reject-4.txt:
 (: 1abc: 1 :)
---> error: 1:4: Invalid tag: `1abc`.
+-- no-newline
 
+$ fvi --read=one-value < reject-4.txt
+--
+stderr:
+fvi: stdin:1:4: Invalid tag: `1abc`.
+--
+exit 1
+
+reject-5.txt:
 (: Abc@01: 1 :)
---> error: 1:4: Invalid tag version: `Abc@01`.
+-- no-newline
 
+$ fvi --read=one-value < reject-5.txt
+--
+stderr:
+fvi: stdin:1:4: Invalid tag version: `Abc@01`.
+--
+exit 1
+
+reject-6.txt:
 (: Abc@: 1 :)
---> error: 1:4: Invalid tag version: `Abc@`.
+-- no-newline
 
+$ fvi --read=one-value < reject-6.txt
+--
+stderr:
+fvi: stdin:1:4: Invalid tag version: `Abc@`.
+--
+exit 1
+
+reject-7.txt:
 (: Abc: 1
---> error: 1:10: Expected `:)`.
+-- no-newline
 
+$ fvi --read=one-value < reject-7.txt
+--
+stderr:
+fvi: stdin:1:10: Expected `:)`.
+--
+exit 1
+
+reject-8.txt:
 {: Abc: 1 :}
---> error: 1:2: Unexpected token `:`; expected a record key.
+-- no-newline
 
+$ fvi --read=one-value < reject-8.txt
+--
+stderr:
+fvi: stdin:1:2: Unexpected token `:`; expected a record key.
+--
+exit 1
+
+reject-9.txt:
 (: Abc: 1, :)
---> error: 1:10: Unexpected token `,`; expected `:)`.
+-- no-newline
+
+$ fvi --read=one-value < reject-9.txt
+--
+stderr:
+fvi: stdin:1:10: Unexpected token `,`; expected `:)`.
+--
+exit 1

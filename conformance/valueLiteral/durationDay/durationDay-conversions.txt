@@ -1,28 +1,52 @@
+source-1.txt:
 (= durationDay: 0x10 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-1.txt
 (=durationDay:16=)
+--
 
+source-2.txt:
 (= durationDay: +1_000 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-2.txt
 (=durationDay:1000=)
+--
 
+source-3.txt:
 (=durationDay:-5=)
---> simple-indented
-(= durationDay: -5 =)
+--
 
+$ fvi --write-format=simple-indented < source-3.txt
+(= durationDay: -5 =)
+--
+
+source-4.txt:
 (=
   durationDay:
     0b101
 =)
---> simple-indented
-(= durationDay: 5 =)
+--
 
+$ fvi --write-format=simple-indented < source-4.txt
+(= durationDay: 5 =)
+--
+
+source-5.txt:
 [(= durationDay: 1 =)]
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-5.txt
 [
   (= durationDay: 1 =)
 ]
+--
 
+source-6.txt:
 (= durationDay: 1 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-6.txt
 (=durationDay:1=)
+--

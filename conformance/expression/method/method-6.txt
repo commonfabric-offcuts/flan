@@ -1,5 +1,15 @@
+value.txt:
 (= epochNsec: 5 =)
+--
 
-value.hashUsing("fid1") == (# fid1: eOvLBYbjPo36bmpcVKCH8-AkbLybn0thJYpYyqEUyak #)
-value.value.hashUsing("fid1") == (# fid1: t2XatPReZkGxksq1Vq4mmnPEQxLyc3VBDHxEoxrZLYo #)
-value.hashUsing("fid1").tag == "fid1"
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:eOvLBYbjPo36bmpcVKCH8-AkbLybn0thJYpYyqEUyak#)
+--
+
+$ fvi --write-format=compact 'value.value.hashUsing("fid1")' < value.txt
+(#fid1:t2XatPReZkGxksq1Vq4mmnPEQxLyc3VBDHxEoxrZLYo#)
+--
+
+$ fvi --write-format=compact 'value.hashUsing("fid1").tag' < value.txt
+"fid1"
+--

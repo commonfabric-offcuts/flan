@@ -1,11 +1,38 @@
-<-- fvj1
+value.txt:
 fvj1:[1,{"/hole":2},{"/Undefined@1":null},"x"]
+--
 
-value.type == "array"
-value.length == 5
-value.size == 3
-value[0] == 1.
-value[0].type == "float"
-error value[1]
-value[3] == undefined
-value[4].length == 1
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"array"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.length < value.txt
+5
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+3
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value[0]' < value.txt
+1.
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value[0].type' < value.txt
+"float"
+--
+
+$ fvi --read-format=fvj1 'value[1]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[1]`: Index 1 is a hole.
+--
+exit 1
+
+$ fvi --read-format=fvj1 --write-format=compact 'value[3]' < value.txt
+undefined
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value[4].length' < value.txt
+1
+--

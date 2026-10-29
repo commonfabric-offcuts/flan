@@ -1,9 +1,16 @@
+source-1.txt:
 (= keyPair: { publicKey: (: 0x 01 :), privateKey: (: 0x 02 :), algorithm: "Ed25519" } =)
---> compact
-(=keyPair:{algorithm:"Ed25519",privateKey:(:0x02:),publicKey:(:0x01:)}=)
+--
 
+$ fvi --write-format=compact < source-1.txt
 (=keyPair:{algorithm:"Ed25519",privateKey:(:0x02:),publicKey:(:0x01:)}=)
---> simple-indented
+--
+
+source-2.txt:
+(=keyPair:{algorithm:"Ed25519",privateKey:(:0x02:),publicKey:(:0x01:)}=)
+--
+
+$ fvi --write-format=simple-indented < source-2.txt
 (=
   keyPair: {
     algorithm: "Ed25519",
@@ -11,11 +18,20 @@
     publicKey: (: 0x 01 :)
   }
 =)
+--
 
+source-3.txt:
 (= keyPair: { "algorithm": "a", "publicKey": (: 0X 0A :), "privateKey": (: 0x 0b :) } =)
---> compact
-(=keyPair:{algorithm:"a",privateKey:(:0x0b:),publicKey:(:0x0a:)}=)
+--
 
+$ fvi --write-format=compact < source-3.txt
+(=keyPair:{algorithm:"a",privateKey:(:0x0b:),publicKey:(:0x0a:)}=)
+--
+
+source-4.txt:
 (= keyPair: { algorithm: "a", algorithm: "b", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
---> compact
+--
+
+$ fvi --write-format=compact < source-4.txt
 (=keyPair:{algorithm:"b",privateKey:(:0x02:),publicKey:(:0x01:)}=)
+--

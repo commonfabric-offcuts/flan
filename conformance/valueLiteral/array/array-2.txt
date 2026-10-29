@@ -1,8 +1,27 @@
+value.txt:
 [ [1, 2], [3, [4, 5]] ]
+--
 
-value.length == 2
-value.size == 2
-value[0].type == "array"
-value[1][1][0] == 4
-value[1][1].length == 2
-value[1][1] == [4, 5]
+$ fvi --write-format=compact value.length < value.txt
+2
+--
+
+$ fvi --write-format=compact value.size < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value[0].type' < value.txt
+"array"
+--
+
+$ fvi --write-format=compact 'value[1][1][0]' < value.txt
+4
+--
+
+$ fvi --write-format=compact 'value[1][1].length' < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value[1][1]' < value.txt
+[4,5]
+--

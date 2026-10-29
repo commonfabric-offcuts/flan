@@ -1,10 +1,50 @@
+value.txt:
 { a: 1, b: "two" }
+--
 
-value.size == 2
-value.hashUsing("fid1") == (# fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho #)
-value["b"].hashUsing("fid1") == (# fid1: O7SMvq28uS4NsxflB-zZIA8613vrDTlE9pTr-X1Tkz0 #)
-error value.hashUsing(@fid1) --> In step `.hashUsing(@fid1)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `symbol`.
-error value.hashUsing([1]) --> In step `.hashUsing([1])`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `array`.
-error value.hashUsing(null) --> In step `.hashUsing(null)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `null`.
-error value.hashUsing("") --> In step `.hashUsing("")`: Unknown hash algorithm: ``.
-error value.hashUsing("FID1") --> In step `.hashUsing("FID1")`: Unknown hash algorithm: `FID1`.
+$ fvi --write-format=compact value.size < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho#)
+--
+
+$ fvi --write-format=compact 'value["b"].hashUsing("fid1")' < value.txt
+(#fid1:O7SMvq28uS4NsxflB-zZIA8613vrDTlE9pTr-X1Tkz0#)
+--
+
+$ fvi 'value.hashUsing(@fid1)' < value.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing(@fid1)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `symbol`.
+--
+exit 1
+
+$ fvi 'value.hashUsing([1])' < value.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing([1])`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `array`.
+--
+exit 1
+
+$ fvi 'value.hashUsing(null)' < value.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing(null)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `null`.
+--
+exit 1
+
+$ fvi 'value.hashUsing("")' < value.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing("")`: Unknown hash algorithm: ``.
+--
+exit 1
+
+$ fvi 'value.hashUsing("FID1")' < value.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing("FID1")`: Unknown hash algorithm: `FID1`.
+--
+exit 1

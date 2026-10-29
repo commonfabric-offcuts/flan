@@ -1,4 +1,11 @@
+value.txt:
 (= epochNsec: -0x10 =)
+--
 
-value.type == "epochNsec"
-value.value == -16
+$ fvi --write-format=compact value.type < value.txt
+"epochNsec"
+--
+
+$ fvi --write-format=compact value.value < value.txt
+-16
+--

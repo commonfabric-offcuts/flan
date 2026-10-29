@@ -1,9 +1,16 @@
+source-1.txt:
 (= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
---> compact
-(=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
+--
 
+$ fvi --write-format=compact < source-1.txt
 (=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
---> simple-indented
+--
+
+source-2.txt:
+(=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
+--
+
+$ fvi --write-format=simple-indented < source-2.txt
 (=
   regExp: {
     flags: "i",
@@ -11,11 +18,20 @@
     source: "a+b"
   }
 =)
+--
 
+source-3.txt:
 (= regExp: { "source": "a", "flags": "", "flavor": "f" } =)
---> compact
-(=regExp:{flags:"",flavor:"f",source:"a"}=)
+--
 
+$ fvi --write-format=compact < source-3.txt
+(=regExp:{flags:"",flavor:"f",source:"a"}=)
+--
+
+source-4.txt:
 (= regExp: { source: "a", source: "b", flags: "", flavor: "f" } =)
---> compact
+--
+
+$ fvi --write-format=compact < source-4.txt
 (=regExp:{flags:"",flavor:"f",source:"b"}=)
+--

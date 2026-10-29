@@ -1,9 +1,40 @@
+value.txt:
 { 1: "one", a: 2 }
+--
 
-value.type == "record"
-value.size == 2
-value["1"] == "one"
-value["a"] == 2
-error value[1] --> In step `[1]`: Record keys are strings; got a key of type `integer`.
-error value[0] --> In step `[0]`: Record keys are strings; got a key of type `integer`.
-error value[-1] --> In step `[-1]`: Record keys are strings; got a key of type `integer`.
+$ fvi --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --write-format=compact value.size < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value["1"]' < value.txt
+"one"
+--
+
+$ fvi --write-format=compact 'value["a"]' < value.txt
+2
+--
+
+$ fvi 'value[1]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[1]`: Record keys are strings; got a key of type `integer`.
+--
+exit 1
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Record keys are strings; got a key of type `integer`.
+--
+exit 1
+
+$ fvi 'value[-1]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[-1]`: Record keys are strings; got a key of type `integer`.
+--
+exit 1

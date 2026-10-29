@@ -17,24 +17,34 @@ there, and `scripts/dev-test` drives it.
   Playwright and reports.
 * `conformance/`: the conformance suite tooling, over the cases in the
   top-level `conformance/` directory.
-  * `ConformanceUtil.js`: parser for the case files, runtime-neutral. The one
-    parser of that format; every consumer below goes through it.
+  * `CaseFile.js`: parser for the case files, runtime-neutral. The one
+    parser of that format; every consumer below goes through it. A `values`
+    section is decoded through a function the caller supplies
+    (`ValuesDecoder.js` makes one over the library).
+  * `CommandLine.js`: the partial command recognizer for the in-process run,
+    reading the one shape of command line that `conformance/README.md`
+    documents for it.
+  * `CaseWriter.js`: writer of case files, for the tools that generate them.
   * `FileLoader.js`: reads the case files from disk (Node).
   * `generate-files.js`: writes the case files into a module,
     `conformance/generated/files.js` (build output; `scripts/dev-build` makes
     it), so that unit tests can get at them in the browser.
-  * `run-cli.js`: the implementation-agnostic runner, which drives any `fvi`
-    command line against the cases and reports. `scripts/dev-conformance`
-    wraps it.
+  * `run-cli.js`: the implementation-agnostic runner, which runs each case's
+    command line through a real shell with any `fvi` as the implementation
+    under test, per the harness contract in `conformance/README.md`.
+    `scripts/dev-conformance` wraps it.
+  * `convert-old-cases.js`: the one-time migration of case files from the
+    format that preceded the unified one (2026-10-29); it keeps the former
+    format's parser, so that nothing else has to.
   * `import-fvj1-fixture.js`: converts the `labs` project's FVJ1 conformance
-    fixture into access, conversion, and reject cases for the
-    `fvj1/labsFixture` area; its header and `conformance/README.md` say how
+    fixture into case files for the `fvj1/labsFixture` area; its header and
+    `conformance/README.md` say how
     the fixture's probes translate and what it skips. A fragment probe is
     checked by writing the accessed node as FVJ1 and comparing texts, which
     is why the FVJ1 unit tests pin each type's canonical text apart from
     the fixture.
   * `import-hash-fixture.js`: converts the `labs` project's hash conformance
-    fixture into access cases for the `fvj1/hashFixture` area, each
+    fixture into case files for the `fvj1/hashFixture` area, each
     expecting the entry's `fid1` hash; its header and `conformance/README.md`
     say what it skips. The unit test `fabrival/test/hashFixture.test.js`
     checks the byte stream of every entry in-process.
@@ -67,8 +77,8 @@ there, and `scripts/dev-test` drives it.
 * `docs/`: `render-ansi-png.js`, which renders ANSI-colored text as a PNG;
   `scripts/dev-render-png` wraps it for hand use, and `scripts/dev-render-docs`
   uses it to make the manual's images of the style demo.
-* `test/`: this tooling's own unit tests (for `ConformanceUtil`), run the same
-  way as a product tree's.
+* `test/`: this tooling's own unit tests (for `CaseFile` and
+  `CommandLine`), run the same way as a product tree's.
 
 The same test files run in both places; write them to Jest's API and stay
 within what `shim.js` supports (see its header comment).

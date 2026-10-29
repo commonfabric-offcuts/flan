@@ -1,5 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/DurationDay@1":"Kg"}
+--
 
-value.hashUsing("fid1") == (# fid1: L6f4nIjie7rZeJr07vVIxENxLrFAr7cYb5Fmf4k7hTM #)
-value.hash == (# fid1: L6f4nIjie7rZeJr07vVIxENxLrFAr7cYb5Fmf4k7hTM #)
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:L6f4nIjie7rZeJr07vVIxENxLrFAr7cYb5Fmf4k7hTM#)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
+(#fid1:L6f4nIjie7rZeJr07vVIxENxLrFAr7cYb5Fmf4k7hTM#)
+--

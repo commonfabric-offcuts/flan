@@ -1,5 +1,15 @@
-<-- fvj1
+value.txt:
 fvj1:{}
+--
 
-value.type == "record"
-value.size == 0
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+0
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{}
+--

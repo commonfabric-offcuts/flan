@@ -1,4 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Unavailable@1":{"reason":"pending"}}
+--
 
-value == fvj1:{"/Unavailable@1":{"reason":"pending"}}
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.txt
+fvj1:{"/Unavailable@1":{"reason":"pending"}}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/Unavailable@1":{"reason":"pending"}}
+--

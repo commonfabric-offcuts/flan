@@ -14,7 +14,9 @@
 # `scripts/dev-build --sea` makes), and `--fvi` against the given executable.
 # `--build` runs `scripts/dev-build` first (with `--sea` when that is asked).
 # `--only` and `--jobs` pass through to the runner,
-# `src/tester/conformance/run-cli.js`.
+# `src/tester/conformance/run-cli.js`, which runs each case's command line
+# through a real shell with the chosen implementation as `fvi`; see
+# `conformance/README.md` for the harness contract.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

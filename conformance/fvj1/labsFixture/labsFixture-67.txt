@@ -1,8 +1,27 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a tag"}}
+--
 
-value.type == "instance"
-value.tag == "Problematic@1"
-value.payload["tag"] == fvj1:"not a tag"
-value.payload["state"] == fvj1:{"/Undefined@1":null}
-value.payload["error"] == fvj1:"e"
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"instance"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.tag < value.txt
+"Problematic@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["tag"]' < value.txt
+fvj1:"not a tag"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["state"]' < value.txt
+fvj1:{"/Undefined@1":null}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["error"]' < value.txt
+fvj1:"e"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a tag"}}
+--

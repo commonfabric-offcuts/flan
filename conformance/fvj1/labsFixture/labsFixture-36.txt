@@ -1,8 +1,33 @@
-<-- fvj1
+value.txt:
 fvj1:[{"/hole":3}]
+--
 
-value.type == "array"
-value.length == 3
-error value[0]
-error value[2]
-value.size == 0
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"array"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.length < value.txt
+3
+--
+
+$ fvi --read-format=fvj1 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Index 0 is a hole.
+--
+exit 1
+
+$ fvi --read-format=fvj1 'value[2]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[2]`: Index 2 is a hole.
+--
+exit 1
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+0
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:[{"/hole":3}]
+--

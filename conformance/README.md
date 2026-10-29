@@ -1,7 +1,10 @@
 Conformance
 ===========
 
-This directory contains a set of conformance test cases.
+This directory holds the conformance suite: case files which any
+implementation of `fvi` must pass. The format of a case file and the harness
+that runs one are specified here, and nowhere else; every tool that reads or
+writes case files follows this document.
 
 ## Layout
 
@@ -15,100 +18,184 @@ generated from the `labs` fixtures under `fvj1/labsFixture/` and
 accessor expression language itself, such as the method form in general
 (`expression/method/`); a type's own area also exercises each accessor and
 method that applies to it. The grouping is organizational only: every
-case says for itself which format its text is in, and the tooling finds case
-files by their area directory and name wherever they sit.
+case says for itself how its input is read, and the tooling finds case files
+by their area directory and name wherever they sit.
 
-## Directories
+Within a group, the cases are separated into directories named for the
+general area being tested, each `<area>/<area>-<anything>.txt`; the area is
+a lowerCamel identifier, and the file name repeats it. Every such file is a
+case file in the one format below. The rest of a file's name is free: the
+files an area holds are named for what they cover.
 
-Within a group, the cases are separated into directories named for the general
-area being tested, each `<area>/<area>-<kind>.txt`.
+## Case files
 
-Each area directory contains:
+A case file is a sequence of sections, in any order, except that a file
+section must come before any command which refers to it. Lines beginning
+with `#` are comments, and blank lines are ignored, wherever file content,
+command content, or expected output are not being parsed; inside those,
+every line is content, `#` lines and blank lines included.
 
-* An optional "round trip" file.
-* Zero or more "access" case files.
-* An optional "rejects" file.
-* An optional "conversions" file.
+### File sections
 
-## Round Trip Cases
+```
+<name>:
+<content lines>
+--
+```
 
-A "round trip" file consists of a series of one or more cases, separated by a
-blank line. Each case includes the text of a single value in "simple indented
-form" with two-space indents.
+A file section names a file which the commands may read, and gives its
+content: the lines between the header and the terminator, each followed by a
+newline. A terminator of `-- no-newline` instead leaves the last line without
+one, for a file which does not end with a newline. The content is exactly
+those bytes, as UTF-8. A name holds no whitespace and no `:`, and may not be
+`stderr`. A name may be given only once in a file.
 
-To be considered correct, an implementation must demonstrate:
+```
+<name>: values
+<values>
+--
+```
 
-* Conversion from simple indented form to compact single-line form.
-* Conversion from compact single-line form to simple indented form (with
-  two-space indents).
+A `values` section gives its content as a sequence of values in the value
+syntax, each a `bytes` or a `string`, concatenated: the bytes as they are, a
+string as its UTF-8 encoding. This is how a case states input which is not
+text, such as a byte-order mark or an invalid UTF-8 sequence, in the
+language's own syntax. The harness decodes these sections with its own
+parser of the value syntax, so a few trivial `values` cases come early in
+the suite, as a preflight of that parser.
 
-## Access Cases
+### Commands
 
-An "access" file consists of, in order:
+```
+$ <command line>
+<expected output lines>
+--
+```
 
-* Optionally, a line `<-- <format>` naming the format the value is written
-  in (as in a conversion case).
-* The text of a single value (no specific spacing requirement).
-* A blank line.
-* One or more access expressions, each starting at the start of a line.
+A command section gives a shell command line, which the harness runs as
+described below, and what it must produce. The expected output is the lines
+between the `$` line and the terminator, each followed by a newline, to be
+compared bytewise with the command's stdout; `-- no-newline` leaves the last
+line without one, and an empty block (the terminator right after the `$`
+line) expects no output at all. A terminator of `-- < <name>` instead
+expects exactly the content of the named file section, which must come
+earlier in the file; that is how a canonical round trip is stated.
 
-Access expressions are of one of these forms:
+The expected output may be followed by
 
-* `value<path> == <result>`, where `value` is literal, `<path>` is one or more
-  path components, and `<result>` is the expected result in text form (no
-  specific spacing requirement).
-* `value<path> == fvj1:<text>`, the same, except that the expectation is
-  stated as the [FVJ1](../docs/manual/language/fvj1.md) text of the result:
-  the accessed node, written as FVJ1 canonically and on its own, must equal
-  `fvj1:<text>` exactly. (A `<result>` of the first form never begins with
-  `fvj1:`, since no value-syntax text does.) This is the second of the two
-  ways the `labs` fixture allows a fragment to be checked (see
-  `value-probes.md` beside that fixture: encode the node and compare texts),
-  and it rests on the FVJ1 writer being validated apart from these cases,
-  which the FVJ1 unit tests under `src/fabrival-js/codec-fvj1/test/` do by pinning
-  the canonical text of every type. Like the `<-- <format>` line, this form
-  is provisional.
-* `error value<path>`, where `value` and `<path>` are as above, and evaluation
-  is expected to report an error rather than produce a value.
-* `error value<path> --> <message>`, the same, additionally stating the exact
-  text of the runtime error, as the language manual's errors page specifies it
-  (for example `` In step `[5]`: Index 5 out of range (length 1). ``).
+```
+stderr:
+<expected stderr lines>
+--
+```
 
-To be considered correct, an implementation must demonstrate:
+which states what the command must write on stderr, with the same
+terminators and the same bytewise comparison; without it, stderr must be
+empty. Last may come a line `exit <status>`, the exit status the command must
+end with; without it, the status must be 0.
 
-* For each `==` access, extracting the indicated component of the value,
-  outputting a value which is equal to the corresponding `<result>`. Comparison
-  can be performed textually, after converting `<result>` into a consistent
-  output form (e.g. compact single-line form). For the `fvj1:` form, writing
-  the component as FVJ1 and comparing with `<result>` exactly.
-* For each `error` access, reporting an error when evaluating it, and, when
-  the line states a `<message>`, reporting exactly that message.
+Here is a case file exercising every form:
 
-## The `fvj1/hashFixture` area
+```
+value.txt:
+{ a: [1, "x"] }
+--
 
-The cases under `fvj1/hashFixture/` are generated from the `labs` project's
-hash conformance fixture, a copy of which is kept as `fvj1/hash-fixture.json`,
-by `src/tester/conformance/import-hash-fixture.js`; regenerate rather than
-edit, as for `fvj1/labsFixture/` (see there for how). The fixture states,
-per entry, an FVJ1 text
-and its `fid1` hash (the byte stream, the digest, and the string form); the
-converter writes one access file per entry, `hashFixture-<N>.txt`, numbered
-in the fixture's order among the entries written, with the text as the value
-and two access lines expecting the entry's hash: `value.hashUsing("fid1") ==
-(# fid1: ... #)` and `value.hash == (# fid1: ... #)` (`fid1` being the
-language's default algorithm). The byte streams themselves are checked by the
-reference implementation's unit tests (`src/fabrival-js/fabrival/test/`),
-which read the same fixture copy.
+indented.txt:
+{
+  a: [
+    1,
+    "x"
+  ]
+}
+--
 
-Skipped, and listed by the converter: entries with `patches` (a symbol with
-no registry key, which this language does not have), an entry that relies on
-a standard tag being unregistered in the fixture's decoder (an instance
-tagged `Bytes@1`, which this project's FVJ1 reader always reads as `bytes`;
-the value-syntax form of that case is in the `instance` area instead), and an
-entry whose text this project refuses by design (a `hash` with an empty
-payload). An entry marked as a divergence of the `labs` implementation keeps
-its own `hash`, the format's outcome; an `equals` note needs nothing, since
-the two entries carry the same hash.
+reject.txt:
+[1
+-- no-newline
+
+bom.txt: values
+(: 0x efbbbf :) "1"
+--
+
+$ fvi --write-format=compact < value.txt
+{a:[1,"x"]}
+--
+
+$ fvi 'value["a"][1]' < value.txt
+"x"
+--
+
+$ fvi < value.txt
+-- < indented.txt
+
+$ fvi --read=one-value < reject.txt
+--
+stderr:
+fvi: stdin:1:3: Expected `,` or `]`.
+--
+exit 1
+
+$ fvi --tty-color=on:ansi16 --write-format=compact 'value["a"]' < value.txt | quote
+"[\e[31m1\e[0m,\e[32m\"x\"\e[0m]\n"
+--
+```
+
+## The harness
+
+A command line is run by a real shell, so that a case can say anything the
+tool's manual allows, in the words a user would use. The contract, which the
+runner for every implementation (`src/tester/conformance/run-cli.js`)
+implements and a runner in another language must implement alike:
+
+* Each case file gets a fresh temporary directory as the working directory,
+  holding its file sections by name, so that `< value.txt` and
+  `--read-from=value.txt` find them.
+* The command line runs as `bash -c`, with `set -o pipefail` in effect, so
+  that a pipeline such as `fvi ... | quote` reports `fvi`'s failure rather
+  than `quote`'s success.
+* `fvi` and `quote` are found through `PATH`, which begins with a directory
+  the harness makes, holding `fvi`, a wrapper which runs the implementation
+  under test, and `quote`, a wrapper for exactly
+  `fvi --read=one-literal-string value`: it writes its whole stdin as one
+  string value, which is how a case pins colored or otherwise unprintable
+  output in the value syntax's own string form (`\e` for an escape
+  character), with `\` at the end of a line continuing the string.
+* The environment holds only `PATH` (the harness's directory, then the
+  runner's own) and `HOME` (the working directory). So the developer's
+  terminal never leaks into the suite: a case that wants `TERM` or
+  `COLORTERM` sets it on its own command line, as `TERM=xterm-256color fvi
+  ...`.
+* Stdout and stderr are compared bytewise with the expectations, and the
+  status with the `exit` line (0 when there is none). A case is identified
+  in a report by its file and the line of its `$`.
+
+### The in-process run
+
+The JS implementation's unit tests also run the suite in-process, in Node
+and in a browser, where no shell can be forked
+(`src/fabrival-js/fabrival/test/conformance.test.js`). That run recognizes
+command lines of exactly this shape, and no other:
+
+```
+[<NAME>=<value> ...] fvi [<argument> ...] [< <name>] [| quote]
+```
+
+with arguments plain words or quoted the shell's way (`'...'` literal;
+`"..."` with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping
+the next character outside quotes), and nothing of the shell beyond that: no
+expansion, no other command or pipe, no other redirect. A recognized command
+is run through the library's own `Fvi.run()`, the same code the CLI runs,
+with the file sections as its inputs. A command outside that shape is
+skipped by that run, and is checked only through the shell; the tools which
+generate case files write only recognized commands, so that run covers the
+whole generated suite.
+
+## Running
+
+`scripts/dev-conformance` runs every case here against the built `fvi`
+implementations (see `docs/development/building.md`), through the runner
+above; `--only=<text>` restricts it to files whose path contains the text.
 
 ## The `fvj1/labsFixture` area
 
@@ -127,18 +214,26 @@ describe the decoded value (each a path and what is found there) or the fact
 that the text is refused; `fvj1-conformance.md` and `value-probes.md` beside
 the fixture in `labs` define that notation. The converter writes:
 
-* One access file per probed entry, `labsFixture-<N>.txt`, numbered in the
-  fixture's order among those entries, with the entry's text as the value and
-  the probes translated to access lines:
-  * A fragment at a path becomes `value<path> == <fragment>`, the `fvj1:`
-    form above.
-  * `{"array": n}` becomes `.type == "array"` and `.length == n`;
-    `{"record": n}` becomes `.type == "record"` and `.size == n`.
-  * `{"holes": k}` at index `i` becomes `error value<array>[j]` for each
-    index `j` from `i` through `i + k - 1`, and the array gets
-    `.size == <length minus its holes>`.
-  * `{"instance": "T"}` and `{"unknown": "T"}` both become
-    `.type == "instance"` and `.tag == "T"`, since an instance of a `labs`
+* One case file per probed entry, `labsFixture-<N>.txt`, numbered in the
+  fixture's order among those entries, with the entry's text as a
+  `value.txt` section, then one command per probe, each reading the file as
+  FVJ1:
+  * A fragment at a path becomes a command writing the accessed node as FVJ1
+    (`--write-format=fvj1`) and expecting the fragment's text exactly: the
+    second of the two ways `value-probes.md` allows a fragment to be checked
+    (encode the node and compare texts), which rests on the FVJ1 writer
+    being validated apart from these cases, as the FVJ1 unit tests under
+    `src/fabrival-js/codec-fvj1/test/` do by pinning the canonical text of
+    every type.
+  * `{"array": n}` becomes `.type` expecting `"array"` and `.length`
+    expecting `n`; `{"record": n}` becomes `.type` expecting `"record"` and
+    `.size` expecting `n`; these are written compact.
+  * `{"holes": k}` at index `i` becomes a command for `value<array>[i]` and
+    one for `value<array>[i + k - 1]`, each expecting the reference
+    implementation's error and exit 1, and the array gets `.size` expecting
+    its length minus its holes.
+  * `{"instance": "T"}` and `{"unknown": "T"}` both become `.type` expecting
+    `"instance"` and `.tag` expecting `"T"`, since an instance of a `labs`
     type and an unknown tag are the same thing here. The fields the fixture
     probes under an instance map onto the instance's payload: a `Link@1`'s
     `payload` is the payload; an unknown tag's `state` is the payload; a
@@ -151,11 +246,13 @@ the fixture in `labs` define that notation. The converter writes:
   * A path step that is a number becomes `[n]`; a string, or the fixture's
     `{"utf16": [...]}` form for a key holding a lone surrogate, becomes
     `["..."]` as a value-syntax string literal.
-* One conversion per probed entry, from the text read as FVJ1 to `fvj1`,
-  expecting the entry's `canonical` text where it has one and its `text`
-  otherwise: the fixture's re-encode step.
-* One reject per refused entry, with the expected error text taken from the
-  reference implementation at generation time.
+  * Last, the re-encode step: a command writing the value as FVJ1 and
+    expecting the entry's `canonical` text where it has one and its `text`
+    otherwise.
+* `labsFixture-rejects.txt`: for each refused entry, a `reject-<N>.txt`
+  section holding the text without a trailing newline, and a command reading
+  it as one FVJ1 value, expecting the stderr the reference implementation
+  writes at generation time and exit 1.
 
 Where the fixture notes a divergence of the `labs` implementation from the
 format, the entry's own fields are the format's outcome and are what is
@@ -172,76 +269,31 @@ does not share and that is not one of those is a finding, and the converter
 fails. The re-encode step is likewise checked at generation time: where the
 reference implementation writes a different text and the top-level tag is a
 `labs` instance type (whose state the format normalizes, writing `null` for
-an `Error@1` name the text omits), the conversion is skipped with a note; any
-other difference is a finding.
+an `Error@1` name the text omits), the re-encode command is left out with a
+note; any other difference is a finding.
 
-## Running
+## The `fvj1/hashFixture` area
 
-`scripts/dev-conformance` runs every case here against the built `fvi`
-implementations (see `docs/development/building.md`). The runner,
-`src/tester/conformance/run-cli.js`, is implementation-agnostic: it drives any
-`fvi` command line, feeding each case on stdin with `--read=one-value` (every
-case is about exactly one value, whereas `fvi` reads a series by default), and
-spells out in its header comment exactly which invocations it makes and
-compares. An expected error is checked as a line of `fvi`'s stderr:
-`fvi: stdin:<line>:<column>: <message>` for a reject case and
-`fvi: stdin: <message>` for an `error` access. The runner requires exit status
-1 (a value error, per the manual's `fvi.md`) for every expected error, so a
-usage error cannot pass as a conformance failure.
+The cases under `fvj1/hashFixture/` are generated from the `labs` project's
+hash conformance fixture, a copy of which is kept as `fvj1/hash-fixture.json`,
+by `src/tester/conformance/import-hash-fixture.js`; regenerate rather than
+edit, as for `fvj1/labsFixture/` (see there for how). The fixture states,
+per entry, an FVJ1 text and its `fid1` hash (the byte stream, the digest, and
+the string form); the converter writes one case file per entry,
+`hashFixture-<N>.txt`, numbered in the fixture's order among the entries
+written, with the text as a `value.txt` section and two commands reading it
+as FVJ1 and expecting the entry's hash in compact form, `(#fid1:...#)`, one
+for `value.hashUsing("fid1")` and one for `value.hash` (`fid1` being the
+language's default algorithm). The byte streams themselves are checked by the
+reference implementation's unit tests (`src/fabrival-js/fabrival/test/`),
+which read the same fixture copy.
 
-## Conversion Cases
-
-A "conversions" file, named `<area>-conversions.txt`, consists of a series of
-one or more cases, separated by a blank line. Each case is, in order:
-
-* Optionally, a line `<-- <format>` naming the format the text is written
-  in: `fvj1`. Without it, the text is in the value syntax (`value-literal`).
-* The text of a single value (no specific spacing requirement, and typically
-  _not_ in canonical form).
-* A line of the form `--> <format>`, where `<format>` names a write format:
-  `compact`, `simple-indented`, or `fvj1`. (The names are the same as the
-  `--write-format` option values of `fvi`, and `<-- <format>` names a
-  `--read-format` value.) The line may go on with `fvi` options, each
-  introduced by a space and beginning with `--`, as in
-  `--> compact --tty-color=on:rgb`; the options are passed to `fvi` as given.
-  This form is provisional, like the `<-- <format>` line.
-* The exact text which the implementation must produce when writing that
-  value in that format. In a case whose `-->` line has options, the text is
-  written with `\e` for an escape character (`U+001B`) and `\\` for a
-  backslash, since those cases pin colored output.
-
-Neither the value nor the expected text may contain a blank line.
-
-These exist because the other case kinds cannot see every normalization: the
-round-trip cases start from canonical text, and the access cases compare both
-sides after conversion. A conversion case pins the output for a specific
-non-canonical input, such as key order in a record, merging of adjacent array
-holes, or the plain-decimal form of a hex integer. The set is intentionally
-limited to such special cases; the round-trip files remain the broad check.
-
-To be considered correct, an implementation must demonstrate:
-
-* For each case, converting the value to the named format, producing the
-  expected text exactly.
-
-## Reject Cases
-
-A "rejects" file, named `<area>-rejects.txt`, consists of a series of one or
-more cases, separated by a blank line. Each case is a text which is _not_ a
-valid single value (and so no case can itself contain a blank line),
-optionally preceded by a `<-- <format>` line naming the format the text is
-written in (as in a conversion case), and optionally
-followed by one line of the form `--> error: <line>:<column>: <message>`
-stating the exact syntax error the text must produce, as the language manual's
-errors page specifies it. The text is the lines before that line; the text
-itself never begins a line with `--> error: `.
-
-The text is parsed exactly as given, with no trailing newline, so that the
-location of an error at the end of the input is well defined (`[1` fails at
-`1:3`, not `2:1`).
-
-To be considered correct, an implementation must demonstrate:
-
-* For each case, reporting a parse error when asked to parse the text as a
-  single value, and, when the case states an expected error, reporting exactly
-  that error.
+Skipped, and listed by the converter: entries with `patches` (a symbol with
+no registry key, which this language does not have), an entry that relies on
+a standard tag being unregistered in the fixture's decoder (an instance
+tagged `Bytes@1`, which this project's FVJ1 reader always reads as `bytes`;
+the value-syntax form of that case is in the `instance` area instead), and an
+entry whose text this project refuses by design (a `hash` with an empty
+payload). An entry marked as a divergence of the `labs` implementation keeps
+its own `hash`, the format's outcome; an `equals` note needs nothing, since
+the two entries carry the same hash.

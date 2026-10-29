@@ -1,18 +1,88 @@
+value.txt:
 (# goodHash7: AAECAwQFBgcI #)
+--
 
-value.type == "hash"
-value.tag == "goodHash7"
-value.tag.type == "string"
-value.bytes == (: 0x 00010203 04050607 08 :)
-value.bytes.type == "bytes"
-value.bytes.length == 9
-value.bytes[8] == 8
-error value.length --> In step `.length`: Cannot get `.length` of a value of type `hash`.
-error value.size --> In step `.size`: Cannot get `.size` of a value of type `hash`.
-error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `hash`.
-error value.string --> In step `.string`: Cannot get `.string` of a value of type `hash`.
-error value[0] --> In step `[0]`: Cannot index a value of type `hash`.
-error value["tag"] --> In step `["tag"]`: Cannot index a value of type `hash`.
-error value.bytes.tag --> In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
-value.hashUsing("fid1") == (# fid1: QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w #)
-value.hash == (# fid1: QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w #)
+$ fvi --write-format=compact value.type < value.txt
+"hash"
+--
+
+$ fvi --write-format=compact value.tag < value.txt
+"goodHash7"
+--
+
+$ fvi --write-format=compact value.tag.type < value.txt
+"string"
+--
+
+$ fvi --write-format=compact value.bytes < value.txt
+(:0x000102030405060708:)
+--
+
+$ fvi --write-format=compact value.bytes.type < value.txt
+"bytes"
+--
+
+$ fvi --write-format=compact value.bytes.length < value.txt
+9
+--
+
+$ fvi --write-format=compact 'value.bytes[8]' < value.txt
+8
+--
+
+$ fvi value.length < value.txt
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `hash`.
+--
+exit 1
+
+$ fvi value.size < value.txt
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `hash`.
+--
+exit 1
+
+$ fvi value.payload < value.txt
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `hash`.
+--
+exit 1
+
+$ fvi value.string < value.txt
+--
+stderr:
+fvi: stdin: In step `.string`: Cannot get `.string` of a value of type `hash`.
+--
+exit 1
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `hash`.
+--
+exit 1
+
+$ fvi 'value["tag"]' < value.txt
+--
+stderr:
+fvi: stdin: In step `["tag"]`: Cannot index a value of type `hash`.
+--
+exit 1
+
+$ fvi value.bytes.tag < value.txt
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w#)
+--

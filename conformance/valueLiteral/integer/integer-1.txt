@@ -1,9 +1,43 @@
+value.txt:
 -12345
+--
 
-value.type == "integer"
-error value.length --> In step `.length`: Cannot get `.length` of a value of type `integer`.
-error value.size --> In step `.size`: Cannot get `.size` of a value of type `integer`.
-error value[0] --> In step `[0]`: Cannot index a value of type `integer`.
-error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `integer`.
-value.hashUsing("fid1") == (# fid1: pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs #)
-value.hash == (# fid1: pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs #)
+$ fvi --write-format=compact value.type < value.txt
+"integer"
+--
+
+$ fvi value.length < value.txt
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `integer`.
+--
+exit 1
+
+$ fvi value.size < value.txt
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `integer`.
+--
+exit 1
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
+--
+exit 1
+
+$ fvi value.tag < value.txt
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `integer`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs#)
+--

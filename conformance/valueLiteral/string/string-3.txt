@@ -1,6 +1,16 @@
+value.txt:
 "abc\
 def"
+--
 
-value.length == 6
-value[2] == "c"
-value[3] == "d"
+$ fvi --write-format=compact value.length < value.txt
+6
+--
+
+$ fvi --write-format=compact 'value[2]' < value.txt
+"c"
+--
+
+$ fvi --write-format=compact 'value[3]' < value.txt
+"d"
+--

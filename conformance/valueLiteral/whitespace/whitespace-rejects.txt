@@ -1,9 +1,33 @@
+reject-1.txt:
 [12]
---> error: 2:1: Unexpected token `2`; expected `,` or `]`.
+-- no-newline
 
+$ fvi --read=one-value < reject-1.txt
+--
+stderr:
+fvi: stdin:2:1: Unexpected token `2`; expected `,` or `]`.
+--
+exit 1
+
+reject-2.txt:
 [1
 2]
---> error: 2:1: Unexpected token `2`; expected `,` or `]`.
+-- no-newline
 
+$ fvi --read=one-value < reject-2.txt
+--
+stderr:
+fvi: stdin:2:1: Unexpected token `2`; expected `,` or `]`.
+--
+exit 1
+
+reject-3.txt:
 // comment[1 2]
---> error: 2:4: Unexpected token `2`; expected `,` or `]`.
+-- no-newline
+
+$ fvi --read=one-value < reject-3.txt
+--
+stderr:
+fvi: stdin:2:4: Unexpected token `2`; expected `,` or `]`.
+--
+exit 1

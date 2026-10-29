@@ -1,21 +1,103 @@
+value.txt:
 (= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 0102 :), privateKey: (: 0x 03 :) } =)
+--
 
-value.type == "keyPair"
-value.algorithm == "Ed25519"
-value.algorithm.type == "string"
-value.publicKey == (: 0x 0102 :)
-value.publicKey.type == "bytes"
-value.publicKey.length == 2
-value.publicKey[1] == 2
-value.privateKey == (: 0x 03 :)
-value.privateKey.size == 1
-error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `keyPair`.
-error value.value --> In step `.value`: Cannot get `.value` of a value of type `keyPair`.
-error value.size --> In step `.size`: Cannot get `.size` of a value of type `keyPair`.
-error value.length --> In step `.length`: Cannot get `.length` of a value of type `keyPair`.
-error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `keyPair`.
-error value.bytes --> In step `.bytes`: Cannot get `.bytes` of a value of type `keyPair`.
-error value[0] --> In step `[0]`: Cannot index a value of type `keyPair`.
-error value["algorithm"] --> In step `["algorithm"]`: Cannot index a value of type `keyPair`.
-value.hashUsing("fid1") == (# fid1: xiRZ4S0Kv0b27q07_mAsJ5FSUFgyt97OycHrd00eXGk #)
-value.hash == (# fid1: xiRZ4S0Kv0b27q07_mAsJ5FSUFgyt97OycHrd00eXGk #)
+$ fvi --write-format=compact value.type < value.txt
+"keyPair"
+--
+
+$ fvi --write-format=compact value.algorithm < value.txt
+"Ed25519"
+--
+
+$ fvi --write-format=compact value.algorithm.type < value.txt
+"string"
+--
+
+$ fvi --write-format=compact value.publicKey < value.txt
+(:0x0102:)
+--
+
+$ fvi --write-format=compact value.publicKey.type < value.txt
+"bytes"
+--
+
+$ fvi --write-format=compact value.publicKey.length < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value.publicKey[1]' < value.txt
+2
+--
+
+$ fvi --write-format=compact value.privateKey < value.txt
+(:0x03:)
+--
+
+$ fvi --write-format=compact value.privateKey.size < value.txt
+1
+--
+
+$ fvi value.payload < value.txt
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `keyPair`.
+--
+exit 1
+
+$ fvi value.value < value.txt
+--
+stderr:
+fvi: stdin: In step `.value`: Cannot get `.value` of a value of type `keyPair`.
+--
+exit 1
+
+$ fvi value.size < value.txt
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `keyPair`.
+--
+exit 1
+
+$ fvi value.length < value.txt
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `keyPair`.
+--
+exit 1
+
+$ fvi value.tag < value.txt
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `keyPair`.
+--
+exit 1
+
+$ fvi value.bytes < value.txt
+--
+stderr:
+fvi: stdin: In step `.bytes`: Cannot get `.bytes` of a value of type `keyPair`.
+--
+exit 1
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `keyPair`.
+--
+exit 1
+
+$ fvi 'value["algorithm"]' < value.txt
+--
+stderr:
+fvi: stdin: In step `["algorithm"]`: Cannot index a value of type `keyPair`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:xiRZ4S0Kv0b27q07_mAsJ5FSUFgyt97OycHrd00eXGk#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:xiRZ4S0Kv0b27q07_mAsJ5FSUFgyt97OycHrd00eXGk#)
+--

@@ -1,21 +1,41 @@
+source-1.txt:
 (# "sha256": (: 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855 :) #)
---> compact
+--
+
+$ fvi --write-format=compact < source-1.txt
 (#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#)
+--
 
+source-2.txt:
 (#x:AA#)
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-2.txt
 (# x: AA #)
+--
 
+source-3.txt:
 (# "x": (: 0xFF :) #)
---> simple-indented
-(# x: _w #)
+--
 
+$ fvi --write-format=simple-indented < source-3.txt
+(# x: _w #)
+--
+
+source-4.txt:
 [(# x: AA #)]
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-4.txt
 [
   (# x: AA #)
 ]
+--
 
+source-5.txt:
 (# x: 0x00 #) // Looks like naked hex, but is four valid base64url characters.
---> compact
+--
+
+$ fvi --write-format=compact < source-5.txt
 (#x:0x00#)
+--

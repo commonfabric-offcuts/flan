@@ -1,9 +1,99 @@
+indented-1.txt:
 0
+--
 
+compact-1.txt:
+0
+--
+
+$ fvi --write-format=compact < indented-1.txt
+-- < compact-1.txt
+
+$ fvi < compact-1.txt
+-- < indented-1.txt
+
+$ fvi < indented-1.txt
+-- < indented-1.txt
+
+$ fvi --write-format=compact < compact-1.txt
+-- < compact-1.txt
+
+indented-2.txt:
 1
+--
 
+compact-2.txt:
+1
+--
+
+$ fvi --write-format=compact < indented-2.txt
+-- < compact-2.txt
+
+$ fvi < compact-2.txt
+-- < indented-2.txt
+
+$ fvi < indented-2.txt
+-- < indented-2.txt
+
+$ fvi --write-format=compact < compact-2.txt
+-- < compact-2.txt
+
+indented-3.txt:
 -1
+--
 
+compact-3.txt:
+-1
+--
+
+$ fvi --write-format=compact < indented-3.txt
+-- < compact-3.txt
+
+$ fvi < compact-3.txt
+-- < indented-3.txt
+
+$ fvi < indented-3.txt
+-- < indented-3.txt
+
+$ fvi --write-format=compact < compact-3.txt
+-- < compact-3.txt
+
+indented-4.txt:
 123456789012345678901234567890123456789012345678901234567890
+--
 
+compact-4.txt:
+123456789012345678901234567890123456789012345678901234567890
+--
+
+$ fvi --write-format=compact < indented-4.txt
+-- < compact-4.txt
+
+$ fvi < compact-4.txt
+-- < indented-4.txt
+
+$ fvi < indented-4.txt
+-- < indented-4.txt
+
+$ fvi --write-format=compact < compact-4.txt
+-- < compact-4.txt
+
+indented-5.txt:
 -123456789012345678901234567890123456789012345678901234567890
+--
+
+compact-5.txt:
+-123456789012345678901234567890123456789012345678901234567890
+--
+
+$ fvi --write-format=compact < indented-5.txt
+-- < compact-5.txt
+
+$ fvi < compact-5.txt
+-- < indented-5.txt
+
+$ fvi < indented-5.txt
+-- < indented-5.txt
+
+$ fvi --write-format=compact < compact-5.txt
+-- < compact-5.txt

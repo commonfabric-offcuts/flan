@@ -1,6 +1,19 @@
-<-- fvj1
+value.txt:
 fvj1:{"/object":{"/x":1}}
+--
 
-value.type == "record"
-value.size == 1
-value["/x"] == fvj1:1
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["/x"]' < value.txt
+fvj1:1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/quote":{"/x":1}}
+--

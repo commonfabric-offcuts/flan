@@ -1,8 +1,36 @@
+value.txt:
 null
+--
 
-value.type == "null"
-error value.size --> In step `.size`: Cannot get `.size` of a value of type `null`.
-error value[0] --> In step `[0]`: Cannot index a value of type `null`.
-error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `null`.
-value.hashUsing("fid1") == (# fid1: Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg #)
-value.hash == (# fid1: Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg #)
+$ fvi --write-format=compact value.type < value.txt
+"null"
+--
+
+$ fvi value.size < value.txt
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `null`.
+--
+exit 1
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `null`.
+--
+exit 1
+
+$ fvi value.payload < value.txt
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `null`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg#)
+--

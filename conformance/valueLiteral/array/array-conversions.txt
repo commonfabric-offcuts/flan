@@ -1,22 +1,42 @@
+source-1.txt:
 [void, void, 1]
---> compact
-[void*2,1]
+--
 
+$ fvi --write-format=compact < source-1.txt
+[void*2,1]
+--
+
+source-2.txt:
 [void, void, 1]
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-2.txt
 [
   void * 2,
   1
 ]
+--
 
+source-3.txt:
 [void * 1, 2, void * 0x2, void]
---> compact
+--
+
+$ fvi --write-format=compact < source-3.txt
 [void,2,void*3]
+--
 
+source-4.txt:
 [ 1 , [ 2 ] ]
---> compact
-[1,[2]]
+--
 
+$ fvi --write-format=compact < source-4.txt
+[1,[2]]
+--
+
+source-5.txt:
 [ ]
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-5.txt
 []
+--

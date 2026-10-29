@@ -1,3 +1,4 @@
+indented-1.txt:
 (=
   keyPair: {
     algorithm: "Ed25519",
@@ -11,7 +12,25 @@
     :)
   }
 =)
+--
 
+compact-1.txt:
+(=keyPair:{algorithm:"Ed25519",privateKey:(:0x9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60:),publicKey:(:0xd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a:)}=)
+--
+
+$ fvi --write-format=compact < indented-1.txt
+-- < compact-1.txt
+
+$ fvi < compact-1.txt
+-- < indented-1.txt
+
+$ fvi < indented-1.txt
+-- < indented-1.txt
+
+$ fvi --write-format=compact < compact-1.txt
+-- < compact-1.txt
+
+indented-2.txt:
 (=
   keyPair: {
     algorithm: "x",
@@ -19,7 +38,25 @@
     publicKey: (: 0x 01 :)
   }
 =)
+--
 
+compact-2.txt:
+(=keyPair:{algorithm:"x",privateKey:(:0x02:),publicKey:(:0x01:)}=)
+--
+
+$ fvi --write-format=compact < indented-2.txt
+-- < compact-2.txt
+
+$ fvi < compact-2.txt
+-- < indented-2.txt
+
+$ fvi < indented-2.txt
+-- < indented-2.txt
+
+$ fvi --write-format=compact < compact-2.txt
+-- < compact-2.txt
+
+indented-3.txt:
 (=
   keyPair: {
     algorithm: "RSA-PSS",
@@ -27,7 +64,25 @@
     publicKey: (:0x:)
   }
 =)
+--
 
+compact-3.txt:
+(=keyPair:{algorithm:"RSA-PSS",privateKey:(:0x:),publicKey:(:0x:)}=)
+--
+
+$ fvi --write-format=compact < indented-3.txt
+-- < compact-3.txt
+
+$ fvi < compact-3.txt
+-- < indented-3.txt
+
+$ fvi < indented-3.txt
+-- < indented-3.txt
+
+$ fvi --write-format=compact < compact-3.txt
+-- < compact-3.txt
+
+indented-4.txt:
 [
   (=
     keyPair: {
@@ -37,3 +92,20 @@
     }
   =)
 ]
+--
+
+compact-4.txt:
+[(=keyPair:{algorithm:"Ed25519",privateKey:(:0x02:),publicKey:(:0x01:)}=)]
+--
+
+$ fvi --write-format=compact < indented-4.txt
+-- < compact-4.txt
+
+$ fvi < compact-4.txt
+-- < indented-4.txt
+
+$ fvi < indented-4.txt
+-- < indented-4.txt
+
+$ fvi --write-format=compact < compact-4.txt
+-- < compact-4.txt

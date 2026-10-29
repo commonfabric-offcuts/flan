@@ -1,28 +1,52 @@
+source-1.txt:
 (= epochDay: 0x10 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-1.txt
 (=epochDay:16=)
+--
 
+source-2.txt:
 (= epochDay: +1_000 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-2.txt
 (=epochDay:1000=)
+--
 
+source-3.txt:
 (=epochDay:-5=)
---> simple-indented
-(= epochDay: -5 =)
+--
 
+$ fvi --write-format=simple-indented < source-3.txt
+(= epochDay: -5 =)
+--
+
+source-4.txt:
 (=
   epochDay:
     0b101
 =)
---> simple-indented
-(= epochDay: 5 =)
+--
 
+$ fvi --write-format=simple-indented < source-4.txt
+(= epochDay: 5 =)
+--
+
+source-5.txt:
 [(= epochDay: 1 =)]
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-5.txt
 [
   (= epochDay: 1 =)
 ]
+--
 
+source-6.txt:
 (= epochDay: 1 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-6.txt
 (=epochDay:1=)
+--

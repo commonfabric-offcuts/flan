@@ -11,19 +11,19 @@
  * fixture in `labs`. This tool writes, into `<out-dir>` (whose name is the
  * area):
  *
- * * `<area>-<N>.txt`, one access file per `probes` entry, numbered in
- *   fixture order among those entries: the entry's `text` as the value, read
- *   as FVJ1, followed by one or more access lines per probe. A fragment at a
- *   path becomes `value<path> == <fragment>`, which the tooling checks by
- *   encoding the accessed node canonically and comparing the text (method 2
- *   of `value-probes.md`); a special form becomes type, length, size, tag, and
- *   hole checks, as the translation table in `conformance/README.md` lays
- *   out.
- * * `<area>-conversions.txt`: for each `probes` entry, the re-encode step: a
- *   conversion from the text, read as FVJ1, to `fvj1`, expecting `canonical`
+ * * `<area>-<N>.txt`, one case file per `probes` entry, numbered in fixture
+ *   order among those entries: the entry's `text` as a `value.txt` section,
+ *   then one command per probe, each reading the file as FVJ1. A fragment at
+ *   a path becomes a command writing the accessed node as FVJ1 and expecting
+ *   the fragment's text (method 2 of `value-probes.md`); a special form
+ *   becomes type, length, size, tag, and hole checks, as the translation
+ *   table in `conformance/README.md` lays out, written compact; a hole check
+ *   expects the reference's error and exit 1. Last comes the re-encode
+ *   step: a command writing the value as FVJ1 and expecting `canonical`
  *   where the entry has it and `text` otherwise.
- * * `<area>-rejects.txt`: for each `refused` entry, a reject of the text read
- *   as FVJ1, with the expected error line taken from the given `fvi`.
+ * * `<area>-rejects.txt`: for each `refused` entry, a `reject-<N>.txt`
+ *   section (no trailing newline) and a command reading it as one FVJ1
+ *   value, expecting the reference's stderr and exit 1.
  *
  * Where the fixture notes a divergence of the `labs` implementation from the
  * format, the entry's own fields are the format's outcome and are what gets
@@ -54,6 +54,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { argv, exit } from 'node:process';
 
+import { CaseWriter } from './CaseWriter.js';
 import { LabsFixtures } from './LabsFixtures.js';
 
 /** @type {Set<string>} Tags of `labs` instance types; unknown tags here. */
@@ -270,13 +271,16 @@ function translatePath(path, instanceTags) {
 }
 
 /**
- * Translates a `probes` entry into access lines.
+ * Translates a `probes` entry into probe checks, each `{ expr, fvj1 }` (the
+ * accessed node written as FVJ1 must be `fvj1`), `{ expr, value }` (written
+ * compact, it must be the canonical form of the value text), or
+ * `{ expr, error: true }` (evaluating it must fail).
  *
  * @param {object} entry The fixture entry.
  * @param {Array<string>} notes Where to append per-probe notes.
- * @returns {Array<string>} The access lines.
+ * @returns {Array<object>} The checks.
  */
-function accessLinesOf(entry, notes) {
+function probeChecksOf(entry, notes) {
   const json         = JSON.parse(entry.text.slice('fvj1:'.length));
   const lines        = [];
   const instanceTags = new Map(); // Path prefix (JSON) -> tag.
@@ -310,7 +314,7 @@ function accessLinesOf(entry, notes) {
         }
       }
 
-      lines.push(`${expr} == ${expected}`);
+      lines.push({ expr, fvj1: expected });
       continue;
     }
 
@@ -319,8 +323,8 @@ function accessLinesOf(entry, notes) {
 
     switch (kind) {
       case 'array': {
-        lines.push(`${expr}.type == "array"`);
-        lines.push(`${expr}.length == ${n}`);
+        lines.push({ expr: `${expr}.type`, value: '"array"' });
+        lines.push({ expr: `${expr}.length`, value: `${n}` });
         arrayLengths.set(expr, n);
         break;
       }
@@ -333,7 +337,7 @@ function accessLinesOf(entry, notes) {
         const tagOwner = (path.length === 0)
           ? null
           : instanceTags.get(JSON.stringify(path.slice(0, -1))) ?? null;
-        lines.push(`${expr}.type == "record"`);
+        lines.push({ expr: `${expr}.type`, value: '"record"' });
 
         if ((tagOwner === 'Error@1') && (field === 'extras')) {
           // The payload record holds the named fields as written on the wire
@@ -341,9 +345,10 @@ function accessLinesOf(entry, notes) {
           const payloadPath = tagPrefixWire(
             JSON.stringify(path.slice(0, -1)), instanceTags);
           const payload     = wireAt(json, payloadPath);
-          lines.push(`${expr}.size == ${Object.keys(payload).length}`);
+          lines.push(
+            { expr: `${expr}.size`, value: `${Object.keys(payload).length}` });
         } else {
-          lines.push(`${expr}.size == ${n}`);
+          lines.push({ expr: `${expr}.size`, value: `${n}` });
         }
         break;
       }
@@ -355,9 +360,9 @@ function accessLinesOf(entry, notes) {
 
         // The run's ends are probed as holes; its extent is fixed by the
         // array's `.length` and `.size` checks (a run may be a million long).
-        lines.push(`error ${arrayExpr}[${index}]`);
+        lines.push({ expr: `${arrayExpr}[${index}]`, error: true });
         if (last !== index) {
-          lines.push(`error ${arrayExpr}[${last}]`);
+          lines.push({ expr: `${arrayExpr}[${last}]`, error: true });
         }
 
         holeTotals.set(arrayExpr, (holeTotals.get(arrayExpr) ?? 0) + n);
@@ -366,8 +371,8 @@ function accessLinesOf(entry, notes) {
 
       case 'instance':
       case 'unknown': {
-        lines.push(`${expr}.type == "instance"`);
-        lines.push(`${expr}.tag == ${stringLiteral(n)}`);
+        lines.push({ expr: `${expr}.type`, value: '"instance"' });
+        lines.push({ expr: `${expr}.tag`, value: stringLiteral(n) });
         break;
       }
 
@@ -381,7 +386,7 @@ function accessLinesOf(entry, notes) {
     const length = arrayLengths.get(arrayExpr);
 
     if (length !== undefined) {
-      lines.push(`${arrayExpr}.size == ${length - holes}`);
+      lines.push({ expr: `${arrayExpr}.size`, value: `${length - holes}` });
     }
   }
 
@@ -416,29 +421,43 @@ function topLevelTag(text) {
 }
 
 /**
- * Runs `fvi` on a text which must be refused, and returns the error text as a
- * reject case states it (what follows `fvi: stdin:` on stderr).
+ * Runs `fvi` with arguments and stdin.
+ *
+ * @param {string} fvi Path to `fvi`.
+ * @param {Array<string>} args The arguments.
+ * @param {string} input What stdin holds.
+ * @returns {{ status: ?number, stdout: string, stderr: string }} The result.
+ */
+function runFvi(fvi, args, input) {
+  const result = spawnSync(fvi, args, { input, encoding: 'utf-8' });
+
+  if (result.error) {
+    throw result.error;
+  }
+
+  return {
+    status: result.status, stdout: result.stdout, stderr: result.stderr
+  };
+}
+
+/**
+ * Runs `fvi` on a text which must be refused, and returns its stderr.
  *
  * @param {string} fvi Path to `fvi`.
  * @param {string} text The FVJ1 text.
- * @returns {?string} The error text, or `null` if `fvi` accepted the text.
+ * @returns {?string} The stderr, or `null` if `fvi` accepted the text.
  */
 function refusalOf(fvi, text) {
-  const result = spawnSync(
-    fvi, ['--read=one-value', '--read-format=fvj1', '--write-format=compact'],
-    { input: text, encoding: 'utf-8' });
+  const result = runFvi(fvi,
+    ['--read=one-value', '--read-format=fvj1', '--write-format=compact'], text);
 
   if (result.status === 0) {
     return null;
-  }
-
-  const line = result.stderr.split('\n').find((l) => l.startsWith('fvi: stdin:'));
-
-  if (!line) {
+  } else if (!result.stderr.startsWith('fvi: stdin:')) {
     throw new Error(`fvi failed without a syntax error line:\n${result.stderr}`);
   }
 
-  return line.slice('fvi: stdin:'.length);
+  return result.stderr;
 }
 
 /**
@@ -449,15 +468,75 @@ function refusalOf(fvi, text) {
  * @returns {string} The re-encoded text.
  */
 function reencodeOf(fvi, text) {
-  const result = spawnSync(
-    fvi, ['--read=one-value', '--read-format=fvj1', '--write-format=fvj1'],
-    { input: text, encoding: 'utf-8' });
+  const result = runFvi(fvi,
+    ['--read=one-value', '--read-format=fvj1', '--write-format=fvj1'], text);
 
   if (result.status !== 0) {
     throw new Error(`fvi refused a probed text:\n${result.stderr}`);
   }
 
   return result.stdout.trimEnd();
+}
+
+/**
+ * Canonicalizes a value-syntax text to its compact form.
+ *
+ * @param {string} fvi Path to `fvi`.
+ * @param {string} text The value text.
+ * @returns {string} The compact text, with its newline.
+ */
+function compactOf(fvi, text) {
+  const result = runFvi(fvi, ['--read=one-value', '--write-format=compact'], text);
+
+  if (result.status !== 0) {
+    throw new Error(`fvi refused an expected value:\n${result.stderr}`);
+  }
+
+  return result.stdout;
+}
+
+/**
+ * Writes the case file for one probed entry.
+ *
+ * @param {string} fvi Path to `fvi`.
+ * @param {object} entry The fixture entry.
+ * @param {Array<object>} checks The probe checks.
+ * @param {?string} reencoded The expected re-encoding, or `null` to skip it.
+ * @returns {string} The case file text.
+ */
+function probedCaseOf(fvi, entry, checks, reencoded) {
+  const writer = new CaseWriter();
+  const read   = ['--read-format=fvj1'];
+  const value  = `${entry.text}\n`;
+
+  writer.file('value.txt', value);
+
+  for (const check of checks) {
+    if (check.fvj1 !== undefined) {
+      writer.command(
+        CaseWriter.fviCommand([...read, '--write-format=fvj1', check.expr], 'value.txt'),
+        { stdout: `${check.fvj1}\n` });
+    } else if (check.value !== undefined) {
+      writer.command(
+        CaseWriter.fviCommand([...read, '--write-format=compact', check.expr], 'value.txt'),
+        { stdout: compactOf(fvi, check.value) });
+    } else {
+      const result = runFvi(fvi, [...read, check.expr], value);
+      if (result.status !== 1) {
+        throw new Error(`${entry.name}: expected \`${check.expr}\` to fail; got status ${result.status}`);
+      }
+      writer.command(CaseWriter.fviCommand([...read, check.expr], 'value.txt'),
+        { stdout: '', stderr: result.stderr, status: 1 });
+    }
+  }
+
+  if (reencoded !== null) {
+    writer.command(
+      CaseWriter.fviCommand([...read, '--write-format=fvj1'], 'value.txt'),
+      { stdout: `${reencoded}\n` });
+  }
+
+  return writer.text;
 }
 
 function main() {
@@ -479,15 +558,15 @@ function main() {
     return 2;
   }
 
-  const fixture     = LabsFixtures.parse(
+  const fixture   = LabsFixtures.parse(
     readFileSync(fixturePath, 'utf-8'), basename(fixturePath));
-  const area        = basename(outDir);
-  const conversions = [];
-  const rejects     = [];
-  const skipped     = [];
-  const notes       = [];
-  const findings    = [];
-  const accessFiles = [];
+  const area      = basename(outDir);
+  const rejects   = new CaseWriter();
+  const skipped   = [];
+  const notes     = [];
+  const findings  = [];
+  const caseFiles = [];
+  let   rejected  = 0;
 
   for (const c of fixture.cases) {
     try {
@@ -500,26 +579,27 @@ function main() {
       }
 
       if ('probes' in c) {
-        const lines    = accessLinesOf(c, notes);
+        const checks   = probeChecksOf(c, notes);
         const expected = c.canonical ?? c.text;
         const actual   = reencodeOf(fvi, c.text);
+        let   reencoded = expected;
 
-        accessFiles.push(`<-- fvj1\n${c.text}\n\n${lines.join('\n')}\n`);
-
-        if (actual === expected) {
-          conversions.push(`<-- fvj1\n${c.text}\n--> fvj1\n${expected}`);
-        } else {
+        if (actual !== expected) {
           const tag = topLevelTag(c.text);
           if (tag && LABS_INSTANCE_TAGS.has(tag)) {
             notes.push(`${c.name}: skipped the re-encode (the format normalizes \`${tag}\` state, an unknown tag here).`);
+            reencoded = null;
           } else {
             findings.push(`${c.name}: the fixture re-encodes to ${expected} but fvi writes ${actual}`);
+            reencoded = null;
           }
         }
-      } else if ('refused' in c) {
-        const error = refusalOf(fvi, c.text);
 
-        if (error === null) {
+        caseFiles.push(probedCaseOf(fvi, c, checks, reencoded));
+      } else if ('refused' in c) {
+        const stderr = refusalOf(fvi, c.text);
+
+        if (stderr === null) {
           const tag = topLevelTag(c.text);
           if (tag && LABS_INSTANCE_TAGS.has(tag)) {
             throw new Skip(`refused in labs for \`${tag}\`, an unknown tag here`);
@@ -528,7 +608,12 @@ function main() {
           continue;
         }
 
-        rejects.push(`<-- fvj1\n${c.text}\n--> error: ${error}`);
+        rejected++;
+        const name = `reject-${rejected}.txt`;
+        rejects.file(name, c.text);
+        rejects.command(
+          CaseWriter.fviCommand(['--read=one-value', '--read-format=fvj1'], name),
+          { stdout: '', stderr, status: 1 });
       } else {
         throw new Error(`Entry with neither probes nor refused: ${c.name}`);
       }
@@ -542,14 +627,12 @@ function main() {
   }
 
   mkdirSync(outDir, { recursive: true });
-  accessFiles.forEach((text, i) => {
+  caseFiles.forEach((text, i) => {
     writeFileSync(join(outDir, `${area}-${i + 1}.txt`), text);
   });
-  writeFileSync(
-    join(outDir, `${area}-conversions.txt`), `${conversions.join('\n\n')}\n`);
-  writeFileSync(join(outDir, `${area}-rejects.txt`), `${rejects.join('\n\n')}\n`);
+  writeFileSync(join(outDir, `${area}-rejects.txt`), rejects.text);
 
-  console.log(`Wrote ${accessFiles.length} access files, ${conversions.length} conversions, and ${rejects.length} rejects.`);
+  console.log(`Wrote ${caseFiles.length} case files and ${rejected} rejects.`);
   for (const s of skipped) {
     console.error(`skipped: ${s}`);
   }

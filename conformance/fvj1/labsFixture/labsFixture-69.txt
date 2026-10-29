@@ -1,8 +1,27 @@
-<-- fvj1
+value.txt:
 fvj1:[{"/Abc123@1234":null}]
+--
 
-value.type == "array"
-value.length == 1
-value[0].type == "instance"
-value[0].tag == "Abc123@1234"
-value[0].payload == fvj1:null
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"array"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.length < value.txt
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value[0].type' < value.txt
+"instance"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value[0].tag' < value.txt
+"Abc123@1234"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value[0].payload' < value.txt
+fvj1:null
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:[{"/Abc123@1234":null}]
+--

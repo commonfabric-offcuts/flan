@@ -1,84 +1,164 @@
+source-1.txt:
 (= integer: 1234 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-1.txt
 1234
+--
 
+source-2.txt:
 (= integer: 0x10 =)
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-2.txt
 16
+--
 
+source-3.txt:
 (= float: 1.50 =)
---> compact
+--
+
+$ fvi --write-format=compact < source-3.txt
 1.5
+--
 
+source-4.txt:
 (= float: nan =)
---> compact
+--
+
+$ fvi --write-format=compact < source-4.txt
 nan
+--
 
+source-5.txt:
 (= string: "x" =)
---> compact
+--
+
+$ fvi --write-format=compact < source-5.txt
 "x"
+--
 
+source-6.txt:
 (= boolean: true =)
---> compact
+--
+
+$ fvi --write-format=compact < source-6.txt
 true
+--
 
+source-7.txt:
 (= boolean: false =)
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-7.txt
 false
+--
 
+source-8.txt:
 (= null: null =)
---> compact
+--
+
+$ fvi --write-format=compact < source-8.txt
 null
+--
 
+source-9.txt:
 (= undefined: undefined =)
---> compact
+--
+
+$ fvi --write-format=compact < source-9.txt
 undefined
+--
 
+source-10.txt:
 (= symbol: @"florp" =)
---> compact
+--
+
+$ fvi --write-format=compact < source-10.txt
 @florp
+--
 
+source-11.txt:
 (= bytes: (: 0x 01AB :) =)
---> compact
+--
+
+$ fvi --write-format=compact < source-11.txt
 (:0x01ab:)
+--
 
+source-12.txt:
 (= bytes: (:0x:) =)
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-12.txt
 (:0x:)
+--
 
+source-13.txt:
 (= hash: (# md5: CY9rzUYh03PK3k6DJie09g #) =)
---> compact
+--
+
+$ fvi --write-format=compact < source-13.txt
 (#md5:CY9rzUYh03PK3k6DJie09g#)
+--
 
+source-14.txt:
 (=integer:5=)
---> compact
-5
+--
 
+$ fvi --write-format=compact < source-14.txt
+5
+--
+
+source-15.txt:
 (=
   integer:
     5
 =)
---> compact
-5
+--
 
+$ fvi --write-format=compact < source-15.txt
+5
+--
+
+source-16.txt:
 (= /* comment */ integer /* comment */ : /* comment */ 5 /* comment */ =)
---> compact
+--
+
+$ fvi --write-format=compact < source-16.txt
 5
+--
 
+source-17.txt:
 [ (= integer: 1 =), (= string: "a" =) ]
---> compact
-[1,"a"]
+--
 
+$ fvi --write-format=compact < source-17.txt
+[1,"a"]
+--
+
+source-18.txt:
 { a: (= float: 1. =) }
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-18.txt
 {
   a: 1.
 }
+--
 
+source-19.txt:
 (: Tag: (= integer: 1 =) :)
---> compact
-(:Tag:1:)
+--
 
+$ fvi --write-format=compact < source-19.txt
+(:Tag:1:)
+--
+
+source-20.txt:
 (= integer: (= integer: 1 =) =)
---> compact
+--
+
+$ fvi --write-format=compact < source-20.txt
 1
+--

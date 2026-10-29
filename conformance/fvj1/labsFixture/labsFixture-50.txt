@@ -1,4 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Symbol@1":"key"}
+--
 
-value == fvj1:{"/Symbol@1":"key"}
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.txt
+fvj1:{"/Symbol@1":"key"}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/Symbol@1":"key"}
+--

@@ -276,18 +276,22 @@ contains the text (an area path such as `valueLiteral/float/` or a group such
 as `fvj1/` is the usual choice), and
 `--jobs=<n>` sets how many `fvi` processes run at once.
 
-The runner is `src/tester/conformance/run-cli.js`; its header comment says
-exactly what is checked. It is the one judge for every implementation, and
-the exit criterion for the implementation backlog items. Any failing case is
-reported with the command line, the input, the expected and actual output,
-and `stderr`. Note that an `fvi` which fails every input with exit status 1
-passes every `error` and reject case, since those require exactly that
-status; the round-trip and `==` cases are the positive controls.
+The runner is `src/tester/conformance/run-cli.js`; it runs each case's
+command line through a real shell under the harness contract that
+`conformance/README.md` specifies, with the chosen implementation as `fvi`.
+It is the one judge for every implementation, and the exit criterion for
+the implementation backlog items. Any failing case is reported with its file
+and line, the command line, the exit status, and the expected and actual
+stdout and stderr. Note that an `fvi` which fails every input with exit
+status 1 passes every case that expects exactly that status; the cases that
+expect output are the positive controls.
 
 The same cases also reach the unit tests, in Node and in the browser, via the
 generated module `out/tester/conformance/generated/files.js` and the parser
-`ConformanceUtil` (see `src/tester/README.md`), so that a library can be held
-to them in-process, without going through its CLI.
+`CaseFile` (see `src/tester/README.md`), so that a library can be held to
+them in-process, without going through its CLI: the in-process run
+recognizes the one shape of command line `conformance/README.md` documents
+for it, runs it through the library's `Fvi.run()`, and skips any other.
 
 ### Syncing the labs fixtures
 

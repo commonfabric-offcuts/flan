@@ -1,54 +1,253 @@
+indented-1.txt:
 (:
   SomeType: {}
 :)
+--
 
+compact-1.txt:
+(:SomeType:{}:)
+--
+
+$ fvi --write-format=compact < indented-1.txt
+-- < compact-1.txt
+
+$ fvi < compact-1.txt
+-- < indented-1.txt
+
+$ fvi < indented-1.txt
+-- < indented-1.txt
+
+$ fvi --write-format=compact < compact-1.txt
+-- < compact-1.txt
+
+indented-2.txt:
 (:
   SomeType@1: {
     a: 567,
     b: "blorp"
   }
 :)
+--
 
+compact-2.txt:
+(:SomeType@1:{a:567,b:"blorp"}:)
+--
+
+$ fvi --write-format=compact < indented-2.txt
+-- < compact-2.txt
+
+$ fvi < compact-2.txt
+-- < indented-2.txt
+
+$ fvi < indented-2.txt
+-- < indented-2.txt
+
+$ fvi --write-format=compact < compact-2.txt
+-- < compact-2.txt
+
+indented-3.txt:
 (:
   Abc: []
 :)
+--
 
+compact-3.txt:
+(:Abc:[]:)
+--
+
+$ fvi --write-format=compact < indented-3.txt
+-- < compact-3.txt
+
+$ fvi < compact-3.txt
+-- < indented-3.txt
+
+$ fvi < indented-3.txt
+-- < indented-3.txt
+
+$ fvi --write-format=compact < compact-3.txt
+-- < compact-3.txt
+
+indented-4.txt:
 (:
   Def@2: [
     "x"
   ]
 :)
+--
 
+compact-4.txt:
+(:Def@2:["x"]:)
+--
+
+$ fvi --write-format=compact < indented-4.txt
+-- < compact-4.txt
+
+$ fvi < compact-4.txt
+-- < indented-4.txt
+
+$ fvi < indented-4.txt
+-- < indented-4.txt
+
+$ fvi --write-format=compact < compact-4.txt
+-- < compact-4.txt
+
+indented-5.txt:
 (:
   Ghi@432: 10
 :)
+--
 
+compact-5.txt:
+(:Ghi@432:10:)
+--
+
+$ fvi --write-format=compact < indented-5.txt
+-- < compact-5.txt
+
+$ fvi < compact-5.txt
+-- < indented-5.txt
+
+$ fvi < indented-5.txt
+-- < indented-5.txt
+
+$ fvi --write-format=compact < compact-5.txt
+-- < compact-5.txt
+
+indented-6.txt:
 (:
   "J K L@7": null
 :)
+--
 
+compact-6.txt:
+(:"J K L@7":null:)
+--
+
+$ fvi --write-format=compact < indented-6.txt
+-- < compact-6.txt
+
+$ fvi < compact-6.txt
+-- < indented-6.txt
+
+$ fvi < indented-6.txt
+-- < indented-6.txt
+
+$ fvi --write-format=compact < compact-6.txt
+-- < compact-6.txt
+
+indented-7.txt:
 (:
   Abc@0: null
 :)
+--
 
+compact-7.txt:
+(:Abc@0:null:)
+--
+
+$ fvi --write-format=compact < indented-7.txt
+-- < compact-7.txt
+
+$ fvi < compact-7.txt
+-- < indented-7.txt
+
+$ fvi < indented-7.txt
+-- < indented-7.txt
+
+$ fvi --write-format=compact < compact-7.txt
+-- < compact-7.txt
+
+indented-8.txt:
 (:
   Zoop: @boop
 :)
+--
 
+compact-8.txt:
+(:Zoop:@boop:)
+--
+
+$ fvi --write-format=compact < indented-8.txt
+-- < compact-8.txt
+
+$ fvi < compact-8.txt
+-- < indented-8.txt
+
+$ fvi < indented-8.txt
+-- < indented-8.txt
+
+$ fvi --write-format=compact < compact-8.txt
+-- < compact-8.txt
+
+indented-9.txt:
 (:
   Pi: 3.14159
 :)
+--
 
+compact-9.txt:
+(:Pi:3.14159:)
+--
+
+$ fvi --write-format=compact < indented-9.txt
+-- < compact-9.txt
+
+$ fvi < compact-9.txt
+-- < indented-9.txt
+
+$ fvi < indented-9.txt
+-- < indented-9.txt
+
+$ fvi --write-format=compact < compact-9.txt
+-- < compact-9.txt
+
+indented-10.txt:
 (:
   WithBytes: (: 0x ff :)
 :)
+--
 
+compact-10.txt:
+(:WithBytes:(:0xff:):)
+--
+
+$ fvi --write-format=compact < indented-10.txt
+-- < compact-10.txt
+
+$ fvi < compact-10.txt
+-- < indented-10.txt
+
+$ fvi < indented-10.txt
+-- < indented-10.txt
+
+$ fvi --write-format=compact < compact-10.txt
+-- < compact-10.txt
+
+indented-11.txt:
 (:
   Outer: (:
     Inner: 1
   :)
 :)
+--
 
+compact-11.txt:
+(:Outer:(:Inner:1:):)
+--
+
+$ fvi --write-format=compact < indented-11.txt
+-- < compact-11.txt
+
+$ fvi < compact-11.txt
+-- < indented-11.txt
+
+$ fvi < indented-11.txt
+-- < indented-11.txt
+
+$ fvi --write-format=compact < compact-11.txt
+-- < compact-11.txt
+
+indented-12.txt:
 (:
   Empties: [
     [],
@@ -56,7 +255,42 @@
     (:0x:)
   ]
 :)
+--
 
+compact-12.txt:
+(:Empties:[[],{},(:0x:)]:)
+--
+
+$ fvi --write-format=compact < indented-12.txt
+-- < compact-12.txt
+
+$ fvi < compact-12.txt
+-- < indented-12.txt
+
+$ fvi < indented-12.txt
+-- < indented-12.txt
+
+$ fvi --write-format=compact < compact-12.txt
+-- < compact-12.txt
+
+indented-13.txt:
 (:
   "": null
 :)
+--
+
+compact-13.txt:
+(:"":null:)
+--
+
+$ fvi --write-format=compact < indented-13.txt
+-- < compact-13.txt
+
+$ fvi < compact-13.txt
+-- < indented-13.txt
+
+$ fvi < indented-13.txt
+-- < indented-13.txt
+
+$ fvi --write-format=compact < compact-13.txt
+-- < compact-13.txt

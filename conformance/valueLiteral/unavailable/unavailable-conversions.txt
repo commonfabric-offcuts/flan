@@ -1,23 +1,43 @@
+source-1.txt:
 (= unavailable: { reason: "pending" } =)
---> compact
-(=unavailable:{reason:"pending"}=)
+--
 
+$ fvi --write-format=compact < source-1.txt
+(=unavailable:{reason:"pending"}=)
+--
+
+source-2.txt:
 (=unavailable:{reason:"syncing"}=)
---> simple-indented
+--
+
+$ fvi --write-format=simple-indented < source-2.txt
 (=
   unavailable: {
     reason: "syncing"
   }
 =)
+--
 
+source-3.txt:
 (= unavailable: { reason: "error", errorKind: "network" } =)
---> compact
+--
+
+$ fvi --write-format=compact < source-3.txt
 (=unavailable:{errorKind:"network",reason:"error"}=)
+--
 
+source-4.txt:
 (= unavailable: { reason: "error", errorKind: "network", errorMessage: "x" } =)
---> compact
-(=unavailable:{errorKind:"network",errorMessage:"x",reason:"error"}=)
+--
 
+$ fvi --write-format=compact < source-4.txt
+(=unavailable:{errorKind:"network",errorMessage:"x",reason:"error"}=)
+--
+
+source-5.txt:
 (= unavailable: { "reason": "pending" } =)
---> compact
+--
+
+$ fvi --write-format=compact < source-5.txt
 (=unavailable:{reason:"pending"}=)
+--

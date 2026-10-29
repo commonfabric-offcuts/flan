@@ -1,11 +1,45 @@
+value.txt:
 [undefined, void, null, [void]]
+--
 
-value.length == 4
-value.size == 3
-value[0] == undefined
-value[0].type == "undefined"
-error value[1] --> In step `[1]`: Index 1 is a hole.
-value[2] == null
-value[3].length == 1
-value[3].size == 0
-error value[3][0] --> In step `[0]`: Index 0 is a hole.
+$ fvi --write-format=compact value.length < value.txt
+4
+--
+
+$ fvi --write-format=compact value.size < value.txt
+3
+--
+
+$ fvi --write-format=compact 'value[0]' < value.txt
+undefined
+--
+
+$ fvi --write-format=compact 'value[0].type' < value.txt
+"undefined"
+--
+
+$ fvi 'value[1]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[1]`: Index 1 is a hole.
+--
+exit 1
+
+$ fvi --write-format=compact 'value[2]' < value.txt
+null
+--
+
+$ fvi --write-format=compact 'value[3].length' < value.txt
+1
+--
+
+$ fvi --write-format=compact 'value[3].size' < value.txt
+0
+--
+
+$ fvi 'value[3][0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Index 0 is a hole.
+--
+exit 1

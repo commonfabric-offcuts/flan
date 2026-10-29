@@ -1,6 +1,19 @@
+value.txt:
 (= keyPair: { privateKey: (: 0x 03 :), publicKey: (: 0x 01 :), algorithm: "a" } =)
+--
 
-value.type == "keyPair"
-value.algorithm == "a"
-value.publicKey == (: 0x 01 :)
-value.privateKey == (: 0x 03 :)
+$ fvi --write-format=compact value.type < value.txt
+"keyPair"
+--
+
+$ fvi --write-format=compact value.algorithm < value.txt
+"a"
+--
+
+$ fvi --write-format=compact value.publicKey < value.txt
+(:0x01:)
+--
+
+$ fvi --write-format=compact value.privateKey < value.txt
+(:0x03:)
+--

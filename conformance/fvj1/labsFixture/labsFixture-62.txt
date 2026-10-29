@@ -1,29 +1,111 @@
-<-- fvj1
+value.txt:
 fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
+--
 
-value.type == "record"
-value.size == 3
-value["bytes"] == fvj1:{"/Bytes@1":"_w"}
-value["link"].type == "instance"
-value["link"].tag == "Link@1"
-value["link"].payload.type == "record"
-value["link"].payload.size == 3
-value["link"].payload["id"] == fvj1:"of:x"
-value["link"].payload["path"].type == "array"
-value["link"].payload["path"].length == 2
-value["link"].payload["path"][0] == fvj1:"a"
-value["link"].payload["path"][1] == fvj1:"1"
-value["link"].payload["space"] == fvj1:"did:x"
-value["list"].type == "array"
-value["list"].length == 2
-value["list"][0] == fvj1:1
-value["list"][1].type == "array"
-value["list"][1].length == 2
-value["list"][1][0] == fvj1:2
-value["list"][1][1].type == "record"
-value["list"][1][1].size == 1
-value["list"][1][1]["deep"].type == "array"
-value["list"][1][1]["deep"].length == 3
-value["list"][1][1]["deep"][0] == fvj1:{"/Undefined@1":null}
-value["list"][1][1]["deep"][1] == fvj1:{"/BigInt@1":"Aw"}
-value["list"][1][1]["deep"][2] == fvj1:{"/Symbol@1":"s"}
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+3
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["bytes"]' < value.txt
+fvj1:{"/Bytes@1":"_w"}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["link"].type' < value.txt
+"instance"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["link"].tag' < value.txt
+"Link@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["link"].payload.type' < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["link"].payload.size' < value.txt
+3
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["link"].payload["id"]' < value.txt
+fvj1:"of:x"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["link"].payload["path"].type' < value.txt
+"array"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["link"].payload["path"].length' < value.txt
+2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["link"].payload["path"][0]' < value.txt
+fvj1:"a"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["link"].payload["path"][1]' < value.txt
+fvj1:"1"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["link"].payload["space"]' < value.txt
+fvj1:"did:x"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"].type' < value.txt
+"array"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"].length' < value.txt
+2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][0]' < value.txt
+fvj1:1
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1].type' < value.txt
+"array"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1].length' < value.txt
+2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][1][0]' < value.txt
+fvj1:2
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1][1].type' < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1][1].size' < value.txt
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1][1]["deep"].type' < value.txt
+"array"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1][1]["deep"].length' < value.txt
+3
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][1][1]["deep"][0]' < value.txt
+fvj1:{"/Undefined@1":null}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][1][1]["deep"][1]' < value.txt
+fvj1:{"/BigInt@1":"Aw"}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][1][1]["deep"][2]' < value.txt
+fvj1:{"/Symbol@1":"s"}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
+--

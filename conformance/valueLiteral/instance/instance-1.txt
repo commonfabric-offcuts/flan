@@ -1,18 +1,67 @@
+value.txt:
 (:
   Biscuit@1: {
     flavor: "butter",
     flaky: true
   }
 :)
+--
 
-value.type == "instance"
-value.tag == "Biscuit@1"
-value.payload == { flaky: true, flavor: "butter" }
-value.payload["flavor"] == "butter"
-error value.size --> In step `.size`: Cannot get `.size` of a value of type `instance`.
-error value.length --> In step `.length`: Cannot get `.length` of a value of type `instance`.
-error value.string --> In step `.string`: Cannot get `.string` of a value of type `instance`.
-error value[0] --> In step `[0]`: Cannot index a value of type `instance`.
-error value["flavor"] --> In step `["flavor"]`: Cannot index a value of type `instance`.
-value.hashUsing("fid1") == (# fid1: 8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc #)
-value.hash == (# fid1: 8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc #)
+$ fvi --write-format=compact value.type < value.txt
+"instance"
+--
+
+$ fvi --write-format=compact value.tag < value.txt
+"Biscuit@1"
+--
+
+$ fvi --write-format=compact value.payload < value.txt
+{flaky:true,flavor:"butter"}
+--
+
+$ fvi --write-format=compact 'value.payload["flavor"]' < value.txt
+"butter"
+--
+
+$ fvi value.size < value.txt
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `instance`.
+--
+exit 1
+
+$ fvi value.length < value.txt
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `instance`.
+--
+exit 1
+
+$ fvi value.string < value.txt
+--
+stderr:
+fvi: stdin: In step `.string`: Cannot get `.string` of a value of type `instance`.
+--
+exit 1
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `instance`.
+--
+exit 1
+
+$ fvi 'value["flavor"]' < value.txt
+--
+stderr:
+fvi: stdin: In step `["flavor"]`: Cannot index a value of type `instance`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#)
+--

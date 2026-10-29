@@ -1,10 +1,44 @@
+value.txt:
 [void * 0x3, 1, void * 0B10, 2, void * 1_0, void * +2]
+--
 
-value.length == 19
-value.size == 2
-value[3] == 1
-value[6] == 2
-error value[0] --> In step `[0]`: Index 0 is a hole.
-error value[19] --> In step `[19]`: Index 19 out of range (length 19).
-error value[20] --> In step `[20]`: Index 20 out of range (length 19).
-value == [void * 3, 1, void * 2, 2, void * 12]
+$ fvi --write-format=compact value.length < value.txt
+19
+--
+
+$ fvi --write-format=compact value.size < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value[3]' < value.txt
+1
+--
+
+$ fvi --write-format=compact 'value[6]' < value.txt
+2
+--
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Index 0 is a hole.
+--
+exit 1
+
+$ fvi 'value[19]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[19]`: Index 19 out of range (length 19).
+--
+exit 1
+
+$ fvi 'value[20]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[20]`: Index 20 out of range (length 19).
+--
+exit 1
+
+$ fvi --write-format=compact value < value.txt
+[void*3,1,void*2,2,void*12]
+--

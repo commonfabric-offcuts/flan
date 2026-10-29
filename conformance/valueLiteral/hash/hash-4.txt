@@ -1,5 +1,15 @@
+value.txt:
 (# "": AA #)
+--
 
-value.tag == ""
-value.tag.length == 0
-value.bytes == (: 0x00 :)
+$ fvi --write-format=compact value.tag < value.txt
+""
+--
+
+$ fvi --write-format=compact value.tag.length < value.txt
+0
+--
+
+$ fvi --write-format=compact value.bytes < value.txt
+(:0x00:)
+--

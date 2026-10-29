@@ -1,187 +1,516 @@
-<-- fvj1
+reject-1.txt:
 fvj1:[1,]
---> error: 1:9: Unexpected token `]`; expected a value.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-1.txt
+--
+stderr:
+fvi: stdin:1:9: Unexpected token `]`; expected a value.
+--
+exit 1
+
+reject-2.txt:
 fvj1:{"a":1,}
---> error: 1:13: Unexpected token `}`; expected a string key.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-2.txt
+--
+stderr:
+fvi: stdin:1:13: Unexpected token `}`; expected a string key.
+--
+exit 1
+
+reject-3.txt:
 fvj1:{a:1}
---> error: 1:7: Unexpected word: `a`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-3.txt
+--
+stderr:
+fvi: stdin:1:7: Unexpected word: `a`.
+--
+exit 1
+
+reject-4.txt:
 fvj1:{"a" 1}
---> error: 1:11: Unexpected token `1`; expected `:`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-4.txt
+--
+stderr:
+fvi: stdin:1:11: Unexpected token `1`; expected `:`.
+--
+exit 1
+
+reject-5.txt:
 fvj1:[1 2]
---> error: 1:9: Unexpected token `2`; expected `,` or `]`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-5.txt
+--
+stderr:
+fvi: stdin:1:9: Unexpected token `2`; expected `,` or `]`.
+--
+exit 1
+
+reject-6.txt:
 fvj1:'x'
---> error: 1:6: Unexpected character: `'`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-6.txt
+--
+stderr:
+fvi: stdin:1:6: Unexpected character: `'`.
+--
+exit 1
+
+reject-7.txt:
 fvj1:True
---> error: 1:6: Unexpected word: `True`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-7.txt
+--
+stderr:
+fvi: stdin:1:6: Unexpected word: `True`.
+--
+exit 1
+
+reject-8.txt:
 fvj1:nul
---> error: 1:6: Unexpected word: `nul`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-8.txt
+--
+stderr:
+fvi: stdin:1:6: Unexpected word: `nul`.
+--
+exit 1
+
+reject-9.txt:
 fvj1:01
---> error: 1:6: Invalid number: `01`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-9.txt
+--
+stderr:
+fvi: stdin:1:6: Invalid number: `01`.
+--
+exit 1
+
+reject-10.txt:
 fvj1:1.
---> error: 1:6: Invalid number: `1.`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-10.txt
+--
+stderr:
+fvi: stdin:1:6: Invalid number: `1.`.
+--
+exit 1
+
+reject-11.txt:
 fvj1:.5
---> error: 1:6: Unexpected character: `.`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-11.txt
+--
+stderr:
+fvi: stdin:1:6: Unexpected character: `.`.
+--
+exit 1
+
+reject-12.txt:
 fvj1:+1
---> error: 1:6: Unexpected character: `+`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-12.txt
+--
+stderr:
+fvi: stdin:1:6: Unexpected character: `+`.
+--
+exit 1
+
+reject-13.txt:
 fvj1:1e
---> error: 1:6: Invalid number: `1e`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-13.txt
+--
+stderr:
+fvi: stdin:1:6: Invalid number: `1e`.
+--
+exit 1
+
+reject-14.txt:
 fvj1:0x10
---> error: 1:7: Unexpected word: `x10`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-14.txt
+--
+stderr:
+fvi: stdin:1:7: Unexpected word: `x10`.
+--
+exit 1
+
+reject-15.txt:
 fvj1:-0.0
---> error: 1:6: Negative zero is written only as `SpecialNumber@1`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-15.txt
+--
+stderr:
+fvi: stdin:1:6: Negative zero is written only as `SpecialNumber@1`.
+--
+exit 1
+
+reject-16.txt:
 fvj1:"\x41"
---> error: 1:7: Invalid escape: `\x`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-16.txt
+--
+stderr:
+fvi: stdin:1:7: Invalid escape: `\x`.
+--
+exit 1
+
+reject-17.txt:
 fvj1:"\u{41}"
---> error: 1:7: Invalid `\u` escape; four hex digits must follow.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-17.txt
+--
+stderr:
+fvi: stdin:1:7: Invalid `\u` escape; four hex digits must follow.
+--
+exit 1
+
+reject-18.txt:
 fvj1:"\u12"
---> error: 1:7: Invalid `\u` escape; four hex digits must follow.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-18.txt
+--
+stderr:
+fvi: stdin:1:7: Invalid `\u` escape; four hex digits must follow.
+--
+exit 1
+
+reject-19.txt:
 fvj1:"abc
---> error: 1:10: Unterminated string.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-19.txt
+--
+stderr:
+fvi: stdin:1:10: Unterminated string.
+--
+exit 1
+
+reject-20.txt:
 fvj1:"a	b"
---> error: 1:8: Control character in a string must be escaped.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-20.txt
+--
+stderr:
+fvi: stdin:1:8: Control character in a string must be escaped.
+--
+exit 1
+
+reject-21.txt:
 fvj1:1 2
---> error: 1:8: Unexpected token `2`; expected end of input after the value.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-21.txt
+--
+stderr:
+fvi: stdin:1:8: Unexpected token `2`; expected end of input after the value.
+--
+exit 1
+
+reject-22.txt:
 fvj1:1 fvj1:2
---> error: 1:8: Unexpected word: `fvj1`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-22.txt
+--
+stderr:
+fvi: stdin:1:8: Unexpected word: `fvj1`.
+--
+exit 1
+
+reject-23.txt:
 fvj1:42 // comment
---> error: 1:9: Unexpected character: `/`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-23.txt
+--
+stderr:
+fvi: stdin:1:9: Unexpected character: `/`.
+--
+exit 1
+
+reject-24.txt:
  fvj1:42 x
---> error: 1:10: Unexpected word: `x`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-24.txt
+--
+stderr:
+fvi: stdin:1:10: Unexpected word: `x`.
+--
+exit 1
+
+reject-25.txt:
 Fvj1:42
---> error: 1:1: Expected the `fvj1:` prefix.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-25.txt
+--
+stderr:
+fvi: stdin:1:1: Expected the `fvj1:` prefix.
+--
+exit 1
+
+reject-26.txt:
 fvj1 :42
---> error: 1:1: Expected the `fvj1:` prefix.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-26.txt
+--
+stderr:
+fvi: stdin:1:1: Expected the `fvj1:` prefix.
+--
+exit 1
+
+reject-27.txt:
 {"/Bytes@1":"AQ"}
---> error: 1:1: Expected the `fvj1:` prefix.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-27.txt
+--
+stderr:
+fvi: stdin:1:1: Expected the `fvj1:` prefix.
+--
+exit 1
+
+reject-28.txt:
 fvj1:{"/Hash@1":{"tag":"x","hash":""}}
---> error: 1:35: Bad state for `Hash@1`: `hash` must be non-empty.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-28.txt
+--
+stderr:
+fvi: stdin:1:35: Bad state for `Hash@1`: `hash` must be non-empty.
+--
+exit 1
+
+reject-29.txt:
 fvj1:{"/Hash@1":{"tag":"x","hash":"AA","extra":1}}
---> error: 1:40: Bad state for `Hash@1`: unexpected property `extra`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-29.txt
+--
+stderr:
+fvi: stdin:1:40: Bad state for `Hash@1`: unexpected property `extra`.
+--
+exit 1
+
+reject-30.txt:
 fvj1:{"/Hash@1":{"tag":"x"}}
---> error: 1:17: Bad state for `Hash@1`: missing property `hash`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-30.txt
+--
+stderr:
+fvi: stdin:1:17: Bad state for `Hash@1`: missing property `hash`.
+--
+exit 1
+
+reject-31.txt:
 fvj1:{"/Hash@1":"AA"}
---> error: 1:17: Bad state for `Hash@1`: expected an object.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-31.txt
+--
+stderr:
+fvi: stdin:1:17: Bad state for `Hash@1`: expected an object.
+--
+exit 1
+
+reject-32.txt:
 fvj1:{"/KeyPair@1":{"algorithm":"","privateKey":"AA","publicKey":"AA"}}
---> error: 1:33: Bad state for `KeyPair@1`: `algorithm` must be non-empty.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-32.txt
+--
+stderr:
+fvi: stdin:1:33: Bad state for `KeyPair@1`: `algorithm` must be non-empty.
+--
+exit 1
+
+reject-33.txt:
 fvj1:{"/RegExp@1":{"flags":"","source":"a"}}
---> error: 1:19: Bad state for `RegExp@1`: missing property `flavor`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-33.txt
+--
+stderr:
+fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flavor`.
+--
+exit 1
+
+reject-34.txt:
 fvj1:{"/RegExp@1":{"flags":"","flavor":1,"source":"a"}}
---> error: 1:40: Bad state for `RegExp@1`: `flavor` must be a string.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-34.txt
+--
+stderr:
+fvi: stdin:1:40: Bad state for `RegExp@1`: `flavor` must be a string.
+--
+exit 1
+
+reject-35.txt:
 fvj1:{"/Unavailable@1":{"reason":"error"}}
---> error: 1:24: Bad state for `Unavailable@1`: Unavailable reason `error` requires an error kind.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-35.txt
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `error` requires an error kind.
+--
+exit 1
+
+reject-36.txt:
 fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"bogus"}}
---> error: 1:24: Bad state for `Unavailable@1`: Unknown unavailable error kind: `bogus`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-36.txt
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable error kind: `bogus`.
+--
+exit 1
+
+reject-37.txt:
 fvj1:{"/Unavailable@1":{"reason":"syncing","errorMessage":"x"}}
---> error: 1:24: Bad state for `Unavailable@1`: Unavailable reason `syncing` does not take an error message.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-37.txt
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `syncing` does not take an error message.
+--
+exit 1
+
+reject-38.txt:
 fvj1:{"/Unavailable@1":{"reason":"bogus"}}
---> error: 1:24: Bad state for `Unavailable@1`: Unknown unavailable reason: `bogus`.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-38.txt
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable reason: `bogus`.
+--
+exit 1
+
+reject-39.txt:
 fvj1:{"/EpochNsec@1":"AAA"}
---> error: 1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-39.txt
+--
+stderr:
+fvi: stdin:1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
+--
+exit 1
+
+reject-40.txt:
 fvj1:{"/EpochNsec@1":"__8"}
---> error: 1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-40.txt
+--
+stderr:
+fvi: stdin:1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
+--
+exit 1
+
+reject-41.txt:
 fvj1:{"/EpochNsec@1":12}
---> error: 1:22: Bad state for `EpochNsec@1`: expected a string.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-41.txt
+--
+stderr:
+fvi: stdin:1:22: Bad state for `EpochNsec@1`: expected a string.
+--
+exit 1
+
+reject-42.txt:
 fvj1:{"/Symbol@1":null}
---> error: 1:19: Bad state for `Symbol@1`: expected a string.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-42.txt
+--
+stderr:
+fvi: stdin:1:19: Bad state for `Symbol@1`: expected a string.
+--
+exit 1
+
+reject-43.txt:
 fvj1:[{"/hole":-1}]
---> error: 1:16: `/hole` must be a positive integer.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-43.txt
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-44.txt:
 fvj1:[{"/hole":1,"x":2}]
---> error: 1:8: Reserved key `/hole` must be the only key of its object.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-44.txt
+--
+stderr:
+fvi: stdin:1:8: Reserved key `/hole` must be the only key of its object.
+--
+exit 1
+
+reject-45.txt:
 fvj1:{"/quote":{"/":1},"a":2}
---> error: 1:7: Reserved key `/quote` must be the only key of its object.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-45.txt
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/quote` must be the only key of its object.
+--
+exit 1
+
+reject-46.txt:
 fvj1:{"/Bytes@1":"AQ="}
---> error: 1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+-- no-newline
 
-<-- fvj1
+$ fvi --read=one-value --read-format=fvj1 < reject-46.txt
+--
+stderr:
+fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+--
+exit 1
+
+reject-47.txt:
 fvj1:{"/Bytes@1":"AQ==="}
---> error: 1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+-- no-newline
+
+$ fvi --read=one-value --read-format=fvj1 < reject-47.txt
+--
+stderr:
+fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+--
+exit 1

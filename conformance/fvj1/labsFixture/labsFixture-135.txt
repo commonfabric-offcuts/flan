@@ -1,6 +1,19 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Example@1":"other-data"}
+--
 
-value.type == "instance"
-value.tag == "Example@1"
-value.payload == fvj1:"other-data"
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"instance"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.tag < value.txt
+"Example@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 value.payload < value.txt
+fvj1:"other-data"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/Example@1":"other-data"}
+--

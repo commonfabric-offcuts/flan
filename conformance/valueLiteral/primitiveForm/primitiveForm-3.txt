@@ -1,4 +1,11 @@
+value.txt:
 (= symbol: @florp =)
+--
 
-value.type == "symbol"
-value.string == "florp"
+$ fvi --write-format=compact value.type < value.txt
+"symbol"
+--
+
+$ fvi --write-format=compact value.string < value.txt
+"florp"
+--

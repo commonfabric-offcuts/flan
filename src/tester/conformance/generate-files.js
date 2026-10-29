@@ -4,7 +4,7 @@
  * access (notably, in the browser bundle).
  * Usage: `node generate-files.js <conformance-dir> <output-file>`. The module
  * exports `CONFORMANCE_FILES`, an array of `{ path, text }` in the shape that
- * `ConformanceUtil.parseAll()` takes.
+ * `CaseFile.parseAll()` takes.
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';

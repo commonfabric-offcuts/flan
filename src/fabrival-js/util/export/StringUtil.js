@@ -54,6 +54,7 @@ export class StringUtil {
         case '\n': parts.push('\\n');  continue;
         case '\r': parts.push('\\r');  continue;
         case '\t': parts.push('\\t');  continue;
+        case '\x1b': parts.push('\\e'); continue;
       }
 
       if ((cp < 0x20) || (cp === 0x7f) || ((cp >= 0xd800) && (cp <= 0xdfff))) {

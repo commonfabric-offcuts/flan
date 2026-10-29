@@ -1,5 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Error@1":{"message":"m","name":null,"type":"Error"}}
+--
 
-value.hashUsing("fid1") == (# fid1: _OB3coGUwp2kYAu3mHvjjC3hYOYPErE2PidZ6uu0ayI #)
-value.hash == (# fid1: _OB3coGUwp2kYAu3mHvjjC3hYOYPErE2PidZ6uu0ayI #)
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:_OB3coGUwp2kYAu3mHvjjC3hYOYPErE2PidZ6uu0ayI#)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
+(#fid1:_OB3coGUwp2kYAu3mHvjjC3hYOYPErE2PidZ6uu0ayI#)
+--

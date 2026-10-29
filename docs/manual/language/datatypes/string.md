@@ -27,7 +27,8 @@ Each `stringChar` is one of:
   raw, and every other one must be written as an escape (below). A raw one is
   a syntax error.
 * One of the backslash escapes `\\` (backslash), `\"` (double quote), `\n`
-  (newline), `\t` (tab), and `\r` (carriage return).
+  (newline), `\t` (tab), `\r` (carriage return), and `\e` (escape,
+  `U+001B`).
 * The arbitrary Unicode value escape `\u{xxxx}`, where `xxxx` is one or more
   hex digits (either case) for any Unicode code point from `0` through
   `10ffff`, _including unpaired surrogates_ such as `\u{d800}`. The braces are
@@ -71,9 +72,9 @@ A string is written the same way in every output form.
 * Characters are output unescaped, except for ASCII control characters
   (`U+0000` through `U+001F`, and `U+007F` DEL), unpaired surrogates, `"`, and
   `\`, which are escaped.
-* `\"`, `\\`, `\n`, `\r`, and `\t` use those forms. Everything else that is
-  escaped uses `\u{...}` with the minimal number of lower case hex digits (e.g.
-  `\u{1}`, `\u{7f}`, `\u{d800}`).
+* `\"`, `\\`, `\n`, `\r`, `\t`, and `\e` use those forms. Everything else
+  that is escaped uses `\u{...}` with the minimal number of lower case hex
+  digits (e.g. `\u{1}`, `\u{7f}`, `\u{d800}`).
 
 ```
 $ fvi <<<'"\u{41}\u{e9}"'

@@ -1,5 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Symbol@1":""}
+--
 
-value.hashUsing("fid1") == (# fid1: 8L61Ivf1NJ9AqdZRfQF4icL3wQ6mIs8Arx3cCPVKd7c #)
-value.hash == (# fid1: 8L61Ivf1NJ9AqdZRfQF4icL3wQ6mIs8Arx3cCPVKd7c #)
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:8L61Ivf1NJ9AqdZRfQF4icL3wQ6mIs8Arx3cCPVKd7c#)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
+(#fid1:8L61Ivf1NJ9AqdZRfQF4icL3wQ6mIs8Arx3cCPVKd7c#)
+--

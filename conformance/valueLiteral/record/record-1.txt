@@ -1,11 +1,48 @@
+value.txt:
 { a: 10, b: true }
+--
 
-value.type == "record"
-value.size == 2
-value["a"] == 10
-value["b"] == true
-error value["c"] --> In step `["c"]`: No such key: `c`.
-error value.length --> In step `.length`: Cannot get `.length` of a value of type `record`.
-error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `record`.
-value.hashUsing("fid1") == (# fid1: sjG3ddUYgY-hsinlXJHDi7X_YW720ROPpTDmqa96eac #)
-value.hash == (# fid1: sjG3ddUYgY-hsinlXJHDi7X_YW720ROPpTDmqa96eac #)
+$ fvi --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --write-format=compact value.size < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value["a"]' < value.txt
+10
+--
+
+$ fvi --write-format=compact 'value["b"]' < value.txt
+true
+--
+
+$ fvi 'value["c"]' < value.txt
+--
+stderr:
+fvi: stdin: In step `["c"]`: No such key: `c`.
+--
+exit 1
+
+$ fvi value.length < value.txt
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `record`.
+--
+exit 1
+
+$ fvi value.tag < value.txt
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `record`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:sjG3ddUYgY-hsinlXJHDi7X_YW720ROPpTDmqa96eac#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:sjG3ddUYgY-hsinlXJHDi7X_YW720ROPpTDmqa96eac#)
+--

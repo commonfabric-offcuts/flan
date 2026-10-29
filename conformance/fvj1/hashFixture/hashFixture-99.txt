@@ -1,5 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/quote":{"/Link@1":{"id":"of:fid1:ccc"}}}
+--
 
-value.hashUsing("fid1") == (# fid1: mk_RSZ66m9TKgrQls9VbiyCzTmA7Sz79zbvhZBgDarE #)
-value.hash == (# fid1: mk_RSZ66m9TKgrQls9VbiyCzTmA7Sz79zbvhZBgDarE #)
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:mk_RSZ66m9TKgrQls9VbiyCzTmA7Sz79zbvhZBgDarE#)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
+(#fid1:mk_RSZ66m9TKgrQls9VbiyCzTmA7Sz79zbvhZBgDarE#)
+--

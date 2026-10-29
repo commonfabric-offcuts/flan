@@ -1,4 +1,11 @@
+value.txt:
 (= durationDay: -0x10 =)
+--
 
-value.type == "durationDay"
-value.value == -16
+$ fvi --write-format=compact value.type < value.txt
+"durationDay"
+--
+
+$ fvi --write-format=compact value.value < value.txt
+-16
+--

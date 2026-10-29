@@ -1,10 +1,35 @@
+value.txt:
 { "a": { b: [ 1, { c: "deep" } ] }, 10: "ten", "x y": true }
+--
 
-value.type == "record"
-value.size == 3
-value["a"]["b"][1]["c"] == "deep"
-value["a"].size == 1
-value["a"]["b"].length == 2
-value["10"] == "ten"
-value["x y"] == true
-value["a"] == { b: [1, { c: "deep" }] }
+$ fvi --write-format=compact value.type < value.txt
+"record"
+--
+
+$ fvi --write-format=compact value.size < value.txt
+3
+--
+
+$ fvi --write-format=compact 'value["a"]["b"][1]["c"]' < value.txt
+"deep"
+--
+
+$ fvi --write-format=compact 'value["a"].size' < value.txt
+1
+--
+
+$ fvi --write-format=compact 'value["a"]["b"].length' < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value["10"]' < value.txt
+"ten"
+--
+
+$ fvi --write-format=compact 'value["x y"]' < value.txt
+true
+--
+
+$ fvi --write-format=compact 'value["a"]' < value.txt
+{b:[1,{c:"deep"}]}
+--

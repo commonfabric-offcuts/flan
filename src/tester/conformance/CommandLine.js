@@ -1,0 +1,235 @@
+/**
+ * The partial command recognizer for the in-process conformance run: reads a
+ * case's command line (which the CLI runner hands to a real shell) in the
+ * one shape the library can run without a shell, as `conformance/README.md`
+ * documents it: optional `NAME=value` assignments, then `fvi` and its
+ * arguments (plain or quoted words), optionally `< <name>` to read a file
+ * section on stdin, optionally `| quote`. Anything else is reported as not
+ * recognized, and the consumer skips the command.
+ *
+ * Quoting is the shell's for the forms used here: a single-quoted word is
+ * literal; a double-quoted word takes `\"`, `\\`, `\$`, and ``\` `` as
+ * escapes; an unquoted backslash escapes the next character. Any other shell
+ * syntax (`$` expansion, backquotes, `;`, `&&`, `>`, globbing) is not
+ * recognized.
+ */
+
+/** A recognized command line. */
+export class CommandLine {
+  /** @type {Map<string, string>} The environment assignments. */
+  #env;
+
+  /**
+   * @type {ReadonlyArray<string>} The arguments to `fvi`, after the command
+   * name.
+   */
+  #args;
+
+  /** @type {?string} The file section read on stdin, or `null`. */
+  #stdinFile;
+
+  /** @type {boolean} Whether the output is piped through `quote`. */
+  #quoted;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {Map<string, string>} env The environment assignments.
+   * @param {Array<string>} args The arguments.
+   * @param {?string} stdinFile The stdin file section name, or `null`.
+   * @param {boolean} quoted Whether piped through `quote`.
+   */
+  constructor(env, args, stdinFile, quoted) {
+    this.#env       = env;
+    this.#args      = Object.freeze([...args]);
+    this.#stdinFile = stdinFile;
+    this.#quoted    = quoted;
+    Object.freeze(this);
+  }
+
+  /** @returns {ReadonlyArray<string>} The arguments to `fvi`. */
+  get args() {
+    return this.#args;
+  }
+
+  /** @returns {Map<string, string>} The environment assignments. */
+  get env() {
+    return this.#env;
+  }
+
+  /** @returns {boolean} Whether the output is piped through `quote`. */
+  get quoted() {
+    return this.#quoted;
+  }
+
+  /** @returns {?string} The file section read on stdin, or `null`. */
+  get stdinFile() {
+    return this.#stdinFile;
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {RegExp} Matcher for an environment assignment word. */
+  static #ASSIGNMENT_REGEX = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
+
+  /**
+   * Recognizes a command line.
+   *
+   * @param {string} text The command line.
+   * @returns {?CommandLine} The recognized command, or `null` if the line is
+   *   outside the recognized shape.
+   */
+  static recognize(text) {
+    const words = CommandLine.#words(text);
+
+    if (words === null) {
+      return null;
+    }
+
+    const env = new Map();
+    let   i   = 0;
+
+    for (; i < words.length; i++) {
+      const word  = words[i];
+      const match = word.quoted
+        ? null
+        : CommandLine.#ASSIGNMENT_REGEX.exec(word.text);
+
+      if (!match) {
+        break;
+      }
+
+      env.set(match[1], match[2]);
+    }
+
+    if ((i >= words.length) || words[i].quoted || (words[i].text !== 'fvi')) {
+      return null;
+    }
+
+    i++;
+
+    const args      = [];
+    let   stdinFile = null;
+    let   quoted    = false;
+
+    while (i < words.length) {
+      const word = words[i];
+
+      if (!word.quoted && (word.text === '<')) {
+        const next = words[i + 1];
+        if ((stdinFile !== null) || !next || next.quoted) {
+          return null;
+        }
+        stdinFile = next.text;
+        i += 2;
+      } else if (!word.quoted && (word.text === '|')) {
+        const next = words[i + 1];
+        if (quoted || !next || next.quoted || (next.text !== 'quote')
+            || (i + 2 !== words.length)) {
+          return null;
+        }
+        quoted = true;
+        i += 2;
+      } else if (!word.quoted && /[<>|;&`$*?()]/.test(word.text)) {
+        return null;
+      } else {
+        args.push(word.text);
+        i++;
+      }
+    }
+
+    return new CommandLine(env, args, stdinFile, quoted);
+  }
+
+  /**
+   * Splits a command line into words, honoring the quoting described in the
+   * header comment.
+   *
+   * @param {string} text The command line.
+   * @returns {?Array<{ text: string, quoted: boolean }>} The words, each
+   *   flagged as to whether any part of it was quoted, or `null` if the
+   *   quoting is unbalanced or an unsupported construct appears inside quotes.
+   */
+  static #words(text) {
+    const words = [];
+    let   current = null;
+    let   quoted  = false;
+    let   i       = 0;
+
+    const push = (s) => {
+      current = (current ?? '') + s;
+    };
+    const endWord = () => {
+      if (current !== null) {
+        words.push({ text: current, quoted });
+        current = null;
+        quoted  = false;
+      }
+    };
+
+    while (i < text.length) {
+      const c = text[i];
+
+      if ((c === ' ') || (c === '\t')) {
+        endWord();
+        i++;
+      } else if (c === '\'') {
+        const end = text.indexOf('\'', i + 1);
+        if (end === -1) {
+          return null;
+        }
+        push(text.slice(i + 1, end));
+        quoted = true;
+        i = end + 1;
+      } else if (c === '"') {
+        let j = i + 1;
+        let s = '';
+        for (;;) {
+          if (j >= text.length) {
+            return null;
+          }
+          const d = text[j];
+          if (d === '"') {
+            break;
+          } else if (d === '\\') {
+            const e = text[j + 1];
+            if ((e === '"') || (e === '\\') || (e === '$') || (e === '`')) {
+              s += e;
+              j += 2;
+            } else {
+              s += d;
+              j++;
+            }
+          } else if ((d === '$') || (d === '`')) {
+            return null;
+          } else {
+            s += d;
+            j++;
+          }
+        }
+        push(s);
+        quoted = true;
+        i = j + 1;
+      } else if (c === '\\') {
+        if (i + 1 >= text.length) {
+          return null;
+        }
+        push(text[i + 1]);
+        i += 2;
+      } else {
+        push(c);
+        i++;
+      }
+    }
+
+    endWord();
+
+    return words;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

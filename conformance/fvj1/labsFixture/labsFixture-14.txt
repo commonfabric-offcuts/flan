@@ -1,7 +1,23 @@
-<-- fvj1
+value.txt:
 fvj1: [ 1 , 2 ] 
+--
 
-value.type == "array"
-value.length == 2
-value[0] == fvj1:1
-value[1] == fvj1:2
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"array"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.length < value.txt
+2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value[0]' < value.txt
+fvj1:1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value[1]' < value.txt
+fvj1:2
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:[1,2]
+--

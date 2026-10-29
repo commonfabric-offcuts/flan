@@ -283,6 +283,7 @@ describe('StringTokenizer', () => {
       ['"I am stringy!"', 'I am stringy!'],
       ['"quote\\"inside and back\\\\slash"', 'quote"inside and back\\slash'],
       ['"tab\\there, newline\\nthere, cr\\rhere"', 'tab\there, newline\nthere, cr\rhere'],
+      ['"esc\\ehere"', 'esc\x1bhere'],
       ['"\u{e9} and \u{1f389} written directly"', '\u{e9} and \u{1f389} written directly'],
       ['"\\u{e9} and \\u{1f389} written as escapes"', '\u{e9} and \u{1f389} written as escapes'],
       ['"a\\u{0}b\\u{dfff}c"', 'a\u{0}b\udfffc'],

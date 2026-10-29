@@ -1,35 +1,131 @@
+reject-1.txt:
 00.5
---> error: 1:1: Invalid number: `00.5`.
+-- no-newline
 
+$ fvi --read=one-value < reject-1.txt
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `00.5`.
+--
+exit 1
+
+reject-2.txt:
 01.0
---> error: 1:1: Invalid number: `01.0`.
+-- no-newline
 
+$ fvi --read=one-value < reject-2.txt
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `01.0`.
+--
+exit 1
+
+reject-3.txt:
 1.0_
---> error: 1:1: Invalid number: `1.0_`.
+-- no-newline
 
+$ fvi --read=one-value < reject-3.txt
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1.0_`.
+--
+exit 1
+
+reject-4.txt:
 _1.0
---> error: 1:1: Unexpected character: `_`.
+-- no-newline
 
+$ fvi --read=one-value < reject-4.txt
+--
+stderr:
+fvi: stdin:1:1: Unexpected character: `_`.
+--
+exit 1
+
+reject-5.txt:
 1e
---> error: 1:1: Invalid number: `1e`.
+-- no-newline
 
+$ fvi --read=one-value < reject-5.txt
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1e`.
+--
+exit 1
+
+reject-6.txt:
 1e+
---> error: 1:1: Invalid number: `1e+`.
+-- no-newline
 
+$ fvi --read=one-value < reject-6.txt
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1e+`.
+--
+exit 1
+
+reject-7.txt:
 .
---> error: 1:1: Unexpected token `.`; expected a value.
+-- no-newline
 
+$ fvi --read=one-value < reject-7.txt
+--
+stderr:
+fvi: stdin:1:1: Unexpected token `.`; expected a value.
+--
+exit 1
+
+reject-8.txt:
 .e5
---> error: 1:1: Unexpected token `.`; expected a value.
+-- no-newline
 
+$ fvi --read=one-value < reject-8.txt
+--
+stderr:
+fvi: stdin:1:1: Unexpected token `.`; expected a value.
+--
+exit 1
+
+reject-9.txt:
 1.0.0
---> error: 1:1: Invalid number: `1.0.0`.
+-- no-newline
 
+$ fvi --read=one-value < reject-9.txt
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1.0.0`.
+--
+exit 1
+
+reject-10.txt:
 0x1.0
---> error: 1:1: Invalid number: `0x1.0`.
+-- no-newline
 
+$ fvi --read=one-value < reject-10.txt
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `0x1.0`.
+--
+exit 1
+
+reject-11.txt:
 1e5.0
---> error: 1:1: Invalid number: `1e5.0`.
+-- no-newline
 
+$ fvi --read=one-value < reject-11.txt
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1e5.0`.
+--
+exit 1
+
+reject-12.txt:
 e5
---> error: 1:1: Unexpected word: `e5`.
+-- no-newline
+
+$ fvi --read=one-value < reject-12.txt
+--
+stderr:
+fvi: stdin:1:1: Unexpected word: `e5`.
+--
+exit 1

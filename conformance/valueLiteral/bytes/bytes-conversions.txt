@@ -1,9 +1,17 @@
+source-1.txt:
 (: 0x AB cd :)
---> compact
-(:0xabcd:)
+--
 
+$ fvi --write-format=compact < source-1.txt
+(:0xabcd:)
+--
+
+source-2.txt:
 (: 0x
   0102 0304
 :)
---> compact
+--
+
+$ fvi --write-format=compact < source-2.txt
 (:0x01020304:)
+--

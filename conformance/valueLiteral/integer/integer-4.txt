@@ -1,7 +1,23 @@
+value.txt:
 [0x00ff, 0b0001, 0x0_0_1, 0X0A]
+--
 
-value.size == 4
-value[0] == 255
-value[1] == 1
-value[2] == 1
-value[3] == 10
+$ fvi --write-format=compact value.size < value.txt
+4
+--
+
+$ fvi --write-format=compact 'value[0]' < value.txt
+255
+--
+
+$ fvi --write-format=compact 'value[1]' < value.txt
+1
+--
+
+$ fvi --write-format=compact 'value[2]' < value.txt
+1
+--
+
+$ fvi --write-format=compact 'value[3]' < value.txt
+10
+--

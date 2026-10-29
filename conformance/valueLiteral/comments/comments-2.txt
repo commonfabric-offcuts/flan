@@ -1,3 +1,7 @@
+value.txt:
 /* block */ 7 // no newline after this comment
+--
 
-value.type == "integer"
+$ fvi --write-format=compact value.type < value.txt
+"integer"
+--

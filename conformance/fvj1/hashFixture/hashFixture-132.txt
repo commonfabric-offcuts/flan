@@ -1,5 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"Bwg","publicKey":"BQY"}}
+--
 
-value.hashUsing("fid1") == (# fid1: 1OZR29TAbpibHkCrG9qI9tFyQWQis0A7nxB4FOaDhSg #)
-value.hash == (# fid1: 1OZR29TAbpibHkCrG9qI9tFyQWQis0A7nxB4FOaDhSg #)
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:1OZR29TAbpibHkCrG9qI9tFyQWQis0A7nxB4FOaDhSg#)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
+(#fid1:1OZR29TAbpibHkCrG9qI9tFyQWQis0A7nxB4FOaDhSg#)
+--

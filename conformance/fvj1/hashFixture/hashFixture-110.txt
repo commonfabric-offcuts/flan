@@ -1,5 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
+--
 
-value.hashUsing("fid1") == (# fid1: 2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU #)
-value.hash == (# fid1: 2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU #)
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU#)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
+(#fid1:2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU#)
+--

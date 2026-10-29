@@ -1,6 +1,13 @@
+value.txt:
 (:
   Bloop: null
 :)
+--
 
-value.tag == "Bloop"
-value.payload == null
+$ fvi --write-format=compact value.tag < value.txt
+"Bloop"
+--
+
+$ fvi --write-format=compact value.payload < value.txt
+null
+--

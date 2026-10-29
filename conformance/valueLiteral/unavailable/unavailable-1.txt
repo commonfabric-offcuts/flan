@@ -1,16 +1,86 @@
+value.txt:
 (= unavailable: { reason: "pending" } =)
+--
 
-value.type == "unavailable"
-value.reason == "pending"
-value.reason.type == "string"
-error value.errorKind --> In step `.errorKind`: Cannot get `.errorKind` of an `unavailable` with reason `pending`.
-error value.errorMessage --> In step `.errorMessage`: Cannot get `.errorMessage` of an `unavailable` that carries no message.
-error value.payload --> In step `.payload`: Cannot get `.payload` of a value of type `unavailable`.
-error value.value --> In step `.value`: Cannot get `.value` of a value of type `unavailable`.
-error value.size --> In step `.size`: Cannot get `.size` of a value of type `unavailable`.
-error value.length --> In step `.length`: Cannot get `.length` of a value of type `unavailable`.
-error value.tag --> In step `.tag`: Cannot get `.tag` of a value of type `unavailable`.
-error value[0] --> In step `[0]`: Cannot index a value of type `unavailable`.
-error value["reason"] --> In step `["reason"]`: Cannot index a value of type `unavailable`.
-value.hashUsing("fid1") == (# fid1: nHtOsWAq5cJs1GkAmPjTlSirty8KVO4IojrKWpwL3ck #)
-value.hash == (# fid1: nHtOsWAq5cJs1GkAmPjTlSirty8KVO4IojrKWpwL3ck #)
+$ fvi --write-format=compact value.type < value.txt
+"unavailable"
+--
+
+$ fvi --write-format=compact value.reason < value.txt
+"pending"
+--
+
+$ fvi --write-format=compact value.reason.type < value.txt
+"string"
+--
+
+$ fvi value.errorKind < value.txt
+--
+stderr:
+fvi: stdin: In step `.errorKind`: Cannot get `.errorKind` of an `unavailable` with reason `pending`.
+--
+exit 1
+
+$ fvi value.errorMessage < value.txt
+--
+stderr:
+fvi: stdin: In step `.errorMessage`: Cannot get `.errorMessage` of an `unavailable` that carries no message.
+--
+exit 1
+
+$ fvi value.payload < value.txt
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `unavailable`.
+--
+exit 1
+
+$ fvi value.value < value.txt
+--
+stderr:
+fvi: stdin: In step `.value`: Cannot get `.value` of a value of type `unavailable`.
+--
+exit 1
+
+$ fvi value.size < value.txt
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `unavailable`.
+--
+exit 1
+
+$ fvi value.length < value.txt
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `unavailable`.
+--
+exit 1
+
+$ fvi value.tag < value.txt
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `unavailable`.
+--
+exit 1
+
+$ fvi 'value[0]' < value.txt
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `unavailable`.
+--
+exit 1
+
+$ fvi 'value["reason"]' < value.txt
+--
+stderr:
+fvi: stdin: In step `["reason"]`: Cannot index a value of type `unavailable`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:nHtOsWAq5cJs1GkAmPjTlSirty8KVO4IojrKWpwL3ck#)
+--
+
+$ fvi --write-format=compact value.hash < value.txt
+(#fid1:nHtOsWAq5cJs1GkAmPjTlSirty8KVO4IojrKWpwL3ck#)
+--

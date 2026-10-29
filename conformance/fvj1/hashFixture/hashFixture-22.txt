@@ -1,5 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:"\"\\/\b\f\n\r\t\u0000\u001f "
+--
 
-value.hashUsing("fid1") == (# fid1: q0zHICGgYWPGvnuLPZIbjyzKSB7EYIUj9dqDJU04caA #)
-value.hash == (# fid1: q0zHICGgYWPGvnuLPZIbjyzKSB7EYIUj9dqDJU04caA #)
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+(#fid1:q0zHICGgYWPGvnuLPZIbjyzKSB7EYIUj9dqDJU04caA#)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
+(#fid1:q0zHICGgYWPGvnuLPZIbjyzKSB7EYIUj9dqDJU04caA#)
+--

@@ -1,7 +1,23 @@
+value.txt:
 [(:0x:), (:0xabcd:)]
+--
 
-value[0].size == 0
-value[0] == (:0x:)
-value[1].length == 2
-value[1][1] == 205
-value[1] == (: 0x ab cd :)
+$ fvi --write-format=compact 'value[0].size' < value.txt
+0
+--
+
+$ fvi --write-format=compact 'value[0]' < value.txt
+(:0x:)
+--
+
+$ fvi --write-format=compact 'value[1].length' < value.txt
+2
+--
+
+$ fvi --write-format=compact 'value[1][1]' < value.txt
+205
+--
+
+$ fvi --write-format=compact 'value[1]' < value.txt
+(:0xabcd:)
+--

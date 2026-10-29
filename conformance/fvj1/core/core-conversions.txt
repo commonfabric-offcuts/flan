@@ -1,244 +1,444 @@
+source-1.txt:
 42.
---> fvj1
-fvj1:42
+--
 
+$ fvi --write-format=fvj1 < source-1.txt
+fvj1:42
+--
+
+source-2.txt:
 42
---> fvj1
-fvj1:{"/BigInt@1":"Kg"}
+--
 
-<-- fvj1
+$ fvi --write-format=fvj1 < source-2.txt
+fvj1:{"/BigInt@1":"Kg"}
+--
+
+source-3.txt:
 fvj1:42
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-3.txt
 42.
+--
 
-<-- fvj1
+source-4.txt:
 fvj1:{"/BigInt@1":"Kg"}
---> compact
-42
+--
 
+$ fvi --read-format=fvj1 --write-format=compact < source-4.txt
+42
+--
+
+source-5.txt:
 "stringy"
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-5.txt
 fvj1:"stringy"
+--
 
+source-6.txt:
 true
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-6.txt
 fvj1:true
+--
 
+source-7.txt:
 null
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-7.txt
 fvj1:null
+--
 
+source-8.txt:
 undefined
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-8.txt
 fvj1:{"/Undefined@1":null}
+--
 
+source-9.txt:
 @florp
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-9.txt
 fvj1:{"/Symbol@1":"florp"}
+--
 
+source-10.txt:
 @"x y"
---> fvj1
-fvj1:{"/Symbol@1":"x y"}
+--
 
-<-- fvj1
+$ fvi --write-format=fvj1 < source-10.txt
 fvj1:{"/Symbol@1":"x y"}
---> compact
+--
+
+source-11.txt:
+fvj1:{"/Symbol@1":"x y"}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-11.txt
 @"x y"
+--
 
+source-12.txt:
 (: 0x 0102 :)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-12.txt
 fvj1:{"/Bytes@1":"AQI"}
+--
 
+source-13.txt:
 (:0x:)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-13.txt
 fvj1:{"/Bytes@1":""}
+--
 
+source-14.txt:
 (# sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg #)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-14.txt
 fvj1:{"/Hash@1":{"hash":"n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg","tag":"sha256"}}
+--
 
-<-- fvj1
+source-15.txt:
 fvj1:{"/Hash@1":{"tag":"sha256","hash":"n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg"}}
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-15.txt
 (#sha256:n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg#)
+--
 
+source-16.txt:
 (# "": AA #)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-16.txt
 fvj1:{"/Hash@1":{"hash":"AA","tag":""}}
+--
 
+source-17.txt:
 (= epochNsec: 1700000000000000000 =)
---> fvj1
-fvj1:{"/EpochNsec@1":"F5ec_jYqAAA"}
+--
 
-<-- fvj1
+$ fvi --write-format=fvj1 < source-17.txt
 fvj1:{"/EpochNsec@1":"F5ec_jYqAAA"}
---> compact
+--
+
+source-18.txt:
+fvj1:{"/EpochNsec@1":"F5ec_jYqAAA"}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-18.txt
 (=epochNsec:1700000000000000000=)
+--
 
+source-19.txt:
 (= epochDay: 20000 =)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-19.txt
 fvj1:{"/EpochDay@1":"TiA"}
+--
 
+source-20.txt:
 (= durationNsec: -1 =)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-20.txt
 fvj1:{"/DurationNsec@1":"_w"}
+--
 
+source-21.txt:
 (= durationDay: 0 =)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-21.txt
 fvj1:{"/DurationDay@1":"AA"}
+--
 
+source-22.txt:
 (= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-22.txt
 fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Ag","publicKey":"AQ"}}
+--
 
-<-- fvj1
+source-23.txt:
 fvj1:{"/KeyPair@1":{"publicKey":"AQ","algorithm":"Ed25519","privateKey":"Ag"}}
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-23.txt
 (=keyPair:{algorithm:"Ed25519",privateKey:(:0x02:),publicKey:(:0x01:)}=)
+--
 
+source-24.txt:
 (= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-24.txt
 fvj1:{"/RegExp@1":{"flags":"i","flavor":"es2025","source":"a+b"}}
+--
 
-<-- fvj1
+source-25.txt:
 fvj1:{"/RegExp@1":{"source":"a+b","flags":"i","flavor":"es2025"}}
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-25.txt
 (=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
+--
 
+source-26.txt:
 (= unavailable: { reason: "pending" } =)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-26.txt
 fvj1:{"/Unavailable@1":{"reason":"pending"}}
+--
 
+source-27.txt:
 (= unavailable: { reason: "error", errorKind: "decode", errorMessage: "Bad byte." } =)
---> fvj1
-fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"Bad byte.","reason":"error"}}
+--
 
-<-- fvj1
+$ fvi --write-format=fvj1 < source-27.txt
+fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"Bad byte.","reason":"error"}}
+--
+
+source-28.txt:
 fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"decode"}}
---> simple-indented
+--
+
+$ fvi --read-format=fvj1 --write-format=simple-indented < source-28.txt
 (=
   unavailable: {
     errorKind: "decode",
     reason: "error"
   }
 =)
+--
 
+source-29.txt:
 [1, void * 2, 3.]
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-29.txt
 fvj1:[{"/BigInt@1":"AQ"},{"/hole":2},3]
+--
 
+source-30.txt:
 [void, undefined]
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-30.txt
 fvj1:[{"/hole":1},{"/Undefined@1":null}]
+--
 
-<-- fvj1
+source-31.txt:
 fvj1:[{"/hole":1},{"/hole":1},{"/BigInt@1":"AQ"}]
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-31.txt
 [void*2,1]
+--
 
+source-32.txt:
 { b: 1, a: [2., "x"], c: { d: null } }
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-32.txt
 fvj1:{"a":[2,"x"],"b":{"/BigInt@1":"AQ"},"c":{"d":null}}
+--
 
-<-- fvj1
+source-33.txt:
 fvj1:{"b":1,"a":[2,"x"]}
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-33.txt
 {a:[2.,"x"],b:1.}
+--
 
+source-34.txt:
 { "/x": 1. }
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-34.txt
 fvj1:{"/quote":{"/x":1}}
+--
 
+source-35.txt:
 { "/x": 1 }
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-35.txt
 fvj1:{"/object":{"/x":{"/BigInt@1":"AQ"}}}
+--
 
+source-36.txt:
 { "/hole": 2. }
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-36.txt
 fvj1:{"/quote":{"/hole":2}}
+--
 
-<-- fvj1
+source-37.txt:
 fvj1:{"/quote":{"/Bytes@1":"AQ","x":[{"/hole":1}]}}
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-37.txt
 {"/Bytes@1":"AQ",x:[{"/hole":1.}]}
+--
 
-<-- fvj1
+source-38.txt:
 fvj1:{"/object":{"/Bytes@1":{"/Bytes@1":"AQ"}}}
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-38.txt
 {"/Bytes@1":(:0x01:)}
+--
 
+source-39.txt:
 (: Donut@2: { filled: false, coated: true } :)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-39.txt
 fvj1:{"/Donut@2":{"coated":true,"filled":false}}
+--
 
-<-- fvj1
+source-40.txt:
 fvj1:{"/Donut@2":{"filled":false,"coated":true}}
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-40.txt
 (:Donut@2:{coated:true,filled:false}:)
+--
 
+source-41.txt:
 (: Future@99: null :)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-41.txt
 fvj1:{"/Future@99":null}
+--
 
-<-- fvj1
+source-42.txt:
 fvj1:{"/Abc123@1234":[{"/Symbol@1":"s"}]}
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-42.txt
 (:Abc123@1234:[@s]:)
+--
 
-<-- fvj1
+source-43.txt:
 fvj1:{"/Link@1":{"id":"of:x","path":["a","1"]}}
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-43.txt
 (:Link@1:{id:"of:x",path:["a","1"]}:)
+--
 
+source-44.txt:
 (: Link@1: { id: "of:x" } :)
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-44.txt
 fvj1:{"/Link@1":{"id":"of:x"}}
+--
 
-<-- fvj1
+source-45.txt:
 fvj1:{"/Problematic@1":{"error":"e","tag":"x"}}
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-45.txt
 (:Problematic@1:{error:"e",tag:"x"}:)
+--
 
+source-46.txt:
 "\u{d800}\u{1f389}\u{0}\u{1f}\u{7f}\u{2028}\n\t\"\\/"
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-46.txt
 fvj1:"\ud800🎉\u0000\u001f \n\t\"\\/"
+--
 
-<-- fvj1
+source-47.txt:
 fvj1:"🎉\/A"
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-47.txt
 "🎉/A"
+--
 
-<-- fvj1
+source-48.txt:
 fvj1:  {  "a" :  [ 1 , 2 ]  }
---> compact
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-48.txt
 {a:[1.,2.]}
+--
 
-<-- fvj1
+source-49.txt:
 fvj1:{"/Bytes@1":"AQID"}
---> fvj1
-fvj1:{"/Bytes@1":"AQID"}
+--
 
+$ fvi --read-format=fvj1 --write-format=fvj1 < source-49.txt
+fvj1:{"/Bytes@1":"AQID"}
+--
+
+source-50.txt:
 -0.
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-50.txt
 fvj1:{"/SpecialNumber@1":"-0"}
+--
 
+source-51.txt:
 nan
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-51.txt
 fvj1:{"/SpecialNumber@1":"NaN"}
+--
 
+source-52.txt:
 1e21
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-52.txt
 fvj1:1e+21
+--
 
+source-53.txt:
 0.000001
---> fvj1
+--
+
+$ fvi --write-format=fvj1 < source-53.txt
 fvj1:0.000001
+--
 
+source-54.txt:
 123456789012345678901234567890
---> fvj1
-fvj1:{"/BigInt@1":"AY7pD_bDc-DuTj8K0g"}
+--
 
-<-- fvj1
+$ fvi --write-format=fvj1 < source-54.txt
 fvj1:{"/BigInt@1":"AY7pD_bDc-DuTj8K0g"}
---> compact
+--
+
+source-55.txt:
+fvj1:{"/BigInt@1":"AY7pD_bDc-DuTj8K0g"}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-55.txt
 123456789012345678901234567890
+--

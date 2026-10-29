@@ -50,6 +50,8 @@ describe('stringify()', () => {
   test('escapes exactly what the manual says', () => {
     const string = new FabricString('a"b\\c\nd\re\tf\u{0}g\u{7f}h\u{d800}i\u{e9}j\u{1f600}');
     expect(Stringifier.stringify(string)).toBe('"a\\"b\\\\c\\nd\\re\\tf\\u{0}g\\u{7f}h\\u{d800}i\u{e9}j\u{1f600}"');
+    expect(Stringifier.stringify(new FabricString('\x1b[0m\x1c')))
+      .toBe('"\\e[0m\\u{1c}"');
   });
 
   test('lays out bytes 16 per line, spaced every 4', () => {

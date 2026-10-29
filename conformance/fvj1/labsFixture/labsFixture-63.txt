@@ -1,13 +1,47 @@
-<-- fvj1
+value.txt:
 fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
+--
 
-value.type == "instance"
-value.tag == "Error@1"
-value.payload["type"] == fvj1:"TypeError"
-value.payload["name"] == fvj1:"CustomError"
-value.payload["message"] == fvj1:"boom"
-value.payload["stack"] == fvj1:"at somewhere"
-value.payload["cause"] == fvj1:{"/BigInt@1":"BQ"}
-value.payload.type == "record"
-value.payload.size == 6
-value.payload["code"] == fvj1:7
+$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+"instance"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.tag < value.txt
+"Error@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["type"]' < value.txt
+fvj1:"TypeError"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["name"]' < value.txt
+fvj1:"CustomError"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["message"]' < value.txt
+fvj1:"boom"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["stack"]' < value.txt
+fvj1:"at somewhere"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["cause"]' < value.txt
+fvj1:{"/BigInt@1":"BQ"}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.payload.type < value.txt
+"record"
+--
+
+$ fvi --read-format=fvj1 --write-format=compact value.payload.size < value.txt
+6
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["code"]' < value.txt
+fvj1:7
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
+--

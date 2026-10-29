@@ -1,4 +1,11 @@
-<-- fvj1
+value.txt:
 fvj1:"\uD800"
+--
 
-value == fvj1:"\ud800"
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.txt
+fvj1:"\ud800"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+fvj1:"\ud800"
+--
