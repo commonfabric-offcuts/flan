@@ -326,7 +326,7 @@ the font size (`--font-size`, pixels), and the device scale factor
 (`--scale`). The manual's images of the style demo
 (`docs/manual/images/style-demo-*.png`) are made with it by
 `scripts/dev-render-docs`, which runs the built `fvi` on
-`src/fabrival-js/fvi/style-demo.txt` once per default color mode with a
+`docs/manual/style-demo.txt` once per default color mode with a
 `default` background added. The images are committed; re-run that after a
 change to a default palette, to the span kinds, or to the demo, and commit
 the result.

@@ -409,7 +409,7 @@ $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | 
 |               | this kind, and only then.                                    |
 | `prefix`      | FVJ1's `fvj1:`.                                              |
 
-The JS implementation's `src/fabrival-js/fvi/style-demo.txt` holds a value
+The manual's own `style-demo.txt`, beside this page, holds a value
 with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
 These are its renderings in the two default palettes, made from that file by
 `scripts/dev-render-docs` with a `default` background added:
