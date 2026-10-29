@@ -413,15 +413,9 @@ with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
 These are its renderings in the two default palettes, made from that file by
 `scripts/dev-render-docs` with a `default` background added:
 
-<img src="images/style-demo-light.png" width="30%"
-  alt="The default light palette">
-
-The default light palette.
-
-<img src="images/style-demo-dark.png" width="30%"
-  alt="The default dark palette">
-
-The default dark palette.
+| <img src="images/style-demo-light.png" width="100%" alt="The default light palette"> | <img src="images/style-demo-dark.png" width="100%" alt="The default dark palette"> |
+|:--:|:--:|
+| The default light palette. | The default dark palette. |
 
 **How a span is written.** A span whose kind the palette styles is written as
 one SGR sequence, then its text, then the reset sequence `ESC [ 0 m`. The SGR
