@@ -56,6 +56,10 @@ and comments.
 * Whitespace is allowed between any two tokens. The recognized whitespace
   characters are space, newline (`\n`), carriage return (`\r`), and tab
   (`\t`).
+* A line break, wherever this manual speaks of one (the end of a `//`
+  comment, a string continuation, the lines of an error location), is a
+  newline (`\n`), a carriage return (`\r`), or the pair `\r\n`, which
+  counts as one.
 * Comments are allowed wherever whitespace is, and are treated as whitespace.
   Two forms are recognized: `// ...` through the end of the line, and
   `/* ... */`, which ends at the first `*/` (that is, block comments do not

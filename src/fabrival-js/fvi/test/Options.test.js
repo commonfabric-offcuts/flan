@@ -67,6 +67,24 @@ describe('Options', () => {
     expect(Object.isFrozen(options.readFrom)).toBe(true);
   });
 
+  test('accepts each read mode, and only those', () => {
+    const parts = {
+      readFormat:  'value-literal',
+      writeFormat: 'compact',
+      readFrom:    [],
+      values:      null,
+      expression:  'value'
+    };
+
+    expect(Options.READ_MODES)
+      .toStrictEqual(['value-stream', 'one-value', 'one-literal-string']);
+    for (const read of Options.READ_MODES) {
+      expect(new Options({ ...parts, read }).read).toBe(read);
+    }
+    expect(() => new Options({ ...parts, read: 'two-values' }))
+      .toThrow(FabrivalArgumentError);
+  });
+
   test('rejects a bad part', () => {
     const good = {
       readFormat: 'fvj1', writeFormat: 'fvj1', read: 'one-value',

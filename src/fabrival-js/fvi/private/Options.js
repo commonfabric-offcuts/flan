@@ -16,7 +16,7 @@ export class Options {
   /** @type {string} The output format name. */
   #writeFormat;
 
-  /** @type {string} The read mode, `value-stream` or `one-value`. */
+  /** @type {string} The read mode, one of {@link Options.READ_MODES}. */
   #read;
 
   /** @type {ReadonlyArray<string>} The `--read-from` paths, in order. */
@@ -80,7 +80,9 @@ export class Options {
       }
     }
 
-    if (!Options.#isStringArray(readFrom)) {
+    if (!Options.READ_MODES.includes(read)) {
+      throw FabrivalArgumentError.mustBeOneOf('read', Options.READ_MODES);
+    } else if (!Options.#isStringArray(readFrom)) {
       throw FabrivalArgumentError.mustBe('readFrom', 'Array<string>');
     } else if ((values !== null) && !Options.#isStringArray(values)) {
       throw FabrivalArgumentError.mustBeOneOf('values', ['Array<string>', 'null']);
@@ -184,6 +186,14 @@ export class Options {
   //
   // Static members
   //
+
+  /**
+   * @type {ReadonlyArray<string>} The read modes: a series of values, exactly
+   * one value, or the whole input as one string value.
+   */
+  static READ_MODES = Object.freeze([
+    'value-stream', 'one-value', 'one-literal-string'
+  ]);
 
   /**
    * Indicates whether the given thing is an array of strings.

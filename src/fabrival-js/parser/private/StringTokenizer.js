@@ -113,6 +113,11 @@ export class StringTokenizer extends BaseTokenizer {
         return this._prot_token('continuation', mark, '');
       }
 
+      case '\r': {
+        stream.advance((stream.peek(2) === '\n') ? 3 : 2);
+        return this._prot_token('continuation', mark, '');
+      }
+
       case 'u': {
         stream.advance(2);
         if (stream.peek() !== '{') {

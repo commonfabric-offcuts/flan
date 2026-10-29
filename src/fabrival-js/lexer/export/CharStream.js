@@ -50,6 +50,13 @@ export class CharStream {
   #column = 1;
 
   /**
+   * @type {boolean} Whether the character before the current position is a
+   * carriage return, so that a newline right after it is the second half of
+   * a CRLF line break rather than a line break of its own.
+   */
+  #afterCR = false;
+
+  /**
    * @type {boolean} Whether the last consumed character was a high surrogate
    * (so that the low surrogate which follows it does not count as a column).
    */
@@ -127,9 +134,14 @@ export class CharStream {
       const isLow  = (c >= '\udc00') && (c <= '\udfff');
       const isHigh = (c >= '\ud800') && (c <= '\udbff');
 
-      if (c === '\n') {
+      if (c === '\r') {
         this.#line++;
         this.#column = 1;
+      } else if (c === '\n') {
+        if (!this.#afterCR) {
+          this.#line++;
+          this.#column = 1;
+        }
       } else if (isLow && this.#afterHighSurrogate) {
         // The low half of a surrogate pair: the pair is one code point, hence
         // one column, already counted at the high half.
@@ -138,6 +150,7 @@ export class CharStream {
       }
 
       this.#afterHighSurrogate = isHigh;
+      this.#afterCR            = (c === '\r');
       this.#position++;
     }
 
@@ -154,7 +167,8 @@ export class CharStream {
    */
   mark() {
     const mark = new CharStream.Mark(
-      this, this.#position, this.#line, this.#column, this.#afterHighSurrogate);
+      this, this.#position, this.#line, this.#column,
+      this.#afterHighSurrogate, this.#afterCR);
 
     this.#marks.add(mark);
     return mark;
@@ -247,12 +261,14 @@ export class CharStream {
    * @param {number} line The line there.
    * @param {number} column The column there.
    * @param {boolean} afterHighSurrogate The surrogate state there.
+   * @param {boolean} afterCR The carriage-return state there.
    */
-  #rewind(position, line, column, afterHighSurrogate) {
+  #rewind(position, line, column, afterHighSurrogate, afterCR) {
     this.#position           = position;
     this.#line               = line;
     this.#column             = column;
     this.#afterHighSurrogate = afterHighSurrogate;
+    this.#afterCR            = afterCR;
     this.#trim();
   }
 
@@ -327,6 +343,9 @@ export class CharStream {
     /** @type {boolean} The stream's surrogate state at the position. */
     #afterHighSurrogate;
 
+    /** @type {boolean} The stream's carriage-return state at the position. */
+    #afterCR;
+
     /**
      * Constructs an instance.
      *
@@ -335,13 +354,15 @@ export class CharStream {
      * @param {number} line The line.
      * @param {number} column The column.
      * @param {boolean} afterHighSurrogate The stream's surrogate state.
+     * @param {boolean} afterCR The stream's carriage-return state.
      */
-    constructor(stream, position, line, column, afterHighSurrogate) {
+    constructor(stream, position, line, column, afterHighSurrogate, afterCR) {
       this.#stream             = stream;
       this.#position           = position;
       this.#line               = line;
       this.#column             = column;
       this.#afterHighSurrogate = afterHighSurrogate;
+      this.#afterCR            = afterCR;
       Object.freeze(this);
     }
 
@@ -376,7 +397,8 @@ export class CharStream {
     reset() {
       this.#stream.#retire(this);
       this.#stream.#rewind(
-        this.#position, this.#line, this.#column, this.#afterHighSurrogate);
+        this.#position, this.#line, this.#column, this.#afterHighSurrogate,
+        this.#afterCR);
     }
 
     /**

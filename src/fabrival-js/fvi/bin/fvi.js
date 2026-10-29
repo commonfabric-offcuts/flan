@@ -13,9 +13,9 @@ import { closeSync, openSync, readFileSync, readSync, writeSync } from 'node:fs'
 import { argv, env, exit, stdout } from 'node:process';
 
 import {
-  AnsiRenderer, BaseFabricValue, Expression, Fabrival, FabrivalError,
-  FabrivalSyntaxError, Fvj1Parser, Fvj1Stringifier, Palette, Span, Stringifier,
-  Utf8Decoder, ValueParser
+  AnsiRenderer, BaseFabricValue, Expression, FabricString, Fabrival,
+  FabrivalError, FabrivalSyntaxError, Fvj1Parser, Fvj1Stringifier, Palette,
+  Span, Stringifier, Utf8Decoder, ValueParser
 } from '@this/fabrival';
 
 import { ColorChoice } from '#p/ColorChoice';
@@ -46,6 +46,8 @@ Options:
   --write-format=fvj1       Write in the FVJ1 encoding.
   --read=value-stream       Read a series of values. The default.
   --read=one-value          Read exactly one value.
+  --read=one-literal-string
+                            Read the whole input as one string value.
   --read-from=<path>        Read from this file instead of stdin; \`-\` means
                             stdin. Repeatable only in value-stream mode.
   --value=<value>           Take a value from the command line instead of
@@ -188,7 +190,7 @@ function parseArgs(args) {
       }
 
       case 'read': {
-        if ((value !== 'value-stream') && (value !== 'one-value')) {
+        if ((value === undefined) || !Options.READ_MODES.includes(value)) {
           usageError(`Unknown read mode: ${value}`);
         }
         read = value;
@@ -267,7 +269,7 @@ function parseArgs(args) {
     }
   }
 
-  if ((read === 'one-value') && (readFrom.length > 1)) {
+  if ((read !== null) && (read !== 'value-stream') && (readFrom.length > 1)) {
     usageError('`--read-from` can only be repeated with `--read=value-stream`.');
   }
 
@@ -475,6 +477,26 @@ function versionOf() {
 }
 
 /**
+ * Collects a source's text, which may arrive in chunks, into one string.
+ *
+ * @param {string|Iterator<string>} text The text, or its chunks.
+ * @returns {string} The whole text.
+ */
+function wholeTextOf(text) {
+  if (typeof text === 'string') {
+    return text;
+  }
+
+  const chunks = [];
+
+  for (let next = text.next(); !next.done; next = text.next()) {
+    chunks.push(next.value);
+  }
+
+  return chunks.join('');
+}
+
+/**
  * Formats an error from the library for stderr.
  *
  * @param {FabrivalError} error The error.
@@ -528,20 +550,26 @@ function main() {
   }
 
   // Sources to process. Each `--value` is exactly one value; each file is a
-  // series, or exactly one value in `--read=one-value` mode.
+  // series, or exactly one value (or one literal string) in the other modes.
   const sources = (options.values !== null)
     ? options.values.map((text, i) => Source.forValue(i + 1, text))
     : ((options.readFrom.length === 0) ? ['-'] : options.readFrom)
-      .map((path) => Source.forPath(path, options.read === 'one-value'));
+      .map((path) => Source.forPath(path, options.read !== 'value-stream'));
 
   for (const source of sources) {
     const text = textOf(source);
 
     try {
       const parser = (options.readFormat === 'fvj1') ? Fvj1Parser : ValueParser;
-      const values = source.oneValue
-        ? [parser.parseOne(text, source.name)]
-        : parser.parseStream(text, source.name);
+      let values;
+
+      if (options.read === 'one-literal-string') {
+        values = [new FabricString(wholeTextOf(text))];
+      } else if (source.oneValue) {
+        values = [parser.parseOne(text, source.name)];
+      } else {
+        values = parser.parseStream(text, source.name);
+      }
 
       for (const value of values) {
         const result = expression.evaluate(value, {

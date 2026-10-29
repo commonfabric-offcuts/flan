@@ -33,6 +33,7 @@ fvi --version
 * `--write-format=fvj1`: Write in the FVJ1 encoding.
 * `--read=value-stream`: Read a series of values. The default.
 * `--read=one-value`: Read exactly one value from stdin.
+* `--read=one-literal-string`: Read the whole input as one string value.
 * `--read-from=<path>`: Read from this file instead of stdin. `-` means stdin.
   May be repeated, but only in value-stream mode.
 * `--value=<value>`: Take a value from the command line instead of reading any
@@ -149,6 +150,24 @@ $ fvi --read=one-value <<<'@florp'
 This is the mode to use when a caller needs to be sure it is looking at a
 single value, for instance when `fvi` is used as a validator or inside a test
 harness.
+
+### Reading the input as one string
+
+`--read=one-literal-string` reads its one source (stdin by default, or the one
+file named by `--read-from=<path>`; the source rules are those of
+`--read=one-value`) not as values but as text: the whole input, decoded as
+UTF-8 under the usual rules, becomes the content of a single `string` value,
+which is then the one value to process. `--read-format` does not apply to this
+mode. This is how arbitrary text, such as the output of another program, is
+turned into a string in the value syntax:
+
+```
+$ printf 'hello\nworld' | fvi --read=one-literal-string
+"hello\nworld"
+
+$ fvi --tty-color=on:ansi16 --write-format=compact <<<'[1]' | fvi --read=one-literal-string
+"[\u{1b}[31m1\u{1b}[0m]\n"
+```
 
 ### Values from the command line
 

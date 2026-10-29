@@ -37,9 +37,11 @@ Each `stringChar` is one of:
   carried as UTF-8 (see [Text encoding](../README.md#text-encoding)), which
   cannot hold one. On output, an unpaired surrogate is always written as that
   escape.
-* `\` followed by a newline, which is ignored entirely (neither the backslash
-  nor the newline is part of the string). This allows a long string to be
-  continued across lines.
+* `\` followed by a line break (`\n`, `\r`, or `\r\n` as one, as
+  [line breaks](../README.md#tokens-whitespace-and-comments) are defined
+  throughout), which is ignored entirely (neither the backslash nor the line
+  break is part of the string). This allows a long string to be continued
+  across lines.
 
 Any other character after a backslash (e.g. `\q`) is a syntax error.
 

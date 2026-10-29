@@ -42,7 +42,8 @@ export class WhitespaceTokenizer {
       if ((c === ' ') || (c === '\n') || (c === '\r') || (c === '\t')) {
         stream.advance();
       } else if ((c === '/') && (stream.peek(1) === '/')) {
-        while (!stream.atEnd && (stream.peek() !== '\n')) {
+        while (!stream.atEnd
+            && (stream.peek() !== '\n') && (stream.peek() !== '\r')) {
           stream.advance();
         }
       } else if ((c === '/') && (stream.peek(1) === '*')) {

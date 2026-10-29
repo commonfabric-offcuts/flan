@@ -11,6 +11,11 @@ b"
 --> compact
 "ab"
 
+"c\
+d"
+--> compact
+"cd"
+
 "\u{E9}"
 --> compact
 "é"

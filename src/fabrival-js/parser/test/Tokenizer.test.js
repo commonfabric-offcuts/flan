@@ -41,6 +41,31 @@ describe('CharStream', () => {
     expect(stream.peek()).toBe('');
   });
 
+  test('counts a newline, a carriage return, or the pair as one line break', () => {
+    const stream = new CharStream('a\rb\r\nc\nd');
+    const mark   = stream.mark();
+
+    stream.advance(2); // `a` and the carriage return.
+    expect(stream.location).toStrictEqual({ path: null, line: 2, column: 1 });
+    stream.advance(2); // `b` and the carriage return of the pair.
+    expect(stream.location).toStrictEqual({ path: null, line: 3, column: 1 });
+    stream.advance(); // The newline of the pair: no new line.
+    expect(stream.location).toStrictEqual({ path: null, line: 3, column: 1 });
+    stream.advance(2); // `c` and the newline.
+    expect(stream.location).toStrictEqual({ path: null, line: 4, column: 1 });
+
+    // Resetting to a mark restores the pair state too: from the start, the
+    // newline after `b`'s carriage return again counts once.
+    mark.reset();
+    stream.advance(4);
+    const inner = stream.mark();
+    stream.advance();
+    expect(stream.location.line).toBe(3);
+    inner.reset();
+    stream.advance();
+    expect(stream.location.line).toBe(3);
+  });
+
   test('bounds lookahead', () => {
     const stream = new CharStream('abcdefghijkl');
 
@@ -99,6 +124,11 @@ describe('WhitespaceTokenizer', () => {
     new WhitespaceTokenizer(stream).skip();
     expect(stream.peek()).toBe('x');
     expect(stream.location).toStrictEqual({ path: null, line: 2, column: 14 });
+
+    const cr = new CharStream('// line\r x');
+    new WhitespaceTokenizer(cr).skip();
+    expect(cr.peek()).toBe('x');
+    expect(cr.location).toStrictEqual({ path: null, line: 2, column: 2 });
 
     const bad = new CharStream('1 /* never');
     bad.advance(2);
@@ -224,6 +254,27 @@ describe('StringTokenizer', () => {
       'chars:" x"=" x"@2:1',
       'closeQuote:"\\""=null@2:3'
     ]);
+  });
+
+  test('a continuation also accepts a carriage return and newline', () => {
+    const tokenizer = contentsOf('"a\\\r\nb"');
+    const tokens    = [];
+
+    for (let token = tokenizer.next(); token.kind !== 'end'; token = tokenizer.next()) {
+      tokens.push(describeToken(token));
+    }
+
+    expect(tokens).toStrictEqual([
+      'chars:"a"="a"@1:2',
+      'continuation:"\\\\\\r\\n"=""@1:3',
+      'chars:"b"="b"@2:1',
+      'closeQuote:"\\""=null@2:2'
+    ]);
+
+    const lone = contentsOf('"a\\\rb"');
+    lone.next();
+    expect(describeToken(lone.next())).toBe('continuation:"\\\\\\r"=""@1:3');
+    expect(describeToken(lone.next())).toBe('chars:"b"="b"@2:1');
   });
 
   test('`readString()` decodes a whole literal', () => {

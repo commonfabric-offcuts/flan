@@ -67,8 +67,9 @@ comments between tokens are not tokens. A character which begins no token at all
 
 The location is a 1-based line and column within the text being parsed.
 
-* Lines are separated by the newline character (`\n`) alone. A carriage return
-  (`\r`) does not end a line; it is an ordinary character for counting.
+* Lines are separated by line breaks as the [syntax
+  overview](README.md#tokens-whitespace-and-comments) defines them: `\n`,
+  `\r`, or the pair `\r\n`, which counts as one.
 * A column counts code points from the start of the line, so a character
   outside the Basic Multilingual Plane counts once, and a tab counts once.
 * The location of a problem is one of these, as the catalog says for each

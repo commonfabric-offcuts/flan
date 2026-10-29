@@ -1,0 +1,9 @@
+[12]
+--> error: 2:1: Unexpected token `2`; expected `,` or `]`.
+
+[1
+2]
+--> error: 2:1: Unexpected token `2`; expected `,` or `]`.
+
+// comment[1 2]
+--> error: 2:4: Unexpected token `2`; expected `,` or `]`.
