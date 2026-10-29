@@ -26,7 +26,7 @@ export class LabsFixtures {
    */
   static FVJ1 = Object.freeze({
     name: 'labs-fixture.json',
-    from: 'packages/data-model/test/fixtures/fvj1-conformance.json'
+    from: 'base/data-model/test/fixtures/fvj1-conformance.json'
   });
 
   /**
@@ -35,7 +35,7 @@ export class LabsFixtures {
    */
   static HASH = Object.freeze({
     name: 'hash-fixture.json',
-    from: 'packages/data-model/test/fixtures/hash-conformance.json'
+    from: 'base/data-model/test/fixtures/hash-conformance.json'
   });
 
   /** @type {ReadonlyArray<{ name: string, from: string }>} All the fixtures. */
