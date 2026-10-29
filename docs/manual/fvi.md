@@ -408,6 +408,9 @@ $ fvi --tty-color=on:16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat 
 |               | this kind, and only then.                                    |
 | `prefix`      | FVJ1's `fvj1:`.                                              |
 
+The JS implementation's `src/fabrival-js/fvi/style-demo.txt` holds a value
+with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
+
 **How a span is written.** A span whose kind the palette styles is written as
 one SGR sequence, then its text, then the reset sequence `ESC [ 0 m`. The SGR
 sequence is `ESC [`, the parameters joined by `;`, and `m`; the parameters are

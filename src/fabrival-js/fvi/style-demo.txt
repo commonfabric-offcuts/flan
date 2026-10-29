@@ -1,0 +1,14 @@
+{
+  booleans: [true, false],
+  nulls: [null, undefined],
+  integers: [0, 1, -42, 12345678901234567890],
+  floats: [2.5, -0.5, 1000000.0],
+  strings: ["short", "a longer string, long enough to wrap when the width is narrow"],
+  symbols: [@sym, @another],
+  primitives: [(= epochDay: 7 =), (= durationNsec: 1500 =)],
+  instances: [(: Tag@1: { x: 1 } :), (: Point@2: [1, 2] :)],
+  hashes: [(# fid1: AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA #)],
+  bytes: [(:0x:), (:0x 01020304 05:), (:0x 00112233 44556677 8899aabb ccddeeff 00:)],
+  holes: [void, 1, void * 3, 2],
+  nested: { deeper: { deepest: [[[]], {}] } }
+}
