@@ -58,7 +58,7 @@ function render-mode {
 }
 
 mkdir -p "${imagesDir}" || exit "$?"
-render-mode light '#ffffff' '#000000' || exit "$?"
+render-mode light '#f4f4f4' '#000000' || exit "$?"
 render-mode dark '#1e1e1e' '#e5e5e5' || exit "$?"
 
 echo 'Render complete!'
