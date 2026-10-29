@@ -2,7 +2,7 @@
   booleans: [true, false],
   nulls: [null, undefined],
   integers: [0, 1, -42, 12345678901234567890],
-  floats: [2.5, -0.5, 1000000.0, 1.5e10, 2.5e-3, infinity, -infinity, nan],
+  floats: [2.5, -0.5, 1000000.0, 1.5e10, 2.5e-3, 1e300, 1.5e-7, 5e-324, infinity, -infinity, nan],
   strings: ["short", "a longer string, long enough to wrap when the width is narrow"],
   symbols: [@sym, @another],
   primitives: [(= epochDay: 7 =), (= durationNsec: 1500 =)],
