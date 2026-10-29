@@ -129,13 +129,13 @@ describe('parseFile()', () => {
   });
 
   test('parses a conversions file with options on the format line', () => {
-    const text = '[1, "x"]\n--> compact --tty-color=on:16 --tty-color-palette={string: {color: "red"}, key: {}}\n[\\e[35m1\\e[0m,\\e[31m"x"\\e[0m]\\\\\n';
+    const text = '[1, "x"]\n--> compact --tty-color=on:ansi16 --tty-color-palette={string: {color: "red"}, key: {}}\n[\\e[35m1\\e[0m,\\e[31m"x"\\e[0m]\\\\\n';
     const got  = ConformanceUtil.parseFile('color/color-conversions.txt', text);
 
     expect(got.cases).toStrictEqual([{
       line:       1,
       format:     'compact',
-      options:    ['--tty-color=on:16', '--tty-color-palette={string: {color: "red"}, key: {}}'],
+      options:    ['--tty-color=on:ansi16', '--tty-color-palette={string: {color: "red"}, key: {}}'],
       source:     '[1, "x"]',
       readFormat: 'value-literal',
       expected:   '[\x1b[35m1\x1b[0m,\x1b[31m"x"\x1b[0m]\\'
@@ -143,7 +143,7 @@ describe('parseFile()', () => {
   });
 
   test('rejects an unknown escape in the expected text of a case with options', () => {
-    const text = '1\n--> compact --tty-color=on:16\n\\x1b\n';
+    const text = '1\n--> compact --tty-color=on:ansi16\n\\x1b\n';
 
     expect(() => ConformanceUtil.parseFile('color/color-conversions.txt', text))
       .toThrow('Unknown escape in expected text: `\\x`');

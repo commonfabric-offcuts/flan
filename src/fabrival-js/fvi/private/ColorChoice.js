@@ -53,8 +53,8 @@ export class ColorChoice {
    * color exactly when stdout is a terminal, `TERM` is not `dumb`, and
    * `NO_COLOR` is unset or empty. The depth is the one given to this
    * instance, or else the detected one: `rgb` when `COLORTERM` is
-   * `truecolor` or `24bit`, `256` when `TERM` contains `256color`, and `16`
-   * otherwise.
+   * `truecolor` or `24bit`, `xterm256` when `TERM` contains `256color`, and
+   * `ansi16` otherwise.
    *
    * @param {{ isTTY: boolean, env: object }} facts Whether stdout is a
    *   terminal, and the environment variables.
@@ -87,10 +87,10 @@ export class ColorChoice {
     if ((colorTerm === 'truecolor') || (colorTerm === '24bit')) {
       return AnsiRenderer.DEPTH_RGB;
     } else if (term.includes('256color')) {
-      return AnsiRenderer.DEPTH_256;
+      return AnsiRenderer.DEPTH_XTERM256;
     }
 
-    return AnsiRenderer.DEPTH_16;
+    return AnsiRenderer.DEPTH_ANSI16;
   }
 
   //
@@ -121,7 +121,7 @@ export class ColorChoice {
    * @returns {?ColorChoice} The choice, or `null` if the text is not one.
    */
   static parse(text) {
-    const match = /^(off|on|auto)(?::(16|256|rgb))?$/.exec(text);
+    const match = /^(off|on|auto)(?::(ansi16|xterm256|rgb))?$/.exec(text);
 
     if (!match) {
       return null;

@@ -8,14 +8,14 @@ describe('Color', () => {
   test('knows the sixteen standard colors at their xterm values', () => {
     expect(Color.NAMES.length).toBe(16);
     expect(Color.GREEN.name).toBe('green');
-    expect(Color.GREEN.code16).toBe(32);
+    expect(Color.GREEN.codeAnsi16).toBe(32);
     expect(Color.GREEN.index).toBe(2);
     expect(Color.GREEN.rgb).toBe('00cd00');
     expect(Color.GREEN.rgbComponents).toStrictEqual([0, 205, 0]);
-    expect(Color.BRIGHT_BLACK.code16).toBe(90);
+    expect(Color.BRIGHT_BLACK.codeAnsi16).toBe(90);
     expect(Color.BRIGHT_BLACK.index).toBe(8);
     expect(Color.BRIGHT_BLACK.rgb).toBe('7f7f7f');
-    expect(Color.BRIGHT_WHITE.code16).toBe(97);
+    expect(Color.BRIGHT_WHITE.codeAnsi16).toBe(97);
     expect(Color.BRIGHT_WHITE.index).toBe(15);
     expect(Color.BRIGHT_WHITE.rgb).toBe('ffffff');
   });
@@ -78,14 +78,14 @@ describe('Color', () => {
 
   test('reads each value form', () => {
     expect(Color.fromValue(parse('"green"'))).toStrictEqual(Color.GREEN);
-    expect(Color.fromValue(parse('"brightCyan"')).code16).toBe(96);
+    expect(Color.fromValue(parse('"brightCyan"')).codeAnsi16).toBe(96);
     expect(Color.fromValue(parse('200')).index).toBe(200);
     expect(Color.fromValue(parse('"#a6e22e"')).index).toBe(148);
     expect(Color.fromValue(parse('"#A6E22E"')).rgb).toBe('a6e22e');
     expect(Color.fromValue(parse('"#fff"')).rgb).toBe('ffffff');
     expect(Color.fromValue(parse('"#AbC"')).rgb).toBe('aabbcc');
 
-    const explicit = Color.fromValue(parse('{ "16": "red", "256": 9, rgb: "#123456" }'));
+    const explicit = Color.fromValue(parse('{ ansi16: "red", xterm256: 9, rgb: "#123456" }'));
 
     expect(explicit.name).toBe('red');
     expect(explicit.index).toBe(9);
@@ -106,8 +106,8 @@ describe('Color', () => {
     bad('-1', 'Invalid color: a 256-color index is an integer 0 through 255.');
     bad('1.5', 'Invalid color: a value of type `float` is not a color.');
     bad('{}', 'Invalid color: no depth given.');
-    bad('{ "16": 1 }', 'Invalid color: `16` must be a standard color name.');
-    bad('{ "256": "red" }', 'Invalid color: `256` must be an integer 0 through 255.');
+    bad('{ ansi16: 1 }', 'Invalid color: `ansi16` must be a standard color name.');
+    bad('{ xterm256: "red" }', 'Invalid color: `xterm256` must be an integer 0 through 255.');
     bad('{ rgb: 1 }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ rgb: "00cd00" }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ "24": "red" }', 'Invalid color: unknown depth `24`.');

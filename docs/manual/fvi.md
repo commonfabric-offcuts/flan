@@ -362,15 +362,16 @@ sequences. The options about the terminal as a device share the prefix
 | `on:<depth>`     | As `on`, at the given depth.                              |
 | `auto:<depth>`   | As `auto`, at the given depth.                            |
 
-A depth is `16` (the sixteen standard colors), `256` (the 256-color palette),
-or `rgb` (24-bit color). When the mode gives none, the depth is detected:
-`rgb` when `COLORTERM` is `truecolor` or `24bit`, `256` when `TERM` contains
-`256color`, and `16` otherwise. No other environment variable is consulted,
-and nothing in the environment defines the colors themselves. Diagnostics on
-stderr are never colored. A malformed `<mode>` is a usage error.
+A depth is `ansi16` (the sixteen standard colors), `xterm256` (the 256-color
+palette xterm defined), or `rgb` (24-bit color). When the mode gives none, the
+depth is detected: `rgb` when `COLORTERM` is `truecolor` or `24bit`, `xterm256`
+when `TERM` contains `256color`, and `ansi16` otherwise. No other environment
+variable is consulted, and nothing in the environment defines the colors
+themselves. Diagnostics on stderr are never colored. A malformed `<mode>` is a
+usage error.
 
 ```
-$ fvi --tty-color=on:16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
+$ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
 {^[[1ma^[[0m:[^[[35m1^[[0m,^[[32m"x"^[[0m,^[[36mtrue^[[0m]}
 ```
 
@@ -421,14 +422,14 @@ These are its renderings in the two default palettes, made from that file by
 one SGR sequence, then its text, then the reset sequence `ESC [ 0 m`. The SGR
 sequence is `ESC [`, the parameters joined by `;`, and `m`; the parameters are
 the attributes in a fixed order (`1` for bold, then `2` for dim), then the
-foreground color, then the background color. A foreground is, at depth
-`rgb`, `38;2;<R>;<G>;<B>` in decimal; at `256`, `38;5;<N>`; at `16`, the
+foreground color, then the background color. A foreground is, at depth `rgb`,
+`38;2;<R>;<G>;<B>` in decimal; at `xterm256`, `38;5;<N>`; at `ansi16`, the
 color's code, `30` through `37` for the eight normal colors and `90` through
-`97` for the bright ones. A background is the same with `48` for `38`, and
-at `16` with `40` through `47` and `100` through `107`. A span the palette
-leaves unstyled is written as its text alone, and so is a newline, whatever
-the palette says: a newline is always a `whitespace` span of its own, so
-every line of output ends reset. Spans are never merged.
+`97` for the bright ones. A background is the same with `48` for `38`, and at
+`ansi16` with `40` through `47` and `100` through `107`. A span the palette
+leaves unstyled is written as its text alone, and so is a newline, whatever the
+palette says: a newline is always a `whitespace` span of its own, so every line
+of output ends reset. Spans are never merged.
 
 **The right margin.** When the palette gives `rightMargin` a background, each
 line of output is padded with spaces from its last character through the
@@ -550,21 +551,21 @@ terminal's own color. A `color` or `background` is one of:
 * A CSS-style RGB string: `#` and exactly six or exactly three hex digits, in
   either case, such as `"#a6e22e"` or `"#fff"`; three digits stand for six
   with each doubled, so `"#fff"` is `"#ffffff"`.
-* A record giving the color per depth, with any of the keys `16` (a name),
-  `256` (an index), and `rgb` (an RGB string).
+* A record giving the color per depth, with any of the keys `ansi16` (a name),
+  `xterm256` (an index), and `rgb` (an RGB string).
 
-At a depth the color gives outright, that is the color written. A depth it
-does not give is derived from the most precise one it does (`rgb`, else
-`256`, else `16`): upward, a name or an index is its xterm value, the sixteen
-names being indices `0` through `15` and the rest the 6x6x6 cube (levels 0,
-95, 135, 175, 215, 255) and the grayscale ramp (8 through 238 in steps of
-10); downward, an RGB value goes to the nearest of the 240 cube and ramp
-colors for `256`, and anything goes to the nearest of the sixteen xterm
-values for `16`, nearest meaning the least Euclidean distance in RGB, with
-the lowest index winning a tie. Derivation downward is lossy, and at `16`
-coarse: two light grays such as `#eee` and `#ccc` both become `white` there,
-though they are distinct at `256` and `rgb`. The sixteen standard colors,
-with their xterm values, are:
+At a depth the color gives outright, that is the color written. A depth it does
+not give is derived from the most precise one it does (`rgb`, else `xterm256`,
+else `ansi16`): upward, a name or an index is its xterm value, the sixteen names
+being indices `0` through `15` and the rest the 6x6x6 cube (levels 0, 95, 135,
+175, 215, 255) and the grayscale ramp (8 through 238 in steps of 10); downward,
+an RGB value goes to the nearest of the 240 cube and ramp colors for `xterm256`,
+and anything goes to the nearest of the sixteen xterm values for `ansi16`,
+nearest meaning the least Euclidean distance in RGB, with the lowest index
+winning a tie. Derivation downward is lossy, and at `ansi16` coarse: two light
+grays such as `#eee` and `#ccc` both become `white` there, though they are
+distinct at `xterm256` and `rgb`. The sixteen standard colors, with their xterm
+values, are:
 
 ```
 black    0 000000   brightBlack    8 7f7f7f
@@ -581,7 +582,7 @@ A `<record>` that does not parse, is not a record, names an unknown kind or
 style key, or gives a malformed color is a usage error.
 
 ```
-$ fvi --tty-color=on:16 --tty-color-palette='{ string: { color: "red" }, key: {} }' \
+$ fvi --tty-color=on:ansi16 --tty-color-palette='{ string: { color: "red" }, key: {} }' \
     --write-format=compact <<<'{ a: "x" }' | cat -v
 {a:^[[31m"x"^[[0m}
 ```

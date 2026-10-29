@@ -54,7 +54,7 @@ Options:
   --tty-color=<mode>            Whether to color output: \`off\`, \`on\`, or
                             \`auto\` (the default: when stdout is a terminal),
                             optionally with a depth, as in \`on:rgb\`; the
-                            depths are \`16\`, \`256\`, and \`rgb\`.
+                            depths are \`ansi16\`, \`xterm256\`, and \`rgb\`.
   --tty-color-mode=<mode>       Which default palette to color with: \`light\`,
                             \`dark\`, or \`auto\` (the default: ask the
                             terminal for its background, else \`light\`).

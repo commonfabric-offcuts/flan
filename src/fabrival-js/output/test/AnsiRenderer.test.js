@@ -22,24 +22,24 @@ const spans = [
 
 describe('AnsiRenderer', () => {
   test('has the three depths', () => {
-    expect(AnsiRenderer.DEPTHS).toStrictEqual(['16', '256', 'rgb']);
+    expect(AnsiRenderer.DEPTHS).toStrictEqual(['ansi16', 'xterm256', 'rgb']);
     expect(AnsiRenderer.RESET).toBe(`${ESC}[0m`);
   });
 
   test('checks its arguments', () => {
     expect(() => new AnsiRenderer('24', palette))
       .toThrow('Unknown color depth: `24`.');
-    expect(() => new AnsiRenderer('16', null)).toThrow(FabrivalArgumentError);
-    expect(() => new AnsiRenderer('16', palette).render(['x']))
+    expect(() => new AnsiRenderer('ansi16', null)).toThrow(FabrivalArgumentError);
+    expect(() => new AnsiRenderer('ansi16', palette).render(['x']))
       .toThrow(FabrivalArgumentError);
-    expect(() => new AnsiRenderer('16', palette).sequenceFor(null))
+    expect(() => new AnsiRenderer('ansi16', palette).sequenceFor(null))
       .toThrow(FabrivalArgumentError);
   });
 
   test.each`
     depth    | expected
-    ${'16'}  | ${`{${ESC}[1ma${ESC}[0m: ${ESC}[32m"x"${ESC}[0m${ESC}[32m"y"${ESC}[0m}`}
-    ${'256'} | ${`{${ESC}[1ma${ESC}[0m: ${ESC}[38;5;2m"x"${ESC}[0m${ESC}[38;5;2m"y"${ESC}[0m}`}
+    ${'ansi16'}  | ${`{${ESC}[1ma${ESC}[0m: ${ESC}[32m"x"${ESC}[0m${ESC}[32m"y"${ESC}[0m}`}
+    ${'xterm256'} | ${`{${ESC}[1ma${ESC}[0m: ${ESC}[38;5;2m"x"${ESC}[0m${ESC}[38;5;2m"y"${ESC}[0m}`}
     ${'rgb'} | ${`{${ESC}[1ma${ESC}[0m: ${ESC}[38;2;0;205;0m"x"${ESC}[0m${ESC}[38;2;0;205;0m"y"${ESC}[0m}`}
   `('renders at depth $depth, unstyled spans bare, adjacent spans apart', ({ depth, expected }) => {
     const renderer = new AnsiRenderer(depth, palette);
@@ -52,9 +52,9 @@ describe('AnsiRenderer', () => {
   test('orders the parameters: bold, dim, then color', () => {
     const symbol = [new Span(SpanKind.SYMBOL, '@s')];
 
-    expect(new AnsiRenderer('16', palette).render(symbol))
+    expect(new AnsiRenderer('ansi16', palette).render(symbol))
       .toBe(`${ESC}[1;2;36m@s${ESC}[0m`);
-    expect(new AnsiRenderer('256', palette).render(symbol))
+    expect(new AnsiRenderer('xterm256', palette).render(symbol))
       .toBe(`${ESC}[1;2;38;5;6m@s${ESC}[0m`);
     expect(new AnsiRenderer('rgb', palette).render(symbol))
       .toBe(`${ESC}[1;2;38;2;0;205;205m@s${ESC}[0m`);
@@ -63,9 +63,9 @@ describe('AnsiRenderer', () => {
   test('writes a derived color at each depth', () => {
     const payload = [new Span(SpanKind.PAYLOAD, 'AQ')];
 
-    expect(new AnsiRenderer('16', palette).render(payload))
+    expect(new AnsiRenderer('ansi16', palette).render(payload))
       .toBe(`${ESC}[2;33mAQ${ESC}[0m`);
-    expect(new AnsiRenderer('256', palette).render(payload))
+    expect(new AnsiRenderer('xterm256', palette).render(payload))
       .toBe(`${ESC}[2;38;5;148mAQ${ESC}[0m`);
     expect(new AnsiRenderer('rgb', palette).render(payload))
       .toBe(`${ESC}[2;38;2;166;226;46mAQ${ESC}[0m`);
@@ -87,14 +87,14 @@ describe('AnsiRenderer', () => {
     const symbol = [new Span(SpanKind.SYMBOL, '@s')];
     const at     = (depth, what) => new AnsiRenderer(depth, pal).render(what);
 
-    expect(at('16', key)).toBe(`${ESC}[31;47mk${ESC}[0m`);
-    expect(at('256', key)).toBe(`${ESC}[38;5;1;48;5;7mk${ESC}[0m`);
+    expect(at('ansi16', key)).toBe(`${ESC}[31;47mk${ESC}[0m`);
+    expect(at('xterm256', key)).toBe(`${ESC}[38;5;1;48;5;7mk${ESC}[0m`);
     expect(at('rgb', key))
       .toBe(`${ESC}[38;2;205;0;0;48;2;229;229;229mk${ESC}[0m`);
-    expect(at('16', string)).toBe(`${ESC}[104m"s"${ESC}[0m`);
-    expect(at('256', string)).toBe(`${ESC}[48;5;12m"s"${ESC}[0m`);
+    expect(at('ansi16', string)).toBe(`${ESC}[104m"s"${ESC}[0m`);
+    expect(at('xterm256', string)).toBe(`${ESC}[48;5;12m"s"${ESC}[0m`);
     expect(at('rgb', string)).toBe(`${ESC}[48;2;92;92;255m"s"${ESC}[0m`);
-    expect(at('16', symbol)).toBe(`${ESC}[1;42m@s${ESC}[0m`);
+    expect(at('ansi16', symbol)).toBe(`${ESC}[1;42m@s${ESC}[0m`);
   });
 
   test('styles whitespace and indentation, but never a newline', () => {
@@ -112,7 +112,7 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 
-    expect(new AnsiRenderer('16', pal, { width: 4 }).render(lines)).toBe(
+    expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(lines)).toBe(
       `[\n${ESC}[47m  ${ESC}[0m1${ESC}[46m ${ESC}[0m\n]`);
   });
 
@@ -130,13 +130,13 @@ describe('AnsiRenderer', () => {
     ];
     const pad = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
 
-    expect(new AnsiRenderer('16', margin, { width: 6 }).render(lines))
+    expect(new AnsiRenderer('ansi16', margin, { width: 6 }).render(lines))
       .toBe(`[${pad(5)}\n  "\u{1f600}"${pad(1)}\n]${pad(5)}`);
-    expect(new AnsiRenderer('16', margin, { width: 5 }).render(lines))
+    expect(new AnsiRenderer('ansi16', margin, { width: 5 }).render(lines))
       .toBe(`[${pad(4)}\n  "\u{1f600}"\n]${pad(4)}`);
-    expect(new AnsiRenderer('16', margin).width).toBe(80);
-    expect(new AnsiRenderer('16', margin).render([]).length).toBe(0);
-    expect(new AnsiRenderer('16', margin, { width: 3 })
+    expect(new AnsiRenderer('ansi16', margin).width).toBe(80);
+    expect(new AnsiRenderer('ansi16', margin).render([]).length).toBe(0);
+    expect(new AnsiRenderer('ansi16', margin, { width: 3 })
       .render([new Span(SpanKind.INTEGER, '1')]))
       .toBe(`1${pad(2)}`);
   });
@@ -145,8 +145,8 @@ describe('AnsiRenderer', () => {
     const bold = new Palette([['rightMargin', new Style({ bold: true })]]);
     const one  = [new Span(SpanKind.INTEGER, '1')];
 
-    expect(new AnsiRenderer('16', bold, { width: 10 }).render(one)).toBe('1');
-    expect(new AnsiRenderer('16', palette, { width: 10 }).render(one))
+    expect(new AnsiRenderer('ansi16', bold, { width: 10 }).render(one)).toBe('1');
+    expect(new AnsiRenderer('ansi16', palette, { width: 10 }).render(one))
       .toBe('1');
   });
 
@@ -163,7 +163,7 @@ describe('AnsiRenderer', () => {
     ];
     const edge = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
 
-    expect(new AnsiRenderer('16', bordered, { width: 8 }).render(lines)).toBe(
+    expect(new AnsiRenderer('ansi16', bordered, { width: 8 }).render(lines)).toBe(
       `${edge(8)}\n`
       + `${edge(1)}[     ${edge(1)}\n`
       + `${edge(1)}  1   ${edge(1)}\n`
@@ -179,7 +179,7 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 
-    expect(new AnsiRenderer('16', bordered, { width: 5 }).render(lines))
+    expect(new AnsiRenderer('ansi16', bordered, { width: 5 }).render(lines))
       .toBe('     \n [   \n ]   \n     ');
   });
 
@@ -191,14 +191,14 @@ describe('AnsiRenderer', () => {
     const one  = [new Span(SpanKind.INTEGER, '1')];
     const edge = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
 
-    expect(new AnsiRenderer('16', bordered, { width: 6 }).render(one)).toBe(
+    expect(new AnsiRenderer('ansi16', bordered, { width: 6 }).render(one)).toBe(
       `${edge(6)}\n${edge(1)}1${ESC}[46m   ${ESC}[0m${edge(1)}\n${edge(6)}`);
   });
 
   test('wraps a long line at the width', () => {
     const long = [new Span(SpanKind.PUNCTUATION, 'abcdefghij')];
 
-    expect(new AnsiRenderer('16', new Palette([]), { width: 4 }).render(long))
+    expect(new AnsiRenderer('ansi16', new Palette([]), { width: 4 }).render(long))
       .toBe('abcd\nefgh\nij');
   });
 
@@ -206,7 +206,7 @@ describe('AnsiRenderer', () => {
     const pal  = new Palette([['rightMargin', new Style({ background: Color.WHITE })]]);
     const long = [new Span(SpanKind.PUNCTUATION, 'abcdefghij')];
 
-    expect(new AnsiRenderer('16', pal, { width: 4 }).render(long))
+    expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(long))
       .toBe(`abcd\nefgh\nij${ESC}[47m  ${ESC}[0m`);
   });
 
@@ -214,7 +214,7 @@ describe('AnsiRenderer', () => {
     const bordered = new Palette([['border', Style.EMPTY]]);
     const long     = [new Span(SpanKind.PUNCTUATION, 'abcde')];
 
-    expect(new AnsiRenderer('16', bordered, { width: 4 }).render(long))
+    expect(new AnsiRenderer('ansi16', bordered, { width: 4 }).render(long))
       .toBe('    \n ab \n cd \n e  \n    ');
   });
 
@@ -226,7 +226,7 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 
-    expect(new AnsiRenderer('16', pal, { width: 4 }).render(long))
+    expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(long))
       .toBe(`[${ESC}[32m"ab${ESC}[0m\n${ESC}[32mcde"${ESC}[0m\n]`);
   });
 
@@ -238,14 +238,14 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 
-    expect(new AnsiRenderer('16', pal, { width: 5 }).render(exact))
+    expect(new AnsiRenderer('ansi16', pal, { width: 5 }).render(exact))
       .toBe(`[${ESC}[32m"ab"${ESC}[0m\n]`);
   });
 
   test('leaves a line of exactly the width alone', () => {
     const line = [new Span(SpanKind.PUNCTUATION, 'abcd')];
 
-    expect(new AnsiRenderer('16', new Palette([]), { width: 4 }).render(line))
+    expect(new AnsiRenderer('ansi16', new Palette([]), { width: 4 }).render(line))
       .toBe('abcd');
   });
 
@@ -257,7 +257,7 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, 'cd')
     ];
 
-    expect(new AnsiRenderer('16', pal, { width: 4 }).render(cut))
+    expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(cut))
       .toBe(`ab${ESC}[47m  ${ESC}[0m\n${ESC}[47m  ${ESC}[0mcd`);
   });
 
@@ -265,18 +265,18 @@ describe('AnsiRenderer', () => {
     const pal = new Palette([['default', new Style({ background: Color.WHITE })]]);
     const one = [new Span(SpanKind.INTEGER, '1')];
 
-    expect(new AnsiRenderer('16', pal, { width: 3 }).render(one))
+    expect(new AnsiRenderer('ansi16', pal, { width: 3 }).render(one))
       .toBe(`${ESC}[47m1${ESC}[0m${ESC}[47m  ${ESC}[0m`);
   });
 
   test('checks its width option', () => {
-    expect(() => new AnsiRenderer('16', palette, { width: 0 }))
+    expect(() => new AnsiRenderer('ansi16', palette, { width: 0 }))
       .toThrow(FabrivalArgumentError);
-    expect(() => new AnsiRenderer('16', palette, { width: '80' }))
+    expect(() => new AnsiRenderer('ansi16', palette, { width: '80' }))
       .toThrow(FabrivalArgumentError);
-    expect(() => new AnsiRenderer('16', palette, { florp: 1 }))
+    expect(() => new AnsiRenderer('ansi16', palette, { florp: 1 }))
       .toThrow(FabrivalArgumentError);
-    expect(() => new AnsiRenderer('16', palette, null))
+    expect(() => new AnsiRenderer('ansi16', palette, null))
       .toThrow(FabrivalArgumentError);
   });
 });

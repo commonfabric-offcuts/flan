@@ -61,13 +61,13 @@ export class Color {
     Object.freeze(this);
   }
 
-  /** @returns {number} The SGR background code at depth `16`. */
-  get backgroundCode16() {
-    return this.code16 + 10;
+  /** @returns {number} The SGR background code at depth `ansi16`. */
+  get backgroundCodeAnsi16() {
+    return this.codeAnsi16 + 10;
   }
 
-  /** @returns {number} The SGR foreground code at depth `16`. */
-  get code16() {
+  /** @returns {number} The SGR foreground code at depth `ansi16`. */
+  get codeAnsi16() {
     const i = Color.NAMES.indexOf(this.#name);
 
     return (i < 8) ? (30 + i) : (90 + i - 8);
@@ -122,7 +122,7 @@ export class Color {
 
   /**
    * @type {ReadonlyArray<number>} The component levels of the 6x6x6 color
-   * cube, indices `16` through `231`.
+   * cube, indices `ansi16` through `231`.
    */
   static #CUBE_LEVELS = Object.freeze([0, 95, 135, 175, 215, 255]);
 
@@ -199,7 +199,7 @@ export class Color {
    * it: a string naming a standard color, an integer index `0` through
    * `255`, a CSS-style RGB string (`#` and three or six hex digits, case
    * insensitive, three digits each doubled), or a record with any of the
-   * keys `16` (a name), `256` (an index), and `rgb` (an RGB string).
+   * keys `ansi16` (a name), `xterm256` (an index), and `rgb` (an RGB string).
    *
    * @param {BaseFabricValue} value The value.
    * @returns {Color} The color.
@@ -241,21 +241,21 @@ export class Color {
 
         for (const [key, member] of value.entries()) {
           switch (key) {
-            case '16': {
+            case 'ansi16': {
               if ((member.typeName !== 'string')
                   || !Color.NAMES.includes(member.value)) {
                 throw FabrivalArgumentError.invalidColor(
-                  '`16` must be a standard color name');
+                  '`ansi16` must be a standard color name');
               }
               parts.name = member.value;
               break;
             }
 
-            case '256': {
+            case 'xterm256': {
               if ((member.typeName !== 'integer')
                   || (member.value < 0n) || (member.value > 255n)) {
                 throw FabrivalArgumentError.invalidColor(
-                  '`256` must be an integer 0 through 255');
+                  '`xterm256` must be an integer 0 through 255');
               }
               parts.index = Number(member.value);
               break;

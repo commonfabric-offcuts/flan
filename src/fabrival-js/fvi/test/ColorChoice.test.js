@@ -11,9 +11,9 @@ describe('ColorChoice', () => {
     expect(ColorChoice.parse('on')?.mode).toBe('on');
     expect(ColorChoice.parse('auto')?.depth).toBeNull();
     expect(ColorChoice.parse('on:rgb')?.depth).toBe('rgb');
-    expect(ColorChoice.parse('auto:256')?.mode).toBe('auto');
-    expect(ColorChoice.parse('auto:256')?.depth).toBe('256');
-    expect(ColorChoice.parse('on:16')?.depth).toBe('16');
+    expect(ColorChoice.parse('auto:xterm256')?.mode).toBe('auto');
+    expect(ColorChoice.parse('auto:xterm256')?.depth).toBe('xterm256');
+    expect(ColorChoice.parse('on:ansi16')?.depth).toBe('ansi16');
     expect(ColorChoice.DEFAULT.mode).toBe('auto');
     expect(ColorChoice.DEFAULT.depth).toBeNull();
   });
@@ -27,7 +27,7 @@ describe('ColorChoice', () => {
   test('checks constructor arguments', () => {
     expect(() => new ColorChoice('never')).toThrow(FabrivalArgumentError);
     expect(() => new ColorChoice('on', '24')).toThrow(FabrivalArgumentError);
-    expect(() => new ColorChoice('off', '16')).toThrow(FabrivalArgumentError);
+    expect(() => new ColorChoice('off', 'ansi16')).toThrow(FabrivalArgumentError);
   });
 
   test('`off` is never color', () => {
@@ -38,29 +38,29 @@ describe('ColorChoice', () => {
   });
 
   test('`on` is always color, at the given or detected depth', () => {
-    expect(new ColorChoice('on').resolve(facts(false))).toBe('16');
+    expect(new ColorChoice('on').resolve(facts(false))).toBe('ansi16');
     expect(new ColorChoice('on').resolve(facts(false, { NO_COLOR: '1' })))
-      .toBe('16');
+      .toBe('ansi16');
     expect(new ColorChoice('on').resolve(facts(false, { TERM: 'dumb' })))
-      .toBe('16');
+      .toBe('ansi16');
     expect(new ColorChoice('on', 'rgb').resolve(facts(false))).toBe('rgb');
     expect(new ColorChoice('on').resolve(facts(true, { COLORTERM: 'truecolor' })))
       .toBe('rgb');
-    expect(new ColorChoice('on', '16').resolve(facts(true, { COLORTERM: 'truecolor' })))
-      .toBe('16');
+    expect(new ColorChoice('on', 'ansi16').resolve(facts(true, { COLORTERM: 'truecolor' })))
+      .toBe('ansi16');
   });
 
   test('`auto` is color only for a color terminal', () => {
     const auto = new ColorChoice('auto');
 
     expect(auto.resolve(facts(false))).toBeNull();
-    expect(auto.resolve(facts(true))).toBe('16');
+    expect(auto.resolve(facts(true))).toBe('ansi16');
     expect(auto.resolve(facts(true, { TERM: 'dumb' }))).toBeNull();
     expect(auto.resolve(facts(true, { NO_COLOR: '1' }))).toBeNull();
-    expect(auto.resolve(facts(true, { NO_COLOR: '' }))).toBe('16');
-    expect(auto.resolve(facts(true, { TERM: 'xterm-256color' }))).toBe('256');
-    expect(new ColorChoice('auto', '16').resolve(facts(true, { TERM: 'xterm-256color' })))
-      .toBe('16');
+    expect(auto.resolve(facts(true, { NO_COLOR: '' }))).toBe('ansi16');
+    expect(auto.resolve(facts(true, { TERM: 'xterm-256color' }))).toBe('xterm256');
+    expect(new ColorChoice('auto', 'ansi16').resolve(facts(true, { TERM: 'xterm-256color' })))
+      .toBe('ansi16');
     expect(new ColorChoice('auto', 'rgb').resolve(facts(false))).toBeNull();
   });
 
@@ -70,9 +70,9 @@ describe('ColorChoice', () => {
     expect(on.resolve(facts(true, { COLORTERM: '24bit', TERM: 'xterm' })))
       .toBe('rgb');
     expect(on.resolve(facts(true, { COLORTERM: 'yes', TERM: 'xterm-256color' })))
-      .toBe('256');
+      .toBe('xterm256');
     expect(on.resolve(facts(true, { COLORTERM: 'yes', TERM: 'xterm' })))
-      .toBe('16');
-    expect(on.resolve(facts(true, { TERM: 'screen-256color' }))).toBe('256');
+      .toBe('ansi16');
+    expect(on.resolve(facts(true, { TERM: 'screen-256color' }))).toBe('xterm256');
   });
 });

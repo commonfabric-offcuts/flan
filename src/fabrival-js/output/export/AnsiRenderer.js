@@ -196,11 +196,11 @@ export class AnsiRenderer {
    */
   #colorParams(color, foreground) {
     switch (this.#depth) {
-      case AnsiRenderer.DEPTH_16: {
-        return [foreground ? color.code16 : color.backgroundCode16];
+      case AnsiRenderer.DEPTH_ANSI16: {
+        return [foreground ? color.codeAnsi16 : color.backgroundCodeAnsi16];
       }
 
-      case AnsiRenderer.DEPTH_256: {
+      case AnsiRenderer.DEPTH_XTERM256: {
         return [foreground ? 38 : 48, 5, color.index];
       }
 
@@ -245,17 +245,18 @@ export class AnsiRenderer {
   //
 
   /** @type {string} Depth name: the sixteen standard colors. */
-  static DEPTH_16 = '16';
+  static DEPTH_ANSI16 = 'ansi16';
 
   /** @type {string} Depth name: the 256-color palette. */
-  static DEPTH_256 = '256';
+  static DEPTH_XTERM256 = 'xterm256';
 
   /** @type {string} Depth name: 24-bit RGB. */
   static DEPTH_RGB = 'rgb';
 
   /** @type {ReadonlyArray<string>} All the depth names. */
   static DEPTHS = Object.freeze([
-    AnsiRenderer.DEPTH_16, AnsiRenderer.DEPTH_256, AnsiRenderer.DEPTH_RGB
+    AnsiRenderer.DEPTH_ANSI16, AnsiRenderer.DEPTH_XTERM256,
+    AnsiRenderer.DEPTH_RGB
   ]);
 
   /** @type {number} The output width when none is given. */

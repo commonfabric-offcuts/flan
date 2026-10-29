@@ -58,7 +58,7 @@ function writeIn(format, options, value) {
       /^--tty-(color|color-mode|color-palette|width)=(.*)$/s.exec(option);
 
     if (match?.[1] === 'color') {
-      depth = /^on:(16|256|rgb)$/.exec(match[2])?.[1] ?? null;
+      depth = /^on:(ansi16|xterm256|rgb)$/.exec(match[2])?.[1] ?? null;
       if (depth === null) {
         throw new Error(`Unsupported option in a conversion case: ${option}`);
       }
