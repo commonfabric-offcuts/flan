@@ -1,0 +1,67 @@
+# Lines starting with `#` are comments, anywhere where file content, command
+# content, or expected output aren't being parsed.
+
+some-file.txt:
+{ this: "is going to be read if the commandline specifies `<some-file.txt`" }
+--
+
+# The `--` above marks the end of the file (with optional `no-newline` marker,
+see # below) and also the end of the expected output sections (also see below).
+
+some-other-file.txt:
+"this file does not end with a newline."
+-- no-newline
+
+simple-file.txt:
+123
+--
+
+# Concatenate these per-language interpreted values. Yes gotta preflight some
+# stuff before these can be used. Presumably we arrange for a small handful of
+# very simple tests first to make sure these can be used throughout the rest of
+# the tests.
+some-file-values.txt: values
+(: 0x efbbbf :)
+"Byte order mark above (or maybe I messed it up).\n"
+"Escapes \u{1b} are okay too."
+--
+
+# A `$` at the start of the line makes it read like a commandline, and it
+# should indeed be parsed as a shell command.
+$ fvi value < some-other-file.txt
+"this file does not end with a newline."
+--
+
+$ fvi 'value[1]' < some-other-file.txt
+"h"
+--
+
+# Special `-- < filename` to make an expected output be one of the files above.
+# This is especially useful for "canonical round trip" cases.
+$ fvi value < simple-file.txt
+-- < simple-file.txt
+
+# We specially recognize `| quote` as if it is a command that reads its
+# stdin and writes the entirety as a string in value syntax _including_
+# double quotes and allowing `\` to continue a line without a newline (which
+# we should in fact add as allowed syntax if not already). Note: I won't be
+# surprised if I got the example output wrong in detail.)
+$ fvi --tty-color=on --write-format=compact value <some-file.txt | quote
+"{\u{1b}[1;38;2;0;0;238mthis\u{1b}[0m:\u{1b}38;2;0;205;0m\"is going to be read \
+if the commandline specifies `<some-file.txt`\"\u{1b}[0m\n"
+--
+
+# In re `quote`, I think we should actually add `--read=one-literal-string` at
+# which point `quote` actually _means_ `fvi --read=one-literal-string value`.
+
+
+# Contrived example to show error stuff.
+$ fvi eep-gonna-cause-an-error
+pretend it output a little something before erroring.
+--
+stderr:
+Eep error!! (This is the stderr from the command.)
+--
+exit 1
+
+# The line `exit N` indicates the non-zero exit code.
