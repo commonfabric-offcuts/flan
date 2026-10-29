@@ -13,7 +13,14 @@ import { Style } from '#x/Style';
  * ends with the reset sequence; an unstyled span is its text alone; a span
  * which is a newline is always its text alone; spans are never merged. When
  * the palette gives {@link SpanKind.RIGHT_MARGIN} a background, each line is
- * padded with spaces through the output width, as a span of that kind.
+ * padded with spaces through the output width, as a span of that kind. When
+ * the palette names {@link SpanKind.BORDER}, the rendering is surrounded by
+ * a one-space border at the output width, as spans of that kind, with each
+ * line padded (bare, if the right margin is unstyled) to meet it. Every
+ * line is wrapped at the content width (the output width, less two inside a
+ * border): a line of more columns is cut into pieces at column boundaries,
+ * each a line of its own, a span cut in two becoming two spans of the same
+ * style.
  */
 export class AnsiRenderer {
   /** @type {string} The depth, one of {@link AnsiRenderer.DEPTHS}. */
@@ -79,10 +86,12 @@ export class AnsiRenderer {
    * @returns {string} The text.
    */
   render(spans) {
-    const parts  = [];
-    const margin = this.#marginStyle();
-    let   column = 0;
-    let   any    = false;
+    const border   = this.#borderStyle();
+    const margin   = this.#palette.styleFor(SpanKind.RIGHT_MARGIN);
+    const padded   = (border !== null) || (margin.background !== null);
+    const inner    = (border === null) ? this.#width : (this.#width - 2);
+    const unbroken = [new RenderedLine()];
+    let   any      = false;
 
     for (const span of spans) {
       if (!(span instanceof Span)) {
@@ -92,25 +101,52 @@ export class AnsiRenderer {
       any = true;
 
       if (span.text === AnsiRenderer.#NEWLINE) {
-        this.#pad(parts, column, margin);
-        parts.push(AnsiRenderer.#NEWLINE);
-        column = 0;
+        unbroken.push(new RenderedLine());
         continue;
       }
 
-      const style = this.#palette.styleFor(span.kind);
-
-      if (style.isEmpty) {
-        parts.push(span.text);
-      } else {
-        parts.push(this.sequenceFor(style), span.text, AnsiRenderer.RESET);
-      }
-
-      column += AnsiRenderer.#columnsOf(span.text);
+      unbroken[unbroken.length - 1]
+        .add(this.#palette.styleFor(span.kind), span.text);
     }
 
-    if (any) {
-      this.#pad(parts, column, margin);
+    if (!any) {
+      return '';
+    }
+
+    const lines = unbroken.flatMap((line) => line.wrapped(inner));
+    const parts = [];
+
+    if (border !== null) {
+      parts.push(this.#spaces(border, this.#width), AnsiRenderer.#NEWLINE);
+    }
+
+    parts.push(lines.map((line) => {
+      const lineParts = [];
+      const shortfall = inner - line.columns;
+
+      if (border !== null) {
+        lineParts.push(this.#spaces(border, 1));
+      }
+
+      for (const { style, text } of line.parts) {
+        lineParts.push(style.isEmpty
+          ? text
+          : `${this.sequenceFor(style)}${text}${AnsiRenderer.RESET}`);
+      }
+
+      if (padded && (shortfall > 0)) {
+        lineParts.push(this.#spaces(margin, shortfall));
+      }
+
+      if (border !== null) {
+        lineParts.push(this.#spaces(border, 1));
+      }
+
+      return lineParts.join('');
+    }).join(AnsiRenderer.#NEWLINE));
+
+    if (border !== null) {
+      parts.push(AnsiRenderer.#NEWLINE, this.#spaces(border, this.#width));
     }
 
     return parts.join('');
@@ -175,35 +211,33 @@ export class AnsiRenderer {
   }
 
   /**
-   * Gets the style to pad lines with, if any: the palette's style for the
-   * right margin, when it has a background.
+   * Gets the style to draw the border with, if there is a border: the
+   * palette's effective style for the border kind, when the palette names
+   * that kind at all (a `default` entry alone draws no border).
    *
-   * @returns {?Style} The style, or `null` if lines are not padded.
+   * @returns {?Style} The style (possibly empty), or `null` if there is no
+   *   border.
    */
-  #marginStyle() {
-    const style = this.#palette.styleFor(SpanKind.RIGHT_MARGIN);
-
-    return (style.background !== null) ? style : null;
+  #borderStyle() {
+    return this.#palette.has(SpanKind.BORDER.name)
+      ? this.#palette.styleFor(SpanKind.BORDER)
+      : null;
   }
 
   /**
-   * Pads the current line through the width, if lines are padded and the
-   * line is short of it.
+   * Makes a run of spaces in a style: bare if the style is empty, otherwise
+   * as one styled span.
    *
-   * @param {Array<string>} parts The output so far, to append to.
-   * @param {number} column The current column.
-   * @param {?Style} margin The style to pad with, or `null` if lines are not
-   *   padded.
+   * @param {Style} style The style.
+   * @param {number} count How many spaces.
+   * @returns {string} The text.
    */
-  #pad(parts, column, margin) {
-    if ((margin === null) || (column >= this.#width)) {
-      return;
-    }
+  #spaces(style, count) {
+    const spaces = ' '.repeat(count);
 
-    parts.push(
-      this.sequenceFor(margin),
-      ' '.repeat(this.#width - column),
-      AnsiRenderer.RESET);
+    return style.isEmpty
+      ? spaces
+      : `${this.sequenceFor(style)}${spaces}${AnsiRenderer.RESET}`;
   }
 
   //
@@ -236,21 +270,129 @@ export class AnsiRenderer {
   /** @type {string} The reset sequence, which ends every styled span. */
   static RESET = `${AnsiRenderer.#CSI}0m`;
 
-  /**
-   * Counts the columns of text: its code points, which stands in for the
-   * display width.
-   *
-   * @param {string} text The text.
-   * @returns {number} The count.
-   */
-  static #columnsOf(text) {
-    let count = 0;
+  static {
+    Object.freeze(this);
+  }
+}
 
-    for (const _unused of text) {
-      count++;
+/**
+ * One part of a line: a style and the text written in it. Columns are
+ * counted as code points, which stands in for the display width.
+ */
+class LinePart {
+  /** @type {Style} The style, possibly empty. */
+  style;
+
+  /** @type {string} The text. */
+  text;
+
+  /** @type {number} The columns the text takes. */
+  columns;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {Style} style The style.
+   * @param {string} text The text.
+   */
+  constructor(style, text) {
+    this.style   = style;
+    this.text    = text;
+    this.columns = [...text].length;
+    Object.freeze(this);
+  }
+
+  /**
+   * Splits this part at a column, into the part up to it and the part from
+   * it on, both in this part's style.
+   *
+   * @param {number} column The column, between `1` and `columns - 1`.
+   * @returns {[LinePart, LinePart]} The two parts.
+   */
+  splitAt(column) {
+    const points = [...this.text];
+
+    return [
+      new LinePart(this.style, points.slice(0, column).join('')),
+      new LinePart(this.style, points.slice(column).join(''))
+    ];
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}
+
+/**
+ * One line of a rendering in progress: its parts and its column count.
+ */
+class RenderedLine {
+  /** @type {Array<LinePart>} The parts, in order. */
+  parts = [];
+
+  /** @type {number} The columns of text so far. */
+  columns = 0;
+
+  /**
+   * Adds a part.
+   *
+   * @param {Style} style The style.
+   * @param {string} text The text.
+   */
+  add(style, text) {
+    this.#addPart(new LinePart(style, text));
+  }
+
+  /**
+   * Wraps this line at a width: cuts it into lines of at most that many
+   * columns, at column boundaries, a part which straddles a cut becoming a
+   * part of each line. A line within the width is returned as is; no
+   * empty line is ever made, so a line of exactly the width stays one line.
+   *
+   * @param {number} width The width, a positive integer.
+   * @returns {Array<RenderedLine>} The lines.
+   */
+  wrapped(width) {
+    if (this.columns <= width) {
+      return [this];
     }
 
-    return count;
+    const lines = [new RenderedLine()];
+
+    for (let part of this.parts) {
+      for (;;) {
+        const line = lines[lines.length - 1];
+        const room = width - line.columns;
+
+        if (part.columns <= room) {
+          line.#addPart(part);
+          break;
+        } else if (room === 0) {
+          lines.push(new RenderedLine());
+          continue;
+        }
+
+        const [head, tail] = part.splitAt(room);
+
+        line.#addPart(head);
+        lines.push(new RenderedLine());
+        part = tail;
+      }
+    }
+
+    return lines;
+  }
+
+  /**
+   * Adds a part, skipping an empty one.
+   *
+   * @param {LinePart} part The part.
+   */
+  #addPart(part) {
+    if (part.columns !== 0) {
+      this.parts.push(part);
+      this.columns += part.columns;
+    }
   }
 
   static {

@@ -1,14 +1,17 @@
 { key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
 --> compact --tty-color=on:16
-{\e[1;34mkey\e[0m:[\e[35m1\e[0m,\e[35m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,\e[1;36m@sym\e[0m,(:\e[34mTag@1\e[0m:\e[36mundefined\e[0m:),(#\e[34mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),(=\e[34mepochDay\e[0m:\e[35m7\e[0m=),[\e[36mvoid\e[0m*\e[35m3\e[0m]]}
+{\e[1;34mkey\e[0m:[\e[35m1\e[0m,\e[35m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,\e[1;36m@sym\e[0m,(:\e[34mTag@1\e[0m:\e[36mundefined\e[0m:),(#\e[34mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),(=\e[34mep\e[0m
+\e[34mochDay\e[0m:\e[35m7\e[0m=),[\e[36mvoid\e[0m*\e[35m3\e[0m]]}
 
 { key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
 --> compact --tty-color=on:256
-{\e[1;38;5;4mkey\e[0m:[\e[38;5;5m1\e[0m,\e[38;5;5m2.5\e[0m,\e[38;5;2m"s"\e[0m,\e[38;5;6mtrue\e[0m,\e[38;5;6mnull\e[0m,\e[1;38;5;6m@sym\e[0m,(:\e[38;5;4mTag@1\e[0m:\e[38;5;6mundefined\e[0m:),(#\e[38;5;4mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),(=\e[38;5;4mepochDay\e[0m:\e[38;5;5m7\e[0m=),[\e[38;5;6mvoid\e[0m*\e[38;5;5m3\e[0m]]}
+{\e[1;38;5;4mkey\e[0m:[\e[38;5;5m1\e[0m,\e[38;5;5m2.5\e[0m,\e[38;5;2m"s"\e[0m,\e[38;5;6mtrue\e[0m,\e[38;5;6mnull\e[0m,\e[1;38;5;6m@sym\e[0m,(:\e[38;5;4mTag@1\e[0m:\e[38;5;6mundefined\e[0m:),(#\e[38;5;4mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),(=\e[38;5;4mep\e[0m
+\e[38;5;4mochDay\e[0m:\e[38;5;5m7\e[0m=),[\e[38;5;6mvoid\e[0m*\e[38;5;5m3\e[0m]]}
 
 { key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
 --> compact --tty-color=on:rgb
-{\e[1;38;2;0;0;238mkey\e[0m:[\e[38;2;205;0;205m1\e[0m,\e[38;2;205;0;205m2.5\e[0m,\e[38;2;0;205;0m"s"\e[0m,\e[38;2;0;205;205mtrue\e[0m,\e[38;2;0;205;205mnull\e[0m,\e[1;38;2;0;205;205m@sym\e[0m,(:\e[38;2;0;0;238mTag@1\e[0m:\e[38;2;0;205;205mundefined\e[0m:),(#\e[38;2;0;0;238mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),(=\e[38;2;0;0;238mepochDay\e[0m:\e[38;2;205;0;205m7\e[0m=),[\e[38;2;0;205;205mvoid\e[0m*\e[38;2;205;0;205m3\e[0m]]}
+{\e[1;38;2;0;0;238mkey\e[0m:[\e[38;2;205;0;205m1\e[0m,\e[38;2;205;0;205m2.5\e[0m,\e[38;2;0;205;0m"s"\e[0m,\e[38;2;0;205;205mtrue\e[0m,\e[38;2;0;205;205mnull\e[0m,\e[1;38;2;0;205;205m@sym\e[0m,(:\e[38;2;0;0;238mTag@1\e[0m:\e[38;2;0;205;205mundefined\e[0m:),(#\e[38;2;0;0;238mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),(=\e[38;2;0;0;238mep\e[0m
+\e[38;2;0;0;238mochDay\e[0m:\e[38;2;205;0;205m7\e[0m=),[\e[38;2;0;205;205mvoid\e[0m*\e[38;2;205;0;205m3\e[0m]]}
 
 { key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
 --> simple-indented --tty-color=on:16
@@ -78,7 +81,8 @@
 
 { key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
 --> compact --tty-color=on:16 --tty-color-palette={string: {color: "red"}, key: {bold: null, color: null}}
-{key:[\e[35m1\e[0m,\e[35m2.5\e[0m,\e[31m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,\e[1;36m@sym\e[0m,(:\e[34mTag@1\e[0m:\e[36mundefined\e[0m:),(#\e[34mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),(=\e[34mepochDay\e[0m:\e[35m7\e[0m=),[\e[36mvoid\e[0m*\e[35m3\e[0m]]}
+{key:[\e[35m1\e[0m,\e[35m2.5\e[0m,\e[31m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,\e[1;36m@sym\e[0m,(:\e[34mTag@1\e[0m:\e[36mundefined\e[0m:),(#\e[34mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),(=\e[34mep\e[0m
+\e[34mochDay\e[0m:\e[35m7\e[0m=),[\e[36mvoid\e[0m*\e[35m3\e[0m]]}
 
 ["s", 1]
 --> compact --tty-color=on:256 --tty-color-palette={string: {color: "#a6e22e"}, integer: {color: 200}}
@@ -106,15 +110,18 @@
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --> compact --tty-color=on:16 --tty-color-mode=dark
-[\e[95m1\e[0m,\e[95m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,\e[36mundefined\e[0m,\e[1;36m@sym\e[0m,(:\e[94mTag@1\e[0m:{}:),(#\e[94mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),[\e[36mvoid\e[0m*\e[95m2\e[0m],{\e[1;94ma\e[0m:\e[95m1\e[0m},\e[95mnan\e[0m]
+[\e[95m1\e[0m,\e[95m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,\e[36mundefined\e[0m,\e[1;36m@sym\e[0m,(:\e[94mTag@1\e[0m:{}:),(#\e[94mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),[\e[36mvoid\e[0m*
+\e[95m2\e[0m],{\e[1;94ma\e[0m:\e[95m1\e[0m},\e[95mnan\e[0m]
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --> compact --tty-color=on:256 --tty-color-mode=dark
-[\e[38;5;13m1\e[0m,\e[38;5;13m2.5\e[0m,\e[38;5;2m"s"\e[0m,\e[38;5;6mtrue\e[0m,\e[38;5;6mnull\e[0m,\e[38;5;6mundefined\e[0m,\e[1;38;5;6m@sym\e[0m,(:\e[38;5;12mTag@1\e[0m:{}:),(#\e[38;5;12mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),[\e[38;5;6mvoid\e[0m*\e[38;5;13m2\e[0m],{\e[1;38;5;12ma\e[0m:\e[38;5;13m1\e[0m},\e[38;5;13mnan\e[0m]
+[\e[38;5;13m1\e[0m,\e[38;5;13m2.5\e[0m,\e[38;5;2m"s"\e[0m,\e[38;5;6mtrue\e[0m,\e[38;5;6mnull\e[0m,\e[38;5;6mundefined\e[0m,\e[1;38;5;6m@sym\e[0m,(:\e[38;5;12mTag@1\e[0m:{}:),(#\e[38;5;12mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),[\e[38;5;6mvoid\e[0m*
+\e[38;5;13m2\e[0m],{\e[1;38;5;12ma\e[0m:\e[38;5;13m1\e[0m},\e[38;5;13mnan\e[0m]
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --> compact --tty-color=on:rgb --tty-color-mode=dark
-[\e[38;2;255;0;255m1\e[0m,\e[38;2;255;0;255m2.5\e[0m,\e[38;2;0;205;0m"s"\e[0m,\e[38;2;0;205;205mtrue\e[0m,\e[38;2;0;205;205mnull\e[0m,\e[38;2;0;205;205mundefined\e[0m,\e[1;38;2;0;205;205m@sym\e[0m,(:\e[38;2;92;92;255mTag@1\e[0m:{}:),(#\e[38;2;92;92;255mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),[\e[38;2;0;205;205mvoid\e[0m*\e[38;2;255;0;255m2\e[0m],{\e[1;38;2;92;92;255ma\e[0m:\e[38;2;255;0;255m1\e[0m},\e[38;2;255;0;255mnan\e[0m]
+[\e[38;2;255;0;255m1\e[0m,\e[38;2;255;0;255m2.5\e[0m,\e[38;2;0;205;0m"s"\e[0m,\e[38;2;0;205;205mtrue\e[0m,\e[38;2;0;205;205mnull\e[0m,\e[38;2;0;205;205mundefined\e[0m,\e[1;38;2;0;205;205m@sym\e[0m,(:\e[38;2;92;92;255mTag@1\e[0m:{}:),(#\e[38;2;92;92;255mfid1\e[0m:\e[2mAQID\e[0m#),(:0x\e[2m0102\e[0m:),[\e[38;2;0;205;205mvoid\e[0m*
+\e[38;2;255;0;255m2\e[0m],{\e[1;38;2;92;92;255ma\e[0m:\e[38;2;255;0;255m1\e[0m},\e[38;2;255;0;255mnan\e[0m]
 
 { k: "s" }
 --> compact --tty-color=on:16 --tty-color-mode=light
@@ -198,3 +205,50 @@
 { a: 1 }
 --> compact --tty-color=on:256 --tty-color-palette={default: {dim: true, background: 255}, integer: {bold: true}}
 \e[2;48;5;255m{\e[0m\e[1;2;38;5;4;48;5;255ma\e[0m\e[2;48;5;255m:\e[0m\e[1;2;38;5;5;48;5;255m1\e[0m\e[2;48;5;255m}\e[0m\e[2;48;5;255m                                                                           \e[0m
+
+{ a: [1, "x"] }
+--> simple-indented --tty-color=on:16 --tty-width=20 --tty-color-palette={border: {background: "white"}}
+\e[47m                    \e[0m
+\e[47m \e[0m{                 \e[47m \e[0m
+\e[47m \e[0m  \e[1;34ma\e[0m: [            \e[47m \e[0m
+\e[47m \e[0m    \e[35m1\e[0m,            \e[47m \e[0m
+\e[47m \e[0m    \e[32m"x"\e[0m           \e[47m \e[0m
+\e[47m \e[0m  ]               \e[47m \e[0m
+\e[47m \e[0m}                 \e[47m \e[0m
+\e[47m                    \e[0m
+
+{ a: [1, "x"] }
+--> simple-indented --tty-color=on:rgb --tty-width=20 --tty-color-palette={border: {background: "white"}}
+\e[48;2;229;229;229m                    \e[0m
+\e[48;2;229;229;229m \e[0m{                 \e[48;2;229;229;229m \e[0m
+\e[48;2;229;229;229m \e[0m  \e[1;38;2;0;0;238ma\e[0m: [            \e[48;2;229;229;229m \e[0m
+\e[48;2;229;229;229m \e[0m    \e[38;2;205;0;205m1\e[0m,            \e[48;2;229;229;229m \e[0m
+\e[48;2;229;229;229m \e[0m    \e[38;2;0;205;0m"x"\e[0m           \e[48;2;229;229;229m \e[0m
+\e[48;2;229;229;229m \e[0m  ]               \e[48;2;229;229;229m \e[0m
+\e[48;2;229;229;229m \e[0m}                 \e[48;2;229;229;229m \e[0m
+\e[48;2;229;229;229m                    \e[0m
+
+{ a: [1, "x"] }
+--> simple-indented --tty-color=on:16 --tty-width=20 --tty-color-palette={border: {background: "blue"}, rightMargin: {background: "white"}}
+\e[44m                    \e[0m
+\e[44m \e[0m{\e[47m                 \e[0m\e[44m \e[0m
+\e[44m \e[0m  \e[1;34ma\e[0m: [\e[47m            \e[0m\e[44m \e[0m
+\e[44m \e[0m    \e[35m1\e[0m,\e[47m            \e[0m\e[44m \e[0m
+\e[44m \e[0m    \e[32m"x"\e[0m\e[47m           \e[0m\e[44m \e[0m
+\e[44m \e[0m  ]\e[47m               \e[0m\e[44m \e[0m
+\e[44m \e[0m}\e[47m                 \e[0m\e[44m \e[0m
+\e[44m                    \e[0m
+
+{ alpha: [1, 2, 3], beta: "a long string value", gamma: true }
+--> compact --tty-color=on:16 --tty-width=20 --tty-color-palette={border: {background: "white"}}
+\e[47m                    \e[0m
+\e[47m \e[0m{\e[1;34malpha\e[0m:[\e[35m1\e[0m,\e[35m2\e[0m,\e[35m3\e[0m],\e[1;34mbet\e[0m\e[47m \e[0m
+\e[47m \e[0m\e[1;34ma\e[0m:\e[32m"a long string v\e[0m\e[47m \e[0m
+\e[47m \e[0m\e[32malue"\e[0m,\e[1;34mgamma\e[0m:\e[36mtrue\e[0m} \e[47m \e[0m
+\e[47m                    \e[0m
+
+{ alpha: [1, 2, 3], beta: "a long string value", gamma: true }
+--> compact --tty-color=on:rgb --tty-width=20 --tty-color-palette={rightMargin: {background: "white"}}
+{\e[1;38;2;0;0;238malpha\e[0m:[\e[38;2;205;0;205m1\e[0m,\e[38;2;205;0;205m2\e[0m,\e[38;2;205;0;205m3\e[0m],\e[1;38;2;0;0;238mbeta\e[0m:
+\e[38;2;0;205;0m"a long string value\e[0m
+\e[38;2;0;205;0m"\e[0m,\e[1;38;2;0;0;238mgamma\e[0m:\e[38;2;0;205;205mtrue\e[0m}\e[48;2;229;229;229m       \e[0m

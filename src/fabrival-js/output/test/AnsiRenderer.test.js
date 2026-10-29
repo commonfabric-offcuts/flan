@@ -99,9 +99,8 @@ describe('AnsiRenderer', () => {
 
   test('styles whitespace and indentation, but never a newline', () => {
     const pal = new Palette([
-      ['default',     new Style({ background: Color.WHITE })],
-      ['whitespace',  new Style({ background: Color.CYAN })],
-      ['rightMargin', Style.EMPTY]
+      ['whitespace', new Style({ background: Color.CYAN })],
+      ['indent',     new Style({ background: Color.WHITE })]
     ]);
     const lines = [
       new Span(SpanKind.PUNCTUATION, '['),
@@ -113,10 +112,8 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 
-    // Width 1, so that the `default` background pads no line.
-    expect(new AnsiRenderer('16', pal, { width: 1 }).render(lines)).toBe(
-      `${ESC}[47m[${ESC}[0m\n${ESC}[47m  ${ESC}[0m${ESC}[47m1${ESC}[0m`
-      + `${ESC}[46m ${ESC}[0m\n${ESC}[47m]${ESC}[0m`);
+    expect(new AnsiRenderer('16', pal, { width: 4 }).render(lines)).toBe(
+      `[\n${ESC}[47m  ${ESC}[0m1${ESC}[46m ${ESC}[0m\n]`);
   });
 
   test('pads each line through the width when the right margin has a background', () => {
@@ -135,8 +132,8 @@ describe('AnsiRenderer', () => {
 
     expect(new AnsiRenderer('16', margin, { width: 6 }).render(lines))
       .toBe(`[${pad(5)}\n  "\u{1f600}"${pad(1)}\n]${pad(5)}`);
-    expect(new AnsiRenderer('16', margin, { width: 1 }).render(lines))
-      .toBe('[\n  "\u{1f600}"\n]');
+    expect(new AnsiRenderer('16', margin, { width: 5 }).render(lines))
+      .toBe(`[${pad(4)}\n  "\u{1f600}"\n]${pad(4)}`);
     expect(new AnsiRenderer('16', margin).width).toBe(80);
     expect(new AnsiRenderer('16', margin).render([]).length).toBe(0);
     expect(new AnsiRenderer('16', margin, { width: 3 })
@@ -151,6 +148,125 @@ describe('AnsiRenderer', () => {
     expect(new AnsiRenderer('16', bold, { width: 10 }).render(one)).toBe('1');
     expect(new AnsiRenderer('16', palette, { width: 10 }).render(one))
       .toBe('1');
+  });
+
+  test('draws a border when the palette names it', () => {
+    const white  = new Style({ background: Color.WHITE });
+    const bordered = new Palette([['border', white]]);
+    const lines = [
+      new Span(SpanKind.PUNCTUATION, '['),
+      new Span(SpanKind.WHITESPACE, '\n'),
+      new Span(SpanKind.INDENT, '  '),
+      new Span(SpanKind.INTEGER, '1'),
+      new Span(SpanKind.WHITESPACE, '\n'),
+      new Span(SpanKind.PUNCTUATION, ']')
+    ];
+    const edge = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
+
+    expect(new AnsiRenderer('16', bordered, { width: 8 }).render(lines)).toBe(
+      `${edge(8)}\n`
+      + `${edge(1)}[     ${edge(1)}\n`
+      + `${edge(1)}  1   ${edge(1)}\n`
+      + `${edge(1)}]     ${edge(1)}\n`
+      + edge(8));
+  });
+
+  test('draws a bare border when its style is empty', () => {
+    const bordered = new Palette([['border', Style.EMPTY]]);
+    const lines = [
+      new Span(SpanKind.PUNCTUATION, '['),
+      new Span(SpanKind.WHITESPACE, '\n'),
+      new Span(SpanKind.PUNCTUATION, ']')
+    ];
+
+    expect(new AnsiRenderer('16', bordered, { width: 5 }).render(lines))
+      .toBe('     \n [   \n ]   \n     ');
+  });
+
+  test('pads inside a border with the right margin style', () => {
+    const bordered = new Palette([
+      ['border',      new Style({ background: Color.WHITE })],
+      ['rightMargin', new Style({ background: Color.CYAN })]
+    ]);
+    const one  = [new Span(SpanKind.INTEGER, '1')];
+    const edge = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
+
+    expect(new AnsiRenderer('16', bordered, { width: 6 }).render(one)).toBe(
+      `${edge(6)}\n${edge(1)}1${ESC}[46m   ${ESC}[0m${edge(1)}\n${edge(6)}`);
+  });
+
+  test('wraps a long line at the width', () => {
+    const long = [new Span(SpanKind.PUNCTUATION, 'abcdefghij')];
+
+    expect(new AnsiRenderer('16', new Palette([]), { width: 4 }).render(long))
+      .toBe('abcd\nefgh\nij');
+  });
+
+  test('pads each wrapped piece when the right margin has a background', () => {
+    const pal  = new Palette([['rightMargin', new Style({ background: Color.WHITE })]]);
+    const long = [new Span(SpanKind.PUNCTUATION, 'abcdefghij')];
+
+    expect(new AnsiRenderer('16', pal, { width: 4 }).render(long))
+      .toBe(`abcd\nefgh\nij${ESC}[47m  ${ESC}[0m`);
+  });
+
+  test('borders each wrapped piece', () => {
+    const bordered = new Palette([['border', Style.EMPTY]]);
+    const long     = [new Span(SpanKind.PUNCTUATION, 'abcde')];
+
+    expect(new AnsiRenderer('16', bordered, { width: 4 }).render(long))
+      .toBe('    \n ab \n cd \n e  \n    ');
+  });
+
+  test('re-styles a span cut by a wrap on its continuation', () => {
+    const pal  = new Palette([['string', new Style({ color: Color.GREEN })]]);
+    const long = [
+      new Span(SpanKind.PUNCTUATION, '['),
+      new Span(SpanKind.STRING, '"abcde"'),
+      new Span(SpanKind.PUNCTUATION, ']')
+    ];
+
+    expect(new AnsiRenderer('16', pal, { width: 4 }).render(long))
+      .toBe(`[${ESC}[32m"ab${ESC}[0m\n${ESC}[32mcde"${ESC}[0m\n]`);
+  });
+
+  test('makes no empty continuation for a cut exactly at the width', () => {
+    const pal   = new Palette([['string', new Style({ color: Color.GREEN })]]);
+    const exact = [
+      new Span(SpanKind.PUNCTUATION, '['),
+      new Span(SpanKind.STRING, '"ab"'),
+      new Span(SpanKind.PUNCTUATION, ']')
+    ];
+
+    expect(new AnsiRenderer('16', pal, { width: 5 }).render(exact))
+      .toBe(`[${ESC}[32m"ab"${ESC}[0m\n]`);
+  });
+
+  test('leaves a line of exactly the width alone', () => {
+    const line = [new Span(SpanKind.PUNCTUATION, 'abcd')];
+
+    expect(new AnsiRenderer('16', new Palette([]), { width: 4 }).render(line))
+      .toBe('abcd');
+  });
+
+  test('shortens a whitespace span cut by a wrap', () => {
+    const pal   = new Palette([['whitespace', new Style({ background: Color.WHITE })]]);
+    const cut   = [
+      new Span(SpanKind.PUNCTUATION, 'ab'),
+      new Span(SpanKind.WHITESPACE, '    '),
+      new Span(SpanKind.PUNCTUATION, 'cd')
+    ];
+
+    expect(new AnsiRenderer('16', pal, { width: 4 }).render(cut))
+      .toBe(`ab${ESC}[47m  ${ESC}[0m\n${ESC}[47m  ${ESC}[0mcd`);
+  });
+
+  test('draws no border for a `default` background alone', () => {
+    const pal = new Palette([['default', new Style({ background: Color.WHITE })]]);
+    const one = [new Span(SpanKind.INTEGER, '1')];
+
+    expect(new AnsiRenderer('16', pal, { width: 3 }).render(one))
+      .toBe(`${ESC}[47m1${ESC}[0m${ESC}[47m  ${ESC}[0m`);
   });
 
   test('checks its width option', () => {

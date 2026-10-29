@@ -2,14 +2,15 @@ import { FabrivalArgumentError } from '@this/error';
 import { SpanKind } from '@this/output';
 
 describe('SpanKind', () => {
-  test('has the eleven kinds, each named, frozen, and unique', () => {
+  test('has the fourteen kinds, each named, frozen, and unique', () => {
     const names = SpanKind.ALL.map((k) => k.name);
 
     expect(names).toStrictEqual([
       'punctuation', 'key', 'string', 'integer', 'float', 'literal', 'name',
-      'payload', 'symbol', 'whitespace', 'indent', 'rightMargin', 'prefix'
+      'payload', 'symbol', 'whitespace', 'indent', 'rightMargin', 'border',
+      'prefix'
     ]);
-    expect(new Set(SpanKind.ALL).size).toBe(13);
+    expect(new Set(SpanKind.ALL).size).toBe(14);
     expect(SpanKind.ALL.every((k) => Object.isFrozen(k))).toBe(true);
     expect(Object.isFrozen(SpanKind.ALL)).toBe(true);
   });

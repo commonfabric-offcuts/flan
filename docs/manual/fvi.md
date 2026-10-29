@@ -398,6 +398,9 @@ $ fvi --tty-color=on:16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat 
 | `rightMargin` | The spaces from the last character of a line through the     |
 |               | output width. No value has these: they are added when the    |
 |               | palette gives this kind a background, and only then.         |
+| `border`      | The spaces of a one-space border around the whole rendering. |
+|               | No value has these: they are drawn when the palette names    |
+|               | this kind, and only then.                                    |
 | `prefix`      | FVJ1's `fvj1:`.                                              |
 
 **How a span is written.** A span whose kind the palette styles is written as
@@ -416,11 +419,36 @@ every line of output ends reset. Spans are never merged.
 **The right margin.** When the palette gives `rightMargin` a background, each
 line of output is padded with spaces from its last character through the
 output width, written as a span of that kind, so that the rendering has that
-background across the whole line; a line already at or past the width gets
-no padding. Otherwise no padding is written at all. The width is `--tty-width`,
+background across the whole line. Otherwise no padding is written at all.
+The width is `--tty-width`,
 else the terminal's column count when stdout is a terminal, else 80. A
 line's columns are counted as its code points, which stands in for its
 display width.
+
+**The border.** When the palette names `border` (an entry of its own, after
+any override; a `default` entry alone does not count), the rendering is
+surrounded by a one-space border at the output width, written as `border`
+spans in that kind's effective style, or as bare spaces when that style is
+empty: a line of spaces across the width, then each line of the rendering
+as one border space, the line, padding from its last character through the
+second-to-last column, and one border space, then another line of spaces
+across the width. The padding inside a border is written as `rightMargin`
+spans, styled by that kind's effective style or bare when it is empty; it is
+always written, since the right border must land in the last column.
+Without `border` in the palette, nothing of this happens.
+
+**Wrapping.** Whenever output is colored, `fvi` wraps it itself rather than
+leaving that to the terminal, so that the right margin and the border keep
+their place: each line of the rendering is cut into pieces of at most the
+content width (the output width, or the width less two inside a border),
+and each piece is a line of its own, padded and bordered like any other.
+Cuts fall at column boundaries, inside a token if need be; a span cut in two
+is written as two spans in the same style, so no escape sequence is ever
+split and every line still ends reset, and a whitespace span cut at the
+boundary is simply shortened. A continuation piece starts at the first
+column of the content, with no marker and no indentation. Columns are
+counted as code points, so a cut never splits a surrogate pair. Plain
+(uncolored) output is never wrapped.
 
 **The color mode and the default palettes.** There are two default
 palettes, one for each color mode: `light`, for a light terminal background,
@@ -482,7 +510,10 @@ strings green on white. An empty style record, `{}`, gives nothing of its
 own, so a kind with one takes everything from `default`; in both palettes
 above `default` is itself empty, which means the terminal's own colors for
 `punctuation`, `whitespace`, `indent`, and `rightMargin`, and so does a
-record with no `default` at all.
+record with no `default` at all. `border` is the one kind `default` never
+stands in for: a border is drawn only when the palette names `border`
+itself, though its properties then resolve through `default` like any
+other kind's.
 
 **`--tty-color-palette=<record>`** overrides the mode's palette, kind by kind
 and property by property: each key is a kind or `default`, each member a
@@ -512,8 +543,10 @@ names being indices `0` through `15` and the rest the 6x6x6 cube (levels 0,
 10); downward, an RGB value goes to the nearest of the 240 cube and ramp
 colors for `256`, and anything goes to the nearest of the sixteen xterm
 values for `16`, nearest meaning the least Euclidean distance in RGB, with
-the lowest index winning a tie. The sixteen standard colors, with their xterm
-values, are:
+the lowest index winning a tie. Derivation downward is lossy, and at `16`
+coarse: two light grays such as `#eee` and `#ccc` both become `white` there,
+though they are distinct at `256` and `rgb`. The sixteen standard colors,
+with their xterm values, are:
 
 ```
 black    0 000000   brightBlack    8 7f7f7f

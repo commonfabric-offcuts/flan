@@ -1,30 +1,44 @@
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --> fvj1 --tty-color=on:16
-\e[2mfvj1:\e[0m[{\e[34m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[35m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,{\e[34m"/Undefined@1"\e[0m:\e[36mnull\e[0m},{\e[34m"/Symbol@1"\e[0m:\e[1;36m"sym"\e[0m},{\e[34m"/Tag@1"\e[0m:{}},{\e[34m"/Hash@1"\e[0m:{\e[1;34m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;34m"tag"\e[0m:\e[34m"fid1"\e[0m}},{\e[34m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[{\e[34m"/hole"\e[0m:\e[35m2\e[0m}],{\e[1;34m"a"\e[0m:{\e[34m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[34m"/SpecialNumber@1"\e[0m:\e[35m"NaN"\e[0m}]
+\e[2mfvj1:\e[0m[{\e[34m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[35m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,{\e[34m"/Undefined@1"\e[0m:\e[36mnull\e[0m},{\e[34m"/Symbol@1"\e[0m:\e[1;36m"s\e[0m
+\e[1;36mym"\e[0m},{\e[34m"/Tag@1"\e[0m:{}},{\e[34m"/Hash@1"\e[0m:{\e[1;34m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;34m"tag"\e[0m:\e[34m"fid1"\e[0m}},{\e[34m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[
+{\e[34m"/hole"\e[0m:\e[35m2\e[0m}],{\e[1;34m"a"\e[0m:{\e[34m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[34m"/SpecialNumber@1"\e[0m:\e[35m"NaN"\e[0m}]
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --> fvj1 --tty-color=on:256
-\e[2mfvj1:\e[0m[{\e[38;5;4m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[38;5;5m2.5\e[0m,\e[38;5;2m"s"\e[0m,\e[38;5;6mtrue\e[0m,\e[38;5;6mnull\e[0m,{\e[38;5;4m"/Undefined@1"\e[0m:\e[38;5;6mnull\e[0m},{\e[38;5;4m"/Symbol@1"\e[0m:\e[1;38;5;6m"sym"\e[0m},{\e[38;5;4m"/Tag@1"\e[0m:{}},{\e[38;5;4m"/Hash@1"\e[0m:{\e[1;38;5;4m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;38;5;4m"tag"\e[0m:\e[38;5;4m"fid1"\e[0m}},{\e[38;5;4m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[{\e[38;5;4m"/hole"\e[0m:\e[38;5;5m2\e[0m}],{\e[1;38;5;4m"a"\e[0m:{\e[38;5;4m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[38;5;4m"/SpecialNumber@1"\e[0m:\e[38;5;5m"NaN"\e[0m}]
+\e[2mfvj1:\e[0m[{\e[38;5;4m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[38;5;5m2.5\e[0m,\e[38;5;2m"s"\e[0m,\e[38;5;6mtrue\e[0m,\e[38;5;6mnull\e[0m,{\e[38;5;4m"/Undefined@1"\e[0m:\e[38;5;6mnull\e[0m},{\e[38;5;4m"/Symbol@1"\e[0m:\e[1;38;5;6m"s\e[0m
+\e[1;38;5;6mym"\e[0m},{\e[38;5;4m"/Tag@1"\e[0m:{}},{\e[38;5;4m"/Hash@1"\e[0m:{\e[1;38;5;4m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;38;5;4m"tag"\e[0m:\e[38;5;4m"fid1"\e[0m}},{\e[38;5;4m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[
+{\e[38;5;4m"/hole"\e[0m:\e[38;5;5m2\e[0m}],{\e[1;38;5;4m"a"\e[0m:{\e[38;5;4m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[38;5;4m"/SpecialNumber@1"\e[0m:\e[38;5;5m"NaN"\e[0m}]
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --> fvj1 --tty-color=on:rgb
-\e[2mfvj1:\e[0m[{\e[38;2;0;0;238m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[38;2;205;0;205m2.5\e[0m,\e[38;2;0;205;0m"s"\e[0m,\e[38;2;0;205;205mtrue\e[0m,\e[38;2;0;205;205mnull\e[0m,{\e[38;2;0;0;238m"/Undefined@1"\e[0m:\e[38;2;0;205;205mnull\e[0m},{\e[38;2;0;0;238m"/Symbol@1"\e[0m:\e[1;38;2;0;205;205m"sym"\e[0m},{\e[38;2;0;0;238m"/Tag@1"\e[0m:{}},{\e[38;2;0;0;238m"/Hash@1"\e[0m:{\e[1;38;2;0;0;238m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;38;2;0;0;238m"tag"\e[0m:\e[38;2;0;0;238m"fid1"\e[0m}},{\e[38;2;0;0;238m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[{\e[38;2;0;0;238m"/hole"\e[0m:\e[38;2;205;0;205m2\e[0m}],{\e[1;38;2;0;0;238m"a"\e[0m:{\e[38;2;0;0;238m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[38;2;0;0;238m"/SpecialNumber@1"\e[0m:\e[38;2;205;0;205m"NaN"\e[0m}]
+\e[2mfvj1:\e[0m[{\e[38;2;0;0;238m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[38;2;205;0;205m2.5\e[0m,\e[38;2;0;205;0m"s"\e[0m,\e[38;2;0;205;205mtrue\e[0m,\e[38;2;0;205;205mnull\e[0m,{\e[38;2;0;0;238m"/Undefined@1"\e[0m:\e[38;2;0;205;205mnull\e[0m},{\e[38;2;0;0;238m"/Symbol@1"\e[0m:\e[1;38;2;0;205;205m"s\e[0m
+\e[1;38;2;0;205;205mym"\e[0m},{\e[38;2;0;0;238m"/Tag@1"\e[0m:{}},{\e[38;2;0;0;238m"/Hash@1"\e[0m:{\e[1;38;2;0;0;238m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;38;2;0;0;238m"tag"\e[0m:\e[38;2;0;0;238m"fid1"\e[0m}},{\e[38;2;0;0;238m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[
+{\e[38;2;0;0;238m"/hole"\e[0m:\e[38;2;205;0;205m2\e[0m}],{\e[1;38;2;0;0;238m"a"\e[0m:{\e[38;2;0;0;238m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[38;2;0;0;238m"/SpecialNumber@1"\e[0m:\e[38;2;205;0;205m"NaN"\e[0m}]
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --> fvj1 --tty-color=on:16 --tty-color-palette={prefix: {dim: null}, name: {color: "yellow"}}
-fvj1:[{\e[33m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[35m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,{\e[33m"/Undefined@1"\e[0m:\e[36mnull\e[0m},{\e[33m"/Symbol@1"\e[0m:\e[1;36m"sym"\e[0m},{\e[33m"/Tag@1"\e[0m:{}},{\e[33m"/Hash@1"\e[0m:{\e[1;34m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;34m"tag"\e[0m:\e[33m"fid1"\e[0m}},{\e[33m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[{\e[33m"/hole"\e[0m:\e[35m2\e[0m}],{\e[1;34m"a"\e[0m:{\e[33m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[33m"/SpecialNumber@1"\e[0m:\e[35m"NaN"\e[0m}]
+fvj1:[{\e[33m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[35m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,{\e[33m"/Undefined@1"\e[0m:\e[36mnull\e[0m},{\e[33m"/Symbol@1"\e[0m:\e[1;36m"s\e[0m
+\e[1;36mym"\e[0m},{\e[33m"/Tag@1"\e[0m:{}},{\e[33m"/Hash@1"\e[0m:{\e[1;34m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;34m"tag"\e[0m:\e[33m"fid1"\e[0m}},{\e[33m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[
+{\e[33m"/hole"\e[0m:\e[35m2\e[0m}],{\e[1;34m"a"\e[0m:{\e[33m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[33m"/SpecialNumber@1"\e[0m:\e[35m"NaN"\e[0m}]
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --> fvj1 --tty-color=on:16 --tty-color-mode=dark
-\e[2mfvj1:\e[0m[{\e[94m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[95m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,{\e[94m"/Undefined@1"\e[0m:\e[36mnull\e[0m},{\e[94m"/Symbol@1"\e[0m:\e[1;36m"sym"\e[0m},{\e[94m"/Tag@1"\e[0m:{}},{\e[94m"/Hash@1"\e[0m:{\e[1;94m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;94m"tag"\e[0m:\e[94m"fid1"\e[0m}},{\e[94m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[{\e[94m"/hole"\e[0m:\e[95m2\e[0m}],{\e[1;94m"a"\e[0m:{\e[94m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[94m"/SpecialNumber@1"\e[0m:\e[95m"NaN"\e[0m}]
+\e[2mfvj1:\e[0m[{\e[94m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[95m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,{\e[94m"/Undefined@1"\e[0m:\e[36mnull\e[0m},{\e[94m"/Symbol@1"\e[0m:\e[1;36m"s\e[0m
+\e[1;36mym"\e[0m},{\e[94m"/Tag@1"\e[0m:{}},{\e[94m"/Hash@1"\e[0m:{\e[1;94m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;94m"tag"\e[0m:\e[94m"fid1"\e[0m}},{\e[94m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[
+{\e[94m"/hole"\e[0m:\e[95m2\e[0m}],{\e[1;94m"a"\e[0m:{\e[94m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[94m"/SpecialNumber@1"\e[0m:\e[95m"NaN"\e[0m}]
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --> fvj1 --tty-color=on:256 --tty-color-mode=dark
-\e[2mfvj1:\e[0m[{\e[38;5;12m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[38;5;13m2.5\e[0m,\e[38;5;2m"s"\e[0m,\e[38;5;6mtrue\e[0m,\e[38;5;6mnull\e[0m,{\e[38;5;12m"/Undefined@1"\e[0m:\e[38;5;6mnull\e[0m},{\e[38;5;12m"/Symbol@1"\e[0m:\e[1;38;5;6m"sym"\e[0m},{\e[38;5;12m"/Tag@1"\e[0m:{}},{\e[38;5;12m"/Hash@1"\e[0m:{\e[1;38;5;12m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;38;5;12m"tag"\e[0m:\e[38;5;12m"fid1"\e[0m}},{\e[38;5;12m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[{\e[38;5;12m"/hole"\e[0m:\e[38;5;13m2\e[0m}],{\e[1;38;5;12m"a"\e[0m:{\e[38;5;12m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[38;5;12m"/SpecialNumber@1"\e[0m:\e[38;5;13m"NaN"\e[0m}]
+\e[2mfvj1:\e[0m[{\e[38;5;12m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[38;5;13m2.5\e[0m,\e[38;5;2m"s"\e[0m,\e[38;5;6mtrue\e[0m,\e[38;5;6mnull\e[0m,{\e[38;5;12m"/Undefined@1"\e[0m:\e[38;5;6mnull\e[0m},{\e[38;5;12m"/Symbol@1"\e[0m:\e[1;38;5;6m"s\e[0m
+\e[1;38;5;6mym"\e[0m},{\e[38;5;12m"/Tag@1"\e[0m:{}},{\e[38;5;12m"/Hash@1"\e[0m:{\e[1;38;5;12m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;38;5;12m"tag"\e[0m:\e[38;5;12m"fid1"\e[0m}},{\e[38;5;12m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[
+{\e[38;5;12m"/hole"\e[0m:\e[38;5;13m2\e[0m}],{\e[1;38;5;12m"a"\e[0m:{\e[38;5;12m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[38;5;12m"/SpecialNumber@1"\e[0m:\e[38;5;13m"NaN"\e[0m}]
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --> fvj1 --tty-color=on:rgb --tty-color-mode=dark
-\e[2mfvj1:\e[0m[{\e[38;2;92;92;255m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[38;2;255;0;255m2.5\e[0m,\e[38;2;0;205;0m"s"\e[0m,\e[38;2;0;205;205mtrue\e[0m,\e[38;2;0;205;205mnull\e[0m,{\e[38;2;92;92;255m"/Undefined@1"\e[0m:\e[38;2;0;205;205mnull\e[0m},{\e[38;2;92;92;255m"/Symbol@1"\e[0m:\e[1;38;2;0;205;205m"sym"\e[0m},{\e[38;2;92;92;255m"/Tag@1"\e[0m:{}},{\e[38;2;92;92;255m"/Hash@1"\e[0m:{\e[1;38;2;92;92;255m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;38;2;92;92;255m"tag"\e[0m:\e[38;2;92;92;255m"fid1"\e[0m}},{\e[38;2;92;92;255m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[{\e[38;2;92;92;255m"/hole"\e[0m:\e[38;2;255;0;255m2\e[0m}],{\e[1;38;2;92;92;255m"a"\e[0m:{\e[38;2;92;92;255m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[38;2;92;92;255m"/SpecialNumber@1"\e[0m:\e[38;2;255;0;255m"NaN"\e[0m}]
+\e[2mfvj1:\e[0m[{\e[38;2;92;92;255m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[38;2;255;0;255m2.5\e[0m,\e[38;2;0;205;0m"s"\e[0m,\e[38;2;0;205;205mtrue\e[0m,\e[38;2;0;205;205mnull\e[0m,{\e[38;2;92;92;255m"/Undefined@1"\e[0m:\e[38;2;0;205;205mnull\e[0m},{\e[38;2;92;92;255m"/Symbol@1"\e[0m:\e[1;38;2;0;205;205m"s\e[0m
+\e[1;38;2;0;205;205mym"\e[0m},{\e[38;2;92;92;255m"/Tag@1"\e[0m:{}},{\e[38;2;92;92;255m"/Hash@1"\e[0m:{\e[1;38;2;92;92;255m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;38;2;92;92;255m"tag"\e[0m:\e[38;2;92;92;255m"fid1"\e[0m}},{\e[38;2;92;92;255m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[
+{\e[38;2;92;92;255m"/hole"\e[0m:\e[38;2;255;0;255m2\e[0m}],{\e[1;38;2;92;92;255m"a"\e[0m:{\e[38;2;92;92;255m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[38;2;92;92;255m"/SpecialNumber@1"\e[0m:\e[38;2;255;0;255m"NaN"\e[0m}]
 
 { a: [1, "x"] }
 --> fvj1 --tty-color=on:16 --tty-color-palette={default: {background: "white"}}
@@ -42,3 +56,21 @@ fvj1:[{\e[33m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[35m2.5\e[0m,\e[32m"s"\e[0m,\e[3
 fvj1:{"a":[1,"x"]}
 --> fvj1 --tty-color=on:16 --tty-color-palette={default: {background: "white"}, prefix: {dim: null}}
 \e[47mfvj1:\e[0m\e[47m{\e[0m\e[1;34;47m"a"\e[0m\e[47m:\e[0m\e[47m[\e[0m\e[35;47m1\e[0m\e[47m,\e[0m\e[32;47m"x"\e[0m\e[47m]\e[0m\e[47m}\e[0m\e[47m                                                              \e[0m
+
+{ a: 1 }
+--> fvj1 --tty-color=on:16 --tty-width=30 --tty-color-palette={border: {background: "white"}}
+\e[47m                              \e[0m
+\e[47m \e[0m\e[2mfvj1:\e[0m{\e[1;34m"a"\e[0m:{\e[34m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}\e[47m \e[0m
+\e[47m \e[0m}                           \e[47m \e[0m
+\e[47m                              \e[0m
+
+{ alpha: [1, 2, 3], beta: "a long string value" }
+--> fvj1 --tty-color=on:16 --tty-width=20 --tty-color-palette={border: {background: "white"}}
+\e[47m                    \e[0m
+\e[47m \e[0m\e[2mfvj1:\e[0m{\e[1;34m"alpha"\e[0m:[{\e[34m"/\e[0m\e[47m \e[0m
+\e[47m \e[0m\e[34mBigInt@1"\e[0m:\e[2m"AQ"\e[0m},{\e[34m"\e[0m\e[47m \e[0m
+\e[47m \e[0m\e[34m/BigInt@1"\e[0m:\e[2m"Ag"\e[0m},{\e[47m \e[0m
+\e[47m \e[0m\e[34m"/BigInt@1"\e[0m:\e[2m"Aw"\e[0m}]\e[47m \e[0m
+\e[47m \e[0m,\e[1;34m"beta"\e[0m:\e[32m"a long st\e[0m\e[47m \e[0m
+\e[47m \e[0m\e[32mring value"\e[0m}      \e[47m \e[0m
+\e[47m                    \e[0m

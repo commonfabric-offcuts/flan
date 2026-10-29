@@ -89,6 +89,13 @@ export class SpanKind {
    */
   static RIGHT_MARGIN = new SpanKind('rightMargin');
 
+  /**
+   * @type {SpanKind} The spaces of a one-space border around the whole
+   * rendering. No stringifier emits this; a renderer draws the border, as
+   * spans of this kind, when the palette names the kind.
+   */
+  static BORDER = new SpanKind('border');
+
   /** @type {SpanKind} FVJ1's `fvj1:` prefix. */
   static PREFIX = new SpanKind('prefix');
 
@@ -97,7 +104,7 @@ export class SpanKind {
     SpanKind.PUNCTUATION, SpanKind.KEY, SpanKind.STRING, SpanKind.INTEGER,
     SpanKind.FLOAT, SpanKind.LITERAL, SpanKind.NAME, SpanKind.PAYLOAD,
     SpanKind.SYMBOL, SpanKind.WHITESPACE, SpanKind.INDENT,
-    SpanKind.RIGHT_MARGIN, SpanKind.PREFIX
+    SpanKind.RIGHT_MARGIN, SpanKind.BORDER, SpanKind.PREFIX
   ]);
 
   /**

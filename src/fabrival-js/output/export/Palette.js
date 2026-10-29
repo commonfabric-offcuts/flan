@@ -47,6 +47,22 @@ export class Palette {
   }
 
   /**
+   * Indicates whether this palette has an entry of the given name, whatever
+   * its style.
+   *
+   * @param {string} name The name: a span kind name or
+   *   {@link Palette.DEFAULT_KEY}.
+   * @returns {boolean} `true` if there is such an entry.
+   */
+  has(name) {
+    if (typeof name !== 'string') {
+      throw FabrivalArgumentError.mustBe('name', 'string');
+    }
+
+    return this.#styles.has(name);
+  }
+
+  /**
    * Gets the effective style for a kind: each property from the kind's own
    * entry when that gives it, else from the `default` entry, else unset. The
    * result is empty for a kind no entry styles.

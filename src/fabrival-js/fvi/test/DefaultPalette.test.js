@@ -27,7 +27,7 @@ describe('DefaultPalette', () => {
       const given    = new Set(palette.entries.map(([name]) => name));
       const toDefault = [
         SpanKind.PUNCTUATION, SpanKind.WHITESPACE, SpanKind.INDENT,
-        SpanKind.RIGHT_MARGIN
+        SpanKind.RIGHT_MARGIN, SpanKind.BORDER
       ];
 
       for (const kind of SpanKind.ALL) {
