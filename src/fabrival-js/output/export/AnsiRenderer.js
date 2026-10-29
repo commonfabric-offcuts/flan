@@ -100,7 +100,7 @@ export class AnsiRenderer {
 
       const style = this.#palette.styleFor(span.kind);
 
-      if (style === null) {
+      if (style.isEmpty) {
         parts.push(span.text);
       } else {
         parts.push(this.sequenceFor(style), span.text, AnsiRenderer.RESET);
@@ -183,7 +183,7 @@ export class AnsiRenderer {
   #marginStyle() {
     const style = this.#palette.styleFor(SpanKind.RIGHT_MARGIN);
 
-    return ((style !== null) && (style.background !== null)) ? style : null;
+    return (style.background !== null) ? style : null;
   }
 
   /**

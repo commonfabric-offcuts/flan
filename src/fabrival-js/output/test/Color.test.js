@@ -80,14 +80,18 @@ describe('Color', () => {
     expect(Color.fromValue(parse('"green"'))).toStrictEqual(Color.GREEN);
     expect(Color.fromValue(parse('"brightCyan"')).code16).toBe(96);
     expect(Color.fromValue(parse('200')).index).toBe(200);
-    expect(Color.fromValue(parse('"a6e22e"')).index).toBe(148);
+    expect(Color.fromValue(parse('"#a6e22e"')).index).toBe(148);
+    expect(Color.fromValue(parse('"#A6E22E"')).rgb).toBe('a6e22e');
+    expect(Color.fromValue(parse('"#fff"')).rgb).toBe('ffffff');
+    expect(Color.fromValue(parse('"#AbC"')).rgb).toBe('aabbcc');
 
-    const explicit = Color.fromValue(parse('{ "16": "red", "256": 9, rgb: "123456" }'));
+    const explicit = Color.fromValue(parse('{ "16": "red", "256": 9, rgb: "#123456" }'));
 
     expect(explicit.name).toBe('red');
     expect(explicit.index).toBe(9);
     expect(explicit.rgb).toBe('123456');
-    expect(Color.fromValue(parse('{ rgb: "00cd00" }')).name).toBe('green');
+    expect(Color.fromValue(parse('{ rgb: "#00cd00" }')).name).toBe('green');
+    expect(Color.fromValue(parse('{ rgb: "#0c0" }')).name).toBe('green');
   });
 
   test('rejects a value which is not a color, by message', () => {
@@ -95,14 +99,17 @@ describe('Color', () => {
       expect(() => Color.fromValue(parse(text))).toThrow(message);
     };
 
-    bad('"florp"', 'Invalid color: `"florp"` is neither a standard color name nor six hex digits.');
+    bad('"florp"', 'Invalid color: `"florp"` is neither a standard color name nor an RGB value (`#` and three or six hex digits).');
+    bad('"a6e22e"', 'Invalid color: `"a6e22e"` is neither a standard color name nor an RGB value (`#` and three or six hex digits).');
+    bad('"#a6e2"', 'Invalid color: `"#a6e2"` is neither a standard color name nor an RGB value (`#` and three or six hex digits).');
     bad('256', 'Invalid color: a 256-color index is an integer 0 through 255.');
     bad('-1', 'Invalid color: a 256-color index is an integer 0 through 255.');
     bad('1.5', 'Invalid color: a value of type `float` is not a color.');
     bad('{}', 'Invalid color: no depth given.');
     bad('{ "16": 1 }', 'Invalid color: `16` must be a standard color name.');
     bad('{ "256": "red" }', 'Invalid color: `256` must be an integer 0 through 255.');
-    bad('{ rgb: 1 }', 'Invalid color: `rgb` must be six hex digits.');
+    bad('{ rgb: 1 }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
+    bad('{ rgb: "00cd00" }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ "24": "red" }', 'Invalid color: unknown depth `24`.');
   });
 });

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, Palette, SpanKind, ValueParser }
+import { FabrivalArgumentError, Palette, SpanKind, Style, ValueParser }
   from '@this/fabrival';
 import { DefaultPalette } from '@this/fvi';
 
@@ -15,7 +15,7 @@ describe('DefaultPalette', () => {
 
       expect(value.typeName).toBe('record');
       expect(Palette.fromValue(value).entries).toStrictEqual(palette.entries);
-      expect(palette.entries[0]).toStrictEqual(['default', null]);
+      expect(palette.entries[0]).toStrictEqual(['default', Style.EMPTY]);
       expect(palette).toBe((mode === 'light')
         ? DefaultPalette.LIGHT
         : DefaultPalette.DARK);
@@ -34,7 +34,7 @@ describe('DefaultPalette', () => {
         const expectStyled = !toDefault.includes(kind);
 
         expect(given.has(kind.name)).toBe(expectStyled);
-        expect(palette.styleFor(kind) !== null).toBe(expectStyled);
+        expect(!palette.styleFor(kind).isEmpty).toBe(expectStyled);
       }
     });
 

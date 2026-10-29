@@ -57,6 +57,19 @@ describe('stringify()', () => {
     expect(Stringifier.stringify(bytes)).toBe('(: 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10111213\n:)');
   });
 
+  test('lays out 16 bytes or fewer on one line, spaced every 4', () => {
+    const of = (n) =>
+      new FabricBytes(new Uint8Array(n).map((b_unused, i) => i));
+    expect(Stringifier.stringify(of(1))).toBe('(: 0x 00 :)');
+    expect(Stringifier.stringify(of(5))).toBe('(: 0x 00010203 04 :)');
+    expect(Stringifier.stringify(of(16)))
+      .toBe('(: 0x 00010203 04050607 08090a0b 0c0d0e0f :)');
+    expect(Stringifier.stringify(of(17)))
+      .toBe('(: 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10\n:)');
+    expect(Stringifier.stringify(ValueParser.parseOne('[(: 0x 01 :)]')))
+      .toBe('[\n  (: 0x 01 :)\n]');
+  });
+
   test('nests indentation through an instance', () => {
     const value = ValueParser.parseOne('(: Donut@2: { filled: false, coated: [1, (:0x:)] } :)');
     expect(Stringifier.stringify(value)).toBe(
@@ -127,11 +140,18 @@ describe('spans()', () => {
         'whitespace:\n', 'punctuation:}'
       ]);
     expect(kindsOf('(: 0x 0102030405 :)', 'simple-indented')).toStrictEqual([
-      'punctuation:(:', 'whitespace: ', 'punctuation:0x', 'whitespace:\n',
-      'indent:  ', 'payload:01020304', 'whitespace: ', 'payload:05',
-      'whitespace:\n',
+      'punctuation:(:', 'whitespace: ', 'punctuation:0x', 'whitespace: ',
+      'payload:01020304', 'whitespace: ', 'payload:05', 'whitespace: ',
       'punctuation::)'
     ]);
+    expect(kindsOf(`(: 0x ${'01'.repeat(17)} :)`, 'simple-indented'))
+      .toStrictEqual([
+        'punctuation:(:', 'whitespace: ', 'punctuation:0x', 'whitespace:\n',
+        'indent:  ', 'payload:01010101', 'whitespace: ', 'payload:01010101',
+        'whitespace: ', 'payload:01010101', 'whitespace: ',
+        'payload:01010101', 'whitespace:\n', 'indent:  ', 'payload:01',
+        'whitespace:\n', 'punctuation::)'
+      ]);
     expect(kindsOf('(= epochDay: 7 =)', 'simple-indented')).toStrictEqual([
       'punctuation:(=', 'whitespace: ', 'name:epochDay', 'punctuation::',
       'whitespace: ', 'integer:7', 'whitespace: ', 'punctuation:=)'

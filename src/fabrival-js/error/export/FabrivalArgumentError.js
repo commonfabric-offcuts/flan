@@ -378,15 +378,6 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
-   * A style with no attribute and no color.
-   *
-   * @returns {FabrivalArgumentError} The error.
-   */
-  static emptyStyle() {
-    return new FabrivalArgumentError('A style must have an attribute or a color.');
-  }
-
-  /**
    * A color specification which is not one.
    *
    * @param {string} reason What is wrong with it.

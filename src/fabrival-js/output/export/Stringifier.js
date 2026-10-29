@@ -39,6 +39,13 @@ export class Stringifier {
   /** @type {Span} The span for one space. */
   static #SPACE = new Span(SpanKind.WHITESPACE, ' ');
 
+  /**
+   * @type {number} How many bytes of a `bytes` value fit on one line in
+   * simple indented form: a value of this many or fewer is written on a
+   * single line, and a longer one is broken into lines of this many.
+   */
+  static #BYTES_PER_LINE = 16;
+
   /** @type {Span} A newline, which is always a span of its own. */
   static #NEWLINE = new Span(SpanKind.WHITESPACE, '\n');
 
@@ -189,18 +196,20 @@ export class Stringifier {
         if (bytes.length === 0) {
           return [p('(:'), p('0x'), p(':)')];
         }
-        const result = [p('(:'), Stringifier.#SPACE, p('0x')];
-        for (let i = 0; i < bytes.length; i += 16) {
-          result.push(...nl(indentIn));
-          for (let j = i; (j < i + 16) && (j < bytes.length); j += 4) {
-            const group = bytes.subarray(j, Math.min(j + 4, bytes.length));
+        const result  = [p('(:'), Stringifier.#SPACE, p('0x')];
+        const oneLine = (bytes.length <= Stringifier.#BYTES_PER_LINE);
+        for (let i = 0; i < bytes.length; i += Stringifier.#BYTES_PER_LINE) {
+          result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indentIn)));
+          const end = Math.min(i + Stringifier.#BYTES_PER_LINE, bytes.length);
+          for (let j = i; j < end; j += 4) {
+            const group = bytes.subarray(j, Math.min(j + 4, end));
             if (j !== i) {
               result.push(Stringifier.#SPACE);
             }
             result.push(new Span(SpanKind.PAYLOAD, Stringifier.#hexOf(group)));
           }
         }
-        result.push(...nl(indent), p(':)'));
+        result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indent)), p(':)'));
         return result;
       }
 

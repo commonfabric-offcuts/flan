@@ -7,27 +7,28 @@ import { Style } from '#x/Style';
 
 /**
  * A mapping from names to styles, the names being span kind names and
- * `default`. A kind takes its own entry's style if it has one, else the
- * `default` entry's, else none; an entry mapped to `null` is unstyled. There
- * is no built-in palette: `fvi` defines its defaults as records in the
- * language, read through {@link Palette.fromValue} like a user's.
+ * `default`. Each entry is a partial {@link Style}: a kind's effective style
+ * takes each property from the kind's own entry when that entry gives it,
+ * else from the `default` entry, else leaves it unset. There is no built-in
+ * palette: `fvi` defines its defaults as records in the language, read
+ * through {@link Palette.fromValue} like a user's.
  */
 export class Palette {
-  /** @type {Map<string, ?Style>} The styles, by name, for the names given. */
+  /** @type {Map<string, Style>} The styles, by name, for the names given. */
   #styles = new Map();
 
   /**
    * Constructs an instance.
    *
-   * @param {Iterable<[string, ?Style]>} entries The names and their styles.
+   * @param {Iterable<[string, Style]>} entries The names and their styles.
    *   A name is a span kind name or {@link Palette.DEFAULT_KEY}.
    */
   constructor(entries) {
     for (const [name, style] of entries) {
       if (typeof name !== 'string') {
         throw FabrivalArgumentError.mustBe('name', 'string');
-      } else if ((style !== null) && !(style instanceof Style)) {
-        throw FabrivalArgumentError.mustBeOneOf('style', ['Style', 'null']);
+      } else if (!(style instanceof Style)) {
+        throw FabrivalArgumentError.mustBe('style', 'Style');
       } else if (name !== Palette.DEFAULT_KEY) {
         SpanKind.forName(name);
       }
@@ -39,35 +40,36 @@ export class Palette {
   }
 
   /**
-   * @returns {Array<[string, ?Style]>} The names given, with their styles.
+   * @returns {Array<[string, Style]>} The names given, with their styles.
    */
   get entries() {
     return [...this.#styles.entries()];
   }
 
   /**
-   * Gets the style for a kind: its own entry's if it has one, else the
-   * `default` entry's, else `null`.
+   * Gets the effective style for a kind: each property from the kind's own
+   * entry when that gives it, else from the `default` entry, else unset. The
+   * result is empty for a kind no entry styles.
    *
    * @param {SpanKind} kind The kind.
-   * @returns {?Style} The style, or `null` if the kind is unstyled.
+   * @returns {Style} The style.
    */
   styleFor(kind) {
     if (!(kind instanceof SpanKind)) {
       throw FabrivalArgumentError.mustBe('kind', 'SpanKind');
     }
 
-    const own = this.#styles.get(kind.name);
+    const own      = this.#styles.get(kind.name) ?? Style.EMPTY;
+    const defaults = this.#styles.get(Palette.DEFAULT_KEY) ?? Style.EMPTY;
 
-    return (own !== undefined)
-      ? own
-      : (this.#styles.get(Palette.DEFAULT_KEY) ?? null);
+    return own.withDefaults(defaults);
   }
 
   /**
-   * Makes a palette which is this one with another's entries laid over it:
-   * every name the other gives takes the other's style (`null` included),
-   * and every name it leaves out keeps this one's.
+   * Makes a palette which is this one with another's entries laid over it,
+   * name by name and property by property: an entry the other gives is
+   * {@link Style#layer}ed over this one's entry of the same name (or over
+   * the empty style), and every name it leaves out keeps this one's entry.
    *
    * @param {Palette} overrides The overriding palette.
    * @returns {Palette} The combined palette.
@@ -77,7 +79,13 @@ export class Palette {
       throw FabrivalArgumentError.mustBe('overrides', 'Palette');
     }
 
-    return new Palette([...this.entries, ...overrides.entries]);
+    const entries = new Map(this.#styles);
+
+    for (const [name, style] of overrides.entries) {
+      entries.set(name, (entries.get(name) ?? Style.EMPTY).layer(style));
+    }
+
+    return new Palette(entries);
   }
 
   //
@@ -95,9 +103,10 @@ export class Palette {
    * `--tty-color-palette` option gives it: each key is a span kind name or
    * `default`, and each member is a style record with optional `bold` and
    * `dim` (booleans), `color`, and `background` (each as
-   * {@link Color.fromValue} takes it); an empty style record means unstyled.
-   * Names the record leaves out are not given, so the result is an override
-   * for {@link Palette#withOverrides}.
+   * {@link Color.fromValue} takes it), any of which may be `null` to
+   * explicitly unset it; an empty style record gives nothing. Names the
+   * record leaves out are not given, so the result is an override for
+   * {@link Palette#withOverrides}.
    *
    * @param {BaseFabricValue} value The record.
    * @returns {Palette} The palette.
@@ -124,7 +133,7 @@ export class Palette {
    * Makes a style from a style record value.
    *
    * @param {BaseFabricValue} value The record.
-   * @returns {?Style} The style, or `null` for an empty record.
+   * @returns {Style} The style.
    */
   static #styleFromValue(value) {
     if (value.typeName !== 'record') {
@@ -137,16 +146,21 @@ export class Palette {
       switch (key) {
         case 'bold':
         case 'dim': {
-          if (member.typeName !== 'boolean') {
-            throw FabrivalArgumentError.mustBe(key, 'boolean');
+          if (member.typeName === 'null') {
+            parts[key] = null;
+          } else if (member.typeName !== 'boolean') {
+            throw FabrivalArgumentError.mustBeOneOf(key, ['boolean', 'null']);
+          } else {
+            parts[key] = member.value;
           }
-          parts[key] = member.value;
           break;
         }
 
         case 'color':
         case 'background': {
-          parts[key] = Color.fromValue(member);
+          parts[key] = (member.typeName === 'null')
+            ? null
+            : Color.fromValue(member);
           break;
         }
 
@@ -156,7 +170,7 @@ export class Palette {
       }
     }
 
-    return (Object.keys(parts).length === 0) ? null : new Style(parts);
+    return new Style(parts);
   }
 
   static {

@@ -11,7 +11,7 @@
 \e[2mfvj1:\e[0m[{\e[38;2;0;0;238m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[38;2;205;0;205m2.5\e[0m,\e[38;2;0;205;0m"s"\e[0m,\e[38;2;0;205;205mtrue\e[0m,\e[38;2;0;205;205mnull\e[0m,{\e[38;2;0;0;238m"/Undefined@1"\e[0m:\e[38;2;0;205;205mnull\e[0m},{\e[38;2;0;0;238m"/Symbol@1"\e[0m:\e[1;38;2;0;205;205m"sym"\e[0m},{\e[38;2;0;0;238m"/Tag@1"\e[0m:{}},{\e[38;2;0;0;238m"/Hash@1"\e[0m:{\e[1;38;2;0;0;238m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;38;2;0;0;238m"tag"\e[0m:\e[38;2;0;0;238m"fid1"\e[0m}},{\e[38;2;0;0;238m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[{\e[38;2;0;0;238m"/hole"\e[0m:\e[38;2;205;0;205m2\e[0m}],{\e[1;38;2;0;0;238m"a"\e[0m:{\e[38;2;0;0;238m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[38;2;0;0;238m"/SpecialNumber@1"\e[0m:\e[38;2;205;0;205m"NaN"\e[0m}]
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
---> fvj1 --tty-color=on:16 --tty-color-palette={prefix: {}, name: {color: "yellow"}}
+--> fvj1 --tty-color=on:16 --tty-color-palette={prefix: {dim: null}, name: {color: "yellow"}}
 fvj1:[{\e[33m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[35m2.5\e[0m,\e[32m"s"\e[0m,\e[36mtrue\e[0m,\e[36mnull\e[0m,{\e[33m"/Undefined@1"\e[0m:\e[36mnull\e[0m},{\e[33m"/Symbol@1"\e[0m:\e[1;36m"sym"\e[0m},{\e[33m"/Tag@1"\e[0m:{}},{\e[33m"/Hash@1"\e[0m:{\e[1;34m"hash"\e[0m:\e[2m"AQID"\e[0m,\e[1;34m"tag"\e[0m:\e[33m"fid1"\e[0m}},{\e[33m"/Bytes@1"\e[0m:\e[2m"AQI"\e[0m},[{\e[33m"/hole"\e[0m:\e[35m2\e[0m}],{\e[1;34m"a"\e[0m:{\e[33m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m}},{\e[33m"/SpecialNumber@1"\e[0m:\e[35m"NaN"\e[0m}]
 
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
@@ -28,7 +28,7 @@ fvj1:[{\e[33m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[35m2.5\e[0m,\e[32m"s"\e[0m,\e[3
 
 { a: [1, "x"] }
 --> fvj1 --tty-color=on:16 --tty-color-palette={default: {background: "white"}}
-\e[2mfvj1:\e[0m\e[47m{\e[0m\e[1;34m"a"\e[0m\e[47m:\e[0m\e[47m[\e[0m\e[47m{\e[0m\e[34m"/BigInt@1"\e[0m\e[47m:\e[0m\e[2m"AQ"\e[0m\e[47m}\e[0m\e[47m,\e[0m\e[32m"x"\e[0m\e[47m]\e[0m\e[47m}\e[0m\e[47m                                             \e[0m
+\e[2;47mfvj1:\e[0m\e[47m{\e[0m\e[1;34;47m"a"\e[0m\e[47m:\e[0m\e[47m[\e[0m\e[47m{\e[0m\e[34;47m"/BigInt@1"\e[0m\e[47m:\e[0m\e[2;47m"AQ"\e[0m\e[47m}\e[0m\e[47m,\e[0m\e[32;47m"x"\e[0m\e[47m]\e[0m\e[47m}\e[0m\e[47m                                             \e[0m
 
 { a: [1, "x"] }
 --> fvj1 --tty-color=on:16 --tty-width=40 --tty-color-palette={rightMargin: {background: "white"}}
@@ -37,3 +37,8 @@ fvj1:[{\e[33m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[35m2.5\e[0m,\e[32m"s"\e[0m,\e[3
 { a: [1, "x"] }
 --> fvj1 --tty-color=on:16 --tty-width=40 --tty-color-palette={rightMargin: {bold: true}}
 \e[2mfvj1:\e[0m{\e[1;34m"a"\e[0m:[{\e[34m"/BigInt@1"\e[0m:\e[2m"AQ"\e[0m},\e[32m"x"\e[0m]}
+
+<-- fvj1
+fvj1:{"a":[1,"x"]}
+--> fvj1 --tty-color=on:16 --tty-color-palette={default: {background: "white"}, prefix: {dim: null}}
+\e[47mfvj1:\e[0m\e[47m{\e[0m\e[1;34;47m"a"\e[0m\e[47m:\e[0m\e[47m[\e[0m\e[35;47m1\e[0m\e[47m,\e[0m\e[32;47m"x"\e[0m\e[47m]\e[0m\e[47m}\e[0m\e[47m                                                              \e[0m

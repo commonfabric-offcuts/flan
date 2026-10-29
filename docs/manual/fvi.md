@@ -471,26 +471,38 @@ The `dark` palette:
 }
 ```
 
-The key `default` gives the style for every kind the record does not name;
-an empty style record there, as in both palettes, means the terminal's own
-colors, which is what `punctuation`, `whitespace`, `indent`, and
-`rightMargin` get. A record with no `default` at all leaves such kinds
-unstyled just the same.
+A style record has any of four properties: `bold` and `dim` (booleans),
+`color` (the foreground), and `background`. A kind's effective style is
+resolved property by property: each property comes from the kind's own
+entry when that entry gives it, else from the `default` entry, else is
+unset; a span whose every property is unset is written bare. So the key
+`default` supplies whatever the named kinds do not say for themselves, and
+`{ default: { background: "white" }, string: { color: "green" } }` writes
+strings green on white. An empty style record, `{}`, gives nothing of its
+own, so a kind with one takes everything from `default`; in both palettes
+above `default` is itself empty, which means the terminal's own colors for
+`punctuation`, `whitespace`, `indent`, and `rightMargin`, and so does a
+record with no `default` at all.
 
-**`--tty-color-palette=<record>`** overrides the mode's palette, kind by kind:
-each key is a kind or `default`, each member a style record, and a kind not
-mentioned keeps the palette's style (a `default` given here replaces the
-palette's own). A style record has any of `bold` and `dim` (booleans),
-`color` (the foreground), and `background`; an empty style record, `{}`,
-means unstyled. A `color` or `background` is one of:
+**`--tty-color-palette=<record>`** overrides the mode's palette, kind by kind
+and property by property: each key is a kind or `default`, each member a
+style record, and for each entry given, each property it gives replaces the
+palette entry's, each it leaves out is kept, and each it gives as `null` is
+removed (so that resolution falls through to `default`, or leaves it
+unset). A kind not mentioned keeps the palette's entry. So
+`{ string: { background: "white" } }` keeps strings green and adds the
+background, and `{ key: { color: null } }` leaves keys bold in the
+terminal's own color. A `color` or `background` is one of:
 
 * A string naming a standard color: `black`, `red`, `green`, `yellow`, `blue`,
   `magenta`, `cyan`, or `white`, or the bright one of those, named with
   `bright` in front and the color capitalized, such as `brightGreen`.
 * An integer `0` through `255`: a 256-color index.
-* A string of six hex digits: an RGB value, such as `"a6e22e"`.
+* A CSS-style RGB string: `#` and exactly six or exactly three hex digits, in
+  either case, such as `"#a6e22e"` or `"#fff"`; three digits stand for six
+  with each doubled, so `"#fff"` is `"#ffffff"`.
 * A record giving the color per depth, with any of the keys `16` (a name),
-  `256` (an index), and `rgb` (six hex digits).
+  `256` (an index), and `rgb` (an RGB string).
 
 At a depth the color gives outright, that is the color written. A depth it
 does not give is derived from the most precise one it does (`rgb`, else

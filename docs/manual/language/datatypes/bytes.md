@@ -48,17 +48,18 @@ spelling is never used on output.
   form.
 * Alpha hex digits are always lower case.
 * In compact form, there are no internal spaces: `(:0x01ab99275678:)`.
-* In simple indented form:
+* In simple indented form, with 16 bytes or fewer: on a single line, as
+  `(: 0x`, the content with a space every four bytes, and `:)`, all separated
+  by single spaces.
+* In simple indented form, with more than 16 bytes:
   * `(: 0x` on its own line.
   * Content lines at one deeper indentation level, with up to 16 bytes per
     line and a space every four bytes.
   * `:)` on its own line.
 
 ```
-$ fvi <<<'(:0x 1234 5678:)'
-(: 0x
-  12345678
-:)
+$ fvi <<<'(:0x 1234 5678 9a:)'
+(: 0x 12345678 9a :)
 
 $ fvi <<<'(: 0x 000102030405060708090a0b0c0d0e0f 10111213 :)'
 (: 0x

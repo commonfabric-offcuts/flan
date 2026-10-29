@@ -197,8 +197,9 @@ export class Color {
   /**
    * Makes a color from a value in the language, as a palette record gives
    * it: a string naming a standard color, an integer index `0` through
-   * `255`, a string of six hex digits, or a record with any of the keys
-   * `16` (a name), `256` (an index), and `rgb` (hex digits).
+   * `255`, a CSS-style RGB string (`#` and three or six hex digits, case
+   * insensitive, three digits each doubled), or a record with any of the
+   * keys `16` (a name), `256` (an index), and `rgb` (an RGB string).
    *
    * @param {BaseFabricValue} value The value.
    * @returns {Color} The color.
@@ -211,14 +212,17 @@ export class Color {
       case 'string': {
         const text = value.value;
 
+        const rgb = Color.#rgbOfCss(text);
+
         if (Color.NAMES.includes(text)) {
           return new Color({ name: text });
-        } else if (/^[0-9a-fA-F]{6}$/.test(text)) {
-          return new Color({ rgb: text });
+        } else if (rgb !== null) {
+          return new Color({ rgb });
         }
 
         throw FabrivalArgumentError.invalidColor(
-          `\`"${text}"\` is neither a standard color name nor six hex digits`);
+          `\`"${text}"\` is neither a standard color name nor an RGB value`
+          + ' (`#` and three or six hex digits)');
       }
 
       case 'integer': {
@@ -258,12 +262,15 @@ export class Color {
             }
 
             case 'rgb': {
-              if ((member.typeName !== 'string')
-                  || !/^[0-9a-fA-F]{6}$/.test(member.value)) {
+              const rgb = (member.typeName === 'string')
+                ? Color.#rgbOfCss(member.value)
+                : null;
+
+              if (rgb === null) {
                 throw FabrivalArgumentError.invalidColor(
-                  '`rgb` must be six hex digits');
+                  '`rgb` must be an RGB value (`#` and three or six hex digits)');
               }
-              parts.rgb = member.value;
+              parts.rgb = rgb;
               break;
             }
 
@@ -286,6 +293,29 @@ export class Color {
           `a value of type \`${value.typeName}\` is not a color`);
       }
     }
+  }
+
+  /**
+   * Parses a CSS-style RGB string, `#` followed by three or six hex digits
+   * in either case, into six lowercase hex digits; three digits are each
+   * doubled.
+   *
+   * @param {string} text The text.
+   * @returns {?string} The six hex digits, or `null` if `text` is not an RGB
+   *   string.
+   */
+  static #rgbOfCss(text) {
+    const match = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(text);
+
+    if (match === null) {
+      return null;
+    }
+
+    const digits = match[1].toLowerCase();
+
+    return (digits.length === 6)
+      ? digits
+      : [...digits].map((d) => d + d).join('');
   }
 
   /**

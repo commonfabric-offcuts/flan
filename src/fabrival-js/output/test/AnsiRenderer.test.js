@@ -101,7 +101,7 @@ describe('AnsiRenderer', () => {
     const pal = new Palette([
       ['default',     new Style({ background: Color.WHITE })],
       ['whitespace',  new Style({ background: Color.CYAN })],
-      ['rightMargin', null]
+      ['rightMargin', Style.EMPTY]
     ]);
     const lines = [
       new Span(SpanKind.PUNCTUATION, '['),
@@ -113,7 +113,8 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 
-    expect(new AnsiRenderer('16', pal).render(lines)).toBe(
+    // Width 1, so that the `default` background pads no line.
+    expect(new AnsiRenderer('16', pal, { width: 1 }).render(lines)).toBe(
       `${ESC}[47m[${ESC}[0m\n${ESC}[47m  ${ESC}[0m${ESC}[47m1${ESC}[0m`
       + `${ESC}[46m ${ESC}[0m\n${ESC}[47m]${ESC}[0m`);
   });

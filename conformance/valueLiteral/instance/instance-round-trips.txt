@@ -40,9 +40,7 @@
 :)
 
 (:
-  WithBytes: (: 0x
-    ff
-  :)
+  WithBytes: (: 0x ff :)
 :)
 
 (:
