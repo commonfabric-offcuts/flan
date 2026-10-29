@@ -410,6 +410,16 @@ $ fvi --tty-color=on:16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat 
 
 The JS implementation's `src/fabrival-js/fvi/style-demo.txt` holds a value
 with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
+These are its renderings in the two default palettes, made from that file by
+`scripts/dev-render-docs` with a `default` background added:
+
+![The default light palette](images/style-demo-light.png)
+
+The default light palette.
+
+![The default dark palette](images/style-demo-dark.png)
+
+The default dark palette.
 
 **How a span is written.** A span whose kind the palette styles is written as
 one SGR sequence, then its text, then the reset sequence `ESC [ 0 m`. The SGR

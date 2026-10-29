@@ -1,0 +1,41 @@
+#!/bin/bash
+#
+# Renders ANSI-colored text (such as `fvi --tty-color=on` output) as a PNG.
+# See `docs/development/building.md`.
+#
+#     scripts/dev-render-png --out=<png> [<option>...] [<file>]
+#
+# Reads `<file>`, or stdin when none is given. Options: `--background=<#hex>`
+# (page background, default `#ffffff`), `--foreground=<#hex>` (color of
+# unstyled text, default `#000000`), `--font-size=<px>` (default `14`),
+# `--scale=<n>` (device scale factor, default `2`). Understands the SGR subset
+# `fvi` emits at every depth. The work is done by
+# `src/tester/docs/render-ansi-png.js`, whose dependencies this script
+# installs if needed.
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+for arg in "$@"; do
+    case "${arg}" in
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+    esac
+done
+
+
+#
+# Main script
+#
+
+sync-tree tester || exit "$?"
+npm-install-if-needed "${outDir}/tester" || exit "$?"
+(cd "${outDir}/tester" && npx playwright install chromium) || exit "$?"
+
+exec node "${outDir}/tester/docs/render-ansi-png.js" "$@"

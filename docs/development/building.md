@@ -309,6 +309,28 @@ It is idempotent at a given ref. The converters list what they skip and fail
 on a finding (a refusal or re-encoding this project does not share and that
 is not among the known differences); see `conformance/README.md`.
 
+### Rendering colored output as an image
+
+```
+scripts/dev-render-png --out=<png> [<option>...] [<file>]
+scripts/dev-render-docs
+```
+
+`scripts/dev-render-png` renders ANSI-colored text, such as `fvi
+--tty-color=on` output piped in or given as a file, as a PNG: the SGR
+subset `fvi` emits at every depth is turned into HTML and screenshot by
+headless Chromium (`src/tester/docs/render-ansi-png.js`; the script installs
+the tester's dependencies if needed). Options set the page background and
+the color of unstyled text (`--background`, `--foreground`, as `#rrggbb`),
+the font size (`--font-size`, pixels), and the device scale factor
+(`--scale`). The manual's images of the style demo
+(`docs/manual/images/style-demo-*.png`) are made with it by
+`scripts/dev-render-docs`, which runs the built `fvi` on
+`src/fabrival-js/fvi/style-demo.txt` once per default color mode with a
+`default` background added. The images are committed; re-run that after a
+change to a default palette, to the span kinds, or to the demo, and commit
+the result.
+
 ## Placeholder
 
 More to come!

@@ -64,6 +64,9 @@ there, and `scripts/dev-test` drives it.
   for `scripts/dev-typecheck`, suppressing (and ratcheting the count of) the
   diagnostic categories whose only fix would be an inline annotation; its
   header states the policy.
+* `docs/`: `render-ansi-png.js`, which renders ANSI-colored text as a PNG;
+  `scripts/dev-render-png` wraps it for hand use, and `scripts/dev-render-docs`
+  uses it to make the manual's images of the style demo.
 * `test/`: this tooling's own unit tests (for `ConformanceUtil`), run the same
   way as a product tree's.
 

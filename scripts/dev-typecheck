@@ -139,7 +139,7 @@ cat > "${copyDir}/tsconfig.json" << EOD
   "include": [
     "./build-defines.d.ts", "./fabrival-js/**/*.js", "./tester/**/*.js"
   ],
-  "exclude": ["./tester/browser/**"]
+  "exclude": ["./tester/browser/**", "./tester/docs/**"]
 }
 EOD
 
