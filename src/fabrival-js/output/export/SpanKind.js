@@ -73,8 +73,21 @@ export class SpanKind {
   /** @type {SpanKind} A symbol, `@` included, or FVJ1's symbol state. */
   static SYMBOL = new SpanKind('symbol');
 
-  /** @type {SpanKind} Spaces, indentation, and newlines. Never styled. */
+  /**
+   * @type {SpanKind} Internal whitespace: the spaces inside forms and
+   * between tokens, and newlines, each newline a span of its own.
+   */
   static WHITESPACE = new SpanKind('whitespace');
+
+  /** @type {SpanKind} The leading whitespace of a line in indented output. */
+  static INDENT = new SpanKind('indent');
+
+  /**
+   * @type {SpanKind} The spaces from the last character of a line through
+   * the output width. No stringifier emits this; a renderer which knows the
+   * width synthesizes it, when the palette gives it a background.
+   */
+  static RIGHT_MARGIN = new SpanKind('rightMargin');
 
   /** @type {SpanKind} FVJ1's `fvj1:` prefix. */
   static PREFIX = new SpanKind('prefix');
@@ -83,7 +96,8 @@ export class SpanKind {
   static ALL = Object.freeze([
     SpanKind.PUNCTUATION, SpanKind.KEY, SpanKind.STRING, SpanKind.INTEGER,
     SpanKind.FLOAT, SpanKind.LITERAL, SpanKind.NAME, SpanKind.PAYLOAD,
-    SpanKind.SYMBOL, SpanKind.WHITESPACE, SpanKind.PREFIX
+    SpanKind.SYMBOL, SpanKind.WHITESPACE, SpanKind.INDENT,
+    SpanKind.RIGHT_MARGIN, SpanKind.PREFIX
   ]);
 
   /**

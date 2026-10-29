@@ -52,10 +52,35 @@
  */
 
 import { spawn } from 'node:child_process';
-import { argv, exit } from 'node:process';
+import { argv, env, exit } from 'node:process';
 
 import { ConformanceUtil } from './ConformanceUtil.js';
 import { loadFiles } from './FileLoader.js';
+
+/**
+ * @type {ReadonlyArray<string>} Environment variables which can affect
+ * whether and how `fvi` colors its output, which are removed from the
+ * environment it runs in, so that the developer's terminal never leaks into
+ * the suite: every case says explicitly what color it wants.
+ */
+const COLOR_VARIABLES =
+  Object.freeze(['NO_COLOR', 'TERM', 'COLORTERM', 'COLORFGBG']);
+
+/**
+ * Makes the environment to run `fvi` in: this process's, minus the color
+ * variables.
+ *
+ * @returns {object} The environment.
+ */
+function environmentForFvi() {
+  const result = { ...env };
+
+  for (const name of COLOR_VARIABLES) {
+    delete result[name];
+  }
+
+  return result;
+}
 
 /**
  * Runs `fvi` once.
@@ -69,7 +94,10 @@ import { loadFiles } from './FileLoader.js';
 function runFvi(command, stdin) {
   return new Promise((resolve, reject) => {
     const [cmd, ...args] = command;
-    const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, {
+      env:   environmentForFvi(),
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
     const out   = [];
     const err   = [];
 

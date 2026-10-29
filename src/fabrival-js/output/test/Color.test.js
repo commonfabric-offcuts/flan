@@ -31,9 +31,9 @@ describe('Color', () => {
     expect(new Color({ index: 16 }).rgb).toBe('000000');
     expect(new Color({ index: 16 }).name).toBe('black');
     expect(new Color({ index: 196 }).rgb).toBe('ff0000');
-    expect(new Color({ index: 196 }).name).toBe('bright-red');
+    expect(new Color({ index: 196 }).name).toBe('brightRed');
     expect(new Color({ index: 200 }).rgb).toBe('ff00d7');
-    expect(new Color({ index: 200 }).name).toBe('bright-magenta');
+    expect(new Color({ index: 200 }).name).toBe('brightMagenta');
     expect(new Color({ index: 232 }).rgb).toBe('080808');
     expect(new Color({ index: 255 }).rgb).toBe('eeeeee');
     expect(new Color({ index: 255 }).name).toBe('white');
@@ -48,7 +48,7 @@ describe('Color', () => {
     expect(color.name).toBe('yellow');
     expect(new Color({ rgb: '000000' }).index).toBe(16);
     expect(new Color({ rgb: '808080' }).index).toBe(244);
-    expect(new Color({ rgb: '808080' }).name).toBe('bright-black');
+    expect(new Color({ rgb: '808080' }).name).toBe('brightBlack');
   });
 
   test('breaks a tie toward the lowest index', () => {
@@ -78,7 +78,7 @@ describe('Color', () => {
 
   test('reads each value form', () => {
     expect(Color.fromValue(parse('"green"'))).toStrictEqual(Color.GREEN);
-    expect(Color.fromValue(parse('"bright-cyan"')).code16).toBe(96);
+    expect(Color.fromValue(parse('"brightCyan"')).code16).toBe(96);
     expect(Color.fromValue(parse('200')).index).toBe(200);
     expect(Color.fromValue(parse('"a6e22e"')).index).toBe(148);
 

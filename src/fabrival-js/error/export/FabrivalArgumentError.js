@@ -407,12 +407,12 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
-   * A palette styling whitespace spans.
+   * A whitespace span holding a newline along with other text.
    *
    * @returns {FabrivalArgumentError} The error.
    */
-  static styledWhitespace() {
-    return new FabrivalArgumentError('Spans of kind `whitespace` cannot be styled.');
+  static newlineNotAlone() {
+    return new FabrivalArgumentError('A newline must be a whitespace span of its own.');
   }
 
   /**

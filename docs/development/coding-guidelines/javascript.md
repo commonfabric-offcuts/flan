@@ -102,8 +102,16 @@ its implementation when it loads, and its Node implementation
 after checking that it is running under Node, so that the module graph still
 loads everywhere else. The selector always has a pure-JS fallback
 (`@noble/hashes`), so nothing depends on the host module being there. The
-linter carves out exactly that file, for exactly that module; any other use
-of a Node module in library code is still an error.
+linter carves out exactly that file, for exactly that module.
+
+The other exception is the CLI's own conversation with the terminal,
+`fvi/private/TerminalQuery.js`, which asks the controlling terminal for its
+background color through `/dev/tty`: it is Node-only by nature (the CLI
+package is the Node program), and lives outside `bin/` only so that it is a
+class of its own beside the pure `ColorMode`, which parses the reply and is
+tested without a terminal. The linter carves out that file for the
+filesystem and tty modules. Any other use of a Node module outside `bin/` is
+still an error.
 
 ## Code comments
 

@@ -5,7 +5,9 @@ import { SpanKind } from '#x/SpanKind';
 /**
  * One piece of output text with its kind. A stringifier emits a sequence of
  * these for a value, and a renderer turns the sequence into text, styled or
- * not. A newline appears only in a span of kind {@link SpanKind.WHITESPACE}.
+ * not. A newline appears only as the whole text of a span of kind
+ * {@link SpanKind.WHITESPACE}, so that a renderer can treat line ends apart
+ * from everything else.
  */
 export class Span {
   /** @type {SpanKind} The kind. */
@@ -25,8 +27,12 @@ export class Span {
       throw FabrivalArgumentError.mustBe('kind', 'SpanKind');
     } else if (typeof text !== 'string') {
       throw FabrivalArgumentError.mustBe('text', 'string');
-    } else if ((kind !== SpanKind.WHITESPACE) && text.includes('\n')) {
-      throw FabrivalArgumentError.newlineInSpan(kind.name);
+    } else if (text.includes('\n')) {
+      if (kind !== SpanKind.WHITESPACE) {
+        throw FabrivalArgumentError.newlineInSpan(kind.name);
+      } else if (text !== '\n') {
+        throw FabrivalArgumentError.newlineNotAlone();
+      }
     }
 
     this.#kind = kind;

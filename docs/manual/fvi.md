@@ -25,31 +25,33 @@ fvi --help
 fvi --version
 ```
 
-| Option                      | Meaning                                       |
-|-----------------------------|-----------------------------------------------|
-| `--read-format=value-literal` | Read values written in the value syntax. The default. |
-| `--read-format=fvj1`        | Read values in the FVJ1 encoding.             |
-| `--write-format=simple-indented` | Write in simple indented form. The default. |
-| `--write-format=compact`    | Write in compact single-line form.            |
-| `--write-format=fvj1`       | Write in the FVJ1 encoding.                   |
-| `--read=value-stream`       | Read a series of values. The default.         |
-| `--read=one-value`          | Read exactly one value from stdin.            |
-| `--read-from=<path>`        | Read from this file instead of stdin. `-`     |
-|                             | means stdin. May be repeated, but only in     |
-|                             | value-stream mode.                            |
-| `--value=<value>`           | Take a value from the command line instead of |
-|                             | reading any input. May be repeated.           |
-| `--default-hash=<name>`     | The hash algorithm `.hash` uses. Only `fid1`  |
-|                             | is defined, and it is the default.            |
-| `--color=<mode>`            | Whether to color output: `off`, `on`, or      |
-|                             | `auto` (the default), optionally with a depth |
-|                             | as in `on:rgb`. See [Color](#color).          |
-| `--color-palette=<record>`  | Override the colors, kind by kind, with a     |
-|                             | record in the value syntax. See [Color](#color). |
-| `--`                        | End of options; what follows is the           |
-|                             | expression even if it starts with `-`.        |
-| `--help`                    | Print a usage summary and exit.               |
-| `--version`                 | Print the version and exit.                   |
+* `--read-format=value-literal`: Read values written in the value syntax. The
+  default.
+* `--read-format=fvj1`: Read values in the FVJ1 encoding.
+* `--write-format=simple-indented`: Write in simple indented form. The default.
+* `--write-format=compact`: Write in compact single-line form.
+* `--write-format=fvj1`: Write in the FVJ1 encoding.
+* `--read=value-stream`: Read a series of values. The default.
+* `--read=one-value`: Read exactly one value from stdin.
+* `--read-from=<path>`: Read from this file instead of stdin. `-` means stdin.
+  May be repeated, but only in value-stream mode.
+* `--value=<value>`: Take a value from the command line instead of reading any
+  input. May be repeated.
+* `--default-hash=<name>`: The hash algorithm `.hash` uses. Only `fid1` is
+  defined, and it is the default.
+* `--tty-color=<mode>`: Whether to color output: `off`, `on`, or `auto` (the
+  default), optionally with a depth as in `on:rgb`. See [Color](#color).
+* `--tty-color-mode=<mode>`: Which default palette to color with: `light`,
+  `dark`, or `auto` (the default: ask the terminal). See [Color](#color).
+* `--tty-color-palette=<record>`: Override the colors, kind by kind, with a
+  record in the value syntax. See [Color](#color).
+* `--tty-width=<columns>`: The output width, for a palette which colors the
+  right margin. Default: the terminal's width when stdout is a terminal, else
+  80. See [Color](#color).
+* `--`: End of options; what follows is the expression even if it starts with
+  `-`.
+* `--help`: Print a usage summary and exit.
+* `--version`: Print the version and exit.
 
 `--value` is mutually exclusive with `--read` and `--read-from`. `--read-from`
 may be repeated only in value-stream mode (whether explicit or implied).
@@ -347,7 +349,9 @@ access error and stopping the run.
 ### Color
 
 Output to stdout, in any write format, may be colored with ANSI escape
-sequences. `--color=<mode>` says when, and at what depth:
+sequences. The options about the terminal as a device share the prefix
+`--tty-`: `--tty-color`, `--tty-color-mode`, `--tty-color-palette`, and
+`--tty-width`. `--tty-color=<mode>` says when to color, and at what depth:
 
 | `<mode>`         | Meaning                                                   |
 |------------------|-----------------------------------------------------------|
@@ -366,7 +370,7 @@ and nothing in the environment defines the colors themselves. Diagnostics on
 stderr are never colored. A malformed `<mode>` is a usage error.
 
 ```
-$ fvi --color=on:16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
+$ fvi --tty-color=on:16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
 {^[[1ma^[[0m:[^[[35m1^[[0m,^[[32m"x"^[[0m,^[[36mtrue^[[0m]}
 ```
 
@@ -388,24 +392,56 @@ $ fvi --color=on:16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
 | `payload`     | A hash's base64url, the hex of a bytes value; in FVJ1, a     |
 |               | base64url state string.                                      |
 | `symbol`      | A symbol, `@` included; in FVJ1, a symbol's state.           |
-| `whitespace`  | Spaces, indentation, and newlines. Never colored.            |
+| `whitespace`  | Internal whitespace: the spaces inside forms and between     |
+|               | tokens, and newlines, each newline a span of its own.        |
+| `indent`      | The leading whitespace of a line in indented output.         |
+| `rightMargin` | The spaces from the last character of a line through the     |
+|               | output width. No value has these: they are added when the    |
+|               | palette gives this kind a background, and only then.         |
 | `prefix`      | FVJ1's `fvj1:`.                                              |
 
 **How a span is written.** A span whose kind the palette styles is written as
 one SGR sequence, then its text, then the reset sequence `ESC [ 0 m`. The SGR
 sequence is `ESC [`, the parameters joined by `;`, and `m`; the parameters are
 the attributes in a fixed order (`1` for bold, then `2` for dim), then the
-color: at depth `rgb`, `38;2;<R>;<G>;<B>` in decimal; at `256`, `38;5;<N>`;
-at `16`, the color's code, `30` through `37` for the eight normal colors and
-`90` through `97` for the bright ones. A span the palette leaves unstyled, and
-every `whitespace` span, is written as its text alone. Spans are never merged,
-and a newline never falls inside one, so every line of output ends reset.
+foreground color, then the background color. A foreground is, at depth
+`rgb`, `38;2;<R>;<G>;<B>` in decimal; at `256`, `38;5;<N>`; at `16`, the
+color's code, `30` through `37` for the eight normal colors and `90` through
+`97` for the bright ones. A background is the same with `48` for `38`, and
+at `16` with `40` through `47` and `100` through `107`. A span the palette
+leaves unstyled is written as its text alone, and so is a newline, whatever
+the palette says: a newline is always a `whitespace` span of its own, so
+every line of output ends reset. Spans are never merged.
 
-**The default palette.** This record, in the value syntax, is the palette
-`fvi` uses; `--color-palette` reads the same form:
+**The right margin.** When the palette gives `rightMargin` a background, each
+line of output is padded with spaces from its last character through the
+output width, written as a span of that kind, so that the rendering has that
+background across the whole line; a line already at or past the width gets
+no padding. Otherwise no padding is written at all. The width is `--tty-width`,
+else the terminal's column count when stdout is a terminal, else 80. A
+line's columns are counted as its code points, which stands in for its
+display width.
+
+**The color mode and the default palettes.** There are two default
+palettes, one for each color mode: `light`, for a light terminal background,
+and `dark`, for a dark one. `--tty-color-mode=<mode>` picks one; `auto`, the
+default, detects it: when stdout is a terminal, `fvi` asks the controlling
+terminal (`/dev/tty`) for its background color with the xterm query `ESC ]
+11 ; ? BEL` and waits up to 100 milliseconds for the reply, `ESC ] 11 ;
+rgb:<R>/<G>/<B>` terminated by `BEL` or by `ESC \`, each component one to
+four hex digits of which the first two (a single digit doubled) are its
+8-bit value; the mode is `light` when the color's luma, `0.299 R + 0.587 G +
+0.114 B`, is at least 128, and `dark` otherwise. With no reply, or when
+stdout is not a terminal, the mode is `light`. The exchange is silent: the
+terminal is put in raw mode for it and restored after, and no failure is
+reported. A `<mode>` other than those three is a usage error.
+
+These records, in the value syntax, are the two palettes; `--tty-color-palette`
+reads the same form. The `light` palette:
 
 ```
 {
+  default: {},
   key:     { bold: true, color: "blue" },
   string:  { color: "green" },
   integer: { color: "magenta" },
@@ -418,16 +454,39 @@ and a newline never falls inside one, so every line of output ends reset.
 }
 ```
 
-A kind the record leaves out is unstyled (so `punctuation` is).
+The `dark` palette:
 
-**`--color-palette=<record>`** overrides the default, kind by kind: each key
-is a kind other than `whitespace`, each member a style record, and a kind not
-mentioned keeps its default style. A style record has any of `bold` and `dim`
-(booleans) and `color`; an empty style record, `{}`, means unstyled. A `color`
-is one of:
+```
+{
+  default: {},
+  key:     { bold: true, color: "brightBlue" },
+  string:  { color: "green" },
+  integer: { color: "brightMagenta" },
+  float:   { color: "brightMagenta" },
+  literal: { color: "cyan" },
+  name:    { color: "brightBlue" },
+  payload: { dim: true },
+  symbol:  { bold: true, color: "cyan" },
+  prefix:  { dim: true }
+}
+```
+
+The key `default` gives the style for every kind the record does not name;
+an empty style record there, as in both palettes, means the terminal's own
+colors, which is what `punctuation`, `whitespace`, `indent`, and
+`rightMargin` get. A record with no `default` at all leaves such kinds
+unstyled just the same.
+
+**`--tty-color-palette=<record>`** overrides the mode's palette, kind by kind:
+each key is a kind or `default`, each member a style record, and a kind not
+mentioned keeps the palette's style (a `default` given here replaces the
+palette's own). A style record has any of `bold` and `dim` (booleans),
+`color` (the foreground), and `background`; an empty style record, `{}`,
+means unstyled. A `color` or `background` is one of:
 
 * A string naming a standard color: `black`, `red`, `green`, `yellow`, `blue`,
-  `magenta`, `cyan`, or `white`, or one of those with `bright-` in front.
+  `magenta`, `cyan`, or `white`, or the bright one of those, named with
+  `bright` in front and the color capitalized, such as `brightGreen`.
 * An integer `0` through `255`: a 256-color index.
 * A string of six hex digits: an RGB value, such as `"a6e22e"`.
 * A record giving the color per depth, with any of the keys `16` (a name),
@@ -445,21 +504,21 @@ the lowest index winning a tie. The sixteen standard colors, with their xterm
 values, are:
 
 ```
-black    0 000000   bright-black    8 7f7f7f
-red      1 cd0000   bright-red      9 ff0000
-green    2 00cd00   bright-green   10 00ff00
-yellow   3 cdcd00   bright-yellow  11 ffff00
-blue     4 0000ee   bright-blue    12 5c5cff
-magenta  5 cd00cd   bright-magenta 13 ff00ff
-cyan     6 00cdcd   bright-cyan    14 00ffff
-white    7 e5e5e5   bright-white   15 ffffff
+black    0 000000   brightBlack    8 7f7f7f
+red      1 cd0000   brightRed      9 ff0000
+green    2 00cd00   brightGreen   10 00ff00
+yellow   3 cdcd00   brightYellow  11 ffff00
+blue     4 0000ee   brightBlue    12 5c5cff
+magenta  5 cd00cd   brightMagenta 13 ff00ff
+cyan     6 00cdcd   brightCyan    14 00ffff
+white    7 e5e5e5   brightWhite   15 ffffff
 ```
 
 A `<record>` that does not parse, is not a record, names an unknown kind or
 style key, or gives a malformed color is a usage error.
 
 ```
-$ fvi --color=on:16 --color-palette='{ string: { color: "red" }, key: {} }' \
+$ fvi --tty-color=on:16 --tty-color-palette='{ string: { color: "red" }, key: {} }' \
     --write-format=compact <<<'{ a: "x" }' | cat -v
 {a:^[[31m"x"^[[0m}
 ```
@@ -502,7 +561,8 @@ A usage error (status `2`) is any of:
 * An option is unrecognized, malformed, or combined with an incompatible
   option (such as `--read` with `--value`, or a repeated `--read-from` with
   `--read=one-value`), `--default-hash` names an unknown algorithm, or
-  `--color` or `--color-palette` has a malformed value.
+  `--tty-color`, `--tty-color-mode`, `--tty-color-palette`, or `--tty-width` has a malformed
+  value.
 * More than one non-option argument is given.
 * The expression cannot be parsed. The expression is part of the command
   line, so a malformed one is a usage error even though the message is a

@@ -1,7 +1,7 @@
 import { AnsiRenderer, FabrivalArgumentError } from '@this/fabrival';
 
 /**
- * The `--color` option: its parsing, and the decision it leads to given the
+ * The `--tty-color` option: its parsing, and the decision it leads to given the
  * facts about the output, which the CLI gathers (whether stdout is a
  * terminal, and the environment) and this class judges, so that the
  * decision is testable without a terminal.
@@ -114,7 +114,7 @@ export class ColorChoice {
   static DEFAULT = new ColorChoice(ColorChoice.AUTO);
 
   /**
-   * Parses the value of a `--color` option: `off`, `on`, `auto`,
+   * Parses the value of a `--tty-color` option: `off`, `on`, `auto`,
    * `on:<depth>`, or `auto:<depth>`.
    *
    * @param {string} text The option value.

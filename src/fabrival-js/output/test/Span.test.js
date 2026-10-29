@@ -10,10 +10,14 @@ describe('Span', () => {
     expect(Object.isFrozen(span)).toBe(true);
   });
 
-  test('allows a newline only in whitespace', () => {
-    expect(new Span(SpanKind.WHITESPACE, '\n  ').text).toBe('\n  ');
+  test('allows a newline only as a whitespace span of its own', () => {
+    expect(new Span(SpanKind.WHITESPACE, '\n').text).toBe('\n');
     expect(() => new Span(SpanKind.STRING, '"a\nb"'))
       .toThrow('A span of kind `string` cannot hold a newline.');
+    expect(() => new Span(SpanKind.WHITESPACE, '\n  '))
+      .toThrow('A newline must be a whitespace span of its own.');
+    expect(() => new Span(SpanKind.INDENT, '\n'))
+      .toThrow('A span of kind `indent` cannot hold a newline.');
   });
 
   test('rejects a bad kind or text', () => {

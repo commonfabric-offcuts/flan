@@ -72,7 +72,7 @@ order, each depending only on those before it:
   it is given. This is what a library distribution ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
   Node-specific things (`process`, stdin, the filesystem). Its one export,
-  `DefaultPalette`, is the palette record `--color-palette` overrides, which
+  `DefaultPalette`, is the palette record `--tty-color-palette` overrides, which
   the conformance tests also need.
 
 Each package's `test/` holds its unit tests, `<Subject>.test.js`, Jest-style;

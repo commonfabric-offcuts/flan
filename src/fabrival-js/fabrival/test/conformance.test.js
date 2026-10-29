@@ -35,8 +35,9 @@ function parseIn(readFormat, text) {
 
 /**
  * Writes a value in the given write format, with the given `fvi` options
- * applied, of which only `--color=on:<depth>` and `--color-palette=<record>`
- * are understood (the ones the conversion cases use).
+ * applied, of which only `--tty-color=on:<depth>`,
+ * `--tty-color-mode=light|dark`, `--tty-color-palette=<record>`, and
+ * `--tty-width=<n>` are understood (the ones the conversion cases use).
  *
  * @param {string} format The write format.
  * @param {Array<string>} options The options.
@@ -47,28 +48,40 @@ function writeIn(format, options, value) {
   const spans = (format === 'fvj1')
     ? Fvj1Stringifier.spans(value)
     : Stringifier.spans(value, format);
-  let   depth   = null;
-  let   palette = DefaultPalette.PALETTE;
+  let   depth     = null;
+  let   mode      = 'light';
+  let   width     = AnsiRenderer.DEFAULT_WIDTH;
+  const overrides = [];
 
   for (const option of options) {
-    const match = /^--(color|color-palette)=(.*)$/s.exec(option);
+    const match =
+      /^--tty-(color|color-mode|color-palette|width)=(.*)$/s.exec(option);
 
     if (match?.[1] === 'color') {
       depth = /^on:(16|256|rgb)$/.exec(match[2])?.[1] ?? null;
       if (depth === null) {
         throw new Error(`Unsupported option in a conversion case: ${option}`);
       }
+    } else if (match?.[1] === 'color-mode') {
+      mode = match[2];
+      if (!['light', 'dark'].includes(mode)) {
+        throw new Error(`Unsupported option in a conversion case: ${option}`);
+      }
     } else if (match?.[1] === 'color-palette') {
-      palette = palette.withOverrides(
-        Palette.fromValue(ValueParser.parseOne(match[2])));
+      overrides.push(Palette.fromValue(ValueParser.parseOne(match[2])));
+    } else if (match?.[1] === 'width') {
+      width = Number(match[2]);
     } else {
       throw new Error(`Unsupported option in a conversion case: ${option}`);
     }
   }
 
+  const palette = overrides.reduce(
+    (p, o) => p.withOverrides(o), DefaultPalette.forMode(mode));
+
   return (depth === null)
     ? Span.textOf(spans)
-    : new AnsiRenderer(depth, palette).render(spans);
+    : new AnsiRenderer(depth, palette, { width }).render(spans);
 }
 
 /**

@@ -39,6 +39,9 @@ export class Stringifier {
   /** @type {Span} The span for one space. */
   static #SPACE = new Span(SpanKind.WHITESPACE, ' ');
 
+  /** @type {Span} A newline, which is always a span of its own. */
+  static #NEWLINE = new Span(SpanKind.WHITESPACE, '\n');
+
   /**
    * Converts a value to text in the given format.
    *
@@ -155,7 +158,7 @@ export class Stringifier {
    */
   static #indented(value, level) {
     const p         = Stringifier.#punctuation;
-    const ws        = Stringifier.#whitespace;
+    const nl        = Stringifier.#newline;
     const indent    = Stringifier.#INDENT.repeat(level);
     const indentIn  = Stringifier.#INDENT.repeat(level + 1);
     const multiline = (items, open, close) => {
@@ -165,9 +168,9 @@ export class Stringifier {
       return [
         p(open),
         ...Stringifier.#joined(
-          items.map((s) => [ws(`\n${indentIn}`), ...s]),
+          items.map((s) => [...nl(indentIn), ...s]),
           [Stringifier.#COMMA]),
-        ws(`\n${indent}`), p(close)
+        ...nl(indent), p(close)
       ];
     };
 
@@ -188,7 +191,7 @@ export class Stringifier {
         }
         const result = [p('(:'), Stringifier.#SPACE, p('0x')];
         for (let i = 0; i < bytes.length; i += 16) {
-          result.push(ws(`\n${indentIn}`));
+          result.push(...nl(indentIn));
           for (let j = i; (j < i + 16) && (j < bytes.length); j += 4) {
             const group = bytes.subarray(j, Math.min(j + 4, bytes.length));
             if (j !== i) {
@@ -197,7 +200,7 @@ export class Stringifier {
             result.push(new Span(SpanKind.PAYLOAD, Stringifier.#hexOf(group)));
           }
         }
-        result.push(ws(`\n${indent}`), p(':)'));
+        result.push(...nl(indent), p(':)'));
         return result;
       }
 
@@ -212,10 +215,10 @@ export class Stringifier {
 
       case 'instance': {
         return [
-          p('(:'), ws(`\n${indentIn}`), Stringifier.#tagSpan(value.tag, true),
+          p('(:'), ...nl(indentIn), Stringifier.#tagSpan(value.tag, true),
           Stringifier.#COLON, Stringifier.#SPACE,
           ...Stringifier.#indented(value.payload, level + 1),
-          ws(`\n${indent}`), p(':)')
+          ...nl(indent), p(':)')
         ];
       }
 
@@ -236,10 +239,10 @@ export class Stringifier {
         } else if (payload.typeName === 'record') {
           // Instance-style: the payload record spreads across lines.
           return [
-            p('(='), ws(`\n${indentIn}`), name(), Stringifier.#COLON,
+            p('(='), ...nl(indentIn), name(), Stringifier.#COLON,
             Stringifier.#SPACE,
             ...Stringifier.#indented(payload, level + 1),
-            ws(`\n${indent}`), p('=)')
+            ...nl(indent), p('=)')
           ];
         } else {
           return [
@@ -530,13 +533,16 @@ export class Stringifier {
   }
 
   /**
-   * Makes a whitespace span.
+   * Makes the spans which end a line and indent the next: a newline span,
+   * then an indentation span if the indentation is not empty.
    *
-   * @param {string} text The text.
-   * @returns {Span} The span.
+   * @param {string} indentation The next line's indentation.
+   * @returns {Array<Span>} The spans.
    */
-  static #whitespace(text) {
-    return new Span(SpanKind.WHITESPACE, text);
+  static #newline(indentation) {
+    return (indentation === '')
+      ? [Stringifier.#NEWLINE]
+      : [Stringifier.#NEWLINE, new Span(SpanKind.INDENT, indentation)];
   }
 
   static {

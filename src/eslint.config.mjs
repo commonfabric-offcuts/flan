@@ -510,6 +510,26 @@ export default [
     }
   },
 
+  // The CLI's conversation with the terminal, `@this/fvi`'s
+  // `TerminalQuery`: the one file outside `bin/` that touches Node modules,
+  // kept out of `bin/` so that it is a class of its own beside the pure
+  // `ColorMode` (see the coding guidelines, "Runtime neutrality"). It may
+  // import the filesystem and tty modules and nothing else from Node.
+  {
+    files: inTrees('fvi/private/TerminalQuery.js'),
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^node:(?!(fs|tty)$)', message: libraryMessage },
+            { regex: bareCoreModuleRegex, message: libraryMessage }
+          ]
+        }
+      ]
+    }
+  },
+
   // The expression evaluator: the one place that reads `_model_*` members on
   // arbitrary values. Same rules as the library block, minus that selector.
   {

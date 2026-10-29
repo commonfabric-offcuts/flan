@@ -19,8 +19,10 @@ import {
 } from '@this/fabrival';
 
 import { ColorChoice } from '#p/ColorChoice';
+import { ColorMode } from '#p/ColorMode';
 import { Options } from '#p/Options';
 import { Source } from '#p/Source';
+import { TerminalQuery } from '#p/TerminalQuery';
 import { DefaultPalette } from '#x/DefaultPalette';
 
 /** @type {string} Usage summary, for `--help`. */
@@ -49,12 +51,18 @@ Options:
                             reading any input. Repeatable.
   --default-hash=<name>     Hash algorithm that \`.hash\` uses. Only \`fid1\`
                             is defined, and it is the default.
-  --color=<mode>            Whether to color output: \`off\`, \`on\`, or
+  --tty-color=<mode>            Whether to color output: \`off\`, \`on\`, or
                             \`auto\` (the default: when stdout is a terminal),
                             optionally with a depth, as in \`on:rgb\`; the
                             depths are \`16\`, \`256\`, and \`rgb\`.
-  --color-palette=<record>  Override the colors, kind by kind, with a record
+  --tty-color-mode=<mode>       Which default palette to color with: \`light\`,
+                            \`dark\`, or \`auto\` (the default: ask the
+                            terminal for its background, else \`light\`).
+  --tty-color-palette=<record>  Override the colors, kind by kind, with a record
                             in the value syntax; see the manual.
+  --tty-width=<columns>         Output width, for a palette which colors the
+                            right margin. Default: the terminal's width when
+                            stdout is a terminal, else 80.
   --                        End of options.
   --help                    Print this summary and exit.
   --version                 Print the version and exit.
@@ -135,8 +143,10 @@ function parseArgs(args) {
   let   values      = null;
   let   expression  = null;
   let   defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
-  let   color       = ColorChoice.DEFAULT;
+  let   color        = ColorChoice.DEFAULT;
   let   colorPalette = null;
+  let   colorMode    = ColorMode.AUTO;
+  let   width        = null;
 
   let doneWithOptions = false;
 
@@ -208,7 +218,7 @@ function parseArgs(args) {
         break;
       }
 
-      case 'color': {
+      case 'tty-color': {
         const choice = (value === undefined) ? null : ColorChoice.parse(value);
         if (choice === null) {
           usageError(`Unknown color mode: ${value}`);
@@ -217,11 +227,27 @@ function parseArgs(args) {
         break;
       }
 
-      case 'color-palette': {
+      case 'tty-color-mode': {
+        if ((value === undefined) || !ColorMode.OPTION_VALUES.includes(value)) {
+          usageError(`Unknown color mode: ${value}`);
+        }
+        colorMode = value;
+        break;
+      }
+
+      case 'tty-color-palette': {
         if (value === undefined) {
-          usageError('`--color-palette` needs a record.');
+          usageError('`--tty-color-palette` needs a record.');
         }
         colorPalette = parsePalette(value);
+        break;
+      }
+
+      case 'tty-width': {
+        if ((value === undefined) || !/^[1-9][0-9]*$/.test(value)) {
+          usageError('`--tty-width` needs a positive integer.');
+        }
+        width = Number(value);
         break;
       }
 
@@ -252,13 +278,62 @@ function parseArgs(args) {
     expression: expression ?? 'value',
     defaultHash,
     color,
-    colorPalette
+    colorPalette,
+    colorMode,
+    width
   });
 }
 
 /**
- * Parses the value of a `--color-palette` option. A malformed one is a usage
- * error.
+ * Gets the output width to render at when `--tty-width` does not say: the
+ * terminal's column count when stdout is a terminal and reports one, else
+ * the renderer's default.
+ *
+ * @param {boolean} isTTY Whether stdout is a terminal.
+ * @returns {number} The width.
+ */
+function widthOf(isTTY) {
+  const columns = isTTY ? stdout.columns : undefined;
+
+  if ((typeof columns === 'number') && Number.isInteger(columns)
+      && (columns > 0)) {
+    return columns;
+  }
+
+  return AnsiRenderer.DEFAULT_WIDTH;
+}
+
+/**
+ * Picks the palette to color with: the default palette for the color mode,
+ * with any `--tty-color-palette` overrides laid over it. Mode `auto` asks the
+ * terminal for its background color when stdout is a terminal, and judges
+ * the mode from the answer; with no answer, the mode is `light`.
+ *
+ * @param {Options} options The options.
+ * @param {boolean} isTTY Whether stdout is a terminal.
+ * @returns {Palette} The palette.
+ */
+function paletteFor(options, isTTY) {
+  let mode = options.colorMode;
+
+  if (mode === ColorMode.AUTO) {
+    const background = isTTY ? TerminalQuery.queryBackground() : null;
+
+    mode = (background === null)
+      ? ColorMode.LIGHT
+      : ColorMode.modeOf(background);
+  }
+
+  const base = DefaultPalette.forMode(mode);
+
+  return (options.colorPalette === null)
+    ? base
+    : base.withOverrides(options.colorPalette);
+}
+
+/**
+ * Parses the value of a `--tty-color-palette` option. A malformed one is a
+ * usage error.
  *
  * @param {string} text The option value.
  * @returns {Palette} The palette.
@@ -268,7 +343,7 @@ function parsePalette(text) {
     return Palette.fromValue(ValueParser.parseOne(text));
   } catch (e) {
     if (e instanceof FabrivalError) {
-      return usageError(`--color-palette: ${e.message}`);
+      return usageError(`--tty-color-palette: ${e.message}`);
     }
     throw e;
   }
@@ -432,14 +507,14 @@ function main() {
     exit(0);
   }
 
-  const options = parseArgs(args);
-  const depth   = options.color.resolve({ isTTY: Boolean(stdout.isTTY), env });
-  const palette = (options.colorPalette === null)
-    ? DefaultPalette.PALETTE
-    : DefaultPalette.PALETTE.withOverrides(options.colorPalette);
+  const options  = parseArgs(args);
+  const isTTY    = Boolean(stdout.isTTY);
+  const depth    = options.color.resolve({ isTTY, env });
   const renderer = (depth === null)
     ? null
-    : new AnsiRenderer(depth, palette);
+    : new AnsiRenderer(depth, paletteFor(options, isTTY), {
+      width: options.width ?? widthOf(isTTY)
+    });
   let   expression;
 
   try {

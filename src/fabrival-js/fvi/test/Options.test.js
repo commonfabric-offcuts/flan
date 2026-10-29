@@ -21,9 +21,18 @@ describe('Options', () => {
 
     expect(options.color).toBe(choice);
     expect(options.colorPalette).toBe(palette);
+    expect(new Options({ ...base, colorMode: 'dark' }).colorMode).toBe('dark');
+    expect(() => new Options({ ...base, colorMode: 'darkish' }))
+      .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...base, color: 'on' }))
       .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...base, colorPalette: {} }))
+      .toThrow(FabrivalArgumentError);
+    expect(new Options(base).width).toBeNull();
+    expect(new Options({ ...base, width: 40 }).width).toBe(40);
+    expect(() => new Options({ ...base, width: 0 }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Options({ ...base, width: '40' }))
       .toThrow(FabrivalArgumentError);
   });
 
@@ -43,6 +52,7 @@ describe('Options', () => {
     expect(options.defaultHash).toBe('fid1');
     expect(options.color).toBe(ColorChoice.DEFAULT);
     expect(options.colorPalette).toBeNull();
+    expect(options.colorMode).toBe('auto');
     expect(new Options({
       readFormat:  'value-literal',
       writeFormat: 'compact',

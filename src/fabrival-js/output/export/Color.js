@@ -61,6 +61,11 @@ export class Color {
     Object.freeze(this);
   }
 
+  /** @returns {number} The SGR background code at depth `16`. */
+  get backgroundCode16() {
+    return this.code16 + 10;
+  }
+
   /** @returns {number} The SGR foreground code at depth `16`. */
   get code16() {
     const i = Color.NAMES.indexOf(this.#name);
@@ -101,8 +106,8 @@ export class Color {
    */
   static NAMES = Object.freeze([
     'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
-    'bright-black', 'bright-red', 'bright-green', 'bright-yellow',
-    'bright-blue', 'bright-magenta', 'bright-cyan', 'bright-white'
+    'brightBlack', 'brightRed', 'brightGreen', 'brightYellow',
+    'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite'
   ]);
 
   /**
@@ -166,28 +171,28 @@ export class Color {
   static WHITE = new Color({ name: 'white' });
 
   /** @type {Color} Standard bright black (gray). */
-  static BRIGHT_BLACK = new Color({ name: 'bright-black' });
+  static BRIGHT_BLACK = new Color({ name: 'brightBlack' });
 
   /** @type {Color} Standard bright red. */
-  static BRIGHT_RED = new Color({ name: 'bright-red' });
+  static BRIGHT_RED = new Color({ name: 'brightRed' });
 
   /** @type {Color} Standard bright green. */
-  static BRIGHT_GREEN = new Color({ name: 'bright-green' });
+  static BRIGHT_GREEN = new Color({ name: 'brightGreen' });
 
   /** @type {Color} Standard bright yellow. */
-  static BRIGHT_YELLOW = new Color({ name: 'bright-yellow' });
+  static BRIGHT_YELLOW = new Color({ name: 'brightYellow' });
 
   /** @type {Color} Standard bright blue. */
-  static BRIGHT_BLUE = new Color({ name: 'bright-blue' });
+  static BRIGHT_BLUE = new Color({ name: 'brightBlue' });
 
   /** @type {Color} Standard bright magenta. */
-  static BRIGHT_MAGENTA = new Color({ name: 'bright-magenta' });
+  static BRIGHT_MAGENTA = new Color({ name: 'brightMagenta' });
 
   /** @type {Color} Standard bright cyan. */
-  static BRIGHT_CYAN = new Color({ name: 'bright-cyan' });
+  static BRIGHT_CYAN = new Color({ name: 'brightCyan' });
 
   /** @type {Color} Standard bright white. */
-  static BRIGHT_WHITE = new Color({ name: 'bright-white' });
+  static BRIGHT_WHITE = new Color({ name: 'brightWhite' });
 
   /**
    * Makes a color from a value in the language, as a palette record gives

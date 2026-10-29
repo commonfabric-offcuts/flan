@@ -7,9 +7,9 @@ describe('SpanKind', () => {
 
     expect(names).toStrictEqual([
       'punctuation', 'key', 'string', 'integer', 'float', 'literal', 'name',
-      'payload', 'symbol', 'whitespace', 'prefix'
+      'payload', 'symbol', 'whitespace', 'indent', 'rightMargin', 'prefix'
     ]);
-    expect(new Set(SpanKind.ALL).size).toBe(11);
+    expect(new Set(SpanKind.ALL).size).toBe(13);
     expect(SpanKind.ALL.every((k) => Object.isFrozen(k))).toBe(true);
     expect(Object.isFrozen(SpanKind.ALL)).toBe(true);
   });

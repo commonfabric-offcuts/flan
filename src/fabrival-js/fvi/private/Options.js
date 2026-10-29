@@ -1,6 +1,7 @@
 import { BaseFabricValue, FabrivalArgumentError, Palette } from '@this/fabrival';
 
 import { ColorChoice } from '#p/ColorChoice';
+import { ColorMode } from '#p/ColorMode';
 
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read
@@ -29,11 +30,22 @@ export class Options {
   /** @type {string} The default hash algorithm name. */
   #defaultHash;
 
-  /** @type {ColorChoice} The `--color` choice. */
+  /** @type {ColorChoice} The `--tty-color` choice. */
   #color;
 
-  /** @type {?Palette} The `--color-palette` overrides, or `null`. */
+  /** @type {?Palette} The `--tty-color-palette` overrides, or `null`. */
   #colorPalette;
+
+  /**
+   * @type {string} The `--tty-color-mode` value: `light`, `dark`, or `auto`.
+   */
+  #colorMode;
+
+  /**
+   * @type {?number} The `--tty-width` value, a positive integer, or `null` for
+   * the terminal's width (else the renderer's default).
+   */
+  #width;
 
   /**
    * Constructs an instance.
@@ -41,15 +53,18 @@ export class Options {
    * @param {object} parts The parts, as named by the getters: `readFormat`,
    *   `writeFormat`, `read`, `readFrom`, `values` (or `null`), `expression`,
    *   and optionally `defaultHash` (the language's default when absent),
-   *   `color` (`auto` at the detected depth when absent), and `colorPalette`
-   *   (`null`, no overrides, when absent).
+   *   `color` (`auto` at the detected depth when absent), `colorPalette`
+   *   (`null`, no overrides, when absent), `colorMode` (`auto` when
+   *   absent), and `width` (`null`, the terminal's, when absent).
    */
   constructor(parts) {
     const {
       readFormat, writeFormat, read, readFrom, values, expression,
       defaultHash  = BaseFabricValue.DEFAULT_HASH_ALGORITHM,
       color        = ColorChoice.DEFAULT,
-      colorPalette = null
+      colorPalette = null,
+      colorMode    = ColorMode.AUTO,
+      width        = null
     } = parts;
 
     for (const [name, value] of [
@@ -71,6 +86,12 @@ export class Options {
       throw FabrivalArgumentError.mustBe('color', 'ColorChoice');
     } else if ((colorPalette !== null) && !(colorPalette instanceof Palette)) {
       throw FabrivalArgumentError.mustBeOneOf('colorPalette', ['Palette', 'null']);
+    } else if ((width !== null) && (!Number.isInteger(width) || (width < 1))) {
+      throw FabrivalArgumentError.mustBeOneOf(
+        'width', ['positive integer', 'null']);
+    } else if (!ColorMode.OPTION_VALUES.includes(colorMode)) {
+      throw FabrivalArgumentError.mustBeOneOf(
+        'colorMode', ColorMode.OPTION_VALUES);
     }
 
     this.#readFormat   = readFormat;
@@ -82,17 +103,35 @@ export class Options {
     this.#defaultHash  = defaultHash;
     this.#color        = color;
     this.#colorPalette = colorPalette;
+    this.#colorMode    = colorMode;
+    this.#width        = width;
     Object.freeze(this);
   }
 
-  /** @returns {ColorChoice} The `--color` choice. */
+  /** @returns {ColorChoice} The `--tty-color` choice. */
   get color() {
     return this.#color;
   }
 
-  /** @returns {?Palette} The `--color-palette` overrides, or `null`. */
+  /**
+   * @returns {string} The `--tty-color-mode` value: `light`, `dark`, or
+   * `auto`.
+   */
+  get colorMode() {
+    return this.#colorMode;
+  }
+
+  /** @returns {?Palette} The `--tty-color-palette` overrides, or `null`. */
   get colorPalette() {
     return this.#colorPalette;
+  }
+
+  /**
+   * @returns {?number} The `--tty-width` value, a positive integer, or `null`
+   * for the terminal's width (else the renderer's default).
+   */
+  get width() {
+    return this.#width;
   }
 
   /** @returns {string} The default hash algorithm name. */

@@ -1,19 +1,20 @@
-import { Palette, ValueParser } from '@this/fabrival';
+import { FabrivalArgumentError, Palette, ValueParser } from '@this/fabrival';
 
 /**
- * The palette `fvi` colors output with unless `--color-palette` overrides
- * it, defined as a record in the language's own syntax and read through the
- * same path as the option, so that the manual's `fvi.md` can state it
- * verbatim. Conservative: it reads on a light or a dark background, and the
- * same at every depth.
+ * The palettes `fvi` colors output with unless `--tty-color-palette` overrides
+ * them: one for each color mode, `light` for a light terminal background and
+ * `dark` for a dark one. Each is defined as a record in the language's own
+ * syntax and read through the same path as the option, so that the manual's
+ * `fvi.md` can state it verbatim.
  */
 export class DefaultPalette {
   //
   // Static members
   //
 
-  /** @type {string} The palette record, as text. */
-  static TEXT = `{
+  /** @type {string} The `light` palette record, as text. */
+  static LIGHT_TEXT = `{
+  default: {},
   key:     { bold: true, color: "blue" },
   string:  { color: "green" },
   integer: { color: "magenta" },
@@ -25,9 +26,49 @@ export class DefaultPalette {
   prefix:  { dim: true }
 }`;
 
-  /** @type {Palette} The palette. */
-  static PALETTE =
-    Palette.fromValue(ValueParser.parseOne(DefaultPalette.TEXT));
+  /** @type {string} The `dark` palette record, as text. */
+  static DARK_TEXT = `{
+  default: {},
+  key:     { bold: true, color: "brightBlue" },
+  string:  { color: "green" },
+  integer: { color: "brightMagenta" },
+  float:   { color: "brightMagenta" },
+  literal: { color: "cyan" },
+  name:    { color: "brightBlue" },
+  payload: { dim: true },
+  symbol:  { bold: true, color: "cyan" },
+  prefix:  { dim: true }
+}`;
+
+  /** @type {Palette} The `light` palette. */
+  static LIGHT =
+    Palette.fromValue(ValueParser.parseOne(DefaultPalette.LIGHT_TEXT));
+
+  /** @type {Palette} The `dark` palette. */
+  static DARK =
+    Palette.fromValue(ValueParser.parseOne(DefaultPalette.DARK_TEXT));
+
+  /**
+   * Gets the palette for a color mode.
+   *
+   * @param {string} mode The mode, `light` or `dark`.
+   * @returns {Palette} The palette.
+   */
+  static forMode(mode) {
+    switch (mode) {
+      case 'light': {
+        return DefaultPalette.LIGHT;
+      }
+
+      case 'dark': {
+        return DefaultPalette.DARK;
+      }
+
+      default: {
+        throw FabrivalArgumentError.mustBeOneOf('mode', ['light', 'dark']);
+      }
+    }
+  }
 
   static {
     Object.freeze(this);

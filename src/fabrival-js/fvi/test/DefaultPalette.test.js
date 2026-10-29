@@ -1,31 +1,53 @@
-import { Palette, SpanKind, ValueParser } from '@this/fabrival';
+import { FabrivalArgumentError, Palette, SpanKind, ValueParser }
+  from '@this/fabrival';
 import { DefaultPalette } from '@this/fvi';
 
+const MODES = ['light', 'dark'];
+
+const textOf = (mode) =>
+  (mode === 'light') ? DefaultPalette.LIGHT_TEXT : DefaultPalette.DARK_TEXT;
+
 describe('DefaultPalette', () => {
-  test('is a record text that parses as a palette', () => {
-    const value = ValueParser.parseOne(DefaultPalette.TEXT);
+  test.each(MODES)('the %s palette is a record text that parses as a palette',
+    (mode) => {
+      const value   = ValueParser.parseOne(textOf(mode));
+      const palette = DefaultPalette.forMode(mode);
 
-    expect(value.typeName).toBe('record');
-    expect(Palette.fromValue(value).entries)
-      .toStrictEqual(DefaultPalette.PALETTE.entries);
+      expect(value.typeName).toBe('record');
+      expect(Palette.fromValue(value).entries).toStrictEqual(palette.entries);
+      expect(palette.entries[0]).toStrictEqual(['default', null]);
+      expect(palette).toBe((mode === 'light')
+        ? DefaultPalette.LIGHT
+        : DefaultPalette.DARK);
+    });
+
+  test.each(MODES)('the %s palette styles every kind but the ones left to `default`',
+    (mode) => {
+      const palette  = DefaultPalette.forMode(mode);
+      const given    = new Set(palette.entries.map(([name]) => name));
+      const toDefault = [
+        SpanKind.PUNCTUATION, SpanKind.WHITESPACE, SpanKind.INDENT,
+        SpanKind.RIGHT_MARGIN
+      ];
+
+      for (const kind of SpanKind.ALL) {
+        const expectStyled = !toDefault.includes(kind);
+
+        expect(given.has(kind.name)).toBe(expectStyled);
+        expect(palette.styleFor(kind) !== null).toBe(expectStyled);
+      }
+    });
+
+  test('the two palettes style the same kinds', () => {
+    const kindsOf = (palette) => palette.entries.map(([name]) => name).sort();
+
+    expect(kindsOf(DefaultPalette.DARK))
+      .toStrictEqual(kindsOf(DefaultPalette.LIGHT));
   });
 
-  test('styles every kind except whitespace and punctuation', () => {
-    const given = new Set(DefaultPalette.PALETTE.entries.map(([k]) => k));
-
-    for (const kind of SpanKind.ALL) {
-      const expectStyled = (kind !== SpanKind.WHITESPACE)
-        && (kind !== SpanKind.PUNCTUATION);
-
-      expect(given.has(kind)).toBe(expectStyled);
-      expect(DefaultPalette.PALETTE.styleFor(kind) !== null)
-        .toBe(expectStyled);
-    }
-  });
-
-  test('is the scheme the manual states', () => {
+  test('the light palette is the scheme the manual states', () => {
     const style = (name) =>
-      DefaultPalette.PALETTE.styleFor(SpanKind.forName(name));
+      DefaultPalette.LIGHT.styleFor(SpanKind.forName(name));
 
     expect(style('key')?.bold).toBe(true);
     expect(style('key')?.color?.name).toBe('blue');
@@ -38,5 +60,27 @@ describe('DefaultPalette', () => {
     expect(style('symbol')?.bold).toBe(true);
     expect(style('symbol')?.color?.name).toBe('cyan');
     expect(style('prefix')?.dim).toBe(true);
+  });
+
+  test('the dark palette is the scheme the manual states', () => {
+    const style = (name) =>
+      DefaultPalette.DARK.styleFor(SpanKind.forName(name));
+
+    expect(style('key')?.bold).toBe(true);
+    expect(style('key')?.color?.name).toBe('brightBlue');
+    expect(style('string')?.color?.name).toBe('green');
+    expect(style('integer')?.color?.name).toBe('brightMagenta');
+    expect(style('float')?.color?.name).toBe('brightMagenta');
+    expect(style('literal')?.color?.name).toBe('cyan');
+    expect(style('name')?.color?.name).toBe('brightBlue');
+    expect(style('payload')?.dim).toBe(true);
+    expect(style('symbol')?.bold).toBe(true);
+    expect(style('symbol')?.color?.name).toBe('cyan');
+    expect(style('prefix')?.dim).toBe(true);
+  });
+
+  test('rejects an unknown mode', () => {
+    expect(() => DefaultPalette.forMode('auto')).toThrow(FabrivalArgumentError);
+    expect(() => DefaultPalette.forMode('')).toThrow(FabrivalArgumentError);
   });
 });

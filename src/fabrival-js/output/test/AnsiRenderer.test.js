@@ -4,10 +4,10 @@ import { AnsiRenderer, Color, Palette, Span, SpanKind, Style } from '@this/outpu
 const ESC = '\x1b';
 
 const palette = new Palette([
-  [SpanKind.KEY,    new Style({ bold: true })],
-  [SpanKind.STRING, new Style({ color: Color.GREEN })],
-  [SpanKind.SYMBOL, new Style({ bold: true, dim: true, color: Color.CYAN })],
-  [SpanKind.PAYLOAD, new Style({ dim: true, color: new Color({ rgb: 'a6e22e' }) })]
+  ['key',     new Style({ bold: true })],
+  ['string',  new Style({ color: Color.GREEN })],
+  ['symbol',  new Style({ bold: true, dim: true, color: Color.CYAN })],
+  ['payload', new Style({ dim: true, color: new Color({ rgb: 'a6e22e' }) })]
 ]);
 
 const spans = [
@@ -74,5 +74,92 @@ describe('AnsiRenderer', () => {
   test('renders nothing special for an empty palette', () => {
     expect(new AnsiRenderer('rgb', new Palette([])).render(spans))
       .toBe('{a: "x""y"}');
+  });
+
+  test('writes a background after the foreground, at each depth', () => {
+    const pal = new Palette([
+      ['key',    new Style({ color: Color.RED, background: Color.WHITE })],
+      ['string', new Style({ background: Color.BRIGHT_BLUE })],
+      ['symbol', new Style({ bold: true, background: Color.GREEN })]
+    ]);
+    const key    = [new Span(SpanKind.KEY, 'k')];
+    const string = [new Span(SpanKind.STRING, '"s"')];
+    const symbol = [new Span(SpanKind.SYMBOL, '@s')];
+    const at     = (depth, what) => new AnsiRenderer(depth, pal).render(what);
+
+    expect(at('16', key)).toBe(`${ESC}[31;47mk${ESC}[0m`);
+    expect(at('256', key)).toBe(`${ESC}[38;5;1;48;5;7mk${ESC}[0m`);
+    expect(at('rgb', key))
+      .toBe(`${ESC}[38;2;205;0;0;48;2;229;229;229mk${ESC}[0m`);
+    expect(at('16', string)).toBe(`${ESC}[104m"s"${ESC}[0m`);
+    expect(at('256', string)).toBe(`${ESC}[48;5;12m"s"${ESC}[0m`);
+    expect(at('rgb', string)).toBe(`${ESC}[48;2;92;92;255m"s"${ESC}[0m`);
+    expect(at('16', symbol)).toBe(`${ESC}[1;42m@s${ESC}[0m`);
+  });
+
+  test('styles whitespace and indentation, but never a newline', () => {
+    const pal = new Palette([
+      ['default',     new Style({ background: Color.WHITE })],
+      ['whitespace',  new Style({ background: Color.CYAN })],
+      ['rightMargin', null]
+    ]);
+    const lines = [
+      new Span(SpanKind.PUNCTUATION, '['),
+      new Span(SpanKind.WHITESPACE, '\n'),
+      new Span(SpanKind.INDENT, '  '),
+      new Span(SpanKind.INTEGER, '1'),
+      new Span(SpanKind.WHITESPACE, ' '),
+      new Span(SpanKind.WHITESPACE, '\n'),
+      new Span(SpanKind.PUNCTUATION, ']')
+    ];
+
+    expect(new AnsiRenderer('16', pal).render(lines)).toBe(
+      `${ESC}[47m[${ESC}[0m\n${ESC}[47m  ${ESC}[0m${ESC}[47m1${ESC}[0m`
+      + `${ESC}[46m ${ESC}[0m\n${ESC}[47m]${ESC}[0m`);
+  });
+
+  test('pads each line through the width when the right margin has a background', () => {
+    const margin = new Palette([
+      ['rightMargin', new Style({ background: Color.WHITE })]
+    ]);
+    const lines = [
+      new Span(SpanKind.PUNCTUATION, '['),
+      new Span(SpanKind.WHITESPACE, '\n'),
+      new Span(SpanKind.INDENT, '  '),
+      new Span(SpanKind.STRING, '"\u{1f600}"'),
+      new Span(SpanKind.WHITESPACE, '\n'),
+      new Span(SpanKind.PUNCTUATION, ']')
+    ];
+    const pad = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
+
+    expect(new AnsiRenderer('16', margin, { width: 6 }).render(lines))
+      .toBe(`[${pad(5)}\n  "\u{1f600}"${pad(1)}\n]${pad(5)}`);
+    expect(new AnsiRenderer('16', margin, { width: 1 }).render(lines))
+      .toBe('[\n  "\u{1f600}"\n]');
+    expect(new AnsiRenderer('16', margin).width).toBe(80);
+    expect(new AnsiRenderer('16', margin).render([]).length).toBe(0);
+    expect(new AnsiRenderer('16', margin, { width: 3 })
+      .render([new Span(SpanKind.INTEGER, '1')]))
+      .toBe(`1${pad(2)}`);
+  });
+
+  test('pads nothing when the right margin has no background', () => {
+    const bold = new Palette([['rightMargin', new Style({ bold: true })]]);
+    const one  = [new Span(SpanKind.INTEGER, '1')];
+
+    expect(new AnsiRenderer('16', bold, { width: 10 }).render(one)).toBe('1');
+    expect(new AnsiRenderer('16', palette, { width: 10 }).render(one))
+      .toBe('1');
+  });
+
+  test('checks its width option', () => {
+    expect(() => new AnsiRenderer('16', palette, { width: 0 }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new AnsiRenderer('16', palette, { width: '80' }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new AnsiRenderer('16', palette, { florp: 1 }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new AnsiRenderer('16', palette, null))
+      .toThrow(FabrivalArgumentError);
   });
 });

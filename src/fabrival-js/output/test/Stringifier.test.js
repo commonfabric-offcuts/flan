@@ -116,18 +116,20 @@ describe('spans()', () => {
   test('gives each piece its kind, indented', () => {
     expect(kindsOf('{ a: [void, void], b: (# h: AQ #) }', 'simple-indented'))
       .toStrictEqual([
-        'punctuation:{', 'whitespace:\n  ', 'key:a', 'punctuation::',
-        'whitespace: ', 'punctuation:[', 'whitespace:\n    ', 'literal:void',
-        'whitespace: ', 'punctuation:*', 'whitespace: ', 'integer:2',
-        'whitespace:\n  ', 'punctuation:]', 'punctuation:,',
-        'whitespace:\n  ', 'key:b', 'punctuation::', 'whitespace: ',
+        'punctuation:{', 'whitespace:\n', 'indent:  ', 'key:a',
+        'punctuation::', 'whitespace: ', 'punctuation:[', 'whitespace:\n',
+        'indent:    ', 'literal:void', 'whitespace: ', 'punctuation:*',
+        'whitespace: ', 'integer:2', 'whitespace:\n', 'indent:  ',
+        'punctuation:]', 'punctuation:,', 'whitespace:\n', 'indent:  ',
+        'key:b', 'punctuation::', 'whitespace: ',
         'punctuation:(#', 'whitespace: ', 'name:h', 'punctuation::',
         'whitespace: ', 'payload:AQ', 'whitespace: ', 'punctuation:#)',
         'whitespace:\n', 'punctuation:}'
       ]);
     expect(kindsOf('(: 0x 0102030405 :)', 'simple-indented')).toStrictEqual([
-      'punctuation:(:', 'whitespace: ', 'punctuation:0x', 'whitespace:\n  ',
-      'payload:01020304', 'whitespace: ', 'payload:05', 'whitespace:\n',
+      'punctuation:(:', 'whitespace: ', 'punctuation:0x', 'whitespace:\n',
+      'indent:  ', 'payload:01020304', 'whitespace: ', 'payload:05',
+      'whitespace:\n',
       'punctuation::)'
     ]);
     expect(kindsOf('(= epochDay: 7 =)', 'simple-indented')).toStrictEqual([
@@ -135,8 +137,9 @@ describe('spans()', () => {
       'whitespace: ', 'integer:7', 'whitespace: ', 'punctuation:=)'
     ]);
     expect(kindsOf('(: T: 1 :)', 'simple-indented')).toStrictEqual([
-      'punctuation:(:', 'whitespace:\n  ', 'name:T', 'punctuation::',
-      'whitespace: ', 'integer:1', 'whitespace:\n', 'punctuation::)'
+      'punctuation:(:', 'whitespace:\n', 'indent:  ', 'name:T',
+      'punctuation::', 'whitespace: ', 'integer:1', 'whitespace:\n',
+      'punctuation::)'
     ]);
   });
 
