@@ -2,10 +2,7 @@ value.txt:
 fvj1:{"/EpochDay@1":"TiA"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:Beg4AXwIfuwrJRiHEKtmDrO5FElrCcx0Lnm6Zzd_tyA#)
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
 (#fid1:Beg4AXwIfuwrJRiHEKtmDrO5FElrCcx0Lnm6Zzd_tyA#)
 --

@@ -2,10 +2,7 @@ value.txt:
 (= epochDay: -0x10 =)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.value' < value.txt
 "epochDay"
---
-
-$ fvi --write-format=compact value.value < value.txt
 -16
 --

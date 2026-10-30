@@ -2,14 +2,8 @@ value.txt:
 (= epochNsec: 5 =)
 --
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.value.hashUsing("fid1"); value.hashUsing("fid1").tag' < value.txt
 (#fid1:eOvLBYbjPo36bmpcVKCH8-AkbLybn0thJYpYyqEUyak#)
---
-
-$ fvi --write-format=compact 'value.value.hashUsing("fid1")' < value.txt
 (#fid1:t2XatPReZkGxksq1Vq4mmnPEQxLyc3VBDHxEoxrZLYo#)
---
-
-$ fvi --write-format=compact 'value.hashUsing("fid1").tag' < value.txt
 "fid1"
 --

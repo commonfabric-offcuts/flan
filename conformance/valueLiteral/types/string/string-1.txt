@@ -2,35 +2,14 @@ value.txt:
 "florp"
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.length; value.size; value[0]; value[1]; value[2]; value[3]; value[4]' < value.txt
 "string"
---
-
-$ fvi --write-format=compact value.length < value.txt
 5
---
-
-$ fvi --write-format=compact value.size < value.txt
 5
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 "f"
---
-
-$ fvi --write-format=compact 'value[1]' < value.txt
 "l"
---
-
-$ fvi --write-format=compact 'value[2]' < value.txt
 "o"
---
-
-$ fvi --write-format=compact 'value[3]' < value.txt
 "r"
---
-
-$ fvi --write-format=compact 'value[4]' < value.txt
 "p"
 --
 
@@ -55,10 +34,7 @@ fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `string
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:lWCR8xdQT6piW9ye_02-uUejEwSdBC3ZRkXdftDwsHE#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:lWCR8xdQT6piW9ye_02-uUejEwSdBC3ZRkXdftDwsHE#)
 --

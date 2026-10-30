@@ -2,10 +2,7 @@ value.txt:
 fvj1:{"/Bytes@1":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn8"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:h7hHNWmBP0P3coDJvlMfgTVAhXc7g0g6yMcmNKbLZv8#)
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
 (#fid1:h7hHNWmBP0P3coDJvlMfgTVAhXc7g0g6yMcmNKbLZv8#)
 --

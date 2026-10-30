@@ -2,10 +2,7 @@ value.txt:
 fvj1:[{"/hole":3}]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:AIlNt3pDT13EtBmMV-F7GD9cgUKKjpoTd5V9vO1se14#)
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
 (#fid1:AIlNt3pDT13EtBmMV-F7GD9cgUKKjpoTd5V9vO1se14#)
 --

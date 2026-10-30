@@ -2,15 +2,9 @@ value.txt:
 (= durationNsec: 1_000 =)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.value; value.value.type' < value.txt
 "durationNsec"
---
-
-$ fvi --write-format=compact value.value < value.txt
 1000
---
-
-$ fvi --write-format=compact value.value.type < value.txt
 "integer"
 --
 
@@ -70,10 +64,7 @@ fvi: stdin: In step `["value"]`: Cannot index a value of type `durationNsec`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA#)
 --

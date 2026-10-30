@@ -2,39 +2,15 @@ value.txt:
 (= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 0102 :), privateKey: (: 0x 03 :) } =)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.algorithm; value.algorithm.type; value.publicKey; value.publicKey.type; value.publicKey.length; value.publicKey[1]; value.privateKey; value.privateKey.size' < value.txt
 "keyPair"
---
-
-$ fvi --write-format=compact value.algorithm < value.txt
 "Ed25519"
---
-
-$ fvi --write-format=compact value.algorithm.type < value.txt
 "string"
---
-
-$ fvi --write-format=compact value.publicKey < value.txt
 (:0x0102:)
---
-
-$ fvi --write-format=compact value.publicKey.type < value.txt
 "bytes"
---
-
-$ fvi --write-format=compact value.publicKey.length < value.txt
 2
---
-
-$ fvi --write-format=compact 'value.publicKey[1]' < value.txt
 2
---
-
-$ fvi --write-format=compact value.privateKey < value.txt
 (:0x03:)
---
-
-$ fvi --write-format=compact value.privateKey.size < value.txt
 1
 --
 
@@ -94,10 +70,7 @@ fvi: stdin: In step `["algorithm"]`: Cannot index a value of type `keyPair`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:xiRZ4S0Kv0b27q07_mAsJ5FSUFgyt97OycHrd00eXGk#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:xiRZ4S0Kv0b27q07_mAsJ5FSUFgyt97OycHrd00eXGk#)
 --

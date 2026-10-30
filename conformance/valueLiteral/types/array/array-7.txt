@@ -2,23 +2,11 @@ value.txt:
 [10, 20]
 --
 
-$ fvi --write-format=compact 'value [1]' < value.txt
+$ fvi --write-format=compact 'value [1]; value[ 1 ]; value [ 0 ]; value .length; value . size' < value.txt
 20
---
-
-$ fvi --write-format=compact 'value[ 1 ]' < value.txt
 20
---
-
-$ fvi --write-format=compact 'value [ 0 ]' < value.txt
 10
---
-
-$ fvi --write-format=compact 'value .length' < value.txt
 2
---
-
-$ fvi --write-format=compact 'value . size' < value.txt
 2
 --
 

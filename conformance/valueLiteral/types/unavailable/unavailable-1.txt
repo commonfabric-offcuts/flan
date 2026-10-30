@@ -2,15 +2,9 @@ value.txt:
 (= unavailable: { reason: "pending" } =)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.reason; value.reason.type' < value.txt
 "unavailable"
---
-
-$ fvi --write-format=compact value.reason < value.txt
 "pending"
---
-
-$ fvi --write-format=compact value.reason.type < value.txt
 "string"
 --
 
@@ -77,10 +71,7 @@ fvi: stdin: In step `["reason"]`: Cannot index a value of type `unavailable`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:nHtOsWAq5cJs1GkAmPjTlSirty8KVO4IojrKWpwL3ck#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:nHtOsWAq5cJs1GkAmPjTlSirty8KVO4IojrKWpwL3ck#)
 --

@@ -2,27 +2,12 @@ value.txt:
 (= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.source; value.source.type; value.flags; value.flavor; value.source.length' < value.txt
 "regExp"
---
-
-$ fvi --write-format=compact value.source < value.txt
 "a+b"
---
-
-$ fvi --write-format=compact value.source.type < value.txt
 "string"
---
-
-$ fvi --write-format=compact value.flags < value.txt
 "i"
---
-
-$ fvi --write-format=compact value.flavor < value.txt
 "es2025"
---
-
-$ fvi --write-format=compact value.source.length < value.txt
 3
 --
 
@@ -75,10 +60,7 @@ fvi: stdin: In step `["source"]`: Cannot index a value of type `regExp`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw#)
 --

@@ -2,15 +2,9 @@ value.txt:
 (= epochDay: 1_000 =)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.value; value.value.type' < value.txt
 "epochDay"
---
-
-$ fvi --write-format=compact value.value < value.txt
 1000
---
-
-$ fvi --write-format=compact value.value.type < value.txt
 "integer"
 --
 
@@ -70,10 +64,7 @@ fvi: stdin: In step `["value"]`: Cannot index a value of type `epochDay`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#)
 --

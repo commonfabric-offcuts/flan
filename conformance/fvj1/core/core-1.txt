@@ -2,26 +2,11 @@ value.txt:
 fvj1:{"/Donut@2":{"coated":true,"filled":false,"n":{"/BigInt@1":"AQ"}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag; value.payload["n"]; value.payload["n"].type; value.payload["coated"]; value.payload.size' < value.txt
 "instance"
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.tag < value.txt
 "Donut@2"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value.payload["n"]' < value.txt
 1
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value.payload["n"].type' < value.txt
 "integer"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value.payload["coated"]' < value.txt
 true
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.payload.size < value.txt
 3
 --

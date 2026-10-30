@@ -2,15 +2,9 @@ value.txt:
 [void * 1, 5, void, void, void * 2]
 --
 
-$ fvi --write-format=compact value.length < value.txt
+$ fvi --write-format=compact 'value.length; value.size; value[1]' < value.txt
 6
---
-
-$ fvi --write-format=compact value.size < value.txt
 1
---
-
-$ fvi --write-format=compact 'value[1]' < value.txt
 5
 --
 

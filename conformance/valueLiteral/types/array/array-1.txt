@@ -2,19 +2,10 @@ value.txt:
 [1]
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.length; value.size; value[0]' < value.txt
 "array"
---
-
-$ fvi --write-format=compact value.length < value.txt
 1
---
-
-$ fvi --write-format=compact value.size < value.txt
 1
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 1
 --
 
@@ -53,10 +44,7 @@ fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `array`
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk#)
 --

@@ -2,10 +2,7 @@ value.txt:
 fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"vu8B","publicKey":"3q0"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:X6C_gnXBsXrherdHEAF7kjeb8pQGRufRnp3jrKxCap4#)
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
 (#fid1:X6C_gnXBsXrherdHEAF7kjeb8pQGRufRnp3jrKxCap4#)
 --

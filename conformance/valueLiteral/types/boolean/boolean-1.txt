@@ -20,10 +20,7 @@ fvi: stdin: In step `[0]`: Cannot index a value of type `boolean`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c#)
 --

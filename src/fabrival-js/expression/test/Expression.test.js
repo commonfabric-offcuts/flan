@@ -46,6 +46,46 @@ describe('parse()', () => {
   });
 });
 
+describe('parseList()', () => {
+  test('parses one or more `;`-separated expressions, trailing `;` allowed', () => {
+    expect(Expression.parseList('value').map((e) => e.stepCount))
+      .toStrictEqual([0]);
+    expect(Expression.parseList('value.type; value[1]').map((e) => e.stepCount))
+      .toStrictEqual([1, 1]);
+    expect(Expression.parseList('value.type;value[1][2];').map((e) => e.stepCount))
+      .toStrictEqual([1, 2]);
+    expect(Expression.parseList(' value ; value ; ').length).toBe(2);
+  });
+
+  test('does not split on a `;` inside a string literal', () => {
+    const list = Expression.parseList('value["a;b"]; value.type');
+
+    expect(list.length).toBe(2);
+    expect(list[0].evaluate(ValueParser.parseOne('{ "a;b": 5 }')).value)
+      .toBe(5n);
+  });
+
+  test('rejects an empty list or an empty element, with a location', () => {
+    expect(() => Expression.parseList(''))
+      .toThrow('1:1: Expected `value`.');
+    expect(() => Expression.parseList(';value'))
+      .toThrow('1:1: Unexpected token `;`; expected `value`.');
+    expect(() => Expression.parseList('value;;value'))
+      .toThrow('1:7: Unexpected token `;`; expected `value`.');
+    expect(() => Expression.parseList('value;;'))
+      .toThrow('1:7: Unexpected token `;`; expected `value`.');
+    expect(() => Expression.parseList('value.type; value['))
+      .toThrow('1:19: Expected a string or integer key.');
+    expect(() => Expression.parseList('value value'))
+      .toThrow('Unexpected token `value`; expected `[`, `.`, `;`, or end of expression.');
+  });
+
+  test('`parse()` still takes exactly one expression', () => {
+    expect(() => Expression.parse('value; value'))
+      .toThrow('Unexpected token `;`; expected `[`, `.`, or end of expression.');
+  });
+});
+
 describe('evaluate()', () => {
   test('applies steps left to right', () => {
     expect(evaluate('value[1]["x"][2]', '[null, { x: [0, 10, 20] }]').value).toBe(20n);

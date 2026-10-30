@@ -2,11 +2,8 @@ value.txt:
 fvj1:{"/quote":[1,{"/hole":1}]}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.length' < value.txt
 "array"
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.length < value.txt
 2
 --
 
@@ -14,11 +11,8 @@ $ fvi --read-format=fvj1 --write-format=fvj1 'value[0]' < value.txt
 fvj1:1
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value[1].type' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value[1].type; value[1].size' < value.txt
 "record"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value[1].size' < value.txt
 1
 --
 

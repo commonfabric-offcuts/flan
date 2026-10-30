@@ -2,19 +2,10 @@ value.txt:
 [void * 0x3, 1, void * 0B10, 2, void * 1_0, void * +2]
 --
 
-$ fvi --write-format=compact value.length < value.txt
+$ fvi --write-format=compact 'value.length; value.size; value[3]; value[6]' < value.txt
 19
---
-
-$ fvi --write-format=compact value.size < value.txt
 2
---
-
-$ fvi --write-format=compact 'value[3]' < value.txt
 1
---
-
-$ fvi --write-format=compact 'value[6]' < value.txt
 2
 --
 

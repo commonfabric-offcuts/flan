@@ -11,10 +11,10 @@
  * `hash-conformance.md` beside the fixture in `labs`. This tool writes, into
  * `<out-dir>` (whose name is the area), one case file per entry,
  * `<area>-<N>.txt`, numbered in fixture order among the entries written: the
- * entry's `text` as a `value.txt` section, and two commands which read it as
- * FVJ1 and expect the entry's hash in compact form, `(#fid1:<base64url>#)`,
- * one for `value.hashUsing("fid1")` and one for `value.hash` (`fid1` being
- * the language's default algorithm). The unit test
+ * entry's `text` as a `value.txt` section, and one command which reads it
+ * as FVJ1 and evaluates `value.hashUsing("fid1"); value.hash` (`fid1` being
+ * the language's default algorithm), expecting the entry's hash in compact
+ * form, `(#fid1:<base64url>#)`, twice. The unit test
  * `fabrival/test/hashFixture.test.js` checks the `stream` and `digest` of
  * every entry in-process; these cases check the same hashes through the
  * CLI.
@@ -114,11 +114,9 @@ function caseTextOf(fvi, entry) {
 
   writer.file('value.txt', `${entry.text}\n`);
   writer.command(
-    CaseWriter.fviCommand([...args, 'value.hashUsing("fid1")'], 'value.txt'),
-    { stdout: expected });
-  writer.command(
-    CaseWriter.fviCommand([...args, 'value.hash'], 'value.txt'),
-    { stdout: expected });
+    CaseWriter.fviCommand(
+      [...args, 'value.hashUsing("fid1"); value.hash'], 'value.txt'),
+    { stdout: `${expected}${expected}` });
 
   return writer.text;
 }

@@ -14,12 +14,19 @@ the baseline definition of each accessor name.
 ## Syntax
 
 ```
-expression ::= base step*
-step       ::= "[" key "]" | "." name | "." name "(" arguments? ")"
-key        ::= string | integer
-name       ::= identifier
-arguments  ::= value ("," value)*
+expressionList ::= expression (";" expression)* ";"?
+expression     ::= base step*
+step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
+key            ::= string | integer
+name           ::= identifier
+arguments      ::= value ("," value)*
 ```
+
+* An `expressionList` is one or more expressions separated by `;`, with a
+  single `;` allowed at the end; it is what a context that evaluates several
+  expressions against one value (such as `fvi`'s command line) accepts, each
+  expression being evaluated in order. An empty list, and an empty element
+  (`;;`, or a leading `;`), are syntax errors.
 
 * The `base` is however the surrounding context names the value being operated
   on. In `fvi`, it is the literal `value`, denoting the value that was read.

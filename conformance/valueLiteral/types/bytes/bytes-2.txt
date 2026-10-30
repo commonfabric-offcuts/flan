@@ -2,30 +2,12 @@ value.txt:
 (:0x AB cD 12 ef:)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.length; value.size; value[0]; value[1]; value[2]; value[3]' < value.txt
 "bytes"
---
-
-$ fvi --write-format=compact value.length < value.txt
 4
---
-
-$ fvi --write-format=compact value.size < value.txt
 4
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 171
---
-
-$ fvi --write-format=compact 'value[1]' < value.txt
 205
---
-
-$ fvi --write-format=compact 'value[2]' < value.txt
 18
---
-
-$ fvi --write-format=compact 'value[3]' < value.txt
 239
 --

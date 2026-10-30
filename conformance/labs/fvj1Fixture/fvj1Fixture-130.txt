@@ -2,19 +2,10 @@ value.txt:
 fvj1:{"/Link@1":{"id":"of:fid1:aaa"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag; value.payload.type; value.payload.size' < value.txt
 "instance"
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.tag < value.txt
 "Link@1"
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.payload.type < value.txt
 "record"
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.payload.size < value.txt
 1
 --
 

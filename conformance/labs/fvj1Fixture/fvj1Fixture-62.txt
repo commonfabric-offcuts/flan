@@ -2,11 +2,8 @@ value.txt:
 fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size' < value.txt
 "record"
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
 3
 --
 
@@ -14,19 +11,10 @@ $ fvi --read-format=fvj1 --write-format=fvj1 'value["bytes"]' < value.txt
 fvj1:{"/Bytes@1":"_w"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value["link"].type' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value["link"].type; value["link"].tag; value["link"].payload.type; value["link"].payload.size' < value.txt
 "instance"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["link"].tag' < value.txt
 "Link@1"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["link"].payload.type' < value.txt
 "record"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["link"].payload.size' < value.txt
 3
 --
 
@@ -34,31 +22,19 @@ $ fvi --read-format=fvj1 --write-format=fvj1 'value["link"].payload["id"]' < val
 fvj1:"of:x"
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value["link"].payload["path"].type' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value["link"].payload["path"].type; value["link"].payload["path"].length' < value.txt
 "array"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["link"].payload["path"].length' < value.txt
 2
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["link"].payload["path"][0]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["link"].payload["path"][0]; value["link"].payload["path"][1]; value["link"].payload["space"]' < value.txt
 fvj1:"a"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["link"].payload["path"][1]' < value.txt
 fvj1:"1"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["link"].payload["space"]' < value.txt
 fvj1:"did:x"
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value["list"].type' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"].type; value["list"].length' < value.txt
 "array"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["list"].length' < value.txt
 2
 --
 
@@ -66,11 +42,8 @@ $ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][0]' < value.txt
 fvj1:1
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1].type' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1].type; value["list"][1].length' < value.txt
 "array"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1].length' < value.txt
 2
 --
 
@@ -78,31 +51,16 @@ $ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][1][0]' < value.txt
 fvj1:2
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1][1].type' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1][1].type; value["list"][1][1].size; value["list"][1][1]["deep"].type; value["list"][1][1]["deep"].length' < value.txt
 "record"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1][1].size' < value.txt
 1
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1][1]["deep"].type' < value.txt
 "array"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["list"][1][1]["deep"].length' < value.txt
 3
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][1][1]["deep"][0]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][1][1]["deep"][0]; value["list"][1][1]["deep"][1]; value["list"][1][1]["deep"][2]' < value.txt
 fvj1:{"/Undefined@1":null}
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][1][1]["deep"][1]' < value.txt
 fvj1:{"/BigInt@1":"Aw"}
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["list"][1][1]["deep"][2]' < value.txt
 fvj1:{"/Symbol@1":"s"}
 --
 

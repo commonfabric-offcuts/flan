@@ -3,14 +3,8 @@ value.txt:
 def"
 --
 
-$ fvi --write-format=compact value.length < value.txt
+$ fvi --write-format=compact 'value.length; value[2]; value[3]' < value.txt
 6
---
-
-$ fvi --write-format=compact 'value[2]' < value.txt
 "c"
---
-
-$ fvi --write-format=compact 'value[3]' < value.txt
 "d"
 --

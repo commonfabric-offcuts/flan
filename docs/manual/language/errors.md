@@ -141,7 +141,8 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` `value` `` -- at the start of an expression which does not begin with
     the word `value`.
   * `` `[`, `.`, or end of expression `` -- after a step in an expression,
-    when what follows begins none of those.
+    when what follows begins none of those; in an expression list, `` `[`,
+    `.`, `;`, or end of expression ``.
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
   * `an identifier` -- where an identifier is required: after `.` in an

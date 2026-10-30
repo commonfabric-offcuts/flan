@@ -2,10 +2,7 @@ value.txt:
 fvj1:{"/Link@1":{"id":"of:fid1:ccc","path":["a","1"],"space":"did:x"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:TYGqDbLo3kRqzJU3l5qVYIBBGOO8L2ZuHzQ91_Ki7x8#)
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
 (#fid1:TYGqDbLo3kRqzJU3l5qVYIBBGOO8L2ZuHzQ91_Ki7x8#)
 --

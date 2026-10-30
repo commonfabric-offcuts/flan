@@ -2,23 +2,14 @@ value.txt:
 fvj1:{"/Problematic@1":{"error":"bang","state":"other-data","tag":"Example@1"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < value.txt
 "instance"
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.tag < value.txt
 "Problematic@1"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["tag"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["tag"]; value.payload["state"]; value.payload["error"]' < value.txt
 fvj1:"Example@1"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["state"]' < value.txt
 fvj1:"other-data"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["error"]' < value.txt
 fvj1:"bang"
 --
 

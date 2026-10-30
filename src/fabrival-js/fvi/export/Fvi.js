@@ -60,12 +60,13 @@ export class Fvi {
   /** @type {string} Usage summary, for `--help`. */
   static USAGE = `fvi: Fabric Value Inspector
 
-Usage: fvi [<option> ...] [--] [<expression>]
+Usage: fvi [<option> ...] [--] [<expressions>]
        fvi --help
        fvi --version
 
-Reads FabricValue text, optionally evaluates an accessor expression against
-each value (default: \`value\`, the value itself), and writes each result.
+Reads FabricValue text, optionally evaluates accessor expressions (one, or a
+\`;\`-separated list) against each value (default: \`value\`, the value
+itself), and writes each result.
 
 Options:
   --read-format=value-literal   Read values written in the value syntax. The
@@ -184,10 +185,10 @@ evaluated; 2 for a usage error.`;
       : new AnsiRenderer(depth, Fvi.#paletteFor(options, io), {
         width: options.width ?? Fvi.#widthOf(io)
       });
-    let   expression;
+    let   expressions;
 
     try {
-      expression = Expression.parse(options.expression);
+      expressions = Expression.parseList(options.expression);
     } catch (e) {
       if (e instanceof FabrivalError) {
         Fvi.#usageError(io, `Invalid expression: ${e.message}`);
@@ -220,16 +221,18 @@ evaluated; 2 for a usage error.`;
         }
 
         for (const value of values) {
-          const result = expression.evaluate(value, {
-            defaultHashAlgorithm: options.defaultHash
-          });
-          const spans = (options.writeFormat === 'fvj1')
-            ? Fvj1Stringifier.spans(result)
-            : Stringifier.spans(result, options.writeFormat);
-          const output = (renderer === null)
-            ? Span.textOf(spans)
-            : renderer.render(spans);
-          io.write(1, `${output}\n`);
+          for (const expression of expressions) {
+            const result = expression.evaluate(value, {
+              defaultHashAlgorithm: options.defaultHash
+            });
+            const spans = (options.writeFormat === 'fvj1')
+              ? Fvj1Stringifier.spans(result)
+              : Stringifier.spans(result, options.writeFormat);
+            const output = (renderer === null)
+              ? Span.textOf(spans)
+              : renderer.render(spans);
+            io.write(1, `${output}\n`);
+          }
         }
       } catch (e) {
         if (e instanceof FabrivalError) {

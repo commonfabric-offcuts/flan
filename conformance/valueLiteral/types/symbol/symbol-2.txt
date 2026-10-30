@@ -2,38 +2,14 @@ value.txt:
 [@abc, @"abc", @"with space", @"a@b", @""]
 --
 
-$ fvi --write-format=compact value.size < value.txt
+$ fvi --write-format=compact 'value.size; value[0]; value[1]; value[1].string; value[1].type; value[2].string; value[3].string; value[4].string; value[4]' < value.txt
 5
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 @abc
---
-
-$ fvi --write-format=compact 'value[1]' < value.txt
 @abc
---
-
-$ fvi --write-format=compact 'value[1].string' < value.txt
 "abc"
---
-
-$ fvi --write-format=compact 'value[1].type' < value.txt
 "symbol"
---
-
-$ fvi --write-format=compact 'value[2].string' < value.txt
 "with space"
---
-
-$ fvi --write-format=compact 'value[3].string' < value.txt
 "a@b"
---
-
-$ fvi --write-format=compact 'value[4].string' < value.txt
 ""
---
-
-$ fvi --write-format=compact 'value[4]' < value.txt
 @""
 --

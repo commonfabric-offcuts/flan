@@ -2,31 +2,13 @@ value.txt:
 (# goodHash7: AAECAwQFBgcI #)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.tag; value.tag.type; value.bytes; value.bytes.type; value.bytes.length; value.bytes[8]' < value.txt
 "hash"
---
-
-$ fvi --write-format=compact value.tag < value.txt
 "goodHash7"
---
-
-$ fvi --write-format=compact value.tag.type < value.txt
 "string"
---
-
-$ fvi --write-format=compact value.bytes < value.txt
 (:0x000102030405060708:)
---
-
-$ fvi --write-format=compact value.bytes.type < value.txt
 "bytes"
---
-
-$ fvi --write-format=compact value.bytes.length < value.txt
 9
---
-
-$ fvi --write-format=compact 'value.bytes[8]' < value.txt
 8
 --
 
@@ -79,10 +61,7 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w#)
 --

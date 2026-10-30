@@ -7,19 +7,10 @@ value.txt:
 :)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.tag; value.payload; value.payload["flavor"]' < value.txt
 "instance"
---
-
-$ fvi --write-format=compact value.tag < value.txt
 "Biscuit@1"
---
-
-$ fvi --write-format=compact value.payload < value.txt
 {flaky:true,flavor:"butter"}
---
-
-$ fvi --write-format=compact 'value.payload["flavor"]' < value.txt
 "butter"
 --
 
@@ -58,10 +49,7 @@ fvi: stdin: In step `["flavor"]`: Cannot index a value of type `instance`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#)
 --

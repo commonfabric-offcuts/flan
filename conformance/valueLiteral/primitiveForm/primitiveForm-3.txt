@@ -2,10 +2,7 @@ value.txt:
 (= symbol: @florp =)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.string' < value.txt
 "symbol"
---
-
-$ fvi --write-format=compact value.string < value.txt
 "florp"
 --

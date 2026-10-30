@@ -2,19 +2,10 @@ value.txt:
 fvj1:{"/object":{"/a":{"/object":{"/b":{"/BigInt@1":"AQ"}}}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size; value["/a"].type; value["/a"].size' < value.txt
 "record"
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
 1
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["/a"].type' < value.txt
 "record"
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value["/a"].size' < value.txt
 1
 --
 

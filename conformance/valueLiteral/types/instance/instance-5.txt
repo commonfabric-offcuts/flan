@@ -2,14 +2,8 @@ value.txt:
 (: "": 1 :)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.tag; value.payload' < value.txt
 "instance"
---
-
-$ fvi --write-format=compact value.tag < value.txt
 ""
---
-
-$ fvi --write-format=compact value.payload < value.txt
 1
 --

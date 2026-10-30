@@ -2,58 +2,19 @@ value.txt:
 [+1.5, 1e5, +infinity, 1_000.5, 1.5e+3, 1.5e-3, 123e-2, -0.0, 1e0, 12_3.4_5, 0.00001]
 --
 
-$ fvi --write-format=compact value.size < value.txt
+$ fvi --write-format=compact 'value.size; value[0]; value[1]; value[1].type; value[2]; value[3]; value[4]; value[5]; value[6]; value[7]; value[8]; value[8].type; value[9]; value[10]' < value.txt
 11
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 1.5
---
-
-$ fvi --write-format=compact 'value[1]' < value.txt
 100000.
---
-
-$ fvi --write-format=compact 'value[1].type' < value.txt
 "float"
---
-
-$ fvi --write-format=compact 'value[2]' < value.txt
 infinity
---
-
-$ fvi --write-format=compact 'value[3]' < value.txt
 1000.5
---
-
-$ fvi --write-format=compact 'value[4]' < value.txt
 1500.
---
-
-$ fvi --write-format=compact 'value[5]' < value.txt
 0.0015
---
-
-$ fvi --write-format=compact 'value[6]' < value.txt
 1.23
---
-
-$ fvi --write-format=compact 'value[7]' < value.txt
 -0.
---
-
-$ fvi --write-format=compact 'value[8]' < value.txt
 1.
---
-
-$ fvi --write-format=compact 'value[8].type' < value.txt
 "float"
---
-
-$ fvi --write-format=compact 'value[9]' < value.txt
 123.45
---
-
-$ fvi --write-format=compact 'value[10]' < value.txt
 0.00001
 --

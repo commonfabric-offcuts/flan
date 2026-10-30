@@ -2,34 +2,13 @@ value.txt:
 { "a": { b: [ 1, { c: "deep" } ] }, 10: "ten", "x y": true }
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.size; value["a"]["b"][1]["c"]; value["a"].size; value["a"]["b"].length; value["10"]; value["x y"]; value["a"]' < value.txt
 "record"
---
-
-$ fvi --write-format=compact value.size < value.txt
 3
---
-
-$ fvi --write-format=compact 'value["a"]["b"][1]["c"]' < value.txt
 "deep"
---
-
-$ fvi --write-format=compact 'value["a"].size' < value.txt
 1
---
-
-$ fvi --write-format=compact 'value["a"]["b"].length' < value.txt
 2
---
-
-$ fvi --write-format=compact 'value["10"]' < value.txt
 "ten"
---
-
-$ fvi --write-format=compact 'value["x y"]' < value.txt
 true
---
-
-$ fvi --write-format=compact 'value["a"]' < value.txt
 {b:[1,{c:"deep"}]}
 --

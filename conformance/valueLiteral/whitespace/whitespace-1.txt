@@ -8,14 +8,8 @@ value.txt:
 ]
 --
 
-$ fvi --write-format=compact value.size < value.txt
+$ fvi --write-format=compact 'value.size; value[1]["b"][0]; value[2]' < value.txt
 4
---
-
-$ fvi --write-format=compact 'value[1]["b"][0]' < value.txt
 3
---
-
-$ fvi --write-format=compact 'value[2]' < value.txt
 "x"
 --

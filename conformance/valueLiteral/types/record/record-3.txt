@@ -2,19 +2,10 @@ value.txt:
 { 1: "one", a: 2 }
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.size; value["1"]; value["a"]' < value.txt
 "record"
---
-
-$ fvi --write-format=compact value.size < value.txt
 2
---
-
-$ fvi --write-format=compact 'value["1"]' < value.txt
 "one"
---
-
-$ fvi --write-format=compact 'value["a"]' < value.txt
 2
 --
 

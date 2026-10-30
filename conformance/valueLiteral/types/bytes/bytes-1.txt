@@ -2,35 +2,14 @@ value.txt:
 (: 0x 101112131415161718 :)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.length; value.size; value[0]; value[0]; value[0]; value[1]; value[2]' < value.txt
 "bytes"
---
-
-$ fvi --write-format=compact value.length < value.txt
 9
---
-
-$ fvi --write-format=compact value.size < value.txt
 9
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 16
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 16
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 16
---
-
-$ fvi --write-format=compact 'value[1]' < value.txt
 17
---
-
-$ fvi --write-format=compact 'value[2]' < value.txt
 18
 --
 
@@ -55,10 +34,7 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA#)
 --

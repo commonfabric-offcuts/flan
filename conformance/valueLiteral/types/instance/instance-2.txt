@@ -4,10 +4,7 @@ value.txt:
 :)
 --
 
-$ fvi --write-format=compact value.tag < value.txt
+$ fvi --write-format=compact 'value.tag; value.payload' < value.txt
 "Bloop"
---
-
-$ fvi --write-format=compact value.payload < value.txt
 null
 --

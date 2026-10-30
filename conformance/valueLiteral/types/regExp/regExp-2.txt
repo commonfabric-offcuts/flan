@@ -2,26 +2,11 @@ value.txt:
 (= regExp: { flavor: "pcre2", flags: "", source: "\\d+" } =)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.source; value.source.length; value.flags; value.flags.length; value.flavor' < value.txt
 "regExp"
---
-
-$ fvi --write-format=compact value.source < value.txt
 "\\d+"
---
-
-$ fvi --write-format=compact value.source.length < value.txt
 3
---
-
-$ fvi --write-format=compact value.flags < value.txt
 ""
---
-
-$ fvi --write-format=compact value.flags.length < value.txt
 0
---
-
-$ fvi --write-format=compact value.flavor < value.txt
 "pcre2"
 --

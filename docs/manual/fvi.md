@@ -20,7 +20,7 @@ manual](./language); this page covers how the tool is driven from a shell.
 ## Synopsis
 
 ```
-fvi [<option> ...] [--] [<expression>]
+fvi [<option> ...] [--] [<expressions>]
 fvi --help
 fvi --version
 ```
@@ -58,8 +58,9 @@ fvi --version
 `--value` is mutually exclusive with `--read` and `--read-from`. `--read-from`
 may be repeated only in value-stream mode (whether explicit or implied).
 
-The single optional non-option argument is an expression to evaluate against
-each value. Passing no expression is the same as passing `value`.
+The single optional non-option argument is an expression list (one or more
+expressions separated by `;`) to evaluate against each value. Passing no
+expression is the same as passing `value`.
 
 ## Input
 
@@ -210,10 +211,23 @@ line and column.
 
 ## Expressions
 
-A single (non-option) command-line argument is an expression to evaluate
-against each value that was read. Within the expression, `value` denotes the
-value that was read. Passing no argument is the same as just passing `value`,
-which is why the examples above simply echo their input back in canonical form.
+A single (non-option) command-line argument is an expression list, one or more
+accessor expressions separated by `;` (a single `;` is allowed at the end), to
+evaluate against each value that was read. Within an expression, `value`
+denotes the value that was read. Passing no argument is the same as just
+passing `value`, which is why the examples above simply echo their input back
+in canonical form.
+
+For each value read, every expression of the list is evaluated in order and
+each result is written, so the output is grouped by value:
+
+```
+$ fvi 'value.type; value.length' <<<'[1, 2] "abc"'
+"array"
+2
+"string"
+3
+```
 
 An argument of `--` marks the end of options: whatever follows it is taken as
 the expression, even if it begins with `-`. (No expression currently needs
@@ -253,7 +267,9 @@ $ fvi 'value.type' <<<'(: Donut@2: { filled: false, coated: true } :)'
 
 An expression that fails on a value (a missing key, an index out of range, a
 getter the value doesn't support) is an error for that value, and processing
-stops there.
+stops there: with a list, the results of the expressions before it in the list
+are written, and nothing after. An expression list that does not parse, in any
+of its expressions, is a usage error, found before any input is read.
 
 ### Hashing
 

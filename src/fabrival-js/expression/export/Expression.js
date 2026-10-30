@@ -105,7 +105,33 @@ export class Expression {
   static parse(source, path = null) {
     const parser = new Expression.#Parser(source, path);
 
-    return new Expression(parser.parseExpression());
+    return new Expression(parser.parseExpression(false));
+  }
+
+  /**
+   * Parses expression-list text: one or more expressions separated by `;`,
+   * with a single `;` allowed at the end, per the manual's accessors page.
+   * An empty list, or an empty element, is a syntax error.
+   *
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
+   * @returns {Array<Expression>} The parsed expressions, in order.
+   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not a
+   *   valid expression list.
+   */
+  static parseList(source, path = null) {
+    const parser = new Expression.#Parser(source, path);
+    const result = [];
+
+    for (;;) {
+      result.push(new Expression(parser.parseExpression(true)));
+
+      if (!parser.consumeSeparator()) {
+        return result;
+      }
+    }
   }
 
   /**
@@ -209,11 +235,14 @@ export class Expression {
     // @defaultConstructor
 
     /**
-     * Parses the whole text as an expression.
+     * Parses one expression: through the end of the text, or, when in a
+     * list, through the `;` or end of text that follows it (the `;` is left
+     * unconsumed).
      *
+     * @param {boolean} inList Whether a `;` may end the expression.
      * @returns {Array<Step>} The steps.
      */
-    parseExpression() {
+    parseExpression(inList) {
       const base = this._prot_next();
 
       if (!((base.kind === 'word') && (base.text === 'value'))) {
@@ -221,8 +250,15 @@ export class Expression {
       }
 
       const steps = [];
+      const ends  = inList
+        ? '`[`, `.`, `;`, or end of expression'
+        : '`[`, `.`, or end of expression';
 
       for (;;) {
+        if (inList && this._prot_peek().isPunctuation(';')) {
+          return steps;
+        }
+
         const mark  = this._prot_mark();
         const token = this._prot_next();
 
@@ -247,9 +283,25 @@ export class Expression {
             steps.push(Step.getter(mark.textSince().trim(), name.text));
           }
         } else {
-          throw this._prot_mismatch(token, '`[`, `.`, or end of expression');
+          throw this._prot_mismatch(token, ends);
         }
       }
+    }
+
+    /**
+     * Consumes a `;` separator after an expression in a list, telling whether
+     * another expression follows it: `false` at the end of the text (with or
+     * without a trailing `;`), `true` when more text follows a `;`.
+     *
+     * @returns {boolean} Whether another expression follows.
+     */
+    consumeSeparator() {
+      if (this._prot_consumePunctuation(';') === null) {
+        // `parseExpression()` stopped at the end of the text.
+        return false;
+      }
+
+      return this._prot_peek().kind !== 'end';
     }
 
     /**

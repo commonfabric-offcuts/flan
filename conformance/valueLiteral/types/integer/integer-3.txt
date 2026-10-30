@@ -2,22 +2,10 @@ value.txt:
 [0X1f, 0B11, 0xDEAD_beef, -0XfF]
 --
 
-$ fvi --write-format=compact value.size < value.txt
+$ fvi --write-format=compact 'value.size; value[0]; value[1]; value[2]; value[3]' < value.txt
 4
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 31
---
-
-$ fvi --write-format=compact 'value[1]' < value.txt
 3
---
-
-$ fvi --write-format=compact 'value[2]' < value.txt
 3735928559
---
-
-$ fvi --write-format=compact 'value[3]' < value.txt
 -255
 --

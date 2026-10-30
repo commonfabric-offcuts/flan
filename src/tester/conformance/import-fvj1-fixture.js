@@ -13,12 +13,14 @@
  *
  * * `<area>-<N>.txt`, one case file per `probes` entry, numbered in fixture
  *   order among those entries: the entry's `text` as a `value.txt` section,
- *   then one command per probe, each reading the file as FVJ1. A fragment at
- *   a path becomes a command writing the accessed node as FVJ1 and expecting
- *   the fragment's text (method 2 of `value-probes.md`); a special form
- *   becomes type, length, size, tag, and hole checks, as the translation
- *   table in `conformance/README.md` lays out, written compact; a hole check
- *   expects the reference's error and exit 1. Last comes the re-encode
+ *   then commands reading the file as FVJ1, consecutive probes written in
+ *   the same format joined into one command's expression list. A fragment
+ *   at a path becomes an expression writing the accessed node as FVJ1 and
+ *   expecting the fragment's text (method 2 of `value-probes.md`); a special
+ *   form becomes type, length, size, tag, and hole checks, as the
+ *   translation table in `conformance/README.md` lays out, written compact;
+ *   a hole check is a command of its own, expecting the reference's error
+ *   and exit 1. Last comes the re-encode
  *   step: a command writing the value as FVJ1 and expecting `canonical`
  *   where the entry has it and `text` otherwise.
  * * `<area>-rejects.txt`: for each `refused` entry, a `reject-<N>.txt`
@@ -504,6 +506,35 @@ function compactOf(fvi, text) {
  * @param {?string} reencoded The expected re-encoding, or `null` to skip it.
  * @returns {string} The case file text.
  */
+/**
+ * Gets the maximal run of checks starting at an index which all satisfy a
+ * predicate.
+ *
+ * @param {Array<object>} checks The checks.
+ * @param {number} start The starting index.
+ * @param {(check: object) => boolean} isKind The predicate.
+ * @returns {Array<object>} The run.
+ */
+function runOf(checks, start, isKind) {
+  let end = start;
+
+  while ((end < checks.length) && isKind(checks[end])) {
+    end++;
+  }
+
+  return checks.slice(start, end);
+}
+
+/**
+ * Joins the expressions of a run of checks into an expression list.
+ *
+ * @param {Array<object>} run The checks.
+ * @returns {string} The expression list text.
+ */
+function exprListOf(run) {
+  return run.map((c) => c.expr).join('; ');
+}
+
 function probedCaseOf(fvi, entry, checks, reencoded) {
   const writer = new CaseWriter();
   const read   = ['--read-format=fvj1'];
@@ -511,15 +542,25 @@ function probedCaseOf(fvi, entry, checks, reencoded) {
 
   writer.file('value.txt', value);
 
-  for (const check of checks) {
+  // Consecutive checks written in the same format become one command with
+  // an expression list; a failing check is a command of its own.
+  for (let i = 0; i < checks.length; i++) {
+    const check = checks[i];
+
     if (check.fvj1 !== undefined) {
+      const run = runOf(checks, i, (c) => c.fvj1 !== undefined);
       writer.command(
-        CaseWriter.fviCommand([...read, '--write-format=fvj1', check.expr], 'value.txt'),
-        { stdout: `${check.fvj1}\n` });
+        CaseWriter.fviCommand(
+          [...read, '--write-format=fvj1', exprListOf(run)], 'value.txt'),
+        { stdout: run.map((c) => `${c.fvj1}\n`).join('') });
+      i += run.length - 1;
     } else if (check.value !== undefined) {
+      const run = runOf(checks, i, (c) => c.value !== undefined);
       writer.command(
-        CaseWriter.fviCommand([...read, '--write-format=compact', check.expr], 'value.txt'),
-        { stdout: compactOf(fvi, check.value) });
+        CaseWriter.fviCommand(
+          [...read, '--write-format=compact', exprListOf(run)], 'value.txt'),
+        { stdout: run.map((c) => compactOf(fvi, c.value)).join('') });
+      i += run.length - 1;
     } else {
       const result = runFvi(fvi, [...read, check.expr], value);
       if (result.status !== 1) {

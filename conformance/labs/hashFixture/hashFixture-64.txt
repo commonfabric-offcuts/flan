@@ -2,10 +2,7 @@ value.txt:
 fvj1:{"/DurationNsec@1":"Kg"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:FB6noqiuYF6iciFJC_TMo9vmlsg9efAJX0L9Kz3DlmU#)
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.hash < value.txt
 (#fid1:FB6noqiuYF6iciFJC_TMo9vmlsg9efAJX0L9Kz3DlmU#)
 --

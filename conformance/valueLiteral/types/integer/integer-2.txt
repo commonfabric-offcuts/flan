@@ -2,62 +2,20 @@ value.txt:
 [0x1F, 0xab, -0x10, +0x10, 0b101, -0b101, 1_000_000, 0x_ff, 0b_1010, +7, 0x1e5, 0x1_0000_0000_0000_0000, 0x0]
 --
 
-$ fvi --write-format=compact value.size < value.txt
+$ fvi --write-format=compact 'value.size; value[0]; value[1]; value[2]; value[3]; value[4]; value[5]; value[6]; value[7]; value[8]; value[9]; value[10]; value[10].type; value[11]; value[12]' < value.txt
 13
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 31
---
-
-$ fvi --write-format=compact 'value[1]' < value.txt
 171
---
-
-$ fvi --write-format=compact 'value[2]' < value.txt
 -16
---
-
-$ fvi --write-format=compact 'value[3]' < value.txt
 16
---
-
-$ fvi --write-format=compact 'value[4]' < value.txt
 5
---
-
-$ fvi --write-format=compact 'value[5]' < value.txt
 -5
---
-
-$ fvi --write-format=compact 'value[6]' < value.txt
 1000000
---
-
-$ fvi --write-format=compact 'value[7]' < value.txt
 255
---
-
-$ fvi --write-format=compact 'value[8]' < value.txt
 10
---
-
-$ fvi --write-format=compact 'value[9]' < value.txt
 7
---
-
-$ fvi --write-format=compact 'value[10]' < value.txt
 485
---
-
-$ fvi --write-format=compact 'value[10].type' < value.txt
 "integer"
---
-
-$ fvi --write-format=compact 'value[11]' < value.txt
 18446744073709551616
---
-
-$ fvi --write-format=compact 'value[12]' < value.txt
 0
 --

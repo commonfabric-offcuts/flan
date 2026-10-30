@@ -2,50 +2,17 @@ value.txt:
 "a\"b\\c\td\re\u{41}\u{1F600}\u{D800}"
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value.length; value.size; value[1]; value[3]; value[5]; value[7]; value[9]; value[10]; value[10].length; value[11]; value[11].length' < value.txt
 "string"
---
-
-$ fvi --write-format=compact value.length < value.txt
 12
---
-
-$ fvi --write-format=compact value.size < value.txt
 12
---
-
-$ fvi --write-format=compact 'value[1]' < value.txt
 "\""
---
-
-$ fvi --write-format=compact 'value[3]' < value.txt
 "\\"
---
-
-$ fvi --write-format=compact 'value[5]' < value.txt
 "\t"
---
-
-$ fvi --write-format=compact 'value[7]' < value.txt
 "\r"
---
-
-$ fvi --write-format=compact 'value[9]' < value.txt
 "A"
---
-
-$ fvi --write-format=compact 'value[10]' < value.txt
 "😀"
---
-
-$ fvi --write-format=compact 'value[10].length' < value.txt
 1
---
-
-$ fvi --write-format=compact 'value[11]' < value.txt
 "\u{d800}"
---
-
-$ fvi --write-format=compact 'value[11].length' < value.txt
 1
 --

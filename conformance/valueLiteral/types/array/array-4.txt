@@ -2,19 +2,10 @@ value.txt:
 [undefined, void, null, [void]]
 --
 
-$ fvi --write-format=compact value.length < value.txt
+$ fvi --write-format=compact 'value.length; value.size; value[0]; value[0].type' < value.txt
 4
---
-
-$ fvi --write-format=compact value.size < value.txt
 3
---
-
-$ fvi --write-format=compact 'value[0]' < value.txt
 undefined
---
-
-$ fvi --write-format=compact 'value[0].type' < value.txt
 "undefined"
 --
 
@@ -25,15 +16,9 @@ fvi: stdin: In step `[1]`: Index 1 is a hole.
 --
 exit 1
 
-$ fvi --write-format=compact 'value[2]' < value.txt
+$ fvi --write-format=compact 'value[2]; value[3].length; value[3].size' < value.txt
 null
---
-
-$ fvi --write-format=compact 'value[3].length' < value.txt
 1
---
-
-$ fvi --write-format=compact 'value[3].size' < value.txt
 0
 --
 

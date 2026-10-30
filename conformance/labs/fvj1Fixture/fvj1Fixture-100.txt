@@ -2,55 +2,28 @@ value.txt:
 fvj1:{"/Error@1":{"bigint":{"/BigInt@1":"Ag"},"boolean":true,"message":"m","name":null,"null":null,"number":-1.5,"string":"s","symbol":{"/Symbol@1":"key"},"type":"Error","undefined":{"/Undefined@1":null}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact value.type < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < value.txt
 "instance"
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.tag < value.txt
 "Error@1"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["type"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["type"]; value.payload["message"]' < value.txt
 fvj1:"Error"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["message"]' < value.txt
 fvj1:"m"
 --
 
-$ fvi --read-format=fvj1 --write-format=compact value.payload.type < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.payload.type; value.payload.size' < value.txt
 "record"
---
-
-$ fvi --read-format=fvj1 --write-format=compact value.payload.size < value.txt
 10
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["bigint"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["bigint"]; value.payload["boolean"]; value.payload["null"]; value.payload["number"]; value.payload["string"]; value.payload["symbol"]; value.payload["undefined"]' < value.txt
 fvj1:{"/BigInt@1":"Ag"}
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["boolean"]' < value.txt
 fvj1:true
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["null"]' < value.txt
 fvj1:null
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["number"]' < value.txt
 fvj1:-1.5
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["string"]' < value.txt
 fvj1:"s"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["symbol"]' < value.txt
 fvj1:{"/Symbol@1":"key"}
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["undefined"]' < value.txt
 fvj1:{"/Undefined@1":null}
 --
 

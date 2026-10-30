@@ -2,22 +2,10 @@ value.txt:
 (# "abc def": (: 0x00ff :) #)
 --
 
-$ fvi --write-format=compact value.tag < value.txt
+$ fvi --write-format=compact 'value.tag; value.bytes; value.bytes.size; value.bytes[1]; value' < value.txt
 "abc def"
---
-
-$ fvi --write-format=compact value.bytes < value.txt
 (:0x00ff:)
---
-
-$ fvi --write-format=compact value.bytes.size < value.txt
 2
---
-
-$ fvi --write-format=compact 'value.bytes[1]' < value.txt
 255
---
-
-$ fvi --write-format=compact value < value.txt
 (#"abc def":AP8#)
 --

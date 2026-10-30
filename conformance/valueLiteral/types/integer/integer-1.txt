@@ -34,10 +34,7 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `integer`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs#)
---
-
-$ fvi --write-format=compact value.hash < value.txt
 (#fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs#)
 --

@@ -2,11 +2,8 @@ value.txt:
 (= integer: 1234 =)
 --
 
-$ fvi --write-format=compact value.type < value.txt
+$ fvi --write-format=compact 'value.type; value' < value.txt
 "integer"
---
-
-$ fvi --write-format=compact value < value.txt
 1234
 --
 
