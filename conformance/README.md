@@ -206,6 +206,25 @@ whole generated suite.
 implementations (see `docs/development/building.md`), through the runner
 above; `--only=<text>` restricts it to files whose path contains the text.
 
+### Updating expectations
+
+`scripts/dev-conformance --update`, with exactly one implementation option,
+runs every command through that implementation and then rewrites each case
+file in place so that its expectations say what was observed: each command's
+expected output, `stderr:` block (present only when something was written to
+stderr), and `exit` line (present only for a nonzero status) are replaced,
+and nothing else in the file is touched. Two expectations are not rewritten:
+one taken from a file section (`-- < <name>`) stays as the reference when the
+output still matches that file, and is kept as written and reported when it
+does not, since a reference states intent; and one that cannot be written in
+this format (output that is not UTF-8 text, or a line that would read as a
+terminator) is kept and reported. A `| quote` command's expectation is
+written as the string literal the command printed, split across lines with
+the string syntax's `\`-continuation so that no line exceeds 80 columns.
+The review of an update is `git diff`: this is for a code change that
+warrants new expectations, not for making a failing case pass without
+thought.
+
 ## The `fvj1/labsFixture` area
 
 The cases under `fvj1/labsFixture/` are generated from the `labs` project's

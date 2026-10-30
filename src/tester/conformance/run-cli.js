@@ -5,7 +5,7 @@
  * `conformance/README.md` ("The harness").
  *
  *     node run-cli.js [--jobs=<n>] [--only=<text>] [--library=<index.js>] \
- *         <conformance-dir> <command> [<arg>...]
+ *         [--update] <conformance-dir> <command> [<arg>...]
  *
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
@@ -22,7 +22,13 @@
  * sections and to read `| quote` outputs (default: the built JS tree beside
  * this tooling).
  *
- * Exits 0 if every case passes, 1 if any fails, 2 on usage problems.
+ * With `--update`, instead of judging, the runner rewrites each case file's
+ * expectations to what the commands produced, as `conformance/README.md`
+ * ("Updating expectations") specifies, through `CaseUpdater`, and reports
+ * what it changed and what it kept for review. Review is `git diff`.
+ *
+ * Exits 0 if every case passes (or, with `--update`, once the files are
+ * written), 1 if any fails, 2 on usage problems.
  */
 
 import { spawn } from 'node:child_process';
@@ -37,6 +43,7 @@ import { CaseFile } from './CaseFile.js';
 import { CommandLine } from './CommandLine.js';
 import { loadFiles } from './FileLoader.js';
 import { QuotedOutput } from './QuotedOutput.js';
+import { CaseUpdater } from './UpdateCases.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
 
 /** @type {string} The directory this script is in. */
@@ -264,10 +271,55 @@ async function runAll(tasks, jobs) {
   return results;
 }
 
+/**
+ * Rewrites the case files from the observed outcomes, and reports.
+ *
+ * @param {string} dir The conformance directory.
+ * @param {Array<{ path: string, text: string }>} sources The files as
+ *   loaded, for telling a rewritten text from the original.
+ * @param {Array<{ file: object, cmd: object, result: object }>} results The
+ *   outcomes, in file and command order.
+ * @param {{ contentOf: Function }} quoted The comparer for `| quote` outputs.
+ */
+async function updateFiles(dir, sources, results, quoted) {
+  const originals = new Map(sources.map((s) => [s.path, s.text]));
+  const byFile    = new Map();
+
+  for (const { file, result } of results) {
+    if (!byFile.has(file)) {
+      byFile.set(file, []);
+    }
+    byFile.get(file).push(result);
+  }
+
+  let filesTouched = 0;
+  let changed      = 0;
+  let kept         = 0;
+
+  for (const [file, observations] of byFile) {
+    const update = CaseUpdater.update(file, observations, quoted);
+
+    for (const { command, note } of update.kept) {
+      kept++;
+      console.log(`${file.path}:${command.line}: ${note}`);
+    }
+
+    changed += update.changed;
+
+    if (update.text !== originals.get(file.path)) {
+      filesTouched++;
+      await writeFile(join(dir, file.path), update.text);
+    }
+  }
+
+  console.log(`Updated: ${changed} command(s) in ${filesTouched} file(s); ${kept} kept for review.`);
+}
+
 async function main() {
   let   jobs    = 8;
   let   only    = null;
   let   library = DEFAULT_LIBRARY;
+  let   update  = false;
   const rest    = [];
 
   for (const arg of argv.slice(2)) {
@@ -279,6 +331,8 @@ async function main() {
       only = arg.slice('--only='.length);
     } else if (arg.startsWith('--library=')) {
       library = arg.slice('--library='.length);
+    } else if (arg === '--update') {
+      update = true;
     } else {
       rest.push(arg);
     }
@@ -289,7 +343,8 @@ async function main() {
   if (!(dir && (command.length > 0)
       && Number.isInteger(jobs) && (jobs > 0))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--only=<text>] '
-      + '[--library=<index.js>] <conformance-dir> <command> [<arg>...]');
+      + '[--library=<index.js>] [--update] <conformance-dir> <command> '
+      + '[<arg>...]');
     return 2;
   }
 
@@ -298,7 +353,8 @@ async function main() {
   const decodeValues = ValuesDecoder.forLibrary({ ValueParser, Utf8 });
 
   const quoted       = QuotedOutput.forLibrary({ ValueParser, Utf8 });
-  const files        = CaseFile.parseAll(await loadFiles(dir), decodeValues)
+  const sources      = await loadFiles(dir);
+  const files        = CaseFile.parseAll(sources, decodeValues)
     .filter((f) => (only === null) || f.path.includes(only));
 
   if (files.length === 0) {
@@ -335,10 +391,14 @@ async function main() {
 
     const results = await runAll(tasks, jobs);
 
-    for (const { file, cmd, problem, result } of results) {
-      if (problem !== null) {
-        failed++;
-        report(file.path, cmd, problem, result, quoted);
+    if (update) {
+      await updateFiles(dir, sources, results, quoted);
+    } else {
+      for (const { file, cmd, problem, result } of results) {
+        if (problem !== null) {
+          failed++;
+          report(file.path, cmd, problem, result, quoted);
+        }
       }
     }
   } finally {
@@ -347,6 +407,11 @@ async function main() {
 
   const seconds = Number(hrtime.bigint() - start) / 1e9;
   const passed  = total - failed;
+
+  if (update) {
+    console.log(`Ran ${total} command(s) in ${files.length} file(s). (${seconds.toFixed(1)}s)`);
+    return 0;
+  }
 
   console.log(`Conformance: ${total} case(s) in ${files.length} file(s); ${passed} passed, ${failed} failed. (${seconds.toFixed(1)}s)`);
 

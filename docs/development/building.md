@@ -265,7 +265,7 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 ```
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
     [--only=<text>] \
-    [--jobs=<n>] [--fvi=<path>]
+    [--jobs=<n>] [--fvi=<path>] [--update]
 ```
 
 Runs the conformance cases in `conformance/` against the built `fvi`
@@ -285,6 +285,12 @@ and line, the command line, the exit status, and the expected and actual
 stdout and stderr. Note that an `fvi` which fails every input with exit
 status 1 passes every case that expects exactly that status; the cases that
 expect output are the positive controls.
+
+`--update`, with exactly one implementation option, rewrites the case files'
+expectations to what that implementation produced, touching nothing else in
+them; `conformance/README.md` ("Updating expectations") says exactly what is
+rewritten and what is kept for review. Use it when a code change warrants new
+expectations, and review the result with `git diff`.
 
 The same cases also reach the unit tests, in Node and in the browser, via the
 generated module `out/tester/conformance/generated/files.js` and the parser

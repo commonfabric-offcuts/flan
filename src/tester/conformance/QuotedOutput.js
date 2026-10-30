@@ -77,6 +77,131 @@ export class QuotedOutput {
     return { contentOf, compare };
   }
 
+  /**
+   * Splits a one-line string literal into lines of at most `max` columns,
+   * using the string syntax's backslash-newline continuation, so that a
+   * `| quote` expectation stays readable. A literal that already fits is
+   * returned as its one line. Splits never fall inside an escape sequence
+   * (`\\e`, `\\"`, `\\u{...}`, and the rest); the preferred split points
+   * are, in order, right after the `m` ending an SGR sequence (`\\e[...m`),
+   * after a space, and anywhere else. The lines are the expectation's: the
+   * first begins with the opening quote, each but the last ends with the
+   * continuation backslash, and the last ends with the closing quote.
+   *
+   * @param {string} literal The literal, quotes included, on one line.
+   * @param {number} [max] The maximum line length, in columns (code points),
+   *   counting a line's continuation backslash.
+   * @returns {Array<string>} The lines.
+   */
+  static wrap(literal, max = 80) {
+    if (!(/^"[^]*"$/.test(literal) && (literal.length >= 2))) {
+      throw new Error('Not a string literal.');
+    } else if (!Number.isInteger(max) || (max < 4)) {
+      throw new Error('`max` must be an integer of at least 4.');
+    }
+
+    if (literal.length <= max) {
+      return [literal];
+    }
+
+    const units = QuotedOutput.#unitsOf(literal.slice(1, -1));
+    const lines = [];
+    let   text  = '"';
+    let   start = 0;
+
+    while (start < units.length) {
+      let best = null;
+      let j    = start;
+
+      // Grow a candidate line, remembering the best split point that fits
+      // along with the continuation backslash.
+      while (j < units.length) {
+        const { text: unit, sgrEnd } = units[j];
+
+        if ((text.length + unit.length + 1) > max) {
+          break;
+        }
+
+        text += unit;
+        j++;
+
+        let priority = 0;
+
+        if (sgrEnd) {
+          priority = 2;
+        } else if (unit === ' ') {
+          priority = 1;
+        }
+
+        if ((best === null) || (priority >= best.priority)) {
+          best = { priority, next: j, text };
+        }
+      }
+
+      if ((j === units.length) && ((text.length + 1) <= max)) {
+        lines.push(`${text}"`);
+        return lines;
+      } else if (best === null) {
+        throw new Error('An escape sequence does not fit on a line.');
+      }
+
+      lines.push(`${best.text}\\`);
+      start = best.next;
+      text  = '';
+    }
+
+    // Only reachable when the final unit ends exactly at the limit.
+    lines.push('"');
+    return lines;
+  }
+
+  /**
+   * Splits a literal's body into indivisible units: an escape sequence, or
+   * one code point, each noting whether it is the `m` that ends an SGR
+   * sequence.
+   *
+   * @param {string} body The body, between the quotes.
+   * @returns {Array<{ text: string, sgrEnd: boolean }>} The units.
+   */
+  static #unitsOf(body) {
+    const chars  = [...body];
+    const result = [];
+    let   inSgr  = false;
+
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+
+      if (ch === '\\') {
+        let end = i + 2;
+
+        if ((chars[i + 1] === 'u') && (chars[i + 2] === '{')) {
+          end = chars.indexOf('}', i) + 1;
+        }
+
+        const unit = chars.slice(i, end).join('');
+
+        result.push({ text: unit, sgrEnd: false });
+        i = end - 1;
+
+        if ((unit === '\\e') && (chars[end] === '[')) {
+          inSgr = true;
+        }
+      } else if (inSgr && (ch === '[')) {
+        result.push({ text: ch, sgrEnd: false });
+      } else if (inSgr && /^[A-Za-z]$/.test(ch)) {
+        inSgr = false;
+        result.push({ text: ch, sgrEnd: ch === 'm' });
+      } else {
+        if (inSgr && !/^[0-9;]$/.test(ch)) {
+          inSgr = false;
+        }
+        result.push({ text: ch, sgrEnd: false });
+      }
+    }
+
+    return result;
+  }
+
   static {
     Object.freeze(this);
   }

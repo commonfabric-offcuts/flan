@@ -74,10 +74,20 @@ export class Command {
   #status;
 
   /**
-   * @type {boolean} Whether the expected stdout was written out in the case
-   * (as opposed to taken from a file section by a `-- < <name>` terminator).
+   * @type {?string} The name of the file section the expected stdout was
+   * taken from (a `-- < <name>` terminator), or `null` if it was written out
+   * in the case.
    */
-  #stdoutIsLiteral;
+  #stdoutReference;
+
+  /**
+   * @type {{ start: number, end: number }} The expectation's place in the
+   * file: the 0-based indices of its first line (the line after the `$`
+   * line) and of the line after its last (the `exit` line, the last
+   * terminator, or the end of the file), so that a tool can replace exactly
+   * the expectation.
+   */
+  #span;
 
   /**
    * Constructs an instance.
@@ -87,22 +97,33 @@ export class Command {
    * @param {Uint8Array} stdout The expected stdout.
    * @param {?Uint8Array} stderr The expected stderr, or `null`.
    * @param {number} status The expected exit status.
-   * @param {boolean} stdoutIsLiteral Whether the expected stdout was written
-   *   out in the case rather than taken from a file section.
+   * @param {?string} stdoutReference The file section the expected stdout
+   *   was taken from, or `null` if it was written out.
+   * @param {{ start: number, end: number }} span The expectation's place in
+   *   the file, as 0-based line indices, end exclusive.
    */
-  constructor(line, text, stdout, stderr, status, stdoutIsLiteral) {
+  constructor(line, text, stdout, stderr, status, stdoutReference, span) {
     this.#line            = line;
     this.#text            = text;
     this.#stdout          = stdout;
     this.#stderr          = stderr;
     this.#status          = status;
-    this.#stdoutIsLiteral = stdoutIsLiteral;
+    this.#stdoutReference = stdoutReference;
+    this.#span            = Object.freeze({ ...span });
     Object.freeze(this);
   }
 
   /** @returns {number} The line of the `$` line. */
   get line() {
     return this.#line;
+  }
+
+  /**
+   * @returns {{ start: number, end: number }} The expectation's place in the
+   * file, as 0-based line indices, end exclusive; see the constructor.
+   */
+  get span() {
+    return this.#span;
   }
 
   /** @returns {number} The expected exit status. */
@@ -130,7 +151,15 @@ export class Command {
    * file section is compared bytewise like any other.
    */
   get stdoutIsLiteral() {
-    return this.#stdoutIsLiteral;
+    return this.#stdoutReference === null;
+  }
+
+  /**
+   * @returns {?string} The name of the file section the expected stdout was
+   * taken from, or `null` if it was written out in the case.
+   */
+  get stdoutReference() {
+    return this.#stdoutReference;
   }
 
   /** @returns {string} The command line, after `$ `. */
@@ -155,22 +184,36 @@ export class CaseFile {
   #commands;
 
   /**
+   * @type {ReadonlyArray<string>} The file's lines, as the parser split
+   * them (a final newline ends the last line rather than making an empty
+   * one), which is what the commands' spans index into.
+   */
+  #lines;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} path The path.
    * @param {Map<string, FileSection>} files The file sections.
    * @param {Array<Command>} commands The commands.
+   * @param {Array<string>} lines The file's lines.
    */
-  constructor(path, files, commands) {
+  constructor(path, files, commands, lines) {
     this.#path     = path;
     this.#files    = files;
     this.#commands = Object.freeze([...commands]);
+    this.#lines    = Object.freeze([...lines]);
     Object.freeze(this);
   }
 
   /** @returns {ReadonlyArray<Command>} The commands, in order. */
   get commands() {
     return this.#commands;
+  }
+
+  /** @returns {ReadonlyArray<string>} The file's lines; see the field. */
+  get lines() {
+    return this.#lines;
   }
 
   /** @returns {Array<FileSection>} The file sections, in order. */
@@ -332,7 +375,8 @@ export class CaseFile {
         throw this.#error(null, 'No commands.');
       }
 
-      return new CaseFile(this.#path, this.#files, this.#commands);
+      return new CaseFile(
+        this.#path, this.#files, this.#commands, this.#lines);
     }
 
     /**
@@ -385,11 +429,11 @@ export class CaseFile {
 
       this.#at++;
 
-      const stdoutBlock     = this.#parseBlock(commandAt, 'expected output');
-      const stdout          = this.#expectationBytes(stdoutBlock);
-      const stdoutIsLiteral = stdoutBlock.reference === null;
-      let   stderr          = null;
-      let   status          = 0;
+      const spanStart   = this.#at;
+      const stdoutBlock = this.#parseBlock(commandAt, 'expected output');
+      const stdout      = this.#expectationBytes(stdoutBlock);
+      let   stderr      = null;
+      let   status      = 0;
 
       if ((this.#at < this.#lines.length)
           && CaseFile.#STDERR_REGEX.test(this.#lines[this.#at])) {
@@ -413,7 +457,8 @@ export class CaseFile {
       }
 
       this.#commands.push(new Command(
-        commandAt + 1, text, stdout, stderr, status, stdoutIsLiteral));
+        commandAt + 1, text, stdout, stderr, status, stdoutBlock.reference,
+        { start: spanStart, end: this.#at }));
     }
 
     /**
