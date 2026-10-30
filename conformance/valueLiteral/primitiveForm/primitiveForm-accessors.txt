@@ -1,0 +1,58 @@
+# Accessors on values written in the primitive form `(= type: payload =)`.
+
+# Value: (= integer: 1234 =)
+
+value-1.txt:
+(= integer: 1234 =)
+--
+
+$ fvi --write-format=compact 'value.type; value' < value-1.txt
+"integer"
+1234
+--
+
+$ fvi value.length < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `integer`.
+--
+exit 1
+
+$ fvi value.payload < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `integer`.
+--
+exit 1
+
+$ fvi value.value < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.value`: Cannot get `.value` of a value of type `integer`.
+--
+exit 1
+
+# Value: (= string: "abc" =)
+
+value-2.txt:
+(= string: "abc" =)
+--
+
+$ fvi --write-format=compact 'value.type; value; value.length; value[1]' < \
+  value-2.txt
+"string"
+"abc"
+3
+"b"
+--
+
+# Value: (= symbol: @florp =)
+
+value-3.txt:
+(= symbol: @florp =)
+--
+
+$ fvi --write-format=compact 'value.type; value.string' < value-3.txt
+"symbol"
+"florp"
+--

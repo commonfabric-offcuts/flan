@@ -1,3 +1,7 @@
+# Generated from the labs hash conformance fixture, entry "array with an
+# undefined" (2-hash-byte-format.md section 4.15). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:[1,{"/Undefined@1":null},3]
 --

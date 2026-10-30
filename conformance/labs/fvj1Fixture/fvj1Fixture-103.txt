@@ -1,3 +1,7 @@
+# Generated from the labs FVJ1 conformance fixture, entry "link with the empty
+# record as payload" (3-json-encoding.md section 3, `Link@1`). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/Link@1":{}}
 --

@@ -1,3 +1,7 @@
+# Generated from the labs FVJ1 conformance fixture, entry "quote escape over an
+# undefined" (3-json-encoding.md section 6). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/quote":{"/Undefined@1":null}}
 --

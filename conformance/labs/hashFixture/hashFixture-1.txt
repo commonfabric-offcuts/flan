@@ -1,3 +1,7 @@
+# Generated from the labs hash conformance fixture, entry "null"
+# (2-hash-byte-format.md section 4.1). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:null
 --

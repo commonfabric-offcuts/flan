@@ -1,3 +1,7 @@
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag over a
+# state that needs decoding" (3-json-encoding.md section 8). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
 --

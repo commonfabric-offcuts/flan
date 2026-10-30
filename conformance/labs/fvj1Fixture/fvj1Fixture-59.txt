@@ -1,3 +1,7 @@
+# Generated from the labs FVJ1 conformance fixture, entry "bigint state with
+# padding" (3-json-encoding.md section 3, base64url convention). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/BigInt@1":"AIA="}
 --

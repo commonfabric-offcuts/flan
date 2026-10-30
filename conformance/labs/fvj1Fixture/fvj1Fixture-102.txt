@@ -1,3 +1,7 @@
+# Generated from the labs FVJ1 conformance fixture, entry "link with a payload
+# key that is a tag, over a bigint" (3-json-encoding.md section 3, `Link@1`).
+# Regenerate with scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}
 --

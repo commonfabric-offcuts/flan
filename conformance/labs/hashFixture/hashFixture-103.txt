@@ -1,3 +1,7 @@
+# Generated from the labs hash conformance fixture, entry "record of the fields
+# of a link" (2-hash-byte-format.md section 4.13). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"id":"of:fid1:ccc"}
 --

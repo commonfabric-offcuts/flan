@@ -1,3 +1,5 @@
+# Texts the parser refuses as `string` values, with their errors.
+
 reject-1.txt:
 "abc
 -- no-newline

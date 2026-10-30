@@ -1,3 +1,7 @@
+# Generated from the labs FVJ1 conformance fixture, entry "regular expression of
+# another flavor" (3-json-encoding.md section 3, `RegExp@1`). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/RegExp@1":{"flags":"","flavor":"other","source":"(?<"}}
 --

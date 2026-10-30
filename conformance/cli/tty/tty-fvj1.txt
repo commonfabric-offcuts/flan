@@ -1,3 +1,5 @@
+# Colored FVJ1 output: depths, modes, palettes, and the right margin.
+
 source-1.txt:
 [1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
 --

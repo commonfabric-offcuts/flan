@@ -1,3 +1,7 @@
+# Generated from the labs FVJ1 conformance fixture, entry "array with a long run
+# of holes" (3-json-encoding.md section 3, sparse array encoding). Regenerate
+# with scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:[{"/hole":1000000},"x"]
 --

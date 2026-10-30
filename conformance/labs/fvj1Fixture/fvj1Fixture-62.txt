@@ -1,3 +1,7 @@
+# Generated from the labs FVJ1 conformance fixture, entry "nested containers and
+# instances" (3-json-encoding.md section 3). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
 --

@@ -1,3 +1,5 @@
+# Texts the parser refuses as `epochDay` values, with their errors.
+
 reject-1.txt:
 (= epochDay: 1.5 =)
 -- no-newline

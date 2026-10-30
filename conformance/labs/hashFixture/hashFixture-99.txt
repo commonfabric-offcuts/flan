@@ -1,3 +1,7 @@
+# Generated from the labs hash conformance fixture, entry "record shaped like a
+# tagged link" (2-hash-byte-format.md section 4.13). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/quote":{"/Link@1":{"id":"of:fid1:ccc"}}}
 --

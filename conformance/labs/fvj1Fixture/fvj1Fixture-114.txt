@@ -1,3 +1,7 @@
+# Generated from the labs FVJ1 conformance fixture, entry "FabricEpochDay,
+# example 2" (3-json-encoding.md section 3, temporal quantities). Regenerate
+# with scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/EpochDay@1":"AA"}
 --

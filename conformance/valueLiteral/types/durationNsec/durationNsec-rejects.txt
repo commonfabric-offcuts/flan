@@ -1,3 +1,5 @@
+# Texts the parser refuses as `durationNsec` values, with their errors.
+
 reject-1.txt:
 (= durationNsec: 1.5 =)
 -- no-newline

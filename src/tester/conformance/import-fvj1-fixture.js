@@ -540,6 +540,7 @@ function probedCaseOf(fvi, entry, checks, reencoded) {
   const read   = ['--read-format=fvj1'];
   const value  = `${entry.text}\n`;
 
+  writer.comment(`Generated from the labs FVJ1 conformance fixture, entry "${entry.name}" (${entry.section}). Regenerate with scripts/dev-sync-labs-fixtures.`);
   writer.file('value.txt', value);
 
   // Consecutive checks written in the same format become one command with
@@ -604,6 +605,8 @@ function main() {
   const area      = basename(outDir);
   const rejects   = new CaseWriter();
   const skipped   = [];
+
+  rejects.comment('Generated from the labs FVJ1 conformance fixture: the texts it refuses. Regenerate with scripts/dev-sync-labs-fixtures.');
   const notes     = [];
   const findings  = [];
   const caseFiles = [];
@@ -651,6 +654,7 @@ function main() {
 
         rejected++;
         const name = `reject-${rejected}.txt`;
+        rejects.comment(`Entry "${c.name}" (${c.section}).`);
         rejects.file(name, c.text);
         rejects.command(
           CaseWriter.fviCommand(['--read=one-value', '--read-format=fvj1'], name),

@@ -1,3 +1,5 @@
+# Texts the parser refuses as `hash` values, with their errors.
+
 reject-1.txt:
 (# x: AAECAwQFBgcI= #)
 -- no-newline

@@ -1,8 +1,0 @@
-value.txt:
-(= durationNsec: -0x10 =)
---
-
-$ fvi --write-format=compact 'value.type; value.value' < value.txt
-"durationNsec"
--16
---

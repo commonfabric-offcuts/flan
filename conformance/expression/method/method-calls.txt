@@ -1,0 +1,266 @@
+# Method calls in expressions: `.hashUsing()` on each receiver type, with the
+# arity and argument errors.
+
+# On a `array` receiver: [1, 2]
+
+value-1.txt:
+[1, 2]
+--
+
+$ fvi --write-format=compact 'value.type; value.hashUsing("fid1")' < value-1.txt
+"array"
+(#fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY#)
+--
+
+$ fvi 'value.hashUsing("sha256")' < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing("sha256")`: Unknown hash algorithm: `sha256`.
+--
+exit 1
+
+$ fvi 'value.hashUsing()' < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing()`: Method `.hashUsing()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi 'value.hashUsing("a", "b")' < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing("a", "b")`: Method `.hashUsing()` takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi 'value.hashUsing(1)' < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing(1)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `integer`.
+--
+exit 1
+
+$ fvi 'value.hashUsing({ a: 1 })' < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing({ a: 1 })`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `record`.
+--
+exit 1
+
+$ fvi value.hashUsing < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing`: Unknown getter `.hashUsing`.
+--
+exit 1
+
+$ fvi 'value.length()' < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.length()`: Unknown method `.length()`.
+--
+exit 1
+
+$ fvi 'value.type()' < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.type()`: Unknown method `.type()`.
+--
+exit 1
+
+$ fvi --write-format=compact \
+  'value[0].hashUsing("fid1"); value . hashUsing ( "fid1" ); value.hash; value[0].hash; value.hash.tag; value.hash.bytes.length; value.hashUsing("fid1").type' \
+  < value-1.txt
+(#fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c#)
+(#fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY#)
+(#fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY#)
+(#fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c#)
+"fid1"
+32
+"hash"
+--
+
+# On a `record` receiver: { a: 1, b: "two" }
+
+value-2.txt:
+{ a: 1, b: "two" }
+--
+
+$ fvi --write-format=compact \
+  'value.size; value.hashUsing("fid1"); value["b"].hashUsing("fid1")' < \
+  value-2.txt
+2
+(#fid1:x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho#)
+(#fid1:O7SMvq28uS4NsxflB-zZIA8613vrDTlE9pTr-X1Tkz0#)
+--
+
+$ fvi 'value.hashUsing(@fid1)' < value-2.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing(@fid1)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `symbol`.
+--
+exit 1
+
+$ fvi 'value.hashUsing([1])' < value-2.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing([1])`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `array`.
+--
+exit 1
+
+$ fvi 'value.hashUsing(null)' < value-2.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing(null)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `null`.
+--
+exit 1
+
+$ fvi 'value.hashUsing("")' < value-2.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing("")`: Unknown hash algorithm: ``.
+--
+exit 1
+
+$ fvi 'value.hashUsing("FID1")' < value-2.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing("FID1")`: Unknown hash algorithm: `FID1`.
+--
+exit 1
+
+# On a `string` receiver: "stringy"
+
+value-3.txt:
+"stringy"
+--
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value-3.txt
+(#fid1:FNDNHpsOECxMGlbqCcWXPb7T4LimvFdFCOA04qPh9DI#)
+--
+
+$ fvi 'value.hashUsing("fid1", 1)' < value-3.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing("fid1", 1)`: Method `.hashUsing()` takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi 'value.hashUsing((: 0x ff :))' < value-3.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing((: 0x ff :))`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `bytes`.
+--
+exit 1
+
+# On a `instance` receiver: (: Donut@2: { filled: false } :)
+
+value-4.txt:
+(: Donut@2: { filled: false } :)
+--
+
+$ fvi --write-format=compact \
+  'value.hashUsing("fid1"); value.payload.hashUsing("fid1")' < value-4.txt
+(#fid1:KhSbcRcOYwsIl6hJxAodCR0G4YJuwNDKEB6Cq9segyo#)
+(#fid1:Jtw2Ld9R16e72A1UXYFEdn8jyX1oV4921qDPPDUy5PE#)
+--
+
+$ fvi 'value.hashUsing((: T: 1 :))' < value-4.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing((: T: 1 :))`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `instance`.
+--
+exit 1
+
+# On a `null` receiver: null
+
+value-5.txt:
+null
+--
+
+$ fvi --write-format=compact 'value.hashUsing("fid1")' < value-5.txt
+(#fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg#)
+--
+
+$ fvi 'value.hashUsing(1.5)' < value-5.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing(1.5)`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `float`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing(/* a comment */ "fid1")' < \
+  value-5.txt
+(#fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg#)
+--
+
+# On a `epochNsec` receiver: (= epochNsec: 5 =)
+
+value-6.txt:
+(= epochNsec: 5 =)
+--
+
+$ fvi --write-format=compact \
+  'value.hashUsing("fid1"); value.value.hashUsing("fid1"); value.hashUsing("fid1").tag' \
+  < value-6.txt
+(#fid1:eOvLBYbjPo36bmpcVKCH8-AkbLybn0thJYpYyqEUyak#)
+(#fid1:t2XatPReZkGxksq1Vq4mmnPEQxLyc3VBDHxEoxrZLYo#)
+"fid1"
+--
+
+# On a `array` receiver: [1, 2]
+
+value-7.txt:
+[1, 2]
+--
+
+$ fvi --write-format=compact \
+  'value.hashUsing("fid1"); value.hash; value[0].hash; value.hashUsing("fid1").hash' \
+  < value-7.txt
+(#fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY#)
+(#fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY#)
+(#fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c#)
+(#fid1:1Zgq9UurFMGr-hil8vrdQX72rb4hzM0lZf9xF-CVvpA#)
+--
+
+$ fvi 'value.hash()' < value-7.txt
+--
+stderr:
+fvi: stdin: In step `.hash()`: Unknown method `.hash()`.
+--
+exit 1
+
+$ fvi 'value.hash("fid1")' < value-7.txt
+--
+stderr:
+fvi: stdin: In step `.hash("fid1")`: Unknown method `.hash()`.
+--
+exit 1
+
+# On a `array` receiver: [1, 2]
+
+value-8.txt:
+[1, 2]
+--
+
+$ fvi --write-format=compact value.hash < value-8.txt
+(#fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY#)
+--
+
+$ fvi 'value.hashUsing("sha256")' < value-8.txt
+--
+stderr:
+fvi: stdin: In step `.hashUsing("sha256")`: Unknown hash algorithm: `sha256`.
+--
+exit 1
+
+$ fvi 'value.hash()' < value-8.txt
+--
+stderr:
+fvi: stdin: In step `.hash()`: Unknown method `.hash()`.
+--
+exit 1
+
+$ fvi --write-format=compact value.hash.hash < value-8.txt
+(#fid1:1Zgq9UurFMGr-hil8vrdQX72rb4hzM0lZf9xF-CVvpA#)
+--

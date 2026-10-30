@@ -1,3 +1,7 @@
+# Generated from the labs hash conformance fixture, entry "error with every
+# field" (2-hash-byte-format.md section 4.14). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
 --

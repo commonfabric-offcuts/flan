@@ -1,3 +1,5 @@
+# Texts the parser refuses as `integer` values, with their errors.
+
 reject-1.txt:
 007
 -- no-newline

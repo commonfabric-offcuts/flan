@@ -1,3 +1,6 @@
+# Canonical round trips of `record` values: the compact and indented forms are
+# each other's output.
+
 indented-1.txt:
 {}
 --

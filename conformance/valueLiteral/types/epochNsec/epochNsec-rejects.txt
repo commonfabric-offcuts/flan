@@ -1,3 +1,5 @@
+# Texts the parser refuses as `epochNsec` values, with their errors.
+
 reject-1.txt:
 (= epochNsec: 1.5 =)
 -- no-newline

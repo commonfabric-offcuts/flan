@@ -1,3 +1,5 @@
+# Texts the parser refuses as primitive forms, with their errors.
+
 reject-1.txt:
 (= array: [] =)
 -- no-newline

@@ -1,3 +1,5 @@
+# Non-canonical `integer` texts and the canonical output each produces.
+
 source-1.txt:
 0x1F
 --

@@ -1,3 +1,5 @@
+# Non-canonical `float` texts and the canonical output each produces.
+
 source-1.txt:
 1E5
 --

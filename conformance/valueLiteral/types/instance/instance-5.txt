@@ -1,9 +1,0 @@
-value.txt:
-(: "": 1 :)
---
-
-$ fvi --write-format=compact 'value.type; value.tag; value.payload' < value.txt
-"instance"
-""
-1
---

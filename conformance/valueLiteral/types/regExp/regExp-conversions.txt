@@ -1,3 +1,5 @@
+# Non-canonical `regExp` texts and the canonical output each produces.
+
 source-1.txt:
 (= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
 --

@@ -1,3 +1,6 @@
+# Canonical round trips of `hash` values: the compact and indented forms are
+# each other's output.
+
 indented-1.txt:
 (# sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU #)
 --

@@ -1,3 +1,5 @@
+# Texts the parser refuses as `regExp` values, with their errors.
+
 reject-1.txt:
 (= regExp: { source: "a+b", flags: "i" } =)
 -- no-newline

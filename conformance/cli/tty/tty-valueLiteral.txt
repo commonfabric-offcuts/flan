@@ -1,3 +1,6 @@
+# Colored output of value-syntax input: depths, modes, palettes, width, the
+# right margin, the border, and wrapping.
+
 source-1.txt:
 { key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
 --

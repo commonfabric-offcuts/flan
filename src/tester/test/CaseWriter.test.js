@@ -46,3 +46,27 @@ describe('wrapCommand()', () => {
       .toStrictEqual(['$ fvi a b \\', '  c < v']);
   });
 });
+
+describe('comment()', () => {
+  test('wraps long text at spaces within the line width, honoring newlines', () => {
+    const writer = new CaseWriter();
+    const long   = 'word '.repeat(30).trim();
+
+    writer.comment(`${long}\nsecond paragraph`);
+
+    const lines = writer.text.split('\n').filter((l) => l !== '');
+
+    expect(lines.every((l) => l.startsWith('# '))).toBe(true);
+    expect(lines.every((l) => l.length <= CaseWriter.LINE_WIDTH)).toBe(true);
+    expect(lines[lines.length - 1]).toBe('# second paragraph');
+    expect(lines.slice(0, -1).join(' ').replace(/# /g, '')).toBe(long);
+  });
+
+  test('comes first in a file with no blank line before it', () => {
+    const writer = new CaseWriter();
+
+    writer.comment('Header.');
+    writer.file('v.txt', '1\n');
+    expect(writer.text).toBe('# Header.\n\nv.txt:\n1\n--\n');
+  });
+});

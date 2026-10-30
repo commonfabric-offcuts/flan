@@ -34,10 +34,19 @@ input is read, and the tooling finds case files by their area directory and
 name wherever they sit.
 
 Within a group, the cases are separated into directories named for the
-general area being tested, each `<area>/<area>-<anything>.txt`; the area is
-a lowerCamel identifier, and the file name repeats it. Every such file is a
-case file in the one format below. The rest of a file's name is free: the
-files an area holds are named for what they cover.
+general area being tested, each `<area>/<area>-<what>.txt`; the area is a
+lowerCamel identifier, and the file name repeats it. Every such file is a
+case file in the one format below, and every file begins with a `#` header
+comment saying what it demonstrates. `<what>` names that too. Four names
+recur: `round-trips` (canonical text is stable in both output forms),
+`conversions` (non-canonical input and the canonical output it produces),
+`rejects` (texts the parser refuses, with their errors), and `accessors`
+(accessors and methods evaluated against values of the area, successes and
+runtime errors together, one file section per value). Where an area tests
+something else, the name says what: `comments-parsing`, `method-calls`,
+`series-reading`, `tty-fvj1`, and so on. The generated areas under `labs/`
+are the exception: their files are numbered in fixture order, and each
+file's header names the fixture entry it came from.
 
 ## Case files
 

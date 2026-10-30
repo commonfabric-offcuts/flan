@@ -19,13 +19,22 @@ export class CaseWriter {
   }
 
   /**
-   * Adds a comment line.
+   * Adds a comment: one or more `#` lines. The text is wrapped at spaces so
+   * that each line stays within {@link CaseWriter.LINE_WIDTH}; a newline in
+   * the text forces a line break.
    *
    * @param {string} text The comment text.
    */
   comment(text) {
     this.#blank();
-    this.#lines.push(`# ${text}`);
+
+    const width = CaseWriter.LINE_WIDTH - '# '.length;
+
+    for (const paragraph of text.split('\n')) {
+      for (const line of CaseWriter.wrapText(paragraph, width)) {
+        this.#lines.push(`# ${line}`);
+      }
+    }
   }
 
   /**
@@ -116,6 +125,33 @@ export class CaseWriter {
 
   /** @type {RegExp} Matcher for a block terminator. */
   static #TERMINATOR_REGEX = /^--(?: (no-newline)| < (\S+))?$/;
+
+  /**
+   * Wraps text at spaces so that no line exceeds a width (a word longer than
+   * the width stands alone on its line).
+   *
+   * @param {string} text The text.
+   * @param {number} width The maximum line width, in columns.
+   * @returns {Array<string>} The lines.
+   */
+  static wrapText(text, width) {
+    const lines = [];
+    let   line  = '';
+
+    for (const word of text.split(' ')) {
+      if (line === '') {
+        line = word;
+      } else if ((line.length + 1 + word.length) <= width) {
+        line = `${line} ${word}`;
+      } else {
+        lines.push(line);
+        line = word;
+      }
+    }
+
+    lines.push(line);
+    return lines;
+  }
 
   /** @type {number} The width case files keep their command lines within. */
   static LINE_WIDTH = 80;

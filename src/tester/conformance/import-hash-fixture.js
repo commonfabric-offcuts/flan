@@ -112,6 +112,7 @@ function caseTextOf(fvi, entry) {
   const writer   = new CaseWriter();
   const args     = ['--read-format=fvj1', '--write-format=compact'];
 
+  writer.comment(`Generated from the labs hash conformance fixture, entry "${entry.name}" (${entry.section}). Regenerate with scripts/dev-sync-labs-fixtures.`);
   writer.file('value.txt', `${entry.text}\n`);
   writer.command(
     CaseWriter.fviCommand(

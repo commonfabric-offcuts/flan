@@ -1,0 +1,46 @@
+# FVJ1 texts read and probed: instances, standard types, holes, and nesting.
+
+# An FVJ1 instance of an unknown tag with a record state.
+
+value-1.txt:
+fvj1:{"/Donut@2":{"coated":true,"filled":false,"n":{"/BigInt@1":"AQ"}}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type; value.tag; value.payload["n"]; value.payload["n"].type; value.payload["coated"]; value.payload.size' \
+  < value-1.txt
+"instance"
+"Donut@2"
+1
+"integer"
+true
+3
+--
+
+# Value: fvj1:[1,{"/hole":2},{"/Undefined@1":null},"x"]
+
+value-2.txt:
+fvj1:[1,{"/hole":2},{"/Undefined@1":null},"x"]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type; value.length; value.size; value[0]; value[0].type' < value-2.txt
+"array"
+5
+3
+1.
+"float"
+--
+
+$ fvi --read-format=fvj1 'value[1]' < value-2.txt
+--
+stderr:
+fvi: stdin: In step `[1]`: Index 1 is a hole.
+--
+exit 1
+
+$ fvi --read-format=fvj1 --write-format=compact 'value[3]; value[4].length' < \
+  value-2.txt
+undefined
+1
+--

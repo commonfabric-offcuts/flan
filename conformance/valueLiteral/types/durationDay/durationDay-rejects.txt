@@ -1,3 +1,5 @@
+# Texts the parser refuses as `durationDay` values, with their errors.
+
 reject-1.txt:
 (= durationDay: 1.5 =)
 -- no-newline

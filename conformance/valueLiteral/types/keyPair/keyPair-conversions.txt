@@ -1,3 +1,5 @@
+# Non-canonical `keyPair` texts and the canonical output each produces.
+
 source-1.txt:
 (= keyPair: { publicKey: (: 0x 01 :), privateKey: (: 0x 02 :), algorithm: "Ed25519" } =)
 --

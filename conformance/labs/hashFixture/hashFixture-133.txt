@@ -1,3 +1,7 @@
+# Generated from the labs hash conformance fixture, entry "FabricRegExp, example
+# 1" (2-hash-byte-format.md section 4.16). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a+"}}
 --

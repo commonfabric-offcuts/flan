@@ -1,3 +1,5 @@
+# Non-canonical `durationDay` texts and the canonical output each produces.
+
 source-1.txt:
 (= durationDay: 0x10 =)
 --

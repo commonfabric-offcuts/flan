@@ -1,0 +1,82 @@
+# Accessors and methods on `string` values.
+
+# Value: "florp"
+
+value-1.txt:
+"florp"
+--
+
+$ fvi --write-format=compact \
+  'value.type; value.length; value.size; value[0]; value[1]; value[2]; value[3]; value[4]' \
+  < value-1.txt
+"string"
+5
+5
+"f"
+"l"
+"o"
+"r"
+"p"
+--
+
+$ fvi 'value[5]' < value-1.txt
+--
+stderr:
+fvi: stdin: In step `[5]`: Index 5 out of range (length 5).
+--
+exit 1
+
+$ fvi 'value[-1]' < value-1.txt
+--
+stderr:
+fvi: stdin: In step `[-1]`: Index -1 out of range (length 5).
+--
+exit 1
+
+$ fvi value.payload < value-1.txt
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `string`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
+(#fid1:lWCR8xdQT6piW9ye_02-uUejEwSdBC3ZRkXdftDwsHE#)
+(#fid1:lWCR8xdQT6piW9ye_02-uUejEwSdBC3ZRkXdftDwsHE#)
+--
+
+# Value: "a\"b\\c\td\re\u{41}\u{1F600}\u{D800}"
+
+value-2.txt:
+"a\"b\\c\td\re\u{41}\u{1F600}\u{D800}"
+--
+
+$ fvi --write-format=compact \
+  'value.type; value.length; value.size; value[1]; value[3]; value[5]; value[7]; value[9]; value[10]; value[10].length; value[11]; value[11].length' \
+  < value-2.txt
+"string"
+12
+12
+"\""
+"\\"
+"\t"
+"\r"
+"A"
+"😀"
+1
+"\u{d800}"
+1
+--
+
+# A string with a line continuation.
+
+value-3.txt:
+"abc\
+def"
+--
+
+$ fvi --write-format=compact 'value.length; value[2]; value[3]' < value-3.txt
+6
+"c"
+"d"
+--

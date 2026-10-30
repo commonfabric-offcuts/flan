@@ -1,3 +1,7 @@
+# Generated from the labs hash conformance fixture, entry "string of 66 WTF-8
+# bytes in lone surrogates" (2-hash-byte-format.md section 4.4). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:"\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800\ud800"
 --

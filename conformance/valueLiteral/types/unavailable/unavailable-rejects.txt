@@ -1,3 +1,5 @@
+# Texts the parser refuses as `unavailable` values, with their errors.
+
 reject-1.txt:
 (= unavailable: { reason: "bogus" } =)
 -- no-newline

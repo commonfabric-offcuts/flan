@@ -1,3 +1,5 @@
+# Non-canonical `instance` texts and the canonical output each produces.
+
 source-1.txt:
 (:  Donut@2:  { b: 1, a: 2 }  :)
 --

@@ -1,3 +1,5 @@
+# Texts the parser refuses as `null` values, with their errors.
+
 reject-1.txt:
 nul
 -- no-newline

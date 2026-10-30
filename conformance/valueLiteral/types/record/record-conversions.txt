@@ -1,3 +1,5 @@
+# Non-canonical `record` texts and the canonical output each produces.
+
 source-1.txt:
 { b: 1, a: 2 }
 --

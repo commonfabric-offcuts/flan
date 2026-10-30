@@ -1,3 +1,5 @@
+# Non-canonical primitive-form texts and the canonical output each produces.
+
 source-1.txt:
 (= integer: 1234 =)
 --

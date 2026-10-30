@@ -1,3 +1,7 @@
+# Generated from the labs hash conformance fixture, entry "registered symbol
+# with a key of 65 UTF-8 bytes" (2-hash-byte-format.md section 4.6). Regenerate
+# with scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/Symbol@1":"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}
 --

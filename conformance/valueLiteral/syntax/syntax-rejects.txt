@@ -1,3 +1,6 @@
+# Texts refused at the top level of the syntax (stray tokens, two values), with
+# their errors.
+
 reject-1.txt:
 1 2
 -- no-newline

@@ -1,3 +1,7 @@
+# Generated from the labs FVJ1 conformance fixture, entry "registered symbol"
+# (3-json-encoding.md section 3, `Symbol@1`). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/Symbol@1":"key"}
 --

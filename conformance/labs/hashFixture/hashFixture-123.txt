@@ -1,3 +1,7 @@
+# Generated from the labs hash conformance fixture, entry "FabricEpochDay,
+# example 1" (2-hash-byte-format.md section 4.10). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/EpochDay@1":"TiA"}
 --

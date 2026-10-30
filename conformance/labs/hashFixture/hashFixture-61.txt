@@ -1,3 +1,7 @@
+# Generated from the labs hash conformance fixture, entry "epoch nanoseconds
+# minus 2^63" (2-hash-byte-format.md section 4.9). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+
 value.txt:
 fvj1:{"/EpochNsec@1":"gAAAAAAAAAA"}
 --

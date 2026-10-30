@@ -1,8 +1,0 @@
-value.txt:
-(= symbol: @florp =)
---
-
-$ fvi --write-format=compact 'value.type; value.string' < value.txt
-"symbol"
-"florp"
---
