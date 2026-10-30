@@ -1,0 +1,58 @@
+# Input bytes are decoded as UTF-8. The `values` sections here are also the
+# preflight for that section form: the first case is as simple as it gets.
+
+plain.txt: values
+"1\n"
+--
+
+bom.txt: values
+(: 0x efbbbf :) "1\n"
+--
+
+invalid.txt: values
+"1 " (: 0x ff :) "\n"
+--
+
+# A value, then a sequence cut off by the end of the input.
+truncated.txt: values
+"1 " (: 0x e282 :)
+--
+
+control.txt: values
+"\"a" (: 0x 01 :) "b\"\n"
+--
+
+$ fvi < plain.txt
+1
+--
+
+# A byte-order mark is not allowed.
+$ fvi < bom.txt
+--
+stderr:
+fvi: stdin:1:1: Unexpected character: `\u{feff}`.
+--
+exit 1
+
+$ fvi < invalid.txt
+--
+stderr:
+fvi: stdin:1:3: Invalid UTF-8 byte sequence at byte 2.
+--
+exit 1
+
+$ fvi < truncated.txt
+1
+--
+stderr:
+fvi: stdin:1:3: Invalid UTF-8 byte sequence at byte 2.
+--
+exit 1
+
+# A raw control character inside a string.
+$ fvi < control.txt
+--
+stderr:
+fvi: stdin:1:3: Unescaped control character `\u{1}` in string.
+--
+exit 1

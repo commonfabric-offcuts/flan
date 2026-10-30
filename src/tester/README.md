@@ -33,9 +33,6 @@ there, and `scripts/dev-test` drives it.
     command line through a real shell with any `fvi` as the implementation
     under test, per the harness contract in `conformance/README.md`.
     `scripts/dev-conformance` wraps it.
-  * `convert-old-cases.js`: the one-time migration of case files from the
-    format that preceded the unified one (2026-10-29); it keeps the former
-    format's parser, so that nothing else has to.
   * `import-fvj1-fixture.js`: converts the `labs` project's FVJ1 conformance
     fixture into case files for the `fvj1/labsFixture` area; its header and
     `conformance/README.md` say how

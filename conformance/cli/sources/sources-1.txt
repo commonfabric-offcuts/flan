@@ -1,0 +1,82 @@
+# Where input comes from: files, stdin, and the command line.
+
+one.txt:
+1
+--
+
+two.txt:
+"two"
+--
+
+# A value cannot straddle the boundary between files.
+open.txt:
+[2,
+--
+
+close.txt:
+3]
+--
+
+$ fvi --read-from=one.txt
+1
+--
+
+# Several files in series mode, in order.
+$ fvi --read-from=one.txt --read-from=two.txt --write-format=compact
+1
+"two"
+--
+
+$ fvi --read-from=open.txt --read-from=close.txt --write-format=compact
+--
+stderr:
+fvi: open.txt:2:1: Expected a value.
+--
+exit 1
+
+# `-` is stdin, and mixes with files.
+$ fvi --read-from=one.txt --read-from=- --write-format=compact < two.txt
+1
+"two"
+--
+
+$ fvi --value=123
+123
+--
+
+$ fvi --value='"blorp"' --value='"bloop"'
+"blorp"
+"bloop"
+--
+
+# `--read=one-literal-string` reads its one source as text.
+$ fvi --read=one-literal-string --read-from=one.txt
+"1\n"
+--
+
+# `--value` is mutually exclusive with `--read`.
+$ fvi --read=one-literal-string --value=1
+--
+stderr:
+fvi: `--value` cannot be combined with `--read`.
+Try `fvi --help`.
+--
+exit 2
+
+# `--read-from` may be repeated only in value-stream mode.
+$ fvi --read=one-value --read-from=one.txt --read-from=two.txt
+--
+stderr:
+fvi: `--read-from` can only be repeated with `--read=value-stream`.
+Try `fvi --help`.
+--
+exit 2
+
+# `--value` is mutually exclusive with `--read-from`.
+$ fvi --read-from=one.txt --value=1
+--
+stderr:
+fvi: `--value` cannot be combined with `--read-from`.
+Try `fvi --help`.
+--
+exit 2

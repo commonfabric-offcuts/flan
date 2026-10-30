@@ -1,0 +1,29 @@
+# `--help`, `--version`, and `--`.
+
+value.txt:
+1
+--
+
+# `--help` writes to stdout only and succeeds; its text is the
+# implementation's own, so only that much is pinned.
+$ fvi --help > /dev/null
+--
+
+# `--version` prints `fvi <version>`.
+$ fvi --version | sed -E 's/^fvi [0-9]+\.[0-9]+\.[0-9]+$/fvi <version>/'
+fvi <version>
+--
+
+# `--` ends the options.
+$ fvi -- value.type < value.txt
+"integer"
+--
+
+# After `--`, an argument is the expression even when it starts with `-`.
+$ fvi -- --bogus < value.txt
+--
+stderr:
+fvi: Invalid expression: 1:1: Unexpected token `--bogus`; expected `value`.
+Try `fvi --help`.
+--
+exit 2
