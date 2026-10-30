@@ -91,7 +91,7 @@ export class Fvj1Stringifier {
    */
   static #base64urlSpan(bytes) {
     return Fvj1Stringifier.#stringSpan(
-      SpanKind.PAYLOAD, Base64Url.encode(bytes));
+      SpanKind.BYTES, Base64Url.encode(bytes));
   }
 
   /**

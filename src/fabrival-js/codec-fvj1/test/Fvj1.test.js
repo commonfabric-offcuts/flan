@@ -313,7 +313,7 @@ describe('Fvj1Stringifier.spans()', () => {
   test('gives each piece its kind', () => {
     expect(kindsOf('[1, 2.5, "s", true, null, undefined, @sym, nan]')).toStrictEqual([
       'prefix:fvj1:', 'delimiter:[',
-      'delimiter:{', 'type:"/BigInt@1"', 'punctuation::', 'payload:"AQ"', 'delimiter:}',
+      'delimiter:{', 'type:"/BigInt@1"', 'punctuation::', 'bytes:"AQ"', 'delimiter:}',
       'punctuation:,', 'float:2.5', 'punctuation:,', 'string:"s"', 'punctuation:,',
       'boolean:true', 'punctuation:,', 'null:null', 'punctuation:,',
       'delimiter:{', 'type:"/Undefined@1"', 'punctuation::', 'null:null', 'delimiter:}',
@@ -330,7 +330,7 @@ describe('Fvj1Stringifier.spans()', () => {
       'delimiter:[', 'delimiter:{', 'type:"/hole"', 'punctuation::', 'integer:2', 'delimiter:}', 'delimiter:]',
       'punctuation:,', 'key:"a"', 'punctuation::',
       'delimiter:{', 'type:"/Hash@1"', 'punctuation::',
-      'delimiter:{', 'key:"hash"', 'punctuation::', 'payload:"AQID"', 'punctuation:,',
+      'delimiter:{', 'key:"hash"', 'punctuation::', 'bytes:"AQID"', 'punctuation:,',
       'key:"tag"', 'punctuation::', 'type:"fid1"', 'delimiter:}', 'delimiter:}',
       'delimiter:}', 'delimiter:}'
     ]);

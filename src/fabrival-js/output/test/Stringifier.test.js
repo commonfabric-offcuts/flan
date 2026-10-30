@@ -115,12 +115,12 @@ describe('spans()', () => {
       ]);
     expect(kindsOf('(: Tag@1: (# fid1: AQID #) :)', 'compact')).toStrictEqual([
       'delimiter:(:', 'type:Tag@1', 'punctuation::', 'delimiter:(#',
-      'type:fid1', 'punctuation::', 'payload:AQID', 'delimiter:#)',
+      'type:fid1', 'punctuation::', 'bytes:AQID', 'delimiter:#)',
       'delimiter::)'
     ]);
     expect(kindsOf('[(# 0x 0102 #), (= epochDay: 7 =), (#0x#)]', 'compact')).toStrictEqual([
       'delimiter:[', 'delimiter:(#', 'keyword:0x', 'whitespace: ',
-      'payload:0102', 'delimiter:#)', 'punctuation:,', 'delimiter:(=',
+      'bytes:0102', 'delimiter:#)', 'punctuation:,', 'delimiter:(=',
       'type:epochDay', 'punctuation::', 'integer:7', 'delimiter:=)',
       'punctuation:,', 'delimiter:(#', 'keyword:0x', 'delimiter:#)',
       'delimiter:]'
@@ -139,20 +139,20 @@ describe('spans()', () => {
         'delimiter:]', 'punctuation:,', 'whitespace:\n', 'indent:  ',
         'key:b', 'punctuation::', 'whitespace: ',
         'delimiter:(#', 'whitespace: ', 'type:h', 'punctuation::',
-        'whitespace: ', 'payload:AQ', 'whitespace: ', 'delimiter:#)',
+        'whitespace: ', 'bytes:AQ', 'whitespace: ', 'delimiter:#)',
         'whitespace:\n', 'delimiter:}'
       ]);
     expect(kindsOf('(# 0x 0102030405 #)', 'simple-indented')).toStrictEqual([
       'delimiter:(#', 'whitespace: ', 'keyword:0x', 'whitespace: ',
-      'payload:01020304', 'whitespace: ', 'payload:05', 'whitespace: ',
+      'bytes:01020304', 'whitespace: ', 'bytes:05', 'whitespace: ',
       'delimiter:#)'
     ]);
     expect(kindsOf(`(# 0x ${'01'.repeat(17)} #)`, 'simple-indented'))
       .toStrictEqual([
         'delimiter:(#', 'whitespace: ', 'keyword:0x', 'whitespace:\n',
-        'indent:  ', 'payload:01010101', 'whitespace: ', 'payload:01010101',
-        'whitespace: ', 'payload:01010101', 'whitespace: ',
-        'payload:01010101', 'whitespace:\n', 'indent:  ', 'payload:01',
+        'indent:  ', 'bytes:01010101', 'whitespace: ', 'bytes:01010101',
+        'whitespace: ', 'bytes:01010101', 'whitespace: ',
+        'bytes:01010101', 'whitespace:\n', 'indent:  ', 'bytes:01',
         'whitespace:\n', 'delimiter:#)'
       ]);
     expect(kindsOf('(= epochDay: 7 =)', 'simple-indented')).toStrictEqual([

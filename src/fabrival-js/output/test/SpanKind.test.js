@@ -7,7 +7,7 @@ describe('SpanKind', () => {
 
     expect(names).toStrictEqual([
       'punctuation', 'delimiter', 'key', 'string', 'integer', 'float',
-      'boolean', 'null', 'keyword', 'type', 'payload', 'symbol', 'whitespace',
+      'boolean', 'null', 'keyword', 'type', 'bytes', 'symbol', 'whitespace',
       'indent', 'rightMargin', 'border', 'prefix'
     ]);
     expect(new Set(SpanKind.ALL).size).toBe(17);

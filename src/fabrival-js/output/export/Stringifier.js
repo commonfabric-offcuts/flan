@@ -113,7 +113,7 @@ export class Stringifier {
         }
         return [
           d('(#'), kw('0x'), Stringifier.#SPACE,
-          new Span(SpanKind.PAYLOAD, Stringifier.#hexOf(bytes)),
+          new Span(SpanKind.BYTES, Stringifier.#hexOf(bytes)),
           d('#)')
         ];
       }
@@ -121,7 +121,7 @@ export class Stringifier {
       case 'hash': {
         return [
           d('(#'), Stringifier.#tagSpan(value.tag, false), Stringifier.#COLON,
-          new Span(SpanKind.PAYLOAD, Base64Url.encode(value.bytes.value)),
+          new Span(SpanKind.BYTES, Base64Url.encode(value.bytes.value)),
           d('#)')
         ];
       }
@@ -208,7 +208,7 @@ export class Stringifier {
             if (j !== i) {
               result.push(Stringifier.#SPACE);
             }
-            result.push(new Span(SpanKind.PAYLOAD, Stringifier.#hexOf(group)));
+            result.push(new Span(SpanKind.BYTES, Stringifier.#hexOf(group)));
           }
         }
         result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indent)), d('#)'));
@@ -219,7 +219,7 @@ export class Stringifier {
         return [
           d('(#'), Stringifier.#SPACE, Stringifier.#tagSpan(value.tag, false),
           Stringifier.#COLON, Stringifier.#SPACE,
-          new Span(SpanKind.PAYLOAD, Base64Url.encode(value.bytes.value)),
+          new Span(SpanKind.BYTES, Base64Url.encode(value.bytes.value)),
           Stringifier.#SPACE, d('#)')
         ];
       }

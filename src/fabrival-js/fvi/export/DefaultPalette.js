@@ -23,7 +23,7 @@ export class DefaultPalette {
   null:    { color: "red" },
   keyword: { bold: true, dim: true },
   type:    { bold: true, color: "blue" },
-  payload: { color: "magenta" },
+  bytes:   { color: "magenta" },
   symbol:  { color: "green" },
   prefix:  { bold: true, dim: true }
 }`;
@@ -39,7 +39,7 @@ export class DefaultPalette {
   null:    { color: "brightRed" },
   keyword: { bold: true, dim: true },
   type:    { bold: true, color: "brightBlue" },
-  payload: { color: "magenta" },
+  bytes:   { color: "magenta" },
   symbol:  { color: "green" },
   prefix:  { bold: true, dim: true }
 }`;

@@ -78,10 +78,10 @@ export class SpanKind {
   static TYPE = new SpanKind('type');
 
   /**
-   * @type {SpanKind} Opaque payload text: a hash's base64url, the hex of a
+   * @type {SpanKind} The digits of a byte buffer or hash: the hex of a
    * bytes value, and FVJ1's base64url state strings.
    */
-  static PAYLOAD = new SpanKind('payload');
+  static BYTES = new SpanKind('bytes');
 
   /** @type {SpanKind} A symbol, `@` included, or FVJ1's symbol state. */
   static SYMBOL = new SpanKind('symbol');
@@ -117,7 +117,7 @@ export class SpanKind {
     SpanKind.PUNCTUATION, SpanKind.DELIMITER, SpanKind.KEY, SpanKind.STRING,
     SpanKind.INTEGER, SpanKind.FLOAT, SpanKind.BOOLEAN, SpanKind.NULL,
     SpanKind.KEYWORD,
-    SpanKind.TYPE, SpanKind.PAYLOAD, SpanKind.SYMBOL, SpanKind.WHITESPACE,
+    SpanKind.TYPE, SpanKind.BYTES, SpanKind.SYMBOL, SpanKind.WHITESPACE,
     SpanKind.INDENT, SpanKind.RIGHT_MARGIN, SpanKind.BORDER, SpanKind.PREFIX
   ]);
 

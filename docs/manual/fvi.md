@@ -429,7 +429,7 @@ $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | 
 | `type`        | A primitive form's type name, an instance tag, and a hash    |
 |               | algorithm tag; in FVJ1, a tag or escape key such as          |
 |               | `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.         |
-| `payload`     | A hash's base64url, the hex of a bytes value; in FVJ1, a     |
+| `bytes`       | The hex of a bytes value, a hash's base64url; in FVJ1, a     |
 |               | base64url state string.                                      |
 | `symbol`      | A symbol, `@` included; in FVJ1, a symbol's state.           |
 | `whitespace`  | Internal whitespace: the spaces inside forms and between     |
@@ -527,7 +527,7 @@ reads the same form. The `light` palette:
   null:    { color: "red" },
   keyword: { bold: true, dim: true },
   type:    { bold: true, color: "blue" },
-  payload: { color: "magenta" },
+  bytes:   { color: "magenta" },
   symbol:  { color: "green" },
   prefix:  { bold: true, dim: true }
 }
@@ -546,7 +546,7 @@ The `dark` palette:
   null:    { color: "brightRed" },
   keyword: { bold: true, dim: true },
   type:    { bold: true, color: "brightBlue" },
-  payload: { color: "magenta" },
+  bytes:   { color: "magenta" },
   symbol:  { color: "green" },
   prefix:  { bold: true, dim: true }
 }

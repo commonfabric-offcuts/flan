@@ -7,7 +7,7 @@ const palette = new Palette([
   ['key',     new Style({ bold: true })],
   ['string',  new Style({ color: Color.GREEN })],
   ['symbol',  new Style({ bold: true, dim: true, color: Color.CYAN })],
-  ['payload', new Style({ dim: true, color: new Color({ rgb: 'a6e22e' }) })]
+  ['bytes', new Style({ dim: true, color: new Color({ rgb: 'a6e22e' }) })]
 ]);
 
 const spans = [
@@ -61,13 +61,13 @@ describe('AnsiRenderer', () => {
   });
 
   test('writes a derived color at each depth', () => {
-    const payload = [new Span(SpanKind.PAYLOAD, 'AQ')];
+    const bytes = [new Span(SpanKind.BYTES, 'AQ')];
 
-    expect(new AnsiRenderer('ansi16', palette).render(payload))
+    expect(new AnsiRenderer('ansi16', palette).render(bytes))
       .toBe(`${ESC}[2;33mAQ${ESC}[0m`);
-    expect(new AnsiRenderer('xterm256', palette).render(payload))
+    expect(new AnsiRenderer('xterm256', palette).render(bytes))
       .toBe(`${ESC}[2;38;5;148mAQ${ESC}[0m`);
-    expect(new AnsiRenderer('rgb', palette).render(payload))
+    expect(new AnsiRenderer('rgb', palette).render(bytes))
       .toBe(`${ESC}[2;38;2;166;226;46mAQ${ESC}[0m`);
   });
 
