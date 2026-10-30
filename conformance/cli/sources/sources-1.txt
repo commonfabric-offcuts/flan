@@ -80,3 +80,11 @@ fvi: `--value` cannot be combined with `--read-from`.
 Try `fvi --help`.
 --
 exit 2
+
+# A file that cannot be opened: the error names the path.
+$ fvi --read-from=missing.txt
+--
+stderr:
+fvi: missing.txt: Cannot open file.
+--
+exit 1

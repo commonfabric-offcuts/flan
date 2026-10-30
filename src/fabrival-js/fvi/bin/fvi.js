@@ -56,7 +56,13 @@ function write(fd, text) {
  * @throws {Error} Thrown if the file cannot be opened.
  */
 function openSource(path) {
-  const fd = (path === '-') ? 0 : openSync(path, 'r');
+  let fd;
+
+  try {
+    fd = (path === '-') ? 0 : openSync(path, 'r');
+  } catch {
+    throw new Error('Cannot open file.');
+  }
 
   return {
     read:  (buffer) => readSome(fd, buffer),

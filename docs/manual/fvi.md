@@ -127,8 +127,8 @@ $ fvi --write-format=compact --read-from=header.txt --read-from=- < body.txt
 ```
 
 Combining `--read-from` with `--value` is an error. A file that cannot be
-opened or read is an error at the point it is reached, after any output already
-produced for earlier files.
+opened is an error at the point it is reached, after any output already
+produced for earlier files, reported as `fvi: <path>: Cannot open file.`
 
 ### Reading exactly one value
 
@@ -660,7 +660,15 @@ A usage error (status `2`) is any of:
 
 In every case, any output already produced for earlier values stays produced;
 `fvi` does not buffer results in order to withhold them on a later error. A
-usage error is reported before any input is read, so it produces no output.
+usage error is reported before any input is read, so it produces no output,
+and is reported as two lines on stderr:
+
+```
+fvi: <message>
+Try `fvi --help`.
+```
+
+A file that cannot be opened is reported as `fvi: <path>: Cannot open file.`
 
 A language-level error in the input (a value that does not parse, or an
 expression that cannot be evaluated) is reported as one line on stderr:

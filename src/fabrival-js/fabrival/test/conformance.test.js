@@ -98,7 +98,7 @@ function runFvi(file, args, stdin, env) {
       }
       const section = file.fileNamed(path);
       if (section === null) {
-        throw new Error(`ENOENT: no such file or directory, open '${path}'`);
+        throw new Error('Cannot open file.');
       }
       return inputOver(section.bytes);
     }
