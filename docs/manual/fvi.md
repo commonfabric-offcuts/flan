@@ -527,7 +527,7 @@ reads the same form. The `light` palette:
   null:    { color: "red" },
   keyword: { bold: true, dim: true },
   type:    { bold: true, color: "blue" },
-  payload: { color: "yellow" },
+  payload: { color: "magenta" },
   symbol:  { color: "green" },
   prefix:  { bold: true, dim: true }
 }
@@ -546,7 +546,7 @@ The `dark` palette:
   null:    { color: "brightRed" },
   keyword: { bold: true, dim: true },
   type:    { bold: true, color: "brightBlue" },
-  payload: { color: "yellow" },
+  payload: { color: "magenta" },
   symbol:  { color: "green" },
   prefix:  { bold: true, dim: true }
 }

@@ -61,7 +61,7 @@ describe('DefaultPalette', () => {
     expect(style('keyword')?.color).toBeNull();
     expect(style('type')?.bold).toBe(true);
     expect(style('type')?.color?.name).toBe('blue');
-    expect(style('payload')?.color?.name).toBe('yellow');
+    expect(style('payload')?.color?.name).toBe('magenta');
     expect(style('symbol')?.color?.name).toBe('green');
     expect(style('prefix')?.bold).toBe(true);
     expect(style('prefix')?.dim).toBe(true);
@@ -83,7 +83,7 @@ describe('DefaultPalette', () => {
     expect(style('keyword')?.color).toBeNull();
     expect(style('type')?.bold).toBe(true);
     expect(style('type')?.color?.name).toBe('brightBlue');
-    expect(style('payload')?.color?.name).toBe('yellow');
+    expect(style('payload')?.color?.name).toBe('magenta');
     expect(style('symbol')?.color?.name).toBe('green');
     expect(style('prefix')?.bold).toBe(true);
     expect(style('prefix')?.dim).toBe(true);
