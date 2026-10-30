@@ -52,7 +52,7 @@ describe('parse()', () => {
       'no newline here',
       '-- no-newline',
       'bytes.bin: values',
-      '(: 0x 0102 :) "x"',
+      '(# 0x 0102 #) "x"',
       '--',
       '$ fvi < in.txt',
       '# not a comment',
@@ -79,7 +79,7 @@ describe('parse()', () => {
     expect(section(file, 'in.txt').line).toBe(3);
     expect(text(section(file, 'raw.txt').bytes)).toBe('no newline here');
     expect(text(section(file, 'bytes.bin').bytes))
-      .toBe('<(: 0x 0102 :) "x">');
+      .toBe('<(# 0x 0102 #) "x">');
     expect(file.fileNamed('nope')).toBeNull();
 
     const [c1, c2, c3, c4] = file.commands;

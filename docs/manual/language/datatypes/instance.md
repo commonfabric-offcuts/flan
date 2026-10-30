@@ -36,10 +36,8 @@ Examples:
 (: "": null :)
 ```
 
-Note that this syntax shares its `(: ... :)` delimiters with
-[`bytes`](bytes.md). There is no ambiguity, because the `0x` that begins a
-byte array starts with a digit and so can never be an unquoted type tag. (A
-quoted `"0x"` is an ordinary tag, and `(: "0x": 1 :)` is an instance.)
+The `(: ... :)` delimiters are the instance form's alone. (A byte array is
+written in the `(# ... #)` form, as [`bytes`](bytes.md) describes.)
 
 ### Output forms
 

@@ -16,7 +16,7 @@ $ fvi --write-format=compact \
 "hash"
 "goodHash7"
 "string"
-(:0x000102030405060708:)
+(#0x 000102030405060708#)
 "bytes"
 9
 8
@@ -77,18 +77,18 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 --
 
 #
-# Value: (# "abc def": (: 0x00ff :) #)
+# Value: (# "abc def": 0x 00ff  #)
 #
 
 value-2.txt:
-(# "abc def": (: 0x00ff :) #)
+(# "abc def": 0x 00ff  #)
 --
 
 $ fvi --write-format=compact \
   'value.tag; value.bytes; value.bytes.size; value.bytes[1]; value' < \
   value-2.txt
 "abc def"
-(:0x00ff:)
+(#0x 00ff#)
 2
 255
 (#"abc def":AP8#)
@@ -124,5 +124,20 @@ $ fvi --write-format=compact 'value.tag; value.tag.length; value.bytes' < \
   value-4.txt
 ""
 0
-(:0x00:)
+(#0x 00#)
+--
+
+#
+# Value: payloads written with a base marker
+#
+
+value-5.txt:
+[(# fid1: 0x 010203 #), (# fid1: base64 AQ ID #), (# base64: AQID #)]
+--
+
+$ fvi --write-format=compact 'value[0].bytes; value[1].bytes; value[2].tag; value[2].bytes' < value-5.txt
+(#0x 010203#)
+(#0x 010203#)
+"base64"
+(#0x 010203#)
 --

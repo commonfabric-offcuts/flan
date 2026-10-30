@@ -9,7 +9,7 @@ reject-1.txt:
 $ fvi --read=one-value < reject-1.txt
 --
 stderr:
-fvi: stdin:1:7: Invalid hash payload: Padding is not allowed.
+fvi: stdin:1:7: Invalid base64 payload: Padding is not allowed.
 --
 exit 1
 
@@ -20,7 +20,7 @@ reject-2.txt:
 $ fvi --read=one-value < reject-2.txt
 --
 stderr:
-fvi: stdin:1:7: Invalid hash payload: Padding is not allowed.
+fvi: stdin:1:7: Invalid base64 payload: Padding is not allowed.
 --
 exit 1
 
@@ -31,7 +31,7 @@ reject-3.txt:
 $ fvi --read=one-value < reject-3.txt
 --
 stderr:
-fvi: stdin:1:7: Invalid hash payload: `+` is a standard base64 character; base64url uses `-` and `_`.
+fvi: stdin:1:7: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
 --
 exit 1
 
@@ -42,7 +42,7 @@ reject-4.txt:
 $ fvi --read=one-value < reject-4.txt
 --
 stderr:
-fvi: stdin:1:7: Invalid hash payload: Invalid base64url length.
+fvi: stdin:1:7: Invalid base64 payload: Invalid base64url length.
 --
 exit 1
 
@@ -53,7 +53,7 @@ reject-5.txt:
 $ fvi --read=one-value < reject-5.txt
 --
 stderr:
-fvi: stdin:1:7: Invalid hash payload: Invalid base64url length.
+fvi: stdin:1:7: Invalid base64 payload: Invalid base64url length.
 --
 exit 1
 
@@ -62,11 +62,8 @@ reject-6.txt:
 -- no-newline
 
 $ fvi --read=one-value < reject-6.txt
+(# x: AAEC #)
 --
-stderr:
-fvi: stdin:1:10: Unexpected token `EC`; expected `#)`.
---
-exit 1
 
 reject-7.txt:
 (# x #)
@@ -86,7 +83,7 @@ reject-8.txt:
 $ fvi --read=one-value < reject-8.txt
 --
 stderr:
-fvi: stdin:1:7: Unexpected token `#)`; expected a hash payload.
+fvi: stdin:1:7: Hash payload must be non-empty.
 --
 exit 1
 
@@ -97,7 +94,7 @@ reject-9.txt:
 $ fvi --read=one-value < reject-9.txt
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `:`; expected a tag.
+fvi: stdin:1:4: Unexpected token `:`; expected a base marker (`0x` or `base64`) or a tag.
 --
 exit 1
 
@@ -108,7 +105,7 @@ reject-10.txt:
 $ fvi --read=one-value < reject-10.txt
 --
 stderr:
-fvi: stdin:1:4: Invalid tag: `1x`.
+fvi: stdin:1:4: Unexpected token `1x`; expected a base marker (`0x` or `base64`) or a tag.
 --
 exit 1
 
@@ -130,7 +127,7 @@ reject-12.txt:
 $ fvi --read=one-value < reject-12.txt
 --
 stderr:
-fvi: stdin:1:10: Unexpected token `:)`; expected `#)`.
+fvi: stdin:1:10: Unexpected token `:)`; expected base64 digits or `#)`.
 --
 exit 1
 
@@ -152,7 +149,7 @@ reject-14.txt:
 $ fvi --read=one-value < reject-14.txt
 --
 stderr:
-fvi: stdin:1:9: Expected `#)`.
+fvi: stdin:1:9: Expected base64 digits or `#)`.
 --
 exit 1
 
@@ -163,29 +160,26 @@ reject-15.txt:
 $ fvi --read=one-value < reject-15.txt
 --
 stderr:
-fvi: stdin:1:7: Unexpected token `"AA"`; expected a hash payload.
+fvi: stdin:1:7: Unexpected token `"AA"`; expected base64 digits or `#)`.
 --
 exit 1
 
 reject-16.txt:
-(# x: 0x00ff #)
+(# x: 0x 00ff #)
 -- no-newline
 
 $ fvi --read=one-value < reject-16.txt
+(# x: AP8 #)
 --
-stderr:
-fvi: stdin:1:7: Invalid hash payload: Non-canonical base64url: leftover bits are not zero.
---
-exit 1
 
 reject-17.txt:
-(# x: (: 0x0 :) #)
+(# x: 0x 0  #)
 -- no-newline
 
 $ fvi --read=one-value < reject-17.txt
 --
 stderr:
-fvi: stdin:1:12: Odd number of hex digits: `0`.
+fvi: stdin:1:10: Odd number of hex digits: `0`.
 --
 exit 1
 
@@ -207,7 +201,7 @@ reject-19.txt:
 $ fvi --read=one-value < reject-19.txt
 --
 stderr:
-fvi: stdin:1:7: Invalid hash payload: Non-canonical base64url: leftover bits are not zero.
+fvi: stdin:1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
 --
 exit 1
 
@@ -218,18 +212,18 @@ reject-20.txt:
 $ fvi --read=one-value < reject-20.txt
 --
 stderr:
-fvi: stdin:1:7: Invalid hash payload: Non-canonical base64url: leftover bits are not zero.
+fvi: stdin:1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
 --
 exit 1
 
 reject-21.txt:
-(# x: (: 0x :) #)
+(# x: 0x  #)
 -- no-newline
 
 $ fvi --read=one-value < reject-21.txt
 --
 stderr:
-fvi: stdin:1:15: Hash payload must be non-empty.
+fvi: stdin:1:11: Hash payload must be non-empty.
 --
 exit 1
 
@@ -240,6 +234,54 @@ reject-22.txt:
 $ fvi --read=one-value < reject-22.txt
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `#)`; expected a hash payload.
+fvi: stdin:1:8: Hash payload must be non-empty.
+--
+exit 1
+
+#
+# Empty or odd payloads behind a base marker.
+#
+
+reject-23.txt:
+(# x: 0x #)
+-- no-newline
+
+$ fvi --read=one-value < reject-23.txt
+--
+stderr:
+fvi: stdin:1:10: Hash payload must be non-empty.
+--
+exit 1
+
+reject-24.txt:
+(# x: base64 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-24.txt
+--
+stderr:
+fvi: stdin:1:14: Hash payload must be non-empty.
+--
+exit 1
+
+reject-25.txt:
+(# x: 0x 1 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-25.txt
+--
+stderr:
+fvi: stdin:1:10: Odd number of hex digits: `1`.
+--
+exit 1
+
+reject-26.txt:
+(# x: base64 AB #)
+-- no-newline
+
+$ fvi --read=one-value < reject-26.txt
+--
+stderr:
+fvi: stdin:1:14: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
 --
 exit 1

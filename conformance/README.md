@@ -164,7 +164,7 @@ reject.txt:
 -- no-newline
 
 bom.txt: values
-(: 0x efbbbf :) "1"
+(# 0x efbbbf #) "1"
 --
 
 $ fvi --write-format=compact < value.txt

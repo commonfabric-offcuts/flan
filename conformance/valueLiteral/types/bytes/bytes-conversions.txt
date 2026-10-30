@@ -3,19 +3,74 @@
 #
 
 source-1.txt:
-(: 0x AB cd :)
+(# 0x AB cd #)
 --
 
 $ fvi --write-format=compact < source-1.txt
-(:0xabcd:)
+(#0x abcd#)
 --
 
 source-2.txt:
-(: 0x
+(# 0x
   0102 0304
-:)
+#)
 --
 
 $ fvi --write-format=compact < source-2.txt
-(:0x01020304:)
+(#0x 01020304#)
+--
+
+#
+# Base64 input, spaced digits, and the empty value, each written canonically.
+#
+
+source-3.txt:
+(# base64 AauZJ1Z4 #)
+--
+
+$ fvi --write-format=compact < source-3.txt
+(#0x 01ab99275678#)
+--
+
+source-4.txt:
+(# base64 Aau ZJ1 Z4 #)
+--
+
+$ fvi --write-format=compact < source-4.txt
+(#0x 01ab99275678#)
+--
+
+source-5.txt:
+(# 0X 01AB 9927 #)
+--
+
+$ fvi --write-format=compact < source-5.txt
+(#0x 01ab9927#)
+--
+
+source-6.txt:
+(# 0x 0 1 0 2 #)
+--
+
+$ fvi --write-format=compact < source-6.txt
+(#0x 0102#)
+--
+
+source-7.txt:
+(# base64 #)
+--
+
+$ fvi --write-format=simple-indented < source-7.txt
+(#0x#)
+--
+
+source-8.txt:
+(# base64 AAECAwQFBgcICQoLDA0ODxAREhM #)
+--
+
+$ fvi --write-format=simple-indented < source-8.txt
+(# 0x
+  00010203 04050607 08090a0b 0c0d0e0f
+  10111213
+#)
 --

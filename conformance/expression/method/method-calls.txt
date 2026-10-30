@@ -154,10 +154,10 @@ fvi: stdin: In step `.hashUsing("fid1", 1)`: Method `.hashUsing()` takes 1 argum
 --
 exit 1
 
-$ fvi 'value.hashUsing((: 0x ff :))' < value-3.txt
+$ fvi 'value.hashUsing((# 0x ff #))' < value-3.txt
 --
 stderr:
-fvi: stdin: In step `.hashUsing((: 0x ff :))`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `bytes`.
+fvi: stdin: In step `.hashUsing((# 0x ff #))`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `bytes`.
 --
 exit 1
 

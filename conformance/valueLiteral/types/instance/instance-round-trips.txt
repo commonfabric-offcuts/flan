@@ -208,12 +208,12 @@ $ fvi --write-format=compact < compact-9.txt
 
 indented-10.txt:
 (:
-  WithBytes: (: 0x ff :)
+  WithBytes: (# 0x ff #)
 :)
 --
 
 compact-10.txt:
-(:WithBytes:(:0xff:):)
+(:WithBytes:(#0x ff#):)
 --
 
 $ fvi --write-format=compact < indented-10.txt
@@ -257,13 +257,13 @@ indented-12.txt:
   Empties: [
     [],
     {},
-    (:0x:)
+    (#0x#)
   ]
 :)
 --
 
 compact-12.txt:
-(:Empties:[[],{},(:0x:)]:)
+(:Empties:[[],{},(#0x#)]:)
 --
 
 $ fvi --write-format=compact < indented-12.txt

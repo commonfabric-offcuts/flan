@@ -17,19 +17,17 @@ import { BaseParser } from '#x/BaseParser';
  * (`docs/manual/language/`). Use the static methods {@link #parseOne} and
  * {@link #parseStream}; an instance is the state of one parse.
  *
- * Ordinary syntax comes from the base class's tokenizer. Two contexts have
- * their own tokenizers on the same stream: the inside of a bytes literal
- * ({@link HexTokenizer}) and an unmarked hash payload
- * ({@link Base64UrlTokenizer}). The parser peeks with the hex tokenizer just
- * after `(:`, where a `0x` marker means bytes and anything else means an
- * instance, and reads a hash payload with the base64url tokenizer, which
- * hands back a `(:` for a bytes-literal payload.
+ * Ordinary syntax comes from the base class's tokenizer. The digits of a
+ * `(# #)` form have their own tokenizers on the same stream, one per base:
+ * {@link HexTokenizer} for hex and {@link Base64UrlTokenizer} for base64.
+ * Just after `(#`, the parser looks at the stream itself to tell a base
+ * marker (a `bytes` value) from a tag (a `hash` value).
  */
 export class ValueParser extends BaseParser {
-  /** @type {HexTokenizer} Tokenizer for the inside of a bytes literal. */
+  /** @type {HexTokenizer} Tokenizer for hex digits in a `(# #)` form. */
   #hexTokenizer;
 
-  /** @type {Base64UrlTokenizer} Tokenizer for an unmarked hash payload. */
+  /** @type {Base64UrlTokenizer} Tokenizer for base64 digits in a `(# #)`. */
   #base64UrlTokenizer;
 
   /**
@@ -132,8 +130,8 @@ export class ValueParser extends BaseParser {
         switch (token.text) {
           case '[':  return this.#parseArrayRest();
           case '{':  return this.#parseRecordRest();
-          case '(:': return this.#parseColonFormRest();
-          case '(#': return this.#parseHashRest();
+          case '(:': return this.#parseInstanceRest();
+          case '(#': return this.#parseHashFormRest();
           case '(=': return this.#parsePrimitiveFormRest();
         }
         break;
@@ -172,55 +170,198 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses the content of a bytes literal, after the `0x` marker, through and
-   * including the closing `:)`.
+   * Parses the hex digits of a `(# #)` form, after the `0x` marker, through
+   * and including the closing `#)`: runs of digits with whitespace between,
+   * taken together.
    *
+   * @param {boolean} allowEmpty Whether no digits at all is acceptable.
    * @returns {FabricBytes} The bytes.
    */
-  #parseBytesContent() {
-    const bytes = [];
+  #parseHexContent(allowEmpty) {
+    let run      = '';
+    let location = null;
 
     for (;;) {
       const token = this.#hexTokenizer.next();
 
-      if (token.isPunctuation(':)')) {
-        return new FabricBytes(new Uint8Array(bytes));
+      if (token.isPunctuation('#)')) {
+        if (!allowEmpty && (run === '')) {
+          throw FabrivalSyntaxError.emptyHashPayload(token.location);
+        }
+        break;
       } else if (token.kind !== 'hexRun') {
-        throw this._prot_mismatch(token, 'hex digits or `:)`');
+        throw this._prot_mismatch(token, 'hex digits or `#)`');
+      } else if (!/^[0-9a-fA-F]*$/.test(token.value)) {
+        throw FabrivalSyntaxError.invalidHexDigits(token.value, token.location);
       }
 
-      const run = token.value;
-
-      if (!/^[0-9a-fA-F]*$/.test(run)) {
-        throw FabrivalSyntaxError.invalidHexDigits(run, token.location);
-      } else if ((run.length % 2) !== 0) {
-        throw FabrivalSyntaxError.oddHexDigits(run, token.location);
-      }
-
-      for (let i = 0; i < run.length; i += 2) {
-        bytes.push(parseInt(run.slice(i, i + 2), 16));
-      }
+      location ??= token.location;
+      run      += token.value;
     }
+
+    if ((run.length % 2) !== 0) {
+      throw FabrivalSyntaxError.oddHexDigits(run, location);
+    }
+
+    const bytes = new Uint8Array(run.length / 2);
+
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = parseInt(run.slice(i * 2, (i * 2) + 2), 16);
+    }
+
+    return new FabricBytes(bytes);
   }
 
   /**
-   * Parses the rest of a `(: ... :)` form, after the `(:`: a bytes literal if
-   * a `0x` marker comes next, otherwise an instance. The decision takes two
-   * characters of lookahead.
+   * Parses the base64 digits of a `(# #)` form, after the marker (or where
+   * the default base applies), through and including the closing `#)`: runs
+   * of digits with whitespace between, taken together and validated as one
+   * base64url text.
    *
-   * @returns {FabricBytes|FabricInstance} The value.
+   * @param {boolean} allowEmpty Whether no digits at all is acceptable.
+   * @returns {FabricBytes} The bytes.
    */
-  #parseColonFormRest() {
+  #parseBase64Content(allowEmpty) {
+    let run      = '';
+    let location = null;
+
+    for (;;) {
+      const token = this.#base64UrlTokenizer.next();
+
+      if (token.isPunctuation('#)')) {
+        if (!allowEmpty && (run === '')) {
+          throw FabrivalSyntaxError.emptyHashPayload(token.location);
+        }
+        break;
+      } else if (token.kind !== 'base64url') {
+        throw this._prot_mismatch(token, 'base64 digits or `#)`');
+      }
+
+      location ??= token.location;
+      run      += token.value;
+    }
+
+    if (run === '') {
+      return new FabricBytes(new Uint8Array(0));
+    }
+
+    // Recognition rules, in this order: a standard-base64 character, then
+    // padding, then what `problemOf()` finds (length, then canonical form).
+    // The run can contain nothing else, since the tokenizer scans exactly the
+    // base64url alphabet plus `+`, `/`, and `=`.
+    const standard = /[+/]/.exec(run);
+
+    if (standard !== null) {
+      throw FabrivalSyntaxError.hashPayloadStandardBase64Character(
+        standard[0], location);
+    } else if (run.includes('=')) {
+      throw FabrivalSyntaxError.hashPayloadPadded(location);
+    }
+
+    const problem = Base64Url.problemOf(run);
+
+    switch (problem?.kind) {
+      case undefined: {
+        break;
+      }
+
+      case 'badLength': {
+        throw FabrivalSyntaxError.hashPayloadBadLength(location);
+      }
+
+      case 'nonCanonical': {
+        throw FabrivalSyntaxError.hashPayloadNonCanonical(location);
+      }
+    }
+
+    return new FabricBytes(Base64Url.decode(run));
+  }
+
+  /**
+   * Consumes a base marker if one comes next (after whitespace): `0x` in
+   * either case, or the word `base64`. A marker is a token which must be
+   * followed by whitespace before any digits; with no digits, the closing
+   * `#)` may follow it directly.
+   *
+   * @returns {?string} `hex` or `base64`, or `null` if no marker was there.
+   */
+  #consumeBaseMarker() {
     const stream = this._prot_stream;
 
     this._prot_skipWhitespace();
 
+    let marker = null;
+
     if (stream.startsWith('0x') || stream.startsWith('0X')) {
-      this.#hexTokenizer.next(); // The marker.
-      return this.#parseBytesContent();
+      marker = stream.peek(0) + stream.peek(1);
+    } else if (stream.startsWith('base64')
+        && !ValueParser.#WORD_CHAR_REGEX.test(stream.peek(6))) {
+      marker = 'base64';
     }
 
-    return this.#parseInstanceRest();
+    if (marker === null) {
+      return null;
+    }
+
+    stream.advance(marker.length);
+
+    if (!ValueParser.#WHITESPACE_REGEX.test(stream.peek(0))
+        && !stream.startsWith('#)')) {
+      throw FabrivalSyntaxError.baseMarkerNotSeparated(
+        marker, this._prot_location());
+    }
+
+    return (marker === 'base64') ? 'base64' : 'hex';
+  }
+
+  /**
+   * Parses the rest of a `(# ... #)` form, after the `(#`: a bytes value if
+   * a base marker comes next, otherwise a hash. `base64` followed by a `:` is
+   * a hash tag, not a marker.
+   *
+   * @returns {FabricBytes|FabricHash} The value.
+   */
+  #parseHashFormRest() {
+    const stream = this._prot_stream;
+
+    this._prot_skipWhitespace();
+
+    if (stream.startsWith('base64')
+        && !ValueParser.#WORD_CHAR_REGEX.test(stream.peek(6))) {
+      const mark = stream.mark();
+
+      stream.advance(6);
+      this._prot_skipWhitespace();
+
+      const isTag = stream.startsWith(':');
+
+      mark.reset();
+
+      if (isTag) {
+        return this.#parseHashRest();
+      }
+    }
+
+    const base = this.#consumeBaseMarker();
+
+    switch (base) {
+      case 'hex': {
+        return this.#parseHexContent(true);
+      }
+
+      case 'base64': {
+        return this.#parseBase64Content(true);
+      }
+    }
+
+    const token = this._prot_peek();
+
+    if ((token.kind !== 'word') && (token.kind !== 'string')) {
+      throw this._prot_mismatch(
+        token, 'a base marker (`0x` or `base64`) or a tag');
+    }
+
+    return this.#parseHashRest();
   }
 
   /**
@@ -259,68 +400,21 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a hash, after the `(#`.
+   * Parses the rest of a hash, after the `(#`, when a tag is known to come
+   * next: the tag, `:`, an optional base marker (base64 by default), and the
+   * digits through the closing `#)`.
    *
    * @returns {FabricHash} The hash value.
    */
   #parseHashRest() {
-    const stream = this._prot_stream;
-    const tag    = this.#parseTag(false);
+    const tag = this.#parseTag(false);
 
     this._prot_expectPunctuation(':');
-    this._prot_skipWhitespace();
 
-    let bytes;
-
-    // Two characters of lookahead decide between a bytes-literal payload and
-    // an unmarked (base64url) one.
-    if (stream.startsWith('(:')) {
-      this._prot_next(); // The `(:`.
-
-      const marker = this.#hexTokenizer.next();
-
-      if (marker.kind !== 'hexMarker') {
-        throw this._prot_mismatch(marker, '`0x` (a bytes literal as hash payload)');
-      }
-
-      bytes = this.#parseBytesContent();
-    } else {
-      const payloadToken = this.#base64UrlTokenizer.next();
-
-      if (payloadToken.kind !== 'base64url') {
-        throw this._prot_mismatch(payloadToken, 'a hash payload');
-      }
-
-      const run      = payloadToken.value;
-      const standard = /[+/]/.exec(run);
-
-      // Recognition rules, in this order: a standard-base64 character, then
-      // padding, then what `problemOf()` finds (length, then canonical form).
-      // The run can contain nothing else, since the tokenizer scans exactly
-      // the base64url alphabet plus `+`, `/`, and `=`.
-      if (standard !== null) {
-        throw FabrivalSyntaxError.hashPayloadStandardBase64Character(
-          standard[0], payloadToken.location);
-      } else if (run.includes('=')) {
-        throw FabrivalSyntaxError.hashPayloadPadded(payloadToken.location);
-      }
-
-      const problem = Base64Url.problemOf(run);
-
-      switch (problem?.kind) {
-        case undefined:      break;
-        case 'badLength':    throw FabrivalSyntaxError.hashPayloadBadLength(payloadToken.location);
-        case 'nonCanonical': throw FabrivalSyntaxError.hashPayloadNonCanonical(payloadToken.location);
-      }
-
-      bytes = new FabricBytes(Base64Url.decode(run));
-    }
-
-    if (bytes.length === 0) {
-      throw FabrivalSyntaxError.emptyHashPayload(this._prot_location());
-    }
-
-    this._prot_expectPunctuation('#)');
+    const base  = this.#consumeBaseMarker() ?? 'base64';
+    const bytes = (base === 'hex')
+      ? this.#parseHexContent(false)
+      : this.#parseBase64Content(false);
 
     return new FabricHash(tag, bytes);
   }
@@ -624,6 +718,12 @@ export class ValueParser extends BaseParser {
 
   /** @type {RegExp} Matcher for a whole number in minimal form. */
   static #WHOLE_NUMBER_REGEX = /^(?:0|[1-9][0-9]*)$/;
+
+  /** @type {RegExp} Matcher for a single word character. */
+  static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
+
+  /** @type {RegExp} Matcher for a single whitespace character. */
+  static #WHITESPACE_REGEX = /^[ \t\r\n]$/;
 
   /**
    * Parses text which must contain exactly one value (with whitespace and

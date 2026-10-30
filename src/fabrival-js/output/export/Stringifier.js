@@ -109,12 +109,12 @@ export class Stringifier {
       case 'bytes': {
         const bytes = value.value;
         if (bytes.length === 0) {
-          return [d('(:'), kw('0x'), d(':)')];
+          return [d('(#'), kw('0x'), d('#)')];
         }
         return [
-          d('(:'), kw('0x'),
+          d('(#'), kw('0x'), Stringifier.#SPACE,
           new Span(SpanKind.PAYLOAD, Stringifier.#hexOf(bytes)),
-          d(':)')
+          d('#)')
         ];
       }
 
@@ -196,9 +196,9 @@ export class Stringifier {
       case 'bytes': {
         const bytes = value.value;
         if (bytes.length === 0) {
-          return [d('(:'), kw('0x'), d(':)')];
+          return [d('(#'), kw('0x'), d('#)')];
         }
-        const result  = [d('(:'), Stringifier.#SPACE, kw('0x')];
+        const result  = [d('(#'), Stringifier.#SPACE, kw('0x')];
         const oneLine = (bytes.length <= Stringifier.#BYTES_PER_LINE);
         for (let i = 0; i < bytes.length; i += Stringifier.#BYTES_PER_LINE) {
           result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indentIn)));
@@ -211,7 +211,7 @@ export class Stringifier {
             result.push(new Span(SpanKind.PAYLOAD, Stringifier.#hexOf(group)));
           }
         }
-        result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indent)), d(':)'));
+        result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indent)), d('#)'));
         return result;
       }
 

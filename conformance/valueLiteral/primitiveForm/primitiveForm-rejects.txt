@@ -124,7 +124,7 @@ fvi: stdin:1:11: Bad payload for `bytes`: expected a value of type `bytes`; got 
 exit 1
 
 reject-12.txt:
-(= hash: (: 0x 00 :) =)
+(= hash: (# 0x 00 #) =)
 -- no-newline
 
 $ fvi --read=one-value < reject-12.txt

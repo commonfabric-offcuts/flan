@@ -56,10 +56,12 @@ ordinary syntax are:
   with a version is one word).
 * A symbol: `@` immediately followed by an identifier or by a string.
 
-Inside a bytes literal the tokens are the `0x` marker, runs of word characters
-(validated as hex digits), and punctuation; an unmarked hash payload is one run
-of base64url characters, extended with `+`, `/`, and `=` so that a payload
-written in standard base64 or with padding is reported as such. Whitespace and
+Inside a `(# ... #)` form, after its base marker (or, for a hash, after the
+tag's colon), the tokens are runs of digits and punctuation: for hex, runs of
+word characters (validated as hex digits, the runs taken together); for
+base64, runs of base64url characters, extended with `+`, `/`, and `=` so that
+digits written in standard base64 or with padding are reported as such. The
+base markers `0x` and `base64` are read from the text itself. Whitespace and
 comments between tokens are not tokens. A character which begins no token at all
 (such as `'`, `~`, or a lone `=`) is an error in itself.
 
@@ -152,10 +154,10 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `a number` -- where a number is required (the count in `void * <N>`).
   * `a record key` -- where a record key is required.
   * `a tag` -- where an instance or hash tag is required.
-  * `a hash payload` -- after the `:` of a hash.
-  * `` `0x` (a bytes literal as hash payload) `` -- when a hash payload begins
-    with `(:` but `0x` does not follow.
-  * `` hex digits or `:)` `` -- inside a bytes literal.
+  * `` a base marker (`0x` or `base64`) or a tag `` -- after `(#`, when
+    what follows is neither.
+  * `` hex digits or `#)` `` -- among the hex digits of a `(# #)` form.
+  * `` base64 digits or `#)` `` -- among the base64 digits of a `(# #)` form.
   * `a primitive type name` -- after `(=`.
   * `a string or integer key` -- inside the brackets of an expression step.
   * `a string key` -- in FVJ1, where a JSON object member must begin.
@@ -211,23 +213,28 @@ Each of these is located at the start of the offending token.
   after them.
 * `Code point out of range: `\u{<hex>}`.` -- A `\u{...}` escape beyond
   `10ffff`, with the digits as written.
-* `Invalid hex digits: `<run>`.` -- A run of word characters inside a bytes
-  literal which are not all hex digits.
-* `Odd number of hex digits: `<run>`.` -- A run of hex digits inside a bytes
-  literal with an odd count.
+* `Base marker `<marker>` must be followed by whitespace.` -- A `0x` or
+  `base64` in a `(# #)` form with digits right after it and no whitespace
+  between, such as `(#0x0102#)` or `(#base64AQID#)`. (With no digits at all,
+  `(#0x#)` is fine.) Located at the character after the marker.
+* `Invalid hex digits: `<run>`.` -- A run of word characters among the hex
+  digits of a `(# #)` form which are not all hex digits.
+* `Odd number of hex digits: `<run>`.` -- The hex digits of a `(# #)` form,
+  taken together across whitespace, with an odd count; `<run>` is all of them.
+  Located at the first digit.
 * `Hole count must be a positive integer.` -- The `<N>` of `void * <N>` is not
   an integer, or is zero or negative. Located at the start of `<N>`.
-* `Invalid hash payload: <reason>` -- An unmarked hash payload which is not
-  valid unpadded, canonical base64url. Located at the start of the payload.
-  The checks run in this order, and the first that fails is the reason
-  reported:
+* `Invalid base64 payload: <reason>` -- The base64 digits of a `(# #)` form
+  (a bytes or hash value), taken together across whitespace, which are not
+  valid unpadded, canonical base64url. Located at the first digit. The checks
+  run in this order, and the first that fails is the reason reported:
   * `` `<char>` is a standard base64 character; base64url uses `-` and `_`. ``
     -- the payload contains `+` or `/`; `<char>` is the first of them.
   * `Padding is not allowed.` -- the payload contains `=`.
   * `Invalid base64url length.` -- the length is 1 more than a multiple of 4.
   * `Non-canonical base64url: leftover bits are not zero.`
-* `Hash payload must be non-empty.` -- A hash whose bytes-literal payload has
-  no bytes. Located just past the payload.
+* `Hash payload must be non-empty.` -- A hash with no digits after its colon
+  (and base marker, if any). Located at the closing `#)`.
 * `Not a primitive type name: `<name>`.` -- The name after `(=` is not one of
   the sixteen primitive type names (case matters).
 

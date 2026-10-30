@@ -11,7 +11,7 @@ import { ValueParser } from '@this/parser';
 const int    = (n) => new FabricInteger(BigInt(n));
 const str    = (s) => new FabricString(s);
 const parse  = (text) => ValueParser.parseOne(text);
-const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, (:0x01:), @sym, (: T: 1 :), (# h: AA #)]');
+const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, (#0x 01#), @sym, (: T: 1 :), (# h: AA #)]');
 
 beforeAll(() => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -83,7 +83,7 @@ describe('BaseFabricValue', () => {
     expect(() => parse('{ 1: "x" }')._model_get(int(1))).toThrow(FabrivalRuntimeError);
     expect(() => parse('[1]')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('"ab"')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('(:0x00:)')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('(#0x 00#)')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('[1]')._model_get(0n)).toThrow(FabrivalArgumentError);
   });
 
@@ -93,7 +93,7 @@ describe('BaseFabricValue', () => {
     expect(() => parse('[void]')._model_get(int(0))).toThrow(FabrivalRuntimeError);
     expect(() => parse('{ a: 1 }')._model_get(str('b'))).toThrow(FabrivalRuntimeError);
     expect(parse('{ a: 1 }')._model_get(str('a')).value).toBe(1n);
-    expect(parse('(:0x00ff:)')._model_get(int(1)).value).toBe(255n);
+    expect(parse('(#0x 00ff#)')._model_get(int(1)).value).toBe(255n);
   });
 
   test('equality is structural and type-strict', () => {

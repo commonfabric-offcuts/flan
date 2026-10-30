@@ -313,14 +313,12 @@ indentation.
 $ fvi <<<'undefined'
 undefined
 
-$ fvi <<<'(:0x 1234 5678:)'
-(: 0x
-  12345678
-:)
+$ fvi <<<'(#0x 1234 5678#)'
+(# 0x 12345678 #)
 
 $ fvi <<<$'
   (# goodHash7: AAECAwQFBgcI #)
-  (# "abc def": (: 0x000102030405060708 :) #)'
+  (# "abc def": 0x 000102030405060708 #)'
 (# goodHash7: AAECAwQFBgcI #)
 (# "abc def": AAECAwQFBgcI #)
 
@@ -375,7 +373,7 @@ form: `fvj1:` and compact JSON with keys in code point order.
 $ fvi --write-format=fvj1 <<<'(: Donut@2: { filled: false, coated: true } :)'
 fvj1:{"/Donut@2":{"coated":true,"filled":false}}
 
-$ fvi --write-format=fvj1 <<<'[1, 2., (: 0x 01 :), undefined]'
+$ fvi --write-format=fvj1 <<<'[1, 2., (# 0x 01 #), undefined]'
 fvj1:[{"/BigInt@1":"AQ"},2,{"/Bytes@1":"AQ"},{"/Undefined@1":null}]
 ```
 
@@ -426,8 +424,8 @@ $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | 
 | `float`       | A float; in FVJ1, a JSON number or a special-number state.   |
 | `boolean`     | `true` and `false`; in FVJ1, the same.                       |
 | `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
-| `keyword`     | A keyword of the value syntax: `void`, and `0x`. More will   |
-|               | come.                                                        |
+| `keyword`     | A keyword of the value syntax: `void`, and the base markers  |
+|               | `0x` and `base64`. More will come.                           |
 | `type`        | A primitive form's type name, an instance tag, and a hash    |
 |               | algorithm tag; in FVJ1, a tag or escape key such as          |
 |               | `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.         |

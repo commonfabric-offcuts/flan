@@ -83,19 +83,19 @@ $ fvi --write-format=compact < source-10.txt
 --
 
 source-11.txt:
-(= bytes: (: 0x 01AB :) =)
+(= bytes: (# 0x 01AB #) =)
 --
 
 $ fvi --write-format=compact < source-11.txt
-(:0x01ab:)
+(#0x 01ab#)
 --
 
 source-12.txt:
-(= bytes: (:0x:) =)
+(= bytes: (#0x#) =)
 --
 
 $ fvi --write-format=simple-indented < source-12.txt
-(:0x:)
+(#0x#)
 --
 
 source-13.txt:

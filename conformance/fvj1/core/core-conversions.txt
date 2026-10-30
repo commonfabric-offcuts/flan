@@ -92,7 +92,7 @@ $ fvi --read-format=fvj1 --write-format=compact < source-11.txt
 --
 
 source-12.txt:
-(: 0x 0102 :)
+(# 0x 0102 #)
 --
 
 $ fvi --write-format=fvj1 < source-12.txt
@@ -100,7 +100,7 @@ fvj1:{"/Bytes@1":"AQI"}
 --
 
 source-13.txt:
-(:0x:)
+(#0x#)
 --
 
 $ fvi --write-format=fvj1 < source-13.txt
@@ -172,7 +172,7 @@ fvj1:{"/DurationDay@1":"AA"}
 --
 
 source-22.txt:
-(= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+(= keyPair: { algorithm: "Ed25519", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
 --
 
 $ fvi --write-format=fvj1 < source-22.txt
@@ -184,7 +184,7 @@ fvj1:{"/KeyPair@1":{"publicKey":"AQ","algorithm":"Ed25519","privateKey":"Ag"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-23.txt
-(=keyPair:{algorithm:"Ed25519",privateKey:(:0x02:),publicKey:(:0x01:)}=)
+(=keyPair:{algorithm:"Ed25519",privateKey:(#0x 02#),publicKey:(#0x 01#)}=)
 --
 
 source-24.txt:
@@ -309,7 +309,7 @@ fvj1:{"/object":{"/Bytes@1":{"/Bytes@1":"AQ"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-38.txt
-{"/Bytes@1":(:0x01:)}
+{"/Bytes@1":(#0x 01#)}
 --
 
 source-39.txt:

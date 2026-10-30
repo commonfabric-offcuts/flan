@@ -4,32 +4,32 @@
 #
 
 source-1.txt:
-{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
+{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (# 0x 0102 #), (= epochDay: 7 =), [void, void * 2]] }
 --
 
 $ fvi --write-format=compact --tty-color=on:ansi16 < source-1.txt | quote
 "{\e[1;34mkey\e[0m:[\e[31m1\e[0m,\e[31m2.5\e[0m,\e[32m\"s\"\e[0m,\e[31m\
 true\e[0m,\e[31mnull\e[0m,\e[32m@sym\e[0m,(:\e[1;34mTag@1\e[0m:\e[31m\
-undefined\e[0m:),(#\e[1;34mfid1\e[0m:\e[33mAQID\e[0m#),(:\e[1;2m0x\e[0m\e[33m\
-0102\e[0m:),(=\e[1;34mep\e[0m\n\e[1;34mochDay\e[0m:\e[31m7\e[0m=),[\e[1;2m\
+undefined\e[0m:),(#\e[1;34mfid1\e[0m:\e[33mAQID\e[0m#),(#\e[1;2m0x\e[0m \e[33m\
+0102\e[0m#),(=\e[1;34me\e[0m\n\e[1;34mpochDay\e[0m:\e[31m7\e[0m=),[\e[1;2m\
 void\e[0m*\e[31m3\e[0m]]}\n"
 --
 
 source-2.txt:
-{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
+{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (# 0x 0102 #), (= epochDay: 7 =), [void, void * 2]] }
 --
 
 $ fvi --write-format=compact --tty-color=on:xterm256 < source-2.txt | quote
 "{\e[1;38;5;4mkey\e[0m:[\e[38;5;1m1\e[0m,\e[38;5;1m2.5\e[0m,\e[38;5;2m\
 \"s\"\e[0m,\e[38;5;1mtrue\e[0m,\e[38;5;1mnull\e[0m,\e[38;5;2m@sym\e[0m\
 ,(:\e[1;38;5;4mTag@1\e[0m:\e[38;5;1mundefined\e[0m:),(#\e[1;38;5;4mfid1\e[0m\
-:\e[38;5;3mAQID\e[0m#),(:\e[1;2m0x\e[0m\e[38;5;3m0102\e[0m:),(=\e[1;38;5;4m\
-ep\e[0m\n\e[1;38;5;4mochDay\e[0m:\e[38;5;1m7\e[0m=),[\e[1;2mvoid\e[0m\
+:\e[38;5;3mAQID\e[0m#),(#\e[1;2m0x\e[0m \e[38;5;3m0102\e[0m#),(=\e[1;38;5;4m\
+e\e[0m\n\e[1;38;5;4mpochDay\e[0m:\e[38;5;1m7\e[0m=),[\e[1;2mvoid\e[0m\
 *\e[38;5;1m3\e[0m]]}\n"
 --
 
 source-3.txt:
-{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
+{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (# 0x 0102 #), (= epochDay: 7 =), [void, void * 2]] }
 --
 
 $ fvi --write-format=compact --tty-color=on:rgb < source-3.txt | quote
@@ -37,13 +37,13 @@ $ fvi --write-format=compact --tty-color=on:rgb < source-3.txt | quote
 ,\e[38;2;0;205;0m\"s\"\e[0m,\e[38;2;205;0;0mtrue\e[0m,\e[38;2;205;0;0mnull\e[0m\
 ,\e[38;2;0;205;0m@sym\e[0m,(:\e[1;38;2;0;0;238mTag@1\e[0m:\e[38;2;205;0;0m\
 undefined\e[0m:),(#\e[1;38;2;0;0;238mfid1\e[0m:\e[38;2;205;205;0mAQID\e[0m\
-#),(:\e[1;2m0x\e[0m\e[38;2;205;205;0m0102\e[0m:),(=\e[1;38;2;0;0;238mep\e[0m\
-\n\e[1;38;2;0;0;238mochDay\e[0m:\e[38;2;205;0;0m7\e[0m=),[\e[1;2mvoid\e[0m\
+#),(#\e[1;2m0x\e[0m \e[38;2;205;205;0m0102\e[0m#),(=\e[1;38;2;0;0;238me\e[0m\
+\n\e[1;38;2;0;0;238mpochDay\e[0m:\e[38;2;205;0;0m7\e[0m=),[\e[1;2mvoid\e[0m\
 *\e[38;2;205;0;0m3\e[0m]]}\n"
 --
 
 source-4.txt:
-{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
+{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (# 0x 0102 #), (= epochDay: 7 =), [void, void * 2]] }
 --
 
 $ fvi --write-format=simple-indented --tty-color=on:ansi16 < source-4.txt | \
@@ -51,13 +51,13 @@ $ fvi --write-format=simple-indented --tty-color=on:ansi16 < source-4.txt | \
 "{\n  \e[1;34mkey\e[0m: [\n    \e[31m1\e[0m,\n    \e[31m2.5\e[0m,\n    \e[32m\
 \"s\"\e[0m,\n    \e[31mtrue\e[0m,\n    \e[31mnull\e[0m,\n    \e[32m@sym\e[0m\
 ,\n    (:\n      \e[1;34mTag@1\e[0m: \e[31mundefined\e[0m\
-\n    :),\n    (# \e[1;34mfid1\e[0m: \e[33mAQID\e[0m #),\n    (: \e[1;2m0x\e[0m\
- \e[33m0102\e[0m :),\n    (= \e[1;34mepochDay\e[0m: \e[31m7\e[0m\
+\n    :),\n    (# \e[1;34mfid1\e[0m: \e[33mAQID\e[0m #),\n    (# \e[1;2m0x\e[0m\
+ \e[33m0102\e[0m #),\n    (= \e[1;34mepochDay\e[0m: \e[31m7\e[0m\
  =),\n    [\n      \e[1;2mvoid\e[0m * \e[31m3\e[0m\n    ]\n  ]\n}\n"
 --
 
 source-5.txt:
-{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
+{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (# 0x 0102 #), (= epochDay: 7 =), [void, void * 2]] }
 --
 
 $ fvi --write-format=simple-indented --tty-color=on:xterm256 < source-5.txt | \
@@ -66,13 +66,13 @@ $ fvi --write-format=simple-indented --tty-color=on:xterm256 < source-5.txt | \
 ,\n    \e[38;5;2m\"s\"\e[0m,\n    \e[38;5;1mtrue\e[0m,\n    \e[38;5;1mnull\e[0m\
 ,\n    \e[38;5;2m@sym\e[0m,\n    (:\n      \e[1;38;5;4mTag@1\e[0m: \e[38;5;1m\
 undefined\e[0m\n    :),\n    (# \e[1;38;5;4mfid1\e[0m: \e[38;5;3mAQID\e[0m\
- #),\n    (: \e[1;2m0x\e[0m \e[38;5;3m0102\e[0m :),\n    (= \e[1;38;5;4m\
+ #),\n    (# \e[1;2m0x\e[0m \e[38;5;3m0102\e[0m #),\n    (= \e[1;38;5;4m\
 epochDay\e[0m: \e[38;5;1m7\e[0m =),\n    [\n      \e[1;2mvoid\e[0m * \e[38;5;1m\
 3\e[0m\n    ]\n  ]\n}\n"
 --
 
 source-6.txt:
-{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
+{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (# 0x 0102 #), (= epochDay: 7 =), [void, void * 2]] }
 --
 
 $ fvi --write-format=simple-indented --tty-color=on:rgb < source-6.txt | quote
@@ -81,13 +81,13 @@ $ fvi --write-format=simple-indented --tty-color=on:rgb < source-6.txt | quote
 ,\n    \e[38;2;205;0;0mtrue\e[0m,\n    \e[38;2;205;0;0mnull\e[0m\
 ,\n    \e[38;2;0;205;0m@sym\e[0m,\n    (:\n      \e[1;38;2;0;0;238mTag@1\e[0m\
 : \e[38;2;205;0;0mundefined\e[0m\n    :),\n    (# \e[1;38;2;0;0;238mfid1\e[0m\
-: \e[38;2;205;205;0mAQID\e[0m #),\n    (: \e[1;2m0x\e[0m \e[38;2;205;205;0m\
-0102\e[0m :),\n    (= \e[1;38;2;0;0;238mepochDay\e[0m: \e[38;2;205;0;0m7\e[0m\
+: \e[38;2;205;205;0mAQID\e[0m #),\n    (# \e[1;2m0x\e[0m \e[38;2;205;205;0m\
+0102\e[0m #),\n    (= \e[1;38;2;0;0;238mepochDay\e[0m: \e[38;2;205;0;0m7\e[0m\
  =),\n    [\n      \e[1;2mvoid\e[0m * \e[38;2;205;0;0m3\e[0m\n    ]\n  ]\n}\n"
 --
 
 source-7.txt:
-{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (: 0x0102 :), (= epochDay: 7 =), [void, void * 2]] }
+{ key: [1, 2.5, "s", true, null, @sym, (: Tag@1: undefined :), (# fid1: AQID #), (# 0x 0102 #), (= epochDay: 7 =), [void, void * 2]] }
 --
 
 $ fvi --write-format=compact --tty-color=on:ansi16 \
@@ -95,8 +95,8 @@ $ fvi --write-format=compact --tty-color=on:ansi16 \
   < source-7.txt | quote
 "{key:[\e[31m1\e[0m,\e[31m2.5\e[0m,\e[31m\"s\"\e[0m,\e[31mtrue\e[0m,\e[31m\
 null\e[0m,\e[32m@sym\e[0m,(:\e[1;34mTag@1\e[0m:\e[31mundefined\e[0m\
-:),(#\e[1;34mfid1\e[0m:\e[33mAQID\e[0m#),(:\e[1;2m0x\e[0m\e[33m0102\e[0m\
-:),(=\e[1;34mep\e[0m\n\e[1;34mochDay\e[0m:\e[31m7\e[0m=),[\e[1;2mvoid\e[0m\
+:),(#\e[1;34mfid1\e[0m:\e[33mAQID\e[0m#),(#\e[1;2m0x\e[0m \e[33m0102\e[0m\
+#),(=\e[1;34me\e[0m\n\e[1;34mpochDay\e[0m:\e[31m7\e[0m=),[\e[1;2mvoid\e[0m\
 *\e[31m3\e[0m]]}\n"
 --
 
@@ -162,19 +162,19 @@ $ fvi --write-format=compact --tty-color=on:ansi16 \
 --
 
 source-14.txt:
-[1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
+[1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (# 0x 0102 #), [void * 2], { a: 1 }, nan]
 --
 
 $ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=dark < \
   source-14.txt | quote
 "[\e[91m1\e[0m,\e[91m2.5\e[0m,\e[32m\"s\"\e[0m,\e[91mtrue\e[0m,\e[91mnull\e[0m\
 ,\e[91mundefined\e[0m,\e[32m@sym\e[0m,(:\e[1;94mTag@1\e[0m:{}:),(#\e[1;94m\
-fid1\e[0m:\e[33mAQID\e[0m#),(:\e[1;2m0x\e[0m\e[33m0102\e[0m:),[\e[1;2mvoid\e[0m\
-*\n\e[91m2\e[0m],{\e[1;94ma\e[0m:\e[91m1\e[0m},\e[91mnan\e[0m]\n"
+fid1\e[0m:\e[33mAQID\e[0m#),(#\e[1;2m0x\e[0m \e[33m0102\e[0m#),[\e[1;2m\
+void\e[0m\n*\e[91m2\e[0m],{\e[1;94ma\e[0m:\e[91m1\e[0m},\e[91mnan\e[0m]\n"
 --
 
 source-15.txt:
-[1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
+[1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (# 0x 0102 #), [void * 2], { a: 1 }, nan]
 --
 
 $ fvi --write-format=compact --tty-color=on:xterm256 --tty-color-mode=dark < \
@@ -182,12 +182,12 @@ $ fvi --write-format=compact --tty-color=on:xterm256 --tty-color-mode=dark < \
 "[\e[38;5;9m1\e[0m,\e[38;5;9m2.5\e[0m,\e[38;5;2m\"s\"\e[0m,\e[38;5;9mtrue\e[0m\
 ,\e[38;5;9mnull\e[0m,\e[38;5;9mundefined\e[0m,\e[38;5;2m@sym\e[0m\
 ,(:\e[1;38;5;12mTag@1\e[0m:{}:),(#\e[1;38;5;12mfid1\e[0m:\e[38;5;3mAQID\e[0m\
-#),(:\e[1;2m0x\e[0m\e[38;5;3m0102\e[0m:),[\e[1;2mvoid\e[0m*\n\e[38;5;9m2\e[0m\
+#),(#\e[1;2m0x\e[0m \e[38;5;3m0102\e[0m#),[\e[1;2mvoid\e[0m\n*\e[38;5;9m2\e[0m\
 ],{\e[1;38;5;12ma\e[0m:\e[38;5;9m1\e[0m},\e[38;5;9mnan\e[0m]\n"
 --
 
 source-16.txt:
-[1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (: 0x0102 :), [void * 2], { a: 1 }, nan]
+[1, 2.5, "s", true, null, undefined, @sym, (: Tag@1: {} :), (# fid1: AQID #), (# 0x 0102 #), [void * 2], { a: 1 }, nan]
 --
 
 $ fvi --write-format=compact --tty-color=on:rgb --tty-color-mode=dark < \
@@ -195,10 +195,10 @@ $ fvi --write-format=compact --tty-color=on:rgb --tty-color-mode=dark < \
 "[\e[38;2;255;0;0m1\e[0m,\e[38;2;255;0;0m2.5\e[0m,\e[38;2;0;205;0m\"s\"\e[0m\
 ,\e[38;2;255;0;0mtrue\e[0m,\e[38;2;255;0;0mnull\e[0m,\e[38;2;255;0;0m\
 undefined\e[0m,\e[38;2;0;205;0m@sym\e[0m,(:\e[1;38;2;92;92;255mTag@1\e[0m\
-:{}:),(#\e[1;38;2;92;92;255mfid1\e[0m:\e[38;2;205;205;0mAQID\e[0m#),(:\e[1;2m\
-0x\e[0m\e[38;2;205;205;0m0102\e[0m:),[\e[1;2mvoid\e[0m*\n\e[38;2;255;0;0m2\e[0m\
-],{\e[1;38;2;92;92;255ma\e[0m:\e[38;2;255;0;0m1\e[0m},\e[38;2;255;0;0mnan\e[0m\
-]\n"
+:{}:),(#\e[1;38;2;92;92;255mfid1\e[0m:\e[38;2;205;205;0mAQID\e[0m#),(#\e[1;2m\
+0x\e[0m \e[38;2;205;205;0m0102\e[0m#),[\e[1;2mvoid\e[0m\n*\e[38;2;255;0;0m\
+2\e[0m],{\e[1;38;2;92;92;255ma\e[0m:\e[38;2;255;0;0m1\e[0m},\e[38;2;255;0;0m\
+nan\e[0m]\n"
 --
 
 source-17.txt:

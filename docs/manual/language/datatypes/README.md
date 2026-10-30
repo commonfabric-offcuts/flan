@@ -8,7 +8,7 @@ Types:
 
 * [`array`](array.md) -- `[1, "x", null]`
 * [`boolean`](boolean.md) -- `true`
-* [`bytes`](bytes.md) -- `(: 0x 01ab9927 5678 :)`
+* [`bytes`](bytes.md) -- `(# 0x 01ab9927 5678 #)`
 * [`durationDay`](durationDay.md) -- `(= durationDay: 90 =)`
 * [`durationNsec`](durationNsec.md) -- `(= durationNsec: 1_500_000_000 =)`
 * [`epochDay`](epochDay.md) -- `(= epochDay: 20000 =)`
@@ -104,8 +104,8 @@ primitiveType ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
 * `payload` is a value whose syntax depends on the type. For a type that has
   its own direct syntax, the payload is simply a value of that type, so the
   primitive form is a long-hand spelling of the same value: `(= integer: 1234
-  =)` is `1234`, `(= string: "x" =)` is `"x"`, and `(= bytes: (: 0x 01 :) =)`
-  is `(: 0x 01 :)`. A payload of the wrong type (`(= integer: 1.5 =)`) is a
+  =)` is `1234`, `(= string: "x" =)` is `"x"`, and `(= bytes: (# 0x 01 #) =)`
+  is `(# 0x 01 #)`. A payload of the wrong type (`(= integer: 1.5 =)`) is a
   syntax error. For the types that have no direct syntax, each type's page
   says what its payload looks like.
 
@@ -153,7 +153,7 @@ lines, with the payload spread out inside.
 ### Empty structured values
 
 An empty array, an empty record, and an empty byte array are written as `[]`,
-`{}`, and `(:0x:)` respectively, no matter the output form.
+`{}`, and `(#0x#)` respectively, no matter the output form.
 
 ### Future types
 

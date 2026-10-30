@@ -146,7 +146,7 @@ describe('FabrivalArgumentError', () => {
   test('the parser turns payload problems into syntax errors, not argument errors', () => {
     expect(() => ValueParser.parseOne('(# x: AB #)')).toThrow(FabrivalSyntaxError);
     expect(() => ValueParser.parseOne('(# x: AB #)'))
-      .toThrow('1:7: Invalid hash payload: Non-canonical base64url: leftover bits are not zero.');
+      .toThrow('1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.');
     expect(() => ValueParser.parseOne('(= unavailable: { reason: "bogus" } =)')).toThrow(FabrivalSyntaxError);
     expect(() => ValueParser.parseOne('(= unavailable: { reason: "bogus" } =)'))
       .toThrow('Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.');

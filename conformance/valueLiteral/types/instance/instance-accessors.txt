@@ -97,11 +97,11 @@ $ fvi --write-format=compact \
 --
 
 #
-# Value: (: Ver@10: (: 0x 00 ff :) :)
+# Value: (: Ver@10: (# 0x 00 ff #) :)
 #
 
 value-4.txt:
-(: Ver@10: (: 0x 00 ff :) :)
+(: Ver@10: (# 0x 00 ff #) :)
 --
 
 $ fvi --write-format=compact \
@@ -111,7 +111,7 @@ $ fvi --write-format=compact \
 "bytes"
 2
 255
-(:0x00ff:)
+(#0x 00ff#)
 --
 
 #

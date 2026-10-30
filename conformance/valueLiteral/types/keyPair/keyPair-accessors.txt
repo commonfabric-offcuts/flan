@@ -7,7 +7,7 @@
 #
 
 value-1.txt:
-(= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 0102 :), privateKey: (: 0x 03 :) } =)
+(= keyPair: { algorithm: "Ed25519", publicKey: (# 0x 0102 #), privateKey: (# 0x 03 #) } =)
 --
 
 $ fvi --write-format=compact \
@@ -16,11 +16,11 @@ $ fvi --write-format=compact \
 "keyPair"
 "Ed25519"
 "string"
-(:0x0102:)
+(#0x 0102#)
 "bytes"
 2
 2
-(:0x03:)
+(#0x 03#)
 1
 --
 
@@ -90,13 +90,13 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 #
 
 value-2.txt:
-(= keyPair: { privateKey: (: 0x 03 :), publicKey: (: 0x 01 :), algorithm: "a" } =)
+(= keyPair: { privateKey: (# 0x 03 #), publicKey: (# 0x 01 #), algorithm: "a" } =)
 --
 
 $ fvi --write-format=compact \
   'value.type; value.algorithm; value.publicKey; value.privateKey' < value-2.txt
 "keyPair"
 "a"
-(:0x01:)
-(:0x03:)
+(#0x 01#)
+(#0x 03#)
 --

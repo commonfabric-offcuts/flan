@@ -3,7 +3,7 @@
 #
 
 reject-1.txt:
-(= keyPair: { algorithm: "a", publicKey: (: 0x 01 :) } =)
+(= keyPair: { algorithm: "a", publicKey: (# 0x 01 #) } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-1.txt
@@ -14,7 +14,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: missing property `privateKey`.
 exit 1
 
 reject-2.txt:
-(= keyPair: { algorithm: "a", privateKey: (: 0x 02 :) } =)
+(= keyPair: { algorithm: "a", privateKey: (# 0x 02 #) } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-2.txt
@@ -25,7 +25,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: missing property `publicKey`.
 exit 1
 
 reject-3.txt:
-(= keyPair: { publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+(= keyPair: { publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-3.txt
@@ -36,7 +36,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: missing property `algorithm`.
 exit 1
 
 reject-4.txt:
-(= keyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :), extra: 1 } =)
+(= keyPair: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #), extra: 1 } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-4.txt
@@ -47,7 +47,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: unexpected property `extra`.
 exit 1
 
 reject-5.txt:
-(= keyPair: { algorithm: "", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+(= keyPair: { algorithm: "", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-5.txt
@@ -58,7 +58,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `algorithm` must be non-empty.
 exit 1
 
 reject-6.txt:
-(= keyPair: { algorithm: @a, publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+(= keyPair: { algorithm: @a, publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-6.txt
@@ -69,7 +69,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `algorithm` must be a value of type 
 exit 1
 
 reject-7.txt:
-(= keyPair: { algorithm: 1, publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+(= keyPair: { algorithm: 1, publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-7.txt
@@ -80,7 +80,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `algorithm` must be a value of type 
 exit 1
 
 reject-8.txt:
-(= keyPair: { algorithm: "a", publicKey: "AQ", privateKey: (: 0x 02 :) } =)
+(= keyPair: { algorithm: "a", publicKey: "AQ", privateKey: (# 0x 02 #) } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-8.txt
@@ -91,7 +91,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `publicKey` must be a value of type 
 exit 1
 
 reject-9.txt:
-(= keyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: [2] } =)
+(= keyPair: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: [2] } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-9.txt
@@ -102,7 +102,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `privateKey` must be a value of type
 exit 1
 
 reject-10.txt:
-(= keyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: null } =)
+(= keyPair: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: null } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-10.txt
@@ -135,7 +135,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: expected a value of type `record`; g
 exit 1
 
 reject-13.txt:
-(= keyPair: [ "a", (: 0x 01 :), (: 0x 02 :) ] =)
+(= keyPair: [ "a", (# 0x 01 #), (# 0x 02 #) ] =)
 -- no-newline
 
 $ fvi --read=one-value < reject-13.txt
@@ -146,7 +146,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: expected a value of type `record`; g
 exit 1
 
 reject-14.txt:
-(= keyPair: (: X: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } :) =)
+(= keyPair: (: X: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } :) =)
 -- no-newline
 
 $ fvi --read=one-value < reject-14.txt
@@ -168,7 +168,7 @@ fvi: stdin:1:13: Unexpected token `=)`; expected a value.
 exit 1
 
 reject-16.txt:
-(= keypair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+(= keypair: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-16.txt
@@ -179,7 +179,7 @@ fvi: stdin:1:4: Not a primitive type name: `keypair`.
 exit 1
 
 reject-17.txt:
-(= KeyPair: { algorithm: "a", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)
+(= KeyPair: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
 -- no-newline
 
 $ fvi --read=one-value < reject-17.txt

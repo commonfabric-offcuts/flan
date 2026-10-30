@@ -37,8 +37,8 @@ Example, with abbreviated key material:
 ```
 (= keyPair: {
   algorithm: "Ed25519",
-  publicKey: (: 0x d75a9801 82b10ab7 d54bfed3 c964073a 0ee172f3 daa62325 af021a68 f707511a :),
-  privateKey: (: 0x 9d61b19d effd5a60 ba844af4 92ec2cc4 4449c569 7b326919 703bac03 1cae7f60 :)
+  publicKey: (# 0x d75a9801 82b10ab7 d54bfed3 c964073a 0ee172f3 daa62325 af021a68 f707511a #),
+  privateKey: (# 0x 9d61b19d effd5a60 ba844af4 92ec2cc4 4449c569 7b326919 703bac03 1cae7f60 #)
 } =)
 ```
 
@@ -49,7 +49,7 @@ properties come out sorted by key (`algorithm`, `privateKey`, `publicKey`) and
 the bytes come out in the bytes type's own output form. In compact form:
 
 ```
-(=keyPair:{algorithm:"Ed25519",privateKey:(:0x9d61...:),publicKey:(:0xd75a...:)}=)
+(=keyPair:{algorithm:"Ed25519",privateKey:(#0x 9d61...#),publicKey:(#0x d75a...#)}=)
 ```
 
 In simple indented form the value spreads across lines like an instance:
@@ -58,14 +58,14 @@ In simple indented form the value spreads across lines like an instance:
 (=
   keyPair: {
     algorithm: "Ed25519",
-    privateKey: (: 0x
+    privateKey: (# 0x
       9d61b19d effd5a60 ba844af4 92ec2cc4
       4449c569 7b326919 703bac03 1cae7f60
-    :),
-    publicKey: (: 0x
+    #),
+    publicKey: (# 0x
       d75a9801 82b10ab7 d54bfed3 c964073a
       0ee172f3 daa62325 af021a68 f707511a
-    :)
+    #)
   }
 =)
 ```
@@ -80,9 +80,9 @@ In simple indented form the value spreads across lines like an instance:
 * `.privateKey` -- Gets the private key, as a byte array.
 
 ```
-$ fvi 'value.algorithm' <<<'(= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)'
+$ fvi 'value.algorithm' <<<'(= keyPair: { algorithm: "Ed25519", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)'
 "Ed25519"
 
-$ fvi 'value.publicKey.length' <<<'(= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 01 :), privateKey: (: 0x 02 :) } =)'
+$ fvi 'value.publicKey.length' <<<'(= keyPair: { algorithm: "Ed25519", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)'
 1
 ```

@@ -322,14 +322,13 @@ describe('StringTokenizer', () => {
 });
 
 describe('the special-context tokenizers', () => {
-  test('HexTokenizer reads the marker, hex runs, and the closing delimiter', () => {
-    const stream = new CharStream(' 0x 0102 abCD :)');
+  test('HexTokenizer reads hex runs and the closing delimiter', () => {
+    const stream = new CharStream(' 0102 abCD #)');
     const hex    = new HexTokenizer(stream);
 
-    expect(hex.next().kind).toBe('hexMarker');
     expect(hex.next()).toMatchObject({ kind: 'hexRun', value: '0102' });
     expect(hex.next()).toMatchObject({ kind: 'hexRun', value: 'abCD' });
-    expect(hex.next().isPunctuation(':)')).toBe(true);
+    expect(hex.next().isPunctuation('#)')).toBe(true);
     expect(hex.next().kind).toBe('end');
   });
 
@@ -357,16 +356,16 @@ describe('the special-context tokenizers', () => {
   });
 
   test('several tokenizers share one stream and position', () => {
-    const stream = new CharStream('(: 0x 01 :) tail');
+    const stream = new CharStream('(# 0x 01 #) tail');
     const value  = new ValueTokenizer(stream);
     const hex    = new HexTokenizer(stream, value);
 
-    expect(value.next().isPunctuation('(:')).toBe(true);
+    expect(value.next().isPunctuation('(#')).toBe(true);
     new WhitespaceTokenizer(stream).skip();
-    expect(stream.startsWith('0x')).toBe(true); // The parser's two-character decision.
-    expect(hex.next().kind).toBe('hexMarker');
+    expect(stream.startsWith('0x')).toBe(true); // The parser's marker check.
+    stream.advance(2);
     expect(hex.next().value).toBe('01');
-    expect(hex.next().isPunctuation(':)')).toBe(true);
+    expect(hex.next().isPunctuation('#)')).toBe(true);
     expect(value.next()).toMatchObject({ kind: 'word', text: 'tail' });
   });
 });
@@ -393,11 +392,11 @@ function* chunkySource(text) {
 const CORPUS = [
   '(: Abc@2: [1, "a\\nb\\u{41}", 1.5e-3, -0x1F, +infinity] :)',
   '/* c */ (# x: AAEC #) // tail',
-  '(: 0x 0102 abCD :)',
+  '(# 0x 0102 abCD #)',
   '{ "k": @sym, 10: (= epochNsec: 1_000 =), a: void }',
   '"\u{1f600}" [\n  1,\n  void * 2\n]',
   '(= unavailable: { reason: "error", errorKind: "network" } =)',
-  '(# "a b": (: 0x 01 :) #) :) (= =) ]'
+  '(# "a b": 0x 01  #) :) (= =) ]'
 ];
 
 describe('CharStream over a chunk source', () => {
@@ -420,7 +419,7 @@ describe('CharStream over a chunk source', () => {
   });
 
   test('parses the same in small chunks as in one', () => {
-    for (const text of ['[1, "x\\ty", (: 0x 0a0b :), (# h: AQ #), (: T@1: { a: 1.5 } :), @s, (= epochDay: 2 =)]']) {
+    for (const text of ['[1, "x\\ty", (# 0x 0a0b #), (# h: AQ #), (: T@1: { a: 1.5 } :), @s, (= epochDay: 2 =)]']) {
       const compact = (value) =>
         Stringifier.stringify(value, Stringifier.COMPACT);
       const whole   = compact(ValueParser.parseOne(text));

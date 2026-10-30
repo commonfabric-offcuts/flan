@@ -3,7 +3,7 @@
 #
 
 source-1.txt:
-(# "sha256": (: 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855 :) #)
+(# "sha256": 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855  #)
 --
 
 $ fvi --write-format=compact < source-1.txt
@@ -19,7 +19,7 @@ $ fvi --write-format=simple-indented < source-2.txt
 --
 
 source-3.txt:
-(# "x": (: 0xFF :) #)
+(# "x": 0x FF  #)
 --
 
 $ fvi --write-format=simple-indented < source-3.txt
@@ -37,9 +37,37 @@ $ fvi --write-format=simple-indented < source-4.txt
 --
 
 source-5.txt:
-(# x: 0x00 #) // Looks like naked hex, but is four valid base64url characters.
+(# x: 0x 00 #) // A base marker: the one byte `0x00`.
 --
 
 $ fvi --write-format=compact < source-5.txt
-(#x:0x00#)
+(#x:AA#)
+--
+
+#
+# Payloads with a base marker and spaced digits, written canonically.
+#
+
+source-6.txt:
+(# fid1: 0x 01 02 03 #)
+--
+
+$ fvi --write-format=compact < source-6.txt
+(#fid1:AQID#)
+--
+
+source-7.txt:
+(# fid1: base64 AQ ID #)
+--
+
+$ fvi --write-format=compact < source-7.txt
+(#fid1:AQID#)
+--
+
+source-8.txt:
+(# fid1: base64 AQID #)
+--
+
+$ fvi --write-format=compact < source-8.txt
+(#fid1:AQID#)
 --

@@ -3,78 +3,264 @@
 #
 
 reject-1.txt:
-(:0x1:)
+(#0x 1#)
 -- no-newline
 
 $ fvi --read=one-value < reject-1.txt
 --
 stderr:
-fvi: stdin:1:5: Odd number of hex digits: `1`.
+fvi: stdin:1:6: Odd number of hex digits: `1`.
 --
 exit 1
 
 reject-2.txt:
-(:0x123:)
+(#0x 123#)
 -- no-newline
 
 $ fvi --read=one-value < reject-2.txt
 --
 stderr:
-fvi: stdin:1:5: Odd number of hex digits: `123`.
+fvi: stdin:1:6: Odd number of hex digits: `123`.
 --
 exit 1
 
 reject-3.txt:
-(:0xgg:)
+(#0xgg#)
 -- no-newline
 
 $ fvi --read=one-value < reject-3.txt
 --
 stderr:
-fvi: stdin:1:5: Invalid hex digits: `gg`.
+fvi: stdin:1:5: Base marker `0x` must be followed by whitespace.
 --
 exit 1
 
 reject-4.txt:
-(:0x 12 3 4:)
+(#0x 12 3 4#)
 -- no-newline
 
 $ fvi --read=one-value < reject-4.txt
+(# 0x 1234 #)
 --
-stderr:
-fvi: stdin:1:9: Odd number of hex digits: `3`.
---
-exit 1
 
 reject-5.txt:
-(:0x12
+(#0x 12
 -- no-newline
 
 $ fvi --read=one-value < reject-5.txt
 --
 stderr:
-fvi: stdin:1:7: Expected hex digits or `:)`.
+fvi: stdin:1:8: Expected hex digits or `#)`.
 --
 exit 1
 
 reject-6.txt:
-(:0x12,34:)
+(#0x 12,34#)
 -- no-newline
 
 $ fvi --read=one-value < reject-6.txt
 --
 stderr:
-fvi: stdin:1:7: Unexpected token `,`; expected hex digits or `:)`.
+fvi: stdin:1:8: Unexpected token `,`; expected hex digits or `#)`.
 --
 exit 1
 
 reject-7.txt:
-(:0x 12_34 :)
+(#0x 12_34 #)
 -- no-newline
 
 $ fvi --read=one-value < reject-7.txt
 --
 stderr:
 fvi: stdin:1:6: Invalid hex digits: `12_34`.
+--
+exit 1
+
+#
+# Bad digits in either base, a word that is no base marker, the old `(: 0x :)`
+# spelling, and a `base64` marker run into its digits.
+#
+
+reject-8.txt:
+(# 0x 123 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-8.txt
+--
+stderr:
+fvi: stdin:1:7: Odd number of hex digits: `123`.
+--
+exit 1
+
+reject-9.txt:
+(# 0x 1 23 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-9.txt
+--
+stderr:
+fvi: stdin:1:7: Odd number of hex digits: `123`.
+--
+exit 1
+
+reject-10.txt:
+(# base64 AB #)
+-- no-newline
+
+$ fvi --read=one-value < reject-10.txt
+--
+stderr:
+fvi: stdin:1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+--
+exit 1
+
+reject-11.txt:
+(# base64 A #)
+-- no-newline
+
+$ fvi --read=one-value < reject-11.txt
+--
+stderr:
+fvi: stdin:1:11: Invalid base64 payload: Invalid base64url length.
+--
+exit 1
+
+reject-12.txt:
+(# base64 AQ== #)
+-- no-newline
+
+$ fvi --read=one-value < reject-12.txt
+--
+stderr:
+fvi: stdin:1:11: Invalid base64 payload: Padding is not allowed.
+--
+exit 1
+
+reject-13.txt:
+(# base64 A+ #)
+-- no-newline
+
+$ fvi --read=one-value < reject-13.txt
+--
+stderr:
+fvi: stdin:1:11: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
+--
+exit 1
+
+reject-14.txt:
+(# hex 01 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-14.txt
+--
+stderr:
+fvi: stdin:1:8: Unexpected token `01`; expected `:`.
+--
+exit 1
+
+reject-15.txt:
+(# 0102 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-15.txt
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `0102`; expected a base marker (`0x` or `base64`) or a tag.
+--
+exit 1
+
+reject-16.txt:
+(# base64AQ #)
+-- no-newline
+
+$ fvi --read=one-value < reject-16.txt
+--
+stderr:
+fvi: stdin:1:13: Unexpected token `#)`; expected `:`.
+--
+exit 1
+
+reject-17.txt:
+(# base 64 AQ #)
+-- no-newline
+
+$ fvi --read=one-value < reject-17.txt
+--
+stderr:
+fvi: stdin:1:9: Unexpected token `64`; expected `:`.
+--
+exit 1
+
+reject-18.txt:
+(: 0x 01 :)
+-- no-newline
+
+$ fvi --read=one-value < reject-18.txt
+--
+stderr:
+fvi: stdin:1:4: Invalid tag: `0x`.
+--
+exit 1
+
+#
+# A base marker not followed by whitespace.
+#
+
+reject-19.txt:
+(#0x0102#)
+-- no-newline
+
+$ fvi --read=one-value < reject-19.txt
+--
+stderr:
+fvi: stdin:1:5: Base marker `0x` must be followed by whitespace.
+--
+exit 1
+
+reject-20.txt:
+(#base64AQID#)
+-- no-newline
+
+$ fvi --read=one-value < reject-20.txt
+--
+stderr:
+fvi: stdin:1:13: Unexpected token `#)`; expected `:`.
+--
+exit 1
+
+reject-21.txt:
+(#0X0102#)
+-- no-newline
+
+$ fvi --read=one-value < reject-21.txt
+--
+stderr:
+fvi: stdin:1:5: Base marker `0X` must be followed by whitespace.
+--
+exit 1
+
+reject-22.txt:
+(#fid1:0x0102#)
+-- no-newline
+
+$ fvi --read=one-value < reject-22.txt
+--
+stderr:
+fvi: stdin:1:10: Base marker `0x` must be followed by whitespace.
+--
+exit 1
+
+#
+# Word characters among the hex digits which are not hex digits.
+#
+
+reject-23.txt:
+(# 0x gg #)
+-- no-newline
+
+$ fvi --read=one-value < reject-23.txt
+--
+stderr:
+fvi: stdin:1:7: Invalid hex digits: `gg`.
 --
 exit 1

@@ -95,7 +95,7 @@ alternate number spellings are all normalized away).
 There are two refinements to the "structured means multiple lines" rule of the
 simple indented form:
 
-* An empty structured value (`[]`, `{}`, and `(:0x:)`) is written the same way
+* An empty structured value (`[]`, `{}`, and `(#0x#)`) is written the same way
   in both forms.
 * A hash is always written on a single line, in both forms.
 

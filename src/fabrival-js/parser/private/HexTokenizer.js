@@ -4,13 +4,10 @@ import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
 /**
- * Tokenizer for the inside of a bytes literal, `(: 0x ... :)`: the `0x`
- * marker, runs of word characters (which the parser validates as pairs of hex
- * digits), and punctuation (of which only `:)` is valid there; the rest is
- * recognized so that the parser can name a wrong token).
- *
- * The parser also uses this tokenizer to peek just after `(:`, where a `0x`
- * marker means a bytes literal and anything else means an instance.
+ * Tokenizer for the hex digits of a `(# #)` form, after its `0x` marker: runs
+ * of word characters (which the parser validates as hex digits, taking the
+ * runs together), and punctuation (of which only `#)` is valid there; the
+ * rest is recognized so that the parser can name a wrong token).
  */
 export class HexTokenizer extends BaseTokenizer {
   /**
@@ -38,13 +35,6 @@ export class HexTokenizer extends BaseTokenizer {
 
   /** @override */
   _impl_next(mark) {
-    const stream = this._prot_stream;
-
-    if (stream.startsWith('0x') || stream.startsWith('0X')) {
-      stream.advance(2);
-      return this._prot_token('hexMarker', mark, null);
-    }
-
     const run = this._prot_scanRun(HexTokenizer.#WORD_CHAR_REGEX);
 
     if (run !== '') {

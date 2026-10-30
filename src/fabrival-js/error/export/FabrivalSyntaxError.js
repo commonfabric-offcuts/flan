@@ -93,8 +93,8 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * An unmarked hash payload containing a standard-base64 character (`+` or
-   * `/`), where base64url is required.
+   * A base64 payload (of a bytes or hash value) containing a standard-base64
+   * character (`+` or `/`), where base64url is required.
    *
    * @param {string} char The character.
    * @param {object} location Where.
@@ -102,40 +102,39 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static hashPayloadStandardBase64Character(char, location) {
     return new FabrivalSyntaxError(
-      `Invalid hash payload: \`${char}\` is a standard base64 character; base64url uses \`-\` and \`_\`.`,
+      `Invalid base64 payload: \`${char}\` is a standard base64 character; base64url uses \`-\` and \`_\`.`,
       location);
   }
 
   /**
-   * An unmarked hash payload whose length is 1 more than a multiple of 4,
-   * which no byte sequence encodes to.
+   * A base64 payload whose length is 1 more than a multiple of 4, which no
+   * byte sequence encodes to.
    *
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
   static hashPayloadBadLength(location) {
-    return new FabrivalSyntaxError('Invalid hash payload: Invalid base64url length.', location);
+    return new FabrivalSyntaxError('Invalid base64 payload: Invalid base64url length.', location);
   }
 
   /**
-   * An unmarked hash payload with `=` padding, which is not allowed.
+   * A base64 payload with `=` padding, which is not allowed.
    *
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
   static hashPayloadPadded(location) {
-    return new FabrivalSyntaxError('Invalid hash payload: Padding is not allowed.', location);
+    return new FabrivalSyntaxError('Invalid base64 payload: Padding is not allowed.', location);
   }
 
   /**
-   * An unmarked hash payload whose final character carries non-zero leftover
-   * bits.
+   * A base64 payload whose final character carries non-zero leftover bits.
    *
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
   static hashPayloadNonCanonical(location) {
-    return new FabrivalSyntaxError('Invalid hash payload: Non-canonical base64url: leftover bits are not zero.', location);
+    return new FabrivalSyntaxError('Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.', location);
   }
 
   /**
@@ -160,7 +159,21 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A run of characters in a bytes literal which are not all hex digits.
+   * A base marker (`0x` or `base64`) in a `(# #)` form followed by digits
+   * with no whitespace between.
+   *
+   * @param {string} marker The marker as written.
+   * @param {object} location Where (the character after the marker).
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static baseMarkerNotSeparated(marker, location) {
+    return new FabrivalSyntaxError(
+      `Base marker \`${marker}\` must be followed by whitespace.`, location);
+  }
+
+  /**
+   * A run of characters among the hex digits of a `(# #)` form which are not
+   * all hex digits.
    *
    * @param {string} run The run as written.
    * @param {object} location Where.
@@ -258,7 +271,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A run of hex digits in a bytes literal with an odd count.
+   * The hex digits of a `(# #)` form, taken together, with an odd count.
    *
    * @param {string} run The run as written.
    * @param {object} location Where.

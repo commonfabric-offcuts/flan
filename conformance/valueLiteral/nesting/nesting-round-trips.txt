@@ -9,9 +9,9 @@ indented-1.txt:
       k: @sym
     }
   :),
-  (: 0x 0102 :),
+  (# 0x 0102 #),
   {
-    bytes: (:0x:),
+    bytes: (#0x#),
     empty: [],
     nested: [
       {
@@ -26,7 +26,7 @@ indented-1.txt:
 --
 
 compact-1.txt:
-[(:Tagged@1:{k:@sym}:),(:0x0102:),{bytes:(:0x:),empty:[],nested:[{deep:(:T:"x":)}],rec:{}}]
+[(:Tagged@1:{k:@sym}:),(#0x 0102#),{bytes:(#0x#),empty:[],nested:[{deep:(:T:"x":)}],rec:{}}]
 --
 
 $ fvi --write-format=compact < indented-1.txt
