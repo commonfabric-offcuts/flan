@@ -2,7 +2,8 @@ value.txt:
 fvj1:[{"/hole":3}]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.length' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.length' < \
+  value.txt
 "array"
 3
 --

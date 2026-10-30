@@ -2,12 +2,14 @@ value.txt:
 fvj1:{"/object":{"/x":1,"y":2}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size' < \
+  value.txt
 "record"
 2
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["/x"]; value["y"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["/x"]; value["y"]' < \
+  value.txt
 fvj1:1
 fvj1:2
 --

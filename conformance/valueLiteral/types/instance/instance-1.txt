@@ -7,7 +7,8 @@ value.txt:
 :)
 --
 
-$ fvi --write-format=compact 'value.type; value.tag; value.payload; value.payload["flavor"]' < value.txt
+$ fvi --write-format=compact \
+  'value.type; value.tag; value.payload; value.payload["flavor"]' < value.txt
 "instance"
 "Biscuit@1"
 {flaky:true,flavor:"butter"}

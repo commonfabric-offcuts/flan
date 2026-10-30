@@ -2,7 +2,8 @@ value.txt:
 fvj1:[1,{"/hole":2},{"/Undefined@1":null},"x"]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.length; value.size; value[0]; value[0].type' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type; value.length; value.size; value[0]; value[0].type' < value.txt
 "array"
 5
 3
@@ -17,7 +18,8 @@ fvi: stdin: In step `[1]`: Index 1 is a hole.
 --
 exit 1
 
-$ fvi --read-format=fvj1 --write-format=compact 'value[3]; value[4].length' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value[3]; value[4].length' < \
+  value.txt
 undefined
 1
 --

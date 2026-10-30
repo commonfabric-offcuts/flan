@@ -2,7 +2,8 @@ value.txt:
 { a: 10, b: true }
 --
 
-$ fvi --write-format=compact 'value.type; value.size; value["a"]; value["b"]' < value.txt
+$ fvi --write-format=compact 'value.type; value.size; value["a"]; value["b"]' \
+  < value.txt
 "record"
 2
 10

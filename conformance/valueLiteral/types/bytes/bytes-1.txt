@@ -2,7 +2,9 @@ value.txt:
 (: 0x 101112131415161718 :)
 --
 
-$ fvi --write-format=compact 'value.type; value.length; value.size; value[0]; value[0]; value[0]; value[1]; value[2]' < value.txt
+$ fvi --write-format=compact \
+  'value.type; value.length; value.size; value[0]; value[0]; value[0]; value[1]; value[2]' \
+  < value.txt
 "bytes"
 9
 9

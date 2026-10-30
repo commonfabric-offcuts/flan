@@ -2,7 +2,8 @@ value.txt:
 fvj1:[{"/Abc123@1234":null}]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.length; value[0].type; value[0].tag' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type; value.length; value[0].type; value[0].tag' < value.txt
 "array"
 1
 "instance"

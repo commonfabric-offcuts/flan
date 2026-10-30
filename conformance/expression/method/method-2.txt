@@ -2,7 +2,9 @@ value.txt:
 { a: 1, b: "two" }
 --
 
-$ fvi --write-format=compact 'value.size; value.hashUsing("fid1"); value["b"].hashUsing("fid1")' < value.txt
+$ fvi --write-format=compact \
+  'value.size; value.hashUsing("fid1"); value["b"].hashUsing("fid1")' < \
+  value.txt
 2
 (#fid1:x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho#)
 (#fid1:O7SMvq28uS4NsxflB-zZIA8613vrDTlE9pTr-X1Tkz0#)

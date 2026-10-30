@@ -2,7 +2,9 @@ value.txt:
 (# goodHash7: AAECAwQFBgcI #)
 --
 
-$ fvi --write-format=compact 'value.type; value.tag; value.tag.type; value.bytes; value.bytes.type; value.bytes.length; value.bytes[8]' < value.txt
+$ fvi --write-format=compact \
+  'value.type; value.tag; value.tag.type; value.bytes; value.bytes.type; value.bytes.length; value.bytes[8]' \
+  < value.txt
 "hash"
 "goodHash7"
 "string"

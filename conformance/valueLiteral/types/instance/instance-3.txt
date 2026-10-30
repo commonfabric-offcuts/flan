@@ -2,7 +2,9 @@ value.txt:
 (: "Abc": [1, 2] :)
 --
 
-$ fvi --write-format=compact 'value.type; value.tag; value.payload.type; value.payload.length; value.payload[1]' < value.txt
+$ fvi --write-format=compact \
+  'value.type; value.tag; value.payload.type; value.payload.length; value.payload[1]' \
+  < value.txt
 "instance"
 "Abc"
 "array"

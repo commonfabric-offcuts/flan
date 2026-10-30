@@ -58,7 +58,10 @@ export class Command {
   /** @type {number} The 1-based line of the `$` line. */
   #line;
 
-  /** @type {string} The command line, after `$ `. */
+  /**
+   * @type {string} The command line, after `$ `, with any continuation
+   * lines joined by the backslash and newline that continued them.
+   */
   #text;
 
   /** @type {Uint8Array} The expected stdout. */
@@ -419,15 +422,26 @@ export class CaseFile {
     }
 
     /**
-     * Parses a command and its expectations, starting at the `$` line.
+     * Parses a command and its expectations, starting at the `$` line. A
+     * line ending in a backslash continues on the next line, as in the
+     * shell; the command's text keeps the continuations as written, since
+     * the shell is what joins them.
      *
      * @param {Array<string>} match The `$` line's match.
      */
     #parseCommand(match) {
       const commandAt = this.#at;
-      const text      = match[1];
+      let   text      = match[1];
 
       this.#at++;
+
+      while (text.endsWith('\\')) {
+        if (this.#at >= this.#lines.length) {
+          throw this.#error(commandAt, 'The command continues past the end of the file.');
+        }
+        text += `\n${this.#lines[this.#at]}`;
+        this.#at++;
+      }
 
       const spanStart   = this.#at;
       const stdoutBlock = this.#parseBlock(commandAt, 'expected output');

@@ -2,7 +2,8 @@ value.txt:
 fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:I_0KTU2KOYRzQBnU6CF18gsWjsZ1jBCBPSp__uKpajM#)
 (#fid1:I_0KTU2KOYRzQBnU6CF18gsWjsZ1jBCBPSp__uKpajM#)
 --

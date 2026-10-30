@@ -2,7 +2,8 @@ value.txt:
 fvj1:{"/EpochNsec@1":"BqQ"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:VLwPqYxkZQErDGn8fo4AxBVGYQRNWeMAoUTQhHjMkU8#)
 (#fid1:VLwPqYxkZQErDGn8fo4AxBVGYQRNWeMAoUTQhHjMkU8#)
 --

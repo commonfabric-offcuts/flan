@@ -2,7 +2,8 @@ value.txt:
 (= string: "abc" =)
 --
 
-$ fvi --write-format=compact 'value.type; value; value.length; value[1]' < value.txt
+$ fvi --write-format=compact 'value.type; value; value.length; value[1]' < \
+  value.txt
 "string"
 "abc"
 3

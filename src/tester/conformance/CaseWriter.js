@@ -58,7 +58,7 @@ export class CaseWriter {
     const stderr = expect.stderr ?? '';
 
     this.#blank();
-    this.#lines.push(`$ ${text}`);
+    this.#lines.push(...CaseWriter.wrapCommand(text));
 
     if (expect.stdoutFile !== undefined) {
       if (!this.#names.has(expect.stdoutFile)) {
@@ -117,6 +117,9 @@ export class CaseWriter {
   /** @type {RegExp} Matcher for a block terminator. */
   static #TERMINATOR_REGEX = /^--(?: (no-newline)| < (\S+))?$/;
 
+  /** @type {number} The width case files keep their command lines within. */
+  static LINE_WIDTH = 80;
+
   /**
    * Quotes a word for a command line, in the forms the in-process
    * recognizer reads: bare when it is plain, else single-quoted, else
@@ -133,6 +136,91 @@ export class CaseWriter {
     }
 
     return `"${word.replace(/["\\$`]/g, (c) => `\\${c}`)}"`;
+  }
+
+  /**
+   * Renders a command line as the lines of a case file: the `$` line, and
+   * continuation lines where the line would otherwise exceed the width. A
+   * line is broken only at a space between shell words (never inside a
+   * quoted word); the broken line ends in ` \\` and the next is indented by
+   * two spaces, as the shell and `conformance/README.md` read it. A word
+   * which cannot fit on a line of its own stays on one overlong line.
+   *
+   * @param {string} text The command line, after `$ `.
+   * @param {number} [width] The maximum line width, in columns.
+   * @returns {Array<string>} The lines.
+   */
+  static wrapCommand(text, width = CaseWriter.LINE_WIDTH) {
+    const words   = CaseWriter.#shellWords(text);
+    const lines   = [];
+    let   line    = '$';
+    let   hasWord = false;
+
+    for (let i = 0; i < words.length; i++) {
+      const word   = words[i];
+      const isLast = (i === words.length - 1);
+      const tail   = isLast ? '' : ' \\';
+      const joined = `${line} ${word}`;
+
+      if (!hasWord || (joined.length + tail.length <= width)) {
+        line    = joined;
+        hasWord = true;
+      } else {
+        lines.push(`${line} \\`);
+        line = `  ${word}`;
+      }
+    }
+
+    lines.push(line);
+
+    return lines;
+  }
+
+  /**
+   * Splits a command line into its shell words, each as written (quotes and
+   * escapes intact), so that a line can be broken between them.
+   *
+   * @param {string} text The command line.
+   * @returns {Array<string>} The words as written.
+   */
+  static #shellWords(text) {
+    const words = [];
+    let   start = null;
+    let   quote = null;
+
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+
+      if (quote !== null) {
+        if (c === quote) {
+          quote = null;
+        } else if ((c === '\\') && (quote === '"')) {
+          i++;
+        }
+      } else if ((c === ' ') || (c === '\t')) {
+        if (start !== null) {
+          words.push(text.slice(start, i));
+          start = null;
+        }
+      } else {
+        if (start === null) {
+          start = i;
+        }
+        if ((c === '\'') || (c === '"')) {
+          quote = c;
+        } else if (c === '\\') {
+          i++;
+        }
+      }
+    }
+
+    if (quote !== null) {
+      throw new Error(`Unbalanced quote in command: ${text}`);
+    } else if (start !== null) {
+      words.push(text.slice(start));
+    }
+
+    return words;
   }
 
   /**

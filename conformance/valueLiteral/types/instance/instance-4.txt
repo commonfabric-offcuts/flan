@@ -2,7 +2,9 @@ value.txt:
 (: Ver@10: (: 0x 00 ff :) :)
 --
 
-$ fvi --write-format=compact 'value.tag; value.payload.type; value.payload.size; value.payload[1]; value.payload' < value.txt
+$ fvi --write-format=compact \
+  'value.tag; value.payload.type; value.payload.size; value.payload[1]; value.payload' \
+  < value.txt
 "Ver@10"
 "bytes"
 2

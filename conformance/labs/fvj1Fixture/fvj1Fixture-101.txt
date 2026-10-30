@@ -2,7 +2,9 @@ value.txt:
 fvj1:{"/Link@1":{"/quote":{"/quote":{"/Link@1":{"id":"x"}}}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag; value.payload.type; value.payload.size; value.payload["/quote"].type; value.payload["/quote"].size; value.payload["/quote"]["/Link@1"].type; value.payload["/quote"]["/Link@1"].size' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type; value.tag; value.payload.type; value.payload.size; value.payload["/quote"].type; value.payload["/quote"].size; value.payload["/quote"]["/Link@1"].type; value.payload["/quote"]["/Link@1"].size' \
+  < value.txt
 "instance"
 "Link@1"
 "record"
@@ -13,7 +15,8 @@ $ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag; value.pa
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["/quote"]["/Link@1"]["id"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'value.payload["/quote"]["/Link@1"]["id"]' < value.txt
 fvj1:"x"
 --
 

@@ -2,7 +2,8 @@ value.txt:
 fvj1:{"/Example@1":"other-data"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < \
+  value.txt
 "instance"
 "Example@1"
 --

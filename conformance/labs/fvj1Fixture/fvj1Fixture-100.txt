@@ -2,22 +2,27 @@ value.txt:
 fvj1:{"/Error@1":{"bigint":{"/BigInt@1":"Ag"},"boolean":true,"message":"m","name":null,"null":null,"number":-1.5,"string":"s","symbol":{"/Symbol@1":"key"},"type":"Error","undefined":{"/Undefined@1":null}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < \
+  value.txt
 "instance"
 "Error@1"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["type"]; value.payload["message"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'value.payload["type"]; value.payload["message"]' < value.txt
 fvj1:"Error"
 fvj1:"m"
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.payload.type; value.payload.size' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.payload.type; value.payload.size' < value.txt
 "record"
 10
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["bigint"]; value.payload["boolean"]; value.payload["null"]; value.payload["number"]; value.payload["string"]; value.payload["symbol"]; value.payload["undefined"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'value.payload["bigint"]; value.payload["boolean"]; value.payload["null"]; value.payload["number"]; value.payload["string"]; value.payload["symbol"]; value.payload["undefined"]' \
+  < value.txt
 fvj1:{"/BigInt@1":"Ag"}
 fvj1:true
 fvj1:null

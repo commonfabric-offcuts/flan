@@ -2,7 +2,9 @@ value.txt:
 (= keyPair: { algorithm: "Ed25519", publicKey: (: 0x 0102 :), privateKey: (: 0x 03 :) } =)
 --
 
-$ fvi --write-format=compact 'value.type; value.algorithm; value.algorithm.type; value.publicKey; value.publicKey.type; value.publicKey.length; value.publicKey[1]; value.privateKey; value.privateKey.size' < value.txt
+$ fvi --write-format=compact \
+  'value.type; value.algorithm; value.algorithm.type; value.publicKey; value.publicKey.type; value.publicKey.length; value.publicKey[1]; value.privateKey; value.privateKey.size' \
+  < value.txt
 "keyPair"
 "Ed25519"
 "string"

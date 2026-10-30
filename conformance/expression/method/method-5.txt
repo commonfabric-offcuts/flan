@@ -13,6 +13,7 @@ fvi: stdin: In step `.hashUsing(1.5)`: Argument 1 of `.hashUsing()` must be a va
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing(/* a comment */ "fid1")' < value.txt
+$ fvi --write-format=compact 'value.hashUsing(/* a comment */ "fid1")' < \
+  value.txt
 (#fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg#)
 --

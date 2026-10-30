@@ -2,7 +2,8 @@ value.txt:
 [10, 20]
 --
 
-$ fvi --write-format=compact 'value [1]; value[ 1 ]; value [ 0 ]; value .length; value . size' < value.txt
+$ fvi --write-format=compact \
+  'value [1]; value[ 1 ]; value [ 0 ]; value .length; value . size' < value.txt
 20
 20
 10

@@ -2,7 +2,8 @@ value.txt:
 fvj1:{"/Error@1":{"message":"boom","name":null,"type":"Error"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:55Z-v9jJpTLUEnQBK3ZV6Bxc1I87wxLSopArTwAz4EI#)
 (#fid1:55Z-v9jJpTLUEnQBK3ZV6Bxc1I87wxLSopArTwAz4EI#)
 --

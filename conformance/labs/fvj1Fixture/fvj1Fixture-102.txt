@@ -2,14 +2,16 @@ value.txt:
 fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag; value.payload.type; value.payload.size' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type; value.tag; value.payload.type; value.payload.size' < value.txt
 "instance"
 "Link@1"
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["/Bytes@1"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["/Bytes@1"]' < \
+  value.txt
 fvj1:{"/BigInt@1":"AQ"}
 --
 

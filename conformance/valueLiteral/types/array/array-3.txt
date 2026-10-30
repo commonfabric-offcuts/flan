@@ -2,7 +2,8 @@ value.txt:
 [1, void, void * 2, 3, void]
 --
 
-$ fvi --write-format=compact 'value.type; value.length; value.size; value[0]; value[4]' < value.txt
+$ fvi --write-format=compact \
+  'value.type; value.length; value.size; value[0]; value[4]' < value.txt
 "array"
 6
 2

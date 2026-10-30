@@ -2,7 +2,9 @@ value.txt:
 [.5, 5., -.5, +.5, 1E5, 1.5E-3, 2.E+1]
 --
 
-$ fvi --write-format=compact 'value.size; value[0]; value[1]; value[1].type; value[2]; value[3]; value[4]; value[5]; value[6]' < value.txt
+$ fvi --write-format=compact \
+  'value.size; value[0]; value[1]; value[1].type; value[2]; value[3]; value[4]; value[5]; value[6]' \
+  < value.txt
 7
 0.5
 5.

@@ -2,7 +2,9 @@ value.txt:
 (= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
 --
 
-$ fvi --write-format=compact 'value.type; value.source; value.source.type; value.flags; value.flavor; value.source.length' < value.txt
+$ fvi --write-format=compact \
+  'value.type; value.source; value.source.type; value.flags; value.flavor; value.source.length' \
+  < value.txt
 "regExp"
 "a+b"
 "string"

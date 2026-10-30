@@ -93,6 +93,18 @@ line) expects no output at all. A terminator of `-- < <name>` instead
 expects exactly the content of the named file section, which must come
 earlier in the file; that is how a canonical round trip is stated.
 
+A command line that ends in a backslash continues on the next line, as it
+does in the shell: the lines are handed to the shell exactly as written, and
+the shell joins them, dropping each backslash and line break (except inside
+single quotes). A continuation line belongs to the command whatever it looks
+like, and the expected output begins after the last of them. The case files
+here keep command lines within 80 columns this way:
+
+```
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.hashUsing("fid1"); value.hash' < value.txt
+```
+
 When the command line ends in `| quote`, the expected output and the
 command's stdout are each read as one string value in the value syntax and
 compared by content, so an expectation may be split across lines with the
@@ -204,8 +216,10 @@ command lines of exactly this shape, and no other:
 
 with arguments plain words or quoted the shell's way (`'...'` literal;
 `"..."` with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping
-the next character outside quotes), and nothing of the shell beyond that: no
-expansion, no other command or pipe, no other redirect. A recognized command
+the next character outside quotes; a backslash and line break joining a
+continued command dropped, as the shell drops them), and nothing of the shell
+beyond that: no expansion, no other command or pipe, no other redirect. A
+recognized command
 is run through the library's own `Fvi.run()`, the same code the CLI runs,
 with the file sections as its inputs. A command outside that shape is
 skipped by that run, and is checked only through the shell; the tools which

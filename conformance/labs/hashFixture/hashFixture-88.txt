@@ -2,7 +2,8 @@ value.txt:
 fvj1:[{"/quote":{"/hole":1}},1]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:vx_bGvWTc8WJxXsO7o60NqYcomaiCH7IYngbuyWAsQc#)
 (#fid1:vx_bGvWTc8WJxXsO7o60NqYcomaiCH7IYngbuyWAsQc#)
 --

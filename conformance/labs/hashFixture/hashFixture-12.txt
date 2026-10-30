@@ -2,7 +2,8 @@ value.txt:
 fvj1:{"/SpecialNumber@1":"-Infinity"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:uKuV0ugsdlgrMC43w7jIIapHJAGwgzyv53pjh5-2OcU#)
 (#fid1:uKuV0ugsdlgrMC43w7jIIapHJAGwgzyv53pjh5-2OcU#)
 --

@@ -42,6 +42,26 @@ describe('recognize()', () => {
     expect(recognized('fvi a\\ b').args).toStrictEqual(['a b']);
   });
 
+  test('joins a continued command as the shell does', () => {
+    const c = recognized(
+      'fvi --write-format=compact \\\n  \'value.type; value.size\' \\\n'
+      + '  "x\\\ny" < va\\\nlue.txt \\\n  | quote');
+
+    expect(c.args).toStrictEqual(
+      ['--write-format=compact', 'value.type; value.size', 'xy']);
+    expect(c.stdinFile).toBe('value.txt');
+    expect(c.quoted).toBe(true);
+  });
+
+  test('keeps a backslash-newline inside single quotes', () => {
+    expect(recognized('fvi \'a\\\nb\' < v').args).toStrictEqual(['a\\\nb']);
+  });
+
+  test('tells a continued command ends in quote', () => {
+    expect(CommandLine.endsInQuote('cat x \\\n  | quote')).toBe(true);
+    expect(CommandLine.endsInQuote('cat x \\\n  | wc')).toBe(false);
+  });
+
   test.each([
     'cat f',
     'fvi < a < b',

@@ -89,6 +89,30 @@ const MATCHING = [
 const parse = () => CaseFile.parse('a/a-1.txt', SOURCE, values);
 
 describe('update()', () => {
+  test('splices after the continuation lines of a continued command', () => {
+    const source = [
+      'in.txt:',
+      '[1, 2]',
+      '--',
+      '',
+      '$ fvi --write-format=compact \\',
+      '  \'value.type; value.size\' \\',
+      '  < in.txt',
+      '"array"',
+      '2',
+      '--',
+      ''
+    ].join('\n');
+    const file   = CaseFile.parse('a/a-1.txt', source, values);
+    const same   = CaseUpdater.update(file, [ok('"array"\n2\n')], quoted);
+    const result = CaseUpdater.update(file, [ok('"array"\n3\n')], quoted);
+
+    expect(same.text).toBe(source);
+    expect(same.changed).toBe(0);
+    expect(result.changed).toBe(1);
+    expect(result.text).toBe(source.replace('\n2\n--', '\n3\n--'));
+  });
+
   test('changes nothing when every observation matches', () => {
     const result = CaseUpdater.update(parse(), MATCHING, quoted);
 

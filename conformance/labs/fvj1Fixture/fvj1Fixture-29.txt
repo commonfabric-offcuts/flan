@@ -2,12 +2,15 @@ value.txt:
 fvj1:{"":4,"B":3,"a":2,"b":1,"é":6,"é":5,"\ud800":10,"\udc00":9,"￿":7,"😀":8}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size' < \
+  value.txt
 "record"
 10
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value[""]; value["B"]; value["a"]; value["b"]; value["é"]; value["é"]; value["\u{d800}"]; value["\u{dc00}"]; value["￿"]; value["😀"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'value[""]; value["B"]; value["a"]; value["b"]; value["é"]; value["é"]; value["\u{d800}"]; value["\u{dc00}"]; value["￿"]; value["😀"]' \
+  < value.txt
 fvj1:4
 fvj1:3
 fvj1:2

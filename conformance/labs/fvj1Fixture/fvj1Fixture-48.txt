@@ -2,14 +2,17 @@ value.txt:
 fvj1:{"/quote":{"/Link@1":{"id":"x"}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size; value["/Link@1"].type; value["/Link@1"].size' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type; value.size; value["/Link@1"].type; value["/Link@1"].size' < \
+  value.txt
 "record"
 1
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["/Link@1"]["id"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["/Link@1"]["id"]' < \
+  value.txt
 fvj1:"x"
 --
 

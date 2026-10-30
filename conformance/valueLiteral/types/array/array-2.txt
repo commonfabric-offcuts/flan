@@ -2,7 +2,9 @@ value.txt:
 [ [1, 2], [3, [4, 5]] ]
 --
 
-$ fvi --write-format=compact 'value.length; value.size; value[0].type; value[1][1][0]; value[1][1].length; value[1][1]' < value.txt
+$ fvi --write-format=compact \
+  'value.length; value.size; value[0].type; value[1][1][0]; value[1][1].length; value[1][1]' \
+  < value.txt
 2
 2
 "array"

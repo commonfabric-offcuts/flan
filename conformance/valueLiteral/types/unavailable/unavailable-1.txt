@@ -2,7 +2,8 @@ value.txt:
 (= unavailable: { reason: "pending" } =)
 --
 
-$ fvi --write-format=compact 'value.type; value.reason; value.reason.type' < value.txt
+$ fvi --write-format=compact 'value.type; value.reason; value.reason.type' < \
+  value.txt
 "unavailable"
 "pending"
 "string"

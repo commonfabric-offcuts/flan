@@ -138,6 +138,36 @@ describe('parse()', () => {
     expect(() => CaseFile.parse('a/a-1.txt', body, decode)).toThrow(message);
   });
 
+  test('gathers continuation lines of a command', () => {
+    const file = CaseFile.parse('a/a-1.txt', [
+      'v.txt:',
+      '1',
+      '--',
+      '$ fvi --write-format=compact \\',
+      '  \'value.type\' \\',
+      '  < v.txt',
+      '"integer"',
+      '--',
+      '$ fvi < v.txt',
+      '-- < v.txt',
+      ''
+    ].join('\n'), values);
+    const [first, second] = file.commands;
+
+    expect(first.line).toBe(4);
+    expect(first.text).toBe(
+      'fvi --write-format=compact \\\n  \'value.type\' \\\n  < v.txt');
+    expect(text(first.stdout)).toBe('"integer"\n');
+    expect(first.span).toStrictEqual({ start: 6, end: 8 });
+    expect(second.line).toBe(9);
+    expect(second.span).toStrictEqual({ start: 9, end: 10 });
+  });
+
+  test('rejects a command continued past the end of the file', () => {
+    expect(() => CaseFile.parse('a/a-1.txt', 'v.txt:\n1\n--\n$ fvi \\\n', values))
+      .toThrow('a/a-1.txt:4: The command continues past the end of the file.');
+  });
+
   test('ignores non-case files in parseAll()', () => {
     const files = [
       { path: 'README.md', text: 'nope' },

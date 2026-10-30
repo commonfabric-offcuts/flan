@@ -2,7 +2,8 @@ value.txt:
 (= unavailable: { reason: "error", errorKind: "network" } =)
 --
 
-$ fvi --write-format=compact 'value.type; value.reason; value.errorKind' < value.txt
+$ fvi --write-format=compact 'value.type; value.reason; value.errorKind' < \
+  value.txt
 "unavailable"
 "error"
 "network"

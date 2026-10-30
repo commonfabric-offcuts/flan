@@ -2,7 +2,8 @@ value.txt:
 fvj1:[]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:cHvwuTjzB7XCIuZwWYuGXV4fioAD34LHq798n4-k1yA#)
 (#fid1:cHvwuTjzB7XCIuZwWYuGXV4fioAD34LHq798n4-k1yA#)
 --

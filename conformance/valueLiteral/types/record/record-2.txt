@@ -2,7 +2,9 @@ value.txt:
 { "a": { b: [ 1, { c: "deep" } ] }, 10: "ten", "x y": true }
 --
 
-$ fvi --write-format=compact 'value.type; value.size; value["a"]["b"][1]["c"]; value["a"].size; value["a"]["b"].length; value["10"]; value["x y"]; value["a"]' < value.txt
+$ fvi --write-format=compact \
+  'value.type; value.size; value["a"]["b"][1]["c"]; value["a"].size; value["a"]["b"].length; value["10"]; value["x y"]; value["a"]' \
+  < value.txt
 "record"
 3
 "deep"

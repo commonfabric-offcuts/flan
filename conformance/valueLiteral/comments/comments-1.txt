@@ -9,7 +9,9 @@ value.txt:
 ] // after the closer
 --
 
-$ fvi --write-format=compact 'value.size; value[0]; value[1]; value[2].length; value[3].length; value[4]["a"]; value[5]' < value.txt
+$ fvi --write-format=compact \
+  'value.size; value[0]; value[1]; value[2].length; value[3].length; value[4]["a"]; value[5]' \
+  < value.txt
 6
 1
 2

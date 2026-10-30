@@ -2,12 +2,15 @@ value.txt:
 fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < \
+  value.txt
 "instance"
 "Error@1"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["type"]; value.payload["name"]; value.payload["message"]; value.payload["stack"]; value.payload["cause"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'value.payload["type"]; value.payload["name"]; value.payload["message"]; value.payload["stack"]; value.payload["cause"]' \
+  < value.txt
 fvj1:"TypeError"
 fvj1:"CustomError"
 fvj1:"boom"
@@ -15,7 +18,8 @@ fvj1:"at somewhere"
 fvj1:{"/BigInt@1":"BQ"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.payload.type; value.payload.size' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.payload.type; value.payload.size' < value.txt
 "record"
 6
 --

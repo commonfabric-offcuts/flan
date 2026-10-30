@@ -9,9 +9,11 @@
  *
  * Quoting is the shell's for the forms used here: a single-quoted word is
  * literal; a double-quoted word takes `\"`, `\\`, `\$`, and ``\` `` as
- * escapes; an unquoted backslash escapes the next character. Any other shell
- * syntax (`$` expansion, backquotes, `;`, `&&`, `>`, globbing) is not
- * recognized.
+ * escapes; an unquoted backslash escapes the next character. A backslash
+ * followed by a newline, which is how a case file continues a command on the
+ * next line, is dropped wherever the shell drops it: outside quotes and
+ * inside double quotes, but not inside single quotes. Any other shell syntax
+ * (`$` expansion, backquotes, `;`, `&&`, `>`, globbing) is not recognized.
  */
 
 /** A recognized command line. */
@@ -93,7 +95,7 @@ export class CommandLine {
 
     return (recognized !== null)
       ? recognized.quoted
-      : CommandLine.#ENDS_IN_QUOTE_REGEX.test(text);
+      : CommandLine.#ENDS_IN_QUOTE_REGEX.test(text.replaceAll('\\\n', ''));
   }
 
   /**
@@ -217,7 +219,9 @@ export class CommandLine {
             break;
           } else if (d === '\\') {
             const e = text[j + 1];
-            if ((e === '"') || (e === '\\') || (e === '$') || (e === '`')) {
+            if (e === '\n') {
+              j += 2;
+            } else if ((e === '"') || (e === '\\') || (e === '$') || (e === '`')) {
               s += e;
               j += 2;
             } else {
@@ -237,9 +241,12 @@ export class CommandLine {
       } else if (c === '\\') {
         if (i + 1 >= text.length) {
           return null;
+        } else if (text[i + 1] === '\n') {
+          i += 2;
+        } else {
+          push(text[i + 1]);
+          i += 2;
         }
-        push(text[i + 1]);
-        i += 2;
       } else {
         push(c);
         i++;

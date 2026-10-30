@@ -2,7 +2,8 @@ value.txt:
 (: Bytes@1: "AQ" :)
 --
 
-$ fvi --write-format=compact 'value.type; value.tag; value.hashUsing("fid1"); value.hash' < value.txt
+$ fvi --write-format=compact \
+  'value.type; value.tag; value.hashUsing("fid1"); value.hash' < value.txt
 "instance"
 "Bytes@1"
 (#fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg#)

@@ -2,7 +2,8 @@ value.txt:
 fvj1:{"/Link@1":{"kind":"example","targets":[1,2]}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag; value.payload.type; value.payload.size' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type; value.tag; value.payload.type; value.payload.size' < value.txt
 "instance"
 "Link@1"
 "record"
@@ -13,12 +14,14 @@ $ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["kind"]' < value.txt
 fvj1:"example"
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.payload["targets"].type; value.payload["targets"].length' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.payload["targets"].type; value.payload["targets"].length' < value.txt
 "array"
 2
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["targets"][0]; value.payload["targets"][1]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'value.payload["targets"][0]; value.payload["targets"][1]' < value.txt
 fvj1:1
 fvj1:2
 --

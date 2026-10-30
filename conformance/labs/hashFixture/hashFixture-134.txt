@@ -2,7 +2,8 @@ value.txt:
 fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":"^x$"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value.hashUsing("fid1"); value.hash' < value.txt
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.hashUsing("fid1"); value.hash' < value.txt
 (#fid1:AW4QFnlb_hGtXO0y3nC9B6m9M_isued9YFdwpAiD6x8#)
 (#fid1:AW4QFnlb_hGtXO0y3nC9B6m9M_isued9YFdwpAiD6x8#)
 --

@@ -2,7 +2,8 @@ value.txt:
 (= epochDay: 1_000 =)
 --
 
-$ fvi --write-format=compact 'value.type; value.value; value.value.type' < value.txt
+$ fvi --write-format=compact 'value.type; value.value; value.value.type' < \
+  value.txt
 "epochDay"
 1000
 "integer"

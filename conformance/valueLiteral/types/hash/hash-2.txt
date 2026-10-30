@@ -2,7 +2,8 @@ value.txt:
 (# "abc def": (: 0x00ff :) #)
 --
 
-$ fvi --write-format=compact 'value.tag; value.bytes; value.bytes.size; value.bytes[1]; value' < value.txt
+$ fvi --write-format=compact \
+  'value.tag; value.bytes; value.bytes.size; value.bytes[1]; value' < value.txt
 "abc def"
 (:0x00ff:)
 2

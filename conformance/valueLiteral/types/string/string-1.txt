@@ -2,7 +2,9 @@ value.txt:
 "florp"
 --
 
-$ fvi --write-format=compact 'value.type; value.length; value.size; value[0]; value[1]; value[2]; value[3]; value[4]' < value.txt
+$ fvi --write-format=compact \
+  'value.type; value.length; value.size; value[0]; value[1]; value[2]; value[3]; value[4]' \
+  < value.txt
 "string"
 5
 5
