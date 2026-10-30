@@ -45,50 +45,6 @@ describe('DefaultPalette', () => {
       .toStrictEqual(kindsOf(DefaultPalette.LIGHT));
   });
 
-  test('the light palette is the scheme the manual states', () => {
-    const style = (name) =>
-      DefaultPalette.LIGHT.styleFor(SpanKind.forName(name));
-
-    expect(style('key')?.bold).toBe(true);
-    expect(style('key')?.color?.name).toBe('blue');
-    expect(style('string')?.color?.name).toBe('green');
-    expect(style('integer')?.color?.name).toBe('red');
-    expect(style('float')?.color?.name).toBe('red');
-    expect(style('boolean')?.color?.name).toBe('red');
-    expect(style('null')?.color?.name).toBe('red');
-    expect(style('keyword')?.bold).toBe(true);
-    expect(style('keyword')?.dim).toBe(true);
-    expect(style('keyword')?.color).toBeNull();
-    expect(style('type')?.bold).toBe(true);
-    expect(style('type')?.color?.name).toBe('blue');
-    expect(style('payload')?.color?.name).toBe('magenta');
-    expect(style('symbol')?.color?.name).toBe('green');
-    expect(style('prefix')?.bold).toBe(true);
-    expect(style('prefix')?.dim).toBe(true);
-  });
-
-  test('the dark palette is the scheme the manual states', () => {
-    const style = (name) =>
-      DefaultPalette.DARK.styleFor(SpanKind.forName(name));
-
-    expect(style('key')?.bold).toBe(true);
-    expect(style('key')?.color?.name).toBe('brightBlue');
-    expect(style('string')?.color?.name).toBe('green');
-    expect(style('integer')?.color?.name).toBe('brightRed');
-    expect(style('float')?.color?.name).toBe('brightRed');
-    expect(style('boolean')?.color?.name).toBe('brightRed');
-    expect(style('null')?.color?.name).toBe('brightRed');
-    expect(style('keyword')?.bold).toBe(true);
-    expect(style('keyword')?.dim).toBe(true);
-    expect(style('keyword')?.color).toBeNull();
-    expect(style('type')?.bold).toBe(true);
-    expect(style('type')?.color?.name).toBe('brightBlue');
-    expect(style('payload')?.color?.name).toBe('magenta');
-    expect(style('symbol')?.color?.name).toBe('green');
-    expect(style('prefix')?.bold).toBe(true);
-    expect(style('prefix')?.dim).toBe(true);
-  });
-
   test('rejects an unknown mode', () => {
     expect(() => DefaultPalette.forMode('auto')).toThrow(FabrivalArgumentError);
     expect(() => DefaultPalette.forMode('')).toThrow(FabrivalArgumentError);

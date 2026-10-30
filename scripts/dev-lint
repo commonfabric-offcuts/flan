@@ -184,6 +184,9 @@ node "${srcDir}/tester/lint/check-deps.js" --sections \
     "${srcDir}/tester" "${srcDir}/eslint.config.mjs" \
 || (( errors++ ))
 
+# The manual must restate the code exactly where it quotes it.
+node "${srcDir}/tester/lint/check-docs.js" "${projectDir}" || (( errors++ ))
+
 if (( errors == 0 )); then
     echo 'No linter errors! Yay!'
 else

@@ -118,6 +118,11 @@ source-controlled directories of the project.
 scripts/dev-lint [--js] [--rust] [--fix]
 ```
 
+Linting also checks that the manual quotes code exactly where it does so
+(`src/tester/lint/check-docs.js`): the default palettes in
+`src/fabrival-js/fvi/export/DefaultPalette.js` are the source, and the
+fenced records in `docs/manual/fvi.md` must match them byte for byte.
+
 JavaScript: ESLint over the trees under `src/`, with the configuration in
 `src/eslint.config.mjs`. On first use it installs ESLint and its plugins into
 `out/lint/`; nothing lands in `src/`. `--rebuild` reinstalls the linter, and
