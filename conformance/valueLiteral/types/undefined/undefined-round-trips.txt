@@ -1,5 +1,7 @@
+#
 # Canonical round trips of `undefined` values: the compact and indented forms
 # are each other's output.
+#
 
 indented-1.txt:
 undefined

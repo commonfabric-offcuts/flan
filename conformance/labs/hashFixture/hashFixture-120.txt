@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "FabricDurationNsec,
 # example 1" (2-hash-byte-format.md section 4.20). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/DurationNsec@1":"O5rKAA"}

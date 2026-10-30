@@ -1,6 +1,8 @@
+#
 # Generated from the labs FVJ1 conformance fixture, entry "slash key alone"
 # (3-json-encoding.md section 6, encoder dispatch). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/quote":{"/":1}}

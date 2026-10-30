@@ -1,6 +1,8 @@
+#
 # Generated from the labs FVJ1 conformance fixture, entry "record keys in UTF-8
 # order" (3-json-encoding.md section 10). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"":4,"B":3,"a":2,"b":1,"é":6,"é":5,"\ud800":10,"\udc00":9,"￿":7,"😀":8}

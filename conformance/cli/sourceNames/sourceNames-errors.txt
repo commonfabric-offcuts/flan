@@ -1,4 +1,6 @@
+#
 # An error names its source: a file path, or `--value #<N>`.
+#
 
 bad.txt:
 [1

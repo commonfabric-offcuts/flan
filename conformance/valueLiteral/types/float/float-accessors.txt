@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `float` values.
+#
 
+#
 # Value: 1.235
+#
 
 value-1.txt:
 1.235
@@ -29,7 +33,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:NoCoKdxJDq1fRDjYYe1bSQ-x615EbIeCQZz_GtwrvhY#)
 --
 
+#
 # Floats in every input spelling: signs, exponents, separators, infinity, -0.
+#
 
 value-2.txt:
 [+1.5, 1e5, +infinity, 1_000.5, 1.5e+3, 1.5e-3, 123e-2, -0.0, 1e0, 12_3.4_5, 0.00001]
@@ -54,7 +60,9 @@ infinity
 0.00001
 --
 
+#
 # Value: [.5, 5., -.5, +.5, 1E5, 1.5E-3, 2.E+1]
+#
 
 value-3.txt:
 [.5, 5., -.5, +.5, 1E5, 1.5E-3, 2.E+1]

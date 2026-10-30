@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `hash` values.
+#
 
+#
 # Value: (# goodHash7: AAECAwQFBgcI #)
+#
 
 value-1.txt:
 (# goodHash7: AAECAwQFBgcI #)
@@ -72,7 +76,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w#)
 --
 
+#
 # Value: (# "abc def": (: 0x00ff :) #)
+#
 
 value-2.txt:
 (# "abc def": (: 0x00ff :) #)
@@ -88,7 +94,9 @@ $ fvi --write-format=compact \
 (#"abc def":AP8#)
 --
 
+#
 # Value: (#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#)
+#
 
 value-3.txt:
 (#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#)
@@ -104,7 +112,9 @@ $ fvi --write-format=compact \
 (#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#)
 --
 
+#
 # Value: (# "": AA #)
+#
 
 value-4.txt:
 (# "": AA #)

@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "FabricBytes, example
 # 2" (2-hash-byte-format.md section 4.8). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/Bytes@1":""}

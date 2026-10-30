@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "registered symbol
 # with the empty key" (2-hash-byte-format.md section 4.6). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/Symbol@1":""}

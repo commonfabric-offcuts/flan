@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `boolean` values.
+#
 
+#
 # Value: true
+#
 
 value-1.txt:
 true

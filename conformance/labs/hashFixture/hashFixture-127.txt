@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "FabricEpochNsec,
 # example 2" (2-hash-byte-format.md section 4.9). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/EpochNsec@1":"AA"}

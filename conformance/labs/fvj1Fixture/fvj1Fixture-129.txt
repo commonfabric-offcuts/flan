@@ -1,6 +1,8 @@
+#
 # Generated from the labs FVJ1 conformance fixture, entry "FabricError, example
 # 2" (3-json-encoding.md section 3, `Error@1`). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}

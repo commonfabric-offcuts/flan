@@ -1,6 +1,10 @@
+#
 # Comments in every position the syntax allows, read and written back.
+#
 
+#
 # Comments in every position: leading, inline, block, multi-line, trailing.
+#
 
 value-1.txt:
 // leading line comment
@@ -25,7 +29,9 @@ $ fvi --write-format=compact \
 4
 --
 
+#
 # Value: /* block */ 7 // no newline after this comment
+#
 
 value-2.txt:
 /* block */ 7 // no newline after this comment

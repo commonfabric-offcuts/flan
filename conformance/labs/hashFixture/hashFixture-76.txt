@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "unavailable and
 # pending" (2-hash-byte-format.md section 4.18). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/Unavailable@1":{"reason":"pending"}}

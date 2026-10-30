@@ -1,6 +1,8 @@
+#
 # Generated from the labs FVJ1 conformance fixture, entry "DurationNsec of
 # -2^63" (3-json-encoding.md section 3, temporal quantities). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/DurationNsec@1":"gAAAAAAAAAA"}

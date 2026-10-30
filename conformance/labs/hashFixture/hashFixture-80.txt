@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "nested arrays"
 # (2-hash-byte-format.md section 4.12). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:[1,[2,[3,[]]]]

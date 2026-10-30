@@ -1,6 +1,8 @@
+#
 # Generated from the labs FVJ1 conformance fixture, entry "empty string"
 # (3-json-encoding.md section 11.3). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:""

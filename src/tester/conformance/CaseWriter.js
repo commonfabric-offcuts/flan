@@ -19,9 +19,11 @@ export class CaseWriter {
   }
 
   /**
-   * Adds a comment: one or more `#` lines. The text is wrapped at spaces so
-   * that each line stays within {@link CaseWriter.LINE_WIDTH}; a newline in
-   * the text forces a line break.
+   * Adds a comment block: the text as `#` lines, bracketed by a bare `#`
+   * line before and after, like the section-marker comments in the JS
+   * code. The text is wrapped at spaces so that each line stays within
+   * {@link CaseWriter.LINE_WIDTH}; a newline in the text forces a line
+   * break.
    *
    * @param {string} text The comment text.
    */
@@ -30,11 +32,13 @@ export class CaseWriter {
 
     const width = CaseWriter.LINE_WIDTH - '# '.length;
 
+    this.#lines.push('#');
     for (const paragraph of text.split('\n')) {
       for (const line of CaseWriter.wrapText(paragraph, width)) {
         this.#lines.push(`# ${line}`);
       }
     }
+    this.#lines.push('#');
   }
 
   /**

@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `instance` values.
+#
 
+#
 # An instance with a record payload.
+#
 
 value-1.txt:
 (:
@@ -59,7 +63,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#)
 --
 
+#
 # An instance with a versionless tag and a null payload.
+#
 
 value-2.txt:
 (:
@@ -72,7 +78,9 @@ $ fvi --write-format=compact 'value.tag; value.payload' < value-2.txt
 null
 --
 
+#
 # Value: (: "Abc": [1, 2] :)
+#
 
 value-3.txt:
 (: "Abc": [1, 2] :)
@@ -88,7 +96,9 @@ $ fvi --write-format=compact \
 2
 --
 
+#
 # Value: (: Ver@10: (: 0x 00 ff :) :)
+#
 
 value-4.txt:
 (: Ver@10: (: 0x 00 ff :) :)
@@ -104,7 +114,9 @@ $ fvi --write-format=compact \
 (:0x00ff:)
 --
 
+#
 # Value: (: "": 1 :)
+#
 
 value-5.txt:
 (: "": 1 :)
@@ -117,7 +129,9 @@ $ fvi --write-format=compact 'value.type; value.tag; value.payload' < \
 1
 --
 
+#
 # Value: (: Bytes@1: "AQ" :)
+#
 
 value-6.txt:
 (: Bytes@1: "AQ" :)

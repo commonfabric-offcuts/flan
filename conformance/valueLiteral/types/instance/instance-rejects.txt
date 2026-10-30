@@ -1,4 +1,6 @@
+#
 # Texts the parser refuses as `instance` values, with their errors.
+#
 
 reject-1.txt:
 (: :)

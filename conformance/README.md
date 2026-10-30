@@ -36,7 +36,7 @@ name wherever they sit.
 Within a group, the cases are separated into directories named for the
 general area being tested, each `<area>/<area>-<what>.txt`; the area is a
 lowerCamel identifier, and the file name repeats it. Every such file is a
-case file in the one format below, and every file begins with a `#` header
+case file in the one format below, and every file begins with a header
 comment saying what it demonstrates. `<what>` names that too. Four names
 recur: `round-trips` (canonical text is stable in both output forms),
 `conversions` (non-canonical input and the canonical output it produces),
@@ -54,7 +54,15 @@ A case file is a sequence of sections, in any order, except that a file
 section must come before any command which refers to it. Lines beginning
 with `#` are comments, and blank lines are ignored, wherever file content,
 command content, or expected output are not being parsed; inside those,
-every line is content, `#` lines and blank lines included.
+every line is content, `#` lines and blank lines included. By convention a
+comment block (the file's header, or a remark introducing a section) is
+bracketed by a line holding just `#` before and after its text:
+
+```
+#
+# Accessors and methods on `array` values.
+#
+```
 
 ### File sections
 

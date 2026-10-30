@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "FabricDurationDay,
 # example 1" (2-hash-byte-format.md section 4.21). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/DurationDay@1":"Bw"}

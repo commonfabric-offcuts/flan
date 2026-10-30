@@ -1,4 +1,6 @@
+#
 # Non-canonical `string` texts and the canonical output each produces.
+#
 
 source-1.txt:
 "a\u{41}"

@@ -1,4 +1,6 @@
+#
 # Texts the parser refuses as `float` values, with their errors.
+#
 
 reject-1.txt:
 00.5

@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "record keys of a
 # supplementary and a private-use character" (2-hash-byte-format.md section 5).
 # Regenerate with scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"":2,"𐀀":1}

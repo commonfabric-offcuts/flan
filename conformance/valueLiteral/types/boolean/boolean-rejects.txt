@@ -1,4 +1,6 @@
+#
 # Texts the parser refuses as `boolean` values, with their errors.
+#
 
 reject-1.txt:
 tru

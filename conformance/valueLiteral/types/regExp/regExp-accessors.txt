@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `regExp` values.
+#
 
+#
 # A regular expression with the default flavor.
+#
 
 value-1.txt:
 (= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
@@ -71,7 +75,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw#)
 --
 
+#
 # A regular expression with another flavor, fields out of order.
+#
 
 value-2.txt:
 (= regExp: { flavor: "pcre2", flags: "", source: "\\d+" } =)

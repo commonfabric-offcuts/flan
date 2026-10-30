@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `integer` values.
+#
 
+#
 # Value: -12345
+#
 
 value-1.txt:
 -12345
@@ -43,7 +47,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs#)
 --
 
+#
 # Integers in every input spelling: hex, binary, separators, signs.
+#
 
 value-2.txt:
 [0x1F, 0xab, -0x10, +0x10, 0b101, -0b101, 1_000_000, 0x_ff, 0b_1010, +7, 0x1e5, 0x1_0000_0000_0000_0000, 0x0]
@@ -69,7 +75,9 @@ $ fvi --write-format=compact \
 0
 --
 
+#
 # Value: [0X1f, 0B11, 0xDEAD_beef, -0XfF]
+#
 
 value-3.txt:
 [0X1f, 0B11, 0xDEAD_beef, -0XfF]
@@ -84,7 +92,9 @@ $ fvi --write-format=compact \
 -255
 --
 
+#
 # Value: [0x00ff, 0b0001, 0x0_0_1, 0X0A]
+#
 
 value-4.txt:
 [0x00ff, 0b0001, 0x0_0_1, 0X0A]

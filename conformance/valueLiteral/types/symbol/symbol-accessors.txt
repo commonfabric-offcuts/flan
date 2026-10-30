@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `symbol` values.
+#
 
+#
 # Value: @florp
+#
 
 value-1.txt:
 @florp
@@ -44,7 +48,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:sl62PH76h3NQM5TUNEYMNvT7-b0HUdVUjw9z1dAB0HQ#)
 --
 
+#
 # Value: [@abc, @"abc", @"with space", @"a@b", @""]
+#
 
 value-2.txt:
 [@abc, @"abc", @"with space", @"a@b", @""]

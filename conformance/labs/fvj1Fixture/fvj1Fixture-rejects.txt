@@ -1,7 +1,11 @@
+#
 # Generated from the labs FVJ1 conformance fixture: the texts it refuses.
 # Regenerate with scripts/dev-sync-labs-fixtures.
+#
 
+#
 # Entry "number literal negative zero" (3-json-encoding.md section 1.1).
+#
 
 reject-1.txt:
 fvj1:-0
@@ -14,8 +18,10 @@ fvi: stdin:1:6: Negative zero is written only as `SpecialNumber@1`.
 --
 exit 1
 
+#
 # Entry "number literal past the largest double" (3-json-encoding.md section
 # 1.1).
+#
 
 reject-2.txt:
 fvj1:1e400
@@ -28,7 +34,9 @@ fvi: stdin:1:6: Number out of range: `1e400`.
 --
 exit 1
 
+#
 # Entry "record naming a key twice" (3-json-encoding.md section 1.1).
+#
 
 reject-3.txt:
 fvj1:{"a":1,"a":2}
@@ -41,7 +49,9 @@ fvi: stdin:1:13: Duplicate key: `a`.
 --
 exit 1
 
+#
 # Entry "undefined with an empty-record state" (3-json-encoding.md section 5).
+#
 
 reject-4.txt:
 fvj1:{"/Undefined@1":{}}
@@ -54,7 +64,9 @@ fvi: stdin:1:22: Bad state for `Undefined@1`: expected `null`.
 --
 exit 1
 
+#
 # Entry "bigint state not minimal" (3-json-encoding.md section 3, `BigInt@1`).
+#
 
 reject-5.txt:
 fvj1:{"/BigInt@1":"AAA"}
@@ -67,8 +79,10 @@ fvi: stdin:1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
 --
 exit 1
 
+#
 # Entry "bigint state sign-extended, "__8"" (3-json-encoding.md section 3,
 # `BigInt@1`).
+#
 
 reject-6.txt:
 fvj1:{"/BigInt@1":"__8"}
@@ -81,8 +95,10 @@ fvi: stdin:1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
 --
 exit 1
 
+#
 # Entry "bigint state sign-extended, "AH8"" (3-json-encoding.md section 3,
 # `BigInt@1`).
+#
 
 reject-7.txt:
 fvj1:{"/BigInt@1":"AH8"}
@@ -95,8 +111,10 @@ fvi: stdin:1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
 --
 exit 1
 
+#
 # Entry "bigint state sign-extended, "_4A"" (3-json-encoding.md section 3,
 # `BigInt@1`).
+#
 
 reject-8.txt:
 fvj1:{"/BigInt@1":"_4A"}
@@ -109,8 +127,10 @@ fvi: stdin:1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
 --
 exit 1
 
+#
 # Entry "EpochNsec state not minimal" (3-json-encoding.md section 3, temporal
 # quantities).
+#
 
 reject-9.txt:
 fvj1:{"/EpochNsec@1":"AAA"}
@@ -123,8 +143,10 @@ fvi: stdin:1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
 --
 exit 1
 
+#
 # Entry "EpochDay state not minimal" (3-json-encoding.md section 3, temporal
 # quantities).
+#
 
 reject-10.txt:
 fvj1:{"/EpochDay@1":"__8"}
@@ -137,8 +159,10 @@ fvi: stdin:1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
 --
 exit 1
 
+#
 # Entry "DurationNsec state not minimal" (3-json-encoding.md section 3, temporal
 # quantities).
+#
 
 reject-11.txt:
 fvj1:{"/DurationNsec@1":"AH8"}
@@ -151,8 +175,10 @@ fvi: stdin:1:25: Bad state for `DurationNsec@1`: integer bytes are not minimal.
 --
 exit 1
 
+#
 # Entry "DurationDay state not minimal" (3-json-encoding.md section 3, temporal
 # quantities).
+#
 
 reject-12.txt:
 fvj1:{"/DurationDay@1":"_4A"}
@@ -165,7 +191,9 @@ fvi: stdin:1:24: Bad state for `DurationDay@1`: integer bytes are not minimal.
 --
 exit 1
 
+#
 # Entry "bigint state of no bytes" (3-json-encoding.md section 3, `BigInt@1`).
+#
 
 reject-13.txt:
 fvj1:{"/BigInt@1":""}
@@ -178,8 +206,10 @@ fvi: stdin:1:19: Bad state for `BigInt@1`: an integer needs at least one byte.
 --
 exit 1
 
+#
 # Entry "bytes state in the standard base64 alphabet" (3-json-encoding.md
 # section 3, base64url convention).
+#
 
 reject-14.txt:
 fvj1:{"/Bytes@1":"+/8"}
@@ -192,8 +222,10 @@ fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url character: `+`.
 --
 exit 1
 
+#
 # Entry "bytes state of a lone base64 character" (3-json-encoding.md section 3,
 # base64url convention).
+#
 
 reject-15.txt:
 fvj1:{"/Bytes@1":"A"}
@@ -206,8 +238,10 @@ fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url length.
 --
 exit 1
 
+#
 # Entry "bytes state holding whitespace" (3-json-encoding.md section 3,
 # base64url convention).
+#
 
 reject-16.txt:
 fvj1:{"/Bytes@1":"AQ I"}
@@ -220,8 +254,10 @@ fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url character: ` `.
 --
 exit 1
 
+#
 # Entry "bytes state with nonzero trailing bits" (3-json-encoding.md section 3,
 # base64url convention).
+#
 
 reject-17.txt:
 fvj1:{"/Bytes@1":"AR"}
@@ -234,8 +270,10 @@ fvi: stdin:1:18: Bad state for `Bytes@1`: Non-canonical base64url: leftover bits
 --
 exit 1
 
+#
 # Entry "bytes state with padding "AA="" (3-json-encoding.md section 3,
 # base64url convention).
+#
 
 reject-18.txt:
 fvj1:{"/Bytes@1":"AA="}
@@ -248,8 +286,10 @@ fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
 --
 exit 1
 
+#
 # Entry "bytes state with padding "AAA=="" (3-json-encoding.md section 3,
 # base64url convention).
+#
 
 reject-19.txt:
 fvj1:{"/Bytes@1":"AAA=="}
@@ -262,8 +302,10 @@ fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
 --
 exit 1
 
+#
 # Entry "bytes state with padding "AAAA="" (3-json-encoding.md section 3,
 # base64url convention).
+#
 
 reject-20.txt:
 fvj1:{"/Bytes@1":"AAAA="}
@@ -276,8 +318,10 @@ fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
 --
 exit 1
 
+#
 # Entry "bytes state with padding "=="" (3-json-encoding.md section 3, base64url
 # convention).
+#
 
 reject-21.txt:
 fvj1:{"/Bytes@1":"=="}
@@ -290,7 +334,9 @@ fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
 --
 exit 1
 
+#
 # Entry "text without the prefix" (3-json-encoding.md section 1.1).
+#
 
 reject-22.txt:
 42
@@ -303,7 +349,9 @@ fvi: stdin:1:1: Expected the `fvj1:` prefix.
 --
 exit 1
 
+#
 # Entry "prefix in the wrong case" (3-json-encoding.md section 1.1).
+#
 
 reject-23.txt:
 FVJ1:42
@@ -316,7 +364,9 @@ fvi: stdin:1:1: Expected the `fvj1:` prefix.
 --
 exit 1
 
+#
 # Entry "prefix alone" (3-json-encoding.md section 1.1).
+#
 
 reject-24.txt:
 fvj1:
@@ -329,7 +379,9 @@ fvi: stdin:1:6: Expected a value.
 --
 exit 1
 
+#
 # Entry "prefix over broken JSON" (3-json-encoding.md section 1.1).
+#
 
 reject-25.txt:
 fvj1:{
@@ -342,7 +394,9 @@ fvi: stdin:1:7: Expected a string key.
 --
 exit 1
 
+#
 # Entry "malformed tag "bytes@1"" (3-json-encoding.md section 2).
+#
 
 reject-26.txt:
 fvj1:{"/bytes@1":1}
@@ -355,7 +409,9 @@ fvi: stdin:1:7: Reserved key `/bytes@1` is not a tag.
 --
 exit 1
 
+#
 # Entry "malformed tag "By-tes@1"" (3-json-encoding.md section 2).
+#
 
 reject-27.txt:
 fvj1:{"/By-tes@1":1}
@@ -368,7 +424,9 @@ fvi: stdin:1:7: Reserved key `/By-tes@1` is not a tag.
 --
 exit 1
 
+#
 # Entry "malformed tag "Bytes@0"" (3-json-encoding.md section 2).
+#
 
 reject-28.txt:
 fvj1:{"/Bytes@0":1}
@@ -381,7 +439,9 @@ fvi: stdin:1:7: Reserved key `/Bytes@0` is not a tag.
 --
 exit 1
 
+#
 # Entry "malformed tag "Bytes@01"" (3-json-encoding.md section 2).
+#
 
 reject-29.txt:
 fvj1:{"/Bytes@01":1}
@@ -394,7 +454,9 @@ fvi: stdin:1:7: Reserved key `/Bytes@01` is not a tag.
 --
 exit 1
 
+#
 # Entry "malformed tag "Bytes@1.0"" (3-json-encoding.md section 2).
+#
 
 reject-30.txt:
 fvj1:{"/Bytes@1.0":1}
@@ -407,7 +469,9 @@ fvi: stdin:1:7: Reserved key `/Bytes@1.0` is not a tag.
 --
 exit 1
 
+#
 # Entry "malformed tag " Bytes@1"" (3-json-encoding.md section 2).
+#
 
 reject-31.txt:
 fvj1:{"/ Bytes@1":1}
@@ -420,7 +484,9 @@ fvi: stdin:1:7: Reserved key `/ Bytes@1` is not a tag.
 --
 exit 1
 
+#
 # Entry "malformed tag "Bytes@1\n"" (3-json-encoding.md section 2).
+#
 
 reject-32.txt:
 fvj1:{"/Bytes@1\n":1}
@@ -433,7 +499,9 @@ fvi: stdin:1:7: Reserved key `/Bytes@1\n` is not a tag.
 --
 exit 1
 
+#
 # Entry "bare slash key" (3-json-encoding.md section 9).
+#
 
 reject-33.txt:
 fvj1:{"/":1}
@@ -446,7 +514,9 @@ fvi: stdin:1:7: Reserved key `/` names no tag.
 --
 exit 1
 
+#
 # Entry "tag beside a plain key" (3-json-encoding.md section 9).
+#
 
 reject-34.txt:
 fvj1:{"/Bytes@1":"AQ","a":1}
@@ -459,7 +529,9 @@ fvi: stdin:1:7: Reserved key `/Bytes@1` must be the only key of its object.
 --
 exit 1
 
+#
 # Entry "two tags in one record" (3-json-encoding.md section 9).
+#
 
 reject-35.txt:
 fvj1:{"/Future@2":null,"/Other@1":1}
@@ -472,8 +544,10 @@ fvi: stdin:1:7: Reserved key `/Future@2` must be the only key of its object.
 --
 exit 1
 
+#
 # Entry "hole marker outside an array" (3-json-encoding.md section 3, sparse
 # array encoding).
+#
 
 reject-36.txt:
 fvj1:{"/hole":1}
@@ -486,8 +560,10 @@ fvi: stdin:1:7: `/hole` is allowed only as an array element.
 --
 exit 1
 
+#
 # Entry "hole run of zero" (3-json-encoding.md section 3, sparse array
 # encoding).
+#
 
 reject-37.txt:
 fvj1:[{"/hole":0}]
@@ -500,8 +576,10 @@ fvi: stdin:1:16: `/hole` must be a positive integer.
 --
 exit 1
 
+#
 # Entry "hole run of a fraction" (3-json-encoding.md section 3, sparse array
 # encoding).
+#
 
 reject-38.txt:
 fvj1:[{"/hole":1.5}]
@@ -514,8 +592,10 @@ fvi: stdin:1:16: `/hole` must be a positive integer.
 --
 exit 1
 
+#
 # Entry "hole run of a string" (3-json-encoding.md section 3, sparse array
 # encoding).
+#
 
 reject-39.txt:
 fvj1:[{"/hole":"1"}]
@@ -528,7 +608,9 @@ fvi: stdin:1:16: `/hole` must be a positive integer.
 --
 exit 1
 
+#
 # Entry "object escape over an array" (3-json-encoding.md section 6).
+#
 
 reject-40.txt:
 fvj1:{"/object":[1]}
@@ -541,7 +623,9 @@ fvi: stdin:1:17: `/object` must hold an object.
 --
 exit 1
 
+#
 # Entry "undefined with a numeric state" (3-json-encoding.md section 5).
+#
 
 reject-41.txt:
 fvj1:{"/Undefined@1":1}
@@ -554,8 +638,10 @@ fvi: stdin:1:22: Bad state for `Undefined@1`: expected `null`.
 --
 exit 1
 
+#
 # Entry "special number outside the four literals" (3-json-encoding.md section
 # 3, `SpecialNumber@1`).
+#
 
 reject-42.txt:
 fvj1:{"/SpecialNumber@1":"Infinity"}
@@ -568,8 +654,10 @@ fvi: stdin:1:26: Bad state for `SpecialNumber@1`: expected one of `"-0"`, `"NaN"
 --
 exit 1
 
+#
 # Entry "symbol with a numeric state" (3-json-encoding.md section 3,
 # `Symbol@1`).
+#
 
 reject-43.txt:
 fvj1:{"/Symbol@1":1}
@@ -582,7 +670,9 @@ fvi: stdin:1:19: Bad state for `Symbol@1`: expected a string.
 --
 exit 1
 
+#
 # Entry "bytes with a null state" (3-json-encoding.md section 3).
+#
 
 reject-44.txt:
 fvj1:{"/Bytes@1":null}
@@ -595,7 +685,9 @@ fvi: stdin:1:18: Bad state for `Bytes@1`: expected a string.
 --
 exit 1
 
+#
 # Entry "hash with a numeric hash" (3-json-encoding.md section 3, `Hash@1`).
+#
 
 reject-45.txt:
 fvj1:{"/Hash@1":{"hash":7,"tag":"fid1"}}
@@ -608,8 +700,10 @@ fvi: stdin:1:25: Bad state for `Hash@1`: `hash` must be a string.
 --
 exit 1
 
+#
 # Entry "key pair with a key outside base64url" (3-json-encoding.md section 3,
 # `KeyPair@1`).
+#
 
 reject-46.txt:
 fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AA","publicKey":"+"}}
@@ -622,8 +716,10 @@ fvi: stdin:1:67: Bad state for `KeyPair@1`: Invalid base64url length.
 --
 exit 1
 
+#
 # Entry "unavailable pairing an error kind with a transient reason"
 # (3-json-encoding.md section 3, `Unavailable@1`).
+#
 
 reject-47.txt:
 fvj1:{"/Unavailable@1":{"errorKind":"general","reason":"pending"}}
@@ -636,7 +732,9 @@ fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` doe
 --
 exit 1
 
+#
 # Entry "object escape beside a plain key" (3-json-encoding.md section 9).
+#
 
 reject-48.txt:
 fvj1:{"/object":{"a":1},"b":2}
@@ -649,7 +747,9 @@ fvi: stdin:1:7: Reserved key `/object` must be the only key of its object.
 --
 exit 1
 
+#
 # Entry "quote escape beside a plain key" (3-json-encoding.md section 9).
+#
 
 reject-49.txt:
 fvj1:{"/quote":1,"a":1}
@@ -662,7 +762,9 @@ fvi: stdin:1:7: Reserved key `/quote` must be the only key of its object.
 --
 exit 1
 
+#
 # Entry "link payload with a bare slash key" (3-json-encoding.md section 9).
+#
 
 reject-50.txt:
 fvj1:{"/Link@1":{"/x":1}}
@@ -675,8 +777,10 @@ fvi: stdin:1:18: Reserved key `/x` is not a tag.
 --
 exit 1
 
+#
 # Entry "hole run of a negative number" (3-json-encoding.md section 3, sparse
 # array encoding).
+#
 
 reject-51.txt:
 fvj1:[{"/hole":-1}]
@@ -689,8 +793,10 @@ fvi: stdin:1:16: `/hole` must be a positive integer.
 --
 exit 1
 
+#
 # Entry "unavailable with a string state" (3-json-encoding.md section 3,
 # `Unavailable@1`).
+#
 
 reject-52.txt:
 fvj1:{"/Unavailable@1":"pending"}
@@ -703,8 +809,10 @@ fvi: stdin:1:24: Bad state for `Unavailable@1`: expected an object.
 --
 exit 1
 
+#
 # Entry "unavailable with an unknown reason" (3-json-encoding.md section 3,
 # `Unavailable@1`).
+#
 
 reject-53.txt:
 fvj1:{"/Unavailable@1":{"reason":"gone"}}
@@ -717,8 +825,10 @@ fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable reason: `gon
 --
 exit 1
 
+#
 # Entry "unavailable error with no kind" (3-json-encoding.md section 3,
 # `Unavailable@1`).
+#
 
 reject-54.txt:
 fvj1:{"/Unavailable@1":{"reason":"error"}}
@@ -731,8 +841,10 @@ fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `error` requi
 --
 exit 1
 
+#
 # Entry "unavailable error with an unknown kind" (3-json-encoding.md section 3,
 # `Unavailable@1`).
+#
 
 reject-55.txt:
 fvj1:{"/Unavailable@1":{"errorKind":"nope","reason":"error"}}
@@ -745,8 +857,10 @@ fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable error kind: 
 --
 exit 1
 
+#
 # Entry "unavailable error with a numeric message" (3-json-encoding.md section
 # 3, `Unavailable@1`).
+#
 
 reject-56.txt:
 fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":5,"reason":"error"}}
@@ -759,8 +873,10 @@ fvi: stdin:1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.
 --
 exit 1
 
+#
 # Entry "unavailable error with a null message" (3-json-encoding.md section 3,
 # `Unavailable@1`).
+#
 
 reject-57.txt:
 fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":null,"reason":"error"}}
@@ -773,8 +889,10 @@ fvi: stdin:1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.
 --
 exit 1
 
+#
 # Entry "unavailable pairing a message with a transient reason"
 # (3-json-encoding.md section 3, `Unavailable@1`).
+#
 
 reject-58.txt:
 fvj1:{"/Unavailable@1":{"errorMessage":"m","reason":"pending"}}
@@ -787,8 +905,10 @@ fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` doe
 --
 exit 1
 
+#
 # Entry "regular expression with a string state" (3-json-encoding.md section 3,
 # `RegExp@1`).
+#
 
 reject-59.txt:
 fvj1:{"/RegExp@1":"a"}
@@ -801,8 +921,10 @@ fvi: stdin:1:19: Bad state for `RegExp@1`: expected an object.
 --
 exit 1
 
+#
 # Entry "regular expression with a numeric source" (3-json-encoding.md section
 # 3, `RegExp@1`).
+#
 
 reject-60.txt:
 fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":1}}
@@ -815,8 +937,10 @@ fvi: stdin:1:58: Bad state for `RegExp@1`: `source` must be a string.
 --
 exit 1
 
+#
 # Entry "regular expression with a numeric flavor" (3-json-encoding.md section
 # 3, `RegExp@1`).
+#
 
 reject-61.txt:
 fvj1:{"/RegExp@1":{"flags":"","flavor":1,"source":"a"}}
@@ -829,8 +953,10 @@ fvi: stdin:1:40: Bad state for `RegExp@1`: `flavor` must be a string.
 --
 exit 1
 
+#
 # Entry "regular expression with no flags" (3-json-encoding.md section 3,
 # `RegExp@1`).
+#
 
 reject-62.txt:
 fvj1:{"/RegExp@1":{"flavor":"es2025","source":"a"}}
@@ -843,8 +969,10 @@ fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flags`.
 --
 exit 1
 
+#
 # Entry "regular expression with no flavor" (3-json-encoding.md section 3,
 # `RegExp@1`).
+#
 
 reject-63.txt:
 fvj1:{"/RegExp@1":{"flags":"","source":"a"}}
@@ -857,8 +985,10 @@ fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flavor`.
 --
 exit 1
 
+#
 # Entry "regular expression with no source" (3-json-encoding.md section 3,
 # `RegExp@1`).
+#
 
 reject-64.txt:
 fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025"}}
@@ -871,8 +1001,10 @@ fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `source`.
 --
 exit 1
 
+#
 # Entry "regular expression with the empty state" (3-json-encoding.md section 3,
 # `RegExp@1`).
+#
 
 reject-65.txt:
 fvj1:{"/RegExp@1":{}}
@@ -885,7 +1017,9 @@ fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flags`.
 --
 exit 1
 
+#
 # Entry "tag with no version" (3-json-encoding.md section 2).
+#
 
 reject-66.txt:
 fvj1:{"/EpochNsec":"AA"}
@@ -898,8 +1032,10 @@ fvi: stdin:1:7: Reserved key `/EpochNsec` is not a tag.
 --
 exit 1
 
+#
 # Entry "special number with a numeric state" (3-json-encoding.md section 3,
 # `SpecialNumber@1`).
+#
 
 reject-67.txt:
 fvj1:{"/SpecialNumber@1":0}

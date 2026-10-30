@@ -1,4 +1,6 @@
+#
 # Non-canonical `durationNsec` texts and the canonical output each produces.
+#
 
 source-1.txt:
 (= durationNsec: 0x10 =)

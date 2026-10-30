@@ -1,5 +1,7 @@
+#
 # FVJ1 texts and the canonical output each produces, as FVJ1 and as value
 # syntax.
+#
 
 source-1.txt:
 42.

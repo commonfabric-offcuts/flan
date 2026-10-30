@@ -1,4 +1,6 @@
+#
 # Writing an instance as FVJ1 fails when its tag cannot be carried.
+#
 
 notTag.txt:
 (: "x y": 1 :)

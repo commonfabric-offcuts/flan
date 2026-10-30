@@ -1,6 +1,10 @@
+#
 # Accessors on values written in the primitive form `(= type: payload =)`.
+#
 
+#
 # Value: (= integer: 1234 =)
+#
 
 value-1.txt:
 (= integer: 1234 =)
@@ -32,7 +36,9 @@ fvi: stdin: In step `.value`: Cannot get `.value` of a value of type `integer`.
 --
 exit 1
 
+#
 # Value: (= string: "abc" =)
+#
 
 value-2.txt:
 (= string: "abc" =)
@@ -46,7 +52,9 @@ $ fvi --write-format=compact 'value.type; value; value.length; value[1]' < \
 "b"
 --
 
+#
 # Value: (= symbol: @florp =)
+#
 
 value-3.txt:
 (= symbol: @florp =)

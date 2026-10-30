@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "lone high surrogate"
 # (2-hash-byte-format.md section 4.4). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:"\ud800"

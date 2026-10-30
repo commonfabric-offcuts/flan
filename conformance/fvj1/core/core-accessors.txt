@@ -1,6 +1,10 @@
+#
 # FVJ1 texts read and probed: instances, standard types, holes, and nesting.
+#
 
+#
 # An FVJ1 instance of an unknown tag with a record state.
+#
 
 value-1.txt:
 fvj1:{"/Donut@2":{"coated":true,"filled":false,"n":{"/BigInt@1":"AQ"}}}
@@ -17,7 +21,9 @@ true
 3
 --
 
+#
 # Value: fvj1:[1,{"/hole":2},{"/Undefined@1":null},"x"]
+#
 
 value-2.txt:
 fvj1:[1,{"/hole":2},{"/Undefined@1":null},"x"]

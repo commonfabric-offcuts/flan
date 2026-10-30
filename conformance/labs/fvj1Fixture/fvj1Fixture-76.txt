@@ -1,6 +1,8 @@
+#
 # Generated from the labs FVJ1 conformance fixture, entry "quote escape over a
 # key that is not a tag" (3-json-encoding.md section 6). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/quote":{"/bytes@1":1}}

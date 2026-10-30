@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `record` values.
+#
 
+#
 # Value: { a: 10, b: true }
+#
 
 value-1.txt:
 { a: 10, b: true }
@@ -40,7 +44,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:sjG3ddUYgY-hsinlXJHDi7X_YW720ROPpTDmqa96eac#)
 --
 
+#
 # A record with nested values and quoted, numeric, and spaced keys.
+#
 
 value-2.txt:
 { "a": { b: [ 1, { c: "deep" } ] }, 10: "ten", "x y": true }
@@ -59,7 +65,9 @@ true
 {b:[1,{c:"deep"}]}
 --
 
+#
 # Value: { 1: "one", a: 2 }
+#
 
 value-3.txt:
 { 1: "one", a: 2 }

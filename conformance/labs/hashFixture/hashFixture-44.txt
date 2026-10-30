@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "bigint 2^64"
 # (2-hash-byte-format.md section 4.5). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/BigInt@1":"AQAAAAAAAAAA"}

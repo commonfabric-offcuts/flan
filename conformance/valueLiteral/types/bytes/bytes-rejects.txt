@@ -1,4 +1,6 @@
+#
 # Texts the parser refuses as `bytes` values, with their errors.
+#
 
 reject-1.txt:
 (:0x1:)

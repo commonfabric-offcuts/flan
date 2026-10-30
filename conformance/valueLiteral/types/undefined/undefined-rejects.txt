@@ -1,4 +1,6 @@
+#
 # Texts the parser refuses as `undefined` values, with their errors.
+#
 
 reject-1.txt:
 undef

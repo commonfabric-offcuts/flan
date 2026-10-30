@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `null` values.
+#
 
+#
 # Value: null
+#
 
 value-1.txt:
 null

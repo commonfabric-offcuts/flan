@@ -1,4 +1,6 @@
+#
 # Non-canonical `epochDay` texts and the canonical output each produces.
+#
 
 source-1.txt:
 (= epochDay: 0x10 =)

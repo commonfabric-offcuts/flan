@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `bytes` values.
+#
 
+#
 # Value: (: 0x 101112131415161718 :)
+#
 
 value-1.txt:
 (: 0x 101112131415161718 :)
@@ -45,7 +49,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA#)
 --
 
+#
 # Value: (:0x AB cD 12 ef:)
+#
 
 value-2.txt:
 (:0x AB cD 12 ef:)
@@ -63,7 +69,9 @@ $ fvi --write-format=compact \
 239
 --
 
+#
 # Value: [(:0x:), (:0xabcd:)]
+#
 
 value-3.txt:
 [(:0x:), (:0xabcd:)]

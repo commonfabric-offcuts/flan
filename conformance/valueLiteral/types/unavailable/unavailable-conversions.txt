@@ -1,4 +1,6 @@
+#
 # Non-canonical `unavailable` texts and the canonical output each produces.
+#
 
 source-1.txt:
 (= unavailable: { reason: "pending" } =)

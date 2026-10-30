@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `epochDay` values.
+#
 
+#
 # Value: (= epochDay: 1_000 =)
+#
 
 value-1.txt:
 (= epochDay: 1_000 =)
@@ -74,7 +78,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#)
 --
 
+#
 # Value: (= epochDay: -0x10 =)
+#
 
 value-2.txt:
 (= epochDay: -0x10 =)

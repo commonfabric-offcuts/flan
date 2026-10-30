@@ -1,6 +1,8 @@
+#
 # Generated from the labs FVJ1 conformance fixture, entry "bigint zero"
 # (3-json-encoding.md section 3, `BigInt@1`). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/BigInt@1":"AA"}

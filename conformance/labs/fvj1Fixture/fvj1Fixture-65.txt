@@ -1,6 +1,8 @@
+#
 # Generated from the labs FVJ1 conformance fixture, entry "unavailable with an
 # error kind and no message" (3-json-encoding.md section 3, `Unavailable@1`).
 # Regenerate with scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}

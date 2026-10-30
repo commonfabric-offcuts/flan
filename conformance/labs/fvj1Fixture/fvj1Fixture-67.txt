@@ -1,6 +1,8 @@
+#
 # Generated from the labs FVJ1 conformance fixture, entry "problematic value
 # whose tag is not a tag" (3-json-encoding.md section 3, `Problematic@1`).
 # Regenerate with scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a tag"}}

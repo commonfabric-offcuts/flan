@@ -1,10 +1,14 @@
+#
 # Usage errors (status 2) versus value errors (status 1).
+#
 
 value.txt:
 1
 --
 
+#
 # An expression that does not parse is a usage error.
+#
 $ fvi 'value[' < value.txt
 --
 stderr:
@@ -13,7 +17,9 @@ Try `fvi --help`.
 --
 exit 2
 
+#
 # An expression that cannot be evaluated is a value error.
+#
 $ fvi 'value[0]' < value.txt
 --
 stderr:
@@ -45,7 +51,9 @@ Try `fvi --help`.
 --
 exit 2
 
+#
 # At most one expression.
+#
 $ fvi value value < value.txt
 --
 stderr:
@@ -55,7 +63,9 @@ Try `fvi --help`.
 exit 2
 
 
+#
 # Expression lists: every expression, in order, for each value.
+#
 two.txt:
 [1, 2]
 "abc"
@@ -68,20 +78,26 @@ $ fvi 'value.type; value.length' < two.txt
 3
 --
 
+#
 # A single trailing `;` is allowed.
+#
 $ fvi 'value.type;' < two.txt
 "array"
 "string"
 --
 
+#
 # A `;` inside a string literal is not a separator.
+#
 $ fvi 'value["a;b"]; value.size' --value='{ "a;b": 5 }'
 5
 1
 --
 
+#
 # An evaluation error in the second expression: the first result is written,
 # then the error.
+#
 $ fvi 'value.type; value[0]' < value.txt
 "integer"
 --
@@ -90,7 +106,9 @@ fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
 --
 exit 1
 
+#
 # A parse error in the second expression is a usage error.
+#
 $ fvi 'value.type; value[' < value.txt
 --
 stderr:

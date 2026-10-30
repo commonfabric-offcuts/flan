@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "undefined"
 # (2-hash-byte-format.md section 4.7). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/Undefined@1":null}

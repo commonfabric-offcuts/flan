@@ -1,5 +1,7 @@
+#
 # Input bytes are decoded as UTF-8. The `values` sections here are also the
 # preflight for that section form: the first case is as simple as it gets.
+#
 
 plain.txt: values
 "1\n"
@@ -13,7 +15,9 @@ invalid.txt: values
 "1 " (: 0x ff :) "\n"
 --
 
+#
 # A value, then a sequence cut off by the end of the input.
+#
 truncated.txt: values
 "1 " (: 0x e282 :)
 --
@@ -26,7 +30,9 @@ $ fvi < plain.txt
 1
 --
 
+#
 # A byte-order mark is not allowed.
+#
 $ fvi < bom.txt
 --
 stderr:
@@ -49,7 +55,9 @@ fvi: stdin:1:3: Invalid UTF-8 byte sequence at byte 2.
 --
 exit 1
 
+#
 # A raw control character inside a string.
+#
 $ fvi < control.txt
 --
 stderr:

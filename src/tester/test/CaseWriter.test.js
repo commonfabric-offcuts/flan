@@ -56,17 +56,22 @@ describe('comment()', () => {
 
     const lines = writer.text.split('\n').filter((l) => l !== '');
 
-    expect(lines.every((l) => l.startsWith('# '))).toBe(true);
-    expect(lines.every((l) => l.length <= CaseWriter.LINE_WIDTH)).toBe(true);
-    expect(lines[lines.length - 1]).toBe('# second paragraph');
-    expect(lines.slice(0, -1).join(' ').replace(/# /g, '')).toBe(long);
+    expect(lines[0]).toBe('#');
+    expect(lines[lines.length - 1]).toBe('#');
+
+    const inner = lines.slice(1, -1);
+
+    expect(inner.every((l) => l.startsWith('# '))).toBe(true);
+    expect(inner.every((l) => l.length <= CaseWriter.LINE_WIDTH)).toBe(true);
+    expect(inner[inner.length - 1]).toBe('# second paragraph');
+    expect(inner.slice(0, -1).join(' ').replace(/# /g, '')).toBe(long);
   });
 
-  test('comes first in a file with no blank line before it', () => {
+  test('is bracketed by bare `#` lines, and comes first with no blank line', () => {
     const writer = new CaseWriter();
 
     writer.comment('Header.');
     writer.file('v.txt', '1\n');
-    expect(writer.text).toBe('# Header.\n\nv.txt:\n1\n--\n');
+    expect(writer.text).toBe('#\n# Header.\n#\n\nv.txt:\n1\n--\n');
   });
 });

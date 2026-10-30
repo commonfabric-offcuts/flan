@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "FabricKeyPair,
 # example 1" (2-hash-byte-format.md section 4.17). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"AwQ","publicKey":"AQI"}}

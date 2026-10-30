@@ -1,6 +1,8 @@
+#
 # Generated from the labs FVJ1 conformance fixture, entry "string of characters
 # JSON escapes" (3-json-encoding.md section 11.3). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:"\"\\/\b\f\n\r\t\u0000\u001f "

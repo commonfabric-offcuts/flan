@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `undefined` values.
+#
 
+#
 # Value: undefined
+#
 
 value-1.txt:
 undefined

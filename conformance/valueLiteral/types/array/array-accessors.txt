@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `array` values.
+#
 
+#
 # Value: [1]
+#
 
 value-1.txt:
 [1]
@@ -54,7 +58,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk#)
 --
 
+#
 # Value: [ [1, 2], [3, [4, 5]] ]
+#
 
 value-2.txt:
 [ [1, 2], [3, [4, 5]] ]
@@ -71,7 +77,9 @@ $ fvi --write-format=compact \
 [4,5]
 --
 
+#
 # Value: [1, void, void * 2, 3, void]
+#
 
 value-3.txt:
 [1, void, void * 2, 3, void]
@@ -121,7 +129,9 @@ fvi: stdin: In step `[6]`: Index 6 out of range (length 6).
 --
 exit 1
 
+#
 # Value: [undefined, void, null, [void]]
+#
 
 value-4.txt:
 [undefined, void, null, [void]]
@@ -156,7 +166,9 @@ fvi: stdin: In step `[0]`: Index 0 is a hole.
 --
 exit 1
 
+#
 # Value: [void * 1, 5, void, void, void * 2]
+#
 
 value-5.txt:
 [void * 1, 5, void, void, void * 2]
@@ -186,7 +198,9 @@ $ fvi --write-format=compact value < value-5.txt
 [void,5,void*4]
 --
 
+#
 # Value: [void * 0x3, 1, void * 0B10, 2, void * 1_0, void * +2]
+#
 
 value-6.txt:
 [void * 0x3, 1, void * 0B10, 2, void * 1_0, void * +2]
@@ -225,7 +239,9 @@ $ fvi --write-format=compact value < value-6.txt
 [void*3,1,void*2,2,void*12]
 --
 
+#
 # Value: [10, 20]
+#
 
 value-7.txt:
 [10, 20]

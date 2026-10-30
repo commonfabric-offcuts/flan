@@ -1,4 +1,6 @@
+#
 # Comment texts the parser refuses, with their errors.
+#
 
 reject-1.txt:
 /* unterminated

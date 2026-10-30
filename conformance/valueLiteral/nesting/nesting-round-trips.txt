@@ -1,4 +1,6 @@
+#
 # Canonical round trips of deeply nested arrays and records.
+#
 
 indented-1.txt:
 [

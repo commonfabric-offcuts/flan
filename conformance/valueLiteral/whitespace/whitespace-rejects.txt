@@ -1,4 +1,6 @@
+#
 # Texts refused after CR, CRLF, and comment line breaks: the error locations.
+#
 
 reject-1.txt:
 [12]

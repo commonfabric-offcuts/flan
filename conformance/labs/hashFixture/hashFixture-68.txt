@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "hash under an
 # algorithm tag of 65 UTF-8 bytes" (2-hash-byte-format.md section 4.11).
 # Regenerate with scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/Hash@1":{"hash":"AQ","tag":"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"}}

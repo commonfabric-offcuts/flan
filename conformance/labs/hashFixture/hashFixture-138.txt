@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "FabricError, example
 # 1" (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/Error@1":{"message":"boom","name":null,"type":"Error"}}

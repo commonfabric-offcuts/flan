@@ -1,4 +1,6 @@
+#
 # FVJ1 texts the reader refuses, with their errors.
+#
 
 reject-1.txt:
 fvj1:[1,]

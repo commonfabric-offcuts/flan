@@ -1,6 +1,8 @@
+#
 # Generated from the labs hash conformance fixture, entry "link with a path and
 # a space" (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
+#
 
 value.txt:
 fvj1:{"/Link@1":{"id":"of:fid1:ccc","path":["a","1"],"space":"did:x"}}

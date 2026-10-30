@@ -1,7 +1,11 @@
+#
 # Method calls in expressions: `.hashUsing()` on each receiver type, with the
 # arity and argument errors.
+#
 
+#
 # On a `array` receiver: [1, 2]
+#
 
 value-1.txt:
 [1, 2]
@@ -80,7 +84,9 @@ $ fvi --write-format=compact \
 "hash"
 --
 
+#
 # On a `record` receiver: { a: 1, b: "two" }
+#
 
 value-2.txt:
 { a: 1, b: "two" }
@@ -129,7 +135,9 @@ fvi: stdin: In step `.hashUsing("FID1")`: Unknown hash algorithm: `FID1`.
 --
 exit 1
 
+#
 # On a `string` receiver: "stringy"
+#
 
 value-3.txt:
 "stringy"
@@ -153,7 +161,9 @@ fvi: stdin: In step `.hashUsing((: 0x ff :))`: Argument 1 of `.hashUsing()` must
 --
 exit 1
 
+#
 # On a `instance` receiver: (: Donut@2: { filled: false } :)
+#
 
 value-4.txt:
 (: Donut@2: { filled: false } :)
@@ -172,7 +182,9 @@ fvi: stdin: In step `.hashUsing((: T: 1 :))`: Argument 1 of `.hashUsing()` must 
 --
 exit 1
 
+#
 # On a `null` receiver: null
+#
 
 value-5.txt:
 null
@@ -194,7 +206,9 @@ $ fvi --write-format=compact 'value.hashUsing(/* a comment */ "fid1")' < \
 (#fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg#)
 --
 
+#
 # On a `epochNsec` receiver: (= epochNsec: 5 =)
+#
 
 value-6.txt:
 (= epochNsec: 5 =)
@@ -208,7 +222,9 @@ $ fvi --write-format=compact \
 "fid1"
 --
 
+#
 # On a `array` receiver: [1, 2]
+#
 
 value-7.txt:
 [1, 2]
@@ -237,7 +253,9 @@ fvi: stdin: In step `.hash("fid1")`: Unknown method `.hash()`.
 --
 exit 1
 
+#
 # On a `array` receiver: [1, 2]
+#
 
 value-8.txt:
 [1, 2]

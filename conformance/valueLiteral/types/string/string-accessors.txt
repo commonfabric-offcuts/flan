@@ -1,6 +1,10 @@
+#
 # Accessors and methods on `string` values.
+#
 
+#
 # Value: "florp"
+#
 
 value-1.txt:
 "florp"
@@ -45,7 +49,9 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.txt
 (#fid1:lWCR8xdQT6piW9ye_02-uUejEwSdBC3ZRkXdftDwsHE#)
 --
 
+#
 # Value: "a\"b\\c\td\re\u{41}\u{1F600}\u{D800}"
+#
 
 value-2.txt:
 "a\"b\\c\td\re\u{41}\u{1F600}\u{D800}"
@@ -68,7 +74,9 @@ $ fvi --write-format=compact \
 1
 --
 
+#
 # A string with a line continuation.
+#
 
 value-3.txt:
 "abc\
