@@ -1,9 +1,9 @@
 /**
  * Checks the `labs` hash conformance fixture (the copy kept at
- * `conformance/fvj1/hash-fixture.json`, with `labs-fixtures-provenance.json`
+ * `conformance/labs/hash-fixture.json`, with `provenance.json`
  * beside it saying what was imported) in-process: for every entry whose
  * value this project can read, the `fid1` byte stream and digest must be
- * exactly the fixture's. The generated cases under `conformance/fvj1/
+ * exactly the fixture's. The generated cases under `conformance/labs/
  * hashFixture/` check the same hashes through the CLI; this test sees the
  * byte stream itself, which a hash mismatch alone would not explain. The
  * entries skipped here are the ones `import-hash-fixture.js` skips, for the

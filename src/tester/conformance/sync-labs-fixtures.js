@@ -1,6 +1,6 @@
 /**
  * Imports the `labs` conformance fixtures: copies them from a committed state
- * of the sibling `labs` checkout into `conformance/fvj1/`, records where they
+ * of the sibling `labs` checkout into `conformance/labs/`, records where they
  * came from, and regenerates the case areas derived from them. Usage:
  *
  *     node sync-labs-fixtures.js --labs=<dir> --ref=<git-ref> --fvi=<path> \
@@ -9,10 +9,10 @@
  * Each fixture is read with `git show <ref>:<path>` from the `labs` checkout
  * (never from its working tree, so that what is imported is a committed
  * state) and written to its copy, named by `LabsFixtures.js`. Beside the
- * copies, `labs-fixtures-provenance.json` records the `labs` commit (full
+ * copies, `provenance.json` records the `labs` commit (full
  * hash, the ref it was named by, and its commit date) and, per copy, its
  * path within `labs`, its SHA-256, and its case count. Then the generated
- * areas, `fvj1/labsFixture/` and `fvj1/hashFixture/`, are emptied of case
+ * areas, `labs/fvj1Fixture/` and `labs/hashFixture/`, are emptied of case
  * files and rebuilt by `import-fvj1-fixture.js` and `import-hash-fixture.js`
  * against the given `fvi`, so that renumbering can leave no stale file. A
  * second run at the same ref changes nothing.
@@ -42,7 +42,7 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const AREAS = Object.freeze([
   {
     fixture:   LabsFixtures.FVJ1,
-    area:      'labsFixture',
+    area:      'fvj1Fixture',
     converter: 'import-fvj1-fixture.js'
   },
   {

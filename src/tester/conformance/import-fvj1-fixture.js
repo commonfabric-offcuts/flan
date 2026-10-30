@@ -5,7 +5,7 @@
  *     node import-fvj1-fixture.js --fvi=<path> <fixture.json> <out-dir>
  *
  * The fixture (`fvj1-conformance.json` in `labs`, a copy of which is kept at
- * `conformance/fvj1/labs-fixture.json`) records, per case, a `text` and
+ * `conformance/labs/fvj1-fixture.json`) records, per case, a `text` and
  * either the `probes` that describe what decoding it yields or the fact that
  * it is `refused`; see `value-probes.md` and `fvj1-conformance.md` beside the
  * fixture in `labs`. This tool writes, into `<out-dir>` (whose name is the

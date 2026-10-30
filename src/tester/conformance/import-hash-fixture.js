@@ -5,7 +5,7 @@
  *     node import-hash-fixture.js --fvi=<path> <fixture.json> <out-dir>
  *
  * The fixture (`hash-conformance.json` in `labs`, a copy of which is kept at
- * `conformance/fvj1/hash-fixture.json`) records, per case, a `text` (FVJ1)
+ * `conformance/labs/hash-fixture.json`) records, per case, a `text` (FVJ1)
  * and its `hash` under `fid1` (the byte `stream` fed to SHA-256, the
  * `digest`, and the `string` form `fid1:<base64url>`); see
  * `hash-conformance.md` beside the fixture in `labs`. This tool writes, into

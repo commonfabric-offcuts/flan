@@ -8,18 +8,30 @@ writes case files follows this document.
 
 ## Layout
 
-The top level groups the areas by the syntax their cases are mostly about:
-`valueLiteral/` holds the areas for the value syntax, `fvj1/` the areas for
-the FVJ1 encoding (the project's own cases under `fvj1/core/`, and the cases
-generated from the `labs` fixtures under `fvj1/labsFixture/` and
-`fvj1/hashFixture/`, beside the fixture copies `labs-fixture.json` and
-`hash-fixture.json` and the record of their import,
-`labs-fixtures-provenance.json`), and `expression/` the areas for the
-accessor expression language itself, such as the method form in general
-(`expression/method/`); a type's own area also exercises each accessor and
-method that applies to it. The grouping is organizational only: every
-case says for itself how its input is read, and the tooling finds case files
-by their area directory and name wherever they sit.
+The top level groups the areas by what their cases are mostly about:
+
+* `valueLiteral/` holds the areas for the value syntax: the syntax-level
+  areas directly (`comments/`, `nesting/`, `primitiveForm/`, `syntax/`,
+  `whitespace/`), and one area per datatype under `valueLiteral/types/`
+  (`types/array/`, `types/string/`, and so on), each of which also exercises
+  the accessors and methods that apply to its type.
+* `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
+  `fvj1/encodingErrors/`).
+* `expression/` holds the areas for the accessor expression language itself,
+  such as the method form in general (`expression/method/`).
+* `cli/` holds the areas for `fvi` as a program: read modes and sources,
+  encoding errors, usage errors, source names in errors, `--help` and
+  `--version`, and the terminal as a device (`cli/tty/`: the `--tty-*`
+  options, so color at each depth and mode, palettes, width, the right
+  margin, the border, and wrapping).
+* `labs/` holds everything imported from the `labs` project: the generated
+  areas `labs/fvj1Fixture/` and `labs/hashFixture/`, beside the fixture
+  copies `fvj1-fixture.json` and `hash-fixture.json` and the record of their
+  import, `provenance.json`.
+
+The grouping is organizational only: every case says for itself how its
+input is read, and the tooling finds case files by their area directory and
+name wherever they sit.
 
 Within a group, the cases are separated into directories named for the
 general area being tested, each `<area>/<area>-<anything>.txt`; the area is
@@ -225,14 +237,14 @@ The review of an update is `git diff`: this is for a code change that
 warrants new expectations, not for making a failing case pass without
 thought.
 
-## The `fvj1/labsFixture` area
+## The `labs/fvj1Fixture` area
 
-The cases under `fvj1/labsFixture/` are generated from the `labs` project's
-FVJ1 conformance fixture, a copy of which is kept as `fvj1/labs-fixture.json`,
+The cases under `labs/fvj1Fixture/` are generated from the `labs` project's
+FVJ1 conformance fixture, a copy of which is kept as `labs/fvj1-fixture.json`,
 by `src/tester/conformance/import-fvj1-fixture.js`. Edit the fixture (in
 `labs`) and import it again, rather than editing the copy or the generated
 files: `scripts/dev-sync-labs-fixtures` copies both fixtures from a committed
-state of the `labs` checkout, writes `fvj1/labs-fixtures-provenance.json`
+state of the `labs` checkout, writes `labs/provenance.json`
 (the `labs` commit, and each copy's path within `labs`, SHA-256, and case
 count: the record of exactly what was imported), and regenerates both
 generated areas. The project's own FVJ1 cases are under `fvj1/core/`.
@@ -242,7 +254,7 @@ describe the decoded value (each a path and what is found there) or the fact
 that the text is refused; `fvj1-conformance.md` and `value-probes.md` beside
 the fixture in `labs` define that notation. The converter writes:
 
-* One case file per probed entry, `labsFixture-<N>.txt`, numbered in the
+* One case file per probed entry, `fvj1Fixture-<N>.txt`, numbered in the
   fixture's order among those entries, with the entry's text as a
   `value.txt` section, then one command per probe, each reading the file as
   FVJ1:
@@ -277,7 +289,7 @@ the fixture in `labs` define that notation. The converter writes:
   * Last, the re-encode step: a command writing the value as FVJ1 and
     expecting the entry's `canonical` text where it has one and its `text`
     otherwise.
-* `labsFixture-rejects.txt`: for each refused entry, a `reject-<N>.txt`
+* `fvj1Fixture-rejects.txt`: for each refused entry, a `reject-<N>.txt`
   section holding the text without a trailing newline, and a command reading
   it as one FVJ1 value, expecting the stderr the reference implementation
   writes at generation time and exit 1.
@@ -300,12 +312,12 @@ reference implementation writes a different text and the top-level tag is a
 an `Error@1` name the text omits), the re-encode command is left out with a
 note; any other difference is a finding.
 
-## The `fvj1/hashFixture` area
+## The `labs/hashFixture` area
 
-The cases under `fvj1/hashFixture/` are generated from the `labs` project's
-hash conformance fixture, a copy of which is kept as `fvj1/hash-fixture.json`,
+The cases under `labs/hashFixture/` are generated from the `labs` project's
+hash conformance fixture, a copy of which is kept as `labs/hash-fixture.json`,
 by `src/tester/conformance/import-hash-fixture.js`; regenerate rather than
-edit, as for `fvj1/labsFixture/` (see there for how). The fixture states,
+edit, as for `labs/fvj1Fixture/` (see there for how). The fixture states,
 per entry, an FVJ1 text and its `fid1` hash (the byte stream, the digest, and
 the string form); the converter writes one case file per entry,
 `hashFixture-<N>.txt`, numbered in the fixture's order among the entries

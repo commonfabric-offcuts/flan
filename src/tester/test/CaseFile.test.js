@@ -27,7 +27,7 @@ describe('isCaseFile()', () => {
     ${'array/array-1.txt'}                   | ${true}
     ${'array/array-round-trips.txt'}         | ${true}
     ${'x/y/array/array-anything.txt'}        | ${true}
-    ${'fvj1/labsFixture/labsFixture-12.txt'} | ${true}
+    ${'labs/fvj1Fixture/fvj1Fixture-12.txt'} | ${true}
     ${'fvj1/core/other-1.txt'}               | ${false}
     ${'key-pair/key-pair-1.txt'}             | ${false}
     ${'README.md'}                           | ${false}

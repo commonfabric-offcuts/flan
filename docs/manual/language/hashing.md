@@ -145,7 +145,7 @@ The stream for `{ a: 1., b: 2. }` (section 7.16) is the record tag, the key
 ```
 
 The conformance suite checks the hash of every type (each type's area) and
-every entry of the format's own fixture (`conformance/fvj1/hashFixture/`),
+every entry of the format's own fixture (`conformance/labs/hashFixture/`),
 and the reference implementation's unit tests check the byte streams of the
 format's section 7 examples.
 

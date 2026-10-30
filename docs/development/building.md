@@ -272,7 +272,7 @@ Runs the conformance cases in `conformance/` against the built `fvi`
 implementations, by default all three: the JS CLI, the native Rust CLI, and
 the Rust `wasip2` CLI under `wasmtime`. `--fvi=<path>` runs against any other
 executable instead. `--only=<text>` restricts the run to case files whose path
-contains the text (an area path such as `valueLiteral/float/` or a group such
+contains the text (an area path such as `valueLiteral/types/float/` or a group such
 as `fvj1/` is the usual choice), and
 `--jobs=<n>` sets how many `fvi` processes run at once.
 
@@ -305,14 +305,14 @@ for it, runs it through the library's `Fvi.run()`, and skips any other.
 scripts/dev-sync-labs-fixtures [--labs=<dir>] [--ref=<git-ref>]
 ```
 
-The areas `conformance/fvj1/labsFixture/` and `conformance/fvj1/hashFixture/`
+The areas `conformance/labs/fvj1Fixture/` and `conformance/labs/hashFixture/`
 are generated from the `labs` project's two conformance fixtures, copies of
-which are kept beside them (`labs-fixture.json` and `hash-fixture.json`) as
+which are kept beside them (`fvj1-fixture.json` and `hash-fixture.json`) as
 the record of exactly what was imported. This script does the whole import:
 it reads both fixtures from a committed state of the sibling `labs` checkout
 (`--labs`, by default `../labs` beside this project's repository; `--ref`, by
 default `origin/main`, so fetch first to import the latest), writes the
-copies, writes `labs-fixtures-provenance.json` beside them (the `labs` commit
+copies, writes `provenance.json` beside them (the `labs` commit
 and date, and each copy's path within `labs`, SHA-256, and case count), and
 regenerates both areas through the converters against a fresh `--js` build.
 It is idempotent at a given ref. The converters list what they skip and fail

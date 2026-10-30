@@ -13,19 +13,19 @@ export class LabsFixtures {
   //
 
   /** @type {string} The directory under `conformance/` holding the copies. */
-  static DIR = 'fvj1';
+  static DIR = 'labs';
 
   /**
    * @type {string} Name of the provenance file, in {@link LabsFixtures.DIR}.
    */
-  static PROVENANCE_NAME = 'labs-fixtures-provenance.json';
+  static PROVENANCE_NAME = 'provenance.json';
 
   /**
    * @type {{ name: string, from: string }} The FVJ1 conformance fixture:
    * the copy's file name, and its path within `labs`.
    */
   static FVJ1 = Object.freeze({
-    name: 'labs-fixture.json',
+    name: 'fvj1-fixture.json',
     from: 'base/data-model/test/fixtures/fvj1-conformance.json'
   });
 

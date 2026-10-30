@@ -34,14 +34,14 @@ there, and `scripts/dev-test` drives it.
     under test, per the harness contract in `conformance/README.md`.
     `scripts/dev-conformance` wraps it.
   * `import-fvj1-fixture.js`: converts the `labs` project's FVJ1 conformance
-    fixture into case files for the `fvj1/labsFixture` area; its header and
+    fixture into case files for the `labs/fvj1Fixture` area; its header and
     `conformance/README.md` say how
     the fixture's probes translate and what it skips. A fragment probe is
     checked by writing the accessed node as FVJ1 and comparing texts, which
     is why the FVJ1 unit tests pin each type's canonical text apart from
     the fixture.
   * `import-hash-fixture.js`: converts the `labs` project's hash conformance
-    fixture into case files for the `fvj1/hashFixture` area, each
+    fixture into case files for the `labs/hashFixture` area, each
     expecting the entry's `fid1` hash; its header and `conformance/README.md`
     say what it skips. The unit test `fabrival/test/hashFixture.test.js`
     checks the byte stream of every entry in-process.

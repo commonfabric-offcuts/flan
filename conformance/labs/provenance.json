@@ -5,7 +5,7 @@
     "date": "2026-10-29T07:54:41-07:00"
   },
   "files": {
-    "labs-fixture.json": {
+    "fvj1-fixture.json": {
       "from": "base/data-model/test/fixtures/fvj1-conformance.json",
       "sha256": "67cd2d052ad1149221cc1802be6a1b1a10cb8a3f0febf523e292cbb5b4b8f519",
       "cases": 218
