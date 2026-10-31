@@ -1,0 +1,70 @@
+#
+# Expression syntax is not value syntax: fed as FVAL input (rather than as the
+# expression argument), `value`, steps, parentheses, and `;` lists are refused
+# with the parser's errors. Not exhaustive.
+#
+
+reject-1.fval:
+value
+-- no-newline
+
+$ fvi --read=one-value < reject-1.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected word: `value`.
+--
+exit 1
+
+reject-2.fval:
+value["a"]
+-- no-newline
+
+$ fvi --read=one-value < reject-2.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected word: `value`.
+--
+exit 1
+
+reject-3.fval:
+[1, 2].length
+-- no-newline
+
+$ fvi --read=one-value < reject-3.fval
+--
+stderr:
+fvi: stdin:1:7: Unexpected token `.`; expected end of input after the value.
+--
+exit 1
+
+reject-4.fval:
+(1).type
+-- no-newline
+
+$ fvi --read=one-value < reject-4.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected token `(`; expected a value.
+--
+exit 1
+
+reject-5.fval:
+1; 2
+-- no-newline
+
+$ fvi --read=one-value < reject-5.fval
+--
+stderr:
+fvi: stdin:1:2: Unexpected token `;`; expected end of input after the value.
+--
+exit 1
+
+#
+# The same through `--value`, where the source is named `--value #1`.
+#
+$ fvi --value='value["a"]'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected word: `value`.
+--
+exit 1

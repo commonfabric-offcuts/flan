@@ -269,7 +269,7 @@ $ fvi 'value.type; value.length' <<<'[1, 2] "abc"'
 
 An argument of `--` marks the end of options: whatever follows it is taken as
 the expression, even if it begins with `--`. (Only arguments beginning with
-`--` are options, so a negative number such as `-42 .type` needs no `--`; it
+`--` are options, so a negative number such as `(-42).type` needs no `--`; it
 is there for shell users who expect it.)
 
 An expression that fails on a value (a missing key, an index out of range, a

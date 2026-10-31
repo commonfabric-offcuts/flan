@@ -187,7 +187,7 @@ evaluated; 2 for a usage error.`;
     // With `--read=nothing`, there is no value: every expression must stand
     // on a literal, and the list is evaluated exactly once.
     if (options.read === 'nothing') {
-      if (expressions.some((e) => e.base === null)) {
+      if (expressions.some((e) => e.referencesValue)) {
         Fvi.#usageError(io,
           '`value` is not available with `--read=nothing`.');
       }

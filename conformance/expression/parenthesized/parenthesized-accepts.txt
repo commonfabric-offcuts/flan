@@ -1,0 +1,80 @@
+#
+# Parenthesized expressions as bases: a single expression in parentheses,
+# with steps applied to its result; nesting; `value` inside parentheses is a
+# reference; whitespace and comments inside.
+#
+
+record.fval:
+{ a: [1, 2] }
+--
+
+array.fval:
+[1]
+--
+
+$ fvi --write-format=compact '(1).type; (-42).type; (1.5).type; ((1)).type; (((1))).type' < record.fval
+"integer"
+"integer"
+"float"
+"integer"
+"integer"
+--
+
+$ fvi --write-format=compact '(1); ( 1 ); ( /* c */ [1, 2] /* d */ ).length' < record.fval
+1
+1
+2
+--
+
+$ fvi --write-format=compact '(value["a"]).length; ((value)["a"])[1]; (value["a"][0]).type; (value).type' < record.fval
+2
+2
+"integer"
+"record"
+--
+
+$ fvi --write-format=compact '([1, 2].length).type; ("x".displayWidth); ((: T@1: 2 :).payload).type' < record.fval
+"integer"
+1
+"integer"
+--
+
+#
+# A runtime error in a step inside the parentheses is reported once, for
+# that step; one after the `)` names its own step.
+#
+$ fvi '(value[5])[0]' < array.fval
+--
+stderr:
+fvi: stdin: In step `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi '(value)[5]' < array.fval
+--
+stderr:
+fvi: stdin: In step `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi '("x".displayWidth)[0]' < array.fval
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
+--
+exit 1
+
+#
+# Under `--read=nothing`, `value` inside parentheses is still a reference.
+#
+$ fvi --read=nothing '((1)).type'
+"integer"
+--
+
+$ fvi --read=nothing '(value).type'
+--
+stderr:
+fvi: `value` is not available with `--read=nothing`.
+Try `fvi --help`.
+--
+exit 2

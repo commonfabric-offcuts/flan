@@ -145,7 +145,8 @@ between the backticks instead, so a string shows with its double quotes, as in
     begins a literal, so an unknown one is `Unexpected word` instead).
   * `` `[`, `.`, or end of expression `` -- after a step in an expression,
     when what follows begins none of those; in an expression list, `` `[`,
-    `.`, `;`, or end of expression ``.
+    `.`, `;`, or end of expression ``; inside parentheses, `` `[`, `.`, or
+    `)` `` (where the end of the text is the `Expected` form).
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
   * `an identifier` -- where an identifier is required: after `.` in an

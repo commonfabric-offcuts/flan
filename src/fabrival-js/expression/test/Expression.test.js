@@ -131,6 +131,67 @@ describe('literal bases', () => {
       .toBe(typeName);
   });
 
+  test.each`
+    text                         | steps | result
+    ${'(1).type'}                | ${1}  | ${'"integer"'}
+    ${'(-42).type'}              | ${1}  | ${'"integer"'}
+    ${'(1.5).type'}              | ${1}  | ${'"float"'}
+    ${'((1)).type'}              | ${1}  | ${'"integer"'}
+    ${'(((1))).type'}            | ${1}  | ${'"integer"'}
+    ${'(1)'}                     | ${0}  | ${'1'}
+    ${'( 1 )'}                   | ${0}  | ${'1'}
+    ${'( /* c */ 1 /* d */ )'}   | ${0}  | ${'1'}
+    ${'(value["a"]).length'}     | ${1}  | ${'2'}
+    ${'((value)["a"])[1]'}       | ${1}  | ${'2'}
+    ${'(value["a"][0]).type'}    | ${1}  | ${'"integer"'}
+    ${'([1, 2].length).type'}    | ${1}  | ${'"integer"'}
+    ${'(value).type'}            | ${1}  | ${'"record"'}
+    ${'("x".displayWidth)'}      | ${0}  | ${'1'}
+  `('parses $text as a parenthesized base with $steps step(s) after it',
+    ({ text, steps, result }) => {
+      const expression = Expression.parse(text);
+
+      expect(expression.base).toBeInstanceOf(Expression);
+      expect(expression.stepCount).toBe(steps);
+      expect(expression.evaluate(ValueParser.parseOne('{ a: [1, 2] }'))
+        .equals(ValueParser.parseOne(result))).toBe(true);
+    });
+
+  test.each`
+    text          | message
+    ${'()'}       | ${'1:2: Unexpected token `)`; expected `value` or a literal.'}
+    ${'(1; 2)'}   | ${'1:3: Unexpected token `;`; expected `[`, `.`, or `)`.'}
+    ${'(1'}       | ${'1:3: Expected `[`, `.`, or `)`.'}
+    ${'1)'}       | ${'1:2: Unexpected token `)`; expected `[`, `.`, or end of expression.'}
+    ${'('}        | ${'1:2: Expected `value` or a literal.'}
+    ${'(1).'}     | ${'1:5: Expected an identifier.'}
+    ${'((1)'}     | ${'1:5: Expected `[`, `.`, or `)`.'}
+    ${'(1))'}     | ${'1:4: Unexpected token `)`; expected `[`, `.`, or end of expression.'}
+  `('rejects $text with $message', ({ text, message }) => {
+    expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
+    expect(() => Expression.parse(text)).toThrow(message);
+  });
+
+  test('a parenthesized `value` is a reference; a literal is not', () => {
+    expect(Expression.parse('(value).type').referencesValue).toBe(true);
+    expect(Expression.parse('((value["a"]))').referencesValue).toBe(true);
+    expect(Expression.parse('(1).type').referencesValue).toBe(false);
+    expect(Expression.parse('value').referencesValue).toBe(true);
+    expect(Expression.parse('[1]').referencesValue).toBe(false);
+    expect(Expression.parse('((1))').evaluate(null).value).toBe(1n);
+    expect(() => Expression.parse('(value)').evaluate(null))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('reports a runtime error inside parentheses once, naming its step', () => {
+    expect(() => evaluate('(value[5])[0]', '[1]'))
+      .toThrow('In step `[5]`: Index 5 out of range (length 1).');
+    expect(() => evaluate('(value)[5]', '[1]'))
+      .toThrow('In step `[5]`: Index 5 out of range (length 1).');
+    expect(() => evaluate('("x".displayWidth)[0]', '[1]'))
+      .toThrow('In step `[0]`: Cannot index a value of type `integer`.');
+  });
+
   test('`value` is the reference, with a `null` base', () => {
     expect(Expression.parse('value').base).toBeNull();
     expect(Expression.parse('value.type').base).toBeNull();

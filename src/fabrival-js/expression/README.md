@@ -2,8 +2,9 @@
 ================
 
 `Expression`: parsing and evaluation of expressions against a value. An
-expression's base is the reference `value` or a literal (any value in FVAL
-syntax, with no format prefix), followed by accessor steps.
+expression's base is the reference `value`, a literal (any value in FVAL
+syntax, with no format prefix), or a parenthesized expression, followed by
+accessor steps.
 
 ## References
 

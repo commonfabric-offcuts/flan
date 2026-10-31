@@ -19,7 +19,7 @@ each value read, is described in the [`fvi` manual](../fvi.md#expressions).
 ```
 expressionList ::= expression (";" expression)* ";"?
 expression     ::= base step*
-base           ::= "value" | literal
+base           ::= "value" | literal | "(" expression ")"
 step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
 key            ::= string | integer
 name           ::= identifier
@@ -34,13 +34,20 @@ arguments      ::= value ("," value)*
   literal is purely literal: `value` is not a reference inside one, so
   `[value]` is a syntax error, as it is in any FVAL text. (Expressions that
   refer to the value from inside a literal are not yet part of the language.)
+* A base may also be a **parenthesized expression**: `(` then a single
+  expression (a base and its steps, not a list, so a `;` inside the
+  parentheses is a syntax error, as is an empty `()`) then `)`. It evaluates
+  to that expression's result, and the steps after the `)` apply to that:
+  `(value["a"]).length`, `((1)).type`. Inside the parentheses, `value` is the
+  reference it is anywhere else. A bare `(` always opens a parenthesized
+  expression; the literal forms `(: :)`, `(# #)`, and `(= =)` are
+  distinguished by their second character.
 * Whitespace is allowed between any two tokens of an expression, so `value [1]`
   and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
   or a number is a single token and cannot contain whitespace. One consequence
   for a number as a base: since `1.` is a float, `1.type` is a single (invalid)
-  number token, so a getter step after a number needs whitespace before its
-  `.`, as in `1 .type` or `1.5 .type`; a bracket step does not (`[1][0]` and
-  `1[0]` are both well-formed, though the second is a runtime error).
+  number token; write `(1).type` (or `(-42).type`) to apply a getter to a
+  number. (Whitespace before the `.`, as in `1 .type`, also works.)
 
 ### Steps
 
@@ -105,11 +112,24 @@ $ fvi '(# 0x 0102 #).hash' <<<'null'
 (# fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig #)
 ```
 
+Parentheses make any expression a base:
+
+```
+$ fvi '(1).type; (-42).type' <<<'null'
+"integer"
+"integer"
+
+$ fvi '(value["a"]).length; ((value)["a"])[1]' <<<'{ a: [1, 2] }'
+2
+2
+```
+
 ## Evaluation
 
 * The base evaluates to the value it names: the value being operated on for
-  `value`, and for a literal, the literal itself (parsed once, when the
-  expression is).
+  `value`; for a literal, the literal itself (parsed once, when the
+  expression is); and for a parenthesized expression, that expression's
+  result.
 * Steps are applied left to right. `value[1]["x"][2]` gets element 1 of the
   base, then property `"x"` of that, then element 2 of that.
 * The result of every step is itself an ordinary `FabricValue`: `.length`
