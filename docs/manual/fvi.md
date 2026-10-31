@@ -487,6 +487,6 @@ See the `README.md` in each of those directories, and
 * Node's [single-executable
   applications](https://nodejs.org/api/single-executable-applications.html): the
   standalone binary.
-* [`labs`](https://github.com/commonfabric/labs): the FVJ1 format
-  (`--read-format=fvj1`, `--write-format=fvj1`) and the `fid1` hash algorithm,
-  through the language manual's pages on them.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project:
+  the FVJ1 format (`--read-format=fvj1`, `--write-format=fvj1`) and the `fid1`
+  hash algorithm, through the language manual's pages on them.

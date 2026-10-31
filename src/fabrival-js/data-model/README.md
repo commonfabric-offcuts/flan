@@ -6,7 +6,7 @@ twenty concrete datatype classes, and the `Hole` array-hole sentinel.
 
 ## References
 
-* [`labs`](https://github.com/commonfabric/labs)
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/1-fabric-values.md`: the data model this
   package represents, its type set, and its equality rules.
 * IEEE 754 binary64: the `float` type's values.

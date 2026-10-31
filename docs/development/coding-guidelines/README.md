@@ -17,8 +17,9 @@ header convention gets defined here and applied to existing files.
 Code copied or adapted from another source, or written with a specific
 implementation in view and following its shape, carries a comment at the use
 site naming that source (and its license, where known). Each package's
-`README.md` lists its references: the specifications the code adheres to and
-the projects it draws on, including `labs` and `lactoserv`.
+`README.md` lists its references: the specifications the code adheres to and the
+projects it draws on, including the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project and `lactoserv`.
 
 A passage that resembles a known public implementation without a source having
 been consulted (an agent can reproduce code from memory) is listed under a

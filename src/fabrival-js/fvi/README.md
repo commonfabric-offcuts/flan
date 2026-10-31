@@ -26,5 +26,5 @@ span kind the stringifiers emit, for seeing a palette in situ:
 * Node's [single-executable
   applications](https://nodejs.org/api/single-executable-applications.html): the
   standalone binary build.
-* [`labs`](https://github.com/commonfabric/labs) `base/content-hash`: see
-  `@this/sha256`.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `base/content-hash`: see `@this/sha256`.

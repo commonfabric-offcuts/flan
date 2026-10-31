@@ -37,16 +37,15 @@ Both yield an ordinary `hash` value, so `.hash.tag` is the algorithm name,
 ## The `fid1` algorithm
 
 `fid1` ("fabric ID, version 1") is the SHA-256 digest (FIPS 180-4) of a byte
-stream which encodes the value unambiguously, and its result is a `hash`
-tagged `fid1` with a 32-byte payload. The byte stream is the one the
-Fabric data model specifies, in the `labs` project's
-`docs/specs/space-model-formal-spec/2-hash-byte-format.md` (the "hash byte
-format"), whose tag bytes are listed in `1-fabric-values.md` section 6.3.
-Those documents are the authority on the stream; this section specifies how
-this language's types map onto it, and restates the stream itself so that an
-implementation can be written from this page, with the format's section
-numbers for reference. Where the two disagree, the format wins and this page
-is wrong.
+stream which encodes the value unambiguously, and its result is a `hash` tagged
+`fid1` with a 32-byte payload. The byte stream is the one the Fabric data model
+specifies, in the Common Fabric [`labs`](https://github.com/commonfabric/labs)
+project's `docs/specs/space-model-formal-spec/2-hash-byte-format.md` (the "hash
+byte format"), whose tag bytes are listed in `1-fabric-values.md` section 6.3.
+Those documents are the authority on the stream; this section specifies how this
+language's types map onto it, and restates the stream itself so that an
+implementation can be written from this page, with the format's section numbers
+for reference. Where the two disagree, the format wins and this page is wrong.
 
 ### Stream conventions
 
@@ -159,7 +158,7 @@ format's section 7 examples.
 
 ## References
 
-* [`labs`](https://github.com/commonfabric/labs)
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the byte stream
   `fid1` digests, which this page maps this language's types onto; and section 6
   of `1-fabric-values.md`, the hashing rules and tag values.

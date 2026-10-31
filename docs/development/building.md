@@ -311,18 +311,19 @@ scripts/dev-sync-labs-fixtures [--labs=<dir>] [--ref=<git-ref>]
 ```
 
 The areas `conformance/labs/fvj1Fixture/` and `conformance/labs/hashFixture/`
-are generated from the `labs` project's two conformance fixtures, copies of
-which are kept beside them (`fvj1-fixture.json` and `hash-fixture.json`) as
-the record of exactly what was imported. This script does the whole import:
-it reads both fixtures from a committed state of the sibling `labs` checkout
-(`--labs`, by default `../labs` beside this project's repository; `--ref`, by
-default `origin/main`, so fetch first to import the latest), writes the
-copies, writes `provenance.json` beside them (the `labs` commit
-and date, and each copy's path within `labs`, SHA-256, and case count), and
-regenerates both areas through the converters against a fresh `--js` build.
-It is idempotent at a given ref. The converters list what they skip and fail
-on a finding (a refusal or re-encoding this project does not share and that
-is not among the known differences); see `conformance/README.md`.
+are generated from the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's two conformance
+fixtures, copies of which are kept beside them (`fvj1-fixture.json` and
+`hash-fixture.json`) as the record of exactly what was imported. This script
+does the whole import: it reads both fixtures from a committed state of the
+sibling `labs` checkout (`--labs`, by default `../labs` beside this project's
+repository; `--ref`, by default `origin/main`, so fetch first to import the
+latest), writes the copies, writes `provenance.json` beside them (the `labs`
+commit and date, and each copy's path within `labs`, SHA-256, and case count),
+and regenerates both areas through the converters against a fresh `--js` build.
+It is idempotent at a given ref. The converters list what they skip and fail on
+a finding (a refusal or re-encoding this project does not share and that is not
+among the known differences); see `conformance/README.md`.
 
 ### Rendering colored output as an image
 

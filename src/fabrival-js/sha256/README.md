@@ -13,6 +13,6 @@ dependency.
   license): the pure-JS implementation used where `node:crypto` is absent.
 * Node's [`crypto`](https://nodejs.org/api/crypto.html) module: the
   implementation used under Node.
-* [`labs`](https://github.com/commonfabric/labs) `base/content-hash`: the
-  technique of selecting an implementation at load time, and the shape of the
-  incremental hasher base class.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `base/content-hash`: the technique of selecting an implementation at load
+  time, and the shape of the incremental hasher base class.

@@ -68,8 +68,8 @@ the tools' purpose), and possible future types such as a set and a map.
 
 ## References
 
-* [`labs`](https://github.com/commonfabric/labs) (Common Fabric): the source of
-  the data model, the FVJ1 wire format
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project:
+  the source of the data model, the FVJ1 wire format
   (`docs/specs/space-model-formal-spec/3-json-encoding.md`), the hash byte
   format (`2-hash-byte-format.md`), and the conformance fixtures this project
   imports; `1-fabric-values.md` defines the values themselves.

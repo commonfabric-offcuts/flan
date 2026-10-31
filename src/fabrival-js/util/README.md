@@ -18,6 +18,6 @@ coding, identifier syntax, and code point string comparison.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv)
   `src/net-util/export/Base64Url.js`: the base64url codec's design.
-* [`labs`](https://github.com/commonfabric/labs)
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md` (`BigInt@1`): the
   minimal two's complement encoding.

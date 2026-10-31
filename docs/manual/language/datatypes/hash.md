@@ -108,6 +108,6 @@ and then access the resulting byte array.
 
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: the base64url
   payload form.
-* [`labs`](https://github.com/commonfabric/labs)
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the `fid1`
   algorithm (see the manual's hashing page).

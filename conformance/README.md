@@ -24,10 +24,11 @@ The top level groups the areas by what their cases are mostly about:
   `--version`, and the terminal as a device (`cli/tty/`: the `--tty-*`
   options, so color at each depth and mode, palettes, width, the right
   margin, the border, and wrapping).
-* `labs/` holds everything imported from the `labs` project: the generated
-  areas `labs/fvj1Fixture/` and `labs/hashFixture/`, beside the fixture
-  copies `fvj1-fixture.json` and `hash-fixture.json` and the record of their
-  import, `provenance.json`.
+* `labs/` holds everything imported from the Common Fabric
+  [`labs`](https://github.com/commonfabric/labs) project: the generated areas
+  `labs/fvj1Fixture/` and `labs/hashFixture/`, beside the fixture copies
+  `fvj1-fixture.json` and `hash-fixture.json` and the record of their import,
+  `provenance.json`.
 
 The grouping is organizational only: every case says for itself how its
 input is read, and the tooling finds case files by their area directory and

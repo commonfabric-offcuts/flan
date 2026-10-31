@@ -3,13 +3,13 @@ FVJ1
 
 FVJ1 ("Fabric Value JSON, version 1") is the JSON-based wire format of the
 Fabric data model: the text `fvj1:` followed by JSON, in which the types JSON
-cannot carry directly appear as single-key objects whose key is a type tag
-with a `/` in front, such as `{"/Bytes@1":"AQID"}`. The wire format itself is
-specified by the `labs` project, in
-`docs/specs/space-model-formal-spec/3-json-encoding.md`; that document is the
-authority on what the text means. This page specifies how `FabricValue`s map
-onto it in both directions, which texts an implementation writes, and which
-it refuses.
+cannot carry directly appear as single-key objects whose key is a type tag with
+a `/` in front, such as `{"/Bytes@1":"AQID"}`. The wire format itself is
+specified by the Common Fabric [`labs`](https://github.com/commonfabric/labs)
+project, in `docs/specs/space-model-formal-spec/3-json-encoding.md`; that
+document is the authority on what the text means. This page specifies how
+`FabricValue`s map onto it in both directions, which texts an implementation
+writes, and which it refuses.
 
 `fvi` reads FVJ1 with `--read-format=fvj1` and writes it with
 `--write-format=fvj1`; the library has the same two operations.
@@ -181,7 +181,7 @@ is a [runtime error](./errors.md#fvj1-encoding-errors).
 
 ## References
 
-* [`labs`](https://github.com/commonfabric/labs)
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
   the authority this page maps onto this language's types.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON.

@@ -3,13 +3,14 @@
 
 The FVJ1 encoding (`fvj1:` followed by JSON, the Fabric data model's JSON wire
 format): `Fvj1Parser` reads it into values and `Fvj1Stringifier` writes values
-in its canonical form. A hand-written JSON reader on `@this/lexer` is private
-to this package. The manual's `language/fvj1.md` is the specification of the
-mapping; the wire format itself is specified in the `labs` project.
+in its canonical form. A hand-written JSON reader on `@this/lexer` is private to
+this package. The manual's `language/fvj1.md` is the specification of the
+mapping; the wire format itself is specified in the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project.
 
 ## References
 
-* [`labs`](https://github.com/commonfabric/labs)
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
   which this package implements as the manual's `language/fvj1.md` maps it onto
   this language's types; the `labs` FVJ1 conformance fixture is imported into

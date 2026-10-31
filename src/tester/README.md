@@ -33,13 +33,13 @@ there, and `scripts/dev-test` drives it.
     command line through a real shell with any `fvi` as the implementation
     under test, per the harness contract in `conformance/README.md`.
     `scripts/dev-conformance` wraps it.
-  * `import-fvj1-fixture.js`: converts the `labs` project's FVJ1 conformance
+  * `import-fvj1-fixture.js`: converts the Common Fabric
+    [`labs`](https://github.com/commonfabric/labs) project's FVJ1 conformance
     fixture into case files for the `labs/fvj1Fixture` area; its header and
-    `conformance/README.md` say how
-    the fixture's probes translate and what it skips. A fragment probe is
-    checked by writing the accessed node as FVJ1 and comparing texts, which
-    is why the FVJ1 unit tests pin each type's canonical text apart from
-    the fixture.
+    `conformance/README.md` say how the fixture's probes translate and what it
+    skips. A fragment probe is checked by writing the accessed node as FVJ1 and
+    comparing texts, which is why the FVJ1 unit tests pin each type's canonical
+    text apart from the fixture.
   * `import-hash-fixture.js`: converts the `labs` project's hash conformance
     fixture into case files for the `labs/hashFixture` area, each
     expecting the entry's `fid1` hash; its header and `conformance/README.md`
@@ -93,10 +93,10 @@ directory.
 
 * The conformance case-file format and harness are this project's own design
   (Dan Bornstein); `conformance/README.md` is their specification.
-* [`labs`](https://github.com/commonfabric/labs): the FVJ1 and hash conformance
-  fixtures the converters import, and their notation
-  (`base/data-model/test/fixtures/value-probes.md`, `fvj1-conformance.md`,
-  `hash-conformance.md`).
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project:
+  the FVJ1 and hash conformance fixtures the converters import, and their
+  notation (`base/data-model/test/fixtures/value-probes.md`,
+  `fvj1-conformance.md`, `hash-conformance.md`).
 * Node's [single-executable
   applications](https://nodejs.org/api/single-executable-applications.html)
   documentation, for `build-sea.js`.

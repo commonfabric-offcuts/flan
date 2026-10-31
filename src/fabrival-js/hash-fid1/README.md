@@ -11,7 +11,7 @@ umbrella on their own registers it the same way, through
 
 ## References
 
-* [`labs`](https://github.com/commonfabric/labs)
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the `fid1` byte
   stream this package produces, section by section, with the tag values of
   section 6.3 of `1-fabric-values.md`; the `labs` hash conformance fixture is
