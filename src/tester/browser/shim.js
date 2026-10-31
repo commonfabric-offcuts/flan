@@ -53,7 +53,9 @@ test.skip = (name, fn) => {
 };
 
 // Formats a `test.each()` name with Jest's `%s`-style placeholders and `$key`
-// references into object rows.
+// references into object rows. Based on the behavior of Jest's `jest-each`
+// (<https://github.com/jestjs/jest/tree/main/packages/jest-each>, MIT): the
+// placeholder set and interpolation rules are its; the code is this file's.
 function formatName(name, args, row) {
   let argIndex = 0;
   let result = name.replace(/%[spdifjo%#]/g, (spec) => {
@@ -108,7 +110,8 @@ function stringify(value) {
 }
 
 // Parses a tagged-template table (`test.each\`a | b\n${1} | ${2}\``) into
-// rows, each an object keyed by the header names.
+// rows, each an object keyed by the header names. Based on the table form of
+// Jest's `jest-each` (see `formatName()` above).
 function tableFromTemplate(strings, values) {
   const headers = strings[0].trim().split(/\s*\|\s*/);
   const rows    = [];

@@ -106,6 +106,9 @@ directory.
   name formatting and table parsing included) and runs assertions through
   [`chai`](https://www.chaijs.com/) with
   [`@vitest/expect`](https://vitest.dev/)'s Jest-compatible matchers, both MIT.
+* Jest's [`jest-each`](https://github.com/jestjs/jest/tree/main/packages/jest-each)
+  (MIT): the shim's `test.each` name formatting (`%s`, `%d`, `%j`, `%p`, `%#`,
+  `%%`, `$key`) and tagged-template table parsing are based on its behavior.
 * xterm's 256-color extension (`256colres.pl` in the xterm distribution), for
   the color table in `render-ansi-png.js`.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv): the lint configuration
@@ -113,15 +116,6 @@ directory.
 
 ### Possibly recalled
 
-* POSSIBLY-RECALLED: `browser/shim.js`, `formatName()` and
-  `tableFromTemplate()`. These mimic Jest's `test.each` name formatting (`%s`,
-  `%d`, `%j`, `%p`, `%#`, `%%`, and `$key` interpolation) and its
-  tagged-template table parsing, which Jest implements in `jest-each`
-  (<https://github.com/jestjs/jest/tree/main/packages/jest-each>, MIT). The
-  placeholder set and the header-splitting idea are Jest's by design (the shim
-  exists to run Jest-style tests); the code uses regexes and `JSON.stringify`
-  rather than Jest's `util.format` and `pretty-format`, and no Jest source was
-  consulted, but the shapes are close enough to flag.
 * POSSIBLY-RECALLED: `docs/render-ansi-png.js`, the SGR scan (a global regex
   over `ESC[...m` with a style state applied per match, emitting `<span>`s with
   inline styles). The approach is the obvious one and is also how small

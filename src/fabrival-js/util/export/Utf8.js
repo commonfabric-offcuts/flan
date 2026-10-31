@@ -35,7 +35,9 @@ export class Utf8 {
    * encoded as the three bytes UTF-8 would use for a code point of that
    * value, rather than being replaced or rejected. Text with no unpaired
    * surrogate encodes exactly as UTF-8. This is the encoding the `fid1`
-   * hash byte stream requires for strings.
+   * hash byte stream requires for strings. Based on the encoding procedure
+   * of RFC 3629 section 3 (the one-through-four-byte forms by code point
+   * range), generalized to unpaired surrogates as WTF-8 specifies.
    *
    * @param {string} text The text.
    * @returns {Uint8Array} The bytes.
