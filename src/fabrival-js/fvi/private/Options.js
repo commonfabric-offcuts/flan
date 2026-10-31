@@ -189,10 +189,11 @@ export class Options {
 
   /**
    * @type {ReadonlyArray<string>} The read modes: a series of values, exactly
-   * one value, or the whole input as one string value.
+   * one value, the whole input as one string value, or nothing at all (the
+   * expression is evaluated once, with no `value`).
    */
   static READ_MODES = Object.freeze([
-    'value-stream', 'one-value', 'one-literal-string'
+    'value-stream', 'one-value', 'one-literal-string', 'nothing'
   ]);
 
   /**

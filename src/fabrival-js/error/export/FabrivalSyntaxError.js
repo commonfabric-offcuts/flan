@@ -218,6 +218,19 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A format prefix written at the start of an expression, where a literal
+   * takes none.
+   *
+   * @param {string} prefix The prefix as written, colon included.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static formatPrefixInExpression(prefix, location) {
+    return new FabrivalSyntaxError(
+      `Format prefix \`${prefix}\` is not allowed in an expression.`, location);
+  }
+
+  /**
    * A format prefix at the top level of a text which is not the one FVAL
    * recognizes.
    *

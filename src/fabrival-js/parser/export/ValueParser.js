@@ -106,8 +106,7 @@ export class ValueParser extends BaseParser {
 
   /**
    * Reads the first token of a top-level value, consuming the format prefix
-   * `fval1:` if one is written there: a word immediately followed by `:` at
-   * the top level is a format prefix, and only that one is recognized.
+   * `fval1:` if one is written there (see {@link #_prot_consumeFormatPrefix}).
    *
    * @returns {{ token: object, prefixed: boolean }} The first token of the
    *   value (or the `end` token), and whether a prefix preceded it.
@@ -120,23 +119,53 @@ export class ValueParser extends BaseParser {
       return { token, prefixed: false };
     }
 
-    const colon      = this._prot_peek();
+    const prefix = this._prot_consumeFormatPrefix(token);
+
+    if (prefix === null) {
+      return { token, prefixed: false };
+    } else if (token.text !== ValueParser.#FORMAT_PREFIX_WORD) {
+      throw FabrivalSyntaxError.unknownFormatPrefix(prefix, token.location);
+    }
+
+    return { token: this._prot_next(), prefixed: true };
+  }
+
+  /**
+   * Consumes the `:` of a format prefix, if the given just-read word token is
+   * one: a word immediately followed by `:` (no whitespace between) at the
+   * top level is a format prefix, whatever the word. The caller decides what
+   * to do with it; only `fval1:` is the recognized prefix.
+   *
+   * @param {object} token The word token just read.
+   * @returns {?string} The prefix as written, colon included, or `null` if
+   *   the word is not one (in which case nothing is consumed).
+   */
+  _prot_consumeFormatPrefix(token) {
+    const colon        = this._prot_peek();
     const { location } = token;
-    const adjacent   = colon.isPunctuation(':')
+    const adjacent     = colon.isPunctuation(':')
       && (colon.location.line === location.line)
       && (colon.location.column === location.column + token.text.length);
 
     if (!adjacent) {
-      return { token, prefixed: false };
+      return null;
     }
 
     this._prot_next(); // The `:`.
 
-    if (token.text !== ValueParser.#FORMAT_PREFIX_WORD) {
-      throw FabrivalSyntaxError.unknownFormatPrefix(`${token.text}:`, location);
-    }
+    return `${token.text}:`;
+  }
 
-    return { token: this._prot_next(), prefixed: true };
+  /**
+   * Parses one value whose first token has been read, consuming the rest of
+   * its tokens. This is {@link #parseValue} for a subclass which has already
+   * read the first token to decide what it is looking at.
+   *
+   * @param {object} token The first token.
+   * @returns {BaseFabricValue} The value.
+   */
+  _prot_valueFrom(token) {
+    return this.#valueFrom(token);
   }
 
   /**

@@ -140,8 +140,9 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` `]` `` -- after a bracket-form key in an expression.
   * `` `,` or `)` `` -- after a method argument in an expression, when
     neither follows.
-  * `` `value` `` -- at the start of an expression which does not begin with
-    the word `value`.
+  * `` `value` or a literal `` -- at the start of an expression, when the
+    text ends or what is there can begin neither (a word other than `value`
+    begins a literal, so an unknown one is `Unexpected word` instead).
   * `` `[`, `.`, or end of expression `` -- after a step in an expression,
     when what follows begins none of those; in an expression list, `` `[`,
     `.`, `;`, or end of expression ``.
@@ -211,6 +212,10 @@ Each of these is located at the start of the offending token.
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
   included. Located at the identifier.
+* `Format prefix `<prefix>` is not allowed in an expression.` -- An
+  identifier immediately followed by `:` at the start of an expression, where
+  a literal base takes no format prefix (recognized or not). `<prefix>` is as
+  written, colon included. Located at the identifier.
 * `Invalid escape: `\<char>`.` -- A backslash followed by a character that is
   not one of the recognized escapes, such as `\q`.
 * `Invalid `\u{...}` escape.` -- A `\u{` with no hex digits, or no closing `}`

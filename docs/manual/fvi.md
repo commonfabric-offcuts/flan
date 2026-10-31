@@ -25,24 +25,30 @@ fvi --help
 fvi --version
 ```
 
-* `--read-format=fval`: Read values written in FVAL, the value literal syntax.
-  The default.
-* `--read-format=fvj1`: Read values in the FVJ1 encoding.
-* `--write-format=simple-indented`: Write in simple indented form. The default.
-* `--write-format=compact`: Write in compact single-line form.
-* `--write-format=compact:prefixed`, `--write-format=simple-indented:prefixed`:
-  The same two forms, each value preceded by the FVAL format prefix `fval1:`
-  (and, in simple indented form, a space).
-* `--write-format=fvj1`: Write in the FVJ1 encoding.
 * `--read=value-stream`: Read a series of values. The default.
 * `--read=one-value`: Read exactly one value from stdin.
 * `--read=one-literal-string`: Read the whole input as one string value.
+* `--read=nothing`: Read no input. The expression is evaluated once, with no
+  `value`.
 * `--read-from=<path>`: Read from this file instead of stdin. `-` means stdin.
   May be repeated, but only in value-stream mode.
 * `--value=<value>`: Take a value from the command line instead of reading any
   input. May be repeated.
+* `--read-format=fval`: Read values written in FVAL, the value literal syntax.
+  The default.
+* `--read-format=fvj1`: Read values in the FVJ1 encoding.
+
 * `--default-hash=<name>`: The hash algorithm `.hash` uses. Only `fid1` is
   defined, and it is the default.
+
+* `--write-format=simple-indented`: Write in simple indented form. The default.
+* `--write-format=simple-indented:prefixed`: Simple indented form, each value
+  preceded by the FVAL format prefix `fval1:` and a space.
+* `--write-format=compact`: Write in compact single-line form.
+* `--write-format=compact:prefixed`: Compact form, each value preceded by the
+  FVAL format prefix `fval1:`.
+* `--write-format=fvj1`: Write in the FVJ1 encoding.
+
 * `--tty-color=<mode>`: When to color output, and at what depth; see
   [terminal output](./fvi-tty.md).
 * `--tty-color-mode=<mode>`: Which default palette to color with, `light`,
@@ -51,6 +57,7 @@ fvi --version
   see [terminal output](./fvi-tty.md).
 * `--tty-width=<columns>`: The output width for the terminal layout rules; see
   [terminal output](./fvi-tty.md).
+
 * `--`: End of options; what follows is the expression even if it starts with
   `-`.
 * `--help`: Print a usage summary and exit.
@@ -188,6 +195,29 @@ $ fvi --value='"blorp"' --value='"bloop"'
 
 `--value` cannot be combined with `--read` or `--read-from`.
 
+### Reading nothing
+
+`--read=nothing` reads no input at all: stdin is not opened, and the
+expression list is evaluated exactly once, with its results written as usual.
+Since nothing is read, there is no `value`: every expression must have a
+literal as its base (see the [expressions](./language/expressions.md) page),
+and an expression argument is required. An expression that mentions `value`,
+a missing expression, `--read-from`, and `--read-format` (there is no input
+for it to describe) are each a usage error. This is the mode for computing
+something from values written on the command line:
+
+```
+$ fvi --read=nothing '[1, 2, 3].length'
+3
+
+$ fvi --read=nothing --write-format=compact '"漢字".displayWidth; { a: [1, 2] }["a"]'
+4
+[1,2]
+```
+
+A runtime error in this mode is reported without a source name, since there
+is none: `fvi: In step `<step>`: <message>`.
+
 ### Reading FVJ1
 
 `--read-format=fvj1` reads the input as the [FVJ1 encoding](./language/fvj1.md)
@@ -224,7 +254,10 @@ and what each yields) is specified in the language manual's
 type.
 
 For each value read, every expression of the list is evaluated in order and
-each result is written, so the output is grouped by value:
+each result is written, so the output is grouped by value. That holds for an
+expression whose base is a literal rather than `value` (see the expressions
+page): `[1, 2].length` yields `2` once per value read, and nothing at all when
+the input holds no values.
 
 ```
 $ fvi 'value.type; value.length' <<<'[1, 2] "abc"'
@@ -235,9 +268,9 @@ $ fvi 'value.type; value.length' <<<'[1, 2] "abc"'
 ```
 
 An argument of `--` marks the end of options: whatever follows it is taken as
-the expression, even if it begins with `-`. (No expression currently needs
-this, since every expression begins with `value`, but it behaves as a shell
-user would expect.)
+the expression, even if it begins with `--`. (Only arguments beginning with
+`--` are options, so a negative number such as `-42 .type` needs no `--`; it
+is there for shell users who expect it.)
 
 An expression that fails on a value (a missing key, an index out of range, a
 getter the value doesn't support) is an error for that value, and processing
@@ -397,12 +430,16 @@ A value error (status `1`) is any of:
 A usage error (status `2`) is any of:
 
 * An option is unrecognized, malformed, or combined with an incompatible
-  option (such as `--read` with `--value`, or a repeated `--read-from` with
-  `--read=one-value`), `--default-hash` names an unknown algorithm,
+  option (such as `--read` with `--value`, a repeated `--read-from` with
+  `--read=one-value`, or `--read-from` or `--read-format` with
+  `--read=nothing`),
+  `--default-hash` names an unknown algorithm,
   `--write-format` names no format (`fvj1:prefixed`, say, since FVJ1 always
   carries its prefix), or `--tty-color`, `--tty-color-mode`,
   `--tty-color-palette`, or `--tty-width` has a malformed value.
-* More than one non-option argument is given.
+* More than one non-option argument is given, or none is given with
+  `--read=nothing`.
+* The expression mentions `value` with `--read=nothing`, where there is none.
 * The expression cannot be parsed. The expression is part of the command
   line, so a malformed one is a usage error even though the message is a
   language-level syntax error.
@@ -428,7 +465,9 @@ fvi: <source>: In step `<step>`: <message>   (a runtime error)
 ```
 
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
-`--value #<N>` for the N-th `--value` option. The rest is the error's message,
+`--value #<N>` for the N-th `--value` option; with `--read=nothing` there is
+no source, and the runtime-error form is `fvi: In step ...` with no
+`<source>:` part. The rest is the error's message,
 which the language manual's [errors page](./language/errors.md) specifies
 exactly, so every implementation of `fvi` reports the same text. An expression
 that does not parse is reported as a usage error, `fvi: Invalid expression:

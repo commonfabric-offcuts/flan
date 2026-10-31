@@ -1,0 +1,115 @@
+#
+# A literal of every type as the base of an expression, with and without
+# steps, and a list mixing literals and `value`. A literal is evaluated once
+# per value read, like any expression.
+#
+
+null.fval:
+null
+--
+
+two-values.fval:
+"a"
+"b"
+--
+
+empty.fval:
+--
+
+#
+# Each type, alone.
+#
+$ fvi --write-format=compact '1; -42; 1.5; "abc"; true; null; undefined; @sym' < null.fval
+1
+-42
+1.5
+"abc"
+true
+null
+undefined
+@sym
+--
+
+$ fvi --write-format=compact '[1, 2]; { a: 1 }; (: T@1: 2 :); (= epochDay: 7 =); (# 0x 0102 #); (# x: AAEC #)' < null.fval
+[1,2]
+{a:1}
+(:T@1:2:)
+(=epochDay:7=)
+(#0x 0102#)
+(#x:AAEC#)
+--
+
+#
+# With steps.
+#
+$ fvi --write-format=compact '[1, 2, 3].length; "漢字".displayWidth; { a: [1] }["a"][0]; (: T@1: { x: 2 } :).payload["x"]' < null.fval
+3
+4
+1
+2
+--
+
+$ fvi --write-format=compact '(# 0x 0102 #).hash; [1].hashUsing("fid1"); (# x: AAEC #).bytes.length' < null.fval
+(#fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig#)
+(#fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk#)
+3
+--
+
+#
+# A number followed by a getter needs whitespace before the `.`, since `1.`
+# is a float; a bracket step does not.
+#
+$ fvi --write-format=compact '1 .type; 1.5 .type; 1. .type; -42 .type' < null.fval
+"integer"
+"float"
+"float"
+"integer"
+--
+
+$ fvi --write-format=compact '1[0]' < null.fval
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
+--
+exit 1
+
+#
+# Comments and whitespace inside a literal, as the value syntax allows.
+#
+$ fvi --write-format=compact ' /* c */ [ 1 /* d */ , 2 ] .length ' < null.fval
+2
+--
+
+#
+# A list mixing literals and `value`, evaluated once per value read.
+#
+$ fvi --write-format=compact '{ a: 1 }["a"]; value; "a;b".length' < two-values.fval
+1
+"a"
+3
+1
+"b"
+3
+--
+
+#
+# A literal-only expression yields its literal once per value, and nothing
+# when the input holds none.
+#
+$ fvi --write-format=compact '[1, 2].length' < two-values.fval
+2
+2
+--
+
+$ fvi --write-format=compact '[1, 2].length' < empty.fval
+--
+
+#
+# A runtime error in a step on a literal reports as usual.
+#
+$ fvi '[1][5]' < null.fval
+--
+stderr:
+fvi: stdin: In step `[5]`: Index 5 out of range (length 1).
+--
+exit 1

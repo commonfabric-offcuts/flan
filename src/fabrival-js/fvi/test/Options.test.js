@@ -77,7 +77,8 @@ describe('Options', () => {
     };
 
     expect(Options.READ_MODES)
-      .toStrictEqual(['value-stream', 'one-value', 'one-literal-string']);
+      .toStrictEqual(
+        ['value-stream', 'one-value', 'one-literal-string', 'nothing']);
     for (const read of Options.READ_MODES) {
       expect(new Options({ ...parts, read }).read).toBe(read);
     }

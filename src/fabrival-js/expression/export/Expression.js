@@ -9,12 +9,20 @@ import { IdentifierUtil } from '@this/util';
 import { Step } from '#p/Step';
 
 /**
- * A parsed accessor expression, per the manual's expressions page: the base
- * `value` followed by zero or more steps, each `[<key>]` (a string or integer
- * literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate it against a value
- * with {@link #evaluate}.
+ * A parsed expression, per the manual's expressions page: a base, which is
+ * either the reference `value` or a literal (any value in FVAL syntax, with
+ * no format prefix), followed by zero or more steps, each `[<key>]` (a string
+ * or integer literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate it
+ * against a value with {@link #evaluate}; a literal base ignores that value
+ * and starts from the literal.
  */
 export class Expression {
+  /**
+   * @type {?BaseFabricValue} The literal base, or `null` if the base is the
+   * reference `value`.
+   */
+  #base;
+
   /** @type {ReadonlyArray<Step>} The steps. */
   #steps;
 
@@ -22,15 +30,28 @@ export class Expression {
    * Constructs an instance. Use {@link #parse} rather than calling this
    * directly.
    *
+   * @param {?BaseFabricValue} base The literal base, or `null` if the base is
+   *   the reference `value`.
    * @param {Array<Step>} steps The steps.
    */
-  constructor(steps) {
-    if (!steps.every((step) => step instanceof Step)) {
+  constructor(base, steps) {
+    if ((base !== null) && !(base instanceof BaseFabricValue)) {
+      throw FabrivalArgumentError.mustBe('base', 'BaseFabricValue or null');
+    } else if (!steps.every((step) => step instanceof Step)) {
       throw FabrivalArgumentError.mustBe('steps', 'Array<Step>');
     }
 
+    this.#base  = base;
     this.#steps = Object.freeze([...steps]);
     Object.freeze(this);
+  }
+
+  /**
+   * @returns {?BaseFabricValue} The literal base, or `null` if the base is
+   * the reference `value`.
+   */
+  get base() {
+    return this.#base;
   }
 
   /** @returns {number} The number of steps. */
@@ -39,7 +60,9 @@ export class Expression {
   }
 
   /**
-   * Evaluates this expression against the given value. A getter step reads
+   * Evaluates this expression against the given value: the steps are applied
+   * to it in order, or, when the base is a literal, to the literal, in which
+   * case the value may be `null` (there need not be one). A getter step reads
    * the like-named `_model_<name>` getter on the current value; a bracket step
    * calls its `_model_get()`; a method step calls the like-named
    * `_model_<name>()` method with the step's arguments. Either way, the value
@@ -52,7 +75,8 @@ export class Expression {
    * {@link BaseFabricValue.DEFAULT_HASH_ALGORITHM} unless the caller names
    * another here (`fvi` takes it from `--default-hash`).
    *
-   * @param {BaseFabricValue} value The value to evaluate against.
+   * @param {?BaseFabricValue} value The value to evaluate against, or `null`
+   *   if there is none, which is allowed only when the base is a literal.
    * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
    *   options: `defaultHashAlgorithm` is the algorithm `.hash` uses, which
    *   must be registered (one of {@link BaseFabricValue.HASH_ALGORITHMS});
@@ -64,7 +88,16 @@ export class Expression {
    */
   evaluate(value, options = null) {
     const given = options?.defaultHashAlgorithm ?? null;
-    let   current = BaseFabricValue.mustBeValue(value);
+    let   current;
+
+    if (this.#base === null) {
+      current = BaseFabricValue.mustBeValue(value);
+    } else {
+      if (value !== null) {
+        BaseFabricValue.mustBeValue(value);
+      }
+      current = this.#base;
+    }
 
     if ((given !== null) && !BaseFabricValue.HASH_ALGORITHMS.includes(given)) {
       throw FabrivalArgumentError.unknownHashAlgorithm(given);
@@ -105,7 +138,9 @@ export class Expression {
   static parse(source, path = null) {
     const parser = new Expression.#Parser(source, path);
 
-    return new Expression(parser.parseExpression(false));
+    const { base, steps } = parser.parseExpression(false);
+
+    return new Expression(base, steps);
   }
 
   /**
@@ -126,7 +161,9 @@ export class Expression {
     const result = [];
 
     for (;;) {
-      result.push(new Expression(parser.parseExpression(true)));
+      const { base, steps } = parser.parseExpression(true);
+
+      result.push(new Expression(base, steps));
 
       if (!parser.consumeSeparator()) {
         return result;
@@ -227,9 +264,9 @@ export class Expression {
   }
 
   /**
-   * Parser for expression text. It is a value parser, so that a method's
-   * arguments can be parsed as ordinary values with the same tokenizer over
-   * the same stream.
+   * Parser for expression text. It is a value parser, so that a literal base
+   * and a method's arguments can be parsed as ordinary values with the same
+   * tokenizer over the same stream.
    */
   static #Parser = class Parser extends ValueParser {
     // @defaultConstructor
@@ -240,15 +277,11 @@ export class Expression {
      * unconsumed).
      *
      * @param {boolean} inList Whether a `;` may end the expression.
-     * @returns {Array<Step>} The steps.
+     * @returns {{ base: ?BaseFabricValue, steps: Array<Step> }} The base
+     *   (`null` for the reference `value`) and the steps.
      */
     parseExpression(inList) {
-      const base = this._prot_next();
-
-      if (!((base.kind === 'word') && (base.text === 'value'))) {
-        throw this._prot_mismatch(base, '`value`');
-      }
-
+      const base  = this.#parseBase();
       const steps = [];
       const ends  = inList
         ? '`[`, `.`, `;`, or end of expression'
@@ -256,7 +289,7 @@ export class Expression {
 
       for (;;) {
         if (inList && this._prot_peek().isPunctuation(';')) {
-          return steps;
+          return { base, steps };
         }
 
         const mark  = this._prot_mark();
@@ -264,7 +297,7 @@ export class Expression {
 
         if (token.kind === 'end') {
           mark.release();
-          return steps;
+          return { base, steps };
         } else if (token.isPunctuation('[')) {
           const key = this.#parseKey();
           this._prot_expectPunctuation(']');
@@ -286,6 +319,51 @@ export class Expression {
           throw this._prot_mismatch(token, ends);
         }
       }
+    }
+
+    /**
+     * Parses the base of an expression: the word `value`, or a literal. The
+     * one token of lookahead decides which: `value` is the reference, and
+     * anything that can begin a value begins a literal, which the value
+     * parser then reads in full (so an error inside it is the value parser's
+     * error). A format prefix is not allowed on a literal here.
+     *
+     * @returns {?BaseFabricValue} The literal, or `null` for the reference.
+     */
+    #parseBase() {
+      const token = this._prot_next();
+      const what  = '`value` or a literal';
+
+      switch (token.kind) {
+        case 'end': {
+          throw this._prot_mismatch(token, what);
+        }
+
+        case 'word': {
+          if (token.text === 'value') {
+            return null;
+          }
+
+          const prefix = this._prot_consumeFormatPrefix(token);
+
+          if (prefix !== null) {
+            throw FabrivalSyntaxError.formatPrefixInExpression(
+              prefix, token.location);
+          }
+
+          break;
+        }
+
+        case 'punctuation': {
+          if (!Parser.#VALUE_OPENERS.includes(token.text)) {
+            throw this._prot_mismatch(token, what);
+          }
+
+          break;
+        }
+      }
+
+      return this._prot_valueFrom(token);
     }
 
     /**
@@ -345,6 +423,12 @@ export class Expression {
 
       throw this._prot_mismatch(token, 'a string or integer key');
     }
+
+    /**
+     * @type {ReadonlyArray<string>} The punctuation tokens that open a
+     * value.
+     */
+    static #VALUE_OPENERS = Object.freeze(['[', '{', '(:', '(#', '(=']);
 
     static {
       Object.freeze(this);

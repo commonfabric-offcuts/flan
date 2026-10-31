@@ -19,6 +19,9 @@ describe('parse()', () => {
   test.each([
     [''],
     ['x'],
+    [';'],
+    ['fval1: 1'],
+    ['[value]'],
     ['value.'],
     ['value['],
     ['value[1.5]'],
@@ -34,8 +37,15 @@ describe('parse()', () => {
 
   test.each`
     text          | message
-    ${''}         | ${'1:1: Expected `value`.'}
-    ${'x'}        | ${'1:1: Unexpected token `x`; expected `value`.'}
+    ${''}         | ${'1:1: Expected `value` or a literal.'}
+    ${'x'}        | ${'1:1: Unexpected word: `x`.'}
+    ${';'}        | ${'1:1: Unexpected token `;`; expected `value` or a literal.'}
+    ${'fval1: 1'} | ${'1:1: Format prefix `fval1:` is not allowed in an expression.'}
+    ${'fval1:1'}  | ${'1:1: Format prefix `fval1:` is not allowed in an expression.'}
+    ${'fval2: 1'} | ${'1:1: Format prefix `fval2:` is not allowed in an expression.'}
+    ${'[value]'}  | ${'1:2: Unexpected word: `value`.'}
+    ${'1.type'}   | ${'1:1: Invalid number: `1.type`.'}
+    ${'[1,'}      | ${'1:4: Expected a value.'}
     ${'value.'}   | ${'1:7: Expected an identifier.'}
     ${'value.1'}  | ${'1:6: Unexpected token `.1`; expected `[`, `.`, or end of expression.'}
     ${'value[a]'} | ${'1:7: Unexpected token `a`; expected a string or integer key.'}
@@ -67,13 +77,13 @@ describe('parseList()', () => {
 
   test('rejects an empty list or an empty element, with a location', () => {
     expect(() => Expression.parseList(''))
-      .toThrow('1:1: Expected `value`.');
+      .toThrow('1:1: Expected `value` or a literal.');
     expect(() => Expression.parseList(';value'))
-      .toThrow('1:1: Unexpected token `;`; expected `value`.');
+      .toThrow('1:1: Unexpected token `;`; expected `value` or a literal.');
     expect(() => Expression.parseList('value;;value'))
-      .toThrow('1:7: Unexpected token `;`; expected `value`.');
+      .toThrow('1:7: Unexpected token `;`; expected `value` or a literal.');
     expect(() => Expression.parseList('value;;'))
-      .toThrow('1:7: Unexpected token `;`; expected `value`.');
+      .toThrow('1:7: Unexpected token `;`; expected `value` or a literal.');
     expect(() => Expression.parseList('value.type; value['))
       .toThrow('1:19: Expected a string or integer key.');
     expect(() => Expression.parseList('value value'))
@@ -83,6 +93,77 @@ describe('parseList()', () => {
   test('`parse()` still takes exactly one expression', () => {
     expect(() => Expression.parse('value; value'))
       .toThrow('Unexpected token `;`; expected `[`, `.`, or end of expression.');
+  });
+});
+
+describe('literal bases', () => {
+  test.each`
+    text                               | typeName       | steps
+    ${'1'}                             | ${'integer'}   | ${0}
+    ${'-42'}                           | ${'integer'}   | ${0}
+    ${'1.5'}                           | ${'float'}     | ${0}
+    ${'"abc"'}                         | ${'string'}    | ${0}
+    ${'true'}                          | ${'boolean'}   | ${0}
+    ${'null'}                          | ${'null'}      | ${0}
+    ${'undefined'}                     | ${'undefined'} | ${0}
+    ${'@sym'}                          | ${'symbol'}    | ${0}
+    ${'[1, 2]'}                        | ${'array'}     | ${0}
+    ${'{ a: 1 }'}                      | ${'record'}    | ${0}
+    ${'(: T@1: 2 :)'}                  | ${'instance'}  | ${0}
+    ${'(= epochDay: 7 =)'}             | ${'epochDay'}  | ${0}
+    ${'(# 0x 0102 #)'}                 | ${'bytes'}     | ${0}
+    ${'(# x: AAEC #)'}                 | ${'hash'}      | ${0}
+    ${'[1, 2].length'}                 | ${'integer'}   | ${1}
+    ${'"漢字".displayWidth'}            | ${'integer'}   | ${1}
+    ${'{ a: [1] }["a"][0]'}            | ${'integer'}   | ${2}
+    ${'(: T@1: { x: 2 } :).payload["x"]'} | ${'integer'} | ${2}
+    ${'(# 0x 0102 #).hash'}            | ${'hash'}      | ${1}
+    ${'[1].hashUsing("fid1")'}         | ${'hash'}      | ${1}
+    ${'1 .type'}                       | ${'string'}    | ${1}
+    ${'1. .type'}                      | ${'string'}    | ${1}
+    ${' /* c */ [ 1 /* d */ ] .length '} | ${'integer'} | ${1}
+  `('parses $text as a literal base with $steps step(s)', ({ text, typeName, steps }) => {
+    const expression = Expression.parse(text);
+
+    expect(expression.base).not.toBeNull();
+    expect(expression.stepCount).toBe(steps);
+    expect(expression.evaluate(ValueParser.parseOne('"ignored"')).typeName)
+      .toBe(typeName);
+  });
+
+  test('`value` is the reference, with a `null` base', () => {
+    expect(Expression.parse('value').base).toBeNull();
+    expect(Expression.parse('value.type').base).toBeNull();
+  });
+
+  test('evaluates from the literal, ignoring the given value', () => {
+    expect(evaluate('[10, 20][1]', '[1, 2]').value).toBe(20n);
+    expect(evaluate('{ a: 1 }["a"]', '"x"').value).toBe(1n);
+    expect(Expression.parse('"abc"').base.equals(ValueParser.parseOne('"abc"')))
+      .toBe(true);
+  });
+
+  test('may be evaluated with no value, but a given one is still checked', () => {
+    expect(Expression.parse('[1].length').evaluate(null).value).toBe(1n);
+    expect(() => Expression.parse('[1]').evaluate(1n))
+      .toThrow(FabrivalArgumentError);
+    expect(() => Expression.parse('value').evaluate(null))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('reports a runtime error in a step on a literal as usual', () => {
+    expect(() => evaluate('[1][5]', '1'))
+      .toThrow('In step `[5]`: ');
+    expect(() => evaluate('1[0]', '1'))
+      .toThrow('In step `[0]`: Cannot index a value of type `integer`.');
+  });
+
+  test('lists mix literals and `value`', () => {
+    const list = Expression.parseList('"a;b".length; value');
+
+    expect(list.length).toBe(2);
+    expect(list[0].base).not.toBeNull();
+    expect(list[1].base).toBeNull();
   });
 });
 

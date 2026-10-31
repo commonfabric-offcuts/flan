@@ -19,18 +19,28 @@ each value read, is described in the [`fvi` manual](../fvi.md#expressions).
 ```
 expressionList ::= expression (";" expression)* ";"?
 expression     ::= base step*
+base           ::= "value" | literal
 step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
 key            ::= string | integer
 name           ::= identifier
 arguments      ::= value ("," value)*
 ```
 
-* The `base` is however the surrounding context names the value being operated
-  on. In `fvi`, it is the literal `value`, denoting the value that was read.
-  (The syntax here is intentionally minimal, as of this writing.)
+* The `base` is either the word `value`, which is however the surrounding
+  context names the value being operated on (in `fvi`, the value that was
+  read), or a `literal`: any value written in the ordinary FVAL syntax, of any
+  type, with comments and whitespace inside it as that syntax allows, but
+  without the `fval1:` format prefix (writing one is a syntax error). A
+  literal is purely literal: `value` is not a reference inside one, so
+  `[value]` is a syntax error, as it is in any FVAL text. (Expressions that
+  refer to the value from inside a literal are not yet part of the language.)
 * Whitespace is allowed between any two tokens of an expression, so `value [1]`
   and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
-  or a number is a single token and cannot contain whitespace.
+  or a number is a single token and cannot contain whitespace. One consequence
+  for a number as a base: since `1.` is a float, `1.type` is a single (invalid)
+  number token, so a getter step after a number needs whitespace before its
+  `.`, as in `1 .type` or `1.5 .type`; a bracket step does not (`[1][0]` and
+  `1[0]` are both well-formed, though the second is a runtime error).
 
 ### Steps
 
@@ -79,8 +89,27 @@ $ fvi 'value.type; value.length' <<<'["a", "b"]'
 2
 ```
 
+With a literal as the base, the steps apply to it, and `value` need not
+appear at all:
+
+```
+$ fvi '[1, 2, 3].length' <<<'null'
+3
+
+$ fvi '{ a: 1 }["a"]; "漢字".displayWidth; value' <<<'"x"'
+1
+4
+"x"
+
+$ fvi '(# 0x 0102 #).hash' <<<'null'
+(# fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig #)
+```
+
 ## Evaluation
 
+* The base evaluates to the value it names: the value being operated on for
+  `value`, and for a literal, the literal itself (parsed once, when the
+  expression is).
 * Steps are applied left to right. `value[1]["x"][2]` gets element 1 of the
   base, then property `"x"` of that, then element 2 of that.
 * The result of every step is itself an ordinary `FabricValue`: `.length`
@@ -125,4 +154,5 @@ evaluated. The exact text of every runtime error is specified in the
 ## References
 
 The expression language is this project's own design; no outside
-specification applies beyond the FVAL syntax of its keys and arguments.
+specification applies beyond the FVAL syntax of its literals, keys, and
+arguments.

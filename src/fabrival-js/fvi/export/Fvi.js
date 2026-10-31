@@ -64,50 +64,32 @@ Usage: fvi [<option> ...] [--] [<expressions>]
        fvi --help
        fvi --version
 
-Reads FabricValue text, optionally evaluates accessor expressions (one, or a
-\`;\`-separated list) against each value (default: \`value\`, the value
-itself), and writes each result.
+Reads FabricValue text, evaluates an expression list (default: \`value\`, the
+value itself) against each value, and writes each result.
 
-Options:
-  --read-format=fval        Read values written in FVAL, the value literal
-                            syntax. The default.
-  --read-format=fvj1            Read values in the FVJ1 encoding.
-  --write-format=simple-indented
-                            Write in simple indented form. The default.
-  --write-format=compact    Write in compact single-line form.
-  --write-format=compact:prefixed
-                            Compact form, each value with the \`fval1:\`
-                            prefix.
-  --write-format=simple-indented:prefixed
-                            Simple indented form, each value with the
-                            \`fval1:\` prefix.
-  --write-format=fvj1       Write in the FVJ1 encoding.
-  --read=value-stream       Read a series of values. The default.
-  --read=one-value          Read exactly one value.
-  --read=one-literal-string
-                            Read the whole input as one string value.
-  --read-from=<path>        Read from this file instead of stdin; \`-\` means
-                            stdin. Repeatable only in value-stream mode.
-  --value=<value>           Take a value from the command line instead of
-                            reading any input. Repeatable.
-  --default-hash=<name>     Hash algorithm that \`.hash\` uses. Only \`fid1\`
-                            is defined, and it is the default.
-  --tty-color=<mode>            Whether to color output: \`off\`, \`on\`, or
-                            \`auto\` (the default: when stdout is a terminal),
-                            optionally with a depth, as in \`on:rgb\`; the
-                            depths are \`ansi16\`, \`xterm256\`, and \`rgb\`.
-  --tty-color-mode=<mode>       Which default palette to color with: \`light\`,
-                            \`dark\`, or \`auto\` (the default: ask the
-                            terminal for its background, else \`light\`).
-  --tty-color-palette=<record>  Override the colors, kind by kind, with a record
-                            in FVAL, or give one per mode as
-                            \`{ light: ..., dark: ... }\`; see the manual.
-  --tty-width=<columns>         Output width, for a palette which colors the
-                            right margin. Default: the terminal's width when
-                            stdout is a terminal, else 80.
-  --                        End of options.
-  --help                    Print this summary and exit.
-  --version                 Print the version and exit.
+Input:
+  --read=<mode>             What to read: \`value-stream\` (default), \`one-value\`,
+                            \`one-literal-string\`, or \`nothing\`.
+  --read-from=<path>        Read this file instead of stdin (\`-\`). Repeatable
+                            in \`value-stream\` mode.
+  --value=<value>           Take this value instead of reading. Repeatable.
+  --read-format=<format>    \`fval\` (default) or \`fvj1\`.
+
+Evaluation:
+  --default-hash=<name>     What \`.hash\` uses: \`fid1\` (default).
+
+Output:
+  --write-format=<format>   \`simple-indented\` (default), \`compact\`, either
+                            with \`:prefixed\`, or \`fvj1\`.
+
+Terminal output:
+  --tty-color=<mode>        \`off\`, \`on\`, or \`auto\` (default), with an optional
+                            depth: \`on:rgb\`, \`on:xterm256\`, \`on:ansi16\`.
+  --tty-color-mode=<mode>   Default palette: \`light\`, \`dark\`, or \`auto\`
+                            (default).
+  --tty-color-palette=<record>
+                            Palette overrides, as a record in FVAL.
+  --tty-width=<columns>     Output width (default: the terminal's, else 80).
 
 Exit status: 0 on success; 1 if a value could not be read, parsed, or
 evaluated; 2 for a usage error.`;
@@ -202,6 +184,18 @@ evaluated; 2 for a usage error.`;
       throw e;
     }
 
+    // With `--read=nothing`, there is no value: every expression must stand
+    // on a literal, and the list is evaluated exactly once.
+    if (options.read === 'nothing') {
+      if (expressions.some((e) => e.base === null)) {
+        Fvi.#usageError(io,
+          '`value` is not available with `--read=nothing`.');
+      }
+
+      Fvi.#writeResults(expressions, null, null, options, renderer, io);
+      return 0;
+    }
+
     // Sources to process. Each `--value` is exactly one value; each file is
     // a series, or exactly one value (or one literal string) in the other
     // modes.
@@ -227,18 +221,8 @@ evaluated; 2 for a usage error.`;
         }
 
         for (const value of values) {
-          for (const expression of expressions) {
-            const result = expression.evaluate(value, {
-              defaultHashAlgorithm: options.defaultHash
-            });
-            const spans = (options.writeFormat === 'fvj1')
-              ? Fvj1Stringifier.spans(result)
-              : Stringifier.spans(result, options.writeFormat);
-            const output = (renderer === null)
-              ? Span.textOf(spans)
-              : renderer.render(spans);
-            io.write(1, `${output}\n`);
-          }
+          Fvi.#writeResults(
+            expressions, value, source.name, options, renderer, io);
         }
       } catch (e) {
         if (e instanceof FabrivalError) {
@@ -250,6 +234,42 @@ evaluated; 2 for a usage error.`;
     }
 
     return 0;
+  }
+
+  /**
+   * Evaluates each expression against a value, writing each result as it is
+   * produced. A runtime error is reported and ends the run with status 1.
+   *
+   * @param {Array<Expression>} expressions The expressions.
+   * @param {?BaseFabricValue} value The value, or `null` with
+   *   `--read=nothing`, where every expression has a literal base.
+   * @param {?string} sourceName The name of the value's source, for errors,
+   *   or `null` if there is no source.
+   * @param {Options} options The options.
+   * @param {?AnsiRenderer} renderer The renderer, if coloring.
+   * @param {object} io The I/O environment.
+   */
+  static #writeResults(expressions, value, sourceName, options, renderer, io) {
+    try {
+      for (const expression of expressions) {
+        const result = expression.evaluate(value, {
+          defaultHashAlgorithm: options.defaultHash
+        });
+        const spans = (options.writeFormat === 'fvj1')
+          ? Fvj1Stringifier.spans(result)
+          : Stringifier.spans(result, options.writeFormat);
+        const output = (renderer === null)
+          ? Span.textOf(spans)
+          : renderer.render(spans);
+        io.write(1, `${output}\n`);
+      }
+    } catch (e) {
+      if (e instanceof FabrivalError) {
+        io.write(2, `${Fvi.#formatError(e, sourceName)}\n`);
+        throw new Exit(1);
+      }
+      throw e;
+    }
   }
 
   /**
@@ -272,7 +292,7 @@ evaluated; 2 for a usage error.`;
    * @returns {Options} The parsed options.
    */
   static #parseArgs(args, io) {
-    let   readFormat  = Fvi.READ_FORMATS[0];
+    let   readFormat  = null;
     let   writeFormat = Stringifier.SIMPLE_INDENTED;
     let   read        = null;
     const readFrom    = [];
@@ -409,8 +429,20 @@ evaluated; 2 for a usage error.`;
         '`--read-from` can only be repeated with `--read=value-stream`.');
     }
 
+    if (read === 'nothing') {
+      if (readFrom.length !== 0) {
+        Fvi.#usageError(io,
+          '`--read-from` cannot be combined with `--read=nothing`.');
+      } else if (readFormat !== null) {
+        Fvi.#usageError(io,
+          '`--read-format` cannot be combined with `--read=nothing`.');
+      } else if (expression === null) {
+        Fvi.#usageError(io, '`--read=nothing` needs an expression.');
+      }
+    }
+
     return new Options({
-      readFormat,
+      readFormat: readFormat ?? Fvi.READ_FORMATS[0],
       writeFormat,
       read:       read ?? 'value-stream',
       readFrom,
@@ -579,13 +611,13 @@ evaluated; 2 for a usage error.`;
    * Formats an error from the library for stderr.
    *
    * @param {FabrivalError} error The error.
-   * @param {string} source Description of the input source.
+   * @param {?string} source Description of the input source.
    * @returns {string} The message line.
    */
   static #formatError(error, source) {
     // A syntax error's message already carries its location, source
-    // included.
-    return (error instanceof FabrivalSyntaxError)
+    // included; and with `--read=nothing` there is no source to name.
+    return ((error instanceof FabrivalSyntaxError) || (source === null))
       ? `fvi: ${error.message}`
       : `fvi: ${source}: ${error.message}`;
   }

@@ -1,0 +1,105 @@
+#
+# Literal bases the expression parser refuses: a format prefix, `value` inside
+# a literal (a literal is purely literal), a top-level `void`, a bad literal,
+# and what is required at the start of an expression.
+#
+
+null.fval:
+null
+--
+
+$ fvi 'fval1: 1' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Format prefix `fval1:` is not allowed in an expression.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'fval1:[1]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Format prefix `fval1:` is not allowed in an expression.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'fval2: 1' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Format prefix `fval2:` is not allowed in an expression.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '[value]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:2: Unexpected word: `value`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '{ a: value }' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:6: Unexpected word: `value`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'void' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'x' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Unexpected word: `x`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '[1,' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:4: Expected a value.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '1.type' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Invalid number: `1.type`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Expected `value` or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi ';value' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Unexpected token `;`; expected `value` or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '1 2' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:3: Unexpected token `2`; expected `[`, `.`, `;`, or end of expression.
+Try `fvi --help`.
+--
+exit 2
