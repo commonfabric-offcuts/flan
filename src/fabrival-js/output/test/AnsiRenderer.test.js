@@ -195,11 +195,13 @@ describe('AnsiRenderer', () => {
       `${edge(6)}\n${edge(1)}1${ESC}[46m   ${ESC}[0m${edge(1)}\n${edge(6)}`);
   });
 
-  test('wraps a long line at the width', () => {
+  test('wraps a long line at the width, marking each continued piece', () => {
     const long = [new Span(SpanKind.PUNCTUATION, 'abcdefghij')];
 
+    // The last piece may fill the width; the others give a column to the
+    // marker.
     expect(new AnsiRenderer('ansi16', new Palette([]), { width: 4 }).render(long))
-      .toBe('abcd\nefgh\nij');
+      .toBe('abc\\\ndef\\\nghij');
   });
 
   test('pads each wrapped piece when the right margin has a background', () => {
@@ -207,7 +209,7 @@ describe('AnsiRenderer', () => {
     const long = [new Span(SpanKind.PUNCTUATION, 'abcdefghij')];
 
     expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(long))
-      .toBe(`abcd\nefgh\nij${ESC}[47m  ${ESC}[0m`);
+      .toBe('abc\\\ndef\\\nghij');
   });
 
   test('borders each wrapped piece', () => {
@@ -215,7 +217,7 @@ describe('AnsiRenderer', () => {
     const long     = [new Span(SpanKind.PUNCTUATION, 'abcde')];
 
     expect(new AnsiRenderer('ansi16', bordered, { width: 4 }).render(long))
-      .toBe('    \n ab \n cd \n e  \n    ');
+      .toBe('    \n a\\ \n b\\ \n c\\ \n de \n    ');
   });
 
   test('re-styles a span cut by a wrap on its continuation', () => {
@@ -227,10 +229,11 @@ describe('AnsiRenderer', () => {
     ];
 
     expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(long))
-      .toBe(`[${ESC}[32m"ab${ESC}[0m\n${ESC}[32mcde"${ESC}[0m\n]`);
+      .toBe(`[${ESC}[32m"a${ESC}[0m\\\n${ESC}[32mbcd${ESC}[0m\\\n`
+        + `${ESC}[32me"${ESC}[0m]`);
   });
 
-  test('makes no empty continuation for a cut exactly at the width', () => {
+  test('gives the marker a column even when the text alone would fit', () => {
     const pal   = new Palette([['string', new Style({ color: Color.GREEN })]]);
     const exact = [
       new Span(SpanKind.PUNCTUATION, '['),
@@ -238,8 +241,57 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 
+    // `["ab"` is exactly five columns, but `]` still follows.
     expect(new AnsiRenderer('ansi16', pal, { width: 5 }).render(exact))
-      .toBe(`[${ESC}[32m"ab"${ESC}[0m\n]`);
+      .toBe(`[${ESC}[32m"ab${ESC}[0m\\\n${ESC}[32m"${ESC}[0m]`);
+  });
+
+  test('styles the continuation marker by the palette', () => {
+    const pal  = new Palette([['continuation', new Style({ dim: true, color: Color.YELLOW })]]);
+    const long = [new Span(SpanKind.PUNCTUATION, 'abcdef')];
+
+    expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(long))
+      .toBe(`abc${ESC}[2;33m\\${ESC}[0m\ndef`);
+  });
+
+  test('hangs continuation pieces at the cut line\'s indentation', () => {
+    const pal  = new Palette([['indent', new Style({ background: Color.WHITE })]]);
+    const long = [
+      new Span(SpanKind.INDENT, '    '),
+      new Span(SpanKind.STRING, '"abcdefghijklmnopqrstuvwxyz0123456789"')
+    ];
+    const hang = `${ESC}[47m    ${ESC}[0m`;
+
+    // Width 30 leaves 26 columns after the indent, so the indent hangs: 25
+    // columns of text and the marker per continued piece.
+    expect(new AnsiRenderer('ansi16', pal, { width: 30 }).render(long))
+      .toBe(`${hang}"abcdefghijklmnopqrstuvwx\\\n${hang}yz0123456789"`);
+  });
+
+  test('starts continuation pieces flush left when the hang leaves under 20 columns', () => {
+    const long = [
+      new Span(SpanKind.INDENT, '    '),
+      new Span(SpanKind.STRING, '"abcdefghijklmnopqrstuvwxyz"')
+    ];
+
+    // Width 23 would leave 19 columns after the indent.
+    expect(new AnsiRenderer('ansi16', new Palette([]), { width: 23 }).render(long))
+      .toBe(`    "abcdefghijklmnopq\\\nrstuvwxyz"`);
+  });
+
+  test('borders and marks a wrapped indented line', () => {
+    const bordered = new Palette([['border', Style.EMPTY]]);
+    const long     = [
+      new Span(SpanKind.INDENT, '  '),
+      new Span(SpanKind.STRING, '"abcdefghijklmnopqrstuvwxyz"')
+    ];
+
+    // Width 26 is 24 inside the border, 22 after the hang.
+    expect(new AnsiRenderer('ansi16', bordered, { width: 26 }).render(long))
+      .toBe('                          \n'
+        + '   "abcdefghijklmnopqrst\\ \n'
+        + '   uvwxyz"                \n'
+        + '                          ');
   });
 
   test('leaves a line of exactly the width alone', () => {
@@ -258,7 +310,7 @@ describe('AnsiRenderer', () => {
     ];
 
     expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(cut))
-      .toBe(`ab${ESC}[47m  ${ESC}[0m\n${ESC}[47m  ${ESC}[0mcd`);
+      .toBe(`ab${ESC}[47m ${ESC}[0m\\\n${ESC}[47m   ${ESC}[0m\\\ncd`);
   });
 
   test('draws no border for a `default` background alone', () => {
@@ -295,10 +347,10 @@ describe('display width', () => {
   });
 
   test('never splits a cluster when wrapping', () => {
-    expect(at(5).render(text('ab字cd'))).toBe(`ab字c\nd${pad(4)}`);
-    expect(at(3).render(text('ab字'))).toBe(`ab${pad(1)}\n字${pad(1)}`);
+    expect(at(5).render(text('ab字cd'))).toBe(`ab字\\\ncd${pad(3)}`);
+    expect(at(3).render(text('ab字'))).toBe(`ab\\\n字${pad(1)}`);
     expect(at(2).render(text('e\u0301e\u0301e\u0301')))
-      .toBe(`e\u0301e\u0301\ne\u0301${pad(1)}`);
+      .toBe(`e\u0301\\\ne\u0301e\u0301`);
   });
 
   test('writes zero-width text even though it takes no room', () => {

@@ -11,7 +11,7 @@ $ fvi --write-format=compact --tty-color=on:ansi16 < source-1.favl | quote
 "{\e[1;34mkey\e[0m:[\e[31m1\e[0m,\e[31m2.5\e[0m,\e[32m\"s\"\e[0m,\e[31m\
 true\e[0m,\e[31mnull\e[0m,\e[32m@sym\e[0m,(:\e[1;34mTag@1\e[0m:\e[31m\
 undefined\e[0m:),(#\e[1;34mfid1\e[0m:\e[35mAQID\e[0m#),(#\e[1;2m0x\e[0m \e[35m\
-0102\e[0m#),(=\e[1;34me\e[0m\n\e[1;34mpochDay\e[0m:\e[31m7\e[0m=),[\e[1;2m\
+0102\e[0m#),(=\e[2;33m\\\e[0m\n\e[1;34mepochDay\e[0m:\e[31m7\e[0m=),[\e[1;2m\
 void\e[0m*\e[31m3\e[0m]]}\n"
 --
 
@@ -23,8 +23,8 @@ $ fvi --write-format=compact --tty-color=on:xterm256 < source-2.favl | quote
 "{\e[1;38;5;4mkey\e[0m:[\e[38;5;1m1\e[0m,\e[38;5;1m2.5\e[0m,\e[38;5;2m\
 \"s\"\e[0m,\e[38;5;1mtrue\e[0m,\e[38;5;1mnull\e[0m,\e[38;5;2m@sym\e[0m\
 ,(:\e[1;38;5;4mTag@1\e[0m:\e[38;5;1mundefined\e[0m:),(#\e[1;38;5;4mfid1\e[0m\
-:\e[38;5;5mAQID\e[0m#),(#\e[1;2m0x\e[0m \e[38;5;5m0102\e[0m#),(=\e[1;38;5;4m\
-e\e[0m\n\e[1;38;5;4mpochDay\e[0m:\e[38;5;1m7\e[0m=),[\e[1;2mvoid\e[0m\
+:\e[38;5;5mAQID\e[0m#),(#\e[1;2m0x\e[0m \e[38;5;5m0102\e[0m#),(=\e[2;38;5;3m\
+\\\e[0m\n\e[1;38;5;4mepochDay\e[0m:\e[38;5;1m7\e[0m=),[\e[1;2mvoid\e[0m\
 *\e[38;5;1m3\e[0m]]}\n"
 --
 
@@ -37,8 +37,8 @@ $ fvi --write-format=compact --tty-color=on:rgb < source-3.favl | quote
 ,\e[38;2;0;205;0m\"s\"\e[0m,\e[38;2;205;0;0mtrue\e[0m,\e[38;2;205;0;0mnull\e[0m\
 ,\e[38;2;0;205;0m@sym\e[0m,(:\e[1;38;2;0;0;238mTag@1\e[0m:\e[38;2;205;0;0m\
 undefined\e[0m:),(#\e[1;38;2;0;0;238mfid1\e[0m:\e[38;2;205;0;205mAQID\e[0m\
-#),(#\e[1;2m0x\e[0m \e[38;2;205;0;205m0102\e[0m#),(=\e[1;38;2;0;0;238me\e[0m\
-\n\e[1;38;2;0;0;238mpochDay\e[0m:\e[38;2;205;0;0m7\e[0m=),[\e[1;2mvoid\e[0m\
+#),(#\e[1;2m0x\e[0m \e[38;2;205;0;205m0102\e[0m#),(=\e[2;38;2;205;205;0m\\\e[0m\
+\n\e[1;38;2;0;0;238mepochDay\e[0m:\e[38;2;205;0;0m7\e[0m=),[\e[1;2mvoid\e[0m\
 *\e[38;2;205;0;0m3\e[0m]]}\n"
 --
 
@@ -96,7 +96,7 @@ $ fvi --write-format=compact --tty-color=on:ansi16 \
 "{key:[\e[31m1\e[0m,\e[31m2.5\e[0m,\e[31m\"s\"\e[0m,\e[31mtrue\e[0m,\e[31m\
 null\e[0m,\e[32m@sym\e[0m,(:\e[1;34mTag@1\e[0m:\e[31mundefined\e[0m\
 :),(#\e[1;34mfid1\e[0m:\e[35mAQID\e[0m#),(#\e[1;2m0x\e[0m \e[35m0102\e[0m\
-#),(=\e[1;34me\e[0m\n\e[1;34mpochDay\e[0m:\e[31m7\e[0m=),[\e[1;2mvoid\e[0m\
+#),(=\e[2;33m\\\e[0m\n\e[1;34mepochDay\e[0m:\e[31m7\e[0m=),[\e[1;2mvoid\e[0m\
 *\e[31m3\e[0m]]}\n"
 --
 
@@ -169,8 +169,9 @@ $ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=dark < \
   source-14.favl | quote
 "[\e[91m1\e[0m,\e[91m2.5\e[0m,\e[32m\"s\"\e[0m,\e[91mtrue\e[0m,\e[91mnull\e[0m\
 ,\e[91mundefined\e[0m,\e[32m@sym\e[0m,(:\e[1;94mTag@1\e[0m:{}:),(#\e[1;94m\
-fid1\e[0m:\e[35mAQID\e[0m#),(#\e[1;2m0x\e[0m \e[35m0102\e[0m#),[\e[1;2m\
-void\e[0m\n*\e[91m2\e[0m],{\e[1;94ma\e[0m:\e[91m1\e[0m},\e[91mnan\e[0m]\n"
+fid1\e[0m:\e[35mAQID\e[0m#),(#\e[1;2m0x\e[0m \e[35m0102\e[0m#),[\e[1;2mvoi\e[0m\
+\e[2;33m\\\e[0m\n\e[1;2md\e[0m*\e[91m2\e[0m],{\e[1;94ma\e[0m:\e[91m1\e[0m\
+},\e[91mnan\e[0m]\n"
 --
 
 source-15.favl:
@@ -182,8 +183,9 @@ $ fvi --write-format=compact --tty-color=on:xterm256 --tty-color-mode=dark < \
 "[\e[38;5;9m1\e[0m,\e[38;5;9m2.5\e[0m,\e[38;5;2m\"s\"\e[0m,\e[38;5;9mtrue\e[0m\
 ,\e[38;5;9mnull\e[0m,\e[38;5;9mundefined\e[0m,\e[38;5;2m@sym\e[0m\
 ,(:\e[1;38;5;12mTag@1\e[0m:{}:),(#\e[1;38;5;12mfid1\e[0m:\e[38;5;5mAQID\e[0m\
-#),(#\e[1;2m0x\e[0m \e[38;5;5m0102\e[0m#),[\e[1;2mvoid\e[0m\n*\e[38;5;9m2\e[0m\
-],{\e[1;38;5;12ma\e[0m:\e[38;5;9m1\e[0m},\e[38;5;9mnan\e[0m]\n"
+#),(#\e[1;2m0x\e[0m \e[38;5;5m0102\e[0m#),[\e[1;2mvoi\e[0m\e[2;38;5;3m\\\e[0m\
+\n\e[1;2md\e[0m*\e[38;5;9m2\e[0m],{\e[1;38;5;12ma\e[0m:\e[38;5;9m1\e[0m\
+},\e[38;5;9mnan\e[0m]\n"
 --
 
 source-16.favl:
@@ -196,9 +198,9 @@ $ fvi --write-format=compact --tty-color=on:rgb --tty-color-mode=dark < \
 ,\e[38;2;255;0;0mtrue\e[0m,\e[38;2;255;0;0mnull\e[0m,\e[38;2;255;0;0m\
 undefined\e[0m,\e[38;2;0;205;0m@sym\e[0m,(:\e[1;38;2;92;92;255mTag@1\e[0m\
 :{}:),(#\e[1;38;2;92;92;255mfid1\e[0m:\e[38;2;205;0;205mAQID\e[0m#),(#\e[1;2m\
-0x\e[0m \e[38;2;205;0;205m0102\e[0m#),[\e[1;2mvoid\e[0m\n*\e[38;2;255;0;0m\
-2\e[0m],{\e[1;38;2;92;92;255ma\e[0m:\e[38;2;255;0;0m1\e[0m},\e[38;2;255;0;0m\
-nan\e[0m]\n"
+0x\e[0m \e[38;2;205;0;205m0102\e[0m#),[\e[1;2mvoi\e[0m\e[2;38;2;205;205;0m\
+\\\e[0m\n\e[1;2md\e[0m*\e[38;2;255;0;0m2\e[0m],{\e[1;38;2;92;92;255ma\e[0m\
+:\e[38;2;255;0;0m1\e[0m},\e[38;2;255;0;0mnan\e[0m]\n"
 --
 
 source-17.favl:
@@ -432,10 +434,11 @@ source-33.favl:
 $ fvi --write-format=compact --tty-color=on:ansi16 --tty-width=20 \
   '--tty-color-palette={border: {background: "white"}}' < source-33.favl | quote
 "\e[47m                    \e[0m\n\e[47m \e[0m{\e[1;34malpha\e[0m:[\e[31m1\e[0m\
-,\e[31m2\e[0m,\e[31m3\e[0m],\e[1;34mbet\e[0m\e[47m \e[0m\n\e[47m \e[0m\e[1;34m\
-a\e[0m:\e[32m\"a long string v\e[0m\e[47m \e[0m\n\e[47m \e[0m\e[32malue\"\e[0m\
-,\e[1;34mgamma\e[0m:\e[31mtrue\e[0m} \e[47m \e[0m\n\e[47m\
-                    \e[0m\n"
+,\e[31m2\e[0m,\e[31m3\e[0m],\e[1;34mbe\e[0m\e[2;33m\\\e[0m\e[47m \e[0m\n\e[47m\
+ \e[0m\e[1;34mta\e[0m:\e[32m\"a long string\e[0m\e[2;33m\\\e[0m\e[47m \e[0m\
+\n\e[47m \e[0m\e[32m value\"\e[0m,\e[1;34mgamma\e[0m:\e[31mtru\e[0m\e[2;33m\
+\\\e[0m\e[47m \e[0m\n\e[47m \e[0m\e[31me\e[0m}                \e[47m \e[0m\
+\n\e[47m                    \e[0m\n"
 --
 
 source-34.favl:
@@ -446,9 +449,10 @@ $ fvi --write-format=compact --tty-color=on:rgb --tty-width=20 \
   '--tty-color-palette={rightMargin: {background: "white"}}' < source-34.favl | \
   quote
 "{\e[1;38;2;0;0;238malpha\e[0m:[\e[38;2;205;0;0m1\e[0m,\e[38;2;205;0;0m2\e[0m\
-,\e[38;2;205;0;0m3\e[0m],\e[1;38;2;0;0;238mbeta\e[0m:\n\e[38;2;0;205;0m\
-\"a long string value\e[0m\n\e[38;2;0;205;0m\"\e[0m,\e[1;38;2;0;0;238m\
-gamma\e[0m:\e[38;2;205;0;0mtrue\e[0m}\e[48;2;229;229;229m       \e[0m\n"
+,\e[38;2;205;0;0m3\e[0m],\e[1;38;2;0;0;238mbeta\e[0m\e[2;38;2;205;205;0m\\\e[0m\
+\n:\e[38;2;0;205;0m\"a long string val\e[0m\e[2;38;2;205;205;0m\\\e[0m\
+\n\e[38;2;0;205;0mue\"\e[0m,\e[1;38;2;0;0;238mgamma\e[0m:\e[38;2;205;0;0m\
+true\e[0m}\e[48;2;229;229;229m     \e[0m\n"
 --
 
 source-35.favl:
@@ -497,10 +501,60 @@ $ fvi --tty-color=on:ansi16 --tty-width=12 \
   '--tty-color-palette={ border: { background: "white" }, rightMargin: { background: "cyan" } }' \
   < source-38.favl | quote
 "\e[47m            \e[0m\n\e[47m \e[0m[\e[46m         \e[0m\e[47m \e[0m\n\e[47m\
- \e[0m  \e[32m\"漢字Ａ\"\e[0m\e[47m \e[0m\n\e[47m \e[0m,\e[46m         \e[0m\e[47m\
- \e[0m\n\e[47m \e[0m  \e[32m\"👨‍👩‍👧x\"\e[0m,\e[46m  \e[0m\e[47m \e[0m\
-\n\e[47m \e[0m  \e[32m\"ée\"\e[0m,\e[46m   \e[0m\e[47m \e[0m\n\e[47m \e[0m\
-  \e[32m\"ab漢字\"\e[0m\e[47m \e[0m\n\e[47m \e[0m]\e[46m         \e[0m\e[47m\
- \e[0m\n\e[47m            \e[0m\n"
+ \e[0m  \e[32m\"漢字Ａ\e[0m\e[2;33m\\\e[0m\e[47m \e[0m\n\e[47m \e[0m\e[32m\"\e[0m\
+,\e[46m        \e[0m\e[47m \e[0m\n\e[47m \e[0m  \e[32m\"👨‍👩‍👧x\"\e[0m,\e[46m\
+  \e[0m\e[47m \e[0m\n\e[47m \e[0m  \e[32m\"ée\"\e[0m,\e[46m   \e[0m\e[47m\
+ \e[0m\n\e[47m \e[0m  \e[32m\"ab漢字\"\e[0m\e[47m \e[0m\n\e[47m \e[0m]\e[46m\
+         \e[0m\e[47m \e[0m\n\e[47m            \e[0m\n"
 --
 
+
+#
+# A continued piece ends with a `continuation` marker, and a continuation
+# piece hangs at the cut line's indentation, unless fewer than 20 columns
+# would remain after it, in which case it starts flush left.
+#
+
+source-39.favl:
+{ a: { b: "a fairly long string value to be cut more than once at this width" } }
+--
+
+$ fvi --write-format=simple-indented --tty-color=on:ansi16 --tty-width=40 \
+  '--tty-color-palette={border: {background: "white"}}' < source-39.favl | quote
+"\e[47m                                        \e[0m\n\e[47m \e[0m\
+{                                     \e[47m \e[0m\n\e[47m \e[0m  \e[1;34m\
+a\e[0m: {                                \e[47m \e[0m\n\e[47m \e[0m    \e[1;34m\
+b\e[0m: \e[32m\"a fairly long string value to\e[0m\e[2;33m\\\e[0m\e[47m \e[0m\
+\n\e[47m \e[0m    \e[32m be cut more than once at this wi\e[0m\e[2;33m\\\e[0m\
+\e[47m \e[0m\n\e[47m \e[0m    \e[32mdth\"\e[0m\
+                              \e[47m \e[0m\n\e[47m \e[0m\
+  }                                   \e[47m \e[0m\n\e[47m \e[0m\
+}                                     \e[47m \e[0m\n\e[47m\
+                                        \e[0m\n"
+--
+
+$ fvi --write-format=simple-indented --tty-color=on:ansi16 --tty-width=40 \
+  '--tty-color-palette={continuation: {bold: true, color: "red"}, indent: {background: "cyan"}}' \
+  < source-39.favl | quote
+"{\n\e[46m  \e[0m\e[1;34ma\e[0m: {\n\e[46m    \e[0m\e[1;34mb\e[0m: \e[32m\
+\"a fairly long string value to b\e[0m\e[1;2;31m\\\e[0m\n\e[46m    \e[0m\e[32m\
+e cut more than once at this width\"\e[0m\n\e[46m  \e[0m}\n}\n"
+--
+
+source-40.favl:
+{ a: { b: "a fairly long string value to be cut more than once" } }
+--
+
+$ fvi --write-format=simple-indented --tty-color=on:ansi16 --tty-width=23 \
+  < source-40.favl | quote
+"{\n  \e[1;34ma\e[0m: {\n    \e[1;34mb\e[0m: \e[32m\"a fairly long \e[0m\
+\e[2;33m\\\e[0m\n\e[32mstring value to be cut\e[0m\e[2;33m\\\e[0m\n\e[32m\
+ more than once\"\e[0m\n  }\n}\n"
+--
+
+$ fvi --write-format=simple-indented --tty-color=on:ansi16 --tty-width=24 \
+  < source-40.favl | quote
+"{\n  \e[1;34ma\e[0m: {\n    \e[1;34mb\e[0m: \e[32m\"a fairly long s\e[0m\
+\e[2;33m\\\e[0m\n    \e[32mtring value to be c\e[0m\e[2;33m\\\e[0m\n    \e[32m\
+ut more than once\"\e[0m\n  }\n}\n"
+--

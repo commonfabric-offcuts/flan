@@ -3,7 +3,7 @@
   nulls: [null, undefined],
   integers: [0, 1, -42, 12345678901234567890],
   floats: [2.5, -0.5, 1e300, 1.5e-7, infinity, nan],
-  strings: ["short", "a longer string, long enough to wrap when the width is narrow", "wide: 漢字 and ｶﾞ, emoji: 👍🏽 👨‍👩‍👧, mark: é"],
+  strings: ["short", "a longer string, long enough to wrap when the width is narrow", "a much longer string: long enough to be wrapped even at the manual's rendering width, with the continuation marker and hanging indent on show", "wide: 漢字 and ｶﾞ, emoji: 👍🏽 👨‍👩‍👧, mark: é"],
   symbols: [@sym, @"two words"],
   primitives: [(= epochDay: 7 =), (= durationNsec: 1500 =)],
   instances: [(: Tag@1: { x: 1 } :), (: "Odd Tag": [1, 2] :)],

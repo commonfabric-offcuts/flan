@@ -112,13 +112,21 @@ export class SpanKind {
   /** @type {SpanKind} FVJ1's `fvj1:` prefix. */
   static PREFIX = new SpanKind('prefix');
 
+  /**
+   * @type {SpanKind} The `\\` which ends a piece of a wrapped line that is
+   * continued on the next. No stringifier emits this; a renderer which
+   * wraps writes it.
+   */
+  static CONTINUATION = new SpanKind('continuation');
+
   /** @type {ReadonlyArray<SpanKind>} All the kinds. */
   static ALL = Object.freeze([
     SpanKind.PUNCTUATION, SpanKind.DELIMITER, SpanKind.KEY, SpanKind.STRING,
     SpanKind.INTEGER, SpanKind.FLOAT, SpanKind.BOOLEAN, SpanKind.NULL,
     SpanKind.KEYWORD,
     SpanKind.TYPE, SpanKind.BYTES, SpanKind.SYMBOL, SpanKind.WHITESPACE,
-    SpanKind.INDENT, SpanKind.RIGHT_MARGIN, SpanKind.BORDER, SpanKind.PREFIX
+    SpanKind.INDENT, SpanKind.RIGHT_MARGIN, SpanKind.BORDER, SpanKind.PREFIX,
+    SpanKind.CONTINUATION
   ]);
 
   /**

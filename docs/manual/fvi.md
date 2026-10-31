@@ -448,6 +448,9 @@ $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | 
 |               | No value has these: they are drawn when the palette names    |
 |               | this kind, and only then.                                    |
 | `prefix`      | FVJ1's `fvj1:`, and FAVL's `favl1:` when a format writes it. |
+| `continuation`| The `\\` which ends a piece of a wrapped line that goes on   |
+|               | on the next. No value has these: they are written when       |
+|               | output is wrapped, and only then.                            |
 
 The manual's own `style-demo.favl`, beside this page, holds a value
 with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
@@ -506,12 +509,20 @@ and each piece is a line of its own, padded and bordered like any other.
 Cuts fall at column boundaries, inside a token if need be; a span cut in two
 is written as two spans in the same style, so no escape sequence is ever
 split and every line still ends reset, and a whitespace span cut at the
-boundary is simply shortened. A continuation piece starts at the first
-column of the content, with no marker and no indentation. Columns are
-display width, as for the right margin, and a cut never splits a grapheme
-cluster: a two-column cluster which would straddle the cut moves whole to the
-next piece, so a piece may end one column short, which padding then fills.
-Plain (uncolored) output is never wrapped.
+boundary is simply shortened. Every piece that is continued on the next ends
+with a `\\`, written as a `continuation` span (so the palette styles it); it
+takes one column, so such a piece holds at most one column less of text than
+the content width, while the last piece may fill the width. Each
+continuation piece begins with the cut line's own indentation, as many
+columns of spaces as the line's leading `indent` span (none for a compact
+line), written as an `indent` span; but if fewer than 20 columns of the
+content width would remain after that indentation, the piece starts at the
+first column instead. The right margin and the border then apply to each
+piece as to any line. Columns are display width, as for the right margin,
+and a cut never splits a grapheme cluster: a two-column cluster which would
+straddle the cut moves whole to the next piece, so a piece may end one
+column short, which padding then fills. Plain (uncolored) output is never
+wrapped.
 
 **The color mode and the default palettes.** There are two default
 palettes, one for each color mode: `light`, for a light terminal background,
@@ -532,18 +543,19 @@ reads the same form. The `light` palette:
 
 ```
 {
-  default: {},
-  key:     { bold: true, color: "blue" },
-  string:  { color: "green" },
-  integer: { color: "red" },
-  float:   { color: "red" },
-  boolean: { color: "red" },
-  null:    { color: "red" },
-  keyword: { bold: true, dim: true },
-  type:    { bold: true, color: "blue" },
-  bytes:   { color: "magenta" },
-  symbol:  { color: "green" },
-  prefix:  { bold: true, dim: true }
+  default:      {},
+  key:          { bold: true, color: "blue" },
+  string:       { color: "green" },
+  integer:      { color: "red" },
+  float:        { color: "red" },
+  boolean:      { color: "red" },
+  null:         { color: "red" },
+  keyword:      { bold: true, dim: true },
+  type:         { bold: true, color: "blue" },
+  bytes:        { color: "magenta" },
+  symbol:       { color: "green" },
+  prefix:       { bold: true, dim: true },
+  continuation: { dim: true, color: "yellow" }
 }
 ```
 
@@ -551,18 +563,19 @@ The `dark` palette:
 
 ```
 {
-  default: {},
-  key:     { bold: true, color: "brightBlue" },
-  string:  { color: "green" },
-  integer: { color: "brightRed" },
-  float:   { color: "brightRed" },
-  boolean: { color: "brightRed" },
-  null:    { color: "brightRed" },
-  keyword: { bold: true, dim: true },
-  type:    { bold: true, color: "brightBlue" },
-  bytes:   { color: "magenta" },
-  symbol:  { color: "green" },
-  prefix:  { bold: true, dim: true }
+  default:      {},
+  key:          { bold: true, color: "brightBlue" },
+  string:       { color: "green" },
+  integer:      { color: "brightRed" },
+  float:        { color: "brightRed" },
+  boolean:      { color: "brightRed" },
+  null:         { color: "brightRed" },
+  keyword:      { bold: true, dim: true },
+  type:         { bold: true, color: "brightBlue" },
+  bytes:        { color: "magenta" },
+  symbol:       { color: "green" },
+  prefix:       { bold: true, dim: true },
+  continuation: { dim: true, color: "yellow" }
 }
 ```
 

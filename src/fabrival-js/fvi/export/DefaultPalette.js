@@ -14,34 +14,36 @@ export class DefaultPalette {
 
   /** @type {string} The `light` palette record, as text. */
   static LIGHT_TEXT = `{
-  default: {},
-  key:     { bold: true, color: "blue" },
-  string:  { color: "green" },
-  integer: { color: "red" },
-  float:   { color: "red" },
-  boolean: { color: "red" },
-  null:    { color: "red" },
-  keyword: { bold: true, dim: true },
-  type:    { bold: true, color: "blue" },
-  bytes:   { color: "magenta" },
-  symbol:  { color: "green" },
-  prefix:  { bold: true, dim: true }
+  default:      {},
+  key:          { bold: true, color: "blue" },
+  string:       { color: "green" },
+  integer:      { color: "red" },
+  float:        { color: "red" },
+  boolean:      { color: "red" },
+  null:         { color: "red" },
+  keyword:      { bold: true, dim: true },
+  type:         { bold: true, color: "blue" },
+  bytes:        { color: "magenta" },
+  symbol:       { color: "green" },
+  prefix:       { bold: true, dim: true },
+  continuation: { dim: true, color: "yellow" }
 }`;
 
   /** @type {string} The `dark` palette record, as text. */
   static DARK_TEXT = `{
-  default: {},
-  key:     { bold: true, color: "brightBlue" },
-  string:  { color: "green" },
-  integer: { color: "brightRed" },
-  float:   { color: "brightRed" },
-  boolean: { color: "brightRed" },
-  null:    { color: "brightRed" },
-  keyword: { bold: true, dim: true },
-  type:    { bold: true, color: "brightBlue" },
-  bytes:   { color: "magenta" },
-  symbol:  { color: "green" },
-  prefix:  { bold: true, dim: true }
+  default:      {},
+  key:          { bold: true, color: "brightBlue" },
+  string:       { color: "green" },
+  integer:      { color: "brightRed" },
+  float:        { color: "brightRed" },
+  boolean:      { color: "brightRed" },
+  null:         { color: "brightRed" },
+  keyword:      { bold: true, dim: true },
+  type:         { bold: true, color: "brightBlue" },
+  bytes:        { color: "magenta" },
+  symbol:       { color: "green" },
+  prefix:       { bold: true, dim: true },
+  continuation: { dim: true, color: "yellow" }
 }`;
 
   /** @type {Palette} The `light` palette. */

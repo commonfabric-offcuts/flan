@@ -21,9 +21,15 @@ import { Style } from '#x/Style';
  * line is wrapped at the content width (the output width, less two inside a
  * border): a line of more columns is cut into pieces at column boundaries,
  * each a line of its own, a span cut in two becoming two spans of the same
- * style. Columns are display width, measured by `@this/text-width`: a cut
- * never splits a grapheme cluster, and a two-column cluster which would
- * straddle a cut moves whole to the next piece.
+ * style. Each piece which is continued ends with a `\\` marker, a span of
+ * {@link SpanKind.CONTINUATION}, and each continuation piece begins with the
+ * cut line's own indentation (its leading {@link SpanKind.INDENT} span), as
+ * a span of that kind, unless fewer than
+ * {@link AnsiRenderer.HANGING_INDENT_MIN_ROOM} columns would remain after
+ * it, in which case the piece starts flush left. Columns are display width,
+ * measured by `@this/text-width`: a cut never splits a grapheme cluster, and
+ * a two-column cluster which would straddle a cut moves whole to the next
+ * piece.
  */
 export class AnsiRenderer {
   /** @type {string} The depth, one of {@link AnsiRenderer.DEPTHS}. */
@@ -109,14 +115,18 @@ export class AnsiRenderer {
       }
 
       unbroken[unbroken.length - 1]
-        .add(this.#palette.styleFor(span.kind), span.text);
+        .add(span.kind, this.#palette.styleFor(span.kind), span.text);
     }
 
     if (!any) {
       return '';
     }
 
-    const lines = unbroken.flatMap((line) => line.wrapped(inner));
+    const wrapStyles = {
+      continuation: this.#palette.styleFor(SpanKind.CONTINUATION),
+      indent:       this.#palette.styleFor(SpanKind.INDENT)
+    };
+    const lines = unbroken.flatMap((line) => line.wrapped(inner, wrapStyles));
     const parts = [];
 
     if (border !== null) {
@@ -265,6 +275,15 @@ export class AnsiRenderer {
   /** @type {number} The output width when none is given. */
   static DEFAULT_WIDTH = 80;
 
+  /**
+   * @type {number} The fewest columns a continuation piece may be left with
+   * after a hanging indent; with fewer, the piece starts flush left instead.
+   */
+  static HANGING_INDENT_MIN_ROOM = 20;
+
+  /** @type {string} The continuation marker, which ends a continued piece. */
+  static CONTINUATION_MARKER = '\\';
+
   /** @type {string} The control sequence introducer, `ESC [`. */
   static #CSI = '\x1b[';
 
@@ -280,10 +299,13 @@ export class AnsiRenderer {
 }
 
 /**
- * One part of a line: a style and the text written in it, as the cells the
- * text takes, each a grapheme cluster with its display width.
+ * One part of a line: a span kind, a style, and the text written in it, as
+ * the cells the text takes, each a grapheme cluster with its display width.
  */
 class LinePart {
+  /** @type {SpanKind} The kind. */
+  kind;
+
   /** @type {Style} The style, possibly empty. */
   style;
 
@@ -299,12 +321,14 @@ class LinePart {
   /**
    * Constructs an instance.
    *
+   * @param {SpanKind} kind The kind.
    * @param {Style} style The style.
    * @param {string} text The text.
    * @param {Array<import('@this/text-width').TextCell>} [cells] The text's
    *   cells, when already known.
    */
-  constructor(style, text, cells = TextWidth.cells(text)) {
+  constructor(kind, style, text, cells = TextWidth.cells(text)) {
+    this.kind    = kind;
     this.style   = style;
     this.text    = text;
     this.cells   = cells;
@@ -336,8 +360,25 @@ class LinePart {
     const tail   = this.cells.slice(at);
 
     return [
-      new LinePart(this.style, textOf(head), head),
-      new LinePart(this.style, textOf(tail), tail)
+      new LinePart(this.kind, this.style, textOf(head), head),
+      new LinePart(this.kind, this.style, textOf(tail), tail)
+    ];
+  }
+
+  /**
+   * Splits this part after its first cell, for when nothing else can be
+   * done: the first cell, and the rest.
+   *
+   * @returns {[LinePart, LinePart]} The two parts.
+   */
+  splitFirstCell() {
+    const textOf = (cells) => cells.map((cell) => cell.text).join('');
+    const head   = this.cells.slice(0, 1);
+    const tail   = this.cells.slice(1);
+
+    return [
+      new LinePart(this.kind, this.style, textOf(head), head),
+      new LinePart(this.kind, this.style, textOf(tail), tail)
     ];
   }
 
@@ -359,57 +400,126 @@ class RenderedLine {
   /**
    * Adds a part.
    *
+   * @param {SpanKind} kind The kind.
    * @param {Style} style The style.
    * @param {string} text The text.
    */
-  add(style, text) {
-    this.#addPart(new LinePart(style, text));
+  add(kind, style, text) {
+    this.#addPart(new LinePart(kind, style, text));
   }
 
   /**
    * Wraps this line at a width: cuts it into lines of at most that many
    * columns, at cell boundaries, a part which straddles a cut becoming a
-   * part of each line. A cell is never split: a two-column cell which would
-   * straddle a cut moves whole to the next line, leaving the line before it
-   * a column short. A line within the width is returned as is; no empty
-   * line is ever made, so a line of exactly the width stays one line.
+   * part of each line. Each line but the last ends with the continuation
+   * marker, which takes one column of it; each line but the first begins
+   * with the hanging indent, a run of spaces as wide as this line's own
+   * leading indentation, unless fewer than
+   * {@link AnsiRenderer.HANGING_INDENT_MIN_ROOM} columns would then remain,
+   * in which case there is none. A cell is never split: a two-column cell
+   * which would straddle a cut moves whole to the next line, leaving the
+   * line before it a column short (a cell too wide to fit even a line of
+   * its own is placed anyway). A line within the width is returned as is.
    *
    * @param {number} width The width, a positive integer.
+   * @param {{ continuation: Style, indent: Style }} styles The styles for
+   *   the marker and the hanging indent.
    * @returns {Array<RenderedLine>} The lines.
    */
-  wrapped(width) {
+  wrapped(width, styles) {
     if (this.columns <= width) {
       return [this];
     }
 
-    const lines = [new RenderedLine()];
+    const first   = this.parts[0];
+    const hangFor = (first.kind === SpanKind.INDENT) ? first.columns : 0;
+    const hang    = ((width - hangFor) < AnsiRenderer.HANGING_INDENT_MIN_ROOM)
+      ? 0
+      : hangFor;
+    const lines   = [];
+    let   rest    = this.parts;
 
-    for (let part of this.parts) {
-      for (;;) {
-        const line = lines[lines.length - 1];
-        const room = width - line.columns;
+    for (;;) {
+      const line = new RenderedLine();
 
-        if (part.columns <= room) {
-          line.#addPart(part);
-          break;
-        }
-
-        const [head, tail] = part.splitToFit(room);
-
-        if (head.text === '') {
-          // Nothing fits on this line (it is full, or the next cell is
-          // wider than what is left); move on to a fresh line.
-          lines.push(new RenderedLine());
-          continue;
-        }
-
-        line.#addPart(head);
-        lines.push(new RenderedLine());
-        part = tail;
+      if ((lines.length !== 0) && (hang > 0)) {
+        line.#addPart(
+          new LinePart(SpanKind.INDENT, styles.indent, ' '.repeat(hang)));
       }
+
+      const room  = width - line.columns;
+      const whole = RenderedLine.#take(rest, room);
+
+      if (whole.rest.length === 0) {
+        // Everything left fits: this is the last line, with no marker.
+        line.#addParts(whole.taken);
+        lines.push(line);
+        break;
+      }
+
+      // More follows, so the line ends with the marker, which takes a
+      // column of the room (when there is one to give).
+      const marked = (room >= 2) ? RenderedLine.#take(rest, room - 1) : whole;
+
+      line.#addParts(marked.taken);
+      line.#addPart(new LinePart(
+        SpanKind.CONTINUATION, styles.continuation,
+        AnsiRenderer.CONTINUATION_MARKER));
+      lines.push(line);
+      rest = marked.rest;
     }
 
     return lines;
+  }
+
+  /**
+   * Takes as many leading parts (and cells of the first part which does
+   * not fit whole) as fit in a number of columns. At least one cell is
+   * always taken, so that a cell wider than the room still makes progress.
+   *
+   * @param {Array<LinePart>} parts The parts.
+   * @param {number} room The columns available.
+   * @returns {{ taken: Array<LinePart>, rest: Array<LinePart> }} What was
+   *   taken, and what remains.
+   */
+  static #take(parts, room) {
+    const taken = [];
+    let   left  = room;
+
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+
+      if (part.columns <= left) {
+        taken.push(part);
+        left -= part.columns;
+        continue;
+      }
+
+      let [head, tail] = part.splitToFit(left);
+
+      if ((head.text === '') && (taken.length === 0)) {
+        [head, tail] = part.splitFirstCell();
+      }
+
+      if (head.text !== '') {
+        taken.push(head);
+      }
+
+      return { taken, rest: [tail, ...parts.slice(i + 1)] };
+    }
+
+    return { taken, rest: [] };
+  }
+
+  /**
+   * Adds parts.
+   *
+   * @param {Array<LinePart>} parts The parts.
+   */
+  #addParts(parts) {
+    for (const part of parts) {
+      this.#addPart(part);
+    }
   }
 
   /**
