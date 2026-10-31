@@ -1,0 +1,31 @@
+@this/codec-json
+================
+
+JSON (RFC 8259) and JSONC (JSON with `//` and `/* */` comments), read into
+values and written from them, as the manual's `language/json.md` specifies:
+`JsonParser` and `JsoncParser` read, and `JsonStringifier` writes (the same
+text for both, in an indented form). The reading grammar is shared: the
+abstract `BaseJsonParser` holds the whole of it over a `JsonReader`, and each
+concrete parser says only which tokenizer it reads with; likewise the private
+`BaseJsonTokenizer` holds JSON's token grammar, `JsonTokenizer` adds nothing
+(it is JSON), and `JsoncTokenizer` adds the comments. `JsonNode` and
+`JsonEntry` are the read text's structure, which `@this/codec-fvj1` decodes
+on its own terms (FVJ1 is JSON with reserved forms), and `JsonText` is the
+string escaping and float spelling both writers share.
+
+Nothing is converted: a JSON number is a float and nothing else, and a value
+with no JSON form (an `integer` included, since JSON has only floats) is a
+runtime error on writing. Death before confusion!
+
+## References
+
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON.
+* [ECMA-404, 2nd edition](https://ecma-international.org/publications-and-standards/standards/ecma-404/):
+  the JSON syntax.
+* Microsoft's [`jsonc-parser`](https://github.com/microsoft/node-jsonc-parser):
+  the common meaning of JSONC (JSON with `//` and `/* */` comments), which
+  `JsoncTokenizer` follows; cited for the meaning only, no code of theirs is
+  used.
+* ECMA-262 `Number::toString(x, 10)`: the float spellings `JsonText` produces.
+* Dan Bornstein: "Death before confusion!", the rule for what is refused rather
+  than converted.

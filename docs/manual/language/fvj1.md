@@ -184,7 +184,9 @@ is a [runtime error](./errors.md#fvj1-encoding-errors).
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
   the authority this page maps onto this language's types.
-* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON.
-* ECMA-262 `Number::toString(x, 10)`: the number spellings.
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the layer under
+  this format; the [JSON page](./json.md) specifies that layer on its own.
+* ECMA-262 `Number::toString(x, 10)`: the number spellings, the same as the
+  JSON page's.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
 * IEEE 754 binary64: the values of JSON numbers and `SpecialNumber@1`.

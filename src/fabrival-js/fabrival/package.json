@@ -13,6 +13,7 @@
 
   "dependencies": {
     "@this/codec-fvj1": "*",
+    "@this/codec-json": "*",
     "@this/data-model": "*",
     "@this/error": "*",
     "@this/expression": "*",

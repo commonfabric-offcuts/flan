@@ -1,7 +1,8 @@
 import {
   AnsiRenderer, BaseFabricValue, Expression, FabricString,
   FabrivalArgumentError, FabrivalError, FabrivalSyntaxError, Fvj1Parser,
-  Fvj1Stringifier, Palette, Span, Stringifier, Utf8Decoder, ValueParser
+  Fvj1Stringifier, JsonParser, JsonStringifier, JsoncParser, Palette, Span,
+  Stringifier, Utf8Decoder, ValueParser
 } from '@this/fabrival';
 
 import { ColorChoice } from '#p/ColorChoice';
@@ -73,14 +74,14 @@ Input:
   --read-from=<path>        Read this file instead of stdin (\`-\`). Repeatable
                             in \`value-stream\` mode.
   --value=<value>           Take this value instead of reading. Repeatable.
-  --read-format=<format>    \`fval\` (default) or \`fvj1\`.
+  --read-format=<format>    \`fval\` (default), \`fvj1\`, \`json\`, or \`jsonc\`.
 
 Evaluation:
   --default-hash=<name>     What \`.hash\` uses: \`fid1\` (default).
 
 Output:
   --write-format=<format>   \`simple-indented\` (default), \`compact\`, either
-                            with \`:prefixed\`, or \`fvj1\`.
+                            with \`:prefixed\`, \`fvj1\`, \`json\`, or \`jsonc\`.
 
 Terminal output:
   --tty-color=<mode>        \`off\`, \`on\`, or \`auto\` (default), with an optional
@@ -98,13 +99,15 @@ evaluated; 2 for a usage error.`;
    * @type {ReadonlyArray<string>} The read formats; the first is the
    * default.
    */
-  static READ_FORMATS = Object.freeze(['fval', 'fvj1']);
+  static READ_FORMATS = Object.freeze(['fval', 'fvj1', 'json', 'jsonc']);
 
   /**
    * @type {ReadonlyArray<string>} The write formats: FVAL's output forms,
-   * and the FVJ1 encoding.
+   * the FVJ1 encoding, and JSON (as `json` or `jsonc`, which write the same
+   * text).
    */
-  static WRITE_FORMATS = Object.freeze([...Stringifier.FORMATS, 'fvj1']);
+  static WRITE_FORMATS =
+    Object.freeze([...Stringifier.FORMATS, 'fvj1', 'json', 'jsonc']);
 
   /** @type {number} How many bytes to read from an input at a time. */
   static READ_CHUNK_SIZE = 65536;
@@ -208,8 +211,7 @@ evaluated; 2 for a usage error.`;
       const text = Fvi.#textOf(source, io);
 
       try {
-        const parser =
-          (options.readFormat === 'fvj1') ? Fvj1Parser : ValueParser;
+        const parser = Fvi.#parserFor(options.readFormat);
         let values;
 
         if (options.read === 'one-literal-string') {
@@ -255,9 +257,7 @@ evaluated; 2 for a usage error.`;
         const result = expression.evaluate(value, {
           defaultHashAlgorithm: options.defaultHash
         });
-        const spans = (options.writeFormat === 'fvj1')
-          ? Fvj1Stringifier.spans(result)
-          : Stringifier.spans(result, options.writeFormat);
+        const spans = Fvi.#spansOf(result, options.writeFormat);
         const output = (renderer === null)
           ? Span.textOf(spans)
           : renderer.render(spans);
@@ -269,6 +269,57 @@ evaluated; 2 for a usage error.`;
         throw new Exit(1);
       }
       throw e;
+    }
+  }
+
+  /**
+   * Gets the parser class for a read format.
+   *
+   * @param {string} format The read format, one of {@link #READ_FORMATS}.
+   * @returns {*} The parser class, which has `parseOne()` and
+   *   `parseStream()`.
+   */
+  static #parserFor(format) {
+    switch (format) {
+      case 'fvj1': {
+        return Fvj1Parser;
+      }
+
+      case 'json': {
+        return JsonParser;
+      }
+
+      case 'jsonc': {
+        return JsoncParser;
+      }
+
+      default: {
+        return ValueParser;
+      }
+    }
+  }
+
+  /**
+   * Converts a result to spans in the given write format.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} format The write format, one of {@link #WRITE_FORMATS}.
+   * @returns {ReadonlyArray<Span>} The spans.
+   */
+  static #spansOf(value, format) {
+    switch (format) {
+      case 'fvj1': {
+        return Fvj1Stringifier.spans(value);
+      }
+
+      case 'json':
+      case 'jsonc': {
+        return JsonStringifier.spans(value);
+      }
+
+      default: {
+        return Stringifier.spans(value, format);
+      }
     }
   }
 

@@ -1,0 +1,146 @@
+JSON and JSONC
+==============
+
+JSON (RFC 8259) is the interchange format everything speaks, and JSONC is JSON
+with comments. `fvi` reads either with `--read-format=json` or
+`--read-format=jsonc`, and writes either with `--write-format=json` or
+`--write-format=jsonc`, which write the same text; the library has the same
+operations. This page specifies the two grammars, how JSON values map onto
+`FabricValue`s in both directions, and what is refused.
+
+The guiding rule is Dan's motto, **"Death before confusion!"**: a value is
+read or written as exactly what it is, or not at all. JSON has no form for
+most of this language's types, and none is invented for them. In particular
+JSON has one kind of number, and it is the [`float`](./datatypes/float.md):
+every JSON number reads as a float, and an [`integer`](./datatypes/integer.md)
+cannot be written as JSON at all, because `1` on the way out would come back
+as `1.`, a different value.
+
+## The grammars
+
+**JSON** is exactly RFC 8259: the values `null`, `true`, and `false`; numbers
+with no leading zero, no `+`, no hex, and no `NaN` or `Infinity`; strings in
+double quotes, with the escapes `\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`,
+`\t`, and `\uXXXX`, and no unescaped control character (below U+0020);
+arrays; and objects whose keys are strings. Whitespace is space, tab,
+newline, and carriage return. There is nothing else: no trailing comma, no
+single quotes, no comments.
+
+**JSONC** is JSON plus comments: `//` through the end of its line, or
+`/* ... */`, allowed wherever JSON whitespace is allowed, and nowhere else (a
+comment marker inside a string is text). That is the whole difference; the
+trailing commas and other extensions some JSONC readers accept are not part
+of it, and a block comment that never ends is a syntax error. There is no
+standard for JSONC; this is the common meaning, as in Microsoft's
+`jsonc-parser` and the files Visual Studio Code reads with it.
+
+A text in either grammar is carried as UTF-8 under the same
+[text encoding](./README.md#text-encoding) rules as the value syntax. A
+series of values is one text after another, with whitespace (and comments,
+in JSONC) between.
+
+## Reading
+
+A JSON value becomes a `FabricValue` by this mapping, and there is no other:
+
+| JSON | `FabricValue` |
+|------|---------------|
+| `null` | `null` |
+| `true`, `false` | `boolean` |
+| A number | `float`, always. `1` reads as the float `1.`, as does `1.0`, as does `1e0`. `-0` is the float negative zero. A number too large in magnitude for an IEEE 754 double (`1e400`) is refused; one too small (`1e-400`) rounds to zero as a double does. |
+| A string | `string`. A `\uXXXX` escape is one UTF-16 code unit, so a surrogate pair written as two escapes is one character, and a lone surrogate is the [unpaired surrogate](./datatypes/string.md) that FVAL writes as `\u{...}`. |
+| An array | `array`, with no holes (JSON has none). |
+| An object | `record`, with the keys as written. An object naming one key twice is refused. |
+
+Nothing is read as an `integer`, `undefined`, `symbol`, `bytes`, `hash`,
+`instance`, a primitive type, or a hole, since JSON has no form for any of
+them. (The [FVJ1](./fvj1.md) encoding is JSON with forms for all of them, and
+is its own read format.)
+
+```
+$ fvi --read-format=json <<<'{"a": [1, 2.5, "xé"], "b": null}'
+{
+  a: [
+    1.,
+    2.5,
+    "xé"
+  ],
+  b: null
+}
+
+$ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
+[1.,2.]
+```
+
+A syntax error is reported like any other, with its line and column; the
+messages are listed with the
+[JSON syntax errors](./errors.md#json-syntax-errors).
+
+## Writing
+
+A value is written as JSON by this mapping, and a value with no row here is
+a [runtime error](./errors.md#json-encoding-errors), never converted:
+
+| `FabricValue` | JSON |
+|---------------|------|
+| `null` | `null` |
+| `boolean` | `true`, `false` |
+| `float`, finite | a JSON number, in the same shortest round-trip digits as [FVAL](./datatypes/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`; negative zero as `-0` |
+| `float`, NaN or an infinity | refused; JSON has no number for them |
+| `string` | a JSON string; see below for the escaping |
+| `array`, with no holes | a JSON array |
+| `array`, with a hole | refused |
+| `record` | a JSON object, keys in the record's order (code point order) |
+| `integer` | refused: JSON has no integers, only floats, and `1` would read back as `1.` |
+| `undefined`, `symbol`, `bytes`, `hash`, `instance`, and the primitive types | refused |
+
+In a JSON string, `"` and `\` are escaped as `\"` and `\\`; the control
+characters U+0000 through U+001F as `\b`, `\f`, `\n`, `\r`, and `\t` where
+JSON has those escapes and as `\u00xx` (lowercase hex) otherwise; a lone
+surrogate as `\uxxxx` (lowercase hex); and every other character, including
+`/`, DEL, and U+2028, as itself. This is the same escaping FVJ1 writes.
+
+The text is an indented form in the vein of the value syntax's
+[simple indented form](./README.md#output-forms): two-space indentation, one
+element or member per line, an opening bracket on the line that introduces
+it, a closing bracket on a line of its own, an empty array or object as `[]`
+or `{}`, and a member as `"key": value`. `--write-format=json` and
+`--write-format=jsonc` write exactly the same text, since a writer has no
+comments to write. (A compact form may come later.)
+
+```
+$ fvi --write-format=json <<<'{ a: 1., b: "é\n", c: [true, null], d: {} }'
+{
+  "a": 1,
+  "b": "é\n",
+  "c": [
+    true,
+    null
+  ],
+  "d": {}
+}
+
+$ fvi --write-format=json <<<'{ a: 1 }'
+fvi: stdin: Cannot write a value of type `integer` as JSON.
+```
+
+Everything JSON can carry round-trips: a value written as JSON and read back
+is equal to the original, and a JSON text read and written back is the same
+JSON value (in this form's layout). A float written as JSON and read back
+is the same float, so `1.` survives, but it arrives as `1`, which FVAL would
+read as an integer: the trailing dot is this language's distinction, and JSON
+has no way to carry it.
+
+## References
+
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the grammar
+  `json` reads exactly and both formats write.
+* [ECMA-404, 2nd edition](https://ecma-international.org/publications-and-standards/standards/ecma-404/):
+  the JSON syntax, as the same grammar.
+* Microsoft's [`jsonc-parser`](https://github.com/microsoft/node-jsonc-parser)
+  and Visual Studio Code's settings files: the common meaning of JSONC that
+  `jsonc` follows, JSON with `//` and `/* */` comments. (Cited for the
+  meaning only; nothing of theirs is used.)
+* ECMA-262 `Number::toString(x, 10)`: the number spellings.
+* IEEE 754 binary64: the values of JSON numbers.
+* Dan Bornstein: "Death before confusion!", the rule for what is refused.

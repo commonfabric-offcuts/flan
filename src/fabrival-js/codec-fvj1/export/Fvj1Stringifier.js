@@ -1,3 +1,4 @@
+import { JsonText } from '@this/codec-json';
 import { BaseFabricValue, Hole } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
@@ -24,15 +25,6 @@ export class Fvj1Stringifier {
   static #TEMPORAL_TAGS = new Map([
     ['durationDay', 'DurationDay@1'], ['durationNsec', 'DurationNsec@1'],
     ['epochDay', 'EpochDay@1'], ['epochNsec', 'EpochNsec@1']
-  ]);
-
-  /**
-   * @type {Map<string, string>} The one-character JSON escapes, by the
-   * character they stand for.
-   */
-  static #SIMPLE_ESCAPES = new Map([
-    ['"', '\\"'], ['\\', '\\\\'], ['\b', '\\b'], ['\f', '\\f'],
-    ['\n', '\\n'], ['\r', '\\r'], ['\t', '\\t']
   ]);
 
   /** @type {Span} The span for the `fvj1:` prefix. */
@@ -253,7 +245,7 @@ export class Fvj1Stringifier {
     }
 
     if (special === null) {
-      return [new Span(SpanKind.FLOAT, String(value))];
+      return [new Span(SpanKind.FLOAT, JsonText.floatText(value))];
     }
 
     return Fvj1Stringifier.#tagged(
@@ -452,16 +444,15 @@ export class Fvj1Stringifier {
   }
 
   /**
-   * Encodes a JSON string as a span of the given kind: `"` and `\` escaped,
-   * control characters as the short escapes where JSON has them and `\u00xx`
-   * otherwise, lone surrogates as `\uxxxx`, and everything else literal.
+   * Encodes a JSON string as a span of the given kind, escaped as
+   * {@link JsonText.stringText} does.
    *
    * @param {SpanKind} kind The kind.
    * @param {string} string The string.
    * @returns {Span} The span.
    */
   static #stringSpan(kind, string) {
-    return new Span(kind, Fvj1Stringifier.#stringText(string));
+    return new Span(kind, JsonText.stringText(string));
   }
 
   /**
@@ -473,42 +464,6 @@ export class Fvj1Stringifier {
    */
   static #stringSpans(string) {
     return [Fvj1Stringifier.#stringSpan(SpanKind.STRING, string)];
-  }
-
-  /**
-   * Encodes a JSON string, as {@link #stringSpan} describes.
-   *
-   * @param {string} string The string.
-   * @returns {string} The JSON.
-   */
-  static #stringText(string) {
-    const parts = ['"'];
-
-    for (let i = 0; i < string.length; i++) {
-      const c    = string[i];
-      const unit = string.charCodeAt(i);
-
-      const simple = Fvj1Stringifier.#SIMPLE_ESCAPES.get(c);
-
-      if (simple !== undefined) {
-        parts.push(simple);
-      } else if (unit < 0x20) {
-        parts.push(`\\u${unit.toString(16).padStart(4, '0')}`);
-      } else if ((unit >= 0xd800) && (unit <= 0xdbff)
-          && (i + 1 < string.length)
-          && (string.charCodeAt(i + 1) >= 0xdc00)
-          && (string.charCodeAt(i + 1) <= 0xdfff)) {
-        parts.push(c, string[i + 1]);
-        i++;
-      } else if ((unit >= 0xd800) && (unit <= 0xdfff)) {
-        parts.push(`\\u${unit.toString(16)}`);
-      } else {
-        parts.push(c);
-      }
-    }
-
-    parts.push('"');
-    return parts.join('');
   }
 
   /**

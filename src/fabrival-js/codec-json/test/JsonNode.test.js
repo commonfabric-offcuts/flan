@@ -1,7 +1,5 @@
+import { JsonEntry, JsonNode } from '@this/codec-json';
 import { FabrivalArgumentError } from '@this/error';
-
-import { JsonEntry } from '#p/JsonEntry';
-import { JsonNode } from '#p/JsonNode';
 
 const at = { path: null, line: 1, column: 1 };
 

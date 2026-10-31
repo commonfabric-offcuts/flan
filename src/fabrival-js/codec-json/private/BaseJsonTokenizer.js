@@ -7,14 +7,15 @@ import { JsonStringTokenizer } from '#p/JsonStringTokenizer';
 /** @typedef {import('@this/lexer').Token} Token */
 
 /**
- * Tokenizer for JSON text (RFC 8259): the punctuation `{`, `}`, `[`, `]`,
- * `,`, and `:`; `string` tokens (decoded); `number` tokens (decoded to a
- * `number`, with the format's two refusals, negative zero and overflow,
- * reported here); and `word` tokens for the literals `true`, `false`, and
- * `null` (decoded to those values). JSON whitespace before a token is
- * skipped.
+ * Base class for the tokenizers of JSON text (RFC 8259) and its relatives:
+ * the punctuation `{`, `}`, `[`, `]`, `,`, and `:`; `string` tokens
+ * (decoded); `number` tokens (decoded to a `number`, with a number too large
+ * in magnitude for a double refused here); and `word` tokens for the literals
+ * `true`, `false`, and `null` (decoded to those values). This class holds the
+ * whole token grammar; a subclass defines only what may come between tokens
+ * beyond JSON whitespace, by overriding {@link #_impl_skipComment}.
  */
-export class JsonTokenizer extends BaseTokenizer {
+export class BaseJsonTokenizer extends BaseTokenizer {
   /** @type {JsonStringTokenizer} Tokenizer for string contents. */
   #stringTokenizer;
 
@@ -37,10 +38,21 @@ export class JsonTokenizer extends BaseTokenizer {
 
       if ((c === ' ') || (c === '\t') || (c === '\n') || (c === '\r')) {
         stream.advance();
-      } else {
+      } else if (!this._impl_skipComment()) {
         return;
       }
     }
+  }
+
+  /**
+   * Skips a comment at the stream's current position, if the grammar has
+   * comments and one starts there. The base implementation has none, which
+   * is JSON itself; a subclass with comments overrides this.
+   *
+   * @returns {boolean} `true` iff a comment was consumed.
+   */
+  _impl_skipComment() {
+    return false;
   }
 
   /** @override */
@@ -58,7 +70,7 @@ export class JsonTokenizer extends BaseTokenizer {
     }
 
     const punctuation =
-      this._prot_punctuation(mark, JsonTokenizer.PUNCTUATION);
+      this._prot_punctuation(mark, BaseJsonTokenizer.PUNCTUATION);
 
     if (punctuation !== null) {
       return punctuation;
@@ -77,17 +89,15 @@ export class JsonTokenizer extends BaseTokenizer {
    */
   #scanNumber(mark) {
     const location = mark.location;
-    const text     = this._prot_scanRun(JsonTokenizer.#NUMBER_CHAR_REGEX);
+    const text     = this._prot_scanRun(BaseJsonTokenizer.#NUMBER_CHAR_REGEX);
 
-    if (!JsonTokenizer.#NUMBER_REGEX.test(text)) {
+    if (!BaseJsonTokenizer.#NUMBER_REGEX.test(text)) {
       throw FabrivalSyntaxError.invalidNumber(text, location);
     }
 
     const value = Number(text);
 
-    if (Object.is(value, -0)) {
-      throw FabrivalSyntaxError.jsonNegativeZero(location);
-    } else if (!Number.isFinite(value)) {
+    if (!Number.isFinite(value)) {
       throw FabrivalSyntaxError.jsonNumberOutOfRange(text, location);
     }
 
@@ -104,7 +114,7 @@ export class JsonTokenizer extends BaseTokenizer {
   #scanWord(mark) {
     const location = mark.location;
     const text     = this._prot_scanRun(/[A-Za-z0-9_]/);
-    const value    = JsonTokenizer.#LITERALS.get(text);
+    const value    = BaseJsonTokenizer.#LITERALS.get(text);
 
     if (value === undefined) {
       throw FabrivalSyntaxError.unexpectedWord(text, location);

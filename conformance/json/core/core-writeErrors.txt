@@ -1,0 +1,149 @@
+#
+# Writing a value with no JSON form is an error, never a conversion: death
+# before confusion! An integer is the notable case, since JSON has only
+# floats.
+#
+
+$ fvi --write-format=json --value='1'
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `integer` as JSON.
+--
+exit 1
+
+$ fvi --write-format=jsonc --value='1'
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `integer` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='{ a: [null, { b: 1 }] }'
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `integer` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='undefined'
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `undefined` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='@sym'
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `symbol` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='(# 0x 01 #)'
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `bytes` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='(# fid1: AQID #)'
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `hash` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='(: T@1: null :)'
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `instance` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='(= epochDay: 7 =)'
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `epochDay` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='nan'
+--
+stderr:
+fvi: --value #1: Cannot write the float `nan` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='infinity'
+--
+stderr:
+fvi: --value #1: Cannot write the float `infinity` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='[-infinity]'
+--
+stderr:
+fvi: --value #1: Cannot write the float `-infinity` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='[void, 1.]'
+--
+stderr:
+fvi: --value #1: Cannot write an array with holes as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='[1., void * 2]'
+--
+stderr:
+fvi: --value #1: Cannot write an array with holes as JSON.
+--
+exit 1
+
+#
+# The run stops at the first result that cannot be written, after the ones
+# before it.
+#
+
+$ fvi --write-format=json --value='1.' --value='2' --value='3.'
+1
+--
+stderr:
+fvi: --value #2: Cannot write a value of type `integer` as JSON.
+--
+exit 1
+
+$ fvi --write-format=json --value='[1., 2.]' 'value[0]; value.length; value[1]'
+1
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `integer` as JSON.
+--
+exit 1
+
+#
+# The same values read from FVJ1 are refused the same way.
+#
+
+$ fvi --read-format=fvj1 --write-format=json --value='fvj1:{"/BigInt@1":"AQ"}'
+--
+stderr:
+fvi: --value #1: Cannot write a value of type `integer` as JSON.
+--
+exit 1
+
+$ fvi --read-format=fvj1 --write-format=json --value='fvj1:{"/SpecialNumber@1":"NaN"}'
+--
+stderr:
+fvi: --value #1: Cannot write the float `nan` as JSON.
+--
+exit 1
+
+$ fvi --read-format=fvj1 --write-format=json --value='fvj1:[{"/hole":1}]'
+--
+stderr:
+fvi: --value #1: Cannot write an array with holes as JSON.
+--
+exit 1

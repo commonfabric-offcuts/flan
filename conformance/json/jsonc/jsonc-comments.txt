@@ -1,0 +1,145 @@
+#
+# JSONC: JSON with `//` and `/* */` comments wherever whitespace may be, and
+# nothing else beyond JSON.
+#
+
+value-1.jsonc:
+// A leading comment.
+{
+  "a": /* inline */ 1, // trailing
+  /* before a key */ "b": [
+    2, // after an element
+    3
+  ]
+} // after the value
+/* And a block comment
+   at the end. */
+--
+
+$ fvi --read-format=jsonc --write-format=compact < value-1.jsonc
+{a:1.,b:[2.,3.]}
+--
+
+$ fvi --read-format=jsonc --read=one-value --write-format=compact < value-1.jsonc
+{a:1.,b:[2.,3.]}
+--
+
+#
+# Comments between the values of a series, and a text that is only comments.
+#
+
+series.jsonc:
+// one
+1 /* two */ 2 // three
+/* four */
+--
+
+$ fvi --read-format=jsonc --write-format=compact < series.jsonc
+1.
+2.
+--
+
+onlyComments.jsonc:
+// nothing here
+/* nor here */
+--
+
+$ fvi --read-format=jsonc --write-format=compact < onlyComments.jsonc
+--
+
+$ fvi --read-format=jsonc --read=one-value < onlyComments.jsonc
+--
+stderr:
+fvi: stdin:3:1: Expected a value; found none.
+--
+exit 1
+
+#
+# Comment markers inside strings are text.
+#
+
+$ fvi --read-format=jsonc --write-format=compact --value='"// not a comment"' --value='"/* nor this */"'
+"// not a comment"
+"/* nor this */"
+--
+
+#
+# What JSONC does not add: trailing commas, single quotes, other comment
+# syntaxes, and an unterminated block comment.
+#
+
+$ fvi --read-format=jsonc --value='[1, 2,]'
+--
+stderr:
+fvi: --value #1:1:7: Unexpected token `]`; expected a value.
+--
+exit 1
+
+$ fvi --read-format=jsonc --value="{'a': 1}"
+--
+stderr:
+fvi: --value #1:1:2: Unexpected character: `'`.
+--
+exit 1
+
+hashComment.jsonc:
+# comment
+1
+--
+
+$ fvi --read-format=jsonc < hashComment.jsonc
+--
+stderr:
+fvi: stdin:1:1: Unexpected character: `#`.
+--
+exit 1
+
+unterminated.jsonc:
+/* never ends
+1
+--
+
+$ fvi --read-format=jsonc < unterminated.jsonc
+--
+stderr:
+fvi: stdin:1:1: Unterminated block comment.
+--
+exit 1
+
+$ fvi --read-format=jsonc --value='[1, /* never ends'
+--
+stderr:
+fvi: --value #1:1:5: Unterminated block comment.
+--
+exit 1
+
+$ fvi --read-format=jsonc --value='/ 1'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected character: `/`.
+--
+exit 1
+
+#
+# The same text as JSON is refused at the first comment.
+#
+
+$ fvi --read-format=json --write-format=compact < value-1.jsonc
+--
+stderr:
+fvi: stdin:1:1: Unexpected character: `/`.
+--
+exit 1
+
+#
+# Writing JSONC writes JSON: there are no comments to write.
+#
+
+$ fvi --write-format=jsonc --value='{ a: [1., "x"] }'
+{
+  "a": [
+    1,
+    "x"
+  ]
+}
+--

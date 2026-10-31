@@ -1,0 +1,78 @@
+#
+# Round trips: FVAL to JSON to FVAL, JSON to FVAL to JSON, and JSON to FVJ1
+# and back, each giving back what went in.
+#
+
+source.fval:
+{ a: [1., -0., 2.5e-10, 1e+300, "x\n\u{d800}é😀", true, false, null, [], {}], "b c": { d: [[[]]] } }
+--
+
+$ fvi --write-format=json < source.fval > out.json; fvi --read-format=json --write-format=compact < out.json
+{a:[1.,-0.,2.5e-10,1e+300,"x\n\u{d800}é😀",true,false,null,[],{}],"b c":{d:[[[]]]}}
+--
+
+$ fvi --write-format=compact < source.fval
+{a:[1.,-0.,2.5e-10,1e+300,"x\n\u{d800}é😀",true,false,null,[],{}],"b c":{d:[[[]]]}}
+--
+
+source.json:
+{"a": [1, -0, 2.5e-10, 1e+300, "x\n\ud800é😀", true, false, null, [], {}], "b c": {"d": [[[]]]}}
+--
+
+$ fvi --read-format=json --write-format=json < source.json
+{
+  "a": [
+    1,
+    -0,
+    2.5e-10,
+    1e+300,
+    "x\n\ud800é😀",
+    true,
+    false,
+    null,
+    [],
+    {}
+  ],
+  "b c": {
+    "d": [
+      [
+        []
+      ]
+    ]
+  }
+}
+--
+
+$ fvi --read-format=json --write-format=json < source.json > out-2.json; fvi --read-format=json --write-format=json < out-2.json | cmp - out-2.json && echo same
+same
+--
+
+$ fvi --read-format=json --write-format=fvj1 < source.json
+fvj1:{"a":[1,{"/SpecialNumber@1":"-0"},2.5e-10,1e+300,"x\n\ud800é😀",true,false,null,[],{}],"b c":{"d":[[[]]]}}
+--
+
+$ fvi --read-format=json --write-format=fvj1 < source.json > out.fvj1; fvi --read-format=fvj1 --write-format=json < out.fvj1 | cmp - out-2.json && echo same
+same
+--
+
+#
+# JSONC reads what JSON writes.
+#
+
+$ fvi --write-format=jsonc < source.fval > out.jsonc; fvi --read-format=jsonc --write-format=compact < out.jsonc
+{a:[1.,-0.,2.5e-10,1e+300,"x\n\u{d800}é😀",true,false,null,[],{}],"b c":{d:[[[]]]}}
+--
+
+#
+# With no input.
+#
+
+$ fvi --read=nothing --write-format=json '[1., { a: "b" }]; "s".displayWidth.type'
+[
+  1,
+  {
+    "a": "b"
+  }
+]
+"integer"
+--

@@ -10,7 +10,7 @@ import { Base64Url, StringUtil, TwosComplement } from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
-/** @typedef {import('#p/JsonNode').JsonNode} JsonNode */
+/** @typedef {import('@this/codec-json').JsonNode} JsonNode */
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
@@ -49,11 +49,26 @@ export class Fvj1Decoder {
     switch (node.kind) {
       case 'null':    return FabricNull.INSTANCE;
       case 'boolean': return FabricBoolean.from(node.value);
-      case 'number':  return new FabricFloat(node.value);
+      case 'number':  return Fvj1Decoder.#decodeNumber(node);
       case 'string':  return new FabricString(node.value);
       case 'array':   return Fvj1Decoder.#decodeArray(node);
       default:        return Fvj1Decoder.#decodeObject(node);
     }
+  }
+
+  /**
+   * Decodes a number, refusing negative zero: the format writes that value
+   * only as `SpecialNumber@1`.
+   *
+   * @param {JsonNode} node The number node.
+   * @returns {FabricFloat} The float.
+   */
+  static #decodeNumber(node) {
+    if (Object.is(node.value, -0)) {
+      throw FabrivalSyntaxError.jsonNegativeZero(node.location);
+    }
+
+    return new FabricFloat(node.value);
   }
 
   /**

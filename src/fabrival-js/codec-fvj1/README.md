@@ -3,10 +3,13 @@
 
 The FVJ1 encoding (`fvj1:` followed by JSON, the Fabric data model's JSON wire
 format): `Fvj1Parser` reads it into values and `Fvj1Stringifier` writes values
-in its canonical form. A hand-written JSON reader on `@this/lexer` is private to
-this package. The manual's `language/fvj1.md` is the specification of the
-mapping; the wire format itself is specified in the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) project.
+in its canonical form. The JSON layer (the tokenizer, reader, and the node
+structure the decoder works from, and the string escaping the stringifier
+uses) is `@this/codec-json`'s; what is FVJ1's own is the private `Fvj1Decoder`
+over that structure and the format's reserved forms. The manual's
+`language/fvj1.md` is the specification of the mapping; the wire format itself
+is specified in the Common Fabric [`labs`](https://github.com/commonfabric/labs)
+project.
 
 ## References
 
@@ -15,8 +18,9 @@ mapping; the wire format itself is specified in the Common Fabric
   which this package implements as the manual's `language/fvj1.md` maps it onto
   this language's types; the `labs` FVJ1 conformance fixture is imported into
   the suite.
-* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, which the private
-  reader parses.
-* ECMA-262 `Number::toString(x, 10)`: the float spellings the writer produces.
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, which
+  `@this/codec-json` parses for this package.
+* ECMA-262 `Number::toString(x, 10)`: the float spellings the writer produces,
+  through `@this/codec-json`'s `JsonText`.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, for
   `Bytes@1`, `Hash@1`, and `KeyPair@1` states.

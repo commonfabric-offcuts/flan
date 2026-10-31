@@ -273,26 +273,25 @@ type name as written.
   * `Unavailable reason `<reason>` does not take an error kind.`
   * `Unavailable reason `<reason>` does not take an error message.`
 
-## FVJ1 syntax errors
+## JSON syntax errors
 
-Text read as [FVJ1](./fvj1.md) is JSON, so most of what can go wrong is a
-JSON syntax error, reported with the messages above: `Expected <what>.` and
-`` Unexpected token `<token>`; expected <what>. `` with JSON's tokens (`{`,
-`}`, `[`, `]`, `,`, `:`, strings, numbers, and the words `true`, `false`, and
-`null`), `` Unexpected word `<word>`. `` for any other word, `` Invalid number:
-`<token>`. `` for a number-like token outside JSON's number grammar, `` Invalid
-escape: `\<char>`. `` for an escape JSON does not have, `Unterminated string.`,
-and `` Unexpected character: `<char>`. ``. Whitespace between tokens is JSON's
-only (space, tab, newline, carriage return); a `/` outside a string is an
-unexpected character.
+Text read as [JSON or JSONC](./json.md), or as [FVJ1](./fvj1.md) (which is
+JSON), is mostly subject to JSON syntax errors, reported with the messages
+above: `Expected <what>.` and `` Unexpected token `<token>`; expected
+<what>. `` with JSON's tokens (`{`, `}`, `[`, `]`, `,`, `:`, strings, numbers,
+and the words `true`, `false`, and `null`), `` Unexpected word `<word>`. `` for
+any other word, `` Invalid number: `<token>`. `` for a number-like token
+outside JSON's number grammar, `` Invalid escape: `\<char>`. `` for an escape
+JSON does not have, `Unterminated string.`, `Expected a value; found none.`
+for a text with no value where one is required, and `` Unexpected character:
+`<char>`. ``. Whitespace between tokens is JSON's only (space, tab, newline,
+carriage return); in JSON and FVJ1 a `/` outside a string is an unexpected
+character, while in JSONC it begins a comment, and a block comment that never
+ends is `Unterminated block comment.`, located at its start.
 
-The messages particular to FVJ1, each located at the start of the offending
+The messages particular to JSON, each located at the start of the offending
 token (a key's location is that of the key):
 
-* `` Expected the `fvj1:` prefix. `` -- The text does not begin with the prefix
-  where an encoded value is required. Located where the value was required.
-* `` Negative zero is written only as `SpecialNumber@1`. `` -- A number literal
-  whose value is negative zero.
 * `` Number out of range: `<token>`. `` -- A number literal too large in
   magnitude for a double.
 * `` Invalid `\u` escape; four hex digits must follow. `` -- A `\u` not
@@ -301,6 +300,16 @@ token (a key's location is that of the key):
   inside a string, unescaped. Located at the character.
 * `` Duplicate key: `<key>`. `` -- An object naming one key twice. Located at
   the second occurrence.
+
+### FVJ1 syntax errors
+
+The messages particular to FVJ1, on top of JSON's:
+
+* `` Expected the `fvj1:` prefix. `` -- The text does not begin with the prefix
+  where an encoded value is required. Located where the value was required.
+* `` Negative zero is written only as `SpecialNumber@1`. `` -- A number literal
+  whose value is negative zero. (Plain JSON reads `-0` as the float negative
+  zero.)
 * `` Reserved key `/` names no tag. ``
 * `` Reserved key `<key>` is not a tag. `` -- A key beginning with `/` which is
   neither a tag, nor `/object`, `/quote`, or `/hole`.
@@ -393,6 +402,19 @@ tag the format cannot carry. The message has no `In step` prefix:
   FVJ1's tag syntax.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
+
+### JSON encoding errors
+
+Writing a value as [JSON](./json.md) is a runtime error for a value JSON has
+no form for; nothing is converted (death before confusion). The message has
+no `In step` prefix:
+
+* `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
+  form: `integer` (JSON has only floats), `undefined`, `symbol`, `bytes`,
+  `hash`, `instance`, and the primitive types.
+* `` Cannot write the float `<spelling>` as JSON. `` -- The float is `nan`,
+  `infinity`, or `-infinity`, which JSON has no number for.
+* `Cannot write an array with holes as JSON.`
 
 ## In `fvi`
 

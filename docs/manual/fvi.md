@@ -37,6 +37,8 @@ fvi --version
 * `--read-format=fval`: Read values written in FVAL, the value literal syntax.
   The default.
 * `--read-format=fvj1`: Read values in the FVJ1 encoding.
+* `--read-format=json`, `--read-format=jsonc`: Read values written as JSON,
+  or as JSON with comments.
 
 * `--default-hash=<name>`: The hash algorithm `.hash` uses. Only `fid1` is
   defined, and it is the default.
@@ -48,6 +50,8 @@ fvi --version
 * `--write-format=compact:prefixed`: Compact form, each value preceded by the
   FVAL format prefix `fval1:`.
 * `--write-format=fvj1`: Write in the FVJ1 encoding.
+* `--write-format=json`, `--write-format=jsonc`: Write as JSON, in an indented
+  form; the two are the same.
 
 * `--tty-color=<mode>`: When to color output, and at what depth; see
   [terminal output](./fvi-tty.md).
@@ -240,6 +244,28 @@ $ fvi --read-format=fvj1 --write-format=compact <<<'fvj1:[1,{"/hole":2},{"/BigIn
 A syntax error in FVJ1 input is reported the same way as any other, with its
 line and column.
 
+### Reading JSON and JSONC
+
+`--read-format=json` reads the input as plain [JSON](./language/json.md), and
+`--read-format=jsonc` as JSON with `//` and `/* */` comments, in either read
+mode. In value-stream mode the input is a series of JSON texts, with
+whitespace (and comments, for JSONC) allowed between. Every JSON number is a
+float; nothing JSON cannot carry is invented.
+
+```
+$ fvi --read-format=json <<<'{"a": [1, 2.5], "b": null}'
+{
+  a: [
+    1.,
+    2.5
+  ],
+  b: null
+}
+
+$ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
+[1.,2.]
+```
+
 ## Expressions
 
 A single (non-option) command-line argument is an expression list, one or more
@@ -387,6 +413,28 @@ fvj1:[{"/BigInt@1":"AQ"},2,{"/Bytes@1":"AQ"},{"/Undefined@1":null}]
 An instance whose tag FVJ1 cannot carry is a runtime error, reported like an
 access error and stopping the run.
 
+### JSON
+
+`--write-format=json` writes each result as plain
+[JSON](./language/json.md), in an indented form like the simple indented
+form; `--write-format=jsonc` writes exactly the same text. A result JSON has
+no form for, an `integer` included, is a runtime error, reported like an
+access error and stopping the run: death before confusion.
+
+```
+$ fvi --write-format=json <<<'{ a: 1., b: [true, "x"] }'
+{
+  "a": 1,
+  "b": [
+    true,
+    "x"
+  ]
+}
+
+$ fvi --write-format=json <<<'{ a: 1 }'
+fvi: stdin: Cannot write a value of type `integer` as JSON.
+```
+
 ### Terminal output
 
 When stdout is a terminal, output is colored by default, laid out to the
@@ -529,3 +577,6 @@ See the `README.md` in each of those directories, and
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project:
   the FVJ1 format (`--read-format=fvj1`, `--write-format=fvj1`) and the `fid1`
   hash algorithm, through the language manual's pages on them.
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON
+  (`--read-format=json`, `--write-format=json`, and the `jsonc` variants),
+  through the language manual's [JSON page](./language/json.md).

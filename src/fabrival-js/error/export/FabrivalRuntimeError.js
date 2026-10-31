@@ -101,6 +101,39 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A value of a type JSON has no form for, which the JSON writer therefore
+   * refuses rather than converts. Death before confusion!
+   *
+   * @param {string} typeName The type name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static jsonCannotWriteType(typeName) {
+    return new FabrivalRuntimeError(
+      `Cannot write a value of type \`${typeName}\` as JSON.`);
+  }
+
+  /**
+   * A float JSON has no number for (NaN or an infinity), which the JSON
+   * writer therefore refuses rather than converts.
+   *
+   * @param {string} spelling The float as the language spells it.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static jsonCannotWriteFloat(spelling) {
+    return new FabrivalRuntimeError(
+      `Cannot write the float \`${spelling}\` as JSON.`);
+  }
+
+  /**
+   * An array with holes, which JSON has no form for.
+   *
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static jsonCannotWriteHoles() {
+    return new FabrivalRuntimeError('Cannot write an array with holes as JSON.');
+  }
+
+  /**
    * A method called with the wrong number of arguments.
    *
    * @param {string} name The method name, without the dot.

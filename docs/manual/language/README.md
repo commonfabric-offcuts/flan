@@ -34,7 +34,8 @@ divergence is by design rather than by accident.
 The language is defined over Unicode code points: a text is a sequence of
 code points, and every rule below, and every location in an error message, is
 in those terms. When a text is carried as bytes, the encoding is UTF-8. This
-applies to FVAL and to [FVJ1](./fvj1.md) alike.
+applies to FVAL, to [FVJ1](./fvj1.md), and to [JSON and JSONC](./json.md)
+alike.
 
 * Input bytes must be well-formed UTF-8. An invalid byte sequence is a syntax
   error, located at the start of the sequence; it is never read as a
@@ -154,6 +155,8 @@ Contents:
 * [Hashing](./hashing.md): `.hash` and `.hashUsing()`, and the `fid1`
   algorithm.
 * [FVJ1](./fvj1.md): the JSON-based wire format, and how values map onto it.
+* [JSON and JSONC](./json.md): plain JSON, with and without comments, and
+  how values map onto it, and what cannot.
 * [Errors](./errors.md)
 
 ## References

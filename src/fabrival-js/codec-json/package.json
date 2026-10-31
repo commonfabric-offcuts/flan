@@ -1,0 +1,21 @@
+{
+  "name": "@this/codec-json",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+
+  "exports": {
+    ".": "./index.js"
+  },
+  "imports": {
+    "#x/*": "./export/*.js",
+    "#p/*": "./private/*.js"
+  },
+
+  "dependencies": {
+    "@this/data-model": "*",
+    "@this/error": "*",
+    "@this/lexer": "*",
+    "@this/output": "*"
+  }
+}

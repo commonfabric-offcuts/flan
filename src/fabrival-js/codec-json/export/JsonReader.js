@@ -1,32 +1,39 @@
-import { FabrivalSyntaxError } from '@this/error';
-import { CharStream, Token } from '@this/lexer';
+import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { Token } from '@this/lexer';
 
-import { JsonEntry } from '#p/JsonEntry';
-import { JsonNode } from '#p/JsonNode';
-import { JsonTokenizer } from '#p/JsonTokenizer';
+import { BaseJsonTokenizer } from '#p/BaseJsonTokenizer';
+import { JsonEntry } from '#x/JsonEntry';
+import { JsonNode } from '#x/JsonNode';
 
 /**
  * Reader of JSON text into {@link JsonNode}s: recursive descent over a
- * {@link JsonTokenizer}. It enforces the format's refusals that are purely
+ * tokenizer of the JSON token grammar, which is what decides whether
+ * comments may come between tokens. It enforces the refusals that are purely
  * about the JSON layer: an object may not name one key twice, and the number
- * refusals come from the tokenizer. What the values mean is the decoder's
+ * refusals come from the tokenizer. What the values mean is a decoder's
  * business.
  */
 export class JsonReader {
-  /** @type {JsonTokenizer} The tokenizer. */
+  /** @type {BaseJsonTokenizer} The tokenizer. */
   #tokenizer;
 
   /**
-   * Constructs an instance over a stream, which it shares with whoever
-   * positions it.
+   * Constructs an instance over a tokenizer, whose stream it shares with
+   * whoever positions it.
    *
-   * @param {CharStream} stream The stream.
+   * @param {BaseJsonTokenizer} tokenizer The tokenizer.
    */
-  constructor(stream) {
-    this.#tokenizer = new JsonTokenizer(stream);
+  constructor(tokenizer) {
+    if (!(tokenizer instanceof BaseJsonTokenizer)) {
+      throw FabrivalArgumentError.mustBe('tokenizer', 'BaseJsonTokenizer');
+    }
+
+    this.#tokenizer = tokenizer;
   }
 
-  /** @returns {JsonTokenizer} The tokenizer, for peeking at what follows. */
+  /**
+   * @returns {BaseJsonTokenizer} The tokenizer, for peeking at what follows.
+   */
   get tokenizer() {
     return this.#tokenizer;
   }

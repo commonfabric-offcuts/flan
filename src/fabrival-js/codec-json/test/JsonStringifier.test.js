@@ -1,0 +1,158 @@
+import { JsonParser, JsonStringifier, JsonText } from '@this/codec-json';
+import { FabricArray, FabricFloat, FabricString, Hole } from '@this/data-model';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { Span, SpanKind } from '@this/output';
+import { ValueParser } from '@this/parser';
+
+const write = (literal) =>
+  JsonStringifier.stringify(ValueParser.parseOne(literal));
+
+describe('JsonStringifier.stringify()', () => {
+  test.each`
+    literal                             | text
+    ${'null'}                           | ${'null'}
+    ${'true'}                           | ${'true'}
+    ${'false'}                          | ${'false'}
+    ${'42.'}                            | ${'42'}
+    ${'1.'}                             | ${'1'}
+    ${'-0.'}                            | ${'-0'}
+    ${'0.1'}                            | ${'0.1'}
+    ${'1e21'}                           | ${'1e+21'}
+    ${'1.5e-7'}                         | ${'1.5e-7'}
+    ${'5e-324'}                         | ${'5e-324'}
+    ${'""'}                             | ${'""'}
+    ${'"s"'}                            | ${'"s"'}
+    ${'"a\\"b\\\\c/"'}                  | ${'"a\\"b\\\\c/"'}
+    ${'"\\u{8}\\u{c}\\n\\r\\t"'}        | ${'"\\b\\f\\n\\r\\t"'}
+    ${'"\\u{1}\\u{1f}\\u{7f}"'}         | ${'"\\u0001\\u001f\x7f"'}
+    ${'"\\u{d800}"'}                    | ${'"\\ud800"'}
+    ${'"\\u{2028}é😀"'}                 | ${'" é😀"'}
+    ${'[]'}                             | ${'[]'}
+    ${'{}'}                             | ${'{}'}
+    ${'[1.]'}                           | ${'[\n  1\n]'}
+    ${'[1., [2., []], {}]'}             | ${'[\n  1,\n  [\n    2,\n    []\n  ],\n  {}\n]'}
+    ${'{ a: 1. }'}                      | ${'{\n  "a": 1\n}'}
+    ${'{ b: 1., a: { c: [true] } }'}    | ${'{\n  "a": {\n    "c": [\n      true\n    ]\n  },\n  "b": 1\n}'}
+    ${'{ "a b": 1., "": 2., "/x": 3. }'} | ${'{\n  "": 2,\n  "/x": 3,\n  "a b": 1\n}'}
+  `('writes $literal as $text', ({ literal, text }) => {
+    expect(write(literal)).toBe(text);
+  });
+
+  test.each`
+    literal                     | message
+    ${'1'}                      | ${'Cannot write a value of type `integer` as JSON.'}
+    ${'-1'}                     | ${'Cannot write a value of type `integer` as JSON.'}
+    ${'undefined'}              | ${'Cannot write a value of type `undefined` as JSON.'}
+    ${'@sym'}                   | ${'Cannot write a value of type `symbol` as JSON.'}
+    ${'(# 0x 01 #)'}            | ${'Cannot write a value of type `bytes` as JSON.'}
+    ${'(# fid1: AQID #)'}       | ${'Cannot write a value of type `hash` as JSON.'}
+    ${'(: T@1: null :)'}        | ${'Cannot write a value of type `instance` as JSON.'}
+    ${'(= epochDay: 7 =)'}      | ${'Cannot write a value of type `epochDay` as JSON.'}
+    ${'(= durationNsec: 1 =)'}  | ${'Cannot write a value of type `durationNsec` as JSON.'}
+    ${'nan'}                    | ${'Cannot write the float `nan` as JSON.'}
+    ${'infinity'}               | ${'Cannot write the float `infinity` as JSON.'}
+    ${'-infinity'}              | ${'Cannot write the float `-infinity` as JSON.'}
+    ${'[void, 1.]'}             | ${'Cannot write an array with holes as JSON.'}
+    ${'[1., void * 2]'}         | ${'Cannot write an array with holes as JSON.'}
+    ${'{ a: [null, { b: 1 }] }'} | ${'Cannot write a value of type `integer` as JSON.'}
+    ${'{ a: [nan] }'}           | ${'Cannot write the float `nan` as JSON.'}
+  `('refuses $literal', ({ literal, message }) => {
+    expect(() => write(literal)).toThrow(FabrivalRuntimeError);
+    expect(() => write(literal)).toThrow(message);
+  });
+
+  test('requires a value', () => {
+    expect(() => JsonStringifier.stringify(1)).toThrow(FabrivalArgumentError);
+    expect(() => JsonStringifier.spans(null)).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('JsonStringifier.spans()', () => {
+  const kindsOf = (text) => JsonStringifier
+    .spans(ValueParser.parseOne(text))
+    .map((s) => `${s.kind.name}:${s.text}`);
+
+  test('is what stringify() joins, frozen, with newlines as their own spans', () => {
+    const value = ValueParser.parseOne('[1., "a\\nb", { "x": [] }]');
+    const spans = JsonStringifier.spans(value);
+
+    expect(Object.isFrozen(spans)).toBe(true);
+    expect(spans.every((s) => s instanceof Span)).toBe(true);
+    expect(Span.textOf(spans)).toBe(JsonStringifier.stringify(value));
+    expect(spans.every((s) => !s.text.includes('\n') || (s.text === '\n')))
+      .toBe(true);
+    expect(spans.filter((s) => s.text === '\n')
+      .every((s) => s.kind === SpanKind.WHITESPACE)).toBe(true);
+  });
+
+  test('gives each piece its kind', () => {
+    expect(kindsOf('[1., 2.5, "s", true, null]')).toStrictEqual([
+      'delimiter:[',
+      'whitespace:\n', 'indent:  ', 'float:1', 'punctuation:,',
+      'whitespace:\n', 'indent:  ', 'float:2.5', 'punctuation:,',
+      'whitespace:\n', 'indent:  ', 'string:"s"', 'punctuation:,',
+      'whitespace:\n', 'indent:  ', 'boolean:true', 'punctuation:,',
+      'whitespace:\n', 'indent:  ', 'null:null',
+      'whitespace:\n', 'delimiter:]'
+    ]);
+    expect(kindsOf('{ a: { b: [] } }')).toStrictEqual([
+      'delimiter:{',
+      'whitespace:\n', 'indent:  ', 'key:"a"', 'punctuation::', 'whitespace: ',
+      'delimiter:{',
+      'whitespace:\n', 'indent:    ', 'key:"b"', 'punctuation::', 'whitespace: ',
+      'delimiter:[', 'delimiter:]',
+      'whitespace:\n', 'indent:  ', 'delimiter:}',
+      'whitespace:\n', 'delimiter:}'
+    ]);
+  });
+});
+
+describe('round trips', () => {
+  test('every JSON-representable value survives writing and reading back', () => {
+    const literal = '{ a: [1., -0., 2.5e-10, 1e+300, "x\\n\\u{d800}é😀", true, false, null, [], {}], "b c": { d: [[[]]] } }';
+    const value   = ValueParser.parseOne(literal);
+    const back    = JsonParser.parseOne(JsonStringifier.stringify(value));
+
+    expect(back.equals(value)).toBe(true);
+    expect(Object.is(back.elements?.[1], undefined)).toBe(true);
+  });
+
+  test('negative zero survives', () => {
+    const text = JsonStringifier.stringify(new FabricFloat(-0));
+    const back = JsonParser.parseOne(text);
+    expect(Object.is(back.value, -0)).toBe(true);
+  });
+
+  test('a JSON number comes back as the same float, not an integer', () => {
+    const text = JsonStringifier.stringify(new FabricFloat(7));
+    const back = JsonParser.parseOne(text);
+    expect(back).toBeInstanceOf(FabricFloat);
+    expect(JsonStringifier.stringify(back)).toBe('7');
+  });
+});
+
+describe('JsonText', () => {
+  test('floatText() spells negative zero and the rest as ECMA-262 does', () => {
+    expect(JsonText.floatText(-0)).toBe('-0');
+    expect(JsonText.floatText(0)).toBe('0');
+    expect(JsonText.floatText(1e21)).toBe('1e+21');
+    expect(JsonText.floatText(0.000001)).toBe('0.000001');
+    expect(JsonText.floatText(0.0000001)).toBe('1e-7');
+  });
+
+  test('stringText() quotes and escapes', () => {
+    expect(JsonText.stringText('')).toBe('""');
+    expect(JsonText.stringText('a"b\\c\u0000\u001f\u007f/ '))
+      .toBe('"a\\"b\\\\c\\u0000\\u001f\u007f/ "');
+    expect(JsonText.stringText('😀𐀀x')).toBe('"😀𐀀x"');
+    expect(JsonText.stringText('\udc00')).toBe('"\\udc00"');
+  });
+});
+
+describe('arrays with holes', () => {
+  test('are refused however the hole got there', () => {
+    const array = new FabricArray([new FabricString('a'), Hole.INSTANCE]);
+    expect(() => JsonStringifier.stringify(array))
+      .toThrow('Cannot write an array with holes as JSON.');
+  });
+});

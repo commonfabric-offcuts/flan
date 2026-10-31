@@ -1,0 +1,253 @@
+#
+# JSON texts the reader refuses, with their errors: the strict grammar of
+# RFC 8259, and nothing beyond it.
+#
+
+$ fvi --read-format=json --value='[1,]'
+--
+stderr:
+fvi: --value #1:1:4: Unexpected token `]`; expected a value.
+--
+exit 1
+
+$ fvi --read-format=json --value='{"a":1,}'
+--
+stderr:
+fvi: --value #1:1:8: Unexpected token `}`; expected a string key.
+--
+exit 1
+
+$ fvi --read-format=json --value='{a:1}'
+--
+stderr:
+fvi: --value #1:1:2: Unexpected word: `a`.
+--
+exit 1
+
+$ fvi --read-format=json --value="{'a':1}"
+--
+stderr:
+fvi: --value #1:1:2: Unexpected character: `'`.
+--
+exit 1
+
+$ fvi --read-format=json --value='{"a" 1}'
+--
+stderr:
+fvi: --value #1:1:6: Unexpected token `1`; expected `:`.
+--
+exit 1
+
+$ fvi --read-format=json --value='{"a":1,"a":2}'
+--
+stderr:
+fvi: --value #1:1:8: Duplicate key: `a`.
+--
+exit 1
+
+$ fvi --read-format=json --value='01'
+--
+stderr:
+fvi: --value #1:1:1: Invalid number: `01`.
+--
+exit 1
+
+$ fvi --read-format=json --value='+1'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected character: `+`.
+--
+exit 1
+
+$ fvi --read-format=json --value='1.'
+--
+stderr:
+fvi: --value #1:1:1: Invalid number: `1.`.
+--
+exit 1
+
+$ fvi --read-format=json --value='.5'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected character: `.`.
+--
+exit 1
+
+$ fvi --read-format=json --value='0x10'
+--
+stderr:
+fvi: --value #1:1:2: Unexpected word: `x10`.
+--
+exit 1
+
+$ fvi --read-format=json --value='1e400'
+--
+stderr:
+fvi: --value #1:1:1: Number out of range: `1e400`.
+--
+exit 1
+
+$ fvi --read-format=json --value='NaN'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected word: `NaN`.
+--
+exit 1
+
+$ fvi --read-format=json --value='Infinity'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected word: `Infinity`.
+--
+exit 1
+
+$ fvi --read-format=json --value='True'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected word: `True`.
+--
+exit 1
+
+$ fvi --read-format=json --value='undefined'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected word: `undefined`.
+--
+exit 1
+
+$ fvi --read-format=json --value='"a'
+--
+stderr:
+fvi: --value #1:1:3: Unterminated string.
+--
+exit 1
+
+$ fvi --read-format=json --value='"\x"'
+--
+stderr:
+fvi: --value #1:1:2: Invalid escape: `\x`.
+--
+exit 1
+
+$ fvi --read-format=json --value='"\u12"'
+--
+stderr:
+fvi: --value #1:1:2: Invalid `\u` escape; four hex digits must follow.
+--
+exit 1
+
+tab.json:
+"a	b"
+--
+
+$ fvi --read-format=json --read=one-value < tab.json
+--
+stderr:
+fvi: stdin:1:3: Control character in a string must be escaped.
+--
+exit 1
+
+$ fvi --read-format=json --value='[1, 2'
+--
+stderr:
+fvi: --value #1:1:6: Expected `,` or `]`.
+--
+exit 1
+
+$ fvi --read-format=json --value='1 2'
+--
+stderr:
+fvi: --value #1:1:3: Unexpected token `2`; expected end of input after the value.
+--
+exit 1
+
+$ fvi --read-format=json --value=''
+--
+stderr:
+fvi: --value #1:1:1: Expected a value; found none.
+--
+exit 1
+
+#
+# Comments are JSONC, not JSON.
+#
+
+commented.json:
+// a comment
+{"a": 1}
+--
+
+$ fvi --read-format=json < commented.json
+--
+stderr:
+fvi: stdin:1:1: Unexpected character: `/`.
+--
+exit 1
+
+$ fvi --read-format=json --value='[1, /* c */ 2]'
+--
+stderr:
+fvi: --value #1:1:5: Unexpected character: `/`.
+--
+exit 1
+
+#
+# The other syntaxes are not JSON.
+#
+
+$ fvi --read-format=json --value='fval1: 1'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected word: `fval1`.
+--
+exit 1
+
+$ fvi --read-format=json --value='fvj1:1'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected word: `fvj1`.
+--
+exit 1
+
+$ fvi --read-format=json --value='{"/BigInt@1":"AQ"}' 'value["/BigInt@1"].type'
+"string"
+--
+
+$ fvi --read-format=json --value='(: T@1: 1 :)'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected character: `(`.
+--
+exit 1
+
+$ fvi --read-format=json --value='@sym'
+--
+stderr:
+fvi: --value #1:1:1: Unexpected character: `@`.
+--
+exit 1
+
+#
+# A series stops at the first bad value, after the good ones.
+#
+
+$ fvi --read-format=json --write-format=compact --value='1' --value='[3,]' --value='4'
+1.
+--
+stderr:
+fvi: --value #2:1:4: Unexpected token `]`; expected a value.
+--
+exit 1
+
+mixed.json:
+1 2 [3,] 4
+--
+
+$ fvi --read-format=json --write-format=compact < mixed.json
+1.
+2.
+--
+stderr:
+fvi: stdin:1:8: Unexpected token `]`; expected a value.
+--
+exit 1

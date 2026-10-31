@@ -1,0 +1,149 @@
+#
+# Values written as JSON: the indented form, each type that has a JSON form,
+# and `json` and `jsonc` writing the same text.
+#
+
+value-1.fval:
+{ a: 1., b: "é\n", c: [], d: {}, e: [true, null, -0., 1e300, 1.5e-7, 0.1] }
+--
+
+$ fvi --write-format=json < value-1.fval
+{
+  "a": 1,
+  "b": "é\n",
+  "c": [],
+  "d": {},
+  "e": [
+    true,
+    null,
+    -0,
+    1e+300,
+    1.5e-7,
+    0.1
+  ]
+}
+--
+
+$ fvi --write-format=jsonc < value-1.fval
+{
+  "a": 1,
+  "b": "é\n",
+  "c": [],
+  "d": {},
+  "e": [
+    true,
+    null,
+    -0,
+    1e+300,
+    1.5e-7,
+    0.1
+  ]
+}
+--
+
+$ fvi --write-format=json --value='null' --value='true' --value='42.' --value='"s"' --value='[]' --value='{}'
+null
+true
+42
+"s"
+[]
+{}
+--
+
+#
+# Nesting: one element or member per line, brackets as the form lays them out.
+#
+
+nested.fval:
+[1., [2., [3., []]], { a: { b: { c: [] } } }]
+--
+
+$ fvi --write-format=json < nested.fval
+[
+  1,
+  [
+    2,
+    [
+      3,
+      []
+    ]
+  ],
+  {
+    "a": {
+      "b": {
+        "c": []
+      }
+    }
+  }
+]
+--
+
+#
+# Strings: the escapes JSON writes, and what it writes raw.
+#
+
+strings.fval:
+["a\"b\\c/", "\u{8}\u{c}\n\r\t", "\u{1}\u{1f}", "\u{d800}", "\u{2028}é😀"]
+--
+
+$ fvi --write-format=json < strings.fval
+[
+  "a\"b\\c/",
+  "\b\f\n\r\t",
+  "\u0001\u001f",
+  "\ud800",
+  " é😀"
+]
+--
+
+#
+# Keys: always quoted, in the record's order.
+#
+
+keys.fval:
+{ z: 1., a: 2., "/x": 3., "": 4., "a b": 5. }
+--
+
+$ fvi --write-format=json < keys.fval
+{
+  "": 4,
+  "/x": 3,
+  "a": 2,
+  "a b": 5,
+  "z": 1
+}
+--
+
+#
+# Floats: the shortest round-trip spelling, with no trailing dot; negative
+# zero as `-0`.
+#
+
+floats.fval:
+[1., -0., 0.1, 1e21, 1e+300, 5e-324, 123456789.
+]
+--
+
+$ fvi --write-format=json < floats.fval
+[
+  1,
+  -0,
+  0.1,
+  1e+21,
+  1e+300,
+  5e-324,
+  123456789
+]
+--
+
+#
+# A result of an expression, from any input format.
+#
+
+$ fvi --write-format=json --value='{ a: [1., 2.] }' 'value["a"]; value["a"].length.type'
+[
+  1,
+  2
+]
+"integer"
+--

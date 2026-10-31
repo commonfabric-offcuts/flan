@@ -17,6 +17,7 @@ The top level groups the areas by what their cases are mostly about:
   the accessors and methods that apply to its type.
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
   `fvj1/encodingErrors/`).
+* `json/` holds the areas for JSON and JSONC (`json/core/`, `json/jsonc/`).
 * `expression/` holds the areas for the accessor expression language itself,
   such as the method form in general (`expression/method/`).
 * `cli/` holds the areas for `fvi` as a program: read modes and sources,
@@ -79,8 +80,9 @@ newline. A terminator of `-- no-newline` instead leaves the last line without
 one, for a file which does not end with a newline. The content is exactly
 those bytes, as UTF-8. A name holds no whitespace and no `:`, and may not be
 `stderr`. A name may be given only once in a file. A section holding FVAL text
-takes the standard suffix `.fval`, one holding FVJ1 text takes `.fvj1`, and
-one holding anything else (the bytes of a `values` section) takes `.txt`.
+takes the standard suffix `.fval`, one holding FVJ1 text takes `.fvj1`, one
+holding JSON or JSONC takes `.json` or `.jsonc`, and one holding anything else
+(the bytes of a `values` section) takes `.txt`.
 
 ```
 <name>: values

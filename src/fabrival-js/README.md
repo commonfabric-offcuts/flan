@@ -57,9 +57,14 @@ order, each depending only on those before it:
   colors spans with ANSI SGR sequences at a depth of `ansi16`, `xterm256`, or
   `rgb` through a `Palette` of `Style`s (`Color` plus bold or dim), as the
   manual's `fvi-tty.md` specifies.
+* `codec-json/` (`@this/codec-json`): JSON and JSONC, `JsonParser` and
+  `JsoncParser` (concrete subclasses of `BaseJsonParser`, which holds the
+  shared grammar over `JsonReader` and the tokenizers) and `JsonStringifier`;
+  `JsonNode` and `JsonEntry` are the read structure, and `JsonText` the
+  shared escaping.
 * `codec-fvj1/` (`@this/codec-fvj1`): the FVJ1 encoding, `Fvj1Parser` and
-  `Fvj1Stringifier`, over a private JSON reader (`JsonReader`,
-  `JsonTokenizer`, `JsonStringTokenizer`) and decoder (`Fvj1Decoder`).
+  `Fvj1Stringifier`, over `@this/codec-json`'s reader and a private decoder
+  (`Fvj1Decoder`) of the format's reserved forms.
 * `expression/` (`@this/expression`): `Expression`, accessor expression parsing
   and evaluation.
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the

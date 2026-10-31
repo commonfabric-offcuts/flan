@@ -1,6 +1,6 @@
 import { FabrivalArgumentError } from '@this/error';
 
-import { JsonNode } from '#p/JsonNode';
+import { JsonNode } from '#x/JsonNode';
 
 /**
  * One member of a JSON object as read from the text: its key, where the key
