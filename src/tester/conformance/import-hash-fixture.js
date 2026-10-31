@@ -11,7 +11,7 @@
  * `hash-conformance.md` beside the fixture in `labs`. This tool writes, into
  * `<out-dir>` (whose name is the area), one case file per entry,
  * `<area>-<N>.txt`, numbered in fixture order among the entries written: the
- * entry's `text` as a `value.txt` section, and one command which reads it
+ * entry's `text` as a `value.fvj1` section, and one command which reads it
  * as FVJ1 and evaluates `value.hashUsing("fid1"); value.hash` (`fid1` being
  * the language's default algorithm), expecting the entry's hash in compact
  * form, `(#fid1:<base64url>#)`, twice. The unit test
@@ -113,10 +113,10 @@ function caseTextOf(fvi, entry) {
   const args     = ['--read-format=fvj1', '--write-format=compact'];
 
   writer.comment(`Generated from the labs hash conformance fixture, entry "${entry.name}" (${entry.section}). Regenerate with scripts/dev-sync-labs-fixtures.`);
-  writer.file('value.txt', `${entry.text}\n`);
+  writer.file('value.fvj1', `${entry.text}\n`);
   writer.command(
     CaseWriter.fviCommand(
-      [...args, 'value.hashUsing("fid1"); value.hash'], 'value.txt'),
+      [...args, 'value.hashUsing("fid1"); value.hash'], 'value.fvj1'),
     { stdout: `${expected}${expected}` });
 
   return writer.text;

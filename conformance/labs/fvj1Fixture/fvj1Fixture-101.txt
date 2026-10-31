@@ -4,13 +4,13 @@
 # with scripts/dev-sync-labs-fixtures.
 #
 
-value.txt:
+value.fvj1:
 fvj1:{"/Link@1":{"/quote":{"/quote":{"/Link@1":{"id":"x"}}}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.type; value.tag; value.payload.type; value.payload.size; value.payload["/quote"].type; value.payload["/quote"].size; value.payload["/quote"]["/Link@1"].type; value.payload["/quote"]["/Link@1"].size' \
-  < value.txt
+  < value.fvj1
 "instance"
 "Link@1"
 "record"
@@ -22,10 +22,10 @@ $ fvi --read-format=fvj1 --write-format=compact \
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["/quote"]["/Link@1"]["id"]' < value.txt
+  'value.payload["/quote"]["/Link@1"]["id"]' < value.fvj1
 fvj1:"x"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
 fvj1:{"/Link@1":{"/quote":{"/quote":{"/Link@1":{"id":"x"}}}}}
 --

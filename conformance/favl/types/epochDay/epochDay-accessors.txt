@@ -1,0 +1,92 @@
+#
+# Accessors and methods on `epochDay` values.
+#
+
+#
+# Value: (= epochDay: 1_000 =)
+#
+
+value-1.favl:
+(= epochDay: 1_000 =)
+--
+
+$ fvi --write-format=compact 'value.type; value.value; value.value.type' < \
+  value-1.favl
+"epochDay"
+1000
+"integer"
+--
+
+$ fvi value.length < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi value.size < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi value.payload < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi value.tag < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi value.string < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.string`: Cannot get `.string` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi value.bytes < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.bytes`: Cannot get `.bytes` of a value of type `epochDay`.
+--
+exit 1
+
+$ fvi 'value[0]' < value-1.favl
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `epochDay`.
+--
+exit 1
+
+$ fvi 'value["value"]' < value-1.favl
+--
+stderr:
+fvi: stdin: In step `["value"]`: Cannot index a value of type `epochDay`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.favl
+(#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#)
+(#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#)
+--
+
+#
+# Value: (= epochDay: -0x10 =)
+#
+
+value-2.favl:
+(= epochDay: -0x10 =)
+--
+
+$ fvi --write-format=compact 'value.type; value.value' < value-2.favl
+"epochDay"
+-16
+--

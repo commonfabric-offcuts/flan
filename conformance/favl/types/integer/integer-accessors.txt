@@ -1,0 +1,110 @@
+#
+# Accessors and methods on `integer` values.
+#
+
+#
+# Value: -12345
+#
+
+value-1.favl:
+-12345
+--
+
+$ fvi --write-format=compact value.type < value-1.favl
+"integer"
+--
+
+$ fvi value.length < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `integer`.
+--
+exit 1
+
+$ fvi value.size < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `integer`.
+--
+exit 1
+
+$ fvi 'value[0]' < value-1.favl
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
+--
+exit 1
+
+$ fvi value.tag < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `integer`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.favl
+(#fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs#)
+(#fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs#)
+--
+
+#
+# Integers in every input spelling: hex, binary, separators, signs.
+#
+
+value-2.favl:
+[0x1F, 0xab, -0x10, +0x10, 0b101, -0b101, 1_000_000, 0x_ff, 0b_1010, +7, 0x1e5, 0x1_0000_0000_0000_0000, 0x0]
+--
+
+$ fvi --write-format=compact \
+  'value.size; value[0]; value[1]; value[2]; value[3]; value[4]; value[5]; value[6]; value[7]; value[8]; value[9]; value[10]; value[10].type; value[11]; value[12]' \
+  < value-2.favl
+13
+31
+171
+-16
+16
+5
+-5
+1000000
+255
+10
+7
+485
+"integer"
+18446744073709551616
+0
+--
+
+#
+# Value: [0X1f, 0B11, 0xDEAD_beef, -0XfF]
+#
+
+value-3.favl:
+[0X1f, 0B11, 0xDEAD_beef, -0XfF]
+--
+
+$ fvi --write-format=compact \
+  'value.size; value[0]; value[1]; value[2]; value[3]' < value-3.favl
+4
+31
+3
+3735928559
+-255
+--
+
+#
+# Value: [0x00ff, 0b0001, 0x0_0_1, 0X0A]
+#
+
+value-4.favl:
+[0x00ff, 0b0001, 0x0_0_1, 0X0A]
+--
+
+$ fvi --write-format=compact \
+  'value.size; value[0]; value[1]; value[2]; value[3]' < value-4.favl
+4
+255
+1
+1
+10
+--

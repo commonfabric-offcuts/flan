@@ -6,13 +6,13 @@
 # An FVJ1 instance of an unknown tag with a record state.
 #
 
-value-1.txt:
+value-1.fvj1:
 fvj1:{"/Donut@2":{"coated":true,"filled":false,"n":{"/BigInt@1":"AQ"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.type; value.tag; value.payload["n"]; value.payload["n"].type; value.payload["coated"]; value.payload.size' \
-  < value-1.txt
+  < value-1.fvj1
 "instance"
 "Donut@2"
 1
@@ -25,12 +25,12 @@ true
 # Value: fvj1:[1,{"/hole":2},{"/Undefined@1":null},"x"]
 #
 
-value-2.txt:
+value-2.fvj1:
 fvj1:[1,{"/hole":2},{"/Undefined@1":null},"x"]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type; value.length; value.size; value[0]; value[0].type' < value-2.txt
+  'value.type; value.length; value.size; value[0]; value[0].type' < value-2.fvj1
 "array"
 5
 3
@@ -38,7 +38,7 @@ $ fvi --read-format=fvj1 --write-format=compact \
 "float"
 --
 
-$ fvi --read-format=fvj1 'value[1]' < value-2.txt
+$ fvi --read-format=fvj1 'value[1]' < value-2.fvj1
 --
 stderr:
 fvi: stdin: In step `[1]`: Index 1 is a hole.
@@ -46,7 +46,7 @@ fvi: stdin: In step `[1]`: Index 1 is a hole.
 exit 1
 
 $ fvi --read-format=fvj1 --write-format=compact 'value[3]; value[4].length' < \
-  value-2.txt
+  value-2.fvj1
 undefined
 1
 --

@@ -133,7 +133,7 @@ export class ValueTokenizer extends BaseTokenizer {
   //
 
   /**
-   * @type {ReadonlyArray<string>} The punctuation tokens of the value syntax,
+   * @type {ReadonlyArray<string>} The punctuation tokens of FAVL,
    * longest first so that the longest match wins.
    */
   static PUNCTUATION = Object.freeze([

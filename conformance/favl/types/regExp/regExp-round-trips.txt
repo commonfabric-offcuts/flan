@@ -1,0 +1,136 @@
+#
+# Canonical round trips of `regExp` values: the compact and indented forms are
+# each other's output.
+#
+
+indented-1.favl:
+(=
+  regExp: {
+    flags: "i",
+    flavor: "es2025",
+    source: "a+b"
+  }
+=)
+--
+
+compact-1.favl:
+(=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
+--
+
+$ fvi --write-format=compact < indented-1.favl
+-- < compact-1.favl
+
+$ fvi < compact-1.favl
+-- < indented-1.favl
+
+$ fvi < indented-1.favl
+-- < indented-1.favl
+
+$ fvi --write-format=compact < compact-1.favl
+-- < compact-1.favl
+
+indented-2.favl:
+(=
+  regExp: {
+    flags: "",
+    flavor: "es2025",
+    source: "^\\d{3}-\\d{4}$"
+  }
+=)
+--
+
+compact-2.favl:
+(=regExp:{flags:"",flavor:"es2025",source:"^\\d{3}-\\d{4}$"}=)
+--
+
+$ fvi --write-format=compact < indented-2.favl
+-- < compact-2.favl
+
+$ fvi < compact-2.favl
+-- < indented-2.favl
+
+$ fvi < indented-2.favl
+-- < indented-2.favl
+
+$ fvi --write-format=compact < compact-2.favl
+-- < compact-2.favl
+
+indented-3.favl:
+(=
+  regExp: {
+    flags: "x",
+    flavor: "pcre2",
+    source: "(?<year>\\d{4})"
+  }
+=)
+--
+
+compact-3.favl:
+(=regExp:{flags:"x",flavor:"pcre2",source:"(?<year>\\d{4})"}=)
+--
+
+$ fvi --write-format=compact < indented-3.favl
+-- < compact-3.favl
+
+$ fvi < compact-3.favl
+-- < indented-3.favl
+
+$ fvi < indented-3.favl
+-- < indented-3.favl
+
+$ fvi --write-format=compact < compact-3.favl
+-- < compact-3.favl
+
+indented-4.favl:
+(=
+  regExp: {
+    flags: "",
+    flavor: "",
+    source: ""
+  }
+=)
+--
+
+compact-4.favl:
+(=regExp:{flags:"",flavor:"",source:""}=)
+--
+
+$ fvi --write-format=compact < indented-4.favl
+-- < compact-4.favl
+
+$ fvi < compact-4.favl
+-- < indented-4.favl
+
+$ fvi < indented-4.favl
+-- < indented-4.favl
+
+$ fvi --write-format=compact < compact-4.favl
+-- < compact-4.favl
+
+indented-5.favl:
+{
+  pattern: (=
+    regExp: {
+      flags: "g",
+      flavor: "es2025",
+      source: "x"
+    }
+  =)
+}
+--
+
+compact-5.favl:
+{pattern:(=regExp:{flags:"g",flavor:"es2025",source:"x"}=)}
+--
+
+$ fvi --write-format=compact < indented-5.favl
+-- < compact-5.favl
+
+$ fvi < compact-5.favl
+-- < indented-5.favl
+
+$ fvi < indented-5.favl
+-- < indented-5.favl
+
+$ fvi --write-format=compact < compact-5.favl
+-- < compact-5.favl

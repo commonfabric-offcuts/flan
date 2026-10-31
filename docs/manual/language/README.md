@@ -2,6 +2,8 @@ Language
 ========
 
 This is the manual for the language for writing and accessing `FabricValue`s.
+Its native text syntax is the **Fabric Value Literal** syntax, **FAVL** for
+short; a file holding FAVL text takes the suffix `.favl`.
 
 A `FabricValue` is a piece of data drawn from a fixed set of
 [datatypes](./datatypes). That set covers everything representable in JSON, a
@@ -11,14 +13,15 @@ integers), and a general-purpose "instance" type for type-tagged data.
 
 The language has two parts:
 
-* A **value syntax** for writing values as text, and for turning values back
-  into text. This is what `fvi` reads on its input and writes on its output,
-  and what the `fabrival` library parses and produces.
+* The **value syntax**, FAVL, for writing values as text, and for turning
+  values back into text. This is what `fvi` reads on its input and writes on
+  its output by default, and what the `fabrival` library parses and produces.
+  The output forms (compact and simple indented) are both FAVL.
 * An **accessor syntax** for navigating within a value: picking out an element
   of an array, a property of a record, the payload of an instance, the length
   of a string, and so on.
 
-The value syntax looks a lot like JSON and JavaScript, and the resemblance is
+FAVL looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This language is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
 spacing in numbers, `void` array holes, or the `(: ... :)` delimiters), the
@@ -31,7 +34,7 @@ divergence is by design rather than by accident.
 The language is defined over Unicode code points: a text is a sequence of
 code points, and every rule below, and every location in an error message, is
 in those terms. When a text is carried as bytes, the encoding is UTF-8. This
-applies to the value syntax and to [FVJ1](./fvj1.md) alike.
+applies to FAVL and to [FVJ1](./fvj1.md) alike.
 
 * Input bytes must be well-formed UTF-8. An invalid byte sequence is a syntax
   error, located at the start of the sequence; it is never read as a

@@ -12,7 +12,7 @@
  * area):
  *
  * * `<area>-<N>.txt`, one case file per `probes` entry, numbered in fixture
- *   order among those entries: the entry's `text` as a `value.txt` section,
+ *   order among those entries: the entry's `text` as a `value.fvj1` section,
  *   then commands reading the file as FVJ1, consecutive probes written in
  *   the same format joined into one command's expression list. A fragment
  *   at a path becomes an expression writing the accessed node as FVJ1 and
@@ -23,7 +23,7 @@
  *   and exit 1. Last comes the re-encode
  *   step: a command writing the value as FVJ1 and expecting `canonical`
  *   where the entry has it and `text` otherwise.
- * * `<area>-rejects.txt`: for each `refused` entry, a `reject-<N>.txt`
+ * * `<area>-rejects.txt`: for each `refused` entry, a `reject-<N>.fvj1`
  *   section (no trailing newline) and a command reading it as one FVJ1
  *   value, expecting the reference's stderr and exit 1.
  *
@@ -541,7 +541,7 @@ function probedCaseOf(fvi, entry, checks, reencoded) {
   const value  = `${entry.text}\n`;
 
   writer.comment(`Generated from the labs FVJ1 conformance fixture, entry "${entry.name}" (${entry.section}). Regenerate with scripts/dev-sync-labs-fixtures.`);
-  writer.file('value.txt', value);
+  writer.file('value.fvj1', value);
 
   // Consecutive checks written in the same format become one command with
   // an expression list; a failing check is a command of its own.
@@ -552,14 +552,14 @@ function probedCaseOf(fvi, entry, checks, reencoded) {
       const run = runOf(checks, i, (c) => c.fvj1 !== undefined);
       writer.command(
         CaseWriter.fviCommand(
-          [...read, '--write-format=fvj1', exprListOf(run)], 'value.txt'),
+          [...read, '--write-format=fvj1', exprListOf(run)], 'value.fvj1'),
         { stdout: run.map((c) => `${c.fvj1}\n`).join('') });
       i += run.length - 1;
     } else if (check.value !== undefined) {
       const run = runOf(checks, i, (c) => c.value !== undefined);
       writer.command(
         CaseWriter.fviCommand(
-          [...read, '--write-format=compact', exprListOf(run)], 'value.txt'),
+          [...read, '--write-format=compact', exprListOf(run)], 'value.fvj1'),
         { stdout: run.map((c) => compactOf(fvi, c.value)).join('') });
       i += run.length - 1;
     } else {
@@ -567,14 +567,14 @@ function probedCaseOf(fvi, entry, checks, reencoded) {
       if (result.status !== 1) {
         throw new Error(`${entry.name}: expected \`${check.expr}\` to fail; got status ${result.status}`);
       }
-      writer.command(CaseWriter.fviCommand([...read, check.expr], 'value.txt'),
+      writer.command(CaseWriter.fviCommand([...read, check.expr], 'value.fvj1'),
         { stdout: '', stderr: result.stderr, status: 1 });
     }
   }
 
   if (reencoded !== null) {
     writer.command(
-      CaseWriter.fviCommand([...read, '--write-format=fvj1'], 'value.txt'),
+      CaseWriter.fviCommand([...read, '--write-format=fvj1'], 'value.fvj1'),
       { stdout: `${reencoded}\n` });
   }
 
@@ -653,7 +653,7 @@ function main() {
         }
 
         rejected++;
-        const name = `reject-${rejected}.txt`;
+        const name = `reject-${rejected}.fvj1`;
         rejects.comment(`Entry "${c.name}" (${c.section}).`);
         rejects.file(name, c.text);
         rejects.command(

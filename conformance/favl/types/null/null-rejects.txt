@@ -1,0 +1,14 @@
+#
+# Texts the parser refuses as `null` values, with their errors.
+#
+
+reject-1.favl:
+nul
+-- no-newline
+
+$ fvi --read=one-value < reject-1.favl
+--
+stderr:
+fvi: stdin:1:1: Unexpected word: `nul`.
+--
+exit 1

@@ -7,11 +7,11 @@
 # Entry "number literal negative zero" (3-json-encoding.md section 1.1).
 #
 
-reject-1.txt:
+reject-1.fvj1:
 fvj1:-0
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-1.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-1.fvj1
 --
 stderr:
 fvi: stdin:1:6: Negative zero is written only as `SpecialNumber@1`.
@@ -23,11 +23,11 @@ exit 1
 # 1.1).
 #
 
-reject-2.txt:
+reject-2.fvj1:
 fvj1:1e400
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-2.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-2.fvj1
 --
 stderr:
 fvi: stdin:1:6: Number out of range: `1e400`.
@@ -38,11 +38,11 @@ exit 1
 # Entry "record naming a key twice" (3-json-encoding.md section 1.1).
 #
 
-reject-3.txt:
+reject-3.fvj1:
 fvj1:{"a":1,"a":2}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-3.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-3.fvj1
 --
 stderr:
 fvi: stdin:1:13: Duplicate key: `a`.
@@ -53,11 +53,11 @@ exit 1
 # Entry "undefined with an empty-record state" (3-json-encoding.md section 5).
 #
 
-reject-4.txt:
+reject-4.fvj1:
 fvj1:{"/Undefined@1":{}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-4.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-4.fvj1
 --
 stderr:
 fvi: stdin:1:22: Bad state for `Undefined@1`: expected `null`.
@@ -68,11 +68,11 @@ exit 1
 # Entry "bigint state not minimal" (3-json-encoding.md section 3, `BigInt@1`).
 #
 
-reject-5.txt:
+reject-5.fvj1:
 fvj1:{"/BigInt@1":"AAA"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-5.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-5.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
@@ -84,11 +84,11 @@ exit 1
 # `BigInt@1`).
 #
 
-reject-6.txt:
+reject-6.fvj1:
 fvj1:{"/BigInt@1":"__8"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-6.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-6.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
@@ -100,11 +100,11 @@ exit 1
 # `BigInt@1`).
 #
 
-reject-7.txt:
+reject-7.fvj1:
 fvj1:{"/BigInt@1":"AH8"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-7.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-7.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
@@ -116,11 +116,11 @@ exit 1
 # `BigInt@1`).
 #
 
-reject-8.txt:
+reject-8.fvj1:
 fvj1:{"/BigInt@1":"_4A"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-8.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-8.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `BigInt@1`: integer bytes are not minimal.
@@ -132,11 +132,11 @@ exit 1
 # quantities).
 #
 
-reject-9.txt:
+reject-9.fvj1:
 fvj1:{"/EpochNsec@1":"AAA"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-9.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-9.fvj1
 --
 stderr:
 fvi: stdin:1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
@@ -148,11 +148,11 @@ exit 1
 # quantities).
 #
 
-reject-10.txt:
+reject-10.fvj1:
 fvj1:{"/EpochDay@1":"__8"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-10.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-10.fvj1
 --
 stderr:
 fvi: stdin:1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
@@ -164,11 +164,11 @@ exit 1
 # quantities).
 #
 
-reject-11.txt:
+reject-11.fvj1:
 fvj1:{"/DurationNsec@1":"AH8"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-11.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-11.fvj1
 --
 stderr:
 fvi: stdin:1:25: Bad state for `DurationNsec@1`: integer bytes are not minimal.
@@ -180,11 +180,11 @@ exit 1
 # quantities).
 #
 
-reject-12.txt:
+reject-12.fvj1:
 fvj1:{"/DurationDay@1":"_4A"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-12.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-12.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `DurationDay@1`: integer bytes are not minimal.
@@ -195,11 +195,11 @@ exit 1
 # Entry "bigint state of no bytes" (3-json-encoding.md section 3, `BigInt@1`).
 #
 
-reject-13.txt:
+reject-13.fvj1:
 fvj1:{"/BigInt@1":""}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-13.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-13.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `BigInt@1`: an integer needs at least one byte.
@@ -211,11 +211,11 @@ exit 1
 # section 3, base64url convention).
 #
 
-reject-14.txt:
+reject-14.fvj1:
 fvj1:{"/Bytes@1":"+/8"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-14.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-14.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url character: `+`.
@@ -227,11 +227,11 @@ exit 1
 # base64url convention).
 #
 
-reject-15.txt:
+reject-15.fvj1:
 fvj1:{"/Bytes@1":"A"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-15.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-15.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url length.
@@ -243,11 +243,11 @@ exit 1
 # base64url convention).
 #
 
-reject-16.txt:
+reject-16.fvj1:
 fvj1:{"/Bytes@1":"AQ I"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-16.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-16.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url character: ` `.
@@ -259,11 +259,11 @@ exit 1
 # base64url convention).
 #
 
-reject-17.txt:
+reject-17.fvj1:
 fvj1:{"/Bytes@1":"AR"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-17.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-17.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Non-canonical base64url: leftover bits are not zero.
@@ -275,11 +275,11 @@ exit 1
 # base64url convention).
 #
 
-reject-18.txt:
+reject-18.fvj1:
 fvj1:{"/Bytes@1":"AA="}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-18.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-18.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
@@ -291,11 +291,11 @@ exit 1
 # base64url convention).
 #
 
-reject-19.txt:
+reject-19.fvj1:
 fvj1:{"/Bytes@1":"AAA=="}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-19.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-19.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
@@ -307,11 +307,11 @@ exit 1
 # base64url convention).
 #
 
-reject-20.txt:
+reject-20.fvj1:
 fvj1:{"/Bytes@1":"AAAA="}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-20.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-20.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
@@ -323,11 +323,11 @@ exit 1
 # convention).
 #
 
-reject-21.txt:
+reject-21.fvj1:
 fvj1:{"/Bytes@1":"=="}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-21.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-21.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
@@ -338,11 +338,11 @@ exit 1
 # Entry "text without the prefix" (3-json-encoding.md section 1.1).
 #
 
-reject-22.txt:
+reject-22.fvj1:
 42
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-22.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-22.fvj1
 --
 stderr:
 fvi: stdin:1:1: Expected the `fvj1:` prefix.
@@ -353,11 +353,11 @@ exit 1
 # Entry "prefix in the wrong case" (3-json-encoding.md section 1.1).
 #
 
-reject-23.txt:
+reject-23.fvj1:
 FVJ1:42
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-23.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-23.fvj1
 --
 stderr:
 fvi: stdin:1:1: Expected the `fvj1:` prefix.
@@ -368,11 +368,11 @@ exit 1
 # Entry "prefix alone" (3-json-encoding.md section 1.1).
 #
 
-reject-24.txt:
+reject-24.fvj1:
 fvj1:
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-24.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-24.fvj1
 --
 stderr:
 fvi: stdin:1:6: Expected a value.
@@ -383,11 +383,11 @@ exit 1
 # Entry "prefix over broken JSON" (3-json-encoding.md section 1.1).
 #
 
-reject-25.txt:
+reject-25.fvj1:
 fvj1:{
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-25.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-25.fvj1
 --
 stderr:
 fvi: stdin:1:7: Expected a string key.
@@ -398,11 +398,11 @@ exit 1
 # Entry "malformed tag "bytes@1"" (3-json-encoding.md section 2).
 #
 
-reject-26.txt:
+reject-26.fvj1:
 fvj1:{"/bytes@1":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-26.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-26.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/bytes@1` is not a tag.
@@ -413,11 +413,11 @@ exit 1
 # Entry "malformed tag "By-tes@1"" (3-json-encoding.md section 2).
 #
 
-reject-27.txt:
+reject-27.fvj1:
 fvj1:{"/By-tes@1":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-27.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-27.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/By-tes@1` is not a tag.
@@ -428,11 +428,11 @@ exit 1
 # Entry "malformed tag "Bytes@0"" (3-json-encoding.md section 2).
 #
 
-reject-28.txt:
+reject-28.fvj1:
 fvj1:{"/Bytes@0":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-28.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-28.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/Bytes@0` is not a tag.
@@ -443,11 +443,11 @@ exit 1
 # Entry "malformed tag "Bytes@01"" (3-json-encoding.md section 2).
 #
 
-reject-29.txt:
+reject-29.fvj1:
 fvj1:{"/Bytes@01":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-29.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-29.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/Bytes@01` is not a tag.
@@ -458,11 +458,11 @@ exit 1
 # Entry "malformed tag "Bytes@1.0"" (3-json-encoding.md section 2).
 #
 
-reject-30.txt:
+reject-30.fvj1:
 fvj1:{"/Bytes@1.0":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-30.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-30.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/Bytes@1.0` is not a tag.
@@ -473,11 +473,11 @@ exit 1
 # Entry "malformed tag " Bytes@1"" (3-json-encoding.md section 2).
 #
 
-reject-31.txt:
+reject-31.fvj1:
 fvj1:{"/ Bytes@1":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-31.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-31.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/ Bytes@1` is not a tag.
@@ -488,11 +488,11 @@ exit 1
 # Entry "malformed tag "Bytes@1\n"" (3-json-encoding.md section 2).
 #
 
-reject-32.txt:
+reject-32.fvj1:
 fvj1:{"/Bytes@1\n":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-32.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-32.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/Bytes@1\n` is not a tag.
@@ -503,11 +503,11 @@ exit 1
 # Entry "bare slash key" (3-json-encoding.md section 9).
 #
 
-reject-33.txt:
+reject-33.fvj1:
 fvj1:{"/":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-33.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-33.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/` names no tag.
@@ -518,11 +518,11 @@ exit 1
 # Entry "tag beside a plain key" (3-json-encoding.md section 9).
 #
 
-reject-34.txt:
+reject-34.fvj1:
 fvj1:{"/Bytes@1":"AQ","a":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-34.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-34.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/Bytes@1` must be the only key of its object.
@@ -533,11 +533,11 @@ exit 1
 # Entry "two tags in one record" (3-json-encoding.md section 9).
 #
 
-reject-35.txt:
+reject-35.fvj1:
 fvj1:{"/Future@2":null,"/Other@1":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-35.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-35.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/Future@2` must be the only key of its object.
@@ -549,11 +549,11 @@ exit 1
 # array encoding).
 #
 
-reject-36.txt:
+reject-36.fvj1:
 fvj1:{"/hole":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-36.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-36.fvj1
 --
 stderr:
 fvi: stdin:1:7: `/hole` is allowed only as an array element.
@@ -565,11 +565,11 @@ exit 1
 # encoding).
 #
 
-reject-37.txt:
+reject-37.fvj1:
 fvj1:[{"/hole":0}]
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-37.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-37.fvj1
 --
 stderr:
 fvi: stdin:1:16: `/hole` must be a positive integer.
@@ -581,11 +581,11 @@ exit 1
 # encoding).
 #
 
-reject-38.txt:
+reject-38.fvj1:
 fvj1:[{"/hole":1.5}]
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-38.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-38.fvj1
 --
 stderr:
 fvi: stdin:1:16: `/hole` must be a positive integer.
@@ -597,11 +597,11 @@ exit 1
 # encoding).
 #
 
-reject-39.txt:
+reject-39.fvj1:
 fvj1:[{"/hole":"1"}]
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-39.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-39.fvj1
 --
 stderr:
 fvi: stdin:1:16: `/hole` must be a positive integer.
@@ -612,11 +612,11 @@ exit 1
 # Entry "object escape over an array" (3-json-encoding.md section 6).
 #
 
-reject-40.txt:
+reject-40.fvj1:
 fvj1:{"/object":[1]}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-40.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-40.fvj1
 --
 stderr:
 fvi: stdin:1:17: `/object` must hold an object.
@@ -627,11 +627,11 @@ exit 1
 # Entry "undefined with a numeric state" (3-json-encoding.md section 5).
 #
 
-reject-41.txt:
+reject-41.fvj1:
 fvj1:{"/Undefined@1":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-41.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-41.fvj1
 --
 stderr:
 fvi: stdin:1:22: Bad state for `Undefined@1`: expected `null`.
@@ -643,11 +643,11 @@ exit 1
 # 3, `SpecialNumber@1`).
 #
 
-reject-42.txt:
+reject-42.fvj1:
 fvj1:{"/SpecialNumber@1":"Infinity"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-42.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-42.fvj1
 --
 stderr:
 fvi: stdin:1:26: Bad state for `SpecialNumber@1`: expected one of `"-0"`, `"NaN"`, `"+Infinity"`, `"-Infinity"`.
@@ -659,11 +659,11 @@ exit 1
 # `Symbol@1`).
 #
 
-reject-43.txt:
+reject-43.fvj1:
 fvj1:{"/Symbol@1":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-43.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-43.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `Symbol@1`: expected a string.
@@ -674,11 +674,11 @@ exit 1
 # Entry "bytes with a null state" (3-json-encoding.md section 3).
 #
 
-reject-44.txt:
+reject-44.fvj1:
 fvj1:{"/Bytes@1":null}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-44.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-44.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: expected a string.
@@ -689,11 +689,11 @@ exit 1
 # Entry "hash with a numeric hash" (3-json-encoding.md section 3, `Hash@1`).
 #
 
-reject-45.txt:
+reject-45.fvj1:
 fvj1:{"/Hash@1":{"hash":7,"tag":"fid1"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-45.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-45.fvj1
 --
 stderr:
 fvi: stdin:1:25: Bad state for `Hash@1`: `hash` must be a string.
@@ -705,11 +705,11 @@ exit 1
 # `KeyPair@1`).
 #
 
-reject-46.txt:
+reject-46.fvj1:
 fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AA","publicKey":"+"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-46.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-46.fvj1
 --
 stderr:
 fvi: stdin:1:67: Bad state for `KeyPair@1`: Invalid base64url length.
@@ -721,11 +721,11 @@ exit 1
 # (3-json-encoding.md section 3, `Unavailable@1`).
 #
 
-reject-47.txt:
+reject-47.fvj1:
 fvj1:{"/Unavailable@1":{"errorKind":"general","reason":"pending"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-47.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-47.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error kind.
@@ -736,11 +736,11 @@ exit 1
 # Entry "object escape beside a plain key" (3-json-encoding.md section 9).
 #
 
-reject-48.txt:
+reject-48.fvj1:
 fvj1:{"/object":{"a":1},"b":2}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-48.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-48.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/object` must be the only key of its object.
@@ -751,11 +751,11 @@ exit 1
 # Entry "quote escape beside a plain key" (3-json-encoding.md section 9).
 #
 
-reject-49.txt:
+reject-49.fvj1:
 fvj1:{"/quote":1,"a":1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-49.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-49.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/quote` must be the only key of its object.
@@ -766,11 +766,11 @@ exit 1
 # Entry "link payload with a bare slash key" (3-json-encoding.md section 9).
 #
 
-reject-50.txt:
+reject-50.fvj1:
 fvj1:{"/Link@1":{"/x":1}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-50.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-50.fvj1
 --
 stderr:
 fvi: stdin:1:18: Reserved key `/x` is not a tag.
@@ -782,11 +782,11 @@ exit 1
 # array encoding).
 #
 
-reject-51.txt:
+reject-51.fvj1:
 fvj1:[{"/hole":-1}]
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-51.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-51.fvj1
 --
 stderr:
 fvi: stdin:1:16: `/hole` must be a positive integer.
@@ -798,11 +798,11 @@ exit 1
 # `Unavailable@1`).
 #
 
-reject-52.txt:
+reject-52.fvj1:
 fvj1:{"/Unavailable@1":"pending"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-52.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-52.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: expected an object.
@@ -814,11 +814,11 @@ exit 1
 # `Unavailable@1`).
 #
 
-reject-53.txt:
+reject-53.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"gone"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-53.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-53.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable reason: `gone`.
@@ -830,11 +830,11 @@ exit 1
 # `Unavailable@1`).
 #
 
-reject-54.txt:
+reject-54.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"error"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-54.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-54.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `error` requires an error kind.
@@ -846,11 +846,11 @@ exit 1
 # `Unavailable@1`).
 #
 
-reject-55.txt:
+reject-55.fvj1:
 fvj1:{"/Unavailable@1":{"errorKind":"nope","reason":"error"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-55.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-55.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable error kind: `nope`.
@@ -862,11 +862,11 @@ exit 1
 # 3, `Unavailable@1`).
 #
 
-reject-56.txt:
+reject-56.fvj1:
 fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":5,"reason":"error"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-56.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-56.fvj1
 --
 stderr:
 fvi: stdin:1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.
@@ -878,11 +878,11 @@ exit 1
 # `Unavailable@1`).
 #
 
-reject-57.txt:
+reject-57.fvj1:
 fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":null,"reason":"error"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-57.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-57.fvj1
 --
 stderr:
 fvi: stdin:1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.
@@ -894,11 +894,11 @@ exit 1
 # (3-json-encoding.md section 3, `Unavailable@1`).
 #
 
-reject-58.txt:
+reject-58.fvj1:
 fvj1:{"/Unavailable@1":{"errorMessage":"m","reason":"pending"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-58.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-58.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.
@@ -910,11 +910,11 @@ exit 1
 # `RegExp@1`).
 #
 
-reject-59.txt:
+reject-59.fvj1:
 fvj1:{"/RegExp@1":"a"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-59.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-59.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: expected an object.
@@ -926,11 +926,11 @@ exit 1
 # 3, `RegExp@1`).
 #
 
-reject-60.txt:
+reject-60.fvj1:
 fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":1}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-60.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-60.fvj1
 --
 stderr:
 fvi: stdin:1:58: Bad state for `RegExp@1`: `source` must be a string.
@@ -942,11 +942,11 @@ exit 1
 # 3, `RegExp@1`).
 #
 
-reject-61.txt:
+reject-61.fvj1:
 fvj1:{"/RegExp@1":{"flags":"","flavor":1,"source":"a"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-61.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-61.fvj1
 --
 stderr:
 fvi: stdin:1:40: Bad state for `RegExp@1`: `flavor` must be a string.
@@ -958,11 +958,11 @@ exit 1
 # `RegExp@1`).
 #
 
-reject-62.txt:
+reject-62.fvj1:
 fvj1:{"/RegExp@1":{"flavor":"es2025","source":"a"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-62.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-62.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flags`.
@@ -974,11 +974,11 @@ exit 1
 # `RegExp@1`).
 #
 
-reject-63.txt:
+reject-63.fvj1:
 fvj1:{"/RegExp@1":{"flags":"","source":"a"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-63.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-63.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flavor`.
@@ -990,11 +990,11 @@ exit 1
 # `RegExp@1`).
 #
 
-reject-64.txt:
+reject-64.fvj1:
 fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-64.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-64.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `source`.
@@ -1006,11 +1006,11 @@ exit 1
 # `RegExp@1`).
 #
 
-reject-65.txt:
+reject-65.fvj1:
 fvj1:{"/RegExp@1":{}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-65.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-65.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flags`.
@@ -1021,11 +1021,11 @@ exit 1
 # Entry "tag with no version" (3-json-encoding.md section 2).
 #
 
-reject-66.txt:
+reject-66.fvj1:
 fvj1:{"/EpochNsec":"AA"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-66.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-66.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/EpochNsec` is not a tag.
@@ -1037,11 +1037,11 @@ exit 1
 # `SpecialNumber@1`).
 #
 
-reject-67.txt:
+reject-67.fvj1:
 fvj1:{"/SpecialNumber@1":0}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-67.txt
+$ fvi --read=one-value --read-format=fvj1 < reject-67.fvj1
 --
 stderr:
 fvi: stdin:1:26: Bad state for `SpecialNumber@1`: expected a string.

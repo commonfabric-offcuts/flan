@@ -1,0 +1,80 @@
+#
+# Texts the parser refuses as `record` values, with their errors.
+#
+
+reject-1.favl:
+{a: 1,}
+-- no-newline
+
+$ fvi --read=one-value < reject-1.favl
+--
+stderr:
+fvi: stdin:1:7: Unexpected token `}`; expected a record key.
+--
+exit 1
+
+reject-2.favl:
+{a}
+-- no-newline
+
+$ fvi --read=one-value < reject-2.favl
+--
+stderr:
+fvi: stdin:1:3: Unexpected token `}`; expected `:`.
+--
+exit 1
+
+reject-3.favl:
+{a:}
+-- no-newline
+
+$ fvi --read=one-value < reject-3.favl
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `}`; expected a value.
+--
+exit 1
+
+reject-4.favl:
+{"a" 1}
+-- no-newline
+
+$ fvi --read=one-value < reject-4.favl
+--
+stderr:
+fvi: stdin:1:6: Unexpected token `1`; expected `:`.
+--
+exit 1
+
+reject-5.favl:
+{a: 1
+-- no-newline
+
+$ fvi --read=one-value < reject-5.favl
+--
+stderr:
+fvi: stdin:1:6: Expected `,` or `}`.
+--
+exit 1
+
+reject-6.favl:
+{01: 1}
+-- no-newline
+
+$ fvi --read=one-value < reject-6.favl
+--
+stderr:
+fvi: stdin:1:2: Invalid record key: `01`.
+--
+exit 1
+
+reject-7.favl:
+{a: 1 b: 2}
+-- no-newline
+
+$ fvi --read=one-value < reject-7.favl
+--
+stderr:
+fvi: stdin:1:7: Unexpected token `b`; expected `,` or `}`.
+--
+exit 1

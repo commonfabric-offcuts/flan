@@ -4,36 +4,36 @@
 # Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
-value.txt:
+value.fvj1:
 fvj1:[1,{"/hole":1},{"/Undefined@1":null},3]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'value.type; value.length' < \
-  value.txt
+  value.fvj1
 "array"
 4
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value[0]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value[0]' < value.fvj1
 fvj1:1
 --
 
-$ fvi --read-format=fvj1 'value[1]' < value.txt
+$ fvi --read-format=fvj1 'value[1]' < value.fvj1
 --
 stderr:
 fvi: stdin: In step `[1]`: Index 1 is a hole.
 --
 exit 1
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value[2]; value[3]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value[2]; value[3]' < value.fvj1
 fvj1:{"/Undefined@1":null}
 fvj1:3
 --
 
-$ fvi --read-format=fvj1 --write-format=compact value.size < value.txt
+$ fvi --read-format=fvj1 --write-format=compact value.size < value.fvj1
 3
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
 fvj1:[1,{"/hole":1},{"/Undefined@1":null},3]
 --

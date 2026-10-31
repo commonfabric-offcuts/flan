@@ -4,28 +4,28 @@
 # scripts/dev-sync-labs-fixtures.
 #
 
-value.txt:
+value.fvj1:
 fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < \
-  value.txt
+  value.fvj1
 "instance"
 "Error@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["type"]; value.payload["message"]' < value.txt
+  'value.payload["type"]; value.payload["message"]' < value.fvj1
 fvj1:"TypeError"
 fvj1:"not a donut"
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.payload.type; value.payload.size' < value.txt
+  'value.payload.type; value.payload.size' < value.fvj1
 "record"
 3
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
 fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
 --

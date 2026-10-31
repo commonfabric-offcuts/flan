@@ -277,7 +277,7 @@ Runs the conformance cases in `conformance/` against the built `fvi`
 implementations, by default all three: the JS CLI, the native Rust CLI, and
 the Rust `wasip2` CLI under `wasmtime`. `--fvi=<path>` runs against any other
 executable instead. `--only=<text>` restricts the run to case files whose path
-contains the text (an area path such as `valueLiteral/types/float/` or a group such
+contains the text (an area path such as `favl/types/float/` or a group such
 as `fvj1/` is the usual choice), and
 `--jobs=<n>` sets how many `fvi` processes run at once.
 
@@ -341,7 +341,7 @@ the font size (`--font-size`, pixels), and the device scale factor
 (`--scale`). The manual's images of the style demo
 (`docs/manual/images/style-demo-*.png`) are made with it by
 `scripts/dev-render-docs`, which runs the built `fvi` on
-`docs/manual/style-demo.txt` once per default color mode with a
+`docs/manual/style-demo.favl` once per default color mode with a
 `default` background added. The images are committed; re-run that after a
 change to a default palette, to the span kinds, or to the demo, and commit
 the result.

@@ -32,7 +32,7 @@ arguments      ::= value ("," value)*
   on. In `fvi`, it is the literal `value`, denoting the value that was read.
   (The syntax here is intentionally minimal, as of this writing.)
 * `[key]` is the **bracket form**. It looks up an element or property by key
-  or index. `string` and `integer` are the ordinary value syntaxes for those
+  or index. `string` and `integer` are the ordinary FAVL syntaxes for those
   types, so `value["x"]` and `value[2]` are both well-formed.
 * `.name` is the **getter form**. It retrieves a named property of the value
   itself, such as its length or its type. The set of getter names is fixed by

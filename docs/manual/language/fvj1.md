@@ -151,7 +151,7 @@ that specification requires, not a preference.
 |---------------|------|
 | `null`, `boolean` | `null`, `true`, `false` |
 | `string` | a JSON string; see below for the escaping |
-| `float`, finite and not negative zero | a JSON number, in the same shortest round-trip digits as the [value syntax](./datatypes/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324` |
+| `float`, finite and not negative zero | a JSON number, in the same shortest round-trip digits as [FAVL](./datatypes/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324` |
 | `float`, otherwise | `{"/SpecialNumber@1":"-0"}`, `"NaN"`, `"+Infinity"`, or `"-Infinity"` |
 | `integer` | `{"/BigInt@1":<base64url>}`, unpadded |
 | the temporal types | likewise, under `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` |

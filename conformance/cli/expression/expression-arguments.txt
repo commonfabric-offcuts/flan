@@ -2,14 +2,14 @@
 # Usage errors (status 2) versus value errors (status 1).
 #
 
-value.txt:
+value.favl:
 1
 --
 
 #
 # An expression that does not parse is a usage error.
 #
-$ fvi 'value[' < value.txt
+$ fvi 'value[' < value.favl
 --
 stderr:
 fvi: Invalid expression: 1:7: Expected a string or integer key.
@@ -20,14 +20,14 @@ exit 2
 #
 # An expression that cannot be evaluated is a value error.
 #
-$ fvi 'value[0]' < value.txt
+$ fvi 'value[0]' < value.favl
 --
 stderr:
 fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
 --
 exit 1
 
-$ fvi --bogus < value.txt
+$ fvi --bogus < value.favl
 --
 stderr:
 fvi: Unknown option: --bogus
@@ -35,7 +35,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --default-hash=md5 < value.txt
+$ fvi --default-hash=md5 < value.favl
 --
 stderr:
 fvi: Unknown hash algorithm: md5
@@ -43,7 +43,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --tty-color=bogus < value.txt
+$ fvi --tty-color=bogus < value.favl
 --
 stderr:
 fvi: Unknown color mode: bogus
@@ -54,7 +54,7 @@ exit 2
 #
 # At most one expression.
 #
-$ fvi value value < value.txt
+$ fvi value value < value.favl
 --
 stderr:
 fvi: At most one expression argument is allowed.
@@ -66,12 +66,12 @@ exit 2
 #
 # Expression lists: every expression, in order, for each value.
 #
-two.txt:
+two.favl:
 [1, 2]
 "abc"
 --
 
-$ fvi 'value.type; value.length' < two.txt
+$ fvi 'value.type; value.length' < two.favl
 "array"
 2
 "string"
@@ -81,7 +81,7 @@ $ fvi 'value.type; value.length' < two.txt
 #
 # A single trailing `;` is allowed.
 #
-$ fvi 'value.type;' < two.txt
+$ fvi 'value.type;' < two.favl
 "array"
 "string"
 --
@@ -98,7 +98,7 @@ $ fvi 'value["a;b"]; value.size' --value='{ "a;b": 5 }'
 # An evaluation error in the second expression: the first result is written,
 # then the error.
 #
-$ fvi 'value.type; value[0]' < value.txt
+$ fvi 'value.type; value[0]' < value.favl
 "integer"
 --
 stderr:
@@ -109,7 +109,7 @@ exit 1
 #
 # A parse error in the second expression is a usage error.
 #
-$ fvi 'value.type; value[' < value.txt
+$ fvi 'value.type; value[' < value.favl
 --
 stderr:
 fvi: Invalid expression: 1:19: Expected a string or integer key.

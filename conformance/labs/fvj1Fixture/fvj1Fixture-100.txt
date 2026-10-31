@@ -4,31 +4,31 @@
 # with scripts/dev-sync-labs-fixtures.
 #
 
-value.txt:
+value.fvj1:
 fvj1:{"/Error@1":{"bigint":{"/BigInt@1":"Ag"},"boolean":true,"message":"m","name":null,"null":null,"number":-1.5,"string":"s","symbol":{"/Symbol@1":"key"},"type":"Error","undefined":{"/Undefined@1":null}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < \
-  value.txt
+  value.fvj1
 "instance"
 "Error@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["type"]; value.payload["message"]' < value.txt
+  'value.payload["type"]; value.payload["message"]' < value.fvj1
 fvj1:"Error"
 fvj1:"m"
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.payload.type; value.payload.size' < value.txt
+  'value.payload.type; value.payload.size' < value.fvj1
 "record"
 10
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
   'value.payload["bigint"]; value.payload["boolean"]; value.payload["null"]; value.payload["number"]; value.payload["string"]; value.payload["symbol"]; value.payload["undefined"]' \
-  < value.txt
+  < value.fvj1
 fvj1:{"/BigInt@1":"Ag"}
 fvj1:true
 fvj1:null
@@ -38,6 +38,6 @@ fvj1:{"/Symbol@1":"key"}
 fvj1:{"/Undefined@1":null}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
 fvj1:{"/Error@1":{"bigint":{"/BigInt@1":"Ag"},"boolean":true,"message":"m","name":null,"null":null,"number":-1.5,"string":"s","symbol":{"/Symbol@1":"key"},"type":"Error","undefined":{"/Undefined@1":null}}}
 --

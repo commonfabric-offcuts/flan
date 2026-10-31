@@ -4,19 +4,19 @@
 # scripts/dev-sync-labs-fixtures.
 #
 
-value.txt:
+value.fvj1:
 fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < \
-  value.txt
+  value.fvj1
 "instance"
 "Error@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
   'value.payload["type"]; value.payload["name"]; value.payload["message"]; value.payload["stack"]; value.payload["cause"]' \
-  < value.txt
+  < value.fvj1
 fvj1:"TypeError"
 fvj1:"CustomError"
 fvj1:"boom"
@@ -25,15 +25,16 @@ fvj1:{"/BigInt@1":"BQ"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.payload.type; value.payload.size' < value.txt
+  'value.payload.type; value.payload.size' < value.fvj1
 "record"
 6
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["code"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["code"]' < \
+  value.fvj1
 fvj1:7
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
 fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
 --

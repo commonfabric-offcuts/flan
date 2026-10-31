@@ -10,10 +10,11 @@ related.
 A `FabricValue` covers everything representable in JSON, a set of additional
 types to cover further territory available in JavaScript (such as `undefined`,
 symbols, byte arrays, and arbitrary-precision integers), and a general
-"instance" type for type-tagged data. It has its own text syntax, which
-resembles JSON and JavaScript where that is convenient and deliberately
-diverges where it isn't. The syntax, the canonical output forms, and the
-accessor language are all specified in the [manual](./docs/manual).
+"instance" type for type-tagged data. It has its own text syntax, the Fabric
+Value Literal syntax (FAVL, files `.favl`), which resembles JSON and
+JavaScript where that is convenient and deliberately diverges where it isn't.
+The syntax, the canonical output forms, and the accessor language are all
+specified in the [manual](./docs/manual).
 
 The reference implementation is pure JavaScript (ECMAScript 2026). It also has
 an implementation in Rust. It can be built as both a standalone CLI and in

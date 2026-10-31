@@ -1,0 +1,124 @@
+#
+# Texts the parser refuses as `integer` values, with their errors.
+#
+
+reject-1.favl:
+007
+-- no-newline
+
+$ fvi --read=one-value < reject-1.favl
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `007`.
+--
+exit 1
+
+reject-2.favl:
+00
+-- no-newline
+
+$ fvi --read=one-value < reject-2.favl
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `00`.
+--
+exit 1
+
+reject-3.favl:
+-01
+-- no-newline
+
+$ fvi --read=one-value < reject-3.favl
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `-01`.
+--
+exit 1
+
+reject-4.favl:
+_1
+-- no-newline
+
+$ fvi --read=one-value < reject-4.favl
+--
+stderr:
+fvi: stdin:1:1: Unexpected character: `_`.
+--
+exit 1
+
+reject-5.favl:
+1_
+-- no-newline
+
+$ fvi --read=one-value < reject-5.favl
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1_`.
+--
+exit 1
+
+reject-6.favl:
+0x
+-- no-newline
+
+$ fvi --read=one-value < reject-6.favl
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `0x`.
+--
+exit 1
+
+reject-7.favl:
+0b
+-- no-newline
+
+$ fvi --read=one-value < reject-7.favl
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `0b`.
+--
+exit 1
+
+reject-8.favl:
+0x_
+-- no-newline
+
+$ fvi --read=one-value < reject-8.favl
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `0x_`.
+--
+exit 1
+
+reject-9.favl:
+0b2
+-- no-newline
+
+$ fvi --read=one-value < reject-9.favl
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `0b2`.
+--
+exit 1
+
+reject-10.favl:
+0xg
+-- no-newline
+
+$ fvi --read=one-value < reject-10.favl
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `0xg`.
+--
+exit 1
+
+reject-11.favl:
++-1
+-- no-newline
+
+$ fvi --read=one-value < reject-11.favl
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `+-1`.
+--
+exit 1

@@ -4,23 +4,23 @@
 # scripts/dev-sync-labs-fixtures.
 #
 
-value.txt:
+value.fvj1:
 fvj1:{"10":"ten","2":"two","a":"a"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size' < \
-  value.txt
+  value.fvj1
 "record"
 3
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value["10"]; value["2"]; value["a"]' < value.txt
+  'value["10"]; value["2"]; value["a"]' < value.fvj1
 fvj1:"ten"
 fvj1:"two"
 fvj1:"a"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
 fvj1:{"10":"ten","2":"two","a":"a"}
 --

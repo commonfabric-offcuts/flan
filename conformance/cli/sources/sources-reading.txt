@@ -2,48 +2,48 @@
 # Where input comes from: files, stdin, and the command line.
 #
 
-one.txt:
+one.favl:
 1
 --
 
-two.txt:
+two.favl:
 "two"
 --
 
 #
 # A value cannot straddle the boundary between files.
 #
-open.txt:
+open.favl:
 [2,
 --
 
-close.txt:
+close.favl:
 3]
 --
 
-$ fvi --read-from=one.txt
+$ fvi --read-from=one.favl
 1
 --
 
 #
 # Several files in series mode, in order.
 #
-$ fvi --read-from=one.txt --read-from=two.txt --write-format=compact
+$ fvi --read-from=one.favl --read-from=two.favl --write-format=compact
 1
 "two"
 --
 
-$ fvi --read-from=open.txt --read-from=close.txt --write-format=compact
+$ fvi --read-from=open.favl --read-from=close.favl --write-format=compact
 --
 stderr:
-fvi: open.txt:2:1: Expected a value.
+fvi: open.favl:2:1: Expected a value.
 --
 exit 1
 
 #
 # `-` is stdin, and mixes with files.
 #
-$ fvi --read-from=one.txt --read-from=- --write-format=compact < two.txt
+$ fvi --read-from=one.favl --read-from=- --write-format=compact < two.favl
 1
 "two"
 --
@@ -60,7 +60,7 @@ $ fvi --value='"blorp"' --value='"bloop"'
 #
 # `--read=one-literal-string` reads its one source as text.
 #
-$ fvi --read=one-literal-string --read-from=one.txt
+$ fvi --read=one-literal-string --read-from=one.favl
 "1\n"
 --
 
@@ -78,7 +78,7 @@ exit 2
 #
 # `--read-from` may be repeated only in value-stream mode.
 #
-$ fvi --read=one-value --read-from=one.txt --read-from=two.txt
+$ fvi --read=one-value --read-from=one.favl --read-from=two.favl
 --
 stderr:
 fvi: `--read-from` can only be repeated with `--read=value-stream`.
@@ -89,7 +89,7 @@ exit 2
 #
 # `--value` is mutually exclusive with `--read-from`.
 #
-$ fvi --read-from=one.txt --value=1
+$ fvi --read-from=one.favl --value=1
 --
 stderr:
 fvi: `--value` cannot be combined with `--read-from`.

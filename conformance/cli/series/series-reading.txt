@@ -2,7 +2,7 @@
 # The default read mode: a series of values, each written as it is read.
 #
 
-many.txt:
+many.favl:
 true
 false
 [10, 20]
@@ -12,29 +12,29 @@ false
 #
 # Two adjacent values with no whitespace between, and comments between values.
 #
-adjacent.txt:
+adjacent.favl:
 [1][2] // one
 /* two */ 3
 --
 
-empty.txt:
+empty.favl:
 --
 
 #
 # A value, then text that is not a value.
 #
-leftover.txt:
+leftover.favl:
 1 ]
 --
 
 #
 # Only whitespace: no value at all.
 #
-blank.txt:
+blank.fvj1:
   
 -- no-newline
 
-two.txt:
+two.favl:
 1 2
 --
 
@@ -42,14 +42,14 @@ series.fvj1:
 fvj1:1 fvj1:[2]
 --
 
-$ fvi --write-format=compact < many.txt
+$ fvi --write-format=compact < many.favl
 true
 false
 [10,20]
 [30]
 --
 
-$ fvi --write-format=compact < adjacent.txt
+$ fvi --write-format=compact < adjacent.favl
 [1]
 [2]
 3
@@ -58,13 +58,13 @@ $ fvi --write-format=compact < adjacent.txt
 #
 # Zero values is fine: no output, success.
 #
-$ fvi < empty.txt
+$ fvi < empty.favl
 --
 
 #
 # The good value is written before the error for the leftover text.
 #
-$ fvi < leftover.txt
+$ fvi < leftover.favl
 1
 --
 stderr:
@@ -75,7 +75,7 @@ exit 1
 #
 # `--read=one-value` with zero values.
 #
-$ fvi --read=one-value < blank.txt
+$ fvi --read=one-value < blank.fvj1
 --
 stderr:
 fvi: stdin:1:3: Expected a value; found none.
@@ -85,7 +85,7 @@ exit 1
 #
 # `--read=one-value` with two values.
 #
-$ fvi --read=one-value < two.txt
+$ fvi --read=one-value < two.favl
 --
 stderr:
 fvi: stdin:1:3: Unexpected token `2`; expected end of input after the value.
@@ -103,7 +103,7 @@ $ fvi --read-format=fvj1 --write-format=compact < series.fvj1
 #
 # FVJ1 under `--read=one-value` with no value.
 #
-$ fvi --read-format=fvj1 --read=one-value < blank.txt
+$ fvi --read-format=fvj1 --read=one-value < blank.fvj1
 --
 stderr:
 fvi: stdin:1:3: Expected a value; found none.

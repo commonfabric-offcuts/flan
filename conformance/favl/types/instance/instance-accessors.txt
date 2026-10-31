@@ -1,0 +1,146 @@
+#
+# Accessors and methods on `instance` values.
+#
+
+#
+# An instance with a record payload.
+#
+
+value-1.favl:
+(:
+  Biscuit@1: {
+    flavor: "butter",
+    flaky: true
+  }
+:)
+--
+
+$ fvi --write-format=compact \
+  'value.type; value.tag; value.payload; value.payload["flavor"]' < value-1.favl
+"instance"
+"Biscuit@1"
+{flaky:true,flavor:"butter"}
+"butter"
+--
+
+$ fvi value.size < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `instance`.
+--
+exit 1
+
+$ fvi value.length < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `instance`.
+--
+exit 1
+
+$ fvi value.string < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.string`: Cannot get `.string` of a value of type `instance`.
+--
+exit 1
+
+$ fvi 'value[0]' < value-1.favl
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `instance`.
+--
+exit 1
+
+$ fvi 'value["flavor"]' < value-1.favl
+--
+stderr:
+fvi: stdin: In step `["flavor"]`: Cannot index a value of type `instance`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.favl
+(#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#)
+(#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#)
+--
+
+#
+# An instance with a versionless tag and a null payload.
+#
+
+value-2.favl:
+(:
+  Bloop: null
+:)
+--
+
+$ fvi --write-format=compact 'value.tag; value.payload' < value-2.favl
+"Bloop"
+null
+--
+
+#
+# Value: (: "Abc": [1, 2] :)
+#
+
+value-3.favl:
+(: "Abc": [1, 2] :)
+--
+
+$ fvi --write-format=compact \
+  'value.type; value.tag; value.payload.type; value.payload.length; value.payload[1]' \
+  < value-3.favl
+"instance"
+"Abc"
+"array"
+2
+2
+--
+
+#
+# Value: (: Ver@10: (# 0x 00 ff #) :)
+#
+
+value-4.favl:
+(: Ver@10: (# 0x 00 ff #) :)
+--
+
+$ fvi --write-format=compact \
+  'value.tag; value.payload.type; value.payload.size; value.payload[1]; value.payload' \
+  < value-4.favl
+"Ver@10"
+"bytes"
+2
+255
+(#0x 00ff#)
+--
+
+#
+# Value: (: "": 1 :)
+#
+
+value-5.favl:
+(: "": 1 :)
+--
+
+$ fvi --write-format=compact 'value.type; value.tag; value.payload' < \
+  value-5.favl
+"instance"
+""
+1
+--
+
+#
+# Value: (: Bytes@1: "AQ" :)
+#
+
+value-6.favl:
+(: Bytes@1: "AQ" :)
+--
+
+$ fvi --write-format=compact \
+  'value.type; value.tag; value.hashUsing("fid1"); value.hash' < value-6.favl
+"instance"
+"Bytes@1"
+(#fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg#)
+(#fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg#)
+--

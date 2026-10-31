@@ -68,7 +68,7 @@ export class SpanKind {
    */
   static NULL = new SpanKind('null');
 
-  /** @type {SpanKind} A keyword of the value syntax: `void`, and `0x`. */
+  /** @type {SpanKind} A keyword of FAVL: `void`, and the base markers. */
   static KEYWORD = new SpanKind('keyword');
 
   /**

@@ -4,12 +4,12 @@
 # scripts/dev-sync-labs-fixtures.
 #
 
-value.txt:
+value.fvj1:
 fvj1:{"/Symbol@1":""}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing("fid1"); value.hash' < value.txt
+  'value.hashUsing("fid1"); value.hash' < value.fvj1
 (#fid1:8L61Ivf1NJ9AqdZRfQF4icL3wQ6mIs8Arx3cCPVKd7c#)
 (#fid1:8L61Ivf1NJ9AqdZRfQF4icL3wQ6mIs8Arx3cCPVKd7c#)
 --

@@ -1,0 +1,95 @@
+#
+# Accessors and methods on `regExp` values.
+#
+
+#
+# A regular expression with the default flavor.
+#
+
+value-1.favl:
+(= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
+--
+
+$ fvi --write-format=compact \
+  'value.type; value.source; value.source.type; value.flags; value.flavor; value.source.length' \
+  < value-1.favl
+"regExp"
+"a+b"
+"string"
+"i"
+"es2025"
+3
+--
+
+$ fvi value.payload < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `regExp`.
+--
+exit 1
+
+$ fvi value.value < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.value`: Cannot get `.value` of a value of type `regExp`.
+--
+exit 1
+
+$ fvi value.size < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `regExp`.
+--
+exit 1
+
+$ fvi value.length < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `regExp`.
+--
+exit 1
+
+$ fvi value.tag < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `regExp`.
+--
+exit 1
+
+$ fvi 'value[0]' < value-1.favl
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `regExp`.
+--
+exit 1
+
+$ fvi 'value["source"]' < value-1.favl
+--
+stderr:
+fvi: stdin: In step `["source"]`: Cannot index a value of type `regExp`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.favl
+(#fid1:A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw#)
+(#fid1:A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw#)
+--
+
+#
+# A regular expression with another flavor, fields out of order.
+#
+
+value-2.favl:
+(= regExp: { flavor: "pcre2", flags: "", source: "\\d+" } =)
+--
+
+$ fvi --write-format=compact \
+  'value.type; value.source; value.source.length; value.flags; value.flags.length; value.flavor' \
+  < value-2.favl
+"regExp"
+"\\d+"
+3
+""
+0
+"pcre2"
+--

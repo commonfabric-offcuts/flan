@@ -25,8 +25,8 @@ fvi --help
 fvi --version
 ```
 
-* `--read-format=value-literal`: Read values written in the value syntax. The
-  default.
+* `--read-format=favl`: Read values written in FAVL, the value literal syntax.
+  The default.
 * `--read-format=fvj1`: Read values in the FVJ1 encoding.
 * `--write-format=simple-indented`: Write in simple indented form. The default.
 * `--write-format=compact`: Write in compact single-line form.
@@ -45,7 +45,7 @@ fvi --version
 * `--tty-color-mode=<mode>`: Which default palette to color with: `light`,
   `dark`, or `auto` (the default: ask the terminal). See [Color](#color).
 * `--tty-color-palette=<record>`: Override the colors, kind by kind, with a
-  record in the value syntax, either one palette or one per color mode as
+  record in FAVL, either one palette or one per color mode as
   `{ light: ..., dark: ... }`. See [Color](#color).
 * `--tty-width=<columns>`: The output width, for a palette which colors the
   right margin. Default: the terminal's width when stdout is a terminal, else
@@ -160,7 +160,7 @@ file named by `--read-from=<path>`; the source rules are those of
 UTF-8 under the usual rules, becomes the content of a single `string` value,
 which is then the one value to process. `--read-format` does not apply to this
 mode. This is how arbitrary text, such as the output of another program, is
-turned into a string in the value syntax:
+turned into a string in FAVL:
 
 ```
 $ printf 'hello\nworld' | fvi --read=one-literal-string
@@ -190,7 +190,7 @@ $ fvi --value='"blorp"' --value='"bloop"'
 ### Reading FVJ1
 
 `--read-format=fvj1` reads the input as the [FVJ1 encoding](./language/fvj1.md)
-instead of the value syntax, in either read mode. In value-stream mode the
+instead of FAVL, in either read mode. In value-stream mode the
 input is a series of `fvj1:` texts, with JSON whitespace allowed between them.
 
 ```
@@ -424,7 +424,7 @@ $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | 
 | `float`       | A float; in FVJ1, a JSON number or a special-number state.   |
 | `boolean`     | `true` and `false`; in FVJ1, the same.                       |
 | `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
-| `keyword`     | A keyword of the value syntax: `void`, and the base markers  |
+| `keyword`     | A keyword of FAVL: `void`, and the base markers              |
 |               | `0x` and `base64`. More will come.                           |
 | `type`        | A primitive form's type name, an instance tag, and a hash    |
 |               | algorithm tag; in FVJ1, a tag or escape key such as          |
@@ -443,7 +443,7 @@ $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | 
 |               | this kind, and only then.                                    |
 | `prefix`      | FVJ1's `fvj1:`.                                              |
 
-The manual's own `style-demo.txt`, beside this page, holds a value
+The manual's own `style-demo.favl`, beside this page, holds a value
 with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
 These are its renderings in the two default palettes, made from that file by
 `scripts/dev-render-docs` with a `default` background added:
@@ -513,7 +513,7 @@ stdout is not a terminal, the mode is `light`. The exchange is silent: the
 terminal is put in raw mode for it and restored after, and no failure is
 reported. A `<mode>` other than those three is a usage error.
 
-These records, in the value syntax, are the two palettes; `--tty-color-palette`
+These records, in FAVL, are the two palettes; `--tty-color-palette`
 reads the same form. The `light` palette:
 
 ```

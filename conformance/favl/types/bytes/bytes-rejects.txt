@@ -1,0 +1,266 @@
+#
+# Texts the parser refuses as `bytes` values, with their errors.
+#
+
+reject-1.favl:
+(#0x 1#)
+-- no-newline
+
+$ fvi --read=one-value < reject-1.favl
+--
+stderr:
+fvi: stdin:1:6: Odd number of hex digits: `1`.
+--
+exit 1
+
+reject-2.favl:
+(#0x 123#)
+-- no-newline
+
+$ fvi --read=one-value < reject-2.favl
+--
+stderr:
+fvi: stdin:1:6: Odd number of hex digits: `123`.
+--
+exit 1
+
+reject-3.favl:
+(#0xgg#)
+-- no-newline
+
+$ fvi --read=one-value < reject-3.favl
+--
+stderr:
+fvi: stdin:1:5: Base marker `0x` must be followed by whitespace.
+--
+exit 1
+
+reject-4.favl:
+(#0x 12 3 4#)
+-- no-newline
+
+$ fvi --read=one-value < reject-4.favl
+(# 0x 1234 #)
+--
+
+reject-5.favl:
+(#0x 12
+-- no-newline
+
+$ fvi --read=one-value < reject-5.favl
+--
+stderr:
+fvi: stdin:1:8: Expected hex digits or `#)`.
+--
+exit 1
+
+reject-6.favl:
+(#0x 12,34#)
+-- no-newline
+
+$ fvi --read=one-value < reject-6.favl
+--
+stderr:
+fvi: stdin:1:8: Unexpected token `,`; expected hex digits or `#)`.
+--
+exit 1
+
+reject-7.favl:
+(#0x 12_34 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-7.favl
+--
+stderr:
+fvi: stdin:1:6: Invalid hex digits: `12_34`.
+--
+exit 1
+
+#
+# Bad digits in either base, a word that is no base marker, the old `(: 0x :)`
+# spelling, and a `base64` marker run into its digits.
+#
+
+reject-8.favl:
+(# 0x 123 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-8.favl
+--
+stderr:
+fvi: stdin:1:7: Odd number of hex digits: `123`.
+--
+exit 1
+
+reject-9.favl:
+(# 0x 1 23 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-9.favl
+--
+stderr:
+fvi: stdin:1:7: Odd number of hex digits: `123`.
+--
+exit 1
+
+reject-10.favl:
+(# base64 AB #)
+-- no-newline
+
+$ fvi --read=one-value < reject-10.favl
+--
+stderr:
+fvi: stdin:1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+--
+exit 1
+
+reject-11.favl:
+(# base64 A #)
+-- no-newline
+
+$ fvi --read=one-value < reject-11.favl
+--
+stderr:
+fvi: stdin:1:11: Invalid base64 payload: Invalid base64url length.
+--
+exit 1
+
+reject-12.favl:
+(# base64 AQ== #)
+-- no-newline
+
+$ fvi --read=one-value < reject-12.favl
+--
+stderr:
+fvi: stdin:1:11: Invalid base64 payload: Padding is not allowed.
+--
+exit 1
+
+reject-13.favl:
+(# base64 A+ #)
+-- no-newline
+
+$ fvi --read=one-value < reject-13.favl
+--
+stderr:
+fvi: stdin:1:11: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
+--
+exit 1
+
+reject-14.favl:
+(# hex 01 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-14.favl
+--
+stderr:
+fvi: stdin:1:8: Unexpected token `01`; expected `:`.
+--
+exit 1
+
+reject-15.favl:
+(# 0102 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-15.favl
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `0102`; expected a base marker (`0x` or `base64`) or a tag.
+--
+exit 1
+
+reject-16.favl:
+(# base64AQ #)
+-- no-newline
+
+$ fvi --read=one-value < reject-16.favl
+--
+stderr:
+fvi: stdin:1:13: Unexpected token `#)`; expected `:`.
+--
+exit 1
+
+reject-17.favl:
+(# base 64 AQ #)
+-- no-newline
+
+$ fvi --read=one-value < reject-17.favl
+--
+stderr:
+fvi: stdin:1:9: Unexpected token `64`; expected `:`.
+--
+exit 1
+
+reject-18.favl:
+(: 0x 01 :)
+-- no-newline
+
+$ fvi --read=one-value < reject-18.favl
+--
+stderr:
+fvi: stdin:1:4: Invalid tag: `0x`.
+--
+exit 1
+
+#
+# A base marker not followed by whitespace.
+#
+
+reject-19.favl:
+(#0x0102#)
+-- no-newline
+
+$ fvi --read=one-value < reject-19.favl
+--
+stderr:
+fvi: stdin:1:5: Base marker `0x` must be followed by whitespace.
+--
+exit 1
+
+reject-20.favl:
+(#base64AQID#)
+-- no-newline
+
+$ fvi --read=one-value < reject-20.favl
+--
+stderr:
+fvi: stdin:1:13: Unexpected token `#)`; expected `:`.
+--
+exit 1
+
+reject-21.favl:
+(#0X0102#)
+-- no-newline
+
+$ fvi --read=one-value < reject-21.favl
+--
+stderr:
+fvi: stdin:1:5: Base marker `0X` must be followed by whitespace.
+--
+exit 1
+
+reject-22.favl:
+(#fid1:0x0102#)
+-- no-newline
+
+$ fvi --read=one-value < reject-22.favl
+--
+stderr:
+fvi: stdin:1:10: Base marker `0x` must be followed by whitespace.
+--
+exit 1
+
+#
+# Word characters among the hex digits which are not hex digits.
+#
+
+reject-23.favl:
+(# 0x gg #)
+-- no-newline
+
+$ fvi --read=one-value < reject-23.favl
+--
+stderr:
+fvi: stdin:1:7: Invalid hex digits: `gg`.
+--
+exit 1

@@ -1,0 +1,56 @@
+#
+# Non-canonical `epochNsec` texts and the canonical output each produces.
+#
+
+source-1.favl:
+(= epochNsec: 0x10 =)
+--
+
+$ fvi --write-format=compact < source-1.favl
+(=epochNsec:16=)
+--
+
+source-2.favl:
+(= epochNsec: +1_000 =)
+--
+
+$ fvi --write-format=compact < source-2.favl
+(=epochNsec:1000=)
+--
+
+source-3.favl:
+(=epochNsec:-5=)
+--
+
+$ fvi --write-format=simple-indented < source-3.favl
+(= epochNsec: -5 =)
+--
+
+source-4.favl:
+(=
+  epochNsec:
+    0b101
+=)
+--
+
+$ fvi --write-format=simple-indented < source-4.favl
+(= epochNsec: 5 =)
+--
+
+source-5.favl:
+[(= epochNsec: 1 =)]
+--
+
+$ fvi --write-format=simple-indented < source-5.favl
+[
+  (= epochNsec: 1 =)
+]
+--
+
+source-6.favl:
+(= epochNsec: 1 =)
+--
+
+$ fvi --write-format=compact < source-6.favl
+(=epochNsec:1=)
+--

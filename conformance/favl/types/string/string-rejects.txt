@@ -1,0 +1,102 @@
+#
+# Texts the parser refuses as `string` values, with their errors.
+#
+
+reject-1.favl:
+"abc
+-- no-newline
+
+$ fvi --read=one-value < reject-1.favl
+--
+stderr:
+fvi: stdin:1:5: Unterminated string.
+--
+exit 1
+
+reject-2.favl:
+"a\q"
+-- no-newline
+
+$ fvi --read=one-value < reject-2.favl
+--
+stderr:
+fvi: stdin:1:3: Invalid escape: `\q`.
+--
+exit 1
+
+reject-3.favl:
+"\u{}"
+-- no-newline
+
+$ fvi --read=one-value < reject-3.favl
+--
+stderr:
+fvi: stdin:1:2: Invalid `\u{...}` escape.
+--
+exit 1
+
+reject-4.favl:
+"\u{110000}"
+-- no-newline
+
+$ fvi --read=one-value < reject-4.favl
+--
+stderr:
+fvi: stdin:1:2: Code point out of range: `\u{110000}`.
+--
+exit 1
+
+reject-5.favl:
+"\u{zz}"
+-- no-newline
+
+$ fvi --read=one-value < reject-5.favl
+--
+stderr:
+fvi: stdin:1:2: Invalid `\u{...}` escape.
+--
+exit 1
+
+reject-6.favl:
+"\u41"
+-- no-newline
+
+$ fvi --read=one-value < reject-6.favl
+--
+stderr:
+fvi: stdin:1:2: Expected `{` after `\u`.
+--
+exit 1
+
+reject-7.favl:
+"\x41"
+-- no-newline
+
+$ fvi --read=one-value < reject-7.favl
+--
+stderr:
+fvi: stdin:1:2: Invalid escape: `\x`.
+--
+exit 1
+
+reject-8.favl:
+'abc'
+-- no-newline
+
+$ fvi --read=one-value < reject-8.favl
+--
+stderr:
+fvi: stdin:1:1: Unexpected character: `'`.
+--
+exit 1
+
+reject-9.favl:
+"ab"
+-- no-newline
+
+$ fvi --read=one-value < reject-9.favl
+--
+stderr:
+fvi: stdin:1:3: Unescaped control character `\u{1}` in string.
+--
+exit 1

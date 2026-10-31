@@ -1,0 +1,201 @@
+#
+# Texts the parser refuses as `unavailable` values, with their errors.
+#
+
+reject-1.favl:
+(= unavailable: { reason: "bogus" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-1.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.
+--
+exit 1
+
+reject-2.favl:
+(= unavailable: { reason: "Pending" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-2.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: Unknown unavailable reason: `Pending`.
+--
+exit 1
+
+reject-3.favl:
+(= unavailable: { reason: @pending } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-3.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: `reason` must be a value of type `string`; got `symbol`.
+--
+exit 1
+
+reject-4.favl:
+(= unavailable: { reason: "pending", errorKind: "network" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-4.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.
+--
+exit 1
+
+reject-5.favl:
+(= unavailable: { reason: "syncing", errorMessage: "x" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-5.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: Unavailable reason `syncing` does not take an error message.
+--
+exit 1
+
+reject-6.favl:
+(= unavailable: { reason: "pending", errorKind: "network", errorMessage: "x" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-6.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.
+--
+exit 1
+
+reject-7.favl:
+(= unavailable: { reason: "error" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-7.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
+--
+exit 1
+
+reject-8.favl:
+(= unavailable: { reason: "error", errorMessage: "x" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-8.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
+--
+exit 1
+
+reject-9.favl:
+(= unavailable: { reason: "error", errorKind: "bogus" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-9.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: Unknown unavailable error kind: `bogus`.
+--
+exit 1
+
+reject-10.favl:
+(= unavailable: { reason: "error", errorKind: "Network" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-10.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: Unknown unavailable error kind: `Network`.
+--
+exit 1
+
+reject-11.favl:
+(= unavailable: { reason: "error", errorKind: "network", errorMessage: null } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-11.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `null`.
+--
+exit 1
+
+reject-12.favl:
+(= unavailable: { reason: "error", errorKind: "network", errorMessage: 1 } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-12.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `integer`.
+--
+exit 1
+
+reject-13.favl:
+(= unavailable: { reason: "pending", extra: 1 } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-13.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: unexpected property `extra`.
+--
+exit 1
+
+reject-14.favl:
+(= unavailable: {} =)
+-- no-newline
+
+$ fvi --read=one-value < reject-14.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: missing property `reason`.
+--
+exit 1
+
+reject-15.favl:
+(= unavailable: "pending" =)
+-- no-newline
+
+$ fvi --read=one-value < reject-15.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: expected a value of type `record`; got `string`.
+--
+exit 1
+
+reject-16.favl:
+(= unavailable: @pending =)
+-- no-newline
+
+$ fvi --read=one-value < reject-16.favl
+--
+stderr:
+fvi: stdin:1:17: Bad payload for `unavailable`: expected a value of type `record`; got `symbol`.
+--
+exit 1
+
+reject-17.favl:
+(= unavailable: =)
+-- no-newline
+
+$ fvi --read=one-value < reject-17.favl
+--
+stderr:
+fvi: stdin:1:17: Unexpected token `=)`; expected a value.
+--
+exit 1
+
+reject-18.favl:
+(= Unavailable: { reason: "pending" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-18.favl
+--
+stderr:
+fvi: stdin:1:4: Not a primitive type name: `Unavailable`.
+--
+exit 1

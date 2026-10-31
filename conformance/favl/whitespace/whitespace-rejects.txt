@@ -1,0 +1,39 @@
+#
+# Texts refused after CR, CRLF, and comment line breaks: the error locations.
+#
+
+reject-1.favl:
+[1
+2]
+-- no-newline
+
+$ fvi --read=one-value < reject-1.favl
+--
+stderr:
+fvi: stdin:2:1: Unexpected token `2`; expected `,` or `]`.
+--
+exit 1
+
+reject-2.favl:
+[1
+2]
+-- no-newline
+
+$ fvi --read=one-value < reject-2.favl
+--
+stderr:
+fvi: stdin:2:1: Unexpected token `2`; expected `,` or `]`.
+--
+exit 1
+
+reject-3.favl:
+// comment
+[1 2]
+-- no-newline
+
+$ fvi --read=one-value < reject-3.favl
+--
+stderr:
+fvi: stdin:2:4: Unexpected token `2`; expected `,` or `]`.
+--
+exit 1

@@ -4,20 +4,21 @@
 # scripts/dev-sync-labs-fixtures.
 #
 
-value.txt:
+value.fvj1:
 fvj1:{"/quote":{"/Undefined@1":null}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size' < \
-  value.txt
+  value.fvj1
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["/Undefined@1"]' < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["/Undefined@1"]' < \
+  value.fvj1
 fvj1:null
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 < value.txt
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
 fvj1:{"/quote":{"/Undefined@1":null}}
 --

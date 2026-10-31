@@ -1,0 +1,664 @@
+#
+# Canonical round trips of `float` values: the compact and indented forms are
+# each other's output.
+#
+
+indented-1.favl:
+0.
+--
+
+compact-1.favl:
+0.
+--
+
+$ fvi --write-format=compact < indented-1.favl
+-- < compact-1.favl
+
+$ fvi < compact-1.favl
+-- < indented-1.favl
+
+$ fvi < indented-1.favl
+-- < indented-1.favl
+
+$ fvi --write-format=compact < compact-1.favl
+-- < compact-1.favl
+
+indented-2.favl:
+-0.
+--
+
+compact-2.favl:
+-0.
+--
+
+$ fvi --write-format=compact < indented-2.favl
+-- < compact-2.favl
+
+$ fvi < compact-2.favl
+-- < indented-2.favl
+
+$ fvi < indented-2.favl
+-- < indented-2.favl
+
+$ fvi --write-format=compact < compact-2.favl
+-- < compact-2.favl
+
+indented-3.favl:
+1.
+--
+
+compact-3.favl:
+1.
+--
+
+$ fvi --write-format=compact < indented-3.favl
+-- < compact-3.favl
+
+$ fvi < compact-3.favl
+-- < indented-3.favl
+
+$ fvi < indented-3.favl
+-- < indented-3.favl
+
+$ fvi --write-format=compact < compact-3.favl
+-- < compact-3.favl
+
+indented-4.favl:
+0.1
+--
+
+compact-4.favl:
+0.1
+--
+
+$ fvi --write-format=compact < indented-4.favl
+-- < compact-4.favl
+
+$ fvi < compact-4.favl
+-- < indented-4.favl
+
+$ fvi < indented-4.favl
+-- < indented-4.favl
+
+$ fvi --write-format=compact < compact-4.favl
+-- < compact-4.favl
+
+indented-5.favl:
+-0.125
+--
+
+compact-5.favl:
+-0.125
+--
+
+$ fvi --write-format=compact < indented-5.favl
+-- < compact-5.favl
+
+$ fvi < compact-5.favl
+-- < indented-5.favl
+
+$ fvi < indented-5.favl
+-- < indented-5.favl
+
+$ fvi --write-format=compact < compact-5.favl
+-- < compact-5.favl
+
+indented-6.favl:
+1.234e+56
+--
+
+compact-6.favl:
+1.234e+56
+--
+
+$ fvi --write-format=compact < indented-6.favl
+-- < compact-6.favl
+
+$ fvi < compact-6.favl
+-- < indented-6.favl
+
+$ fvi < indented-6.favl
+-- < indented-6.favl
+
+$ fvi --write-format=compact < compact-6.favl
+-- < compact-6.favl
+
+indented-7.favl:
+7e+65
+--
+
+compact-7.favl:
+7e+65
+--
+
+$ fvi --write-format=compact < indented-7.favl
+-- < compact-7.favl
+
+$ fvi < compact-7.favl
+-- < indented-7.favl
+
+$ fvi < indented-7.favl
+-- < indented-7.favl
+
+$ fvi --write-format=compact < compact-7.favl
+-- < compact-7.favl
+
+indented-8.favl:
+infinity
+--
+
+compact-8.favl:
+infinity
+--
+
+$ fvi --write-format=compact < indented-8.favl
+-- < compact-8.favl
+
+$ fvi < compact-8.favl
+-- < indented-8.favl
+
+$ fvi < indented-8.favl
+-- < indented-8.favl
+
+$ fvi --write-format=compact < compact-8.favl
+-- < compact-8.favl
+
+indented-9.favl:
+-infinity
+--
+
+compact-9.favl:
+-infinity
+--
+
+$ fvi --write-format=compact < indented-9.favl
+-- < compact-9.favl
+
+$ fvi < compact-9.favl
+-- < indented-9.favl
+
+$ fvi < indented-9.favl
+-- < indented-9.favl
+
+$ fvi --write-format=compact < compact-9.favl
+-- < compact-9.favl
+
+indented-10.favl:
+nan
+--
+
+compact-10.favl:
+nan
+--
+
+$ fvi --write-format=compact < indented-10.favl
+-- < compact-10.favl
+
+$ fvi < compact-10.favl
+-- < indented-10.favl
+
+$ fvi < indented-10.favl
+-- < indented-10.favl
+
+$ fvi --write-format=compact < compact-10.favl
+-- < compact-10.favl
+
+indented-11.favl:
+0.0001
+--
+
+compact-11.favl:
+0.0001
+--
+
+$ fvi --write-format=compact < indented-11.favl
+-- < compact-11.favl
+
+$ fvi < compact-11.favl
+-- < indented-11.favl
+
+$ fvi < indented-11.favl
+-- < indented-11.favl
+
+$ fvi --write-format=compact < compact-11.favl
+-- < compact-11.favl
+
+indented-12.favl:
+0.00001
+--
+
+compact-12.favl:
+0.00001
+--
+
+$ fvi --write-format=compact < indented-12.favl
+-- < compact-12.favl
+
+$ fvi < compact-12.favl
+-- < indented-12.favl
+
+$ fvi < indented-12.favl
+-- < indented-12.favl
+
+$ fvi --write-format=compact < compact-12.favl
+-- < compact-12.favl
+
+indented-13.favl:
+0.00009999
+--
+
+compact-13.favl:
+0.00009999
+--
+
+$ fvi --write-format=compact < indented-13.favl
+-- < compact-13.favl
+
+$ fvi < compact-13.favl
+-- < indented-13.favl
+
+$ fvi < indented-13.favl
+-- < indented-13.favl
+
+$ fvi --write-format=compact < compact-13.favl
+-- < compact-13.favl
+
+indented-14.favl:
+0.000001
+--
+
+compact-14.favl:
+0.000001
+--
+
+$ fvi --write-format=compact < indented-14.favl
+-- < compact-14.favl
+
+$ fvi < compact-14.favl
+-- < indented-14.favl
+
+$ fvi < indented-14.favl
+-- < indented-14.favl
+
+$ fvi --write-format=compact < compact-14.favl
+-- < compact-14.favl
+
+indented-15.favl:
+1e-7
+--
+
+compact-15.favl:
+1e-7
+--
+
+$ fvi --write-format=compact < indented-15.favl
+-- < compact-15.favl
+
+$ fvi < compact-15.favl
+-- < indented-15.favl
+
+$ fvi < indented-15.favl
+-- < indented-15.favl
+
+$ fvi --write-format=compact < compact-15.favl
+-- < compact-15.favl
+
+indented-16.favl:
+2.5e-7
+--
+
+compact-16.favl:
+2.5e-7
+--
+
+$ fvi --write-format=compact < indented-16.favl
+-- < compact-16.favl
+
+$ fvi < compact-16.favl
+-- < indented-16.favl
+
+$ fvi < indented-16.favl
+-- < indented-16.favl
+
+$ fvi --write-format=compact < compact-16.favl
+-- < compact-16.favl
+
+indented-17.favl:
+1000000000000000.
+--
+
+compact-17.favl:
+1000000000000000.
+--
+
+$ fvi --write-format=compact < indented-17.favl
+-- < compact-17.favl
+
+$ fvi < compact-17.favl
+-- < indented-17.favl
+
+$ fvi < indented-17.favl
+-- < indented-17.favl
+
+$ fvi --write-format=compact < compact-17.favl
+-- < compact-17.favl
+
+indented-18.favl:
+9999999999999998.
+--
+
+compact-18.favl:
+9999999999999998.
+--
+
+$ fvi --write-format=compact < indented-18.favl
+-- < compact-18.favl
+
+$ fvi < compact-18.favl
+-- < indented-18.favl
+
+$ fvi < indented-18.favl
+-- < indented-18.favl
+
+$ fvi --write-format=compact < compact-18.favl
+-- < compact-18.favl
+
+indented-19.favl:
+10000000000000000.
+--
+
+compact-19.favl:
+10000000000000000.
+--
+
+$ fvi --write-format=compact < indented-19.favl
+-- < compact-19.favl
+
+$ fvi < compact-19.favl
+-- < indented-19.favl
+
+$ fvi < indented-19.favl
+-- < indented-19.favl
+
+$ fvi --write-format=compact < compact-19.favl
+-- < compact-19.favl
+
+indented-20.favl:
+-10000000000000000.
+--
+
+compact-20.favl:
+-10000000000000000.
+--
+
+$ fvi --write-format=compact < indented-20.favl
+-- < compact-20.favl
+
+$ fvi < compact-20.favl
+-- < indented-20.favl
+
+$ fvi < indented-20.favl
+-- < indented-20.favl
+
+$ fvi --write-format=compact < compact-20.favl
+-- < compact-20.favl
+
+indented-21.favl:
+15000000000000000.
+--
+
+compact-21.favl:
+15000000000000000.
+--
+
+$ fvi --write-format=compact < indented-21.favl
+-- < compact-21.favl
+
+$ fvi < compact-21.favl
+-- < indented-21.favl
+
+$ fvi < indented-21.favl
+-- < indented-21.favl
+
+$ fvi --write-format=compact < compact-21.favl
+-- < compact-21.favl
+
+indented-22.favl:
+100000000000000000000.
+--
+
+compact-22.favl:
+100000000000000000000.
+--
+
+$ fvi --write-format=compact < indented-22.favl
+-- < compact-22.favl
+
+$ fvi < compact-22.favl
+-- < indented-22.favl
+
+$ fvi < indented-22.favl
+-- < indented-22.favl
+
+$ fvi --write-format=compact < compact-22.favl
+-- < compact-22.favl
+
+indented-23.favl:
+123456789012345680000.
+--
+
+compact-23.favl:
+123456789012345680000.
+--
+
+$ fvi --write-format=compact < indented-23.favl
+-- < compact-23.favl
+
+$ fvi < compact-23.favl
+-- < indented-23.favl
+
+$ fvi < indented-23.favl
+-- < indented-23.favl
+
+$ fvi --write-format=compact < compact-23.favl
+-- < compact-23.favl
+
+indented-24.favl:
+1e+21
+--
+
+compact-24.favl:
+1e+21
+--
+
+$ fvi --write-format=compact < indented-24.favl
+-- < compact-24.favl
+
+$ fvi < compact-24.favl
+-- < indented-24.favl
+
+$ fvi < indented-24.favl
+-- < indented-24.favl
+
+$ fvi --write-format=compact < compact-24.favl
+-- < compact-24.favl
+
+indented-25.favl:
+-1e+21
+--
+
+compact-25.favl:
+-1e+21
+--
+
+$ fvi --write-format=compact < indented-25.favl
+-- < compact-25.favl
+
+$ fvi < compact-25.favl
+-- < indented-25.favl
+
+$ fvi < indented-25.favl
+-- < indented-25.favl
+
+$ fvi --write-format=compact < compact-25.favl
+-- < compact-25.favl
+
+indented-26.favl:
+1.5e+21
+--
+
+compact-26.favl:
+1.5e+21
+--
+
+$ fvi --write-format=compact < indented-26.favl
+-- < compact-26.favl
+
+$ fvi < compact-26.favl
+-- < indented-26.favl
+
+$ fvi < indented-26.favl
+-- < indented-26.favl
+
+$ fvi --write-format=compact < compact-26.favl
+-- < compact-26.favl
+
+indented-27.favl:
+123456789.125
+--
+
+compact-27.favl:
+123456789.125
+--
+
+$ fvi --write-format=compact < indented-27.favl
+-- < compact-27.favl
+
+$ fvi < compact-27.favl
+-- < indented-27.favl
+
+$ fvi < indented-27.favl
+-- < indented-27.favl
+
+$ fvi --write-format=compact < compact-27.favl
+-- < compact-27.favl
+
+indented-28.favl:
+3.14159
+--
+
+compact-28.favl:
+3.14159
+--
+
+$ fvi --write-format=compact < indented-28.favl
+-- < compact-28.favl
+
+$ fvi < compact-28.favl
+-- < indented-28.favl
+
+$ fvi < indented-28.favl
+-- < indented-28.favl
+
+$ fvi --write-format=compact < compact-28.favl
+-- < compact-28.favl
+
+indented-29.favl:
+100.
+--
+
+compact-29.favl:
+100.
+--
+
+$ fvi --write-format=compact < indented-29.favl
+-- < compact-29.favl
+
+$ fvi < compact-29.favl
+-- < indented-29.favl
+
+$ fvi < indented-29.favl
+-- < indented-29.favl
+
+$ fvi --write-format=compact < compact-29.favl
+-- < compact-29.favl
+
+indented-30.favl:
+1e+300
+--
+
+compact-30.favl:
+1e+300
+--
+
+$ fvi --write-format=compact < indented-30.favl
+-- < compact-30.favl
+
+$ fvi < compact-30.favl
+-- < indented-30.favl
+
+$ fvi < indented-30.favl
+-- < indented-30.favl
+
+$ fvi --write-format=compact < compact-30.favl
+-- < compact-30.favl
+
+indented-31.favl:
+5e-324
+--
+
+compact-31.favl:
+5e-324
+--
+
+$ fvi --write-format=compact < indented-31.favl
+-- < compact-31.favl
+
+$ fvi < compact-31.favl
+-- < indented-31.favl
+
+$ fvi < indented-31.favl
+-- < indented-31.favl
+
+$ fvi --write-format=compact < compact-31.favl
+-- < compact-31.favl
+
+indented-32.favl:
+1.7976931348623157e+308
+--
+
+compact-32.favl:
+1.7976931348623157e+308
+--
+
+$ fvi --write-format=compact < indented-32.favl
+-- < compact-32.favl
+
+$ fvi < compact-32.favl
+-- < indented-32.favl
+
+$ fvi < indented-32.favl
+-- < indented-32.favl
+
+$ fvi --write-format=compact < compact-32.favl
+-- < compact-32.favl
+
+indented-33.favl:
+0.30000000000000004
+--
+
+compact-33.favl:
+0.30000000000000004
+--
+
+$ fvi --write-format=compact < indented-33.favl
+-- < compact-33.favl
+
+$ fvi < compact-33.favl
+-- < indented-33.favl
+
+$ fvi < indented-33.favl
+-- < indented-33.favl
+
+$ fvi --write-format=compact < compact-33.favl
+-- < compact-33.favl

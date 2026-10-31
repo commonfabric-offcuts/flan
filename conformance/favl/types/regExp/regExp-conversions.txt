@@ -1,0 +1,41 @@
+#
+# Non-canonical `regExp` texts and the canonical output each produces.
+#
+
+source-1.favl:
+(= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)
+--
+
+$ fvi --write-format=compact < source-1.favl
+(=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
+--
+
+source-2.favl:
+(=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=)
+--
+
+$ fvi --write-format=simple-indented < source-2.favl
+(=
+  regExp: {
+    flags: "i",
+    flavor: "es2025",
+    source: "a+b"
+  }
+=)
+--
+
+source-3.favl:
+(= regExp: { "source": "a", "flags": "", "flavor": "f" } =)
+--
+
+$ fvi --write-format=compact < source-3.favl
+(=regExp:{flags:"",flavor:"f",source:"a"}=)
+--
+
+source-4.favl:
+(= regExp: { source: "a", source: "b", flags: "", flavor: "f" } =)
+--
+
+$ fvi --write-format=compact < source-4.favl
+(=regExp:{flags:"",flavor:"f",source:"b"}=)
+--

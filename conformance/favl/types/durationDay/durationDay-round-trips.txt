@@ -1,0 +1,171 @@
+#
+# Canonical round trips of `durationDay` values: the compact and indented forms
+# are each other's output.
+#
+
+indented-1.favl:
+(= durationDay: 0 =)
+--
+
+compact-1.favl:
+(=durationDay:0=)
+--
+
+$ fvi --write-format=compact < indented-1.favl
+-- < compact-1.favl
+
+$ fvi < compact-1.favl
+-- < indented-1.favl
+
+$ fvi < indented-1.favl
+-- < indented-1.favl
+
+$ fvi --write-format=compact < compact-1.favl
+-- < compact-1.favl
+
+indented-2.favl:
+(= durationDay: 1 =)
+--
+
+compact-2.favl:
+(=durationDay:1=)
+--
+
+$ fvi --write-format=compact < indented-2.favl
+-- < compact-2.favl
+
+$ fvi < compact-2.favl
+-- < indented-2.favl
+
+$ fvi < indented-2.favl
+-- < indented-2.favl
+
+$ fvi --write-format=compact < compact-2.favl
+-- < compact-2.favl
+
+indented-3.favl:
+(= durationDay: -1 =)
+--
+
+compact-3.favl:
+(=durationDay:-1=)
+--
+
+$ fvi --write-format=compact < indented-3.favl
+-- < compact-3.favl
+
+$ fvi < compact-3.favl
+-- < indented-3.favl
+
+$ fvi < indented-3.favl
+-- < indented-3.favl
+
+$ fvi --write-format=compact < compact-3.favl
+-- < compact-3.favl
+
+indented-4.favl:
+(= durationDay: 1700000000000000000 =)
+--
+
+compact-4.favl:
+(=durationDay:1700000000000000000=)
+--
+
+$ fvi --write-format=compact < indented-4.favl
+-- < compact-4.favl
+
+$ fvi < compact-4.favl
+-- < indented-4.favl
+
+$ fvi < indented-4.favl
+-- < indented-4.favl
+
+$ fvi --write-format=compact < compact-4.favl
+-- < compact-4.favl
+
+indented-5.favl:
+(= durationDay: -123456789012345678901234567890 =)
+--
+
+compact-5.favl:
+(=durationDay:-123456789012345678901234567890=)
+--
+
+$ fvi --write-format=compact < indented-5.favl
+-- < compact-5.favl
+
+$ fvi < compact-5.favl
+-- < indented-5.favl
+
+$ fvi < indented-5.favl
+-- < indented-5.favl
+
+$ fvi --write-format=compact < compact-5.favl
+-- < compact-5.favl
+
+indented-6.favl:
+[
+  (= durationDay: 1 =),
+  (= durationDay: 2 =)
+]
+--
+
+compact-6.favl:
+[(=durationDay:1=),(=durationDay:2=)]
+--
+
+$ fvi --write-format=compact < indented-6.favl
+-- < compact-6.favl
+
+$ fvi < compact-6.favl
+-- < indented-6.favl
+
+$ fvi < indented-6.favl
+-- < indented-6.favl
+
+$ fvi --write-format=compact < compact-6.favl
+-- < compact-6.favl
+
+indented-7.favl:
+{
+  when: (= durationDay: 5 =)
+}
+--
+
+compact-7.favl:
+{when:(=durationDay:5=)}
+--
+
+$ fvi --write-format=compact < indented-7.favl
+-- < compact-7.favl
+
+$ fvi < compact-7.favl
+-- < indented-7.favl
+
+$ fvi < indented-7.favl
+-- < indented-7.favl
+
+$ fvi --write-format=compact < compact-7.favl
+-- < compact-7.favl
+
+indented-8.favl:
+(:
+  Stamp: (= durationDay: 7 =)
+:)
+--
+
+compact-8.favl:
+(:Stamp:(=durationDay:7=):)
+--
+
+$ fvi --write-format=compact < indented-8.favl
+-- < compact-8.favl
+
+$ fvi < compact-8.favl
+-- < indented-8.favl
+
+$ fvi < indented-8.favl
+-- < indented-8.favl
+
+$ fvi --write-format=compact < compact-8.favl
+-- < compact-8.favl

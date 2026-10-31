@@ -69,8 +69,8 @@ Reads FabricValue text, optionally evaluates accessor expressions (one, or a
 itself), and writes each result.
 
 Options:
-  --read-format=value-literal   Read values written in the value syntax. The
-                                default.
+  --read-format=favl        Read values written in FAVL, the value literal
+                            syntax. The default.
   --read-format=fvj1            Read values in the FVJ1 encoding.
   --write-format=simple-indented
                             Write in simple indented form. The default.
@@ -94,7 +94,7 @@ Options:
                             \`dark\`, or \`auto\` (the default: ask the
                             terminal for its background, else \`light\`).
   --tty-color-palette=<record>  Override the colors, kind by kind, with a record
-                            in the value syntax, or give one per mode as
+                            in FAVL, or give one per mode as
                             \`{ light: ..., dark: ... }\`; see the manual.
   --tty-width=<columns>         Output width, for a palette which colors the
                             right margin. Default: the terminal's width when
@@ -110,11 +110,11 @@ evaluated; 2 for a usage error.`;
    * @type {ReadonlyArray<string>} The read formats; the first is the
    * default.
    */
-  static READ_FORMATS = Object.freeze(['value-literal', 'fvj1']);
+  static READ_FORMATS = Object.freeze(['favl', 'fvj1']);
 
   /**
-   * @type {ReadonlyArray<string>} The write formats: the value syntax's
-   * output forms, and the FVJ1 encoding.
+   * @type {ReadonlyArray<string>} The write formats: FAVL's output forms,
+   * and the FVJ1 encoding.
    */
   static WRITE_FORMATS = Object.freeze([...Stringifier.FORMATS, 'fvj1']);
 

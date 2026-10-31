@@ -1,0 +1,287 @@
+#
+# Texts the parser refuses as `hash` values, with their errors.
+#
+
+reject-1.favl:
+(# x: AAECAwQFBgcI= #)
+-- no-newline
+
+$ fvi --read=one-value < reject-1.favl
+--
+stderr:
+fvi: stdin:1:7: Invalid base64 payload: Padding is not allowed.
+--
+exit 1
+
+reject-2.favl:
+(# x: AA== #)
+-- no-newline
+
+$ fvi --read=one-value < reject-2.favl
+--
+stderr:
+fvi: stdin:1:7: Invalid base64 payload: Padding is not allowed.
+--
+exit 1
+
+reject-3.favl:
+(# x: AA+/ #)
+-- no-newline
+
+$ fvi --read=one-value < reject-3.favl
+--
+stderr:
+fvi: stdin:1:7: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
+--
+exit 1
+
+reject-4.favl:
+(# x: A #)
+-- no-newline
+
+$ fvi --read=one-value < reject-4.favl
+--
+stderr:
+fvi: stdin:1:7: Invalid base64 payload: Invalid base64url length.
+--
+exit 1
+
+reject-5.favl:
+(# x: AAECA #)
+-- no-newline
+
+$ fvi --read=one-value < reject-5.favl
+--
+stderr:
+fvi: stdin:1:7: Invalid base64 payload: Invalid base64url length.
+--
+exit 1
+
+reject-6.favl:
+(# x: AA EC #)
+-- no-newline
+
+$ fvi --read=one-value < reject-6.favl
+(# x: AAEC #)
+--
+
+reject-7.favl:
+(# x #)
+-- no-newline
+
+$ fvi --read=one-value < reject-7.favl
+--
+stderr:
+fvi: stdin:1:6: Unexpected token `#)`; expected `:`.
+--
+exit 1
+
+reject-8.favl:
+(# x: #)
+-- no-newline
+
+$ fvi --read=one-value < reject-8.favl
+--
+stderr:
+fvi: stdin:1:7: Hash payload must be non-empty.
+--
+exit 1
+
+reject-9.favl:
+(# : AA #)
+-- no-newline
+
+$ fvi --read=one-value < reject-9.favl
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `:`; expected a base marker (`0x` or `base64`) or a tag.
+--
+exit 1
+
+reject-10.favl:
+(# 1x: AA #)
+-- no-newline
+
+$ fvi --read=one-value < reject-10.favl
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `1x`; expected a base marker (`0x` or `base64`) or a tag.
+--
+exit 1
+
+reject-11.favl:
+(# a b: AA #)
+-- no-newline
+
+$ fvi --read=one-value < reject-11.favl
+--
+stderr:
+fvi: stdin:1:6: Unexpected token `b`; expected `:`.
+--
+exit 1
+
+reject-12.favl:
+(# x: AA :)
+-- no-newline
+
+$ fvi --read=one-value < reject-12.favl
+--
+stderr:
+fvi: stdin:1:10: Unexpected token `:)`; expected base64 digits or `#)`.
+--
+exit 1
+
+reject-13.favl:
+(: x: AA #)
+-- no-newline
+
+$ fvi --read=one-value < reject-13.favl
+--
+stderr:
+fvi: stdin:1:7: Unexpected word: `AA`.
+--
+exit 1
+
+reject-14.favl:
+(# x: AA
+-- no-newline
+
+$ fvi --read=one-value < reject-14.favl
+--
+stderr:
+fvi: stdin:1:9: Expected base64 digits or `#)`.
+--
+exit 1
+
+reject-15.favl:
+(# x: "AA" #)
+-- no-newline
+
+$ fvi --read=one-value < reject-15.favl
+--
+stderr:
+fvi: stdin:1:7: Unexpected token `"AA"`; expected base64 digits or `#)`.
+--
+exit 1
+
+reject-16.favl:
+(# x: 0x 00ff #)
+-- no-newline
+
+$ fvi --read=one-value < reject-16.favl
+(# x: AP8 #)
+--
+
+reject-17.favl:
+(# x: 0x 0  #)
+-- no-newline
+
+$ fvi --read=one-value < reject-17.favl
+--
+stderr:
+fvi: stdin:1:10: Odd number of hex digits: `0`.
+--
+exit 1
+
+reject-18.favl:
+(# x: AA #) extra
+-- no-newline
+
+$ fvi --read=one-value < reject-18.favl
+--
+stderr:
+fvi: stdin:1:13: Unexpected token `extra`; expected end of input after the value.
+--
+exit 1
+
+reject-19.favl:
+(# x: AB #)
+-- no-newline
+
+$ fvi --read=one-value < reject-19.favl
+--
+stderr:
+fvi: stdin:1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+--
+exit 1
+
+reject-20.favl:
+(# x: AAF #)
+-- no-newline
+
+$ fvi --read=one-value < reject-20.favl
+--
+stderr:
+fvi: stdin:1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+--
+exit 1
+
+reject-21.favl:
+(# x: 0x  #)
+-- no-newline
+
+$ fvi --read=one-value < reject-21.favl
+--
+stderr:
+fvi: stdin:1:11: Hash payload must be non-empty.
+--
+exit 1
+
+reject-22.favl:
+(# "": #)
+-- no-newline
+
+$ fvi --read=one-value < reject-22.favl
+--
+stderr:
+fvi: stdin:1:8: Hash payload must be non-empty.
+--
+exit 1
+
+#
+# Empty or odd payloads behind a base marker.
+#
+
+reject-23.favl:
+(# x: 0x #)
+-- no-newline
+
+$ fvi --read=one-value < reject-23.favl
+--
+stderr:
+fvi: stdin:1:10: Hash payload must be non-empty.
+--
+exit 1
+
+reject-24.favl:
+(# x: base64 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-24.favl
+--
+stderr:
+fvi: stdin:1:14: Hash payload must be non-empty.
+--
+exit 1
+
+reject-25.favl:
+(# x: 0x 1 #)
+-- no-newline
+
+$ fvi --read=one-value < reject-25.favl
+--
+stderr:
+fvi: stdin:1:10: Odd number of hex digits: `1`.
+--
+exit 1
+
+reject-26.favl:
+(# x: base64 AB #)
+-- no-newline
+
+$ fvi --read=one-value < reject-26.favl
+--
+stderr:
+fvi: stdin:1:14: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+--
+exit 1
