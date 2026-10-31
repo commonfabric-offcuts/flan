@@ -13,7 +13,7 @@ $ fvi --read=nothing --write-format=compact '"漢字".displayWidth; { a: [1, 2] 
 (#fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig#)
 --
 
-$ fvi --read=nothing --write-format=compact:prefixed '"a"'
+$ fvi --read=nothing --write-format=compact,prefixed '"a"'
 fval1:"a"
 --
 

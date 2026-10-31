@@ -1,6 +1,6 @@
 #
-# The optional format prefix `fval1:` on input, and the `:prefixed` write
-# formats that put it on output.
+# The optional format prefix `fval1:` on input, and the `prefixed` write
+# variant that puts it on output.
 #
 
 #
@@ -40,16 +40,17 @@ $ fvi --write-format=compact < stream.fval
 --
 
 #
-# The `:prefixed` write formats put `fval1:` before each value.
+# The `prefixed` write-format variant puts `fval1:` before each value, in
+# either form.
 #
 
-$ fvi --write-format=compact:prefixed < stream.fval
+$ fvi --write-format=compact,prefixed < stream.fval
 fval1:1
 fval1:"two"
 fval1:3
 --
 
-$ fvi --write-format=simple-indented:prefixed < prefixed.fval
+$ fvi --write-format=prefixed < prefixed.fval
 fval1: [
   1,
   2

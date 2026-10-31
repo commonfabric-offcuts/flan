@@ -294,7 +294,7 @@ wrapped.
 The manual's own `style-demo.fval`, beside this page, holds a value
 with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
 These are its renderings in the two default palettes, made from that file by
-`scripts/dev-render-docs` in `simple-indented:prefixed` form, with a `default`
+`scripts/dev-render-docs` in `fval1:prefixed` form, with a `default`
 background added:
 
 | <img src="images/style-demo-light.png" width="100%" alt="The default light palette"> | <img src="images/style-demo-dark.png" width="100%" alt="The default dark palette"> |

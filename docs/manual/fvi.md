@@ -36,10 +36,10 @@ Input:
   implied). Cannot be combined with `--read=nothing`.
 * `--value=<value>`: Take a value from the command line instead of reading any
   input. May be repeated. Cannot be combined with `--read` or `--read-from`.
-* `--read-format=<format>`: How the input is written. `fval` (the default) is
-  the value literal syntax; `fvj1` is the FVJ1 encoding; `json` and `jsonc`
-  are JSON, without and with comments. Cannot be combined with
-  `--read=nothing`.
+* `--read-format=<format>`: How the input is written. `fval1` (the default)
+  is FVAL, the value syntax, at its current version; `fvj1` is the FVJ1
+  encoding; `json` and `jsonc` are JSON, without and with comments. Takes no
+  variants. Cannot be combined with `--read=nothing`.
 
 Evaluation:
 
@@ -48,11 +48,12 @@ Evaluation:
 
 Output:
 
-* `--write-format=<format>`: How results are written. `simple-indented` (the
-  default) and `compact` are the two FVAL forms, each also available with
-  `:prefixed` appended to precede every value with the `fval1:` prefix;
-  `fvj1` is the FVJ1 encoding; `json` and `jsonc` are JSON in an indented
-  form, the two the same. See [Output](#output).
+* `--write-format=<format>[:<variants>]`: How results are written. The
+  formats are `fval1` (the default), `fvj1`, `json`, and `jsonc`; the
+  variants, comma-separated, are `simple-indented` (the default for every
+  format but `fvj1`), `compact`, and `prefixed`. Variants alone mean `fval1:`
+  and those variants, so `compact` is `fval1:compact`. See
+  [Output](#output).
 
 Terminal output (see [terminal output](./fvi-tty.md) for all of these):
 
@@ -329,9 +330,27 @@ Each result is written to stdout in the selected output form, followed by a
 newline. The output is canonical: it does not depend on how the input was
 spelled, so `fvi` with no expression works as a pretty-printer or a normalizer.
 
+The form is selected with `--write-format=<format>[:<variants>]`:
+
+* `<format>` is `fval1` (FVAL, the default), `fvj1`, `json`, or `jsonc`.
+* `<variants>` is a comma-separated list drawn from `simple-indented`,
+  `compact`, and `prefixed`. The first two are mutually exclusive, and
+  `simple-indented` is what a format without variants gets. `prefixed`
+  precedes each FVAL value with `fval1:`, and starts `jsonc` output with its
+  mode line; `json` does not take it, and `fvj1` (which always carries its
+  own prefix) takes no variants at all.
+* A list of variants with no format means `fval1:` and that list: `compact`
+  is `fval1:compact`, and `compact,prefixed` is `fval1:compact,prefixed`. A
+  variant may not stand in a format's place (`compact:prefixed` is a usage
+  error).
+
+An unknown format or variant, an empty or repeated variant, both indentation
+variants, variants on `fvj1`, or `prefixed` on `json` is a usage error.
+
 ### Simple indented form (the default)
 
-Also selectable with `--write-format=simple-indented`. Unstructured values
+Also selectable with `--write-format=simple-indented` (that is,
+`fval1:simple-indented`). Unstructured values
 take one line; structured values are spread across lines with two-space
 indentation.
 
@@ -385,7 +404,7 @@ $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 $ fvi --write-format=compact <<<'(: Zoop: @boop :)'
 (:Zoop:@boop:)
 
-$ fvi --write-format=compact:prefixed <<<'fval1: [1, 2]'
+$ fvi --write-format=compact,prefixed <<<'fval1: [1, 2]'
 fval1:[1,2]
 ```
 
@@ -413,9 +432,12 @@ access error and stopping the run.
 
 `--write-format=json` writes each result as plain
 [JSON](./language/json.md), in an indented form like the simple indented
-form; `--write-format=jsonc` writes exactly the same text. A result JSON has
-no form for, an `integer` included, is a runtime error, reported like an
-access error and stopping the run: death before confusion.
+form, and `json:compact` in a compact form with no whitespace at all;
+`--write-format=jsonc` writes exactly the same text, and `jsonc:prefixed`
+writes the mode-line comment `// -*- jsonc -*-` as the first line of the
+output, once. A result JSON has no form for, an `integer` included, is a
+runtime error, reported like an access error and stopping the run: death
+before confusion.
 
 ```
 $ fvi --write-format=json <<<'{ a: 1., b: [true, "x"] }'
@@ -478,8 +500,11 @@ A usage error (status `2`) is any of:
   `--read=one-value`, or `--read-from` or `--read-format` with
   `--read=nothing`),
   `--default-hash` names an unknown algorithm,
-  `--write-format` names no format (`fvj1:prefixed`, say, since FVJ1 always
-  carries its prefix), or `--tty-color`, `--tty-color-mode`,
+  `--read-format` or `--write-format` is malformed (an unknown format or
+  variant, a variant where the format goes, as in `compact:prefixed`, an
+  empty or repeated variant, `simple-indented` with `compact`, variants on
+  `fvj1`, `prefixed` on `json`, or any variant on `--read-format`), or
+  `--tty-color`, `--tty-color-mode`,
   `--tty-color-palette`, or `--tty-width` has a malformed value, or
   `--tty-color-palette=@<path>` names stdin (`-`) or a file that cannot be
   read.

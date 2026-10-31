@@ -2,6 +2,7 @@ import { BaseFabricValue, FabrivalArgumentError } from '@this/fabrival';
 
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
+import { WriteFormat } from '#p/WriteFormat';
 import { PaletteOverride } from '#x/PaletteOverride';
 
 /**
@@ -13,7 +14,7 @@ export class Options {
   /** @type {string} The input format name. */
   #readFormat;
 
-  /** @type {string} The output format name. */
+  /** @type {WriteFormat} The output format. */
   #writeFormat;
 
   /** @type {string} The read mode, one of {@link Options.READ_MODES}. */
@@ -72,15 +73,16 @@ export class Options {
     } = parts;
 
     for (const [name, value] of [
-      ['readFormat', readFormat], ['writeFormat', writeFormat],
-      ['read', read], ['expression', expression]
+      ['readFormat', readFormat], ['read', read], ['expression', expression]
     ]) {
       if (typeof value !== 'string') {
         throw FabrivalArgumentError.mustBe(name, 'string');
       }
     }
 
-    if (!Options.READ_MODES.includes(read)) {
+    if (!(writeFormat instanceof WriteFormat)) {
+      throw FabrivalArgumentError.mustBe('writeFormat', 'WriteFormat');
+    } else if (!Options.READ_MODES.includes(read)) {
       throw FabrivalArgumentError.mustBeOneOf('read', Options.READ_MODES);
     } else if (!Options.#isStringArray(readFrom)) {
       throw FabrivalArgumentError.mustBe('readFrom', 'Array<string>');
@@ -178,7 +180,7 @@ export class Options {
     return this.#values;
   }
 
-  /** @returns {string} The output format name. */
+  /** @returns {WriteFormat} The output format. */
   get writeFormat() {
     return this.#writeFormat;
   }

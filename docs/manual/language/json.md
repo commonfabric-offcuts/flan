@@ -4,9 +4,10 @@ JSON and JSONC
 JSON (RFC 8259) is the interchange format everything speaks, and JSONC is JSON
 with comments. `fvi` reads either with `--read-format=json` or
 `--read-format=jsonc`, and writes either with `--write-format=json` or
-`--write-format=jsonc`, which write the same text; the library has the same
-operations. This page specifies the two grammars, how JSON values map onto
-`FabricValue`s in both directions, and what is refused.
+`--write-format=jsonc`, which write the same text (except for the mode line
+`jsonc:prefixed` adds); the library has the same operations. This page
+specifies the two grammars, how JSON values map onto `FabricValue`s in both
+directions, and what is refused.
 
 The guiding rule is the [project motto](../README.md), **"Death before
 confusion!"**: a value is read or written as exactly what it is, or not at all.
@@ -101,13 +102,20 @@ JSON has those escapes and as `\u00xx` (lowercase hex) otherwise; a lone
 surrogate as `\uxxxx` (lowercase hex); and every other character, including
 `/`, DEL, and U+2028, as itself. This is the same escaping FVJ1 writes.
 
-The text is an indented form in the vein of the value syntax's
+The text is, by default, an indented form in the vein of the value syntax's
 [simple indented form](./README.md#output-forms): two-space indentation, one
 element or member per line, an opening bracket on the line that introduces
 it, a closing bracket on a line of its own, an empty array or object as `[]`
-or `{}`, and a member as `"key": value`. `--write-format=json` and
+or `{}`, and a member as `"key": value`. The `compact` variant
+(`--write-format=json:compact` or `jsonc:compact`) writes the same JSON with
+no whitespace at all, one value per line. `--write-format=json` and
 `--write-format=jsonc` write exactly the same text, since a writer has no
-comments to write. (A compact form may come later.)
+comments to write, with one exception: the `prefixed` variant, which only
+`jsonc` takes, starts the output with the mode-line comment
+`// -*- jsonc -*-` on a line of its own, once, before the first value (and
+not at all when there is no value to write). A `jsonc` reader takes that
+line as the comment it is, so `jsonc:prefixed` output round-trips through
+`--read-format=jsonc`; a `json` reader rejects it.
 
 ```
 $ fvi --write-format=json <<<'{ a: 1., b: "é\n", c: [true, null], d: {} }'

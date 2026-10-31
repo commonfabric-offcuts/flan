@@ -1,0 +1,55 @@
+#
+# Values written as compact JSON (`json:compact` and `jsonc:compact`): no
+# whitespace at all, one value per line, the same refusals as the indented
+# form, and a round trip.
+#
+
+value-1.fval:
+{ a: 1., b: "é\n", c: [], d: {}, e: [true, null, -0., 1e300, 1.5e-7, 0.1] }
+--
+
+$ fvi --write-format=json:compact < value-1.fval
+{"a":1,"b":"é\n","c":[],"d":{},"e":[true,null,-0,1e+300,1.5e-7,0.1]}
+--
+
+$ fvi --write-format=jsonc:compact < value-1.fval
+{"a":1,"b":"é\n","c":[],"d":{},"e":[true,null,-0,1e+300,1.5e-7,0.1]}
+--
+
+#
+# One value per line in a series.
+#
+
+series.fval:
+[1., 2.] {} "x" null
+--
+
+$ fvi --write-format=json:compact < series.fval
+[1,2]
+{}
+"x"
+null
+--
+
+#
+# The refusals are the indented form's.
+#
+
+integer.fval:
+{ a: [1., 2] }
+--
+
+$ fvi --write-format=json:compact < integer.fval
+--
+stderr:
+fvi: stdin: Cannot write a value of type `integer` as JSON.
+--
+exit 1
+
+#
+# Round trip: compact JSON reads back as the same value.
+#
+
+$ fvi --write-format=json:compact < value-1.fval | fvi --read-format=json --write-format=compact
+{a:1.,b:"é\n",c:[],d:{},e:[true,null,-0.,1e+300,1.5e-7,0.1]}
+--

@@ -9,6 +9,7 @@ import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
 import { Options } from '#p/Options';
 import { Source } from '#p/Source';
+import { WriteFormat } from '#p/WriteFormat';
 import { DefaultPalette } from '#x/DefaultPalette';
 import { PaletteOverride } from '#x/PaletteOverride';
 
@@ -74,14 +75,17 @@ Input:
   --read-from=<path>        Read this file instead of stdin (\`-\`). Repeatable
                             in \`value-stream\` mode.
   --value=<value>           Take this value instead of reading. Repeatable.
-  --read-format=<format>    \`fval\` (default), \`fvj1\`, \`json\`, or \`jsonc\`.
+  --read-format=<format>    \`fval1\` (default), \`fvj1\`, \`json\`, or \`jsonc\`.
 
 Evaluation:
   --default-hash=<name>     What \`.hash\` uses: \`fid1\` (default).
 
 Output:
-  --write-format=<format>   \`simple-indented\` (default), \`compact\`, either
-                            with \`:prefixed\`, \`fvj1\`, \`json\`, or \`jsonc\`.
+  --write-format=<format>[:<variants>]
+                            Formats: \`fval1\` (default), \`fvj1\`, \`json\`, or
+                            \`jsonc\`. Variants, comma-separated:
+                            \`simple-indented\` (default), \`compact\`, and
+                            \`prefixed\`; variants alone mean \`fval1:\` and them.
 
 Terminal output:
   --tty-color=<mode>        \`off\`, \`on\`, or \`auto\` (default), with an optional
@@ -100,15 +104,7 @@ evaluated; 2 for a usage error.`;
    * @type {ReadonlyArray<string>} The read formats; the first is the
    * default.
    */
-  static READ_FORMATS = Object.freeze(['fval', 'fvj1', 'json', 'jsonc']);
-
-  /**
-   * @type {ReadonlyArray<string>} The write formats: FVAL's output forms,
-   * the FVJ1 encoding, and JSON (as `json` or `jsonc`, which write the same
-   * text).
-   */
-  static WRITE_FORMATS =
-    Object.freeze([...Stringifier.FORMATS, 'fvj1', 'json', 'jsonc']);
+  static READ_FORMATS = Object.freeze(['fval1', 'fvj1', 'json', 'jsonc']);
 
   /** @type {number} How many bytes to read from an input at a time. */
   static READ_CHUNK_SIZE = 65536;
@@ -170,6 +166,7 @@ evaluated; 2 for a usage error.`;
     }
 
     const options  = Fvi.#parseArgs(args, io);
+    const output   = { started: false };
     const isTTY    = Boolean(io.isTTY);
     const depth    = options.color.resolve({ isTTY, env: io.env ?? {} });
     const renderer = (depth === null)
@@ -196,7 +193,7 @@ evaluated; 2 for a usage error.`;
           '`value` is not available with `--read=nothing`.');
       }
 
-      Fvi.#writeResults(expressions, null, null, options, renderer, io);
+      Fvi.#writeResults(expressions, null, null, options, renderer, output, io);
       return 0;
     }
 
@@ -225,7 +222,7 @@ evaluated; 2 for a usage error.`;
 
         for (const value of values) {
           Fvi.#writeResults(
-            expressions, value, source.name, options, renderer, io);
+            expressions, value, source.name, options, renderer, output, io);
         }
       } catch (e) {
         if (e instanceof FabrivalError) {
@@ -250,19 +247,35 @@ evaluated; 2 for a usage error.`;
    *   or `null` if there is no source.
    * @param {Options} options The options.
    * @param {?AnsiRenderer} renderer The renderer, if coloring.
+   * @param {{ started: boolean }} output Whether anything has been written
+   *   yet, updated here; the `jsonc` mode line goes before the first result.
    * @param {object} io The I/O environment.
    */
-  static #writeResults(expressions, value, sourceName, options, renderer, io) {
+  static #writeResults(
+      expressions, value, sourceName, options, renderer, output, io) {
+    const format = options.writeFormat;
+    const write  = (spans) => {
+      const text = (renderer === null)
+        ? Span.textOf(spans)
+        : renderer.render(spans);
+      io.write(1, `${text}\n`);
+    };
+
     try {
       for (const expression of expressions) {
         const result = expression.evaluate(value, {
           defaultHashAlgorithm: options.defaultHash
         });
-        const spans = Fvi.#spansOf(result, options.writeFormat);
-        const output = (renderer === null)
-          ? Span.textOf(spans)
-          : renderer.render(spans);
-        io.write(1, `${output}\n`);
+        const spans = Fvi.#spansOf(result, format);
+
+        if (!output.started) {
+          output.started = true;
+          if ((format.format === WriteFormat.JSONC) && format.prefixed) {
+            write(JsonStringifier.modeLineSpans());
+          }
+        }
+
+        write(spans);
       }
     } catch (e) {
       if (e instanceof FabrivalError) {
@@ -304,23 +317,44 @@ evaluated; 2 for a usage error.`;
    * Converts a result to spans in the given write format.
    *
    * @param {BaseFabricValue} value The value.
-   * @param {string} format The write format, one of {@link #WRITE_FORMATS}.
+   * @param {WriteFormat} format The write format.
    * @returns {ReadonlyArray<Span>} The spans.
    */
   static #spansOf(value, format) {
-    switch (format) {
-      case 'fvj1': {
+    const { indented, prefixed } = format;
+
+    switch (format.format) {
+      case WriteFormat.FVJ1: {
         return Fvj1Stringifier.spans(value);
       }
 
-      case 'json':
-      case 'jsonc': {
-        return JsonStringifier.spans(value);
+      case WriteFormat.JSON:
+      case WriteFormat.JSONC: {
+        return JsonStringifier.spans(value,
+          indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT);
       }
 
       default: {
-        return Stringifier.spans(value, format);
+        return Stringifier.spans(
+          value, Fvi.#fvalFormatName(indented, prefixed));
       }
+    }
+  }
+
+  /**
+   * Gets the `Stringifier` format name for an FVAL write format.
+   *
+   * @param {boolean} indented Whether to write the indented form.
+   * @param {boolean} prefixed Whether to write the `fval1:` prefix.
+   * @returns {string} The format name.
+   */
+  static #fvalFormatName(indented, prefixed) {
+    if (indented) {
+      return prefixed
+        ? Stringifier.SIMPLE_INDENTED_PREFIXED
+        : Stringifier.SIMPLE_INDENTED;
+    } else {
+      return prefixed ? Stringifier.COMPACT_PREFIXED : Stringifier.COMPACT;
     }
   }
 
@@ -345,7 +379,7 @@ evaluated; 2 for a usage error.`;
    */
   static #parseArgs(args, io) {
     let   readFormat  = null;
-    let   writeFormat = Stringifier.SIMPLE_INDENTED;
+    let   writeFormat = WriteFormat.DEFAULT;
     let   read        = null;
     const readFrom    = [];
     let   values      = null;
@@ -378,18 +412,30 @@ evaluated; 2 for a usage error.`;
 
       switch (name) {
         case 'read-format': {
-          if ((value === undefined) || !Fvi.READ_FORMATS.includes(value)) {
-            Fvi.#usageError(io, `Unknown read format: ${value}`);
+          if (value === undefined) {
+            Fvi.#usageError(io, '`--read-format` needs a format.');
+          } else if (value.includes(':')) {
+            Fvi.#usageError(io,
+              `\`--read-format\` takes no variants: \`${value}\`.`);
+          } else if (!Fvi.READ_FORMATS.includes(value)) {
+            Fvi.#usageError(io, `Unknown read format: \`${value}\`.`);
           }
           readFormat = value;
           break;
         }
 
         case 'write-format': {
-          if ((value === undefined) || !Fvi.WRITE_FORMATS.includes(value)) {
-            Fvi.#usageError(io, `Unknown write format: ${value}`);
+          if (value === undefined) {
+            Fvi.#usageError(io, '`--write-format` needs a format.');
           }
-          writeFormat = value;
+          try {
+            writeFormat = WriteFormat.parse(value);
+          } catch (e) {
+            if (e instanceof FabrivalArgumentError) {
+              Fvi.#usageError(io, e.message);
+            }
+            throw e;
+          }
           break;
         }
 

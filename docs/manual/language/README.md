@@ -3,7 +3,10 @@ Language
 
 This is the manual for the language for writing and accessing `FabricValue`s.
 Its native text syntax is the **Fabric Value** syntax, **FVAL** for
-short; a file holding FVAL text takes the suffix `.fval`.
+short; a file holding FVAL text takes the suffix `.fval`. FVAL names the
+family of formats, with no version in the name; `fval1` is the current
+version, and a `.fval` file identifies its version by the `fval1:` prefix
+rather than by its suffix, so a future `fval2` could share the suffix.
 
 A `FabricValue` is a piece of data drawn from a fixed set of
 [datatypes](./datatypes). That set covers everything representable in JSON, a
@@ -122,8 +125,8 @@ simple indented form:
   both forms; see [`hash`](./datatypes/hash.md) for longer ones.
 
 Neither form writes the [format prefix](#format-prefix) by default. Either may
-be asked to (`fvi --write-format=compact:prefixed` or
-`simple-indented:prefixed`), in which case each value's text is preceded by
+be asked to (`fvi --write-format=compact,prefixed` or `--write-format=prefixed`
+for the simple indented form), in which case each value's text is preceded by
 `fval1:` with no space in compact form (`fval1:[1,2]`) and by `fval1:` and a
 single space in simple indented form (`fval1: [` and then the indented lines,
 or `fval1: 1` for a scalar).

@@ -118,12 +118,13 @@ Try `fvi --help`.
 exit 2
 
 #
-# `:prefixed` applies to the two FVAL forms only; FVJ1 always has its prefix.
+# `prefixed` applies to FVAL and JSONC only; FVJ1 always has its prefix, and
+# takes no variants at all.
 #
 $ fvi --write-format=fvj1:prefixed < value.fval
 --
 stderr:
-fvi: Unknown write format: fvj1:prefixed
+fvi: `fvj1` takes no `--write-format` variants.
 Try `fvi --help`.
 --
 exit 2

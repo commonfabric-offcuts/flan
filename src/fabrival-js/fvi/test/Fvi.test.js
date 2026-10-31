@@ -200,3 +200,62 @@ describe('--tty-color-palette=@<path>', () => {
       result.stderr.replace('--tty-color-palette: ', '--tty-color-palette: p.fval: '));
   });
 });
+
+describe('--write-format', () => {
+  test('writes the `jsonc` mode line once, before the first value', () => {
+    const result = run(
+      ['--write-format=jsonc:prefixed', '--read-from=in.fval', 'value; value'],
+      { 'in.fval': '[1., 2.] {}' });
+
+    expect(result).toStrictEqual({
+      status: 0,
+      stdout: '// -*- jsonc -*-\n[\n  1,\n  2\n]\n[\n  1,\n  2\n]\n{}\n{}\n',
+      stderr: ''
+    });
+  });
+
+  test('writes no mode line when there is no output', () => {
+    const result = run(
+      ['--write-format=jsonc:prefixed', '--read-from=in.fval'],
+      { 'in.fval': '  ' });
+
+    expect(result).toStrictEqual({ status: 0, stdout: '', stderr: '' });
+  });
+
+  test('writes compact JSON with `json:compact` and `jsonc:compact,prefixed`', () => {
+    const files = { 'in.fval': '{ a: [1., "x"] }' };
+
+    expect(run(['--write-format=json:compact', '--read-from=in.fval'], files)
+      .stdout).toBe('{"a":[1,"x"]}\n');
+    expect(run(['--write-format=jsonc:compact,prefixed', '--read-from=in.fval'],
+      files).stdout).toBe('// -*- jsonc -*-\n{"a":[1,"x"]}\n');
+  });
+
+  test('takes a variant list alone as `fval1:` and the list', () => {
+    const files = { 'in.fval': '[1, 2]' };
+
+    expect(run(['--write-format=compact,prefixed', '--read-from=in.fval'], files)
+      .stdout).toBe('fval1:[1,2]\n');
+    expect(run(['--write-format=prefixed', '--read-from=in.fval'], files)
+      .stdout).toBe('fval1: [\n  1,\n  2\n]\n');
+    expect(run(['--write-format=fval1', '--read-from=in.fval'], files)
+      .stdout).toBe('[\n  1,\n  2\n]\n');
+  });
+
+  test.each`
+    option                           | message
+    ${'--write-format'}              | ${'`--write-format` needs a format.'}
+    ${'--write-format=compact:prefixed'} | ${'`compact` is a variant, not a format: write `compact,prefixed` or `fval1:compact,prefixed`.'}
+    ${'--write-format=fvj1:compact'} | ${'`fvj1` takes no `--write-format` variants.'}
+    ${'--write-format=json:prefixed'} | ${'`json` does not take the `prefixed` variant (`jsonc` does).'}
+    ${'--read-format=fval'}          | ${'Unknown read format: `fval`.'}
+    ${'--read-format=fval1:compact'} | ${'`--read-format` takes no variants: `fval1:compact`.'}
+    ${'--read-format'}               | ${'`--read-format` needs a format.'}
+  `('rejects `$option` as a usage error', ({ option, message }) => {
+    const result = run([option, '--read-from=in.fval'], { 'in.fval': '1' });
+
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe(`fvi: ${message}\nTry \`fvi --help\`.\n`);
+  });
+});

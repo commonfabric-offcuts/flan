@@ -1,15 +1,16 @@
 import { BaseFabricValue, Hole } from '@this/data-model';
-import { FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 
 import { JsonText } from '#x/JsonText';
 
 /**
- * Converter from values to JSON text, as the manual's `json.md` specifies,
- * in an indented form in the vein of the value syntax's simple indented
- * form: two-space indentation, one element or member per line, an opening
- * bracket on the line that introduces it, a closing bracket on a line of its
- * own, and an empty array or object on one line. JSON and JSONC are written
+ * Converter from values to JSON text, as the manual's `json.md` specifies:
+ * by default an indented form in the vein of the value syntax's simple
+ * indented form (two-space indentation, one element or member per line, an
+ * opening bracket on the line that introduces it, a closing bracket on a line
+ * of its own, and an empty array or object on one line), or else the compact
+ * form, with no whitespace at all. JSON and JSONC are written
  * identically (a writer has no comments to write), so this is the one writer
  * for both. The text comes as a sequence of spans
  * ({@link JsonStringifier.spans}), each a piece of text with its kind, which
@@ -25,6 +26,25 @@ export class JsonStringifier {
   //
   // Static members
   //
+
+  /** @type {string} Form name: the indented form. */
+  static SIMPLE_INDENTED = 'simple-indented';
+
+  /** @type {string} Form name: the compact form, with no whitespace at all. */
+  static COMPACT = 'compact';
+
+  /** @type {ReadonlyArray<string>} The form names. */
+  static FORMS = Object.freeze([
+    JsonStringifier.SIMPLE_INDENTED, JsonStringifier.COMPACT
+  ]);
+
+  /**
+   * @type {string} The mode-line comment which `--write-format=jsonc:prefixed`
+   * puts on the first line of its output, a widely used convention for
+   * marking a file as JSONC (an Emacs-style `-*-` mode line in a `//`
+   * comment).
+   */
+  static JSONC_MODE_LINE = '// -*- jsonc -*-';
 
   /** @type {string} One level of indentation. */
   static #INDENT = '  ';
@@ -45,11 +65,13 @@ export class JsonStringifier {
    * Converts a value to JSON text.
    *
    * @param {BaseFabricValue} value The value.
+   * @param {string} [form] The form, one of {@link #FORMS}. Default
+   *   {@link #SIMPLE_INDENTED}.
    * @returns {string} The text, with no trailing newline.
    * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
    */
-  static stringify(value) {
-    return Span.textOf(JsonStringifier.spans(value));
+  static stringify(value, form = JsonStringifier.SIMPLE_INDENTED) {
+    return Span.textOf(JsonStringifier.spans(value, form));
   }
 
   /**
@@ -57,13 +79,102 @@ export class JsonStringifier {
    * is the text {@link JsonStringifier.stringify} produces.
    *
    * @param {BaseFabricValue} value The value.
+   * @param {string} [form] The form, one of {@link #FORMS}. Default
+   *   {@link #SIMPLE_INDENTED}.
    * @returns {ReadonlyArray<Span>} The spans.
    * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
    */
-  static spans(value) {
+  static spans(value, form = JsonStringifier.SIMPLE_INDENTED) {
     BaseFabricValue.mustBeValue(value);
 
-    return Object.freeze(JsonStringifier.#indented(value, 0));
+    switch (form) {
+      case JsonStringifier.SIMPLE_INDENTED: {
+        return Object.freeze(JsonStringifier.#indented(value, 0));
+      }
+
+      case JsonStringifier.COMPACT: {
+        return Object.freeze(JsonStringifier.#compact(value));
+      }
+    }
+
+    throw FabrivalArgumentError.unknownFormat(form);
+  }
+
+  /**
+   * Gets the spans of the JSONC mode line, {@link #JSONC_MODE_LINE}, as one
+   * `prefix` span (so it colors as the `fval1:` prefix does), without a
+   * newline.
+   *
+   * @returns {ReadonlyArray<Span>} The spans.
+   */
+  static modeLineSpans() {
+    return Object.freeze(
+      [new Span(SpanKind.PREFIX, JsonStringifier.JSONC_MODE_LINE)]);
+  }
+
+  /**
+   * Converts a value to spans in compact form: no whitespace anywhere.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {Array<Span>} The spans.
+   */
+  static #compact(value) {
+    const type = value.typeName;
+
+    switch (type) {
+      case 'null':
+      case 'boolean':
+      case 'string':
+      case 'float': {
+        return JsonStringifier.#indented(value, 0);
+      }
+
+      case 'array': {
+        const items = value.elements.map((e) => {
+          if (e instanceof Hole) {
+            throw FabrivalRuntimeError.jsonCannotWriteHoles();
+          }
+          return JsonStringifier.#compact(e);
+        });
+        return JsonStringifier.#joined(items, '[', ']');
+      }
+
+      case 'record': {
+        const members = [...value.entries()].map(([key, v]) => [
+          new Span(SpanKind.KEY, JsonText.stringText(key)),
+          JsonStringifier.#COLON,
+          ...JsonStringifier.#compact(v)
+        ]);
+        return JsonStringifier.#joined(members, '{', '}');
+      }
+    }
+
+    // Every other type: no JSON form, no conversion. Death before confusion!
+    throw FabrivalRuntimeError.jsonCannotWriteType(type);
+  }
+
+  /**
+   * Lays out already-converted items as a bracketed, comma-separated
+   * sequence with no whitespace.
+   *
+   * @param {Array<Array<Span>>} items The items.
+   * @param {string} open The opening bracket.
+   * @param {string} close The closing bracket.
+   * @returns {Array<Span>} The spans.
+   */
+  static #joined(items, open, close) {
+    const d      = (text) => new Span(SpanKind.DELIMITER, text);
+    const result = [d(open)];
+
+    for (const [i, item] of items.entries()) {
+      if (i !== 0) {
+        result.push(JsonStringifier.#COMMA);
+      }
+      result.push(...item);
+    }
+
+    result.push(d(close));
+    return result;
   }
 
   /**

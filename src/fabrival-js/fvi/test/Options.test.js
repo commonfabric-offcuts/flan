@@ -4,12 +4,13 @@ import { PaletteOverride } from '@this/fvi';
 import { ColorChoice } from '#p/ColorChoice';
 import { Options } from '#p/Options';
 import { Source } from '#p/Source';
+import { WriteFormat } from '#p/WriteFormat';
 
 describe('Options', () => {
   test('holds the color parts, and checks them', () => {
     const base = {
-      readFormat:  'fval',
-      writeFormat: 'compact',
+      readFormat:  'fval1',
+      writeFormat: WriteFormat.DEFAULT,
       read:        'value-stream',
       readFrom:    [],
       values:      null,
@@ -39,15 +40,15 @@ describe('Options', () => {
 
   test('holds its parts, frozen', () => {
     const options = new Options({
-      readFormat:  'fval',
-      writeFormat: 'compact',
+      readFormat:  'fval1',
+      writeFormat: WriteFormat.DEFAULT,
       read:        'value-stream',
       readFrom:    ['a.txt'],
       values:      null,
       expression:  'value'
     });
 
-    expect(options.readFormat).toBe('fval');
+    expect(options.readFormat).toBe('fval1');
     expect(options.readFrom).toStrictEqual(['a.txt']);
     expect(options.values).toBeNull();
     expect(options.defaultHash).toBe('fid1');
@@ -55,8 +56,8 @@ describe('Options', () => {
     expect(options.colorPalette).toBeNull();
     expect(options.colorMode).toBe('auto');
     expect(new Options({
-      readFormat:  'fval',
-      writeFormat: 'compact',
+      readFormat:  'fval1',
+      writeFormat: WriteFormat.DEFAULT,
       read:        'value-stream',
       readFrom:    [],
       values:      null,
@@ -69,8 +70,8 @@ describe('Options', () => {
 
   test('accepts each read mode, and only those', () => {
     const parts = {
-      readFormat:  'fval',
-      writeFormat: 'compact',
+      readFormat:  'fval1',
+      writeFormat: WriteFormat.DEFAULT,
       readFrom:    [],
       values:      null,
       expression:  'value'
@@ -88,7 +89,8 @@ describe('Options', () => {
 
   test('rejects a bad part', () => {
     const good = {
-      readFormat: 'fvj1', writeFormat: 'fvj1', read: 'one-value',
+      readFormat: 'fvj1', writeFormat: WriteFormat.parse('fvj1'),
+      read: 'one-value',
       readFrom: [], values: ['1'], expression: 'value'
     };
 
@@ -99,6 +101,8 @@ describe('Options', () => {
     expect(() => new Options({ ...good, values: [1] }))
       .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...good, defaultHash: 1 }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Options({ ...good, writeFormat: 'compact' }))
       .toThrow(FabrivalArgumentError);
   });
 });

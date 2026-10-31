@@ -893,7 +893,7 @@ $ fvi --write-format=compact --tty-color=on:rgb --tty-width=20 \
 # The `prefix` kind covers FVAL's `fval1:` when a format writes it.
 #
 
-$ fvi --write-format=compact:prefixed --tty-color=on:ansi16 \
+$ fvi --write-format=compact,prefixed --tty-color=on:ansi16 \
   --tty-color-palette=@test-palette.fval < list-2.fval | quote
 "\e[33mfval1:\e[0m\e[1m[\e[0m\e[31m1\e[0m\e[2m,\e[0m\e[32m\"s\"\e[0m\e[1m]\e[0m\
 \n"

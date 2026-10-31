@@ -270,6 +270,17 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * A malformed `--write-format` option value, with the message to report
+   * as given (the CLI's option parser composes it).
+   *
+   * @param {string} message The message.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static badWriteFormat(message) {
+    return new FabrivalArgumentError(message);
+  }
+
+  /**
    * An output format name which is not one of the defined formats.
    *
    * @param {*} format The name as given.

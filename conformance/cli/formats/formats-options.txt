@@ -1,0 +1,206 @@
+#
+# The grammar of `--read-format` and `--write-format`: formats, variants, a
+# variant list alone meaning `fval1:` and the list, and the rejects.
+#
+
+value.fval:
+{ a: [1, 2] }
+--
+
+float.fval:
+{ a: [1., "x"] }
+--
+
+#
+# `--read-format=fval1` is the default, spelled out.
+#
+
+$ fvi --read-format=fval1 --write-format=compact < value.fval
+{a:[1,2]}
+--
+
+#
+# A format alone means its default variant: `simple-indented` for every
+# format but `fvj1`.
+#
+
+$ fvi --write-format=fval1 < value.fval
+{
+  a: [
+    1,
+    2
+  ]
+}
+--
+
+$ fvi --write-format=json < float.fval
+{
+  "a": [
+    1,
+    "x"
+  ]
+}
+--
+
+$ fvi --write-format=fvj1 < value.fval
+fvj1:{"a":[{"/BigInt@1":"AQ"},{"/BigInt@1":"Ag"}]}
+--
+
+#
+# A format with variants.
+#
+
+$ fvi --write-format=fval1:compact < value.fval
+{a:[1,2]}
+--
+
+$ fvi --write-format=fval1:compact,prefixed < value.fval
+fval1:{a:[1,2]}
+--
+
+$ fvi --write-format=fval1:prefixed,simple-indented < value.fval
+fval1: {
+  a: [
+    1,
+    2
+  ]
+}
+--
+
+$ fvi --write-format=json:compact < float.fval
+{"a":[1,"x"]}
+--
+
+$ fvi --write-format=jsonc:prefixed < float.fval
+// -*- jsonc -*-
+{
+  "a": [
+    1,
+    "x"
+  ]
+}
+--
+
+#
+# A variant list alone means `fval1:` and the list.
+#
+
+$ fvi --write-format=compact < value.fval
+{a:[1,2]}
+--
+
+$ fvi --write-format=simple-indented < value.fval
+{
+  a: [
+    1,
+    2
+  ]
+}
+--
+
+$ fvi --write-format=prefixed < value.fval
+fval1: {
+  a: [
+    1,
+    2
+  ]
+}
+--
+
+$ fvi --write-format=compact,prefixed < value.fval
+fval1:{a:[1,2]}
+--
+
+#
+# Rejects: the old `<variant>:<variant>` spelling, an unknown format or
+# variant, an empty item, a repeat, both indentation variants, variants on
+# `fvj1`, `prefixed` on `json`, and a variant on `--read-format`.
+#
+
+$ fvi --write-format=compact:prefixed < value.fval
+--
+stderr:
+fvi: `compact` is a variant, not a format: write `compact,prefixed` or `fval1:compact,prefixed`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=xml < value.fval
+--
+stderr:
+fvi: Unknown write format: `xml`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fval1:tight < value.fval
+--
+stderr:
+fvi: Unknown write-format variant: `tight`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fval1: < value.fval
+--
+stderr:
+fvi: `--write-format` has an empty variant: `fval1:`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fval1:,compact < value.fval
+--
+stderr:
+fvi: `--write-format` has an empty variant: `fval1:,compact`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact,compact < value.fval
+--
+stderr:
+fvi: `--write-format` repeats `compact`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=simple-indented,compact < value.fval
+--
+stderr:
+fvi: `--write-format` cannot combine `simple-indented` with `compact`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fvj1:compact < value.fval
+--
+stderr:
+fvi: `fvj1` takes no `--write-format` variants.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=json:prefixed < float.fval
+--
+stderr:
+fvi: `json` does not take the `prefixed` variant (`jsonc` does).
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:compact < value.fval
+--
+stderr:
+fvi: `--read-format` takes no variants: `fval1:compact`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval < value.fval
+--
+stderr:
+fvi: Unknown read format: `fval`.
+Try `fvi --help`.
+--
+exit 2

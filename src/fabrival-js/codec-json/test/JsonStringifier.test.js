@@ -107,6 +107,69 @@ describe('JsonStringifier.spans()', () => {
   });
 });
 
+describe('compact form', () => {
+  const compact = (literal) =>
+    JsonStringifier.stringify(ValueParser.parseOne(literal), 'compact');
+
+  test.each`
+    literal                                      | text
+    ${'null'}                                    | ${'null'}
+    ${'true'}                                    | ${'true'}
+    ${'1.5'}                                     | ${'1.5'}
+    ${'"a b"'}                                   | ${'"a b"'}
+    ${'[]'}                                      | ${'[]'}
+    ${'{}'}                                      | ${'{}'}
+    ${'[1., [2., []], "x"]'}                     | ${'[1,[2,[]],"x"]'}
+    ${'{ a: 1., b: { c: [true, null] }, d: {} }'} | ${'{"a":1,"b":{"c":[true,null]},"d":{}}'}
+  `('writes $literal as $text', ({ literal, text }) => {
+    expect(compact(literal)).toBe(text);
+  });
+
+  test('has no whitespace spans, and the same kinds as the indented form', () => {
+    const value = ValueParser.parseOne('{ a: [1., "s", true, null], b: {} }');
+    const spans = JsonStringifier.spans(value, JsonStringifier.COMPACT);
+    const kinds = (list) => list
+      .map((s) => s.kind)
+      .filter((k) => (k !== SpanKind.WHITESPACE) && (k !== SpanKind.INDENT));
+
+    expect(Object.isFrozen(spans)).toBe(true);
+    expect(spans.some((s) => s.kind === SpanKind.WHITESPACE)).toBe(false);
+    expect(spans.some((s) => s.kind === SpanKind.INDENT)).toBe(false);
+    expect(kinds(spans)).toStrictEqual(kinds(JsonStringifier.spans(value)));
+  });
+
+  test('refuses what the indented form refuses', () => {
+    expect(() => compact('1')).toThrow(FabrivalRuntimeError);
+    expect(() => compact('[1., void, 2.]')).toThrow(FabrivalRuntimeError);
+    expect(() => compact('{ a: nan }')).toThrow(FabrivalRuntimeError);
+    expect(() => compact('{ a: [@x] }')).toThrow(FabrivalRuntimeError);
+  });
+
+  test('reads back as the same value', () => {
+    const value = ValueParser.parseOne('{ a: [1., "s\n", true, null], b: {} }');
+
+    expect(JsonParser.parseOne(compact('{ a: [1., "s\n", true, null], b: {} }'))
+      .equals(value)).toBe(true);
+  });
+
+  test('rejects an unknown form', () => {
+    expect(() => JsonStringifier.spans(ValueParser.parseOne('1.'), 'tight'))
+      .toThrow(FabrivalArgumentError);
+    expect(JsonStringifier.FORMS).toStrictEqual(['simple-indented', 'compact']);
+  });
+});
+
+describe('the JSONC mode line', () => {
+  test('is one `prefix` span of the mode-line comment', () => {
+    const spans = JsonStringifier.modeLineSpans();
+
+    expect(Object.isFrozen(spans)).toBe(true);
+    expect(spans.map((s) => [s.kind, s.text])).toStrictEqual(
+      [[SpanKind.PREFIX, '// -*- jsonc -*-']]);
+    expect(JsonStringifier.JSONC_MODE_LINE).toBe('// -*- jsonc -*-');
+  });
+});
+
 describe('round trips', () => {
   test('every JSON-representable value survives writing and reading back', () => {
     const literal = '{ a: [1., -0., 2.5e-10, 1e+300, "x\\n\\u{d800}é😀", true, false, null, [], {}], "b c": { d: [[[]]] } }';
