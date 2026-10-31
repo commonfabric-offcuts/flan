@@ -4,7 +4,8 @@
 #
 #     scripts/dev-render-docs
 #
-# Renders `docs/manual/style-demo.favl` through the built `fvi`, once
+# Renders `docs/manual/style-demo.favl` through the built `fvi` (in prefixed
+# simple indented form, so the `prefix` style shows), once
 # in each default color mode with a `default` background added, into
 # `docs/manual/images/style-demo-light.png` and `style-demo-dark.png`,
 # through `scripts/dev-render-png`, against a fresh `--js` build. Re-run it
@@ -53,6 +54,7 @@ function render-mode {
 
     echo "=== Rendering the style demo (${mode})"
     node "${fvi}" "--read-from=${demo}" \
+        --write-format=simple-indented:prefixed \
         --tty-color=on:rgb "--tty-color-mode=${mode}" --tty-width=72 \
         "--tty-color-palette={ default: { background: \"${background}\" } }" \
     | "${projectDir}/scripts/dev-render-png" \

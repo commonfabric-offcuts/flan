@@ -57,9 +57,12 @@ export class ValueParser extends BaseParser {
    */
   *parseAll() {
     for (;;) {
-      const token = this._prot_next();
+      const { token, prefixed } = this.#topLevelToken();
 
       if (token.kind === 'end') {
+        if (prefixed) {
+          throw FabrivalSyntaxError.noValue(token.location);
+        }
         return;
       }
 
@@ -76,7 +79,7 @@ export class ValueParser extends BaseParser {
    *   exactly one value.
    */
   parseExactlyOne() {
-    const first = this._prot_next();
+    const { token: first } = this.#topLevelToken();
 
     if (first.kind === 'end') {
       throw FabrivalSyntaxError.noValue(first.location);
@@ -99,6 +102,41 @@ export class ValueParser extends BaseParser {
    */
   parseValue() {
     return this.#valueFrom(this._prot_next());
+  }
+
+  /**
+   * Reads the first token of a top-level value, consuming the format prefix
+   * `favl1:` if one is written there: a word immediately followed by `:` at
+   * the top level is a format prefix, and only that one is recognized.
+   *
+   * @returns {{ token: object, prefixed: boolean }} The first token of the
+   *   value (or the `end` token), and whether a prefix preceded it.
+   * @throws {FabrivalSyntaxError} Thrown if the prefix is not `favl1:`.
+   */
+  #topLevelToken() {
+    const token = this._prot_next();
+
+    if (token.kind !== 'word') {
+      return { token, prefixed: false };
+    }
+
+    const colon      = this._prot_peek();
+    const { location } = token;
+    const adjacent   = colon.isPunctuation(':')
+      && (colon.location.line === location.line)
+      && (colon.location.column === location.column + token.text.length);
+
+    if (!adjacent) {
+      return { token, prefixed: false };
+    }
+
+    this._prot_next(); // The `:`.
+
+    if (token.text !== ValueParser.#FORMAT_PREFIX_WORD) {
+      throw FabrivalSyntaxError.unknownFormatPrefix(`${token.text}:`, location);
+    }
+
+    return { token: this._prot_next(), prefixed: true };
   }
 
   /**
@@ -724,6 +762,9 @@ export class ValueParser extends BaseParser {
 
   /** @type {RegExp} Matcher for a single whitespace character. */
   static #WHITESPACE_REGEX = /^[ \t\r\n]$/;
+
+  /** @type {string} The word of the one recognized format prefix. */
+  static #FORMAT_PREFIX_WORD = 'favl1';
 
   /**
    * Parses text which must contain exactly one value (with whitespace and

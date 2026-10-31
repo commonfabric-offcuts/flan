@@ -116,3 +116,14 @@ fvi: Invalid expression: 1:19: Expected a string or integer key.
 Try `fvi --help`.
 --
 exit 2
+
+#
+# `:prefixed` applies to the two FAVL forms only; FVJ1 always has its prefix.
+#
+$ fvi --write-format=fvj1:prefixed < value.favl
+--
+stderr:
+fvi: Unknown write format: fvj1:prefixed
+Try `fvi --help`.
+--
+exit 2

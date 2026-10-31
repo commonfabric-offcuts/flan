@@ -75,6 +75,12 @@ Options:
   --write-format=simple-indented
                             Write in simple indented form. The default.
   --write-format=compact    Write in compact single-line form.
+  --write-format=compact:prefixed
+                            Compact form, each value with the \`favl1:\`
+                            prefix.
+  --write-format=simple-indented:prefixed
+                            Simple indented form, each value with the
+                            \`favl1:\` prefix.
   --write-format=fvj1       Write in the FVJ1 encoding.
   --read=value-stream       Read a series of values. The default.
   --read=one-value          Read exactly one value.

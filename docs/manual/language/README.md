@@ -77,6 +77,23 @@ Tokens such as numbers, quoted strings, and identifiers are indivisible: no
 whitespace or comments may appear inside them. (Whitespace inside a quoted
 string is, of course, part of the string, not a separator.)
 
+### Format prefix
+
+A top-level value may be preceded by the format prefix `favl1:`, which names
+the syntax and its version the way FVJ1's `fvj1:` does:
+
+* The prefix is a single token, `favl1:` with nothing inside it; whitespace
+  and comments may follow it before the value. It is allowed only immediately
+  before a top-level value, so in a series of values each value may carry its
+  own, and a nested value may not.
+* `favl1` is the only prefix recognized. Any other identifier immediately
+  followed by `:` at the top level, such as `favl2:` or `favl:`, is a syntax
+  error.
+* A prefix with no value after it is the same error as any other text with
+  no value where one is expected.
+* The prefix is not part of the value: output omits it unless asked (see
+  [Output forms](#output-forms)).
+
 ## Output forms
 
 Any value can be converted back to text. Two output forms are defined. The
@@ -100,7 +117,15 @@ simple indented form:
 
 * An empty structured value (`[]`, `{}`, and `(#0x#)`) is written the same way
   in both forms.
-* A hash is always written on a single line, in both forms.
+* A hash of 48 or fewer payload characters is written on a single line, in
+  both forms; see [`hash`](./datatypes/hash.md) for longer ones.
+
+Neither form writes the [format prefix](#format-prefix) by default. Either may
+be asked to (`fvi --write-format=compact:prefixed` or
+`simple-indented:prefixed`), in which case each value's text is preceded by
+`favl1:` with no space in compact form (`favl1:[1,2]`) and by `favl1:` and a
+single space in simple indented form (`favl1: [` and then the indented lines,
+or `favl1: 1` for a scalar).
 
 Each [datatype](./datatypes) page spells out the output of its type in detail,
 including the rules for which of several possible spellings is the one used.

@@ -207,6 +207,10 @@ Each of these is located at the start of the offending token.
   `@` version.
 * `Invalid tag version: `<word>`.` -- An instance tag whose `@<version>` is
   not a minimal whole number, such as `Abc@01` or `Abc@`.
+* `Unknown format prefix `<prefix>`.` -- An identifier immediately followed
+  by `:` at the top level of a text, where only the format prefix `favl1:` is
+  recognized, such as `favl2:` or `favl:`. `<prefix>` is as written, colon
+  included. Located at the identifier.
 * `Invalid escape: `\<char>`.` -- A backslash followed by a character that is
   not one of the recognized escapes, such as `\q`.
 * `Invalid `\u{...}` escape.` -- A `\u{` with no hex digits, or no closing `}`

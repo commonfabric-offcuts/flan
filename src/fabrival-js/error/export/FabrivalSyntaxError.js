@@ -218,6 +218,19 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A format prefix at the top level of a text which is not the one FAVL
+   * recognizes.
+   *
+   * @param {string} prefix The prefix as written, colon included.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static unknownFormatPrefix(prefix, location) {
+    return new FabrivalSyntaxError(
+      `Unknown format prefix \`${prefix}\`.`, location);
+  }
+
+  /**
    * An instance tag whose `@<version>` is not a minimal whole number.
    *
    * @param {string} word The tag as written.

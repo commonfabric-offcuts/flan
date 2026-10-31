@@ -57,3 +57,29 @@ stderr:
 fvi: stdin:1:2: Expected an identifier.
 --
 exit 1
+
+#
+# Only `favl1:` is a format prefix.
+#
+
+reject-prefix-1.favl:
+favl2: 1
+-- no-newline
+
+$ fvi --read=one-value < reject-prefix-1.favl
+--
+stderr:
+fvi: stdin:1:1: Unknown format prefix `favl2:`.
+--
+exit 1
+
+reject-prefix-2.favl:
+favl:[1]
+-- no-newline
+
+$ fvi --read=one-value < reject-prefix-2.favl
+--
+stderr:
+fvi: stdin:1:1: Unknown format prefix `favl:`.
+--
+exit 1

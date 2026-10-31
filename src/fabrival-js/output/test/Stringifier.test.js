@@ -59,6 +59,22 @@ describe('stringify()', () => {
     expect(Stringifier.stringify(bytes)).toBe('(# 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10111213\n#)');
   });
 
+  test('writes the format prefix only in the `:prefixed` formats', () => {
+    const value = ValueParser.parseOne('[1, 2]');
+
+    expect(Stringifier.FORMATS).toStrictEqual([
+      'compact', 'simple-indented', 'compact:prefixed',
+      'simple-indented:prefixed'
+    ]);
+    expect(Stringifier.stringify(value, 'compact:prefixed')).toBe('favl1:[1,2]');
+    expect(Stringifier.stringify(value, 'simple-indented:prefixed'))
+      .toBe('favl1: [\n  1,\n  2\n]');
+    expect(kindsOf('1', 'simple-indented:prefixed'))
+      .toStrictEqual(['prefix:favl1:', 'whitespace: ', 'integer:1']);
+    expect(kindsOf('1', 'compact:prefixed'))
+      .toStrictEqual(['prefix:favl1:', 'integer:1']);
+  });
+
   test('lays out a hash payload of 48 characters or fewer on one line', () => {
     const indented = (text) =>
       Stringifier.stringify(ValueParser.parseOne(text));

@@ -30,6 +30,9 @@ fvi --version
 * `--read-format=fvj1`: Read values in the FVJ1 encoding.
 * `--write-format=simple-indented`: Write in simple indented form. The default.
 * `--write-format=compact`: Write in compact single-line form.
+* `--write-format=compact:prefixed`, `--write-format=simple-indented:prefixed`:
+  The same two forms, each value preceded by the FAVL format prefix `favl1:`
+  (and, in simple indented form, a space).
 * `--write-format=fvj1`: Write in the FVJ1 encoding.
 * `--read=value-stream`: Read a series of values. The default.
 * `--read=one-value`: Read exactly one value from stdin.
@@ -358,6 +361,9 @@ $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 
 $ fvi --write-format=compact <<<'(: Zoop: @boop :)'
 (:Zoop:@boop:)
+
+$ fvi --write-format=compact:prefixed <<<'favl1: [1, 2]'
+favl1:[1,2]
 ```
 
 Compact form is the right choice when the output is going to be consumed by
@@ -441,12 +447,13 @@ $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | 
 | `border`      | The spaces of a one-space border around the whole rendering. |
 |               | No value has these: they are drawn when the palette names    |
 |               | this kind, and only then.                                    |
-| `prefix`      | FVJ1's `fvj1:`.                                              |
+| `prefix`      | FVJ1's `fvj1:`, and FAVL's `favl1:` when a format writes it. |
 
 The manual's own `style-demo.favl`, beside this page, holds a value
 with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
 These are its renderings in the two default palettes, made from that file by
-`scripts/dev-render-docs` with a `default` background added:
+`scripts/dev-render-docs` in `simple-indented:prefixed` form, with a `default`
+background added:
 
 | <img src="images/style-demo-light.png" width="100%" alt="The default light palette"> | <img src="images/style-demo-dark.png" width="100%" alt="The default dark palette"> |
 |:--:|:--:|
@@ -664,9 +671,10 @@ A usage error (status `2`) is any of:
 
 * An option is unrecognized, malformed, or combined with an incompatible
   option (such as `--read` with `--value`, or a repeated `--read-from` with
-  `--read=one-value`), `--default-hash` names an unknown algorithm, or
-  `--tty-color`, `--tty-color-mode`, `--tty-color-palette`, or `--tty-width`
-  has a malformed value.
+  `--read=one-value`), `--default-hash` names an unknown algorithm,
+  `--write-format` names no format (`fvj1:prefixed`, say, since FVJ1 always
+  carries its prefix), or `--tty-color`, `--tty-color-mode`,
+  `--tty-color-palette`, or `--tty-width` has a malformed value.
 * More than one non-option argument is given.
 * The expression cannot be parsed. The expression is part of the command
   line, so a malformed one is a usage error even though the message is a

@@ -23,9 +23,23 @@ export class Stringifier {
   /** @type {string} Format name: simple indented form. */
   static SIMPLE_INDENTED = 'simple-indented';
 
+  /** @type {string} Format name: compact form with the `favl1:` prefix. */
+  static COMPACT_PREFIXED = 'compact:prefixed';
+
+  /**
+   * @type {string} Format name: simple indented form with the `favl1:`
+   * prefix.
+   */
+  static SIMPLE_INDENTED_PREFIXED = 'simple-indented:prefixed';
+
   /** @type {ReadonlyArray<string>} All the format names. */
-  static FORMATS =
-    Object.freeze([Stringifier.COMPACT, Stringifier.SIMPLE_INDENTED]);
+  static FORMATS = Object.freeze([
+    Stringifier.COMPACT, Stringifier.SIMPLE_INDENTED,
+    Stringifier.COMPACT_PREFIXED, Stringifier.SIMPLE_INDENTED_PREFIXED
+  ]);
+
+  /** @type {Span} The format prefix, written only when a format asks. */
+  static #PREFIX = new Span(SpanKind.PREFIX, 'favl1:');
 
   /** @type {string} One level of indentation. */
   static #INDENT = '  ';
@@ -87,6 +101,18 @@ export class Stringifier {
 
       case Stringifier.SIMPLE_INDENTED: {
         return Object.freeze(Stringifier.#indented(value, 0));
+      }
+
+      case Stringifier.COMPACT_PREFIXED: {
+        return Object.freeze(
+          [Stringifier.#PREFIX, ...Stringifier.#compact(value)]);
+      }
+
+      case Stringifier.SIMPLE_INDENTED_PREFIXED: {
+        return Object.freeze([
+          Stringifier.#PREFIX, Stringifier.#SPACE,
+          ...Stringifier.#indented(value, 0)
+        ]);
       }
     }
 
