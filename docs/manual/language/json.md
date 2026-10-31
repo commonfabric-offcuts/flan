@@ -32,7 +32,8 @@ comment marker inside a string is text). That is the whole difference; the
 trailing commas and other extensions some JSONC readers accept are not part
 of it, and a block comment that never ends is a syntax error. There is no
 standard for JSONC; this is the common meaning, as in Microsoft's
-`jsonc-parser` and the files Visual Studio Code reads with it.
+`jsonc-parser` and the files Visual Studio Code reads with it, and as the
+community draft at [jsonc.org](https://jsonc.org/) describes it.
 
 A text in either grammar is carried as UTF-8 under the same
 [text encoding](./README.md#text-encoding) rules as the value syntax. A
@@ -141,6 +142,9 @@ has no way to carry it.
   and Visual Studio Code's settings files: the common meaning of JSONC that
   `jsonc` follows, JSON with `//` and `/* */` comments. (Cited for the
   meaning only; nothing of theirs is used.)
+* [jsonc.org](https://jsonc.org/): a community draft specification of JSONC,
+  not a standards-body document. It credits Microsoft with the format and
+  leaves trailing commas optional; `jsonc` does not accept them.
 * ECMA-262 `Number::toString(x, 10)`: the number spellings.
 * IEEE 754 binary64: the values of JSON numbers.
 * Dan Bornstein: "Death before confusion!", the rule for what is refused.

@@ -26,6 +26,9 @@ runtime error on writing. Death before confusion!
   the common meaning of JSONC (JSON with `//` and `/* */` comments), which
   `JsoncTokenizer` follows; cited for the meaning only, no code of theirs is
   used.
+* [jsonc.org](https://jsonc.org/): a community draft specification of JSONC
+  (not a standards-body document); it credits Microsoft with the format and
+  leaves trailing commas optional, which `JsoncTokenizer` does not accept.
 * ECMA-262 `Number::toString(x, 10)`: the float spellings `JsonText` produces.
 * Dan Bornstein: "Death before confusion!", the rule for what is refused rather
   than converted.
