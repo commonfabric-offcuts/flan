@@ -25,47 +25,40 @@ fvi --help
 fvi --version
 ```
 
-* `--read=value-stream`: Read a series of values. The default.
-* `--read=one-value`: Read exactly one value from stdin.
-* `--read=one-literal-string`: Read the whole input as one string value.
-* `--read=nothing`: Read no input. The expression is evaluated once, with no
-  `value`.
-* `--read-from=<path>`: Read from this file instead of stdin. `-` means stdin.
-  May be repeated, but only in value-stream mode.
+Input:
+
+* `--read=<mode>`: What to read. `value-stream` (the default) reads a series
+  of values; `one-value` reads exactly one; `one-literal-string` reads the
+  whole input as one string value; `nothing` reads no input and evaluates the
+  expression once, with no `value`. See [Input](#input).
+* `--read-from=<path>`: Read from this file instead of stdin; `-` means stdin.
+  May be repeated, but only in `value-stream` mode.
 * `--value=<value>`: Take a value from the command line instead of reading any
   input. May be repeated.
-* `--read-format=fval`: Read values written in FVAL, the value literal syntax.
-  The default.
-* `--read-format=fvj1`: Read values in the FVJ1 encoding.
-* `--read-format=json`, `--read-format=jsonc`: Read values written as JSON,
-  or as JSON with comments.
+* `--read-format=<format>`: How the input is written. `fval` (the default) is
+  the value literal syntax; `fvj1` is the FVJ1 encoding; `json` and `jsonc`
+  are JSON, without and with comments.
+
+Evaluation:
 
 * `--default-hash=<name>`: The hash algorithm `.hash` uses. Only `fid1` is
   defined, and it is the default.
 
-* `--write-format=simple-indented`: Write in simple indented form. The default.
-* `--write-format=simple-indented:prefixed`: Simple indented form, each value
-  preceded by the FVAL format prefix `fval1:` and a space.
-* `--write-format=compact`: Write in compact single-line form.
-* `--write-format=compact:prefixed`: Compact form, each value preceded by the
-  FVAL format prefix `fval1:`.
-* `--write-format=fvj1`: Write in the FVJ1 encoding.
-* `--write-format=json`, `--write-format=jsonc`: Write as JSON, in an indented
-  form; the two are the same.
+Output:
 
-* `--tty-color=<mode>`: When to color output, and at what depth; see
-  [terminal output](./fvi-tty.md).
+* `--write-format=<format>`: How results are written. `simple-indented` (the
+  default) and `compact` are the two FVAL forms, each also available with
+  `:prefixed` appended to precede every value with the `fval1:` prefix;
+  `fvj1` is the FVJ1 encoding; `json` and `jsonc` are JSON in an indented
+  form, the two the same. See [Output](#output).
+
+Terminal output (see [terminal output](./fvi-tty.md) for all of these):
+
+* `--tty-color=<mode>`: When to color output, and at what depth.
 * `--tty-color-mode=<mode>`: Which default palette to color with, `light`,
-  `dark`, or `auto`; see [terminal output](./fvi-tty.md).
-* `--tty-color-palette=<record>`: Override the colors with a palette record;
-  see [terminal output](./fvi-tty.md).
-* `--tty-width=<columns>`: The output width for the terminal layout rules; see
-  [terminal output](./fvi-tty.md).
-
-* `--`: End of options; what follows is the expression even if it starts with
-  `-`.
-* `--help`: Print a usage summary and exit.
-* `--version`: Print the version and exit.
+  `dark`, or `auto`.
+* `--tty-color-palette=<record>`: Override the colors with a palette record.
+* `--tty-width=<columns>`: The output width for the terminal layout rules.
 
 `--value` is mutually exclusive with `--read` and `--read-from`. `--read-from`
 may be repeated only in value-stream mode (whether explicit or implied).
