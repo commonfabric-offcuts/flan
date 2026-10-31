@@ -6,5 +6,5 @@ value.
 
 ## References
 
-* The manual's `docs/manual/language/accessors.md`: the expression syntax and
+* The manual's `docs/manual/language/expressions.md`: the expression syntax and
   evaluation rules this package implements.

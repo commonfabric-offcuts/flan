@@ -19,7 +19,7 @@ $ fvi 'value.hash' <<<'{ a: 1, b: "two" }'
 Two accessors expose hashing, and every type supports both:
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
-  algorithm, a [method form](./accessors.md#syntax) step whose one argument
+  algorithm, a [method form](./expressions.md#steps) step whose one argument
   is a string. The result is a `hash` whose tag is the algorithm name and
   whose payload is the digest. A name that is not an algorithm the language
   defines is an error (`` Unknown hash algorithm: `<name>`. ``).

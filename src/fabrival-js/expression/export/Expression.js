@@ -9,7 +9,7 @@ import { IdentifierUtil } from '@this/util';
 import { Step } from '#p/Step';
 
 /**
- * A parsed accessor expression, per the manual's accessors page: the base
+ * A parsed accessor expression, per the manual's expressions page: the base
  * `value` followed by zero or more steps, each `[<key>]` (a string or integer
  * literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate it against a value
  * with {@link #evaluate}.
@@ -110,7 +110,7 @@ export class Expression {
 
   /**
    * Parses expression-list text: one or more expressions separated by `;`,
-   * with a single `;` allowed at the end, per the manual's accessors page.
+   * with a single `;` allowed at the end, per the manual's expressions page.
    * An empty list, or an empty element, is a syntax error.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of

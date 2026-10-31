@@ -9,7 +9,7 @@ writing) intentionally minimal.
 In a single run, `fvi`:
 
 1. Reads one or more values, from stdin or from the command line.
-2. Optionally evaluates an [accessor expression](./language/accessors.md)
+2. Optionally evaluates an [expression](./language/expressions.md)
    against each value.
 3. Writes each result to stdout in one of the defined
    [output forms](./language/README.md#output-forms).
@@ -213,11 +213,15 @@ line and column.
 ## Expressions
 
 A single (non-option) command-line argument is an expression list, one or more
-accessor expressions separated by `;` (a single `;` is allowed at the end), to
-evaluate against each value that was read. Within an expression, `value`
-denotes the value that was read. Passing no argument is the same as just
-passing `value`, which is why the examples above simply echo their input back
-in canonical form.
+expressions separated by `;` (a single `;` is allowed at the end), to evaluate
+against each value that was read. Within an expression, `value` denotes the
+value that was read. Passing no argument is the same as just passing `value`,
+which is why the examples above simply echo their input back in canonical
+form. The expression language itself (the bracket, getter, and method steps,
+and what each yields) is specified in the language manual's
+[expressions](./language/expressions.md) page, and each
+[datatype](./language/datatypes) page lists the accessors that apply to that
+type.
 
 For each value read, every expression of the list is evaluated in order and
 each result is written, so the output is grouped by value:
@@ -235,67 +239,33 @@ the expression, even if it begins with `-`. (No expression currently needs
 this, since every expression begins with `value`, but it behaves as a shell
 user would expect.)
 
-The expression syntax is described in the [accessors](./language/accessors.md)
-page of the language manual, and each [datatype](./language/datatypes) page
-lists the accessors that apply to that type. A step may also be a method call
-such as `value.hashUsing("fid1")`, with its arguments written as values.
-
-```
-$ fvi 'value' <<<'"stuff"'
-"stuff"
-
-$ fvi 'value[2]' <<<'["a", "b", "c", "d"]'
-"c"
-
-$ fvi 'value.length' <<<'["a", "b", "c", "d"]'
-4
-
-$ fvi 'value["x"]' <<<'{ x: 10.2, y: 56.7 }'
-10.2
-
-$ fvi 'value[1]["x"][2]' <<<'[null, { x: [0, 10, 20] }]'
-20
-
-$ fvi 'value.tag' <<<'(: Donut@2: { filled: false, coated: true } :)'
-"Donut@2"
-
-$ fvi 'value.payload["filled"]' <<<'(: Donut@2: { filled: false, coated: true } :)'
-false
-
-$ fvi 'value.type' <<<'(: Donut@2: { filled: false, coated: true } :)'
-"instance"
-```
-
 An expression that fails on a value (a missing key, an index out of range, a
 getter the value doesn't support) is an error for that value, and processing
 stops there: with a list, the results of the expressions before it in the list
 are written, and nothing after. An expression list that does not parse, in any
 of its expressions, is a usage error, found before any input is read.
 
-### Hashing
-
-The `.hash` accessor uses the default hash algorithm, `fid1` unless
-`--default-hash=<name>` names another; see the
-[hashing](./language/hashing.md) page. The option exists so that a future
-algorithm can be chosen. Today the only name accepted is `fid1`, and any
-other is a usage error. `.hashUsing("fid1")` names its algorithm outright.
-
-```
-$ fvi 'value.hash' <<<'"hello"'
-(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
-
-$ fvi --default-hash=fid1 'value.hash' <<<'"hello"'
-(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
-
-$ fvi 'value.hashUsing("fid1")' <<<'"hello"'
-(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
-```
-
 ```
 $ fvi 'value[0]' <<<$'[1]\n[2]\n[]\n[4]'
 1
 2
 <error>
+```
+
+### Hashing
+
+The `.hash` accessor is `.hashUsing(<default>)`, where the default hash
+algorithm is `fid1` unless `--default-hash=<name>` names another; see the
+[hashing](./language/hashing.md) page. The option exists so that a future
+algorithm can be chosen. Today the only name accepted is `fid1`, and any
+other is a usage error.
+
+```
+$ fvi 'value.hash' <<<'"hello"'
+(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
+
+$ fvi --default-hash=fid1 'value.hashUsing("fid1")' <<<'"hello"'
+(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
 ```
 
 ## Output

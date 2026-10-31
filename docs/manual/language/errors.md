@@ -332,7 +332,7 @@ line.
 ## Runtime errors
 
 A runtime error arises while evaluating an [accessor
-expression](./accessors.md) against a value. Evaluation stops at the first
+expression](./expressions.md) against a value. Evaluation stops at the first
 step that fails, and the message names that step:
 
 ```

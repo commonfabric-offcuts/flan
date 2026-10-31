@@ -168,7 +168,8 @@ possibilities, not commitments.
 
 ## Accessors
 
-The [accessors](../accessors.md) page covers the general syntax and semantics.
+The [expressions](../expressions.md) page covers the general syntax and
+semantics.
 This section defines what each accessor name means, wherever it applies.
 
 ### `.type`
@@ -222,7 +223,7 @@ parts, exactly as if they had a syntax of their own:
 
 ### Methods
 
-A method is applied with the [method form](../accessors.md#syntax),
+A method is applied with the [method form](../expressions.md#steps),
 `.name(arguments)`. The language defines one method, which every type
 supports:
 

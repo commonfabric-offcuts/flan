@@ -1,15 +1,18 @@
-Accessors
-=========
+Language: expressions
+=====================
 
-An accessor expression names a part of a value. Starting from some base value,
-each accessor step picks out something about the value it is applied to (an
-element, a property, a payload, a count, and so on), and the result of one step
-is the value that the next step applies to.
+An expression names a part of a value. Starting from a base value, each step
+picks out something about the value it is applied to (an element, a property,
+a payload, a count, and so on), and the result of one step is the value that
+the next step applies to.
 
-This page covers the general syntax and semantics of accessors. It does not
-list every accessor: each [datatype](./datatypes) page lists the accessors that
-apply to that type, and the [datatypes overview](./datatypes/README.md) gives
-the baseline definition of each accessor name.
+This page is the specification of the expression language: its syntax, how
+expressions are evaluated, and how they fail. It does not list every accessor:
+each [datatype](./datatypes) page lists the accessors that apply to that type,
+and the [datatypes overview](./datatypes/README.md#accessors) gives the
+baseline definition of each accessor name and lists the methods. The `fvi`
+tool's use of expressions, including how a list of them is evaluated against
+each value read, is described in the [`fvi` manual](../fvi.md#expressions).
 
 ## Syntax
 
@@ -22,15 +25,15 @@ name           ::= identifier
 arguments      ::= value ("," value)*
 ```
 
-* An `expressionList` is one or more expressions separated by `;`, with a
-  single `;` allowed at the end; it is what a context that evaluates several
-  expressions against one value (such as `fvi`'s command line) accepts, each
-  expression being evaluated in order. An empty list, and an empty element
-  (`;;`, or a leading `;`), are syntax errors.
-
 * The `base` is however the surrounding context names the value being operated
   on. In `fvi`, it is the literal `value`, denoting the value that was read.
   (The syntax here is intentionally minimal, as of this writing.)
+* Whitespace is allowed between any two tokens of an expression, so `value [1]`
+  and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
+  or a number is a single token and cannot contain whitespace.
+
+### Steps
+
 * `[key]` is the **bracket form**. It looks up an element or property by key
   or index. `string` and `integer` are the ordinary FAVL syntaxes for those
   types, so `value["x"]` and `value[2]` are both well-formed.
@@ -45,11 +48,18 @@ arguments      ::= value ("," value)*
   from the set of getter names: `.hashUsing` without parentheses is an unknown
   getter, and `.length()` is an unknown method. A trailing comma in the
   argument list is a syntax error.
-* Whitespace is allowed between any two tokens of an expression, so `value [1]`
-  and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
-  or a number is a single token and cannot contain whitespace.
 
-Examples, from `fvi`:
+### Expression lists
+
+An `expressionList` is one or more expressions separated by `;`, with a
+single `;` allowed at the end; it is what a context that evaluates several
+expressions against one value (such as `fvi`'s command line) accepts, each
+expression being evaluated in order. An empty list, and an empty element
+(`;;`, or a leading `;`), are syntax errors.
+
+### Examples
+
+From `fvi`, where the base is `value`:
 
 ```
 $ fvi 'value[2]' <<<'["a", "b", "c", "d"]'
@@ -63,9 +73,13 @@ $ fvi 'value[1]["x"][2]' <<<'[null, { x: [0, 10, 20] }]'
 
 $ fvi 'value.payload["filled"]' <<<'(: Donut@2: { filled: false, coated: true } :)'
 false
+
+$ fvi 'value.type; value.length' <<<'["a", "b"]'
+"array"
+2
 ```
 
-## Semantics
+## Evaluation
 
 * Steps are applied left to right. `value[1]["x"][2]` gets element 1 of the
   base, then property `"x"` of that, then element 2 of that.
@@ -84,11 +98,13 @@ false
 * One getter, `.hash`, depends on something besides the value: the default
   hash algorithm, which whatever evaluates the expression supplies. See the
   [hashing](./hashing.md) page.
+* In an expression list, the expressions are evaluated in order, each against
+  the same base value, and each yields its own result.
 
 ## Errors
 
-Accessors are strict. There is no "missing" result, and no silent fallback to
-`undefined` or `null`. The system reports an error due to:
+Expressions are strict. There is no "missing" result, and no silent fallback
+to `undefined` or `null`. The system reports a runtime error due to:
 
 * An attempt to access a key or index that doesn't exist on a value (including
   if the value has no keys or indices). Negative indices and array holes count
@@ -101,4 +117,12 @@ Accessors are strict. There is no "missing" result, and no silent fallback to
   whose arguments are not what the method accepts.
 
 An error in any step is an error for the whole expression; no later step is
-evaluated.
+evaluated. In an expression list, evaluation stops at the failing expression:
+the results of the expressions before it stand, and none after it is
+evaluated. The exact text of every runtime error is specified in the
+[errors](./errors.md#runtime-errors) page.
+
+## References
+
+The expression language is this project's own design; no outside
+specification applies beyond the FAVL syntax of its keys and arguments.
