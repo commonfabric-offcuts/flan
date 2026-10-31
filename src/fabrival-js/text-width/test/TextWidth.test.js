@@ -54,3 +54,34 @@ describe('TextWidth', () => {
     expect(() => new TextCell('a', 3)).toThrow(FabrivalArgumentError);
   });
 });
+
+describe('escape sequences', () => {
+  const ESC = '\u{1b}';
+  const BEL = '\u{7}';
+  const ST  = `${ESC}\\`;
+
+  test.each`
+    text                          | width | cells
+    ${`${ESC}[31mab${ESC}[0m`}    | ${2}  | ${[`${ESC}[31m`, 'a', 'b', `${ESC}[0m`]}
+    ${`${ESC}[?25l`}              | ${0}  | ${[`${ESC}[?25l`]}
+    ${`${ESC}[1 q`}               | ${0}  | ${[`${ESC}[1 q`]}
+    ${`${ESC}]0;title${BEL}x`}    | ${1}  | ${[`${ESC}]0;title${BEL}`, 'x']}
+    ${`${ESC}]0;title${ST}x`}     | ${1}  | ${[`${ESC}]0;title${ST}`, 'x']}
+    ${`${ESC}Pq${ST}x`}           | ${1}  | ${[`${ESC}Pq${ST}`, 'x']}
+    ${`${ESC}Mx`}                 | ${1}  | ${[`${ESC}M`, 'x']}
+    ${`a${ESC}`}                  | ${1}  | ${['a', ESC]}
+    ${`${ESC}]0;never ends`}      | ${13} | ${null}
+  `('measures $text', ({ text, width, cells }) => {
+    expect(TextWidth.of(text)).toBe(width);
+    if (cells !== null) {
+      expect(TextWidth.cells(text).map((c) => c.text)).toStrictEqual(cells);
+    }
+  });
+
+  test('reports a recognized sequence as a zero-width cell', () => {
+    const [cell] = TextWidth.cells(`${ESC}[31m`);
+
+    expect(cell.width).toBe(0);
+    expect(cell.text).toBe(`${ESC}[31m`);
+  });
+});

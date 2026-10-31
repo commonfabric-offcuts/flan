@@ -376,6 +376,23 @@ const switchCaseStyleRule = {
 
     return {
       SwitchStatement(node) {
+        // Each `case` label on its own line, and no comment riding a `case`
+        // line: a comment about a case goes on the line above it.
+        for (const [i, c] of node.cases.entries()) {
+          const prev = node.cases[i - 1];
+          if (prev && (prev.loc.start.line === c.loc.start.line)) {
+            context.report({ node: c, message: 'Each `case` on its own line.' });
+          }
+          const riding = sourceCode.getAllComments().some((comment) => (
+            (comment.loc.start.line === c.loc.start.line)
+              && (comment.loc.start.column > c.loc.start.column)
+          ));
+          if (riding) {
+            context.report({
+              node: c, message: 'A comment about a `case` goes above it.'
+            });
+          }
+        }
         // Group stacked labels: a bodiless `case` joins the next one.
         const groups = [];
         let   group  = [];

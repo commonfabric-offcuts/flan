@@ -12,3 +12,4 @@ twenty concrete datatype classes, and the `Hole` array-hole sentinel.
 * IEEE 754 binary64: the `float` type's values.
 * The manual's `docs/manual/language/datatypes/`: the authority on each type's
   accessors.
+* `@this/text-width`: the measure behind a string's `.displayWidth`.

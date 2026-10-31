@@ -108,3 +108,10 @@ $ fvi --write-format=compact \
 1
 10
 --
+
+$ fvi value.displayWidth < value-1.favl
+--
+stderr:
+fvi: stdin: In step `.displayWidth`: Cannot get `.displayWidth` of a value of type `integer`.
+--
+exit 1

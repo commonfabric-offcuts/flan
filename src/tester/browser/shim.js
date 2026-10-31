@@ -66,7 +66,8 @@ function formatName(name, args, row) {
     }
     const arg = args[argIndex++];
     switch (spec) {
-      case '%j': case '%o': return JSON.stringify(arg);
+      case '%j':
+      case '%o': return JSON.stringify(arg);
       case '%p': return stringify(arg);
       default:   return String(arg);
     }

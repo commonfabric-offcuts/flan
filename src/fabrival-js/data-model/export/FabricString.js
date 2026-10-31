@@ -1,4 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
+import { TextWidth } from '@this/text-width';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInteger } from '#x/FabricInteger';
@@ -27,6 +28,14 @@ export class FabricString extends BaseFabricValue {
     this.#value = value;
   }
 
+  /**
+   * @returns {number} The display width, in columns: the cells the string
+   * occupies on one line, as {@link TextWidth.of} measures it.
+   */
+  get displayWidth() {
+    return TextWidth.of(this.#value);
+  }
+
   /** @returns {number} The length, in code points. */
   get length() {
     return this.#codePoints().length;
@@ -45,6 +54,14 @@ export class FabricString extends BaseFabricValue {
   /** @override */
   _impl_equals(other) {
     return this.#value === other.value;
+  }
+
+  /**
+   * @returns {FabricInteger} The model accessor `.displayWidth`: the display
+   * width in columns.
+   */
+  get _model_displayWidth() {
+    return FabricInteger.from(this.displayWidth);
   }
 
   /** @returns {FabricInteger} The model accessor `.length`: the length. */

@@ -95,6 +95,17 @@ $ fvi <<<'"\u{0}\u{7F}"'
 * `.length` -- Gets the length in code points (notably, not UTF-8 or UTF-16
   length).
 * `.size` -- Also gets the length in code points (the same as `.length`).
+* `.displayWidth` -- Gets the display width in columns, as an integer: the
+  number of monospace cells the string occupies when written on one line,
+  measured as the `fvi` manual's [Color section](../../fvi.md#color) defines
+  columns (grapheme clusters, Unicode East Asian Width and emoji data), so
+  that a wide character counts two, a combining mark counts none, and an
+  emoji sequence counts two as one cluster. Where `.length` counts code
+  points, `.displayWidth` counts cells: `"é"` is `1` whether written as one
+  code point or as `e` plus a combining accent. A newline or other control
+  character counts none (the measure is of cells, not of lines), and so does
+  a standard terminal escape sequence, recognized by its general form
+  (ECMA-48's control sequences and control strings) rather than parsed.
 
 ```
 $ fvi 'value[1]' <<<'"aé🎉"'
@@ -102,9 +113,16 @@ $ fvi 'value[1]' <<<'"aé🎉"'
 
 $ fvi 'value.length' <<<'"aé🎉"'
 3
+
+$ fvi 'value.displayWidth' <<<'"aé🎉"'
+4
 ```
 
 ## References
 
 * The Unicode Standard: code points and surrogate code units, which the content
   and escape rules are stated in terms of.
+* For `.displayWidth`: the `fvi` manual's Color section references, UAX #11
+  (East Asian Width), UTS #51 (Unicode Emoji), UAX #29 (grapheme clusters),
+  and `string-width`, the measure's implementation; and ECMA-48 (ISO/IEC
+  6429) for the escape sequence forms that count as zero width.

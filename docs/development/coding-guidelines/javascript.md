@@ -27,7 +27,9 @@ TLDR of the enforced style, for orientation:
 * Every `case` in a `switch` is a braced block, with a blank line between
   case blocks, unless every case is a one-liner (such as `case 'x':
   return 1;`), in which case none are braced and no blank lines separate
-  them. The linter checks.
+  them. Each `case` label is on its own line (stacked labels are not joined
+  on one line), and a comment about a case goes on the line above it, not
+  on the `case` line. The linter checks.
 * Core Node modules are imported with the `node:` prefix.
 * Unused variables and parameters are errors unless suffixed `_unused`.
 

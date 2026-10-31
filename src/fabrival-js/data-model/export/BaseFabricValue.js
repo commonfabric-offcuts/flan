@@ -178,8 +178,9 @@ export class BaseFabricValue {
    * `_model_hashUsing()` with its default algorithm.
    */
   static ACCESSOR_NAMES = Object.freeze([
-    'algorithm', 'bytes', 'errorKind', 'errorMessage', 'flags', 'flavor', 'hash', 'length', 'payload',
-    'privateKey', 'publicKey', 'reason', 'size', 'source', 'string', 'tag', 'type', 'value'
+    'algorithm', 'bytes', 'displayWidth', 'errorKind', 'errorMessage', 'flags', 'flavor', 'hash',
+    'length', 'payload', 'privateKey', 'publicKey', 'reason', 'size', 'source', 'string', 'tag',
+    'type', 'value'
   ]);
 
   /**

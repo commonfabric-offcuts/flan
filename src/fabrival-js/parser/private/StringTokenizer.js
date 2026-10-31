@@ -103,7 +103,12 @@ export class StringTokenizer extends BaseTokenizer {
     const c        = stream.peek(1);
 
     switch (c) {
-      case '\\': case '"': case 'n': case 't': case 'r': case 'e': {
+      case '\\':
+      case '"':
+      case 'n':
+      case 't':
+      case 'r':
+      case 'e': {
         stream.advance(2);
         return this._prot_token('escape', mark, StringTokenizer.#SIMPLE_ESCAPES.get(c));
       }

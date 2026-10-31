@@ -88,3 +88,69 @@ $ fvi --write-format=compact 'value.length; value[2]; value[3]' < value-3.favl
 "c"
 "d"
 --
+
+#
+# Display width beside length: cells, not code points.
+#
+
+value-4.favl:
+"ab"
+--
+
+$ fvi --write-format=compact 'value.length; value.displayWidth' < value-4.favl
+2
+2
+--
+
+value-5.favl:
+["漢字", "é", "e\u{301}", "👨\u{200d}👩\u{200d}👧", "\u{200d}", "a\nb"]
+--
+
+$ fvi --write-format=compact 'value[0].length; value[0].displayWidth' \
+  < value-5.favl
+2
+4
+--
+
+$ fvi --write-format=compact 'value[1].length; value[1].displayWidth' \
+  < value-5.favl
+1
+1
+--
+
+$ fvi --write-format=compact 'value[2].length; value[2].displayWidth' \
+  < value-5.favl
+2
+1
+--
+
+$ fvi --write-format=compact 'value[3].length; value[3].displayWidth' \
+  < value-5.favl
+5
+2
+--
+
+$ fvi --write-format=compact 'value[4].length; value[4].displayWidth' \
+  < value-5.favl
+1
+0
+--
+
+$ fvi --write-format=compact 'value[5].length; value[5].displayWidth' \
+  < value-5.favl
+3
+2
+--
+
+#
+# Standard terminal escape sequences count as zero width.
+#
+
+value-6.favl:
+"\e[31mab\e[0m"
+--
+
+$ fvi --write-format=compact 'value.length; value.displayWidth' < value-6.favl
+11
+2
+--

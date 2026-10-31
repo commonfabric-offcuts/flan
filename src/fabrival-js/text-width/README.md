@@ -20,6 +20,13 @@ ambiguous characters count as narrow, which is what most terminals do.
 This package is the project's API over that module: nothing else imports
 it, so a change of module changes one file.
 
+Standard terminal escape sequences count as zero width, recognized by their
+general form rather than parsed: control sequences (CSI), operating system
+commands (OSC, to `BEL` or the string terminator), the other control strings
+(DCS, SOS, PM, APC, to the string terminator), and any other two-character
+`ESC` sequence. `cells()` reports each as a zero-width cell holding its text.
+An `ESC` that fits no form is an ordinary control character, width zero.
+
 ## References
 
 * [`string-width`](https://github.com/sindresorhus/string-width) (Sindre
@@ -30,3 +37,5 @@ it, so a change of module changes one file.
   the wide and fullwidth characters.
 * Unicode [UTS #51](https://www.unicode.org/reports/tr51/), Unicode Emoji:
   emoji presentation and sequences.
+* ECMA-48 (ISO/IEC 6429): the general forms of control sequences and control
+  strings, and the string terminator, that the escape recognizer follows.

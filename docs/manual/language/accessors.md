@@ -76,7 +76,7 @@ false
   `value.bytes.length` on a hash yields the payload length in bytes.
 * Which accessors a value supports depends only on its type. For example,
   `.length` applies to every array, string, and byte array, and to nothing
-  else.
+  else, and `.displayWidth` applies only to strings.
 * A method step applies the method to the current value with its arguments
   and yields a `FabricValue`, which the next step applies to, like any other
   step. The methods the language defines, and what each accepts, are listed

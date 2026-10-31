@@ -302,7 +302,9 @@ export class Fvj1Stringifier {
    */
   static #isLiteral(value) {
     switch (value.typeName) {
-      case 'null': case 'boolean': case 'string': {
+      case 'null':
+      case 'boolean':
+      case 'string': {
         return true;
       }
 

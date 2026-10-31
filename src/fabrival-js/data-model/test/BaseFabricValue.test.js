@@ -50,16 +50,29 @@ describe('BaseFabricValue', () => {
     expect(int(1)._model_type._model_type).toBe(str('x')._model_type);
   });
 
+  test('`displayWidth` on a string counts cells, not code points', () => {
+    const widthOf = (text) => str(text).displayWidth;
+
+    expect(widthOf('ab')).toBe(2);
+    expect(widthOf('\u{6f22}\u{5b57}')).toBe(4);
+    expect(widthOf('\u{e9}')).toBe(1);
+    expect(widthOf('e\u{301}')).toBe(1);
+    expect(widthOf('\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}')).toBe(2);
+    expect(widthOf('\u{200d}')).toBe(0);
+    expect(widthOf('a\nb')).toBe(2);
+    expect(str('\u{6f22}')._model_displayWidth.value).toBe(2n);
+  });
+
   test('unsupported model accessors throw runtime errors', () => {
     const cases = [
-      [int(1),   ['bytes', 'length', 'payload', 'size', 'string', 'tag', 'value']],
+      [int(1),   ['bytes', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']],
       [str('x'), ['bytes', 'payload', 'string', 'tag', 'value']],
-      [parse('{}'),             ['bytes', 'length', 'payload', 'string', 'tag']],
-      [parse('[]'),             ['bytes', 'payload', 'string', 'tag']],
-      [parse('(: T: 1 :)'),     ['bytes', 'length', 'size', 'string']],
-      [parse('(# h: AA #)'),    ['length', 'payload', 'size', 'string']],
-      [parse('@s'),             ['bytes', 'length', 'payload', 'size', 'tag']],
-      [FabricNull.INSTANCE,     ['bytes', 'length', 'payload', 'size', 'string', 'tag', 'value']]
+      [parse('{}'),             ['bytes', 'displayWidth', 'length', 'payload', 'string', 'tag']],
+      [parse('[]'),             ['bytes', 'displayWidth', 'payload', 'string', 'tag']],
+      [parse('(: T: 1 :)'),     ['bytes', 'displayWidth', 'length', 'size', 'string']],
+      [parse('(# h: AA #)'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
+      [parse('@s'),             ['bytes', 'displayWidth', 'length', 'payload', 'size', 'tag']],
+      [FabricNull.INSTANCE,     ['bytes', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']]
     ];
 
     for (const [value, names] of cases) {
