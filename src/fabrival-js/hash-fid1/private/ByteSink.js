@@ -32,7 +32,9 @@ export class ByteSink {
   }
 
   /**
-   * Appends a non-negative integer as unsigned LEB128.
+   * Appends a non-negative integer as unsigned LEB128, by the encoding
+   * procedure of the DWARF standard (section 7.6, figure "Algorithm to
+   * encode an unsigned integer").
    *
    * @param {number} n The integer.
    */

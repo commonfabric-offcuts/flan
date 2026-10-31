@@ -12,6 +12,8 @@ const nodeCrypto = (globalThis.process?.versions?.node)
 
 /**
  * SHA-256 hasher over `node:crypto`, available only under Node.
+ *
+ * Counterpart of `labs` `base/content-hash/src/sha256-deno.ts`.
  */
 export class NodeHasher extends BaseHasher {
   /** @type {object} The `node:crypto` hash context. */

@@ -13,3 +13,18 @@ span kind the stringifiers emit, for seeing a palette in situ:
 `fvi --read-from=docs/manual/style-demo.txt`, and with
 `--tty-color-palette='{ border: { background: "#eee" }, rightMargin:
 { background: "#ddd" } }'` for the two kinds only the renderer adds.
+
+## References
+
+* The manual's `docs/manual/fvi.md`: the CLI's specification, including its
+  Color section.
+* [no-color.org](https://no-color.org/): the `NO_COLOR` convention `auto`
+  honors.
+* xterm's `ctlseqs` document: OSC 11, the background-color query that color mode
+  detection sends.
+* ITU-R BT.601: the luma coefficients that judge a background light or dark.
+* Node's [single-executable
+  applications](https://nodejs.org/api/single-executable-applications.html): the
+  standalone binary build.
+* [`labs`](https://github.com/commonfabric/labs) `base/content-hash`: see
+  `@this/sha256`.

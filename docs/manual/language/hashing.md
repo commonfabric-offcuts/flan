@@ -156,3 +156,16 @@ format's section 7 examples.
 * The [general method errors](./errors.md#runtime-error-catalog) apply to
   `.hashUsing()`: the wrong argument count or an argument that is not a
   string.
+
+## References
+
+* [`labs`](https://github.com/commonfabric/labs)
+  `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the byte stream
+  `fid1` digests, which this page maps this language's types onto; and section 6
+  of `1-fabric-values.md`, the hashing rules and tag values.
+* FIPS 180-4: SHA-256.
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
+* [WTF-8](https://simonsapin.github.io/wtf-8/): the encoding of strings with
+  unpaired surrogates in the stream.
+* The DWARF standard, section 7.6: unsigned LEB128.
+* IEEE 754 binary64: the float payload.

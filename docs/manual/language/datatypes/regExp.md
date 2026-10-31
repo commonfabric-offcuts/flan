@@ -75,3 +75,7 @@ $ fvi 'value.source' <<<'(= regExp: { source: "a+b", flags: "i", flavor: "es2025
 $ fvi 'value.flavor' <<<'(= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =)'
 "es2025"
 ```
+
+## References
+
+* ECMA-262 (ECMAScript 2025), the RegExp objects chapter: the `es2025` flavor.

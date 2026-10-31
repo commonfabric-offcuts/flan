@@ -265,7 +265,11 @@ export class Utf8Decoder {
    * Classifies the UTF-8 sequence starting at a byte offset: its length when
    * it is complete and well-formed; the negation of its expected length when
    * the bytes end before it does but are well-formed as far as they go; or
-   * `0` when no well-formed sequence starts there.
+   * `0` when no well-formed sequence starts there. The byte ranges are those
+   * of Table 3-7, Well-Formed UTF-8 Byte Sequences, in section 3.9 of the
+   * Unicode Standard, applied the way the WHATWG Encoding Standard's UTF-8
+   * decoder applies them, as a lower and an upper boundary that the lead byte
+   * narrows.
    *
    * @param {Uint8Array} bytes The bytes.
    * @param {number} at The offset.

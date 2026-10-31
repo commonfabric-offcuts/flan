@@ -7,7 +7,8 @@
  * The implementation in use. Only the chosen one is loaded: under Node the
  * `node:crypto` hasher, elsewhere the Noble hasher. The choice is made before
  * either module is imported, so that the unused implementation's code (and,
- * for Noble, its dependency) is never loaded.
+ * for Noble, its dependency) is never loaded. Selecting an implementation
+ * at load time this way is based on `labs` `base/content-hash/src/index.ts`.
  *
  * @type {NodeHasherClass|NobleHasherClass}
  */

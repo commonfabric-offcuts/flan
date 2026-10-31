@@ -5,7 +5,9 @@ import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
  * and state checking so that each implementation is just the calls into
  * its library. An instance takes bytes through {@link #update}, in any
  * number of pieces, and then yields the digest once, through
- * {@link #digest}.
+ * {@link #digest}. Its shape (a done flag guarding `update()` and `digest()`
+ * over two raw hooks) is based on `labs`
+ * `base/content-hash/src/BaseIncrementalHasher.ts`.
  */
 export class BaseHasher {
   /** @type {boolean} Whether the digest has been taken. */

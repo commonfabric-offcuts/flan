@@ -5,6 +5,10 @@ import { Base64UrlProblem } from '#x/Base64UrlProblem';
 /**
  * Encoding and decoding of base64url (RFC 4648 section 5) without padding,
  * as used for hash payloads. Runtime-neutral: no `Buffer`, no `atob()`.
+ * Based on `lactoserv`'s `src/net-util/export/Base64Url.js`
+ * (<https://github.com/danfuzz/lactoserv>): the same bit-accumulating design
+ * and alphabet table; the validation rules follow RFC 4648 section 5 and the
+ * `labs` FVJ1 base64url convention.
  */
 export class Base64Url {
   //

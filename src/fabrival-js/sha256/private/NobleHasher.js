@@ -5,6 +5,8 @@ import { BaseHasher } from '#p/BaseHasher';
 /**
  * SHA-256 hasher over `@noble/hashes`, pure JS and so available everywhere.
  * This is the fallback when no host implementation is available.
+ *
+ * Counterpart of `labs` `base/content-hash/src/sha256-noble.ts`.
  */
 export class NobleHasher extends BaseHasher {
   /** @type {object} The library's hash context. */

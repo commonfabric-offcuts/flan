@@ -103,3 +103,8 @@ $ fvi 'value[1]' <<<'"aé🎉"'
 $ fvi 'value.length' <<<'"aé🎉"'
 3
 ```
+
+## References
+
+* The Unicode Standard: code points and surrogate code units, which the content
+  and escape rules are stated in terms of.

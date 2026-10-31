@@ -127,3 +127,11 @@ Contents:
   algorithm.
 * [FVJ1](./fvj1.md): the JSON-based wire format, and how values map onto it.
 * [Errors](./errors.md)
+
+## References
+
+* [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629) and the Unicode Standard,
+  section 3.9: UTF-8 and its well-formedness rules, which the encoding section
+  requires.
+* The Unicode Standard: code points, surrogates, and the character categories
+  the syntax refers to.

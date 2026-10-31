@@ -1,6 +1,8 @@
 /**
  * Linter configuration for the JavaScript trees under `src/` (`fabrival-js` and
- * `fabrival-js-wasm`). Adapted from the Lactoserv project's configuration.
+ * `fabrival-js-wasm`). Adapted from `lactoserv`'s `src/eslint.config.mjs`
+ * (<https://github.com/danfuzz/lactoserv>, Dan Bornstein): most of the rule
+ * settings below are its; the `local/*` rules are this project's own.
  *
  * Run via `scripts/dev-lint`, which installs ESLint into `out/lint/`, copies
  * this file next to it (so the imports below resolve), and runs it with `src/`

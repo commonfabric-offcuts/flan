@@ -21,6 +21,9 @@
  * The CLI's `--version` reads its package manifest, which the binary does not
  * carry, so the bundle defines `FVI_VERSION` as the manifest's version at
  * build time; see `versionOf()` in the CLI.
+ *
+ * The build steps follow Node's single-executable-applications documentation
+ * (<https://nodejs.org/api/single-executable-applications.html>).
  */
 
 import { execFileSync } from 'node:child_process';

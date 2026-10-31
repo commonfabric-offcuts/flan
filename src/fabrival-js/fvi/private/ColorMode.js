@@ -43,7 +43,8 @@ export class ColorMode {
 
   /**
    * @type {string} The query which asks a terminal for its background
-   * color, xterm's OSC 11 with `?` as the color.
+   * color, xterm's OSC 11 with `?` as the color, per xterm's `ctlseqs`
+   * document.
    */
   static QUERY = `${ColorMode.#ESC}]11;?${ColorMode.#BEL}`;
 
@@ -93,7 +94,8 @@ export class ColorMode {
 
   /**
    * Judges the mode for a background color: `light` when its luma, `0.299 R
-   * + 0.587 G + 0.114 B` on components 0 through 255, is at least
+   * + 0.587 G + 0.114 B` (the ITU-R BT.601 coefficients) on components 0
+   * through 255, is at least
    * {@link ColorMode.LIGHT_LUMA}, and `dark` otherwise.
    *
    * @param {{ r: number, g: number, b: number }} color The color.

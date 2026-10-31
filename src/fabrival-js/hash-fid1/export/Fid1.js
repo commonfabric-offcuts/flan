@@ -26,7 +26,10 @@ export class Fid1 {
   /** @type {number} Byte-length threshold for the direct string form. */
   static #DIRECT_STRING_MAX = 64;
 
-  // The tag bytes, per the format.
+  // The tag bytes: the names and values of `labs`
+  // `docs/specs/space-model-formal-spec/1-fabric-values.md` section 6.3, as
+  // `2-hash-byte-format.md` uses them; the feeding below follows that
+  // document section by section.
   static #TAG_END           = 0x00;
   static #TAG_HOLE          = 0x01;
   static #TAG_ARRAY         = 0x10;

@@ -178,3 +178,13 @@ U+2028, as itself.
 An instance can be written only if its tag is a tag by the rule above and is
 not one of the standard types in the second table. Writing any other instance
 is a [runtime error](./errors.md#fvj1-encoding-errors).
+
+## References
+
+* [`labs`](https://github.com/commonfabric/labs)
+  `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
+  the authority this page maps onto this language's types.
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON.
+* ECMA-262 `Number::toString(x, 10)`: the number spellings.
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
+* IEEE 754 binary64: the values of JSON numbers and `SpecialNumber@1`.

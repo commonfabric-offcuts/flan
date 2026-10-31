@@ -115,3 +115,9 @@ $ fvi <<<'-0.0'
   [hashing](../hashing.md).
 
 No other accessors apply.
+
+## References
+
+* IEEE 754 binary64: the values.
+* ECMA-262 `Number::toString(x, 10)`: the canonical output spellings, with the
+  tie-breaking this page requires.

@@ -122,7 +122,9 @@ export class Color {
 
   /**
    * @type {ReadonlyArray<number>} The component levels of the 6x6x6 color
-   * cube, indices `ansi16` through `231`.
+   * cube, indices 16 through 231. The cube and the gray ramp (indices 232
+   * through 255, values 8 to 238 by 10) are xterm's 256-color extension, as
+   * its `256colres.pl` defines them.
    */
   static #CUBE_LEVELS = Object.freeze([0, 95, 135, 175, 215, 255]);
 

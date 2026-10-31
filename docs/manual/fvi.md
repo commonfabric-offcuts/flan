@@ -746,3 +746,20 @@ them are required to behave identically; the conformance suite (see
 
 See the `README.md` in each of those directories, and
 `docs/development/building.md` for how to build them.
+
+## References
+
+* ECMA-48 (ISO/IEC 6429): the SGR sequences colored output is made of.
+* ISO/IEC 8613-6 (ITU-T T.416): the `38;2`/`48;2` direct-color and `38;5`/`48;5`
+  indexed-color parameters.
+* xterm's `ctlseqs` document: the 256-color extension (depth `xterm256`) and OSC
+  11, the background-color query of `--tty-color-mode=auto`.
+* [no-color.org](https://no-color.org/): the `NO_COLOR` convention.
+* CSS Color: the `#rgb` and `#rrggbb` spellings palettes accept.
+* ITU-R BT.601: the luma coefficients that judge a background light or dark.
+* Node's [single-executable
+  applications](https://nodejs.org/api/single-executable-applications.html): the
+  standalone binary.
+* [`labs`](https://github.com/commonfabric/labs): the FVJ1 format
+  (`--read-format=fvj1`, `--write-format=fvj1`) and the `fid1` hash algorithm,
+  through the language manual's pages on them.

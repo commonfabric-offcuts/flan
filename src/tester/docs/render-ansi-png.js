@@ -29,7 +29,9 @@ import { chromium } from 'playwright';
 const ESC = '\x1b';
 
 /**
- * The xterm color table: the 256 indexed colors as `#rrggbb`.
+ * The xterm color table: the 256 indexed colors as `#rrggbb`, laid out as
+ * xterm's 256-color extension defines them (its `256colres.pl`): the sixteen
+ * system colors, a 6x6x6 cube, and a 24-step gray ramp.
  */
 class XtermColors {
   /** @type {ReadonlyArray<string>} The sixteen standard colors (xterm). */

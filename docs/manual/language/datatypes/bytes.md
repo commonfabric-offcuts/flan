@@ -108,3 +108,8 @@ $ fvi 'value[1]' <<<'(# 0x 00ff10 #)'
 $ fvi 'value.length' <<<'(# 0x 00ff10 #)'
 3
 ```
+
+## References
+
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: the base64url
+  alphabet the `base64` marker uses, unpadded.

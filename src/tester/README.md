@@ -88,3 +88,43 @@ Tests in any tree import this tooling as `fabrival-tester/<path>`, for example
 tree to make that work: `jest.config.mjs` maps the prefix with
 `moduleNameMapper`, and `build-bundle.js` with an `esbuild` alias, both to this
 directory.
+
+## References
+
+* The conformance case-file format and harness are this project's own design
+  (Dan Bornstein); `conformance/README.md` is their specification.
+* [`labs`](https://github.com/commonfabric/labs): the FVJ1 and hash conformance
+  fixtures the converters import, and their notation
+  (`base/data-model/test/fixtures/value-probes.md`, `fvj1-conformance.md`,
+  `hash-conformance.md`).
+* Node's [single-executable
+  applications](https://nodejs.org/api/single-executable-applications.html)
+  documentation, for `build-sea.js`.
+* [Jest](https://jestjs.io/), [Playwright](https://playwright.dev/), and
+  [esbuild](https://esbuild.github.io/), for the test harness and bundles; the
+  browser shim mimics Jest's `describe`/`test`/`expect` API (its `test.each`
+  name formatting and table parsing included) and runs assertions through
+  [`chai`](https://www.chaijs.com/) with
+  [`@vitest/expect`](https://vitest.dev/)'s Jest-compatible matchers, both MIT.
+* xterm's 256-color extension (`256colres.pl` in the xterm distribution), for
+  the color table in `render-ansi-png.js`.
+* [`lactoserv`](https://github.com/danfuzz/lactoserv): the lint configuration
+  this project's is adapted from.
+
+### Possibly recalled
+
+* POSSIBLY-RECALLED: `browser/shim.js`, `formatName()` and
+  `tableFromTemplate()`. These mimic Jest's `test.each` name formatting (`%s`,
+  `%d`, `%j`, `%p`, `%#`, `%%`, and `$key` interpolation) and its
+  tagged-template table parsing, which Jest implements in `jest-each`
+  (<https://github.com/jestjs/jest/tree/main/packages/jest-each>, MIT). The
+  placeholder set and the header-splitting idea are Jest's by design (the shim
+  exists to run Jest-style tests); the code uses regexes and `JSON.stringify`
+  rather than Jest's `util.format` and `pretty-format`, and no Jest source was
+  consulted, but the shapes are close enough to flag.
+* POSSIBLY-RECALLED: `docs/render-ansi-png.js`, the SGR scan (a global regex
+  over `ESC[...m` with a style state applied per match, emitting `<span>`s with
+  inline styles). The approach is the obvious one and is also how small
+  ANSI-to-HTML converters such as `ansi-to-html` and `ansi_up` present their
+  output; their parsers are structured differently (character tokenizers with
+  state machines), and no source was consulted.
