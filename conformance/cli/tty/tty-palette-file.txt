@@ -1,0 +1,136 @@
+#
+# The file-backed form of the palette option,
+# `--tty-color-palette=@<path>`.
+#
+
+one.fval:
+1
+--
+
+integer-bold-red.fval:
+{ integer: { bold: true, dim: null, color: "red", background: null } }
+--
+
+prefixed.fval:
+fval1: { integer: { bold: true, dim: null, color: "red", background: null } }
+--
+
+per-mode.fval:
+{
+  light: { integer: { bold: null, dim: null, color: "green", background: null } },
+  dark: { integer: { bold: true, dim: null, color: "red", background: null } }
+}
+--
+
+commented.fval:
+// a comment
+{ integer: { bold: true, dim: null, color: "red", background: null } } // another
+--
+
+not-a-style.fval:
+{ string: 7 }
+--
+
+not-a-record.fval:
+[1, 2]
+--
+
+cut-short.fval:
+{ a: 1
+--
+
+two-values.fval:
+{} {}
+--
+
+#
+# `--tty-color-palette=@<path>` reads the palette from a file: the same
+# record forms the inline option accepts, with or without the `fval1:`
+# prefix, and with comments. (The files set every property of the one
+# kind the output has, so these cases do not depend on a default
+# palette.)
+#
+
+$ fvi --write-format=compact --tty-color=on:ansi16 \
+  --tty-color-palette=@integer-bold-red.fval < one.fval | quote
+"\e[1;31m1\e[0m\n"
+--
+
+$ fvi --write-format=compact --tty-color=on:ansi16 \
+  --tty-color-palette=@prefixed.fval < one.fval | quote
+"\e[1;31m1\e[0m\n"
+--
+
+$ fvi --write-format=compact --tty-color=on:ansi16 \
+  --tty-color-palette=@per-mode.fval < one.fval | quote
+"\e[32m1\e[0m\n"
+--
+
+$ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=dark \
+  --tty-color-palette=@per-mode.fval < one.fval | quote
+"\e[1;31m1\e[0m\n"
+--
+
+$ fvi --write-format=compact --tty-color=on:ansi16 \
+  --tty-color-palette=@commented.fval < one.fval | quote
+"\e[1;31m1\e[0m\n"
+--
+
+#
+# Stdin is for values, not palettes; a file that cannot be opened, and
+# one whose contents are not a palette, are usage errors naming the file.
+#
+
+$ fvi --write-format=compact --tty-color=on:ansi16 \
+  --tty-color-palette=@- < one.fval
+--
+stderr:
+fvi: `--tty-color-palette` cannot be read from stdin.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty-color=on:ansi16 \
+  --tty-color-palette=@missing.fval < one.fval
+--
+stderr:
+fvi: --tty-color-palette: missing.fval: Cannot open file.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty-color=on:ansi16 \
+  --tty-color-palette=@not-a-style.fval < one.fval
+--
+stderr:
+fvi: --tty-color-palette: not-a-style.fval: `style` must be of type `record`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty-color=on:ansi16 \
+  --tty-color-palette=@not-a-record.fval < one.fval
+--
+stderr:
+fvi: --tty-color-palette: not-a-record.fval: `palette` must be of type `record`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty-color=on:ansi16 \
+  --tty-color-palette=@cut-short.fval < one.fval
+--
+stderr:
+fvi: --tty-color-palette: cut-short.fval: 2:1: Expected `,` or `}`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=compact --tty-color=on:ansi16 \
+  --tty-color-palette=@two-values.fval < one.fval
+--
+stderr:
+fvi: --tty-color-palette: two-values.fval: 1:4: Unexpected token `{`; expected end of input after the value.
+Try `fvi --help`.
+--
+exit 2

@@ -164,9 +164,9 @@ other kind's.
 
 ## Palette overrides
 
-`--tty-color-palette=<record>`
-
-overrides the default palettes. The
+`--tty-color-palette=<record>`, or `--tty-color-palette=@<path>` naming a
+file that holds the record as FVAL text (one value, with or without the
+`fval1:` prefix), overrides the default palettes. The
 record is either a palette record, which overrides the palette of whichever
 mode is in effect, or a per-mode record, `{ light: <palette>, dark:
 <palette> }`, which overrides each mode's palette with the one under its key
@@ -217,7 +217,12 @@ white    7 e5e5e5   brightWhite   15 ffffff
 ```
 
 A `<record>` that does not parse, is not a record, names an unknown kind or
-style key, or gives a malformed color is a usage error.
+style key, or gives a malformed color is a usage error. With `@<path>`, the
+file is read as an input source is, except that `-` is not accepted (stdin is
+for values); a file that cannot be opened or read is a usage error, and one
+whose contents are not a valid palette is the same usage error the inline
+form gives, in either case naming the file: `fvi: --tty-color-palette:
+<path>: <reason>`.
 
 ```
 $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: "x" }' \

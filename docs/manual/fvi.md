@@ -32,12 +32,14 @@ Input:
   whole input as one string value; `nothing` reads no input and evaluates the
   expression once, with no `value`. See [Input](#input).
 * `--read-from=<path>`: Read from this file instead of stdin; `-` means stdin.
-  May be repeated, but only in `value-stream` mode.
+  May be repeated, but only in `value-stream` mode (whether explicit or
+  implied). Cannot be combined with `--read=nothing`.
 * `--value=<value>`: Take a value from the command line instead of reading any
-  input. May be repeated.
+  input. May be repeated. Cannot be combined with `--read` or `--read-from`.
 * `--read-format=<format>`: How the input is written. `fval` (the default) is
   the value literal syntax; `fvj1` is the FVJ1 encoding; `json` and `jsonc`
-  are JSON, without and with comments.
+  are JSON, without and with comments. Cannot be combined with
+  `--read=nothing`.
 
 Evaluation:
 
@@ -54,14 +56,15 @@ Output:
 
 Terminal output (see [terminal output](./fvi-tty.md) for all of these):
 
-* `--tty-color=<mode>`: When to color output, and at what depth.
+* `--tty-color=<mode>`: When to color output: `off`, `on`, or `auto` (the
+  default), each optionally with a depth suffix, `:ansi16`, `:xterm256`, or
+  `:rgb`. See [color and depth](./fvi-tty.md#color-and-depth).
 * `--tty-color-mode=<mode>`: Which default palette to color with, `light`,
   `dark`, or `auto`.
-* `--tty-color-palette=<record>`: Override the colors with a palette record.
+* `--tty-color-palette=<record>`: Override the colors with a palette record,
+  or with `@<path>`, a file holding one. See
+  [palette overrides](./fvi-tty.md#palette-overrides).
 * `--tty-width=<columns>`: The output width for the terminal layout rules.
-
-`--value` is mutually exclusive with `--read` and `--read-from`. `--read-from`
-may be repeated only in value-stream mode (whether explicit or implied).
 
 The single optional non-option argument is an expression list (one or more
 expressions separated by `;`) to evaluate against each value. Passing no
@@ -477,7 +480,9 @@ A usage error (status `2`) is any of:
   `--default-hash` names an unknown algorithm,
   `--write-format` names no format (`fvj1:prefixed`, say, since FVJ1 always
   carries its prefix), or `--tty-color`, `--tty-color-mode`,
-  `--tty-color-palette`, or `--tty-width` has a malformed value.
+  `--tty-color-palette`, or `--tty-width` has a malformed value, or
+  `--tty-color-palette=@<path>` names stdin (`-`) or a file that cannot be
+  read.
 * More than one non-option argument is given, or none is given with
   `--read=nothing`.
 * The expression mentions `value` with `--read=nothing`, where there is none.

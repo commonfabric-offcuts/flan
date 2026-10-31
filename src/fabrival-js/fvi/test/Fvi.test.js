@@ -1,14 +1,38 @@
+/* global TextEncoder */
+
 import { Fabrival } from '@this/fabrival';
 import { Fvi } from '@this/fvi';
 
 /**
+ * Makes an input over bytes, as `Fvi.run()` opens one.
+ *
+ * @param {Uint8Array} bytes The bytes.
+ * @returns {{ read: Function, close: Function }} The input.
+ */
+function inputOver(bytes) {
+  let at = 0;
+
+  return {
+    read: (buffer) => {
+      const count = Math.min(buffer.length, bytes.length - at);
+      buffer.set(bytes.subarray(at, at + count));
+      at += count;
+      return count;
+    },
+    close: () => null
+  };
+}
+
+/**
  * Runs `fvi` in-process with the given arguments and an empty stdin,
- * collecting its output.
+ * collecting its output. The files it may open are given by name; opening
+ * any other (stdin included) is an error, as a missing file is.
  *
  * @param {Array<string>} args The arguments.
+ * @param {object} [files] The openable files, name to text (or bytes).
  * @returns {{ status: number, stdout: string, stderr: string }} The result.
  */
-function run(args) {
+function run(args, files = {}) {
   const out = { 1: [], 2: [] };
   const status = Fvi.run(args, {
     version:         'test',
@@ -17,8 +41,13 @@ function run(args) {
     env:             {},
     queryBackground: () => null,
     write:           (fd, text) => out[fd].push(text),
-    openSource:      () => {
-      throw new Error('Should not have opened a source.');
+    openSource:      (path) => {
+      if (!Object.hasOwn(files, path)) {
+        throw new Error('Cannot open file.');
+      }
+      const content = files[path];
+      return inputOver(
+        (typeof content === 'string') ? new TextEncoder().encode(content) : content);
     }
   });
 
@@ -82,5 +111,92 @@ describe('--read=nothing', () => {
     expect(result.stdout).toBe('1\n');
     expect(result.stderr).toBe(
       'fvi: In step `[5]`: Index 5 out of range (length 1).\n');
+  });
+});
+
+describe('--tty-color-palette=@<path>', () => {
+  const ARGS = ['--read=nothing', '--write-format=compact',
+    '--tty-color=on:ansi16'];
+
+  test('reads the palette from the named file', () => {
+    const files  = { 'p.fval': '{ key: { bold: null, color: "red" } }' };
+    const result = run([...ARGS, '--tty-color-palette=@p.fval', '{ a: 1 }'],
+      files);
+
+    expect(result).toStrictEqual({
+      status: 0,
+      stdout: '{\x1b[31ma\x1b[0m:\x1b[31m1\x1b[0m}\n',
+      stderr: ''
+    });
+  });
+
+  test('accepts the `fval1:` prefix and a per-mode record in the file', () => {
+    const files = {
+      'p.fval': 'fval1: { light: { key: { color: "green" } }, '
+        + 'dark: { key: { color: "red" } } }'
+    };
+    const result = run([...ARGS, '--tty-color-palette=@p.fval', '{ a: 1 }'],
+      files);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('{\x1b[1;32ma\x1b[0m:\x1b[31m1\x1b[0m}\n');
+  });
+
+  test('does not accept stdin', () => {
+    const result = run([...ARGS, '--tty-color-palette=@-', '1'],
+      { '-': '{}' });
+
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe(
+      'fvi: `--tty-color-palette` cannot be read from stdin.\n'
+      + 'Try `fvi --help`.\n');
+  });
+
+  test('is a usage error naming a file that cannot be opened', () => {
+    const result = run([...ARGS, '--tty-color-palette=@nope.fval', '1']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe(
+      'fvi: --tty-color-palette: nope.fval: Cannot open file.\n'
+      + 'Try `fvi --help`.\n');
+  });
+
+  test('is a usage error naming a file whose contents are not a palette',
+    () => {
+      const cases = [
+        ['{ string: 7 }', 'bad.fval'],
+        ['[1, 2]', 'list.fval'],
+        ['{ a: 1', 'cut.fval'],
+        ['{} {}', 'two.fval']
+      ];
+
+      for (const [text, name] of cases) {
+        const result = run([...ARGS, `--tty-color-palette=@${name}`, '1'],
+          { [name]: text });
+
+        expect(result.status).toBe(2);
+        expect(result.stdout).toBe('');
+        expect(result.stderr).toMatch(
+          new RegExp(`^fvi: --tty-color-palette: ${name}: .+\\nTry `));
+      }
+    });
+
+  test('is a usage error naming a file that is not UTF-8', () => {
+    const result = run([...ARGS, '--tty-color-palette=@bin.fval', '1'],
+      { 'bin.fval': new Uint8Array([0x7b, 0xff, 0x7d]) });
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/^fvi: --tty-color-palette: bin\.fval: /);
+  });
+
+  test('gives the inline form the same error without a file name', () => {
+    const result = run([...ARGS, '--tty-color-palette={ string: 7 }', '1']);
+    const viaFile = run([...ARGS, '--tty-color-palette=@p.fval', '1'],
+      { 'p.fval': '{ string: 7 }' });
+
+    expect(result.status).toBe(2);
+    expect(viaFile.stderr).toBe(
+      result.stderr.replace('--tty-color-palette: ', '--tty-color-palette: p.fval: '));
   });
 });

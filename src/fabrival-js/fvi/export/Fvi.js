@@ -89,7 +89,8 @@ Terminal output:
   --tty-color-mode=<mode>   Default palette: \`light\`, \`dark\`, or \`auto\`
                             (default).
   --tty-color-palette=<record>
-                            Palette overrides, as a record in FVAL.
+                            Palette overrides, as a record in FVAL, or
+                            \`@<path>\` to read the record from a file.
   --tty-width=<columns>     Output width (default: the terminal's, else 80).
 
 Exit status: 0 on success; 1 if a value could not be read, parsed, or
@@ -448,7 +449,9 @@ evaluated; 2 for a usage error.`;
           if (value === undefined) {
             Fvi.#usageError(io, '`--tty-color-palette` needs a record.');
           }
-          colorPalette = Fvi.#parsePalette(value, io);
+          colorPalette = value.startsWith('@')
+            ? Fvi.#readPalette(value.slice(1), io)
+            : Fvi.#parsePalette(value, io, null);
           break;
         }
 
@@ -554,22 +557,78 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Parses the value of a `--tty-color-palette` option, a palette record or
-   * a per-mode record. A malformed one is a usage error.
+   * Parses the text of a `--tty-color-palette` option, a palette record or
+   * a per-mode record. A malformed one is a usage error, naming the file it
+   * came from if it came from one.
    *
-   * @param {string} text The option value.
+   * @param {string} text The palette text.
    * @param {object} io The I/O environment, for reporting a usage error.
+   * @param {?string} path The file the text was read from, or `null` if it
+   *   was given on the command line.
    * @returns {PaletteOverride} The override.
    */
-  static #parsePalette(text, io) {
+  static #parsePalette(text, io, path) {
     try {
       return PaletteOverride.fromValue(ValueParser.parseOne(text));
     } catch (e) {
       if (e instanceof FabrivalError) {
-        return Fvi.#usageError(io, `--tty-color-palette: ${e.message}`);
+        return Fvi.#paletteError(io, path, e.message);
       }
       throw e;
     }
+  }
+
+  /**
+   * Reads the file named by a `--tty-color-palette=@<path>` option and
+   * parses it as a palette. The file is opened as an input source is, except
+   * that stdin (`-`) is not accepted; a file that cannot be opened or read,
+   * or whose contents are not a palette, is a usage error naming the file.
+   *
+   * @param {string} path The path.
+   * @param {object} io The I/O environment, for opening the file and for
+   *   reporting a usage error.
+   * @returns {PaletteOverride} The override.
+   */
+  static #readPalette(path, io) {
+    if (path === '-') {
+      return Fvi.#usageError(io,
+        '`--tty-color-palette` cannot be read from stdin.');
+    }
+
+    let input;
+
+    try {
+      input = io.openSource(path);
+    } catch (e) {
+      return Fvi.#paletteError(io, path, e.message);
+    }
+
+    let text;
+
+    try {
+      text = [...Fvi.#readChunks(input, path)].join('');
+    } catch (e) {
+      if (e instanceof FabrivalError) {
+        return Fvi.#paletteError(io, path, e.message);
+      }
+      throw e;
+    }
+
+    return Fvi.#parsePalette(text, io, path);
+  }
+
+  /**
+   * Reports a usage error in a `--tty-color-palette` option.
+   *
+   * @param {object} io The I/O environment.
+   * @param {?string} path The file the palette came from, or `null`.
+   * @param {string} message What is wrong with it.
+   * @returns {never} Never returns.
+   */
+  static #paletteError(io, path, message) {
+    const where = (path === null) ? '' : `${path}: `;
+
+    Fvi.#usageError(io, `--tty-color-palette: ${where}${message}`);
   }
 
   /**
