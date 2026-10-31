@@ -332,7 +332,10 @@ export class Color {
 
   /**
    * Finds the indexed color nearest to an RGB value, among a range of
-   * indices, by Euclidean distance in RGB; the lowest index wins a tie.
+   * indices, by Euclidean distance in RGB; the lowest index wins a tie. The
+   * brute-force search is the common approach, as in substack's `node-x256`
+   * and Martin Garcia's `python-x256` (both MIT), which differ only in letting
+   * a later equal match win.
    *
    * @param {string} rgb The hex digits.
    * @param {number} first The first index to consider.

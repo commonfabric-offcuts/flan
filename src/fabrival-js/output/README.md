@@ -21,11 +21,8 @@ built-in palette here: `fvi` supplies its defaults (`@this/fvi`'s
 * xterm's 256-color extension (`256colres.pl`) and its `ctlseqs` document: the
   indexed color table.
 * CSS Color (`#rgb` and `#rrggbb`): the RGB spelling palettes accept.
-
-### Possibly recalled
-
-* POSSIBLY-RECALLED: `export/Color.js`, `#nearest()`. A brute-force
-  nearest-color search by squared Euclidean distance over the indexed table,
-  lowest index winning ties, as many "closest xterm color" snippets do. It is
-  not tmux's `colour_find_rgb()` (which uses a closed-form cube lookup) nor any
-  specific published search; the manual's derivation rule is what it implements.
+* substack's [`node-x256`](https://github.com/substack/node-x256) (MIT) and
+  Martin Garcia's [`python-x256`](https://github.com/magarcia/python-x256)
+  (MIT): representative implementations of the nearest-indexed-color search
+  by Euclidean distance over the xterm table, the approach `Color` takes (they
+  let a later equal match win; the manual's rule here is the lowest index).

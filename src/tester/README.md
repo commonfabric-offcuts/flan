@@ -111,14 +111,10 @@ directory.
   `%%`, `$key`) and tagged-template table parsing are based on its behavior.
 * xterm's 256-color extension (`256colres.pl` in the xterm distribution), for
   the color table in `render-ansi-png.js`.
+* [`ansi_up`](https://github.com/drudru/ansi_up) (Dru Nelson, MIT) and
+  [`ansi-to-html`](https://github.com/rburns/ansi-to-html) (Rob Burns, MIT):
+  representative ANSI-to-HTML converters, which like `render-ansi-png.js`
+  turn SGR sequences into `<span>`s with inline styles; they are stateful
+  streaming parsers, where this project's is a one-pass regex scan.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv): the lint configuration
   this project's is adapted from.
-
-### Possibly recalled
-
-* POSSIBLY-RECALLED: `docs/render-ansi-png.js`, the SGR scan (a global regex
-  over `ESC[...m` with a style state applied per match, emitting `<span>`s with
-  inline styles). The approach is the obvious one and is also how small
-  ANSI-to-HTML converters such as `ansi-to-html` and `ansi_up` present their
-  output; their parsers are structured differently (character tokenizers with
-  state machines), and no source was consulted.

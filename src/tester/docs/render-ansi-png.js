@@ -221,6 +221,11 @@ function escapeHtml(text) {
 /**
  * Converts colored text to the body of a `<pre>`.
  *
+ * The scan takes the approach of ANSI-to-HTML converters such as `ansi_up`
+ * (Dru Nelson, MIT) and `ansi-to-html` (Rob Burns, MIT): SGR parameters
+ * update a running style, and each run of text becomes a `<span>` with
+ * inline styles; theirs are stateful streaming parsers, this a one-pass scan.
+ *
  * @param {string} text The text, with SGR sequences.
  * @returns {string} The HTML.
  */
