@@ -1,0 +1,11 @@
+#
+# Non-canonical `instance` texts and the canonical output each produces.
+#
+
+source-1.fval:
+(:  Donut@2:  { b: 1, a: 2 }  :)
+--
+
+$ fvi --write-format=compact < source-1.fval
+(:Donut@2:{a:2,b:1}:)
+--

@@ -1,0 +1,25 @@
+#
+# Texts the parser refuses as `boolean` values, with their errors.
+#
+
+reject-1.fval:
+tru
+-- no-newline
+
+$ fvi --read=one-value < reject-1.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected word: `tru`.
+--
+exit 1
+
+reject-2.fval:
+truefalse
+-- no-newline
+
+$ fvi --read=one-value < reject-2.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected word: `truefalse`.
+--
+exit 1

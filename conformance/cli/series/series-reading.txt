@@ -2,7 +2,7 @@
 # The default read mode: a series of values, each written as it is read.
 #
 
-many.favl:
+many.fval:
 true
 false
 [10, 20]
@@ -12,18 +12,18 @@ false
 #
 # Two adjacent values with no whitespace between, and comments between values.
 #
-adjacent.favl:
+adjacent.fval:
 [1][2] // one
 /* two */ 3
 --
 
-empty.favl:
+empty.fval:
 --
 
 #
 # A value, then text that is not a value.
 #
-leftover.favl:
+leftover.fval:
 1 ]
 --
 
@@ -34,7 +34,7 @@ blank.fvj1:
   
 -- no-newline
 
-two.favl:
+two.fval:
 1 2
 --
 
@@ -42,14 +42,14 @@ series.fvj1:
 fvj1:1 fvj1:[2]
 --
 
-$ fvi --write-format=compact < many.favl
+$ fvi --write-format=compact < many.fval
 true
 false
 [10,20]
 [30]
 --
 
-$ fvi --write-format=compact < adjacent.favl
+$ fvi --write-format=compact < adjacent.fval
 [1]
 [2]
 3
@@ -58,13 +58,13 @@ $ fvi --write-format=compact < adjacent.favl
 #
 # Zero values is fine: no output, success.
 #
-$ fvi < empty.favl
+$ fvi < empty.fval
 --
 
 #
 # The good value is written before the error for the leftover text.
 #
-$ fvi < leftover.favl
+$ fvi < leftover.fval
 1
 --
 stderr:
@@ -85,7 +85,7 @@ exit 1
 #
 # `--read=one-value` with two values.
 #
-$ fvi --read=one-value < two.favl
+$ fvi --read=one-value < two.fval
 --
 stderr:
 fvi: stdin:1:3: Unexpected token `2`; expected end of input after the value.

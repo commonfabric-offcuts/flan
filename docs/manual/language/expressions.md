@@ -35,7 +35,7 @@ arguments      ::= value ("," value)*
 ### Steps
 
 * `[key]` is the **bracket form**. It looks up an element or property by key
-  or index. `string` and `integer` are the ordinary FAVL syntaxes for those
+  or index. `string` and `integer` are the ordinary FVAL syntaxes for those
   types, so `value["x"]` and `value[2]` are both well-formed.
 * `.name` is the **getter form**. It retrieves a named property of the value
   itself, such as its length or its type. The set of getter names is fixed by
@@ -125,4 +125,4 @@ evaluated. The exact text of every runtime error is specified in the
 ## References
 
 The expression language is this project's own design; no outside
-specification applies beyond the FAVL syntax of its keys and arguments.
+specification applies beyond the FVAL syntax of its keys and arguments.

@@ -10,9 +10,9 @@ writes case files follows this document.
 
 The top level groups the areas by what their cases are mostly about:
 
-* `favl/` holds the areas for FAVL, the value literal syntax: the syntax-level
+* `fval/` holds the areas for FVAL, the value literal syntax: the syntax-level
   areas directly (`comments/`, `nesting/`, `primitiveForm/`, `syntax/`,
-  `whitespace/`), and one area per datatype under `favl/types/`
+  `whitespace/`), and one area per datatype under `fval/types/`
   (`types/array/`, `types/string/`, and so on), each of which also exercises
   the accessors and methods that apply to its type.
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
@@ -77,8 +77,8 @@ content: the lines between the header and the terminator, each followed by a
 newline. A terminator of `-- no-newline` instead leaves the last line without
 one, for a file which does not end with a newline. The content is exactly
 those bytes, as UTF-8. A name holds no whitespace and no `:`, and may not be
-`stderr`. A name may be given only once in a file. A section holding FAVL text
-takes the standard suffix `.favl`, one holding FVJ1 text takes `.fvj1`, and
+`stderr`. A name may be given only once in a file. A section holding FVAL text
+takes the standard suffix `.fval`, one holding FVJ1 text takes `.fvj1`, and
 one holding anything else (the bytes of a `values` section) takes `.txt`.
 
 ```
@@ -92,7 +92,7 @@ syntax, each a `bytes` or a `string`, concatenated: the bytes as they are, a
 string as its UTF-8 encoding. This is how a case states input which is not
 text, such as a byte-order mark or an invalid UTF-8 sequence, in the
 language's own syntax. The harness decodes these sections with its own
-parser of FAVL, so a few trivial `values` cases come early in
+parser of FVAL, so a few trivial `values` cases come early in
 the suite, as a preflight of that parser.
 
 ### Commands
@@ -125,7 +125,7 @@ $ fvi --read-format=fvj1 --write-format=compact \
 ```
 
 When the command line ends in `| quote`, the expected output and the
-command's stdout are each read as one string value in FAVL and
+command's stdout are each read as one string value in FVAL and
 compared by content, so an expectation may be split across lines with the
 string syntax's `\`-continuation, and may spell an escape either way. (An
 expectation taken from a file section with `-- < <name>` is compared
@@ -148,11 +148,11 @@ end with; without it, the status must be 0.
 Here is a case file exercising every form:
 
 ```
-value.favl:
+value.fval:
 { a: [1, "x"] }
 --
 
-indented.favl:
+indented.fval:
 {
   a: [
     1,
@@ -161,7 +161,7 @@ indented.favl:
 }
 --
 
-reject.favl:
+reject.fval:
 [1
 -- no-newline
 
@@ -169,25 +169,25 @@ bom.txt: values
 (# 0x efbbbf #) "1"
 --
 
-$ fvi --write-format=compact < value.favl
+$ fvi --write-format=compact < value.fval
 {a:[1,"x"]}
 --
 
-$ fvi 'value["a"][1]' < value.favl
+$ fvi 'value["a"][1]' < value.fval
 "x"
 --
 
-$ fvi < value.favl
--- < indented.favl
+$ fvi < value.fval
+-- < indented.fval
 
-$ fvi --read=one-value < reject.favl
+$ fvi --read=one-value < reject.fval
 --
 stderr:
 fvi: stdin:1:3: Expected `,` or `]`.
 --
 exit 1
 
-$ fvi --tty-color=on:ansi16 --write-format=compact 'value["a"]' < value.favl | quote
+$ fvi --tty-color=on:ansi16 --write-format=compact 'value["a"]' < value.fval | quote
 "[\e[31m1\e[0m,\e[32m\"x\"\e[0m]\n"
 --
 ```
@@ -200,8 +200,8 @@ runner for every implementation (`src/tester/conformance/run-cli.js`)
 implements and a runner in another language must implement alike:
 
 * Each case file gets a fresh temporary directory as the working directory,
-  holding its file sections by name, so that `< value.favl` and
-  `--read-from=value.favl` find them.
+  holding its file sections by name, so that `< value.fval` and
+  `--read-from=value.fval` find them.
 * The command line runs as `bash -c`, with `set -o pipefail` in effect, so
   that a pipeline such as `fvi ... | quote` reports `fvi`'s failure rather
   than `quote`'s success.
@@ -210,7 +210,7 @@ implements and a runner in another language must implement alike:
   under test, and `quote`, a wrapper for exactly
   `fvi --read=one-literal-string value`: it writes its whole stdin as one
   string value, which is how a case pins colored or otherwise unprintable
-  output in FAVL's own string form (`\e` for an escape
+  output in FVAL's own string form (`\e` for an escape
   character), with `\` at the end of a line continuing the string.
 * The environment holds only `PATH` (the harness's directory, then the
   runner's own) and `HOME` (the working directory). So the developer's

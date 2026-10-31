@@ -1,0 +1,135 @@
+#
+# Texts the parser refuses as `float` values, with their errors.
+#
+
+reject-1.fval:
+00.5
+-- no-newline
+
+$ fvi --read=one-value < reject-1.fval
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `00.5`.
+--
+exit 1
+
+reject-2.fval:
+01.0
+-- no-newline
+
+$ fvi --read=one-value < reject-2.fval
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `01.0`.
+--
+exit 1
+
+reject-3.fval:
+1.0_
+-- no-newline
+
+$ fvi --read=one-value < reject-3.fval
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1.0_`.
+--
+exit 1
+
+reject-4.fval:
+_1.0
+-- no-newline
+
+$ fvi --read=one-value < reject-4.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected character: `_`.
+--
+exit 1
+
+reject-5.fval:
+1e
+-- no-newline
+
+$ fvi --read=one-value < reject-5.fval
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1e`.
+--
+exit 1
+
+reject-6.fval:
+1e+
+-- no-newline
+
+$ fvi --read=one-value < reject-6.fval
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1e+`.
+--
+exit 1
+
+reject-7.fval:
+.
+-- no-newline
+
+$ fvi --read=one-value < reject-7.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected token `.`; expected a value.
+--
+exit 1
+
+reject-8.fval:
+.e5
+-- no-newline
+
+$ fvi --read=one-value < reject-8.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected token `.`; expected a value.
+--
+exit 1
+
+reject-9.fval:
+1.0.0
+-- no-newline
+
+$ fvi --read=one-value < reject-9.fval
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1.0.0`.
+--
+exit 1
+
+reject-10.fval:
+0x1.0
+-- no-newline
+
+$ fvi --read=one-value < reject-10.fval
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `0x1.0`.
+--
+exit 1
+
+reject-11.fval:
+1e5.0
+-- no-newline
+
+$ fvi --read=one-value < reject-11.fval
+--
+stderr:
+fvi: stdin:1:1: Invalid number: `1e5.0`.
+--
+exit 1
+
+reject-12.fval:
+e5
+-- no-newline
+
+$ fvi --read=one-value < reject-12.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected word: `e5`.
+--
+exit 1

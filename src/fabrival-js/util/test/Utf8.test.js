@@ -94,7 +94,7 @@ describe('Utf8Problem', () => {
 });
 
 describe('a byte order mark', () => {
-  test('decodes to U+FEFF, which FAVL then rejects', () => {
+  test('decodes to U+FEFF, which FVAL then rejects', () => {
     const text = Utf8.decode(bytes(0xef, 0xbb, 0xbf, 0x31));
 
     expect(() => ValueParser.parseOne(text))

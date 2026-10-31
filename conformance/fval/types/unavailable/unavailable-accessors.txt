@@ -1,0 +1,126 @@
+#
+# Accessors and methods on `unavailable` values.
+#
+
+#
+# Value: (= unavailable: { reason: "pending" } =)
+#
+
+value-1.fval:
+(= unavailable: { reason: "pending" } =)
+--
+
+$ fvi --write-format=compact 'value.type; value.reason; value.reason.type' < \
+  value-1.fval
+"unavailable"
+"pending"
+"string"
+--
+
+$ fvi value.errorKind < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.errorKind`: Cannot get `.errorKind` of an `unavailable` with reason `pending`.
+--
+exit 1
+
+$ fvi value.errorMessage < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.errorMessage`: Cannot get `.errorMessage` of an `unavailable` that carries no message.
+--
+exit 1
+
+$ fvi value.payload < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `unavailable`.
+--
+exit 1
+
+$ fvi value.value < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.value`: Cannot get `.value` of a value of type `unavailable`.
+--
+exit 1
+
+$ fvi value.size < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `unavailable`.
+--
+exit 1
+
+$ fvi value.length < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `unavailable`.
+--
+exit 1
+
+$ fvi value.tag < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `unavailable`.
+--
+exit 1
+
+$ fvi 'value[0]' < value-1.fval
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `unavailable`.
+--
+exit 1
+
+$ fvi 'value["reason"]' < value-1.fval
+--
+stderr:
+fvi: stdin: In step `["reason"]`: Cannot index a value of type `unavailable`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+(#fid1:nHtOsWAq5cJs1GkAmPjTlSirty8KVO4IojrKWpwL3ck#)
+(#fid1:nHtOsWAq5cJs1GkAmPjTlSirty8KVO4IojrKWpwL3ck#)
+--
+
+#
+# An unavailable value with an error kind and no message.
+#
+
+value-2.fval:
+(= unavailable: { reason: "error", errorKind: "network" } =)
+--
+
+$ fvi --write-format=compact 'value.type; value.reason; value.errorKind' < \
+  value-2.fval
+"unavailable"
+"error"
+"network"
+--
+
+$ fvi value.errorMessage < value-2.fval
+--
+stderr:
+fvi: stdin: In step `.errorMessage`: Cannot get `.errorMessage` of an `unavailable` that carries no message.
+--
+exit 1
+
+#
+# An unavailable value with a message, fields out of order.
+#
+
+value-3.fval:
+(= unavailable: { errorMessage: "Boom.", reason: "error", errorKind: "provider" } =)
+--
+
+$ fvi --write-format=compact \
+  'value.type; value.reason; value.errorKind; value.errorMessage; value.errorMessage.length' \
+  < value-3.fval
+"unavailable"
+"error"
+"provider"
+"Boom."
+5
+--

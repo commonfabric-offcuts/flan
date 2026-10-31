@@ -1,0 +1,146 @@
+#
+# Texts the parser refuses as `regExp` values, with their errors.
+#
+
+reject-1.fval:
+(= regExp: { source: "a+b", flags: "i" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-1.fval
+--
+stderr:
+fvi: stdin:1:12: Bad payload for `regExp`: missing property `flavor`.
+--
+exit 1
+
+reject-2.fval:
+(= regExp: { source: "a+b", flavor: "es2025" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-2.fval
+--
+stderr:
+fvi: stdin:1:12: Bad payload for `regExp`: missing property `flags`.
+--
+exit 1
+
+reject-3.fval:
+(= regExp: { flags: "i", flavor: "es2025" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-3.fval
+--
+stderr:
+fvi: stdin:1:12: Bad payload for `regExp`: missing property `source`.
+--
+exit 1
+
+reject-4.fval:
+(= regExp: { source: "a", flags: "i", flavor: "es2025", extra: 1 } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-4.fval
+--
+stderr:
+fvi: stdin:1:12: Bad payload for `regExp`: unexpected property `extra`.
+--
+exit 1
+
+reject-5.fval:
+(= regExp: { source: @a, flags: "i", flavor: "es2025" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-5.fval
+--
+stderr:
+fvi: stdin:1:12: Bad payload for `regExp`: `source` must be a value of type `string`; got `symbol`.
+--
+exit 1
+
+reject-6.fval:
+(= regExp: { source: "a", flags: null, flavor: "es2025" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-6.fval
+--
+stderr:
+fvi: stdin:1:12: Bad payload for `regExp`: `flags` must be a value of type `string`; got `null`.
+--
+exit 1
+
+reject-7.fval:
+(= regExp: { source: "a", flags: "i", flavor: 1 } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-7.fval
+--
+stderr:
+fvi: stdin:1:12: Bad payload for `regExp`: `flavor` must be a value of type `string`; got `integer`.
+--
+exit 1
+
+reject-8.fval:
+(= regExp: {} =)
+-- no-newline
+
+$ fvi --read=one-value < reject-8.fval
+--
+stderr:
+fvi: stdin:1:12: Bad payload for `regExp`: missing property `source`.
+--
+exit 1
+
+reject-9.fval:
+(= regExp: "a+b" =)
+-- no-newline
+
+$ fvi --read=one-value < reject-9.fval
+--
+stderr:
+fvi: stdin:1:12: Bad payload for `regExp`: expected a value of type `record`; got `string`.
+--
+exit 1
+
+reject-10.fval:
+(= regExp: [ "a+b", "i", "es2025" ] =)
+-- no-newline
+
+$ fvi --read=one-value < reject-10.fval
+--
+stderr:
+fvi: stdin:1:12: Bad payload for `regExp`: expected a value of type `record`; got `array`.
+--
+exit 1
+
+reject-11.fval:
+(= regExp: =)
+-- no-newline
+
+$ fvi --read=one-value < reject-11.fval
+--
+stderr:
+fvi: stdin:1:12: Unexpected token `=)`; expected a value.
+--
+exit 1
+
+reject-12.fval:
+(= regexp: { source: "a", flags: "", flavor: "f" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-12.fval
+--
+stderr:
+fvi: stdin:1:4: Not a primitive type name: `regexp`.
+--
+exit 1
+
+reject-13.fval:
+(= RegExp: { source: "a", flags: "", flavor: "f" } =)
+-- no-newline
+
+$ fvi --read=one-value < reject-13.fval
+--
+stderr:
+fvi: stdin:1:4: Not a primitive type name: `RegExp`.
+--
+exit 1

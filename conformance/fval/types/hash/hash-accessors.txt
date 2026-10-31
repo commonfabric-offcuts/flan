@@ -1,0 +1,143 @@
+#
+# Accessors and methods on `hash` values.
+#
+
+#
+# Value: (# goodHash7: AAECAwQFBgcI #)
+#
+
+value-1.fval:
+(# goodHash7: AAECAwQFBgcI #)
+--
+
+$ fvi --write-format=compact \
+  'value.type; value.tag; value.tag.type; value.bytes; value.bytes.type; value.bytes.length; value.bytes[8]' \
+  < value-1.fval
+"hash"
+"goodHash7"
+"string"
+(#0x 000102030405060708#)
+"bytes"
+9
+8
+--
+
+$ fvi value.length < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `hash`.
+--
+exit 1
+
+$ fvi value.size < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `hash`.
+--
+exit 1
+
+$ fvi value.payload < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `hash`.
+--
+exit 1
+
+$ fvi value.string < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.string`: Cannot get `.string` of a value of type `hash`.
+--
+exit 1
+
+$ fvi 'value[0]' < value-1.fval
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `hash`.
+--
+exit 1
+
+$ fvi 'value["tag"]' < value-1.fval
+--
+stderr:
+fvi: stdin: In step `["tag"]`: Cannot index a value of type `hash`.
+--
+exit 1
+
+$ fvi value.bytes.tag < value-1.fval
+--
+stderr:
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
+--
+exit 1
+
+$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+(#fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w#)
+(#fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w#)
+--
+
+#
+# Value: (# "abc def": 0x 00ff  #)
+#
+
+value-2.fval:
+(# "abc def": 0x 00ff  #)
+--
+
+$ fvi --write-format=compact \
+  'value.tag; value.bytes; value.bytes.size; value.bytes[1]; value' < \
+  value-2.fval
+"abc def"
+(#0x 00ff#)
+2
+255
+(#"abc def":AP8#)
+--
+
+#
+# Value: (#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#)
+#
+
+value-3.fval:
+(#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#)
+--
+
+$ fvi --write-format=compact \
+  'value.tag; value.bytes.length; value.bytes[0]; value.bytes[31]; value' < \
+  value-3.fval
+"sha256"
+32
+227
+85
+(#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#)
+--
+
+#
+# Value: (# "": AA #)
+#
+
+value-4.fval:
+(# "": AA #)
+--
+
+$ fvi --write-format=compact 'value.tag; value.tag.length; value.bytes' < \
+  value-4.fval
+""
+0
+(#0x 00#)
+--
+
+#
+# Value: payloads written with a base marker
+#
+
+value-5.fval:
+[(# fid1: 0x 010203 #), (# fid1: base64 AQ ID #), (# base64: AQID #)]
+--
+
+$ fvi --write-format=compact 'value[0].bytes; value[1].bytes; value[2].tag; value[2].bytes' < value-5.fval
+(#0x 010203#)
+(#0x 010203#)
+"base64"
+(#0x 010203#)
+--

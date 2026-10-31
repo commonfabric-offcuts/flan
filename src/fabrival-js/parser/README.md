@@ -3,11 +3,11 @@
 
 Parsing of `FabricValue` text: `ValueParser` over a tokenizer-based
 `BaseParser`, which the expression parser also extends. The tokenizers for the
-FAVL syntax are private to this package; they are built on `@this/lexer`.
+FVAL syntax are private to this package; they are built on `@this/lexer`.
 
 ## References
 
-* The manual's `docs/manual/language/` pages: the FAVL syntax this package
+* The manual's `docs/manual/language/` pages: the FVAL syntax this package
   parses, type by type, and `errors.md` for every syntax error's text and
   location rule.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, for

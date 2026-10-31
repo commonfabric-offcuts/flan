@@ -1,0 +1,59 @@
+#
+# Non-canonical `record` texts and the canonical output each produces.
+#
+
+source-1.fval:
+{ b: 1, a: 2 }
+--
+
+$ fvi --write-format=compact < source-1.fval
+{a:2,b:1}
+--
+
+source-2.fval:
+{ "b": 1, a: 2, 10: 3, 2: 4 }
+--
+
+$ fvi --write-format=simple-indented < source-2.fval
+{
+  10: 3,
+  2: 4,
+  a: 2,
+  b: 1
+}
+--
+
+source-3.fval:
+{ }
+--
+
+$ fvi --write-format=compact < source-3.fval
+{}
+--
+
+source-4.fval:
+{ a: 1, a: 2 }
+--
+
+$ fvi --write-format=compact < source-4.fval
+{a:2}
+--
+
+source-5.fval:
+{ a: 1, b: 0, "a": 3 }
+--
+
+$ fvi --write-format=compact < source-5.fval
+{a:3,b:0}
+--
+
+source-6.fval:
+{ a: 1, b: 2, a: 3, b: 4, a: 5 }
+--
+
+$ fvi --write-format=simple-indented < source-6.fval
+{
+  a: 5,
+  b: 4
+}
+--

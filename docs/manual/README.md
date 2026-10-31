@@ -5,7 +5,7 @@ Manual for the `fabrival` library and `fvi` CLI tool.
 
 Contents:
 
-* [Language](./language): FAVL, the syntax for writing `FabricValue`s, their output
+* [Language](./language): FVAL, the syntax for writing `FabricValue`s, their output
   forms, and the accessor syntax for navigating within them. This is common to
   the library and the CLI tool.
 * [`fabrival` library](./fabrival.md)

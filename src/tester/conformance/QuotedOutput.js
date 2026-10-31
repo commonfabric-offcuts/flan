@@ -1,6 +1,6 @@
 /**
  * Comparison of a `| quote` command's output with its expectation: each is
- * read as one string value in FAVL, and the two are compared by
+ * read as one string value in FVAL, and the two are compared by
  * content, as `conformance/README.md` specifies. Built over the library
  * (whichever copy the caller has), like `ValuesDecoder`, so that this tooling
  * does not import the library itself.

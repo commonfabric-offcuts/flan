@@ -52,7 +52,7 @@ The output is a sequence of spans, each of one kind:
 | `float`       | A float; in FVJ1, a JSON number or a special-number state.   |
 | `boolean`     | `true` and `false`; in FVJ1, the same.                       |
 | `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
-| `keyword`     | A keyword of FAVL: `void`, and the base markers              |
+| `keyword`     | A keyword of FVAL: `void`, and the base markers              |
 |               | `0x` and `base64`. More will come.                           |
 | `type`        | A primitive form's type name, an instance tag, and a hash    |
 |               | algorithm tag; in FVJ1, a tag or escape key such as          |
@@ -69,7 +69,7 @@ The output is a sequence of spans, each of one kind:
 | `border`      | The spaces of a one-space border around the whole rendering. |
 |               | No value has these: they are drawn when the palette names    |
 |               | this kind, and only then.                                    |
-| `prefix`      | FVJ1's `fvj1:`, and FAVL's `favl1:` when a format writes it. |
+| `prefix`      | FVJ1's `fvj1:`, and FVAL's `fval1:` when a format writes it. |
 | `continuation`| The `\\` which ends a piece of a wrapped line that goes on   |
 |               | on the next. No value has these: they are written when       |
 |               | output is wrapped, and only then.                            |
@@ -105,7 +105,7 @@ stdout is not a terminal, the mode is `light`. The exchange is silent: the
 terminal is put in raw mode for it and restored after, and no failure is
 reported. A `<mode>` other than those three is a usage error.
 
-These records, in FAVL, are the two palettes; `--tty-color-palette`
+These records, in FVAL, are the two palettes; `--tty-color-palette`
 reads the same form. The `light` palette:
 
 ```
@@ -286,7 +286,7 @@ wrapped.
 
 ## The demo renderings
 
-The manual's own `style-demo.favl`, beside this page, holds a value
+The manual's own `style-demo.fval`, beside this page, holds a value
 with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
 These are its renderings in the two default palettes, made from that file by
 `scripts/dev-render-docs` in `simple-indented:prefixed` form, with a `default`

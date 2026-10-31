@@ -2,25 +2,25 @@
 # An error names its source: a file path, or `--value #<N>`.
 #
 
-bad.favl:
+bad.fval:
 [1
 --
 
-one.favl:
+one.fval:
 1
 --
 
-$ fvi --read-from=bad.favl
+$ fvi --read-from=bad.fval
 --
 stderr:
-fvi: bad.favl:2:1: Expected `,` or `]`.
+fvi: bad.fval:2:1: Expected `,` or `]`.
 --
 exit 1
 
-$ fvi --read-from=one.favl 'value[0]'
+$ fvi --read-from=one.fval 'value[0]'
 --
 stderr:
-fvi: one.favl: In step `[0]`: Cannot index a value of type `integer`.
+fvi: one.fval: In step `[0]`: Cannot index a value of type `integer`.
 --
 exit 1
 

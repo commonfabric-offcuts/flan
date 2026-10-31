@@ -62,7 +62,7 @@ that bundling cannot change it).
 Parsers are hand-written recursive descent over tokens, with no parser
 generator (so no codegen step in the build and no runtime dependency). The JS
 implementation (the `@this/lexer` package for the stream, tokens, and
-tokenizer base; `@this/parser` for FAVL; `@this/codec-fvj1` for the
+tokenizer base; `@this/parser` for FVAL; `@this/codec-fvj1` for the
 FVJ1 encoding's JSON reader) sets the pattern:
 
 * A character stream (`CharStream`) with the contract of a source that

@@ -1,0 +1,115 @@
+#
+# Non-canonical `float` texts and the canonical output each produces.
+#
+
+source-1.fval:
+1E5
+--
+
+$ fvi --write-format=compact < source-1.fval
+100000.
+--
+
+source-2.fval:
+.5
+--
+
+$ fvi --write-format=compact < source-2.fval
+0.5
+--
+
+source-3.fval:
++1.50
+--
+
+$ fvi --write-format=compact < source-3.fval
+1.5
+--
+
+source-4.fval:
+1_000.0
+--
+
+$ fvi --write-format=compact < source-4.fval
+1000.
+--
+
+source-5.fval:
+-0.
+--
+
+$ fvi --write-format=compact < source-5.fval
+-0.
+--
+
+source-6.fval:
++infinity
+--
+
+$ fvi --write-format=compact < source-6.fval
+infinity
+--
+
+source-7.fval:
+1e-7
+--
+
+$ fvi --write-format=simple-indented < source-7.fval
+1e-7
+--
+
+source-8.fval:
+1e21
+--
+
+$ fvi --write-format=compact < source-8.fval
+1e+21
+--
+
+source-9.fval:
+100000000000000000000.
+--
+
+$ fvi --write-format=compact < source-9.fval
+100000000000000000000.
+--
+
+source-10.fval:
+1_.5
+--
+
+$ fvi --write-format=compact < source-10.fval
+1.5
+--
+
+source-11.fval:
+1._5
+--
+
+$ fvi --write-format=compact < source-11.fval
+1.5
+--
+
+source-12.fval:
+1_e5
+--
+
+$ fvi --write-format=compact < source-12.fval
+100000.
+--
+
+source-13.fval:
+1e_5
+--
+
+$ fvi --write-format=compact < source-13.fval
+100000.
+--
+
+source-14.fval:
+1e-_5
+--
+
+$ fvi --write-format=compact < source-14.fval
+0.00001
+--

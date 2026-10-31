@@ -8,7 +8,7 @@ import { Source } from '#p/Source';
 describe('Options', () => {
   test('holds the color parts, and checks them', () => {
     const base = {
-      readFormat:  'favl',
+      readFormat:  'fval',
       writeFormat: 'compact',
       read:        'value-stream',
       readFrom:    [],
@@ -39,7 +39,7 @@ describe('Options', () => {
 
   test('holds its parts, frozen', () => {
     const options = new Options({
-      readFormat:  'favl',
+      readFormat:  'fval',
       writeFormat: 'compact',
       read:        'value-stream',
       readFrom:    ['a.txt'],
@@ -47,7 +47,7 @@ describe('Options', () => {
       expression:  'value'
     });
 
-    expect(options.readFormat).toBe('favl');
+    expect(options.readFormat).toBe('fval');
     expect(options.readFrom).toStrictEqual(['a.txt']);
     expect(options.values).toBeNull();
     expect(options.defaultHash).toBe('fid1');
@@ -55,7 +55,7 @@ describe('Options', () => {
     expect(options.colorPalette).toBeNull();
     expect(options.colorMode).toBe('auto');
     expect(new Options({
-      readFormat:  'favl',
+      readFormat:  'fval',
       writeFormat: 'compact',
       read:        'value-stream',
       readFrom:    [],
@@ -69,7 +69,7 @@ describe('Options', () => {
 
   test('accepts each read mode, and only those', () => {
     const parts = {
-      readFormat:  'favl',
+      readFormat:  'fval',
       writeFormat: 'compact',
       readFrom:    [],
       values:      null,

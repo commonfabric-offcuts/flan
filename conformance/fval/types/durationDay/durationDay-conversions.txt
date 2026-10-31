@@ -1,0 +1,56 @@
+#
+# Non-canonical `durationDay` texts and the canonical output each produces.
+#
+
+source-1.fval:
+(= durationDay: 0x10 =)
+--
+
+$ fvi --write-format=compact < source-1.fval
+(=durationDay:16=)
+--
+
+source-2.fval:
+(= durationDay: +1_000 =)
+--
+
+$ fvi --write-format=compact < source-2.fval
+(=durationDay:1000=)
+--
+
+source-3.fval:
+(=durationDay:-5=)
+--
+
+$ fvi --write-format=simple-indented < source-3.fval
+(= durationDay: -5 =)
+--
+
+source-4.fval:
+(=
+  durationDay:
+    0b101
+=)
+--
+
+$ fvi --write-format=simple-indented < source-4.fval
+(= durationDay: 5 =)
+--
+
+source-5.fval:
+[(= durationDay: 1 =)]
+--
+
+$ fvi --write-format=simple-indented < source-5.fval
+[
+  (= durationDay: 1 =)
+]
+--
+
+source-6.fval:
+(= durationDay: 1 =)
+--
+
+$ fvi --write-format=compact < source-6.fval
+(=durationDay:1=)
+--

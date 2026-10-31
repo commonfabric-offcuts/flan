@@ -1,0 +1,85 @@
+#
+# Texts refused at the top level of the syntax (stray tokens, two values), with
+# their errors.
+#
+
+reject-1.fval:
+1 2
+-- no-newline
+
+$ fvi --read=one-value < reject-1.fval
+--
+stderr:
+fvi: stdin:1:3: Unexpected token `2`; expected end of input after the value.
+--
+exit 1
+
+reject-2.fval:
+[1] x
+-- no-newline
+
+$ fvi --read=one-value < reject-2.fval
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `x`; expected end of input after the value.
+--
+exit 1
+
+reject-3.fval:
+]
+-- no-newline
+
+$ fvi --read=one-value < reject-3.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected token `]`; expected a value.
+--
+exit 1
+
+reject-4.fval:
+:)
+-- no-newline
+
+$ fvi --read=one-value < reject-4.fval
+--
+stderr:
+fvi: stdin:1:1: Unexpected token `:)`; expected a value.
+--
+exit 1
+
+reject-5.fval:
+@@
+-- no-newline
+
+$ fvi --read=one-value < reject-5.fval
+--
+stderr:
+fvi: stdin:1:2: Expected an identifier.
+--
+exit 1
+
+#
+# Only `fval1:` is a format prefix.
+#
+
+reject-prefix-1.fval:
+fval2: 1
+-- no-newline
+
+$ fvi --read=one-value < reject-prefix-1.fval
+--
+stderr:
+fvi: stdin:1:1: Unknown format prefix `fval2:`.
+--
+exit 1
+
+reject-prefix-2.fval:
+fval:[1]
+-- no-newline
+
+$ fvi --read=one-value < reject-prefix-2.fval
+--
+stderr:
+fvi: stdin:1:1: Unknown format prefix `fval:`.
+--
+exit 1

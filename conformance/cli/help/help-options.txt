@@ -2,7 +2,7 @@
 # `--help`, `--version`, and `--`.
 #
 
-value.favl:
+value.fval:
 1
 --
 
@@ -23,14 +23,14 @@ fvi <version>
 #
 # `--` ends the options.
 #
-$ fvi -- value.type < value.favl
+$ fvi -- value.type < value.fval
 "integer"
 --
 
 #
 # After `--`, an argument is the expression even when it starts with `-`.
 #
-$ fvi -- --bogus < value.favl
+$ fvi -- --bogus < value.fval
 --
 stderr:
 fvi: Invalid expression: 1:1: Unexpected token `--bogus`; expected `value`.

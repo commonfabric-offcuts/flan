@@ -26,23 +26,23 @@ describe('parseOne()', () => {
     expect(() => ValueParser.parseOne('  // just a comment\n')).toThrow(FabrivalSyntaxError);
   });
 
-  test('accepts the format prefix `favl1:` before a top-level value', () => {
-    expect(compact('favl1: [1, 2]')).toBe('[1,2]');
-    expect(compact('favl1:1')).toBe('1');
-    expect(compact('favl1: // comment\n "x"')).toBe('"x"');
-    expect([...ValueParser.parseStream('favl1:1 favl1: 2 3')].length).toBe(3);
+  test('accepts the format prefix `fval1:` before a top-level value', () => {
+    expect(compact('fval1: [1, 2]')).toBe('[1,2]');
+    expect(compact('fval1:1')).toBe('1');
+    expect(compact('fval1: // comment\n "x"')).toBe('"x"');
+    expect([...ValueParser.parseStream('fval1:1 fval1: 2 3')].length).toBe(3);
   });
 
   test('rejects any other format prefix, and a prefix with no value', () => {
-    expect(() => ValueParser.parseOne('favl2: 1'))
-      .toThrow('1:1: Unknown format prefix `favl2:`.');
-    expect(() => ValueParser.parseOne('favl:[1]'))
-      .toThrow('1:1: Unknown format prefix `favl:`.');
-    expect(() => ValueParser.parseOne('favl1:'))
+    expect(() => ValueParser.parseOne('fval2: 1'))
+      .toThrow('1:1: Unknown format prefix `fval2:`.');
+    expect(() => ValueParser.parseOne('fval:[1]'))
+      .toThrow('1:1: Unknown format prefix `fval:`.');
+    expect(() => ValueParser.parseOne('fval1:'))
       .toThrow('Expected a value; found none.');
-    expect(() => [...ValueParser.parseStream('1 favl1:')])
+    expect(() => [...ValueParser.parseStream('1 fval1:')])
       .toThrow('Expected a value; found none.');
-    expect(() => ValueParser.parseOne('[favl1: 1]'))
+    expect(() => ValueParser.parseOne('[fval1: 1]'))
       .toThrow(FabrivalSyntaxError);
   });
 

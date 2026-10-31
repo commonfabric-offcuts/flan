@@ -1,0 +1,46 @@
+#
+# Non-canonical `array` texts and the canonical output each produces.
+#
+
+source-1.fval:
+[void, void, 1]
+--
+
+$ fvi --write-format=compact < source-1.fval
+[void*2,1]
+--
+
+source-2.fval:
+[void, void, 1]
+--
+
+$ fvi --write-format=simple-indented < source-2.fval
+[
+  void * 2,
+  1
+]
+--
+
+source-3.fval:
+[void * 1, 2, void * 0x2, void]
+--
+
+$ fvi --write-format=compact < source-3.fval
+[void,2,void*3]
+--
+
+source-4.fval:
+[ 1 , [ 2 ] ]
+--
+
+$ fvi --write-format=compact < source-4.fval
+[1,[2]]
+--
+
+source-5.fval:
+[ ]
+--
+
+$ fvi --write-format=simple-indented < source-5.fval
+[]
+--

@@ -106,12 +106,12 @@ export class ValueParser extends BaseParser {
 
   /**
    * Reads the first token of a top-level value, consuming the format prefix
-   * `favl1:` if one is written there: a word immediately followed by `:` at
+   * `fval1:` if one is written there: a word immediately followed by `:` at
    * the top level is a format prefix, and only that one is recognized.
    *
    * @returns {{ token: object, prefixed: boolean }} The first token of the
    *   value (or the `end` token), and whether a prefix preceded it.
-   * @throws {FabrivalSyntaxError} Thrown if the prefix is not `favl1:`.
+   * @throws {FabrivalSyntaxError} Thrown if the prefix is not `fval1:`.
    */
   #topLevelToken() {
     const token = this._prot_next();
@@ -764,7 +764,7 @@ export class ValueParser extends BaseParser {
   static #WHITESPACE_REGEX = /^[ \t\r\n]$/;
 
   /** @type {string} The word of the one recognized format prefix. */
-  static #FORMAT_PREFIX_WORD = 'favl1';
+  static #FORMAT_PREFIX_WORD = 'fval1';
 
   /**
    * Parses text which must contain exactly one value (with whitespace and

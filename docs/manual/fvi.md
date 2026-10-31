@@ -25,13 +25,13 @@ fvi --help
 fvi --version
 ```
 
-* `--read-format=favl`: Read values written in FAVL, the value literal syntax.
+* `--read-format=fval`: Read values written in FVAL, the value literal syntax.
   The default.
 * `--read-format=fvj1`: Read values in the FVJ1 encoding.
 * `--write-format=simple-indented`: Write in simple indented form. The default.
 * `--write-format=compact`: Write in compact single-line form.
 * `--write-format=compact:prefixed`, `--write-format=simple-indented:prefixed`:
-  The same two forms, each value preceded by the FAVL format prefix `favl1:`
+  The same two forms, each value preceded by the FVAL format prefix `fval1:`
   (and, in simple indented form, a space).
 * `--write-format=fvj1`: Write in the FVJ1 encoding.
 * `--read=value-stream`: Read a series of values. The default.
@@ -161,7 +161,7 @@ file named by `--read-from=<path>`; the source rules are those of
 UTF-8 under the usual rules, becomes the content of a single `string` value,
 which is then the one value to process. `--read-format` does not apply to this
 mode. This is how arbitrary text, such as the output of another program, is
-turned into a string in FAVL:
+turned into a string in FVAL:
 
 ```
 $ printf 'hello\nworld' | fvi --read=one-literal-string
@@ -191,7 +191,7 @@ $ fvi --value='"blorp"' --value='"bloop"'
 ### Reading FVJ1
 
 `--read-format=fvj1` reads the input as the [FVJ1 encoding](./language/fvj1.md)
-instead of FAVL, in either read mode. In value-stream mode the
+instead of FVAL, in either read mode. In value-stream mode the
 input is a series of `fvj1:` texts, with JSON whitespace allowed between them.
 
 ```
@@ -330,8 +330,8 @@ $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 $ fvi --write-format=compact <<<'(: Zoop: @boop :)'
 (:Zoop:@boop:)
 
-$ fvi --write-format=compact:prefixed <<<'favl1: [1, 2]'
-favl1:[1,2]
+$ fvi --write-format=compact:prefixed <<<'fval1: [1, 2]'
+fval1:[1,2]
 ```
 
 Compact form is the right choice when the output is going to be consumed by

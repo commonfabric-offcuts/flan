@@ -23,11 +23,11 @@ export class Stringifier {
   /** @type {string} Format name: simple indented form. */
   static SIMPLE_INDENTED = 'simple-indented';
 
-  /** @type {string} Format name: compact form with the `favl1:` prefix. */
+  /** @type {string} Format name: compact form with the `fval1:` prefix. */
   static COMPACT_PREFIXED = 'compact:prefixed';
 
   /**
-   * @type {string} Format name: simple indented form with the `favl1:`
+   * @type {string} Format name: simple indented form with the `fval1:`
    * prefix.
    */
   static SIMPLE_INDENTED_PREFIXED = 'simple-indented:prefixed';
@@ -39,7 +39,7 @@ export class Stringifier {
   ]);
 
   /** @type {Span} The format prefix, written only when a format asks. */
-  static #PREFIX = new Span(SpanKind.PREFIX, 'favl1:');
+  static #PREFIX = new Span(SpanKind.PREFIX, 'fval1:');
 
   /** @type {string} One level of indentation. */
   static #INDENT = '  ';

@@ -2,8 +2,8 @@ Language
 ========
 
 This is the manual for the language for writing and accessing `FabricValue`s.
-Its native text syntax is the **Fabric Value Literal** syntax, **FAVL** for
-short; a file holding FAVL text takes the suffix `.favl`.
+Its native text syntax is the **Fabric Value** syntax, **FVAL** for
+short; a file holding FVAL text takes the suffix `.fval`.
 
 A `FabricValue` is a piece of data drawn from a fixed set of
 [datatypes](./datatypes). That set covers everything representable in JSON, a
@@ -13,15 +13,15 @@ integers), and a general-purpose "instance" type for type-tagged data.
 
 The language has two parts:
 
-* The **value syntax**, FAVL, for writing values as text, and for turning
+* The **value syntax**, FVAL, for writing values as text, and for turning
   values back into text. This is what `fvi` reads on its input and writes on
   its output by default, and what the `fabrival` library parses and produces.
-  The output forms (compact and simple indented) are both FAVL.
+  The output forms (compact and simple indented) are both FVAL.
 * An **accessor syntax** for navigating within a value: picking out an element
   of an array, a property of a record, the payload of an instance, the length
   of a string, and so on.
 
-FAVL looks a lot like JSON and JavaScript, and the resemblance is
+FVAL looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This language is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
 spacing in numbers, `void` array holes, or the `(: ... :)` delimiters), the
@@ -34,7 +34,7 @@ divergence is by design rather than by accident.
 The language is defined over Unicode code points: a text is a sequence of
 code points, and every rule below, and every location in an error message, is
 in those terms. When a text is carried as bytes, the encoding is UTF-8. This
-applies to FAVL and to [FVJ1](./fvj1.md) alike.
+applies to FVAL and to [FVJ1](./fvj1.md) alike.
 
 * Input bytes must be well-formed UTF-8. An invalid byte sequence is a syntax
   error, located at the start of the sequence; it is never read as a
@@ -79,15 +79,15 @@ string is, of course, part of the string, not a separator.)
 
 ### Format prefix
 
-A top-level value may be preceded by the format prefix `favl1:`, which names
+A top-level value may be preceded by the format prefix `fval1:`, which names
 the syntax and its version the way FVJ1's `fvj1:` does:
 
-* The prefix is a single token, `favl1:` with nothing inside it; whitespace
+* The prefix is a single token, `fval1:` with nothing inside it; whitespace
   and comments may follow it before the value. It is allowed only immediately
   before a top-level value, so in a series of values each value may carry its
   own, and a nested value may not.
-* `favl1` is the only prefix recognized. Any other identifier immediately
-  followed by `:` at the top level, such as `favl2:` or `favl:`, is a syntax
+* `fval1` is the only prefix recognized. Any other identifier immediately
+  followed by `:` at the top level, such as `fval2:` or `fval:`, is a syntax
   error.
 * A prefix with no value after it is the same error as any other text with
   no value where one is expected.
@@ -123,9 +123,9 @@ simple indented form:
 Neither form writes the [format prefix](#format-prefix) by default. Either may
 be asked to (`fvi --write-format=compact:prefixed` or
 `simple-indented:prefixed`), in which case each value's text is preceded by
-`favl1:` with no space in compact form (`favl1:[1,2]`) and by `favl1:` and a
-single space in simple indented form (`favl1: [` and then the indented lines,
-or `favl1: 1` for a scalar).
+`fval1:` with no space in compact form (`fval1:[1,2]`) and by `fval1:` and a
+single space in simple indented form (`fval1: [` and then the indented lines,
+or `fval1: 1` for a scalar).
 
 Each [datatype](./datatypes) page spells out the output of its type in detail,
 including the rules for which of several possible spellings is the one used.

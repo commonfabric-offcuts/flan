@@ -2,22 +2,22 @@
 # Writing an instance as FVJ1 fails when its tag cannot be carried.
 #
 
-notTag.favl:
+notTag.fval:
 (: "x y": 1 :)
 --
 
-standardType.favl:
+standardType.fval:
 (: Bytes@1: 1 :)
 --
 
-$ fvi --write-format=fvj1 < notTag.favl
+$ fvi --write-format=fvj1 < notTag.fval
 --
 stderr:
 fvi: stdin: Instance tag `x y` is not an FVJ1 tag.
 --
 exit 1
 
-$ fvi --write-format=fvj1 < standardType.favl
+$ fvi --write-format=fvj1 < standardType.fval
 --
 stderr:
 fvi: stdin: Instance tag `Bytes@1` is an FVJ1 standard type.

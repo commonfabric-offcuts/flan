@@ -218,7 +218,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A format prefix at the top level of a text which is not the one FAVL
+   * A format prefix at the top level of a text which is not the one FVAL
    * recognizes.
    *
    * @param {string} prefix The prefix as written, colon included.

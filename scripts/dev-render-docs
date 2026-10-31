@@ -4,7 +4,7 @@
 #
 #     scripts/dev-render-docs
 #
-# Renders `docs/manual/style-demo.favl` through the built `fvi` (in prefixed
+# Renders `docs/manual/style-demo.fval` through the built `fvi` (in prefixed
 # simple indented form, so the `prefix` style shows), once
 # in each default color mode with a `default` background added, into
 # `docs/manual/images/style-demo-light.png` and `style-demo-dark.png`,
@@ -42,7 +42,7 @@ done
 "${projectDir}/scripts/dev-build" --js || exit "$?"
 
 fvi="${outDir}/fabrival-js/bin/fvi.js"
-demo="${projectDir}/docs/manual/style-demo.favl"
+demo="${projectDir}/docs/manual/style-demo.fval"
 imagesDir="${projectDir}/docs/manual/images"
 
 # Renders one mode: `$1` is the mode, `$2` the page background, `$3` the color

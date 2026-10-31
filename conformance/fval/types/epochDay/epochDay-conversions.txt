@@ -1,0 +1,56 @@
+#
+# Non-canonical `epochDay` texts and the canonical output each produces.
+#
+
+source-1.fval:
+(= epochDay: 0x10 =)
+--
+
+$ fvi --write-format=compact < source-1.fval
+(=epochDay:16=)
+--
+
+source-2.fval:
+(= epochDay: +1_000 =)
+--
+
+$ fvi --write-format=compact < source-2.fval
+(=epochDay:1000=)
+--
+
+source-3.fval:
+(=epochDay:-5=)
+--
+
+$ fvi --write-format=simple-indented < source-3.fval
+(= epochDay: -5 =)
+--
+
+source-4.fval:
+(=
+  epochDay:
+    0b101
+=)
+--
+
+$ fvi --write-format=simple-indented < source-4.fval
+(= epochDay: 5 =)
+--
+
+source-5.fval:
+[(= epochDay: 1 =)]
+--
+
+$ fvi --write-format=simple-indented < source-5.fval
+[
+  (= epochDay: 1 =)
+]
+--
+
+source-6.fval:
+(= epochDay: 1 =)
+--
+
+$ fvi --write-format=compact < source-6.fval
+(=epochDay:1=)
+--
