@@ -216,7 +216,7 @@ $ fvi --read=nothing --write-format=compact '"漢字".displayWidth; { a: [1, 2] 
 ```
 
 A runtime error in this mode is reported without a source name, since there
-is none: `fvi: In step `<step>`: <message>`.
+is none: ``fvi: In step `<step>`: <message>``.
 
 ### Reading FVJ1
 
