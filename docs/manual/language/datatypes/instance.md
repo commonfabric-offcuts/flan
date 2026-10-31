@@ -14,7 +14,7 @@ agreements over time.
 ## Syntax
 
 ```
-instance ::= "(:" tag ":" value ":)"
+instance ::= "[:" tag ":" value ":]"
 tag      ::= identifier ("@" wholeNumber)? | string
 ```
 
@@ -25,46 +25,46 @@ tag      ::= identifier ("@" wholeNumber)? | string
 * The tag can be an arbitrary double-quoted [`string`](string.md) (including
   the empty string) if it doesn't fit the unquoted syntax.
 * The payload can be any value. Both the tag and the payload are required:
-  `(: Abc :)` and `(: Abc: :)` are syntax errors.
+  `[: Abc :]` and `[: Abc: :]` are syntax errors.
 
 Examples:
 
 ```
-(: MyType@123: { x: 876 } :)
-(: Zoop: @boop :)
-(: "not an identifier": [1, 2, 3] :)
-(: "": null :)
+[: MyType@123: { x: 876 } :]
+[: Zoop: @boop :]
+[: "not an identifier": [1, 2, 3] :]
+[: "": null :]
 ```
 
-The `(: ... :)` delimiters are the instance form's alone. (A byte array is
-written in the `(# ... #)` form, as [`bytes`](bytes.md) describes.)
+The `[: ... :]` delimiters are the instance form's alone. (A byte array is
+written in the `[# ... #]` form, as [`bytes`](bytes.md) describes.)
 
 ### Output forms
 
 * The type tag is only quoted if necessary (that is, if it does not fit the
   unquoted syntax).
-* In compact form, there are no spaces outside the payload: `(:Zoop:@boop:)`.
-* In simple indented form, `(:` is on its own line, the tag and its colon start
+* In compact form, there are no spaces outside the payload: `[:Zoop:@boop:]`.
+* In simple indented form, `[:` is on its own line, the tag and its colon start
   the next line at one deeper indentation level, followed by a space and the
-  payload (which continues in indented form at that level), and `:)` is on its
+  payload (which continues in indented form at that level), and `:]` is on its
   own line.
 
 ```
-$ fvi <<<'(: Donut@2: { filled: false, coated: true } :)'
-(:
+$ fvi <<<'[: Donut@2: { filled: false, coated: true } :]'
+[:
   Donut@2: {
     coated: true,
     filled: false
   }
-:)
+:]
 
-$ fvi <<<'(: Zoop: @boop :)'
-(:
+$ fvi <<<'[: Zoop: @boop :]'
+[:
   Zoop: @boop
-:)
+:]
 
-$ fvi --write-format=compact <<<'(: Zoop: @boop :)'
-(:Zoop:@boop:)
+$ fvi --write-format=compact <<<'[: Zoop: @boop :]'
+[:Zoop:@boop:]
 ```
 
 ## Accessors
@@ -77,10 +77,10 @@ $ fvi --write-format=compact <<<'(: Zoop: @boop :)'
 * `.payload` -- Gets the payload.
 
 ```
-$ fvi 'value.tag' <<<'(: Donut@2: { filled: false, coated: true } :)'
+$ fvi 'value.tag' <<<'[: Donut@2: { filled: false, coated: true } :]'
 "Donut@2"
 
-$ fvi 'value.payload["filled"]' <<<'(: Donut@2: { filled: false, coated: true } :)'
+$ fvi 'value.payload["filled"]' <<<'[: Donut@2: { filled: false, coated: true } :]'
 false
 ```
 

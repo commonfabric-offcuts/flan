@@ -3,11 +3,11 @@
 #
 
 #
-# Value: (= epochDay: 1_000 =)
+# Value: [= epochDay: 1_000 =]
 #
 
 value-1.fval:
-(= epochDay: 1_000 =)
+[= epochDay: 1_000 =]
 --
 
 $ fvi --write-format=compact 'value.type; value.value; value.value.type' < \
@@ -74,16 +74,16 @@ fvi: stdin: In step `["value"]`: Cannot index a value of type `epochDay`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
-(#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#)
-(#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#)
+[#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#]
+[#fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY#]
 --
 
 #
-# Value: (= epochDay: -0x10 =)
+# Value: [= epochDay: -0x10 =]
 #
 
 value-2.fval:
-(= epochDay: -0x10 =)
+[= epochDay: -0x10 =]
 --
 
 $ fvi --write-format=compact 'value.type; value.value' < value-2.fval

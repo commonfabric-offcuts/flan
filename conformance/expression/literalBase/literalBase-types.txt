@@ -30,28 +30,28 @@ undefined
 @sym
 --
 
-$ fvi --write-format=compact '[1, 2]; { a: 1 }; (: T@1: 2 :); (= epochDay: 7 =); (# 0x 0102 #); (# x: AAEC #)' < null.fval
+$ fvi --write-format=compact '[1, 2]; { a: 1 }; [: T@1: 2 :]; [= epochDay: 7 =]; [# 0x 0102 #]; [# x: AAEC #]' < null.fval
 [1,2]
 {a:1}
-(:T@1:2:)
-(=epochDay:7=)
-(#0x 0102#)
-(#x:AAEC#)
+[:T@1:2:]
+[=epochDay:7=]
+[#0x 0102#]
+[#x:AAEC#]
 --
 
 #
 # With steps.
 #
-$ fvi --write-format=compact '[1, 2, 3].length; "漢字".displayWidth; { a: [1] }["a"][0]; (: T@1: { x: 2 } :).payload["x"]' < null.fval
+$ fvi --write-format=compact '[1, 2, 3].length; "漢字".displayWidth; { a: [1] }["a"][0]; [: T@1: { x: 2 } :].payload["x"]' < null.fval
 3
 4
 1
 2
 --
 
-$ fvi --write-format=compact '(# 0x 0102 #).hash; [1].hashUsing("fid1"); (# x: AAEC #).bytes.length' < null.fval
-(#fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig#)
-(#fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk#)
+$ fvi --write-format=compact '[# 0x 0102 #].hash; [1].hashUsing("fid1"); [# x: AAEC #].bytes.length' < null.fval
+[#fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig#]
+[#fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk#]
 3
 --
 

@@ -10,6 +10,6 @@ fvj1:"\udc00\ud800"
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-(#fid1:dHq-WIXVA3oRhtmp6873ybwGZtECvUsvHjgvR-haz64#)
-(#fid1:dHq-WIXVA3oRhtmp6873ybwGZtECvUsvHjgvR-haz64#)
+[#fid1:dHq-WIXVA3oRhtmp6873ybwGZtECvUsvHjgvR-haz64#]
+[#fid1:dHq-WIXVA3oRhtmp6873ybwGZtECvUsvHjgvR-haz64#]
 --

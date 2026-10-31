@@ -56,7 +56,7 @@ describe('stringify()', () => {
 
   test('lays out bytes 16 per line, spaced every 4', () => {
     const bytes = new FabricBytes(new Uint8Array(20).map((b_unused, i) => i));
-    expect(Stringifier.stringify(bytes)).toBe('(# 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10111213\n#)');
+    expect(Stringifier.stringify(bytes)).toBe('[# 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10111213\n#]');
   });
 
   test('writes the format prefix only in the `:prefixed` formats', () => {
@@ -81,30 +81,30 @@ describe('stringify()', () => {
     const p48 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv';
     const p50 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA';
 
-    expect(indented(`(# x: ${p48} #)`)).toBe(`(# x: ${p48} #)`);
-    expect(indented(`(# x: ${p50} #)`))
-      .toBe(`(# x:\n  ${p50.slice(0, 48)}\n  ${p50.slice(48)}\n#)`);
-    expect(indented(`[(# x: ${p50} #)]`))
-      .toBe(`[\n  (# x:\n    ${p50.slice(0, 48)}\n    ${p50.slice(48)}\n  #)\n]`);
+    expect(indented(`[# x: ${p48} #]`)).toBe(`[# x: ${p48} #]`);
+    expect(indented(`[# x: ${p50} #]`))
+      .toBe(`[# x:\n  ${p50.slice(0, 48)}\n  ${p50.slice(48)}\n#]`);
+    expect(indented(`[[# x: ${p50} #]]`))
+      .toBe(`[\n  [# x:\n    ${p50.slice(0, 48)}\n    ${p50.slice(48)}\n  #]\n]`);
   });
 
   test('lays out 16 bytes or fewer on one line, spaced every 4', () => {
     const of = (n) =>
       new FabricBytes(new Uint8Array(n).map((b_unused, i) => i));
-    expect(Stringifier.stringify(of(1))).toBe('(# 0x 00 #)');
-    expect(Stringifier.stringify(of(5))).toBe('(# 0x 00010203 04 #)');
+    expect(Stringifier.stringify(of(1))).toBe('[# 0x 00 #]');
+    expect(Stringifier.stringify(of(5))).toBe('[# 0x 00010203 04 #]');
     expect(Stringifier.stringify(of(16)))
-      .toBe('(# 0x 00010203 04050607 08090a0b 0c0d0e0f #)');
+      .toBe('[# 0x 00010203 04050607 08090a0b 0c0d0e0f #]');
     expect(Stringifier.stringify(of(17)))
-      .toBe('(# 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10\n#)');
-    expect(Stringifier.stringify(ValueParser.parseOne('[(# 0x 01 #)]')))
-      .toBe('[\n  (# 0x 01 #)\n]');
+      .toBe('[# 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10\n#]');
+    expect(Stringifier.stringify(ValueParser.parseOne('[[# 0x 01 #]]')))
+      .toBe('[\n  [# 0x 01 #]\n]');
   });
 
   test('nests indentation through an instance', () => {
-    const value = ValueParser.parseOne('(: Donut@2: { filled: false, coated: [1, (#0x#)] } :)');
+    const value = ValueParser.parseOne('[: Donut@2: { filled: false, coated: [1, [#0x#]] } :]');
     expect(Stringifier.stringify(value)).toBe(
-      '(:\n  Donut@2: {\n    coated: [\n      1,\n      (#0x#)\n    ],\n    filled: false\n  }\n:)');
+      '[:\n  Donut@2: {\n    coated: [\n      1,\n      [#0x#]\n    ],\n    filled: false\n  }\n:]');
   });
 
   test('rejects an unknown format', () => {
@@ -119,7 +119,7 @@ describe('stringify()', () => {
 
 describe('spans()', () => {
   test('is what stringify() joins, frozen, with no newline outside whitespace', () => {
-    const value = ValueParser.parseOne('{ a: [1, "x", (: T@1: @s :)], "b c": (# h: AQ #) }');
+    const value = ValueParser.parseOne('{ a: [1, "x", [: T@1: @s :]], "b c": [# h: AQ #] }');
 
     for (const format of Stringifier.FORMATS) {
       const spans = Stringifier.spans(value, format);
@@ -142,16 +142,16 @@ describe('spans()', () => {
         'symbol:@s', 'punctuation:,', 'keyword:void', 'punctuation:*',
         'integer:3', 'delimiter:]', 'delimiter:}'
       ]);
-    expect(kindsOf('(: Tag@1: (# fid1: AQID #) :)', 'compact')).toStrictEqual([
-      'delimiter:(:', 'type:Tag@1', 'punctuation::', 'delimiter:(#',
-      'type:fid1', 'punctuation::', 'bytes:AQID', 'delimiter:#)',
-      'delimiter::)'
+    expect(kindsOf('[: Tag@1: [# fid1: AQID #] :]', 'compact')).toStrictEqual([
+      'delimiter:[:', 'type:Tag@1', 'punctuation::', 'delimiter:[#',
+      'type:fid1', 'punctuation::', 'bytes:AQID', 'delimiter:#]',
+      'delimiter::]'
     ]);
-    expect(kindsOf('[(# 0x 0102 #), (= epochDay: 7 =), (#0x#)]', 'compact')).toStrictEqual([
-      'delimiter:[', 'delimiter:(#', 'keyword:0x', 'whitespace: ',
-      'bytes:0102', 'delimiter:#)', 'punctuation:,', 'delimiter:(=',
-      'type:epochDay', 'punctuation::', 'integer:7', 'delimiter:=)',
-      'punctuation:,', 'delimiter:(#', 'keyword:0x', 'delimiter:#)',
+    expect(kindsOf('[[# 0x 0102 #], [= epochDay: 7 =], [#0x#]]', 'compact')).toStrictEqual([
+      'delimiter:[', 'delimiter:[#', 'keyword:0x', 'whitespace: ',
+      'bytes:0102', 'delimiter:#]', 'punctuation:,', 'delimiter:[=',
+      'type:epochDay', 'punctuation::', 'integer:7', 'delimiter:=]',
+      'punctuation:,', 'delimiter:[#', 'keyword:0x', 'delimiter:#]',
       'delimiter:]'
     ]);
     expect(kindsOf('{ "a b": 1 }', 'compact'))
@@ -159,7 +159,7 @@ describe('spans()', () => {
   });
 
   test('gives each piece its kind, indented', () => {
-    expect(kindsOf('{ a: [void, void], b: (# h: AQ #) }', 'simple-indented'))
+    expect(kindsOf('{ a: [void, void], b: [# h: AQ #] }', 'simple-indented'))
       .toStrictEqual([
         'delimiter:{', 'whitespace:\n', 'indent:  ', 'key:a',
         'punctuation::', 'whitespace: ', 'delimiter:[', 'whitespace:\n',
@@ -167,31 +167,31 @@ describe('spans()', () => {
         'whitespace: ', 'integer:2', 'whitespace:\n', 'indent:  ',
         'delimiter:]', 'punctuation:,', 'whitespace:\n', 'indent:  ',
         'key:b', 'punctuation::', 'whitespace: ',
-        'delimiter:(#', 'whitespace: ', 'type:h', 'punctuation::',
-        'whitespace: ', 'bytes:AQ', 'whitespace: ', 'delimiter:#)',
+        'delimiter:[#', 'whitespace: ', 'type:h', 'punctuation::',
+        'whitespace: ', 'bytes:AQ', 'whitespace: ', 'delimiter:#]',
         'whitespace:\n', 'delimiter:}'
       ]);
-    expect(kindsOf('(# 0x 0102030405 #)', 'simple-indented')).toStrictEqual([
-      'delimiter:(#', 'whitespace: ', 'keyword:0x', 'whitespace: ',
+    expect(kindsOf('[# 0x 0102030405 #]', 'simple-indented')).toStrictEqual([
+      'delimiter:[#', 'whitespace: ', 'keyword:0x', 'whitespace: ',
       'bytes:01020304', 'whitespace: ', 'bytes:05', 'whitespace: ',
-      'delimiter:#)'
+      'delimiter:#]'
     ]);
-    expect(kindsOf(`(# 0x ${'01'.repeat(17)} #)`, 'simple-indented'))
+    expect(kindsOf(`[# 0x ${'01'.repeat(17)} #]`, 'simple-indented'))
       .toStrictEqual([
-        'delimiter:(#', 'whitespace: ', 'keyword:0x', 'whitespace:\n',
+        'delimiter:[#', 'whitespace: ', 'keyword:0x', 'whitespace:\n',
         'indent:  ', 'bytes:01010101', 'whitespace: ', 'bytes:01010101',
         'whitespace: ', 'bytes:01010101', 'whitespace: ',
         'bytes:01010101', 'whitespace:\n', 'indent:  ', 'bytes:01',
-        'whitespace:\n', 'delimiter:#)'
+        'whitespace:\n', 'delimiter:#]'
       ]);
-    expect(kindsOf('(= epochDay: 7 =)', 'simple-indented')).toStrictEqual([
-      'delimiter:(=', 'whitespace: ', 'type:epochDay', 'punctuation::',
-      'whitespace: ', 'integer:7', 'whitespace: ', 'delimiter:=)'
+    expect(kindsOf('[= epochDay: 7 =]', 'simple-indented')).toStrictEqual([
+      'delimiter:[=', 'whitespace: ', 'type:epochDay', 'punctuation::',
+      'whitespace: ', 'integer:7', 'whitespace: ', 'delimiter:=]'
     ]);
-    expect(kindsOf('(: T: 1 :)', 'simple-indented')).toStrictEqual([
-      'delimiter:(:', 'whitespace:\n', 'indent:  ', 'type:T',
+    expect(kindsOf('[: T: 1 :]', 'simple-indented')).toStrictEqual([
+      'delimiter:[:', 'whitespace:\n', 'indent:  ', 'type:T',
       'punctuation::', 'whitespace: ', 'integer:1', 'whitespace:\n',
-      'delimiter::)'
+      'delimiter::]'
     ]);
   });
 

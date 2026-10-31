@@ -37,13 +37,13 @@ fvi: stdin:1:1: Unexpected token `]`; expected a value.
 exit 1
 
 reject-4.fval:
-:)
+:]
 -- no-newline
 
 $ fvi --read=one-value < reject-4.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected token `:)`; expected a value.
+fvi: stdin:1:1: Unexpected token `:]`; expected a value.
 --
 exit 1
 

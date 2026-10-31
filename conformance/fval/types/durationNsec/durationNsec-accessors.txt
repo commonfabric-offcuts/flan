@@ -3,11 +3,11 @@
 #
 
 #
-# Value: (= durationNsec: 1_000 =)
+# Value: [= durationNsec: 1_000 =]
 #
 
 value-1.fval:
-(= durationNsec: 1_000 =)
+[= durationNsec: 1_000 =]
 --
 
 $ fvi --write-format=compact 'value.type; value.value; value.value.type' < \
@@ -74,16 +74,16 @@ fvi: stdin: In step `["value"]`: Cannot index a value of type `durationNsec`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
-(#fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA#)
-(#fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA#)
+[#fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA#]
+[#fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA#]
 --
 
 #
-# Value: (= durationNsec: -0x10 =)
+# Value: [= durationNsec: -0x10 =]
 #
 
 value-2.fval:
-(= durationNsec: -0x10 =)
+[= durationNsec: -0x10 =]
 --
 
 $ fvi --write-format=compact 'value.type; value.value' < value-2.fval

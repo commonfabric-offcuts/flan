@@ -142,28 +142,28 @@ export class Stringifier {
       case 'bytes': {
         const bytes = value.value;
         if (bytes.length === 0) {
-          return [d('(#'), kw('0x'), d('#)')];
+          return [d('[#'), kw('0x'), d('#]')];
         }
         return [
-          d('(#'), kw('0x'), Stringifier.#SPACE,
+          d('[#'), kw('0x'), Stringifier.#SPACE,
           new Span(SpanKind.BYTES, Stringifier.#hexOf(bytes)),
-          d('#)')
+          d('#]')
         ];
       }
 
       case 'hash': {
         return [
-          d('(#'), Stringifier.#tagSpan(value.tag, false), Stringifier.#COLON,
+          d('[#'), Stringifier.#tagSpan(value.tag, false), Stringifier.#COLON,
           new Span(SpanKind.BYTES, Base64Url.encode(value.bytes.value)),
-          d('#)')
+          d('#]')
         ];
       }
 
       case 'instance': {
         return [
-          d('(:'), Stringifier.#tagSpan(value.tag, true), Stringifier.#COLON,
+          d('[:'), Stringifier.#tagSpan(value.tag, true), Stringifier.#COLON,
           ...Stringifier.#compact(value.payload),
-          d(':)')
+          d(':]')
         ];
       }
 
@@ -181,8 +181,8 @@ export class Stringifier {
           return [Stringifier.#atom(value)];
         }
         return [
-          d('(='), new Span(SpanKind.TYPE, value.typeName),
-          Stringifier.#COLON, ...Stringifier.#compact(payload), d('=)')
+          d('[='), new Span(SpanKind.TYPE, value.typeName),
+          Stringifier.#COLON, ...Stringifier.#compact(payload), d('=]')
         ];
       }
     }
@@ -229,9 +229,9 @@ export class Stringifier {
       case 'bytes': {
         const bytes = value.value;
         if (bytes.length === 0) {
-          return [d('(#'), kw('0x'), d('#)')];
+          return [d('[#'), kw('0x'), d('#]')];
         }
-        const result  = [d('(#'), Stringifier.#SPACE, kw('0x')];
+        const result  = [d('[#'), Stringifier.#SPACE, kw('0x')];
         const oneLine = (bytes.length <= Stringifier.#BYTES_PER_LINE);
         for (let i = 0; i < bytes.length; i += Stringifier.#BYTES_PER_LINE) {
           result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indentIn)));
@@ -244,7 +244,7 @@ export class Stringifier {
             result.push(new Span(SpanKind.BYTES, Stringifier.#hexOf(group)));
           }
         }
-        result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indent)), d('#)'));
+        result.push(...(oneLine ? [Stringifier.#SPACE] : nl(indent)), d('#]'));
         return result;
       }
 
@@ -252,28 +252,28 @@ export class Stringifier {
         const payload = Base64Url.encode(value.bytes.value);
         const perLine = Stringifier.#HASH_CHARS_PER_LINE;
         const result  = [
-          d('(#'), Stringifier.#SPACE, Stringifier.#tagSpan(value.tag, false),
+          d('[#'), Stringifier.#SPACE, Stringifier.#tagSpan(value.tag, false),
           Stringifier.#COLON
         ];
         if (payload.length <= perLine) {
           result.push(Stringifier.#SPACE, new Span(SpanKind.BYTES, payload));
-          result.push(Stringifier.#SPACE, d('#)'));
+          result.push(Stringifier.#SPACE, d('#]'));
           return result;
         }
         for (let i = 0; i < payload.length; i += perLine) {
           result.push(...nl(indentIn));
           result.push(new Span(SpanKind.BYTES, payload.slice(i, i + perLine)));
         }
-        result.push(...nl(indent), d('#)'));
+        result.push(...nl(indent), d('#]'));
         return result;
       }
 
       case 'instance': {
         return [
-          d('(:'), ...nl(indentIn), Stringifier.#tagSpan(value.tag, true),
+          d('[:'), ...nl(indentIn), Stringifier.#tagSpan(value.tag, true),
           Stringifier.#COLON, Stringifier.#SPACE,
           ...Stringifier.#indented(value.payload, level + 1),
-          ...nl(indent), d(':)')
+          ...nl(indent), d(':]')
         ];
       }
 
@@ -294,16 +294,16 @@ export class Stringifier {
         } else if (payload.typeName === 'record') {
           // Instance-style: the payload record spreads across lines.
           return [
-            d('(='), ...nl(indentIn), name(), Stringifier.#COLON,
+            d('[='), ...nl(indentIn), name(), Stringifier.#COLON,
             Stringifier.#SPACE,
             ...Stringifier.#indented(payload, level + 1),
-            ...nl(indent), d('=)')
+            ...nl(indent), d('=]')
           ];
         } else {
           return [
-            d('(='), Stringifier.#SPACE, name(), Stringifier.#COLON,
+            d('[='), Stringifier.#SPACE, name(), Stringifier.#COLON,
             Stringifier.#SPACE, ...Stringifier.#indented(payload, level),
-            Stringifier.#SPACE, d('=)')
+            Stringifier.#SPACE, d('=]')
           ];
         }
       }

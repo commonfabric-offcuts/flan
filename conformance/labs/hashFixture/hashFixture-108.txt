@@ -10,6 +10,6 @@ fvj1:{"/Error@1":{"message":"m","name":null,"type":"Error"}}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-(#fid1:_OB3coGUwp2kYAu3mHvjjC3hYOYPErE2PidZ6uu0ayI#)
-(#fid1:_OB3coGUwp2kYAu3mHvjjC3hYOYPErE2PidZ6uu0ayI#)
+[#fid1:_OB3coGUwp2kYAu3mHvjjC3hYOYPErE2PidZ6uu0ayI#]
+[#fid1:_OB3coGUwp2kYAu3mHvjjC3hYOYPErE2PidZ6uu0ayI#]
 --

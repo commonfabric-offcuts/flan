@@ -3,11 +3,11 @@
 #
 
 #
-# Value: (= durationDay: 1_000 =)
+# Value: [= durationDay: 1_000 =]
 #
 
 value-1.fval:
-(= durationDay: 1_000 =)
+[= durationDay: 1_000 =]
 --
 
 $ fvi --write-format=compact 'value.type; value.value; value.value.type' < \
@@ -74,16 +74,16 @@ fvi: stdin: In step `["value"]`: Cannot index a value of type `durationDay`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
-(#fid1:GpjuvUb8uDZwubWq-PRkTtiSYqPVP_lwh84o5LCTvp0#)
-(#fid1:GpjuvUb8uDZwubWq-PRkTtiSYqPVP_lwh84o5LCTvp0#)
+[#fid1:GpjuvUb8uDZwubWq-PRkTtiSYqPVP_lwh84o5LCTvp0#]
+[#fid1:GpjuvUb8uDZwubWq-PRkTtiSYqPVP_lwh84o5LCTvp0#]
 --
 
 #
-# Value: (= durationDay: -0x10 =)
+# Value: [= durationDay: -0x10 =]
 #
 
 value-2.fval:
-(= durationDay: -0x10 =)
+[= durationDay: -0x10 =]
 --
 
 $ fvi --write-format=compact 'value.type; value.value' < value-2.fval

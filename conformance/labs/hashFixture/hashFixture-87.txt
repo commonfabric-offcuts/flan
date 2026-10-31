@@ -10,6 +10,6 @@ fvj1:[{"/hole":1000000},"x"]
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-(#fid1:Ew_t_IxPg4ZiyA-YA72ZFyXul7NNcdQUDJLaVLEv_Y8#)
-(#fid1:Ew_t_IxPg4ZiyA-YA72ZFyXul7NNcdQUDJLaVLEv_Y8#)
+[#fid1:Ew_t_IxPg4ZiyA-YA72ZFyXul7NNcdQUDJLaVLEv_Y8#]
+[#fid1:Ew_t_IxPg4ZiyA-YA72ZFyXul7NNcdQUDJLaVLEv_Y8#]
 --

@@ -137,7 +137,7 @@ export class ValueTokenizer extends BaseTokenizer {
    * longest first so that the longest match wins.
    */
   static PUNCTUATION = Object.freeze([
-    '(:', ':)', '(#', '#)', '(=', '=)',
+    '[:', ':]', '[#', '#]', '[=', '=]',
     '[', ']', '{', '}', '(', ')', ',', ':', '*', '.', ';'
   ]);
 

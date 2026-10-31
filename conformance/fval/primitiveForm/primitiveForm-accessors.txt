@@ -1,13 +1,13 @@
 #
-# Accessors on values written in the primitive form `(= type: payload =)`.
+# Accessors on values written in the primitive form `[= type: payload =]`.
 #
 
 #
-# Value: (= integer: 1234 =)
+# Value: [= integer: 1234 =]
 #
 
 value-1.fval:
-(= integer: 1234 =)
+[= integer: 1234 =]
 --
 
 $ fvi --write-format=compact 'value.type; value' < value-1.fval
@@ -37,11 +37,11 @@ fvi: stdin: In step `.value`: Cannot get `.value` of a value of type `integer`.
 exit 1
 
 #
-# Value: (= string: "abc" =)
+# Value: [= string: "abc" =]
 #
 
 value-2.fval:
-(= string: "abc" =)
+[= string: "abc" =]
 --
 
 $ fvi --write-format=compact 'value.type; value; value.length; value[1]' < \
@@ -53,11 +53,11 @@ $ fvi --write-format=compact 'value.type; value; value.length; value[1]' < \
 --
 
 #
-# Value: (= symbol: @florp =)
+# Value: [= symbol: @florp =]
 #
 
 value-3.fval:
-(= symbol: @florp =)
+[= symbol: @florp =]
 --
 
 $ fvi --write-format=compact 'value.type; value.string' < value-3.fval

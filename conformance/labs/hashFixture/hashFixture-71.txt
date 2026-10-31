@@ -10,6 +10,6 @@ fvj1:{"/RegExp@1":{"flags":"gi","flavor":"other","source":"abc"}}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-(#fid1:mIZVMrG8pNi2pcZq9J0KqDGjHGTJaX7D4g2PP41Gpp0#)
-(#fid1:mIZVMrG8pNi2pcZq9J0KqDGjHGTJaX7D4g2PP41Gpp0#)
+[#fid1:mIZVMrG8pNi2pcZq9J0KqDGjHGTJaX7D4g2PP41Gpp0#]
+[#fid1:mIZVMrG8pNi2pcZq9J0KqDGjHGTJaX7D4g2PP41Gpp0#]
 --

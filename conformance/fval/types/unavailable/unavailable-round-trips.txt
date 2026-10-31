@@ -4,15 +4,15 @@
 #
 
 indented-1.fval:
-(=
+[=
   unavailable: {
     reason: "pending"
   }
-=)
+=]
 --
 
 compact-1.fval:
-(=unavailable:{reason:"pending"}=)
+[=unavailable:{reason:"pending"}=]
 --
 
 $ fvi --write-format=compact < indented-1.fval
@@ -28,15 +28,15 @@ $ fvi --write-format=compact < compact-1.fval
 -- < compact-1.fval
 
 indented-2.fval:
-(=
+[=
   unavailable: {
     reason: "syncing"
   }
-=)
+=]
 --
 
 compact-2.fval:
-(=unavailable:{reason:"syncing"}=)
+[=unavailable:{reason:"syncing"}=]
 --
 
 $ fvi --write-format=compact < indented-2.fval
@@ -52,16 +52,16 @@ $ fvi --write-format=compact < compact-2.fval
 -- < compact-2.fval
 
 indented-3.fval:
-(=
+[=
   unavailable: {
     errorKind: "network",
     reason: "error"
   }
-=)
+=]
 --
 
 compact-3.fval:
-(=unavailable:{errorKind:"network",reason:"error"}=)
+[=unavailable:{errorKind:"network",reason:"error"}=]
 --
 
 $ fvi --write-format=compact < indented-3.fval
@@ -77,17 +77,17 @@ $ fvi --write-format=compact < compact-3.fval
 -- < compact-3.fval
 
 indented-4.fval:
-(=
+[=
   unavailable: {
     errorKind: "decode",
     errorMessage: "Bad byte at offset 12.",
     reason: "error"
   }
-=)
+=]
 --
 
 compact-4.fval:
-(=unavailable:{errorKind:"decode",errorMessage:"Bad byte at offset 12.",reason:"error"}=)
+[=unavailable:{errorKind:"decode",errorMessage:"Bad byte at offset 12.",reason:"error"}=]
 --
 
 $ fvi --write-format=compact < indented-4.fval
@@ -103,17 +103,17 @@ $ fvi --write-format=compact < compact-4.fval
 -- < compact-4.fval
 
 indented-5.fval:
-(=
+[=
   unavailable: {
     errorKind: "general",
     errorMessage: "",
     reason: "error"
   }
-=)
+=]
 --
 
 compact-5.fval:
-(=unavailable:{errorKind:"general",errorMessage:"",reason:"error"}=)
+[=unavailable:{errorKind:"general",errorMessage:"",reason:"error"}=]
 --
 
 $ fvi --write-format=compact < indented-5.fval
@@ -130,22 +130,22 @@ $ fvi --write-format=compact < compact-5.fval
 
 indented-6.fval:
 [
-  (=
+  [=
     unavailable: {
       reason: "pending"
     }
-  =),
-  (=
+  =],
+  [=
     unavailable: {
       errorKind: "sync",
       reason: "error"
     }
-  =)
+  =]
 ]
 --
 
 compact-6.fval:
-[(=unavailable:{reason:"pending"}=),(=unavailable:{errorKind:"sync",reason:"error"}=)]
+[[=unavailable:{reason:"pending"}=],[=unavailable:{errorKind:"sync",reason:"error"}=]]
 --
 
 $ fvi --write-format=compact < indented-6.fval

@@ -8,7 +8,7 @@ The first versioned release: the JavaScript reference implementation of the
 for everything below.
 
 * **FVAL**, the Fabric Value syntax: every `FabricValue` type, including
-  instances `(: :)`, primitives `(= =)`, bytes and hashes `(# #)`, holes, and
+  instances `[: :]`, primitives `[= =]`, bytes and hashes `[# #]`, holes, and
   comments; the optional `fval1:` prefix; canonical simple-indented and
   compact output forms.
 * **Formats**: FVJ1 (the Common Fabric JSON wire format), and JSON and JSONC

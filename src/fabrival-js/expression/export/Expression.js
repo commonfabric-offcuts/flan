@@ -348,7 +348,8 @@ export class Expression {
      * Parses the base of an expression: the word `value`, a literal, or a
      * parenthesized expression. The one token of lookahead decides which:
      * `value` is the reference; a bare `(` opens a parenthesized expression
-     * (the literal forms `(:`, `(#`, and `(=` are tokens of their own); and
+     * (the bracketed literal forms open with the tokens `[:`, `[#`, and
+     * `[=`, so a lone `[` is an array); and
      * anything else that can begin a value begins a literal, which the value
      * parser then reads in full (so an error inside it is the value parser's
      * error). A format prefix is not allowed on a literal here.
@@ -476,7 +477,7 @@ export class Expression {
      * @type {ReadonlyArray<string>} The punctuation tokens that open a
      * value.
      */
-    static #VALUE_OPENERS = Object.freeze(['[', '{', '(:', '(#', '(=']);
+    static #VALUE_OPENERS = Object.freeze(['[', '{', '[:', '[#', '[=']);
 
     static {
       Object.freeze(this);

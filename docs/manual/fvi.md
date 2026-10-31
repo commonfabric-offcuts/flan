@@ -227,12 +227,12 @@ input is a series of `fvj1:` texts, with JSON whitespace allowed between them.
 
 ```
 $ fvi --read-format=fvj1 <<<'fvj1:{"/Donut@2":{"coated":true,"filled":false}}'
-(:
+[:
   Donut@2: {
     coated: true,
     filled: false
   }
-:)
+:]
 
 $ fvi --read-format=fvj1 --write-format=compact <<<'fvj1:[1,{"/hole":2},{"/BigInt@1":"AQ"}]'
 [1.,void*2,1]
@@ -318,10 +318,10 @@ other is a usage error.
 
 ```
 $ fvi 'value.hash' <<<'"hello"'
-(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
+[# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #]
 
 $ fvi --default-hash=fid1 'value.hashUsing("fid1")' <<<'"hello"'
-(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
+[# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #]
 ```
 
 ## Output
@@ -358,14 +358,14 @@ indentation.
 $ fvi <<<'undefined'
 undefined
 
-$ fvi <<<'(#0x 1234 5678#)'
-(# 0x 12345678 #)
+$ fvi <<<'[#0x 1234 5678#]'
+[# 0x 12345678 #]
 
 $ fvi <<<$'
-  (# goodHash7: AAECAwQFBgcI #)
-  (# "abc def": 0x 000102030405060708 #)'
-(# goodHash7: AAECAwQFBgcI #)
-(# "abc def": AAECAwQFBgcI #)
+  [# goodHash7: AAECAwQFBgcI #]
+  [# "abc def": 0x 000102030405060708 #]'
+[# goodHash7: AAECAwQFBgcI #]
+[# "abc def": AAECAwQFBgcI #]
 
 $ fvi <<<'["x", "y"]'
 [
@@ -379,13 +379,13 @@ $ fvi <<<'{ a: 914, b: 226 }'
   b: 226
 }
 
-$ fvi <<<'(: Donut@2: { filled: false, coated: true } :)'
-(:
+$ fvi <<<'[: Donut@2: { filled: false, coated: true } :]'
+[:
   Donut@2: {
     coated: true,
     filled: false
   }
-:)
+:]
 ```
 
 ### Compact single-line form
@@ -401,8 +401,8 @@ $ fvi --write-format=compact <<<$'[10, 20]\n[30]'
 $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 {a:[1,2],b:undefined}
 
-$ fvi --write-format=compact <<<'(: Zoop: @boop :)'
-(:Zoop:@boop:)
+$ fvi --write-format=compact <<<'[: Zoop: @boop :]'
+[:Zoop:@boop:]
 
 $ fvi --write-format=compact,prefixed <<<'fval1: [1, 2]'
 fval1:[1,2]
@@ -418,10 +418,10 @@ encoding](./language/fvj1.md), one text per line. This is the canonical FVJ1
 form: `fvj1:` and compact JSON with keys in code point order.
 
 ```
-$ fvi --write-format=fvj1 <<<'(: Donut@2: { filled: false, coated: true } :)'
+$ fvi --write-format=fvj1 <<<'[: Donut@2: { filled: false, coated: true } :]'
 fvj1:{"/Donut@2":{"coated":true,"filled":false}}
 
-$ fvi --write-format=fvj1 <<<'[1, 2., (# 0x 01 #), undefined]'
+$ fvi --write-format=fvj1 <<<'[1, 2., [# 0x 01 #], undefined]'
 fvj1:[{"/BigInt@1":"AQ"},2,{"/Bytes@1":"AQ"},{"/Undefined@1":null}]
 ```
 

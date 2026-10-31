@@ -27,7 +27,7 @@ The language has two parts:
 FVAL looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This language is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
-spacing in numbers, `void` array holes, or the `(: ... :)` delimiters), the
+spacing in numbers, `void` array holes, or the `[: ... :]` delimiters), the
 divergence is by design rather than by accident.
 
 ## Lexical structure
@@ -119,7 +119,7 @@ alternate number spellings are all normalized away).
 There are two refinements to the "structured means multiple lines" rule of the
 simple indented form:
 
-* An empty structured value (`[]`, `{}`, and `(#0x#)`) is written the same way
+* An empty structured value (`[]`, `{}`, and `[#0x#]`) is written the same way
   in both forms.
 * A hash of 48 or fewer payload characters is written on a single line, in
   both forms; see [`hash`](./datatypes/hash.md) for longer ones.

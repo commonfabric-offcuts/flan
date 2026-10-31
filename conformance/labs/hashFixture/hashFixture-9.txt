@@ -10,6 +10,6 @@ fvj1:{"/SpecialNumber@1":"NaN"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-(#fid1:MB3ZRR1nHe2fnW_QB49NPLv12h3T8K9RFwpbDFZexjY#)
-(#fid1:MB3ZRR1nHe2fnW_QB49NPLv12h3T8K9RFwpbDFZexjY#)
+[#fid1:MB3ZRR1nHe2fnW_QB49NPLv12h3T8K9RFwpbDFZexjY#]
+[#fid1:MB3ZRR1nHe2fnW_QB49NPLv12h3T8K9RFwpbDFZexjY#]
 --

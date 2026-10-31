@@ -3,7 +3,7 @@
 #
 
 reject-1.fval:
-(= regExp: { source: "a+b", flags: "i" } =)
+[= regExp: { source: "a+b", flags: "i" } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-1.fval
@@ -14,7 +14,7 @@ fvi: stdin:1:12: Bad payload for `regExp`: missing property `flavor`.
 exit 1
 
 reject-2.fval:
-(= regExp: { source: "a+b", flavor: "es2025" } =)
+[= regExp: { source: "a+b", flavor: "es2025" } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-2.fval
@@ -25,7 +25,7 @@ fvi: stdin:1:12: Bad payload for `regExp`: missing property `flags`.
 exit 1
 
 reject-3.fval:
-(= regExp: { flags: "i", flavor: "es2025" } =)
+[= regExp: { flags: "i", flavor: "es2025" } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-3.fval
@@ -36,7 +36,7 @@ fvi: stdin:1:12: Bad payload for `regExp`: missing property `source`.
 exit 1
 
 reject-4.fval:
-(= regExp: { source: "a", flags: "i", flavor: "es2025", extra: 1 } =)
+[= regExp: { source: "a", flags: "i", flavor: "es2025", extra: 1 } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-4.fval
@@ -47,7 +47,7 @@ fvi: stdin:1:12: Bad payload for `regExp`: unexpected property `extra`.
 exit 1
 
 reject-5.fval:
-(= regExp: { source: @a, flags: "i", flavor: "es2025" } =)
+[= regExp: { source: @a, flags: "i", flavor: "es2025" } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-5.fval
@@ -58,7 +58,7 @@ fvi: stdin:1:12: Bad payload for `regExp`: `source` must be a value of type `str
 exit 1
 
 reject-6.fval:
-(= regExp: { source: "a", flags: null, flavor: "es2025" } =)
+[= regExp: { source: "a", flags: null, flavor: "es2025" } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-6.fval
@@ -69,7 +69,7 @@ fvi: stdin:1:12: Bad payload for `regExp`: `flags` must be a value of type `stri
 exit 1
 
 reject-7.fval:
-(= regExp: { source: "a", flags: "i", flavor: 1 } =)
+[= regExp: { source: "a", flags: "i", flavor: 1 } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-7.fval
@@ -80,7 +80,7 @@ fvi: stdin:1:12: Bad payload for `regExp`: `flavor` must be a value of type `str
 exit 1
 
 reject-8.fval:
-(= regExp: {} =)
+[= regExp: {} =]
 -- no-newline
 
 $ fvi --read=one-value < reject-8.fval
@@ -91,7 +91,7 @@ fvi: stdin:1:12: Bad payload for `regExp`: missing property `source`.
 exit 1
 
 reject-9.fval:
-(= regExp: "a+b" =)
+[= regExp: "a+b" =]
 -- no-newline
 
 $ fvi --read=one-value < reject-9.fval
@@ -102,7 +102,7 @@ fvi: stdin:1:12: Bad payload for `regExp`: expected a value of type `record`; go
 exit 1
 
 reject-10.fval:
-(= regExp: [ "a+b", "i", "es2025" ] =)
+[= regExp: [ "a+b", "i", "es2025" ] =]
 -- no-newline
 
 $ fvi --read=one-value < reject-10.fval
@@ -113,18 +113,18 @@ fvi: stdin:1:12: Bad payload for `regExp`: expected a value of type `record`; go
 exit 1
 
 reject-11.fval:
-(= regExp: =)
+[= regExp: =]
 -- no-newline
 
 $ fvi --read=one-value < reject-11.fval
 --
 stderr:
-fvi: stdin:1:12: Unexpected token `=)`; expected a value.
+fvi: stdin:1:12: Unexpected token `=]`; expected a value.
 --
 exit 1
 
 reject-12.fval:
-(= regexp: { source: "a", flags: "", flavor: "f" } =)
+[= regexp: { source: "a", flags: "", flavor: "f" } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-12.fval
@@ -135,7 +135,7 @@ fvi: stdin:1:4: Not a primitive type name: `regexp`.
 exit 1
 
 reject-13.fval:
-(= RegExp: { source: "a", flags: "", flavor: "f" } =)
+[= RegExp: { source: "a", flags: "", flavor: "f" } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-13.fval

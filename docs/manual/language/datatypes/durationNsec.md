@@ -17,7 +17,7 @@ A `durationNsec` has no direct syntax of its own. It is written in the
 payload:
 
 ```
-durationNsec ::= "(=" "durationNsec" ":" integer "=)"
+durationNsec ::= "[=" "durationNsec" ":" integer "=]"
 ```
 
 * The payload may use any of the accepted integer syntaxes, including `_`
@@ -28,23 +28,23 @@ durationNsec ::= "(=" "durationNsec" ":" integer "=)"
 Examples:
 
 ```
-(= durationNsec: 1_500_000_000 =)
-(= durationNsec: -1 =)
-(= durationNsec: 0 =)
+[= durationNsec: 1_500_000_000 =]
+[= durationNsec: -1 =]
+[= durationNsec: 0 =]
 ```
 
 ### Output forms
 
 Always the primitive form with the payload in plain decimal. In compact form
-there are no spaces: `(=durationNsec:1500000000=)`. In simple indented form the
+there are no spaces: `[=durationNsec:1500000000=]`. In simple indented form the
 value is written on one line, since the payload is unstructured:
 
 ```
-$ fvi <<<'(= durationNsec: 1_500_000_000 =)'
-(= durationNsec: 1500000000 =)
+$ fvi <<<'[= durationNsec: 1_500_000_000 =]'
+[= durationNsec: 1500000000 =]
 
-$ fvi --write-format=compact <<<'(= durationNsec: 1_500_000_000 =)'
-(=durationNsec:1500000000=)
+$ fvi --write-format=compact <<<'[= durationNsec: 1_500_000_000 =]'
+[=durationNsec:1500000000=]
 ```
 
 ## Accessors
@@ -55,7 +55,7 @@ $ fvi --write-format=compact <<<'(= durationNsec: 1_500_000_000 =)'
 * `.value` -- Gets the nanosecond count, as an integer.
 
 ```
-$ fvi 'value.value' <<<'(= durationNsec: 1_500_000_000 =)'
+$ fvi 'value.value' <<<'[= durationNsec: 1_500_000_000 =]'
 1500000000
 ```
 

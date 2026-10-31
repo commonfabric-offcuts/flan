@@ -3,7 +3,7 @@
 #
 
 reject-1.fval:
-(= keyPair: { algorithm: "a", publicKey: (# 0x 01 #) } =)
+[= keyPair: { algorithm: "a", publicKey: [# 0x 01 #] } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-1.fval
@@ -14,7 +14,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: missing property `privateKey`.
 exit 1
 
 reject-2.fval:
-(= keyPair: { algorithm: "a", privateKey: (# 0x 02 #) } =)
+[= keyPair: { algorithm: "a", privateKey: [# 0x 02 #] } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-2.fval
@@ -25,7 +25,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: missing property `publicKey`.
 exit 1
 
 reject-3.fval:
-(= keyPair: { publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
+[= keyPair: { publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-3.fval
@@ -36,7 +36,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: missing property `algorithm`.
 exit 1
 
 reject-4.fval:
-(= keyPair: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #), extra: 1 } =)
+[= keyPair: { algorithm: "a", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #], extra: 1 } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-4.fval
@@ -47,7 +47,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: unexpected property `extra`.
 exit 1
 
 reject-5.fval:
-(= keyPair: { algorithm: "", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
+[= keyPair: { algorithm: "", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-5.fval
@@ -58,7 +58,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `algorithm` must be non-empty.
 exit 1
 
 reject-6.fval:
-(= keyPair: { algorithm: @a, publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
+[= keyPair: { algorithm: @a, publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-6.fval
@@ -69,7 +69,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `algorithm` must be a value of type 
 exit 1
 
 reject-7.fval:
-(= keyPair: { algorithm: 1, publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
+[= keyPair: { algorithm: 1, publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-7.fval
@@ -80,7 +80,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `algorithm` must be a value of type 
 exit 1
 
 reject-8.fval:
-(= keyPair: { algorithm: "a", publicKey: "AQ", privateKey: (# 0x 02 #) } =)
+[= keyPair: { algorithm: "a", publicKey: "AQ", privateKey: [# 0x 02 #] } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-8.fval
@@ -91,7 +91,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `publicKey` must be a value of type 
 exit 1
 
 reject-9.fval:
-(= keyPair: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: [2] } =)
+[= keyPair: { algorithm: "a", publicKey: [# 0x 01 #], privateKey: [2] } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-9.fval
@@ -102,7 +102,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `privateKey` must be a value of type
 exit 1
 
 reject-10.fval:
-(= keyPair: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: null } =)
+[= keyPair: { algorithm: "a", publicKey: [# 0x 01 #], privateKey: null } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-10.fval
@@ -113,7 +113,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: `privateKey` must be a value of type
 exit 1
 
 reject-11.fval:
-(= keyPair: {} =)
+[= keyPair: {} =]
 -- no-newline
 
 $ fvi --read=one-value < reject-11.fval
@@ -124,7 +124,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: missing property `algorithm`.
 exit 1
 
 reject-12.fval:
-(= keyPair: "Ed25519" =)
+[= keyPair: "Ed25519" =]
 -- no-newline
 
 $ fvi --read=one-value < reject-12.fval
@@ -135,7 +135,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: expected a value of type `record`; g
 exit 1
 
 reject-13.fval:
-(= keyPair: [ "a", (# 0x 01 #), (# 0x 02 #) ] =)
+[= keyPair: [ "a", [# 0x 01 #], [# 0x 02 #] ] =]
 -- no-newline
 
 $ fvi --read=one-value < reject-13.fval
@@ -146,7 +146,7 @@ fvi: stdin:1:13: Bad payload for `keyPair`: expected a value of type `record`; g
 exit 1
 
 reject-14.fval:
-(= keyPair: (: X: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } :) =)
+[= keyPair: [: X: { algorithm: "a", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } :] =]
 -- no-newline
 
 $ fvi --read=one-value < reject-14.fval
@@ -157,18 +157,18 @@ fvi: stdin:1:13: Bad payload for `keyPair`: expected a value of type `record`; g
 exit 1
 
 reject-15.fval:
-(= keyPair: =)
+[= keyPair: =]
 -- no-newline
 
 $ fvi --read=one-value < reject-15.fval
 --
 stderr:
-fvi: stdin:1:13: Unexpected token `=)`; expected a value.
+fvi: stdin:1:13: Unexpected token `=]`; expected a value.
 --
 exit 1
 
 reject-16.fval:
-(= keypair: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
+[= keypair: { algorithm: "a", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-16.fval
@@ -179,7 +179,7 @@ fvi: stdin:1:4: Not a primitive type name: `keypair`.
 exit 1
 
 reject-17.fval:
-(= KeyPair: { algorithm: "a", publicKey: (# 0x 01 #), privateKey: (# 0x 02 #) } =)
+[= KeyPair: { algorithm: "a", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } =]
 -- no-newline
 
 $ fvi --read=one-value < reject-17.fval

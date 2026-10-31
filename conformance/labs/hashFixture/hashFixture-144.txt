@@ -10,6 +10,6 @@ fvj1:{"/Example@1":"state-data"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-(#fid1:5cJfNuVoAzSQJK1LjvqF8RYvE0hD8iJqvIEcizhDK2Q#)
-(#fid1:5cJfNuVoAzSQJK1LjvqF8RYvE0hD8iJqvIEcizhDK2Q#)
+[#fid1:5cJfNuVoAzSQJK1LjvqF8RYvE0hD8iJqvIEcizhDK2Q#]
+[#fid1:5cJfNuVoAzSQJK1LjvqF8RYvE0hD8iJqvIEcizhDK2Q#]
 --

@@ -39,28 +39,28 @@ fvi: --value #1: Cannot write a value of type `symbol` as JSON.
 --
 exit 1
 
-$ fvi --write-format=json --value='(# 0x 01 #)'
+$ fvi --write-format=json --value='[# 0x 01 #]'
 --
 stderr:
 fvi: --value #1: Cannot write a value of type `bytes` as JSON.
 --
 exit 1
 
-$ fvi --write-format=json --value='(# fid1: AQID #)'
+$ fvi --write-format=json --value='[# fid1: AQID #]'
 --
 stderr:
 fvi: --value #1: Cannot write a value of type `hash` as JSON.
 --
 exit 1
 
-$ fvi --write-format=json --value='(: T@1: null :)'
+$ fvi --write-format=json --value='[: T@1: null :]'
 --
 stderr:
 fvi: --value #1: Cannot write a value of type `instance` as JSON.
 --
 exit 1
 
-$ fvi --write-format=json --value='(= epochDay: 7 =)'
+$ fvi --write-format=json --value='[= epochDay: 7 =]'
 --
 stderr:
 fvi: --value #1: Cannot write a value of type `epochDay` as JSON.

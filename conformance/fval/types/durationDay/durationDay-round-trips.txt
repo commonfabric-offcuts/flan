@@ -4,11 +4,11 @@
 #
 
 indented-1.fval:
-(= durationDay: 0 =)
+[= durationDay: 0 =]
 --
 
 compact-1.fval:
-(=durationDay:0=)
+[=durationDay:0=]
 --
 
 $ fvi --write-format=compact < indented-1.fval
@@ -24,11 +24,11 @@ $ fvi --write-format=compact < compact-1.fval
 -- < compact-1.fval
 
 indented-2.fval:
-(= durationDay: 1 =)
+[= durationDay: 1 =]
 --
 
 compact-2.fval:
-(=durationDay:1=)
+[=durationDay:1=]
 --
 
 $ fvi --write-format=compact < indented-2.fval
@@ -44,11 +44,11 @@ $ fvi --write-format=compact < compact-2.fval
 -- < compact-2.fval
 
 indented-3.fval:
-(= durationDay: -1 =)
+[= durationDay: -1 =]
 --
 
 compact-3.fval:
-(=durationDay:-1=)
+[=durationDay:-1=]
 --
 
 $ fvi --write-format=compact < indented-3.fval
@@ -64,11 +64,11 @@ $ fvi --write-format=compact < compact-3.fval
 -- < compact-3.fval
 
 indented-4.fval:
-(= durationDay: 1700000000000000000 =)
+[= durationDay: 1700000000000000000 =]
 --
 
 compact-4.fval:
-(=durationDay:1700000000000000000=)
+[=durationDay:1700000000000000000=]
 --
 
 $ fvi --write-format=compact < indented-4.fval
@@ -84,11 +84,11 @@ $ fvi --write-format=compact < compact-4.fval
 -- < compact-4.fval
 
 indented-5.fval:
-(= durationDay: -123456789012345678901234567890 =)
+[= durationDay: -123456789012345678901234567890 =]
 --
 
 compact-5.fval:
-(=durationDay:-123456789012345678901234567890=)
+[=durationDay:-123456789012345678901234567890=]
 --
 
 $ fvi --write-format=compact < indented-5.fval
@@ -105,13 +105,13 @@ $ fvi --write-format=compact < compact-5.fval
 
 indented-6.fval:
 [
-  (= durationDay: 1 =),
-  (= durationDay: 2 =)
+  [= durationDay: 1 =],
+  [= durationDay: 2 =]
 ]
 --
 
 compact-6.fval:
-[(=durationDay:1=),(=durationDay:2=)]
+[[=durationDay:1=],[=durationDay:2=]]
 --
 
 $ fvi --write-format=compact < indented-6.fval
@@ -128,12 +128,12 @@ $ fvi --write-format=compact < compact-6.fval
 
 indented-7.fval:
 {
-  when: (= durationDay: 5 =)
+  when: [= durationDay: 5 =]
 }
 --
 
 compact-7.fval:
-{when:(=durationDay:5=)}
+{when:[=durationDay:5=]}
 --
 
 $ fvi --write-format=compact < indented-7.fval
@@ -149,13 +149,13 @@ $ fvi --write-format=compact < compact-7.fval
 -- < compact-7.fval
 
 indented-8.fval:
-(:
-  Stamp: (= durationDay: 7 =)
-:)
+[:
+  Stamp: [= durationDay: 7 =]
+:]
 --
 
 compact-8.fval:
-(:Stamp:(=durationDay:7=):)
+[:Stamp:[=durationDay:7=]:]
 --
 
 $ fvi --write-format=compact < indented-8.fval

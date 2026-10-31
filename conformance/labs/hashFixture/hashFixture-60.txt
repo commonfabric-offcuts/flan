@@ -10,6 +10,6 @@ fvj1:{"/EpochNsec@1":"AIAAAAAAAAAA"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-(#fid1:PrCdeyhlbbgpcD-LxPx9ov6zvyUnibvz-7KRJpy9kiE#)
-(#fid1:PrCdeyhlbbgpcD-LxPx9ov6zvyUnibvz-7KRJpy9kiE#)
+[#fid1:PrCdeyhlbbgpcD-LxPx9ov6zvyUnibvz-7KRJpy9kiE#]
+[#fid1:PrCdeyhlbbgpcD-LxPx9ov6zvyUnibvz-7KRJpy9kiE#]
 --

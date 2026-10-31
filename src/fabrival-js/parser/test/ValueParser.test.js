@@ -90,7 +90,7 @@ describe('parseOne()', () => {
     expect(record).toBeInstanceOf(FabricRecord);
     expect(record.sortedKeys).toStrictEqual(['a']);
 
-    const bytes = ValueParser.parseOne('(#0x 0102#)');
+    const bytes = ValueParser.parseOne('[#0x 0102#]');
     expect(bytes).toBeInstanceOf(FabricBytes);
     expect([...bytes.value]).toStrictEqual([1, 2]);
   });
@@ -112,8 +112,8 @@ describe('parseOne()', () => {
     ${'1_.5'}         | ${'1.5'}
     ${'1e-_5'}        | ${'0.00001'}
     ${'-0b1010_1010'} | ${'-170'}
-    ${'(# 0X AB #)'}  | ${'(#0x ab#)'}
-    ${'(: "0x": 1 :)'} | ${'(:"0x":1:)'}
+    ${'[# 0X AB #]'}  | ${'[#0x ab#]'}
+    ${'[: "0x": 1 :]'} | ${'[:"0x":1:]'}
   `('converts $text to $expected', ({ text, expected }) => {
     expect(compact(text)).toBe(expected);
   });
@@ -128,61 +128,61 @@ describe('parseOne()', () => {
     ['[1,,2]'],
     ['"\\u{d800'],
     ['/* unterminated'],
-    ['(: Abc :)'],
-    ['(: Abc @ 2: 1 :)'],
+    ['[: Abc :]'],
+    ['[: Abc @ 2: 1 :]'],
     ['{ a @ 1: 2 }'],
-    ['( : X: 1 :)'],
-    ['(# x: AA = #)']
+    ['( : X: 1 :]'],
+    ['[# x: AA = #]']
   ])('rejects %s', (text) => {
     expect(() => ValueParser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
 
   test.each`
     text                        | message
-    ${'(: Abc :)'}              | ${'1:8: Unexpected token `:)`; expected `:`.'}
-    ${'(: Abc: :)'}             | ${'1:9: Unexpected token `:)`; expected a value.'}
+    ${'[: Abc :]'}              | ${'1:8: Unexpected token `:]`; expected `:`.'}
+    ${'[: Abc: :]'}             | ${'1:9: Unexpected token `:]`; expected a value.'}
     ${'[1,]'}                   | ${'1:4: Unexpected token `]`; expected a value.'}
     ${'[1 2]'}                  | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
     ${'{01: 1}'}                | ${'1:2: Invalid record key: `01`.'}
     ${'{a@1: 1}'}               | ${'1:2: Invalid record key: `a@1`.'}
-    ${'(: 1abc: 1 :)'}          | ${'1:4: Invalid tag: `1abc`.'}
-    ${'(# a@1: AA #)'}          | ${'1:4: Invalid tag: `a@1`.'}
+    ${'[: 1abc: 1 :]'}          | ${'1:4: Invalid tag: `1abc`.'}
+    ${'[# a@1: AA #]'}          | ${'1:4: Invalid tag: `a@1`.'}
     ${'[void * 02]'}            | ${'1:9: Invalid number: `02`.'}
-    ${'(#0x "x" #)'}            | ${'1:6: Unexpected token `"x"`; expected hex digits or `#)`.'}
-    ${'(# x: "AA" #)'}          | ${'1:7: Unexpected token `"AA"`; expected base64 digits or `#)`.'}
-    ${'(# 0102 #)'}             | ${'1:4: Unexpected token `0102`; expected a base marker (`0x` or `base64`) or a tag.'}
-    ${'(# #)'}                  | ${'1:4: Unexpected token `#)`; expected a base marker (`0x` or `base64`) or a tag.'}
-    ${'(# 0x 123 #)'}           | ${'1:7: Odd number of hex digits: `123`.'}
-    ${'(# 0x 1 23 #)'}          | ${'1:7: Odd number of hex digits: `123`.'}
-    ${'(# base64 AB #)'}        | ${'1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
-    ${'(# base64 A #)'}         | ${'1:11: Invalid base64 payload: Invalid base64url length.'}
-    ${'(# x: 0x #)'}            | ${'1:10: Hash payload must be non-empty.'}
-    ${'(# x: base64 #)'}        | ${'1:14: Hash payload must be non-empty.'}
-    ${'(: 0x 0102 :)'}          | ${'1:4: Invalid tag: `0x`.'}
-    ${'(#0x0102#)'}             | ${'1:5: Base marker `0x` must be followed by whitespace.'}
-    ${'(#base64AQID#)'}         | ${'1:13: Unexpected token `#)`; expected `:`.'}
-    ${'(#fid1:0x0102#)'}        | ${'1:10: Base marker `0x` must be followed by whitespace.'}
-    ${'(# x: _ #)'}             | ${'1:7: Invalid base64 payload: Invalid base64url length.'}
-    ${'(# x: AA= #)'}           | ${'1:7: Invalid base64 payload: Padding is not allowed.'}
-    ${'(# x: AA==+ #)'}          | ${'1:7: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.'}
-    ${'(# x: AA+/ #)'}           | ${'1:7: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.'}
-    ${'(# x: A/B= #)'}           | ${'1:7: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.'}
-    ${'(# x: AB #)'}             | ${'1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
+    ${'[#0x "x" #]'}            | ${'1:6: Unexpected token `"x"`; expected hex digits or `#]`.'}
+    ${'[# x: "AA" #]'}          | ${'1:7: Unexpected token `"AA"`; expected base64 digits or `#]`.'}
+    ${'[# 0102 #]'}             | ${'1:4: Unexpected token `0102`; expected a base marker (`0x` or `base64`) or a tag.'}
+    ${'[# #]'}                  | ${'1:4: Unexpected token `#]`; expected a base marker (`0x` or `base64`) or a tag.'}
+    ${'[# 0x 123 #]'}           | ${'1:7: Odd number of hex digits: `123`.'}
+    ${'[# 0x 1 23 #]'}          | ${'1:7: Odd number of hex digits: `123`.'}
+    ${'[# base64 AB #]'}        | ${'1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
+    ${'[# base64 A #]'}         | ${'1:11: Invalid base64 payload: Invalid base64url length.'}
+    ${'[# x: 0x #]'}            | ${'1:10: Hash payload must be non-empty.'}
+    ${'[# x: base64 #]'}        | ${'1:14: Hash payload must be non-empty.'}
+    ${'[: 0x 0102 :]'}          | ${'1:4: Invalid tag: `0x`.'}
+    ${'[#0x0102#]'}             | ${'1:5: Base marker `0x` must be followed by whitespace.'}
+    ${'[#base64AQID#]'}         | ${'1:13: Unexpected token `#]`; expected `:`.'}
+    ${'[#fid1:0x0102#]'}        | ${'1:10: Base marker `0x` must be followed by whitespace.'}
+    ${'[# x: _ #]'}             | ${'1:7: Invalid base64 payload: Invalid base64url length.'}
+    ${'[# x: AA= #]'}           | ${'1:7: Invalid base64 payload: Padding is not allowed.'}
+    ${'[# x: AA==+ #]'}          | ${'1:7: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.'}
+    ${'[# x: AA+/ #]'}           | ${'1:7: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.'}
+    ${'[# x: A/B= #]'}           | ${'1:7: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.'}
+    ${'[# x: AB #]'}             | ${'1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
     ${'= 1'}                     | ${'1:1: Unexpected character: `=`.'}
-    ${'=)'}                      | ${'1:1: Unexpected token `=)`; expected a value.'}
-    ${'(= epochNsec: 1.5 =)'}   | ${'1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.'}
-    ${'(= "integer": 1 =)'}     | ${'1:4: Unexpected token `"integer"`; expected a primitive type name.'}
+    ${'=]'}                      | ${'1:1: Unexpected token `=]`; expected a value.'}
+    ${'[= epochNsec: 1.5 =]'}   | ${'1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.'}
+    ${'[= "integer": 1 =]'}     | ${'1:4: Unexpected token `"integer"`; expected a primitive type name.'}
     ${'1 /'}                    | ${'1:3: Unexpected character: `/`.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => ValueParser.parseOne(text)).toThrow(message);
   });
 
   test('accepts the forms the tokenizer must keep whole', () => {
-    expect(compact('(: Abc@2: 1 :)')).toBe('(:Abc@2:1:)');
-    expect(compact('(#0x 0102#)')).toBe('(#0x 0102#)');
-    expect(compact('(# x: 0x 01  #)')).toBe('(#x:AQ#)');
-    expect(compact('(# x: -w #)')).toBe('(#x:-w#)');
-    expect(compact('(# x: _w #)')).toBe('(#x:_w#)');
+    expect(compact('[: Abc@2: 1 :]')).toBe('[:Abc@2:1:]');
+    expect(compact('[#0x 0102#]')).toBe('[#0x 0102#]');
+    expect(compact('[# x: 0x 01  #]')).toBe('[#x:AQ#]');
+    expect(compact('[# x: -w #]')).toBe('[#x:-w#]');
+    expect(compact('[# x: _w #]')).toBe('[#x:_w#]');
   });
 });
 

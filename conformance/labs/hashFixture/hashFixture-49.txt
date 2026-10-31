@@ -10,6 +10,6 @@ fvj1:{"/Symbol@1":"key"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-(#fid1:p8ialceD6iGIHMC3msOFsFswbF3QmD_VhQ5ndUmdG1Y#)
-(#fid1:p8ialceD6iGIHMC3msOFsFswbF3QmD_VhQ5ndUmdG1Y#)
+[#fid1:p8ialceD6iGIHMC3msOFsFswbF3QmD_VhQ5ndUmdG1Y#]
+[#fid1:p8ialceD6iGIHMC3msOFsFswbF3QmD_VhQ5ndUmdG1Y#]
 --

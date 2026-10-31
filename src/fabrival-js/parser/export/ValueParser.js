@@ -18,16 +18,16 @@ import { BaseParser } from '#x/BaseParser';
  * {@link #parseStream}; an instance is the state of one parse.
  *
  * Ordinary syntax comes from the base class's tokenizer. The digits of a
- * `(# #)` form have their own tokenizers on the same stream, one per base:
+ * `[# #]` form have their own tokenizers on the same stream, one per base:
  * {@link HexTokenizer} for hex and {@link Base64UrlTokenizer} for base64.
- * Just after `(#`, the parser looks at the stream itself to tell a base
+ * Just after `[#`, the parser looks at the stream itself to tell a base
  * marker (a `bytes` value) from a tag (a `hash` value).
  */
 export class ValueParser extends BaseParser {
-  /** @type {HexTokenizer} Tokenizer for hex digits in a `(# #)` form. */
+  /** @type {HexTokenizer} Tokenizer for hex digits in a `[# #]` form. */
   #hexTokenizer;
 
-  /** @type {Base64UrlTokenizer} Tokenizer for base64 digits in a `(# #)`. */
+  /** @type {Base64UrlTokenizer} Tokenizer for base64 digits in a `[# #]`. */
   #base64UrlTokenizer;
 
   /**
@@ -197,9 +197,9 @@ export class ValueParser extends BaseParser {
         switch (token.text) {
           case '[':  return this.#parseArrayRest();
           case '{':  return this.#parseRecordRest();
-          case '(:': return this.#parseInstanceRest();
-          case '(#': return this.#parseHashFormRest();
-          case '(=': return this.#parsePrimitiveFormRest();
+          case '[:': return this.#parseInstanceRest();
+          case '[#': return this.#parseHashFormRest();
+          case '[=': return this.#parsePrimitiveFormRest();
         }
         break;
       }
@@ -237,8 +237,8 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses the hex digits of a `(# #)` form, after the `0x` marker, through
-   * and including the closing `#)`: runs of digits with whitespace between,
+   * Parses the hex digits of a `[# #]` form, after the `0x` marker, through
+   * and including the closing `#]`: runs of digits with whitespace between,
    * taken together.
    *
    * @param {boolean} allowEmpty Whether no digits at all is acceptable.
@@ -251,13 +251,13 @@ export class ValueParser extends BaseParser {
     for (;;) {
       const token = this.#hexTokenizer.next();
 
-      if (token.isPunctuation('#)')) {
+      if (token.isPunctuation('#]')) {
         if (!allowEmpty && (run === '')) {
           throw FabrivalSyntaxError.emptyHashPayload(token.location);
         }
         break;
       } else if (token.kind !== 'hexRun') {
-        throw this._prot_mismatch(token, 'hex digits or `#)`');
+        throw this._prot_mismatch(token, 'hex digits or `#]`');
       } else if (!/^[0-9a-fA-F]*$/.test(token.value)) {
         throw FabrivalSyntaxError.invalidHexDigits(token.value, token.location);
       }
@@ -280,8 +280,8 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses the base64 digits of a `(# #)` form, after the marker (or where
-   * the default base applies), through and including the closing `#)`: runs
+   * Parses the base64 digits of a `[# #]` form, after the marker (or where
+   * the default base applies), through and including the closing `#]`: runs
    * of digits with whitespace between, taken together and validated as one
    * base64url text.
    *
@@ -295,13 +295,13 @@ export class ValueParser extends BaseParser {
     for (;;) {
       const token = this.#base64UrlTokenizer.next();
 
-      if (token.isPunctuation('#)')) {
+      if (token.isPunctuation('#]')) {
         if (!allowEmpty && (run === '')) {
           throw FabrivalSyntaxError.emptyHashPayload(token.location);
         }
         break;
       } else if (token.kind !== 'base64url') {
-        throw this._prot_mismatch(token, 'base64 digits or `#)`');
+        throw this._prot_mismatch(token, 'base64 digits or `#]`');
       }
 
       location ??= token.location;
@@ -348,7 +348,7 @@ export class ValueParser extends BaseParser {
    * Consumes a base marker if one comes next (after whitespace): `0x` in
    * either case, or the word `base64`. A marker is a token which must be
    * followed by whitespace before any digits; with no digits, the closing
-   * `#)` may follow it directly.
+   * `#]` may follow it directly.
    *
    * @returns {?string} `hex` or `base64`, or `null` if no marker was there.
    */
@@ -373,7 +373,7 @@ export class ValueParser extends BaseParser {
     stream.advance(marker.length);
 
     if (!ValueParser.#WHITESPACE_REGEX.test(stream.peek(0))
-        && !stream.startsWith('#)')) {
+        && !stream.startsWith('#]')) {
       throw FabrivalSyntaxError.baseMarkerNotSeparated(
         marker, this._prot_location());
     }
@@ -382,7 +382,7 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a `(# ... #)` form, after the `(#`: a bytes value if
+   * Parses the rest of a `[# ... #]` form, after the `[#`: a bytes value if
    * a base marker comes next, otherwise a hash. `base64` followed by a `:` is
    * a hash tag, not a marker.
    *
@@ -467,9 +467,9 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a hash, after the `(#`, when a tag is known to come
+   * Parses the rest of a hash, after the `[#`, when a tag is known to come
    * next: the tag, `:`, an optional base marker (base64 by default), and the
-   * digits through the closing `#)`.
+   * digits through the closing `#]`.
    *
    * @returns {FabricHash} The hash value.
    */
@@ -487,7 +487,7 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of an instance, after the `(:`.
+   * Parses the rest of an instance, after the `[:`.
    *
    * @returns {FabricInstance} The instance value.
    */
@@ -498,14 +498,14 @@ export class ValueParser extends BaseParser {
 
     const payload = this.parseValue();
 
-    this._prot_expectPunctuation(':)');
+    this._prot_expectPunctuation(':]');
 
     return new FabricInstance(tag, payload);
   }
 
   /**
-   * Parses the rest of the primitive form `(= <type>: <payload> =)`, after
-   * the `(=`. For a type with a direct syntax, the payload must be a value of
+   * Parses the rest of the primitive form `[= <type>: <payload> =]`, after
+   * the `[=`. For a type with a direct syntax, the payload must be a value of
    * that type and is the result; for the primitive-only types, the payload is
    * an integer or a record of the shape the manual gives for that type.
    *
@@ -538,7 +538,7 @@ export class ValueParser extends BaseParser {
     const payload  = this.parseValue();
     const result   = this.#primitiveFromPayload(typeName, payload, location);
 
-    this._prot_expectPunctuation('=)');
+    this._prot_expectPunctuation('=]');
 
     return result;
   }

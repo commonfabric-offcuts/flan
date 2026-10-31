@@ -33,7 +33,7 @@ $ fvi --write-format=compact '(value["a"]).length; ((value)["a"])[1]; (value["a"
 "record"
 --
 
-$ fvi --write-format=compact '([1, 2].length).type; ("x".displayWidth); ((: T@1: 2 :).payload).type' < record.fval
+$ fvi --write-format=compact '([1, 2].length).type; ("x".displayWidth); ([: T@1: 2 :].payload).type' < record.fval
 "integer"
 1
 "integer"

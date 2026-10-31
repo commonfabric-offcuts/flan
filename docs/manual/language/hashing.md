@@ -8,10 +8,10 @@ language defines one hash algorithm, `fid1`, and leaves room for others.
 
 ```
 $ fvi 'value.hashUsing("fid1")' <<<'{ a: 1, b: "two" }'
-(# fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho #)
+[# fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho #]
 
 $ fvi 'value.hash' <<<'{ a: 1, b: "two" }'
-(# fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho #)
+[# fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho #]
 ```
 
 ## Accessors
@@ -127,10 +127,10 @@ for `42.` is `23 40 45 00 00 00 00 00 00` (section 7.4), so:
 
 ```
 $ fvi 'value.hashUsing("fid1")' <<<'"hello"'
-(# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #)
+[# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #]
 
 $ fvi 'value.hashUsing("fid1")' <<<'42.'
-(# fid1: 3oNNy39dLGS2oBIidY0nagVH6ltJPTq82PUZlHDilws #)
+[# fid1: 3oNNy39dLGS2oBIidY0nagVH6ltJPTq82PUZlHDilws #]
 ```
 
 The stream for `{ a: 1., b: 2. }` (section 7.16) is the record tag, the key

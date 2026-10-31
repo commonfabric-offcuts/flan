@@ -41,8 +41,8 @@ Text is read as a sequence of **tokens**, and a syntax error is about a token
 ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `,`, `:`, `*`, and `.`, and the
-  two-character delimiters `(:`, `:)`, `(#`, `#)`, `(=`, and `=)`. A
-  two-character delimiter is one token: in `(: Abc :)`, the `:)` is a token,
+  two-character delimiters `[:`, `:]`, `[#`, `#]`, `[=`, and `=]`. A
+  two-character delimiter is one token: in `[: Abc :]`, the `:]` is a token,
   so the parser never sees a `:` there.
 * A number: the longest run of digits, letters, `_`, `.`, `+`, and `-`
   starting with a digit, a sign, or a `.` followed by a digit (plus a sign
@@ -56,7 +56,7 @@ ordinary syntax are:
   with a version is one word).
 * A symbol: `@` immediately followed by an identifier or by a string.
 
-Inside a `(# ... #)` form, after its base marker (or, for a hash, after the
+Inside a `[# ... #]` form, after its base marker (or, for a hash, after the
 tag's colon), the tokens are runs of digits and punctuation: for hex, runs of
 word characters (validated as hex digits, the runs taken together); for
 base64, runs of base64url characters, extended with `+`, `/`, and `=` so that
@@ -89,8 +89,8 @@ The location is a 1-based line and column within the text being parsed.
     after `@` in a symbol (located just past the `@`), or the `{` after `\u`
     in a string escape (located at the backslash).
 
-So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `(: Abc :)`
-fails at `1:8` (the start of the `:)` token), and `1.0_` fails at `1:1` (the
+So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `[: Abc :]`
+fails at `1:8` (the start of the `:]` token), and `1.0_` fails at `1:1` (the
 start of the bad number).
 
 ### `Expected` and `Unexpected token`
@@ -134,9 +134,9 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` `,` or `}` `` -- after a record property, when neither follows.
   * `` `:` `` -- after a record key, an instance tag, a hash tag, or a
     primitive type name.
-  * `` `:)` `` -- after an instance payload.
-  * `` `#)` `` -- after a hash payload.
-  * `` `=)` `` -- after a primitive form payload.
+  * `` `:]` `` -- after an instance payload.
+  * `` `#]` `` -- after a hash payload.
+  * `` `=]` `` -- after a primitive form payload.
   * `` `]` `` -- after a bracket-form key in an expression.
   * `` `,` or `)` `` -- after a method argument in an expression, when
     neither follows.
@@ -156,11 +156,11 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `a number` -- where a number is required (the count in `void * <N>`).
   * `a record key` -- where a record key is required.
   * `a tag` -- where an instance or hash tag is required.
-  * `` a base marker (`0x` or `base64`) or a tag `` -- after `(#`, when
+  * `` a base marker (`0x` or `base64`) or a tag `` -- after `[#`, when
     what follows is neither.
-  * `` hex digits or `#)` `` -- among the hex digits of a `(# #)` form.
-  * `` base64 digits or `#)` `` -- among the base64 digits of a `(# #)` form.
-  * `a primitive type name` -- after `(=`.
+  * `` hex digits or `#]` `` -- among the hex digits of a `[# #]` form.
+  * `` base64 digits or `#]` `` -- among the base64 digits of a `[# #]` form.
+  * `a primitive type name` -- after `[=`.
   * `a string or integer key` -- inside the brackets of an expression step.
   * `a string key` -- in FVJ1, where a JSON object member must begin.
   * `` `{` after `\u` `` -- in a string, when `\u` is not followed by `{`.
@@ -183,7 +183,7 @@ Each of these is located at the start of the offending token.
   of the sequence's first byte, in plain decimal; the location is where that
   sequence begins in the text decoded up to it.
 * `Unexpected character: `<char>`.` -- A character which begins no token at
-  all, such as `'`, `~`, or a `=` not followed by `)`. (A `]` or a `:)` where a value is required is a token, and
+  all, such as `'`, `~`, or a `=` not followed by `]`. (A `]` or a `:]` where a value is required is a token, and
   so an `Unexpected token`.) A character that is not graphic (a control,
   format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
   escape.
@@ -224,17 +224,17 @@ Each of these is located at the start of the offending token.
 * `Code point out of range: `\u{<hex>}`.` -- A `\u{...}` escape beyond
   `10ffff`, with the digits as written.
 * `Base marker `<marker>` must be followed by whitespace.` -- A `0x` or
-  `base64` in a `(# #)` form with digits right after it and no whitespace
-  between, such as `(#0x0102#)` or `(#base64AQID#)`. (With no digits at all,
-  `(#0x#)` is fine.) Located at the character after the marker.
+  `base64` in a `[# #]` form with digits right after it and no whitespace
+  between, such as `[#0x0102#]` or `[#base64AQID#]`. (With no digits at all,
+  `[#0x#]` is fine.) Located at the character after the marker.
 * `Invalid hex digits: `<run>`.` -- A run of word characters among the hex
-  digits of a `(# #)` form which are not all hex digits.
-* `Odd number of hex digits: `<run>`.` -- The hex digits of a `(# #)` form,
+  digits of a `[# #]` form which are not all hex digits.
+* `Odd number of hex digits: `<run>`.` -- The hex digits of a `[# #]` form,
   taken together across whitespace, with an odd count; `<run>` is all of them.
   Located at the first digit.
 * `Hole count must be a positive integer.` -- The `<N>` of `void * <N>` is not
   an integer, or is zero or negative. Located at the start of `<N>`.
-* `Invalid base64 payload: <reason>` -- The base64 digits of a `(# #)` form
+* `Invalid base64 payload: <reason>` -- The base64 digits of a `[# #]` form
   (a bytes or hash value), taken together across whitespace, which are not
   valid unpadded, canonical base64url. Located at the first digit. The checks
   run in this order, and the first that fails is the reason reported:
@@ -244,8 +244,8 @@ Each of these is located at the start of the offending token.
   * `Invalid base64url length.` -- the length is 1 more than a multiple of 4.
   * `Non-canonical base64url: leftover bits are not zero.`
 * `Hash payload must be non-empty.` -- A hash with no digits after its colon
-  (and base marker, if any). Located at the closing `#)`.
-* `Not a primitive type name: `<name>`.` -- The name after `(=` is not one of
+  (and base marker, if any). Located at the closing `#]`.
+* `Not a primitive type name: `<name>`.` -- The name after `[=` is not one of
   the sixteen primitive type names (case matters).
 
 #### Primitive form payloads

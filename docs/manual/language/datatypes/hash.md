@@ -13,7 +13,7 @@ denotes.
 ## Syntax
 
 ```
-hash    ::= "(#" tag ":" payload "#)"
+hash    ::= "[#" tag ":" payload "#]"
 tag     ::= identifier | string
 payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
 ```
@@ -25,8 +25,8 @@ payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
 * The payload is the hash's bytes as digits in a base, optionally introduced
   by a **base marker**, `0x` for hex or `base64` for URL-safe base64, exactly
   as in a [`bytes`](bytes.md) value; with no marker, the digits are base64.
-  A marker is a token which must be followed by whitespace (`(#fid1:0x
-  0102#)`, never `(#fid1:0x0102#)`); whitespace is otherwise allowed anywhere
+  A marker is a token which must be followed by whitespace (`[#fid1:0x
+  0102#]`, never `[#fid1:0x0102#]`); whitespace is otherwise allowed anywhere
   between digits.
 * Base64 digits use the alphabet `A`-`Z`, `a`-`z`, `0`-`9`, `-`, and `_`. The
   standard base64 characters `+` and `/` are syntax errors, as is `=`
@@ -39,19 +39,19 @@ payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
 Examples:
 
 ```
-(# sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg #)
-(# md5: CY9rzUYh03PK3k6DJie09g #)
-(# goodHash7: AAECAwQFBgcI #)
-(# goodHash7: base64 AAEC AwQF BgcI #)
-(# goodHash7: 0x 00010203 04050607 08 #)
-(# "sha-512/256": AA #)
-(#x:AA#)
+[# sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg #]
+[# md5: CY9rzUYh03PK3k6DJie09g #]
+[# goodHash7: AAECAwQFBgcI #]
+[# goodHash7: base64 AAEC AwQF BgcI #]
+[# goodHash7: 0x 00010203 04050607 08 #]
+[# "sha-512/256": AA #]
+[#x:AA#]
 ```
 
 Like every primitive, a `hash` can also be written in the long-hand
 [primitive form](README.md#primitives-and-the-primitive-form), which names the
 type and then gives the value as its payload:
-`(= hash: (# md5: CY9rzUYh03PK3k6DJie09g #) =)`. This spelling is never used on
+`[= hash: [# md5: CY9rzUYh03PK3k6DJie09g #] =]`. This spelling is never used on
 output.
 
 ### Output forms
@@ -60,24 +60,24 @@ output.
   identifier).
 * The payload is always base64 with no marker, whichever base it was written
   in.
-* In compact form there are no spaces: `(#tag:payload#)`.
+* In compact form there are no spaces: `[#tag:payload#]`.
 * In simple indented form, with a payload of 48 characters or fewer: on a
-  single line, a single space separating the parts, as in `(# tag: payload #)`.
+  single line, a single space separating the parts, as in `[# tag: payload #]`.
 * In simple indented form, with a payload of more than 48 characters:
-  * `(# tag:` on its own line.
+  * `[# tag:` on its own line.
   * Payload lines at one deeper indentation level, with up to 48 characters
     per line.
-  * `#)` on its own line.
+  * `#]` on its own line.
 
 ```
 $ fvi <<<$'
-  (# goodHash7: AAECAwQFBgcI #)
-  (# "abc def": 0x 000102030405060708  #)'
-(# goodHash7: AAECAwQFBgcI #)
-(# "abc def": AAECAwQFBgcI #)
+  [# goodHash7: AAECAwQFBgcI #]
+  [# "abc def": 0x 000102030405060708  #]'
+[# goodHash7: AAECAwQFBgcI #]
+[# "abc def": AAECAwQFBgcI #]
 
-$ fvi --write-format=compact <<<'(# "goodHash7": AAECAwQFBgcI #)'
-(#goodHash7:AAECAwQFBgcI#)
+$ fvi --write-format=compact <<<'[# "goodHash7": AAECAwQFBgcI #]'
+[#goodHash7:AAECAwQFBgcI#]
 ```
 
 ## Accessors
@@ -89,15 +89,15 @@ $ fvi --write-format=compact <<<'(# "goodHash7": AAECAwQFBgcI #)'
 * `.bytes` -- Gets the payload, as a byte array.
 
 ```
-$ fvi 'value.tag' <<<'(# goodHash7: AAECAwQFBgcI #)'
+$ fvi 'value.tag' <<<'[# goodHash7: AAECAwQFBgcI #]'
 "goodHash7"
 
-$ fvi 'value.bytes' <<<'(# goodHash7: AAECAwQFBgcI #)'
-(# 0x
+$ fvi 'value.bytes' <<<'[# goodHash7: AAECAwQFBgcI #]'
+[# 0x
   00010203 04050607 08
-#)
+#]
 
-$ fvi 'value.bytes.length' <<<'(# goodHash7: AAECAwQFBgcI #)'
+$ fvi 'value.bytes.length' <<<'[# goodHash7: AAECAwQFBgcI #]'
 9
 ```
 

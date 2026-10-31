@@ -3,40 +3,40 @@
 #
 
 reject-1.fval:
-(: :)
+[: :]
 -- no-newline
 
 $ fvi --read=one-value < reject-1.fval
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `:)`; expected a tag.
+fvi: stdin:1:4: Unexpected token `:]`; expected a tag.
 --
 exit 1
 
 reject-2.fval:
-(: Abc :)
+[: Abc :]
 -- no-newline
 
 $ fvi --read=one-value < reject-2.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `:)`; expected `:`.
+fvi: stdin:1:8: Unexpected token `:]`; expected `:`.
 --
 exit 1
 
 reject-3.fval:
-(: Abc: :)
+[: Abc: :]
 -- no-newline
 
 $ fvi --read=one-value < reject-3.fval
 --
 stderr:
-fvi: stdin:1:9: Unexpected token `:)`; expected a value.
+fvi: stdin:1:9: Unexpected token `:]`; expected a value.
 --
 exit 1
 
 reject-4.fval:
-(: 1abc: 1 :)
+[: 1abc: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-4.fval
@@ -47,7 +47,7 @@ fvi: stdin:1:4: Invalid tag: `1abc`.
 exit 1
 
 reject-5.fval:
-(: Abc@01: 1 :)
+[: Abc@01: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-5.fval
@@ -58,7 +58,7 @@ fvi: stdin:1:4: Invalid tag version: `Abc@01`.
 exit 1
 
 reject-6.fval:
-(: Abc@: 1 :)
+[: Abc@: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-6.fval
@@ -69,13 +69,13 @@ fvi: stdin:1:4: Invalid tag version: `Abc@`.
 exit 1
 
 reject-7.fval:
-(: Abc: 1
+[: Abc: 1
 -- no-newline
 
 $ fvi --read=one-value < reject-7.fval
 --
 stderr:
-fvi: stdin:1:10: Expected `:)`.
+fvi: stdin:1:10: Expected `:]`.
 --
 exit 1
 
@@ -91,12 +91,12 @@ fvi: stdin:1:2: Unexpected token `:`; expected a record key.
 exit 1
 
 reject-9.fval:
-(: Abc: 1, :)
+[: Abc: 1, :]
 -- no-newline
 
 $ fvi --read=one-value < reject-9.fval
 --
 stderr:
-fvi: stdin:1:10: Unexpected token `,`; expected `:)`.
+fvi: stdin:1:10: Unexpected token `,`; expected `:]`.
 --
 exit 1

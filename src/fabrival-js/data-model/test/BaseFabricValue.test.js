@@ -11,7 +11,7 @@ import { ValueParser } from '@this/parser';
 const int    = (n) => new FabricInteger(BigInt(n));
 const str    = (s) => new FabricString(s);
 const parse  = (text) => ValueParser.parseOne(text);
-const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, (#0x 01#), @sym, (: T: 1 :), (# h: AA #)]');
+const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, [#0x 01#], @sym, [: T: 1 :], [# h: AA #]]');
 
 beforeAll(() => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -69,8 +69,8 @@ describe('BaseFabricValue', () => {
       [str('x'), ['bytes', 'payload', 'string', 'tag', 'value']],
       [parse('{}'),             ['bytes', 'displayWidth', 'length', 'payload', 'string', 'tag']],
       [parse('[]'),             ['bytes', 'displayWidth', 'payload', 'string', 'tag']],
-      [parse('(: T: 1 :)'),     ['bytes', 'displayWidth', 'length', 'size', 'string']],
-      [parse('(# h: AA #)'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
+      [parse('[: T: 1 :]'),     ['bytes', 'displayWidth', 'length', 'size', 'string']],
+      [parse('[# h: AA #]'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
       [parse('@s'),             ['bytes', 'displayWidth', 'length', 'payload', 'size', 'tag']],
       [FabricNull.INSTANCE,     ['bytes', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']]
     ];
@@ -96,7 +96,7 @@ describe('BaseFabricValue', () => {
     expect(() => parse('{ 1: "x" }')._model_get(int(1))).toThrow(FabrivalRuntimeError);
     expect(() => parse('[1]')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('"ab"')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('(#0x 00#)')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[#0x 00#]')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('[1]')._model_get(0n)).toThrow(FabrivalArgumentError);
   });
 
@@ -106,7 +106,7 @@ describe('BaseFabricValue', () => {
     expect(() => parse('[void]')._model_get(int(0))).toThrow(FabrivalRuntimeError);
     expect(() => parse('{ a: 1 }')._model_get(str('b'))).toThrow(FabrivalRuntimeError);
     expect(parse('{ a: 1 }')._model_get(str('a')).value).toBe(1n);
-    expect(parse('(#0x 00ff#)')._model_get(int(1)).value).toBe(255n);
+    expect(parse('[#0x 00ff#]')._model_get(int(1)).value).toBe(255n);
   });
 
   test('equality is structural and type-strict', () => {
@@ -176,14 +176,14 @@ describe('singletons and constructors', () => {
   });
 
   test('model accessors yield values; implementation getters yield JS', () => {
-    const instance = parse('(: Donut@2: { filled: false } :)');
+    const instance = parse('[: Donut@2: { filled: false } :]');
     expect(instance._model_tag).toBeInstanceOf(FabricString);
     expect(instance._model_tag.value).toBe('Donut@2');
     expect(instance.tag).toBe('Donut@2');
     expect(instance._model_payload).toBeInstanceOf(FabricRecord);
     expect(instance.payload).toBe(instance._model_payload);
 
-    const hash = parse('(# h: AAEC #)');
+    const hash = parse('[# h: AAEC #]');
     expect(hash._model_tag.value).toBe('h');
     expect(hash.tag).toBe('h');
     expect(hash._model_bytes).toBeInstanceOf(FabricBytes);

@@ -3,45 +3,45 @@
 #
 
 source-1.fval:
-(# "sha256": 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855  #)
+[# "sha256": 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855  #]
 --
 
 $ fvi --write-format=compact < source-1.fval
-(#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#)
+[#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#]
 --
 
 source-2.fval:
-(#x:AA#)
+[#x:AA#]
 --
 
 $ fvi --write-format=simple-indented < source-2.fval
-(# x: AA #)
+[# x: AA #]
 --
 
 source-3.fval:
-(# "x": 0x FF  #)
+[# "x": 0x FF  #]
 --
 
 $ fvi --write-format=simple-indented < source-3.fval
-(# x: _w #)
+[# x: _w #]
 --
 
 source-4.fval:
-[(# x: AA #)]
+[[# x: AA #]]
 --
 
 $ fvi --write-format=simple-indented < source-4.fval
 [
-  (# x: AA #)
+  [# x: AA #]
 ]
 --
 
 source-5.fval:
-(# x: 0x 00 #) // A base marker: the one byte `0x00`.
+[# x: 0x 00 #] // A base marker: the one byte `0x00`.
 --
 
 $ fvi --write-format=compact < source-5.fval
-(#x:AA#)
+[#x:AA#]
 --
 
 #
@@ -49,25 +49,25 @@ $ fvi --write-format=compact < source-5.fval
 #
 
 source-6.fval:
-(# fid1: 0x 01 02 03 #)
+[# fid1: 0x 01 02 03 #]
 --
 
 $ fvi --write-format=compact < source-6.fval
-(#fid1:AQID#)
+[#fid1:AQID#]
 --
 
 source-7.fval:
-(# fid1: base64 AQ ID #)
+[# fid1: base64 AQ ID #]
 --
 
 $ fvi --write-format=compact < source-7.fval
-(#fid1:AQID#)
+[#fid1:AQID#]
 --
 
 source-8.fval:
-(# fid1: base64 AQID #)
+[# fid1: base64 AQID #]
 --
 
 $ fvi --write-format=compact < source-8.fval
-(#fid1:AQID#)
+[#fid1:AQID#]
 --

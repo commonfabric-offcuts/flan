@@ -223,7 +223,7 @@ fvi: stdin:1:6: Unexpected word: `void`.
 exit 1
 
 reject-21.fval:
-(: X: void :)
+[: X: void :]
 -- no-newline
 
 $ fvi --read=one-value < reject-21.fval

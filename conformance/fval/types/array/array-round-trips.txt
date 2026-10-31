@@ -115,14 +115,14 @@ indented-5.fval:
   undefined,
   true,
   false,
-  (#0x#),
+  [#0x#],
   [],
   {}
 ]
 --
 
 compact-5.fval:
-[1,2.5,"s",@sym,null,undefined,true,false,(#0x#),[],{}]
+[1,2.5,"s",@sym,null,undefined,true,false,[#0x#],[],{}]
 --
 
 $ fvi --write-format=compact < indented-5.fval

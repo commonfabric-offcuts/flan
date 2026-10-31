@@ -15,7 +15,7 @@ A `durationDay` has no direct syntax of its own. It is written in the
 payload:
 
 ```
-durationDay ::= "(=" "durationDay" ":" integer "=)"
+durationDay ::= "[=" "durationDay" ":" integer "=]"
 ```
 
 * The payload may use any of the accepted integer syntaxes, including `_`
@@ -26,23 +26,23 @@ durationDay ::= "(=" "durationDay" ":" integer "=)"
 Examples:
 
 ```
-(= durationDay: 90 =)
-(= durationDay: -1 =)
-(= durationDay: 0 =)
+[= durationDay: 90 =]
+[= durationDay: -1 =]
+[= durationDay: 0 =]
 ```
 
 ### Output forms
 
 Always the primitive form with the payload in plain decimal. In compact form
-there are no spaces: `(=durationDay:90=)`. In simple indented form the
+there are no spaces: `[=durationDay:90=]`. In simple indented form the
 value is written on one line, since the payload is unstructured:
 
 ```
-$ fvi <<<'(= durationDay: 90 =)'
-(= durationDay: 90 =)
+$ fvi <<<'[= durationDay: 90 =]'
+[= durationDay: 90 =]
 
-$ fvi --write-format=compact <<<'(= durationDay: 90 =)'
-(=durationDay:90=)
+$ fvi --write-format=compact <<<'[= durationDay: 90 =]'
+[=durationDay:90=]
 ```
 
 ## Accessors
@@ -53,7 +53,7 @@ $ fvi --write-format=compact <<<'(= durationDay: 90 =)'
 * `.value` -- Gets the day count, as an integer.
 
 ```
-$ fvi 'value.value' <<<'(= durationDay: 90 =)'
+$ fvi 'value.value' <<<'[= durationDay: 90 =]'
 90
 ```
 

@@ -83,8 +83,8 @@ FVJ1 encoding's JSON reader) sets the pattern:
   recognize to the ordinary one, so that errors name a wrong token rather than
   a wrong character. Each token carries its source text and location.
 * Two places choose a tokenizer by looking ahead, and each needs two
-  characters: after `(:`, a `0x` (or `0X`) means a bytes literal and anything
-  else an instance; after a hash tag's `:`, a `(:` means a bytes-literal
+  characters: after `[:`, a `0x` (or `0X`) means a bytes literal and anything
+  else an instance; after a hash tag's `:`, a `[:` means a bytes-literal
   payload and anything else a base64url one. Beyond that, the parser reads
   tokens in order, with one-token lookahead (scan and rewind) in a few places.
 * The grammar for values (`ValueParser`) and for accessor expressions (the
@@ -108,7 +108,7 @@ Lexical points worth knowing when writing another implementation:
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is
   an error at the character after the `@`.
-* Inside `(: ... :)`, `0x` immediately after the opening delimiter and any
+* Inside `[: ... :]`, `0x` immediately after the opening delimiter and any
   whitespace selects the bytes form; anything else is an instance tag.
 
 ## Placeholder

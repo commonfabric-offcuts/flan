@@ -39,9 +39,10 @@ arguments      ::= value ("," value)*
   parentheses is a syntax error, as is an empty `()`) then `)`. It evaluates
   to that expression's result, and the steps after the `)` apply to that:
   `(value["a"]).length`, `((1)).type`. Inside the parentheses, `value` is the
-  reference it is anywhere else. A bare `(` always opens a parenthesized
-  expression; the literal forms `(: :)`, `(# #)`, and `(= =)` are
-  distinguished by their second character.
+  reference it is anywhere else. A `(` always opens a parenthesized
+  expression; the bracketed literal forms `[: :]`, `[# #]`, and `[= =]`
+  begin with two-character tokens of their own, so a lone `[` always begins
+  an array.
 * Whitespace is allowed between any two tokens of an expression, so `value [1]`
   and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
   or a number is a single token and cannot contain whitespace. One consequence
@@ -88,7 +89,7 @@ $ fvi 'value["x"]' <<<'{ x: 10.2, y: 56.7 }'
 $ fvi 'value[1]["x"][2]' <<<'[null, { x: [0, 10, 20] }]'
 20
 
-$ fvi 'value.payload["filled"]' <<<'(: Donut@2: { filled: false, coated: true } :)'
+$ fvi 'value.payload["filled"]' <<<'[: Donut@2: { filled: false, coated: true } :]'
 false
 
 $ fvi 'value.type; value.length' <<<'["a", "b"]'
@@ -108,8 +109,8 @@ $ fvi '{ a: 1 }["a"]; "漢字".displayWidth; value' <<<'"x"'
 4
 "x"
 
-$ fvi '(# 0x 0102 #).hash' <<<'null'
-(# fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig #)
+$ fvi '[# 0x 0102 #].hash' <<<'null'
+[# fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig #]
 ```
 
 Parentheses make any expression a base:
