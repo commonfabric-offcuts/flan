@@ -12,6 +12,9 @@
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
+# A failing `fvi` must fail the pipeline, not render its partial output.
+set -o pipefail
+
 
 #
 # Argument parsing

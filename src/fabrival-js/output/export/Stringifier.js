@@ -46,6 +46,13 @@ export class Stringifier {
    */
   static #BYTES_PER_LINE = 16;
 
+  /**
+   * @type {number} How many base64 characters of a hash payload go on one
+   * line in simple indented form, and the most a payload may have while
+   * staying on the form's single line.
+   */
+  static #HASH_CHARS_PER_LINE = 48;
+
   /** @type {Span} A newline, which is always a span of its own. */
   static #NEWLINE = new Span(SpanKind.WHITESPACE, '\n');
 
@@ -216,12 +223,23 @@ export class Stringifier {
       }
 
       case 'hash': {
-        return [
+        const payload = Base64Url.encode(value.bytes.value);
+        const perLine = Stringifier.#HASH_CHARS_PER_LINE;
+        const result  = [
           d('(#'), Stringifier.#SPACE, Stringifier.#tagSpan(value.tag, false),
-          Stringifier.#COLON, Stringifier.#SPACE,
-          new Span(SpanKind.BYTES, Base64Url.encode(value.bytes.value)),
-          Stringifier.#SPACE, d('#)')
+          Stringifier.#COLON
         ];
+        if (payload.length <= perLine) {
+          result.push(Stringifier.#SPACE, new Span(SpanKind.BYTES, payload));
+          result.push(Stringifier.#SPACE, d('#)'));
+          return result;
+        }
+        for (let i = 0; i < payload.length; i += perLine) {
+          result.push(...nl(indentIn));
+          result.push(new Span(SpanKind.BYTES, payload.slice(i, i + perLine)));
+        }
+        result.push(...nl(indent), d('#)'));
+        return result;
       }
 
       case 'instance': {

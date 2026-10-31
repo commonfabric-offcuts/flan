@@ -229,3 +229,54 @@ $ fvi < indented-11.txt
 
 $ fvi --write-format=compact < compact-11.txt
 -- < compact-11.txt
+
+#
+# A payload of exactly 48 characters stays on one line.
+#
+
+indented-12.txt:
+(# x: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv #)
+--
+
+compact-12.txt:
+(#x:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv#)
+--
+
+$ fvi --write-format=compact < indented-12.txt
+-- < compact-12.txt
+
+$ fvi < compact-12.txt
+-- < indented-12.txt
+
+$ fvi < indented-12.txt
+-- < indented-12.txt
+
+$ fvi --write-format=compact < compact-12.txt
+-- < compact-12.txt
+
+#
+# A payload past 48 characters: the tag on its own line, then 48 per line.
+#
+
+indented-13.txt:
+(# x:
+  ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
+  wxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef
+#)
+--
+
+compact-13.txt:
+(#x:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef#)
+--
+
+$ fvi --write-format=compact < indented-13.txt
+-- < compact-13.txt
+
+$ fvi < compact-13.txt
+-- < indented-13.txt
+
+$ fvi < indented-13.txt
+-- < indented-13.txt
+
+$ fvi --write-format=compact < compact-13.txt
+-- < compact-13.txt

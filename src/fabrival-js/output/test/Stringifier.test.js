@@ -59,6 +59,19 @@ describe('stringify()', () => {
     expect(Stringifier.stringify(bytes)).toBe('(# 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10111213\n#)');
   });
 
+  test('lays out a hash payload of 48 characters or fewer on one line', () => {
+    const indented = (text) =>
+      Stringifier.stringify(ValueParser.parseOne(text));
+    const p48 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv';
+    const p50 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA';
+
+    expect(indented(`(# x: ${p48} #)`)).toBe(`(# x: ${p48} #)`);
+    expect(indented(`(# x: ${p50} #)`))
+      .toBe(`(# x:\n  ${p50.slice(0, 48)}\n  ${p50.slice(48)}\n#)`);
+    expect(indented(`[(# x: ${p50} #)]`))
+      .toBe(`[\n  (# x:\n    ${p50.slice(0, 48)}\n    ${p50.slice(48)}\n  #)\n]`);
+  });
+
   test('lays out 16 bytes or fewer on one line, spaced every 4', () => {
     const of = (n) =>
       new FabricBytes(new Uint8Array(n).map((b_unused, i) => i));

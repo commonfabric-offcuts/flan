@@ -7,7 +7,7 @@
   symbols: [@sym, @"two words"],
   primitives: [(= epochDay: 7 =), (= durationNsec: 1500 =)],
   instances: [(: Tag@1: { x: 1 } :), (: "Odd Tag": [1, 2] :)],
-  hashes: [(# fid1: AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA #), (# "x-y": AQID #)],
+  hashes: [(# fid1: AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA #), (# "x-y": AQID #), (# sha512: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUQ #)],
   bytes: [(#0x#), (#0x 01020304 05#), (# base64 AQID #), (#0x 00112233 44556677 8899aabb ccddeeff 00#)],
   holes: [void, 1, void * 3, 2],
   nested: { "deeper still": { deepest: [[[]], {}] } }

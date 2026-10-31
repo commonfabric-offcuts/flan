@@ -56,14 +56,18 @@ output.
 
 ### Output forms
 
-* Always a single line, no matter the output form. This is the one type with
-  internal structure that is never spread across lines in simple indented form.
 * The algorithm tag is only quoted if necessary (that is, if it is not an
   identifier).
 * The payload is always base64 with no marker, whichever base it was written
   in.
-* In simple indented form, a single space separates the parts, as in
-  `(# tag: payload #)`. In compact form there are no spaces: `(#tag:payload#)`.
+* In compact form there are no spaces: `(#tag:payload#)`.
+* In simple indented form, with a payload of 48 characters or fewer: on a
+  single line, a single space separating the parts, as in `(# tag: payload #)`.
+* In simple indented form, with a payload of more than 48 characters:
+  * `(# tag:` on its own line.
+  * Payload lines at one deeper indentation level, with up to 48 characters
+    per line.
+  * `#)` on its own line.
 
 ```
 $ fvi <<<$'
