@@ -6,14 +6,14 @@ simple indented output form, either as plain text or as a sequence of `Span`s
 (each a `SpanKind` plus text), which is what a renderer styles by.
 `AnsiRenderer` renders spans with ANSI SGR color at a depth of `ansi16`,
 `xterm256`, or `rgb`, through a `Palette` of `Style`s (bold, dim, a `Color`,
-and a background `Color`), as the manual's `fvi.md` specifies. There is no
+and a background `Color`), as the manual's `fvi-tty.md` specifies. There is no
 built-in palette here: `fvi` supplies its defaults (`@this/fvi`'s
 `DefaultPalette`) and any override.
 
 ## References
 
-* The manual's `docs/manual/fvi.md`, Color section: the span kinds, the SGR byte
-  rules, the palette record form, and the layout rules this package implements.
+* The manual's `docs/manual/fvi-tty.md`: the span kinds, the SGR byte rules,
+  the palette record form, and the layout rules this package implements.
 * ECMA-48 (ISO/IEC 6429): the SGR control sequences, including the sixteen basic
   color codes.
 * ISO/IEC 8613-6 (ITU-T T.416): the `38;2` and `48;2` direct-color and the

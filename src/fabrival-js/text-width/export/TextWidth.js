@@ -18,7 +18,7 @@ import { TextCell } from '#x/TextCell';
  * and spaces, and control characters, tabs and newlines included), and `1`
  * otherwise, East Asian ambiguous characters counting as narrow. What a
  * particular terminal draws can still differ; this is the implementation's
- * expectation, which the manual's `fvi.md` states.
+ * expectation, which the manual's `fvi-tty.md` states.
  */
 export class TextWidth {
   //

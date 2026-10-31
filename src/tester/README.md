@@ -69,7 +69,7 @@ there, and `scripts/dev-test` drives it.
   over this tooling and the lint configuration. `scripts/dev-lint` runs it.
 * `lint/check-docs.js`: checks that the manual restates code exactly where
   it quotes it: the two default palette texts in `DefaultPalette.js` must
-  appear verbatim in `docs/manual/fvi.md`. `scripts/dev-lint` runs it.
+  appear verbatim in `docs/manual/fvi-tty.md`. `scripts/dev-lint` runs it.
 * `typecheck/filter-diagnostics.js`: filters the TypeScript compiler's output
   for `scripts/dev-typecheck`, suppressing (and ratcheting the count of) the
   diagnostic categories whose only fix would be an inline annotation; its

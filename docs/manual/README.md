@@ -10,3 +10,5 @@ Contents:
   the library and the CLI tool.
 * [`fabrival` library](./fabrival.md)
 * [`fvi` CLI tool](./fvi.md)
+* [`fvi` terminal output](./fvi-tty.md): color, palettes, width, and wrapping
+  when `fvi` writes to a terminal.

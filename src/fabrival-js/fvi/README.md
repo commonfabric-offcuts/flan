@@ -16,8 +16,8 @@ span kind the stringifiers emit, for seeing a palette in situ:
 
 ## References
 
-* The manual's `docs/manual/fvi.md`: the CLI's specification, including its
-  Color section.
+* The manual's `docs/manual/fvi.md` and `fvi-tty.md`: the CLI's specification,
+  and its terminal output.
 * [no-color.org](https://no-color.org/): the `NO_COLOR` convention `auto`
   honors.
 * xterm's `ctlseqs` document: OSC 11, the background-color query that color mode

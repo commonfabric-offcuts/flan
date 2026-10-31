@@ -9,7 +9,7 @@ import { Style } from '#x/Style';
 
 /**
  * Renderer of spans to text with ANSI SGR styling, at one of three color
- * depths, by the rules the manual's `fvi.md` states: a styled span begins
+ * depths, by the rules the manual's `fvi-tty.md` states: a styled span begins
  * with one SGR sequence (attributes, then foreground, then background) and
  * ends with the reset sequence; an unstyled span is its text alone; a span
  * which is a newline is always its text alone; spans are never merged. When

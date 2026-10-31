@@ -1,0 +1,314 @@
+Manual: `fvi` terminal output
+=============================
+
+When `fvi` writes to a terminal, its output may be colored with ANSI escape
+sequences, laid out to the terminal's width, and wrapped by `fvi` itself.
+This page specifies all of that. The options about the terminal as a device
+share the prefix `--tty-`: `--tty-color`, `--tty-color-mode`,
+`--tty-color-palette`, and `--tty-width`; the [`fvi` manual](./fvi.md) covers
+everything else about the tool. Output to stdout may be colored in any write
+format; diagnostics on stderr never are.
+
+## Color and depth
+
+`--tty-color=<mode>` says when to color, and at what depth:
+
+| `<mode>`         | Meaning                                                   |
+|------------------|-----------------------------------------------------------|
+| `off`            | Never.                                                    |
+| `on`             | Always, even when stdout is not a terminal.               |
+| `auto`           | When stdout is a terminal, `TERM` is not `dumb`, and      |
+|                  | `NO_COLOR` is unset or empty. The default.                |
+| `on:<depth>`     | As `on`, at the given depth.                              |
+| `auto:<depth>`   | As `auto`, at the given depth.                            |
+
+A depth is `ansi16` (the sixteen standard colors), `xterm256` (the 256-color
+palette xterm defined), or `rgb` (24-bit color). When the mode gives none, the
+depth is detected: `rgb` when `COLORTERM` is `truecolor` or `24bit`, `xterm256`
+when `TERM` contains `256color`, and `ansi16` otherwise. No other environment
+variable is consulted, and nothing in the environment defines the colors
+themselves. Diagnostics on stderr are never colored. A malformed `<mode>` is a
+usage error.
+
+```
+$ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
+{^[[1;34ma^[[0m:[^[[31m1^[[0m,^[[32m"x"^[[0m,^[[31mtrue^[[0m]}
+```
+
+## What is colored
+
+The output is a sequence of spans, each of one kind:
+
+| Kind          | Text                                                         |
+|---------------|--------------------------------------------------------------|
+| `punctuation` | A separator: a comma, a colon, or the `*` of a `void * <N>`  |
+|               | hole run; in FVJ1, a comma or a colon.                       |
+| `delimiter`   | A bracket or brace, or a delimiter of the primitive,         |
+|               | instance, or hash forms (`(=`, `=)`, `(:`, `:)`, `(#`, `#)`);|
+|               | in FVJ1, a bracket or brace.                                 |
+| `key`         | A record key, quoted or not; in FVJ1, an object key.         |
+| `string`      | A string, quotes included.                                   |
+| `integer`     | An integer, including the count of a `void * <N>` hole run.  |
+| `float`       | A float; in FVJ1, a JSON number or a special-number state.   |
+| `boolean`     | `true` and `false`; in FVJ1, the same.                       |
+| `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
+| `keyword`     | A keyword of FAVL: `void`, and the base markers              |
+|               | `0x` and `base64`. More will come.                           |
+| `type`        | A primitive form's type name, an instance tag, and a hash    |
+|               | algorithm tag; in FVJ1, a tag or escape key such as          |
+|               | `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.         |
+| `bytes`       | The hex of a bytes value, a hash's base64url; in FVJ1, a     |
+|               | base64url state string.                                      |
+| `symbol`      | A symbol, `@` included; in FVJ1, a symbol's state.           |
+| `whitespace`  | Internal whitespace: the spaces inside forms and between     |
+|               | tokens, and newlines, each newline a span of its own.        |
+| `indent`      | The leading whitespace of a line in indented output.         |
+| `rightMargin` | The spaces from the last character of a line through the     |
+|               | output width. No value has these: they are added when the    |
+|               | palette gives this kind a background, and only then.         |
+| `border`      | The spaces of a one-space border around the whole rendering. |
+|               | No value has these: they are drawn when the palette names    |
+|               | this kind, and only then.                                    |
+| `prefix`      | FVJ1's `fvj1:`, and FAVL's `favl1:` when a format writes it. |
+| `continuation`| The `\\` which ends a piece of a wrapped line that goes on   |
+|               | on the next. No value has these: they are written when       |
+|               | output is wrapped, and only then.                            |
+
+## How a span is written
+
+A span whose kind the palette styles is written as
+one SGR sequence, then its text, then the reset sequence `ESC [ 0 m`. The SGR
+sequence is `ESC [`, the parameters joined by `;`, and `m`; the parameters are
+the attributes in a fixed order (`1` for bold, then `2` for dim), then the
+foreground color, then the background color. A foreground is, at depth `rgb`,
+`38;2;<R>;<G>;<B>` in decimal; at `xterm256`, `38;5;<N>`; at `ansi16`, the
+color's code, `30` through `37` for the eight normal colors and `90` through
+`97` for the bright ones. A background is the same with `48` for `38`, and at
+`ansi16` with `40` through `47` and `100` through `107`. A span the palette
+leaves unstyled is written as its text alone, and so is a newline, whatever the
+palette says: a newline is always a `whitespace` span of its own, so every line
+of output ends reset. Spans are never merged.
+
+## The color mode and the default palettes
+
+There are two default
+palettes, one for each color mode: `light`, for a light terminal background,
+and `dark`, for a dark one. `--tty-color-mode=<mode>` picks one; `auto`, the
+default, detects it: when stdout is a terminal, `fvi` asks the controlling
+terminal (`/dev/tty`) for its background color with the xterm query `ESC ]
+11 ; ? BEL` and waits up to 100 milliseconds for the reply, `ESC ] 11 ;
+rgb:<R>/<G>/<B>` terminated by `BEL` or by `ESC \`, each component one to
+four hex digits of which the first two (a single digit doubled) are its
+8-bit value; the mode is `light` when the color's luma, `0.299 R + 0.587 G +
+0.114 B`, is at least 128, and `dark` otherwise. With no reply, or when
+stdout is not a terminal, the mode is `light`. The exchange is silent: the
+terminal is put in raw mode for it and restored after, and no failure is
+reported. A `<mode>` other than those three is a usage error.
+
+These records, in FAVL, are the two palettes; `--tty-color-palette`
+reads the same form. The `light` palette:
+
+```
+{
+  default:      {},
+  key:          { bold: true, color: "blue" },
+  string:       { color: "green" },
+  integer:      { color: "red" },
+  float:        { color: "red" },
+  boolean:      { color: "red" },
+  null:         { color: "red" },
+  keyword:      { bold: true, dim: true },
+  type:         { bold: true, color: "blue" },
+  bytes:        { color: "magenta" },
+  symbol:       { color: "green" },
+  prefix:       { bold: true, dim: true },
+  continuation: { dim: true, color: "yellow" }
+}
+```
+
+The `dark` palette:
+
+```
+{
+  default:      {},
+  key:          { bold: true, color: "brightBlue" },
+  string:       { color: "green" },
+  integer:      { color: "brightRed" },
+  float:        { color: "brightRed" },
+  boolean:      { color: "brightRed" },
+  null:         { color: "brightRed" },
+  keyword:      { bold: true, dim: true },
+  type:         { bold: true, color: "brightBlue" },
+  bytes:        { color: "magenta" },
+  symbol:       { color: "green" },
+  prefix:       { bold: true, dim: true },
+  continuation: { dim: true, color: "yellow" }
+}
+```
+
+A style record has any of four properties: `bold` and `dim` (booleans),
+`color` (the foreground), and `background`. A kind's effective style is
+resolved property by property: each property comes from the kind's own
+entry when that entry gives it, else from the `default` entry, else is
+unset; a span whose every property is unset is written bare. So the key
+`default` supplies whatever the named kinds do not say for themselves, and
+`{ default: { background: "white" }, string: { color: "green" } }` writes
+strings green on white. An empty style record, `{}`, gives nothing of its
+own, so a kind with one takes everything from `default`; in both palettes
+above `default` is itself empty, which means the terminal's own colors for
+`punctuation`, `delimiter`, `whitespace`, `indent`, and `rightMargin`, and so
+does a record with no `default` at all. `border` is the one kind `default`
+never stands in for: a border is drawn only when the palette names `border`
+itself, though its properties then resolve through `default` like any
+other kind's.
+
+## Palette overrides
+
+`--tty-color-palette=<record>`
+
+overrides the default palettes. The
+record is either a palette record, which overrides the palette of whichever
+mode is in effect, or a per-mode record, `{ light: <palette>, dark:
+<palette> }`, which overrides each mode's palette with the one under its key
+and leaves a mode with no key unchanged; a non-empty record whose keys are
+all among `light` and `dark` is a per-mode record, any other record is a
+palette, and a record mixing a mode key with other keys is an error. A
+palette record overrides kind by kind and property by property: each key is
+a kind or `default`, each member a style record, and for each entry given,
+each property it gives replaces the palette entry's, each it leaves out is
+kept, and each it gives as `null` is removed (so that resolution falls
+through to `default`, or leaves it unset). A kind not mentioned keeps the
+palette's entry. So `{ string: { background: "white" } }` keeps strings green
+and adds the background, and `{ key: { color: null } }` leaves keys bold in
+the terminal's own color. A `color` or `background` is one of:
+
+* A string naming a standard color: `black`, `red`, `green`, `yellow`, `blue`,
+  `magenta`, `cyan`, or `white`, or the bright one of those, named with
+  `bright` in front and the color capitalized, such as `brightGreen`.
+* An integer `0` through `255`: a 256-color index.
+* A CSS-style RGB string: `#` and exactly six or exactly three hex digits, in
+  either case, such as `"#a6e22e"` or `"#fff"`; three digits stand for six
+  with each doubled, so `"#fff"` is `"#ffffff"`.
+* A record giving the color per depth, with any of the keys `ansi16` (a name),
+  `xterm256` (an index), and `rgb` (an RGB string).
+
+At a depth the color gives outright, that is the color written. A depth it does
+not give is derived from the most precise one it does (`rgb`, else `xterm256`,
+else `ansi16`): upward, a name or an index is its xterm value, the sixteen names
+being indices `0` through `15` and the rest the 6x6x6 cube (levels 0, 95, 135,
+175, 215, 255) and the grayscale ramp (8 through 238 in steps of 10); downward,
+an RGB value goes to the nearest of the 240 cube and ramp colors for `xterm256`,
+and anything goes to the nearest of the sixteen xterm values for `ansi16`,
+nearest meaning the least Euclidean distance in RGB, with the lowest index
+winning a tie. Derivation downward is lossy, and at `ansi16` coarse: two light
+grays such as `#eee` and `#ccc` both become `white` there, though they are
+distinct at `xterm256` and `rgb`. The sixteen standard colors, with their xterm
+values, are:
+
+```
+black    0 000000   brightBlack    8 7f7f7f
+red      1 cd0000   brightRed      9 ff0000
+green    2 00cd00   brightGreen   10 00ff00
+yellow   3 cdcd00   brightYellow  11 ffff00
+blue     4 0000ee   brightBlue    12 5c5cff
+magenta  5 cd00cd   brightMagenta 13 ff00ff
+cyan     6 00cdcd   brightCyan    14 00ffff
+white    7 e5e5e5   brightWhite   15 ffffff
+```
+
+A `<record>` that does not parse, is not a record, names an unknown kind or
+style key, or gives a malformed color is a usage error.
+
+```
+$ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: "x" }' \
+    --tty-color-palette='{ string: { color: "red" }, key: { bold: null, color: null } }' | cat -v
+{a:^[[31m"x"^[[0m}
+```
+
+## Layout
+
+The layout rules below apply only when output is colored. Each needs the
+output width, which is `--tty-width`, else the terminal's column count when
+stdout is a terminal, else 80.
+
+### The right margin
+
+When the palette gives `rightMargin` a background, each line of output is
+padded with spaces from its last character through the output width, written
+as a span of that kind, so that the rendering has that background across the
+whole line. Otherwise no padding is written at all. A line's columns are its
+display width as this implementation measures it: one
+column for most characters, two for East Asian wide and fullwidth characters
+and for emoji presentation, and none for combining marks and other
+non-spacing characters, a grapheme cluster (a base character with its marks,
+a flag, an emoji sequence) counting as one unit that is never split. The
+measure follows Unicode's East Asian Width and emoji data; terminals vary,
+so a cell can still be drawn differently from what the padding assumes.
+
+### The border
+
+When the palette names `border` (an entry of its own, after
+any override; a `default` entry alone does not count), the rendering is
+surrounded by a one-space border at the output width, written as `border`
+spans in that kind's effective style, or as bare spaces when that style is
+empty: a line of spaces across the width, then each line of the rendering
+as one border space, the line, padding from its last character through the
+second-to-last column, and one border space, then another line of spaces
+across the width. The padding inside a border is written as `rightMargin`
+spans, styled by that kind's effective style or bare when it is empty; it is
+always written, since the right border must land in the last column.
+Without `border` in the palette, nothing of this happens.
+
+### Wrapping
+
+Whenever output is colored, `fvi` wraps it itself rather than
+leaving that to the terminal, so that the right margin and the border keep
+their place: each line of the rendering is cut into pieces of at most the
+content width (the output width, or the width less two inside a border),
+and each piece is a line of its own, padded and bordered like any other.
+Cuts fall at column boundaries, inside a token if need be; a span cut in two
+is written as two spans in the same style, so no escape sequence is ever
+split and every line still ends reset, and a whitespace span cut at the
+boundary is simply shortened. Every piece that is continued on the next ends
+with a `\\`, written as a `continuation` span (so the palette styles it); it
+takes one column, so such a piece holds at most one column less of text than
+the content width, while the last piece may fill the width. Each
+continuation piece begins with the cut line's own indentation, as many
+columns of spaces as the line's leading `indent` span (none for a compact
+line), written as an `indent` span; but if fewer than 20 columns of the
+content width would remain after that indentation, the piece starts at the
+first column instead. The right margin and the border then apply to each
+piece as to any line. Columns are display width, as for the right margin,
+and a cut never splits a grapheme cluster: a two-column cluster which would
+straddle the cut moves whole to the next piece, so a piece may end one
+column short, which padding then fills. Plain (uncolored) output is never
+wrapped.
+
+## The demo renderings
+
+The manual's own `style-demo.favl`, beside this page, holds a value
+with every kind in it, for trying a palette: `fvi --read-from=<that file>`.
+These are its renderings in the two default palettes, made from that file by
+`scripts/dev-render-docs` in `simple-indented:prefixed` form, with a `default`
+background added:
+
+| <img src="images/style-demo-light.png" width="100%" alt="The default light palette"> | <img src="images/style-demo-dark.png" width="100%" alt="The default dark palette"> |
+|:--:|:--:|
+| The default light palette. | The default dark palette. |
+
+## References
+
+* ECMA-48 (ISO/IEC 6429): the SGR sequences colored output is made of.
+* ISO/IEC 8613-6 (ITU-T T.416): the `38;2`/`48;2` direct-color and `38;5`/`48;5`
+  indexed-color parameters.
+* xterm's `ctlseqs` document: the 256-color extension (depth `xterm256`) and OSC
+  11, the background-color query of `--tty-color-mode=auto`.
+* [no-color.org](https://no-color.org/): the `NO_COLOR` convention.
+* CSS Color: the `#rgb` and `#rrggbb` spellings palettes accept.
+* ITU-R BT.601: the luma coefficients that judge a background light or dark.
+* Unicode [UAX #11](https://www.unicode.org/reports/tr11/) (East Asian Width),
+  [UTS #51](https://www.unicode.org/reports/tr51/) (Unicode Emoji), and
+  [UAX #29](https://www.unicode.org/reports/tr29/) (grapheme clusters), through
+  [`string-width`](https://github.com/sindresorhus/string-width) (MIT) and
+  `Intl.Segmenter`: the display width that padding, the border, and wrapping
+  count by.
