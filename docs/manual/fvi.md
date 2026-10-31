@@ -478,8 +478,13 @@ output width, written as a span of that kind, so that the rendering has that
 background across the whole line. Otherwise no padding is written at all.
 The width is `--tty-width`,
 else the terminal's column count when stdout is a terminal, else 80. A
-line's columns are counted as its code points, which stands in for its
-display width.
+line's columns are its display width as this implementation measures it: one
+column for most characters, two for East Asian wide and fullwidth characters
+and for emoji presentation, and none for combining marks and other
+non-spacing characters, a grapheme cluster (a base character with its marks,
+a flag, an emoji sequence) counting as one unit that is never split. The
+measure follows Unicode's East Asian Width and emoji data; terminals vary,
+so a cell can still be drawn differently from what the padding assumes.
 
 **The border.** When the palette names `border` (an entry of its own, after
 any override; a `default` entry alone does not count), the rendering is
@@ -503,8 +508,10 @@ is written as two spans in the same style, so no escape sequence is ever
 split and every line still ends reset, and a whitespace span cut at the
 boundary is simply shortened. A continuation piece starts at the first
 column of the content, with no marker and no indentation. Columns are
-counted as code points, so a cut never splits a surrogate pair. Plain
-(uncolored) output is never wrapped.
+display width, as for the right margin, and a cut never splits a grapheme
+cluster: a two-column cluster which would straddle the cut moves whole to the
+next piece, so a piece may end one column short, which padding then fills.
+Plain (uncolored) output is never wrapped.
 
 **The color mode and the default palettes.** There are two default
 palettes, one for each color mode: `light`, for a light terminal background,
@@ -765,6 +772,12 @@ See the `README.md` in each of those directories, and
 * [no-color.org](https://no-color.org/): the `NO_COLOR` convention.
 * CSS Color: the `#rgb` and `#rrggbb` spellings palettes accept.
 * ITU-R BT.601: the luma coefficients that judge a background light or dark.
+* Unicode [UAX #11](https://www.unicode.org/reports/tr11/) (East Asian Width),
+  [UTS #51](https://www.unicode.org/reports/tr51/) (Unicode Emoji), and
+  [UAX #29](https://www.unicode.org/reports/tr29/) (grapheme clusters), through
+  [`string-width`](https://github.com/sindresorhus/string-width) (MIT) and
+  `Intl.Segmenter`: the display width that padding, the border, and wrapping
+  count by.
 * Node's [single-executable
   applications](https://nodejs.org/api/single-executable-applications.html): the
   standalone binary.

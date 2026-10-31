@@ -1,4 +1,5 @@
 import { FabrivalArgumentError } from '@this/error';
+import { TextWidth } from '@this/text-width';
 
 import { Color } from '#x/Color';
 import { Palette } from '#x/Palette';
@@ -20,7 +21,9 @@ import { Style } from '#x/Style';
  * line is wrapped at the content width (the output width, less two inside a
  * border): a line of more columns is cut into pieces at column boundaries,
  * each a line of its own, a span cut in two becoming two spans of the same
- * style.
+ * style. Columns are display width, measured by `@this/text-width`: a cut
+ * never splits a grapheme cluster, and a two-column cluster which would
+ * straddle a cut moves whole to the next piece.
  */
 export class AnsiRenderer {
   /** @type {string} The depth, one of {@link AnsiRenderer.DEPTHS}. */
@@ -277,8 +280,8 @@ export class AnsiRenderer {
 }
 
 /**
- * One part of a line: a style and the text written in it. Columns are
- * counted as code points, which stands in for the display width.
+ * One part of a line: a style and the text written in it, as the cells the
+ * text takes, each a grapheme cluster with its display width.
  */
 class LinePart {
   /** @type {Style} The style, possibly empty. */
@@ -286,6 +289,9 @@ class LinePart {
 
   /** @type {string} The text. */
   text;
+
+  /** @type {Array<import('@this/text-width').TextCell>} The text's cells. */
+  cells;
 
   /** @type {number} The columns the text takes. */
   columns;
@@ -295,27 +301,43 @@ class LinePart {
    *
    * @param {Style} style The style.
    * @param {string} text The text.
+   * @param {Array<import('@this/text-width').TextCell>} [cells] The text's
+   *   cells, when already known.
    */
-  constructor(style, text) {
+  constructor(style, text, cells = TextWidth.cells(text)) {
     this.style   = style;
     this.text    = text;
-    this.columns = [...text].length;
+    this.cells   = cells;
+    this.columns = cells.reduce((sum, cell) => sum + cell.width, 0);
     Object.freeze(this);
   }
 
   /**
-   * Splits this part at a column, into the part up to it and the part from
-   * it on, both in this part's style.
+   * Splits this part to fit a number of columns: the part holding the
+   * longest run of leading cells which fit (possibly none, when the first
+   * cell is wider than the room), and the part holding the rest, both in
+   * this part's style. Zero-width cells after a cut's last fitting cell
+   * stay with it.
    *
-   * @param {number} column The column, between `1` and `columns - 1`.
+   * @param {number} room The columns available.
    * @returns {[LinePart, LinePart]} The two parts.
    */
-  splitAt(column) {
-    const points = [...this.text];
+  splitToFit(room) {
+    let used = 0;
+    let at   = 0;
+
+    while ((at < this.cells.length) && (used + this.cells[at].width <= room)) {
+      used += this.cells[at].width;
+      at++;
+    }
+
+    const textOf = (cells) => cells.map((cell) => cell.text).join('');
+    const head   = this.cells.slice(0, at);
+    const tail   = this.cells.slice(at);
 
     return [
-      new LinePart(this.style, points.slice(0, column).join('')),
-      new LinePart(this.style, points.slice(column).join(''))
+      new LinePart(this.style, textOf(head), head),
+      new LinePart(this.style, textOf(tail), tail)
     ];
   }
 
@@ -346,9 +368,11 @@ class RenderedLine {
 
   /**
    * Wraps this line at a width: cuts it into lines of at most that many
-   * columns, at column boundaries, a part which straddles a cut becoming a
-   * part of each line. A line within the width is returned as is; no
-   * empty line is ever made, so a line of exactly the width stays one line.
+   * columns, at cell boundaries, a part which straddles a cut becoming a
+   * part of each line. A cell is never split: a two-column cell which would
+   * straddle a cut moves whole to the next line, leaving the line before it
+   * a column short. A line within the width is returned as is; no empty
+   * line is ever made, so a line of exactly the width stays one line.
    *
    * @param {number} width The width, a positive integer.
    * @returns {Array<RenderedLine>} The lines.
@@ -368,12 +392,16 @@ class RenderedLine {
         if (part.columns <= room) {
           line.#addPart(part);
           break;
-        } else if (room === 0) {
+        }
+
+        const [head, tail] = part.splitToFit(room);
+
+        if (head.text === '') {
+          // Nothing fits on this line (it is full, or the next cell is
+          // wider than what is left); move on to a fresh line.
           lines.push(new RenderedLine());
           continue;
         }
-
-        const [head, tail] = part.splitAt(room);
 
         line.#addPart(head);
         lines.push(new RenderedLine());
@@ -385,12 +413,14 @@ class RenderedLine {
   }
 
   /**
-   * Adds a part, skipping an empty one.
+   * Adds a part, skipping one with no text. (A part of zero columns but
+   * some text, such as a zero-width joiner on its own, is kept: it takes no
+   * room but is still written.)
    *
    * @param {LinePart} part The part.
    */
   #addPart(part) {
-    if (part.columns !== 0) {
+    if (part.text !== '') {
       this.parts.push(part);
       this.columns += part.columns;
     }

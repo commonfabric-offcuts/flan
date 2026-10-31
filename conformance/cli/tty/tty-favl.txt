@@ -482,3 +482,25 @@ source-37.favl:
 $ fvi --write-format=compact:prefixed --tty-color=on:ansi16 < source-37.favl | quote
 "\e[1;2mfavl1:\e[0m[\e[31m1\e[0m,\e[32m\"s\"\e[0m]\n"
 --
+
+#
+# Padding, the border, and wrapping count display width: CJK and fullwidth
+# characters take two columns, an emoji sequence two as one cell, a combining
+# mark none, and a cut never splits a cluster.
+#
+
+source-38.favl:
+["漢字Ａ", "👨‍👩‍👧x", "e\u{301}e", "ab漢字"]
+--
+
+$ fvi --tty-color=on:ansi16 --tty-width=12 \
+  '--tty-color-palette={ border: { background: "white" }, rightMargin: { background: "cyan" } }' \
+  < source-38.favl | quote
+"\e[47m            \e[0m\n\e[47m \e[0m[\e[46m         \e[0m\e[47m \e[0m\n\e[47m\
+ \e[0m  \e[32m\"漢字Ａ\"\e[0m\e[47m \e[0m\n\e[47m \e[0m,\e[46m         \e[0m\e[47m\
+ \e[0m\n\e[47m \e[0m  \e[32m\"👨‍👩‍👧x\"\e[0m,\e[46m  \e[0m\e[47m \e[0m\
+\n\e[47m \e[0m  \e[32m\"ée\"\e[0m,\e[46m   \e[0m\e[47m \e[0m\n\e[47m \e[0m\
+  \e[32m\"ab漢字\"\e[0m\e[47m \e[0m\n\e[47m \e[0m]\e[46m         \e[0m\e[47m\
+ \e[0m\n\e[47m            \e[0m\n"
+--
+

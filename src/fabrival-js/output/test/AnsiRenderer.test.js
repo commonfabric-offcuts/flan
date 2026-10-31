@@ -124,16 +124,16 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, '['),
       new Span(SpanKind.WHITESPACE, '\n'),
       new Span(SpanKind.INDENT, '  '),
-      new Span(SpanKind.STRING, '"\u{1f600}"'),
+      new Span(SpanKind.STRING, '"a"'),
       new Span(SpanKind.WHITESPACE, '\n'),
       new Span(SpanKind.PUNCTUATION, ']')
     ];
     const pad = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
 
     expect(new AnsiRenderer('ansi16', margin, { width: 6 }).render(lines))
-      .toBe(`[${pad(5)}\n  "\u{1f600}"${pad(1)}\n]${pad(5)}`);
+      .toBe(`[${pad(5)}\n  "a"${pad(1)}\n]${pad(5)}`);
     expect(new AnsiRenderer('ansi16', margin, { width: 5 }).render(lines))
-      .toBe(`[${pad(4)}\n  "\u{1f600}"\n]${pad(4)}`);
+      .toBe(`[${pad(4)}\n  "a"\n]${pad(4)}`);
     expect(new AnsiRenderer('ansi16', margin).width).toBe(80);
     expect(new AnsiRenderer('ansi16', margin).render([]).length).toBe(0);
     expect(new AnsiRenderer('ansi16', margin, { width: 3 })
@@ -278,5 +278,30 @@ describe('AnsiRenderer', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new AnsiRenderer('ansi16', palette, null))
       .toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('display width', () => {
+  const white = new Palette([['rightMargin', new Style({ background: Color.WHITE })]]);
+  const text  = (t) => [new Span(SpanKind.STRING, t)];
+  const at    = (width) => new AnsiRenderer('ansi16', white, { width });
+  const pad   = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
+
+  test('counts a wide character as two columns when padding', () => {
+    expect(at(5).render(text('a字'))).toBe(`a字${pad(2)}`);
+    expect(at(5).render(text('e\u0301ab'))).toBe(`e\u0301ab${pad(2)}`);
+    expect(at(5).render(text('\u{1F468}\u200D\u{1F469}\u200D\u{1F467}')))
+      .toBe(`\u{1F468}\u200D\u{1F469}\u200D\u{1F467}${pad(3)}`);
+  });
+
+  test('never splits a cluster when wrapping', () => {
+    expect(at(5).render(text('ab字cd'))).toBe(`ab字c\nd${pad(4)}`);
+    expect(at(3).render(text('ab字'))).toBe(`ab${pad(1)}\n字${pad(1)}`);
+    expect(at(2).render(text('e\u0301e\u0301e\u0301')))
+      .toBe(`e\u0301e\u0301\ne\u0301${pad(1)}`);
+  });
+
+  test('writes zero-width text even though it takes no room', () => {
+    expect(at(4).render(text('\u200b'))).toBe(`\u200b${pad(4)}`);
   });
 });
