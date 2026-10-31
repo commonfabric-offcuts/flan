@@ -30,5 +30,3 @@ runtime error on writing. Death before confusion!
   (not a standards-body document); it credits Microsoft with the format and
   leaves trailing commas optional, which `JsoncTokenizer` does not accept.
 * ECMA-262 `Number::toString(x, 10)`: the float spellings `JsonText` produces.
-* Dan Bornstein: "Death before confusion!", the rule for what is refused rather
-  than converted.

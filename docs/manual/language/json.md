@@ -8,13 +8,13 @@ with comments. `fvi` reads either with `--read-format=json` or
 operations. This page specifies the two grammars, how JSON values map onto
 `FabricValue`s in both directions, and what is refused.
 
-The guiding rule is Dan's motto, **"Death before confusion!"**: a value is
-read or written as exactly what it is, or not at all. JSON has no form for
-most of this language's types, and none is invented for them. In particular
-JSON has one kind of number, and it is the [`float`](./datatypes/float.md):
-every JSON number reads as a float, and an [`integer`](./datatypes/integer.md)
-cannot be written as JSON at all, because `1` on the way out would come back
-as `1.`, a different value.
+The guiding rule is the [project motto](../README.md), **"Death before
+confusion!"**: a value is read or written as exactly what it is, or not at all.
+JSON has no form for most of this language's types, and none is invented for
+them. In particular JSON has one kind of number, and it is the
+[`float`](./datatypes/float.md): every JSON number reads as a float, and an
+[`integer`](./datatypes/integer.md) cannot be written as JSON at all, because
+`1` on the way out would come back as `1.`, a different value.
 
 ## The grammars
 
@@ -147,4 +147,3 @@ has no way to carry it.
   leaves trailing commas optional; `jsonc` does not accept them.
 * ECMA-262 `Number::toString(x, 10)`: the number spellings.
 * IEEE 754 binary64: the values of JSON numbers.
-* Dan Bornstein: "Death before confusion!", the rule for what is refused.
