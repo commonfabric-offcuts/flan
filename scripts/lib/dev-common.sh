@@ -41,13 +41,16 @@ function cargo-in-workspace {
     (cd "${rustDir}" && cargo "$@")
 }
 
-# Copies a source tree to its place under `out/`, exactly, except that an
-# existing `node_modules` in the destination is preserved.
+# Mirrors a source tree (such as `tester`) into `out/`. What a build generates
+# into the mirrored tree is kept: `node_modules/` and
+# `conformance/generated/` (the conformance file list that `dev-build --js`
+# writes, which the tests need).
 function sync-tree {
     local name="$1"
 
     mkdir -p "${outDir}/${name}" || return "$?"
     rsync -a --delete --exclude='/node_modules/' \
+        --exclude='/conformance/generated/' \
         "${srcDir}/${name}/" "${outDir}/${name}/"
 }
 
