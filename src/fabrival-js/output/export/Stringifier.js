@@ -1,6 +1,5 @@
 import { BaseFabricValue, FabricInteger, FabricRecord, FabricString, Hole } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError }
-  from '@this/error';
+import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
 import { Base64Url, IdentifierUtil, StringUtil } from '@this/util';
 
 import { Span } from '#x/Span';
@@ -130,8 +129,6 @@ export class Stringifier {
     const d  = Stringifier.#delimiter;
     const kw = Stringifier.#keyword;
 
-    Stringifier.#refuseRuntimeValue(value);
-
     switch (value.typeName) {
       case 'array': {
         const items = Stringifier.#elementsOf(value).map((e) => (
@@ -218,8 +215,6 @@ export class Stringifier {
         ...nl(indent), d(close)
       ];
     };
-
-    Stringifier.#refuseRuntimeValue(value);
 
     switch (value.typeName) {
       case 'array': {
@@ -355,21 +350,6 @@ export class Stringifier {
     }
 
     throw FabrivalInternalError.unexpectedTypeName(value.typeName);
-  }
-
-  /**
-   * Refuses a runtime value (the runtime library's `globals`), which the
-   * syntax has no form for yet: it is never approximated. Death before
-   * confusion!
-   *
-   * @param {BaseFabricValue} value The value.
-   */
-  static #refuseRuntimeValue(value) {
-    const name = value.runtimeName;
-
-    if (name !== null) {
-      throw FabrivalRuntimeError.cannotWriteRuntimeValue(name, 'FVAL');
-    }
   }
 
   /**
@@ -634,7 +614,11 @@ export class Stringifier {
       ? /^([^@]*)(?:@(0|[1-9][0-9]*))?$/.exec(tag)
       : [tag, tag];
 
-    if (match && IdentifierUtil.isIdentifier(match[1])) {
+    const nameOk = allowVersion
+      ? IdentifierUtil.isHierarchicalIdentifier(match?.[1] ?? '')
+      : IdentifierUtil.isIdentifier(match?.[1] ?? '');
+
+    if (match && nameOk) {
       return tag;
     }
 

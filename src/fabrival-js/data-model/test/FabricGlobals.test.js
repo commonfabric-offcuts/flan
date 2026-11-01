@@ -5,6 +5,7 @@ import {
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
+import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
 const str   = (s) => new FabricString(s);
@@ -23,14 +24,13 @@ const plain = () => ({
 });
 
 describe('FabricGlobals', () => {
-  test('is an instance tagged with the placeholder, not a type of its own', () => {
+  test('is an instance tagged `core.Globals`, not a type of its own', () => {
     const globals = FabricGlobals.from(plain());
 
     expect(globals).toBeInstanceOf(FabricInstance);
     expect(globals.typeName).toBe('instance');
     expect(globals.tag).toBe(FabricGlobals.TAG);
-    expect(FabricGlobals.TAG).toBe('Globals@1');
-    expect(globals.runtimeName).toBe('globals');
+    expect(FabricGlobals.TAG).toBe('core.Globals');
     expect(BaseFabricValue.typeNames).not.toContain('globals');
     expect(() => BaseFabricValue.classForTypeName('globals')).toThrow(FabrivalArgumentError);
     expect(BaseFabricValue.hasPrimitiveForm('globals')).toBe(false);
@@ -47,13 +47,17 @@ describe('FabricGlobals', () => {
     expect(payload.getOrNull('env')).toBe(globals.env);
   });
 
-  test('is not what a parsed instance with its tag is', () => {
-    const parsed = parse('[: Globals@1: { args: [], argv: ["fvi"], env: {} } :]');
+  test('is indistinguishable from a parsed instance with its tag and payload', () => {
+    const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
+    const parsed  = parse('[: core.Globals: { args: [], argv: ["fvi"], env: {} } :]');
 
     expect(parsed).toBeInstanceOf(FabricInstance);
     expect(parsed).not.toBeInstanceOf(FabricGlobals);
-    expect(parsed.runtimeName).toBeNull();
     expect(parsed.tag).toBe(FabricGlobals.TAG);
+    expect(globals.equals(parsed)).toBe(true);
+    expect(Stringifier.stringify(globals, Stringifier.COMPACT))
+      .toBe(Stringifier.stringify(parsed, Stringifier.COMPACT));
+    expect(globals.hashUsing('fid1').equals(parsed.hashUsing('fid1'))).toBe(true);
   });
 
   test('is built from plain JS parts', () => {
@@ -97,13 +101,12 @@ describe('FabricGlobals', () => {
     const b = FabricGlobals.from(plain());
     const c = FabricGlobals.from({ ...plain(), args: [] });
     const asParsed = parse(
-      '[: Globals@1: { args: ["a"], argv: ["fvi", "--no-read", "globals.args", "a"], env: { HOME: "/home/x", PATH: "/bin" } } :]');
+      '[: core.Globals: { args: ["a"], argv: ["fvi", "--no-read", "globals.args", "a"], env: { HOME: "/home/x", PATH: "/bin" } } :]');
 
     expect(a.equals(b)).toBe(true);
     expect(a.equals(c)).toBe(false);
     expect(a.equals(str('x'))).toBe(false);
-    // Tag and payload equal, so equal as instances, though only one is a
-    // runtime value.
+    // Tag and payload equal, so equal as instances.
     expect(a.equals(asParsed)).toBe(true);
     expect(asParsed.equals(a)).toBe(true);
   });
@@ -114,7 +117,7 @@ describe('FabricGlobals', () => {
     const run     = (text) => Expression.parse(text).evaluate(env);
 
     expect(run('globals.type').equals(str('instance'))).toBe(true);
-    expect(run('globals.tag').equals(str('Globals@1'))).toBe(true);
+    expect(run('globals.tag').equals(str('core.Globals'))).toBe(true);
     expect(run('globals.payload.type').equals(str('record'))).toBe(true);
     expect(run('globals.payload["env"]').equals(globals.env)).toBe(true);
     expect(run('globals.payload.size').equals(new FabricInteger(3n))).toBe(true);
@@ -128,13 +131,13 @@ describe('FabricGlobals', () => {
       .toThrow('Cannot index a value of type `instance`.');
   });
 
-  test('cannot be hashed', () => {
+  test('hashes, as an instance', () => {
     const globals = FabricGlobals.from(plain());
     const env     = Environment.EMPTY.with('globals', globals);
 
-    expect(() => Expression.parse('globals.hash').evaluate(env))
-      .toThrow('Cannot hash the runtime value `globals`.');
-    expect(() => Expression.parse('globals.hashUsing("fid1")').evaluate(env))
-      .toThrow('Cannot hash the runtime value `globals`.');
+    expect(Expression.parse('globals.hash.type').evaluate(env).equals(str('hash')))
+      .toBe(true);
+    expect(Expression.parse('globals.hashUsing("fid1")').evaluate(env)
+      .equals(globals.hashUsing('fid1'))).toBe(true);
   });
 });

@@ -721,9 +721,11 @@ export class ValueParser extends BaseParser {
 
   /**
    * Parses a tag, for an instance or a hash: a string literal, or an
-   * identifier (for an instance, with an optional `@<version>`).
+   * identifier (for an instance, a hierarchical one, `a.b.c`, with an
+   * optional `@<version>`).
    *
-   * @param {boolean} allowVersion Whether to allow the `@<version>` suffix.
+   * @param {boolean} allowVersion Whether to allow the `@<version>` suffix
+   *   (and hierarchy), as an instance tag does.
    * @returns {string} The tag.
    */
   #parseTag(allowVersion) {
@@ -739,8 +741,11 @@ export class ValueParser extends BaseParser {
         const text = token.text;
         const [, name, version] = /^([^@]*)(?:@(.*))?$/.exec(text);
 
-        if (!IdentifierUtil.isIdentifier(name)
-            || ((version !== undefined) && !allowVersion)) {
+        const nameOk = allowVersion
+          ? IdentifierUtil.isHierarchicalIdentifier(name)
+          : IdentifierUtil.isIdentifier(name);
+
+        if (!nameOk || ((version !== undefined) && !allowVersion)) {
           throw FabrivalSyntaxError.invalidTag(text, token.location);
         } else if ((version !== undefined)
             && !ValueParser.#WHOLE_NUMBER_REGEX.test(version)) {

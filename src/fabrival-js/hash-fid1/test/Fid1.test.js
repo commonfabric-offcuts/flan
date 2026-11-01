@@ -142,17 +142,15 @@ describe('Fid1', () => {
     expect(() => Fid1.hash(null)).toThrow(FabrivalArgumentError);
   });
 
-  test('refuses a `globals`, alone or inside a value: it has no byte format', () => {
-    const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
+  test('hashes a `globals` as the instance it is', () => {
+    const globals = FabricGlobals.from({ env: { A: 'x' }, argv: ['fvi'], args: [int(1n)] });
+    const twin    = new FabricInstance('core.Globals', rec({
+      args: arr(int(1n)), argv: arr(str('fvi')), env: rec({ A: str('x') })
+    }));
 
-    for (const value of [globals, arr(globals), rec({ g: globals })]) {
-      expect(() => Fid1.hash(value)).toThrow(FabrivalRuntimeError);
-      expect(() => value.hashUsing('fid1')).toThrow('Cannot hash the runtime value `globals`.');
-    }
-
-    // An ordinary instance with the placeholder tag is not a runtime value.
-    const parsed = new FabricInstance('Globals@1', rec({}));
-    expect(parsed.hashUsing('fid1').typeName).toBe('hash');
+    expect(globals.hashUsing('fid1').equals(twin.hashUsing('fid1'))).toBe(true);
+    expect(arr(globals).hashUsing('fid1').equals(arr(twin).hashUsing('fid1'))).toBe(true);
+    expect(hex(Fid1.digestOf(globals))).toBe(hex(Fid1.digestOf(twin)));
   });
 
   test('`hashUsing()` checks the algorithm name', () => {

@@ -10,9 +10,10 @@ what it puts there. A program embedding the library builds its own.
 ## The value
 
 A `globals` is a [runtime value](./README.md#runtime-values): an
-[`instance`](../language/datatypes/instance.md) whose tag is the placeholder
-`Globals@1` (see the section on the reserved namespace, which is not yet
-designated) and whose payload is a record of three fields, in record order:
+[`instance`](../language/datatypes/instance.md) whose tag is `core.Globals`
+(in the `core.` namespace the standard execution environment reserves by
+convention; with no version, since a globals is not for interchange) and
+whose payload is a record of three fields, in record order:
 
 * `args` -- The arguments handed to the evaluation, as an
   [`array`](../language/datatypes/array.md) of values. Which arguments those
@@ -27,11 +28,11 @@ designated) and whose payload is a record of three fields, in record order:
   names and whose values are their values, all strings. As with any record,
   the keys are in code point order, whatever order the host keeps them in.
 
-So `.type` is `"instance"`, `.tag` is `"Globals@1"`, and `.payload` is that
-record. Two `globals` are equal when their payloads are equal, as instances
-are; an ordinary instance written as `[: Globals@1: { ... } :]` with the same
-payload compares equal too, but is not a runtime value, and is written and
-hashed like any other instance.
+So `.type` is `"instance"`, `.tag` is `"core.Globals"`, and `.payload` is
+that record. Two `globals` are equal when their payloads are equal, as
+instances are, and an instance written as `[: core.Globals: { ... } :]` with
+the same payload is the same value: equal to it, written the same way, and
+with the same hash.
 
 ## Accessors
 
@@ -42,8 +43,34 @@ shortcut accessor for each payload field:
 * `.argv` -- The same as `.payload["argv"]`.
 * `.env` -- The same as `.payload["env"]`.
 
-As a runtime value, a `globals` cannot be written in any format or hashed:
-see [Runtime values](./README.md#runtime-values).
+### Output forms
+
+A `globals` is written as the instance it is, in either FVAL form:
+
+```
+$ fvi --no-read 'globals' one
+[:
+  core.Globals: {
+    args: [
+      "one"
+    ],
+    argv: [
+      "fvi",
+      "--no-read",
+      "globals",
+      "one"
+    ],
+    env: {
+      HOME: "/home/someone",
+      PATH: "/usr/bin:/bin"
+    }
+  }
+:]
+```
+
+(What `argv[0]` and `env` hold depends on the host.) [JSON](../language/json.md)
+refuses it as it refuses every instance, and [FVJ1](../language/fvj1.md)
+refuses its tag, as it does every tag outside its own syntax.
 
 ## Examples
 
@@ -52,7 +79,7 @@ From `fvi`:
 ```
 $ fvi --no-read --write-format=compact 'globals.type; globals.tag'
 "instance"
-"Globals@1"
+"core.Globals"
 
 $ fvi --no-read --write-format=compact 'globals.args' one '[2]'
 ["one","[2]"]
@@ -66,12 +93,9 @@ $ FOO=bar fvi --no-read 'globals.env["FOO"]'
 $ fvi --no-read 'globals.argv[1]'
 "--no-read"
 
-$ fvi --no-read 'globals.args; globals' one
-[
-  "one"
-]
-fvi: Cannot write the runtime value `globals` as FVAL.
-```
+$ fvi --no-read 'globals.hash.type'
+"hash"
 
-As the last example shows, the refusal is an error for that result and not
-for the whole run: the results before it are written.
+$ fvi --no-read --write-format=fvj1 'globals'
+fvi: Cannot write the instance tag `core.Globals` as FVJ1.
+```

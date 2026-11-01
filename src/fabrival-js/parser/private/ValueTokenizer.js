@@ -6,6 +6,7 @@ import { StringTokenizer } from '#p/StringTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
 /** @typedef {import('@this/lexer').Mark} Mark */
+/** @typedef {import('@this/lexer').Token} Token */
 
 /**
  * Tokenizer for ordinary value and expression syntax: punctuation (including
@@ -30,6 +31,23 @@ export class ValueTokenizer extends BaseTokenizer {
   #stringTokenizer;
 
   /**
+   * @type {?number} The position of the token right after the instance
+   * opener `[:` (the tag), once that token has been scanned, or `null` when
+   * the token scanned last was not `[:` or that tag. A word scanned at this
+   * position is an instance tag, which may be hierarchical (`a.b.c@1`); only
+   * there: elsewhere a `.` after a word is its own token (an expression's
+   * getter step). Keyed by position, not by order, so that peeking at the
+   * tag (which scans it and then rewinds) does not use the context up.
+   */
+  #tagPosition = null;
+
+  /**
+   * @type {boolean} Whether the token scanned last was the instance opener
+   * `[:`, so that the next token scanned is its tag.
+   */
+  #afterInstanceOpen = false;
+
+  /**
    * Constructs an instance.
    *
    * @param {CharStream} stream The stream to tokenize.
@@ -49,6 +67,29 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /** @override */
   _impl_next(mark) {
+    const position = mark.position;
+
+    if (this.#afterInstanceOpen) {
+      this.#tagPosition = position;
+    } else if (this.#tagPosition !== position) {
+      this.#tagPosition = null;
+    }
+
+    const token = this.#next(mark, this.#tagPosition === position);
+
+    this.#afterInstanceOpen = token.isPunctuation('[:');
+    return token;
+  }
+
+  /**
+   * Scans the next token, with the stream at its first character.
+   *
+   * @param {Mark} mark Mark at the token's first character.
+   * @param {boolean} isTag Whether the token is an instance tag (the token
+   *   right after `[:`).
+   * @returns {Token} The token.
+   */
+  #next(mark, isTag) {
     const stream = this._prot_stream;
     const c      = stream.peek();
 
@@ -60,7 +101,7 @@ export class ValueTokenizer extends BaseTokenizer {
       const text = this.#scanNumberText();
       return this._prot_token('number', mark, ValueTokenizer.#numberFromText(text));
     } else if (/[A-Za-z]/.test(c)) {
-      this.#scanWordRest();
+      this.#scanWordRest(isTag);
       return this._prot_token('word', mark, null);
     } else if ((c === '/') && /[A-Za-z"]/.test(stream.peek(1))) {
       return this.#scanPrimitiveType(mark);
@@ -100,13 +141,24 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * Scans the rest of a word, with the stream at its first character: the
-   * run of word characters, plus an instance tag's version if one follows
-   * (one `@` and whatever word characters follow it are part of the word).
+   * run of word characters, then (for an instance tag only) each `.` that a
+   * word character immediately follows along with the run after it, plus an
+   * instance tag's version if one follows (one `@` and whatever word
+   * characters follow it are part of the word). A `.` not followed by a word
+   * character, or anywhere but in a tag, is not part of the word.
+   *
+   * @param {boolean} isTag Whether the word is an instance tag, which may be
+   *   hierarchical.
    */
-  #scanWordRest() {
+  #scanWordRest(isTag) {
     const stream = this._prot_stream;
 
     this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);
+    while (isTag && (stream.peek() === '.')
+        && ValueTokenizer.#WORD_CHAR_REGEX.test(stream.peek(1))) {
+      stream.advance();
+      this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);
+    }
     if (stream.peek() === '@') {
       stream.advance();
       this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);

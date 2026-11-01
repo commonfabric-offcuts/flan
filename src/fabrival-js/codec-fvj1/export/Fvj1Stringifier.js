@@ -95,13 +95,6 @@ export class Fvj1Stringifier {
   static #encode(value) {
     const type = value.typeName;
 
-    if (value.runtimeName !== null) {
-      // A runtime value (`globals`): the wire format has no form for it,
-      // and it is never approximated. Death before confusion!
-      throw FabrivalRuntimeError.cannotWriteRuntimeValue(
-        value.runtimeName, 'FVJ1');
-    }
-
     switch (type) {
       case 'null': {
         return [new Span(SpanKind.NULL, 'null')];

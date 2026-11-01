@@ -1,11 +1,12 @@
 #
 # The `globals` variable: bound in every mode, the runtime library's instance
-# (placeholder tag `Globals@1`) whose payload is `{ args, argv, env }`, with
-# `.env` (the environment variables), `.argv` (the raw arguments, the program
-# first), and `.args` (the arguments after the expression, translated per
-# `--arg-format`) as shortcuts to the payload. A `globals` has no output form
-# yet, so writing one is refused. `.argv[0]` is the program as the host names
-# it, so no case pins it.
+# tagged `core.Globals`, whose payload is `{ args, argv, env }`, with `.env`
+# (the environment variables), `.argv` (the raw arguments, the program first),
+# and `.args` (the arguments after the expression, translated per
+# `--arg-format`) as shortcuts to the payload. It is written and hashed as
+# any instance is. `.argv[0]` is the program as the host names it, and `.env`
+# holds whatever the runner's environment holds, so no case pins either
+# whole; the cases write pieces, or parsed twins.
 #
 
 value.fval:
@@ -35,7 +36,7 @@ $ fvi --no-read 'globals.type'
 # An instance: tag, payload, and the shortcuts to the payload's fields.
 #
 $ fvi --no-read --write-format=compact 'globals.tag; globals.payload.type; globals.payload.size' a
-"Globals@1"
+"core.Globals"
 "record"
 3
 --
@@ -46,16 +47,33 @@ $ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.args' a
 --
 
 #
-# An ordinary instance with the placeholder tag is not the runtime value: it
-# is written like any instance.
+# A parsed twin: an instance with the same tag and payload is the same
+# value, written like any instance in FVAL and refused by FVJ1 for its tag.
 #
-$ fvi --no-read --write-format=compact '[: Globals@1: { x: 1 } :]'
-[:Globals@1:{x:1}:]
+$ fvi --no-read --write-format=compact '[: core.Globals: { args: ["x"], argv: ["fvi"], env: {} } :]'
+[:core.Globals:{args:["x"],argv:["fvi"],env:{}}:]
 --
 
-$ fvi --no-read --write-format=fvj1 '[: Globals@1: { x: 1. } :]'
-fvj1:{"/Globals@1":{"x":1}}
+$ fvi --no-read '[: core.Globals: { args: ["x"], argv: ["fvi"], env: {} } :]'
+[:
+  core.Globals: {
+    args: [
+      "x"
+    ],
+    argv: [
+      "fvi"
+    ],
+    env: {}
+  }
+:]
 --
+
+$ fvi --no-read --write-format=fvj1 '[: core.Globals: { args: [], argv: [], env: {} } :]'
+--
+stderr:
+fvi: Cannot write the instance tag `core.Globals` as FVJ1.
+--
+exit 1
 
 #
 # `.argv`: the raw arguments, the program first; the rest as given.
@@ -177,31 +195,28 @@ $ fvi --no-read --arg-format=json --write-format=compact 'globals.args'
 --
 
 #
-# No output form: writing a `globals` is refused, in every write format,
-# after the results before it. (A literal cannot contain a variable, so
-# `[globals]` is a syntax error rather than a value holding one.)
+# Output: a `globals` is an instance, written as one in FVAL (its `env`
+# varies by runner, so these write `args` and `argv` pieces), and refused by
+# FVJ1 (its tag is not an FVJ1 tag) and by JSON (as every instance is), after
+# the results before it. (A literal cannot contain a variable, so `[globals]`
+# is a syntax error rather than a value holding one.)
 #
-$ fvi --no-read '1; globals'
-1
+$ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.payload["argv"].length' x
+["x"]
+5
 --
-stderr:
-fvi: Cannot write the runtime value `globals` as FVAL.
---
-exit 1
 
-$ fvi --no-read --write-format=compact '1; globals'
-1
+$ fvi --no-read --write-format=compact 'globals.tag; globals.env.type; globals.args' x
+"core.Globals"
+"record"
+["x"]
 --
-stderr:
-fvi: Cannot write the runtime value `globals` as FVAL.
---
-exit 1
 
 $ fvi --no-read --write-format=json '1.; globals'
 1
 --
 stderr:
-fvi: Cannot write the runtime value `globals` as JSON.
+fvi: Cannot write a value of type `instance` as JSON.
 --
 exit 1
 
@@ -210,7 +225,7 @@ $ fvi --no-read --write-format=jsonc:prefixed '1.; globals'
 1
 --
 stderr:
-fvi: Cannot write the runtime value `globals` as JSON.
+fvi: Cannot write a value of type `instance` as JSON.
 --
 exit 1
 
@@ -218,7 +233,7 @@ $ fvi --no-read --write-format=fvj1 '1; globals'
 fvj1:{"/BigInt@1":"AQ"}
 --
 stderr:
-fvi: Cannot write the runtime value `globals` as FVJ1.
+fvi: Cannot write the instance tag `core.Globals` as FVJ1.
 --
 exit 1
 
@@ -231,18 +246,14 @@ Try `fvi --help`.
 exit 2
 
 #
-# No byte format: hashing a `globals` is refused.
+# Hashing: as an instance. The hash itself depends on `env`, so only its
+# type is pinned here; the parsed twin's hash is pinned in full.
 #
-$ fvi --no-read 'globals.hash'
+$ fvi --no-read 'globals.hash.type; globals.hashUsing("fid1").tag'
+"hash"
+"fid1"
 --
-stderr:
-fvi: In step `.hash`: Cannot hash the runtime value `globals`.
---
-exit 1
 
-$ fvi --no-read 'globals.hashUsing("fid1")'
+$ fvi --no-read --write-format=compact '[: core.Globals: { args: [], argv: ["fvi"], env: {} } :].hash'
+[#fid1:fhCla7_onnqhz6X1_094XV4CpxUOl_-rq2yDLWF42WM#]
 --
-stderr:
-fvi: In step `.hashUsing("fid1")`: Cannot hash the runtime value `globals`.
---
-exit 1

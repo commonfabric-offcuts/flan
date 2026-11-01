@@ -196,9 +196,7 @@ written in primitive form is the type named in the form.
 
 Every value supports `.hash`, which yields the value's hash under the default
 hash algorithm, as a `hash` value. The [hashing](../hashing.md) page specifies
-it, along with `.hashUsing()` below. (The [runtime library](../../runtime)'s
-values are the exception: hashing one, or a value containing one, is a
-runtime error until their byte format is designed.)
+it, along with `.hashUsing()` below.
 
 ### Baseline definitions
 

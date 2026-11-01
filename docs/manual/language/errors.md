@@ -209,7 +209,8 @@ Each of these is located at the start of the offending token.
   token) which is neither an identifier nor a minimal whole number, such as
   `01` or `a@1`.
 * `Invalid tag: `<word>`.` -- An unquoted instance or hash tag (a word or
-  number token) which does not begin with an identifier, or a hash tag with an
+  number token) whose name is not an identifier (for an instance tag, not a
+  `.`-joined sequence of identifiers, such as `a.1`), or a hash tag with an
   `@` version.
 * `Invalid tag version: `<word>`.` -- An instance tag whose `@<version>` is
   not a minimal whole number, such as `Abc@01` or `Abc@`.
@@ -409,34 +410,19 @@ reported without the `In step` wrapper, is an unbound variable:
   argument's position, counting from 1.
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hashUsing()` is a
   string which names no algorithm the language defines.
-* `` Cannot hash the runtime value `<name>`. `` -- `.hash` or `.hashUsing()`
-  on a [runtime library](../runtime) value, or a value containing one, which
-  has no byte format yet: `<name>` is `globals`.
-
-### FVAL encoding errors
-
-Writing a value in FVAL's own [output forms](./README.md#output-forms) is a
-runtime error for a [runtime library](../runtime) value, or a value
-containing one; nothing is approximated (death before confusion). The message
-has no `In step` prefix:
-
-* `` Cannot write the runtime value `<name>` as FVAL. `` -- `<name>` is
-  `globals`. (An ordinary instance which merely shares its tag is written
-  normally; the refusal is of the runtime value itself.)
 
 ### FVJ1 encoding errors
 
 Writing a value as [FVJ1](./fvj1.md) is a runtime error for an instance whose
-tag the format cannot carry, and for a runtime library value. The message has
-no `In step` prefix:
+tag the format cannot carry. The message has no `In step` prefix:
 
-* `` Instance tag `<tag>` is not an FVJ1 tag. `` -- The tag does not fit
-  FVJ1's tag syntax.
+* `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag does not
+  fit FVJ1's tag syntax (`UpperCamel@1` exactly): a hierarchical tag such as
+  `core.Globals`, one with a lowercase initial, one with no version, or one
+  which only the quoted syntax can spell. The [runtime
+  library](../runtime)'s values are refused this way.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
-* `` Cannot write the runtime value `<name>` as FVJ1. `` -- A
-  [runtime library](../runtime) value, or a value containing one; `<name>`
-  is `globals`.
 
 ### JSON encoding errors
 
@@ -446,10 +432,8 @@ no `In step` prefix:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `integer` (JSON has only floats), `undefined`, `symbol`, `bytes`,
-  `hash`, `instance`, and the primitive types.
-* `` Cannot write the runtime value `<name>` as JSON. `` -- A
-  [runtime library](../runtime) value, or a value containing one; `<name>`
-  is `globals`. (It is an instance, but is named as what it is.)
+  `hash`, `instance` (the [runtime library](../runtime)'s values included),
+  and the primitive types.
 * `` Cannot write the float `<spelling>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
 * `Cannot write an array with holes as JSON.`

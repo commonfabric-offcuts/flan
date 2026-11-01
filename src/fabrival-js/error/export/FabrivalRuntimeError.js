@@ -90,40 +90,16 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * An instance whose tag does not fit the FVJ1 tag syntax, and so cannot be
-   * written in that format.
+   * An instance whose tag does not fit the FVJ1 tag syntax (`UpperCamel@1`
+   * exactly: no hierarchy, no lowercase initial, no quoted-only text), and
+   * so cannot be written in that format.
    *
    * @param {string} tag The tag.
    * @returns {FabrivalRuntimeError} The error.
    */
   static fvj1TagNotEncodable(tag) {
-    return new FabrivalRuntimeError(`Instance tag \`${tag}\` is not an FVJ1 tag.`);
-  }
-
-  /**
-   * A runtime value (such as the runtime library's `globals`), which no
-   * writer has a form for yet, and which every writer therefore refuses
-   * rather than approximates. Death before confusion!
-   *
-   * @param {string} name The runtime value's name, such as `globals`.
-   * @param {string} format The format's name as the manual spells it:
-   *   `FVAL`, `FVJ1`, or `JSON`.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static cannotWriteRuntimeValue(name, format) {
     return new FabrivalRuntimeError(
-      `Cannot write the runtime value \`${name}\` as ${format}.`);
-  }
-
-  /**
-   * A runtime value, which has no byte format yet, and so cannot be hashed.
-   *
-   * @param {string} name The runtime value's name, such as `globals`.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static cannotHashRuntimeValue(name) {
-    return new FabrivalRuntimeError(
-      `Cannot hash the runtime value \`${name}\`.`);
+      `Cannot write the instance tag \`${tag}\` as FVJ1.`);
   }
 
   /**

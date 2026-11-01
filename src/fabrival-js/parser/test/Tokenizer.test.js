@@ -223,6 +223,41 @@ describe('ValueTokenizer', () => {
     ]);
   });
 
+  test('reads a hierarchical instance tag as one word, only right after `[:`', () => {
+    expect(summarize(tokensOf('[: a.b.c@2: 1 :]'))).toStrictEqual([
+      'punctuation:[:@1:1', 'word:a.b.c@2@1:4', 'punctuation::@1:11',
+      'number:1@1:13', 'punctuation::]@1:15', 'end:@1:17'
+    ]);
+    // Whitespace before the tag is fine; a `.` not followed by a word
+    // character, or after the version, ends the word.
+    expect(summarize(tokensOf('[:  x.Y: 1 :]')).slice(0, 3)).toStrictEqual([
+      'punctuation:[:@1:1', 'word:x.Y@1:5', 'punctuation::@1:8'
+    ]);
+    expect(summarize(tokensOf('[: a..b: 1 :]')).slice(1, 4)).toStrictEqual([
+      'word:a@1:4', 'punctuation:.@1:5', 'punctuation:.@1:6'
+    ]);
+    expect(summarize(tokensOf('[: a@1.b: 1 :]')).slice(1, 3)).toStrictEqual([
+      'word:a@1@1:4', 'punctuation:.@1:7'
+    ]);
+    expect(summarize(tokensOf('[: a .b: 1 :]')).slice(1, 3)).toStrictEqual([
+      'word:a@1:4', 'punctuation:.@1:6'
+    ]);
+    // Elsewhere a `.` after a word is its own token (a getter step), and a
+    // float is still a number.
+    expect(summarize(tokensOf('value.length a.b [1.5]'))).toStrictEqual([
+      'word:value@1:1', 'punctuation:.@1:6', 'word:length@1:7', 'word:a@1:14',
+      'punctuation:.@1:15', 'word:b@1:16', 'punctuation:[@1:18', 'number:1.5@1:19',
+      'punctuation:]@1:22', 'end:@1:23'
+    ]);
+    // Peeking at the tag does not use the context up.
+    const tokenizer = new ValueTokenizer(new CharStream('[: a.b: 1 :]'));
+    expect(tokenizer.next().text).toBe('[:');
+    expect(tokenizer.peek().text).toBe('a.b');
+    expect(tokenizer.peek().text).toBe('a.b');
+    expect(tokenizer.next().text).toBe('a.b');
+    expect(tokenizer.next().text).toBe(':');
+  });
+
   test('reads symbols as one token and requires the name to be adjacent', () => {
     const [a, b] = tokensOf('@florp @"x y"');
 

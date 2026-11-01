@@ -15,13 +15,20 @@ agreements over time.
 
 ```
 instance ::= "[:" tag ":" value ":]"
-tag      ::= identifier ("@" wholeNumber)? | string
+tag      ::= identifier ("." identifier)* ("@" wholeNumber)? | string
 ```
 
-* The unquoted type tag syntax is an [identifier](README.md#identifiers)
-  followed optionally by an `@` and a whole number version in
+* The unquoted type tag syntax is one or more
+  [identifiers](README.md#identifiers) joined by `.`, followed optionally by
+  an `@` and a whole number version in
   [minimal form](README.md#minimal-whole-numbers) (so no leading zeros:
-  `Abc@01` is a syntax error). An unquoted tag is a token.
+  `Abc@01` is a syntax error). The segments make the tag **hierarchical**,
+  as `core.Globals` or `com.example.Widget@2` is; each segment is an
+  identifier in its own right (any case), and the version, if any, comes
+  only after the last. An unquoted tag is a token: no whitespace anywhere in
+  it, as with `@` on a symbol and `/` on a primitive form, and no empty
+  segment. So `a .b`, `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax
+  errors, as is `a.1`.
 * The tag can be an arbitrary double-quoted [`string`](string.md) (including
   the empty string) if it doesn't fit the unquoted syntax.
 * The payload can be any value. Both the tag and the payload are required:
@@ -32,9 +39,21 @@ Examples:
 ```
 [: MyType@123: { x: 876 } :]
 [: Zoop: @boop :]
+[: com.example.Widget@2: { size: 3 } :]
 [: "not an identifier": [1, 2, 3] :]
 [: "": null :]
 ```
+
+### The `core.` namespace
+
+By convention, a tag whose first segment is `core` (`core.Globals`,
+`core.Anything@1`) is reserved for the standard execution environment: the
+values a runtime provides to an evaluation, which the manual's
+[runtime library](../../runtime) section describes. Such values are for a
+running evaluation, not for interchange. This is a convention, not a rule the
+syntax enforces: the parser accepts a `core.` tag like any other, an
+interchange document is not prevented from using one, and the bare tag `core`
+(with no `.`) is an ordinary tag with no special meaning.
 
 The `[: ... :]` delimiters are shared with the
 [primitive form](README.md#primitives-and-the-primitive-form), `[: /<type>:

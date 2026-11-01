@@ -10,10 +10,18 @@ standardType.fval:
 [: Bytes@1: 1 :]
 --
 
+dotted.fval:
+[: core.Globals: 1 :]
+--
+
+lowercase.fval:
+[: abc@1: 1 :]
+--
+
 $ fvi --write-format=fvj1 < notTag.fval
 --
 stderr:
-fvi: stdin: Instance tag `x y` is not an FVJ1 tag.
+fvi: stdin: Cannot write the instance tag `x y` as FVJ1.
 --
 exit 1
 
@@ -21,5 +29,19 @@ $ fvi --write-format=fvj1 < standardType.fval
 --
 stderr:
 fvi: stdin: Instance tag `Bytes@1` is an FVJ1 standard type.
+--
+exit 1
+
+$ fvi --write-format=fvj1 < dotted.fval
+--
+stderr:
+fvi: stdin: Cannot write the instance tag `core.Globals` as FVJ1.
+--
+exit 1
+
+$ fvi --write-format=fvj1 < lowercase.fval
+--
+stderr:
+fvi: stdin: Cannot write the instance tag `abc@1` as FVJ1.
 --
 exit 1

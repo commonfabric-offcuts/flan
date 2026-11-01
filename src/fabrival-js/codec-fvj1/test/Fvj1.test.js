@@ -67,11 +67,15 @@ describe('Fvj1Stringifier.stringify()', () => {
   });
 
   test('refuses an instance whose tag is not an FVJ1 tag', () => {
-    for (const literal of ['[: foo: 1 :]', '[: Abc: 1 :]', '[: "x y": 1 :]', '[: Abc@0: 1 :]']) {
+    for (const [literal, tag] of [
+      ['[: foo: 1 :]', 'foo'], ['[: Abc: 1 :]', 'Abc'], ['[: "x y": 1 :]', 'x y'],
+      ['[: Abc@0: 1 :]', 'Abc@0'], ['[: a.B@1: 1 :]', 'a.B@1'],
+      ['[: core.Globals: 1 :]', 'core.Globals']
+    ]) {
       const value = ValueParser.parseOne(literal);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FabrivalRuntimeError);
-      expect(error.message).toMatch(/is not an FVJ1 tag\.$/);
+      expect(error.message).toBe(`Cannot write the instance tag \`${tag}\` as FVJ1.`);
     }
   });
 
@@ -85,18 +89,14 @@ describe('Fvj1Stringifier.stringify()', () => {
     expect(() => Fvj1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
   });
 
-  test('refuses a `globals`, alone or inside a value', () => {
+  test('refuses a `globals`, by its tag, alone or inside a value', () => {
     const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
 
     for (const value of [globals, new FabricArray([globals])]) {
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FabrivalRuntimeError);
-      expect(error.message).toBe('Cannot write the runtime value `globals` as FVJ1.');
+      expect(error.message).toBe('Cannot write the instance tag `core.Globals` as FVJ1.');
     }
-
-    // An ordinary instance with the placeholder tag is not a runtime value.
-    expect(Fvj1Stringifier.stringify(ValueParser.parseOne('[: Globals@1: [1.] :]')))
-      .toBe('fvj1:{"/Globals@1":[1]}');
   });
 });
 

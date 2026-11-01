@@ -38,7 +38,7 @@ describe('JsonStringifier.stringify()', () => {
     expect(write(literal)).toBe(text);
   });
 
-  test('refuses a `globals`, alone or inside a value', () => {
+  test('refuses a `globals`, as the instance it is, alone or inside a value', () => {
     const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
 
     for (const value of [globals, new FabricArray([globals])]) {
@@ -46,7 +46,7 @@ describe('JsonStringifier.stringify()', () => {
         expect(() => JsonStringifier.stringify(value, form))
           .toThrow(FabrivalRuntimeError);
         expect(() => JsonStringifier.stringify(value, form))
-          .toThrow('Cannot write the runtime value `globals` as JSON.');
+          .toThrow('Cannot write a value of type `instance` as JSON.');
       }
     }
   });

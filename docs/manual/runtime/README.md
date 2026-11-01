@@ -17,29 +17,21 @@ Contents:
 ## Runtime values
 
 A runtime value is an [`instance`](../language/datatypes/instance.md) whose
-tag places it in a namespace reserved for the implementation, and whose
+tag is in the `core.` namespace, which the standard execution environment
+reserves by convention (see [the `core.`
+namespace](../language/datatypes/instance.md#the-core-namespace)), and whose
 payload is a record of what it describes. It is an instance so that it needs
 no type of its own: `.type` is `"instance"`, and `.tag` and `.payload` work
 as for any instance. Each page here also names shortcut accessors for the
 payload's fields.
 
-The reserved namespace is **not yet designated**: the spelling that marks a
-tag as implementation-reserved, and whether such a literal can be read at all
-outside a debugging mode, are still to be decided. Until they are, the tags
-shown on these pages are placeholders, and the language commits to nothing
-about them. Two consequences follow, both in the spirit of "Death before
-confusion!":
-
-* **Writing is refused.** A runtime value has no output form in any format,
-  FVAL's own forms included, so the placeholder tag never appears in output.
-  Writing one, or a value containing one, is a
-  [runtime error](../language/errors.md#fval-encoding-errors) which names it
-  as the runtime value it is: ``Cannot write the runtime value `globals` as
-  FVAL.`` An ordinary instance which merely shares the placeholder tag is
-  not a runtime value, and is written like any other.
-* **Hashing is refused.** A runtime value has no byte format, so `.hash` and
-  `.hashUsing()` on one, or on a value containing one, are runtime errors:
-  ``Cannot hash the runtime value `globals`.``
-
-Once the namespace is designated, a runtime value will be writable in FVAL,
-for debugging rather than interchange, and these rules will be revisited.
+Being an instance, a runtime value is written, hashed, and compared like any
+other: it can be written out in FVAL (for debugging; it is not meant for
+interchange), it has a hash, and an instance parsed from text with the same
+tag and payload is equal to it and indistinguishable from it afterward. The
+convention is only that: the parser accepts a `core.` tag like any other, an
+interchange document is not prevented from using one, and the bare tag
+`core` is an ordinary tag. The one format that refuses a runtime value is
+[FVJ1](../language/fvj1.md), which refuses every tag outside its own syntax,
+hierarchical tags included; aligning FVJ1 with hierarchical tags is planned
+for later.

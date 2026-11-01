@@ -176,10 +176,13 @@ those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
 U+2028, as itself.
 
 An instance can be written only if its tag is a tag by the rule above and is
-not one of the standard types in the second table. Writing any other instance,
-or a [runtime library](../runtime) value such as `globals` (or a value
-containing one), is a
-[runtime error](./errors.md#fvj1-encoding-errors).
+not one of the standard types in the second table. Writing any other instance
+(or a value containing one) is a
+[runtime error](./errors.md#fvj1-encoding-errors): in particular, FVAL's
+[hierarchical tags](./datatypes/instance.md#syntax) such as `core.Globals`,
+and so the [runtime library](../runtime)'s values, are refused, since the
+wire format's tag syntax has no `.`. Aligning FVJ1 with hierarchical tags is
+planned for later.
 
 ## References
 

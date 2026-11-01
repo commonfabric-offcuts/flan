@@ -11,23 +11,19 @@ import { Hole } from '#x/Hole';
  * The runtime library's `globals`: what the host of an evaluation makes
  * available to it, as a value. `fvi` binds one as the variable `globals`.
  * It is an `instance` (not a type of its own: `.type` is `"instance"`,
- * `typeNames` does not list it, and this class is not registered) whose
- * tag is the placeholder {@link FabricGlobals.TAG} and whose payload is a
- * record of three fields: `args` (the arguments handed to the evaluation,
- * an array of values, each translated from a raw argument as the host
- * chose), `argv` (the invocation's raw arguments, an array of strings, the
- * program first), and `env` (the environment variables, a record of
- * strings). The accessors `.args`, `.argv`, and `.env` are shortcuts to
- * those payload fields.
+ * `typeNames` does not list it, and this class is not registered) tagged
+ * {@link FabricGlobals.TAG}, in the `core.` namespace the standard execution
+ * environment reserves by convention, whose payload is a record of three
+ * fields: `args` (the arguments handed to the evaluation, an array of
+ * values, each translated from a raw argument as the host chose), `argv`
+ * (the invocation's raw arguments, an array of strings, the program first),
+ * and `env` (the environment variables, a record of strings). The accessors
+ * `.args`, `.argv`, and `.env` are shortcuts to those payload fields.
  *
- * It is a *runtime value*: it is for looking inside of, not for carrying
- * around. Writing one, or a value containing one, is refused in every format
- * (so the placeholder tag never reaches output), and so is hashing one; both
- * until the implementation-reserved namespace such values will live in is
- * designed. The refusal keys on the value being this class (its
- * `runtimeName`), not on its tag: an ordinary instance tagged `Globals@1`
- * which was parsed from text is just an instance, written and hashed like
- * any other. Death before confusion!
+ * As an instance it is written, hashed, and compared like any other: an
+ * instance parsed from `[: core.Globals: { ... } :]` is equal to a globals
+ * with the same payload, and nothing distinguishes them afterward. (The FVJ1
+ * writer refuses the tag, as it refuses every tag outside its own syntax.)
  */
 export class FabricGlobals extends FabricInstance {
   /**
@@ -86,11 +82,6 @@ export class FabricGlobals extends FabricInstance {
     return /** @type {FabricRecord} */ (this.#field('env'));
   }
 
-  /** @override */
-  get runtimeName() {
-    return 'globals';
-  }
-
   /**
    * @returns {FabricArray} The model accessor `.args`: a shortcut to the
    * payload's `args`.
@@ -132,12 +123,10 @@ export class FabricGlobals extends FabricInstance {
   //
 
   /**
-   * @type {string} The placeholder tag. The implementation-reserved
-   * namespace that runtime-library instances will be tagged in is not
-   * designed yet; until it is, this tag is never written out (writing is
-   * refused), so nothing commits to it.
+   * @type {string} The tag: in the `core.` namespace, with no version, since
+   * a globals is not for interchange.
    */
-  static TAG = 'Globals@1';
+  static TAG = 'core.Globals';
 
   /**
    * Constructs an instance from plain JS values: the host's own

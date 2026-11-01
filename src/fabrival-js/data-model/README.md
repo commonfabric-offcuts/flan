@@ -3,8 +3,8 @@
 
 The in-memory representation of `FabricValue`s: `BaseFabricValue`, its
 nineteen concrete datatype classes, `FabricGlobals` (the runtime library's
-`globals`, an `instance` subclass rather than a type), and the `Hole`
-array-hole sentinel.
+`globals`, an `instance` subclass tagged `core.Globals` rather than a type),
+and the `Hole` array-hole sentinel.
 
 ## References
 

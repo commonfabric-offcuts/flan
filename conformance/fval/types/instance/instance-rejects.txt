@@ -100,3 +100,96 @@ stderr:
 fvi: stdin:1:10: Unexpected token `,`; expected `:]`.
 --
 exit 1
+
+#
+# A hierarchical tag is one token: no whitespace around a `.`, no empty
+# segment, no leading or trailing `.`, a version only after the last segment,
+# and every segment an identifier.
+#
+reject-10.fval:
+[: a .b: 1 :]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-10.fval
+--
+stderr:
+fvi: stdin:1:6: Unexpected token `.`; expected `:`.
+--
+exit 1
+
+reject-11.fval:
+[: a. b: 1 :]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-11.fval
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `.`; expected `:`.
+--
+exit 1
+
+reject-12.fval:
+[: a@1.b: 1 :]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-12.fval
+--
+stderr:
+fvi: stdin:1:7: Unexpected token `.`; expected `:`.
+--
+exit 1
+
+reject-13.fval:
+[: a..b: 1 :]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-13.fval
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `.`; expected `:`.
+--
+exit 1
+
+reject-14.fval:
+[: .a: 1 :]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-14.fval
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `.`; expected a tag.
+--
+exit 1
+
+reject-15.fval:
+[: a.: 1 :]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-15.fval
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `.`; expected `:`.
+--
+exit 1
+
+reject-16.fval:
+[: a.1: 1 :]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-16.fval
+--
+stderr:
+fvi: stdin:1:4: Invalid tag: `a.1`.
+--
+exit 1
+
+reject-17.fval:
+[: a.b@01: 1 :]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-17.fval
+--
+stderr:
+fvi: stdin:1:4: Invalid tag version: `a.b@01`.
+--
+exit 1

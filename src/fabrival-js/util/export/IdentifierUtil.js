@@ -12,6 +12,19 @@ export class IdentifierUtil {
   static #IDENTIFIER_REGEX = /^[A-Za-z][A-Za-z0-9]{0,255}$/;
 
   /**
+   * Indicates whether the given string is a hierarchical identifier: one or
+   * more identifiers joined by single `.`s, as an instance tag's name may
+   * be (`core.Globals`).
+   *
+   * @param {string} string The string in question.
+   * @returns {boolean} `true` iff `string` is a hierarchical identifier.
+   */
+  static isHierarchicalIdentifier(string) {
+    return (typeof string === 'string') && (string !== '')
+      && string.split('.').every((s) => IdentifierUtil.#IDENTIFIER_REGEX.test(s));
+  }
+
+  /**
    * Indicates whether the given string is an identifier.
    *
    * @param {string} string The string in question.

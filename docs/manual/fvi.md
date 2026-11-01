@@ -385,8 +385,8 @@ variable bindings, and `fvi` binds exactly two variables:
   of the environment variables, `globals.argv` an array of the raw
   command-line arguments (the program as the host names it, then every
   argument exactly as given), and `globals.args` the arguments after the
-  expression, translated per `--arg-format`. It is an instance with no output
-  form yet: writing one is a value error, as writing a symbol as JSON is.
+  expression, translated per `--arg-format`. It is an instance tagged
+  `core.Globals`, written and hashed as one.
 
 Any other variable in the expression list is a usage error, ``Unbound
 variable: `<name>`.``, naming the first such variable in the order written and
@@ -616,9 +616,8 @@ A value error (status `1`) is any of:
   than one.
 * A `-terminated` string input does not end with its terminator.
 * The expression cannot be evaluated against a value.
-* A result cannot be written in the write format: the runtime library's
-  [`globals`](./runtime/globals.md) in any format, or a value JSON has no
-  form for.
+* A result cannot be written in the write format: a value JSON has no form
+  for, or an instance whose tag FVJ1 cannot carry.
 
 A usage error (status `2`) is any of:
 

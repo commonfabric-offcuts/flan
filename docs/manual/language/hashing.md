@@ -4,10 +4,7 @@ Hashing
 Every value has a hash: a [`hash`](./datatypes/hash.md) value which identifies
 it by content. Two values that are equal have the same hash, whatever their
 source text looked like, and a hash depends on nothing but the value. The
-language defines one hash algorithm, `fid1`, and leaves room for others. The
-one exception is the [runtime library](../runtime)'s values, such as `fvi`'s
-`globals`, which have no byte format yet: hashing one, or a value containing
-one, is a runtime error.
+language defines one hash algorithm, `fid1`, and leaves room for others.
 
 ```
 $ fvi 'value.hashUsing("fid1")' <<<'{ a: 1, b: "two" }'

@@ -516,7 +516,7 @@ describe('--write-format', () => {
 });
 
 describe('globals', () => {
-  test('is bound in every mode, as an instance tagged `Globals@1`', () => {
+  test('is bound in every mode, as an instance tagged `core.Globals`', () => {
     const files = { 'in.fval': '1 2' };
 
     expect(run(['--read-from=in.fval', 'globals.type'], files).stdout)
@@ -525,7 +525,7 @@ describe('globals', () => {
       { 'in.fval': '1' }).stdout).toBe('"instance"\n');
     expect(run(['--read-value=1', 'globals.type']).stdout).toBe('"instance"\n');
     expect(run(['--no-read', '--write-format=compact', 'globals.type; globals.tag; globals.payload.type'])
-      .stdout).toBe('"instance"\n"Globals@1"\n"record"\n');
+      .stdout).toBe('"instance"\n"core.Globals"\n"record"\n');
     expect(run(['--no-read', '--write-format=compact', 'globals.payload["args"]', 'x']).stdout)
       .toBe('["x"]\n');
   });
@@ -609,21 +609,31 @@ describe('globals', () => {
       .toStrictEqual({ status: 0, stdout: '[]\n', stderr: '' });
   });
 
-  test('cannot be written, in any format', () => {
-    for (const format of ['fval1', 'compact', 'fvj1', 'json', 'jsonc']) {
+  test('writes as an instance in FVAL, and is refused by FVJ1 (its tag) and JSON', () => {
+    const written = run(['--no-read', '--write-format=compact', 'globals'], {}, { A: 'x' });
+
+    expect(written).toStrictEqual({
+      status: 0,
+      stdout: '[:core.Globals:{args:[],argv:["fvi","--no-read","--write-format=compact","globals"],env:{A:"x"}}:]\n',
+      stderr: ''
+    });
+
+    for (const [format, message] of [
+      ['fvj1', 'Cannot write the instance tag `core.Globals` as FVJ1.'],
+      ['json', 'Cannot write a value of type `instance` as JSON.'],
+      ['jsonc', 'Cannot write a value of type `instance` as JSON.']
+    ]) {
       const result = run(['--no-read', `--write-format=${format}`, '1.; globals']);
-      const name   = { fval1: 'FVAL', compact: 'FVAL', fvj1: 'FVJ1', json: 'JSON', jsonc: 'JSON' }[format];
       expect(result.status).toBe(1);
       expect(result.stdout).not.toBe('');
-      expect(result.stderr).toBe(`fvi: Cannot write the runtime value \`globals\` as ${name}.\n`);
+      expect(result.stderr).toBe(`fvi: ${message}\n`);
     }
   });
 
-  test('cannot be hashed', () => {
-    const result = run(['--no-read', 'globals.hash']);
+  test('hashes, as an instance', () => {
+    const result = run(['--no-read', 'globals.hash.type']);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toBe('fvi: In step `.hash`: Cannot hash the runtime value `globals`.\n');
+    expect(result).toStrictEqual({ status: 0, stdout: '"hash"\n', stderr: '' });
   });
 
   test('requires `io.argv`', () => {

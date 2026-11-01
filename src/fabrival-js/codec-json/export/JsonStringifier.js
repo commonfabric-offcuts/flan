@@ -121,8 +121,6 @@ export class JsonStringifier {
   static #compact(value) {
     const type = value.typeName;
 
-    JsonStringifier.#refuseRuntimeValue(value);
-
     switch (type) {
       case 'null':
       case 'boolean':
@@ -180,21 +178,6 @@ export class JsonStringifier {
   }
 
   /**
-   * Refuses a runtime value (the runtime library's `globals`), which JSON
-   * has no form for; the message names it as what it is rather than as an
-   * instance. Death before confusion!
-   *
-   * @param {BaseFabricValue} value The value.
-   */
-  static #refuseRuntimeValue(value) {
-    const name = value.runtimeName;
-
-    if (name !== null) {
-      throw FabrivalRuntimeError.cannotWriteRuntimeValue(name, 'JSON');
-    }
-  }
-
-  /**
    * Converts a value to spans at the given nesting level. The first line of
    * the result carries no indentation (the caller places it); subsequent
    * lines are indented relative to `level`.
@@ -205,8 +188,6 @@ export class JsonStringifier {
    */
   static #indented(value, level) {
     const type = value.typeName;
-
-    JsonStringifier.#refuseRuntimeValue(value);
 
     switch (type) {
       case 'null': {

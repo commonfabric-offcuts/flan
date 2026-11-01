@@ -2,7 +2,7 @@ import {
   FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricInteger,
   FabricRecord, FabricString
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgumentError } from '@this/error';
 import { Span, SpanKind, Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
@@ -126,23 +126,32 @@ describe('stringify()', () => {
     expect(() => Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
   });
 
-  test('refuses a `globals`, alone or inside a value, in both forms', () => {
-    const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
+  test('writes a hierarchical instance tag unquoted, and quotes what does not fit', () => {
+    const compact = (text) =>
+      Stringifier.stringify(ValueParser.parseOne(text), Stringifier.COMPACT);
+
+    expect(compact('[: a.b.c@2: 1 :]')).toBe('[:a.b.c@2:1:]');
+    expect(compact('[: core.Globals: {} :]')).toBe('[:core.Globals:{}:]');
+    expect(compact('[: "a.b": 1 :]')).toBe('[:a.b:1:]');
+    expect(compact('[: "a..b": 1 :]')).toBe('[:"a..b":1:]');
+    expect(compact('[: "a.": 1 :]')).toBe('[:"a.":1:]');
+    expect(compact('[: "a.1": 1 :]')).toBe('[:"a.1":1:]');
+    expect(compact('[: "a.b@1": 1 :]')).toBe('[:a.b@1:1:]');
+    expect(compact('[: "a@1.b": 1 :]')).toBe('[:"a@1.b":1:]');
+    // A hash tag is never hierarchical.
+    expect(compact('[# "a.b": AQ #]')).toBe('[#"a.b":AQ#]');
+  });
+
+  test('writes a `globals` as the instance it is, alone or inside a value', () => {
+    const globals = FabricGlobals.from({ env: { A: 'x' }, argv: ['fvi'], args: [] });
     const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
 
-    for (const value of [globals, inside]) {
-      for (const format of Stringifier.FORMATS) {
-        expect(() => Stringifier.stringify(value, format))
-          .toThrow(FabrivalRuntimeError);
-        expect(() => Stringifier.stringify(value, format))
-          .toThrow('Cannot write the runtime value `globals` as FVAL.');
-      }
-    }
-
-    // An ordinary instance with the placeholder tag is not a runtime value.
-    expect(Stringifier.stringify(
-      ValueParser.parseOne('[: Globals@1: { x: 1 } :]'), Stringifier.COMPACT))
-      .toBe('[:Globals@1:{x:1}:]');
+    expect(Stringifier.stringify(globals, Stringifier.COMPACT))
+      .toBe('[:core.Globals:{args:[],argv:["fvi"],env:{A:"x"}}:]');
+    expect(Stringifier.stringify(inside, Stringifier.COMPACT))
+      .toBe('{g:[[:core.Globals:{args:[],argv:["fvi"],env:{A:"x"}}:]]}');
+    expect(Stringifier.stringify(globals)).toBe(
+      '[:\n  core.Globals: {\n    args: [],\n    argv: [\n      "fvi"\n    ],\n    env: {\n      A: "x"\n    }\n  }\n:]');
   });
 });
 
