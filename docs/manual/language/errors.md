@@ -139,9 +139,10 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` `]` `` -- after a bracket-form key in an expression.
   * `` `,` or `)` `` -- after a method argument in an expression, when
     neither follows.
-  * `` `value` or a literal `` -- at the start of an expression, when the
-    text ends or what is there can begin neither (a word other than `value`
-    begins a literal, so an unknown one is `Unexpected word` instead).
+  * `` a variable or a literal `` -- at the start of an expression, when the
+    text ends or what is there can begin neither (a word is a variable or a
+    reserved word, so this arises only for punctuation that opens no value,
+    such as `;` or `)`).
   * `` `[`, `.`, or end of expression `` -- after a step in an expression,
     when what follows begins none of those; in an expression list, `` `[`,
     `.`, `;`, or end of expression ``; inside parentheses, `` `[`, `.`, or
@@ -199,8 +200,8 @@ Each of these is located at the start of the offending token.
   or float, such as `007`, `1e`, or `1.0_`, where a value or a hole count is
   expected.
 * `Not an identifier: `<word>`.` -- A word where an identifier is required
-  (after `@` or after `.` in an expression) but which does not fit the
-  identifier syntax, such as `1abc` or `abc@1`.
+  (after `@`, or after `.` or as a variable in an expression) but which does
+  not fit the identifier syntax, such as `1abc` or `abc@1`.
 * `Invalid record key: `<word>`.` -- An unquoted record key (a word or number
   token) which is neither an identifier nor a minimal whole number, such as
   `01` or `a@1`.
@@ -349,7 +350,7 @@ line.
 ## Runtime errors
 
 A runtime error arises while evaluating an [accessor
-expression](./expressions.md) against a value. Evaluation stops at the first
+expression](./expressions.md) in an environment. Evaluation stops at the first
 step that fails, and the message names that step:
 
 ```
@@ -359,7 +360,12 @@ In step `<step>`: <message>
 `<step>` is the source text of the failing step (such as `[5]`, `["x"]`,
 `.length`, or `.hashUsing("fid1")`, the whole method call as written) with any
 whitespace around it removed, and `<message>` is one of the texts in the
-catalog below.
+catalog below. The one runtime error that arises before any step, and so is
+reported without the `In step` wrapper, is an unbound variable:
+
+* `Unbound variable: `<name>`.` -- The expression's base is a variable which
+  the environment does not bind. (`fvi` finds this before evaluating anything
+  and reports it as a usage error instead.)
 
 ### Runtime error catalog
 

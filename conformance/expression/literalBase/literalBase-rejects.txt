@@ -59,7 +59,7 @@ exit 2
 $ fvi 'x' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Unexpected word: `x`.
+fvi: Unbound variable: `x`.
 Try `fvi --help`.
 --
 exit 2
@@ -83,7 +83,7 @@ exit 2
 $ fvi '' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Expected `value` or a literal.
+fvi: Invalid expression: 1:1: Expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2
@@ -91,7 +91,7 @@ exit 2
 $ fvi ';value' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Unexpected token `;`; expected `value` or a literal.
+fvi: Invalid expression: 1:1: Unexpected token `;`; expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2

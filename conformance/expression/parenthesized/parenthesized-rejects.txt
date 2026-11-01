@@ -10,7 +10,7 @@ null
 $ fvi '()' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:2: Unexpected token `)`; expected `value` or a literal.
+fvi: Invalid expression: 1:2: Unexpected token `)`; expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2
@@ -42,7 +42,7 @@ exit 2
 $ fvi '(' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:2: Expected `value` or a literal.
+fvi: Invalid expression: 1:2: Expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2

@@ -200,12 +200,14 @@ $ fvi --value='"blorp"' --value='"bloop"'
 
 `--read=nothing` reads no input at all: stdin is not opened, and the
 expression list is evaluated exactly once, with its results written as usual.
-Since nothing is read, there is no `value`: every expression must have a
-literal as its base (see the [expressions](./language/expressions.md) page),
-and an expression argument is required. An expression that mentions `value`,
-a missing expression, `--read-from`, and `--read-format` (there is no input
-for it to describe) are each a usage error. This is the mode for computing
-something from values written on the command line:
+Since nothing is read, the environment binds no variable at all: every
+expression must stand on a literal (see the
+[expressions](./language/expressions.md) page), and an expression argument is
+required. An expression that mentions `value` (the usage error says so:
+``Unbound variable: `value` (there is no input with `--read=nothing`).``) or
+any other variable, a missing expression, `--read-from`, and `--read-format`
+(there is no input for it to describe) are each a usage error. This is the
+mode for computing something from values written on the command line:
 
 ```
 $ fvi --read=nothing '[1, 2, 3].length'
@@ -267,11 +269,16 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 
 A single (non-option) command-line argument is an expression list, one or more
 expressions separated by `;` (a single `;` is allowed at the end), to evaluate
-against each value that was read. Within an expression, `value` denotes the
-value that was read. Passing no argument is the same as just passing `value`,
-which is why the examples above simply echo their input back in canonical
-form. The expression language itself (the bracket, getter, and method steps,
-and what each yields) is specified in the language manual's
+against each value that was read. Expressions are evaluated in an environment
+of variable bindings, and `fvi` binds exactly one variable, `value`, to the
+value that was read (with `--read=nothing`, it binds nothing; see
+[Reading nothing](#reading-nothing)). Any other variable in the expression
+list is a usage error, ``Unbound variable: `<name>`.``, naming the first such
+variable in the order written and found before any input is read. Passing no
+argument is the same as just passing `value`, which is why the examples above
+simply echo their input back in canonical form. The expression language itself
+(variables, literals, the bracket, getter, and method steps, and what each
+yields) is specified in the language manual's
 [expressions](./language/expressions.md) page, and each
 [datatype](./language/datatypes) page lists the accessors that apply to that
 type.
@@ -510,7 +517,8 @@ A usage error (status `2`) is any of:
   read.
 * More than one non-option argument is given, or none is given with
   `--read=nothing`.
-* The expression mentions `value` with `--read=nothing`, where there is none.
+* The expression mentions a variable `fvi` does not bind: anything but
+  `value`, or `value` itself with `--read=nothing`, where there is none.
 * The expression cannot be parsed. The expression is part of the command
   line, so a malformed one is a usage error even though the message is a
   language-level syntax error.

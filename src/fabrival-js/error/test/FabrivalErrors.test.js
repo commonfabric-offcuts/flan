@@ -1,6 +1,6 @@
 import { FabricInteger } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalError, FabrivalInternalError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
-import { Expression } from '@this/expression';
+import { Environment, Expression } from '@this/expression';
 import { ValueParser } from '@this/parser';
 import { Base64Url } from '@this/util';
 
@@ -40,7 +40,8 @@ describe('FabrivalRuntimeError', () => {
     let caught = null;
 
     try {
-      Expression.parse('value[1]').evaluate(new FabricInteger(1n));
+      Expression.parse('value[1]')
+        .evaluate(Environment.EMPTY.with('value', new FabricInteger(1n)));
     } catch (e) {
       caught = e;
     }

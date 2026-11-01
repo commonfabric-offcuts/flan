@@ -74,7 +74,7 @@ $ fvi --read=nothing '((1)).type'
 $ fvi --read=nothing '(value).type'
 --
 stderr:
-fvi: `value` is not available with `--read=nothing`.
+fvi: Unbound variable: `value` (there is no input with `--read=nothing`).
 Try `fvi --help`.
 --
 exit 2

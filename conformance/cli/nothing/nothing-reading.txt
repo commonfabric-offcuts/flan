@@ -1,6 +1,7 @@
 #
-# `--read=nothing`: no input is read, and the expression list is evaluated
-# exactly once, every expression standing on a literal.
+# `--read=nothing`: no input is read, the environment binds no variable, and
+# the expression list is evaluated exactly once, every expression standing on
+# a literal.
 #
 
 $ fvi --read=nothing '[1, 2, 3].length'
@@ -18,12 +19,12 @@ fval1:"a"
 --
 
 #
-# `value` is not available, even as the default expression.
+# `value` is unbound, even as the default expression.
 #
 $ fvi --read=nothing value
 --
 stderr:
-fvi: `value` is not available with `--read=nothing`.
+fvi: Unbound variable: `value` (there is no input with `--read=nothing`).
 Try `fvi --help`.
 --
 exit 2
@@ -31,7 +32,7 @@ exit 2
 $ fvi --read=nothing '[1].length; value.type'
 --
 stderr:
-fvi: `value` is not available with `--read=nothing`.
+fvi: Unbound variable: `value` (there is no input with `--read=nothing`).
 Try `fvi --help`.
 --
 exit 2

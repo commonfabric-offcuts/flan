@@ -58,6 +58,40 @@ beforeAll(() => {
   Fabrival.init();
 });
 
+describe('variables', () => {
+  test('binds `value` to each value read', () => {
+    const result = run(
+      ['--read-from=in.fval', '--write-format=compact', 'value.type; value'],
+      { 'in.fval': '[1] "a"' });
+
+    expect(result).toStrictEqual(
+      { status: 0, stdout: '"array"\n[1]\n"string"\n"a"\n', stderr: '' });
+  });
+
+  test('is a usage error for an unbound variable, naming the first in source order', () => {
+    for (const [expression, name] of [
+      ['foo', 'foo'],
+      ['foo.length', 'foo'],
+      ['(foo)', 'foo'],
+      ['value; foo', 'foo'],
+      ['bar; foo; value', 'bar'],
+      ['(value["a"]).length; (x)[0]; y', 'x']
+    ]) {
+      const result = run(['--read-from=in.fval', expression], { 'in.fval': '[1]' });
+
+      expect(result.status).toBe(2);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toBe(
+        `fvi: Unbound variable: \`${name}\`.\nTry \`fvi --help\`.\n`);
+    }
+  });
+
+  test('keeps the reserved words as literals', () => {
+    expect(run(['--read=nothing', '--write-format=compact', 'true.type; null.type; nan.type']))
+      .toStrictEqual({ status: 0, stdout: '"boolean"\n"null"\n"float"\n', stderr: '' });
+  });
+});
+
 describe('--read=nothing', () => {
   test('evaluates the expression list once, opening no source', () => {
     const result =
@@ -67,15 +101,24 @@ describe('--read=nothing', () => {
   });
 
   test('is a usage error for an expression which mentions `value`', () => {
-    for (const expression of ['value', '[1].length; value.type']) {
+    for (const expression of ['value', '[1].length; value.type', '(value)']) {
       const result = run(['--read=nothing', expression]);
 
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        'fvi: `value` is not available with `--read=nothing`.\n'
+        'fvi: Unbound variable: `value` (there is no input with `--read=nothing`).\n'
         + 'Try `fvi --help`.\n');
     }
+  });
+
+  test('is a usage error for any other variable, without the hint', () => {
+    const result = run(['--read=nothing', '[1].length; foo']);
+
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe(
+      'fvi: Unbound variable: `foo`.\nTry `fvi --help`.\n');
   });
 
   test('is a usage error without an expression', () => {

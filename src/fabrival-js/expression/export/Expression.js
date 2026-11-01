@@ -7,19 +7,22 @@ import { ValueParser } from '@this/parser';
 import { IdentifierUtil } from '@this/util';
 
 import { Step } from '#p/Step';
+import { Variable } from '#p/Variable';
+import { Environment } from '#x/Environment';
 
 /**
- * A parsed expression, per the manual's expressions page: a base, which is
- * the reference `value`, a literal (any value in FVAL syntax, with no format
- * prefix), or a parenthesized expression, followed by zero or more steps,
- * each `[<key>]` (a string or integer literal), `.<name>`, or
- * `.<name>(<arguments>)`. Evaluate it against a value with {@link #evaluate};
- * a literal base ignores that value and starts from the literal.
+ * A parsed expression, per the manual's expressions page: a base, which is a
+ * variable (an identifier naming a binding in the environment), a literal
+ * (any value in FVAL syntax, with no format prefix), or a parenthesized
+ * expression, followed by zero or more steps, each `[<key>]` (a string or
+ * integer literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate it in an
+ * {@link Environment} with {@link #evaluate}; {@link #freeVariables} says
+ * which names that environment must bind.
  */
 export class Expression {
   /**
-   * @type {?(BaseFabricValue|Expression)} The base: a literal, a
-   * parenthesized expression, or `null` for the reference `value`.
+   * @type {Variable|BaseFabricValue|Expression} The base: a variable, a
+   * literal, or a parenthesized expression.
    */
   #base;
 
@@ -30,15 +33,15 @@ export class Expression {
    * Constructs an instance. Use {@link #parse} rather than calling this
    * directly.
    *
-   * @param {?(BaseFabricValue|Expression)} base The base: a literal, a
-   *   parenthesized expression, or `null` for the reference `value`.
+   * @param {Variable|BaseFabricValue|Expression} base The base: a variable,
+   *   a literal, or a parenthesized expression.
    * @param {Array<Step>} steps The steps.
    */
   constructor(base, steps) {
-    if ((base !== null) && !(base instanceof BaseFabricValue)
+    if (!(base instanceof Variable) && !(base instanceof BaseFabricValue)
         && !(base instanceof Expression)) {
       throw FabrivalArgumentError.mustBe(
-        'base', 'BaseFabricValue, Expression, or null');
+        'base', 'Variable, BaseFabricValue, or Expression');
     } else if (!steps.every((step) => step instanceof Step)) {
       throw FabrivalArgumentError.mustBe('steps', 'Array<Step>');
     }
@@ -49,20 +52,29 @@ export class Expression {
   }
 
   /**
-   * @returns {?(BaseFabricValue|Expression)} The base: a literal, a
-   * parenthesized expression, or `null` for the reference `value`.
+   * @returns {Variable|BaseFabricValue|Expression} The base: a variable, a
+   * literal, or a parenthesized expression.
    */
   get base() {
     return this.#base;
   }
 
   /**
-   * @returns {boolean} Whether this expression refers to `value`, directly or
-   * inside parentheses.
+   * @returns {ReadonlyArray<string>} The names of the variables this expression
+   * refers to, directly or inside parentheses, each once, in order of first
+   * appearance; frozen. The environment it is evaluated in must bind them
+   * all.
    */
-  get referencesValue() {
-    return (this.#base === null)
-      || ((this.#base instanceof Expression) && this.#base.referencesValue);
+  get freeVariables() {
+    const base = this.#base;
+
+    if (base instanceof Variable) {
+      return Object.freeze([base.name]);
+    } else if (base instanceof Expression) {
+      return base.freeVariables;
+    } else {
+      return Expression.#NO_VARIABLES;
+    }
   }
 
   /** @returns {number} The number of steps. */
@@ -71,11 +83,10 @@ export class Expression {
   }
 
   /**
-   * Evaluates this expression against the given value: the steps are applied
-   * to it in order; or, when the base is a literal, to the literal, in which
-   * case the value may be `null` (there need not be one); or, when the base
-   * is a parenthesized expression, to that expression's result. A getter step
-   * reads
+   * Evaluates this expression in the given environment: the base evaluates to
+   * the value bound to its name (a variable), to itself (a literal), or to
+   * its own result (a parenthesized expression), and the steps are applied to
+   * that in order. A getter step reads
    * the like-named `_model_<name>` getter on the current value; a bracket step
    * calls its `_model_get()`; a method step calls the like-named
    * `_model_<name>()` method with the step's arguments. Either way, the value
@@ -88,9 +99,8 @@ export class Expression {
    * {@link BaseFabricValue.DEFAULT_HASH_ALGORITHM} unless the caller names
    * another here (`fvi` takes it from `--default-hash`).
    *
-   * @param {?BaseFabricValue} value The value to evaluate against, or `null`
-   *   if there is none, which is allowed only when the expression does not
-   *   refer to it (see {@link #referencesValue}).
+   * @param {Environment} env The environment, which must bind every name in
+   *   {@link #freeVariables}.
    * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
    *   options: `defaultHashAlgorithm` is the algorithm `.hash` uses, which
    *   must be registered (one of {@link BaseFabricValue.HASH_ALGORITHMS});
@@ -98,21 +108,24 @@ export class Expression {
    *   `Fabrival.init()`'s business, so a `.hash` step without it fails as a
    *   runtime error naming the default.
    * @returns {BaseFabricValue} The result.
-   * @throws {FabrivalRuntimeError} Thrown if any step cannot be applied.
+   * @throws {FabrivalRuntimeError} Thrown if a variable is unbound or any step
+   *   cannot be applied.
    */
-  evaluate(value, options = null) {
+  evaluate(env, options = null) {
+    if (!(env instanceof Environment)) {
+      throw FabrivalArgumentError.mustBe('env', 'Environment');
+    }
+
     const given = options?.defaultHashAlgorithm ?? null;
+    const base  = this.#base;
     let   current;
 
-    if (this.#base === null) {
-      current = BaseFabricValue.mustBeValue(value);
+    if (base instanceof Variable) {
+      current = env.lookup(base.name);
+    } else if (base instanceof Expression) {
+      current = base.evaluate(env, options);
     } else {
-      if (value !== null) {
-        BaseFabricValue.mustBeValue(value);
-      }
-      current = (this.#base instanceof Expression)
-        ? this.#base.evaluate(value, options)
-        : this.#base;
+      current = base;
     }
 
     if ((given !== null) && !BaseFabricValue.HASH_ALGORITHMS.includes(given)) {
@@ -139,6 +152,9 @@ export class Expression {
   //
   // Static members
   //
+
+  /** @type {ReadonlyArray<string>} Empty, for {@link #freeVariables}. */
+  static #NO_VARIABLES = Object.freeze([]);
 
   /**
    * Parses expression text.
@@ -296,8 +312,8 @@ export class Expression {
      * @param {boolean} inList Whether a `;` may end the expression.
      * @param {boolean} [inParens] Whether a `)` ends the expression (and
      *   the end of the text is an error).
-     * @returns {{ base: ?(BaseFabricValue|Expression), steps: Array<Step> }}
-     *   The base (`null` for the reference `value`) and the steps.
+     * @returns {{ base: Variable|BaseFabricValue|Expression,
+     *   steps: Array<Step> }} The base and the steps.
      */
     parseExpression(inList, inParens = false) {
       const base  = this.#parseBase();
@@ -345,21 +361,22 @@ export class Expression {
     }
 
     /**
-     * Parses the base of an expression: the word `value`, a literal, or a
-     * parenthesized expression. The one token of lookahead decides which:
-     * `value` is the reference; a bare `(` opens a parenthesized expression
-     * (the bracketed literal forms open with the tokens `[:` and `[#`, so a
-     * lone `[` is an array); and
-     * anything else that can begin a value begins a literal, which the value
-     * parser then reads in full (so an error inside it is the value parser's
-     * error). A format prefix is not allowed on a literal here.
+     * Parses the base of an expression: a variable, a literal, or a
+     * parenthesized expression. The one token of lookahead decides which: a
+     * word is a literal if the value syntax reserves it (`true`, `null`, and
+     * so on; `void` too, though it is not a value on its own), and otherwise
+     * a variable, which must be an identifier; a bare `(` opens a
+     * parenthesized expression (the bracketed literal forms open with the
+     * tokens `[:` and `[#`, so a lone `[` is an array); and anything else
+     * that can begin a value begins a literal, which the value parser then
+     * reads in full (so an error inside it is the value parser's error). A
+     * format prefix is not allowed on a literal here.
      *
-     * @returns {?(BaseFabricValue|Expression)} The literal or parenthesized
-     *   expression, or `null` for the reference.
+     * @returns {Variable|BaseFabricValue|Expression} The base.
      */
     #parseBase() {
       const token = this._prot_next();
-      const what  = '`value` or a literal';
+      const what  = 'a variable or a literal';
 
       switch (token.kind) {
         case 'end': {
@@ -367,18 +384,18 @@ export class Expression {
         }
 
         case 'word': {
-          if (token.text === 'value') {
-            return null;
-          }
-
           const prefix = this._prot_consumeFormatPrefix(token);
 
           if (prefix !== null) {
             throw FabrivalSyntaxError.formatPrefixInExpression(
               prefix, token.location);
+          } else if (ValueParser.RESERVED_WORDS.includes(token.text)) {
+            break;
+          } else if (!IdentifierUtil.isIdentifier(token.text)) {
+            throw FabrivalSyntaxError.notIdentifier(token.text, token.location);
           }
 
-          break;
+          return new Variable(token.text);
         }
 
         case 'punctuation': {

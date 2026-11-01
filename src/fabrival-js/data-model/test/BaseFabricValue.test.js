@@ -4,9 +4,11 @@ import {
   FabricString, FabricSymbol, FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Expression } from '@this/expression';
+import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { ValueParser } from '@this/parser';
+
+const env = (value) => Environment.EMPTY.with('value', value);
 
 const int    = (n) => new FabricInteger(BigInt(n));
 const str    = (s) => new FabricString(s);
@@ -78,7 +80,7 @@ describe('BaseFabricValue', () => {
     for (const [value, names] of cases) {
       for (const name of names) {
         expect(BaseFabricValue.ACCESSOR_NAMES).toContain(name);
-        expect(() => Expression.parse(`value.${name}`).evaluate(value)).toThrow(FabrivalRuntimeError);
+        expect(() => Expression.parse(`value.${name}`).evaluate(env(value))).toThrow(FabrivalRuntimeError);
       }
     }
   });
@@ -92,7 +94,7 @@ describe('BaseFabricValue', () => {
 
   test('bracket access checks the key type', () => {
     expect('_model_get' in int(1)).toBe(false);
-    expect(() => Expression.parse('value[0]').evaluate(int(1))).toThrow(FabrivalRuntimeError);
+    expect(() => Expression.parse('value[0]').evaluate(env(int(1)))).toThrow(FabrivalRuntimeError);
     expect(() => parse('{ 1: "x" }')._model_get(int(1))).toThrow(FabrivalRuntimeError);
     expect(() => parse('[1]')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('"ab"')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
@@ -244,9 +246,9 @@ describe('methods', () => {
 
     expect(BaseFabricValue.ACCESSOR_NAMES).toContain('hash');
     expect('_model_hash' in value).toBe(false);
-    expect(Expression.parse('value.hash').evaluate(value, { defaultHashAlgorithm: 'fid1' })
+    expect(Expression.parse('value.hash').evaluate(env(value), { defaultHashAlgorithm: 'fid1' })
       .equals(Fid1.hash(value))).toBe(true);
-    expect(Expression.parse('value.hash').evaluate(value)
+    expect(Expression.parse('value.hash').evaluate(env(value))
       .equals(Fid1.hash(value))).toBe(true);
   });
 

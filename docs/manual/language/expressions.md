@@ -4,7 +4,10 @@ Language: expressions
 An expression names a part of a value. Starting from a base value, each step
 picks out something about the value it is applied to (an element, a property,
 a payload, a count, and so on), and the result of one step is the value that
-the next step applies to.
+the next step applies to. An expression is evaluated in an **environment**, a
+set of bindings of names to values, which is how it gets at the value being
+operated on: the context that evaluates the expression decides what the
+environment binds.
 
 This page is the specification of the expression language: its syntax, how
 expressions are evaluated, and how they fail. It does not list every accessor:
@@ -19,27 +22,36 @@ each value read, is described in the [`fvi` manual](../fvi.md#expressions).
 ```
 expressionList ::= expression (";" expression)* ";"?
 expression     ::= base step*
-base           ::= "value" | literal | "(" expression ")"
+base           ::= variable | literal | "(" expression ")"
+variable       ::= identifier
 step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
 key            ::= string | integer
 name           ::= identifier
 arguments      ::= value ("," value)*
 ```
 
-* The `base` is either the word `value`, which is however the surrounding
-  context names the value being operated on (in `fvi`, the value that was
-  read), or a `literal`: any value written in the ordinary FVAL syntax, of any
-  type, with comments and whitespace inside it as that syntax allows, but
-  without the `fval1:` format prefix (writing one is a syntax error). A
-  literal is purely literal: `value` is not a reference inside one, so
-  `[value]` is a syntax error, as it is in any FVAL text. (Expressions that
-  refer to the value from inside a literal are not yet part of the language.)
+* A `variable` is an identifier (the same syntax as an unquoted record key: a
+  letter followed by letters and digits), which names a binding in the
+  environment the expression is evaluated in. Which names are bound is the
+  evaluating context's business: `fvi` binds `value` to the value that was
+  read (and nothing at all with `--read=nothing`), as its
+  [manual](../fvi.md#expressions) describes. The words the value syntax
+  reserves (`true`, `false`, `null`, `undefined`, `infinity`, `nan`, and
+  `void`) are never variables: the first six are literals, and `void` is a
+  syntax error, as it is anywhere a value is expected. A word which is not an
+  identifier (`a_b`, `Tag@1`) is a syntax error.
+* A `literal` is any value written in the ordinary FVAL syntax, of any type,
+  with comments and whitespace inside it as that syntax allows, but without
+  the `fval1:` format prefix (writing one is a syntax error). A literal is
+  purely literal: a variable is not a reference inside one, so `[value]` is a
+  syntax error, as it is in any FVAL text. (Expressions that refer to
+  variables from inside a literal are not yet part of the language.)
 * A base may also be a **parenthesized expression**: `(` then a single
   expression (a base and its steps, not a list, so a `;` inside the
   parentheses is a syntax error, as is an empty `()`) then `)`. It evaluates
   to that expression's result, and the steps after the `)` apply to that:
-  `(value["a"]).length`, `((1)).type`. Inside the parentheses, `value` is the
-  reference it is anywhere else. A `(` always opens a parenthesized
+  `(value["a"]).length`, `((1)).type`. Inside the parentheses, a variable is
+  the reference it is anywhere else. A `(` always opens a parenthesized
   expression; the bracketed literal forms `[: :]` (instances and primitive
   forms) and `[# #]` begin with two-character tokens of their own, so a lone
   `[` always begins an array.
@@ -71,13 +83,13 @@ arguments      ::= value ("," value)*
 
 An `expressionList` is one or more expressions separated by `;`, with a
 single `;` allowed at the end; it is what a context that evaluates several
-expressions against one value (such as `fvi`'s command line) accepts, each
+expressions in one environment (such as `fvi`'s command line) accepts, each
 expression being evaluated in order. An empty list, and an empty element
 (`;;`, or a leading `;`), are syntax errors.
 
 ### Examples
 
-From `fvi`, where the base is `value`:
+From `fvi`, which binds the variable `value` to each value read:
 
 ```
 $ fvi 'value[2]' <<<'["a", "b", "c", "d"]'
@@ -127,10 +139,12 @@ $ fvi '(value["a"]).length; ((value)["a"])[1]' <<<'{ a: [1, 2] }'
 
 ## Evaluation
 
-* The base evaluates to the value it names: the value being operated on for
-  `value`; for a literal, the literal itself (parsed once, when the
-  expression is); and for a parenthesized expression, that expression's
-  result.
+* An expression is evaluated in an environment. The base evaluates to the
+  value it names: for a variable, the value the environment binds to its
+  name, and it is a runtime error if the environment binds no such name; for
+  a literal, the literal itself (parsed once, when the expression is); and
+  for a parenthesized expression, that expression's result, in the same
+  environment.
 * Steps are applied left to right. `value[1]["x"][2]` gets element 1 of the
   base, then property `"x"` of that, then element 2 of that.
 * The result of every step is itself an ordinary `FabricValue`: `.length`
@@ -148,14 +162,17 @@ $ fvi '(value["a"]).length; ((value)["a"])[1]' <<<'{ a: [1, 2] }'
 * One getter, `.hash`, depends on something besides the value: the default
   hash algorithm, which whatever evaluates the expression supplies. See the
   [hashing](./hashing.md) page.
-* In an expression list, the expressions are evaluated in order, each against
-  the same base value, and each yields its own result.
+* In an expression list, the expressions are evaluated in order, each in the
+  same environment, and each yields its own result.
 
 ## Errors
 
 Expressions are strict. There is no "missing" result, and no silent fallback
 to `undefined` or `null`. The system reports a runtime error due to:
 
+* A variable which the environment does not bind. (A context may well check
+  for this before evaluating anything, as `fvi` does, reporting it as its own
+  kind of error; the runtime error is what the library itself reports.)
 * An attempt to access a key or index that doesn't exist on a value (including
   if the value has no keys or indices). Negative indices and array holes count
   as nonexistent, and so does a key of the wrong type: record keys are always
@@ -166,9 +183,9 @@ to `undefined` or `null`. The system reports a runtime error due to:
 * A method call whose name is not a method, whose argument count is wrong, or
   whose arguments are not what the method accepts.
 
-An error in any step is an error for the whole expression; no later step is
-evaluated. In an expression list, evaluation stops at the failing expression:
-the results of the expressions before it stand, and none after it is
+An error in the base or in any step is an error for the whole expression; no
+later step is evaluated. In an expression list, evaluation stops at the failing
+expression: the results of the expressions before it stand, and none after it is
 evaluated. The exact text of every runtime error is specified in the
 [errors](./errors.md#runtime-errors) page.
 

@@ -1,0 +1,142 @@
+#
+# Variables as expression bases: any identifier is a variable, naming a
+# binding in the environment; `fvi` binds only `value` (and nothing with
+# `--read=nothing`), so any other variable is a usage error naming the first
+# unbound one in the order written. The reserved words stay literals.
+#
+
+array.fval:
+[1, 2]
+--
+
+#
+# `value` is the one bound variable.
+#
+$ fvi --write-format=compact 'value; value.type; (value)[1]' < array.fval
+[1,2]
+"array"
+2
+--
+
+#
+# The reserved words are literals, not variables.
+#
+$ fvi --read=nothing --write-format=compact 'true.type; false.type; null.type; undefined.type; infinity.type; nan.type'
+"boolean"
+"boolean"
+"null"
+"undefined"
+"float"
+"float"
+--
+
+#
+# An unbound variable is a usage error, found before any input is read.
+#
+$ fvi foo < array.fval
+--
+stderr:
+fvi: Unbound variable: `foo`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi foo.length < array.fval
+--
+stderr:
+fvi: Unbound variable: `foo`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '(foo)' < array.fval
+--
+stderr:
+fvi: Unbound variable: `foo`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value; foo' < array.fval
+--
+stderr:
+fvi: Unbound variable: `foo`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# The first unbound variable in the order written is the one named.
+#
+$ fvi 'bar; foo; value' < array.fval
+--
+stderr:
+fvi: Unbound variable: `bar`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '(value[0]).type; ((x))[0]; y' < array.fval
+--
+stderr:
+fvi: Unbound variable: `x`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# A variable which looks like, but is not, `value`.
+#
+$ fvi value1 < array.fval
+--
+stderr:
+fvi: Unbound variable: `value1`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi Value < array.fval
+--
+stderr:
+fvi: Unbound variable: `Value`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# With `--read=nothing`, `value` is unbound too, and the message says why.
+#
+$ fvi --read=nothing value
+--
+stderr:
+fvi: Unbound variable: `value` (there is no input with `--read=nothing`).
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read=nothing '[1].length; foo'
+--
+stderr:
+fvi: Unbound variable: `foo`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# A word which is not an identifier is a syntax error, not a variable.
+#
+$ fvi a_b < array.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Not an identifier: `a_b`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'void' < array.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2

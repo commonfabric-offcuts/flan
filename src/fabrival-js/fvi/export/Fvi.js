@@ -1,5 +1,5 @@
 import {
-  AnsiRenderer, BaseFabricValue, Expression, FabricString,
+  AnsiRenderer, BaseFabricValue, Environment, Expression, FabricString,
   FabrivalArgumentError, FabrivalError, FabrivalSyntaxError, Fvj1Parser,
   Fvj1Stringifier, JsonParser, JsonStringifier, JsoncParser, Palette, Span,
   Stringifier, Utf8Decoder, ValueParser
@@ -185,15 +185,25 @@ evaluated; 2 for a usage error.`;
       throw e;
     }
 
-    // With `--read=nothing`, there is no value: every expression must stand
-    // on a literal, and the list is evaluated exactly once.
-    if (options.read === 'nothing') {
-      if (expressions.some((e) => e.referencesValue)) {
-        Fvi.#usageError(io,
-          '`value` is not available with `--read=nothing`.');
-      }
+    // The environment binds `value` to each value read, or nothing at all
+    // with `--read=nothing`. Every variable the expressions mention must be
+    // one of those, found before any input is read.
+    const nothing = (options.read === 'nothing');
+    const bound   = nothing ? [] : ['value'];
 
-      Fvi.#writeResults(expressions, null, null, options, renderer, output, io);
+    for (const name of Fvi.#freeVariablesOf(expressions)) {
+      if (!bound.includes(name)) {
+        const hint = (nothing && (name === 'value'))
+          ? ' (there is no input with `--read=nothing`)'
+          : '';
+        Fvi.#usageError(io, `Unbound variable: \`${name}\`${hint}.`);
+      }
+    }
+
+    // With `--read=nothing`, the list is evaluated exactly once.
+    if (nothing) {
+      Fvi.#writeResults(
+        expressions, Environment.EMPTY, null, options, renderer, output, io);
       return 0;
     }
 
@@ -221,8 +231,9 @@ evaluated; 2 for a usage error.`;
         }
 
         for (const value of values) {
+          const env = Environment.EMPTY.with('value', value);
           Fvi.#writeResults(
-            expressions, value, source.name, options, renderer, output, io);
+            expressions, env, source.name, options, renderer, output, io);
         }
       } catch (e) {
         if (e instanceof FabrivalError) {
@@ -237,12 +248,12 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Evaluates each expression against a value, writing each result as it is
-   * produced. A runtime error is reported and ends the run with status 1.
+   * Evaluates each expression in an environment, writing each result as it
+   * is produced. A runtime error is reported and ends the run with status 1.
    *
    * @param {Array<Expression>} expressions The expressions.
-   * @param {?BaseFabricValue} value The value, or `null` with
-   *   `--read=nothing`, where every expression has a literal base.
+   * @param {Environment} env The environment: `value` bound to the value
+   *   read, or empty with `--read=nothing`.
    * @param {?string} sourceName The name of the value's source, for errors,
    *   or `null` if there is no source.
    * @param {Options} options The options.
@@ -252,7 +263,7 @@ evaluated; 2 for a usage error.`;
    * @param {object} io The I/O environment.
    */
   static #writeResults(
-      expressions, value, sourceName, options, renderer, output, io) {
+      expressions, env, sourceName, options, renderer, output, io) {
     const format = options.writeFormat;
     const write  = (spans) => {
       const text = (renderer === null)
@@ -263,7 +274,7 @@ evaluated; 2 for a usage error.`;
 
     try {
       for (const expression of expressions) {
-        const result = expression.evaluate(value, {
+        const result = expression.evaluate(env, {
           defaultHashAlgorithm: options.defaultHash
         });
         const spans = Fvi.#spansOf(result, format);
@@ -356,6 +367,27 @@ evaluated; 2 for a usage error.`;
     } else {
       return prefixed ? Stringifier.COMPACT_PREFIXED : Stringifier.COMPACT;
     }
+  }
+
+  /**
+   * Gets the variables an expression list refers to, each once, in order of
+   * first appearance across the list.
+   *
+   * @param {Array<Expression>} expressions The expressions.
+   * @returns {Array<string>} The names.
+   */
+  static #freeVariablesOf(expressions) {
+    const result = [];
+
+    for (const expression of expressions) {
+      for (const name of expression.freeVariables) {
+        if (!result.includes(name)) {
+          result.push(name);
+        }
+      }
+    }
+
+    return result;
   }
 
   /**

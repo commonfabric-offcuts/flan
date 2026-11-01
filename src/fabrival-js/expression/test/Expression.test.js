@@ -1,11 +1,21 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
-import { Expression } from '@this/expression';
+import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { ValueParser } from '@this/parser';
 
-const evaluate = (expr, text) =>
-  Expression.parse(expr).evaluate(ValueParser.parseOne(text));
+const env = (text) => Environment.EMPTY.with('value', ValueParser.parseOne(text));
+
+const evaluate = (expr, text) => Expression.parse(expr).evaluate(env(text));
+
+/**
+ * Gets the name of an expression's variable base.
+ *
+ * @param {Expression} expression The expression.
+ * @returns {string} The name.
+ */
+const baseName = (expression) =>
+  /** @type {{ name: string }} */ (expression.base).name;
 
 beforeAll(() => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -18,7 +28,6 @@ describe('parse()', () => {
 
   test.each([
     [''],
-    ['x'],
     [';'],
     ['fval1: 1'],
     ['[value]'],
@@ -28,7 +37,7 @@ describe('parse()', () => {
     ['value[a]'],
     ['value.1'],
     ['value 1'],
-    ['values'],
+    ['a_b'],
     ['value.1abc'],
     ['value[1 2]']
   ])('rejects %s', (text) => {
@@ -37,9 +46,8 @@ describe('parse()', () => {
 
   test.each`
     text          | message
-    ${''}         | ${'1:1: Expected `value` or a literal.'}
-    ${'x'}        | ${'1:1: Unexpected word: `x`.'}
-    ${';'}        | ${'1:1: Unexpected token `;`; expected `value` or a literal.'}
+    ${''}         | ${'1:1: Expected a variable or a literal.'}
+    ${';'}        | ${'1:1: Unexpected token `;`; expected a variable or a literal.'}
     ${'fval1: 1'} | ${'1:1: Format prefix `fval1:` is not allowed in an expression.'}
     ${'fval1:1'}  | ${'1:1: Format prefix `fval1:` is not allowed in an expression.'}
     ${'fval2: 1'} | ${'1:1: Format prefix `fval2:` is not allowed in an expression.'}
@@ -71,19 +79,19 @@ describe('parseList()', () => {
     const list = Expression.parseList('value["a;b"]; value.type');
 
     expect(list.length).toBe(2);
-    expect(list[0].evaluate(ValueParser.parseOne('{ "a;b": 5 }')).value)
+    expect(list[0].evaluate(env('{ "a;b": 5 }')).value)
       .toBe(5n);
   });
 
   test('rejects an empty list or an empty element, with a location', () => {
     expect(() => Expression.parseList(''))
-      .toThrow('1:1: Expected `value` or a literal.');
+      .toThrow('1:1: Expected a variable or a literal.');
     expect(() => Expression.parseList(';value'))
-      .toThrow('1:1: Unexpected token `;`; expected `value` or a literal.');
+      .toThrow('1:1: Unexpected token `;`; expected a variable or a literal.');
     expect(() => Expression.parseList('value;;value'))
-      .toThrow('1:7: Unexpected token `;`; expected `value` or a literal.');
+      .toThrow('1:7: Unexpected token `;`; expected a variable or a literal.');
     expect(() => Expression.parseList('value;;'))
-      .toThrow('1:7: Unexpected token `;`; expected `value` or a literal.');
+      .toThrow('1:7: Unexpected token `;`; expected a variable or a literal.');
     expect(() => Expression.parseList('value.type; value['))
       .toThrow('1:19: Expected a string or integer key.');
     expect(() => Expression.parseList('value value'))
@@ -125,10 +133,9 @@ describe('literal bases', () => {
   `('parses $text as a literal base with $steps step(s)', ({ text, typeName, steps }) => {
     const expression = Expression.parse(text);
 
-    expect(expression.base).not.toBeNull();
+    expect(expression.base).toBeInstanceOf(BaseFabricValue);
     expect(expression.stepCount).toBe(steps);
-    expect(expression.evaluate(ValueParser.parseOne('"ignored"')).typeName)
-      .toBe(typeName);
+    expect(expression.evaluate(env('"ignored"')).typeName).toBe(typeName);
   });
 
   test.each`
@@ -153,17 +160,17 @@ describe('literal bases', () => {
 
       expect(expression.base).toBeInstanceOf(Expression);
       expect(expression.stepCount).toBe(steps);
-      expect(expression.evaluate(ValueParser.parseOne('{ a: [1, 2] }'))
+      expect(expression.evaluate(env('{ a: [1, 2] }'))
         .equals(ValueParser.parseOne(result))).toBe(true);
     });
 
   test.each`
     text          | message
-    ${'()'}       | ${'1:2: Unexpected token `)`; expected `value` or a literal.'}
+    ${'()'}       | ${'1:2: Unexpected token `)`; expected a variable or a literal.'}
     ${'(1; 2)'}   | ${'1:3: Unexpected token `;`; expected `[`, `.`, or `)`.'}
     ${'(1'}       | ${'1:3: Expected `[`, `.`, or `)`.'}
     ${'1)'}       | ${'1:2: Unexpected token `)`; expected `[`, `.`, or end of expression.'}
-    ${'('}        | ${'1:2: Expected `value` or a literal.'}
+    ${'('}        | ${'1:2: Expected a variable or a literal.'}
     ${'(1).'}     | ${'1:5: Expected an identifier.'}
     ${'((1)'}     | ${'1:5: Expected `[`, `.`, or `)`.'}
     ${'(1))'}     | ${'1:4: Unexpected token `)`; expected `[`, `.`, or end of expression.'}
@@ -172,15 +179,15 @@ describe('literal bases', () => {
     expect(() => Expression.parse(text)).toThrow(message);
   });
 
-  test('a parenthesized `value` is a reference; a literal is not', () => {
-    expect(Expression.parse('(value).type').referencesValue).toBe(true);
-    expect(Expression.parse('((value["a"]))').referencesValue).toBe(true);
-    expect(Expression.parse('(1).type').referencesValue).toBe(false);
-    expect(Expression.parse('value').referencesValue).toBe(true);
-    expect(Expression.parse('[1]').referencesValue).toBe(false);
-    expect(Expression.parse('((1))').evaluate(null).value).toBe(1n);
-    expect(() => Expression.parse('(value)').evaluate(null))
-      .toThrow(FabrivalArgumentError);
+  test('a parenthesized variable is a reference; a literal is not', () => {
+    expect(Expression.parse('(value).type').freeVariables).toStrictEqual(['value']);
+    expect(Expression.parse('((x["a"]))').freeVariables).toStrictEqual(['x']);
+    expect(Expression.parse('(1).type').freeVariables).toStrictEqual([]);
+    expect(Expression.parse('value').freeVariables).toStrictEqual(['value']);
+    expect(Expression.parse('[1]').freeVariables).toStrictEqual([]);
+    expect(Expression.parse('((1))').evaluate(Environment.EMPTY).value).toBe(1n);
+    expect(() => Expression.parse('(value)').evaluate(Environment.EMPTY))
+      .toThrow('Unbound variable: `value`.');
   });
 
   test('reports a runtime error inside parentheses once, naming its step', () => {
@@ -192,9 +199,9 @@ describe('literal bases', () => {
       .toThrow('In step `[0]`: Cannot index a value of type `integer`.');
   });
 
-  test('`value` is the reference, with a `null` base', () => {
-    expect(Expression.parse('value').base).toBeNull();
-    expect(Expression.parse('value.type').base).toBeNull();
+  test('`value` is a variable like any other', () => {
+    expect(baseName(Expression.parse('value'))).toBe('value');
+    expect(baseName(Expression.parse('value.type'))).toBe('value');
   });
 
   test('evaluates from the literal, ignoring the given value', () => {
@@ -204,12 +211,14 @@ describe('literal bases', () => {
       .toBe(true);
   });
 
-  test('may be evaluated with no value, but a given one is still checked', () => {
-    expect(Expression.parse('[1].length').evaluate(null).value).toBe(1n);
-    expect(() => Expression.parse('[1]').evaluate(1n))
+  test('may be evaluated in the empty environment; the environment is checked', () => {
+    expect(Expression.parse('[1].length').evaluate(Environment.EMPTY).value).toBe(1n);
+    expect(() => Expression.parse('[1]').evaluate(null))
       .toThrow(FabrivalArgumentError);
-    expect(() => Expression.parse('value').evaluate(null))
+    expect(() => Expression.parse('[1]').evaluate(ValueParser.parseOne('1')))
       .toThrow(FabrivalArgumentError);
+    expect(() => Expression.parse('value').evaluate(Environment.EMPTY))
+      .toThrow(FabrivalRuntimeError);
   });
 
   test('reports a runtime error in a step on a literal as usual', () => {
@@ -219,12 +228,75 @@ describe('literal bases', () => {
       .toThrow('In step `[0]`: Cannot index a value of type `integer`.');
   });
 
-  test('lists mix literals and `value`', () => {
+  test('lists mix literals and variables', () => {
     const list = Expression.parseList('"a;b".length; value');
 
     expect(list.length).toBe(2);
-    expect(list[0].base).not.toBeNull();
-    expect(list[1].base).toBeNull();
+    expect(list[0].base).toBeInstanceOf(BaseFabricValue);
+    expect(baseName(list[1])).toBe('value');
+  });
+});
+
+describe('variables', () => {
+  test.each([
+    ['value'], ['x'], ['value1'], ['v'], ['Value'], ['a1b2'], ['foo']
+  ])('parses %s as a variable', (name) => {
+    const expression = Expression.parse(`${name}.type`);
+
+    expect(baseName(expression)).toBe(name);
+    expect(expression.freeVariables).toStrictEqual([name]);
+    expect(expression.evaluate(Environment.EMPTY.with(name, ValueParser.parseOne('[1]')))
+      .value).toBe('array');
+  });
+
+  test.each([
+    ['true', 'boolean'], ['false', 'boolean'], ['null', 'null'],
+    ['undefined', 'undefined'], ['infinity', 'float'], ['nan', 'float']
+  ])('keeps the reserved word %s a literal', (word, typeName) => {
+    const expression = Expression.parse(`${word}.type`);
+
+    expect(expression.base).toBeInstanceOf(BaseFabricValue);
+    expect(expression.freeVariables).toStrictEqual([]);
+    expect(expression.evaluate(Environment.EMPTY).value).toBe(typeName);
+  });
+
+  test('`void` is reserved, not a variable', () => {
+    expect(() => Expression.parse('void')).toThrow('Unexpected word: `void`.');
+    expect(() => Expression.parse('void.type')).toThrow(FabrivalSyntaxError);
+  });
+
+  test('a word which is not an identifier is a syntax error', () => {
+    expect(() => Expression.parse('a_b')).toThrow('Not an identifier: `a_b`.');
+    expect(() => Expression.parse('Tag@1')).toThrow('Not an identifier: `Tag@1`.');
+  });
+
+  test('lists free variables once each, in order of first appearance', () => {
+    const list = Expression.parseList('b; (a)[0]; b.type; [1]; ((c))');
+    const names = list.flatMap((e) => e.freeVariables);
+
+    expect(names).toStrictEqual(['b', 'a', 'b', 'c']);
+    expect(Object.isFrozen(list[0].freeVariables)).toBe(true);
+  });
+
+  test('evaluates against an environment with several bindings', () => {
+    const environment = Environment.EMPTY
+      .with('a', ValueParser.parseOne('[10, 20]'))
+      .with('b', ValueParser.parseOne('{ x: "y" }'));
+
+    expect(Expression.parse('a[1]').evaluate(environment).value).toBe(20n);
+    expect(Expression.parse('b["x"]').evaluate(environment).value).toBe('y');
+    expect(Expression.parse('(a).length').evaluate(environment).value).toBe(2n);
+  });
+
+  test('an unbound variable is a runtime error, not wrapped as a step', () => {
+    const environment = Environment.EMPTY.with('a', ValueParser.parseOne('1'));
+
+    expect(() => Expression.parse('b').evaluate(environment))
+      .toThrow('Unbound variable: `b`.');
+    expect(() => Expression.parse('b.type').evaluate(environment))
+      .toThrow('Unbound variable: `b`.');
+    expect(() => Expression.parse('(b).type').evaluate(environment))
+      .toThrow('Unbound variable: `b`.');
   });
 });
 
@@ -334,8 +406,7 @@ describe('method steps', () => {
 
 describe('`.hash`', () => {
   const withDefault = (expr, text, defaultHashAlgorithm) =>
-    Expression.parse(expr)
-      .evaluate(ValueParser.parseOne(text), { defaultHashAlgorithm });
+    Expression.parse(expr).evaluate(env(text), { defaultHashAlgorithm });
 
   test('is `.hashUsing()` with the default algorithm', () => {
     const value = ValueParser.parseOne('{ a: [1, "two"] }');
@@ -357,7 +428,8 @@ describe('`.hash`', () => {
     expect(BaseFabricValue.DEFAULT_HASH_ALGORITHM).toBe('fid1');
 
     for (const options of noDefaults) {
-      expect(Expression.parse('value.hash').evaluate(value, options)
+      expect(Expression.parse('value.hash')
+        .evaluate(Environment.EMPTY.with('value', value), options)
         .equals(want)).toBe(true);
     }
     expect(withDefault('value[0].hash', '[1]', null)

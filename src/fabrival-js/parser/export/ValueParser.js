@@ -760,6 +760,16 @@ export class ValueParser extends BaseParser {
   //
 
   /**
+   * @type {ReadonlyArray<string>} The words the value syntax reserves: the
+   * keyword values (`true`, `false`, `null`, `undefined`, `infinity`, `nan`)
+   * and `void` (an array hole, which is not a value on its own). No other
+   * word is a value, and an expression treats any other word as a variable.
+   */
+  static RESERVED_WORDS = Object.freeze([
+    'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void'
+  ]);
+
+  /**
    * @type {ReadonlyArray<string>} The type names accepted in the primitive
    * form: every type other than `array`, `record`, and `instance`.
    */
