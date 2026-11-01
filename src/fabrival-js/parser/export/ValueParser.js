@@ -199,7 +199,6 @@ export class ValueParser extends BaseParser {
           case '{':  return this.#parseRecordRest();
           case '[:': return this.#parseInstanceRest();
           case '[#': return this.#parseHashFormRest();
-          case '[=': return this.#parsePrimitiveFormRest();
         }
         break;
       }
@@ -487,11 +486,16 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of an instance, after the `[:`.
+   * Parses the rest of a `[: :]` form, after the `[:`: an instance, or the
+   * primitive form if a primitive type name (`/<type>`) comes next.
    *
-   * @returns {FabricInstance} The instance value.
+   * @returns {BaseFabricValue} The value.
    */
   #parseInstanceRest() {
+    if (this._prot_peek().kind === 'primitiveType') {
+      return this.#parsePrimitiveFormRest();
+    }
+
     const tag = this.#parseTag(true);
 
     this._prot_expectPunctuation(':');
@@ -504,31 +508,21 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of the primitive form `[= <type>: <payload> =]`, after
-   * the `[=`. For a type with a direct syntax, the payload must be a value of
-   * that type and is the result; for the primitive-only types, the payload is
-   * an integer or a record of the shape the manual gives for that type.
+   * Parses the rest of the primitive form `[: /<type>: <payload> :]`, after
+   * the `[:`, with a primitive type token next. For a type with a direct
+   * syntax, the payload must be a value of that type and is the result; for
+   * the primitive-only types, the payload is an integer or a record of the
+   * shape the manual gives for that type.
    *
    * @returns {BaseFabricValue} The value.
    */
   #parsePrimitiveFormRest() {
     const typeToken = this._prot_next();
-    let   typeName;
+    const typeName  = typeToken.value;
 
-    switch (typeToken.kind) {
-      case 'word':
-      case 'number': {
-        typeName = typeToken.text;
-        if (!ValueParser.#PRIMITIVE_TYPE_NAMES.includes(typeName)) {
-          throw FabrivalSyntaxError.notPrimitiveTypeName(
-            typeName, typeToken.location);
-        }
-        break;
-      }
-
-      default: {
-        throw this._prot_mismatch(typeToken, 'a primitive type name');
-      }
+    if (!ValueParser.#PRIMITIVE_TYPE_NAMES.includes(typeName)) {
+      throw FabrivalSyntaxError.notPrimitiveTypeName(
+        typeName, typeToken.location);
     }
 
     this._prot_expectPunctuation(':');
@@ -538,7 +532,7 @@ export class ValueParser extends BaseParser {
     const payload  = this.parseValue();
     const result   = this.#primitiveFromPayload(typeName, payload, location);
 
-    this._prot_expectPunctuation('=]');
+    this._prot_expectPunctuation(':]');
 
     return result;
   }

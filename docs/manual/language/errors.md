@@ -41,7 +41,7 @@ Text is read as a sequence of **tokens**, and a syntax error is about a token
 ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `,`, `:`, `*`, and `.`, and the
-  two-character delimiters `[:`, `:]`, `[#`, `#]`, `[=`, and `=]`. A
+  two-character delimiters `[:`, `:]`, `[#`, and `#]`. A
   two-character delimiter is one token: in `[: Abc :]`, the `:]` is a token,
   so the parser never sees a `:` there.
 * A number: the longest run of digits, letters, `_`, `.`, `+`, and `-`
@@ -134,9 +134,8 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` `,` or `}` `` -- after a record property, when neither follows.
   * `` `:` `` -- after a record key, an instance tag, a hash tag, or a
     primitive type name.
-  * `` `:]` `` -- after an instance payload.
+  * `` `:]` `` -- after an instance or primitive form payload.
   * `` `#]` `` -- after a hash payload.
-  * `` `=]` `` -- after a primitive form payload.
   * `` `]` `` -- after a bracket-form key in an expression.
   * `` `,` or `)` `` -- after a method argument in an expression, when
     neither follows.
@@ -160,7 +159,6 @@ between the backticks instead, so a string shows with its double quotes, as in
     what follows is neither.
   * `` hex digits or `#]` `` -- among the hex digits of a `[# #]` form.
   * `` base64 digits or `#]` `` -- among the base64 digits of a `[# #]` form.
-  * `a primitive type name` -- after `[=`.
   * `a string or integer key` -- inside the brackets of an expression step.
   * `a string key` -- in FVJ1, where a JSON object member must begin.
   * `` `{` after `\u` `` -- in a string, when `\u` is not followed by `{`.
@@ -183,8 +181,10 @@ Each of these is located at the start of the offending token.
   of the sequence's first byte, in plain decimal; the location is where that
   sequence begins in the text decoded up to it.
 * `Unexpected character: `<char>`.` -- A character which begins no token at
-  all, such as `'`, `~`, or a `=` not followed by `]`. (A `]` or a `:]` where a value is required is a token, and
-  so an `Unexpected token`.) A character that is not graphic (a control,
+  all, such as `'`, `~`, `=`, or a `/` that begins neither a comment nor a
+  primitive type name (`/ x`, `/1`). (A `]` or a `:]` where a value
+  is required is a token, and so an `Unexpected token`.) A character that is
+  not graphic (a control,
   format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
   escape.
 * `Unescaped control character `\u{<hex>}` in string.` -- An ASCII control
@@ -245,8 +245,10 @@ Each of these is located at the start of the offending token.
   * `Non-canonical base64url: leftover bits are not zero.`
 * `Hash payload must be non-empty.` -- A hash with no digits after its colon
   (and base marker, if any). Located at the closing `#]`.
-* `Not a primitive type name: `<name>`.` -- The name after `[=` is not one of
-  the sixteen primitive type names (case matters).
+* `Not a primitive type name: `<name>`.` -- The name after the `/` of a
+  primitive form (`[: /<name>: ... :]`) is not one of the sixteen primitive
+  type names (case matters; a version suffix such as `epochDay@1` is not a
+  type name). Located at the `/`.
 
 #### Primitive form payloads
 

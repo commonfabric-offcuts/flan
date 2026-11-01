@@ -3,7 +3,7 @@
 #
 
 source-1.fval:
-[= integer: 1234 =]
+[: /integer: 1234 :]
 --
 
 $ fvi --write-format=compact < source-1.fval
@@ -11,7 +11,7 @@ $ fvi --write-format=compact < source-1.fval
 --
 
 source-2.fval:
-[= integer: 0x10 =]
+[: /integer: 0x10 :]
 --
 
 $ fvi --write-format=simple-indented < source-2.fval
@@ -19,7 +19,7 @@ $ fvi --write-format=simple-indented < source-2.fval
 --
 
 source-3.fval:
-[= float: 1.50 =]
+[: /float: 1.50 :]
 --
 
 $ fvi --write-format=compact < source-3.fval
@@ -27,7 +27,7 @@ $ fvi --write-format=compact < source-3.fval
 --
 
 source-4.fval:
-[= float: nan =]
+[: /float: nan :]
 --
 
 $ fvi --write-format=compact < source-4.fval
@@ -35,7 +35,7 @@ nan
 --
 
 source-5.fval:
-[= string: "x" =]
+[: /string: "x" :]
 --
 
 $ fvi --write-format=compact < source-5.fval
@@ -43,7 +43,7 @@ $ fvi --write-format=compact < source-5.fval
 --
 
 source-6.fval:
-[= boolean: true =]
+[: /boolean: true :]
 --
 
 $ fvi --write-format=compact < source-6.fval
@@ -51,7 +51,7 @@ true
 --
 
 source-7.fval:
-[= boolean: false =]
+[: /boolean: false :]
 --
 
 $ fvi --write-format=simple-indented < source-7.fval
@@ -59,7 +59,7 @@ false
 --
 
 source-8.fval:
-[= null: null =]
+[: /null: null :]
 --
 
 $ fvi --write-format=compact < source-8.fval
@@ -67,7 +67,7 @@ null
 --
 
 source-9.fval:
-[= undefined: undefined =]
+[: /undefined: undefined :]
 --
 
 $ fvi --write-format=compact < source-9.fval
@@ -75,7 +75,7 @@ undefined
 --
 
 source-10.fval:
-[= symbol: @"florp" =]
+[: /symbol: @"florp" :]
 --
 
 $ fvi --write-format=compact < source-10.fval
@@ -83,7 +83,7 @@ $ fvi --write-format=compact < source-10.fval
 --
 
 source-11.fval:
-[= bytes: [# 0x 01AB #] =]
+[: /bytes: [# 0x 01AB #] :]
 --
 
 $ fvi --write-format=compact < source-11.fval
@@ -91,7 +91,7 @@ $ fvi --write-format=compact < source-11.fval
 --
 
 source-12.fval:
-[= bytes: [#0x#] =]
+[: /bytes: [#0x#] :]
 --
 
 $ fvi --write-format=simple-indented < source-12.fval
@@ -99,7 +99,7 @@ $ fvi --write-format=simple-indented < source-12.fval
 --
 
 source-13.fval:
-[= hash: [# md5: CY9rzUYh03PK3k6DJie09g #] =]
+[: /hash: [# md5: CY9rzUYh03PK3k6DJie09g #] :]
 --
 
 $ fvi --write-format=compact < source-13.fval
@@ -107,7 +107,7 @@ $ fvi --write-format=compact < source-13.fval
 --
 
 source-14.fval:
-[=integer:5=]
+[:/integer:5:]
 --
 
 $ fvi --write-format=compact < source-14.fval
@@ -115,10 +115,10 @@ $ fvi --write-format=compact < source-14.fval
 --
 
 source-15.fval:
-[=
-  integer:
+[:
+  /integer:
     5
-=]
+:]
 --
 
 $ fvi --write-format=compact < source-15.fval
@@ -126,7 +126,7 @@ $ fvi --write-format=compact < source-15.fval
 --
 
 source-16.fval:
-[= /* comment */ integer /* comment */ : /* comment */ 5 /* comment */ =]
+[: /* comment */ /integer /* comment */ : /* comment */ 5 /* comment */ :]
 --
 
 $ fvi --write-format=compact < source-16.fval
@@ -134,7 +134,7 @@ $ fvi --write-format=compact < source-16.fval
 --
 
 source-17.fval:
-[ [= integer: 1 =], [= string: "a" =] ]
+[ [: /integer: 1 :], [: /string: "a" :] ]
 --
 
 $ fvi --write-format=compact < source-17.fval
@@ -142,7 +142,7 @@ $ fvi --write-format=compact < source-17.fval
 --
 
 source-18.fval:
-{ a: [= float: 1. =] }
+{ a: [: /float: 1. :] }
 --
 
 $ fvi --write-format=simple-indented < source-18.fval
@@ -152,7 +152,7 @@ $ fvi --write-format=simple-indented < source-18.fval
 --
 
 source-19.fval:
-[: Tag: [= integer: 1 =] :]
+[: Tag: [: /integer: 1 :] :]
 --
 
 $ fvi --write-format=compact < source-19.fval
@@ -160,9 +160,21 @@ $ fvi --write-format=compact < source-19.fval
 --
 
 source-20.fval:
-[= integer: [= integer: 1 =] =]
+[: /integer: [: /integer: 1 :] :]
 --
 
 $ fvi --write-format=compact < source-20.fval
 1
+--
+
+source-quoted.fval:
+[: /"epochDay": 7 :]
+--
+
+$ fvi --write-format=compact < source-quoted.fval
+[:/epochDay:7:]
+--
+
+$ fvi --write-format=compact 'value.type' < source-quoted.fval
+"epochDay"
 --

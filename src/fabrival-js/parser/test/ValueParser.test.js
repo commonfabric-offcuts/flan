@@ -169,9 +169,14 @@ describe('parseOne()', () => {
     ${'[# x: A/B= #]'}           | ${'1:7: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.'}
     ${'[# x: AB #]'}             | ${'1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
     ${'= 1'}                     | ${'1:1: Unexpected character: `=`.'}
-    ${'=]'}                      | ${'1:1: Unexpected token `=]`; expected a value.'}
-    ${'[= epochNsec: 1.5 =]'}   | ${'1:15: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.'}
-    ${'[= "integer": 1 =]'}     | ${'1:4: Unexpected token `"integer"`; expected a primitive type name.'}
+    ${':]'}                      | ${'1:1: Unexpected token `:]`; expected a value.'}
+    ${'[: /epochNsec: 1.5 :]'}   | ${'1:16: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.'}
+    ${'[: /"": 1 :]'}           | ${'1:4: Not a primitive type name: ``.'}
+    ${'[: /"Integer": 1 :]'}    | ${'1:4: Not a primitive type name: `Integer`.'}
+    ${'[: / epochDay: 1 :]'}    | ${'1:4: Unexpected character: `/`.'}
+    ${'[: /epochDay@1: 1 :]'}   | ${'1:4: Not a primitive type name: `epochDay@1`.'}
+    ${'[= epochDay: 1 =]'}      | ${'1:2: Unexpected character: `=`.'}
+    ${'/epochDay: 1'}           | ${'1:1: Unexpected token `/epochDay`; expected a value.'}
     ${'1 /'}                    | ${'1:3: Unexpected character: `/`.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => ValueParser.parseOne(text)).toThrow(message);

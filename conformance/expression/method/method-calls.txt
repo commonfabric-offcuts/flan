@@ -207,11 +207,11 @@ $ fvi --write-format=compact 'value.hashUsing(/* a comment */ "fid1")' < \
 --
 
 #
-# On a `epochNsec` receiver: [= epochNsec: 5 =]
+# On a `epochNsec` receiver: [: /epochNsec: 5 :]
 #
 
 value-6.fval:
-[= epochNsec: 5 =]
+[: /epochNsec: 5 :]
 --
 
 $ fvi --write-format=compact \

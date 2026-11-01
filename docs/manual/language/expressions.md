@@ -40,9 +40,9 @@ arguments      ::= value ("," value)*
   to that expression's result, and the steps after the `)` apply to that:
   `(value["a"]).length`, `((1)).type`. Inside the parentheses, `value` is the
   reference it is anywhere else. A `(` always opens a parenthesized
-  expression; the bracketed literal forms `[: :]`, `[# #]`, and `[= =]`
-  begin with two-character tokens of their own, so a lone `[` always begins
-  an array.
+  expression; the bracketed literal forms `[: :]` (instances and primitive
+  forms) and `[# #]` begin with two-character tokens of their own, so a lone
+  `[` always begins an array.
 * Whitespace is allowed between any two tokens of an expression, so `value [1]`
   and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
   or a number is a single token and cannot contain whitespace. One consequence

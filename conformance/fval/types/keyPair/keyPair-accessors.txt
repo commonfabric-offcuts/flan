@@ -7,7 +7,7 @@
 #
 
 value-1.fval:
-[= keyPair: { algorithm: "Ed25519", publicKey: [# 0x 0102 #], privateKey: [# 0x 03 #] } =]
+[: /keyPair: { algorithm: "Ed25519", publicKey: [# 0x 0102 #], privateKey: [# 0x 03 #] } :]
 --
 
 $ fvi --write-format=compact \
@@ -90,7 +90,7 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fva
 #
 
 value-2.fval:
-[= keyPair: { privateKey: [# 0x 03 #], publicKey: [# 0x 01 #], algorithm: "a" } =]
+[: /keyPair: { privateKey: [# 0x 03 #], publicKey: [# 0x 01 #], algorithm: "a" } :]
 --
 
 $ fvi --write-format=compact \

@@ -3,7 +3,7 @@
 #
 
 reject-1.fval:
-[= array: [] =]
+[: /array: [] :]
 -- no-newline
 
 $ fvi --read=one-value < reject-1.fval
@@ -14,7 +14,7 @@ fvi: stdin:1:4: Not a primitive type name: `array`.
 exit 1
 
 reject-2.fval:
-[= record: {} =]
+[: /record: {} :]
 -- no-newline
 
 $ fvi --read=one-value < reject-2.fval
@@ -25,7 +25,7 @@ fvi: stdin:1:4: Not a primitive type name: `record`.
 exit 1
 
 reject-3.fval:
-[= instance: [: X: 1 :] =]
+[: /instance: [: X: 1 :] :]
 -- no-newline
 
 $ fvi --read=one-value < reject-3.fval
@@ -36,117 +36,117 @@ fvi: stdin:1:4: Not a primitive type name: `instance`.
 exit 1
 
 reject-4.fval:
-[= integer: 1.5 =]
+[: /integer: 1.5 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-4.fval
 --
 stderr:
-fvi: stdin:1:13: Bad payload for `integer`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:14: Bad payload for `integer`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-5.fval:
-[= float: 1 =]
+[: /float: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-5.fval
 --
 stderr:
-fvi: stdin:1:11: Bad payload for `float`: expected a value of type `float`; got `integer`.
+fvi: stdin:1:12: Bad payload for `float`: expected a value of type `float`; got `integer`.
 --
 exit 1
 
 reject-6.fval:
-[= string: @x =]
+[: /string: @x :]
 -- no-newline
 
 $ fvi --read=one-value < reject-6.fval
 --
 stderr:
-fvi: stdin:1:12: Bad payload for `string`: expected a value of type `string`; got `symbol`.
+fvi: stdin:1:13: Bad payload for `string`: expected a value of type `string`; got `symbol`.
 --
 exit 1
 
 reject-7.fval:
-[= symbol: "x" =]
+[: /symbol: "x" :]
 -- no-newline
 
 $ fvi --read=one-value < reject-7.fval
 --
 stderr:
-fvi: stdin:1:12: Bad payload for `symbol`: expected a value of type `symbol`; got `string`.
+fvi: stdin:1:13: Bad payload for `symbol`: expected a value of type `symbol`; got `string`.
 --
 exit 1
 
 reject-8.fval:
-[= boolean: null =]
+[: /boolean: null :]
 -- no-newline
 
 $ fvi --read=one-value < reject-8.fval
 --
 stderr:
-fvi: stdin:1:13: Bad payload for `boolean`: expected a value of type `boolean`; got `null`.
+fvi: stdin:1:14: Bad payload for `boolean`: expected a value of type `boolean`; got `null`.
 --
 exit 1
 
 reject-9.fval:
-[= null: undefined =]
+[: /null: undefined :]
 -- no-newline
 
 $ fvi --read=one-value < reject-9.fval
 --
 stderr:
-fvi: stdin:1:10: Bad payload for `null`: expected a value of type `null`; got `undefined`.
+fvi: stdin:1:11: Bad payload for `null`: expected a value of type `null`; got `undefined`.
 --
 exit 1
 
 reject-10.fval:
-[= undefined: null =]
+[: /undefined: null :]
 -- no-newline
 
 $ fvi --read=one-value < reject-10.fval
 --
 stderr:
-fvi: stdin:1:15: Bad payload for `undefined`: expected a value of type `undefined`; got `null`.
+fvi: stdin:1:16: Bad payload for `undefined`: expected a value of type `undefined`; got `null`.
 --
 exit 1
 
 reject-11.fval:
-[= bytes: "00" =]
+[: /bytes: "00" :]
 -- no-newline
 
 $ fvi --read=one-value < reject-11.fval
 --
 stderr:
-fvi: stdin:1:11: Bad payload for `bytes`: expected a value of type `bytes`; got `string`.
+fvi: stdin:1:12: Bad payload for `bytes`: expected a value of type `bytes`; got `string`.
 --
 exit 1
 
 reject-12.fval:
-[= hash: [# 0x 00 #] =]
+[: /hash: [# 0x 00 #] :]
 -- no-newline
 
 $ fvi --read=one-value < reject-12.fval
 --
 stderr:
-fvi: stdin:1:10: Bad payload for `hash`: expected a value of type `hash`; got `bytes`.
+fvi: stdin:1:11: Bad payload for `hash`: expected a value of type `hash`; got `bytes`.
 --
 exit 1
 
 reject-13.fval:
-[= "integer": 1 =]
+[: /"": 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-13.fval
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `"integer"`; expected a primitive type name.
+fvi: stdin:1:4: Not a primitive type name: ``.
 --
 exit 1
 
 reject-14.fval:
-[= Integer: 1 =]
+[: /Integer: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-14.fval
@@ -157,7 +157,7 @@ fvi: stdin:1:4: Not a primitive type name: `Integer`.
 exit 1
 
 reject-15.fval:
-[= INTEGER: 1 =]
+[: /INTEGER: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-15.fval
@@ -168,7 +168,7 @@ fvi: stdin:1:4: Not a primitive type name: `INTEGER`.
 exit 1
 
 reject-16.fval:
-[= bogus: 1 =]
+[: /bogus: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-16.fval
@@ -179,7 +179,7 @@ fvi: stdin:1:4: Not a primitive type name: `bogus`.
 exit 1
 
 reject-17.fval:
-[= integer@1: 1 =]
+[: /integer@1: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-17.fval
@@ -190,133 +190,166 @@ fvi: stdin:1:4: Not a primitive type name: `integer@1`.
 exit 1
 
 reject-18.fval:
-[= integer 1 =]
+[: /integer 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-18.fval
 --
 stderr:
-fvi: stdin:1:12: Unexpected token `1`; expected `:`.
+fvi: stdin:1:13: Unexpected token `1`; expected `:`.
 --
 exit 1
 
 reject-19.fval:
-[= integer: =]
+[: /integer: :]
 -- no-newline
 
 $ fvi --read=one-value < reject-19.fval
 --
 stderr:
-fvi: stdin:1:13: Unexpected token `=]`; expected a value.
+fvi: stdin:1:14: Unexpected token `:]`; expected a value.
 --
 exit 1
 
 reject-20.fval:
-[= : 1 =]
+[: /: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-20.fval
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `:`; expected a primitive type name.
+fvi: stdin:1:4: Unexpected character: `/`.
 --
 exit 1
 
 reject-21.fval:
-[= integer: 1 2 =]
+[: /integer: 1 2 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-21.fval
 --
 stderr:
-fvi: stdin:1:15: Unexpected token `2`; expected `=]`.
+fvi: stdin:1:16: Unexpected token `2`; expected `:]`.
 --
 exit 1
 
 reject-22.fval:
-[= integer: 1, =]
+[: /integer: 1, :]
 -- no-newline
 
 $ fvi --read=one-value < reject-22.fval
 --
 stderr:
-fvi: stdin:1:14: Unexpected token `,`; expected `=]`.
+fvi: stdin:1:15: Unexpected token `,`; expected `:]`.
 --
 exit 1
 
 reject-23.fval:
-[= integer: 1 =
+[: /integer: 1 =
 -- no-newline
 
 $ fvi --read=one-value < reject-23.fval
 --
 stderr:
-fvi: stdin:1:15: Unexpected character: `=`.
+fvi: stdin:1:16: Unexpected character: `=`.
 --
 exit 1
 
 reject-24.fval:
-[= integer: 1
+[: /integer: 1
 -- no-newline
 
 $ fvi --read=one-value < reject-24.fval
 --
 stderr:
-fvi: stdin:1:14: Expected `=]`.
+fvi: stdin:1:15: Expected `:]`.
 --
 exit 1
 
 reject-25.fval:
-[= integer: 1 :]
+[: /integer: 1 #]
 -- no-newline
 
 $ fvi --read=one-value < reject-25.fval
 --
 stderr:
-fvi: stdin:1:15: Unexpected token `:]`; expected `=]`.
+fvi: stdin:1:16: Unexpected token `#]`; expected `:]`.
 --
 exit 1
 
 reject-26.fval:
-[: integer: 1 =]
+[: integer: 1 #]
 -- no-newline
 
 $ fvi --read=one-value < reject-26.fval
 --
 stderr:
-fvi: stdin:1:15: Unexpected token `=]`; expected `:]`.
+fvi: stdin:1:15: Unexpected token `#]`; expected `:]`.
 --
 exit 1
 
 reject-27.fval:
-[=
+[: /epochDay
 -- no-newline
 
 $ fvi --read=one-value < reject-27.fval
 --
 stderr:
-fvi: stdin:1:3: Expected a primitive type name.
+fvi: stdin:1:13: Expected `:`.
 --
 exit 1
 
 reject-28.fval:
-=]
+/epochDay: 7
 -- no-newline
 
 $ fvi --read=one-value < reject-28.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected token `=]`; expected a value.
+fvi: stdin:1:1: Unexpected token `/epochDay`; expected a value.
 --
 exit 1
 
 reject-29.fval:
-[= =]
+[: / :]
 -- no-newline
 
 $ fvi --read=one-value < reject-29.fval
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `=]`; expected a primitive type name.
+fvi: stdin:1:4: Unexpected character: `/`.
+--
+exit 1
+
+reject-30.fval:
+[= epochDay: 7 =]
+-- no-newline
+
+$ fvi --read=one-value < reject-30.fval
+--
+stderr:
+fvi: stdin:1:2: Unexpected character: `=`.
+--
+exit 1
+
+reject-31.fval:
+[: / epochDay: 7 :]
+-- no-newline
+
+$ fvi --read=one-value < reject-31.fval
+--
+stderr:
+fvi: stdin:1:4: Unexpected character: `/`.
+--
+exit 1
+
+reject-32.fval:
+[: /epochDay@1: 7 :]
+-- no-newline
+
+$ fvi --read=one-value < reject-32.fval
+--
+stderr:
+fvi: stdin:1:4: Not a primitive type name: `epochDay@1`.
 --
 exit 1

@@ -3,11 +3,11 @@
 #
 
 #
-# Value: [= durationNsec: 1_000 =]
+# Value: [: /durationNsec: 1_000 :]
 #
 
 value-1.fval:
-[= durationNsec: 1_000 =]
+[: /durationNsec: 1_000 :]
 --
 
 $ fvi --write-format=compact 'value.type; value.value; value.value.type' < \
@@ -79,11 +79,11 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fva
 --
 
 #
-# Value: [= durationNsec: -0x10 =]
+# Value: [: /durationNsec: -0x10 :]
 #
 
 value-2.fval:
-[= durationNsec: -0x10 =]
+[: /durationNsec: -0x10 :]
 --
 
 $ fvi --write-format=compact 'value.type; value.value' < value-2.fval

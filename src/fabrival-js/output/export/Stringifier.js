@@ -181,8 +181,8 @@ export class Stringifier {
           return [Stringifier.#atom(value)];
         }
         return [
-          d('[='), new Span(SpanKind.TYPE, value.typeName),
-          Stringifier.#COLON, ...Stringifier.#compact(payload), d('=]')
+          d('[:'), Stringifier.#primitiveTypeSpan(value),
+          Stringifier.#COLON, ...Stringifier.#compact(payload), d(':]')
         ];
       }
     }
@@ -287,23 +287,23 @@ export class Stringifier {
 
       default: {
         const payload = Stringifier.#primitivePayloadOf(value);
-        const name    = () => new Span(SpanKind.TYPE, value.typeName);
+        const name    = () => Stringifier.#primitiveTypeSpan(value);
 
         if (payload === null) {
           return [Stringifier.#atom(value)];
         } else if (payload.typeName === 'record') {
           // Instance-style: the payload record spreads across lines.
           return [
-            d('[='), ...nl(indentIn), name(), Stringifier.#COLON,
+            d('[:'), ...nl(indentIn), name(), Stringifier.#COLON,
             Stringifier.#SPACE,
             ...Stringifier.#indented(payload, level + 1),
-            ...nl(indent), d('=]')
+            ...nl(indent), d(':]')
           ];
         } else {
           return [
-            d('[='), Stringifier.#SPACE, name(), Stringifier.#COLON,
+            d('[:'), Stringifier.#SPACE, name(), Stringifier.#COLON,
             Stringifier.#SPACE, ...Stringifier.#indented(payload, level),
-            Stringifier.#SPACE, d('=]')
+            Stringifier.#SPACE, d(':]')
           ];
         }
       }
@@ -583,6 +583,20 @@ export class Stringifier {
    */
   static #tagSpan(tag, allowVersion) {
     return new Span(SpanKind.TYPE, Stringifier.#tagText(tag, allowVersion));
+  }
+
+  /**
+   * Makes the type span of a primitive form: the `/` marker and the type
+   * name, one span (as a symbol's `@` is part of its span). The name is
+   * quoted only if it does not fit the unquoted syntax, which no primitive
+   * type name fails to; the quoting is for the syntax's regularity.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {Span} The span.
+   */
+  static #primitiveTypeSpan(value) {
+    return new Span(SpanKind.TYPE,
+      `/${Stringifier.#tagText(value.typeName, false)}`);
   }
 
   /**

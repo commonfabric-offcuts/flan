@@ -3,39 +3,39 @@
 #
 
 source-1.fval:
-[= regExp: { source: "a+b", flags: "i", flavor: "es2025" } =]
+[: /regExp: { source: "a+b", flags: "i", flavor: "es2025" } :]
 --
 
 $ fvi --write-format=compact < source-1.fval
-[=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=]
+[:/regExp:{flags:"i",flavor:"es2025",source:"a+b"}:]
 --
 
 source-2.fval:
-[=regExp:{flags:"i",flavor:"es2025",source:"a+b"}=]
+[:/regExp:{flags:"i",flavor:"es2025",source:"a+b"}:]
 --
 
 $ fvi --write-format=simple-indented < source-2.fval
-[=
-  regExp: {
+[:
+  /regExp: {
     flags: "i",
     flavor: "es2025",
     source: "a+b"
   }
-=]
+:]
 --
 
 source-3.fval:
-[= regExp: { "source": "a", "flags": "", "flavor": "f" } =]
+[: /regExp: { "source": "a", "flags": "", "flavor": "f" } :]
 --
 
 $ fvi --write-format=compact < source-3.fval
-[=regExp:{flags:"",flavor:"f",source:"a"}=]
+[:/regExp:{flags:"",flavor:"f",source:"a"}:]
 --
 
 source-4.fval:
-[= regExp: { source: "a", source: "b", flags: "", flavor: "f" } =]
+[: /regExp: { source: "a", source: "b", flags: "", flavor: "f" } :]
 --
 
 $ fvi --write-format=compact < source-4.fval
-[=regExp:{flags:"",flavor:"f",source:"b"}=]
+[:/regExp:{flags:"",flavor:"f",source:"b"}:]
 --

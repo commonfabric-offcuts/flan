@@ -43,9 +43,9 @@ The output is a sequence of spans, each of one kind:
 |---------------|--------------------------------------------------------------|
 | `punctuation` | A separator: a comma, a colon, or the `*` of a `void * <N>`  |
 |               | hole run; in FVJ1, a comma or a colon.                       |
-| `delimiter`   | A bracket or brace, or a delimiter of the primitive,         |
-|               | instance, or hash forms (`[=`, `=]`, `[:`, `:]`, `[#`, `#]`);|
-|               | in FVJ1, a bracket or brace.                                 |
+| `delimiter`   | A bracket or brace, or a delimiter of the instance,          |
+|               | primitive, or hash forms (`[:`, `:]`, `[#`, `#]`); in FVJ1,  |
+|               | a bracket or brace.                                          |
 | `key`         | A record key, quoted or not; in FVJ1, an object key.         |
 | `string`      | A string, quotes included.                                   |
 | `integer`     | An integer, including the count of a `void * <N>` hole run.  |

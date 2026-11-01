@@ -110,7 +110,7 @@ describe('literal bases', () => {
     ${'[1, 2]'}                        | ${'array'}     | ${0}
     ${'{ a: 1 }'}                      | ${'record'}    | ${0}
     ${'[: T@1: 2 :]'}                  | ${'instance'}  | ${0}
-    ${'[= epochDay: 7 =]'}             | ${'epochDay'}  | ${0}
+    ${'[: /epochDay: 7 :]'}             | ${'epochDay'}  | ${0}
     ${'[# 0x 0102 #]'}                 | ${'bytes'}     | ${0}
     ${'[# x: AAEC #]'}                 | ${'hash'}      | ${0}
     ${'[1, 2].length'}                 | ${'integer'}   | ${1}

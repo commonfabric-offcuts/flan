@@ -147,10 +147,10 @@ describe('spans()', () => {
       'type:fid1', 'punctuation::', 'bytes:AQID', 'delimiter:#]',
       'delimiter::]'
     ]);
-    expect(kindsOf('[[# 0x 0102 #], [= epochDay: 7 =], [#0x#]]', 'compact')).toStrictEqual([
+    expect(kindsOf('[[# 0x 0102 #], [: /epochDay: 7 :], [#0x#]]', 'compact')).toStrictEqual([
       'delimiter:[', 'delimiter:[#', 'keyword:0x', 'whitespace: ',
-      'bytes:0102', 'delimiter:#]', 'punctuation:,', 'delimiter:[=',
-      'type:epochDay', 'punctuation::', 'integer:7', 'delimiter:=]',
+      'bytes:0102', 'delimiter:#]', 'punctuation:,', 'delimiter:[:',
+      'type:/epochDay', 'punctuation::', 'integer:7', 'delimiter::]',
       'punctuation:,', 'delimiter:[#', 'keyword:0x', 'delimiter:#]',
       'delimiter:]'
     ]);
@@ -184,9 +184,9 @@ describe('spans()', () => {
         'bytes:01010101', 'whitespace:\n', 'indent:  ', 'bytes:01',
         'whitespace:\n', 'delimiter:#]'
       ]);
-    expect(kindsOf('[= epochDay: 7 =]', 'simple-indented')).toStrictEqual([
-      'delimiter:[=', 'whitespace: ', 'type:epochDay', 'punctuation::',
-      'whitespace: ', 'integer:7', 'whitespace: ', 'delimiter:=]'
+    expect(kindsOf('[: /epochDay: 7 :]', 'simple-indented')).toStrictEqual([
+      'delimiter:[:', 'whitespace: ', 'type:/epochDay', 'punctuation::',
+      'whitespace: ', 'integer:7', 'whitespace: ', 'delimiter::]'
     ]);
     expect(kindsOf('[: T: 1 :]', 'simple-indented')).toStrictEqual([
       'delimiter:[:', 'whitespace:\n', 'indent:  ', 'type:T',

@@ -3,128 +3,128 @@
 #
 
 reject-1.fval:
-[= durationDay: 1.5 =]
+[: /durationDay: 1.5 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-1.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:18: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-2.fval:
-[= durationDay: 1. =]
+[: /durationDay: 1. :]
 -- no-newline
 
 $ fvi --read=one-value < reject-2.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:18: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-3.fval:
-[= durationDay: 1e3 =]
+[: /durationDay: 1e3 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-3.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:18: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-4.fval:
-[= durationDay: "1" =]
+[: /durationDay: "1" :]
 -- no-newline
 
 $ fvi --read=one-value < reject-4.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `string`.
+fvi: stdin:1:18: Bad payload for `durationDay`: expected a value of type `integer`; got `string`.
 --
 exit 1
 
 reject-5.fval:
-[= durationDay: =]
+[: /durationDay: :]
 -- no-newline
 
 $ fvi --read=one-value < reject-5.fval
 --
 stderr:
-fvi: stdin:1:17: Unexpected token `=]`; expected a value.
+fvi: stdin:1:18: Unexpected token `:]`; expected a value.
 --
 exit 1
 
 reject-6.fval:
-[= durationDay: 1_ =]
+[: /durationDay: 1_ :]
 -- no-newline
 
 $ fvi --read=one-value < reject-6.fval
 --
 stderr:
-fvi: stdin:1:17: Invalid number: `1_`.
+fvi: stdin:1:18: Invalid number: `1_`.
 --
 exit 1
 
 reject-7.fval:
-[= durationDay: 01 =]
+[: /durationDay: 01 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-7.fval
 --
 stderr:
-fvi: stdin:1:17: Invalid number: `01`.
+fvi: stdin:1:18: Invalid number: `01`.
 --
 exit 1
 
 reject-8.fval:
-[= durationDay: nan =]
+[: /durationDay: nan :]
 -- no-newline
 
 $ fvi --read=one-value < reject-8.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:18: Bad payload for `durationDay`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-9.fval:
-[= durationDay: { value: 1 } =]
+[: /durationDay: { value: 1 } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-9.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `record`.
+fvi: stdin:1:18: Bad payload for `durationDay`: expected a value of type `integer`; got `record`.
 --
 exit 1
 
 reject-10.fval:
-[= durationDay: [1] =]
+[: /durationDay: [1] :]
 -- no-newline
 
 $ fvi --read=one-value < reject-10.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `durationDay`: expected a value of type `integer`; got `array`.
+fvi: stdin:1:18: Bad payload for `durationDay`: expected a value of type `integer`; got `array`.
 --
 exit 1
 
 reject-11.fval:
-[= durationDay: 1 2 =]
+[: /durationDay: 1 2 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-11.fval
 --
 stderr:
-fvi: stdin:1:19: Unexpected token `2`; expected `=]`.
+fvi: stdin:1:20: Unexpected token `2`; expected `:]`.
 --
 exit 1
 
 reject-12.fval:
-[= durationday: 1 =]
+[: /durationday: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-12.fval
@@ -135,12 +135,12 @@ fvi: stdin:1:4: Not a primitive type name: `durationday`.
 exit 1
 
 reject-13.fval:
-[= durationDay: 1 :]
+[: /durationDay: 1 #]
 -- no-newline
 
 $ fvi --read=one-value < reject-13.fval
 --
 stderr:
-fvi: stdin:1:19: Unexpected token `:]`; expected `=]`.
+fvi: stdin:1:20: Unexpected token `#]`; expected `:]`.
 --
 exit 1

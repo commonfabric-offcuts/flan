@@ -103,9 +103,9 @@ describe('FabrivalSyntaxError', () => {
   });
 
   test('a primitive payload error names the type and the problem', () => {
-    expect(() => ValueParser.parseOne('[= regExp: { source: "a", flags: "" } =]'))
+    expect(() => ValueParser.parseOne('[: /regExp: { source: "a", flags: "" } :]'))
       .toThrow('Bad payload for `regExp`: missing property `flavor`.');
-    expect(() => ValueParser.parseOne('[= epochNsec: 1.5 =]'))
+    expect(() => ValueParser.parseOne('[: /epochNsec: 1.5 :]'))
       .toThrow('Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.');
   });
 });
@@ -147,8 +147,8 @@ describe('FabrivalArgumentError', () => {
     expect(() => ValueParser.parseOne('[# x: AB #]')).toThrow(FabrivalSyntaxError);
     expect(() => ValueParser.parseOne('[# x: AB #]'))
       .toThrow('1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.');
-    expect(() => ValueParser.parseOne('[= unavailable: { reason: "bogus" } =]')).toThrow(FabrivalSyntaxError);
-    expect(() => ValueParser.parseOne('[= unavailable: { reason: "bogus" } =]'))
+    expect(() => ValueParser.parseOne('[: /unavailable: { reason: "bogus" } :]')).toThrow(FabrivalSyntaxError);
+    expect(() => ValueParser.parseOne('[: /unavailable: { reason: "bogus" } :]'))
       .toThrow('Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.');
   });
 });

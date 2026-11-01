@@ -3,128 +3,128 @@
 #
 
 reject-1.fval:
-[= epochDay: 1.5 =]
+[: /epochDay: 1.5 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-1.fval
 --
 stderr:
-fvi: stdin:1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:15: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-2.fval:
-[= epochDay: 1. =]
+[: /epochDay: 1. :]
 -- no-newline
 
 $ fvi --read=one-value < reject-2.fval
 --
 stderr:
-fvi: stdin:1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:15: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-3.fval:
-[= epochDay: 1e3 =]
+[: /epochDay: 1e3 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-3.fval
 --
 stderr:
-fvi: stdin:1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:15: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-4.fval:
-[= epochDay: "1" =]
+[: /epochDay: "1" :]
 -- no-newline
 
 $ fvi --read=one-value < reject-4.fval
 --
 stderr:
-fvi: stdin:1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `string`.
+fvi: stdin:1:15: Bad payload for `epochDay`: expected a value of type `integer`; got `string`.
 --
 exit 1
 
 reject-5.fval:
-[= epochDay: =]
+[: /epochDay: :]
 -- no-newline
 
 $ fvi --read=one-value < reject-5.fval
 --
 stderr:
-fvi: stdin:1:14: Unexpected token `=]`; expected a value.
+fvi: stdin:1:15: Unexpected token `:]`; expected a value.
 --
 exit 1
 
 reject-6.fval:
-[= epochDay: 1_ =]
+[: /epochDay: 1_ :]
 -- no-newline
 
 $ fvi --read=one-value < reject-6.fval
 --
 stderr:
-fvi: stdin:1:14: Invalid number: `1_`.
+fvi: stdin:1:15: Invalid number: `1_`.
 --
 exit 1
 
 reject-7.fval:
-[= epochDay: 01 =]
+[: /epochDay: 01 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-7.fval
 --
 stderr:
-fvi: stdin:1:14: Invalid number: `01`.
+fvi: stdin:1:15: Invalid number: `01`.
 --
 exit 1
 
 reject-8.fval:
-[= epochDay: nan =]
+[: /epochDay: nan :]
 -- no-newline
 
 $ fvi --read=one-value < reject-8.fval
 --
 stderr:
-fvi: stdin:1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:15: Bad payload for `epochDay`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-9.fval:
-[= epochDay: { value: 1 } =]
+[: /epochDay: { value: 1 } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-9.fval
 --
 stderr:
-fvi: stdin:1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `record`.
+fvi: stdin:1:15: Bad payload for `epochDay`: expected a value of type `integer`; got `record`.
 --
 exit 1
 
 reject-10.fval:
-[= epochDay: [1] =]
+[: /epochDay: [1] :]
 -- no-newline
 
 $ fvi --read=one-value < reject-10.fval
 --
 stderr:
-fvi: stdin:1:14: Bad payload for `epochDay`: expected a value of type `integer`; got `array`.
+fvi: stdin:1:15: Bad payload for `epochDay`: expected a value of type `integer`; got `array`.
 --
 exit 1
 
 reject-11.fval:
-[= epochDay: 1 2 =]
+[: /epochDay: 1 2 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-11.fval
 --
 stderr:
-fvi: stdin:1:16: Unexpected token `2`; expected `=]`.
+fvi: stdin:1:17: Unexpected token `2`; expected `:]`.
 --
 exit 1
 
 reject-12.fval:
-[= epochday: 1 =]
+[: /epochday: 1 :]
 -- no-newline
 
 $ fvi --read=one-value < reject-12.fval
@@ -135,12 +135,12 @@ fvi: stdin:1:4: Not a primitive type name: `epochday`.
 exit 1
 
 reject-13.fval:
-[= epochDay: 1 :]
+[: /epochDay: 1 #]
 -- no-newline
 
 $ fvi --read=one-value < reject-13.fval
 --
 stderr:
-fvi: stdin:1:16: Unexpected token `:]`; expected `=]`.
+fvi: stdin:1:17: Unexpected token `#]`; expected `:]`.
 --
 exit 1

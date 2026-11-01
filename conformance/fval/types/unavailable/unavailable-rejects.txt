@@ -3,194 +3,194 @@
 #
 
 reject-1.fval:
-[= unavailable: { reason: "bogus" } =]
+[: /unavailable: { reason: "bogus" } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-1.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.
+fvi: stdin:1:18: Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.
 --
 exit 1
 
 reject-2.fval:
-[= unavailable: { reason: "Pending" } =]
+[: /unavailable: { reason: "Pending" } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-2.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: Unknown unavailable reason: `Pending`.
+fvi: stdin:1:18: Bad payload for `unavailable`: Unknown unavailable reason: `Pending`.
 --
 exit 1
 
 reject-3.fval:
-[= unavailable: { reason: @pending } =]
+[: /unavailable: { reason: @pending } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-3.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: `reason` must be a value of type `string`; got `symbol`.
+fvi: stdin:1:18: Bad payload for `unavailable`: `reason` must be a value of type `string`; got `symbol`.
 --
 exit 1
 
 reject-4.fval:
-[= unavailable: { reason: "pending", errorKind: "network" } =]
+[: /unavailable: { reason: "pending", errorKind: "network" } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-4.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.
+fvi: stdin:1:18: Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.
 --
 exit 1
 
 reject-5.fval:
-[= unavailable: { reason: "syncing", errorMessage: "x" } =]
+[: /unavailable: { reason: "syncing", errorMessage: "x" } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-5.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: Unavailable reason `syncing` does not take an error message.
+fvi: stdin:1:18: Bad payload for `unavailable`: Unavailable reason `syncing` does not take an error message.
 --
 exit 1
 
 reject-6.fval:
-[= unavailable: { reason: "pending", errorKind: "network", errorMessage: "x" } =]
+[: /unavailable: { reason: "pending", errorKind: "network", errorMessage: "x" } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-6.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.
+fvi: stdin:1:18: Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.
 --
 exit 1
 
 reject-7.fval:
-[= unavailable: { reason: "error" } =]
+[: /unavailable: { reason: "error" } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-7.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
+fvi: stdin:1:18: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
 --
 exit 1
 
 reject-8.fval:
-[= unavailable: { reason: "error", errorMessage: "x" } =]
+[: /unavailable: { reason: "error", errorMessage: "x" } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-8.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
+fvi: stdin:1:18: Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.
 --
 exit 1
 
 reject-9.fval:
-[= unavailable: { reason: "error", errorKind: "bogus" } =]
+[: /unavailable: { reason: "error", errorKind: "bogus" } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-9.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: Unknown unavailable error kind: `bogus`.
+fvi: stdin:1:18: Bad payload for `unavailable`: Unknown unavailable error kind: `bogus`.
 --
 exit 1
 
 reject-10.fval:
-[= unavailable: { reason: "error", errorKind: "Network" } =]
+[: /unavailable: { reason: "error", errorKind: "Network" } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-10.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: Unknown unavailable error kind: `Network`.
+fvi: stdin:1:18: Bad payload for `unavailable`: Unknown unavailable error kind: `Network`.
 --
 exit 1
 
 reject-11.fval:
-[= unavailable: { reason: "error", errorKind: "network", errorMessage: null } =]
+[: /unavailable: { reason: "error", errorKind: "network", errorMessage: null } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-11.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `null`.
+fvi: stdin:1:18: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `null`.
 --
 exit 1
 
 reject-12.fval:
-[= unavailable: { reason: "error", errorKind: "network", errorMessage: 1 } =]
+[: /unavailable: { reason: "error", errorKind: "network", errorMessage: 1 } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-12.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `integer`.
+fvi: stdin:1:18: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `integer`.
 --
 exit 1
 
 reject-13.fval:
-[= unavailable: { reason: "pending", extra: 1 } =]
+[: /unavailable: { reason: "pending", extra: 1 } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-13.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: unexpected property `extra`.
+fvi: stdin:1:18: Bad payload for `unavailable`: unexpected property `extra`.
 --
 exit 1
 
 reject-14.fval:
-[= unavailable: {} =]
+[: /unavailable: {} :]
 -- no-newline
 
 $ fvi --read=one-value < reject-14.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: missing property `reason`.
+fvi: stdin:1:18: Bad payload for `unavailable`: missing property `reason`.
 --
 exit 1
 
 reject-15.fval:
-[= unavailable: "pending" =]
+[: /unavailable: "pending" :]
 -- no-newline
 
 $ fvi --read=one-value < reject-15.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: expected a value of type `record`; got `string`.
+fvi: stdin:1:18: Bad payload for `unavailable`: expected a value of type `record`; got `string`.
 --
 exit 1
 
 reject-16.fval:
-[= unavailable: @pending =]
+[: /unavailable: @pending :]
 -- no-newline
 
 $ fvi --read=one-value < reject-16.fval
 --
 stderr:
-fvi: stdin:1:17: Bad payload for `unavailable`: expected a value of type `record`; got `symbol`.
+fvi: stdin:1:18: Bad payload for `unavailable`: expected a value of type `record`; got `symbol`.
 --
 exit 1
 
 reject-17.fval:
-[= unavailable: =]
+[: /unavailable: :]
 -- no-newline
 
 $ fvi --read=one-value < reject-17.fval
 --
 stderr:
-fvi: stdin:1:17: Unexpected token `=]`; expected a value.
+fvi: stdin:1:18: Unexpected token `:]`; expected a value.
 --
 exit 1
 
 reject-18.fval:
-[= Unavailable: { reason: "pending" } =]
+[: /Unavailable: { reason: "pending" } :]
 -- no-newline
 
 $ fvi --read=one-value < reject-18.fval

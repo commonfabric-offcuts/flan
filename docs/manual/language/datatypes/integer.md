@@ -51,7 +51,7 @@ Examples:
 
 Like every primitive, a `integer` can also be written in the long-hand
 [primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload: `[= integer: 1234 =]`. This
+type and then gives the value as its payload: `[: /integer: 1234 :]`. This
 spelling is never used on output.
 
 ### Output forms

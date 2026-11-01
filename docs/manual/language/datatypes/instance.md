@@ -36,7 +36,11 @@ Examples:
 [: "": null :]
 ```
 
-The `[: ... :]` delimiters are the instance form's alone. (A byte array is
+The `[: ... :]` delimiters are shared with the
+[primitive form](README.md#primitives-and-the-primitive-form), `[: /<type>:
+<payload> :]`: a `/` right after the `[:` makes it a primitive form, and an
+instance tag never begins with `/` unquoted, so `[: /epochDay: 7 :]` is an
+`epochDay` while `[: "/epochDay": 7 :]` is an instance. (A byte array is
 written in the `[# ... #]` form, as [`bytes`](bytes.md) describes.)
 
 ### Output forms

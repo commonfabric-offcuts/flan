@@ -3,45 +3,45 @@
 #
 
 source-1.fval:
-[= unavailable: { reason: "pending" } =]
+[: /unavailable: { reason: "pending" } :]
 --
 
 $ fvi --write-format=compact < source-1.fval
-[=unavailable:{reason:"pending"}=]
+[:/unavailable:{reason:"pending"}:]
 --
 
 source-2.fval:
-[=unavailable:{reason:"syncing"}=]
+[:/unavailable:{reason:"syncing"}:]
 --
 
 $ fvi --write-format=simple-indented < source-2.fval
-[=
-  unavailable: {
+[:
+  /unavailable: {
     reason: "syncing"
   }
-=]
+:]
 --
 
 source-3.fval:
-[= unavailable: { reason: "error", errorKind: "network" } =]
+[: /unavailable: { reason: "error", errorKind: "network" } :]
 --
 
 $ fvi --write-format=compact < source-3.fval
-[=unavailable:{errorKind:"network",reason:"error"}=]
+[:/unavailable:{errorKind:"network",reason:"error"}:]
 --
 
 source-4.fval:
-[= unavailable: { reason: "error", errorKind: "network", errorMessage: "x" } =]
+[: /unavailable: { reason: "error", errorKind: "network", errorMessage: "x" } :]
 --
 
 $ fvi --write-format=compact < source-4.fval
-[=unavailable:{errorKind:"network",errorMessage:"x",reason:"error"}=]
+[:/unavailable:{errorKind:"network",errorMessage:"x",reason:"error"}:]
 --
 
 source-5.fval:
-[= unavailable: { "reason": "pending" } =]
+[: /unavailable: { "reason": "pending" } :]
 --
 
 $ fvi --write-format=compact < source-5.fval
-[=unavailable:{reason:"pending"}=]
+[:/unavailable:{reason:"pending"}:]
 --

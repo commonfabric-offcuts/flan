@@ -51,7 +51,7 @@ Examples:
 Like every primitive, a `hash` can also be written in the long-hand
 [primitive form](README.md#primitives-and-the-primitive-form), which names the
 type and then gives the value as its payload:
-`[= hash: [# md5: CY9rzUYh03PK3k6DJie09g #] =]`. This spelling is never used on
+`[: /hash: [# md5: CY9rzUYh03PK3k6DJie09g #] :]`. This spelling is never used on
 output.
 
 ### Output forms

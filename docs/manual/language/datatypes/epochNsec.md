@@ -18,7 +18,7 @@ A `epochNsec` has no direct syntax of its own. It is written in the
 payload:
 
 ```
-epochNsec ::= "[=" "epochNsec" ":" integer "=]"
+epochNsec ::= "[:" "/epochNsec" ":" integer ":]"
 ```
 
 * The payload may use any of the accepted integer syntaxes, including `_`
@@ -29,23 +29,23 @@ epochNsec ::= "[=" "epochNsec" ":" integer "=]"
 Examples:
 
 ```
-[= epochNsec: 1700000000000000000 =]
-[= epochNsec: -1 =]
-[= epochNsec: 0 =]
+[: /epochNsec: 1700000000000000000 :]
+[: /epochNsec: -1 :]
+[: /epochNsec: 0 :]
 ```
 
 ### Output forms
 
 Always the primitive form with the payload in plain decimal. In compact form
-there are no spaces: `[=epochNsec:1700000000000000000=]`. In simple indented
+there are no spaces: `[:/epochNsec:1700000000000000000:]`. In simple indented
 form the value is written on one line, since the payload is unstructured:
 
 ```
-$ fvi <<<'[= epochNsec: 1700000000000000000 =]'
-[= epochNsec: 1700000000000000000 =]
+$ fvi <<<'[: /epochNsec: 1700000000000000000 :]'
+[: /epochNsec: 1700000000000000000 :]
 
-$ fvi --write-format=compact <<<'[= epochNsec: 1700000000000000000 =]'
-[=epochNsec:1700000000000000000=]
+$ fvi --write-format=compact <<<'[: /epochNsec: 1700000000000000000 :]'
+[:/epochNsec:1700000000000000000:]
 ```
 
 ## Accessors
@@ -56,7 +56,7 @@ $ fvi --write-format=compact <<<'[= epochNsec: 1700000000000000000 =]'
 * `.value` -- Gets the nanosecond count, as an integer.
 
 ```
-$ fvi 'value.value' <<<'[= epochNsec: 1700000000000000000 =]'
+$ fvi 'value.value' <<<'[: /epochNsec: 1700000000000000000 :]'
 1700000000000000000
 ```
 

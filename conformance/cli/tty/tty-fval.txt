@@ -13,7 +13,7 @@
 #
 
 types.fval:
-{ key: [1, 2.5, "s", true, null, @sym, [: Tag@1: undefined :], [# fid1: AQID #], [# 0x 0102 #], [= epochDay: 7 =], [void, void * 2]] }
+{ key: [1, 2.5, "s", true, null, @sym, [: Tag@1: undefined :], [# fid1: AQID #], [# 0x 0102 #], [: /epochDay: 7 :], [void, void * 2]] }
 --
 
 types-2.fval:
@@ -545,8 +545,8 @@ $ fvi --write-format=compact --tty-color=on:ansi16 \
 null\e[0m\e[2m,\e[0m\e[32;47m@sym\e[0m\e[2m,\e[0m\e[1m[:\e[0m\e[94mTag@1\e[0m\
 \e[2m:\e[0m\e[90mundefined\e[0m\e[1m:]\e[0m\e[2m,\e[0m\e[1m[#\e[0m\e[94m\
 fid1\e[0m\e[2m:\e[0m\e[35mAQID\e[0m\e[1m#]\e[0m\e[2m,\e[0m\e[1m[#\e[0m\e[1;2m\
-0x\e[0m \e[35m0102\e[0m\e[1m#]\e[0m\e[2m,\e[0m\e[1m[=\e[0m\e[1;33m\\\e[0m\
-\n\e[94mepochDay\e[0m\e[2m:\e[0m\e[31m7\e[0m\e[1m=]\e[0m\e[2m,\e[0m\e[1m[\e[0m\
+0x\e[0m \e[35m0102\e[0m\e[1m#]\e[0m\e[2m,\e[0m\e[1m[:\e[0m\e[1;33m\\\e[0m\
+\n\e[94m/epochDay\e[0m\e[2m:\e[0m\e[31m7\e[0m\e[1m:]\e[0m\e[2m,\e[0m\e[1m[\e[0m\
 \e[1;2mvoid\e[0m\e[2m*\e[0m\e[31m3\e[0m\e[1m]\e[0m\e[1m]\e[0m\e[1m}\e[0m\n"
 --
 
@@ -558,8 +558,8 @@ true\e[0m\e[2m,\e[0m\e[38;5;8mnull\e[0m\e[2m,\e[0m\e[38;5;40;48;5;255m@sym\e[0m\
 \e[2m,\e[0m\e[1m[:\e[0m\e[38;5;12mTag@1\e[0m\e[2m:\e[0m\e[38;5;8mundefined\e[0m\
 \e[1m:]\e[0m\e[2m,\e[0m\e[1m[#\e[0m\e[38;5;12mfid1\e[0m\e[2m:\e[0m\e[38;5;164m\
 AQID\e[0m\e[1m#]\e[0m\e[2m,\e[0m\e[1m[#\e[0m\e[1;2m0x\e[0m \e[38;5;164m\
-0102\e[0m\e[1m#]\e[0m\e[2m,\e[0m\e[1m[=\e[0m\e[1;38;5;3m\\\e[0m\n\e[38;5;12m\
-epochDay\e[0m\e[2m:\e[0m\e[38;5;1m7\e[0m\e[1m=]\e[0m\e[2m,\e[0m\e[1m[\e[0m\
+0102\e[0m\e[1m#]\e[0m\e[2m,\e[0m\e[1m[:\e[0m\e[1;38;5;3m\\\e[0m\n\e[38;5;12m\
+/epochDay\e[0m\e[2m:\e[0m\e[38;5;1m7\e[0m\e[1m:]\e[0m\e[2m,\e[0m\e[1m[\e[0m\
 \e[1;2mvoid\e[0m\e[2m*\e[0m\e[38;5;1m3\e[0m\e[1m]\e[0m\e[1m]\e[0m\e[1m}\e[0m\n"
 --
 
@@ -572,9 +572,9 @@ $ fvi --write-format=compact --tty-color=on:rgb \
 \e[38;2;92;92;255mTag@1\e[0m\e[2m:\e[0m\e[38;2;127;127;127mundefined\e[0m\e[1m\
 :]\e[0m\e[2m,\e[0m\e[1m[#\e[0m\e[38;2;92;92;255mfid1\e[0m\e[2m:\e[0m\
 \e[38;2;204;0;204mAQID\e[0m\e[1m#]\e[0m\e[2m,\e[0m\e[1m[#\e[0m\e[1;2m0x\e[0m\
- \e[38;2;204;0;204m0102\e[0m\e[1m#]\e[0m\e[2m,\e[0m\e[1m[=\e[0m\
-\e[1;38;2;205;205;0m\\\e[0m\n\e[38;2;92;92;255mepochDay\e[0m\e[2m:\e[0m\
-\e[38;2;205;0;0m7\e[0m\e[1m=]\e[0m\e[2m,\e[0m\e[1m[\e[0m\e[1;2mvoid\e[0m\e[2m\
+ \e[38;2;204;0;204m0102\e[0m\e[1m#]\e[0m\e[2m,\e[0m\e[1m[:\e[0m\
+\e[1;38;2;205;205;0m\\\e[0m\n\e[38;2;92;92;255m/epochDay\e[0m\e[2m:\e[0m\
+\e[38;2;205;0;0m7\e[0m\e[1m:]\e[0m\e[2m,\e[0m\e[1m[\e[0m\e[1;2mvoid\e[0m\e[2m\
 *\e[0m\e[38;2;205;0;0m3\e[0m\e[1m]\e[0m\e[1m]\e[0m\e[1m}\e[0m\n"
 --
 
@@ -586,10 +586,10 @@ $ fvi --write-format=simple-indented --tty-color=on:ansi16 \
 @sym\e[0m\e[2m,\e[0m\n    \e[1m[:\e[0m\n      \e[94mTag@1\e[0m\e[2m:\e[0m\
  \e[90mundefined\e[0m\n    \e[1m:]\e[0m\e[2m,\e[0m\n    \e[1m[#\e[0m \e[94m\
 fid1\e[0m\e[2m:\e[0m \e[35mAQID\e[0m \e[1m#]\e[0m\e[2m,\e[0m\n    \e[1m[#\e[0m\
- \e[1;2m0x\e[0m \e[35m0102\e[0m \e[1m#]\e[0m\e[2m,\e[0m\n    \e[1m[=\e[0m\
- \e[94mepochDay\e[0m\e[2m:\e[0m \e[31m7\e[0m \e[1m=]\e[0m\e[2m,\e[0m\n    \e[1m\
-[\e[0m\n      \e[1;2mvoid\e[0m \e[2m*\e[0m \e[31m3\e[0m\n    \e[1m]\e[0m\
-\n  \e[1m]\e[0m\n\e[1m}\e[0m\n"
+ \e[1;2m0x\e[0m \e[35m0102\e[0m \e[1m#]\e[0m\e[2m,\e[0m\n    \e[1m[:\e[0m\
+ \e[94m/epochDay\e[0m\e[2m:\e[0m \e[31m7\e[0m \e[1m:]\e[0m\e[2m,\e[0m\
+\n    \e[1m[\e[0m\n      \e[1;2mvoid\e[0m \e[2m*\e[0m \e[31m3\e[0m\n    \e[1m\
+]\e[0m\n  \e[1m]\e[0m\n\e[1m}\e[0m\n"
 --
 
 $ fvi --write-format=simple-indented --tty-color=on:xterm256 \
@@ -601,8 +601,8 @@ $ fvi --write-format=simple-indented --tty-color=on:xterm256 \
 \n      \e[38;5;12mTag@1\e[0m\e[2m:\e[0m \e[38;5;8mundefined\e[0m\n    \e[1m\
 :]\e[0m\e[2m,\e[0m\n    \e[1m[#\e[0m \e[38;5;12mfid1\e[0m\e[2m:\e[0m\
  \e[38;5;164mAQID\e[0m \e[1m#]\e[0m\e[2m,\e[0m\n    \e[1m[#\e[0m \e[1;2m0x\e[0m\
- \e[38;5;164m0102\e[0m \e[1m#]\e[0m\e[2m,\e[0m\n    \e[1m[=\e[0m \e[38;5;12m\
-epochDay\e[0m\e[2m:\e[0m \e[38;5;1m7\e[0m \e[1m=]\e[0m\e[2m,\e[0m\n    \e[1m\
+ \e[38;5;164m0102\e[0m \e[1m#]\e[0m\e[2m,\e[0m\n    \e[1m[:\e[0m \e[38;5;12m\
+/epochDay\e[0m\e[2m:\e[0m \e[38;5;1m7\e[0m \e[1m:]\e[0m\e[2m,\e[0m\n    \e[1m\
 [\e[0m\n      \e[1;2mvoid\e[0m \e[2m*\e[0m \e[38;5;1m3\e[0m\n    \e[1m]\e[0m\
 \n  \e[1m]\e[0m\n\e[1m}\e[0m\n"
 --
@@ -618,8 +618,8 @@ true\e[0m\e[2m,\e[0m\n    \e[38;2;127;127;127mnull\e[0m\e[2m,\e[0m\
 undefined\e[0m\n    \e[1m:]\e[0m\e[2m,\e[0m\n    \e[1m[#\e[0m\
  \e[38;2;92;92;255mfid1\e[0m\e[2m:\e[0m \e[38;2;204;0;204mAQID\e[0m \e[1m\
 #]\e[0m\e[2m,\e[0m\n    \e[1m[#\e[0m \e[1;2m0x\e[0m \e[38;2;204;0;204m0102\e[0m\
- \e[1m#]\e[0m\e[2m,\e[0m\n    \e[1m[=\e[0m \e[38;2;92;92;255mepochDay\e[0m\e[2m\
-:\e[0m \e[38;2;205;0;0m7\e[0m \e[1m=]\e[0m\e[2m,\e[0m\n    \e[1m[\e[0m\
+ \e[1m#]\e[0m\e[2m,\e[0m\n    \e[1m[:\e[0m \e[38;2;92;92;255m/epochDay\e[0m\
+\e[2m:\e[0m \e[38;2;205;0;0m7\e[0m \e[1m:]\e[0m\e[2m,\e[0m\n    \e[1m[\e[0m\
 \n      \e[1;2mvoid\e[0m \e[2m*\e[0m \e[38;2;205;0;0m3\e[0m\n    \e[1m]\e[0m\
 \n  \e[1m]\e[0m\n\e[1m}\e[0m\n"
 --
@@ -973,7 +973,7 @@ $ fvi --write-format=compact --tty-color=on:ansi16 < types.fval | quote
 "{\e[1;34mkey\e[0m:[\e[31m1\e[0m,\e[31m2.5\e[0m,\e[32m\"s\"\e[0m,\e[31m\
 true\e[0m,\e[31mnull\e[0m,\e[32m@sym\e[0m,[:\e[1;34mTag@1\e[0m:\e[31m\
 undefined\e[0m:],[#\e[1;34mfid1\e[0m:\e[35mAQID\e[0m#],[#\e[1;2m0x\e[0m \e[35m\
-0102\e[0m#],[=\e[2;33m\\\e[0m\n\e[1;34mepochDay\e[0m:\e[31m7\e[0m=],[\e[1;2m\
+0102\e[0m#],[:\e[2;33m\\\e[0m\n\e[1;34m/epochDay\e[0m:\e[31m7\e[0m:],[\e[1;2m\
 void\e[0m*\e[31m3\e[0m]]}\n"
 --
 
@@ -981,8 +981,8 @@ $ fvi --write-format=compact --tty-color=on:xterm256 < types.fval | quote
 "{\e[1;38;5;4mkey\e[0m:[\e[38;5;1m1\e[0m,\e[38;5;1m2.5\e[0m,\e[38;5;2m\
 \"s\"\e[0m,\e[38;5;1mtrue\e[0m,\e[38;5;1mnull\e[0m,\e[38;5;2m@sym\e[0m\
 ,[:\e[1;38;5;4mTag@1\e[0m:\e[38;5;1mundefined\e[0m:],[#\e[1;38;5;4mfid1\e[0m\
-:\e[38;5;5mAQID\e[0m#],[#\e[1;2m0x\e[0m \e[38;5;5m0102\e[0m#],[=\e[2;38;5;3m\
-\\\e[0m\n\e[1;38;5;4mepochDay\e[0m:\e[38;5;1m7\e[0m=],[\e[1;2mvoid\e[0m\
+:\e[38;5;5mAQID\e[0m#],[#\e[1;2m0x\e[0m \e[38;5;5m0102\e[0m#],[:\e[2;38;5;3m\
+\\\e[0m\n\e[1;38;5;4m/epochDay\e[0m:\e[38;5;1m7\e[0m:],[\e[1;2mvoid\e[0m\
 *\e[38;5;1m3\e[0m]]}\n"
 --
 
@@ -991,8 +991,8 @@ $ fvi --write-format=compact --tty-color=on:rgb < types.fval | quote
 ,\e[38;2;0;205;0m\"s\"\e[0m,\e[38;2;205;0;0mtrue\e[0m,\e[38;2;205;0;0mnull\e[0m\
 ,\e[38;2;0;205;0m@sym\e[0m,[:\e[1;38;2;0;0;238mTag@1\e[0m:\e[38;2;205;0;0m\
 undefined\e[0m:],[#\e[1;38;2;0;0;238mfid1\e[0m:\e[38;2;205;0;205mAQID\e[0m\
-#],[#\e[1;2m0x\e[0m \e[38;2;205;0;205m0102\e[0m#],[=\e[2;38;2;205;205;0m\\\e[0m\
-\n\e[1;38;2;0;0;238mepochDay\e[0m:\e[38;2;205;0;0m7\e[0m=],[\e[1;2mvoid\e[0m\
+#],[#\e[1;2m0x\e[0m \e[38;2;205;0;205m0102\e[0m#],[:\e[2;38;2;205;205;0m\\\e[0m\
+\n\e[1;38;2;0;0;238m/epochDay\e[0m:\e[38;2;205;0;0m7\e[0m:],[\e[1;2mvoid\e[0m\
 *\e[38;2;205;0;0m3\e[0m]]}\n"
 --
 
@@ -1010,7 +1010,7 @@ $ fvi --write-format=compact --tty-color=on:ansi16 '--tty-color-palette={string:
 "{key:[\e[31m1\e[0m,\e[31m2.5\e[0m,\e[31m\"s\"\e[0m,\e[31mtrue\e[0m,\e[31m\
 null\e[0m,\e[32m@sym\e[0m,[:\e[1;34mTag@1\e[0m:\e[31mundefined\e[0m\
 :],[#\e[1;34mfid1\e[0m:\e[35mAQID\e[0m#],[#\e[1;2m0x\e[0m \e[35m0102\e[0m\
-#],[=\e[2;33m\\\e[0m\n\e[1;34mepochDay\e[0m:\e[31m7\e[0m=],[\e[1;2mvoid\e[0m\
+#],[:\e[2;33m\\\e[0m\n\e[1;34m/epochDay\e[0m:\e[31m7\e[0m:],[\e[1;2mvoid\e[0m\
 *\e[31m3\e[0m]]}\n"
 --
 

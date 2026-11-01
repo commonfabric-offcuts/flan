@@ -10,7 +10,9 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 /**
  * Tokenizer for ordinary value and expression syntax: punctuation (including
  * the two-character delimiters), numbers, strings (whose contents a composed
- * `StringTokenizer` reads), words, and symbols.
+ * `StringTokenizer` reads), words, symbols, and primitive type names (a `/`
+ * and the word right after it, as the primitive form `[: /<type>: ... :]`
+ * names its type).
  *
  * A number token is scanned greedily and then classified; one that is not a
  * valid integer or float still comes back as a `number` token, with a `null`
@@ -58,14 +60,10 @@ export class ValueTokenizer extends BaseTokenizer {
       const text = this.#scanNumberText();
       return this._prot_token('number', mark, ValueTokenizer.#numberFromText(text));
     } else if (/[A-Za-z]/.test(c)) {
-      this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);
-      if (stream.peek() === '@') {
-        // An instance tag's version: one `@` and whatever word characters
-        // follow it are part of the word.
-        stream.advance();
-        this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);
-      }
+      this.#scanWordRest();
       return this._prot_token('word', mark, null);
+    } else if ((c === '/') && /[A-Za-z"]/.test(stream.peek(1))) {
+      return this.#scanPrimitiveType(mark);
     }
 
     const punctuation =
@@ -98,6 +96,59 @@ export class ValueTokenizer extends BaseTokenizer {
     }
 
     return text;
+  }
+
+  /**
+   * Scans the rest of a word, with the stream at its first character: the
+   * run of word characters, plus an instance tag's version if one follows
+   * (one `@` and whatever word characters follow it are part of the word).
+   */
+  #scanWordRest() {
+    const stream = this._prot_stream;
+
+    this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);
+    if (stream.peek() === '@') {
+      stream.advance();
+      this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);
+    }
+  }
+
+  /**
+   * Scans a primitive type name, with the stream at a `/` that a letter or
+   * a `"` immediately follows: the `/` and the word or string literal after
+   * it are one token, whose value is the name, as `@` and what follows it
+   * make a symbol. (A `/` followed by anything else is a comment's start,
+   * which never reaches here, or an unrecognized character.)
+   *
+   * @param {Mark} mark Mark at the `/`.
+   * @returns {object} The primitive type token.
+   */
+  #scanPrimitiveType(mark) {
+    const stream = this._prot_stream;
+
+    stream.advance(); // The `/`.
+
+    if (stream.peek() === '"') {
+      return this._prot_token('primitiveType', mark, this.#stringTokenizer.readString());
+    }
+
+    const name = this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX)
+      + ((stream.peek() === '@') ? this.#scanTagVersion() : '');
+
+    return this._prot_token('primitiveType', mark, name);
+  }
+
+  /**
+   * Scans an `@` and the word characters after it, with the stream at the
+   * `@`, returning what was scanned.
+   *
+   * @returns {string} The scanned text.
+   */
+  #scanTagVersion() {
+    const stream = this._prot_stream;
+
+    stream.advance();
+    return `@${this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX)}`;
   }
 
   /**
@@ -137,7 +188,7 @@ export class ValueTokenizer extends BaseTokenizer {
    * longest first so that the longest match wins.
    */
   static PUNCTUATION = Object.freeze([
-    '[:', ':]', '[#', '#]', '[=', '=]',
+    '[:', ':]', '[#', '#]',
     '[', ']', '{', '}', '(', ')', ',', ':', '*', '.', ';'
   ]);
 

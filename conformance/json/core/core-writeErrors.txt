@@ -60,7 +60,7 @@ fvi: --value #1: Cannot write a value of type `instance` as JSON.
 --
 exit 1
 
-$ fvi --write-format=json --value='[= epochDay: 7 =]'
+$ fvi --write-format=json --value='[: /epochDay: 7 :]'
 --
 stderr:
 fvi: --value #1: Cannot write a value of type `epochDay` as JSON.
