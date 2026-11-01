@@ -97,14 +97,15 @@ export class Source {
   }
 
   /**
-   * Makes a source for a `--value` text.
+   * Makes a source for a `--read-value` text.
    *
-   * @param {number} index Its 1-based position among the `--value` options.
+   * @param {number} index Its 1-based position among the `--read-value`
+   *   options.
    * @param {string} text The text.
    * @returns {Source} The source.
    */
   static forValue(index, text) {
-    return new Source(`--value #${index}`, text, null, true);
+    return new Source(`--read-value #${index}`, text, null, true);
   }
 
   static {

@@ -40,17 +40,17 @@ Input:
 * `--read-from=<path>`: Read from this file instead of stdin; `-` means stdin.
   May be repeated, but only with the `multi` variant (whether explicit or
   implied). Cannot be combined with `--no-read`.
-* `--value=<value>`: Take a value from the command line instead of reading any
-  input. May be repeated. Cannot be combined with `--read-from`, `--no-read`,
-  or any `--read-format` variant (the variants describe input, and this reads
-  none).
+* `--read-value=<value>`: Take a value from the command line instead of
+  reading any input. May be repeated. Cannot be combined with `--read-from`,
+  `--no-read`, or any `--read-format` variant (the variants describe input, and
+  this reads none).
 * `--no-read`: Read no input at all; the expression list is evaluated once,
   with no `value`. `--read-format` is still accepted alongside it.
-* `--args-format=<format>`: How each argument after the expression becomes a
-  value of `globals.args`: `string` (the default; each argument is one
-  string, as given), or `fval1`, `fvj1`, `json`, or `jsonc` (each argument is
-  parsed as exactly one value of that format). Takes no variants. See
-  [Arguments](#arguments).
+* `--arg-format=<format>`: How each argument after the expression becomes a
+  value of [`globals.args`](./language/datatypes/globals.md): `string` (the
+  default; each argument is one string, as given), or `fval1`, `fvj1`, `json`,
+  or `jsonc` (each argument is parsed as exactly one value of that format).
+  Takes no variants. See [Arguments](#arguments).
 
 Evaluation:
 
@@ -171,10 +171,9 @@ $ fvi --write-format=compact --read-from=header.txt --read-from=- < body.txt
 ...
 ```
 
-Combining `--read-from` with `--value` or `--no-read` is an error. A file that
-cannot be opened is an error at the point it is reached, after any output
-already produced for earlier files, reported as `fvi: <path>: Cannot open
-file.`
+Combining `--read-from` with `--read-value` or `--no-read` is an error. A file
+that cannot be opened is an error at the point it is reached, after any output
+already produced for earlier files, reported as `fvi: <path>: Cannot open file.`
 
 ### Reading exactly one value
 
@@ -231,8 +230,8 @@ newlines or at null characters, as the splitting variant says. A newline is
   output for the complete strings before it, as an error in any series does.
 
 Each `--read-from` source splits on its own; a string never straddles files.
-`--value` with `string` takes each `--value` as one whole string (and, as
-always, takes no variants).
+`--read-value` with `string` takes each `--read-value` as one whole string (and,
+as always, takes no variants).
 
 ```
 $ printf 'a\nb\n' | fvi --read-format=string --write-format=compact
@@ -250,35 +249,36 @@ $ find . -name '*.txt' -print0 | fvi --read-format=string:null-terminated
 
 ### Values from the command line
 
-Instead of reading stdin, values can be given with `--value=<value>`. The option
-may be specified more than once, and the values are fed to the system in the
-order given. stdin is not read. Each value is read in the `--read-format`
+Instead of reading stdin, values can be given with `--read-value=<value>`. The
+option may be specified more than once, and the values are fed to the system in
+the order given. stdin is not read. Each value is read in the `--read-format`
 format (as a whole string, for `string`), but since nothing is read, the
 option's variants, which describe input, cannot be given with it.
 
 ```
-$ fvi --value='123'
+$ fvi --read-value='123'
 123
 
-$ fvi --value='"blorp"' --value='"bloop"'
+$ fvi --read-value='"blorp"' --read-value='"bloop"'
 "blorp"
 "bloop"
 ```
 
-`--value` cannot be combined with `--read-from` or `--no-read`.
+`--read-value` cannot be combined with `--read-from` or `--no-read`.
 
 ### Arguments
 
-Every command-line argument after the expression argument, options included,
-is an argument for the expression rather than for `fvi`, and the expression
-sees them as `globals.args` (see [Expressions](#expressions) below): an array
-with one value per argument, in order. With no expression argument there are
-no arguments. `--args-format=<format>` says how each raw argument becomes a
-value: with `string`, the default, each is one `string` value, exactly as
-given; with `fval1`, `fvj1`, `json`, or `jsonc`, each is parsed as exactly one
-value of that format (for `fval1`, the `fval1:` prefix is allowed, as when
-reading one value). An argument that does not parse is a usage error naming
-the argument's position, found before any input is read: ``fvi: argument
+Every command-line argument after the expression argument, options included, is
+an argument for the expression rather than for `fvi`, and the expression sees
+them as [`globals.args`](./language/datatypes/globals.md) (see
+[Expressions](#expressions) below): an array with one value per argument, in
+order. With no expression argument there are no arguments.
+`--arg-format=<format>` says how each raw argument becomes a value: with
+`string`, the default, each is one `string` value, exactly as given; with
+`fval1`, `fvj1`, `json`, or `jsonc`, each is parsed as exactly one value of that
+format (for `fval1`, the `fval1:` prefix is allowed, as when reading one value).
+An argument that does not parse is a usage error naming the argument's position,
+found before any input is read: ``fvi: argument
 #2:1:1: Unexpected word: `x`.`` The option takes no variants, since an
 argument is a whole item, and is accepted with no arguments to describe.
 
@@ -286,11 +286,11 @@ argument is a whole item, and is accepted with no arguments to describe.
 $ fvi --no-read --write-format=compact 'globals.args' one '[2]'
 ["one","[2]"]
 
-$ fvi --no-read --args-format=fval1 --write-format=compact 'globals.args' one '[2]'
+$ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' one '[2]'
 fvi: argument #1:1:1: Unexpected word: `one`.
 Try `fvi --help`.
 
-$ fvi --no-read --args-format=fval1 --write-format=compact 'globals.args' '"one"' '[2]'
+$ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' '"one"' '[2]'
 ["one",[2]]
 ```
 
@@ -301,19 +301,18 @@ like options.
 
 ### Reading nothing
 
-`--no-read` reads no input at all: stdin is not opened, and the expression
-list is evaluated exactly once, with its results written as usual. Since
-nothing is read, the environment does not bind `value`: every expression
-must stand on a literal or on `globals` (see the
+`--no-read` reads no input at all: stdin is not opened, and the expression list
+is evaluated exactly once, with its results written as usual. Since nothing is
+read, the environment does not bind `value`: every expression must stand on a
+literal or on [`globals`](./language/datatypes/globals.md) (see the
 [expressions](./language/expressions.md) page), and an expression argument is
-required. An expression that mentions
-`value` (the usage error says so: ``Unbound variable: `value` (there is no
-input with `--no-read`).``) or any other variable, a missing expression,
-`--read-from`, and `--value` are each a usage error. `--read-format` is
-accepted alongside `--no-read`, though it has nothing to describe yet: it
-names the default format for whatever reading may later be done from an
-expression. This is the option for computing something from values written on
-the command line:
+required. An expression that mentions `value` (the usage error says so:
+``Unbound variable: `value` (there is no input with `--no-read`).``) or any
+other variable, a missing expression, `--read-from`, and `--read-value` are each
+a usage error. `--read-format` is accepted alongside `--no-read`, though it has
+nothing to describe yet: it names the default format for whatever reading may
+later be done from an expression. This is the option for computing something
+from values written on the command line:
 
 ```
 $ fvi --no-read '[1, 2, 3].length'
@@ -385,7 +384,7 @@ variable bindings, and `fvi` binds exactly two variables:
   `globals.env` is a record of the environment variables, `globals.argv` an
   array of the raw command-line arguments (the program as the host names it,
   then every argument exactly as given), and `globals.args` the arguments
-  after the expression, translated per `--args-format`. A `globals` has no
+  after the expression, translated per `--arg-format`. A `globals` has no
   output form: writing one is a value error, as writing a symbol as JSON is.
 
 Any other variable in the expression list is a usage error, ``Unbound
@@ -616,13 +615,14 @@ A value error (status `1`) is any of:
   than one.
 * A `-terminated` string input does not end with its terminator.
 * The expression cannot be evaluated against a value.
-* A result cannot be written in the write format: a `globals` in any format,
-  or a value JSON has no form for.
+* A result cannot be written in the write format: a
+  [`globals`](./language/datatypes/globals.md) in any format, or a value JSON
+  has no form for.
 
 A usage error (status `2`) is any of:
 
 * An option is unrecognized, malformed, or combined with an incompatible
-  option (such as `--value` with `--read-from`, with `--no-read`, or with a
+  option (such as `--read-value` with `--read-from`, with `--no-read`, or with a
   `--read-format` variant; a repeated `--read-from` with `whole-file`; or
   `--read-from` with `--no-read`),
   `--default-hash` names an unknown algorithm,
@@ -635,9 +635,9 @@ A usage error (status `2`) is any of:
   `--tty-color`, `--tty-color-mode`,
   `--tty-color-palette`, or `--tty-width` has a malformed value, or
   `--tty-color-palette=@<path>` names stdin (`-`) or a file that cannot be
-  read, or `--args-format` names an unknown format or has variants.
+  read, or `--arg-format` names an unknown format or has variants.
 * No expression argument is given with `--no-read`.
-* An argument after the expression does not parse in the `--args-format`
+* An argument after the expression does not parse in the `--arg-format`
   format.
 * The expression mentions a variable `fvi` does not bind: anything but
   `value` and `globals`, or `value` itself with `--no-read`, where there is
@@ -667,14 +667,13 @@ fvi: <source>: In step `<step>`: <message>   (a runtime error)
 ```
 
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
-`--value #<N>` for the N-th `--value` option; with `--no-read` there is
-no source, and the runtime-error form is `fvi: In step ...` with no
-`<source>:` part. The rest is the error's message,
-which the language manual's [errors page](./language/errors.md) specifies
-exactly, so every implementation of `fvi` reports the same text. An expression
-that does not parse is reported as a usage error, `fvi: Invalid expression:
-<line>:<column>: <message>`, with the same `<message>` the errors page
-specifies.
+`--read-value #<N>` for the N-th `--read-value` option; with `--no-read` there
+is no source, and the runtime-error form is `fvi: In step ...` with no
+`<source>:` part. The rest is the error's message, which the language manual's
+[errors page](./language/errors.md) specifies exactly, so every implementation
+of `fvi` reports the same text. An expression that does not parse is reported as
+a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with the
+same `<message>` the errors page specifies.
 
 ## Typical shell usage
 
@@ -704,7 +703,7 @@ $ if fvi --read-format=fval1:whole-file < candidate.txt > /dev/null; then
 Check a value written inline, without a here-string:
 
 ```
-$ fvi --value='{ a: 1, b: [2, 3] }' 'value["b"].length'
+$ fvi --read-value='{ a: 1, b: [2, 3] }' 'value["b"].length'
 2
 ```
 

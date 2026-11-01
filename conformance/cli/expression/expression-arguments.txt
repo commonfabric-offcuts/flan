@@ -87,7 +87,7 @@ $ fvi 'value.type;' < two.fval
 #
 # A `;` inside a string literal is not a separator.
 #
-$ fvi --value='{ "a;b": 5 }' 'value["a;b"]; value.size'
+$ fvi --read-value='{ "a;b": 5 }' 'value["a;b"]; value.size'
 5
 1
 --

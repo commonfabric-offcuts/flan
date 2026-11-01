@@ -148,12 +148,12 @@ describe('--no-read', () => {
       + 'Try `fvi --help`.\n');
   });
 
-  test('is a usage error with `--value`', () => {
-    const result = run(['--no-read', '--value=1', '1']);
+  test('is a usage error with `--read-value`', () => {
+    const result = run(['--no-read', '--read-value=1', '1']);
 
     expect(result.status).toBe(2);
     expect(result.stderr).toBe(
-      'fvi: `--value` cannot be combined with `--no-read`.\n'
+      'fvi: `--read-value` cannot be combined with `--no-read`.\n'
       + 'Try `fvi --help`.\n');
   });
 
@@ -213,13 +213,13 @@ describe('--read-format', () => {
       + 'Try `fvi --help`.\n');
   });
 
-  test('is a usage error for variants with `--value`, the default included', () => {
+  test('is a usage error for variants with `--read-value`, the default included', () => {
     for (const format of ['fval1:multi', 'fval1:whole-file', 'string:null-separated']) {
-      const result = run([`--read-format=${format}`, '--value=1']);
+      const result = run([`--read-format=${format}`, '--read-value=1']);
 
       expect(result.status).toBe(2);
       expect(result.stderr).toBe(
-        'fvi: `--value` cannot be combined with `--read-format` variants.\n'
+        'fvi: `--read-value` cannot be combined with `--read-format` variants.\n'
         + 'Try `fvi --help`.\n');
     }
   });
@@ -354,8 +354,8 @@ describe('--read-format=string', () => {
       '--read-from=b.txt'], files).stdout).toBe('"x"\n"y"\n""\n');
   });
 
-  test('takes each `--value` as one whole string', () => {
-    expect(run(['--read-format=string', ...compact, '--value=a\nb', '--value=']))
+  test('takes each `--read-value` as one whole string', () => {
+    expect(run(['--read-format=string', ...compact, '--read-value=a\nb', '--read-value=']))
       .toStrictEqual({ status: 0, stdout: '"a\\nb"\n""\n', stderr: '' });
   });
 
@@ -523,7 +523,7 @@ describe('globals', () => {
       .toBe('"globals"\n"globals"\n');
     expect(run(['--read-from=in.fval', '--read-format=fval1:whole-file', 'globals.type'],
       { 'in.fval': '1' }).stdout).toBe('"globals"\n');
-    expect(run(['--value=1', 'globals.type']).stdout).toBe('"globals"\n');
+    expect(run(['--read-value=1', 'globals.type']).stdout).toBe('"globals"\n');
     expect(run(['--no-read', 'globals.type']).stdout).toBe('"globals"\n');
   });
 
@@ -550,35 +550,35 @@ describe('globals', () => {
       .stdout).toBe('["a","--b","-","1"]\n');
     expect(run(['--no-read', '--write-format=compact', '--', 'globals.args', '--no-read'])
       .stdout).toBe('["--no-read"]\n');
-    expect(run(['--write-format=compact', '--value=1', 'globals.args; value', 'a']).stdout)
+    expect(run(['--write-format=compact', '--read-value=1', 'globals.args; value', 'a']).stdout)
       .toBe('["a"]\n1\n');
   });
 
   test('has no `.args` without an expression argument', () => {
-    expect(run(['--value=[1]', '--write-format=compact']).stdout).toBe('[1]\n');
+    expect(run(['--read-value=[1]', '--write-format=compact']).stdout).toBe('[1]\n');
   });
 
-  test('translates the arguments per `--args-format`', () => {
+  test('translates the arguments per `--arg-format`', () => {
     const compact = (...args) =>
       run(['--no-read', '--write-format=compact', ...args, 'globals.args', '1', '[2]', 'fval1: "x"']);
 
     expect(compact().stdout).toBe('["1","[2]","fval1: \\"x\\""]\n');
-    expect(compact('--args-format=string').stdout).toBe('["1","[2]","fval1: \\"x\\""]\n');
-    expect(compact('--args-format=fval1').stdout).toBe('[1,[2],"x"]\n');
-    expect(run(['--no-read', '--write-format=compact', '--args-format=json', 'globals.args', '1', '[2]', '"x"'])
+    expect(compact('--arg-format=string').stdout).toBe('["1","[2]","fval1: \\"x\\""]\n');
+    expect(compact('--arg-format=fval1').stdout).toBe('[1,[2],"x"]\n');
+    expect(run(['--no-read', '--write-format=compact', '--arg-format=json', 'globals.args', '1', '[2]', '"x"'])
       .stdout).toBe('[1.,[2.],"x"]\n');
-    expect(run(['--no-read', '--write-format=compact', '--args-format=jsonc', 'globals.args', '1 // c'])
+    expect(run(['--no-read', '--write-format=compact', '--arg-format=jsonc', 'globals.args', '1 // c'])
       .stdout).toBe('[1.]\n');
-    expect(run(['--no-read', '--write-format=compact', '--args-format=fvj1', 'globals.args', 'fvj1:{"/BigInt@1":"AQ"}'])
+    expect(run(['--no-read', '--write-format=compact', '--arg-format=fvj1', 'globals.args', 'fvj1:{"/BigInt@1":"AQ"}'])
       .stdout).toBe('[1]\n');
   });
 
   test('is a usage error for an argument that does not parse, naming its position', () => {
     for (const [args, message] of [
-      [['--args-format=fval1', 'globals.args', '1', 'x'], 'argument #2:1:1: Unexpected word: `x`.'],
-      [['--args-format=fval1', 'globals.args', '1 2'], 'argument #1:1:3: Unexpected token `2`; expected end of input after the value.'],
-      [['--args-format=json', 'globals.args', '[1,]'], 'argument #1:1:4: Unexpected token `]`; expected a value.'],
-      [['--args-format=json', 'globals.args', '1 // c'], 'argument #1:1:3: Unexpected character: `/`.']
+      [['--arg-format=fval1', 'globals.args', '1', 'x'], 'argument #2:1:1: Unexpected word: `x`.'],
+      [['--arg-format=fval1', 'globals.args', '1 2'], 'argument #1:1:3: Unexpected token `2`; expected end of input after the value.'],
+      [['--arg-format=json', 'globals.args', '[1,]'], 'argument #1:1:4: Unexpected token `]`; expected a value.'],
+      [['--arg-format=json', 'globals.args', '1 // c'], 'argument #1:1:3: Unexpected character: `/`.']
     ]) {
       const result = run(['--no-read', ...args]);
       expect(result.status).toBe(2);
@@ -587,13 +587,13 @@ describe('globals', () => {
     }
   });
 
-  test('is a usage error for a malformed `--args-format`', () => {
+  test('is a usage error for a malformed `--arg-format`', () => {
     for (const [arg, message] of [
-      ['--args-format', '`--args-format` needs a format.'],
-      ['--args-format=', 'Unknown args format: ``.'],
-      ['--args-format=bogus', 'Unknown args format: `bogus`.'],
-      ['--args-format=fval1:compact', '`--args-format` takes no variants: `fval1:compact`.'],
-      ['--args-format=string:multi', '`--args-format` takes no variants: `string:multi`.']
+      ['--arg-format', '`--arg-format` needs a format.'],
+      ['--arg-format=', 'Unknown arg format: ``.'],
+      ['--arg-format=bogus', 'Unknown arg format: `bogus`.'],
+      ['--arg-format=fval1:compact', '`--arg-format` takes no variants: `fval1:compact`.'],
+      ['--arg-format=string:multi', '`--arg-format` takes no variants: `string:multi`.']
     ]) {
       const result = run(['--no-read', arg, 'globals.args', '1']);
       expect(result.status).toBe(2);
@@ -601,8 +601,8 @@ describe('globals', () => {
     }
   });
 
-  test('accepts `--args-format` with no arguments', () => {
-    expect(run(['--no-read', '--args-format=json', '--write-format=compact', 'globals.args']))
+  test('accepts `--arg-format` with no arguments', () => {
+    expect(run(['--no-read', '--arg-format=json', '--write-format=compact', 'globals.args']))
       .toStrictEqual({ status: 0, stdout: '[]\n', stderr: '' });
   });
 

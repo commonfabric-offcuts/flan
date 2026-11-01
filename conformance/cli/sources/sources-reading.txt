@@ -48,11 +48,11 @@ $ fvi --read-from=one.fval --read-from=- --write-format=compact < two.fval
 "two"
 --
 
-$ fvi --value=123
+$ fvi --read-value=123
 123
 --
 
-$ fvi --value='"blorp"' --value='"bloop"'
+$ fvi --read-value='"blorp"' --read-value='"bloop"'
 "blorp"
 "bloop"
 --
@@ -65,21 +65,21 @@ $ fvi --read-format=string:whole-file --read-from=one.fval
 --
 
 #
-# `--value` reads no input, so it takes no `--read-format` variants, not even
+# `--read-value` reads no input, so it takes no `--read-format` variants, not even
 # the default spelled out.
 #
-$ fvi --read-format=fval1:whole-file --value=1
+$ fvi --read-format=fval1:whole-file --read-value=1
 --
 stderr:
-fvi: `--value` cannot be combined with `--read-format` variants.
+fvi: `--read-value` cannot be combined with `--read-format` variants.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi --read-format=fval1:multi --value=1
+$ fvi --read-format=fval1:multi --read-value=1
 --
 stderr:
-fvi: `--value` cannot be combined with `--read-format` variants.
+fvi: `--read-value` cannot be combined with `--read-format` variants.
 Try `fvi --help`.
 --
 exit 2
@@ -101,12 +101,12 @@ $ fvi --read-format=fval1:multi --read-from=one.fval --read-from=two.fval --writ
 --
 
 #
-# `--value` is mutually exclusive with `--read-from`.
+# `--read-value` is mutually exclusive with `--read-from`.
 #
-$ fvi --read-from=one.fval --value=1
+$ fvi --read-from=one.fval --read-value=1
 --
 stderr:
-fvi: `--value` cannot be combined with `--read-from`.
+fvi: `--read-value` cannot be combined with `--read-from`.
 Try `fvi --help`.
 --
 exit 2

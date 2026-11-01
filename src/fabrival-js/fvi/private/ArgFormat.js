@@ -4,7 +4,7 @@ import { FormatSpec } from '#p/FormatSpec';
 import { ReadFormat } from '#p/ReadFormat';
 
 /**
- * The `--args-format` option: how the command-line arguments after the
+ * The `--arg-format` option: how the command-line arguments after the
  * expression are translated into the values of `globals.args`. The formats
  * are those of `--read-format` (`fval1`, `fvj1`, `json`, `jsonc`, and
  * `string`), with `string` the default: each argument is one string, as
@@ -13,7 +13,7 @@ import { ReadFormat } from '#p/ReadFormat';
  * so none of `--read-format`'s variants (which say how input is split up)
  * applies.
  */
-export class ArgsFormat {
+export class ArgFormat {
   //
   // Static members
   //
@@ -31,7 +31,7 @@ export class ArgsFormat {
    * Parses an option value.
    *
    * @param {string} text The option value.
-   * @returns {string} The format, one of {@link ArgsFormat.FORMATS}.
+   * @returns {string} The format, one of {@link ArgFormat.FORMATS}.
    * @throws {FabrivalArgumentError} Thrown if the value is malformed, with
    *   the message to report.
    */
@@ -40,14 +40,14 @@ export class ArgsFormat {
       throw FabrivalArgumentError.mustBe('text', 'string');
     } else if (text.includes(':')) {
       throw FabrivalArgumentError.badFormatOption(
-        `\`--args-format\` takes no variants: \`${text}\`.`);
+        `\`--arg-format\` takes no variants: \`${text}\`.`);
     }
 
     // No variants at all, so none stands alone either.
     const spec = FormatSpec.parse(text, {
-      option:        '--args-format',
-      kind:          'args',
-      formats:       ArgsFormat.FORMATS,
+      option:        '--arg-format',
+      kind:          'arg',
+      formats:       ArgFormat.FORMATS,
       variants:      [],
       variantsAlone: false
     });

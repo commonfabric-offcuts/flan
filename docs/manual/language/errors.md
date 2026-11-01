@@ -444,14 +444,15 @@ no `In step` prefix:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `integer` (JSON has only floats), `undefined`, `symbol`, `bytes`,
-  `hash`, `instance`, `globals`, and the primitive types.
+  `hash`, `instance`, [`globals`](./datatypes/globals.md), and the primitive
+  types.
 * `` Cannot write the float `<spelling>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
 * `Cannot write an array with holes as JSON.`
 
 ## In `fvi`
 
-The `fvi` tool names each input (`stdin`, a file path, or `--value #<N>`) as
-the source path, and reports a language-level error on stderr as one line:
+The `fvi` tool names each input (`stdin`, a file path, or `--read-value #<N>`)
+as the source path, and reports a language-level error on stderr as one line:
 for a syntax error, `fvi: <source>:<line>:<column>: <message>`, and for a
 runtime error, `fvi: <source>: In step ...`. See the [`fvi` manual](../fvi.md).

@@ -19,7 +19,8 @@ $ fvi 'value.hash' <<<'{ a: 1, b: "two" }'
 
 ## Accessors
 
-Two accessors expose hashing, and every type but `globals` supports both:
+Two accessors expose hashing, and every type but
+[`globals`](./datatypes/globals.md) supports both:
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
   algorithm, a [method form](./expressions.md#steps) step whose one argument

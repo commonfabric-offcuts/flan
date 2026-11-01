@@ -5,7 +5,7 @@ import {
   Palette, Span, Stringifier, Utf8Decoder, ValueParser
 } from '@this/fabrival';
 
-import { ArgsFormat } from '#p/ArgsFormat';
+import { ArgFormat } from '#p/ArgFormat';
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
 import { Options } from '#p/Options';
@@ -82,9 +82,9 @@ Input:
                             \`null-terminated\`.
   --read-from=<path>        Read this file instead of stdin (\`-\`). Repeatable
                             with \`multi\`.
-  --value=<value>           Take this value instead of reading. Repeatable.
+  --read-value=<value>      Take this value instead of reading. Repeatable.
   --no-read                 Read no input; evaluate the expressions once.
-  --args-format=<format>    How each <arg> becomes a value: \`string\` (default),
+  --arg-format=<format>     How each <arg> becomes a value: \`string\` (default),
                             \`fval1\`, \`fvj1\`, \`json\`, or \`jsonc\`.
 
 Evaluation:
@@ -226,8 +226,8 @@ evaluated; 2 for a usage error.`;
       return 0;
     }
 
-    // Sources to process. Each `--value` is exactly one value; each file is
-    // a series (the `multi` variant) or exactly one value (`whole-file`).
+    // Sources to process. Each `--read-value` is exactly one value; each file
+    // is a series (the `multi` variant) or exactly one value (`whole-file`).
     const readFormat = options.readFormat;
     const sources    = (options.values !== null)
       ? options.values.map((text, i) => Source.forValue(i + 1, text))
@@ -309,7 +309,7 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Translates the arguments after the expression into the values of
-   * `globals.args`, per `--args-format`: each is one string as given, or is
+   * `globals.args`, per `--arg-format`: each is one string as given, or is
    * parsed as exactly one value of the format. One that does not parse is a
    * usage error, naming the argument by its position.
    *
@@ -318,9 +318,9 @@ evaluated; 2 for a usage error.`;
    * @returns {Array<BaseFabricValue>} The values.
    */
   static #argValues(options, io) {
-    const format = options.argsFormat;
+    const format = options.argFormat;
 
-    if (format === ArgsFormat.DEFAULT) {
+    if (format === ArgFormat.DEFAULT) {
       return options.args.map((arg) => new FabricString(arg));
     }
 
@@ -341,7 +341,7 @@ evaluated; 2 for a usage error.`;
   /**
    * Gets the values of a source, as the read format says to read them: the
    * whole text as one value (or one string) with `whole-file`, a series
-   * with `multi`, each `--value` as exactly one value (or one string); and
+   * with `multi`, each `--read-value` as exactly one value (or one string); and
    * for `string` with `multi`, the strings the input splits into.
    *
    * @param {string|Iterator<string>} text The source's text, or its chunks.
@@ -623,7 +623,7 @@ evaluated; 2 for a usage error.`;
     let   values      = null;
     let   expression  = null;
     const extraArgs   = [];
-    let   argsFormat  = ArgsFormat.DEFAULT;
+    let   argFormat  = ArgFormat.DEFAULT;
     let   defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
     let   color        = ColorChoice.DEFAULT;
     let   colorPalette = null;
@@ -691,12 +691,12 @@ evaluated; 2 for a usage error.`;
           break;
         }
 
-        case 'args-format': {
+        case 'arg-format': {
           if (value === undefined) {
-            Fvi.#usageError(io, '`--args-format` needs a format.');
+            Fvi.#usageError(io, '`--arg-format` needs a format.');
           }
           try {
-            argsFormat = ArgsFormat.parse(value);
+            argFormat = ArgFormat.parse(value);
           } catch (e) {
             if (e instanceof FabrivalArgumentError) {
               Fvi.#usageError(io, e.message);
@@ -714,9 +714,9 @@ evaluated; 2 for a usage error.`;
           break;
         }
 
-        case 'value': {
+        case 'read-value': {
           if (value === undefined) {
-            Fvi.#usageError(io, '`--value` needs a value.');
+            Fvi.#usageError(io, '`--read-value` needs a value.');
           }
           (values ??= []).push(value);
           break;
@@ -782,7 +782,7 @@ evaluated; 2 for a usage error.`;
         Fvi.#usageError(io,
           '`--read-from` cannot be combined with `--no-read`.');
       } else if (values !== null) {
-        Fvi.#usageError(io, '`--value` cannot be combined with `--no-read`.');
+        Fvi.#usageError(io, '`--read-value` cannot be combined with `--no-read`.');
       } else if (expression === null) {
         Fvi.#usageError(io, '`--no-read` needs an expression.');
       }
@@ -790,11 +790,11 @@ evaluated; 2 for a usage error.`;
 
     if (values !== null) {
       if (readFrom.length !== 0) {
-        Fvi.#usageError(io, '`--value` cannot be combined with `--read-from`.');
+        Fvi.#usageError(io, '`--read-value` cannot be combined with `--read-from`.');
       } else if (readFormat.hasVariants) {
-        // The variants describe input, and `--value` reads none.
+        // The variants describe input, and `--read-value` reads none.
         Fvi.#usageError(io,
-          '`--value` cannot be combined with `--read-format` variants.');
+          '`--read-value` cannot be combined with `--read-format` variants.');
       }
     }
 
@@ -811,7 +811,7 @@ evaluated; 2 for a usage error.`;
       values,
       expression: expression ?? 'value',
       args:       extraArgs,
-      argsFormat,
+      argFormat,
       defaultHash,
       color,
       colorPalette,
@@ -942,7 +942,7 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Gets the text of a source, for a parser: as given for a `--value`
+   * Gets the text of a source, for a parser: as given for a `--read-value`
    * source, or, for a file or stdin, as an iterator of chunks of text, which
    * reads and decodes the input incrementally as the parser consumes it, so
    * that each value is processed as soon as it has been read. A file that

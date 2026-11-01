@@ -157,18 +157,18 @@ $ fvi --read-format=string --write-format=compact --read-from=no-final-newline.t
 --
 
 #
-# `--value` with `string` takes each value as one whole string, and takes no
+# `--read-value` with `string` takes each value as one whole string, and takes no
 # variants.
 #
-$ fvi --read-format=string --write-format=compact --value='a b' --value=''
+$ fvi --read-format=string --write-format=compact --read-value='a b' --read-value=''
 "a b"
 ""
 --
 
-$ fvi --read-format=string:whole-file --value=a
+$ fvi --read-format=string:whole-file --read-value=a
 --
 stderr:
-fvi: `--value` cannot be combined with `--read-format` variants.
+fvi: `--read-value` cannot be combined with `--read-format` variants.
 Try `fvi --help`.
 --
 exit 2

@@ -79,10 +79,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read --value=1 1
+$ fvi --no-read --read-value=1 1
 --
 stderr:
-fvi: `--value` cannot be combined with `--no-read`.
+fvi: `--read-value` cannot be combined with `--no-read`.
 Try `fvi --help`.
 --
 exit 2

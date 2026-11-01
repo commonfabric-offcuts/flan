@@ -51,7 +51,7 @@ the whole run: the results before it are written.
 * `.args` -- The arguments handed to the evaluation, as an array of values.
   Which arguments those are, and how each raw argument became a value, is the
   host's business: in `fvi`, they are the command-line arguments after the
-  expression, translated per `--args-format`.
+  expression, translated per `--arg-format`.
 
 A `globals` has no byte format, so `.hash` and `.hashUsing()`, which every
 other type supports, are runtime errors on it (``Cannot hash a value of type

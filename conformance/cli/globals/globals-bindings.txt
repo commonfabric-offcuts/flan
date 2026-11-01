@@ -1,7 +1,7 @@
 #
 # The `globals` variable: bound in every mode, with `.env` (the environment
 # variables), `.argv` (the raw arguments, the program first), and `.args`
-# (the arguments after the expression, translated per `--args-format`). A
+# (the arguments after the expression, translated per `--arg-format`). A
 # `globals` has no output form, so writing one is refused. `.argv[0]` is the
 # program as the host names it, so no case pins it.
 #
@@ -21,7 +21,7 @@ $ fvi --read-format=fval1:whole-file 'globals.type' < value.fval
 "globals"
 --
 
-$ fvi --value=1 'globals.type'
+$ fvi --read-value=1 'globals.type'
 "globals"
 --
 
@@ -75,25 +75,25 @@ $ fvi --no-read --write-format=compact -- 'globals.args' --write-format=json
 --
 
 #
-# `--args-format`: how each argument becomes a value.
+# `--arg-format`: how each argument becomes a value.
 #
-$ fvi --no-read --args-format=string --write-format=compact 'globals.args' 1 '[2]'
+$ fvi --no-read --arg-format=string --write-format=compact 'globals.args' 1 '[2]'
 ["1","[2]"]
 --
 
-$ fvi --no-read --args-format=fval1 --write-format=compact 'globals.args' 1 '[2]' 'fval1: @x'
+$ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' 1 '[2]' 'fval1: @x'
 [1,[2],@x]
 --
 
-$ fvi --no-read --args-format=json --write-format=compact 'globals.args' 1 '[2]' '"x"'
+$ fvi --no-read --arg-format=json --write-format=compact 'globals.args' 1 '[2]' '"x"'
 [1.,[2.],"x"]
 --
 
-$ fvi --no-read --args-format=jsonc --write-format=compact 'globals.args' '1 // one'
+$ fvi --no-read --arg-format=jsonc --write-format=compact 'globals.args' '1 // one'
 [1.]
 --
 
-$ fvi --no-read --args-format=fvj1 --write-format=compact 'globals.args' 'fvj1:{"/BigInt@1":"AQ"}'
+$ fvi --no-read --arg-format=fvj1 --write-format=compact 'globals.args' 'fvj1:{"/BigInt@1":"AQ"}'
 [1]
 --
 
@@ -101,7 +101,7 @@ $ fvi --no-read --args-format=fvj1 --write-format=compact 'globals.args' 'fvj1:{
 # An argument that does not parse is a usage error naming its position,
 # found before any input is read.
 #
-$ fvi --args-format=fval1 'globals.args' 1 x < value.fval
+$ fvi --arg-format=fval1 'globals.args' 1 x < value.fval
 --
 stderr:
 fvi: argument #2:1:1: Unexpected word: `x`.
@@ -109,7 +109,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read --args-format=json 'globals.args' '[1,]'
+$ fvi --no-read --arg-format=json 'globals.args' '[1,]'
 --
 stderr:
 fvi: argument #1:1:4: Unexpected token `]`; expected a value.
@@ -118,33 +118,33 @@ Try `fvi --help`.
 exit 2
 
 #
-# `--args-format` takes no variants, and is accepted with no arguments.
+# `--arg-format` takes no variants, and is accepted with no arguments.
 #
-$ fvi --no-read --args-format=fval1:compact 'globals.args' 1
+$ fvi --no-read --arg-format=fval1:compact 'globals.args' 1
 --
 stderr:
-fvi: `--args-format` takes no variants: `fval1:compact`.
+fvi: `--arg-format` takes no variants: `fval1:compact`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read --args-format=string:multi 'globals.args' 1
+$ fvi --no-read --arg-format=string:multi 'globals.args' 1
 --
 stderr:
-fvi: `--args-format` takes no variants: `string:multi`.
+fvi: `--arg-format` takes no variants: `string:multi`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read --args-format=bogus 'globals.args' 1
+$ fvi --no-read --arg-format=bogus 'globals.args' 1
 --
 stderr:
-fvi: Unknown args format: `bogus`.
+fvi: Unknown arg format: `bogus`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read --args-format=json --write-format=compact 'globals.args'
+$ fvi --no-read --arg-format=json --write-format=compact 'globals.args'
 []
 --
 

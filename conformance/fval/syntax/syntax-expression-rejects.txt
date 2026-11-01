@@ -60,11 +60,11 @@ fvi: stdin:1:2: Unexpected token `;`; expected end of input after the value.
 exit 1
 
 #
-# The same through `--value`, where the source is named `--value #1`.
+# The same through `--read-value`, where the source is named `--read-value #1`.
 #
-$ fvi --value='value["a"]'
+$ fvi --read-value='value["a"]'
 --
 stderr:
-fvi: --value #1:1:1: Unexpected word: `value`.
+fvi: --read-value #1:1:1: Unexpected word: `value`.
 --
 exit 1

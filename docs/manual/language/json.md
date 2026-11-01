@@ -94,7 +94,7 @@ a [runtime error](./errors.md#json-encoding-errors), never converted:
 | `array`, with a hole | refused |
 | `record` | a JSON object, keys in the record's order (code point order) |
 | `integer` | refused: JSON has no integers, only floats, and `1` would read back as `1.` |
-| `undefined`, `symbol`, `bytes`, `hash`, `instance`, `globals`, and the primitive types | refused |
+| `undefined`, `symbol`, `bytes`, `hash`, `instance`, [`globals`](./datatypes/globals.md), and the primitive types | refused |
 
 In a JSON string, `"` and `\` are escaped as `\"` and `\\`; the control
 characters U+0000 through U+001F as `\b`, `\f`, `\n`, `\r`, and `\t` where

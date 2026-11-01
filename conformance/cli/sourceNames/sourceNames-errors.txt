@@ -1,5 +1,5 @@
 #
-# An error names its source: a file path, or `--value #<N>`.
+# An error names its source: a file path, or `--read-value #<N>`.
 #
 
 bad.fval:
@@ -24,16 +24,16 @@ fvi: one.fval: In step `[0]`: Cannot index a value of type `integer`.
 --
 exit 1
 
-$ fvi --value='[1'
+$ fvi --read-value='[1'
 --
 stderr:
-fvi: --value #1:1:3: Expected `,` or `]`.
+fvi: --read-value #1:1:3: Expected `,` or `]`.
 --
 exit 1
 
-$ fvi --value=1 --value=2 'value[0]'
+$ fvi --read-value=1 --read-value=2 'value[0]'
 --
 stderr:
-fvi: --value #1: In step `[0]`: Cannot index a value of type `integer`.
+fvi: --read-value #1: In step `[0]`: Cannot index a value of type `integer`.
 --
 exit 1

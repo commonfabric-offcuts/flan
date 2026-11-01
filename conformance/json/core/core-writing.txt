@@ -41,7 +41,7 @@ $ fvi --write-format=jsonc < value-1.fval
 }
 --
 
-$ fvi --write-format=json --value='null' --value='true' --value='42.' --value='"s"' --value='[]' --value='{}'
+$ fvi --write-format=json --read-value='null' --read-value='true' --read-value='42.' --read-value='"s"' --read-value='[]' --read-value='{}'
 null
 true
 42
@@ -140,7 +140,7 @@ $ fvi --write-format=json < floats.fval
 # A result of an expression, from any input format.
 #
 
-$ fvi --write-format=json --value='{ a: [1., 2.] }' 'value["a"]; value["a"].length.type'
+$ fvi --write-format=json --read-value='{ a: [1., 2.] }' 'value["a"]; value["a"].length.type'
 [
   1,
   2

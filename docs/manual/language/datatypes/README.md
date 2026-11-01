@@ -243,7 +243,7 @@ parts, exactly as if they had a syntax of their own:
 
 A method is applied with the [method form](../expressions.md#steps),
 `.name(arguments)`. The language defines one method, which every type
-supports (except `globals`, as above):
+supports (except [`globals`](./globals.md), as above):
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
   algorithm, yielding a `hash` value whose tag is the algorithm name.
@@ -263,7 +263,7 @@ supports (except `globals`, as above):
 | `epochDay`     |         |           |         | `.value`              |
 | `epochNsec`    |         |           |         | `.value`              |
 | `float`        |         |           |         |                       |
-| `globals`      |         |           |         | `.env`, `.argv`, `.args` |
+| [`globals`](./globals.md)      |         |           |         | `.env`, `.argv`, `.args` |
 | `hash`         |         |           |         | `.tag`, `.bytes`      |
 | `instance`     |         |           |         | `.tag`, `.payload`    |
 | `integer`      |         |           |         |                       |

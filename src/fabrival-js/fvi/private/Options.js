@@ -1,6 +1,6 @@
 import { BaseFabricValue, FabrivalArgumentError } from '@this/fabrival';
 
-import { ArgsFormat } from '#p/ArgsFormat';
+import { ArgFormat } from '#p/ArgFormat';
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
 import { ReadFormat } from '#p/ReadFormat';
@@ -29,17 +29,17 @@ export class Options {
   /** @type {ReadonlyArray<string>} The `--read-from` paths, in order. */
   #readFrom;
 
-  /** @type {?ReadonlyArray<string>} The `--value` texts, or `null`. */
+  /** @type {?ReadonlyArray<string>} The `--read-value` texts, or `null`. */
   #values;
 
   /** @type {string} The expression text. */
   #expression;
 
   /**
-   * @type {string} The `--args-format` value: how each of `args` is
+   * @type {string} The `--arg-format` value: how each of `args` is
    * translated into a value.
    */
-  #argsFormat;
+  #argFormat;
 
   /**
    * @type {ReadonlyArray<string>} The arguments after the expression, as
@@ -75,7 +75,7 @@ export class Options {
    *
    * @param {object} parts The parts, as named by the getters: `readFormat`,
    *   `writeFormat`, `readFrom`, `values` (or `null`), `expression`, and
-   *   optionally `args` (empty when absent), `argsFormat` (`string` when
+   *   optionally `args` (empty when absent), `argFormat` (`string` when
    *   absent), `noRead` (`false` when absent), `defaultHash` (the
    *   language's default when absent),
    *   `color` (`auto` at the detected depth when absent), `colorPalette`
@@ -86,7 +86,7 @@ export class Options {
     const {
       readFormat, writeFormat, readFrom, values, expression,
       args         = [],
-      argsFormat   = ArgsFormat.DEFAULT,
+      argFormat   = ArgFormat.DEFAULT,
       noRead       = false,
       defaultHash  = BaseFabricValue.DEFAULT_HASH_ALGORITHM,
       color        = ColorChoice.DEFAULT,
@@ -103,8 +103,8 @@ export class Options {
       throw FabrivalArgumentError.mustBe('writeFormat', 'WriteFormat');
     } else if (!Options.#isStringArray(args)) {
       throw FabrivalArgumentError.mustBe('args', 'Array<string>');
-    } else if (!ArgsFormat.FORMATS.includes(argsFormat)) {
-      throw FabrivalArgumentError.mustBeOneOf('argsFormat', ArgsFormat.FORMATS);
+    } else if (!ArgFormat.FORMATS.includes(argFormat)) {
+      throw FabrivalArgumentError.mustBeOneOf('argFormat', ArgFormat.FORMATS);
     } else if (typeof noRead !== 'boolean') {
       throw FabrivalArgumentError.mustBe('noRead', 'boolean');
     } else if (!Options.#isStringArray(readFrom)) {
@@ -134,7 +134,7 @@ export class Options {
     this.#values       = (values === null) ? null : Object.freeze([...values]);
     this.#expression   = expression;
     this.#args         = Object.freeze([...args]);
-    this.#argsFormat   = argsFormat;
+    this.#argFormat   = argFormat;
     this.#defaultHash  = defaultHash;
     this.#color        = color;
     this.#colorPalette = colorPalette;
@@ -152,11 +152,11 @@ export class Options {
   }
 
   /**
-   * @returns {string} The `--args-format` value: how each of `args` is
-   * translated into a value, one of {@link ArgsFormat.FORMATS}.
+   * @returns {string} The `--arg-format` value: how each of `args` is
+   * translated into a value, one of {@link ArgFormat.FORMATS}.
    */
-  get argsFormat() {
-    return this.#argsFormat;
+  get argFormat() {
+    return this.#argFormat;
   }
 
   /** @returns {ColorChoice} The `--tty-color` choice. */
@@ -214,7 +214,7 @@ export class Options {
   }
 
   /**
-   * @returns {?ReadonlyArray<string>} The `--value` texts, in order, or
+   * @returns {?ReadonlyArray<string>} The `--read-value` texts, in order, or
    * `null` if none was given.
    */
   get values() {

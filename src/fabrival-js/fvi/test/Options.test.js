@@ -48,16 +48,16 @@ describe('Options', () => {
     };
 
     expect(new Options(base).args).toStrictEqual([]);
-    expect(new Options(base).argsFormat).toBe('string');
+    expect(new Options(base).argFormat).toBe('string');
     expect(new Options({ ...base, args: ['a', '--b'] }).args)
       .toStrictEqual(['a', '--b']);
     expect(Object.isFrozen(new Options({ ...base, args: ['a'] }).args)).toBe(true);
-    expect(new Options({ ...base, argsFormat: 'json' }).argsFormat).toBe('json');
+    expect(new Options({ ...base, argFormat: 'json' }).argFormat).toBe('json');
     expect(() => new Options({ ...base, args: 'a' }))
       .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...base, args: [1] }))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Options({ ...base, argsFormat: 'fval1:compact' }))
+    expect(() => new Options({ ...base, argFormat: 'fval1:compact' }))
       .toThrow(FabrivalArgumentError);
   });
 
@@ -131,7 +131,7 @@ describe('Source', () => {
     const text = Source.forValue(2, '[1]');
     const file = Source.forPath('-', false);
 
-    expect(text.name).toBe('--value #2');
+    expect(text.name).toBe('--read-value #2');
     expect(text.hasText).toBe(true);
     expect(text.text).toBe('[1]');
     expect(text.oneValue).toBe(true);

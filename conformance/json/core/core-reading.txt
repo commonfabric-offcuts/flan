@@ -118,7 +118,7 @@ $ fvi --read-format=json:whole-file --write-format=compact < spaced.json
 # From the command line.
 #
 
-$ fvi --read-format=json --write-format=compact --value='{"a": [1]}' --value='"s"'
+$ fvi --read-format=json --write-format=compact --read-value='{"a": [1]}' --read-value='"s"'
 {a:[1.]}
 "s"
 --

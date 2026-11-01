@@ -35,13 +35,13 @@ a[k]  is defined as  a."[]"(k)
 * A `variable` is an identifier (the same syntax as an unquoted record key: a
   letter followed by letters and digits), which names a binding in the
   environment the expression is evaluated in. Which names are bound is the
-  evaluating context's business: `fvi` binds `value` to the value that was
-  read (not with `--no-read`) and `globals` to what the host provides, as its
-  [manual](../fvi.md#expressions) describes. The words the value syntax
-  reserves (`true`, `false`, `null`, `undefined`, `infinity`, `nan`, and
-  `void`) are never variables: the first six are literals, and `void` is a
-  syntax error, as it is anywhere a value is expected. A word which is not an
-  identifier (`a_b`, `Tag@1`) is a syntax error.
+  evaluating context's business: `fvi` binds `value` to the value that was read
+  (not with `--no-read`) and [`globals`](./datatypes/globals.md) to what the
+  host provides, as its [manual](../fvi.md#expressions) describes. The words the
+  value syntax reserves (`true`, `false`, `null`, `undefined`, `infinity`,
+  `nan`, and `void`) are never variables: the first six are literals, and `void`
+  is a syntax error, as it is anywhere a value is expected. A word which is not
+  an identifier (`a_b`, `Tag@1`) is a syntax error.
 * A `literal` is any value written in the ordinary FVAL syntax, of any type,
   with comments and whitespace inside it as that syntax allows, but without
   the `fval1:` format prefix (writing one is a syntax error). A literal is

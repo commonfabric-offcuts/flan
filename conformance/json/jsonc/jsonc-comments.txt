@@ -58,7 +58,7 @@ exit 1
 # Comment markers inside strings are text.
 #
 
-$ fvi --read-format=jsonc --write-format=compact --value='"// not a comment"' --value='"/* nor this */"'
+$ fvi --read-format=jsonc --write-format=compact --read-value='"// not a comment"' --read-value='"/* nor this */"'
 "// not a comment"
 "/* nor this */"
 --
@@ -68,17 +68,17 @@ $ fvi --read-format=jsonc --write-format=compact --value='"// not a comment"' --
 # syntaxes, and an unterminated block comment.
 #
 
-$ fvi --read-format=jsonc --value='[1, 2,]'
+$ fvi --read-format=jsonc --read-value='[1, 2,]'
 --
 stderr:
-fvi: --value #1:1:7: Unexpected token `]`; expected a value.
+fvi: --read-value #1:1:7: Unexpected token `]`; expected a value.
 --
 exit 1
 
-$ fvi --read-format=jsonc --value="{'a': 1}"
+$ fvi --read-format=jsonc --read-value="{'a': 1}"
 --
 stderr:
-fvi: --value #1:1:2: Unexpected character: `'`.
+fvi: --read-value #1:1:2: Unexpected character: `'`.
 --
 exit 1
 
@@ -106,17 +106,17 @@ fvi: stdin:1:1: Unterminated block comment.
 --
 exit 1
 
-$ fvi --read-format=jsonc --value='[1, /* never ends'
+$ fvi --read-format=jsonc --read-value='[1, /* never ends'
 --
 stderr:
-fvi: --value #1:1:5: Unterminated block comment.
+fvi: --read-value #1:1:5: Unterminated block comment.
 --
 exit 1
 
-$ fvi --read-format=jsonc --value='/ 1'
+$ fvi --read-format=jsonc --read-value='/ 1'
 --
 stderr:
-fvi: --value #1:1:1: Unexpected character: `/`.
+fvi: --read-value #1:1:1: Unexpected character: `/`.
 --
 exit 1
 
@@ -135,7 +135,7 @@ exit 1
 # Writing JSONC writes JSON: there are no comments to write.
 #
 
-$ fvi --write-format=jsonc --value='{ a: [1., "x"] }'
+$ fvi --write-format=jsonc --read-value='{ a: [1., "x"] }'
 {
   "a": [
     1,
