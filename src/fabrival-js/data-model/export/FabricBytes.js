@@ -130,7 +130,7 @@ export class FabricBytes extends BaseFabricValue {
    * @param {BaseFabricValue} key The index, an integer.
    * @returns {FabricInteger} The byte, in the range 0 through 255.
    */
-  _bracket_get(key) {
+  ['_model_[]'](key) {
     const index = this._prot_indexFromKey(key, this.#bytes.length);
 
     return FabricInteger.from(this.#bytes[index]);

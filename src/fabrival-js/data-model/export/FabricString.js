@@ -80,7 +80,7 @@ export class FabricString extends BaseFabricValue {
    * @param {BaseFabricValue} key The index, an integer.
    * @returns {FabricString} The code point.
    */
-  _bracket_get(key) {
+  ['_model_[]'](key) {
     const codePoints = this.#codePoints();
     const index      = this._prot_indexFromKey(key, codePoints.length);
 

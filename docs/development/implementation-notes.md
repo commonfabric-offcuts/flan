@@ -15,7 +15,8 @@ an integer value, `.type` and `.tag` yield string values, and so on.
 
 The accessor protocol lives in its own namespace, separate from the
 implementation's own API: in JS the accessors are `_model_<name>` getters and
-methods and `_bracket_get()`, read only by the expression evaluator, while
+methods (the bracket form being the method `[]`, the member `_model_[]`),
+read only by the expression evaluator, while
 plain-named members (`length`, `tag`, `value`, and so on) are for the
 implementation and return host-language values. The mapping from the
 language's accessor names to the protocol happens in exactly one place, the

@@ -92,7 +92,7 @@ export class FabricArray extends BaseFabricValue {
    * @throws {FabrivalRuntimeError} Thrown if the index is out of range or at a
    *   hole.
    */
-  _bracket_get(key) {
+  ['_model_[]'](key) {
     const index  = this._prot_indexFromKey(key, this.#elements.length);
     const result = this.#elements[index];
 
@@ -109,6 +109,10 @@ export class FabricArray extends BaseFabricValue {
 
   /** @override */
   static TYPE_NAME = 'array';
+
+  // A structural type: no primitive form.
+  /** @override */
+  static HAS_PRIMITIVE_FORM = false;
 
   static {
     this._prot_register();

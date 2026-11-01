@@ -149,10 +149,12 @@ between the backticks instead, so a string shows with its double quotes, as in
     `)` `` (where the end of the text is the `Expected` form).
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
-  * `an identifier` -- where an identifier is required: after `.` in an
-    expression, or after `@` in a symbol. The symbol case is `Expected an
-    identifier.` located just past the `@`, whatever follows, since the name
-    must immediately follow the `@` to be part of the symbol.
+  * `an identifier or a string` -- after `.` in an expression, where the
+    name may be either.
+  * `an identifier` -- where an identifier is required: after `@` in a
+    symbol. The symbol case is `Expected an identifier.` located just past
+    the `@`, whatever follows, since the name must immediately follow the `@`
+    to be part of the symbol.
   * `a number` -- where a number is required (the count in `void * <N>`).
   * `a record key` -- where a record key is required.
   * `a tag` -- where an instance or hash tag is required.
@@ -201,7 +203,8 @@ Each of these is located at the start of the offending token.
   expected.
 * `Not an identifier: `<word>`.` -- A word where an identifier is required
   (after `@`, or after `.` or as a variable in an expression) but which does
-  not fit the identifier syntax, such as `1abc` or `abc@1`.
+  not fit the identifier syntax, such as `1abc` or `abc@1`. (After `.`, a
+  string literal is the way to spell such a name.)
 * `Invalid record key: `<word>`.` -- An unquoted record key (a word or number
   token) which is neither an identifier nor a minimal whole number, such as
   `01` or `a@1`.
@@ -373,8 +376,12 @@ reported without the `In step` wrapper, is an unbound variable:
   whose `<name>` is not a getter the value's type has. (There is no separate
   notion of a name being "not an accessor at all": a getter exists only as a
   type's getter, so `.bogus` and `.length` on an integer are the same error.)
+  In this and the method entries, `<name>` is spelled as an identifier when
+  it is one and as a string literal otherwise: `."[]"`.
 * `Cannot index a value of type `<type>`.` -- A bracket-form step on a value
-  whose type has no bracket form.
+  whose type has no bracket form: the method `[]` is not one of its, said in
+  the bracket form's own words. (The same call spelled `."[]"(key)` reports
+  the method entry below instead.)
 * `Index must be an integer; got a value of type `<keyType>`.` -- A
   bracket-form step on an array, string, or byte array whose key is not an
   integer.

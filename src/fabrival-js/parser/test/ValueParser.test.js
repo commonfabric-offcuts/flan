@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricInteger,
-  FabricNull, FabricRecord, FabricString, FabricUndefined, Hole
+  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
+  FabricInteger, FabricNull, FabricRecord, FabricString, FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import { Stringifier } from '@this/output';
@@ -188,6 +188,46 @@ describe('parseOne()', () => {
     expect(compact('[# x: 0x 01  #]')).toBe('[#x:AQ#]');
     expect(compact('[# x: -w #]')).toBe('[#x:-w#]');
     expect(compact('[# x: _w #]')).toBe('[#x:_w#]');
+  });
+});
+
+describe('primitive form, over the type registry', () => {
+  // A payload sample per type with the form; the registry drives the loop, so
+  // a newly registered type without a sample here fails the test.
+  const SAMPLES = {
+    boolean:      'true',
+    bytes:        '[#0x 01#]',
+    durationDay:  '3',
+    durationNsec: '4',
+    epochDay:     '5',
+    epochNsec:    '6',
+    float:        '2.5',
+    hash:         '[# fid1: AQID #]',
+    integer:      '7',
+    keyPair:      '{ algorithm: "x", publicKey: [#0x#], privateKey: [#0x#] }',
+    null:         'null',
+    regExp:       '{ source: "a", flags: "", flavor: "es2025" }',
+    string:       '"s"',
+    symbol:       '@s',
+    unavailable:  '{ reason: "pending" }',
+    undefined:    'undefined'
+  };
+
+  test('parses every type that has the form, and rejects every one that lacks it', () => {
+    for (const typeName of BaseFabricValue.typeNames) {
+      const text = `[: /${typeName}: ${SAMPLES[typeName] ?? '1'} :]`;
+
+      if (BaseFabricValue.hasPrimitiveForm(typeName)) {
+        expect(SAMPLES).toHaveProperty(typeName);
+        const value = ValueParser.parseOne(text);
+        expect(value.typeName).toBe(typeName);
+        expect(value)
+          .toBeInstanceOf(BaseFabricValue.classForTypeName(typeName));
+      } else {
+        expect(() => ValueParser.parseOne(text))
+          .toThrow(`Not a primitive type name: \`${typeName}\`.`);
+      }
+    }
   });
 });
 

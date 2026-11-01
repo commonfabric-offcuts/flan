@@ -1,9 +1,8 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricDurationDay,
-  FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat, FabricHash,
-  FabricInstance, FabricInteger, FabricKeyPair, FabricNull, FabricRecord,
-  FabricRegExp, FabricString, FabricSymbol, FabricUnavailable, FabricUndefined,
-  Hole
+  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
+  FabricHash, FabricInstance, FabricInteger, FabricKeyPair, FabricNull,
+  FabricRecord, FabricRegExp, FabricString, FabricSymbol, FabricUnavailable,
+  FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import { Base64Url, IdentifierUtil } from '@this/util';
@@ -509,10 +508,12 @@ export class ValueParser extends BaseParser {
 
   /**
    * Parses the rest of the primitive form `[: /<type>: <payload> :]`, after
-   * the `[:`, with a primitive type token next. For a type with a direct
-   * syntax, the payload must be a value of that type and is the result; for
-   * the primitive-only types, the payload is an integer or a record of the
-   * shape the manual gives for that type.
+   * the `[:`, with a primitive type token next. Which types have the form is
+   * the data model's to say (each class's `HAS_PRIMITIVE_FORM`, through the
+   * type registry), not a list here. For a type with a direct syntax, the
+   * payload must be a value of that type and is the result; for the
+   * primitive-only types, the payload is an integer or a record of the shape
+   * the manual gives for that type.
    *
    * @returns {BaseFabricValue} The value.
    */
@@ -520,7 +521,7 @@ export class ValueParser extends BaseParser {
     const typeToken = this._prot_next();
     const typeName  = typeToken.value;
 
-    if (!ValueParser.#PRIMITIVE_TYPE_NAMES.includes(typeName)) {
+    if (!BaseFabricValue.hasPrimitiveForm(typeName)) {
       throw FabrivalSyntaxError.notPrimitiveTypeName(
         typeName, typeToken.location);
     }
@@ -556,7 +557,7 @@ export class ValueParser extends BaseParser {
         if (payload.typeName !== 'integer') {
           throw FabrivalSyntaxError.primitivePayloadWrongType(typeName, 'integer', payload.typeName, location);
         }
-        return new (ValueParser.#TEMPORAL_CLASSES.get(typeName))(payload);
+        return new (BaseFabricValue.classForTypeName(typeName))(payload);
       }
 
       case 'keyPair': {
@@ -767,24 +768,6 @@ export class ValueParser extends BaseParser {
    */
   static RESERVED_WORDS = Object.freeze([
     'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void'
-  ]);
-
-  /**
-   * @type {ReadonlyArray<string>} The type names accepted in the primitive
-   * form: every type other than `array`, `record`, and `instance`.
-   */
-  static #PRIMITIVE_TYPE_NAMES = Object.freeze([
-    'boolean', 'bytes', 'durationDay', 'durationNsec', 'epochDay', 'epochNsec', 'float', 'hash', 'integer',
-    'keyPair', 'null', 'regExp', 'string', 'symbol', 'unavailable', 'undefined'
-  ]);
-
-  /**
-   * @type {Map<string, new (count: FabricInteger) => BaseFabricValue>} The
-   * temporal classes, by type name.
-   */
-  static #TEMPORAL_CLASSES = new Map([
-    ['epochNsec', FabricEpochNsec], ['epochDay', FabricEpochDay],
-    ['durationNsec', FabricDurationNsec], ['durationDay', FabricDurationDay]
   ]);
 
   /** @type {RegExp} Matcher for a whole number in minimal form. */

@@ -34,6 +34,20 @@ describe('BaseFabricValue', () => {
     expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(FabrivalArgumentError);
   });
 
+  test('every registered type has the primitive form unless its class opts out', () => {
+    // Derived from the registry: the three structural types opt out in their
+    // own classes; every other class inherits the base's `true`.
+    for (const typeName of BaseFabricValue.typeNames) {
+      const cls      = BaseFabricValue.classForTypeName(typeName);
+      const expected = !['array', 'record', 'instance'].includes(typeName);
+
+      expect(cls.HAS_PRIMITIVE_FORM).toBe(expected);
+      expect(BaseFabricValue.hasPrimitiveForm(typeName)).toBe(expected);
+    }
+    expect(BaseFabricValue.HAS_PRIMITIVE_FORM).toBe(true);
+    expect(BaseFabricValue.hasPrimitiveForm('florp')).toBe(false);
+  });
+
   test('every value has a `_model_type` and a `typeName`', () => {
     for (const value of sample().elements) {
       if (value === Hole.INSTANCE) {
@@ -129,7 +143,7 @@ describe('BaseFabricValue', () => {
     }
     expect(() => Expression.parse('value.__proto__').evaluate(env(value)))
       .toThrow(FabrivalSyntaxError);
-    for (const name of ['constructor', 'toString', 'hasOwnProperty', 'get', 'equals']) {
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', 'get', 'equals', 'bracket']) {
       expect(() => Expression.parse(`value.${name}()`).evaluate(env(value)))
         .toThrow(`Cannot call \`.${name}()\` on a value of type \`array\`.`);
     }
@@ -143,22 +157,22 @@ describe('BaseFabricValue', () => {
   });
 
   test('bracket access checks the key type', () => {
-    expect('_bracket_get' in int(1)).toBe(false);
+    expect('_model_[]' in int(1)).toBe(false);
     expect(() => Expression.parse('value[0]').evaluate(env(int(1)))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('{ 1: "x" }')._bracket_get(int(1))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[1]')._bracket_get(str('0'))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('"ab"')._bracket_get(str('0'))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[#0x 00#]')._bracket_get(str('0'))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[1]')._bracket_get(0n)).toThrow(FabrivalArgumentError);
+    expect(() => parse('{ 1: "x" }')['_model_[]'](int(1))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[1]')['_model_[]'](str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('"ab"')['_model_[]'](str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[#0x 00#]')['_model_[]'](str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[1]')['_model_[]'](0n)).toThrow(FabrivalArgumentError);
   });
 
   test('bracket access checks the range', () => {
-    expect(() => parse('[1]')._bracket_get(int(1))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[1]')._bracket_get(int(-1))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[void]')._bracket_get(int(0))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('{ a: 1 }')._bracket_get(str('b'))).toThrow(FabrivalRuntimeError);
-    expect(parse('{ a: 1 }')._bracket_get(str('a')).value).toBe(1n);
-    expect(parse('[#0x 00ff#]')._bracket_get(int(1)).value).toBe(255n);
+    expect(() => parse('[1]')['_model_[]'](int(1))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[1]')['_model_[]'](int(-1))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[void]')['_model_[]'](int(0))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('{ a: 1 }')['_model_[]'](str('b'))).toThrow(FabrivalRuntimeError);
+    expect(parse('{ a: 1 }')['_model_[]'](str('a')).value).toBe(1n);
+    expect(parse('[#0x 00ff#]')['_model_[]'](int(1)).value).toBe(255n);
   });
 
   test('equality is structural and type-strict', () => {
@@ -251,7 +265,7 @@ describe('singletons and constructors', () => {
     expect(parse('[void, 1]').size).toBe(1);
     expect(parse('"a\u{1f600}"')._model_length.value).toBe(2n);
     expect(parse('"a\u{1f600}"').length).toBe(2);
-    expect(parse('"a\u{1f600}"')._bracket_get(int(1)).value).toBe('\u{1f600}');
+    expect(parse('"a\u{1f600}"')['_model_[]'](int(1)).value).toBe('\u{1f600}');
   });
 });
 

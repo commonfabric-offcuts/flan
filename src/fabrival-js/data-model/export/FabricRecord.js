@@ -104,7 +104,7 @@ export class FabricRecord extends BaseFabricValue {
    * @throws {FabrivalRuntimeError} Thrown if `key` is not a string or if there
    *   is no such property.
    */
-  _bracket_get(key) {
+  ['_model_[]'](key) {
     BaseFabricValue.mustBeValue(key);
 
     if (key.typeName !== 'string') {
@@ -126,6 +126,10 @@ export class FabricRecord extends BaseFabricValue {
 
   /** @override */
   static TYPE_NAME = 'record';
+
+  // A structural type: no primitive form.
+  /** @override */
+  static HAS_PRIMITIVE_FORM = false;
 
   static {
     this._prot_register();

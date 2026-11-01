@@ -4,7 +4,7 @@ import {
   FabrivalSyntaxError
 } from '@this/error';
 import { ValueParser } from '@this/parser';
-import { IdentifierUtil } from '@this/util';
+import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { Step } from '#p/Step';
 import { Variable } from '#p/Variable';
@@ -88,8 +88,9 @@ export class Expression {
    * its own result (a parenthesized expression), and the steps are applied to
    * that in order. A getter step reads
    * the like-named `_model_<name>` getter on the current value; a bracket step
-   * calls its `_bracket_get()`; a method step calls the like-named
-   * `_model_<name>()` method with the step's arguments. A value's class
+   * is a call of the method `[]` (the member `_model_[]`) with the key as its
+   * one argument; a method step calls the like-named `_model_<name>()` method
+   * with the step's arguments. A value's class
    * defines exactly the members for the accessors it supports, so a step
    * whose member the value lacks is a runtime error here, and the value
    * classes do the rest of the checking and throw the other runtime errors;
@@ -252,26 +253,26 @@ export class Expression {
     // A getter is a non-function member; a `_model_` function is a method,
     // which the getter form does not reach.
     if (!(member in value) || (typeof value[member] === 'function')) {
-      throw FabrivalRuntimeError.unsupportedGetter(name, value.typeName);
+      throw FabrivalRuntimeError.unsupportedGetter(
+        Expression.#nameText(name), value.typeName);
     }
 
     return value[member];
   }
 
   /**
-   * Applies a bracket (key or index) step. A value class that supports the
-   * bracket form defines `_bracket_get()`; one that does not simply lacks it.
+   * Applies a bracket (key or index) step: a call of the method `[]` with the
+   * key as its one argument. A value class that supports the bracket form
+   * defines `_model_[]`; one that does not simply lacks it, which is reported
+   * in the bracket form's own words.
    *
    * @param {BaseFabricValue} value The value.
    * @param {BaseFabricValue} key The key or index.
    * @returns {BaseFabricValue} The result.
    */
   static #applyIndex(value, key) {
-    if (!('_bracket_get' in value)) {
-      throw FabrivalRuntimeError.notIndexable(value.typeName);
-    }
-
-    return value._bracket_get(key);
+    return Expression.#callMethod(value, '[]', [key],
+      () => FabrivalRuntimeError.notIndexable(value.typeName));
   }
 
   /**
@@ -285,18 +286,51 @@ export class Expression {
    * @returns {BaseFabricValue} The result.
    */
   static #applyMethod(value, name, args) {
+    return Expression.#callMethod(value, name, args,
+      () => FabrivalRuntimeError.unsupportedMethod(
+        Expression.#nameText(name), value.typeName));
+  }
+
+  /**
+   * Gets the text of a member name as an error message spells it: as is for
+   * an identifier, otherwise as the string literal that spells it.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text.
+   */
+  static #nameText(name) {
+    return IdentifierUtil.isIdentifier(name)
+      ? name
+      : `"${StringUtil.escapeContent(name)}"`;
+  }
+
+  /**
+   * Calls the model method of the given name on a value: the member
+   * `_model_<name>` must be a function, and the argument count must match
+   * its declared arity.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} name The method name (any text; `[]` for the bracket
+   *   form).
+   * @param {ReadonlyArray<BaseFabricValue>} args The arguments.
+   * @param {() => FabrivalRuntimeError} missing Makes the error for a value
+   *   whose type lacks the method.
+   * @returns {BaseFabricValue} The result.
+   */
+  static #callMethod(value, name, args, missing) {
     const member = `_model_${name}`;
 
     // A method is a function member; a `_model_` getter is not callable.
     if (!(member in value) || (typeof value[member] !== 'function')) {
-      throw FabrivalRuntimeError.unsupportedMethod(name, value.typeName);
+      throw missing();
     }
 
     const method = value[member];
     const arity  = method.length;
 
     if (args.length !== arity) {
-      throw FabrivalRuntimeError.methodArgumentCount(name, arity, args.length);
+      throw FabrivalRuntimeError.methodArgumentCount(
+        Expression.#nameText(name), arity, args.length);
     }
 
     return method.apply(value, args);
@@ -349,20 +383,43 @@ export class Expression {
           this._prot_expectPunctuation(']');
           steps.push(Step.bracket(mark.textSince().trim(), key));
         } else if (token.isPunctuation('.')) {
-          const name = this._prot_next();
-          if (name.kind !== 'word') {
-            throw this._prot_mismatch(name, 'an identifier');
-          } else if (!IdentifierUtil.isIdentifier(name.text)) {
-            throw FabrivalSyntaxError.notIdentifier(name.text, name.location);
-          }
+          const name = this.#parseName();
           if (this._prot_consumePunctuation('(') !== null) {
             const args = this.#parseArguments();
-            steps.push(Step.method(mark.textSince().trim(), name.text, args));
+            steps.push(Step.method(mark.textSince().trim(), name, args));
           } else {
-            steps.push(Step.getter(mark.textSince().trim(), name.text));
+            steps.push(Step.getter(mark.textSince().trim(), name));
           }
         } else {
           throw this._prot_mismatch(token, ends);
+        }
+      }
+    }
+
+    /**
+     * Parses the name after a `.`: an identifier, or a string literal
+     * (the usual escape hatch for a name that is not an identifier, as with
+     * quoted record keys, tags, and symbols), whose text is the name.
+     *
+     * @returns {string} The name.
+     */
+    #parseName() {
+      const token = this._prot_next();
+
+      switch (token.kind) {
+        case 'word': {
+          if (!IdentifierUtil.isIdentifier(token.text)) {
+            throw FabrivalSyntaxError.notIdentifier(token.text, token.location);
+          }
+          return token.text;
+        }
+
+        case 'string': {
+          return token.value;
+        }
+
+        default: {
+          throw this._prot_mismatch(token, 'an identifier or a string');
         }
       }
     }

@@ -54,7 +54,7 @@ describe('parse()', () => {
     ${'[value]'}  | ${'1:2: Unexpected word: `value`.'}
     ${'1.type'}   | ${'1:1: Invalid number: `1.type`.'}
     ${'[1,'}      | ${'1:4: Expected a value.'}
-    ${'value.'}   | ${'1:7: Expected an identifier.'}
+    ${'value.'}   | ${'1:7: Expected an identifier or a string.'}
     ${'value.1'}  | ${'1:6: Unexpected token `.1`; expected `[`, `.`, or end of expression.'}
     ${'value[a]'} | ${'1:7: Unexpected token `a`; expected a string or integer key.'}
     ${'value['}   | ${'1:7: Expected a string or integer key.'}
@@ -171,7 +171,7 @@ describe('literal bases', () => {
     ${'(1'}       | ${'1:3: Expected `[`, `.`, or `)`.'}
     ${'1)'}       | ${'1:2: Unexpected token `)`; expected `[`, `.`, or end of expression.'}
     ${'('}        | ${'1:2: Expected a variable or a literal.'}
-    ${'(1).'}     | ${'1:5: Expected an identifier.'}
+    ${'(1).'}     | ${'1:5: Expected an identifier or a string.'}
     ${'((1)'}     | ${'1:5: Expected `[`, `.`, or `)`.'}
     ${'(1))'}     | ${'1:4: Unexpected token `)`; expected `[`, `.`, or end of expression.'}
   `('rejects $text with $message', ({ text, message }) => {
@@ -383,6 +383,30 @@ describe('method steps', () => {
       .toThrow('In step `.hashUsing("sha256")`: Unknown hash algorithm: `sha256`.');
     expect(() => evaluate('value.hashUsing(1)', '"x"'))
       .toThrow('Argument 1 of `.hashUsing()` must be a value of type `string`; got `integer`.');
+  });
+
+  test('a name after `.` may be a string, spelling any name', () => {
+    expect(evaluate('value."length"', '[1, 2]').value).toBe(2n);
+    expect(evaluate('value."[]"(1)', '[1, 2]').value).toBe(2n);
+    expect(evaluate('value."[]"("a")', '{ a: 3 }').value).toBe(3n);
+    expect(evaluate('value."hashUsing"("fid1").tag', '[1]').value).toBe('fid1');
+    expect(evaluate('value."hash".type', '[1]').value).toBe('hash');
+    expect(() => evaluate('value."constructor"', '[1]'))
+      .toThrow('In step `."constructor"`: Cannot get `.constructor` of a value of type `array`.');
+    expect(() => evaluate('value."[]"', '[1]'))
+      .toThrow('In step `."[]"`: Cannot get `."[]"` of a value of type `array`.');
+    expect(() => evaluate('value."no such"', '[1]'))
+      .toThrow('In step `."no such"`: Cannot get `."no such"` of a value of type `array`.');
+    expect(() => evaluate('value."[]"(1)', '1'))
+      .toThrow('In step `."[]"(1)`: Cannot call `."[]"()` on a value of type `integer`.');
+    expect(() => evaluate('value."[]"(1, 2)', '[1]'))
+      .toThrow('In step `."[]"(1, 2)`: Method `."[]"()` takes 1 argument; got 2.');
+    expect(() => evaluate('value[1]', '1'))
+      .toThrow('In step `[1]`: Cannot index a value of type `integer`.');
+    expect(() => Expression.parse('value.('))
+      .toThrow('Unexpected token `(`; expected an identifier or a string.');
+    expect(() => Expression.parse('value."x'))
+      .toThrow(FabrivalSyntaxError);
   });
 
   test('resolves a method on the value, then checks the arity', () => {

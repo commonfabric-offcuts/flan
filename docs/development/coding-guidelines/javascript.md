@@ -221,13 +221,14 @@ instance type of an inner class.
 * `_impl_<name>()`: declared by a base class, either abstract or with a default
   implementation, for subclasses to override. Called only by the defining base
   class. Members _not_ so marked are effectively `final`.
-* `_model_<name>` and `_bracket_get()`: the language's accessor protocol, as
-  the manual defines it. A value class defines one `_model_<name>` getter per
-  getter-form accessor it supports (`_model_length`, `_model_tag`, and so on),
-  one `_model_<name>()` method per method-form accessor (declaring exactly the
+* `_model_<name>`: the language's accessor protocol, as the manual defines
+  it. A value class defines one `_model_<name>` getter per getter-form
+  accessor it supports (`_model_length`, `_model_tag`, and so on) and one
+  `_model_<name>()` method per method-form accessor (declaring exactly the
   parameters the language's method takes, since the evaluator takes the arity
-  from the function's `length`), plus `_bracket_get()` if it supports the
-  bracket form; `BaseFabricValue` defines only `_model_type` and
+  from the function's `length`); the bracket form is the method named `[]`,
+  the computed member `['_model_[]'](key)`, on the types that support it.
+  `BaseFabricValue` defines only `_model_type` and
   `_model_hashUsing()`, which every value has. Every one of these members
   yields a `FabricValue`. There is no list of the names anywhere: the
   expression evaluator resolves a step by looking the like-named member up on

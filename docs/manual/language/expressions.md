@@ -26,8 +26,10 @@ base           ::= variable | literal | "(" expression ")"
 variable       ::= identifier
 step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
 key            ::= string | integer
-name           ::= identifier
+name           ::= identifier | string
 arguments      ::= value ("," value)*
+
+a[k]  is defined as  a."[]"(k)
 ```
 
 * A `variable` is an identifier (the same syntax as an unquoted record key: a
@@ -62,11 +64,26 @@ arguments      ::= value ("," value)*
   number token; write `(1).type` (or `(-42).type`) to apply a getter to a
   number. (Whitespace before the `.`, as in `1 .type`, also works.)
 
+### Base syntax and transformations
+
+The language is designed around a small **base syntax** which is as free of
+operators as can be managed: a base is a variable, a literal, or a
+parenthesized expression, and a step is one of the two **member forms**,
+`.name` and `.name(arguments)`, where `name` is an identifier or a string.
+Everything else is an **operator form**, defined by a transformation into the
+base syntax rather than by a meaning of its own. Today there is one: the
+bracket form `a[k]` is defined as `a."[]"(k)`, a call of the method named
+`[]` with the key as its one argument. An operator form means exactly what
+its base form means, errors included, and the base form may always be
+written out instead.
+
 ### Steps
 
-* `[key]` is the **bracket form**. It looks up an element or property by key
-  or index. `string` and `integer` are the ordinary FVAL syntaxes for those
-  types, so `value["x"]` and `value[2]` are both well-formed.
+* `[key]` is the **bracket form**, the operator form of `."[]"(key)`: it
+  looks up an element or property by key or index, as the method named `[]`
+  does, so `value[1]` and `value."[]"(1)` are the same call. `string` and
+  `integer` are the ordinary FVAL syntaxes for those types, so `value["x"]`
+  and `value[2]` are both well-formed.
 * `.name` is the **getter form**. It retrieves a named property of the value
   itself, such as its length or its type. Which getters a value has is a
   matter of its type: each [datatype](./datatypes) page lists the accessors
@@ -80,6 +97,13 @@ arguments      ::= value ("," value)*
   a getter or a method, never both: `.hashUsing` without parentheses is a
   getter no type has, and `.length()` is a method no type has, each a runtime
   error. A trailing comma in the argument list is a syntax error.
+* In both the getter and the method forms, the `name` after the `.` is an
+  identifier or a string literal, as a record key, a tag, or a symbol's name
+  may be: the string's content is the name, so `value."length"` is
+  `value.length`, and the quoted form is how a name which is not an
+  identifier, such as `[]`, is spelled. It reaches only the language's
+  accessors, never anything of the implementation's: `value."constructor"` is
+  as much an error as `value.constructor`.
 
 ### Expression lists
 

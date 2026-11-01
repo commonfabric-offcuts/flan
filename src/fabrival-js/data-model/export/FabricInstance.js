@@ -58,6 +58,10 @@ export class FabricInstance extends BaseFabricValue {
   /** @override */
   static TYPE_NAME = 'instance';
 
+  // A structural type: no primitive form.
+  /** @override */
+  static HAS_PRIMITIVE_FORM = false;
+
   static {
     this._prot_register();
     Object.freeze(this);

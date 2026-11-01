@@ -327,3 +327,56 @@ stderr:
 fvi: In step `.length()`: Cannot call `.length()` on a value of type `integer`.
 --
 exit 1
+
+#
+# A name after `.` may be a string literal, spelling any name: the bracket
+# form `a[k]` is `a."[]"(k)`, and a quoted name reaches only the language's
+# accessors.
+#
+
+value-10.fval:
+[1, 2]
+--
+
+$ fvi --write-format=compact 'value."[]"(0); value[0]; value."length"; value.length' < value-10.fval
+1
+1
+2
+2
+--
+
+$ fvi 'value."constructor"' < value-10.fval
+--
+stderr:
+fvi: stdin: In step `."constructor"`: Cannot get `.constructor` of a value of type `array`.
+--
+exit 1
+
+$ fvi 'value."[]"' < value-10.fval
+--
+stderr:
+fvi: stdin: In step `."[]"`: Cannot get `."[]"` of a value of type `array`.
+--
+exit 1
+
+$ fvi 'value."no such"' < value-10.fval
+--
+stderr:
+fvi: stdin: In step `."no such"`: Cannot get `."no such"` of a value of type `array`.
+--
+exit 1
+
+$ fvi --no-read '(1)."[]"(0)'
+--
+stderr:
+fvi: In step `."[]"(0)`: Cannot call `."[]"()` on a value of type `integer`.
+--
+exit 1
+
+$ fvi 'value.(' < value-10.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: Unexpected token `(`; expected an identifier or a string.
+Try `fvi --help`.
+--
+exit 2

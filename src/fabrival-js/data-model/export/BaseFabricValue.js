@@ -18,8 +18,10 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   them: a `_model_<name>` getter for each getter-form accessor a type
  *   supports (`.type`, `.length`, `.size`, `.tag`, and so on), a
  *   `_model_<name>()` method for each method-form accessor (`.hashUsing()`),
- *   and `_bracket_get(key)` for the bracket form on the indexable types. Every
- *   one of these yields a `FabricValue`. There is deliberately no list of the
+ *   the bracket form being the method named `[]` (the member `_model_[]`,
+ *   a computed name, on the indexable types; since `[]` is not an identifier,
+ *   only the bracket syntax reaches it). Every one of these yields a
+ *   `FabricValue`. There is deliberately no list of the
  *   names anywhere: the expression evaluator resolves `.name` and `.name()`
  *   by looking the like-named member up on the value, so each class's
  *   definitions _are_ the set of accessors it supports, and a step whose
@@ -194,6 +196,15 @@ export class BaseFabricValue {
   static DEFAULT_HASH_ALGORITHM = 'fid1';
 
   /**
+   * @type {boolean} Whether this class's values can be written in the
+   * primitive form `[: /<type>: <payload> :]`. `true` here, so every type has
+   * the form unless its class says otherwise; the structural types (array,
+   * record, instance) say otherwise, each in its own class. The value parser
+   * asks {@link BaseFabricValue.hasPrimitiveForm}; there is no list.
+   */
+  static HAS_PRIMITIVE_FORM = true;
+
+  /**
    * @type {?string} The type name of this class's instances. `null` here;
    * each concrete subclass defines it.
    */
@@ -217,6 +228,19 @@ export class BaseFabricValue {
   /** @returns {Array<string>} The names of all the types, alphabetically. */
   static get typeNames() {
     return [...BaseFabricValue.#classes.keys()].sort();
+  }
+
+  /**
+   * Tells whether a type name is a registered type whose class has the
+   * primitive form, per its {@link BaseFabricValue.HAS_PRIMITIVE_FORM}.
+   *
+   * @param {string} typeName The type name.
+   * @returns {boolean} Whether it names a type with the primitive form.
+   */
+  static hasPrimitiveForm(typeName) {
+    const cls = BaseFabricValue.#classes.get(typeName);
+
+    return (cls !== undefined) && (cls.HAS_PRIMITIVE_FORM === true);
   }
 
   /**
