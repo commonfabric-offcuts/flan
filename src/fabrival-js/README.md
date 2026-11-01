@@ -35,17 +35,18 @@ order, each depending only on those before it:
 * `lexer/` (`@this/lexer`): lexing infrastructure with no knowledge of any
   grammar: `CharStream` (a bounded-lookahead character stream over a chunk
   source, with marks), `Token`, and `BaseTokenizer`.
-* `data-model/` (`@this/data-model`): the in-memory representation of values.
+* * `data-model/` (`@this/data-model`): the in-memory representation of values.
   `BaseFabricValue` is the abstract base of every value. Each class defines the
-  manual's accessors it supports as the model protocol, `_model_<name>`
-  getters plus `_model_get()` for the bracket form, each yielding a
-  `FabricValue`; the base defines only `_model_type`. The implementation API is
-  `typeName`, `equals()`, and each class's plain-named getters returning
-  natural JS values. The twenty datatypes are its concrete subclasses,
-  `FabricArray` through `FabricUndefined`; the four temporal types share the
-  private `BaseTemporal`. `Hole` is the (non-value) array-hole sentinel. The
-  base also holds the registry of hash algorithms that `hashUsing()` looks
-  up by name; `registerHashAlgorithm()` fills it.
+  manual's accessors it supports as the model protocol, `_model_<name>` getters
+  and methods plus `_bracket_get()` for the bracket form, each yielding a
+  `FabricValue`; the base defines only `_model_type` and `_model_hashUsing()`,
+  and no list of the names exists. The implementation API is `typeName`,
+  `equals()`, and each class's plain-named getters returning natural JS values.
+  The twenty datatypes are its concrete subclasses, `FabricArray` through
+  `FabricUndefined`; the four temporal types share the private `BaseTemporal`.
+  `Hole` is the (non-value) array-hole sentinel. The base also holds the
+  registry of hash algorithms that `hashUsing()` looks up by name;
+  `registerHashAlgorithm()` fills it.
 * `parser/` (`@this/parser`): `ValueParser` and `BaseParser` (recursive descent
   over tokens; the expression parser extends it). Private to the package: the
   tokenizers over the stream (`ValueTokenizer` for ordinary syntax,

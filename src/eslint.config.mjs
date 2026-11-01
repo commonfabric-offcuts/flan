@@ -214,12 +214,13 @@ const disallowedFunctionalityLibrary = {
   ]
 };
 
-// The `_model_*` members are the value model's accessor protocol (see the
-// coding guidelines). Only the expression evaluator reads them on a value other
-// than `this`; that directory gets its own block below, without this selector.
+// The `_model_*` and `_bracket_*` members are the value model's accessor
+// protocol (see the coding guidelines). Only the expression evaluator reads
+// them on a value other than `this`; that directory gets its own block below,
+// without this selector.
 const modelAccessSelector =
-  ':not(AssignmentExpression) > MemberExpression[property.name=/^_model_/][object.type!=ThisExpression][object.type!=Super]';
-const modelAccessMessage = 'Only access `_model_*` (value model protocol) on `this`, except in the expression evaluator.';
+  ':not(AssignmentExpression) > MemberExpression[property.name=/^_(model|bracket)_/][object.type!=ThisExpression][object.type!=Super]';
+const modelAccessMessage = 'Only access `_model_*` and `_bracket_*` (value model protocol) on `this`, except in the expression evaluator.';
 
 const disallowedFunctionalityNonTesting = {
   'no-restricted-syntax': [

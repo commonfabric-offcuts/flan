@@ -15,18 +15,21 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  * Each value has members in two namespaces:
  *
  * * The **model protocol** is the language's accessors, as the manual defines
- *   them: a `_model_<name>` getter for each accessor a type supports (`.type`,
- *   `.length`, `.size`, `.tag`, and so on; the full set of names is
- *   {@link BaseFabricValue.ACCESSOR_NAMES}), and `_model_get(key)` for the
- *   bracket form on the indexable types. Every one of these yields a
- *   `FabricValue`. This base class defines only `_model_type`, which every
- *   value supports; each class defines the rest for itself, and the expression
- *   evaluator reports an accessor a value lacks as not supported. The
- *   language's methods are `_model_<name>()` methods likewise; the ones every
- *   value supports (`_model_hashUsing()`) are defined here, with their names
- *   and arities in {@link BaseFabricValue.METHOD_NAMES} and
- *   {@link BaseFabricValue.METHOD_ARITIES}. That evaluator is the one reader
- *   of these members, which the linter checks.
+ *   them: a `_model_<name>` getter for each getter-form accessor a type
+ *   supports (`.type`, `.length`, `.size`, `.tag`, and so on), a
+ *   `_model_<name>()` method for each method-form accessor (`.hashUsing()`),
+ *   and `_bracket_get(key)` for the bracket form on the indexable types. Every
+ *   one of these yields a `FabricValue`. There is deliberately no list of the
+ *   names anywhere: the expression evaluator resolves `.name` and `.name()`
+ *   by looking the like-named member up on the value, so each class's
+ *   definitions _are_ the set of accessors it supports, and a step whose
+ *   member a value lacks is a runtime error. A `_model_<name>()` method
+ *   declares exactly the parameters the language's method takes (no optional
+ *   or rest parameters), since the evaluator takes its arity from the
+ *   function's own `length`. This base class defines only `_model_type` and
+ *   `_model_hashUsing()`, which every value supports. The evaluator is the one
+ *   reader of these members on a value other than `this`, which the linter
+ *   checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
  *   each class's plain-named getters and methods, which are free to return
  *   host-language values (a JS `number` for an array's `length`, a `string`
@@ -172,18 +175,6 @@ export class BaseFabricValue {
   //
 
   /**
-   * @type {ReadonlyArray<string>} The names of all the accessors (getter
-   * forms), in alphabetical order. Each corresponds to a `_model_<name>`
-   * getter, except `hash`, which the expression evaluator applies as
-   * `_model_hashUsing()` with its default algorithm.
-   */
-  static ACCESSOR_NAMES = Object.freeze([
-    'algorithm', 'bytes', 'displayWidth', 'errorKind', 'errorMessage', 'flags', 'flavor', 'hash',
-    'length', 'payload', 'privateKey', 'publicKey', 'reason', 'size', 'source', 'string', 'tag',
-    'type', 'value'
-  ]);
-
-  /**
    * @returns {Array<string>} The names of the registered hash algorithms, in
    *   registration order. Empty until `registerHashAlgorithm()` is called,
    *   which `Fabrival.init()` does for the language's `fid1`.
@@ -194,22 +185,13 @@ export class BaseFabricValue {
 
   /**
    * @type {string} The default hash algorithm: the one `.hash` uses unless
-   * whatever evaluates an expression names another. Its implementation,
-   * `Fid1`, is registered by `Fabrival.init()`.
+   * whatever evaluates an expression names another. (`.hash` is the one
+   * accessor with no `_model_` member: the evaluator applies it as
+   * `_model_hashUsing()` with the default, since the default is the
+   * evaluator's to know.) Its implementation, `Fid1`, is registered by
+   * `Fabrival.init()`.
    */
   static DEFAULT_HASH_ALGORITHM = 'fid1';
-
-  /**
-   * @type {ReadonlyMap<string, number>} The arity (argument count) of each
-   * method, by name.
-   */
-  static METHOD_ARITIES = Object.freeze(new Map([['hashUsing', 1]]));
-
-  /**
-   * @type {ReadonlyArray<string>} The names of all the methods, in
-   * alphabetical order. Each corresponds to a `_model_<name>()` method.
-   */
-  static METHOD_NAMES = Object.freeze(['hashUsing']);
 
   /**
    * @type {?string} The type name of this class's instances. `null` here;

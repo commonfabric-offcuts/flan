@@ -104,7 +104,7 @@ export class FabricRecord extends BaseFabricValue {
    * @throws {FabrivalRuntimeError} Thrown if `key` is not a string or if there
    *   is no such property.
    */
-  _model_get(key) {
+  _bracket_get(key) {
     BaseFabricValue.mustBeValue(key);
 
     if (key.typeName !== 'string') {

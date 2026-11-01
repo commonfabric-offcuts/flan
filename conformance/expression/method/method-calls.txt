@@ -54,21 +54,21 @@ exit 1
 $ fvi value.hashUsing < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing`: Unknown getter `.hashUsing`.
+fvi: stdin: In step `.hashUsing`: Cannot get `.hashUsing` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'value.length()' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.length()`: Unknown method `.length()`.
+fvi: stdin: In step `.length()`: Cannot call `.length()` on a value of type `array`.
 --
 exit 1
 
 $ fvi 'value.type()' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.type()`: Unknown method `.type()`.
+fvi: stdin: In step `.type()`: Cannot call `.type()` on a value of type `array`.
 --
 exit 1
 
@@ -242,14 +242,14 @@ $ fvi --write-format=compact \
 $ fvi 'value.hash()' < value-7.fval
 --
 stderr:
-fvi: stdin: In step `.hash()`: Unknown method `.hash()`.
+fvi: stdin: In step `.hash()`: Cannot call `.hash()` on a value of type `array`.
 --
 exit 1
 
 $ fvi 'value.hash("fid1")' < value-7.fval
 --
 stderr:
-fvi: stdin: In step `.hash("fid1")`: Unknown method `.hash()`.
+fvi: stdin: In step `.hash("fid1")`: Cannot call `.hash()` on a value of type `array`.
 --
 exit 1
 
@@ -275,10 +275,55 @@ exit 1
 $ fvi 'value.hash()' < value-8.fval
 --
 stderr:
-fvi: stdin: In step `.hash()`: Unknown method `.hash()`.
+fvi: stdin: In step `.hash()`: Cannot call `.hash()` on a value of type `array`.
 --
 exit 1
 
 $ fvi --write-format=compact value.hash.hash < value-8.fval
 [#fid1:1Zgq9UurFMGr-hil8vrdQX72rb4hzM0lZf9xF-CVvpA#]
 --
+
+#
+# Resolution: a getter or method exists only as a value's type's. A name a
+# type lacks is the same error whether or not any other type has it, and a
+# host-language member of the implementation is not an accessor.
+#
+
+value-9.fval:
+[1]
+--
+
+$ fvi value.constructor < value-9.fval
+--
+stderr:
+fvi: stdin: In step `.constructor`: Cannot get `.constructor` of a value of type `array`.
+--
+exit 1
+
+$ fvi 'value.get(0)' < value-9.fval
+--
+stderr:
+fvi: stdin: In step `.get(0)`: Cannot call `.get()` on a value of type `array`.
+--
+exit 1
+
+$ fvi 'value.toString()' < value-9.fval
+--
+stderr:
+fvi: stdin: In step `.toString()`: Cannot call `.toString()` on a value of type `array`.
+--
+exit 1
+
+$ fvi value.bogus < value-9.fval
+--
+stderr:
+fvi: stdin: In step `.bogus`: Cannot get `.bogus` of a value of type `array`.
+--
+exit 1
+
+$ fvi --no-read '(1).length()'
+--
+stderr:
+fvi: In step `.length()`: Cannot call `.length()` on a value of type `integer`.
+--
+exit 1

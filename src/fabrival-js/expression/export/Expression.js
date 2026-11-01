@@ -1,6 +1,6 @@
 import { BaseFabricValue, FabricInteger, FabricString } from '@this/data-model';
 import {
-  FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError,
+  FabrivalArgumentError, FabrivalRuntimeError,
   FabrivalSyntaxError
 } from '@this/error';
 import { ValueParser } from '@this/parser';
@@ -88,11 +88,13 @@ export class Expression {
    * its own result (a parenthesized expression), and the steps are applied to
    * that in order. A getter step reads
    * the like-named `_model_<name>` getter on the current value; a bracket step
-   * calls its `_model_get()`; a method step calls the like-named
-   * `_model_<name>()` method with the step's arguments. Either way, the value
-   * classes do the checking and throw the runtime errors; this method adds
-   * the checks that apply before a value is involved (that the name exists
-   * and the argument count is right) and which step failed.
+   * calls its `_bracket_get()`; a method step calls the like-named
+   * `_model_<name>()` method with the step's arguments. A value's class
+   * defines exactly the members for the accessors it supports, so a step
+   * whose member the value lacks is a runtime error here, and the value
+   * classes do the rest of the checking and throw the other runtime errors;
+   * this method also checks a method's argument count (against the member's
+   * declared arity) and reports which step failed.
    *
    * The one getter that is not a `_model_` getter is `.hash`: it is
    * `.hashUsing()` with the default hash algorithm,
@@ -238,15 +240,18 @@ export class Expression {
    * @returns {BaseFabricValue} The result.
    */
   static #applyGetter(value, name, defaultHashAlgorithm) {
-    if (!BaseFabricValue.ACCESSOR_NAMES.includes(name)) {
-      throw FabrivalRuntimeError.unknownGetter(name);
-    } else if (name === 'hash') {
+    if (name === 'hash') {
+      // The language rule: `.hash` is `.hashUsing()` with the default
+      // algorithm, which only the evaluator knows, so no value class defines
+      // a `_model_hash`.
       return value._model_hashUsing(new FabricString(defaultHashAlgorithm));
     }
 
     const member = `_model_${name}`;
 
-    if (!(member in value)) {
+    // A getter is a non-function member; a `_model_` function is a method,
+    // which the getter form does not reach.
+    if (!(member in value) || (typeof value[member] === 'function')) {
       throw FabrivalRuntimeError.unsupportedGetter(name, value.typeName);
     }
 
@@ -255,24 +260,24 @@ export class Expression {
 
   /**
    * Applies a bracket (key or index) step. A value class that supports the
-   * bracket form defines `_model_get()`; one that does not simply lacks it.
+   * bracket form defines `_bracket_get()`; one that does not simply lacks it.
    *
    * @param {BaseFabricValue} value The value.
    * @param {BaseFabricValue} key The key or index.
    * @returns {BaseFabricValue} The result.
    */
   static #applyIndex(value, key) {
-    if (!('_model_get' in value)) {
+    if (!('_bracket_get' in value)) {
       throw FabrivalRuntimeError.notIndexable(value.typeName);
     }
 
-    return value._model_get(key);
+    return value._bracket_get(key);
   }
 
   /**
-   * Applies a method step: checks that the name is a method and that the
-   * argument count matches, then calls the value's `_model_<name>()`, which
-   * checks the arguments themselves.
+   * Applies a method step: checks that the value has the method and that the
+   * argument count matches its declared arity, then calls the value's
+   * `_model_<name>()`, which checks the arguments themselves.
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} name The method name.
@@ -280,19 +285,21 @@ export class Expression {
    * @returns {BaseFabricValue} The result.
    */
   static #applyMethod(value, name, args) {
-    if (!BaseFabricValue.METHOD_NAMES.includes(name)) {
-      throw FabrivalRuntimeError.unknownMethod(name);
+    const member = `_model_${name}`;
+
+    // A method is a function member; a `_model_` getter is not callable.
+    if (!(member in value) || (typeof value[member] !== 'function')) {
+      throw FabrivalRuntimeError.unsupportedMethod(name, value.typeName);
     }
 
-    const arity = BaseFabricValue.METHOD_ARITIES.get(name);
+    const method = value[member];
+    const arity  = method.length;
 
-    if (arity === undefined) {
-      throw FabrivalInternalError.methodWithoutArity(name);
-    } else if (args.length !== arity) {
+    if (args.length !== arity) {
       throw FabrivalRuntimeError.methodArgumentCount(name, arity, args.length);
     }
 
-    return value[`_model_${name}`](...args);
+    return method.apply(value, args);
   }
 
   /**

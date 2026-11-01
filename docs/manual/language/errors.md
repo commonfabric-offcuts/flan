@@ -369,10 +369,10 @@ reported without the `In step` wrapper, is an unbound variable:
 
 ### Runtime error catalog
 
-* `Unknown getter `.<name>`.` -- `<name>` is not one of the language's
-  accessor names at all.
-* `Cannot get `.<name>` of a value of type `<type>`.` -- `<name>` is an
-  accessor, but not one the value's type supports.
+* `Cannot get `.<name>` of a value of type `<type>`.` -- A getter-form step
+  whose `<name>` is not a getter the value's type has. (There is no separate
+  notion of a name being "not an accessor at all": a getter exists only as a
+  type's getter, so `.bogus` and `.length` on an integer are the same error.)
 * `Cannot index a value of type `<type>`.` -- A bracket-form step on a value
   whose type has no bracket form.
 * `Index must be an integer; got a value of type `<keyType>`.` -- A
@@ -389,8 +389,10 @@ reported without the `In step` wrapper, is an unbound variable:
 * `Cannot get `.errorKind` of an `unavailable` with reason `<reason>`.` -- The
   value's reason is not `error`, so it carries no kind.
 * `Cannot get `.errorMessage` of an `unavailable` that carries no message.`
-* `Unknown method `.<name>()`.` -- A method-form step whose `<name>` is not
-  one of the language's method names.
+* `Cannot call `.<name>()` on a value of type `<type>`.` -- A method-form
+  step whose `<name>` is not a method the value's type has. (As with getters,
+  a method exists only as a type's method; a getter's name in method form,
+  such as `.length()`, is this error.)
 * `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
   method-form step with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts

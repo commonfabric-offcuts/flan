@@ -2,7 +2,7 @@ import { FabrivalError } from '#x/FabrivalError';
 
 /**
  * Error reported when an expression cannot be evaluated against a value: a
- * key or index that does not exist, or a getter the value does not support.
+ * key or index that does not exist, or an accessor the value does not have.
  * Construct instances with the static factories, one per situation.
  */
 export class FabrivalRuntimeError extends FabrivalError {
@@ -204,16 +204,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A method name which is not one of the language's methods at all.
-   *
-   * @param {string} name The method name, without the dot.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static unknownMethod(name) {
-    return new FabrivalRuntimeError(`Unknown method \`.${name}()\`.`);
-  }
-
-  /**
    * A variable reference whose name is not bound in the environment the
    * expression is evaluated in.
    *
@@ -225,17 +215,7 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A getter name which is not one of the language's accessors at all.
-   *
-   * @param {string} name The getter name, without the dot.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static unknownGetter(name) {
-    return new FabrivalRuntimeError(`Unknown getter \`.${name}\`.`);
-  }
-
-  /**
-   * An accessor which the value's type does not support.
+   * A getter-form accessor which the value's type does not have.
    *
    * @param {string} name The accessor name, without the dot.
    * @param {string} typeName The value's type name.
@@ -243,6 +223,17 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static unsupportedGetter(name, typeName) {
     return new FabrivalRuntimeError(`Cannot get \`.${name}\` of a value of type \`${typeName}\`.`);
+  }
+
+  /**
+   * A method-form accessor which the value's type does not have.
+   *
+   * @param {string} name The method name, without the dot.
+   * @param {string} typeName The value's type name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static unsupportedMethod(name, typeName) {
+    return new FabrivalRuntimeError(`Cannot call \`.${name}()\` on a value of type \`${typeName}\`.`);
   }
 
   static {

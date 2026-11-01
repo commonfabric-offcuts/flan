@@ -385,11 +385,13 @@ describe('method steps', () => {
       .toThrow('Argument 1 of `.hashUsing()` must be a value of type `string`; got `integer`.');
   });
 
-  test('checks names and arity before the value is involved', () => {
+  test('resolves a method on the value, then checks the arity', () => {
     expect(() => evaluate('value.length()', '[1]'))
-      .toThrow('In step `.length()`: Unknown method `.length()`.');
+      .toThrow('In step `.length()`: Cannot call `.length()` on a value of type `array`.');
     expect(() => evaluate('value.hashUsing', '[1]'))
-      .toThrow('In step `.hashUsing`: Unknown getter `.hashUsing`.');
+      .toThrow('In step `.hashUsing`: Cannot get `.hashUsing` of a value of type `array`.');
+    expect(() => evaluate('value.bogus()', '1'))
+      .toThrow('In step `.bogus()`: Cannot call `.bogus()` on a value of type `integer`.');
     expect(() => evaluate('value.hashUsing()', '[1]'))
       .toThrow('Method `.hashUsing()` takes 1 argument; got 0.');
     expect(() => evaluate('value.hashUsing("a", "b", "c")', '[1]'))
@@ -435,7 +437,7 @@ describe('`.hash`', () => {
     expect(withDefault('value[0].hash', '[1]', null)
       .equals(ValueParser.parseOne('1').hashUsing('fid1'))).toBe(true);
     expect(() => withDefault('value.hash()', '[1]', 'fid1'))
-      .toThrow('In step `.hash()`: Unknown method `.hash()`.');
+      .toThrow('In step `.hash()`: Cannot call `.hash()` on a value of type `array`.');
   });
 
   test('rejects an unknown default algorithm as a caller error', () => {

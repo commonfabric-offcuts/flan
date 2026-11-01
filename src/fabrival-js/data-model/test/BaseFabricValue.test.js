@@ -3,7 +3,8 @@ import {
   FabricHash, FabricInstance, FabricInteger, FabricNull, FabricRecord,
   FabricString, FabricSymbol, FabricUndefined, Hole
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError }
+  from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { ValueParser } from '@this/parser';
@@ -79,9 +80,58 @@ describe('BaseFabricValue', () => {
 
     for (const [value, names] of cases) {
       for (const name of names) {
-        expect(BaseFabricValue.ACCESSOR_NAMES).toContain(name);
-        expect(() => Expression.parse(`value.${name}`).evaluate(env(value))).toThrow(FabrivalRuntimeError);
+        expect(() => Expression.parse(`value.${name}`).evaluate(env(value)))
+          .toThrow(`Cannot get \`.${name}\` of a value of type \`${value.typeName}\`.`);
       }
+    }
+  });
+
+  test('every `_model_` getter a class defines is reachable as that accessor', () => {
+    // Derived from the classes, not from a list: whatever `_model_<name>`
+    // getters a value's class (or its ancestors) define, `.name` reaches.
+    const samples = [
+      int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('[: T@1: 1 :]'),
+      parse('[# h: AA #]'), parse('[#0x 00#]'), parse('@s'), parse('2.5'),
+      parse('true'), FabricNull.INSTANCE, parse('undefined'),
+      parse('[: /epochDay: 7 :]'), parse('[: /regExp: { source: "a", flags: "", flavor: "es2025" } :]')
+    ];
+
+    for (const value of samples) {
+      const names = new Set();
+      let proto = Object.getPrototypeOf(value);
+      for (; proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+        for (const name of Object.getOwnPropertyNames(proto)) {
+          const desc = Object.getOwnPropertyDescriptor(proto, name);
+          if (name.startsWith('_model_') && desc.get) {
+            names.add(name.slice('_model_'.length));
+          }
+        }
+      }
+
+      expect(names.has('type')).toBe(true);
+      for (const name of names) {
+        const result = Expression.parse(`value.${name}`).evaluate(env(value));
+        expect(result).toBeInstanceOf(BaseFabricValue);
+        expect(result.equals(value[`_model_${name}`])).toBe(true);
+      }
+    }
+  });
+
+  test('host-object members are not accessors', () => {
+    const value = parse('[1]');
+
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', 'valueOf', 'length', 'elements']) {
+      if (name === 'length') {
+        continue; // An array does have `.length`.
+      }
+      expect(() => Expression.parse(`value.${name}`).evaluate(env(value)))
+        .toThrow(`Cannot get \`.${name}\` of a value of type \`array\`.`);
+    }
+    expect(() => Expression.parse('value.__proto__').evaluate(env(value)))
+      .toThrow(FabrivalSyntaxError);
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', 'get', 'equals']) {
+      expect(() => Expression.parse(`value.${name}()`).evaluate(env(value)))
+        .toThrow(`Cannot call \`.${name}()\` on a value of type \`array\`.`);
     }
   });
 
@@ -93,22 +143,22 @@ describe('BaseFabricValue', () => {
   });
 
   test('bracket access checks the key type', () => {
-    expect('_model_get' in int(1)).toBe(false);
+    expect('_bracket_get' in int(1)).toBe(false);
     expect(() => Expression.parse('value[0]').evaluate(env(int(1)))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('{ 1: "x" }')._model_get(int(1))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[1]')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('"ab"')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[#0x 00#]')._model_get(str('0'))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[1]')._model_get(0n)).toThrow(FabrivalArgumentError);
+    expect(() => parse('{ 1: "x" }')._bracket_get(int(1))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[1]')._bracket_get(str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('"ab"')._bracket_get(str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[#0x 00#]')._bracket_get(str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[1]')._bracket_get(0n)).toThrow(FabrivalArgumentError);
   });
 
   test('bracket access checks the range', () => {
-    expect(() => parse('[1]')._model_get(int(1))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[1]')._model_get(int(-1))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[void]')._model_get(int(0))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('{ a: 1 }')._model_get(str('b'))).toThrow(FabrivalRuntimeError);
-    expect(parse('{ a: 1 }')._model_get(str('a')).value).toBe(1n);
-    expect(parse('[#0x 00ff#]')._model_get(int(1)).value).toBe(255n);
+    expect(() => parse('[1]')._bracket_get(int(1))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[1]')._bracket_get(int(-1))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('[void]')._bracket_get(int(0))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('{ a: 1 }')._bracket_get(str('b'))).toThrow(FabrivalRuntimeError);
+    expect(parse('{ a: 1 }')._bracket_get(str('a')).value).toBe(1n);
+    expect(parse('[#0x 00ff#]')._bracket_get(int(1)).value).toBe(255n);
   });
 
   test('equality is structural and type-strict', () => {
@@ -201,14 +251,13 @@ describe('singletons and constructors', () => {
     expect(parse('[void, 1]').size).toBe(1);
     expect(parse('"a\u{1f600}"')._model_length.value).toBe(2n);
     expect(parse('"a\u{1f600}"').length).toBe(2);
-    expect(parse('"a\u{1f600}"')._model_get(int(1)).value).toBe('\u{1f600}');
+    expect(parse('"a\u{1f600}"')._bracket_get(int(1)).value).toBe('\u{1f600}');
   });
 });
 
 describe('methods', () => {
-  test('are listed with their arities', () => {
-    expect(BaseFabricValue.METHOD_NAMES).toStrictEqual(['hashUsing']);
-    expect(BaseFabricValue.METHOD_ARITIES.get('hashUsing')).toBe(1);
+  test('declare their arity as their parameter count', () => {
+    expect(BaseFabricValue.prototype._model_hashUsing.length).toBe(1);
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
     expect(BaseFabricValue.DEFAULT_HASH_ALGORITHM).toBe('fid1');
   });
@@ -241,10 +290,9 @@ describe('methods', () => {
     expect(one.hashUsing('test-twice').equals(Twice.hash(one))).toBe(true);
   });
 
-  test('`.hash` is an accessor name, applied by the evaluator with its default', () => {
+  test('`.hash` is applied by the evaluator with its default, with no member of its own', () => {
     const value = new FabricInteger(1n);
 
-    expect(BaseFabricValue.ACCESSOR_NAMES).toContain('hash');
     expect('_model_hash' in value).toBe(false);
     expect(Expression.parse('value.hash').evaluate(env(value), { defaultHashAlgorithm: 'fid1' })
       .equals(Fid1.hash(value))).toBe(true);

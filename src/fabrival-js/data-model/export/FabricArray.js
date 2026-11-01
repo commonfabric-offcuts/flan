@@ -92,7 +92,7 @@ export class FabricArray extends BaseFabricValue {
    * @throws {FabrivalRuntimeError} Thrown if the index is out of range or at a
    *   hole.
    */
-  _model_get(key) {
+  _bracket_get(key) {
     const index  = this._prot_indexFromKey(key, this.#elements.length);
     const result = this.#elements[index];
 

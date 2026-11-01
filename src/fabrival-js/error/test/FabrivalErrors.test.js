@@ -14,7 +14,7 @@ describe('error class names', () => {
     expect(FabrivalArgumentError.mustBe('x', 'string').name).toBe('FabrivalArgumentError');
     expect(FabrivalInternalError.abstractMethod('x').name).toBe('FabrivalInternalError');
     expect(new FabrivalError('x').name).toBe('FabrivalError');
-    expect(FabrivalRuntimeError.unknownGetter('x').name).toBe('FabrivalRuntimeError');
+    expect(FabrivalRuntimeError.unsupportedGetter('x', 'null').name).toBe('FabrivalRuntimeError');
     expect(FabrivalSyntaxError.unterminatedString({ line: 1, column: 1 }).name).toBe('FabrivalSyntaxError');
   });
 });

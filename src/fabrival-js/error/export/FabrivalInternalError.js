@@ -17,16 +17,6 @@ export class FabrivalInternalError extends FabrivalError {
   static NAME = 'FabrivalInternalError';
 
   /**
-   * A method name listed in `METHOD_NAMES` but absent from `METHOD_ARITIES`.
-   *
-   * @param {string} name The method name.
-   * @returns {FabrivalInternalError} The error.
-   */
-  static methodWithoutArity(name) {
-    return new FabrivalInternalError(`No arity for method \`${name}\`.`);
-  }
-
-  /**
    * An abstract method which a subclass failed to override.
    *
    * @param {string} methodName The method.

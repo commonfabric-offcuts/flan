@@ -68,16 +68,18 @@ arguments      ::= value ("," value)*
   or index. `string` and `integer` are the ordinary FVAL syntaxes for those
   types, so `value["x"]` and `value[2]` are both well-formed.
 * `.name` is the **getter form**. It retrieves a named property of the value
-  itself, such as its length or its type. The set of getter names is fixed by
-  the language. In particular, `.name` is never a way to get at a record
-  property; records are always accessed with the bracket form.
+  itself, such as its length or its type. Which getters a value has is a
+  matter of its type: each [datatype](./datatypes) page lists the accessors
+  the type supports, and a getter the value's type does not have is a runtime
+  error. In particular, `.name` is never a way to get at a record property;
+  records are always accessed with the bracket form.
 * `.name(arguments)` is the **method form**. It applies a named method to the
   value, with zero or more arguments, each written in the ordinary value
   syntax (any value, not just a string or integer; the method decides what it
-  accepts). The set of method names is fixed by the language, and is distinct
-  from the set of getter names: `.hashUsing` without parentheses is an unknown
-  getter, and `.length()` is an unknown method. A trailing comma in the
-  argument list is a syntax error.
+  accepts). Methods are likewise a matter of the value's type, and a name is
+  a getter or a method, never both: `.hashUsing` without parentheses is a
+  getter no type has, and `.length()` is a method no type has, each a runtime
+  error. A trailing comma in the argument list is a syntax error.
 
 ### Expression lists
 
@@ -178,10 +180,9 @@ to `undefined` or `null`. The system reports a runtime error due to:
   as nonexistent, and so does a key of the wrong type: record keys are always
   strings, so `value[1]` on a record is an error, and indices are always
   integers, so `value["1"]` on an array is an error.
-* An attempt to use a `.getter` form on a value which does not support that
-  form.
-* A method call whose name is not a method, whose argument count is wrong, or
-  whose arguments are not what the method accepts.
+* An attempt to use a `.getter` form which the value's type does not have.
+* A method call which the value's type does not have, whose argument count is
+  wrong, or whose arguments are not what the method accepts.
 
 An error in the base or in any step is an error for the whole expression; no
 later step is evaluated. In an expression list, evaluation stops at the failing

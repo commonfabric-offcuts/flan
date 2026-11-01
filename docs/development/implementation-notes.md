@@ -15,11 +15,13 @@ an integer value, `.type` and `.tag` yield string values, and so on.
 
 The accessor protocol lives in its own namespace, separate from the
 implementation's own API: in JS the accessors are `_model_<name>` getters and
-`_model_get()`, read only by the expression evaluator, while plain-named
-members (`length`, `tag`, `value`, and so on) are for the implementation and
-return host-language values. The mapping from the language's accessor names
-to the protocol happens in exactly one place, the evaluator, so the two sides
-cannot collide however the implementation names its own members.
+methods and `_bracket_get()`, read only by the expression evaluator, while
+plain-named members (`length`, `tag`, `value`, and so on) are for the
+implementation and return host-language values. The mapping from the
+language's accessor names to the protocol happens in exactly one place, the
+evaluator, by name lookup and with no list of names anywhere, so the two sides
+cannot collide however the implementation names its own members, and the set
+of accessors a type supports is nothing but the members its class defines.
 
 In the JS implementation (`src/fabrival-js/data-model/`, the `@this/data-model` package) the base is
 `BaseFabricValue`. One wrinkle: `.type` yields a string value, but the base
