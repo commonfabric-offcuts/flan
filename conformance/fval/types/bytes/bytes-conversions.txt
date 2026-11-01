@@ -69,8 +69,5 @@ source-8.fval:
 --
 
 $ fvi --write-format=simple-indented < source-8.fval
-[# 0x
-  00010203 04050607 08090a0b 0c0d0e0f
-  10111213
-#]
+[# 0x 00010203 04050607 08090a0b 0c0d0e0f 10111213 #]
 --

@@ -67,12 +67,12 @@ This spelling is never used on output.
   digits in lower case.
 * In compact form, the only internal space is the one that must follow the
   marker: `[#0x 01ab99275678#]`.
-* In simple indented form, with 16 bytes or fewer: on a single line, as
+* In simple indented form, with 32 bytes or fewer: on a single line, as
   `[# 0x`, the content with a space every four bytes, and `#]`, all separated
   by single spaces.
-* In simple indented form, with more than 16 bytes:
+* In simple indented form, with more than 32 bytes:
   * `[# 0x` on its own line.
-  * Content lines at one deeper indentation level, with up to 16 bytes per
+  * Content lines at one deeper indentation level, with up to 32 bytes per
     line and a space every four bytes.
   * `#]` on its own line.
 
@@ -80,10 +80,10 @@ This spelling is never used on output.
 $ fvi <<<'[#0x 1234 5678 9a#]'
 [# 0x 12345678 9a #]
 
-$ fvi <<<'[# base64 AAECAwQFBgcICQoLDA0ODxAREhM #]'
+$ fvi <<<'[# base64 AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCU #]'
 [# 0x
-  00010203 04050607 08090a0b 0c0d0e0f
-  10111213
+  00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f
+  20212223 2425
 #]
 
 $ fvi --write-format=compact <<<'[# 0x 01AB 99 27 #]'

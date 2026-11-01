@@ -55,7 +55,7 @@ function render-mode {
     echo "=== Rendering the style demo (${mode})"
     node "${fvi}" "--read-from=${demo}" \
         --write-format=prefixed \
-        --tty-color=on:rgb "--tty-color-mode=${mode}" --tty-width=72 \
+        --tty-color=on:rgb "--tty-color-mode=${mode}" --tty-width=80 \
         "--tty-color-palette={ default: { background: \"${background}\" } }" \
     | "${projectDir}/scripts/dev-render-png" \
         "--out=${imagesDir}/style-demo-${mode}.png" \

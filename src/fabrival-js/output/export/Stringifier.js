@@ -58,7 +58,7 @@ export class Stringifier {
    * simple indented form: a value of this many or fewer is written on a
    * single line, and a longer one is broken into lines of this many.
    */
-  static #BYTES_PER_LINE = 16;
+  static #BYTES_PER_LINE = 32;
 
   /**
    * @type {number} How many base64 characters of a hash payload go on one

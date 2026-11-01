@@ -54,9 +54,12 @@ describe('stringify()', () => {
       .toBe('"\\e[0m\\u{1c}"');
   });
 
-  test('lays out bytes 16 per line, spaced every 4', () => {
-    const bytes = new FabricBytes(new Uint8Array(20).map((b_unused, i) => i));
-    expect(Stringifier.stringify(bytes)).toBe('[# 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10111213\n#]');
+  test('lays out bytes 32 per line, spaced every 4', () => {
+    const bytes = new FabricBytes(new Uint8Array(38).map((b_unused, i) => i));
+    expect(Stringifier.stringify(bytes)).toBe('[# 0x\n'
+      + '  00010203 04050607 08090a0b 0c0d0e0f'
+      + ' 10111213 14151617 18191a1b 1c1d1e1f\n'
+      + '  20212223 2425\n#]');
   });
 
   test('writes the format prefix only in the `:prefixed` formats', () => {
@@ -88,15 +91,19 @@ describe('stringify()', () => {
       .toBe(`[\n  [# x:\n    ${p50.slice(0, 48)}\n    ${p50.slice(48)}\n  #]\n]`);
   });
 
-  test('lays out 16 bytes or fewer on one line, spaced every 4', () => {
+  test('lays out 32 bytes or fewer on one line, spaced every 4', () => {
     const of = (n) =>
       new FabricBytes(new Uint8Array(n).map((b_unused, i) => i));
     expect(Stringifier.stringify(of(1))).toBe('[# 0x 00 #]');
     expect(Stringifier.stringify(of(5))).toBe('[# 0x 00010203 04 #]');
     expect(Stringifier.stringify(of(16)))
       .toBe('[# 0x 00010203 04050607 08090a0b 0c0d0e0f #]');
-    expect(Stringifier.stringify(of(17)))
-      .toBe('[# 0x\n  00010203 04050607 08090a0b 0c0d0e0f\n  10\n#]');
+    expect(Stringifier.stringify(of(32)))
+      .toBe('[# 0x 00010203 04050607 08090a0b 0c0d0e0f'
+        + ' 10111213 14151617 18191a1b 1c1d1e1f #]');
+    expect(Stringifier.stringify(of(33)))
+      .toBe('[# 0x\n  00010203 04050607 08090a0b 0c0d0e0f'
+        + ' 10111213 14151617 18191a1b 1c1d1e1f\n  20\n#]');
     expect(Stringifier.stringify(ValueParser.parseOne('[[# 0x 01 #]]')))
       .toBe('[\n  [# 0x 01 #]\n]');
   });
@@ -176,11 +183,11 @@ describe('spans()', () => {
       'bytes:01020304', 'whitespace: ', 'bytes:05', 'whitespace: ',
       'delimiter:#]'
     ]);
-    expect(kindsOf(`[# 0x ${'01'.repeat(17)} #]`, 'simple-indented'))
+    expect(kindsOf(`[# 0x ${'01'.repeat(33)} #]`, 'simple-indented'))
       .toStrictEqual([
         'delimiter:[#', 'whitespace: ', 'keyword:0x', 'whitespace:\n',
-        'indent:  ', 'bytes:01010101', 'whitespace: ', 'bytes:01010101',
-        'whitespace: ', 'bytes:01010101', 'whitespace: ',
+        'indent:  ',
+        ...Array(7).fill(['bytes:01010101', 'whitespace: ']).flat(),
         'bytes:01010101', 'whitespace:\n', 'indent:  ', 'bytes:01',
         'whitespace:\n', 'delimiter:#]'
       ]);
