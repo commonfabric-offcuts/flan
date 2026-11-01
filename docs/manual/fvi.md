@@ -47,7 +47,7 @@ Input:
 * `--no-read`: Read no input at all; the expression list is evaluated once,
   with no `value`. `--read-format` is still accepted alongside it.
 * `--arg-format=<format>`: How each argument after the expression becomes a
-  value of [`globals.args`](./language/datatypes/globals.md): `string` (the
+  value of [`globals.args`](./runtime/globals.md): `string` (the
   default; each argument is one string, as given), or `fval1`, `fvj1`, `json`,
   or `jsonc` (each argument is parsed as exactly one value of that format).
   Takes no variants. See [Arguments](#arguments).
@@ -270,7 +270,7 @@ $ fvi --read-value='"blorp"' --read-value='"bloop"'
 
 Every command-line argument after the expression argument, options included, is
 an argument for the expression rather than for `fvi`, and the expression sees
-them as [`globals.args`](./language/datatypes/globals.md) (see
+them as [`globals.args`](./runtime/globals.md) (see
 [Expressions](#expressions) below): an array with one value per argument, in
 order. With no expression argument there are no arguments.
 `--arg-format=<format>` says how each raw argument becomes a value: with
@@ -304,7 +304,7 @@ like options.
 `--no-read` reads no input at all: stdin is not opened, and the expression list
 is evaluated exactly once, with its results written as usual. Since nothing is
 read, the environment does not bind `value`: every expression must stand on a
-literal or on [`globals`](./language/datatypes/globals.md) (see the
+literal or on [`globals`](./runtime/globals.md) (see the
 [expressions](./language/expressions.md) page), and an expression argument is
 required. An expression that mentions `value` (the usage error says so:
 ``Unbound variable: `value` (there is no input with `--no-read`).``) or any
@@ -380,12 +380,13 @@ variable bindings, and `fvi` binds exactly two variables:
 
 * `value`, to the value that was read (with `--no-read`, it is not bound; see
   [Reading nothing](#reading-nothing)).
-* `globals`, to a [`globals`](./language/datatypes/globals.md) value, always:
-  `globals.env` is a record of the environment variables, `globals.argv` an
-  array of the raw command-line arguments (the program as the host names it,
-  then every argument exactly as given), and `globals.args` the arguments
-  after the expression, translated per `--arg-format`. A `globals` has no
-  output form: writing one is a value error, as writing a symbol as JSON is.
+* `globals`, to the [runtime library](./runtime)'s
+  [`globals`](./runtime/globals.md) value, always: `globals.env` is a record
+  of the environment variables, `globals.argv` an array of the raw
+  command-line arguments (the program as the host names it, then every
+  argument exactly as given), and `globals.args` the arguments after the
+  expression, translated per `--arg-format`. It is an instance with no output
+  form yet: writing one is a value error, as writing a symbol as JSON is.
 
 Any other variable in the expression list is a usage error, ``Unbound
 variable: `<name>`.``, naming the first such variable in the order written and
@@ -615,9 +616,9 @@ A value error (status `1`) is any of:
   than one.
 * A `-terminated` string input does not end with its terminator.
 * The expression cannot be evaluated against a value.
-* A result cannot be written in the write format: a
-  [`globals`](./language/datatypes/globals.md) in any format, or a value JSON
-  has no form for.
+* A result cannot be written in the write format: the runtime library's
+  [`globals`](./runtime/globals.md) in any format, or a value JSON has no
+  form for.
 
 A usage error (status `2`) is any of:
 

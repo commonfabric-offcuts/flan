@@ -1,9 +1,11 @@
 #
-# The `globals` variable: bound in every mode, with `.env` (the environment
-# variables), `.argv` (the raw arguments, the program first), and `.args`
-# (the arguments after the expression, translated per `--arg-format`). A
-# `globals` has no output form, so writing one is refused. `.argv[0]` is the
-# program as the host names it, so no case pins it.
+# The `globals` variable: bound in every mode, the runtime library's instance
+# (placeholder tag `Globals@1`) whose payload is `{ args, argv, env }`, with
+# `.env` (the environment variables), `.argv` (the raw arguments, the program
+# first), and `.args` (the arguments after the expression, translated per
+# `--arg-format`) as shortcuts to the payload. A `globals` has no output form
+# yet, so writing one is refused. `.argv[0]` is the program as the host names
+# it, so no case pins it.
 #
 
 value.fval:
@@ -14,19 +16,45 @@ value.fval:
 # Bound in every mode.
 #
 $ fvi 'globals.type' < value.fval
-"globals"
+"instance"
 --
 
 $ fvi --read-format=fval1:whole-file 'globals.type' < value.fval
-"globals"
+"instance"
 --
 
 $ fvi --read-value=1 'globals.type'
-"globals"
+"instance"
 --
 
 $ fvi --no-read 'globals.type'
-"globals"
+"instance"
+--
+
+#
+# An instance: tag, payload, and the shortcuts to the payload's fields.
+#
+$ fvi --no-read --write-format=compact 'globals.tag; globals.payload.type; globals.payload.size' a
+"Globals@1"
+"record"
+3
+--
+
+$ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.args' a
+["a"]
+["a"]
+--
+
+#
+# An ordinary instance with the placeholder tag is not the runtime value: it
+# is written like any instance.
+#
+$ fvi --no-read --write-format=compact '[: Globals@1: { x: 1 } :]'
+[:Globals@1:{x:1}:]
+--
+
+$ fvi --no-read --write-format=fvj1 '[: Globals@1: { x: 1. } :]'
+fvj1:{"/Globals@1":{"x":1}}
 --
 
 #
@@ -157,7 +185,7 @@ $ fvi --no-read '1; globals'
 1
 --
 stderr:
-fvi: Cannot write a value of type `globals` as FVAL.
+fvi: Cannot write the runtime value `globals` as FVAL.
 --
 exit 1
 
@@ -165,7 +193,7 @@ $ fvi --no-read --write-format=compact '1; globals'
 1
 --
 stderr:
-fvi: Cannot write a value of type `globals` as FVAL.
+fvi: Cannot write the runtime value `globals` as FVAL.
 --
 exit 1
 
@@ -173,7 +201,7 @@ $ fvi --no-read --write-format=json '1.; globals'
 1
 --
 stderr:
-fvi: Cannot write a value of type `globals` as JSON.
+fvi: Cannot write the runtime value `globals` as JSON.
 --
 exit 1
 
@@ -182,7 +210,7 @@ $ fvi --no-read --write-format=jsonc:prefixed '1.; globals'
 1
 --
 stderr:
-fvi: Cannot write a value of type `globals` as JSON.
+fvi: Cannot write the runtime value `globals` as JSON.
 --
 exit 1
 
@@ -190,7 +218,7 @@ $ fvi --no-read --write-format=fvj1 '1; globals'
 fvj1:{"/BigInt@1":"AQ"}
 --
 stderr:
-fvi: Cannot write a value of type `globals` as FVJ1.
+fvi: Cannot write the runtime value `globals` as FVJ1.
 --
 exit 1
 
@@ -208,13 +236,13 @@ exit 2
 $ fvi --no-read 'globals.hash'
 --
 stderr:
-fvi: In step `.hash`: Cannot hash a value of type `globals`.
+fvi: In step `.hash`: Cannot hash the runtime value `globals`.
 --
 exit 1
 
 $ fvi --no-read 'globals.hashUsing("fid1")'
 --
 stderr:
-fvi: In step `.hashUsing("fid1")`: Cannot hash a value of type `globals`.
+fvi: In step `.hashUsing("fid1")`: Cannot hash the runtime value `globals`.
 --
 exit 1

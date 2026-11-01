@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricBytes, FabricHash, Hole
 } from '@this/data-model';
-import { FabrivalRuntimeError } from '@this/error';
+import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { Sha256 } from '@this/sha256';
 import { TwosComplement, Utf8 } from '@this/util';
 
@@ -96,6 +96,11 @@ export class Fid1 {
    * @param {BaseFabricValue} value The value.
    */
   static #feedValue(sink, value) {
+    if (value.runtimeName !== null) {
+      // A runtime value (`globals`): no byte format yet, so refused.
+      throw FabrivalRuntimeError.cannotHashRuntimeValue(value.runtimeName);
+    }
+
     switch (value.typeName) {
       case 'array': {
         Fid1.#feedArray(sink, value.elements);
@@ -221,8 +226,7 @@ export class Fid1 {
       }
 
       default: {
-        // A type with no byte format (`globals`): refused.
-        throw FabrivalRuntimeError.cannotHashType(value.typeName);
+        throw FabrivalInternalError.unexpectedTypeName(value.typeName);
       }
     }
   }

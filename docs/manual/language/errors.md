@@ -409,32 +409,34 @@ reported without the `In step` wrapper, is an unbound variable:
   argument's position, counting from 1.
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hashUsing()` is a
   string which names no algorithm the language defines.
-* `Cannot hash a value of type `<type>`.` -- `.hash` or `.hashUsing()` on a
-  value which has no byte format, or which contains one: a
-  [`globals`](./datatypes/globals.md).
+* `` Cannot hash the runtime value `<name>`. `` -- `.hash` or `.hashUsing()`
+  on a [runtime library](../runtime) value, or a value containing one, which
+  has no byte format yet: `<name>` is `globals`.
 
 ### FVAL encoding errors
 
 Writing a value in FVAL's own [output forms](./README.md#output-forms) is a
-runtime error for a value of a type the syntax has no form for, or a value
+runtime error for a [runtime library](../runtime) value, or a value
 containing one; nothing is approximated (death before confusion). The message
 has no `In step` prefix:
 
-* `` Cannot write a value of type `<type>` as FVAL. `` -- The type has no
-  syntax: [`globals`](./datatypes/globals.md).
+* `` Cannot write the runtime value `<name>` as FVAL. `` -- `<name>` is
+  `globals`. (An ordinary instance which merely shares its tag is written
+  normally; the refusal is of the runtime value itself.)
 
 ### FVJ1 encoding errors
 
 Writing a value as [FVJ1](./fvj1.md) is a runtime error for an instance whose
-tag the format cannot carry, and for a type the format has no form for. The
-message has no `In step` prefix:
+tag the format cannot carry, and for a runtime library value. The message has
+no `In step` prefix:
 
 * `` Instance tag `<tag>` is not an FVJ1 tag. `` -- The tag does not fit
   FVJ1's tag syntax.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
-* `` Cannot write a value of type `<type>` as FVJ1. `` -- The type has no
-  wire form: [`globals`](./datatypes/globals.md).
+* `` Cannot write the runtime value `<name>` as FVJ1. `` -- A
+  [runtime library](../runtime) value, or a value containing one; `<name>`
+  is `globals`.
 
 ### JSON encoding errors
 
@@ -444,8 +446,10 @@ no `In step` prefix:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `integer` (JSON has only floats), `undefined`, `symbol`, `bytes`,
-  `hash`, `instance`, [`globals`](./datatypes/globals.md), and the primitive
-  types.
+  `hash`, `instance`, and the primitive types.
+* `` Cannot write the runtime value `<name>` as JSON. `` -- A
+  [runtime library](../runtime) value, or a value containing one; `<name>`
+  is `globals`. (It is an instance, but is named as what it is.)
 * `` Cannot write the float `<spelling>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
 * `Cannot write an array with holes as JSON.`

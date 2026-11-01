@@ -91,8 +91,12 @@ describe('Fvj1Stringifier.stringify()', () => {
     for (const value of [globals, new FabricArray([globals])]) {
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FabrivalRuntimeError);
-      expect(error.message).toBe('Cannot write a value of type `globals` as FVJ1.');
+      expect(error.message).toBe('Cannot write the runtime value `globals` as FVJ1.');
     }
+
+    // An ordinary instance with the placeholder tag is not a runtime value.
+    expect(Fvj1Stringifier.stringify(ValueParser.parseOne('[: Globals@1: [1.] :]')))
+      .toBe('fvj1:{"/Globals@1":[1]}');
   });
 });
 

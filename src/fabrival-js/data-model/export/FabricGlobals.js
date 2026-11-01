@@ -2,34 +2,34 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
+import { FabricInstance } from '#x/FabricInstance';
 import { FabricRecord } from '#x/FabricRecord';
 import { FabricString } from '#x/FabricString';
 import { Hole } from '#x/Hole';
 
 /**
- * A `FabricValue` of type `globals`: what the host of an evaluation makes
+ * The runtime library's `globals`: what the host of an evaluation makes
  * available to it, as a value. `fvi` binds one as the variable `globals`.
- * It holds the environment variables (`env`, a record of strings), the
- * invocation's raw arguments (`argv`, an array of strings, the program
- * first), and the arguments handed to the evaluation (`args`, an array of
- * values, each translated from a raw argument as the host chose).
+ * It is an `instance` (not a type of its own: `.type` is `"instance"`,
+ * `typeNames` does not list it, and this class is not registered) whose
+ * tag is the placeholder {@link FabricGlobals.TAG} and whose payload is a
+ * record of three fields: `args` (the arguments handed to the evaluation,
+ * an array of values, each translated from a raw argument as the host
+ * chose), `argv` (the invocation's raw arguments, an array of strings, the
+ * program first), and `env` (the environment variables, a record of
+ * strings). The accessors `.args`, `.argv`, and `.env` are shortcuts to
+ * those payload fields.
  *
- * This is the first type with no representation in the value syntax: it has
- * no literal, so the parser never produces one, and no output form, so every
- * writer refuses it (as JSON refuses a symbol). Death before confusion! It
- * also has no byte format, so it cannot be hashed. It is for looking inside
- * of, with its accessors, not for carrying around.
+ * It is a *runtime value*: it is for looking inside of, not for carrying
+ * around. Writing one, or a value containing one, is refused in every format
+ * (so the placeholder tag never reaches output), and so is hashing one; both
+ * until the implementation-reserved namespace such values will live in is
+ * designed. The refusal keys on the value being this class (its
+ * `runtimeName`), not on its tag: an ordinary instance tagged `Globals@1`
+ * which was parsed from text is just an instance, written and hashed like
+ * any other. Death before confusion!
  */
-export class FabricGlobals extends BaseFabricValue {
-  /** @type {FabricRecord} The environment variables. */
-  #env;
-
-  /** @type {FabricArray} The raw arguments, the program first. */
-  #argv;
-
-  /** @type {FabricArray} The arguments handed to the evaluation. */
-  #args;
-
+export class FabricGlobals extends FabricInstance {
   /**
    * Constructs an instance. {@link FabricGlobals.from} builds one from plain
    * JS values.
@@ -41,8 +41,6 @@ export class FabricGlobals extends BaseFabricValue {
    *   array of values with no holes.
    */
   constructor(env, argv, args) {
-    super();
-
     if (!(env instanceof FabricRecord)) {
       throw FabrivalArgumentError.mustBe('env', 'FabricRecord');
     } else if (!(argv instanceof FabricArray)) {
@@ -69,64 +67,77 @@ export class FabricGlobals extends BaseFabricValue {
       }
     }
 
-    this.#env  = env;
-    this.#argv = argv;
-    this.#args = args;
+    super(FabricGlobals.TAG,
+      new FabricRecord([['args', args], ['argv', argv], ['env', env]]));
   }
 
   /** @returns {FabricArray} The arguments handed to the evaluation. */
   get args() {
-    return this.#args;
+    return /** @type {FabricArray} */ (this.#field('args'));
   }
 
   /** @returns {FabricArray} The raw arguments, the program first. */
   get argv() {
-    return this.#argv;
+    return /** @type {FabricArray} */ (this.#field('argv'));
   }
 
   /** @returns {FabricRecord} The environment variables. */
   get env() {
-    return this.#env;
+    return /** @type {FabricRecord} */ (this.#field('env'));
   }
 
   /** @override */
-  _impl_equals(other) {
-    return this.#env.equals(other.env)
-      && this.#argv.equals(other.argv)
-      && this.#args.equals(other.args);
-  }
-
-  /** @returns {FabricArray} The model accessor `.args`: the arguments. */
-  get _model_args() {
-    return this.#args;
-  }
-
-  /** @returns {FabricArray} The model accessor `.argv`: the raw arguments. */
-  get _model_argv() {
-    return this.#argv;
+  get runtimeName() {
+    return 'globals';
   }
 
   /**
-   * @returns {FabricRecord} The model accessor `.env`: the environment
-   * variables.
+   * @returns {FabricArray} The model accessor `.args`: a shortcut to the
+   * payload's `args`.
+   */
+  get _model_args() {
+    return this.args;
+  }
+
+  /**
+   * @returns {FabricArray} The model accessor `.argv`: a shortcut to the
+   * payload's `argv`.
+   */
+  get _model_argv() {
+    return this.argv;
+  }
+
+  /**
+   * @returns {FabricRecord} The model accessor `.env`: a shortcut to the
+   * payload's `env`.
    */
   get _model_env() {
-    return this.#env;
+    return this.env;
+  }
+
+  /**
+   * Gets a field of the payload.
+   *
+   * @param {string} name The field name.
+   * @returns {BaseFabricValue} The field's value.
+   */
+  #field(name) {
+    const payload = /** @type {FabricRecord} */ (this.payload);
+
+    return /** @type {BaseFabricValue} */ (payload.getOrNull(name));
   }
 
   //
   // Static members
   //
 
-  /** @override */
-  static TYPE_NAME = 'globals';
-
   /**
-   * @override
-   * @type {boolean} There is no syntax for this type, primitive form
-   * included.
+   * @type {string} The placeholder tag. The implementation-reserved
+   * namespace that runtime-library instances will be tagged in is not
+   * designed yet; until it is, this tag is never written out (writing is
+   * refused), so nothing commits to it.
    */
-  static HAS_PRIMITIVE_FORM = false;
+  static TAG = 'Globals@1';
 
   /**
    * Constructs an instance from plain JS values: the host's own
@@ -165,7 +176,7 @@ export class FabricGlobals extends BaseFabricValue {
   }
 
   static {
-    this._prot_register();
+    // Deliberately not registered: this is an `instance`, not a type.
     Object.freeze(this);
   }
 }

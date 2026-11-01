@@ -167,7 +167,6 @@ that specification requires, not a preference.
 | `record`, some key beginning with `/`, and every value in it (recursively) a `null`, boolean, string, finite non-negative-zero float, record, or hole-free array | `{"/quote":<the record as plain JSON>}` |
 | `record`, some key beginning with `/`, otherwise | `{"/object":<the record as a JSON object, values written normally>}` |
 | `instance` | `{"/<tag>":<payload>}` |
-| `globals` | refused: the wire format has no form for it |
 
 Object keys are written in code point order, which is UTF-8 byte order. In a
 JSON string, `"` and `\` are escaped as `\"` and `\\`; the control characters
@@ -178,7 +177,8 @@ U+2028, as itself.
 
 An instance can be written only if its tag is a tag by the rule above and is
 not one of the standard types in the second table. Writing any other instance,
-or a [`globals`](./datatypes/globals.md) (or a value containing one), is a
+or a [runtime library](../runtime) value such as `globals` (or a value
+containing one), is a
 [runtime error](./errors.md#fvj1-encoding-errors).
 
 ## References

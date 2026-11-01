@@ -1,5 +1,6 @@
 import { BaseFabricValue, FabricInteger, FabricRecord, FabricString, Hole } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError }
+  from '@this/error';
 import { Base64Url, IdentifierUtil, StringUtil } from '@this/util';
 
 import { Span } from '#x/Span';
@@ -129,6 +130,8 @@ export class Stringifier {
     const d  = Stringifier.#delimiter;
     const kw = Stringifier.#keyword;
 
+    Stringifier.#refuseRuntimeValue(value);
+
     switch (value.typeName) {
       case 'array': {
         const items = Stringifier.#elementsOf(value).map((e) => (
@@ -215,6 +218,8 @@ export class Stringifier {
         ...nl(indent), d(close)
       ];
     };
+
+    Stringifier.#refuseRuntimeValue(value);
 
     switch (value.typeName) {
       case 'array': {
@@ -349,9 +354,22 @@ export class Stringifier {
       }
     }
 
-    // A type the syntax has no form for (`globals`): refused, never
-    // approximated. Death before confusion!
-    throw FabrivalRuntimeError.cannotWriteType(value.typeName, 'FVAL');
+    throw FabrivalInternalError.unexpectedTypeName(value.typeName);
+  }
+
+  /**
+   * Refuses a runtime value (the runtime library's `globals`), which the
+   * syntax has no form for yet: it is never approximated. Death before
+   * confusion!
+   *
+   * @param {BaseFabricValue} value The value.
+   */
+  static #refuseRuntimeValue(value) {
+    const name = value.runtimeName;
+
+    if (name !== null) {
+      throw FabrivalRuntimeError.cannotWriteRuntimeValue(name, 'FVAL');
+    }
   }
 
   /**

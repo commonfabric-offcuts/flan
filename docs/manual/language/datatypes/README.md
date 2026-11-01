@@ -14,8 +14,6 @@ Types:
 * [`epochDay`](epochDay.md) -- `[: /epochDay: 20000 :]`
 * [`epochNsec`](epochNsec.md) -- `[: /epochNsec: 1700000000000000000 :]`
 * [`float`](float.md) -- `3.14159`
-* [`globals`](globals.md) -- no syntax; what the host provides, bound by `fvi`
-  as `globals`
 * [`hash`](hash.md) -- `[# md5: CY9rzUYh03PK3k6DJie09g #]`
 * [`instance`](instance.md) -- `[: MyType@123: { x: 876 } :]`
 * [`integer`](integer.md) -- `76543`
@@ -43,9 +41,6 @@ Taken together, these cover:
   `keyPair`, `regExp`, and `unavailable`. These have no syntax of their own;
   they are written in the [primitive form](#primitives-and-the-primitive-form)
   described below.
-* A `globals` type, which holds what the host of an evaluation provides (its
-  environment variables and arguments). It has no syntax and no output form,
-  since its content is the host's and not the language's.
 
 Other sensible basic types may be added over time. See
 [Future types](#future-types) below.
@@ -191,10 +186,9 @@ This section defines what each accessor name means, wherever it applies.
 
 Every value supports `.type`, which yields the name of the value's type as a
 string: one of `"array"`, `"boolean"`, `"bytes"`, `"durationDay"`,
-`"durationNsec"`, `"epochDay"`, `"epochNsec"`, `"float"`, `"globals"`,
-`"hash"`, `"instance"`, `"integer"`, `"keyPair"`, `"null"`, `"record"`,
-`"regExp"`, `"string"`, `"symbol"`, `"unavailable"`, or `"undefined"`.
-Notably, the type of
+`"durationNsec"`, `"epochDay"`, `"epochNsec"`, `"float"`, `"hash"`,
+`"instance"`, `"integer"`, `"keyPair"`, `"null"`, `"record"`, `"regExp"`,
+`"string"`, `"symbol"`, `"unavailable"`, or `"undefined"`. Notably, the type of
 an instance is `"instance"` and not its tag, and the type of a primitive
 written in primitive form is the type named in the form.
 
@@ -202,9 +196,9 @@ written in primitive form is the type named in the form.
 
 Every value supports `.hash`, which yields the value's hash under the default
 hash algorithm, as a `hash` value. The [hashing](../hashing.md) page specifies
-it, along with `.hashUsing()` below. The one exception is
-[`globals`](globals.md), which has no byte format: hashing it, or a value
-containing it, is a runtime error.
+it, along with `.hashUsing()` below. (The [runtime library](../../runtime)'s
+values are the exception: hashing one, or a value containing one, is a
+runtime error until their byte format is designed.)
 
 ### Baseline definitions
 
@@ -243,7 +237,7 @@ parts, exactly as if they had a syntax of their own:
 
 A method is applied with the [method form](../expressions.md#steps),
 `.name(arguments)`. The language defines one method, which every type
-supports (except [`globals`](./globals.md), as above):
+supports:
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
   algorithm, yielding a `hash` value whose tag is the algorithm name.
@@ -263,7 +257,6 @@ supports (except [`globals`](./globals.md), as above):
 | `epochDay`     |         |           |         | `.value`              |
 | `epochNsec`    |         |           |         | `.value`              |
 | `float`        |         |           |         |                       |
-| [`globals`](./globals.md)      |         |           |         | `.env`, `.argv`, `.args` |
 | `hash`         |         |           |         | `.tag`, `.bytes`      |
 | `instance`     |         |           |         | `.tag`, `.payload`    |
 | `integer`      |         |           |         |                       |
@@ -276,5 +269,4 @@ supports (except [`globals`](./globals.md), as above):
 | `unavailable`  |         |           |         | `.reason`, `.errorKind`, `.errorMessage` |
 | `undefined`    |         |           |         |                       |
 
-Every type additionally supports `.type`, and every type but `globals` the
-method `.hashUsing()`.
+Every type additionally supports `.type` and the method `.hashUsing()`.

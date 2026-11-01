@@ -147,8 +147,12 @@ describe('Fid1', () => {
 
     for (const value of [globals, arr(globals), rec({ g: globals })]) {
       expect(() => Fid1.hash(value)).toThrow(FabrivalRuntimeError);
-      expect(() => value.hashUsing('fid1')).toThrow('Cannot hash a value of type `globals`.');
+      expect(() => value.hashUsing('fid1')).toThrow('Cannot hash the runtime value `globals`.');
     }
+
+    // An ordinary instance with the placeholder tag is not a runtime value.
+    const parsed = new FabricInstance('Globals@1', rec({}));
+    expect(parsed.hashUsing('fid1').typeName).toBe('hash');
   });
 
   test('`hashUsing()` checks the algorithm name', () => {

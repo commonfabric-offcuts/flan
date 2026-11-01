@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricGlobals, FabricInteger, FabricRecord,
-  FabricString, Hole
+  BaseFabricValue, FabricArray, FabricGlobals, FabricInstance, FabricInteger,
+  FabricRecord, FabricString, Hole
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
@@ -23,11 +23,37 @@ const plain = () => ({
 });
 
 describe('FabricGlobals', () => {
-  test('is the registered type `globals`, with no primitive form', () => {
-    expect(FabricGlobals.TYPE_NAME).toBe('globals');
-    expect(BaseFabricValue.classForTypeName('globals')).toBe(FabricGlobals);
+  test('is an instance tagged with the placeholder, not a type of its own', () => {
+    const globals = FabricGlobals.from(plain());
+
+    expect(globals).toBeInstanceOf(FabricInstance);
+    expect(globals.typeName).toBe('instance');
+    expect(globals.tag).toBe(FabricGlobals.TAG);
+    expect(FabricGlobals.TAG).toBe('Globals@1');
+    expect(globals.runtimeName).toBe('globals');
+    expect(BaseFabricValue.typeNames).not.toContain('globals');
+    expect(() => BaseFabricValue.classForTypeName('globals')).toThrow(FabrivalArgumentError);
     expect(BaseFabricValue.hasPrimitiveForm('globals')).toBe(false);
-    expect(FabricGlobals.from(plain()).typeName).toBe('globals');
+  });
+
+  test('has a payload record of `args`, `argv`, and `env`', () => {
+    const globals = FabricGlobals.from(plain());
+    const payload = globals.payload;
+
+    expect(payload.typeName).toBe('record');
+    expect(payload.sortedKeys).toStrictEqual(['args', 'argv', 'env']);
+    expect(payload.getOrNull('args')).toBe(globals.args);
+    expect(payload.getOrNull('argv')).toBe(globals.argv);
+    expect(payload.getOrNull('env')).toBe(globals.env);
+  });
+
+  test('is not what a parsed instance with its tag is', () => {
+    const parsed = parse('[: Globals@1: { args: [], argv: ["fvi"], env: {} } :]');
+
+    expect(parsed).toBeInstanceOf(FabricInstance);
+    expect(parsed).not.toBeInstanceOf(FabricGlobals);
+    expect(parsed.runtimeName).toBeNull();
+    expect(parsed.tag).toBe(FabricGlobals.TAG);
   });
 
   test('is built from plain JS parts', () => {
@@ -66,30 +92,40 @@ describe('FabricGlobals', () => {
     bad(() => FabricGlobals.from({ ...plain(), env: null }));
   });
 
-  test('is equal to another with the same parts', () => {
+  test('is equal to another with the same parts, as an instance', () => {
     const a = FabricGlobals.from(plain());
     const b = FabricGlobals.from(plain());
     const c = FabricGlobals.from({ ...plain(), args: [] });
+    const asParsed = parse(
+      '[: Globals@1: { args: ["a"], argv: ["fvi", "--no-read", "globals.args", "a"], env: { HOME: "/home/x", PATH: "/bin" } } :]');
 
     expect(a.equals(b)).toBe(true);
     expect(a.equals(c)).toBe(false);
     expect(a.equals(str('x'))).toBe(false);
+    // Tag and payload equal, so equal as instances, though only one is a
+    // runtime value.
+    expect(a.equals(asParsed)).toBe(true);
+    expect(asParsed.equals(a)).toBe(true);
   });
 
-  test('has the accessors `.type`, `.env`, `.argv`, and `.args` only', () => {
+  test('has the instance accessors and the three shortcuts, no others', () => {
     const globals = FabricGlobals.from(plain());
     const env     = Environment.EMPTY.with('globals', globals);
     const run     = (text) => Expression.parse(text).evaluate(env);
 
-    expect(run('globals.type').equals(str('globals'))).toBe(true);
+    expect(run('globals.type').equals(str('instance'))).toBe(true);
+    expect(run('globals.tag').equals(str('Globals@1'))).toBe(true);
+    expect(run('globals.payload.type').equals(str('record'))).toBe(true);
+    expect(run('globals.payload["env"]').equals(globals.env)).toBe(true);
+    expect(run('globals.payload.size').equals(new FabricInteger(3n))).toBe(true);
     expect(run('globals.env["HOME"]').equals(str('/home/x'))).toBe(true);
     expect(run('globals.argv[0]').equals(str('fvi'))).toBe(true);
     expect(run('globals.argv.length').equals(new FabricInteger(4n))).toBe(true);
     expect(run('globals.args[0]').equals(str('a'))).toBe(true);
     expect(() => run('globals.length'))
-      .toThrow('Cannot get `.length` of a value of type `globals`.');
+      .toThrow('Cannot get `.length` of a value of type `instance`.');
     expect(() => run('globals[0]'))
-      .toThrow('Cannot index a value of type `globals`.');
+      .toThrow('Cannot index a value of type `instance`.');
   });
 
   test('cannot be hashed', () => {
@@ -97,8 +133,8 @@ describe('FabricGlobals', () => {
     const env     = Environment.EMPTY.with('globals', globals);
 
     expect(() => Expression.parse('globals.hash').evaluate(env))
-      .toThrow('Cannot hash a value of type `globals`.');
+      .toThrow('Cannot hash the runtime value `globals`.');
     expect(() => Expression.parse('globals.hashUsing("fid1")').evaluate(env))
-      .toThrow('Cannot hash a value of type `globals`.');
+      .toThrow('Cannot hash the runtime value `globals`.');
   });
 });

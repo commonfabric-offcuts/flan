@@ -135,9 +135,14 @@ describe('stringify()', () => {
         expect(() => Stringifier.stringify(value, format))
           .toThrow(FabrivalRuntimeError);
         expect(() => Stringifier.stringify(value, format))
-          .toThrow('Cannot write a value of type `globals` as FVAL.');
+          .toThrow('Cannot write the runtime value `globals` as FVAL.');
       }
     }
+
+    // An ordinary instance with the placeholder tag is not a runtime value.
+    expect(Stringifier.stringify(
+      ValueParser.parseOne('[: Globals@1: { x: 1 } :]'), Stringifier.COMPACT))
+      .toBe('[:Globals@1:{x:1}:]');
   });
 });
 

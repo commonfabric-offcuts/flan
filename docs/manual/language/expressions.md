@@ -36,7 +36,7 @@ a[k]  is defined as  a."[]"(k)
   letter followed by letters and digits), which names a binding in the
   environment the expression is evaluated in. Which names are bound is the
   evaluating context's business: `fvi` binds `value` to the value that was read
-  (not with `--no-read`) and [`globals`](./datatypes/globals.md) to what the
+  (not with `--no-read`) and [`globals`](../runtime/globals.md) to what the
   host provides, as its [manual](../fvi.md#expressions) describes. The words the
   value syntax reserves (`true`, `false`, `null`, `undefined`, `infinity`,
   `nan`, and `void`) are never variables: the first six are literals, and `void`

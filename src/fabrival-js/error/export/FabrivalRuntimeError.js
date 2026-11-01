@@ -101,30 +101,29 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A value of a type a writer has no form for, which the writer therefore
-   * refuses rather than converts. Death before confusion! (The JSON writer
-   * has its own, {@link FabrivalRuntimeError.jsonCannotWriteType}, since it
-   * refuses many types and names its format the same way.)
+   * A runtime value (such as the runtime library's `globals`), which no
+   * writer has a form for yet, and which every writer therefore refuses
+   * rather than approximates. Death before confusion!
    *
-   * @param {string} typeName The type name.
-   * @param {string} format The format's name as the manual spells it, such
-   *   as `FVAL` or `FVJ1`.
+   * @param {string} name The runtime value's name, such as `globals`.
+   * @param {string} format The format's name as the manual spells it:
+   *   `FVAL`, `FVJ1`, or `JSON`.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static cannotWriteType(typeName, format) {
+  static cannotWriteRuntimeValue(name, format) {
     return new FabrivalRuntimeError(
-      `Cannot write a value of type \`${typeName}\` as ${format}.`);
+      `Cannot write the runtime value \`${name}\` as ${format}.`);
   }
 
   /**
-   * A value of a type which has no byte format, and so cannot be hashed.
+   * A runtime value, which has no byte format yet, and so cannot be hashed.
    *
-   * @param {string} typeName The type name.
+   * @param {string} name The runtime value's name, such as `globals`.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static cannotHashType(typeName) {
+  static cannotHashRuntimeValue(name) {
     return new FabrivalRuntimeError(
-      `Cannot hash a value of type \`${typeName}\`.`);
+      `Cannot hash the runtime value \`${name}\`.`);
   }
 
   /**

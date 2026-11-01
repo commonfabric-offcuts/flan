@@ -5,9 +5,9 @@ Every value has a hash: a [`hash`](./datatypes/hash.md) value which identifies
 it by content. Two values that are equal have the same hash, whatever their
 source text looked like, and a hash depends on nothing but the value. The
 language defines one hash algorithm, `fid1`, and leaves room for others. The
-one exception is [`globals`](./datatypes/globals.md), whose content is the
-host's and which has no byte format: hashing it, or a value containing it,
-is a runtime error.
+one exception is the [runtime library](../runtime)'s values, such as `fvi`'s
+`globals`, which have no byte format yet: hashing one, or a value containing
+one, is a runtime error.
 
 ```
 $ fvi 'value.hashUsing("fid1")' <<<'{ a: 1, b: "two" }'
@@ -19,8 +19,7 @@ $ fvi 'value.hash' <<<'{ a: 1, b: "two" }'
 
 ## Accessors
 
-Two accessors expose hashing, and every type but
-[`globals`](./datatypes/globals.md) supports both:
+Two accessors expose hashing, and every type supports both:
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
   algorithm, a [method form](./expressions.md#steps) step whose one argument

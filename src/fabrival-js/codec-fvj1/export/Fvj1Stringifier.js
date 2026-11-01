@@ -1,6 +1,6 @@
 import { JsonText } from '@this/codec-json';
 import { BaseFabricValue, Hole } from '@this/data-model';
-import { FabrivalRuntimeError } from '@this/error';
+import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 import { Base64Url, TwosComplement } from '@this/util';
 
@@ -95,6 +95,13 @@ export class Fvj1Stringifier {
   static #encode(value) {
     const type = value.typeName;
 
+    if (value.runtimeName !== null) {
+      // A runtime value (`globals`): the wire format has no form for it,
+      // and it is never approximated. Death before confusion!
+      throw FabrivalRuntimeError.cannotWriteRuntimeValue(
+        value.runtimeName, 'FVJ1');
+    }
+
     switch (type) {
       case 'null': {
         return [new Span(SpanKind.NULL, 'null')];
@@ -187,9 +194,7 @@ export class Fvj1Stringifier {
     const temporalTag = Fvj1Stringifier.#TEMPORAL_TAGS.get(type);
 
     if (temporalTag === undefined) {
-      // A type the wire format has no form for (`globals`): refused, never
-      // approximated. Death before confusion!
-      throw FabrivalRuntimeError.cannotWriteType(type, 'FVJ1');
+      throw FabrivalInternalError.unexpectedTypeName(type);
     }
 
     return Fvj1Stringifier.#integerSpans(temporalTag, value.value);

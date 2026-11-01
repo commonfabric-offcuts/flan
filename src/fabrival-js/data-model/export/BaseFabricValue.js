@@ -57,6 +57,18 @@ export class BaseFabricValue {
   }
 
   /**
+   * @returns {?string} The name this value has as a *runtime value*, one the
+   * evaluating context provides beyond the language (the runtime library's
+   * `globals`), or `null` for an ordinary value. A runtime value is an
+   * `instance` of a class which overrides this; writers and hashers refuse
+   * one by this, not by its tag, until the implementation-reserved namespace
+   * such values will be written in is designed.
+   */
+  get runtimeName() {
+    return null;
+  }
+
+  /**
    * @returns {string} The name of this value's type, as a plain JS string, one
    * of {@link BaseFabricValue.typeNames}.
    */

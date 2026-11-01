@@ -516,15 +516,18 @@ describe('--write-format', () => {
 });
 
 describe('globals', () => {
-  test('is bound in every mode, with `.type` `"globals"`', () => {
+  test('is bound in every mode, as an instance tagged `Globals@1`', () => {
     const files = { 'in.fval': '1 2' };
 
     expect(run(['--read-from=in.fval', 'globals.type'], files).stdout)
-      .toBe('"globals"\n"globals"\n');
+      .toBe('"instance"\n"instance"\n');
     expect(run(['--read-from=in.fval', '--read-format=fval1:whole-file', 'globals.type'],
-      { 'in.fval': '1' }).stdout).toBe('"globals"\n');
-    expect(run(['--read-value=1', 'globals.type']).stdout).toBe('"globals"\n');
-    expect(run(['--no-read', 'globals.type']).stdout).toBe('"globals"\n');
+      { 'in.fval': '1' }).stdout).toBe('"instance"\n');
+    expect(run(['--read-value=1', 'globals.type']).stdout).toBe('"instance"\n');
+    expect(run(['--no-read', '--write-format=compact', 'globals.type; globals.tag; globals.payload.type'])
+      .stdout).toBe('"instance"\n"Globals@1"\n"record"\n');
+    expect(run(['--no-read', '--write-format=compact', 'globals.payload["args"]', 'x']).stdout)
+      .toBe('["x"]\n');
   });
 
   test('has `.argv` as the host gave it, the program first', () => {
@@ -612,7 +615,7 @@ describe('globals', () => {
       const name   = { fval1: 'FVAL', compact: 'FVAL', fvj1: 'FVJ1', json: 'JSON', jsonc: 'JSON' }[format];
       expect(result.status).toBe(1);
       expect(result.stdout).not.toBe('');
-      expect(result.stderr).toBe(`fvi: Cannot write a value of type \`globals\` as ${name}.\n`);
+      expect(result.stderr).toBe(`fvi: Cannot write the runtime value \`globals\` as ${name}.\n`);
     }
   });
 
@@ -620,7 +623,7 @@ describe('globals', () => {
     const result = run(['--no-read', 'globals.hash']);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toBe('fvi: In step `.hash`: Cannot hash a value of type `globals`.\n');
+    expect(result.stderr).toBe('fvi: In step `.hash`: Cannot hash the runtime value `globals`.\n');
   });
 
   test('requires `io.argv`', () => {

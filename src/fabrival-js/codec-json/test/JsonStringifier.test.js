@@ -46,7 +46,7 @@ describe('JsonStringifier.stringify()', () => {
         expect(() => JsonStringifier.stringify(value, form))
           .toThrow(FabrivalRuntimeError);
         expect(() => JsonStringifier.stringify(value, form))
-          .toThrow('Cannot write a value of type `globals` as JSON.');
+          .toThrow('Cannot write the runtime value `globals` as JSON.');
       }
     }
   });
