@@ -125,7 +125,7 @@ function runCommand(file, command) {
     return first;
   }
 
-  const second = runFvi(file, ['--read=one-literal-string', 'value'],
+  const second = runFvi(file, ['--read-format=string:whole-file', 'value'],
     Utf8.encode(first.stdout), command.env);
 
   return {

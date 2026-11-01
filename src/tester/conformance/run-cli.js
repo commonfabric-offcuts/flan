@@ -85,7 +85,7 @@ async function makeBinDir(runDir, command) {
   const words = command.map(
     (word) => (word.includes('/') && existsSync(word)) ? resolve(word) : word);
   const fvi   = `#!/bin/bash\nexec ${words.map(shellQuote).join(' ')} "$@"\n`;
-  const quote = '#!/bin/bash\nexec fvi --read=one-literal-string value "$@"\n';
+  const quote = '#!/bin/bash\nexec fvi --read-format=string:whole-file value "$@"\n';
 
   for (const [name, text] of [['fvi', fvi], ['quote', quote]]) {
     const path = join(binDir, name);

@@ -27,19 +27,25 @@ fvi --version
 
 Input:
 
-* `--read=<mode>`: What to read. `value-stream` (the default) reads a series
-  of values; `one-value` reads exactly one; `one-literal-string` reads the
-  whole input as one string value; `nothing` reads no input and evaluates the
-  expression once, with no `value`. See [Input](#input).
+* `--read-format=<format>[:<variants>]`: How the input is written, and how
+  it is read. The formats are `fval1` (the default; FVAL, the value syntax,
+  at its current version), `fvj1` (the FVJ1 encoding), `json` and `jsonc`
+  (JSON, without and with comments), and `string` (the input as text, each
+  item one string value). The variants, comma-separated, are `multi` (the
+  default: a series of items) or `whole-file` (the whole input as exactly one
+  item), and for `string` with `multi` one of `newline-separated` (the
+  default), `newline-terminated`, `null-separated`, and `null-terminated`,
+  saying how the text splits into strings. A variant never stands alone here:
+  a format is always named. See [Input](#input).
 * `--read-from=<path>`: Read from this file instead of stdin; `-` means stdin.
-  May be repeated, but only in `value-stream` mode (whether explicit or
-  implied). Cannot be combined with `--read=nothing`.
+  May be repeated, but only with the `multi` variant (whether explicit or
+  implied). Cannot be combined with `--no-read`.
 * `--value=<value>`: Take a value from the command line instead of reading any
-  input. May be repeated. Cannot be combined with `--read` or `--read-from`.
-* `--read-format=<format>`: How the input is written. `fval1` (the default)
-  is FVAL, the value syntax, at its current version; `fvj1` is the FVJ1
-  encoding; `json` and `jsonc` are JSON, without and with comments. Takes no
-  variants. Cannot be combined with `--read=nothing`.
+  input. May be repeated. Cannot be combined with `--read-from`, `--no-read`,
+  or any `--read-format` variant (the variants describe input, and this reads
+  none).
+* `--no-read`: Read no input at all; the expression list is evaluated once,
+  with no `value`. `--read-format` is still accepted alongside it.
 
 Evaluation:
 
@@ -75,11 +81,12 @@ expression is the same as passing `value`.
 
 ### Reading a series of values (the default)
 
-By default, `fvi` reads stdin as a series of values (`--read=value-stream`).
-Values in the series need no delimiting between them beyond whatever is
-required for the syntax to be unambiguous: two adjacent numbers need whitespace
-between them, but `[1][2]` is two values. Whitespace and comments between
-values are allowed and ignored, just as they are within a value.
+By default, `fvi` reads stdin as a series of values (`--read-format=fval1`,
+or spelled out, `--read-format=fval1:multi`). Values in the series need no
+delimiting between them beyond whatever is required for the syntax to be
+unambiguous: two adjacent numbers need whitespace between them, but `[1][2]`
+is two values. Whitespace and comments between values are allowed and
+ignored, just as they are within a value.
 
 Input bytes, from stdin or a file, are decoded as UTF-8 (see [Text
 encoding](./language/README.md#text-encoding)); an invalid byte sequence is a
@@ -119,14 +126,37 @@ $ echo $?
 0
 ```
 
+### The read format and its variants
+
+`--read-format=<format>[:<variants>]` says how the input is written and how it
+is read:
+
+* `<format>` is `fval1` (the default), `fvj1`, `json`, `jsonc`, or `string`.
+  The first four are the value formats, each described in its own section
+  below; `string` reads the input as text, each item becoming one `string`
+  value.
+* `<variants>` is a comma-separated list. `multi` (the default) reads a series
+  of items, and `whole-file` reads the whole input as exactly one; the two are
+  mutually exclusive. For `string` with `multi`, one of `newline-separated`
+  (the default), `newline-terminated`, `null-separated`, and `null-terminated`
+  says how the text splits into strings; those four are mutually exclusive,
+  belong to `string` only, and do not go with `whole-file`.
+* A variant never stands alone: a format is always named, so `whole-file` is
+  a usage error and `fval1:whole-file` is the spelling. (This differs from
+  `--write-format`, where a variant alone means `fval1:` and the variant.)
+
+An unknown format or variant, an empty or repeated variant, or a combination
+excluded above is a usage error.
+
 ### Reading from files
 
 `--read-from=<path>` names a file to read from instead of stdin. A `<path>` of
 `-` means stdin.
 
-In value-stream mode, the option may be repeated. The files are read in the
-order given, each as its own series of values (a value cannot straddle the
-boundary between two files), and `-` can be mixed freely with file names.
+With the `multi` variant, the option may be repeated. The files are read in
+the order given, each as its own series of items (a value, or a string, cannot
+straddle the boundary between two files), and `-` can be mixed freely with
+file names.
 
 ```
 $ fvi --read-from=first.txt --read-from=second.txt
@@ -136,54 +166,90 @@ $ fvi --write-format=compact --read-from=header.txt --read-from=- < body.txt
 ...
 ```
 
-Combining `--read-from` with `--value` is an error. A file that cannot be
-opened is an error at the point it is reached, after any output already
-produced for earlier files, reported as `fvi: <path>: Cannot open file.`
+Combining `--read-from` with `--value` or `--no-read` is an error. A file that
+cannot be opened is an error at the point it is reached, after any output
+already produced for earlier files, reported as `fvi: <path>: Cannot open
+file.`
 
 ### Reading exactly one value
 
-`--read=one-value` indicates that the input is expected to be exactly one
-value. Zero values and more than one value are both errors. The input is stdin
-by default, or the one file named by `--read-from=<path>`; in this mode the
-option may not be repeated.
+The `whole-file` variant (`--read-format=fval1:whole-file`, or the same with
+any other value format) indicates that the input is expected to be exactly
+one value. Zero values and more than one value are both errors. The input is
+stdin by default, or the one file named by `--read-from=<path>`; with this
+variant the option may not be repeated.
 
 ```
-$ fvi --read=one-value --read-from=config.txt 'value["port"]'
+$ fvi --read-format=fval1:whole-file --read-from=config.txt 'value["port"]'
 8080
 ```
 
 ```
-$ fvi --read=one-value <<<'@florp'
+$ fvi --read-format=fval1:whole-file <<<'@florp'
 @florp
 ```
 
-This is the mode to use when a caller needs to be sure it is looking at a
+This is the variant to use when a caller needs to be sure it is looking at a
 single value, for instance when `fvi` is used as a validator or inside a test
 harness.
 
-### Reading the input as one string
+### Reading strings
 
-`--read=one-literal-string` reads its one source (stdin by default, or the one
-file named by `--read-from=<path>`; the source rules are those of
-`--read=one-value`) not as values but as text: the whole input, decoded as
-UTF-8 under the usual rules, becomes the content of a single `string` value,
-which is then the one value to process. `--read-format` does not apply to this
-mode. This is how arbitrary text, such as the output of another program, is
-turned into a string in FVAL:
+`--read-format=string` reads the input not as values but as text, decoded as
+UTF-8 under the usual rules, and makes `string` values of it: with
+`whole-file`, the whole input (of one source; the source rules are those of
+any `whole-file` read) becomes the content of a single string, which is then
+the one value to process. This is how arbitrary text, such as the output of
+another program, is turned into a string in FVAL:
 
 ```
-$ printf 'hello\nworld' | fvi --read=one-literal-string
+$ printf 'hello\nworld' | fvi --read-format=string:whole-file
 "hello\nworld"
 
-$ fvi --tty-color=on:ansi16 --write-format=compact <<<'[1]' | fvi --read=one-literal-string
+$ fvi --tty-color=on:ansi16 --write-format=compact <<<'[1]' | fvi --read-format=string:whole-file
 "[\e[31m1\e[0m]\n"
+```
+
+With `multi` (the default), the text splits into a series of strings, at
+newlines or at null characters, as the splitting variant says. A newline is
+`\n`, `\r`, or `\r\n`, each one newline; a null is the byte `0x00`.
+
+* `newline-separated` (the default) and `null-separated`: the strings are
+  what lie between the separators. An empty input is one empty string, `a\nb`
+  is two strings, and `a\nb\n` is three, the last empty. The strings are
+  processed as the input arrives.
+* `newline-terminated` and `null-terminated`: each string ends with its
+  terminator. An empty input is no strings at all, `a\nb\n` is two, and an
+  input that does not end with the terminator is an error, located at the end
+  of the input: `Expected a newline at end of input.` (or `a null`). The
+  strings are processed as the input arrives, so the error comes after the
+  output for the complete strings before it, as an error in any series does.
+
+Each `--read-from` source splits on its own; a string never straddles files.
+`--value` with `string` takes each `--value` as one whole string (and, as
+always, takes no variants).
+
+```
+$ printf 'a\nb\n' | fvi --read-format=string --write-format=compact
+"a"
+"b"
+""
+
+$ printf 'a\nb\n' | fvi --read-format=string:newline-terminated --write-format=compact
+"a"
+"b"
+
+$ find . -name '*.txt' -print0 | fvi --read-format=string:null-terminated
+...
 ```
 
 ### Values from the command line
 
 Instead of reading stdin, values can be given with `--value=<value>`. The option
 may be specified more than once, and the values are fed to the system in the
-order given. stdin is not read.
+order given. stdin is not read. Each value is read in the `--read-format`
+format (as a whole string, for `string`), but since nothing is read, the
+option's variants, which describe input, cannot be given with it.
 
 ```
 $ fvi --value='123'
@@ -194,26 +260,28 @@ $ fvi --value='"blorp"' --value='"bloop"'
 "bloop"
 ```
 
-`--value` cannot be combined with `--read` or `--read-from`.
+`--value` cannot be combined with `--read-from` or `--no-read`.
 
 ### Reading nothing
 
-`--read=nothing` reads no input at all: stdin is not opened, and the
-expression list is evaluated exactly once, with its results written as usual.
-Since nothing is read, the environment binds no variable at all: every
-expression must stand on a literal (see the
-[expressions](./language/expressions.md) page), and an expression argument is
-required. An expression that mentions `value` (the usage error says so:
-``Unbound variable: `value` (there is no input with `--read=nothing`).``) or
-any other variable, a missing expression, `--read-from`, and `--read-format`
-(there is no input for it to describe) are each a usage error. This is the
-mode for computing something from values written on the command line:
+`--no-read` reads no input at all: stdin is not opened, and the expression
+list is evaluated exactly once, with its results written as usual. Since
+nothing is read, the environment binds no variable at all: every expression
+must stand on a literal (see the [expressions](./language/expressions.md)
+page), and an expression argument is required. An expression that mentions
+`value` (the usage error says so: ``Unbound variable: `value` (there is no
+input with `--no-read`).``) or any other variable, a missing expression,
+`--read-from`, and `--value` are each a usage error. `--read-format` is
+accepted alongside `--no-read`, though it has nothing to describe yet: it
+names the default format for whatever reading may later be done from an
+expression. This is the option for computing something from values written on
+the command line:
 
 ```
-$ fvi --read=nothing '[1, 2, 3].length'
+$ fvi --no-read '[1, 2, 3].length'
 3
 
-$ fvi --read=nothing --write-format=compact '"漢字".displayWidth; { a: [1, 2] }["a"]'
+$ fvi --no-read --write-format=compact '"漢字".displayWidth; { a: [1, 2] }["a"]'
 4
 [1,2]
 ```
@@ -224,8 +292,8 @@ is none: ``fvi: In step `<step>`: <message>``.
 ### Reading FVJ1
 
 `--read-format=fvj1` reads the input as the [FVJ1 encoding](./language/fvj1.md)
-instead of FVAL, in either read mode. In value-stream mode the
-input is a series of `fvj1:` texts, with JSON whitespace allowed between them.
+instead of FVAL, with either `multi` or `whole-file`. With `multi` the input
+is a series of `fvj1:` texts, with JSON whitespace allowed between them.
 
 ```
 $ fvi --read-format=fvj1 <<<'fvj1:{"/Donut@2":{"coated":true,"filled":false}}'
@@ -246,8 +314,8 @@ line and column.
 ### Reading JSON and JSONC
 
 `--read-format=json` reads the input as plain [JSON](./language/json.md), and
-`--read-format=jsonc` as JSON with `//` and `/* */` comments, in either read
-mode. In value-stream mode the input is a series of JSON texts, with
+`--read-format=jsonc` as JSON with `//` and `/* */` comments, with either
+`multi` or `whole-file`. With `multi` the input is a series of JSON texts, with
 whitespace (and comments, for JSONC) allowed between. Every JSON number is a
 float; nothing JSON cannot carry is invented.
 
@@ -271,7 +339,7 @@ A single (non-option) command-line argument is an expression list, one or more
 expressions separated by `;` (a single `;` is allowed at the end), to evaluate
 against each value that was read. Expressions are evaluated in an environment
 of variable bindings, and `fvi` binds exactly one variable, `value`, to the
-value that was read (with `--read=nothing`, it binds nothing; see
+value that was read (with `--no-read`, it binds nothing; see
 [Reading nothing](#reading-nothing)). Any other variable in the expression
 list is a usage error, ``Unbound variable: `<name>`.``, naming the first such
 variable in the order written and found before any input is read. Passing no
@@ -494,31 +562,34 @@ A value error (status `1`) is any of:
 
 * A `--read-from` file cannot be opened or read, or an input is not valid
   UTF-8.
-* A value cannot be parsed. In the default series mode, this includes anything
+* A value cannot be parsed. With `multi`, the default, this includes anything
   left over on stdin that is not a value.
-* `--read=one-value` was given and the input held zero values or more than
-  one.
+* The `whole-file` variant was given and the input held zero values or more
+  than one.
+* A `-terminated` string input does not end with its terminator.
 * The expression cannot be evaluated against a value.
 
 A usage error (status `2`) is any of:
 
 * An option is unrecognized, malformed, or combined with an incompatible
-  option (such as `--read` with `--value`, a repeated `--read-from` with
-  `--read=one-value`, or `--read-from` or `--read-format` with
-  `--read=nothing`),
+  option (such as `--value` with `--read-from`, with `--no-read`, or with a
+  `--read-format` variant; a repeated `--read-from` with `whole-file`; or
+  `--read-from` with `--no-read`),
   `--default-hash` names an unknown algorithm,
   `--read-format` or `--write-format` is malformed (an unknown format or
-  variant, a variant where the format goes, as in `compact:prefixed`, an
-  empty or repeated variant, `simple-indented` with `compact`, variants on
-  `fvj1`, `prefixed` on `json`, or any variant on `--read-format`), or
+  variant, a variant where the format goes, as in `compact:prefixed`, or a
+  variant alone on `--read-format`, an empty or repeated variant,
+  `simple-indented` with `compact`, `multi` with `whole-file`, two splitting
+  variants, a splitting variant on anything but `string` with `multi`,
+  variants on `fvj1`, or `prefixed` on `json`), or
   `--tty-color`, `--tty-color-mode`,
   `--tty-color-palette`, or `--tty-width` has a malformed value, or
   `--tty-color-palette=@<path>` names stdin (`-`) or a file that cannot be
   read.
 * More than one non-option argument is given, or none is given with
-  `--read=nothing`.
+  `--no-read`.
 * The expression mentions a variable `fvi` does not bind: anything but
-  `value`, or `value` itself with `--read=nothing`, where there is none.
+  `value`, or `value` itself with `--no-read`, where there is none.
 * The expression cannot be parsed. The expression is part of the command
   line, so a malformed one is a usage error even though the message is a
   language-level syntax error.
@@ -544,7 +615,7 @@ fvi: <source>: In step `<step>`: <message>   (a runtime error)
 ```
 
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
-`--value #<N>` for the N-th `--value` option; with `--read=nothing` there is
+`--value #<N>` for the N-th `--value` option; with `--no-read` there is
 no source, and the runtime-error form is `fvi: In step ...` with no
 `<source>:` part. The rest is the error's message,
 which the language manual's [errors page](./language/errors.md) specifies
@@ -573,7 +644,7 @@ Validate that a file holds exactly one well-formed value, caring only about
 the exit status:
 
 ```
-$ if fvi --read=one-value < candidate.txt > /dev/null; then
+$ if fvi --read-format=fval1:whole-file < candidate.txt > /dev/null; then
     echo valid
   fi
 ```

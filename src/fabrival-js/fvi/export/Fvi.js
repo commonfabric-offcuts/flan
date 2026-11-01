@@ -8,6 +8,7 @@ import {
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
 import { Options } from '#p/Options';
+import { ReadFormat } from '#p/ReadFormat';
 import { Source } from '#p/Source';
 import { WriteFormat } from '#p/WriteFormat';
 import { DefaultPalette } from '#x/DefaultPalette';
@@ -70,12 +71,17 @@ Reads FabricValue text, evaluates an expression list (default: \`value\`, the
 value itself) against each value, and writes each result.
 
 Input:
-  --read=<mode>             What to read: \`value-stream\` (default), \`one-value\`,
-                            \`one-literal-string\`, or \`nothing\`.
+  --read-format=<format>[:<variants>]
+                            Formats: \`fval1\` (default), \`fvj1\`, \`json\`,
+                            \`jsonc\`, or \`string\`. Variants, comma-separated:
+                            \`multi\` (default) or \`whole-file\`; for
+                            \`string:multi\` also \`newline-separated\` (default),
+                            \`newline-terminated\`, \`null-separated\`, or
+                            \`null-terminated\`.
   --read-from=<path>        Read this file instead of stdin (\`-\`). Repeatable
-                            in \`value-stream\` mode.
+                            with \`multi\`.
   --value=<value>           Take this value instead of reading. Repeatable.
-  --read-format=<format>    \`fval1\` (default), \`fvj1\`, \`json\`, or \`jsonc\`.
+  --no-read                 Read no input; evaluate the expressions once.
 
 Evaluation:
   --default-hash=<name>     What \`.hash\` uses: \`fid1\` (default).
@@ -99,12 +105,6 @@ Terminal output:
 
 Exit status: 0 on success; 1 if a value could not be read, parsed, or
 evaluated; 2 for a usage error.`;
-
-  /**
-   * @type {ReadonlyArray<string>} The read formats; the first is the
-   * default.
-   */
-  static READ_FORMATS = Object.freeze(['fval1', 'fvj1', 'json', 'jsonc']);
 
   /** @type {number} How many bytes to read from an input at a time. */
   static READ_CHUNK_SIZE = 65536;
@@ -186,49 +186,40 @@ evaluated; 2 for a usage error.`;
     }
 
     // The environment binds `value` to each value read, or nothing at all
-    // with `--read=nothing`. Every variable the expressions mention must be
-    // one of those, found before any input is read.
-    const nothing = (options.read === 'nothing');
-    const bound   = nothing ? [] : ['value'];
+    // with `--no-read`. Every variable the expressions mention must be one
+    // of those, found before any input is read.
+    const noRead = options.noRead;
+    const bound  = noRead ? [] : ['value'];
 
     for (const name of Fvi.#freeVariablesOf(expressions)) {
       if (!bound.includes(name)) {
-        const hint = (nothing && (name === 'value'))
-          ? ' (there is no input with `--read=nothing`)'
+        const hint = (noRead && (name === 'value'))
+          ? ' (there is no input with `--no-read`)'
           : '';
         Fvi.#usageError(io, `Unbound variable: \`${name}\`${hint}.`);
       }
     }
 
-    // With `--read=nothing`, the list is evaluated exactly once.
-    if (nothing) {
+    // With `--no-read`, the list is evaluated exactly once.
+    if (noRead) {
       Fvi.#writeResults(
         expressions, Environment.EMPTY, null, options, renderer, output, io);
       return 0;
     }
 
     // Sources to process. Each `--value` is exactly one value; each file is
-    // a series, or exactly one value (or one literal string) in the other
-    // modes.
-    const sources = (options.values !== null)
+    // a series (the `multi` variant) or exactly one value (`whole-file`).
+    const readFormat = options.readFormat;
+    const sources    = (options.values !== null)
       ? options.values.map((text, i) => Source.forValue(i + 1, text))
       : ((options.readFrom.length === 0) ? ['-'] : options.readFrom)
-        .map((path) => Source.forPath(path, options.read !== 'value-stream'));
+        .map((path) => Source.forPath(path, readFormat.wholeFile));
 
     for (const source of sources) {
       const text = Fvi.#textOf(source, io);
 
       try {
-        const parser = Fvi.#parserFor(options.readFormat);
-        let values;
-
-        if (options.read === 'one-literal-string') {
-          values = [new FabricString(Fvi.#wholeTextOf(text))];
-        } else if (source.oneValue) {
-          values = [parser.parseOne(text, source.name)];
-        } else {
-          values = parser.parseStream(text, source.name);
-        }
+        const values = Fvi.#valuesOf(text, source, readFormat);
 
         for (const value of values) {
           const env = Environment.EMPTY.with('value', value);
@@ -253,7 +244,7 @@ evaluated; 2 for a usage error.`;
    *
    * @param {Array<Expression>} expressions The expressions.
    * @param {Environment} env The environment: `value` bound to the value
-   *   read, or empty with `--read=nothing`.
+   *   read, or empty with `--no-read`.
    * @param {?string} sourceName The name of the value's source, for errors,
    *   or `null` if there is no source.
    * @param {Options} options The options.
@@ -298,23 +289,188 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
+   * Gets the values of a source, as the read format says to read them: the
+   * whole text as one value (or one string) with `whole-file`, a series
+   * with `multi`, each `--value` as exactly one value (or one string); and
+   * for `string` with `multi`, the strings the input splits into.
+   *
+   * @param {string|Iterator<string>} text The source's text, or its chunks.
+   * @param {Source} source The source.
+   * @param {ReadFormat} readFormat The read format.
+   * @returns {Iterable<BaseFabricValue>} The values, produced as they are
+   *   read where the format allows.
+   */
+  static #valuesOf(text, source, readFormat) {
+    if (readFormat.isString) {
+      if (source.oneValue) {
+        return [new FabricString(Fvi.#wholeTextOf(text))];
+      }
+
+      return Fvi.#splitStrings(
+        text, /** @type {string} */ (readFormat.separator), source.name);
+    }
+
+    const parser = Fvi.#parserFor(readFormat.format);
+
+    return source.oneValue
+      ? [parser.parseOne(text, source.name)]
+      : parser.parseStream(text, source.name);
+  }
+
+  /**
+   * Splits `string` input into its strings, per the separator variant, each
+   * produced as soon as it is complete. With a `-separated` variant the
+   * strings are what lie between separators, so an empty input is one empty
+   * string and a trailing separator ends a final empty one. With a
+   * `-terminated` variant each string ends with its terminator, an empty
+   * input is no strings at all, and an input not ending in the terminator
+   * is a syntax error at its end, thrown after the complete strings before
+   * it. A newline is `\n`, `\r`, or `\r\n`; a null is the character
+   * `U+0000`.
+   *
+   * @param {string|Iterator<string>} text The text, or its chunks.
+   * @param {string} separator The separator variant, one of
+   *   {@link ReadFormat.SPLIT_VARIANTS}.
+   * @param {string} name How the source is named in error messages.
+   * @yields {FabricString} Each string.
+   */
+  static *#splitStrings(text, separator, name) {
+    const newline    = separator.startsWith('newline');
+    const terminated = separator.endsWith('terminated');
+    const chunks     = (typeof text === 'string')
+      ? [text][Symbol.iterator]()
+      : text;
+
+    // The pieces are what lie between separators, the last being the text
+    // after the final separator (or the whole of a separator-free text). The
+    // last piece is a string in its own right with a `-separated` variant;
+    // with a `-terminated` one it must be empty, and is not a string.
+    const location = { line: 1, column: 1 };
+    let   last     = null;
+
+    for (const piece of Fvi.#pieces(chunks, newline)) {
+      if (last !== null) {
+        yield new FabricString(last);
+        Fvi.#advance(location, last, newline ? 'newline' : 'null');
+      }
+      last = piece;
+    }
+
+    if (!terminated) {
+      yield new FabricString(last ?? '');
+    } else if ((last !== null) && (last !== '')) {
+      Fvi.#advance(location, last, null);
+      throw FabrivalSyntaxError.expected(
+        `${newline ? 'a newline' : 'a null'} at end of input`,
+        { path: name, ...location });
+    }
+  }
+
+  /**
+   * Splits chunks of text at each separator, yielding the pieces between,
+   * then the piece after the last separator (which is empty when the text
+   * ends with a separator, and the whole text when it holds none). A
+   * `\r\n` is one separator, even across a chunk boundary.
+   *
+   * @param {Iterator<string>} chunks The chunks.
+   * @param {boolean} newline Whether the separator is a newline (else a
+   *   null).
+   * @yields {string} Each piece.
+   */
+  static *#pieces(chunks, newline) {
+    let pending = '';
+
+    for (let next = chunks.next(); !next.done; next = chunks.next()) {
+      pending += next.value;
+
+      let start = 0;
+
+      for (let i = 0; i < pending.length; i++) {
+        const c = pending[i];
+
+        if (newline && (c === '\r')) {
+          if (i === (pending.length - 1)) {
+            // A `\n` may follow in the next chunk; wait for it.
+            break;
+          }
+          yield pending.slice(start, i);
+          if (pending[i + 1] === '\n') {
+            i++;
+          }
+          start = i + 1;
+        } else if (newline ? (c === '\n') : (c === '\0')) {
+          yield pending.slice(start, i);
+          start = i + 1;
+        }
+      }
+
+      pending = pending.slice(start);
+    }
+
+    // A `\r` held at the very end is a newline after all.
+    if (newline && pending.endsWith('\r')) {
+      yield pending.slice(0, -1);
+      pending = '';
+    }
+
+    yield pending;
+  }
+
+  /**
+   * Advances a location past a piece of text, and then past the separator
+   * which ended it if there was one, as a syntax error's line and column
+   * count: a newline within the piece (which a null-split piece may hold)
+   * starts a new line, and so does a newline separator; a null separator is
+   * one column.
+   *
+   * @param {{ line: number, column: number }} location The location, which
+   *   is updated.
+   * @param {string} piece The piece.
+   * @param {?string} separator The separator which ended the piece,
+   *   `newline` or `null`, or `null` (the value) if none did.
+   */
+  static #advance(location, piece, separator) {
+    for (let i = 0; i < piece.length; i++) {
+      const c = piece[i];
+
+      if ((c === '\n') || (c === '\r')) {
+        if ((c === '\r') && (piece[i + 1] === '\n')) {
+          i++;
+        }
+        location.line++;
+        location.column = 1;
+      } else {
+        location.column++;
+      }
+    }
+
+    if (separator === 'newline') {
+      location.line++;
+      location.column = 1;
+    } else if (separator === 'null') {
+      location.column++;
+    }
+  }
+
+  /**
    * Gets the parser class for a read format.
    *
-   * @param {string} format The read format, one of {@link #READ_FORMATS}.
+   * @param {string} format The read format, one of
+   *   {@link ReadFormat.FORMATS} other than `string`.
    * @returns {*} The parser class, which has `parseOne()` and
    *   `parseStream()`.
    */
   static #parserFor(format) {
     switch (format) {
-      case 'fvj1': {
+      case ReadFormat.FVJ1: {
         return Fvj1Parser;
       }
 
-      case 'json': {
+      case ReadFormat.JSON: {
         return JsonParser;
       }
 
-      case 'jsonc': {
+      case ReadFormat.JSONC: {
         return JsoncParser;
       }
 
@@ -410,9 +566,9 @@ evaluated; 2 for a usage error.`;
    * @returns {Options} The parsed options.
    */
   static #parseArgs(args, io) {
-    let   readFormat  = null;
+    let   readFormat  = ReadFormat.DEFAULT;
     let   writeFormat = WriteFormat.DEFAULT;
-    let   read        = null;
+    let   noRead      = false;
     const readFrom    = [];
     let   values      = null;
     let   expression  = null;
@@ -446,13 +602,15 @@ evaluated; 2 for a usage error.`;
         case 'read-format': {
           if (value === undefined) {
             Fvi.#usageError(io, '`--read-format` needs a format.');
-          } else if (value.includes(':')) {
-            Fvi.#usageError(io,
-              `\`--read-format\` takes no variants: \`${value}\`.`);
-          } else if (!Fvi.READ_FORMATS.includes(value)) {
-            Fvi.#usageError(io, `Unknown read format: \`${value}\`.`);
           }
-          readFormat = value;
+          try {
+            readFormat = ReadFormat.parse(value);
+          } catch (e) {
+            if (e instanceof FabrivalArgumentError) {
+              Fvi.#usageError(io, e.message);
+            }
+            throw e;
+          }
           break;
         }
 
@@ -471,11 +629,11 @@ evaluated; 2 for a usage error.`;
           break;
         }
 
-        case 'read': {
-          if ((value === undefined) || !Options.READ_MODES.includes(value)) {
-            Fvi.#usageError(io, `Unknown read mode: ${value}`);
+        case 'no-read': {
+          if (value !== undefined) {
+            Fvi.#usageError(io, '`--no-read` takes no value.');
           }
-          read = value;
+          noRead = true;
           break;
         }
 
@@ -547,36 +705,39 @@ evaluated; 2 for a usage error.`;
       }
     }
 
-    if (values !== null) {
-      if (read !== null) {
-        Fvi.#usageError(io, '`--value` cannot be combined with `--read`.');
-      } else if (readFrom.length !== 0) {
-        Fvi.#usageError(io, '`--value` cannot be combined with `--read-from`.');
-      }
-    }
-
-    if ((read !== null) && (read !== 'value-stream')
-        && (readFrom.length > 1)) {
-      Fvi.#usageError(io,
-        '`--read-from` can only be repeated with `--read=value-stream`.');
-    }
-
-    if (read === 'nothing') {
+    if (noRead) {
+      // `--read-format` is allowed here, though it has nothing to describe
+      // yet: it names the default format for whatever reading may later be
+      // done from an expression.
       if (readFrom.length !== 0) {
         Fvi.#usageError(io,
-          '`--read-from` cannot be combined with `--read=nothing`.');
-      } else if (readFormat !== null) {
-        Fvi.#usageError(io,
-          '`--read-format` cannot be combined with `--read=nothing`.');
+          '`--read-from` cannot be combined with `--no-read`.');
+      } else if (values !== null) {
+        Fvi.#usageError(io, '`--value` cannot be combined with `--no-read`.');
       } else if (expression === null) {
-        Fvi.#usageError(io, '`--read=nothing` needs an expression.');
+        Fvi.#usageError(io, '`--no-read` needs an expression.');
       }
+    }
+
+    if (values !== null) {
+      if (readFrom.length !== 0) {
+        Fvi.#usageError(io, '`--value` cannot be combined with `--read-from`.');
+      } else if (readFormat.hasVariants) {
+        // The variants describe input, and `--value` reads none.
+        Fvi.#usageError(io,
+          '`--value` cannot be combined with `--read-format` variants.');
+      }
+    }
+
+    if (readFormat.wholeFile && (readFrom.length > 1)) {
+      Fvi.#usageError(io,
+        '`--read-from` can only be repeated with the `multi` variant.');
     }
 
     return new Options({
-      readFormat: readFormat ?? Fvi.READ_FORMATS[0],
+      readFormat,
       writeFormat,
-      read:       read ?? 'value-stream',
+      noRead,
       readFrom,
       values,
       expression: expression ?? 'value',
@@ -804,7 +965,7 @@ evaluated; 2 for a usage error.`;
    */
   static #formatError(error, source) {
     // A syntax error's message already carries its location, source
-    // included; and with `--read=nothing` there is no source to name.
+    // included; and with `--no-read` there is no source to name.
     return ((error instanceof FabrivalSyntaxError) || (source === null))
       ? `fvi: ${error.message}`
       : `fvi: ${source}: ${error.message}`;

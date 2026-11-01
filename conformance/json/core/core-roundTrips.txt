@@ -67,7 +67,7 @@ $ fvi --write-format=jsonc < source.fval > out.jsonc; fvi --read-format=jsonc --
 # With no input.
 #
 
-$ fvi --read=nothing --write-format=json '[1., { a: "b" }]; "s".displayWidth.type'
+$ fvi --no-read --write-format=json '[1., { a: "b" }]; "s".displayWidth.type'
 [
   1,
   {

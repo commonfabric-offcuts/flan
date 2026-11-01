@@ -20,7 +20,7 @@ $ fvi --read-format=jsonc --write-format=compact < value-1.jsonc
 {a:1.,b:[2.,3.]}
 --
 
-$ fvi --read-format=jsonc --read=one-value --write-format=compact < value-1.jsonc
+$ fvi --read-format=jsonc:whole-file --write-format=compact < value-1.jsonc
 {a:1.,b:[2.,3.]}
 --
 
@@ -47,7 +47,7 @@ onlyComments.jsonc:
 $ fvi --read-format=jsonc --write-format=compact < onlyComments.jsonc
 --
 
-$ fvi --read-format=jsonc --read=one-value < onlyComments.jsonc
+$ fvi --read-format=jsonc:whole-file < onlyComments.jsonc
 --
 stderr:
 fvi: stdin:3:1: Expected a value; found none.

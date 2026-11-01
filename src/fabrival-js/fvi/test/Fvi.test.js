@@ -87,33 +87,33 @@ describe('variables', () => {
   });
 
   test('keeps the reserved words as literals', () => {
-    expect(run(['--read=nothing', '--write-format=compact', 'true.type; null.type; nan.type']))
+    expect(run(['--no-read', '--write-format=compact', 'true.type; null.type; nan.type']))
       .toStrictEqual({ status: 0, stdout: '"boolean"\n"null"\n"float"\n', stderr: '' });
   });
 });
 
-describe('--read=nothing', () => {
+describe('--no-read', () => {
   test('evaluates the expression list once, opening no source', () => {
     const result =
-      run(['--read=nothing', '--write-format=compact', '[1, 2, 3].length; "a"']);
+      run(['--no-read', '--write-format=compact', '[1, 2, 3].length; "a"']);
 
     expect(result).toStrictEqual({ status: 0, stdout: '3\n"a"\n', stderr: '' });
   });
 
   test('is a usage error for an expression which mentions `value`', () => {
     for (const expression of ['value', '[1].length; value.type', '(value)']) {
-      const result = run(['--read=nothing', expression]);
+      const result = run(['--no-read', expression]);
 
       expect(result.status).toBe(2);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        'fvi: Unbound variable: `value` (there is no input with `--read=nothing`).\n'
+        'fvi: Unbound variable: `value` (there is no input with `--no-read`).\n'
         + 'Try `fvi --help`.\n');
     }
   });
 
   test('is a usage error for any other variable, without the hint', () => {
-    const result = run(['--read=nothing', '[1].length; foo']);
+    const result = run(['--no-read', '[1].length; foo']);
 
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
@@ -122,33 +122,49 @@ describe('--read=nothing', () => {
   });
 
   test('is a usage error without an expression', () => {
-    const result = run(['--read=nothing']);
+    const result = run(['--no-read']);
 
     expect(result.status).toBe(2);
     expect(result.stderr).toBe(
-      'fvi: `--read=nothing` needs an expression.\nTry `fvi --help`.\n');
+      'fvi: `--no-read` needs an expression.\nTry `fvi --help`.\n');
+  });
+
+  test('takes no value', () => {
+    const result = run(['--no-read=yes', '1']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe(
+      'fvi: `--no-read` takes no value.\nTry `fvi --help`.\n');
   });
 
   test('is a usage error with `--read-from`', () => {
-    const result = run(['--read=nothing', '--read-from=x', '1']);
+    const result = run(['--no-read', '--read-from=x', '1']);
 
     expect(result.status).toBe(2);
     expect(result.stderr).toBe(
-      'fvi: `--read-from` cannot be combined with `--read=nothing`.\n'
+      'fvi: `--read-from` cannot be combined with `--no-read`.\n'
       + 'Try `fvi --help`.\n');
   });
 
-  test('is a usage error with `--read-format`', () => {
-    const result = run(['--read=nothing', '--read-format=fvj1', '1']);
+  test('is a usage error with `--value`', () => {
+    const result = run(['--no-read', '--value=1', '1']);
 
     expect(result.status).toBe(2);
     expect(result.stderr).toBe(
-      'fvi: `--read-format` cannot be combined with `--read=nothing`.\n'
+      'fvi: `--value` cannot be combined with `--no-read`.\n'
       + 'Try `fvi --help`.\n');
+  });
+
+  test('accepts `--read-format`, variants included', () => {
+    for (const format of ['fvj1', 'string:null-terminated', 'json:whole-file']) {
+      const result = run(['--no-read', `--read-format=${format}`, '1']);
+
+      expect(result).toStrictEqual({ status: 0, stdout: '1\n', stderr: '' });
+    }
   });
 
   test('reports a runtime error with no source name', () => {
-    const result = run(['--read=nothing', '1; [1][5]; 2']);
+    const result = run(['--no-read', '1; [1][5]; 2']);
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
@@ -157,8 +173,201 @@ describe('--read=nothing', () => {
   });
 });
 
+describe('--read-format', () => {
+  test('reads a series with `multi` (the default), one value with `whole-file`', () => {
+    const files = { 'in.fval': '1 2' };
+
+    expect(run(['--read-format=fval1', '--read-from=in.fval'], files).stdout)
+      .toBe('1\n2\n');
+    expect(run(['--read-format=fval1:multi', '--read-from=in.fval'], files).stdout)
+      .toBe('1\n2\n');
+
+    const result = run(['--read-format=fval1:whole-file', '--read-from=in.fval'], files);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe(
+      'fvi: in.fval:1:3: Unexpected token `2`; expected end of input after the value.\n');
+  });
+
+  test('applies `whole-file` to the other formats', () => {
+    const files = { 'in.json': '[1] [2]', 'one.json': ' [1] ' };
+
+    expect(run(['--read-format=json:whole-file', '--write-format=compact',
+      '--read-from=one.json'], files).stdout).toBe('[1.]\n');
+    expect(run(['--read-format=jsonc:whole-file', '--read-from=in.json'], files)
+      .status).toBe(1);
+    expect(run(['--read-format=json', '--write-format=compact',
+      '--read-from=in.json'], files).stdout).toBe('[1.]\n[2.]\n');
+  });
+
+  test('is a usage error for a repeated `--read-from` with `whole-file`', () => {
+    const result = run(['--read-format=fval1:whole-file', '--read-from=a',
+      '--read-from=b']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe(
+      'fvi: `--read-from` can only be repeated with the `multi` variant.\n'
+      + 'Try `fvi --help`.\n');
+  });
+
+  test('is a usage error for variants with `--value`, the default included', () => {
+    for (const format of ['fval1:multi', 'fval1:whole-file', 'string:null-separated']) {
+      const result = run([`--read-format=${format}`, '--value=1']);
+
+      expect(result.status).toBe(2);
+      expect(result.stderr).toBe(
+        'fvi: `--value` cannot be combined with `--read-format` variants.\n'
+        + 'Try `fvi --help`.\n');
+    }
+  });
+
+  test('reports a malformed value as a usage error', () => {
+    const result = run(['--read-format=whole-file']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe(
+      'fvi: `whole-file` is a variant, not a format: write `fval1:whole-file`.\n'
+      + 'Try `fvi --help`.\n');
+    expect(run(['--read-format']).stderr).toBe(
+      'fvi: `--read-format` needs a format.\nTry `fvi --help`.\n');
+  });
+
+  test('no longer knows `--read`', () => {
+    const result = run(['--read=one-value']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe(
+      'fvi: Unknown option: --read=one-value\nTry `fvi --help`.\n');
+  });
+});
+
+describe('--read-format=string', () => {
+  const compact = ['--write-format=compact'];
+
+  /**
+   * Runs with a file whose bytes arrive one at a time, so that a separator
+   * (or a `\r\n`) can straddle chunks.
+   *
+   * @param {Array<string>} args The arguments.
+   * @param {string} text The file's text.
+   * @returns {{ status: number, stdout: string, stderr: string }} The result.
+   */
+  function runByteWise(args, text) {
+    const bytes = new TextEncoder().encode(text);
+    const out   = { 1: [], 2: [] };
+    let   at    = 0;
+    const status = Fvi.run([...args, '--read-from=in.txt'], {
+      version: 'test', isTTY: false, columns: null, env: {},
+      queryBackground: () => null,
+      write:           (fd, chunk) => out[fd].push(chunk),
+      openSource:      () => ({
+        read: (buffer) => {
+          if (at >= bytes.length) {
+            return 0;
+          }
+          buffer[0] = bytes[at++];
+          return 1;
+        },
+        close: () => null
+      })
+    });
+
+    return { status, stdout: out[1].join(''), stderr: out[2].join('') };
+  }
+
+  test.each`
+    variant                 | text              | stdout
+    ${'newline-separated'}  | ${''}             | ${'""\n'}
+    ${'newline-separated'}  | ${'a'}            | ${'"a"\n'}
+    ${'newline-separated'}  | ${'a\nb'}         | ${'"a"\n"b"\n'}
+    ${'newline-separated'}  | ${'a\nb\n'}       | ${'"a"\n"b"\n""\n'}
+    ${'newline-separated'}  | ${'\n'}           | ${'""\n""\n'}
+    ${'newline-separated'}  | ${'a\r\nb\rc\n'}  | ${'"a"\n"b"\n"c"\n""\n'}
+    ${'newline-separated'}  | ${'a\r'}          | ${'"a"\n""\n'}
+    ${'newline-separated'}  | ${'a\r\n\r\nb'}   | ${'"a"\n""\n"b"\n'}
+    ${'newline-terminated'} | ${''}             | ${''}
+    ${'newline-terminated'} | ${'a\n'}          | ${'"a"\n'}
+    ${'newline-terminated'} | ${'a\nb\n'}       | ${'"a"\n"b"\n'}
+    ${'newline-terminated'} | ${'\n\n'}         | ${'""\n""\n'}
+    ${'newline-terminated'} | ${'a\r\nb\r'}     | ${'"a"\n"b"\n'}
+    ${'null-separated'}     | ${''}             | ${'""\n'}
+    ${'null-separated'}     | ${'a\u0000b\n'}   | ${'"a"\n"b\\n"\n'}
+    ${'null-separated'}     | ${'a\u0000'}      | ${'"a"\n""\n'}
+    ${'null-terminated'}    | ${'a\u0000b\u0000'} | ${'"a"\n"b"\n'}
+    ${'null-terminated'}    | ${'\u0000'}       | ${'""\n'}
+  `('splits $text with `$variant`', ({ variant, text, stdout }) => {
+    const files = { 'in.txt': text };
+    const args  = [`--read-format=string:${variant}`, ...compact];
+
+    expect(run([...args, '--read-from=in.txt'], files))
+      .toStrictEqual({ status: 0, stdout, stderr: '' });
+    expect(runByteWise(args, text))
+      .toStrictEqual({ status: 0, stdout, stderr: '' });
+  });
+
+  test('is the default `string` variant', () => {
+    expect(run(['--read-format=string', ...compact, '--read-from=in.txt'],
+      { 'in.txt': 'a\nb\n' }).stdout).toBe('"a"\n"b"\n""\n');
+  });
+
+  test.each`
+    variant                 | text            | stdout          | location
+    ${'newline-terminated'} | ${'a'}          | ${''}           | ${'1:2'}
+    ${'newline-terminated'} | ${'a\nbc'}      | ${'"a"\n'}      | ${'2:3'}
+    ${'newline-terminated'} | ${'a\r\nb'}     | ${'"a"\n'}      | ${'2:2'}
+    ${'newline-terminated'} | ${'\n\nb'}      | ${'""\n""\n'}   | ${'3:2'}
+    ${'null-terminated'}    | ${'a\u0000b'}   | ${'"a"\n'}      | ${'1:4'}
+    ${'null-terminated'}    | ${'a\nb'}       | ${''}           | ${'2:2'}
+    ${'null-terminated'}    | ${'a\n\u0000b'} | ${'"a\\n"\n'}   | ${'2:3'}
+  `('rejects $text with `$variant`, after the complete strings', ({ variant, text, stdout, location }) => {
+    const what = variant.startsWith('newline') ? 'a newline' : 'a null';
+    const args = [`--read-format=string:${variant}`, ...compact];
+
+    for (const result of [
+      run([...args, '--read-from=in.txt'], { 'in.txt': text }),
+      runByteWise(args, text)
+    ]) {
+      expect(result.status).toBe(1);
+      expect(result.stdout).toBe(stdout);
+      expect(result.stderr)
+        .toBe(`fvi: in.txt:${location}: Expected ${what} at end of input.\n`);
+    }
+  });
+
+  test('reads the whole input as one string with `whole-file`', () => {
+    const files = { 'in.txt': 'a\nb\n', 'empty.txt': '' };
+
+    expect(run(['--read-format=string:whole-file', ...compact,
+      '--read-from=in.txt'], files).stdout).toBe('"a\\nb\\n"\n');
+    expect(run(['--read-format=string:whole-file', ...compact,
+      '--read-from=empty.txt'], files).stdout).toBe('""\n');
+  });
+
+  test('splits each `--read-from` source on its own', () => {
+    const files = { 'a.txt': 'x', 'b.txt': 'y\n' };
+
+    expect(run(['--read-format=string', ...compact, '--read-from=a.txt',
+      '--read-from=b.txt'], files).stdout).toBe('"x"\n"y"\n""\n');
+  });
+
+  test('takes each `--value` as one whole string', () => {
+    expect(run(['--read-format=string', ...compact, '--value=a\nb', '--value=']))
+      .toStrictEqual({ status: 0, stdout: '"a\\nb"\n""\n', stderr: '' });
+  });
+
+  test('reports invalid UTF-8 as a syntax error', () => {
+    const result = run(['--read-format=string', ...compact, '--read-from=in.txt'],
+      { 'in.txt': new Uint8Array([0x61, 0x0a, 0xff]) });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toMatch(/^fvi: in\.txt:2:1: /);
+  });
+});
+
 describe('--tty-color-palette=@<path>', () => {
-  const ARGS = ['--read=nothing', '--write-format=compact',
+  const ARGS = ['--no-read', '--write-format=compact',
     '--tty-color=on:ansi16'];
 
   test('reads the palette from the named file', () => {
@@ -292,7 +501,7 @@ describe('--write-format', () => {
     ${'--write-format=fvj1:compact'} | ${'`fvj1` takes no `--write-format` variants.'}
     ${'--write-format=json:prefixed'} | ${'`json` does not take the `prefixed` variant (`jsonc` does).'}
     ${'--read-format=fval'}          | ${'Unknown read format: `fval`.'}
-    ${'--read-format=fval1:compact'} | ${'`--read-format` takes no variants: `fval1:compact`.'}
+    ${'--read-format=fval1:compact'} | ${'Unknown read-format variant: `compact`.'}
     ${'--read-format'}               | ${'`--read-format` needs a format.'}
   `('rejects `$option` as a usage error', ({ option, message }) => {
     const result = run([option, '--read-from=in.fval'], { 'in.fval': '1' });

@@ -1,5 +1,7 @@
 import { FabrivalArgumentError } from '@this/fabrival';
 
+import { FormatSpec } from '#p/FormatSpec';
+
 /**
  * The `--write-format` option, parsed: `<format>[:<variants>]`, where
  * `<variants>` is a comma-separated list. The formats are `fval1` (the
@@ -117,68 +119,32 @@ export class WriteFormat {
    *   the message to report.
    */
   static parse(text) {
-    if (typeof text !== 'string') {
-      throw FabrivalArgumentError.mustBe('text', 'string');
-    }
+    const spec = FormatSpec.parse(text, {
+      option:        '--write-format',
+      kind:          'write',
+      formats:       WriteFormat.FORMATS,
+      variants:      WriteFormat.VARIANTS,
+      variantsAlone: true
+    });
 
-    const problem = (message) => FabrivalArgumentError.badWriteFormat(message);
-    const colonAt = text.indexOf(':');
-    let   format;
-    let   variantText;
+    const problem = (message) => FabrivalArgumentError.badFormatOption(message);
+    const format  = spec.format;
+    let   indented = (format !== WriteFormat.FVJ1);
+    let   prefixed = false;
 
-    if (text === '') {
-      throw problem('Unknown write format: ``.');
-    } else if (colonAt === -1) {
-      if (WriteFormat.FORMATS.includes(text)) {
-        format      = text;
-        variantText = null;
-      } else {
-        format      = WriteFormat.FVAL1;
-        variantText = text;
-      }
-    } else {
-      format      = text.slice(0, colonAt);
-      variantText = text.slice(colonAt + 1);
-
-      if (!WriteFormat.FORMATS.includes(format)) {
-        throw problem(WriteFormat.VARIANTS.includes(format)
-          ? `\`${format}\` is a variant, not a format: write \`${text.replace(':', ',')}\` or \`fval1:${text.replace(':', ',')}\`.`
-          : `Unknown write format: \`${format}\`.`);
-      }
-    }
-
-    let indented = (format !== WriteFormat.FVJ1);
-    let prefixed = false;
-
-    if (variantText !== null) {
-      const variants = variantText.split(',');
-      const seen     = new Set();
-
-      for (const variant of variants) {
-        if (variant === '') {
-          throw problem(`\`--write-format\` has an empty variant: \`${text}\`.`);
-        } else if (!WriteFormat.VARIANTS.includes(variant)) {
-          throw problem((colonAt === -1)
-            ? `Unknown write format: \`${variant}\`.`
-            : `Unknown write-format variant: \`${variant}\`.`);
-        } else if (seen.has(variant)) {
-          throw problem(`\`--write-format\` repeats \`${variant}\`.`);
-        }
-        seen.add(variant);
-      }
-
-      if (seen.has(WriteFormat.SIMPLE_INDENTED)
-          && seen.has(WriteFormat.COMPACT)) {
+    if (spec.hasVariants) {
+      if (spec.has(WriteFormat.SIMPLE_INDENTED)
+          && spec.has(WriteFormat.COMPACT)) {
         throw problem('`--write-format` cannot combine `simple-indented` with `compact`.');
       } else if (format === WriteFormat.FVJ1) {
         throw problem('`fvj1` takes no `--write-format` variants.');
       }
 
-      if (seen.has(WriteFormat.COMPACT)) {
+      if (spec.has(WriteFormat.COMPACT)) {
         indented = false;
       }
 
-      if (seen.has(WriteFormat.PREFIXED)) {
+      if (spec.has(WriteFormat.PREFIXED)) {
         if (format === WriteFormat.JSON) {
           throw problem('`json` does not take the `prefixed` variant (`jsonc` does).');
         }

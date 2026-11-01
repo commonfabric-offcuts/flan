@@ -183,7 +183,7 @@ $ fvi 'value["a"][1]' < value.fval
 $ fvi < value.fval
 -- < indented.fval
 
-$ fvi --read=one-value < reject.fval
+$ fvi --read-format=fval1:whole-file < reject.fval
 --
 stderr:
 fvi: stdin:1:3: Expected `,` or `]`.
@@ -211,7 +211,7 @@ implements and a runner in another language must implement alike:
 * `fvi` and `quote` are found through `PATH`, which begins with a directory
   the harness makes, holding `fvi`, a wrapper which runs the implementation
   under test, and `quote`, a wrapper for exactly
-  `fvi --read=one-literal-string value`: it writes its whole stdin as one
+  `fvi --read-format=string:whole-file value`: it writes its whole stdin as one
   string value, which is how a case pins colored or otherwise unprintable
   output in FVAL's own string form (`\e` for an escape
   character), with `\` at the end of a line continuing the string.

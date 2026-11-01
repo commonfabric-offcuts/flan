@@ -7,7 +7,7 @@ import { IdentifierUtil } from '@this/util';
  * expression is evaluated in. Instances are immutable; {@link #with} makes a
  * new one from an existing one. The context that evaluates expressions
  * decides what is bound (`fvi` binds `value` to the value it read, or nothing
- * at all with `--read=nothing`), and an expression that refers to an unbound
+ * at all with `--no-read`), and an expression that refers to an unbound
  * name fails with a runtime error when it is evaluated.
  */
 export class Environment {

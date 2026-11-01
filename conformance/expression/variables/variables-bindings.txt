@@ -1,7 +1,7 @@
 #
 # Variables as expression bases: any identifier is a variable, naming a
 # binding in the environment; `fvi` binds only `value` (and nothing with
-# `--read=nothing`), so any other variable is a usage error naming the first
+# `--no-read`), so any other variable is a usage error naming the first
 # unbound one in the order written. The reserved words stay literals.
 #
 
@@ -21,7 +21,7 @@ $ fvi --write-format=compact 'value; value.type; (value)[1]' < array.fval
 #
 # The reserved words are literals, not variables.
 #
-$ fvi --read=nothing --write-format=compact 'true.type; false.type; null.type; undefined.type; infinity.type; nan.type'
+$ fvi --no-read --write-format=compact 'true.type; false.type; null.type; undefined.type; infinity.type; nan.type'
 "boolean"
 "boolean"
 "null"
@@ -104,17 +104,17 @@ Try `fvi --help`.
 exit 2
 
 #
-# With `--read=nothing`, `value` is unbound too, and the message says why.
+# With `--no-read`, `value` is unbound too, and the message says why.
 #
-$ fvi --read=nothing value
+$ fvi --no-read value
 --
 stderr:
-fvi: Unbound variable: `value` (there is no input with `--read=nothing`).
+fvi: Unbound variable: `value` (there is no input with `--no-read`).
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi --read=nothing '[1].length; foo'
+$ fvi --no-read '[1].length; foo'
 --
 stderr:
 fvi: Unbound variable: `foo`.

@@ -26,7 +26,7 @@ $ fvi --read-from=one.fval
 --
 
 #
-# Several files in series mode, in order.
+# Several files with `multi` (the default), in order.
 #
 $ fvi --read-from=one.fval --read-from=two.fval --write-format=compact
 1
@@ -58,33 +58,47 @@ $ fvi --value='"blorp"' --value='"bloop"'
 --
 
 #
-# `--read=one-literal-string` reads its one source as text.
+# `--read-format=string:whole-file` reads its one source as text.
 #
-$ fvi --read=one-literal-string --read-from=one.fval
+$ fvi --read-format=string:whole-file --read-from=one.fval
 "1\n"
 --
 
 #
-# `--value` is mutually exclusive with `--read`.
+# `--value` reads no input, so it takes no `--read-format` variants, not even
+# the default spelled out.
 #
-$ fvi --read=one-literal-string --value=1
+$ fvi --read-format=fval1:whole-file --value=1
 --
 stderr:
-fvi: `--value` cannot be combined with `--read`.
+fvi: `--value` cannot be combined with `--read-format` variants.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:multi --value=1
+--
+stderr:
+fvi: `--value` cannot be combined with `--read-format` variants.
 Try `fvi --help`.
 --
 exit 2
 
 #
-# `--read-from` may be repeated only in value-stream mode.
+# `--read-from` may be repeated only with the `multi` variant.
 #
-$ fvi --read=one-value --read-from=one.fval --read-from=two.fval
+$ fvi --read-format=fval1:whole-file --read-from=one.fval --read-from=two.fval
 --
 stderr:
-fvi: `--read-from` can only be repeated with `--read=value-stream`.
+fvi: `--read-from` can only be repeated with the `multi` variant.
 Try `fvi --help`.
 --
 exit 2
+
+$ fvi --read-format=fval1:multi --read-from=one.fval --read-from=two.fval --write-format=compact
+1
+"two"
+--
 
 #
 # `--value` is mutually exclusive with `--read-from`.

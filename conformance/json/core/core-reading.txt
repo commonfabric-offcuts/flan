@@ -93,7 +93,7 @@ $ fvi --read-format=json --write-format=compact < series.json
 null
 --
 
-$ fvi --read-format=json --read=one-value < series.json
+$ fvi --read-format=json:whole-file < series.json
 --
 stderr:
 fvi: stdin:1:3: Unexpected token `"a"`; expected end of input after the value.
@@ -110,7 +110,7 @@ spaced.json:
 
 --
 
-$ fvi --read-format=json --read=one-value --write-format=compact < spaced.json
+$ fvi --read-format=json:whole-file --write-format=compact < spaced.json
 [1.,2.]
 --
 

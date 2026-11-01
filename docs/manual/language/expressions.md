@@ -34,7 +34,7 @@ arguments      ::= value ("," value)*
   letter followed by letters and digits), which names a binding in the
   environment the expression is evaluated in. Which names are bound is the
   evaluating context's business: `fvi` binds `value` to the value that was
-  read (and nothing at all with `--read=nothing`), as its
+  read (and nothing at all with `--no-read`), as its
   [manual](../fvi.md#expressions) describes. The words the value syntax
   reserves (`true`, `false`, `null`, `undefined`, `infinity`, `nan`, and
   `void`) are never variables: the first six are literals, and `void` is a

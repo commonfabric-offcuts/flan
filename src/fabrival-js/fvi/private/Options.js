@@ -2,23 +2,28 @@ import { BaseFabricValue, FabrivalArgumentError } from '@this/fabrival';
 
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
+import { ReadFormat } from '#p/ReadFormat';
 import { WriteFormat } from '#p/WriteFormat';
 import { PaletteOverride } from '#x/PaletteOverride';
 
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read
- * and write, how to read, where to read from, the expression to evaluate,
- * and how to color the output.
+ * and write (and how to read, which is part of the read format), whether to
+ * read at all, where to read from, the expression to evaluate, and how to
+ * color the output.
  */
 export class Options {
-  /** @type {string} The input format name. */
+  /** @type {ReadFormat} The input format, including how to read. */
   #readFormat;
 
   /** @type {WriteFormat} The output format. */
   #writeFormat;
 
-  /** @type {string} The read mode, one of {@link Options.READ_MODES}. */
-  #read;
+  /**
+   * @type {boolean} Whether to read no input at all (`--no-read`): the
+   * expression list is then evaluated once, in an empty environment.
+   */
+  #noRead;
 
   /** @type {ReadonlyArray<string>} The `--read-from` paths, in order. */
   #readFrom;
@@ -56,15 +61,17 @@ export class Options {
    * Constructs an instance.
    *
    * @param {object} parts The parts, as named by the getters: `readFormat`,
-   *   `writeFormat`, `read`, `readFrom`, `values` (or `null`), `expression`,
-   *   and optionally `defaultHash` (the language's default when absent),
+   *   `writeFormat`, `readFrom`, `values` (or `null`), `expression`, and
+   *   optionally `noRead` (`false` when absent), `defaultHash` (the
+   *   language's default when absent),
    *   `color` (`auto` at the detected depth when absent), `colorPalette`
    *   (`null`, no overrides, when absent), `colorMode` (`auto` when
    *   absent), and `width` (`null`, the terminal's, when absent).
    */
   constructor(parts) {
     const {
-      readFormat, writeFormat, read, readFrom, values, expression,
+      readFormat, writeFormat, readFrom, values, expression,
+      noRead       = false,
       defaultHash  = BaseFabricValue.DEFAULT_HASH_ALGORITHM,
       color        = ColorChoice.DEFAULT,
       colorPalette = null,
@@ -72,18 +79,14 @@ export class Options {
       width        = null
     } = parts;
 
-    for (const [name, value] of [
-      ['readFormat', readFormat], ['read', read], ['expression', expression]
-    ]) {
-      if (typeof value !== 'string') {
-        throw FabrivalArgumentError.mustBe(name, 'string');
-      }
-    }
-
-    if (!(writeFormat instanceof WriteFormat)) {
+    if (typeof expression !== 'string') {
+      throw FabrivalArgumentError.mustBe('expression', 'string');
+    } else if (!(readFormat instanceof ReadFormat)) {
+      throw FabrivalArgumentError.mustBe('readFormat', 'ReadFormat');
+    } else if (!(writeFormat instanceof WriteFormat)) {
       throw FabrivalArgumentError.mustBe('writeFormat', 'WriteFormat');
-    } else if (!Options.READ_MODES.includes(read)) {
-      throw FabrivalArgumentError.mustBeOneOf('read', Options.READ_MODES);
+    } else if (typeof noRead !== 'boolean') {
+      throw FabrivalArgumentError.mustBe('noRead', 'boolean');
     } else if (!Options.#isStringArray(readFrom)) {
       throw FabrivalArgumentError.mustBe('readFrom', 'Array<string>');
     } else if ((values !== null) && !Options.#isStringArray(values)) {
@@ -106,7 +109,7 @@ export class Options {
 
     this.#readFormat   = readFormat;
     this.#writeFormat  = writeFormat;
-    this.#read         = read;
+    this.#noRead       = noRead;
     this.#readFrom     = Object.freeze([...readFrom]);
     this.#values       = (values === null) ? null : Object.freeze([...values]);
     this.#expression   = expression;
@@ -157,12 +160,12 @@ export class Options {
     return this.#expression;
   }
 
-  /** @returns {string} The read mode, `value-stream` or `one-value`. */
-  get read() {
-    return this.#read;
+  /** @returns {boolean} Whether to read no input at all. */
+  get noRead() {
+    return this.#noRead;
   }
 
-  /** @returns {string} The input format name. */
+  /** @returns {ReadFormat} The input format, including how to read. */
   get readFormat() {
     return this.#readFormat;
   }
@@ -188,15 +191,6 @@ export class Options {
   //
   // Static members
   //
-
-  /**
-   * @type {ReadonlyArray<string>} The read modes: a series of values, exactly
-   * one value, the whole input as one string value, or nothing at all (the
-   * expression is evaluated once, with no `value`).
-   */
-  static READ_MODES = Object.freeze([
-    'value-stream', 'one-value', 'one-literal-string', 'nothing'
-  ]);
 
   /**
    * Indicates whether the given thing is an array of strings.

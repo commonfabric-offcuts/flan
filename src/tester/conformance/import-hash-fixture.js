@@ -65,7 +65,7 @@ class Skip extends Error {}
  */
 function refusalOf(fvi, text) {
   const result = spawnSync(
-    'node', [fvi, '--read=one-value', '--read-format=fvj1', '--write-format=compact'],
+    'node', [fvi, '--read-format=fvj1:whole-file', '--write-format=compact'],
     { input: `${text}\n`, encoding: 'utf-8' });
 
   if (result.status === 0) {

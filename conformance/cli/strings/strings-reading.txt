@@ -1,0 +1,201 @@
+#
+# `--read-format=string`: the input as text, each item one string value. With
+# `multi` (the default) the input splits into strings at newlines or nulls,
+# as the `-separated` and `-terminated` variants say; with `whole-file` the
+# whole input is one string.
+#
+
+two-lines.txt:
+hello
+world
+--
+
+no-final-newline.txt:
+hello
+world
+-- no-newline
+
+crlf.txt: values
+"a\r\nb\rc\n"
+--
+
+nulls.txt: values
+"a\u{0}b\u{0}"
+--
+
+nulls-unterminated.txt: values
+"a\u{0}b"
+--
+
+empty.txt:
+--
+
+blank-line.txt:
+
+--
+
+#
+# `newline-separated` (the default): the strings between newlines. A final
+# newline ends a final empty string.
+#
+$ fvi --read-format=string --write-format=compact < two-lines.txt
+"hello"
+"world"
+""
+--
+
+$ fvi --read-format=string:newline-separated --write-format=compact < no-final-newline.txt
+"hello"
+"world"
+--
+
+#
+# `\n`, `\r`, and `\r\n` are each one newline.
+#
+$ fvi --read-format=string --write-format=compact < crlf.txt
+"a"
+"b"
+"c"
+""
+--
+
+#
+# An empty input is one empty string, and a lone newline is two.
+#
+$ fvi --read-format=string --write-format=compact < empty.txt
+""
+--
+
+$ fvi --read-format=string --write-format=compact < blank-line.txt
+""
+""
+--
+
+#
+# `newline-terminated`: each string ends with its newline. An input that does
+# not end with one is an error, after the complete strings before it.
+#
+$ fvi --read-format=string:newline-terminated --write-format=compact < two-lines.txt
+"hello"
+"world"
+--
+
+$ fvi --read-format=string:newline-terminated < no-final-newline.txt
+"hello"
+--
+stderr:
+fvi: stdin:2:6: Expected a newline at end of input.
+--
+exit 1
+
+$ fvi --read-format=string:newline-terminated --write-format=compact < empty.txt
+--
+
+$ fvi --read-format=string:newline-terminated --write-format=compact < crlf.txt
+"a"
+"b"
+"c"
+--
+
+#
+# `null-separated` and `null-terminated`, likewise, at the byte `0x00`.
+#
+$ fvi --read-format=string:null-separated --write-format=compact < nulls.txt
+"a"
+"b"
+""
+--
+
+$ fvi --read-format=string:null-terminated --write-format=compact < nulls.txt
+"a"
+"b"
+--
+
+$ fvi --read-format=string:null-terminated < nulls-unterminated.txt
+"a"
+--
+stderr:
+fvi: stdin:1:4: Expected a null at end of input.
+--
+exit 1
+
+#
+# A newline inside a null-separated string is just a character.
+#
+$ fvi --read-format=string:null-separated --write-format=compact < two-lines.txt
+"hello\nworld\n"
+--
+
+#
+# `whole-file`: the whole input, as one string.
+#
+$ fvi --read-format=string:whole-file --write-format=compact < two-lines.txt
+"hello\nworld\n"
+--
+
+$ fvi --read-format=string:whole-file --write-format=compact < empty.txt
+""
+--
+
+#
+# Each `--read-from` source splits on its own; strings never straddle files.
+#
+$ fvi --read-format=string:newline-terminated --write-format=compact --read-from=no-final-newline.txt --read-from=two-lines.txt
+"hello"
+--
+stderr:
+fvi: no-final-newline.txt:2:6: Expected a newline at end of input.
+--
+exit 1
+
+$ fvi --read-format=string --write-format=compact --read-from=no-final-newline.txt --read-from=two-lines.txt
+"hello"
+"world"
+"hello"
+"world"
+""
+--
+
+#
+# `--value` with `string` takes each value as one whole string, and takes no
+# variants.
+#
+$ fvi --read-format=string --write-format=compact --value='a b' --value=''
+"a b"
+""
+--
+
+$ fvi --read-format=string:whole-file --value=a
+--
+stderr:
+fvi: `--value` cannot be combined with `--read-format` variants.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# The splitting variants belong to `string` with `multi` only.
+#
+$ fvi --read-format=fval1:null-separated < empty.txt
+--
+stderr:
+fvi: `fval1` does not take the `null-separated` variant (`string` does).
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=string:whole-file,newline-terminated < empty.txt
+--
+stderr:
+fvi: `--read-format` cannot combine `whole-file` with `newline-terminated`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=string:newline-separated,null-terminated < empty.txt
+--
+stderr:
+fvi: `--read-format` cannot combine `newline-separated` with `null-terminated`.
+Try `fvi --help`.
+--
+exit 2

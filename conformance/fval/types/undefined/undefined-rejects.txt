@@ -6,7 +6,7 @@ reject-1.fval:
 undef
 -- no-newline
 
-$ fvi --read=one-value < reject-1.fval
+$ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
 fvi: stdin:1:1: Unexpected word: `undef`.

@@ -6,7 +6,7 @@ reject-1.fval:
 [: /regExp: { source: "a+b", flags: "i" } :]
 -- no-newline
 
-$ fvi --read=one-value < reject-1.fval
+$ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
 fvi: stdin:1:13: Bad payload for `regExp`: missing property `flavor`.
@@ -17,7 +17,7 @@ reject-2.fval:
 [: /regExp: { source: "a+b", flavor: "es2025" } :]
 -- no-newline
 
-$ fvi --read=one-value < reject-2.fval
+$ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
 fvi: stdin:1:13: Bad payload for `regExp`: missing property `flags`.
@@ -28,7 +28,7 @@ reject-3.fval:
 [: /regExp: { flags: "i", flavor: "es2025" } :]
 -- no-newline
 
-$ fvi --read=one-value < reject-3.fval
+$ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
 fvi: stdin:1:13: Bad payload for `regExp`: missing property `source`.
@@ -39,7 +39,7 @@ reject-4.fval:
 [: /regExp: { source: "a", flags: "i", flavor: "es2025", extra: 1 } :]
 -- no-newline
 
-$ fvi --read=one-value < reject-4.fval
+$ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
 fvi: stdin:1:13: Bad payload for `regExp`: unexpected property `extra`.
@@ -50,7 +50,7 @@ reject-5.fval:
 [: /regExp: { source: @a, flags: "i", flavor: "es2025" } :]
 -- no-newline
 
-$ fvi --read=one-value < reject-5.fval
+$ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
 fvi: stdin:1:13: Bad payload for `regExp`: `source` must be a value of type `string`; got `symbol`.
@@ -61,7 +61,7 @@ reject-6.fval:
 [: /regExp: { source: "a", flags: null, flavor: "es2025" } :]
 -- no-newline
 
-$ fvi --read=one-value < reject-6.fval
+$ fvi --read-format=fval1:whole-file < reject-6.fval
 --
 stderr:
 fvi: stdin:1:13: Bad payload for `regExp`: `flags` must be a value of type `string`; got `null`.
@@ -72,7 +72,7 @@ reject-7.fval:
 [: /regExp: { source: "a", flags: "i", flavor: 1 } :]
 -- no-newline
 
-$ fvi --read=one-value < reject-7.fval
+$ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
 fvi: stdin:1:13: Bad payload for `regExp`: `flavor` must be a value of type `string`; got `integer`.
@@ -83,7 +83,7 @@ reject-8.fval:
 [: /regExp: {} :]
 -- no-newline
 
-$ fvi --read=one-value < reject-8.fval
+$ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
 fvi: stdin:1:13: Bad payload for `regExp`: missing property `source`.
@@ -94,7 +94,7 @@ reject-9.fval:
 [: /regExp: "a+b" :]
 -- no-newline
 
-$ fvi --read=one-value < reject-9.fval
+$ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
 fvi: stdin:1:13: Bad payload for `regExp`: expected a value of type `record`; got `string`.
@@ -105,7 +105,7 @@ reject-10.fval:
 [: /regExp: [ "a+b", "i", "es2025" ] :]
 -- no-newline
 
-$ fvi --read=one-value < reject-10.fval
+$ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
 fvi: stdin:1:13: Bad payload for `regExp`: expected a value of type `record`; got `array`.
@@ -116,7 +116,7 @@ reject-11.fval:
 [: /regExp: :]
 -- no-newline
 
-$ fvi --read=one-value < reject-11.fval
+$ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
 fvi: stdin:1:13: Unexpected token `:]`; expected a value.
@@ -127,7 +127,7 @@ reject-12.fval:
 [: /regexp: { source: "a", flags: "", flavor: "f" } :]
 -- no-newline
 
-$ fvi --read=one-value < reject-12.fval
+$ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
 fvi: stdin:1:4: Not a primitive type name: `regexp`.
@@ -138,7 +138,7 @@ reject-13.fval:
 [: /RegExp: { source: "a", flags: "", flavor: "f" } :]
 -- no-newline
 
-$ fvi --read=one-value < reject-13.fval
+$ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
 fvi: stdin:1:4: Not a primitive type name: `RegExp`.

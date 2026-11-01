@@ -1,6 +1,7 @@
 #
 # The grammar of `--read-format` and `--write-format`: formats, variants, a
-# variant list alone meaning `fval1:` and the list, and the rejects.
+# variant list alone meaning `fval1:` and the list (on writing only), and the
+# rejects.
 #
 
 value.fval:
@@ -192,10 +193,65 @@ exit 2
 $ fvi --read-format=fval1:compact < value.fval
 --
 stderr:
-fvi: `--read-format` takes no variants: `fval1:compact`.
+fvi: Unknown read-format variant: `compact`.
 Try `fvi --help`.
 --
 exit 2
+
+#
+# On `--read-format`, a variant never stands alone: a format is always named.
+#
+$ fvi --read-format=whole-file < value.fval
+--
+stderr:
+fvi: `whole-file` is a variant, not a format: write `fval1:whole-file`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=multi:whole-file < value.fval
+--
+stderr:
+fvi: `multi` is a variant, not a format: write `fval1:multi,whole-file`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:multi,whole-file < value.fval
+--
+stderr:
+fvi: `--read-format` cannot combine `multi` with `whole-file`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:multi,multi < value.fval
+--
+stderr:
+fvi: `--read-format` repeats `multi`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1: < value.fval
+--
+stderr:
+fvi: `--read-format` has an empty variant: `fval1:`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# The variants spelled out, and `string` reading the same bytes as text.
+#
+$ fvi --read-format=fval1:multi --write-format=compact < value.fval
+{a:[1,2]}
+--
+
+$ fvi --read-format=string:multi --write-format=compact < value.fval
+"{ a: [1, 2] }"
+""
+--
 
 $ fvi --read-format=fval < value.fval
 --

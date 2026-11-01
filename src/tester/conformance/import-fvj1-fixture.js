@@ -451,7 +451,7 @@ function runFvi(fvi, args, input) {
  */
 function refusalOf(fvi, text) {
   const result = runFvi(fvi,
-    ['--read=one-value', '--read-format=fvj1', '--write-format=compact'], text);
+    ['--read-format=fvj1:whole-file', '--write-format=compact'], text);
 
   if (result.status === 0) {
     return null;
@@ -471,7 +471,7 @@ function refusalOf(fvi, text) {
  */
 function reencodeOf(fvi, text) {
   const result = runFvi(fvi,
-    ['--read=one-value', '--read-format=fvj1', '--write-format=fvj1'], text);
+    ['--read-format=fvj1:whole-file', '--write-format=fvj1'], text);
 
   if (result.status !== 0) {
     throw new Error(`fvi refused a probed text:\n${result.stderr}`);
@@ -488,7 +488,7 @@ function reencodeOf(fvi, text) {
  * @returns {string} The compact text, with its newline.
  */
 function compactOf(fvi, text) {
-  const result = runFvi(fvi, ['--read=one-value', '--write-format=compact'], text);
+  const result = runFvi(fvi, ['--read-format=fval1:whole-file', '--write-format=compact'], text);
 
   if (result.status !== 0) {
     throw new Error(`fvi refused an expected value:\n${result.stderr}`);
@@ -657,7 +657,7 @@ function main() {
         rejects.comment(`Entry "${c.name}" (${c.section}).`);
         rejects.file(name, c.text);
         rejects.command(
-          CaseWriter.fviCommand(['--read=one-value', '--read-format=fvj1'], name),
+          CaseWriter.fviCommand(['--read-format=fvj1:whole-file'], name),
           { stdout: '', stderr, status: 1 });
       } else {
         throw new Error(`Entry with neither probes nor refused: ${c.name}`);

@@ -65,16 +65,16 @@ fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
 exit 1
 
 #
-# Under `--read=nothing`, `value` inside parentheses is still a reference.
+# Under `--no-read`, `value` inside parentheses is still a reference.
 #
-$ fvi --read=nothing '((1)).type'
+$ fvi --no-read '((1)).type'
 "integer"
 --
 
-$ fvi --read=nothing '(value).type'
+$ fvi --no-read '(value).type'
 --
 stderr:
-fvi: Unbound variable: `value` (there is no input with `--read=nothing`).
+fvi: Unbound variable: `value` (there is no input with `--no-read`).
 Try `fvi --help`.
 --
 exit 2

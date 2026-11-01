@@ -6,7 +6,7 @@ reject-1.fval:
 [: /durationNsec: 1.5 :]
 -- no-newline
 
-$ fvi --read=one-value < reject-1.fval
+$ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
 fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
@@ -17,7 +17,7 @@ reject-2.fval:
 [: /durationNsec: 1. :]
 -- no-newline
 
-$ fvi --read=one-value < reject-2.fval
+$ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
 fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
@@ -28,7 +28,7 @@ reject-3.fval:
 [: /durationNsec: 1e3 :]
 -- no-newline
 
-$ fvi --read=one-value < reject-3.fval
+$ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
 fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
@@ -39,7 +39,7 @@ reject-4.fval:
 [: /durationNsec: "1" :]
 -- no-newline
 
-$ fvi --read=one-value < reject-4.fval
+$ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
 fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `string`.
@@ -50,7 +50,7 @@ reject-5.fval:
 [: /durationNsec: :]
 -- no-newline
 
-$ fvi --read=one-value < reject-5.fval
+$ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
 fvi: stdin:1:19: Unexpected token `:]`; expected a value.
@@ -61,7 +61,7 @@ reject-6.fval:
 [: /durationNsec: 1_ :]
 -- no-newline
 
-$ fvi --read=one-value < reject-6.fval
+$ fvi --read-format=fval1:whole-file < reject-6.fval
 --
 stderr:
 fvi: stdin:1:19: Invalid number: `1_`.
@@ -72,7 +72,7 @@ reject-7.fval:
 [: /durationNsec: 01 :]
 -- no-newline
 
-$ fvi --read=one-value < reject-7.fval
+$ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
 fvi: stdin:1:19: Invalid number: `01`.
@@ -83,7 +83,7 @@ reject-8.fval:
 [: /durationNsec: nan :]
 -- no-newline
 
-$ fvi --read=one-value < reject-8.fval
+$ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
 fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
@@ -94,7 +94,7 @@ reject-9.fval:
 [: /durationNsec: { value: 1 } :]
 -- no-newline
 
-$ fvi --read=one-value < reject-9.fval
+$ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
 fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `record`.
@@ -105,7 +105,7 @@ reject-10.fval:
 [: /durationNsec: [1] :]
 -- no-newline
 
-$ fvi --read=one-value < reject-10.fval
+$ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
 fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `array`.
@@ -116,7 +116,7 @@ reject-11.fval:
 [: /durationNsec: 1 2 :]
 -- no-newline
 
-$ fvi --read=one-value < reject-11.fval
+$ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
 fvi: stdin:1:21: Unexpected token `2`; expected `:]`.
@@ -127,7 +127,7 @@ reject-12.fval:
 [: /durationnsec: 1 :]
 -- no-newline
 
-$ fvi --read=one-value < reject-12.fval
+$ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
 fvi: stdin:1:4: Not a primitive type name: `durationnsec`.
@@ -138,7 +138,7 @@ reject-13.fval:
 [: /durationNsec: 1 #]
 -- no-newline
 
-$ fvi --read=one-value < reject-13.fval
+$ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
 fvi: stdin:1:21: Unexpected token `#]`; expected `:]`.

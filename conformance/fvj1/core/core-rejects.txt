@@ -6,7 +6,7 @@ reject-1.fvj1:
 fvj1:[1,]
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-1.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-1.fvj1
 --
 stderr:
 fvi: stdin:1:9: Unexpected token `]`; expected a value.
@@ -17,7 +17,7 @@ reject-2.fvj1:
 fvj1:{"a":1,}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-2.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-2.fvj1
 --
 stderr:
 fvi: stdin:1:13: Unexpected token `}`; expected a string key.
@@ -28,7 +28,7 @@ reject-3.fvj1:
 fvj1:{a:1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-3.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-3.fvj1
 --
 stderr:
 fvi: stdin:1:7: Unexpected word: `a`.
@@ -39,7 +39,7 @@ reject-4.fvj1:
 fvj1:{"a" 1}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-4.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-4.fvj1
 --
 stderr:
 fvi: stdin:1:11: Unexpected token `1`; expected `:`.
@@ -50,7 +50,7 @@ reject-5.fvj1:
 fvj1:[1 2]
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-5.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-5.fvj1
 --
 stderr:
 fvi: stdin:1:9: Unexpected token `2`; expected `,` or `]`.
@@ -61,7 +61,7 @@ reject-6.fvj1:
 fvj1:'x'
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-6.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-6.fvj1
 --
 stderr:
 fvi: stdin:1:6: Unexpected character: `'`.
@@ -72,7 +72,7 @@ reject-7.fvj1:
 fvj1:True
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-7.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-7.fvj1
 --
 stderr:
 fvi: stdin:1:6: Unexpected word: `True`.
@@ -83,7 +83,7 @@ reject-8.fvj1:
 fvj1:nul
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-8.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-8.fvj1
 --
 stderr:
 fvi: stdin:1:6: Unexpected word: `nul`.
@@ -94,7 +94,7 @@ reject-9.fvj1:
 fvj1:01
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-9.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-9.fvj1
 --
 stderr:
 fvi: stdin:1:6: Invalid number: `01`.
@@ -105,7 +105,7 @@ reject-10.fvj1:
 fvj1:1.
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-10.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-10.fvj1
 --
 stderr:
 fvi: stdin:1:6: Invalid number: `1.`.
@@ -116,7 +116,7 @@ reject-11.fvj1:
 fvj1:.5
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-11.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-11.fvj1
 --
 stderr:
 fvi: stdin:1:6: Unexpected character: `.`.
@@ -127,7 +127,7 @@ reject-12.fvj1:
 fvj1:+1
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-12.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-12.fvj1
 --
 stderr:
 fvi: stdin:1:6: Unexpected character: `+`.
@@ -138,7 +138,7 @@ reject-13.fvj1:
 fvj1:1e
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-13.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-13.fvj1
 --
 stderr:
 fvi: stdin:1:6: Invalid number: `1e`.
@@ -149,7 +149,7 @@ reject-14.fvj1:
 fvj1:0x10
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-14.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-14.fvj1
 --
 stderr:
 fvi: stdin:1:7: Unexpected word: `x10`.
@@ -160,7 +160,7 @@ reject-15.fvj1:
 fvj1:-0.0
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-15.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-15.fvj1
 --
 stderr:
 fvi: stdin:1:6: Negative zero is written only as `SpecialNumber@1`.
@@ -171,7 +171,7 @@ reject-16.fvj1:
 fvj1:"\x41"
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-16.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-16.fvj1
 --
 stderr:
 fvi: stdin:1:7: Invalid escape: `\x`.
@@ -182,7 +182,7 @@ reject-17.fvj1:
 fvj1:"\u{41}"
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-17.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-17.fvj1
 --
 stderr:
 fvi: stdin:1:7: Invalid `\u` escape; four hex digits must follow.
@@ -193,7 +193,7 @@ reject-18.fvj1:
 fvj1:"\u12"
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-18.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-18.fvj1
 --
 stderr:
 fvi: stdin:1:7: Invalid `\u` escape; four hex digits must follow.
@@ -204,7 +204,7 @@ reject-19.fvj1:
 fvj1:"abc
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-19.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-19.fvj1
 --
 stderr:
 fvi: stdin:1:10: Unterminated string.
@@ -215,7 +215,7 @@ reject-20.fvj1:
 fvj1:"a	b"
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-20.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-20.fvj1
 --
 stderr:
 fvi: stdin:1:8: Control character in a string must be escaped.
@@ -226,7 +226,7 @@ reject-21.fvj1:
 fvj1:1 2
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-21.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-21.fvj1
 --
 stderr:
 fvi: stdin:1:8: Unexpected token `2`; expected end of input after the value.
@@ -237,7 +237,7 @@ reject-22.fvj1:
 fvj1:1 fvj1:2
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-22.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-22.fvj1
 --
 stderr:
 fvi: stdin:1:8: Unexpected word: `fvj1`.
@@ -248,7 +248,7 @@ reject-23.fvj1:
 fvj1:42 // comment
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-23.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-23.fvj1
 --
 stderr:
 fvi: stdin:1:9: Unexpected character: `/`.
@@ -259,7 +259,7 @@ reject-24.fvj1:
  fvj1:42 x
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-24.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-24.fvj1
 --
 stderr:
 fvi: stdin:1:10: Unexpected word: `x`.
@@ -270,7 +270,7 @@ reject-25.fvj1:
 Fvj1:42
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-25.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-25.fvj1
 --
 stderr:
 fvi: stdin:1:1: Expected the `fvj1:` prefix.
@@ -281,7 +281,7 @@ reject-26.fvj1:
 fvj1 :42
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-26.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-26.fvj1
 --
 stderr:
 fvi: stdin:1:1: Expected the `fvj1:` prefix.
@@ -292,7 +292,7 @@ reject-27.fvj1:
 {"/Bytes@1":"AQ"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-27.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-27.fvj1
 --
 stderr:
 fvi: stdin:1:1: Expected the `fvj1:` prefix.
@@ -303,7 +303,7 @@ reject-28.fvj1:
 fvj1:{"/Hash@1":{"tag":"x","hash":""}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-28.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-28.fvj1
 --
 stderr:
 fvi: stdin:1:35: Bad state for `Hash@1`: `hash` must be non-empty.
@@ -314,7 +314,7 @@ reject-29.fvj1:
 fvj1:{"/Hash@1":{"tag":"x","hash":"AA","extra":1}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-29.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-29.fvj1
 --
 stderr:
 fvi: stdin:1:40: Bad state for `Hash@1`: unexpected property `extra`.
@@ -325,7 +325,7 @@ reject-30.fvj1:
 fvj1:{"/Hash@1":{"tag":"x"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-30.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-30.fvj1
 --
 stderr:
 fvi: stdin:1:17: Bad state for `Hash@1`: missing property `hash`.
@@ -336,7 +336,7 @@ reject-31.fvj1:
 fvj1:{"/Hash@1":"AA"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-31.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-31.fvj1
 --
 stderr:
 fvi: stdin:1:17: Bad state for `Hash@1`: expected an object.
@@ -347,7 +347,7 @@ reject-32.fvj1:
 fvj1:{"/KeyPair@1":{"algorithm":"","privateKey":"AA","publicKey":"AA"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-32.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-32.fvj1
 --
 stderr:
 fvi: stdin:1:33: Bad state for `KeyPair@1`: `algorithm` must be non-empty.
@@ -358,7 +358,7 @@ reject-33.fvj1:
 fvj1:{"/RegExp@1":{"flags":"","source":"a"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-33.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-33.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flavor`.
@@ -369,7 +369,7 @@ reject-34.fvj1:
 fvj1:{"/RegExp@1":{"flags":"","flavor":1,"source":"a"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-34.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-34.fvj1
 --
 stderr:
 fvi: stdin:1:40: Bad state for `RegExp@1`: `flavor` must be a string.
@@ -380,7 +380,7 @@ reject-35.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"error"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-35.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-35.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `error` requires an error kind.
@@ -391,7 +391,7 @@ reject-36.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"bogus"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-36.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-36.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable error kind: `bogus`.
@@ -402,7 +402,7 @@ reject-37.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"syncing","errorMessage":"x"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-37.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-37.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `syncing` does not take an error message.
@@ -413,7 +413,7 @@ reject-38.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"bogus"}}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-38.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-38.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable reason: `bogus`.
@@ -424,7 +424,7 @@ reject-39.fvj1:
 fvj1:{"/EpochNsec@1":"AAA"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-39.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-39.fvj1
 --
 stderr:
 fvi: stdin:1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
@@ -435,7 +435,7 @@ reject-40.fvj1:
 fvj1:{"/EpochNsec@1":"__8"}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-40.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-40.fvj1
 --
 stderr:
 fvi: stdin:1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
@@ -446,7 +446,7 @@ reject-41.fvj1:
 fvj1:{"/EpochNsec@1":12}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-41.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-41.fvj1
 --
 stderr:
 fvi: stdin:1:22: Bad state for `EpochNsec@1`: expected a string.
@@ -457,7 +457,7 @@ reject-42.fvj1:
 fvj1:{"/Symbol@1":null}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-42.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-42.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `Symbol@1`: expected a string.
@@ -468,7 +468,7 @@ reject-43.fvj1:
 fvj1:[{"/hole":-1}]
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-43.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-43.fvj1
 --
 stderr:
 fvi: stdin:1:16: `/hole` must be a positive integer.
@@ -479,7 +479,7 @@ reject-44.fvj1:
 fvj1:[{"/hole":1,"x":2}]
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-44.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-44.fvj1
 --
 stderr:
 fvi: stdin:1:8: Reserved key `/hole` must be the only key of its object.
@@ -490,7 +490,7 @@ reject-45.fvj1:
 fvj1:{"/quote":{"/":1},"a":2}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-45.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-45.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/quote` must be the only key of its object.
@@ -501,7 +501,7 @@ reject-46.fvj1:
 fvj1:{"/Bytes@1":"AQ="}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-46.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-46.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
@@ -512,7 +512,7 @@ reject-47.fvj1:
 fvj1:{"/Bytes@1":"AQ==="}
 -- no-newline
 
-$ fvi --read=one-value --read-format=fvj1 < reject-47.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-47.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.

@@ -3,15 +3,15 @@ import { PaletteOverride } from '@this/fvi';
 
 import { ColorChoice } from '#p/ColorChoice';
 import { Options } from '#p/Options';
+import { ReadFormat } from '#p/ReadFormat';
 import { Source } from '#p/Source';
 import { WriteFormat } from '#p/WriteFormat';
 
 describe('Options', () => {
   test('holds the color parts, and checks them', () => {
     const base = {
-      readFormat:  'fval1',
+      readFormat:  ReadFormat.DEFAULT,
       writeFormat: WriteFormat.DEFAULT,
-      read:        'value-stream',
       readFrom:    [],
       values:      null,
       expression:  'value'
@@ -40,15 +40,15 @@ describe('Options', () => {
 
   test('holds its parts, frozen', () => {
     const options = new Options({
-      readFormat:  'fval1',
+      readFormat:  ReadFormat.DEFAULT,
       writeFormat: WriteFormat.DEFAULT,
-      read:        'value-stream',
       readFrom:    ['a.txt'],
       values:      null,
       expression:  'value'
     });
 
-    expect(options.readFormat).toBe('fval1');
+    expect(options.readFormat).toBe(ReadFormat.DEFAULT);
+    expect(options.noRead).toBe(false);
     expect(options.readFrom).toStrictEqual(['a.txt']);
     expect(options.values).toBeNull();
     expect(options.defaultHash).toBe('fid1');
@@ -56,9 +56,8 @@ describe('Options', () => {
     expect(options.colorPalette).toBeNull();
     expect(options.colorMode).toBe('auto');
     expect(new Options({
-      readFormat:  'fval1',
+      readFormat:  ReadFormat.DEFAULT,
       writeFormat: WriteFormat.DEFAULT,
-      read:        'value-stream',
       readFrom:    [],
       values:      null,
       expression:  'value',
@@ -68,33 +67,30 @@ describe('Options', () => {
     expect(Object.isFrozen(options.readFrom)).toBe(true);
   });
 
-  test('accepts each read mode, and only those', () => {
+  test('holds `noRead`, and checks it', () => {
     const parts = {
-      readFormat:  'fval1',
+      readFormat:  ReadFormat.DEFAULT,
       writeFormat: WriteFormat.DEFAULT,
       readFrom:    [],
       values:      null,
       expression:  'value'
     };
 
-    expect(Options.READ_MODES)
-      .toStrictEqual(
-        ['value-stream', 'one-value', 'one-literal-string', 'nothing']);
-    for (const read of Options.READ_MODES) {
-      expect(new Options({ ...parts, read }).read).toBe(read);
-    }
-    expect(() => new Options({ ...parts, read: 'two-values' }))
+    expect(new Options({ ...parts, noRead: true }).noRead).toBe(true);
+    expect(new Options({ ...parts, noRead: false }).noRead).toBe(false);
+    expect(() => new Options({ ...parts, noRead: 'yes' }))
       .toThrow(FabrivalArgumentError);
   });
 
   test('rejects a bad part', () => {
     const good = {
-      readFormat: 'fvj1', writeFormat: WriteFormat.parse('fvj1'),
-      read: 'one-value',
+      readFormat: ReadFormat.parse('fvj1'), writeFormat: WriteFormat.parse('fvj1'),
       readFrom: [], values: ['1'], expression: 'value'
     };
 
-    expect(() => new Options({ ...good, read: null }))
+    expect(() => new Options({ ...good, readFormat: 'fvj1' }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Options({ ...good, expression: null }))
       .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...good, readFrom: 'a' }))
       .toThrow(FabrivalArgumentError);
