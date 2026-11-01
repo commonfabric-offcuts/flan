@@ -52,15 +52,13 @@ Try `fvi --help`.
 exit 2
 
 #
-# At most one expression.
+# Only the first non-option argument is the expression; the rest, options
+# included, are `globals.args` (see `cli/globals/`).
 #
-$ fvi value value < value.fval
+$ fvi --write-format=compact 'value; globals.args' value --no-read < value.fval
+1
+["value","--no-read"]
 --
-stderr:
-fvi: At most one expression argument is allowed.
-Try `fvi --help`.
---
-exit 2
 
 
 #
@@ -89,7 +87,7 @@ $ fvi 'value.type;' < two.fval
 #
 # A `;` inside a string literal is not a separator.
 #
-$ fvi 'value["a;b"]; value.size' --value='{ "a;b": 5 }'
+$ fvi --value='{ "a;b": 5 }' 'value["a;b"]; value.size'
 5
 1
 --

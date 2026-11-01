@@ -1,0 +1,220 @@
+#
+# The `globals` variable: bound in every mode, with `.env` (the environment
+# variables), `.argv` (the raw arguments, the program first), and `.args`
+# (the arguments after the expression, translated per `--args-format`). A
+# `globals` has no output form, so writing one is refused. `.argv[0]` is the
+# program as the host names it, so no case pins it.
+#
+
+value.fval:
+{ a: 1 }
+--
+
+#
+# Bound in every mode.
+#
+$ fvi 'globals.type' < value.fval
+"globals"
+--
+
+$ fvi --read-format=fval1:whole-file 'globals.type' < value.fval
+"globals"
+--
+
+$ fvi --value=1 'globals.type'
+"globals"
+--
+
+$ fvi --no-read 'globals.type'
+"globals"
+--
+
+#
+# `.argv`: the raw arguments, the program first; the rest as given.
+#
+$ fvi --no-read --write-format=compact 'globals.argv.length; globals.argv[1]; globals.argv[3]' a
+5
+"--no-read"
+"globals.argv.length; globals.argv[1]; globals.argv[3]"
+--
+
+#
+# `.env`: a record of the environment variables, string to string.
+#
+$ fvi --no-read 'globals.env.type'
+"record"
+--
+
+$ FOO=bar fvi --no-read 'globals.env["FOO"]'
+"bar"
+--
+
+$ FOO='[1, 2]' fvi --no-read 'globals.env["FOO"]'
+"[1, 2]"
+--
+
+#
+# `.args`: everything after the expression argument, options included, each
+# a string by default.
+#
+$ fvi --no-read --write-format=compact 'globals.args'
+[]
+--
+
+$ fvi --no-read --write-format=compact 'globals.args' a '--no-read' '' '[1]'
+["a","--no-read","","[1]"]
+--
+
+$ fvi --write-format=compact 'globals.args; value' a b < value.fval
+["a","b"]
+{a:1}
+--
+
+$ fvi --no-read --write-format=compact -- 'globals.args' --write-format=json
+["--write-format=json"]
+--
+
+#
+# `--args-format`: how each argument becomes a value.
+#
+$ fvi --no-read --args-format=string --write-format=compact 'globals.args' 1 '[2]'
+["1","[2]"]
+--
+
+$ fvi --no-read --args-format=fval1 --write-format=compact 'globals.args' 1 '[2]' 'fval1: @x'
+[1,[2],@x]
+--
+
+$ fvi --no-read --args-format=json --write-format=compact 'globals.args' 1 '[2]' '"x"'
+[1.,[2.],"x"]
+--
+
+$ fvi --no-read --args-format=jsonc --write-format=compact 'globals.args' '1 // one'
+[1.]
+--
+
+$ fvi --no-read --args-format=fvj1 --write-format=compact 'globals.args' 'fvj1:{"/BigInt@1":"AQ"}'
+[1]
+--
+
+#
+# An argument that does not parse is a usage error naming its position,
+# found before any input is read.
+#
+$ fvi --args-format=fval1 'globals.args' 1 x < value.fval
+--
+stderr:
+fvi: argument #2:1:1: Unexpected word: `x`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --args-format=json 'globals.args' '[1,]'
+--
+stderr:
+fvi: argument #1:1:4: Unexpected token `]`; expected a value.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# `--args-format` takes no variants, and is accepted with no arguments.
+#
+$ fvi --no-read --args-format=fval1:compact 'globals.args' 1
+--
+stderr:
+fvi: `--args-format` takes no variants: `fval1:compact`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --args-format=string:multi 'globals.args' 1
+--
+stderr:
+fvi: `--args-format` takes no variants: `string:multi`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --args-format=bogus 'globals.args' 1
+--
+stderr:
+fvi: Unknown args format: `bogus`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --args-format=json --write-format=compact 'globals.args'
+[]
+--
+
+#
+# No output form: writing a `globals` is refused, in every write format,
+# after the results before it. (A literal cannot contain a variable, so
+# `[globals]` is a syntax error rather than a value holding one.)
+#
+$ fvi --no-read '1; globals'
+1
+--
+stderr:
+fvi: Cannot write a value of type `globals` as FVAL.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '1; globals'
+1
+--
+stderr:
+fvi: Cannot write a value of type `globals` as FVAL.
+--
+exit 1
+
+$ fvi --no-read --write-format=json '1.; globals'
+1
+--
+stderr:
+fvi: Cannot write a value of type `globals` as JSON.
+--
+exit 1
+
+$ fvi --no-read --write-format=jsonc:prefixed '1.; globals'
+// -*- jsonc -*-
+1
+--
+stderr:
+fvi: Cannot write a value of type `globals` as JSON.
+--
+exit 1
+
+$ fvi --no-read --write-format=fvj1 '1; globals'
+fvj1:{"/BigInt@1":"AQ"}
+--
+stderr:
+fvi: Cannot write a value of type `globals` as FVJ1.
+--
+exit 1
+
+$ fvi --no-read '[globals]'
+--
+stderr:
+fvi: Invalid expression: 1:2: Unexpected word: `globals`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# No byte format: hashing a `globals` is refused.
+#
+$ fvi --no-read 'globals.hash'
+--
+stderr:
+fvi: In step `.hash`: Cannot hash a value of type `globals`.
+--
+exit 1
+
+$ fvi --no-read 'globals.hashUsing("fid1")'
+--
+stderr:
+fvi: In step `.hashUsing("fid1")`: Cannot hash a value of type `globals`.
+--
+exit 1

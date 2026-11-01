@@ -1,5 +1,5 @@
 import { JsonParser, JsonStringifier, JsonText } from '@this/codec-json';
-import { FabricArray, FabricFloat, FabricString, Hole } from '@this/data-model';
+import { FabricArray, FabricFloat, FabricGlobals, FabricString, Hole } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 import { ValueParser } from '@this/parser';
@@ -36,6 +36,19 @@ describe('JsonStringifier.stringify()', () => {
     ${'{ "a b": 1., "": 2., "/x": 3. }'} | ${'{\n  "": 2,\n  "/x": 3,\n  "a b": 1\n}'}
   `('writes $literal as $text', ({ literal, text }) => {
     expect(write(literal)).toBe(text);
+  });
+
+  test('refuses a `globals`, alone or inside a value', () => {
+    const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
+
+    for (const value of [globals, new FabricArray([globals])]) {
+      for (const form of JsonStringifier.FORMS) {
+        expect(() => JsonStringifier.stringify(value, form))
+          .toThrow(FabrivalRuntimeError);
+        expect(() => JsonStringifier.stringify(value, form))
+          .toThrow('Cannot write a value of type `globals` as JSON.');
+      }
+    }
   });
 
   test.each`

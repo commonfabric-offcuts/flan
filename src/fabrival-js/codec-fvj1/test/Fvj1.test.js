@@ -1,5 +1,5 @@
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
-import { FabricInstance, FabricInteger, FabricString } from '@this/data-model';
+import { FabricArray, FabricGlobals, FabricInstance, FabricInteger, FabricString } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Span, SpanKind, Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
@@ -83,6 +83,16 @@ describe('Fvj1Stringifier.stringify()', () => {
 
   test('requires a value', () => {
     expect(() => Fvj1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
+  });
+
+  test('refuses a `globals`, alone or inside a value', () => {
+    const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
+
+    for (const value of [globals, new FabricArray([globals])]) {
+      const error = thrownBy(() => Fvj1Stringifier.stringify(value));
+      expect(error).toBeInstanceOf(FabrivalRuntimeError);
+      expect(error.message).toBe('Cannot write a value of type `globals` as FVJ1.');
+    }
   });
 });
 

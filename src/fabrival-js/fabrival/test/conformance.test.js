@@ -87,6 +87,7 @@ function runFvi(file, args, stdin, env) {
   const output = new Output();
   const status = Fvi.run(args, {
     version:         'test',
+    argv:            ['fvi', ...args],
     isTTY:           false,
     columns:         null,
     env:             Object.fromEntries(env),

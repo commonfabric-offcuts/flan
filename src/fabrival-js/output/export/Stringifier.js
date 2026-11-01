@@ -1,5 +1,5 @@
 import { BaseFabricValue, FabricInteger, FabricRecord, FabricString, Hole } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Base64Url, IdentifierUtil, StringUtil } from '@this/util';
 
 import { Span } from '#x/Span';
@@ -349,7 +349,9 @@ export class Stringifier {
       }
     }
 
-    throw FabrivalInternalError.unexpectedTypeName(value.typeName);
+    // A type the syntax has no form for (`globals`): refused, never
+    // approximated. Death before confusion!
+    throw FabrivalRuntimeError.cannotWriteType(value.typeName, 'FVAL');
   }
 
   /**

@@ -38,6 +38,29 @@ describe('Options', () => {
       .toThrow(FabrivalArgumentError);
   });
 
+  test('holds the arguments and their format, and checks them', () => {
+    const base = {
+      readFormat:  ReadFormat.DEFAULT,
+      writeFormat: WriteFormat.DEFAULT,
+      readFrom:    [],
+      values:      null,
+      expression:  'value'
+    };
+
+    expect(new Options(base).args).toStrictEqual([]);
+    expect(new Options(base).argsFormat).toBe('string');
+    expect(new Options({ ...base, args: ['a', '--b'] }).args)
+      .toStrictEqual(['a', '--b']);
+    expect(Object.isFrozen(new Options({ ...base, args: ['a'] }).args)).toBe(true);
+    expect(new Options({ ...base, argsFormat: 'json' }).argsFormat).toBe('json');
+    expect(() => new Options({ ...base, args: 'a' }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Options({ ...base, args: [1] }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Options({ ...base, argsFormat: 'fval1:compact' }))
+      .toThrow(FabrivalArgumentError);
+  });
+
   test('holds its parts, frozen', () => {
     const options = new Options({
       readFormat:  ReadFormat.DEFAULT,

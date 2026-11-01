@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricBytes, FabricHash, Hole
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalRuntimeError } from '@this/error';
 import { Sha256 } from '@this/sha256';
 import { TwosComplement, Utf8 } from '@this/util';
 
@@ -221,7 +221,8 @@ export class Fid1 {
       }
 
       default: {
-        throw FabrivalArgumentError.unknownTypeName(value.typeName);
+        // A type with no byte format (`globals`): refused.
+        throw FabrivalRuntimeError.cannotHashType(value.typeName);
       }
     }
   }

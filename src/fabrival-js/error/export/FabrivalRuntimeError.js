@@ -101,6 +101,33 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A value of a type a writer has no form for, which the writer therefore
+   * refuses rather than converts. Death before confusion! (The JSON writer
+   * has its own, {@link FabrivalRuntimeError.jsonCannotWriteType}, since it
+   * refuses many types and names its format the same way.)
+   *
+   * @param {string} typeName The type name.
+   * @param {string} format The format's name as the manual spells it, such
+   *   as `FVAL` or `FVJ1`.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotWriteType(typeName, format) {
+    return new FabrivalRuntimeError(
+      `Cannot write a value of type \`${typeName}\` as ${format}.`);
+  }
+
+  /**
+   * A value of a type which has no byte format, and so cannot be hashed.
+   *
+   * @param {string} typeName The type name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotHashType(typeName) {
+    return new FabrivalRuntimeError(
+      `Cannot hash a value of type \`${typeName}\`.`);
+  }
+
+  /**
    * A value of a type JSON has no form for, which the JSON writer therefore
    * refuses rather than converts. Death before confusion!
    *

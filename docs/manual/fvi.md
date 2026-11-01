@@ -20,7 +20,7 @@ manual](./language); this page covers how the tool is driven from a shell.
 ## Synopsis
 
 ```
-fvi [<option> ...] [--] [<expressions>]
+fvi [<option> ...] [--] [<expressions> [<arg> ...]]
 fvi --help
 fvi --version
 ```
@@ -46,6 +46,11 @@ Input:
   none).
 * `--no-read`: Read no input at all; the expression list is evaluated once,
   with no `value`. `--read-format` is still accepted alongside it.
+* `--args-format=<format>`: How each argument after the expression becomes a
+  value of `globals.args`: `string` (the default; each argument is one
+  string, as given), or `fval1`, `fvj1`, `json`, or `jsonc` (each argument is
+  parsed as exactly one value of that format). Takes no variants. See
+  [Arguments](#arguments).
 
 Evaluation:
 
@@ -262,13 +267,46 @@ $ fvi --value='"blorp"' --value='"bloop"'
 
 `--value` cannot be combined with `--read-from` or `--no-read`.
 
+### Arguments
+
+Every command-line argument after the expression argument, options included,
+is an argument for the expression rather than for `fvi`, and the expression
+sees them as `globals.args` (see [Expressions](#expressions) below): an array
+with one value per argument, in order. With no expression argument there are
+no arguments. `--args-format=<format>` says how each raw argument becomes a
+value: with `string`, the default, each is one `string` value, exactly as
+given; with `fval1`, `fvj1`, `json`, or `jsonc`, each is parsed as exactly one
+value of that format (for `fval1`, the `fval1:` prefix is allowed, as when
+reading one value). An argument that does not parse is a usage error naming
+the argument's position, found before any input is read: ``fvi: argument
+#2:1:1: Unexpected word: `x`.`` The option takes no variants, since an
+argument is a whole item, and is accepted with no arguments to describe.
+
+```
+$ fvi --no-read --write-format=compact 'globals.args' one '[2]'
+["one","[2]"]
+
+$ fvi --no-read --args-format=fval1 --write-format=compact 'globals.args' one '[2]'
+fvi: argument #1:1:1: Unexpected word: `one`.
+Try `fvi --help`.
+
+$ fvi --no-read --args-format=fval1 --write-format=compact 'globals.args' '"one"' '[2]'
+["one",[2]]
+```
+
+Since everything after the expression is an argument, an option meant for
+`fvi` has to come before the expression; `--` ends the options, so an
+expression beginning with `--` goes after it, and so do arguments that look
+like options.
+
 ### Reading nothing
 
 `--no-read` reads no input at all: stdin is not opened, and the expression
 list is evaluated exactly once, with its results written as usual. Since
-nothing is read, the environment binds no variable at all: every expression
-must stand on a literal (see the [expressions](./language/expressions.md)
-page), and an expression argument is required. An expression that mentions
+nothing is read, the environment does not bind `value`: every expression
+must stand on a literal or on `globals` (see the
+[expressions](./language/expressions.md) page), and an expression argument is
+required. An expression that mentions
 `value` (the usage error says so: ``Unbound variable: `value` (there is no
 input with `--no-read`).``) or any other variable, a missing expression,
 `--read-from`, and `--value` are each a usage error. `--read-format` is
@@ -335,16 +373,26 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 
 ## Expressions
 
-A single (non-option) command-line argument is an expression list, one or more
+The first non-option command-line argument is an expression list, one or more
 expressions separated by `;` (a single `;` is allowed at the end), to evaluate
-against each value that was read. Expressions are evaluated in an environment
-of variable bindings, and `fvi` binds exactly one variable, `value`, to the
-value that was read (with `--no-read`, it binds nothing; see
-[Reading nothing](#reading-nothing)). Any other variable in the expression
-list is a usage error, ``Unbound variable: `<name>`.``, naming the first such
-variable in the order written and found before any input is read. Passing no
-argument is the same as just passing `value`, which is why the examples above
-simply echo their input back in canonical form. The expression language itself
+against each value that was read; the arguments after it are the expression's
+[arguments](#arguments). Expressions are evaluated in an environment of
+variable bindings, and `fvi` binds exactly two variables:
+
+* `value`, to the value that was read (with `--no-read`, it is not bound; see
+  [Reading nothing](#reading-nothing)).
+* `globals`, to a [`globals`](./language/datatypes/globals.md) value, always:
+  `globals.env` is a record of the environment variables, `globals.argv` an
+  array of the raw command-line arguments (the program as the host names it,
+  then every argument exactly as given), and `globals.args` the arguments
+  after the expression, translated per `--args-format`. A `globals` has no
+  output form: writing one is a value error, as writing a symbol as JSON is.
+
+Any other variable in the expression list is a usage error, ``Unbound
+variable: `<name>`.``, naming the first such variable in the order written and
+found before any input is read. Passing no expression argument is the same as
+just passing `value`, which is why the examples above simply echo their input
+back in canonical form. The expression language itself
 (variables, literals, the bracket, getter, and method steps, and what each
 yields) is specified in the language manual's
 [expressions](./language/expressions.md) page, and each
@@ -366,9 +414,9 @@ $ fvi 'value.type; value.length' <<<'[1, 2] "abc"'
 ```
 
 An argument of `--` marks the end of options: whatever follows it is taken as
-the expression, even if it begins with `--`. (Only arguments beginning with
-`--` are options, so a negative number such as `(-42).type` needs no `--`; it
-is there for shell users who expect it.)
+the expression and then its arguments, even if it begins with `--`. (Only
+arguments beginning with `--` are options, so a negative number such as
+`(-42).type` needs no `--`; it is there for shell users who expect it.)
 
 An expression that fails on a value (a missing key, an index out of range, a
 getter the value doesn't support) is an error for that value, and processing
@@ -568,6 +616,8 @@ A value error (status `1`) is any of:
   than one.
 * A `-terminated` string input does not end with its terminator.
 * The expression cannot be evaluated against a value.
+* A result cannot be written in the write format: a `globals` in any format,
+  or a value JSON has no form for.
 
 A usage error (status `2`) is any of:
 
@@ -585,11 +635,13 @@ A usage error (status `2`) is any of:
   `--tty-color`, `--tty-color-mode`,
   `--tty-color-palette`, or `--tty-width` has a malformed value, or
   `--tty-color-palette=@<path>` names stdin (`-`) or a file that cannot be
-  read.
-* More than one non-option argument is given, or none is given with
-  `--no-read`.
+  read, or `--args-format` names an unknown format or has variants.
+* No expression argument is given with `--no-read`.
+* An argument after the expression does not parse in the `--args-format`
+  format.
 * The expression mentions a variable `fvi` does not bind: anything but
-  `value`, or `value` itself with `--no-read`, where there is none.
+  `value` and `globals`, or `value` itself with `--no-read`, where there is
+  none.
 * The expression cannot be parsed. The expression is part of the command
   line, so a malformed one is a usage error even though the message is a
   language-level syntax error.

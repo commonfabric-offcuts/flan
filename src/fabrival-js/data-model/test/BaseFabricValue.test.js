@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
-  FabricHash, FabricInstance, FabricInteger, FabricNull, FabricRecord,
-  FabricString, FabricSymbol, FabricUndefined, Hole
+  FabricGlobals, FabricHash, FabricInstance, FabricInteger, FabricNull,
+  FabricRecord, FabricString, FabricSymbol, FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError }
   from '@this/error';
@@ -25,21 +25,24 @@ describe('BaseFabricValue', () => {
     expect(() => new BaseFabricValue()).toThrow(FabrivalArgumentError);
   });
 
-  test('knows all nineteen types', () => {
+  test('knows all twenty types', () => {
     expect(BaseFabricValue.typeNames).toStrictEqual([
-      'array', 'boolean', 'bytes', 'durationDay', 'durationNsec', 'epochDay', 'epochNsec', 'float', 'hash',
-      'instance', 'integer', 'keyPair', 'null', 'record', 'regExp', 'string', 'symbol', 'unavailable', 'undefined'
+      'array', 'boolean', 'bytes', 'durationDay', 'durationNsec', 'epochDay', 'epochNsec', 'float', 'globals',
+      'hash', 'instance', 'integer', 'keyPair', 'null', 'record', 'regExp', 'string', 'symbol', 'unavailable',
+      'undefined'
     ]);
     expect(BaseFabricValue.classForTypeName('string')).toBe(FabricString);
     expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(FabrivalArgumentError);
   });
 
   test('every registered type has the primitive form unless its class opts out', () => {
-    // Derived from the registry: the three structural types opt out in their
-    // own classes; every other class inherits the base's `true`.
+    // Derived from the registry: the three structural types and `globals`
+    // (which has no syntax at all) opt out in their own classes; every other
+    // class inherits the base's `true`.
     for (const typeName of BaseFabricValue.typeNames) {
       const cls      = BaseFabricValue.classForTypeName(typeName);
-      const expected = !['array', 'record', 'instance'].includes(typeName);
+      const expected =
+        !['array', 'record', 'instance', 'globals'].includes(typeName);
 
       expect(cls.HAS_PRIMITIVE_FORM).toBe(expected);
       expect(BaseFabricValue.hasPrimitiveForm(typeName)).toBe(expected);
@@ -107,7 +110,8 @@ describe('BaseFabricValue', () => {
       int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('[: T@1: 1 :]'),
       parse('[# h: AA #]'), parse('[#0x 00#]'), parse('@s'), parse('2.5'),
       parse('true'), FabricNull.INSTANCE, parse('undefined'),
-      parse('[: /epochDay: 7 :]'), parse('[: /regExp: { source: "a", flags: "", flavor: "es2025" } :]')
+      parse('[: /epochDay: 7 :]'), parse('[: /regExp: { source: "a", flags: "", flavor: "es2025" } :]'),
+      FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] })
     ];
 
     for (const value of samples) {

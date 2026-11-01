@@ -1,9 +1,9 @@
 import {
   BaseFabricValue, FabricArray, FabricBytes, FabricDurationDay,
   FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
-  FabricHash, FabricInstance, FabricInteger, FabricKeyPair, FabricNull,
-  FabricRecord, FabricRegExp, FabricString, FabricSymbol, FabricUnavailable,
-  FabricUndefined, Hole
+  FabricGlobals, FabricHash, FabricInstance, FabricInteger, FabricKeyPair,
+  FabricNull, FabricRecord, FabricRegExp, FabricString, FabricSymbol,
+  FabricUnavailable, FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -140,6 +140,15 @@ describe('Fid1', () => {
   test('rejects a non-value', () => {
     expect(() => Fid1.streamOf('hello')).toThrow(FabrivalArgumentError);
     expect(() => Fid1.hash(null)).toThrow(FabrivalArgumentError);
+  });
+
+  test('refuses a `globals`, alone or inside a value: it has no byte format', () => {
+    const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
+
+    for (const value of [globals, arr(globals), rec({ g: globals })]) {
+      expect(() => Fid1.hash(value)).toThrow(FabrivalRuntimeError);
+      expect(() => value.hashUsing('fid1')).toThrow('Cannot hash a value of type `globals`.');
+    }
   });
 
   test('`hashUsing()` checks the algorithm name', () => {

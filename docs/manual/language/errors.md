@@ -409,16 +409,32 @@ reported without the `In step` wrapper, is an unbound variable:
   argument's position, counting from 1.
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hashUsing()` is a
   string which names no algorithm the language defines.
+* `Cannot hash a value of type `<type>`.` -- `.hash` or `.hashUsing()` on a
+  value which has no byte format, or which contains one: a
+  [`globals`](./datatypes/globals.md).
+
+### FVAL encoding errors
+
+Writing a value in FVAL's own [output forms](./README.md#output-forms) is a
+runtime error for a value of a type the syntax has no form for, or a value
+containing one; nothing is approximated (death before confusion). The message
+has no `In step` prefix:
+
+* `` Cannot write a value of type `<type>` as FVAL. `` -- The type has no
+  syntax: [`globals`](./datatypes/globals.md).
 
 ### FVJ1 encoding errors
 
 Writing a value as [FVJ1](./fvj1.md) is a runtime error for an instance whose
-tag the format cannot carry. The message has no `In step` prefix:
+tag the format cannot carry, and for a type the format has no form for. The
+message has no `In step` prefix:
 
 * `` Instance tag `<tag>` is not an FVJ1 tag. `` -- The tag does not fit
   FVJ1's tag syntax.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
+* `` Cannot write a value of type `<type>` as FVJ1. `` -- The type has no
+  wire form: [`globals`](./datatypes/globals.md).
 
 ### JSON encoding errors
 
@@ -428,7 +444,7 @@ no `In step` prefix:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `integer` (JSON has only floats), `undefined`, `symbol`, `bytes`,
-  `hash`, `instance`, and the primitive types.
+  `hash`, `instance`, `globals`, and the primitive types.
 * `` Cannot write the float `<spelling>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
 * `Cannot write an array with holes as JSON.`

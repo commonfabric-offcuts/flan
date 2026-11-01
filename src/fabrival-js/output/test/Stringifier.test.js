@@ -1,5 +1,8 @@
-import { FabricBytes, FabricFloat, FabricInteger, FabricRecord, FabricString } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import {
+  FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricInteger,
+  FabricRecord, FabricString
+} from '@this/data-model';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind, Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
@@ -121,6 +124,20 @@ describe('stringify()', () => {
   test('rejects a non-value', () => {
     expect(() => Stringifier.stringify(1n)).toThrow(FabrivalArgumentError);
     expect(() => Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
+  });
+
+  test('refuses a `globals`, alone or inside a value, in both forms', () => {
+    const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
+    const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
+
+    for (const value of [globals, inside]) {
+      for (const format of Stringifier.FORMATS) {
+        expect(() => Stringifier.stringify(value, format))
+          .toThrow(FabrivalRuntimeError);
+        expect(() => Stringifier.stringify(value, format))
+          .toThrow('Cannot write a value of type `globals` as FVAL.');
+      }
+    }
   });
 });
 

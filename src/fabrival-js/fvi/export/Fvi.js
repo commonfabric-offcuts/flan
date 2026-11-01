@@ -1,10 +1,11 @@
 import {
-  AnsiRenderer, BaseFabricValue, Environment, Expression, FabricString,
-  FabrivalArgumentError, FabrivalError, FabrivalSyntaxError, Fvj1Parser,
-  Fvj1Stringifier, JsonParser, JsonStringifier, JsoncParser, Palette, Span,
-  Stringifier, Utf8Decoder, ValueParser
+  AnsiRenderer, BaseFabricValue, Environment, Expression, FabricGlobals,
+  FabricString, FabrivalArgumentError, FabrivalError, FabrivalSyntaxError,
+  Fvj1Parser, Fvj1Stringifier, JsonParser, JsonStringifier, JsoncParser,
+  Palette, Span, Stringifier, Utf8Decoder, ValueParser
 } from '@this/fabrival';
 
+import { ArgsFormat } from '#p/ArgsFormat';
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
 import { Options } from '#p/Options';
@@ -63,12 +64,13 @@ export class Fvi {
   /** @type {string} Usage summary, for `--help`. */
   static USAGE = `fvi: Fabric Value Inspector
 
-Usage: fvi [<option> ...] [--] [<expressions>]
+Usage: fvi [<option> ...] [--] [<expressions> [<arg> ...]]
        fvi --help
        fvi --version
 
 Reads FabricValue text, evaluates an expression list (default: \`value\`, the
-value itself) against each value, and writes each result.
+value itself) against each value, and writes each result. The arguments after
+the expressions are \`globals.args\`.
 
 Input:
   --read-format=<format>[:<variants>]
@@ -82,6 +84,8 @@ Input:
                             with \`multi\`.
   --value=<value>           Take this value instead of reading. Repeatable.
   --no-read                 Read no input; evaluate the expressions once.
+  --args-format=<format>    How each <arg> becomes a value: \`string\` (default),
+                            \`fval1\`, \`fvj1\`, \`json\`, or \`jsonc\`.
 
 Evaluation:
   --default-hash=<name>     What \`.hash\` uses: \`fid1\` (default).
@@ -115,10 +119,13 @@ evaluated; 2 for a usage error.`;
    * @param {Array<string>} args The command-line arguments, without the
    *   executable and script.
    * @param {object} io The I/O environment: `version` (string, for
-   *   `--version`); `isTTY` (whether stdout is a terminal); `columns` (the
-   *   terminal's width, or `null`); `env` (the environment variables, for
-   *   color detection); `queryBackground()` (asks the terminal for its
-   *   background color, returning `{ r, g, b }` or `null`; called only when
+   *   `--version`); `argv` (the raw arguments of the invocation as the host
+   *   presents them, the program first and then `args`, for
+   *   `globals.argv`); `isTTY` (whether stdout is a terminal); `columns`
+   *   (the terminal's width, or `null`); `env` (the environment variables,
+   *   for color detection and `globals.env`); `queryBackground()` (asks the
+   *   terminal for its background color, returning `{ r, g, b }` or `null`;
+   *   called only when
    *   stdout is a terminal); `write(fd, text)` (writes to stdout, `1`, or
    *   stderr, `2`); and `openSource(path)`, which opens an input (`-` for
    *   stdin) as `{ read(buffer), close() }`, `read` filling the start of a
@@ -149,6 +156,9 @@ evaluated; 2 for a usage error.`;
       throw FabrivalArgumentError.mustBe('args', 'Array<string>');
     } else if ((io === null) || (typeof io !== 'object')) {
       throw FabrivalArgumentError.mustBe('io', 'object');
+    } else if (!Array.isArray(io.argv)
+        || !io.argv.every((a) => typeof a === 'string')) {
+      throw FabrivalArgumentError.mustBe('io.argv', 'Array<string>');
     }
 
     // `--help` and `--version` take precedence over everything else,
@@ -185,11 +195,12 @@ evaluated; 2 for a usage error.`;
       throw e;
     }
 
-    // The environment binds `value` to each value read, or nothing at all
-    // with `--no-read`. Every variable the expressions mention must be one
-    // of those, found before any input is read.
+    // The environment always binds `globals`, and binds `value` to each
+    // value read, or not at all with `--no-read`. Every variable the
+    // expressions mention must be one of those, found before any input is
+    // read.
     const noRead = options.noRead;
-    const bound  = noRead ? [] : ['value'];
+    const bound  = noRead ? ['globals'] : ['globals', 'value'];
 
     for (const name of Fvi.#freeVariablesOf(expressions)) {
       if (!bound.includes(name)) {
@@ -200,10 +211,18 @@ evaluated; 2 for a usage error.`;
       }
     }
 
+    // The arguments after the expression become values before any input is
+    // read; one that does not parse is a usage error.
+    const baseEnv = Environment.EMPTY.with('globals', FabricGlobals.from({
+      env:  io.env ?? {},
+      argv: io.argv,
+      args: Fvi.#argValues(options, io)
+    }));
+
     // With `--no-read`, the list is evaluated exactly once.
     if (noRead) {
       Fvi.#writeResults(
-        expressions, Environment.EMPTY, null, options, renderer, output, io);
+        expressions, baseEnv, null, options, renderer, output, io);
       return 0;
     }
 
@@ -222,7 +241,7 @@ evaluated; 2 for a usage error.`;
         const values = Fvi.#valuesOf(text, source, readFormat);
 
         for (const value of values) {
-          const env = Environment.EMPTY.with('value', value);
+          const env = baseEnv.with('value', value);
           Fvi.#writeResults(
             expressions, env, source.name, options, renderer, output, io);
         }
@@ -243,8 +262,8 @@ evaluated; 2 for a usage error.`;
    * is produced. A runtime error is reported and ends the run with status 1.
    *
    * @param {Array<Expression>} expressions The expressions.
-   * @param {Environment} env The environment: `value` bound to the value
-   *   read, or empty with `--no-read`.
+   * @param {Environment} env The environment: `globals` bound, and `value`
+   *   bound to the value read (not with `--no-read`).
    * @param {?string} sourceName The name of the value's source, for errors,
    *   or `null` if there is no source.
    * @param {Options} options The options.
@@ -286,6 +305,37 @@ evaluated; 2 for a usage error.`;
       }
       throw e;
     }
+  }
+
+  /**
+   * Translates the arguments after the expression into the values of
+   * `globals.args`, per `--args-format`: each is one string as given, or is
+   * parsed as exactly one value of the format. One that does not parse is a
+   * usage error, naming the argument by its position.
+   *
+   * @param {Options} options The options.
+   * @param {object} io The I/O environment, for reporting a usage error.
+   * @returns {Array<BaseFabricValue>} The values.
+   */
+  static #argValues(options, io) {
+    const format = options.argsFormat;
+
+    if (format === ArgsFormat.DEFAULT) {
+      return options.args.map((arg) => new FabricString(arg));
+    }
+
+    const parser = Fvi.#parserFor(format);
+
+    return options.args.map((arg, i) => {
+      try {
+        return parser.parseOne(arg, `argument #${i + 1}`);
+      } catch (e) {
+        if (e instanceof FabrivalError) {
+          return Fvi.#usageError(io, e.message);
+        }
+        throw e;
+      }
+    });
   }
 
   /**
@@ -572,6 +622,8 @@ evaluated; 2 for a usage error.`;
     const readFrom    = [];
     let   values      = null;
     let   expression  = null;
+    const extraArgs   = [];
+    let   argsFormat  = ArgsFormat.DEFAULT;
     let   defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
     let   color        = ColorChoice.DEFAULT;
     let   colorPalette = null;
@@ -581,10 +633,12 @@ evaluated; 2 for a usage error.`;
     let doneWithOptions = false;
 
     for (const arg of args) {
-      if (doneWithOptions || !arg.startsWith('--')) {
-        if (expression !== null) {
-          Fvi.#usageError(io, 'At most one expression argument is allowed.');
-        }
+      // Everything after the expression argument, options included, is an
+      // argument for `globals.args`.
+      if (expression !== null) {
+        extraArgs.push(arg);
+        continue;
+      } else if (doneWithOptions || !arg.startsWith('--')) {
         expression = arg;
         continue;
       }
@@ -634,6 +688,21 @@ evaluated; 2 for a usage error.`;
             Fvi.#usageError(io, '`--no-read` takes no value.');
           }
           noRead = true;
+          break;
+        }
+
+        case 'args-format': {
+          if (value === undefined) {
+            Fvi.#usageError(io, '`--args-format` needs a format.');
+          }
+          try {
+            argsFormat = ArgsFormat.parse(value);
+          } catch (e) {
+            if (e instanceof FabrivalArgumentError) {
+              Fvi.#usageError(io, e.message);
+            }
+            throw e;
+          }
           break;
         }
 
@@ -741,6 +810,8 @@ evaluated; 2 for a usage error.`;
       readFrom,
       values,
       expression: expression ?? 'value',
+      args:       extraArgs,
+      argsFormat,
       defaultHash,
       color,
       colorPalette,

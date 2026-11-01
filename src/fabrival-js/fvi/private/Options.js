@@ -1,5 +1,6 @@
 import { BaseFabricValue, FabrivalArgumentError } from '@this/fabrival';
 
+import { ArgsFormat } from '#p/ArgsFormat';
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
 import { ReadFormat } from '#p/ReadFormat';
@@ -9,8 +10,8 @@ import { PaletteOverride } from '#x/PaletteOverride';
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read
  * and write (and how to read, which is part of the read format), whether to
- * read at all, where to read from, the expression to evaluate, and how to
- * color the output.
+ * read at all, where to read from, the expression to evaluate, the arguments
+ * after it and how they become values, and how to color the output.
  */
 export class Options {
   /** @type {ReadFormat} The input format, including how to read. */
@@ -33,6 +34,18 @@ export class Options {
 
   /** @type {string} The expression text. */
   #expression;
+
+  /**
+   * @type {string} The `--args-format` value: how each of `args` is
+   * translated into a value.
+   */
+  #argsFormat;
+
+  /**
+   * @type {ReadonlyArray<string>} The arguments after the expression, as
+   * given.
+   */
+  #args;
 
   /** @type {string} The default hash algorithm name. */
   #defaultHash;
@@ -62,7 +75,8 @@ export class Options {
    *
    * @param {object} parts The parts, as named by the getters: `readFormat`,
    *   `writeFormat`, `readFrom`, `values` (or `null`), `expression`, and
-   *   optionally `noRead` (`false` when absent), `defaultHash` (the
+   *   optionally `args` (empty when absent), `argsFormat` (`string` when
+   *   absent), `noRead` (`false` when absent), `defaultHash` (the
    *   language's default when absent),
    *   `color` (`auto` at the detected depth when absent), `colorPalette`
    *   (`null`, no overrides, when absent), `colorMode` (`auto` when
@@ -71,6 +85,8 @@ export class Options {
   constructor(parts) {
     const {
       readFormat, writeFormat, readFrom, values, expression,
+      args         = [],
+      argsFormat   = ArgsFormat.DEFAULT,
       noRead       = false,
       defaultHash  = BaseFabricValue.DEFAULT_HASH_ALGORITHM,
       color        = ColorChoice.DEFAULT,
@@ -85,6 +101,10 @@ export class Options {
       throw FabrivalArgumentError.mustBe('readFormat', 'ReadFormat');
     } else if (!(writeFormat instanceof WriteFormat)) {
       throw FabrivalArgumentError.mustBe('writeFormat', 'WriteFormat');
+    } else if (!Options.#isStringArray(args)) {
+      throw FabrivalArgumentError.mustBe('args', 'Array<string>');
+    } else if (!ArgsFormat.FORMATS.includes(argsFormat)) {
+      throw FabrivalArgumentError.mustBeOneOf('argsFormat', ArgsFormat.FORMATS);
     } else if (typeof noRead !== 'boolean') {
       throw FabrivalArgumentError.mustBe('noRead', 'boolean');
     } else if (!Options.#isStringArray(readFrom)) {
@@ -113,12 +133,30 @@ export class Options {
     this.#readFrom     = Object.freeze([...readFrom]);
     this.#values       = (values === null) ? null : Object.freeze([...values]);
     this.#expression   = expression;
+    this.#args         = Object.freeze([...args]);
+    this.#argsFormat   = argsFormat;
     this.#defaultHash  = defaultHash;
     this.#color        = color;
     this.#colorPalette = colorPalette;
     this.#colorMode    = colorMode;
     this.#width        = width;
     Object.freeze(this);
+  }
+
+  /**
+   * @returns {ReadonlyArray<string>} The arguments after the expression, as
+   * given.
+   */
+  get args() {
+    return this.#args;
+  }
+
+  /**
+   * @returns {string} The `--args-format` value: how each of `args` is
+   * translated into a value, one of {@link ArgsFormat.FORMATS}.
+   */
+  get argsFormat() {
+    return this.#argsFormat;
   }
 
   /** @returns {ColorChoice} The `--tty-color` choice. */

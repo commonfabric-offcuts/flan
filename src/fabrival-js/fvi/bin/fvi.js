@@ -136,8 +136,12 @@ function main() {
   Fabrival.init();
 
   const isTTY  = Boolean(stdout.isTTY);
+  // `argv[0]` is the Node executable and `argv[1]` the program (this script,
+  // or under a standalone build the binary itself); the tool's own `argv`
+  // starts at the program.
   const status = Fvi.run(argv.slice(2), {
     version:         versionOf(),
+    argv:            argv.slice(1),
     isTTY,
     columns:         isTTY ? (stdout.columns ?? null) : null,
     env,

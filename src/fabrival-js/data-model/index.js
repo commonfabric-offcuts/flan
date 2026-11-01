@@ -9,6 +9,7 @@ export { FabricDurationNsec } from '#x/FabricDurationNsec';
 export { FabricEpochDay } from '#x/FabricEpochDay';
 export { FabricEpochNsec } from '#x/FabricEpochNsec';
 export { FabricFloat } from '#x/FabricFloat';
+export { FabricGlobals } from '#x/FabricGlobals';
 export { FabricHash } from '#x/FabricHash';
 export { FabricInstance } from '#x/FabricInstance';
 export { FabricInteger } from '#x/FabricInteger';

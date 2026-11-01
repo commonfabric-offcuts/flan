@@ -1,6 +1,6 @@
 import { JsonText } from '@this/codec-json';
 import { BaseFabricValue, Hole } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 import { Base64Url, TwosComplement } from '@this/util';
 
@@ -187,7 +187,9 @@ export class Fvj1Stringifier {
     const temporalTag = Fvj1Stringifier.#TEMPORAL_TAGS.get(type);
 
     if (temporalTag === undefined) {
-      throw FabrivalArgumentError.unknownTypeName(type);
+      // A type the wire format has no form for (`globals`): refused, never
+      // approximated. Death before confusion!
+      throw FabrivalRuntimeError.cannotWriteType(type, 'FVJ1');
     }
 
     return Fvj1Stringifier.#integerSpans(temporalTag, value.value);
