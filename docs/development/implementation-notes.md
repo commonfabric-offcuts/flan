@@ -15,14 +15,14 @@ an integer value, `.type` and `.tag` yield string values, and so on.
 
 The accessor protocol lives in its own namespace, separate from the
 implementation's own API: in JS the accessors are `_model_<name>` getters and
-methods (the bracket form being the method `[]`, the member `_model_[]`),
-read only by the expression evaluator, while
-plain-named members (`length`, `tag`, `value`, and so on) are for the
-implementation and return host-language values. The mapping from the
-language's accessor names to the protocol happens in exactly one place, the
-evaluator, by name lookup and with no list of names anywhere, so the two sides
-cannot collide however the implementation names its own members, and the set
-of accessors a type supports is nothing but the members its class defines.
+methods (the bracket form being the method `[]`, the member `_model_[]`), read
+only by the language runtime, while plain-named members (`length`, `tag`,
+`value`, and so on) are for the implementation and return host-language values.
+The mapping from the language's accessor names to the protocol happens in
+exactly one place, the language runtime, by name lookup and with no list of
+names anywhere, so the two sides cannot collide however the implementation names
+its own members, and the set of accessors a type supports is nothing but the
+members its class defines.
 
 In the JS implementation (`src/fabrival-js/data-model/`, the `@this/data-model` package) the base is
 `BaseFabricValue`. One wrinkle: `.type` yields a string value, but the base
@@ -41,7 +41,7 @@ Registration is explicit, not a side effect of loading a module:
 `Fabrival.init()`, in the umbrella package, registers the language's `Fid1`
 (from `@this/hash-fid1`), and is also where a program hooks up an algorithm
 of its own, by listing it in the `hashAlgorithms` option. `HASH_ALGORITHMS`
-on the base reports what is registered, which is what the evaluator and the
+on the base reports what is registered, which is what the runtime and the
 CLI validate a name against. The default algorithm that `.hash` uses is not
 state of the value or the expression: `DEFAULT_HASH_ALGORITHM` on the base is
 `fid1`, `Expression#evaluate()` takes an override as an option, and the CLI

@@ -2,8 +2,9 @@ Runtime library
 ===============
 
 The [language](../language) defines values, their syntax, and the expressions
-that navigate them. An evaluating context, such as the `fvi` tool or a
-program embedding the `fabrival` library, provides more than that: the
+that navigate them, and the **language runtime** is what evaluates them. A
+context that invokes the runtime, such as the `fvi` tool or a program
+embedding the `fabrival` library, provides more than the language: the
 bindings an expression starts from, and values which exist only at run time
 and describe the context itself. This section covers that **runtime
 library**: what a context provides beyond the language, and how such values

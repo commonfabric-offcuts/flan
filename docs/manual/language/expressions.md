@@ -4,10 +4,12 @@ Language: expressions
 An expression names a part of a value. Starting from a base value, each step
 picks out something about the value it is applied to (an element, a property,
 a payload, a count, and so on), and the result of one step is the value that
-the next step applies to. An expression is evaluated in an **environment**, a
-set of bindings of names to values, which is how it gets at the value being
-operated on: the context that evaluates the expression decides what the
-environment binds.
+the next step applies to. The part of an implementation that evaluates
+expressions is the **language runtime** (it will come to evaluate more than
+expressions, which is why it is not called the expression evaluator). The
+runtime evaluates an expression in an **environment**, a set of bindings of
+names to values, which is how the expression gets at the value being operated
+on: the context that invokes the runtime decides what the environment binds.
 
 This page is the specification of the expression language: its syntax, how
 expressions are evaluated, and how they fail. It does not list every accessor:
