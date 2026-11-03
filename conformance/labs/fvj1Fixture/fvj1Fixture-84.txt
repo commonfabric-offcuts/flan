@@ -1,17 +1,23 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "bigint 2^63"
-# (3-json-encoding.md section 3, `BigInt@1`). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "quote escape over a
+# record with key __proto__" (3-json-encoding.md section 4). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/BigInt@1":"AIAAAAAAAAAA"}
+fvj1:{"/quote":{"__proto__":1}}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
-fvj1:{"/BigInt@1":"AIAAAAAAAAAA"}
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size' < \
+  value.fvj1
+"record"
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["__proto__"]' < value.fvj1
+fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/BigInt@1":"AIAAAAAAAAAA"}
+fvj1:{"__proto__":1}
 --

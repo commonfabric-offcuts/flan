@@ -447,3 +447,19 @@ fvj1:{"/BigInt@1":"AY7pD_bDc-DuTj8K0g"}
 $ fvi --read-format=fvj1 --write-format=compact < source-55.fvj1
 123456789012345678901234567890
 --
+
+source-56.fval:
+[: com.example.Widget@2: { size: 3 } :]
+--
+
+$ fvi --write-format=fvj1 < source-56.fval
+fvj1:{"/com.example.Widget@2":{"size":{"/BigInt@1":"Aw"}}}
+--
+
+source-57.fvj1:
+fvj1:{"/com.example.Widget@2":{"size":{"/BigInt@1":"Aw"}}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-57.fvj1
+[:com.example.Widget@2:{size:3}:]
+--

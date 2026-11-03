@@ -1,15 +1,15 @@
 #
 # Generated from the labs hash conformance fixture, entry "FabricRegExp, example
-# 2" (2-hash-byte-format.md section 4.16). Regenerate with
+# 1" (2-hash-byte-format.md section 4.16). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":"^x$"}}
+fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a+"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-[#fid1:AW4QFnlb_hGtXO0y3nC9B6m9M_isued9YFdwpAiD6x8#]
-[#fid1:AW4QFnlb_hGtXO0y3nC9B6m9M_isued9YFdwpAiD6x8#]
+[#fid1:8nKg3YrAooKpy2JP4iUvQTbQD4gvKR9u7H9TQ-P6blM#]
+[#fid1:8nKg3YrAooKpy2JP4iUvQTbQD4gvKR9u7H9TQ-P6blM#]
 --

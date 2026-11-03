@@ -40,14 +40,21 @@ The JSON value becomes a `FabricValue` by this mapping:
 | `{"/<Tag>":<state>}`, `<Tag>` a standard type | The corresponding type, from its state; see the next table. |
 | `{"/<Tag>":<state>}`, any other well-formed tag | `instance` with that tag and the state, read normally, as its payload. |
 
-A tag is an uppercase ASCII letter, then ASCII letters and digits, then `@`,
-then a decimal version of at least 1 with no leading zero: `Bytes@1`,
-`Abc123@1234`. Any other key beginning with `/` is a reserved-form violation
-and is refused: a bare `/`, a key that is not a tag (`/bytes@1`, `/Bytes@0`,
-`/Bytes@01`, `/ Bytes@1`, and `/Bytes`, a name with no version), a reserved
-key in an object that has other keys (`{"/object":{"a":1},"b":2}`,
-`{"/quote":1,"a":1}`), `/hole` anywhere but directly inside an array or with
-a count that is not a positive integer, and `/object` over anything but an
+A tag is zero or more prefixes, each followed by `.`, then a name, `@`, and a
+version, with nothing before or after. A prefix is a lowercase ASCII letter
+followed by ASCII letters and digits; a name is an uppercase ASCII letter
+followed by ASCII letters and digits; a version is a decimal integer of at
+least 1 with no leading zero. So `Bytes@1`, `Abc123@1234`, `core.Thing@1`, and
+`sys.beep.Boop@1` are tags. A tag's prefixes carry no meaning of their own: a
+prefixed tag which is not a standard type reads as an `instance` like any
+other. Any other key beginning with `/` is a reserved-form violation and is
+refused: a bare `/`, a key that is not a tag (`/bytes@1`, `/Bytes@0`,
+`/Bytes@01`, `/ Bytes@1`, `/Bytes` and `/sys.Boop`, which have no version,
+`/sys.boop@1`, whose name is not capitalized, `/Sys.Boop@1`, whose prefix is,
+and `/sys..Boop@1` and `/.Boop@1`, which have an empty prefix), a reserved key
+in an object that has other keys (`{"/object":{"a":1},"b":2}`,
+`{"/quote":1,"a":1}`), `/hole` anywhere but directly inside an array or with a
+count that is not a positive integer, and `/object` over anything but an
 object.
 
 The two escapes compose, and each is read on its own terms where it appears:
@@ -178,17 +185,22 @@ U+2028, as itself.
 An instance can be written only if its tag is a tag by the rule above and is
 not one of the standard types in the second table. Writing any other instance
 (or a value containing one) is a
-[runtime error](./errors.md#fvj1-encoding-errors): in particular, FVAL's
-[hierarchical tags](./datatypes/instance.md#syntax) such as `core.Globals`,
-and so the [runtime library](../runtime)'s values, are refused, since the
-wire format's tag syntax has no `.`. Aligning FVJ1 with hierarchical tags is
-planned for later.
+[runtime error](./errors.md#fvj1-encoding-errors). FVAL's
+[hierarchical tags](./datatypes/instance.md#syntax) are written when they fit
+the rule: `[: com.example.Widget@2: 1. :]` is written as
+`fvj1:{"/com.example.Widget@2":1}`. One that does not fit is refused: a tag
+with no version, such as `core.Globals` (and so the
+[runtime library](../runtime)'s values), one whose prefix is capitalized or
+whose name is not, such as `Com.example.Widget@2` or `com.widget@2`, one with a
+version of `0`, and one which only the quoted syntax can spell.
 
 ## References
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
-  the authority this page maps onto this language's types.
+  the authority this page maps onto this language's types; and section 2.5 of
+  `1-fabric-values.md`, the type-tag syntax the format shares with every other
+  interchange format.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the layer under
   this format; the [JSON page](./json.md) specifies that layer on its own.
 * ECMA-262 `Number::toString(x, 10)`: the number spellings, the same as the

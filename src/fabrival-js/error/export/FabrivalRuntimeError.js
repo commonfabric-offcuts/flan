@@ -90,9 +90,10 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * An instance whose tag does not fit the FVJ1 tag syntax (`UpperCamel@1`
-   * exactly: no hierarchy, no lowercase initial, no quoted-only text), and
-   * so cannot be written in that format.
+   * An instance whose tag does not fit the FVJ1 tag syntax
+   * (`(<prefix>.)*<Name>@<Version>`: `lowerCamel` prefixes, an `UpperCamel`
+   * name, and a version of at least 1), and so cannot be written in that
+   * format.
    *
    * @param {string} tag The tag.
    * @returns {FabrivalRuntimeError} The error.

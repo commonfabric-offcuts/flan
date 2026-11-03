@@ -62,6 +62,24 @@ instance tag never begins with `/` unquoted, so `[: /epochDay: 7 :]` is an
 `epochDay` while `[: "/epochDay": 7 :]` is an instance. (A byte array is
 written in the `[# ... #]` form, as [`bytes`](bytes.md) describes.)
 
+### Tags in interchange
+
+The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+data model, whose values this language writes, sets conventions for the tags
+that travel between implementations. None of them is a rule of this
+language's syntax:
+
+* Its wire formats, [FVJ1](../fvj1.md) among them, carry only tags of the form
+  `(<prefix>.)*<Name>@<Version>`: `lowerCamel` prefixes, an `UpperCamel`
+  name, and a version of at least 1, as `sys.beep.Boop@1` is. Writing an
+  instance with any other tag in such a format is an error.
+* A tag with no prefix is reserved for the types the data model's own
+  specifications define, such as `Bytes@1`; anyone else defining a type gives
+  its tag a prefix.
+* A tag with no version is the recommended form for use outside interchange,
+  and each implementation is recommended to reserve the prefix `core.` for its
+  own purposes. The `core.` namespace above follows both.
+
 ### Output forms
 
 * The type tag is only quoted if necessary (that is, if it does not fit the
@@ -109,3 +127,10 @@ false
 
 An instance has no `.length`, `.size`, or bracket access of its own; use
 `.payload` and then access the resulting value.
+
+## References
+
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 2.5: the
+  type-tag syntax of the data model's wire formats, and the conventions for
+  tags described under [tags in interchange](#tags-in-interchange).

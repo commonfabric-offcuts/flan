@@ -23,13 +23,19 @@ export class Fvj1Util {
     'Symbol@1', 'Unavailable@1', 'Undefined@1'
   ]);
 
-  /** @type {RegExp} Matcher for the tag syntax. */
-  static #TAG_REGEX = /^[A-Z][A-Za-z0-9]*@[1-9][0-9]*$/;
+  /**
+   * @type {RegExp} Matcher for the tag syntax,
+   * `(<prefix>.)*<Name>@<Version>`, as defined by section 2.5.1 of the `labs`
+   * project's `docs/specs/space-model-formal-spec/1-fabric-values.md`.
+   */
+  static #TAG_REGEX =
+    /^(?:[a-z][A-Za-z0-9]*\.)*[A-Z][A-Za-z0-9]*@[1-9][0-9]*$/;
 
   /**
-   * Indicates whether a text is a well-formed tag: an uppercase ASCII letter
-   * followed by ASCII letters and digits, `@`, and a decimal version with no
-   * leading zero.
+   * Indicates whether a text is a well-formed tag: zero or more prefixes,
+   * each a lowercase ASCII letter followed by ASCII letters and digits and
+   * then `.`; then a name, an uppercase ASCII letter followed by ASCII
+   * letters and digits; then `@` and a decimal version with no leading zero.
    *
    * @param {string} text The text.
    * @returns {boolean} `true` iff it is a tag.

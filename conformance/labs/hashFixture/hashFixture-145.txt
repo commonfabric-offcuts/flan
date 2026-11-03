@@ -1,15 +1,15 @@
 #
 # Generated from the labs hash conformance fixture, entry "UnknownValue, example
-# 2" (2-hash-byte-format.md section 4.14). Regenerate with
+# 1" (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Example@1":"other-data"}
+fvj1:{"/Example@1":"state-data"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-[#fid1:3JfDA4Q-HtN1_NOZGtOpdc1P1P207GfI1YZ7YY4dMUg#]
-[#fid1:3JfDA4Q-HtN1_NOZGtOpdc1P1P207GfI1YZ7YY4dMUg#]
+[#fid1:5cJfNuVoAzSQJK1LjvqF8RYvE0hD8iJqvIEcizhDK2Q#]
+[#fid1:5cJfNuVoAzSQJK1LjvqF8RYvE0hD8iJqvIEcizhDK2Q#]
 --

@@ -33,6 +33,5 @@ tag and payload is equal to it and indistinguishable from it afterward. The
 convention is only that: the parser accepts a `core.` tag like any other, an
 interchange document is not prevented from using one, and the bare tag
 `core` is an ordinary tag. The one format that refuses a runtime value is
-[FVJ1](../language/fvj1.md), which refuses every tag outside its own syntax,
-hierarchical tags included; aligning FVJ1 with hierarchical tags is planned
-for later.
+[FVJ1](../language/fvj1.md), whose tag syntax requires a version, and the
+runtime library's tags have none.

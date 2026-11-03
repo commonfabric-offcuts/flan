@@ -1,17 +1,26 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "bigint -2^63"
-# (3-json-encoding.md section 3, `BigInt@1`). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "record with key
+# constructor nested in a record" (3-json-encoding.md section 4). Regenerate
+# with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/BigInt@1":"gAAAAAAAAAA"}
+fvj1:{"a":{"constructor":1}}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
-fvj1:{"/BigInt@1":"gAAAAAAAAAA"}
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type; value.size; value["a"].type; value["a"].size' < value.fvj1
+"record"
+1
+"record"
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["a"]["constructor"]' < \
+  value.fvj1
+fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/BigInt@1":"gAAAAAAAAAA"}
+fvj1:{"a":{"constructor":1}}
 --

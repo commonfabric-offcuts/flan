@@ -27,9 +27,8 @@ export class Fid1 {
   static #DIRECT_STRING_MAX = 64;
 
   // The tag bytes: the names and values of `labs`
-  // `docs/specs/space-model-formal-spec/1-fabric-values.md` section 6.3, as
-  // `2-hash-byte-format.md` uses them; the feeding below follows that
-  // document section by section.
+  // `docs/specs/space-model-formal-spec/2-hash-byte-format.md` section 2; the
+  // feeding below follows that document section by section.
   static #TAG_END           = 0x00;
   static #TAG_HOLE          = 0x01;
   static #TAG_ARRAY         = 0x10;

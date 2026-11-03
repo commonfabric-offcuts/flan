@@ -1,27 +1,31 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "error with no name"
-# (3-json-encoding.md section 3, `Error@1`). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "link with a payload
+# key that is an escape" (3-json-encoding.md section 3, `Link@1`). Regenerate
+# with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < \
-  value.fvj1
-"instance"
-"Error@1"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["type"]; value.payload["message"]' < value.fvj1
-fvj1:"TypeError"
-fvj1:"m"
+fvj1:{"/Link@1":{"/quote":{"/quote":{"/Link@1":{"id":"x"}}}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.payload.type; value.payload.size' < value.fvj1
+  'value.type; value.tag; value.payload.type; value.payload.size; value.payload["/quote"].type; value.payload["/quote"].size; value.payload["/quote"]["/Link@1"].type; value.payload["/quote"]["/Link@1"].size' \
+  < value.fvj1
+"instance"
+"Link@1"
 "record"
-2
+1
+"record"
+1
+"record"
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'value.payload["/quote"]["/Link@1"]["id"]' < value.fvj1
+fvj1:"x"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
+fvj1:{"/Link@1":{"/quote":{"/quote":{"/Link@1":{"id":"x"}}}}}
 --

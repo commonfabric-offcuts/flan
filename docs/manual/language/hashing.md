@@ -41,9 +41,9 @@ stream which encodes the value unambiguously, and its result is a `hash` tagged
 `fid1` with a 32-byte payload. The byte stream is the one the Fabric data model
 specifies, in the Common Fabric [`labs`](https://github.com/commonfabric/labs)
 project's `docs/specs/space-model-formal-spec/2-hash-byte-format.md` (the "hash
-byte format"), whose tag bytes are listed in `1-fabric-values.md` section 6.3.
-Those documents are the authority on the stream; this section specifies how this
-language's types map onto it, and restates the stream itself so that an
+byte format"), which also lists the tag bytes, in its section 2. That document
+is the authority on the stream; this section specifies how this language's
+types map onto it, and restates the stream itself so that an
 implementation can be written from this page, with the format's section numbers
 for reference. Where the two disagree, the format wins and this page is wrong.
 
@@ -160,8 +160,8 @@ format's section 7 examples.
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the byte stream
-  `fid1` digests, which this page maps this language's types onto; and section 6
-  of `1-fabric-values.md`, the hashing rules and tag values.
+  `fid1` digests and its tag values, which this page maps this language's types
+  onto; and section 6 of `1-fabric-values.md`, the hashing rules.
 * FIPS 180-4: SHA-256.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
 * [WTF-8](https://simonsapin.github.io/wtf-8/): the encoding of strings with

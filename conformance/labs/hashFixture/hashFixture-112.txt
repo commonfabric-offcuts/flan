@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "record holding two
-# equal records" (2-hash-byte-format.md section 4.19). Regenerate with
+# Generated from the labs hash conformance fixture, entry "unknown value under a
+# tag with prefixes" (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"a":{"n":1},"b":{"n":1}}
+fvj1:{"/sys.beep.Boop@1":null}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-[#fid1:SUQQwuOAjpKzKV8uEGvpL5ZuxeHRPYORf0ww34RCNZ0#]
-[#fid1:SUQQwuOAjpKzKV8uEGvpL5ZuxeHRPYORf0ww34RCNZ0#]
+[#fid1:jo7xmayaf5-Oy9tXzcWyYSA9DY8yCgIbhH85SX7v9w0#]
+[#fid1:jo7xmayaf5-Oy9tXzcWyYSA9DY8yCgIbhH85SX7v9w0#]
 --

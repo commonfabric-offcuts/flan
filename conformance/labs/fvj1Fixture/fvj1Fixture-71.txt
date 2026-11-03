@@ -1,25 +1,23 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "quote escape nested
-# in an object escape" (3-json-encoding.md section 6). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag with the
+# prefix core" (1-fabric-values.md section 2.5.1). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/object":{"/a":{"/quote":{"/b":1}}}}
+fvj1:{"/core.Thing@1":null}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type; value.size; value["/a"].type; value["/a"].size' < value.fvj1
-"record"
-1
-"record"
-1
+$ fvi --read-format=fvj1 --write-format=compact 'value.type; value.tag' < \
+  value.fvj1
+"instance"
+"core.Thing@1"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["/a"]["/b"]' < value.fvj1
-fvj1:1
+$ fvi --read-format=fvj1 --write-format=fvj1 value.payload < value.fvj1
+fvj1:null
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/quote":{"/a":{"/b":1}}}
+fvj1:{"/core.Thing@1":null}
 --

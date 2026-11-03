@@ -62,6 +62,9 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'{ "/a": 1. }'}                                  | ${'fvj1:{"/quote":{"/a":1}}'}
     ${'{ "/a": 1 }'}                                   | ${'fvj1:{"/object":{"/a":{"/BigInt@1":"AQ"}}}'}
     ${'[: Donut@2: [1.] :]'}                           | ${'fvj1:{"/Donut@2":[1]}'}
+    ${'[: sys.beep.Boop@1: null :]'}                   | ${'fvj1:{"/sys.beep.Boop@1":null}'}
+    ${'[: core.Thing@1: null :]'}                      | ${'fvj1:{"/core.Thing@1":null}'}
+    ${'[: sys.Bytes@1: null :]'}                       | ${'fvj1:{"/sys.Bytes@1":null}'}
   `('writes $literal as $text', ({ literal, text }) => {
     expect(Fvj1Stringifier.stringify(ValueParser.parseOne(literal))).toBe(text);
   });
@@ -69,8 +72,10 @@ describe('Fvj1Stringifier.stringify()', () => {
   test('refuses an instance whose tag is not an FVJ1 tag', () => {
     for (const [literal, tag] of [
       ['[: foo: 1 :]', 'foo'], ['[: Abc: 1 :]', 'Abc'], ['[: "x y": 1 :]', 'x y'],
-      ['[: Abc@0: 1 :]', 'Abc@0'], ['[: a.B@1: 1 :]', 'a.B@1'],
-      ['[: core.Globals: 1 :]', 'core.Globals']
+      ['[: Abc@0: 1 :]', 'Abc@0'], ['[: core.Globals: 1 :]', 'core.Globals'],
+      ['[: Sys.Boop@1: 1 :]', 'Sys.Boop@1'], ['[: sys.boop@1: 1 :]', 'sys.boop@1'],
+      ['[: sys.Boop: 1 :]', 'sys.Boop'], ['[: "sys_x.Boop@1": 1 :]', 'sys_x.Boop@1'],
+      ['[: "sys..Boop@1": 1 :]', 'sys..Boop@1'], ['[: ".Boop@1": 1 :]', '.Boop@1']
     ]) {
       const value = ValueParser.parseOne(literal);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
@@ -161,6 +166,10 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Bytes@1":"AR"}'}                | ${'1:18: Bad state for `Bytes@1`: Non-canonical base64url: leftover bits are not zero.'}
     ${'fvj1:[{"/hole":-1}]'}                   | ${'1:16: `/hole` must be a positive integer.'}
     ${'fvj1:{"/EpochNsec":"AA"}'}              | ${'1:7: Reserved key `/EpochNsec` is not a tag.'}
+    ${'fvj1:{"/Sys.Boop@1":1}'}                | ${'1:7: Reserved key `/Sys.Boop@1` is not a tag.'}
+    ${'fvj1:{"/sys..Boop@1":1}'}               | ${'1:7: Reserved key `/sys..Boop@1` is not a tag.'}
+    ${'fvj1:{"/sys.boop@1":1}'}                | ${'1:7: Reserved key `/sys.boop@1` is not a tag.'}
+    ${'fvj1:{"/sys.Boop":1}'}                  | ${'1:7: Reserved key `/sys.Boop` is not a tag.'}
     ${'fvj1:{"/SpecialNumber@1":0}'}           | ${'1:26: Bad state for `SpecialNumber@1`: expected a string.'}
     ${'fvj1:{"/RegExp@1":"a"}'}                | ${'1:19: Bad state for `RegExp@1`: expected an object.'}
     ${'fvj1:{"/RegExp@1":{"flags":"","source":"a"}}'} | ${'1:19: Bad state for `RegExp@1`: missing property `flavor`.'}
@@ -280,6 +289,13 @@ describe('round trips', () => {
       const back  = Fvj1Parser.parseOne(Fvj1Stringifier.stringify(value));
       expect(back.equals(value)).toBe(true);
     }
+  });
+
+  test('an unknown tag with prefixes round-trips as an instance', () => {
+    const value = Fvj1Parser.parseOne('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
+    expect(value).toBeInstanceOf(FabricInstance);
+    expect(value.equals(ValueParser.parseOne('[: sys.beep.Boop@1: { x: 1. } :]'))).toBe(true);
+    expect(Fvj1Stringifier.stringify(value)).toBe('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
   });
 
   test('an unknown tag round-trips as an instance', () => {

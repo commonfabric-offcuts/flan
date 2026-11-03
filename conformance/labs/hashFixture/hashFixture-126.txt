@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "FabricEpochNsec,
-# example 1" (2-hash-byte-format.md section 4.9). Regenerate with
+# Generated from the labs hash conformance fixture, entry "FabricEpochDay,
+# example 3" (2-hash-byte-format.md section 4.10). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/EpochNsec@1":"BqQ"}
+fvj1:{"/EpochDay@1":"_w"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing("fid1"); value.hash' < value.fvj1
-[#fid1:VLwPqYxkZQErDGn8fo4AxBVGYQRNWeMAoUTQhHjMkU8#]
-[#fid1:VLwPqYxkZQErDGn8fo4AxBVGYQRNWeMAoUTQhHjMkU8#]
+[#fid1:XkkKkHaxOu2I6xD4WeFTODN6J0AaNjX8UyDTR7U6FYY#]
+[#fid1:XkkKkHaxOu2I6xD4WeFTODN6J0AaNjX8UyDTR7U6FYY#]
 --

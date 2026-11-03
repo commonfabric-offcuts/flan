@@ -1,25 +1,24 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "object escape over
-# slash and plain keys" (3-json-encoding.md section 6). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "quote escape over an
+# undefined" (3-json-encoding.md section 6). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/object":{"/x":1,"y":2}}
+fvj1:{"/quote":{"/Undefined@1":null}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact 'value.type; value.size' < \
   value.fvj1
 "record"
-2
+1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["/x"]; value["y"]' < \
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["/Undefined@1"]' < \
   value.fvj1
-fvj1:1
-fvj1:2
+fvj1:null
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/quote":{"/x":1,"y":2}}
+fvj1:{"/quote":{"/Undefined@1":null}}
 --

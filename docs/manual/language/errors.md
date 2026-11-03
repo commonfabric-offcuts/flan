@@ -417,10 +417,12 @@ Writing a value as [FVJ1](./fvj1.md) is a runtime error for an instance whose
 tag the format cannot carry. The message has no `In step` prefix:
 
 * `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag does not
-  fit FVJ1's tag syntax (`UpperCamel@1` exactly): a hierarchical tag such as
-  `core.Globals`, one with a lowercase initial, one with no version, or one
-  which only the quoted syntax can spell. The [runtime
-  library](../runtime)'s values are refused this way.
+  fit FVJ1's [tag syntax](./fvj1.md#reading) (`lowerCamel` prefixes, an
+  `UpperCamel` name, and a version of at least 1, as in `sys.beep.Boop@1`):
+  one with no version, such as `core.Globals`, one whose prefix is
+  capitalized or whose name is not, one with a version of `0`, or one which
+  only the quoted syntax can spell. The [runtime library](../runtime)'s values
+  are refused this way.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
 

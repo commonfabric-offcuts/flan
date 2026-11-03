@@ -14,8 +14,8 @@ umbrella on their own registers it the same way, through
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the `fid1` byte
   stream this package produces, section by section, with the tag values of
-  section 6.3 of `1-fabric-values.md`; the `labs` hash conformance fixture is
-  imported into the suite and checked byte for byte.
+  its section 2; the `labs` hash conformance fixture is imported into the
+  suite and checked byte for byte.
 * FIPS 180-4: SHA-256, the digest over the stream (through `@this/sha256`).
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, the
   hash value's text form.
