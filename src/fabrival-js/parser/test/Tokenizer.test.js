@@ -701,9 +701,17 @@ describe('Token', () => {
     expect(ValueTokenizer.PUNCTUATION).toContain(':]');
   });
 
-  test('is frozen', () => {
+  test('is as-if frozen: getters only, with a frozen location', () => {
     const token = new ValueTokenizer(new CharStream('1')).next();
-    expect(Object.isFrozen(token)).toBe(true);
+
+    // Deliberately not frozen (see the constructor), but no member is a
+    // settable field, so the state cannot be changed through the class.
+    for (const name of ['kind', 'text', 'value', 'position', 'location']) {
+      const descriptor = Object.getOwnPropertyDescriptor(Token.prototype, name);
+      expect(descriptor.get).toBeInstanceOf(Function);
+      expect(descriptor.set).toBeUndefined();
+    }
+    expect(Object.keys(token)).toStrictEqual([]);
     expect(Object.isFrozen(token.location)).toBe(true);
   });
 

@@ -222,7 +222,13 @@ A piece of structured data is a class, not a `@typedef` describing a plain
 object's shape: its instances are always deep-frozen, its members are
 `#private`, and its parts are read through getters. A `@typedef` is for a
 non-object alias, such as a union of primitives, a constructor type, or an
-instance type of an inner class.
+instance type of an inner class. The one allowed exception to the freezing is
+a transient made on a hot path, such as the lexer's `Token`, where the freeze
+itself measurably costs: the constructor then carries a comment, where the
+`Object.freeze(this)` would sit, saying why, and the class's interface stays
+as-if frozen (private fields, getters only), so its state cannot be changed
+through the class; only `Object.isFrozen()` and adding a property from
+outside could tell, and the code does neither.
 
 ## Member naming
 

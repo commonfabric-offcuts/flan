@@ -53,7 +53,15 @@ export class Token {
     this.#value    = value;
     this.#position = position;
     this.#locator  = locator;
-    Object.freeze(this);
+
+    // Deliberately not frozen, where `Object.freeze(this)` would otherwise
+    // sit: a token is a transient of the lexer made once per token on the
+    // reading hot path, and freezing each one measured 12-18% slower on
+    // structured documents. The interface is as-if frozen all the same:
+    // every field is private and every member is a getter, so the state
+    // cannot be changed through the class. (What remains observable is only
+    // that `Object.isFrozen()` says no, and that a property could be added
+    // from outside; the code does neither.)
   }
 
   /** @returns {string} The kind. */
