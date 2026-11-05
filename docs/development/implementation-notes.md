@@ -53,7 +53,7 @@ it so that tests can compare bytes, not just digests.
 ## Error messages
 
 The text of every language-level error (syntax and access) is specified in the
-manual, `docs/manual/language/errors.md`, down to the character, including
+manual, `docs/manual/errors.md`, down to the character, including
 where a syntax error is located. The conformance suite checks the texts: reject
 cases and `error` access lines state the expected message. So another
 implementation copies the catalog rather than inventing its own wording, and

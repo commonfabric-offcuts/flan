@@ -15,8 +15,9 @@ import { BaseParser } from '#x/BaseParser';
 
 /**
  * Base class for the parsers of `FabricValue` literal text: the productions
- * the value grammars share, per the language manual
- * (`docs/manual/language/`). There are two grammars. FVAL1, the strict
+ * the value grammars share, per the manual's FVAL1 chapter
+ * (`docs/manual/formats/fval1/`) and `fvi` language page
+ * (`docs/manual/fvi-lang/`). There are two grammars. FVAL1, the strict
  * interchange syntax, is `@this/codec-fval1`'s `Fval1Parser`, which adds the
  * document level (a series of values, or exactly one, each optionally
  * prefixed `fval1:`); the value grammar of the `fvi` language syntax, a

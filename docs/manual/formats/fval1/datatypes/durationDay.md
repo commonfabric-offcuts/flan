@@ -47,9 +47,12 @@ $ fvi --write-format=compact <<<'[: /durationDay: 90 :]'
 
 ## Accessors
 
+These accessors belong to the [`fvi` language](../../../fvi-lang), not to
+FVAL1.
+
 * `.type` -- `"durationDay"`.
 * `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../hashing.md).
+  [hashing](../../../hashing.md).
 * `.value` -- Gets the day count, as an integer.
 
 ```

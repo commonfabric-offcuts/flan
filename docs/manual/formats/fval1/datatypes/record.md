@@ -66,9 +66,12 @@ $ fvi --write-format=compact <<<'{ "x y": 1, 10: 2, Zed: 3, abc: 4 }'
 
 ## Accessors
 
+These accessors belong to the [`fvi` language](../../../fvi-lang), not to
+FVAL1.
+
 * `.type` -- `"record"`.
 * `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../hashing.md).
+  [hashing](../../../hashing.md).
 * `["key"]` -- Gets the value of the property with the given key, which must
   be a string. A key that isn't present is an error. Because keys are always
   strings, an integer in the brackets is also an error: `value[10]` on a record

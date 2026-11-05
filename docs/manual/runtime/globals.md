@@ -10,21 +10,21 @@ what it puts there. A program embedding the library builds its own.
 ## The value
 
 A `globals` is a [runtime value](./README.md#runtime-values): an
-[`instance`](../language/datatypes/instance.md) whose tag is `core.Globals`
+[`instance`](../formats/fval1/datatypes/instance.md) whose tag is `core.Globals`
 (in the `core.` namespace the standard execution environment reserves by
 convention; with no version, since a globals is not for interchange) and
 whose payload is a record of three fields, in record order:
 
 * `args` -- The arguments handed to the evaluation, as an
-  [`array`](../language/datatypes/array.md) of values. Which arguments those
-  are, and how each raw argument became a value, is the host's business: in
-  `fvi`, they are the command-line arguments after the expression, each
+  [`array`](../formats/fval1/datatypes/array.md) of values. Which arguments
+  those are, and how each raw argument became a value, is the host's business:
+  in `fvi`, they are the command-line arguments after the expression, each
   translated per [`--arg-format`](../fvi.md#arguments).
 * `argv` -- The raw arguments of the invocation, as an array of
-  [`string`](../language/datatypes/string.md)s: the program as the host names
-  it, then every argument exactly as given, options and all, in order.
+  [`string`](../formats/fval1/datatypes/string.md)s: the program as the host
+  names it, then every argument exactly as given, options and all, in order.
 * `env` -- The environment variables, as a
-  [`record`](../language/datatypes/record.md) whose keys are the variables'
+  [`record`](../formats/fval1/datatypes/record.md) whose keys are the variables'
   names and whose values are their values, all strings. As with any record,
   the keys are in code point order, whatever order the host keeps them in.
 
@@ -46,8 +46,8 @@ shortcut accessor for each payload field:
 ### Output forms
 
 FVAL1 refuses to write a `globals`, since its tag `core.Globals` is outside
-the [tag syntax](../language/datatypes/instance.md#syntax); the
-[`debug` form](../debug.md) writes it as the instance it is, in either
+the [tag syntax](../formats/fval1/datatypes/instance.md#syntax); the
+[`debug` form](../formats/debug.md) writes it as the instance it is, in either
 layout:
 
 ```
@@ -75,8 +75,8 @@ $ fvi --no-read --write-format=debug 'globals' one
 :]
 ```
 
-(What `argv[0]` and `env` hold depends on the host.) [JSON](../language/json.md)
-refuses it as it refuses every instance, and [FVJ1](../language/fvj1.md)
+(What `argv[0]` and `env` hold depends on the host.) [JSON](../formats/json.md)
+refuses it as it refuses every instance, and [FVJ1](../formats/fvj1.md)
 refuses its tag, as FVAL1 does.
 
 ## Examples

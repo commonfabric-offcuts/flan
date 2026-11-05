@@ -104,7 +104,7 @@ primitiveType ::= "/" ("boolean" | "bytes" | "durationDay" | "durationNsec"
 * The form shares its `[: ... :]` delimiters with the
   [`instance`](instance.md) form; what tells them apart is the `/` that
   begins a primitive type name, which no instance tag can begin with. (This
-  echoes how [FVJ1](../fvj1.md) marks its tagged forms with a `/`.)
+  echoes how [FVJ1](../../fvj1.md) marks its tagged forms with a `/`.)
 * `primitiveType` is the `/` immediately followed by one of the type names
   above, written exactly as shown; the two together are a single token, as
   `@` and the name after it make a [`symbol`](symbol.md), so
@@ -181,9 +181,9 @@ possibilities, not commitments.
 
 ## Accessors
 
-The [expressions](../expressions.md) page covers the general syntax and
-semantics.
-This section defines what each accessor name means, wherever it applies.
+Accessors belong to the [`fvi` language](../../../fvi-lang), not to FVAL1;
+that page covers the general syntax and semantics of expressions. This
+section defines what each accessor name means, wherever it applies.
 
 ### `.type`
 
@@ -198,8 +198,8 @@ written in primitive form is the type named in the form.
 ### `.hash`
 
 Every value supports `.hash`, which yields the value's hash under the default
-hash algorithm, as a `hash` value. The [hashing](../hashing.md) page specifies
-it, along with `.hashUsing()` below.
+hash algorithm, as a `hash` value. The [hashing](../../../hashing.md) page
+specifies it, along with `.hashUsing()` below.
 
 ### Baseline definitions
 
@@ -236,14 +236,14 @@ parts, exactly as if they had a syntax of their own:
 
 ### Methods
 
-A method is applied with the [method form](../expressions.md#steps),
-`.name(arguments)`. The language defines one method, which every type
+A method is applied with the [method form](../../../fvi-lang/README.md#steps),
+`.name(arguments)`. The `fvi` language defines one method, which every type
 supports:
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
   algorithm, yielding a `hash` value whose tag is the algorithm name.
   `<algorithm>` is a string. The one algorithm defined is `fid1`; any other
-  name is an error. The [hashing](../hashing.md) page specifies how `fid1`
+  name is an error. The [hashing](../../../hashing.md) page specifies how `fid1`
   hashes each type.
 
 ### Summary by type

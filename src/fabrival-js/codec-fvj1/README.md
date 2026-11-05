@@ -8,7 +8,7 @@ structure the decoder works from, and the string escaping the stringifier
 uses) is `@this/codec-json`'s; what is FVJ1's own is the private `Fvj1Decoder`
 over that structure and the format's reserved forms. The tag syntax is
 `@this/util`'s `TagSyntax`, which FVAL1 shares. The manual's
-`language/fvj1.md` is the specification of the mapping; the wire format itself
+`formats/fvj1.md` is the specification of the mapping; the wire format itself
 is specified in the Common Fabric [`labs`](https://github.com/commonfabric/labs)
 project.
 
@@ -16,8 +16,8 @@ project.
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
-  which this package implements as the manual's `language/fvj1.md` maps it onto
-  this language's types; the `labs` FVJ1 conformance fixture is imported into
+  which this package implements as the manual's `formats/fvj1.md` maps it onto
+  `FabricValue` types; the `labs` FVJ1 conformance fixture is imported into
   the suite.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, which
   `@this/codec-json` parses for this package.

@@ -2,7 +2,7 @@
 ================
 
 JSON (RFC 8259) and JSONC (JSON with `//` and `/* */` comments), read into
-values and written from them, as the manual's `language/json.md` specifies:
+values and written from them, as the manual's `formats/json.md` specifies:
 `JsonParser` and `JsoncParser` read, and `JsonStringifier` writes (the same
 text for both, in an indented form or a compact one; it also supplies the
 `// -*- jsonc -*-` mode line that `fvi`'s `jsonc:prefixed` puts first). The

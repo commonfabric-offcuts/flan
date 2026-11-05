@@ -11,7 +11,7 @@ import { Variable } from '#p/Variable';
 import { Environment } from '#x/Environment';
 
 /**
- * A parsed expression, per the manual's expressions page: a base, which is a
+ * A parsed expression, per the manual's `fvi` language page: a base, which is a
  * variable (an identifier naming a binding in the environment), a literal
  * (a value in the `fvi` language syntax, which is FVAL1's with the broad tag
  * forms, and with no format prefix), or a parenthesized expression, followed
@@ -181,7 +181,7 @@ export class Expression {
 
   /**
    * Parses expression-list text: one or more expressions separated by `;`,
-   * with a single `;` allowed at the end, per the manual's expressions page.
+   * with a single `;` allowed at the end, per the manual's `fvi` language page.
    * An empty list, or an empty element, is a syntax error.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of

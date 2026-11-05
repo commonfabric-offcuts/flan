@@ -17,10 +17,10 @@ how `@this/debug`'s `DebugStringifier` shares it.
 
 ## References
 
-* The manual's `docs/manual/language/README.md` and the per-type pages under
-  `docs/manual/language/datatypes/`: the output forms (compact and simple
-  indented), the line layout of `bytes` and `hash` values, record key order
-  and quoting, primitive forms, and string escaping, which this package
+* The manual's `docs/manual/formats/fval1/README.md` and the per-type pages
+  under `docs/manual/formats/fval1/datatypes/`: the output forms (compact and
+  simple indented), the line layout of `bytes` and `hash` values, record key
+  order and quoting, primitive forms, and string escaping, which this package
   implements.
 * ECMA-262 `Number::toString(x, 10)`: the float digits, to which the writer
   adds a trailing `.` for a whole number, per the manual's `float` page.

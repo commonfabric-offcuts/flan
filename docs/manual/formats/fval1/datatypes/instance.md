@@ -6,7 +6,7 @@ tag**, which names what kind of thing the value is, with a **payload**, which
 is any value at all. It is meant to be a catch-all for data that has a type
 beyond the built-in ones, in a way which can't be mistaken for any other type.
 
-The language attaches no meaning to any particular tag or to the shape of the
+FVAL1 attaches no meaning to any particular tag or to the shape of the
 payload. It is up to the producer and consumer of a value to agree on those.
 The optional version in a tag is just a convention for evolving such
 agreements over time.
@@ -29,17 +29,17 @@ component ::= alpha (alpha | digit)*
   is a convention for instance tags, not part of the syntax. This is the
   syntax of the [interchange formats](#tags-in-interchange): FVAL1 reads and
   writes an instance only if its tag fits it, written unquoted.
-* The `fvi` language syntax, in which a program's literals are written (see
-  [expressions](../expressions.md)), also reads tags outside the tag syntax,
-  for values that are not for interchange: an unquoted tag with prefixes and
-  no version (`core.Globals`), or with a version of `0`, and an arbitrary
-  double-quoted [`string`](string.md) (including the empty string, and a
-  string whose content fits the tag syntax, which is then just that tag).
-  Such an instance is a value like any other, but FVAL1 has no spelling for
-  it: as FVAL1 input any such tag, quoted or not, is a syntax error
-  (``Instance tag `<tag>` is outside the FVAL1 tag syntax.``), writing the
-  value in FVAL1 is an error, and the [`debug` form](../../debug.md) writes
-  it, quoting the tag where the unquoted syntax does not fit.
+* The `fvi` language syntax, in which a program's literals are written (see [the
+  `fvi` language](../../../fvi-lang/README.md)), also reads tags outside the tag
+  syntax, for values that are not for interchange: an unquoted tag with prefixes
+  and no version (`core.Globals`), or with a version of `0`, and an arbitrary
+  double-quoted [`string`](string.md) (including the empty string, and a string
+  whose content fits the tag syntax, which is then just that tag). Such an
+  instance is a value like any other, but FVAL1 has no spelling for it: as FVAL1
+  input any such tag, quoted or not, is a syntax error (``Instance tag `<tag>`
+  is outside the FVAL1 tag syntax.``), writing the value in FVAL1 is an error,
+  and the [`debug` form](../../debug.md) writes it, quoting the tag where the
+  unquoted syntax does not fit.
 * An unquoted tag is a token: no whitespace anywhere in it, as with `@` on a
   symbol and `/` on a primitive form, and no empty component. So `a .b`,
   `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax errors, as are
@@ -68,7 +68,7 @@ and, in a program but not in FVAL1:
 By convention, a tag whose first component is `core` (`core.Globals`,
 `core.Anything@1`) is reserved for the standard execution environment: the
 values a runtime provides to an evaluation, which the manual's
-[runtime library](../../runtime) section describes. Such values are for a
+[runtime library](../../../runtime) section describes. Such values are for a
 running evaluation, not for interchange, and their tags have no version, so
 FVAL1 neither reads nor writes them, by the tag syntax alone; the
 [`debug` form](../../debug.md) shows them. The bare tag `core` (with no `.`)
@@ -84,10 +84,10 @@ array is written in the `[# ... #]` form, as [`bytes`](bytes.md) describes.)
 ### Tags in interchange
 
 The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
-data model, whose values this language writes, sets conventions for the tags
+data model, whose values FVAL1 writes, sets conventions for the tags
 that travel between implementations:
 
-* Its wire formats, FVAL1 and [FVJ1](../fvj1.md), carry only tags in the tag
+* Its wire formats, FVAL1 and [FVJ1](../../fvj1.md), carry only tags in the tag
   syntax above. Writing an instance with any other tag in such a format is an
   error, and so is reading one.
 * A tag with no prefix is reserved for the types and names the data model's
@@ -136,9 +136,12 @@ fvi: Cannot write the instance tag `Odd Tag` as FVAL1.
 
 ## Accessors
 
+These accessors belong to the [`fvi` language](../../../fvi-lang), not to
+FVAL1.
+
 * `.type` -- `"instance"` (and notably not the tag).
 * `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../hashing.md).
+  [hashing](../../../hashing.md).
 * `.tag` -- Gets the type tag, as a string. The version, if any, is included
   in the string.
 * `.payload` -- Gets the payload.

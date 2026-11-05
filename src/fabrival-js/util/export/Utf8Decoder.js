@@ -9,7 +9,7 @@ import { Utf8Problem } from '#x/Utf8Problem';
  * rest of it comes. The rule is exactly the well-formed byte sequences of the
  * Unicode Standard (no overlong forms, no surrogate code points, nothing past
  * `U+10FFFF`, no truncated sequences, no stray continuation bytes), the
- * byte-level rule of the language manual's "Text encoding" section, and an
+ * byte-level rule of the FVAL1 manual chapter's "Text encoding" section, and an
  * invalid sequence is an error, never a replacement character. The error
  * locates the sequence by byte offset, line, and column, counted across
  * chunks exactly as a decode of the whole would count them.

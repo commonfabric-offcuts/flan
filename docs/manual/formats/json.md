@@ -11,11 +11,11 @@ directions, and what is refused.
 
 The guiding rule is the [project motto](../README.md), **"Death before
 confusion!"**: a value is read or written as exactly what it is, or not at all.
-JSON has no form for most of this language's types, and none is invented for
-them. In particular JSON has one kind of number, and it is the
-[`float`](./datatypes/float.md): every JSON number reads as a float, and an
-[`integer`](./datatypes/integer.md) cannot be written as JSON at all, because
-`1` on the way out would come back as `1.`, a different value.
+JSON has no form for most `FabricValue` types, and none is invented for them. In
+particular JSON has one kind of number, and it is the
+[`float`](./fval1/datatypes/float.md): every JSON number reads as a float, and
+an [`integer`](./fval1/datatypes/integer.md) cannot be written as JSON at all,
+because `1` on the way out would come back as `1.`, a different value.
 
 ## The grammars
 
@@ -37,7 +37,7 @@ standard for JSONC; this is the common meaning, as in Microsoft's
 community draft at [jsonc.org](https://jsonc.org/) describes it.
 
 A text in either grammar is carried as UTF-8 under the same
-[text encoding](./README.md#text-encoding) rules as the value syntax. A
+[text encoding](./fval1/README.md#text-encoding) rules as FVAL1. A
 series of values is one text after another, with whitespace (and comments,
 in JSONC) between.
 
@@ -50,7 +50,7 @@ A JSON value becomes a `FabricValue` by this mapping, and there is no other:
 | `null` | `null` |
 | `true`, `false` | `boolean` |
 | A number | `float`, always. `1` reads as the float `1.`, as does `1.0`, as does `1e0`. `-0` is the float negative zero. A number too large in magnitude for an IEEE 754 double (`1e400`) is refused; one too small (`1e-400`) rounds to zero as a double does. |
-| A string | `string`. A `\uXXXX` escape is one UTF-16 code unit, so a surrogate pair written as two escapes is one character, and a lone surrogate is the [unpaired surrogate](./datatypes/string.md) that FVAL writes as `\u{...}`. |
+| A string | `string`. A `\uXXXX` escape is one UTF-16 code unit, so a surrogate pair written as two escapes is one character, and a lone surrogate is the [unpaired surrogate](./fval1/datatypes/string.md) that FVAL writes as `\u{...}`. |
 | An array | `array`, with no holes (JSON has none). |
 | An object | `record`, with the keys as written. An object naming one key twice is refused. |
 
@@ -76,18 +76,18 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 
 A syntax error is reported like any other, with its line and column; the
 messages are listed with the
-[JSON syntax errors](./errors.md#json-syntax-errors).
+[JSON syntax errors](../errors.md#json-syntax-errors).
 
 ## Writing
 
 A value is written as JSON by this mapping, and a value with no row here is
-a [runtime error](./errors.md#json-encoding-errors), never converted:
+a [runtime error](../errors.md#json-encoding-errors), never converted:
 
 | `FabricValue` | JSON |
 |---------------|------|
 | `null` | `null` |
 | `boolean` | `true`, `false` |
-| `float`, finite | a JSON number, in the same shortest round-trip digits as [FVAL](./datatypes/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`; negative zero as `-0` |
+| `float`, finite | a JSON number, in the same shortest round-trip digits as [FVAL](./fval1/datatypes/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`; negative zero as `-0` |
 | `float`, NaN or an infinity | refused; JSON has no number for them |
 | `string` | a JSON string; see below for the escaping |
 | `array`, with no holes | a JSON array |
@@ -102,20 +102,20 @@ JSON has those escapes and as `\u00xx` (lowercase hex) otherwise; a lone
 surrogate as `\uxxxx` (lowercase hex); and every other character, including
 `/`, DEL, and U+2028, as itself. This is the same escaping FVJ1 writes.
 
-The text is, by default, an indented form in the vein of the value syntax's
-[simple indented form](./README.md#output-forms): two-space indentation, one
-element or member per line, an opening bracket on the line that introduces
-it, a closing bracket on a line of its own, an empty array or object as `[]`
-or `{}`, and a member as `"key": value`. The `compact` variant
-(`--write-format=json:compact` or `jsonc:compact`) writes the same JSON with
-no whitespace at all, one value per line. `--write-format=json` and
+The text is, by default, an indented form in the vein of FVAL1's [simple
+indented form](./fval1/README.md#output-forms): two-space indentation, one
+element or member per line, an opening bracket on the line that introduces it, a
+closing bracket on a line of its own, an empty array or object as `[]` or `{}`,
+and a member as `"key": value`. The `compact` variant
+(`--write-format=json:compact` or `jsonc:compact`) writes the same JSON with no
+whitespace at all, one value per line. `--write-format=json` and
 `--write-format=jsonc` write exactly the same text, since a writer has no
 comments to write, with one exception: the `prefixed` variant, which only
-`jsonc` takes, starts the output with the mode-line comment
-`// -*- jsonc -*-` on a line of its own, once, before the first value (and
-not at all when there is no value to write). A `jsonc` reader takes that
-line as the comment it is, so `jsonc:prefixed` output round-trips through
-`--read-format=jsonc`; a `json` reader rejects it.
+`jsonc` takes, starts the output with the mode-line comment `// -*- jsonc -*-`
+on a line of its own, once, before the first value (and not at all when there is
+no value to write). A `jsonc` reader takes that line as the comment it is, so
+`jsonc:prefixed` output round-trips through `--read-format=jsonc`; a `json`
+reader rejects it.
 
 ```
 $ fvi --write-format=json <<<'{ a: 1., b: "é\n", c: [true, null], d: {} }'
@@ -137,7 +137,7 @@ Everything JSON can carry round-trips: a value written as JSON and read back
 is equal to the original, and a JSON text read and written back is the same
 JSON value (in this form's layout). A float written as JSON and read back
 is the same float, so `1.` survives, but it arrives as `1`, which FVAL would
-read as an integer: the trailing dot is this language's distinction, and JSON
+read as an integer: the trailing dot is FVAL1's distinction, and JSON
 has no way to carry it.
 
 ## References

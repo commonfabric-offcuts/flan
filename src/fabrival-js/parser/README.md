@@ -13,8 +13,9 @@ through `CharStream` and the tokenizers, which is where a fast-reading source
 
 ## References
 
-* The manual's `docs/manual/language/` pages: the value syntax this package
-  parses, type by type, and `errors.md` for every syntax error's text and
-  location rule.
+* The manual's `docs/manual/formats/fval1/` pages: the value syntax this
+  package parses, type by type; `docs/manual/fvi-lang/README.md` for the
+  `fvi` language's tag rule; and `docs/manual/errors.md` for every syntax
+  error's text and location rule.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, for
   byte and hash payloads (through `@this/util`).

@@ -7,5 +7,5 @@ built by a static factory on its class.
 
 ## References
 
-* The manual's `docs/manual/language/errors.md`: every language-level message
+* The manual's `docs/manual/errors.md`: every language-level message
   this package produces, verbatim.

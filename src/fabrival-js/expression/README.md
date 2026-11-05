@@ -15,5 +15,5 @@ literals are read by `LangValueParser` (private), a subclass of
 
 ## References
 
-* The manual's `docs/manual/language/expressions.md`: the expression syntax and
+* The manual's `docs/manual/fvi-lang/README.md`: the expression syntax and
   evaluation rules this package implements.

@@ -92,9 +92,12 @@ $ fvi --write-format=compact <<<'[# 0x 01AB 99 27 #]'
 
 ## Accessors
 
+These accessors belong to the [`fvi` language](../../../fvi-lang), not to
+FVAL1.
+
 * `.type` -- `"bytes"`.
 * `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../hashing.md).
+  [hashing](../../../hashing.md).
 * `[index]` -- Gets the byte at the given zero-based index, as an integer in
   the range 0 through 255. An index that is negative or at or beyond the length
   is an error.

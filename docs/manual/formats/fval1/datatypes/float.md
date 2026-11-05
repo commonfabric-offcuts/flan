@@ -110,9 +110,12 @@ $ fvi <<<'-0.0'
 
 ## Accessors
 
+These accessors belong to the [`fvi` language](../../../fvi-lang), not to
+FVAL1.
+
 * `.type` -- `"float"`.
 * `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../hashing.md).
+  [hashing](../../../hashing.md).
 
 No other accessors apply.
 

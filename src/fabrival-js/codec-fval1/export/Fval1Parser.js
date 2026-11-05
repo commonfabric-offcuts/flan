@@ -6,9 +6,10 @@ import { TagSyntax } from '@this/util';
 /** @typedef {import('@this/lexer').Token} Token */
 
 /**
- * Parser for FVAL1, the strict interchange syntax, per the language manual
- * (`docs/manual/language/`). Use the static methods {@link #parseOne} and
- * {@link #parseStream}; an instance is the state of one parse.
+ * Parser for FVAL1, the strict interchange syntax, per the manual's FVAL1
+ * chapter (`docs/manual/formats/fval1/`). Use the static methods
+ * {@link #parseOne} and {@link #parseStream}; an instance is the state of one
+ * parse.
  *
  * The value productions are {@link BaseValueParser}'s. This class adds the
  * document level (a series of values, or exactly one, each optionally

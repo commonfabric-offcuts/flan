@@ -1,12 +1,12 @@
 Hashing
 =======
 
-Every value has a hash: a [`hash`](./datatypes/hash.md) value which identifies
-it by content. Two values that are equal have the same hash, whatever their
-source text looked like, and a hash depends on nothing but the value. The
-language defines two hash algorithms: `fid1`, which hashes every value, and
-`sha256`, which hashes a [`bytes`](./datatypes/bytes.md) value's content
-alone.
+Every value has a hash: a [`hash`](./formats/fval1/datatypes/hash.md) value
+which identifies it by content. Two values that are equal have the same hash,
+whatever their source text looked like, and a hash depends on nothing but the
+value. The language defines two hash algorithms: `fid1`, which hashes every
+value, and `sha256`, which hashes a
+[`bytes`](./formats/fval1/datatypes/bytes.md) value's content alone.
 
 ```
 $ fvi 'value.hashUsing("fid1")' <<<'{ a: 1, b: "two" }'
@@ -21,13 +21,13 @@ $ fvi 'value.hash' <<<'{ a: 1, b: "two" }'
 Two accessors expose hashing, and every type supports both:
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
-  algorithm, a [method form](./expressions.md#steps) step whose one argument
+  algorithm, a [method form](./fvi-lang/README.md#steps) step whose one argument
   is a string. The result is a `hash` whose tag is the algorithm name and
   whose payload is the digest. A name that is not an algorithm the language
   defines is an error (`` Unknown hash algorithm: `<name>`. ``).
 * `.hash` -- The same, with the **default hash algorithm**, which is `fid1`
   unless whatever evaluates the expression names another (`fvi` takes one
-  from its [`--default-hash`](../fvi.md#hashing) option, and the library from
+  from its [`--default-hash`](./fvi.md#hashing) option, and the library from
   its caller). So a value written down with `.hash` means the same thing
   wherever it is read, as long as the same default is in force.
 
@@ -59,16 +59,16 @@ for reference. Where the two disagree, the format wins and this page is wrong.
   fewest bytes that hold it with its sign, preceded by its byte count as a
   length: `0` is `01 00`, `127` is `01 7f`, `128` is `02 00 80`, `-1` is
   `01 ff`, `-128` is `01 80`, and `-129` is `02 ff 7f`.
-* A **string** (format section 4.4) is fed as its UTF-8 bytes, generalized
-  so that an [unpaired surrogate](./README.md#text-encoding) is encoded as
-  the three bytes its code unit value would take (the WTF-8 generalization;
-  a string with no unpaired surrogate encodes exactly as UTF-8). When those
-  bytes number 64 or fewer, the string is fed in the **direct form**, the
-  tag `24`, the byte count as a length, and the bytes; when they number more
-  than 64, in the **hashed form**, the tag `f0` and the 32-byte SHA-256 of
-  the bytes, with no length. The two forms have different tags, so they
-  cannot collide. Every string the stream carries, including record keys,
-  tags, and names, uses this rule, each string on its own.
+* A **string** (format section 4.4) is fed as its UTF-8 bytes, generalized so
+  that an [unpaired surrogate](./formats/fval1/README.md#text-encoding) is
+  encoded as the three bytes its code unit value would take (the WTF-8
+  generalization; a string with no unpaired surrogate encodes exactly as UTF-8).
+  When those bytes number 64 or fewer, the string is fed in the **direct form**,
+  the tag `24`, the byte count as a length, and the bytes; when they number more
+  than 64, in the **hashed form**, the tag `f0` and the 32-byte SHA-256 of the
+  bytes, with no length. The two forms have different tags, so they cannot
+  collide. Every string the stream carries, including record keys, tags, and
+  names, uses this rule, each string on its own.
 
 ### Encoding by type
 

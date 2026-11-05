@@ -1,23 +1,23 @@
 Errors
 ======
 
-Two kinds of error are part of the language: a **syntax error**, reported when
-text does not parse as a value or as an expression, and a **runtime error**,
-reported when an expression cannot be evaluated against a value. This page
-specifies both: when each arises, where a syntax error is located, and the
-exact text of every message.
+Two kinds of error are part of the formats and the `fvi` language: a **syntax
+error**, reported when text does not parse as a value or as an expression, and a
+**runtime error**, reported when an expression cannot be evaluated against a
+value. This page specifies both: when each arises, where a syntax error is
+located, and the exact text of every message.
 
 The texts are part of the specification. An implementation must produce them
 exactly, character for character, so that a user (or a test) sees the same
-report from every implementation. The [conformance suite](../../../conformance)
+report from every implementation. The [conformance suite](../../conformance)
 checks them: a reject case may state the expected syntax error and an `error`
 access line may state the expected runtime error, and an implementation must
 match both.
 
-An implementation also reports misuse of its own programming interface, such
-as an argument of the wrong host-language type, in whatever way is idiomatic
-for its host. Those reports are about the implementation, not the language,
-and this page does not specify them.
+An implementation also reports misuse of its own programming interface, such as
+an argument of the wrong host-language type, in whatever way is idiomatic for
+its host. Those reports are about the implementation, not the formats or the
+language, and this page does not specify them.
 
 ## Syntax errors
 
@@ -70,8 +70,8 @@ comments between tokens are not tokens. A character which begins no token at all
 The location is a 1-based line and column within the text being parsed.
 
 * Lines are separated by line breaks as the [syntax
-  overview](README.md#tokens-whitespace-and-comments) defines them: `\n`,
-  `\r`, or the pair `\r\n`, which counts as one.
+  overview](./formats/fval1/README.md#tokens-whitespace-and-comments) defines
+  them: `\n`, `\r`, or the pair `\r\n`, which counts as one.
 * A column counts code points from the start of the line, so a character
   outside the Basic Multilingual Plane counts once, and a tab counts once.
 * The location of a problem is one of these, as the catalog says for each
@@ -178,11 +178,11 @@ between the backticks instead, so a string shows with its double quotes, as in
 
 Each of these is located at the start of the offending token.
 
-* `Invalid UTF-8 byte sequence at byte <offset>.` -- In text carried as
-  bytes, a byte sequence which is not well-formed UTF-8 (see [Text
-  encoding](./README.md#text-encoding)). `<offset>` is the zero-based offset
-  of the sequence's first byte, in plain decimal; the location is where that
-  sequence begins in the text decoded up to it.
+* `Invalid UTF-8 byte sequence at byte <offset>.` -- In text carried as bytes, a
+  byte sequence which is not well-formed UTF-8 (see [Text
+  encoding](./formats/fval1/README.md#text-encoding)). `<offset>` is the
+  zero-based offset of the sequence's first byte, in plain decimal; the location
+  is where that sequence begins in the text decoded up to it.
 * `Unexpected character: `<char>`.` -- A character which begins no token at
   all, such as `'`, `~`, `=`, or a `/` that begins neither a comment nor a
   primitive type name (`/ x`, `/1`). (A `]` or a `:]` where a value
@@ -215,9 +215,9 @@ Each of these is located at the start of the offending token.
   `@<version>` is not a minimal whole number, such as `Abc@01` or `Abc@`.
 * `Instance tag `<tag>` is outside the FVAL1 tag syntax.` -- In FVAL1, an
   instance tag which the `fvi` language syntax reads but FVAL1 does not: any
-  quoted tag (`"Odd Tag"`, and `"Abc"` too), or an unquoted one outside the
-  [tag syntax](./datatypes/instance.md#syntax), such as `core.Globals` or
-  `Abc@0`. `<tag>` is as written, quotes included. A tag malformed in both
+  quoted tag (`"Odd Tag"`, and `"Abc"` too), or an unquoted one outside the [tag
+  syntax](./formats/fval1/datatypes/instance.md#syntax), such as `core.Globals`
+  or `Abc@0`. `<tag>` is as written, quotes included. A tag malformed in both
   syntaxes is `Invalid tag` or `Invalid tag version` instead.
 * `Hash tag `<tag>` is outside the FVAL1 tag syntax.` -- The same, for a
   hash's algorithm tag, such as `"x-y"` or `a.b`.
@@ -289,19 +289,19 @@ type name as written.
 
 ## JSON syntax errors
 
-Text read as [JSON or JSONC](./json.md), or as [FVJ1](./fvj1.md) (which is
-JSON), is mostly subject to JSON syntax errors, reported with the messages
-above: `Expected <what>.` and `` Unexpected token `<token>`; expected
+Text read as [JSON or JSONC](./formats/json.md), or as [FVJ1](./formats/fvj1.md)
+(which is JSON), is mostly subject to JSON syntax errors, reported with the
+messages above: `Expected <what>.` and `` Unexpected token `<token>`; expected
 <what>. `` with JSON's tokens (`{`, `}`, `[`, `]`, `,`, `:`, strings, numbers,
 and the words `true`, `false`, and `null`), `` Unexpected word `<word>`. `` for
-any other word, `` Invalid number: `<token>`. `` for a number-like token
-outside JSON's number grammar, `` Invalid escape: `\<char>`. `` for an escape
-JSON does not have, `Unterminated string.`, `Expected a value; found none.`
-for a text with no value where one is required, and `` Unexpected character:
-`<char>`. ``. Whitespace between tokens is JSON's only (space, tab, newline,
-carriage return); in JSON and FVJ1 a `/` outside a string is an unexpected
-character, while in JSONC it begins a comment, and a block comment that never
-ends is `Unterminated block comment.`, located at its start.
+any other word, `` Invalid number: `<token>`. `` for a number-like token outside
+JSON's number grammar, `` Invalid escape: `\<char>`. `` for an escape JSON does
+not have, `Unterminated string.`, `Expected a value; found none.` for a text
+with no value where one is required, and `` Unexpected character: `<char>`. ``.
+Whitespace between tokens is JSON's only (space, tab, newline, carriage return);
+in JSON and FVJ1 a `/` outside a string is an unexpected character, while in
+JSONC it begins a comment, and a block comment that never ends is `Unterminated
+block comment.`, located at its start.
 
 The messages particular to JSON, each located at the start of the offending
 token (a key's location is that of the key):
@@ -361,8 +361,8 @@ line.
 ## Runtime errors
 
 A runtime error arises while evaluating an [accessor
-expression](./expressions.md) in an environment. Evaluation stops at the first
-step that fails, and the message names that step:
+expression](./fvi-lang/README.md) in an environment. Evaluation stops at the
+first step that fails, and the message names that step:
 
 ```
 In step `<step>`: <message>
@@ -423,13 +423,13 @@ reported without the `In step` wrapper, is an unbound variable:
 
 ### FVAL1 encoding errors
 
-Writing a value as FVAL1 is a runtime error for a value with a tag outside
-the [tag syntax](./datatypes/instance.md#syntax)
+Writing a value as FVAL1 is a runtime error for a value with a tag outside the
+[tag syntax](./formats/fval1/datatypes/instance.md#syntax)
 (`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
 prefix): one with a prefix and no version, such as `core.Globals`, one with a
-version of `0`, or one which only the quoted syntax can spell. The
-[runtime library](../runtime)'s values are refused this way. The
-[`debug` form](../debug.md) writes all of them. The message has no `In step`
+version of `0`, or one which only the quoted syntax can spell. The [runtime
+library](./runtime)'s values are refused this way. The [`debug`
+form](./formats/debug.md) writes all of them. The message has no `In step`
 prefix:
 
 * `` Cannot write the instance tag `<tag>` as FVAL1. `` -- An instance's tag.
@@ -437,12 +437,12 @@ prefix:
 
 ### FVJ1 encoding errors
 
-Writing a value as [FVJ1](./fvj1.md) is a runtime error for an instance whose
-tag the format cannot carry. The message has no `In step` prefix:
+Writing a value as [FVJ1](./formats/fvj1.md) is a runtime error for an instance
+whose tag the format cannot carry. The message has no `In step` prefix:
 
-* `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside
-  the [tag syntax](./datatypes/instance.md#syntax), as for FVAL1 above. The
-  [runtime library](../runtime)'s values are refused this way.
+* `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside the
+  [tag syntax](./formats/fval1/datatypes/instance.md#syntax), as for FVAL1
+  above. The [runtime library](./runtime)'s values are refused this way.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
 * `` Instance tag `<tag>` is an FVJ1 special form. `` -- The tag is `hole`,
@@ -451,13 +451,13 @@ tag the format cannot carry. The message has no `In step` prefix:
 
 ### JSON encoding errors
 
-Writing a value as [JSON](./json.md) is a runtime error for a value JSON has
-no form for; nothing is converted (death before confusion). The message has
+Writing a value as [JSON](./formats/json.md) is a runtime error for a value JSON
+has no form for; nothing is converted (death before confusion). The message has
 no `In step` prefix:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `integer` (JSON has only floats), `undefined`, `symbol`, `bytes`,
-  `hash`, `instance` (the [runtime library](../runtime)'s values included),
+  `hash`, `instance` (the [runtime library](./runtime)'s values included),
   and the primitive types.
 * `` Cannot write the float `<spelling>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
@@ -471,4 +471,4 @@ for a syntax error, `fvi: <source>:<line>:<column>: <message>`, and for a
 runtime error, `fvi: <source>: In step ...`. A program that does not parse is
 a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with
 `<path>:` before the line when the program is loaded from a file
-(`--load-from`). See the [`fvi` manual](../fvi.md).
+(`--load-from`). See the [`fvi` manual](./fvi.md).

@@ -8,7 +8,7 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
 
 /**
  * Abstract base class for all `FabricValue`s. Every one of the datatypes in
- * the language manual is a concrete subclass, and nothing else is a
+ * the manual is a concrete subclass, and nothing else is a
  * `FabricValue`. (Notably, `Hole` is not; it is a sentinel which can only
  * appear inside an array.)
  *

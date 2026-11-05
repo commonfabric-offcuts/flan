@@ -6,7 +6,7 @@ import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output
 import { Base64Url, IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
 
 /**
- * Converter from `FabricValue`s to FVAL1 text, per the language manual:
+ * Converter from `FabricValue`s to FVAL1 text, per the manual's FVAL1 chapter:
  * compact single-line form and simple indented form. The text comes either
  * plain ({@link Fval1Stringifier.stringify}) or as a sequence of spans
  * ({@link Fval1Stringifier.spans}), each a piece of text with its kind, which a

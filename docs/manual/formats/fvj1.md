@@ -17,8 +17,8 @@ writes, and which it refuses.
 ## Reading
 
 An FVJ1 text is the prefix `fvj1:` and then one JSON value, carried as UTF-8
-under the same [text encoding](./README.md#text-encoding) rules as the value
-syntax. JSON whitespace
+under the same [text encoding](./fval1/README.md#text-encoding) rules as
+FVAL1. JSON whitespace
 (space, tab, newline, carriage return) may appear before the prefix, between
 the prefix and the JSON, inside the JSON wherever JSON allows it, and after.
 A series of values is simply one such text after another. Reading follows the
@@ -40,26 +40,24 @@ The JSON value becomes a `FabricValue` by this mapping:
 | `{"/<Tag>":<state>}`, `<Tag>` a standard type | The corresponding type, from its state; see the next table. |
 | `{"/<Tag>":<state>}`, any other tag (other than `hole`, `object`, and `quote`) | `instance` with that tag and the state, read normally, as its payload. |
 
-A tag is in the [tag syntax](./datatypes/instance.md#syntax) the interchange
-formats share: zero or more prefixes, each followed by `.`, then a name, and
-then `@` and a version, with nothing before or after. Each prefix and the
-name is an ASCII letter followed by ASCII letters and digits, in any case,
+A tag is in the [tag syntax](./fval1/datatypes/instance.md#syntax) the
+interchange formats share: zero or more prefixes, each followed by `.`, then a
+name, and then `@` and a version, with nothing before or after. Each prefix and
+the name is an ASCII letter followed by ASCII letters and digits, in any case,
 and a version is a decimal integer of at least 1 with no leading zero; the
-version is optional on a tag with no prefix and required on one with a
-prefix. So `Bytes@1`, `Abc123@1234`, `widget`, `core.Thing@1`,
-`Sys.Boop@1`, and `sys.beep.Boop@1` are tags. A tag's prefixes carry no
-meaning of their own: a prefixed tag which is not a standard type reads as an
-`instance` like any other. The names of the special forms, `hole`, `object`,
-and `quote`, are tags by the syntax, but each is read as its form, never as
-an instance. Any other key beginning with `/` is a reserved-form violation
-and is refused: a bare `/`, a key that is not a tag (`/Bytes@0`,
-`/Bytes@01`, `/ Bytes@1`, `/By-tes@1`, `/sys.Boop`, which has a prefix and no
-version, and `/sys..Boop@1` and `/.Boop@1`, which have an empty prefix), a
-reserved key
-in an object that has other keys (`{"/object":{"a":1},"b":2}`,
-`{"/quote":1,"a":1}`), `/hole` anywhere but directly inside an array or with a
-count that is not a positive integer, and `/object` over anything but an
-object.
+version is optional on a tag with no prefix and required on one with a prefix.
+So `Bytes@1`, `Abc123@1234`, `widget`, `core.Thing@1`, `Sys.Boop@1`, and
+`sys.beep.Boop@1` are tags. A tag's prefixes carry no meaning of their own: a
+prefixed tag which is not a standard type reads as an `instance` like any other.
+The names of the special forms, `hole`, `object`, and `quote`, are tags by the
+syntax, but each is read as its form, never as an instance. Any other key
+beginning with `/` is a reserved-form violation and is refused: a bare `/`, a
+key that is not a tag (`/Bytes@0`, `/Bytes@01`, `/ Bytes@1`, `/By-tes@1`,
+`/sys.Boop`, which has a prefix and no version, and `/sys..Boop@1` and
+`/.Boop@1`, which have an empty prefix), a reserved key in an object that has
+other keys (`{"/object":{"a":1},"b":2}`, `{"/quote":1,"a":1}`), `/hole` anywhere
+but directly inside an array or with a count that is not a positive integer, and
+`/object` over anything but an object.
 
 The two escapes compose, and each is read on its own terms where it appears:
 inside `/object` the inner object's keys are literal but its values are read
@@ -86,7 +84,7 @@ The standard types and their states, exactly as the wire format defines them:
 | `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the hash non-empty | `hash` |
 | `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":<base64url>,"privateKey":<base64url>}` | `keyPair` |
 | `RegExp@1` | `{"source":<string>,"flags":<string>,"flavor":<string>}`, all three required; see below | `regExp` |
-| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are the [`unavailable`](./datatypes/unavailable.md) type's | `unavailable` |
+| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are the [`unavailable`](./fval1/datatypes/unavailable.md) type's | `unavailable` |
 
 A state of the wrong shape (a string where an object is required, a number
 where a string is), with a missing or extra property, or with a value outside
@@ -113,13 +111,13 @@ with no leading `0x00` or `0xff` byte the sign does not need. `AAA` (`00 00`),
 `AH8` (`00 7f`), `__8` (`ff ff`), and `_4A` (`ff 80`) are refused; `AA`,
 `fw`, `_w`, and `gA` are the spellings of `0`, `127`, `-1`, and `-128`.
 
-A `RegExp@1` state names its pattern's dialect in `flavor`, and the format
-has no default flavor and requires no implementation to construct any. This
-implementation constructs no flavor: it stores every pattern and flag string
-as written and validates none, as the [`regExp`](./datatypes/regExp.md) type
-says, so `{"source":"(","flags":"","flavor":"es2025"}` reads as a `regExp`.
-(A `labs` fixture entry that requires constructing a flavor does not apply
-here; see [Implementation guarantees](#implementation-guarantees).)
+A `RegExp@1` state names its pattern's dialect in `flavor`, and the format has
+no default flavor and requires no implementation to construct any. This
+implementation constructs no flavor: it stores every pattern and flag string as
+written and validates none, as the [`regExp`](./fval1/datatypes/regExp.md) type
+says, so `{"source":"(","flags":"","flavor":"es2025"}` reads as a `regExp`. (A
+`labs` fixture entry that requires constructing a flavor does not apply here;
+see [Implementation guarantees](#implementation-guarantees).)
 
 The Fabric data model's own instance types, `Link@1`, `Map@1`, `Set@1`,
 `Error@1`, and `Problematic@1`, are not standard types here: they read as
@@ -163,7 +161,7 @@ that specification requires, not a preference.
 |---------------|------|
 | `null`, `boolean` | `null`, `true`, `false` |
 | `string` | a JSON string; see below for the escaping |
-| `float`, finite and not negative zero | a JSON number, in the same shortest round-trip digits as [FVAL](./datatypes/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324` |
+| `float`, finite and not negative zero | a JSON number, in the same shortest round-trip digits as [FVAL](./fval1/datatypes/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324` |
 | `float`, otherwise | `{"/SpecialNumber@1":"-0"}`, `"NaN"`, `"+Infinity"`, or `"-Infinity"` |
 | `integer` | `{"/BigInt@1":<base64url>}`, unpadded |
 | the temporal types | likewise, under `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` |
@@ -191,7 +189,7 @@ An instance can be written only if its tag is a tag by the rule above, is
 not one of the standard types in the second table, and is not the name of a
 special form (`hole`, `object`, or `quote`, which a reader would take as that
 form). Writing any other instance (or a value containing one) is a
-[runtime error](./errors.md#fvj1-encoding-errors). An instance FVAL1 can
+[runtime error](../errors.md#fvj1-encoding-errors). An instance FVAL1 can
 write, FVJ1 can too, but for those standard types and special forms:
 `[: com.example.Widget@2: 1. :]` is written as
 `fvj1:{"/com.example.Widget@2":1}`, and `[: widget: 1. :]` as
@@ -204,7 +202,7 @@ which only the quoted syntax can spell.
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
-  the authority this page maps onto this language's types; and section 2.5 of
+  the authority this page maps onto `FabricValue` types; and section 2.5 of
   `1-fabric-values.md`, the type-tag syntax the format shares with every other
   interchange format, which the tag syntax here extends (any case in each
   component, and no version required on a tag with no prefix), ahead of the

@@ -9,13 +9,14 @@ writing) intentionally minimal.
 In a single run, `fvi`:
 
 1. Reads one or more values, from stdin or from the command line.
-2. Optionally evaluates an [expression](./language/expressions.md)
+2. Optionally evaluates an [expression](./fvi-lang/README.md)
    against each value.
 3. Writes each result to stdout in one of the defined
-   [output forms](./language/README.md#output-forms).
+   [output forms](./formats/fval1/README.md#output-forms).
 
-The syntax of values and expressions is covered by the [language
-manual](./language); this page covers how the tool is driven from a shell.
+The syntax of values is covered by the [FVAL1](./formats/fval1) chapter and
+that of expressions by the [`fvi` language](./fvi-lang) page; this page
+covers how the tool is driven from a shell.
 
 ## Synopsis
 
@@ -100,8 +101,8 @@ is two values. Whitespace and comments between values are allowed and
 ignored, just as they are within a value.
 
 Input bytes, from stdin or a file, are decoded as UTF-8 (see [Text
-encoding](./language/README.md#text-encoding)); an invalid byte sequence is a
-syntax error, located where it occurs.
+encoding](./formats/fval1/README.md#text-encoding)); an invalid byte sequence is
+a syntax error, located where it occurs.
 
 Zero values is fine: there is no output, and the run succeeds.
 
@@ -312,16 +313,15 @@ like options.
 `--no-read` reads no input at all: stdin is not opened, and the expression list
 is evaluated exactly once, with its results written as usual. Since nothing is
 read, the environment does not bind `value`: every expression must stand on a
-literal or on [`globals`](./runtime/globals.md) (see the
-[expressions](./language/expressions.md) page), and an expression argument (or
-`--load-from`) is required. An expression that mentions `value` (the usage
-error says so: ``Unbound variable: `value` (there is no input with
-`--no-read`).``) or any other variable, a missing expression, `--read-from`,
-and `--read-value` are each a usage error. `--read-format` is accepted
-alongside `--no-read`, though it has nothing to describe yet: it names the
-default format for whatever reading may later be done from an expression.
-This is the option for computing something from values written on the
-command line:
+literal or on [`globals`](./runtime/globals.md) (see the [`fvi`
+language](./fvi-lang/README.md) page), and an expression argument (or
+`--load-from`) is required. An expression that mentions `value` (the usage error
+says so: ``Unbound variable: `value` (there is no input with `--no-read`).``) or
+any other variable, a missing expression, `--read-from`, and `--read-value` are
+each a usage error. `--read-format` is accepted alongside `--no-read`, though it
+has nothing to describe yet: it names the default format for whatever reading
+may later be done from an expression. This is the option for computing something
+from values written on the command line:
 
 ```
 $ fvi --no-read '[1, 2, 3].length'
@@ -337,7 +337,7 @@ is none: ``fvi: In step `<step>`: <message>``.
 
 ### Reading FVJ1
 
-`--read-format=fvj1` reads the input as the [FVJ1 encoding](./language/fvj1.md)
+`--read-format=fvj1` reads the input as the [FVJ1 encoding](./formats/fvj1.md)
 instead of FVAL, with either `multi` or `whole-file`. With `multi` the input
 is a series of `fvj1:` texts, with JSON whitespace allowed between them.
 
@@ -359,7 +359,7 @@ line and column.
 
 ### Reading JSON and JSONC
 
-`--read-format=json` reads the input as plain [JSON](./language/json.md), and
+`--read-format=json` reads the input as plain [JSON](./formats/json.md), and
 `--read-format=jsonc` as JSON with `//` and `/* */` comments, with either
 `multi` or `whole-file`. With `multi` the input is a series of JSON texts, with
 whitespace (and comments, for JSONC) allowed between. Every JSON number is a
@@ -385,12 +385,12 @@ The first non-option command-line argument is an expression list, one or more
 expressions separated by `;` (a single `;` is allowed at the end), to evaluate
 against each value that was read; the arguments after it are the expression's
 [arguments](#arguments). (With `--load-from`, the list comes from a file
-instead; see [below](#loading-the-program-from-a-file).) The expression list
-is the program, written in the `fvi` language syntax: its literals are
-FVAL1's, plus the tags FVAL1 refuses (see the
-[expressions](./language/expressions.md) page), so a program can make a value
-that no FVAL1 input can. Expressions are evaluated in an environment of
-variable bindings, and `fvi` binds exactly two variables:
+instead; see [below](#loading-the-program-from-a-file).) The expression list is
+the program, written in the `fvi` language syntax: its literals are FVAL1's,
+plus the tags FVAL1 refuses (see the [`fvi` language](./fvi-lang/README.md)
+page), so a program can make a value that no FVAL1 input can. Expressions are
+evaluated in an environment of variable bindings, and `fvi` binds exactly two
+variables:
 
 * `value`, to the value that was read (with `--no-read`, it is not bound; see
   [Reading nothing](#reading-nothing)).
@@ -403,16 +403,15 @@ variable bindings, and `fvi` binds exactly two variables:
   `core.Globals`, hashed as one; FVAL1 refuses to write it for its tag, and
   `--write-format=debug` writes it as the instance it is.
 
-Any other variable in the expression list is a usage error, ``Unbound
-variable: `<name>`.``, naming the first such variable in the order written and
-found before any input is read. Passing no expression argument is the same as
-just passing `value`, which is why the examples above simply echo their input
-back in canonical form. The expression language itself
-(variables, literals, the bracket, getter, and method steps, and what each
-yields) is specified in the language manual's
-[expressions](./language/expressions.md) page, and each
-[datatype](./language/datatypes) page lists the accessors that apply to that
-type.
+Any other variable in the expression list is a usage error, ``Unbound variable:
+`<name>`.``, naming the first such variable in the order written and found
+before any input is read. Passing no expression argument is the same as just
+passing `value`, which is why the examples above simply echo their input back in
+canonical form. The expression language itself (variables, literals, the
+bracket, getter, and method steps, and what each yields) is specified in the
+[`fvi` language](./fvi-lang/README.md) page, and each
+[datatype](./formats/fval1/datatypes) page lists the accessors that apply to
+that type.
 
 For each value read, every expression of the list is evaluated in order and
 each result is written, so the output is grouped by value. That holds for an
@@ -478,7 +477,7 @@ is the usage error an expression argument would give, located in the file:
 
 The `.hash` accessor is `.hashUsing(<default>)`, where the default hash
 algorithm is `fid1` unless `--default-hash=<name>` names another, `fid1` or
-`sha256`; see the [hashing](./language/hashing.md) page. Any other name is a
+`sha256`; see the [hashing](./hashing.md) page. Any other name is a
 usage error. (`sha256` hashes only `bytes` values, so with it, `.hash` on any
 other value is an error.)
 
@@ -502,7 +501,7 @@ spelled, so `fvi` with no expression works as a pretty-printer or a normalizer.
 The form is selected with `--write-format=<format>[:<variants>]`:
 
 * `<format>` is `fval1` (FVAL, the default), `fvj1`, `json`, `jsonc`, or
-  [`debug`](./debug.md).
+  [`debug`](./formats/debug.md).
 * `<variants>` is a comma-separated list drawn from `simple-indented`,
   `compact`, and `prefixed`. The first two are mutually exclusive, and
   `simple-indented` is what a format without variants gets. `prefixed`
@@ -519,7 +518,7 @@ variants, variants on `fvj1`, or `prefixed` on `json` or `debug` is a usage
 error.
 
 A result FVAL1 cannot write, a value with an instance or hash tag outside the
-[tag syntax](./language/datatypes/instance.md#syntax) (such as `globals`,
+[tag syntax](./formats/fval1/datatypes/instance.md#syntax) (such as `globals`,
 tagged `core.Globals`), is a runtime error, reported like an access error and
 stopping the run; `--write-format=debug` writes it.
 
@@ -589,10 +588,10 @@ another program line by line, or compared textually.
 
 ### `debug`
 
-`--write-format=debug` writes each result in the [`debug` form](./debug.md),
-which never fails: FVAL1 for every value FVAL1 can write, and otherwise the
-same layout with the tags FVAL1 refuses written anyway. It takes
-`simple-indented` (the default) and `compact`, but not `prefixed`.
+`--write-format=debug` writes each result in the [`debug`
+form](./formats/debug.md), which never fails: FVAL1 for every value FVAL1 can
+write, and otherwise the same layout with the tags FVAL1 refuses written anyway.
+It takes `simple-indented` (the default) and `compact`, but not `prefixed`.
 
 ```
 $ fvi --no-read --write-format=debug:compact '[: "Odd Tag": [# "x-y": AA #] :]'
@@ -610,7 +609,7 @@ $ fvi --no-read --write-format=debug 'globals' one
 ### FVJ1
 
 `--write-format=fvj1` writes each result in the [FVJ1
-encoding](./language/fvj1.md), one text per line. This is the canonical FVJ1
+encoding](./formats/fvj1.md), one text per line. This is the canonical FVJ1
 form: `fvj1:` and compact JSON with keys in code point order.
 
 ```
@@ -627,7 +626,7 @@ access error and stopping the run.
 ### JSON
 
 `--write-format=json` writes each result as plain
-[JSON](./language/json.md), in an indented form like the simple indented
+[JSON](./formats/json.md), in an indented form like the simple indented
 form, and `json:compact` in a compact form with no whitespace at all;
 `--write-format=jsonc` writes exactly the same text, and `jsonc:prefixed`
 writes the mode-line comment `// -*- jsonc -*-` as the first line of the
@@ -746,12 +745,12 @@ fvi: <source>: In step `<step>`: <message>   (a runtime error)
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
 `--read-value #<N>` for the N-th `--read-value` option; with `--no-read` there
 is no source, and the runtime-error form is `fvi: In step ...` with no
-`<source>:` part. The rest is the error's message, which the language manual's
-[errors page](./language/errors.md) specifies exactly, so every implementation
-of `fvi` reports the same text. An expression that does not parse is reported as
-a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with the
-same `<message>` the errors page specifies; for a program loaded with
-`--load-from`, the location is `<path>:<line>:<column>`.
+`<source>:` part. The rest is the error's message, which the manual's [errors
+page](./errors.md) specifies exactly, so every implementation of `fvi` reports
+the same text. An expression that does not parse is reported as a usage error,
+`fvi: Invalid expression: <line>:<column>: <message>`, with the same `<message>`
+the errors page specifies; for a program loaded with `--load-from`, the location
+is `<path>:<line>:<column>`.
 
 ## Typical shell usage
 
@@ -805,9 +804,9 @@ See the `README.md` in each of those directories, and
 * Node's [single-executable
   applications](https://nodejs.org/api/single-executable-applications.html): the
   standalone binary.
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project:
-  the FVJ1 format (`--read-format=fvj1`, `--write-format=fvj1`) and the `fid1`
-  and `sha256` hash algorithms, through the language manual's pages on them.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project: the
+  FVJ1 format (`--read-format=fvj1`, `--write-format=fvj1`) and the `fid1` and
+  `sha256` hash algorithms, through the manual's pages on them.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON
   (`--read-format=json`, `--write-format=json`, and the `jsonc` variants),
-  through the language manual's [JSON page](./language/json.md).
+  through the manual's [JSON page](./formats/json.md).

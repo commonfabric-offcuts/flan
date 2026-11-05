@@ -50,8 +50,10 @@ true
 ## Where to look
 
 * [`docs/manual`](./docs/manual): the manual, covering the
-  [language](./docs/manual/language) (datatypes, syntax, output forms,
-  accessors), the [`fvi` CLI tool](./docs/manual/fvi.md), and the
+  [formats](./docs/manual/formats) (FVAL1 with its datatypes, syntax, and
+  output forms; FVJ1; JSON; `debug`), the
+  [`fvi` language](./docs/manual/fvi-lang) (expressions and accessors), the
+  [`fvi` CLI tool](./docs/manual/fvi.md), and the
   [`fabrival` library](./docs/manual/fabrival.md).
 * [`docs/development`](./docs/development): building, testing, coding
   guidelines, and implementation notes.

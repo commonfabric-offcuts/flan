@@ -13,6 +13,6 @@ no prefixed variant.
 
 ## References
 
-* The manual's `docs/manual/debug.md`: the form, which this package
-  implements; and `docs/manual/language/datatypes/instance.md`, the tag
+* The manual's `docs/manual/formats/debug.md`: the form, which this package
+  implements; and `docs/manual/formats/fval1/datatypes/instance.md`, the tag
   syntax and the unquoted syntax the `fvi` language reads beyond it.

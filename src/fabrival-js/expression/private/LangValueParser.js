@@ -4,7 +4,7 @@ import { BaseValueParser } from '@this/parser';
 
 /**
  * Parser for the value grammar of the `fvi` language syntax, the literals of
- * an expression, per the manual's expressions page: FVAL1's value grammar
+ * an expression, per the manual's `fvi` language page: FVAL1's value grammar
  * ({@link BaseValueParser}'s productions) with the broad tag forms, which
  * FVAL1 refuses, admitted. An instance or hash tag may be any string literal
  * (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an

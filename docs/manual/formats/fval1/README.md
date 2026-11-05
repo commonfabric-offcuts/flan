@@ -1,12 +1,15 @@
-Language
-========
+FVAL1
+=====
 
-This is the manual for the language for writing and accessing `FabricValue`s.
-Its native text syntax is the **Fabric Value** syntax, **FVAL** for
-short; a file holding FVAL text takes the suffix `.fval`. FVAL names the
-family of formats, with no version in the name; `fval1` is the current
-version, and a `.fval` file identifies its version by the `fval1:` prefix
-rather than by its suffix, so a future `fval2` could share the suffix.
+FVAL1 is the native text syntax for `FabricValue`s: a strict syntactic
+representation of the data model, for writing values as text and for turning
+values back into text. It is what `fvi` reads on its input and writes on its
+output by default, and what the `fabrival` library parses and produces.
+
+FVAL, short for **Fabric Value** syntax, names the family of formats, with
+no version in the name; `fval1` is the current version. A file holding FVAL
+text takes the suffix `.fval`, and identifies its version by the `fval1:`
+prefix rather than by its suffix, so a future `fval2` could share the suffix.
 
 A `FabricValue` is a piece of data drawn from a fixed set of
 [datatypes](./datatypes). That set covers everything representable in JSON, a
@@ -14,18 +17,13 @@ handful of additional types that cover further territory available in
 JavaScript (such as `undefined`, symbols, byte arrays, and arbitrary-precision
 integers), and a general-purpose "instance" type for type-tagged data.
 
-The language has two parts:
+FVAL1 is a syntax for values only. The output forms (compact and simple
+indented) are both FVAL1. Navigating within a value, computing a value, and
+referring to a variable belong to the [`fvi` language](../../fvi-lang), which
+extends FVAL1.
 
-* The **value syntax**, FVAL, for writing values as text, and for turning
-  values back into text. This is what `fvi` reads on its input and writes on
-  its output by default, and what the `fabrival` library parses and produces.
-  The output forms (compact and simple indented) are both FVAL.
-* An **accessor syntax** for navigating within a value: picking out an element
-  of an array, a property of a record, the payload of an instance, the length
-  of a string, and so on.
-
-FVAL looks a lot like JSON and JavaScript, and the resemblance is
-intentional. The differences are intentional too. This language is its own
+FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
+intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
 spacing in numbers, `void` array holes, or the `[: ... :]` delimiters), the
 divergence is by design rather than by accident.
@@ -34,10 +32,10 @@ divergence is by design rather than by accident.
 
 ### Text encoding
 
-The language is defined over Unicode code points: a text is a sequence of
-code points, and every rule below, and every location in an error message, is
-in those terms. When a text is carried as bytes, the encoding is UTF-8. This
-applies to FVAL, to [FVJ1](./fvj1.md), and to [JSON and JSONC](./json.md)
+FVAL1 is defined over Unicode code points: a text is a sequence of code
+points, and every rule below, and every location in an error message, is in
+those terms. When a text is carried as bytes, the encoding is UTF-8. This
+applies to FVAL1, to [FVJ1](../fvj1.md), and to [JSON and JSONC](../json.md)
 alike.
 
 * Input bytes must be well-formed UTF-8. An invalid byte sequence is a syntax
@@ -153,14 +151,21 @@ describes as a token.
 
 Contents:
 
-* [Datatypes](./datatypes)
-* [Expressions](./expressions.md)
-* [Hashing](./hashing.md): `.hash` and `.hashUsing()`, and the `fid1`
-  algorithm.
-* [FVJ1](./fvj1.md): the JSON-based wire format, and how values map onto it.
-* [JSON and JSONC](./json.md): plain JSON, with and without comments, and
+* [Datatypes](./datatypes): the syntax and output of each type.
+
+See also:
+
+* [FVJ1](../fvj1.md): the JSON-based wire format, and how values map onto it.
+* [JSON and JSONC](../json.md): plain JSON, with and without comments, and
   how values map onto it, and what cannot.
-* [Errors](./errors.md)
+* [The `debug` output form](../debug.md): a way to write any value at all,
+  including those FVAL1 refuses, for a person to read.
+* [The `fvi` language](../../fvi-lang): expressions, and how the language
+  extends FVAL1.
+* [Hashing](../../hashing.md): `.hash` and `.hashUsing()`, and the `fid1`
+  algorithm.
+* [Errors](../../errors.md): the text of every error, syntax errors
+  included.
 
 ## References
 

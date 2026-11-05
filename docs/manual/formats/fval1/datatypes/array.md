@@ -71,9 +71,12 @@ $ fvi <<<'[void * 1, 2, void * 0x2, void]'
 
 ## Accessors
 
+These accessors belong to the [`fvi` language](../../../fvi-lang), not to
+FVAL1.
+
 * `.type` -- `"array"`.
 * `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../hashing.md).
+  [hashing](../../../hashing.md).
 * `[index]` -- Gets the element at the given zero-based index. An index that is
   negative, at or beyond the length, or at a hole is an error.
 * `.length` -- Gets the length, which includes holes.

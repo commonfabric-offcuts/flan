@@ -1,5 +1,12 @@
-Language: expressions
-=====================
+The `fvi` language
+==================
+
+The `fvi` language is the language of expressions that `fvi` evaluates, and
+that the `fabrival` library evaluates for any context embedding it. It is a
+strict superset of [FVAL1](../formats/fval1/README.md), in both its values
+and its syntax: every FVAL1 value is an expression of the language, which
+evaluates to that value. The language is only ever evaluated; no read format
+names it.
 
 An expression names a part of a value. Starting from a base value, each step
 picks out something about the value it is applied to (an element, a property,
@@ -10,28 +17,60 @@ in an **environment**, a set of bindings of names to values, which is how the
 expression gets at the value being operated on: the context that invokes the
 runtime decides what the environment binds.
 
-This page is the specification of the expression language: its syntax, how
-expressions are evaluated, and how they fail. It does not list every accessor:
-each [datatype](./datatypes) page lists the accessors that apply to that type,
-and the [datatypes overview](./datatypes/README.md#accessors) gives the
-baseline definition of each accessor name and lists the methods. The `fvi`
-tool's use of expressions, including how a list of them is evaluated against
-each value read, is described in the [`fvi` manual](../fvi.md#expressions).
+This page is the specification of the language: how it extends FVAL1, its
+syntax, how expressions are evaluated, and how they fail. It does not list
+every accessor: each [datatype](../formats/fval1/datatypes) page lists the
+accessors that apply to that type, and the [datatypes
+overview](../formats/fval1/datatypes/README.md#accessors) gives the baseline
+definition of each accessor name and lists the methods. The `fvi` tool's use
+of expressions, including how a list of them is evaluated against each value
+read, is described in the [`fvi` manual](../fvi.md#expressions).
 
-## Syntax
+## How the language extends FVAL1
 
-```
-expressionList ::= expression (";" expression)* ";"?
-expression     ::= base step*
-base           ::= variable | literal | "(" expression ")"
-variable       ::= identifier
-step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
-key            ::= string | integer
-name           ::= identifier | string
-arguments      ::= value ("," value)*
+The language starts from FVAL1 and adds to it. Everything it does not add is
+FVAL1's: the text encoding, the tokens, whitespace, and comments, and the
+syntax of every literal value, as the [FVAL1](../formats/fval1/README.md)
+chapter specifies them. The additions:
 
-a[k]  is defined as  a."[]"(k)
-```
+* **Steps.** A value may be followed by steps, each of which picks out
+  something about the value before it: `[1, 2, 3].length`,
+  `value["x"][2]`. A step is a getter (`.name`), a method call
+  (`.name(arguments)`), or the bracket form (`[key]`). FVAL1 has no steps;
+  the accessors are the language's, and each datatype page lists the ones
+  its type has.
+* **Variables.** An identifier where a value could begin, other than a word
+  the value syntax reserves, is a variable: a reference to a binding, such as
+  `value` or `globals`. In FVAL1, such a word is a syntax error.
+* **Environments.** An expression is evaluated in an environment, which binds
+  names to values. The context running the evaluation decides what it binds:
+  `fvi` binds `value` to the value read and `globals` to what the host
+  provides.
+* **Parentheses.** `(` expression `)` makes any expression the base of
+  further steps: `(1).type`, `(value["a"]).length`.
+* **Quoted member names.** The name after a `.` may be a quoted string, as a
+  record key may: `value."length"` is `value.length`, and a name which is not
+  an identifier is spelled this way.
+* **`[]` as a method.** The bracket form is not an operation of its own:
+  `a[k]` is a spelling of `a."[]"(k)`, a call of the method named `[]`.
+* **Tags beyond the tag rule.** An instance or hash tag in a literal may be
+  outside FVAL1's [tag syntax](../formats/fval1/datatypes/instance.md#syntax):
+  unquoted with prefixes and no version (`core.Globals`), unquoted with a
+  version of `0` (`Abc@0`), or quoted (`[: "Odd Tag": 1 :]`). Such a value is
+  a value like any other, but FVAL1 cannot write it; the
+  [`debug` form](../formats/debug.md) can.
+* **Expression lists.** Several expressions separated by `;` are evaluated
+  in order, in one environment, each yielding its own result:
+  `value.type; value.length`.
+
+A literal remains purely literal: a variable inside one is a syntax error, as
+it is in FVAL1. And a literal never carries the `fval1:` format prefix, which
+names a text of FVAL1 rather than a part of a program.
+
+## Expressions
+
+An expression is a **base** followed by zero or more **steps**. The names in
+backticks below are those of the [grammar](#grammar) at the end of this page.
 
 * A `variable` is an identifier (the same syntax as an unquoted record key: a
   letter followed by letters and digits), which names a binding in the
@@ -49,11 +88,11 @@ a[k]  is defined as  a."[]"(k)
   here is the `fvi` language syntax's, which is FVAL1's with one extension:
   an instance or hash tag may be outside the tag syntax, quoted or unquoted
   (`[: "Odd Tag": 1 :]`, `[: core.Globals: {} :]`, `[: Abc@0: 1 :]`), as the
-  [`instance`](./datatypes/instance.md#syntax) page describes. FVAL1 input
-  refuses such tags. A literal is
-  purely literal: a variable is not a reference inside one, so `[value]` is a
-  syntax error, as it is in any FVAL text. (Expressions that refer to
-  variables from inside a literal are not yet part of the language.)
+  [`instance`](../formats/fval1/datatypes/instance.md#syntax) page
+  describes. FVAL1 input refuses such tags. A literal is purely literal: a
+  variable is not a reference inside one, so `[value]` is a syntax error, as
+  it is in any FVAL text. (Expressions that refer to variables from inside a
+  literal are not yet part of the language.)
 * A base may also be a **parenthesized expression**: `(` then a single
   expression (a base and its steps, not a list, so a `;` inside the
   parentheses is a syntax error, as is an empty `()`) then `)`. It evaluates
@@ -91,11 +130,11 @@ written out instead.
   `integer` are the ordinary FVAL syntaxes for those types, so `value["x"]`
   and `value[2]` are both well-formed.
 * `.name` is the **getter form**. It retrieves a named property of the value
-  itself, such as its length or its type. Which getters a value has is a
-  matter of its type: each [datatype](./datatypes) page lists the accessors
-  the type supports, and a getter the value's type does not have is a runtime
-  error. In particular, `.name` is never a way to get at a record property;
-  records are always accessed with the bracket form.
+  itself, such as its length or its type. Which getters a value has is a matter
+  of its type: each [datatype](../formats/fval1/datatypes) page lists the
+  accessors the type supports, and a getter the value's type does not have is a
+  runtime error. In particular, `.name` is never a way to get at a record
+  property; records are always accessed with the bracket form.
 * `.name(arguments)` is the **method form**. It applies a named method to the
   value, with zero or more arguments, each written in the ordinary value
   syntax (any value, not just a string or integer; the method decides what it
@@ -190,10 +229,10 @@ $ fvi '(value["a"]).length; ((value)["a"])[1]' <<<'{ a: [1, 2] }'
 * A method step applies the method to the current value with its arguments
   and yields a `FabricValue`, which the next step applies to, like any other
   step. The methods the language defines, and what each accepts, are listed
-  in the [datatypes overview](./datatypes/README.md#methods).
+  in the [datatypes overview](../formats/fval1/datatypes/README.md#methods).
 * One getter, `.hash`, depends on something besides the value: the default
   hash algorithm, which whatever evaluates the expression supplies. See the
-  [hashing](./hashing.md) page.
+  [hashing](../hashing.md) page.
 * In an expression list, the expressions are evaluated in order, each in the
   same environment, and each yields its own result.
 
@@ -218,10 +257,31 @@ An error in the base or in any step is an error for the whole expression; no
 later step is evaluated. In an expression list, evaluation stops at the failing
 expression: the results of the expressions before it stand, and none after it is
 evaluated. The exact text of every runtime error is specified in the
-[errors](./errors.md#runtime-errors) page.
+[errors](../errors.md#runtime-errors) page.
+
+## Grammar
+
+The syntax, in the [notation](../formats/fval1/README.md#notation) of the
+FVAL1 chapter. `identifier`, `string`, `integer`, and `value` are FVAL1's,
+and `literal` is any `value`, except that within it the instance and hash
+`tag` production is the language's own, below, in place of FVAL1's.
+
+```
+expressionList ::= expression (";" expression)* ";"?
+expression     ::= base step*
+base           ::= variable | literal | "(" expression ")"
+variable       ::= identifier
+step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
+key            ::= string | integer
+name           ::= identifier | string
+arguments      ::= value ("," value)*
+
+tag            ::= (component ".")* component ("@" wholeNumber)? | string
+
+a[k]  is defined as  a."[]"(k)
+```
 
 ## References
 
-The expression language is this project's own design; no outside
-specification applies beyond the FVAL syntax of its literals, keys, and
-arguments.
+The `fvi` language is this project's own design; no outside specification
+applies beyond the FVAL1 syntax of its literals, keys, and arguments.

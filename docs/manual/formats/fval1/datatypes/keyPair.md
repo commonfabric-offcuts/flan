@@ -7,7 +7,7 @@ corresponds to `FabricKeyPair` in the Fabric data model, in that type's
 "material" state (one which actually holds the key bytes; a pair that holds
 only opaque key handles has no text form).
 
-The language attaches no meaning to the algorithm name and does not validate
+FVAL1 attaches no meaning to the algorithm name and does not validate
 the key bytes against it. The intended convention is the Web Crypto normalized
 spelling, such as `Ed25519` or `RSA-PSS`.
 
@@ -72,9 +72,12 @@ In simple indented form the value spreads across lines like an instance:
 
 ## Accessors
 
+These accessors belong to the [`fvi` language](../../../fvi-lang), not to
+FVAL1.
+
 * `.type` -- `"keyPair"`.
 * `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../hashing.md).
+  [hashing](../../../hashing.md).
 * `.algorithm` -- Gets the algorithm name, as a string.
 * `.publicKey` -- Gets the public key, as a byte array.
 * `.privateKey` -- Gets the private key, as a byte array.

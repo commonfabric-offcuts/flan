@@ -6,10 +6,10 @@ pairs an **algorithm tag**, which says what kind of hash it is (`sha256`,
 `md5`, and so on), with a **payload**, which is the hash value itself as a
 sequence of bytes.
 
-The language attaches no meaning to a tag as such: a hash with any tag is a
-value. The tags of the algorithms the language itself defines, `fid1` and
-`sha256`, are what its [hashing](../hashing.md) produces; for any other tag, it
-is up to the producer and consumer of a value to agree on what it denotes.
+FVAL1 attaches no meaning to a tag as such: a hash with any tag is a value.
+The tags of the algorithms that [hashing](../../../hashing.md) defines,
+`fid1` and `sha256`, are what it produces; for any other tag, it is up to the
+producer and consumer of a value to agree on what it denotes.
 
 ## Syntax
 
@@ -96,9 +96,12 @@ fvi: Cannot write the hash tag `abc def` as FVAL1.
 
 ## Accessors
 
+These accessors belong to the [`fvi` language](../../../fvi-lang), not to
+FVAL1.
+
 * `.type` -- `"hash"`.
 * `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../hashing.md).
+  [hashing](../../../hashing.md).
 * `.tag` -- Gets the algorithm tag, as a string.
 * `.bytes` -- Gets the payload, as a byte array.
 
