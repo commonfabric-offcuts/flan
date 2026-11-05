@@ -1,0 +1,20 @@
+{
+  "name": "@this/codec-fval1",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+
+  "exports": {
+    ".": "./index.js"
+  },
+  "imports": {
+    "#x/*": "./export/*.js"
+  },
+
+  "dependencies": {
+    "@this/data-model": "*",
+    "@this/error": "*",
+    "@this/output": "*",
+    "@this/util": "*"
+  }
+}

@@ -1,10 +1,10 @@
+import { Stringifier } from '@this/codec-fval1';
 import {
   FabricBytes, FabricDurationDay, FabricDurationNsec, FabricEpochDay,
   FabricEpochNsec, FabricInteger, FabricKeyPair, FabricRegExp, FabricString,
   FabricUnavailable
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
 import { BaseTemporal } from '#p/BaseTemporal';

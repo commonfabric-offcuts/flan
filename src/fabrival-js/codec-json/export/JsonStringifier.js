@@ -1,6 +1,6 @@
 import { BaseFabricValue, Hole } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Span, SpanKind } from '@this/output';
+import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
 
 import { JsonText } from '#x/JsonText';
 
@@ -12,10 +12,11 @@ import { JsonText } from '#x/JsonText';
  * of its own, and an empty array or object on one line), or else the compact
  * form, with no whitespace at all. JSON and JSONC are written
  * identically (a writer has no comments to write), so this is the one writer
- * for both. The text comes as a sequence of spans
- * ({@link JsonStringifier.spans}), each a piece of text with its kind, which
- * a renderer may style; {@link JsonStringifier.stringify} is the spans' text
- * joined.
+ * for both. The text comes either plain ({@link JsonStringifier.stringify})
+ * or as a sequence of spans ({@link JsonStringifier.spans}), each a piece of
+ * text with its kind, which a renderer may style. Both lay the value out with
+ * the same code, which writes to an {@link IntfOutputSink}; the two differ
+ * only in the sink they pass it, so the plain path builds no spans at all.
  *
  * Only `null`, booleans, strings, finite floats, records, and hole-free
  * arrays have a JSON form. Anything else, an `integer` included, is a
@@ -49,18 +50,6 @@ export class JsonStringifier {
   /** @type {string} One level of indentation. */
   static #INDENT = '  ';
 
-  /** @type {Span} The span for a comma. */
-  static #COMMA = new Span(SpanKind.PUNCTUATION, ',');
-
-  /** @type {Span} The span for a colon. */
-  static #COLON = new Span(SpanKind.PUNCTUATION, ':');
-
-  /** @type {Span} The span for one space. */
-  static #SPACE = new Span(SpanKind.WHITESPACE, ' ');
-
-  /** @type {Span} A newline, which is always a span of its own. */
-  static #NEWLINE = new Span(SpanKind.WHITESPACE, '\n');
-
   /**
    * Converts a value to JSON text.
    *
@@ -71,7 +60,10 @@ export class JsonStringifier {
    * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
    */
   static stringify(value, form = JsonStringifier.SIMPLE_INDENTED) {
-    return Span.textOf(JsonStringifier.spans(value, form));
+    const out = new TextSink();
+
+    JsonStringifier.#write(value, form, out);
+    return out.text;
   }
 
   /**
@@ -85,19 +77,10 @@ export class JsonStringifier {
    * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
    */
   static spans(value, form = JsonStringifier.SIMPLE_INDENTED) {
-    BaseFabricValue.mustBeValue(value);
+    const out = new SpanSink();
 
-    switch (form) {
-      case JsonStringifier.SIMPLE_INDENTED: {
-        return Object.freeze(JsonStringifier.#indented(value, 0));
-      }
-
-      case JsonStringifier.COMPACT: {
-        return Object.freeze(JsonStringifier.#compact(value));
-      }
-    }
-
-    throw FabrivalArgumentError.unknownFormat(form);
+    JsonStringifier.#write(value, form, out);
+    return out.spans;
   }
 
   /**
@@ -113,117 +96,35 @@ export class JsonStringifier {
   }
 
   /**
-   * Converts a value to spans in compact form: no whitespace anywhere.
+   * Writes a value with no structure of its own, which is the same in both
+   * forms.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {Array<Span>} The spans.
+   * @param {IntfOutputSink} out Where to write.
+   * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
    */
-  static #compact(value) {
-    const type = value.typeName;
-
-    switch (type) {
-      case 'null':
-      case 'boolean':
-      case 'string':
-      case 'float': {
-        return JsonStringifier.#indented(value, 0);
-      }
-
-      case 'array': {
-        const items = value.elements.map((e) => {
-          if (e instanceof Hole) {
-            throw FabrivalRuntimeError.jsonCannotWriteHoles();
-          }
-          return JsonStringifier.#compact(e);
-        });
-        return JsonStringifier.#joined(items, '[', ']');
-      }
-
-      case 'record': {
-        const members = [...value.entries()].map(([key, v]) => [
-          new Span(SpanKind.KEY, JsonText.stringText(key)),
-          JsonStringifier.#COLON,
-          ...JsonStringifier.#compact(v)
-        ]);
-        return JsonStringifier.#joined(members, '{', '}');
-      }
-    }
-
-    // Every other type: no JSON form, no conversion. Death before confusion!
-    throw FabrivalRuntimeError.jsonCannotWriteType(type);
-  }
-
-  /**
-   * Lays out already-converted items as a bracketed, comma-separated
-   * sequence with no whitespace.
-   *
-   * @param {Array<Array<Span>>} items The items.
-   * @param {string} open The opening bracket.
-   * @param {string} close The closing bracket.
-   * @returns {Array<Span>} The spans.
-   */
-  static #joined(items, open, close) {
-    const d      = (text) => new Span(SpanKind.DELIMITER, text);
-    const result = [d(open)];
-
-    for (const [i, item] of items.entries()) {
-      if (i !== 0) {
-        result.push(JsonStringifier.#COMMA);
-      }
-      result.push(...item);
-    }
-
-    result.push(d(close));
-    return result;
-  }
-
-  /**
-   * Converts a value to spans at the given nesting level. The first line of
-   * the result carries no indentation (the caller places it); subsequent
-   * lines are indented relative to `level`.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {number} level The nesting level.
-   * @returns {Array<Span>} The spans.
-   */
-  static #indented(value, level) {
+  static #atom(value, out) {
     const type = value.typeName;
 
     switch (type) {
       case 'null': {
-        return [new Span(SpanKind.NULL, 'null')];
+        out.emit(SpanKind.NULL, 'null');
+        return;
       }
 
       case 'boolean': {
-        return [new Span(SpanKind.BOOLEAN, value.value ? 'true' : 'false')];
+        out.emit(SpanKind.BOOLEAN, value.value ? 'true' : 'false');
+        return;
       }
 
       case 'string': {
-        return [new Span(SpanKind.STRING, JsonText.stringText(value.value))];
+        out.emit(SpanKind.STRING, JsonText.stringText(value.value));
+        return;
       }
 
       case 'float': {
-        return [JsonStringifier.#floatSpan(value.value)];
-      }
-
-      case 'array': {
-        const items = value.elements.map((e) => {
-          if (e instanceof Hole) {
-            throw FabrivalRuntimeError.jsonCannotWriteHoles();
-          }
-          return JsonStringifier.#indented(e, level + 1);
-        });
-        return JsonStringifier.#multiline(items, '[', ']', level);
-      }
-
-      case 'record': {
-        const members = [...value.entries()].map(([key, v]) => [
-          new Span(SpanKind.KEY, JsonText.stringText(key)),
-          JsonStringifier.#COLON,
-          JsonStringifier.#SPACE,
-          ...JsonStringifier.#indented(v, level + 1)
-        ]);
-        return JsonStringifier.#multiline(members, '{', '}', level);
+        out.emit(SpanKind.FLOAT, JsonStringifier.#floatText(value.value));
+        return;
       }
     }
 
@@ -232,69 +133,172 @@ export class JsonStringifier {
   }
 
   /**
-   * Makes the span for a float, which must be finite: JSON has no NaN and no
+   * Writes a value in compact form: no whitespace anywhere.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  static #compact(value, out) {
+    switch (value.typeName) {
+      case 'array': {
+        const elements = value.elements;
+        out.emit(SpanKind.DELIMITER, '[');
+        for (let i = 0; i < elements.length; i++) {
+          if (i !== 0) {
+            out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          JsonStringifier.#compact(
+            JsonStringifier.#elementAt(elements, i), out);
+        }
+        out.emit(SpanKind.DELIMITER, ']');
+        return;
+      }
+
+      case 'record': {
+        const keys = value.sortedKeys;
+        out.emit(SpanKind.DELIMITER, '{');
+        for (let i = 0; i < keys.length; i++) {
+          if (i !== 0) {
+            out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
+          out.emit(SpanKind.PUNCTUATION, ':');
+          JsonStringifier.#compact(value.getOrNull(keys[i]), out);
+        }
+        out.emit(SpanKind.DELIMITER, '}');
+        return;
+      }
+
+      default: {
+        JsonStringifier.#atom(value, out);
+        return;
+      }
+    }
+  }
+
+  /**
+   * Gets an array element to write, which must not be a hole: JSON has none.
+   *
+   * @param {ReadonlyArray<*>} elements The array's elements.
+   * @param {number} index The index.
+   * @returns {BaseFabricValue} The element.
+   * @throws {FabrivalRuntimeError} Thrown if the element is a hole.
+   */
+  static #elementAt(elements, index) {
+    const element = elements[index];
+
+    if (element instanceof Hole) {
+      throw FabrivalRuntimeError.jsonCannotWriteHoles();
+    }
+
+    return element;
+  }
+
+  /**
+   * Spells a float, which must be finite: JSON has no NaN and no
    * infinities, and neither is converted to anything.
    *
    * @param {number} value The float.
-   * @returns {Span} The span.
+   * @returns {string} The text.
+   * @throws {FabrivalRuntimeError} Thrown if the float is not finite.
    */
-  static #floatSpan(value) {
-    if (Number.isNaN(value)) {
-      throw FabrivalRuntimeError.jsonCannotWriteFloat('nan');
-    } else if (value === Infinity) {
-      throw FabrivalRuntimeError.jsonCannotWriteFloat('infinity');
-    } else if (value === -Infinity) {
-      throw FabrivalRuntimeError.jsonCannotWriteFloat('-infinity');
-    }
-
-    return new Span(SpanKind.FLOAT, JsonText.floatText(value));
-  }
-
-  /**
-   * Lays out already-converted items as a bracketed, multi-line sequence:
-   * each on its own line one level in, the closing bracket on its own line
-   * at the given level; or both brackets alone when there are no items.
-   *
-   * @param {Array<Array<Span>>} items The items.
-   * @param {string} open The opening bracket.
-   * @param {string} close The closing bracket.
-   * @param {number} level The nesting level of the brackets.
-   * @returns {Array<Span>} The spans.
-   */
-  static #multiline(items, open, close, level) {
-    const d = (text) => new Span(SpanKind.DELIMITER, text);
-
-    if (items.length === 0) {
-      return [d(open), d(close)];
-    }
-
-    const result = [d(open)];
-
-    for (const [i, item] of items.entries()) {
-      if (i !== 0) {
-        result.push(JsonStringifier.#COMMA);
+  static #floatText(value) {
+    if (!Number.isFinite(value)) {
+      // Off the hot path: which one it is matters only to the message.
+      if (Number.isNaN(value)) {
+        throw FabrivalRuntimeError.jsonCannotWriteFloat('nan');
       }
-      result.push(...JsonStringifier.#newline(level + 1), ...item);
+      throw FabrivalRuntimeError.jsonCannotWriteFloat(
+        (value > 0) ? 'infinity' : '-infinity');
     }
 
-    result.push(...JsonStringifier.#newline(level), d(close));
-    return result;
+    return JsonText.floatText(value);
   }
 
   /**
-   * Makes the spans that start a new line at the given level: a newline,
-   * then the indentation if there is any.
+   * Writes a value in the indented form, at the given indentation. The first
+   * line written carries no indentation (the caller places it); subsequent
+   * lines are indented relative to `indent`. A non-empty array or object has
+   * each element or member on its own line one level in, and its closing
+   * bracket on a line of its own; an empty one is both brackets alone.
    *
-   * @param {number} level The nesting level.
-   * @returns {Array<Span>} The spans.
+   * @param {BaseFabricValue} value The value.
+   * @param {string} indent The indentation of the value's nesting level.
+   * @param {IntfOutputSink} out Where to write.
    */
-  static #newline(level) {
-    return (level === 0)
-      ? [JsonStringifier.#NEWLINE]
-      : [
-        JsonStringifier.#NEWLINE,
-        new Span(SpanKind.INDENT, JsonStringifier.#INDENT.repeat(level))
-      ];
+  static #indented(value, indent, out) {
+    switch (value.typeName) {
+      case 'array': {
+        const elements = value.elements;
+        const inner    = indent + JsonStringifier.#INDENT;
+        out.emit(SpanKind.DELIMITER, '[');
+        for (let i = 0; i < elements.length; i++) {
+          if (i !== 0) {
+            out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          out.newline(inner);
+          JsonStringifier.#indented(
+            JsonStringifier.#elementAt(elements, i), inner, out);
+        }
+        if (elements.length !== 0) {
+          out.newline(indent);
+        }
+        out.emit(SpanKind.DELIMITER, ']');
+        return;
+      }
+
+      case 'record': {
+        const keys  = value.sortedKeys;
+        const inner = indent + JsonStringifier.#INDENT;
+        out.emit(SpanKind.DELIMITER, '{');
+        for (let i = 0; i < keys.length; i++) {
+          if (i !== 0) {
+            out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          out.newline(inner);
+          out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
+          out.emit(SpanKind.PUNCTUATION, ':');
+          out.emit(SpanKind.WHITESPACE, ' ');
+          JsonStringifier.#indented(value.getOrNull(keys[i]), inner, out);
+        }
+        if (keys.length !== 0) {
+          out.newline(indent);
+        }
+        out.emit(SpanKind.DELIMITER, '}');
+        return;
+      }
+
+      default: {
+        JsonStringifier.#atom(value, out);
+        return;
+      }
+    }
+  }
+
+  /**
+   * Writes a value in the given form.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} form The form, one of {@link #FORMS}.
+   * @param {IntfOutputSink} out Where to write.
+   * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
+   */
+  static #write(value, form, out) {
+    BaseFabricValue.mustBeValue(value);
+
+    switch (form) {
+      case JsonStringifier.SIMPLE_INDENTED: {
+        JsonStringifier.#indented(value, '', out);
+        return;
+      }
+
+      case JsonStringifier.COMPACT: {
+        JsonStringifier.#compact(value, out);
+        return;
+      }
+    }
+
+    throw FabrivalArgumentError.unknownFormat(form);
   }
 
   static {

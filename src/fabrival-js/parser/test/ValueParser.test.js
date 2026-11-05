@@ -1,9 +1,9 @@
+import { Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
   FabricInteger, FabricNull, FabricRecord, FabricString, FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
-import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
 const compact = (text) =>

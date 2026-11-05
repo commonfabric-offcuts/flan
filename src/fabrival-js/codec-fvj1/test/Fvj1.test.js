@@ -1,7 +1,8 @@
+import { Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import { FabricArray, FabricGlobals, FabricInstance, FabricInteger, FabricString } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
-import { Span, SpanKind, Stringifier } from '@this/output';
+import { Span, SpanKind } from '@this/output';
 import { ValueParser } from '@this/parser';
 
 const compact = (value) => Stringifier.stringify(value, Stringifier.COMPACT);

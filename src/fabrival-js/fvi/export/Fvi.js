@@ -275,28 +275,34 @@ evaluated; 2 for a usage error.`;
   static #writeResults(
       expressions, env, sourceName, options, renderer, output, io) {
     const format = options.writeFormat;
-    const write  = (spans) => {
-      const text = (renderer === null)
-        ? Span.textOf(spans)
-        : renderer.render(spans);
-      io.write(1, `${text}\n`);
-    };
+
+    // The one check of whether output is styled: plain text never becomes
+    // spans at all.
+    const [textOf, modeLine] = (renderer === null)
+      ? [
+        (value) => Fvi.#plainTextOf(value, format),
+        () => JsonStringifier.JSONC_MODE_LINE
+      ]
+      : [
+        (value) => renderer.render(Fvi.#spansOf(value, format)),
+        () => renderer.render(JsonStringifier.modeLineSpans())
+      ];
 
     try {
       for (const expression of expressions) {
         const result = expression.evaluate(env, {
           defaultHashAlgorithm: options.defaultHash
         });
-        const spans = Fvi.#spansOf(result, format);
+        const text = textOf(result);
 
         if (!output.started) {
           output.started = true;
           if ((format.format === WriteFormat.JSONC) && format.prefixed) {
-            write(JsonStringifier.modeLineSpans());
+            io.write(1, `${modeLine()}\n`);
           }
         }
 
-        write(spans);
+        io.write(1, `${text}\n`);
       }
     } catch (e) {
       if (e instanceof FabrivalError) {
@@ -526,6 +532,34 @@ evaluated; 2 for a usage error.`;
 
       default: {
         return ValueParser;
+      }
+    }
+  }
+
+  /**
+   * Converts a result to plain text in the given write format.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {WriteFormat} format The write format.
+   * @returns {string} The text.
+   */
+  static #plainTextOf(value, format) {
+    const { indented, prefixed } = format;
+
+    switch (format.format) {
+      case WriteFormat.FVJ1: {
+        return Fvj1Stringifier.stringify(value);
+      }
+
+      case WriteFormat.JSON:
+      case WriteFormat.JSONC: {
+        return JsonStringifier.stringify(value,
+          indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT);
+      }
+
+      default: {
+        return Stringifier.stringify(
+          value, Fvi.#fvalFormatName(indented, prefixed));
       }
     }
   }

@@ -1,7 +1,7 @@
 import { JsonText } from '@this/codec-json';
 import { BaseFabricValue, Hole } from '@this/data-model';
 import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
-import { Span, SpanKind } from '@this/output';
+import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
 import { Base64Url, TwosComplement } from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
@@ -9,10 +9,12 @@ import { Fvj1Util } from '#p/Fvj1Util';
 /**
  * Converter from values to the FVJ1 encoding in its canonical form, per the
  * manual's `fvj1.md`: `fvj1:` followed by compact JSON with keys in code
- * point order. The text comes as a sequence of spans
+ * point order. The text comes either plain
+ * ({@link Fvj1Stringifier.stringify}) or as a sequence of spans
  * ({@link Fvj1Stringifier.spans}), each a piece of text with its kind, which
- * a renderer may style; {@link Fvj1Stringifier.stringify} is the spans' text
- * joined.
+ * a renderer may style. Both encode with the same code, which writes to an
+ * {@link IntfOutputSink}; the two differ only in the sink they pass it, so
+ * the plain path builds no spans at all.
  */
 export class Fvj1Stringifier {
   //
@@ -27,27 +29,6 @@ export class Fvj1Stringifier {
     ['epochDay', 'EpochDay@1'], ['epochNsec', 'EpochNsec@1']
   ]);
 
-  /** @type {Span} The span for the `fvj1:` prefix. */
-  static #PREFIX = new Span(SpanKind.PREFIX, Fvj1Util.PREFIX);
-
-  /** @type {Span} The span for a comma. */
-  static #COMMA = Fvj1Stringifier.#punctuation(',');
-
-  /** @type {Span} The span for a colon. */
-  static #COLON = Fvj1Stringifier.#punctuation(':');
-
-  /** @type {Span} The span for an opening brace. */
-  static #OPEN_BRACE = Fvj1Stringifier.#delimiter('{');
-
-  /** @type {Span} The span for a closing brace. */
-  static #CLOSE_BRACE = Fvj1Stringifier.#delimiter('}');
-
-  /** @type {Span} The span for an opening bracket. */
-  static #OPEN_BRACKET = Fvj1Stringifier.#delimiter('[');
-
-  /** @type {Span} The span for a closing bracket. */
-  static #CLOSE_BRACKET = Fvj1Stringifier.#delimiter(']');
-
   /**
    * Converts a value to its FVJ1 encoding.
    *
@@ -57,7 +38,10 @@ export class Fvj1Stringifier {
    *   instance whose tag the format cannot carry.
    */
   static stringify(value) {
-    return Span.textOf(Fvj1Stringifier.spans(value));
+    const out = new TextSink();
+
+    Fvj1Stringifier.#write(value, out);
+    return out.text;
   }
 
   /**
@@ -69,118 +53,165 @@ export class Fvj1Stringifier {
    * @throws {FabrivalRuntimeError} Thrown if the value cannot be encoded.
    */
   static spans(value) {
-    BaseFabricValue.mustBeValue(value);
+    const out = new SpanSink();
 
-    return Object.freeze(
-      [Fvj1Stringifier.#PREFIX, ...Fvj1Stringifier.#encode(value)]);
+    Fvj1Stringifier.#write(value, out);
+    return out.spans;
   }
 
   /**
-   * Encodes a base64url state.
+   * Encodes an array, with runs of holes as `/hole` markers.
+   *
+   * @param {BaseFabricValue} array The array.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  static #array(array, out) {
+    const elements = array.elements;
+
+    out.emit(SpanKind.DELIMITER, '[');
+
+    for (let i = 0; i < elements.length; i++) {
+      if (i !== 0) {
+        out.emit(SpanKind.PUNCTUATION, ',');
+      }
+
+      if (elements[i] instanceof Hole) {
+        let count = 1;
+        while ((i + 1 < elements.length) && (elements[i + 1] instanceof Hole)) {
+          count++;
+          i++;
+        }
+        Fvj1Stringifier.#openTagged('/hole', out);
+        out.emit(SpanKind.INTEGER, String(count));
+        out.emit(SpanKind.DELIMITER, '}');
+      } else {
+        Fvj1Stringifier.#encode(elements[i], out);
+      }
+    }
+
+    out.emit(SpanKind.DELIMITER, ']');
+  }
+
+  /**
+   * Encodes a base64url state as a JSON string.
    *
    * @param {Uint8Array} bytes The bytes.
-   * @returns {Span} The JSON string, as a payload span.
+   * @returns {string} The JSON string.
    */
-  static #base64urlSpan(bytes) {
-    return Fvj1Stringifier.#stringSpan(
-      SpanKind.BYTES, Base64Url.encode(bytes));
+  static #base64urlText(bytes) {
+    return JsonText.stringText(Base64Url.encode(bytes));
   }
 
   /**
    * Encodes a value as JSON.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {Array<Span>} The JSON, as spans.
+   * @param {IntfOutputSink} out Where to write.
    */
-  static #encode(value) {
+  static #encode(value, out) {
     const type = value.typeName;
 
     switch (type) {
       case 'null': {
-        return [new Span(SpanKind.NULL, 'null')];
+        out.emit(SpanKind.NULL, 'null');
+        return;
       }
 
       case 'boolean': {
-        return [new Span(SpanKind.BOOLEAN, value.value ? 'true' : 'false')];
+        out.emit(SpanKind.BOOLEAN, value.value ? 'true' : 'false');
+        return;
       }
 
       case 'string': {
-        return [Fvj1Stringifier.#stringSpan(SpanKind.STRING, value.value)];
+        out.emit(SpanKind.STRING, JsonText.stringText(value.value));
+        return;
       }
 
       case 'float': {
-        return Fvj1Stringifier.#floatSpans(value.value);
+        Fvj1Stringifier.#float(value.value, out);
+        return;
       }
 
       case 'integer': {
-        return Fvj1Stringifier.#integerSpans('BigInt@1', value.value);
+        Fvj1Stringifier.#integer('BigInt@1', value.value, out);
+        return;
       }
 
       case 'undefined': {
-        return Fvj1Stringifier.#tagged(
-          'Undefined@1', [new Span(SpanKind.NULL, 'null')]);
+        Fvj1Stringifier.#openTagged('Undefined@1', out);
+        out.emit(SpanKind.NULL, 'null');
+        out.emit(SpanKind.DELIMITER, '}');
+        return;
       }
 
       case 'symbol': {
-        return Fvj1Stringifier.#tagged('Symbol@1',
-          [Fvj1Stringifier.#stringSpan(SpanKind.SYMBOL, value.string)]);
+        Fvj1Stringifier.#openTagged('Symbol@1', out);
+        out.emit(SpanKind.SYMBOL, JsonText.stringText(value.string));
+        out.emit(SpanKind.DELIMITER, '}');
+        return;
       }
 
       case 'bytes': {
-        return Fvj1Stringifier.#tagged(
-          'Bytes@1', [Fvj1Stringifier.#base64urlSpan(value.value)]);
+        Fvj1Stringifier.#openTagged('Bytes@1', out);
+        out.emit(SpanKind.BYTES, Fvj1Stringifier.#base64urlText(value.value));
+        out.emit(SpanKind.DELIMITER, '}');
+        return;
       }
 
       case 'hash': {
-        return Fvj1Stringifier.#tagged('Hash@1', Fvj1Stringifier.#objectSpans(new Map([
-          ['hash', [Fvj1Stringifier.#base64urlSpan(value.bytes.value)]],
-          ['tag', [Fvj1Stringifier.#stringSpan(SpanKind.TYPE, value.tag)]]
-        ])));
+        Fvj1Stringifier.#stringsTagged('Hash@1', [
+          ['hash', SpanKind.BYTES, Base64Url.encode(value.bytes.value)],
+          ['tag', SpanKind.TYPE, value.tag]
+        ], out);
+        return;
       }
 
       case 'keyPair': {
-        const s = Fvj1Stringifier.#stringSpans;
-        const b = Fvj1Stringifier.#base64urlSpan;
-        return Fvj1Stringifier.#tagged('KeyPair@1', Fvj1Stringifier.#objectSpans(new Map([
-          ['algorithm', s(value.algorithm)],
-          ['privateKey', [b(value.privateKey.value)]],
-          ['publicKey', [b(value.publicKey.value)]]
-        ])));
+        Fvj1Stringifier.#stringsTagged('KeyPair@1', [
+          ['algorithm', SpanKind.STRING, value.algorithm],
+          ['privateKey', SpanKind.BYTES,
+            Base64Url.encode(value.privateKey.value)],
+          ['publicKey', SpanKind.BYTES, Base64Url.encode(value.publicKey.value)]
+        ], out);
+        return;
       }
 
       case 'regExp': {
-        const s = Fvj1Stringifier.#stringSpans;
-        return Fvj1Stringifier.#tagged('RegExp@1', Fvj1Stringifier.#objectSpans(new Map([
-          ['flags', s(value.flags)],
-          ['flavor', s(value.flavor)],
-          ['source', s(value.source)]
-        ])));
+        Fvj1Stringifier.#stringsTagged('RegExp@1', [
+          ['flags', SpanKind.STRING, value.flags],
+          ['flavor', SpanKind.STRING, value.flavor],
+          ['source', SpanKind.STRING, value.source]
+        ], out);
+        return;
       }
 
       case 'unavailable': {
-        const s = Fvj1Stringifier.#stringSpans;
-        const members = new Map();
+        /** @type {Array<[string, SpanKind, string]>} */
+        const members = [];
         if (value.errorKind !== null) {
-          members.set('errorKind', s(value.errorKind));
+          members.push(['errorKind', SpanKind.STRING, value.errorKind]);
         }
         if (value.errorMessage !== null) {
-          members.set('errorMessage', s(value.errorMessage));
+          members.push(['errorMessage', SpanKind.STRING, value.errorMessage]);
         }
-        members.set('reason', s(value.reason));
-        return Fvj1Stringifier.#tagged(
-          'Unavailable@1', Fvj1Stringifier.#objectSpans(members));
+        members.push(['reason', SpanKind.STRING, value.reason]);
+        Fvj1Stringifier.#stringsTagged('Unavailable@1', members, out);
+        return;
       }
 
       case 'array': {
-        return Fvj1Stringifier.#arraySpans(value);
+        Fvj1Stringifier.#array(value, out);
+        return;
       }
 
       case 'record': {
-        return Fvj1Stringifier.#recordSpans(value);
+        Fvj1Stringifier.#record(value, out);
+        return;
       }
 
       case 'instance': {
-        return Fvj1Stringifier.#instanceSpans(value);
+        Fvj1Stringifier.#instance(value, out);
+        return;
       }
     }
 
@@ -190,38 +221,7 @@ export class Fvj1Stringifier {
       throw FabrivalInternalError.unexpectedTypeName(type);
     }
 
-    return Fvj1Stringifier.#integerSpans(temporalTag, value.value);
-  }
-
-  /**
-   * Encodes an array, with runs of holes as `/hole` markers.
-   *
-   * @param {BaseFabricValue} array The array.
-   * @returns {Array<Span>} The JSON, as spans.
-   */
-  static #arraySpans(array) {
-    const items    = [];
-    const elements = array.elements;
-
-    for (let i = 0; i < elements.length; i++) {
-      if (elements[i] instanceof Hole) {
-        let count = 1;
-        while ((i + 1 < elements.length) && (elements[i + 1] instanceof Hole)) {
-          count++;
-          i++;
-        }
-        items.push(Fvj1Stringifier.#tagged(
-          '/hole', [new Span(SpanKind.INTEGER, String(count))]));
-      } else {
-        items.push(Fvj1Stringifier.#encode(elements[i]));
-      }
-    }
-
-    return [
-      Fvj1Stringifier.#OPEN_BRACKET,
-      ...Fvj1Stringifier.#joined(items),
-      Fvj1Stringifier.#CLOSE_BRACKET
-    ];
+    Fvj1Stringifier.#integer(temporalTag, value.value, out);
   }
 
   /**
@@ -229,10 +229,16 @@ export class Fvj1Stringifier {
    * cannot write.
    *
    * @param {number} value The float.
-   * @returns {Array<Span>} The JSON, as spans.
+   * @param {IntfOutputSink} out Where to write.
    */
-  static #floatSpans(value) {
-    let special = null;
+  static #float(value, out) {
+    if (Number.isFinite(value) && !Object.is(value, -0)) {
+      out.emit(SpanKind.FLOAT, JsonText.floatText(value));
+      return;
+    }
+
+    // Off the hot path: which special value it is.
+    let special = '-0';
 
     if (Number.isNaN(value)) {
       special = 'NaN';
@@ -240,25 +246,20 @@ export class Fvj1Stringifier {
       special = '+Infinity';
     } else if (value === -Infinity) {
       special = '-Infinity';
-    } else if (Object.is(value, -0)) {
-      special = '-0';
     }
 
-    if (special === null) {
-      return [new Span(SpanKind.FLOAT, JsonText.floatText(value))];
-    }
-
-    return Fvj1Stringifier.#tagged(
-      'SpecialNumber@1', [new Span(SpanKind.FLOAT, `"${special}"`)]);
+    Fvj1Stringifier.#openTagged('SpecialNumber@1', out);
+    out.emit(SpanKind.FLOAT, `"${special}"`);
+    out.emit(SpanKind.DELIMITER, '}');
   }
 
   /**
    * Encodes an instance as a tagged object, if its tag can be written.
    *
    * @param {BaseFabricValue} instance The instance.
-   * @returns {Array<Span>} The JSON, as spans.
+   * @param {IntfOutputSink} out Where to write.
    */
-  static #instanceSpans(instance) {
+  static #instance(instance, out) {
     const tag = instance.tag;
 
     if (!Fvj1Util.isTag(tag)) {
@@ -267,8 +268,9 @@ export class Fvj1Stringifier {
       throw FabrivalRuntimeError.fvj1TagIsStandardType(tag);
     }
 
-    return Fvj1Stringifier.#tagged(
-      tag, Fvj1Stringifier.#encode(instance.payload));
+    Fvj1Stringifier.#openTagged(tag, out);
+    Fvj1Stringifier.#encode(instance.payload, out);
+    out.emit(SpanKind.DELIMITER, '}');
   }
 
   /**
@@ -277,11 +279,13 @@ export class Fvj1Stringifier {
    *
    * @param {string} tag The tag.
    * @param {bigint} value The integer.
-   * @returns {Array<Span>} The JSON, as spans.
+   * @param {IntfOutputSink} out Where to write.
    */
-  static #integerSpans(tag, value) {
-    return Fvj1Stringifier.#tagged(tag,
-      [Fvj1Stringifier.#base64urlSpan(TwosComplement.fromBigint(value))]);
+  static #integer(tag, value, out) {
+    Fvj1Stringifier.#openTagged(tag, out);
+    out.emit(SpanKind.BYTES,
+      Fvj1Stringifier.#base64urlText(TwosComplement.fromBigint(value)));
+    out.emit(SpanKind.DELIMITER, '}');
   }
 
   /**
@@ -310,8 +314,8 @@ export class Fvj1Stringifier {
       }
 
       case 'record': {
-        for (const [, v] of value.entries()) {
-          if (!Fvj1Stringifier.#isLiteral(v)) {
+        for (const key of value.sortedKeys) {
+          if (!Fvj1Stringifier.#isLiteral(value.getOrNull(key))) {
             return false;
           }
         }
@@ -325,96 +329,79 @@ export class Fvj1Stringifier {
   }
 
   /**
-   * Joins span sequences with a comma between each adjacent pair.
-   *
-   * @param {Array<Array<Span>>} items The sequences.
-   * @returns {Array<Span>} The joined spans.
-   */
-  static #joined(items) {
-    const result = [];
-
-    for (const [i, item] of items.entries()) {
-      if (i !== 0) {
-        result.push(Fvj1Stringifier.#COMMA);
-      }
-      result.push(...item);
-    }
-
-    return result;
-  }
-
-  /**
    * Encodes a literal value (see {@link #isLiteral}) as plain JSON, with no
    * key reserved and no tagged forms.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {Array<Span>} The JSON, as spans.
+   * @param {IntfOutputSink} out Where to write.
    */
-  static #literalSpans(value) {
+  static #literal(value, out) {
     switch (value.typeName) {
       case 'array': {
-        return [
-          Fvj1Stringifier.#OPEN_BRACKET,
-          ...Fvj1Stringifier.#joined(
-            value.elements.map(Fvj1Stringifier.#literalSpans)),
-          Fvj1Stringifier.#CLOSE_BRACKET
-        ];
+        const elements = value.elements;
+        out.emit(SpanKind.DELIMITER, '[');
+        for (let i = 0; i < elements.length; i++) {
+          if (i !== 0) {
+            out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          Fvj1Stringifier.#literal(elements[i], out);
+        }
+        out.emit(SpanKind.DELIMITER, ']');
+        return;
       }
 
       case 'record': {
-        const members = new Map();
-        for (const [key, v] of value.entries()) {
-          members.set(key, Fvj1Stringifier.#literalSpans(v));
-        }
-        return Fvj1Stringifier.#objectSpans(members);
+        Fvj1Stringifier.#object(value, Fvj1Stringifier.#literal, out);
+        return;
       }
 
       default: {
-        return Fvj1Stringifier.#encode(value);
+        Fvj1Stringifier.#encode(value, out);
+        return;
       }
     }
   }
 
   /**
-   * Encodes an object from already-encoded members, which must be in key
-   * order.
+   * Writes a record's properties as a JSON object, in key order, each value
+   * written by the given function.
    *
-   * @param {Map<string, Array<Span>>} members The keys and their encoded
-   *   values.
-   * @returns {Array<Span>} The JSON, as spans.
+   * @param {BaseFabricValue} record The record.
+   * @param {(value: BaseFabricValue, out: IntfOutputSink) => void} writeValue
+   *   Writes one value.
+   * @param {IntfOutputSink} out Where to write.
    */
-  static #objectSpans(members) {
-    const items = [...members].map(([key, spans]) => [
-      Fvj1Stringifier.#stringSpan(SpanKind.KEY, key),
-      Fvj1Stringifier.#COLON,
-      ...spans
-    ]);
+  static #object(record, writeValue, out) {
+    const keys = record.sortedKeys;
 
-    return [
-      Fvj1Stringifier.#OPEN_BRACE,
-      ...Fvj1Stringifier.#joined(items),
-      Fvj1Stringifier.#CLOSE_BRACE
-    ];
+    out.emit(SpanKind.DELIMITER, '{');
+
+    for (let i = 0; i < keys.length; i++) {
+      if (i !== 0) {
+        out.emit(SpanKind.PUNCTUATION, ',');
+      }
+      out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
+      out.emit(SpanKind.PUNCTUATION, ':');
+      writeValue(record.getOrNull(keys[i]), out);
+    }
+
+    out.emit(SpanKind.DELIMITER, '}');
   }
 
   /**
-   * Makes a punctuation span.
+   * Writes the start of a single-key object, the tagged form or an escape:
+   * the opening brace, the key (a piece of kind {@link SpanKind.TYPE}), and
+   * the colon. The caller writes the state and the closing brace.
    *
-   * @param {string} text The text.
-   * @returns {Span} The span.
+   * @param {string} key The tag (without its `/`) or an escape key (with).
+   * @param {IntfOutputSink} out Where to write.
    */
-  static #punctuation(text) {
-    return new Span(SpanKind.PUNCTUATION, text);
-  }
+  static #openTagged(key, out) {
+    const fullKey = key.startsWith('/') ? key : `/${key}`;
 
-  /**
-   * Makes a delimiter span.
-   *
-   * @param {string} text The text.
-   * @returns {Span} The span.
-   */
-  static #delimiter(text) {
-    return new Span(SpanKind.DELIMITER, text);
+    out.emit(SpanKind.DELIMITER, '{');
+    out.emit(SpanKind.TYPE, JsonText.stringText(fullKey));
+    out.emit(SpanKind.PUNCTUATION, ':');
   }
 
   /**
@@ -422,68 +409,69 @@ export class Fvj1Stringifier {
    * if any of its keys begins with `/`.
    *
    * @param {BaseFabricValue} record The record.
-   * @returns {Array<Span>} The JSON, as spans.
+   * @param {IntfOutputSink} out Where to write.
    */
-  static #recordSpans(record) {
-    const reserved = record.sortedKeys.some((k) => k.startsWith('/'));
+  static #record(record, out) {
+    let reserved = false;
 
-    if (reserved && Fvj1Stringifier.#isLiteral(record)) {
-      return Fvj1Stringifier.#tagged(
-        '/quote', Fvj1Stringifier.#literalSpans(record));
+    for (const key of record.sortedKeys) {
+      if (key.startsWith('/')) {
+        reserved = true;
+        break;
+      }
     }
 
-    const members = new Map();
+    if (!reserved) {
+      Fvj1Stringifier.#object(record, Fvj1Stringifier.#encode, out);
+    } else if (Fvj1Stringifier.#isLiteral(record)) {
+      Fvj1Stringifier.#openTagged('/quote', out);
+      Fvj1Stringifier.#literal(record, out);
+      out.emit(SpanKind.DELIMITER, '}');
+    } else {
+      Fvj1Stringifier.#openTagged('/object', out);
+      Fvj1Stringifier.#object(record, Fvj1Stringifier.#encode, out);
+      out.emit(SpanKind.DELIMITER, '}');
+    }
+  }
 
-    for (const [key, value] of record.entries()) {
-      members.set(key, Fvj1Stringifier.#encode(value));
+  /**
+   * Encodes a tagged object whose state is an object of string-valued
+   * members, as the standard types with a fixed set of properties have.
+   *
+   * @param {string} tag The tag.
+   * @param {Array<[string, SpanKind, string]>} members Each member's key, the
+   *   kind of its value, and its value, in key order.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  static #stringsTagged(tag, members, out) {
+    Fvj1Stringifier.#openTagged(tag, out);
+    out.emit(SpanKind.DELIMITER, '{');
+
+    for (let i = 0; i < members.length; i++) {
+      const [key, kind, string] = members[i];
+      if (i !== 0) {
+        out.emit(SpanKind.PUNCTUATION, ',');
+      }
+      out.emit(SpanKind.KEY, JsonText.stringText(key));
+      out.emit(SpanKind.PUNCTUATION, ':');
+      out.emit(kind, JsonText.stringText(string));
     }
 
-    const plain = Fvj1Stringifier.#objectSpans(members);
-
-    return reserved ? Fvj1Stringifier.#tagged('/object', plain) : plain;
+    out.emit(SpanKind.DELIMITER, '}');
+    out.emit(SpanKind.DELIMITER, '}');
   }
 
   /**
-   * Encodes a JSON string as a span of the given kind, escaped as
-   * {@link JsonText.stringText} does.
+   * Writes a value's encoding, prefix and all.
    *
-   * @param {SpanKind} kind The kind.
-   * @param {string} string The string.
-   * @returns {Span} The span.
+   * @param {BaseFabricValue} value The value.
+   * @param {IntfOutputSink} out Where to write.
    */
-  static #stringSpan(kind, string) {
-    return new Span(kind, JsonText.stringText(string));
-  }
+  static #write(value, out) {
+    BaseFabricValue.mustBeValue(value);
 
-  /**
-   * Encodes a JSON string as a one-span sequence of kind
-   * {@link SpanKind.STRING}.
-   *
-   * @param {string} string The string.
-   * @returns {Array<Span>} The spans.
-   */
-  static #stringSpans(string) {
-    return [Fvj1Stringifier.#stringSpan(SpanKind.STRING, string)];
-  }
-
-  /**
-   * Makes a single-key object: the tagged form, or an escape. The key is a
-   * span of kind {@link SpanKind.TYPE}.
-   *
-   * @param {string} key The tag (without its `/`) or an escape key (with).
-   * @param {Array<Span>} spans The encoded state.
-   * @returns {Array<Span>} The JSON, as spans.
-   */
-  static #tagged(key, spans) {
-    const fullKey = key.startsWith('/') ? key : `/${key}`;
-
-    return [
-      Fvj1Stringifier.#OPEN_BRACE,
-      Fvj1Stringifier.#stringSpan(SpanKind.TYPE, fullKey),
-      Fvj1Stringifier.#COLON,
-      ...spans,
-      Fvj1Stringifier.#CLOSE_BRACE
-    ];
+    out.emit(SpanKind.PREFIX, Fvj1Util.PREFIX);
+    Fvj1Stringifier.#encode(value, out);
   }
 
   static {

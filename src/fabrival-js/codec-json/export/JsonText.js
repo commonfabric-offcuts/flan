@@ -17,6 +17,21 @@ export class JsonText {
   ]);
 
   /**
+   * @type {RegExp} Matcher for each character that {@link #stringText}
+   * might escape: a quote, a backslash, a control character, or an unpaired
+   * surrogate (which, under the `u` flag, is a character of its own and
+   * category `Cs`; a paired one is part of its code point). Category `Cc`
+   * also covers DEL and the C1 controls, `U+007F` through `U+009F`, which
+   * are written as themselves.
+   */
+  static #NEEDS_ESCAPE = /["\\\p{Cc}\p{Cs}]/u;
+
+  /**
+   * @type {RegExp} {@link #NEEDS_ESCAPE}, global, for replacing every match.
+   */
+  static #NEEDS_ESCAPE_ALL = new RegExp(JsonText.#NEEDS_ESCAPE, 'gu');
+
+  /**
    * Spells a finite float as a JSON number: the shortest round-trip digits
    * of ECMA-262 `Number::toString(x, 10)`, which JSON's number grammar
    * accepts (`42`, `0.1`, `1e+21`, `5e-324`), and `-0` for negative zero,
@@ -40,33 +55,32 @@ export class JsonText {
    * @returns {string} The literal, quotes included.
    */
   static stringText(string) {
-    const parts = ['"'];
+    // Most strings have nothing to escape, and checking first is the
+    // cheaper way to find that out.
+    const content = JsonText.#NEEDS_ESCAPE.test(string)
+      ? string.replace(JsonText.#NEEDS_ESCAPE_ALL, JsonText.#escapeOf)
+      : string;
 
-    for (let i = 0; i < string.length; i++) {
-      const c    = string[i];
-      const unit = string.charCodeAt(i);
+    return `"${content}"`;
+  }
 
-      const simple = JsonText.#SIMPLE_ESCAPES.get(c);
+  /**
+   * Gets the escape for one character that {@link #NEEDS_ESCAPE} matches:
+   * one of {@link #SIMPLE_ESCAPES}, `\uxxxx` (lowercase hex), or the
+   * character itself if it is DEL or a C1 control.
+   *
+   * @param {string} ch The character, a one-code-unit string.
+   * @returns {string} The escape.
+   */
+  static #escapeOf(ch) {
+    const unit = ch.charCodeAt(0);
 
-      if (simple !== undefined) {
-        parts.push(simple);
-      } else if (unit < 0x20) {
-        parts.push(`\\u${unit.toString(16).padStart(4, '0')}`);
-      } else if ((unit >= 0xd800) && (unit <= 0xdbff)
-          && (i + 1 < string.length)
-          && (string.charCodeAt(i + 1) >= 0xdc00)
-          && (string.charCodeAt(i + 1) <= 0xdfff)) {
-        parts.push(c, string[i + 1]);
-        i++;
-      } else if ((unit >= 0xd800) && (unit <= 0xdfff)) {
-        parts.push(`\\u${unit.toString(16)}`);
-      } else {
-        parts.push(c);
-      }
+    if ((unit >= 0x7f) && (unit <= 0x9f)) {
+      return ch;
     }
 
-    parts.push('"');
-    return parts.join('');
+    return JsonText.#SIMPLE_ESCAPES.get(ch)
+      ?? `\\u${unit.toString(16).padStart(4, '0')}`;
   }
 
   static {

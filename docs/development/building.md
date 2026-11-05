@@ -347,6 +347,37 @@ the font size (`--font-size`, pixels), and the device scale factor
 change to a default palette, to the span kinds, or to the demo, and commit
 the result.
 
+## Benchmarking
+
+```
+scripts/dev-bench [--build] [--time=<ms>] [--only=<text>] [--styled] \
+    [--dump=<dir>]
+```
+
+Runs the JavaScript benchmarks against the built tree `out/fabrival-js`. A
+package's benchmark cases live in its `bench/` directory, beside `test/`, as
+`<Subject>.bench.js` files that each export `CASES`: a name, whether the case
+is the styled path, and a function that writes a value. Today those are the
+writers: FVAL1 compact and simple indented (`@this/codec-fval1`), FVJ1
+(`@this/codec-fvj1`), and JSON compact and indented (`@this/codec-json`). Each
+case is timed over four generated documents (a record-heavy array, an array
+of numbers, an array of long strings, and a stream of small values written one
+at a time). Each case reports megabytes of output (UTF-8) per
+second, values per second (every value counts, however deeply nested), and
+milliseconds per document. `--time` sets how long each case is timed (default
+1000), after a warmup of a quarter of that; `--only` restricts the run to the
+cases whose name (`<writer>/<document>`, such as `fvj1/records`) contains the
+text; `--styled` adds the styled path (each writer's spans, unrendered);
+`--dump` writes each case's text to a file in the given directory, so that
+two versions' outputs can be compared with `cmp`. `--build` runs
+`scripts/dev-build --js` first.
+
+The generic parts live in the test tooling: the runner,
+`src/tester/bench/run.js`, which finds the cases in the built tree and times
+them, and the documents, which `src/tester/bench/documents.js` makes. That module imports nothing and runs
+anywhere, so another implementation's benchmark can import it and time the
+same documents: the `labs` FVJ1 encoder, for example, under Deno.
+
 ## Placeholder
 
 More to come!

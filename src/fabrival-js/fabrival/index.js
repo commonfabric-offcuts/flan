@@ -6,6 +6,7 @@
 
 export { Fabrival } from '#x/Fabrival';
 
+export * from '@this/codec-fval1';
 export * from '@this/codec-fvj1';
 export * from '@this/codec-json';
 export * from '@this/data-model';

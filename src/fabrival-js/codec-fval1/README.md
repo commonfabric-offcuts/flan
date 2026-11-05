@@ -1,0 +1,22 @@
+@this/codec-fval1
+=================
+
+FVAL1, the literal value syntax: `Stringifier` writes a `FabricValue` in the
+compact or simple indented output form, optionally with the `fval1:` prefix,
+either as plain text or as a sequence of `@this/output` `Span`s for a
+renderer to style. Its layout code writes each piece of text, with its kind,
+to an `@this/output` `IntfOutputSink`, and the two entry points differ only
+in the sink they hand it (`TextSink` or `SpanSink`), so plain output builds no
+spans. Reading FVAL1 is still `@this/parser`'s `ValueParser`.
+
+## References
+
+* The manual's `docs/manual/language/README.md` and the per-type pages under
+  `docs/manual/language/datatypes/`: the output forms (compact and simple
+  indented), the line layout of `bytes` and `hash` values, record key order
+  and quoting, primitive forms, and string escaping, which this package
+  implements.
+* ECMA-262 `Number::toString(x, 10)`: the float digits, to which the writer
+  adds a trailing `.` for a whole number, per the manual's `float` page.
+* [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url,
+  for hash payloads.

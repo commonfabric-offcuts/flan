@@ -7,7 +7,8 @@
  *
  * In the first form `<tree-dir>` holds one directory per package, each with a
  * `package.json`, an `index.js` entry point (CLI packages may have none),
- * `export/`, optionally `private/`, optionally `bin/`, and `test/`; every
+ * `export/`, optionally `private/`, optionally `bin/`, `test/`, and
+ * optionally `bench/` (benchmark cases, treated as `test/` is); every
  * check below runs. In the second form only the import-section check runs,
  * over the given files and directories (recursively, `.js` and `.mjs`), for
  * trees that are not package trees such as the test tooling.
@@ -25,8 +26,8 @@
  *   level).
  * * A file imports another package only as `@this/<pkg>`, never a deeper
  *   path. (`@this/<pkg>/...` is also rejected.)
- * * A file imports its own package's entry point only from `test/`; code
- *   imports its siblings as `#x/` or `#p/`.
+ * * A file imports its own package's entry point only from `test/` or
+ *   `bench/`; code imports its siblings as `#x/` or `#p/`.
  * * A package's `index.js` re-exports only its own `export/` files, or (for
  *   an umbrella package such as `@this/fabrival`) other packages' entry points.
  * * `private/` files are imported only from within their package (which the
@@ -34,8 +35,9 @@
  *   them).
  * * A package's `package.json` `dependencies` lists exactly the `@this/*`
  *   packages that its runtime files (`index.js`, `export/`, `private/`,
- *   `bin/`) import. Test-only imports need no entry, since the built tree
- *   makes every package available to every test.
+ *   `bin/`) import. Test-only and benchmark-only imports need no entry,
+ *   since the built tree makes every package available to every test and
+ *   benchmark.
  *
  * Specifiers outside the `@this/` and `#` namespaces (`node:*`, external
  * packages, the test tooling's `fabrival-tester/`) take no part in the
@@ -294,7 +296,8 @@ function main() {
     const rel     = relOf(file);
     const [pkg, where] = rel.split('/');
     const isIndex = (rel === `${pkg}/index.js`);
-    const isTest  = (where === 'test');
+    // Benchmarks are held to the same rules as tests.
+    const isTest  = (where === 'test') || (where === 'bench');
     const targets = [];
 
     problems.push(...sectionProblemsOf(rel, readFileSync(file, 'utf-8')));

@@ -114,6 +114,42 @@ Lexical points worth knowing when writing another implementation:
 * Inside `[: ... :]`, `0x` immediately after the opening delimiter and any
   whitespace selects the bytes form; anything else is an instance tag.
 
+## Writers
+
+Every writer (FVAL1 in both forms, FVJ1, and JSON) has two entry points over
+one layout: `stringify()`, which returns plain text, and `spans()`, which
+returns the same text as a sequence of `Span`s (a `SpanKind` plus text) for a
+renderer to style. The layout code (indentation, line breaking, the bytes
+and hash payload line lengths, record key order, string escaping, prefixes,
+and the FVJ1 encoding's tagged forms) is written once, and writes each piece
+of text with its kind to an `IntfOutputSink`. The entry points differ only in
+the sink they hand it:
+
+* `TextSink`, the plain path, appends each piece to a single string and
+  ignores the kind. No `Span` is ever made, and the kind is a constant
+  argument that costs nothing to pass.
+* `SpanSink`, the styled path, makes each piece a `Span`. A line end is a
+  newline span of its own followed by an indentation span, which is what lets
+  a renderer wrap and border lines without parsing text.
+
+So the choice of styling is made once, at the start of an operation, and the
+two paths cannot disagree about layout. `fvi` makes the same choice once per
+write: without color it calls `stringify()`, and with it, `spans()` and the
+renderer.
+
+A few measurements (with `scripts/dev-bench`) settled the details:
+
+* Appending with `+=` beats collecting pieces in an array and joining them,
+  even counting the flattening of the resulting string; V8 builds the string
+  as a rope.
+* The sink's method calls cost little: an FVJ1 writer that concatenated
+  directly, with no sink, was faster by less than a tenth, which is about
+  the benchmark's run-to-run variation.
+* String escaping checks a string with one regular expression first, and
+  escapes (with a global `replace()`) only a string that needs it. Under the
+  `u` flag, `\p{Cs}` matches exactly the unpaired surrogates, so the
+  expression stays short.
+
 ## Placeholder
 
 More to come!

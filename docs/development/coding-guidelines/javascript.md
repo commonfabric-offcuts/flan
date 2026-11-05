@@ -69,20 +69,25 @@ name `@this`: one directory per package, named for the package (`parser/` is
 * `private/`: classes used only within the package. Present only when there is
   something to put in it.
 * `test/`: the package's unit tests, `<Subject>.test.js`.
+* `bench/`: the package's benchmark cases, `<Subject>.bench.js`, each
+  exporting `CASES` for the runner in `src/tester/bench/`. Present only when
+  there is something to put in it.
 * `bin/`: CLI entry points, for a package that has them (`@this/fvi`).
 * `README.md`: a sentence or two on what the package is for.
 
 Imports name what they import by where it lives: a sibling in the same package
 as `#x/<Name>` (exported) or `#p/<Name>` (private), and another package only
-by its entry point, `@this/<pkg>`. A test may also import its own package's
-entry point and privates, and any other package's entry point. The dependency
+by its entry point, `@this/<pkg>`. A test (or a benchmark, under `bench/`) may
+also import its own package's entry point and privates, and any other
+package's entry point. The dependency
 checker (`src/tester/lint/check-deps.js`, run by `scripts/dev-lint`) enforces
 all of this: every import resolves; no circular dependencies between files
 (and so none between packages); no reaching into another package's files; an
 entry point re-exports only its own `export/` files or other entry points; and
 each `package.json` declares exactly the `@this/*` packages that the package's
-runtime files import (test-only imports need no entry, since the built tree
-makes every package available to every test).
+runtime files import (test-only and benchmark-only imports need no entry,
+since the built tree makes every package available to every test and
+benchmark).
 
 `@this` is the development-time umbrella. A library distribution renames it by
 rewriting package names and import specifiers mechanically; nothing else in

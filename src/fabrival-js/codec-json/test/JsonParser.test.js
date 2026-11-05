@@ -1,7 +1,7 @@
+import { Stringifier } from '@this/codec-fval1';
 import { BaseJsonParser, JsonParser, JsoncParser } from '@this/codec-json';
 import { FabricFloat, FabricRecord } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
-import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
 const compact = (value) => Stringifier.stringify(value, Stringifier.COMPACT);

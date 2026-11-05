@@ -455,8 +455,9 @@ const localPlugin = {
 
 // The JS trees, each a directory of `@this/*` packages, and the layout within
 // each package: `export/` and `private/` (runtime-neutral library code) with an
-// `index.js` entry point, `bin/` (CLI entry points, Node), and `test/`
-// (Jest-style unit tests). `tester/` is test tooling, not a product tree; it is
+// `index.js` entry point, `bin/` (CLI entry points, Node), `test/` (Jest-style
+// unit tests), and `bench/` (benchmark cases, runtime-neutral like the library
+// files they exercise). `tester/` is test tooling, not a product tree; it is
 // covered separately below, though its own `test/` is treated like any other.
 const jsTrees = ['fabrival-js', 'fabrival-js-wasm'];
 const inTrees = (pattern) => jsTrees.map((tree) => `${tree}/${pattern}`);
@@ -561,6 +562,17 @@ export default [
         'error',
         ...disallowedSyntaxLibrary['no-restricted-syntax'].slice(1).filter((r) => r.selector !== modelAccessSelector)
       ]
+    }
+  },
+
+  // Benchmark cases (each package's `bench/`): data and writing functions that
+  // the runner in `tester/bench/` times. Runtime-neutral, like the library
+  // files they exercise, and held to the non-testing rules.
+  {
+    files: inTrees('*/bench/**/*.bench.{js,mjs,cjs}'),
+    rules: {
+      ...disallowedFunctionalityNonTesting,
+      ...disallowedFunctionalityLibrary
     }
   },
 

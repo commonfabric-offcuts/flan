@@ -1,9 +1,13 @@
 @this/output
 ============
 
-Writing values as text. `Stringifier` writes a `FabricValue` in the compact or
-simple indented output form, either as plain text or as a sequence of `Span`s
-(each a `SpanKind` plus text), which is what a renderer styles by.
+The format-neutral machinery for writing values as text, styled or not. A
+writer (`@this/codec-fval1`, `@this/codec-fvj1`, `@this/codec-json`) lays a
+value out once, writing each piece of text with its kind to an
+`IntfOutputSink`, and the sink decides what that makes: `TextSink` appends the
+text to one string and ignores the kinds, so plain output builds no spans,
+and `SpanSink` makes each piece a `Span` (a `SpanKind` plus text), which is
+what a renderer styles by.
 `AnsiRenderer` renders spans with ANSI SGR color at a depth of `ansi16`,
 `xterm256`, or `rgb`, through a `Palette` of `Style`s (bold, dim, a `Color`,
 and a background `Color`), as the manual's `fvi-tty.md` specifies. There is no

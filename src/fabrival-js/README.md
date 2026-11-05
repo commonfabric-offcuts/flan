@@ -53,11 +53,16 @@ order, each depending only on those before it:
   `HexTokenizer` for bytes content, `Base64UrlTokenizer` for a hash payload,
   `StringTokenizer` for the contents of a string literal,
   `WhitespaceTokenizer` for whitespace and comments).
-* `output/` (`@this/output`): `Stringifier`, which produces the output forms,
-  as text or as `Span`s (each a `SpanKind` plus text); `AnsiRenderer`, which
+* `output/` (`@this/output`): the format-neutral writing machinery:
+  `IntfOutputSink`, which every writer lays a value out through, with
+  `TextSink` (plain text) and `SpanSink` (`Span`s, each a `SpanKind` plus
+  text) behind it; `AnsiRenderer`, which
   colors spans with ANSI SGR sequences at a depth of `ansi16`, `xterm256`, or
   `rgb` through a `Palette` of `Style`s (`Color` plus bold or dim), as the
   manual's `fvi-tty.md` specifies.
+* `codec-fval1/` (`@this/codec-fval1`): FVAL1 writing, `Stringifier`, which
+  produces the output forms (compact and simple indented, optionally
+  prefixed) as text or as spans. (Reading FVAL1 is `@this/parser`'s.)
 * `codec-json/` (`@this/codec-json`): JSON and JSONC, `JsonParser` and
   `JsoncParser` (concrete subclasses of `BaseJsonParser`, which holds the
   shared grammar over `JsonReader` and the tokenizers) and `JsonStringifier`;
@@ -84,7 +89,9 @@ order, each depending only on those before it:
 Each package's `test/` holds its unit tests, `<Subject>.test.js`, Jest-style;
 `fabrival/test/` holds the conformance tests, which exercise the whole API.
 They run under Node (with Jest) and in Chromium (bundled, with a
-Jest-compatible harness); see `src/tester/README.md`.
+Jest-compatible harness); see `src/tester/README.md`. A package may also have
+a `bench/`, its benchmarks, `<Subject>.bench.js`, which `scripts/dev-bench`
+runs (see `src/tester/README.md` again).
 
 Nothing is built or installed in this directory. `scripts/dev-build` assembles
 the packages under `out/fabrival-js/node_modules/@this/` and generates the

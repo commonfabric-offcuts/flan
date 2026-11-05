@@ -1,9 +1,10 @@
+import { Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricInteger,
   FabricRecord, FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
-import { Span, SpanKind, Stringifier } from '@this/output';
+import { Span, SpanKind } from '@this/output';
 import { ValueParser } from '@this/parser';
 
 const kindsOf = (text, format) => Stringifier
@@ -17,7 +18,10 @@ describe('stringify()', () => {
     ${-0}                     | ${'-0.'}
     ${1}                      | ${'1.'}
     ${1.5}                    | ${'1.5'}
+    ${1e20}                   | ${'100000000000000000000.'}
+    ${-1e20}                  | ${'-100000000000000000000.'}
     ${1e21}                   | ${'1e+21'}
+    ${-1e21}                  | ${'-1e+21'}
     ${1e-7}                   | ${'1e-7'}
     ${0.000001}               | ${'0.000001'}
     ${5e-324}                 | ${'5e-324'}
@@ -55,6 +59,11 @@ describe('stringify()', () => {
     expect(Stringifier.stringify(string)).toBe('"a\\"b\\\\c\\nd\\re\\tf\\u{0}g\\u{7f}h\\u{d800}i\u{e9}j\u{1f600}"');
     expect(Stringifier.stringify(new FabricString('\x1b[0m\x1c')))
       .toBe('"\\e[0m\\u{1c}"');
+  });
+
+  test('escapes unpaired surrogates, but not pairs or C1 controls', () => {
+    const string = new FabricString('\u{dc00}\u{d800}x\u{d83d}\u{de00}\u{80}\u{9f}\u{d800}');
+    expect(Stringifier.stringify(string)).toBe('"\\u{dc00}\\u{d800}x\u{1f600}\u{80}\u{9f}\\u{d800}"');
   });
 
   test('lays out bytes 32 per line, spaced every 4', () => {

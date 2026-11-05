@@ -77,6 +77,14 @@ there, and `scripts/dev-test` drives it.
 * `docs/`: `render-ansi-png.js`, which renders ANSI-colored text as a PNG;
   `scripts/dev-render-png` wraps it for hand use, and `scripts/dev-render-docs`
   uses it to make the manual's images of the style demo.
+* `bench/`: the generic benchmark plumbing; the cases themselves live in
+  each package's `bench/` (`<Subject>.bench.js`, exporting `CASES`).
+  `documents.js` generates the documents they are timed over (a record-heavy
+  array, an array of numbers, an array of long strings, and a stream of small
+  values) as plain JS data from a fixed seed, importing nothing, so that
+  another implementation's benchmark can time the same ones; `run.js` finds
+  every package's cases in a built tree, times them over the documents, and
+  reports megabytes and values per second. `scripts/dev-bench` wraps it.
 * `test/`: this tooling's own unit tests (for `CaseFile` and
   `CommandLine`), run the same way as a product tree's.
 
@@ -109,6 +117,8 @@ directory.
 * Jest's [`jest-each`](https://github.com/jestjs/jest/tree/main/packages/jest-each)
   (MIT): the shim's `test.each` name formatting (`%s`, `%d`, `%j`, `%p`, `%#`,
   `%%`, `$key`) and tagged-template table parsing are based on its behavior.
+* Tommy Ettinger's `mulberry32` (public domain), the pseudo-random number
+  generator `bench/documents.js` transcribes.
 * xterm's 256-color extension (`256colres.pl` in the xterm distribution), for
   the color table in `render-ansi-png.js`.
 * [`ansi_up`](https://github.com/drudru/ansi_up) (Dru Nelson, MIT) and

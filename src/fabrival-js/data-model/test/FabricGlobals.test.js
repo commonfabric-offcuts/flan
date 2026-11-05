@@ -1,3 +1,4 @@
+import { Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricGlobals, FabricInstance, FabricInteger,
   FabricRecord, FabricString, Hole
@@ -5,7 +6,6 @@ import {
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
-import { Stringifier } from '@this/output';
 import { ValueParser } from '@this/parser';
 
 const str   = (s) => new FabricString(s);
