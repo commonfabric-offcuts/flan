@@ -1,8 +1,8 @@
-import { Color, FabrivalArgumentError, Palette, SpanKind, ValueParser }
+import { Color, FabrivalArgumentError, Fval1Parser, Palette, SpanKind }
   from '@this/fabrival';
 import { PaletteOverride } from '@this/fvi';
 
-const parse  = (text) => ValueParser.parseOne(text);
+const parse  = (text) => Fval1Parser.parseOne(text);
 const read   = (text) => PaletteOverride.fromValue(parse(text));
 const colorOf = (palette, kind) => palette?.styleFor(kind).color?.name ?? null;
 

@@ -61,12 +61,13 @@ digit      ::= "0" | ... | "9"
 An identifier is a token: it cannot contain whitespace or comments.
 
 Identifiers are used for unquoted record keys and unquoted symbol names, and
-the components of unquoted instance type tags and hash algorithm tags follow
-the same rule (see [the tag syntax](instance.md#syntax)). In every one of
-those positions, a quoted [`string`](string.md) is also accepted, which is how
-a name that doesn't fit the identifier syntax (including the empty string)
-gets written. (FVAL1 writes a tag only if it fits the tag syntax, however it
-was spelled when read.)
+the components of instance type tags and hash algorithm tags follow the same
+rule (see [the tag syntax](instance.md#syntax)). For a record key or a symbol
+name, a quoted [`string`](string.md) is also accepted, which is how a name
+that doesn't fit the identifier syntax (including the empty string) gets
+written. A tag is never quoted in FVAL1, which reads and writes only tags in
+the tag syntax; a program's literals (the `fvi` language syntax) also accept
+a quoted tag.
 
 ### Minimal whole numbers
 
@@ -109,8 +110,8 @@ primitiveType ::= "/" ("boolean" | "bytes" | "durationDay" | "durationNsec"
   `@` and the name after it make a [`symbol`](symbol.md), so
   `[: / epochDay: 1 :]` (with a space) is a syntax error. Any other name,
   including `array`, `record`, and `instance`, is a syntax error. For
-  regularity with symbols and instance tags, the name may also be a quoted
-  string (`[: /"epochDay": 1 :]`), though since every type name fits the
+  regularity with symbols, the name may also be a quoted string
+  (`[: /"epochDay": 1 :]`), though since every type name fits the
   unquoted syntax there is never a reason to write it so, and output never
   does.
 * `payload` is a value whose syntax depends on the type. For a type that has

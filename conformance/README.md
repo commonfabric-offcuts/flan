@@ -10,22 +10,30 @@ writes case files follows this document.
 
 The top level groups the areas by what their cases are mostly about:
 
-* `fval/` holds the areas for FVAL, the value literal syntax: the syntax-level
-  areas directly (`comments/`, `nesting/`, `primitiveForm/`, `syntax/`,
-  `whitespace/`), and one area per datatype under `fval/types/`
-  (`types/array/`, `types/string/`, and so on), each of which also exercises
-  the accessors and methods that apply to its type.
+* `fval1/` holds the areas for FVAL1, the strict interchange syntax for
+  values: the syntax-level areas directly (`comments/`, `nesting/`,
+  `primitiveForm/`, `syntax/`, `whitespace/`), and one area per datatype
+  under `fval1/types/` (`types/array/`, `types/string/`, and so on), each of
+  which also exercises the accessors and methods that apply to its type.
+  Every input here is FVAL1 or an error in it; nothing of the `fvi` language
+  syntax beyond FVAL1 appears, not even as an error case.
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
   `fvj1/encodingErrors/`).
 * `json/` holds the areas for JSON and JSONC (`json/core/`, `json/jsonc/`).
 * `debug/` holds the areas for the `debug` output form: values FVAL1 refuses
-  to write, by their tags (`debug/tags/`), runtime values
-  (`debug/runtime/`), and its agreement with FVAL1 for everything else
-  (`debug/core/`).
-* `expression/` holds the areas for the accessor expression language itself,
-  such as the method form in general (`expression/method/`).
+  to write, by their tags (`debug/tags/`, whose values come from programs,
+  since FVAL1 cannot express them), runtime values (`debug/runtime/`), and
+  its agreement with FVAL1 for everything else (`debug/core/`).
+* `fvi-lang/` holds the areas for the `fvi` language syntax: the expression
+  language itself, such as the method form in general (`fvi-lang/method/`),
+  and the syntax that is nearly FVAL1 but not FVAL1, such as quoted and
+  unversioned tags (`fvi-lang/instanceTags/`, `fvi-lang/hashTags/`) and
+  expression text (`fvi-lang/expressionInput/`). Such a text appears both as
+  a program, evaluated successfully, and as FVAL1 input, refused with the
+  FVAL1 syntax error.
 * `cli/` holds the areas for `fvi` as a program: read modes and sources,
-  encoding errors, usage errors, source names in errors, `--help` and
+  loading the program from a file (`cli/loadFrom/`), encoding errors, usage
+  errors, source names in errors, `--help` and
   `--version`, and the terminal as a device (`cli/tty/`: the `--tty-*`
   options, so color at each depth and mode, palettes, width, the right
   margin, the border, and wrapping).
@@ -85,10 +93,13 @@ content: the lines between the header and the terminator, each followed by a
 newline. A terminator of `-- no-newline` instead leaves the last line without
 one, for a file which does not end with a newline. The content is exactly
 those bytes, as UTF-8. A name holds no whitespace and no `:`, and may not be
-`stderr`. A name may be given only once in a file. A section holding FVAL text
-takes the standard suffix `.fval`, one holding FVJ1 text takes `.fvj1`, one
-holding JSON or JSONC takes `.json` or `.jsonc`, and one holding anything else
-(the bytes of a `values` section) takes `.txt`.
+`stderr`. A name may be given only once in a file. A section holding FVAL1
+text takes the standard suffix `.fval`, one holding a program (an expression
+list in the `fvi` language syntax, for `--load-from`) takes `.fvi`, one
+holding FVJ1 text takes `.fvj1`, one holding JSON or JSONC takes `.json` or
+`.jsonc`, and one holding anything else (the bytes of a `values` section)
+takes `.txt`. A `.fvi` section may also be fed as FVAL1 input, to show that
+the same text is not FVAL1.
 
 ```
 <name>: values
@@ -101,7 +112,7 @@ syntax, each a `bytes` or a `string`, concatenated: the bytes as they are, a
 string as its UTF-8 encoding. This is how a case states input which is not
 text, such as a byte-order mark or an invalid UTF-8 sequence, in the
 language's own syntax. The harness decodes these sections with its own
-parser of FVAL, so a few trivial `values` cases come early in
+parser of FVAL1, so a few trivial `values` cases come early in
 the suite, as a preflight of that parser.
 
 ### Commands
@@ -134,7 +145,7 @@ $ fvi --read-format=fvj1 --write-format=compact \
 ```
 
 When the command line ends in `| quote`, the expected output and the
-command's stdout are each read as one string value in FVAL and
+command's stdout are each read as one string value in FVAL1 and
 compared by content, so an expectation may be split across lines with the
 string syntax's `\`-continuation, and may spell an escape either way. (An
 expectation taken from a file section with `-- < <name>` is compared
@@ -219,7 +230,7 @@ implements and a runner in another language must implement alike:
   under test, and `quote`, a wrapper for exactly
   `fvi --read-format=string:whole-file value`: it writes its whole stdin as one
   string value, which is how a case pins colored or otherwise unprintable
-  output in FVAL's own string form (`\e` for an escape
+  output in FVAL1's own string form (`\e` for an escape
   character), with `\` at the end of a line continuing the string.
 * The environment holds only `PATH` (the harness's directory, then the
   runner's own) and `HOME` (the working directory). So the developer's

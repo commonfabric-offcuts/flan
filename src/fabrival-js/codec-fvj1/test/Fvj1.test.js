@@ -1,11 +1,15 @@
-import { Stringifier } from '@this/codec-fval1';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import { FabricArray, FabricGlobals, FabricInstance, FabricInteger, FabricString } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
+import { Environment, Expression } from '@this/expression';
 import { Span, SpanKind } from '@this/output';
-import { ValueParser } from '@this/parser';
 
-const compact = (value) => Stringifier.stringify(value, Stringifier.COMPACT);
+const compact = (value) =>
+  Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
+
+// A value as the `fvi` language reads it, which may have tags FVAL1 refuses.
+const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
 /**
  * Makes a chunk source delivering a text in chunks of varying small sizes.
@@ -71,7 +75,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'[: Sys.Boop@1: 1. :]'}                          | ${'fvj1:{"/Sys.Boop@1":1}'}
     ${'[: sys.boop@1: 1. :]'}                          | ${'fvj1:{"/sys.boop@1":1}'}
   `('writes $literal as $text', ({ literal, text }) => {
-    expect(Fvj1Stringifier.stringify(ValueParser.parseOne(literal))).toBe(text);
+    expect(Fvj1Stringifier.stringify(Fval1Parser.parseOne(literal))).toBe(text);
   });
 
   test('refuses an instance whose tag is not a tag', () => {
@@ -82,7 +86,7 @@ describe('Fvj1Stringifier.stringify()', () => {
       ['[: sys.Boop: 1 :]', 'sys.Boop'], ['[: "sys_x.Boop@1": 1 :]', 'sys_x.Boop@1'],
       ['[: "sys..Boop@1": 1 :]', 'sys..Boop@1'], ['[: ".Boop@1": 1 :]', '.Boop@1']
     ]) {
-      const value = ValueParser.parseOne(literal);
+      const value = program(literal);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FabrivalRuntimeError);
       expect(error.message).toBe(`Cannot write the instance tag \`${tag}\` as FVJ1.`);
@@ -91,7 +95,7 @@ describe('Fvj1Stringifier.stringify()', () => {
 
   test('refuses an instance whose tag is a special form', () => {
     for (const tag of ['hole', 'object', 'quote']) {
-      const value = ValueParser.parseOne(`[: ${tag}: 1 :]`);
+      const value = Fval1Parser.parseOne(`[: ${tag}: 1 :]`);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FabrivalRuntimeError);
       expect(error.message).toBe(`Instance tag \`${tag}\` is an FVJ1 special form.`);
@@ -99,7 +103,7 @@ describe('Fvj1Stringifier.stringify()', () => {
   });
 
   test('refuses an instance whose tag is a standard type', () => {
-    const error = thrownBy(() => Fvj1Stringifier.stringify(ValueParser.parseOne('[: Bytes@1: "AQ" :]')));
+    const error = thrownBy(() => Fvj1Stringifier.stringify(Fval1Parser.parseOne('[: Bytes@1: "AQ" :]')));
     expect(error).toBeInstanceOf(FabrivalRuntimeError);
     expect(error.message).toBe('Instance tag `Bytes@1` is an FVJ1 standard type.');
   });
@@ -145,8 +149,8 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Link@1":{"/x":1}}'}                    | ${'[: Link@1: [: x: 1. :] :]'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value = Fvj1Parser.parseOne(text);
-    expect(compact(value)).toBe(compact(ValueParser.parseOne(literal)));
-    expect(value.equals(ValueParser.parseOne(literal))).toBe(true);
+    expect(compact(value)).toBe(compact(Fval1Parser.parseOne(literal)));
+    expect(value.equals(Fval1Parser.parseOne(literal))).toBe(true);
   });
 
   test('reads from a chunked source identically', () => {
@@ -283,7 +287,7 @@ describe('canonical text pins', () => {
     ${'[: Future@2: { x: [# 0x 01 #] } :]'}                | ${'fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}'}
     ${'[: Abc123@1234: null :]'}                           | ${'fvj1:{"/Abc123@1234":null}'}
   `('writes $literal as $text', ({ literal, text }) => {
-    expect(Fvj1Stringifier.stringify(ValueParser.parseOne(literal))).toBe(text);
+    expect(Fvj1Stringifier.stringify(program(literal))).toBe(text);
   });
 });
 
@@ -301,7 +305,7 @@ describe('round trips', () => {
     ];
 
     for (const literal of literals) {
-      const value = ValueParser.parseOne(literal);
+      const value = Fval1Parser.parseOne(literal);
       const back  = Fvj1Parser.parseOne(Fvj1Stringifier.stringify(value));
       expect(back.equals(value)).toBe(true);
     }
@@ -310,7 +314,7 @@ describe('round trips', () => {
   test('an unknown tag with prefixes round-trips as an instance', () => {
     const value = Fvj1Parser.parseOne('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
     expect(value).toBeInstanceOf(FabricInstance);
-    expect(value.equals(ValueParser.parseOne('[: sys.beep.Boop@1: { x: 1. } :]'))).toBe(true);
+    expect(value.equals(Fval1Parser.parseOne('[: sys.beep.Boop@1: { x: 1. } :]'))).toBe(true);
     expect(Fvj1Stringifier.stringify(value)).toBe('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
   });
 
@@ -342,11 +346,11 @@ describe('round trips', () => {
 
 describe('Fvj1Stringifier.spans()', () => {
   const kindsOf = (text) => Fvj1Stringifier
-    .spans(ValueParser.parseOne(text))
+    .spans(Fval1Parser.parseOne(text))
     .map((s) => `${s.kind.name}:${s.text}`);
 
   test('is what stringify() joins, frozen, with no newline in any span', () => {
-    const value = ValueParser.parseOne('[1, "a\\nb", { "/x": 1 }, [: T@1: [] :]]');
+    const value = Fval1Parser.parseOne('[1, "a\\nb", { "/x": 1 }, [: T@1: [] :]]');
     const spans = Fvj1Stringifier.spans(value);
 
     expect(Object.isFrozen(spans)).toBe(true);

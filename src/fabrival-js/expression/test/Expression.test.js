@@ -1,10 +1,10 @@
+import { Fval1Parser } from '@this/codec-fval1';
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
-import { ValueParser } from '@this/parser';
 
-const env = (text) => Environment.EMPTY.with('value', ValueParser.parseOne(text));
+const env = (text) => Environment.EMPTY.with('value', Fval1Parser.parseOne(text));
 
 const evaluate = (expr, text) => Expression.parse(expr).evaluate(env(text));
 
@@ -161,7 +161,7 @@ describe('literal bases', () => {
       expect(expression.base).toBeInstanceOf(Expression);
       expect(expression.stepCount).toBe(steps);
       expect(expression.evaluate(env('{ a: [1, 2] }'))
-        .equals(ValueParser.parseOne(result))).toBe(true);
+        .equals(Fval1Parser.parseOne(result))).toBe(true);
     });
 
   test.each`
@@ -207,7 +207,7 @@ describe('literal bases', () => {
   test('evaluates from the literal, ignoring the given value', () => {
     expect(evaluate('[10, 20][1]', '[1, 2]').value).toBe(20n);
     expect(evaluate('{ a: 1 }["a"]', '"x"').value).toBe(1n);
-    expect(Expression.parse('"abc"').base.equals(ValueParser.parseOne('"abc"')))
+    expect(Expression.parse('"abc"').base.equals(Fval1Parser.parseOne('"abc"')))
       .toBe(true);
   });
 
@@ -215,7 +215,7 @@ describe('literal bases', () => {
     expect(Expression.parse('[1].length').evaluate(Environment.EMPTY).value).toBe(1n);
     expect(() => Expression.parse('[1]').evaluate(null))
       .toThrow(FabrivalArgumentError);
-    expect(() => Expression.parse('[1]').evaluate(ValueParser.parseOne('1')))
+    expect(() => Expression.parse('[1]').evaluate(Fval1Parser.parseOne('1')))
       .toThrow(FabrivalArgumentError);
     expect(() => Expression.parse('value').evaluate(Environment.EMPTY))
       .toThrow(FabrivalRuntimeError);
@@ -245,7 +245,7 @@ describe('variables', () => {
 
     expect(baseName(expression)).toBe(name);
     expect(expression.freeVariables).toStrictEqual([name]);
-    expect(expression.evaluate(Environment.EMPTY.with(name, ValueParser.parseOne('[1]')))
+    expect(expression.evaluate(Environment.EMPTY.with(name, Fval1Parser.parseOne('[1]')))
       .value).toBe('array');
   });
 
@@ -280,8 +280,8 @@ describe('variables', () => {
 
   test('evaluates against an environment with several bindings', () => {
     const environment = Environment.EMPTY
-      .with('a', ValueParser.parseOne('[10, 20]'))
-      .with('b', ValueParser.parseOne('{ x: "y" }'));
+      .with('a', Fval1Parser.parseOne('[10, 20]'))
+      .with('b', Fval1Parser.parseOne('{ x: "y" }'));
 
     expect(Expression.parse('a[1]').evaluate(environment).value).toBe(20n);
     expect(Expression.parse('b["x"]').evaluate(environment).value).toBe('y');
@@ -289,7 +289,7 @@ describe('variables', () => {
   });
 
   test('an unbound variable is a runtime error, not wrapped as a step', () => {
-    const environment = Environment.EMPTY.with('a', ValueParser.parseOne('1'));
+    const environment = Environment.EMPTY.with('a', Fval1Parser.parseOne('1'));
 
     expect(() => Expression.parse('b').evaluate(environment))
       .toThrow('Unbound variable: `b`.');
@@ -377,7 +377,7 @@ describe('method steps', () => {
 
     expect(hash.typeName).toBe('hash');
     expect(hash.tag).toBe('fid1');
-    expect(hash.equals(Fid1.hash(ValueParser.parseOne('[1]')))).toBe(true);
+    expect(hash.equals(Fid1.hash(Fval1Parser.parseOne('[1]')))).toBe(true);
     expect(evaluate('value.hashUsing("fid1").tag', '[1]').value).toBe('fid1');
     expect(() => evaluate('value.hashUsing("md5")', '1'))
       .toThrow('In step `.hashUsing("md5")`: Unknown hash algorithm: `md5`.');
@@ -435,7 +435,7 @@ describe('`.hash`', () => {
     Expression.parse(expr).evaluate(env(text), { defaultHashAlgorithm });
 
   test('is `.hashUsing()` with the default algorithm', () => {
-    const value = ValueParser.parseOne('{ a: [1, "two"] }');
+    const value = Fval1Parser.parseOne('{ a: [1, "two"] }');
     const want  = value.hashUsing('fid1');
 
     expect(withDefault('value.hash', '{ a: [1, "two"] }', 'fid1').equals(want))
@@ -443,12 +443,12 @@ describe('`.hash`', () => {
     expect(withDefault('value["a"][0].hash.tag', '{ a: [1] }', 'fid1').value)
       .toBe('fid1');
     expect(withDefault('value.hash.hash', '1', 'fid1')
-      .equals(ValueParser.parseOne('1').hashUsing('fid1').hashUsing('fid1'))).toBe(true);
+      .equals(Fval1Parser.parseOne('1').hashUsing('fid1').hashUsing('fid1'))).toBe(true);
   });
 
   test('uses the language default when the caller names none', () => {
     const noDefaults = [undefined, null, {}, { defaultHashAlgorithm: null }];
-    const value      = ValueParser.parseOne('[1]');
+    const value      = Fval1Parser.parseOne('[1]');
     const want       = value.hashUsing(BaseFabricValue.DEFAULT_HASH_ALGORITHM);
 
     expect(BaseFabricValue.DEFAULT_HASH_ALGORITHM).toBe('fid1');
@@ -459,7 +459,7 @@ describe('`.hash`', () => {
         .equals(want)).toBe(true);
     }
     expect(withDefault('value[0].hash', '[1]', null)
-      .equals(ValueParser.parseOne('1').hashUsing('fid1'))).toBe(true);
+      .equals(Fval1Parser.parseOne('1').hashUsing('fid1'))).toBe(true);
     expect(() => withDefault('value.hash()', '[1]', 'fid1'))
       .toThrow('In step `.hash()`: Cannot call `.hash()` on a value of type `array`.');
   });

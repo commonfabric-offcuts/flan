@@ -4,11 +4,11 @@
  * needs the real parser, which only a product-tree test can reach.
  */
 
-import { ValueParser } from '@this/parser';
+import { Fval1Parser } from '@this/codec-fval1';
 import { Utf8 } from '@this/util';
 import { QuotedOutput } from 'fabrival-tester/conformance/QuotedOutput.js';
 
-const quoted  = QuotedOutput.forLibrary({ ValueParser, Utf8 });
+const quoted  = QuotedOutput.forLibrary({ Fval1Parser, Utf8 });
 const bytes   = (text) => Utf8.encode(text);
 
 describe('QuotedOutput', () => {

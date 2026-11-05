@@ -3,9 +3,9 @@ import {
   FabrivalArgumentError, FabrivalRuntimeError,
   FabrivalSyntaxError
 } from '@this/error';
-import { ValueParser } from '@this/parser';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
+import { LangValueParser } from '#p/LangValueParser';
 import { Step } from '#p/Step';
 import { Variable } from '#p/Variable';
 import { Environment } from '#x/Environment';
@@ -13,11 +13,12 @@ import { Environment } from '#x/Environment';
 /**
  * A parsed expression, per the manual's expressions page: a base, which is a
  * variable (an identifier naming a binding in the environment), a literal
- * (any value in FVAL syntax, with no format prefix), or a parenthesized
- * expression, followed by zero or more steps, each `[<key>]` (a string or
- * integer literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate it in an
- * {@link Environment} with {@link #evaluate}; {@link #freeVariables} says
- * which names that environment must bind.
+ * (a value in the `fvi` language syntax, which is FVAL1's with the broad tag
+ * forms, and with no format prefix), or a parenthesized expression, followed
+ * by zero or more steps, each `[<key>]` (a string or integer literal),
+ * `.<name>`, or `.<name>(<arguments>)`. Evaluate it in an {@link Environment}
+ * with {@link #evaluate}; {@link #freeVariables} says which names that
+ * environment must bind.
  */
 export class Expression {
   /**
@@ -337,11 +338,12 @@ export class Expression {
   }
 
   /**
-   * Parser for expression text. It is a value parser, so that a literal base
-   * and a method's arguments can be parsed as ordinary values with the same
-   * tokenizer over the same stream. `Base` below is what a base parses to.
+   * Parser for expression text. It is the `fvi` language syntax's value
+   * parser ({@link LangValueParser}), so that a literal base and a method's
+   * arguments can be parsed as values with the same tokenizer over the same
+   * stream, and with the language's broad tag forms.
    */
-  static #Parser = class Parser extends ValueParser {
+  static #Parser = class Parser extends LangValueParser {
     // @defaultConstructor
 
     /**
@@ -453,7 +455,7 @@ export class Expression {
           if (prefix !== null) {
             throw FabrivalSyntaxError.formatPrefixInExpression(
               prefix, token.location);
-          } else if (ValueParser.RESERVED_WORDS.includes(token.text)) {
+          } else if (LangValueParser.RESERVED_WORDS.includes(token.text)) {
             break;
           } else if (!IdentifierUtil.isIdentifier(token.text)) {
             throw FabrivalSyntaxError.notIdentifier(token.text, token.location);

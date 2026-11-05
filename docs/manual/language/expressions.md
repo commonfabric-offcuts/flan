@@ -43,9 +43,14 @@ a[k]  is defined as  a."[]"(k)
   `nan`, and `void`) are never variables: the first six are literals, and `void`
   is a syntax error, as it is anywhere a value is expected. A word which is not
   an identifier (`a_b`, `Tag@1`) is a syntax error.
-* A `literal` is any value written in the ordinary FVAL syntax, of any type,
-  with comments and whitespace inside it as that syntax allows, but without
-  the `fval1:` format prefix (writing one is a syntax error). A literal is
+* A `literal` is any value written in the value syntax, of any type, with
+  comments and whitespace inside it as that syntax allows, but without the
+  `fval1:` format prefix (writing one is a syntax error). The value syntax
+  here is the `fvi` language syntax's, which is FVAL1's with one extension:
+  an instance or hash tag may be outside the tag syntax, quoted or unquoted
+  (`[: "Odd Tag": 1 :]`, `[: core.Globals: {} :]`, `[: Abc@0: 1 :]`), as the
+  [`instance`](./datatypes/instance.md#syntax) page describes. FVAL1 input
+  refuses such tags. A literal is
   purely literal: a variable is not a reference inside one, so `[value]` is a
   syntax error, as it is in any FVAL text. (Expressions that refer to
   variables from inside a literal are not yet part of the language.)

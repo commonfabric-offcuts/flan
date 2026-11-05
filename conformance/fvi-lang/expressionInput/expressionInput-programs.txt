@@ -1,0 +1,96 @@
+#
+# Expression syntax is not value syntax: each text here runs as a program,
+# and fed as FVAL1 input (rather than as the program), `value`, steps,
+# parentheses, and `;` lists are refused with the parser's errors. Not
+# exhaustive.
+#
+
+value.fval:
+{ a: 1 }
+--
+
+text-1.fvi:
+value
+-- no-newline
+
+$ fvi --write-format=compact --load-from=text-1.fvi < value.fval
+{a:1}
+--
+
+$ fvi --read-format=fval1:whole-file < text-1.fvi
+--
+stderr:
+fvi: stdin:1:1: Unexpected word: `value`.
+--
+exit 1
+
+text-2.fvi:
+value["a"]
+-- no-newline
+
+$ fvi --load-from=text-2.fvi < value.fval
+1
+--
+
+$ fvi --read-format=fval1:whole-file < text-2.fvi
+--
+stderr:
+fvi: stdin:1:1: Unexpected word: `value`.
+--
+exit 1
+
+text-3.fvi:
+[1, 2].length
+-- no-newline
+
+$ fvi --no-read --load-from=text-3.fvi
+2
+--
+
+$ fvi --read-format=fval1:whole-file < text-3.fvi
+--
+stderr:
+fvi: stdin:1:7: Unexpected token `.`; expected end of input after the value.
+--
+exit 1
+
+text-4.fvi:
+(1).type
+-- no-newline
+
+$ fvi --no-read --load-from=text-4.fvi
+"integer"
+--
+
+$ fvi --read-format=fval1:whole-file < text-4.fvi
+--
+stderr:
+fvi: stdin:1:1: Unexpected token `(`; expected a value.
+--
+exit 1
+
+text-5.fvi:
+1; 2
+-- no-newline
+
+$ fvi --no-read --load-from=text-5.fvi
+1
+2
+--
+
+$ fvi --read-format=fval1:whole-file < text-5.fvi
+--
+stderr:
+fvi: stdin:1:2: Unexpected token `;`; expected end of input after the value.
+--
+exit 1
+
+#
+# The same through `--read-value`, where the source is named `--read-value #1`.
+#
+$ fvi --read-value='value["a"]'
+--
+stderr:
+fvi: --read-value #1:1:1: Unexpected word: `value`.
+--
+exit 1

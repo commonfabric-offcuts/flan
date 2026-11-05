@@ -1,7 +1,7 @@
+import { Fval1Parser } from '@this/codec-fval1';
 import { FabricInteger } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment } from '@this/expression';
-import { ValueParser } from '@this/parser';
 
 describe('Environment', () => {
   test('`EMPTY` binds nothing', () => {
@@ -14,8 +14,8 @@ describe('Environment', () => {
   });
 
   test('`with()` makes a new environment and leaves the old one alone', () => {
-    const one = ValueParser.parseOne('1');
-    const two = ValueParser.parseOne('[2]');
+    const one = Fval1Parser.parseOne('1');
+    const two = Fval1Parser.parseOne('[2]');
     const a   = Environment.EMPTY.with('a', one);
     const ab  = a.with('b', two);
 

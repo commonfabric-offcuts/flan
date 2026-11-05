@@ -1,0 +1,63 @@
+#
+# Accessors on instances with quoted tags, in programs: `.tag` is the
+# string's content, whether or not it fits the tag syntax. The same texts as
+# FVAL1 input are syntax errors.
+#
+
+#
+# Value: [: "Abc": [1, 2] :]
+#
+
+value-1.fvi:
+[: "Abc": [1, 2] :]
+--
+
+value-1-steps.fvi:
+[: "Abc": [1, 2] :].type;
+[: "Abc": [1, 2] :].tag;
+[: "Abc": [1, 2] :].payload.type;
+[: "Abc": [1, 2] :].payload.length;
+[: "Abc": [1, 2] :].payload[1]
+--
+
+$ fvi --no-read --write-format=compact --load-from=value-1-steps.fvi
+"instance"
+"Abc"
+"array"
+2
+2
+--
+
+$ fvi --read-format=fval1:whole-file < value-1.fvi
+--
+stderr:
+fvi: stdin:1:4: Instance tag `"Abc"` is outside the FVAL1 tag syntax.
+--
+exit 1
+
+#
+# Value: [: "": 1 :]
+#
+
+value-2.fvi:
+[: "": 1 :]
+--
+
+value-2-steps.fvi:
+[: "": 1 :].type;
+[: "": 1 :].tag;
+[: "": 1 :].payload
+--
+
+$ fvi --no-read --write-format=compact --load-from=value-2-steps.fvi
+"instance"
+""
+1
+--
+
+$ fvi --read-format=fval1:whole-file < value-2.fvi
+--
+stderr:
+fvi: stdin:1:4: Instance tag `""` is outside the FVAL1 tag syntax.
+--
+exit 1

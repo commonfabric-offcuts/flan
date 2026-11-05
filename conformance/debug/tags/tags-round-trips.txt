@@ -1,100 +1,101 @@
 #
 # Canonical round trips, in the `debug` form, of values whose tags FVAL1
 # refuses: the compact and indented forms are each other's output, and the
-# text reads back as the same value. A tag that fits the unquoted syntax the
-# parser reads (`core.Globals`, `a.b`, `Abc@0`) is written as it is; any
-# other is quoted. Instance tags and hash tags are alike.
+# text, loaded as a program (the `fvi` language syntax reads such tags; FVAL1
+# does not), evaluates to the same value. A tag that fits the unquoted syntax
+# the language reads (`core.Globals`, `a.b`, `Abc@0`) is written as it is;
+# any other is quoted. Instance tags and hash tags are alike.
 #
 
-indented-1.fval:
+indented-1.fvi:
 [:
   "J K L@7": null
 :]
 --
 
-compact-1.fval:
+compact-1.fvi:
 [:"J K L@7":null:]
 --
 
-$ fvi --write-format=debug:compact < indented-1.fval
--- < compact-1.fval
+$ fvi --no-read --write-format=debug:compact --load-from=indented-1.fvi
+-- < compact-1.fvi
 
-$ fvi --write-format=debug < compact-1.fval
--- < indented-1.fval
+$ fvi --no-read --write-format=debug --load-from=compact-1.fvi
+-- < indented-1.fvi
 
-$ fvi --write-format=debug < indented-1.fval
--- < indented-1.fval
+$ fvi --no-read --write-format=debug --load-from=indented-1.fvi
+-- < indented-1.fvi
 
-$ fvi --write-format=debug:compact < compact-1.fval
--- < compact-1.fval
+$ fvi --no-read --write-format=debug:compact --load-from=compact-1.fvi
+-- < compact-1.fvi
 
-indented-2.fval:
+indented-2.fvi:
 [:
   Abc@0: null
 :]
 --
 
-compact-2.fval:
+compact-2.fvi:
 [:Abc@0:null:]
 --
 
-$ fvi --write-format=debug:compact < indented-2.fval
--- < compact-2.fval
+$ fvi --no-read --write-format=debug:compact --load-from=indented-2.fvi
+-- < compact-2.fvi
 
-$ fvi --write-format=debug < compact-2.fval
--- < indented-2.fval
+$ fvi --no-read --write-format=debug --load-from=compact-2.fvi
+-- < indented-2.fvi
 
-$ fvi --write-format=debug < indented-2.fval
--- < indented-2.fval
+$ fvi --no-read --write-format=debug --load-from=indented-2.fvi
+-- < indented-2.fvi
 
-$ fvi --write-format=debug:compact < compact-2.fval
--- < compact-2.fval
+$ fvi --no-read --write-format=debug:compact --load-from=compact-2.fvi
+-- < compact-2.fvi
 
-indented-3.fval:
+indented-3.fvi:
 [:
   "": null
 :]
 --
 
-compact-3.fval:
+compact-3.fvi:
 [:"":null:]
 --
 
-$ fvi --write-format=debug:compact < indented-3.fval
--- < compact-3.fval
+$ fvi --no-read --write-format=debug:compact --load-from=indented-3.fvi
+-- < compact-3.fvi
 
-$ fvi --write-format=debug < compact-3.fval
--- < indented-3.fval
+$ fvi --no-read --write-format=debug --load-from=compact-3.fvi
+-- < indented-3.fvi
 
-$ fvi --write-format=debug < indented-3.fval
--- < indented-3.fval
+$ fvi --no-read --write-format=debug --load-from=indented-3.fvi
+-- < indented-3.fvi
 
-$ fvi --write-format=debug:compact < compact-3.fval
--- < compact-3.fval
+$ fvi --no-read --write-format=debug:compact --load-from=compact-3.fvi
+-- < compact-3.fvi
 
-indented-4.fval:
+indented-4.fvi:
 [:
   core.Globals: 3
 :]
 --
 
-compact-4.fval:
+compact-4.fvi:
 [:core.Globals:3:]
 --
 
-$ fvi --write-format=debug:compact < indented-4.fval
--- < compact-4.fval
+$ fvi --no-read --write-format=debug:compact --load-from=indented-4.fvi
+-- < compact-4.fvi
 
-$ fvi --write-format=debug < compact-4.fval
--- < indented-4.fval
+$ fvi --no-read --write-format=debug --load-from=compact-4.fvi
+-- < indented-4.fvi
 
-$ fvi --write-format=debug < indented-4.fval
--- < indented-4.fval
+$ fvi --no-read --write-format=debug --load-from=indented-4.fvi
+-- < indented-4.fvi
 
-$ fvi --write-format=debug:compact < compact-4.fval
--- < compact-4.fval
+$ fvi --no-read --write-format=debug:compact --load-from=compact-4.fvi
+-- < compact-4.fvi
 
-indented-5.fval:
+indented-5.fvi:
 [:
   a.b: {
     "a b": [:
@@ -104,101 +105,101 @@ indented-5.fval:
 :]
 --
 
-compact-5.fval:
+compact-5.fvi:
 [:a.b:{"a b":[:"/epochDay":7:]}:]
 --
 
-$ fvi --write-format=debug:compact < indented-5.fval
--- < compact-5.fval
+$ fvi --no-read --write-format=debug:compact --load-from=indented-5.fvi
+-- < compact-5.fvi
 
-$ fvi --write-format=debug < compact-5.fval
--- < indented-5.fval
+$ fvi --no-read --write-format=debug --load-from=compact-5.fvi
+-- < indented-5.fvi
 
-$ fvi --write-format=debug < indented-5.fval
--- < indented-5.fval
+$ fvi --no-read --write-format=debug --load-from=indented-5.fvi
+-- < indented-5.fvi
 
-$ fvi --write-format=debug:compact < compact-5.fval
--- < compact-5.fval
+$ fvi --no-read --write-format=debug:compact --load-from=compact-5.fvi
+-- < compact-5.fvi
 
-indented-6.fval:
+indented-6.fvi:
 [# "abc def": AAECAwQFBgcI #]
 --
 
-compact-6.fval:
+compact-6.fvi:
 [#"abc def":AAECAwQFBgcI#]
 --
 
-$ fvi --write-format=debug:compact < indented-6.fval
--- < compact-6.fval
+$ fvi --no-read --write-format=debug:compact --load-from=indented-6.fvi
+-- < compact-6.fvi
 
-$ fvi --write-format=debug < compact-6.fval
--- < indented-6.fval
+$ fvi --no-read --write-format=debug --load-from=compact-6.fvi
+-- < indented-6.fvi
 
-$ fvi --write-format=debug < indented-6.fval
--- < indented-6.fval
+$ fvi --no-read --write-format=debug --load-from=indented-6.fvi
+-- < indented-6.fvi
 
-$ fvi --write-format=debug:compact < compact-6.fval
--- < compact-6.fval
+$ fvi --no-read --write-format=debug:compact --load-from=compact-6.fvi
+-- < compact-6.fvi
 
-indented-7.fval:
+indented-7.fvi:
 [# "": AA #]
 --
 
-compact-7.fval:
+compact-7.fvi:
 [#"":AA#]
 --
 
-$ fvi --write-format=debug:compact < indented-7.fval
--- < compact-7.fval
+$ fvi --no-read --write-format=debug:compact --load-from=indented-7.fvi
+-- < compact-7.fvi
 
-$ fvi --write-format=debug < compact-7.fval
--- < indented-7.fval
+$ fvi --no-read --write-format=debug --load-from=compact-7.fvi
+-- < indented-7.fvi
 
-$ fvi --write-format=debug < indented-7.fval
--- < indented-7.fval
+$ fvi --no-read --write-format=debug --load-from=indented-7.fvi
+-- < indented-7.fvi
 
-$ fvi --write-format=debug:compact < compact-7.fval
--- < compact-7.fval
+$ fvi --no-read --write-format=debug:compact --load-from=compact-7.fvi
+-- < compact-7.fvi
 
-indented-8.fval:
+indented-8.fvi:
 [# a.b: AA #]
 --
 
-compact-8.fval:
+compact-8.fvi:
 [#a.b:AA#]
 --
 
-$ fvi --write-format=debug:compact < indented-8.fval
--- < compact-8.fval
+$ fvi --no-read --write-format=debug:compact --load-from=indented-8.fvi
+-- < compact-8.fvi
 
-$ fvi --write-format=debug < compact-8.fval
--- < indented-8.fval
+$ fvi --no-read --write-format=debug --load-from=compact-8.fvi
+-- < indented-8.fvi
 
-$ fvi --write-format=debug < indented-8.fval
--- < indented-8.fval
+$ fvi --no-read --write-format=debug --load-from=indented-8.fvi
+-- < indented-8.fvi
 
-$ fvi --write-format=debug:compact < compact-8.fval
--- < compact-8.fval
+$ fvi --no-read --write-format=debug:compact --load-from=compact-8.fvi
+-- < compact-8.fvi
 
-indented-9.fval:
+indented-9.fvi:
 [# "x-y":
   ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
   wA
 #]
 --
 
-compact-9.fval:
+compact-9.fvi:
 [#"x-y":ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA#]
 --
 
-$ fvi --write-format=debug:compact < indented-9.fval
--- < compact-9.fval
+$ fvi --no-read --write-format=debug:compact --load-from=indented-9.fvi
+-- < compact-9.fvi
 
-$ fvi --write-format=debug < compact-9.fval
--- < indented-9.fval
+$ fvi --no-read --write-format=debug --load-from=compact-9.fvi
+-- < indented-9.fvi
 
-$ fvi --write-format=debug < indented-9.fval
--- < indented-9.fval
+$ fvi --no-read --write-format=debug --load-from=indented-9.fvi
+-- < indented-9.fvi
 
-$ fvi --write-format=debug:compact < compact-9.fval
--- < compact-9.fval
+$ fvi --no-read --write-format=debug:compact --load-from=compact-9.fvi
+-- < compact-9.fvi

@@ -213,6 +213,14 @@ Each of these is located at the start of the offending token.
   as `a.1`.
 * `Invalid tag version: `<word>`.` -- An instance or hash tag whose
   `@<version>` is not a minimal whole number, such as `Abc@01` or `Abc@`.
+* `Instance tag `<tag>` is outside the FVAL1 tag syntax.` -- In FVAL1, an
+  instance tag which the `fvi` language syntax reads but FVAL1 does not: any
+  quoted tag (`"Odd Tag"`, and `"Abc"` too), or an unquoted one outside the
+  [tag syntax](./datatypes/instance.md#syntax), such as `core.Globals` or
+  `Abc@0`. `<tag>` is as written, quotes included. A tag malformed in both
+  syntaxes is `Invalid tag` or `Invalid tag version` instead.
+* `Hash tag `<tag>` is outside the FVAL1 tag syntax.` -- The same, for a
+  hash's algorithm tag, such as `"x-y"` or `a.b`.
 * `Unknown format prefix `<prefix>`.` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
@@ -460,4 +468,7 @@ no `In step` prefix:
 The `fvi` tool names each input (`stdin`, a file path, or `--read-value #<N>`)
 as the source path, and reports a language-level error on stderr as one line:
 for a syntax error, `fvi: <source>:<line>:<column>: <message>`, and for a
-runtime error, `fvi: <source>: In step ...`. See the [`fvi` manual](../fvi.md).
+runtime error, `fvi: <source>: In step ...`. A program that does not parse is
+a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with
+`<path>:` before the line when the program is loaded from a file
+(`--load-from`). See the [`fvi` manual](../fvi.md).

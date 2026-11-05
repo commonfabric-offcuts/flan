@@ -2,10 +2,12 @@
 # Writing an instance as FVJ1 fails when its tag cannot be carried: a tag
 # outside the tag syntax (which requires a version given a prefix), a
 # standard type, or the name of one of the special forms (`hole`, `object`,
-# `quote`), which a reader would take as that form.
+# `quote`), which a reader would take as that form. A tag outside the tag
+# syntax is not FVAL1, so those values come from programs (`.fvi`), which the
+# `fvi` language syntax reads.
 #
 
-notTag.fval:
+notTag.fvi:
 [: "x y": 1 :]
 --
 
@@ -13,15 +15,15 @@ standardType.fval:
 [: Bytes@1: 1 :]
 --
 
-unversioned.fval:
+unversioned.fvi:
 [: core.Globals: 1 :]
 --
 
-prefixUnversioned.fval:
+prefixUnversioned.fvi:
 [: a.widget: 1 :]
 --
 
-zeroVersion.fval:
+zeroVersion.fvi:
 [: Abc@0: 1 :]
 --
 
@@ -37,10 +39,10 @@ hole.fval:
 [: hole: 1 :]
 --
 
-$ fvi --write-format=fvj1 < notTag.fval
+$ fvi --no-read --write-format=fvj1 --load-from=notTag.fvi
 --
 stderr:
-fvi: stdin: Cannot write the instance tag `x y` as FVJ1.
+fvi: Cannot write the instance tag `x y` as FVJ1.
 --
 exit 1
 
@@ -51,17 +53,17 @@ fvi: stdin: Instance tag `Bytes@1` is an FVJ1 standard type.
 --
 exit 1
 
-$ fvi --write-format=fvj1 < unversioned.fval
+$ fvi --no-read --write-format=fvj1 --load-from=unversioned.fvi
 --
 stderr:
-fvi: stdin: Cannot write the instance tag `core.Globals` as FVJ1.
+fvi: Cannot write the instance tag `core.Globals` as FVJ1.
 --
 exit 1
 
-$ fvi --write-format=fvj1 < prefixUnversioned.fval
+$ fvi --no-read --write-format=fvj1 --load-from=prefixUnversioned.fvi
 --
 stderr:
-fvi: stdin: Cannot write the instance tag `a.widget` as FVJ1.
+fvi: Cannot write the instance tag `a.widget` as FVJ1.
 --
 exit 1
 
@@ -86,9 +88,9 @@ fvi: stdin: Instance tag `hole` is an FVJ1 special form.
 --
 exit 1
 
-$ fvi --write-format=fvj1 < zeroVersion.fval
+$ fvi --no-read --write-format=fvj1 --load-from=zeroVersion.fvi
 --
 stderr:
-fvi: stdin: Cannot write the instance tag `Abc@0` as FVJ1.
+fvi: Cannot write the instance tag `Abc@0` as FVJ1.
 --
 exit 1

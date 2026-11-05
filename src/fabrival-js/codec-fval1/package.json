@@ -15,6 +15,7 @@
     "@this/data-model": "*",
     "@this/error": "*",
     "@this/output": "*",
+    "@this/parser": "*",
     "@this/util": "*"
   }
 }

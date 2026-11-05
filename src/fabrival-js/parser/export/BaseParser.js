@@ -10,7 +10,7 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * Base class for the parsers: recursive descent over tokens. An instance owns
  * a {@link CharStream} over the text and a {@link ValueTokenizer} on it, which
  * is the tokenizer for ordinary syntax; a subclass attaches other tokenizers
- * to the same stream for the contexts that need them (see `ValueParser`).
+ * to the same stream for the contexts that need them (see `BaseValueParser`).
  *
  * Tokens are read in order; the one lookahead the base class offers is
  * {@link #_prot_peek} (and {@link #_prot_consumePunctuation} on top of it),

@@ -1,0 +1,159 @@
+import { FabrivalSyntaxError } from '@this/error';
+import { BaseValueParser } from '@this/parser';
+import { TagSyntax } from '@this/util';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/lexer').Token} Token */
+
+/**
+ * Parser for FVAL1, the strict interchange syntax, per the language manual
+ * (`docs/manual/language/`). Use the static methods {@link #parseOne} and
+ * {@link #parseStream}; an instance is the state of one parse.
+ *
+ * The value productions are {@link BaseValueParser}'s. This class adds the
+ * document level (a series of values, or exactly one, each optionally
+ * preceded by the format prefix `fval1:`) and the FVAL1 tag rule: an
+ * instance or hash tag must fit the tag syntax (`@this/util`'s
+ * `TagSyntax`), written unquoted. A quoted tag, or an unquoted one beyond
+ * the tag syntax (`core.Globals`, `Abc@0`), is a syntax error here; such
+ * tags are the `fvi` language syntax's, which reads them in an expression.
+ */
+export class Fval1Parser extends BaseValueParser {
+  // @defaultConstructor
+
+  /**
+   * Parses the whole text as a series of zero or more values, yielding each as
+   * it is parsed. A syntax error is thrown from the iterator at the point it
+   * is found, after all earlier values have been yielded.
+   *
+   * @yields {BaseFabricValue} Each value, in order.
+   */
+  *parseAll() {
+    for (;;) {
+      const { token, prefixed } = this.#topLevelToken();
+
+      if (token.kind === 'end') {
+        if (prefixed) {
+          throw FabrivalSyntaxError.noValue(token.location);
+        }
+        return;
+      }
+
+      yield this._prot_valueFrom(token);
+    }
+  }
+
+  /**
+   * Parses the whole text, which must contain exactly one value (with
+   * whitespace and comments allowed around it).
+   *
+   * @returns {BaseFabricValue} The value.
+   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not
+   *   exactly one value.
+   */
+  parseExactlyOne() {
+    const { token: first } = this.#topLevelToken();
+
+    if (first.kind === 'end') {
+      throw FabrivalSyntaxError.noValue(first.location);
+    }
+
+    const result = this._prot_valueFrom(first);
+    const next   = this._prot_next();
+
+    if (next.kind !== 'end') {
+      throw this._prot_mismatch(next, 'end of input after the value');
+    }
+
+    return result;
+  }
+
+  /**
+   * Refuses a tag outside the FVAL1 tag rule: quoted, or unquoted but not in
+   * the tag syntax.
+   *
+   * @override
+   * @param {string} tag The tag.
+   * @param {Token} token The tag's token, as written.
+   * @param {boolean} isHash Whether it is a hash algorithm tag.
+   */
+  _impl_checkTag(tag, token, isHash) {
+    if ((token.kind !== 'string') && TagSyntax.isTag(tag)) {
+      return;
+    }
+
+    throw isHash
+      ? FabrivalSyntaxError.fval1HashTagOutsideSyntax(
+        token.text, token.location)
+      : FabrivalSyntaxError.fval1InstanceTagOutsideSyntax(
+        token.text, token.location);
+  }
+
+  /**
+   * Reads the first token of a top-level value, consuming the format prefix
+   * `fval1:` if one is written there (see `_prot_consumeFormatPrefix()`).
+   *
+   * @returns {{ token: Token, prefixed: boolean }} The first token of the
+   *   value (or the `end` token), and whether a prefix preceded it.
+   * @throws {FabrivalSyntaxError} Thrown if the prefix is not `fval1:`.
+   */
+  #topLevelToken() {
+    const token = this._prot_next();
+
+    if (token.kind !== 'word') {
+      return { token, prefixed: false };
+    }
+
+    const prefix = this._prot_consumeFormatPrefix(token);
+
+    if (prefix === null) {
+      return { token, prefixed: false };
+    } else if (token.text !== Fval1Parser.#FORMAT_PREFIX_WORD) {
+      throw FabrivalSyntaxError.unknownFormatPrefix(prefix, token.location);
+    }
+
+    return { token: this._prot_next(), prefixed: true };
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {string} The word of the one recognized format prefix. */
+  static #FORMAT_PREFIX_WORD = 'fval1';
+
+  /**
+   * Parses text which must contain exactly one value (with whitespace and
+   * comments allowed around it).
+   *
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
+   * @returns {BaseFabricValue} The value.
+   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not
+   *   exactly one value.
+   */
+  static parseOne(source, path = null) {
+    return new Fval1Parser(source, path).parseExactlyOne();
+  }
+
+  /**
+   * Parses text as a series of zero or more values, yielding each as it is
+   * parsed. A syntax error is thrown from the iterator at the point it is
+   * found, after all earlier values have been yielded.
+   *
+   * @param {string|Iterator<string>} source The text, or an iterator of
+   *   chunks delivering it (see `CharStream`).
+   * @param {?string} [path] The file path or other designation of the
+   *   source, for error locations; `null` if it has none.
+   * @returns {object} Iterator over the values, in order.
+   */
+  static parseStream(source, path = null) {
+    return new Fval1Parser(source, path).parseAll();
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

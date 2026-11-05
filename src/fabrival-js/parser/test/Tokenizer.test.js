@@ -1,8 +1,7 @@
-import { Stringifier } from '@this/codec-fval1';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
 import { CharStream, Token } from '@this/lexer';
-import { ValueParser } from '@this/parser';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
@@ -504,9 +503,9 @@ describe('CharStream over a chunk source', () => {
   test('parses the same in small chunks as in one', () => {
     for (const text of ['[1, "x\\ty", [# 0x 0a0b #], [# h: AQ #], [: T@1: { a: 1.5 } :], @s, [: /epochDay: 2 :]]']) {
       const compact = (value) =>
-        Stringifier.stringify(value, Stringifier.COMPACT);
-      const whole   = compact(ValueParser.parseOne(text));
-      const chunky  = compact(ValueParser.parseOne(chunkySource(text)));
+        Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
+      const whole   = compact(Fval1Parser.parseOne(text));
+      const chunky  = compact(Fval1Parser.parseOne(chunkySource(text)));
       expect(chunky).toBe(whole);
     }
     expect(Expression.parse(chunkySource('value [ 1 ] . length')).stepCount).toBe(2);
@@ -529,12 +528,12 @@ describe('CharStream over a chunk source', () => {
       let whole = null;
       let chunky = null;
       try {
-        ValueParser.parseOne(text);
+        Fval1Parser.parseOne(text);
       } catch (e) {
         whole = e.message;
       }
       try {
-        ValueParser.parseOne(chunkySource(text));
+        Fval1Parser.parseOne(chunkySource(text));
       } catch (e) {
         chunky = e.message;
       }

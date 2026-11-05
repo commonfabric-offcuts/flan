@@ -1,8 +1,8 @@
+import { Fval1Parser } from '@this/codec-fval1';
 import { FabrivalArgumentError } from '@this/error';
 import { Color, Palette, SpanKind, Style } from '@this/output';
-import { ValueParser } from '@this/parser';
 
-const parse = (text) => ValueParser.parseOne(text);
+const parse = (text) => Fval1Parser.parseOne(text);
 
 describe('Palette', () => {
   test('maps the names it is given, and leaves the rest empty', () => {

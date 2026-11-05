@@ -8,8 +8,8 @@ import { Base64Url, IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
 /**
  * Converter from `FabricValue`s to FVAL1 text, per the language manual:
  * compact single-line form and simple indented form. The text comes either
- * plain ({@link Stringifier.stringify}) or as a sequence of spans
- * ({@link Stringifier.spans}), each a piece of text with its kind, which a
+ * plain ({@link Fval1Stringifier.stringify}) or as a sequence of spans
+ * ({@link Fval1Stringifier.spans}), each a piece of text with its kind, which a
  * renderer may style. Both lay the value out with the same code, which
  * writes to an {@link IntfOutputSink}; the two differ only in the sink they
  * pass it, so the plain path builds no spans at all.
@@ -21,7 +21,7 @@ import { Base64Url, IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
  * `debug` writer (`@this/debug`'s `DebugStringifier`) does so to write every
  * value. The static entry points write with one shared instance.
  */
-export class Stringifier {
+export class Fval1Stringifier {
   /**
    * Constructs an instance. An instance has no state: its class decides how
    * tags are written (see {@link #_impl_tagText}).
@@ -32,8 +32,8 @@ export class Stringifier {
 
   /**
    * Writes a value in the given format to a sink. This is the entry point a
-   * subclass's own static methods use; {@link Stringifier.stringify} and
-   * {@link Stringifier.spans} wrap it.
+   * subclass's own static methods use; {@link Fval1Stringifier.stringify} and
+   * {@link Fval1Stringifier.spans} wrap it.
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format name, one of {@link #FORMATS}.
@@ -83,11 +83,11 @@ export class Stringifier {
           if (i !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
-          const holes = Stringifier.#holesAt(elements, i);
+          const holes = Fval1Stringifier.#holesAt(elements, i);
           if (holes === 0) {
             this.#compact(elements[i], out);
           } else {
-            Stringifier.#holes(holes, false, out);
+            Fval1Stringifier.#holes(holes, false, out);
             i += holes - 1;
           }
         }
@@ -101,7 +101,8 @@ export class Stringifier {
         out.emit(SpanKind.KEYWORD, '0x');
         if (bytes.length !== 0) {
           out.emit(SpanKind.WHITESPACE, ' ');
-          out.emit(SpanKind.BYTES, Stringifier.#hexOf(bytes, 0, bytes.length));
+          out.emit(SpanKind.BYTES,
+            Fval1Stringifier.#hexOf(bytes, 0, bytes.length));
         }
         out.emit(SpanKind.DELIMITER, '#]');
         break;
@@ -132,7 +133,7 @@ export class Stringifier {
           if (i !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
-          out.emit(SpanKind.KEY, Stringifier.#keyText(keys[i]));
+          out.emit(SpanKind.KEY, Fval1Stringifier.#keyText(keys[i]));
           out.emit(SpanKind.PUNCTUATION, ':');
           this.#compact(value.getOrNull(keys[i]), out);
         }
@@ -141,13 +142,13 @@ export class Stringifier {
       }
 
       default: {
-        const payload = Stringifier.#primitivePayloadOf(value);
+        const payload = Fval1Stringifier.#primitivePayloadOf(value);
         if (payload === null) {
-          Stringifier.#atom(value, out);
+          Fval1Stringifier.#atom(value, out);
           break;
         }
         out.emit(SpanKind.DELIMITER, '[:');
-        out.emit(SpanKind.TYPE, Stringifier.#primitiveTypeText(value));
+        out.emit(SpanKind.TYPE, Fval1Stringifier.#primitiveTypeText(value));
         out.emit(SpanKind.PUNCTUATION, ':');
         this.#compact(payload, out);
         out.emit(SpanKind.DELIMITER, ':]');
@@ -169,18 +170,18 @@ export class Stringifier {
     switch (value.typeName) {
       case 'array': {
         const elements = value.elements;
-        const inner    = indent + Stringifier.#INDENT;
+        const inner    = indent + Fval1Stringifier.#INDENT;
         out.emit(SpanKind.DELIMITER, '[');
         for (let i = 0; i < elements.length; i++) {
           if (i !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
           out.newline(inner);
-          const holes = Stringifier.#holesAt(elements, i);
+          const holes = Fval1Stringifier.#holesAt(elements, i);
           if (holes === 0) {
             this.#indented(elements[i], inner, out);
           } else {
-            Stringifier.#holes(holes, true, out);
+            Fval1Stringifier.#holes(holes, true, out);
             i += holes - 1;
           }
         }
@@ -192,7 +193,7 @@ export class Stringifier {
       }
 
       case 'bytes': {
-        Stringifier.#indentedBytes(value.value, indent, out);
+        Fval1Stringifier.#indentedBytes(value.value, indent, out);
         break;
       }
 
@@ -202,7 +203,7 @@ export class Stringifier {
       }
 
       case 'instance': {
-        const inner = indent + Stringifier.#INDENT;
+        const inner = indent + Fval1Stringifier.#INDENT;
         out.emit(SpanKind.DELIMITER, '[:');
         out.newline(inner);
         out.emit(SpanKind.TYPE, this._impl_tagText(value.tag, false));
@@ -216,14 +217,14 @@ export class Stringifier {
 
       case 'record': {
         const keys  = value.sortedKeys;
-        const inner = indent + Stringifier.#INDENT;
+        const inner = indent + Fval1Stringifier.#INDENT;
         out.emit(SpanKind.DELIMITER, '{');
         for (let i = 0; i < keys.length; i++) {
           if (i !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
           out.newline(inner);
-          out.emit(SpanKind.KEY, Stringifier.#keyText(keys[i]));
+          out.emit(SpanKind.KEY, Fval1Stringifier.#keyText(keys[i]));
           out.emit(SpanKind.PUNCTUATION, ':');
           out.emit(SpanKind.WHITESPACE, ' ');
           this.#indented(value.getOrNull(keys[i]), inner, out);
@@ -253,8 +254,8 @@ export class Stringifier {
    */
   #indentedHash(hash, indent, out) {
     const payload = Base64Url.encode(hash.bytes.value);
-    const perLine = Stringifier.#HASH_CHARS_PER_LINE;
-    const inner   = indent + Stringifier.#INDENT;
+    const perLine = Fval1Stringifier.#HASH_CHARS_PER_LINE;
+    const inner   = indent + Fval1Stringifier.#INDENT;
 
     out.emit(SpanKind.DELIMITER, '[#');
     out.emit(SpanKind.WHITESPACE, ' ');
@@ -285,16 +286,16 @@ export class Stringifier {
    * @param {IntfOutputSink} out Where to write.
    */
   #indentedPrimitive(value, indent, out) {
-    const payload = Stringifier.#primitivePayloadOf(value);
+    const payload = Fval1Stringifier.#primitivePayloadOf(value);
 
     if (payload === null) {
-      Stringifier.#atom(value, out);
+      Fval1Stringifier.#atom(value, out);
     } else if (payload.typeName === 'record') {
       // Instance-style: the payload record spreads across lines.
-      const inner = indent + Stringifier.#INDENT;
+      const inner = indent + Fval1Stringifier.#INDENT;
       out.emit(SpanKind.DELIMITER, '[:');
       out.newline(inner);
-      out.emit(SpanKind.TYPE, Stringifier.#primitiveTypeText(value));
+      out.emit(SpanKind.TYPE, Fval1Stringifier.#primitiveTypeText(value));
       out.emit(SpanKind.PUNCTUATION, ':');
       out.emit(SpanKind.WHITESPACE, ' ');
       this.#indented(payload, inner, out);
@@ -303,7 +304,7 @@ export class Stringifier {
     } else {
       out.emit(SpanKind.DELIMITER, '[:');
       out.emit(SpanKind.WHITESPACE, ' ');
-      out.emit(SpanKind.TYPE, Stringifier.#primitiveTypeText(value));
+      out.emit(SpanKind.TYPE, Fval1Stringifier.#primitiveTypeText(value));
       out.emit(SpanKind.PUNCTUATION, ':');
       out.emit(SpanKind.WHITESPACE, ' ');
       this.#indented(payload, indent, out);
@@ -323,24 +324,24 @@ export class Stringifier {
     BaseFabricValue.mustBeValue(value);
 
     switch (format) {
-      case Stringifier.COMPACT: {
+      case Fval1Stringifier.COMPACT: {
         this.#compact(value, out);
         return;
       }
 
-      case Stringifier.SIMPLE_INDENTED: {
+      case Fval1Stringifier.SIMPLE_INDENTED: {
         this.#indented(value, '', out);
         return;
       }
 
-      case Stringifier.COMPACT_PREFIXED: {
-        out.emit(SpanKind.PREFIX, Stringifier.#PREFIX);
+      case Fval1Stringifier.COMPACT_PREFIXED: {
+        out.emit(SpanKind.PREFIX, Fval1Stringifier.#PREFIX);
         this.#compact(value, out);
         return;
       }
 
-      case Stringifier.SIMPLE_INDENTED_PREFIXED: {
-        out.emit(SpanKind.PREFIX, Stringifier.#PREFIX);
+      case Fval1Stringifier.SIMPLE_INDENTED_PREFIXED: {
+        out.emit(SpanKind.PREFIX, Fval1Stringifier.#PREFIX);
         out.emit(SpanKind.WHITESPACE, ' ');
         this.#indented(value, '', out);
         return;
@@ -371,8 +372,8 @@ export class Stringifier {
 
   /** @type {ReadonlyArray<string>} All the format names. */
   static FORMATS = Object.freeze([
-    Stringifier.COMPACT, Stringifier.SIMPLE_INDENTED,
-    Stringifier.COMPACT_PREFIXED, Stringifier.SIMPLE_INDENTED_PREFIXED
+    Fval1Stringifier.COMPACT, Fval1Stringifier.SIMPLE_INDENTED,
+    Fval1Stringifier.COMPACT_PREFIXED, Fval1Stringifier.SIMPLE_INDENTED_PREFIXED
   ]);
 
   /** @type {string} The format prefix, written only when a format asks. */
@@ -396,9 +397,9 @@ export class Stringifier {
   static #HASH_CHARS_PER_LINE = 48;
 
   /**
-   * @type {Stringifier} The instance the static entry points write with.
+   * @type {Fval1Stringifier} The instance the static entry points write with.
    */
-  static #INSTANCE = new Stringifier();
+  static #INSTANCE = new Fval1Stringifier();
 
   /** @type {ReadonlyArray<string>} Each byte value's two hex digits. */
   static #HEX = Object.freeze(Array.from(
@@ -414,16 +415,16 @@ export class Stringifier {
    * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside the
    *   tag syntax.
    */
-  static stringify(value, format = Stringifier.SIMPLE_INDENTED) {
+  static stringify(value, format = Fval1Stringifier.SIMPLE_INDENTED) {
     const out = new TextSink();
 
-    Stringifier.#INSTANCE.#write(value, format, out);
+    Fval1Stringifier.#INSTANCE.#write(value, format, out);
     return out.text;
   }
 
   /**
    * Converts a value to spans in the given format. The spans' text, joined,
-   * is the text {@link Stringifier.stringify} produces.
+   * is the text {@link Fval1Stringifier.stringify} produces.
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
@@ -432,10 +433,10 @@ export class Stringifier {
    * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside the
    *   tag syntax.
    */
-  static spans(value, format = Stringifier.SIMPLE_INDENTED) {
+  static spans(value, format = Fval1Stringifier.SIMPLE_INDENTED) {
     const out = new SpanSink();
 
-    Stringifier.#INSTANCE.#write(value, format, out);
+    Fval1Stringifier.#INSTANCE.#write(value, format, out);
     return out.spans;
   }
 
@@ -454,7 +455,7 @@ export class Stringifier {
       }
 
       case 'float': {
-        out.emit(SpanKind.FLOAT, Stringifier.#floatText(value.value));
+        out.emit(SpanKind.FLOAT, Fval1Stringifier.#floatText(value.value));
         return;
       }
 
@@ -469,13 +470,13 @@ export class Stringifier {
       }
 
       case 'string': {
-        out.emit(SpanKind.STRING, Stringifier.#stringText(value.value));
+        out.emit(SpanKind.STRING, Fval1Stringifier.#stringText(value.value));
         return;
       }
 
       case 'symbol': {
         out.emit(SpanKind.SYMBOL,
-          `@${Stringifier.#nameText(value.string)}`);
+          `@${Fval1Stringifier.#nameText(value.string)}`);
         return;
       }
 
@@ -527,7 +528,7 @@ export class Stringifier {
     let result = '';
 
     for (let i = start; i < end; i++) {
-      result += Stringifier.#HEX[bytes[i]];
+      result += Fval1Stringifier.#HEX[bytes[i]];
     }
 
     return result;
@@ -585,9 +586,9 @@ export class Stringifier {
    * @param {IntfOutputSink} out Where to write.
    */
   static #indentedBytes(bytes, indent, out) {
-    const perLine = Stringifier.#BYTES_PER_LINE;
+    const perLine = Fval1Stringifier.#BYTES_PER_LINE;
     const oneLine = (bytes.length <= perLine);
-    const inner   = indent + Stringifier.#INDENT;
+    const inner   = indent + Fval1Stringifier.#INDENT;
 
     if (bytes.length === 0) {
       out.emit(SpanKind.DELIMITER, '[#');
@@ -612,7 +613,7 @@ export class Stringifier {
           out.emit(SpanKind.WHITESPACE, ' ');
         }
         out.emit(SpanKind.BYTES,
-          Stringifier.#hexOf(bytes, j, Math.min(j + 4, end)));
+          Fval1Stringifier.#hexOf(bytes, j, Math.min(j + 4, end)));
       }
     }
 
@@ -635,7 +636,7 @@ export class Stringifier {
   static #keyText(key) {
     return (IdentifierUtil.isIdentifier(key) || /^(?:0|[1-9][0-9]*)$/.test(key))
       ? key
-      : Stringifier.#stringText(key);
+      : Fval1Stringifier.#stringText(key);
   }
 
   /**
@@ -698,7 +699,7 @@ export class Stringifier {
    * @returns {string} The text.
    */
   static #primitiveTypeText(value) {
-    return `/${Stringifier.#nameText(value.typeName)}`;
+    return `/${Fval1Stringifier.#nameText(value.typeName)}`;
   }
 
   /**
@@ -721,7 +722,7 @@ export class Stringifier {
   static #nameText(name) {
     return IdentifierUtil.isIdentifier(name)
       ? name
-      : Stringifier.#stringText(name);
+      : Fval1Stringifier.#stringText(name);
   }
 
   static {

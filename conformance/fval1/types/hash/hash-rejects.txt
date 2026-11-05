@@ -227,59 +227,48 @@ fvi: stdin:1:11: Hash payload must be non-empty.
 --
 exit 1
 
-reject-22.fval:
-[# "": #]
--- no-newline
-
-$ fvi --read-format=fval1:whole-file < reject-22.fval
---
-stderr:
-fvi: stdin:1:8: Hash payload must be non-empty.
---
-exit 1
-
 #
 # Empty or odd payloads behind a base marker.
 #
 
-reject-23.fval:
+reject-22.fval:
 [# x: 0x #]
 -- no-newline
 
-$ fvi --read-format=fval1:whole-file < reject-23.fval
+$ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
 fvi: stdin:1:10: Hash payload must be non-empty.
 --
 exit 1
 
-reject-24.fval:
+reject-23.fval:
 [# x: base64 #]
 -- no-newline
 
-$ fvi --read-format=fval1:whole-file < reject-24.fval
+$ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
 fvi: stdin:1:14: Hash payload must be non-empty.
 --
 exit 1
 
-reject-25.fval:
+reject-24.fval:
 [# x: 0x 1 #]
 -- no-newline
 
-$ fvi --read-format=fval1:whole-file < reject-25.fval
+$ fvi --read-format=fval1:whole-file < reject-24.fval
 --
 stderr:
 fvi: stdin:1:10: Odd number of hex digits: `1`.
 --
 exit 1
 
-reject-26.fval:
+reject-25.fval:
 [# x: base64 AB #]
 -- no-newline
 
-$ fvi --read-format=fval1:whole-file < reject-26.fval
+$ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
 fvi: stdin:1:14: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.

@@ -91,9 +91,12 @@ FVJ1 encoding's JSON reader) sets the pattern:
   else an instance; after a hash tag's `:`, a `[:` means a bytes-literal
   payload and anything else a base64url one. Beyond that, the parser reads
   tokens in order, with one-token lookahead (scan and rewind) in a few places.
-* The grammar for values (`ValueParser`) and for accessor expressions (the
-  parser inside `Expression`) sit on a shared token-level base
-  (`BaseParser`), which also implements the one rule for syntax errors: a
+* The value productions are `BaseValueParser`'s, shared by the two value
+  grammars: FVAL1 (`Fval1Parser`, which refuses any tag outside the tag
+  syntax) and the `fvi` language syntax's literals (`LangValueParser`, which
+  admits the broad tag forms, and which the parser inside `Expression`
+  extends for the accessor expressions). They sit on a shared token-level
+  base (`BaseParser`), which also implements the one rule for syntax errors: a
   wrong token present is reported as `Unexpected token ...; expected ...`, and
   the end of the text where something is required as `Expected ...`. The
   manual's errors page is the specification of the messages.

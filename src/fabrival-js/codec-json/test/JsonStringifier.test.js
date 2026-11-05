@@ -1,11 +1,11 @@
+import { Fval1Parser } from '@this/codec-fval1';
 import { JsonParser, JsonStringifier, JsonText } from '@this/codec-json';
 import { FabricArray, FabricFloat, FabricGlobals, FabricString, Hole } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
-import { ValueParser } from '@this/parser';
 
 const write = (literal) =>
-  JsonStringifier.stringify(ValueParser.parseOne(literal));
+  JsonStringifier.stringify(Fval1Parser.parseOne(literal));
 
 describe('JsonStringifier.stringify()', () => {
   test.each`
@@ -83,11 +83,11 @@ describe('JsonStringifier.stringify()', () => {
 
 describe('JsonStringifier.spans()', () => {
   const kindsOf = (text) => JsonStringifier
-    .spans(ValueParser.parseOne(text))
+    .spans(Fval1Parser.parseOne(text))
     .map((s) => `${s.kind.name}:${s.text}`);
 
   test('is what stringify() joins, frozen, with newlines as their own spans', () => {
-    const value = ValueParser.parseOne('[1., "a\\nb", { "x": [] }]');
+    const value = Fval1Parser.parseOne('[1., "a\\nb", { "x": [] }]');
     const spans = JsonStringifier.spans(value);
 
     expect(Object.isFrozen(spans)).toBe(true);
@@ -123,7 +123,7 @@ describe('JsonStringifier.spans()', () => {
 
 describe('compact form', () => {
   const compact = (literal) =>
-    JsonStringifier.stringify(ValueParser.parseOne(literal), 'compact');
+    JsonStringifier.stringify(Fval1Parser.parseOne(literal), 'compact');
 
   test.each`
     literal                                      | text
@@ -140,7 +140,7 @@ describe('compact form', () => {
   });
 
   test('has no whitespace spans, and the same kinds as the indented form', () => {
-    const value = ValueParser.parseOne('{ a: [1., "s", true, null], b: {} }');
+    const value = Fval1Parser.parseOne('{ a: [1., "s", true, null], b: {} }');
     const spans = JsonStringifier.spans(value, JsonStringifier.COMPACT);
     const kinds = (list) => list
       .map((s) => s.kind)
@@ -160,14 +160,14 @@ describe('compact form', () => {
   });
 
   test('reads back as the same value', () => {
-    const value = ValueParser.parseOne('{ a: [1., "s\n", true, null], b: {} }');
+    const value = Fval1Parser.parseOne('{ a: [1., "s\n", true, null], b: {} }');
 
     expect(JsonParser.parseOne(compact('{ a: [1., "s\n", true, null], b: {} }'))
       .equals(value)).toBe(true);
   });
 
   test('rejects an unknown form', () => {
-    expect(() => JsonStringifier.spans(ValueParser.parseOne('1.'), 'tight'))
+    expect(() => JsonStringifier.spans(Fval1Parser.parseOne('1.'), 'tight'))
       .toThrow(FabrivalArgumentError);
     expect(JsonStringifier.FORMS).toStrictEqual(['simple-indented', 'compact']);
   });
@@ -187,7 +187,7 @@ describe('the JSONC mode line', () => {
 describe('round trips', () => {
   test('every JSON-representable value survives writing and reading back', () => {
     const literal = '{ a: [1., -0., 2.5e-10, 1e+300, "x\\n\\u{d800}é😀", true, false, null, [], {}], "b c": { d: [[[]]] } }';
-    const value   = ValueParser.parseOne(literal);
+    const value   = Fval1Parser.parseOne(literal);
     const back    = JsonParser.parseOne(JsonStringifier.stringify(value));
 
     expect(back.equals(value)).toBe(true);

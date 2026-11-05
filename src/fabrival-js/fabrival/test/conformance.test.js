@@ -9,9 +9,9 @@
  * whole migrated suite, in Node and in the browser.
  */
 
+import { Fval1Parser } from '@this/codec-fval1';
 import { Fabrival } from '@this/fabrival';
 import { Fvi } from '@this/fvi';
-import { ValueParser } from '@this/parser';
 import { Utf8 } from '@this/util';
 import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
 import { CommandLine } from 'fabrival-tester/conformance/CommandLine.js';
@@ -20,9 +20,9 @@ import { ValuesDecoder } from 'fabrival-tester/conformance/ValuesDecoder.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 
 const files = CaseFile.parseAll(
-  CONFORMANCE_FILES, ValuesDecoder.forLibrary({ ValueParser, Utf8 }));
+  CONFORMANCE_FILES, ValuesDecoder.forLibrary({ Fval1Parser, Utf8 }));
 
-const quotedOutput = QuotedOutput.forLibrary({ ValueParser, Utf8 });
+const quotedOutput = QuotedOutput.forLibrary({ Fval1Parser, Utf8 });
 
 /** Collects what a run writes, as the CLI would send it on. */
 class Output {

@@ -27,12 +27,14 @@ as for any instance. Each page here also names shortcut accessors for the
 payload's fields.
 
 Being an instance, a runtime value is hashed and compared like any other: it
-has a hash, and an instance parsed from text with the same tag and payload is
-equal to it and indistinguishable from it afterward. It is not meant for
-interchange, and its tag has no version, which the
+has a hash, and an instance written in a program with the same tag and
+payload is equal to it and indistinguishable from it afterward. It is not
+meant for interchange, and its tag has no version, which the
 [tag syntax](../language/datatypes/instance.md#syntax) of the interchange
 formats requires of a tag with a prefix: so FVAL1 and
 [FVJ1](../language/fvj1.md) both refuse to write it, by the tag alone, and
-the [`debug` form](../debug.md) is how it is written out (for debugging). The
-`core.` convention is only that: the parser accepts a `core.` tag like any
-other, and the bare tag `core` is an ordinary tag.
+the [`debug` form](../debug.md) is how it is written out (for debugging).
+FVAL1 does not read it either; a program can write it, since the `fvi`
+language syntax reads such tags. The `core.` convention is only that: the
+language accepts a `core.` tag like any other, and the bare tag `core` is an
+ordinary tag.

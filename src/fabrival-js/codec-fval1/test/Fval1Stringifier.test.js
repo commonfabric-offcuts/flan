@@ -1,14 +1,17 @@
-import { Stringifier } from '@this/codec-fval1';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricInteger,
   FabricRecord, FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { Environment, Expression } from '@this/expression';
 import { Span, SpanKind } from '@this/output';
-import { ValueParser } from '@this/parser';
 
-const kindsOf = (text, format) => Stringifier
-  .spans(ValueParser.parseOne(text), format)
+// A value as the `fvi` language reads it, which may have tags FVAL1 refuses.
+const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
+
+const kindsOf = (text, format) => Fval1Stringifier
+  .spans(Fval1Parser.parseOne(text), format)
   .map((s) => `${s.kind.name}:${s.text}`);
 
 describe('stringify()', () => {
@@ -30,8 +33,9 @@ describe('stringify()', () => {
     ${NaN}                    | ${'nan'}
   `('renders float $value as $expected', ({ value, expected }) => {
     const float = new FabricFloat(value);
-    expect(Stringifier.stringify(float, Stringifier.COMPACT)).toBe(expected);
-    expect(Stringifier.stringify(float, Stringifier.SIMPLE_INDENTED))
+    expect(Fval1Stringifier.stringify(float, Fval1Stringifier.COMPACT))
+      .toBe(expected);
+    expect(Fval1Stringifier.stringify(float, Fval1Stringifier.SIMPLE_INDENTED))
       .toBe(expected);
   });
 
@@ -41,8 +45,10 @@ describe('stringify()', () => {
     ${-(2n ** 70n)}           | ${'-1180591620717411303424'}
   `('renders integer $value as $expected', ({ value, expected }) => {
     const integer = new FabricInteger(value);
-    expect(Stringifier.stringify(integer, Stringifier.COMPACT)).toBe(expected);
-    expect(Stringifier.stringify(integer, Stringifier.SIMPLE_INDENTED))
+    expect(Fval1Stringifier.stringify(integer, Fval1Stringifier.COMPACT))
+      .toBe(expected);
+    expect(
+      Fval1Stringifier.stringify(integer, Fval1Stringifier.SIMPLE_INDENTED))
       .toBe(expected);
   });
 
@@ -51,38 +57,38 @@ describe('stringify()', () => {
     // whose first unit (0xD83D) sorts before 0xFF5E, though the code point
     // sorts after.
     const record = new FabricRecord([['\u{1f600}', new FabricInteger(1n)], ['～', new FabricInteger(2n)]]);
-    expect(Stringifier.stringify(record, Stringifier.COMPACT)).toBe('{"～":2,"\u{1f600}":1}');
+    expect(Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT)).toBe('{"～":2,"\u{1f600}":1}');
   });
 
   test('escapes exactly what the manual says', () => {
     const string = new FabricString('a"b\\c\nd\re\tf\u{0}g\u{7f}h\u{d800}i\u{e9}j\u{1f600}');
-    expect(Stringifier.stringify(string)).toBe('"a\\"b\\\\c\\nd\\re\\tf\\u{0}g\\u{7f}h\\u{d800}i\u{e9}j\u{1f600}"');
-    expect(Stringifier.stringify(new FabricString('\x1b[0m\x1c')))
+    expect(Fval1Stringifier.stringify(string)).toBe('"a\\"b\\\\c\\nd\\re\\tf\\u{0}g\\u{7f}h\\u{d800}i\u{e9}j\u{1f600}"');
+    expect(Fval1Stringifier.stringify(new FabricString('\x1b[0m\x1c')))
       .toBe('"\\e[0m\\u{1c}"');
   });
 
   test('escapes unpaired surrogates, but not pairs or C1 controls', () => {
     const string = new FabricString('\u{dc00}\u{d800}x\u{d83d}\u{de00}\u{80}\u{9f}\u{d800}');
-    expect(Stringifier.stringify(string)).toBe('"\\u{dc00}\\u{d800}x\u{1f600}\u{80}\u{9f}\\u{d800}"');
+    expect(Fval1Stringifier.stringify(string)).toBe('"\\u{dc00}\\u{d800}x\u{1f600}\u{80}\u{9f}\\u{d800}"');
   });
 
   test('lays out bytes 32 per line, spaced every 4', () => {
     const bytes = new FabricBytes(new Uint8Array(38).map((b_unused, i) => i));
-    expect(Stringifier.stringify(bytes)).toBe('[# 0x\n'
+    expect(Fval1Stringifier.stringify(bytes)).toBe('[# 0x\n'
       + '  00010203 04050607 08090a0b 0c0d0e0f'
       + ' 10111213 14151617 18191a1b 1c1d1e1f\n'
       + '  20212223 2425\n#]');
   });
 
   test('writes the format prefix only in the `:prefixed` formats', () => {
-    const value = ValueParser.parseOne('[1, 2]');
+    const value = Fval1Parser.parseOne('[1, 2]');
 
-    expect(Stringifier.FORMATS).toStrictEqual([
+    expect(Fval1Stringifier.FORMATS).toStrictEqual([
       'compact', 'simple-indented', 'compact:prefixed',
       'simple-indented:prefixed'
     ]);
-    expect(Stringifier.stringify(value, 'compact:prefixed')).toBe('fval1:[1,2]');
-    expect(Stringifier.stringify(value, 'simple-indented:prefixed'))
+    expect(Fval1Stringifier.stringify(value, 'compact:prefixed')).toBe('fval1:[1,2]');
+    expect(Fval1Stringifier.stringify(value, 'simple-indented:prefixed'))
       .toBe('fval1: [\n  1,\n  2\n]');
     expect(kindsOf('1', 'simple-indented:prefixed'))
       .toStrictEqual(['prefix:fval1:', 'whitespace: ', 'integer:1']);
@@ -92,7 +98,7 @@ describe('stringify()', () => {
 
   test('lays out a hash payload of 48 characters or fewer on one line', () => {
     const indented = (text) =>
-      Stringifier.stringify(ValueParser.parseOne(text));
+      Fval1Stringifier.stringify(Fval1Parser.parseOne(text));
     const p48 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv';
     const p50 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA';
 
@@ -106,38 +112,38 @@ describe('stringify()', () => {
   test('lays out 32 bytes or fewer on one line, spaced every 4', () => {
     const of = (n) =>
       new FabricBytes(new Uint8Array(n).map((b_unused, i) => i));
-    expect(Stringifier.stringify(of(1))).toBe('[# 0x 00 #]');
-    expect(Stringifier.stringify(of(5))).toBe('[# 0x 00010203 04 #]');
-    expect(Stringifier.stringify(of(16)))
+    expect(Fval1Stringifier.stringify(of(1))).toBe('[# 0x 00 #]');
+    expect(Fval1Stringifier.stringify(of(5))).toBe('[# 0x 00010203 04 #]');
+    expect(Fval1Stringifier.stringify(of(16)))
       .toBe('[# 0x 00010203 04050607 08090a0b 0c0d0e0f #]');
-    expect(Stringifier.stringify(of(32)))
+    expect(Fval1Stringifier.stringify(of(32)))
       .toBe('[# 0x 00010203 04050607 08090a0b 0c0d0e0f'
         + ' 10111213 14151617 18191a1b 1c1d1e1f #]');
-    expect(Stringifier.stringify(of(33)))
+    expect(Fval1Stringifier.stringify(of(33)))
       .toBe('[# 0x\n  00010203 04050607 08090a0b 0c0d0e0f'
         + ' 10111213 14151617 18191a1b 1c1d1e1f\n  20\n#]');
-    expect(Stringifier.stringify(ValueParser.parseOne('[[# 0x 01 #]]')))
+    expect(Fval1Stringifier.stringify(Fval1Parser.parseOne('[[# 0x 01 #]]')))
       .toBe('[\n  [# 0x 01 #]\n]');
   });
 
   test('nests indentation through an instance', () => {
-    const value = ValueParser.parseOne('[: Donut@2: { filled: false, coated: [1, [#0x#]] } :]');
-    expect(Stringifier.stringify(value)).toBe(
+    const value = Fval1Parser.parseOne('[: Donut@2: { filled: false, coated: [1, [#0x#]] } :]');
+    expect(Fval1Stringifier.stringify(value)).toBe(
       '[:\n  Donut@2: {\n    coated: [\n      1,\n      [#0x#]\n    ],\n    filled: false\n  }\n:]');
   });
 
   test('rejects an unknown format', () => {
-    expect(() => Stringifier.stringify(new FabricInteger(1n), 'pretty')).toThrow(FabrivalArgumentError);
+    expect(() => Fval1Stringifier.stringify(new FabricInteger(1n), 'pretty')).toThrow(FabrivalArgumentError);
   });
 
   test('rejects a non-value', () => {
-    expect(() => Stringifier.stringify(1n)).toThrow(FabrivalArgumentError);
-    expect(() => Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
+    expect(() => Fval1Stringifier.stringify(1n)).toThrow(FabrivalArgumentError);
+    expect(() => Fval1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
   });
 
   test('writes a tag that fits the tag syntax as it is', () => {
     const compact = (text) =>
-      Stringifier.stringify(ValueParser.parseOne(text), Stringifier.COMPACT);
+      Fval1Stringifier.stringify(program(text), Fval1Stringifier.COMPACT);
 
     expect(compact('[: a.b.c@2: 1 :]')).toBe('[:a.b.c@2:1:]');
     expect(compact('[: widget: 1 :]')).toBe('[:widget:1:]');
@@ -159,13 +165,13 @@ describe('stringify()', () => {
     ${'[# "x-y": AQ #]'}          | ${'Cannot write the hash tag `x-y` as FVAL1.'}
     ${'[# a.b: AQ #]'}            | ${'Cannot write the hash tag `a.b` as FVAL1.'}
   `('refuses to write $text', ({ text, message }) => {
-    const value = ValueParser.parseOne(text);
+    const value = program(text);
 
-    for (const format of Stringifier.FORMATS) {
-      expect(() => Stringifier.stringify(value, format))
+    for (const format of Fval1Stringifier.FORMATS) {
+      expect(() => Fval1Stringifier.stringify(value, format))
         .toThrow(FabrivalRuntimeError);
-      expect(() => Stringifier.stringify(value, format)).toThrow(message);
-      expect(() => Stringifier.spans(value, format)).toThrow(message);
+      expect(() => Fval1Stringifier.stringify(value, format)).toThrow(message);
+      expect(() => Fval1Stringifier.spans(value, format)).toThrow(message);
     }
   });
 
@@ -174,22 +180,23 @@ describe('stringify()', () => {
     const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
     const message = 'Cannot write the instance tag `core.Globals` as FVAL1.';
 
-    expect(() => Stringifier.stringify(globals)).toThrow(message);
-    expect(() => Stringifier.stringify(inside, Stringifier.COMPACT))
+    expect(() => Fval1Stringifier.stringify(globals)).toThrow(message);
+    expect(() => Fval1Stringifier.stringify(inside, Fval1Stringifier.COMPACT))
       .toThrow(message);
   });
 });
 
 describe('spans()', () => {
   test('is what stringify() joins, frozen, with no newline outside whitespace', () => {
-    const value = ValueParser.parseOne('{ a: [1, "x", [: T@1: @s :]], "b c": [# h: AQ #] }');
+    const value = Fval1Parser.parseOne('{ a: [1, "x", [: T@1: @s :]], "b c": [# h: AQ #] }');
 
-    for (const format of Stringifier.FORMATS) {
-      const spans = Stringifier.spans(value, format);
+    for (const format of Fval1Stringifier.FORMATS) {
+      const spans = Fval1Stringifier.spans(value, format);
 
       expect(Object.isFrozen(spans)).toBe(true);
       expect(spans.every((s) => s instanceof Span)).toBe(true);
-      expect(Span.textOf(spans)).toBe(Stringifier.stringify(value, format));
+      expect(Span.textOf(spans))
+        .toBe(Fval1Stringifier.stringify(value, format));
       expect(spans.every((s) => (s.kind === SpanKind.WHITESPACE) || !s.text.includes('\n')))
         .toBe(true);
     }
@@ -259,7 +266,7 @@ describe('spans()', () => {
   });
 
   test('rejects an unknown format', () => {
-    expect(() => Stringifier.spans(ValueParser.parseOne('1'), 'florp'))
+    expect(() => Fval1Stringifier.spans(Fval1Parser.parseOne('1'), 'florp'))
       .toThrow(FabrivalArgumentError);
   });
 });

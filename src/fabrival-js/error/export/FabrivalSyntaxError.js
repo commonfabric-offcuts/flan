@@ -255,6 +255,35 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A hash algorithm tag which FVAL1 does not admit: quoted, or unquoted but
+   * outside the tag syntax (`(<prefix>.)*<name>(@<version>)?`, the version
+   * required when there is a prefix). The `fvi` language syntax admits it.
+   *
+   * @param {string} text The tag as written, quotes included if quoted.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fval1HashTagOutsideSyntax(text, location) {
+    return new FabrivalSyntaxError(
+      `Hash tag \`${text}\` is outside the FVAL1 tag syntax.`, location);
+  }
+
+  /**
+   * An instance type tag which FVAL1 does not admit: quoted, or unquoted but
+   * outside the tag syntax (`(<prefix>.)*<name>(@<version>)?`, the version
+   * required when there is a prefix), such as `core.Globals` or `Abc@0`. The
+   * `fvi` language syntax admits it.
+   *
+   * @param {string} text The tag as written, quotes included if quoted.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fval1InstanceTagOutsideSyntax(text, location) {
+    return new FabrivalSyntaxError(
+      `Instance tag \`${text}\` is outside the FVAL1 tag syntax.`, location);
+  }
+
+  /**
    * A `\u` escape without a well-formed `{...}` after it.
    *
    * @param {object} location Where.

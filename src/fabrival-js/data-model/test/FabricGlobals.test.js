@@ -1,3 +1,4 @@
+import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricGlobals, FabricInstance, FabricInteger,
   FabricRecord, FabricString, Hole
@@ -6,10 +7,12 @@ import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
-import { ValueParser } from '@this/parser';
 
 const str   = (s) => new FabricString(s);
-const parse = (text) => ValueParser.parseOne(text);
+const parse = (text) => Fval1Parser.parseOne(text);
+
+// A value as the `fvi` language reads it: FVAL1 refuses the tag `core.Globals`.
+const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
 beforeAll(() => {
   if (!BaseFabricValue.HASH_ALGORITHMS.includes('fid1')) {
@@ -47,9 +50,10 @@ describe('FabricGlobals', () => {
     expect(payload.getOrNull('env')).toBe(globals.env);
   });
 
-  test('is indistinguishable from a parsed instance with its tag and payload', () => {
+  test('is indistinguishable from a program instance of its tag and payload', () => {
     const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
-    const parsed  = parse('[: core.Globals: { args: [], argv: ["fvi"], env: {} } :]');
+    const parsed  =
+      program('[: core.Globals: { args: [], argv: ["fvi"], env: {} } :]');
 
     expect(parsed).toBeInstanceOf(FabricInstance);
     expect(parsed).not.toBeInstanceOf(FabricGlobals);
@@ -100,7 +104,7 @@ describe('FabricGlobals', () => {
     const a = FabricGlobals.from(plain());
     const b = FabricGlobals.from(plain());
     const c = FabricGlobals.from({ ...plain(), args: [] });
-    const asParsed = parse(
+    const asParsed = program(
       '[: core.Globals: { args: ["a"], argv: ["fvi", "--no-read", "globals.args", "a"], env: { HOME: "/home/x", PATH: "/bin" } } :]');
 
     expect(a.equals(b)).toBe(true);

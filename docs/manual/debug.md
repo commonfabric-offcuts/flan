@@ -14,14 +14,14 @@ Where FVAL1 refuses a value, `debug` writes it anyway, in the same layout:
 
 * A tag outside the [tag syntax](./language/datatypes/instance.md#syntax),
   instance or hash, is written as it is when it fits the unquoted syntax the
-  parser reads (a `.`-joined sequence of identifiers with an optional whole
-  number version, such as `core.Globals` or `Abc@0`), and quoted as a
+  `fvi` language reads (a `.`-joined sequence of identifiers with an optional
+  whole number version, such as `core.Globals` or `Abc@0`), and quoted as a
   [string](./language/datatypes/string.md) otherwise (`"Odd Tag"`, `"x-y"`).
 * A [runtime value](./runtime), such as `globals`, is written as the
   instance it is.
 
 ```
-$ fvi --write-format=debug:compact <<<'[[: "Odd Tag": 1 :], [# "x-y": AA #]]'
+$ fvi --no-read --write-format=debug:compact '[[: "Odd Tag": 1 :], [# "x-y": AA #]]'
 [[:"Odd Tag":1:],[#"x-y":AA#]]
 
 $ fvi --no-read --write-format=debug:compact 'globals' one
@@ -35,7 +35,8 @@ of stability from one version to the next: what it writes for a value FVAL1
 refuses may change whenever that serves its readers better. It is held to the
 [conformance suite](../../conformance) all the same, so that every
 implementation writes the same text, and the suite's expectations change
-along with it. Text it writes need not read back, though today it does.
+along with it. Text it writes need not read back, though today it does, as
+a program in the `fvi` language syntax (FVAL1 itself refuses its tags).
 
 When [terminal output](./fvi-tty.md) is colored, `debug` output is colored as
 FVAL is.

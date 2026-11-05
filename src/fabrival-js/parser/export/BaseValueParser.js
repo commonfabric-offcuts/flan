@@ -4,25 +4,44 @@ import {
   FabricRecord, FabricRegExp, FabricString, FabricSymbol, FabricUnavailable,
   FabricUndefined, Hole
 } from '@this/data-model';
-import { FabrivalSyntaxError } from '@this/error';
+import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { Base64Url, IdentifierUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
 import { BaseParser } from '#x/BaseParser';
 
+/** @typedef {import('@this/lexer').Token} Token */
+
 /**
- * Parser for `FabricValue` text, per the language manual
- * (`docs/manual/language/`). Use the static methods {@link #parseOne} and
- * {@link #parseStream}; an instance is the state of one parse.
+ * Base class for the parsers of `FabricValue` literal text: the productions
+ * the value grammars share, per the language manual
+ * (`docs/manual/language/`). There are two grammars. FVAL1, the strict
+ * interchange syntax, is `@this/codec-fval1`'s `Fval1Parser`, which adds the
+ * document level (a series of values, or exactly one, each optionally
+ * prefixed `fval1:`); the value grammar of the `fvi` language syntax, a
+ * superset of FVAL1's, is `@this/expression`'s, which reads the literals of
+ * an expression. The one production they differ in is the tag of an
+ * instance or a hash: this class reads the broad tag forms (a quoted string,
+ * or an unquoted `.`-joined run of identifiers with an optional whole-number
+ * version) and leaves it to a subclass's {@link #_impl_checkTag} to refuse
+ * what its grammar does not admit.
  *
  * Ordinary syntax comes from the base class's tokenizer. The digits of a
  * `[# #]` form have their own tokenizers on the same stream, one per base:
  * {@link HexTokenizer} for hex and {@link Base64UrlTokenizer} for base64.
  * Just after `[#`, the parser looks at the stream itself to tell a base
  * marker (a `bytes` value) from a tag (a `hash` value).
+ *
+ * Every character and token this class reads comes through
+ * {@link BaseParser}'s seams: the `CharStream` (`_prot_stream`), the
+ * tokenizers built on it, and `_prot_next()` / `_prot_peek()`; positions are
+ * read only from tokens and the stream, and only to construct errors. That
+ * is where a fast-reading source (a source that tracks no positions, per
+ * the fast-reading plan) would plug in: a stream and tokenizers of the same
+ * shape, with the productions here unchanged.
  */
-export class ValueParser extends BaseParser {
+export class BaseValueParser extends BaseParser {
   /** @type {HexTokenizer} Tokenizer for hex digits in a `[# #]` form. */
   #hexTokenizer;
 
@@ -48,53 +67,6 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses the whole text as a series of zero or more values, yielding each as
-   * it is parsed. A syntax error is thrown from the iterator at the point it
-   * is found, after all earlier values have been yielded.
-   *
-   * @yields {BaseFabricValue} Each value, in order.
-   */
-  *parseAll() {
-    for (;;) {
-      const { token, prefixed } = this.#topLevelToken();
-
-      if (token.kind === 'end') {
-        if (prefixed) {
-          throw FabrivalSyntaxError.noValue(token.location);
-        }
-        return;
-      }
-
-      yield this.#valueFrom(token);
-    }
-  }
-
-  /**
-   * Parses the whole text, which must contain exactly one value (with
-   * whitespace and comments allowed around it).
-   *
-   * @returns {BaseFabricValue} The value.
-   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not
-   *   exactly one value.
-   */
-  parseExactlyOne() {
-    const { token: first } = this.#topLevelToken();
-
-    if (first.kind === 'end') {
-      throw FabrivalSyntaxError.noValue(first.location);
-    }
-
-    const result = this.#valueFrom(first);
-    const next   = this._prot_next();
-
-    if (next.kind !== 'end') {
-      throw this._prot_mismatch(next, 'end of input after the value');
-    }
-
-    return result;
-  }
-
-  /**
    * Parses one value, consuming its tokens.
    *
    * @returns {BaseFabricValue} The value.
@@ -104,36 +76,11 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Reads the first token of a top-level value, consuming the format prefix
-   * `fval1:` if one is written there (see {@link #_prot_consumeFormatPrefix}).
-   *
-   * @returns {{ token: object, prefixed: boolean }} The first token of the
-   *   value (or the `end` token), and whether a prefix preceded it.
-   * @throws {FabrivalSyntaxError} Thrown if the prefix is not `fval1:`.
-   */
-  #topLevelToken() {
-    const token = this._prot_next();
-
-    if (token.kind !== 'word') {
-      return { token, prefixed: false };
-    }
-
-    const prefix = this._prot_consumeFormatPrefix(token);
-
-    if (prefix === null) {
-      return { token, prefixed: false };
-    } else if (token.text !== ValueParser.#FORMAT_PREFIX_WORD) {
-      throw FabrivalSyntaxError.unknownFormatPrefix(prefix, token.location);
-    }
-
-    return { token: this._prot_next(), prefixed: true };
-  }
-
-  /**
    * Consumes the `:` of a format prefix, if the given just-read word token is
    * one: a word immediately followed by `:` (no whitespace between) at the
    * top level is a format prefix, whatever the word. The caller decides what
-   * to do with it; only `fval1:` is the recognized prefix.
+   * to do with it (FVAL1 recognizes only `fval1:`; an expression takes
+   * none).
    *
    * @param {object} token The word token just read.
    * @returns {?string} The prefix as written, colon included, or `null` if
@@ -168,6 +115,26 @@ export class ValueParser extends BaseParser {
   }
 
   /**
+   * Checks a tag this grammar has read, for an instance or a hash, refusing
+   * it if the grammar does not admit it. The base class has already read
+   * the tag in one of the broad forms (a string literal, or an unquoted tag
+   * whose name is a `.`-joined run of identifiers and whose version, if
+   * any, is a minimal whole number); this says whether the concrete grammar
+   * takes it.
+   *
+   * @abstract
+   * @param {string} tag_unused The tag.
+   * @param {Token} token_unused The tag's token, as written: a `string`
+   *   token for a quoted tag, else a `word` or `number` token.
+   * @param {boolean} isHash_unused Whether it is a hash algorithm tag (else
+   *   an instance type tag).
+   * @throws {FabrivalSyntaxError} Thrown if the grammar refuses the tag.
+   */
+  _impl_checkTag(tag_unused, token_unused, isHash_unused) {
+    throw FabrivalInternalError.abstractMethod('_impl_checkTag');
+  }
+
+  /**
    * Parses one value whose first token has been read, consuming the rest of
    * its tokens.
    *
@@ -185,11 +152,11 @@ export class ValueParser extends BaseParser {
       }
 
       case 'number': {
-        return ValueParser.#valueFromNumber(token);
+        return BaseValueParser.#valueFromNumber(token);
       }
 
       case 'word': {
-        return ValueParser.#valueFromKeyword(token);
+        return BaseValueParser.#valueFromKeyword(token);
       }
 
       case 'punctuation': {
@@ -360,7 +327,7 @@ export class ValueParser extends BaseParser {
     if (stream.startsWith('0x') || stream.startsWith('0X')) {
       marker = stream.peek(0) + stream.peek(1);
     } else if (stream.startsWith('base64')
-        && !ValueParser.#WORD_CHAR_REGEX.test(stream.peek(6))) {
+        && !BaseValueParser.#WORD_CHAR_REGEX.test(stream.peek(6))) {
       marker = 'base64';
     }
 
@@ -370,7 +337,7 @@ export class ValueParser extends BaseParser {
 
     stream.advance(marker.length);
 
-    if (!ValueParser.#WHITESPACE_REGEX.test(stream.peek(0))
+    if (!BaseValueParser.#WHITESPACE_REGEX.test(stream.peek(0))
         && !stream.startsWith('#]')) {
       throw FabrivalSyntaxError.baseMarkerNotSeparated(
         marker, this._prot_location());
@@ -392,7 +359,7 @@ export class ValueParser extends BaseParser {
     this._prot_skipWhitespace();
 
     if (stream.startsWith('base64')
-        && !ValueParser.#WORD_CHAR_REGEX.test(stream.peek(6))) {
+        && !BaseValueParser.#WORD_CHAR_REGEX.test(stream.peek(6))) {
       const mark = stream.mark();
 
       stream.advance(6);
@@ -472,7 +439,7 @@ export class ValueParser extends BaseParser {
    * @returns {FabricHash} The hash value.
    */
   #parseHashRest() {
-    const tag = this.#parseTag();
+    const tag = this.#parseTag(true);
 
     this._prot_expectPunctuation(':');
 
@@ -495,7 +462,7 @@ export class ValueParser extends BaseParser {
       return this.#parsePrimitiveFormRest();
     }
 
-    const tag = this.#parseTag();
+    const tag = this.#parseTag(false);
 
     this._prot_expectPunctuation(':');
 
@@ -707,7 +674,7 @@ export class ValueParser extends BaseParser {
       case 'number': {
         const text = token.text;
         if (IdentifierUtil.isIdentifier(text)
-            || ValueParser.#WHOLE_NUMBER_REGEX.test(text)) {
+            || BaseValueParser.#WHOLE_NUMBER_REGEX.test(text)) {
           return text;
         }
         throw FabrivalSyntaxError.invalidRecordKey(text, token.location);
@@ -720,45 +687,40 @@ export class ValueParser extends BaseParser {
   }
 
   /**
-   * Parses a tag, for an instance or a hash: a string literal, or an
-   * unquoted tag. An unquoted tag is one or more identifiers joined by `.`
-   * (`a.b.c`), with an optional `@<version>` (a whole number), or anything
+   * Parses a tag, for an instance or a hash, in one of the broad forms: a
+   * string literal, or an unquoted tag, one or more identifiers joined by `.`
+   * (`a.b.c`) with an optional `@<version>` (a whole number), or anything
    * else the interchange tag syntax (`@this/util`'s `TagSyntax`) admits.
+   * Then the concrete grammar checks it ({@link #_impl_checkTag}).
    *
+   * @param {boolean} isHash Whether it is a hash algorithm tag (else an
+   *   instance type tag).
    * @returns {string} The tag.
    */
-  #parseTag() {
+  #parseTag(isHash) {
     const token = this._prot_next();
+    let   tag;
 
     switch (token.kind) {
       case 'string': {
-        return token.value;
+        tag = token.value;
+        break;
       }
 
       case 'word':
       case 'number': {
-        const text = token.text;
-
-        if (TagSyntax.isTag(text)) {
-          return text;
-        }
-
-        const [, name, version] = /^([^@]*)(?:@(.*))?$/.exec(text);
-
-        if (!IdentifierUtil.isHierarchicalIdentifier(name)) {
-          throw FabrivalSyntaxError.invalidTag(text, token.location);
-        } else if ((version !== undefined)
-            && !ValueParser.#WHOLE_NUMBER_REGEX.test(version)) {
-          throw FabrivalSyntaxError.invalidTagVersion(text, token.location);
-        }
-
-        return text;
+        tag = BaseValueParser.#unquotedTagFrom(token);
+        break;
       }
 
       default: {
         throw this._prot_mismatch(token, 'a tag');
       }
     }
+
+    this._impl_checkTag(tag, token, isHash);
+
+    return tag;
   }
 
   //
@@ -775,47 +737,41 @@ export class ValueParser extends BaseParser {
     'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void'
   ]);
 
+  /** @type {RegExp} Matcher for a single whitespace character. */
+  static #WHITESPACE_REGEX = /^[ \t\r\n]$/;
+
   /** @type {RegExp} Matcher for a whole number in minimal form. */
   static #WHOLE_NUMBER_REGEX = /^(?:0|[1-9][0-9]*)$/;
 
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
 
-  /** @type {RegExp} Matcher for a single whitespace character. */
-  static #WHITESPACE_REGEX = /^[ \t\r\n]$/;
-
-  /** @type {string} The word of the one recognized format prefix. */
-  static #FORMAT_PREFIX_WORD = 'fval1';
-
   /**
-   * Parses text which must contain exactly one value (with whitespace and
-   * comments allowed around it).
+   * Gets the tag an unquoted tag token spells, which must be in the broad
+   * unquoted form: the interchange tag syntax, or a `.`-joined run of
+   * identifiers with an optional `@<version>` that is a minimal whole number.
    *
-   * @param {string|Iterator<string>} source The text, or an iterator of
-   *   chunks delivering it (see `CharStream`).
-   * @param {?string} [path] The file path or other designation of the
-   *   source, for error locations; `null` if it has none.
-   * @returns {BaseFabricValue} The value.
-   * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not
-   *   exactly one value.
+   * @param {Token} token The `word` or `number` token.
+   * @returns {string} The tag.
+   * @throws {FabrivalSyntaxError} Thrown if the token is not such a tag.
    */
-  static parseOne(source, path = null) {
-    return new ValueParser(source, path).parseExactlyOne();
-  }
+  static #unquotedTagFrom(token) {
+    const text = token.text;
 
-  /**
-   * Parses text as a series of zero or more values, yielding each as it is
-   * parsed. A syntax error is thrown from the iterator at the point it is
-   * found, after all earlier values have been yielded.
-   *
-   * @param {string|Iterator<string>} source The text, or an iterator of
-   *   chunks delivering it (see `CharStream`).
-   * @param {?string} [path] The file path or other designation of the
-   *   source, for error locations; `null` if it has none.
-   * @returns {object} Iterator over the values, in order.
-   */
-  static parseStream(source, path = null) {
-    return new ValueParser(source, path).parseAll();
+    if (TagSyntax.isTag(text)) {
+      return text;
+    }
+
+    const [, name, version] = /^([^@]*)(?:@(.*))?$/.exec(text);
+
+    if (!IdentifierUtil.isHierarchicalIdentifier(name)) {
+      throw FabrivalSyntaxError.invalidTag(text, token.location);
+    } else if ((version !== undefined)
+        && !BaseValueParser.#WHOLE_NUMBER_REGEX.test(version)) {
+      throw FabrivalSyntaxError.invalidTagVersion(text, token.location);
+    }
+
+    return text;
   }
 
   /**

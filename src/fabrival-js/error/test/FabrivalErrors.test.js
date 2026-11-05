@@ -1,7 +1,7 @@
+import { Fval1Parser } from '@this/codec-fval1';
 import { FabricInteger } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalError, FabrivalInternalError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
-import { ValueParser } from '@this/parser';
 import { Base64Url } from '@this/util';
 
 describe('error class names', () => {
@@ -64,8 +64,8 @@ describe('FabrivalSyntaxError', () => {
     expect(pathless.message).toBe('2:5: Expected a value.');
     expect(pathless.path).toBeNull();
 
-    expect(() => ValueParser.parseOne('[1', 'in.txt')).toThrow('in.txt:1:3: Expected `,` or `]`.');
-    expect(() => ValueParser.parseOne('[1')).toThrow('1:3: Expected `,` or `]`.');
+    expect(() => Fval1Parser.parseOne('[1', 'in.txt')).toThrow('in.txt:1:3: Expected `,` or `]`.');
+    expect(() => Fval1Parser.parseOne('[1')).toThrow('1:3: Expected `,` or `]`.');
   });
 
   test('factories carry the location and prefix the message with it', () => {
@@ -81,18 +81,18 @@ describe('FabrivalSyntaxError', () => {
     const error = FabrivalSyntaxError.unexpectedToken(':]', '`:`', { line: 1, column: 8 });
 
     expect(error.message).toBe('1:8: Unexpected token `:]`; expected `:`.');
-    expect(() => ValueParser.parseOne('[: Abc :]')).toThrow('1:8: Unexpected token `:]`; expected `:`.');
-    expect(() => ValueParser.parseOne('[1,]')).toThrow('1:4: Unexpected token `]`; expected a value.');
-    expect(() => ValueParser.parseOne('{a}')).toThrow('1:3: Unexpected token `}`; expected `:`.');
-    expect(() => ValueParser.parseOne('{a')).toThrow('1:3: Expected `:`.');
-    expect(() => ValueParser.parseOne('1 2')).toThrow('1:3: Unexpected token `2`; expected end of input after the value.');
+    expect(() => Fval1Parser.parseOne('[: Abc :]')).toThrow('1:8: Unexpected token `:]`; expected `:`.');
+    expect(() => Fval1Parser.parseOne('[1,]')).toThrow('1:4: Unexpected token `]`; expected a value.');
+    expect(() => Fval1Parser.parseOne('{a}')).toThrow('1:3: Unexpected token `}`; expected `:`.');
+    expect(() => Fval1Parser.parseOne('{a')).toThrow('1:3: Expected `:`.');
+    expect(() => Fval1Parser.parseOne('1 2')).toThrow('1:3: Unexpected token `2`; expected end of input after the value.');
   });
 
   test('the parser reports where the problem is', () => {
     let caught = null;
 
     try {
-      ValueParser.parseOne('[1,\n  2,\n  3');
+      Fval1Parser.parseOne('[1,\n  2,\n  3');
     } catch (e) {
       caught = e;
     }
@@ -104,9 +104,9 @@ describe('FabrivalSyntaxError', () => {
   });
 
   test('a primitive payload error names the type and the problem', () => {
-    expect(() => ValueParser.parseOne('[: /regExp: { source: "a", flags: "" } :]'))
+    expect(() => Fval1Parser.parseOne('[: /regExp: { source: "a", flags: "" } :]'))
       .toThrow('Bad payload for `regExp`: missing property `flavor`.');
-    expect(() => ValueParser.parseOne('[: /epochNsec: 1.5 :]'))
+    expect(() => Fval1Parser.parseOne('[: /epochNsec: 1.5 :]'))
       .toThrow('Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.');
   });
 });
@@ -145,11 +145,11 @@ describe('FabrivalArgumentError', () => {
   });
 
   test('the parser turns payload problems into syntax errors, not argument errors', () => {
-    expect(() => ValueParser.parseOne('[# x: AB #]')).toThrow(FabrivalSyntaxError);
-    expect(() => ValueParser.parseOne('[# x: AB #]'))
+    expect(() => Fval1Parser.parseOne('[# x: AB #]')).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne('[# x: AB #]'))
       .toThrow('1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.');
-    expect(() => ValueParser.parseOne('[: /unavailable: { reason: "bogus" } :]')).toThrow(FabrivalSyntaxError);
-    expect(() => ValueParser.parseOne('[: /unavailable: { reason: "bogus" } :]'))
+    expect(() => Fval1Parser.parseOne('[: /unavailable: { reason: "bogus" } :]')).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne('[: /unavailable: { reason: "bogus" } :]'))
       .toThrow('Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.');
   });
 });

@@ -48,12 +48,15 @@ order, each depending only on those before it:
   `Hole` is the (non-value) array-hole sentinel. The base also holds the
   registry of hash algorithms that `hashUsing()` looks up by name;
   `registerHashAlgorithm()` fills it.
-* `parser/` (`@this/parser`): `ValueParser` and `BaseParser` (recursive descent
-  over tokens; the expression parser extends it). Private to the package: the
-  tokenizers over the stream (`ValueTokenizer` for ordinary syntax,
-  `HexTokenizer` for bytes content, `Base64UrlTokenizer` for a hash payload,
-  `StringTokenizer` for the contents of a string literal,
-  `WhitespaceTokenizer` for whitespace and comments).
+* `parser/` (`@this/parser`): `BaseParser` (recursive descent over tokens)
+  and `BaseValueParser`, the abstract base of the value grammars: every value
+  production, with the tag check (`_impl_checkTag()`) left to a subclass.
+  The two grammars are `@this/codec-fval1`'s `Fval1Parser` (FVAL1) and
+  `@this/expression`'s private `LangValueParser` (the `fvi` language
+  syntax's literals). Private to the package: the tokenizers over the stream
+  (`ValueTokenizer` for ordinary syntax, `HexTokenizer` for bytes content,
+  `Base64UrlTokenizer` for a hash payload, `StringTokenizer` for the contents
+  of a string literal, `WhitespaceTokenizer` for whitespace and comments).
 * `output/` (`@this/output`): the format-neutral writing machinery:
   `IntfOutputSink`, which every writer lays a value out through, with
   `TextSink` (plain text) and `SpanSink` (`Span`s, each a `SpanKind` plus
@@ -61,12 +64,14 @@ order, each depending only on those before it:
   colors spans with ANSI SGR sequences at a depth of `ansi16`, `xterm256`, or
   `rgb` through a `Palette` of `Style`s (`Color` plus bold or dim), as the
   manual's `fvi-tty.md` specifies.
-* `codec-fval1/` (`@this/codec-fval1`): FVAL1 writing, `Stringifier`, which
-  produces the output forms (compact and simple indented, optionally
-  prefixed) as text or as spans, and refuses a value with a tag outside the
-  tag syntax. (Reading FVAL1 is `@this/parser`'s.)
+* `codec-fval1/` (`@this/codec-fval1`): FVAL1, the strict interchange syntax.
+  `Fval1Parser` reads it (a `BaseValueParser` adding the document level and
+  refusing any tag outside the tag syntax, quoted tags included);
+  `Fval1Stringifier` writes the output forms (compact and simple indented,
+  optionally prefixed) as text or as spans, and refuses a value with a tag
+  outside the tag syntax.
 * `debug/` (`@this/debug`): the `debug` output form, `DebugStringifier`, a
-  subclass of `Stringifier` which shares its layout and differs only in
+  subclass of `Fval1Stringifier` which shares its layout and differs only in
   writing every tag (quoting what the unquoted syntax cannot spell), so that
   it never fails.
 * `codec-json/` (`@this/codec-json`): JSON and JSONC, `JsonParser` and
@@ -78,7 +83,9 @@ order, each depending only on those before it:
   `Fvj1Stringifier`, over `@this/codec-json`'s reader and a private decoder
   (`Fvj1Decoder`) of the format's reserved forms.
 * `expression/` (`@this/expression`): `Expression`, accessor expression parsing
-  and evaluation.
+  and evaluation. Its literals are read by the private `LangValueParser`, the
+  `fvi` language syntax's value grammar: FVAL1's, plus the broad tag forms
+  (quoted, unversioned with a prefix, version `0`).
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
   byte stream the manual's hashing page specifies, digested with `Sha256`),
   over a private `ByteSink`. Nothing registers it on import; `Fabrival.init()`

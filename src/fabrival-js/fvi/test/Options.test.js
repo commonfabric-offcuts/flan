@@ -90,6 +90,23 @@ describe('Options', () => {
     expect(Object.isFrozen(options.readFrom)).toBe(true);
   });
 
+  test('holds the program text, and the file it was loaded from', () => {
+    const parts = {
+      readFormat:  ReadFormat.DEFAULT,
+      writeFormat: WriteFormat.DEFAULT,
+      readFrom:    [],
+      values:      null,
+      expression:  'value.type'
+    };
+    const inline = new Options(parts);
+    const loaded = new Options({ ...parts, loadFrom: 'prog.fvi' });
+
+    expect(inline.expression).toBe('value.type');
+    expect(inline.loadFrom).toBeNull();
+    expect(loaded.expression).toBe('value.type');
+    expect(loaded.loadFrom).toBe('prog.fvi');
+  });
+
   test('holds `noRead`, and checks it', () => {
     const parts = {
       readFormat:  ReadFormat.DEFAULT,
@@ -114,6 +131,8 @@ describe('Options', () => {
     expect(() => new Options({ ...good, readFormat: 'fvj1' }))
       .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...good, expression: null }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Options({ ...good, loadFrom: 1 }))
       .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...good, readFrom: 'a' }))
       .toThrow(FabrivalArgumentError);

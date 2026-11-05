@@ -77,37 +77,16 @@ $ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fva
 --
 
 #
-# Value: [# "abc def": 0x 00ff  #]
-#
-
-value-2.fval:
-[# "abc def": 0x 00ff  #]
---
-
-$ fvi --write-format=compact \
-  'value.tag; value.bytes; value.bytes.size; value.bytes[1]; value' < \
-  value-2.fval
-"abc def"
-[#0x 00ff#]
-2
-255
---
-stderr:
-fvi: stdin: Cannot write the hash tag `abc def` as FVAL1.
---
-exit 1
-
-#
 # Value: [#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#]
 #
 
-value-3.fval:
+value-2.fval:
 [#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#]
 --
 
 $ fvi --write-format=compact \
   'value.tag; value.bytes.length; value.bytes[0]; value.bytes[31]; value' < \
-  value-3.fval
+  value-2.fval
 "sha256"
 32
 227
@@ -116,29 +95,14 @@ $ fvi --write-format=compact \
 --
 
 #
-# Value: [# "": AA #]
-#
-
-value-4.fval:
-[# "": AA #]
---
-
-$ fvi --write-format=compact 'value.tag; value.tag.length; value.bytes' < \
-  value-4.fval
-""
-0
-[#0x 00#]
---
-
-#
 # Value: payloads written with a base marker
 #
 
-value-5.fval:
+value-3.fval:
 [[# fid1: 0x 010203 #], [# fid1: base64 AQ ID #], [# base64: AQID #]]
 --
 
-$ fvi --write-format=compact 'value[0].bytes; value[1].bytes; value[2].tag; value[2].bytes' < value-5.fval
+$ fvi --write-format=compact 'value[0].bytes; value[1].bytes; value[2].tag; value[2].bytes' < value-3.fval
 [#0x 010203#]
 [#0x 010203#]
 "base64"

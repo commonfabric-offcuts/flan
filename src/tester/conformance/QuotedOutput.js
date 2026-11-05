@@ -25,8 +25,8 @@ export class QuotedOutput {
   /**
    * Makes a comparer over the given library pieces.
    *
-   * @param {{ ValueParser: object, Utf8: object }} library The library's
-   *   `ValueParser` and `Utf8` classes.
+   * @param {{ Fval1Parser: object, Utf8: object }} library The library's
+   *   `Fval1Parser` and `Utf8` classes.
    * @returns {{ contentOf: Function, compare: Function }} `contentOf(bytes)`
    *   reads bytes as one string value and returns its content, throwing an
    *   `Error` if they are not exactly that; `compare(expected, actual)` takes
@@ -36,14 +36,14 @@ export class QuotedOutput {
    *   and an unreadable expectation throws, since that is a case-file error.
    */
   static forLibrary(library) {
-    const { ValueParser, Utf8 } = library;
+    const { Fval1Parser, Utf8 } = library;
 
     const contentOf = (bytes) => {
       const text = Utf8.decode(bytes);
       let   value;
 
       try {
-        value = ValueParser.parseOne(text);
+        value = Fval1Parser.parseOne(text);
       } catch (e) {
         throw new Error(`Not a single value: ${messageOf(e)}`);
       }

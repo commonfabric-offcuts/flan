@@ -1,3 +1,4 @@
+import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
   FabricGlobals, FabricHash, FabricInstance, FabricInteger, FabricNull,
@@ -7,13 +8,12 @@ import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError }
   from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
-import { ValueParser } from '@this/parser';
 
 const env = (value) => Environment.EMPTY.with('value', value);
 
 const int    = (n) => new FabricInteger(BigInt(n));
 const str    = (s) => new FabricString(s);
-const parse  = (text) => ValueParser.parseOne(text);
+const parse  = (text) => Fval1Parser.parseOne(text);
 const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, [#0x 01#], @sym, [: T: 1 :], [# h: AA #]]');
 
 beforeAll(() => {

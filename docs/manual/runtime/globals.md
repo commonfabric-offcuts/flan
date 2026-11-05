@@ -30,9 +30,9 @@ whose payload is a record of three fields, in record order:
 
 So `.type` is `"instance"`, `.tag` is `"core.Globals"`, and `.payload` is
 that record. Two `globals` are equal when their payloads are equal, as
-instances are, and an instance written as `[: core.Globals: { ... } :]` with
-the same payload is the same value: equal to it, written the same way in the
-`debug` form, and with the same hash.
+instances are, and an instance written in a program as
+`[: core.Globals: { ... } :]` with the same payload is the same value: equal
+to it, written the same way in the `debug` form, and with the same hash.
 
 ## Accessors
 

@@ -15,7 +15,7 @@ agreements over time.
 
 ```
 instance  ::= "[:" tag ":" value ":]"
-tag       ::= component ("." component)* ("@" wholeNumber)? | string
+tag       ::= (component ".")* component ("@" wholeNumber)?
 component ::= alpha (alpha | digit)*
 ```
 
@@ -27,15 +27,19 @@ component ::= alpha (alpha | digit)*
   a tag with no prefix (`Widget`, `widget`, `Donut@2`) and required on one
   with a prefix (`com.example.Widget@2`). A capital letter starting the name
   is a convention for instance tags, not part of the syntax. This is the
-  syntax of the [interchange formats](#tags-in-interchange): FVAL1 writes an
-  instance only if its tag fits it.
-* The parser also reads tags outside the tag syntax, for values that are not
-  for interchange: an unquoted tag with prefixes and no version
-  (`core.Globals`), or with a version of `0`, and an arbitrary double-quoted
-  [`string`](string.md) (including the empty string). Such an instance is a
-  value like any other, but FVAL1 cannot write it: writing it in FVAL1 is an
-  error, and the [`debug` form](../../debug.md) writes it, quoting the tag
-  where the unquoted syntax does not fit.
+  syntax of the [interchange formats](#tags-in-interchange): FVAL1 reads and
+  writes an instance only if its tag fits it, written unquoted.
+* The `fvi` language syntax, in which a program's literals are written (see
+  [expressions](../expressions.md)), also reads tags outside the tag syntax,
+  for values that are not for interchange: an unquoted tag with prefixes and
+  no version (`core.Globals`), or with a version of `0`, and an arbitrary
+  double-quoted [`string`](string.md) (including the empty string, and a
+  string whose content fits the tag syntax, which is then just that tag).
+  Such an instance is a value like any other, but FVAL1 has no spelling for
+  it: as FVAL1 input any such tag, quoted or not, is a syntax error
+  (``Instance tag `<tag>` is outside the FVAL1 tag syntax.``), writing the
+  value in FVAL1 is an error, and the [`debug` form](../../debug.md) writes
+  it, quoting the tag where the unquoted syntax does not fit.
 * An unquoted tag is a token: no whitespace anywhere in it, as with `@` on a
   symbol and `/` on a primitive form, and no empty component. So `a .b`,
   `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax errors, as are
@@ -51,7 +55,7 @@ Examples:
 [: com.example.Widget@2: { size: 3 } :]
 ```
 
-and, readable but outside FVAL1:
+and, in a program but not in FVAL1:
 
 ```
 [: core.Globals: { args: [], argv: [], env: {} } :]
@@ -66,7 +70,7 @@ By convention, a tag whose first component is `core` (`core.Globals`,
 values a runtime provides to an evaluation, which the manual's
 [runtime library](../../runtime) section describes. Such values are for a
 running evaluation, not for interchange, and their tags have no version, so
-FVAL1 refuses to write them by the tag syntax alone; the
+FVAL1 neither reads nor writes them, by the tag syntax alone; the
 [`debug` form](../../debug.md) shows them. The bare tag `core` (with no `.`)
 is an ordinary tag with no special meaning.
 
@@ -74,8 +78,8 @@ The `[: ... :]` delimiters are shared with the
 [primitive form](README.md#primitives-and-the-primitive-form), `[: /<type>:
 <payload> :]`: a `/` right after the `[:` makes it a primitive form, and an
 instance tag never begins with `/` unquoted, so `[: /epochDay: 7 :]` is an
-`epochDay` while `[: "/epochDay": 7 :]` is an instance. (A byte array is
-written in the `[# ... #]` form, as [`bytes`](bytes.md) describes.)
+`epochDay`, while in a program `[: "/epochDay": 7 :]` is an instance. (A byte
+array is written in the `[# ... #]` form, as [`bytes`](bytes.md) describes.)
 
 ### Tags in interchange
 
@@ -85,7 +89,7 @@ that travel between implementations:
 
 * Its wire formats, FVAL1 and [FVJ1](../fvj1.md), carry only tags in the tag
   syntax above. Writing an instance with any other tag in such a format is an
-  error.
+  error, and so is reading one.
 * A tag with no prefix is reserved for the types and names the data model's
   own specifications define, such as `Bytes@1`, the hash algorithms (`fid1`,
   `sha256`), and FVJ1's special forms (`quote`, `object`, `hole`); anyone
@@ -124,7 +128,10 @@ $ fvi --write-format=compact <<<'[: Zoop: @boop :]'
 [:Zoop:@boop:]
 
 $ fvi <<<'[: "Odd Tag": 1 :]'
-fvi: stdin: Cannot write the instance tag `Odd Tag` as FVAL1.
+fvi: stdin:1:4: Instance tag `"Odd Tag"` is outside the FVAL1 tag syntax.
+
+$ fvi --no-read '[: "Odd Tag": 1 :]'
+fvi: Cannot write the instance tag `Odd Tag` as FVAL1.
 ```
 
 ## Accessors

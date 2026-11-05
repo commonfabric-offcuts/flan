@@ -1,17 +1,19 @@
 @this/codec-fval1
 =================
 
-FVAL1, the literal value syntax: `Stringifier` writes a `FabricValue` in the
-compact or simple indented output form, optionally with the `fval1:` prefix,
-either as plain text or as a sequence of `@this/output` `Span`s for a
-renderer to style. Its layout code writes each piece of text, with its kind,
+FVAL1, the strict interchange syntax for values. `Fval1Parser` reads it: a
+series of values or exactly one, each optionally prefixed `fval1:`, over
+`@this/parser`'s `BaseValueParser`, refusing as a syntax error any instance
+or hash tag outside the tag syntax (`@this/util`'s `TagSyntax`), quoted tags
+included. `Fval1Stringifier` writes a `FabricValue` in the compact or simple
+indented output form, optionally with the `fval1:` prefix, either as plain
+text or as a sequence of `@this/output` `Span`s for a renderer to style. Its layout code writes each piece of text, with its kind,
 to an `@this/output` `IntfOutputSink`, and the two entry points differ only
 in the sink they hand it (`TextSink` or `SpanSink`), so plain output builds no
 spans. FVAL1 is strict: a value with an instance or hash tag outside the tag
 syntax (`@this/util`'s `TagSyntax`) is refused, never quoted. The layout is
 an instance's, with the writing of a tag its one overridable step, which is
-how `@this/debug`'s `DebugStringifier` shares it. Reading FVAL1 is still
-`@this/parser`'s `ValueParser`.
+how `@this/debug`'s `DebugStringifier` shares it.
 
 ## References
 

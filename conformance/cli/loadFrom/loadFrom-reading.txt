@@ -1,0 +1,129 @@
+#
+# `--load-from=<path>`: the program (the expression list) comes from a file,
+# so no argument is taken as the expressions, and every non-option argument is
+# one of `globals.args`.
+#
+
+value.fval:
+[1, 2] "abc"
+--
+
+prog.fvi:
+// The type of each value, then the arguments.
+value.type;
+globals.args
+--
+
+literal.fvi:
+[1, 2, 3].length; globals.args
+--
+
+#
+# The program runs against each value read, with the arguments after the
+# options, which may themselves look like options.
+#
+
+$ fvi --write-format=compact --load-from=prog.fvi a --b < value.fval
+"array"
+["a","--b"]
+"string"
+["a","--b"]
+--
+
+$ fvi --load-from=prog.fvi --write-format=compact -- --a < value.fval
+"array"
+["--a"]
+"string"
+["--a"]
+--
+
+$ fvi --load-from=prog.fvi --write-format=compact < value.fval
+"array"
+[]
+"string"
+[]
+--
+
+#
+# The program satisfies `--no-read`'s need for an expression, and combines
+# with `--read-value` and `--arg-format` as an inline expression does.
+#
+
+$ fvi --no-read --write-format=compact --load-from=literal.fvi x y
+3
+["x","y"]
+--
+
+$ fvi --no-read --arg-format=fval1 --write-format=compact \
+  --load-from=literal.fvi '[1]' '"two"'
+3
+[[1],"two"]
+--
+
+$ fvi --read-value='{ a: 1 }' --write-format=compact --load-from=prog.fvi z
+"record"
+["z"]
+--
+
+#
+# A program that does not parse is a usage error, as an inline one is,
+# located in the file; so is a variable `fvi` does not bind.
+#
+
+bad.fvi:
+value.type;
+value[
+--
+
+$ fvi --load-from=bad.fvi < value.fval
+--
+stderr:
+fvi: Invalid expression: bad.fvi:3:1: Expected a string or integer key.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --load-from=prog.fvi
+--
+stderr:
+fvi: Unbound variable: `value` (there is no input with `--no-read`).
+Try `fvi --help`.
+--
+exit 2
+
+#
+# Stdin is for values, not programs; a file that cannot be opened, a missing
+# path, and a repeated option are usage errors.
+#
+
+$ fvi --load-from=- < value.fval
+--
+stderr:
+fvi: `--load-from` cannot be read from stdin.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --load-from=missing.fvi < value.fval
+--
+stderr:
+fvi: --load-from: missing.fvi: Cannot open file.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --load-from < value.fval
+--
+stderr:
+fvi: `--load-from` needs a path.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --load-from=prog.fvi --load-from=literal.fvi < value.fval
+--
+stderr:
+fvi: `--load-from` cannot be repeated.
+Try `fvi --help`.
+--
+exit 2

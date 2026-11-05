@@ -1,0 +1,66 @@
+#
+# Accessors on hashes with quoted tags, in programs: `.tag` is the string's
+# content, whether or not it fits the tag syntax. The same texts as FVAL1
+# input are syntax errors.
+#
+
+#
+# Value: [# "abc def": 0x 00ff  #]
+#
+
+value-1.fvi:
+[# "abc def": 0x 00ff  #]
+--
+
+value-1-steps.fvi:
+[# "abc def": 0x 00ff  #].tag;
+[# "abc def": 0x 00ff  #].bytes;
+[# "abc def": 0x 00ff  #].bytes.size;
+[# "abc def": 0x 00ff  #].bytes[1];
+[# "abc def": 0x 00ff  #]
+--
+
+$ fvi --no-read --write-format=compact --load-from=value-1-steps.fvi
+"abc def"
+[#0x 00ff#]
+2
+255
+--
+stderr:
+fvi: Cannot write the hash tag `abc def` as FVAL1.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < value-1.fvi
+--
+stderr:
+fvi: stdin:1:4: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
+--
+exit 1
+
+#
+# Value: [# "": AA #]
+#
+
+value-2.fvi:
+[# "": AA #]
+--
+
+value-2-steps.fvi:
+[# "": AA #].tag;
+[# "": AA #].tag.length;
+[# "": AA #].bytes
+--
+
+$ fvi --no-read --write-format=compact --load-from=value-2-steps.fvi
+""
+0
+[#0x 00#]
+--
+
+$ fvi --read-format=fval1:whole-file < value-2.fvi
+--
+stderr:
+fvi: stdin:1:4: Hash tag `""` is outside the FVAL1 tag syntax.
+--
+exit 1

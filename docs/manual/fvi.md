@@ -21,6 +21,7 @@ manual](./language); this page covers how the tool is driven from a shell.
 
 ```
 fvi [<option> ...] [--] [<expressions> [<arg> ...]]
+fvi [<option> ...] --load-from=<path> [<option> ...] [--] [<arg> ...]
 fvi --help
 fvi --version
 ```
@@ -54,6 +55,11 @@ Input:
 
 Evaluation:
 
+* `--load-from=<path>`: Load the expression list from this file instead of
+  taking it from the command line; every non-option argument is then an
+  argument for the expressions. Not `-`: stdin is for values. Satisfies
+  `--no-read`'s need for an expression. See
+  [Loading the program from a file](#loading-the-program-from-a-file).
 * `--default-hash=<name>`: The hash algorithm `.hash` uses: `fid1` (the
   default) or `sha256`. See [Hashing](#hashing).
 
@@ -78,9 +84,9 @@ Terminal output (see [terminal output](./fvi-tty.md) for all of these):
   [palette overrides](./fvi-tty.md#palette-overrides).
 * `--tty-width=<columns>`: The output width for the terminal layout rules.
 
-The single optional non-option argument is an expression list (one or more
-expressions separated by `;`) to evaluate against each value. Passing no
-expression is the same as passing `value`.
+The first non-option argument is an expression list (one or more expressions
+separated by `;`) to evaluate against each value, unless `--load-from` names
+a file holding it. Passing no expression is the same as passing `value`.
 
 ## Input
 
@@ -268,11 +274,13 @@ $ fvi --read-value='"blorp"' --read-value='"bloop"'
 
 ### Arguments
 
-Every command-line argument after the expression argument, options included, is
-an argument for the expression rather than for `fvi`, and the expression sees
+Every command-line argument after the expression argument (with `--load-from`,
+every argument from the first non-option on), options included, is an
+argument for the expression rather than for `fvi`, and the expression sees
 them as [`globals.args`](./runtime/globals.md) (see
 [Expressions](#expressions) below): an array with one value per argument, in
-order. With no expression argument there are no arguments.
+order. With no expression argument (and no `--load-from`) there are no
+arguments.
 `--arg-format=<format>` says how each raw argument becomes a value: with
 `string`, the default, each is one `string` value, exactly as given; with
 `fval1`, `fvj1`, `json`, or `jsonc`, each is parsed as exactly one value of that
@@ -305,14 +313,15 @@ like options.
 is evaluated exactly once, with its results written as usual. Since nothing is
 read, the environment does not bind `value`: every expression must stand on a
 literal or on [`globals`](./runtime/globals.md) (see the
-[expressions](./language/expressions.md) page), and an expression argument is
-required. An expression that mentions `value` (the usage error says so:
-``Unbound variable: `value` (there is no input with `--no-read`).``) or any
-other variable, a missing expression, `--read-from`, and `--read-value` are each
-a usage error. `--read-format` is accepted alongside `--no-read`, though it has
-nothing to describe yet: it names the default format for whatever reading may
-later be done from an expression. This is the option for computing something
-from values written on the command line:
+[expressions](./language/expressions.md) page), and an expression argument (or
+`--load-from`) is required. An expression that mentions `value` (the usage
+error says so: ``Unbound variable: `value` (there is no input with
+`--no-read`).``) or any other variable, a missing expression, `--read-from`,
+and `--read-value` are each a usage error. `--read-format` is accepted
+alongside `--no-read`, though it has nothing to describe yet: it names the
+default format for whatever reading may later be done from an expression.
+This is the option for computing something from values written on the
+command line:
 
 ```
 $ fvi --no-read '[1, 2, 3].length'
@@ -375,7 +384,12 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 The first non-option command-line argument is an expression list, one or more
 expressions separated by `;` (a single `;` is allowed at the end), to evaluate
 against each value that was read; the arguments after it are the expression's
-[arguments](#arguments). Expressions are evaluated in an environment of
+[arguments](#arguments). (With `--load-from`, the list comes from a file
+instead; see [below](#loading-the-program-from-a-file).) The expression list
+is the program, written in the `fvi` language syntax: its literals are
+FVAL1's, plus the tags FVAL1 refuses (see the
+[expressions](./language/expressions.md) page), so a program can make a value
+that no FVAL1 input can. Expressions are evaluated in an environment of
 variable bindings, and `fvi` binds exactly two variables:
 
 * `value`, to the value that was read (with `--no-read`, it is not bound; see
@@ -431,6 +445,34 @@ $ fvi 'value[0]' <<<$'[1]\n[2]\n[]\n[4]'
 2
 <error>
 ```
+
+### Loading the program from a file
+
+`--load-from=<path>` names a file to load the expression list from, in place
+of the expression argument: no argument is taken as the expressions, and
+every non-option argument is one of [`globals.args`](#arguments), the first
+of them included. The file is read as UTF-8, and its text is an expression
+list exactly as an expression argument would be, with comments and line
+breaks as the language allows; with `--no-read`, it satisfies the need for an
+expression. It combines with `--read-value`, `--read-from`, and
+`--arg-format` as an expression argument does.
+
+```
+$ cat prog.fvi
+// The type of each value, then the arguments.
+value.type;
+globals.args
+
+$ fvi --write-format=compact --load-from=prog.fvi a --b <<<'[1, 2]'
+"array"
+["a","--b"]
+```
+
+Stdin is for values, so `--load-from=-` is a usage error, as are the option
+without a path, the option repeated, and a file that cannot be opened:
+``fvi: --load-from: <path>: Cannot open file.`` A program that does not parse
+is the usage error an expression argument would give, located in the file:
+``fvi: Invalid expression: <path>:<line>:<column>: <message>``.
 
 ### Hashing
 
@@ -497,7 +539,7 @@ $ fvi <<<'[#0x 1234 5678#]'
 
 $ fvi <<<$'
   [# goodHash7: AAECAwQFBgcI #]
-  [# "a.digest@1": 0x 000102030405060708 #]'
+  [# a.digest@1: 0x 000102030405060708 #]'
 [# goodHash7: AAECAwQFBgcI #]
 [# a.digest@1: AAECAwQFBgcI #]
 
@@ -668,15 +710,18 @@ A usage error (status `2`) is any of:
   `--tty-color-palette`, or `--tty-width` has a malformed value, or
   `--tty-color-palette=@<path>` names stdin (`-`) or a file that cannot be
   read, or `--arg-format` names an unknown format or has variants.
-* No expression argument is given with `--no-read`.
+* `--load-from` has no path, is repeated, names stdin (`-`), or names a file
+  that cannot be opened.
+* Neither an expression argument nor `--load-from` is given with
+  `--no-read`.
 * An argument after the expression does not parse in the `--arg-format`
   format.
 * The expression mentions a variable `fvi` does not bind: anything but
   `value` and `globals`, or `value` itself with `--no-read`, where there is
   none.
 * The expression cannot be parsed. The expression is part of the command
-  line, so a malformed one is a usage error even though the message is a
-  language-level syntax error.
+  line (or named by it, with `--load-from`), so a malformed one is a usage
+  error even though the message is a language-level syntax error.
 
 In every case, any output already produced for earlier values stays produced;
 `fvi` does not buffer results in order to withhold them on a later error. A
@@ -705,7 +750,8 @@ is no source, and the runtime-error form is `fvi: In step ...` with no
 [errors page](./language/errors.md) specifies exactly, so every implementation
 of `fvi` reports the same text. An expression that does not parse is reported as
 a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with the
-same `<message>` the errors page specifies.
+same `<message>` the errors page specifies; for a program loaded with
+`--load-from`, the location is `<path>:<line>:<column>`.
 
 ## Typical shell usage
 

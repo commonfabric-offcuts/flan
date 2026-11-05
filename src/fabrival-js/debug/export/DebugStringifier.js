@@ -1,4 +1,4 @@
-import { Stringifier } from '@this/codec-fval1';
+import { Fval1Stringifier } from '@this/codec-fval1';
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { IntfOutputSink, Span, SpanSink, TextSink } from '@this/output';
@@ -14,11 +14,11 @@ import { IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
  * (`Odd Tag`, `x-y`) is quoted as a string. So a runtime value such as
  * `globals` is written as the instance it is.
  *
- * The layout is FVAL1's own: this class is a {@link Stringifier} which
+ * The layout is FVAL1's own: this class is a {@link Fval1Stringifier} which
  * overrides only how a tag is written, so the two cannot drift apart, and
  * the FVAL1 writer pays nothing for this one's existence.
  */
-export class DebugStringifier extends Stringifier {
+export class DebugStringifier extends Fval1Stringifier {
   // @defaultConstructor
 
   /** @override */
@@ -34,7 +34,7 @@ export class DebugStringifier extends Stringifier {
 
   /** @type {ReadonlyArray<string>} All the format names. */
   static FORMATS = Object.freeze([
-    Stringifier.COMPACT, Stringifier.SIMPLE_INDENTED
+    Fval1Stringifier.COMPACT, Fval1Stringifier.SIMPLE_INDENTED
   ]);
 
   /**
@@ -48,10 +48,10 @@ export class DebugStringifier extends Stringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
-   *   Default {@link Stringifier.SIMPLE_INDENTED}.
+   *   Default {@link Fval1Stringifier.SIMPLE_INDENTED}.
    * @returns {string} The text, with no trailing newline.
    */
-  static stringify(value, format = Stringifier.SIMPLE_INDENTED) {
+  static stringify(value, format = Fval1Stringifier.SIMPLE_INDENTED) {
     const out = new TextSink();
 
     DebugStringifier.#write(value, format, out);
@@ -64,10 +64,10 @@ export class DebugStringifier extends Stringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
-   *   Default {@link Stringifier.SIMPLE_INDENTED}.
+   *   Default {@link Fval1Stringifier.SIMPLE_INDENTED}.
    * @returns {ReadonlyArray<Span>} The spans.
    */
-  static spans(value, format = Stringifier.SIMPLE_INDENTED) {
+  static spans(value, format = Fval1Stringifier.SIMPLE_INDENTED) {
     const out = new SpanSink();
 
     DebugStringifier.#write(value, format, out);

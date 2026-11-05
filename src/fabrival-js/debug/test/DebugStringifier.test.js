@@ -1,24 +1,28 @@
-import { Stringifier } from '@this/codec-fval1';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricBytes, FabricGlobals, FabricHash, FabricInstance,
   FabricInteger, FabricRecord
 } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
+import { Environment, Expression } from '@this/expression';
 import { Span } from '@this/output';
-import { ValueParser } from '@this/parser';
 import { Base64Url } from '@this/util';
 
 const compact = (value) =>
   DebugStringifier.stringify(value, DebugStringifier.COMPACT);
-const parsed = (text) => compact(ValueParser.parseOne(text));
+
+// A value as the `fvi` language reads it: FVAL1 refuses the odd tags.
+const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
+const parsed  = (text) => compact(program(text));
 
 describe('DebugStringifier', () => {
   test('has the compact and simple indented forms, and no prefixed ones', () => {
     expect(DebugStringifier.FORMATS)
       .toStrictEqual(['compact', 'simple-indented']);
-    expect(DebugStringifier.COMPACT).toBe(Stringifier.COMPACT);
-    expect(DebugStringifier.SIMPLE_INDENTED).toBe(Stringifier.SIMPLE_INDENTED);
+    expect(DebugStringifier.COMPACT).toBe(Fval1Stringifier.COMPACT);
+    expect(DebugStringifier.SIMPLE_INDENTED)
+      .toBe(Fval1Stringifier.SIMPLE_INDENTED);
 
     const one = new FabricInteger(1n);
 
@@ -31,17 +35,17 @@ describe('DebugStringifier', () => {
   });
 
   test('is FVAL1 wherever FVAL1 can write the value', () => {
-    const value = ValueParser.parseOne(
+    const value = Fval1Parser.parseOne(
       '{ a: [1, "x", [: T@1: @s :], void * 2], b: [# fid1: AQ #],'
       + ' c: [: /epochDay: 7 :], d: [# 0x 0102 #], e: [: widget: 1. :] }');
 
     for (const format of DebugStringifier.FORMATS) {
       expect(DebugStringifier.stringify(value, format))
-        .toBe(Stringifier.stringify(value, format));
+        .toBe(Fval1Stringifier.stringify(value, format));
     }
 
     expect(DebugStringifier.stringify(value))
-      .toBe(Stringifier.stringify(value));
+      .toBe(Fval1Stringifier.stringify(value));
   });
 
   test('writes a tag that fits the unquoted syntax as it is, and quotes the rest', () => {
@@ -83,7 +87,8 @@ describe('DebugStringifier', () => {
   });
 
   test('has spans whose text is what stringify() writes', () => {
-    const value = ValueParser.parseOne('[[: "Odd Tag": [# "x-y": AQ #] :], [: core.Globals: 1 :]]');
+    const value =
+      program('[[: "Odd Tag": [# "x-y": AQ #] :], [: core.Globals: 1 :]]');
 
     for (const format of DebugStringifier.FORMATS) {
       const spans = DebugStringifier.spans(value, format);

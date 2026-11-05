@@ -1,10 +1,10 @@
-import { Stringifier } from '@this/codec-fval1';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { BaseJsonParser, JsonParser, JsoncParser } from '@this/codec-json';
 import { FabricFloat, FabricRecord } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
-import { ValueParser } from '@this/parser';
 
-const compact = (value) => Stringifier.stringify(value, Stringifier.COMPACT);
+const compact = (value) =>
+  Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
 
 /** The two concrete parsers, each test below running against both. */
 const PARSERS = [
@@ -55,7 +55,7 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
     ${' \t\r\n[ 1 , 2 ] \n'}                | ${'[1., 2.]'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value    = Parser.parseOne(text);
-    const expected = ValueParser.parseOne(literal);
+    const expected = Fval1Parser.parseOne(literal);
 
     expect(compact(value)).toBe(compact(expected));
     expect(value.equals(expected)).toBe(true);
@@ -174,7 +174,7 @@ describe('JsoncParser', () => {
     ${'// a\r// b\r\n1'}                               | ${'1.'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value    = JsoncParser.parseOne(text);
-    const expected = ValueParser.parseOne(literal);
+    const expected = Fval1Parser.parseOne(literal);
 
     expect(value.equals(expected)).toBe(true);
   });

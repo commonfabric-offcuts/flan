@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, Palette, SpanKind, Style, ValueParser }
+import { FabrivalArgumentError, Fval1Parser, Palette, SpanKind, Style }
   from '@this/fabrival';
 import { DefaultPalette } from '@this/fvi';
 
@@ -10,7 +10,7 @@ const textOf = (mode) =>
 describe('DefaultPalette', () => {
   test.each(MODES)('the %s palette is a record text that parses as a palette',
     (mode) => {
-      const value   = ValueParser.parseOne(textOf(mode));
+      const value   = Fval1Parser.parseOne(textOf(mode));
       const palette = DefaultPalette.forMode(mode);
 
       expect(value.typeName).toBe('record');

@@ -15,17 +15,20 @@ is up to the producer and consumer of a value to agree on what it denotes.
 
 ```
 hash    ::= "[#" tag ":" payload "#]"
-tag     ::= component ("." component)* ("@" wholeNumber)? | string
+tag     ::= (component ".")* component ("@" wholeNumber)?
 payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
 ```
 
 * The algorithm tag has the same syntax as an
   [instance tag](instance.md#syntax): it fits the **tag syntax**,
   `(<prefix>.)*<name>(@<version>)?` with the version required when there is
-  a prefix (`fid1`, `sha256`, `com.example.digest@2`), or, outside FVAL1, it
-  is an unquoted tag with prefixes and no version or an arbitrary
-  double-quoted [`string`](string.md). FVAL1 writes a hash only if its tag
-  fits the tag syntax; the [`debug` form](../../debug.md) writes any.
+  a prefix (`fid1`, `sha256`, `com.example.digest@2`), written unquoted. In
+  a program (the `fvi` language syntax) it may also be an unquoted tag with
+  prefixes and no version or an arbitrary double-quoted
+  [`string`](string.md). FVAL1 reads and writes a hash only if its tag fits
+  the tag syntax, unquoted: as FVAL1 input any other tag is a syntax error
+  (``Hash tag `<tag>` is outside the FVAL1 tag syntax.``), and the
+  [`debug` form](../../debug.md) writes any.
 * The payload is the hash's bytes as digits in a base, optionally introduced
   by a **base marker**, `0x` for hex or `base64` for URL-safe base64, exactly
   as in a [`bytes`](bytes.md) value; with no marker, the digits are base64.
@@ -77,15 +80,18 @@ output.
 ```
 $ fvi <<<$'
   [# goodHash7: AAECAwQFBgcI #]
-  [# "a.digest@1": 0x 000102030405060708  #]'
+  [# a.digest@1: 0x 000102030405060708  #]'
 [# goodHash7: AAECAwQFBgcI #]
 [# a.digest@1: AAECAwQFBgcI #]
 
-$ fvi --write-format=compact <<<'[# "goodHash7": AAECAwQFBgcI #]'
+$ fvi --write-format=compact <<<'[# goodHash7: AAECAwQFBgcI #]'
 [#goodHash7:AAECAwQFBgcI#]
 
 $ fvi <<<'[# "abc def": AA #]'
-fvi: stdin: Cannot write the hash tag `abc def` as FVAL1.
+fvi: stdin:1:4: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
+
+$ fvi --no-read '[# "abc def": AA #]'
+fvi: Cannot write the hash tag `abc def` as FVAL1.
 ```
 
 ## Accessors

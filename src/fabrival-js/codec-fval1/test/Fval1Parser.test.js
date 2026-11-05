@@ -1,59 +1,60 @@
-import { Stringifier } from '@this/codec-fval1';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
   FabricInteger, FabricNull, FabricRecord, FabricString, FabricUndefined, Hole
 } from '@this/data-model';
-import { FabrivalSyntaxError } from '@this/error';
-import { ValueParser } from '@this/parser';
+import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
+import { BaseValueParser } from '@this/parser';
 
 const compact = (text) =>
-  Stringifier.stringify(ValueParser.parseOne(text), Stringifier.COMPACT);
+  Fval1Stringifier.stringify(
+    Fval1Parser.parseOne(text), Fval1Stringifier.COMPACT);
 
 describe('non-graphic unexpected characters', () => {
   test('are shown as escapes in the message', () => {
-    expect(() => ValueParser.parseOne('\ufeff1'))
+    expect(() => Fval1Parser.parseOne('\ufeff1'))
       .toThrow('1:1: Unexpected character: `\\u{feff}`.');
-    expect(() => ValueParser.parseOne('\u20281'))
+    expect(() => Fval1Parser.parseOne('\u20281'))
       .toThrow('1:1: Unexpected character: `\\u{2028}`.');
-    expect(() => ValueParser.parseOne('~'))
+    expect(() => Fval1Parser.parseOne('~'))
       .toThrow('1:1: Unexpected character: `~`.');
   });
 });
 
 describe('parseOne()', () => {
   test('rejects empty input', () => {
-    expect(() => ValueParser.parseOne('')).toThrow(FabrivalSyntaxError);
-    expect(() => ValueParser.parseOne('  // just a comment\n')).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne('')).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne('  // just a comment\n')).toThrow(FabrivalSyntaxError);
   });
 
   test('accepts the format prefix `fval1:` before a top-level value', () => {
     expect(compact('fval1: [1, 2]')).toBe('[1,2]');
     expect(compact('fval1:1')).toBe('1');
     expect(compact('fval1: // comment\n "x"')).toBe('"x"');
-    expect([...ValueParser.parseStream('fval1:1 fval1: 2 3')].length).toBe(3);
+    expect([...Fval1Parser.parseStream('fval1:1 fval1: 2 3')].length).toBe(3);
   });
 
   test('rejects any other format prefix, and a prefix with no value', () => {
-    expect(() => ValueParser.parseOne('fval2: 1'))
+    expect(() => Fval1Parser.parseOne('fval2: 1'))
       .toThrow('1:1: Unknown format prefix `fval2:`.');
-    expect(() => ValueParser.parseOne('fval:[1]'))
+    expect(() => Fval1Parser.parseOne('fval:[1]'))
       .toThrow('1:1: Unknown format prefix `fval:`.');
-    expect(() => ValueParser.parseOne('fval1:'))
+    expect(() => Fval1Parser.parseOne('fval1:'))
       .toThrow('Expected a value; found none.');
-    expect(() => [...ValueParser.parseStream('1 fval1:')])
+    expect(() => [...Fval1Parser.parseStream('1 fval1:')])
       .toThrow('Expected a value; found none.');
-    expect(() => ValueParser.parseOne('[fval1: 1]'))
+    expect(() => Fval1Parser.parseOne('[fval1: 1]'))
       .toThrow(FabrivalSyntaxError);
   });
 
   test('rejects more than one value', () => {
-    expect(() => ValueParser.parseOne('1 2')).toThrow(FabrivalSyntaxError);
-    expect(() => ValueParser.parseOne('[1][2]')).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne('1 2')).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne('[1][2]')).toThrow(FabrivalSyntaxError);
   });
 
   test('reports line and column', () => {
     try {
-      ValueParser.parseOne('[\n  1,\n  @\n]');
+      Fval1Parser.parseOne('[\n  1,\n  @\n]');
       throw new Error('Should have thrown.');
     } catch (e) {
       expect(e).toBeInstanceOf(FabrivalSyntaxError);
@@ -63,54 +64,70 @@ describe('parseOne()', () => {
   });
 
   test('produces the expected representations', () => {
-    const integer = ValueParser.parseOne('123');
+    const integer = Fval1Parser.parseOne('123');
     expect(integer).toBeInstanceOf(FabricInteger);
     expect(integer.value).toBe(123n);
 
-    const float = ValueParser.parseOne('1.');
+    const float = Fval1Parser.parseOne('1.');
     expect(float).toBeInstanceOf(FabricFloat);
     expect(float.value).toBe(1);
 
-    const string = ValueParser.parseOne('"x"');
+    const string = Fval1Parser.parseOne('"x"');
     expect(string).toBeInstanceOf(FabricString);
     expect(string.value).toBe('x');
 
-    expect(ValueParser.parseOne('true')).toBe(FabricBoolean.TRUE);
-    expect(ValueParser.parseOne('false')).toBe(FabricBoolean.FALSE);
-    expect(ValueParser.parseOne('undefined')).toBe(FabricUndefined.INSTANCE);
-    expect(ValueParser.parseOne('null')).toBe(FabricNull.INSTANCE);
+    expect(Fval1Parser.parseOne('true')).toBe(FabricBoolean.TRUE);
+    expect(Fval1Parser.parseOne('false')).toBe(FabricBoolean.FALSE);
+    expect(Fval1Parser.parseOne('undefined')).toBe(FabricUndefined.INSTANCE);
+    expect(Fval1Parser.parseOne('null')).toBe(FabricNull.INSTANCE);
 
-    const array = ValueParser.parseOne('[void, 1]');
+    const array = Fval1Parser.parseOne('[void, 1]');
     expect(array).toBeInstanceOf(FabricArray);
     expect(Object.isFrozen(array.elements)).toBe(true);
     expect(array.elements[0]).toBe(Hole.INSTANCE);
     expect(array.elements[1].value).toBe(1n);
 
-    const record = ValueParser.parseOne('{ a: 1 }');
+    const record = Fval1Parser.parseOne('{ a: 1 }');
     expect(record).toBeInstanceOf(FabricRecord);
     expect(record.sortedKeys).toStrictEqual(['a']);
 
-    const bytes = ValueParser.parseOne('[#0x 0102#]');
+    const bytes = Fval1Parser.parseOne('[#0x 0102#]');
     expect(bytes).toBeInstanceOf(FabricBytes);
     expect([...bytes.value]).toStrictEqual([1, 2]);
   });
 
   test('keeps `__proto__` as an ordinary record key', () => {
-    const record = ValueParser.parseOne('{ "__proto__": 1, constructor: 2 }');
+    const record = Fval1Parser.parseOne('{ "__proto__": 1, constructor: 2 }');
     expect(record.sortedKeys).toStrictEqual(['__proto__', 'constructor']);
     expect(compact('{ "__proto__": 1 }')).toBe('{"__proto__":1}');
   });
 
-  test('reads a quoted tag as its string, and an unquoted one beyond the tag syntax', () => {
-    const tagOf = (text) => ValueParser.parseOne(text).tag;
+  test('reads a tag in the tag syntax as itself', () => {
+    const tagOf = (text) => Fval1Parser.parseOne(text).tag;
 
-    expect(tagOf('[: "0x": 1 :]')).toBe('0x');
-    expect(tagOf('[: "Odd Tag": 1 :]')).toBe('Odd Tag');
-    expect(tagOf('[: core.Globals: 1 :]')).toBe('core.Globals');
-    expect(tagOf('[: Abc@0: 1 :]')).toBe('Abc@0');
-    expect(tagOf('[# "x-y": AA #]')).toBe('x-y');
-    expect(tagOf('[# a.b: AA #]')).toBe('a.b');
+    expect(tagOf('[: Abc: 1 :]')).toBe('Abc');
+    expect(tagOf('[: a.b.Widget@2: 1 :]')).toBe('a.b.Widget@2');
+    expect(tagOf('[# fid1: AA #]')).toBe('fid1');
+    expect(tagOf('[# a.b@1: AA #]')).toBe('a.b@1');
     expect(tagOf(`[: ${'x'.repeat(300)}: 1 :]`)).toBe('x'.repeat(300));
+  });
+
+  test.each`
+    text                         | message
+    ${'[: "0x": 1 :]'}           | ${'1:4: Instance tag `"0x"` is outside the FVAL1 tag syntax.'}
+    ${'[: "Abc": 1 :]'}          | ${'1:4: Instance tag `"Abc"` is outside the FVAL1 tag syntax.'}
+    ${'[: "Odd Tag": 1 :]'}      | ${'1:4: Instance tag `"Odd Tag"` is outside the FVAL1 tag syntax.'}
+    ${'[: "": 1 :]'}             | ${'1:4: Instance tag `""` is outside the FVAL1 tag syntax.'}
+    ${'[: core.Globals: 1 :]'}   | ${'1:4: Instance tag `core.Globals` is outside the FVAL1 tag syntax.'}
+    ${'[: Abc@0: 1 :]'}          | ${'1:4: Instance tag `Abc@0` is outside the FVAL1 tag syntax.'}
+    ${'[: a.b@0: 1 :]'}          | ${'1:4: Instance tag `a.b@0` is outside the FVAL1 tag syntax.'}
+    ${'[# "x-y": AA #]'}         | ${'1:4: Hash tag `"x-y"` is outside the FVAL1 tag syntax.'}
+    ${'[# "fid1": AA #]'}        | ${'1:4: Hash tag `"fid1"` is outside the FVAL1 tag syntax.'}
+    ${'[# a.b: AA #]'}           | ${'1:4: Hash tag `a.b` is outside the FVAL1 tag syntax.'}
+    ${'[[: x.y: 1 :]]'}          | ${'1:5: Instance tag `x.y` is outside the FVAL1 tag syntax.'}
+  `('refuses $text, a tag outside the FVAL1 tag syntax', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
 
   test('keeps the last of duplicate record keys', () => {
@@ -147,7 +164,7 @@ describe('parseOne()', () => {
     ['( : X: 1 :]'],
     ['[# x: AA = #]']
   ])('rejects %s', (text) => {
-    expect(() => ValueParser.parseOne(text)).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
 
   test.each`
@@ -193,7 +210,7 @@ describe('parseOne()', () => {
     ${'/epochDay: 1'}           | ${'1:1: Unexpected token `/epochDay`; expected a value.'}
     ${'1 /'}                    | ${'1:3: Unexpected character: `/`.'}
   `('reports $message for $text', ({ text, message }) => {
-    expect(() => ValueParser.parseOne(text)).toThrow(message);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
   });
 
   test('accepts the forms the tokenizer must keep whole', () => {
@@ -233,12 +250,12 @@ describe('primitive form, over the type registry', () => {
 
       if (BaseFabricValue.hasPrimitiveForm(typeName)) {
         expect(SAMPLES).toHaveProperty(typeName);
-        const value = ValueParser.parseOne(text);
+        const value = Fval1Parser.parseOne(text);
         expect(value.typeName).toBe(typeName);
         expect(value)
           .toBeInstanceOf(BaseFabricValue.classForTypeName(typeName));
       } else {
-        expect(() => ValueParser.parseOne(text))
+        expect(() => Fval1Parser.parseOne(text))
           .toThrow(`Not a primitive type name: \`${typeName}\`.`);
       }
     }
@@ -247,20 +264,21 @@ describe('primitive form, over the type registry', () => {
 
 describe('parseStream()', () => {
   test('yields zero values for whitespace-only input', () => {
-    expect([...ValueParser.parseStream('')]).toStrictEqual([]);
-    expect([...ValueParser.parseStream(' \n\t// comment\n')]).toStrictEqual([]);
+    expect([...Fval1Parser.parseStream('')]).toStrictEqual([]);
+    expect([...Fval1Parser.parseStream(' \n\t// comment\n')]).toStrictEqual([]);
   });
 
   test('yields values that need no delimiting', () => {
-    const values = [...ValueParser.parseStream('[1][2]"x"true\n3 4')];
-    expect(values.map((v) => Stringifier.stringify(v, Stringifier.COMPACT)))
+    const values = [...Fval1Parser.parseStream('[1][2]"x"true\n3 4')];
+    expect(values.map(
+      (v) => Fval1Stringifier.stringify(v, Fval1Stringifier.COMPACT)))
       .toStrictEqual(['[1]', '[2]', '"x"', 'true', '3', '4']);
   });
 
   test('yields earlier values before throwing on a bad one', () => {
     const got = [];
     expect(() => {
-      for (const v of ValueParser.parseStream('1 2 ] 3')) {
+      for (const v of Fval1Parser.parseStream('1 2 ] 3')) {
         got.push(v);
       }
     }).toThrow(FabrivalSyntaxError);
@@ -276,8 +294,8 @@ describe('control characters in strings', () => {
     ${'"ab\x00"'}        | ${'1:4: Unescaped control character `\\u{0}` in string.'}
     ${'[1,\n "x\x1fy"]'} | ${'2:4: Unescaped control character `\\u{1f}` in string.'}
   `('rejects a raw control character: $message', ({ text, message }) => {
-    expect(() => ValueParser.parseOne(text)).toThrow(FabrivalSyntaxError);
-    expect(() => ValueParser.parseOne(text)).toThrow(message);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
   });
 
   test.each`
@@ -288,5 +306,19 @@ describe('control characters in strings', () => {
     ${'"a\\u{1}b"'} | ${'"a\\u{1}b"'}
   `('accepts raw tab, newline, and carriage return, and escapes: $expected', ({ text, expected }) => {
     expect(compact(text)).toBe(expected);
+  });
+});
+
+describe('BaseValueParser', () => {
+  test('is the base of the FVAL1 parser', () => {
+    expect(new Fval1Parser('1')).toBeInstanceOf(BaseValueParser);
+    expect(Fval1Parser.RESERVED_WORDS).toBe(BaseValueParser.RESERVED_WORDS);
+  });
+
+  test('is abstract in its tag check', () => {
+    expect(() => new BaseValueParser('[: Abc: 1 :]').parseValue())
+      .toThrow(FabrivalInternalError);
+    expect(new BaseValueParser('[1, "x"]').parseValue().typeName)
+      .toBe('array');
   });
 });

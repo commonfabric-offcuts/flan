@@ -15,19 +15,19 @@ export class ValuesDecoder {
   /**
    * Makes a decoding function over the given library pieces.
    *
-   * @param {{ ValueParser: object, Utf8: object }} library The library's
-   *   `ValueParser` and `Utf8` classes.
+   * @param {{ Fval1Parser: object, Utf8: object }} library The library's
+   *   `Fval1Parser` and `Utf8` classes.
    * @returns {Function} A function from a `values` section's text to its
    *   bytes (a `Uint8Array`), which throws an `Error` for a text that is not
    *   a sequence of bytes and string values.
    */
   static forLibrary(library) {
-    const { ValueParser, Utf8 } = library;
+    const { Fval1Parser, Utf8 } = library;
 
     return (text) => {
       const parts = [];
 
-      for (const value of ValueParser.parseStream(text)) {
+      for (const value of Fval1Parser.parseStream(text)) {
         switch (value.typeName) {
           case 'bytes': {
             parts.push(value.value);

@@ -1,8 +1,8 @@
+import { Fval1Parser } from '@this/codec-fval1';
 import { FabrivalArgumentError } from '@this/error';
 import { Color } from '@this/output';
-import { ValueParser } from '@this/parser';
 
-const parse = (text) => ValueParser.parseOne(text);
+const parse = (text) => Fval1Parser.parseOne(text);
 
 describe('Color', () => {
   test('knows the sixteen standard colors at their xterm values', () => {

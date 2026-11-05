@@ -1,7 +1,7 @@
 /* global TextEncoder */
 
+import { Fval1Parser } from '@this/codec-fval1';
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
-import { ValueParser } from '@this/parser';
 import { Utf8, Utf8Problem } from '@this/util';
 
 const bytes = (...values) => new Uint8Array(values);
@@ -97,7 +97,7 @@ describe('a byte order mark', () => {
   test('decodes to U+FEFF, which FVAL then rejects', () => {
     const text = Utf8.decode(bytes(0xef, 0xbb, 0xbf, 0x31));
 
-    expect(() => ValueParser.parseOne(text))
+    expect(() => Fval1Parser.parseOne(text))
       .toThrow('1:1: Unexpected character: `\\u{feff}`.');
   });
 });

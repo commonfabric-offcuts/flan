@@ -1,8 +1,9 @@
 import {
   AnsiRenderer, BaseFabricValue, Environment, Expression, FabricGlobals,
   FabricString, FabrivalArgumentError, FabrivalError, FabrivalSyntaxError,
-  DebugStringifier, Fvj1Parser, Fvj1Stringifier, JsonParser, JsonStringifier,
-  JsoncParser, Palette, Span, Stringifier, Utf8Decoder, ValueParser
+  DebugStringifier, Fval1Parser, Fval1Stringifier, Fvj1Parser,
+  Fvj1Stringifier, JsonParser, JsonStringifier, JsoncParser, Palette, Span,
+  Utf8Decoder
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -65,12 +66,14 @@ export class Fvi {
   static USAGE = `fvi: Fabric Value Inspector
 
 Usage: fvi [<option> ...] [--] [<expressions> [<arg> ...]]
+       fvi [<option> ...] --load-from=<path> [<option> ...] [--] [<arg> ...]
        fvi --help
        fvi --version
 
 Reads FabricValue text, evaluates an expression list (default: \`value\`, the
 value itself) against each value, and writes each result. The arguments after
-the expressions are \`globals.args\`.
+the expressions (with \`--load-from\`, all the non-option arguments) are
+\`globals.args\`.
 
 Input:
   --read-format=<format>[:<variants>]
@@ -88,6 +91,8 @@ Input:
                             \`fval1\`, \`fvj1\`, \`json\`, or \`jsonc\`.
 
 Evaluation:
+  --load-from=<path>        Load the expression list from this file instead
+                            of taking it from the arguments.
   --default-hash=<name>     What \`.hash\` uses: \`fid1\` (default) or
                             \`sha256\`.
 
@@ -188,7 +193,7 @@ evaluated; 2 for a usage error.`;
     let   expressions;
 
     try {
-      expressions = Expression.parseList(options.expression);
+      expressions = Expression.parseList(options.expression, options.loadFrom);
     } catch (e) {
       if (e instanceof FabrivalError) {
         Fvi.#usageError(io, `Invalid expression: ${e.message}`);
@@ -532,7 +537,7 @@ evaluated; 2 for a usage error.`;
       }
 
       default: {
-        return ValueParser;
+        return Fval1Parser;
       }
     }
   }
@@ -559,12 +564,13 @@ evaluated; 2 for a usage error.`;
       }
 
       case WriteFormat.DEBUG: {
-        return DebugStringifier.stringify(value,
-          indented ? Stringifier.SIMPLE_INDENTED : Stringifier.COMPACT);
+        return DebugStringifier.stringify(value, indented
+          ? Fval1Stringifier.SIMPLE_INDENTED
+          : Fval1Stringifier.COMPACT);
       }
 
       default: {
-        return Stringifier.stringify(
+        return Fval1Stringifier.stringify(
           value, Fvi.#fvalFormatName(indented, prefixed));
       }
     }
@@ -592,19 +598,20 @@ evaluated; 2 for a usage error.`;
       }
 
       case WriteFormat.DEBUG: {
-        return DebugStringifier.spans(value,
-          indented ? Stringifier.SIMPLE_INDENTED : Stringifier.COMPACT);
+        return DebugStringifier.spans(value, indented
+          ? Fval1Stringifier.SIMPLE_INDENTED
+          : Fval1Stringifier.COMPACT);
       }
 
       default: {
-        return Stringifier.spans(
+        return Fval1Stringifier.spans(
           value, Fvi.#fvalFormatName(indented, prefixed));
       }
     }
   }
 
   /**
-   * Gets the `Stringifier` format name for an FVAL write format.
+   * Gets the `Fval1Stringifier` format name for an FVAL1 write format.
    *
    * @param {boolean} indented Whether to write the indented form.
    * @param {boolean} prefixed Whether to write the `fval1:` prefix.
@@ -613,10 +620,12 @@ evaluated; 2 for a usage error.`;
   static #fvalFormatName(indented, prefixed) {
     if (indented) {
       return prefixed
-        ? Stringifier.SIMPLE_INDENTED_PREFIXED
-        : Stringifier.SIMPLE_INDENTED;
+        ? Fval1Stringifier.SIMPLE_INDENTED_PREFIXED
+        : Fval1Stringifier.SIMPLE_INDENTED;
     } else {
-      return prefixed ? Stringifier.COMPACT_PREFIXED : Stringifier.COMPACT;
+      return prefixed
+        ? Fval1Stringifier.COMPACT_PREFIXED
+        : Fval1Stringifier.COMPACT;
     }
   }
 
@@ -667,6 +676,8 @@ evaluated; 2 for a usage error.`;
     const readFrom    = [];
     let   values      = null;
     let   expression  = null;
+    let   loadFrom    = null;
+    let   argsStarted = false;
     const extraArgs   = [];
     let   argFormat  = ArgFormat.DEFAULT;
     let   defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
@@ -679,12 +690,19 @@ evaluated; 2 for a usage error.`;
 
     for (const arg of args) {
       // Everything after the expression argument, options included, is an
-      // argument for `globals.args`.
-      if (expression !== null) {
+      // argument for `globals.args`; with `--load-from` there is no
+      // expression argument, and the arguments start at the first
+      // non-option.
+      if (argsStarted) {
         extraArgs.push(arg);
         continue;
       } else if (doneWithOptions || !arg.startsWith('--')) {
-        expression = arg;
+        argsStarted = true;
+        if (loadFrom === null) {
+          expression = arg;
+        } else {
+          extraArgs.push(arg);
+        }
         continue;
       }
 
@@ -759,6 +777,18 @@ evaluated; 2 for a usage error.`;
           break;
         }
 
+        case 'load-from': {
+          if (value === undefined) {
+            Fvi.#usageError(io, '`--load-from` needs a path.');
+          } else if (loadFrom !== null) {
+            Fvi.#usageError(io, '`--load-from` cannot be repeated.');
+          } else if (value === '-') {
+            Fvi.#usageError(io, '`--load-from` cannot be read from stdin.');
+          }
+          loadFrom = value;
+          break;
+        }
+
         case 'read-value': {
           if (value === undefined) {
             Fvi.#usageError(io, '`--read-value` needs a value.');
@@ -828,7 +858,7 @@ evaluated; 2 for a usage error.`;
           '`--read-from` cannot be combined with `--no-read`.');
       } else if (values !== null) {
         Fvi.#usageError(io, '`--read-value` cannot be combined with `--no-read`.');
-      } else if (expression === null) {
+      } else if ((expression === null) && (loadFrom === null)) {
         Fvi.#usageError(io, '`--no-read` needs an expression.');
       }
     }
@@ -848,13 +878,19 @@ evaluated; 2 for a usage error.`;
         '`--read-from` can only be repeated with the `multi` variant.');
     }
 
+    // The program file is read once every option has been checked.
+    const program = (loadFrom === null)
+      ? (expression ?? 'value')
+      : Fvi.#loadProgram(loadFrom, io);
+
     return new Options({
       readFormat,
       writeFormat,
       noRead,
       readFrom,
       values,
-      expression: expression ?? 'value',
+      expression: program,
+      loadFrom,
       args:       extraArgs,
       argFormat,
       defaultHash,
@@ -924,7 +960,7 @@ evaluated; 2 for a usage error.`;
    */
   static #parsePalette(text, io, path) {
     try {
-      return PaletteOverride.fromValue(ValueParser.parseOne(text));
+      return PaletteOverride.fromValue(Fval1Parser.parseOne(text));
     } catch (e) {
       if (e instanceof FabrivalError) {
         return Fvi.#paletteError(io, path, e.message);
@@ -950,15 +986,8 @@ evaluated; 2 for a usage error.`;
         '`--tty-color-palette` cannot be read from stdin.');
     }
 
-    let input;
-
-    try {
-      input = io.openSource(path);
-    } catch (e) {
-      return Fvi.#paletteError(io, path, e.message);
-    }
-
-    let text;
+    const input = Fvi.#openOptionFile(io, 'tty-color-palette', path);
+    let   text;
 
     try {
       text = [...Fvi.#readChunks(input, path)].join('');
@@ -984,6 +1013,49 @@ evaluated; 2 for a usage error.`;
     const where = (path === null) ? '' : `${path}: `;
 
     Fvi.#usageError(io, `--tty-color-palette: ${where}${message}`);
+  }
+
+  /**
+   * Reads the file named by a `--load-from=<path>` option: the program. The
+   * file is opened as an input source is (stdin, `-`, has been refused
+   * already); a file that cannot be opened is a usage error naming the
+   * option and the file, and text that is not valid UTF-8 is the usage error
+   * a program that does not parse is, located in the file.
+   *
+   * @param {string} path The path.
+   * @param {object} io The I/O environment, for opening the file and for
+   *   reporting a usage error.
+   * @returns {string} The program text.
+   */
+  static #loadProgram(path, io) {
+    const input = Fvi.#openOptionFile(io, 'load-from', path);
+
+    try {
+      return [...Fvi.#readChunks(input, path)].join('');
+    } catch (e) {
+      if (e instanceof FabrivalError) {
+        return Fvi.#usageError(io, `Invalid expression: ${e.message}`);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Opens a file named by an option, as an input source is opened. A file
+   * that cannot be opened is a usage error naming the option and the file:
+   * `--<option>: <path>: <why>`.
+   *
+   * @param {object} io The I/O environment.
+   * @param {string} option The option's name, without the `--`.
+   * @param {string} path The path.
+   * @returns {{ read: Function, close: Function }} The open input.
+   */
+  static #openOptionFile(io, option, path) {
+    try {
+      return io.openSource(path);
+    } catch (e) {
+      return Fvi.#usageError(io, `--${option}: ${path}: ${e.message}`);
+    }
   }
 
   /**

@@ -348,11 +348,11 @@ async function main() {
     return 2;
   }
 
-  const { ValueParser, Utf8 } =
+  const { Fval1Parser, Utf8 } =
     await import(pathToFileURL(resolve(library)).href);
-  const decodeValues = ValuesDecoder.forLibrary({ ValueParser, Utf8 });
+  const decodeValues = ValuesDecoder.forLibrary({ Fval1Parser, Utf8 });
 
-  const quoted       = QuotedOutput.forLibrary({ ValueParser, Utf8 });
+  const quoted       = QuotedOutput.forLibrary({ Fval1Parser, Utf8 });
   const sources      = await loadFiles(dir);
   const files        = CaseFile.parseAll(sources, decodeValues)
     .filter((f) => (only === null) || f.path.includes(only));

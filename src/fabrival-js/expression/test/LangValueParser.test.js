@@ -1,0 +1,53 @@
+import {
+  FabricBytes, FabricHash, FabricInstance, FabricInteger
+} from '@this/data-model';
+import { FabrivalSyntaxError } from '@this/error';
+import { BaseValueParser } from '@this/parser';
+
+import { LangValueParser } from '#p/LangValueParser';
+
+const parse = (text) => new LangValueParser(text).parseValue();
+
+describe('LangValueParser', () => {
+  test('is a value parser', () => {
+    expect(new LangValueParser('1')).toBeInstanceOf(BaseValueParser);
+  });
+
+  test.each`
+    text                       | tag
+    ${'[: Abc@1: 1 :]'}        | ${'Abc@1'}
+    ${'[: "Odd Tag": 1 :]'}    | ${'Odd Tag'}
+    ${'[: "": 1 :]'}           | ${''}
+    ${'[: "0x": 1 :]'}         | ${'0x'}
+    ${'[: core.Globals: 1 :]'} | ${'core.Globals'}
+    ${'[: Abc@0: 1 :]'}        | ${'Abc@0'}
+    ${'[: a.b@0: 1 :]'}        | ${'a.b@0'}
+  `('reads the instance tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
+    const expected = new FabricInstance(tag, new FabricInteger(1n));
+
+    expect(parse(text).equals(expected)).toBe(true);
+  });
+
+  test.each`
+    text                 | tag
+    ${'[# fid1: AA #]'}  | ${'fid1'}
+    ${'[# "x-y": AA #]'} | ${'x-y'}
+    ${'[# a.b: AA #]'}   | ${'a.b'}
+  `('reads the hash tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
+    const expected =
+      new FabricHash(tag, new FabricBytes(new Uint8Array([0])));
+
+    expect(parse(text).equals(expected)).toBe(true);
+  });
+
+  test.each`
+    text                 | message
+    ${'[: 1abc: 1 :]'}   | ${'1:4: Invalid tag: `1abc`.'}
+    ${'[: a.1: 1 :]'}    | ${'1:4: Invalid tag: `a.1`.'}
+    ${'[# a@01: AA #]'}  | ${'1:4: Invalid tag version: `a@01`.'}
+    ${'[: Abc@: 1 :]'}   | ${'1:4: Invalid tag version: `Abc@`.'}
+  `('still refuses a malformed unquoted tag: $text', ({ text, message }) => {
+    expect(() => parse(text)).toThrow(message);
+    expect(() => parse(text)).toThrow(FabrivalSyntaxError);
+  });
+});

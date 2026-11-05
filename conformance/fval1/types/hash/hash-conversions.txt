@@ -3,7 +3,7 @@
 #
 
 source-1.fval:
-[# "sha256": 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855  #]
+[# sha256: 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855  #]
 --
 
 $ fvi --write-format=compact < source-1.fval
@@ -19,7 +19,7 @@ $ fvi --write-format=simple-indented < source-2.fval
 --
 
 source-3.fval:
-[# "x": 0x FF  #]
+[# x: 0x FF  #]
 --
 
 $ fvi --write-format=simple-indented < source-3.fval

@@ -1,4 +1,4 @@
-import { FabrivalArgumentError, Palette, ValueParser } from '@this/fabrival';
+import { FabrivalArgumentError, Fval1Parser, Palette } from '@this/fabrival';
 
 /**
  * The palettes `fvi` colors output with unless `--tty-color-palette` overrides
@@ -48,11 +48,11 @@ export class DefaultPalette {
 
   /** @type {Palette} The `light` palette. */
   static LIGHT =
-    Palette.fromValue(ValueParser.parseOne(DefaultPalette.LIGHT_TEXT));
+    Palette.fromValue(Fval1Parser.parseOne(DefaultPalette.LIGHT_TEXT));
 
   /** @type {Palette} The `dark` palette. */
   static DARK =
-    Palette.fromValue(ValueParser.parseOne(DefaultPalette.DARK_TEXT));
+    Palette.fromValue(Fval1Parser.parseOne(DefaultPalette.DARK_TEXT));
 
   /**
    * Gets the palette for a color mode.

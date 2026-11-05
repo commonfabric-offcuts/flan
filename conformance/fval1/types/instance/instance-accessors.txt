@@ -79,11 +79,11 @@ null
 --
 
 #
-# Value: [: "Abc": [1, 2] :]
+# Value: [: Abc: [1, 2] :]
 #
 
 value-3.fval:
-[: "Abc": [1, 2] :]
+[: Abc: [1, 2] :]
 --
 
 $ fvi --write-format=compact \
@@ -115,30 +115,15 @@ $ fvi --write-format=compact \
 --
 
 #
-# Value: [: "": 1 :]
-#
-
-value-5.fval:
-[: "": 1 :]
---
-
-$ fvi --write-format=compact 'value.type; value.tag; value.payload' < \
-  value-5.fval
-"instance"
-""
-1
---
-
-#
 # Value: [: Bytes@1: "AQ" :]
 #
 
-value-6.fval:
+value-5.fval:
 [: Bytes@1: "AQ" :]
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.tag; value.hashUsing("fid1"); value.hash' < value-6.fval
+  'value.type; value.tag; value.hashUsing("fid1"); value.hash' < value-5.fval
 "instance"
 "Bytes@1"
 [#fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg#]

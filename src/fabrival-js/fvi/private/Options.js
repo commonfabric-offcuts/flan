@@ -10,8 +10,9 @@ import { PaletteOverride } from '#x/PaletteOverride';
 /**
  * The parsed `fvi` command line, with defaults applied: which formats to read
  * and write (and how to read, which is part of the read format), whether to
- * read at all, where to read from, the expression to evaluate, the arguments
- * after it and how they become values, and how to color the output.
+ * read at all, where to read from, the expression list to evaluate (and the
+ * file it was loaded from, if it was), the arguments after it and how they
+ * become values, and how to color the output.
  */
 export class Options {
   /** @type {ReadFormat} The input format, including how to read. */
@@ -32,8 +33,18 @@ export class Options {
   /** @type {?ReadonlyArray<string>} The `--read-value` texts, or `null`. */
   #values;
 
-  /** @type {string} The expression text. */
+  /**
+   * @type {string} The expression text: the expression argument, or the
+   * contents of the {@link #loadFrom} file.
+   */
   #expression;
+
+  /**
+   * @type {?string} The `--load-from` path the expression text was loaded
+   * from, which names it in error locations, or `null` if it was given
+   * inline.
+   */
+  #loadFrom;
 
   /**
    * @type {string} The `--arg-format` value: how each of `args` is
@@ -75,9 +86,9 @@ export class Options {
    *
    * @param {object} parts The parts, as named by the getters: `readFormat`,
    *   `writeFormat`, `readFrom`, `values` (or `null`), `expression`, and
-   *   optionally `args` (empty when absent), `argFormat` (`string` when
-   *   absent), `noRead` (`false` when absent), `defaultHash` (the
-   *   language's default when absent),
+   *   optionally `loadFrom` (`null` when absent), `args` (empty when
+   *   absent), `argFormat` (`string` when absent), `noRead` (`false` when
+   *   absent), `defaultHash` (the language's default when absent),
    *   `color` (`auto` at the detected depth when absent), `colorPalette`
    *   (`null`, no overrides, when absent), `colorMode` (`auto` when
    *   absent), and `width` (`null`, the terminal's, when absent).
@@ -85,6 +96,7 @@ export class Options {
   constructor(parts) {
     const {
       readFormat, writeFormat, readFrom, values, expression,
+      loadFrom     = null,
       args         = [],
       argFormat   = ArgFormat.DEFAULT,
       noRead       = false,
@@ -97,6 +109,8 @@ export class Options {
 
     if (typeof expression !== 'string') {
       throw FabrivalArgumentError.mustBe('expression', 'string');
+    } else if ((loadFrom !== null) && (typeof loadFrom !== 'string')) {
+      throw FabrivalArgumentError.mustBeOneOf('loadFrom', ['string', 'null']);
     } else if (!(readFormat instanceof ReadFormat)) {
       throw FabrivalArgumentError.mustBe('readFormat', 'ReadFormat');
     } else if (!(writeFormat instanceof WriteFormat)) {
@@ -133,6 +147,7 @@ export class Options {
     this.#readFrom     = Object.freeze([...readFrom]);
     this.#values       = (values === null) ? null : Object.freeze([...values]);
     this.#expression   = expression;
+    this.#loadFrom     = loadFrom;
     this.#args         = Object.freeze([...args]);
     this.#argFormat   = argFormat;
     this.#defaultHash  = defaultHash;
@@ -193,9 +208,21 @@ export class Options {
     return this.#defaultHash;
   }
 
-  /** @returns {string} The expression text. */
+  /**
+   * @returns {string} The expression text: the expression argument, or the
+   * contents of the {@link #loadFrom} file.
+   */
   get expression() {
     return this.#expression;
+  }
+
+  /**
+   * @returns {?string} The `--load-from` path the expression text was loaded
+   * from, which names it in error locations, or `null` if it was given
+   * inline.
+   */
+  get loadFrom() {
+    return this.#loadFrom;
   }
 
   /** @returns {boolean} Whether to read no input at all. */

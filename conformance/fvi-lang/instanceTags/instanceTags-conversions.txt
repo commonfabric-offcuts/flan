@@ -1,0 +1,42 @@
+#
+# Programs with quoted instance tags that fit the tag syntax, and what each
+# evaluates to: the tag is the string's content, so FVAL1 writes it, unquoted.
+# FVAL1 itself has no quoted tags: the same text as FVAL1 input is a syntax
+# error.
+#
+
+source-1.fvi:
+[ [: a.b.c@2: 1 :], [: x.Y@3: 2 :], [: "a.b@1": 8 :], [: "Widget": 9 :] ]
+--
+
+$ fvi --no-read --write-format=compact --load-from=source-1.fvi
+[[:a.b.c@2:1:],[:x.Y@3:2:],[:a.b@1:8:],[:Widget:9:]]
+--
+
+$ fvi --no-read --load-from=source-1.fvi
+[
+  [:
+    a.b.c@2: 1
+  :],
+  [:
+    x.Y@3: 2
+  :],
+  [:
+    a.b@1: 8
+  :],
+  [:
+    Widget: 9
+  :]
+]
+--
+
+$ fvi --no-read --write-format=compact '[: "a.b@1": 8 :].tag'
+"a.b@1"
+--
+
+$ fvi < source-1.fvi
+--
+stderr:
+fvi: stdin:1:40: Instance tag `"a.b@1"` is outside the FVAL1 tag syntax.
+--
+exit 1
