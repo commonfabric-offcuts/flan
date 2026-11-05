@@ -374,27 +374,29 @@ describe('--tty-color-palette=@<path>', () => {
     '--tty-color=on:ansi16'];
 
   test('reads the palette from the named file', () => {
+    // The input has only one styled kind, the overridden `key`, so the
+    // expectation does not depend on the default palettes.
     const files  = { 'p.fval': '{ key: { bold: null, color: "red" } }' };
-    const result = run([...ARGS, '--tty-color-palette=@p.fval', '{ a: 1 }'],
+    const result = run([...ARGS, '--tty-color-palette=@p.fval', '{ a: [] }'],
       files);
 
     expect(result).toStrictEqual({
       status: 0,
-      stdout: '{\x1b[31ma\x1b[0m:\x1b[31m1\x1b[0m}\n',
+      stdout: '{\x1b[31ma\x1b[0m:[]}\n',
       stderr: ''
     });
   });
 
   test('accepts the `fval1:` prefix and a per-mode record in the file', () => {
     const files = {
-      'p.fval': 'fval1: { light: { key: { color: "green" } }, '
-        + 'dark: { key: { color: "red" } } }'
+      'p.fval': 'fval1: { light: { key: { bold: true, color: "green" } }, '
+        + 'dark: { key: { bold: null, color: "red" } } }'
     };
-    const result = run([...ARGS, '--tty-color-palette=@p.fval', '{ a: 1 }'],
+    const result = run([...ARGS, '--tty-color-palette=@p.fval', '{ a: [] }'],
       files);
 
     expect(result.status).toBe(0);
-    expect(result.stdout).toBe('{\x1b[1;32ma\x1b[0m:\x1b[31m1\x1b[0m}\n');
+    expect(result.stdout).toBe('{\x1b[1;32ma\x1b[0m:[]}\n');
   });
 
   test('does not accept stdin', () => {
