@@ -23,7 +23,7 @@ export class DefaultPalette {
   null:         { bold: true, color: { ansi16: "blue", rgb: "#5454b4" } },
   keyword:      { bold: true, dim: true },
   type:         { color: "xterm28" },
-  bytes:        { color: "magenta" },
+  bytes:        { color: { ansi16: "magenta", rgb: "#a000a0" } },
   symbol:       { color: "xterm28" },
   prefix:       { bold: true, dim: true },
   continuation: { dim: true, color: "yellow" }
@@ -40,7 +40,7 @@ export class DefaultPalette {
   null:         { bold: true, color: { ansi16: "brightBlue", rgb: "#8484e0" } },
   keyword:      { bold: true, dim: true },
   type:         { color: "green" },
-  bytes:        { color: "magenta" },
+  bytes:        { color: { ansi16: "brightMagenta", rgb: "#e070e0" } },
   symbol:       { color: "green" },
   prefix:       { bold: true, dim: true },
   continuation: { dim: true, color: "yellow" }
