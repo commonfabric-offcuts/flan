@@ -998,10 +998,10 @@ undefined\e[0m:],[#\e[38;2;0;135;0mfid1\e[0m:\e[38;2;205;0;205mAQID\e[0m\
 
 $ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=dark \
   < types-2.fval | quote
-"[\e[91m1\e[0m,\e[91m2.5\e[0m,\e[32m\"s\"\e[0m,\e[91mtrue\e[0m,\e[91mnull\e[0m\
-,\e[91mundefined\e[0m,\e[32m@sym\e[0m,[:\e[32mTag@1\e[0m:{}:],[#\e[32mfid1\e[0m\
+"[\e[31m1\e[0m,\e[31m2.5\e[0m,\e[32m\"s\"\e[0m,\e[31mtrue\e[0m,\e[31mnull\e[0m\
+,\e[31mundefined\e[0m,\e[32m@sym\e[0m,[:\e[32mTag@1\e[0m:{}:],[#\e[32mfid1\e[0m\
 :\e[35mAQID\e[0m#],[#\e[1;2m0x\e[0m \e[35m0102\e[0m#],[\e[1;2mvoi\e[0m\e[2;33m\
-\\\e[0m\n\e[1;2md\e[0m*\e[91m2\e[0m],{\e[1;94ma\e[0m:\e[91m1\e[0m},\e[91m\
+\\\e[0m\n\e[1;2md\e[0m*\e[31m2\e[0m],{\e[1;94ma\e[0m:\e[31m1\e[0m},\e[31m\
 nan\e[0m]\n"
 --
 
@@ -1027,5 +1027,5 @@ $ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=light '--tty
 
 $ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=dark '--tty-color-palette={ light: { string: { color: "red" } }, dark: { string: { color: "blue" }, integer: { bold: true } } }' \
   < a-pair.fval | quote
-"{\e[1;94ma\e[0m:[\e[1;91m1\e[0m,\e[34m\"s\"\e[0m]}\n"
+"{\e[1;94ma\e[0m:[\e[1;31m1\e[0m,\e[34m\"s\"\e[0m]}\n"
 --
