@@ -83,6 +83,33 @@ $ fvi --write-format=jsonc:prefixed < float.fval
 --
 
 #
+# `debug`, the form that never fails, takes `simple-indented` (the default)
+# and `compact`, as `fval1` does, but not `prefixed`.
+#
+
+$ fvi --write-format=debug < value.fval
+{
+  a: [
+    1,
+    2
+  ]
+}
+--
+
+$ fvi --write-format=debug:simple-indented < value.fval
+{
+  a: [
+    1,
+    2
+  ]
+}
+--
+
+$ fvi --write-format=debug:compact < value.fval
+{a:[1,2]}
+--
+
+#
 # A variant list alone means `fval1:` and the list.
 #
 
@@ -115,7 +142,7 @@ fval1:{a:[1,2]}
 #
 # Rejects: the old `<variant>:<variant>` spelling, an unknown format or
 # variant, an empty item, a repeat, both indentation variants, variants on
-# `fvj1`, `prefixed` on `json`, and a variant on `--read-format`.
+# `fvj1`, `prefixed` on `json` or `debug`, and a variant on `--read-format`.
 #
 
 $ fvi --write-format=compact:prefixed < value.fval
@@ -186,6 +213,22 @@ $ fvi --write-format=json:prefixed < float.fval
 --
 stderr:
 fvi: `json` does not take the `prefixed` variant (`jsonc` does).
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=debug:prefixed < value.fval
+--
+stderr:
+fvi: `debug` does not take the `prefixed` variant.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=debug:compact,prefixed < value.fval
+--
+stderr:
+fvi: `debug` does not take the `prefixed` variant.
 Try `fvi --help`.
 --
 exit 2

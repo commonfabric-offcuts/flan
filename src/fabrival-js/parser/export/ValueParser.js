@@ -5,7 +5,7 @@ import {
   FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
-import { Base64Url, IdentifierUtil } from '@this/util';
+import { Base64Url, IdentifierUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
@@ -472,7 +472,7 @@ export class ValueParser extends BaseParser {
    * @returns {FabricHash} The hash value.
    */
   #parseHashRest() {
-    const tag = this.#parseTag(false);
+    const tag = this.#parseTag();
 
     this._prot_expectPunctuation(':');
 
@@ -495,7 +495,7 @@ export class ValueParser extends BaseParser {
       return this.#parsePrimitiveFormRest();
     }
 
-    const tag = this.#parseTag(true);
+    const tag = this.#parseTag();
 
     this._prot_expectPunctuation(':');
 
@@ -721,14 +721,13 @@ export class ValueParser extends BaseParser {
 
   /**
    * Parses a tag, for an instance or a hash: a string literal, or an
-   * identifier (for an instance, a hierarchical one, `a.b.c`, with an
-   * optional `@<version>`).
+   * unquoted tag. An unquoted tag is one or more identifiers joined by `.`
+   * (`a.b.c`), with an optional `@<version>` (a whole number), or anything
+   * else the interchange tag syntax (`@this/util`'s `TagSyntax`) admits.
    *
-   * @param {boolean} allowVersion Whether to allow the `@<version>` suffix
-   *   (and hierarchy), as an instance tag does.
    * @returns {string} The tag.
    */
-  #parseTag(allowVersion) {
+  #parseTag() {
     const token = this._prot_next();
 
     switch (token.kind) {
@@ -739,13 +738,14 @@ export class ValueParser extends BaseParser {
       case 'word':
       case 'number': {
         const text = token.text;
+
+        if (TagSyntax.isTag(text)) {
+          return text;
+        }
+
         const [, name, version] = /^([^@]*)(?:@(.*))?$/.exec(text);
 
-        const nameOk = allowVersion
-          ? IdentifierUtil.isHierarchicalIdentifier(name)
-          : IdentifierUtil.isIdentifier(name);
-
-        if (!nameOk || ((version !== undefined) && !allowVersion)) {
+        if (!IdentifierUtil.isHierarchicalIdentifier(name)) {
           throw FabrivalSyntaxError.invalidTag(text, token.location);
         } else if ((version !== undefined)
             && !ValueParser.#WHOLE_NUMBER_REGEX.test(version)) {

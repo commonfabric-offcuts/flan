@@ -90,10 +90,22 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * An instance whose tag does not fit the FVJ1 tag syntax
-   * (`(<prefix>.)*<Name>@<Version>`: `lowerCamel` prefixes, an `UpperCamel`
-   * name, and a version of at least 1), and so cannot be written in that
-   * format.
+   * An instance whose tag is the name of one of FVJ1's special forms
+   * (`hole`, `object`, `quote`), and so cannot be written as an instance in
+   * that format.
+   *
+   * @param {string} tag The tag.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fvj1TagIsSpecialForm(tag) {
+    return new FabrivalRuntimeError(
+      `Instance tag \`${tag}\` is an FVJ1 special form.`);
+  }
+
+  /**
+   * An instance whose tag does not fit the tag syntax
+   * (`(<prefix>.)*<name>(@<version>)?`, the version required when there is
+   * a prefix), and so cannot be written as FVJ1.
    *
    * @param {string} tag The tag.
    * @returns {FabrivalRuntimeError} The error.
@@ -101,6 +113,47 @@ export class FabrivalRuntimeError extends FabrivalError {
   static fvj1TagNotEncodable(tag) {
     return new FabrivalRuntimeError(
       `Cannot write the instance tag \`${tag}\` as FVJ1.`);
+  }
+
+  /**
+   * A hash whose algorithm tag does not fit the tag syntax
+   * (`(<prefix>.)*<name>(@<version>)?`, the version required when there is
+   * a prefix), and so cannot be written as FVAL1.
+   *
+   * @param {string} tag The tag.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fval1HashTagNotWritable(tag) {
+    return new FabrivalRuntimeError(
+      `Cannot write the hash tag \`${tag}\` as FVAL1.`);
+  }
+
+  /**
+   * An instance whose tag does not fit the tag syntax
+   * (`(<prefix>.)*<name>(@<version>)?`, the version required when there is
+   * a prefix), and so cannot be written as FVAL1. A runtime value, such as
+   * `globals` (tagged `core.Globals`), is refused this way.
+   *
+   * @param {string} tag The tag.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fval1InstanceTagNotWritable(tag) {
+    return new FabrivalRuntimeError(
+      `Cannot write the instance tag \`${tag}\` as FVAL1.`);
+  }
+
+  /**
+   * A value which a hash algorithm does not hash, because the algorithm is
+   * not defined for values of its type (as `sha256` is defined only for
+   * `bytes`).
+   *
+   * @param {string} typeName The type of the value given.
+   * @param {string} name The algorithm name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotHashType(typeName, name) {
+    return new FabrivalRuntimeError(
+      `Cannot hash a value of type \`${typeName}\` with \`${name}\`.`);
   }
 
   /**

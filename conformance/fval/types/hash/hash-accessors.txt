@@ -91,8 +91,11 @@ $ fvi --write-format=compact \
 [#0x 00ff#]
 2
 255
-[#"abc def":AP8#]
 --
+stderr:
+fvi: stdin: Cannot write the hash tag `abc def` as FVAL1.
+--
+exit 1
 
 #
 # Value: [#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#]

@@ -209,11 +209,10 @@ Each of these is located at the start of the offending token.
   token) which is neither an identifier nor a minimal whole number, such as
   `01` or `a@1`.
 * `Invalid tag: `<word>`.` -- An unquoted instance or hash tag (a word or
-  number token) whose name is not an identifier (for an instance tag, not a
-  `.`-joined sequence of identifiers, such as `a.1`), or a hash tag with an
-  `@` version.
-* `Invalid tag version: `<word>`.` -- An instance tag whose `@<version>` is
-  not a minimal whole number, such as `Abc@01` or `Abc@`.
+  number token) whose name is not a `.`-joined sequence of identifiers, such
+  as `a.1`.
+* `Invalid tag version: `<word>`.` -- An instance or hash tag whose
+  `@<version>` is not a minimal whole number, such as `Abc@01` or `Abc@`.
 * `Unknown format prefix `<prefix>`.` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
@@ -410,21 +409,37 @@ reported without the `In step` wrapper, is an unbound variable:
   argument's position, counting from 1.
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hashUsing()` is a
   string which names no algorithm the language defines.
+* `Cannot hash a value of type `<type>` with `<name>`.` -- `.hashUsing()` (or
+  `.hash`, with that default) on a value the algorithm is not defined for,
+  as `sha256` is defined only for `bytes`.
+
+### FVAL1 encoding errors
+
+Writing a value as FVAL1 is a runtime error for a value with a tag outside
+the [tag syntax](./datatypes/instance.md#syntax)
+(`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
+prefix): one with a prefix and no version, such as `core.Globals`, one with a
+version of `0`, or one which only the quoted syntax can spell. The
+[runtime library](../runtime)'s values are refused this way. The
+[`debug` form](../debug.md) writes all of them. The message has no `In step`
+prefix:
+
+* `` Cannot write the instance tag `<tag>` as FVAL1. `` -- An instance's tag.
+* `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
 
 ### FVJ1 encoding errors
 
 Writing a value as [FVJ1](./fvj1.md) is a runtime error for an instance whose
 tag the format cannot carry. The message has no `In step` prefix:
 
-* `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag does not
-  fit FVJ1's [tag syntax](./fvj1.md#reading) (`lowerCamel` prefixes, an
-  `UpperCamel` name, and a version of at least 1, as in `sys.beep.Boop@1`):
-  one with no version, such as `core.Globals`, one whose prefix is
-  capitalized or whose name is not, one with a version of `0`, or one which
-  only the quoted syntax can spell. The [runtime library](../runtime)'s values
-  are refused this way.
+* `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside
+  the [tag syntax](./datatypes/instance.md#syntax), as for FVAL1 above. The
+  [runtime library](../runtime)'s values are refused this way.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
+* `` Instance tag `<tag>` is an FVJ1 special form. `` -- The tag is `hole`,
+  `object`, or `quote`, which read back as that special form rather than as an
+  instance.
 
 ### JSON encoding errors
 

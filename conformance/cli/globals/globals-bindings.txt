@@ -3,10 +3,11 @@
 # tagged `core.Globals`, whose payload is `{ args, argv, env }`, with `.env`
 # (the environment variables), `.argv` (the raw arguments, the program first),
 # and `.args` (the arguments after the expression, translated per
-# `--arg-format`) as shortcuts to the payload. It is written and hashed as
-# any instance is. `.argv[0]` is the program as the host names it, and `.env`
-# holds whatever the runner's environment holds, so no case pins either
-# whole; the cases write pieces, or parsed twins.
+# `--arg-format`) as shortcuts to the payload. It is hashed as any instance
+# is, and written as one in the `debug` form; FVAL1 refuses it for its tag.
+# `.argv[0]` is the program as the host names it, and `.env` holds whatever
+# the runner's environment holds, so no case pins either whole; the cases
+# write pieces, or parsed twins.
 #
 
 value.fval:
@@ -48,24 +49,18 @@ $ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.args' a
 
 #
 # A parsed twin: an instance with the same tag and payload is the same
-# value, written like any instance in FVAL and refused by FVJ1 for its tag.
+# value, refused by FVAL1 and FVJ1 for its tag, and written in the `debug`
+# form like any instance.
 #
 $ fvi --no-read --write-format=compact '[: core.Globals: { args: ["x"], argv: ["fvi"], env: {} } :]'
-[:core.Globals:{args:["x"],argv:["fvi"],env:{}}:]
 --
+stderr:
+fvi: Cannot write the instance tag `core.Globals` as FVAL1.
+--
+exit 1
 
-$ fvi --no-read '[: core.Globals: { args: ["x"], argv: ["fvi"], env: {} } :]'
-[:
-  core.Globals: {
-    args: [
-      "x"
-    ],
-    argv: [
-      "fvi"
-    ],
-    env: {}
-  }
-:]
+$ fvi --no-read --write-format=debug:compact '[: core.Globals: { args: ["x"], argv: ["fvi"], env: {} } :]'
+[:core.Globals:{args:["x"],argv:["fvi"],env:{}}:]
 --
 
 $ fvi --no-read --write-format=fvj1 '[: core.Globals: { args: [], argv: [], env: {} } :]'
@@ -195,12 +190,26 @@ $ fvi --no-read --arg-format=json --write-format=compact 'globals.args'
 --
 
 #
-# Output: a `globals` is an instance, written as one in FVAL (its `env`
-# varies by runner, so these write `args` and `argv` pieces), and refused by
-# FVJ1 (its tag is not an FVJ1 tag) and by JSON (as every instance is), after
-# the results before it. (A literal cannot contain a variable, so `[globals]`
-# is a syntax error rather than a value holding one.)
+# Output: a `globals` is an instance, refused by FVAL1 and FVJ1 (its tag is
+# outside the tag syntax) and by JSON (as every instance is), after the
+# results before it, and written as an instance in the `debug` form (its
+# `argv` and `env` vary by runner, so these write pieces, and the start of
+# the whole through the shell). (A literal cannot contain a variable, so
+# `[globals]` is a syntax error rather than a value holding one.)
 #
+$ fvi --no-read '1; globals'
+1
+--
+stderr:
+fvi: Cannot write the instance tag `core.Globals` as FVAL1.
+--
+exit 1
+
+$ fvi --no-read --write-format=debug:compact '1; globals' | head -c 32
+1
+[:core.Globals:{args:[],argv:[
+-- no-newline
+
 $ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.payload["argv"].length' x
 ["x"]
 5

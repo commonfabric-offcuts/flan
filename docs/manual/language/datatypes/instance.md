@@ -14,23 +14,32 @@ agreements over time.
 ## Syntax
 
 ```
-instance ::= "[:" tag ":" value ":]"
-tag      ::= identifier ("." identifier)* ("@" wholeNumber)? | string
+instance  ::= "[:" tag ":" value ":]"
+tag       ::= component ("." component)* ("@" wholeNumber)? | string
+component ::= alpha (alpha | digit)*
 ```
 
-* The unquoted type tag syntax is one or more
-  [identifiers](README.md#identifiers) joined by `.`, followed optionally by
-  an `@` and a whole number version in
-  [minimal form](README.md#minimal-whole-numbers) (so no leading zeros:
-  `Abc@01` is a syntax error). The segments make the tag **hierarchical**,
-  as `core.Globals` or `com.example.Widget@2` is; each segment is an
-  identifier in its own right (any case), and the version, if any, comes
-  only after the last. An unquoted tag is a token: no whitespace anywhere in
-  it, as with `@` on a symbol and `/` on a primitive form, and no empty
-  segment. So `a .b`, `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax
-  errors, as is `a.1`.
-* The tag can be an arbitrary double-quoted [`string`](string.md) (including
-  the empty string) if it doesn't fit the unquoted syntax.
+* A **tag** fits the **tag syntax**, `(<prefix>.)*<name>(@<version>)?`, which
+  instance tags and [hash](hash.md) algorithm tags share: each prefix and the
+  name is an ASCII letter followed by ASCII letters and digits (any case),
+  and the version is a whole number of at least 1 in
+  [minimal form](README.md#minimal-whole-numbers). The version is optional on
+  a tag with no prefix (`Widget`, `widget`, `Donut@2`) and required on one
+  with a prefix (`com.example.Widget@2`). A capital letter starting the name
+  is a convention for instance tags, not part of the syntax. This is the
+  syntax of the [interchange formats](#tags-in-interchange): FVAL1 writes an
+  instance only if its tag fits it.
+* The parser also reads tags outside the tag syntax, for values that are not
+  for interchange: an unquoted tag with prefixes and no version
+  (`core.Globals`), or with a version of `0`, and an arbitrary double-quoted
+  [`string`](string.md) (including the empty string). Such an instance is a
+  value like any other, but FVAL1 cannot write it: writing it in FVAL1 is an
+  error, and the [`debug` form](../../debug.md) writes it, quoting the tag
+  where the unquoted syntax does not fit.
+* An unquoted tag is a token: no whitespace anywhere in it, as with `@` on a
+  symbol and `/` on a primitive form, and no empty component. So `a .b`,
+  `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax errors, as are
+  `a.1` and `Abc@01`.
 * The payload can be any value. Both the tag and the payload are required:
   `[: Abc :]` and `[: Abc: :]` are syntax errors.
 
@@ -40,20 +49,26 @@ Examples:
 [: MyType@123: { x: 876 } :]
 [: Zoop: @boop :]
 [: com.example.Widget@2: { size: 3 } :]
+```
+
+and, readable but outside FVAL1:
+
+```
+[: core.Globals: { args: [], argv: [], env: {} } :]
 [: "not an identifier": [1, 2, 3] :]
 [: "": null :]
 ```
 
 ### The `core.` namespace
 
-By convention, a tag whose first segment is `core` (`core.Globals`,
+By convention, a tag whose first component is `core` (`core.Globals`,
 `core.Anything@1`) is reserved for the standard execution environment: the
 values a runtime provides to an evaluation, which the manual's
 [runtime library](../../runtime) section describes. Such values are for a
-running evaluation, not for interchange. This is a convention, not a rule the
-syntax enforces: the parser accepts a `core.` tag like any other, an
-interchange document is not prevented from using one, and the bare tag `core`
-(with no `.`) is an ordinary tag with no special meaning.
+running evaluation, not for interchange, and their tags have no version, so
+FVAL1 refuses to write them by the tag syntax alone; the
+[`debug` form](../../debug.md) shows them. The bare tag `core` (with no `.`)
+is an ordinary tag with no special meaning.
 
 The `[: ... :]` delimiters are shared with the
 [primitive form](README.md#primitives-and-the-primitive-form), `[: /<type>:
@@ -66,24 +81,25 @@ written in the `[# ... #]` form, as [`bytes`](bytes.md) describes.)
 
 The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
 data model, whose values this language writes, sets conventions for the tags
-that travel between implementations. None of them is a rule of this
-language's syntax:
+that travel between implementations:
 
-* Its wire formats, [FVJ1](../fvj1.md) among them, carry only tags of the form
-  `(<prefix>.)*<Name>@<Version>`: `lowerCamel` prefixes, an `UpperCamel`
-  name, and a version of at least 1, as `sys.beep.Boop@1` is. Writing an
-  instance with any other tag in such a format is an error.
-* A tag with no prefix is reserved for the types the data model's own
-  specifications define, such as `Bytes@1`; anyone else defining a type gives
-  its tag a prefix.
-* A tag with no version is the recommended form for use outside interchange,
-  and each implementation is recommended to reserve the prefix `core.` for its
-  own purposes. The `core.` namespace above follows both.
+* Its wire formats, FVAL1 and [FVJ1](../fvj1.md), carry only tags in the tag
+  syntax above. Writing an instance with any other tag in such a format is an
+  error.
+* A tag with no prefix is reserved for the types and names the data model's
+  own specifications define, such as `Bytes@1`, the hash algorithms (`fid1`,
+  `sha256`), and FVJ1's special forms (`quote`, `object`, `hole`); anyone
+  else defining a type gives its tag a prefix.
+* A tag with no version (and so no prefix) is the recommended form for use
+  outside interchange, and each implementation is recommended to reserve the
+  prefix `core.` for its own purposes. The `core.` namespace above follows
+  both.
 
 ### Output forms
 
-* The type tag is only quoted if necessary (that is, if it does not fit the
-  unquoted syntax).
+* The type tag is written as it is: FVAL1 writes only tags in the tag syntax,
+  none of which needs quoting. (The [`debug` form](../../debug.md) quotes a
+  tag that does not fit the unquoted syntax.)
 * In compact form, there are no spaces outside the payload: `[:Zoop:@boop:]`.
 * In simple indented form, `[:` is on its own line, the tag and its colon start
   the next line at one deeper indentation level, followed by a space and the
@@ -106,6 +122,9 @@ $ fvi <<<'[: Zoop: @boop :]'
 
 $ fvi --write-format=compact <<<'[: Zoop: @boop :]'
 [:Zoop:@boop:]
+
+$ fvi <<<'[: "Odd Tag": 1 :]'
+fvi: stdin: Cannot write the instance tag `Odd Tag` as FVAL1.
 ```
 
 ## Accessors
@@ -132,5 +151,7 @@ An instance has no `.length`, `.size`, or bracket access of its own; use
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/1-fabric-values.md` section 2.5: the
-  type-tag syntax of the data model's wire formats, and the conventions for
-  tags described under [tags in interchange](#tags-in-interchange).
+  type-tag syntax of the data model's wire formats, on which the tag syntax
+  here is based (it admits any case in each component, and a tag with no
+  prefix needs no version), and the conventions for tags described under
+  [tags in interchange](#tags-in-interchange).

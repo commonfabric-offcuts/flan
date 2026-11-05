@@ -2,7 +2,7 @@
 ==========
 
 General utilities with no knowledge of `FabricValue`s: base64url
-coding, identifier syntax, and code point string comparison.
+coding, identifier and tag syntax, and code point string comparison.
 
 ## References
 
@@ -20,4 +20,6 @@ coding, identifier syntax, and code point string comparison.
   `src/net-util/export/Base64Url.js`: the base64url codec's design.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md` (`BigInt@1`): the
-  minimal two's complement encoding.
+  minimal two's complement encoding; and section 2.5 of `1-fabric-values.md`,
+  the type-tag syntax on which `TagSyntax` is based (it admits any case in
+  each component, and needs no version on a tag with no prefix).

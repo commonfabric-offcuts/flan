@@ -26,7 +26,8 @@ order, each depending only on those before it:
   `FabrivalArgumentError` (misuse of this library's API), and
   `FabrivalInternalError` (a bug in this library).
 * `util/` (`@this/util`): general utilities with no `FabricValue` knowledge:
-  `Base64Url`, `IdentifierUtil`, `StringUtil`, `TwosComplement`, `Utf8`.
+  `Base64Url`, `IdentifierUtil`, `StringUtil`, `TagSyntax` (the interchange
+  tag syntax, which FVAL1 and FVJ1 share), `TwosComplement`, `Utf8`.
 * `sha256/` (`@this/sha256`): `Sha256`, which picks the best available
   implementation when it loads: the host's `node:crypto` under Node
   (private `NodeHasher`, the one library file that touches a Node module,
@@ -62,7 +63,12 @@ order, each depending only on those before it:
   manual's `fvi-tty.md` specifies.
 * `codec-fval1/` (`@this/codec-fval1`): FVAL1 writing, `Stringifier`, which
   produces the output forms (compact and simple indented, optionally
-  prefixed) as text or as spans. (Reading FVAL1 is `@this/parser`'s.)
+  prefixed) as text or as spans, and refuses a value with a tag outside the
+  tag syntax. (Reading FVAL1 is `@this/parser`'s.)
+* `debug/` (`@this/debug`): the `debug` output form, `DebugStringifier`, a
+  subclass of `Stringifier` which shares its layout and differs only in
+  writing every tag (quoting what the unquoted syntax cannot spell), so that
+  it never fails.
 * `codec-json/` (`@this/codec-json`): JSON and JSONC, `JsonParser` and
   `JsoncParser` (concrete subclasses of `BaseJsonParser`, which holds the
   shared grammar over `JsonReader` and the tokenizers) and `JsonStringifier`;
@@ -77,10 +83,14 @@ order, each depending only on those before it:
   byte stream the manual's hashing page specifies, digested with `Sha256`),
   over a private `ByteSink`. Nothing registers it on import; `Fabrival.init()`
   does.
+* `hash-sha256/` (`@this/hash-sha256`): `HashSha256`, the `sha256` hash
+  algorithm (the raw `Sha256` digest of a `bytes` value, refusing any other
+  type). Nothing registers it on import; `Fabrival.init()` does.
 * `fabrival/` (`@this/fabrival`): the library's public API; re-exports every
   package above, plus `Fabrival`, whose `init()` a program calls once before
-  hashing: it registers the hash algorithms, `Fid1` by default or the list
-  it is given. This is what a library distribution ships.
+  hashing: it registers the hash algorithms, `Fid1` and `HashSha256` by
+  default, or the list it is given. This is what a library distribution
+  ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
   Node-specific things (`process`, stdin, the filesystem). Its one export,
   `DefaultPalette`, is the palette record `--tty-color-palette` overrides, which

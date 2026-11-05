@@ -6,22 +6,26 @@ pairs an **algorithm tag**, which says what kind of hash it is (`sha256`,
 `md5`, and so on), with a **payload**, which is the hash value itself as a
 sequence of bytes.
 
-The language attaches no meaning to any particular tag. It is up to the
-producer and consumer of a value to agree on what `sha256` (or anything else)
-denotes.
+The language attaches no meaning to a tag as such: a hash with any tag is a
+value. The tags of the algorithms the language itself defines, `fid1` and
+`sha256`, are what its [hashing](../hashing.md) produces; for any other tag, it
+is up to the producer and consumer of a value to agree on what it denotes.
 
 ## Syntax
 
 ```
 hash    ::= "[#" tag ":" payload "#]"
-tag     ::= identifier | string
+tag     ::= component ("." component)* ("@" wholeNumber)? | string
 payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
 ```
 
-* The algorithm tag can be unquoted if it is a valid
-  [identifier](README.md#identifiers); otherwise it must be double-quoted as a
-  [`string`](string.md) (including the empty string, though that is not
-  expected to be useful in practice).
+* The algorithm tag has the same syntax as an
+  [instance tag](instance.md#syntax): it fits the **tag syntax**,
+  `(<prefix>.)*<name>(@<version>)?` with the version required when there is
+  a prefix (`fid1`, `sha256`, `com.example.digest@2`), or, outside FVAL1, it
+  is an unquoted tag with prefixes and no version or an arbitrary
+  double-quoted [`string`](string.md). FVAL1 writes a hash only if its tag
+  fits the tag syntax; the [`debug` form](../../debug.md) writes any.
 * The payload is the hash's bytes as digits in a base, optionally introduced
   by a **base marker**, `0x` for hex or `base64` for URL-safe base64, exactly
   as in a [`bytes`](bytes.md) value; with no marker, the digits are base64.
@@ -44,7 +48,7 @@ Examples:
 [# goodHash7: AAECAwQFBgcI #]
 [# goodHash7: base64 AAEC AwQF BgcI #]
 [# goodHash7: 0x 00010203 04050607 08 #]
-[# "sha-512/256": AA #]
+[# com.example.digest@2: AA #]
 [#x:AA#]
 ```
 
@@ -56,8 +60,9 @@ output.
 
 ### Output forms
 
-* The algorithm tag is only quoted if necessary (that is, if it is not an
-  identifier).
+* The algorithm tag is written as it is: FVAL1 writes only tags in the tag
+  syntax, none of which needs quoting. (The [`debug` form](../../debug.md)
+  quotes a tag that does not fit the unquoted syntax.)
 * The payload is always base64 with no marker, whichever base it was written
   in.
 * In compact form there are no spaces: `[#tag:payload#]`.
@@ -72,12 +77,15 @@ output.
 ```
 $ fvi <<<$'
   [# goodHash7: AAECAwQFBgcI #]
-  [# "abc def": 0x 000102030405060708  #]'
+  [# "a.digest@1": 0x 000102030405060708  #]'
 [# goodHash7: AAECAwQFBgcI #]
-[# "abc def": AAECAwQFBgcI #]
+[# a.digest@1: AAECAwQFBgcI #]
 
 $ fvi --write-format=compact <<<'[# "goodHash7": AAECAwQFBgcI #]'
 [#goodHash7:AAECAwQFBgcI#]
+
+$ fvi <<<'[# "abc def": AA #]'
+fvi: stdin: Cannot write the hash tag `abc def` as FVAL1.
 ```
 
 ## Accessors
@@ -111,3 +119,5 @@ and then access the resulting byte array.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the `fid1`
   algorithm (see the manual's hashing page).
+* FIPS 180-4: SHA-256, the digest of the `sha256` algorithm (see the
+  manual's hashing page).

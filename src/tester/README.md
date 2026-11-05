@@ -37,9 +37,12 @@ there, and `scripts/dev-test` drives it.
     [`labs`](https://github.com/commonfabric/labs) project's FVJ1 conformance
     fixture into case files for the `labs/fvj1Fixture` area; its header and
     `conformance/README.md` say how the fixture's probes translate and what it
-    skips. A fragment probe is checked by writing the accessed node as FVJ1 and
-    comparing texts, which is why the FVJ1 unit tests pin each type's canonical
-    text apart from the fixture.
+    skips, including its ahead-of-spec allowance (the refused entries whose
+    refusal this project deliberately does not share, per `agent-log`
+    bl-025, each reported as `AHEAD-OF-SPEC`; one that stops diverging is a
+    finding). A fragment probe is checked by writing the accessed node as
+    FVJ1 and comparing texts, which is why the FVJ1 unit tests pin each
+    type's canonical text apart from the fixture.
   * `import-hash-fixture.js`: converts the `labs` project's hash conformance
     fixture into case files for the `labs/hashFixture` area, each
     expecting the entry's `fid1` hash; its header and `conformance/README.md`

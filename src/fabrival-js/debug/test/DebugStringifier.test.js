@@ -1,0 +1,102 @@
+import { Stringifier } from '@this/codec-fval1';
+import {
+  FabricArray, FabricBytes, FabricGlobals, FabricHash, FabricInstance,
+  FabricInteger, FabricRecord
+} from '@this/data-model';
+import { DebugStringifier } from '@this/debug';
+import { FabrivalArgumentError } from '@this/error';
+import { Span } from '@this/output';
+import { ValueParser } from '@this/parser';
+import { Base64Url } from '@this/util';
+
+const compact = (value) =>
+  DebugStringifier.stringify(value, DebugStringifier.COMPACT);
+const parsed = (text) => compact(ValueParser.parseOne(text));
+
+describe('DebugStringifier', () => {
+  test('has the compact and simple indented forms, and no prefixed ones', () => {
+    expect(DebugStringifier.FORMATS)
+      .toStrictEqual(['compact', 'simple-indented']);
+    expect(DebugStringifier.COMPACT).toBe(Stringifier.COMPACT);
+    expect(DebugStringifier.SIMPLE_INDENTED).toBe(Stringifier.SIMPLE_INDENTED);
+
+    const one = new FabricInteger(1n);
+
+    for (const format of ['compact:prefixed', 'simple-indented:prefixed', 'x']) {
+      expect(() => DebugStringifier.stringify(one, format))
+        .toThrow(FabrivalArgumentError);
+      expect(() => DebugStringifier.spans(one, format))
+        .toThrow(FabrivalArgumentError);
+    }
+  });
+
+  test('is FVAL1 wherever FVAL1 can write the value', () => {
+    const value = ValueParser.parseOne(
+      '{ a: [1, "x", [: T@1: @s :], void * 2], b: [# fid1: AQ #],'
+      + ' c: [: /epochDay: 7 :], d: [# 0x 0102 #], e: [: widget: 1. :] }');
+
+    for (const format of DebugStringifier.FORMATS) {
+      expect(DebugStringifier.stringify(value, format))
+        .toBe(Stringifier.stringify(value, format));
+    }
+
+    expect(DebugStringifier.stringify(value))
+      .toBe(Stringifier.stringify(value));
+  });
+
+  test('writes a tag that fits the unquoted syntax as it is, and quotes the rest', () => {
+    expect(parsed('[: core.Globals: {} :]')).toBe('[:core.Globals:{}:]');
+    expect(parsed('[: "a.b": 1 :]')).toBe('[:a.b:1:]');
+    expect(parsed('[: Abc@0: 1 :]')).toBe('[:Abc@0:1:]');
+    expect(parsed('[: "a..b": 1 :]')).toBe('[:"a..b":1:]');
+    expect(parsed('[: "a.": 1 :]')).toBe('[:"a.":1:]');
+    expect(parsed('[: "a.1": 1 :]')).toBe('[:"a.1":1:]');
+    expect(parsed('[: "a@1.b": 1 :]')).toBe('[:"a@1.b":1:]');
+    expect(parsed('[: "Odd Tag": 1 :]')).toBe('[:"Odd Tag":1:]');
+    expect(parsed('[: "": 1 :]')).toBe('[:"":1:]');
+    expect(parsed('[: "/epochDay": 1 :]')).toBe('[:"/epochDay":1:]');
+    expect(parsed('[# "x-y": AQ #]')).toBe('[#"x-y":AQ#]');
+    expect(parsed('[# "a.b": AQ #]')).toBe('[#a.b:AQ#]');
+    expect(parsed('[# "a b\\n": AQ #]')).toBe('[#"a b\\n":AQ#]');
+  });
+
+  test('writes an instance tag of any length or content', () => {
+    const tag   = 'x'.repeat(300);
+    const value = new FabricInstance(tag, new FabricInteger(1n));
+    const hash  =
+      new FabricHash('a\u{1f600}', new FabricBytes(new Uint8Array([1])));
+
+    expect(compact(value)).toBe(`[:${tag}:1:]`);
+    expect(compact(hash)).toBe(`[#"a\u{1f600}":${Base64Url.encode(new Uint8Array([1]))}#]`);
+  });
+
+  test('writes a `globals` as the instance it is, alone or inside a value', () => {
+    const globals = FabricGlobals.from({ env: { A: 'x' }, argv: ['fvi'], args: [] });
+    const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
+
+    expect(compact(globals))
+      .toBe('[:core.Globals:{args:[],argv:["fvi"],env:{A:"x"}}:]');
+    expect(compact(inside))
+      .toBe('{g:[[:core.Globals:{args:[],argv:["fvi"],env:{A:"x"}}:]]}');
+    expect(DebugStringifier.stringify(globals)).toBe(
+      '[:\n  core.Globals: {\n    args: [],\n    argv: [\n      "fvi"\n    ],\n    env: {\n      A: "x"\n    }\n  }\n:]');
+  });
+
+  test('has spans whose text is what stringify() writes', () => {
+    const value = ValueParser.parseOne('[[: "Odd Tag": [# "x-y": AQ #] :], [: core.Globals: 1 :]]');
+
+    for (const format of DebugStringifier.FORMATS) {
+      const spans = DebugStringifier.spans(value, format);
+
+      expect(Object.isFrozen(spans)).toBe(true);
+      expect(spans.every((s) => s instanceof Span)).toBe(true);
+      expect(Span.textOf(spans))
+        .toBe(DebugStringifier.stringify(value, format));
+    }
+  });
+
+  test('rejects a non-value', () => {
+    expect(() => DebugStringifier.stringify(1n)).toThrow(FabrivalArgumentError);
+    expect(() => DebugStringifier.spans('x')).toThrow(FabrivalArgumentError);
+  });
+});

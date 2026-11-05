@@ -503,6 +503,7 @@ describe('--write-format', () => {
     ${'--write-format=compact:prefixed'} | ${'`compact` is a variant, not a format: write `compact,prefixed` or `fval1:compact,prefixed`.'}
     ${'--write-format=fvj1:compact'} | ${'`fvj1` takes no `--write-format` variants.'}
     ${'--write-format=json:prefixed'} | ${'`json` does not take the `prefixed` variant (`jsonc` does).'}
+    ${'--write-format=debug:prefixed'} | ${'`debug` does not take the `prefixed` variant.'}
     ${'--read-format=fval'}          | ${'Unknown read format: `fval`.'}
     ${'--read-format=fval1:compact'} | ${'Unknown read-format variant: `compact`.'}
     ${'--read-format'}               | ${'`--read-format` needs a format.'}
@@ -609,16 +610,17 @@ describe('globals', () => {
       .toStrictEqual({ status: 0, stdout: '[]\n', stderr: '' });
   });
 
-  test('writes as an instance in FVAL, and is refused by FVJ1 (its tag) and JSON', () => {
-    const written = run(['--no-read', '--write-format=compact', 'globals'], {}, { A: 'x' });
+  test('writes as an instance in `debug`, and is refused by FVAL1 and FVJ1 (its tag) and JSON', () => {
+    const written = run(['--no-read', '--write-format=debug:compact', 'globals'], {}, { A: 'x' });
 
     expect(written).toStrictEqual({
       status: 0,
-      stdout: '[:core.Globals:{args:[],argv:["fvi","--no-read","--write-format=compact","globals"],env:{A:"x"}}:]\n',
+      stdout: '[:core.Globals:{args:[],argv:["fvi","--no-read","--write-format=debug:compact","globals"],env:{A:"x"}}:]\n',
       stderr: ''
     });
 
     for (const [format, message] of [
+      ['fval1', 'Cannot write the instance tag `core.Globals` as FVAL1.'],
       ['fvj1', 'Cannot write the instance tag `core.Globals` as FVJ1.'],
       ['json', 'Cannot write a value of type `instance` as JSON.'],
       ['jsonc', 'Cannot write a value of type `instance` as JSON.']
@@ -628,6 +630,17 @@ describe('globals', () => {
       expect(result.stdout).not.toBe('');
       expect(result.stderr).toBe(`fvi: ${message}\n`);
     }
+  });
+
+  test('writes the same text in color in `debug` as without', () => {
+    const plain  = run(['--no-read', '--write-format=debug', '--tty-color=off', 'globals']);
+    const styled = run(['--no-read', '--write-format=debug', '--tty-color=on:ansi16', 'globals']);
+
+    expect(plain.status).toBe(0);
+    expect(styled.status).toBe(0);
+    expect(styled.stdout).not.toBe(plain.stdout);
+    expect(styled.stdout.replaceAll('\x1b', '').replace(/\[[0-9;]*m/g, ''))
+      .toBe(plain.stdout.replace('--tty-color=off', '--tty-color=on:ansi16'));
   });
 
   test('hashes, as an instance', () => {

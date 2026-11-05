@@ -60,11 +60,13 @@ digit      ::= "0" | ... | "9"
 
 An identifier is a token: it cannot contain whitespace or comments.
 
-Identifiers are used for unquoted record keys, unquoted symbol names, unquoted
-instance type tags, and unquoted hash algorithm tags. In every one of those
-positions, a quoted [`string`](string.md) is also accepted, which is how a name
-that doesn't fit the identifier syntax (including the empty string) gets
-written.
+Identifiers are used for unquoted record keys and unquoted symbol names, and
+the components of unquoted instance type tags and hash algorithm tags follow
+the same rule (see [the tag syntax](instance.md#syntax)). In every one of
+those positions, a quoted [`string`](string.md) is also accepted, which is how
+a name that doesn't fit the identifier syntax (including the empty string)
+gets written. (FVAL1 writes a tag only if it fits the tag syntax, however it
+was spelled when read.)
 
 ### Minimal whole numbers
 

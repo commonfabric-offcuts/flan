@@ -31,8 +31,8 @@ whose payload is a record of three fields, in record order:
 So `.type` is `"instance"`, `.tag` is `"core.Globals"`, and `.payload` is
 that record. Two `globals` are equal when their payloads are equal, as
 instances are, and an instance written as `[: core.Globals: { ... } :]` with
-the same payload is the same value: equal to it, written the same way, and
-with the same hash.
+the same payload is the same value: equal to it, written the same way in the
+`debug` form, and with the same hash.
 
 ## Accessors
 
@@ -45,10 +45,16 @@ shortcut accessor for each payload field:
 
 ### Output forms
 
-A `globals` is written as the instance it is, in either FVAL form:
+FVAL1 refuses to write a `globals`, since its tag `core.Globals` is outside
+the [tag syntax](../language/datatypes/instance.md#syntax); the
+[`debug` form](../debug.md) writes it as the instance it is, in either
+layout:
 
 ```
-$ fvi --no-read 'globals' one
+$ fvi --no-read 'globals'
+fvi: Cannot write the instance tag `core.Globals` as FVAL1.
+
+$ fvi --no-read --write-format=debug 'globals' one
 [:
   core.Globals: {
     args: [
@@ -57,6 +63,7 @@ $ fvi --no-read 'globals' one
     argv: [
       "fvi",
       "--no-read",
+      "--write-format=debug",
       "globals",
       "one"
     ],
@@ -70,7 +77,7 @@ $ fvi --no-read 'globals' one
 
 (What `argv[0]` and `env` hold depends on the host.) [JSON](../language/json.md)
 refuses it as it refuses every instance, and [FVJ1](../language/fvj1.md)
-refuses its tag, as it does every tag outside its own syntax.
+refuses its tag, as FVAL1 does.
 
 ## Examples
 

@@ -4,6 +4,7 @@ export { Base64Url } from '#x/Base64Url';
 export { Base64UrlProblem } from '#x/Base64UrlProblem';
 export { IdentifierUtil } from '#x/IdentifierUtil';
 export { StringUtil } from '#x/StringUtil';
+export { TagSyntax } from '#x/TagSyntax';
 export { TwosComplement } from '#x/TwosComplement';
 export { Utf8 } from '#x/Utf8';
 export { Utf8Decoder } from '#x/Utf8Decoder';

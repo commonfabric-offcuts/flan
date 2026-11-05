@@ -74,6 +74,9 @@ The output is a sequence of spans, each of one kind:
 |               | on the next. No value has these: they are written when       |
 |               | output is wrapped, and only then.                            |
 
+The [`debug` form](./debug.md) is laid out as FVAL is, so its spans are FVAL's:
+a tag FVAL1 refuses, quoted or not, is a `type` span like any other tag.
+
 ## How a span is written
 
 A span whose kind the palette styles is written as

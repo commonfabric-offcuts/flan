@@ -2,7 +2,7 @@ import { JsonText } from '@this/codec-json';
 import { BaseFabricValue, Hole } from '@this/data-model';
 import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
-import { Base64Url, TwosComplement } from '@this/util';
+import { Base64Url, TagSyntax, TwosComplement } from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
@@ -262,10 +262,12 @@ export class Fvj1Stringifier {
   static #instance(instance, out) {
     const tag = instance.tag;
 
-    if (!Fvj1Util.isTag(tag)) {
+    if (!TagSyntax.isTag(tag)) {
       throw FabrivalRuntimeError.fvj1TagNotEncodable(tag);
     } else if (Fvj1Util.STANDARD_TAGS.includes(tag)) {
       throw FabrivalRuntimeError.fvj1TagIsStandardType(tag);
+    } else if (Fvj1Util.SPECIAL_FORM_TAGS.includes(tag)) {
+      throw FabrivalRuntimeError.fvj1TagIsSpecialForm(tag);
     }
 
     Fvj1Stringifier.#openTagged(tag, out);

@@ -19,3 +19,5 @@ Contents:
 * [`fvi` CLI tool](./fvi.md)
 * [`fvi` terminal output](./fvi-tty.md): color, palettes, width, and wrapping
   when `fvi` writes to a terminal.
+* [The `debug` output form](./debug.md): a way to write any value at all, for
+  a person to read.

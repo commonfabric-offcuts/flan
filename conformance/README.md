@@ -18,6 +18,10 @@ The top level groups the areas by what their cases are mostly about:
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
   `fvj1/encodingErrors/`).
 * `json/` holds the areas for JSON and JSONC (`json/core/`, `json/jsonc/`).
+* `debug/` holds the areas for the `debug` output form: values FVAL1 refuses
+  to write, by their tags (`debug/tags/`), runtime values
+  (`debug/runtime/`), and its agreement with FVAL1 for everything else
+  (`debug/core/`).
 * `expression/` holds the areas for the accessor expression language itself,
   such as the method form in general (`expression/method/`).
 * `cli/` holds the areas for `fvi` as a program: read modes and sources,
@@ -39,10 +43,12 @@ Within a group, the cases are separated into directories named for the
 general area being tested, each `<area>/<area>-<what>.txt`; the area is a
 lowerCamel identifier, and the file name repeats it. Every such file is a
 case file in the one format below, and every file begins with a header
-comment saying what it demonstrates. `<what>` names that too. Four names
+comment saying what it demonstrates. `<what>` names that too. Five names
 recur: `round-trips` (canonical text is stable in both output forms),
 `conversions` (non-canonical input and the canonical output it produces),
-`rejects` (texts the parser refuses, with their errors), and `accessors`
+`rejects` (texts the parser refuses, with their errors), `refusals` (values
+that read fine and that the writer refuses, with their errors), and
+`accessors`
 (accessors and methods evaluated against values of the area, successes and
 runtime errors together, one file section per value). Where an area tests
 something else, the name says what: `comments-parsing`, `method-calls`,
@@ -340,8 +346,14 @@ page](../docs/manual/language/fvj1.md#implementation-guarantees) states for
 that measure. Also skipped, and listed by the converter: entries with
 `patches` or `reencode`, which describe a symbol with no registry key, a
 value this language does not have; and a refusal of a text whose top-level
-tag is a `labs` instance type, an unknown tag here. A refusal this project
-does not share and that is not one of those is a finding, and the converter
+tag is a `labs` instance type, an unknown tag here. Also skipped, and listed
+as `AHEAD-OF-SPEC` with its reason: a refusal on the converter's
+ahead-of-spec allowance, a short list of refused entries, by name, whose
+refusal this project deliberately does not share, because it implements the
+tag rule (`agent-log` bl-025) before the `labs` specification does; the list
+is pruned when the specification lands, and an entry on it that the fixture
+no longer refuses, or that this project refuses after all, is a finding. Any
+other refusal this project does not share is a finding, and the converter
 fails. The re-encode step is likewise checked at generation time: where the
 reference implementation writes a different text and the top-level tag is a
 `labs` instance type (whose state the format normalizes, writing `null` for

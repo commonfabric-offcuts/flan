@@ -38,20 +38,24 @@ The JSON value becomes a `FabricValue` by this mapping:
 | `{"/object":<object>}` | `record`, with the inner object's keys taken literally (even ones beginning with `/`) and its values read normally. |
 | `{"/quote":<value>}` | The value read literally: objects become records with their keys as written, arrays become arrays, and nothing is a tagged form or a hole marker. |
 | `{"/<Tag>":<state>}`, `<Tag>` a standard type | The corresponding type, from its state; see the next table. |
-| `{"/<Tag>":<state>}`, any other well-formed tag | `instance` with that tag and the state, read normally, as its payload. |
+| `{"/<Tag>":<state>}`, any other tag (other than `hole`, `object`, and `quote`) | `instance` with that tag and the state, read normally, as its payload. |
 
-A tag is zero or more prefixes, each followed by `.`, then a name, `@`, and a
-version, with nothing before or after. A prefix is a lowercase ASCII letter
-followed by ASCII letters and digits; a name is an uppercase ASCII letter
-followed by ASCII letters and digits; a version is a decimal integer of at
-least 1 with no leading zero. So `Bytes@1`, `Abc123@1234`, `core.Thing@1`, and
-`sys.beep.Boop@1` are tags. A tag's prefixes carry no meaning of their own: a
-prefixed tag which is not a standard type reads as an `instance` like any
-other. Any other key beginning with `/` is a reserved-form violation and is
-refused: a bare `/`, a key that is not a tag (`/bytes@1`, `/Bytes@0`,
-`/Bytes@01`, `/ Bytes@1`, `/Bytes` and `/sys.Boop`, which have no version,
-`/sys.boop@1`, whose name is not capitalized, `/Sys.Boop@1`, whose prefix is,
-and `/sys..Boop@1` and `/.Boop@1`, which have an empty prefix), a reserved key
+A tag is in the [tag syntax](./datatypes/instance.md#syntax) the interchange
+formats share: zero or more prefixes, each followed by `.`, then a name, and
+then `@` and a version, with nothing before or after. Each prefix and the
+name is an ASCII letter followed by ASCII letters and digits, in any case,
+and a version is a decimal integer of at least 1 with no leading zero; the
+version is optional on a tag with no prefix and required on one with a
+prefix. So `Bytes@1`, `Abc123@1234`, `widget`, `core.Thing@1`,
+`Sys.Boop@1`, and `sys.beep.Boop@1` are tags. A tag's prefixes carry no
+meaning of their own: a prefixed tag which is not a standard type reads as an
+`instance` like any other. The names of the special forms, `hole`, `object`,
+and `quote`, are tags by the syntax, but each is read as its form, never as
+an instance. Any other key beginning with `/` is a reserved-form violation
+and is refused: a bare `/`, a key that is not a tag (`/Bytes@0`,
+`/Bytes@01`, `/ Bytes@1`, `/By-tes@1`, `/sys.Boop`, which has a prefix and no
+version, and `/sys..Boop@1` and `/.Boop@1`, which have an empty prefix), a
+reserved key
 in an object that has other keys (`{"/object":{"a":1},"b":2}`,
 `{"/quote":1,"a":1}`), `/hole` anywhere but directly inside an array or with a
 count that is not a positive integer, and `/object` over anything but an
@@ -64,9 +68,10 @@ there is a `bytes`; inside `/quote` nothing is a form, so `{"/object":{...}}`
 there is a record with the key `/object`, and `{"/Bytes@1":"AQ"}` there is a
 record with the key `/Bytes@1` and the string `"AQ"`. `{"/object":{}}` and
 `{"/quote":{}}` are both the empty record. The same rules apply inside the
-payload of an instance, which is read normally: `{"/Link@1":{"/x":1}}` is
-refused, since `/x` is not a tag, while `{"/Link@1":{"/object":{"/x":1}}}`
-is an instance whose payload has the key `/x`.
+payload of an instance, which is read normally: `{"/Link@1":{"/x.y":1}}` is
+refused, since `/x.y` is not a tag, while
+`{"/Link@1":{"/object":{"/x.y":1}}}` is an instance whose payload has the key
+`/x.y`.
 
 The standard types and their states, exactly as the wire format defines them:
 
@@ -182,17 +187,18 @@ those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
 `\uxxxx` (lowercase hex); and every other character, including `/`, DEL, and
 U+2028, as itself.
 
-An instance can be written only if its tag is a tag by the rule above and is
-not one of the standard types in the second table. Writing any other instance
-(or a value containing one) is a
-[runtime error](./errors.md#fvj1-encoding-errors). FVAL's
-[hierarchical tags](./datatypes/instance.md#syntax) are written when they fit
-the rule: `[: com.example.Widget@2: 1. :]` is written as
-`fvj1:{"/com.example.Widget@2":1}`. One that does not fit is refused: a tag
-with no version, such as `core.Globals` (and so the
-[runtime library](../runtime)'s values), one whose prefix is capitalized or
-whose name is not, such as `Com.example.Widget@2` or `com.widget@2`, one with a
-version of `0`, and one which only the quoted syntax can spell.
+An instance can be written only if its tag is a tag by the rule above, is
+not one of the standard types in the second table, and is not the name of a
+special form (`hole`, `object`, or `quote`, which a reader would take as that
+form). Writing any other instance (or a value containing one) is a
+[runtime error](./errors.md#fvj1-encoding-errors). An instance FVAL1 can
+write, FVJ1 can too, but for those standard types and special forms:
+`[: com.example.Widget@2: 1. :]` is written as
+`fvj1:{"/com.example.Widget@2":1}`, and `[: widget: 1. :]` as
+`fvj1:{"/widget":1}`. A tag outside the rule is refused: one with a prefix
+and no version, such as `core.Globals` (and so the
+[runtime library](../runtime)'s values), one with a version of `0`, and one
+which only the quoted syntax can spell.
 
 ## References
 
@@ -200,7 +206,9 @@ version of `0`, and one which only the quoted syntax can spell.
   `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
   the authority this page maps onto this language's types; and section 2.5 of
   `1-fabric-values.md`, the type-tag syntax the format shares with every other
-  interchange format.
+  interchange format, which the tag syntax here extends (any case in each
+  component, and no version required on a tag with no prefix), ahead of the
+  specification.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the layer under
   this format; the [JSON page](./json.md) specifies that layer on its own.
 * ECMA-262 `Number::toString(x, 10)`: the number spellings, the same as the

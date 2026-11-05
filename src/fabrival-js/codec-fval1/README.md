@@ -7,7 +7,11 @@ either as plain text or as a sequence of `@this/output` `Span`s for a
 renderer to style. Its layout code writes each piece of text, with its kind,
 to an `@this/output` `IntfOutputSink`, and the two entry points differ only
 in the sink they hand it (`TextSink` or `SpanSink`), so plain output builds no
-spans. Reading FVAL1 is still `@this/parser`'s `ValueParser`.
+spans. FVAL1 is strict: a value with an instance or hash tag outside the tag
+syntax (`@this/util`'s `TagSyntax`) is refused, never quoted. The layout is
+an instance's, with the writing of a tag its one overridable step, which is
+how `@this/debug`'s `DebugStringifier` shares it. Reading FVAL1 is still
+`@this/parser`'s `ValueParser`.
 
 ## References
 
@@ -20,3 +24,7 @@ spans. Reading FVAL1 is still `@this/parser`'s `ValueParser`.
   adds a trailing `.` for a whole number, per the manual's `float` page.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url,
   for hash payloads.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 2.5: the
+  type-tag syntax of the data model's wire formats, on which the tag syntax
+  the writer enforces is based (through `@this/util`'s `TagSyntax`).

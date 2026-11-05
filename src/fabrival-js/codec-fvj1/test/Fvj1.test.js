@@ -66,15 +66,19 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'[: sys.beep.Boop@1: null :]'}                   | ${'fvj1:{"/sys.beep.Boop@1":null}'}
     ${'[: core.Thing@1: null :]'}                      | ${'fvj1:{"/core.Thing@1":null}'}
     ${'[: sys.Bytes@1: null :]'}                       | ${'fvj1:{"/sys.Bytes@1":null}'}
+    ${'[: widget: 1. :]'}                              | ${'fvj1:{"/widget":1}'}
+    ${'[: Abc: 1. :]'}                                 | ${'fvj1:{"/Abc":1}'}
+    ${'[: Sys.Boop@1: 1. :]'}                          | ${'fvj1:{"/Sys.Boop@1":1}'}
+    ${'[: sys.boop@1: 1. :]'}                          | ${'fvj1:{"/sys.boop@1":1}'}
   `('writes $literal as $text', ({ literal, text }) => {
     expect(Fvj1Stringifier.stringify(ValueParser.parseOne(literal))).toBe(text);
   });
 
-  test('refuses an instance whose tag is not an FVJ1 tag', () => {
+  test('refuses an instance whose tag is not a tag', () => {
     for (const [literal, tag] of [
-      ['[: foo: 1 :]', 'foo'], ['[: Abc: 1 :]', 'Abc'], ['[: "x y": 1 :]', 'x y'],
+      ['[: "x y": 1 :]', 'x y'], ['[: "": 1 :]', ''],
       ['[: Abc@0: 1 :]', 'Abc@0'], ['[: core.Globals: 1 :]', 'core.Globals'],
-      ['[: Sys.Boop@1: 1 :]', 'Sys.Boop@1'], ['[: sys.boop@1: 1 :]', 'sys.boop@1'],
+      ['[: a.widget: 1 :]', 'a.widget'],
       ['[: sys.Boop: 1 :]', 'sys.Boop'], ['[: "sys_x.Boop@1": 1 :]', 'sys_x.Boop@1'],
       ['[: "sys..Boop@1": 1 :]', 'sys..Boop@1'], ['[: ".Boop@1": 1 :]', '.Boop@1']
     ]) {
@@ -82,6 +86,15 @@ describe('Fvj1Stringifier.stringify()', () => {
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FabrivalRuntimeError);
       expect(error.message).toBe(`Cannot write the instance tag \`${tag}\` as FVJ1.`);
+    }
+  });
+
+  test('refuses an instance whose tag is a special form', () => {
+    for (const tag of ['hole', 'object', 'quote']) {
+      const value = ValueParser.parseOne(`[: ${tag}: 1 :]`);
+      const error = thrownBy(() => Fvj1Stringifier.stringify(value));
+      expect(error).toBeInstanceOf(FabrivalRuntimeError);
+      expect(error.message).toBe(`Instance tag \`${tag}\` is an FVJ1 special form.`);
     }
   });
 
@@ -126,6 +139,10 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}'} | ${'[: Link@1: { "/Bytes@1": 1 } :]'}
     ${'fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}'} | ${'[: Error@1: { message: "m", type: "TypeError" } :]'}
     ${'  fvj1:  [ 1 ]  '}                             | ${'[1.]'}
+    ${'fvj1:{"/EpochNsec":"AA"}'}                     | ${'[: EpochNsec: "AA" :]'}
+    ${'fvj1:{"/widget":1}'}                           | ${'[: widget: 1. :]'}
+    ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'[: Sys.Boop@1: 1. :]'}
+    ${'fvj1:{"/Link@1":{"/x":1}}'}                    | ${'[: Link@1: [: x: 1. :] :]'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value = Fvj1Parser.parseOne(text);
     expect(compact(value)).toBe(compact(ValueParser.parseOne(literal)));
@@ -166,10 +183,7 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Bytes@1":"AQ I"}'}              | ${'1:18: Bad state for `Bytes@1`: Invalid base64url character: ` `.'}
     ${'fvj1:{"/Bytes@1":"AR"}'}                | ${'1:18: Bad state for `Bytes@1`: Non-canonical base64url: leftover bits are not zero.'}
     ${'fvj1:[{"/hole":-1}]'}                   | ${'1:16: `/hole` must be a positive integer.'}
-    ${'fvj1:{"/EpochNsec":"AA"}'}              | ${'1:7: Reserved key `/EpochNsec` is not a tag.'}
-    ${'fvj1:{"/Sys.Boop@1":1}'}                | ${'1:7: Reserved key `/Sys.Boop@1` is not a tag.'}
     ${'fvj1:{"/sys..Boop@1":1}'}               | ${'1:7: Reserved key `/sys..Boop@1` is not a tag.'}
-    ${'fvj1:{"/sys.boop@1":1}'}                | ${'1:7: Reserved key `/sys.boop@1` is not a tag.'}
     ${'fvj1:{"/sys.Boop":1}'}                  | ${'1:7: Reserved key `/sys.Boop` is not a tag.'}
     ${'fvj1:{"/SpecialNumber@1":0}'}           | ${'1:26: Bad state for `SpecialNumber@1`: expected a string.'}
     ${'fvj1:{"/RegExp@1":"a"}'}                | ${'1:19: Bad state for `RegExp@1`: expected an object.'}
@@ -178,7 +192,8 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":null,"reason":"error"}}'} | ${'1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.'}
     ${'fvj1:{"/Unavailable@1":{"errorMessage":"m","reason":"pending"}}'} | ${'1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.'}
     ${'fvj1:{"/object":{"a":1},"b":2}'}        | ${'1:7: Reserved key `/object` must be the only key of its object.'}
-    ${'fvj1:{"/Link@1":{"/x":1}}'}             | ${'1:18: Reserved key `/x` is not a tag.'}
+    ${'fvj1:{"/Link@1":{"/x.y":1}}'}           | ${'1:18: Reserved key `/x.y` is not a tag.'}
+    ${'fvj1:{"/Abc@0":1}'}                     | ${'1:7: Reserved key `/Abc@0` is not a tag.'}
     ${'fvj1:"a\\u00"'}                         | ${'1:8: Invalid `\\u` escape; four hex digits must follow.'}
     ${'fvj1:"a\\tb"'}                          | ${'1:8: Control character in a string must be escaped.'}
     ${'fvj1:1 2'}                              | ${'1:8: Unexpected token `2`; expected end of input after the value.'}

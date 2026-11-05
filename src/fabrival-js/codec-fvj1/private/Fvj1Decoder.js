@@ -6,7 +6,7 @@ import {
   FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
-import { Base64Url, StringUtil, TwosComplement } from '@this/util';
+import { Base64Url, StringUtil, TagSyntax, TwosComplement } from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
@@ -135,7 +135,7 @@ export class Fvj1Decoder {
       }
     }
 
-    if (!Fvj1Util.isTag(tag)) {
+    if (!TagSyntax.isTag(tag)) {
       throw FabrivalSyntaxError.fvj1NotATag(
         Fvj1Decoder.#displayKey(key), keyLocation);
     }

@@ -26,12 +26,13 @@ no type of its own: `.type` is `"instance"`, and `.tag` and `.payload` work
 as for any instance. Each page here also names shortcut accessors for the
 payload's fields.
 
-Being an instance, a runtime value is written, hashed, and compared like any
-other: it can be written out in FVAL (for debugging; it is not meant for
-interchange), it has a hash, and an instance parsed from text with the same
-tag and payload is equal to it and indistinguishable from it afterward. The
-convention is only that: the parser accepts a `core.` tag like any other, an
-interchange document is not prevented from using one, and the bare tag
-`core` is an ordinary tag. The one format that refuses a runtime value is
-[FVJ1](../language/fvj1.md), whose tag syntax requires a version, and the
-runtime library's tags have none.
+Being an instance, a runtime value is hashed and compared like any other: it
+has a hash, and an instance parsed from text with the same tag and payload is
+equal to it and indistinguishable from it afterward. It is not meant for
+interchange, and its tag has no version, which the
+[tag syntax](../language/datatypes/instance.md#syntax) of the interchange
+formats requires of a tag with a prefix: so FVAL1 and
+[FVJ1](../language/fvj1.md) both refuse to write it, by the tag alone, and
+the [`debug` form](../debug.md) is how it is written out (for debugging). The
+`core.` convention is only that: the parser accepts a `core.` tag like any
+other, and the bare tag `core` is an ordinary tag.

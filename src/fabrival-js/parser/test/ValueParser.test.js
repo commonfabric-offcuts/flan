@@ -101,6 +101,18 @@ describe('parseOne()', () => {
     expect(compact('{ "__proto__": 1 }')).toBe('{"__proto__":1}');
   });
 
+  test('reads a quoted tag as its string, and an unquoted one beyond the tag syntax', () => {
+    const tagOf = (text) => ValueParser.parseOne(text).tag;
+
+    expect(tagOf('[: "0x": 1 :]')).toBe('0x');
+    expect(tagOf('[: "Odd Tag": 1 :]')).toBe('Odd Tag');
+    expect(tagOf('[: core.Globals: 1 :]')).toBe('core.Globals');
+    expect(tagOf('[: Abc@0: 1 :]')).toBe('Abc@0');
+    expect(tagOf('[# "x-y": AA #]')).toBe('x-y');
+    expect(tagOf('[# a.b: AA #]')).toBe('a.b');
+    expect(tagOf(`[: ${'x'.repeat(300)}: 1 :]`)).toBe('x'.repeat(300));
+  });
+
   test('keeps the last of duplicate record keys', () => {
     expect(compact('{ a: 1, b: 2, a: 3 }')).toBe('{a:3,b:2}');
   });
@@ -113,7 +125,8 @@ describe('parseOne()', () => {
     ${'1e-_5'}        | ${'0.00001'}
     ${'-0b1010_1010'} | ${'-170'}
     ${'[# 0X AB #]'}  | ${'[#0x ab#]'}
-    ${'[: "0x": 1 :]'} | ${'[:"0x":1:]'}
+    ${'[# a@1: AA #]'} | ${'[#a@1:AA#]'}
+    ${'[# a.b@2: AA #]'} | ${'[#a.b@2:AA#]'}
   `('converts $text to $expected', ({ text, expected }) => {
     expect(compact(text)).toBe(expected);
   });
@@ -146,7 +159,8 @@ describe('parseOne()', () => {
     ${'{01: 1}'}                | ${'1:2: Invalid record key: `01`.'}
     ${'{a@1: 1}'}               | ${'1:2: Invalid record key: `a@1`.'}
     ${'[: 1abc: 1 :]'}          | ${'1:4: Invalid tag: `1abc`.'}
-    ${'[# a@1: AA #]'}          | ${'1:4: Invalid tag: `a@1`.'}
+    ${'[# a@01: AA #]'}         | ${'1:4: Invalid tag version: `a@01`.'}
+    ${'[# a.1: AA #]'}          | ${'1:4: Invalid tag: `a.1`.'}
     ${'[void * 02]'}            | ${'1:9: Invalid number: `02`.'}
     ${'[#0x "x" #]'}            | ${'1:6: Unexpected token `"x"`; expected hex digits or `#]`.'}
     ${'[# x: "AA" #]'}          | ${'1:7: Unexpected token `"AA"`; expected base64 digits or `#]`.'}

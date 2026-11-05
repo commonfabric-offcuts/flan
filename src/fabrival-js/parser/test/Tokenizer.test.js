@@ -223,10 +223,13 @@ describe('ValueTokenizer', () => {
     ]);
   });
 
-  test('reads a hierarchical instance tag as one word, only right after `[:`', () => {
+  test('reads a hierarchical tag as one word, only right after `[:` or `[#`', () => {
     expect(summarize(tokensOf('[: a.b.c@2: 1 :]'))).toStrictEqual([
       'punctuation:[:@1:1', 'word:a.b.c@2@1:4', 'punctuation::@1:11',
       'number:1@1:13', 'punctuation::]@1:15', 'end:@1:17'
+    ]);
+    expect(summarize(tokensOf('[# a.b@2: AA #]')).slice(0, 3)).toStrictEqual([
+      'punctuation:[#@1:1', 'word:a.b@2@1:4', 'punctuation::@1:9'
     ]);
     // Whitespace before the tag is fine; a `.` not followed by a word
     // character, or after the version, ends the word.

@@ -64,11 +64,11 @@ $ fvi --write-format=compact < compact-3.fval
 -- < compact-3.fval
 
 indented-4.fval:
-[# "abc def": AAECAwQFBgcI #]
+[# a.b@1: AAECAwQFBgcI #]
 --
 
 compact-4.fval:
-[#"abc def":AAECAwQFBgcI#]
+[#a.b@1:AAECAwQFBgcI#]
 --
 
 $ fvi --write-format=compact < indented-4.fval
@@ -211,11 +211,11 @@ $ fvi --write-format=compact < compact-10.fval
 -- < compact-10.fval
 
 indented-11.fval:
-[# "": AA #]
+[# x@2: AA #]
 --
 
 compact-11.fval:
-[#"":AA#]
+[#x@2:AA#]
 --
 
 $ fvi --write-format=compact < indented-11.fval

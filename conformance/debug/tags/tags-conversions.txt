@@ -1,0 +1,56 @@
+#
+# Non-canonical texts with tags FVAL1 refuses, and the `debug` output each
+# produces: unquoted where the tag fits the unquoted syntax the parser reads
+# (identifiers joined by `.`, with an optional whole number version), quoted
+# otherwise.
+#
+
+source-1.fval:
+[ [: a.b.c@2: 1 :], [: x.Y@3: 2 :], [: core.Globals: 3 :], [: "a.b": 4 :],
+  [: "a..b": 5 :], [: "a.": 6 :], [: "a@1.b": 7 :], [: "a.b@1": 8 :] ]
+--
+
+$ fvi --write-format=debug:compact 'value; value[0].tag; value[2].tag' \
+  < source-1.fval
+[[:a.b.c@2:1:],[:x.Y@3:2:],[:core.Globals:3:],[:a.b:4:],[:"a..b":5:],[:"a.":6:],[:"a@1.b":7:],[:a.b@1:8:]]
+"a.b.c@2"
+"core.Globals"
+--
+
+$ fvi --write-format=debug < source-1.fval
+[
+  [:
+    a.b.c@2: 1
+  :],
+  [:
+    x.Y@3: 2
+  :],
+  [:
+    core.Globals: 3
+  :],
+  [:
+    a.b: 4
+  :],
+  [:
+    "a..b": 5
+  :],
+  [:
+    "a.": 6
+  :],
+  [:
+    "a@1.b": 7
+  :],
+  [:
+    a.b@1: 8
+  :]
+]
+--
+
+source-2.fval:
+[ [# "fid1": AA #], [# "a.b": AA #], [# "a b": AA #], [# "a\n": AA #],
+  [# "x@01": AA #] ]
+--
+
+$ fvi --write-format=debug:compact < source-2.fval
+[[#fid1:AA#],[#a.b:AA#],[#"a b":AA#],[#"a\n":AA#],[#"x@01":AA#]]
+--

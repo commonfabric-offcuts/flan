@@ -25,6 +25,8 @@ describe('WriteFormat', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new WriteFormat('json', true, true))
       .toThrow(FabrivalArgumentError);
+    expect(() => new WriteFormat('debug', false, true))
+      .toThrow(FabrivalArgumentError);
   });
 
   test('has the default `fval1:simple-indented`', () => {
@@ -54,6 +56,9 @@ describe('WriteFormat', () => {
     ${'jsonc:compact'}                 | ${'jsonc'} | ${false} | ${false}
     ${'jsonc:prefixed'}                | ${'jsonc'} | ${true}  | ${true}
     ${'jsonc:compact,prefixed'}        | ${'jsonc'} | ${false} | ${true}
+    ${'debug'}                         | ${'debug'} | ${true}  | ${false}
+    ${'debug:simple-indented'}         | ${'debug'} | ${true}  | ${false}
+    ${'debug:compact'}                 | ${'debug'} | ${false} | ${false}
   `('parses `$text`', ({ text, format, indented, prefixed }) => {
     expect(parts(WriteFormat.parse(text)))
       .toStrictEqual({ format, indented, prefixed });
@@ -81,6 +86,8 @@ describe('WriteFormat', () => {
     ${'fvj1:prefixed'}                | ${'`fvj1` takes no `--write-format` variants.'}
     ${'json:prefixed'}                | ${'`json` does not take the `prefixed` variant (`jsonc` does).'}
     ${'json:compact,prefixed'}        | ${'`json` does not take the `prefixed` variant (`jsonc` does).'}
+    ${'debug:prefixed'}               | ${'`debug` does not take the `prefixed` variant.'}
+    ${'debug:compact,prefixed'}       | ${'`debug` does not take the `prefixed` variant.'}
   `('rejects `$text`', ({ text, message }) => {
     expect(() => WriteFormat.parse(text)).toThrow(FabrivalArgumentError);
     expect(() => WriteFormat.parse(text)).toThrow(message);

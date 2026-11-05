@@ -1,17 +1,24 @@
-import { BaseFabricValue, FabricHash, FabricInteger } from '@this/data-model';
+import {
+  BaseFabricValue, FabricBytes, FabricHash, FabricInteger
+} from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Fabrival } from '@this/fabrival';
 import { Fid1 } from '@this/hash-fid1';
+import { HashSha256 } from '@this/hash-sha256';
 
 describe('Fabrival.init()', () => {
-  test('registers `fid1` by default, and may be called again', () => {
+  test('registers `fid1` and `sha256` by default, and may be called again', () => {
     Fabrival.init();
     Fabrival.init();
 
-    const one = new FabricInteger(1n);
+    const one   = new FabricInteger(1n);
+    const bytes = new FabricBytes(new Uint8Array([1, 2, 3]));
 
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
+    expect(BaseFabricValue.HASH_ALGORITHMS).toContain('sha256');
     expect(one.hashUsing('fid1').equals(Fid1.hash(one))).toBe(true);
+    expect(bytes.hashUsing('sha256').equals(HashSha256.hash(bytes)))
+      .toBe(true);
   });
 
   test('registers the algorithms it is given', () => {

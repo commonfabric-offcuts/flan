@@ -5,11 +5,12 @@ import { FormatSpec } from '#p/FormatSpec';
 /**
  * The `--write-format` option, parsed: `<format>[:<variants>]`, where
  * `<variants>` is a comma-separated list. The formats are `fval1` (the
- * default), `fvj1`, `json`, and `jsonc`; the variants are `simple-indented`
- * (the default for every format but `fvj1`), `compact`, and `prefixed`. A
- * variant list with no format means `fval1:` and that list. `fvj1` takes no
- * variants, and `json` does not take `prefixed` (`jsonc` does: it then
- * starts the output with the mode-line comment).
+ * default), `fvj1`, `json`, `jsonc`, and `debug`; the variants are
+ * `simple-indented` (the default for every format but `fvj1`), `compact`,
+ * and `prefixed`. A variant list with no format means `fval1:` and that
+ * list. `fvj1` takes no variants, and neither `json` nor `debug` takes
+ * `prefixed` (`jsonc` does: it then starts the output with the mode-line
+ * comment).
  */
 export class WriteFormat {
   /** @type {string} The format, one of {@link WriteFormat.FORMATS}. */
@@ -47,6 +48,9 @@ export class WriteFormat {
     } else if ((format === WriteFormat.JSON) && prefixed) {
       throw FabrivalArgumentError.mustBe(
         'prefixed', 'false, for format `json`');
+    } else if ((format === WriteFormat.DEBUG) && prefixed) {
+      throw FabrivalArgumentError.mustBe(
+        'prefixed', 'false, for format `debug`');
     }
 
     this.#format   = format;
@@ -74,7 +78,7 @@ export class WriteFormat {
   // Static members
   //
 
-  /** @type {string} Format: the value syntax, FVAL. */
+  /** @type {string} Format: the value syntax, FVAL1. */
   static FVAL1 = 'fval1';
 
   /** @type {string} Format: the FVJ1 encoding. */
@@ -86,11 +90,15 @@ export class WriteFormat {
   /** @type {string} Format: JSON with comments. */
   static JSONC = 'jsonc';
 
+  /** @type {string} Format: the `debug` form, which never fails. */
+  static DEBUG = 'debug';
+
   /**
    * @type {ReadonlyArray<string>} The formats; the first is the default.
    */
   static FORMATS = Object.freeze([
-    WriteFormat.FVAL1, WriteFormat.FVJ1, WriteFormat.JSON, WriteFormat.JSONC
+    WriteFormat.FVAL1, WriteFormat.FVJ1, WriteFormat.JSON, WriteFormat.JSONC,
+    WriteFormat.DEBUG
   ]);
 
   /** @type {string} Variant: the indented form. */
@@ -147,6 +155,8 @@ export class WriteFormat {
       if (spec.has(WriteFormat.PREFIXED)) {
         if (format === WriteFormat.JSON) {
           throw problem('`json` does not take the `prefixed` variant (`jsonc` does).');
+        } else if (format === WriteFormat.DEBUG) {
+          throw problem('`debug` does not take the `prefixed` variant.');
         }
         prefixed = true;
       }

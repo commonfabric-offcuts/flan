@@ -1,8 +1,8 @@
 import {
   AnsiRenderer, BaseFabricValue, Environment, Expression, FabricGlobals,
   FabricString, FabrivalArgumentError, FabrivalError, FabrivalSyntaxError,
-  Fvj1Parser, Fvj1Stringifier, JsonParser, JsonStringifier, JsoncParser,
-  Palette, Span, Stringifier, Utf8Decoder, ValueParser
+  DebugStringifier, Fvj1Parser, Fvj1Stringifier, JsonParser, JsonStringifier,
+  JsoncParser, Palette, Span, Stringifier, Utf8Decoder, ValueParser
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -88,12 +88,13 @@ Input:
                             \`fval1\`, \`fvj1\`, \`json\`, or \`jsonc\`.
 
 Evaluation:
-  --default-hash=<name>     What \`.hash\` uses: \`fid1\` (default).
+  --default-hash=<name>     What \`.hash\` uses: \`fid1\` (default) or
+                            \`sha256\`.
 
 Output:
   --write-format=<format>[:<variants>]
-                            Formats: \`fval1\` (default), \`fvj1\`, \`json\`, or
-                            \`jsonc\`. Variants, comma-separated:
+                            Formats: \`fval1\` (default), \`fvj1\`, \`json\`,
+                            \`jsonc\`, or \`debug\`. Variants, comma-separated:
                             \`simple-indented\` (default), \`compact\`, and
                             \`prefixed\`; variants alone mean \`fval1:\` and them.
 
@@ -557,6 +558,11 @@ evaluated; 2 for a usage error.`;
           indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT);
       }
 
+      case WriteFormat.DEBUG: {
+        return DebugStringifier.stringify(value,
+          indented ? Stringifier.SIMPLE_INDENTED : Stringifier.COMPACT);
+      }
+
       default: {
         return Stringifier.stringify(
           value, Fvi.#fvalFormatName(indented, prefixed));
@@ -583,6 +589,11 @@ evaluated; 2 for a usage error.`;
       case WriteFormat.JSONC: {
         return JsonStringifier.spans(value,
           indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT);
+      }
+
+      case WriteFormat.DEBUG: {
+        return DebugStringifier.spans(value,
+          indented ? Stringifier.SIMPLE_INDENTED : Stringifier.COMPACT);
       }
 
       default: {

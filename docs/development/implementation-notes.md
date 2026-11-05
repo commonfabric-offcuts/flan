@@ -39,8 +39,9 @@ concrete type. So `BaseFabricValue` keeps a registry of hash algorithm
 classes by name, and `hashUsing()` looks the implementation up there.
 Registration is explicit, not a side effect of loading a module:
 `Fabrival.init()`, in the umbrella package, registers the language's `Fid1`
-(from `@this/hash-fid1`), and is also where a program hooks up an algorithm
-of its own, by listing it in the `hashAlgorithms` option. `HASH_ALGORITHMS`
+(from `@this/hash-fid1`) and `HashSha256` (from `@this/hash-sha256`), and is
+also where a program hooks up an algorithm of its own, by listing it in the
+`hashAlgorithms` option. `HASH_ALGORITHMS`
 on the base reports what is registered, which is what the runtime and the
 CLI validate a name against. The default algorithm that `.hash` uses is not
 state of the value or the expression: `DEFAULT_HASH_ALGORITHM` on the base is

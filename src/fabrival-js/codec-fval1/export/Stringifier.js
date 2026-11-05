@@ -1,18 +1,355 @@
 import { BaseFabricValue, FabricInteger, FabricRecord, FabricString, Hole } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalInternalError } from '@this/error';
+import {
+  FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError
+} from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
-import { Base64Url, IdentifierUtil, StringUtil } from '@this/util';
+import { Base64Url, IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
 
 /**
- * Converter from `FabricValue`s to their text forms, per the language
- * manual: compact single-line form and simple indented form. The text comes
- * either plain ({@link Stringifier.stringify}) or as a sequence of spans
+ * Converter from `FabricValue`s to FVAL1 text, per the language manual:
+ * compact single-line form and simple indented form. The text comes either
+ * plain ({@link Stringifier.stringify}) or as a sequence of spans
  * ({@link Stringifier.spans}), each a piece of text with its kind, which a
  * renderer may style. Both lay the value out with the same code, which
  * writes to an {@link IntfOutputSink}; the two differ only in the sink they
  * pass it, so the plain path builds no spans at all.
+ *
+ * FVAL1 is strict: a value with a tag outside the tag syntax (an instance
+ * tagged `core.Globals` or `"Odd Tag"`, a hash tagged `"x-y"`) is refused,
+ * not quoted. The layout is an instance's, so that a subclass can reuse it
+ * all and differ only in how it writes a tag ({@link #_impl_tagText}): the
+ * `debug` writer (`@this/debug`'s `DebugStringifier`) does so to write every
+ * value. The static entry points write with one shared instance.
  */
 export class Stringifier {
+  /**
+   * Constructs an instance. An instance has no state: its class decides how
+   * tags are written (see {@link #_impl_tagText}).
+   */
+  constructor() {
+    Object.freeze(this);
+  }
+
+  /**
+   * Writes a value in the given format to a sink. This is the entry point a
+   * subclass's own static methods use; {@link Stringifier.stringify} and
+   * {@link Stringifier.spans} wrap it.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} format The format name, one of {@link #FORMATS}.
+   * @param {IntfOutputSink} out Where to write.
+   * @throws {FabrivalRuntimeError} Thrown if the value has a tag that
+   *   {@link #_impl_tagText} refuses.
+   */
+  write(value, format, out) {
+    this.#write(value, format, out);
+  }
+
+  /**
+   * Converts a tag (an instance type tag or a hash algorithm tag) to its
+   * output text. FVAL1 writes a tag only if it fits the tag syntax (see
+   * `@this/util`'s `TagSyntax`), as itself, and refuses any other. A
+   * subclass may write other tags some other way; this is the only
+   * difference the layout code allows.
+   *
+   * @param {string} tag The tag.
+   * @param {boolean} isHash Whether it is a hash algorithm tag (else an
+   *   instance type tag).
+   * @returns {string} The text.
+   * @throws {FabrivalRuntimeError} Thrown if the tag cannot be written.
+   */
+  _impl_tagText(tag, isHash) {
+    if (TagSyntax.isTag(tag)) {
+      return tag;
+    }
+
+    throw isHash
+      ? FabrivalRuntimeError.fval1HashTagNotWritable(tag)
+      : FabrivalRuntimeError.fval1InstanceTagNotWritable(tag);
+  }
+
+  /**
+   * Writes a value in compact form.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  #compact(value, out) {
+    switch (value.typeName) {
+      case 'array': {
+        const elements = value.elements;
+        out.emit(SpanKind.DELIMITER, '[');
+        for (let i = 0; i < elements.length; i++) {
+          if (i !== 0) {
+            out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          const holes = Stringifier.#holesAt(elements, i);
+          if (holes === 0) {
+            this.#compact(elements[i], out);
+          } else {
+            Stringifier.#holes(holes, false, out);
+            i += holes - 1;
+          }
+        }
+        out.emit(SpanKind.DELIMITER, ']');
+        break;
+      }
+
+      case 'bytes': {
+        const bytes = value.value;
+        out.emit(SpanKind.DELIMITER, '[#');
+        out.emit(SpanKind.KEYWORD, '0x');
+        if (bytes.length !== 0) {
+          out.emit(SpanKind.WHITESPACE, ' ');
+          out.emit(SpanKind.BYTES, Stringifier.#hexOf(bytes, 0, bytes.length));
+        }
+        out.emit(SpanKind.DELIMITER, '#]');
+        break;
+      }
+
+      case 'hash': {
+        out.emit(SpanKind.DELIMITER, '[#');
+        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag, true));
+        out.emit(SpanKind.PUNCTUATION, ':');
+        out.emit(SpanKind.BYTES, Base64Url.encode(value.bytes.value));
+        out.emit(SpanKind.DELIMITER, '#]');
+        break;
+      }
+
+      case 'instance': {
+        out.emit(SpanKind.DELIMITER, '[:');
+        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag, false));
+        out.emit(SpanKind.PUNCTUATION, ':');
+        this.#compact(value.payload, out);
+        out.emit(SpanKind.DELIMITER, ':]');
+        break;
+      }
+
+      case 'record': {
+        const keys = value.sortedKeys;
+        out.emit(SpanKind.DELIMITER, '{');
+        for (let i = 0; i < keys.length; i++) {
+          if (i !== 0) {
+            out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          out.emit(SpanKind.KEY, Stringifier.#keyText(keys[i]));
+          out.emit(SpanKind.PUNCTUATION, ':');
+          this.#compact(value.getOrNull(keys[i]), out);
+        }
+        out.emit(SpanKind.DELIMITER, '}');
+        break;
+      }
+
+      default: {
+        const payload = Stringifier.#primitivePayloadOf(value);
+        if (payload === null) {
+          Stringifier.#atom(value, out);
+          break;
+        }
+        out.emit(SpanKind.DELIMITER, '[:');
+        out.emit(SpanKind.TYPE, Stringifier.#primitiveTypeText(value));
+        out.emit(SpanKind.PUNCTUATION, ':');
+        this.#compact(payload, out);
+        out.emit(SpanKind.DELIMITER, ':]');
+        break;
+      }
+    }
+  }
+
+  /**
+   * Writes a value in simple indented form, at the given indentation. The
+   * first line written carries no indentation (the caller places it);
+   * subsequent lines are indented relative to `indent`.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} indent The indentation of the value's nesting level.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  #indented(value, indent, out) {
+    switch (value.typeName) {
+      case 'array': {
+        const elements = value.elements;
+        const inner    = indent + Stringifier.#INDENT;
+        out.emit(SpanKind.DELIMITER, '[');
+        for (let i = 0; i < elements.length; i++) {
+          if (i !== 0) {
+            out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          out.newline(inner);
+          const holes = Stringifier.#holesAt(elements, i);
+          if (holes === 0) {
+            this.#indented(elements[i], inner, out);
+          } else {
+            Stringifier.#holes(holes, true, out);
+            i += holes - 1;
+          }
+        }
+        if (elements.length !== 0) {
+          out.newline(indent);
+        }
+        out.emit(SpanKind.DELIMITER, ']');
+        break;
+      }
+
+      case 'bytes': {
+        Stringifier.#indentedBytes(value.value, indent, out);
+        break;
+      }
+
+      case 'hash': {
+        this.#indentedHash(value, indent, out);
+        break;
+      }
+
+      case 'instance': {
+        const inner = indent + Stringifier.#INDENT;
+        out.emit(SpanKind.DELIMITER, '[:');
+        out.newline(inner);
+        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag, false));
+        out.emit(SpanKind.PUNCTUATION, ':');
+        out.emit(SpanKind.WHITESPACE, ' ');
+        this.#indented(value.payload, inner, out);
+        out.newline(indent);
+        out.emit(SpanKind.DELIMITER, ':]');
+        break;
+      }
+
+      case 'record': {
+        const keys  = value.sortedKeys;
+        const inner = indent + Stringifier.#INDENT;
+        out.emit(SpanKind.DELIMITER, '{');
+        for (let i = 0; i < keys.length; i++) {
+          if (i !== 0) {
+            out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          out.newline(inner);
+          out.emit(SpanKind.KEY, Stringifier.#keyText(keys[i]));
+          out.emit(SpanKind.PUNCTUATION, ':');
+          out.emit(SpanKind.WHITESPACE, ' ');
+          this.#indented(value.getOrNull(keys[i]), inner, out);
+        }
+        if (keys.length !== 0) {
+          out.newline(indent);
+        }
+        out.emit(SpanKind.DELIMITER, '}');
+        break;
+      }
+
+      default: {
+        this.#indentedPrimitive(value, indent, out);
+        break;
+      }
+    }
+  }
+
+  /**
+   * Writes a `hash` value in simple indented form: on one line if its
+   * payload is short enough, otherwise with the payload broken into lines,
+   * each one level in.
+   *
+   * @param {BaseFabricValue} hash The hash.
+   * @param {string} indent The indentation of the value's nesting level.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  #indentedHash(hash, indent, out) {
+    const payload = Base64Url.encode(hash.bytes.value);
+    const perLine = Stringifier.#HASH_CHARS_PER_LINE;
+    const inner   = indent + Stringifier.#INDENT;
+
+    out.emit(SpanKind.DELIMITER, '[#');
+    out.emit(SpanKind.WHITESPACE, ' ');
+    out.emit(SpanKind.TYPE, this._impl_tagText(hash.tag, true));
+    out.emit(SpanKind.PUNCTUATION, ':');
+
+    if (payload.length <= perLine) {
+      out.emit(SpanKind.WHITESPACE, ' ');
+      out.emit(SpanKind.BYTES, payload);
+      out.emit(SpanKind.WHITESPACE, ' ');
+    } else {
+      for (let i = 0; i < payload.length; i += perLine) {
+        out.newline(inner);
+        out.emit(SpanKind.BYTES, payload.slice(i, i + perLine));
+      }
+      out.newline(indent);
+    }
+
+    out.emit(SpanKind.DELIMITER, '#]');
+  }
+
+  /**
+   * Writes a value of a type with no structure of its own in simple indented
+   * form: an atom, or the primitive form of a type with no direct syntax.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} indent The indentation of the value's nesting level.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  #indentedPrimitive(value, indent, out) {
+    const payload = Stringifier.#primitivePayloadOf(value);
+
+    if (payload === null) {
+      Stringifier.#atom(value, out);
+    } else if (payload.typeName === 'record') {
+      // Instance-style: the payload record spreads across lines.
+      const inner = indent + Stringifier.#INDENT;
+      out.emit(SpanKind.DELIMITER, '[:');
+      out.newline(inner);
+      out.emit(SpanKind.TYPE, Stringifier.#primitiveTypeText(value));
+      out.emit(SpanKind.PUNCTUATION, ':');
+      out.emit(SpanKind.WHITESPACE, ' ');
+      this.#indented(payload, inner, out);
+      out.newline(indent);
+      out.emit(SpanKind.DELIMITER, ':]');
+    } else {
+      out.emit(SpanKind.DELIMITER, '[:');
+      out.emit(SpanKind.WHITESPACE, ' ');
+      out.emit(SpanKind.TYPE, Stringifier.#primitiveTypeText(value));
+      out.emit(SpanKind.PUNCTUATION, ':');
+      out.emit(SpanKind.WHITESPACE, ' ');
+      this.#indented(payload, indent, out);
+      out.emit(SpanKind.WHITESPACE, ' ');
+      out.emit(SpanKind.DELIMITER, ':]');
+    }
+  }
+
+  /**
+   * Writes a value in the given format.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} format The format name, one of {@link #FORMATS}.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  #write(value, format, out) {
+    BaseFabricValue.mustBeValue(value);
+
+    switch (format) {
+      case Stringifier.COMPACT: {
+        this.#compact(value, out);
+        return;
+      }
+
+      case Stringifier.SIMPLE_INDENTED: {
+        this.#indented(value, '', out);
+        return;
+      }
+
+      case Stringifier.COMPACT_PREFIXED: {
+        out.emit(SpanKind.PREFIX, Stringifier.#PREFIX);
+        this.#compact(value, out);
+        return;
+      }
+
+      case Stringifier.SIMPLE_INDENTED_PREFIXED: {
+        out.emit(SpanKind.PREFIX, Stringifier.#PREFIX);
+        out.emit(SpanKind.WHITESPACE, ' ');
+        this.#indented(value, '', out);
+        return;
+      }
+    }
+
+    throw FabrivalArgumentError.unknownFormat(format);
+  }
+
   //
   // Static members
   //
@@ -58,6 +395,11 @@ export class Stringifier {
    */
   static #HASH_CHARS_PER_LINE = 48;
 
+  /**
+   * @type {Stringifier} The instance the static entry points write with.
+   */
+  static #INSTANCE = new Stringifier();
+
   /** @type {ReadonlyArray<string>} Each byte value's two hex digits. */
   static #HEX = Object.freeze(Array.from(
     { length: 256 }, (_unused, b) => b.toString(16).padStart(2, '0')));
@@ -69,11 +411,13 @@ export class Stringifier {
    * @param {string} [format] The format name, one of {@link #FORMATS}.
    *   Default {@link #SIMPLE_INDENTED}.
    * @returns {string} The text, with no trailing newline.
+   * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside the
+   *   tag syntax.
    */
   static stringify(value, format = Stringifier.SIMPLE_INDENTED) {
     const out = new TextSink();
 
-    Stringifier.#write(value, format, out);
+    Stringifier.#INSTANCE.#write(value, format, out);
     return out.text;
   }
 
@@ -85,11 +429,13 @@ export class Stringifier {
    * @param {string} [format] The format name, one of {@link #FORMATS}.
    *   Default {@link #SIMPLE_INDENTED}.
    * @returns {ReadonlyArray<Span>} The spans.
+   * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside the
+   *   tag syntax.
    */
   static spans(value, format = Stringifier.SIMPLE_INDENTED) {
     const out = new SpanSink();
 
-    Stringifier.#write(value, format, out);
+    Stringifier.#INSTANCE.#write(value, format, out);
     return out.spans;
   }
 
@@ -129,7 +475,7 @@ export class Stringifier {
 
       case 'symbol': {
         out.emit(SpanKind.SYMBOL,
-          `@${Stringifier.#tagText(value.string, false)}`);
+          `@${Stringifier.#nameText(value.string)}`);
         return;
       }
 
@@ -140,94 +486,6 @@ export class Stringifier {
     }
 
     throw FabrivalInternalError.unexpectedTypeName(value.typeName);
-  }
-
-  /**
-   * Writes a value in compact form.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {IntfOutputSink} out Where to write.
-   */
-  static #compact(value, out) {
-    switch (value.typeName) {
-      case 'array': {
-        const elements = value.elements;
-        out.emit(SpanKind.DELIMITER, '[');
-        for (let i = 0; i < elements.length; i++) {
-          if (i !== 0) {
-            out.emit(SpanKind.PUNCTUATION, ',');
-          }
-          const holes = Stringifier.#holesAt(elements, i);
-          if (holes === 0) {
-            Stringifier.#compact(elements[i], out);
-          } else {
-            Stringifier.#holes(holes, false, out);
-            i += holes - 1;
-          }
-        }
-        out.emit(SpanKind.DELIMITER, ']');
-        break;
-      }
-
-      case 'bytes': {
-        const bytes = value.value;
-        out.emit(SpanKind.DELIMITER, '[#');
-        out.emit(SpanKind.KEYWORD, '0x');
-        if (bytes.length !== 0) {
-          out.emit(SpanKind.WHITESPACE, ' ');
-          out.emit(SpanKind.BYTES, Stringifier.#hexOf(bytes, 0, bytes.length));
-        }
-        out.emit(SpanKind.DELIMITER, '#]');
-        break;
-      }
-
-      case 'hash': {
-        out.emit(SpanKind.DELIMITER, '[#');
-        out.emit(SpanKind.TYPE, Stringifier.#tagText(value.tag, false));
-        out.emit(SpanKind.PUNCTUATION, ':');
-        out.emit(SpanKind.BYTES, Base64Url.encode(value.bytes.value));
-        out.emit(SpanKind.DELIMITER, '#]');
-        break;
-      }
-
-      case 'instance': {
-        out.emit(SpanKind.DELIMITER, '[:');
-        out.emit(SpanKind.TYPE, Stringifier.#tagText(value.tag, true));
-        out.emit(SpanKind.PUNCTUATION, ':');
-        Stringifier.#compact(value.payload, out);
-        out.emit(SpanKind.DELIMITER, ':]');
-        break;
-      }
-
-      case 'record': {
-        const keys = value.sortedKeys;
-        out.emit(SpanKind.DELIMITER, '{');
-        for (let i = 0; i < keys.length; i++) {
-          if (i !== 0) {
-            out.emit(SpanKind.PUNCTUATION, ',');
-          }
-          out.emit(SpanKind.KEY, Stringifier.#keyText(keys[i]));
-          out.emit(SpanKind.PUNCTUATION, ':');
-          Stringifier.#compact(value.getOrNull(keys[i]), out);
-        }
-        out.emit(SpanKind.DELIMITER, '}');
-        break;
-      }
-
-      default: {
-        const payload = Stringifier.#primitivePayloadOf(value);
-        if (payload === null) {
-          Stringifier.#atom(value, out);
-          break;
-        }
-        out.emit(SpanKind.DELIMITER, '[:');
-        out.emit(SpanKind.TYPE, Stringifier.#primitiveTypeText(value));
-        out.emit(SpanKind.PUNCTUATION, ':');
-        Stringifier.#compact(payload, out);
-        out.emit(SpanKind.DELIMITER, ':]');
-        break;
-      }
-    }
   }
 
   /**
@@ -318,92 +576,6 @@ export class Stringifier {
   }
 
   /**
-   * Writes a value in simple indented form, at the given indentation. The
-   * first line written carries no indentation (the caller places it);
-   * subsequent lines are indented relative to `indent`.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {string} indent The indentation of the value's nesting level.
-   * @param {IntfOutputSink} out Where to write.
-   */
-  static #indented(value, indent, out) {
-    switch (value.typeName) {
-      case 'array': {
-        const elements = value.elements;
-        const inner    = indent + Stringifier.#INDENT;
-        out.emit(SpanKind.DELIMITER, '[');
-        for (let i = 0; i < elements.length; i++) {
-          if (i !== 0) {
-            out.emit(SpanKind.PUNCTUATION, ',');
-          }
-          out.newline(inner);
-          const holes = Stringifier.#holesAt(elements, i);
-          if (holes === 0) {
-            Stringifier.#indented(elements[i], inner, out);
-          } else {
-            Stringifier.#holes(holes, true, out);
-            i += holes - 1;
-          }
-        }
-        if (elements.length !== 0) {
-          out.newline(indent);
-        }
-        out.emit(SpanKind.DELIMITER, ']');
-        break;
-      }
-
-      case 'bytes': {
-        Stringifier.#indentedBytes(value.value, indent, out);
-        break;
-      }
-
-      case 'hash': {
-        Stringifier.#indentedHash(value, indent, out);
-        break;
-      }
-
-      case 'instance': {
-        const inner = indent + Stringifier.#INDENT;
-        out.emit(SpanKind.DELIMITER, '[:');
-        out.newline(inner);
-        out.emit(SpanKind.TYPE, Stringifier.#tagText(value.tag, true));
-        out.emit(SpanKind.PUNCTUATION, ':');
-        out.emit(SpanKind.WHITESPACE, ' ');
-        Stringifier.#indented(value.payload, inner, out);
-        out.newline(indent);
-        out.emit(SpanKind.DELIMITER, ':]');
-        break;
-      }
-
-      case 'record': {
-        const keys  = value.sortedKeys;
-        const inner = indent + Stringifier.#INDENT;
-        out.emit(SpanKind.DELIMITER, '{');
-        for (let i = 0; i < keys.length; i++) {
-          if (i !== 0) {
-            out.emit(SpanKind.PUNCTUATION, ',');
-          }
-          out.newline(inner);
-          out.emit(SpanKind.KEY, Stringifier.#keyText(keys[i]));
-          out.emit(SpanKind.PUNCTUATION, ':');
-          out.emit(SpanKind.WHITESPACE, ' ');
-          Stringifier.#indented(value.getOrNull(keys[i]), inner, out);
-        }
-        if (keys.length !== 0) {
-          out.newline(indent);
-        }
-        out.emit(SpanKind.DELIMITER, '}');
-        break;
-      }
-
-      default: {
-        Stringifier.#indentedPrimitive(value, indent, out);
-        break;
-      }
-    }
-  }
-
-  /**
    * Writes a `bytes` value in simple indented form: on one line if it is
    * short enough, otherwise broken into lines, each one level in. Either way
    * the bytes go in groups of four.
@@ -451,76 +623,6 @@ export class Stringifier {
     }
 
     out.emit(SpanKind.DELIMITER, '#]');
-  }
-
-  /**
-   * Writes a `hash` value in simple indented form: on one line if its
-   * payload is short enough, otherwise with the payload broken into lines,
-   * each one level in.
-   *
-   * @param {BaseFabricValue} hash The hash.
-   * @param {string} indent The indentation of the value's nesting level.
-   * @param {IntfOutputSink} out Where to write.
-   */
-  static #indentedHash(hash, indent, out) {
-    const payload = Base64Url.encode(hash.bytes.value);
-    const perLine = Stringifier.#HASH_CHARS_PER_LINE;
-    const inner   = indent + Stringifier.#INDENT;
-
-    out.emit(SpanKind.DELIMITER, '[#');
-    out.emit(SpanKind.WHITESPACE, ' ');
-    out.emit(SpanKind.TYPE, Stringifier.#tagText(hash.tag, false));
-    out.emit(SpanKind.PUNCTUATION, ':');
-
-    if (payload.length <= perLine) {
-      out.emit(SpanKind.WHITESPACE, ' ');
-      out.emit(SpanKind.BYTES, payload);
-      out.emit(SpanKind.WHITESPACE, ' ');
-    } else {
-      for (let i = 0; i < payload.length; i += perLine) {
-        out.newline(inner);
-        out.emit(SpanKind.BYTES, payload.slice(i, i + perLine));
-      }
-      out.newline(indent);
-    }
-
-    out.emit(SpanKind.DELIMITER, '#]');
-  }
-
-  /**
-   * Writes a value of a type with no structure of its own in simple indented
-   * form: an atom, or the primitive form of a type with no direct syntax.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {string} indent The indentation of the value's nesting level.
-   * @param {IntfOutputSink} out Where to write.
-   */
-  static #indentedPrimitive(value, indent, out) {
-    const payload = Stringifier.#primitivePayloadOf(value);
-
-    if (payload === null) {
-      Stringifier.#atom(value, out);
-    } else if (payload.typeName === 'record') {
-      // Instance-style: the payload record spreads across lines.
-      const inner = indent + Stringifier.#INDENT;
-      out.emit(SpanKind.DELIMITER, '[:');
-      out.newline(inner);
-      out.emit(SpanKind.TYPE, Stringifier.#primitiveTypeText(value));
-      out.emit(SpanKind.PUNCTUATION, ':');
-      out.emit(SpanKind.WHITESPACE, ' ');
-      Stringifier.#indented(payload, inner, out);
-      out.newline(indent);
-      out.emit(SpanKind.DELIMITER, ':]');
-    } else {
-      out.emit(SpanKind.DELIMITER, '[:');
-      out.emit(SpanKind.WHITESPACE, ' ');
-      out.emit(SpanKind.TYPE, Stringifier.#primitiveTypeText(value));
-      out.emit(SpanKind.PUNCTUATION, ':');
-      out.emit(SpanKind.WHITESPACE, ' ');
-      Stringifier.#indented(payload, indent, out);
-      out.emit(SpanKind.WHITESPACE, ' ');
-      out.emit(SpanKind.DELIMITER, ':]');
-    }
   }
 
   /**
@@ -596,7 +698,7 @@ export class Stringifier {
    * @returns {string} The text.
    */
   static #primitiveTypeText(value) {
-    return `/${Stringifier.#tagText(value.typeName, false)}`;
+    return `/${Stringifier.#nameText(value.typeName)}`;
   }
 
   /**
@@ -610,67 +712,16 @@ export class Stringifier {
   }
 
   /**
-   * Converts a tag (instance type tag, hash algorithm tag, or symbol string)
-   * to its output text: unquoted if it fits the unquoted syntax, quoted
-   * otherwise.
+   * Converts a symbol's string or a primitive type name to its output text:
+   * unquoted if it is an identifier, quoted otherwise.
    *
-   * @param {string} tag The tag.
-   * @param {boolean} allowVersion Whether an `@<version>` suffix is part of
-   *   the unquoted syntax.
+   * @param {string} name The name.
    * @returns {string} The text.
    */
-  static #tagText(tag, allowVersion) {
-    const match = allowVersion
-      ? /^([^@]*)(?:@(0|[1-9][0-9]*))?$/.exec(tag)
-      : [tag, tag];
-
-    const nameOk = allowVersion
-      ? IdentifierUtil.isHierarchicalIdentifier(match?.[1] ?? '')
-      : IdentifierUtil.isIdentifier(match?.[1] ?? '');
-
-    if (match && nameOk) {
-      return tag;
-    }
-
-    return Stringifier.#stringText(tag);
-  }
-
-  /**
-   * Writes a value in the given format.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {string} format The format name, one of {@link #FORMATS}.
-   * @param {IntfOutputSink} out Where to write.
-   */
-  static #write(value, format, out) {
-    BaseFabricValue.mustBeValue(value);
-
-    switch (format) {
-      case Stringifier.COMPACT: {
-        Stringifier.#compact(value, out);
-        return;
-      }
-
-      case Stringifier.SIMPLE_INDENTED: {
-        Stringifier.#indented(value, '', out);
-        return;
-      }
-
-      case Stringifier.COMPACT_PREFIXED: {
-        out.emit(SpanKind.PREFIX, Stringifier.#PREFIX);
-        Stringifier.#compact(value, out);
-        return;
-      }
-
-      case Stringifier.SIMPLE_INDENTED_PREFIXED: {
-        out.emit(SpanKind.PREFIX, Stringifier.#PREFIX);
-        out.emit(SpanKind.WHITESPACE, ' ');
-        Stringifier.#indented(value, '', out);
-        return;
-      }
-    }
-
-    throw FabrivalArgumentError.unknownFormat(format);
+  static #nameText(name) {
+    return IdentifierUtil.isIdentifier(name)
+      ? name
+      : Stringifier.#stringText(name);
   }
 
   static {

@@ -1,12 +1,14 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
+import { HashSha256 } from '@this/hash-sha256';
 
 /**
  * Library setup. {@link Fabrival.init} wires together the parts of the
  * library that do not find each other on their own, which today means the
  * hash algorithms: the data model's `hashUsing()` looks an algorithm up by
- * name in a registry, and `init()` is what fills the registry. A program
+ * name in a registry, and `init()` is what fills the registry (by default
+ * with the language's `fid1` and `sha256`). A program
  * calls it once before hashing anything (`fvi` does so at startup); calling
  * it again with the same algorithms is harmless.
  */
@@ -22,9 +24,9 @@ export class Fabrival {
    * @param {Array<{ NAME: string, hash: (value: BaseFabricValue) =>
    *   BaseFabricValue }>} [options.hashAlgorithms] The hash algorithm
    *   classes to register, each as `BaseFabricValue.registerHashAlgorithm()`
-   *   takes it. The default is the language's own, `[Fid1]`. A program with
-   *   an algorithm of its own lists it along with `Fid1`, which `.hash`
-   *   needs since `fid1` is the default algorithm.
+   *   takes it. The default is the language's own, `[Fid1, HashSha256]`. A
+   *   program with an algorithm of its own lists it along with `Fid1`, which
+   *   `.hash` needs since `fid1` is the default algorithm.
    * @throws {FabrivalArgumentError} Thrown if `options` is not an object,
    *   has a key other than those above, or has a malformed value.
    */
@@ -33,7 +35,7 @@ export class Fabrival {
       throw FabrivalArgumentError.mustBe('options', 'object');
     }
 
-    const { hashAlgorithms = [Fid1], ...rest } = options;
+    const { hashAlgorithms = [Fid1, HashSha256], ...rest } = options;
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {

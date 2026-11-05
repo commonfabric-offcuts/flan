@@ -31,21 +31,22 @@ export class ValueTokenizer extends BaseTokenizer {
   #stringTokenizer;
 
   /**
-   * @type {?number} The position of the token right after the instance
-   * opener `[:` (the tag), once that token has been scanned, or `null` when
-   * the token scanned last was not `[:` or that tag. A word scanned at this
-   * position is an instance tag, which may be hierarchical (`a.b.c@1`); only
-   * there: elsewhere a `.` after a word is its own token (an expression's
-   * getter step). Keyed by position, not by order, so that peeking at the
-   * tag (which scans it and then rewinds) does not use the context up.
+   * @type {?number} The position of the token right after an instance
+   * opener `[:` or a hash opener `[#` (the tag, if there is one), once that
+   * token has been scanned, or `null` when the token scanned last was not
+   * an opener or that tag. A word scanned at this position is a tag, which
+   * may be hierarchical (`a.b.c@1`); only there: elsewhere a `.` after a word
+   * is its own token (an expression's getter step). Keyed by position, not
+   * by order, so that peeking at the tag (which scans it and then rewinds)
+   * does not use the context up.
    */
   #tagPosition = null;
 
   /**
-   * @type {boolean} Whether the token scanned last was the instance opener
-   * `[:`, so that the next token scanned is its tag.
+   * @type {boolean} Whether the token scanned last was an instance opener
+   * `[:` or a hash opener `[#`, so that the next token scanned may be a tag.
    */
-  #afterInstanceOpen = false;
+  #afterTagOpen = false;
 
   /**
    * Constructs an instance.
@@ -69,7 +70,7 @@ export class ValueTokenizer extends BaseTokenizer {
   _impl_next(mark) {
     const position = mark.position;
 
-    if (this.#afterInstanceOpen) {
+    if (this.#afterTagOpen) {
       this.#tagPosition = position;
     } else if (this.#tagPosition !== position) {
       this.#tagPosition = null;
@@ -77,7 +78,7 @@ export class ValueTokenizer extends BaseTokenizer {
 
     const token = this.#next(mark, this.#tagPosition === position);
 
-    this.#afterInstanceOpen = token.isPunctuation('[:');
+    this.#afterTagOpen = token.isPunctuation('[:') || token.isPunctuation('[#');
     return token;
   }
 
@@ -85,8 +86,8 @@ export class ValueTokenizer extends BaseTokenizer {
    * Scans the next token, with the stream at its first character.
    *
    * @param {Mark} mark Mark at the token's first character.
-   * @param {boolean} isTag Whether the token is an instance tag (the token
-   *   right after `[:`).
+   * @param {boolean} isTag Whether the token is in a tag's place (the token
+   *   right after `[:` or `[#`).
    * @returns {Token} The token.
    */
   #next(mark, isTag) {
@@ -141,14 +142,14 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * Scans the rest of a word, with the stream at its first character: the
-   * run of word characters, then (for an instance tag only) each `.` that a
-   * word character immediately follows along with the run after it, plus an
-   * instance tag's version if one follows (one `@` and whatever word
-   * characters follow it are part of the word). A `.` not followed by a word
-   * character, or anywhere but in a tag, is not part of the word.
+   * run of word characters, then (for a tag only) each `.` that a word
+   * character immediately follows along with the run after it, plus a
+   * version if one follows (one `@` and whatever word characters follow it
+   * are part of the word). A `.` not followed by a word character, or
+   * anywhere but in a tag, is not part of the word.
    *
-   * @param {boolean} isTag Whether the word is an instance tag, which may be
-   *   hierarchical.
+   * @param {boolean} isTag Whether the word is in a tag's place, where it may
+   *   be hierarchical.
    */
   #scanWordRest(isTag) {
     const stream = this._prot_stream;

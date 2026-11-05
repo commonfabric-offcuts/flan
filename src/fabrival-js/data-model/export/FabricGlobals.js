@@ -20,10 +20,12 @@ import { Hole } from '#x/Hole';
  * and `env` (the environment variables, a record of strings). The accessors
  * `.args`, `.argv`, and `.env` are shortcuts to those payload fields.
  *
- * As an instance it is written, hashed, and compared like any other: an
- * instance parsed from `[: core.Globals: { ... } :]` is equal to a globals
- * with the same payload, and nothing distinguishes them afterward. (The FVJ1
- * writer refuses the tag, as it refuses every tag outside its own syntax.)
+ * As an instance it is hashed and compared like any other: an instance
+ * parsed from `[: core.Globals: { ... } :]` is equal to a globals with the
+ * same payload, and nothing distinguishes them afterward. Its tag has a
+ * prefix and no version, so it is outside the interchange tag syntax: the
+ * FVAL1 and FVJ1 writers refuse it, and the `debug` writer writes it as the
+ * instance it is.
  */
 export class FabricGlobals extends FabricInstance {
   /**

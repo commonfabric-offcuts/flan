@@ -54,14 +54,14 @@ Input:
 
 Evaluation:
 
-* `--default-hash=<name>`: The hash algorithm `.hash` uses. Only `fid1` is
-  defined, and it is the default.
+* `--default-hash=<name>`: The hash algorithm `.hash` uses: `fid1` (the
+  default) or `sha256`. See [Hashing](#hashing).
 
 Output:
 
 * `--write-format=<format>[:<variants>]`: How results are written. The
-  formats are `fval1` (the default), `fvj1`, `json`, and `jsonc`; the
-  variants, comma-separated, are `simple-indented` (the default for every
+  formats are `fval1` (the default), `fvj1`, `json`, `jsonc`, and `debug`;
+  the variants, comma-separated, are `simple-indented` (the default for every
   format but `fvj1`), `compact`, and `prefixed`. Variants alone mean `fval1:`
   and those variants, so `compact` is `fval1:compact`. See
   [Output](#output).
@@ -386,7 +386,8 @@ variable bindings, and `fvi` binds exactly two variables:
   command-line arguments (the program as the host names it, then every
   argument exactly as given), and `globals.args` the arguments after the
   expression, translated per `--arg-format`. It is an instance tagged
-  `core.Globals`, written and hashed as one.
+  `core.Globals`, hashed as one; FVAL1 refuses to write it for its tag, and
+  `--write-format=debug` writes it as the instance it is.
 
 Any other variable in the expression list is a usage error, ``Unbound
 variable: `<name>`.``, naming the first such variable in the order written and
@@ -434,10 +435,10 @@ $ fvi 'value[0]' <<<$'[1]\n[2]\n[]\n[4]'
 ### Hashing
 
 The `.hash` accessor is `.hashUsing(<default>)`, where the default hash
-algorithm is `fid1` unless `--default-hash=<name>` names another; see the
-[hashing](./language/hashing.md) page. The option exists so that a future
-algorithm can be chosen. Today the only name accepted is `fid1`, and any
-other is a usage error.
+algorithm is `fid1` unless `--default-hash=<name>` names another, `fid1` or
+`sha256`; see the [hashing](./language/hashing.md) page. Any other name is a
+usage error. (`sha256` hashes only `bytes` values, so with it, `.hash` on any
+other value is an error.)
 
 ```
 $ fvi 'value.hash' <<<'"hello"'
@@ -445,6 +446,9 @@ $ fvi 'value.hash' <<<'"hello"'
 
 $ fvi --default-hash=fid1 'value.hashUsing("fid1")' <<<'"hello"'
 [# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #]
+
+$ fvi --default-hash=sha256 'value.hash' <<<'[# 0x 616263 #]'
+[# sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0 #]
 ```
 
 ## Output
@@ -455,20 +459,27 @@ spelled, so `fvi` with no expression works as a pretty-printer or a normalizer.
 
 The form is selected with `--write-format=<format>[:<variants>]`:
 
-* `<format>` is `fval1` (FVAL, the default), `fvj1`, `json`, or `jsonc`.
+* `<format>` is `fval1` (FVAL, the default), `fvj1`, `json`, `jsonc`, or
+  [`debug`](./debug.md).
 * `<variants>` is a comma-separated list drawn from `simple-indented`,
   `compact`, and `prefixed`. The first two are mutually exclusive, and
   `simple-indented` is what a format without variants gets. `prefixed`
   precedes each FVAL value with `fval1:`, and starts `jsonc` output with its
-  mode line; `json` does not take it, and `fvj1` (which always carries its
-  own prefix) takes no variants at all.
+  mode line; neither `json` nor `debug` takes it, and `fvj1` (which always
+  carries its own prefix) takes no variants at all.
 * A list of variants with no format means `fval1:` and that list: `compact`
   is `fval1:compact`, and `compact,prefixed` is `fval1:compact,prefixed`. A
   variant may not stand in a format's place (`compact:prefixed` is a usage
   error).
 
 An unknown format or variant, an empty or repeated variant, both indentation
-variants, variants on `fvj1`, or `prefixed` on `json` is a usage error.
+variants, variants on `fvj1`, or `prefixed` on `json` or `debug` is a usage
+error.
+
+A result FVAL1 cannot write, a value with an instance or hash tag outside the
+[tag syntax](./language/datatypes/instance.md#syntax) (such as `globals`,
+tagged `core.Globals`), is a runtime error, reported like an access error and
+stopping the run; `--write-format=debug` writes it.
 
 ### Simple indented form (the default)
 
@@ -486,9 +497,9 @@ $ fvi <<<'[#0x 1234 5678#]'
 
 $ fvi <<<$'
   [# goodHash7: AAECAwQFBgcI #]
-  [# "abc def": 0x 000102030405060708 #]'
+  [# "a.digest@1": 0x 000102030405060708 #]'
 [# goodHash7: AAECAwQFBgcI #]
-[# "abc def": AAECAwQFBgcI #]
+[# a.digest@1: AAECAwQFBgcI #]
 
 $ fvi <<<'["x", "y"]'
 [
@@ -533,6 +544,26 @@ fval1:[1,2]
 
 Compact form is the right choice when the output is going to be consumed by
 another program line by line, or compared textually.
+
+### `debug`
+
+`--write-format=debug` writes each result in the [`debug` form](./debug.md),
+which never fails: FVAL1 for every value FVAL1 can write, and otherwise the
+same layout with the tags FVAL1 refuses written anyway. It takes
+`simple-indented` (the default) and `compact`, but not `prefixed`.
+
+```
+$ fvi --no-read --write-format=debug:compact '[: "Odd Tag": [# "x-y": AA #] :]'
+[:"Odd Tag":[#"x-y":AA#]:]
+
+$ fvi --no-read --write-format=debug 'globals' one
+[:
+  core.Globals: {
+    args: [
+      "one"
+    ],
+    ...
+```
 
 ### FVJ1
 
@@ -616,8 +647,9 @@ A value error (status `1`) is any of:
   than one.
 * A `-terminated` string input does not end with its terminator.
 * The expression cannot be evaluated against a value.
-* A result cannot be written in the write format: a value JSON has no form
-  for, or an instance whose tag FVJ1 cannot carry.
+* A result cannot be written in the write format: a value with a tag FVAL1
+  cannot carry, a value JSON has no form for, or an instance whose tag FVJ1
+  cannot carry.
 
 A usage error (status `2`) is any of:
 
@@ -631,7 +663,7 @@ A usage error (status `2`) is any of:
   variant alone on `--read-format`, an empty or repeated variant,
   `simple-indented` with `compact`, `multi` with `whole-file`, two splitting
   variants, a splitting variant on anything but `string` with `multi`,
-  variants on `fvj1`, or `prefixed` on `json`), or
+  variants on `fvj1`, or `prefixed` on `json` or `debug`), or
   `--tty-color`, `--tty-color-mode`,
   `--tty-color-palette`, or `--tty-width` has a malformed value, or
   `--tty-color-palette=@<path>` names stdin (`-`) or a file that cannot be
@@ -729,7 +761,7 @@ See the `README.md` in each of those directories, and
   standalone binary.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project:
   the FVJ1 format (`--read-format=fvj1`, `--write-format=fvj1`) and the `fid1`
-  hash algorithm, through the language manual's pages on them.
+  and `sha256` hash algorithms, through the language manual's pages on them.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON
   (`--read-format=json`, `--write-format=json`, and the `jsonc` variants),
   through the language manual's [JSON page](./language/json.md).

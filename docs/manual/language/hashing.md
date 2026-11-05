@@ -4,7 +4,9 @@ Hashing
 Every value has a hash: a [`hash`](./datatypes/hash.md) value which identifies
 it by content. Two values that are equal have the same hash, whatever their
 source text looked like, and a hash depends on nothing but the value. The
-language defines one hash algorithm, `fid1`, and leaves room for others.
+language defines two hash algorithms: `fid1`, which hashes every value, and
+`sha256`, which hashes a [`bytes`](./datatypes/bytes.md) value's content
+alone.
 
 ```
 $ fvi 'value.hashUsing("fid1")' <<<'{ a: 1, b: "two" }'
@@ -26,10 +28,8 @@ Two accessors expose hashing, and every type supports both:
 * `.hash` -- The same, with the **default hash algorithm**, which is `fid1`
   unless whatever evaluates the expression names another (`fvi` takes one
   from its [`--default-hash`](../fvi.md#hashing) option, and the library from
-  its caller). The option exists so that a future algorithm can be chosen;
-  today only `fid1` is accepted. So a value written down with `.hash` means
-  the same thing wherever it is read, as long as the same default is in
-  force.
+  its caller). So a value written down with `.hash` means the same thing
+  wherever it is read, as long as the same default is in force.
 
 Both yield an ordinary `hash` value, so `.hash.tag` is the algorithm name,
 `.hash.bytes` the digest, and a hash can itself be hashed.
@@ -148,10 +148,32 @@ every entry of the format's own fixture (`conformance/labs/hashFixture/`),
 and the reference implementation's unit tests check the byte streams of the
 format's section 7 examples.
 
+## The `sha256` algorithm
+
+`sha256` is the SHA-256 digest (FIPS 180-4) of a `bytes` value's content,
+with nothing added: the raw digest of exactly those bytes, as a `hash` tagged
+`sha256` with a 32-byte payload. It is defined for `bytes` values only:
+hashing a value of any other type with it is an error, never an encoding of
+the value first, since such a meaning would just be `fid1` under another
+name. (A value that is not a `bytes` has a `fid1` hash, which is SHA-256 over
+the value's byte stream.) A `hash` tagged `sha256` is a valid value whatever
+produced it, `[# sha256: <base64url> #]` included.
+
+```
+$ fvi 'value.hashUsing("sha256")' <<<'[# 0x 616263 #]'
+[# sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0 #]
+
+$ fvi 'value.hashUsing("sha256")' <<<'"abc"'
+fvi: stdin: In step `.hashUsing("sha256")`: Cannot hash a value of type `string` with `sha256`.
+```
+
 ## Errors
 
 * `` Unknown hash algorithm: `<name>`. `` -- `.hashUsing()` was given a
   string naming no algorithm.
+* `` Cannot hash a value of type `<type>` with `<name>`. `` -- The algorithm
+  is not defined for the value's type, as `sha256` is defined only for
+  `bytes`.
 * The [general method errors](./errors.md#runtime-error-catalog) apply to
   `.hashUsing()`: the wrong argument count or an argument that is not a
   string.
@@ -161,8 +183,9 @@ format's section 7 examples.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the byte stream
   `fid1` digests and its tag values, which this page maps this language's types
-  onto; and section 6 of `1-fabric-values.md`, the hashing rules.
-* FIPS 180-4: SHA-256.
+  onto; section 6 of `1-fabric-values.md`, the hashing rules; and
+  `base/content-hash`, the SHA-256 digest primitive.
+* FIPS 180-4: SHA-256, the digest of both algorithms.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
 * [WTF-8](https://simonsapin.github.io/wtf-8/): the encoding of strings with
   unpaired surrogates in the stream.

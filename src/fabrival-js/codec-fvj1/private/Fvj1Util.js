@@ -1,9 +1,10 @@
 import { Base64Url, Base64UrlProblem } from '@this/util';
 
 /**
- * Facts about the FVJ1 format shared by the decoder and the encoder: the tag
- * syntax, the standard types that correspond to fabrival types, and the
- * integer and base64url conventions.
+ * Facts about the FVJ1 format shared by the decoder and the encoder: the
+ * special forms, the standard types that correspond to fabrival types, and
+ * the base64url conventions. The tag syntax itself is `@this/util`'s
+ * `TagSyntax`, which FVAL1 shares.
  */
 export class Fvj1Util {
   //
@@ -14,6 +15,13 @@ export class Fvj1Util {
   static PREFIX = 'fvj1:';
 
   /**
+   * @type {ReadonlyArray<string>} The names of the special forms (`/hole`,
+   * `/object`, `/quote`), which are tags by the syntax but are never read as
+   * instances. An instance may not carry one of these.
+   */
+  static SPECIAL_FORM_TAGS = Object.freeze(['hole', 'object', 'quote']);
+
+  /**
    * @type {ReadonlyArray<string>} The standard type tags which correspond to
    * fabrival types. An instance may not carry one of these.
    */
@@ -22,27 +30,6 @@ export class Fvj1Util {
     'EpochNsec@1', 'Hash@1', 'KeyPair@1', 'RegExp@1', 'SpecialNumber@1',
     'Symbol@1', 'Unavailable@1', 'Undefined@1'
   ]);
-
-  /**
-   * @type {RegExp} Matcher for the tag syntax,
-   * `(<prefix>.)*<Name>@<Version>`, as defined by section 2.5.1 of the `labs`
-   * project's `docs/specs/space-model-formal-spec/1-fabric-values.md`.
-   */
-  static #TAG_REGEX =
-    /^(?:[a-z][A-Za-z0-9]*\.)*[A-Z][A-Za-z0-9]*@[1-9][0-9]*$/;
-
-  /**
-   * Indicates whether a text is a well-formed tag: zero or more prefixes,
-   * each a lowercase ASCII letter followed by ASCII letters and digits and
-   * then `.`; then a name, an uppercase ASCII letter followed by ASCII
-   * letters and digits; then `@` and a decimal version with no leading zero.
-   *
-   * @param {string} text The text.
-   * @returns {boolean} `true` iff it is a tag.
-   */
-  static isTag(text) {
-    return Fvj1Util.#TAG_REGEX.test(text);
-  }
 
   /**
    * Checks a base64url state, padding included, reporting the first problem

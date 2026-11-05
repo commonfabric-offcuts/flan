@@ -1,5 +1,8 @@
 #
-# Writing an instance as FVJ1 fails when its tag cannot be carried.
+# Writing an instance as FVJ1 fails when its tag cannot be carried: a tag
+# outside the tag syntax (which requires a version given a prefix), a
+# standard type, or the name of one of the special forms (`hole`, `object`,
+# `quote`), which a reader would take as that form.
 #
 
 notTag.fval:
@@ -14,16 +17,24 @@ unversioned.fval:
 [: core.Globals: 1 :]
 --
 
-capitalPrefix.fval:
-[: Sys.Boop@1: 1 :]
+prefixUnversioned.fval:
+[: a.widget: 1 :]
 --
 
 zeroVersion.fval:
 [: Abc@0: 1 :]
 --
 
-lowercase.fval:
-[: abc@1: 1 :]
+quote.fval:
+[: quote: { "/a": 1 } :]
+--
+
+object.fval:
+[: object: {} :]
+--
+
+hole.fval:
+[: hole: 1 :]
 --
 
 $ fvi --write-format=fvj1 < notTag.fval
@@ -47,17 +58,31 @@ fvi: stdin: Cannot write the instance tag `core.Globals` as FVJ1.
 --
 exit 1
 
-$ fvi --write-format=fvj1 < lowercase.fval
+$ fvi --write-format=fvj1 < prefixUnversioned.fval
 --
 stderr:
-fvi: stdin: Cannot write the instance tag `abc@1` as FVJ1.
+fvi: stdin: Cannot write the instance tag `a.widget` as FVJ1.
 --
 exit 1
 
-$ fvi --write-format=fvj1 < capitalPrefix.fval
+$ fvi --write-format=fvj1 < quote.fval
 --
 stderr:
-fvi: stdin: Cannot write the instance tag `Sys.Boop@1` as FVJ1.
+fvi: stdin: Instance tag `quote` is an FVJ1 special form.
+--
+exit 1
+
+$ fvi --write-format=fvj1 < object.fval
+--
+stderr:
+fvi: stdin: Instance tag `object` is an FVJ1 special form.
+--
+exit 1
+
+$ fvi --write-format=fvj1 < hole.fval
+--
+stderr:
+fvi: stdin: Instance tag `hole` is an FVJ1 special form.
 --
 exit 1
 

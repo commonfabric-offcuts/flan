@@ -379,8 +379,8 @@ describe('method steps', () => {
     expect(hash.tag).toBe('fid1');
     expect(hash.equals(Fid1.hash(ValueParser.parseOne('[1]')))).toBe(true);
     expect(evaluate('value.hashUsing("fid1").tag', '[1]').value).toBe('fid1');
-    expect(() => evaluate('value.hashUsing("sha256")', '1'))
-      .toThrow('In step `.hashUsing("sha256")`: Unknown hash algorithm: `sha256`.');
+    expect(() => evaluate('value.hashUsing("md5")', '1'))
+      .toThrow('In step `.hashUsing("md5")`: Unknown hash algorithm: `md5`.');
     expect(() => evaluate('value.hashUsing(1)', '"x"'))
       .toThrow('Argument 1 of `.hashUsing()` must be a value of type `string`; got `integer`.');
   });

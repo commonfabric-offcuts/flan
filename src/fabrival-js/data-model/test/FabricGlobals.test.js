@@ -1,8 +1,8 @@
-import { Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricGlobals, FabricInstance, FabricInteger,
   FabricRecord, FabricString, Hole
 } from '@this/data-model';
+import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
@@ -55,8 +55,8 @@ describe('FabricGlobals', () => {
     expect(parsed).not.toBeInstanceOf(FabricGlobals);
     expect(parsed.tag).toBe(FabricGlobals.TAG);
     expect(globals.equals(parsed)).toBe(true);
-    expect(Stringifier.stringify(globals, Stringifier.COMPACT))
-      .toBe(Stringifier.stringify(parsed, Stringifier.COMPACT));
+    expect(DebugStringifier.stringify(globals, DebugStringifier.COMPACT))
+      .toBe(DebugStringifier.stringify(parsed, DebugStringifier.COMPACT));
     expect(globals.hashUsing('fid1').equals(parsed.hashUsing('fid1'))).toBe(true);
   });
 
