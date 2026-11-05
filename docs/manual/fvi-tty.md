@@ -115,15 +115,15 @@ reads the same form. The `light` palette:
 {
   default:      {},
   key:          { bold: true, color: "blue" },
-  string:       { color: 28 },
+  string:       { color: "xterm28" },
   integer:      { color: "red" },
   float:        { color: "red" },
   boolean:      { color: "red" },
   null:         { color: "red" },
   keyword:      { bold: true, dim: true },
-  type:         { color: 28 },
+  type:         { color: "xterm28" },
   bytes:        { color: "magenta" },
-  symbol:       { color: 28 },
+  symbol:       { color: "xterm28" },
   prefix:       { bold: true, dim: true },
   continuation: { dim: true, color: "yellow" }
 }
@@ -136,10 +136,10 @@ The `dark` palette:
   default:      {},
   key:          { bold: true, color: "brightBlue" },
   string:       { color: "green" },
-  integer:      { color: 124 },
-  float:        { color: 124 },
-  boolean:      { color: 124 },
-  null:         { color: 124 },
+  integer:      { color: "#ff5555" },
+  float:        { color: "#ff5555" },
+  boolean:      { color: "#ff5555" },
+  null:         { color: "#ff5555" },
   keyword:      { bold: true, dim: true },
   type:         { color: "green" },
   bytes:        { color: "magenta" },
@@ -188,23 +188,24 @@ the terminal's own color. A `color` or `background` is one of:
 * A string naming a standard color: `black`, `red`, `green`, `yellow`, `blue`,
   `magenta`, `cyan`, or `white`, or the bright one of those, named with
   `bright` in front and the color capitalized, such as `brightGreen`.
-* An integer `0` through `255`: a 256-color index.
+* A string `xterm<N>`, `<N>` being `0` through `255` with no leading zeros,
+  such as `xterm28`: the 256-color index `<N>`.
 * A CSS-style RGB string: `#` and exactly six or exactly three hex digits, in
   either case, such as `"#a6e22e"` or `"#fff"`; three digits stand for six
   with each doubled, so `"#fff"` is `"#ffffff"`.
 * A record giving the color per depth, with any of the keys `ansi16` (a name),
-  `xterm256` (an index), and `rgb` (an RGB string).
+  `xterm256` (an `xterm<N>` string), and `rgb` (an RGB string).
 
 At a depth the color gives outright, that is the color written. A depth it does
 not give is derived from the most precise one it does (`rgb`, else `xterm256`,
-else `ansi16`): upward, a name or an index is its xterm value, the sixteen names
-being indices `0` through `15` and the rest the 6x6x6 cube (levels 0, 95, 135,
-175, 215, 255) and the grayscale ramp (8 through 238 in steps of 10); downward,
-an RGB value goes to the nearest of the 240 cube and ramp colors for `xterm256`,
-and anything goes to the nearest of the sixteen xterm values for `ansi16`,
-nearest meaning the least Euclidean distance in RGB, with the lowest index
-winning a tie. Derivation downward is lossy, and at `ansi16` coarse: two light
-grays such as `#eee` and `#ccc` both become `white` there, though they are
+else `ansi16`): upward, a name or an `xterm<N>` is its xterm value, the sixteen
+names being indices `0` through `15` and the rest the 6x6x6 cube (levels 0, 95,
+135, 175, 215, 255) and the grayscale ramp (8 through 238 in steps of 10);
+downward, an RGB value goes to the nearest of the 240 cube and ramp colors for
+`xterm256`, and anything goes to the nearest of the sixteen xterm values for
+`ansi16`, nearest meaning the least Euclidean distance in RGB, with the lowest
+index winning a tie. Derivation downward is lossy, and at `ansi16` coarse: two
+light grays such as `#eee` and `#ccc` both become `white` there, though they are
 distinct at `xterm256` and `rgb`. The sixteen standard colors, with their xterm
 values, are:
 

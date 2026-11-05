@@ -79,13 +79,15 @@ describe('Color', () => {
   test('reads each value form', () => {
     expect(Color.fromValue(parse('"green"'))).toStrictEqual(Color.GREEN);
     expect(Color.fromValue(parse('"brightCyan"')).codeAnsi16).toBe(96);
-    expect(Color.fromValue(parse('200')).index).toBe(200);
+    expect(Color.fromValue(parse('"xterm200"')).index).toBe(200);
+    expect(Color.fromValue(parse('"xterm0"')).index).toBe(0);
+    expect(Color.fromValue(parse('"xterm255"')).index).toBe(255);
     expect(Color.fromValue(parse('"#a6e22e"')).index).toBe(148);
     expect(Color.fromValue(parse('"#A6E22E"')).rgb).toBe('a6e22e');
     expect(Color.fromValue(parse('"#fff"')).rgb).toBe('ffffff');
     expect(Color.fromValue(parse('"#AbC"')).rgb).toBe('aabbcc');
 
-    const explicit = Color.fromValue(parse('{ ansi16: "red", xterm256: 9, rgb: "#123456" }'));
+    const explicit = Color.fromValue(parse('{ ansi16: "red", xterm256: "xterm9", rgb: "#123456" }'));
 
     expect(explicit.name).toBe('red');
     expect(explicit.index).toBe(9);
@@ -99,15 +101,18 @@ describe('Color', () => {
       expect(() => Color.fromValue(parse(text))).toThrow(message);
     };
 
-    bad('"florp"', 'Invalid color: `"florp"` is neither a standard color name nor an RGB value (`#` and three or six hex digits).');
-    bad('"a6e22e"', 'Invalid color: `"a6e22e"` is neither a standard color name nor an RGB value (`#` and three or six hex digits).');
-    bad('"#a6e2"', 'Invalid color: `"#a6e2"` is neither a standard color name nor an RGB value (`#` and three or six hex digits).');
-    bad('256', 'Invalid color: a 256-color index is an integer 0 through 255.');
-    bad('-1', 'Invalid color: a 256-color index is an integer 0 through 255.');
+    bad('"florp"', 'Invalid color: `"florp"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
+    bad('"a6e22e"', 'Invalid color: `"a6e22e"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
+    bad('"#a6e2"', 'Invalid color: `"#a6e2"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
+    bad('28', 'Invalid color: a value of type `integer` is not a color.');
+    bad('"xterm256"', 'Invalid color: `"xterm256"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
+    bad('"xterm028"', 'Invalid color: `"xterm028"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
+    bad('"xterm"', 'Invalid color: `"xterm"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
     bad('1.5', 'Invalid color: a value of type `float` is not a color.');
     bad('{}', 'Invalid color: no depth given.');
     bad('{ ansi16: 1 }', 'Invalid color: `ansi16` must be a standard color name.');
-    bad('{ xterm256: "red" }', 'Invalid color: `xterm256` must be an integer 0 through 255.');
+    bad('{ xterm256: "red" }', 'Invalid color: `xterm256` must be an `xterm<N>` index, `xterm0` through `xterm255`.');
+    bad('{ xterm256: 9 }', 'Invalid color: `xterm256` must be an `xterm<N>` index, `xterm0` through `xterm255`.');
     bad('{ rgb: 1 }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ rgb: "00cd00" }', 'Invalid color: `rgb` must be an RGB value (`#` and three or six hex digits).');
     bad('{ "24": "red" }', 'Invalid color: unknown depth `24`.');

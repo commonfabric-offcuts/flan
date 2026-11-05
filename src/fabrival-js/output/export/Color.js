@@ -198,10 +198,11 @@ export class Color {
 
   /**
    * Makes a color from a value in the language, as a palette record gives
-   * it: a string naming a standard color, an integer index `0` through
-   * `255`, a CSS-style RGB string (`#` and three or six hex digits, case
-   * insensitive, three digits each doubled), or a record with any of the
-   * keys `ansi16` (a name), `xterm256` (an index), and `rgb` (an RGB string).
+   * it: a string naming a standard color, a string `xterm<N>` naming the
+   * 256-color index `<N>` (`0` through `255`, no leading zeros), a CSS-style
+   * RGB string (`#` and three or six hex digits, case insensitive, three
+   * digits each doubled), or a record with any of the keys `ansi16` (a name),
+   * `xterm256` (an `xterm<N>` string), and `rgb` (an RGB string).
    *
    * @param {BaseFabricValue} value The value.
    * @returns {Color} The color.
@@ -214,28 +215,20 @@ export class Color {
       case 'string': {
         const text = value.value;
 
-        const rgb = Color.#rgbOfCss(text);
+        const rgb   = Color.#rgbOfCss(text);
+        const index = Color.#indexOfXterm(text);
 
         if (Color.NAMES.includes(text)) {
           return new Color({ name: text });
+        } else if (index !== null) {
+          return new Color({ index });
         } else if (rgb !== null) {
           return new Color({ rgb });
         }
 
         throw FabrivalArgumentError.invalidColor(
-          `\`"${text}"\` is neither a standard color name nor an RGB value`
-          + ' (`#` and three or six hex digits)');
-      }
-
-      case 'integer': {
-        const index = value.value;
-
-        if ((index < 0n) || (index > 255n)) {
-          throw FabrivalArgumentError.invalidColor(
-            'a 256-color index is an integer 0 through 255');
-        }
-
-        return new Color({ index: Number(index) });
+          `\`"${text}"\` is not a standard color name, an \`xterm<N>\` index,`
+          + ' or an RGB value (`#` and three or six hex digits)');
       }
 
       case 'record': {
@@ -254,12 +247,15 @@ export class Color {
             }
 
             case 'xterm256': {
-              if ((member.typeName !== 'integer')
-                  || (member.value < 0n) || (member.value > 255n)) {
+              const index = (member.typeName === 'string')
+                ? Color.#indexOfXterm(member.value)
+                : null;
+
+              if (index === null) {
                 throw FabrivalArgumentError.invalidColor(
-                  '`xterm256` must be an integer 0 through 255');
+                  '`xterm256` must be an `xterm<N>` index, `xterm0` through `xterm255`');
               }
-              parts.index = Number(member.value);
+              parts.index = index;
               break;
             }
 
@@ -295,6 +291,25 @@ export class Color {
           `a value of type \`${value.typeName}\` is not a color`);
       }
     }
+  }
+
+  /**
+   * Gets the 256-color index an `xterm<N>` string names, if it is one.
+   *
+   * @param {string} text The text.
+   * @returns {?number} The index, or `null` if the text is not of that form
+   *   (`xterm` then a decimal `0` through `255` with no leading zero).
+   */
+  static #indexOfXterm(text) {
+    const match = /^xterm(0|[1-9][0-9]{0,2})$/.exec(text);
+
+    if (match === null) {
+      return null;
+    }
+
+    const index = Number(match[1]);
+
+    return (index <= 255) ? index : null;
   }
 
   /**

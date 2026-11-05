@@ -121,7 +121,7 @@ describe('Palette', () => {
     const palette = Palette.fromValue(parse(`{
       key:    { bold: true },
       string: { color: "red" },
-      symbol: { bold: true, dim: true, color: 200 },
+      symbol: { bold: true, dim: true, color: "xterm200" },
       float:  {},
       type:   { color: null, bold: null, background: null }
     }`));
@@ -156,6 +156,6 @@ describe('Palette', () => {
     bad('{ key: { bold: 1 } }', '`bold` must be of type `boolean` or `null`.');
     bad('{ key: { dim: "yes" } }', '`dim` must be of type `boolean` or `null`.');
     bad('{ key: { florp: 1 } }', '`style` has unrecognized option `florp`.');
-    bad('{ key: { color: "florp" } }', 'Invalid color: `"florp"` is neither a standard color name nor an RGB value (`#` and three or six hex digits).');
+    bad('{ key: { color: "florp" } }', 'Invalid color: `"florp"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
   });
 });

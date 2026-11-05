@@ -35,6 +35,14 @@ not-a-record.fval:
 [1, 2]
 --
 
+integer-color.fval:
+{ string: { color: 28 } }
+--
+
+xterm-out-of-range.fval:
+{ string: { color: "xterm300" } }
+--
+
 cut-short.fval:
 { a: 1
 --
@@ -131,6 +139,23 @@ $ fvi --write-format=compact --tty-color=on:ansi16 \
 --
 stderr:
 fvi: --tty-color-palette: two-values.fval: 1:4: Unexpected token `{`; expected end of input after the value.
+Try `fvi --help`.
+--
+exit 2
+
+# A 256-color index is the string `xterm<N>`, with `<N>` at most 255.
+$ fvi --tty-color=on --tty-color-palette=@integer-color.fval < one.fval
+--
+stderr:
+fvi: --tty-color-palette: integer-color.fval: Invalid color: a value of type `integer` is not a color.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty-color=on --tty-color-palette=@xterm-out-of-range.fval < one.fval
+--
+stderr:
+fvi: --tty-color-palette: xterm-out-of-range.fval: Invalid color: `"xterm300"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
 Try `fvi --help`.
 --
 exit 2

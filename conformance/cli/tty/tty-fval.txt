@@ -107,7 +107,7 @@ string-rgb-integer-index.fval:
   // under test:
   string: { bold: null, dim: null, color: "#a6e22e", background: null },
   // under test:
-  integer: { bold: null, dim: null, color: 200, background: null },
+  integer: { bold: null, dim: null, color: "xterm200", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
@@ -133,7 +133,7 @@ string-bright-integer-index.fval:
   // under test:
   string: { bold: null, dim: null, color: "brightGreen", background: null },
   // under test:
-  integer: { bold: null, dim: null, color: 200, background: null },
+  integer: { bold: null, dim: null, color: "xterm200", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
@@ -159,7 +159,7 @@ per-depth.fval:
   // under test:
   string: { bold: null, dim: null, color: { ansi16: "red", rgb: "#00cd00" }, background: null },
   // under test:
-  integer: { bold: true, dim: true, color: 7, background: null },
+  integer: { bold: true, dim: true, color: "xterm7", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
@@ -330,7 +330,7 @@ default-dim-bg-integer-bold.fval:
 // The test palette with `default` properties layered per property.
 {
   // under test:
-  default: { bold: null, dim: true, color: null, background: 255 },
+  default: { bold: null, dim: true, color: null, background: "xterm255" },
   punctuation: { bold: null, dim: true, color: null, background: null },
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
@@ -397,7 +397,7 @@ indent-cyan-margin-250.fval:
   // under test:
   indent: { bold: null, dim: null, color: null, background: "cyan" },
   // under test:
-  rightMargin: { bold: null, dim: null, color: null, background: 250 },
+  rightMargin: { bold: null, dim: null, color: null, background: "xterm250" },
   prefix: { bold: null, dim: null, color: "yellow", background: null },
   continuation: { bold: true, dim: null, color: "yellow", background: null }
 }
@@ -998,10 +998,10 @@ undefined\e[0m:],[#\e[38;2;0;135;0mfid1\e[0m:\e[38;2;205;0;205mAQID\e[0m\
 
 $ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=dark \
   < types-2.fval | quote
-"[\e[31m1\e[0m,\e[31m2.5\e[0m,\e[32m\"s\"\e[0m,\e[31mtrue\e[0m,\e[31mnull\e[0m\
-,\e[31mundefined\e[0m,\e[32m@sym\e[0m,[:\e[32mTag@1\e[0m:{}:],[#\e[32mfid1\e[0m\
+"[\e[91m1\e[0m,\e[91m2.5\e[0m,\e[32m\"s\"\e[0m,\e[91mtrue\e[0m,\e[91mnull\e[0m\
+,\e[91mundefined\e[0m,\e[32m@sym\e[0m,[:\e[32mTag@1\e[0m:{}:],[#\e[32mfid1\e[0m\
 :\e[35mAQID\e[0m#],[#\e[1;2m0x\e[0m \e[35m0102\e[0m#],[\e[1;2mvoi\e[0m\e[2;33m\
-\\\e[0m\n\e[1;2md\e[0m*\e[31m2\e[0m],{\e[1;94ma\e[0m:\e[31m1\e[0m},\e[31m\
+\\\e[0m\n\e[1;2md\e[0m*\e[91m2\e[0m],{\e[1;94ma\e[0m:\e[91m1\e[0m},\e[91m\
 nan\e[0m]\n"
 --
 
@@ -1027,5 +1027,5 @@ $ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=light '--tty
 
 $ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=dark '--tty-color-palette={ light: { string: { color: "red" } }, dark: { string: { color: "blue" }, integer: { bold: true } } }' \
   < a-pair.fval | quote
-"{\e[1;94ma\e[0m:[\e[1;31m1\e[0m,\e[34m\"s\"\e[0m]}\n"
+"{\e[1;94ma\e[0m:[\e[1;91m1\e[0m,\e[34m\"s\"\e[0m]}\n"
 --
