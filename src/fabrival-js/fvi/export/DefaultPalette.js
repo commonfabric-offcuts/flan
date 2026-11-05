@@ -21,11 +21,13 @@ export class DefaultPalette {
   float:        { color: "blue" },
   boolean:      { bold: true, color: { ansi16: "blue", rgb: "#5454b4" } },
   null:         { bold: true, color: { ansi16: "blue", rgb: "#5454b4" } },
-  keyword:      { bold: true, dim: true },
+  keyword:      { bold: true, dim: true,
+                color: { ansi16: "brightBlack", rgb: "#604420" } },
   type:         { bold: true, color: "xterm28" },
   bytes:        { color: { ansi16: "magenta", rgb: "#a000a0" } },
   symbol:       { color: "xterm28" },
-  prefix:       { bold: true, dim: true },
+  prefix:       { bold: true, dim: true,
+                color: { ansi16: "brightBlack", rgb: "#604420" } },
   continuation: { dim: true, color: "yellow" }
 }`;
 
@@ -38,11 +40,13 @@ export class DefaultPalette {
   float:        { color: { ansi16: "brightBlue", rgb: "#8484e0" } },
   boolean:      { bold: true, color: { ansi16: "brightBlue", rgb: "#8484e0" } },
   null:         { bold: true, color: { ansi16: "brightBlue", rgb: "#8484e0" } },
-  keyword:      { bold: true, dim: true },
+  keyword:      { bold: true, dim: true,
+                color: { ansi16: "brightBlack", rgb: "#ccb078" } },
   type:         { bold: true, color: "green" },
   bytes:        { color: { ansi16: "brightMagenta", rgb: "#e070e0" } },
   symbol:       { color: "green" },
-  prefix:       { bold: true, dim: true },
+  prefix:       { bold: true, dim: true,
+                color: { ansi16: "brightBlack", rgb: "#ccb078" } },
   continuation: { dim: true, color: "yellow" }
 }`;
 
