@@ -40,20 +40,29 @@ export class WhitespaceTokenizer {
       const c = stream.peek();
 
       if ((c === ' ') || (c === '\n') || (c === '\r') || (c === '\t')) {
-        stream.advance();
-      } else if ((c === '/') && (stream.peek(1) === '/')) {
-        while (!stream.atEnd
-            && (stream.peek() !== '\n') && (stream.peek() !== '\r')) {
-          stream.advance();
-        }
-      } else if ((c === '/') && (stream.peek(1) === '*')) {
-        const location = stream.location;
+        stream.skipRun(WhitespaceTokenizer.#WHITESPACE_RUN_REGEX);
+        continue;
+      } else if (c !== '/') {
+        return;
+      }
+
+      const next = stream.peek(1);
+
+      if (next === '/') {
+        stream.skipRun(WhitespaceTokenizer.#LINE_COMMENT_RUN_REGEX);
+      } else if (next === '*') {
+        const start = stream.position;
+
         stream.advance(2);
-        while (!stream.startsWith('*/')) {
-          if (stream.atEnd) {
-            throw FabrivalSyntaxError.unterminatedBlockComment(location);
+        for (;;) {
+          stream.skipRun(WhitespaceTokenizer.#NOT_STAR_RUN_REGEX);
+          if (stream.startsWith('*/')) {
+            break;
+          } else if (stream.atEnd) {
+            throw FabrivalSyntaxError.unterminatedBlockComment(
+              stream.locationAt(start));
           }
-          stream.advance();
+          stream.advance(); // A `*` not followed by `/`.
         }
         stream.advance(2);
       } else {
@@ -65,6 +74,21 @@ export class WhitespaceTokenizer {
   //
   // Static members
   //
+
+  /**
+   * @type {RegExp} Run regex for the rest of a line comment: everything up to
+   * a line break.
+   */
+  static #LINE_COMMENT_RUN_REGEX = /[^\n\r]*/y;
+
+  /**
+   * @type {RegExp} Run regex for the inside of a block comment up to a `*`,
+   * which might start its end.
+   */
+  static #NOT_STAR_RUN_REGEX = /[^*]*/y;
+
+  /** @type {RegExp} Run regex for whitespace. */
+  static #WHITESPACE_RUN_REGEX = /[ \t\n\r]*/y;
 
   static {
     Object.freeze(this);

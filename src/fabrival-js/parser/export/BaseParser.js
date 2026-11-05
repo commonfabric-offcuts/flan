@@ -40,9 +40,12 @@ export class BaseParser {
    * @param {?string} [path] The file path or other designation of the source
    *   (such as `stdin`), carried into syntax errors' locations; `null` if the
    *   source has no name.
+   * @param {{ errors?: string }} [options] The read options, per
+   *   `CharStream.optionsFrom()`: `errors` is `located` (the default) or
+   *   `minimal`.
    */
-  constructor(source, path = null) {
-    this.#stream    = new CharStream(source, path);
+  constructor(source, path = null, options = {}) {
+    this.#stream    = new CharStream(source, path, options);
     this.#tokenizer = new ValueTokenizer(this.#stream);
     this.#whitespaceTokenizer = new WhitespaceTokenizer(this.#stream);
   }
@@ -104,9 +107,10 @@ export class BaseParser {
   }
 
   /**
-   * Gets the location of the stream's current position.
+   * Gets the location of the stream's current position, for an error.
    *
-   * @returns {{ path: ?string, line: number, column: number }} The location.
+   * @returns {{ path: ?string, line: ?number, column: ?number,
+   *   valueIndex: ?number }} The location.
    */
   _prot_location() {
     return this.#stream.location;

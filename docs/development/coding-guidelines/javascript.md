@@ -111,6 +111,11 @@ loads everywhere else. The selector always has a pure-JS fallback
 (`@noble/hashes`), so nothing depends on the host module being there. The
 linter carves out exactly that file, for exactly that module.
 
+Likewise, `@this/util`'s `Utf8Decoder` uses the host's `TextDecoder` (a web
+platform API, not an ECMAScript built-in) when `globalThis` has one, in its
+`fatal` mode, to decode well-formed input fast; its own scan, which defines
+the rule and locates every problem, does the whole job where there is none.
+
 The other exception is the CLI's own conversation with the terminal,
 `fvi/private/TerminalQuery.js`, which asks the controlling terminal for its
 background color through `/dev/tty`: it is Node-only by nature (the CLI

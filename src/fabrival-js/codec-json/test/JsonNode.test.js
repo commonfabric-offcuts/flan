@@ -1,7 +1,9 @@
 import { JsonEntry, JsonNode } from '@this/codec-json';
 import { FabrivalArgumentError } from '@this/error';
+import { CharStream, Token } from '@this/lexer';
 
-const at = { path: null, line: 1, column: 1 };
+const stream = new CharStream('{"a": 1}', 'f');
+const at     = new Token('number', '1', 1, 6, stream);
 
 describe('JsonNode and JsonEntry', () => {
   test('hold their parts, frozen', () => {
@@ -12,9 +14,12 @@ describe('JsonNode and JsonEntry', () => {
     expect(node.kind).toBe('object');
     expect(node.entries).toStrictEqual([entry]);
     expect(node.items).toStrictEqual([]);
-    expect(node.location).toBe(at);
+    expect(node.token).toBe(at);
+    expect(node.location).toStrictEqual(
+      { path: 'f', line: 1, column: 7, valueIndex: null });
     expect(entry.key).toBe('a');
-    expect(entry.keyLocation).toBe(at);
+    expect(entry.keyToken).toBe(at);
+    expect(entry.keyLocation).toStrictEqual(node.location);
     expect(entry.value).toBe(one);
     expect(Object.isFrozen(node)).toBe(true);
     expect(Object.isFrozen(node.entries)).toBe(true);
@@ -29,6 +34,9 @@ describe('JsonNode and JsonEntry', () => {
     expect(() => new JsonNode('float', 1, at))
       .toThrow(FabrivalArgumentError);
     expect(() => new JsonNode('number', 1, null))
+      .toThrow(FabrivalArgumentError);
+    const location = /** @type {*} */ ({ line: 1, column: 1 });
+    expect(() => new JsonNode('number', 1, location))
       .toThrow(FabrivalArgumentError);
     expect(() => new JsonNode('array', null, at, notNodes))
       .toThrow(FabrivalArgumentError);

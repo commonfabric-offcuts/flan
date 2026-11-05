@@ -1,16 +1,17 @@
 #!/bin/bash
 #
-# Runs the JavaScript writing benchmark. See `docs/development/building.md`.
+# Runs the JavaScript writing and reading benchmarks. See
+# `docs/development/building.md`.
 #
 #     scripts/dev-bench [--build] [--time=<ms>] [--only=<text>] [--styled] \
 #         [--dump=<dir>]
 #
 # Runs every package's benchmark cases (`bench/*.bench.js` in each package of
-# the built tree `out/fabrival-js`: today, the FVAL1, FVJ1, and JSON writers)
-# over a set of generated documents (a record-heavy array, an array of
-# numbers, an array of long strings, and a stream of small values), and
-# reports megabytes of output per second and values per second. `--build` runs
-# `scripts/dev-build --js` first. The other options pass through to the
+# the built tree `out/fabrival-js`: today, the FVAL1, FVJ1, and JSON writers
+# and readers) over a set of generated documents (a record-heavy array, an
+# array of numbers, an array of long strings, and a stream of small values),
+# and reports megabytes of text per second and values per second. `--build`
+# runs `scripts/dev-build --js` first. The other options pass through to the
 # runner, `src/tester/bench/run.js`, whose header says what they do.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"

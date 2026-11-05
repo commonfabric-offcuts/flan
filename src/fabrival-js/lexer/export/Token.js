@@ -3,10 +3,14 @@ import { FabrivalArgumentError } from '@this/error';
 /**
  * One token of source text, as a tokenizer produces it: its kind, its source
  * text (captured as it was scanned), its decoded value (for the kinds that
- * have one), and the location of its first character. The kinds are each
+ * have one), and the position of its first character. The kinds are each
  * tokenizer's to define, with two the base class uses: `punctuation` for a
  * token from a tokenizer's fixed punctuation set, and `end` for the end of
  * the text.
+ *
+ * A token's location (line and column) is not worked out when it is made,
+ * only if it is asked for, which is when a syntax error is being made: see
+ * `CharStream`'s `locationAt()`.
  */
 export class Token {
   /** @type {string} The kind. */
@@ -18,8 +22,14 @@ export class Token {
   /** @type {*} The decoded value, or `null`. */
   #value;
 
-  /** @type {{ path: ?string, line: number, column: number }} The location. */
-  #location;
+  /** @type {number} The absolute position of the first character. */
+  #position;
+
+  /**
+   * @type {{ locationAt: function(number): object }} What locates the
+   * position: the stream the token was read from.
+   */
+  #locator;
 
   /**
    * Constructs an instance.
@@ -29,9 +39,11 @@ export class Token {
    * @param {*} value The decoded value, as the tokenizer defines it for the
    *   kind (the string a string token denotes, the number a well-formed
    *   number token denotes, and so on); `null` where the kind has none.
-   * @param {object} location The location of the first character.
+   * @param {number} position The absolute position of the first character.
+   * @param {{ locationAt: function(number): object }} locator What locates
+   *   the position: the `CharStream` the token was read from.
    */
-  constructor(kind, text, value, location) {
+  constructor(kind, text, value, position, locator) {
     if ((typeof kind !== 'string') || (kind === '')) {
       throw FabrivalArgumentError.mustBe('kind', 'non-empty string');
     }
@@ -39,7 +51,8 @@ export class Token {
     this.#kind     = kind;
     this.#text     = text;
     this.#value    = value;
-    this.#location = Object.freeze({ ...location });
+    this.#position = position;
+    this.#locator  = locator;
     Object.freeze(this);
   }
 
@@ -49,11 +62,17 @@ export class Token {
   }
 
   /**
-   * @returns {{ path: ?string, line: number, column: number }} The location of
-   * the first character.
+   * @returns {{ path: ?string, line: ?number, column: ?number,
+   * valueIndex: ?number }} The location of the first character, frozen. This
+   * is worked out when asked for, for an error.
    */
   get location() {
-    return this.#location;
+    return this.#locator.locationAt(this.#position);
+  }
+
+  /** @returns {number} The absolute position of the first character. */
+  get position() {
+    return this.#position;
   }
 
   /** @returns {string} The source text. */

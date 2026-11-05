@@ -2,7 +2,10 @@
 ==========
 
 General utilities with no knowledge of `FabricValue`s: base64url
-coding, identifier and tag syntax, and code point string comparison.
+coding, identifier and tag syntax, code point string comparison, and strict
+UTF-8 (`Utf8`, and `Utf8Decoder` for input in chunks). Where the host has
+`TextDecoder`, `Utf8Decoder` decodes with it, in its `fatal` mode, and runs its
+own scan only to locate a problem; without it, the scan does everything.
 
 ## References
 
@@ -12,7 +15,9 @@ coding, identifier and tag syntax, and code point string comparison.
   Sequences): the byte ranges the strict decoder accepts.
 * The [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#utf-8-decoder),
   UTF-8 decoder: `Utf8Decoder` classifies a sequence by its lead byte the way
-  that algorithm narrows the lower and upper boundary of the next byte.
+  that algorithm narrows the lower and upper boundary of the next byte; and
+  the standard's `TextDecoder`, which `Utf8Decoder` uses (in its `fatal`
+  mode) where the host has it.
 * [WTF-8](https://simonsapin.github.io/wtf-8/) (Simon Sapin): the encoder's
   treatment of unpaired surrogates.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.

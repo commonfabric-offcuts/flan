@@ -2,43 +2,66 @@ import { FabrivalError } from '#x/FabrivalError';
 
 /**
  * Error reported when text (a value, a stream of values, or an expression)
- * does not parse. Carries the 1-based line and column at which the problem
- * was detected. Construct instances with the static factories, one per
+ * does not parse. Construct instances with the static factories, one per
  * situation; each takes the facts of the situation followed by a `location`,
- * `{ line, column }`.
+ * `{ path, line, column, valueIndex }`, where all but `line` and `column` may
+ * be omitted.
+ *
+ * A located error carries the 1-based line and column at which the problem
+ * was detected, and its message begins with them (and the source path, if
+ * any): `<path>:<line>:<column>: <message>`. A parser asked for minimal
+ * errors (the `errors: 'minimal'` read option) does not track positions, and
+ * its errors have `null` for the line and column; the message is then the
+ * bare message text. Either way, an error from a parser's document level
+ * (reading a series of values, or exactly one) carries the 0-based index of
+ * the value being read, which is the count of values read before it (so
+ * always `0` when reading exactly one value); an error from anywhere else
+ * carries `null`.
  */
 export class FabrivalSyntaxError extends FabrivalError {
   /** @type {?string} The path (or other designation) of the source, if any. */
   #path;
 
-  /** @type {number} The 1-based line number. */
+  /** @type {?number} The 1-based line number, or `null` if not located. */
   #line;
 
-  /** @type {number} The 1-based column number. */
+  /** @type {?number} The 1-based column number, or `null` if not located. */
   #column;
+
+  /**
+   * @type {?number} The 0-based index of the value being read, in a series,
+   * or `null`.
+   */
+  #valueIndex;
 
   /**
    * Constructs an instance.
    *
    * @param {string} message The message, without any location information.
-   * @param {{ path: ?string, line: number, column: number }} location Where
-   *   the problem was detected. `path` is the file path or other designation
-   *   of the source (such as `stdin`), or `null` if the source has no name;
-   *   when present it prefixes the message.
+   * @param {{ path?: ?string, line: ?number, column: ?number,
+   *   valueIndex?: ?number }} location Where the problem was detected.
+   *   `path` is the file path or other designation of the source (such as
+   *   `stdin`), or `null` if the source has no name; when present it
+   *   prefixes a located message. `line` and `column` are both `null` for an
+   *   error that is not located. `valueIndex` is the 0-based index of the
+   *   value being read, when a parser's document level is reading values.
    */
-  constructor(message, { path = null, line, column }) {
-    super(`${(path === null) ? '' : `${path}:`}${line}:${column}: ${message}`);
-    this.#path   = path;
-    this.#line   = line;
-    this.#column = column;
+  constructor(message, { path = null, line, column, valueIndex = null }) {
+    super((line === null)
+      ? message
+      : `${(path === null) ? '' : `${path}:`}${line}:${column}: ${message}`);
+    this.#path       = path;
+    this.#line       = line;
+    this.#column     = column;
+    this.#valueIndex = valueIndex;
   }
 
-  /** @returns {number} The 1-based column number. */
+  /** @returns {?number} The 1-based column number, or `null`. */
   get column() {
     return this.#column;
   }
 
-  /** @returns {number} The 1-based line number. */
+  /** @returns {?number} The 1-based line number, or `null`. */
   get line() {
     return this.#line;
   }
@@ -49,6 +72,15 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   get path() {
     return this.#path;
+  }
+
+  /**
+   * @returns {?number} The 0-based index of the value being read when the
+   * problem was found (so also the count of values read before it), when a
+   * parser's document level was reading values; else `null`.
+   */
+  get valueIndex() {
+    return this.#valueIndex;
   }
 
   //

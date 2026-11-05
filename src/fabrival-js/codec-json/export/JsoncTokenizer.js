@@ -23,21 +23,22 @@ export class JsoncTokenizer extends BaseJsonTokenizer {
     const next = stream.peek(1);
 
     if (next === '/') {
-      while (!stream.atEnd
-          && (stream.peek() !== '\n') && (stream.peek() !== '\r')) {
-        stream.advance();
-      }
+      stream.skipRun(JsoncTokenizer.#LINE_COMMENT_RUN_REGEX);
       return true;
     } else if (next === '*') {
-      const location = stream.location;
+      const start = stream.position;
 
       stream.advance(2);
 
-      while (!stream.startsWith('*/')) {
-        if (stream.atEnd) {
-          throw FabrivalSyntaxError.unterminatedBlockComment(location);
+      for (;;) {
+        stream.skipRun(JsoncTokenizer.#NOT_STAR_RUN_REGEX);
+        if (stream.startsWith('*/')) {
+          break;
+        } else if (stream.atEnd) {
+          throw FabrivalSyntaxError.unterminatedBlockComment(
+            stream.locationAt(start));
         }
-        stream.advance();
+        stream.advance(); // A `*` not followed by `/`.
       }
 
       stream.advance(2);
@@ -50,6 +51,18 @@ export class JsoncTokenizer extends BaseJsonTokenizer {
   //
   // Static members
   //
+
+  /**
+   * @type {RegExp} Run regex for the rest of a line comment: everything up to
+   * a line break.
+   */
+  static #LINE_COMMENT_RUN_REGEX = /[^\n\r]*/y;
+
+  /**
+   * @type {RegExp} Run regex for the inside of a block comment up to a `*`,
+   * which might start its end.
+   */
+  static #NOT_STAR_RUN_REGEX = /[^*]*/y;
 
   static {
     Object.freeze(this);

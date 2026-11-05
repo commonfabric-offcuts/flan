@@ -356,18 +356,25 @@ scripts/dev-bench [--build] [--time=<ms>] [--only=<text>] [--styled] \
 
 Runs the JavaScript benchmarks against the built tree `out/fabrival-js`. A
 package's benchmark cases live in its `bench/` directory, beside `test/`, as
-`<Subject>.bench.js` files that each export `CASES`: a name, whether the case
-is the styled path, and a function that writes a value. Today those are the
-writers: FVAL1 compact and simple indented (`@this/codec-fval1`), FVJ1
-(`@this/codec-fvj1`), and JSON compact and indented (`@this/codec-json`). Each
-case is timed over four generated documents (a record-heavy array, an array
-of numbers, an array of long strings, and a stream of small values written one
-at a time). Each case reports megabytes of output (UTF-8) per
-second, values per second (every value counts, however deeply nested), and
-milliseconds per document. `--time` sets how long each case is timed (default
-1000), after a warmup of a quarter of that; `--only` restricts the run to the
-cases whose name (`<writer>/<document>`, such as `fvj1/records`) contains the
-text; `--styled` adds the styled path (each writer's spans, unrendered);
+`<Subject>.bench.js` files that each export `CASES`. A writing case has a
+name, whether it is the styled path, and a function that writes a value;
+those are the writers: FVAL1 compact and simple indented
+(`@this/codec-fval1`), FVJ1 (`@this/codec-fvj1`), and JSON compact and
+indented (`@this/codec-json`). A reading case (`kind: 'read'`) has a name, a
+function that writes the text it reads (once, before timing), optionally a
+function that prepares that text (to UTF-8 bytes, say), and a function that
+reads it back; those are the readers of the same formats, with each `errors`
+read option (`-read` located, `-read-minimal`), and reading bytes as `fvi`
+does, in 64 KiB chunks through the UTF-8 decoder (`-read-bytes`). Each case
+is timed over four generated documents (a record-heavy array, an array of
+numbers, an array of long strings, and a stream of small values, written one
+at a time, and read as one text of one value per line). Each case reports
+megabytes of text (UTF-8, written or read) per second, values per second
+(every value counts, however deeply nested), and milliseconds per document.
+`--time` sets how long each case is timed (default 1000), after a warmup of a
+quarter of that; `--only` restricts the run to the cases whose name
+(`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`) contains
+the text; `--styled` adds the styled path (each writer's spans, unrendered);
 `--dump` writes each case's text to a file in the given directory, so that
 two versions' outputs can be compared with `cmp`. `--build` runs
 `scripts/dev-build --js` first.
@@ -376,7 +383,7 @@ The generic parts live in the test tooling: the runner,
 `src/tester/bench/run.js`, which finds the cases in the built tree and times
 them, and the documents, which `src/tester/bench/documents.js` makes. That module imports nothing and runs
 anywhere, so another implementation's benchmark can import it and time the
-same documents: the `labs` FVJ1 encoder, for example, under Deno.
+same documents: the `labs` FVJ1 encoder and decoder, for example, under Deno.
 
 ## Placeholder
 

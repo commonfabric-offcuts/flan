@@ -37,21 +37,21 @@ export class Base64UrlTokenizer extends BaseTokenizer {
   // @defaultConstructor
 
   /** @override */
-  _impl_next(mark) {
-    const run    = this._prot_scanRun(Base64UrlTokenizer.#CHAR_REGEX);
+  _impl_next() {
+    const run = this._prot_scanRun(Base64UrlTokenizer.#RUN_REGEX);
 
     if (run !== '') {
-      return this._prot_token('base64url', mark, run);
+      return this._prot_token('base64url', run);
     }
 
     const punctuation =
-      this._prot_punctuation(mark, ValueTokenizer.PUNCTUATION);
+      this._prot_punctuation(ValueTokenizer.PUNCTUATION_REGEX);
 
     if (punctuation !== null) {
       return punctuation;
     }
 
-    return this._prot_unrecognized(mark);
+    return this._prot_unrecognized();
   }
 
   //
@@ -59,10 +59,10 @@ export class Base64UrlTokenizer extends BaseTokenizer {
   //
 
   /**
-   * @type {RegExp} Matcher for a single payload character: the base64url
-   * alphabet, plus `+`, `/`, and `=`.
+   * @type {RegExp} Run regex for payload characters: the base64url alphabet,
+   * plus `+`, `/`, and `=`.
    */
-  static #CHAR_REGEX = /[0-9A-Za-z_+/=-]/;
+  static #RUN_REGEX = /[0-9A-Za-z_+/=-]*/y;
 
   static {
     Object.freeze(this);

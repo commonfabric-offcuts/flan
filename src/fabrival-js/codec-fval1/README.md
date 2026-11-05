@@ -5,7 +5,12 @@ FVAL1, the strict interchange syntax for values. `Fval1Parser` reads it: a
 series of values or exactly one, each optionally prefixed `fval1:`, over
 `@this/parser`'s `BaseValueParser`, refusing as a syntax error any instance
 or hash tag outside the tag syntax (`@this/util`'s `TagSyntax`), quoted tags
-included. `Fval1Stringifier` writes a `FabricValue` in the compact or simple
+included. Its entry points, `parseOne()` and `parseStream()`, take a source
+(a string or an iterator of chunks), a path for error locations, and the read
+options, of which `errors` is `located` (the default) or `minimal`: minimal
+errors have the message without the line and column, and keep the parser from
+holding the text of the value being read (see `@this/lexer`).
+`Fval1Stringifier` writes a `FabricValue` in the compact or simple
 indented output form, optionally with the `fval1:` prefix, either as plain
 text or as a sequence of `@this/output` `Span`s for a renderer to style. Its layout code writes each piece of text, with its kind,
 to an `@this/output` `IntfOutputSink`, and the two entry points differ only

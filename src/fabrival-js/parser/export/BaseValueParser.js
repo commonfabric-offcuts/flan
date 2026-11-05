@@ -36,11 +36,11 @@ import { BaseParser } from '#x/BaseParser';
  *
  * Every character and token this class reads comes through
  * {@link BaseParser}'s seams: the `CharStream` (`_prot_stream`), the
- * tokenizers built on it, and `_prot_next()` / `_prot_peek()`; positions are
- * read only from tokens and the stream, and only to construct errors. That
- * is where a fast-reading source (a source that tracks no positions, per
- * the fast-reading plan) would plug in: a stream and tokenizers of the same
- * shape, with the productions here unchanged.
+ * tokenizers built on it, and `_prot_next()` / `_prot_peek()`. Locations are
+ * asked of tokens and the stream only to construct errors, never while
+ * reading well-formed text, which is what lets the `errors` read option
+ * (located or minimal; see `CharStream`) change what an error carries
+ * without changing anything here.
  */
 export class BaseValueParser extends BaseParser {
   /** @type {HexTokenizer} Tokenizer for hex digits in a `[# #]` form. */
@@ -56,9 +56,11 @@ export class BaseValueParser extends BaseParser {
    *   of chunks delivering it; see `CharStream`.
    * @param {?string} [path] The file path or other designation of the source,
    *   for error locations; `null` if it has none.
+   * @param {{ errors?: string }} [options] The read options; see
+   *   `CharStream.optionsFrom()`.
    */
-  constructor(source, path = null) {
-    super(source, path);
+  constructor(source, path = null, options = {}) {
+    super(source, path, options);
 
     const stream    = this._prot_stream;
     const tokenizer = this._prot_tokenizer;
@@ -88,11 +90,9 @@ export class BaseValueParser extends BaseParser {
    *   the word is not one (in which case nothing is consumed).
    */
   _prot_consumeFormatPrefix(token) {
-    const colon        = this._prot_peek();
-    const { location } = token;
-    const adjacent     = colon.isPunctuation(':')
-      && (colon.location.line === location.line)
-      && (colon.location.column === location.column + token.text.length);
+    const colon    = this._prot_peek();
+    const adjacent = colon.isPunctuation(':')
+      && (colon.position === (token.position + token.text.length));
 
     if (!adjacent) {
       return null;
@@ -211,8 +211,8 @@ export class BaseValueParser extends BaseParser {
    * @returns {FabricBytes} The bytes.
    */
   #parseHexContent(allowEmpty) {
-    let run      = '';
-    let location = null;
+    let run   = '';
+    let first = null; // The first digits token, for errors.
 
     for (;;) {
       const token = this.#hexTokenizer.next();
@@ -228,12 +228,14 @@ export class BaseValueParser extends BaseParser {
         throw FabrivalSyntaxError.invalidHexDigits(token.value, token.location);
       }
 
-      location ??= token.location;
-      run      += token.value;
+      first ??= token;
+      run    += token.value;
     }
 
     if ((run.length % 2) !== 0) {
-      throw FabrivalSyntaxError.oddHexDigits(run, location);
+      // There are digits, so there is a first token.
+      throw FabrivalSyntaxError.oddHexDigits(
+        run, /** @type {Token} */ (first).location);
     }
 
     const bytes = new Uint8Array(run.length / 2);
@@ -255,8 +257,8 @@ export class BaseValueParser extends BaseParser {
    * @returns {FabricBytes} The bytes.
    */
   #parseBase64Content(allowEmpty) {
-    let run      = '';
-    let location = null;
+    let run   = '';
+    let first = null; // The first digits token, for errors.
 
     for (;;) {
       const token = this.#base64UrlTokenizer.next();
@@ -270,8 +272,8 @@ export class BaseValueParser extends BaseParser {
         throw this._prot_mismatch(token, 'base64 digits or `#]`');
       }
 
-      location ??= token.location;
-      run      += token.value;
+      first ??= token;
+      run    += token.value;
     }
 
     if (run === '') {
@@ -281,14 +283,16 @@ export class BaseValueParser extends BaseParser {
     // Recognition rules, in this order: a standard-base64 character, then
     // padding, then what `problemOf()` finds (length, then canonical form).
     // The run can contain nothing else, since the tokenizer scans exactly the
-    // base64url alphabet plus `+`, `/`, and `=`.
-    const standard = /[+/]/.exec(run);
+    // base64url alphabet plus `+`, `/`, and `=`. There are digits, so there
+    // is a first token, which locates any problem.
+    const firstToken = /** @type {Token} */ (first);
+    const standard   = /[+/]/.exec(run);
 
     if (standard !== null) {
       throw FabrivalSyntaxError.hashPayloadStandardBase64Character(
-        standard[0], location);
+        standard[0], firstToken.location);
     } else if (run.includes('=')) {
-      throw FabrivalSyntaxError.hashPayloadPadded(location);
+      throw FabrivalSyntaxError.hashPayloadPadded(firstToken.location);
     }
 
     const problem = Base64Url.problemOf(run);
@@ -299,11 +303,11 @@ export class BaseValueParser extends BaseParser {
       }
 
       case 'badLength': {
-        throw FabrivalSyntaxError.hashPayloadBadLength(location);
+        throw FabrivalSyntaxError.hashPayloadBadLength(firstToken.location);
       }
 
       case 'nonCanonical': {
-        throw FabrivalSyntaxError.hashPayloadNonCanonical(location);
+        throw FabrivalSyntaxError.hashPayloadNonCanonical(firstToken.location);
       }
     }
 
@@ -495,11 +499,10 @@ export class BaseValueParser extends BaseParser {
     }
 
     this._prot_expectPunctuation(':');
-    this._prot_skipWhitespace();
 
-    const location = this._prot_location();
-    const payload  = this.parseValue();
-    const result   = this.#primitiveFromPayload(typeName, payload, location);
+    const first   = this._prot_next();
+    const payload = this.#valueFrom(first);
+    const result  = this.#primitiveFromPayload(typeName, payload, first);
 
     this._prot_expectPunctuation(':]');
 
@@ -508,61 +511,63 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Converts a primitive form's parsed payload to the value it denotes, or
-   * throws a syntax error (positioned at the payload) if the payload does not
-   * fit the type.
+   * throws a syntax error (located at the payload's first token) if the
+   * payload does not fit the type.
    *
    * @param {string} typeName The primitive type name.
    * @param {BaseFabricValue} payload The payload.
-   * @param {object} location Location of the payload, for errors.
+   * @param {Token} first The payload's first token, for errors.
    * @returns {BaseFabricValue} The value.
    */
-  #primitiveFromPayload(typeName, payload, location) {
+  #primitiveFromPayload(typeName, payload, first) {
     switch (typeName) {
       case 'epochNsec':
       case 'epochDay':
       case 'durationNsec':
       case 'durationDay': {
         if (payload.typeName !== 'integer') {
-          throw FabrivalSyntaxError.primitivePayloadWrongType(typeName, 'integer', payload.typeName, location);
+          throw FabrivalSyntaxError.primitivePayloadWrongType(typeName, 'integer', payload.typeName, first.location);
         }
         return new (BaseFabricValue.classForTypeName(typeName))(payload);
       }
 
       case 'keyPair': {
-        const parts = this.#recordParts(typeName, payload, location,
+        const parts = this.#recordParts(typeName, payload, first,
           { algorithm: 'string', publicKey: 'bytes', privateKey: 'bytes' }, []);
         if (parts.algorithm.value === '') {
-          throw FabrivalSyntaxError.primitivePayloadEmptyProperty(typeName, 'algorithm', location);
+          throw FabrivalSyntaxError.primitivePayloadEmptyProperty(typeName, 'algorithm', first.location);
         }
         return new FabricKeyPair(
           parts.algorithm, parts.publicKey, parts.privateKey);
       }
 
       case 'regExp': {
-        const parts = this.#recordParts(typeName, payload, location,
+        const parts = this.#recordParts(typeName, payload, first,
           { source: 'string', flags: 'string', flavor: 'string' }, []);
         return new FabricRegExp(parts.source, parts.flags, parts.flavor);
       }
 
       case 'unavailable': {
-        const parts   = this.#recordParts(typeName, payload, location, { reason: 'string' }, ['errorKind', 'errorMessage']);
+        const parts   = this.#recordParts(typeName, payload, first, { reason: 'string' }, ['errorKind', 'errorMessage']);
         const reason  = parts.reason.value;
         const kind    = parts.errorKind?.value ?? null;
         const message = parts.errorMessage?.value ?? null;
         const isError = (reason === 'error');
 
         if (!FabricUnavailable.REASONS.includes(reason)) {
-          throw FabrivalSyntaxError.unavailableUnknownReason(reason, location);
+          throw FabrivalSyntaxError.unavailableUnknownReason(
+            reason, first.location);
         } else if (isError && (kind === null)) {
-          throw FabrivalSyntaxError.unavailableErrorNeedsKind(location);
+          throw FabrivalSyntaxError.unavailableErrorNeedsKind(first.location);
         } else if (!isError && (kind !== null)) {
           throw FabrivalSyntaxError.unavailableReasonTakesNoKind(
-            reason, location);
+            reason, first.location);
         } else if (!isError && (message !== null)) {
           throw FabrivalSyntaxError.unavailableReasonTakesNoMessage(
-            reason, location);
+            reason, first.location);
         } else if (isError && !FabricUnavailable.ERROR_KINDS.includes(kind)) {
-          throw FabrivalSyntaxError.unavailableUnknownErrorKind(kind, location);
+          throw FabrivalSyntaxError.unavailableUnknownErrorKind(
+            kind, first.location);
         }
 
         return new FabricUnavailable(
@@ -573,7 +578,7 @@ export class BaseValueParser extends BaseParser {
         // A type with a direct syntax: the payload must simply be of that type.
         if (payload.typeName !== typeName) {
           throw FabrivalSyntaxError.primitivePayloadWrongType(
-            typeName, typeName, payload.typeName, location);
+            typeName, typeName, payload.typeName, first.location);
         }
         return payload;
       }
@@ -586,16 +591,16 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {string} typeName The primitive type name, for errors.
    * @param {BaseFabricValue} payload The payload.
-   * @param {object} location Location of the payload, for errors.
+   * @param {Token} first The payload's first token, for errors.
    * @param {object} required Map from required key to the type name its value
    *   must have.
    * @param {Array<string>} optional Optional keys, each of which must be a
    *   string if present.
    * @returns {object} Map from key to part value, for the keys present.
    */
-  #recordParts(typeName, payload, location, required, optional) {
+  #recordParts(typeName, payload, first, required, optional) {
     if (payload.typeName !== 'record') {
-      throw FabrivalSyntaxError.primitivePayloadWrongType(typeName, 'record', payload.typeName, location);
+      throw FabrivalSyntaxError.primitivePayloadWrongType(typeName, 'record', payload.typeName, first.location);
     }
 
     const result = {};
@@ -605,10 +610,10 @@ export class BaseValueParser extends BaseParser {
 
       if (wantType === null) {
         throw FabrivalSyntaxError.primitivePayloadExtraProperty(
-          typeName, key, location);
+          typeName, key, first.location);
       } else if (value.typeName !== wantType) {
         throw FabrivalSyntaxError.primitivePayloadPropertyWrongType(
-          typeName, key, wantType, value.typeName, location);
+          typeName, key, wantType, value.typeName, first.location);
       }
 
       result[key] = value;
@@ -617,7 +622,7 @@ export class BaseValueParser extends BaseParser {
     for (const key of Object.keys(required)) {
       if (!(key in result)) {
         throw FabrivalSyntaxError.primitivePayloadMissingProperty(
-          typeName, key, location);
+          typeName, key, first.location);
       }
     }
 

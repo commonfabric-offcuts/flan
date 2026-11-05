@@ -1,17 +1,18 @@
 import { FabrivalArgumentError } from '@this/error';
+import { Token } from '@this/lexer';
 
 import { JsonNode } from '#x/JsonNode';
 
 /**
- * One member of a JSON object as read from the text: its key, where the key
- * starts, and its value.
+ * One member of a JSON object as read from the text: its key, the key's
+ * token (which says where it starts), and its value.
  */
 export class JsonEntry {
   /** @type {string} The key. */
   #key;
 
-  /** @type {{ path: ?string, line: number, column: number }} Key location. */
-  #keyLocation;
+  /** @type {Token} The key's token. */
+  #keyToken;
 
   /** @type {JsonNode} The member's value. */
   #value;
@@ -20,22 +21,21 @@ export class JsonEntry {
    * Constructs an instance.
    *
    * @param {string} key The key.
-   * @param {{ path: ?string, line: number, column: number }} keyLocation
-   *   Where the key starts.
+   * @param {Token} keyToken The key's token.
    * @param {JsonNode} value The member's value.
    */
-  constructor(key, keyLocation, value) {
+  constructor(key, keyToken, value) {
     if (typeof key !== 'string') {
       throw FabrivalArgumentError.mustBe('key', 'string');
-    } else if (!JsonNode.isLocation(keyLocation)) {
-      throw FabrivalArgumentError.mustBe('keyLocation', 'location');
+    } else if (!(keyToken instanceof Token)) {
+      throw FabrivalArgumentError.mustBe('keyToken', 'Token');
     } else if (!(value instanceof JsonNode)) {
       throw FabrivalArgumentError.mustBe('value', 'JsonNode');
     }
 
-    this.#key         = key;
-    this.#keyLocation = keyLocation;
-    this.#value       = value;
+    this.#key      = key;
+    this.#keyToken = keyToken;
+    this.#value    = value;
     Object.freeze(this);
   }
 
@@ -45,11 +45,16 @@ export class JsonEntry {
   }
 
   /**
-   * @returns {{ path: ?string, line: number, column: number }} Where the key
-   * starts.
+   * @returns {{ path: ?string, line: ?number, column: ?number,
+   * valueIndex: ?number }} Where the key starts, worked out when asked for.
    */
   get keyLocation() {
-    return this.#keyLocation;
+    return this.#keyToken.location;
+  }
+
+  /** @returns {Token} The key's token. */
+  get keyToken() {
+    return this.#keyToken;
   }
 
   /** @returns {JsonNode} The member's value. */

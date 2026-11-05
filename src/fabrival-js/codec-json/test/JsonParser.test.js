@@ -225,3 +225,24 @@ describe('BaseJsonParser', () => {
     expect(new JsoncParser('1')).toBeInstanceOf(BaseJsonParser);
   });
 });
+
+describe.each(PARSERS)('$name with the `errors` read option', ({ Parser }) => {
+  test('minimal: the bare message and the value index', () => {
+    const text = '1\n{"a": 1, "a": 2}';
+    /** @type {*} */
+    let   caught = null;
+
+    try {
+      [...Parser.parseStream(text, null, { errors: 'minimal' })];
+    } catch (e) {
+      caught = e;
+    }
+
+    expect(caught).toBeInstanceOf(FabrivalSyntaxError);
+    expect(caught.message).toBe('Duplicate key: `a`.');
+    expect([caught.line, caught.column, caught.valueIndex])
+      .toStrictEqual([null, null, 1]);
+    expect(() => Parser.parseOne(text, null, { errors: 'located' }))
+      .toThrow('2:1: Unexpected token `{`; expected end of input after the value.');
+  });
+});

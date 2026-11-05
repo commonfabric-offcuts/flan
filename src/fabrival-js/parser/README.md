@@ -8,8 +8,10 @@ The concrete value grammars live with their users: FVAL1 in
 `@this/codec-fval1` (`Fval1Parser`), and the `fvi` language syntax's literals
 in `@this/expression`. The tokenizers for the value syntax are private to
 this package; they are built on `@this/lexer`. Every character and token goes
-through `CharStream` and the tokenizers, which is where a fast-reading source
-(one that tracks no positions) would plug in.
+through `CharStream` and the tokenizers, and the productions ask for a
+location only to make an error, which is how the `errors` read option
+(`located` or `minimal`; see `@this/lexer`) changes what errors carry without
+changing the grammar.
 
 ## References
 

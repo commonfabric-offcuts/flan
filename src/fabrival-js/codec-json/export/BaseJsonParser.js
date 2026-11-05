@@ -23,6 +23,10 @@ import { JsonReader } from '#x/JsonReader';
  * that is it; nothing is ever read as an `integer`. Every object becomes a
  * `record` and every array an `array`. There is no mapping for any other
  * type, so none is attempted: death before confusion.
+ *
+ * The entry points take the read options of `@this/lexer`'s `CharStream`, of
+ * which `errors` chooses between `located` errors (the default) and
+ * `minimal` ones; well-formed text is read the same way either way.
  */
 export class BaseJsonParser {
   /** @type {CharStream} The stream over the text. */
@@ -39,9 +43,11 @@ export class BaseJsonParser {
    * @param {?string} [path] The file path or other designation of the source
    *   (such as `stdin`), carried into syntax errors' locations; `null` if the
    *   source has no name.
+   * @param {{ errors?: string }} [options] The read options; see
+   *   `CharStream.optionsFrom()`.
    */
-  constructor(source, path = null) {
-    this.#stream = new CharStream(source, path);
+  constructor(source, path = null, options = {}) {
+    this.#stream = new CharStream(source, path, options);
     this.#reader = new JsonReader(this._impl_newTokenizer(this.#stream));
   }
 
@@ -58,6 +64,8 @@ export class BaseJsonParser {
     const tokenizer = this.#reader.tokenizer;
 
     for (;;) {
+      this.#stream.beginValue();
+
       if (tokenizer.peek().kind === 'end') {
         return;
       }
@@ -76,6 +84,8 @@ export class BaseJsonParser {
    */
   parseExactlyOne() {
     const tokenizer = this.#reader.tokenizer;
+
+    this.#stream.beginValue();
 
     if (tokenizer.peek().kind === 'end') {
       throw FabrivalSyntaxError.noValue(tokenizer.next().location);
@@ -116,10 +126,12 @@ export class BaseJsonParser {
    *   chunks delivering it.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
+   * @param {{ errors?: string }} [options] The read options: `errors` is
+   *   `located` (the default) or `minimal`; see `CharStream.optionsFrom()`.
    * @returns {BaseFabricValue} The value.
    */
-  static parseOne(source, path = null) {
-    return new this(source, path).parseExactlyOne();
+  static parseOne(source, path = null, options = {}) {
+    return new this(source, path, options).parseExactlyOne();
   }
 
   /**
@@ -131,10 +143,12 @@ export class BaseJsonParser {
    *   chunks delivering it.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
+   * @param {{ errors?: string }} [options] The read options: `errors` is
+   *   `located` (the default) or `minimal`; see `CharStream.optionsFrom()`.
    * @returns {object} Iterator over the values, in order.
    */
-  static parseStream(source, path = null) {
-    return new this(source, path).parseAll();
+  static parseStream(source, path = null, options = {}) {
+    return new this(source, path, options).parseAll();
   }
 
   /**

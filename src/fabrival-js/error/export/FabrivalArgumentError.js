@@ -39,6 +39,27 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * A stream mark used while a mark taken after it is still live: marks nest,
+   * so each is used before any mark taken before it.
+   *
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static markOutOfOrder() {
+    return new FabrivalArgumentError('A mark taken later is still live; marks are used in the reverse of the order they were taken.');
+  }
+
+  /**
+   * A request for the location of a position in a stream whose text there
+   * has already been let go (it is before the start of the current value).
+   *
+   * @param {number} position The position.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static positionNotRetained(position) {
+    return new FabrivalArgumentError(`The text at position ${position} is no longer retained, so it cannot be located.`);
+  }
+
+  /**
    * An attempt to instantiate an abstract class directly.
    *
    * @param {string} className The class.
@@ -364,6 +385,20 @@ export class FabrivalArgumentError extends FabrivalError {
    */
   static mustHaveProperty(argumentName, propertyName, typeName) {
     return new FabrivalArgumentError(`\`${argumentName}\` must have a \`${propertyName}\` of type \`${typeName}\`.`);
+  }
+
+  /**
+   * An option whose value is not one of the values it takes.
+   *
+   * @param {string} optionName The option name.
+   * @param {ReadonlyArray<string>} values The values it takes.
+   * @param {*} actual The value given.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static mustBeOptionValue(optionName, values, actual) {
+    const quoted = values.map((v) => `\`${v}\``).join(' or ');
+
+    return new FabrivalArgumentError(`Option \`${optionName}\` must be ${quoted}; got \`${FabrivalArgumentError.#describe(actual)}\`.`);
   }
 
   /**

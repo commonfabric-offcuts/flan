@@ -18,6 +18,13 @@ import { TagSyntax } from '@this/util';
  * `TagSyntax`), written unquoted. A quoted tag, or an unquoted one beyond
  * the tag syntax (`core.Globals`, `Abc@0`), is a syntax error here; such
  * tags are the `fvi` language syntax's, which reads them in an expression.
+ *
+ * Both entry points take the read options of `@this/lexer`'s `CharStream`,
+ * of which `errors` chooses between `located` errors (the default: line and
+ * column, at the cost of keeping the text of the value being read) and
+ * `minimal` ones (the message and the index of the value being read, keeping
+ * only the token at hand). Well-formed text is read the same way, at the
+ * same speed, either way.
  */
 export class Fval1Parser extends BaseValueParser {
   // @defaultConstructor
@@ -30,7 +37,11 @@ export class Fval1Parser extends BaseValueParser {
    * @yields {BaseFabricValue} Each value, in order.
    */
   *parseAll() {
+    const stream = this._prot_stream;
+
     for (;;) {
+      stream.beginValue();
+
       const { token, prefixed } = this.#topLevelToken();
 
       if (token.kind === 'end') {
@@ -53,6 +64,8 @@ export class Fval1Parser extends BaseValueParser {
    *   exactly one value.
    */
   parseExactlyOne() {
+    this._prot_stream.beginValue();
+
     const { token: first } = this.#topLevelToken();
 
     if (first.kind === 'end') {
@@ -131,12 +144,14 @@ export class Fval1Parser extends BaseValueParser {
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
+   * @param {{ errors?: string }} [options] The read options: `errors` is
+   *   `located` (the default) or `minimal`; see `CharStream.optionsFrom()`.
    * @returns {BaseFabricValue} The value.
    * @throws {Error} Thrown (as a `FabrivalSyntaxError`) if the text is not
    *   exactly one value.
    */
-  static parseOne(source, path = null) {
-    return new Fval1Parser(source, path).parseExactlyOne();
+  static parseOne(source, path = null, options = {}) {
+    return new Fval1Parser(source, path, options).parseExactlyOne();
   }
 
   /**
@@ -148,10 +163,14 @@ export class Fval1Parser extends BaseValueParser {
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
+   * @param {{ errors?: string }} [options] The read options: `errors` is
+   *   `located` (the default) or `minimal`; see `CharStream.optionsFrom()`.
+   *   With `located`, the text of the value being read is kept, so that an
+   *   error in it can be located; with `minimal`, only the token at hand.
    * @returns {object} Iterator over the values, in order.
    */
-  static parseStream(source, path = null) {
-    return new Fval1Parser(source, path).parseAll();
+  static parseStream(source, path = null, options = {}) {
+    return new Fval1Parser(source, path, options).parseAll();
   }
 
   static {

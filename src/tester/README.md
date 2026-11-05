@@ -86,7 +86,8 @@ there, and `scripts/dev-test` drives it.
   array, an array of numbers, an array of long strings, and a stream of small
   values) as plain JS data from a fixed seed, importing nothing, so that
   another implementation's benchmark can time the same ones; `run.js` finds
-  every package's cases in a built tree, times them over the documents, and
+  every package's cases in a built tree (writing cases, and reading cases,
+  which read back text written once), times them over the documents, and
   reports megabytes and values per second. `scripts/dev-bench` wraps it.
 * `test/`: this tooling's own unit tests (for `CaseFile` and
   `CommandLine`), run the same way as a product tree's.

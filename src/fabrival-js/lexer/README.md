@@ -6,6 +6,25 @@ character stream over a chunk source, with marks), `Token`, and
 `BaseTokenizer`, the base class of every tokenizer. Knows nothing of any
 particular grammar.
 
+`CharStream` is also where the parsers' one read option is applied,
+`errors` (`CharStream.optionsFrom()` validates it, and every parser passes
+it through):
+
+* `located` (the default): a syntax error carries the line and column where
+  it was found, in its message (`<path>:<line>:<column>: <message>`) and as
+  `line` and `column`. To work them out when an error asks, the stream keeps
+  the text of the top-level value being read, so memory is bounded by the
+  longest value.
+* `minimal`: a syntax error's message is the bare message text, and its
+  `line` and `column` are `null`; the stream keeps only its buffer, bounded
+  by a chunk plus the longest token.
+
+Either way, an error from a parser's document level carries `valueIndex`,
+the 0-based index of the value being read, and well-formed text is read by
+the same code at the same speed: the stream tracks positions only, and a
+location is worked out from a position (by the stream's private locator,
+which is all that differs) only when an error is made.
+
 ## References
 
 * No outside specification; the stream-and-tokenizers design is this project's

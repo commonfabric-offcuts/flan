@@ -17,6 +17,16 @@ import { Utf8Problem } from '#x/Utf8Problem';
  * {@link Utf8Decoder#decode} takes each chunk, and {@link Utf8Decoder#finish}
  * ends the input, which is when a sequence still waiting for its remaining
  * bytes becomes an error.
+ *
+ * **Speed.** The rule is implemented here, by {@link #sequenceLength}, and
+ * this class's own scan is what finds and locates a problem. Where the host
+ * has the Encoding Standard's `TextDecoder` (every browser, Node, and Deno),
+ * a chunk is first decoded by it, in its `fatal` mode, which applies the same
+ * rule (the WHATWG UTF-8 decoder, on which {@link #sequenceLength} is based)
+ * many times faster; only if it refuses the bytes does the scan run, to
+ * report the problem exactly as it would have anyway. So `TextDecoder` is an
+ * optional, detected acceleration (as the coding guidelines' "Runtime
+ * neutrality" allows): without it, the scan decodes everything.
  */
 export class Utf8Decoder {
   /** @type {?string} The path (or other designation) of the source, if any. */
@@ -40,6 +50,12 @@ export class Utf8Decoder {
 
   /** @type {boolean} Whether {@link #finish} has been called. */
   #finished = false;
+
+  /**
+   * @type {boolean} Whether to use the host's decoder when there is one
+   * (always, but for unit tests of the scan).
+   */
+  #useHost = true;
 
   /**
    * Constructs an instance.
@@ -116,6 +132,17 @@ export class Utf8Decoder {
   }
 
   /**
+   * Stops this instance from using the host's decoder, so that unit tests
+   * can check the scan's decoding against it.
+   *
+   * @returns {Utf8Decoder} This instance.
+   */
+  _testing_withoutHostDecoder() {
+    this.#useHost = false;
+    return this;
+  }
+
+  /**
    * Decodes a chunk, throwing the syntax error for a problem.
    *
    * @param {Uint8Array} chunk The bytes.
@@ -123,6 +150,12 @@ export class Utf8Decoder {
    * @returns {string} The decoded text.
    */
   #decodeOrThrow(chunk, final) {
+    const fast = this.#decodeFast(chunk, final);
+
+    if (fast !== null) {
+      return fast;
+    }
+
     const result = this.#scan(chunk, final, true);
 
     if (result instanceof Utf8Problem) {
@@ -134,6 +167,77 @@ export class Utf8Decoder {
     }
 
     return result;
+  }
+
+  /**
+   * Decodes the pending bytes plus a chunk with the host's `TextDecoder`, if
+   * there is one and the bytes are well-formed, holding back a sequence that
+   * the chunk ends in the middle of (unless this is the end of the input),
+   * exactly as {@link #scan} would. The line and column are then counted
+   * from the decoded text.
+   *
+   * @param {Uint8Array} chunk The bytes.
+   * @param {boolean} final Whether this is the end of the input.
+   * @returns {?string} The text, or `null` if there is no `TextDecoder` or
+   *   it refuses the bytes, in which case nothing has changed.
+   */
+  #decodeFast(chunk, final) {
+    const decoder = Utf8Decoder.#FATAL_DECODER;
+
+    if ((decoder === null) || !this.#useHost) {
+      return null;
+    }
+
+    const bytes = (this.#pending.length === 0)
+      ? chunk
+      : Utf8Decoder.#concat(this.#pending, chunk);
+    const end   = final ? bytes.length : Utf8Decoder.#completeLength(bytes);
+    let   text;
+
+    try {
+      text = decoder.decode(bytes.subarray(0, end));
+    } catch {
+      // Not well-formed. The scan will say where.
+      return null;
+    }
+
+    // The chunk is the caller's buffer, which it may reuse, so what is kept
+    // is a copy.
+    this.#pending = (end === bytes.length)
+      ? Utf8Decoder.#NO_BYTES
+      : bytes.slice(end);
+    this.#offset += end;
+    this.#countThrough(text);
+
+    return text;
+  }
+
+  /**
+   * Advances the line and column over decoded text, as {@link #scan} counts
+   * them: a newline starts a line, and every other code point is a column.
+   *
+   * @param {string} text The text, which is well-formed (every surrogate is
+   *   half of a pair).
+   */
+  #countThrough(text) {
+    let newlines = 0;
+
+    for (let at = text.indexOf('\n'); at >= 0; at = text.indexOf('\n', at + 1)) {
+      newlines++;
+    }
+
+    // The code points after the last newline: the code units, less one for
+    // each pair, found by its high half.
+    const highs     = Utf8Decoder.#HIGH_SURROGATE_REGEX;
+    const lineStart = text.lastIndexOf('\n') + 1;
+    let   columns   = text.length - lineStart;
+
+    for (highs.lastIndex = lineStart; highs.test(text); columns--) {
+      // The test is the work.
+    }
+
+    this.#line  += newlines;
+    this.#column = ((newlines === 0) ? this.#column : 1) + columns;
   }
 
   /**
@@ -218,8 +322,21 @@ export class Utf8Decoder {
   // Static members
   //
 
+  /** @type {RegExp} Global matcher for a high surrogate. */
+  static #HIGH_SURROGATE_REGEX = /[\ud800-\udbff]/g;
+
   /** @type {Uint8Array} The empty byte array. */
   static #NO_BYTES = new Uint8Array(0);
+
+  /**
+   * @type {?{ decode: function(Uint8Array): string }} The host's strict UTF-8
+   * decoder, a `TextDecoder` in its `fatal` mode (which throws on a byte
+   * sequence that is not well-formed) that keeps a byte order mark as text,
+   * as {@link #scan} does; or `null` if the host has none.
+   */
+  static #FATAL_DECODER = (typeof globalThis.TextDecoder === 'function')
+    ? new globalThis.TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+    : null;
 
   /**
    * @type {number} How many code points to decode before joining them into
@@ -243,6 +360,33 @@ export class Utf8Decoder {
     const result = new Utf8Decoder().#scan(bytes, true, false);
 
     return (result instanceof Utf8Problem) ? result : null;
+  }
+
+  /**
+   * Finds how many of the bytes form complete sequences, as far as can be
+   * told from their end: all of them, unless they end in the first bytes of
+   * a sequence that is well-formed so far (which {@link #sequenceLength}
+   * says by a negative length), in which case those are held back. Bytes
+   * that are not well-formed are not held back, so a decoder of the rest
+   * finds them.
+   *
+   * @param {Uint8Array} bytes The bytes.
+   * @returns {number} The length of the complete part.
+   */
+  static #completeLength(bytes) {
+    const length = bytes.length;
+    let   lead   = length - 1;
+
+    // A sequence is at most four bytes: a lead and continuation bytes
+    // (`10xxxxxx`).
+    while ((lead > 0) && (lead > (length - 4))
+        && ((bytes[lead] & 0xc0) === 0x80)) {
+      lead--;
+    }
+
+    return ((lead >= 0) && (Utf8Decoder.#sequenceLength(bytes, lead) < 0))
+      ? lead
+      : length;
   }
 
   /**

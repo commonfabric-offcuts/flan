@@ -392,3 +392,30 @@ describe('Fvj1Stringifier.spans()', () => {
     ]);
   });
 });
+
+describe('Fvj1Parser\'s `errors` read option', () => {
+  test('minimal: decoding errors have the bare message, with the value index', () => {
+    const text = 'fvj1:1\nfvj1:{"/Bytes@1": 5}';
+
+    for (const errors of ['located', 'minimal']) {
+      const values = [];
+      /** @type {*} */
+      let   caught = null;
+
+      try {
+        for (const value of Fvj1Parser.parseStream(text, 'f', { errors })) {
+          values.push(value);
+        }
+      } catch (e) {
+        caught = e;
+      }
+
+      expect(values.length).toBe(1);
+      expect(caught).toBeInstanceOf(FabrivalSyntaxError);
+      expect(caught.valueIndex).toBe(1);
+      expect(caught.message).toBe((errors === 'located')
+        ? 'f:2:19: Bad state for `Bytes@1`: expected a string.'
+        : 'Bad state for `Bytes@1`: expected a string.');
+    }
+  });
+});

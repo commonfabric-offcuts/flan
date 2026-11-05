@@ -13,6 +13,13 @@ import { Fvj1Util } from '#p/Fvj1Util';
  * Use the static methods {@link #parseOne} and {@link #parseStream}; an
  * instance is the state of one parse. JSON whitespace may surround each
  * encoded value, including between the prefix and the JSON.
+ *
+ * The entry points take the read options of `@this/lexer`'s `CharStream`, of
+ * which `errors` chooses between `located` errors (the default) and
+ * `minimal` ones; well-formed text is read the same way either way. The
+ * decoding of the JSON structure into values happens per value, while that
+ * value's text is still kept, so its errors are located as well as the JSON
+ * layer's are.
  */
 export class Fvj1Parser {
   /** @type {CharStream} The stream over the text. */
@@ -29,9 +36,11 @@ export class Fvj1Parser {
    * @param {?string} [path] The file path or other designation of the source
    *   (such as `stdin`), carried into syntax errors' locations; `null` if the
    *   source has no name.
+   * @param {{ errors?: string }} [options] The read options; see
+   *   `CharStream.optionsFrom()`.
    */
-  constructor(source, path = null) {
-    this.#stream = new CharStream(source, path);
+  constructor(source, path = null, options = {}) {
+    this.#stream = new CharStream(source, path, options);
     this.#reader = new JsonReader(new JsonTokenizer(this.#stream));
   }
 
@@ -44,6 +53,7 @@ export class Fvj1Parser {
    */
   *parseAll() {
     for (;;) {
+      this.#stream.beginValue();
       this.#skipWhitespace();
 
       if (this.#stream.atEnd) {
@@ -63,6 +73,7 @@ export class Fvj1Parser {
    *   encoded value.
    */
   parseExactlyOne() {
+    this.#stream.beginValue();
     this.#skipWhitespace();
 
     if (this.#stream.atEnd) {
@@ -101,16 +112,15 @@ export class Fvj1Parser {
    * Skips JSON whitespace at the stream's current position.
    */
   #skipWhitespace() {
-    const stream = this.#stream;
-
-    while (/[ \t\n\r]/.test(stream.peek())) {
-      stream.advance();
-    }
+    this.#stream.skipRun(Fvj1Parser.#WHITESPACE_RUN_REGEX);
   }
 
   //
   // Static members
   //
+
+  /** @type {RegExp} Run regex for JSON whitespace. */
+  static #WHITESPACE_RUN_REGEX = /[ \t\n\r]*/y;
 
   /**
    * Parses text which must contain exactly one encoded value (with JSON
@@ -120,10 +130,12 @@ export class Fvj1Parser {
    *   chunks delivering it.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
+   * @param {{ errors?: string }} [options] The read options: `errors` is
+   *   `located` (the default) or `minimal`; see `CharStream.optionsFrom()`.
    * @returns {BaseFabricValue} The value.
    */
-  static parseOne(source, path = null) {
-    return new Fvj1Parser(source, path).parseExactlyOne();
+  static parseOne(source, path = null, options = {}) {
+    return new Fvj1Parser(source, path, options).parseExactlyOne();
   }
 
   /**
@@ -135,10 +147,12 @@ export class Fvj1Parser {
    *   chunks delivering it.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
+   * @param {{ errors?: string }} [options] The read options: `errors` is
+   *   `located` (the default) or `minimal`; see `CharStream.optionsFrom()`.
    * @returns {object} Iterator over the values, in order.
    */
-  static parseStream(source, path = null) {
-    return new Fvj1Parser(source, path).parseAll();
+  static parseStream(source, path = null, options = {}) {
+    return new Fvj1Parser(source, path, options).parseAll();
   }
 
   static {

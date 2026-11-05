@@ -322,3 +322,68 @@ describe('BaseValueParser', () => {
       .toBe('array');
   });
 });
+
+describe('the `errors` read option', () => {
+  /**
+   * Gets what a parse throws.
+   *
+   * @param {() => *} parse The parse.
+   * @returns {*} The error.
+   */
+  const errorOf = (parse) => {
+    try {
+      parse();
+    } catch (e) {
+      return e;
+    }
+    throw new Error('Expected a throw.');
+  };
+
+  test('located (the default): the message has the location', () => {
+    const error = errorOf(() => Fval1Parser.parseOne('[1,\n 2', 'f'));
+
+    expect(error.message).toBe('f:2:3: Expected `,` or `]`.');
+    expect([error.line, error.column, error.valueIndex])
+      .toStrictEqual([2, 3, 0]);
+
+    const explicit = errorOf(() =>
+      Fval1Parser.parseOne('[1,\n 2', 'f', { errors: 'located' }));
+
+    expect(explicit.message).toBe(error.message);
+  });
+
+  test('minimal: the bare message, and no line or column', () => {
+    const error = errorOf(
+      () => Fval1Parser.parseOne('[1,\n 2', 'f', { errors: 'minimal' }));
+
+    expect(error).toBeInstanceOf(FabrivalSyntaxError);
+    expect(error.message).toBe('Expected `,` or `]`.');
+    expect([error.path, error.line, error.column, error.valueIndex])
+      .toStrictEqual(['f', null, null, 0]);
+  });
+
+  test('in a stream, the error says which value was being read', () => {
+    for (const errors of ['located', 'minimal']) {
+      const values = [];
+      const error  = errorOf(() => {
+        const stream = Fval1Parser.parseStream(
+          '1 fval1: [2]\n{ a: 3 } [: Abc: 4', null, { errors });
+        for (const value of stream) {
+          values.push(value);
+        }
+      });
+
+      expect(values.length).toBe(3);
+      expect(error.valueIndex).toBe(3);
+      expect(error.message).toMatch(/Expected `:]`\.$/);
+    }
+  });
+
+  test('rejects an unknown option or value', () => {
+    expect(() => Fval1Parser.parseOne('1', null, { errors: 'none' }))
+      .toThrow('Option `errors` must be `located` or `minimal`; got `none`.');
+    const unknown = /** @type {*} */ ({ colors: true });
+    expect(() => [...Fval1Parser.parseStream('1', null, unknown)])
+      .toThrow('`options` has unrecognized option `colors`.');
+  });
+});

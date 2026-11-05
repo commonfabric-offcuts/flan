@@ -69,13 +69,14 @@ implementation (the `@this/lexer` package for the stream, tokens, and
 tokenizer base; `@this/parser` for FVAL; `@this/codec-fvj1` for the
 FVJ1 encoding's JSON reader) sets the pattern:
 
-* A character stream (`CharStream`) with the contract of a source that
-  delivers text incrementally: consumption in order, bounded lookahead (two
-  characters is all the grammar needs), marks for rewinding and for reading
-  back the text consumed since, and line and column tracked as characters are
-  consumed. It knows nothing of the grammar; whitespace and comments are the
-  tokenizers' business. The current implementation holds the text in memory;
-  the contract is what lets that change.
+* A character stream (`CharStream`) over a source that delivers text
+  incrementally (a string, or an iterator of chunks): consumption in order,
+  bounded lookahead (two characters is all the grammar needs), runs scanned
+  by sticky regular expressions, marks for rewinding and for reading back the
+  text consumed since, and a buffer that lets go of text as it pulls the next
+  chunk. It tracks positions only; lines and columns are worked out when an
+  error asks (see "Readers", below). It knows nothing of the grammar;
+  whitespace and comments are the tokenizers' business.
 * Several tokenizers over that one stream, not one modal tokenizer: the
   ordinary one (`ValueTokenizer`: punctuation including the two-character
   delimiters, numbers, strings, words, symbols), one for the inside of a bytes
@@ -85,7 +86,8 @@ FVJ1 encoding's JSON reader) sets the pattern:
   quote, so that a bad escape is reported at its backslash). The parser picks
   the tokenizer for its context. A special-context tokenizer hands anything it does not
   recognize to the ordinary one, so that errors name a wrong token rather than
-  a wrong character. Each token carries its source text and location.
+  a wrong character. Each token carries its source text and position, from
+  which its location is worked out if an error needs it.
 * Two places choose a tokenizer by looking ahead, and each needs two
   characters: after `[:`, a `0x` (or `0X`) means a bytes literal and anything
   else an instance; after a hash tag's `:`, a `[:` means a bytes-literal
@@ -153,6 +155,69 @@ A few measurements (with `scripts/dev-bench`) settled the details:
   escapes (with a global `replace()`) only a string that needs it. Under the
   `u` flag, `\p{Cs}` matches exactly the unpaired surrogates, so the
   expression stays short.
+
+## Readers
+
+Every reader (FVAL1, FVJ1, JSON, and JSONC) reads well-formed text the same
+way, with the same code, whatever a caller wants from its errors; the
+`errors` read option (`located`, the default, or `minimal`) changes only
+what a syntax error carries. The design goal, from bl-024: no position
+tracking and no per-token bookkeeping that only errors need, while keeping
+the errors the manual specifies, to the character, for those who want them.
+
+* **Positions, not locations.** The stream counts nothing as it reads; it
+  knows the absolute position (in UTF-16 code units) and nothing else. A
+  token, a mark, and a JSON node hold a position (a node, through its first
+  token), and an error asks the stream for the location of one
+  (`locationAt()`), which the stream's locator works out. That is the one
+  place the two modes differ: `LineColumnLocator` (located) counts lines and
+  columns from a point it knows, and `MinimalLocator` (minimal) answers
+  "nowhere". Nothing in a tokenizer or a grammar asks for a location except
+  to make an error, and no grammar code knows which locator it has.
+* **What the located mode keeps.** To count from a known point, the locator
+  keeps the text of the current top-level value that the stream's buffer has
+  let go of, and counts (once) and drops the text before the value. The
+  value boundary is the document level's to say (`beginValue()`, called
+  before each value is read, which also numbers the values for the errors).
+  So in a stream of values, memory is bounded by the longest value, and a
+  value of several chunks costs its own text; the minimal mode keeps only
+  the buffer, which is bounded by a chunk plus the longest token. For text
+  given as one string, nothing is ever let go, and nothing is counted until
+  an error asks.
+* **Errors are the same errors.** Since the same code finds a problem either
+  way, the message is the same; the located error prefixes it with
+  `<path>:<line>:<column>: `, as the manual's errors page specifies, and the
+  minimal one does not. Both carry the index of the value being read when
+  the document level was reading (`valueIndex`). There is no re-parse: the
+  located mode's only extra work on an error is the counting, over the text
+  of the value. A unit test reads every input of the conformance suite both
+  ways, whole and one character at a time, and checks the errors agree.
+* **Where the time went.** Before this design, the stream counted lines and
+  columns per character, each token copied and froze a location, every
+  token and every run took a mark (a frozen object, tracked in a set), and
+  strings were read as a token per run. Profiles of the old readers put
+  most of the time there. Now runs (whitespace, word and number
+  characters, string contents, comments) are each one sticky regex match;
+  a token's start is a position the stream pins without a mark; string
+  literals are read in runs without making tokens; and JSON nodes share an
+  empty array rather than allocating two each. With `scripts/dev-bench`, that
+  made reading three to four times faster on the structured documents and
+  about thirty times faster on long strings, the same in both modes.
+* **UTF-8.** `fvi` decodes input bytes as it reads, in 64 KiB chunks, with
+  `Utf8Decoder`, whose own scan (about 70 MB/s) would have added a third
+  again to the time of reading a file once the parsers were faster. Where
+  the host has `TextDecoder` (about 1.3 GB/s here), each chunk is
+  decoded by it in its `fatal` mode (the same well-formedness rule), and the
+  decoder's own scan runs only to locate a problem; the line and column the
+  decoder reports for one are counted from each decoded chunk with native
+  string searches. Fusing the decoding into the character stream was
+  considered and not done: the host decoder is far faster than a scanner
+  written in JavaScript could be.
+
+The remaining costs in reading are mostly the allocation of a token per
+token (each instance frozen, per the coding guidelines) and of the values
+themselves (records sort their keys); FVJ1 and JSON also build a tree of JSON
+nodes before decoding it.
 
 ## Placeholder
 

@@ -13,7 +13,10 @@ concrete parser says only which tokenizer it reads with; likewise the private
 (it is JSON), and `JsoncTokenizer` adds the comments. `JsonNode` and
 `JsonEntry` are the read text's structure, which `@this/codec-fvj1` decodes
 on its own terms (FVJ1 is JSON with reserved forms), and `JsonText` is the
-string escaping and float spelling both writers share.
+string escaping and float spelling both writers share. The parsers' entry
+points take the read options, of which `errors` is `located` (the default)
+or `minimal` (see `@this/lexer`); a node's location is worked out from its
+first token only when an error asks for it.
 
 Nothing is converted: a JSON number is a float and nothing else, and a value
 with no JSON form (an `integer` included, since JSON has only floats) is a

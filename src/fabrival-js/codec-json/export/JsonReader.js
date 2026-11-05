@@ -51,15 +51,15 @@ export class JsonReader {
   /**
    * Reads the rest of an array, with the `[` already consumed.
    *
-   * @param {object} location Location of the `[`.
+   * @param {Token} open The `[` token.
    * @returns {JsonNode} The array.
    */
-  #readArray(location) {
+  #readArray(open) {
     const items = [];
     let   token = this.#tokenizer.next();
 
     if (token.isPunctuation(']')) {
-      return new JsonNode('array', null, location, items);
+      return new JsonNode('array', null, open, items);
     }
 
     for (;;) {
@@ -68,7 +68,7 @@ export class JsonReader {
       const next = this.#tokenizer.next();
 
       if (next.isPunctuation(']')) {
-        return new JsonNode('array', null, location, items);
+        return new JsonNode('array', null, open, items);
       } else if (!next.isPunctuation(',')) {
         throw this.#mismatch(next, '`,` or `]`');
       }
@@ -80,16 +80,16 @@ export class JsonReader {
   /**
    * Reads the rest of an object, with the `{` already consumed.
    *
-   * @param {object} location Location of the `{`.
+   * @param {Token} open The `{` token.
    * @returns {JsonNode} The object.
    */
-  #readObject(location) {
+  #readObject(open) {
     const entries = [];
     const keys    = new Set();
     let   token   = this.#tokenizer.next();
 
     if (token.isPunctuation('}')) {
-      return new JsonNode('object', null, location, [], entries);
+      return new JsonNode('object', null, open);
     }
 
     for (;;) {
@@ -113,12 +113,12 @@ export class JsonReader {
 
       const value = this.readValue();
 
-      entries.push(new JsonEntry(key, token.location, value));
+      entries.push(new JsonEntry(key, token, value));
 
       const next = this.#tokenizer.next();
 
       if (next.isPunctuation('}')) {
-        return new JsonNode('object', null, location, [], entries);
+        return new JsonNode('object', null, open, [], entries);
       } else if (!next.isPunctuation(',')) {
         throw this.#mismatch(next, '`,` or `}`');
       }
@@ -147,27 +147,25 @@ export class JsonReader {
    * @returns {JsonNode} The value.
    */
   #valueFrom(token) {
-    const location = token.location;
-
     switch (token.kind) {
       case 'string': {
-        return new JsonNode('string', token.value, location);
+        return new JsonNode('string', token.value, token);
       }
 
       case 'number': {
-        return new JsonNode('number', token.value, location);
+        return new JsonNode('number', token.value, token);
       }
 
       case 'word': {
         const kind = (token.value === null) ? 'null' : 'boolean';
-        return new JsonNode(kind, token.value, location);
+        return new JsonNode(kind, token.value, token);
       }
 
       case 'punctuation': {
         if (token.text === '[') {
-          return this.#readArray(location);
+          return this.#readArray(token);
         } else if (token.text === '{') {
-          return this.#readObject(location);
+          return this.#readObject(token);
         }
         break;
       }

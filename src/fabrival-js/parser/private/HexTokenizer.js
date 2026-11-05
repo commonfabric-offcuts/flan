@@ -34,29 +34,29 @@ export class HexTokenizer extends BaseTokenizer {
   }
 
   /** @override */
-  _impl_next(mark) {
-    const run = this._prot_scanRun(HexTokenizer.#WORD_CHAR_REGEX);
+  _impl_next() {
+    const run = this._prot_scanRun(HexTokenizer.#WORD_RUN_REGEX);
 
     if (run !== '') {
-      return this._prot_token('hexRun', mark, run);
+      return this._prot_token('hexRun', run);
     }
 
     const punctuation =
-      this._prot_punctuation(mark, ValueTokenizer.PUNCTUATION);
+      this._prot_punctuation(ValueTokenizer.PUNCTUATION_REGEX);
 
     if (punctuation !== null) {
       return punctuation;
     }
 
-    return this._prot_unrecognized(mark);
+    return this._prot_unrecognized();
   }
 
   //
   // Static members
   //
 
-  /** @type {RegExp} Matcher for a single "word" character. */
-  static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
+  /** @type {RegExp} Run regex for "word" characters. */
+  static #WORD_RUN_REGEX = /[0-9A-Za-z_]*/y;
 
   static {
     Object.freeze(this);

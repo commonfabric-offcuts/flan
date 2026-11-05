@@ -1,15 +1,21 @@
 /**
- * Runs the writing benchmarks: finds every package's benchmark cases (the
- * `CASES` export of each `bench/*.bench.js` in a built product tree), and
- * times each case's writer over the documents in `documents.js`, reporting
- * throughput: megabytes of output text (UTF-8) per second, and values per
- * second, where every value counts, however deeply nested. Usage: `node
- * run.js <tree-dir> [--time=<ms>] [--only=<text>] [--styled] [--dump=<dir>]`,
- * where `<tree-dir>` is a built product tree under `out/` (so that its
- * packages resolve). `--time` is how long to time each case (default 1000),
- * after a warmup of a quarter of that; `--only` restricts the run to the
- * cases whose name (`<case>/<document>`) contains the text; `--styled` also
- * times the cases marked as the styled path (spans, without rendering them);
+ * Runs the writing and reading benchmarks: finds every package's benchmark
+ * cases (the `CASES` export of each `bench/*.bench.js` in a built product
+ * tree), and times each case over the documents in `documents.js`, reporting
+ * throughput: megabytes of text (UTF-8) per second, and values per second,
+ * where every value counts, however deeply nested. A writing case (the
+ * default `kind`, `write`) is timed writing each document, and the text is
+ * what it writes. A reading case (`kind: 'read'`) writes each document once,
+ * with its own `write` function (a stream document's values one per line),
+ * optionally converts that text with its `prepare` function (to bytes, say),
+ * and is timed reading it back with its `read` function, which is told
+ * whether the document is a stream. Usage: `node run.js <tree-dir>
+ * [--time=<ms>] [--only=<text>] [--styled] [--dump=<dir>]`, where
+ * `<tree-dir>` is a built product tree under `out/` (so that its packages
+ * resolve). `--time` is how long to time each case (default 1000), after a
+ * warmup of a quarter of that; `--only` restricts the run to the cases whose
+ * name (`<case>/<document>`) contains the text; `--styled` also times the
+ * writing cases marked as the styled path (spans, without rendering them);
  * `--dump` writes each case's text to a file in the given directory, for
  * comparing outputs across versions. `scripts/dev-bench` wraps this.
  */
@@ -130,8 +136,9 @@ async function importFrom(treeDir, ...path) {
  * order.
  *
  * @param {string} treeDir The tree.
- * @returns {Promise<Array<{ name: string, styled: boolean,
- *   write: (value: *) => * }>>} The cases.
+ * @returns {Promise<Array<{ name: string, kind?: string, styled?: boolean,
+ *   write: (value: *) => *, prepare?: (text: string) => *,
+ *   read?: (input: *, stream: boolean) => void }>>} The cases.
  */
 async function casesOf(treeDir) {
   const packagesDir = join(treeDir, 'node_modules', '@this');
@@ -166,6 +173,25 @@ function consume(result) {
   if (typeof result === 'string') {
     result.charCodeAt(result.length - 1);
   }
+}
+
+/**
+ * Makes the function a reading case times: it reads the text (as the case
+ * prepares it) back, as a stream of values or as one.
+ *
+ * @param {{ prepare?: (text: string) => *,
+ *   read?: (input: *, stream: boolean) => void }} benchCase The case, a
+ *   reading one (so `read` is there).
+ * @param {string} text The text the case wrote.
+ * @param {boolean} stream Whether the text is a stream of values.
+ * @returns {() => void} The function.
+ */
+function readerOf(benchCase, text, stream) {
+  const read  = /** @type {(input: *, stream: boolean) => void} */
+    (benchCase.read);
+  const input = benchCase.prepare ? benchCase.prepare(text) : text;
+
+  return () => read(input, stream);
 }
 
 /**
@@ -250,11 +276,13 @@ async function main() {
 
       const text  = texts.join('\n');
       const bytes = new TextEncoder().encode(text).length;
-      const run   = () => {
-        for (const v of doc.values) {
-          consume(benchCase.write(v));
-        }
-      };
+      const run   = (benchCase.kind === 'read')
+        ? readerOf(benchCase, text, doc.stream)
+        : () => {
+          for (const v of doc.values) {
+            consume(benchCase.write(v));
+          }
+        };
 
       if (options.dump !== null) {
         await writeFile(join(options.dump, `${benchCase.name}-${doc.name}.txt`),

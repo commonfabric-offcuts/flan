@@ -111,16 +111,16 @@ export class Fvj1Decoder {
         Fvj1Decoder.#displayKey(reserved.key), reserved.keyLocation);
     }
 
-    const { key, keyLocation, value } = reserved;
+    const { key, value } = reserved;
     const tag = key.slice(1);
 
     switch (key) {
       case '/': {
-        throw FabrivalSyntaxError.fvj1EmptyTag(keyLocation);
+        throw FabrivalSyntaxError.fvj1EmptyTag(reserved.keyLocation);
       }
 
       case '/hole': {
-        throw FabrivalSyntaxError.fvj1HoleOutsideArray(keyLocation);
+        throw FabrivalSyntaxError.fvj1HoleOutsideArray(reserved.keyLocation);
       }
 
       case '/object': {
@@ -137,7 +137,7 @@ export class Fvj1Decoder {
 
     if (!TagSyntax.isTag(tag)) {
       throw FabrivalSyntaxError.fvj1NotATag(
-        Fvj1Decoder.#displayKey(key), keyLocation);
+        Fvj1Decoder.#displayKey(key), reserved.keyLocation);
     }
 
     const standard = Fvj1Decoder.#decodeStandard(tag, value);
@@ -178,12 +178,10 @@ export class Fvj1Decoder {
    *   standard type.
    */
   static #decodeStandard(tag, state) {
-    const location = state.location;
-
     switch (tag) {
       case 'Undefined@1': {
         if (state.kind !== 'null') {
-          throw FabrivalSyntaxError.fvj1StateBadKind(tag, '`null`', location);
+          throw FabrivalSyntaxError.fvj1StateBadKind(tag, '`null`', state.location);
         }
         return FabricUndefined.INSTANCE;
       }
@@ -197,7 +195,7 @@ export class Fvj1Decoder {
         const index = Fvj1Decoder.#SPECIAL_NUMBERS.indexOf(text);
         if (index < 0) {
           const what = `one of ${Fvj1Decoder.#SPECIAL_NUMBERS.map((s) => `\`"${s}"\``).join(', ')}`;
-          throw FabrivalSyntaxError.fvj1StateBadKind(tag, what, location);
+          throw FabrivalSyntaxError.fvj1StateBadKind(tag, what, state.location);
         }
         return new FabricFloat(Fvj1Decoder.#SPECIAL_VALUES[index]);
       }
@@ -265,7 +263,6 @@ export class Fvj1Decoder {
    */
   static #base64urlState(tag, state, key = null) {
     const text     = Fvj1Decoder.#stringState(tag, state, key);
-    const location = state.location;
     const problem  = Fvj1Util.base64urlProblemOf(text);
 
     switch (problem?.kind) {
@@ -274,20 +271,23 @@ export class Fvj1Decoder {
       }
 
       case 'badLength': {
-        throw FabrivalSyntaxError.fvj1StateBase64urlBadLength(tag, location);
+        throw FabrivalSyntaxError.fvj1StateBase64urlBadLength(
+          tag, state.location);
       }
 
       case 'badPadding': {
-        throw FabrivalSyntaxError.fvj1StateBase64urlBadPadding(tag, location);
+        throw FabrivalSyntaxError.fvj1StateBase64urlBadPadding(
+          tag, state.location);
       }
 
       case 'badCharacter': {
         throw FabrivalSyntaxError.fvj1StateBase64urlBadCharacter(
-          tag, problem.char, location);
+          tag, problem.char, state.location);
       }
 
       default: {
-        throw FabrivalSyntaxError.fvj1StateBase64urlNonCanonical(tag, location);
+        throw FabrivalSyntaxError.fvj1StateBase64urlNonCanonical(
+          tag, state.location);
       }
     }
   }
@@ -362,11 +362,14 @@ export class Fvj1Decoder {
 
     const result = {};
 
-    for (const { key, keyLocation, value } of state.entries) {
+    for (const entry of state.entries) {
+      const key = entry.key;
+
       if (!(required.includes(key) || optional.includes(key))) {
-        throw FabrivalSyntaxError.fvj1StateExtraProperty(tag, key, keyLocation);
+        throw FabrivalSyntaxError.fvj1StateExtraProperty(
+          tag, key, entry.keyLocation);
       }
-      result[key] = value;
+      result[key] = entry.value;
     }
 
     for (const key of required) {
@@ -427,24 +430,24 @@ export class Fvj1Decoder {
     const message = parts.errorMessage
       ? Fvj1Decoder.#stringState(tag, parts.errorMessage, 'errorMessage')
       : null;
-    const location = state.location;
 
     if (!FabricUnavailable.REASONS.includes(reason)) {
       throw FabrivalSyntaxError.fvj1StateUnavailableUnknownReason(
-        reason, location);
+        reason, state.location);
     } else if (reason === 'error') {
       if (kind === null) {
-        throw FabrivalSyntaxError.fvj1StateUnavailableErrorNeedsKind(location);
+        throw FabrivalSyntaxError.fvj1StateUnavailableErrorNeedsKind(
+          state.location);
       } else if (!FabricUnavailable.ERROR_KINDS.includes(kind)) {
         throw FabrivalSyntaxError.fvj1StateUnavailableUnknownErrorKind(
-          kind, location);
+          kind, state.location);
       }
     } else if (kind !== null) {
       throw FabrivalSyntaxError.fvj1StateUnavailableReasonTakesNoKind(
-        reason, location);
+        reason, state.location);
     } else if (message !== null) {
       throw FabrivalSyntaxError.fvj1StateUnavailableReasonTakesNoMessage(
-        reason, location);
+        reason, state.location);
     }
 
     return new FabricUnavailable(reason, kind, message);

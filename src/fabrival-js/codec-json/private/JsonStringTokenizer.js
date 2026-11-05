@@ -1,7 +1,5 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
-import { BaseTokenizer, Token } from '@this/lexer';
-
-/** @typedef {import('@this/lexer').Mark} Mark */
+import { BaseTokenizer } from '@this/lexer';
 
 /**
  * Tokenizer for the contents of a JSON string literal: `chars` runs and
@@ -13,7 +11,8 @@ import { BaseTokenizer, Token } from '@this/lexer';
  * lone.
  *
  * {@link #readString} reads a whole literal, both quotes included, with the
- * stream at the opening `"`.
+ * stream at the opening `"`, with the same scanning code as the tokens but
+ * without making a token of each run and escape.
  */
 export class JsonStringTokenizer extends BaseTokenizer {
   // @defaultConstructor
@@ -29,7 +28,7 @@ export class JsonStringTokenizer extends BaseTokenizer {
    */
   readString() {
     const stream = this._prot_stream;
-    const parts  = [];
+    let   result = '';
 
     if (stream.peek() !== '"') {
       throw FabrivalArgumentError.streamNotAt('an opening `"`');
@@ -38,94 +37,104 @@ export class JsonStringTokenizer extends BaseTokenizer {
     stream.advance();
 
     for (;;) {
-      const token = this.next();
+      result += this.#scanChars();
 
-      switch (token.kind) {
-        case 'closeQuote': {
-          return parts.join('');
-        }
+      const c = stream.peek();
 
-        case 'end': {
-          throw FabrivalSyntaxError.unterminatedString(token.location);
-        }
-
-        default: {
-          parts.push(token.value);
-        }
+      if (c === '"') {
+        stream.advance();
+        return result;
+      } else if (c === '\\') {
+        result += this.#scanEscape();
+      } else {
+        // `#scanChars()` stops only at a quote, a backslash, or the end.
+        throw FabrivalSyntaxError.unterminatedString(stream.location);
       }
     }
   }
 
   /** @override */
-  _impl_next(mark) {
+  _impl_next() {
     const stream = this._prot_stream;
     const c      = stream.peek();
 
     if (c === '"') {
       stream.advance();
-      return this._prot_token('closeQuote', mark, null);
+      return this._prot_token('closeQuote', null);
     } else if (c === '\\') {
-      return this.#scanEscape(mark);
-    } else if (c < ' ') {
-      throw FabrivalSyntaxError.jsonControlCharacter(mark.location);
+      return this._prot_token('escape', this.#scanEscape());
     }
 
-    while (!stream.atEnd) {
-      const next = stream.peek();
+    return this._prot_token('chars', this.#scanChars());
+  }
 
-      if ((next === '"') || (next === '\\') || (next < ' ')) {
-        break;
-      }
+  /**
+   * Scans a run of characters that stand for themselves (possibly empty),
+   * stopping at a quote, a backslash, or the end of the text.
+   *
+   * @returns {string} The run.
+   * @throws {FabrivalSyntaxError} Thrown at a control character.
+   */
+  #scanChars() {
+    const stream = this._prot_stream;
+    const result = this._prot_scanRun(JsonStringTokenizer.#CHARS_RUN_REGEX);
+    const next   = stream.peek();
 
-      stream.advance();
+    if ((next !== '"') && (next !== '\\') && (next !== '')) {
+      // The run stopped at a control character.
+      throw FabrivalSyntaxError.jsonControlCharacter(stream.location);
     }
 
-    const text = mark.textSince();
-
-    return new Token('chars', text, text, mark.location);
+    return result;
   }
 
   /**
    * Scans an escape sequence, with the stream at the backslash. Every problem
    * with an escape is located at the backslash.
    *
-   * @param {Mark} mark Mark at the backslash.
-   * @returns {Token} The `escape` token.
+   * @returns {string} The text it stands for.
    */
-  #scanEscape(mark) {
+  #scanEscape() {
     const stream   = this._prot_stream;
-    const location = mark.location;
+    const position = stream.position;
     const c        = stream.peek(1);
     const simple   = JsonStringTokenizer.#SIMPLE_ESCAPES.get(c);
 
     if (simple !== undefined) {
       stream.advance(2);
-      return this._prot_token('escape', mark, simple);
+      return simple;
     } else if (c === 'u') {
       stream.advance(2);
 
-      let hex = '';
-      for (let i = 0; i < 4; i++) {
-        const digit = stream.peek();
-        if (!/[0-9a-fA-F]/.test(digit)) {
-          throw FabrivalSyntaxError.jsonInvalidUnicodeEscape(location);
-        }
-        hex += digit;
-        stream.advance();
+      const hex = stream.match(JsonStringTokenizer.#FOUR_HEX_DIGITS_REGEX);
+
+      if (hex === null) {
+        throw FabrivalSyntaxError.jsonInvalidUnicodeEscape(
+          stream.locationAt(position));
       }
 
-      const unit = String.fromCharCode(parseInt(hex, 16));
-      return this._prot_token('escape', mark, unit);
+      return String.fromCharCode(parseInt(hex, 16));
     } else if (c === '') {
-      throw FabrivalSyntaxError.unterminatedString(location);
+      throw FabrivalSyntaxError.unterminatedString(stream.locationAt(position));
     }
 
-    throw FabrivalSyntaxError.invalidEscape(c, location);
+    throw FabrivalSyntaxError.invalidEscape(c, stream.locationAt(position));
   }
 
   //
   // Static members
   //
+
+  /**
+   * @type {RegExp} Run regex for characters that stand for themselves: all
+   * but a quote, a backslash, and the control characters `U+0000` through
+   * `U+001F`. Written as the characters it takes: space through `U+FFFF`,
+   * less `"` and `\\`.
+   */
+  static #CHARS_RUN_REGEX = /[ !#-[\]-\uffff]*/y;
+
+  /** @type {RegExp} Matcher for the four hex digits of a `\u` escape. */
+  static #FOUR_HEX_DIGITS_REGEX = /[0-9a-fA-F]{4}/y;
 
   /**
    * @type {Map<string, string>} The one-character escapes, from the character

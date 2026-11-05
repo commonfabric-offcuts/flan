@@ -24,15 +24,29 @@ const tokensOf = (text) => {
 
 const summarize = (tokens) => tokens.map((t) => `${t.kind}:${t.text}@${t.location.line}:${t.location.column}`);
 
+/**
+ * Makes the location `CharStream` reports outside any value.
+ *
+ * @param {?string} path The path.
+ * @param {?number} line The line.
+ * @param {?number} column The column.
+ * @returns {object} The location.
+ */
+const locationOf = (path, line, column) =>
+  ({ path, line, column, valueIndex: null });
+
 describe('CharStream', () => {
-  test('tracks line and column by code point as it consumes', () => {
+  test('locates a position by code point, when asked', () => {
     const stream = new CharStream('a\u{1f600}b\nc', 'f.txt');
 
-    expect(stream.location).toStrictEqual({ path: 'f.txt', line: 1, column: 1 });
+    expect(stream.location).toStrictEqual(locationOf('f.txt', 1, 1));
     stream.advance(3); // `a` and both halves of the emoji.
-    expect(stream.location).toStrictEqual({ path: 'f.txt', line: 1, column: 3 });
+    expect(stream.position).toBe(3);
+    expect(stream.location).toStrictEqual(locationOf('f.txt', 1, 3));
     stream.advance(2); // `b` and the newline.
-    expect(stream.location).toStrictEqual({ path: 'f.txt', line: 2, column: 1 });
+    expect(stream.location).toStrictEqual(locationOf('f.txt', 2, 1));
+    expect(stream.locationAt(1)).toStrictEqual(locationOf('f.txt', 1, 2));
+    expect(Object.isFrozen(stream.locationAt(1))).toBe(true);
     expect(stream.peek()).toBe('c');
     expect(stream.atEnd).toBe(false);
     stream.advance();
@@ -42,27 +56,20 @@ describe('CharStream', () => {
 
   test('counts a newline, a carriage return, or the pair as one line break', () => {
     const stream = new CharStream('a\rb\r\nc\nd');
-    const mark   = stream.mark();
 
     stream.advance(2); // `a` and the carriage return.
-    expect(stream.location).toStrictEqual({ path: null, line: 2, column: 1 });
+    expect(stream.location).toStrictEqual(locationOf(null, 2, 1));
     stream.advance(2); // `b` and the carriage return of the pair.
-    expect(stream.location).toStrictEqual({ path: null, line: 3, column: 1 });
+    expect(stream.location).toStrictEqual(locationOf(null, 3, 1));
     stream.advance(); // The newline of the pair: no new line.
-    expect(stream.location).toStrictEqual({ path: null, line: 3, column: 1 });
+    expect(stream.location).toStrictEqual(locationOf(null, 3, 1));
     stream.advance(2); // `c` and the newline.
-    expect(stream.location).toStrictEqual({ path: null, line: 4, column: 1 });
+    expect(stream.location).toStrictEqual(locationOf(null, 4, 1));
 
-    // Resetting to a mark restores the pair state too: from the start, the
-    // newline after `b`'s carriage return again counts once.
-    mark.reset();
-    stream.advance(4);
-    const inner = stream.mark();
-    stream.advance();
-    expect(stream.location.line).toBe(3);
-    inner.reset();
-    stream.advance();
-    expect(stream.location.line).toBe(3);
+    // A pair split between chunks counts once too.
+    const split = new CharStream(['b\r', '\nc'][Symbol.iterator]());
+    split.advance(4);
+    expect(split.location).toStrictEqual(locationOf(null, 2, 2));
   });
 
   test('bounds lookahead', () => {
@@ -89,7 +96,7 @@ describe('CharStream', () => {
     const mark2 = stream.mark();
     stream.advance(2);
     mark2.reset();
-    expect(stream.location).toStrictEqual({ path: null, line: 2, column: 3 });
+    expect(stream.location).toStrictEqual(locationOf(null, 2, 3));
     expect(stream.peek()).toBe('r');
     expect(() => mark2.reset()).toThrow(FabrivalArgumentError); // Released.
 
@@ -97,6 +104,43 @@ describe('CharStream', () => {
     mark3.release();
     expect(() => mark3.release()).toThrow(FabrivalArgumentError);
     expect(() => mark3.textSince()).toThrow(FabrivalArgumentError);
+  });
+
+  test('marks nest: one is used before any taken before it', () => {
+    const stream = new CharStream('abcdef');
+    const outer  = stream.mark();
+
+    stream.advance(2);
+    const inner = stream.mark();
+    expect(() => outer.release()).toThrow('marks are used in the reverse');
+    stream.advance(2);
+    expect(inner.textSince()).toBe('cd');
+    outer.reset();
+    expect(stream.peek()).toBe('a');
+  });
+
+  test('scans and skips runs, and matches tokens, across chunks', () => {
+    const stream = new CharStream(chunkySource('aaaaaaab  [:x'));
+
+    expect(stream.scanRun(/a*/y)).toBe('aaaaaaa');
+    expect(stream.scanRun(/a*/y)).toBe('');
+    stream.advance();
+    stream.skipRun(/ */y);
+    expect(stream.match(/\[:|\[/y)).toBe('[:');
+    expect(stream.match(/\[:|\[/y)).toBeNull();
+    expect(stream.peek()).toBe('x');
+  });
+
+  test('notes a token start, to read its text and to rewind to it', () => {
+    const stream = new CharStream(chunkySource('  hello world'));
+
+    stream.advance(2);
+    stream.startToken();
+    expect(stream.tokenStart).toBe(2);
+    stream.skipRun(/[a-z]*/y);
+    expect(stream.tokenText()).toBe('hello');
+    stream.resetToken();
+    expect(stream.position).toBe(2);
   });
 
   test('takes a string or an iterator of chunks, and rejects anything else', () => {
@@ -115,6 +159,38 @@ describe('CharStream', () => {
     expect(stream.peek()).toBe('c');
     expect(new CharStream(chunkySource('xyz')).peek(2)).toBe('z');
   });
+
+  test('takes the `errors` read option, and rejects anything else', () => {
+    expect(CharStream.optionsFrom({})).toStrictEqual({ errors: 'located' });
+    expect(CharStream.optionsFrom({ errors: 'minimal' }))
+      .toStrictEqual({ errors: 'minimal' });
+    expect(() => CharStream.optionsFrom({ errors: 'fancy' }))
+      .toThrow('Option `errors` must be `located` or `minimal`; got `fancy`.');
+    const misspelled = /** @type {*} */ ({ error: 'minimal' });
+    expect(() => CharStream.optionsFrom(misspelled))
+      .toThrow('`options` has unrecognized option `error`.');
+    const notOptions = /** @type {*} */ (null);
+    expect(() => new CharStream('x', null, notOptions))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('with minimal errors, locates nothing', () => {
+    const stream = new CharStream('a\nb', 'f.txt', { errors: 'minimal' });
+
+    stream.advance(2);
+    expect(stream.location).toStrictEqual(locationOf('f.txt', null, null));
+  });
+
+  test('counts each top-level value, for its errors', () => {
+    const stream = new CharStream('a b');
+
+    stream.beginValue();
+    expect(stream.location.valueIndex).toBe(0);
+    stream.advance(2);
+    stream.beginValue();
+    expect(stream.location).toStrictEqual(
+      { path: null, line: 1, column: 3, valueIndex: 1 });
+  });
 });
 
 describe('WhitespaceTokenizer', () => {
@@ -122,12 +198,17 @@ describe('WhitespaceTokenizer', () => {
     const stream = new CharStream('  // line\n /* block */ x');
     new WhitespaceTokenizer(stream).skip();
     expect(stream.peek()).toBe('x');
-    expect(stream.location).toStrictEqual({ path: null, line: 2, column: 14 });
+    expect(stream.location).toStrictEqual(locationOf(null, 2, 14));
 
     const cr = new CharStream('// line\r x');
     new WhitespaceTokenizer(cr).skip();
     expect(cr.peek()).toBe('x');
-    expect(cr.location).toStrictEqual({ path: null, line: 2, column: 2 });
+    expect(cr.location).toStrictEqual(locationOf(null, 2, 2));
+
+    // A `*` inside a block comment does not end it.
+    const stars = new CharStream(chunkySource('/* a * b **/ x'));
+    new WhitespaceTokenizer(stars).skip();
+    expect(stars.peek()).toBe('x');
 
     const bad = new CharStream('1 /* never');
     bad.advance(2);
@@ -562,23 +643,61 @@ describe('CharStream over a chunk source', () => {
     expect(count).toBe(2000 + 1999 + 2 + 1);
     expect(text.length).toBeGreaterThan(9000);
     expect(maxBuffer).toBeLessThan(100);
-    expect(stream._testing_bufferLength()).toBe(0);
+    // What is left is at most the last token or two, since the buffer lets go
+    // of text only as it pulls a chunk.
+    expect(stream._testing_bufferLength()).toBeLessThan(10);
 
-    // A live mark pins the buffer; releasing it lets it shrink.
+    // A live mark pins the buffer; once it is released, the next chunk
+    // pulled lets go of the text.
     const pinned = new CharStream(chunkySource(text));
     const mark   = pinned.mark();
     pinned.advance(500);
     expect(pinned._testing_bufferLength()).toBeGreaterThanOrEqual(500);
     mark.release();
+    pinned.advance(10);
     expect(pinned._testing_bufferLength()).toBeLessThan(10);
+  });
+
+  test('locates within the current value after letting go of its text', () => {
+    const text   = 'x'.repeat(50) + '\n' + 'y'.repeat(50) + '\r\n\u{1f600}z';
+    const whole  = new CharStream(text);
+    const chunky = new CharStream(chunkySource(text));
+
+    whole.beginValue();
+    chunky.beginValue();
+    whole.advance(text.length - 1);
+    chunky.advance(text.length - 1);
+    expect(chunky._testing_bufferLength()).toBeLessThan(10);
+
+    for (const position of [0, 49, 50, 51, 101, 102, 103, 105]) {
+      expect(chunky.locationAt(position))
+        .toStrictEqual(whole.locationAt(position));
+    }
+
+    expect(chunky.location).toStrictEqual(
+      { path: null, line: 3, column: 2, valueIndex: 0 });
+  });
+
+  test('lets go of the text before the current value', () => {
+    const text   = 'x'.repeat(100) + '\nyz';
+    const stream = new CharStream(chunkySource(text));
+
+    stream.beginValue();
+    stream.advance(101);
+    stream.beginValue();
+    stream.advance(1);
+    stream.advance(1); // Pull past the next chunk boundary.
+    expect(stream.location).toStrictEqual(
+      { path: null, line: 2, column: 3, valueIndex: 1 });
+    expect(() => stream.locationAt(10)).toThrow('is no longer retained');
   });
 });
 
 describe('Token', () => {
   test('requires a kind', () => {
-    const location = { path: null, line: 1, column: 1 };
-    expect(() => new Token('', 'x', null, location)).toThrow(FabrivalArgumentError);
-    expect(() => new Token(null, 'x', null, location)).toThrow(FabrivalArgumentError);
+    const stream = new CharStream('x');
+    expect(() => new Token('', 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
+    expect(() => new Token(null, 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
     expect(ValueTokenizer.PUNCTUATION).toContain(':]');
   });
 
@@ -586,6 +705,12 @@ describe('Token', () => {
     const token = new ValueTokenizer(new CharStream('1')).next();
     expect(Object.isFrozen(token)).toBe(true);
     expect(Object.isFrozen(token.location)).toBe(true);
+  });
+
+  test('is located when asked, by its stream', () => {
+    const token = new ValueTokenizer(new CharStream(' \n  abc', 'f')).next();
+    expect(token.position).toBe(4);
+    expect(token.location).toStrictEqual(locationOf('f', 2, 3));
   });
 });
 

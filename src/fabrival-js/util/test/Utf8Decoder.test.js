@@ -147,3 +147,68 @@ describe('Utf8Decoder', () => {
     expect(() => new Utf8Decoder(5)).toThrow(FabrivalArgumentError);
   });
 });
+
+describe('Utf8Decoder with and without the host decoder', () => {
+  /**
+   * Decodes bytes chunk by chunk, recording what each step yields (text, or
+   * the error message) and the decoder's offset and location after it.
+   *
+   * @param {Uint8Array} input The bytes.
+   * @param {Array<number>} splits Offsets at which to start a new chunk.
+   * @param {boolean} host Whether to let the decoder use the host's decoder.
+   * @returns {Array<*>} The record.
+   */
+  const stepsOf = (input, splits, host) => {
+    const decoder = new Utf8Decoder('f');
+    const edges   = [0, ...splits, input.length];
+    const steps   = [];
+
+    if (!host) {
+      decoder._testing_withoutHostDecoder();
+    }
+
+    try {
+      for (let i = 1; i < edges.length; i++) {
+        steps.push(decoder.decode(input.subarray(edges[i - 1], edges[i])),
+          decoder.byteOffset, decoder.location);
+      }
+      steps.push(decoder.finish());
+    } catch (e) {
+      steps.push(/** @type {Error} */ (e).message);
+    }
+
+    return steps;
+  };
+
+  // Every byte of the sample replaced, in turn, by bytes that make or break
+  // sequences: continuation bytes, leads of each length (with the
+  // restricted second-byte ranges), bytes that are never valid, and a
+  // newline.
+  const REPLACEMENTS = [
+    0x0a, 0x41, 0x80, 0x9f, 0xa0, 0xbf, 0xc0, 0xc2, 0xdf, 0xe0, 0xed, 0xef,
+    0xf0, 0xf4, 0xf5, 0xff
+  ];
+
+  const inputs = [SAMPLE_BYTES];
+
+  for (let i = 0; i < SAMPLE_BYTES.length; i++) {
+    for (const replacement of REPLACEMENTS) {
+      const input = SAMPLE_BYTES.slice();
+      input[i] = replacement;
+      inputs.push(input);
+    }
+  }
+
+  test('agree on every corruption of the sample, split anywhere', () => {
+    for (const input of inputs) {
+      for (let split = 0; split <= input.length; split++) {
+        expect(stepsOf(input, [split], true))
+          .toStrictEqual(stepsOf(input, [split], false));
+      }
+
+      const oneByOne = [...input.keys()].slice(1);
+      expect(stepsOf(input, oneByOne, true))
+        .toStrictEqual(stepsOf(input, oneByOne, false));
+    }
+  });
+});

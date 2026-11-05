@@ -3,7 +3,6 @@ import { BaseTokenizer, CharStream } from '@this/lexer';
 
 import { JsonStringTokenizer } from '#p/JsonStringTokenizer';
 
-/** @typedef {import('@this/lexer').Mark} Mark */
 /** @typedef {import('@this/lexer').Token} Token */
 
 /**
@@ -36,8 +35,8 @@ export class BaseJsonTokenizer extends BaseTokenizer {
     for (;;) {
       const c = stream.peek();
 
-      if ((c === ' ') || (c === '\t') || (c === '\n') || (c === '\r')) {
-        stream.advance();
+      if ((c === ' ') || (c === '\n') || (c === '\r') || (c === '\t')) {
+        stream.skipRun(BaseJsonTokenizer.#WHITESPACE_RUN_REGEX);
       } else if (!this._impl_skipComment()) {
         return;
       }
@@ -56,27 +55,37 @@ export class BaseJsonTokenizer extends BaseTokenizer {
   }
 
   /** @override */
-  _impl_next(mark) {
+  _impl_next() {
     const stream = this._prot_stream;
     const c      = stream.peek();
 
     if (c === '"') {
       const value = this.#stringTokenizer.readString();
-      return this._prot_token('string', mark, value);
-    } else if (/[-0-9]/.test(c)) {
-      return this.#scanNumber(mark);
-    } else if (/[A-Za-z]/.test(c)) {
-      return this.#scanWord(mark);
+      return this._prot_token('string', value);
+    } else if (((c >= '0') && (c <= '9')) || (c === '-')) {
+      return this.#scanNumber();
+    } else if (((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z'))) {
+      return this.#scanWord();
     }
 
     const punctuation =
-      this._prot_punctuation(mark, BaseJsonTokenizer.PUNCTUATION);
+      this._prot_punctuation(BaseJsonTokenizer.#PUNCTUATION_REGEX);
 
     if (punctuation !== null) {
       return punctuation;
     }
 
-    return this._prot_unrecognized(mark);
+    return this._prot_unrecognized();
+  }
+
+  /**
+   * @returns {object} The location of the current token's start, for an
+   * error.
+   */
+  get #tokenLocation() {
+    const stream = this._prot_stream;
+
+    return stream.locationAt(stream.tokenStart);
   }
 
   /**
@@ -84,43 +93,39 @@ export class BaseJsonTokenizer extends BaseTokenizer {
    * maximal run of number-like characters is taken and then checked against
    * JSON's number grammar.
    *
-   * @param {Mark} mark Mark at the first character.
    * @returns {Token} The token.
    */
-  #scanNumber(mark) {
-    const location = mark.location;
-    const text     = this._prot_scanRun(BaseJsonTokenizer.#NUMBER_CHAR_REGEX);
+  #scanNumber() {
+    const text = this._prot_scanRun(BaseJsonTokenizer.#NUMBER_RUN_REGEX);
 
     if (!BaseJsonTokenizer.#NUMBER_REGEX.test(text)) {
-      throw FabrivalSyntaxError.invalidNumber(text, location);
+      throw FabrivalSyntaxError.invalidNumber(text, this.#tokenLocation);
     }
 
     const value = Number(text);
 
     if (!Number.isFinite(value)) {
-      throw FabrivalSyntaxError.jsonNumberOutOfRange(text, location);
+      throw FabrivalSyntaxError.jsonNumberOutOfRange(text, this.#tokenLocation);
     }
 
-    return this._prot_token('number', mark, value);
+    return this._prot_token('number', value);
   }
 
   /**
    * Scans a word, with the stream at its first letter; only the three JSON
    * literals are words.
    *
-   * @param {Mark} mark Mark at the first character.
    * @returns {Token} The token.
    */
-  #scanWord(mark) {
-    const location = mark.location;
-    const text     = this._prot_scanRun(/[A-Za-z0-9_]/);
-    const value    = BaseJsonTokenizer.#LITERALS.get(text);
+  #scanWord() {
+    const text  = this._prot_scanRun(BaseJsonTokenizer.#WORD_RUN_REGEX);
+    const value = BaseJsonTokenizer.#LITERALS.get(text);
 
     if (value === undefined) {
-      throw FabrivalSyntaxError.unexpectedWord(text, location);
+      throw FabrivalSyntaxError.unexpectedWord(text, this.#tokenLocation);
     }
 
-    return this._prot_token('word', mark, value);
+    return this._prot_token('word', value);
   }
 
   //
@@ -135,11 +140,21 @@ export class BaseJsonTokenizer extends BaseTokenizer {
     ['true', true], ['false', false], ['null', null]
   ]);
 
-  /** @type {RegExp} Matcher for a character that can be in a number. */
-  static #NUMBER_CHAR_REGEX = /[-+.0-9eE]/;
+  /** @type {RegExp} Run regex for the characters that can be in a number. */
+  static #NUMBER_RUN_REGEX = /[-+.0-9eE]*/y;
 
   /** @type {RegExp} Matcher for a JSON number. */
   static #NUMBER_REGEX = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$/;
+
+  /** @type {RegExp} Regex for {@link #_prot_punctuation}. */
+  static #PUNCTUATION_REGEX =
+    BaseTokenizer.punctuationRegexFrom(BaseJsonTokenizer.PUNCTUATION);
+
+  /** @type {RegExp} Run regex for JSON whitespace. */
+  static #WHITESPACE_RUN_REGEX = /[ \t\n\r]*/y;
+
+  /** @type {RegExp} Run regex for the characters of a word. */
+  static #WORD_RUN_REGEX = /[A-Za-z0-9_]*/y;
 
   static {
     Object.freeze(this);

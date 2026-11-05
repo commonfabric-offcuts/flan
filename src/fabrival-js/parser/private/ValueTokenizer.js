@@ -5,7 +5,6 @@ import { IdentifierUtil } from '@this/util';
 import { StringTokenizer } from '#p/StringTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
-/** @typedef {import('@this/lexer').Mark} Mark */
 /** @typedef {import('@this/lexer').Token} Token */
 
 /**
@@ -67,8 +66,8 @@ export class ValueTokenizer extends BaseTokenizer {
   }
 
   /** @override */
-  _impl_next(mark) {
-    const position = mark.position;
+  _impl_next() {
+    const position = this._prot_stream.tokenStart;
 
     if (this.#afterTagOpen) {
       this.#tagPosition = position;
@@ -76,46 +75,49 @@ export class ValueTokenizer extends BaseTokenizer {
       this.#tagPosition = null;
     }
 
-    const token = this.#next(mark, this.#tagPosition === position);
+    const token = this.#next(this.#tagPosition === position);
+    const text  = token.text;
 
-    this.#afterTagOpen = token.isPunctuation('[:') || token.isPunctuation('[#');
+    this.#afterTagOpen = ((text === '[:') || (text === '[#'))
+      && (token.kind === 'punctuation');
+
     return token;
   }
 
   /**
    * Scans the next token, with the stream at its first character.
    *
-   * @param {Mark} mark Mark at the token's first character.
    * @param {boolean} isTag Whether the token is in a tag's place (the token
    *   right after `[:` or `[#`).
    * @returns {Token} The token.
    */
-  #next(mark, isTag) {
+  #next(isTag) {
     const stream = this._prot_stream;
     const c      = stream.peek();
 
     if (c === '"') {
-      return this._prot_token('string', mark, this.#stringTokenizer.readString());
+      return this._prot_token('string', this.#stringTokenizer.readString());
     } else if (c === '@') {
-      return this.#scanSymbol(mark);
-    } else if (/[0-9+-]/.test(c) || ((c === '.') && /[0-9]/.test(stream.peek(1)))) {
+      return this.#scanSymbol();
+    } else if (ValueTokenizer.#isNumberStart(c, stream)) {
       const text = this.#scanNumberText();
-      return this._prot_token('number', mark, ValueTokenizer.#numberFromText(text));
-    } else if (/[A-Za-z]/.test(c)) {
+      return this._prot_token('number', ValueTokenizer.#numberFromText(text));
+    } else if (ValueTokenizer.#isLetter(c)) {
       this.#scanWordRest(isTag);
-      return this._prot_token('word', mark, null);
-    } else if ((c === '/') && /[A-Za-z"]/.test(stream.peek(1))) {
-      return this.#scanPrimitiveType(mark);
+      return this._prot_token('word', null);
+    } else if ((c === '/')
+        && (ValueTokenizer.#isLetter(stream.peek(1)) || (stream.peek(1) === '"'))) {
+      return this.#scanPrimitiveType();
     }
 
     const punctuation =
-      this._prot_punctuation(mark, ValueTokenizer.PUNCTUATION);
+      this._prot_punctuation(ValueTokenizer.PUNCTUATION_REGEX);
 
     if (punctuation !== null) {
       return punctuation;
     }
 
-    return this._prot_unrecognized(mark);
+    return this._prot_unrecognized();
   }
 
   /**
@@ -128,13 +130,15 @@ export class ValueTokenizer extends BaseTokenizer {
    */
   #scanNumberText() {
     const stream = this._prot_stream;
-    let   text   = this._prot_scanRun(ValueTokenizer.#NUMBER_CHAR_REGEX);
+    let   text   = this._prot_scanRun(ValueTokenizer.#NUMBER_RUN_REGEX);
+    const last   = text[text.length - 1];
 
-    if (/^[+-]?(?![0-9]*[xXbB])[0-9_.]*[eE]$/.test(text)
-        && /^[+-]$/.test(stream.peek())) {
+    if (((last === 'e') || (last === 'E'))
+        && /^[+-]?(?![0-9]*[xXbB])[0-9_.]*[eE]$/.test(text)
+        && ((stream.peek() === '+') || (stream.peek() === '-'))) {
       text += stream.peek();
       stream.advance();
-      text += this._prot_scanRun(ValueTokenizer.#NUMBER_CHAR_REGEX);
+      text += this._prot_scanRun(ValueTokenizer.#NUMBER_RUN_REGEX);
     }
 
     return text;
@@ -154,15 +158,15 @@ export class ValueTokenizer extends BaseTokenizer {
   #scanWordRest(isTag) {
     const stream = this._prot_stream;
 
-    this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);
+    stream.skipRun(ValueTokenizer.#WORD_RUN_REGEX);
     while (isTag && (stream.peek() === '.')
-        && ValueTokenizer.#WORD_CHAR_REGEX.test(stream.peek(1))) {
+        && ValueTokenizer.#isWordChar(stream.peek(1))) {
       stream.advance();
-      this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);
+      stream.skipRun(ValueTokenizer.#WORD_RUN_REGEX);
     }
     if (stream.peek() === '@') {
       stream.advance();
-      this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);
+      stream.skipRun(ValueTokenizer.#WORD_RUN_REGEX);
     }
   }
 
@@ -173,22 +177,21 @@ export class ValueTokenizer extends BaseTokenizer {
    * make a symbol. (A `/` followed by anything else is a comment's start,
    * which never reaches here, or an unrecognized character.)
    *
-   * @param {Mark} mark Mark at the `/`.
    * @returns {object} The primitive type token.
    */
-  #scanPrimitiveType(mark) {
+  #scanPrimitiveType() {
     const stream = this._prot_stream;
 
     stream.advance(); // The `/`.
 
     if (stream.peek() === '"') {
-      return this._prot_token('primitiveType', mark, this.#stringTokenizer.readString());
+      return this._prot_token('primitiveType', this.#stringTokenizer.readString());
     }
 
-    const name = this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX)
+    const name = this._prot_scanRun(ValueTokenizer.#WORD_RUN_REGEX)
       + ((stream.peek() === '@') ? this.#scanTagVersion() : '');
 
-    return this._prot_token('primitiveType', mark, name);
+    return this._prot_token('primitiveType', name);
   }
 
   /**
@@ -201,35 +204,36 @@ export class ValueTokenizer extends BaseTokenizer {
     const stream = this._prot_stream;
 
     stream.advance();
-    return `@${this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX)}`;
+    return `@${this._prot_scanRun(ValueTokenizer.#WORD_RUN_REGEX)}`;
   }
 
   /**
    * Scans a symbol, with the stream at `@`. The name must immediately follow:
    * an identifier, or a string literal.
    *
-   * @param {Mark} mark Mark at the `@`.
    * @returns {object} The symbol token.
    */
-  #scanSymbol(mark) {
+  #scanSymbol() {
     const stream = this._prot_stream;
 
     stream.advance(); // The `@`.
 
     if (stream.peek() === '"') {
-      return this._prot_token('symbol', mark, this.#stringTokenizer.readString());
+      return this._prot_token('symbol', this.#stringTokenizer.readString());
     }
 
-    const nameLocation = stream.location;
-    const name         = this._prot_scanRun(ValueTokenizer.#WORD_CHAR_REGEX);
+    const namePosition = stream.position;
+    const name         = this._prot_scanRun(ValueTokenizer.#WORD_RUN_REGEX);
 
     if (name === '') {
-      throw FabrivalSyntaxError.expected('an identifier', nameLocation);
+      throw FabrivalSyntaxError.expected(
+        'an identifier', stream.locationAt(namePosition));
     } else if (!IdentifierUtil.isIdentifier(name)) {
-      throw FabrivalSyntaxError.notIdentifier(name, nameLocation);
+      throw FabrivalSyntaxError.notIdentifier(
+        name, stream.locationAt(namePosition));
     }
 
-    return this._prot_token('symbol', mark, name);
+    return this._prot_token('symbol', name);
   }
 
   //
@@ -245,11 +249,36 @@ export class ValueTokenizer extends BaseTokenizer {
     '[', ']', '{', '}', '(', ')', ',', ':', '*', '.', ';'
   ]);
 
-  /** @type {RegExp} Matcher for a single character that can be in a number. */
-  static #NUMBER_CHAR_REGEX = /[0-9A-Za-z_.+-]/;
+  /**
+   * @type {RegExp} The regex for {@link #PUNCTUATION}, for `BaseTokenizer`'s
+   * `_prot_punctuation()`; the special-context tokenizers of this package
+   * use it too.
+   */
+  static PUNCTUATION_REGEX =
+    BaseTokenizer.punctuationRegexFrom(ValueTokenizer.PUNCTUATION);
 
-  /** @type {RegExp} Matcher for a single "word" character. */
-  static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
+  /** @type {RegExp} Run regex for the characters that can be in a number. */
+  static #NUMBER_RUN_REGEX = /[0-9A-Za-z_.+-]*/y;
+
+  /** @type {RegExp} Run regex for "word" characters. */
+  static #WORD_RUN_REGEX = /[0-9A-Za-z_]*/y;
+
+  /**
+   * @type {RegExp} Matcher for the common form of a decimal float: no `_`,
+   * no unnecessary leading zero, and a fraction or an exponent (or both).
+   * Every text it matches is a float with the value `Number()` gives it, as
+   * the general rules in {@link #numberFromText} also say; it is a shortcut.
+   */
+  static #SIMPLE_FLOAT_REGEX =
+    /^[+-]?(?:0|[1-9][0-9]*)(?:\.[0-9]*(?:[eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)$/;
+
+  /**
+   * @type {RegExp} Matcher for the common form of a decimal integer: no `_`
+   * and no unnecessary leading zero. Every text it matches is an integer
+   * with the value `BigInt()` gives it; a shortcut, as with
+   * {@link #SIMPLE_FLOAT_REGEX}.
+   */
+  static #SIMPLE_INTEGER_REGEX = /^[+-]?(?:0|[1-9][0-9]*)$/;
 
   /** @type {RegExp} Matcher for a decimal integer, `_` allowed. */
   static #DECIMAL_INTEGER_REGEX = /^[+-]?(?:0|[1-9](?:[0-9_]*[0-9])?)$/;
@@ -268,6 +297,48 @@ export class ValueTokenizer extends BaseTokenizer {
     /^[+-]?(?:[0-9]+\.[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)$/;
 
   /**
+   * Indicates whether a character is an ASCII letter.
+   *
+   * @param {string} c The character, or `''`.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isLetter(c) {
+    return ((c >= 'a') && (c <= 'z')) || ((c >= 'A') && (c <= 'Z'));
+  }
+
+  /**
+   * Indicates whether a number token starts at the stream's position, whose
+   * character is given: a digit, a sign, or a `.` followed by a digit.
+   *
+   * @param {string} c The character at the position.
+   * @param {CharStream} stream The stream.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isNumberStart(c, stream) {
+    if (((c >= '0') && (c <= '9')) || (c === '+') || (c === '-')) {
+      return true;
+    } else if (c !== '.') {
+      return false;
+    }
+
+    const next = stream.peek(1);
+
+    return (next >= '0') && (next <= '9');
+  }
+
+  /**
+   * Indicates whether a character is a "word" character: an ASCII letter or
+   * digit, or `_`.
+   *
+   * @param {string} c The character, or `''`.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isWordChar(c) {
+    return ValueTokenizer.#isLetter(c) || ((c >= '0') && (c <= '9'))
+      || (c === '_');
+  }
+
+  /**
    * Converts the text of a number token to its value, or returns `null` if
    * the text is not a valid number.
    *
@@ -275,6 +346,12 @@ export class ValueTokenizer extends BaseTokenizer {
    * @returns {bigint|number|null} The value, or `null`.
    */
   static #numberFromText(text) {
+    if (ValueTokenizer.#SIMPLE_INTEGER_REGEX.test(text)) {
+      return BigInt(text);
+    } else if (ValueTokenizer.#SIMPLE_FLOAT_REGEX.test(text)) {
+      return Number(text);
+    }
+
     const sign     = /^[+-]/.test(text) ? text[0] : '';
     const unsigned = sign ? text.slice(1) : text;
 

@@ -3,18 +3,15 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalSyntaxError } fro
 import { CharStream } from '#x/CharStream';
 import { Token } from '#x/Token';
 
-/** @typedef {import('#x/CharStream').Mark} Mark */
-
 /**
  * Base class for the tokenizers. Each tokenizer attaches to a shared
  * {@link CharStream} and produces {@link Token}s from the stream's current
  * position; the parser picks the tokenizer for the lexical context it is in.
- * A token's source text is captured as it is scanned, by marking the stream at
- * the token's start and reading the text consumed since (which releases the
- * mark). Peeking is by marking the stream, scanning one token, and resetting
- * to the mark, so a tokenizer holds no state of its own, and the parser can
- * peek with one tokenizer and then read with another. Every path through a
- * scan ends by using its mark exactly once, so no mark outlives its token.
+ * A token's source text is captured as it is scanned: {@link #next} tells the
+ * stream where the token starts (`startToken()`), which keeps the text from
+ * there buffered, and the token is made from the text consumed since. Peeking
+ * is by marking the stream, scanning one token, and resetting to the mark, so
+ * the parser can peek with one tokenizer and then read with another.
  *
  * A tokenizer for a special context may be given a fallback tokenizer (the
  * ordinary one), to which it hands anything it does not itself recognize, so
@@ -56,14 +53,11 @@ export class BaseTokenizer {
     const stream = this.#stream;
 
     this._impl_skipLeading();
+    stream.startToken();
 
-    const mark = stream.mark();
-
-    if (stream.atEnd) {
-      return this._prot_token('end', mark, null);
-    }
-
-    return this._impl_next(mark);
+    return stream.atEnd
+      ? this._prot_token('end', null)
+      : this._impl_next();
   }
 
   /**
@@ -85,7 +79,7 @@ export class BaseTokenizer {
 
   /**
    * Skips whatever may precede a token in this tokenizer's context, before
-   * {@link #next} marks the token's start. The default skips nothing; a
+   * {@link #next} notes the token's start. The default skips nothing; a
    * tokenizer whose tokens may be preceded by whitespace and comments
    * overrides this to use a `WhitespaceTokenizer`.
    */
@@ -95,55 +89,41 @@ export class BaseTokenizer {
 
   /**
    * Scans the next token, with the stream positioned at its first character
-   * (not at the end, and past any whitespace and comments).
+   * (not at the end, and past any whitespace and comments), which the stream
+   * has noted as the token's start.
    *
    * @abstract
-   * @param {Mark} mark_unused Mark at the token's first character.
    * @returns {Token} The token.
    */
-  _impl_next(mark_unused) {
+  _impl_next() {
     throw FabrivalInternalError.abstractMethod('_impl_next');
   }
 
   /**
    * Scans a punctuation token at the current position, if there is one.
    *
-   * @param {Mark} mark Mark at the token's first character; used (and so
-   *   released) only if a punctuation token is made.
-   * @param {ReadonlyArray<string>} punctuation The punctuation texts to try,
-   *   longest first so that the longest match wins.
+   * @param {RegExp} punctuationRegex The punctuation texts to try, as
+   *   {@link BaseTokenizer.punctuationRegexFrom} makes the regex for them.
    * @returns {?Token} The token, or `null` if no punctuation is at the
-   *   position.
+   *   position (in which case nothing is consumed).
    */
-  _prot_punctuation(mark, punctuation) {
-    const stream = this.#stream;
-
-    for (const text of punctuation) {
-      if (stream.startsWith(text)) {
-        stream.advance(text.length);
-        return this._prot_token('punctuation', mark, null);
-      }
-    }
-
-    return null;
+  _prot_punctuation(punctuationRegex) {
+    return (this.#stream.match(punctuationRegex) === null)
+      ? null
+      : this._prot_token('punctuation', null);
   }
 
   /**
    * Consumes the maximal run of characters at the stream's current position
-   * matching the given single-character regex, returning it.
+   * that a run regex matches, returning it.
    *
-   * @param {RegExp} charRegex Regex which must match a single character.
+   * @param {RegExp} runRegex A sticky run regex, as `CharStream`'s
+   *   `scanRun()` takes: one character class repeated with `*`, with the `y`
+   *   flag.
    * @returns {string} The run, possibly empty.
    */
-  _prot_scanRun(charRegex) {
-    const stream = this.#stream;
-    const mark   = stream.mark();
-
-    while (!stream.atEnd && charRegex.test(stream.peek())) {
-      stream.advance();
-    }
-
-    return mark.textSince();
+  _prot_scanRun(runRegex) {
+    return this.#stream.scanRun(runRegex);
   }
 
   /** @returns {CharStream} The stream. */
@@ -152,31 +132,32 @@ export class BaseTokenizer {
   }
 
   /**
-   * Makes a token of the given kind, spanning from the mark to the stream's
-   * current position.
+   * Makes a token of the given kind, spanning from the token's start to the
+   * stream's current position.
    *
    * @param {string} kind The kind.
-   * @param {Mark} mark Mark at the token's first character.
    * @param {*} value The decoded value, or `null`.
    * @returns {Token} The token.
    */
-  _prot_token(kind, mark, value) {
-    return new Token(kind, mark.textSince(), value, mark.location);
+  _prot_token(kind, value) {
+    const stream = this.#stream;
+
+    return new Token(
+      kind, stream.tokenText(), value, stream.tokenStart, stream);
   }
 
   /**
-   * Handles text which begins no token of this tokenizer: hands it to the
-   * fallback tokenizer if there is one, and otherwise throws for an
-   * unexpected character.
+   * Handles text which begins no token of this tokenizer, after rewinding to
+   * the token's start: hands it to the fallback tokenizer if there is one,
+   * and otherwise throws for an unexpected character.
    *
-   * @param {Mark} mark Mark at the text's first character.
    * @returns {Token} The fallback's token.
    * @throws {FabrivalSyntaxError} Thrown if there is no fallback.
    */
-  _prot_unrecognized(mark) {
+  _prot_unrecognized() {
     const stream = this.#stream;
 
-    mark.reset();
+    stream.resetToken();
 
     if (this.#fallback !== null) {
       return this.#fallback.next();
@@ -185,12 +166,28 @@ export class BaseTokenizer {
     const c    = stream.peek();
     const char = ((c >= '\ud800') && (c <= '\udbff')) ? c + stream.peek(1) : c;
 
-    throw FabrivalSyntaxError.unexpectedCharacter(char, mark.location);
+    throw FabrivalSyntaxError.unexpectedCharacter(char, stream.location);
   }
 
   //
   // Static members
   //
+
+  /**
+   * Makes the regex that {@link #_prot_punctuation} matches a punctuation set
+   * with: a sticky alternation of the texts, in the given order, so that
+   * listing longer texts first makes the longest match win.
+   *
+   * @param {ReadonlyArray<string>} punctuation The punctuation texts, each no
+   *   longer than `CharStream.MAX_LOOKAHEAD`, longest first.
+   * @returns {RegExp} The regex.
+   */
+  static punctuationRegexFrom(punctuation) {
+    const alternatives =
+      punctuation.map((p) => p.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&'));
+
+    return new RegExp(alternatives.join('|'), 'y');
+  }
 
   static {
     Object.freeze(this);
