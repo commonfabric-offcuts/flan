@@ -414,13 +414,13 @@ ng string value\"\e[0m\e[1m}\e[0m \e[47m \e[0m\n\e[47m                    \e[0m\
 #
 
 $ fvi --write-format=fvj1 --tty-color=on:ansi16 < types.fval | quote
-"\e[1;2mfvj1:\e[0m[{\e[1;34m\"/BigInt@1\"\e[0m:\e[35m\"AQ\"\e[0m},\e[31m\
-2.5\e[0m,\e[32m\"s\"\e[0m,\e[31mtrue\e[0m,\e[31mnull\e[0m,{\e[1;34m\
-\"/Undefined@1\"\e[0m:\e[31mnull\e[0m},{\e[1;34m\"/Symbol@1\"\e[0m:\e[32m\
-\"\e[0m\e[2;33m\\\e[0m\n\e[32msym\"\e[0m},{\e[1;34m\"/Tag@1\"\e[0m\
-:{}},{\e[1;34m\"/Hash@1\"\e[0m:{\e[1;34m\"hash\"\e[0m:\e[35m\"AQID\"\e[0m\
-,\e[1;34m\"tag\"\e[0m:\e[1;34m\"fid1\"\e[0m}},{\e[1;34m\"/Bytes@1\"\e[0m:\e[35m\
-\"AQI\"\e[0m}\e[2;33m\\\e[0m\n,[{\e[1;34m\"/hole\"\e[0m:\e[31m2\e[0m\
-}],{\e[1;34m\"a\"\e[0m:{\e[1;34m\"/BigInt@1\"\e[0m:\e[35m\"AQ\"\e[0m\
-}},{\e[1;34m\"/SpecialNumber@1\"\e[0m:\e[31m\"NaN\"\e[0m}]\n"
+"\e[1;2mfvj1:\e[0m[{\e[32m\"/BigInt@1\"\e[0m:\e[35m\"AQ\"\e[0m},\e[31m2.5\e[0m\
+,\e[32m\"s\"\e[0m,\e[31mtrue\e[0m,\e[31mnull\e[0m,{\e[32m\"/Undefined@1\"\e[0m\
+:\e[31mnull\e[0m},{\e[32m\"/Symbol@1\"\e[0m:\e[32m\"\e[0m\e[2;33m\\\e[0m\
+\n\e[32msym\"\e[0m},{\e[32m\"/Tag@1\"\e[0m:{}},{\e[32m\"/Hash@1\"\e[0m\
+:{\e[1;34m\"hash\"\e[0m:\e[35m\"AQID\"\e[0m,\e[1;34m\"tag\"\e[0m:\e[32m\
+\"fid1\"\e[0m}},{\e[32m\"/Bytes@1\"\e[0m:\e[35m\"AQI\"\e[0m}\e[2;33m\\\e[0m\
+\n,[{\e[32m\"/hole\"\e[0m:\e[31m2\e[0m}],{\e[1;34m\"a\"\e[0m:{\e[32m\
+\"/BigInt@1\"\e[0m:\e[35m\"AQ\"\e[0m}},{\e[32m\"/SpecialNumber@1\"\e[0m:\e[31m\
+\"NaN\"\e[0m}]\n"
 --
