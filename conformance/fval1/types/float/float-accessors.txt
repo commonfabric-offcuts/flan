@@ -11,7 +11,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact value.type < value-1.fval
-"float"
+@float
 --
 
 $ fvi value.size < value-1.fval
@@ -28,7 +28,7 @@ fvi: stdin: In step `[0]`: Cannot index a value of type `float`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 [#fid1:NoCoKdxJDq1fRDjYYe1bSQ-x615EbIeCQZz_GtwrvhY#]
 [#fid1:NoCoKdxJDq1fRDjYYe1bSQ-x615EbIeCQZz_GtwrvhY#]
 --
@@ -47,7 +47,7 @@ $ fvi --write-format=compact \
 11
 1.5
 100000.
-"float"
+@float
 infinity
 1000.5
 1500.
@@ -55,7 +55,7 @@ infinity
 1.23
 -0.
 1.
-"float"
+@float
 123.45
 0.00001
 --
@@ -74,7 +74,7 @@ $ fvi --write-format=compact \
 7
 0.5
 5.
-"float"
+@float
 -0.5
 0.5
 100000.

@@ -69,7 +69,7 @@ $ fvi --write-format=compact <<<'{ "x y": 1, 10: 2, Zed: 3, abc: 4 }'
 These accessors belong to the [`fvi` language](../../../fvi-lang), not to
 FVAL1.
 
-* `.type` -- `"record"`.
+* `.type` -- `@record`.
 * `.hash` -- The value's hash under the default algorithm; see
   [hashing](../../../hashing.md).
 * `["key"]` -- Gets the value of the property with the given key, which must

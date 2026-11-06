@@ -59,7 +59,7 @@ text-4.fvi:
 -- no-newline
 
 $ fvi --no-read --load-from=text-4.fvi
-"integer"
+@integer
 --
 
 $ fvi --read-format=fval1:whole-file < text-4.fvi

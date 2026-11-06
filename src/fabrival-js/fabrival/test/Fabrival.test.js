@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricBytes, FabricHash, FabricInteger
+  BaseFabricValue, FabricBytes, FabricHash, FabricInteger, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Fabrival } from '@this/fabrival';
@@ -25,7 +25,8 @@ describe('Fabrival.init()', () => {
     class Rehashed {
       static NAME = 'test-rehashed';
       static hash(value) {
-        return new FabricHash('test-rehashed', Fid1.hash(Fid1.hash(value)).bytes);
+        return new FabricHash(
+          new FabricSymbol('test-rehashed'), Fid1.hash(Fid1.hash(value)).bytes);
       }
     }
 

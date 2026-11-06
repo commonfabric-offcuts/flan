@@ -14,7 +14,7 @@ array.fval:
 #
 $ fvi --write-format=compact 'value; value.type; (value)[1]' < array.fval
 [1,2]
-"array"
+@array
 2
 --
 
@@ -22,12 +22,12 @@ $ fvi --write-format=compact 'value; value.type; (value)[1]' < array.fval
 # The reserved words are literals, not variables.
 #
 $ fvi --no-read --write-format=compact 'true.type; false.type; null.type; undefined.type; infinity.type; nan.type'
-"boolean"
-"boolean"
-"null"
-"undefined"
-"float"
-"float"
+@boolean
+@boolean
+@null
+@undefined
+@float
+@float
 --
 
 #

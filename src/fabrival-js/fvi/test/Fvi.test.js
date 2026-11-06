@@ -67,7 +67,7 @@ describe('variables', () => {
       { 'in.fval': '[1] "a"' });
 
     expect(result).toStrictEqual(
-      { status: 0, stdout: '"array"\n[1]\n"string"\n"a"\n', stderr: '' });
+      { status: 0, stdout: '@array\n[1]\n@string\n"a"\n', stderr: '' });
   });
 
   test('is a usage error for an unbound variable, naming the first in source order', () => {
@@ -90,7 +90,7 @@ describe('variables', () => {
 
   test('keeps the reserved words as literals', () => {
     expect(run(['--no-read', '--write-format=compact', 'true.type; null.type; nan.type']))
-      .toStrictEqual({ status: 0, stdout: '"boolean"\n"null"\n"float"\n', stderr: '' });
+      .toStrictEqual({ status: 0, stdout: '@boolean\n@null\n@float\n', stderr: '' });
   });
 });
 
@@ -523,12 +523,14 @@ describe('globals', () => {
     const files = { 'in.fval': '1 2' };
 
     expect(run(['--read-from=in.fval', 'globals.type'], files).stdout)
-      .toBe('"instance"\n"instance"\n');
+      .toBe('@instance\n@instance\n');
     expect(run(['--read-from=in.fval', '--read-format=fval1:whole-file', 'globals.type'],
-      { 'in.fval': '1' }).stdout).toBe('"instance"\n');
-    expect(run(['--read-value=1', 'globals.type']).stdout).toBe('"instance"\n');
+      { 'in.fval': '1' }).stdout).toBe('@instance\n');
+    expect(run(['--read-value=1', 'globals.type']).stdout).toBe('@instance\n');
     expect(run(['--no-read', '--write-format=compact', 'globals.type; globals.tag; globals.payload.type'])
-      .stdout).toBe('"instance"\n"core.Globals"\n"record"\n');
+      .stdout).toBe('@instance\n@core.Globals\n@record\n');
+    expect(run(['--no-read', 'globals.tag.string']).stdout)
+      .toBe('"core.Globals"\n');
     expect(run(['--no-read', '--write-format=compact', 'globals.payload["args"]', 'x']).stdout)
       .toBe('["x"]\n');
   });
@@ -547,7 +549,7 @@ describe('globals', () => {
       { B: 'bee', A: 'ay' });
 
     expect(result.stdout).toBe('{A:"ay",B:"bee"}\n"bee"\n');
-    expect(run(['--no-read', 'globals.env.type']).stdout).toBe('"record"\n');
+    expect(run(['--no-read', 'globals.env.type']).stdout).toBe('@record\n');
   });
 
   test('has `.args`: the arguments after the expression, options included', () => {
@@ -648,7 +650,7 @@ describe('globals', () => {
   test('hashes, as an instance', () => {
     const result = run(['--no-read', 'globals.hash.type']);
 
-    expect(result).toStrictEqual({ status: 0, stdout: '"hash"\n', stderr: '' });
+    expect(result).toStrictEqual({ status: 0, stdout: '@hash\n', stderr: '' });
   });
 
   test('requires `io.argv`', () => {
@@ -671,11 +673,11 @@ describe('--load-from', () => {
     expect(run(['--load-from=prog.fvi', '--read-from=in.fval',
       '--write-format=compact', 'a', '--b'], files))
       .toStrictEqual(
-        { status: 0, stdout: '"array"\n["a","--b"]\n', stderr: '' });
+        { status: 0, stdout: '@array\n["a","--b"]\n', stderr: '' });
     expect(run(['--load-from=prog.fvi', '--read-from=in.fval',
       '--write-format=compact', '--', '--a'], files))
       .toStrictEqual(
-        { status: 0, stdout: '"array"\n["--a"]\n', stderr: '' });
+        { status: 0, stdout: '@array\n["--a"]\n', stderr: '' });
   });
 
   test('takes options after it, up to the first non-option', () => {

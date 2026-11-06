@@ -10,17 +10,39 @@ A symbol's identity is its string: two symbols with the same string are the
 same symbol. Symbols and strings are nonetheless distinct types: `@abc` and
 `"abc"` are different values.
 
+Tags and type names are symbols: the `.tag` of an [`instance`](instance.md)
+(its type tag) and of a [`hash`](hash.md) (its algorithm tag) is a symbol
+whose string is the tag's text, the `.type` of every value is a symbol whose
+string is the type's name (`@integer`), and
+[`.hashUsing()`](../../../hashing.md#accessors) names its algorithm with a
+symbol. A tag is written in its own syntax inside `[: :]` and `[# #]`, never
+as a symbol literal there.
+
 ## Syntax
 
 ```
-symbol ::= "@" identifier | "@" string
+symbol      ::= "@" name | "@" string
+name        ::= identifier ("." identifier)* ("@" wholeNumber)?
+wholeNumber ::= "0" | [1-9] [0-9]*
 ```
 
-* The unquoted syntax, `@` immediately followed by an
-  [identifier](README.md#identifiers), is allowed when the symbol's string is
-  an identifier. `@` by itself, or followed by something that isn't an
-  identifier (`@1abc`, `@-`), is a syntax error. So is whitespace between the
-  `@` and the name (`@ florp`); the whole symbol is a token.
+* The unquoted syntax, `@` immediately followed by a `name`, is allowed when
+  the symbol's string is a `name`: one or more
+  [identifiers](README.md#identifiers) joined by `.`, optionally followed by
+  `@` and a version, a whole number with no leading zero. This is the
+  unquoted form of an [instance tag](instance.md#syntax) in the [`fvi`
+  language](../../../fvi-lang), so a symbol whose string is a tag written
+  unquoted is written unquoted too: `@Tag@1`, `@core.Globals`, `@fid1`,
+  `@a.b.c@2`.
+* The whole unquoted symbol is one token, with nothing between its parts. A
+  `.` continues the name only when an identifier character follows it, and
+  the name ends after its version. `@` by itself, or followed by something
+  that doesn't begin a name (`@-`, `@.a`), is a syntax error, as is
+  whitespace between the `@` and the name (`@ florp`). So is a name that does
+  not fit the syntax (`@1abc`, `@a.1`, `@a_b`), or a version that is not a
+  minimal whole number (`@sym@01`, `@sym@`). A `.` that ends the name or
+  doubles another (`@a.`, `@a..b`) is not part of the symbol, so it is
+  whatever comes after the symbol `@a`: a syntax error in FVAL1.
 * The quoted syntax, `@` followed by a double-quoted [`string`](string.md),
   can be used for arbitrary symbol values, including the empty symbol `@""`.
 
@@ -29,8 +51,21 @@ Examples:
 ```
 @MySymbol
 @florp
+@Tag@1
+@core.Globals
 @"not an identifier"
 @""
+```
+
+In an [`fvi` expression](../../../fvi-lang/README.md#expressions), the
+consequence is that `@sym.name` is the symbol whose string is `sym.name`, not
+the step `.name` applied to `@sym`. To apply a step to a symbol literal,
+parenthesize it:
+
+```
+$ fvi --no-read '(@sym).string; @sym.string'
+"sym"
+@sym.string
 ```
 
 Like every primitive, a `symbol` can also be written in the long-hand
@@ -41,14 +76,20 @@ spelling is never used on output.
 ### Output forms
 
 A symbol is "barely structured," and is written the same way in every output
-form: unquoted if its string is an identifier, and quoted otherwise.
+form: unquoted if its string is a `name`, and quoted otherwise.
 
 ```
 $ fvi <<<'@"florp"'
 @florp
 
+$ fvi <<<'@"Tag@1"'
+@Tag@1
+
 $ fvi --write-format=compact <<<'@"x y"'
 @"x y"
+
+$ fvi --write-format=compact <<<'@"a..b"'
+@"a..b"
 ```
 
 ## Accessors
@@ -56,7 +97,7 @@ $ fvi --write-format=compact <<<'@"x y"'
 These accessors belong to the [`fvi` language](../../../fvi-lang), not to
 FVAL1.
 
-* `.type` -- `"symbol"`.
+* `.type` -- `@symbol`.
 * `.hash` -- The value's hash under the default algorithm; see
   [hashing](../../../hashing.md).
 * `.string` -- Gets the symbol's string (its "key string").

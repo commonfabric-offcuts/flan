@@ -21,8 +21,8 @@ source-2.fval:
 
 $ fvi --write-format=compact 'value; value[0].tag; value[2].tag' < source-2.fval
 [[:a.b.c@2:1:],[:x.Y@3:2:],[:a.b@1:8:],[:Widget:9:]]
-"a.b.c@2"
-"a.b@1"
+@a.b.c@2
+@a.b@1
 --
 
 $ fvi < source-2.fval

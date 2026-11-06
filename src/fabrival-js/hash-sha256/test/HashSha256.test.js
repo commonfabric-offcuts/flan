@@ -1,6 +1,6 @@
 import {
   BaseFabricValue, FabricArray, FabricBytes, FabricHash, FabricInteger,
-  FabricNull, FabricString
+  FabricNull, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { HashSha256 } from '@this/hash-sha256';
@@ -35,20 +35,20 @@ describe('HashSha256', () => {
     const hash = HashSha256.hash(value);
 
     expect(hash).toBeInstanceOf(FabricHash);
-    expect(hash.tag).toBe('sha256');
+    expect(hash.tag.equals(new FabricSymbol('sha256'))).toBe(true);
     expect(b64(hash)).toBe(expected);
     expect(hash.equals(value.hashUsing('sha256'))).toBe(true);
-    expect(hash.equals(value._model_hashUsing(new FabricString('sha256'))))
+    expect(hash.equals(value._model_hashUsing(new FabricSymbol('sha256'))))
       .toBe(true);
   });
 
   test.each`
-    value                                   | typeName
-    ${new FabricString('abc')}              | ${'string'}
-    ${new FabricInteger(1n)}                | ${'integer'}
-    ${FabricNull.INSTANCE}                  | ${'null'}
-    ${new FabricArray([bytes(1)])}          | ${'array'}
-    ${new FabricHash('sha256', bytes(1))}   | ${'hash'}
+    value                                                   | typeName
+    ${new FabricString('abc')}                              | ${'string'}
+    ${new FabricInteger(1n)}                                | ${'integer'}
+    ${FabricNull.INSTANCE}                                  | ${'null'}
+    ${new FabricArray([bytes(1)])}                          | ${'array'}
+    ${new FabricHash(new FabricSymbol('sha256'), bytes(1))} | ${'hash'}
   `('refuses a value of type `$typeName`', ({ value, typeName }) => {
     expect(() => HashSha256.hash(value)).toThrow(FabrivalRuntimeError);
     expect(() => value.hashUsing('sha256')).toThrow(

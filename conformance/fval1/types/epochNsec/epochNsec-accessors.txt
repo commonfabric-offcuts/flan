@@ -12,9 +12,9 @@ value-1.fval:
 
 $ fvi --write-format=compact 'value.type; value.value; value.value.type' < \
   value-1.fval
-"epochNsec"
+@epochNsec
 1000
-"integer"
+@integer
 --
 
 $ fvi value.length < value-1.fval
@@ -73,7 +73,7 @@ fvi: stdin: In step `["value"]`: Cannot index a value of type `epochNsec`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 [#fid1:m3q150Hqy0fGoyW5sQNxFX-RRHyXV3zy_2uCPUj_5rQ#]
 [#fid1:m3q150Hqy0fGoyW5sQNxFX-RRHyXV3zy_2uCPUj_5rQ#]
 --
@@ -87,6 +87,6 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact 'value.type; value.value' < value-2.fval
-"epochNsec"
+@epochNsec
 -16
 --

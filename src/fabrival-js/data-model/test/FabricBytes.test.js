@@ -52,17 +52,30 @@ describe('string-taking constructors', () => {
 
     expect(new FabricSymbol(tag).string).toBe('Abc@1');
     expect(new FabricSymbol('Abc@1').equals(new FabricSymbol(tag))).toBe(true);
-    expect(new FabricInstance(tag, FabricString.from('x')).tag).toBe('Abc@1');
-    expect(new FabricHash(tag, new FabricBytes(new Uint8Array([1]))).tag).toBe('Abc@1');
   });
 
   test('reject other things', () => {
     expect(() => new FabricSymbol(123)).toThrow(FabrivalArgumentError);
-    expect(() => new FabricInstance(null, FabricString.from('x'))).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('tag-taking constructors', () => {
+  test('take the tag as a `FabricSymbol`, and keep it', () => {
+    const tag   = new FabricSymbol('Abc@1');
     const bytes = new FabricBytes(new Uint8Array([1]));
 
-    expect(() => new FabricHash(undefined, bytes))
-      .toThrow(FabrivalArgumentError);
+    expect(new FabricInstance(tag, FabricString.from('x')).tag).toBe(tag);
+    expect(new FabricHash(tag, bytes).tag).toBe(tag);
+  });
+
+  test('reject any other tag, a string included', () => {
+    const bytes = new FabricBytes(new Uint8Array([1]));
+
+    for (const tag of [null, undefined, 'Abc@1', new FabricString('Abc@1')]) {
+      expect(() => new FabricInstance(tag, FabricString.from('x')))
+        .toThrow(FabrivalArgumentError);
+      expect(() => new FabricHash(tag, bytes)).toThrow(FabrivalArgumentError);
+    }
   });
 
   test('`FabricString.from()` returns the same instance for a `FabricString`', () => {

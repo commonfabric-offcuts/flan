@@ -64,7 +64,7 @@ $ fvi <<<'[: /regExp: { source: "a+b", flags: "i", flavor: "es2025" } :]'
 These accessors belong to the [`fvi` language](../../../fvi-lang), not to
 FVAL1.
 
-* `.type` -- `"regExp"`.
+* `.type` -- `@regExp`.
 * `.hash` -- The value's hash under the default algorithm; see
   [hashing](../../../hashing.md).
 * `.source` -- Gets the pattern, as a string.

@@ -13,7 +13,7 @@ value-1.fval:
 $ fvi --write-format=compact \
   'value.type; value.length; value.size; value[0]; value[0]; value[0]; value[1]; value[2]' \
   < value-1.fval
-"bytes"
+@bytes
 9
 9
 16
@@ -44,7 +44,7 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 [#fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA#]
 [#fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA#]
 --
@@ -60,7 +60,7 @@ value-2.fval:
 $ fvi --write-format=compact \
   'value.type; value.length; value.size; value[0]; value[1]; value[2]; value[3]' \
   < value-2.fval
-"bytes"
+@bytes
 4
 4
 171

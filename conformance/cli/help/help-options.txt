@@ -24,7 +24,7 @@ fvi <version>
 # `--` ends the options.
 #
 $ fvi -- value.type < value.fval
-"integer"
+@integer
 --
 
 #

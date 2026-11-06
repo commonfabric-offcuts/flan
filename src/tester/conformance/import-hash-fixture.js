@@ -12,7 +12,7 @@
  * `<out-dir>` (whose name is the area), one case file per entry,
  * `<area>-<N>.txt`, numbered in fixture order among the entries written: the
  * entry's `text` as a `value.fvj1` section, and one command which reads it
- * as FVJ1 and evaluates `value.hashUsing("fid1"); value.hash` (`fid1` being
+ * as FVJ1 and evaluates `value.hashUsing(@fid1); value.hash` (`fid1` being
  * the language's default algorithm), expecting the entry's hash in compact
  * form, `[#fid1:<base64url>#]`, twice. The unit test
  * `fabrival/test/hashFixture.test.js` checks the `stream` and `digest` of
@@ -116,7 +116,7 @@ function caseTextOf(fvi, entry) {
   writer.file('value.fvj1', `${entry.text}\n`);
   writer.command(
     CaseWriter.fviCommand(
-      [...args, 'value.hashUsing("fid1"); value.hash'], 'value.fvj1'),
+      [...args, 'value.hashUsing(@fid1); value.hash'], 'value.fvj1'),
     { stdout: `${expected}${expected}` });
 
   return writer.text;

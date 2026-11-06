@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricBytes, FabricGlobals, FabricHash, FabricInstance,
-  FabricInteger, FabricRecord
+  FabricInteger, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
@@ -66,9 +66,10 @@ describe('DebugStringifier', () => {
 
   test('writes an instance tag of any length or content', () => {
     const tag   = 'x'.repeat(300);
-    const value = new FabricInstance(tag, new FabricInteger(1n));
-    const hash  =
-      new FabricHash('a\u{1f600}', new FabricBytes(new Uint8Array([1])));
+    const value =
+      new FabricInstance(new FabricSymbol(tag), new FabricInteger(1n));
+    const hash  = new FabricHash(
+      new FabricSymbol('a\u{1f600}'), new FabricBytes(new Uint8Array([1])));
 
     expect(compact(value)).toBe(`[:${tag}:1:]`);
     expect(compact(hash)).toBe(`[#"a\u{1f600}":${Base64Url.encode(new Uint8Array([1]))}#]`);

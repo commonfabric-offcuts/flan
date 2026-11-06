@@ -1,13 +1,15 @@
+import { FabrivalArgumentError } from '@this/error';
+
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricString } from '#x/FabricString';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `instance`: a type tag paired with a payload, which
- * can be any value. The tag is kept as the full string, version included, so
- * `Donut@2` has the tag `"Donut@2"`.
+ * can be any value. The tag is a `symbol` whose string is the full tag,
+ * version included, so `Donut@2` has the tag `@Donut@2`.
  */
 export class FabricInstance extends BaseFabricValue {
-  /** @type {FabricString} The type tag. */
+  /** @type {FabricSymbol} The type tag. */
   #tag;
 
   /** @type {BaseFabricValue} The payload. */
@@ -16,13 +18,17 @@ export class FabricInstance extends BaseFabricValue {
   /**
    * Constructs an instance.
    *
-   * @param {string|FabricString} tag The type tag.
+   * @param {FabricSymbol} tag The type tag.
    * @param {BaseFabricValue} payload The payload.
    */
   constructor(tag, payload) {
     super();
 
-    this.#tag     = FabricString.from(tag);
+    if (!(tag instanceof FabricSymbol)) {
+      throw FabrivalArgumentError.mustBe('tag', 'FabricSymbol');
+    }
+
+    this.#tag     = tag;
     this.#payload = BaseFabricValue.mustBeValue(payload);
   }
 
@@ -31,14 +37,17 @@ export class FabricInstance extends BaseFabricValue {
     return this.#payload;
   }
 
-  /** @returns {string} The type tag. */
+  /**
+   * @returns {FabricSymbol} The type tag. Its text is the symbol's
+   * `string`.
+   */
   get tag() {
-    return this.#tag.value;
+    return this.#tag;
   }
 
   /** @override */
   _impl_equals(other) {
-    return (this.tag === other.tag) && this.#payload.equals(other.payload);
+    return this.#tag.equals(other.tag) && this.#payload.equals(other.payload);
   }
 
   /** @returns {BaseFabricValue} The model accessor `.payload`: the payload. */
@@ -46,7 +55,7 @@ export class FabricInstance extends BaseFabricValue {
     return this.#payload;
   }
 
-  /** @returns {FabricString} The model accessor `.tag`: the tag. */
+  /** @returns {FabricSymbol} The model accessor `.tag`: the tag. */
   get _model_tag() {
     return this.#tag;
   }

@@ -142,7 +142,8 @@ export class Fvj1Decoder {
 
     const standard = Fvj1Decoder.#decodeStandard(tag, value);
 
-    return standard ?? new FabricInstance(tag, Fvj1Decoder.decode(value));
+    return standard
+      ?? new FabricInstance(new FabricSymbol(tag), Fvj1Decoder.decode(value));
   }
 
   /**
@@ -215,7 +216,8 @@ export class Fvj1Decoder {
           throw FabrivalSyntaxError.fvj1StateEmptyProperty(tag, 'hash', parts.hash.location);
         }
         return new FabricHash(
-          Fvj1Decoder.#stringState(tag, parts.tag, 'tag'), new FabricBytes(bytes));
+          new FabricSymbol(Fvj1Decoder.#stringState(tag, parts.tag, 'tag')),
+          new FabricBytes(bytes));
       }
 
       case 'KeyPair@1': {

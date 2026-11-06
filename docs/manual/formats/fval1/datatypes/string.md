@@ -89,7 +89,7 @@ $ fvi <<<'"\u{0}\u{7F}"'
 These accessors belong to the [`fvi` language](../../../fvi-lang), not to
 FVAL1.
 
-* `.type` -- `"string"`.
+* `.type` -- `@string`.
 * `.hash` -- The value's hash under the default algorithm; see
   [hashing](../../../hashing.md).
 * `[index]` -- Gets the code point at the given zero-based index, as a

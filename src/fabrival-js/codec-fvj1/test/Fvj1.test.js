@@ -1,6 +1,9 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
-import { FabricArray, FabricGlobals, FabricInstance, FabricInteger, FabricString } from '@this/data-model';
+import {
+  FabricArray, FabricGlobals, FabricHash, FabricInstance, FabricInteger,
+  FabricString, FabricSymbol
+} from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Span, SpanKind } from '@this/output';
@@ -311,6 +314,16 @@ describe('round trips', () => {
     }
   });
 
+  test('a hash tag decodes to a symbol and encodes as its string', () => {
+    const text  = 'fvj1:{"/Hash@1":{"hash":"AQ","tag":"fid1"}}';
+    const value = Fvj1Parser.parseOne(text);
+
+    expect(value).toBeInstanceOf(FabricHash);
+    expect(value.tag).toBeInstanceOf(FabricSymbol);
+    expect(value.tag.string).toBe('fid1');
+    expect(Fvj1Stringifier.stringify(value)).toBe(text);
+  });
+
   test('an unknown tag with prefixes round-trips as an instance', () => {
     const value = Fvj1Parser.parseOne('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
     expect(value).toBeInstanceOf(FabricInstance);
@@ -321,7 +334,8 @@ describe('round trips', () => {
   test('an unknown tag round-trips as an instance', () => {
     const value = Fvj1Parser.parseOne('fvj1:{"/Example@1":"state"}');
     expect(value).toBeInstanceOf(FabricInstance);
-    expect(value.tag).toBe('Example@1');
+    expect(value.tag).toBeInstanceOf(FabricSymbol);
+    expect(value.tag.string).toBe('Example@1');
     expect(value.payload).toBeInstanceOf(FabricString);
     expect(Fvj1Stringifier.stringify(value)).toBe('fvj1:{"/Example@1":"state"}');
   });

@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricGlobals, FabricInstance, FabricInteger,
-  FabricRecord, FabricString, Hole
+  FabricRecord, FabricString, FabricSymbol, Hole
 } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
@@ -33,7 +33,8 @@ describe('FabricGlobals', () => {
     expect(globals).toBeInstanceOf(FabricInstance);
     expect(globals.typeName).toBe('instance');
     expect(globals.tag).toBe(FabricGlobals.TAG);
-    expect(FabricGlobals.TAG).toBe('core.Globals');
+    expect(FabricGlobals.TAG).toBeInstanceOf(FabricSymbol);
+    expect(FabricGlobals.TAG.string).toBe('core.Globals');
     expect(BaseFabricValue.typeNames).not.toContain('globals');
     expect(() => BaseFabricValue.classForTypeName('globals')).toThrow(FabrivalArgumentError);
     expect(BaseFabricValue.hasPrimitiveForm('globals')).toBe(false);
@@ -57,7 +58,7 @@ describe('FabricGlobals', () => {
 
     expect(parsed).toBeInstanceOf(FabricInstance);
     expect(parsed).not.toBeInstanceOf(FabricGlobals);
-    expect(parsed.tag).toBe(FabricGlobals.TAG);
+    expect(parsed.tag.equals(FabricGlobals.TAG)).toBe(true);
     expect(globals.equals(parsed)).toBe(true);
     expect(DebugStringifier.stringify(globals, DebugStringifier.COMPACT))
       .toBe(DebugStringifier.stringify(parsed, DebugStringifier.COMPACT));
@@ -120,9 +121,10 @@ describe('FabricGlobals', () => {
     const env     = Environment.EMPTY.with('globals', globals);
     const run     = (text) => Expression.parse(text).evaluate(env);
 
-    expect(run('globals.type').equals(str('instance'))).toBe(true);
-    expect(run('globals.tag').equals(str('core.Globals'))).toBe(true);
-    expect(run('globals.payload.type').equals(str('record'))).toBe(true);
+    expect(run('globals.type').equals(new FabricSymbol('instance'))).toBe(true);
+    expect(run('globals.tag').equals(new FabricSymbol('core.Globals'))).toBe(true);
+    expect(run('globals.tag.string').equals(str('core.Globals'))).toBe(true);
+    expect(run('globals.payload.type').equals(new FabricSymbol('record'))).toBe(true);
     expect(run('globals.payload["env"]').equals(globals.env)).toBe(true);
     expect(run('globals.payload.size').equals(new FabricInteger(3n))).toBe(true);
     expect(run('globals.env["HOME"]').equals(str('/home/x'))).toBe(true);
@@ -139,9 +141,10 @@ describe('FabricGlobals', () => {
     const globals = FabricGlobals.from(plain());
     const env     = Environment.EMPTY.with('globals', globals);
 
-    expect(Expression.parse('globals.hash.type').evaluate(env).equals(str('hash')))
+    expect(Expression.parse('globals.hash.type').evaluate(env)
+      .equals(new FabricSymbol('hash')))
       .toBe(true);
-    expect(Expression.parse('globals.hashUsing("fid1")').evaluate(env)
+    expect(Expression.parse('globals.hashUsing(@fid1)').evaluate(env)
       .equals(globals.hashUsing('fid1'))).toBe(true);
   });
 });

@@ -17,7 +17,7 @@ widget.fvj1:
 fvj1:{"/widget":1}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'value; value.tag' < widget.fvj1
+$ fvi --read-format=fvj1 --write-format=compact 'value; value.tag.string' < widget.fvj1
 [:widget:1.:]
 "widget"
 --

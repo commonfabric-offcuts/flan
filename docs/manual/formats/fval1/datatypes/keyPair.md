@@ -75,7 +75,7 @@ In simple indented form the value spreads across lines like an instance:
 These accessors belong to the [`fvi` language](../../../fvi-lang), not to
 FVAL1.
 
-* `.type` -- `"keyPair"`.
+* `.type` -- `@keyPair`.
 * `.hash` -- The value's hash under the default algorithm; see
   [hashing](../../../hashing.md).
 * `.algorithm` -- Gets the algorithm name, as a string.

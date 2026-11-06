@@ -70,9 +70,9 @@ two.fval:
 --
 
 $ fvi 'value.type; value.length' < two.fval
-"array"
+@array
 2
-"string"
+@string
 3
 --
 
@@ -80,8 +80,8 @@ $ fvi 'value.type; value.length' < two.fval
 # A single trailing `;` is allowed.
 #
 $ fvi 'value.type;' < two.fval
-"array"
-"string"
+@array
+@string
 --
 
 #
@@ -97,7 +97,7 @@ $ fvi --read-value='{ "a;b": 5 }' 'value["a;b"]; value.size'
 # then the error.
 #
 $ fvi 'value.type; value[0]' < value.fval
-"integer"
+@integer
 --
 stderr:
 fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.

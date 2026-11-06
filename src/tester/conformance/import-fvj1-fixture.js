@@ -346,7 +346,7 @@ function probeChecksOf(entry, notes) {
 
     switch (kind) {
       case 'array': {
-        lines.push({ expr: `${expr}.type`, value: '"array"' });
+        lines.push({ expr: `${expr}.type.string`, value: '"array"' });
         lines.push({ expr: `${expr}.length`, value: `${n}` });
         arrayLengths.set(expr, n);
         break;
@@ -360,7 +360,7 @@ function probeChecksOf(entry, notes) {
         const tagOwner = (path.length === 0)
           ? null
           : instanceTags.get(JSON.stringify(path.slice(0, -1))) ?? null;
-        lines.push({ expr: `${expr}.type`, value: '"record"' });
+        lines.push({ expr: `${expr}.type.string`, value: '"record"' });
 
         if ((tagOwner === 'Error@1') && (field === 'extras')) {
           // The payload record holds the named fields as written on the wire
@@ -394,8 +394,8 @@ function probeChecksOf(entry, notes) {
 
       case 'instance':
       case 'unknown': {
-        lines.push({ expr: `${expr}.type`, value: '"instance"' });
-        lines.push({ expr: `${expr}.tag`, value: stringLiteral(n) });
+        lines.push({ expr: `${expr}.type.string`, value: '"instance"' });
+        lines.push({ expr: `${expr}.tag.string`, value: stringLiteral(n) });
         break;
       }
 

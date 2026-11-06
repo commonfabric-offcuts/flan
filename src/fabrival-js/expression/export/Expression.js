@@ -1,4 +1,6 @@
-import { BaseFabricValue, FabricInteger, FabricString } from '@this/data-model';
+import {
+  BaseFabricValue, FabricInteger, FabricString, FabricSymbol
+} from '@this/data-model';
 import {
   FabrivalArgumentError, FabrivalRuntimeError,
   FabrivalSyntaxError
@@ -246,7 +248,7 @@ export class Expression {
       // The language rule: `.hash` is `.hashUsing()` with the default
       // algorithm, which only the evaluator knows, so no value class defines
       // a `_model_hash`.
-      return value._model_hashUsing(new FabricString(defaultHashAlgorithm));
+      return value._model_hashUsing(new FabricSymbol(defaultHashAlgorithm));
     }
 
     const member = `_model_${name}`;

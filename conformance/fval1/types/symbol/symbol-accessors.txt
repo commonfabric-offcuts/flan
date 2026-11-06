@@ -11,7 +11,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact 'value.type; value.string' < value-1.fval
-"symbol"
+@symbol
 "florp"
 --
 
@@ -43,7 +43,7 @@ fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `symbol
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 [#fid1:sl62PH76h3NQM5TUNEYMNvT7-b0HUdVUjw9z1dAB0HQ#]
 [#fid1:sl62PH76h3NQM5TUNEYMNvT7-b0HUdVUjw9z1dAB0HQ#]
 --
@@ -63,7 +63,7 @@ $ fvi --write-format=compact \
 @abc
 @abc
 "abc"
-"symbol"
+@symbol
 "with space"
 "a@b"
 ""

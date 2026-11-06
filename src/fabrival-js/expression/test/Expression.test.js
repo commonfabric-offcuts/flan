@@ -126,9 +126,9 @@ describe('literal bases', () => {
     ${'{ a: [1] }["a"][0]'}            | ${'integer'}   | ${2}
     ${'[: T@1: { x: 2 } :].payload["x"]'} | ${'integer'} | ${2}
     ${'[# 0x 0102 #].hash'}            | ${'hash'}      | ${1}
-    ${'[1].hashUsing("fid1")'}         | ${'hash'}      | ${1}
-    ${'1 .type'}                       | ${'string'}    | ${1}
-    ${'1. .type'}                      | ${'string'}    | ${1}
+    ${'[1].hashUsing(@fid1)'}          | ${'hash'}      | ${1}
+    ${'1 .type'}                       | ${'symbol'}    | ${1}
+    ${'1. .type'}                      | ${'symbol'}    | ${1}
     ${' /* c */ [ 1 /* d */ ] .length '} | ${'integer'} | ${1}
   `('parses $text as a literal base with $steps step(s)', ({ text, typeName, steps }) => {
     const expression = Expression.parse(text);
@@ -140,19 +140,19 @@ describe('literal bases', () => {
 
   test.each`
     text                         | steps | result
-    ${'(1).type'}                | ${1}  | ${'"integer"'}
-    ${'(-42).type'}              | ${1}  | ${'"integer"'}
-    ${'(1.5).type'}              | ${1}  | ${'"float"'}
-    ${'((1)).type'}              | ${1}  | ${'"integer"'}
-    ${'(((1))).type'}            | ${1}  | ${'"integer"'}
+    ${'(1).type'}                | ${1}  | ${'@integer'}
+    ${'(-42).type'}              | ${1}  | ${'@integer'}
+    ${'(1.5).type'}              | ${1}  | ${'@float'}
+    ${'((1)).type'}              | ${1}  | ${'@integer'}
+    ${'(((1))).type'}            | ${1}  | ${'@integer'}
     ${'(1)'}                     | ${0}  | ${'1'}
     ${'( 1 )'}                   | ${0}  | ${'1'}
     ${'( /* c */ 1 /* d */ )'}   | ${0}  | ${'1'}
     ${'(value["a"]).length'}     | ${1}  | ${'2'}
     ${'((value)["a"])[1]'}       | ${1}  | ${'2'}
-    ${'(value["a"][0]).type'}    | ${1}  | ${'"integer"'}
-    ${'([1, 2].length).type'}    | ${1}  | ${'"integer"'}
-    ${'(value).type'}            | ${1}  | ${'"record"'}
+    ${'(value["a"][0]).type'}    | ${1}  | ${'@integer'}
+    ${'([1, 2].length).type'}    | ${1}  | ${'@integer'}
+    ${'(value).type'}            | ${1}  | ${'@record'}
     ${'("x".displayWidth)'}      | ${0}  | ${'1'}
   `('parses $text as a parenthesized base with $steps step(s) after it',
     ({ text, steps, result }) => {
@@ -246,7 +246,7 @@ describe('variables', () => {
     expect(baseName(expression)).toBe(name);
     expect(expression.freeVariables).toStrictEqual([name]);
     expect(expression.evaluate(Environment.EMPTY.with(name, Fval1Parser.parseOne('[1]')))
-      .value).toBe('array');
+      .string).toBe('array');
   });
 
   test.each([
@@ -257,7 +257,7 @@ describe('variables', () => {
 
     expect(expression.base).toBeInstanceOf(BaseFabricValue);
     expect(expression.freeVariables).toStrictEqual([]);
-    expect(expression.evaluate(Environment.EMPTY).value).toBe(typeName);
+    expect(expression.evaluate(Environment.EMPTY).string).toBe(typeName);
   });
 
   test('`void` is reserved, not a variable', () => {
@@ -306,10 +306,13 @@ describe('evaluate()', () => {
   });
 
   test('yields ordinary values from getters', () => {
-    expect(evaluate('value.tag.type', '[: Abc: 1 :]').value).toBe('string');
+    expect(evaluate('value.tag.type', '[: Abc: 1 :]').string).toBe('symbol');
+    expect(evaluate('value.tag.string', '[: Abc@1: 1 :]').value).toBe('Abc@1');
     expect(evaluate('value.bytes.length', '[# x: AAEC #]').value).toBe(3n);
     expect(evaluate('value.string', '@florp').value).toBe('florp');
-    expect(evaluate('value.type.type.type', '1').value).toBe('string');
+    expect(evaluate('value.type', '1').string).toBe('integer');
+    expect(evaluate('value.type.string', '1').value).toBe('integer');
+    expect(evaluate('value.type.type.type', '1').string).toBe('symbol');
   });
 
   test('indexes strings by code point', () => {
@@ -346,8 +349,8 @@ describe('evaluate()', () => {
 
 describe('method steps', () => {
   test('parse with any value as an argument, and whitespace', () => {
-    expect(Expression.parse('value.hashUsing("fid1")').stepCount).toBe(1);
-    expect(Expression.parse('value . hashUsing ( "fid1" )').stepCount).toBe(1);
+    expect(Expression.parse('value.hashUsing(@fid1)').stepCount).toBe(1);
+    expect(Expression.parse('value . hashUsing ( @fid1 )').stepCount).toBe(1);
     expect(Expression.parse('value.f()').stepCount).toBe(1);
     expect(Expression.parse('value.f(1, "a", [1, { b: 2 }], @s)').stepCount)
       .toBe(1);
@@ -373,24 +376,28 @@ describe('method steps', () => {
   });
 
   test('hashes with the named algorithm after checking the argument', () => {
-    const hash = evaluate('value.hashUsing("fid1")', '[1]');
+    const hash = evaluate('value.hashUsing(@fid1)', '[1]');
 
     expect(hash.typeName).toBe('hash');
-    expect(hash.tag).toBe('fid1');
+    expect(hash.tag.typeName).toBe('symbol');
+    expect(hash.tag.string).toBe('fid1');
     expect(hash.equals(Fid1.hash(Fval1Parser.parseOne('[1]')))).toBe(true);
-    expect(evaluate('value.hashUsing("fid1").tag', '[1]').value).toBe('fid1');
-    expect(() => evaluate('value.hashUsing("md5")', '1'))
-      .toThrow('In step `.hashUsing("md5")`: Unknown hash algorithm: `md5`.');
+    expect(evaluate('value.hashUsing(@fid1).tag', '[1]').string).toBe('fid1');
+    expect(evaluate('value.hashUsing(@"fid1")', '[1]').equals(hash)).toBe(true);
+    expect(() => evaluate('value.hashUsing(@md5)', '1'))
+      .toThrow('In step `.hashUsing(@md5)`: Unknown hash algorithm: `md5`.');
     expect(() => evaluate('value.hashUsing(1)', '"x"'))
-      .toThrow('Argument 1 of `.hashUsing()` must be a value of type `string`; got `integer`.');
+      .toThrow('Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `integer`.');
+    expect(() => evaluate('value.hashUsing("fid1")', '"x"'))
+      .toThrow('In step `.hashUsing("fid1")`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `string`.');
   });
 
   test('a name after `.` may be a string, spelling any name', () => {
     expect(evaluate('value."length"', '[1, 2]').value).toBe(2n);
     expect(evaluate('value."[]"(1)', '[1, 2]').value).toBe(2n);
     expect(evaluate('value."[]"("a")', '{ a: 3 }').value).toBe(3n);
-    expect(evaluate('value."hashUsing"("fid1").tag', '[1]').value).toBe('fid1');
-    expect(evaluate('value."hash".type', '[1]').value).toBe('hash');
+    expect(evaluate('value."hashUsing"(@fid1).tag', '[1]').string).toBe('fid1');
+    expect(evaluate('value."hash".type', '[1]').string).toBe('hash');
     expect(() => evaluate('value."constructor"', '[1]'))
       .toThrow('In step `."constructor"`: Cannot get `.constructor` of a value of type `array`.');
     expect(() => evaluate('value."[]"', '[1]'))
@@ -418,15 +425,15 @@ describe('method steps', () => {
       .toThrow('In step `.bogus()`: Cannot call `.bogus()` on a value of type `integer`.');
     expect(() => evaluate('value.hashUsing()', '[1]'))
       .toThrow('Method `.hashUsing()` takes 1 argument; got 0.');
-    expect(() => evaluate('value.hashUsing("a", "b", "c")', '[1]'))
+    expect(() => evaluate('value.hashUsing(@a, @b, @c)', '[1]'))
       .toThrow('Method `.hashUsing()` takes 1 argument; got 3.');
-    expect(() => evaluate('value.hashUsing("a")', '[1]'))
+    expect(() => evaluate('value.hashUsing(@a)', '[1]'))
       .toThrow(FabrivalRuntimeError);
   });
 
   test('the step text is the whole call as written', () => {
     expect(() => evaluate('value . hashUsing ( 1 )', 'null'))
-      .toThrow('In step `. hashUsing ( 1 )`: Argument 1 of `.hashUsing()` must be a value of type `string`; got `integer`.');
+      .toThrow('In step `. hashUsing ( 1 )`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `integer`.');
   });
 });
 
@@ -440,7 +447,7 @@ describe('`.hash`', () => {
 
     expect(withDefault('value.hash', '{ a: [1, "two"] }', 'fid1').equals(want))
       .toBe(true);
-    expect(withDefault('value["a"][0].hash.tag', '{ a: [1] }', 'fid1').value)
+    expect(withDefault('value["a"][0].hash.tag', '{ a: [1] }', 'fid1').string)
       .toBe('fid1');
     expect(withDefault('value.hash.hash', '1', 'fid1')
       .equals(Fval1Parser.parseOne('1').hashUsing('fid1').hashUsing('fid1'))).toBe(true);

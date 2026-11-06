@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricBytes, FabricHash, Hole
+  BaseFabricValue, FabricBytes, FabricHash, FabricSymbol, Hole
 } from '@this/data-model';
 import { FabrivalInternalError } from '@this/error';
 import { Sha256 } from '@this/sha256';
@@ -11,7 +11,7 @@ import { ByteSink } from '#p/ByteSink';
  * The `fid1` hash algorithm: SHA-256 over a tagged byte stream which encodes
  * a value unambiguously, as the manual's hashing page specifies (and, behind
  * it, the `labs` project's hash byte format). {@link Fid1.hash} is the
- * operation the language's `.hash` and `.hashUsing("fid1")` perform;
+ * operation the language's `.hash` and `.hashUsing(@fid1)` perform;
  * {@link Fid1.streamOf} exposes the byte stream itself, for checking an
  * implementation against the format's examples and fixtures.
  */
@@ -20,8 +20,14 @@ export class Fid1 {
   // Static members
   //
 
-  /** @type {string} The algorithm name, which is the resulting hash's tag. */
+  /**
+   * @type {string} The algorithm name, whose symbol is the resulting hash's
+   * tag.
+   */
   static NAME = 'fid1';
+
+  /** @type {FabricSymbol} The resulting hash's tag. */
+  static #HASH_TAG = new FabricSymbol(Fid1.NAME);
 
   /** @type {number} Byte-length threshold for the direct string form. */
   static #DIRECT_STRING_MAX = 64;
@@ -59,7 +65,8 @@ export class Fid1 {
    * @returns {FabricHash} The hash, tagged `fid1`.
    */
   static hash(value) {
-    return new FabricHash(Fid1.NAME, new FabricBytes(Fid1.digestOf(value)));
+    return new FabricHash(
+      Fid1.#HASH_TAG, new FabricBytes(Fid1.digestOf(value)));
   }
 
   /**
@@ -142,7 +149,7 @@ export class Fid1 {
         const bytes = value.bytes.value;
 
         sink.appendByte(Fid1.#TAG_HASH);
-        Fid1.#feedString(sink, value.tag);
+        Fid1.#feedString(sink, value.tag.string);
         sink.appendLeb128(bytes.length);
         sink.appendBytes(bytes);
         break;
@@ -150,7 +157,7 @@ export class Fid1 {
 
       case 'instance': {
         sink.appendByte(Fid1.#TAG_INSTANCE);
-        Fid1.#feedString(sink, value.tag);
+        Fid1.#feedString(sink, value.tag.string);
         Fid1.#feedValue(sink, value.payload);
         break;
       }

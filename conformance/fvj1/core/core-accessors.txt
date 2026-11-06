@@ -11,7 +11,7 @@ fvj1:{"/Donut@2":{"coated":true,"filled":false,"n":{"/BigInt@1":"AQ"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type; value.tag; value.payload["n"]; value.payload["n"].type; value.payload["coated"]; value.payload.size' \
+  'value.type.string; value.tag.string; value.payload["n"]; value.payload["n"].type.string; value.payload["coated"]; value.payload.size' \
   < value-1.fvj1
 "instance"
 "Donut@2"
@@ -30,7 +30,7 @@ fvj1:[1,{"/hole":2},{"/Undefined@1":null},"x"]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type; value.length; value.size; value[0]; value[0].type' < value-2.fvj1
+  'value.type.string; value.length; value.size; value[0]; value[0].type.string' < value-2.fvj1
 "array"
 5
 3

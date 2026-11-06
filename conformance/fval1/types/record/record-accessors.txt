@@ -12,7 +12,7 @@ value-1.fval:
 
 $ fvi --write-format=compact 'value.type; value.size; value["a"]; value["b"]' \
   < value-1.fval
-"record"
+@record
 2
 10
 true
@@ -39,7 +39,7 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `record`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 [#fid1:sjG3ddUYgY-hsinlXJHDi7X_YW720ROPpTDmqa96eac#]
 [#fid1:sjG3ddUYgY-hsinlXJHDi7X_YW720ROPpTDmqa96eac#]
 --
@@ -55,7 +55,7 @@ value-2.fval:
 $ fvi --write-format=compact \
   'value.type; value.size; value["a"]["b"][1]["c"]; value["a"].size; value["a"]["b"].length; value["10"]; value["x y"]; value["a"]' \
   < value-2.fval
-"record"
+@record
 3
 "deep"
 1
@@ -75,7 +75,7 @@ value-3.fval:
 
 $ fvi --write-format=compact 'value.type; value.size; value["1"]; value["a"]' \
   < value-3.fval
-"record"
+@record
 2
 "one"
 2

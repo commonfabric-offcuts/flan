@@ -24,23 +24,23 @@ literal.fvi:
 #
 
 $ fvi --write-format=compact --load-from=prog.fvi a --b < value.fval
-"array"
+@array
 ["a","--b"]
-"string"
+@string
 ["a","--b"]
 --
 
 $ fvi --load-from=prog.fvi --write-format=compact -- --a < value.fval
-"array"
+@array
 ["--a"]
-"string"
+@string
 ["--a"]
 --
 
 $ fvi --load-from=prog.fvi --write-format=compact < value.fval
-"array"
+@array
 []
-"string"
+@string
 []
 --
 
@@ -61,7 +61,7 @@ $ fvi --no-read --arg-format=fval1 --write-format=compact \
 --
 
 $ fvi --read-value='{ a: 1 }' --write-format=compact --load-from=prog.fvi z
-"record"
+@record
 ["z"]
 --
 

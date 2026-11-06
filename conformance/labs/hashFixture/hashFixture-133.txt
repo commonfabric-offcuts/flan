@@ -9,7 +9,7 @@ fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"Bwg","publicKey
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing("fid1"); value.hash' < value.fvj1
+  'value.hashUsing(@fid1); value.hash' < value.fvj1
 [#fid1:1OZR29TAbpibHkCrG9qI9tFyQWQis0A7nxB4FOaDhSg#]
 [#fid1:1OZR29TAbpibHkCrG9qI9tFyQWQis0A7nxB4FOaDhSg#]
 --

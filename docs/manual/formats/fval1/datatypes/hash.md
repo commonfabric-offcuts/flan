@@ -99,15 +99,19 @@ fvi: Cannot write the hash tag `abc def` as FVAL1.
 These accessors belong to the [`fvi` language](../../../fvi-lang), not to
 FVAL1.
 
-* `.type` -- `"hash"`.
+* `.type` -- `@hash`.
 * `.hash` -- The value's hash under the default algorithm; see
   [hashing](../../../hashing.md).
-* `.tag` -- Gets the algorithm tag, as a string.
+* `.tag` -- Gets the algorithm tag, as a [`symbol`](symbol.md) whose string is
+  the algorithm name; `.tag.string` gets that name as a string.
 * `.bytes` -- Gets the payload, as a byte array.
 
 ```
 $ fvi 'value.tag' <<<'[# goodHash7: AAECAwQFBgcI #]'
-"goodHash7"
+@goodHash7
+
+$ fvi 'value.tag.string' <<<'[# fid1: AAECAwQFBgcI #]'
+"fid1"
 
 $ fvi 'value.bytes' <<<'[# goodHash7: AAECAwQFBgcI #]'
 [# 0x

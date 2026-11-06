@@ -17,10 +17,17 @@ value-1.fval:
 
 $ fvi --write-format=compact \
   'value.type; value.tag; value.payload; value.payload["flavor"]' < value-1.fval
-"instance"
-"Biscuit@1"
+@instance
+@Biscuit@1
 {flaky:true,flavor:"butter"}
 "butter"
+--
+
+$ fvi --write-format=compact \
+  'value.tag.type; value.tag.string; value.tag.string.length' < value-1.fval
+@symbol
+"Biscuit@1"
+9
 --
 
 $ fvi value.size < value-1.fval
@@ -58,7 +65,7 @@ fvi: stdin: In step `["flavor"]`: Cannot index a value of type `instance`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 [#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#]
 [#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#]
 --
@@ -74,7 +81,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact 'value.tag; value.payload' < value-2.fval
-"Bloop"
+@Bloop
 null
 --
 
@@ -89,9 +96,9 @@ value-3.fval:
 $ fvi --write-format=compact \
   'value.type; value.tag; value.payload.type; value.payload.length; value.payload[1]' \
   < value-3.fval
-"instance"
-"Abc"
-"array"
+@instance
+@Abc
+@array
 2
 2
 --
@@ -107,8 +114,8 @@ value-4.fval:
 $ fvi --write-format=compact \
   'value.tag; value.payload.type; value.payload.size; value.payload[1]; value.payload' \
   < value-4.fval
-"Ver@10"
-"bytes"
+@Ver@10
+@bytes
 2
 255
 [#0x 00ff#]
@@ -123,9 +130,9 @@ value-5.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.tag; value.hashUsing("fid1"); value.hash' < value-5.fval
-"instance"
-"Bytes@1"
+  'value.type; value.tag; value.hashUsing(@fid1); value.hash' < value-5.fval
+@instance
+@Bytes@1
 [#fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg#]
 [#fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg#]
 --

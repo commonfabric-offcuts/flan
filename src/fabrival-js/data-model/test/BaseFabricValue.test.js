@@ -13,6 +13,7 @@ const env = (value) => Environment.EMPTY.with('value', value);
 
 const int    = (n) => new FabricInteger(BigInt(n));
 const str    = (s) => new FabricString(s);
+const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
 const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, [#0x 01#], @sym, [: T: 1 :], [# h: AA #]]');
 
@@ -56,15 +57,16 @@ describe('BaseFabricValue', () => {
       expect(value).toBeInstanceOf(BaseFabricValue);
       expect(value)
         .toBeInstanceOf(BaseFabricValue.classForTypeName(value.typeName));
-      expect(value._model_type).toBeInstanceOf(FabricString);
-      expect(value._model_type.value).toBe(value.typeName);
+      expect(value._model_type).toBeInstanceOf(FabricSymbol);
+      expect(value._model_type.string).toBe(value.typeName);
       expect(Object.isFrozen(value)).toBe(true);
     }
   });
 
   test('`_model_type` values are shared', () => {
     expect(int(1)._model_type).toBe(int(2)._model_type);
-    expect(int(1)._model_type._model_type).toBe(str('x')._model_type);
+    expect(int(1)._model_type._model_type).toBe(sym('x')._model_type);
+    expect(int(1)._model_type).not.toBe(str('x')._model_type);
   });
 
   test('`displayWidth` on a string counts cells, not code points', () => {
@@ -212,10 +214,16 @@ describe('singletons and constructors', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new FabricRecord([['a', 1n]])).toThrow(FabrivalArgumentError);
     expect(() => new FabricSymbol(1)).toThrow(FabrivalArgumentError);
-    expect(() => new FabricInstance('T', 1n)).toThrow(FabrivalArgumentError);
+    expect(() => new FabricInstance(sym('T'), 1n)).toThrow(FabrivalArgumentError);
     expect(() => new FabricInstance(1, int(1))).toThrow(FabrivalArgumentError);
-    expect(() => new FabricHash('h', new Uint8Array([1]))).toThrow(FabrivalArgumentError);
-    expect(() => new FabricHash('h', new FabricBytes(new Uint8Array(0)))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricInstance('T', int(1))).toThrow('`tag` must be of type `FabricSymbol`.');
+    expect(() => new FabricInstance(str('T'), int(1))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricHash(sym('h'), new Uint8Array([1]))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricHash(sym('h'), new FabricBytes(new Uint8Array(0)))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricHash('h', new FabricBytes(new Uint8Array([1]))))
+      .toThrow('`tag` must be of type `FabricSymbol`.');
+    expect(() => new FabricHash(str('h'), new FabricBytes(new Uint8Array([1]))))
+      .toThrow(FabrivalArgumentError);
   });
 
   test('bytes are copied in and out', () => {
@@ -244,15 +252,17 @@ describe('singletons and constructors', () => {
 
   test('model accessors yield values; implementation getters yield JS', () => {
     const instance = parse('[: Donut@2: { filled: false } :]');
-    expect(instance._model_tag).toBeInstanceOf(FabricString);
-    expect(instance._model_tag.value).toBe('Donut@2');
-    expect(instance.tag).toBe('Donut@2');
+    expect(instance._model_tag).toBeInstanceOf(FabricSymbol);
+    expect(instance._model_tag.string).toBe('Donut@2');
+    expect(instance.tag).toBe(instance._model_tag);
+    expect(instance.tag.equals(sym('Donut@2'))).toBe(true);
     expect(instance._model_payload).toBeInstanceOf(FabricRecord);
     expect(instance.payload).toBe(instance._model_payload);
 
     const hash = parse('[# h: AAEC #]');
-    expect(hash._model_tag.value).toBe('h');
-    expect(hash.tag).toBe('h');
+    expect(hash._model_tag).toBeInstanceOf(FabricSymbol);
+    expect(hash._model_tag.string).toBe('h');
+    expect(hash.tag).toBe(hash._model_tag);
     expect(hash._model_bytes).toBeInstanceOf(FabricBytes);
     expect(hash.bytes).toBe(hash._model_bytes);
     expect(hash.bytes._model_length.value).toBe(3n);
@@ -285,7 +295,7 @@ describe('methods', () => {
     class Twice {
       static NAME = 'test-twice';
       static hash(value) {
-        return new FabricHash('test-twice', Fid1.hash(Fid1.hash(value)).bytes);
+        return new FabricHash(sym('test-twice'), Fid1.hash(Fid1.hash(value)).bytes);
       }
     }
 
@@ -317,15 +327,19 @@ describe('methods', () => {
 
   test('`_model_hashUsing()` checks its argument, then hashes', () => {
     const value = new FabricInteger(1n);
-    const hash  = value._model_hashUsing(new FabricString('fid1'));
+    const hash  = value._model_hashUsing(sym('fid1'));
 
     expect(hash).toBeInstanceOf(FabricHash);
-    expect(hash.tag).toBe('fid1');
+    expect(hash.tag.equals(sym('fid1'))).toBe(true);
     expect(hash.bytes.length).toBe(32);
     expect(hash.equals(value.hashUsing('fid1'))).toBe(true);
     expect(hash.equals(new FabricInteger(2n).hashUsing('fid1'))).toBe(false);
-    expect(() => value._model_hashUsing(new FabricString('md5')))
+    expect(() => value._model_hashUsing(sym('md5')))
       .toThrow('Unknown hash algorithm: `md5`.');
+    expect(() => value._model_hashUsing(str('fid1')))
+      .toThrow('Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `string`.');
+    expect(() => value._model_hashUsing(str('fid1')))
+      .toThrow(FabrivalRuntimeError);
     expect(() => value._model_hashUsing(FabricNull.INSTANCE))
       .toThrow(FabrivalRuntimeError);
     expect(() => value._model_hashUsing('fid1')).toThrow(FabrivalArgumentError);

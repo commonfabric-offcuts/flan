@@ -18,28 +18,33 @@ value.fval:
 # Bound in every mode.
 #
 $ fvi 'globals.type' < value.fval
-"instance"
+@instance
 --
 
 $ fvi --read-format=fval1:whole-file 'globals.type' < value.fval
-"instance"
+@instance
 --
 
 $ fvi --read-value=1 'globals.type'
-"instance"
+@instance
 --
 
 $ fvi --no-read 'globals.type'
-"instance"
+@instance
 --
 
 #
 # An instance: tag, payload, and the shortcuts to the payload's fields.
 #
 $ fvi --no-read --write-format=compact 'globals.tag; globals.payload.type; globals.payload.size' a
-"core.Globals"
-"record"
+@core.Globals
+@record
 3
+--
+
+$ fvi --no-read --write-format=compact 'globals.tag.type; globals.tag.string'
+@symbol
+"core.Globals"
 --
 
 $ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.args' a
@@ -83,7 +88,7 @@ $ fvi --no-read --write-format=compact 'globals.argv.length; globals.argv[1]; gl
 # `.env`: a record of the environment variables, string to string.
 #
 $ fvi --no-read 'globals.env.type'
-"record"
+@record
 --
 
 $ FOO=bar fvi --no-read 'globals.env["FOO"]'
@@ -216,8 +221,8 @@ $ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.payload
 --
 
 $ fvi --no-read --write-format=compact 'globals.tag; globals.env.type; globals.args' x
-"core.Globals"
-"record"
+@core.Globals
+@record
 ["x"]
 --
 
@@ -258,9 +263,9 @@ exit 2
 # Hashing: as an instance. The hash itself depends on `env`, so only its
 # type is pinned here; the parsed twin's hash is pinned in full.
 #
-$ fvi --no-read 'globals.hash.type; globals.hashUsing("fid1").tag'
-"hash"
-"fid1"
+$ fvi --no-read 'globals.hash.type; globals.hashUsing(@fid1).tag'
+@hash
+@fid1
 --
 
 $ fvi --no-read --write-format=compact '[: core.Globals: { args: [], argv: ["fvi"], env: {} } :].hash'

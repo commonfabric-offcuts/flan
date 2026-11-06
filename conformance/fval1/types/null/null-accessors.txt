@@ -11,7 +11,7 @@ null
 --
 
 $ fvi --write-format=compact value.type < value-1.fval
-"null"
+@null
 --
 
 $ fvi value.size < value-1.fval
@@ -35,7 +35,7 @@ fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `null`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 [#fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg#]
 [#fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg#]
 --

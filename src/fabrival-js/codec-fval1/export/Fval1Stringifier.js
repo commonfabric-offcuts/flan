@@ -52,7 +52,7 @@ export class Fval1Stringifier {
    * subclass may write other tags some other way; this is the only
    * difference the layout code allows.
    *
-   * @param {string} tag The tag.
+   * @param {string} tag The tag's text, its symbol's string.
    * @param {boolean} isHash Whether it is a hash algorithm tag (else an
    *   instance type tag).
    * @returns {string} The text.
@@ -110,7 +110,7 @@ export class Fval1Stringifier {
 
       case 'hash': {
         out.emit(SpanKind.DELIMITER, '[#');
-        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag, true));
+        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag.string, true));
         out.emit(SpanKind.PUNCTUATION, ':');
         out.emit(SpanKind.BYTES, Base64Url.encode(value.bytes.value));
         out.emit(SpanKind.DELIMITER, '#]');
@@ -119,7 +119,7 @@ export class Fval1Stringifier {
 
       case 'instance': {
         out.emit(SpanKind.DELIMITER, '[:');
-        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag, false));
+        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag.string, false));
         out.emit(SpanKind.PUNCTUATION, ':');
         this.#compact(value.payload, out);
         out.emit(SpanKind.DELIMITER, ':]');
@@ -206,7 +206,7 @@ export class Fval1Stringifier {
         const inner = indent + Fval1Stringifier.#INDENT;
         out.emit(SpanKind.DELIMITER, '[:');
         out.newline(inner);
-        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag, false));
+        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag.string, false));
         out.emit(SpanKind.PUNCTUATION, ':');
         out.emit(SpanKind.WHITESPACE, ' ');
         this.#indented(value.payload, inner, out);
@@ -259,7 +259,7 @@ export class Fval1Stringifier {
 
     out.emit(SpanKind.DELIMITER, '[#');
     out.emit(SpanKind.WHITESPACE, ' ');
-    out.emit(SpanKind.TYPE, this._impl_tagText(hash.tag, true));
+    out.emit(SpanKind.TYPE, this._impl_tagText(hash.tag.string, true));
     out.emit(SpanKind.PUNCTUATION, ':');
 
     if (payload.length <= perLine) {
@@ -475,8 +475,7 @@ export class Fval1Stringifier {
       }
 
       case 'symbol': {
-        out.emit(SpanKind.SYMBOL,
-          `@${Fval1Stringifier.#nameText(value.string)}`);
+        out.emit(SpanKind.SYMBOL, Fval1Stringifier.#symbolText(value.string));
         return;
       }
 
@@ -713,8 +712,23 @@ export class Fval1Stringifier {
   }
 
   /**
-   * Converts a symbol's string or a primitive type name to its output text:
-   * unquoted if it is an identifier, quoted otherwise.
+   * Converts a symbol's string to the symbol's output text: `@` and the
+   * string unquoted if it is in the unquoted form (`@this/util`'s
+   * `TagSyntax`, the form a tag may take unquoted: `@Tag@1`,
+   * `@core.Globals`), and `@` and the string quoted otherwise.
+   *
+   * @param {string} string The symbol's string.
+   * @returns {string} The text.
+   */
+  static #symbolText(string) {
+    return TagSyntax.isUnquoted(string)
+      ? `@${string}`
+      : `@${Fval1Stringifier.#stringText(string)}`;
+  }
+
+  /**
+   * Converts a primitive type name to its output text: unquoted if it is an
+   * identifier, quoted otherwise.
    *
    * @param {string} name The name.
    * @returns {string} The text.

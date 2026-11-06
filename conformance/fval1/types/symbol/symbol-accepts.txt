@@ -1,0 +1,25 @@
+#
+# Unquoted symbols in the unquoted tag form, each one token: a `.`-joined run
+# of identifiers with an optional minimal whole-number version. A quoted
+# symbol whose string is in that form is written unquoted; any other is
+# written quoted.
+#
+
+value-1.fval:
+[@Tag@1, @core.Globals, @fid1, @a.b.c@2, @sym@0, @"Tag@1", @"a.b", @"a..b",
+  @"a_b", @"a.b@01"]
+--
+
+$ fvi --write-format=compact < value-1.fval
+[@Tag@1,@core.Globals,@fid1,@a.b.c@2,@sym@0,@Tag@1,@a.b,@"a..b",@"a_b",@"a.b@01"]
+--
+
+$ fvi --write-format=compact \
+  'value[0].string; value[1].string; value[3].string; value[0]; value[5]' \
+  < value-1.fval
+"Tag@1"
+"core.Globals"
+"a.b.c@2"
+@Tag@1
+@Tag@1
+--

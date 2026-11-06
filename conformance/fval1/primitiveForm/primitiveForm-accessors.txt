@@ -11,7 +11,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact 'value.type; value' < value-1.fval
-"integer"
+@integer
 1234
 --
 
@@ -46,7 +46,7 @@ value-2.fval:
 
 $ fvi --write-format=compact 'value.type; value; value.length; value[1]' < \
   value-2.fval
-"string"
+@string
 "abc"
 3
 "b"
@@ -61,6 +61,6 @@ value-3.fval:
 --
 
 $ fvi --write-format=compact 'value.type; value.string' < value-3.fval
-"symbol"
+@symbol
 "florp"
 --

@@ -23,12 +23,12 @@ $ fvi --read-format=json < value-1.json
 $ fvi --read-format=json --write-format=compact \
   'value.type; value["a"][0].type; value["a"][1]; value["a"][2]; value["b"]; value["c"].type; value.size' \
   < value-1.json
-"record"
-"float"
+@record
+@float
 2.5
 "xé"
 null
-"boolean"
+@boolean
 5
 --
 
@@ -47,8 +47,8 @@ $ fvi --read-format=json --write-format=compact < numbers.json
 
 $ fvi --read-format=json --write-format=compact 'value[0].type; value[4].type' \
   < numbers.json
-"float"
-"float"
+@float
+@float
 --
 
 #

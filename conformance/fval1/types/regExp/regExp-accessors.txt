@@ -13,9 +13,9 @@ value-1.fval:
 $ fvi --write-format=compact \
   'value.type; value.source; value.source.type; value.flags; value.flavor; value.source.length' \
   < value-1.fval
-"regExp"
+@regExp
 "a+b"
-"string"
+@string
 "i"
 "es2025"
 3
@@ -70,7 +70,7 @@ fvi: stdin: In step `["source"]`: Cannot index a value of type `regExp`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 [#fid1:A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw#]
 [#fid1:A71U0SOdSkai0wgq2Y4BhKXfD004xq0-6hJ_UJbhVdw#]
 --
@@ -86,7 +86,7 @@ value-2.fval:
 $ fvi --write-format=compact \
   'value.type; value.source; value.source.length; value.flags; value.flags.length; value.flavor' \
   < value-2.fval
-"regExp"
+@regExp
 "\\d+"
 3
 ""

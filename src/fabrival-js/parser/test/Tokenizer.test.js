@@ -347,7 +347,40 @@ describe('ValueTokenizer', () => {
     expect([a.kind, a.value, a.text]).toStrictEqual(['symbol', 'florp', '@florp']);
     expect([b.kind, b.value]).toStrictEqual(['symbol', 'x y']);
     expect(() => tokensOf('@ florp')).toThrow('1:2: Expected an identifier.');
-    expect(() => tokensOf('@1abc')).toThrow('1:2: Not an identifier: `1abc`.');
+    expect(() => tokensOf('@1abc')).toThrow('1:2: Invalid symbol: `@1abc`.');
+  });
+
+  test('reads an unquoted symbol in the unquoted tag form as one token', () => {
+    const names = [
+      'Tag@1', 'core.Globals', 'a.b.c@2', 'sym@1', 'sym.x@2', 'sym@0'
+    ];
+    const texts = (text) => tokensOf(text).map((t) => t.text);
+
+    for (const name of names) {
+      const [token, end] = tokensOf(`@${name}`);
+
+      expect([token.kind, token.value, token.text])
+        .toStrictEqual(['symbol', name, `@${name}`]);
+      expect(end.kind).toBe('end');
+    }
+
+    // A `.` continues the name only before a word character, and the name
+    // ends at its version.
+    expect(texts('@a.(')).toStrictEqual(['@a', '.', '(', '']);
+    expect(texts('@a@1.b')).toStrictEqual(['@a@1', '.', 'b', '']);
+    expect(texts('@a..b')).toStrictEqual(['@a', '.', '.', 'b', '']);
+  });
+
+  test.each`
+    text         | message
+    ${'@sym@01'} | ${'1:2: Invalid symbol version: `@sym@01`.'}
+    ${'@sym@'}   | ${'1:2: Invalid symbol version: `@sym@`.'}
+    ${'@sym@x'}  | ${'1:2: Invalid symbol version: `@sym@x`.'}
+    ${'@a.1'}    | ${'1:2: Invalid symbol: `@a.1`.'}
+    ${'@a_b'}    | ${'1:2: Invalid symbol: `@a_b`.'}
+    ${'@.a'}     | ${'1:2: Expected an identifier.'}
+  `('refuses the symbol $text', ({ text, message }) => {
+    expect(() => tokensOf(text)).toThrow(message);
   });
 
   test('reports a character which begins no token', () => {

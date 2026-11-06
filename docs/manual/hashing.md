@@ -9,7 +9,7 @@ value, and `sha256`, which hashes a
 [`bytes`](./formats/fval1/datatypes/bytes.md) value's content alone.
 
 ```
-$ fvi 'value.hashUsing("fid1")' <<<'{ a: 1, b: "two" }'
+$ fvi 'value.hashUsing(@fid1)' <<<'{ a: 1, b: "two" }'
 [# fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho #]
 
 $ fvi 'value.hash' <<<'{ a: 1, b: "two" }'
@@ -22,17 +22,25 @@ Two accessors expose hashing, and every type supports both:
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
   algorithm, a [method form](./fvi-lang/README.md#steps) step whose one argument
-  is a string. The result is a `hash` whose tag is the algorithm name and
-  whose payload is the digest. A name that is not an algorithm the language
-  defines is an error (`` Unknown hash algorithm: `<name>`. ``).
+  is a [`symbol`](./formats/fval1/datatypes/symbol.md) whose string is the
+  algorithm's name, as in `.hashUsing(@fid1)`. The result is a `hash` whose
+  tag is that symbol and whose payload is the digest. A name that is not an
+  algorithm the language defines is an error
+  (`` Unknown hash algorithm: `<name>`. ``), and so is an argument that is not
+  a symbol, a string included.
 * `.hash` -- The same, with the **default hash algorithm**, which is `fid1`
   unless whatever evaluates the expression names another (`fvi` takes one
   from its [`--default-hash`](./fvi.md#hashing) option, and the library from
   its caller). So a value written down with `.hash` means the same thing
   wherever it is read, as long as the same default is in force.
 
-Both yield an ordinary `hash` value, so `.hash.tag` is the algorithm name,
-`.hash.bytes` the digest, and a hash can itself be hashed.
+Both yield an ordinary `hash` value, so `.hash.tag` is the algorithm's
+symbol (`@fid1`), `.hash.tag.string` its name, `.hash.bytes` the digest, and a
+hash can itself be hashed.
+
+An algorithm's name is the string of the symbol that names it and of the tag
+of the hashes it makes. The names are case-sensitive: `@fid1` names `fid1`,
+and `@FID1` names nothing.
 
 ## The `fid1` algorithm
 
@@ -83,7 +91,7 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | `integer`      | `26` | the integer payload                                          | 4.5     |
 | `epochNsec`    | `27` | the integer payload of `.value`                              | 4.9     |
 | `epochDay`     | `28` | the integer payload of `.value`                              | 4.10    |
-| `hash`         | `29` | `.tag` as a string, then `.bytes` as a length and the bytes  | 4.11    |
+| `hash`         | `29` | `.tag.string` as a string, then `.bytes` as a length and the bytes | 4.11 |
 | `symbol`       | `2a` | `.string` as a string                                        | 4.6     |
 | `regExp`       | `2b` | `.source`, `.flags`, and `.flavor`, each as a string         | 4.16    |
 | `keyPair`      | `2c` | `.algorithm` as a string, then `.publicKey` and `.privateKey` each as a complete `bytes` value | 4.17 |
@@ -92,7 +100,7 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | `durationDay`  | `2f` | the integer payload of `.value`                              | 4.21    |
 | `array`        | `10` | each element as a complete value, in order, then `00`        | 4.12    |
 | `record`       | `11` | each entry as the key as a string and then the value as a complete value, in key order, then `00` | 4.13 |
-| `instance`     | `12` | `.tag` as a string, then `.payload` as a complete value      | 4.14    |
+| `instance`     | `12` | `.tag.string` as a string, then `.payload` as a complete value | 4.14 |
 
 Details the table abbreviates:
 
@@ -113,6 +121,9 @@ Details the table abbreviates:
   attaches no meaning to a tag, so none of the format's dedicated encodings
   applies through an instance. An instance tagged `Bytes@1` hashes as an
   instance, not as a `bytes`.
+* **Tags**, of an instance or a hash, are fed as their text, the string of
+  the tag's symbol, never as a `symbol` value: `[: Map@1: [] :]` is
+  `12 24 05 4d 61 70 40 31 10 00`, with no `2a`.
 * **`unavailable`** carries an error kind and message only with reason
   `error`, so a transient reason is always the reason followed by `20 20`.
 
@@ -126,10 +137,10 @@ The stream for `"hello"` is `24 05 68 65 6c 6c 6f` (format section 7.6), and
 for `42.` is `23 40 45 00 00 00 00 00 00` (section 7.4), so:
 
 ```
-$ fvi 'value.hashUsing("fid1")' <<<'"hello"'
+$ fvi 'value.hashUsing(@fid1)' <<<'"hello"'
 [# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #]
 
-$ fvi 'value.hashUsing("fid1")' <<<'42.'
+$ fvi 'value.hashUsing(@fid1)' <<<'42.'
 [# fid1: 3oNNy39dLGS2oBIidY0nagVH6ltJPTq82PUZlHDilws #]
 ```
 
@@ -160,23 +171,23 @@ the value's byte stream.) A `hash` tagged `sha256` is a valid value whatever
 produced it, `[# sha256: <base64url> #]` included.
 
 ```
-$ fvi 'value.hashUsing("sha256")' <<<'[# 0x 616263 #]'
+$ fvi 'value.hashUsing(@sha256)' <<<'[# 0x 616263 #]'
 [# sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0 #]
 
-$ fvi 'value.hashUsing("sha256")' <<<'"abc"'
-fvi: stdin: In step `.hashUsing("sha256")`: Cannot hash a value of type `string` with `sha256`.
+$ fvi 'value.hashUsing(@sha256)' <<<'"abc"'
+fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `string` with `sha256`.
 ```
 
 ## Errors
 
 * `` Unknown hash algorithm: `<name>`. `` -- `.hashUsing()` was given a
-  string naming no algorithm.
+  symbol whose string names no algorithm.
 * `` Cannot hash a value of type `<type>` with `<name>`. `` -- The algorithm
   is not defined for the value's type, as `sha256` is defined only for
   `bytes`.
 * The [general method errors](./errors.md#runtime-error-catalog) apply to
   `.hashUsing()`: the wrong argument count or an argument that is not a
-  string.
+  symbol.
 
 ## References
 

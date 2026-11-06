@@ -176,5 +176,5 @@ $ fvi --write-format=compact < source-quoted.fval
 --
 
 $ fvi --write-format=compact 'value.type' < source-quoted.fval
-"epochDay"
+@epochDay
 --

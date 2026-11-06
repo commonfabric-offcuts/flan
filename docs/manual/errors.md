@@ -54,7 +54,11 @@ ordinary syntax are:
 * A word: the longest run of letters, digits, and `_` starting with a letter,
   optionally continued by one `@` and more word characters (an instance tag
   with a version is one word).
-* A symbol: `@` immediately followed by an identifier or by a string.
+* A symbol: `@` immediately followed by a string, or by a word with the
+  continuation an unquoted tag has: each `.` that a word character follows,
+  with the run after it, and then one `@` and more word characters
+  (`@a.b.c@2` is one token). A `.` that ends the name or doubles another is
+  not part of the symbol.
 
 Inside a `[# ... #]` form, after its base marker (or, for a hash, after the
 tag's colon), the tokens are runs of digits and punctuation: for hex, runs of
@@ -152,9 +156,10 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `an identifier or a string` -- after `.` in an expression, where the
     name may be either.
   * `an identifier` -- where an identifier is required: after `@` in a
-    symbol. The symbol case is `Expected an identifier.` located just past
-    the `@`, whatever follows, since the name must immediately follow the `@`
-    to be part of the symbol.
+    symbol, when no word character or `"` follows. The symbol case is
+    `Expected an identifier.` located just past the `@`, whatever follows,
+    since the name must immediately follow the `@` to be part of the
+    symbol.
   * `a number` -- where a number is required (the count in `void * <N>`).
   * `a record key` -- where a record key is required.
   * `a tag` -- where an instance or hash tag is required.
@@ -202,9 +207,15 @@ Each of these is located at the start of the offending token.
   or float, such as `007`, `1e`, or `1.0_`, where a value or a hole count is
   expected.
 * `Not an identifier: `<word>`.` -- A word where an identifier is required
-  (after `@`, or after `.` or as a variable in an expression) but which does
-  not fit the identifier syntax, such as `1abc` or `abc@1`. (After `.`, a
-  string literal is the way to spell such a name.)
+  (after `.` or as a variable in an expression) but which does not fit the
+  identifier syntax, such as `1abc` or `abc@1`. (After `.`, a string literal
+  is the way to spell such a name.)
+* `Invalid symbol: `@<name>`.` -- An unquoted symbol whose name is not a
+  `.`-joined sequence of identifiers, such as `@1abc`, `@a.1`, or `@a_b`.
+  Located just past the `@`.
+* `Invalid symbol version: `@<name>`.` -- An unquoted symbol whose
+  `@<version>` is not a minimal whole number, such as `@sym@01` or `@sym@`.
+  Located just past the `@`.
 * `Invalid record key: `<word>`.` -- An unquoted record key (a word or number
   token) which is neither an identifier nor a minimal whole number, such as
   `01` or `a@1`.
@@ -369,7 +380,7 @@ In step `<step>`: <message>
 ```
 
 `<step>` is the source text of the failing step (such as `[5]`, `["x"]`,
-`.length`, or `.hashUsing("fid1")`, the whole method call as written) with any
+`.length`, or `.hashUsing(@fid1)`, the whole method call as written) with any
 whitespace around it removed, and `<message>` is one of the texts in the
 catalog below. The one runtime error that arises before any step, and so is
 reported without the `In step` wrapper, is an unbound variable:
@@ -414,9 +425,13 @@ reported without the `In step` wrapper, is an unbound variable:
   are plain decimal.
 * `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
   `<actual>`.` -- A method argument of the wrong type. `<index>` is the
-  argument's position, counting from 1.
+  argument's position, counting from 1. `.hashUsing()` expects a `symbol`, so
+  `.hashUsing("fid1")` is `` Argument 1 of `.hashUsing()` must be a value of
+  type `symbol`; got `string`. ``
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hashUsing()` is a
-  string which names no algorithm the language defines.
+  symbol whose string names no algorithm the language defines. `<name>` is
+  that string, not the symbol's syntax: `.hashUsing(@md5)` reports
+  `` Unknown hash algorithm: `md5`. ``
 * `Cannot hash a value of type `<type>` with `<name>`.` -- `.hashUsing()` (or
   `.hash`, with that default) on a value the algorithm is not defined for,
   as `sha256` is defined only for `bytes`.

@@ -11,7 +11,7 @@ language's native types even where they line up (JS `bigint` for integers, and
 so on). Each accessor from the manual is a member of the value class, with the
 base class providing the "not supported by this type" error, and the bracket
 form is a method. Accessor results are themselves values, so `.length` yields
-an integer value, `.type` and `.tag` yield string values, and so on.
+an integer value, `.type` and `.tag` symbol values, and so on.
 
 The accessor protocol lives in its own namespace, separate from the
 implementation's own API: in JS the accessors are `_model_<name>` getters and

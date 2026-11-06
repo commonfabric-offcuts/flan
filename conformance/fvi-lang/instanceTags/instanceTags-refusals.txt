@@ -143,7 +143,7 @@ nested-steps.fvi:
 
 $ fvi --no-read --write-format=compact --load-from=nested-steps.fvi
 [:a.b.c@2:1:]
-"a..b"
+@"a..b"
 5
 --
 stderr:

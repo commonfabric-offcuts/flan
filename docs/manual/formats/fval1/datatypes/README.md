@@ -188,12 +188,13 @@ section defines what each accessor name means, wherever it applies.
 ### `.type`
 
 Every value supports `.type`, which yields the name of the value's type as a
-string: one of `"array"`, `"boolean"`, `"bytes"`, `"durationDay"`,
-`"durationNsec"`, `"epochDay"`, `"epochNsec"`, `"float"`, `"hash"`,
-`"instance"`, `"integer"`, `"keyPair"`, `"null"`, `"record"`, `"regExp"`,
-`"string"`, `"symbol"`, `"unavailable"`, or `"undefined"`. Notably, the type of
-an instance is `"instance"` and not its tag, and the type of a primitive
-written in primitive form is the type named in the form.
+[`symbol`](symbol.md): one of `@array`, `@boolean`, `@bytes`, `@durationDay`,
+`@durationNsec`, `@epochDay`, `@epochNsec`, `@float`, `@hash`, `@instance`,
+`@integer`, `@keyPair`, `@null`, `@record`, `@regExp`, `@string`, `@symbol`,
+`@unavailable`, or `@undefined`. `.type.string` gets the name as a string.
+Notably, the type of an instance is `@instance` and not its tag, and the type
+of a primitive written in primitive form is the type named in the form
+(`[: /epochDay: 7 :].type` is `@epochDay`).
 
 ### `.hash`
 
@@ -219,7 +220,8 @@ same wherever it does apply.
   array. `.size` is generally applicable to value types that have a variable
   number of elements within them, whether or not ordered.
 * `.string` -- Gets the "key string" of a symbol.
-* `.tag` -- Gets the type tag of an instance, or the algorithm tag of a hash.
+* `.tag` -- Gets the type tag of an instance, or the algorithm tag of a hash,
+  as a `symbol` whose string is the tag's text.
 
 The types that exist only in primitive form each have accessors for their own
 parts, exactly as if they had a syntax of their own:
@@ -241,10 +243,11 @@ A method is applied with the [method form](../../../fvi-lang/README.md#steps),
 supports:
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
-  algorithm, yielding a `hash` value whose tag is the algorithm name.
-  `<algorithm>` is a string. The one algorithm defined is `fid1`; any other
-  name is an error. The [hashing](../../../hashing.md) page specifies how `fid1`
-  hashes each type.
+  algorithm, yielding a `hash` value whose tag is `<algorithm>`.
+  `<algorithm>` is a `symbol` whose string names one of the algorithms the
+  [hashing](../../../hashing.md) page defines (`.hashUsing(@fid1)`); any other
+  name, or an argument of another type (a string included), is an error. That
+  page also specifies how each algorithm hashes each type.
 
 ### Summary by type
 

@@ -13,11 +13,11 @@ array.fval:
 --
 
 $ fvi --write-format=compact '(1).type; (-42).type; (1.5).type; ((1)).type; (((1))).type' < record.fval
-"integer"
-"integer"
-"float"
-"integer"
-"integer"
+@integer
+@integer
+@float
+@integer
+@integer
 --
 
 $ fvi --write-format=compact '(1); ( 1 ); ( /* c */ [1, 2] /* d */ ).length' < record.fval
@@ -29,14 +29,14 @@ $ fvi --write-format=compact '(1); ( 1 ); ( /* c */ [1, 2] /* d */ ).length' < r
 $ fvi --write-format=compact '(value["a"]).length; ((value)["a"])[1]; (value["a"][0]).type; (value).type' < record.fval
 2
 2
-"integer"
-"record"
+@integer
+@record
 --
 
 $ fvi --write-format=compact '([1, 2].length).type; ("x".displayWidth); ([: T@1: 2 :].payload).type' < record.fval
-"integer"
+@integer
 1
-"integer"
+@integer
 --
 
 #
@@ -68,7 +68,7 @@ exit 1
 # Under `--no-read`, `value` inside parentheses is still a reference.
 #
 $ fvi --no-read '((1)).type'
-"integer"
+@integer
 --
 
 $ fvi --no-read '(value).type'
@@ -78,3 +78,23 @@ fvi: Unbound variable: `value` (there is no input with `--no-read`).
 Try `fvi --help`.
 --
 exit 2
+
+#
+# A step on a symbol literal: an unquoted symbol's name takes in a `.` that a
+# word character follows, so the step needs parentheses.
+#
+$ fvi --no-read --write-format=compact \
+  '(@sym).string; @sym.string; (@a.b@1).string; (@sym.string).string'
+"sym"
+@sym.string
+"a.b@1"
+"sym.string"
+--
+
+$ fvi --no-read --write-format=compact \
+  '(1).type; (1).type.string; (1).type.type; ("x").type.string.length'
+@integer
+"integer"
+@symbol
+6
+--

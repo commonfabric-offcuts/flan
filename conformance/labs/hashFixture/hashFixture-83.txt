@@ -9,7 +9,7 @@ fvj1:[1,null,3]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing("fid1"); value.hash' < value.fvj1
+  'value.hashUsing(@fid1); value.hash' < value.fvj1
 [#fid1:TMTMz5wtLFmuwpnLi0umg2XWgFMTOh3SKxNGtJ4m8SU#]
 [#fid1:TMTMz5wtLFmuwpnLi0umg2XWgFMTOh3SKxNGtJ4m8SU#]
 --

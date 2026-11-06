@@ -102,9 +102,11 @@ describe('parseOne()', () => {
     expect(compact('{ "__proto__": 1 }')).toBe('{"__proto__":1}');
   });
 
-  test('reads a tag in the tag syntax as itself', () => {
-    const tagOf = (text) => Fval1Parser.parseOne(text).tag;
+  test('reads a tag in the tag syntax as the symbol of itself', () => {
+    const tagOf = (text) => Fval1Parser.parseOne(text).tag.string;
 
+    expect(Fval1Parser.parseOne('[: Abc: 1 :]').tag.typeName).toBe('symbol');
+    expect(Fval1Parser.parseOne('[# fid1: AA #]').tag.typeName).toBe('symbol');
     expect(tagOf('[: Abc: 1 :]')).toBe('Abc');
     expect(tagOf('[: a.b.Widget@2: 1 :]')).toBe('a.b.Widget@2');
     expect(tagOf('[# fid1: AA #]')).toBe('fid1');

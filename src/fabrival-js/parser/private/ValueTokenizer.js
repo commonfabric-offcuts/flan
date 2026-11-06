@@ -1,6 +1,6 @@
 import { FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream } from '@this/lexer';
-import { IdentifierUtil } from '@this/util';
+import { TagSyntax } from '@this/util';
 
 import { StringTokenizer } from '#p/StringTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
@@ -209,7 +209,10 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * Scans a symbol, with the stream at `@`. The name must immediately follow:
-   * an identifier, or a string literal.
+   * a string literal, or an unquoted name, which is scanned as an unquoted
+   * tag is ({@link #scanWordRest}, so `@a.b.c@2` is one token) and must be
+   * in the unquoted form (`@this/util`'s `TagSyntax`). So a `.` that a word
+   * character follows continues the name: `@sym.name` is one symbol.
    *
    * @returns {object} The symbol token.
    */
@@ -223,17 +226,30 @@ export class ValueTokenizer extends BaseTokenizer {
     }
 
     const namePosition = stream.position;
-    const name         = this._prot_scanRun(ValueTokenizer.#WORD_RUN_REGEX);
 
-    if (name === '') {
+    if (!ValueTokenizer.#isWordChar(stream.peek())) {
       throw FabrivalSyntaxError.expected(
         'an identifier', stream.locationAt(namePosition));
-    } else if (!IdentifierUtil.isIdentifier(name)) {
-      throw FabrivalSyntaxError.notIdentifier(
-        name, stream.locationAt(namePosition));
     }
 
-    return this._prot_token('symbol', name);
+    this.#scanWordRest(true);
+
+    const name     = stream.tokenText().slice(1);
+    const location = stream.locationAt(namePosition);
+
+    switch (TagSyntax.unquotedFlaw(name)) {
+      case null: {
+        return this._prot_token('symbol', name);
+      }
+
+      case 'name': {
+        throw FabrivalSyntaxError.invalidSymbol(name, location);
+      }
+
+      default: {
+        throw FabrivalSyntaxError.invalidSymbolVersion(name, location);
+      }
+    }
   }
 
   //

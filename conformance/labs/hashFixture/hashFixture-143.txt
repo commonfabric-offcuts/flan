@@ -9,7 +9,7 @@ fvj1:{"/Problematic@1":{"error":"boom","state":"state-data","tag":"Example@1"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing("fid1"); value.hash' < value.fvj1
+  'value.hashUsing(@fid1); value.hash' < value.fvj1
 [#fid1:R1I6JgyeIT99AA9Y8ealHL2XLpubo6ooLS0jC66nr-c#]
 [#fid1:R1I6JgyeIT99AA9Y8ealHL2XLpubo6ooLS0jC66nr-c#]
 --

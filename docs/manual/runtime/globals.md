@@ -28,7 +28,7 @@ whose payload is a record of three fields, in record order:
   names and whose values are their values, all strings. As with any record,
   the keys are in code point order, whatever order the host keeps them in.
 
-So `.type` is `"instance"`, `.tag` is `"core.Globals"`, and `.payload` is
+So `.type` is `@instance`, `.tag` is `@core.Globals`, and `.payload` is
 that record. Two `globals` are equal when their payloads are equal, as
 instances are, and an instance written in a program as
 `[: core.Globals: { ... } :]` with the same payload is the same value: equal
@@ -85,8 +85,8 @@ From `fvi`:
 
 ```
 $ fvi --no-read --write-format=compact 'globals.type; globals.tag'
-"instance"
-"core.Globals"
+@instance
+@core.Globals
 
 $ fvi --no-read --write-format=compact 'globals.args' one '[2]'
 ["one","[2]"]
@@ -101,7 +101,7 @@ $ fvi --no-read 'globals.argv[1]'
 "--no-read"
 
 $ fvi --no-read 'globals.hash.type'
-"hash"
+@hash
 
 $ fvi --no-read --write-format=fvj1 'globals'
 fvi: Cannot write the instance tag `core.Globals` as FVJ1.

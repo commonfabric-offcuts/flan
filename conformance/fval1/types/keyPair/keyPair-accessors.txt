@@ -13,11 +13,11 @@ value-1.fval:
 $ fvi --write-format=compact \
   'value.type; value.algorithm; value.algorithm.type; value.publicKey; value.publicKey.type; value.publicKey.length; value.publicKey[1]; value.privateKey; value.privateKey.size' \
   < value-1.fval
-"keyPair"
+@keyPair
 "Ed25519"
-"string"
+@string
 [#0x 0102#]
-"bytes"
+@bytes
 2
 2
 [#0x 03#]
@@ -80,7 +80,7 @@ fvi: stdin: In step `["algorithm"]`: Cannot index a value of type `keyPair`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 [#fid1:xiRZ4S0Kv0b27q07_mAsJ5FSUFgyt97OycHrd00eXGk#]
 [#fid1:xiRZ4S0Kv0b27q07_mAsJ5FSUFgyt97OycHrd00eXGk#]
 --
@@ -95,7 +95,7 @@ value-2.fval:
 
 $ fvi --write-format=compact \
   'value.type; value.algorithm; value.publicKey; value.privateKey' < value-2.fval
-"keyPair"
+@keyPair
 "a"
 [#0x 01#]
 [#0x 03#]

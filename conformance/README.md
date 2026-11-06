@@ -141,7 +141,7 @@ here keep command lines within 80 columns this way:
 
 ```
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing("fid1"); value.hash' < value.txt
+  'value.hashUsing(@fid1); value.hash' < value.txt
 ```
 
 When the command line ends in `| quote`, the expected output and the
@@ -318,24 +318,25 @@ the fixture in `labs` define that notation. The converter writes:
     being validated apart from these cases, as the FVJ1 unit tests under
     `src/fabrival-js/codec-fvj1/test/` do by pinning the canonical text of
     every type.
-  * `{"array": n}` becomes `.type` expecting `"array"` and `.length`
-    expecting `n`; `{"record": n}` becomes `.type` expecting `"record"` and
-    `.size` expecting `n`; these are written compact.
+  * `{"array": n}` becomes `.type.string` expecting `"array"` and `.length`
+    expecting `n`; `{"record": n}` becomes `.type.string` expecting
+    `"record"` and `.size` expecting `n`; these are written compact.
   * `{"holes": k}` at index `i` becomes a command for `value<array>[i]` and
     one for `value<array>[i + k - 1]`, each expecting the reference
     implementation's error and exit 1, and the array gets `.size` expecting
     its length minus its holes.
-  * `{"instance": "T"}` and `{"unknown": "T"}` both become `.type` expecting
-    `"instance"` and `.tag` expecting `"T"`, since an instance of a `labs`
-    type and an unknown tag are the same thing here. The fields the fixture
-    probes under an instance map onto the instance's payload: a `Link@1`'s
-    `payload` is the payload; an unknown tag's `state` is the payload; a
-    `Problematic@1`'s `tag`, `state`, and `error` are the payload's keys; an
-    `Error@1`'s `type`, `message`, `stack`, and `cause` are the payload's
-    keys, its `extras` are the payload's remaining keys (so an `extras`
-    record form becomes a `.size` check of the whole payload, counted from
-    the wire), and its `name` is probed only where the wire writes a name,
-    the fixture stating the error's name even where the wire holds `null`.
+  * `{"instance": "T"}` and `{"unknown": "T"}` both become `.type.string`
+    expecting `"instance"` and `.tag.string` expecting `"T"`, since an
+    instance of a `labs` type and an unknown tag are the same thing here.
+    The fields the fixture probes under an instance map onto the instance's
+    payload: a `Link@1`'s `payload` is the payload; an unknown tag's `state`
+    is the payload; a `Problematic@1`'s `tag`, `state`, and `error` are the
+    payload's keys; an `Error@1`'s `type`, `message`, `stack`, and `cause`
+    are the payload's keys, its `extras` are the payload's remaining keys (so
+    an `extras` record form becomes a `.size` check of the whole payload,
+    counted from the wire), and its `name` is probed only where the wire
+    writes a name, the fixture stating the error's name even where the wire
+    holds `null`.
   * A path step that is a number becomes `[n]`; a string, or the fixture's
     `{"utf16": [...]}` form for a key holding a lone surrogate, becomes
     `["..."]` as a value-syntax string literal.
@@ -382,7 +383,7 @@ the string form); the converter writes one case file per entry,
 `hashFixture-<N>.txt`, numbered in the fixture's order among the entries
 written, with the text as a `value.txt` section and two commands reading it
 as FVJ1 and expecting the entry's hash in compact form, `[#fid1:...#]`, one
-for `value.hashUsing("fid1")` and one for `value.hash` (`fid1` being the
+for `value.hashUsing(@fid1)` and one for `value.hash` (`fid1` being the
 language's default algorithm). The byte streams themselves are checked by the
 reference implementation's unit tests (`src/fabrival-js/fabrival/test/`),
 which read the same fixture copy.

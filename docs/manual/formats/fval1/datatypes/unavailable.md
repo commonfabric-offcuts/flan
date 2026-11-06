@@ -70,7 +70,7 @@ $ fvi <<<'[: /unavailable: { reason: "error", errorKind: "network" } :]'
 These accessors belong to the [`fvi` language](../../../fvi-lang), not to
 FVAL1.
 
-* `.type` -- `"unavailable"`.
+* `.type` -- `@unavailable`.
 * `.hash` -- The value's hash under the default algorithm; see
   [hashing](../../../hashing.md).
 * `.reason` -- Gets the reason, as a string.

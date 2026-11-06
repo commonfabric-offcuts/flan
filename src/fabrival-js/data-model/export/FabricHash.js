@@ -2,14 +2,14 @@ import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricBytes } from '#x/FabricBytes';
-import { FabricString } from '#x/FabricString';
+import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
- * A `FabricValue` of type `hash`: an algorithm tag paired with a non-empty
- * payload of bytes.
+ * A `FabricValue` of type `hash`: an algorithm tag, a `symbol` whose string
+ * names the algorithm, paired with a non-empty payload of bytes.
  */
 export class FabricHash extends BaseFabricValue {
-  /** @type {FabricString} The algorithm tag. */
+  /** @type {FabricSymbol} The algorithm tag. */
   #tag;
 
   /** @type {FabricBytes} The payload. */
@@ -18,19 +18,21 @@ export class FabricHash extends BaseFabricValue {
   /**
    * Constructs an instance.
    *
-   * @param {string|FabricString} tag The algorithm tag.
+   * @param {FabricSymbol} tag The algorithm tag.
    * @param {FabricBytes} bytes The payload, which must be non-empty.
    */
   constructor(tag, bytes) {
     super();
 
-    if (!(bytes instanceof FabricBytes)) {
+    if (!(tag instanceof FabricSymbol)) {
+      throw FabrivalArgumentError.mustBe('tag', 'FabricSymbol');
+    } else if (!(bytes instanceof FabricBytes)) {
       throw FabrivalArgumentError.mustBe('bytes', 'FabricBytes');
     } else if (bytes.length === 0) {
       throw FabrivalArgumentError.mustBeNonEmpty('bytes');
     }
 
-    this.#tag   = FabricString.from(tag);
+    this.#tag   = tag;
     this.#bytes = bytes;
   }
 
@@ -39,14 +41,17 @@ export class FabricHash extends BaseFabricValue {
     return this.#bytes;
   }
 
-  /** @returns {string} The algorithm tag. */
+  /**
+   * @returns {FabricSymbol} The algorithm tag. Its text, the symbol's
+   * `string`, is the algorithm's name.
+   */
   get tag() {
-    return this.#tag.value;
+    return this.#tag;
   }
 
   /** @override */
   _impl_equals(other) {
-    return (this.tag === other.tag) && this.#bytes.equals(other.bytes);
+    return this.#tag.equals(other.tag) && this.#bytes.equals(other.bytes);
   }
 
   /** @returns {FabricBytes} The model accessor `.bytes`: the bytes. */
@@ -54,7 +59,7 @@ export class FabricHash extends BaseFabricValue {
     return this.#bytes;
   }
 
-  /** @returns {FabricString} The model accessor `.tag`: the tag. */
+  /** @returns {FabricSymbol} The model accessor `.tag`: the tag. */
   get _model_tag() {
     return this.#tag;
   }

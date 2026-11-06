@@ -22,7 +22,7 @@ tag is in the `core.` namespace, which the standard execution environment
 reserves by convention (see [the `core.`
 namespace](../formats/fval1/datatypes/instance.md#the-core-namespace)), and
 whose payload is a record of what it describes. It is an instance so that it
-needs no type of its own: `.type` is `"instance"`, and `.tag` and `.payload`
+needs no type of its own: `.type` is `@instance`, and `.tag` and `.payload`
 work as for any instance. Each page here also names shortcut accessors for the
 payload's fields.
 

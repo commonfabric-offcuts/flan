@@ -88,7 +88,7 @@ describe('hash fixture', () => {
 
     const hash = value.hashUsing('fid1');
     expect(hash.typeName).toBe('hash');
-    expect(hash.tag).toBe('fid1');
+    expect(hash.tag.string).toBe('fid1');
     expect(hex(hash.bytes.value)).toBe(entry.hash.digest);
   });
 

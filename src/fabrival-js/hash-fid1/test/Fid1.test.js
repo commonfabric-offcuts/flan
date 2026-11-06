@@ -14,6 +14,7 @@ const hex    = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join(''
 const stream = (value) => hex(Fid1.streamOf(value)).replace(/(..)/g, '$1 ').trim();
 const bytes  = (...b) => new FabricBytes(new Uint8Array(b));
 const str    = (s) => new FabricString(s);
+const sym    = (s) => new FabricSymbol(s);
 const int    = (n) => new FabricInteger(n);
 const float  = (n) => new FabricFloat(n);
 const arr    = (...e) => new FabricArray(e);
@@ -45,7 +46,7 @@ describe('Fid1', () => {
     ${'7.8'}  | ${FabricUndefined.INSTANCE}                                      | ${'21'}
     ${'7.9'}  | ${new FabricEpochNsec(0n)}                                       | ${'27 01 00'}
     ${'7.10'} | ${new FabricEpochDay(42n)}                                       | ${'28 01 2a'}
-    ${'7.11'} | ${new FabricHash('fid1', bytes(0xde, 0xad, 0xbe, 0xef))}         | ${'29 24 04 66 69 64 31 04 de ad be ef'}
+    ${'7.11'} | ${new FabricHash(sym('fid1'), bytes(0xde, 0xad, 0xbe, 0xef))}    | ${'29 24 04 66 69 64 31 04 de ad be ef'}
     ${'7.12'} | ${new FabricRegExp('abc', 'gi', 'es2025')}                       | ${'2b 24 03 61 62 63 24 02 67 69 24 06 65 73 32 30 32 35'}
     ${'7.13'} | ${new FabricKeyPair('Ed25519', bytes(0xde, 0xad), bytes(0xbe, 0xef, 0x01))} | ${'2c 24 07 45 64 32 35 35 31 39 25 02 de ad 25 03 be ef 01'}
     ${'7.14'} | ${arr(float(1), Hole.INSTANCE, float(3))}                        | ${'10 23 3f f0 00 00 00 00 00 00 01 01 23 40 08 00 00 00 00 00 00 00'}
@@ -75,7 +76,7 @@ describe('Fid1', () => {
     ${'bytes empty'}         | ${bytes()}                                                | ${'25 00'}
     ${'bytes'}               | ${bytes(1, 2, 3)}                                         | ${'25 03 01 02 03'}
     ${'symbol'}              | ${new FabricSymbol('foo')}                                | ${'2a 24 03 66 6f 6f'}
-    ${'instance'}            | ${new FabricInstance('Map@1', arr())}                     | ${'12 24 05 4d 61 70 40 31 10 00'}
+    ${'instance'}            | ${new FabricInstance(sym('Map@1'), arr())}                | ${'12 24 05 4d 61 70 40 31 10 00'}
     ${'unavailable no msg'}  | ${new FabricUnavailable('error', 'general')}              | ${'2d 24 05 65 72 72 6f 72 24 07 67 65 6e 65 72 61 6c 20'}
     ${'lone surrogate'}      | ${str('\ud800')}                                          | ${'24 03 ed a0 80'}
     ${'supplementary'}       | ${str('\u{1f600}')}                                       | ${'24 04 f0 9f 98 80'}
@@ -112,7 +113,7 @@ describe('Fid1', () => {
     const want = hex(Sha256.digest(Utf8.encode(long)));
 
     expect(hex(Fid1.streamOf(rec({ [long]: int(1n) })))).toBe(`11f0${want}26010100`);
-    expect(hex(Fid1.streamOf(new FabricInstance(long, int(1n))))).toBe(`12f0${want}260101`);
+    expect(hex(Fid1.streamOf(new FabricInstance(sym(long), int(1n))))).toBe(`12f0${want}260101`);
     expect(hex(Fid1.streamOf(new FabricSymbol(long)))).toBe(`2af0${want}`);
   });
 
@@ -129,12 +130,14 @@ describe('Fid1', () => {
     const hash  = Fid1.hash(value);
 
     expect(hash).toBeInstanceOf(FabricHash);
-    expect(hash.tag).toBe('fid1');
+    expect(hash.tag).toBeInstanceOf(FabricSymbol);
+    expect(hash.tag.string).toBe('fid1');
+    expect(Fid1.hash(int(1n)).tag).toBe(hash.tag);
     expect(hex(hash.bytes.value))
       .toBe(hex(Sha256.digest(Fid1.streamOf(value))));
     expect(hex(Fid1.digestOf(value))).toBe(hex(hash.bytes.value));
     expect(hash.equals(value.hashUsing('fid1'))).toBe(true);
-    expect(hash.equals(value._model_hashUsing(str('fid1')))).toBe(true);
+    expect(hash.equals(value._model_hashUsing(sym('fid1')))).toBe(true);
   });
 
   test('rejects a non-value', () => {
@@ -144,7 +147,7 @@ describe('Fid1', () => {
 
   test('hashes a `globals` as the instance it is', () => {
     const globals = FabricGlobals.from({ env: { A: 'x' }, argv: ['fvi'], args: [int(1n)] });
-    const twin    = new FabricInstance('core.Globals', rec({
+    const twin    = new FabricInstance(sym('core.Globals'), rec({
       args: arr(int(1n)), argv: arr(str('fvi')), env: rec({ A: str('x') })
     }));
 

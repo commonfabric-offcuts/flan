@@ -421,9 +421,9 @@ the input holds no values.
 
 ```
 $ fvi 'value.type; value.length' <<<'[1, 2] "abc"'
-"array"
+@array
 2
-"string"
+@string
 3
 ```
 
@@ -463,7 +463,7 @@ value.type;
 globals.args
 
 $ fvi --write-format=compact --load-from=prog.fvi a --b <<<'[1, 2]'
-"array"
+@array
 ["a","--b"]
 ```
 
@@ -475,9 +475,10 @@ is the usage error an expression argument would give, located in the file:
 
 ### Hashing
 
-The `.hash` accessor is `.hashUsing(<default>)`, where the default hash
+The `.hash` accessor is `.hashUsing(@<default>)`, where the default hash
 algorithm is `fid1` unless `--default-hash=<name>` names another, `fid1` or
-`sha256`; see the [hashing](./hashing.md) page. Any other name is a
+`sha256`, by its name as plain text (`--default-hash=sha256`); see the
+[hashing](./hashing.md) page. Any other name is a
 usage error. (`sha256` hashes only `bytes` values, so with it, `.hash` on any
 other value is an error.)
 
@@ -485,11 +486,14 @@ other value is an error.)
 $ fvi 'value.hash' <<<'"hello"'
 [# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #]
 
-$ fvi --default-hash=fid1 'value.hashUsing("fid1")' <<<'"hello"'
+$ fvi --default-hash=fid1 'value.hashUsing(@fid1)' <<<'"hello"'
 [# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #]
 
 $ fvi --default-hash=sha256 'value.hash' <<<'[# 0x 616263 #]'
 [# sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0 #]
+
+$ fvi --default-hash=sha256 'value.hash.tag' <<<'[# 0x 616263 #]'
+@sha256
 ```
 
 ## Output

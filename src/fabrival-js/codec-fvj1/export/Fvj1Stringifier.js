@@ -161,7 +161,7 @@ export class Fvj1Stringifier {
       case 'hash': {
         Fvj1Stringifier.#stringsTagged('Hash@1', [
           ['hash', SpanKind.BYTES, Base64Url.encode(value.bytes.value)],
-          ['tag', SpanKind.TYPE, value.tag]
+          ['tag', SpanKind.TYPE, value.tag.string]
         ], out);
         return;
       }
@@ -260,7 +260,7 @@ export class Fvj1Stringifier {
    * @param {IntfOutputSink} out Where to write.
    */
   static #instance(instance, out) {
-    const tag = instance.tag;
+    const tag = instance.tag.string;
 
     if (!TagSyntax.isTag(tag)) {
       throw FabrivalRuntimeError.fvj1TagNotEncodable(tag);

@@ -1,8 +1,8 @@
 #
 # Programs with quoted instance tags that fit the tag syntax, and what each
-# evaluates to: the tag is the string's content, so FVAL1 writes it, unquoted.
-# FVAL1 itself has no quoted tags: the same text as FVAL1 input is a syntax
-# error.
+# evaluates to: the tag is the symbol of the string's content, so FVAL1
+# writes it, unquoted. FVAL1 itself has no quoted tags: the same text as FVAL1
+# input is a syntax error.
 #
 
 source-1.fvi:
@@ -31,7 +31,7 @@ $ fvi --no-read --load-from=source-1.fvi
 --
 
 $ fvi --no-read --write-format=compact '[: "a.b@1": 8 :].tag'
-"a.b@1"
+@a.b@1
 --
 
 $ fvi < source-1.fvi

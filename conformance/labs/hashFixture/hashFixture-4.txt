@@ -9,7 +9,7 @@ fvj1:{"/Undefined@1":null}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing("fid1"); value.hash' < value.fvj1
+  'value.hashUsing(@fid1); value.hash' < value.fvj1
 [#fid1:u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I#]
 [#fid1:u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I#]
 --

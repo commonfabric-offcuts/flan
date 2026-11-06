@@ -11,7 +11,7 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact value.type < value-1.fval
-"integer"
+@integer
 --
 
 $ fvi value.length < value-1.fval
@@ -42,7 +42,7 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `integer`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing("fid1"); value.hash' < value-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 [#fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs#]
 [#fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs#]
 --
@@ -70,7 +70,7 @@ $ fvi --write-format=compact \
 10
 7
 485
-"integer"
+@integer
 18446744073709551616
 0
 --

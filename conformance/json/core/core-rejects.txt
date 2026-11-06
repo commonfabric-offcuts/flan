@@ -210,7 +210,7 @@ fvi: --read-value #1:1:1: Unexpected word: `fvj1`.
 exit 1
 
 $ fvi --read-format=json --read-value='{"/BigInt@1":"AQ"}' 'value["/BigInt@1"].type'
-"string"
+@string
 --
 
 $ fvi --read-format=json --read-value='[: T@1: 1 :]'

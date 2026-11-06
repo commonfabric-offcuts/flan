@@ -276,6 +276,30 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * An unquoted symbol whose name, after the `@`, is not a `.`-joined run of
+   * identifiers.
+   *
+   * @param {string} name The name as written, without the `@`.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static invalidSymbol(name, location) {
+    return new FabrivalSyntaxError(`Invalid symbol: \`@${name}\`.`, location);
+  }
+
+  /**
+   * An unquoted symbol whose `@<version>` is not a minimal whole number.
+   *
+   * @param {string} name The name as written, without the `@`.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static invalidSymbolVersion(name, location) {
+    return new FabrivalSyntaxError(
+      `Invalid symbol version: \`@${name}\`.`, location);
+  }
+
+  /**
    * An instance tag whose `@<version>` is not a minimal whole number.
    *
    * @param {string} word The tag as written.

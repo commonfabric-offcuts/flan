@@ -9,7 +9,7 @@ fvj1:{"/DurationDay@1":"_w"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing("fid1"); value.hash' < value.fvj1
+  'value.hashUsing(@fid1); value.hash' < value.fvj1
 [#fid1:I-mOKXDWiJkfQy_380Me0-NJdjbziuL5ukIHhGYkY0M#]
 [#fid1:I-mOKXDWiJkfQy_380Me0-NJdjbziuL5ukIHhGYkY0M#]
 --

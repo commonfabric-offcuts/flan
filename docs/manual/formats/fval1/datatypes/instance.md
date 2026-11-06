@@ -139,15 +139,22 @@ fvi: Cannot write the instance tag `Odd Tag` as FVAL1.
 These accessors belong to the [`fvi` language](../../../fvi-lang), not to
 FVAL1.
 
-* `.type` -- `"instance"` (and notably not the tag).
+* `.type` -- `@instance` (and notably not the tag).
 * `.hash` -- The value's hash under the default algorithm; see
   [hashing](../../../hashing.md).
-* `.tag` -- Gets the type tag, as a string. The version, if any, is included
-  in the string.
+* `.tag` -- Gets the type tag, as a [`symbol`](symbol.md) whose string is the
+  whole tag, the version included if there is one. `.tag.string` gets the tag
+  as a string.
 * `.payload` -- Gets the payload.
 
 ```
 $ fvi 'value.tag' <<<'[: Donut@2: { filled: false, coated: true } :]'
+@Donut@2
+
+$ fvi 'value.tag' <<<'[: Donut: { filled: false, coated: true } :]'
+@Donut
+
+$ fvi 'value.tag.string' <<<'[: Donut@2: { filled: false, coated: true } :]'
 "Donut@2"
 
 $ fvi 'value.payload["filled"]' <<<'[: Donut@2: { filled: false, coated: true } :]'

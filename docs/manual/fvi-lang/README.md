@@ -107,7 +107,11 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   or a number is a single token and cannot contain whitespace. One consequence
   for a number as a base: since `1.` is a float, `1.type` is a single (invalid)
   number token; write `(1).type` (or `(-42).type`) to apply a getter to a
-  number. (Whitespace before the `.`, as in `1 .type`, also works.)
+  number. (Whitespace before the `.`, as in `1 .type`, also works.) The same
+  goes for an unquoted symbol, whose name takes in each `.` that an
+  identifier follows (see [`symbol`](../formats/fval1/datatypes/symbol.md)):
+  `@sym.string` is the one symbol whose string is `sym.string`, so write
+  `(@sym).string` to apply a getter to a symbol literal.
 
 ### Base syntax and transformations
 
@@ -176,7 +180,7 @@ $ fvi 'value.payload["filled"]' <<<'[: Donut@2: { filled: false, coated: true } 
 false
 
 $ fvi 'value.type; value.length' <<<'["a", "b"]'
-"array"
+@array
 2
 ```
 
@@ -200,12 +204,16 @@ Parentheses make any expression a base:
 
 ```
 $ fvi '(1).type; (-42).type' <<<'null'
-"integer"
-"integer"
+@integer
+@integer
 
 $ fvi '(value["a"]).length; ((value)["a"])[1]' <<<'{ a: [1, 2] }'
 2
 2
+
+$ fvi --no-read '(@sym).string; @sym.string'
+"sym"
+@sym.string
 ```
 
 ## Evaluation
@@ -219,9 +227,9 @@ $ fvi '(value["a"]).length; ((value)["a"])[1]' <<<'{ a: [1, 2] }'
 * Steps are applied left to right. `value[1]["x"][2]` gets element 1 of the
   base, then property `"x"` of that, then element 2 of that.
 * The result of every step is itself an ordinary `FabricValue`: `.length`
-  yields an integer, `.type` yields a string, `[index]` on a byte array yields
+  yields an integer, `.type` yields a symbol, `[index]` on a byte array yields
   an integer, and so on. So the result of any step can be the subject of a
-  further step: `value.tag.type` on an instance yields `"string"`, and
+  further step: `value.tag.type` on an instance yields `@symbol`, and
   `value.bytes.length` on a hash yields the payload length in bytes.
 * Which accessors a value supports depends only on its type. For example,
   `.length` applies to every array, string, and byte array, and to nothing

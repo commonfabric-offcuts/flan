@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricInteger,
-  FabricRecord, FabricString
+  FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
@@ -139,6 +139,27 @@ describe('stringify()', () => {
   test('rejects a non-value', () => {
     expect(() => Fval1Stringifier.stringify(1n)).toThrow(FabrivalArgumentError);
     expect(() => Fval1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
+  });
+
+  test.each`
+    string            | expected
+    ${'florp'}        | ${'@florp'}
+    ${'Tag@1'}        | ${'@Tag@1'}
+    ${'core.Globals'} | ${'@core.Globals'}
+    ${'a.b.c@2'}      | ${'@a.b.c@2'}
+    ${'sym@0'}        | ${'@sym@0'}
+    ${''}             | ${'@""'}
+    ${'a..b'}         | ${'@"a..b"'}
+    ${'a.'}           | ${'@"a."'}
+    ${'a_b'}          | ${'@"a_b"'}
+    ${'sym@01'}       | ${'@"sym@01"'}
+    ${'x y'}          | ${'@"x y"'}
+  `('writes the symbol of $string as $expected, which reads back', ({ string, expected }) => {
+    const value = new FabricSymbol(string);
+    const text  = Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
+
+    expect(text).toBe(expected);
+    expect(Fval1Parser.parseOne(text).equals(value)).toBe(true);
   });
 
   test('writes a tag that fits the tag syntax as it is', () => {

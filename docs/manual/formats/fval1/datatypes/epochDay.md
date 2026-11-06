@@ -52,7 +52,7 @@ $ fvi --write-format=compact <<<'[: /epochDay: 20000 :]'
 These accessors belong to the [`fvi` language](../../../fvi-lang), not to
 FVAL1.
 
-* `.type` -- `"epochDay"`.
+* `.type` -- `@epochDay`.
 * `.hash` -- The value's hash under the default algorithm; see
   [hashing](../../../hashing.md).
 * `.value` -- Gets the day count, as an integer.

@@ -1,7 +1,7 @@
 #
-# Accessors on hashes with quoted tags, in programs: `.tag` is the string's
-# content, whether or not it fits the tag syntax. The same texts as FVAL1
-# input are syntax errors.
+# Accessors on hashes with quoted tags, in programs: `.tag` is the symbol of
+# the string's content, whether or not it fits the tag syntax. The same texts
+# as FVAL1 input are syntax errors.
 #
 
 #
@@ -21,7 +21,7 @@ value-1-steps.fvi:
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-1-steps.fvi
-"abc def"
+@"abc def"
 [#0x 00ff#]
 2
 255
@@ -48,12 +48,12 @@ value-2.fvi:
 
 value-2-steps.fvi:
 [# "": AA #].tag;
-[# "": AA #].tag.length;
+[# "": AA #].tag.string.length;
 [# "": AA #].bytes
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-2-steps.fvi
-""
+@""
 0
 [#0x 00#]
 --

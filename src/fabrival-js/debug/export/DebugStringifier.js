@@ -2,7 +2,7 @@ import { Fval1Stringifier } from '@this/codec-fval1';
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { IntfOutputSink, Span, SpanSink, TextSink } from '@this/output';
-import { IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
+import { StringUtil, TagSyntax } from '@this/util';
 
 /**
  * Converter from values to the `debug` output form, per the manual's
@@ -23,7 +23,7 @@ export class DebugStringifier extends Fval1Stringifier {
 
   /** @override */
   _impl_tagText(tag, isHash_unused) {
-    return (TagSyntax.isTag(tag) || DebugStringifier.#isUnquotedTag(tag))
+    return TagSyntax.isUnquoted(tag)
       ? tag
       : `"${StringUtil.escapeContent(tag)}"`;
   }
@@ -72,21 +72,6 @@ export class DebugStringifier extends Fval1Stringifier {
 
     DebugStringifier.#write(value, format, out);
     return out.spans;
-  }
-
-  /**
-   * Indicates whether a tag fits the unquoted tag syntax the value parser
-   * reads beyond the interchange tag syntax: one or more identifiers joined
-   * by `.`, with an optional `@` and whole number version.
-   *
-   * @param {string} tag The tag.
-   * @returns {boolean} `true` iff it can be written unquoted.
-   */
-  static #isUnquotedTag(tag) {
-    const match = /^([^@]*)(?:@(?:0|[1-9][0-9]*))?$/.exec(tag);
-
-    return (match !== null)
-      && IdentifierUtil.isHierarchicalIdentifier(match[1]);
   }
 
   /**

@@ -34,8 +34,8 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
  *   each class's plain-named getters and methods, which are free to return
- *   host-language values (a JS `number` for an array's `length`, a `string`
- *   for an instance's `tag`, and so on).
+ *   host-language values (a JS `number` for an array's `length`, a JS
+ *   `string` for a symbol's `string`, and so on).
  *
  * Every instance is frozen, and every subclass has a static `TYPE_NAME` and
  * registers itself with this class (via `_prot_register()`) in its static
@@ -92,43 +92,45 @@ export class BaseFabricValue {
 
   /**
    * @returns {BaseFabricValue} The model accessor `.type`: this value's type
-   * name, as a `FabricValue` of type `string`.
+   * name, as a `FabricValue` of type `symbol` (`@integer`), one per type.
    */
   get _model_type() {
     return BaseFabricValue.#typeValueFor(this.typeName);
   }
 
   /**
-   * Applies the `.hashUsing()` method: the argument must be a string value
-   * naming one of the hash algorithms the language defines, and the result
-   * is this value's hash under that algorithm, a `hash` value tagged with the
-   * algorithm's name. The algorithms are the classes registered through
+   * Applies the `.hashUsing()` method: the argument must be a symbol whose
+   * string names one of the hash algorithms the language defines, and the
+   * result is this value's hash under that algorithm, a `hash` value tagged
+   * with that symbol. The algorithms are the classes registered through
    * `registerHashAlgorithm()`, which `Fabrival.init()` does for the
    * language's `fid1` (`Fid1`), so that this class need not import them.
    *
-   * @param {BaseFabricValue} algorithm The algorithm name, a string value.
+   * @param {BaseFabricValue} algorithm The algorithm, a symbol value.
    * @returns {BaseFabricValue} The hash.
-   * @throws {FabrivalRuntimeError} Thrown if the argument is not a string, or
+   * @throws {FabrivalRuntimeError} Thrown if the argument is not a symbol, or
    *   names no algorithm.
    */
   _model_hashUsing(algorithm) {
     BaseFabricValue.mustBeValue(algorithm);
 
-    if (algorithm.typeName !== 'string') {
+    if (algorithm.typeName !== 'symbol') {
       throw FabrivalRuntimeError.methodArgumentType(
-        'hashUsing', 1, 'string', algorithm.typeName);
+        'hashUsing', 1, 'symbol', algorithm.typeName);
     }
 
-    return this.hashUsing(algorithm.value);
+    return this.hashUsing(algorithm.string);
   }
 
   /**
    * Hashes this value with the named algorithm. This is the implementation
-   * API behind `.hashUsing()` and `.hash`.
+   * API behind `.hashUsing()` and `.hash`, which takes the name as a plain JS
+   * string, the key the algorithms are registered under.
    *
    * @param {string} name The algorithm name, one of the registered ones,
    *   {@link BaseFabricValue.HASH_ALGORITHMS}.
-   * @returns {BaseFabricValue} The hash, a `hash` value tagged `name`.
+   * @returns {BaseFabricValue} The hash, a `hash` value whose tag is the
+   *   symbol of `name`.
    * @throws {FabrivalRuntimeError} Thrown if `name` names no registered
    *   algorithm.
    */
@@ -222,7 +224,10 @@ export class BaseFabricValue {
    */
   static #hashers = new Map();
 
-  /** @type {Map<string, BaseFabricValue>} Cache of `type` values, by name. */
+  /**
+   * @type {Map<string, BaseFabricValue>} Cache of `type` values (symbols), by
+   * type name.
+   */
   static #typeValues = new Map();
 
   /** @returns {Array<string>} The names of all the types, alphabetically. */
@@ -277,7 +282,7 @@ export class BaseFabricValue {
 
   /**
    * Registers a class as the implementation of a hash algorithm. The class's
-   * static `NAME` is the algorithm's name, which is also the tag of the
+   * static `NAME` is the algorithm's name, whose symbol is the tag of the
    * hashes it makes, and its static `hash(value)` returns the `hash` value.
    * Registering a class again under its own name is a no-op; registering a
    * different class under a taken name is an error. `Fabrival.init()` calls
@@ -324,8 +329,8 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the `type` value (a `FabricValue` of type `string`) for a type name,
-   * constructing and caching it on first use.
+   * Gets the `type` value (a `FabricValue` of type `symbol`) for a type name,
+   * constructing and caching it on first use, so that each type has one.
    *
    * @param {string} typeName The type name.
    * @returns {BaseFabricValue} The corresponding `type` value.
@@ -334,9 +339,9 @@ export class BaseFabricValue {
     let result = BaseFabricValue.#typeValues.get(typeName);
 
     if (result === undefined) {
-      const FabricString = BaseFabricValue.classForTypeName('string');
+      const FabricSymbol = BaseFabricValue.classForTypeName('symbol');
 
-      result = new FabricString(typeName);
+      result = new FabricSymbol(typeName);
       BaseFabricValue.#typeValues.set(typeName, result);
     }
 

@@ -701,7 +701,7 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {boolean} isHash Whether it is a hash algorithm tag (else an
    *   instance type tag).
-   * @returns {string} The tag.
+   * @returns {FabricSymbol} The tag, a symbol whose string is the tag text.
    */
   #parseTag(isHash) {
     const token = this._prot_next();
@@ -726,7 +726,7 @@ export class BaseValueParser extends BaseParser {
 
     this._impl_checkTag(tag, token, isHash);
 
-    return tag;
+    return new FabricSymbol(tag);
   }
 
   //
@@ -753,9 +753,10 @@ export class BaseValueParser extends BaseParser {
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
 
   /**
-   * Gets the tag an unquoted tag token spells, which must be in the broad
-   * unquoted form: the interchange tag syntax, or a `.`-joined run of
-   * identifiers with an optional `@<version>` that is a minimal whole number.
+   * Gets the tag an unquoted tag token spells, which must be in the unquoted
+   * form (`@this/util`'s `TagSyntax`): the interchange tag syntax, or a
+   * `.`-joined run of identifiers with an optional `@<version>` that is a
+   * minimal whole number.
    *
    * @param {Token} token The `word` or `number` token.
    * @returns {string} The tag.
@@ -764,20 +765,19 @@ export class BaseValueParser extends BaseParser {
   static #unquotedTagFrom(token) {
     const text = token.text;
 
-    if (TagSyntax.isTag(text)) {
-      return text;
+    switch (TagSyntax.unquotedFlaw(text)) {
+      case null: {
+        return text;
+      }
+
+      case 'name': {
+        throw FabrivalSyntaxError.invalidTag(text, token.location);
+      }
+
+      default: {
+        throw FabrivalSyntaxError.invalidTagVersion(text, token.location);
+      }
     }
-
-    const [, name, version] = /^([^@]*)(?:@(.*))?$/.exec(text);
-
-    if (!IdentifierUtil.isHierarchicalIdentifier(name)) {
-      throw FabrivalSyntaxError.invalidTag(text, token.location);
-    } else if ((version !== undefined)
-        && !BaseValueParser.#WHOLE_NUMBER_REGEX.test(version)) {
-      throw FabrivalSyntaxError.invalidTagVersion(text, token.location);
-    }
-
-    return text;
   }
 
   /**

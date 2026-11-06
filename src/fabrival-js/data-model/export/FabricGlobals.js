@@ -5,12 +5,13 @@ import { FabricArray } from '#x/FabricArray';
 import { FabricInstance } from '#x/FabricInstance';
 import { FabricRecord } from '#x/FabricRecord';
 import { FabricString } from '#x/FabricString';
+import { FabricSymbol } from '#x/FabricSymbol';
 import { Hole } from '#x/Hole';
 
 /**
  * The runtime library's `globals`: what the host of an evaluation makes
  * available to it, as a value. `fvi` binds one as the variable `globals`.
- * It is an `instance` (not a type of its own: `.type` is `"instance"`,
+ * It is an `instance` (not a type of its own: `.type` is `@instance`,
  * `typeNames` does not list it, and this class is not registered) tagged
  * {@link FabricGlobals.TAG}, in the `core.` namespace the standard execution
  * environment reserves by convention, whose payload is a record of three
@@ -125,10 +126,10 @@ export class FabricGlobals extends FabricInstance {
   //
 
   /**
-   * @type {string} The tag: in the `core.` namespace, with no version, since
-   * a globals is not for interchange.
+   * @type {FabricSymbol} The tag, `@core.Globals`: in the `core.`
+   * namespace, with no version, since a globals is not for interchange.
    */
-  static TAG = 'core.Globals';
+  static TAG = new FabricSymbol('core.Globals');
 
   /**
    * Constructs an instance from plain JS values: the host's own
