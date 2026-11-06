@@ -1,6 +1,6 @@
 #
-# Generated from the labs hash conformance fixture, entry "record holding one
-# record twice" (1-fabric-values.md section 6.7). Regenerate with
+# Generated from the labs hash conformance fixture, entry "record holding two
+# equal records" (2-hash-byte-format.md section 4.19). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 

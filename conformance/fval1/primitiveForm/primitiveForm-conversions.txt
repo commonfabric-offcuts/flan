@@ -152,11 +152,11 @@ $ fvi --write-format=simple-indented < source-18.fval
 --
 
 source-19.fval:
-[: Tag: [: /integer: 1 :] :]
+[: Tag@1: [: /integer: 1 :] :]
 --
 
 $ fvi --write-format=compact < source-19.fval
-[:Tag:1:]
+[:Tag@1:1:]
 --
 
 source-20.fval:

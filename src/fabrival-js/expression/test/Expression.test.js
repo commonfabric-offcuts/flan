@@ -306,7 +306,7 @@ describe('evaluate()', () => {
   });
 
   test('yields ordinary values from getters', () => {
-    expect(evaluate('value.tag.type', '[: Abc: 1 :]').string).toBe('symbol');
+    expect(evaluate('value.tag.type', '[: Abc@1: 1 :]').string).toBe('symbol');
     expect(evaluate('value.tag.string', '[: Abc@1: 1 :]').value).toBe('Abc@1');
     expect(evaluate('value.bytes.length', '[# x: AAEC #]').value).toBe(3n);
     expect(evaluate('value.string', '@florp').value).toBe('florp');

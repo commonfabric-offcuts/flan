@@ -71,33 +71,33 @@ $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 --
 
 #
-# An instance with a versionless tag and a null payload.
+# An instance with a null payload.
 #
 
 value-2.fval:
 [:
-  Bloop: null
+  Bloop@1: null
 :]
 --
 
 $ fvi --write-format=compact 'value.tag; value.payload' < value-2.fval
-@Bloop
+@Bloop@1
 null
 --
 
 #
-# Value: [: Abc: [1, 2] :]
+# Value: [: Abc@1: [1, 2] :]
 #
 
 value-3.fval:
-[: Abc: [1, 2] :]
+[: Abc@1: [1, 2] :]
 --
 
 $ fvi --write-format=compact \
   'value.type; value.tag; value.payload.type; value.payload.length; value.payload[1]' \
   < value-3.fval
 @instance
-@Abc
+@Abc@1
 @array
 2
 2

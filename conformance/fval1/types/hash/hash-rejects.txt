@@ -132,13 +132,13 @@ fvi: stdin:1:10: Unexpected token `:]`; expected base64 digits or `#]`.
 exit 1
 
 reject-13.fval:
-[: x: AA #]
+[: x@1: AA #]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:7: Unexpected word: `AA`.
+fvi: stdin:1:9: Unexpected word: `AA`.
 --
 exit 1
 
@@ -272,5 +272,53 @@ $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
 fvi: stdin:1:14: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+--
+exit 1
+
+#
+# A hierarchical tag is one token: no whitespace around a `.`, no empty
+# segment, and no trailing `.`.
+#
+reject-26.fval:
+[# a .b: AA #]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-26.fval
+--
+stderr:
+fvi: stdin:1:6: Unexpected token `.`; expected `:`.
+--
+exit 1
+
+reject-27.fval:
+[# a. b: AA #]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-27.fval
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `.`; expected `:`.
+--
+exit 1
+
+reject-28.fval:
+[# a..b: AA #]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-28.fval
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `.`; expected `:`.
+--
+exit 1
+
+reject-29.fval:
+[# a.: AA #]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-29.fval
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `.`; expected `:`.
 --
 exit 1

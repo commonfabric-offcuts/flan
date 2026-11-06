@@ -135,8 +135,8 @@ export class Fvj1Decoder {
       }
     }
 
-    if (!TagSyntax.isTag(tag)) {
-      throw FabrivalSyntaxError.fvj1NotATag(
+    if (!TagSyntax.isTypeTag(tag)) {
+      throw FabrivalSyntaxError.fvj1NotATypeTag(
         Fvj1Decoder.#displayKey(key), reserved.keyLocation);
     }
 
@@ -215,9 +215,13 @@ export class Fvj1Decoder {
         if (bytes.length === 0) {
           throw FabrivalSyntaxError.fvj1StateEmptyProperty(tag, 'hash', parts.hash.location);
         }
+        const hashTag = Fvj1Decoder.#stringState(tag, parts.tag, 'tag');
+        if (!TagSyntax.isTag(hashTag)) {
+          throw FabrivalSyntaxError.fvj1StateHashTagOutsideSyntax(
+            tag, parts.tag.location);
+        }
         return new FabricHash(
-          new FabricSymbol(Fvj1Decoder.#stringState(tag, parts.tag, 'tag')),
-          new FabricBytes(bytes));
+          new FabricSymbol(hashTag), new FabricBytes(bytes));
       }
 
       case 'KeyPair@1': {

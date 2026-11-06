@@ -1,15 +1,15 @@
 #
 # Generated from the labs hash conformance fixture, entry "regular expression of
-# a source of 65 UTF-8 bytes" (2-hash-byte-format.md section 4.16). Regenerate
-# with scripts/dev-sync-labs-fixtures.
+# another flavor" (2-hash-byte-format.md section 4.16). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+fvj1:{"/RegExp@1":{"flags":"gi","flavor":"other","source":"abc"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:r4lEa6UTV8R-eesUYZbqMromgxR_Z4Oo2wcHjCFTpjo#]
-[#fid1:r4lEa6UTV8R-eesUYZbqMromgxR_Z4Oo2wcHjCFTpjo#]
+[#fid1:mIZVMrG8pNi2pcZq9J0KqDGjHGTJaX7D4g2PP41Gpp0#]
+[#fid1:mIZVMrG8pNi2pcZq9J0KqDGjHGTJaX7D4g2PP41Gpp0#]
 --

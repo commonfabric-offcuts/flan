@@ -62,12 +62,12 @@ An identifier is a token: it cannot contain whitespace or comments.
 
 Identifiers are used for unquoted record keys and unquoted symbol names, and
 the components of instance type tags and hash algorithm tags follow the same
-rule (see [the tag syntax](instance.md#syntax)). For a record key or a symbol
-name, a quoted [`string`](string.md) is also accepted, which is how a name
-that doesn't fit the identifier syntax (including the empty string) gets
-written. A tag is never quoted in FVAL1, which reads and writes only tags in
-the tag syntax; a program's literals (the `fvi` language syntax) also accept
-a quoted tag.
+rule (see [the type tag syntax](instance.md#syntax)). For a record key or a
+symbol name, a quoted [`string`](string.md) is also accepted, which is how a
+name that doesn't fit the identifier syntax (including the empty string) gets
+written. A tag is never quoted in FVAL1, which reads and writes only instance
+tags in the type tag syntax and hash tags in the tag syntax; a program's
+literals (the `fvi` language syntax) also accept a quoted tag.
 
 ### Minimal whole numbers
 

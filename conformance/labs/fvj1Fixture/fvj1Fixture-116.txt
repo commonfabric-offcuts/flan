@@ -1,17 +1,22 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "FabricEpochDay,
-# example 1" (3-json-encoding.md section 3, temporal quantities). Regenerate
-# with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "link with the empty
+# record as payload" (3-json-encoding.md section 3, `Link@1`). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/EpochDay@1":"TiA"}
+fvj1:{"/Link@1":{}}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
-fvj1:{"/EpochDay@1":"TiA"}
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type.string; value.tag.string; value.payload.type.string; value.payload.size' \
+  < value.fvj1
+"instance"
+"Link@1"
+"record"
+0
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/EpochDay@1":"TiA"}
+fvj1:{"/Link@1":{}}
 --

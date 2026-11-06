@@ -12,7 +12,8 @@ what it puts there. A program embedding the library builds its own.
 A `globals` is a [runtime value](./README.md#runtime-values): an
 [`instance`](../formats/fval1/datatypes/instance.md) whose tag is `core.Globals`
 (in the `core.` namespace the standard execution environment reserves by
-convention; with no version, since a globals is not for interchange) and
+convention; with no version, the form for a tag outside interchange, since a
+globals is not for interchange) and
 whose payload is a record of three fields, in record order:
 
 * `args` -- The arguments handed to the evaluation, as an
@@ -45,8 +46,9 @@ shortcut accessor for each payload field:
 
 ### Output forms
 
-FVAL1 refuses to write a `globals`, since its tag `core.Globals` is outside
-the [tag syntax](../formats/fval1/datatypes/instance.md#syntax); the
+FVAL1 refuses to write a `globals`, since its tag `core.Globals`, having no
+version, is outside the
+[type tag syntax](../formats/fval1/datatypes/instance.md#syntax); the
 [`debug` form](../formats/debug.md) writes it as the instance it is, in either
 layout:
 

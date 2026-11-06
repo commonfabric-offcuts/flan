@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "regular expression"
-# (2-hash-byte-format.md section 4.16). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs hash conformance fixture, entry "hash under an
+# algorithm tag of 65 UTF-8 bytes" (2-hash-byte-format.md section 4.11).
+# Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/RegExp@1":{"flags":"gi","flavor":"es2025","source":"abc"}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:QNJIXsAdRKV_Y_EV2rsZmCM49xhB5fgknyp2aaTEzEc#]
-[#fid1:QNJIXsAdRKV_Y_EV2rsZmCM49xhB5fgknyp2aaTEzEc#]
+[#fid1:266morrourtid73NWlY681O-sT2DTPLQh3WisVvuiwA#]
+[#fid1:266morrourtid73NWlY681O-sT2DTPLQh3WisVvuiwA#]
 --

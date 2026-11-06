@@ -326,9 +326,9 @@ export class FabrivalSyntaxError extends FabrivalError {
 
   /**
    * An instance type tag which FVAL1 does not admit: quoted, or unquoted but
-   * outside the tag syntax (`(<prefix>.)*<name>(@<version>)?`, the version
-   * required when there is a prefix), such as `core.Globals` or `Abc@0`. The
-   * `fvi` language syntax admits it.
+   * outside the type tag syntax (`(<prefix>.)*<name>@<version>`), such as
+   * `widget`, `core.Globals`, or `Abc@0`. The `fvi` language syntax admits
+   * it.
    *
    * @param {string} text The tag as written, quotes included if quoted.
    * @param {object} location Where.
@@ -336,7 +336,8 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static fval1InstanceTagOutsideSyntax(text, location) {
     return new FabrivalSyntaxError(
-      `Instance tag \`${text}\` is outside the FVAL1 tag syntax.`, location);
+      `Instance tag \`${text}\` is outside the FVAL1 type tag syntax.`,
+      location);
   }
 
   /**
@@ -645,15 +646,16 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A reserved key (one beginning with `/`) which is not a tag, an escape, or
-   * `/hole`.
+   * A reserved key (one beginning with `/`) which is not a type tag, an
+   * escape, or `/hole`.
    *
    * @param {string} key The key, slash included.
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static fvj1NotATag(key, location) {
-    return new FabrivalSyntaxError(`Reserved key \`${key}\` is not a tag.`, location);
+  static fvj1NotATypeTag(key, location) {
+    return new FabrivalSyntaxError(
+      `Reserved key \`${key}\` is not a type tag.`, location);
   }
 
   /**
@@ -762,6 +764,20 @@ export class FabrivalSyntaxError extends FabrivalError {
   static fvj1StateExtraProperty(tag, key, location) {
     return FabrivalSyntaxError.#badState(
       tag, `unexpected property \`${key}\`.`, location);
+  }
+
+  /**
+   * A `Hash@1` state whose `tag` does not fit the tag syntax
+   * (`(<prefix>.)*<name>(@<version>)?`, the version required when there is
+   * a prefix).
+   *
+   * @param {string} tag The type tag.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static fvj1StateHashTagOutsideSyntax(tag, location) {
+    return FabrivalSyntaxError.#badState(
+      tag, '`tag` is outside the tag syntax.', location);
   }
 
   /**

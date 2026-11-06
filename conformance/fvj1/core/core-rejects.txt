@@ -518,3 +518,40 @@ stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
 --
 exit 1
+
+#
+# A hash tag outside the tag syntax: empty, prefixed without a version, or
+# holding a character that is neither an ASCII letter nor a digit.
+#
+reject-48.fvj1:
+fvj1:{"/Hash@1":{"hash":"AA","tag":""}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-48.fvj1
+--
+stderr:
+fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
+--
+exit 1
+
+reject-49.fvj1:
+fvj1:{"/Hash@1":{"hash":"AA","tag":"a.b"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-49.fvj1
+--
+stderr:
+fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
+--
+exit 1
+
+reject-50.fvj1:
+fvj1:{"/Hash@1":{"hash":"AA","tag":"x-y"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-50.fvj1
+--
+stderr:
+fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
+--
+exit 1

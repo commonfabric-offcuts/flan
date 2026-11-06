@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "array holding a
-# record shaped like a hole run" (2-hash-byte-format.md section 4.15).
-# Regenerate with scripts/dev-sync-labs-fixtures.
+# Generated from the labs hash conformance fixture, entry "array with a long run
+# of holes" (2-hash-byte-format.md section 4.15). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:[{"/quote":{"/hole":1}},1]
+fvj1:[{"/hole":1000000},"x"]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:vx_bGvWTc8WJxXsO7o60NqYcomaiCH7IYngbuyWAsQc#]
-[#fid1:vx_bGvWTc8WJxXsO7o60NqYcomaiCH7IYngbuyWAsQc#]
+[#fid1:Ew_t_IxPg4ZiyA-YA72ZFyXul7NNcdQUDJLaVLEv_Y8#]
+[#fid1:Ew_t_IxPg4ZiyA-YA72ZFyXul7NNcdQUDJLaVLEv_Y8#]
 --

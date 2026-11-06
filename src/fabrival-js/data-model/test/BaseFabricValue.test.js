@@ -15,7 +15,7 @@ const int    = (n) => new FabricInteger(BigInt(n));
 const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
-const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, [#0x 01#], @sym, [: T: 1 :], [# h: AA #]]');
+const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, [#0x 01#], @sym, [: T@1: 1 :], [# h: AA #]]');
 
 beforeAll(() => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -88,7 +88,7 @@ describe('BaseFabricValue', () => {
       [str('x'), ['bytes', 'payload', 'string', 'tag', 'value']],
       [parse('{}'),             ['bytes', 'displayWidth', 'length', 'payload', 'string', 'tag']],
       [parse('[]'),             ['bytes', 'displayWidth', 'payload', 'string', 'tag']],
-      [parse('[: T: 1 :]'),     ['bytes', 'displayWidth', 'length', 'size', 'string']],
+      [parse('[: T@1: 1 :]'),   ['bytes', 'displayWidth', 'length', 'size', 'string']],
       [parse('[# h: AA #]'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
       [parse('@s'),             ['bytes', 'displayWidth', 'length', 'payload', 'size', 'tag']],
       [FabricNull.INSTANCE,     ['bytes', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']]

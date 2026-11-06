@@ -1,22 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "link with the empty
-# record as payload" (3-json-encoding.md section 3, `Link@1`). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "EpochNsec of -2^100"
+# (3-json-encoding.md section 3, temporal quantities). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Link@1":{}}
+fvj1:{"/EpochNsec@1":"8AAAAAAAAAAAAAAAAA"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string; value.payload.type.string; value.payload.size' \
-  < value.fvj1
-"instance"
-"Link@1"
-"record"
-0
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
+fvj1:{"/EpochNsec@1":"8AAAAAAAAAAAAAAAAA"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Link@1":{}}
+fvj1:{"/EpochNsec@1":"8AAAAAAAAAAAAAAAAA"}
 --

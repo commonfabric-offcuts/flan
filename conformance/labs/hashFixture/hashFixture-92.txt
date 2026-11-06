@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "record holding an
-# undefined" (2-hash-byte-format.md section 4.13). Regenerate with
+# Generated from the labs hash conformance fixture, entry "record with its keys
+# made in another order" (1-fabric-values.md section 6.7). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"u":{"/Undefined@1":null}}
+fvj1:{"a":1,"b":2}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:bEyPoG7MZiWinulLG3lonT35yduT1eT9VIlbG6_hXnc#]
-[#fid1:bEyPoG7MZiWinulLG3lonT35yduT1eT9VIlbG6_hXnc#]
+[#fid1:mrsKFz7OV2jKsYemZpanpR4fGkkAZuKUyYBY_LMb48s#]
+[#fid1:mrsKFz7OV2jKsYemZpanpR4fGkkAZuKUyYBY_LMb48s#]
 --

@@ -81,7 +81,7 @@ describe('FabrivalSyntaxError', () => {
     const error = FabrivalSyntaxError.unexpectedToken(':]', '`:`', { line: 1, column: 8 });
 
     expect(error.message).toBe('1:8: Unexpected token `:]`; expected `:`.');
-    expect(() => Fval1Parser.parseOne('[: Abc :]')).toThrow('1:8: Unexpected token `:]`; expected `:`.');
+    expect(() => Fval1Parser.parseOne('[: Abc@1 :]')).toThrow('1:10: Unexpected token `:]`; expected `:`.');
     expect(() => Fval1Parser.parseOne('[1,]')).toThrow('1:4: Unexpected token `]`; expected a value.');
     expect(() => Fval1Parser.parseOne('{a}')).toThrow('1:3: Unexpected token `}`; expected `:`.');
     expect(() => Fval1Parser.parseOne('{a')).toThrow('1:3: Expected `:`.');

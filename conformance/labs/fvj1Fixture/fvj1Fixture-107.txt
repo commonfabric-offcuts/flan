@@ -1,27 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "error with no name"
-# (3-json-encoding.md section 3, `Error@1`). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "EpochDay of -2^63"
+# (3-json-encoding.md section 3, temporal quantities). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}
+fvj1:{"/EpochDay@1":"gAAAAAAAAAA"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string' < value.fvj1
-"instance"
-"Error@1"
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
+fvj1:{"/EpochDay@1":"gAAAAAAAAAA"}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["type"]; value.payload["message"]' < value.fvj1
-fvj1:"TypeError"
-fvj1:"m"
---
-
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.payload.type.string; value.payload.size' < value.fvj1
-"record"
-2
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
+fvj1:{"/EpochDay@1":"gAAAAAAAAAA"}
 --

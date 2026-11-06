@@ -1,15 +1,15 @@
 #
 # Generated from the labs hash conformance fixture, entry "ProblematicValue,
-# example 2" (2-hash-byte-format.md section 4.14). Regenerate with
+# example 1" (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Problematic@1":{"error":"bang","state":"other-data","tag":"Example@1"}}
+fvj1:{"/Problematic@1":{"error":"boom","state":"state-data","tag":"Example@1"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:rspdN1WPW6AqZA9cBoppry7ahqH5xT_dqLLUNj0Fxrg#]
-[#fid1:rspdN1WPW6AqZA9cBoppry7ahqH5xT_dqLLUNj0Fxrg#]
+[#fid1:R1I6JgyeIT99AA9Y8ealHL2XLpubo6ooLS0jC66nr-c#]
+[#fid1:R1I6JgyeIT99AA9Y8ealHL2XLpubo6ooLS0jC66nr-c#]
 --

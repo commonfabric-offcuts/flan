@@ -1,19 +1,19 @@
 {
   "labs": {
-    "commit": "c459a86265327f801dd0d489c6740ed1b19382e2",
+    "commit": "9160683014cf7b8b59a8b9496898b6caf71aaf88",
     "ref": "origin/main",
-    "date": "2026-11-05T16:32:27-08:00"
+    "date": "2026-11-05T19:25:08-08:00"
   },
   "files": {
     "fvj1-fixture.json": {
       "from": "base/data-model/test/fixtures/fvj1-conformance.json",
-      "sha256": "723fc79337d7dd0afddb1bbfba9892802a677c372edea278461e8f94342bcfa9",
-      "cases": 228
+      "sha256": "dac999355c62a127fd3782d9e8f348e06b2447f30c21b7b306169618a62f1d0a",
+      "cases": 246
     },
     "hash-fixture.json": {
       "from": "base/data-model/test/fixtures/hash-conformance.json",
-      "sha256": "50fc17e162305c6129857d7a0cb31bcca0b50c9409093c1167c4fc1fca00c473",
-      "cases": 164
+      "sha256": "cdb1ce1af33bb23f29f4160dae5414b400ee703a7f744ee96d3202670ab83324",
+      "cases": 165
     }
   }
 }

@@ -1,7 +1,7 @@
 #
 # Generated from the labs hash conformance fixture, entry "unavailable with an
-# error kind and its default message" (2-hash-byte-format.md section 4.18).
-# Regenerate with scripts/dev-sync-labs-fixtures.
+# error kind and no message" (2-hash-byte-format.md section 4.18). Regenerate
+# with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:

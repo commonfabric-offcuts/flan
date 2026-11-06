@@ -54,11 +54,14 @@ chapter specifies them. The additions:
 * **`[]` as a method.** The bracket form is not an operation of its own:
   `a[k]` is a spelling of `a."[]"(k)`, a call of the method named `[]`.
 * **Tags beyond the tag rule.** An instance or hash tag in a literal may be
-  outside FVAL1's [tag syntax](../formats/fval1/datatypes/instance.md#syntax):
-  unquoted with prefixes and no version (`core.Globals`), unquoted with a
-  version of `0` (`Abc@0`), or quoted (`[: "Odd Tag": 1 :]`). Such a value is
-  a value like any other, but FVAL1 cannot write it; the
-  [`debug` form](../formats/debug.md) can.
+  outside its FVAL1 syntax (the
+  [type tag syntax](../formats/fval1/datatypes/instance.md#syntax) for an
+  instance, the [tag syntax](../formats/fval1/datatypes/hash.md#syntax) for a
+  hash): an unquoted instance tag with no version (`widget`), unquoted with
+  prefixes and no version (`core.Globals`), unquoted with a version of `0`
+  (`Abc@0`), or quoted (`[: "Odd Tag": 1 :]`). Such a value is a value like any
+  other, but FVAL1 cannot write it; the [`debug` form](../formats/debug.md)
+  can.
 * **Expression lists.** Several expressions separated by `;` are evaluated
   in order, in one environment, each yielding its own result:
   `value.type; value.length`.
@@ -86,8 +89,9 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   comments and whitespace inside it as that syntax allows, but without the
   `fval1:` format prefix (writing one is a syntax error). The value syntax
   here is the `fvi` language syntax's, which is FVAL1's with one extension:
-  an instance or hash tag may be outside the tag syntax, quoted or unquoted
-  (`[: "Odd Tag": 1 :]`, `[: core.Globals: {} :]`, `[: Abc@0: 1 :]`), as the
+  an instance or hash tag may be outside its FVAL1 syntax, quoted or unquoted
+  (`[: "Odd Tag": 1 :]`, `[: widget: 1 :]`, `[: core.Globals: {} :]`,
+  `[: Abc@0: 1 :]`), as the
   [`instance`](../formats/fval1/datatypes/instance.md#syntax) page
   describes. FVAL1 input refuses such tags. A literal is purely literal: a
   variable is not a reference inside one, so `[value]` is a syntax error, as

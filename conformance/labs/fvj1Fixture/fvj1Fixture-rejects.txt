@@ -405,7 +405,7 @@ fvj1:{"/By-tes@1":1}
 $ fvi --read-format=fvj1:whole-file < reject-26.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/By-tes@1` is not a tag.
+fvi: stdin:1:7: Reserved key `/By-tes@1` is not a type tag.
 --
 exit 1
 
@@ -420,7 +420,7 @@ fvj1:{"/Bytes@0":1}
 $ fvi --read-format=fvj1:whole-file < reject-27.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Bytes@0` is not a tag.
+fvi: stdin:1:7: Reserved key `/Bytes@0` is not a type tag.
 --
 exit 1
 
@@ -435,7 +435,7 @@ fvj1:{"/Bytes@01":1}
 $ fvi --read-format=fvj1:whole-file < reject-28.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Bytes@01` is not a tag.
+fvi: stdin:1:7: Reserved key `/Bytes@01` is not a type tag.
 --
 exit 1
 
@@ -450,7 +450,22 @@ fvj1:{"/Bytes@1.0":1}
 $ fvi --read-format=fvj1:whole-file < reject-29.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Bytes@1.0` is not a tag.
+fvi: stdin:1:7: Reserved key `/Bytes@1.0` is not a type tag.
+--
+exit 1
+
+#
+# Entry "malformed tag "Bytes@"" (1-fabric-values.md section 2.5.1).
+#
+
+reject-30.fvj1:
+fvj1:{"/Bytes@":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-30.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/Bytes@` is not a type tag.
 --
 exit 1
 
@@ -458,14 +473,14 @@ exit 1
 # Entry "malformed tag " Bytes@1"" (1-fabric-values.md section 2.5.1).
 #
 
-reject-30.fvj1:
+reject-31.fvj1:
 fvj1:{"/ Bytes@1":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-30.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-31.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/ Bytes@1` is not a tag.
+fvi: stdin:1:7: Reserved key `/ Bytes@1` is not a type tag.
 --
 exit 1
 
@@ -473,14 +488,29 @@ exit 1
 # Entry "malformed tag "Bytes@1\n"" (1-fabric-values.md section 2.5.1).
 #
 
-reject-31.fvj1:
+reject-32.fvj1:
 fvj1:{"/Bytes@1\n":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-31.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-32.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/Bytes@1\n` is not a tag.
+fvi: stdin:1:7: Reserved key `/Bytes@1\n` is not a type tag.
+--
+exit 1
+
+#
+# Entry "malformed tag "1Bytes@1"" (1-fabric-values.md section 2.5.1).
+#
+
+reject-33.fvj1:
+fvj1:{"/1Bytes@1":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-33.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/1Bytes@1` is not a type tag.
 --
 exit 1
 
@@ -488,14 +518,14 @@ exit 1
 # Entry "malformed tag "sys..Boop@1"" (1-fabric-values.md section 2.5.1).
 #
 
-reject-32.fvj1:
+reject-34.fvj1:
 fvj1:{"/sys..Boop@1":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-32.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-34.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/sys..Boop@1` is not a tag.
+fvi: stdin:1:7: Reserved key `/sys..Boop@1` is not a type tag.
 --
 exit 1
 
@@ -503,14 +533,29 @@ exit 1
 # Entry "malformed tag ".Boop@1"" (1-fabric-values.md section 2.5.1).
 #
 
-reject-33.fvj1:
+reject-35.fvj1:
 fvj1:{"/.Boop@1":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-33.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-35.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/.Boop@1` is not a tag.
+fvi: stdin:1:7: Reserved key `/.Boop@1` is not a type tag.
+--
+exit 1
+
+#
+# Entry "malformed tag "sys.Boop.@1"" (1-fabric-values.md section 2.5.1).
+#
+
+reject-36.fvj1:
+fvj1:{"/sys.Boop.@1":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-36.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/sys.Boop.@1` is not a type tag.
 --
 exit 1
 
@@ -518,14 +563,14 @@ exit 1
 # Entry "malformed tag "sys_x.Boop@1"" (1-fabric-values.md section 2.5.1).
 #
 
-reject-34.fvj1:
+reject-37.fvj1:
 fvj1:{"/sys_x.Boop@1":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-34.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-37.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/sys_x.Boop@1` is not a tag.
+fvi: stdin:1:7: Reserved key `/sys_x.Boop@1` is not a type tag.
 --
 exit 1
 
@@ -533,14 +578,29 @@ exit 1
 # Entry "malformed tag "sys.Boop"" (1-fabric-values.md section 2.5.1).
 #
 
-reject-35.fvj1:
+reject-38.fvj1:
 fvj1:{"/sys.Boop":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-35.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-38.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/sys.Boop` is not a tag.
+fvi: stdin:1:7: Reserved key `/sys.Boop` is not a type tag.
+--
+exit 1
+
+#
+# Entry "malformed tag "core.Globals"" (1-fabric-values.md section 2.5.1).
+#
+
+reject-39.fvj1:
+fvj1:{"/core.Globals":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-39.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/core.Globals` is not a type tag.
 --
 exit 1
 
@@ -548,14 +608,62 @@ exit 1
 # Entry "malformed tag "sys.Boop@01"" (1-fabric-values.md section 2.5.1).
 #
 
-reject-36.fvj1:
+reject-40.fvj1:
 fvj1:{"/sys.Boop@01":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-36.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-40.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/sys.Boop@01` is not a tag.
+fvi: stdin:1:7: Reserved key `/sys.Boop@01` is not a type tag.
+--
+exit 1
+
+#
+# Entry "key that is a tag but not a type tag "Bytes"" (1-fabric-values.md
+# section 2.5.1).
+#
+
+reject-41.fvj1:
+fvj1:{"/Bytes":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-41.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/Bytes` is not a type tag.
+--
+exit 1
+
+#
+# Entry "key that is a tag but not a type tag "widget"" (1-fabric-values.md
+# section 2.5.1).
+#
+
+reject-42.fvj1:
+fvj1:{"/widget":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-42.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/widget` is not a type tag.
+--
+exit 1
+
+#
+# Entry "key that is a tag but not a type tag "fid1"" (1-fabric-values.md
+# section 2.5.1).
+#
+
+reject-43.fvj1:
+fvj1:{"/fid1":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-43.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/fid1` is not a type tag.
 --
 exit 1
 
@@ -563,11 +671,11 @@ exit 1
 # Entry "bare slash key" (3-json-encoding.md section 9).
 #
 
-reject-37.fvj1:
+reject-44.fvj1:
 fvj1:{"/":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-37.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-44.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/` names no tag.
@@ -578,11 +686,11 @@ exit 1
 # Entry "tag beside a plain key" (3-json-encoding.md section 9).
 #
 
-reject-38.fvj1:
+reject-45.fvj1:
 fvj1:{"/Bytes@1":"AQ","a":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-38.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-45.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/Bytes@1` must be the only key of its object.
@@ -593,11 +701,11 @@ exit 1
 # Entry "two tags in one record" (3-json-encoding.md section 9).
 #
 
-reject-39.fvj1:
+reject-46.fvj1:
 fvj1:{"/Future@2":null,"/Other@1":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-39.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-46.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/Future@2` must be the only key of its object.
@@ -609,11 +717,11 @@ exit 1
 # array encoding).
 #
 
-reject-40.fvj1:
+reject-47.fvj1:
 fvj1:{"/hole":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-40.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-47.fvj1
 --
 stderr:
 fvi: stdin:1:7: `/hole` is allowed only as an array element.
@@ -625,11 +733,11 @@ exit 1
 # encoding).
 #
 
-reject-41.fvj1:
+reject-48.fvj1:
 fvj1:[{"/hole":0}]
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-41.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-48.fvj1
 --
 stderr:
 fvi: stdin:1:16: `/hole` must be a positive integer.
@@ -641,11 +749,11 @@ exit 1
 # encoding).
 #
 
-reject-42.fvj1:
+reject-49.fvj1:
 fvj1:[{"/hole":1.5}]
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-42.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-49.fvj1
 --
 stderr:
 fvi: stdin:1:16: `/hole` must be a positive integer.
@@ -657,11 +765,11 @@ exit 1
 # encoding).
 #
 
-reject-43.fvj1:
+reject-50.fvj1:
 fvj1:[{"/hole":"1"}]
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-43.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-50.fvj1
 --
 stderr:
 fvi: stdin:1:16: `/hole` must be a positive integer.
@@ -672,11 +780,11 @@ exit 1
 # Entry "object escape over an array" (3-json-encoding.md section 6).
 #
 
-reject-44.fvj1:
+reject-51.fvj1:
 fvj1:{"/object":[1]}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-44.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-51.fvj1
 --
 stderr:
 fvi: stdin:1:17: `/object` must hold an object.
@@ -687,11 +795,11 @@ exit 1
 # Entry "undefined with a numeric state" (3-json-encoding.md section 5).
 #
 
-reject-45.fvj1:
+reject-52.fvj1:
 fvj1:{"/Undefined@1":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-45.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-52.fvj1
 --
 stderr:
 fvi: stdin:1:22: Bad state for `Undefined@1`: expected `null`.
@@ -703,11 +811,11 @@ exit 1
 # 3, `SpecialNumber@1`).
 #
 
-reject-46.fvj1:
+reject-53.fvj1:
 fvj1:{"/SpecialNumber@1":"Infinity"}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-46.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-53.fvj1
 --
 stderr:
 fvi: stdin:1:26: Bad state for `SpecialNumber@1`: expected one of `"-0"`, `"NaN"`, `"+Infinity"`, `"-Infinity"`.
@@ -719,11 +827,11 @@ exit 1
 # `Symbol@1`).
 #
 
-reject-47.fvj1:
+reject-54.fvj1:
 fvj1:{"/Symbol@1":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-47.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-54.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `Symbol@1`: expected a string.
@@ -734,11 +842,11 @@ exit 1
 # Entry "bytes with a null state" (3-json-encoding.md section 3).
 #
 
-reject-48.fvj1:
+reject-55.fvj1:
 fvj1:{"/Bytes@1":null}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-48.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-55.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: expected a string.
@@ -749,14 +857,77 @@ exit 1
 # Entry "hash with a numeric hash" (3-json-encoding.md section 3, `Hash@1`).
 #
 
-reject-49.fvj1:
+reject-56.fvj1:
 fvj1:{"/Hash@1":{"hash":7,"tag":"fid1"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-49.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-56.fvj1
 --
 stderr:
 fvi: stdin:1:25: Bad state for `Hash@1`: `hash` must be a string.
+--
+exit 1
+
+#
+# Entry "hash under the algorithm tag "fid-1"" (1-fabric-values.md section
+# 1.4.9).
+#
+
+reject-57.fvj1:
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"fid-1"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-57.fvj1
+--
+stderr:
+fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
+--
+exit 1
+
+#
+# Entry "hash under the algorithm tag """ (1-fabric-values.md section 1.4.9).
+#
+
+reject-58.fvj1:
+fvj1:{"/Hash@1":{"hash":"AQ","tag":""}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-58.fvj1
+--
+stderr:
+fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
+--
+exit 1
+
+#
+# Entry "hash under the algorithm tag "sys.sha256"" (1-fabric-values.md section
+# 1.4.9).
+#
+
+reject-59.fvj1:
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"sys.sha256"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-59.fvj1
+--
+stderr:
+fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
+--
+exit 1
+
+#
+# Entry "hash under the algorithm tag "1sha"" (1-fabric-values.md section
+# 1.4.9).
+#
+
+reject-60.fvj1:
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"1sha"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-60.fvj1
+--
+stderr:
+fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
 --
 exit 1
 
@@ -765,11 +936,11 @@ exit 1
 # `KeyPair@1`).
 #
 
-reject-50.fvj1:
+reject-61.fvj1:
 fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AA","publicKey":"+"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-50.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-61.fvj1
 --
 stderr:
 fvi: stdin:1:67: Bad state for `KeyPair@1`: Invalid base64url length.
@@ -781,11 +952,11 @@ exit 1
 # (3-json-encoding.md section 3, `Unavailable@1`).
 #
 
-reject-51.fvj1:
+reject-62.fvj1:
 fvj1:{"/Unavailable@1":{"errorKind":"general","reason":"pending"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-51.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-62.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error kind.
@@ -796,11 +967,11 @@ exit 1
 # Entry "object escape beside a plain key" (3-json-encoding.md section 9).
 #
 
-reject-52.fvj1:
+reject-63.fvj1:
 fvj1:{"/object":{"a":1},"b":2}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-52.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-63.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/object` must be the only key of its object.
@@ -811,14 +982,29 @@ exit 1
 # Entry "quote escape beside a plain key" (3-json-encoding.md section 9).
 #
 
-reject-53.fvj1:
+reject-64.fvj1:
 fvj1:{"/quote":1,"a":1}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-53.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-64.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/quote` must be the only key of its object.
+--
+exit 1
+
+#
+# Entry "link payload with a bare slash key" (3-json-encoding.md section 9).
+#
+
+reject-65.fvj1:
+fvj1:{"/Link@1":{"/x":1}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-65.fvj1
+--
+stderr:
+fvi: stdin:1:18: Reserved key `/x` is not a type tag.
 --
 exit 1
 
@@ -827,11 +1013,11 @@ exit 1
 # array encoding).
 #
 
-reject-54.fvj1:
+reject-66.fvj1:
 fvj1:[{"/hole":-1}]
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-54.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-66.fvj1
 --
 stderr:
 fvi: stdin:1:16: `/hole` must be a positive integer.
@@ -843,11 +1029,11 @@ exit 1
 # `Unavailable@1`).
 #
 
-reject-55.fvj1:
+reject-67.fvj1:
 fvj1:{"/Unavailable@1":"pending"}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-55.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-67.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: expected an object.
@@ -859,11 +1045,11 @@ exit 1
 # `Unavailable@1`).
 #
 
-reject-56.fvj1:
+reject-68.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"gone"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-56.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-68.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable reason: `gone`.
@@ -875,11 +1061,11 @@ exit 1
 # `Unavailable@1`).
 #
 
-reject-57.fvj1:
+reject-69.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"error"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-57.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-69.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `error` requires an error kind.
@@ -891,11 +1077,11 @@ exit 1
 # `Unavailable@1`).
 #
 
-reject-58.fvj1:
+reject-70.fvj1:
 fvj1:{"/Unavailable@1":{"errorKind":"nope","reason":"error"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-58.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-70.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable error kind: `nope`.
@@ -907,11 +1093,11 @@ exit 1
 # 3, `Unavailable@1`).
 #
 
-reject-59.fvj1:
+reject-71.fvj1:
 fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":5,"reason":"error"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-59.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-71.fvj1
 --
 stderr:
 fvi: stdin:1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.
@@ -923,11 +1109,11 @@ exit 1
 # `Unavailable@1`).
 #
 
-reject-60.fvj1:
+reject-72.fvj1:
 fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":null,"reason":"error"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-60.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-72.fvj1
 --
 stderr:
 fvi: stdin:1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.
@@ -939,11 +1125,11 @@ exit 1
 # (3-json-encoding.md section 3, `Unavailable@1`).
 #
 
-reject-61.fvj1:
+reject-73.fvj1:
 fvj1:{"/Unavailable@1":{"errorMessage":"m","reason":"pending"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-61.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-73.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.
@@ -955,11 +1141,11 @@ exit 1
 # `RegExp@1`).
 #
 
-reject-62.fvj1:
+reject-74.fvj1:
 fvj1:{"/RegExp@1":"a"}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-62.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-74.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: expected an object.
@@ -971,11 +1157,11 @@ exit 1
 # 3, `RegExp@1`).
 #
 
-reject-63.fvj1:
+reject-75.fvj1:
 fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":1}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-63.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-75.fvj1
 --
 stderr:
 fvi: stdin:1:58: Bad state for `RegExp@1`: `source` must be a string.
@@ -987,11 +1173,11 @@ exit 1
 # 3, `RegExp@1`).
 #
 
-reject-64.fvj1:
+reject-76.fvj1:
 fvj1:{"/RegExp@1":{"flags":"","flavor":1,"source":"a"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-64.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-76.fvj1
 --
 stderr:
 fvi: stdin:1:40: Bad state for `RegExp@1`: `flavor` must be a string.
@@ -1003,11 +1189,11 @@ exit 1
 # `RegExp@1`).
 #
 
-reject-65.fvj1:
+reject-77.fvj1:
 fvj1:{"/RegExp@1":{"flavor":"es2025","source":"a"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-65.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-77.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flags`.
@@ -1019,11 +1205,11 @@ exit 1
 # `RegExp@1`).
 #
 
-reject-66.fvj1:
+reject-78.fvj1:
 fvj1:{"/RegExp@1":{"flags":"","source":"a"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-66.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-78.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flavor`.
@@ -1035,11 +1221,11 @@ exit 1
 # `RegExp@1`).
 #
 
-reject-67.fvj1:
+reject-79.fvj1:
 fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-67.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-79.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `source`.
@@ -1051,14 +1237,29 @@ exit 1
 # `RegExp@1`).
 #
 
-reject-68.fvj1:
+reject-80.fvj1:
 fvj1:{"/RegExp@1":{}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-68.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-80.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flags`.
+--
+exit 1
+
+#
+# Entry "tag with no version" (1-fabric-values.md section 2.5.1).
+#
+
+reject-81.fvj1:
+fvj1:{"/EpochNsec":"AA"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-81.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/EpochNsec` is not a type tag.
 --
 exit 1
 
@@ -1067,11 +1268,11 @@ exit 1
 # `SpecialNumber@1`).
 #
 
-reject-69.fvj1:
+reject-82.fvj1:
 fvj1:{"/SpecialNumber@1":0}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-69.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-82.fvj1
 --
 stderr:
 fvi: stdin:1:26: Bad state for `SpecialNumber@1`: expected a string.

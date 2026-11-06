@@ -1,31 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "FabricError, example
-# 1" (3-json-encoding.md section 3, `Error@1`). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "FabricEpochNsec,
+# example 3" (3-json-encoding.md section 3, temporal quantities). Regenerate
+# with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Error@1":{"message":"boom","name":null,"type":"Error"}}
+fvj1:{"/EpochNsec@1":"_w"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string' < value.fvj1
-"instance"
-"Error@1"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["type"]; value.payload["message"]' < value.fvj1
-fvj1:"Error"
-fvj1:"boom"
---
-
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.payload.type.string; value.payload.size' < value.fvj1
-"record"
-3
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
+fvj1:{"/EpochNsec@1":"_w"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Error@1":{"message":"boom","name":null,"type":"Error"}}
+fvj1:{"/EpochNsec@1":"_w"}
 --

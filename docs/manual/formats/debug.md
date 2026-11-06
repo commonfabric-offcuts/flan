@@ -12,10 +12,12 @@ written exactly as FVAL1 writes it, in the same two layouts, simple indented
 
 Where FVAL1 refuses a value, `debug` writes it anyway, in the same layout:
 
-* A tag outside the [tag syntax](./fval1/datatypes/instance.md#syntax),
-  instance or hash, is written as it is when it fits the unquoted syntax the
-  `fvi` language reads (a `.`-joined sequence of identifiers with an optional
-  whole number version, such as `core.Globals` or `Abc@0`), and quoted as a
+* A tag outside its FVAL1 syntax (the
+  [type tag syntax](./fval1/datatypes/instance.md#syntax) for an instance, the
+  [tag syntax](./fval1/datatypes/hash.md#syntax) for a hash) is written as it
+  is when it fits the unquoted syntax the `fvi` language reads (a `.`-joined
+  sequence of identifiers with an optional whole number version, such as
+  `widget`, `core.Globals`, or `Abc@0`), and quoted as a
   [string](./fval1/datatypes/string.md) otherwise (`"Odd Tag"`, `"x-y"`).
 * A [runtime value](../runtime), such as `globals`, is written as the
   instance it is.

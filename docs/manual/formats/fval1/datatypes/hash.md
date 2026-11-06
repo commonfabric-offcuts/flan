@@ -19,12 +19,18 @@ tag     ::= (component ".")* component ("@" wholeNumber)?
 payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
 ```
 
-* The algorithm tag has the same syntax as an
-  [instance tag](instance.md#syntax): it fits the **tag syntax**,
-  `(<prefix>.)*<name>(@<version>)?` with the version required when there is
-  a prefix (`fid1`, `sha256`, `com.example.digest@2`), written unquoted. In
-  a program (the `fvi` language syntax) it may also be an unquoted tag with
-  prefixes and no version or an arbitrary double-quoted
+* The algorithm tag fits the general **tag syntax** of the interchange
+  formats, `(<prefix>.)*<name>(@<version>)?`, written unquoted: each prefix
+  and the name is an ASCII letter followed by ASCII letters and digits (any
+  case), and the version is optional on a tag with no prefix and required on
+  one with a prefix (`fid1`, `sha256`, `com.example.digest@2`). An
+  [instance tag](instance.md#syntax) is the case of this syntax that always
+  has a version, a type tag; an algorithm tag names an algorithm rather than
+  a type, and needs none. By convention a tag with no prefix is reserved for
+  the algorithms the data model's specifications define (`fid1`, `sha256`),
+  so any other algorithm's tag has a prefix, and with it a version. In a
+  program (the `fvi` language syntax) the tag may also be an unquoted tag
+  with prefixes and no version or an arbitrary double-quoted
   [`string`](string.md). FVAL1 reads and writes a hash only if its tag fits
   the tag syntax, unquoted: as FVAL1 input any other tag is a syntax error
   (``Hash tag `<tag>` is outside the FVAL1 tag syntax.``), and the
@@ -132,5 +138,9 @@ and then access the resulting byte array.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the `fid1`
   algorithm (see the manual's hashing page).
+* The same project's `docs/specs/space-model-formal-spec/1-fabric-values.md`
+  sections 1.4.9 and 2.5.1 through 2.5.3: the general tag syntax of an
+  algorithm tag in the interchange formats, and the convention reserving a
+  tag with no prefix for the algorithms the specifications define.
 * FIPS 180-4: SHA-256, the digest of the `sha256` algorithm (see the
   manual's hashing page).

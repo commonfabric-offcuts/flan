@@ -14,24 +14,24 @@ fvi: stdin:1:4: Unexpected token `:]`; expected a tag.
 exit 1
 
 reject-2.fval:
-[: Abc :]
+[: Abc@1 :]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `:]`; expected `:`.
+fvi: stdin:1:10: Unexpected token `:]`; expected `:`.
 --
 exit 1
 
 reject-3.fval:
-[: Abc: :]
+[: Abc@1: :]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-fvi: stdin:1:9: Unexpected token `:]`; expected a value.
+fvi: stdin:1:11: Unexpected token `:]`; expected a value.
 --
 exit 1
 
@@ -69,13 +69,13 @@ fvi: stdin:1:4: Invalid tag version: `Abc@`.
 exit 1
 
 reject-7.fval:
-[: Abc: 1
+[: Abc@1: 1
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-fvi: stdin:1:10: Expected `:]`.
+fvi: stdin:1:12: Expected `:]`.
 --
 exit 1
 
@@ -91,20 +91,23 @@ fvi: stdin:1:2: Unexpected token `:`; expected a record key.
 exit 1
 
 reject-9.fval:
-[: Abc: 1, :]
+[: Abc@1: 1, :]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-fvi: stdin:1:10: Unexpected token `,`; expected `:]`.
+fvi: stdin:1:12: Unexpected token `,`; expected `:]`.
 --
 exit 1
 
 #
 # A hierarchical tag is one token: no whitespace around a `.`, no empty
 # segment, no leading or trailing `.`, a version only after the last segment,
-# and every segment an identifier.
+# and every segment an identifier. Where a text splits the tag, its first token
+# is the whole tag, which here lacks the version every instance tag has. (A
+# hash tag needs no version, so the same splits there fail at the `.`: see
+# `hash-rejects.txt`.)
 #
 reject-10.fval:
 [: a .b: 1 :]
@@ -113,7 +116,7 @@ reject-10.fval:
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-fvi: stdin:1:6: Unexpected token `.`; expected `:`.
+fvi: stdin:1:4: Instance tag `a` is outside the FVAL1 type tag syntax.
 --
 exit 1
 
@@ -124,7 +127,7 @@ reject-11.fval:
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-fvi: stdin:1:5: Unexpected token `.`; expected `:`.
+fvi: stdin:1:4: Instance tag `a` is outside the FVAL1 type tag syntax.
 --
 exit 1
 
@@ -146,7 +149,7 @@ reject-13.fval:
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:5: Unexpected token `.`; expected `:`.
+fvi: stdin:1:4: Instance tag `a` is outside the FVAL1 type tag syntax.
 --
 exit 1
 
@@ -168,7 +171,7 @@ reject-15.fval:
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-fvi: stdin:1:5: Unexpected token `.`; expected `:`.
+fvi: stdin:1:4: Instance tag `a` is outside the FVAL1 type tag syntax.
 --
 exit 1
 

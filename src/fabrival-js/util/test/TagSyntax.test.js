@@ -39,6 +39,44 @@ describe('isTag()', () => {
   });
 });
 
+describe('isTypeTag()', () => {
+  test.each`
+    text                      | expected
+    ${'Bytes@1'}              | ${true}
+    ${'bytes@1'}              | ${true}
+    ${'quote@1'}              | ${true}
+    ${'Abc123@1234'}          | ${true}
+    ${'Sys.Boop@1'}           | ${true}
+    ${'sys.beep.Boop@1'}      | ${true}
+    ${'a.widget@99'}          | ${true}
+    ${'core.Globals@1'}       | ${true}
+    ${`${'a'.repeat(300)}@1`} | ${true}
+    ${''}                     | ${false}
+    ${'Bytes'}                | ${false}
+    ${'widget'}               | ${false}
+    ${'quote'}                | ${false}
+    ${'fid1'}                 | ${false}
+    ${'sha256'}               | ${false}
+    ${'sys.Boop'}             | ${false}
+    ${'core.Globals'}         | ${false}
+    ${'sys_x.Boop@1'}         | ${false}
+    ${'By-tes@1'}             | ${false}
+    ${'1Bytes@1'}             | ${false}
+    ${'.Boop@1'}              | ${false}
+    ${'sys..Boop@1'}          | ${false}
+    ${'Bytes@0'}              | ${false}
+    ${'Bytes@01'}             | ${false}
+    ${'Bytes@1.0'}            | ${false}
+    ${'Bytes@'}               | ${false}
+    ${'@1'}                   | ${false}
+    ${'a@1.b@1'}              | ${false}
+    ${' Bytes@1'}             | ${false}
+    ${'Bytes@1\n'}            | ${false}
+  `('returns $expected for $text', ({ text, expected }) => {
+    expect(TagSyntax.isTypeTag(text)).toBe(expected);
+  });
+});
+
 describe('isUnquoted() and unquotedFlaw()', () => {
   test.each`
     text                      | flaw

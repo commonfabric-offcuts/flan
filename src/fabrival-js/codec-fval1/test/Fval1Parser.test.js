@@ -102,32 +102,37 @@ describe('parseOne()', () => {
     expect(compact('{ "__proto__": 1 }')).toBe('{"__proto__":1}');
   });
 
-  test('reads a tag in the tag syntax as the symbol of itself', () => {
+  test('reads a tag in its syntax as the symbol of itself', () => {
     const tagOf = (text) => Fval1Parser.parseOne(text).tag.string;
 
-    expect(Fval1Parser.parseOne('[: Abc: 1 :]').tag.typeName).toBe('symbol');
+    expect(Fval1Parser.parseOne('[: Abc@1: 1 :]').tag.typeName).toBe('symbol');
     expect(Fval1Parser.parseOne('[# fid1: AA #]').tag.typeName).toBe('symbol');
-    expect(tagOf('[: Abc: 1 :]')).toBe('Abc');
+    expect(tagOf('[: Abc@1: 1 :]')).toBe('Abc@1');
+    expect(tagOf('[: quote@1: 1 :]')).toBe('quote@1');
     expect(tagOf('[: a.b.Widget@2: 1 :]')).toBe('a.b.Widget@2');
     expect(tagOf('[# fid1: AA #]')).toBe('fid1');
     expect(tagOf('[# a.b@1: AA #]')).toBe('a.b@1');
-    expect(tagOf(`[: ${'x'.repeat(300)}: 1 :]`)).toBe('x'.repeat(300));
+    expect(tagOf(`[: ${'x'.repeat(300)}@1: 1 :]`))
+      .toBe(`${'x'.repeat(300)}@1`);
   });
 
   test.each`
     text                         | message
-    ${'[: "0x": 1 :]'}           | ${'1:4: Instance tag `"0x"` is outside the FVAL1 tag syntax.'}
-    ${'[: "Abc": 1 :]'}          | ${'1:4: Instance tag `"Abc"` is outside the FVAL1 tag syntax.'}
-    ${'[: "Odd Tag": 1 :]'}      | ${'1:4: Instance tag `"Odd Tag"` is outside the FVAL1 tag syntax.'}
-    ${'[: "": 1 :]'}             | ${'1:4: Instance tag `""` is outside the FVAL1 tag syntax.'}
-    ${'[: core.Globals: 1 :]'}   | ${'1:4: Instance tag `core.Globals` is outside the FVAL1 tag syntax.'}
-    ${'[: Abc@0: 1 :]'}          | ${'1:4: Instance tag `Abc@0` is outside the FVAL1 tag syntax.'}
-    ${'[: a.b@0: 1 :]'}          | ${'1:4: Instance tag `a.b@0` is outside the FVAL1 tag syntax.'}
+    ${'[: "0x": 1 :]'}           | ${'1:4: Instance tag `"0x"` is outside the FVAL1 type tag syntax.'}
+    ${'[: "Abc": 1 :]'}          | ${'1:4: Instance tag `"Abc"` is outside the FVAL1 type tag syntax.'}
+    ${'[: "Odd Tag": 1 :]'}      | ${'1:4: Instance tag `"Odd Tag"` is outside the FVAL1 type tag syntax.'}
+    ${'[: "": 1 :]'}             | ${'1:4: Instance tag `""` is outside the FVAL1 type tag syntax.'}
+    ${'[: core.Globals: 1 :]'}   | ${'1:4: Instance tag `core.Globals` is outside the FVAL1 type tag syntax.'}
+    ${'[: Abc@0: 1 :]'}          | ${'1:4: Instance tag `Abc@0` is outside the FVAL1 type tag syntax.'}
+    ${'[: a.b@0: 1 :]'}          | ${'1:4: Instance tag `a.b@0` is outside the FVAL1 type tag syntax.'}
+    ${'[: Abc: 1 :]'}            | ${'1:4: Instance tag `Abc` is outside the FVAL1 type tag syntax.'}
+    ${'[: widget: 1 :]'}         | ${'1:4: Instance tag `widget` is outside the FVAL1 type tag syntax.'}
+    ${'[: fid1: 1 :]'}           | ${'1:4: Instance tag `fid1` is outside the FVAL1 type tag syntax.'}
     ${'[# "x-y": AA #]'}         | ${'1:4: Hash tag `"x-y"` is outside the FVAL1 tag syntax.'}
     ${'[# "fid1": AA #]'}        | ${'1:4: Hash tag `"fid1"` is outside the FVAL1 tag syntax.'}
     ${'[# a.b: AA #]'}           | ${'1:4: Hash tag `a.b` is outside the FVAL1 tag syntax.'}
-    ${'[[: x.y: 1 :]]'}          | ${'1:5: Instance tag `x.y` is outside the FVAL1 tag syntax.'}
-  `('refuses $text, a tag outside the FVAL1 tag syntax', ({ text, message }) => {
+    ${'[[: x.y: 1 :]]'}          | ${'1:5: Instance tag `x.y` is outside the FVAL1 type tag syntax.'}
+  `('refuses $text, a tag outside its FVAL1 syntax', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
@@ -160,7 +165,7 @@ describe('parseOne()', () => {
     ['[1,,2]'],
     ['"\\u{d800'],
     ['/* unterminated'],
-    ['[: Abc :]'],
+    ['[: Abc@1 :]'],
     ['[: Abc @ 2: 1 :]'],
     ['{ a @ 1: 2 }'],
     ['( : X: 1 :]'],
@@ -171,8 +176,8 @@ describe('parseOne()', () => {
 
   test.each`
     text                        | message
-    ${'[: Abc :]'}              | ${'1:8: Unexpected token `:]`; expected `:`.'}
-    ${'[: Abc: :]'}             | ${'1:9: Unexpected token `:]`; expected a value.'}
+    ${'[: Abc@1 :]'}            | ${'1:10: Unexpected token `:]`; expected `:`.'}
+    ${'[: Abc@1: :]'}           | ${'1:11: Unexpected token `:]`; expected a value.'}
     ${'[1,]'}                   | ${'1:4: Unexpected token `]`; expected a value.'}
     ${'[1 2]'}                  | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
     ${'{01: 1}'}                | ${'1:2: Invalid record key: `01`.'}
@@ -369,7 +374,7 @@ describe('the `errors` read option', () => {
       const values = [];
       const error  = errorOf(() => {
         const stream = Fval1Parser.parseStream(
-          '1 fval1: [2]\n{ a: 3 } [: Abc: 4', null, { errors });
+          '1 fval1: [2]\n{ a: 3 } [: Abc@1: 4', null, { errors });
         for (const value of stream) {
           values.push(value);
         }

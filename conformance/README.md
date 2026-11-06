@@ -360,11 +360,11 @@ that measure. Also skipped, and listed by the converter: entries with
 value this language does not have; and a refusal of a text whose top-level
 tag is a `labs` instance type, an unknown tag here. Also skipped, and listed
 as `AHEAD-OF-SPEC` with its reason: a refusal on the converter's
-ahead-of-spec allowance, a short list of refused entries, by name, whose
-refusal this project deliberately does not share, because it implements the
-tag rule (`agent-log` bl-025) before the `labs` specification does; the list
-is pruned when the specification lands, and an entry on it that the fixture
-no longer refuses, or that this project refuses after all, is a finding. Any
+ahead-of-spec allowance, a list of refused entries, by name, whose refusal
+this project deliberately does not share, because it implements a rule before
+the `labs` specification does. The list is empty while the two agree, and is
+pruned when the specification lands; an entry on it that the fixture no
+longer refuses, or that this project refuses after all, is a finding. Any
 other refusal this project does not share is a finding, and the converter
 fails. The re-encode step is likewise checked at generation time: where the
 reference implementation writes a different text and the top-level tag is a

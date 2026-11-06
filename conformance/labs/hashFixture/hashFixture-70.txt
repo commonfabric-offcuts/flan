@@ -1,6 +1,6 @@
 #
-# Generated from the labs hash conformance fixture, entry "regular expression
-# from its parts" (2-hash-byte-format.md section 4.16). Regenerate with
+# Generated from the labs hash conformance fixture, entry "regular expression"
+# (2-hash-byte-format.md section 4.16). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 

@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "empty array"
-# (2-hash-byte-format.md section 4.12). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs hash conformance fixture, entry "unavailable with an
+# error kind and its default message" (2-hash-byte-format.md section 4.18).
+# Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:[]
+fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:cHvwuTjzB7XCIuZwWYuGXV4fioAD34LHq798n4-k1yA#]
-[#fid1:cHvwuTjzB7XCIuZwWYuGXV4fioAD34LHq798n4-k1yA#]
+[#fid1:LOWR4ryLHOwOypscp9kxrQmGGU8ZjL_qH3gAwmu1_gY#]
+[#fid1:LOWR4ryLHOwOypscp9kxrQmGGU8ZjL_qH3gAwmu1_gY#]
 --

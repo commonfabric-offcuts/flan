@@ -38,23 +38,26 @@ The JSON value becomes a `FabricValue` by this mapping:
 | `{"/object":<object>}` | `record`, with the inner object's keys taken literally (even ones beginning with `/`) and its values read normally. |
 | `{"/quote":<value>}` | The value read literally: objects become records with their keys as written, arrays become arrays, and nothing is a tagged form or a hole marker. |
 | `{"/<Tag>":<state>}`, `<Tag>` a standard type | The corresponding type, from its state; see the next table. |
-| `{"/<Tag>":<state>}`, any other tag (other than `hole`, `object`, and `quote`) | `instance` with that tag and the state, read normally, as its payload. |
+| `{"/<Tag>":<state>}`, any other type tag | `instance` with that tag and the state, read normally, as its payload. |
 
-A tag is in the [tag syntax](./fval1/datatypes/instance.md#syntax) the
-interchange formats share: zero or more prefixes, each followed by `.`, then a
-name, and then `@` and a version, with nothing before or after. Each prefix and
-the name is an ASCII letter followed by ASCII letters and digits, in any case,
-and a version is a decimal integer of at least 1 with no leading zero; the
-version is optional on a tag with no prefix and required on one with a prefix.
-So `Bytes@1`, `Abc123@1234`, `widget`, `core.Thing@1`, `Sys.Boop@1`, and
-`sys.beep.Boop@1` are tags. A tag's prefixes carry no meaning of their own: a
-prefixed tag which is not a standard type reads as an `instance` like any other.
-The names of the special forms, `hole`, `object`, and `quote`, are tags by the
-syntax, but each is read as its form, never as an instance. Any other key
-beginning with `/` is a reserved-form violation and is refused: a bare `/`, a
-key that is not a tag (`/Bytes@0`, `/Bytes@01`, `/ Bytes@1`, `/By-tes@1`,
-`/sys.Boop`, which has a prefix and no version, and `/sys..Boop@1` and
-`/.Boop@1`, which have an empty prefix), a reserved key in an object that has
+The key of a tagged form is a [type tag](./fval1/datatypes/instance.md#syntax)
+with `/` in front, in the syntax every interchange format shares: zero or more
+prefixes, each followed by `.`, then a name, and then `@` and a version, with
+nothing before or after. Each prefix and the name is an ASCII letter followed
+by ASCII letters and digits, in any case, and a version is a decimal integer of
+at least 1 with no leading zero; a type tag always has a version. So
+`Bytes@1`, `bytes@1`, `Abc123@1234`, `core.Thing@1`, `Sys.Boop@1`,
+`sys.beep.Boop@1`, and `quote@1` are type tags. Neither a type tag's prefixes
+nor its case carry meaning of their own: a type tag which is not a standard
+type reads as an `instance` like any other. The escapes `/object` and `/quote`
+and the hole marker `/hole` are the format's own forms rather than types, and
+their names, having no version, are not type tags; each is read as its form,
+never as an instance. Any other key beginning with `/` is a reserved-form
+violation and is refused: a bare `/`, a key whose remainder is not a type tag
+(`/widget`, `/Bytes`, and `/fid1`, which have no version; `/sys.Boop`, which
+has a prefix and no version; `/Bytes@0`, `/Bytes@01`, `/ Bytes@1`, and
+`/By-tes@1`; and `/sys..Boop@1` and `/.Boop@1`, which have an empty prefix), a
+reserved key in an object that has
 other keys (`{"/object":{"a":1},"b":2}`, `{"/quote":1,"a":1}`), `/hole` anywhere
 but directly inside an array or with a count that is not a positive integer, and
 `/object` over anything but an object.
@@ -67,7 +70,7 @@ there is a record with the key `/object`, and `{"/Bytes@1":"AQ"}` there is a
 record with the key `/Bytes@1` and the string `"AQ"`. `{"/object":{}}` and
 `{"/quote":{}}` are both the empty record. The same rules apply inside the
 payload of an instance, which is read normally: `{"/Link@1":{"/x.y":1}}` is
-refused, since `/x.y` is not a tag, while
+refused, since `/x.y` is not a type tag, while
 `{"/Link@1":{"/object":{"/x.y":1}}}` is an instance whose payload has the key
 `/x.y`.
 
@@ -81,7 +84,7 @@ The standard types and their states, exactly as the wire format defines them:
 | `BigInt@1` | base64url of the minimal two's-complement big-endian bytes | `integer` |
 | `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` | as `BigInt@1` | the temporal type |
 | `Bytes@1` | base64url, possibly empty | `bytes` |
-| `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the hash non-empty | `hash` |
+| `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](./fval1/datatypes/hash.md#syntax) and the hash non-empty | `hash` |
 | `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":<base64url>,"privateKey":<base64url>}` | `keyPair` |
 | `RegExp@1` | `{"source":<string>,"flags":<string>,"flavor":<string>}`, all three required; see below | `regExp` |
 | `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are the [`unavailable`](./fval1/datatypes/unavailable.md) type's | `unavailable` |
@@ -185,28 +188,29 @@ those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
 `\uxxxx` (lowercase hex); and every other character, including `/`, DEL, and
 U+2028, as itself.
 
-An instance can be written only if its tag is a tag by the rule above, is
-not one of the standard types in the second table, and is not the name of a
-special form (`hole`, `object`, or `quote`, which a reader would take as that
-form). Writing any other instance (or a value containing one) is a
-[runtime error](../errors.md#fvj1-encoding-errors). An instance FVAL1 can
-write, FVJ1 can too, but for those standard types and special forms:
+An instance can be written only if its tag is a type tag by the rule above
+and is not one of the standard types in the second table, and a hash only if
+its algorithm tag is in the tag syntax. Writing any other instance or hash (or
+a value containing one) is a [runtime error](../errors.md#fvj1-encoding-errors).
+An instance FVAL1 can write, FVJ1 can too, but for those standard types:
 `[: com.example.Widget@2: 1. :]` is written as
-`fvj1:{"/com.example.Widget@2":1}`, and `[: widget: 1. :]` as
-`fvj1:{"/widget":1}`. A tag outside the rule is refused: one with a prefix
-and no version, such as `core.Globals` (and so the
-[runtime library](../runtime)'s values), one with a version of `0`, and one
-which only the quoted syntax can spell.
+`fvj1:{"/com.example.Widget@2":1}`, and `[: quote@1: 1. :]` as
+`fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the
+rule is refused: one with no version, such as `widget`, the special forms'
+names, and `core.Globals` (and so the [runtime library](../runtime)'s values),
+one with a version of `0`, and one which only the quoted syntax can spell. The
+same goes for a hash: FVJ1 writes one exactly when FVAL1 can.
 
 ## References
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
-  the authority this page maps onto `FabricValue` types; and section 2.5 of
-  `1-fabric-values.md`, the type-tag syntax the format shares with every other
-  interchange format, which the tag syntax here extends (any case in each
-  component, and no version required on a tag with no prefix), ahead of the
-  specification.
+  the authority this page maps onto `FabricValue` types, and in particular
+  its sections 2 and 9, the key convention and the reservation of keys
+  beginning with `/`; and sections 2.5.1 through 2.5.3 of
+  `1-fabric-values.md`, the tag and type tag syntaxes the format shares with
+  every other interchange format, and section 1.4.9 there, the tag syntax of a
+  `Hash@1` state's algorithm tag.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the layer under
   this format; the [JSON page](./json.md) specifies that layer on its own.
 * ECMA-262 `Number::toString(x, 10)`: the number spellings, the same as the

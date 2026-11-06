@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "FabricBytes, example
-# 1" (2-hash-byte-format.md section 4.8). Regenerate with
+# Generated from the labs hash conformance fixture, entry "deep-frozen record
+# whose hash is cached" (1-fabric-values.md section 6.7). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Bytes@1":"AQID"}
+fvj1:{"a":1,"b":2}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:zgg3BuNNuFKYWAdKS-JkCR3SEUO0epjEr8VA4ZEBltI#]
-[#fid1:zgg3BuNNuFKYWAdKS-JkCR3SEUO0epjEr8VA4ZEBltI#]
+[#fid1:mrsKFz7OV2jKsYemZpanpR4fGkkAZuKUyYBY_LMb48s#]
+[#fid1:mrsKFz7OV2jKsYemZpanpR4fGkkAZuKUyYBY_LMb48s#]
 --

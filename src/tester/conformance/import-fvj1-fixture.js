@@ -43,19 +43,18 @@
  * and fails the run, except one on the ahead-of-spec allowance
  * (`AHEAD_OF_SPEC` below): a `refused` entry, named there with a reason,
  * whose refusal this project deliberately does not share because it
- * implements the tag rule of `agent-log` bl-025 before the `labs`
- * specification does. Such an entry is reported as `AHEAD-OF-SPEC` and
- * skipped; one on the allowance that the fixture no longer has, no longer
- * refuses, or that `fvi` refuses after all is a finding, so the allowance
- * cannot go stale silently. Likewise, the re-encode step of a probed entry is
- * checked against the given `fvi` at generation time: where the texts differ
- * and the top-level tag is a `labs` instance type (whose state the format
- * normalizes, as it writes `null` for an `Error@1` name the text omits), the
- * conversion is skipped with a note; any other difference is a finding.
- * Within an `Error@1` instance, the `name` probe is skipped where the wire
- * holds `null` for the name or no name at all (the fixture states the error's
- * name even then, which this project does not synthesize for an unknown tag).
- * Every skip is listed on stderr.
+ * implements a rule before the `labs` specification does. Such an entry is
+ * reported as `AHEAD-OF-SPEC` and skipped; one on the allowance that the
+ * fixture no longer has, no longer refuses, or that `fvi` refuses after all
+ * is a finding, so the allowance cannot go stale silently. Likewise, the
+ * re-encode step of a probed entry is checked against the given `fvi` at
+ * generation time: where the texts differ and the top-level tag is a `labs`
+ * instance type (whose state the format normalizes, as it writes `null` for
+ * an `Error@1` name the text omits), the conversion is skipped with a note;
+ * any other difference is a finding. Within an `Error@1` instance, the
+ * `name` probe is skipped where the wire holds `null` for the name or no name
+ * at all (the fixture states the error's name even then, which this project
+ * does not synthesize for an unknown tag). Every skip is listed on stderr.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -92,15 +91,12 @@ const GUARANTEES = new Map([
 /**
  * @type {ReadonlyMap<string, string>} The ahead-of-spec allowance: `refused`
  * fixture entries, by name, whose refusal this project deliberately does not
- * share, each with its reason. Per `agent-log` bl-025, fabrival implements
- * the tag rule ahead of the spec (any case in each component, and no version
- * required on a tag with no prefix); prune when the spec lands.
+ * share, each with its reason, while it implements a rule before the `labs`
+ * specification does. Empty while the two agree; prune an entry when the
+ * specification lands.
  */
 const AHEAD_OF_SPEC = new Map([
-  ['malformed tag "bytes@1"', 'a lowercase name is a tag (bl-025)'],
-  ['malformed tag "Sys.Boop@1"', 'a capitalized prefix is a tag (bl-025)'],
-  ['malformed tag "sys.boop@1"', 'a lowercase name is a tag (bl-025)'],
-  ['tag with no version', 'a tag with no prefix needs no version (bl-025)']
+  // ['<fixture entry name>', '<reason>'],
 ]);
 
 /** Thrown to skip a case. */

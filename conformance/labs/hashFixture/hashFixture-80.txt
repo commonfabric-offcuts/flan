@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "nested arrays"
+# Generated from the labs hash conformance fixture, entry "empty array"
 # (2-hash-byte-format.md section 4.12). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:[1,[2,[3,[]]]]
+fvj1:[]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:M-bg2zmQRCaA8L2I9eT78iBnChCtHec0YBi89w_Mxdw#]
-[#fid1:M-bg2zmQRCaA8L2I9eT78iBnChCtHec0YBi89w_Mxdw#]
+[#fid1:cHvwuTjzB7XCIuZwWYuGXV4fioAD34LHq798n4-k1yA#]
+[#fid1:cHvwuTjzB7XCIuZwWYuGXV4fioAD34LHq798n4-k1yA#]
 --

@@ -3,8 +3,9 @@
 # refuses: the compact and indented forms are each other's output, and the
 # text, loaded as a program (the `fvi` language syntax reads such tags; FVAL1
 # does not), evaluates to the same value. A tag that fits the unquoted syntax
-# the language reads (`core.Globals`, `a.b`, `Abc@0`) is written as it is;
-# any other is quoted. Instance tags and hash tags are alike.
+# the language reads (`core.Globals`, `a.b`, `Abc@0`, and, as an instance tag,
+# `widget`) is written as it is; any other is quoted. Instance tags and hash
+# tags are alike.
 #
 
 indented-1.fvi:
@@ -203,3 +204,25 @@ $ fvi --no-read --write-format=debug --load-from=indented-9.fvi
 
 $ fvi --no-read --write-format=debug:compact --load-from=compact-9.fvi
 -- < compact-9.fvi
+
+indented-10.fvi:
+[:
+  widget: null
+:]
+--
+
+compact-10.fvi:
+[:widget:null:]
+--
+
+$ fvi --no-read --write-format=debug:compact --load-from=indented-10.fvi
+-- < compact-10.fvi
+
+$ fvi --no-read --write-format=debug --load-from=compact-10.fvi
+-- < indented-10.fvi
+
+$ fvi --no-read --write-format=debug --load-from=indented-10.fvi
+-- < indented-10.fvi
+
+$ fvi --no-read --write-format=debug:compact --load-from=compact-10.fvi
+-- < compact-10.fvi

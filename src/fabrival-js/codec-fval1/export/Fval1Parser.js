@@ -14,10 +14,11 @@ import { TagSyntax } from '@this/util';
  * The value productions are {@link BaseValueParser}'s. This class adds the
  * document level (a series of values, or exactly one, each optionally
  * preceded by the format prefix `fval1:`) and the FVAL1 tag rule: an
- * instance or hash tag must fit the tag syntax (`@this/util`'s
- * `TagSyntax`), written unquoted. A quoted tag, or an unquoted one beyond
- * the tag syntax (`core.Globals`, `Abc@0`), is a syntax error here; such
- * tags are the `fvi` language syntax's, which reads them in an expression.
+ * instance tag must fit the type tag syntax and a hash tag the tag syntax
+ * (both `@this/util`'s `TagSyntax`), written unquoted. A quoted tag, or an
+ * unquoted one beyond its syntax (`widget` or `core.Globals` for an
+ * instance, `Abc@0` for either), is a syntax error here; such tags are the
+ * `fvi` language syntax's, which reads them in an expression.
  *
  * Both entry points take the read options of `@this/lexer`'s `CharStream`,
  * of which `errors` chooses between `located` errors (the default: line and
@@ -84,7 +85,8 @@ export class Fval1Parser extends BaseValueParser {
 
   /**
    * Refuses a tag outside the FVAL1 tag rule: quoted, or unquoted but not in
-   * the tag syntax.
+   * its syntax (the type tag syntax for an instance tag, the tag syntax for a
+   * hash tag).
    *
    * @override
    * @param {string} tag The tag.
@@ -92,7 +94,9 @@ export class Fval1Parser extends BaseValueParser {
    * @param {boolean} isHash Whether it is a hash algorithm tag.
    */
   _impl_checkTag(tag, token, isHash) {
-    if ((token.kind !== 'string') && TagSyntax.isTag(tag)) {
+    const fits = isHash ? TagSyntax.isTag(tag) : TagSyntax.isTypeTag(tag);
+
+    if ((token.kind !== 'string') && fits) {
       return;
     }
 

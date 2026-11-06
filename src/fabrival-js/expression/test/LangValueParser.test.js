@@ -19,6 +19,7 @@ describe('LangValueParser', () => {
     ${'[: "Odd Tag": 1 :]'}    | ${'Odd Tag'}
     ${'[: "": 1 :]'}           | ${''}
     ${'[: "0x": 1 :]'}         | ${'0x'}
+    ${'[: widget: 1 :]'}       | ${'widget'}
     ${'[: core.Globals: 1 :]'} | ${'core.Globals'}
     ${'[: Abc@0: 1 :]'}        | ${'Abc@0'}
     ${'[: a.b@0: 1 :]'}        | ${'a.b@0'}

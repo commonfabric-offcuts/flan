@@ -1,19 +1,26 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "quote escape over the
-# empty record" (3-json-encoding.md section 6). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag
+# "object@1"" (1-fabric-values.md section 2.5.1). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{}}
+fvj1:[{"/object@1":1}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.size' < value.fvj1
-"record"
-0
+  'value.type.string; value.length; value[0].type.string; value[0].tag.string' \
+  < value.fvj1
+"array"
+1
+"instance"
+"object@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value[0].payload' < value.fvj1
+fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{}
+fvj1:[{"/object@1":1}]
 --

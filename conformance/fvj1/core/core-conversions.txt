@@ -124,15 +124,15 @@ $ fvi --read-format=fvj1 --write-format=compact < source-15.fvj1
 --
 
 #
-# A hash tag outside the tag syntax, which only a program can make: FVJ1
-# writes the tag as the string it is.
+# A hash tag with a prefix, and so a version. (A hash tag outside the tag
+# syntax is refused: see `fvj1/encodingErrors/`.)
 #
-source-16.fvi:
-[# "": AA #]
+source-16.fval:
+[# a.b@1: AA #]
 --
 
-$ fvi --no-read --write-format=fvj1 --load-from=source-16.fvi
-fvj1:{"/Hash@1":{"hash":"AA","tag":""}}
+$ fvi --write-format=fvj1 < source-16.fval
+fvj1:{"/Hash@1":{"hash":"AA","tag":"a.b@1"}}
 --
 
 source-17.fval:

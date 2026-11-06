@@ -73,17 +73,21 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'[: sys.beep.Boop@1: null :]'}                   | ${'fvj1:{"/sys.beep.Boop@1":null}'}
     ${'[: core.Thing@1: null :]'}                      | ${'fvj1:{"/core.Thing@1":null}'}
     ${'[: sys.Bytes@1: null :]'}                       | ${'fvj1:{"/sys.Bytes@1":null}'}
-    ${'[: widget: 1. :]'}                              | ${'fvj1:{"/widget":1}'}
-    ${'[: Abc: 1. :]'}                                 | ${'fvj1:{"/Abc":1}'}
+    ${'[: widget@1: 1. :]'}                            | ${'fvj1:{"/widget@1":1}'}
+    ${'[: quote@1: 1. :]'}                             | ${'fvj1:{"/quote@1":1}'}
+    ${'[: bytes@1: 1. :]'}                             | ${'fvj1:{"/bytes@1":1}'}
     ${'[: Sys.Boop@1: 1. :]'}                          | ${'fvj1:{"/Sys.Boop@1":1}'}
     ${'[: sys.boop@1: 1. :]'}                          | ${'fvj1:{"/sys.boop@1":1}'}
   `('writes $literal as $text', ({ literal, text }) => {
     expect(Fvj1Stringifier.stringify(Fval1Parser.parseOne(literal))).toBe(text);
   });
 
-  test('refuses an instance whose tag is not a tag', () => {
+  test('refuses an instance whose tag is not a type tag', () => {
     for (const [literal, tag] of [
       ['[: "x y": 1 :]', 'x y'], ['[: "": 1 :]', ''],
+      ['[: widget: 1 :]', 'widget'], ['[: Abc: 1 :]', 'Abc'],
+      ['[: fid1: 1 :]', 'fid1'], ['[: quote: 1 :]', 'quote'],
+      ['[: object: 1 :]', 'object'], ['[: hole: 1 :]', 'hole'],
       ['[: Abc@0: 1 :]', 'Abc@0'], ['[: core.Globals: 1 :]', 'core.Globals'],
       ['[: a.widget: 1 :]', 'a.widget'],
       ['[: sys.Boop: 1 :]', 'sys.Boop'], ['[: "sys_x.Boop@1": 1 :]', 'sys_x.Boop@1'],
@@ -96,12 +100,15 @@ describe('Fvj1Stringifier.stringify()', () => {
     }
   });
 
-  test('refuses an instance whose tag is a special form', () => {
-    for (const tag of ['hole', 'object', 'quote']) {
-      const value = Fval1Parser.parseOne(`[: ${tag}: 1 :]`);
+  test('refuses a hash whose tag is not a tag', () => {
+    for (const [literal, tag] of [
+      ['[# "a b": AQ #]', 'a b'], ['[# "": AQ #]', ''],
+      ['[# a.b: AQ #]', 'a.b'], ['[# "x-y": AQ #]', 'x-y']
+    ]) {
+      const value = program(literal);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FabrivalRuntimeError);
-      expect(error.message).toBe(`Instance tag \`${tag}\` is an FVJ1 special form.`);
+      expect(error.message).toBe(`Cannot write the hash tag \`${tag}\` as FVJ1.`);
     }
   });
 
@@ -146,10 +153,12 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}'} | ${'[: Link@1: { "/Bytes@1": 1 } :]'}
     ${'fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}'} | ${'[: Error@1: { message: "m", type: "TypeError" } :]'}
     ${'  fvj1:  [ 1 ]  '}                             | ${'[1.]'}
-    ${'fvj1:{"/EpochNsec":"AA"}'}                     | ${'[: EpochNsec: "AA" :]'}
-    ${'fvj1:{"/widget":1}'}                           | ${'[: widget: 1. :]'}
+    ${'fvj1:{"/EpochNsec@2":"AA"}'}                   | ${'[: EpochNsec@2: "AA" :]'}
+    ${'fvj1:{"/widget@1":1}'}                         | ${'[: widget@1: 1. :]'}
+    ${'fvj1:{"/quote@1":{"a":1}}'}                    | ${'[: quote@1: { a: 1. } :]'}
     ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'[: Sys.Boop@1: 1. :]'}
-    ${'fvj1:{"/Link@1":{"/x":1}}'}                    | ${'[: Link@1: [: x: 1. :] :]'}
+    ${'fvj1:{"/Link@1":{"/x@1":1}}'}                  | ${'[: Link@1: [: x@1: 1. :] :]'}
+    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"sha256"}}'} | ${'[# sha256: AA #]'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value = Fvj1Parser.parseOne(text);
     expect(compact(value)).toBe(compact(Fval1Parser.parseOne(literal)));
@@ -172,7 +181,7 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:1e400'}                            | ${'1:6: Number out of range: `1e400`.'}
     ${'fvj1:{"a":1,"a":2}'}                    | ${'1:13: Duplicate key: `a`.'}
     ${'fvj1:{"/":1}'}                          | ${'1:7: Reserved key `/` names no tag.'}
-    ${'fvj1:{"/Bytes@1\\n":1}'}                | ${'1:7: Reserved key `/Bytes@1\\n` is not a tag.'}
+    ${'fvj1:{"/Bytes@1\\n":1}'}                | ${'1:7: Reserved key `/Bytes@1\\n` is not a type tag.'}
     ${'fvj1:{"/hole":1}'}                      | ${'1:7: `/hole` is allowed only as an array element.'}
     ${'fvj1:[{"/hole":0}]'}                    | ${'1:16: `/hole` must be a positive integer.'}
     ${'fvj1:{"/Undefined@1":1}'}               | ${'1:22: Bad state for `Undefined@1`: expected `null`.'}
@@ -190,8 +199,14 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Bytes@1":"AQ I"}'}              | ${'1:18: Bad state for `Bytes@1`: Invalid base64url character: ` `.'}
     ${'fvj1:{"/Bytes@1":"AR"}'}                | ${'1:18: Bad state for `Bytes@1`: Non-canonical base64url: leftover bits are not zero.'}
     ${'fvj1:[{"/hole":-1}]'}                   | ${'1:16: `/hole` must be a positive integer.'}
-    ${'fvj1:{"/sys..Boop@1":1}'}               | ${'1:7: Reserved key `/sys..Boop@1` is not a tag.'}
-    ${'fvj1:{"/sys.Boop":1}'}                  | ${'1:7: Reserved key `/sys.Boop` is not a tag.'}
+    ${'fvj1:{"/sys..Boop@1":1}'}               | ${'1:7: Reserved key `/sys..Boop@1` is not a type tag.'}
+    ${'fvj1:{"/sys.Boop":1}'}                  | ${'1:7: Reserved key `/sys.Boop` is not a type tag.'}
+    ${'fvj1:{"/widget":1}'}                    | ${'1:7: Reserved key `/widget` is not a type tag.'}
+    ${'fvj1:{"/fid1":1}'}                      | ${'1:7: Reserved key `/fid1` is not a type tag.'}
+    ${'fvj1:{"/EpochNsec":"AA"}'}              | ${'1:7: Reserved key `/EpochNsec` is not a type tag.'}
+    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a b"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
+    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":""}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
+    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a.b"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/SpecialNumber@1":0}'}           | ${'1:26: Bad state for `SpecialNumber@1`: expected a string.'}
     ${'fvj1:{"/RegExp@1":"a"}'}                | ${'1:19: Bad state for `RegExp@1`: expected an object.'}
     ${'fvj1:{"/RegExp@1":{"flags":"","source":"a"}}'} | ${'1:19: Bad state for `RegExp@1`: missing property `flavor`.'}
@@ -199,8 +214,9 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":null,"reason":"error"}}'} | ${'1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.'}
     ${'fvj1:{"/Unavailable@1":{"errorMessage":"m","reason":"pending"}}'} | ${'1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.'}
     ${'fvj1:{"/object":{"a":1},"b":2}'}        | ${'1:7: Reserved key `/object` must be the only key of its object.'}
-    ${'fvj1:{"/Link@1":{"/x.y":1}}'}           | ${'1:18: Reserved key `/x.y` is not a tag.'}
-    ${'fvj1:{"/Abc@0":1}'}                     | ${'1:7: Reserved key `/Abc@0` is not a tag.'}
+    ${'fvj1:{"/Link@1":{"/x.y":1}}'}           | ${'1:18: Reserved key `/x.y` is not a type tag.'}
+    ${'fvj1:{"/Link@1":{"/x":1}}'}             | ${'1:18: Reserved key `/x` is not a type tag.'}
+    ${'fvj1:{"/Abc@0":1}'}                     | ${'1:7: Reserved key `/Abc@0` is not a type tag.'}
     ${'fvj1:"a\\u00"'}                         | ${'1:8: Invalid `\\u` escape; four hex digits must follow.'}
     ${'fvj1:"a\\tb"'}                          | ${'1:8: Control character in a string must be escaped.'}
     ${'fvj1:1 2'}                              | ${'1:8: Unexpected token `2`; expected end of input after the value.'}
@@ -265,7 +281,7 @@ describe('canonical text pins', () => {
     ${'"\\u{7f}\\u{2028}\\u{2029}/"'}                      | ${'fvj1:"\u{7f}\u{2028}\u{2029}/"'}
     ${'"\u{1f389}\u{dabc}"'}                             | ${'fvj1:"\u{1f389}\\udabc"'}
     ${'@""'}                                               | ${'fvj1:{"/Symbol@1":""}'}
-    ${'[# "a b": AQ #]'}                                   | ${'fvj1:{"/Hash@1":{"hash":"AQ","tag":"a b"}}'}
+    ${'[# widget: AQ #]'}                                  | ${'fvj1:{"/Hash@1":{"hash":"AQ","tag":"widget"}}'}
     ${'[: /epochNsec: 1700 :]'}                             | ${'fvj1:{"/EpochNsec@1":"BqQ"}'}
     ${'[: /epochNsec: -1 :]'}                               | ${'fvj1:{"/EpochNsec@1":"_w"}'}
     ${'[: /durationNsec: 0 :]'}                             | ${'fvj1:{"/DurationNsec@1":"AA"}'}

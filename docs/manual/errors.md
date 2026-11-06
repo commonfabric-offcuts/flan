@@ -42,8 +42,8 @@ ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `,`, `:`, `*`, and `.`, and the
   two-character delimiters `[:`, `:]`, `[#`, and `#]`. A
-  two-character delimiter is one token: in `[: Abc :]`, the `:]` is a token,
-  so the parser never sees a `:` there.
+  two-character delimiter is one token: in `[: Abc@1 :]`, the `:]` is a
+  token, so the parser never sees a `:` there.
 * A number: the longest run of digits, letters, `_`, `.`, `+`, and `-`
   starting with a digit, a sign, or a `.` followed by a digit (plus a sign
   right after a decimal exponent's `e`). It is classified afterward, so `1x`
@@ -93,8 +93,8 @@ The location is a 1-based line and column within the text being parsed.
     after `@` in a symbol (located just past the `@`), or the `{` after `\u`
     in a string escape (located at the backslash).
 
-So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `[: Abc :]`
-fails at `1:8` (the start of the `:]` token), and `1.0_` fails at `1:1` (the
+So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `[: Abc@1 :]`
+fails at `1:10` (the start of the `:]` token), and `1.0_` fails at `1:1` (the
 start of the bad number).
 
 ### `Expected` and `Unexpected token`
@@ -224,14 +224,17 @@ Each of these is located at the start of the offending token.
   as `a.1`.
 * `Invalid tag version: `<word>`.` -- An instance or hash tag whose
   `@<version>` is not a minimal whole number, such as `Abc@01` or `Abc@`.
-* `Instance tag `<tag>` is outside the FVAL1 tag syntax.` -- In FVAL1, an
-  instance tag which the `fvi` language syntax reads but FVAL1 does not: any
-  quoted tag (`"Odd Tag"`, and `"Abc"` too), or an unquoted one outside the [tag
-  syntax](./formats/fval1/datatypes/instance.md#syntax), such as `core.Globals`
-  or `Abc@0`. `<tag>` is as written, quotes included. A tag malformed in both
-  syntaxes is `Invalid tag` or `Invalid tag version` instead.
+* `Instance tag `<tag>` is outside the FVAL1 type tag syntax.` -- In FVAL1,
+  an instance tag which the `fvi` language syntax reads but FVAL1 does not: any
+  quoted tag (`"Odd Tag"`, and `"Abc@1"` too), or an unquoted one outside the
+  [type tag syntax](./formats/fval1/datatypes/instance.md#syntax), such as
+  `widget` or `core.Globals` (with no version) or `Abc@0`. `<tag>` is as
+  written, quotes included. A tag malformed in both syntaxes is `Invalid tag`
+  or `Invalid tag version` instead.
 * `Hash tag `<tag>` is outside the FVAL1 tag syntax.` -- The same, for a
-  hash's algorithm tag, such as `"x-y"` or `a.b`.
+  hash's algorithm tag outside the
+  [tag syntax](./formats/fval1/datatypes/hash.md#syntax), such as `"x-y"` or
+  `a.b`.
 * `Unknown format prefix `<prefix>`.` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
@@ -336,8 +339,9 @@ The messages particular to FVJ1, on top of JSON's:
   whose value is negative zero. (Plain JSON reads `-0` as the float negative
   zero.)
 * `` Reserved key `/` names no tag. ``
-* `` Reserved key `<key>` is not a tag. `` -- A key beginning with `/` which is
-  neither a tag, nor `/object`, `/quote`, or `/hole`.
+* `` Reserved key `<key>` is not a type tag. `` -- A key beginning with `/`
+  whose remainder is not a type tag, such as `/widget` (with no version) or
+  `/sys.Boop`, and which is not `/object`, `/quote`, or `/hole`.
 * `` Reserved key `<key>` must be the only key of its object. ``
 * `` `/hole` is allowed only as an array element. ``
 * `` `/hole` must be a positive integer. `` -- Located at the count.
@@ -353,6 +357,8 @@ The messages particular to FVJ1, on top of JSON's:
   * `` `<key>` must be a string. ``
   * `` `<key>` must be non-empty. `` -- a `Hash@1` hash or a `KeyPair@1`
     algorithm.
+  * `` `tag` is outside the tag syntax. `` -- a `Hash@1` algorithm tag, such
+    as `""` or `a.b`.
   * `Invalid base64url length.`, `Invalid base64url padding.`,
     `` Invalid base64url character: `<char>`. ``, and
     `Non-canonical base64url: leftover bits are not zero.`
@@ -438,31 +444,35 @@ reported without the `In step` wrapper, is an unbound variable:
 
 ### FVAL1 encoding errors
 
-Writing a value as FVAL1 is a runtime error for a value with a tag outside the
-[tag syntax](./formats/fval1/datatypes/instance.md#syntax)
+Writing a value as FVAL1 is a runtime error for a value with an instance tag
+outside the [type tag syntax](./formats/fval1/datatypes/instance.md#syntax)
+(`(<prefix>.)*<name>@<version>`): one with no version, such as `widget` or
+`core.Globals`, one with a version of `0`, or one which only the quoted syntax
+can spell; and for one with a hash tag outside the
+[tag syntax](./formats/fval1/datatypes/hash.md#syntax)
 (`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
-prefix): one with a prefix and no version, such as `core.Globals`, one with a
-version of `0`, or one which only the quoted syntax can spell. The [runtime
-library](./runtime)'s values are refused this way. The [`debug`
-form](./formats/debug.md) writes all of them. The message has no `In step`
-prefix:
+prefix). The [runtime library](./runtime)'s values are refused this way. The
+[`debug` form](./formats/debug.md) writes all of them. The message has no
+`In step` prefix:
 
 * `` Cannot write the instance tag `<tag>` as FVAL1. `` -- An instance's tag.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
 
 ### FVJ1 encoding errors
 
-Writing a value as [FVJ1](./formats/fvj1.md) is a runtime error for an instance
-whose tag the format cannot carry. The message has no `In step` prefix:
+Writing a value as [FVJ1](./formats/fvj1.md) is a runtime error for a value
+with a tag the format cannot carry. The message has no `In step` prefix:
 
 * `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside the
-  [tag syntax](./formats/fval1/datatypes/instance.md#syntax), as for FVAL1
-  above. The [runtime library](./runtime)'s values are refused this way.
+  [type tag syntax](./formats/fval1/datatypes/instance.md#syntax), as for FVAL1
+  above. The names of FVJ1's own forms (`hole`, `object`, `quote`), having no
+  version, are refused this way, and so are the
+  [runtime library](./runtime)'s values.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
-* `` Instance tag `<tag>` is an FVJ1 special form. `` -- The tag is `hole`,
-  `object`, or `quote`, which read back as that special form rather than as an
-  instance.
+* `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
+  outside the [tag syntax](./formats/fval1/datatypes/hash.md#syntax), as for
+  FVAL1 above.
 
 ### JSON encoding errors
 

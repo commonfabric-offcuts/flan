@@ -14,12 +14,13 @@ import { Base64Url, IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
  * writes to an {@link IntfOutputSink}; the two differ only in the sink they
  * pass it, so the plain path builds no spans at all.
  *
- * FVAL1 is strict: a value with a tag outside the tag syntax (an instance
- * tagged `core.Globals` or `"Odd Tag"`, a hash tagged `"x-y"`) is refused,
- * not quoted. The layout is an instance's, so that a subclass can reuse it
- * all and differ only in how it writes a tag ({@link #_impl_tagText}): the
- * `debug` writer (`@this/debug`'s `DebugStringifier`) does so to write every
- * value. The static entry points write with one shared instance.
+ * FVAL1 is strict: a value with a tag outside its syntax (an instance
+ * tagged `widget`, `core.Globals`, or `"Odd Tag"`, none a type tag; a hash
+ * tagged `"x-y"`, not a tag) is refused, not quoted. The layout is an
+ * instance's, so that a subclass can reuse it all and differ only in how it
+ * writes a tag ({@link #_impl_tagText}): the `debug` writer (`@this/debug`'s
+ * `DebugStringifier`) does so to write every value. The static entry points
+ * write with one shared instance.
  */
 export class Fval1Stringifier {
   /**
@@ -47,7 +48,8 @@ export class Fval1Stringifier {
 
   /**
    * Converts a tag (an instance type tag or a hash algorithm tag) to its
-   * output text. FVAL1 writes a tag only if it fits the tag syntax (see
+   * output text. FVAL1 writes an instance tag only if it fits the type tag
+   * syntax, and a hash tag only if it fits the tag syntax (both
    * `@this/util`'s `TagSyntax`), as itself, and refuses any other. A
    * subclass may write other tags some other way; this is the only
    * difference the layout code allows.
@@ -59,7 +61,7 @@ export class Fval1Stringifier {
    * @throws {FabrivalRuntimeError} Thrown if the tag cannot be written.
    */
   _impl_tagText(tag, isHash) {
-    if (TagSyntax.isTag(tag)) {
+    if (isHash ? TagSyntax.isTag(tag) : TagSyntax.isTypeTag(tag)) {
       return tag;
     }
 
@@ -412,8 +414,8 @@ export class Fval1Stringifier {
    * @param {string} [format] The format name, one of {@link #FORMATS}.
    *   Default {@link #SIMPLE_INDENTED}.
    * @returns {string} The text, with no trailing newline.
-   * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside the
-   *   tag syntax.
+   * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside its
+   *   syntax.
    */
   static stringify(value, format = Fval1Stringifier.SIMPLE_INDENTED) {
     const out = new TextSink();
@@ -430,8 +432,8 @@ export class Fval1Stringifier {
    * @param {string} [format] The format name, one of {@link #FORMATS}.
    *   Default {@link #SIMPLE_INDENTED}.
    * @returns {ReadonlyArray<Span>} The spans.
-   * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside the
-   *   tag syntax.
+   * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside its
+   *   syntax.
    */
   static spans(value, format = Fval1Stringifier.SIMPLE_INDENTED) {
     const out = new SpanSink();

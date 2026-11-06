@@ -521,10 +521,12 @@ An unknown format or variant, an empty or repeated variant, both indentation
 variants, variants on `fvj1`, or `prefixed` on `json` or `debug` is a usage
 error.
 
-A result FVAL1 cannot write, a value with an instance or hash tag outside the
-[tag syntax](./formats/fval1/datatypes/instance.md#syntax) (such as `globals`,
-tagged `core.Globals`), is a runtime error, reported like an access error and
-stopping the run; `--write-format=debug` writes it.
+A result FVAL1 cannot write, a value with an instance tag outside the
+[type tag syntax](./formats/fval1/datatypes/instance.md#syntax) (such as
+`globals`, tagged `core.Globals`) or a hash tag outside the
+[tag syntax](./formats/fval1/datatypes/hash.md#syntax), is a runtime error,
+reported like an access error and stopping the run; `--write-format=debug`
+writes it.
 
 ### Simple indented form (the default)
 
@@ -580,8 +582,8 @@ $ fvi --write-format=compact <<<$'[10, 20]\n[30]'
 $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 {a:[1,2],b:undefined}
 
-$ fvi --write-format=compact <<<'[: Zoop: @boop :]'
-[:Zoop:@boop:]
+$ fvi --write-format=compact <<<'[: Zoop@1: @boop :]'
+[:Zoop@1:@boop:]
 
 $ fvi --write-format=compact,prefixed <<<'fval1: [1, 2]'
 fval1:[1,2]

@@ -1,16 +1,21 @@
 import { IdentifierUtil } from '#x/IdentifierUtil';
 
 /**
- * The tag syntax of the interchange formats (FVAL1 and FVJ1), which instance
- * type tags and hash algorithm tags share: `(<prefix>.)*<name>(@<version>)?`,
- * each prefix and the name an ASCII letter followed by ASCII letters and
- * digits (any case), and the version a decimal integer of at least 1 with no
- * leading zero. The version is optional on a single-component tag (`fid1`,
- * `Bytes@1`) and required when there is a prefix (`a.b.Widget@2`, but not
- * `core.Globals`). An initial capital on the name is a convention for
- * instance tags, not part of the syntax.
+ * The tag syntaxes of the interchange formats (FVAL1 and FVJ1). The general
+ * **tag** syntax is `(<prefix>.)*<name>(@<version>)?`, each prefix and the
+ * name an ASCII letter followed by ASCII letters and digits (any case), and
+ * the version a decimal integer of at least 1 with no leading zero. The
+ * version is optional on a tag with no prefix (`fid1`, `Bytes@1`) and
+ * required on one with a prefix (`a.b.Widget@2`, but not `core.Globals`). A
+ * hash algorithm tag is a tag in this syntax.
  *
- * Beside it is the broader **unquoted form**: the tag syntax, or else
+ * A **type tag** is a tag that always has a version, whatever its prefixes
+ * and case: `(<prefix>.)*<name>@<version>` (`Bytes@1`, `quote@1`,
+ * `Sys.Boop@1`, but not `widget` or `fid1`). An instance's tag is a type tag.
+ * An initial capital on the name is a convention for type tags, not part of
+ * the syntax.
+ *
+ * Beside them is the broader **unquoted form**: the tag syntax, or else
  * `<identifier>(.<identifier>)*(@<version>)?` with the version a minimal
  * whole number, `0` included (`core.Globals`, `Abc@0`). It is what the `fvi`
  * language reads as an unquoted tag, and what every grammar reads as an
@@ -23,14 +28,21 @@ export class TagSyntax {
 
   /**
    * @type {RegExp} Matcher for the tag syntax: a single component with an
-   * optional version, or prefixed components with a required one. Adapted
-   * from the tag syntax of section 2.5.1 of the Common Fabric `labs`
-   * project's `docs/specs/space-model-formal-spec/1-fabric-values.md`, with
-   * any case in each component and no version required without a prefix.
+   * optional version, or prefixed components with a required one. This is
+   * the tag syntax of section 2.5.1 of the Common Fabric `labs` project's
+   * `docs/specs/space-model-formal-spec/1-fabric-values.md`.
    */
   static #TAG_REGEX = new RegExp(
     '^(?:[A-Za-z][A-Za-z0-9]*(?:@[1-9][0-9]*)?'
     + '|(?:[A-Za-z][A-Za-z0-9]*\\.)+[A-Za-z][A-Za-z0-9]*@[1-9][0-9]*)$');
+
+  /**
+   * @type {RegExp} Matcher for the type tag syntax: any number of prefixed
+   * components, then a name with a required version. This is the type tag
+   * syntax of the same section of the same specification.
+   */
+  static #TYPE_TAG_REGEX =
+    /^(?:[A-Za-z][A-Za-z0-9]*\.)*[A-Za-z][A-Za-z0-9]*@[1-9][0-9]*$/;
 
   /**
    * @type {RegExp} Matcher for a minimal whole number, the version of a text
@@ -47,6 +59,17 @@ export class TagSyntax {
    */
   static isTag(text) {
     return TagSyntax.#TAG_REGEX.test(text);
+  }
+
+  /**
+   * Indicates whether a text is a type tag, per the syntax described in the
+   * class header.
+   *
+   * @param {string} text The text.
+   * @returns {boolean} `true` iff it is a type tag.
+   */
+  static isTypeTag(text) {
+    return TagSyntax.#TYPE_TAG_REGEX.test(text);
   }
 
   /**

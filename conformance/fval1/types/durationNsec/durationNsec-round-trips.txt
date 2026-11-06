@@ -150,12 +150,12 @@ $ fvi --write-format=compact < compact-7.fval
 
 indented-8.fval:
 [:
-  Stamp: [: /durationNsec: 7 :]
+  Stamp@1: [: /durationNsec: 7 :]
 :]
 --
 
 compact-8.fval:
-[:Stamp:[:/durationNsec:7:]:]
+[:Stamp@1:[:/durationNsec:7:]:]
 --
 
 $ fvi --write-format=compact < indented-8.fval

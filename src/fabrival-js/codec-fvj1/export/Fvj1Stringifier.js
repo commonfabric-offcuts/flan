@@ -159,9 +159,13 @@ export class Fvj1Stringifier {
       }
 
       case 'hash': {
+        const tag = value.tag.string;
+        if (!TagSyntax.isTag(tag)) {
+          throw FabrivalRuntimeError.fvj1HashTagNotEncodable(tag);
+        }
         Fvj1Stringifier.#stringsTagged('Hash@1', [
           ['hash', SpanKind.BYTES, Base64Url.encode(value.bytes.value)],
-          ['tag', SpanKind.TYPE, value.tag.string]
+          ['tag', SpanKind.TYPE, tag]
         ], out);
         return;
       }
@@ -262,12 +266,10 @@ export class Fvj1Stringifier {
   static #instance(instance, out) {
     const tag = instance.tag.string;
 
-    if (!TagSyntax.isTag(tag)) {
+    if (!TagSyntax.isTypeTag(tag)) {
       throw FabrivalRuntimeError.fvj1TagNotEncodable(tag);
     } else if (Fvj1Util.STANDARD_TAGS.includes(tag)) {
       throw FabrivalRuntimeError.fvj1TagIsStandardType(tag);
-    } else if (Fvj1Util.SPECIAL_FORM_TAGS.includes(tag)) {
-      throw FabrivalRuntimeError.fvj1TagIsSpecialForm(tag);
     }
 
     Fvj1Stringifier.#openTagged(tag, out);

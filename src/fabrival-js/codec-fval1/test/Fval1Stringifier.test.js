@@ -162,21 +162,25 @@ describe('stringify()', () => {
     expect(Fval1Parser.parseOne(text).equals(value)).toBe(true);
   });
 
-  test('writes a tag that fits the tag syntax as it is', () => {
+  test('writes a tag that fits its syntax as it is', () => {
     const compact = (text) =>
       Fval1Stringifier.stringify(program(text), Fval1Stringifier.COMPACT);
 
     expect(compact('[: a.b.c@2: 1 :]')).toBe('[:a.b.c@2:1:]');
-    expect(compact('[: widget: 1 :]')).toBe('[:widget:1:]');
+    expect(compact('[: widget@1: 1 :]')).toBe('[:widget@1:1:]');
+    expect(compact('[: quote@1: 1 :]')).toBe('[:quote@1:1:]');
     expect(compact('[: "Donut@2": 1 :]')).toBe('[:Donut@2:1:]');
     expect(compact('[: "a.b@1": 1 :]')).toBe('[:a.b@1:1:]');
     expect(compact('[# a.b@1: AQ #]')).toBe('[#a.b@1:AQ#]');
     expect(compact('[# "sha256": AQ #]')).toBe('[#sha256:AQ#]');
+    expect(compact('[# widget: AQ #]')).toBe('[#widget:AQ#]');
   });
 
   test.each`
     text                          | message
     ${'[: core.Globals: {} :]'}   | ${'Cannot write the instance tag `core.Globals` as FVAL1.'}
+    ${'[: widget: 1 :]'}          | ${'Cannot write the instance tag `widget` as FVAL1.'}
+    ${'[: fid1: 1 :]'}            | ${'Cannot write the instance tag `fid1` as FVAL1.'}
     ${'[: "a.b": 1 :]'}           | ${'Cannot write the instance tag `a.b` as FVAL1.'}
     ${'[: "a..b": 1 :]'}          | ${'Cannot write the instance tag `a..b` as FVAL1.'}
     ${'[: Abc@0: 1 :]'}           | ${'Cannot write the instance tag `Abc@0` as FVAL1.'}
@@ -279,8 +283,8 @@ describe('spans()', () => {
       'delimiter:[:', 'whitespace: ', 'type:/epochDay', 'punctuation::',
       'whitespace: ', 'integer:7', 'whitespace: ', 'delimiter::]'
     ]);
-    expect(kindsOf('[: T: 1 :]', 'simple-indented')).toStrictEqual([
-      'delimiter:[:', 'whitespace:\n', 'indent:  ', 'type:T',
+    expect(kindsOf('[: T@1: 1 :]', 'simple-indented')).toStrictEqual([
+      'delimiter:[:', 'whitespace:\n', 'indent:  ', 'type:T@1',
       'punctuation::', 'whitespace: ', 'integer:1', 'whitespace:\n',
       'delimiter::]'
     ]);

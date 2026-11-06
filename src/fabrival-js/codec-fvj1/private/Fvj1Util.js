@@ -2,9 +2,10 @@ import { Base64Url, Base64UrlProblem } from '@this/util';
 
 /**
  * Facts about the FVJ1 format shared by the decoder and the encoder: the
- * special forms, the standard types that correspond to fabrival types, and
- * the base64url conventions. The tag syntax itself is `@this/util`'s
- * `TagSyntax`, which FVAL1 shares.
+ * standard types that correspond to fabrival types, and the base64url
+ * conventions. The tag syntaxes themselves are `@this/util`'s `TagSyntax`,
+ * which FVAL1 shares; the special forms (`/hole`, `/object`, `/quote`) are
+ * the format's own names, not type tags, so no instance can carry one.
  */
 export class Fvj1Util {
   //
@@ -13,13 +14,6 @@ export class Fvj1Util {
 
   /** @type {string} The prefix that begins every encoded value. */
   static PREFIX = 'fvj1:';
-
-  /**
-   * @type {ReadonlyArray<string>} The names of the special forms (`/hole`,
-   * `/object`, `/quote`), which are tags by the syntax but are never read as
-   * instances. An instance may not carry one of these.
-   */
-  static SPECIAL_FORM_TAGS = Object.freeze(['hole', 'object', 'quote']);
 
   /**
    * @type {ReadonlyArray<string>} The standard type tags which correspond to

@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "unknown value under a
-# tag of 65 UTF-8 bytes" (2-hash-byte-format.md section 4.14). Regenerate with
+# Generated from the labs hash conformance fixture, entry "error with every
+# field" (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT@1":null}
+fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"CustomError","stack":"at somewhere","type":"TypeError"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:dKb72Ndg7bWl2yzLTNhsErjQZGt4o0-7NMPfV2c6AXc#]
-[#fid1:dKb72Ndg7bWl2yzLTNhsErjQZGt4o0-7NMPfV2c6AXc#]
+[#fid1:2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU#]
+[#fid1:2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU#]
 --

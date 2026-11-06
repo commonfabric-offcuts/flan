@@ -1,26 +1,9 @@
 #
-# Instance tags FVJ1 carries: any tag in the syntax
-# `(<prefix>.)*<name>(@<version>)?`, each component an ASCII letter and then
-# letters and digits in any case, the version required given a prefix. The
-# special forms' names stay the special forms when read.
+# Instance tags FVJ1 carries: any type tag, `(<prefix>.)*<name>@<version>`,
+# each component an ASCII letter and then letters and digits in any case. A
+# special form's name with a version is a type tag like any other; the special
+# forms' own names stay the special forms when read.
 #
-
-widget.fval:
-[: widget: 1. :]
---
-
-$ fvi --write-format=fvj1 < widget.fval
-fvj1:{"/widget":1}
---
-
-widget.fvj1:
-fvj1:{"/widget":1}
---
-
-$ fvi --read-format=fvj1 --write-format=compact 'value; value.tag.string' < widget.fvj1
-[:widget:1.:]
-"widget"
---
 
 lowercaseVersioned.fval:
 [: abc@1: 1. :]
@@ -28,6 +11,16 @@ lowercaseVersioned.fval:
 
 $ fvi --write-format=fvj1 < lowercaseVersioned.fval
 fvj1:{"/abc@1":1}
+--
+
+lowercaseVersioned.fvj1:
+fvj1:{"/abc@1":1}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact 'value; value.tag.string' \
+  < lowercaseVersioned.fvj1
+[:abc@1:1.:]
+"abc@1"
 --
 
 capitalPrefix.fval:
@@ -46,20 +39,36 @@ $ fvi --read-format=fvj1 --write-format=compact < capitalPrefix.fvj1
 [:Sys.Boop@1:1.:]
 --
 
+quoteVersioned.fval:
+[: quote@1: { "/a": 1. } :]
+--
+
+$ fvi --write-format=fvj1 < quoteVersioned.fval
+fvj1:{"/quote@1":{"/quote":{"/a":1}}}
+--
+
+quoteVersioned.fvj1:
+fvj1:{"/quote@1":{"/quote":{"/a":1}}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < quoteVersioned.fvj1
+[:quote@1:{"/a":1.}:]
+--
+
 #
-# The special forms, read as such, beside an instance whose tag merely
-# starts like one.
+# The special forms, read as such, beside instances whose tags merely start
+# like one or are one with a version.
 #
 special.fvj1:
-fvj1:[{"/quote":{"/a":1}},{"/object":{"/b":2}},{"/quotes":1}]
+fvj1:[{"/quote":{"/a":1}},{"/object":{"/b":2}},{"/quotes@1":1},{"/hole@1":2}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < special.fvj1
-[{"/a":1.},{"/b":2.},[:quotes:1.:]]
+[{"/a":1.},{"/b":2.},[:quotes@1:1.:],[:hole@1:2.:]]
 --
 
 #
-# A prefix without a version is not a tag.
+# A tag without a version is not a type tag, with a prefix or without one.
 #
 prefixUnversioned.fvj1:
 fvj1:{"/a.widget":1}
@@ -68,6 +77,28 @@ fvj1:{"/a.widget":1}
 $ fvi --read-format=fvj1:whole-file < prefixUnversioned.fvj1
 --
 stderr:
-fvi: stdin:1:7: Reserved key `/a.widget` is not a tag.
+fvi: stdin:1:7: Reserved key `/a.widget` is not a type tag.
+--
+exit 1
+
+unversioned.fvj1:
+fvj1:{"/widget":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < unversioned.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/widget` is not a type tag.
+--
+exit 1
+
+hashAlgorithm.fvj1:
+fvj1:{"/fid1":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < hashAlgorithm.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/fid1` is not a type tag.
 --
 exit 1
