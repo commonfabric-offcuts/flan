@@ -1,0 +1,26 @@
+#
+# Generated from the labs FVJ1 conformance fixture, entry "quote escape nested
+# in an object escape" (3-json-encoding.md section 6). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+#
+
+value.fvj1:
+fvj1:{"/object":{"/a":{"/quote":{"/b":1}}}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type.string; value.size; value["/a"].type.string; value["/a"].size' < \
+  value.fvj1
+"record"
+1
+"record"
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["/a"]["/b"]' < value.fvj1
+fvj1:1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
+fvj1:{"/quote":{"/a":{"/b":1}}}
+--

@@ -1,0 +1,23 @@
+#
+# Generated from the labs FVJ1 conformance fixture, entry "slash key that is a
+# tag, over a literal" (3-json-encoding.md section 6, encoder dispatch).
+# Regenerate with scripts/dev-sync-labs-fixtures.
+#
+
+value.fvj1:
+fvj1:{"/quote":{"/Bytes@1":"AQ"}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type.string; value.size' < value.fvj1
+"record"
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["/Bytes@1"]' < value.fvj1
+fvj1:"AQ"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
+fvj1:{"/quote":{"/Bytes@1":"AQ"}}
+--

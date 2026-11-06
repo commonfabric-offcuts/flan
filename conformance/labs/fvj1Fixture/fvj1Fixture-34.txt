@@ -1,0 +1,19 @@
+#
+# Generated from the labs FVJ1 conformance fixture, entry "empty array"
+# (3-json-encoding.md section 3, sparse array encoding). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+#
+
+value.fvj1:
+fvj1:[]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type.string; value.length' < value.fvj1
+"array"
+0
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
+fvj1:[]
+--

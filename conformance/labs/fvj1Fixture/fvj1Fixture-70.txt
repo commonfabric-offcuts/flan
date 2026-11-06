@@ -1,0 +1,26 @@
+#
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag with
+# prefixes" (1-fabric-values.md section 2.5.1). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+#
+
+value.fvj1:
+fvj1:{"/sys.beep.Boop@1":{"x":1}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type.string; value.tag.string; value.payload.type.string; value.payload.size' \
+  < value.fvj1
+"instance"
+"sys.beep.Boop@1"
+"record"
+1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["x"]' < value.fvj1
+fvj1:1
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
+fvj1:{"/sys.beep.Boop@1":{"x":1}}
+--

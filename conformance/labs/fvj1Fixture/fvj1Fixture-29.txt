@@ -1,0 +1,34 @@
+#
+# Generated from the labs FVJ1 conformance fixture, entry "record keys in UTF-8
+# order" (3-json-encoding.md section 10). Regenerate with
+# scripts/dev-sync-labs-fixtures.
+#
+
+value.fvj1:
+fvj1:{"":4,"B":3,"a":2,"b":1,"é":6,"é":5,"\ud800":10,"\udc00":9,"￿":7,"😀":8}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type.string; value.size' < value.fvj1
+"record"
+10
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'value[""]; value["B"]; value["a"]; value["b"]; value["é"]; value["é"]; value["\u{d800}"]; value["\u{dc00}"]; value["￿"]; value["😀"]' \
+  < value.fvj1
+fvj1:4
+fvj1:3
+fvj1:2
+fvj1:1
+fvj1:6
+fvj1:5
+fvj1:10
+fvj1:9
+fvj1:7
+fvj1:8
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
+fvj1:{"":4,"B":3,"a":2,"b":1,"é":6,"é":5,"\ud800":10,"\udc00":9,"￿":7,"😀":8}
+--
