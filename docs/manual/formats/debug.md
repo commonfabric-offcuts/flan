@@ -16,8 +16,8 @@ Where FVAL1 refuses a value, `debug` writes it anyway, in the same layout:
   [type tag syntax](./fval1/datatypes/instance.md#syntax) for an instance, the
   [tag syntax](./fval1/datatypes/hash.md#syntax) for a hash) is written as it
   is when it fits the unquoted syntax the `fvi` language reads (a `.`-joined
-  sequence of identifiers with an optional whole number version, such as
-  `widget`, `core.Globals`, or `Abc@0`), and quoted as a
+  sequence of identifiers with an optional version of at least 1, such as
+  `widget`, `core.Globals`, or `a.b`), and quoted as a
   [string](./fval1/datatypes/string.md) otherwise (`"Odd Tag"`, `"x-y"`).
 * A [runtime value](../runtime), such as `globals`, is written as the
   instance it is.

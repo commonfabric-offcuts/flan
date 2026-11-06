@@ -76,12 +76,15 @@ zero or greater, written with no sign, no `_` spacing, and no leading zeros.
 
 ```
 wholeNumber ::= "0" | nonzeroDigit digit*
+version ::= nonzeroDigit digit*
 nonzeroDigit ::= "1" | ... | "9"
 ```
 
 So `0`, `7`, and `123` are in minimal form, but `007`, `+7`, and `1_000` are
-not. Minimal whole numbers are used for instance versions and for unquoted
-numeric record keys.
+not. Minimal whole numbers are used for unquoted numeric record keys. A
+**version**, the `@<version>` of a tag or of an unquoted symbol, is a minimal
+whole number of at least 1: `1` and `12` are versions, but `0` and `01` are
+not.
 
 ### Primitives and the primitive form
 

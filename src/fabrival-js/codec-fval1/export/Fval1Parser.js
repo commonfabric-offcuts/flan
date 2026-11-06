@@ -16,8 +16,8 @@ import { TagSyntax } from '@this/util';
  * preceded by the format prefix `fval1:`) and the FVAL1 tag rule: an
  * instance tag must fit the type tag syntax and a hash tag the tag syntax
  * (both `@this/util`'s `TagSyntax`), written unquoted. A quoted tag, or an
- * unquoted one beyond its syntax (`widget` or `core.Globals` for an
- * instance, `Abc@0` for either), is a syntax error here; such tags are the
+ * unquoted one beyond its syntax (`widget` for an instance, `core.Globals`
+ * for either), is a syntax error here; such tags are the
  * `fvi` language syntax's, which reads them in an expression.
  *
  * Both entry points take the read options of `@this/lexer`'s `CharStream`,

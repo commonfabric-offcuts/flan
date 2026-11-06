@@ -352,7 +352,7 @@ describe('ValueTokenizer', () => {
 
   test('reads an unquoted symbol in the unquoted tag form as one token', () => {
     const names = [
-      'Tag@1', 'core.Globals', 'a.b.c@2', 'sym@1', 'sym.x@2', 'sym@0'
+      'Tag@1', 'core.Globals', 'a.b.c@2', 'sym@1', 'sym.x@2'
     ];
     const texts = (text) => tokensOf(text).map((t) => t.text);
 
@@ -373,6 +373,7 @@ describe('ValueTokenizer', () => {
 
   test.each`
     text         | message
+    ${'@sym@0'}  | ${'1:2: Invalid symbol version: `@sym@0`.'}
     ${'@sym@01'} | ${'1:2: Invalid symbol version: `@sym@01`.'}
     ${'@sym@'}   | ${'1:2: Invalid symbol version: `@sym@`.'}
     ${'@sym@x'}  | ${'1:2: Invalid symbol version: `@sym@x`.'}

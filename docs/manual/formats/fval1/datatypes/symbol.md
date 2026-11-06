@@ -22,25 +22,26 @@ as a symbol literal there.
 
 ```
 symbol      ::= "@" name | "@" string
-name        ::= identifier ("." identifier)* ("@" wholeNumber)?
-wholeNumber ::= "0" | [1-9] [0-9]*
+name        ::= identifier ("." identifier)* ("@" version)?
+version     ::= [1-9] [0-9]*
 ```
 
 * The unquoted syntax, `@` immediately followed by a `name`, is allowed when
   the symbol's string is a `name`: one or more
   [identifiers](README.md#identifiers) joined by `.`, optionally followed by
-  `@` and a version, a whole number with no leading zero. This is the
-  unquoted form of an [instance tag](instance.md#syntax) in the [`fvi`
-  language](../../../fvi-lang), so a symbol whose string is a tag written
-  unquoted is written unquoted too: `@Tag@1`, `@core.Globals`, `@fid1`,
-  `@a.b.c@2`.
+  `@` and a version, a whole number of at least 1 with no leading zero. This
+  is the unquoted form of an [instance tag](instance.md#syntax) in the
+  [`fvi` language](../../../fvi-lang), so a symbol whose string is a tag
+  written unquoted is written unquoted too: `@Tag@1`, `@core.Globals`,
+  `@fid1`, `@a.b.c@2`.
 * The whole unquoted symbol is one token, with nothing between its parts. A
   `.` continues the name only when an identifier character follows it, and
   the name ends after its version. `@` by itself, or followed by something
   that doesn't begin a name (`@-`, `@.a`), is a syntax error, as is
   whitespace between the `@` and the name (`@ florp`). So is a name that does
   not fit the syntax (`@1abc`, `@a.1`, `@a_b`), or a version that is not a
-  minimal whole number (`@sym@01`, `@sym@`). A `.` that ends the name or
+  whole number of at least 1 with no leading zero (`@sym@0`, `@sym@01`,
+  `@sym@`). A `.` that ends the name or
   doubles another (`@a.`, `@a..b`) is not part of the symbol, so it is
   whatever comes after the symbol `@a`: a syntax error in FVAL1.
 * The quoted syntax, `@` followed by a double-quoted [`string`](string.md),

@@ -8,8 +8,8 @@ import { BaseValueParser } from '@this/parser';
  * ({@link BaseValueParser}'s productions) with the broad tag forms, which
  * FVAL1 refuses, admitted. An instance or hash tag may be any string literal
  * (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an
- * optional whole-number version, including those the tag syntax leaves out
- * (`core.Globals`, `Abc@0`). There is no document level here: an expression
+ * optional version of at least 1, including those the tag syntax leaves out
+ * (`core.Globals`, `a.b`). There is no document level here: an expression
  * reads its literals one value at a time, and never takes a format prefix.
  */
 export class LangValueParser extends BaseValueParser {

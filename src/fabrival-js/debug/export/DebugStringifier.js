@@ -10,7 +10,7 @@ import { StringUtil, TagSyntax } from '@this/util';
  * wherever FVAL1 can write the value, in the same two forms (compact and
  * simple indented, never prefixed), and differs only in the tags FVAL1
  * refuses: a tag that still fits the broader unquoted syntax the value
- * parser reads (`core.Globals`, `Abc@0`) is written as it is, and any other
+ * parser reads (`core.Globals`, `a.b`) is written as it is, and any other
  * (`Odd Tag`, `x-y`) is quoted as a string. So a runtime value such as
  * `globals` is written as the instance it is.
  *

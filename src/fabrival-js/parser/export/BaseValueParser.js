@@ -695,7 +695,7 @@ export class BaseValueParser extends BaseParser {
   /**
    * Parses a tag, for an instance or a hash, in one of the broad forms: a
    * string literal, or an unquoted tag, one or more identifiers joined by `.`
-   * (`a.b.c`) with an optional `@<version>` (a whole number), or anything
+   * (`a.b.c`) with an optional `@<version>` (at least 1), or anything
    * else the interchange tag syntax (`@this/util`'s `TagSyntax`) admits.
    * Then the concrete grammar checks it ({@link #_impl_checkTag}).
    *
@@ -756,7 +756,7 @@ export class BaseValueParser extends BaseParser {
    * Gets the tag an unquoted tag token spells, which must be in the unquoted
    * form (`@this/util`'s `TagSyntax`): the interchange tag syntax, or a
    * `.`-joined run of identifiers with an optional `@<version>` that is a
-   * minimal whole number.
+   * decimal integer of at least 1 with no leading zero.
    *
    * @param {Token} token The `word` or `number` token.
    * @returns {string} The tag.

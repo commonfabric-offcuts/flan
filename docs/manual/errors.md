@@ -214,8 +214,8 @@ Each of these is located at the start of the offending token.
   `.`-joined sequence of identifiers, such as `@1abc`, `@a.1`, or `@a_b`.
   Located just past the `@`.
 * `Invalid symbol version: `@<name>`.` -- An unquoted symbol whose
-  `@<version>` is not a minimal whole number, such as `@sym@01` or `@sym@`.
-  Located just past the `@`.
+  `@<version>` is not a decimal integer of at least 1 with no leading zero,
+  such as `@sym@0`, `@sym@01`, or `@sym@`. Located just past the `@`.
 * `Invalid record key: `<word>`.` -- An unquoted record key (a word or number
   token) which is neither an identifier nor a minimal whole number, such as
   `01` or `a@1`.
@@ -223,13 +223,14 @@ Each of these is located at the start of the offending token.
   number token) whose name is not a `.`-joined sequence of identifiers, such
   as `a.1`.
 * `Invalid tag version: `<word>`.` -- An instance or hash tag whose
-  `@<version>` is not a minimal whole number, such as `Abc@01` or `Abc@`.
+  `@<version>` is not a decimal integer of at least 1 with no leading zero,
+  such as `Abc@0`, `Abc@01`, or `Abc@`.
 * `Instance tag `<tag>` is outside the FVAL1 type tag syntax.` -- In FVAL1,
   an instance tag which the `fvi` language syntax reads but FVAL1 does not: any
   quoted tag (`"Odd Tag"`, and `"Abc@1"` too), or an unquoted one outside the
   [type tag syntax](./formats/fval1/datatypes/instance.md#syntax), such as
-  `widget` or `core.Globals` (with no version) or `Abc@0`. `<tag>` is as
-  written, quotes included. A tag malformed in both syntaxes is `Invalid tag`
+  `widget` or `core.Globals` (with no version). `<tag>` is as written, quotes
+  included. A tag malformed in both syntaxes is `Invalid tag`
   or `Invalid tag version` instead.
 * `Hash tag `<tag>` is outside the FVAL1 tag syntax.` -- The same, for a
   hash's algorithm tag outside the
@@ -447,8 +448,8 @@ reported without the `In step` wrapper, is an unbound variable:
 Writing a value as FVAL1 is a runtime error for a value with an instance tag
 outside the [type tag syntax](./formats/fval1/datatypes/instance.md#syntax)
 (`(<prefix>.)*<name>@<version>`): one with no version, such as `widget` or
-`core.Globals`, one with a version of `0`, or one which only the quoted syntax
-can spell; and for one with a hash tag outside the
+`core.Globals`, or one which only the quoted syntax can spell; and for one
+with a hash tag outside the
 [tag syntax](./formats/fval1/datatypes/hash.md#syntax)
 (`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
 prefix). The [runtime library](./runtime)'s values are refused this way. The

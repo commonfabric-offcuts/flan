@@ -88,7 +88,7 @@ describe('Fvj1Stringifier.stringify()', () => {
       ['[: widget: 1 :]', 'widget'], ['[: Abc: 1 :]', 'Abc'],
       ['[: fid1: 1 :]', 'fid1'], ['[: quote: 1 :]', 'quote'],
       ['[: object: 1 :]', 'object'], ['[: hole: 1 :]', 'hole'],
-      ['[: Abc@0: 1 :]', 'Abc@0'], ['[: core.Globals: 1 :]', 'core.Globals'],
+      ['[: "Abc@0": 1 :]', 'Abc@0'], ['[: core.Globals: 1 :]', 'core.Globals'],
       ['[: a.widget: 1 :]', 'a.widget'],
       ['[: sys.Boop: 1 :]', 'sys.Boop'], ['[: "sys_x.Boop@1": 1 :]', 'sys_x.Boop@1'],
       ['[: "sys..Boop@1": 1 :]', 'sys..Boop@1'], ['[: ".Boop@1": 1 :]', '.Boop@1']

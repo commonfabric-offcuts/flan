@@ -327,8 +327,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   /**
    * An instance type tag which FVAL1 does not admit: quoted, or unquoted but
    * outside the type tag syntax (`(<prefix>.)*<name>@<version>`), such as
-   * `widget`, `core.Globals`, or `Abc@0`. The `fvi` language syntax admits
-   * it.
+   * `widget` or `core.Globals`. The `fvi` language syntax admits it.
    *
    * @param {string} text The tag as written, quotes included if quoted.
    * @param {object} location Where.

@@ -21,8 +21,6 @@ describe('LangValueParser', () => {
     ${'[: "0x": 1 :]'}         | ${'0x'}
     ${'[: widget: 1 :]'}       | ${'widget'}
     ${'[: core.Globals: 1 :]'} | ${'core.Globals'}
-    ${'[: Abc@0: 1 :]'}        | ${'Abc@0'}
-    ${'[: a.b@0: 1 :]'}        | ${'a.b@0'}
   `('reads the instance tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
     const expected =
       new FabricInstance(new FabricSymbol(tag), new FabricInteger(1n));
@@ -46,6 +44,9 @@ describe('LangValueParser', () => {
     text                 | message
     ${'[: 1abc: 1 :]'}   | ${'1:4: Invalid tag: `1abc`.'}
     ${'[: a.1: 1 :]'}    | ${'1:4: Invalid tag: `a.1`.'}
+    ${'[: Abc@0: 1 :]'}  | ${'1:4: Invalid tag version: `Abc@0`.'}
+    ${'[: a.b@0: 1 :]'}  | ${'1:4: Invalid tag version: `a.b@0`.'}
+    ${'[# a.b@0: AA #]'} | ${'1:4: Invalid tag version: `a.b@0`.'}
     ${'[# a@01: AA #]'}  | ${'1:4: Invalid tag version: `a@01`.'}
     ${'[: Abc@: 1 :]'}   | ${'1:4: Invalid tag version: `Abc@`.'}
   `('still refuses a malformed unquoted tag: $text', ({ text, message }) => {

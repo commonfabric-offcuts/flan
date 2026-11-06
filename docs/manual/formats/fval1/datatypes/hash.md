@@ -15,7 +15,8 @@ producer and consumer of a value to agree on what it denotes.
 
 ```
 hash    ::= "[#" tag ":" payload "#]"
-tag     ::= (component ".")* component ("@" wholeNumber)?
+tag     ::= (component ".")* component ("@" version)?
+version ::= [1-9] [0-9]*
 payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
 ```
 

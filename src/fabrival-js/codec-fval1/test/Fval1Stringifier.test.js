@@ -147,11 +147,11 @@ describe('stringify()', () => {
     ${'Tag@1'}        | ${'@Tag@1'}
     ${'core.Globals'} | ${'@core.Globals'}
     ${'a.b.c@2'}      | ${'@a.b.c@2'}
-    ${'sym@0'}        | ${'@sym@0'}
     ${''}             | ${'@""'}
     ${'a..b'}         | ${'@"a..b"'}
     ${'a.'}           | ${'@"a."'}
     ${'a_b'}          | ${'@"a_b"'}
+    ${'sym@0'}        | ${'@"sym@0"'}
     ${'sym@01'}       | ${'@"sym@01"'}
     ${'x y'}          | ${'@"x y"'}
   `('writes the symbol of $string as $expected, which reads back', ({ string, expected }) => {
@@ -183,7 +183,6 @@ describe('stringify()', () => {
     ${'[: fid1: 1 :]'}            | ${'Cannot write the instance tag `fid1` as FVAL1.'}
     ${'[: "a.b": 1 :]'}           | ${'Cannot write the instance tag `a.b` as FVAL1.'}
     ${'[: "a..b": 1 :]'}          | ${'Cannot write the instance tag `a..b` as FVAL1.'}
-    ${'[: Abc@0: 1 :]'}           | ${'Cannot write the instance tag `Abc@0` as FVAL1.'}
     ${'[: "Odd Tag": 1 :]'}       | ${'Cannot write the instance tag `Odd Tag` as FVAL1.'}
     ${'[: "": 1 :]'}              | ${'Cannot write the instance tag `` as FVAL1.'}
     ${'[[: "x y": 1 :]]'}         | ${'Cannot write the instance tag `x y` as FVAL1.'}

@@ -51,7 +51,7 @@ describe('DebugStringifier', () => {
   test('writes a tag that fits the unquoted syntax as it is, and quotes the rest', () => {
     expect(parsed('[: core.Globals: {} :]')).toBe('[:core.Globals:{}:]');
     expect(parsed('[: "a.b": 1 :]')).toBe('[:a.b:1:]');
-    expect(parsed('[: Abc@0: 1 :]')).toBe('[:Abc@0:1:]');
+    expect(parsed('[: "Abc@0": 1 :]')).toBe('[:"Abc@0":1:]');
     expect(parsed('[: "a..b": 1 :]')).toBe('[:"a..b":1:]');
     expect(parsed('[: "a.": 1 :]')).toBe('[:"a.":1:]');
     expect(parsed('[: "a.1": 1 :]')).toBe('[:"a.1":1:]');

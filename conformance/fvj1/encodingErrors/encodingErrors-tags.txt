@@ -29,7 +29,7 @@ globals.fvi:
 --
 
 zeroVersion.fvi:
-[: Abc@0: 1 :]
+[: "Abc@0": 1 :]
 --
 
 quote.fvi:

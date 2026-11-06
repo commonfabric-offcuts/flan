@@ -198,8 +198,8 @@ An instance FVAL1 can write, FVJ1 can too, but for those standard types:
 `fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the
 rule is refused: one with no version, such as `widget`, the special forms'
 names, and `core.Globals` (and so the [runtime library](../runtime)'s values),
-one with a version of `0`, and one which only the quoted syntax can spell. The
-same goes for a hash: FVJ1 writes one exactly when FVAL1 can.
+and one which only the quoted syntax can spell. The same goes for a hash: FVJ1
+writes one exactly when FVAL1 can.
 
 ## References
 

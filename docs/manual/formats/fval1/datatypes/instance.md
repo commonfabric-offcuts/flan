@@ -15,8 +15,9 @@ agreements over time: FVAL1 requires it, but gives no version a meaning.
 
 ```
 instance  ::= "[:" tag ":" value ":]"
-tag       ::= (component ".")* component "@" wholeNumber
+tag       ::= (component ".")* component "@" version
 component ::= alpha (alpha | digit)*
+version   ::= [1-9] [0-9]*
 ```
 
 * A **tag** fits the **type tag syntax**, `(<prefix>.)*<name>@<version>`:
@@ -37,8 +38,8 @@ component ::= alpha (alpha | digit)*
 * The `fvi` language syntax, in which a program's literals are written (see [the
   `fvi` language](../../../fvi-lang/README.md)), also reads tags outside the
   type tag syntax, for values that are not for interchange: an unquoted tag with
-  no version, with prefixes or without (`widget`, `core.Globals`), or with a
-  version of `0`, and an arbitrary double-quoted [`string`](string.md)
+  no version, with prefixes or without (`widget`, `core.Globals`), and an
+  arbitrary double-quoted [`string`](string.md)
   (including the empty string, and a string whose content is a type tag, which
   is then just that tag). Such an instance is a value like any other, but FVAL1
   has no spelling for it: as FVAL1 input any such tag, quoted or not, is a
@@ -49,7 +50,7 @@ component ::= alpha (alpha | digit)*
 * An unquoted tag is a token: no whitespace anywhere in it, as with `@` on a
   symbol and `/` on a primitive form, and no empty component. So `a .b`,
   `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax errors, as are
-  `a.1` and `Abc@01`.
+  `a.1`, `Abc@0`, and `Abc@01`, in the `fvi` language too.
 * The payload can be any value. Both the tag and the payload are required:
   `[: Abc@1 :]` and `[: Abc@1: :]` are syntax errors.
 

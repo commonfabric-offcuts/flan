@@ -123,8 +123,6 @@ describe('parseOne()', () => {
     ${'[: "Odd Tag": 1 :]'}      | ${'1:4: Instance tag `"Odd Tag"` is outside the FVAL1 type tag syntax.'}
     ${'[: "": 1 :]'}             | ${'1:4: Instance tag `""` is outside the FVAL1 type tag syntax.'}
     ${'[: core.Globals: 1 :]'}   | ${'1:4: Instance tag `core.Globals` is outside the FVAL1 type tag syntax.'}
-    ${'[: Abc@0: 1 :]'}          | ${'1:4: Instance tag `Abc@0` is outside the FVAL1 type tag syntax.'}
-    ${'[: a.b@0: 1 :]'}          | ${'1:4: Instance tag `a.b@0` is outside the FVAL1 type tag syntax.'}
     ${'[: Abc: 1 :]'}            | ${'1:4: Instance tag `Abc` is outside the FVAL1 type tag syntax.'}
     ${'[: widget: 1 :]'}         | ${'1:4: Instance tag `widget` is outside the FVAL1 type tag syntax.'}
     ${'[: fid1: 1 :]'}           | ${'1:4: Instance tag `fid1` is outside the FVAL1 type tag syntax.'}
@@ -183,6 +181,9 @@ describe('parseOne()', () => {
     ${'{01: 1}'}                | ${'1:2: Invalid record key: `01`.'}
     ${'{a@1: 1}'}               | ${'1:2: Invalid record key: `a@1`.'}
     ${'[: 1abc: 1 :]'}          | ${'1:4: Invalid tag: `1abc`.'}
+    ${'[: Abc@0: 1 :]'}         | ${'1:4: Invalid tag version: `Abc@0`.'}
+    ${'[: a.b@0: 1 :]'}         | ${'1:4: Invalid tag version: `a.b@0`.'}
+    ${'[# a@0: AA #]'}          | ${'1:4: Invalid tag version: `a@0`.'}
     ${'[# a@01: AA #]'}         | ${'1:4: Invalid tag version: `a@01`.'}
     ${'[# a.1: AA #]'}          | ${'1:4: Invalid tag: `a.1`.'}
     ${'[void * 02]'}            | ${'1:9: Invalid number: `02`.'}

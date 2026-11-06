@@ -85,7 +85,6 @@ describe('isUnquoted() and unquotedFlaw()', () => {
     ${'a.b.c@2'}              | ${null}
     ${'core.Globals'}         | ${null}
     ${'a.b'}                  | ${null}
-    ${'Abc@0'}                | ${null}
     ${'sym.x@2'}              | ${null}
     ${'a'.repeat(300)}        | ${null}
     ${''}                     | ${'name'}
@@ -97,6 +96,8 @@ describe('isUnquoted() and unquotedFlaw()', () => {
     ${'a_b'}                  | ${'name'}
     ${'x-y'}                  | ${'name'}
     ${'@1'}                   | ${'name'}
+    ${'Abc@0'}                | ${'version'}
+    ${'a.b@0'}                | ${'version'}
     ${'Abc@01'}               | ${'version'}
     ${'Abc@'}                 | ${'version'}
     ${'Abc@x'}                | ${'version'}

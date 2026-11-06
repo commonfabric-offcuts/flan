@@ -102,3 +102,17 @@ stderr:
 fvi: stdin:1:7: Reserved key `/fid1` is not a type tag.
 --
 exit 1
+
+#
+# A version is at least 1, so a tag with a version of `0` is not a type tag.
+#
+zeroVersion.fvj1:
+fvj1:{"/Abc@0":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < zeroVersion.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/Abc@0` is not a type tag.
+--
+exit 1

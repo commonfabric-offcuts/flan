@@ -16,10 +16,11 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  * the syntax.
  *
  * Beside them is the broader **unquoted form**: the tag syntax, or else
- * `<identifier>(.<identifier>)*(@<version>)?` with the version a minimal
- * whole number, `0` included (`core.Globals`, `Abc@0`). It is what the `fvi`
- * language reads as an unquoted tag, and what every grammar reads as an
- * unquoted symbol (`@core.Globals`), and so what the writers write unquoted.
+ * `<identifier>(.<identifier>)*(@<version>)?` with the version, as in the tag
+ * syntax, a decimal integer of at least 1 with no leading zero
+ * (`core.Globals`, `a.b`). It is what the `fvi` language reads as an unquoted
+ * tag, and what every grammar reads as an unquoted symbol (`@core.Globals`),
+ * and so what the writers write unquoted.
  */
 export class TagSyntax {
   //
@@ -45,10 +46,10 @@ export class TagSyntax {
     /^(?:[A-Za-z][A-Za-z0-9]*\.)*[A-Za-z][A-Za-z0-9]*@[1-9][0-9]*$/;
 
   /**
-   * @type {RegExp} Matcher for a minimal whole number, the version of a text
-   * in the unquoted form.
+   * @type {RegExp} Matcher for a version of a text in the unquoted form: a
+   * decimal integer of at least 1 with no leading zero.
    */
-  static #WHOLE_NUMBER_REGEX = /^(?:0|[1-9][0-9]*)$/;
+  static #VERSION_REGEX = /^[1-9][0-9]*$/;
 
   /**
    * Indicates whether a text is a tag, per the syntax described in the class
@@ -87,7 +88,8 @@ export class TagSyntax {
    * Finds what keeps a text out of the unquoted form described in the class
    * header, for a reader's error: its name (the part before the first `@`),
    * if that is not a `.`-joined run of identifiers, and otherwise its
-   * version (the part after the `@`), if that is not a minimal whole number.
+   * version (the part after the `@`), if that is not a decimal integer of at
+   * least 1 with no leading zero.
    *
    * @param {string} text The text.
    * @returns {?('name'|'version')} The malformed part, or `null` if the text
@@ -105,7 +107,7 @@ export class TagSyntax {
     if (!IdentifierUtil.isHierarchicalIdentifier(name)) {
       return 'name';
     } else if ((version !== null)
-        && !TagSyntax.#WHOLE_NUMBER_REGEX.test(version)) {
+        && !TagSyntax.#VERSION_REGEX.test(version)) {
       return 'version';
     }
 

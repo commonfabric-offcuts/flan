@@ -58,10 +58,9 @@ chapter specifies them. The additions:
   [type tag syntax](../formats/fval1/datatypes/instance.md#syntax) for an
   instance, the [tag syntax](../formats/fval1/datatypes/hash.md#syntax) for a
   hash): an unquoted instance tag with no version (`widget`), unquoted with
-  prefixes and no version (`core.Globals`), unquoted with a version of `0`
-  (`Abc@0`), or quoted (`[: "Odd Tag": 1 :]`). Such a value is a value like any
-  other, but FVAL1 cannot write it; the [`debug` form](../formats/debug.md)
-  can.
+  prefixes and no version (`core.Globals`), or quoted (`[: "Odd Tag": 1 :]`).
+  Such a value is a value like any other, but FVAL1 cannot write it; the
+  [`debug` form](../formats/debug.md) can.
 * **Expression lists.** Several expressions separated by `;` are evaluated
   in order, in one environment, each yielding its own result:
   `value.type; value.length`.
@@ -90,10 +89,9 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   `fval1:` format prefix (writing one is a syntax error). The value syntax
   here is the `fvi` language syntax's, which is FVAL1's with one extension:
   an instance or hash tag may be outside its FVAL1 syntax, quoted or unquoted
-  (`[: "Odd Tag": 1 :]`, `[: widget: 1 :]`, `[: core.Globals: {} :]`,
-  `[: Abc@0: 1 :]`), as the
-  [`instance`](../formats/fval1/datatypes/instance.md#syntax) page
-  describes. FVAL1 input refuses such tags. A literal is purely literal: a
+  (`[: "Odd Tag": 1 :]`, `[: widget: 1 :]`, `[: core.Globals: {} :]`), as the
+  [`instance`](../formats/fval1/datatypes/instance.md#syntax) page describes.
+  FVAL1 input refuses such tags. A literal is purely literal: a
   variable is not a reference inside one, so `[value]` is a syntax error, as
   it is in any FVAL text. (Expressions that refer to variables from inside a
   literal are not yet part of the language.)
@@ -288,7 +286,7 @@ key            ::= string | integer
 name           ::= identifier | string
 arguments      ::= value ("," value)*
 
-tag            ::= (component ".")* component ("@" wholeNumber)? | string
+tag            ::= (component ".")* component ("@" version)? | string
 
 a[k]  is defined as  a."[]"(k)
 ```
