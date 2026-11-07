@@ -31,6 +31,16 @@ const WAIT_INITIAL_MSEC = 10;
 const WAIT_MAX_MSEC = 500;
 
 /**
+ * @type {Uint8Array} Input for stdin to deliver before reading from its
+ * descriptor: what the terminal background query read from the terminal on
+ * stdin's behalf, when stdin is that terminal. The query reads the
+ * terminal's input queue to get the replies, and with them any input the
+ * user had already typed or pasted; see {@link TerminalQuery}. Consumed from
+ * the front as stdin is read.
+ */
+let stdinPending = new Uint8Array(0);
+
+/**
  * Writes text to stdout or stderr, synchronously. If the reader has gone away
  * (`EPIPE`, as with `fvi ... | head`), exits quietly.
  *
@@ -65,13 +75,55 @@ function openSource(path) {
   }
 
   return {
-    read:  (buffer) => readSome(fd, buffer),
+    read:  (buffer) => (fd === 0) ? readStdin(buffer) : readSome(fd, buffer),
     close: () => {
       if (fd !== 0) {
         closeSync(fd);
       }
     }
   };
+}
+
+/**
+ * Asks the terminal for its background color, for `Fvi.run()`, keeping any
+ * input the exchange read on stdin's behalf in {@link stdinPending}.
+ *
+ * @returns {?{ r: number, g: number, b: number }} The color, or `null` if
+ *   there was no usable answer.
+ */
+function queryBackground() {
+  const { color, stdinInput } = TerminalQuery.queryBackground();
+
+  if (stdinInput.length !== 0) {
+    const joined = new Uint8Array(stdinPending.length + stdinInput.length);
+
+    joined.set(stdinPending, 0);
+    joined.set(stdinInput, stdinPending.length);
+    stdinPending = joined;
+  }
+
+  return color;
+}
+
+/**
+ * Reads some bytes from stdin: first any of {@link stdinPending}, and then
+ * from its descriptor, as {@link readSome} does.
+ *
+ * @param {Uint8Array} buffer The buffer to read into.
+ * @returns {number} How many bytes were read; `0` at the end of the input.
+ * @throws {Error} Thrown on a read failure.
+ */
+function readStdin(buffer) {
+  if ((stdinPending.length === 0) || (buffer.length === 0)) {
+    return readSome(0, buffer);
+  }
+
+  const count = Math.min(buffer.length, stdinPending.length);
+
+  buffer.set(stdinPending.subarray(0, count));
+  stdinPending = stdinPending.subarray(count);
+
+  return count;
 }
 
 /**
@@ -145,7 +197,7 @@ function main() {
     isTTY,
     columns:         isTTY ? (stdout.columns ?? null) : null,
     env,
-    queryBackground: () => TerminalQuery.queryBackground(),
+    queryBackground,
     write,
     openSource
   });

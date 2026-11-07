@@ -5,7 +5,9 @@ import { FabrivalArgumentError } from '@this/fabrival';
  * colors with, named for the terminal background each suits. The
  * `--tty-color-mode` option gives one, or `auto`, which has the CLI ask the
  * terminal for its background color and judge it by its luma. This class is
- * the pure part of that: everything but the terminal I/O.
+ * the color part of that: the query, and the parsing and judging of its
+ * reply. `TerminalReply` sorts the replies from the rest of what is read
+ * back, and `TerminalQuery` does the terminal I/O.
  */
 export class ColorMode {
   //

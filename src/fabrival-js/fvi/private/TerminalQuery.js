@@ -1,16 +1,51 @@
-import { closeSync, constants, openSync, readSync, writeSync } from 'node:fs';
-import { ReadStream } from 'node:tty';
+import { closeSync, constants, fstatSync, openSync, readSync, writeSync } from 'node:fs';
+import { ReadStream, isatty } from 'node:tty';
 
-import { ColorMode } from '#p/ColorMode';
+import { TerminalReply } from '#p/TerminalReply';
+
+/**
+ * @typedef {object} QueryResult What {@link TerminalQuery.queryBackground}
+ *   learns.
+ * @property {?{ r: number, g: number, b: number }} color The background color,
+ *   or `null` if there was no usable answer.
+ * @property {Uint8Array} stdinInput Input that the exchange read on stdin's
+ *   behalf, for stdin to deliver before anything else; empty unless stdin is
+ *   the terminal.
+ */
 
 /**
  * The one conversation `fvi` has with the controlling terminal: asking it
- * for its background color. The query goes to `/dev/tty` and the reply is
- * read back from it, so neither stdin nor stdout need be the terminal. The
- * terminal is put in raw mode for the exchange (a reply has no newline, and
- * must not echo) and restored after, reply or no reply. Nothing here ever
- * reports a problem: a terminal that cannot be opened, does not answer in
- * time, or answers unintelligibly is simply no answer.
+ * for its background color. The query goes to `/dev/tty` and the replies are
+ * read back from it, so neither stdin nor stdout need be the terminal. What
+ * is sent, and how the bytes read back are sorted into replies and other
+ * input, is {@link TerminalReply}; this class is the I/O around it.
+ *
+ * The terminal is put in raw mode for the exchange (a reply has no newline,
+ * so would never be delivered in line mode, and must not be echoed) and
+ * restored after, reply or no reply. Nothing here ever reports a problem: a
+ * terminal that cannot be opened, does not answer in time, or answers
+ * unintelligibly is simply no answer.
+ *
+ * ## The terminal's input during the exchange
+ *
+ * The replies arrive on the terminal's input queue, which also holds any
+ * input the user has typed or pasted that no program has read yet. Reading
+ * the replies reads that input too. It cannot be put back (there is no
+ * portable way to push bytes into a terminal's input queue), so it goes to
+ * whoever reads stdin, if that is the same terminal. Otherwise it is lost,
+ * just as it would be if the user typed it into a program that read and
+ * discarded it.
+ *
+ * Input that the user typed before the exchange has already been through the
+ * terminal's line discipline: it was echoed, and backspaces and the like
+ * have done their work on any complete line. (Switching to raw mode does not
+ * discard it: Node's `setRawMode()` uses `TCSADRAIN`, which waits for output
+ * to drain but leaves input alone.) Input that arrives _during_ the exchange
+ * gets none of that: it is not echoed, and its editing keys and end-of-file
+ * character arrive as ordinary bytes. The exchange is short when the
+ * terminal answers (a round trip), so this matters little in practice. A
+ * partial line typed before the exchange is delivered as typed so far, and
+ * can no longer be edited.
  */
 export class TerminalQuery {
   //
@@ -20,8 +55,17 @@ export class TerminalQuery {
   /** @type {string} The terminal device. */
   static DEVICE = '/dev/tty';
 
-  /** @type {number} How long to wait for a reply, in milliseconds. */
-  static TIMEOUT_MSEC = 100;
+  /**
+   * @type {number} How long to wait for the exchange to end, in
+   * milliseconds. Since the DA1 sentinel ends the exchange as soon as the
+   * terminal has answered everything it is going to answer (see
+   * {@link TerminalReply}), this is spent in full only on a terminal that
+   * answers nothing at all, and otherwise bounds a slow round trip. So it is
+   * long enough for a slow remote connection, and short enough that a run
+   * on a silent terminal is merely sluggish. (On such a terminal,
+   * `--tty-color-mode=light` or `dark` skips the exchange entirely.)
+   */
+  static TIMEOUT_MSEC = 1000;
 
   /**
    * @type {number} The first pause between empty reads, in milliseconds;
@@ -32,14 +76,18 @@ export class TerminalQuery {
   /** @type {number} The longest pause between empty reads, in milliseconds. */
   static MAX_WAIT_MSEC = 10;
 
+  /** @type {Uint8Array} An empty array of bytes. */
+  static #EMPTY = new Uint8Array(0);
+
   /** @type {Int32Array} A cell to wait on, for the pauses. */
   static #WAIT_CELL = new Int32Array(new SharedArrayBuffer(4));
 
   /**
-   * Asks the controlling terminal for its background color.
+   * Asks the controlling terminal for its background color, keeping any of
+   * the user's input that the exchange read, for stdin if stdin is the
+   * terminal.
    *
-   * @returns {?{ r: number, g: number, b: number }} The color, or `null` if
-   *   there was no usable answer.
+   * @returns {QueryResult} The color, and input for stdin.
    */
   static queryBackground() {
     let fd;
@@ -48,19 +96,19 @@ export class TerminalQuery {
       fd = openSync(TerminalQuery.DEVICE,
         constants.O_RDWR | constants.O_NONBLOCK | constants.O_NOCTTY);
     } catch {
-      return null;
+      return { color: null, stdinInput: TerminalQuery.#EMPTY };
     }
 
     let stream = null;
+    let bytes  = TerminalQuery.#EMPTY;
 
     try {
       stream = new ReadStream(fd);
       stream.setRawMode(true);
-      writeSync(fd, ColorMode.QUERY);
-
-      return ColorMode.parseOscReply(TerminalQuery.#readReply(fd));
+      writeSync(fd, TerminalReply.QUERY);
+      bytes = TerminalQuery.#readReplies(fd);
     } catch {
-      return null;
+      // Whatever was read before the failure is still sorted, below.
     } finally {
       if (stream !== null) {
         try {
@@ -76,20 +124,26 @@ export class TerminalQuery {
         // The stream may have owned the descriptor.
       }
     }
+
+    const { color, input } = TerminalReply.scan(bytes);
+    const forStdin         = TerminalQuery.#stdinIsTerminal();
+
+    return { color, stdinInput: forStdin ? input : TerminalQuery.#EMPTY };
   }
 
   /**
-   * Reads the terminal until a reply is complete (terminated by BEL or by
-   * `ESC \`) or the time is up, returning whatever was read.
+   * Reads the terminal until the exchange is complete (per
+   * {@link TerminalReply.scan}) or the time is up, returning everything
+   * read.
    *
    * @param {number} fd The terminal's descriptor, non-blocking.
-   * @returns {string} The bytes read, each as one code unit.
+   * @returns {Uint8Array} The bytes read, in order.
    */
-  static #readReply(fd) {
+  static #readReplies(fd) {
     const deadline = Date.now() + TerminalQuery.TIMEOUT_MSEC;
     const buffer   = new Uint8Array(256);
+    const chunks   = [];
     let   waitMsec = TerminalQuery.INITIAL_WAIT_MSEC;
-    let   text     = '';
 
     while (Date.now() < deadline) {
       let count = 0;
@@ -103,8 +157,10 @@ export class TerminalQuery {
       }
 
       if (count > 0) {
-        text += String.fromCharCode(...buffer.subarray(0, count));
-        if (ColorMode.REPLY_REGEX.test(text)) {
+        chunks.push(buffer.slice(0, count));
+        // Every chunk is re-scanned together with the earlier ones, since a
+        // reply can be split across reads. The total is small.
+        if (TerminalReply.scan(TerminalQuery.#concat(chunks)).complete) {
           break;
         }
         continue;
@@ -114,7 +170,60 @@ export class TerminalQuery {
       waitMsec = Math.min(waitMsec * 2, TerminalQuery.MAX_WAIT_MSEC);
     }
 
-    return text;
+    return TerminalQuery.#concat(chunks);
+  }
+
+  /**
+   * Concatenates arrays of bytes.
+   *
+   * @param {Array<Uint8Array>} chunks The arrays.
+   * @returns {Uint8Array} Their concatenation, a new array.
+   */
+  static #concat(chunks) {
+    const result = new Uint8Array(
+      chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+    let   offset = 0;
+
+    for (const chunk of chunks) {
+      result.set(chunk, offset);
+      offset += chunk.length;
+    }
+
+    return result;
+  }
+
+  /**
+   * Tells whether stdin is the terminal that {@link TerminalQuery.DEVICE}
+   * reaches, so that input read from the one belongs to the other.
+   *
+   * The direct comparison does not work: a descriptor opened on `/dev/tty`
+   * describes (to `fstat()`) the `/dev/tty` node itself, an indirection to
+   * "this process's controlling terminal," not the device behind it. So
+   * stdout stands in: the exchange happens only when stdout is a terminal,
+   * and the answer is only meaningful when that terminal is the controlling
+   * one (the color is wanted for stdout's terminal but asked of `/dev/tty`),
+   * which is how a program run from a shell finds itself. Stdin is the
+   * terminal when it is the same device as stdout, as told by the device
+   * number (`rdev`) that identifies a terminal however it was opened. The
+   * one way to fool this, stdin and stdout both redirected to some other
+   * terminal than the controlling one, is exotic enough to ignore.
+   *
+   * @returns {boolean} Whether stdin is the terminal.
+   */
+  static #stdinIsTerminal() {
+    try {
+      if (!isatty(0) || !isatty(1)) {
+        return false;
+      }
+
+      const stdinStat  = fstatSync(0);
+      const stdoutStat = fstatSync(1);
+
+      return stdinStat.isCharacterDevice()
+        && (stdinStat.rdev === stdoutStat.rdev);
+    } catch {
+      return false;
+    }
   }
 
   static {

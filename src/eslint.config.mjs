@@ -536,8 +536,9 @@ export default [
   // The CLI's conversation with the terminal, `@this/fvi`'s
   // `TerminalQuery`: the one file outside `bin/` that touches Node modules,
   // kept out of `bin/` so that it is a class of its own beside the pure
-  // `ColorMode` (see the coding guidelines, "Runtime neutrality"). It may
-  // import the filesystem and tty modules and nothing else from Node.
+  // `TerminalReply` and `ColorMode` (see the coding guidelines, "Runtime
+  // neutrality"). It may import the filesystem and tty modules and nothing
+  // else from Node.
   {
     files: inTrees('fvi/private/TerminalQuery.js'),
     rules: {

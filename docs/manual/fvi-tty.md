@@ -99,14 +99,31 @@ palettes, one for each color mode: `light`, for a light terminal background,
 and `dark`, for a dark one. `--tty-color-mode=<mode>` picks one; `auto`, the
 default, detects it: when stdout is a terminal, `fvi` asks the controlling
 terminal (`/dev/tty`) for its background color with the xterm query `ESC ]
-11 ; ? BEL` and waits up to 100 milliseconds for the reply, `ESC ] 11 ;
-rgb:<R>/<G>/<B>` terminated by `BEL` or by `ESC \`, each component one to
-four hex digits of which the first two (a single digit doubled) are its
-8-bit value; the mode is `light` when the color's luma, `0.299 R + 0.587 G +
-0.114 B`, is at least 128, and `dark` otherwise. With no reply, or when
-stdout is not a terminal, the mode is `light`. The exchange is silent: the
-terminal is put in raw mode for it and restored after, and no failure is
-reported. A `<mode>` other than those three is a usage error.
+11 ; ? BEL`, immediately followed by the Primary Device Attributes query
+`ESC [ c`. The reply to the first is `ESC ] 11 ; rgb:<R>/<G>/<B>` terminated
+by `BEL` or by `ESC \`, each component one to four hex digits of which the
+first two (a single digit doubled) are its 8-bit value; the mode is `light`
+when the color's luma, `0.299 R + 0.587 G + 0.114 B`, is at least 128, and
+`dark` otherwise. The second query is a sentinel: virtually every terminal
+answers it (`ESC [ ? <params> c`), and answers queries in order, so its
+reply means the terminal has said all it will, and `fvi` stops waiting. A
+terminal that answers neither is waited on for up to one second. With no
+reply to the first query, or when stdout is not a terminal, the mode is
+`light`. The exchange is silent: the terminal is put in raw mode for it and
+restored after, and no failure is reported. A `<mode>` other than those
+three is a usage error.
+
+The replies arrive on the terminal's input, mixed with anything typed or
+pasted that has not been read yet. When stdin is the same terminal, that
+input is not lost: `fvi` reads it as the start of stdin, in order. Input
+that arrives during the exchange itself, while the terminal is in raw mode,
+is not echoed and gets no line editing (a backspace or end-of-file key
+arrives as an ordinary character); the exchange takes one round trip to the
+terminal, so this is seldom noticeable. When stdin is not the terminal, the
+input that the exchange reads (typed ahead for whatever runs next) is lost. A
+reply that arrives after `fvi` has stopped waiting is left on the terminal's
+input. To avoid the exchange altogether, give `--tty-color-mode=light` or
+`dark`.
 
 These records, in FVAL, are the two palettes; `--tty-color-palette`
 reads the same form. The `light` palette:

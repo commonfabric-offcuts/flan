@@ -120,10 +120,10 @@ The other exception is the CLI's own conversation with the terminal,
 `fvi/private/TerminalQuery.js`, which asks the controlling terminal for its
 background color through `/dev/tty`: it is Node-only by nature (the CLI
 package is the Node program), and lives outside `bin/` only so that it is a
-class of its own beside the pure `ColorMode`, which parses the reply and is
-tested without a terminal. The linter carves out that file for the
-filesystem and tty modules. Any other use of a Node module outside `bin/` is
-still an error.
+class of its own beside the pure `TerminalReply` and `ColorMode`, which sort
+and parse the replies and are tested without a terminal. The linter carves out
+that file for the filesystem and tty modules. Any other use of a Node module
+outside `bin/` is still an error.
 
 ## Code comments
 
