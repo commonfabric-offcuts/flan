@@ -287,6 +287,24 @@ export class CharStream {
   }
 
   /**
+   * Gets the text from a position through the current position, as the
+   * stream keeps it for locating errors: for a parser which, having found an
+   * error, must look back at text it has already read to say where. Reading
+   * with located errors, any position at or after the start of the current
+   * value (see {@link #beginValue}) may be asked for; reading with minimal
+   * errors, no text is kept, and the answer is `null`. Asking costs time in
+   * proportion to the text kept, so it is meant for errors only.
+   *
+   * @param {number} position The absolute position, at or after the start of
+   *   the current value and at or before the current position.
+   * @returns {?string} The text, or `null` when reading with minimal errors.
+   */
+  retainedTextFrom(position) {
+    return this.#locator.textFrom(
+      position, this.#buffer.slice(0, this.#index));
+  }
+
+  /**
    * Consumes the maximal run of characters at the current position that a
    * run regex matches, returning it. The run may be any length, and may span
    * chunks.

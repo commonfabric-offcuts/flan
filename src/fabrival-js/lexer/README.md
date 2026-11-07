@@ -23,7 +23,10 @@ Either way, an error from a parser's document level carries `valueIndex`,
 the 0-based index of the value being read, and well-formed text is read by
 the same code at the same speed: the stream tracks positions only, and a
 location is worked out from a position (by the stream's private locator,
-which is all that differs) only when an error is made.
+which is all that differs) only when an error is made. For an error whose
+position was not kept while reading, a parser may also ask for the text the
+locator keeps (`retainedTextFrom()`, `null` in the minimal mode) and read it
+again.
 
 ## References
 

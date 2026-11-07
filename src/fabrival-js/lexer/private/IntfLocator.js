@@ -48,6 +48,20 @@ export class IntfLocator {
     throw FabrivalInternalError.abstractMethod('lineColumnAt');
   }
 
+  /**
+   * Gets the text from a position at or after the start of the current value
+   * through the end of the given text the stream still holds, if this
+   * locator keeps the text it would need to locate positions there.
+   *
+   * @param {number} position_unused The absolute position.
+   * @param {string} buffer_unused The stream's buffered text, up to the end
+   *   wanted.
+   * @returns {?string} The text, or `null` if this locator keeps none.
+   */
+  textFrom(position_unused, buffer_unused) {
+    throw FabrivalInternalError.abstractMethod('textFrom');
+  }
+
   static {
     Object.freeze(this);
   }

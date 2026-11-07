@@ -712,6 +712,40 @@ describe('CharStream over a chunk source', () => {
       { path: null, line: 3, column: 2, valueIndex: 0 });
   });
 
+  test('gives back the text it keeps, from a position through the current one', () => {
+    const text   = 'x'.repeat(50) + '\n' + 'y'.repeat(50) + '\u{1f600}z';
+    const chunky = new CharStream(chunkySource(text));
+    const whole  = new CharStream(text);
+
+    for (const stream of [chunky, whole]) {
+      stream.beginValue();
+      stream.advance(text.length - 1);
+
+      for (const position of [0, 49, 51, 101, text.length - 1]) {
+        expect(stream.retainedTextFrom(position))
+          .toBe(text.slice(position, text.length - 1));
+      }
+    }
+
+    expect(chunky._testing_bufferLength()).toBeLessThan(10);
+
+    const minimal = new CharStream(text, null, { errors: 'minimal' });
+
+    minimal.beginValue();
+    minimal.advance(10);
+    expect(minimal.retainedTextFrom(0)).toBeNull();
+  });
+
+  test('locates a duplicate record key the same in small chunks as in one', () => {
+    const text = '{\n  "k\\n": [{ a: 1 }, "}, a:"],\n  b: [: Abc@1: { c: 1 } :],'
+      + ' /* a: */ c: [# x: AQ #], "k\\n": 2\n}';
+
+    expect(() => Fval1Parser.parseOne(text))
+      .toThrow('3:54: Duplicate key: `k\\n`.');
+    expect(() => Fval1Parser.parseOne(chunkySource(text)))
+      .toThrow('3:54: Duplicate key: `k\\n`.');
+  });
+
   test('lets go of the text before the current value', () => {
     const text   = 'x'.repeat(100) + '\nyz';
     const stream = new CharStream(chunkySource(text));

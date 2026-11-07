@@ -237,7 +237,7 @@ export class BaseValueParser extends BaseParser {
       case 'punctuation': {
         switch (token.text) {
           case '[':  return this.#parseArrayRest();
-          case '{':  return this.#parseRecordRest();
+          case '{':  return this.#parseRecordRest(token);
           case '[:': return this.#parseInstanceRest();
           case '[#': return this.#parseHashFormRest();
           case '(':  return this.#partOrMismatch(position, token, 'a value');
@@ -321,6 +321,49 @@ export class BaseValueParser extends BaseParser {
 
       token = this._prot_next();
     }
+  }
+
+  /**
+   * Makes the error for a record literal, just read through its `}`, which
+   * names a key twice: located at the first key which repeats an earlier
+   * one. Nothing was kept while reading the record to locate it; instead,
+   * the record's text, which the stream keeps for locating errors, is read
+   * again from its `{` by a fresh parser of this one's grammar, noting each
+   * key's position until one repeats. Reading with minimal errors, the
+   * stream keeps no text and the error has no line or column to report, so
+   * there is no reading again.
+   *
+   * @param {Array<Array<*>>} entries The `[key, value]` entries, in order,
+   *   with a repeated key among them.
+   * @param {number} start The position of the record's `{`.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  #duplicateKeyError(entries, start) {
+    const stream = this._prot_stream;
+    const seen   = new Set();
+    let   at     = 0;
+
+    // There is a repeat, so this stops at it.
+    while (!seen.has(entries[at][0])) {
+      seen.add(entries[at][0]);
+      at++;
+    }
+
+    const key  = StringUtil.escapeContent(entries[at][0]);
+    const text = stream.retainedTextFrom(start);
+
+    if (text === null) {
+      return FabrivalSyntaxError.duplicateKey(key, stream.locationAt(start));
+    }
+
+    // The text read already, so it reads the same way again (with no parts:
+    // the record is a literal).
+    const Parser = /** @type {new (source: string) => BaseValueParser} */
+      (this.constructor);
+    const offset = new Parser(text).#repeatedKeyOffset();
+
+    return FabrivalSyntaxError.duplicateKey(
+      key, stream.locationAt(start + offset));
   }
 
   /**
@@ -795,15 +838,18 @@ export class BaseValueParser extends BaseParser {
   /**
    * Parses the rest of a record, after the `{`. A record literal may not
    * name a key twice; this is checked once the closing `}` is read, when it
-   * is known whether the record is a literal or a construction (which may).
+   * is known whether the record is a literal or a construction (which may),
+   * and costs nothing more than building the record: a repeat shows as a
+   * record with fewer properties than were written, and only then is the
+   * repeat located (see {@link #duplicateKeyError}).
    *
+   * @param {Token} open The `{` token.
    * @returns {FabricRecord|object} The record value, or the construction.
    */
-  #parseRecordRest() {
-    const parts     = this.#partCount;
-    const entries   = [];
-    const keyTokens = []; // For a duplicate key's location.
-    let   token     = this._prot_next();
+  #parseRecordRest(open) {
+    const parts   = this.#partCount;
+    const entries = [];
+    let   token   = this._prot_next();
 
     if (token.isPunctuation('}')) {
       return new FabricRecord(entries);
@@ -812,7 +858,6 @@ export class BaseValueParser extends BaseParser {
     for (;;) {
       const key = this.#recordKeyFrom(token);
 
-      keyTokens.push(token);
       this._prot_expectPunctuation(':');
 
       const value = this.#valueFrom(this._prot_next(), 'recordValue');
@@ -830,7 +875,7 @@ export class BaseValueParser extends BaseParser {
 
         if (record.size !== entries.length) {
           // The record kept fewer properties than were written.
-          throw BaseValueParser.#duplicateKeyError(entries, keyTokens);
+          throw this.#duplicateKeyError(entries, open.position);
         }
 
         return record;
@@ -839,6 +884,33 @@ export class BaseValueParser extends BaseParser {
       }
 
       token = this._prot_next();
+    }
+  }
+
+  /**
+   * Reads a record literal which names a key twice, from its `{`, as far as
+   * the first key which repeats an earlier one: for {@link
+   * #duplicateKeyError}, on a fresh parser over that record's text.
+   *
+   * @returns {number} The position of that key, in this parser's text.
+   */
+  #repeatedKeyOffset() {
+    const seen = new Set();
+
+    this._prot_next(); // The `{`.
+
+    for (;;) {
+      const token = this._prot_next();
+      const key   = this.#recordKeyFrom(token);
+
+      if (seen.has(key)) {
+        return token.position;
+      }
+
+      seen.add(key);
+      this._prot_expectPunctuation(':');
+      this.#valueFrom(this._prot_next());
+      this._prot_next(); // The `,`, since a repeat is yet to come.
     }
   }
 
@@ -943,29 +1015,6 @@ export class BaseValueParser extends BaseParser {
 
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
-
-  /**
-   * Makes the error for a record literal which names a key twice, located at
-   * the first key that repeats an earlier one.
-   *
-   * @param {Array<Array<*>>} entries The `[key, value]` entries, in order,
-   *   with a repeated key among them.
-   * @param {Array<Token>} keyTokens The key tokens, in the same order.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static #duplicateKeyError(entries, keyTokens) {
-    const seen = new Set();
-    let   at   = 0;
-
-    // There is a repeat, so this stops at it.
-    while (!seen.has(entries[at][0])) {
-      seen.add(entries[at][0]);
-      at++;
-    }
-
-    return FabrivalSyntaxError.duplicateKey(
-      StringUtil.escapeContent(entries[at][0]), keyTokens[at].location);
-  }
 
   /**
    * Gets the tag an unquoted tag token spells, which must be in the unquoted

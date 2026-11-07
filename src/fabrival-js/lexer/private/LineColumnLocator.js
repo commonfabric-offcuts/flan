@@ -92,6 +92,26 @@ export class LineColumnLocator {
   }
 
   /**
+   * Gets the text from a position at or after the start of the current value
+   * through the end of the given buffered text.
+   *
+   * @param {number} position The absolute position.
+   * @param {string} buffer The stream's buffered text, which runs from just
+   *   after the text discarded so far, up to the end wanted.
+   * @returns {string} The text.
+   */
+  textFrom(position, buffer) {
+    if (position < this.#countedPosition) {
+      throw FabrivalArgumentError.positionNotRetained(position);
+    }
+
+    // The pieces run from the counted position; the buffer follows them.
+    const text = this.#pieces.join('') + buffer;
+
+    return text.slice(position - this.#countedPosition);
+  }
+
+  /**
    * Counts and drops every discarded piece which ends at or before the start
    * of the current value.
    */

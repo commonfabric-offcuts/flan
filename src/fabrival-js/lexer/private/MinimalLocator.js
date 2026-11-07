@@ -41,6 +41,17 @@ export class MinimalLocator {
     return null;
   }
 
+  /**
+   * Gets no text: this locator keeps none.
+   *
+   * @param {number} position_unused The absolute position.
+   * @param {string} buffer_unused The stream's buffered text.
+   * @returns {null} Always `null`.
+   */
+  textFrom(position_unused, buffer_unused) {
+    return null;
+  }
+
   static {
     Object.freeze(this);
   }

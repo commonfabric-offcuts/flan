@@ -188,10 +188,16 @@ the errors the manual specifies, to the character, for those who want them.
   way, the message is the same; the located error prefixes it with
   `<path>:<line>:<column>: `, as the manual's errors page specifies, and the
   minimal one does not. Both carry the index of the value being read when
-  the document level was reading (`valueIndex`). There is no re-parse: the
-  located mode's only extra work on an error is the counting, over the text
-  of the value. A unit test reads every input of the conformance suite both
-  ways, whole and one character at a time, and checks the errors agree.
+  the document level was reading (`valueIndex`). The located mode's extra
+  work on an error is the counting, over the text of the value, with one
+  exception: a duplicate key in an FVAL1 record literal is found only at the
+  record's `}` (a record with fewer properties than were written), with no
+  key positions kept along the way, so the located mode reads the record's
+  text again from its `{` (`CharStream.retainedTextFrom()`, the text the
+  locator keeps anyway) with a fresh parser to find the repeated key's
+  position; the minimal mode, which has no position to report, skips that.
+  A unit test reads every input of the conformance suite both ways, whole
+  and one character at a time, and checks the errors agree.
 * **Where the time went.** Before this design, the stream counted lines and
   columns per character, each token copied and froze a location, every
   token and every run took a mark (a frozen object, tracked in a set), and
