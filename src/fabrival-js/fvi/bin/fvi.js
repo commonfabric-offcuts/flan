@@ -5,8 +5,9 @@
  * stderr, files, terminal facts, and version, and exits with its status.
  */
 
-import { closeSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
 import { argv, env, exit, stdout } from 'node:process';
+import { isatty } from 'node:tty';
 
 import { Fabrival } from '@this/fabrival';
 
@@ -61,6 +62,12 @@ function write(fd, text) {
 /**
  * Opens an input for reading in chunks: a file, or stdin for `-`.
  *
+ * A path that opens stdin's terminal by another name (`/dev/stdin`,
+ * `/dev/fd/0`, or the terminal's own device path) is read as stdin is, with
+ * {@link stdinPending} first: the pending input came from that terminal's
+ * input queue, which is the same queue whatever descriptor reads it, so it
+ * belongs at the front of what this input delivers.
+ *
  * @param {string} path The path.
  * @returns {{ read: Function, close: Function }} The open input.
  * @throws {Error} Thrown if the file cannot be opened.
@@ -74,14 +81,43 @@ function openSource(path) {
     throw new Error('Cannot open file.');
   }
 
+  const asStdin = (fd === 0) || isStdinTerminal(fd);
+
   return {
-    read:  (buffer) => (fd === 0) ? readStdin(buffer) : readSome(fd, buffer),
+    read:  (buffer) => asStdin ? readStdin(fd, buffer) : readSome(fd, buffer),
     close: () => {
       if (fd !== 0) {
         closeSync(fd);
       }
     }
   };
+}
+
+/**
+ * Tells whether a descriptor is the same terminal as stdin, as told by the
+ * device number (`rdev`) that identifies a terminal however it was opened.
+ *
+ * This does not recognize `/dev/tty`: a descriptor opened on it describes (to
+ * `fstat()`) the `/dev/tty` node itself, not the terminal behind it (see
+ * {@link TerminalQuery}). So input read by the background query is not given
+ * to an input opened as `/dev/tty`, and is lost if stdin is not read too.
+ *
+ * @param {number} fd The descriptor.
+ * @returns {boolean} Whether it is stdin's terminal.
+ */
+function isStdinTerminal(fd) {
+  try {
+    if (!isatty(0) || !isatty(fd)) {
+      return false;
+    }
+
+    const stdinStat = fstatSync(0);
+    const fdStat    = fstatSync(fd);
+
+    return stdinStat.isCharacterDevice() && (stdinStat.rdev === fdStat.rdev);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -106,16 +142,18 @@ function queryBackground() {
 }
 
 /**
- * Reads some bytes from stdin: first any of {@link stdinPending}, and then
- * from its descriptor, as {@link readSome} does.
+ * Reads some bytes from stdin, or from another descriptor on stdin's
+ * terminal: first any of {@link stdinPending}, and then from the descriptor,
+ * as {@link readSome} does.
  *
+ * @param {number} fd The descriptor, `0` or another on stdin's terminal.
  * @param {Uint8Array} buffer The buffer to read into.
  * @returns {number} How many bytes were read; `0` at the end of the input.
  * @throws {Error} Thrown on a read failure.
  */
-function readStdin(buffer) {
+function readStdin(fd, buffer) {
   if ((stdinPending.length === 0) || (buffer.length === 0)) {
-    return readSome(0, buffer);
+    return readSome(fd, buffer);
   }
 
   const count = Math.min(buffer.length, stdinPending.length);
