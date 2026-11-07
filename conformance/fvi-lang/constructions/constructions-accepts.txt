@@ -1,0 +1,95 @@
+#
+# Constructions: a parenthesized expression at each value position of a
+# compound literal (array element, hole count, record key and value,
+# instance tag and payload, hash tag and payload), nesting, and duplicate
+# record keys (the later wins in a construction), each as a `--no-read`
+# program.
+#
+
+$ fvi --no-read --write-format=compact '[1, (2)]; [(1), ([2].length)]'
+[1,2]
+[1,1]
+--
+
+$ fvi --no-read --write-format=compact '[void * (2), 1]; [void * ([1, 2, 3].length)]'
+[void*2,1]
+[void*3]
+--
+
+$ fvi --no-read --write-format=compact '[void, void * (1), void * 2, (1)]'
+[void*4,1]
+--
+
+$ fvi --no-read --write-format=compact '{ ("a"): 1 }; { ("x y"): (2) }; { a: ("b".length) }'
+{a:1}
+{"x y":2}
+{a:1}
+--
+
+$ fvi --no-read --write-format=compact '[: (@T@1): [(1)] :]; [: Abc@1: (2) :]'
+[:T@1:[1]:]
+[:Abc@1:2:]
+--
+
+$ fvi --no-read --write-format=compact '[: (@"Odd Tag"): (1) :].tag; [: (@widget): 1 :].tag'
+@"Odd Tag"
+@widget
+--
+
+$ fvi --no-read --write-format=compact '[# (@fid1): ([# 0x 01 #]) #].tag; [# (@fid1): AQ #]'
+@fid1
+[#fid1:AQ#]
+--
+
+$ fvi --no-read --write-format=compact '[# fid1: ([# 0x 0102 #]) #]; [# fid1:([# 0x 01 #]) #]'
+[#fid1:AQI#]
+[#fid1:AQ#]
+--
+
+$ fvi --no-read --write-format=compact '[# boop: ([# 0x 010203 #]) #].bytes.length'
+3
+--
+
+#
+# Nesting: parentheses inside a part, constructions inside a part, and
+# constructions inside a literal, which is then a construction too.
+#
+$ fvi --no-read --write-format=compact '[((1))]; [(([1, (2)][1]))]; [[[(3)]]]'
+[1]
+[2]
+[[[3]]]
+--
+
+$ fvi --no-read --write-format=compact '[((1)), [(2), ([3, (4)])]]; { a: { b: [(5)] } }'
+[1,[2,[3,4]]]
+{a:{b:[5]}}
+--
+
+$ fvi --no-read --write-format=compact '[( /* c */ 1 /* d */ ), (  [2]  [0]  )]'
+[1,2]
+--
+
+#
+# A construction is a base like any other, so steps apply to its value.
+#
+$ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }["a"]; [: T@1: (2) :].payload'
+2
+1
+2
+--
+
+#
+# Duplicate record keys in a construction: the later wins, whether either
+# key is literal or computed. (A record literal with no parts refuses a
+# duplicate key; see `constructions-rejects.txt`.)
+#
+$ fvi --no-read --write-format=compact '{ (("a")): 1, a: 2 }; { a: 1, ("a"): 2 }; { ("a"): 1, ("a"): (2) }'
+{a:2}
+{a:2}
+{a:2}
+--
+
+$ fvi --no-read --write-format=compact '{ a: (1), a: 2 }; { a: 1, a: 2, b: [(3)] }'
+{a:2}
+{a:2,b:[3]}
+--

@@ -1,0 +1,140 @@
+#
+# Each value position of a compound literal takes a parenthesized expression
+# in a program, and the same text fed as FVAL1 input (rather than as the
+# program) is refused, with the error a `(` has at that position in FVAL1.
+#
+
+element.fvi:
+[1, ([2].length)]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=element.fvi
+[1,1]
+--
+
+$ fvi --read-format=fval1:whole-file < element.fvi
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `(`; expected a value.
+--
+exit 1
+
+holeCount.fvi:
+[void * (2), 1]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=holeCount.fvi
+[void*2,1]
+--
+
+$ fvi --read-format=fval1:whole-file < holeCount.fvi
+--
+stderr:
+fvi: stdin:1:9: Unexpected token `(`; expected a number.
+--
+exit 1
+
+recordKey.fvi:
+{ ("a"): 1 }
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=recordKey.fvi
+{a:1}
+--
+
+$ fvi --read-format=fval1:whole-file < recordKey.fvi
+--
+stderr:
+fvi: stdin:1:3: Unexpected token `(`; expected a record key.
+--
+exit 1
+
+recordValue.fvi:
+{ a: ("b") }
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=recordValue.fvi
+{a:"b"}
+--
+
+$ fvi --read-format=fval1:whole-file < recordValue.fvi
+--
+stderr:
+fvi: stdin:1:6: Unexpected token `(`; expected a value.
+--
+exit 1
+
+instanceTag.fvi:
+[: (@T@1): 1 :]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=instanceTag.fvi
+[:T@1:1:]
+--
+
+$ fvi --read-format=fval1:whole-file < instanceTag.fvi
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `(`; expected a tag.
+--
+exit 1
+
+instancePayload.fvi:
+[: T@1: (1) :]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=instancePayload.fvi
+[:T@1:1:]
+--
+
+$ fvi --read-format=fval1:whole-file < instancePayload.fvi
+--
+stderr:
+fvi: stdin:1:9: Unexpected token `(`; expected a value.
+--
+exit 1
+
+hashTag.fvi:
+[# (@fid1): AQ #]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=hashTag.fvi
+[#fid1:AQ#]
+--
+
+$ fvi --read-format=fval1:whole-file < hashTag.fvi
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `(`; expected a base marker (`0x` or `base64`) or a tag.
+--
+exit 1
+
+hashPayload.fvi:
+[# fid1: ([# 0x 01 #]) #]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=hashPayload.fvi
+[#fid1:AQ#]
+--
+
+$ fvi --read-format=fval1:whole-file < hashPayload.fvi
+--
+stderr:
+fvi: stdin:1:10: Unexpected token `(`; expected base64 digits or `#]`.
+--
+exit 1
+
+nested.fvi:
+[[{ a: [(1)] }]]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=nested.fvi
+[[{a:[1]}]]
+--
+
+$ fvi --read-format=fval1:whole-file < nested.fvi
+--
+stderr:
+fvi: stdin:1:9: Unexpected token `(`; expected a value.
+--
+exit 1

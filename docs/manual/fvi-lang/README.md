@@ -61,13 +61,21 @@ chapter specifies them. The additions:
   prefixes and no version (`core.Globals`), or quoted (`[: "Odd Tag": 1 :]`).
   Such a value is a value like any other, but FVAL1 cannot write it; the
   [`debug` form](../formats/debug.md) can.
+* **Constructions.** Inside a compound literal, a parenthesized expression
+  may stand at a value position: an array element (`[1, (value)]`), a hole
+  count (`[void * (n)]`), a record key or value
+  (`{ (k): (value.length) }`), an instance's tag or payload
+  (`[: (t): (value) :]`), or a hash's tag or payload (`[# (t): (b) #]`).
+  Such a literal is a **construction**, which builds its value each time it
+  is evaluated. In FVAL1, a `(` in any of these places is a syntax error.
 * **Expression lists.** Several expressions separated by `;` are evaluated
   in order, in one environment, each yielding its own result:
   `value.type; value.length`.
 
-A literal remains purely literal: a variable inside one is a syntax error, as
-it is in FVAL1. And a literal never carries the `fval1:` format prefix, which
-names a text of FVAL1 rather than a part of a program.
+A word inside a literal is still never a variable: `[value]` is a syntax
+error, as it is in FVAL1, and the construction `[(value)]` is how to say it.
+And a literal never carries the `fval1:` format prefix, which names a text of
+FVAL1 rather than a part of a program.
 
 ## Expressions
 
@@ -91,10 +99,26 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   an instance or hash tag may be outside its FVAL1 syntax, quoted or unquoted
   (`[: "Odd Tag": 1 :]`, `[: widget: 1 :]`, `[: core.Globals: {} :]`), as the
   [`instance`](../formats/fval1/datatypes/instance.md#syntax) page describes.
-  FVAL1 input refuses such tags. A literal is purely literal: a
-  variable is not a reference inside one, so `[value]` is a syntax error, as
-  it is in any FVAL text. (Expressions that refer to variables from inside a
-  literal are not yet part of the language.)
+  FVAL1 input refuses such tags. A bare word is not a reference inside a
+  literal, so `[value]` is a syntax error, as it is in any FVAL text; a
+  parenthesized expression is, and makes the literal a construction.
+* A **construction** is a literal (an array, a record, an instance, or a
+  hash) with a parenthesized expression, a **part**, at one or more of its
+  value positions, directly or within a nested compound literal (which is
+  then a construction itself): `[1, (value)]`, `{ n: (value.length) }`,
+  `[[(value)]]`. The value positions are an array element, the count of a
+  hole run (`void * (n)`), a record key, a record value, an instance's tag
+  and payload, and a hash's tag and payload. Nothing else in a literal is
+  one: not the digits of a `bytes` value or of a hash payload (the payload as
+  a whole is the position, so `[# fid1: (b) #]` is a construction but
+  `[# fid1: 0x (b) #]` is a syntax error), not anything inside a primitive
+  form (`[: /epochDay: (n) :]` is a syntax error), and not the text of a
+  string or of a quoted symbol or tag (a string has no interpolation). A
+  part is a single expression in parentheses, just as a parenthesized base
+  is, so it may refer to variables, have steps, and hold parentheses and
+  constructions of its own: `[((value)), [(value[0]), ([1, (value[1])])]]`.
+  A literal with no parts is not a construction but a value, as it always
+  is.
 * A base may also be a **parenthesized expression**: `(` then a single
   expression (a base and its steps, not a list, so a `;` inside the
   parentheses is a syntax error, as is an empty `()`) then `)`. It evaluates
@@ -121,6 +145,10 @@ The language is designed around a small **base syntax** which is as free of
 operators as can be managed: a base is a variable, a literal, or a
 parenthesized expression, and a step is one of the two **member forms**,
 `.name` and `.name(arguments)`, where `name` is an identifier or a string.
+A literal with parenthesized parts, a construction, is base syntax too, not
+an operator: it is the literal's own syntax with expressions where values
+would be, and it means the value it builds, as the
+[evaluation](#evaluation) rules say.
 Everything else is an **operator form**, defined by a transformation into the
 base syntax rather than by a meaning of its own. Today there is one: the
 bracket form `a[k]` is defined as `a."[]"(k)`, a call of the method named
@@ -142,12 +170,15 @@ written out instead.
   runtime error. In particular, `.name` is never a way to get at a record
   property; records are always accessed with the bracket form.
 * `.name(arguments)` is the **method form**. It applies a named method to the
-  value, with zero or more arguments, each written in the ordinary value
-  syntax (any value, not just a string or integer; the method decides what it
-  accepts). Methods are likewise a matter of the value's type, and a name is
-  a getter or a method, never both: `.hashUsing` without parentheses is a
-  getter no type has, and `.length()` is a method no type has, each a runtime
-  error. A trailing comma in the argument list is a syntax error.
+  value, with zero or more arguments, each a literal (any value, not just a
+  string or integer; the method decides what it accepts). An argument may be
+  a construction, which is evaluated, in the same environment, before the
+  method is applied; an argument is not otherwise an expression, so a bare
+  `(` there is a syntax error. Methods are likewise a matter of the value's
+  type, and a name is a getter or a method, never both: `.hashUsing` without
+  parentheses is a getter no type has, and `.length()` is a method no type
+  has, each a runtime error. A trailing comma in the argument list is a
+  syntax error.
 * In both the getter and the method forms, the `name` after the `.` is an
   identifier or a string literal, as a record key, a tag, or a symbol's name
   may be: the string's content is the name, so `value."length"` is
@@ -218,14 +249,51 @@ $ fvi --no-read '(@sym).string; @sym.string'
 @sym.string
 ```
 
+Parts make a literal a construction, built from each value read:
+
+```
+$ fvi '{ n: (value.length), first: (value[0]) }' <<<'[10, 20]'
+{
+  first: 10,
+  n: 2
+}
+
+$ fvi --no-read '[void * (2), ([1, 2].length)]'
+[
+  void * 2,
+  2
+]
+```
+
 ## Evaluation
 
 * An expression is evaluated in an environment. The base evaluates to the
   value it names: for a variable, the value the environment binds to its
   name, and it is a runtime error if the environment binds no such name; for
-  a literal, the literal itself (parsed once, when the expression is); and
-  for a parenthesized expression, that expression's result, in the same
-  environment.
+  a literal, the literal itself (parsed once, when the expression is); for a
+  construction, the value it builds (below); and for a parenthesized
+  expression, that expression's result, in the same environment.
+* A construction is built anew each time it is evaluated. Its parts are
+  evaluated in the environment the construction is, left to right as
+  written, each once, and the value is the literal's with each part's
+  result in that part's place. Each position takes values of its own kind:
+  * An array element, a record value, or an instance payload takes any value.
+  * A record key takes a `string`, whose content is the key. Nothing is
+    converted to a key: `{ (1): 1 }` is a runtime error, not `{ 1: 1 }`.
+  * An instance or hash tag takes a `symbol`, whose string is the tag. Any
+    symbol will do, with the latitude the language's own tags have: whether
+    the tag fits the FVAL1 or FVJ1 tag syntax matters only when the value is
+    written in that format.
+  * A hash payload takes a `bytes` value, which must not be empty; its
+    length is not otherwise checked.
+  * A hole count takes an `integer`, which must be at least 1, as a literal
+    count must be; there is no maximum.
+
+  A record built this way may name a key more than once, by a literal key or
+  a part, and the later property wins: `{ (k): 1, a: 2 }` is `{ a: 2 }` when
+  `k` is `"a"`, and so is `{ a: (1), a: 2 }`. A
+  [record](../formats/fval1/datatypes/record.md) literal with no parts is
+  different: a repeated key in one is a syntax error, here as in FVAL1.
 * Steps are applied left to right. `value[1]["x"][2]` gets element 1 of the
   base, then property `"x"` of that, then element 2 of that.
 * The result of every step is itself an ordinary `FabricValue`: `.length`
@@ -262,19 +330,29 @@ to `undefined` or `null`. The system reports a runtime error due to:
 * An attempt to use a `.getter` form which the value's type does not have.
 * A method call which the value's type does not have, whose argument count is
   wrong, or whose arguments are not what the method accepts.
+* A part of a construction whose result is not what its position takes (a
+  record key which is not a string, a tag which is not a symbol, a hash
+  payload which is not a non-empty `bytes`, a hole count which is not a
+  positive integer), or whose own evaluation fails. The error names the
+  part.
 
-An error in the base or in any step is an error for the whole expression; no
-later step is evaluated. In an expression list, evaluation stops at the failing
-expression: the results of the expressions before it stand, and none after it is
-evaluated. The exact text of every runtime error is specified in the
+An error in the base, in any part of a construction, or in any step is an
+error for the whole expression; nothing after it is evaluated. In an
+expression list, evaluation stops at the failing expression: the results of
+the expressions before it stand, and none after it is evaluated. The exact
+text of every runtime error is specified in the
 [errors](../errors.md#runtime-errors) page.
 
 ## Grammar
 
 The syntax, in the [notation](../formats/fval1/README.md#notation) of the
 FVAL1 chapter. `identifier`, `string`, `integer`, and `value` are FVAL1's,
-and `literal` is any `value`, except that within it the instance and hash
-`tag` production is the language's own, below, in place of FVAL1's.
+and `literal` is any `value`, except that within it the productions below
+from `element` on are the language's own, in place of FVAL1's: an array's
+`element` and `hole`, a record's `property` and its key, `instance` and
+`hash`, and the instance and hash `tag`. Each adds `part`, a parenthesized expression, at
+a value position. Inside a primitive form (`[: /<type>: ... :]`), FVAL1's
+own productions apply, with no `part`.
 
 ```
 expressionList ::= expression (";" expression)* ";"?
@@ -284,12 +362,23 @@ variable       ::= identifier
 step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
 key            ::= string | integer
 name           ::= identifier | string
-arguments      ::= value ("," value)*
+arguments      ::= literal ("," literal)*
 
+part           ::= "(" expression ")"
+element        ::= value | hole | part
+hole           ::= "void" | "void" "*" (integer | part)
+property       ::= (recordKey | part) ":" (value | part)
+recordKey      ::= identifier | wholeNumber | string
+instance       ::= "[:" (tag | part) ":" (value | part) ":]"
+hash           ::= "[#" (tag | part) ":" (payload | part) "#]"
 tag            ::= (component ".")* component ("@" version)? | string
 
 a[k]  is defined as  a."[]"(k)
 ```
+
+Here `recordKey` is FVAL1's record `key`, renamed apart from a step's
+`key`, and `wholeNumber` and `payload` (a hash's digits) are FVAL1's. A
+`literal` with any `part` in it, at any depth, is a construction.
 
 ## References
 

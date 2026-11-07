@@ -8,7 +8,8 @@
 #
 # Runs every package's benchmark cases (`bench/*.bench.js` in each package of
 # the built tree `out/fabrival-js`: today, the FVAL1, FVJ1, and JSON writers
-# and readers) over a set of generated documents (a record-heavy array, an
+# and readers, and the language's literals and constructions read as
+# programs) over a set of generated documents (a record-heavy array, an
 # array of numbers, an array of long strings, and a stream of small values),
 # and reports megabytes of text per second and values per second. `--build`
 # runs `scripts/dev-build --js` first. The other options pass through to the

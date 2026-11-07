@@ -25,8 +25,11 @@ key      ::= identifier | wholeNumber | string
 * Quoted [`string`](string.md) syntax for keys can be used to represent
   arbitrary string keys, including ones with spaces or other non-identifier
   characters, and the empty string.
-* The same key may appear more than once. The last occurrence wins: `{ a: 1, a:
-  2 }` is the same record as `{ a: 2 }`.
+* A key may appear only once, however it is spelled: `{ a: 1, a: 2 }` and
+  `{ 10: 1, "10": 2 }` are syntax errors, as a duplicate key is in
+  [FVJ1](../../fvj1.md) and [JSON](../../json.md) text. (In the `fvi`
+  language, a record with computed parts may repeat a key; see the
+  [language page](../../../fvi-lang/README.md#evaluation).)
 
 Examples:
 

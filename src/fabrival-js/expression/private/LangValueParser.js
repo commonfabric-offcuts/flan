@@ -1,16 +1,28 @@
+import { FabrivalInternalError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
 
+import { Construction } from '#p/Construction';
+import { Part } from '#p/Part';
+
 /** @typedef {import('@this/lexer').Token} Token */
+/** @typedef {import('#x/Expression').Expression} Expression */
 
 /**
  * Parser for the value grammar of the `fvi` language syntax, the literals of
  * an expression, per the manual's `fvi` language page: FVAL1's value grammar
- * ({@link BaseValueParser}'s productions) with the broad tag forms, which
- * FVAL1 refuses, admitted. An instance or hash tag may be any string literal
- * (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an
- * optional version of at least 1, including those the tag syntax leaves out
- * (`core.Globals`, `a.b`). There is no document level here: an expression
+ * ({@link BaseValueParser}'s productions) with two extensions. The broad tag
+ * forms, which FVAL1 refuses, are admitted: an instance or hash tag may be
+ * any string literal (`"Odd Tag"`), or an unquoted `.`-joined run of
+ * identifiers with an optional version of at least 1, including those the
+ * tag syntax leaves out (`core.Globals`, `a.b`). And a parenthesized
+ * expression is admitted at each value position of a compound literal (an
+ * element, a hole count, a record key or value, an instance or hash tag or
+ * payload), as a {@link Part}, which makes the literal a
+ * {@link Construction}. There is no document level here: an expression
  * reads its literals one value at a time, and never takes a format prefix.
+ *
+ * The expression grammar itself is a subclass's, which reads the expression
+ * inside a part's parentheses ({@link #_impl_parseExpression}).
  */
 export class LangValueParser extends BaseValueParser {
   // @defaultConstructor
@@ -25,6 +37,45 @@ export class LangValueParser extends BaseValueParser {
    */
   _impl_checkTag(tag_unused, token_unused, isHash_unused) {
     // Nothing to check.
+  }
+
+  /**
+   * Makes a construction from the parts the base class hands over.
+   *
+   * @override
+   * @param {string} type The type.
+   * @param {Array<*>} parts The parts.
+   * @returns {Construction} The construction.
+   */
+  _impl_construct(type, parts) {
+    return new Construction(type, parts);
+  }
+
+  /**
+   * Parses one expression, after a `(` (which has been read), up to the `)`
+   * that closes it, which is left unconsumed.
+   *
+   * @abstract
+   * @returns {Expression} The expression.
+   */
+  _impl_parseExpression() {
+    throw FabrivalInternalError.abstractMethod('_impl_parseExpression');
+  }
+
+  /**
+   * Parses a part, after its `(`: an expression, then the `)`.
+   *
+   * @override
+   * @param {string} position The position.
+   * @returns {Part} The part.
+   */
+  _impl_parsePart(position) {
+    const mark       = this._prot_mark();
+    const expression = this._impl_parseExpression();
+
+    this._prot_expectPunctuation(')');
+
+    return new Part(position, `(${mark.textSince()}`, expression);
   }
 
   //

@@ -144,3 +144,18 @@ stderr:
 fvi: stdin:1:4: Not a primitive type name: `RegExp`.
 --
 exit 1
+
+#
+# A duplicate key in the payload record is refused as in any record.
+#
+
+reject-14.fval:
+[: /regExp: { source: "a", source: "b", flags: "", flavor: "f" } :]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-14.fval
+--
+stderr:
+fvi: stdin:1:28: Duplicate key: `source`.
+--
+exit 1

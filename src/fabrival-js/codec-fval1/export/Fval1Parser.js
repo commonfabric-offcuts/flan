@@ -18,7 +18,11 @@ import { TagSyntax } from '@this/util';
  * (both `@this/util`'s `TagSyntax`), written unquoted. A quoted tag, or an
  * unquoted one beyond its syntax (`widget` for an instance, `core.Globals`
  * for either), is a syntax error here; such tags are the
- * `fvi` language syntax's, which reads them in an expression.
+ * `fvi` language syntax's, which reads them in an expression. FVAL1 admits
+ * no parts inside a compound literal (it leaves
+ * {@link BaseValueParser#_impl_parsePart} unimplemented), so a `(` is the
+ * same syntax error at every value position as anywhere else a value is
+ * required.
  *
  * Both entry points take the read options of `@this/lexer`'s `CharStream`,
  * of which `errors` chooses between `located` errors (the default: line and
@@ -52,7 +56,8 @@ export class Fval1Parser extends BaseValueParser {
         return;
       }
 
-      yield this._prot_valueFrom(token);
+      // FVAL1 admits no parts, so there are no constructions.
+      yield /** @type {BaseFabricValue} */ (this._prot_valueFrom(token));
     }
   }
 
@@ -73,7 +78,9 @@ export class Fval1Parser extends BaseValueParser {
       throw FabrivalSyntaxError.noValue(first.location);
     }
 
-    const result = this._prot_valueFrom(first);
+    // FVAL1 admits no parts, so there are no constructions.
+    const result =
+      /** @type {BaseFabricValue} */ (this._prot_valueFrom(first));
     const next   = this._prot_next();
 
     if (next.kind !== 'end') {

@@ -365,7 +365,11 @@ function that writes the text it reads (once, before timing), optionally a
 function that prepares that text (to UTF-8 bytes, say), and a function that
 reads it back; those are the readers of the same formats, with each `errors`
 read option (`-read` located, `-read-minimal`), and reading bytes as `fvi`
-does, in 64 KiB chunks through the UTF-8 decoder (`-read-bytes`). Each case
+does, in 64 KiB chunks through the UTF-8 decoder (`-read-bytes`); and
+reading a document as an `fvi` language program (`@this/expression`), one
+expression per value, parsed and evaluated, with each value written as its
+literal (`lang-literal-read`) or as a construction, every array element and
+record value parenthesized (`lang-construction-read`). Each case
 is timed over four generated documents (a record-heavy array, an array of
 numbers, an array of long strings, and a stream of small values, written one
 at a time, and read as one text of one value per line). Each case reports

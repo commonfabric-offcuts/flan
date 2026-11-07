@@ -59,6 +59,58 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A runtime error which occurred while evaluating one part of a
+   * construction (a parenthesized expression inside a compound literal),
+   * wrapped to say which part.
+   *
+   * @param {string} partName What the part is, in words, such as `array
+   *   element` or `record key`.
+   * @param {string} partText Source text of the part, parentheses included.
+   * @param {FabrivalRuntimeError} cause The underlying error.
+   * @returns {FabrivalRuntimeError} The error, with `cause` set.
+   */
+  static inPart(partName, partText, cause) {
+    return new FabrivalRuntimeError(
+      `In ${partName} \`${partText}\`: ${cause.message}`, { cause });
+  }
+
+  /**
+   * A construction's hash payload which is an empty `bytes` value.
+   *
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static hashPayloadEmpty() {
+    return new FabrivalRuntimeError('Hash payload must be non-empty.');
+  }
+
+  /**
+   * A construction's hole count which is an integer less than 1.
+   *
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static holeCountNotPositive() {
+    return new FabrivalRuntimeError('Hole count must be a positive integer.');
+  }
+
+  /**
+   * A part of a construction whose value is of a type its position does not
+   * take, such as a record key which is not a string.
+   *
+   * @param {string} partName What the part is, in words, such as `record
+   *   key`; its first letter is capitalized in the message.
+   * @param {string} expectedTypeName The type the part must have.
+   * @param {string} actualTypeName The type it has.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static partWrongType(partName, expectedTypeName, actualTypeName) {
+    const name = partName[0].toUpperCase() + partName.slice(1);
+
+    return new FabrivalRuntimeError(
+      `${name} must be a value of type \`${expectedTypeName}\`;`
+      + ` got \`${actualTypeName}\`.`);
+  }
+
+  /**
    * A `.errorKind` access on an `unavailable` whose reason carries no kind.
    *
    * @param {string} reason The value's reason.

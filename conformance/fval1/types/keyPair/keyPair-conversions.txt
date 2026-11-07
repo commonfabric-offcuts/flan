@@ -31,11 +31,3 @@ source-3.fval:
 $ fvi --write-format=compact < source-3.fval
 [:/keyPair:{algorithm:"a",privateKey:[#0x 0b#],publicKey:[#0x 0a#]}:]
 --
-
-source-4.fval:
-[: /keyPair: { algorithm: "a", algorithm: "b", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } :]
---
-
-$ fvi --write-format=compact < source-4.fval
-[:/keyPair:{algorithm:"b",privateKey:[#0x 02#],publicKey:[#0x 01#]}:]
---

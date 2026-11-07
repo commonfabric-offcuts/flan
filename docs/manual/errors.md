@@ -219,6 +219,13 @@ Each of these is located at the start of the offending token.
 * `Invalid record key: `<word>`.` -- An unquoted record key (a word or number
   token) which is neither an identifier nor a minimal whole number, such as
   `01` or `a@1`.
+* `` Duplicate key: `<key>`. `` -- A record literal naming one key twice,
+  however it is spelled: `{ a: 1, "a": 2 }`. Located at the first key which
+  repeats an earlier one. The check is made when the record's closing `}` is
+  read, so any syntax error before that point, a duplicate key in a nested
+  record included, is the one reported. (A construction in the `fvi` language
+  may repeat a key; see the [language page](./fvi-lang/README.md#evaluation).)
+  JSON and FVJ1 objects have the same message, [below](#json-syntax-errors).
 * `Invalid tag: `<word>`.` -- An unquoted instance or hash tag (a word or
   number token) whose name is not a `.`-joined sequence of identifiers, such
   as `a.1`.
@@ -328,7 +335,8 @@ token (a key's location is that of the key):
 * `Control character in a string must be escaped.` -- A character below U+0020
   inside a string, unescaped. Located at the character.
 * `` Duplicate key: `<key>`. `` -- An object naming one key twice. Located at
-  the second occurrence.
+  the second occurrence. (A record literal in FVAL1 has the same message,
+  [above](#something-present-but-wrong).)
 
 ### FVJ1 syntax errors
 
@@ -396,6 +404,24 @@ reported without the `In step` wrapper, is an unbound variable:
   the environment does not bind. (`fvi` finds this before evaluating anything
   and reports it as a usage error instead.)
 
+An error in a part of a [construction](./fvi-lang/README.md#expressions) (a
+parenthesized expression inside a compound literal) names that part in the
+same way:
+
+```
+In <part> `<text>`: <message>
+```
+
+`<part>` says which position the part is at: `array element`, `hole count`,
+`record key`, `record value`, `instance tag`, `instance payload`, `hash tag`,
+or `hash payload`. `<text>` is the part's source text as written, from its
+`(` through its `)`. `<message>` is the error in the part's expression,
+with its own `In step` or `In <part>` wrapper if it has one, or one of the
+part entries in the catalog below. So `[(value[5])]` against `[1]` reports
+`` In array element `(value[5])`: In step `[5]`: Index 5 out of range
+(length 1). `` A construction as a method argument is part of that step, so
+its error is wrapped in the step's as well.
+
 ### Runtime error catalog
 
 * `Cannot get `.<name>` of a value of type `<type>`.` -- A getter-form step
@@ -442,6 +468,19 @@ reported without the `In step` wrapper, is an unbound variable:
 * `Cannot hash a value of type `<type>` with `<name>`.` -- `.hashUsing()` (or
   `.hash`, with that default) on a value the algorithm is not defined for,
   as `sha256` is defined only for `bytes`.
+* `<Part> must be a value of type `<expected>`; got `<actual>`.` -- A part
+  of a construction whose result is of a type its position does not take.
+  `<Part>` is the position's name with its first letter capitalized, and
+  `<expected>` is what it takes: `Record key` takes `string`, `Instance tag`
+  and `Hash tag` take `symbol`, `Hash payload` takes `bytes`, and `Hole
+  count` takes `integer`. So `{ (1): 1 }` reports `` In record key `(1)`:
+  Record key must be a value of type `string`; got `integer`. ``
+* `Hole count must be a positive integer.` -- A construction's hole count
+  which is an integer less than 1. (The same text is the syntax error for a
+  literal count.)
+* `Hash payload must be non-empty.` -- A construction's hash payload which
+  is an empty `bytes` value. (The same text is the syntax error for a
+  literal payload.)
 
 ### FVAL1 encoding errors
 
@@ -494,7 +533,8 @@ no `In step` prefix:
 The `fvi` tool names each input (`stdin`, a file path, or `--read-value #<N>`)
 as the source path, and reports a language-level error on stderr as one line:
 for a syntax error, `fvi: <source>:<line>:<column>: <message>`, and for a
-runtime error, `fvi: <source>: In step ...`. A program that does not parse is
+runtime error, `fvi: <source>: In step ...` (or `In <part> ...`, for one in
+a construction). A program that does not parse is
 a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with
 `<path>:` before the line when the program is loaded from a file
 (`--load-from`). See the [`fvi` manual](./fvi.md).

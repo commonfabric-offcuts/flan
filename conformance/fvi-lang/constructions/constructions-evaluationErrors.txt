@@ -1,0 +1,156 @@
+#
+# Runtime errors in constructions: a part whose result is not of a type its
+# position takes (record key, instance and hash tag, hash payload, hole
+# count), and an error inside a part's own evaluation, each naming the part.
+#
+
+value.fval:
+[1]
+--
+
+$ fvi --no-read '{ (1): 1 }'
+--
+stderr:
+fvi: In record key `(1)`: Record key must be a value of type `string`; got `integer`.
+--
+exit 1
+
+$ fvi --no-read '{ (@a): 1 }'
+--
+stderr:
+fvi: In record key `(@a)`: Record key must be a value of type `string`; got `symbol`.
+--
+exit 1
+
+$ fvi --no-read '[: ("Abc@1"): 1 :]'
+--
+stderr:
+fvi: In instance tag `("Abc@1")`: Instance tag must be a value of type `symbol`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '[: (1): 1 :]'
+--
+stderr:
+fvi: In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `integer`.
+--
+exit 1
+
+$ fvi --no-read '[# ("fid1"): AQ #]'
+--
+stderr:
+fvi: In hash tag `("fid1")`: Hash tag must be a value of type `symbol`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '[# x: ("s") #]'
+--
+stderr:
+fvi: In hash payload `("s")`: Hash payload must be a value of type `bytes`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '[# x: ([# 0x #]) #]'
+--
+stderr:
+fvi: In hash payload `([# 0x #])`: Hash payload must be non-empty.
+--
+exit 1
+
+$ fvi --no-read '[void * ("2")]'
+--
+stderr:
+fvi: In hole count `("2")`: Hole count must be a value of type `integer`; got `string`.
+--
+exit 1
+
+$ fvi --no-read '[void * (2.0)]'
+--
+stderr:
+fvi: In hole count `(2.0)`: Hole count must be a value of type `integer`; got `float`.
+--
+exit 1
+
+$ fvi --no-read '[void * (0)]'
+--
+stderr:
+fvi: In hole count `(0)`: Hole count must be a positive integer.
+--
+exit 1
+
+$ fvi --no-read '[void * (-3)]'
+--
+stderr:
+fvi: In hole count `(-3)`: Hole count must be a positive integer.
+--
+exit 1
+
+$ fvi '[(value[5])]' < value.fval
+--
+stderr:
+fvi: stdin: In array element `(value[5])`: In step `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi '{ a: (value.x) }' < value.fval
+--
+stderr:
+fvi: stdin: In record value `(value.x)`: In step `.x`: Cannot get `.x` of a value of type `array`.
+--
+exit 1
+
+$ fvi '[: T@1: (value["a"]) :]' < value.fval
+--
+stderr:
+fvi: stdin: In instance payload `(value["a"])`: In step `["a"]`: Index must be an integer; got a value of type `string`.
+--
+exit 1
+
+$ fvi '[[(value[5])]]' < value.fval
+--
+stderr:
+fvi: stdin: In array element `(value[5])`: In step `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi '[([(value[5])][0])]' < value.fval
+--
+stderr:
+fvi: stdin: In array element `([(value[5])][0])`: In array element `(value[5])`: In step `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi '[(value[5])].length' < value.fval
+--
+stderr:
+fvi: stdin: In array element `(value[5])`: In step `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+$ fvi '[1].hashUsing([(value[5])])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.hashUsing([(value[5])])`: In array element `(value[5])`: In step `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# Parts are evaluated left to right, so the first failing one is reported.
+#
+$ fvi '[(value[7]), (value[5])]' < value.fval
+--
+stderr:
+fvi: stdin: In array element `(value[7])`: In step `[7]`: Index 7 out of range (length 1).
+--
+exit 1
+
+#
+# A variable inside a part must be bound like any other.
+#
+$ fvi --no-read '[(value)]'
+--
+stderr:
+fvi: Unbound variable: `value` (there is no input with `--no-read`).
+Try `fvi --help`.
+--
+exit 2

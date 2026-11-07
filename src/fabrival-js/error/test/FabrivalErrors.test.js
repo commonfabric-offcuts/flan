@@ -36,6 +36,19 @@ describe('FabrivalRuntimeError', () => {
     expect(error.cause).toBe(cause);
   });
 
+  test('`inPart()` prefixes the part and keeps the cause', () => {
+    const cause = FabrivalRuntimeError.holeCountNotPositive();
+    const error = FabrivalRuntimeError.inPart('hole count', '(0)', cause);
+
+    expect(error.message).toBe('In hole count `(0)`: Hole count must be a positive integer.');
+    expect(error.cause).toBe(cause);
+  });
+
+  test('`partWrongType()` names the part, capitalized', () => {
+    expect(FabrivalRuntimeError.partWrongType('record key', 'string', 'integer').message)
+      .toBe('Record key must be a value of type `string`; got `integer`.');
+  });
+
   test('the evaluator wraps the underlying error', () => {
     let caught = null;
 

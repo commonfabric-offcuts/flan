@@ -188,3 +188,18 @@ stderr:
 fvi: stdin:1:4: Not a primitive type name: `KeyPair`.
 --
 exit 1
+
+#
+# A duplicate key in the payload record is refused as in any record.
+#
+
+reject-18.fval:
+[: /keyPair: { algorithm: "a", algorithm: "b", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } :]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-18.fval
+--
+stderr:
+fvi: stdin:1:32: Duplicate key: `algorithm`.
+--
+exit 1

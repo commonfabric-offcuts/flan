@@ -1,7 +1,7 @@
 import {
   FabricBytes, FabricHash, FabricInstance, FabricInteger, FabricSymbol
 } from '@this/data-model';
-import { FabrivalSyntaxError } from '@this/error';
+import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
 
 import { LangValueParser } from '#p/LangValueParser';
@@ -11,6 +11,20 @@ const parse = (text) => new LangValueParser(text).parseValue();
 describe('LangValueParser', () => {
   test('is a value parser', () => {
     expect(new LangValueParser('1')).toBeInstanceOf(BaseValueParser);
+  });
+
+  test.each`
+    text                    | message
+    ${'{ a: 1, a: 2 }'}     | ${'1:9: Duplicate key: `a`.'}
+    ${'[{ a: 1, "a": 2 }]'} | ${'1:10: Duplicate key: `a`.'}
+  `('refuses a duplicate key in a record literal: $text', ({ text, message }) => {
+    expect(() => parse(text)).toThrow(message);
+    expect(() => parse(text)).toThrow(FabrivalSyntaxError);
+  });
+
+  test('leaves the expression inside a part to a subclass', () => {
+    expect(() => parse('[(1)]')).toThrow(FabrivalInternalError);
+    expect(parse('[1]').typeName).toBe('array');
   });
 
   test.each`

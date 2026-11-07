@@ -1,0 +1,42 @@
+#
+# A construction is built anew from each value read: its parts are
+# evaluated against each one.
+#
+
+values.fval:
+[1, 2]
+"abc"
+[: T@1: null :]
+--
+
+$ fvi --write-format=compact '{ n: (value.type), v: (value) }' < values.fval
+{n:@array,v:[1,2]}
+{n:@string,v:"abc"}
+{n:@instance,v:[:T@1:null:]}
+--
+
+$ fvi --write-format=compact '[(value), void * (2)][0]; { (value.type.string): 1 }' < values.fval
+[1,2]
+{array:1}
+"abc"
+{string:1}
+[:T@1:null:]
+{instance:1}
+--
+
+lengths.fval:
+[1]
+[1, 2, 3]
+--
+
+$ fvi --write-format=compact '[void * (value.length), (value[0])]' < lengths.fval
+[void,1]
+[void*3,1]
+--
+
+$ fvi --write-format=compact '[: (@T@1): { n: (value.length) } :]; [[(value[0])]][0][0]' < lengths.fval
+[:T@1:{n:1}:]
+1
+[:T@1:{n:3}:]
+1
+--

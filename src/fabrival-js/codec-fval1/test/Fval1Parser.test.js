@@ -135,8 +135,24 @@ describe('parseOne()', () => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
 
-  test('keeps the last of duplicate record keys', () => {
-    expect(compact('{ a: 1, b: 2, a: 3 }')).toBe('{a:3,b:2}');
+  test.each`
+    text                                 | message
+    ${'{ a: 1, a: 2 }'}                  | ${'1:9: Duplicate key: `a`.'}
+    ${'{ a: 1, b: 2, "a": 3 }'}          | ${'1:15: Duplicate key: `a`.'}
+    ${'{ 10: 1, "10": 2 }'}              | ${'1:10: Duplicate key: `10`.'}
+    ${'{ a: 1, a: 2, a: 3 }'}            | ${'1:9: Duplicate key: `a`.'}
+    ${'{ "x\\ny": 1, "x\\ny": 2 }'}      | ${'1:14: Duplicate key: `x\\ny`.'}
+    ${'[{ a: 1 },\n { b: 1, b: 2 }]'}    | ${'2:10: Duplicate key: `b`.'}
+    ${'{ a: 1, a: { b: 1, b: 2 } }'}     | ${'1:20: Duplicate key: `b`.'}
+    ${'{ a: 1, a: 2, b: }'}              | ${'1:18: Unexpected token `}`; expected a value.'}
+  `('refuses a duplicate record key, checked at the `}`: $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
+  });
+
+  test('takes the same key in different records', () => {
+    expect(compact('{ a: { a: 1 }, b: [{ a: 2 }, { a: 3 }] }'))
+      .toBe('{a:{a:1},b:[{a:2},{a:3}]}');
   });
 
   test.each`
@@ -329,6 +345,32 @@ describe('BaseValueParser', () => {
     expect(new BaseValueParser('[1, "x"]').parseValue().typeName)
       .toBe('array');
   });
+
+  test('admits no parts by default', () => {
+    expect(() => new BaseValueParser('[(1)]').parseValue())
+      .toThrow('1:2: Unexpected token `(`; expected a value.');
+  });
+});
+
+describe('a `(` at a value position of a compound literal', () => {
+  test.each`
+    text                    | message
+    ${'[(x)]'}              | ${'1:2: Unexpected token `(`; expected a value.'}
+    ${'[1, (x)]'}           | ${'1:5: Unexpected token `(`; expected a value.'}
+    ${'[void * (2)]'}       | ${'1:9: Unexpected token `(`; expected a number.'}
+    ${'{ (k): 1 }'}         | ${'1:3: Unexpected token `(`; expected a record key.'}
+    ${'{ a: (x) }'}         | ${'1:6: Unexpected token `(`; expected a value.'}
+    ${'[: (t): 1 :]'}       | ${'1:4: Unexpected token `(`; expected a tag.'}
+    ${'[: Abc@1: (x) :]'}   | ${'1:11: Unexpected token `(`; expected a value.'}
+    ${'[# (t): AQ #]'}      | ${'1:4: Unexpected token `(`; expected a base marker (`0x` or `base64`) or a tag.'}
+    ${'[# fid1: (e) #]'}    | ${'1:10: Unexpected token `(`; expected base64 digits or `#]`.'}
+    ${'[# fid1:(e) #]'}     | ${'1:9: Unexpected token `(`; expected base64 digits or `#]`.'}
+    ${'[[[(x)]]]'}          | ${'1:4: Unexpected token `(`; expected a value.'}
+    ${'(1)'}                | ${'1:1: Unexpected token `(`; expected a value.'}
+  `('is the syntax error it always was in FVAL1: $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
+  });
 });
 
 describe('the `errors` read option', () => {
@@ -368,6 +410,23 @@ describe('the `errors` read option', () => {
     expect(error.message).toBe('Expected `,` or `]`.');
     expect([error.path, error.line, error.column, error.valueIndex])
       .toStrictEqual(['f', null, null, 0]);
+  });
+
+  test('a duplicate key is located at its second occurrence, in a stream too', () => {
+    for (const errors of ['located', 'minimal']) {
+      const error = errorOf(() => {
+        const stream = Fval1Parser.parseStream(
+          '1\n{\n  a: 1,\n  a: 2\n}', null, { errors });
+        for (const value_unused of stream) {
+          // Nothing to do.
+        }
+      });
+
+      expect(error.message).toBe((errors === 'located')
+        ? '4:3: Duplicate key: `a`.'
+        : 'Duplicate key: `a`.');
+      expect(error.valueIndex).toBe(1);
+    }
   });
 
   test('in a stream, the error says which value was being read', () => {

@@ -100,7 +100,7 @@ export class JsonReader {
       const key = token.value;
 
       if (keys.has(key)) {
-        throw FabrivalSyntaxError.jsonDuplicateKey(key, token.location);
+        throw FabrivalSyntaxError.duplicateKey(key, token.location);
       }
 
       keys.add(key);

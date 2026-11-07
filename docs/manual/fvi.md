@@ -333,7 +333,8 @@ $ fvi --no-read --write-format=compact '"漢字".displayWidth; { a: [1, 2] }["a"
 ```
 
 A runtime error in this mode is reported without a source name, since there
-is none: ``fvi: In step `<step>`: <message>``.
+is none: ``fvi: In step `<step>`: <message>``, or ``fvi: In <part> `<text>`:
+<message>`` for one in a part of a construction.
 
 ### Reading FVJ1
 
@@ -751,12 +752,14 @@ fvi: <source>: In step `<step>`: <message>   (a runtime error)
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
 `--read-value #<N>` for the N-th `--read-value` option; with `--no-read` there
 is no source, and the runtime-error form is `fvi: In step ...` with no
-`<source>:` part. The rest is the error's message, which the manual's [errors
-page](./errors.md) specifies exactly, so every implementation of `fvi` reports
-the same text. An expression that does not parse is reported as a usage error,
-`fvi: Invalid expression: <line>:<column>: <message>`, with the same `<message>`
-the errors page specifies; for a program loaded with `--load-from`, the location
-is `<path>:<line>:<column>`.
+`<source>:` part. A runtime error in a part of a construction begins
+``In <part> `<text>`:`` where the other begins ``In step `<step>`:``. The
+rest is the error's message, which the manual's [errors page](./errors.md)
+specifies exactly, so every implementation of `fvi` reports the same text. An
+expression that does not parse is reported as a usage error, `fvi: Invalid
+expression: <line>:<column>: <message>`, with the same `<message>` the errors
+page specifies; for a program loaded with `--load-from`, the location is
+`<path>:<line>:<column>`.
 
 ## Typical shell usage
 

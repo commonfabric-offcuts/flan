@@ -5,7 +5,7 @@ import {
   FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
-import { Base64Url, IdentifierUtil, TagSyntax } from '@this/util';
+import { Base64Url, IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
@@ -34,6 +34,15 @@ import { BaseParser } from '#x/BaseParser';
  * Just after `[#`, the parser looks at the stream itself to tell a base
  * marker (a `bytes` value) from a tag (a `hash` value).
  *
+ * A grammar may also admit **parts** at the value positions of a compound
+ * literal (FVAL1 admits none): each begins with a `(` where FVAL1 would
+ * have a value, a key, a tag, a payload, or a hole count, and the concrete
+ * grammar reads it ({@link #_impl_parsePart}). A compound literal with any
+ * part inside it, at any depth, is not a value but a **construction**,
+ * which the concrete grammar makes from the parts this class hands it
+ * ({@link #_impl_construct}). One with none is a value, made here exactly
+ * as it would be with no such grammar.
+ *
  * Every character and token this class reads comes through
  * {@link BaseParser}'s seams: the `CharStream` (`_prot_stream`), the
  * tokenizers built on it, and `_prot_next()` / `_prot_peek()`. Locations are
@@ -48,6 +57,19 @@ export class BaseValueParser extends BaseParser {
 
   /** @type {Base64UrlTokenizer} Tokenizer for base64 digits in a `[# #]`. */
   #base64UrlTokenizer;
+
+  /**
+   * @type {number} How many parts (see {@link #_impl_parsePart}) have been
+   * read so far. A compound literal compares the count before and after its
+   * contents to tell whether it is a construction.
+   */
+  #partCount = 0;
+
+  /**
+   * @type {number} How many primitive forms are being read, one inside
+   * another. No part is admitted anywhere inside one.
+   */
+  #primitiveDepth = 0;
 
   /**
    * Constructs an instance.
@@ -70,9 +92,11 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses one value, consuming its tokens.
+   * Parses one value, consuming its tokens. In a grammar which admits parts,
+   * the result is a construction (see {@link #_impl_construct}) if the
+   * value is a compound literal with parts inside it.
    *
-   * @returns {BaseFabricValue} The value.
+   * @returns {BaseFabricValue|object} The value, or the construction.
    */
   parseValue() {
     return this.#valueFrom(this._prot_next());
@@ -109,7 +133,7 @@ export class BaseValueParser extends BaseParser {
    * read the first token to decide what it is looking at.
    *
    * @param {object} token The first token.
-   * @returns {BaseFabricValue} The value.
+   * @returns {BaseFabricValue|object} The value, or the construction.
    */
   _prot_valueFrom(token) {
     return this.#valueFrom(token);
@@ -136,13 +160,63 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Makes a construction: what a compound literal is when it has parts
+   * inside it (see {@link #_impl_parsePart}), directly or within a nested
+   * compound literal, which is then a construction itself. This class calls
+   * it only once a part has been read, so a grammar which admits none need
+   * not implement it. The parts, by type:
+   *
+   * * `array`: the elements in order, each a value, a hole (`Hole.INSTANCE`,
+   *   one per hole of a `void` or a `void * <N>`), a part (the count's, for
+   *   a `void * (...)`), or a construction.
+   * * `record`: the `[key, value]` entries in order, each key a string or a
+   *   part, each value a value, a part, or a construction.
+   * * `instance`: `[tag, payload]`, the tag a symbol or a part, the payload a
+   *   value, a part, or a construction.
+   * * `hash`: `[tag, payload]`, the tag a symbol or a part, the payload a
+   *   `bytes` value or a part.
+   *
+   * @abstract
+   * @param {string} type_unused The type: `array`, `record`, `instance`, or
+   *   `hash`.
+   * @param {Array<*>} parts_unused The parts, as above.
+   * @returns {object} The construction, which must not be a value.
+   */
+  _impl_construct(type_unused, parts_unused) {
+    throw FabrivalInternalError.abstractMethod('_impl_construct');
+  }
+
+  /**
+   * Parses a part: what the grammar admits, beyond FVAL1, at a value position
+   * of a compound literal where the next token is a `(`, which has just been
+   * read. The positions: `element` (an array element), `holeCount` (the
+   * count of a `void * <N>`), `recordKey`, `recordValue`, `instanceTag`,
+   * `instancePayload`, `hashTag`, and `hashPayload`. Nothing inside a
+   * primitive form is such a position. A grammar which admits no parts
+   * leaves this unimplemented: this default returns `null`, and the `(` is
+   * then the syntax error it would be with no such hook.
+   *
+   * @param {string} position_unused The position, as above.
+   * @returns {?object} The part, which must not be a value, consumed through
+   *   its closing `)`; or `null` if the grammar admits none, with nothing
+   *   more consumed.
+   */
+  _impl_parsePart(position_unused) {
+    return null;
+  }
+
+  /**
    * Parses one value whose first token has been read, consuming the rest of
-   * its tokens.
+   * its tokens. At a value position of a compound literal, a part (see
+   * {@link #_impl_parsePart}) is admitted in its place.
    *
    * @param {object} token The first token.
-   * @returns {BaseFabricValue} The value.
+   * @param {?string} [position] The value position (as
+   *   {@link #_impl_parsePart} names them), if this is one.
+   * @returns {BaseFabricValue|object} The value, the construction, or the
+   *   part.
    */
-  #valueFrom(token) {
+  #valueFrom(token, position = null) {
     switch (token.kind) {
       case 'string': {
         return new FabricString(token.value);
@@ -166,6 +240,7 @@ export class BaseValueParser extends BaseParser {
           case '{':  return this.#parseRecordRest();
           case '[:': return this.#parseInstanceRest();
           case '[#': return this.#parseHashFormRest();
+          case '(':  return this.#partOrMismatch(position, token, 'a value');
         }
         break;
       }
@@ -175,11 +250,55 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Parses a part at a value position, after its `(`, if the grammar admits
+   * one there (see {@link #_impl_parsePart}), counting it.
+   *
+   * @param {?string} position The value position, or `null` if this is not
+   *   one.
+   * @returns {?object} The part, or `null` if none is admitted.
+   */
+  #partAt(position) {
+    if ((position === null) || (this.#primitiveDepth !== 0)) {
+      return null;
+    }
+
+    const part = this._impl_parsePart(position);
+
+    if (part !== null) {
+      this.#partCount++;
+    }
+
+    return part;
+  }
+
+  /**
+   * Parses a part at a value position, given the token just read there: if
+   * it is a `(` and the grammar admits a part there, the part it begins;
+   * otherwise, throws the syntax error the token is.
+   *
+   * @param {?string} position The value position, or `null` if this is not
+   *   one.
+   * @param {Token} open The token.
+   * @param {string} what What is required in its place, for the error.
+   * @returns {object} The part.
+   */
+  #partOrMismatch(position, open, what) {
+    const part = open.isPunctuation('(') ? this.#partAt(position) : null;
+
+    if (part === null) {
+      throw this._prot_mismatch(open, what);
+    }
+
+    return part;
+  }
+
+  /**
    * Parses the rest of an array, after the `[`.
    *
-   * @returns {FabricArray} The array value.
+   * @returns {FabricArray|object} The array value, or the construction.
    */
   #parseArrayRest() {
+    const parts    = this.#partCount;
     const elements = [];
     let   token    = this._prot_next();
 
@@ -193,7 +312,9 @@ export class BaseValueParser extends BaseParser {
       const separator = this._prot_next();
 
       if (separator.isPunctuation(']')) {
-        return new FabricArray(elements);
+        return (this.#partCount === parts)
+          ? new FabricArray(elements)
+          : this._impl_construct('array', elements);
       } else if (!separator.isPunctuation(',')) {
         throw this._prot_mismatch(separator, '`,` or `]`');
       }
@@ -356,7 +477,7 @@ export class BaseValueParser extends BaseParser {
    * a base marker comes next, otherwise a hash. `base64` followed by a `:` is
    * a hash tag, not a marker.
    *
-   * @returns {FabricBytes|FabricHash} The value.
+   * @returns {FabricBytes|FabricHash|object} The value, or the construction.
    */
   #parseHashFormRest() {
     const stream = this._prot_stream;
@@ -392,10 +513,12 @@ export class BaseValueParser extends BaseParser {
     }
 
     const token = this._prot_peek();
+    const what  = 'a base marker (`0x` or `base64`) or a tag';
 
-    if ((token.kind !== 'word') && (token.kind !== 'string')) {
-      throw this._prot_mismatch(
-        token, 'a base marker (`0x` or `base64`) or a tag');
+    if (token.isPunctuation('(')) {
+      return this.#parseHashRest(what);
+    } else if ((token.kind !== 'word') && (token.kind !== 'string')) {
+      throw this._prot_mismatch(token, what);
     }
 
     return this.#parseHashRest();
@@ -406,11 +529,12 @@ export class BaseValueParser extends BaseParser {
    * been read, into the given array of elements.
    *
    * @param {object} token The element's first token.
-   * @param {Array<BaseFabricValue|Hole>} elements The elements so far.
+   * @param {Array<BaseFabricValue|Hole|object>} elements The elements so
+   *   far.
    */
   #parseElementInto(token, elements) {
     if (!((token.kind === 'word') && (token.text === 'void'))) {
-      elements.push(this.#valueFrom(token));
+      elements.push(this.#valueFrom(token, 'element'));
       return;
     }
 
@@ -419,7 +543,11 @@ export class BaseValueParser extends BaseParser {
     if (this._prot_consumePunctuation('*')) {
       const countToken = this._prot_next();
 
-      if (countToken.kind !== 'number') {
+      if (countToken.isPunctuation('(')) {
+        elements.push(
+          this.#partOrMismatch('holeCount', countToken, 'a number'));
+        return;
+      } else if (countToken.kind !== 'number') {
         throw this._prot_mismatch(countToken, 'a number');
       } else if (countToken.value === null) {
         throw FabrivalSyntaxError.invalidNumber(
@@ -437,45 +565,69 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a hash, after the `[#`, when a tag is known to come
-   * next: the tag, `:`, an optional base marker (base64 by default), and the
-   * digits through the closing `#]`.
+   * Parses the rest of a hash, after the `[#`, when a tag (or a part in its
+   * place) is known to come next: the tag, `:`, and either an optional base
+   * marker (base64 by default) and the digits, or a part in their place;
+   * then the closing `#]`.
    *
-   * @returns {FabricHash} The hash value.
+   * @param {string} [tagWhat] What is required in place of the tag, for a
+   *   syntax error there.
+   * @returns {FabricHash|object} The hash value, or the construction.
    */
-  #parseHashRest() {
-    const tag = this.#parseTag(true);
+  #parseHashRest(tagWhat = 'a tag') {
+    const parts = this.#partCount;
+    const tag   = this.#parseTag(true, tagWhat);
 
     this._prot_expectPunctuation(':');
 
-    const base  = this.#consumeBaseMarker() ?? 'base64';
-    const bytes = (base === 'hex')
-      ? this.#parseHexContent(false)
-      : this.#parseBase64Content(false);
+    const base = this.#consumeBaseMarker();
+    let   payload;
 
-    return new FabricHash(tag, bytes);
+    if (base === 'hex') {
+      payload = this.#parseHexContent(false);
+    } else if ((base === null) && this._prot_stream.startsWith('(')) {
+      // Not a digit, so read as an ordinary token.
+      const open = this._prot_next();
+
+      payload = this.#partOrMismatch(
+        'hashPayload', open, 'base64 digits or `#]`');
+      this._prot_expectPunctuation('#]');
+    } else {
+      payload = this.#parseBase64Content(false);
+    }
+
+    return (this.#partCount === parts)
+      ? new FabricHash(
+        /** @type {FabricSymbol} */ (tag),
+        /** @type {FabricBytes} */ (payload))
+      : this._impl_construct('hash', [tag, payload]);
   }
 
   /**
    * Parses the rest of a `[: :]` form, after the `[:`: an instance, or the
    * primitive form if a primitive type name (`/<type>`) comes next.
    *
-   * @returns {BaseFabricValue} The value.
+   * @returns {BaseFabricValue|object} The value, or the construction.
    */
   #parseInstanceRest() {
     if (this._prot_peek().kind === 'primitiveType') {
       return this.#parsePrimitiveFormRest();
     }
 
-    const tag = this.#parseTag(false);
+    const parts = this.#partCount;
+    const tag   = this.#parseTag(false);
 
     this._prot_expectPunctuation(':');
 
-    const payload = this.parseValue();
+    const payload = this.#valueFrom(this._prot_next(), 'instancePayload');
 
     this._prot_expectPunctuation(':]');
 
-    return new FabricInstance(tag, payload);
+    return (this.#partCount === parts)
+      ? new FabricInstance(
+        /** @type {FabricSymbol} */ (tag),
+        /** @type {BaseFabricValue} */ (payload))
+      : this._impl_construct('instance', [tag, payload]);
   }
 
   /**
@@ -485,7 +637,8 @@ export class BaseValueParser extends BaseParser {
    * type registry), not a list here. For a type with a direct syntax, the
    * payload must be a value of that type and is the result; for the
    * primitive-only types, the payload is an integer or a record of the shape
-   * the manual gives for that type.
+   * the manual gives for that type. No part is admitted anywhere in the
+   * payload.
    *
    * @returns {BaseFabricValue} The value.
    */
@@ -500,9 +653,19 @@ export class BaseValueParser extends BaseParser {
 
     this._prot_expectPunctuation(':');
 
-    const first   = this._prot_next();
-    const payload = this.#valueFrom(first);
-    const result  = this.#primitiveFromPayload(typeName, payload, first);
+    const first = this._prot_next();
+    let   payload;
+
+    this.#primitiveDepth++;
+
+    try {
+      // With no parts admitted, the payload is a value.
+      payload = /** @type {BaseFabricValue} */ (this.#valueFrom(first));
+    } finally {
+      this.#primitiveDepth--;
+    }
+
+    const result = this.#primitiveFromPayload(typeName, payload, first);
 
     this._prot_expectPunctuation(':]');
 
@@ -630,13 +793,17 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a record, after the `{`.
+   * Parses the rest of a record, after the `{`. A record literal may not
+   * name a key twice; this is checked once the closing `}` is read, when it
+   * is known whether the record is a literal or a construction (which may).
    *
-   * @returns {FabricRecord} The record value.
+   * @returns {FabricRecord|object} The record value, or the construction.
    */
   #parseRecordRest() {
-    const entries = [];
-    let   token   = this._prot_next();
+    const parts     = this.#partCount;
+    const entries   = [];
+    const keyTokens = []; // For a duplicate key's location.
+    let   token     = this._prot_next();
 
     if (token.isPunctuation('}')) {
       return new FabricRecord(entries);
@@ -645,16 +812,28 @@ export class BaseValueParser extends BaseParser {
     for (;;) {
       const key = this.#recordKeyFrom(token);
 
+      keyTokens.push(token);
       this._prot_expectPunctuation(':');
 
-      const value = this.parseValue();
+      const value = this.#valueFrom(this._prot_next(), 'recordValue');
 
       entries.push([key, value]);
 
       const separator = this._prot_next();
 
       if (separator.isPunctuation('}')) {
-        return new FabricRecord(entries);
+        if (this.#partCount !== parts) {
+          return this._impl_construct('record', entries);
+        }
+
+        const record = new FabricRecord(entries);
+
+        if (record.size !== entries.length) {
+          // The record kept fewer properties than were written.
+          throw BaseValueParser.#duplicateKeyError(entries, keyTokens);
+        }
+
+        return record;
       } else if (!separator.isPunctuation(',')) {
         throw this._prot_mismatch(separator, '`,` or `}`');
       }
@@ -665,10 +844,11 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Interprets a token as a record key: a string literal, an identifier, or a
-   * minimal whole number. Always yields a string.
+   * minimal whole number, which yields a string; or a `(`, which yields the
+   * part it begins if the grammar admits one.
    *
    * @param {object} token The token.
-   * @returns {string} The key.
+   * @returns {string|object} The key, or the part.
    */
   #recordKeyFrom(token) {
     switch (token.kind) {
@@ -686,6 +866,10 @@ export class BaseValueParser extends BaseParser {
         throw FabrivalSyntaxError.invalidRecordKey(text, token.location);
       }
 
+      case 'punctuation': {
+        return this.#partOrMismatch('recordKey', token, 'a record key');
+      }
+
       default: {
         throw this._prot_mismatch(token, 'a record key');
       }
@@ -697,13 +881,16 @@ export class BaseValueParser extends BaseParser {
    * string literal, or an unquoted tag, one or more identifiers joined by `.`
    * (`a.b.c`) with an optional `@<version>` (at least 1), or anything
    * else the interchange tag syntax (`@this/util`'s `TagSyntax`) admits.
-   * Then the concrete grammar checks it ({@link #_impl_checkTag}).
+   * Then the concrete grammar checks it ({@link #_impl_checkTag}). Or a `(`,
+   * which begins a part in the tag's place if the grammar admits one.
    *
    * @param {boolean} isHash Whether it is a hash algorithm tag (else an
    *   instance type tag).
-   * @returns {FabricSymbol} The tag, a symbol whose string is the tag text.
+   * @param {string} [what] What is required, for a syntax error.
+   * @returns {FabricSymbol|object} The tag, a symbol whose string is the tag
+   *   text; or the part.
    */
-  #parseTag(isHash) {
+  #parseTag(isHash, what = 'a tag') {
     const token = this._prot_next();
     let   tag;
 
@@ -719,8 +906,13 @@ export class BaseValueParser extends BaseParser {
         break;
       }
 
+      case 'punctuation': {
+        return this.#partOrMismatch(
+          isHash ? 'hashTag' : 'instanceTag', token, what);
+      }
+
       default: {
-        throw this._prot_mismatch(token, 'a tag');
+        throw this._prot_mismatch(token, what);
       }
     }
 
@@ -751,6 +943,29 @@ export class BaseValueParser extends BaseParser {
 
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
+
+  /**
+   * Makes the error for a record literal which names a key twice, located at
+   * the first key that repeats an earlier one.
+   *
+   * @param {Array<Array<*>>} entries The `[key, value]` entries, in order,
+   *   with a repeated key among them.
+   * @param {Array<Token>} keyTokens The key tokens, in the same order.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static #duplicateKeyError(entries, keyTokens) {
+    const seen = new Set();
+    let   at   = 0;
+
+    // There is a repeat, so this stops at it.
+    while (!seen.has(entries[at][0])) {
+      seen.add(entries[at][0]);
+      at++;
+    }
+
+    return FabrivalSyntaxError.duplicateKey(
+      StringUtil.escapeContent(entries[at][0]), keyTokens[at].location);
+  }
 
   /**
    * Gets the tag an unquoted tag token spells, which must be in the unquoted

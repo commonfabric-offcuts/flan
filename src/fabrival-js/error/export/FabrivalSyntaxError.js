@@ -917,13 +917,14 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A JSON object naming one key twice.
+   * A record literal (FVAL1, or a literal in the `fvi` language) or a JSON
+   * object naming one key twice.
    *
-   * @param {string} key The key.
-   * @param {object} location Where.
+   * @param {string} key The key, as a message spells it.
+   * @param {object} location Where: the key's second occurrence.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static jsonDuplicateKey(key, location) {
+  static duplicateKey(key, location) {
     return new FabrivalSyntaxError(`Duplicate key: \`${key}\`.`, location);
   }
 

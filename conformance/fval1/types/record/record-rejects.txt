@@ -78,3 +78,64 @@ stderr:
 fvi: stdin:1:7: Unexpected token `b`; expected `,` or `}`.
 --
 exit 1
+
+#
+# A record names each key at most once: a repeat, however spelled, is
+# refused at its first repeated key, once the record's `}` is read (so
+# a duplicate in a nested record, which closes first, is the one reported).
+#
+
+reject-8.fval:
+{ a: 1, a: 2 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-8.fval
+--
+stderr:
+fvi: stdin:1:9: Duplicate key: `a`.
+--
+exit 1
+
+reject-9.fval:
+{ a: 1, b: 0, "a": 3 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-9.fval
+--
+stderr:
+fvi: stdin:1:15: Duplicate key: `a`.
+--
+exit 1
+
+reject-10.fval:
+{ a: 1, b: 2, a: 3, b: 4, a: 5 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-10.fval
+--
+stderr:
+fvi: stdin:1:15: Duplicate key: `a`.
+--
+exit 1
+
+reject-11.fval:
+{ 10: 1, "10": 2 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-11.fval
+--
+stderr:
+fvi: stdin:1:10: Duplicate key: `10`.
+--
+exit 1
+
+reject-12.fval:
+[{ a: 1 }, { a: 1, a: { b: 1, b: 2 } }]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-12.fval
+--
+stderr:
+fvi: stdin:1:31: Duplicate key: `b`.
+--
+exit 1

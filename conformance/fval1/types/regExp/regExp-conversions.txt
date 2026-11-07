@@ -31,11 +31,3 @@ source-3.fval:
 $ fvi --write-format=compact < source-3.fval
 [:/regExp:{flags:"",flavor:"f",source:"a"}:]
 --
-
-source-4.fval:
-[: /regExp: { source: "a", source: "b", flags: "", flavor: "f" } :]
---
-
-$ fvi --write-format=compact < source-4.fval
-[:/regExp:{flags:"",flavor:"f",source:"b"}:]
---

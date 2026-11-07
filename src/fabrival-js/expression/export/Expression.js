@@ -7,6 +7,7 @@ import {
 } from '@this/error';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
+import { Construction } from '#p/Construction';
 import { LangValueParser } from '#p/LangValueParser';
 import { Step } from '#p/Step';
 import { Variable } from '#p/Variable';
@@ -16,16 +17,17 @@ import { Environment } from '#x/Environment';
  * A parsed expression, per the manual's `fvi` language page: a base, which is a
  * variable (an identifier naming a binding in the environment), a literal
  * (a value in the `fvi` language syntax, which is FVAL1's with the broad tag
- * forms, and with no format prefix), or a parenthesized expression, followed
- * by zero or more steps, each `[<key>]` (a string or integer literal),
- * `.<name>`, or `.<name>(<arguments>)`. Evaluate it in an {@link Environment}
- * with {@link #evaluate}; {@link #freeVariables} says which names that
- * environment must bind.
+ * forms, and with no format prefix), a construction (a compound literal with
+ * parenthesized expressions inside it), or a parenthesized expression,
+ * followed by zero or more steps, each `[<key>]` (a string or integer
+ * literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate it in an
+ * {@link Environment} with {@link #evaluate}; {@link #freeVariables} says
+ * which names that environment must bind.
  */
 export class Expression {
   /**
-   * @type {Variable|BaseFabricValue|Expression} The base: a variable, a
-   * literal, or a parenthesized expression.
+   * @type {Variable|BaseFabricValue|Construction|Expression} The base: a
+   * variable, a literal, a construction, or a parenthesized expression.
    */
   #base;
 
@@ -36,15 +38,15 @@ export class Expression {
    * Constructs an instance. Use {@link #parse} rather than calling this
    * directly.
    *
-   * @param {Variable|BaseFabricValue|Expression} base The base: a variable,
-   *   a literal, or a parenthesized expression.
+   * @param {Variable|BaseFabricValue|Construction|Expression} base The base:
+   *   a variable, a literal, a construction, or a parenthesized expression.
    * @param {Array<Step>} steps The steps.
    */
   constructor(base, steps) {
     if (!(base instanceof Variable) && !(base instanceof BaseFabricValue)
-        && !(base instanceof Expression)) {
+        && !(base instanceof Construction) && !(base instanceof Expression)) {
       throw FabrivalArgumentError.mustBe(
-        'base', 'Variable, BaseFabricValue, or Expression');
+        'base', 'Variable, BaseFabricValue, Construction, or Expression');
     } else if (!steps.every((step) => step instanceof Step)) {
       throw FabrivalArgumentError.mustBe('steps', 'Array<Step>');
     }
@@ -55,8 +57,8 @@ export class Expression {
   }
 
   /**
-   * @returns {Variable|BaseFabricValue|Expression} The base: a variable, a
-   * literal, or a parenthesized expression.
+   * @returns {Variable|BaseFabricValue|Construction|Expression} The base: a
+   * variable, a literal, a construction, or a parenthesized expression.
    */
   get base() {
     return this.#base;
@@ -64,20 +66,40 @@ export class Expression {
 
   /**
    * @returns {ReadonlyArray<string>} The names of the variables this expression
-   * refers to, directly or inside parentheses, each once, in order of first
+   * refers to, directly, inside parentheses, or inside a construction (as
+   * the base or a method argument), each once, in order of first
    * appearance; frozen. The environment it is evaluated in must bind them
    * all.
    */
   get freeVariables() {
-    const base = this.#base;
+    const base  = this.#base;
+    const names = new Set();
 
     if (base instanceof Variable) {
-      return Object.freeze([base.name]);
-    } else if (base instanceof Expression) {
-      return base.freeVariables;
-    } else {
-      return Expression.#NO_VARIABLES;
+      names.add(base.name);
+    } else if (!(base instanceof BaseFabricValue)) {
+      for (const name of base.freeVariables) {
+        names.add(name);
+      }
     }
+
+    for (const step of this.#steps) {
+      if (step.argsAreValues) {
+        continue;
+      }
+
+      for (const arg of step.args) {
+        if (arg instanceof Construction) {
+          for (const name of arg.freeVariables) {
+            names.add(name);
+          }
+        }
+      }
+    }
+
+    return (names.size === 0)
+      ? Expression.#NO_VARIABLES
+      : Object.freeze([...names]);
   }
 
   /** @returns {number} The number of steps. */
@@ -87,13 +109,15 @@ export class Expression {
 
   /**
    * Evaluates this expression in the given environment: the base evaluates to
-   * the value bound to its name (a variable), to itself (a literal), or to
-   * its own result (a parenthesized expression), and the steps are applied to
-   * that in order. A getter step reads
+   * the value bound to its name (a variable), to itself (a literal), to the
+   * value it builds (a construction, whose parts are evaluated in the same
+   * environment), or to its own result (a parenthesized expression), and the
+   * steps are applied to that in order. A getter step reads
    * the like-named `_model_<name>` getter on the current value; a bracket step
    * is a call of the method `[]` (the member `_model_[]`) with the key as its
    * one argument; a method step calls the like-named `_model_<name>()` method
-   * with the step's arguments. A value's class
+   * with the step's arguments (any construction among them evaluated first,
+   * left to right). A value's class
    * defines exactly the members for the accessors it supports, so a step
    * whose member the value lacks is a runtime error here, and the value
    * classes do the rest of the checking and throw the other runtime errors;
@@ -128,10 +152,10 @@ export class Expression {
 
     if (base instanceof Variable) {
       current = env.lookup(base.name);
-    } else if (base instanceof Expression) {
-      current = base.evaluate(env, options);
-    } else {
+    } else if (base instanceof BaseFabricValue) {
       current = base;
+    } else {
+      current = base.evaluate(env, options);
     }
 
     if ((given !== null) && !BaseFabricValue.HASH_ALGORITHMS.includes(given)) {
@@ -143,7 +167,8 @@ export class Expression {
 
     for (const step of this.#steps) {
       try {
-        current = Expression.#applyStep(current, step, defaultHashAlgorithm);
+        current = Expression.#applyStep(
+          current, step, env, options, defaultHashAlgorithm);
       } catch (e) {
         if (e instanceof FabrivalRuntimeError) {
           throw FabrivalRuntimeError.inStep(step.text, e);
@@ -214,10 +239,14 @@ export class Expression {
    *
    * @param {BaseFabricValue} value The value.
    * @param {Step} step The step.
+   * @param {Environment} env The environment, for any construction among a
+   *   method's arguments.
+   * @param {?{ defaultHashAlgorithm?: ?string }} options The evaluation
+   *   options, likewise.
    * @param {string} defaultHashAlgorithm The default hash algorithm.
    * @returns {BaseFabricValue} The result.
    */
-  static #applyStep(value, step, defaultHashAlgorithm) {
+  static #applyStep(value, step, env, options, defaultHashAlgorithm) {
     switch (step.kind) {
       case 'bracket': {
         return Expression.#applyIndex(value, step.key);
@@ -228,11 +257,33 @@ export class Expression {
       }
 
       case 'method': {
-        return Expression.#applyMethod(value, step.name, step.args);
+        return Expression.#applyMethod(
+          value, step.name, Expression.#argsOf(step, env, options));
       }
     }
 
     throw FabrivalArgumentError.mustBeOneOf('step.kind', Step.KINDS);
+  }
+
+  /**
+   * Gets the argument values of a method step: its arguments, with any
+   * construction among them evaluated, left to right.
+   *
+   * @param {Step} step The step.
+   * @param {Environment} env The environment.
+   * @param {?{ defaultHashAlgorithm?: ?string }} options The evaluation
+   *   options.
+   * @returns {ReadonlyArray<BaseFabricValue>} The argument values.
+   */
+  static #argsOf(step, env, options) {
+    const args = step.args;
+
+    if (step.argsAreValues) {
+      return /** @type {ReadonlyArray<BaseFabricValue>} */ (args);
+    }
+
+    return args.map((arg) =>
+      (arg instanceof Construction) ? arg.evaluate(env, options) : arg);
   }
 
   /**
@@ -343,10 +394,24 @@ export class Expression {
    * Parser for expression text. It is the `fvi` language syntax's value
    * parser ({@link LangValueParser}), so that a literal base and a method's
    * arguments can be parsed as values with the same tokenizer over the same
-   * stream, and with the language's broad tag forms.
+   * stream, with the language's broad tag forms and its constructions; and
+   * it reads the expressions inside a construction's parentheses.
    */
   static #Parser = class Parser extends LangValueParser {
     // @defaultConstructor
+
+    /**
+     * Parses the expression inside parentheses, after the `(`, up to the
+     * `)`, which is left unconsumed.
+     *
+     * @override
+     * @returns {Expression} The expression.
+     */
+    _impl_parseExpression() {
+      const { base, steps } = this.parseExpression(false, true);
+
+      return new Expression(base, steps);
+    }
 
     /**
      * Parses one expression: through the end of the text; or, when in a
@@ -357,7 +422,7 @@ export class Expression {
      * @param {boolean} inList Whether a `;` may end the expression.
      * @param {boolean} [inParens] Whether a `)` ends the expression (and
      *   the end of the text is an error).
-     * @returns {{ base: Variable|BaseFabricValue|Expression,
+     * @returns {{ base: Variable|BaseFabricValue|Construction|Expression,
      *   steps: Array<Step> }} The base and the steps.
      */
     parseExpression(inList, inParens = false) {
@@ -429,18 +494,20 @@ export class Expression {
     }
 
     /**
-     * Parses the base of an expression: a variable, a literal, or a
-     * parenthesized expression. The one token of lookahead decides which: a
+     * Parses the base of an expression: a variable, a literal (or a
+     * construction), or a parenthesized expression. The one token of
+     * lookahead decides which: a
      * word is a literal if the value syntax reserves it (`true`, `null`, and
      * so on; `void` too, though it is not a value on its own), and otherwise
      * a variable, which must be an identifier; a bare `(` opens a
      * parenthesized expression (the bracketed literal forms open with the
      * tokens `[:` and `[#`, so a lone `[` is an array); and anything else
      * that can begin a value begins a literal, which the value parser then
-     * reads in full (so an error inside it is the value parser's error). A
+     * reads in full (so an error inside it is the value parser's error), and
+     * which is a construction if it has parenthesized parts inside it. A
      * format prefix is not allowed on a literal here.
      *
-     * @returns {Variable|BaseFabricValue|Expression} The base.
+     * @returns {Variable|BaseFabricValue|Construction|Expression} The base.
      */
     #parseBase() {
       const token = this._prot_next();
@@ -468,10 +535,10 @@ export class Expression {
 
         case 'punctuation': {
           if (token.isPunctuation('(')) {
-            const inner = this.parseExpression(false, true);
+            const inner = this._impl_parseExpression();
 
             this._prot_expectPunctuation(')');
-            return new Expression(inner.base, inner.steps);
+            return inner;
           } else if (!Parser.#VALUE_OPENERS.includes(token.text)) {
             throw this._prot_mismatch(token, what);
           }
@@ -480,7 +547,9 @@ export class Expression {
         }
       }
 
-      return this._prot_valueFrom(token);
+      // This grammar's value parser yields values and constructions.
+      return /** @type {BaseFabricValue|Construction} */ (
+        this._prot_valueFrom(token));
     }
 
     /**
@@ -500,9 +569,10 @@ export class Expression {
     }
 
     /**
-     * Parses a method's argument list, after the `(`, through the `)`.
+     * Parses a method's argument list, after the `(`, through the `)`. Each
+     * argument is a literal, which may be a construction.
      *
-     * @returns {Array<BaseFabricValue>} The argument values.
+     * @returns {Array<BaseFabricValue|Construction>} The arguments.
      */
     #parseArguments() {
       const args = [];
@@ -512,7 +582,9 @@ export class Expression {
       }
 
       for (;;) {
-        args.push(this.parseValue());
+        // This grammar's value parser yields values and constructions.
+        args.push(/** @type {BaseFabricValue|Construction} */ (
+          this.parseValue()));
 
         const token = this._prot_next();
 

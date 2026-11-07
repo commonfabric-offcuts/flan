@@ -25,12 +25,13 @@ The top level groups the areas by what their cases are mostly about:
   since FVAL1 cannot express them), runtime values (`debug/runtime/`), and
   its agreement with FVAL1 for everything else (`debug/core/`).
 * `fvi-lang/` holds the areas for the `fvi` language syntax: the expression
-  language itself, such as the method form in general (`fvi-lang/method/`),
-  and the syntax that is nearly FVAL1 but not FVAL1, such as quoted and
-  unversioned tags (`fvi-lang/instanceTags/`, `fvi-lang/hashTags/`) and
-  expression text (`fvi-lang/expressionInput/`). Such a text appears both as
-  a program, evaluated successfully, and as FVAL1 input, refused with the
-  FVAL1 syntax error.
+  language itself, such as the method form in general (`fvi-lang/method/`)
+  and constructions (`fvi-lang/constructions/`), and the syntax that is
+  nearly FVAL1 but not FVAL1, such as quoted and unversioned tags
+  (`fvi-lang/instanceTags/`, `fvi-lang/hashTags/`) and expression text
+  (`fvi-lang/expressionInput/`). Such a text appears both as a program,
+  evaluated successfully, and as FVAL1 input, refused with the FVAL1 syntax
+  error.
 * `cli/` holds the areas for `fvi` as a program: read modes and sources,
   loading the program from a file (`cli/loadFrom/`), encoding errors, usage
   errors, source names in errors, `--help` and

@@ -1,0 +1,178 @@
+import {
+  FabricArray, FabricHash, FabricInstance, FabricRecord, Hole
+} from '@this/data-model';
+import { FabrivalArgumentError } from '@this/error';
+
+import { Part } from '#p/Part';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricBytes} FabricBytes */
+/** @typedef {import('@this/data-model').FabricInteger} FabricInteger */
+/** @typedef {import('@this/data-model').FabricString} FabricString */
+/** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
+/** @typedef {import('#x/Environment').Environment} Environment */
+
+/**
+ * A construction, as the base of an expression (or within another
+ * construction, or as a method argument), per the manual's `fvi` language
+ * page: a compound literal (an array, a record, an instance, or a hash) with
+ * parenthesized expressions ({@link Part}s) at some of its value positions,
+ * directly or within a nested compound literal, which is then a construction
+ * itself. Evaluating it evaluates its parts left to right, each once, in the
+ * environment, and builds the value. Its other parts are values, made once
+ * when it was parsed. A record built this way may name a key more than once
+ * (whether by a literal key or a part); the later property wins. (A record
+ * literal with no parts may not; the parser refuses it.)
+ *
+ * The parts, by type, are as `@this/parser`'s `BaseValueParser` hands them
+ * over (see its `_impl_construct()`): for `array`, the elements, each a
+ * value, a hole, a part, or a construction, where a `holeCount` part is a
+ * run of holes; for `record`, the `[key, value]` entries; and for `instance`
+ * and `hash`, `[tag, payload]`.
+ */
+export class Construction {
+  /** @type {string} The type, one of {@link Construction.TYPES}. */
+  #type;
+
+  /** @type {ReadonlyArray<*>} The parts, frozen. */
+  #parts;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {string} type The type, one of {@link Construction.TYPES}.
+   * @param {Array<*>} parts The parts, as described in the class header.
+   */
+  constructor(type, parts) {
+    if (!Construction.TYPES.includes(type)) {
+      throw FabrivalArgumentError.mustBeOneOf('type', Construction.TYPES);
+    } else if (!Array.isArray(parts)) {
+      throw FabrivalArgumentError.mustBe('parts', 'Array');
+    }
+
+    this.#type  = type;
+    this.#parts = Object.freeze((type === 'record')
+      ? parts.map((entry) => Object.freeze([...entry]))
+      : [...parts]);
+    Object.freeze(this);
+  }
+
+  /**
+   * @returns {ReadonlyArray<string>} The names of the variables this
+   * construction's parts refer to, at any depth, each once, in order of
+   * first appearance; frozen.
+   */
+  get freeVariables() {
+    const items = (this.#type === 'record') ? this.#parts.flat() : this.#parts;
+    const names = new Set();
+
+    for (const item of items) {
+      if ((item instanceof Part) || (item instanceof Construction)) {
+        for (const name of item.freeVariables) {
+          names.add(name);
+        }
+      }
+    }
+
+    return Object.freeze([...names]);
+  }
+
+  /** @returns {string} The type, one of {@link Construction.TYPES}. */
+  get type() {
+    return this.#type;
+  }
+
+  /**
+   * Evaluates this construction in the given environment: its parts, left
+   * to right, each once, then the value they make.
+   *
+   * @param {Environment} env The environment.
+   * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
+   *   options, as `Expression.evaluate()` takes them.
+   * @returns {BaseFabricValue} The value.
+   * @throws {Error} Thrown (as a `FabrivalRuntimeError`) if a part fails,
+   *   or its result is not of a type its position takes.
+   */
+  evaluate(env, options = null) {
+    const parts = this.#parts;
+
+    switch (this.#type) {
+      case 'array': {
+        const elements = [];
+
+        for (const item of parts) {
+          if ((item instanceof Part) && (item.position === 'holeCount')) {
+            const count =
+              /** @type {FabricInteger} */ (item.evaluate(env, options));
+
+            for (let i = 0n; i < count.value; i++) {
+              elements.push(Hole.INSTANCE);
+            }
+          } else {
+            elements.push(Construction.#valueOf(item, env, options));
+          }
+        }
+
+        return new FabricArray(elements);
+      }
+
+      case 'record': {
+        const entries = [];
+
+        for (const [key, value] of parts) {
+          const keyString = (key instanceof Part)
+            ? /** @type {FabricString} */ (key.evaluate(env, options)).value
+            : key;
+
+          entries.push([keyString, Construction.#valueOf(value, env, options)]);
+        }
+
+        return new FabricRecord(entries);
+      }
+
+      case 'instance': {
+        const tag     = Construction.#valueOf(parts[0], env, options);
+        const payload = Construction.#valueOf(parts[1], env, options);
+
+        return new FabricInstance(/** @type {FabricSymbol} */ (tag), payload);
+      }
+
+      case 'hash': {
+        const tag   = Construction.#valueOf(parts[0], env, options);
+        const bytes = Construction.#valueOf(parts[1], env, options);
+
+        return new FabricHash(
+          /** @type {FabricSymbol} */ (tag),
+          /** @type {FabricBytes} */ (bytes));
+      }
+    }
+
+    throw FabrivalArgumentError.mustBeOneOf('type', Construction.TYPES);
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {ReadonlyArray<string>} The types. */
+  static TYPES = Object.freeze(['array', 'record', 'instance', 'hash']);
+
+  /**
+   * Gets the value of one part: a part or a construction evaluated, or
+   * anything else (a value, a hole, a tag symbol) as is.
+   *
+   * @param {*} item The part.
+   * @param {Environment} env The environment.
+   * @param {?{ defaultHashAlgorithm?: ?string }} options Evaluation options.
+   * @returns {*} The value.
+   */
+  static #valueOf(item, env, options) {
+    return ((item instanceof Part) || (item instanceof Construction))
+      ? item.evaluate(env, options)
+      : item;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}
