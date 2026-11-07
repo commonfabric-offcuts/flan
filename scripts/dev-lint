@@ -2,11 +2,11 @@
 #
 # Lints the source trees.
 #
-#     scripts/dev-lint [--js] [--rust] [--fix] [--rebuild] [<path> ...]
+#     scripts/dev-lint [--js] [--rust] [--fix] [<path> ...]
 #
-# JavaScript: ESLint with `src/eslint.config.mjs`. On first use (or with
-# `--rebuild`), installs ESLint and its plugins into `out/lint/`; per
-# `docs/development/building.md`, nothing lands outside `out/`. The config file
+# JavaScript: ESLint with `src/eslint.config.mjs`, run from its install in
+# `out/lint/` (which `scripts/dev-install-deps` makes; per
+# `docs/development/building.md`, nothing lands outside `out/`). The config file
 # is copied next to that install so that its imports resolve, and ESLint runs
 # with `src/` as the working directory. <path>s are relative to `src/`; the
 # default is every JS tree that exists, plus the config file itself. `--fix`
@@ -20,6 +20,11 @@
 # workspace. `--fix` runs `cargo fmt` instead of checking.
 #
 # `--js` or `--rust` lints just that side; <path>s imply `--js`.
+#
+# Reaches no network. Checks first that the linter's `npm` packages (against
+# its manifest in `scripts/lib/dev-common.sh`) and the Rust crates are
+# installed. If either is missing, lists them and exits nonzero;
+# `scripts/dev-install-deps` installs them.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -31,7 +36,6 @@ lintDir="${outDir}/lint"
 #
 
 doFix=0
-doRebuild=0
 doJs=0
 doRust=0
 paths=()
@@ -39,7 +43,6 @@ paths=()
 while (( $# > 0 )); do
     case "$1" in
         --fix)     doFix=1 ;;
-        --rebuild) doRebuild=1 ;;
         --js)      doJs=1 ;;
         --rust)    doRust=1 ;;
         --help|-h)
@@ -71,53 +74,19 @@ fi
 
 
 #
-# Linter installation
-#
-
-# Pinned at the major versions the Lactoserv project uses.
-packageJson=$'{
-  "name": "fabrival-lint",
-  "version": "0.0.1",
-  "type": "module",
-  "private": true,
-  "dependencies": {
-    "@eslint/js": "^10.0.1",
-    "@stylistic/eslint-plugin": "^5.10.0",
-    "eslint": "^10.10.0",
-    "eslint-plugin-jest": "^29.16.6",
-    "eslint-plugin-jsdoc": "^64.3.6",
-    "globals": "^17.12.0"
-  }
-}'
-
-function install-linter {
-    local needInstall=0
-
-    if (( doRebuild )); then
-        rm -rf "${lintDir}"
-    fi
-
-    mkdir -p "${lintDir}" || return "$?"
-
-    if [[ ! -r ${lintDir}/package.json ]] \
-        || [[ "$(cat "${lintDir}/package.json")" != "${packageJson}" ]]; then
-        echo "${packageJson}" > "${lintDir}/package.json" || return "$?"
-        needInstall=1
-    elif [[ ! -x ${lintDir}/node_modules/.bin/eslint ]]; then
-        needInstall=1
-    fi
-
-    if (( needInstall )); then
-        echo 'Installing the linter...'
-        (cd "${lintDir}" && npm install --no-audit --no-fund --loglevel=error) \
-        || return "$?"
-    fi
-}
-
-
-#
 # Main script
 #
+
+if (( doJs )); then
+    write-npm-tree-manifest lint || exit "$?"
+    require-npm-tree lint
+fi
+
+if (( doRust )); then
+    require-cargo-crates
+fi
+
+exit-if-missing-deps
 
 errors=0
 
@@ -141,8 +110,6 @@ if (( !doJs )); then
 fi
 
 echo '=== JavaScript'
-install-linter || exit "$?"
-
 cp "${srcDir}/eslint.config.mjs" "${lintDir}/eslint.config.mjs" || exit "$?"
 
 if (( ${#paths[@]} == 0 )); then

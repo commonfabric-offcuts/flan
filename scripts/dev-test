@@ -9,6 +9,11 @@
 # under `out/`), and `cargo test` in the Rust workspace. `--build` runs
 # `scripts/dev-build` first. `--tree` selects a JS tree, and can be repeated;
 # the default is `fabrival-js` and `tester` (the test tooling's own tests).
+#
+# Reaches no network. Checks first that what the selected runs need is
+# installed: the `npm` packages of each JS tree, Playwright's Chromium, and
+# the Rust crates. If any is missing, lists them and exits nonzero;
+# `scripts/dev-install-deps` installs them.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -64,12 +69,30 @@ testerDir="${outDir}/tester"
 
 if (( doNode || doBrowser )); then
     for tree in "${trees[@]}"; do
-        if [[ ! -d ${outDir}/${tree} || ! -d ${testerDir}/node_modules ]]; then
+        if [[ ! -d ${outDir}/${tree} || ! -d ${testerDir} ]]; then
             echo 'Not built. Run `scripts/dev-build` (or pass `--build`).' 1>&2
             exit 1
         fi
     done
+
+    require-npm-tree tester
+    for tree in "${trees[@]}"; do
+        if [[ ${tree} != 'tester' \
+            && " ${npmTrees[*]} " == *" ${tree} "* ]]; then
+            require-npm-tree "${tree}"
+        fi
+    done
 fi
+
+if (( doBrowser )); then
+    require-playwright-chromium
+fi
+
+if (( doRust )); then
+    require-cargo-crates
+fi
+
+exit-if-missing-deps
 
 errors=0
 

@@ -5,13 +5,11 @@
 #     scripts/dev-build [--clean] [--js] [--rust] [--sea]
 #
 # JavaScript: assembles `src/fabrival-js`'s packages under
-# `out/fabrival-js/node_modules/@this/` (with a generated top-level
-# `package.json` and an install of any external dependencies), generates the
-# `out/fabrival-js/bin/fvi.js` runner, copies `src/tester` to `out/tester` and
-# installs its dependencies, generates the module of conformance cases
-# (`out/tester/conformance/generated/files.js`), and makes sure the Chromium
-# build that Playwright wants is present (in Playwright's own cache, outside
-# this tree).
+# `out/fabrival-js/node_modules/@this/` (beside a generated top-level
+# `package.json` and the install of its external dependencies), generates the
+# `out/fabrival-js/bin/fvi.js` runner, copies `src/tester` to `out/tester`,
+# and generates the module of conformance cases
+# (`out/tester/conformance/generated/files.js`).
 #
 # Rust: builds the workspace in `src/fabrival-rust` (Cargo's own output goes to
 # `out/rust-target`), natively and for `wasm32-wasip2`, and collects the
@@ -23,7 +21,15 @@
 # `out/node-sea/fvi`, which runs without a Node installation. Opt-in, since it
 # copies the whole Node binary.
 #
-# `--js` or `--rust` builds just that side; `--clean` removes `out/` first.
+# `--js` or `--rust` builds just that side. `--clean` first removes everything
+# in `out/` except what `scripts/dev-install-deps` installed there.
+#
+# Reaches no network. Before building, checks that the dependencies the
+# requested sides need are installed: the `npm` packages of `out/tester` and
+# `out/fabrival-js` (against the manifests as they stand), Playwright's
+# Chromium, the Node for the standalone build, and the Rust crates. If any is
+# missing, lists them and exits nonzero; `scripts/dev-install-deps` installs
+# them.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -65,14 +71,30 @@ if (( !doJs && !doRust && !doSea )); then
 fi
 
 if (( doClean )); then
-    rm -rf "${outDir}" || exit "$?"
+    remove-build-output || exit "$?"
 fi
+
+# Prerequisites, all checked before anything is built.
+if (( doJs )); then
+    sync-tree tester || exit "$?"
+    write-npm-tree-manifest fabrival-js || exit "$?"
+    require-npm-tree tester
+    require-npm-tree fabrival-js
+    require-playwright-chromium
+fi
+
+if (( doSea )); then
+    require-sea-node
+fi
+
+if (( doRust )); then
+    require-cargo-crates
+fi
+
+exit-if-missing-deps
 
 if (( doJs )); then
     echo '=== JavaScript'
-    sync-tree tester || exit "$?"
-    npm-install-if-needed "${outDir}/tester" || exit "$?"
-
     sync-package-tree fabrival-js || exit "$?"
 
     # The `fvi` runner: the CLI lives in the `fvi` package; this is the stable
@@ -91,9 +113,6 @@ EOF
         "${projectDir}/conformance" \
         "${outDir}/tester/conformance/generated/files.js" \
     || exit "$?"
-
-    # Idempotent and quick when the browser is already present.
-    (cd "${outDir}/tester" && npx playwright install chromium) || exit "$?"
 fi
 
 if (( doSea )); then

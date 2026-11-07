@@ -3,6 +3,63 @@ Building
 
 Instructions for building this project.
 
+## First-time setup
+
+Three steps, of which only the first two reach the network:
+
+1. **The system toolchain.** `scripts/dev-check-prerequisites` checks for
+   everything under "Prerequisites" below and reports what is missing, with
+   the install command beside each miss; `--install` runs the automatable
+   ones.
+2. **The project-local dependencies.** `scripts/dev-install-deps` installs
+   everything the dev scripts need beyond the system toolchain: the `npm`
+   packages of each `npm` tree under `out/` (the test tooling, the library
+   tree, the linter, and the typechecker), Playwright's Chromium (into
+   Playwright's own cache), the official Node build that the standalone
+   binary is built with (when the installed Node cannot build it), and the
+   Rust workspace's crates (into Cargo's cache). It runs the system check
+   first and stops if that fails. Each step runs only if what it installs is
+   not already in place, so a second run only verifies; `--dry-run` shows the
+   steps without running them, and `--reinstall` reinstalls the `npm` trees
+   from scratch.
+3. **The build.** `scripts/dev-build`, and then any of the other dev scripts
+   below.
+
+Re-run `scripts/dev-install-deps` whenever a dev script says so: after a
+dependency is added or changed in a `package.json` (or in the manifests that
+`scripts/lib/dev-common.sh` defines), after a Node upgrade (for the standalone
+build's Node), and after `scripts/dev-clean`.
+
+### No networking
+
+No dev script other than `scripts/dev-install-deps` and
+`scripts/dev-check-prerequisites --install` reaches the network. Each of the
+others checks, before doing its work, that the project-local dependencies it
+needs are in place, by looking at files only (the `npm` trees' install stamps,
+Playwright's cache, the downloaded Node, and Cargo's cache, with `cargo`
+itself always run offline). If anything is missing it fails with one message
+format, shared through `scripts/lib/dev-common.sh`:
+
+```
+Missing development dependencies:
+  * npm packages in out/tester
+  * Playwright's Chromium (needs Playwright in out/tester)
+Run scripts/dev-install-deps first.
+```
+
+That makes the intended way of working a split one: run the install step
+where the network is available, and run everything else (build, test,
+conformance, benchmarks, rendering, typechecking, linting) in a restricted
+environment with no network access at all. On macOS, `sandbox-exec` with a
+profile that denies networking is one such environment:
+
+```
+sandbox-exec -p '(version 1)(allow default)(deny network*)' scripts/dev-test
+```
+
+A dev script that tries the network under it fails rather than quietly
+fetching, so a run there doubles as a check of the rule.
+
 ## Prerequisites
 
 Two platforms are covered: macOS with Homebrew, and Linux. The Linux notes
@@ -17,16 +74,16 @@ Node (the project is developed with Node 26) and `npm`.
 * Linux: your distribution's package, or `nvm`/`fnm`, or NodeSource; whatever
   gets you a current Node and `npm` on `PATH`.
 
-Nothing global beyond that. Playwright, `jco`, `eslint`, and `prettier` are
-`devDependencies` of the JS trees, installed by the build into `out/`.
+Nothing global beyond that. The JS tooling (Jest, Playwright, esbuild,
+ESLint, the TypeScript compiler) is installed by `scripts/dev-install-deps`
+into `out/`.
 
-Playwright needs a Chromium build, which it downloads to its own cache outside
-this tree (`~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright`
-on Linux). The build does this, but it can be done ahead of time from any
-directory with a Playwright install, via `npx playwright install chromium`. On
-Linux, that Chromium also needs system libraries; `npx playwright install
---deps chromium` installs them on Debian and Ubuntu, and Playwright's docs list
-them for other distributions.
+Playwright needs a Chromium build, which `scripts/dev-install-deps` downloads
+to Playwright's own cache outside this tree (`~/Library/Caches/ms-playwright`
+on macOS, `~/.cache/ms-playwright` on Linux). On Linux, that Chromium also
+needs system libraries; `npx playwright install --deps chromium` (run in
+`out/tester` after the install step) installs them on Debian and Ubuntu, and
+Playwright's docs list them for other distributions.
 
 ### Rust
 
@@ -89,6 +146,8 @@ as present or missing, with the install command beside each miss. With
 `--install` it performs the automatable missing steps (asking before anything
 destructive); add `--dry-run` to see what it would do. On Linux it does not
 install Node or `rustup` itself, only what those two can then install.
+`scripts/dev-install-deps` runs the check (without `--install`) as its first
+step.
 
 By hand, with `scripts/dev-setup.sh` sourced, each of these should print a
 version, and `cargo` should be a `rustup` proxy, not a distribution or Homebrew
@@ -110,7 +169,10 @@ cargo component --version
 The only files touched when doing a build are in the `out` subdirectory, which
 is _not_ source-controlled. After building, `out` hermetically contains
 everything needed to run; that is, it does not refer back to the
-source-controlled directories of the project.
+source-controlled directories of the project. The build itself never reaches
+the network; see "No networking" above. The two caches outside `out` that
+`scripts/dev-install-deps` fills (Playwright's and Cargo's) are shared by
+every checkout on the machine.
 
 ## Linting
 
@@ -124,9 +186,9 @@ Linting also checks that the manual quotes code exactly where it does so
 fenced records in `docs/manual/fvi-tty.md` must match them byte for byte.
 
 JavaScript: ESLint over the trees under `src/`, with the configuration in
-`src/eslint.config.mjs`. On first use it installs ESLint and its plugins into
-`out/lint/`; nothing lands in `src/`. `--rebuild` reinstalls the linter, and
-paths (relative to `src/`) narrow the run.
+`src/eslint.config.mjs`, run from its install in `out/lint/` (made by
+`scripts/dev-install-deps`, against a manifest in `scripts/lib/dev-common.sh`);
+nothing lands in `src/`. Paths (relative to `src/`) narrow the run.
 
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors.
 
@@ -140,10 +202,12 @@ scripts/dev-build [--clean] [--js] [--rust] [--sea]
 ```
 
 JavaScript: assembles `src/fabrival-js` as a Node-resolvable tree under
-`out/fabrival-js`, copies `src/tester` to `out/tester`, installs `npm`
-dependencies in each (only when the `package.json` has changed since the last
-install), and makes sure Playwright's Chromium is present. Nothing in `out/`
-points back at `src/`.
+`out/fabrival-js` and copies `src/tester` to `out/tester`. Nothing in `out/`
+points back at `src/`. The `npm` dependencies of both are installed by
+`scripts/dev-install-deps`, not by the build: before building, it writes each
+tree's manifest and checks it against the stamp the install left (so a
+changed dependency is a prerequisite failure, not a stale tree), and checks
+that Playwright's Chromium is present.
 
 ### Package layout
 
@@ -152,9 +216,10 @@ points back at `src/`.
 for what a package contains). The build makes them resolvable the ordinary
 Node way: each package is copied to `out/fabrival-js/node_modules/@this/<pkg>/`,
 and a generated `out/fabrival-js/package.json` (named `fabrival-js-build`)
-carries the packages' external dependencies, if any, which `npm install`
-satisfies before the packages are copied in (so `npm` never sees them as
-extraneous). The umbrella name is defined once, in `scripts/lib/dev-common.sh`,
+carries the packages' external dependencies, if any, which the install step
+satisfies before the build copies the packages in (so `npm` never sees them as
+extraneous; an install that does run removes them, and the next build puts
+them back). The umbrella name is defined once, in `scripts/lib/dev-common.sh`,
 and the source spells `@this/` literally, so a distribution that renames it is a
 mechanical rewrite.
 
@@ -166,9 +231,9 @@ implementation of its own (under Node it uses `node:crypto`). It is allowed
 because cryptographic code should come from a well-tested, widely trusted
 source rather than be written here; the project otherwise keeps to the
 ECMAScript built-ins. Each package's `package.json` declares its own external
-dependencies, the tree manifest collects them, and `scripts/dev-typecheck`
-installs the same ones beside the compiler so that the copied source resolves
-them.
+dependencies, the tree manifest collects them, and the typechecker's install
+in `out/typecheck/` has the same ones beside the compiler so that the copied
+source resolves them.
 
 `out/fabrival-js/bin/fvi.js` is a generated two-line runner that imports the
 CLI from `@this/fvi`; it is the stable path that `scripts/dev-conformance` and
@@ -183,8 +248,13 @@ The one exception to "nothing outside `out/`" is `Cargo.lock` in the
 workspace, which Cargo updates when dependencies change and which is checked
 in.
 
-`--js` or `--rust` builds just that side. `--clean` removes `out/` first;
-`scripts/dev-clean` does only that.
+Rust: Cargo runs offline, with the crates that `scripts/dev-install-deps`
+fetched into its cache; the build checks for them first.
+
+`--js` or `--rust` builds just that side. `--clean` first removes everything
+in `out/` except what `scripts/dev-install-deps` installed there, so a clean
+build needs no network either. `scripts/dev-clean` removes all of `out/`,
+installed dependencies included; run the install step again after it.
 
 ### Standalone binary
 
@@ -204,12 +274,14 @@ because the result is the size of Node itself, about 140 MiB.
 
 The `node` that builds the SEA is the one copied into it, and it must have
 been compiled with SEA support. The Homebrew build of Node is not, so on a
-host whose Node lacks it the build fetches the official build of the same
-version for the host platform and architecture from `nodejs.org`, checks it
-against the published SHA-256 sums, and keeps it under `out/node-sea/node-dist/`
-for the next build. That needs network access once per Node version. Official
-builds are tarballs for macOS and Linux; a Windows host needs a Node with SEA
-support on `PATH`.
+host whose Node lacks it, `scripts/dev-install-deps` fetches the official
+build of the same version for the host platform and architecture from
+`nodejs.org`, checks it against the published SHA-256 sums, and keeps it under
+`out/node-sea/node-dist/`, where the build uses it
+(`src/tester/build/sea-node.js` does both halves). After a Node upgrade, the
+build reports it missing until the install step runs again. Official builds
+are tarballs for macOS and Linux; a Windows host needs a Node with SEA support
+on `PATH`.
 
 `scripts/dev-conformance --sea` runs the conformance suite against the binary.
 
@@ -238,15 +310,15 @@ browser harness supports.
 ## Typechecking
 
 ```
-scripts/dev-typecheck [--rebuild] [--update-baseline]
+scripts/dev-typecheck [--update-baseline]
 ```
 
 The JavaScript is plain JavaScript, but its JSDoc types are checked by the
 TypeScript compiler. The script copies `src/fabrival-js` and `src/tester` into
 `out/src-for-typecheck/`, writes a `tsconfig.json` beside them (with the
 `@this/*` and `fabrival-tester/*` path mappings, and a declaration for the
-build-generated conformance module), installs the compiler into
-`out/typecheck/` on first use, and runs it with `checkJs`. Nothing in `src/`
+build-generated conformance module), and runs the compiler from its install
+in `out/typecheck/` (made by `scripts/dev-install-deps`) with `checkJs`. Nothing in `src/`
 is touched, and no TypeScript syntax appears in the source.
 
 The diagnostics are filtered by `src/tester/typecheck/filter-diagnostics.js`.
@@ -335,8 +407,8 @@ scripts/dev-render-docs
 `scripts/dev-render-png` renders ANSI-colored text, such as `fvi
 --tty-color=on` output piped in or given as a file, as a PNG: the SGR
 subset `fvi` emits at every depth is turned into HTML and screenshot by
-headless Chromium (`src/tester/docs/render-ansi-png.js`; the script installs
-the tester's dependencies if needed). Options set the page background and
+headless Chromium (`src/tester/docs/render-ansi-png.js`; the script checks
+that the tester's dependencies and Playwright's Chromium are installed). Options set the page background and
 the color of unstyled text (`--background`, `--foreground`, as `#rrggbb`),
 the font size (`--font-size`, pixels), and the device scale factor
 (`--scale`). The manual's images of the style demo

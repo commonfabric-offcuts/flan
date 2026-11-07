@@ -3,15 +3,15 @@
 # Typechecks the JavaScript trees from their JSDoc, using the TypeScript
 # compiler, without any TypeScript in the source.
 #
-#     scripts/dev-typecheck [--rebuild] [--update-baseline]
+#     scripts/dev-typecheck [--update-baseline]
 #
 # Copies `src/fabrival-js` and `src/tester` into `out/src-for-typecheck/`,
 # writes a `tsconfig.json` beside them (plus a declaration for the build-time
 # generated conformance module; the browser harness under `tester/browser/`
 # is left out, since it depends on packages installed only into the built
 # tester tree), links the copy's `node_modules` to the compiler's (which
-# holds the packages' external dependencies too), runs `tsc` from
-# `out/typecheck/` (installed on first use, or with `--rebuild`), and filters the diagnostics through
+# holds the packages' external dependencies too), runs `tsc` from its install
+# in `out/typecheck/`, and filters the diagnostics through
 # `src/tester/typecheck/filter-diagnostics.js`, which suppresses the categories
 # whose only fix would be an inline annotation in the source and ratchets
 # their counts against `scripts/lib/typecheck-baseline.json`. See the policy
@@ -19,6 +19,10 @@
 #
 # `--update-baseline` records the current suppressed counts as the baseline.
 # Exits 0 if no diagnostic is kept and the ratchet holds.
+#
+# Reaches no network. Checks first that the compiler's `npm` packages (against
+# the manifest that `scripts/lib/dev-common.sh` generates) are installed; if
+# not, says so and exits nonzero (`scripts/dev-install-deps` installs them).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -31,12 +35,10 @@ baselineFile="${projectDir}/scripts/lib/typecheck-baseline.json"
 # Argument parsing
 #
 
-doRebuild=0
 doUpdateBaseline=0
 
 for arg in "$@"; do
     case "${arg}" in
-        --rebuild)         doRebuild=1 ;;
         --update-baseline) doUpdateBaseline=1 ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
@@ -51,40 +53,12 @@ done
 
 
 #
-# Compiler installation
-#
-
-# The compiler and type declarations, plus the external runtime dependencies
-# of the packages being checked (so that their imports resolve; see the
-# `node_modules` link below).
-packageJson="$(
-    node "${srcDir}/tester/build/make-tree-manifest.js" \
-        "${srcDir}/fabrival-js" fabrival-typecheck \
-        '@types/jest=^30.0.0' '@types/node=^24.0.0' 'esbuild=^0.28.2' \
-        'typescript=^5.9.0'
-)" || exit "$?"
-
-function install-compiler {
-    if (( doRebuild )); then
-        rm -rf "${checkDir}"
-    fi
-
-    mkdir -p "${checkDir}" || return "$?"
-
-    if [[ ! -r ${checkDir}/package.json ]] \
-        || [[ "$(cat "${checkDir}/package.json")" != "${packageJson}" ]]; then
-        echo "${packageJson}" > "${checkDir}/package.json" || return "$?"
-    fi
-
-    npm-install-if-needed "${checkDir}"
-}
-
-
-#
 # Main script
 #
 
-install-compiler || exit "$?"
+write-npm-tree-manifest typecheck || exit "$?"
+require-npm-tree typecheck
+exit-if-missing-deps
 
 # The source copy. `tsc` reads it in place; nothing in `src/` is touched.
 mkdir -p "${copyDir}" || exit "$?"

@@ -14,6 +14,9 @@
 # On macOS, installs go through Homebrew. On Linux, only the steps that
 # `rustup` and `cargo` can do are automated; Node and `rustup` itself are
 # reported with a pointer to the doc.
+#
+# Only `--install` reaches the network. The check alone is the first step of
+# `scripts/dev-install-deps`, which installs the project-local dependencies.
 
 scriptDir="$(cd "$(dirname "$0")" && pwd)"
 projectDir="$(cd "${scriptDir}/.." && pwd)"

@@ -10,6 +10,8 @@
 # `docs/manual/images/style-demo-light.png` and `style-demo-dark.png`,
 # through `scripts/dev-render-png`, against a fresh `--js` build. Re-run it
 # after a change to a default palette, to the span kinds, or to the demo.
+# Reaches no network; those two scripts check that their dependencies are
+# installed (by `scripts/dev-install-deps`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

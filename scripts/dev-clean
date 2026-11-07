@@ -1,7 +1,9 @@
 #!/bin/bash
 #
 # Removes the build output directory `out/`. That is all a clean ever needs to
-# do; see `docs/development/building.md`.
+# do; see `docs/development/building.md`. This includes what
+# `scripts/dev-install-deps` installed there, so run that again afterward
+# (`scripts/dev-build --clean` keeps it instead). Reaches no network.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

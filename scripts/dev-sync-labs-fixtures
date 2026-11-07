@@ -14,6 +14,9 @@
 # the converters, against a fresh `--js` build. Fetch `labs` first if the
 # intent is to import its latest. A second run at the same ref changes
 # nothing. The work is done by `src/tester/conformance/sync-labs-fixtures.js`.
+#
+# Reaches no network: it reads `labs` with local `git` commands only (never a
+# fetch), and the build checks its own dependencies.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

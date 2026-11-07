@@ -2,8 +2,9 @@ Tester
 ======
 
 Test tooling for the JavaScript trees. Nothing in here is part of the product;
-`scripts/dev-build` copies it to `out/tester/` and installs its dependencies
-there, and `scripts/dev-test` drives it.
+`scripts/dev-build` copies it to `out/tester/` (where
+`scripts/dev-install-deps` installs its dependencies), and `scripts/dev-test`
+drives it.
 
 * `jest.config.mjs`: configuration for the Node run, which uses Jest proper.
   The tree under test is passed as `--rootDir`; tests are found under
@@ -59,8 +60,19 @@ there, and `scripts/dev-test` drives it.
     `scripts/dev-sync-labs-fixtures` wraps it.
 * `build/make-tree-manifest.js`: writes the top-level `package.json` of a built
   package tree, collecting the packages' external dependencies (plus any
-  extra ones named on its command line, which `scripts/dev-typecheck` uses
-  for the compiler). `scripts/dev-build` runs it.
+  extra ones named on its command line, which the typechecker's manifest uses
+  for the compiler). `scripts/lib/dev-common.sh` runs it, so that
+  `scripts/dev-install-deps` installs against exactly the manifest that
+  `scripts/dev-build` and `scripts/dev-typecheck` then check the install
+  against.
+* `build/build-sea.js`: builds the standalone `fvi` binary (a Node
+  single-executable application) from the built tree; `scripts/dev-build
+  --sea` runs it.
+* `build/sea-node.js`: finds the `node` that `build-sea.js` builds with, and
+  (with `--fetch`, from `scripts/dev-install-deps` only) downloads the
+  official Node build when the installed Node lacks single-executable
+  support. Its `--check` reaches nothing, for the build's prerequisite
+  check.
 * `lint/check-deps.js`: checks a product tree's package structure: every
   import resolves; no circular dependencies; another package is imported only
   by its entry point; an entry point re-exports only its own `export/` files
@@ -112,7 +124,7 @@ directory.
   `fvj1-conformance.md`, `hash-conformance.md`).
 * Node's [single-executable
   applications](https://nodejs.org/api/single-executable-applications.html)
-  documentation, for `build-sea.js`.
+  documentation, for `build-sea.js` and `sea-node.js`.
 * [Jest](https://jestjs.io/), [Playwright](https://playwright.dev/), and
   [esbuild](https://esbuild.github.io/), for the test harness and bundles; the
   browser shim mimics Jest's `describe`/`test`/`expect` API (its `test.each`

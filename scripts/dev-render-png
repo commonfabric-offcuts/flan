@@ -10,8 +10,10 @@
 # unstyled text, default `#000000`), `--font-size=<px>` (default `14`),
 # `--scale=<n>` (device scale factor, default `2`). Understands the SGR subset
 # `fvi` emits at every depth. The work is done by
-# `src/tester/docs/render-ansi-png.js`, whose dependencies this script
-# installs if needed.
+# `src/tester/docs/render-ansi-png.js`, from a fresh copy in `out/tester`.
+# Reaches no network: the tester's `npm` packages and Playwright's Chromium
+# must already be installed, by `scripts/dev-install-deps`; if either is
+# missing, lists what is and exits nonzero.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -35,7 +37,8 @@ done
 #
 
 sync-tree tester || exit "$?"
-npm-install-if-needed "${outDir}/tester" || exit "$?"
-(cd "${outDir}/tester" && npx playwright install chromium) || exit "$?"
+require-npm-tree tester
+require-playwright-chromium
+exit-if-missing-deps
 
 exec node "${outDir}/tester/docs/render-ansi-png.js" "$@"

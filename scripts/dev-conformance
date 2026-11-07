@@ -20,6 +20,10 @@
 # case files' expectations to what one implementation produced (so exactly
 # one of the implementation options must be given); see "Updating
 # expectations" there. Review the result with `git diff`.
+#
+# Reaches no network. With `--js`, checks first that the `npm` packages of
+# `out/fabrival-js` are installed; if not, says so and exits nonzero
+# (`scripts/dev-install-deps` installs them).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -103,6 +107,12 @@ if [[ ! -r ${runner} ]]; then
     echo 'Not built. Run `scripts/dev-build` (or pass `--build`).' 1>&2
     exit 1
 fi
+
+if (( doJs )); then
+    require-npm-tree fabrival-js
+fi
+
+exit-if-missing-deps
 
 # Runs the runner against one implementation, given a label and a command.
 function run-against {
