@@ -68,3 +68,15 @@ source-8.fval:
 $ fvi --write-format=compact < source-8.fval
 "\e[0m \e \u{1c}"
 --
+
+# A raw line break inside a string is one newline, however it is written:
+# `\n`, `\r`, or `\r\n`. (These run in the shell only, which is where a raw
+# `\r` can be fed.)
+$ printf '"a\r\nb"' | fvi --write-format=compact
+"a\nb"
+--
+
+$ printf '"a\rb\nc"' | fvi --write-format=compact
+"a\nb\nc"
+--
+

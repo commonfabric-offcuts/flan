@@ -75,7 +75,8 @@ export class StringTokenizer extends BaseTokenizer {
 
   /**
    * Scans a run of characters that stand for themselves (possibly empty),
-   * stopping at a quote, a backslash, or the end of the text.
+   * stopping at a quote, a backslash, or the end of the text. A raw line
+   * break in the run (`\n`, `\r`, or `\r\n`) is one newline.
    *
    * @returns {string} The run.
    * @throws {FabrivalSyntaxError} Thrown at a control character which may
@@ -83,16 +84,30 @@ export class StringTokenizer extends BaseTokenizer {
    */
   #scanChars() {
     const stream = this._prot_stream;
-    const result = this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX);
-    const next   = stream.peek();
+    let   result = '';
 
-    if ((next !== '"') && (next !== '\\') && (next !== '')) {
-      // The run stopped at a control character.
-      throw FabrivalSyntaxError.stringControlCharacter(
-        next.charCodeAt(0), stream.location);
+    for (;;) {
+      result += this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX);
+
+      const next = stream.peek();
+
+      if (next === '\r') {
+        // A raw line break is one newline, whether written as `\n`, `\r`, or
+        // `\r\n`; the run regex passes `\n` through as itself, so only the
+        // `\r` forms need normalizing here.
+        stream.advance();
+        if (stream.peek() === '\n') {
+          stream.advance();
+        }
+        result += '\n';
+      } else if ((next !== '"') && (next !== '\\') && (next !== '')) {
+        // The run stopped at a control character.
+        throw FabrivalSyntaxError.stringControlCharacter(
+          next.charCodeAt(0), stream.location);
+      } else {
+        return result;
+      }
     }
-
-    return result;
   }
 
   /**
@@ -171,7 +186,7 @@ export class StringTokenizer extends BaseTokenizer {
    * takes: tab, newline, carriage return, space through `~` less `"` and
    * `\\`, and every code unit from `U+0080` on.
    */
-  static #CHARS_RUN_REGEX = /[\t\n\r -!#-[\]-~\u0080-\uffff]*/y;
+  static #CHARS_RUN_REGEX = /[\t\n -!#-[\]-~\u0080-\uffff]*/y;
 
   /** @type {RegExp} Run regex for hex digits. */
   static #HEX_RUN_REGEX = /[0-9a-fA-F]*/y;

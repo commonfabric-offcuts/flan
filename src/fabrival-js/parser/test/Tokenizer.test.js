@@ -474,6 +474,28 @@ describe('StringTokenizer', () => {
     expect(describeToken(lone.next())).toBe('chars:"b"="b"@2:1');
   });
 
+  test('reads a raw line break in a run as one newline, however written', () => {
+    const run = (literal) => contentsOf(literal).next();
+
+    expect(run('"a\nb"').value).toBe('a\nb');
+    expect(run('"a\rb"').value).toBe('a\nb');
+    expect(run('"a\r\nb"').value).toBe('a\nb');
+    expect(run('"a\n\rb"').value).toBe('a\n\nb');
+    expect(run('"\r"').value).toBe('\n');
+
+    // The text of the token keeps what was written, and what follows is
+    // located on the next line, as with any line break.
+    const tokenizer = contentsOf('"a\r\nb"');
+    const token     = tokenizer.next();
+    expect(token.text).toBe('a\r\nb');
+    expect(describeToken(tokenizer.next())).toBe('closeQuote:"\\""=null@2:2');
+
+    // A pair split between chunks is one newline too.
+    const stream = new CharStream(['"a\r', '\nb"'][Symbol.iterator]());
+    stream.advance();
+    expect(new StringTokenizer(stream).next().value).toBe('a\nb');
+  });
+
   test('`readString()` decodes a whole literal', () => {
     const cases = [
       ['""', ''],

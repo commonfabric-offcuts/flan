@@ -326,9 +326,12 @@ describe('control characters in strings', () => {
     text            | expected
     ${'"a\tb"'}     | ${'"a\\tb"'}
     ${'"a\nb"'}     | ${'"a\\nb"'}
-    ${'"a\rb"'}     | ${'"a\\rb"'}
+    ${'"a\rb"'}     | ${'"a\\nb"'}
+    ${'"a\r\nb"'}   | ${'"a\\nb"'}
+    ${'"a\n\rb"'}   | ${'"a\\n\\nb"'}
+    ${'"a\r"'}       | ${'"a\\n"'}
     ${'"a\\u{1}b"'} | ${'"a\\u{1}b"'}
-  `('accepts raw tab, newline, and carriage return, and escapes: $expected', ({ text, expected }) => {
+  `('accepts raw tab and line breaks (each one newline), and escapes: $expected', ({ text, expected }) => {
     expect(compact(text)).toBe(expected);
   });
 });

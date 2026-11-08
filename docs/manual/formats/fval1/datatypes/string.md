@@ -23,9 +23,13 @@ Each `stringChar` is one of:
 * Any character other than `"`, `\`, and an ASCII control character, which
   stands for itself. This allows arbitrary Unicode content to be written
   directly. The ASCII control characters are `U+0000` through `U+001F` and
-  `U+007F` (DEL); of these, only newline, carriage return, and tab may appear
-  raw, and every other one must be written as an escape (below). A raw one is
-  a syntax error.
+  `U+007F` (DEL); of these, only tab and the line-break characters may
+  appear raw, and every other one must be written as an escape (below). A
+  raw one is a syntax error. A raw
+  [line break](../README.md#tokens-whitespace-and-comments) (`\n`, `\r`, or
+  the pair `\r\n`) stands for one newline (`U+000A`), whichever way it is
+  written, so a string's content does not depend on the line-ending
+  convention of the text it came from.
 * One of the backslash escapes `\\` (backslash), `\"` (double quote), `\n`
   (newline), `\t` (tab), `\r` (carriage return), and `\e` (escape,
   `U+001B`).
