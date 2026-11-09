@@ -2,6 +2,8 @@
 # Each value position of a compound literal takes a parenthesized expression
 # in a program, and the same text fed as FVAL1 input (rather than as the
 # program) is refused, with the error a `(` has at that position in FVAL1.
+# The parentheses of an instance's payload hold an expression themselves, so
+# FVAL1 refuses such a text where the expression stops being a value.
 #
 
 element.fvi:
@@ -65,32 +67,32 @@ fvi: stdin:1:6: Unexpected token `(`; expected a value.
 exit 1
 
 instanceTag.fvi:
-[: (@T@1): 1 :]
+#(@T@1)(1)
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=instanceTag.fvi
-[:T@1:1:]
+#T@1(1)
 --
 
 $ fvi --read-format=fval1:whole-file < instanceTag.fvi
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `(`; expected a tag.
+fvi: stdin:1:2: Unexpected token `(`; expected a tag.
 --
 exit 1
 
 instancePayload.fvi:
-[: T@1: (1) :]
+#T@1(1 .type)
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=instancePayload.fvi
-[:T@1:1:]
+#T@1(@integer)
 --
 
 $ fvi --read-format=fval1:whole-file < instancePayload.fvi
 --
 stderr:
-fvi: stdin:1:9: Unexpected token `(`; expected a value.
+fvi: stdin:1:8: Unexpected token `.`; expected `)`.
 --
 exit 1
 

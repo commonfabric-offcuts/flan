@@ -146,7 +146,7 @@ fvi: stdin:1:14: Bad payload for `keyPair`: expected a value of type `record`; g
 exit 1
 
 reject-14.fval:
-[: /keyPair: [: X@1: { algorithm: "a", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } :] :]
+[: /keyPair: #X@1 { algorithm: "a", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } :]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-14.fval

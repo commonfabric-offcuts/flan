@@ -57,18 +57,18 @@ $ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.args' a
 # value, refused by FVAL1 and FVJ1 for its tag, and written in the `debug`
 # form like any instance.
 #
-$ fvi --no-read --write-format=compact '[: core.Globals: { args: ["x"], argv: ["fvi"], env: {} } :]'
+$ fvi --no-read --write-format=compact '#core.Globals { args: ["x"], argv: ["fvi"], env: {} }'
 --
 stderr:
 fvi: Cannot write the instance tag `core.Globals` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=debug:compact '[: core.Globals: { args: ["x"], argv: ["fvi"], env: {} } :]'
-[:core.Globals:{args:["x"],argv:["fvi"],env:{}}:]
+$ fvi --no-read --write-format=debug:compact '#core.Globals { args: ["x"], argv: ["fvi"], env: {} }'
+#core.Globals{args:["x"],argv:["fvi"],env:{}}
 --
 
-$ fvi --no-read --write-format=fvj1 '[: core.Globals: { args: [], argv: [], env: {} } :]'
+$ fvi --no-read --write-format=fvj1 '#core.Globals { args: [], argv: [], env: {} }'
 --
 stderr:
 fvi: Cannot write the instance tag `core.Globals` as FVJ1.
@@ -210,9 +210,9 @@ fvi: Cannot write the instance tag `core.Globals` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=debug:compact '1; globals' | head -c 32
+$ fvi --no-read --write-format=debug:compact '1; globals' | head -c 30
 1
-[:core.Globals:{args:[],argv:[
+#core.Globals{args:[],argv:[
 -- no-newline
 
 $ fvi --no-read --write-format=compact 'globals.payload["args"]; globals.payload["argv"].length' x
@@ -268,6 +268,6 @@ $ fvi --no-read 'globals.hash.type; globals.hashUsing(@fid1).tag'
 @fid1
 --
 
-$ fvi --no-read --write-format=compact '[: core.Globals: { args: [], argv: ["fvi"], env: {} } :].hash'
+$ fvi --no-read --write-format=compact '#core.Globals { args: [], argv: ["fvi"], env: {} }.hash'
 [#fid1:fhCla7_onnqhz6X1_094XV4CpxUOl_-rq2yDLWF42WM#]
 --

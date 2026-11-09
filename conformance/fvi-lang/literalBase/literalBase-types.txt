@@ -30,10 +30,10 @@ undefined
 @sym
 --
 
-$ fvi --write-format=compact '[1, 2]; { a: 1 }; [: T@1: 2 :]; [: /epochDay: 7 :]; [# 0x 0102 #]; [# x: AAEC #]' < null.fval
+$ fvi --write-format=compact '[1, 2]; { a: 1 }; #T@1(2); [: /epochDay: 7 :]; [# 0x 0102 #]; [# x: AAEC #]' < null.fval
 [1,2]
 {a:1}
-[:T@1:2:]
+#T@1(2)
 [:/epochDay:7:]
 [#0x 0102#]
 [#x:AAEC#]
@@ -42,12 +42,49 @@ $ fvi --write-format=compact '[1, 2]; { a: 1 }; [: T@1: 2 :]; [: /epochDay: 7 :]
 #
 # With steps.
 #
-$ fvi --write-format=compact '[1, 2, 3].length; "漢字".displayWidth; { a: [1] }["a"][0]; [: T@1: { x: 2 } :].payload["x"]' < null.fval
+$ fvi --write-format=compact '[1, 2, 3].length; "漢字".displayWidth; { a: [1] }["a"][0]; #T@1 { x: 2 }.payload["x"]' < null.fval
 3
 4
 1
 2
 --
+
+#
+# After an instance's payload, steps apply to the instance, whichever form
+# the payload takes.
+#
+$ fvi --write-format=compact \
+  '#T@1 [1, 2].payload[1]; #T@1(1).tag; #T@1 { x: 2 }.payload; #T@1(@a).payload' \
+  < null.fval
+2
+@T@1
+{x:2}
+@a
+--
+
+$ fvi --write-format=compact '#T@1 [1, 2][0]' < null.fval
+--
+stderr:
+fvi: stdin: In step `[0]`: Cannot index a value of type `instance`.
+--
+exit 1
+
+#
+# As in FVAL1, `[#` is always one token, so an array literal whose first
+# element is an instance needs whitespace after its `[`.
+#
+$ fvi --write-format=compact '[ #T@1(1)][0]; [ #T@2 [2]]' < null.fval
+#T@1(1)
+[ #T@2[2]]
+--
+
+$ fvi --write-format=compact '[#T@1(1)][0]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:6: Unexpected token `(`; expected `:`.
+Try `fvi --help`.
+--
+exit 2
 
 $ fvi --write-format=compact '[# 0x 0102 #].hash; [1].hashUsing(@fid1); [# x: AAEC #].bytes.length' < null.fval
 [#fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig#]

@@ -88,11 +88,13 @@ FVJ1 encoding's JSON reader) sets the pattern:
   recognize to the ordinary one, so that errors name a wrong token rather than
   a wrong character. Each token carries its source text and position, from
   which its location is worked out if an error needs it.
-* Two places choose a tokenizer by looking ahead, and each needs two
-  characters: after `[:`, a `0x` (or `0X`) means a bytes literal and anything
-  else an instance; after a hash tag's `:`, a `[:` means a bytes-literal
-  payload and anything else a base64url one. Beyond that, the parser reads
-  tokens in order, with one-token lookahead (scan and rewind) in a few places.
+* Two places choose a tokenizer by looking at the text itself: just after
+  `[#`, a base marker (`0x` or `0X`, or a `base64` not followed by a `:`)
+  means a bytes literal and anything else a hash; after a hash tag's `:`, a
+  `0x` marker means hex digits and anything else base64url ones. Beyond
+  that, the parser reads tokens in order, with one-token lookahead (scan and
+  rewind) in a few places, one of them the check that an instance's tag
+  begins right after its `#` (by the two tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
   grammars: FVAL1 (`Fval1Parser`, which refuses any tag outside the tag
   syntax) and the `fvi` language syntax's literals (`LangValueParser`, which
@@ -117,8 +119,15 @@ Lexical points worth knowing when writing another implementation:
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is
   an error at the character after the `@`.
-* Inside `[: ... :]`, `0x` immediately after the opening delimiter and any
-  whitespace selects the bytes form; anything else is an instance tag.
+* An instance's `#` is a token of its own, and its tag must begin right
+  after it, as a symbol's name must follow its `@`: `# Abc@1(1)` is an error
+  just past the `#`. The token after the tag decides the payload's form: `(`
+  for a value in parentheses, `[` or `{` for an array or record written
+  directly.
+* `[#` is always one token, the opener of a `[# ... #]` form, so
+  `[#Abc@1(1)]` is a hash form (and an error), not an array holding an
+  instance. The writers put a space between an array's `[` and an instance
+  that begins it.
 
 ## Writers
 

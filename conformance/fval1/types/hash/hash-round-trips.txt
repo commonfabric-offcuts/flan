@@ -189,13 +189,11 @@ $ fvi --write-format=compact < compact-9.fval
 -- < compact-9.fval
 
 indented-10.fval:
-[:
-  Digest@1: [# sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU #]
-:]
+#Digest@1([# sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU #])
 --
 
 compact-10.fval:
-[:Digest@1:[#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#]:]
+#Digest@1([#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#])
 --
 
 $ fvi --write-format=compact < indented-10.fval

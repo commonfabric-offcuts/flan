@@ -54,7 +54,7 @@ describe('FabricGlobals', () => {
   test('is indistinguishable from a program instance of its tag and payload', () => {
     const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
     const parsed  =
-      program('[: core.Globals: { args: [], argv: ["fvi"], env: {} } :]');
+      program('#core.Globals { args: [], argv: ["fvi"], env: {} }');
 
     expect(parsed).toBeInstanceOf(FabricInstance);
     expect(parsed).not.toBeInstanceOf(FabricGlobals);
@@ -106,7 +106,7 @@ describe('FabricGlobals', () => {
     const b = FabricGlobals.from(plain());
     const c = FabricGlobals.from({ ...plain(), args: [] });
     const asParsed = program(
-      '[: core.Globals: { args: ["a"], argv: ["fvi", "--no-read", "globals.args", "a"], env: { HOME: "/home/x", PATH: "/bin" } } :]');
+      '#core.Globals { args: ["a"], argv: ["fvi", "--no-read", "globals.args", "a"], env: { HOME: "/home/x", PATH: "/bin" } }');
 
     expect(a.equals(b)).toBe(true);
     expect(a.equals(c)).toBe(false);

@@ -49,6 +49,11 @@ payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
   count of digits that is 1 more than a multiple of 4 can never be valid.
 * The payload must be non-empty: at least one byte, so at least two base64
   digits or two hex digits.
+* `[#` is one token wherever it appears, the opener of a hash or a
+  [`bytes`](bytes.md) value. So `[#Abc@1(1)]` is read as a hash whose tag
+  `Abc@1` lacks its `:` (a syntax error), not as an array holding an
+  [`instance`](instance.md); that array is written with whitespace after its
+  `[`, `[ #Abc@1(1)]`, which is how the writers write it.
 
 Examples:
 

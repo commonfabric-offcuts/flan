@@ -6,37 +6,29 @@
 #
 
 source-1.fvi:
-[ [: a.b.c@2: 1 :], [: x.Y@3: 2 :], [: "a.b@1": 8 :], [: "Widget@1": 9 :] ]
+[ #a.b.c@2(1), #x.Y@3(2), #"a.b@1"(8), #"Widget@1"(9) ]
 --
 
 $ fvi --no-read --write-format=compact --load-from=source-1.fvi
-[[:a.b.c@2:1:],[:x.Y@3:2:],[:a.b@1:8:],[:Widget@1:9:]]
+[ #a.b.c@2(1),#x.Y@3(2),#a.b@1(8),#Widget@1(9)]
 --
 
 $ fvi --no-read --load-from=source-1.fvi
 [
-  [:
-    a.b.c@2: 1
-  :],
-  [:
-    x.Y@3: 2
-  :],
-  [:
-    a.b@1: 8
-  :],
-  [:
-    Widget@1: 9
-  :]
+  #a.b.c@2(1),
+  #x.Y@3(2),
+  #a.b@1(8),
+  #Widget@1(9)
 ]
 --
 
-$ fvi --no-read --write-format=compact '[: "a.b@1": 8 :].tag'
+$ fvi --no-read --write-format=compact '#"a.b@1"(8).tag'
 @a.b@1
 --
 
 $ fvi < source-1.fvi
 --
 stderr:
-fvi: stdin:1:40: Instance tag `"a.b@1"` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:28: Instance tag `"a.b@1"` is outside the FVAL1 type tag syntax.
 --
 exit 1

@@ -69,29 +69,29 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'{ b: 1., a: 2. }'}                              | ${'fvj1:{"a":2,"b":1}'}
     ${'{ "/a": 1. }'}                                  | ${'fvj1:{"/quote":{"/a":1}}'}
     ${'{ "/a": 1 }'}                                   | ${'fvj1:{"/object":{"/a":{"/BigInt@1":"AQ"}}}'}
-    ${'[: Donut@2: [1.] :]'}                           | ${'fvj1:{"/Donut@2":[1]}'}
-    ${'[: sys.beep.Boop@1: null :]'}                   | ${'fvj1:{"/sys.beep.Boop@1":null}'}
-    ${'[: core.Thing@1: null :]'}                      | ${'fvj1:{"/core.Thing@1":null}'}
-    ${'[: sys.Bytes@1: null :]'}                       | ${'fvj1:{"/sys.Bytes@1":null}'}
-    ${'[: widget@1: 1. :]'}                            | ${'fvj1:{"/widget@1":1}'}
-    ${'[: quote@1: 1. :]'}                             | ${'fvj1:{"/quote@1":1}'}
-    ${'[: bytes@1: 1. :]'}                             | ${'fvj1:{"/bytes@1":1}'}
-    ${'[: Sys.Boop@1: 1. :]'}                          | ${'fvj1:{"/Sys.Boop@1":1}'}
-    ${'[: sys.boop@1: 1. :]'}                          | ${'fvj1:{"/sys.boop@1":1}'}
+    ${'#Donut@2 [1.]'}                                 | ${'fvj1:{"/Donut@2":[1]}'}
+    ${'#sys.beep.Boop@1(null)'}                        | ${'fvj1:{"/sys.beep.Boop@1":null}'}
+    ${'#core.Thing@1(null)'}                           | ${'fvj1:{"/core.Thing@1":null}'}
+    ${'#sys.Bytes@1(null)'}                            | ${'fvj1:{"/sys.Bytes@1":null}'}
+    ${'#widget@1(1.)'}                                 | ${'fvj1:{"/widget@1":1}'}
+    ${'#quote@1(1.)'}                                  | ${'fvj1:{"/quote@1":1}'}
+    ${'#bytes@1(1.)'}                                  | ${'fvj1:{"/bytes@1":1}'}
+    ${'#Sys.Boop@1(1.)'}                               | ${'fvj1:{"/Sys.Boop@1":1}'}
+    ${'#sys.boop@1(1.)'}                               | ${'fvj1:{"/sys.boop@1":1}'}
   `('writes $literal as $text', ({ literal, text }) => {
     expect(Fvj1Stringifier.stringify(Fval1Parser.parseOne(literal))).toBe(text);
   });
 
   test('refuses an instance whose tag is not a type tag', () => {
     for (const [literal, tag] of [
-      ['[: "x y": 1 :]', 'x y'], ['[: "": 1 :]', ''],
-      ['[: widget: 1 :]', 'widget'], ['[: Abc: 1 :]', 'Abc'],
-      ['[: fid1: 1 :]', 'fid1'], ['[: quote: 1 :]', 'quote'],
-      ['[: object: 1 :]', 'object'], ['[: hole: 1 :]', 'hole'],
-      ['[: "Abc@0": 1 :]', 'Abc@0'], ['[: core.Globals: 1 :]', 'core.Globals'],
-      ['[: a.widget: 1 :]', 'a.widget'],
-      ['[: sys.Boop: 1 :]', 'sys.Boop'], ['[: "sys_x.Boop@1": 1 :]', 'sys_x.Boop@1'],
-      ['[: "sys..Boop@1": 1 :]', 'sys..Boop@1'], ['[: ".Boop@1": 1 :]', '.Boop@1']
+      ['#"x y"(1)', 'x y'], ['#""(1)', ''],
+      ['#widget(1)', 'widget'], ['#Abc(1)', 'Abc'],
+      ['#fid1(1)', 'fid1'], ['#quote(1)', 'quote'],
+      ['#object(1)', 'object'], ['#hole(1)', 'hole'],
+      ['#"Abc@0"(1)', 'Abc@0'], ['#core.Globals(1)', 'core.Globals'],
+      ['#a.widget(1)', 'a.widget'],
+      ['#sys.Boop(1)', 'sys.Boop'], ['#"sys_x.Boop@1"(1)', 'sys_x.Boop@1'],
+      ['#"sys..Boop@1"(1)', 'sys..Boop@1'], ['#".Boop@1"(1)', '.Boop@1']
     ]) {
       const value = program(literal);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
@@ -113,7 +113,7 @@ describe('Fvj1Stringifier.stringify()', () => {
   });
 
   test('refuses an instance whose tag is a standard type', () => {
-    const error = thrownBy(() => Fvj1Stringifier.stringify(Fval1Parser.parseOne('[: Bytes@1: "AQ" :]')));
+    const error = thrownBy(() => Fvj1Stringifier.stringify(Fval1Parser.parseOne('#Bytes@1("AQ")')));
     expect(error).toBeInstanceOf(FabrivalRuntimeError);
     expect(error.message).toBe('Instance tag `Bytes@1` is an FVJ1 standard type.');
   });
@@ -143,21 +143,21 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:[1,{"/hole":1},{"/hole":2},"x"]'}         | ${'[1., void * 3, "x"]'}
     ${'fvj1:{"/object":{"/a":{"/Bytes@1":"AQ"}}}'}    | ${'{ "/a": [# 0x 01 #] }'}
     ${'fvj1:{"/quote":{"/Bytes@1":"AQ"}}'}            | ${'{ "/Bytes@1": "AQ" }'}
-    ${'fvj1:{"/Future@2":{"x":null}}'}                | ${'[: Future@2: { x: null } :]'}
+    ${'fvj1:{"/Future@2":{"x":null}}'}                | ${'#Future@2 { x: null }'}
     ${'fvj1:{"/Bytes@1":"AQ=="}'}                     | ${'[# 0x 01 #]'}
     ${'fvj1:{"/Bytes@1":"AQI="}'}                     | ${'[# 0x 0102 #]'}
     ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}}}}'}  | ${'{ "/a": { "/b": 1. } }'}
     ${'fvj1:{"/quote":{"/object":{"/x":1}}}'}         | ${'{ "/object": { "/x": 1. } }'}
     ${'fvj1:{"/object":{}}'}                          | ${'{}'}
     ${'fvj1:{"/quote":{"/Undefined@1":null}}'}        | ${'{ "/Undefined@1": null }'}
-    ${'fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}'} | ${'[: Link@1: { "/Bytes@1": 1 } :]'}
-    ${'fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}'} | ${'[: Error@1: { message: "m", type: "TypeError" } :]'}
+    ${'fvj1:{"/Link@1":{"/object":{"/Bytes@1":{"/BigInt@1":"AQ"}}}}'} | ${'#Link@1 { "/Bytes@1": 1 }'}
+    ${'fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}'} | ${'#Error@1 { message: "m", type: "TypeError" }'}
     ${'  fvj1:  [ 1 ]  '}                             | ${'[1.]'}
-    ${'fvj1:{"/EpochNsec@2":"AA"}'}                   | ${'[: EpochNsec@2: "AA" :]'}
-    ${'fvj1:{"/widget@1":1}'}                         | ${'[: widget@1: 1. :]'}
-    ${'fvj1:{"/quote@1":{"a":1}}'}                    | ${'[: quote@1: { a: 1. } :]'}
-    ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'[: Sys.Boop@1: 1. :]'}
-    ${'fvj1:{"/Link@1":{"/x@1":1}}'}                  | ${'[: Link@1: [: x@1: 1. :] :]'}
+    ${'fvj1:{"/EpochNsec@2":"AA"}'}                   | ${'#EpochNsec@2("AA")'}
+    ${'fvj1:{"/widget@1":1}'}                         | ${'#widget@1(1.)'}
+    ${'fvj1:{"/quote@1":{"a":1}}'}                    | ${'#quote@1 { a: 1. }'}
+    ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'#Sys.Boop@1(1.)'}
+    ${'fvj1:{"/Link@1":{"/x@1":1}}'}                  | ${'#Link@1(#x@1(1.))'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"sha256"}}'} | ${'[# sha256: AA #]'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value = Fvj1Parser.parseOne(text);
@@ -303,8 +303,8 @@ describe('canonical text pins', () => {
     ${'{ "/a": { "/b": 1. }, c: undefined }'}              | ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}},"c":{"/Undefined@1":null}}}'}
     ${'{ b: 1., "10": 2., "2": 3., a: 4. }'}               | ${'fvj1:{"10":2,"2":3,"a":4,"b":1}'}
     ${'{ "\u{e9}": 1., "e\u{301}": 2., "\u{1f600}": 3., "\u{ffff}": 4. }'} | ${'fvj1:{"e\u{301}":2,"\u{e9}":1,"\u{ffff}":4,"\u{1f600}":3}'}
-    ${'[: Future@2: { x: [# 0x 01 #] } :]'}                | ${'fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}'}
-    ${'[: Abc123@1234: null :]'}                           | ${'fvj1:{"/Abc123@1234":null}'}
+    ${'#Future@2 { x: [# 0x 01 #] }'}                      | ${'fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}'}
+    ${'#Abc123@1234(null)'}                                | ${'fvj1:{"/Abc123@1234":null}'}
   `('writes $literal as $text', ({ literal, text }) => {
     expect(Fvj1Stringifier.stringify(program(literal))).toBe(text);
   });
@@ -320,7 +320,7 @@ describe('round trips', () => {
       '[: /regExp: { source: "x", flags: "g", flavor: "es2025" } :]',
       '[: /unavailable: { reason: "error", errorKind: "sync", errorMessage: "m" } :]',
       '[1, void * 2, [2.]]', '{ a: { b: [] } }', '{ "/q": [1.] }', '{ "/o": [1] }',
-      '[: Tag@7: { "/x": undefined } :]'
+      '#Tag@7 { "/x": undefined }'
     ];
 
     for (const literal of literals) {
@@ -343,7 +343,7 @@ describe('round trips', () => {
   test('an unknown tag with prefixes round-trips as an instance', () => {
     const value = Fvj1Parser.parseOne('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
     expect(value).toBeInstanceOf(FabricInstance);
-    expect(value.equals(Fval1Parser.parseOne('[: sys.beep.Boop@1: { x: 1. } :]'))).toBe(true);
+    expect(value.equals(Fval1Parser.parseOne('#sys.beep.Boop@1 { x: 1. }'))).toBe(true);
     expect(Fvj1Stringifier.stringify(value)).toBe('fvj1:{"/sys.beep.Boop@1":{"x":1}}');
   });
 
@@ -380,7 +380,7 @@ describe('Fvj1Stringifier.spans()', () => {
     .map((s) => `${s.kind.name}:${s.text}`);
 
   test('is what stringify() joins, frozen, with no newline in any span', () => {
-    const value = Fval1Parser.parseOne('[1, "a\\nb", { "/x": 1 }, [: T@1: [] :]]');
+    const value = Fval1Parser.parseOne('[1, "a\\nb", { "/x": 1 }, #T@1 []]');
     const spans = Fvj1Stringifier.spans(value);
 
     expect(Object.isFrozen(spans)).toBe(true);

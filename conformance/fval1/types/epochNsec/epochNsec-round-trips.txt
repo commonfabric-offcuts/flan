@@ -149,13 +149,11 @@ $ fvi --write-format=compact < compact-7.fval
 -- < compact-7.fval
 
 indented-8.fval:
-[:
-  Stamp@1: [: /epochNsec: 7 :]
-:]
+#Stamp@1([: /epochNsec: 7 :])
 --
 
 compact-8.fval:
-[:Stamp@1:[:/epochNsec:7:]:]
+#Stamp@1([:/epochNsec:7:])
 --
 
 $ fvi --write-format=compact < indented-8.fval

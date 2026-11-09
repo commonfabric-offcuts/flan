@@ -6,19 +6,19 @@
 #
 
 #
-# Value: [: "Abc": [1, 2] :]
+# Value: #"Abc" [1, 2]
 #
 
 value-1.fvi:
-[: "Abc": [1, 2] :]
+#"Abc" [1, 2]
 --
 
 value-1-steps.fvi:
-[: "Abc": [1, 2] :].type;
-[: "Abc": [1, 2] :].tag;
-[: "Abc": [1, 2] :].payload.type;
-[: "Abc": [1, 2] :].payload.length;
-[: "Abc": [1, 2] :].payload[1]
+#"Abc" [1, 2].type;
+#"Abc" [1, 2].tag;
+#"Abc" [1, 2].payload.type;
+#"Abc" [1, 2].payload.length;
+#"Abc" [1, 2].payload[1]
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-1-steps.fvi
@@ -32,22 +32,22 @@ $ fvi --no-read --write-format=compact --load-from=value-1-steps.fvi
 $ fvi --read-format=fval1:whole-file < value-1.fvi
 --
 stderr:
-fvi: stdin:1:4: Instance tag `"Abc"` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Instance tag `"Abc"` is outside the FVAL1 type tag syntax.
 --
 exit 1
 
 #
-# Value: [: "": 1 :]
+# Value: #""(1)
 #
 
 value-2.fvi:
-[: "": 1 :]
+#""(1)
 --
 
 value-2-steps.fvi:
-[: "": 1 :].type;
-[: "": 1 :].tag;
-[: "": 1 :].payload
+#""(1).type;
+#""(1).tag;
+#""(1).payload
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-2-steps.fvi
@@ -59,23 +59,23 @@ $ fvi --no-read --write-format=compact --load-from=value-2-steps.fvi
 $ fvi --read-format=fval1:whole-file < value-2.fvi
 --
 stderr:
-fvi: stdin:1:4: Instance tag `""` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Instance tag `""` is outside the FVAL1 type tag syntax.
 --
 exit 1
 
 #
-# Value: [: widget: null :]
+# Value: #widget(null)
 #
 
 value-3.fvi:
-[: widget: null :]
+#widget(null)
 --
 
 value-3-steps.fvi:
-[: widget: null :].type;
-[: widget: null :].tag;
-[: widget: null :].tag.string;
-[: widget: null :].payload
+#widget(null).type;
+#widget(null).tag;
+#widget(null).tag.string;
+#widget(null).payload
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-3-steps.fvi
@@ -88,6 +88,6 @@ null
 $ fvi --read-format=fval1:whole-file < value-3.fvi
 --
 stderr:
-fvi: stdin:1:4: Instance tag `widget` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Instance tag `widget` is outside the FVAL1 type tag syntax.
 --
 exit 1

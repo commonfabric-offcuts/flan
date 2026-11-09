@@ -15,7 +15,7 @@ Types:
 * [`epochNsec`](epochNsec.md) -- `[: /epochNsec: 1700000000000000000 :]`
 * [`float`](float.md) -- `3.14159`
 * [`hash`](hash.md) -- `[# md5: CY9rzUYh03PK3k6DJie09g #]`
-* [`instance`](instance.md) -- `[: MyType@123: { x: 876 } :]`
+* [`instance`](instance.md) -- `#MyType@123 { x: 876 }`
 * [`integer`](integer.md) -- `76543`
 * [`keyPair`](keyPair.md) -- `[: /keyPair: { algorithm: "Ed25519", ... } :]`
 * [`null`](null.md) -- `null`
@@ -104,10 +104,10 @@ primitiveType ::= "/" ("boolean" | "bytes" | "durationDay" | "durationNsec"
                 | "unavailable" | "undefined")
 ```
 
-* The form shares its `[: ... :]` delimiters with the
-  [`instance`](instance.md) form; what tells them apart is the `/` that
-  begins a primitive type name, which no instance tag can begin with. (This
-  echoes how [FVJ1](../../fvj1.md) marks its tagged forms with a `/`.)
+* The `[: ... :]` delimiters belong to the primitive form alone; an
+  [`instance`](instance.md) is written with a `#` and its tag. The `/` that
+  begins a primitive type name echoes how [FVJ1](../../fvj1.md) marks its
+  tagged forms with a `/`.
 * `primitiveType` is the `/` immediately followed by one of the type names
   above, written exactly as shown; the two together are a single token, as
   `@` and the name after it make a [`symbol`](symbol.md), so
@@ -135,8 +135,8 @@ On output, a type that has a direct syntax is always written in that syntax,
 never in the primitive form. A type that has only the primitive form is written
 in it: in compact form with no spaces, `[:/epochNsec:123:]`; in simple indented
 form, on one line when the payload is unstructured, `[: /epochNsec: 123 :]`, and
-spread across lines like an [`instance`](instance.md) when the payload is a
-record:
+spread across lines when the payload is a record, with `[:` and `:]` each on a
+line of its own and the type name and payload one level in:
 
 ```
 [:
@@ -163,8 +163,8 @@ on whether they have internal structure:
 
 `hash` has internal structure (a tag and a payload) but is nonetheless always
 written on a single line. A primitive-form value with a record payload
-(`keyPair`, `regExp`, `unavailable`) follows the `instance` rule: multiple
-lines, with the payload spread out inside.
+(`keyPair`, `regExp`, `unavailable`) is written on multiple lines, with the
+payload spread out inside.
 
 ### Empty structured values
 

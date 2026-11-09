@@ -132,13 +132,13 @@ fvi: stdin:1:10: Unexpected token `:]`; expected base64 digits or `#]`.
 exit 1
 
 reject-13.fval:
-[: x@1: AA #]
+#x@1(AA #]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:9: Unexpected word: `AA`.
+fvi: stdin:1:6: Unexpected word: `AA`.
 --
 exit 1
 

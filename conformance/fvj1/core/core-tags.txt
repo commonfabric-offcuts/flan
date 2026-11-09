@@ -6,7 +6,7 @@
 #
 
 lowercaseVersioned.fval:
-[: abc@1: 1. :]
+#abc@1(1.)
 --
 
 $ fvi --write-format=fvj1 < lowercaseVersioned.fval
@@ -19,12 +19,12 @@ fvj1:{"/abc@1":1}
 
 $ fvi --read-format=fvj1 --write-format=compact 'value; value.tag.string' \
   < lowercaseVersioned.fvj1
-[:abc@1:1.:]
+#abc@1(1.)
 "abc@1"
 --
 
 capitalPrefix.fval:
-[: Sys.Boop@1: 1. :]
+#Sys.Boop@1(1.)
 --
 
 $ fvi --write-format=fvj1 < capitalPrefix.fval
@@ -36,11 +36,11 @@ fvj1:{"/Sys.Boop@1":1}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < capitalPrefix.fvj1
-[:Sys.Boop@1:1.:]
+#Sys.Boop@1(1.)
 --
 
 quoteVersioned.fval:
-[: quote@1: { "/a": 1. } :]
+#quote@1 { "/a": 1. }
 --
 
 $ fvi --write-format=fvj1 < quoteVersioned.fval
@@ -52,7 +52,7 @@ fvj1:{"/quote@1":{"/quote":{"/a":1}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < quoteVersioned.fvj1
-[:quote@1:{"/a":1.}:]
+#quote@1{"/a":1.}
 --
 
 #
@@ -64,7 +64,7 @@ fvj1:[{"/quote":{"/a":1}},{"/object":{"/b":2}},{"/quotes@1":1},{"/hole@1":2}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < special.fvj1
-[{"/a":1.},{"/b":2.},[:quotes@1:1.:],[:hole@1:2.:]]
+[{"/a":1.},{"/b":2.},#quotes@1(1.),#hole@1(2.)]
 --
 
 #

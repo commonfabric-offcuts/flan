@@ -7,12 +7,10 @@
 #
 
 value-1.fval:
-[:
-  Biscuit@1: {
-    flavor: "butter",
-    flaky: true
-  }
-:]
+#Biscuit@1 {
+  flavor: "butter",
+  flaky: true
+}
 --
 
 $ fvi --write-format=compact \
@@ -75,9 +73,7 @@ $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 #
 
 value-2.fval:
-[:
-  Bloop@1: null
-:]
+#Bloop@1(null)
 --
 
 $ fvi --write-format=compact 'value.tag; value.payload' < value-2.fval
@@ -86,11 +82,11 @@ null
 --
 
 #
-# Value: [: Abc@1: [1, 2] :]
+# Value: #Abc@1 [1, 2]
 #
 
 value-3.fval:
-[: Abc@1: [1, 2] :]
+#Abc@1 [1, 2]
 --
 
 $ fvi --write-format=compact \
@@ -104,11 +100,11 @@ $ fvi --write-format=compact \
 --
 
 #
-# Value: [: Ver@10: [# 0x 00 ff #] :]
+# Value: #Ver@10([# 0x 00 ff #])
 #
 
 value-4.fval:
-[: Ver@10: [# 0x 00 ff #] :]
+#Ver@10([# 0x 00 ff #])
 --
 
 $ fvi --write-format=compact \
@@ -122,11 +118,11 @@ $ fvi --write-format=compact \
 --
 
 #
-# Value: [: Bytes@1: "AQ" :]
+# Value: #Bytes@1("AQ")
 #
 
 value-5.fval:
-[: Bytes@1: "AQ" :]
+#Bytes@1("AQ")
 --
 
 $ fvi --write-format=compact \

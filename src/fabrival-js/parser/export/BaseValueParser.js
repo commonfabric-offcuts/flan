@@ -187,11 +187,30 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Parses what the grammar admits, beyond FVAL1, between the parentheses
+   * of an instance's payload, `#<tag>(...)`, after the `(`, which has just
+   * been read, through the `)`. Nothing inside a primitive form is asked. A
+   * grammar which admits nothing more leaves this unimplemented: this default
+   * returns `null`, and the parentheses then hold a value, as in FVAL1.
+   *
+   * @returns {?BaseFabricValue|object} The payload: a value, if what was
+   *   read denotes one as it stands; else a part (see
+   *   {@link #_impl_parsePart}), which makes the instance a construction.
+   *   Or `null` if the grammar admits nothing more, with nothing more
+   *   consumed.
+   */
+  _impl_parseParenthesizedPayload() {
+    return null;
+  }
+
+  /**
    * Parses a part: what the grammar admits, beyond FVAL1, at a value position
    * of a compound literal where the next token is a `(`, which has just been
    * read. The positions: `element` (an array element), `holeCount` (the
    * count of a `void * <N>`), `recordKey`, `recordValue`, `instanceTag`,
-   * `instancePayload`, `hashTag`, and `hashPayload`. Nothing inside a
+   * `hashTag`, and `hashPayload`. (An instance's payload in parentheses has
+   * a hook of its own, {@link #_impl_parseParenthesizedPayload}.) Nothing
+   * inside a
    * primitive form is such a position. A grammar which admits no parts
    * leaves this unimplemented: this default returns `null`, and the `(` is
    * then the syntax error it would be with no such hook.
@@ -238,7 +257,8 @@ export class BaseValueParser extends BaseParser {
         switch (token.text) {
           case '[':  return this.#parseArrayRest();
           case '{':  return this.#parseRecordRest(token);
-          case '[:': return this.#parseInstanceRest();
+          case '#':  return this.#parseInstanceRest(token);
+          case '[:': return this.#parsePrimitiveFormRest();
           case '[#': return this.#parseHashFormRest();
           case '(':  return this.#partOrMismatch(position, token, 'a value');
         }
@@ -647,24 +667,39 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a `[: :]` form, after the `[:`: an instance, or the
-   * primitive form if a primitive type name (`/<type>`) comes next.
+   * Parses the rest of an instance, after its `#`: the tag (or a part in its
+   * place), which must immediately follow the `#`, and then the payload,
+   * which is either in parentheses, `#<tag>(<payload>)` (a value, or what
+   * the grammar admits there instead; see
+   * {@link #_impl_parseParenthesizedPayload}), or an array or record literal
+   * written directly, `#<tag> [...]` or `#<tag> {...}`, with whitespace
+   * optional before the `(`, `[`, or `{`.
    *
-   * @returns {BaseFabricValue|object} The value, or the construction.
+   * @param {Token} hash The `#` token.
+   * @returns {FabricInstance|object} The value, or the construction.
    */
-  #parseInstanceRest() {
-    if (this._prot_peek().kind === 'primitiveType') {
-      return this.#parsePrimitiveFormRest();
+  #parseInstanceRest(hash) {
+    const tagPosition = hash.position + hash.text.length;
+
+    if (this._prot_peek().position !== tagPosition) {
+      throw FabrivalSyntaxError.expected(
+        'a tag', this._prot_stream.locationAt(tagPosition));
     }
 
     const parts = this.#partCount;
     const tag   = this.#parseTag(false);
+    const open  = this._prot_next();
+    let   payload;
 
-    this._prot_expectPunctuation(':');
-
-    const payload = this.#valueFrom(this._prot_next(), 'instancePayload');
-
-    this._prot_expectPunctuation(':]');
+    if (open.isPunctuation('(')) {
+      payload = this.#parseParenthesizedPayload();
+    } else if (open.isPunctuation('[')) {
+      payload = this.#parseArrayRest();
+    } else if (open.isPunctuation('{')) {
+      payload = this.#parseRecordRest(open);
+    } else {
+      throw this._prot_mismatch(open, '`(`, `[`, or `{`');
+    }
 
     return (this.#partCount === parts)
       ? new FabricInstance(
@@ -674,10 +709,36 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Parses an instance's payload in parentheses, after the `(`, through the
+   * `)`: what the grammar admits there
+   * ({@link #_impl_parseParenthesizedPayload}), or else a value, as in
+   * FVAL1. A part read there is counted, as at any value position.
+   *
+   * @returns {BaseFabricValue|object} The payload: a value or a part.
+   */
+  #parseParenthesizedPayload() {
+    const payload = (this.#primitiveDepth === 0)
+      ? this._impl_parseParenthesizedPayload()
+      : null;
+
+    if (payload === null) {
+      const value = this.#valueFrom(this._prot_next());
+
+      this._prot_expectPunctuation(')');
+      return value;
+    } else if (!(payload instanceof BaseFabricValue)) {
+      this.#partCount++;
+    }
+
+    return payload;
+  }
+
+  /**
    * Parses the rest of the primitive form `[: /<type>: <payload> :]`, after
-   * the `[:`, with a primitive type token next. Which types have the form is
-   * the data model's to say (each class's `HAS_PRIMITIVE_FORM`, through the
-   * type registry), not a list here. For a type with a direct syntax, the
+   * the `[:`, which a primitive type token must follow. Which types have the
+   * form is the data model's to say (each class's `HAS_PRIMITIVE_FORM`,
+   * through the type registry), not a list here. For a type with a direct
+   * syntax, the
    * payload must be a value of that type and is the result; for the
    * primitive-only types, the payload is an integer or a record of the shape
    * the manual gives for that type. No part is admitted anywhere in the
@@ -689,7 +750,10 @@ export class BaseValueParser extends BaseParser {
     const typeToken = this._prot_next();
     const typeName  = typeToken.value;
 
-    if (!BaseFabricValue.hasPrimitiveForm(typeName)) {
+    if (typeToken.kind !== 'primitiveType') {
+      throw this._prot_mismatch(
+        typeToken, 'a primitive type name (`/<name>`)');
+    } else if (!BaseFabricValue.hasPrimitiveForm(typeName)) {
       throw FabrivalSyntaxError.notPrimitiveTypeName(
         typeName, typeToken.location);
     }

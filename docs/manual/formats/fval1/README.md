@@ -25,8 +25,9 @@ extends FVAL1.
 FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
-spacing in numbers, `void` array holes, or the `[: ... :]` delimiters), the
-divergence is by design rather than by accident.
+spacing in numbers, `void` array holes, `#`-tagged instances, or the
+`[: ... :]` and `[# ... #]` delimiters), the divergence is by design rather
+than by accident.
 
 ## Lexical structure
 

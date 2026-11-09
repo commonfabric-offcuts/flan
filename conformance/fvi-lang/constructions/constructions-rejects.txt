@@ -114,6 +114,27 @@ Try `fvi --help`.
 --
 exit 2
 
+#
+# An instance's array or record payload written directly is a literal, so a
+# bare variable in it is refused, as anywhere in a literal; only the
+# payload's parentheses, `#T@1(value)`, hold an expression.
+#
+$ fvi '#T@1 [value]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: Unexpected word: `value`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '#T@1 { a: value }' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:11: Unexpected word: `value`.
+Try `fvi --help`.
+--
+exit 2
+
 $ fvi '{ a: 1, a: 2 }' < null.fval
 --
 stderr:

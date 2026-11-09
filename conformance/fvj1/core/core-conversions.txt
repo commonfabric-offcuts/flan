@@ -317,7 +317,7 @@ $ fvi --read-format=fvj1 --write-format=compact < source-38.fvj1
 --
 
 source-39.fval:
-[: Donut@2: { filled: false, coated: true } :]
+#Donut@2 { filled: false, coated: true }
 --
 
 $ fvi --write-format=fvj1 < source-39.fval
@@ -329,11 +329,11 @@ fvj1:{"/Donut@2":{"filled":false,"coated":true}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-40.fvj1
-[:Donut@2:{coated:true,filled:false}:]
+#Donut@2{coated:true,filled:false}
 --
 
 source-41.fval:
-[: Future@99: null :]
+#Future@99(null)
 --
 
 $ fvi --write-format=fvj1 < source-41.fval
@@ -345,7 +345,7 @@ fvj1:{"/Abc123@1234":[{"/Symbol@1":"s"}]}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-42.fvj1
-[:Abc123@1234:[@s]:]
+#Abc123@1234[@s]
 --
 
 source-43.fvj1:
@@ -353,11 +353,11 @@ fvj1:{"/Link@1":{"id":"of:x","path":["a","1"]}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-43.fvj1
-[:Link@1:{id:"of:x",path:["a","1"]}:]
+#Link@1{id:"of:x",path:["a","1"]}
 --
 
 source-44.fval:
-[: Link@1: { id: "of:x" } :]
+#Link@1 { id: "of:x" }
 --
 
 $ fvi --write-format=fvj1 < source-44.fval
@@ -369,7 +369,7 @@ fvj1:{"/Problematic@1":{"error":"e","tag":"x"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-45.fvj1
-[:Problematic@1:{error:"e",tag:"x"}:]
+#Problematic@1{error:"e",tag:"x"}
 --
 
 source-46.fval:
@@ -453,7 +453,7 @@ $ fvi --read-format=fvj1 --write-format=compact < source-55.fvj1
 --
 
 source-56.fval:
-[: com.example.Widget@2: { size: 3 } :]
+#com.example.Widget@2 { size: 3 }
 --
 
 $ fvi --write-format=fvj1 < source-56.fval
@@ -465,5 +465,5 @@ fvj1:{"/com.example.Widget@2":{"size":{"/BigInt@1":"Aw"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-57.fvj1
-[:com.example.Widget@2:{size:3}:]
+#com.example.Widget@2{size:3}
 --

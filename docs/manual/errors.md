@@ -40,10 +40,12 @@ Text is read as a sequence of **tokens**, and a syntax error is about a token
 (or about the end of the text, where a token was required). The tokens of
 ordinary syntax are:
 
-* Punctuation: `[`, `]`, `{`, `}`, `,`, `:`, `*`, and `.`, and the
-  two-character delimiters `[:`, `:]`, `[#`, and `#]`. A
-  two-character delimiter is one token: in `[: Abc@1 :]`, the `:]` is a
-  token, so the parser never sees a `:` there.
+* Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`,
+  and the two-character delimiters `[:`, `:]`, `[#`, and `#]`. A
+  two-character delimiter is one token, wherever it appears: in
+  `#Abc@1(1 :]`, the `:]` is a token, so the parser never sees a `:` there;
+  and `[#Abc@1(1)]` begins with the token `[#`, not with a `[` and an
+  instance's `#`.
 * A number: the longest run of digits, letters, `_`, `.`, `+`, and `-`
   starting with a digit, a sign, or a `.` followed by a digit (plus a sign
   right after a decimal exponent's `e`). It is classified afterward, so `1x`
@@ -91,9 +93,11 @@ The location is a 1-based line and column within the text being parsed.
   * **The start of the construct**, for an unterminated block comment (the
     `/*`), and for something missing inside a token being formed: the name
     after `@` in a symbol (located just past the `@`), or the `{` after `\u`
-    in a string escape (located at the backslash).
+    in a string escape (located at the backslash). An instance's tag, which
+    must begin right after its `#`, is located the same way: just past the
+    `#`.
 
-So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `[: Abc@1 :]`
+So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `#Abc@1(1 :]`
 fails at `1:10` (the start of the `:]` token), and `1.0_` fails at `1:1` (the
 start of the bad number).
 
@@ -107,8 +111,9 @@ it reports depends on whether a token is present in its place:
   the report when a wrong token is present, even when what was required is a
   single specific token (`{a}` reports ``Unexpected token `}`; expected `:`.``).
 * `Expected <what>.` -- Nothing is present: the text ends where something is
-  required. Also used for the two cases of something missing inside a token
-  (after `@`, and after `\u`), where the text that follows is not a token.
+  required. Also used for the cases of something missing right after a
+  marker (after `@` in a symbol, after `#` in an instance, and after `\u`),
+  where the text that follows is not what the marker needs.
 
 `<what>` is drawn from one list of phrases, given in the catalog, so that the
 two messages name the same things in the same words.
@@ -130,15 +135,19 @@ between the backticks instead, so a string shows with its double quotes, as in
 * `Unexpected token `<token>`; expected <what>.` -- A token which is not what
   is required where it is. Located at the start of the token.
 * `Expected <what>.` -- Something required is missing at the end of the text
-  (or, for the last two phrases below, inside a token). Located at the end of
-  the text, or as the phrase says.
+  (or, where a phrase below says so, right after a marker). Located at the
+  end of the text, or as the phrase says.
 
 `<what>` is one of the following, each used in the situation it describes:
   * `` `,` or `]` `` -- after an array element, when neither follows.
   * `` `,` or `}` `` -- after a record property, when neither follows.
-  * `` `:` `` -- after a record key, an instance tag, a hash tag, or a
-    primitive type name.
-  * `` `:]` `` -- after an instance or primitive form payload.
+  * `` `:` `` -- after a record key, a hash tag, or a primitive type name.
+  * `` `:]` `` -- after a primitive form payload.
+  * `` `(`, `[`, or `{` `` -- after an instance tag, where the payload
+    begins.
+  * `` `)` `` -- after an instance payload in parentheses, in FVAL1. (In a
+    program, those parentheses hold an expression, which ends as a
+    parenthesized expression does, with `` `[`, `.`, or `)` ``.)
   * `` `#]` `` -- after a hash payload.
   * `` `]` `` -- after a bracket-form key in an expression.
   * `` `,` or `)` `` -- after a method argument in an expression, when
@@ -162,7 +171,12 @@ between the backticks instead, so a string shows with its double quotes, as in
     symbol.
   * `a number` -- where a number is required (the count in `void * <N>`).
   * `a record key` -- where a record key is required.
-  * `a tag` -- where an instance or hash tag is required.
+  * `a tag` -- where an instance or hash tag is required. After an
+    instance's `#`, it is `Expected a tag.` located just past the `#`
+    whenever whitespace or a comment comes next, whatever follows, since the
+    tag must immediately follow the `#` (as with the symbol case above).
+  * `` a primitive type name (`/<name>`) `` -- after `[:`, where a primitive
+    form's type is required.
   * `` a base marker (`0x` or `base64`) or a tag `` -- after `[#`, when
     what follows is neither.
   * `` hex digits or `#]` `` -- among the hex digits of a `[# #]` form.

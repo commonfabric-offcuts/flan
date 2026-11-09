@@ -15,7 +15,7 @@ const int    = (n) => new FabricInteger(BigInt(n));
 const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
-const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, [#0x 01#], @sym, [: T@1: 1 :], [# h: AA #]]');
+const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, [#0x 01#], @sym, #T@1(1), [# h: AA #]]');
 
 beforeAll(() => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -88,7 +88,7 @@ describe('BaseFabricValue', () => {
       [str('x'), ['bytes', 'payload', 'string', 'tag', 'value']],
       [parse('{}'),             ['bytes', 'displayWidth', 'length', 'payload', 'string', 'tag']],
       [parse('[]'),             ['bytes', 'displayWidth', 'payload', 'string', 'tag']],
-      [parse('[: T@1: 1 :]'),   ['bytes', 'displayWidth', 'length', 'size', 'string']],
+      [parse('#T@1(1)'),   ['bytes', 'displayWidth', 'length', 'size', 'string']],
       [parse('[# h: AA #]'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
       [parse('@s'),             ['bytes', 'displayWidth', 'length', 'payload', 'size', 'tag']],
       [FabricNull.INSTANCE,     ['bytes', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']]
@@ -106,7 +106,7 @@ describe('BaseFabricValue', () => {
     // Derived from the classes, not from a list: whatever `_model_<name>`
     // getters a value's class (or its ancestors) define, `.name` reaches.
     const samples = [
-      int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('[: T@1: 1 :]'),
+      int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('#T@1(1)'),
       parse('[# h: AA #]'), parse('[#0x 00#]'), parse('@s'), parse('2.5'),
       parse('true'), FabricNull.INSTANCE, parse('undefined'),
       parse('[: /epochDay: 7 :]'), parse('[: /regExp: { source: "a", flags: "", flavor: "es2025" } :]'),
@@ -251,7 +251,7 @@ describe('singletons and constructors', () => {
   });
 
   test('model accessors yield values; implementation getters yield JS', () => {
-    const instance = parse('[: Donut@2: { filled: false } :]');
+    const instance = parse('#Donut@2 { filled: false }');
     expect(instance._model_tag).toBeInstanceOf(FabricSymbol);
     expect(instance._model_tag.string).toBe('Donut@2');
     expect(instance.tag).toBe(instance._model_tag);

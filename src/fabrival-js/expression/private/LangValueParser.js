@@ -1,3 +1,4 @@
+import { BaseFabricValue } from '@this/data-model';
 import { FabrivalInternalError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
 
@@ -16,10 +17,13 @@ import { Part } from '#p/Part';
  * identifiers with an optional version of at least 1, including those the
  * tag syntax leaves out (`core.Globals`, `a.b`). And a parenthesized
  * expression is admitted at each value position of a compound literal (an
- * element, a hole count, a record key or value, an instance or hash tag or
- * payload), as a {@link Part}, which makes the literal a
- * {@link Construction}. There is no document level here: an expression
- * reads its literals one value at a time, and never takes a format prefix.
+ * element, a hole count, a record key or value, an instance tag, a hash tag
+ * or payload), as a {@link Part}, which makes the literal a
+ * {@link Construction}; and the parentheses of an instance's payload,
+ * `#<tag>(...)`, hold an expression rather than a value: one which is a
+ * plain literal is that value, and any other is a part. There is no
+ * document level here: an expression reads its literals one value at a
+ * time, and never takes a format prefix.
  *
  * The expression grammar itself is a subclass's, which reads the expression
  * inside a part's parentheses ({@link #_impl_parseExpression}).
@@ -60,6 +64,31 @@ export class LangValueParser extends BaseValueParser {
    */
   _impl_parseExpression() {
     throw FabrivalInternalError.abstractMethod('_impl_parseExpression');
+  }
+
+  /**
+   * Parses an instance's payload in parentheses, after the `(`: an
+   * expression, then the `)`. An expression which is a literal with no
+   * steps is the value it spells; any other is a part, at the position
+   * `instancePayload`.
+   *
+   * @override
+   * @returns {BaseFabricValue|Part} The payload.
+   */
+  _impl_parseParenthesizedPayload() {
+    const mark       = this._prot_mark();
+    const expression = this._impl_parseExpression();
+
+    this._prot_expectPunctuation(')');
+
+    if ((expression.stepCount === 0)
+        && (expression.base instanceof BaseFabricValue)) {
+      mark.release();
+      return expression.base;
+    }
+
+    return new Part(
+      'instancePayload', `(${mark.textSince()}`, expression);
   }
 
   /**

@@ -53,7 +53,7 @@ fvi: --read-value #1: Cannot write a value of type `hash` as JSON.
 --
 exit 1
 
-$ fvi --write-format=json --read-value='[: T@1: null :]'
+$ fvi --write-format=json --read-value='#T@1(null)'
 --
 stderr:
 fvi: --read-value #1: Cannot write a value of type `instance` as JSON.

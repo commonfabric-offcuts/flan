@@ -9,39 +9,39 @@
 #
 
 notTag.fvi:
-[: "x y": 1 :]
+#"x y"(1)
 --
 
 standardType.fval:
-[: Bytes@1: 1 :]
+#Bytes@1(1)
 --
 
 unversioned.fvi:
-[: widget: 1 :]
+#widget(1)
 --
 
 prefixUnversioned.fvi:
-[: a.widget: 1 :]
+#a.widget(1)
 --
 
 globals.fvi:
-[: core.Globals: 1 :]
+#core.Globals(1)
 --
 
 zeroVersion.fvi:
-[: "Abc@0": 1 :]
+#"Abc@0"(1)
 --
 
 quote.fvi:
-[: quote: { "/a": 1 } :]
+#quote { "/a": 1 }
 --
 
 object.fvi:
-[: object: {} :]
+#object {}
 --
 
 hole.fvi:
-[: hole: 1 :]
+#hole(1)
 --
 
 hashNotTag.fvi:

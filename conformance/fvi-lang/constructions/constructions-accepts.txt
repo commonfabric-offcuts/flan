@@ -26,12 +26,50 @@ $ fvi --no-read --write-format=compact '{ ("a"): 1 }; { ("x y"): (2) }; { a: ("b
 {a:1}
 --
 
-$ fvi --no-read --write-format=compact '[: (@T@1): [(1)] :]; [: Abc@1: (2) :]'
-[:T@1:[1]:]
-[:Abc@1:2:]
+$ fvi --no-read --write-format=compact '#(@T@1) [(1)]; #Abc@1((2))'
+#T@1[1]
+#Abc@1(2)
 --
 
-$ fvi --no-read --write-format=compact '[: (@"Odd Tag"): (1) :].tag; [: (@widget): 1 :].tag'
+#
+# The parentheses of an instance's payload hold an expression: one which is
+# a plain literal is that value, and any other makes the instance a
+# construction. (A parenthesized expression inside them is one like any
+# other.) An array or record payload written directly is a compound literal
+# with its own value positions. A part in the tag's place is followed by the
+# payload in any of its forms.
+#
+pair.fval:
+[7, 8]
+--
+
+$ fvi --write-format=compact \
+  '#T@1(value.length); #T@1(value[1]); #T@1(value); #T@1((value[0]))' \
+  < pair.fval
+#T@1(2)
+#T@1(8)
+#T@1[7,8]
+#T@1(7)
+--
+
+$ fvi --no-read --write-format=compact \
+  '#(@T@1)(1); #(@T@1) [1]; #(@T@1){ a: 1 }; #(@T@1)(1 .type)'
+#T@1(1)
+#T@1[1]
+#T@1{a:1}
+#T@1(@integer)
+--
+
+$ fvi --no-read --write-format=compact \
+  '#T@1 [(1), 2]; #T@1 { ("k"): (2) }; #T@1([(3)]); #T@1(@x); #T@1((@x))'
+#T@1[1,2]
+#T@1{k:2}
+#T@1[3]
+#T@1(@x)
+#T@1(@x)
+--
+
+$ fvi --no-read --write-format=compact '#(@"Odd Tag")((1)).tag; #(@widget)(1).tag'
 @"Odd Tag"
 @widget
 --
@@ -72,7 +110,7 @@ $ fvi --no-read --write-format=compact '[( /* c */ 1 /* d */ ), (  [2]  [0]  )]'
 #
 # A construction is a base like any other, so steps apply to its value.
 #
-$ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }["a"]; [: T@1: (2) :].payload'
+$ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }["a"]; #T@1((2)).payload'
 2
 1
 2

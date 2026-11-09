@@ -223,13 +223,13 @@ fvi: stdin:1:6: Unexpected word: `void`.
 exit 1
 
 reject-21.fval:
-[: X@1: void :]
+#X@1(void)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-fvi: stdin:1:9: Unexpected word: `void`.
+fvi: stdin:1:6: Unexpected word: `void`.
 --
 exit 1
 

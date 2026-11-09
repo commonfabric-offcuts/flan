@@ -619,7 +619,7 @@ describe('globals', () => {
 
     expect(written).toStrictEqual({
       status: 0,
-      stdout: '[:core.Globals:{args:[],argv:["fvi","--no-read","--write-format=debug:compact","globals"],env:{A:"x"}}:]\n',
+      stdout: '#core.Globals{args:[],argv:["fvi","--no-read","--write-format=debug:compact","globals"],env:{A:"x"}}\n',
       stderr: ''
     });
 
@@ -693,8 +693,8 @@ describe('--load-from', () => {
     const prog = { 'prog.fvi': 'value; globals.args' };
 
     expect(run(['--no-read', '--load-from=lit.fvi',
-      '--write-format=debug:compact'], { 'lit.fvi': '[: "Odd Tag": 1 :]' }))
-      .toStrictEqual({ status: 0, stdout: '[:"Odd Tag":1:]\n', stderr: '' });
+      '--write-format=debug:compact'], { 'lit.fvi': '#"Odd Tag"(1)' }))
+      .toStrictEqual({ status: 0, stdout: '#"Odd Tag"(1)\n', stderr: '' });
     expect(run(['--read-value=1', '--arg-format=fval1', '--load-from=prog.fvi',
       '--write-format=compact', '[2]'], prog))
       .toStrictEqual({ status: 0, stdout: '1\n[[2]]\n', stderr: '' });

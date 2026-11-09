@@ -31,7 +31,7 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * @type {?number} The position of the token right after an instance
-   * opener `[:` or a hash opener `[#` (the tag, if there is one), once that
+   * opener `#` or a hash opener `[#` (the tag, if there is one), once that
    * token has been scanned, or `null` when the token scanned last was not
    * an opener or that tag. A word scanned at this position is a tag, which
    * may be hierarchical (`a.b.c@1`); only there: elsewhere a `.` after a word
@@ -43,7 +43,7 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * @type {boolean} Whether the token scanned last was an instance opener
-   * `[:` or a hash opener `[#`, so that the next token scanned may be a tag.
+   * `#` or a hash opener `[#`, so that the next token scanned may be a tag.
    */
   #afterTagOpen = false;
 
@@ -78,7 +78,7 @@ export class ValueTokenizer extends BaseTokenizer {
     const token = this.#next(this.#tagPosition === position);
     const text  = token.text;
 
-    this.#afterTagOpen = ((text === '[:') || (text === '[#'))
+    this.#afterTagOpen = ((text === '#') || (text === '[#'))
       && (token.kind === 'punctuation');
 
     return token;
@@ -88,7 +88,7 @@ export class ValueTokenizer extends BaseTokenizer {
    * Scans the next token, with the stream at its first character.
    *
    * @param {boolean} isTag Whether the token is in a tag's place (the token
-   *   right after `[:` or `[#`).
+   *   right after `#` or `[#`).
    * @returns {Token} The token.
    */
   #next(isTag) {
@@ -262,7 +262,7 @@ export class ValueTokenizer extends BaseTokenizer {
    */
   static PUNCTUATION = Object.freeze([
     '[:', ':]', '[#', '#]',
-    '[', ']', '{', '}', '(', ')', ',', ':', '*', '.', ';'
+    '[', ']', '{', '}', '(', ')', ',', ':', '*', '.', ';', '#'
   ]);
 
   /**

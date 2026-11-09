@@ -117,14 +117,14 @@ describe('literal bases', () => {
     ${'@sym'}                          | ${'symbol'}    | ${0}
     ${'[1, 2]'}                        | ${'array'}     | ${0}
     ${'{ a: 1 }'}                      | ${'record'}    | ${0}
-    ${'[: T@1: 2 :]'}                  | ${'instance'}  | ${0}
+    ${'#T@1(2)'}                       | ${'instance'}  | ${0}
     ${'[: /epochDay: 7 :]'}             | ${'epochDay'}  | ${0}
     ${'[# 0x 0102 #]'}                 | ${'bytes'}     | ${0}
     ${'[# x: AAEC #]'}                 | ${'hash'}      | ${0}
     ${'[1, 2].length'}                 | ${'integer'}   | ${1}
     ${'"漢字".displayWidth'}            | ${'integer'}   | ${1}
     ${'{ a: [1] }["a"][0]'}            | ${'integer'}   | ${2}
-    ${'[: T@1: { x: 2 } :].payload["x"]'} | ${'integer'} | ${2}
+    ${'#T@1 { x: 2 }.payload["x"]'}    | ${'integer'} | ${2}
     ${'[# 0x 0102 #].hash'}            | ${'hash'}      | ${1}
     ${'[1].hashUsing(@fid1)'}          | ${'hash'}      | ${1}
     ${'1 .type'}                       | ${'symbol'}    | ${1}
@@ -306,8 +306,8 @@ describe('evaluate()', () => {
   });
 
   test('yields ordinary values from getters', () => {
-    expect(evaluate('value.tag.type', '[: Abc@1: 1 :]').string).toBe('symbol');
-    expect(evaluate('value.tag.string', '[: Abc@1: 1 :]').value).toBe('Abc@1');
+    expect(evaluate('value.tag.type', '#Abc@1(1)').string).toBe('symbol');
+    expect(evaluate('value.tag.string', '#Abc@1(1)').value).toBe('Abc@1');
     expect(evaluate('value.bytes.length', '[# x: AAEC #]').value).toBe(3n);
     expect(evaluate('value.string', '@florp').value).toBe('florp');
     expect(evaluate('value.type', '1').string).toBe('integer');
@@ -354,7 +354,7 @@ describe('method steps', () => {
     expect(Expression.parse('value.f()').stepCount).toBe(1);
     expect(Expression.parse('value.f(1, "a", [1, { b: 2 }], @s)').stepCount)
       .toBe(1);
-    expect(Expression.parse('value.f([: T: 1 :]).g["x"].h(1)').stepCount)
+    expect(Expression.parse('value.f(#T(1)).g["x"].h(1)').stepCount)
       .toBe(4);
   });
 

@@ -193,8 +193,8 @@ and is not one of the standard types in the second table, and a hash only if
 its algorithm tag is in the tag syntax. Writing any other instance or hash (or
 a value containing one) is a [runtime error](../errors.md#fvj1-encoding-errors).
 An instance FVAL1 can write, FVJ1 can too, but for those standard types:
-`[: com.example.Widget@2: 1. :]` is written as
-`fvj1:{"/com.example.Widget@2":1}`, and `[: quote@1: 1. :]` as
+`#com.example.Widget@2(1.)` is written as
+`fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.)` as
 `fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the
 rule is refused: one with no version, such as `widget`, the special forms'
 names, and `core.Globals` (and so the [runtime library](../runtime)'s values),

@@ -122,7 +122,7 @@ Details the table abbreviates:
   applies through an instance. An instance tagged `Bytes@1` hashes as an
   instance, not as a `bytes`.
 * **Tags**, of an instance or a hash, are fed as their text, the string of
-  the tag's symbol, never as a `symbol` value: `[: Map@1: [] :]` is
+  the tag's symbol, never as a `symbol` value: `#Map@1 []` is
   `12 24 05 4d 61 70 40 31 10 00`, with no `2a`.
 * **`unavailable`** carries an error kind and message only with reason
   `error`, so a transient reason is always the reason followed by `20 20`.

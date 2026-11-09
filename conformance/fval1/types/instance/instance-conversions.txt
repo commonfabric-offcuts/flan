@@ -3,11 +3,11 @@
 #
 
 source-1.fval:
-[:  Donut@2:  { b: 1, a: 2 }  :]
+#Donut@2 { b: 1, a: 2 }
 --
 
 $ fvi --write-format=compact < source-1.fval
-[:Donut@2:{a:2,b:1}:]
+#Donut@2{a:2,b:1}
 --
 
 #
@@ -16,28 +16,20 @@ $ fvi --write-format=compact < source-1.fval
 # or a quoted one, is not FVAL1: see `fvi-lang/instanceTags/`.)
 #
 source-2.fval:
-[ [: a.b.c@2: 1 :], [: x.Y@3: 2 :], [:a.b@1:8:], [: Widget@1: 9 :] ]
+[ #a.b.c@2(1), #x.Y@3(2), #a.b@1(8), #Widget@1(9) ]
 --
 
 $ fvi --write-format=compact 'value; value[0].tag; value[2].tag' < source-2.fval
-[[:a.b.c@2:1:],[:x.Y@3:2:],[:a.b@1:8:],[:Widget@1:9:]]
+[ #a.b.c@2(1),#x.Y@3(2),#a.b@1(8),#Widget@1(9)]
 @a.b.c@2
 @a.b@1
 --
 
 $ fvi < source-2.fval
 [
-  [:
-    a.b.c@2: 1
-  :],
-  [:
-    x.Y@3: 2
-  :],
-  [:
-    a.b@1: 8
-  :],
-  [:
-    Widget@1: 9
-  :]
+  #a.b.c@2(1),
+  #x.Y@3(2),
+  #a.b@1(8),
+  #Widget@1(9)
 ]
 --

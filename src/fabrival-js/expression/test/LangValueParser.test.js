@@ -1,5 +1,6 @@
 import {
-  FabricBytes, FabricHash, FabricInstance, FabricInteger, FabricSymbol
+  FabricArray, FabricBytes, FabricHash, FabricInstance, FabricInteger,
+  FabricSymbol
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
@@ -27,17 +28,22 @@ describe('LangValueParser', () => {
     expect(parse('[1]').typeName).toBe('array');
   });
 
+  test('leaves the expression in an instance payload\'s parentheses to a subclass', () => {
+    expect(() => parse('#Abc@1(1)')).toThrow(FabrivalInternalError);
+    expect(parse('#Abc@1 [1]').typeName).toBe('instance');
+  });
+
   test.each`
     text                       | tag
-    ${'[: Abc@1: 1 :]'}        | ${'Abc@1'}
-    ${'[: "Odd Tag": 1 :]'}    | ${'Odd Tag'}
-    ${'[: "": 1 :]'}           | ${''}
-    ${'[: "0x": 1 :]'}         | ${'0x'}
-    ${'[: widget: 1 :]'}       | ${'widget'}
-    ${'[: core.Globals: 1 :]'} | ${'core.Globals'}
+    ${'#Abc@1 [1]'}            | ${'Abc@1'}
+    ${'#"Odd Tag" [1]'}        | ${'Odd Tag'}
+    ${'#"" [1]'}               | ${''}
+    ${'#"0x" [1]'}             | ${'0x'}
+    ${'#widget [1]'}           | ${'widget'}
+    ${'#core.Globals [1]'}     | ${'core.Globals'}
   `('reads the instance tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
-    const expected =
-      new FabricInstance(new FabricSymbol(tag), new FabricInteger(1n));
+    const expected = new FabricInstance(
+      new FabricSymbol(tag), new FabricArray([new FabricInteger(1n)]));
 
     expect(parse(text).equals(expected)).toBe(true);
   });
@@ -56,13 +62,13 @@ describe('LangValueParser', () => {
 
   test.each`
     text                 | message
-    ${'[: 1abc: 1 :]'}   | ${'1:4: Invalid tag: `1abc`.'}
-    ${'[: a.1: 1 :]'}    | ${'1:4: Invalid tag: `a.1`.'}
-    ${'[: Abc@0: 1 :]'}  | ${'1:4: Invalid tag version: `Abc@0`.'}
-    ${'[: a.b@0: 1 :]'}  | ${'1:4: Invalid tag version: `a.b@0`.'}
+    ${'#1abc(1)'}        | ${'1:2: Invalid tag: `1abc`.'}
+    ${'#a.1(1)'}         | ${'1:2: Invalid tag: `a.1`.'}
+    ${'#Abc@0(1)'}       | ${'1:2: Invalid tag version: `Abc@0`.'}
+    ${'#a.b@0(1)'}       | ${'1:2: Invalid tag version: `a.b@0`.'}
     ${'[# a.b@0: AA #]'} | ${'1:4: Invalid tag version: `a.b@0`.'}
     ${'[# a@01: AA #]'}  | ${'1:4: Invalid tag version: `a@01`.'}
-    ${'[: Abc@: 1 :]'}   | ${'1:4: Invalid tag version: `Abc@`.'}
+    ${'#Abc@(1)'}        | ${'1:2: Invalid tag version: `Abc@`.'}
   `('still refuses a malformed unquoted tag: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FabrivalSyntaxError);

@@ -162,11 +162,11 @@ fvi: stdin: In step `.hashUsing([# 0x ff #])`: Argument 1 of `.hashUsing()` must
 exit 1
 
 #
-# On a `instance` receiver: [: Donut@2: { filled: false } :]
+# On a `instance` receiver: #Donut@2 { filled: false }
 #
 
 value-4.fval:
-[: Donut@2: { filled: false } :]
+#Donut@2 { filled: false }
 --
 
 $ fvi --write-format=compact \
@@ -175,10 +175,10 @@ $ fvi --write-format=compact \
 [#fid1:Jtw2Ld9R16e72A1UXYFEdn8jyX1oV4921qDPPDUy5PE#]
 --
 
-$ fvi 'value.hashUsing([: T: 1 :])' < value-4.fval
+$ fvi 'value.hashUsing(#T(1))' < value-4.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing([: T: 1 :])`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `instance`.
+fvi: stdin: In step `.hashUsing(#T(1))`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `instance`.
 --
 exit 1
 

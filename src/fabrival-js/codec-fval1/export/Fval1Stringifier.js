@@ -81,6 +81,10 @@ export class Fval1Stringifier {
       case 'array': {
         const elements = value.elements;
         out.emit(SpanKind.DELIMITER, '[');
+        if ((elements.length !== 0) && (elements[0].typeName === 'instance')) {
+          // `[#` would be a hash form's opener.
+          out.emit(SpanKind.WHITESPACE, ' ');
+        }
         for (let i = 0; i < elements.length; i++) {
           if (i !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
@@ -120,11 +124,15 @@ export class Fval1Stringifier {
       }
 
       case 'instance': {
-        out.emit(SpanKind.DELIMITER, '[:');
-        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag.string, false));
-        out.emit(SpanKind.PUNCTUATION, ':');
-        this.#compact(value.payload, out);
-        out.emit(SpanKind.DELIMITER, ':]');
+        const payload = value.payload;
+        out.emit(SpanKind.TYPE, this.#instanceTagText(value));
+        if (Fval1Stringifier.#isBracketed(payload)) {
+          this.#compact(payload, out);
+        } else {
+          out.emit(SpanKind.DELIMITER, '(');
+          this.#compact(payload, out);
+          out.emit(SpanKind.DELIMITER, ')');
+        }
         break;
       }
 
@@ -205,15 +213,16 @@ export class Fval1Stringifier {
       }
 
       case 'instance': {
-        const inner = indent + Fval1Stringifier.#INDENT;
-        out.emit(SpanKind.DELIMITER, '[:');
-        out.newline(inner);
-        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag.string, false));
-        out.emit(SpanKind.PUNCTUATION, ':');
-        out.emit(SpanKind.WHITESPACE, ' ');
-        this.#indented(value.payload, inner, out);
-        out.newline(indent);
-        out.emit(SpanKind.DELIMITER, ':]');
+        const payload = value.payload;
+        out.emit(SpanKind.TYPE, this.#instanceTagText(value));
+        if (Fval1Stringifier.#isBracketed(payload)) {
+          out.emit(SpanKind.WHITESPACE, ' ');
+          this.#indented(payload, indent, out);
+        } else {
+          out.emit(SpanKind.DELIMITER, '(');
+          this.#indented(payload, indent, out);
+          out.emit(SpanKind.DELIMITER, ')');
+        }
         break;
       }
 
@@ -277,6 +286,18 @@ export class Fval1Stringifier {
     }
 
     out.emit(SpanKind.DELIMITER, '#]');
+  }
+
+  /**
+   * Makes the text an instance begins with: the `#` marker and the tag, one
+   * piece (as a symbol's `@` is part of its piece).
+   *
+   * @param {BaseFabricValue} instance The instance.
+   * @returns {string} The text.
+   * @throws {FabrivalRuntimeError} Thrown if the tag cannot be written.
+   */
+  #instanceTagText(instance) {
+    return `#${this._impl_tagText(instance.tag.string, false)}`;
   }
 
   /**
@@ -625,6 +646,20 @@ export class Fval1Stringifier {
     }
 
     out.emit(SpanKind.DELIMITER, '#]');
+  }
+
+  /**
+   * Indicates whether an instance's payload is written directly after the
+   * tag, with its own brackets (an array or a record), rather than in
+   * parentheses.
+   *
+   * @param {BaseFabricValue} payload The payload.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isBracketed(payload) {
+    const typeName = payload.typeName;
+
+    return (typeName === 'array') || (typeName === 'record');
   }
 
   /**

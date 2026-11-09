@@ -15,8 +15,8 @@ Tags and type names are symbols: the `.tag` of an [`instance`](instance.md)
 whose string is the tag's text, the `.type` of every value is a symbol whose
 string is the type's name (`@integer`), and
 [`.hashUsing()`](../../../hashing.md#accessors) names its algorithm with a
-symbol. A tag is written in its own syntax inside `[: :]` and `[# #]`, never
-as a symbol literal there.
+symbol. A tag is written in its own syntax after an instance's `#` and inside
+`[# #]`, never as a symbol literal there.
 
 ## Syntax
 

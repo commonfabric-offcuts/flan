@@ -36,8 +36,8 @@ describe('DebugStringifier', () => {
 
   test('is FVAL1 wherever FVAL1 can write the value', () => {
     const value = Fval1Parser.parseOne(
-      '{ a: [1, "x", [: T@1: @s :], void * 2], b: [# fid1: AQ #],'
-      + ' c: [: /epochDay: 7 :], d: [# 0x 0102 #], e: [: widget@1: 1. :] }');
+      '{ a: [1, "x", #T@1(@s), void * 2], b: [# fid1: AQ #],'
+      + ' c: [: /epochDay: 7 :], d: [# 0x 0102 #], e: #widget@1(1.) }');
 
     for (const format of DebugStringifier.FORMATS) {
       expect(DebugStringifier.stringify(value, format))
@@ -49,16 +49,16 @@ describe('DebugStringifier', () => {
   });
 
   test('writes a tag that fits the unquoted syntax as it is, and quotes the rest', () => {
-    expect(parsed('[: core.Globals: {} :]')).toBe('[:core.Globals:{}:]');
-    expect(parsed('[: "a.b": 1 :]')).toBe('[:a.b:1:]');
-    expect(parsed('[: "Abc@0": 1 :]')).toBe('[:"Abc@0":1:]');
-    expect(parsed('[: "a..b": 1 :]')).toBe('[:"a..b":1:]');
-    expect(parsed('[: "a.": 1 :]')).toBe('[:"a.":1:]');
-    expect(parsed('[: "a.1": 1 :]')).toBe('[:"a.1":1:]');
-    expect(parsed('[: "a@1.b": 1 :]')).toBe('[:"a@1.b":1:]');
-    expect(parsed('[: "Odd Tag": 1 :]')).toBe('[:"Odd Tag":1:]');
-    expect(parsed('[: "": 1 :]')).toBe('[:"":1:]');
-    expect(parsed('[: "/epochDay": 1 :]')).toBe('[:"/epochDay":1:]');
+    expect(parsed('#core.Globals {}')).toBe('#core.Globals{}');
+    expect(parsed('#"a.b"(1)')).toBe('#a.b(1)');
+    expect(parsed('#"Abc@0"(1)')).toBe('#"Abc@0"(1)');
+    expect(parsed('#"a..b"(1)')).toBe('#"a..b"(1)');
+    expect(parsed('#"a."(1)')).toBe('#"a."(1)');
+    expect(parsed('#"a.1"(1)')).toBe('#"a.1"(1)');
+    expect(parsed('#"a@1.b"(1)')).toBe('#"a@1.b"(1)');
+    expect(parsed('#"Odd Tag"(1)')).toBe('#"Odd Tag"(1)');
+    expect(parsed('#""(1)')).toBe('#""(1)');
+    expect(parsed('#"/epochDay"(1)')).toBe('#"/epochDay"(1)');
     expect(parsed('[# "x-y": AQ #]')).toBe('[#"x-y":AQ#]');
     expect(parsed('[# "a.b": AQ #]')).toBe('[#a.b:AQ#]');
     expect(parsed('[# "a b\\n": AQ #]')).toBe('[#"a b\\n":AQ#]');
@@ -71,7 +71,7 @@ describe('DebugStringifier', () => {
     const hash  = new FabricHash(
       new FabricSymbol('a\u{1f600}'), new FabricBytes(new Uint8Array([1])));
 
-    expect(compact(value)).toBe(`[:${tag}:1:]`);
+    expect(compact(value)).toBe(`#${tag}(1)`);
     expect(compact(hash)).toBe(`[#"a\u{1f600}":${Base64Url.encode(new Uint8Array([1]))}#]`);
   });
 
@@ -80,16 +80,16 @@ describe('DebugStringifier', () => {
     const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
 
     expect(compact(globals))
-      .toBe('[:core.Globals:{args:[],argv:["fvi"],env:{A:"x"}}:]');
+      .toBe('#core.Globals{args:[],argv:["fvi"],env:{A:"x"}}');
     expect(compact(inside))
-      .toBe('{g:[[:core.Globals:{args:[],argv:["fvi"],env:{A:"x"}}:]]}');
+      .toBe('{g:[ #core.Globals{args:[],argv:["fvi"],env:{A:"x"}}]}');
     expect(DebugStringifier.stringify(globals)).toBe(
-      '[:\n  core.Globals: {\n    args: [],\n    argv: [\n      "fvi"\n    ],\n    env: {\n      A: "x"\n    }\n  }\n:]');
+      '#core.Globals {\n  args: [],\n  argv: [\n    "fvi"\n  ],\n  env: {\n    A: "x"\n  }\n}');
   });
 
   test('has spans whose text is what stringify() writes', () => {
     const value =
-      program('[[: "Odd Tag": [# "x-y": AQ #] :], [: core.Globals: 1 :]]');
+      program('[ #"Odd Tag"([# "x-y": AQ #]), #core.Globals(1)]');
 
     for (const format of DebugStringifier.FORMATS) {
       const spans = DebugStringifier.spans(value, format);

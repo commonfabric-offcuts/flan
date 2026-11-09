@@ -57,7 +57,8 @@ const run = (text, bindings = {}) =>
 
 describe('parsing', () => {
   test('a literal with no parts is a value, as it always was', () => {
-    for (const text of ['[1, [2], { a: 3 }]', '[: Abc@1: [1] :]',
+    for (const text of ['[1, [2], { a: 3 }]', '#Abc@1 [1]', '#Abc@1(1)',
+      '#Abc@1(@s)', '#Abc@1([1, { a: 2 }])', '#Abc@1(#Def@1(1))',
       '[# fid1: AQ #]', '[void * 2, 1]', '{ a: 1, b: 2 }']) {
       expect(Expression.parse(text).base).toBeInstanceOf(BaseFabricValue);
     }
@@ -70,9 +71,13 @@ describe('parsing', () => {
     ${'{ a: (1) }'}                      | ${'record'}
     ${'{ (k): 1 }'}                      | ${'record'}
     ${'{ a: [(1)] }'}                    | ${'record'}
-    ${'[: (t): 1 :]'}                    | ${'instance'}
-    ${'[: Abc@1: (1) :]'}                | ${'instance'}
-    ${'[: Abc@1: { a: (1) } :]'}         | ${'instance'}
+    ${'#(t)(1)'}                         | ${'instance'}
+    ${'#Abc@1((1))'}                     | ${'instance'}
+    ${'#Abc@1(x)'}                       | ${'instance'}
+    ${'#Abc@1(x.length)'}                | ${'instance'}
+    ${'#Abc@1(1 .type)'}                 | ${'instance'}
+    ${'#Abc@1([(1)])'}                   | ${'instance'}
+    ${'#Abc@1 { a: (1) }'}               | ${'instance'}
     ${'[# (t): AQ #]'}                   | ${'hash'}
     ${'[# fid1: (e) #]'}                 | ${'hash'}
     ${'[void * (2)]'}                    | ${'array'}
@@ -101,11 +106,15 @@ describe('parsing', () => {
     ${'[void * ()]'}             | ${'1:10: Unexpected token `)`; expected a variable or a literal.'}
     ${'[# fid1: (e) AQ #]'}      | ${'1:14: Unexpected token `AQ`; expected `#]`.'}
     ${'[# fid1: 0x (e) #]'}      | ${'1:13: Unexpected token `(`; expected hex digits or `#]`.'}
+    ${'#T@1()'}                  | ${'1:6: Unexpected token `)`; expected a variable or a literal.'}
+    ${'#T@1(1; 2)'}              | ${'1:7: Unexpected token `;`; expected `[`, `.`, or `)`.'}
+    ${'#T@1 [x]'}                | ${'1:7: Unexpected word: `x`.'}
+    ${'[: /keyPair: #T@1(x) :]'} | ${'1:19: Unexpected word: `x`.'}
     ${'[: /epochDay: (1) :]'}    | ${'1:15: Unexpected token `(`; expected a value.'}
     ${'[: /array: [(1)] :]'}     | ${'1:4: Not a primitive type name: `array`.'}
     ${'[: /string: ("x") :]'}    | ${'1:13: Unexpected token `(`; expected a value.'}
     ${'[: /regExp: { source: ("a"), flags: "", flavor: "es" } :]'} | ${'1:23: Unexpected token `(`; expected a value.'}
-    ${'[: "/x": ("y") :]'}       | ${null}
+    ${'#"/x"(("y"))'}            | ${null}
     ${'value.f((1))'}            | ${'1:9: Unexpected token `(`; expected a value.'}
     ${'value[(1)]'}              | ${'1:7: Unexpected token `(`; expected a string or integer key.'}
   `('parses or refuses $text', ({ text, message }) => {
@@ -135,9 +144,13 @@ describe('evaluation', () => {
     ${'{ (k): 1 }'}                         | ${'{key:1}'}
     ${'{ ((k)): (k) }'}                     | ${'{key:"key"}'}
     ${'{ ("x y"): 1 }'}                     | ${'{"x y":1}'}
-    ${'[: (t): (x) :]'}                     | ${'[:Abc@1:[7,8]:]'}
-    ${'[: Abc@1: { a: (x[0]) } :]'}         | ${'[:Abc@1:{a:7}:]'}
-    ${'[: (@T@1): [(1)] :]'}                | ${'[:T@1:[1]:]'}
+    ${'#(t)((x))'}                          | ${'#Abc@1[7,8]'}
+    ${'#(t)(x)'}                            | ${'#Abc@1[7,8]'}
+    ${'#Abc@1(x.length)'}                   | ${'#Abc@1(2)'}
+    ${'#Abc@1(x[1])'}                       | ${'#Abc@1(8)'}
+    ${'#Abc@1([(x[0]), 9])'}                | ${'#Abc@1[7,9]'}
+    ${'#Abc@1 { a: (x[0]) }'}               | ${'#Abc@1{a:7}'}
+    ${'#(@T@1) [(1)]'}                      | ${'#T@1[1]'}
     ${'[# (@fid1): ([# 0x 01 #]) #]'}       | ${'[#fid1:AQ#]'}
     ${'[# (@fid1): AQ #]'}                  | ${'[#fid1:AQ#]'}
     ${'[# fid1: ([# 0x 0102 #]) #]'}        | ${'[#fid1:AQI#]'}
@@ -165,7 +178,7 @@ describe('evaluation', () => {
   });
 
   test('a tag is not checked against the FVAL1 tag syntax', () => {
-    expect(run('[: (@"Odd Tag"): 1 :].tag')).toBe('@"Odd Tag"');
+    expect(run('#(@"Odd Tag")(1).tag')).toBe('@"Odd Tag"');
     expect(run('[# (@a.b): AQ #].tag')).toBe('@a.b');
   });
 
@@ -217,7 +230,7 @@ describe('evaluation', () => {
 
     const env = new TracingEnvironment(bindings);
 
-    Expression.parse('{ (k): (y), b: [(x), void * (z)], c: [: (@T): (x) :] }')
+    Expression.parse('{ (k): (y), b: [(x), void * (z)], c: #(@T)((x)) }')
       .evaluate(env);
 
     expect(looked).toStrictEqual(['k', 'y', 'x', 'z', 'x']);
@@ -229,8 +242,8 @@ describe('runtime errors', () => {
     text                               | message
     ${'{ (1): 1 }'}                    | ${'In record key `(1)`: Record key must be a value of type `string`; got `integer`.'}
     ${'{ (k): 1 }'}                    | ${'In record key `(k)`: Record key must be a value of type `string`; got `integer`.'}
-    ${'[: (1): 1 :]'}                  | ${'In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `integer`.'}
-    ${'[: ("Abc@1"): 1 :]'}            | ${'In instance tag `("Abc@1")`: Instance tag must be a value of type `symbol`; got `string`.'}
+    ${'#(1)(1)'}                       | ${'In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `integer`.'}
+    ${'#("Abc@1")(1)'}                 | ${'In instance tag `("Abc@1")`: Instance tag must be a value of type `symbol`; got `string`.'}
     ${'[# ("fid1"): AQ #]'}            | ${'In hash tag `("fid1")`: Hash tag must be a value of type `symbol`; got `string`.'}
     ${'[# x: ("s") #]'}                | ${'In hash payload `("s")`: Hash payload must be a value of type `bytes`; got `string`.'}
     ${'[# x: ([# 0x #]) #]'}           | ${'In hash payload `([# 0x #])`: Hash payload must be non-empty.'}
@@ -240,7 +253,7 @@ describe('runtime errors', () => {
     ${'[void * (-1)]'}                 | ${'In hole count `(-1)`: Hole count must be a positive integer.'}
     ${'[(k[5])]'}                      | ${'In array element `(k[5])`: In step `[5]`: Cannot index a value of type `integer`.'}
     ${'{ a: (k.length) }'}             | ${'In record value `(k.length)`: In step `.length`: Cannot get `.length` of a value of type `integer`.'}
-    ${'[: T@1: (k.x) :]'}              | ${'In instance payload `(k.x)`: In step `.x`: Cannot get `.x` of a value of type `integer`.'}
+    ${'#T@1(k.x)'}                     | ${'In instance payload `(k.x)`: In step `.x`: Cannot get `.x` of a value of type `integer`.'}
     ${'[[[(k[0])]]]'}                  | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
     ${'[([(k[0])][0])]'}               | ${'In array element `([(k[0])][0])`: In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
     ${'[(k[0]), (q)]'}                 | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
@@ -269,7 +282,8 @@ describe('free variables', () => {
     ${'[(1), (2)]'}                              | ${[]}
     ${'[(x), (y), (x)]'}                         | ${['x', 'y']}
     ${'{ (k): (v), b: [(w)] }'}                  | ${['k', 'v', 'w']}
-    ${'[: (t): (p) :]'}                          | ${['t', 'p']}
+    ${'#(t)((p))'}                               | ${['t', 'p']}
+    ${'#(t)(p.length)'}                          | ${['t', 'p']}
     ${'[# (t): (b) #]'}                          | ${['t', 'b']}
     ${'[void * (n)]'}                            | ${['n']}
     ${'[[(a)], ((b))]'}                          | ${['a', 'b']}

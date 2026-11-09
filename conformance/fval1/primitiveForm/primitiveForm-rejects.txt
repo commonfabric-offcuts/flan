@@ -25,7 +25,7 @@ fvi: stdin:1:4: Not a primitive type name: `record`.
 exit 1
 
 reject-3.fval:
-[: /instance: [: X@1: 1 :] :]
+[: /instance: #X@1(1) :]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-3.fval
@@ -278,13 +278,13 @@ fvi: stdin:1:16: Unexpected token `#]`; expected `:]`.
 exit 1
 
 reject-26.fval:
-[: integer@1: 1 #]
+[: integer: 1 :]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-26.fval
 --
 stderr:
-fvi: stdin:1:17: Unexpected token `#]`; expected `:]`.
+fvi: stdin:1:4: Unexpected token `integer`; expected a primitive type name (`/<name>`).
 --
 exit 1
 

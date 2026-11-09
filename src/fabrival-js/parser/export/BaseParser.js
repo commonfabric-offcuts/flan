@@ -62,8 +62,8 @@ export class BaseParser {
 
   /**
    * Skips whitespace and comments at the stream's current position, for a
-   * decision the parser makes at the character level (such as whether `0x`
-   * follows `[:`).
+   * decision the parser makes at the character level (such as whether a base
+   * marker follows `[#`).
    */
   _prot_skipWhitespace() {
     this.#whitespaceTokenizer.skip();

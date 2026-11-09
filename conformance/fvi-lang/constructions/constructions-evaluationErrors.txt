@@ -22,14 +22,14 @@ fvi: In record key `(@a)`: Record key must be a value of type `string`; got `sym
 --
 exit 1
 
-$ fvi --no-read '[: ("Abc@1"): 1 :]'
+$ fvi --no-read '#("Abc@1")(1)'
 --
 stderr:
 fvi: In instance tag `("Abc@1")`: Instance tag must be a value of type `symbol`; got `string`.
 --
 exit 1
 
-$ fvi --no-read '[: (1): 1 :]'
+$ fvi --no-read '#(1)(1)'
 --
 stderr:
 fvi: In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `integer`.
@@ -99,7 +99,7 @@ fvi: stdin: In record value `(value.x)`: In step `.x`: Cannot get `.x` of a valu
 --
 exit 1
 
-$ fvi '[: T@1: (value["a"]) :]' < value.fval
+$ fvi '#T@1(value["a"])' < value.fval
 --
 stderr:
 fvi: stdin: In instance payload `(value["a"])`: In step `["a"]`: Index must be an integer; got a value of type `string`.
@@ -151,6 +151,18 @@ $ fvi --no-read '[(value)]'
 --
 stderr:
 fvi: Unbound variable: `value` (there is no input with `--no-read`).
+Try `fvi --help`.
+--
+exit 2
+
+#
+# The same goes for a variable in an instance's payload in parentheses,
+# which is an expression.
+#
+$ fvi --no-read '#T@1(x)'
+--
+stderr:
+fvi: Unbound variable: `x`.
 Try `fvi --help`.
 --
 exit 2
