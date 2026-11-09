@@ -222,36 +222,32 @@ describe('WhitespaceTokenizer', () => {
 
 describe('ValueTokenizer', () => {
   test('produces punctuation, including the two-character delimiters, as single tokens', () => {
-    expect(summarize(tokensOf('[:[{,:*.}]:][##] #'))).toStrictEqual([
-      'punctuation:[:@1:1', 'punctuation:[@1:3', 'punctuation:{@1:4', 'punctuation:,@1:5', 'punctuation::@1:6',
-      'punctuation:*@1:7', 'punctuation:.@1:8', 'punctuation:}@1:9', 'punctuation:]@1:10', 'punctuation::]@1:11',
-      'punctuation:[#@1:13', 'punctuation:#]@1:15', 'punctuation:#@1:18', 'end:@1:19'
+    expect(summarize(tokensOf('[{,:*.}]##[##] #'))).toStrictEqual([
+      'punctuation:[@1:1', 'punctuation:{@1:2', 'punctuation:,@1:3', 'punctuation::@1:4',
+      'punctuation:*@1:5', 'punctuation:.@1:6', 'punctuation:}@1:7', 'punctuation:]@1:8',
+      'punctuation:##@1:9', 'punctuation:[#@1:11', 'punctuation:#]@1:13', 'punctuation:#@1:16',
+      'end:@1:17'
     ]);
   });
 
-  test('scans a `/` and the word right after it as one primitive type token', () => {
-    expect(summarize(tokensOf('[:/epochDay:7:]'))).toStrictEqual([
-      'punctuation:[:@1:1', 'primitiveType:/epochDay@1:3', 'punctuation::@1:12',
-      'number:7@1:13', 'punctuation::]@1:14', 'end:@1:16'
+  test('scans a primitive form\'s `##` and the name after it as two tokens', () => {
+    expect(summarize(tokensOf('##epochDay(7)'))).toStrictEqual([
+      'punctuation:##@1:1', 'word:epochDay@1:3', 'punctuation:(@1:11',
+      'number:7@1:12', 'punctuation:)@1:13', 'end:@1:14'
     ]);
-    expect(summarize(tokensOf('[: /x@1: 1 :]'))).toStrictEqual([
-      'punctuation:[:@1:1', 'primitiveType:/x@1@1:4', 'punctuation::@1:8',
-      'number:1@1:10', 'punctuation::]@1:12', 'end:@1:14'
+    expect(summarize(tokensOf('##"two words"(1)')).slice(0, 2)).toStrictEqual([
+      'punctuation:##@1:1', 'string:"two words"@1:3'
     ]);
-    expect(tokensOf('/epochDay')[0].value).toBe('epochDay');
-    expect(tokensOf('/x@1')[0].value).toBe('x@1');
-    // A quoted name is allowed, as it is after `@`.
-    expect(summarize(tokensOf('/"two words"'))).toStrictEqual([
-      'primitiveType:/"two words"@1:1', 'end:@1:13'
+    // `###` is `##` and then `#`.
+    expect(summarize(tokensOf('###')).slice(0, 2)).toStrictEqual([
+      'punctuation:##@1:1', 'punctuation:#@1:3'
     ]);
-    expect(tokensOf('/"two words"')[0].value).toBe('two words');
-    // A `/` not followed by a letter or a `"` begins no token (a comment
-    // aside).
+    // A `/` begins no token (a comment aside).
+    expect(() => tokensOf('/x')).toThrow('Unexpected character: `/`.');
+    expect(() => tokensOf('/"x"')).toThrow('Unexpected character: `/`.');
     expect(() => tokensOf('/ x')).toThrow('Unexpected character: `/`.');
-    expect(() => tokensOf('/_x')).toThrow('Unexpected character: `/`.');
-    expect(() => tokensOf('/1')).toThrow('Unexpected character: `/`.');
-    expect(summarize(tokensOf('// c\n/x'))).toStrictEqual([
-      'primitiveType:/x@2:1', 'end:@2:3'
+    expect(summarize(tokensOf('// c\n/* d */x'))).toStrictEqual([
+      'word:x@2:8', 'end:@2:9'
     ]);
   });
 
@@ -269,9 +265,12 @@ describe('ValueTokenizer', () => {
       'punctuation:[@1:1', 'punctuation:#@1:3', 'word:T@1@1:4', 'punctuation:[@1:8',
       'punctuation:]@1:9', 'punctuation:]@1:11', 'end:@1:12'
     ]);
-    expect(summarize(tokensOf('[: /x: 1 :]]'))).toStrictEqual([
-      'punctuation:[:@1:1', 'primitiveType:/x@1:4', 'punctuation::@1:6', 'number:1@1:8',
-      'punctuation::]@1:10', 'punctuation:]@1:12', 'end:@1:13'
+    // And where a primitive form follows a `[`: `[##` is `[#` and `#`.
+    expect(summarize(tokensOf('[##x(1)]')).slice(0, 3)).toStrictEqual([
+      'punctuation:[#@1:1', 'punctuation:#@1:3', 'word:x@1:4'
+    ]);
+    expect(summarize(tokensOf('[ ##x(1)]')).slice(0, 3)).toStrictEqual([
+      'punctuation:[@1:1', 'punctuation:##@1:3', 'word:x@1:5'
     ]);
     expect(summarize(tokensOf('[#0x#][#base64#]'))).toStrictEqual([
       'punctuation:[#@1:1', 'number:0x@1:3', 'punctuation:#]@1:5',
@@ -618,10 +617,10 @@ const CORPUS = [
   '[ #a.b@1(@x), #"q"{ k: 1 }]',
   '/* c */ [# x: AAEC #] // tail',
   '[# 0x 0102 abCD #]',
-  '{ "k": @sym, 10: [: /epochNsec: 1_000 :], a: void }',
+  '{ "k": @sym, 10: ##epochNsec(1_000), a: void }',
   '"\u{1f600}" [\n  1,\n  void * 2\n]',
-  '[: /unavailable: { reason: "error", errorKind: "network" } :]',
-  '[# "a b": 0x 01  #] :] [: /x :] ]'
+  '##unavailable { reason: "error", errorKind: "network" }',
+  '[# "a b": 0x 01  #] ) ##x ]'
 ];
 
 describe('CharStream over a chunk source', () => {
@@ -644,7 +643,7 @@ describe('CharStream over a chunk source', () => {
   });
 
   test('parses the same in small chunks as in one', () => {
-    for (const text of ['[1, "x\\ty", [# 0x 0a0b #], [# h: AQ #], #T@1 { a: 1.5 }, @s, [: /epochDay: 2 :]]']) {
+    for (const text of ['[1, "x\\ty", [# 0x 0a0b #], [# h: AQ #], #T@1 { a: 1.5 }, @s, ##epochDay(2)]']) {
       const compact = (value) =>
         Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
       const whole   = compact(Fval1Parser.parseOne(text));
@@ -655,14 +654,14 @@ describe('CharStream over a chunk source', () => {
   });
 
   test('peeks and resets across chunk boundaries', () => {
-    const stream    = new CharStream(chunkySource('[: "a\\"b" :]'));
+    const stream    = new CharStream(chunkySource('[# "a\\"b" #]'));
     const tokenizer = new ValueTokenizer(stream);
 
-    expect(tokenizer.peek().text).toBe('[:');
-    expect(tokenizer.next().text).toBe('[:');
+    expect(tokenizer.peek().text).toBe('[#');
+    expect(tokenizer.next().text).toBe('[#');
     expect(tokenizer.peek().value).toBe('a"b');
     expect(tokenizer.next().value).toBe('a"b');
-    expect(tokenizer.next().text).toBe(':]');
+    expect(tokenizer.next().text).toBe('#]');
     expect(tokenizer.next().kind).toBe('end');
   });
 
@@ -794,7 +793,7 @@ describe('Token', () => {
     const stream = new CharStream('x');
     expect(() => new Token('', 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
     expect(() => new Token(null, 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
-    expect(ValueTokenizer.PUNCTUATION).toContain(':]');
+    expect(ValueTokenizer.PUNCTUATION).toContain('##');
   });
 
   test('is as-if frozen: getters only, with a frozen location', () => {

@@ -221,8 +221,7 @@ describe('parseOne()', () => {
     ${'[# base64 A #]'}         | ${'1:11: Invalid base64 payload: Invalid base64url length.'}
     ${'[# x: 0x #]'}            | ${'1:10: Hash payload must be non-empty.'}
     ${'[# x: base64 #]'}        | ${'1:14: Hash payload must be non-empty.'}
-    ${'[: 0x 0102 :]'}          | ${'1:4: Unexpected token `0x`; expected a primitive type name (`/<name>`).'}
-    ${'[: Abc@1: 1 :]'}         | ${'1:4: Unexpected token `Abc@1`; expected a primitive type name (`/<name>`).'}
+    ${'[: 0x 0102 :]'}          | ${'1:2: Unexpected token `:`; expected a value.'}
     ${'[#0x0102#]'}             | ${'1:5: Base marker `0x` must be followed by whitespace.'}
     ${'[#base64AQID#]'}         | ${'1:13: Unexpected token `#]`; expected `:`.'}
     ${'[#fid1:0x0102#]'}        | ${'1:10: Base marker `0x` must be followed by whitespace.'}
@@ -233,14 +232,21 @@ describe('parseOne()', () => {
     ${'[# x: A/B= #]'}           | ${'1:7: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.'}
     ${'[# x: AB #]'}             | ${'1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
     ${'= 1'}                     | ${'1:1: Unexpected character: `=`.'}
-    ${':]'}                      | ${'1:1: Unexpected token `:]`; expected a value.'}
-    ${'[: /epochNsec: 1.5 :]'}   | ${'1:16: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.'}
-    ${'[: /"": 1 :]'}           | ${'1:4: Not a primitive type name: ``.'}
-    ${'[: /"Integer": 1 :]'}    | ${'1:4: Not a primitive type name: `Integer`.'}
-    ${'[: / epochDay: 1 :]'}    | ${'1:4: Unexpected character: `/`.'}
-    ${'[: /epochDay@1: 1 :]'}   | ${'1:4: Not a primitive type name: `epochDay@1`.'}
+    ${'#]'}                      | ${'1:1: Unexpected token `#]`; expected a value.'}
+    ${'##epochNsec(1.5)'}        | ${'1:13: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.'}
+    ${'##epochNsec [1]'}         | ${'1:13: Bad payload for `epochNsec`: expected a value of type `integer`; got `array`.'}
+    ${'##""(1)'}                 | ${'1:3: Not a primitive type name: ``.'}
+    ${'##"Integer"(1)'}          | ${'1:3: Not a primitive type name: `Integer`.'}
+    ${'## epochDay(1)'}          | ${'1:3: Expected a primitive type name.'}
+    ${'##'}                      | ${'1:3: Expected a primitive type name.'}
+    ${'##(1)'}                   | ${'1:3: Unexpected token `(`; expected a primitive type name.'}
+    ${'##epochDay@1(1)'}         | ${'1:3: Not a primitive type name: `epochDay@1`.'}
+    ${'##epochDay 1'}            | ${'1:12: Unexpected token `1`; expected `(`, `[`, or `{`.'}
+    ${'##epochDay((1))'}         | ${'1:12: Unexpected token `(`; expected a value.'}
+    ${'[##epochDay(1)]'}         | ${'1:3: Unexpected token `#`; expected a base marker (`0x` or `base64`) or a tag.'}
+    ${'/epochDay(1)'}            | ${'1:1: Unexpected character: `/`.'}
     ${'[= epochDay: 1 =]'}      | ${'1:2: Unexpected character: `=`.'}
-    ${'/epochDay: 1'}           | ${'1:1: Unexpected token `/epochDay`; expected a value.'}
+    ${'/epochDay: 1'}           | ${'1:1: Unexpected character: `/`.'}
     ${'1 /'}                    | ${'1:3: Unexpected character: `/`.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
@@ -280,7 +286,7 @@ describe('primitive form, over the type registry', () => {
 
   test('parses every type that has the form, and rejects every one that lacks it', () => {
     for (const typeName of BaseFabricValue.typeNames) {
-      const text = `[: /${typeName}: ${SAMPLES[typeName] ?? '1'} :]`;
+      const text = `##${typeName}(${SAMPLES[typeName] ?? '1'})`;
 
       if (BaseFabricValue.hasPrimitiveForm(typeName)) {
         expect(SAMPLES).toHaveProperty(typeName);

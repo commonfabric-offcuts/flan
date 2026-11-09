@@ -64,7 +64,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'@sym'}                                          | ${'fvj1:{"/Symbol@1":"sym"}'}
     ${'[# 0x ff #]'}                                   | ${'fvj1:{"/Bytes@1":"_w"}'}
     ${'[# t: AA #]'}                                   | ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"t"}}'}
-    ${'[: /epochDay: 20000 :]'}                         | ${'fvj1:{"/EpochDay@1":"TiA"}'}
+    ${'##epochDay(20000)'}                         | ${'fvj1:{"/EpochDay@1":"TiA"}'}
     ${'[void, void, 1]'}                               | ${'fvj1:[{"/hole":2},{"/BigInt@1":"AQ"}]'}
     ${'{ b: 1., a: 2. }'}                              | ${'fvj1:{"a":2,"b":1}'}
     ${'{ "/a": 1. }'}                                  | ${'fvj1:{"/quote":{"/a":1}}'}
@@ -282,15 +282,15 @@ describe('canonical text pins', () => {
     ${'"\u{1f389}\u{dabc}"'}                             | ${'fvj1:"\u{1f389}\\udabc"'}
     ${'@""'}                                               | ${'fvj1:{"/Symbol@1":""}'}
     ${'[# widget: AQ #]'}                                  | ${'fvj1:{"/Hash@1":{"hash":"AQ","tag":"widget"}}'}
-    ${'[: /epochNsec: 1700 :]'}                             | ${'fvj1:{"/EpochNsec@1":"BqQ"}'}
-    ${'[: /epochNsec: -1 :]'}                               | ${'fvj1:{"/EpochNsec@1":"_w"}'}
-    ${'[: /durationNsec: 0 :]'}                             | ${'fvj1:{"/DurationNsec@1":"AA"}'}
-    ${'[: /durationDay: 255 :]'}                            | ${'fvj1:{"/DurationDay@1":"AP8"}'}
-    ${'[: /keyPair: { algorithm: "Ed25519", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } :]'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Ag","publicKey":"AQ"}}'}
-    ${'[: /regExp: { source: "a+b", flags: "i", flavor: "es2025" } :]'} | ${'fvj1:{"/RegExp@1":{"flags":"i","flavor":"es2025","source":"a+b"}}'}
-    ${'[: /unavailable: { reason: "pending" } :]'}          | ${'fvj1:{"/Unavailable@1":{"reason":"pending"}}'}
-    ${'[: /unavailable: { reason: "error", errorKind: "network" } :]'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}'}
-    ${'[: /unavailable: { reason: "error", errorKind: "decode", errorMessage: "m" } :]'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"m","reason":"error"}}'}
+    ${'##epochNsec(1700)'}                             | ${'fvj1:{"/EpochNsec@1":"BqQ"}'}
+    ${'##epochNsec(-1)'}                               | ${'fvj1:{"/EpochNsec@1":"_w"}'}
+    ${'##durationNsec(0)'}                             | ${'fvj1:{"/DurationNsec@1":"AA"}'}
+    ${'##durationDay(255)'}                            | ${'fvj1:{"/DurationDay@1":"AP8"}'}
+    ${'##keyPair { algorithm: "Ed25519", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] }'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Ag","publicKey":"AQ"}}'}
+    ${'##regExp { source: "a+b", flags: "i", flavor: "es2025" }'} | ${'fvj1:{"/RegExp@1":{"flags":"i","flavor":"es2025","source":"a+b"}}'}
+    ${'##unavailable { reason: "pending" }'}          | ${'fvj1:{"/Unavailable@1":{"reason":"pending"}}'}
+    ${'##unavailable { reason: "error", errorKind: "network" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}'}
+    ${'##unavailable { reason: "error", errorKind: "decode", errorMessage: "m" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"m","reason":"error"}}'}
     ${'[void]'}                                            | ${'fvj1:[{"/hole":1}]'}
     ${'[1., void * 3]'}                                    | ${'fvj1:[1,{"/hole":3}]'}
     ${'[void, 1., void, void, 2.]'}                        | ${'fvj1:[{"/hole":1},1,{"/hole":2},2]'}
@@ -314,11 +314,11 @@ describe('round trips', () => {
   test('every type survives writing and reading back', () => {
     const literals = [
       'null', 'true', '1.5', '7', 'undefined', '@s', '"text"', '[# 0x 00ff #]',
-      '[# h: AQ #]', '[: /epochNsec: -5 :]', '[: /epochDay: 1 :]',
-      '[: /durationNsec: 0 :]', '[: /durationDay: 99 :]',
-      '[: /keyPair: { algorithm: "a", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } :]',
-      '[: /regExp: { source: "x", flags: "g", flavor: "es2025" } :]',
-      '[: /unavailable: { reason: "error", errorKind: "sync", errorMessage: "m" } :]',
+      '[# h: AQ #]', '##epochNsec(-5)', '##epochDay(1)',
+      '##durationNsec(0)', '##durationDay(99)',
+      '##keyPair { algorithm: "a", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] }',
+      '##regExp { source: "x", flags: "g", flavor: "es2025" }',
+      '##unavailable { reason: "error", errorKind: "sync", errorMessage: "m" }',
       '[1, void * 2, [2.]]', '{ a: { b: [] } }', '{ "/q": [1.] }', '{ "/o": [1] }',
       '#Tag@7 { "/x": undefined }'
     ];

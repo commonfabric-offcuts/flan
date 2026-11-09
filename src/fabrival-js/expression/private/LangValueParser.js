@@ -19,8 +19,9 @@ import { Part } from '#p/Part';
  * expression is admitted at each value position of a compound literal (an
  * element, a hole count, a record key or value, an instance tag, a hash tag
  * or payload), as a {@link Part}, which makes the literal a
- * {@link Construction}; and the parentheses of an instance's payload,
- * `#<tag>(...)`, hold an expression rather than a value: one which is a
+ * {@link Construction}; and the parentheses of the payload of an instance
+ * or a primitive form, `#<tag>(...)` or `##<name>(...)`, hold an expression
+ * rather than a value: one which is a
  * plain literal is that value, and any other is a part. There is no
  * document level here: an expression reads its literals one value at a
  * time, and never takes a format prefix.
@@ -67,15 +68,17 @@ export class LangValueParser extends BaseValueParser {
   }
 
   /**
-   * Parses an instance's payload in parentheses, after the `(`: an
-   * expression, then the `)`. An expression which is a literal with no
-   * steps is the value it spells; any other is a part, at the position
-   * `instancePayload`.
+   * Parses the payload in parentheses of an instance or a primitive form,
+   * after the `(`: an expression, then the `)`. An expression which is a
+   * literal with no steps is the value it spells; any other is a part, at
+   * the given position.
    *
    * @override
+   * @param {string} position The position: `instancePayload` or
+   *   `primitivePayload`.
    * @returns {BaseFabricValue|Part} The payload.
    */
-  _impl_parseParenthesizedPayload() {
+  _impl_parseParenthesizedPayload(position) {
     const mark       = this._prot_mark();
     const expression = this._impl_parseExpression();
 
@@ -87,8 +90,7 @@ export class LangValueParser extends BaseValueParser {
       return expression.base;
     }
 
-    return new Part(
-      'instancePayload', `(${mark.textSince()}`, expression);
+    return new Part(position, `(${mark.textSince()}`, expression);
   }
 
   /**

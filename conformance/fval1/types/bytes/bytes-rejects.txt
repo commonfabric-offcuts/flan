@@ -77,8 +77,8 @@ fvi: stdin:1:6: Invalid hex digits: `12_34`.
 exit 1
 
 #
-# Bad digits in either base, a word that is no base marker, the old `[: 0x :]`
-# spelling, and a `base64` marker run into its digits.
+# Bad digits in either base, a word that is no base marker, a `[:` (which is
+# an array's `[` and a stray `:`), and a `base64` marker run into its digits.
 #
 
 reject-8.fval:
@@ -198,7 +198,7 @@ reject-18.fval:
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `0x`; expected a primitive type name (`/<name>`).
+fvi: stdin:1:2: Unexpected token `:`; expected a value.
 --
 exit 1
 

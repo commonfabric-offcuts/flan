@@ -3,144 +3,144 @@
 #
 
 reject-1.fval:
-[: /durationNsec: 1.5 :]
+##durationNsec(1.5)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:16: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-2.fval:
-[: /durationNsec: 1. :]
+##durationNsec(1.)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:16: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-3.fval:
-[: /durationNsec: 1e3 :]
+##durationNsec(1e3)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:16: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-4.fval:
-[: /durationNsec: "1" :]
+##durationNsec("1")
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `string`.
+fvi: stdin:1:16: Bad payload for `durationNsec`: expected a value of type `integer`; got `string`.
 --
 exit 1
 
 reject-5.fval:
-[: /durationNsec: :]
+##durationNsec()
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-fvi: stdin:1:19: Unexpected token `:]`; expected a value.
+fvi: stdin:1:16: Unexpected token `)`; expected a value.
 --
 exit 1
 
 reject-6.fval:
-[: /durationNsec: 1_ :]
+##durationNsec(1_)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-6.fval
 --
 stderr:
-fvi: stdin:1:19: Invalid number: `1_`.
+fvi: stdin:1:16: Invalid number: `1_`.
 --
 exit 1
 
 reject-7.fval:
-[: /durationNsec: 01 :]
+##durationNsec(01)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-fvi: stdin:1:19: Invalid number: `01`.
+fvi: stdin:1:16: Invalid number: `01`.
 --
 exit 1
 
 reject-8.fval:
-[: /durationNsec: nan :]
+##durationNsec(nan)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
-fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
+fvi: stdin:1:16: Bad payload for `durationNsec`: expected a value of type `integer`; got `float`.
 --
 exit 1
 
 reject-9.fval:
-[: /durationNsec: { value: 1 } :]
+##durationNsec { value: 1 }
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `record`.
+fvi: stdin:1:16: Bad payload for `durationNsec`: expected a value of type `integer`; got `record`.
 --
 exit 1
 
 reject-10.fval:
-[: /durationNsec: [1] :]
+##durationNsec [1]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-fvi: stdin:1:19: Bad payload for `durationNsec`: expected a value of type `integer`; got `array`.
+fvi: stdin:1:16: Bad payload for `durationNsec`: expected a value of type `integer`; got `array`.
 --
 exit 1
 
 reject-11.fval:
-[: /durationNsec: 1 2 :]
+##durationNsec(1 2)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-fvi: stdin:1:21: Unexpected token `2`; expected `:]`.
+fvi: stdin:1:18: Unexpected token `2`; expected `)`.
 --
 exit 1
 
 reject-12.fval:
-[: /durationnsec: 1 :]
+##durationnsec(1)
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-fvi: stdin:1:4: Not a primitive type name: `durationnsec`.
+fvi: stdin:1:3: Not a primitive type name: `durationnsec`.
 --
 exit 1
 
 reject-13.fval:
-[: /durationNsec: 1 #]
+##durationNsec(1 #]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:21: Unexpected token `#]`; expected `:]`.
+fvi: stdin:1:18: Unexpected token `#]`; expected `)`.
 --
 exit 1

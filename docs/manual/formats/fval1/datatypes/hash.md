@@ -53,7 +53,10 @@ payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
   [`bytes`](bytes.md) value. So `[#Abc@1(1)]` is read as a hash whose tag
   `Abc@1` lacks its `:` (a syntax error), not as an array holding an
   [`instance`](instance.md); that array is written with whitespace after its
-  `[`, `[ #Abc@1(1)]`, which is how the writers write it.
+  `[`, `[ #Abc@1(1)]`, which is how the writers write it. The same goes for
+  a [primitive form](README.md#primitives-and-the-primitive-form):
+  `[##epochDay(7)]` is `[#` and then a stray `#` (a syntax error), and the
+  array is `[ ##epochDay(7)]`.
 
 Examples:
 
@@ -70,7 +73,7 @@ Examples:
 Like every primitive, a `hash` can also be written in the long-hand
 [primitive form](README.md#primitives-and-the-primitive-form), which names the
 type and then gives the value as its payload:
-`[: /hash: [# md5: CY9rzUYh03PK3k6DJie09g #] :]`. This spelling is never used on
+`##hash([# md5: CY9rzUYh03PK3k6DJie09g #])`. This spelling is never used on
 output.
 
 ### Output forms

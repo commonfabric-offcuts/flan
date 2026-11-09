@@ -56,7 +56,7 @@ while `[# base64 AQID #]` is a byte array; what follows the word decides.
 
 Like every primitive, a `bytes` can also be written in the long-hand
 [primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload: `[: /bytes: [# 0x 01ab #] :]`.
+type and then gives the value as its payload: `##bytes([# 0x 01ab #])`.
 This spelling is never used on output.
 
 ### Output forms

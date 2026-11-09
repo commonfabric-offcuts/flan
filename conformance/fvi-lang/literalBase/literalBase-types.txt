@@ -30,11 +30,11 @@ undefined
 @sym
 --
 
-$ fvi --write-format=compact '[1, 2]; { a: 1 }; #T@1(2); [: /epochDay: 7 :]; [# 0x 0102 #]; [# x: AAEC #]' < null.fval
+$ fvi --write-format=compact '[1, 2]; { a: 1 }; #T@1(2); ##epochDay(7); [# 0x 0102 #]; [# x: AAEC #]' < null.fval
 [1,2]
 {a:1}
 #T@1(2)
-[:/epochDay:7:]
+##epochDay(7)
 [#0x 0102#]
 [#x:AAEC#]
 --

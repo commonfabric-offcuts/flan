@@ -94,7 +94,8 @@ FVJ1 encoding's JSON reader) sets the pattern:
   `0x` marker means hex digits and anything else base64url ones. Beyond
   that, the parser reads tokens in order, with one-token lookahead (scan and
   rewind) in a few places, one of them the check that an instance's tag
-  begins right after its `#` (by the two tokens' positions).
+  begins right after its `#`, and a primitive form's name right after its
+  `##` (by the two tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
   grammars: FVAL1 (`Fval1Parser`, which refuses any tag outside the tag
   syntax) and the `fvi` language syntax's literals (`LangValueParser`, which
@@ -104,6 +105,13 @@ FVJ1 encoding's JSON reader) sets the pattern:
   wrong token present is reported as `Unexpected token ...; expected ...`, and
   the end of the text where something is required as `Expected ...`. The
   manual's errors page is the specification of the messages.
+* A primitive form's payload is checked against its type in one place,
+  `PrimitiveFormUtil` (in `@this/parser`), which describes what is wrong as
+  a `PrimitivePayloadProblem` (in `@this/error`) rather than throwing. The
+  parser reports a problem in a literal primitive form as a syntax error;
+  a primitive form with parts is a construction (in `@this/expression`),
+  checked when it is evaluated, which reports the same problem, in the same
+  words, as a runtime error.
 
 Lexical points worth knowing when writing another implementation:
 
@@ -119,15 +127,18 @@ Lexical points worth knowing when writing another implementation:
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is
   an error at the character after the `@`.
-* An instance's `#` is a token of its own, and its tag must begin right
-  after it, as a symbol's name must follow its `@`: `# Abc@1(1)` is an error
-  just past the `#`. The token after the tag decides the payload's form: `(`
-  for a value in parentheses, `[` or `{` for an array or record written
-  directly.
+* An instance's `#` and a primitive form's `##` are tokens of their own,
+  and the tag or name must begin right after one, as a symbol's name must
+  follow its `@`: `# Abc@1(1)` is an error just past the `#`. The token
+  after the tag or name decides the payload's form, by one code path for
+  both: `(` for a payload in parentheses, `[` or `{` for an array or record
+  written directly.
 * `[#` is always one token, the opener of a `[# ... #]` form, so
   `[#Abc@1(1)]` is a hash form (and an error), not an array holding an
-  instance. The writers put a space between an array's `[` and an instance
-  that begins it.
+  instance, and `[##epochDay(1)]` is `[#` and a stray `#`. The writers put a
+  space between an array's `[` and an instance or primitive form that begins
+  it.
+* A `/` begins nothing but a comment.
 
 ## Writers
 

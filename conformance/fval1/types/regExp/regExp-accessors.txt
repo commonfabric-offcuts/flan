@@ -7,7 +7,7 @@
 #
 
 value-1.fval:
-[: /regExp: { source: "a+b", flags: "i", flavor: "es2025" } :]
+##regExp { source: "a+b", flags: "i", flavor: "es2025" }
 --
 
 $ fvi --write-format=compact \
@@ -80,7 +80,7 @@ $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 #
 
 value-2.fval:
-[: /regExp: { flavor: "pcre2", flags: "", source: "\\d+" } :]
+##regExp { flavor: "pcre2", flags: "", source: "\\d+" }
 --
 
 $ fvi --write-format=compact \

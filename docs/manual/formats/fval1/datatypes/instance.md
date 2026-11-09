@@ -111,13 +111,13 @@ nor writes them, by the type tag syntax alone; the
 writes, and which another implementation reads as a type it does not know.
 The bare name `core` (with no `.`) has no special meaning.
 
-An instance is not written in the
-[primitive form](README.md#primitives-and-the-primitive-form), `[: /<type>:
-<payload> :]`, whose `[: ... :]` delimiters belong to the primitive types
-alone: `[: /epochDay: 7 :]` is an `epochDay`, while in a program
-`#"/epochDay"(7)` is an instance whose tag happens to begin with `/`. (A
-byte array is written in the `[# ... #]` form, as [`bytes`](bytes.md)
-describes.)
+The [primitive form](README.md#primitives-and-the-primitive-form),
+`##<type>(<payload>)`, takes the same shape as an instance, with `##` in
+place of `#` and a primitive type name in place of the tag. The two markers
+are different tokens: `##epochDay(7)` is an `epochDay`, while `#epochDay(7)`
+is an instance tagged `epochDay` (which only a program can write, since the
+tag has no version). (A byte array is written in the `[# ... #]` form, as
+[`bytes`](bytes.md) describes.)
 
 ### Tags in interchange
 

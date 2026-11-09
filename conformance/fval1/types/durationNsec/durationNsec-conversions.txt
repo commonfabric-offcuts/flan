@@ -3,54 +3,52 @@
 #
 
 source-1.fval:
-[: /durationNsec: 0x10 :]
+##durationNsec(0x10)
 --
 
 $ fvi --write-format=compact < source-1.fval
-[:/durationNsec:16:]
+##durationNsec(16)
 --
 
 source-2.fval:
-[: /durationNsec: +1_000 :]
+##durationNsec(+1_000)
 --
 
 $ fvi --write-format=compact < source-2.fval
-[:/durationNsec:1000:]
+##durationNsec(1000)
 --
 
 source-3.fval:
-[:/durationNsec:-5:]
+##durationNsec(-5)
 --
 
 $ fvi --write-format=simple-indented < source-3.fval
-[: /durationNsec: -5 :]
+##durationNsec(-5)
 --
 
 source-4.fval:
-[:
-  /durationNsec:
-    0b101
-:]
+##durationNsec(
+  0b101)
 --
 
 $ fvi --write-format=simple-indented < source-4.fval
-[: /durationNsec: 5 :]
+##durationNsec(5)
 --
 
 source-5.fval:
-[[: /durationNsec: 1 :]]
+[ ##durationNsec(1)]
 --
 
 $ fvi --write-format=simple-indented < source-5.fval
 [
-  [: /durationNsec: 1 :]
+  ##durationNsec(1)
 ]
 --
 
 source-6.fval:
-[: /durationNsec: 1 :]
+##durationNsec(1)
 --
 
 $ fvi --write-format=compact < source-6.fval
-[:/durationNsec:1:]
+##durationNsec(1)
 --

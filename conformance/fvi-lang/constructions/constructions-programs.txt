@@ -2,8 +2,9 @@
 # Each value position of a compound literal takes a parenthesized expression
 # in a program, and the same text fed as FVAL1 input (rather than as the
 # program) is refused, with the error a `(` has at that position in FVAL1.
-# The parentheses of an instance's payload hold an expression themselves, so
-# FVAL1 refuses such a text where the expression stops being a value.
+# The parentheses of the payload of an instance or a primitive form hold an
+# expression themselves, so FVAL1 refuses such a text where the expression
+# stops being a value.
 #
 
 element.fvi:
@@ -93,6 +94,21 @@ $ fvi --read-format=fval1:whole-file < instancePayload.fvi
 --
 stderr:
 fvi: stdin:1:8: Unexpected token `.`; expected `)`.
+--
+exit 1
+
+primitivePayload.fvi:
+##epochDay(1 .type.string.length)
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=primitivePayload.fvi
+##epochDay(7)
+--
+
+$ fvi --read-format=fval1:whole-file < primitivePayload.fvi
+--
+stderr:
+fvi: stdin:1:14: Unexpected token `.`; expected `)`.
 --
 exit 1
 

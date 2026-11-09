@@ -61,8 +61,8 @@ describe('JsonStringifier.stringify()', () => {
     ${'[# 0x 01 #]'}            | ${'Cannot write a value of type `bytes` as JSON.'}
     ${'[# fid1: AQID #]'}       | ${'Cannot write a value of type `hash` as JSON.'}
     ${'#T@1(null)'}             | ${'Cannot write a value of type `instance` as JSON.'}
-    ${'[: /epochDay: 7 :]'}      | ${'Cannot write a value of type `epochDay` as JSON.'}
-    ${'[: /durationNsec: 1 :]'}  | ${'Cannot write a value of type `durationNsec` as JSON.'}
+    ${'##epochDay(7)'}      | ${'Cannot write a value of type `epochDay` as JSON.'}
+    ${'##durationNsec(1)'}  | ${'Cannot write a value of type `durationNsec` as JSON.'}
     ${'nan'}                    | ${'Cannot write the float `nan` as JSON.'}
     ${'infinity'}               | ${'Cannot write the float `infinity` as JSON.'}
     ${'-infinity'}              | ${'Cannot write the float `-infinity` as JSON.'}

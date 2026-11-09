@@ -43,9 +43,9 @@ The output is a sequence of spans, each of one kind:
 |---------------|--------------------------------------------------------------|
 | `punctuation` | A separator: a comma, a colon, or the `*` of a `void * <N>`  |
 |               | hole run; in FVJ1, a comma or a colon.                       |
-| `delimiter`   | A bracket or brace, the parentheses around an instance's     |
-|               | payload, or a delimiter of the primitive or hash forms       |
-|               | (`[:`, `:]`, `[#`, `#]`); in FVJ1, a bracket or brace.       |
+| `delimiter`   | A bracket or brace, the parentheses around the payload of an |
+|               | instance or a primitive form, or a delimiter of the hash     |
+|               | and bytes forms (`[#`, `#]`); in FVJ1, a bracket or brace.   |
 | `key`         | A record key, quoted or not; in FVJ1, an object key.         |
 | `string`      | A string, quotes included.                                   |
 | `integer`     | An integer, including the count of a `void * <N>` hole run.  |
@@ -54,9 +54,9 @@ The output is a sequence of spans, each of one kind:
 | `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
 | `keyword`     | A keyword of FVAL: `void`, and the base markers              |
 |               | `0x` and `base64`. More will come.                           |
-| `type`        | A primitive form's type name, an instance's `#` and tag, and |
-|               | a hash algorithm tag; in FVJ1, a tag or escape key such as   |
-|               | `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.         |
+| `type`        | A primitive form's `##` and type name, an instance's `#` and |
+|               | tag, and a hash algorithm tag; in FVJ1, a tag or escape key  |
+|               | such as `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state. |
 | `bytes`       | The hex of a bytes value, a hash's base64url; in FVJ1, a     |
 |               | base64url state string.                                      |
 | `symbol`      | A symbol, `@` included; in FVJ1, a symbol's state.           |

@@ -9,21 +9,21 @@ Types:
 * [`array`](array.md) -- `[1, "x", null]`
 * [`boolean`](boolean.md) -- `true`
 * [`bytes`](bytes.md) -- `[# 0x 01ab9927 5678 #]`
-* [`durationDay`](durationDay.md) -- `[: /durationDay: 90 :]`
-* [`durationNsec`](durationNsec.md) -- `[: /durationNsec: 1_500_000_000 :]`
-* [`epochDay`](epochDay.md) -- `[: /epochDay: 20000 :]`
-* [`epochNsec`](epochNsec.md) -- `[: /epochNsec: 1700000000000000000 :]`
+* [`durationDay`](durationDay.md) -- `##durationDay(90)`
+* [`durationNsec`](durationNsec.md) -- `##durationNsec(1_500_000_000)`
+* [`epochDay`](epochDay.md) -- `##epochDay(20000)`
+* [`epochNsec`](epochNsec.md) -- `##epochNsec(1700000000000000000)`
 * [`float`](float.md) -- `3.14159`
 * [`hash`](hash.md) -- `[# md5: CY9rzUYh03PK3k6DJie09g #]`
 * [`instance`](instance.md) -- `#MyType@123 { x: 876 }`
 * [`integer`](integer.md) -- `76543`
-* [`keyPair`](keyPair.md) -- `[: /keyPair: { algorithm: "Ed25519", ... } :]`
+* [`keyPair`](keyPair.md) -- `##keyPair { algorithm: "Ed25519", ... }`
 * [`null`](null.md) -- `null`
 * [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
-* [`regExp`](regExp.md) -- `[: /regExp: { source: "a+b", flags: "i" } :]`
+* [`regExp`](regExp.md) -- `##regExp { source: "a+b", flags: "i" }`
 * [`string`](string.md) -- `"I am stringy!"`
 * [`symbol`](symbol.md) -- `@MySymbol`
-* [`unavailable`](unavailable.md) -- `[: /unavailable: { reason: "pending" } :]`
+* [`unavailable`](unavailable.md) -- `##unavailable { reason: "pending" }`
 * [`undefined`](undefined.md) -- `undefined`
 
 Taken together, these cover:
@@ -94,36 +94,45 @@ structure. (`hash` and `keyPair` have parts, but no accessor reaches into them
 the way `[key]` reaches into a record.)
 
 Any primitive can be written in the **primitive form**, which names the type
-explicitly and then gives a payload:
+explicitly and then gives a payload, in the same shape an
+[`instance`](instance.md) takes, with `##` where an instance has `#`:
 
 ```
-primitiveForm ::= "[:" primitiveType ":" payload ":]"
-primitiveType ::= "/" ("boolean" | "bytes" | "durationDay" | "durationNsec"
+primitiveForm ::= "##" typeName ("(" payload ")" | array | record)
+typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
                 | "epochDay" | "epochNsec" | "float" | "hash" | "integer"
                 | "keyPair" | "null" | "regExp" | "string" | "symbol"
-                | "unavailable" | "undefined")
+                | "unavailable" | "undefined"
 ```
 
-* The `[: ... :]` delimiters belong to the primitive form alone; an
-  [`instance`](instance.md) is written with a `#` and its tag. The `/` that
-  begins a primitive type name echoes how [FVJ1](../../fvj1.md) marks its
-  tagged forms with a `/`.
-* `primitiveType` is the `/` immediately followed by one of the type names
-  above, written exactly as shown; the two together are a single token, as
-  `@` and the name after it make a [`symbol`](symbol.md), so
-  `[: / epochDay: 1 :]` (with a space) is a syntax error. Any other name,
-  including `array`, `record`, and `instance`, is a syntax error. For
-  regularity with symbols, the name may also be a quoted string
-  (`[: /"epochDay": 1 :]`), though since every type name fits the
-  unquoted syntax there is never a reason to write it so, and output never
-  does.
-* `payload` is a value whose syntax depends on the type. For a type that has
-  its own direct syntax, the payload is simply a value of that type, so the
-  primitive form is a long-hand spelling of the same value: `[: /integer: 1234
-  :]` is `1234`, `[: /string: "x" :]` is `"x"`, and `[: /bytes: [# 0x 01 #] :]`
-  is `[# 0x 01 #]`. A payload of the wrong type (`[: /integer: 1.5 :]`) is a
-  syntax error. For the types that have no direct syntax, each type's page
-  says what its payload looks like.
+* `##` is a token of its own, distinct from an instance's `#`: `#epochDay(7)`
+  is an instance tagged `epochDay` (which FVAL1 refuses, the tag having no
+  version), and `##epochDay(7)` is an `epochDay`.
+* The type name immediately follows the `##`, with no whitespace or comment
+  between, as an instance's tag follows its `#`: `## epochDay(1)` is a syntax
+  error. It is one of the names above, written exactly as shown; any other
+  name, including `array`, `record`, and `instance`, is a syntax error. For
+  regularity with tags, the name may also be a quoted string
+  (`##"epochDay"(1)`), though since every type name fits the unquoted syntax
+  there is never a reason to write it so, and output never does.
+* `payload` is a value whose syntax depends on the type, in parentheses; or,
+  when it is an [`array`](array.md) or a [`record`](record.md), written right
+  after the name with its own brackets, as an instance's may be:
+  `##keyPair { ... }` is `##keyPair({ ... })`. Whitespace and comments
+  between the name and the `(`, `[`, or `{` are optional.
+* For a type that has its own direct syntax, the payload is simply a value of
+  that type, so the primitive form is a long-hand spelling of the same value:
+  `##integer(1234)` is `1234`, `##string("x")` is `"x"`, and
+  `##bytes([# 0x 01 #])` is `[# 0x 01 #]`. A payload of the wrong type
+  (`##integer(1.5)`) is a syntax error. For the types that have no direct
+  syntax, each type's page says what its payload looks like.
+* As with an instance, `[#` is always one token, so an array whose first
+  element is a primitive form needs whitespace after its `[`:
+  `[ ##epochDay(7)]`, never `[##epochDay(7)]` (see [`hash`](hash.md)).
+* In a program, a primitive form's payload is read exactly as an instance's
+  is: its parentheses hold an expression, and an array or record payload
+  takes parts, as the [`fvi` language](../../../fvi-lang/README.md) page
+  describes (`##epochDay(value["day"])`). The type name never does.
 
 The primitive form exists for two reasons. First, it is the only spelling of
 the primitive types that have no direct syntax. Second, it gives every
@@ -133,19 +142,18 @@ touching the rest of the syntax.
 
 On output, a type that has a direct syntax is always written in that syntax,
 never in the primitive form. A type that has only the primitive form is written
-in it: in compact form with no spaces, `[:/epochNsec:123:]`; in simple indented
-form, on one line when the payload is unstructured, `[: /epochNsec: 123 :]`, and
-spread across lines when the payload is a record, with `[:` and `:]` each on a
-line of its own and the type name and payload one level in:
+in it, laid out as an instance is: the same in both forms when the payload
+is unstructured, `##epochNsec(123)`; and, when the payload is a record, with
+no spaces in compact form (`##regExp{flags:"i",flavor:"es2025",source:"a+b"}`)
+and spread across lines in simple indented form, the record's properties one
+level in:
 
 ```
-[:
-  /regExp: {
-    flags: "i",
-    flavor: "es2025",
-    source: "a+b"
-  }
-:]
+##regExp {
+  flags: "i",
+  flavor: "es2025",
+  source: "a+b"
+}
 ```
 
 ### Structured and unstructured values
@@ -197,7 +205,7 @@ Every value supports `.type`, which yields the name of the value's type as a
 `@unavailable`, or `@undefined`. `.type.string` gets the name as a string.
 Notably, the type of an instance is `@instance` and not its tag, and the type
 of a primitive written in primitive form is the type named in the form
-(`[: /epochDay: 7 :].type` is `@epochDay`).
+(`##epochDay(7).type` is `@epochDay`).
 
 ### `.hash`
 

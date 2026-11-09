@@ -17,7 +17,7 @@ A `epochDay` has no direct syntax of its own. It is written in the
 payload:
 
 ```
-epochDay ::= "[:" "/epochDay" ":" integer ":]"
+epochDay ::= "##" "epochDay" "(" integer ")"
 ```
 
 * The payload may use any of the accepted integer syntaxes, including `_`
@@ -28,23 +28,23 @@ epochDay ::= "[:" "/epochDay" ":" integer ":]"
 Examples:
 
 ```
-[: /epochDay: 20000 :]
-[: /epochDay: -1 :]
-[: /epochDay: 0 :]
+##epochDay(20000)
+##epochDay(-1)
+##epochDay(0)
 ```
 
 ### Output forms
 
-Always the primitive form with the payload in plain decimal. In compact form
-there are no spaces: `[:/epochDay:20000:]`. In simple indented form the
-value is written on one line, since the payload is unstructured:
+Always the primitive form with the payload in plain decimal, the same in
+compact and simple indented form, with no spaces:
+`##epochDay(20000)`.
 
 ```
-$ fvi <<<'[: /epochDay: 20000 :]'
-[: /epochDay: 20000 :]
+$ fvi <<<'##epochDay(20000)'
+##epochDay(20000)
 
-$ fvi --write-format=compact <<<'[: /epochDay: 20000 :]'
-[:/epochDay:20000:]
+$ fvi --write-format=compact <<<'##epochDay(20000)'
+##epochDay(20000)
 ```
 
 ## Accessors
@@ -58,7 +58,7 @@ FVAL1.
 * `.value` -- Gets the day count, as an integer.
 
 ```
-$ fvi 'value.value' <<<'[: /epochDay: 20000 :]'
+$ fvi 'value.value' <<<'##epochDay(20000)'
 20000
 ```
 

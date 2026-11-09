@@ -1,6 +1,11 @@
 import { FabrivalError } from '#x/FabrivalError';
 
 /**
+ * @typedef {import('#x/PrimitivePayloadProblem').PrimitivePayloadProblem}
+ *   PrimitivePayloadProblem
+ */
+
+/**
  * Error reported when text (a value, a stream of values, or an expression)
  * does not parse. Construct instances with the static factories, one per
  * situation; each takes the facts of the situation followed by a `location`,
@@ -188,6 +193,19 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static invalidEscape(char, location) {
     return new FabrivalSyntaxError(`Invalid escape: \`\\${char}\`.`, location);
+  }
+
+  /**
+   * A primitive form's payload which does not fit its type, in a literal
+   * primitive form. (A primitive form with parts is checked when it is
+   * evaluated; see `FabrivalRuntimeError.badPrimitivePayload()`.)
+   *
+   * @param {PrimitivePayloadProblem} problem The problem.
+   * @param {object} location Where (the payload's first token).
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static badPrimitivePayload(problem, location) {
+    return new FabrivalSyntaxError(problem.message, location);
   }
 
   /**
@@ -393,77 +411,6 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A record-payload property (in a primitive form) which must be non-empty
-   * but is empty.
-   *
-   * @param {string} typeName The primitive type name.
-   * @param {string} key The property.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static primitivePayloadEmptyProperty(typeName, key, location) {
-    return FabrivalSyntaxError.#badPayload(typeName, `\`${key}\` must be non-empty.`, location);
-  }
-
-  /**
-   * A record-payload property (in a primitive form) which is not allowed for
-   * the type.
-   *
-   * @param {string} typeName The primitive type name.
-   * @param {string} key The property.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static primitivePayloadExtraProperty(typeName, key, location) {
-    return FabrivalSyntaxError.#badPayload(typeName, `unexpected property \`${key}\`.`, location);
-  }
-
-  /**
-   * A record-payload property (in a primitive form) which is required but
-   * absent.
-   *
-   * @param {string} typeName The primitive type name.
-   * @param {string} key The property.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static primitivePayloadMissingProperty(typeName, key, location) {
-    return FabrivalSyntaxError.#badPayload(typeName, `missing property \`${key}\`.`, location);
-  }
-
-  /**
-   * A record-payload property (in a primitive form) whose value is of the
-   * wrong type.
-   *
-   * @param {string} typeName The primitive type name.
-   * @param {string} key The property.
-   * @param {string} expectedTypeName The type the property must have.
-   * @param {string} actualTypeName The type it has.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static primitivePayloadPropertyWrongType(
-      typeName, key, expectedTypeName, actualTypeName, location) {
-    return FabrivalSyntaxError.#badPayload(typeName,
-      `\`${key}\` must be a value of type \`${expectedTypeName}\`; got \`${actualTypeName}\`.`, location);
-  }
-
-  /**
-   * A primitive-form payload of the wrong type altogether.
-   *
-   * @param {string} typeName The primitive type name.
-   * @param {string} expectedTypeName The type the payload must have.
-   * @param {string} actualTypeName The type it has.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static primitivePayloadWrongType(
-      typeName, expectedTypeName, actualTypeName, location) {
-    return FabrivalSyntaxError.#badPayload(typeName,
-      `expected a value of type \`${expectedTypeName}\`; got \`${actualTypeName}\`.`, location);
-  }
-
-  /**
    * An ASCII control character, other than newline, carriage return, or tab,
    * appearing raw inside a string literal.
    *
@@ -475,64 +422,6 @@ export class FabrivalSyntaxError extends FabrivalError {
     return new FabrivalSyntaxError(
       `Unescaped control character \`\\u{${codePoint.toString(16)}}\` in string.`,
       location);
-  }
-
-  /**
-   * An `unavailable` payload with reason `error` but no error kind.
-   *
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static unavailableErrorNeedsKind(location) {
-    return FabrivalSyntaxError.#badPayload('unavailable', 'Unavailable reason `error` requires an error kind.', location);
-  }
-
-  /**
-   * An `unavailable` payload whose reason does not take an error kind, but
-   * which has one.
-   *
-   * @param {string} reason The reason.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static unavailableReasonTakesNoKind(reason, location) {
-    return FabrivalSyntaxError.#badPayload('unavailable',
-      `Unavailable reason \`${reason}\` does not take an error kind.`, location);
-  }
-
-  /**
-   * An `unavailable` payload whose reason does not take an error message, but
-   * which has one.
-   *
-   * @param {string} reason The reason.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static unavailableReasonTakesNoMessage(reason, location) {
-    return FabrivalSyntaxError.#badPayload('unavailable',
-      `Unavailable reason \`${reason}\` does not take an error message.`, location);
-  }
-
-  /**
-   * An `unavailable` payload whose error kind is outside the allowed set.
-   *
-   * @param {string} kind The kind as written.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static unavailableUnknownErrorKind(kind, location) {
-    return FabrivalSyntaxError.#badPayload('unavailable', `Unknown unavailable error kind: \`${kind}\`.`, location);
-  }
-
-  /**
-   * An `unavailable` payload whose reason is outside the allowed set.
-   *
-   * @param {string} reason The reason as written.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static unavailableUnknownReason(reason, location) {
-    return FabrivalSyntaxError.#badPayload('unavailable', `Unknown unavailable reason: \`${reason}\`.`, location);
   }
 
   /**
@@ -971,18 +860,6 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static #badState(tag, why, location) {
     return new FabrivalSyntaxError(`Bad state for \`${tag}\`: ${why}`, location);
-  }
-
-  /**
-   * Common form of the primitive-payload errors.
-   *
-   * @param {string} typeName The primitive type name.
-   * @param {string} why The rest of the sentence.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static #badPayload(typeName, why, location) {
-    return new FabrivalSyntaxError(`Bad payload for \`${typeName}\`: ${why}`, location);
   }
 
   static {

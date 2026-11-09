@@ -17,7 +17,7 @@ A `regExp` has no direct syntax of its own. It is written in the
 payload:
 
 ```
-regExp ::= "[:" "/regExp" ":" regExpPayload ":]"
+regExp ::= "##" "regExp" (regExpPayload | "(" regExpPayload ")")
 regExpPayload ::= "{" "source" ":" string ","
                       "flags" ":" string ","
                       "flavor" ":" string "}"              (in any order)
@@ -37,26 +37,24 @@ regExpPayload ::= "{" "source" ":" string ","
 Examples:
 
 ```
-[: /regExp: { source: "a+b", flags: "i", flavor: "es2025" } :]
-[: /regExp: { source: "^\\d{3}-\\d{4}$", flags: "", flavor: "es2025" } :]
-[: /regExp: { flavor: "pcre2", source: "(?<year>\\d{4})", flags: "x" } :]
+##regExp { source: "a+b", flags: "i", flavor: "es2025" }
+##regExp { source: "^\\d{3}-\\d{4}$", flags: "", flavor: "es2025" }
+##regExp { flavor: "pcre2", source: "(?<year>\\d{4})", flags: "x" }
 ```
 
 ### Output forms
 
 Always the primitive form, with the three properties sorted by key. In
-compact form: `[:/regExp:{flags:"i",flavor:"es2025",source:"a+b"}:]`. In simple
+compact form: `##regExp{flags:"i",flavor:"es2025",source:"a+b"}`. In simple
 indented form:
 
 ```
-$ fvi <<<'[: /regExp: { source: "a+b", flags: "i", flavor: "es2025" } :]'
-[:
-  /regExp: {
-    flags: "i",
-    flavor: "es2025",
-    source: "a+b"
-  }
-:]
+$ fvi <<<'##regExp { source: "a+b", flags: "i", flavor: "es2025" }'
+##regExp {
+  flags: "i",
+  flavor: "es2025",
+  source: "a+b"
+}
 ```
 
 ## Accessors
@@ -72,10 +70,10 @@ FVAL1.
 * `.flavor` -- Gets the dialect name, as a string.
 
 ```
-$ fvi 'value.source' <<<'[: /regExp: { source: "a+b", flags: "i", flavor: "es2025" } :]'
+$ fvi 'value.source' <<<'##regExp { source: "a+b", flags: "i", flavor: "es2025" }'
 "a+b"
 
-$ fvi 'value.flavor' <<<'[: /regExp: { source: "a+b", flags: "i", flavor: "es2025" } :]'
+$ fvi 'value.flavor' <<<'##regExp { source: "a+b", flags: "i", flavor: "es2025" }'
 "es2025"
 ```
 

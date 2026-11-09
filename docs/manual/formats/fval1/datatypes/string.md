@@ -66,7 +66,7 @@ continued"
 
 Like every primitive, a `string` can also be written in the long-hand
 [primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload: `[: /string: "I am stringy!" :]`.
+type and then gives the value as its payload: `##string("I am stringy!")`.
 This spelling is never used on output.
 
 ### Output forms

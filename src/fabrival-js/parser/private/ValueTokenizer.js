@@ -9,10 +9,8 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
 /**
  * Tokenizer for ordinary value and expression syntax: punctuation (including
- * the two-character delimiters), numbers, strings (whose contents a composed
- * `StringTokenizer` reads), words, symbols, and primitive type names (a `/`
- * and the word right after it, as the primitive form `[: /<type>: ... :]`
- * names its type).
+ * the two-character delimiters and markers), numbers, strings (whose
+ * contents a composed `StringTokenizer` reads), words, and symbols.
  *
  * A number token is scanned greedily and then classified; one that is not a
  * valid integer or float still comes back as a `number` token, with a `null`
@@ -31,7 +29,8 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * @type {?number} The position of the token right after an instance
-   * opener `#` or a hash opener `[#` (the tag, if there is one), once that
+   * opener `#`, a primitive form opener `##`, or a hash opener `[#` (the tag
+   * or name, if there is one), once that
    * token has been scanned, or `null` when the token scanned last was not
    * an opener or that tag. A word scanned at this position is a tag, which
    * may be hierarchical (`a.b.c@1`); only there: elsewhere a `.` after a word
@@ -43,7 +42,8 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * @type {boolean} Whether the token scanned last was an instance opener
-   * `#` or a hash opener `[#`, so that the next token scanned may be a tag.
+   * `#`, a primitive form opener `##`, or a hash opener `[#`, so that the
+   * next token scanned may be a tag.
    */
   #afterTagOpen = false;
 
@@ -78,7 +78,8 @@ export class ValueTokenizer extends BaseTokenizer {
     const token = this.#next(this.#tagPosition === position);
     const text  = token.text;
 
-    this.#afterTagOpen = ((text === '#') || (text === '[#'))
+    this.#afterTagOpen =
+      ((text === '#') || (text === '##') || (text === '[#'))
       && (token.kind === 'punctuation');
 
     return token;
@@ -88,7 +89,7 @@ export class ValueTokenizer extends BaseTokenizer {
    * Scans the next token, with the stream at its first character.
    *
    * @param {boolean} isTag Whether the token is in a tag's place (the token
-   *   right after `#` or `[#`).
+   *   right after `#`, `##`, or `[#`).
    * @returns {Token} The token.
    */
   #next(isTag) {
@@ -105,9 +106,6 @@ export class ValueTokenizer extends BaseTokenizer {
     } else if (ValueTokenizer.#isLetter(c)) {
       this.#scanWordRest(isTag);
       return this._prot_token('word', null);
-    } else if ((c === '/')
-        && (ValueTokenizer.#isLetter(stream.peek(1)) || (stream.peek(1) === '"'))) {
-      return this.#scanPrimitiveType();
     }
 
     const punctuation =
@@ -171,43 +169,6 @@ export class ValueTokenizer extends BaseTokenizer {
   }
 
   /**
-   * Scans a primitive type name, with the stream at a `/` that a letter or
-   * a `"` immediately follows: the `/` and the word or string literal after
-   * it are one token, whose value is the name, as `@` and what follows it
-   * make a symbol. (A `/` followed by anything else is a comment's start,
-   * which never reaches here, or an unrecognized character.)
-   *
-   * @returns {object} The primitive type token.
-   */
-  #scanPrimitiveType() {
-    const stream = this._prot_stream;
-
-    stream.advance(); // The `/`.
-
-    if (stream.peek() === '"') {
-      return this._prot_token('primitiveType', this.#stringTokenizer.readString());
-    }
-
-    const name = this._prot_scanRun(ValueTokenizer.#WORD_RUN_REGEX)
-      + ((stream.peek() === '@') ? this.#scanTagVersion() : '');
-
-    return this._prot_token('primitiveType', name);
-  }
-
-  /**
-   * Scans an `@` and the word characters after it, with the stream at the
-   * `@`, returning what was scanned.
-   *
-   * @returns {string} The scanned text.
-   */
-  #scanTagVersion() {
-    const stream = this._prot_stream;
-
-    stream.advance();
-    return `@${this._prot_scanRun(ValueTokenizer.#WORD_RUN_REGEX)}`;
-  }
-
-  /**
    * Scans a symbol, with the stream at `@`. The name must immediately follow:
    * a string literal, or an unquoted name, which is scanned as an unquoted
    * tag is ({@link #scanWordRest}, so `@a.b.c@2` is one token) and must be
@@ -258,10 +219,12 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * @type {ReadonlyArray<string>} The punctuation tokens of FVAL,
-   * longest first so that the longest match wins.
+   * longest first so that the longest match wins. Of the two-character
+   * ones, the first that matches at a position wins, and no two overlap
+   * except at `[##`, which is `[#` and then `#`: `[#` is always one token.
    */
   static PUNCTUATION = Object.freeze([
-    '[:', ':]', '[#', '#]',
+    '[#', '#]', '##',
     '[', ']', '{', '}', '(', ')', ',', ':', '*', '.', ';', '#'
   ]);
 

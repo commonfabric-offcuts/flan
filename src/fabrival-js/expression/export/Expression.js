@@ -500,9 +500,9 @@ export class Expression {
      * word is a literal if the value syntax reserves it (`true`, `null`, and
      * so on; `void` too, though it is not a value on its own), and otherwise
      * a variable, which must be an identifier; a bare `(` opens a
-     * parenthesized expression (an instance opens with `#`, and the other
-     * bracketed literal forms with the tokens `[:` and `[#`, so a lone `[`
-     * is an array); and anything else
+     * parenthesized expression (an instance opens with `#`, a primitive
+     * form with `##`, and the `[# #]` forms with the token `[#`, so a lone
+     * `[` is an array); and anything else
      * that can begin a value begins a literal, which the value parser then
      * reads in full (so an error inside it is the value parser's error), and
      * which is a construction if it has parenthesized parts inside it. A
@@ -635,7 +635,7 @@ export class Expression {
      * @type {ReadonlyArray<string>} The punctuation tokens that open a
      * value.
      */
-    static #VALUE_OPENERS = Object.freeze(['[', '{', '#', '[:', '[#']);
+    static #VALUE_OPENERS = Object.freeze(['[', '{', '#', '##', '[#']);
 
     static {
       Object.freeze(this);

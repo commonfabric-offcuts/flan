@@ -41,11 +41,11 @@ Text is read as a sequence of **tokens**, and a syntax error is about a token
 ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`,
-  and the two-character delimiters `[:`, `:]`, `[#`, and `#]`. A
-  two-character delimiter is one token, wherever it appears: in
-  `#Abc@1(1 :]`, the `:]` is a token, so the parser never sees a `:` there;
-  and `[#Abc@1(1)]` begins with the token `[#`, not with a `[` and an
-  instance's `#`.
+  and the two-character tokens `[#`, `#]`, and `##`. A two-character token
+  is one token wherever it appears, and where two could begin at once the
+  one that begins first wins: `[#Abc@1(1)]` begins with the token `[#`, not
+  with a `[` and an instance's `#`; `[##epochDay(1)]` is `[#` and then `#`,
+  not `[` and `##`; and `###` is `##` and then `#`.
 * A number: the longest run of digits, letters, `_`, `.`, `+`, and `-`
   starting with a digit, a sign, or a `.` followed by a digit (plus a sign
   right after a decimal exponent's `e`). It is classified afterward, so `1x`
@@ -97,8 +97,8 @@ The location is a 1-based line and column within the text being parsed.
     must begin right after its `#`, is located the same way: just past the
     `#`.
 
-So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `#Abc@1(1 :]`
-fails at `1:10` (the start of the `:]` token), and `1.0_` fails at `1:1` (the
+So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `#Abc@1(1 #]`
+fails at `1:10` (the start of the `#]` token), and `1.0_` fails at `1:1` (the
 start of the bad number).
 
 ### `Expected` and `Unexpected token`
@@ -112,8 +112,9 @@ it reports depends on whether a token is present in its place:
   single specific token (`{a}` reports ``Unexpected token `}`; expected `:`.``).
 * `Expected <what>.` -- Nothing is present: the text ends where something is
   required. Also used for the cases of something missing right after a
-  marker (after `@` in a symbol, after `#` in an instance, and after `\u`),
-  where the text that follows is not what the marker needs.
+  marker (after `@` in a symbol, after `#` in an instance, after `##` in a
+  primitive form, and after `\u`), where the text that follows is not what
+  the marker needs.
 
 `<what>` is drawn from one list of phrases, given in the catalog, so that the
 two messages name the same things in the same words.
@@ -141,13 +142,13 @@ between the backticks instead, so a string shows with its double quotes, as in
 `<what>` is one of the following, each used in the situation it describes:
   * `` `,` or `]` `` -- after an array element, when neither follows.
   * `` `,` or `}` `` -- after a record property, when neither follows.
-  * `` `:` `` -- after a record key, a hash tag, or a primitive type name.
-  * `` `:]` `` -- after a primitive form payload.
-  * `` `(`, `[`, or `{` `` -- after an instance tag, where the payload
-    begins.
-  * `` `)` `` -- after an instance payload in parentheses, in FVAL1. (In a
-    program, those parentheses hold an expression, which ends as a
-    parenthesized expression does, with `` `[`, `.`, or `)` ``.)
+  * `` `:` `` -- after a record key or a hash tag.
+  * `` `(`, `[`, or `{` `` -- after an instance tag or a primitive form's
+    type name, where the payload begins.
+  * `` `)` `` -- after the payload in parentheses of an instance or a
+    primitive form, in FVAL1. (In a program, those parentheses hold an
+    expression, which ends as a parenthesized expression does, with
+    `` `[`, `.`, or `)` ``.)
   * `` `#]` `` -- after a hash payload.
   * `` `]` `` -- after a bracket-form key in an expression.
   * `` `,` or `)` `` -- after a method argument in an expression, when
@@ -175,8 +176,10 @@ between the backticks instead, so a string shows with its double quotes, as in
     instance's `#`, it is `Expected a tag.` located just past the `#`
     whenever whitespace or a comment comes next, whatever follows, since the
     tag must immediately follow the `#` (as with the symbol case above).
-  * `` a primitive type name (`/<name>`) `` -- after `[:`, where a primitive
-    form's type is required.
+  * `a primitive type name` -- after a primitive form's `##`. Whenever
+    whitespace or a comment comes next, it is `Expected a primitive type
+    name.` located just past the `##`, whatever follows, since the name must
+    immediately follow the `##`, as an instance's tag follows its `#`.
   * `` a base marker (`0x` or `base64`) or a tag `` -- after `[#`, when
     what follows is neither.
   * `` hex digits or `#]` `` -- among the hex digits of a `[# #]` form.
@@ -203,9 +206,9 @@ Each of these is located at the start of the offending token.
   zero-based offset of the sequence's first byte, in plain decimal; the location
   is where that sequence begins in the text decoded up to it.
 * `Unexpected character: `<char>`.` -- A character which begins no token at
-  all, such as `'`, `~`, `=`, or a `/` that begins neither a comment nor a
-  primitive type name (`/ x`, `/1`). (A `]` or a `:]` where a value
-  is required is a token, and so an `Unexpected token`.) A character that is
+  all, such as `'`, `~`, `=`, or a `/` that does not begin a comment (`/x`,
+  `/ x`). (A `]` or a `#]` where a value is required is a token, and so an
+  `Unexpected token`.) A character that is
   not graphic (a control,
   format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
   escape.
@@ -293,15 +296,16 @@ Each of these is located at the start of the offending token.
   * `Non-canonical base64url: leftover bits are not zero.`
 * `Hash payload must be non-empty.` -- A hash with no digits after its colon
   (and base marker, if any). Located at the closing `#]`.
-* `Not a primitive type name: `<name>`.` -- The name after the `/` of a
-  primitive form (`[: /<name>: ... :]`) is not one of the sixteen primitive
-  type names (case matters; a version suffix such as `epochDay@1` is not a
-  type name). Located at the `/`.
+* `Not a primitive type name: `<name>`.` -- The name after the `##` of a
+  primitive form (`##<name>(...)`) is not one of the sixteen primitive type
+  names (case matters; a version suffix such as `epochDay@1` is not a type
+  name). Located at the name.
 
 #### Primitive form payloads
 
-Each of these is located at the start of the payload. `<type>` is the primitive
-type name as written.
+Each of these is located at the start of the payload: the first token inside
+its parentheses, or the `[` or `{` of an array or record payload written
+directly. `<type>` is the primitive type name as written.
 
 * `Bad payload for `<type>`: expected a value of type `<expected>`; got
   `<actual>`.` -- The payload is of the wrong type: not the type itself for a
@@ -428,13 +432,13 @@ In <part> `<text>`: <message>
 
 `<part>` says which position the part is at: `array element`, `hole count`,
 `record key`, `record value`, `instance tag`, `instance payload`, `hash tag`,
-or `hash payload`. `<text>` is the part's source text as written, from its
-`(` through its `)`. `<message>` is the error in the part's expression,
-with its own `In step` or `In <part>` wrapper if it has one, or one of the
-part entries in the catalog below. So `[(value[5])]` against `[1]` reports
-`` In array element `(value[5])`: In step `[5]`: Index 5 out of range
-(length 1). `` A construction as a method argument is part of that step, so
-its error is wrapped in the step's as well.
+`hash payload`, or `primitive form payload`. `<text>` is the part's source text
+as written, from its `(` through its `)`. `<message>` is the error in the part's
+expression, with its own `In step` or `In <part>` wrapper if it has one, or one
+of the part entries in the catalog below. So `[(value[5])]` against `[1]`
+reports `` In array element `(value[5])`: In step `[5]`: Index 5 out of range
+(length 1). `` A construction as a method argument is part of that step, so its
+error is wrapped in the step's as well.
 
 ### Runtime error catalog
 
@@ -495,6 +499,14 @@ its error is wrapped in the step's as well.
 * `Hash payload must be non-empty.` -- A construction's hash payload which
   is an empty `bytes` value. (The same text is the syntax error for a
   literal payload.)
+* `Bad payload for `<type>`: ...` -- A primitive form with parts whose
+  payload, once evaluated, is not one its type takes. The text is that of
+  the syntax error a literal primitive form with the same payload has (see
+  [Primitive form payloads](#primitive-form-payloads)), with no location:
+  `##epochDay(value)` against `"x"` reports ``Bad payload for `epochDay`:
+  expected a value of type `integer`; got `string`.`` An error inside the
+  payload's own expression is wrapped as any part's is, as
+  `` In primitive form payload `(...)`: ... ``.
 
 ### FVAL1 encoding errors
 

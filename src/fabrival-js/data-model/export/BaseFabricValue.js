@@ -199,7 +199,7 @@ export class BaseFabricValue {
 
   /**
    * @type {boolean} Whether this class's values can be written in the
-   * primitive form `[: /<type>: <payload> :]`. `true` here, so every type has
+   * primitive form `##<type>(<payload>)`. `true` here, so every type has
    * the form unless its class says otherwise; the structural types (array,
    * record, instance) say otherwise, each in its own class. The value parser
    * asks {@link BaseFabricValue.hasPrimitiveForm}; there is no list.

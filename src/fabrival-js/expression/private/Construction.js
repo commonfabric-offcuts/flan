@@ -1,7 +1,10 @@
 import {
   FabricArray, FabricHash, FabricInstance, FabricRecord, Hole
 } from '@this/data-model';
-import { FabrivalArgumentError } from '@this/error';
+import {
+  FabrivalArgumentError, FabrivalRuntimeError, PrimitivePayloadProblem
+} from '@this/error';
+import { PrimitiveFormUtil } from '@this/parser';
 
 import { Part } from '#p/Part';
 
@@ -15,7 +18,8 @@ import { Part } from '#p/Part';
 /**
  * A construction, as the base of an expression (or within another
  * construction, or as a method argument), per the manual's `fvi` language
- * page: a compound literal (an array, a record, an instance, or a hash) with
+ * page: a compound literal (an array, a record, an instance, a hash, or a
+ * primitive form) with
  * parenthesized expressions ({@link Part}s) at some of its value positions,
  * directly or within a nested compound literal, which is then a construction
  * itself. Evaluating it evaluates its parts left to right, each once, in the
@@ -27,8 +31,11 @@ import { Part } from '#p/Part';
  * The parts, by type, are as `@this/parser`'s `BaseValueParser` hands them
  * over (see its `_impl_construct()`): for `array`, the elements, each a
  * value, a hole, a part, or a construction, where a `holeCount` part is a
- * run of holes; for `record`, the `[key, value]` entries; and for `instance`
- * and `hash`, `[tag, payload]`.
+ * run of holes; for `record`, the `[key, value]` entries; for `instance`
+ * and `hash`, `[tag, payload]`; and for `primitive` (a primitive form),
+ * `[typeName, payload]`, whose evaluated payload must fit the type, as
+ * `PrimitiveFormUtil` checks it (else a runtime error with the text a
+ * literal primitive form's syntax error has).
  */
 export class Construction {
   /** @type {string} The type, one of {@link Construction.TYPES}. */
@@ -145,6 +152,17 @@ export class Construction {
           /** @type {FabricSymbol} */ (tag),
           /** @type {FabricBytes} */ (bytes));
       }
+
+      case 'primitive': {
+        const payload = Construction.#valueOf(parts[1], env, options);
+        const result  = PrimitiveFormUtil.valueFrom(parts[0], payload);
+
+        if (result instanceof PrimitivePayloadProblem) {
+          throw FabrivalRuntimeError.badPrimitivePayload(result);
+        }
+
+        return result;
+      }
     }
 
     throw FabrivalArgumentError.mustBeOneOf('type', Construction.TYPES);
@@ -155,7 +173,8 @@ export class Construction {
   //
 
   /** @type {ReadonlyArray<string>} The types. */
-  static TYPES = Object.freeze(['array', 'record', 'instance', 'hash']);
+  static TYPES =
+    Object.freeze(['array', 'record', 'instance', 'hash', 'primitive']);
 
   /**
    * Gets the value of one part: a part or a construction evaluated, or

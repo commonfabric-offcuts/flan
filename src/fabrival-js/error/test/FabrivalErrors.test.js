@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricInteger } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalError, FabrivalInternalError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgumentError, FabrivalError, FabrivalInternalError, FabrivalRuntimeError, FabrivalSyntaxError, PrimitivePayloadProblem } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Base64Url } from '@this/util';
 
@@ -117,9 +117,9 @@ describe('FabrivalSyntaxError', () => {
   });
 
   test('a primitive payload error names the type and the problem', () => {
-    expect(() => Fval1Parser.parseOne('[: /regExp: { source: "a", flags: "" } :]'))
+    expect(() => Fval1Parser.parseOne('##regExp { source: "a", flags: "" }'))
       .toThrow('Bad payload for `regExp`: missing property `flavor`.');
-    expect(() => Fval1Parser.parseOne('[: /epochNsec: 1.5 :]'))
+    expect(() => Fval1Parser.parseOne('##epochNsec(1.5)'))
       .toThrow('Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.');
   });
 });
@@ -161,9 +161,41 @@ describe('FabrivalArgumentError', () => {
     expect(() => Fval1Parser.parseOne('[# x: AB #]')).toThrow(FabrivalSyntaxError);
     expect(() => Fval1Parser.parseOne('[# x: AB #]'))
       .toThrow('1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.');
-    expect(() => Fval1Parser.parseOne('[: /unavailable: { reason: "bogus" } :]')).toThrow(FabrivalSyntaxError);
-    expect(() => Fval1Parser.parseOne('[: /unavailable: { reason: "bogus" } :]'))
+    expect(() => Fval1Parser.parseOne('##unavailable { reason: "bogus" }')).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne('##unavailable { reason: "bogus" }'))
       .toThrow('Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.');
+  });
+});
+
+describe('PrimitivePayloadProblem', () => {
+  test('is reported in the same words as a syntax error and as a runtime error', () => {
+    const problem = PrimitivePayloadProblem.wrongType('epochDay', 'integer', 'string');
+    const message = 'Bad payload for `epochDay`: expected a value of type `integer`; got `string`.';
+
+    expect(Object.isFrozen(problem)).toBe(true);
+    expect(problem.typeName).toBe('epochDay');
+    expect(problem.message).toBe(message);
+    const location = { line: 1, column: 12 };
+
+    expect(FabrivalSyntaxError.badPrimitivePayload(problem, location).message)
+      .toBe(`1:12: ${message}`);
+    expect(FabrivalRuntimeError.badPrimitivePayload(problem).message)
+      .toBe(message);
+  });
+
+  test.each`
+    problem                                                                   | message
+    ${PrimitivePayloadProblem.emptyProperty('keyPair', 'algorithm')}          | ${'Bad payload for `keyPair`: `algorithm` must be non-empty.'}
+    ${PrimitivePayloadProblem.extraProperty('regExp', 'x')}                   | ${'Bad payload for `regExp`: unexpected property `x`.'}
+    ${PrimitivePayloadProblem.missingProperty('regExp', 'flags')}             | ${'Bad payload for `regExp`: missing property `flags`.'}
+    ${PrimitivePayloadProblem.propertyWrongType('regExp', 'flags', 'string', 'null')} | ${'Bad payload for `regExp`: `flags` must be a value of type `string`; got `null`.'}
+    ${PrimitivePayloadProblem.unavailableErrorNeedsKind()}                    | ${'Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.'}
+    ${PrimitivePayloadProblem.unavailableReasonTakesNoKind('pending')}        | ${'Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.'}
+    ${PrimitivePayloadProblem.unavailableReasonTakesNoMessage('pending')}     | ${'Bad payload for `unavailable`: Unavailable reason `pending` does not take an error message.'}
+    ${PrimitivePayloadProblem.unavailableUnknownErrorKind('x')}               | ${'Bad payload for `unavailable`: Unknown unavailable error kind: `x`.'}
+    ${PrimitivePayloadProblem.unavailableUnknownReason('x')}                  | ${'Bad payload for `unavailable`: Unknown unavailable reason: `x`.'}
+  `('says $message', ({ problem, message }) => {
+    expect(problem.message).toBe(message);
   });
 });
 

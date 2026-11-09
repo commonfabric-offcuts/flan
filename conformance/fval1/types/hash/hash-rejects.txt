@@ -127,7 +127,7 @@ reject-12.fval:
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-fvi: stdin:1:10: Unexpected token `:]`; expected base64 digits or `#]`.
+fvi: stdin:1:10: Unexpected token `:`; expected base64 digits or `#]`.
 --
 exit 1
 

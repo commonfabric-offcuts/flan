@@ -69,6 +69,57 @@ $ fvi --no-read --write-format=compact \
 #T@1(@x)
 --
 
+#
+# A primitive form's payload is read as an instance's is: its parentheses
+# hold an expression, and an array or record payload written directly has
+# value positions of its own. A primitive form with parts is a construction,
+# whose payload must fit the type once it is evaluated. Only the type name is
+# fixed syntax, never a part.
+#
+day.fval:
+{ day: 7, reason: "pending", flags: "g" }
+--
+
+$ fvi --write-format=compact \
+  '##epochDay(value["day"]); ##durationDay((value["day"])); ##integer(value["day"])' \
+  < day.fval
+##epochDay(7)
+##durationDay(7)
+7
+--
+
+$ fvi --write-format=compact \
+  '##unavailable { reason: (value["reason"]) }; [ ##epochDay(value["day"])]' \
+  < day.fval
+##unavailable{reason:"pending"}
+[ ##epochDay(7)]
+--
+
+$ fvi --write-format=compact \
+  '##regExp { source: "a+", flags: (value["flags"]), flavor: ("es2025") }' \
+  < day.fval
+##regExp{flags:"g",flavor:"es2025",source:"a+"}
+--
+
+triple.fval:
+["a+", "b", "c"]
+--
+
+$ fvi --write-format=compact \
+  '##epochDay(value.length); ##regExp { source: (value[0]), flags: "", flavor: "es2025" }' \
+  < triple.fval
+##epochDay(3)
+##regExp{flags:"",flavor:"es2025",source:"a+"}
+--
+
+$ fvi --no-read --write-format=compact \
+  '##epochDay(7); ##epochDay((7)); ##string(("x")); ##epochDay(7 .type.string.length)'
+##epochDay(7)
+##epochDay(7)
+"x"
+##epochDay(7)
+--
+
 $ fvi --no-read --write-format=compact '#(@"Odd Tag")((1)).tag; #(@widget)(1).tag'
 @"Odd Tag"
 @widget

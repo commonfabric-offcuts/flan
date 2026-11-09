@@ -118,18 +118,18 @@ describe('FabricUnavailable', () => {
 
 describe('primitive form through the parser and stringifier', () => {
   test('direct-syntax types collapse to themselves', () => {
-    expect(Fval1Parser.parseOne('[: /integer: 5 :]').equals(new FabricInteger(5n))).toBe(true);
-    expect(Fval1Stringifier.stringify(Fval1Parser.parseOne('[: /string: "x" :]'), 'compact')).toBe('"x"');
+    expect(Fval1Parser.parseOne('##integer(5)').equals(new FabricInteger(5n))).toBe(true);
+    expect(Fval1Stringifier.stringify(Fval1Parser.parseOne('##string("x")'), 'compact')).toBe('"x"');
   });
 
   test('primitive-only types print in the form', () => {
-    expect(Fval1Stringifier.stringify(new FabricEpochNsec(7n), 'compact')).toBe('[:/epochNsec:7:]');
-    expect(Fval1Stringifier.stringify(new FabricEpochNsec(7n))).toBe('[: /epochNsec: 7 :]');
-    expect(Fval1Stringifier.stringify(new FabricUnavailable('pending'), 'compact')).toBe('[:/unavailable:{reason:"pending"}:]');
+    expect(Fval1Stringifier.stringify(new FabricEpochNsec(7n), 'compact')).toBe('##epochNsec(7)');
+    expect(Fval1Stringifier.stringify(new FabricEpochNsec(7n))).toBe('##epochNsec(7)');
+    expect(Fval1Stringifier.stringify(new FabricUnavailable('pending'), 'compact')).toBe('##unavailable{reason:"pending"}');
   });
 
   test('wrong payload types are syntax errors', () => {
-    for (const text of ['[: /integer: 1.5 :]', '[: /epochNsec: "1" :]', '[: /array: [] :]', '[: /Integer: 1 :]']) {
+    for (const text of ['##integer(1.5)', '##epochNsec("1")', '##array []', '##Integer(1)']) {
       expect(() => Fval1Parser.parseOne(text)).toThrow();
     }
   });

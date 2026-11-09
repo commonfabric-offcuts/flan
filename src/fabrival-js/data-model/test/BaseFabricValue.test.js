@@ -109,7 +109,7 @@ describe('BaseFabricValue', () => {
       int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('#T@1(1)'),
       parse('[# h: AA #]'), parse('[#0x 00#]'), parse('@s'), parse('2.5'),
       parse('true'), FabricNull.INSTANCE, parse('undefined'),
-      parse('[: /epochDay: 7 :]'), parse('[: /regExp: { source: "a", flags: "", flavor: "es2025" } :]'),
+      parse('##epochDay(7)'), parse('##regExp { source: "a", flags: "", flavor: "es2025" }'),
       FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] })
     ];
 

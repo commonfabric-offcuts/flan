@@ -3,11 +3,11 @@
 #
 
 #
-# Value: [: /epochNsec: 1_000 :]
+# Value: ##epochNsec(1_000)
 #
 
 value-1.fval:
-[: /epochNsec: 1_000 :]
+##epochNsec(1_000)
 --
 
 $ fvi --write-format=compact 'value.type; value.value; value.value.type' < \
@@ -79,11 +79,11 @@ $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 --
 
 #
-# Value: [: /epochNsec: -0x10 :]
+# Value: ##epochNsec(-0x10)
 #
 
 value-2.fval:
-[: /epochNsec: -0x10 :]
+##epochNsec(-0x10)
 --
 
 $ fvi --write-format=compact 'value.type; value.value' < value-2.fval

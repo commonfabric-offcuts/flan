@@ -136,7 +136,7 @@ fvj1:{"/Hash@1":{"hash":"AA","tag":"a.b@1"}}
 --
 
 source-17.fval:
-[: /epochNsec: 1700000000000000000 :]
+##epochNsec(1700000000000000000)
 --
 
 $ fvi --write-format=fvj1 < source-17.fval
@@ -148,11 +148,11 @@ fvj1:{"/EpochNsec@1":"F5ec_jYqAAA"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-18.fvj1
-[:/epochNsec:1700000000000000000:]
+##epochNsec(1700000000000000000)
 --
 
 source-19.fval:
-[: /epochDay: 20000 :]
+##epochDay(20000)
 --
 
 $ fvi --write-format=fvj1 < source-19.fval
@@ -160,7 +160,7 @@ fvj1:{"/EpochDay@1":"TiA"}
 --
 
 source-20.fval:
-[: /durationNsec: -1 :]
+##durationNsec(-1)
 --
 
 $ fvi --write-format=fvj1 < source-20.fval
@@ -168,7 +168,7 @@ fvj1:{"/DurationNsec@1":"_w"}
 --
 
 source-21.fval:
-[: /durationDay: 0 :]
+##durationDay(0)
 --
 
 $ fvi --write-format=fvj1 < source-21.fval
@@ -176,7 +176,7 @@ fvj1:{"/DurationDay@1":"AA"}
 --
 
 source-22.fval:
-[: /keyPair: { algorithm: "Ed25519", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] } :]
+##keyPair { algorithm: "Ed25519", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] }
 --
 
 $ fvi --write-format=fvj1 < source-22.fval
@@ -188,11 +188,11 @@ fvj1:{"/KeyPair@1":{"publicKey":"AQ","algorithm":"Ed25519","privateKey":"Ag"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-23.fvj1
-[:/keyPair:{algorithm:"Ed25519",privateKey:[#0x 02#],publicKey:[#0x 01#]}:]
+##keyPair{algorithm:"Ed25519",privateKey:[#0x 02#],publicKey:[#0x 01#]}
 --
 
 source-24.fval:
-[: /regExp: { source: "a+b", flags: "i", flavor: "es2025" } :]
+##regExp { source: "a+b", flags: "i", flavor: "es2025" }
 --
 
 $ fvi --write-format=fvj1 < source-24.fval
@@ -204,11 +204,11 @@ fvj1:{"/RegExp@1":{"source":"a+b","flags":"i","flavor":"es2025"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-25.fvj1
-[:/regExp:{flags:"i",flavor:"es2025",source:"a+b"}:]
+##regExp{flags:"i",flavor:"es2025",source:"a+b"}
 --
 
 source-26.fval:
-[: /unavailable: { reason: "pending" } :]
+##unavailable { reason: "pending" }
 --
 
 $ fvi --write-format=fvj1 < source-26.fval
@@ -216,7 +216,7 @@ fvj1:{"/Unavailable@1":{"reason":"pending"}}
 --
 
 source-27.fval:
-[: /unavailable: { reason: "error", errorKind: "decode", errorMessage: "Bad byte." } :]
+##unavailable { reason: "error", errorKind: "decode", errorMessage: "Bad byte." }
 --
 
 $ fvi --write-format=fvj1 < source-27.fval
@@ -228,12 +228,10 @@ fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"decode"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=simple-indented < source-28.fvj1
-[:
-  /unavailable: {
-    errorKind: "decode",
-    reason: "error"
-  }
-:]
+##unavailable {
+  errorKind: "decode",
+  reason: "error"
+}
 --
 
 source-29.fval:

@@ -1,6 +1,11 @@
 import { FabrivalError } from '#x/FabrivalError';
 
 /**
+ * @typedef {import('#x/PrimitivePayloadProblem').PrimitivePayloadProblem}
+ *   PrimitivePayloadProblem
+ */
+
+/**
  * Error reported when an expression cannot be evaluated against a value: a
  * key or index that does not exist, or an accessor the value does not have.
  * Construct instances with the static factories, one per situation.
@@ -191,6 +196,18 @@ export class FabrivalRuntimeError extends FabrivalError {
   static fval1InstanceTagNotWritable(tag) {
     return new FabrivalRuntimeError(
       `Cannot write the instance tag \`${tag}\` as FVAL1.`);
+  }
+
+  /**
+   * A primitive form with parts whose payload, once evaluated, does not fit
+   * its type. The text is the one a literal primitive form's syntax error
+   * has for the same problem.
+   *
+   * @param {PrimitivePayloadProblem} problem The problem.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static badPrimitivePayload(problem) {
+    return new FabrivalRuntimeError(problem.message);
   }
 
   /**

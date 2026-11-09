@@ -145,6 +145,54 @@ fvi: stdin: In array element `(value[7])`: In step `[7]`: Index 7 out of range (
 exit 1
 
 #
+# A primitive form with parts is checked against its type once its payload
+# is evaluated, with the error a literal primitive form's payload would have
+# (as a runtime error, so with no location); an error inside the payload's
+# expression names the payload.
+#
+$ fvi '##epochDay(value[0].type)' < value.fval
+--
+stderr:
+fvi: stdin: Bad payload for `epochDay`: expected a value of type `integer`; got `symbol`.
+--
+exit 1
+
+$ fvi --no-read '##epochDay((@x).string)'
+--
+stderr:
+fvi: Bad payload for `epochDay`: expected a value of type `integer`; got `string`.
+--
+exit 1
+
+$ fvi '##epochDay(value)' < value.fval
+--
+stderr:
+fvi: stdin: Bad payload for `epochDay`: expected a value of type `integer`; got `array`.
+--
+exit 1
+
+$ fvi '##unavailable { reason: (value[0]) }' < value.fval
+--
+stderr:
+fvi: stdin: Bad payload for `unavailable`: `reason` must be a value of type `string`; got `integer`.
+--
+exit 1
+
+$ fvi '##unavailable { reason: ("nope") }' < value.fval
+--
+stderr:
+fvi: stdin: Bad payload for `unavailable`: Unknown unavailable reason: `nope`.
+--
+exit 1
+
+$ fvi '##epochDay(value["a"])' < value.fval
+--
+stderr:
+fvi: stdin: In primitive form payload `(value["a"])`: In step `["a"]`: Index must be an integer; got a value of type `string`.
+--
+exit 1
+
+#
 # A variable inside a part must be bound like any other.
 #
 $ fvi --no-read '[(value)]'
@@ -163,6 +211,14 @@ $ fvi --no-read '#T@1(x)'
 --
 stderr:
 fvi: Unbound variable: `x`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '##epochDay(n)'
+--
+stderr:
+fvi: Unbound variable: `n`.
 Try `fvi --help`.
 --
 exit 2

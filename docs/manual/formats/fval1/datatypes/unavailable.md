@@ -23,7 +23,8 @@ An `unavailable` has no direct syntax of its own. It is written in the
 payload:
 
 ```
-unavailable ::= "[:" "/unavailable" ":" unavailablePayload ":]"
+unavailable ::= "##" "unavailable"
+                (unavailablePayload | "(" unavailablePayload ")")
 unavailablePayload ::= "{" "reason" ":" string "}"
                      | "{" "reason" ":" string "," "errorKind" ":" string
                        ("," "errorMessage" ":" string)? "}"      (in any order)
@@ -41,10 +42,10 @@ unavailablePayload ::= "{" "reason" ":" string "}"
 Examples:
 
 ```
-[: /unavailable: { reason: "pending" } :]
-[: /unavailable: { reason: "syncing" } :]
-[: /unavailable: { reason: "error", errorKind: "network" } :]
-[: /unavailable: { reason: "error", errorKind: "decode", errorMessage: "Bad byte at offset 12." } :]
+##unavailable { reason: "pending" }
+##unavailable { reason: "syncing" }
+##unavailable { reason: "error", errorKind: "network" }
+##unavailable { reason: "error", errorKind: "decode", errorMessage: "Bad byte at offset 12." }
 ```
 
 ### Output forms
@@ -52,17 +53,15 @@ Examples:
 Always the primitive form, with exactly the properties that were given (an
 absent message stays absent; it is never written as `null` or an empty
 string), sorted by key. In compact form:
-`[:/unavailable:{errorKind:"network",reason:"error"}:]`. In simple indented
+`##unavailable{errorKind:"network",reason:"error"}`. In simple indented
 form:
 
 ```
-$ fvi <<<'[: /unavailable: { reason: "error", errorKind: "network" } :]'
-[:
-  /unavailable: {
-    errorKind: "network",
-    reason: "error"
-  }
-:]
+$ fvi <<<'##unavailable { reason: "error", errorKind: "network" }'
+##unavailable {
+  errorKind: "network",
+  reason: "error"
+}
 ```
 
 ## Accessors
@@ -80,12 +79,12 @@ FVAL1.
   that carries no message.
 
 ```
-$ fvi 'value.reason' <<<'[: /unavailable: { reason: "pending" } :]'
+$ fvi 'value.reason' <<<'##unavailable { reason: "pending" }'
 "pending"
 
-$ fvi 'value.errorKind' <<<'[: /unavailable: { reason: "error", errorKind: "network" } :]'
+$ fvi 'value.errorKind' <<<'##unavailable { reason: "error", errorKind: "network" }'
 "network"
 
-$ fvi 'value.errorMessage' <<<'[: /unavailable: { reason: "error", errorKind: "network" } :]'
+$ fvi 'value.errorMessage' <<<'##unavailable { reason: "error", errorKind: "network" }'
 <error>
 ```

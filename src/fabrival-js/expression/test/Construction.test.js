@@ -77,6 +77,9 @@ describe('parsing', () => {
     ${'#Abc@1(x.length)'}                | ${'instance'}
     ${'#Abc@1(1 .type)'}                 | ${'instance'}
     ${'#Abc@1([(1)])'}                   | ${'instance'}
+    ${'##epochDay(x)'}                   | ${'primitive'}
+    ${'##epochDay((1))'}                 | ${'primitive'}
+    ${'##unavailable { reason: (r) }'}   | ${'primitive'}
     ${'#Abc@1 { a: (1) }'}               | ${'instance'}
     ${'[# (t): AQ #]'}                   | ${'hash'}
     ${'[# fid1: (e) #]'}                 | ${'hash'}
@@ -109,11 +112,14 @@ describe('parsing', () => {
     ${'#T@1()'}                  | ${'1:6: Unexpected token `)`; expected a variable or a literal.'}
     ${'#T@1(1; 2)'}              | ${'1:7: Unexpected token `;`; expected `[`, `.`, or `)`.'}
     ${'#T@1 [x]'}                | ${'1:7: Unexpected word: `x`.'}
-    ${'[: /keyPair: #T@1(x) :]'} | ${'1:19: Unexpected word: `x`.'}
-    ${'[: /epochDay: (1) :]'}    | ${'1:15: Unexpected token `(`; expected a value.'}
-    ${'[: /array: [(1)] :]'}     | ${'1:4: Not a primitive type name: `array`.'}
-    ${'[: /string: ("x") :]'}    | ${'1:13: Unexpected token `(`; expected a value.'}
-    ${'[: /regExp: { source: ("a"), flags: "", flavor: "es" } :]'} | ${'1:23: Unexpected token `(`; expected a value.'}
+    ${'##keyPair(#T@1(x))'}      | ${null}
+    ${'##epochDay((1))'}         | ${null}
+    ${'##epochDay(x)'}           | ${null}
+    ${'##array [(1)]'}           | ${'1:3: Not a primitive type name: `array`.'}
+    ${'##(x)(1)'}                | ${'1:3: Unexpected token `(`; expected a primitive type name.'}
+    ${'##epochDay()'}            | ${'1:12: Unexpected token `)`; expected a variable or a literal.'}
+    ${'##string(("x"))'}         | ${null}
+    ${'##regExp { source: ("a"), flags: "", flavor: "es" }'} | ${null}
     ${'#"/x"(("y"))'}            | ${null}
     ${'value.f((1))'}            | ${'1:9: Unexpected token `(`; expected a value.'}
     ${'value[(1)]'}              | ${'1:7: Unexpected token `(`; expected a string or integer key.'}
@@ -151,6 +157,12 @@ describe('evaluation', () => {
     ${'#Abc@1([(x[0]), 9])'}                | ${'#Abc@1[7,9]'}
     ${'#Abc@1 { a: (x[0]) }'}               | ${'#Abc@1{a:7}'}
     ${'#(@T@1) [(1)]'}                      | ${'#T@1[1]'}
+    ${'##epochDay(x[0])'}                   | ${'##epochDay(7)'}
+    ${'##epochDay((x[1]))'}                 | ${'##epochDay(8)'}
+    ${'##integer(x.length)'}                | ${'2'}
+    ${'##string(k)'}                        | ${'"key"'}
+    ${'##unavailable { reason: ("pending") }'} | ${'##unavailable{reason:"pending"}'}
+    ${'[ ##epochDay(x[0]), (x[1])]'}        | ${'[ ##epochDay(7),8]'}
     ${'[# (@fid1): ([# 0x 01 #]) #]'}       | ${'[#fid1:AQ#]'}
     ${'[# (@fid1): AQ #]'}                  | ${'[#fid1:AQ#]'}
     ${'[# fid1: ([# 0x 0102 #]) #]'}        | ${'[#fid1:AQI#]'}
@@ -254,6 +266,11 @@ describe('runtime errors', () => {
     ${'[(k[5])]'}                      | ${'In array element `(k[5])`: In step `[5]`: Cannot index a value of type `integer`.'}
     ${'{ a: (k.length) }'}             | ${'In record value `(k.length)`: In step `.length`: Cannot get `.length` of a value of type `integer`.'}
     ${'#T@1(k.x)'}                     | ${'In instance payload `(k.x)`: In step `.x`: Cannot get `.x` of a value of type `integer`.'}
+    ${'##epochDay(k.x)'}               | ${'In primitive form payload `(k.x)`: In step `.x`: Cannot get `.x` of a value of type `integer`.'}
+    ${'##epochDay(k.type)'}            | ${'Bad payload for `epochDay`: expected a value of type `integer`; got `symbol`.'}
+    ${'##epochDay [(k)]'}              | ${'Bad payload for `epochDay`: expected a value of type `integer`; got `array`.'}
+    ${'##unavailable { reason: (k) }'} | ${'Bad payload for `unavailable`: `reason` must be a value of type `string`; got `integer`.'}
+    ${'##keyPair { algorithm: (""), publicKey: [#0x#], privateKey: [#0x#] }'} | ${'Bad payload for `keyPair`: `algorithm` must be non-empty.'}
     ${'[[[(k[0])]]]'}                  | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
     ${'[([(k[0])][0])]'}               | ${'In array element `([(k[0])][0])`: In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
     ${'[(k[0]), (q)]'}                 | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}

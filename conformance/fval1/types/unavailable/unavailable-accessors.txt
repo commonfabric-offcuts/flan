@@ -3,11 +3,11 @@
 #
 
 #
-# Value: [: /unavailable: { reason: "pending" } :]
+# Value: ##unavailable { reason: "pending" }
 #
 
 value-1.fval:
-[: /unavailable: { reason: "pending" } :]
+##unavailable { reason: "pending" }
 --
 
 $ fvi --write-format=compact 'value.type; value.reason; value.reason.type' < \
@@ -90,7 +90,7 @@ $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 #
 
 value-2.fval:
-[: /unavailable: { reason: "error", errorKind: "network" } :]
+##unavailable { reason: "error", errorKind: "network" }
 --
 
 $ fvi --write-format=compact 'value.type; value.reason; value.errorKind' < \
@@ -112,7 +112,7 @@ exit 1
 #
 
 value-3.fval:
-[: /unavailable: { errorMessage: "Boom.", reason: "error", errorKind: "provider" } :]
+##unavailable { errorMessage: "Boom.", reason: "error", errorKind: "provider" }
 --
 
 $ fvi --write-format=compact \

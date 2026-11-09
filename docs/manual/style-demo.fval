@@ -5,7 +5,7 @@
   floats: [2.5, -0.5, 1e300, 1.5e-7, infinity, nan],
   strings: ["short", "wide: 漢字 and ｶﾞ, emoji: 👍🏽 👨‍👩‍👧, accent mark: é", "a much longer string 🎉 long enough to be wrapped even at the manual's rendering width, with the continuation marker 🚀 and hanging indent on show, and emoji 😀 counting two columns each"],
   symbols: [@sym, @"two words"],
-  primitives: [[: /epochDay: 7 :], [: /durationNsec: 1500 :]],
+  primitives: [ ##epochDay(7), ##durationNsec(1500), ##regExp { source: "a+", flags: "g", flavor: "es2025" }],
   instances: [ #Tag@1 { x: 1 }, #odd.Tag@1 [1, 2], #Tag@2(@sym)],
   hashes: [[# fid1: AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA #], [# x.y@1: AQID #], [# sha512: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUQ #]],
   bytes: [[#0x#], [#0x 01020304 05#], [# base64 AQID #], [#0x 00112233 44556677 8899aabb ccddeeff 00112233 44556677 8899aabb ccddeeff 00112233 4455#]],

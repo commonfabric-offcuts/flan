@@ -1,7 +1,8 @@
 #
 # Constructions the parser refuses: an empty or malformed part, a part
-# where no value position is (inside the digits of a `[# #]` form, inside a
-# primitive form, as a bracket key, as a bare method argument), a bare
+# where no value position is (inside the digits of a `[# #]` form, as a
+# primitive form's type name, as a bracket key, as a bare method argument), a
+# bare
 # variable inside a literal, which is still not a reference, and a duplicate
 # key in a record literal with no parts, even one inside a construction.
 #
@@ -66,26 +67,18 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[: /epochDay: (1) :]' < null.fval
+$ fvi '##(@epochDay)(1)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:15: Unexpected token `(`; expected a value.
+fvi: Invalid expression: 1:3: Unexpected token `(`; expected a primitive type name.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi '[: /string: ("x") :]' < null.fval
+$ fvi '##epochDay()' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:13: Unexpected token `(`; expected a value.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi '[: /regExp: { source: ("a"), flags: "", flavor: "es" } :]' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:23: Unexpected token `(`; expected a value.
+fvi: Invalid expression: 1:12: Unexpected token `)`; expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2

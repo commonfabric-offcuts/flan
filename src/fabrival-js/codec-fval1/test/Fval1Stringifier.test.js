@@ -144,6 +144,9 @@ describe('stringify()', () => {
     ${'[ #T@1(1), #U@1(2)]'}     | ${'[ #T@1(1),#U@1(2)]'}    | ${'[\n  #T@1(1),\n  #U@1(2)\n]'}
     ${'#T@1 [ #U@1(1)]'}         | ${'#T@1[ #U@1(1)]'}        | ${'#T@1 [\n  #U@1(1)\n]'}
     ${'[[ #T@1(1)]]'}            | ${'[[ #T@1(1)]]'}          | ${'[\n  [\n    #T@1(1)\n  ]\n]'}
+    ${'##epochDay(1)'}           | ${'##epochDay(1)'}         | ${'##epochDay(1)'}
+    ${'[ ##epochDay(1)]'}        | ${'[ ##epochDay(1)]'}      | ${'[\n  ##epochDay(1)\n]'}
+    ${'##unavailable { reason: "pending" }'} | ${'##unavailable{reason:"pending"}'} | ${'##unavailable {\n  reason: "pending"\n}'}
   `('writes $text with the payload in parentheses or with its own brackets', ({ text, compact, indented }) => {
     const value = Fval1Parser.parseOne(text);
 
@@ -266,13 +269,17 @@ describe('spans()', () => {
       'delimiter:[', 'whitespace: ', 'type:#Tag@1', 'delimiter:[',
       'integer:1', 'delimiter:]', 'delimiter:]'
     ]);
-    expect(kindsOf('[[# 0x 0102 #], [: /epochDay: 7 :], [#0x#]]', 'compact')).toStrictEqual([
+    expect(kindsOf('[[# 0x 0102 #], ##epochDay(7), [#0x#]]', 'compact')).toStrictEqual([
       'delimiter:[', 'delimiter:[#', 'keyword:0x', 'whitespace: ',
-      'bytes:0102', 'delimiter:#]', 'punctuation:,', 'delimiter:[:',
-      'type:/epochDay', 'punctuation::', 'integer:7', 'delimiter::]',
-      'punctuation:,', 'delimiter:[#', 'keyword:0x', 'delimiter:#]',
-      'delimiter:]'
+      'bytes:0102', 'delimiter:#]', 'punctuation:,', 'type:##epochDay',
+      'delimiter:(', 'integer:7', 'delimiter:)', 'punctuation:,',
+      'delimiter:[#', 'keyword:0x', 'delimiter:#]', 'delimiter:]'
     ]);
+    expect(kindsOf('[ ##epochDay(7)]', 'compact'))
+      .toStrictEqual([
+        'delimiter:[', 'whitespace: ', 'type:##epochDay', 'delimiter:(',
+        'integer:7', 'delimiter:)', 'delimiter:]'
+      ]);
     expect(kindsOf('{ "a b": 1 }', 'compact'))
       .toStrictEqual(['delimiter:{', 'key:"a b"', 'punctuation::', 'integer:1', 'delimiter:}']);
   });
@@ -303,10 +310,15 @@ describe('spans()', () => {
         'bytes:01010101', 'whitespace:\n', 'indent:  ', 'bytes:01',
         'whitespace:\n', 'delimiter:#]'
       ]);
-    expect(kindsOf('[: /epochDay: 7 :]', 'simple-indented')).toStrictEqual([
-      'delimiter:[:', 'whitespace: ', 'type:/epochDay', 'punctuation::',
-      'whitespace: ', 'integer:7', 'whitespace: ', 'delimiter::]'
+    expect(kindsOf('##epochDay(7)', 'simple-indented')).toStrictEqual([
+      'type:##epochDay', 'delimiter:(', 'integer:7', 'delimiter:)'
     ]);
+    expect(kindsOf('##unavailable { reason: "pending" }', 'simple-indented'))
+      .toStrictEqual([
+        'type:##unavailable', 'whitespace: ', 'delimiter:{', 'whitespace:\n',
+        'indent:  ', 'key:reason', 'punctuation::', 'whitespace: ',
+        'string:"pending"', 'whitespace:\n', 'delimiter:}'
+      ]);
     expect(kindsOf('#T@1(1)', 'simple-indented')).toStrictEqual([
       'type:#T@1', 'delimiter:(', 'integer:1', 'delimiter:)'
     ]);

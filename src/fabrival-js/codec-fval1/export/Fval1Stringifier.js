@@ -81,7 +81,8 @@ export class Fval1Stringifier {
       case 'array': {
         const elements = value.elements;
         out.emit(SpanKind.DELIMITER, '[');
-        if ((elements.length !== 0) && (elements[0].typeName === 'instance')) {
+        if ((elements.length !== 0)
+            && Fval1Stringifier.#HASH_LED.has(elements[0].typeName)) {
           // `[#` would be a hash form's opener.
           out.emit(SpanKind.WHITESPACE, ' ');
         }
@@ -124,15 +125,7 @@ export class Fval1Stringifier {
       }
 
       case 'instance': {
-        const payload = value.payload;
-        out.emit(SpanKind.TYPE, this.#instanceTagText(value));
-        if (Fval1Stringifier.#isBracketed(payload)) {
-          this.#compact(payload, out);
-        } else {
-          out.emit(SpanKind.DELIMITER, '(');
-          this.#compact(payload, out);
-          out.emit(SpanKind.DELIMITER, ')');
-        }
+        this.#compactTagged(this.#instanceTagText(value), value.payload, out);
         break;
       }
 
@@ -157,11 +150,8 @@ export class Fval1Stringifier {
           Fval1Stringifier.#atom(value, out);
           break;
         }
-        out.emit(SpanKind.DELIMITER, '[:');
-        out.emit(SpanKind.TYPE, Fval1Stringifier.#primitiveTypeText(value));
-        out.emit(SpanKind.PUNCTUATION, ':');
-        this.#compact(payload, out);
-        out.emit(SpanKind.DELIMITER, ':]');
+        this.#compactTagged(
+          Fval1Stringifier.#primitiveTypeText(value), payload, out);
         break;
       }
     }
@@ -213,16 +203,8 @@ export class Fval1Stringifier {
       }
 
       case 'instance': {
-        const payload = value.payload;
-        out.emit(SpanKind.TYPE, this.#instanceTagText(value));
-        if (Fval1Stringifier.#isBracketed(payload)) {
-          out.emit(SpanKind.WHITESPACE, ' ');
-          this.#indented(payload, indent, out);
-        } else {
-          out.emit(SpanKind.DELIMITER, '(');
-          this.#indented(payload, indent, out);
-          out.emit(SpanKind.DELIMITER, ')');
-        }
+        this.#indentedTagged(
+          this.#instanceTagText(value), value.payload, indent, out);
         break;
       }
 
@@ -313,26 +295,54 @@ export class Fval1Stringifier {
 
     if (payload === null) {
       Fval1Stringifier.#atom(value, out);
-    } else if (payload.typeName === 'record') {
-      // Instance-style: the payload record spreads across lines.
-      const inner = indent + Fval1Stringifier.#INDENT;
-      out.emit(SpanKind.DELIMITER, '[:');
-      out.newline(inner);
-      out.emit(SpanKind.TYPE, Fval1Stringifier.#primitiveTypeText(value));
-      out.emit(SpanKind.PUNCTUATION, ':');
-      out.emit(SpanKind.WHITESPACE, ' ');
-      this.#indented(payload, inner, out);
-      out.newline(indent);
-      out.emit(SpanKind.DELIMITER, ':]');
     } else {
-      out.emit(SpanKind.DELIMITER, '[:');
-      out.emit(SpanKind.WHITESPACE, ' ');
-      out.emit(SpanKind.TYPE, Fval1Stringifier.#primitiveTypeText(value));
-      out.emit(SpanKind.PUNCTUATION, ':');
+      this.#indentedTagged(
+        Fval1Stringifier.#primitiveTypeText(value), payload, indent, out);
+    }
+  }
+
+  /**
+   * Writes the tagged shape that instances and primitive forms share, in
+   * compact form: the tag text (`#<tag>` or `##<name>`), then the payload,
+   * directly if it is an array or a record and in parentheses otherwise.
+   *
+   * @param {string} tagText The tag text, marker included.
+   * @param {BaseFabricValue} payload The payload.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  #compactTagged(tagText, payload, out) {
+    out.emit(SpanKind.TYPE, tagText);
+
+    if (Fval1Stringifier.#isBracketed(payload)) {
+      this.#compact(payload, out);
+    } else {
+      out.emit(SpanKind.DELIMITER, '(');
+      this.#compact(payload, out);
+      out.emit(SpanKind.DELIMITER, ')');
+    }
+  }
+
+  /**
+   * Writes the tagged shape that instances and primitive forms share, in
+   * simple indented form: as {@link #compactTagged}, with a space between
+   * the tag text and an array or record payload, and the payload at the
+   * value's own level.
+   *
+   * @param {string} tagText The tag text, marker included.
+   * @param {BaseFabricValue} payload The payload.
+   * @param {string} indent The indentation of the value's nesting level.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  #indentedTagged(tagText, payload, indent, out) {
+    out.emit(SpanKind.TYPE, tagText);
+
+    if (Fval1Stringifier.#isBracketed(payload)) {
       out.emit(SpanKind.WHITESPACE, ' ');
       this.#indented(payload, indent, out);
-      out.emit(SpanKind.WHITESPACE, ' ');
-      out.emit(SpanKind.DELIMITER, ':]');
+    } else {
+      out.emit(SpanKind.DELIMITER, '(');
+      this.#indented(payload, indent, out);
+      out.emit(SpanKind.DELIMITER, ')');
     }
   }
 
@@ -404,6 +414,17 @@ export class Fval1Stringifier {
 
   /** @type {string} One level of indentation. */
   static #INDENT = '  ';
+
+  /**
+   * @type {Set<string>} The types whose text begins with a `#`: an instance
+   * and the types written only in the primitive form. Such a value first in
+   * an array is written with a space after the `[`, which `[#` would
+   * otherwise make a hash form's opener.
+   */
+  static #HASH_LED = new Set([
+    'instance', 'durationDay', 'durationNsec', 'epochDay', 'epochNsec',
+    'keyPair', 'regExp', 'unavailable'
+  ]);
 
   /**
    * @type {number} How many bytes of a `bytes` value fit on one line in
@@ -726,7 +747,7 @@ export class Fval1Stringifier {
   }
 
   /**
-   * Makes the type text of a primitive form: the `/` marker and the type
+   * Makes the type text of a primitive form: the `##` marker and the type
    * name, one piece (as a symbol's `@` is part of its piece). The name is
    * quoted only if it does not fit the unquoted syntax, which no primitive
    * type name fails to; the quoting is for the syntax's regularity.
@@ -735,7 +756,7 @@ export class Fval1Stringifier {
    * @returns {string} The text.
    */
   static #primitiveTypeText(value) {
-    return `/${Fval1Stringifier.#nameText(value.typeName)}`;
+    return `##${Fval1Stringifier.#nameText(value.typeName)}`;
   }
 
   /**
