@@ -258,8 +258,15 @@ $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: "x" }' \
 ## Layout
 
 The layout rules below apply only when output is colored. Each needs the
-output width, which is `--tty-width`, else the terminal's column count when
-stdout is a terminal, else 80.
+output width.
+
+### The output width
+
+The output width is from 50 through 1000 columns. It is `--tty-width` when
+that is given, and any value of it outside that range is a usage error.
+Otherwise, when stdout is a terminal that reports its column count, the
+width is that count clamped to the range: a narrower terminal is taken to be
+50 columns wide, and a wider one 1000. Otherwise the width is 80.
 
 ### The right margin
 

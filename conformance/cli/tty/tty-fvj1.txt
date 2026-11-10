@@ -362,14 +362,14 @@ $ fvi --write-format=fvj1 --tty-color=on:ansi16 \
 \e[1;47m}\e[0m\e[47m                                             \e[0m\n"
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=40 \
+$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
   --tty-color-palette=@margin-white.fval < a-list.fval | quote
 "\e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m\"a\"\e[0m\e[2m:\e[0m\e[1m[\e[0m\e[1m{\e[0m\
 \e[94m\"/BigInt@1\"\e[0m\e[2m:\e[0m\e[35m\"AQ\"\e[0m\e[1m}\e[0m\e[2m,\e[0m\
-\e[32m\"x\"\e[0m\e[1m]\e[0m\e[1m}\e[0m\e[47m     \e[0m\n"
+\e[32m\"x\"\e[0m\e[1m]\e[0m\e[1m}\e[0m\e[47m               \e[0m\n"
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=40 \
+$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
   --tty-color-palette=@margin-bold.fval < a-list.fval | quote
 "\e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m\"a\"\e[0m\e[2m:\e[0m\e[1m[\e[0m\e[1m{\e[0m\
 \e[94m\"/BigInt@1\"\e[0m\e[2m:\e[0m\e[35m\"AQ\"\e[0m\e[1m}\e[0m\e[2m,\e[0m\
@@ -384,28 +384,27 @@ $ fvi --read-format=fvj1 --write-format=fvj1 --tty-color=on:ansi16 \
 \n"
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=30 \
+$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
   --tty-color-palette=@border-white.fval < a-1.fval | quote
-"\e[47m                              \e[0m\n\e[47m \e[0m\e[33mfvj1:\e[0m\e[1m\
-{\e[0m\e[1;34m\"a\"\e[0m\e[2m:\e[0m\e[1m{\e[0m\e[94m\"/BigInt@1\"\e[0m\e[2m\
-:\e[0m\e[35m\"AQ\"\e[0m\e[1;33m\\\e[0m\e[47m \e[0m\n\e[47m \e[0m\e[1m}\e[0m\
-\e[1m}\e[0m                          \e[47m \e[0m\n\e[47m\
-                              \e[0m\n"
+"\e[47m                                                  \e[0m\n\e[47m \e[0m\
+\e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m\"a\"\e[0m\e[2m:\e[0m\e[1m{\e[0m\e[94m\
+\"/BigInt@1\"\e[0m\e[2m:\e[0m\e[35m\"AQ\"\e[0m\e[1m}\e[0m\e[1m}\e[0m\
+                   \e[47m \e[0m\n\e[47m\
+                                                  \e[0m\n"
 --
 
-$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=20 \
+$ fvi --write-format=fvj1 --tty-color=on:ansi16 --tty-width=50 \
   --tty-color-palette=@border-white.fval < greek.fval | quote
-"\e[47m                    \e[0m\n\e[47m \e[0m\e[33mfvj1:\e[0m\e[1m{\e[0m\
-\e[1;34m\"alpha\"\e[0m\e[2m:\e[0m\e[1m[\e[0m\e[1m{\e[0m\e[94m\"\e[0m\e[1;33m\
-\\\e[0m\e[47m \e[0m\n\e[47m \e[0m\e[94m/BigInt@1\"\e[0m\e[2m:\e[0m\e[35m\
-\"AQ\"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1;33m\\\e[0m\e[47m \e[0m\n\e[47m \e[0m\e[1m\
-{\e[0m\e[94m\"/BigInt@1\"\e[0m\e[2m:\e[0m\e[35m\"Ag\"\e[0m\e[1;33m\\\e[0m\e[47m\
- \e[0m\n\e[47m \e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1m{\e[0m\e[94m\"/BigInt@1\"\e[0m\
-\e[2m:\e[0m\e[35m\"A\e[0m\e[1;33m\\\e[0m\e[47m \e[0m\n\e[47m \e[0m\e[35m\
-w\"\e[0m\e[1m}\e[0m\e[1m]\e[0m\e[2m,\e[0m\e[1;34m\"beta\"\e[0m\e[2m:\e[0m\e[32m\
-\"a lo\e[0m\e[1;33m\\\e[0m\e[47m \e[0m\n\e[47m \e[0m\e[32m\
-ng string value\"\e[0m\e[1m}\e[0m \e[47m \e[0m\n\e[47m                    \e[0m\
-\n"
+"\e[47m                                                  \e[0m\n\e[47m \e[0m\
+\e[33mfvj1:\e[0m\e[1m{\e[0m\e[1;34m\"alpha\"\e[0m\e[2m:\e[0m\e[1m[\e[0m\e[1m\
+{\e[0m\e[94m\"/BigInt@1\"\e[0m\e[2m:\e[0m\e[35m\"AQ\"\e[0m\e[1m}\e[0m\e[2m\
+,\e[0m\e[1m{\e[0m\e[94m\"/BigInt@1\"\e[0m\e[2m:\e[0m\e[1;33m\\\e[0m\e[47m \e[0m\
+\n\e[47m \e[0m\e[35m\"Ag\"\e[0m\e[1m}\e[0m\e[2m,\e[0m\e[1m{\e[0m\e[94m\
+\"/BigInt@1\"\e[0m\e[2m:\e[0m\e[35m\"Aw\"\e[0m\e[1m}\e[0m\e[1m]\e[0m\e[2m,\e[0m\
+\e[1;34m\"beta\"\e[0m\e[2m:\e[0m\e[32m\"a long string\e[0m\e[1;33m\\\e[0m\e[47m\
+ \e[0m\n\e[47m \e[0m\e[32m value\"\e[0m\e[1m}\e[0m\
+                                        \e[47m \e[0m\n\e[47m\
+                                                  \e[0m\n"
 --
 
 #

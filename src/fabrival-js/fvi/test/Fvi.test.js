@@ -31,15 +31,18 @@ function inputOver(bytes) {
  * @param {Array<string>} args The arguments.
  * @param {object} [files] The openable files, name to text (or bytes).
  * @param {object} [env] The environment variables.
+ * @param {{ isTTY: boolean, columns: ?number }} [terminal] Whether stdout is
+ *   a terminal, and the column count it reports.
  * @returns {{ status: number, stdout: string, stderr: string }} The result.
  */
-function run(args, files = {}, env = {}) {
+function run(args, files = {}, env = {},
+    terminal = { isTTY: false, columns: null }) {
   const out = { 1: [], 2: [] };
   const status = Fvi.run(args, {
     version:         'test',
     argv:            ['fvi', ...args],
-    isTTY:           false,
-    columns:         null,
+    isTTY:           terminal.isTTY,
+    columns:         terminal.columns,
     env,
     queryBackground: () => null,
     write:           (fd, text) => out[fd].push(text),
@@ -455,6 +458,108 @@ describe('--tty-color-palette=@<path>', () => {
     expect(result.status).toBe(2);
     expect(viaFile.stderr).toBe(
       result.stderr.replace('--tty-color-palette: ', '--tty-color-palette: p.fval: '));
+  });
+});
+
+describe('the output width', () => {
+  // A border's top line is spaces across the whole output width.
+  const ARGS = ['--no-read', '--write-format=compact', '--tty-color=on:ansi16',
+    '--tty-color-palette={ border: { background: "white" } }'];
+
+  /**
+   * Finds the width a run rendered at, from its border's top line.
+   *
+   * @param {{ stdout: string }} result The result of the run.
+   * @returns {number} The width.
+   */
+  function widthOf(result) {
+    const line = result.stdout.split('\n')[0];
+    const esc  = String.fromCharCode(0x1b);
+    return line.replace(new RegExp(`${esc}\\[[0-9;]*m`, 'g'), '').length;
+  }
+
+  test.each`
+    width
+    ${'50'}
+    ${'51'}
+    ${'999'}
+    ${'1000'}
+  `('accepts `--tty-width=$width` and renders at it', ({ width }) => {
+    const result = run([...ARGS, `--tty-width=${width}`, '1']);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(widthOf(result)).toBe(Number(width));
+  });
+
+  test.each`
+    value
+    ${'49'}
+    ${'1001'}
+    ${'0'}
+    ${'-80'}
+    ${'99999999999999999999'}
+    ${'536870888'}
+    ${'80.5'}
+    ${'8e1'}
+    ${'0x50'}
+    ${'080'}
+    ${' 80'}
+    ${'eighty'}
+    ${''}
+  `('is a usage error for `--tty-width=$value`', ({ value }) => {
+    const result = run([...ARGS, `--tty-width=${value}`, '1']);
+
+    expect(result).toStrictEqual({
+      status: 2,
+      stdout: '',
+      stderr: 'fvi: `--tty-width` needs an integer from 50 through 1000.\n'
+        + 'Try `fvi --help`.\n'
+    });
+  });
+
+  test('is a usage error for `--tty-width` with no value', () => {
+    const result = run([...ARGS, '--tty-width', '1']);
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/^fvi: `--tty-width` needs an integer /);
+  });
+
+  test.each`
+    columns | width
+    ${1}    | ${50}
+    ${49}   | ${50}
+    ${50}   | ${50}
+    ${51}   | ${51}
+    ${999}  | ${999}
+    ${1000} | ${1000}
+    ${1001} | ${1000}
+    ${5000} | ${1000}
+  `('clamps a terminal of $columns columns to $width', ({ columns, width }) => {
+    const result = run([...ARGS, '1'], {}, {}, { isTTY: true, columns });
+
+    expect(result.status).toBe(0);
+    expect(widthOf(result)).toBe(width);
+  });
+
+  test.each`
+    terminal
+    ${{ isTTY: true, columns: null }}
+    ${{ isTTY: true, columns: 0 }}
+    ${{ isTTY: false, columns: 49 }}
+    ${{ isTTY: false, columns: 120 }}
+  `('renders at 80 with no width from a terminal: $terminal', ({ terminal }) => {
+    const result = run([...ARGS, '1'], {}, {}, terminal);
+
+    expect(result.status).toBe(0);
+    expect(widthOf(result)).toBe(80);
+  });
+
+  test('takes `--tty-width` over the terminal\'s width', () => {
+    const result = run([...ARGS, '--tty-width=60', '1'], {}, {},
+      { isTTY: true, columns: 1001 });
+
+    expect(widthOf(result)).toBe(60);
   });
 });
 

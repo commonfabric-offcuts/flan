@@ -111,7 +111,8 @@ Terminal output:
   --tty-color-palette=<record>
                             Palette overrides, as a record in FVAL, or
                             \`@<path>\` to read the record from a file.
-  --tty-width=<columns>     Output width (default: the terminal's, else 80).
+  --tty-width=<columns>     Output width, ${Options.MIN_WIDTH} through ${Options.MAX_WIDTH} (default: the
+                            terminal's, clamped to that range, else 80).
 
 Exit status: 0 on success; 1 if a value could not be read, parsed, or
 evaluated; 2 for a usage error.`;
@@ -836,10 +837,13 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'tty-width': {
-          if ((value === undefined) || !/^[1-9][0-9]*$/.test(value)) {
-            Fvi.#usageError(io, '`--tty-width` needs a positive integer.');
+          // A digit string too long to convert exactly is far out of range
+          // all the same.
+          width = /^[1-9][0-9]*$/.test(value ?? '') ? Number(value) : null;
+          if (!Options.isWidthInRange(width)) {
+            Fvi.#usageError(io, '`--tty-width` needs an integer from '
+              + `${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}.`);
           }
-          width = Number(value);
           break;
         }
 
@@ -903,8 +907,9 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Gets the output width to render at when `--tty-width` does not say: the
-   * terminal's column count when stdout is a terminal and reports one, else
-   * the renderer's default.
+   * terminal's column count when stdout is a terminal and reports one,
+   * clamped to {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH},
+   * else the renderer's default.
    *
    * @param {object} io The I/O environment.
    * @returns {number} The width.
@@ -912,9 +917,8 @@ evaluated; 2 for a usage error.`;
   static #widthOf(io) {
     const columns = io.isTTY ? io.columns : null;
 
-    if ((typeof columns === 'number') && Number.isInteger(columns)
-        && (columns > 0)) {
-      return columns;
+    if (Number.isInteger(columns) && (columns > 0)) {
+      return Options.clampWidth(columns);
     }
 
     return AnsiRenderer.DEFAULT_WIDTH;

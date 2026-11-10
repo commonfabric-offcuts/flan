@@ -83,8 +83,10 @@ Terminal output (see [terminal output](./fvi-tty.md) for all of these):
 * `--tty-color-palette=<record>`: Override the colors with a palette record,
   or with `@<path>`, a file holding one. See
   [palette overrides](./fvi-tty.md#palette-overrides).
-* `--tty-width=<columns>`: The output width for the terminal layout rules, a
-  positive integer in decimal with no leading zero.
+* `--tty-width=<columns>`: The output width for the terminal layout rules,
+  an integer from 50 through 1000 in decimal with no leading zero; when it is
+  absent, a width taken from the terminal is clamped to that range. See
+  [the output width](./fvi-tty.md#the-output-width).
 
 The first non-option argument is an expression list (one or more expressions
 separated by `;`) to evaluate against each value, unless `--load-from` names
@@ -710,6 +712,7 @@ A usage error (status `2`) is any of:
   variants on `fvj1`, or `prefixed` on `json` or `debug`), or
   `--tty-color`, `--tty-color-mode`,
   `--tty-color-palette`, or `--tty-width` has a malformed value, or
+  `--tty-width` is outside [its range](./fvi-tty.md#the-output-width), or
   `--tty-color-palette=@<path>` names stdin (`-`) or a file that cannot be
   read, or `--arg-format` names an unknown format or has variants.
 * `--load-from` has no path, is repeated, names stdin (`-`), or names a file

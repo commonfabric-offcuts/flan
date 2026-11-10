@@ -150,18 +150,8 @@ bounded by the engine's call stack. Past the bound, the run ends with
 
 ### `fvi` options and the terminal
 
-* **`--tty-width`.** A positive integer, as the
-  [synopsis](./fvi/README.md#synopsis) says. No upper bound is checked:
-  * A width past 2^53 loses precision as it is converted to a number.
-  * A width of about 537 million or more, with a palette that pads the [right
-    margin](./fvi/fvi-tty.md#the-right-margin), ends with `RangeError: Invalid
-    string length`.
-  * [Wrapping](./fvi/fvi-tty.md#wrapping) puts at least one grapheme cluster
-    and the continuation mark on each piece. So at a content width of 1 or 2
-    columns, a piece can be wider than the width.
-  * With a [border](./fvi/fvi-tty.md#the-border) at a width of 1, the content
-    width is negative, and wrapping does not finish: the run exhausts the
-    heap.
+* **`--tty-width`.** 50 through 1000 columns: see [the output
+  width](./fvi/fvi-tty.md#the-output-width).
 * **Colors.** A palette's `xterm<N>` index is `0` through `255`, and an RGB
   color has exactly three or six hex digits: see [palette
   overrides](./fvi/fvi-tty.md#palette-overrides).

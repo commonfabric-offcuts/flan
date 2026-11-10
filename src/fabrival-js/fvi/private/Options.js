@@ -76,8 +76,9 @@ export class Options {
   #colorMode;
 
   /**
-   * @type {?number} The `--tty-width` value, a positive integer, or `null` for
-   * the terminal's width (else the renderer's default).
+   * @type {?number} The `--tty-width` value, an integer from
+   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}, or `null`
+   * for the terminal's width (else the renderer's default).
    */
   #width;
 
@@ -133,9 +134,11 @@ export class Options {
         && !(colorPalette instanceof PaletteOverride)) {
       throw FabrivalArgumentError.mustBeOneOf(
         'colorPalette', ['PaletteOverride', 'null']);
-    } else if ((width !== null) && (!Number.isInteger(width) || (width < 1))) {
-      throw FabrivalArgumentError.mustBeOneOf(
-        'width', ['positive integer', 'null']);
+    } else if ((width !== null) && !Options.isWidthInRange(width)) {
+      throw FabrivalArgumentError.mustBeOneOf('width', [
+        `integer from ${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}`,
+        'null'
+      ]);
     } else if (!ColorMode.OPTION_VALUES.includes(colorMode)) {
       throw FabrivalArgumentError.mustBeOneOf(
         'colorMode', ColorMode.OPTION_VALUES);
@@ -196,7 +199,8 @@ export class Options {
   }
 
   /**
-   * @returns {?number} The `--tty-width` value, a positive integer, or `null`
+   * @returns {?number} The `--tty-width` value, an integer from
+   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}, or `null`
    * for the terminal's width (else the renderer's default).
    */
   get width() {
@@ -256,6 +260,41 @@ export class Options {
   //
   // Static members
   //
+
+  /**
+   * @type {number} The widest output width, in columns: the most
+   * `--tty-width` accepts, and what a wider terminal is taken to be.
+   */
+  static MAX_WIDTH = 1000;
+
+  /**
+   * @type {number} The narrowest output width, in columns: the least
+   * `--tty-width` accepts, and what a narrower terminal is taken to be.
+   */
+  static MIN_WIDTH = 50;
+
+  /**
+   * Clamps a terminal's column count to the output width range,
+   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}.
+   *
+   * @param {number} columns The column count, a positive integer.
+   * @returns {number} The clamped width.
+   */
+  static clampWidth(columns) {
+    return Math.min(Math.max(columns, Options.MIN_WIDTH), Options.MAX_WIDTH);
+  }
+
+  /**
+   * Indicates whether the given thing is an output width in range: an
+   * integer from {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}.
+   *
+   * @param {*} value The thing in question.
+   * @returns {boolean} `true` iff it is.
+   */
+  static isWidthInRange(value) {
+    return Number.isInteger(value)
+      && (value >= Options.MIN_WIDTH) && (value <= Options.MAX_WIDTH);
+  }
 
   /**
    * Indicates whether the given thing is an array of strings.

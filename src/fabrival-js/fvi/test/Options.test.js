@@ -31,11 +31,34 @@ describe('Options', () => {
     expect(() => new Options({ ...base, colorPalette: {} }))
       .toThrow(FabrivalArgumentError);
     expect(new Options(base).width).toBeNull();
-    expect(new Options({ ...base, width: 40 }).width).toBe(40);
-    expect(() => new Options({ ...base, width: 0 }))
-      .toThrow(FabrivalArgumentError);
-    expect(() => new Options({ ...base, width: '40' }))
-      .toThrow(FabrivalArgumentError);
+    expect(new Options({ ...base, width: 50 }).width).toBe(50);
+    expect(new Options({ ...base, width: 1000 }).width).toBe(1000);
+
+    for (const width of [0, 49, 1001, 2 ** 60, 50.5, NaN, '50']) {
+      expect(() => new Options({ ...base, width }))
+        .toThrow(FabrivalArgumentError);
+    }
+  });
+
+  test('bounds the output width at 50 through 1000', () => {
+    expect(Options.MIN_WIDTH).toBe(50);
+    expect(Options.MAX_WIDTH).toBe(1000);
+
+    for (const [width, inRange] of [
+      [49, false], [50, true], [1000, true], [1001, false], [50.5, false],
+      ['50', false], [null, false]
+    ]) {
+      expect(Options.isWidthInRange(width)).toBe(inRange);
+    }
+  });
+
+  test('clamps a column count to the output width range', () => {
+    for (const [columns, width] of [
+      [1, 50], [49, 50], [50, 50], [51, 51], [999, 999], [1000, 1000],
+      [1001, 1000], [2 ** 60, 1000]
+    ]) {
+      expect(Options.clampWidth(columns)).toBe(width);
+    }
   });
 
   test('holds the arguments and their format, and checks them', () => {
