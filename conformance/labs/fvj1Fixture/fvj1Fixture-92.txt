@@ -1,27 +1,23 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "record with key
-# __proto__ nested in a record" (3-json-encoding.md section 4). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "slash key that is a
+# tag with a prefix, over a literal" (3-json-encoding.md section 6, encoder
+# dispatch). Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"a":{"__proto__":1}}
+fvj1:{"/quote":{"/sys.Boop@1":1}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.size; value["a"].type.string; value["a"].size' < \
-  value.fvj1
-"record"
-1
+  'value.type.string; value.size' < value.fvj1
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["a"]["__proto__"]' < \
-  value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["/sys.Boop@1"]' < value.fvj1
 fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"a":{"__proto__":1}}
+fvj1:{"/quote":{"/sys.Boop@1":1}}
 --
