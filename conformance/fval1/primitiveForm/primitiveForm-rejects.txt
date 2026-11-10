@@ -124,7 +124,7 @@ fvi: stdin:1:9: Bad payload for `bytes`: expected a value of type `bytes`; got `
 exit 1
 
 reject-12.fval:
-##hash([# 0x 00 #])
+##hash([: 0x 00 :])
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-12.fval
@@ -267,13 +267,13 @@ fvi: stdin:1:12: Expected `)`.
 exit 1
 
 reject-25.fval:
-##integer(1 #]
+##integer(1 :]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-fvi: stdin:1:13: Unexpected token `#]`; expected `)`.
+fvi: stdin:1:13: Unexpected token `:]`; expected `)`.
 --
 exit 1
 
@@ -356,9 +356,9 @@ exit 1
 
 #
 # A primitive form admits no part, so its payload's parentheses hold a value
-# and nothing else. And `[#` is always one token, so an array whose first
-# element is a primitive form needs whitespace after its `[`, as one whose
-# first element is an instance does.
+# and nothing else. And an array's `[` and a primitive form's `##` may
+# touch, so an error in a primitive form first in an array is reported as
+# one.
 #
 reject-33.fval:
 ##epochDay((7))
@@ -372,12 +372,12 @@ fvi: stdin:1:12: Unexpected token `(`; expected a value.
 exit 1
 
 reject-34.fval:
-[##epochDay(7)]
+[##epochDay 7]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-34.fval
 --
 stderr:
-fvi: stdin:1:3: Unexpected token `#`; expected a base marker (`0x` or `base64`) or a tag.
+fvi: stdin:1:13: Unexpected token `7`; expected `(`, `[`, or `{`.
 --
 exit 1

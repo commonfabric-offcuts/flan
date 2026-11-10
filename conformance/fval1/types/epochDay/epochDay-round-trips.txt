@@ -111,7 +111,7 @@ indented-6.fval:
 --
 
 compact-6.fval:
-[ ##epochDay(1),##epochDay(2)]
+[##epochDay(1),##epochDay(2)]
 --
 
 $ fvi --write-format=compact < indented-6.fval
@@ -169,9 +169,8 @@ $ fvi --write-format=compact < compact-8.fval
 -- < compact-8.fval
 
 #
-# `[#` is always one token, so where a primitive form comes first in an
-# array, the compact form puts a space between the `[` and its `##`, as for
-# an instance.
+# Where a primitive form comes first in an array, the compact form writes
+# its `##` right after the `[`, as for an instance.
 #
 indented-9.fval:
 [
@@ -183,7 +182,7 @@ indented-9.fval:
 --
 
 compact-9.fval:
-[ ##epochDay(1),#Day@1[ ##epochDay(2)]]
+[##epochDay(1),#Day@1[##epochDay(2)]]
 --
 
 $ fvi --write-format=compact < indented-9.fval

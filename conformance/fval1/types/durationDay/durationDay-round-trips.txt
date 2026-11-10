@@ -111,7 +111,7 @@ indented-6.fval:
 --
 
 compact-6.fval:
-[ ##durationDay(1),##durationDay(2)]
+[##durationDay(1),##durationDay(2)]
 --
 
 $ fvi --write-format=compact < indented-6.fval

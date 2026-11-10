@@ -113,11 +113,11 @@ fvi: stdin:1:14: Unexpected token `.`; expected `)`.
 exit 1
 
 hashTag.fvi:
-[# (@fid1): AQ #]
+[: (@fid1): AQ :]
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=hashTag.fvi
-[#fid1:AQ#]
+[:fid1:AQ:]
 --
 
 $ fvi --read-format=fval1:whole-file < hashTag.fvi
@@ -128,17 +128,17 @@ fvi: stdin:1:4: Unexpected token `(`; expected a base marker (`0x` or `base64`) 
 exit 1
 
 hashPayload.fvi:
-[# fid1: ([# 0x 01 #]) #]
+[: fid1: ([: 0x 01 :]) :]
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=hashPayload.fvi
-[#fid1:AQ#]
+[:fid1:AQ:]
 --
 
 $ fvi --read-format=fval1:whole-file < hashPayload.fvi
 --
 stderr:
-fvi: stdin:1:10: Unexpected token `(`; expected base64 digits or `#]`.
+fvi: stdin:1:10: Unexpected token `(`; expected base64 digits or `:]`.
 --
 exit 1
 

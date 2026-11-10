@@ -62,8 +62,8 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'"a\\"b\\\\c/\\n\\u{1}\\u{7f}\\u{d800}"'}        | ${'fvj1:"a\\"b\\\\c/\\n\\u0001\x7f\\ud800"'}
     ${'undefined'}                                     | ${'fvj1:{"/Undefined@1":null}'}
     ${'@sym'}                                          | ${'fvj1:{"/Symbol@1":"sym"}'}
-    ${'[# 0x ff #]'}                                   | ${'fvj1:{"/Bytes@1":"_w"}'}
-    ${'[# t: AA #]'}                                   | ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"t"}}'}
+    ${'[: 0x ff :]'}                                   | ${'fvj1:{"/Bytes@1":"_w"}'}
+    ${'[: t: AA :]'}                                   | ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"t"}}'}
     ${'##epochDay(20000)'}                         | ${'fvj1:{"/EpochDay@1":"TiA"}'}
     ${'[void, void, 1]'}                               | ${'fvj1:[{"/hole":2},{"/BigInt@1":"AQ"}]'}
     ${'{ b: 1., a: 2. }'}                              | ${'fvj1:{"a":2,"b":1}'}
@@ -102,8 +102,8 @@ describe('Fvj1Stringifier.stringify()', () => {
 
   test('refuses a hash whose tag is not a tag', () => {
     for (const [literal, tag] of [
-      ['[# "a b": AQ #]', 'a b'], ['[# "": AQ #]', ''],
-      ['[# a.b: AQ #]', 'a.b'], ['[# "x-y": AQ #]', 'x-y']
+      ['[: "a b": AQ :]', 'a b'], ['[: "": AQ :]', ''],
+      ['[: a.b: AQ :]', 'a.b'], ['[: "x-y": AQ :]', 'x-y']
     ]) {
       const value = program(literal);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
@@ -141,11 +141,11 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/SpecialNumber@1":"+Infinity"}'}        | ${'infinity'}
     ${'fvj1:"\\ud83c\\udf89\\u0041\\/"'}              | ${'"🎉A/"'}
     ${'fvj1:[1,{"/hole":1},{"/hole":2},"x"]'}         | ${'[1., void * 3, "x"]'}
-    ${'fvj1:{"/object":{"/a":{"/Bytes@1":"AQ"}}}'}    | ${'{ "/a": [# 0x 01 #] }'}
+    ${'fvj1:{"/object":{"/a":{"/Bytes@1":"AQ"}}}'}    | ${'{ "/a": [: 0x 01 :] }'}
     ${'fvj1:{"/quote":{"/Bytes@1":"AQ"}}'}            | ${'{ "/Bytes@1": "AQ" }'}
     ${'fvj1:{"/Future@2":{"x":null}}'}                | ${'#Future@2 { x: null }'}
-    ${'fvj1:{"/Bytes@1":"AQ=="}'}                     | ${'[# 0x 01 #]'}
-    ${'fvj1:{"/Bytes@1":"AQI="}'}                     | ${'[# 0x 0102 #]'}
+    ${'fvj1:{"/Bytes@1":"AQ=="}'}                     | ${'[: 0x 01 :]'}
+    ${'fvj1:{"/Bytes@1":"AQI="}'}                     | ${'[: 0x 0102 :]'}
     ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}}}}'}  | ${'{ "/a": { "/b": 1. } }'}
     ${'fvj1:{"/quote":{"/object":{"/x":1}}}'}         | ${'{ "/object": { "/x": 1. } }'}
     ${'fvj1:{"/object":{}}'}                          | ${'{}'}
@@ -158,7 +158,7 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/quote@1":{"a":1}}'}                    | ${'#quote@1 { a: 1. }'}
     ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'#Sys.Boop@1(1.)'}
     ${'fvj1:{"/Link@1":{"/x@1":1}}'}                  | ${'#Link@1(#x@1(1.))'}
-    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"sha256"}}'} | ${'[# sha256: AA #]'}
+    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"sha256"}}'} | ${'[: sha256: AA :]'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value = Fvj1Parser.parseOne(text);
     expect(compact(value)).toBe(compact(Fval1Parser.parseOne(literal)));
@@ -262,7 +262,7 @@ describe('canonical text pins', () => {
     ${'""'}                                                | ${'fvj1:""'}
     ${'[]'}                                                | ${'fvj1:[]'}
     ${'{}'}                                                | ${'fvj1:{}'}
-    ${'[#0x#]'}                                            | ${'fvj1:{"/Bytes@1":""}'}
+    ${'[:0x:]'}                                            | ${'fvj1:{"/Bytes@1":""}'}
     ${'+infinity'}                                         | ${'fvj1:{"/SpecialNumber@1":"+Infinity"}'}
     ${'0.'}                                                | ${'fvj1:0'}
     ${'100.'}                                              | ${'fvj1:100'}
@@ -281,12 +281,12 @@ describe('canonical text pins', () => {
     ${'"\\u{7f}\\u{2028}\\u{2029}/"'}                      | ${'fvj1:"\u{7f}\u{2028}\u{2029}/"'}
     ${'"\u{1f389}\u{dabc}"'}                             | ${'fvj1:"\u{1f389}\\udabc"'}
     ${'@""'}                                               | ${'fvj1:{"/Symbol@1":""}'}
-    ${'[# widget: AQ #]'}                                  | ${'fvj1:{"/Hash@1":{"hash":"AQ","tag":"widget"}}'}
+    ${'[: widget: AQ :]'}                                  | ${'fvj1:{"/Hash@1":{"hash":"AQ","tag":"widget"}}'}
     ${'##epochNsec(1700)'}                             | ${'fvj1:{"/EpochNsec@1":"BqQ"}'}
     ${'##epochNsec(-1)'}                               | ${'fvj1:{"/EpochNsec@1":"_w"}'}
     ${'##durationNsec(0)'}                             | ${'fvj1:{"/DurationNsec@1":"AA"}'}
     ${'##durationDay(255)'}                            | ${'fvj1:{"/DurationDay@1":"AP8"}'}
-    ${'##keyPair { algorithm: "Ed25519", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] }'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Ag","publicKey":"AQ"}}'}
+    ${'##keyPair { algorithm: "Ed25519", publicKey: [: 0x 01 :], privateKey: [: 0x 02 :] }'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Ag","publicKey":"AQ"}}'}
     ${'##regExp { source: "a+b", flags: "i", flavor: "es2025" }'} | ${'fvj1:{"/RegExp@1":{"flags":"i","flavor":"es2025","source":"a+b"}}'}
     ${'##unavailable { reason: "pending" }'}          | ${'fvj1:{"/Unavailable@1":{"reason":"pending"}}'}
     ${'##unavailable { reason: "error", errorKind: "network" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}'}
@@ -303,7 +303,7 @@ describe('canonical text pins', () => {
     ${'{ "/a": { "/b": 1. }, c: undefined }'}              | ${'fvj1:{"/object":{"/a":{"/quote":{"/b":1}},"c":{"/Undefined@1":null}}}'}
     ${'{ b: 1., "10": 2., "2": 3., a: 4. }'}               | ${'fvj1:{"10":2,"2":3,"a":4,"b":1}'}
     ${'{ "\u{e9}": 1., "e\u{301}": 2., "\u{1f600}": 3., "\u{ffff}": 4. }'} | ${'fvj1:{"e\u{301}":2,"\u{e9}":1,"\u{ffff}":4,"\u{1f600}":3}'}
-    ${'#Future@2 { x: [# 0x 01 #] }'}                      | ${'fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}'}
+    ${'#Future@2 { x: [: 0x 01 :] }'}                      | ${'fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}'}
     ${'#Abc123@1234(null)'}                                | ${'fvj1:{"/Abc123@1234":null}'}
   `('writes $literal as $text', ({ literal, text }) => {
     expect(Fvj1Stringifier.stringify(program(literal))).toBe(text);
@@ -313,10 +313,10 @@ describe('canonical text pins', () => {
 describe('round trips', () => {
   test('every type survives writing and reading back', () => {
     const literals = [
-      'null', 'true', '1.5', '7', 'undefined', '@s', '"text"', '[# 0x 00ff #]',
-      '[# h: AQ #]', '##epochNsec(-5)', '##epochDay(1)',
+      'null', 'true', '1.5', '7', 'undefined', '@s', '"text"', '[: 0x 00ff :]',
+      '[: h: AQ :]', '##epochNsec(-5)', '##epochDay(1)',
       '##durationNsec(0)', '##durationDay(99)',
-      '##keyPair { algorithm: "a", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] }',
+      '##keyPair { algorithm: "a", publicKey: [: 0x 01 :], privateKey: [: 0x 02 :] }',
       '##regExp { source: "x", flags: "g", flavor: "es2025" }',
       '##unavailable { reason: "error", errorKind: "sync", errorMessage: "m" }',
       '[1, void * 2, [2.]]', '{ a: { b: [] } }', '{ "/q": [1.] }', '{ "/o": [1] }',
@@ -403,7 +403,7 @@ describe('Fvj1Stringifier.spans()', () => {
       'delimiter:{', 'type:"/SpecialNumber@1"', 'punctuation::', 'float:"NaN"', 'delimiter:}',
       'delimiter:]'
     ]);
-    expect(kindsOf('{ a: [# fid1: AQID #], "/q": [void, void] }')).toStrictEqual([
+    expect(kindsOf('{ a: [: fid1: AQID :], "/q": [void, void] }')).toStrictEqual([
       'prefix:fvj1:',
       'delimiter:{', 'type:"/object"', 'punctuation::',
       'delimiter:{', 'key:"/q"', 'punctuation::',

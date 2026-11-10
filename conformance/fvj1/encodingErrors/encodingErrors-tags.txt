@@ -45,11 +45,11 @@ hole.fvi:
 --
 
 hashNotTag.fvi:
-[# "": AA #]
+[: "": AA :]
 --
 
 hashPrefixUnversioned.fvi:
-[# a.b: AA #]
+[: a.b: AA :]
 --
 
 $ fvi --no-read --write-format=fvj1 --load-from=notTag.fvi

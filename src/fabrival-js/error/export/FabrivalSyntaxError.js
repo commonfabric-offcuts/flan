@@ -209,7 +209,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A base marker (`0x` or `base64`) in a `[# #]` form followed by digits
+   * A base marker (`0x` or `base64`) in a `[: :]` form followed by digits
    * with no whitespace between.
    *
    * @param {string} marker The marker as written.
@@ -222,7 +222,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A run of characters among the hex digits of a `[# #]` form which are not
+   * A run of characters among the hex digits of a `[: :]` form which are not
    * all hex digits.
    *
    * @param {string} run The run as written.
@@ -400,7 +400,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * The hex digits of a `[# #]` form, taken together, with an odd count.
+   * The hex digits of a `[: :]` form, taken together, with an odd count.
    *
    * @param {string} run The run as written.
    * @param {object} location Where.

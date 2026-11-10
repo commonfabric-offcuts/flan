@@ -483,15 +483,15 @@ other value is an error.)
 
 ```
 $ fvi 'value.hash' <<<'"hello"'
-[# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #]
+[: fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg :]
 
 $ fvi --default-hash=fid1 'value.hashUsing(@fid1)' <<<'"hello"'
-[# fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg #]
+[: fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg :]
 
-$ fvi --default-hash=sha256 'value.hash' <<<'[# 0x 616263 #]'
-[# sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0 #]
+$ fvi --default-hash=sha256 'value.hash' <<<'[: 0x 616263 :]'
+[: sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0 :]
 
-$ fvi --default-hash=sha256 'value.hash.tag' <<<'[# 0x 616263 #]'
+$ fvi --default-hash=sha256 'value.hash.tag' <<<'[: 0x 616263 :]'
 @sha256
 ```
 
@@ -538,14 +538,14 @@ indentation.
 $ fvi <<<'undefined'
 undefined
 
-$ fvi <<<'[#0x 1234 5678#]'
-[# 0x 12345678 #]
+$ fvi <<<'[:0x 1234 5678:]'
+[: 0x 12345678 :]
 
 $ fvi <<<$'
-  [# goodHash7: AAECAwQFBgcI #]
-  [# a.digest@1: 0x 000102030405060708 #]'
-[# goodHash7: AAECAwQFBgcI #]
-[# a.digest@1: AAECAwQFBgcI #]
+  [: goodHash7: AAECAwQFBgcI :]
+  [: a.digest@1: 0x 000102030405060708 :]'
+[: goodHash7: AAECAwQFBgcI :]
+[: a.digest@1: AAECAwQFBgcI :]
 
 $ fvi <<<'["x", "y"]'
 [
@@ -597,8 +597,8 @@ write, and otherwise the same layout with the tags FVAL1 refuses written anyway.
 It takes `simple-indented` (the default) and `compact`, but not `prefixed`.
 
 ```
-$ fvi --no-read --write-format=debug:compact '#"Odd Tag"([# "x-y": AA #])'
-#"Odd Tag"([#"x-y":AA#])
+$ fvi --no-read --write-format=debug:compact '#"Odd Tag"([: "x-y": AA :])'
+#"Odd Tag"([:"x-y":AA:])
 
 $ fvi --no-read --write-format=debug 'globals' one
 #core.Globals {
@@ -618,7 +618,7 @@ form: `fvj1:` and compact JSON with keys in code point order.
 $ fvi --write-format=fvj1 <<<'#Donut@2 { filled: false, coated: true }'
 fvj1:{"/Donut@2":{"coated":true,"filled":false}}
 
-$ fvi --write-format=fvj1 <<<'[1, 2., [# 0x 01 #], undefined]'
+$ fvi --write-format=fvj1 <<<'[1, 2., [: 0x 01 :], undefined]'
 fvj1:[{"/BigInt@1":"AQ"},2,{"/Bytes@1":"AQ"},{"/Undefined@1":null}]
 ```
 

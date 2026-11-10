@@ -74,8 +74,8 @@ fvi: stdin: In step `["value"]`: Cannot index a value of type `durationNsec`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-[#fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA#]
-[#fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA#]
+[:fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA:]
+[:fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA:]
 --
 
 #

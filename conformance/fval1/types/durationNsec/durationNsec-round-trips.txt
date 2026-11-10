@@ -111,7 +111,7 @@ indented-6.fval:
 --
 
 compact-6.fval:
-[ ##durationNsec(1),##durationNsec(2)]
+[##durationNsec(1),##durationNsec(2)]
 --
 
 $ fvi --write-format=compact < indented-6.fval

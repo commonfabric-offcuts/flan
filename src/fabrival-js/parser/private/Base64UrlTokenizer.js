@@ -4,11 +4,12 @@ import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
 /**
- * Tokenizer for the base64 digits of a `[# #]` form: runs over the base64url
- * alphabet plus the characters a standard-base64 or padded text would have
- * (`+`, `/`, `=`), so that the parser can report those topically rather than
- * as stray characters; or punctuation (recognized so that the parser can name
- * a wrong token). The parser takes the runs together and validates them.
+ * Tokenizer for the base64 digits of a hash form (the bracketed form of a
+ * `bytes` or `hash` value): runs over the base64url alphabet plus the
+ * characters a standard-base64 or padded text would have (`+`, `/`, `=`), so
+ * that the parser can report those topically rather than as stray
+ * characters; or punctuation (recognized so that the parser can name a wrong
+ * token). The parser takes the runs together and validates them.
  */
 export class Base64UrlTokenizer extends BaseTokenizer {
   /**

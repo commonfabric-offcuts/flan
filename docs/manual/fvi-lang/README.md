@@ -65,7 +65,7 @@ chapter specifies them. The additions:
   may stand at a value position: an array element (`[1, (value)]`), a hole
   count (`[void * (n)]`), a record key or value
   (`{ (k): (value.length) }`), an instance's tag (`#(t)(1)`), or a hash's
-  tag or payload (`[# (t): (b) #]`); and the parentheses of the payload of an
+  tag or payload (`[: (t): (b) :]`); and the parentheses of the payload of an
   instance or a primitive form hold an expression themselves
   (`#Tag@1(value.length)`, `##epochDay(value["day"])`). Such a literal is a
   **construction**, which builds its value each time it is evaluated. In
@@ -135,14 +135,14 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   with a string `value` fails with ``Bad payload for `epochDay`: expected a
   value of type `integer`; got `string`.``).
 * Nothing else in a literal is a value position: not the digits of a `bytes`
-  value or of a hash payload (the payload as a whole is the position, so `[#
-  fid1: (b) #]` is a construction but `[# fid1: 0x (b) #]` is a syntax error),
-  and not the text of a string or of a quoted symbol or tag (a string has no
-  interpolation). A part is a single expression in parentheses, just as a
-  parenthesized base is, so it may refer to variables, have steps, and hold
-  parentheses and constructions of its own: `[((value)), [(value[0]), ([1,
-  (value[1])])]]`. A literal with no parts is not a construction but a value,
-  as it always is.
+  value or of a hash payload (the payload as a whole is the position, so
+  `[: fid1: (b) :]` is a construction but `[: fid1: 0x (b) :]` is a syntax
+  error), and not the text of a string or of a quoted symbol or tag (a string
+  has no interpolation). A part is a single expression in parentheses, just
+  as a parenthesized base is, so it may refer to variables, have steps, and
+  hold parentheses and constructions of its own: `[((value)), [(value[0]),
+  ([1, (value[1])])]]`. A literal with no parts is not a construction but a
+  value, as it always is.
 * A base may also be a **parenthesized expression**: `(` then a single
   expression (a base and its steps, not a list, so a `;` inside the parentheses
   is a syntax error, as is an empty `()`) then `)`. It evaluates to that
@@ -150,11 +150,8 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   `(value["a"]).length`, `((1)).type`. Inside the parentheses, a variable is the
   reference it is anywhere else. A `(` always opens a parenthesized expression;
   an instance begins with a `#`, a primitive form with `##`, and the bracketed
-  literal forms `[# #]` with the two-character token `[#`, so a lone `[` always
-  begins an array. (As in FVAL1, `[#` is that token wherever it appears, so an
-  array literal whose first element is an instance or a primitive form needs
-  whitespace after its `[`: `[ #Tag@1(1)]`, `[ ##epochDay(7)]`.) A `/` begins
-  nothing but a comment.
+  literal forms `[: :]` with the two-character token `[:`, so a lone `[` always
+  begins an array. A `/` begins nothing but a comment.
 * Steps after a literal apply to the literal's value. For an instance, that is
   the instance, whichever form its payload takes: in `#Tag@1 [1, 2][0]` the
   `[0]` is a step on the instance (an error, since an instance has no bracket
@@ -260,8 +257,8 @@ $ fvi '{ a: 1 }["a"]; "漢字".displayWidth; value' <<<'"x"'
 4
 "x"
 
-$ fvi '[# 0x 0102 #].hash' <<<'null'
-[# fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig #]
+$ fvi '[: 0x 0102 :].hash' <<<'null'
+[: fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig :]
 ```
 
 Parentheses make any expression a base:
@@ -404,7 +401,7 @@ recordKey      ::= identifier | wholeNumber | string
 instance       ::= "#" (tag | part) formPayload
 primitiveForm  ::= "##" typeName formPayload
 formPayload    ::= "(" expression ")" | array | record
-hash           ::= "[#" (tag | part) ":" (payload | part) "#]"
+hash           ::= "[:" (tag | part) ":" (payload | part) ":]"
 tag            ::= (component ".")* component ("@" version)? | string
 
 a[k]  is defined as  a."[]"(k)

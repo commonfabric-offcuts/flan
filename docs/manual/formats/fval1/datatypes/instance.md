@@ -61,20 +61,15 @@ describes; a value written there means the same as in FVAL1.
   between, as a symbol's name follows its `@`: `# Abc@1(1)` is a syntax
   error.
 * An unquoted tag is a token: no whitespace anywhere in it, as with `@` on a
-  symbol and `/` on a primitive form, and no empty component. So `a .b`,
+  symbol and `##` on a primitive form, and no empty component. So `a .b`,
   `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax errors, as are
   `a.1`, `Abc@0`, and `Abc@01`, in the `fvi` language too.
 * Whitespace and comments between the tag and the `(`, `[`, or `{` are
   optional: `#Abc@1[1]` and `#Abc@1 [1]` are the same.
 * The payload can be any value. Both the tag and the payload are required:
   `#Abc@1` and `#Abc@1()` are syntax errors. A payload other than an array
-  or a record takes the parentheses: `#Abc@1 1` and `#Abc@1 [# 0x 01 #]` are
-  syntax errors, where `#Abc@1(1)` and `#Abc@1([# 0x 01 #])` are not.
-* `[#` is always one token, the opener of a [`bytes`](bytes.md) or
-  [`hash`](hash.md) form, wherever it appears. So an array whose first
-  element is an instance needs whitespace (or a comment) between its `[` and
-  the instance's `#`: `[ #Abc@1(1)]` is an array, and `[#Abc@1(1)]` is a
-  syntax error.
+  or a record takes the parentheses: `#Abc@1 1` and `#Abc@1 [: 0x 01 :]` are
+  syntax errors, where `#Abc@1(1)` and `#Abc@1([: 0x 01 :])` are not.
 
 Examples:
 
@@ -84,7 +79,7 @@ Examples:
 #Tag@5(123)
 #SomeOtherTag@23 [true, false, "yes!"]
 #com.example.Widget@2 { size: 3 }
-[ #Zoop@1(@boop), #Zoop@1(@beep)]
+[#Zoop@1(@boop), #Zoop@1(@beep)]
 ```
 
 and, in a program but not in FVAL1:
@@ -116,7 +111,7 @@ The [primitive form](README.md#primitives-and-the-primitive-form),
 place of `#` and a primitive type name in place of the tag. The two markers
 are different tokens: `##epochDay(7)` is an `epochDay`, while `#epochDay(7)`
 is an instance tagged `epochDay` (which only a program can write, since the
-tag has no version). (A byte array is written in the `[# ... #]` form, as
+tag has no version). (A byte array is written in the `[: ... :]` form, as
 [`bytes`](bytes.md) describes.)
 
 ### Tags in interchange
@@ -166,10 +161,6 @@ The `core.` namespace above follows these.
   instance's own level, so its lines break as they would with no instance
   around it: `#Bag@1 [`, then the elements one level in, then `]` on a line
   of its own; and `#Bag@1 []` when it is empty.
-* Wherever an instance is the first element of an array, there is a space
-  between the array's `[` and the instance's `#`, in both forms, so that the
-  text does not begin a `[#` form: `[ #Zoop@1(@boop),#Bag@1[ #Zoop@1(1)]]`.
-  (In simple indented form a non-empty array's `[` ends its line anyway.)
 
 ```
 $ fvi <<<'#Donut@2 { filled: false, coated: true }'
@@ -187,11 +178,8 @@ $ fvi <<<'#Bag@1 [1, 2]'
 $ fvi <<<'#Zoop@1(@boop)'
 #Zoop@1(@boop)
 
-$ fvi --write-format=compact <<<'[ #Zoop@1(@boop), #Bag@1 [ #Zoop@1(1)]]'
-[ #Zoop@1(@boop),#Bag@1[ #Zoop@1(1)]]
-
-$ fvi <<<'[#Zoop@1(@boop)]'
-fvi: stdin:1:9: Unexpected token `(`; expected `:`.
+$ fvi --write-format=compact <<<'[#Zoop@1(@boop), #Bag@1 [#Zoop@1(1)]]'
+[#Zoop@1(@boop),#Bag@1[#Zoop@1(1)]]
 
 $ fvi <<<'#"Odd Tag"(1)'
 fvi: stdin:1:2: Instance tag `"Odd Tag"` is outside the FVAL1 type tag syntax.

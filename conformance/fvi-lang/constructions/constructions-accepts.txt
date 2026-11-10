@@ -89,10 +89,10 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  '##unavailable { reason: (value["reason"]) }; [ ##epochDay(value["day"])]' \
+  '##unavailable { reason: (value["reason"]) }; [##epochDay(value["day"])]' \
   < day.fval
 ##unavailable{reason:"pending"}
-[ ##epochDay(7)]
+[##epochDay(7)]
 --
 
 $ fvi --write-format=compact \
@@ -125,17 +125,17 @@ $ fvi --no-read --write-format=compact '#(@"Odd Tag")((1)).tag; #(@widget)(1).ta
 @widget
 --
 
-$ fvi --no-read --write-format=compact '[# (@fid1): ([# 0x 01 #]) #].tag; [# (@fid1): AQ #]'
+$ fvi --no-read --write-format=compact '[: (@fid1): ([: 0x 01 :]) :].tag; [: (@fid1): AQ :]'
 @fid1
-[#fid1:AQ#]
+[:fid1:AQ:]
 --
 
-$ fvi --no-read --write-format=compact '[# fid1: ([# 0x 0102 #]) #]; [# fid1:([# 0x 01 #]) #]'
-[#fid1:AQI#]
-[#fid1:AQ#]
+$ fvi --no-read --write-format=compact '[: fid1: ([: 0x 0102 :]) :]; [: fid1:([: 0x 01 :]) :]'
+[:fid1:AQI:]
+[:fid1:AQ:]
 --
 
-$ fvi --no-read --write-format=compact '[# boop: ([# 0x 010203 #]) #].bytes.length'
+$ fvi --no-read --write-format=compact '[: boop: ([: 0x 010203 :]) :].bytes.length'
 3
 --
 

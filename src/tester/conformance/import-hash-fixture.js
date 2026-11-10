@@ -14,7 +14,7 @@
  * entry's `text` as a `value.fvj1` section, and one command which reads it
  * as FVJ1 and evaluates `value.hashUsing(@fid1); value.hash` (`fid1` being
  * the language's default algorithm), expecting the entry's hash in compact
- * form, `[#fid1:<base64url>#]`, twice. The unit test
+ * form, `[:fid1:<base64url>:]`, twice. The unit test
  * `fabrival/test/hashFixture.test.js` checks the `stream` and `digest` of
  * every entry in-process; these cases check the same hashes through the
  * CLI.
@@ -108,7 +108,7 @@ function caseTextOf(fvi, entry) {
     throw new Error(`Unexpected hash string: ${entry.hash.string}`);
   }
 
-  const expected = `[#fid1:${match[1]}#]\n`;
+  const expected = `[:fid1:${match[1]}:]\n`;
   const writer   = new CaseWriter();
   const args     = ['--read-format=fvj1', '--write-format=compact'];
 

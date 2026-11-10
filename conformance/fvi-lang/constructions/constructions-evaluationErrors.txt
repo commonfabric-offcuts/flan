@@ -36,24 +36,24 @@ fvi: In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `
 --
 exit 1
 
-$ fvi --no-read '[# ("fid1"): AQ #]'
+$ fvi --no-read '[: ("fid1"): AQ :]'
 --
 stderr:
 fvi: In hash tag `("fid1")`: Hash tag must be a value of type `symbol`; got `string`.
 --
 exit 1
 
-$ fvi --no-read '[# x: ("s") #]'
+$ fvi --no-read '[: x: ("s") :]'
 --
 stderr:
 fvi: In hash payload `("s")`: Hash payload must be a value of type `bytes`; got `string`.
 --
 exit 1
 
-$ fvi --no-read '[# x: ([# 0x #]) #]'
+$ fvi --no-read '[: x: ([: 0x :]) :]'
 --
 stderr:
-fvi: In hash payload `([# 0x #])`: Hash payload must be non-empty.
+fvi: In hash payload `([: 0x :])`: Hash payload must be non-empty.
 --
 exit 1
 

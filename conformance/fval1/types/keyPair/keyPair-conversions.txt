@@ -3,29 +3,29 @@
 #
 
 source-1.fval:
-##keyPair { publicKey: [# 0x 01 #], privateKey: [# 0x 02 #], algorithm: "Ed25519" }
+##keyPair { publicKey: [: 0x 01 :], privateKey: [: 0x 02 :], algorithm: "Ed25519" }
 --
 
 $ fvi --write-format=compact < source-1.fval
-##keyPair{algorithm:"Ed25519",privateKey:[#0x 02#],publicKey:[#0x 01#]}
+##keyPair{algorithm:"Ed25519",privateKey:[:0x 02:],publicKey:[:0x 01:]}
 --
 
 source-2.fval:
-##keyPair{algorithm:"Ed25519",privateKey:[#0x 02#],publicKey:[#0x 01#]}
+##keyPair{algorithm:"Ed25519",privateKey:[:0x 02:],publicKey:[:0x 01:]}
 --
 
 $ fvi --write-format=simple-indented < source-2.fval
 ##keyPair {
   algorithm: "Ed25519",
-  privateKey: [# 0x 02 #],
-  publicKey: [# 0x 01 #]
+  privateKey: [: 0x 02 :],
+  publicKey: [: 0x 01 :]
 }
 --
 
 source-3.fval:
-##keyPair { "algorithm": "a", "publicKey": [# 0X 0A #], "privateKey": [# 0x 0b #] }
+##keyPair { "algorithm": "a", "publicKey": [: 0X 0A :], "privateKey": [: 0x 0b :] }
 --
 
 $ fvi --write-format=compact < source-3.fval
-##keyPair{algorithm:"a",privateKey:[#0x 0b#],publicKey:[#0x 0a#]}
+##keyPair{algorithm:"a",privateKey:[:0x 0b:],publicKey:[:0x 0a:]}
 --

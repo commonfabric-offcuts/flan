@@ -10,6 +10,6 @@ fvj1:{"/quote":{"/":1}}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:jvif1DkdFInjn7a4m7H-fymNfcyNrgtPhHac30HDB1k#]
-[#fid1:jvif1DkdFInjn7a4m7H-fymNfcyNrgtPhHac30HDB1k#]
+[:fid1:jvif1DkdFInjn7a4m7H-fymNfcyNrgtPhHac30HDB1k:]
+[:fid1:jvif1DkdFInjn7a4m7H-fymNfcyNrgtPhHac30HDB1k:]
 --

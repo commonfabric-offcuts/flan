@@ -64,8 +64,8 @@ fvi: stdin: In step `["flavor"]`: Cannot index a value of type `instance`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-[#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#]
-[#fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc#]
+[:fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc:]
+[:fid1:8AbuF4veQ-XSuV5AwyIRnYfXaABvYlBIFXdIfADucTc:]
 --
 
 #
@@ -100,11 +100,11 @@ $ fvi --write-format=compact \
 --
 
 #
-# Value: #Ver@10([# 0x 00 ff #])
+# Value: #Ver@10([: 0x 00 ff :])
 #
 
 value-4.fval:
-#Ver@10([# 0x 00 ff #])
+#Ver@10([: 0x 00 ff :])
 --
 
 $ fvi --write-format=compact \
@@ -114,7 +114,7 @@ $ fvi --write-format=compact \
 @bytes
 2
 255
-[#0x 00ff#]
+[:0x 00ff:]
 --
 
 #
@@ -129,6 +129,6 @@ $ fvi --write-format=compact \
   'value.type; value.tag; value.hashUsing(@fid1); value.hash' < value-5.fval
 @instance
 @Bytes@1
-[#fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg#]
-[#fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg#]
+[:fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg:]
+[:fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg:]
 --

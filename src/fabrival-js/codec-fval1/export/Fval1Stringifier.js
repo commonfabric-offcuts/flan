@@ -81,11 +81,6 @@ export class Fval1Stringifier {
       case 'array': {
         const elements = value.elements;
         out.emit(SpanKind.DELIMITER, '[');
-        if ((elements.length !== 0)
-            && Fval1Stringifier.#HASH_LED.has(elements[0].typeName)) {
-          // `[#` would be a hash form's opener.
-          out.emit(SpanKind.WHITESPACE, ' ');
-        }
         for (let i = 0; i < elements.length; i++) {
           if (i !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
@@ -104,23 +99,23 @@ export class Fval1Stringifier {
 
       case 'bytes': {
         const bytes = value.value;
-        out.emit(SpanKind.DELIMITER, '[#');
+        out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
         out.emit(SpanKind.KEYWORD, '0x');
         if (bytes.length !== 0) {
           out.emit(SpanKind.WHITESPACE, ' ');
           out.emit(SpanKind.BYTES,
             Fval1Stringifier.#hexOf(bytes, 0, bytes.length));
         }
-        out.emit(SpanKind.DELIMITER, '#]');
+        out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
         break;
       }
 
       case 'hash': {
-        out.emit(SpanKind.DELIMITER, '[#');
+        out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
         out.emit(SpanKind.TYPE, this._impl_tagText(value.tag.string, true));
         out.emit(SpanKind.PUNCTUATION, ':');
         out.emit(SpanKind.BYTES, Base64Url.encode(value.bytes.value));
-        out.emit(SpanKind.DELIMITER, '#]');
+        out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
         break;
       }
 
@@ -250,7 +245,7 @@ export class Fval1Stringifier {
     const perLine = Fval1Stringifier.#HASH_CHARS_PER_LINE;
     const inner   = indent + Fval1Stringifier.#INDENT;
 
-    out.emit(SpanKind.DELIMITER, '[#');
+    out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
     out.emit(SpanKind.WHITESPACE, ' ');
     out.emit(SpanKind.TYPE, this._impl_tagText(hash.tag.string, true));
     out.emit(SpanKind.PUNCTUATION, ':');
@@ -267,7 +262,7 @@ export class Fval1Stringifier {
       out.newline(indent);
     }
 
-    out.emit(SpanKind.DELIMITER, '#]');
+    out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
   }
 
   /**
@@ -416,15 +411,16 @@ export class Fval1Stringifier {
   static #INDENT = '  ';
 
   /**
-   * @type {Set<string>} The types whose text begins with a `#`: an instance
-   * and the types written only in the primitive form. Such a value first in
-   * an array is written with a space after the `[`, which `[#` would
-   * otherwise make a hash form's opener.
+   * @type {string} The opener of a hash form, the bracketed form of a
+   * `bytes` or `hash` value. This and {@link #HASH_FORM_CLOSER} are the one
+   * place the writers spell the form's delimiters.
    */
-  static #HASH_LED = new Set([
-    'instance', 'durationDay', 'durationNsec', 'epochDay', 'epochNsec',
-    'keyPair', 'regExp', 'unavailable'
-  ]);
+  static #HASH_FORM_OPENER = '[:';
+
+  /**
+   * @type {string} The closer of a hash form; see {@link #HASH_FORM_OPENER}.
+   */
+  static #HASH_FORM_CLOSER = ':]';
 
   /**
    * @type {number} How many bytes of a `bytes` value fit on one line in
@@ -634,13 +630,13 @@ export class Fval1Stringifier {
     const inner   = indent + Fval1Stringifier.#INDENT;
 
     if (bytes.length === 0) {
-      out.emit(SpanKind.DELIMITER, '[#');
+      out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
       out.emit(SpanKind.KEYWORD, '0x');
-      out.emit(SpanKind.DELIMITER, '#]');
+      out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
       return;
     }
 
-    out.emit(SpanKind.DELIMITER, '[#');
+    out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
     out.emit(SpanKind.WHITESPACE, ' ');
     out.emit(SpanKind.KEYWORD, '0x');
 
@@ -666,7 +662,7 @@ export class Fval1Stringifier {
       out.newline(indent);
     }
 
-    out.emit(SpanKind.DELIMITER, '#]');
+    out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
   }
 
   /**

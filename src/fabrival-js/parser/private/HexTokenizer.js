@@ -4,10 +4,11 @@ import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
 /**
- * Tokenizer for the hex digits of a `[# #]` form, after its `0x` marker: runs
- * of word characters (which the parser validates as hex digits, taking the
- * runs together), and punctuation (of which only `#]` is valid there; the
- * rest is recognized so that the parser can name a wrong token).
+ * Tokenizer for the hex digits of a hash form (the bracketed form of a
+ * `bytes` or `hash` value), after its `0x` marker: runs of word characters
+ * (which the parser validates as hex digits, taking the runs together), and
+ * punctuation (of which only the form's closer is valid there; the rest is
+ * recognized so that the parser can name a wrong token).
  */
 export class HexTokenizer extends BaseTokenizer {
   /**

@@ -74,8 +74,8 @@ fvi: stdin: In step `["value"]`: Cannot index a value of type `epochNsec`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-[#fid1:m3q150Hqy0fGoyW5sQNxFX-RRHyXV3zy_2uCPUj_5rQ#]
-[#fid1:m3q150Hqy0fGoyW5sQNxFX-RRHyXV3zy_2uCPUj_5rQ#]
+[:fid1:m3q150Hqy0fGoyW5sQNxFX-RRHyXV3zy_2uCPUj_5rQ:]
+[:fid1:m3q150Hqy0fGoyW5sQNxFX-RRHyXV3zy_2uCPUj_5rQ:]
 --
 
 #

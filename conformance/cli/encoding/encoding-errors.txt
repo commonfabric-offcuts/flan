@@ -8,22 +8,22 @@ plain.txt: values
 --
 
 bom.txt: values
-[# 0x efbbbf #] "1\n"
+[: 0x efbbbf :] "1\n"
 --
 
 invalid.txt: values
-"1 " [# 0x ff #] "\n"
+"1 " [: 0x ff :] "\n"
 --
 
 #
 # A value, then a sequence cut off by the end of the input.
 #
 truncated.txt: values
-"1 " [# 0x e282 #]
+"1 " [: 0x e282 :]
 --
 
 control.txt: values
-"\"a" [# 0x 01 #] "b\"\n"
+"\"a" [: 0x 01 :] "b\"\n"
 --
 
 $ fvi < plain.txt

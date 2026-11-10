@@ -131,7 +131,7 @@ indented-6.fval:
 --
 
 compact-6.fval:
-[ ##unavailable{reason:"pending"},##unavailable{errorKind:"sync",reason:"error"}]
+[##unavailable{reason:"pending"},##unavailable{errorKind:"sync",reason:"error"}]
 --
 
 $ fvi --write-format=compact < indented-6.fval

@@ -10,6 +10,6 @@ fvj1:{"/Bytes@1":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:h7hHNWmBP0P3coDJvlMfgTVAhXc7g0g6yMcmNKbLZv8#]
-[#fid1:h7hHNWmBP0P3coDJvlMfgTVAhXc7g0g6yMcmNKbLZv8#]
+[:fid1:h7hHNWmBP0P3coDJvlMfgTVAhXc7g0g6yMcmNKbLZv8:]
+[:fid1:h7hHNWmBP0P3coDJvlMfgTVAhXc7g0g6yMcmNKbLZv8:]
 --

@@ -5,7 +5,7 @@
 #
 
 reject-1.fvi:
-[# "": #]
+[: "": :]
 -- no-newline
 
 $ fvi --no-read --load-from=reject-1.fvi

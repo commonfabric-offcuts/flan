@@ -92,7 +92,7 @@ $ fvi --read-format=fvj1 --write-format=compact < source-11.fvj1
 --
 
 source-12.fval:
-[# 0x 0102 #]
+[: 0x 0102 :]
 --
 
 $ fvi --write-format=fvj1 < source-12.fval
@@ -100,7 +100,7 @@ fvj1:{"/Bytes@1":"AQI"}
 --
 
 source-13.fval:
-[#0x#]
+[:0x:]
 --
 
 $ fvi --write-format=fvj1 < source-13.fval
@@ -108,7 +108,7 @@ fvj1:{"/Bytes@1":""}
 --
 
 source-14.fval:
-[# sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg #]
+[: sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg :]
 --
 
 $ fvi --write-format=fvj1 < source-14.fval
@@ -120,7 +120,7 @@ fvj1:{"/Hash@1":{"tag":"sha256","hash":"n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDw
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-15.fvj1
-[#sha256:n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg#]
+[:sha256:n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg:]
 --
 
 #
@@ -128,7 +128,7 @@ $ fvi --read-format=fvj1 --write-format=compact < source-15.fvj1
 # syntax is refused: see `fvj1/encodingErrors/`.)
 #
 source-16.fval:
-[# a.b@1: AA #]
+[: a.b@1: AA :]
 --
 
 $ fvi --write-format=fvj1 < source-16.fval
@@ -176,7 +176,7 @@ fvj1:{"/DurationDay@1":"AA"}
 --
 
 source-22.fval:
-##keyPair { algorithm: "Ed25519", publicKey: [# 0x 01 #], privateKey: [# 0x 02 #] }
+##keyPair { algorithm: "Ed25519", publicKey: [: 0x 01 :], privateKey: [: 0x 02 :] }
 --
 
 $ fvi --write-format=fvj1 < source-22.fval
@@ -188,7 +188,7 @@ fvj1:{"/KeyPair@1":{"publicKey":"AQ","algorithm":"Ed25519","privateKey":"Ag"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-23.fvj1
-##keyPair{algorithm:"Ed25519",privateKey:[#0x 02#],publicKey:[#0x 01#]}
+##keyPair{algorithm:"Ed25519",privateKey:[:0x 02:],publicKey:[:0x 01:]}
 --
 
 source-24.fval:
@@ -311,7 +311,7 @@ fvj1:{"/object":{"/Bytes@1":{"/Bytes@1":"AQ"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-38.fvj1
-{"/Bytes@1":[#0x 01#]}
+{"/Bytes@1":[:0x 01:]}
 --
 
 source-39.fval:

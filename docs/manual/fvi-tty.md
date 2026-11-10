@@ -45,7 +45,7 @@ The output is a sequence of spans, each of one kind:
 |               | hole run; in FVJ1, a comma or a colon.                       |
 | `delimiter`   | A bracket or brace, the parentheses around the payload of an |
 |               | instance or a primitive form, or a delimiter of the hash     |
-|               | and bytes forms (`[#`, `#]`); in FVJ1, a bracket or brace.   |
+|               | and bytes forms (`[:`, `:]`); in FVJ1, a bracket or brace.   |
 | `key`         | A record key, quoted or not; in FVJ1, an object key.         |
 | `string`      | A string, quotes included.                                   |
 | `integer`     | An integer, including the count of a `void * <N>` hole run.  |

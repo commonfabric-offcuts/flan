@@ -14,7 +14,7 @@ producer and consumer of a value to agree on what it denotes.
 ## Syntax
 
 ```
-hash    ::= "[#" tag ":" payload "#]"
+hash    ::= "[:" tag ":" payload ":]"
 tag     ::= (component ".")* component ("@" version)?
 version ::= [1-9] [0-9]*
 payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
@@ -39,8 +39,8 @@ payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
 * The payload is the hash's bytes as digits in a base, optionally introduced
   by a **base marker**, `0x` for hex or `base64` for URL-safe base64, exactly
   as in a [`bytes`](bytes.md) value; with no marker, the digits are base64.
-  A marker is a token which must be followed by whitespace (`[#fid1:0x
-  0102#]`, never `[#fid1:0x0102#]`); whitespace is otherwise allowed anywhere
+  A marker is a token which must be followed by whitespace (`[:fid1:0x
+  0102:]`, never `[:fid1:0x0102:]`); whitespace is otherwise allowed anywhere
   between digits.
 * Base64 digits use the alphabet `A`-`Z`, `a`-`z`, `0`-`9`, `-`, and `_`. The
   standard base64 characters `+` and `/` are syntax errors, as is `=`
@@ -49,31 +49,26 @@ payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
   count of digits that is 1 more than a multiple of 4 can never be valid.
 * The payload must be non-empty: at least one byte, so at least two base64
   digits or two hex digits.
-* `[#` is one token wherever it appears, the opener of a hash or a
-  [`bytes`](bytes.md) value. So `[#Abc@1(1)]` is read as a hash whose tag
-  `Abc@1` lacks its `:` (a syntax error), not as an array holding an
-  [`instance`](instance.md); that array is written with whitespace after its
-  `[`, `[ #Abc@1(1)]`, which is how the writers write it. The same goes for
-  a [primitive form](README.md#primitives-and-the-primitive-form):
-  `[##epochDay(7)]` is `[#` and then a stray `#` (a syntax error), and the
-  array is `[ ##epochDay(7)]`.
+* The delimiters `[:` and `:]` are each one token, the same ones a
+  [`bytes`](bytes.md) value uses, so nothing may come between their two
+  characters.
 
 Examples:
 
 ```
-[# sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg #]
-[# md5: CY9rzUYh03PK3k6DJie09g #]
-[# goodHash7: AAECAwQFBgcI #]
-[# goodHash7: base64 AAEC AwQF BgcI #]
-[# goodHash7: 0x 00010203 04050607 08 #]
-[# com.example.digest@2: AA #]
-[#x:AA#]
+[: sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg :]
+[: md5: CY9rzUYh03PK3k6DJie09g :]
+[: goodHash7: AAECAwQFBgcI :]
+[: goodHash7: base64 AAEC AwQF BgcI :]
+[: goodHash7: 0x 00010203 04050607 08 :]
+[: com.example.digest@2: AA :]
+[:x:AA:]
 ```
 
 Like every primitive, a `hash` can also be written in the long-hand
 [primitive form](README.md#primitives-and-the-primitive-form), which names the
 type and then gives the value as its payload:
-`##hash([# md5: CY9rzUYh03PK3k6DJie09g #])`. This spelling is never used on
+`##hash([: md5: CY9rzUYh03PK3k6DJie09g :])`. This spelling is never used on
 output.
 
 ### Output forms
@@ -83,29 +78,29 @@ output.
   quotes a tag that does not fit the unquoted syntax.)
 * The payload is always base64 with no marker, whichever base it was written
   in.
-* In compact form there are no spaces: `[#tag:payload#]`.
+* In compact form there are no spaces: `[:tag:payload:]`.
 * In simple indented form, with a payload of 48 characters or fewer: on a
-  single line, a single space separating the parts, as in `[# tag: payload #]`.
+  single line, a single space separating the parts, as in `[: tag: payload :]`.
 * In simple indented form, with a payload of more than 48 characters:
-  * `[# tag:` on its own line.
+  * `[: tag:` on its own line.
   * Payload lines at one deeper indentation level, with up to 48 characters
     per line.
-  * `#]` on its own line.
+  * `:]` on its own line.
 
 ```
 $ fvi <<<$'
-  [# goodHash7: AAECAwQFBgcI #]
-  [# a.digest@1: 0x 000102030405060708  #]'
-[# goodHash7: AAECAwQFBgcI #]
-[# a.digest@1: AAECAwQFBgcI #]
+  [: goodHash7: AAECAwQFBgcI :]
+  [: a.digest@1: 0x 000102030405060708  :]'
+[: goodHash7: AAECAwQFBgcI :]
+[: a.digest@1: AAECAwQFBgcI :]
 
-$ fvi --write-format=compact <<<'[# goodHash7: AAECAwQFBgcI #]'
-[#goodHash7:AAECAwQFBgcI#]
+$ fvi --write-format=compact <<<'[: goodHash7: AAECAwQFBgcI :]'
+[:goodHash7:AAECAwQFBgcI:]
 
-$ fvi <<<'[# "abc def": AA #]'
+$ fvi <<<'[: "abc def": AA :]'
 fvi: stdin:1:4: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
 
-$ fvi --no-read '[# "abc def": AA #]'
+$ fvi --no-read '[: "abc def": AA :]'
 fvi: Cannot write the hash tag `abc def` as FVAL1.
 ```
 
@@ -122,18 +117,16 @@ FVAL1.
 * `.bytes` -- Gets the payload, as a byte array.
 
 ```
-$ fvi 'value.tag' <<<'[# goodHash7: AAECAwQFBgcI #]'
+$ fvi 'value.tag' <<<'[: goodHash7: AAECAwQFBgcI :]'
 @goodHash7
 
-$ fvi 'value.tag.string' <<<'[# fid1: AAECAwQFBgcI #]'
+$ fvi 'value.tag.string' <<<'[: fid1: AAECAwQFBgcI :]'
 "fid1"
 
-$ fvi 'value.bytes' <<<'[# goodHash7: AAECAwQFBgcI #]'
-[# 0x
-  00010203 04050607 08
-#]
+$ fvi 'value.bytes' <<<'[: goodHash7: AAECAwQFBgcI :]'
+[: 0x 00010203 04050607 08 :]
 
-$ fvi 'value.bytes.length' <<<'[# goodHash7: AAECAwQFBgcI #]'
+$ fvi 'value.bytes.length' <<<'[: goodHash7: AAECAwQFBgcI :]'
 9
 ```
 

@@ -10,6 +10,6 @@ fvj1:{"10":"ten","2":"two","a":"a"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:nlU3mipv9WBOptS4VgGYb1W72NqgSO_q--M-vZM_tSw#]
-[#fid1:nlU3mipv9WBOptS4VgGYb1W72NqgSO_q--M-vZM_tSw#]
+[:fid1:nlU3mipv9WBOptS4VgGYb1W72NqgSO_q--M-vZM_tSw:]
+[:fid1:nlU3mipv9WBOptS4VgGYb1W72NqgSO_q--M-vZM_tSw:]
 --

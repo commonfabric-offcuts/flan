@@ -30,13 +30,13 @@ undefined
 @sym
 --
 
-$ fvi --write-format=compact '[1, 2]; { a: 1 }; #T@1(2); ##epochDay(7); [# 0x 0102 #]; [# x: AAEC #]' < null.fval
+$ fvi --write-format=compact '[1, 2]; { a: 1 }; #T@1(2); ##epochDay(7); [: 0x 0102 :]; [: x: AAEC :]' < null.fval
 [1,2]
 {a:1}
 #T@1(2)
 ##epochDay(7)
-[#0x 0102#]
-[#x:AAEC#]
+[:0x 0102:]
+[:x:AAEC:]
 --
 
 #
@@ -70,25 +70,21 @@ fvi: stdin: In step `[0]`: Cannot index a value of type `instance`.
 exit 1
 
 #
-# As in FVAL1, `[#` is always one token, so an array literal whose first
-# element is an instance needs whitespace after its `[`.
+# As in FVAL1, an array literal's `[` and an instance's `#` may touch, with
+# or without whitespace between.
 #
-$ fvi --write-format=compact '[ #T@1(1)][0]; [ #T@2 [2]]' < null.fval
+$ fvi --write-format=compact '[#T@1(1)][0]; [#T@2 [2]]' < null.fval
 #T@1(1)
-[ #T@2[2]]
+[#T@2[2]]
 --
 
-$ fvi --write-format=compact '[#T@1(1)][0]' < null.fval
+$ fvi --write-format=compact '[ #T@1(1)][0]' < null.fval
+#T@1(1)
 --
-stderr:
-fvi: Invalid expression: 1:6: Unexpected token `(`; expected `:`.
-Try `fvi --help`.
---
-exit 2
 
-$ fvi --write-format=compact '[# 0x 0102 #].hash; [1].hashUsing(@fid1); [# x: AAEC #].bytes.length' < null.fval
-[#fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig#]
-[#fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk#]
+$ fvi --write-format=compact '[: 0x 0102 :].hash; [1].hashUsing(@fid1); [: x: AAEC :].bytes.length' < null.fval
+[:fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig:]
+[:fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk:]
 3
 --
 

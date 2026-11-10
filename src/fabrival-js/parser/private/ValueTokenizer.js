@@ -29,20 +29,20 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * @type {?number} The position of the token right after an instance
-   * opener `#`, a primitive form opener `##`, or a hash opener `[#` (the tag
-   * or name, if there is one), once that
-   * token has been scanned, or `null` when the token scanned last was not
-   * an opener or that tag. A word scanned at this position is a tag, which
-   * may be hierarchical (`a.b.c@1`); only there: elsewhere a `.` after a word
-   * is its own token (an expression's getter step). Keyed by position, not
-   * by order, so that peeking at the tag (which scans it and then rewinds)
-   * does not use the context up.
+   * opener `#`, a primitive form opener `##`, or a hash form opener (the tag
+   * or name, if there is one), once that token has been scanned, or `null`
+   * when the token scanned last was not an opener or that tag. A word
+   * scanned at this position is a tag, which may be hierarchical
+   * (`a.b.c@1`); only there: elsewhere a `.` after a word is its own token
+   * (an expression's getter step). Keyed by position, not by order, so
+   * that peeking at the tag (which scans it and then rewinds) does not use
+   * the context up.
    */
   #tagPosition = null;
 
   /**
    * @type {boolean} Whether the token scanned last was an instance opener
-   * `#`, a primitive form opener `##`, or a hash opener `[#`, so that the
+   * `#`, a primitive form opener `##`, or a hash form opener, so that the
    * next token scanned may be a tag.
    */
   #afterTagOpen = false;
@@ -78,9 +78,9 @@ export class ValueTokenizer extends BaseTokenizer {
     const token = this.#next(this.#tagPosition === position);
     const text  = token.text;
 
-    this.#afterTagOpen =
-      ((text === '#') || (text === '##') || (text === '[#'))
-      && (token.kind === 'punctuation');
+    this.#afterTagOpen = (token.kind === 'punctuation')
+      && ((text === '#') || (text === '##')
+        || (text === ValueTokenizer.HASH_FORM_OPENER));
 
     return token;
   }
@@ -89,7 +89,7 @@ export class ValueTokenizer extends BaseTokenizer {
    * Scans the next token, with the stream at its first character.
    *
    * @param {boolean} isTag Whether the token is in a tag's place (the token
-   *   right after `#`, `##`, or `[#`).
+   *   right after `#`, `##`, or a hash form opener).
    * @returns {Token} The token.
    */
   #next(isTag) {
@@ -218,13 +218,25 @@ export class ValueTokenizer extends BaseTokenizer {
   //
 
   /**
+   * @type {string} The opener of a hash form, the bracketed form of a
+   * `bytes` or `hash` value. This and {@link #HASH_FORM_CLOSER} are the one
+   * place the reading side spells the form's delimiters.
+   */
+  static HASH_FORM_OPENER = '[:';
+
+  /**
+   * @type {string} The closer of a hash form; see {@link #HASH_FORM_OPENER}.
+   */
+  static HASH_FORM_CLOSER = ':]';
+
+  /**
    * @type {ReadonlyArray<string>} The punctuation tokens of FVAL,
-   * longest first so that the longest match wins. Of the two-character
-   * ones, the first that matches at a position wins, and no two overlap
-   * except at `[##`, which is `[#` and then `#`: `[#` is always one token.
+   * longest first so that the longest match wins. Two of the
+   * two-character ones overlap, at `[:]`, which is `[:` and then `]`: the
+   * one that begins first wins.
    */
   static PUNCTUATION = Object.freeze([
-    '[#', '#]', '##',
+    ValueTokenizer.HASH_FORM_OPENER, ValueTokenizer.HASH_FORM_CLOSER, '##',
     '[', ']', '{', '}', '(', ')', ',', ':', '*', '.', ';', '#'
   ]);
 

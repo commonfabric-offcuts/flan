@@ -224,13 +224,13 @@ fvi: stdin:1:8: Unexpected token `1`; expected `(`, `[`, or `{`.
 exit 1
 
 reject-20.fval:
-#Abc@1 [# 0x 01 #]
+#Abc@1 [: 0x 01 :]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `[#`; expected `(`, `[`, or `{`.
+fvi: stdin:1:8: Unexpected token `[:`; expected `(`, `[`, or `{`.
 --
 exit 1
 
@@ -257,16 +257,17 @@ fvi: stdin:1:10: Expected `,` or `]`.
 exit 1
 
 #
-# `[#` is always one token, the opener of a `[# ... #]` form, so an array
-# whose first element is an instance needs whitespace after its `[`.
+# An array's `[` and an instance's `#` may touch, so `[#Abc@1(1)]` is an
+# array holding an instance, and an error in the instance is reported as
+# one.
 #
 reject-23.fval:
-[#Abc@1(1)]
+[#Abc@1 1]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `(`; expected `:`.
+fvi: stdin:1:9: Unexpected token `1`; expected `(`, `[`, or `{`.
 --
 exit 1

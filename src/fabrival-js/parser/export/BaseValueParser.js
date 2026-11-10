@@ -10,6 +10,7 @@ import { Base64Url, IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
+import { ValueTokenizer } from '#p/ValueTokenizer';
 import { BaseParser } from '#x/BaseParser';
 import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
 
@@ -31,10 +32,12 @@ import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
  * what its grammar does not admit.
  *
  * Ordinary syntax comes from the base class's tokenizer. The digits of a
- * `[# #]` form have their own tokenizers on the same stream, one per base:
- * {@link HexTokenizer} for hex and {@link Base64UrlTokenizer} for base64.
- * Just after `[#`, the parser looks at the stream itself to tell a base
- * marker (a `bytes` value) from a tag (a `hash` value).
+ * hash form (the bracketed form of a `bytes` or `hash` value, delimited by
+ * {@link #HASH_FORM_OPENER} and {@link #HASH_FORM_CLOSER}) have their own
+ * tokenizers on the same stream, one per base: {@link HexTokenizer} for hex
+ * and {@link Base64UrlTokenizer} for base64. Just after the opener, the
+ * parser looks at the stream itself to tell a base marker (a `bytes` value)
+ * from a tag (a `hash` value).
  *
  * A grammar may also admit **parts** at the value positions of a compound
  * literal (FVAL1 admits none): each begins with a `(` where FVAL1 would
@@ -54,10 +57,10 @@ import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
  * without changing anything here.
  */
 export class BaseValueParser extends BaseParser {
-  /** @type {HexTokenizer} Tokenizer for hex digits in a `[# #]` form. */
+  /** @type {HexTokenizer} Tokenizer for hex digits in a hash form. */
   #hexTokenizer;
 
-  /** @type {Base64UrlTokenizer} Tokenizer for base64 digits in a `[# #]`. */
+  /** @type {Base64UrlTokenizer} Tokenizer for base64 digits in a hash form. */
   #base64UrlTokenizer;
 
   /**
@@ -258,12 +261,29 @@ export class BaseValueParser extends BaseParser {
 
       case 'punctuation': {
         switch (token.text) {
-          case '[':  return this.#parseArrayRest();
-          case '{':  return this.#parseRecordRest(token);
-          case '#':  return this.#parseInstanceRest(token);
-          case '##': return this.#parsePrimitiveFormRest(token);
-          case '[#': return this.#parseHashFormRest();
-          case '(':  return this.#partOrMismatch(position, token, 'a value');
+          case '[': {
+            return this.#parseArrayRest();
+          }
+
+          case '{': {
+            return this.#parseRecordRest(token);
+          }
+
+          case '#': {
+            return this.#parseInstanceRest(token);
+          }
+
+          case '##': {
+            return this.#parsePrimitiveFormRest(token);
+          }
+
+          case BaseValueParser.HASH_FORM_OPENER: {
+            return this.#parseHashFormRest();
+          }
+
+          case '(': {
+            return this.#partOrMismatch(position, token, 'a value');
+          }
         }
         break;
       }
@@ -390,9 +410,9 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the hex digits of a `[# #]` form, after the `0x` marker, through
-   * and including the closing `#]`: runs of digits with whitespace between,
-   * taken together.
+   * Parses the hex digits of a hash form, after the `0x` marker, through
+   * and including the closer: runs of digits with whitespace between, taken
+   * together.
    *
    * @param {boolean} allowEmpty Whether no digits at all is acceptable.
    * @returns {FabricBytes} The bytes.
@@ -404,13 +424,13 @@ export class BaseValueParser extends BaseParser {
     for (;;) {
       const token = this.#hexTokenizer.next();
 
-      if (token.isPunctuation('#]')) {
+      if (token.isPunctuation(BaseValueParser.HASH_FORM_CLOSER)) {
         if (!allowEmpty && (run === '')) {
           throw FabrivalSyntaxError.emptyHashPayload(token.location);
         }
         break;
       } else if (token.kind !== 'hexRun') {
-        throw this._prot_mismatch(token, 'hex digits or `#]`');
+        throw this._prot_mismatch(token, BaseValueParser.#HEX_DIGITS_WHAT);
       } else if (!/^[0-9a-fA-F]*$/.test(token.value)) {
         throw FabrivalSyntaxError.invalidHexDigits(token.value, token.location);
       }
@@ -435,10 +455,10 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the base64 digits of a `[# #]` form, after the marker (or where
-   * the default base applies), through and including the closing `#]`: runs
-   * of digits with whitespace between, taken together and validated as one
-   * base64url text.
+   * Parses the base64 digits of a hash form, after the marker (or where the
+   * default base applies), through and including the closer: runs of digits
+   * with whitespace between, taken together and validated as one base64url
+   * text.
    *
    * @param {boolean} allowEmpty Whether no digits at all is acceptable.
    * @returns {FabricBytes} The bytes.
@@ -450,13 +470,13 @@ export class BaseValueParser extends BaseParser {
     for (;;) {
       const token = this.#base64UrlTokenizer.next();
 
-      if (token.isPunctuation('#]')) {
+      if (token.isPunctuation(BaseValueParser.HASH_FORM_CLOSER)) {
         if (!allowEmpty && (run === '')) {
           throw FabrivalSyntaxError.emptyHashPayload(token.location);
         }
         break;
       } else if (token.kind !== 'base64url') {
-        throw this._prot_mismatch(token, 'base64 digits or `#]`');
+        throw this._prot_mismatch(token, BaseValueParser.#BASE64_DIGITS_WHAT);
       }
 
       first ??= token;
@@ -504,8 +524,8 @@ export class BaseValueParser extends BaseParser {
   /**
    * Consumes a base marker if one comes next (after whitespace): `0x` in
    * either case, or the word `base64`. A marker is a token which must be
-   * followed by whitespace before any digits; with no digits, the closing
-   * `#]` may follow it directly.
+   * followed by whitespace before any digits; with no digits, the closer may
+   * follow it directly.
    *
    * @returns {?string} `hex` or `base64`, or `null` if no marker was there.
    */
@@ -530,7 +550,7 @@ export class BaseValueParser extends BaseParser {
     stream.advance(marker.length);
 
     if (!BaseValueParser.#WHITESPACE_REGEX.test(stream.peek(0))
-        && !stream.startsWith('#]')) {
+        && !stream.startsWith(BaseValueParser.HASH_FORM_CLOSER)) {
       throw FabrivalSyntaxError.baseMarkerNotSeparated(
         marker, this._prot_location());
     }
@@ -539,9 +559,9 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a `[# ... #]` form, after the `[#`: a bytes value if
-   * a base marker comes next, otherwise a hash. `base64` followed by a `:` is
-   * a hash tag, not a marker.
+   * Parses the rest of a hash form, after the opener: a bytes value if a
+   * base marker comes next, otherwise a hash. `base64` followed by a `:` is
+   * a hash tag, not a marker, unless that `:` begins the closer.
    *
    * @returns {FabricBytes|FabricHash|object} The value, or the construction.
    */
@@ -557,7 +577,8 @@ export class BaseValueParser extends BaseParser {
       stream.advance(6);
       this._prot_skipWhitespace();
 
-      const isTag = stream.startsWith(':');
+      const isTag = stream.startsWith(':')
+        && !stream.startsWith(BaseValueParser.HASH_FORM_CLOSER);
 
       mark.reset();
 
@@ -631,10 +652,10 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a hash, after the `[#`, when a tag (or a part in its
-   * place) is known to come next: the tag, `:`, and either an optional base
-   * marker (base64 by default) and the digits, or a part in their place;
-   * then the closing `#]`.
+   * Parses the rest of a hash, after the hash form opener, when a tag (or a
+   * part in its place) is known to come next: the tag, `:`, and either an
+   * optional base marker (base64 by default) and the digits, or a part in
+   * their place; then the closer.
    *
    * @param {string} [tagWhat] What is required in place of the tag, for a
    *   syntax error there.
@@ -656,8 +677,8 @@ export class BaseValueParser extends BaseParser {
       const open = this._prot_next();
 
       payload = this.#partOrMismatch(
-        'hashPayload', open, 'base64 digits or `#]`');
-      this._prot_expectPunctuation('#]');
+        'hashPayload', open, BaseValueParser.#BASE64_DIGITS_WHAT);
+      this._prot_expectPunctuation(BaseValueParser.HASH_FORM_CLOSER);
     } else {
       payload = this.#parseBase64Content(false);
     }
@@ -987,6 +1008,29 @@ export class BaseValueParser extends BaseParser {
   static RESERVED_WORDS = Object.freeze([
     'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void'
   ]);
+
+  /**
+   * @type {string} The opener of a hash form, the bracketed form of a
+   * `bytes` or `hash` value, as the tokenizer spells it.
+   */
+  static HASH_FORM_OPENER = ValueTokenizer.HASH_FORM_OPENER;
+
+  /** @type {string} The closer of a hash form, as the tokenizer spells it. */
+  static HASH_FORM_CLOSER = ValueTokenizer.HASH_FORM_CLOSER;
+
+  /**
+   * @type {string} What is required among the base64 digits of a hash form,
+   * for a syntax error there.
+   */
+  static #BASE64_DIGITS_WHAT =
+    `base64 digits or \`${BaseValueParser.HASH_FORM_CLOSER}\``;
+
+  /**
+   * @type {string} What is required among the hex digits of a hash form,
+   * for a syntax error there.
+   */
+  static #HEX_DIGITS_WHAT =
+    `hex digits or \`${BaseValueParser.HASH_FORM_CLOSER}\``;
 
   /** @type {RegExp} Matcher for a single whitespace character. */
   static #WHITESPACE_REGEX = /^[ \t\r\n]$/;

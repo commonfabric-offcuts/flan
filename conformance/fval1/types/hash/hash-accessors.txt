@@ -3,11 +3,11 @@
 #
 
 #
-# Value: [# goodHash7: AAECAwQFBgcI #]
+# Value: [: goodHash7: AAECAwQFBgcI :]
 #
 
 value-1.fval:
-[# goodHash7: AAECAwQFBgcI #]
+[: goodHash7: AAECAwQFBgcI :]
 --
 
 $ fvi --write-format=compact \
@@ -16,7 +16,7 @@ $ fvi --write-format=compact \
 @hash
 @goodHash7
 @symbol
-[#0x 000102030405060708#]
+[:0x 000102030405060708:]
 @bytes
 9
 8
@@ -78,16 +78,16 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-[#fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w#]
-[#fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w#]
+[:fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w:]
+[:fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w:]
 --
 
 #
-# Value: [#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#]
+# Value: [:sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU:]
 #
 
 value-2.fval:
-[#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#]
+[:sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU:]
 --
 
 $ fvi --write-format=compact \
@@ -97,7 +97,7 @@ $ fvi --write-format=compact \
 32
 227
 85
-[#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#]
+[:sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU:]
 --
 
 #
@@ -105,12 +105,12 @@ $ fvi --write-format=compact \
 #
 
 value-3.fval:
-[[# fid1: 0x 010203 #], [# fid1: base64 AQ ID #], [# base64: AQID #]]
+[[: fid1: 0x 010203 :], [: fid1: base64 AQ ID :], [: base64: AQID :]]
 --
 
 $ fvi --write-format=compact 'value[0].bytes; value[1].bytes; value[2].tag; value[2].bytes' < value-3.fval
-[#0x 010203#]
-[#0x 010203#]
+[:0x 010203:]
+[:0x 010203:]
 @base64
-[#0x 010203#]
+[:0x 010203:]
 --

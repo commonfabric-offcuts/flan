@@ -111,7 +111,7 @@ indented-6.fval:
 --
 
 compact-6.fval:
-[ ##epochNsec(1),##epochNsec(2)]
+[##epochNsec(1),##epochNsec(2)]
 --
 
 $ fvi --write-format=compact < indented-6.fval

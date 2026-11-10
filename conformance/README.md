@@ -187,7 +187,7 @@ reject.fval:
 -- no-newline
 
 bom.txt: values
-[# 0x efbbbf #] "1"
+[: 0x efbbbf :] "1"
 --
 
 $ fvi --write-format=compact < value.fval
@@ -383,7 +383,7 @@ per entry, an FVJ1 text and its `fid1` hash (the byte stream, the digest, and
 the string form); the converter writes one case file per entry,
 `hashFixture-<N>.txt`, numbered in the fixture's order among the entries
 written, with the text as a `value.txt` section and two commands reading it
-as FVJ1 and expecting the entry's hash in compact form, `[#fid1:...#]`, one
+as FVJ1 and expecting the entry's hash in compact form, `[:fid1:...:]`, one
 for `value.hashUsing(@fid1)` and one for `value.hash` (`fid1` being the
 language's default algorithm). The byte streams themselves are checked by the
 reference implementation's unit tests (`src/fabrival-js/fabrival/test/`),

@@ -10,6 +10,6 @@ fvj1:{"/sys.beep.Boop@1":null}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:jo7xmayaf5-Oy9tXzcWyYSA9DY8yCgIbhH85SX7v9w0#]
-[#fid1:jo7xmayaf5-Oy9tXzcWyYSA9DY8yCgIbhH85SX7v9w0#]
+[:fid1:jo7xmayaf5-Oy9tXzcWyYSA9DY8yCgIbhH85SX7v9w0:]
+[:fid1:jo7xmayaf5-Oy9tXzcWyYSA9DY8yCgIbhH85SX7v9w0:]
 --

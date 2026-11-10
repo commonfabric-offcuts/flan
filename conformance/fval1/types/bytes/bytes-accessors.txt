@@ -3,11 +3,11 @@
 #
 
 #
-# Value: [# 0x 101112131415161718 #]
+# Value: [: 0x 101112131415161718 :]
 #
 
 value-1.fval:
-[# 0x 101112131415161718 #]
+[: 0x 101112131415161718 :]
 --
 
 $ fvi --write-format=compact \
@@ -45,16 +45,16 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-[#fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA#]
-[#fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA#]
+[:fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA:]
+[:fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA:]
 --
 
 #
-# Value: [#0x AB cD 12 ef#]
+# Value: [:0x AB cD 12 ef:]
 #
 
 value-2.fval:
-[#0x AB cD 12 ef#]
+[:0x AB cD 12 ef:]
 --
 
 $ fvi --write-format=compact \
@@ -70,21 +70,21 @@ $ fvi --write-format=compact \
 --
 
 #
-# Value: [[#0x#], [#0x abcd#]]
+# Value: [[:0x:], [:0x abcd:]]
 #
 
 value-3.fval:
-[[#0x#], [#0x abcd#]]
+[[:0x:], [:0x abcd:]]
 --
 
 $ fvi --write-format=compact \
   'value[0].size; value[0]; value[1].length; value[1][1]; value[1]' < \
   value-3.fval
 0
-[#0x#]
+[:0x:]
 2
 205
-[#0x abcd#]
+[:0x abcd:]
 --
 
 #
@@ -92,12 +92,12 @@ $ fvi --write-format=compact \
 #
 
 value-4.fval:
-[[# base64 AQID #], [# 0x 0 1 0 2 03 #], [# base64 #]]
+[[: base64 AQID :], [: 0x 0 1 0 2 03 :], [: base64 :]]
 --
 
 $ fvi --write-format=compact 'value[0]; value[0].length; value[1]; value[2]' < value-4.fval
-[#0x 010203#]
+[:0x 010203:]
 3
-[#0x 010203#]
-[#0x#]
+[:0x 010203:]
+[:0x:]
 --

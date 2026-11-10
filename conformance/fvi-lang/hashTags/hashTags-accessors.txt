@@ -5,24 +5,24 @@
 #
 
 #
-# Value: [# "abc def": 0x 00ff  #]
+# Value: [: "abc def": 0x 00ff  :]
 #
 
 value-1.fvi:
-[# "abc def": 0x 00ff  #]
+[: "abc def": 0x 00ff  :]
 --
 
 value-1-steps.fvi:
-[# "abc def": 0x 00ff  #].tag;
-[# "abc def": 0x 00ff  #].bytes;
-[# "abc def": 0x 00ff  #].bytes.size;
-[# "abc def": 0x 00ff  #].bytes[1];
-[# "abc def": 0x 00ff  #]
+[: "abc def": 0x 00ff  :].tag;
+[: "abc def": 0x 00ff  :].bytes;
+[: "abc def": 0x 00ff  :].bytes.size;
+[: "abc def": 0x 00ff  :].bytes[1];
+[: "abc def": 0x 00ff  :]
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-1-steps.fvi
 @"abc def"
-[#0x 00ff#]
+[:0x 00ff:]
 2
 255
 --
@@ -39,23 +39,23 @@ fvi: stdin:1:4: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
 exit 1
 
 #
-# Value: [# "": AA #]
+# Value: [: "": AA :]
 #
 
 value-2.fvi:
-[# "": AA #]
+[: "": AA :]
 --
 
 value-2-steps.fvi:
-[# "": AA #].tag;
-[# "": AA #].tag.string.length;
-[# "": AA #].bytes
+[: "": AA :].tag;
+[: "": AA :].tag.string.length;
+[: "": AA :].bytes
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-2-steps.fvi
 @""
 0
-[#0x 00#]
+[:0x 00:]
 --
 
 $ fvi --read-format=fval1:whole-file < value-2.fvi

@@ -112,11 +112,11 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-5.fvi
 -- < compact-5.fvi
 
 indented-6.fvi:
-[# "abc def": AAECAwQFBgcI #]
+[: "abc def": AAECAwQFBgcI :]
 --
 
 compact-6.fvi:
-[#"abc def":AAECAwQFBgcI#]
+[:"abc def":AAECAwQFBgcI:]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-6.fvi
@@ -132,11 +132,11 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-6.fvi
 -- < compact-6.fvi
 
 indented-7.fvi:
-[# "": AA #]
+[: "": AA :]
 --
 
 compact-7.fvi:
-[#"":AA#]
+[:"":AA:]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-7.fvi
@@ -152,11 +152,11 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-7.fvi
 -- < compact-7.fvi
 
 indented-8.fvi:
-[# a.b: AA #]
+[: a.b: AA :]
 --
 
 compact-8.fvi:
-[#a.b:AA#]
+[:a.b:AA:]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-8.fvi
@@ -172,14 +172,14 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-8.fvi
 -- < compact-8.fvi
 
 indented-9.fvi:
-[# "x-y":
+[: "x-y":
   ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
   wA
-#]
+:]
 --
 
 compact-9.fvi:
-[#"x-y":ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA#]
+[:"x-y":ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA:]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-9.fvi
@@ -215,8 +215,8 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-10.fvi
 -- < compact-10.fvi
 
 #
-# `[#` is always one token, so where an instance comes first in an array,
-# the compact form puts a space between the `[` and its `#`, as FVAL1 does.
+# Where an instance comes first in an array, the compact form writes its
+# `#` right after the `[`, as FVAL1 does.
 #
 indented-11.fvi:
 [
@@ -228,7 +228,7 @@ indented-11.fvi:
 --
 
 compact-11.fvi:
-[ #widget(1),#"Odd Tag"[ #core.Globals{}]]
+[#widget(1),#"Odd Tag"[#core.Globals{}]]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-11.fvi

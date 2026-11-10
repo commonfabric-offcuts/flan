@@ -89,13 +89,14 @@ FVJ1 encoding's JSON reader) sets the pattern:
   a wrong character. Each token carries its source text and position, from
   which its location is worked out if an error needs it.
 * Two places choose a tokenizer by looking at the text itself: just after
-  `[#`, a base marker (`0x` or `0X`, or a `base64` not followed by a `:`)
-  means a bytes literal and anything else a hash; after a hash tag's `:`, a
-  `0x` marker means hex digits and anything else base64url ones. Beyond
-  that, the parser reads tokens in order, with one-token lookahead (scan and
-  rewind) in a few places, one of them the check that an instance's tag
-  begins right after its `#`, and a primitive form's name right after its
-  `##` (by the two tokens' positions).
+  `[:`, a base marker (`0x` or `0X`, or a `base64` not followed by a `:`
+  other than the one that begins the closer `:]`) means a bytes literal and
+  anything else a hash; after a hash tag's `:`, a `0x` marker means hex
+  digits and anything else base64url ones. Beyond that, the parser reads
+  tokens in order, with one-token lookahead (scan and rewind) in a few
+  places, one of them the check that an instance's tag begins right after
+  its `#`, and a primitive form's name right after its `##` (by the two
+  tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
   grammars: FVAL1 (`Fval1Parser`, which refuses any tag outside the tag
   syntax) and the `fvi` language syntax's literals (`LangValueParser`, which
@@ -133,11 +134,11 @@ Lexical points worth knowing when writing another implementation:
   after the tag or name decides the payload's form, by one code path for
   both: `(` for a payload in parentheses, `[` or `{` for an array or record
   written directly.
-* `[#` is always one token, the opener of a `[# ... #]` form, so
-  `[#Abc@1(1)]` is a hash form (and an error), not an array holding an
-  instance, and `[##epochDay(1)]` is `[#` and a stray `#`. The writers put a
-  space between an array's `[` and an instance or primitive form that begins
-  it.
+* `[:` and `:]` are each always one token, the delimiters of a `bytes` or
+  `hash` form. Each side spells them in one place: the tokenizer
+  (`ValueTokenizer.HASH_FORM_OPENER` and `HASH_FORM_CLOSER`, which the parser
+  and the expression parser read) and the FVAL1 writer (its own pair, which
+  the `debug` writer inherits).
 * A `/` begins nothing but a comment.
 
 ## Writers

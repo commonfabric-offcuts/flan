@@ -7,7 +7,7 @@
 #
 
 quoted.fvi:
-[# "abc def": AAECAwQFBgcI #]
+[: "abc def": AAECAwQFBgcI :]
 --
 
 $ fvi --no-read --load-from=quoted.fvi
@@ -25,7 +25,7 @@ fvi: Cannot write the hash tag `abc def` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=quoted.fvi
-[#"abc def":AAECAwQFBgcI#]
+[:"abc def":AAECAwQFBgcI:]
 --
 
 $ fvi < quoted.fvi
@@ -36,7 +36,7 @@ fvi: stdin:1:4: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
 exit 1
 
 empty.fvi:
-[# "": AA #]
+[: "": AA :]
 --
 
 $ fvi --no-read --load-from=empty.fvi
@@ -47,7 +47,7 @@ fvi: Cannot write the hash tag `` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=empty.fvi
-[#"":AA#]
+[:"":AA:]
 --
 
 $ fvi < empty.fvi
@@ -61,13 +61,13 @@ exit 1
 # The tag reads fine: only the writing fails, after the results before it.
 #
 punctuated.fvi:
-[# "x-y": AA #]
+[: "x-y": AA :]
 --
 
 $ fvi --no-read --write-format=compact \
-  '[# "x-y": AA #].tag; [# "x-y": AA #].bytes; [# "x-y": AA #]'
+  '[: "x-y": AA :].tag; [: "x-y": AA :].bytes; [: "x-y": AA :]'
 @"x-y"
-[#0x 00#]
+[:0x 00:]
 --
 stderr:
 fvi: Cannot write the hash tag `x-y` as FVAL1.
@@ -75,10 +75,10 @@ fvi: Cannot write the hash tag `x-y` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=punctuated.fvi
-[#"x-y":AA#]
+[:"x-y":AA:]
 --
 
-$ fvi --read-value='[# "x-y": AA #]'
+$ fvi --read-value='[: "x-y": AA :]'
 --
 stderr:
 fvi: --read-value #1:1:4: Hash tag `"x-y"` is outside the FVAL1 tag syntax.
@@ -86,7 +86,7 @@ fvi: --read-value #1:1:4: Hash tag `"x-y"` is outside the FVAL1 tag syntax.
 exit 1
 
 unversioned.fvi:
-[# a.b: AA #]
+[: a.b: AA :]
 --
 
 $ fvi --no-read --load-from=unversioned.fvi
@@ -97,7 +97,7 @@ fvi: Cannot write the hash tag `a.b` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=unversioned.fvi
-[#a.b:AA#]
+[:a.b:AA:]
 --
 
 $ fvi < unversioned.fvi

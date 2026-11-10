@@ -222,10 +222,10 @@ describe('WhitespaceTokenizer', () => {
 
 describe('ValueTokenizer', () => {
   test('produces punctuation, including the two-character delimiters, as single tokens', () => {
-    expect(summarize(tokensOf('[{,:*.}]##[##] #'))).toStrictEqual([
+    expect(summarize(tokensOf('[{,:*.}]##[::] #'))).toStrictEqual([
       'punctuation:[@1:1', 'punctuation:{@1:2', 'punctuation:,@1:3', 'punctuation::@1:4',
       'punctuation:*@1:5', 'punctuation:.@1:6', 'punctuation:}@1:7', 'punctuation:]@1:8',
-      'punctuation:##@1:9', 'punctuation:[#@1:11', 'punctuation:#]@1:13', 'punctuation:#@1:16',
+      'punctuation:##@1:9', 'punctuation:[:@1:11', 'punctuation::]@1:13', 'punctuation:#@1:16',
       'end:@1:17'
     ]);
   });
@@ -251,30 +251,27 @@ describe('ValueTokenizer', () => {
     ]);
   });
 
-  test('prefers the two-character delimiters over `[`, `]`, and `#`, including closers against a `]`', () => {
-    expect(summarize(tokensOf('[[# fid1: AQID #]]'))).toStrictEqual([
-      'punctuation:[@1:1', 'punctuation:[#@1:2', 'word:fid1@1:5', 'punctuation::@1:9',
-      'word:AQID@1:11', 'punctuation:#]@1:16', 'punctuation:]@1:18', 'end:@1:19'
+  test('prefers the two-character delimiters over `[`, `]`, `:`, and `#`, including closers against a `]`', () => {
+    expect(summarize(tokensOf('[[: fid1: AQID :]]'))).toStrictEqual([
+      'punctuation:[@1:1', 'punctuation:[:@1:2', 'word:fid1@1:5', 'punctuation::@1:9',
+      'word:AQID@1:11', 'punctuation::]@1:16', 'punctuation:]@1:18', 'end:@1:19'
     ]);
-    // `[#` is one token even where an instance follows a `[`.
+    // Where an instance or a primitive form follows a `[`, the `[` is a
+    // token of its own.
     expect(summarize(tokensOf('[#T@1(1)]'))).toStrictEqual([
-      'punctuation:[#@1:1', 'word:T@1@1:3', 'punctuation:(@1:6', 'number:1@1:7',
-      'punctuation:)@1:8', 'punctuation:]@1:9', 'end:@1:10'
+      'punctuation:[@1:1', 'punctuation:#@1:2', 'word:T@1@1:3', 'punctuation:(@1:6',
+      'number:1@1:7', 'punctuation:)@1:8', 'punctuation:]@1:9', 'end:@1:10'
     ]);
-    expect(summarize(tokensOf('[ #T@1 [] ]'))).toStrictEqual([
-      'punctuation:[@1:1', 'punctuation:#@1:3', 'word:T@1@1:4', 'punctuation:[@1:8',
-      'punctuation:]@1:9', 'punctuation:]@1:11', 'end:@1:12'
-    ]);
-    // And where a primitive form follows a `[`: `[##` is `[#` and `#`.
     expect(summarize(tokensOf('[##x(1)]')).slice(0, 3)).toStrictEqual([
-      'punctuation:[#@1:1', 'punctuation:#@1:3', 'word:x@1:4'
+      'punctuation:[@1:1', 'punctuation:##@1:2', 'word:x@1:4'
     ]);
-    expect(summarize(tokensOf('[ ##x(1)]')).slice(0, 3)).toStrictEqual([
-      'punctuation:[@1:1', 'punctuation:##@1:3', 'word:x@1:5'
+    // `[:]` is `[:` and then `]`: the token that begins first wins.
+    expect(summarize(tokensOf('[:]'))).toStrictEqual([
+      'punctuation:[:@1:1', 'punctuation:]@1:3', 'end:@1:4'
     ]);
-    expect(summarize(tokensOf('[#0x#][#base64#]'))).toStrictEqual([
-      'punctuation:[#@1:1', 'number:0x@1:3', 'punctuation:#]@1:5',
-      'punctuation:[#@1:7', 'word:base64@1:9', 'punctuation:#]@1:15', 'end:@1:17'
+    expect(summarize(tokensOf('[:0x:][:base64:]'))).toStrictEqual([
+      'punctuation:[:@1:1', 'number:0x@1:3', 'punctuation::]@1:5',
+      'punctuation:[:@1:7', 'word:base64@1:9', 'punctuation::]@1:15', 'end:@1:17'
     ]);
   });
 
@@ -307,18 +304,18 @@ describe('ValueTokenizer', () => {
     ]);
   });
 
-  test('reads a hierarchical tag as one word, only right after `#` or `[#`', () => {
+  test('reads a hierarchical tag as one word, only right after `#` or `[:`', () => {
     expect(summarize(tokensOf('#a.b.c@2(1)'))).toStrictEqual([
       'punctuation:#@1:1', 'word:a.b.c@2@1:2', 'punctuation:(@1:9',
       'number:1@1:10', 'punctuation:)@1:11', 'end:@1:12'
     ]);
-    expect(summarize(tokensOf('[# a.b@2: AA #]')).slice(0, 3)).toStrictEqual([
-      'punctuation:[#@1:1', 'word:a.b@2@1:4', 'punctuation::@1:9'
+    expect(summarize(tokensOf('[: a.b@2: AA :]')).slice(0, 3)).toStrictEqual([
+      'punctuation:[:@1:1', 'word:a.b@2@1:4', 'punctuation::@1:9'
     ]);
     // Whitespace before the tag is fine; a `.` not followed by a word
     // character, or after the version, ends the word.
-    expect(summarize(tokensOf('[#  x.Y: AA #]')).slice(0, 3)).toStrictEqual([
-      'punctuation:[#@1:1', 'word:x.Y@1:5', 'punctuation::@1:8'
+    expect(summarize(tokensOf('[:  x.Y: AA :]')).slice(0, 3)).toStrictEqual([
+      'punctuation:[:@1:1', 'word:x.Y@1:5', 'punctuation::@1:8'
     ]);
     expect(summarize(tokensOf('#a..b(1)')).slice(1, 4)).toStrictEqual([
       'word:a@1:2', 'punctuation:.@1:3', 'punctuation:.@1:4'
@@ -546,28 +543,28 @@ describe('StringTokenizer', () => {
 
 describe('the special-context tokenizers', () => {
   test('HexTokenizer reads hex runs and the closing delimiter', () => {
-    const stream = new CharStream(' 0102 abCD #]');
+    const stream = new CharStream(' 0102 abCD :]');
     const hex    = new HexTokenizer(stream);
 
     expect(hex.next()).toMatchObject({ kind: 'hexRun', value: '0102' });
     expect(hex.next()).toMatchObject({ kind: 'hexRun', value: 'abCD' });
-    expect(hex.next().isPunctuation('#]')).toBe(true);
+    expect(hex.next().isPunctuation(':]')).toBe(true);
     expect(hex.next().kind).toBe('end');
   });
 
   test('Base64UrlTokenizer reads one run, with `-` and `_` as payload', () => {
-    const stream = new CharStream('12-ab_cd #]');
+    const stream = new CharStream('12-ab_cd :]');
     const b64    = new Base64UrlTokenizer(stream);
 
     expect(b64.next()).toMatchObject({ kind: 'base64url', value: '12-ab_cd' });
-    expect(b64.next().isPunctuation('#]')).toBe(true);
+    expect(b64.next().isPunctuation(':]')).toBe(true);
   });
 
   test('Base64UrlTokenizer takes `+`, `/`, and `=` into the run, for topical errors', () => {
-    const b64 = new Base64UrlTokenizer(new CharStream('AB+/== #]'));
+    const b64 = new Base64UrlTokenizer(new CharStream('AB+/== :]'));
 
     expect(b64.next()).toMatchObject({ kind: 'base64url', value: 'AB+/==' });
-    expect(b64.next().isPunctuation('#]')).toBe(true);
+    expect(b64.next().isPunctuation(':]')).toBe(true);
   });
 
   test('hand unrecognized text to the fallback tokenizer, and otherwise report the character', () => {
@@ -579,16 +576,16 @@ describe('the special-context tokenizers', () => {
   });
 
   test('several tokenizers share one stream and position', () => {
-    const stream = new CharStream('[# 0x 01 #] tail');
+    const stream = new CharStream('[: 0x 01 :] tail');
     const value  = new ValueTokenizer(stream);
     const hex    = new HexTokenizer(stream, value);
 
-    expect(value.next().isPunctuation('[#')).toBe(true);
+    expect(value.next().isPunctuation('[:')).toBe(true);
     new WhitespaceTokenizer(stream).skip();
     expect(stream.startsWith('0x')).toBe(true); // The parser's marker check.
     stream.advance(2);
     expect(hex.next().value).toBe('01');
-    expect(hex.next().isPunctuation('#]')).toBe(true);
+    expect(hex.next().isPunctuation(':]')).toBe(true);
     expect(value.next()).toMatchObject({ kind: 'word', text: 'tail' });
   });
 });
@@ -614,13 +611,13 @@ function* chunkySource(text) {
 
 const CORPUS = [
   '#Abc@2 [1, "a\\nb\\u{41}", 1.5e-3, -0x1F, +infinity]',
-  '[ #a.b@1(@x), #"q"{ k: 1 }]',
-  '/* c */ [# x: AAEC #] // tail',
-  '[# 0x 0102 abCD #]',
+  '[#a.b@1(@x), #"q"{ k: 1 }]',
+  '/* c */ [: x: AAEC :] // tail',
+  '[: 0x 0102 abCD :]',
   '{ "k": @sym, 10: ##epochNsec(1_000), a: void }',
   '"\u{1f600}" [\n  1,\n  void * 2\n]',
   '##unavailable { reason: "error", errorKind: "network" }',
-  '[# "a b": 0x 01  #] ) ##x ]'
+  '[: "a b": 0x 01  :] ) ##x ]'
 ];
 
 describe('CharStream over a chunk source', () => {
@@ -643,7 +640,7 @@ describe('CharStream over a chunk source', () => {
   });
 
   test('parses the same in small chunks as in one', () => {
-    for (const text of ['[1, "x\\ty", [# 0x 0a0b #], [# h: AQ #], #T@1 { a: 1.5 }, @s, ##epochDay(2)]']) {
+    for (const text of ['[1, "x\\ty", [: 0x 0a0b :], [: h: AQ :], #T@1 { a: 1.5 }, @s, ##epochDay(2)]']) {
       const compact = (value) =>
         Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
       const whole   = compact(Fval1Parser.parseOne(text));
@@ -654,14 +651,14 @@ describe('CharStream over a chunk source', () => {
   });
 
   test('peeks and resets across chunk boundaries', () => {
-    const stream    = new CharStream(chunkySource('[# "a\\"b" #]'));
+    const stream    = new CharStream(chunkySource('[: "a\\"b" :]'));
     const tokenizer = new ValueTokenizer(stream);
 
-    expect(tokenizer.peek().text).toBe('[#');
-    expect(tokenizer.next().text).toBe('[#');
+    expect(tokenizer.peek().text).toBe('[:');
+    expect(tokenizer.next().text).toBe('[:');
     expect(tokenizer.peek().value).toBe('a"b');
     expect(tokenizer.next().value).toBe('a"b');
-    expect(tokenizer.next().text).toBe('#]');
+    expect(tokenizer.next().text).toBe(':]');
     expect(tokenizer.next().kind).toBe('end');
   });
 
@@ -765,7 +762,7 @@ describe('CharStream over a chunk source', () => {
 
   test('locates a duplicate record key the same in small chunks as in one', () => {
     const text = '{\n  "k\\n": [{ a: 1 }, "}, a:"],\n  b: #Abc@1 { c: 1 },'
-      + ' /* a: */ c: [# x: AQ #], "k\\n": 2\n}';
+      + ' /* a: */ c: [: x: AQ :], "k\\n": 2\n}';
 
     expect(() => Fval1Parser.parseOne(text))
       .toThrow('3:48: Duplicate key: `k\\n`.');

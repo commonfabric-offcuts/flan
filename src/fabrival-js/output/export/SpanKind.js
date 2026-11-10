@@ -43,7 +43,7 @@ export class SpanKind {
   /**
    * @type {SpanKind} A delimiter: a bracket or brace, the parentheses
    * around the payload of an instance or a primitive form, or an opening or
-   * closing delimiter of the `[# #]` forms; in FVJ1, a bracket or brace.
+   * closing delimiter of the `[: :]` forms; in FVJ1, a bracket or brace.
    */
   static DELIMITER = new SpanKind('delimiter');
 

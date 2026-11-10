@@ -10,6 +10,6 @@ fvj1:{"/DurationNsec@1":"_w"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[#fid1:Zc_s1bXuKLW1kklA8_RlVGRdmwa3FqpEoZMRoy65Tv0#]
-[#fid1:Zc_s1bXuKLW1kklA8_RlVGRdmwa3FqpEoZMRoy65Tv0#]
+[:fid1:Zc_s1bXuKLW1kklA8_RlVGRdmwa3FqpEoZMRoy65Tv0:]
+[:fid1:Zc_s1bXuKLW1kklA8_RlVGRdmwa3FqpEoZMRoy65Tv0:]
 --

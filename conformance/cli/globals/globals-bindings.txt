@@ -269,5 +269,5 @@ $ fvi --no-read 'globals.hash.type; globals.hashUsing(@fid1).tag'
 --
 
 $ fvi --no-read --write-format=compact '#core.Globals { args: [], argv: ["fvi"], env: {} }.hash'
-[#fid1:fhCla7_onnqhz6X1_094XV4CpxUOl_-rq2yDLWF42WM#]
+[:fid1:fhCla7_onnqhz6X1_094XV4CpxUOl_-rq2yDLWF42WM:]
 --

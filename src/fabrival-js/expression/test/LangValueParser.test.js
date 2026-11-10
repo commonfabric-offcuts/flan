@@ -50,9 +50,9 @@ describe('LangValueParser', () => {
 
   test.each`
     text                 | tag
-    ${'[# fid1: AA #]'}  | ${'fid1'}
-    ${'[# "x-y": AA #]'} | ${'x-y'}
-    ${'[# a.b: AA #]'}   | ${'a.b'}
+    ${'[: fid1: AA :]'}  | ${'fid1'}
+    ${'[: "x-y": AA :]'} | ${'x-y'}
+    ${'[: a.b: AA :]'}   | ${'a.b'}
   `('reads the hash tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
     const expected = new FabricHash(
       new FabricSymbol(tag), new FabricBytes(new Uint8Array([0])));
@@ -66,8 +66,8 @@ describe('LangValueParser', () => {
     ${'#a.1(1)'}         | ${'1:2: Invalid tag: `a.1`.'}
     ${'#Abc@0(1)'}       | ${'1:2: Invalid tag version: `Abc@0`.'}
     ${'#a.b@0(1)'}       | ${'1:2: Invalid tag version: `a.b@0`.'}
-    ${'[# a.b@0: AA #]'} | ${'1:4: Invalid tag version: `a.b@0`.'}
-    ${'[# a@01: AA #]'}  | ${'1:4: Invalid tag version: `a@01`.'}
+    ${'[: a.b@0: AA :]'} | ${'1:4: Invalid tag version: `a.b@0`.'}
+    ${'[: a@01: AA :]'}  | ${'1:4: Invalid tag version: `a@01`.'}
     ${'#Abc@(1)'}        | ${'1:2: Invalid tag version: `Abc@`.'}
   `('still refuses a malformed unquoted tag: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);

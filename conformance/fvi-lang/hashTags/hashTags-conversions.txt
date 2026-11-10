@@ -6,11 +6,11 @@
 #
 
 source-1.fvi:
-[# "sha256": 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855  #]
+[: "sha256": 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855  :]
 --
 
 $ fvi --no-read --write-format=compact --load-from=source-1.fvi
-[#sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU#]
+[:sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU:]
 --
 
 $ fvi < source-1.fvi
@@ -21,11 +21,11 @@ fvi: stdin:1:4: Hash tag `"sha256"` is outside the FVAL1 tag syntax.
 exit 1
 
 source-2.fvi:
-[# "x": 0x FF  #]
+[: "x": 0x FF  :]
 --
 
 $ fvi --no-read --write-format=simple-indented --load-from=source-2.fvi
-[# x: _w #]
+[: x: _w :]
 --
 
 $ fvi < source-2.fvi

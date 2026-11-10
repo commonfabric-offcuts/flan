@@ -194,7 +194,7 @@ fvi: Cannot write the instance tag `a..b` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=nested.fvi
-[ #a.b.c@2(1),#"a..b"(5)]
+[#a.b.c@2(1),#"a..b"(5)]
 --
 
 $ fvi --write-format=compact < nested.fvi

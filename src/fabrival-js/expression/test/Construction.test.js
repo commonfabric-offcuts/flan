@@ -59,7 +59,7 @@ describe('parsing', () => {
   test('a literal with no parts is a value, as it always was', () => {
     for (const text of ['[1, [2], { a: 3 }]', '#Abc@1 [1]', '#Abc@1(1)',
       '#Abc@1(@s)', '#Abc@1([1, { a: 2 }])', '#Abc@1(#Def@1(1))',
-      '[# fid1: AQ #]', '[void * 2, 1]', '{ a: 1, b: 2 }']) {
+      '[: fid1: AQ :]', '[void * 2, 1]', '{ a: 1, b: 2 }']) {
       expect(Expression.parse(text).base).toBeInstanceOf(BaseFabricValue);
     }
   });
@@ -81,8 +81,8 @@ describe('parsing', () => {
     ${'##epochDay((1))'}                 | ${'primitive'}
     ${'##unavailable { reason: (r) }'}   | ${'primitive'}
     ${'#Abc@1 { a: (1) }'}               | ${'instance'}
-    ${'[# (t): AQ #]'}                   | ${'hash'}
-    ${'[# fid1: (e) #]'}                 | ${'hash'}
+    ${'[: (t): AQ :]'}                   | ${'hash'}
+    ${'[: fid1: (e) :]'}                 | ${'hash'}
     ${'[void * (2)]'}                    | ${'array'}
   `('a literal with a part inside is a construction: $text', ({ text, type }) => {
     const base = Expression.parse(text).base;
@@ -107,8 +107,8 @@ describe('parsing', () => {
     ${'[(x) (y)]'}               | ${'1:6: Unexpected token `(`; expected `,` or `]`.'}
     ${'(1)'}                     | ${null}
     ${'[void * ()]'}             | ${'1:10: Unexpected token `)`; expected a variable or a literal.'}
-    ${'[# fid1: (e) AQ #]'}      | ${'1:14: Unexpected token `AQ`; expected `#]`.'}
-    ${'[# fid1: 0x (e) #]'}      | ${'1:13: Unexpected token `(`; expected hex digits or `#]`.'}
+    ${'[: fid1: (e) AQ :]'}      | ${'1:14: Unexpected token `AQ`; expected `:]`.'}
+    ${'[: fid1: 0x (e) :]'}      | ${'1:13: Unexpected token `(`; expected hex digits or `:]`.'}
     ${'#T@1()'}                  | ${'1:6: Unexpected token `)`; expected a variable or a literal.'}
     ${'#T@1(1; 2)'}              | ${'1:7: Unexpected token `;`; expected `[`, `.`, or `)`.'}
     ${'#T@1 [x]'}                | ${'1:7: Unexpected word: `x`.'}
@@ -162,11 +162,11 @@ describe('evaluation', () => {
     ${'##integer(x.length)'}                | ${'2'}
     ${'##string(k)'}                        | ${'"key"'}
     ${'##unavailable { reason: ("pending") }'} | ${'##unavailable{reason:"pending"}'}
-    ${'[ ##epochDay(x[0]), (x[1])]'}        | ${'[ ##epochDay(7),8]'}
-    ${'[# (@fid1): ([# 0x 01 #]) #]'}       | ${'[#fid1:AQ#]'}
-    ${'[# (@fid1): AQ #]'}                  | ${'[#fid1:AQ#]'}
-    ${'[# fid1: ([# 0x 0102 #]) #]'}        | ${'[#fid1:AQI#]'}
-    ${'[# fid1:([# 0x 01 #]) #]'}           | ${'[#fid1:AQ#]'}
+    ${'[##epochDay(x[0]), (x[1])]'}         | ${'[##epochDay(7),8]'}
+    ${'[: (@fid1): ([: 0x 01 :]) :]'}       | ${'[:fid1:AQ:]'}
+    ${'[: (@fid1): AQ :]'}                  | ${'[:fid1:AQ:]'}
+    ${'[: fid1: ([: 0x 0102 :]) :]'}        | ${'[:fid1:AQI:]'}
+    ${'[: fid1:([: 0x 01 :]) :]'}           | ${'[:fid1:AQ:]'}
     ${'[void * (2), 1]'}                    | ${'[void*2,1]'}
     ${'[void * (x.length), (x[0])]'}        | ${'[void*2,7]'}
     ${'[void * (1)]'}                       | ${'[void]'}
@@ -191,11 +191,11 @@ describe('evaluation', () => {
 
   test('a tag is not checked against the FVAL1 tag syntax', () => {
     expect(run('#(@"Odd Tag")(1).tag')).toBe('@"Odd Tag"');
-    expect(run('[# (@a.b): AQ #].tag')).toBe('@a.b');
+    expect(run('[: (@a.b): AQ :].tag')).toBe('@a.b');
   });
 
   test('a hash payload may be any length but zero', () => {
-    expect(run('[# boop: ([# 0x 010203 #]) #].bytes.length')).toBe('3');
+    expect(run('[: boop: ([: 0x 010203 :]) :].bytes.length')).toBe('3');
   });
 
   describe('duplicate record keys', () => {
@@ -256,9 +256,9 @@ describe('runtime errors', () => {
     ${'{ (k): 1 }'}                    | ${'In record key `(k)`: Record key must be a value of type `string`; got `integer`.'}
     ${'#(1)(1)'}                       | ${'In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `integer`.'}
     ${'#("Abc@1")(1)'}                 | ${'In instance tag `("Abc@1")`: Instance tag must be a value of type `symbol`; got `string`.'}
-    ${'[# ("fid1"): AQ #]'}            | ${'In hash tag `("fid1")`: Hash tag must be a value of type `symbol`; got `string`.'}
-    ${'[# x: ("s") #]'}                | ${'In hash payload `("s")`: Hash payload must be a value of type `bytes`; got `string`.'}
-    ${'[# x: ([# 0x #]) #]'}           | ${'In hash payload `([# 0x #])`: Hash payload must be non-empty.'}
+    ${'[: ("fid1"): AQ :]'}            | ${'In hash tag `("fid1")`: Hash tag must be a value of type `symbol`; got `string`.'}
+    ${'[: x: ("s") :]'}                | ${'In hash payload `("s")`: Hash payload must be a value of type `bytes`; got `string`.'}
+    ${'[: x: ([: 0x :]) :]'}           | ${'In hash payload `([: 0x :])`: Hash payload must be non-empty.'}
     ${'[void * ("2")]'}                | ${'In hole count `("2")`: Hole count must be a value of type `integer`; got `string`.'}
     ${'[void * (2.0)]'}                | ${'In hole count `(2.0)`: Hole count must be a value of type `integer`; got `float`.'}
     ${'[void * (0)]'}                  | ${'In hole count `(0)`: Hole count must be a positive integer.'}
@@ -270,7 +270,7 @@ describe('runtime errors', () => {
     ${'##epochDay(k.type)'}            | ${'Bad payload for `epochDay`: expected a value of type `integer`; got `symbol`.'}
     ${'##epochDay [(k)]'}              | ${'Bad payload for `epochDay`: expected a value of type `integer`; got `array`.'}
     ${'##unavailable { reason: (k) }'} | ${'Bad payload for `unavailable`: `reason` must be a value of type `string`; got `integer`.'}
-    ${'##keyPair { algorithm: (""), publicKey: [#0x#], privateKey: [#0x#] }'} | ${'Bad payload for `keyPair`: `algorithm` must be non-empty.'}
+    ${'##keyPair { algorithm: (""), publicKey: [:0x:], privateKey: [:0x:] }'} | ${'Bad payload for `keyPair`: `algorithm` must be non-empty.'}
     ${'[[[(k[0])]]]'}                  | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
     ${'[([(k[0])][0])]'}               | ${'In array element `([(k[0])][0])`: In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
     ${'[(k[0]), (q)]'}                 | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
@@ -301,7 +301,7 @@ describe('free variables', () => {
     ${'{ (k): (v), b: [(w)] }'}                  | ${['k', 'v', 'w']}
     ${'#(t)((p))'}                               | ${['t', 'p']}
     ${'#(t)(p.length)'}                          | ${['t', 'p']}
-    ${'[# (t): (b) #]'}                          | ${['t', 'b']}
+    ${'[: (t): (b) :]'}                          | ${['t', 'b']}
     ${'[void * (n)]'}                            | ${['n']}
     ${'[[(a)], ((b))]'}                          | ${['a', 'b']}
     ${'[(a)].f([(b)], { x: (a), y: (c) })'}      | ${['a', 'b', 'c']}
