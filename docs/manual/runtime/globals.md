@@ -10,22 +10,22 @@ what it puts there. A program embedding the library builds its own.
 ## The value
 
 A `globals` is a [runtime value](./README.md#runtime-values): an
-[`instance`](../formats/fval1/datatypes/instance.md) whose tag is `core.Globals`
+[`instance`](../data-model/instance.md) whose tag is `core.Globals`
 (in the `core.` namespace the standard execution environment reserves by
 convention; with no version, the form for a tag outside interchange, since a
 globals is not for interchange) and
 whose payload is a record of three fields, in record order:
 
 * `args` -- The arguments handed to the evaluation, as an
-  [`array`](../formats/fval1/datatypes/array.md) of values. Which arguments
+  [`array`](../data-model/array.md) of values. Which arguments
   those are, and how each raw argument became a value, is the host's business:
   in `fvi`, they are the command-line arguments after the expression, each
   translated per [`--arg-format`](../fvi/README.md#arguments).
 * `argv` -- The raw arguments of the invocation, as an array of
-  [`string`](../formats/fval1/datatypes/string.md)s: the program as the host
+  [`string`](../data-model/string.md)s: the program as the host
   names it, then every argument exactly as given, options and all, in order.
 * `env` -- The environment variables, as a
-  [`record`](../formats/fval1/datatypes/record.md) whose keys are the variables'
+  [`record`](../data-model/record.md) whose keys are the variables'
   names and whose values are their values, all strings. As with any record,
   the keys are in code point order, whatever order the host keeps them in.
 
@@ -48,7 +48,7 @@ shortcut accessor for each payload field:
 
 FVAL1 refuses to write a `globals`, since its tag `core.Globals`, having no
 version, is outside the
-[type tag syntax](../formats/fval1/datatypes/instance.md#syntax); the
+[type tag syntax](../data-model/README.md#tags); the
 [`debug` form](../formats/debug.md) writes it as the instance it is, in either
 layout:
 

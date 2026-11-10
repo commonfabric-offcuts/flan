@@ -40,7 +40,7 @@ The JSON value becomes a `FabricValue` by this mapping:
 | `{"/<Tag>":<state>}`, `<Tag>` a standard type | The corresponding type, from its state; see the next table. |
 | `{"/<Tag>":<state>}`, any other type tag | `instance` with that tag and the state, read normally, as its payload. |
 
-The key of a tagged form is a [type tag](./fval1/datatypes/instance.md#syntax)
+The key of a tagged form is a [type tag](../data-model/README.md#tags)
 with `/` in front, in the syntax every interchange format shares: zero or more
 prefixes, each followed by `.`, then a name, and then `@` and a version, with
 nothing before or after. Each prefix and the name is an ASCII letter followed
@@ -84,10 +84,10 @@ The standard types and their states, exactly as the wire format defines them:
 | `BigInt@1` | base64url of the minimal two's-complement big-endian bytes | `integer` |
 | `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` | as `BigInt@1` | the temporal type |
 | `Bytes@1` | base64url, possibly empty | `bytes` |
-| `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](./fval1/datatypes/hash.md#syntax) and the hash non-empty | `hash` |
+| `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](../data-model/README.md#tags) and the hash non-empty | `hash` |
 | `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":<base64url>,"privateKey":<base64url>}` | `keyPair` |
 | `RegExp@1` | `{"source":<string>,"flags":<string>,"flavor":<string>}`, all three required; see below | `regExp` |
-| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are the [`unavailable`](./fval1/datatypes/unavailable.md) type's | `unavailable` |
+| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are the [`unavailable`](../data-model/unavailable.md) type's | `unavailable` |
 
 A state of the wrong shape (a string where an object is required, a number
 where a string is), with a missing or extra property, or with a value outside
@@ -117,7 +117,7 @@ with no leading `0x00` or `0xff` byte the sign does not need. `AAA` (`00 00`),
 A `RegExp@1` state names its pattern's dialect in `flavor`, and the format has
 no default flavor and requires no implementation to construct any. This
 implementation constructs no flavor: it stores every pattern and flag string as
-written and validates none, as the [`regExp`](./fval1/datatypes/regExp.md) type
+written and validates none, as the [`regExp`](../data-model/regExp.md) type
 says, so `{"source":"(","flags":"","flavor":"es2025"}` reads as a `regExp`. (A
 `labs` fixture entry that requires constructing a flavor does not apply here;
 see [Implementation guarantees](#implementation-guarantees).)
@@ -164,7 +164,7 @@ that specification requires, not a preference.
 |---------------|------|
 | `null`, `boolean` | `null`, `true`, `false` |
 | `string` | a JSON string; see below for the escaping |
-| `float`, finite and not negative zero | a JSON number, in the same shortest round-trip digits as [FVAL](./fval1/datatypes/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324` |
+| `float`, finite and not negative zero | a JSON number, in the same shortest round-trip digits as [FVAL](../data-model/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324` |
 | `float`, otherwise | `{"/SpecialNumber@1":"-0"}`, `"NaN"`, `"+Infinity"`, or `"-Infinity"` |
 | `integer` | `{"/BigInt@1":<base64url>}`, unpadded |
 | the temporal types | likewise, under `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` |

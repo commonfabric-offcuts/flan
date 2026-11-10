@@ -240,7 +240,7 @@ Each of these is located at the start of the offending token.
   repeats an earlier one. The check is made when the record's closing `}` is
   read, so any syntax error before that point, a duplicate key in a nested
   record included, is the one reported. (A Flan construction may repeat a
-  key; see the [Flan](./README.md#evaluation) page.)
+  key; see the [`record`](../data-model/record.md#flan-syntax) page.)
   JSON and FVJ1 objects have the same message, [below](#json-syntax-errors).
 * `Invalid tag: `<word>`.` -- An unquoted instance or hash tag (a word or
   number token) whose name is not a `.`-joined sequence of identifiers, such
@@ -251,14 +251,13 @@ Each of these is located at the start of the offending token.
 * `Instance tag `<tag>` is outside the FVAL1 type tag syntax.` -- In FVAL1,
   an instance tag which Flan reads but FVAL1 does not: any quoted tag
   (`"Odd Tag"`, and `"Abc@1"` too), or an unquoted one outside the
-  [type tag syntax](../formats/fval1/datatypes/instance.md#syntax), such as
-  `widget` or `core.Globals` (with no version). `<tag>` is as written, quotes
-  included. A tag malformed in both syntaxes is `Invalid tag`
-  or `Invalid tag version` instead.
+  [type tag syntax](../data-model/README.md#tags), such as `widget` or
+  `core.Globals` (with no version). `<tag>` is as written, quotes included.
+  A tag malformed in both syntaxes is `Invalid tag` or `Invalid tag version`
+  instead.
 * `Hash tag `<tag>` is outside the FVAL1 tag syntax.` -- The same, for a
   hash's algorithm tag outside the
-  [tag syntax](../formats/fval1/datatypes/hash.md#syntax), such as `"x-y"` or
-  `a.b`.
+  [tag syntax](../data-model/README.md#tags), such as `"x-y"` or `a.b`.
 * `Unknown format prefix `<prefix>`.` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
@@ -328,9 +327,10 @@ directly. `<type>` is the primitive type name as written.
 
 ## JSON syntax errors
 
-Text read as [JSON or JSONC](../formats/json.md), or as [FVJ1](../formats/fvj1.md)
-(which is JSON), is mostly subject to JSON syntax errors, reported with the
-messages above: `Expected <what>.` and `` Unexpected token `<token>`; expected
+Text read as [JSON or JSONC](../formats/json.md), or as
+[FVJ1](../formats/fvj1.md) (which is JSON), is mostly subject to JSON syntax
+errors, reported with the messages above: `Expected <what>.` and
+`` Unexpected token `<token>`; expected
 <what>. `` with JSON's tokens (`{`, `}`, `[`, `]`, `,`, `:`, strings, numbers,
 and the words `true`, `false`, and `null`), `` Unexpected word `<word>`. `` for
 any other word, `` Invalid number: `<token>`. `` for a number-like token outside
@@ -510,11 +510,11 @@ error is wrapped in the step's as well.
 ### FVAL1 encoding errors
 
 Writing a value as FVAL1 is a runtime error for a value with an instance tag
-outside the [type tag syntax](../formats/fval1/datatypes/instance.md#syntax)
+outside the [type tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>@<version>`): one with no version, such as `widget` or
 `core.Globals`, or one which only the quoted syntax can spell; and for one
 with a hash tag outside the
-[tag syntax](../formats/fval1/datatypes/hash.md#syntax)
+[tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
 prefix). The [runtime library](../runtime)'s values are refused this way. The
 [`debug` form](../formats/debug.md) writes all of them. The message has no
@@ -529,21 +529,21 @@ Writing a value as [FVJ1](../formats/fvj1.md) is a runtime error for a value
 with a tag the format cannot carry. The message has no `In step` prefix:
 
 * `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside the
-  [type tag syntax](../formats/fval1/datatypes/instance.md#syntax), as for FVAL1
+  [type tag syntax](../data-model/README.md#tags), as for FVAL1
   above. The names of FVJ1's own forms (`hole`, `object`, `quote`), having no
   version, are refused this way, and so are the
   [runtime library](../runtime)'s values.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
-  outside the [tag syntax](../formats/fval1/datatypes/hash.md#syntax), as for
+  outside the [tag syntax](../data-model/README.md#tags), as for
   FVAL1 above.
 
 ### JSON encoding errors
 
-Writing a value as [JSON](../formats/json.md) is a runtime error for a value JSON
-has no form for; nothing is converted (death before confusion). The message has
-no `In step` prefix:
+Writing a value as [JSON](../formats/json.md) is a runtime error for a value
+JSON has no form for; nothing is converted (death before confusion). The message
+has no `In step` prefix:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `integer` (JSON has only floats), `undefined`, `symbol`, `bytes`,

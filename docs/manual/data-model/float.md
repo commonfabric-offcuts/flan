@@ -1,14 +1,19 @@
 Types: `float`
 ==============
 
+## Overview and semantics
+
 A `float` is an IEEE 754 64-bit binary floating-point number (a "double"),
-including the non-finite values positive and negative infinity and NaN.
+including the non-finite values positive and negative infinity and NaN. It
+corresponds to the JavaScript `number` of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's data model, which
+likewise includes `-0`, the infinities, and NaN.
 
 Floats and [integers](integer.md) are distinct types: `1` is an integer and `1.`
 is a float. Every float is written in a way that cannot be mistaken for an
 integer, and vice versa.
 
-## Syntax
+## FVAL1 syntax
 
 ```
 float    ::= sign? finite | sign? "infinity" | "nan"
@@ -58,12 +63,12 @@ nan
 
 Like every primitive, a `float` can also be written in the long-hand
 [primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload: `##float(3.14159)`. This
-spelling is never used on output.
+type and then gives the value as its payload: `##float(3.14159)`.
 
-### Output forms
+## Canonical output syntax
 
-A float is written the same way in every output form.
+A float is written the same way in every output form, and never in the
+primitive form.
 
 * No leading `+`.
 * No `_` spacing.
@@ -108,18 +113,36 @@ $ fvi <<<'-0.0'
 -0.
 ```
 
+## Flan syntax
+
+A float literal in a program is FVAL1's, a single token, and Flan adds only
+what it adds for every primitive: the payload of a `##float` primitive form
+may be an expression, as for every
+[primitive form](../flan/README.md#expressions), whose result must be a
+`float`.
+
+Because a float is a token, a float literal followed by a getter needs care.
+`1.5.type` is not a step on `1.5` but a single (invalid) number token, as is
+`1.type`, since `1.` is itself a float. To apply a step to a number literal,
+parenthesize it, `(1.5).type`, or put whitespace before the `.`,
+`1.5 .type`.
+
+```
+$ fvi --no-read '(1.5).type; (-0.).type'
+@float
+@float
+```
+
 ## Accessors
 
-These accessors belong to [Flan](../../../flan), not to FVAL1.
-
-* `.type` -- `@float`.
-* `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../../../hashing.md).
-
-No other accessors apply.
+A `float` has only the [universal accessors](README.md#universal-accessors),
+under which its `.type` is `@float`.
 
 ## References
 
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.3: the
+  primitive types, `number` among them.
 * IEEE 754 binary64: the values.
 * ECMA-262 `Number::toString(x, 10)`: the canonical output spellings, with the
   tie-breaking this page requires.

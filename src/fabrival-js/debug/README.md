@@ -13,5 +13,5 @@ FVAL1 pays nothing for this form's existence. There is no prefixed variant.
 ## References
 
 * The manual's `docs/manual/formats/debug.md`: the form, which this package
-  implements; and `docs/manual/formats/fval1/datatypes/instance.md`, the tag
-  syntax and the unquoted syntax Flan reads beyond it.
+  implements; and `docs/manual/data-model/README.md` and `instance.md`
+  there, the tag syntax and the unquoted syntax Flan reads beyond it.

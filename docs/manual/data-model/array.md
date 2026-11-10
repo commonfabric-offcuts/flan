@@ -1,6 +1,8 @@
 Types: `array`
 ==============
 
+## Overview and semantics
+
 An `array` is an ordered sequence of zero or more elements, each of which can be
 a value of any type. Elements are addressed by zero-based index.
 
@@ -9,7 +11,11 @@ like the holes in a sparse JavaScript array. A hole is not a value (there is no
 "hole" type), and reading one is an error. Holes count toward an array's
 `.length` but not toward its `.size`.
 
-## Syntax
+An array corresponds to the plain array of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's data model
+(`FabricArray`), holes included.
+
+## FVAL1 syntax
 
 ```
 array   ::= "[" "]" | "[" element ("," element)* "]"
@@ -37,19 +43,19 @@ Examples:
 [void * 3, "after"]
 ```
 
-### Output forms
+## Canonical output syntax
 
-* An empty array is always represented as `[]`, no matter the output form.
+* An empty array is always written as `[]`, no matter the output form.
 * In compact form, elements are comma-separated with no spaces:
   `[1,"x",null]`.
 * In simple indented form, `[` ends its line, each element starts a new line
   at one deeper indentation level and is followed by a comma unless it is the
   last element, and `]` is on its own line.
-* Holes are represented as `void` for a single hole and `void * <N>` for a run
+* Holes are written as `void` for a single hole and `void * <N>` for a run
   of two or more, with `<N>` in plain decimal. In compact form there are no
   internal spaces: `void*<N>`. Adjacent holes on input are merged into a single
-  run on output, however they were written (so `[void, void * 2]` is output as
-  `[void*3]` in compact form).
+  run on output, however they were written (so `[void, void * 2]` is written
+  as `[void*3]` in compact form).
 
 ```
 $ fvi <<<'["x", "y"]'
@@ -69,15 +75,37 @@ $ fvi <<<'[void * 1, 2, void * 0x2, void]'
 ]
 ```
 
+## Flan syntax
+
+Flan adds [parts](../flan/README.md#expressions), parenthesized expressions,
+at two positions of the FVAL1 syntax, which make the array a construction:
+
+```
+element ::= value | hole | part
+hole    ::= "void" | "void" "*" (integer | part)
+```
+
+* An element may be a part, `[1, (value)]`, which takes a value of any type.
+* The count of a hole run may be a part, `[void * (n)]`, which takes an
+  `integer` of at least 1, as a literal count must be; there is no maximum.
+  Any other result is a runtime error: ``In hole count `(0)`: Hole count must
+  be a positive integer.``
+* An element that is itself an array, a record, an instance, or a hash may
+  have parts of its own, at any depth: `[[(value)]]`.
+
+```
+$ fvi --no-read --write-format=compact '[(1), void * ([1, 2].length), "x"]'
+[1,void*2,"x"]
+```
+
 ## Accessors
 
-These accessors belong to [Flan](../../../flan), not to FVAL1.
+Besides the [universal accessors](README.md#universal-accessors), under which
+an array's `.type` is `@array`, an array has:
 
-* `.type` -- `@array`.
-* `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../../../hashing.md).
 * `[index]` -- Gets the element at the given zero-based index. An index that is
-  negative, at or beyond the length, or at a hole is an error.
+  negative, at or beyond the length, or at a hole is an error, and so is a key
+  that is not an integer.
 * `.length` -- Gets the length, which includes holes.
 * `.size` -- Gets the count of elements, which _does not_ include holes.
 
@@ -91,3 +119,9 @@ $ fvi 'value.length' <<<'[void, void, 1]'
 $ fvi 'value.size' <<<'[void, void, 1]'
 1
 ```
+
+## References
+
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` sections 1.2 and
+  1.5: the plain array, and its holes.

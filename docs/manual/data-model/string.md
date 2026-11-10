@@ -1,14 +1,17 @@
 Types: `string`
 ===============
 
+## Overview and semantics
+
 A `string` is a sequence of zero or more Unicode code points. Any code point is
 allowed, _including unpaired surrogates_, so every JavaScript string is
-representable.
+representable. It corresponds to the JavaScript `string` of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's data model.
 
 Strings are measured and indexed by code point, not by UTF-8 byte or UTF-16
 code unit.
 
-## Syntax
+## FVAL1 syntax
 
 ```
 string ::= '"' stringChar* '"'
@@ -25,10 +28,10 @@ Each `stringChar` is one of:
   directly. The ASCII control characters are `U+0000` through `U+001F` and
   `U+007F` (DEL); of these, only tab and the line-break characters may
   appear raw, and every other one must be written as an escape (below). A
-  raw one is a syntax error. A raw
-  [line break](../README.md#tokens-whitespace-and-comments) (`\n`, `\r`, or
-  the pair `\r\n`) stands for one newline (`U+000A`), whichever way it is
-  written, so a string's content does not depend on the line-ending
+  raw one is a syntax error. A raw [line
+  break](../formats/fval1/README.md#tokens-whitespace-and-comments) (`\n`,
+  `\r`, or the pair `\r\n`) stands for one newline (`U+000A`), whichever way
+  it is written, so a string's content does not depend on the line-ending
   convention of the text it came from.
 * One of the backslash escapes `\\` (backslash), `\"` (double quote), `\n`
   (newline), `\t` (tab), `\r` (carriage return), and `\e` (escape,
@@ -36,17 +39,17 @@ Each `stringChar` is one of:
 * The arbitrary Unicode value escape `\u{xxxx}`, where `xxxx` is one or more
   hex digits (either case) for any Unicode code point from `0` through
   `10ffff`, _including unpaired surrogates_ such as `\u{d800}`. The braces are
-  required; the JavaScript forms `A` and `\x41` are syntax errors, as is
+  required; the JavaScript forms `\u0041` and `\x41` are syntax errors, as is
   an empty `\u{}`.
 * An unpaired surrogate can be written _only_ as a `\u{...}` escape: text is
-  carried as UTF-8 (see [Text encoding](../README.md#text-encoding)), which
-  cannot hold one. On output, an unpaired surrogate is always written as that
-  escape.
+  carried as UTF-8 (see [text
+  encoding](../formats/fval1/README.md#text-encoding)), which cannot hold
+  one. On output, an unpaired surrogate is always written as that escape.
 * `\` followed by a line break (`\n`, `\r`, or `\r\n` as one, as
-  [line breaks](../README.md#tokens-whitespace-and-comments) are defined
-  throughout), which is ignored entirely (neither the backslash nor the line
-  break is part of the string). This allows a long string to be continued
-  across lines.
+  [line breaks](../formats/fval1/README.md#tokens-whitespace-and-comments)
+  are defined throughout), which is ignored entirely (neither the backslash
+  nor the line break is part of the string). This allows a long string to be
+  continued across lines.
 
 Any other character after a backslash (e.g. `\q`) is a syntax error.
 
@@ -67,11 +70,11 @@ continued"
 Like every primitive, a `string` can also be written in the long-hand
 [primitive form](README.md#primitives-and-the-primitive-form), which names the
 type and then gives the value as its payload: `##string("I am stringy!")`.
-This spelling is never used on output.
 
-### Output forms
+## Canonical output syntax
 
-A string is written the same way in every output form.
+A string is written the same way in every output form, and never in the
+primitive form.
 
 * Characters are output unescaped, except for ASCII control characters
   (`U+0000` through `U+001F`, and `U+007F` DEL), unpaired surrogates, `"`, and
@@ -88,23 +91,35 @@ $ fvi <<<'"\u{0}\u{7F}"'
 "\u{0}\u{7f}"
 ```
 
+## Flan syntax
+
+A string literal in a program is FVAL1's, a single token, and its text is
+never a value position: a string has no interpolation, and a `(` inside the
+quotes is just a character. Flan adds only what it adds for every primitive:
+the payload of a `##string` primitive form may be an expression, as for every
+[primitive form](../flan/README.md#expressions), whose result must be a
+`string`.
+
+Flan uses the string syntax in places of its own, each time with the
+string's content as what is meant: a quoted member name after a `.`
+(`value."length"` is `value.length`), and a quoted tag of an
+[instance](instance.md#flan-syntax) or a [hash](hash.md#flan-syntax).
+
 ## Accessors
 
-These accessors belong to [Flan](../../../flan), not to FVAL1.
+Besides the [universal accessors](README.md#universal-accessors), under which
+a string's `.type` is `@string`, a string has:
 
-* `.type` -- `@string`.
-* `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../../../hashing.md).
 * `[index]` -- Gets the code point at the given zero-based index, as a
   single-character string. An index that is negative or at or beyond the length
-  is an error.
+  is an error, and so is a key that is not an integer.
 * `.length` -- Gets the length in code points (notably, not UTF-8 or UTF-16
   length).
 * `.size` -- Also gets the length in code points (the same as `.length`).
 * `.displayWidth` -- Gets the display width in columns, as an integer: the
   number of monospace cells the string occupies when written on one line,
   measured as the `fvi` manual's [terminal output
-  page](../../../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme
+  page](../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme
   clusters, Unicode East Asian Width and emoji data), so that a wide character
   counts two, a combining mark counts none, and an emoji sequence counts two as
   one cluster. Where `.length` counts code points, `.displayWidth` counts cells:
@@ -127,6 +142,9 @@ $ fvi 'value.displayWidth' <<<'"aé🎉"'
 
 ## References
 
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.3: the
+  primitive types, `string` among them.
 * The Unicode Standard: code points and surrogate code units, which the content
   and escape rules are stated in terms of.
 * For `.displayWidth`: the `fvi` terminal output page's references, UAX #11

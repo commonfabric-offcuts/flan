@@ -18,9 +18,11 @@ changing the grammar.
 
 ## References
 
-* The manual's `docs/manual/formats/fval1/` pages: the value syntax this
-  package parses, type by type; `docs/manual/flan/README.md` for Flan's
-  tag rule and constructions; and `docs/manual/flan/errors.md`
-  for every syntax error's text and location rule.
+* The manual's `docs/manual/formats/fval1/README.md` and the type pages in
+  `docs/manual/data-model/`: the value syntax this package parses, type by
+  type; `docs/manual/flan/README.md` and the type pages' "Flan syntax"
+  sections for Flan's tag rule and constructions; and
+  `docs/manual/flan/errors.md` for every syntax error's text and location
+  rule.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, for
   byte and hash payloads (through `@this/util`).

@@ -10,24 +10,24 @@ is or not at all, and why an error is reported rather than guessed around.
 
 Contents:
 
+* [Data model](./data-model/README.md): the types of `FabricValue`s, each
+  with its FVAL1 syntax, canonical output, Flan syntax, and accessors.
+  * [Hashing](./data-model/hashing.md): `.hash` and `.hashUsing()`, and the
+    hash algorithms.
 * Formats, the syntaxes in which values are read and written:
-  * [FVAL1](./formats/fval1): the native syntax for `FabricValue`s, its
-    lexical structure, and its output forms.
-  * [Datatypes](./formats/fval1/datatypes): each type's FVAL1 syntax and
-    output, and the accessors that apply to it.
+  * [FVAL1](./formats/fval1/README.md): the native text format of the data
+    model, its lexical structure, its output forms, and its grammar.
   * [FVJ1](./formats/fvj1.md): the JSON-based wire format, and how values map
     onto it.
   * [JSON and JSONC](./formats/json.md): plain JSON, with and without
     comments, and how values map onto it.
   * [The `debug` output form](./formats/debug.md): a way to write any value at
     all, for a person to read.
-* [Flan](./flan): the expression language, and how it extends FVAL1.
+* [Flan](./flan/README.md): the language, and how it extends FVAL1.
   * [Errors](./flan/errors.md): every syntax error and runtime error, and
     the exact text of each.
-* [Runtime library](./runtime): what an evaluating context provides beyond
-  Flan itself, such as `fvi`'s `globals`.
-* [Hashing](./hashing.md): `.hash` and `.hashUsing()`, and the hash
-  algorithms.
+* [Runtime library](./runtime/README.md): what an evaluating context provides
+  beyond Flan itself, such as `fvi`'s `globals`.
 * [`fvi` CLI tool](./fvi/README.md)
   * [Terminal output](./fvi/fvi-tty.md): color, palettes, width, and
     wrapping when `fvi` writes to a terminal.
