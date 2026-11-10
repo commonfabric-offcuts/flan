@@ -56,8 +56,8 @@ function run(args, files = {}, env = {}) {
   return { status, stdout: out[1].join(''), stderr: out[2].join('') };
 }
 
-beforeAll(() => {
-  Fabrival.init();
+beforeAll(async () => {
+  await Fabrival.init();
 });
 
 describe('variables', () => {

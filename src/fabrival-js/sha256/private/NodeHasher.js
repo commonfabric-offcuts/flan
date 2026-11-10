@@ -3,12 +3,13 @@ import { BaseHasher } from '#p/BaseHasher';
 /**
  * @type {?object} The `node:crypto` module, when running under Node, or
  * `null` otherwise. This is the one place the library touches a Node
- * module, and it does so only after detecting the runtime, so that the
- * module graph still loads everywhere else.
+ * module. It asks the host for it through `process.getBuiltinModule()`,
+ * which is synchronous and is not an `import`, so this module has no
+ * top-level `await`, its module graph is the same everywhere, and nothing
+ * Node-specific is loaded where there is no Node.
  */
-const nodeCrypto = (globalThis.process?.versions?.node)
-  ? await import('node:crypto')
-  : null;
+const nodeCrypto =
+  globalThis.process?.getBuiltinModule?.('node:crypto') ?? null;
 
 /**
  * SHA-256 hasher over `node:crypto`, available only under Node.

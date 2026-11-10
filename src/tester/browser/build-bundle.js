@@ -78,9 +78,6 @@ async function main() {
     sourcemap:   'inline',
     logLevel:    'warning',
     define:      { 'process.env.NODE_ENV': '"test"' },
-    // `@this/sha256` imports `node:crypto` dynamically, only under Node;
-    // the bundler leaves that import alone rather than resolving it.
-    external:    ['node:crypto'],
     alias:       { 'fabrival-tester': testerDir } // Same as Jest's `moduleNameMapper`.
   });
 

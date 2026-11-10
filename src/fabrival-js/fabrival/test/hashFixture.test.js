@@ -61,8 +61,8 @@ function skipReasonOf(entry) {
   return null;
 }
 
-beforeAll(() => {
-  Fabrival.init();
+beforeAll(async () => {
+  await Fabrival.init();
 });
 
 describe('hash fixture', () => {

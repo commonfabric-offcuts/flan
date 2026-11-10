@@ -228,6 +228,19 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * A use of something which needs `Fabrival.init()` to have settled first,
+   * before it has: today, hashing with `Sha256` on a host where its
+   * implementation is loaded on demand.
+   *
+   * @param {string} what The thing used, e.g. `Sha256`.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static notInitialized(what) {
+    return new FabrivalArgumentError(
+      `\`${what}\` is not initialized; await \`Fabrival.init()\` first.`);
+  }
+
+  /**
    * A slice which does not fit within the thing being sliced.
    *
    * @param {number} start Inclusive start of the slice.

@@ -50,6 +50,16 @@ passes `--default-hash` through. The byte stream is produced whole and
 digested once, which is what the format calls for; `Fid1.streamOf()` exposes
 it so that tests can compare bytes, not just digests.
 
+The digest itself is `@this/sha256`'s, which loads only the implementation it
+chooses and has no top-level `await` anywhere (BL-026: under Jest's
+VM-modules loader, a module with a pending top-level `await` that is reached
+both statically and through a dynamic `import()` can be seen before it has
+initialized). Under Node, `NodeHasher` gets `node:crypto` synchronously from
+`process.getBuiltinModule()`, so the choice is made as `Sha256` loads and
+hashing works at once. Elsewhere `Sha256.init()` imports the Noble fallback;
+`Fabrival.init()` calls it and returns its promise, which a program awaits
+before hashing. `Sha256.digest()` stays synchronous either way.
+
 ## Error messages
 
 The text of every language-level error (syntax and access) is specified in the

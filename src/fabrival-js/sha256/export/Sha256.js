@@ -1,27 +1,27 @@
+import { FabrivalArgumentError } from '@this/error';
+
+import { NodeHasher } from '#p/NodeHasher';
+
 /**
- * @typedef {typeof import('#p/NodeHasher').NodeHasher} NodeHasherClass
+ * @typedef {typeof NodeHasher} NodeHasherClass
  * @typedef {typeof import('#p/NobleHasher').NobleHasher} NobleHasherClass
  */
 
 /**
- * The implementation in use. Only the chosen one is loaded: under Node the
- * `node:crypto` hasher, elsewhere the Noble hasher. The choice is made before
- * either module is imported, so that the unused implementation's code (and,
- * for Noble, its dependency) is never loaded. Selecting an implementation
- * at load time this way is based on `labs` `base/content-hash/src/index.ts`.
+ * SHA-256 (FIPS 180-4), through whichever implementation is best here: the
+ * host's `node:crypto` under Node, and otherwise the pure-JS
+ * `@noble/hashes`. Both produce the same bytes; the choice is only about
+ * speed and about trusting a host library where there is one.
  *
- * @type {NodeHasherClass|NobleHasherClass}
- */
-const Hasher = (globalThis.process?.versions?.node)
-  ? (await import('#p/NodeHasher')).NodeHasher
-  : (await import('#p/NobleHasher')).NobleHasher;
-
-/**
- * SHA-256 (FIPS 180-4), through whichever implementation is best here,
- * chosen once when this module loads: the host's `node:crypto` under Node,
- * and otherwise the pure-JS `@noble/hashes`. Both produce the same bytes;
- * the choice is only about speed and about trusting a host library where
- * there is one.
+ * Only the chosen implementation is loaded, and no module in this package
+ * has a top-level `await`. `NodeHasher` asks the host for `node:crypto`
+ * synchronously, and imports nothing from Node, so it is always in the
+ * module graph; where it is available the choice is made as this module
+ * loads, and `Sha256` is ready at once. Elsewhere the Noble implementation
+ * (and its dependency) is imported on demand, by {@link Sha256.init}, which
+ * `Fabrival.init()` calls and whose promise it returns; until that settles,
+ * hashing throws. Selecting an implementation once this way is based on
+ * `labs` `base/content-hash/src/index.ts`.
  *
  * {@link Sha256.digest} hashes bytes already in hand. {@link Sha256.create}
  * makes an incremental hasher, which takes bytes through `update(bytes)`
@@ -33,23 +33,36 @@ export class Sha256 {
   // Static members
   //
 
-  /** @type {typeof Hasher} The implementation in use; see {@link Hasher}. */
-  static #Hasher = Hasher;
+  /**
+   * @type {?(NodeHasherClass|NobleHasherClass)} The implementation in use,
+   * or `null` before {@link Sha256.init} has loaded the fallback.
+   */
+  static #Hasher = NodeHasher.isAvailable ? NodeHasher : null;
+
+  /**
+   * @type {?Promise<void>} The result of the first {@link Sha256.init}, or
+   * `null` before it is called.
+   */
+  static #initResult = null;
 
   /**
    * @returns {string} Name of the implementation in use: `node` or `noble`.
+   * @throws {FabrivalArgumentError} Thrown if not yet initialized.
    */
   static get implementationName() {
-    return Sha256.#Hasher.IMPLEMENTATION_NAME;
+    return Sha256.#readyHasher().IMPLEMENTATION_NAME;
   }
 
   /**
    * Makes a new incremental hasher.
    *
-   * @returns {InstanceType<typeof Hasher>} The hasher.
+   * @returns {InstanceType<NodeHasherClass|NobleHasherClass>} The hasher.
+   * @throws {FabrivalArgumentError} Thrown if not yet initialized.
    */
   static create() {
-    return new Sha256.#Hasher();
+    const Hasher = Sha256.#readyHasher();
+
+    return new Hasher();
   }
 
   /**
@@ -57,9 +70,54 @@ export class Sha256 {
    *
    * @param {Uint8Array} bytes The bytes.
    * @returns {Uint8Array} The 32-byte digest.
+   * @throws {FabrivalArgumentError} Thrown if not yet initialized.
    */
   static digest(bytes) {
     return Sha256.create().update(bytes).digest();
+  }
+
+  /**
+   * Makes sure the implementation is loaded. Under Node it already is, and
+   * the result is already fulfilled; elsewhere the first call imports the
+   * Noble implementation. Every call returns the same promise, so calling
+   * this again is harmless. `Fabrival.init()` calls this; a program only
+   * calls it itself if it uses `Sha256` without `Fabrival.init()`.
+   *
+   * @returns {Promise<void>} Fulfilled once hashing is possible.
+   */
+  static init() {
+    Sha256.#initResult ??= (Sha256.#Hasher === null)
+      ? Sha256.#loadFallback()
+      : Promise.resolve();
+
+    return Sha256.#initResult;
+  }
+
+  /**
+   * Imports the Noble implementation and makes it the one in use.
+   *
+   * @returns {Promise<void>} Fulfilled once it is in use.
+   */
+  static async #loadFallback() {
+    const { NobleHasher } = await import('#p/NobleHasher');
+
+    Sha256.#Hasher = NobleHasher;
+  }
+
+  /**
+   * Gets the implementation in use, which must be loaded.
+   *
+   * @returns {NodeHasherClass|NobleHasherClass} The implementation.
+   * @throws {FabrivalArgumentError} Thrown if not yet initialized.
+   */
+  static #readyHasher() {
+    const Hasher = Sha256.#Hasher;
+
+    if (Hasher === null) {
+      throw FabrivalArgumentError.notInitialized('Sha256');
+    }
+
+    return Hasher;
   }
 
   static {

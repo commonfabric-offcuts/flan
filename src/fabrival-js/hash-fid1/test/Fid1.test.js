@@ -20,8 +20,9 @@ const float  = (n) => new FabricFloat(n);
 const arr    = (...e) => new FabricArray(e);
 const rec    = (entries) => new FabricRecord(Object.entries(entries));
 
-beforeAll(() => {
+beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
+  await Sha256.init();
 });
 
 describe('Fid1', () => {

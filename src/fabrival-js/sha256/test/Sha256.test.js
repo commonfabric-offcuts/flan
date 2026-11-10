@@ -32,29 +32,50 @@ const IMPLEMENTATIONS = [
 ].filter(({ name }) => (name !== 'node') || NodeHasher.isAvailable);
 
 describe('Sha256', () => {
-  test('picks `node:crypto` under Node and Noble elsewhere', () => {
-    const isNode = Boolean(globalThis.process?.versions?.node);
+  const isNode = Boolean(globalThis.process?.versions?.node);
 
-    expect(NodeHasher.isAvailable).toBe(isNode);
-    expect(Sha256.implementationName).toBe(isNode ? 'node' : 'noble');
-    expect(Sha256.create()).toBeInstanceOf(isNode ? NodeHasher : NobleHasher);
+  // Under Node the implementation is chosen as `Sha256` loads, so this runs
+  // before the `init()` below; elsewhere, other suites of the bundle may
+  // have run `init()` already, so readiness before it is not observable.
+  test('is ready without `init()` under Node', () => {
+    if (isNode) {
+      expect(Sha256.implementationName).toBe('node');
+    }
   });
 
-  test.each(VECTORS)('digests the FIPS vector %.20s', (text, want) => {
-    expect(hex(Sha256.digest(ascii(text)))).toBe(want);
-  });
+  describe('once initialized', () => {
+    beforeAll(async () => {
+      await Sha256.init();
+    });
 
-  test('yields a plain `Uint8Array`', () => {
-    const digest = Sha256.digest(ascii('abc'));
+    test('`init()` returns the same promise every time', () => {
+      expect(Sha256.init()).toBeInstanceOf(Promise);
+      expect(Sha256.init()).toBe(Sha256.init());
+    });
 
-    expect(digest).toBeInstanceOf(Uint8Array);
-    expect(Object.getPrototypeOf(digest)).toBe(Uint8Array.prototype);
-    expect(digest.length).toBe(32);
-  });
+    test('picks `node:crypto` under Node and Noble elsewhere', () => {
+      expect(NodeHasher.isAvailable).toBe(isNode);
+      expect(Sha256.implementationName).toBe(isNode ? 'node' : 'noble');
+      expect(Sha256.create()).toBeInstanceOf(isNode ? NodeHasher : NobleHasher);
+    });
 
-  test('rejects a non-byte-array', () => {
-    expect(() => Sha256.digest('abc')).toThrow(FabrivalArgumentError);
-    expect(() => Sha256.create().update([1, 2])).toThrow(FabrivalArgumentError);
+    test.each(VECTORS)('digests the FIPS vector %.20s', (text, want) => {
+      expect(hex(Sha256.digest(ascii(text)))).toBe(want);
+    });
+
+    test('yields a plain `Uint8Array`', () => {
+      const digest = Sha256.digest(ascii('abc'));
+
+      expect(digest).toBeInstanceOf(Uint8Array);
+      expect(Object.getPrototypeOf(digest)).toBe(Uint8Array.prototype);
+      expect(digest.length).toBe(32);
+    });
+
+    test('rejects a non-byte-array', () => {
+      expect(() => Sha256.digest('abc')).toThrow(FabrivalArgumentError);
+      expect(() => Sha256.create().update([1, 2]))
+        .toThrow(FabrivalArgumentError);
+    });
   });
 });
 
