@@ -30,6 +30,6 @@ Contents:
 * [Errors](./errors.md): every syntax error and runtime error, and the exact
   text of each.
 * [`fvi` CLI tool](./fvi/README.md)
-* [`fvi` terminal output](./fvi/fvi-tty.md): color, palettes, width, and wrapping
-  when `fvi` writes to a terminal.
+  * [Terminal output](./fvi/fvi-tty.md): color, palettes, width, and
+    wrapping when `fvi` writes to a terminal.
 * [`fabrival` library](./fabrival.md)
