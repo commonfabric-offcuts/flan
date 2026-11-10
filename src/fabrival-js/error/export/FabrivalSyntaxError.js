@@ -400,6 +400,19 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A number literal out of a double's range: in JSON and FVJ1, one too large
+   * in magnitude; in FVAL1, a float literal that would round to an infinity,
+   * or a nonzero one that would round to zero.
+   *
+   * @param {string} token The number as written.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static numberOutOfRange(token, location) {
+    return new FabrivalSyntaxError(`Number out of range: \`${token}\`.`, location);
+  }
+
+  /**
    * The hex digits of a `[: :]` form, taken together, with an odd count.
    *
    * @param {string} run The run as written.
@@ -837,17 +850,6 @@ export class FabrivalSyntaxError extends FabrivalError {
   static jsonNegativeZero(location) {
     return new FabrivalSyntaxError(
       'Negative zero is written only as `SpecialNumber@1`.', location);
-  }
-
-  /**
-   * A JSON number too large in magnitude for a double.
-   *
-   * @param {string} token The number as written.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static jsonNumberOutOfRange(token, location) {
-    return new FabrivalSyntaxError(`Number out of range: \`${token}\`.`, location);
   }
 
   /**
