@@ -336,49 +336,150 @@ class LinePart {
   }
 
   /**
-   * Splits this part to fit a number of columns: the part holding the
-   * longest run of leading cells which fit (possibly none, when the first
-   * cell is wider than the room), and the part holding the rest, both in
-   * this part's style. Zero-width cells after a cut's last fitting cell
-   * stay with it.
+   * Gets the part holding a run of this part's cells, in this part's kind
+   * and style: this part itself when the run is all of its cells.
    *
-   * @param {number} room The columns available.
-   * @returns {[LinePart, LinePart]} The two parts.
+   * @param {number} start The index of the run's first cell.
+   * @param {number} end The index just past the run's last cell.
+   * @returns {LinePart} The part.
    */
-  splitToFit(room) {
-    let used = 0;
-    let at   = 0;
-
-    while ((at < this.cells.length) && (used + this.cells[at].width <= room)) {
-      used += this.cells[at].width;
-      at++;
+  slice(start, end) {
+    if ((start === 0) && (end === this.cells.length)) {
+      return this;
     }
 
-    const textOf = (cells) => cells.map((cell) => cell.text).join('');
-    const head   = this.cells.slice(0, at);
-    const tail   = this.cells.slice(at);
+    const cells = this.cells.slice(start, end);
+    const text  = cells.map((cell) => cell.text).join('');
 
-    return [
-      new LinePart(this.kind, this.style, textOf(head), head),
-      new LinePart(this.kind, this.style, textOf(tail), tail)
-    ];
+    return new LinePart(this.kind, this.style, text, cells);
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}
+
+/**
+ * A position within the parts of a line being wrapped, marking what remains
+ * to be placed: the parts from one cell of one part onward. Taking from it
+ * moves it forward, so that wrapping a line looks at each cell a bounded
+ * number of times, however many pieces the line is cut into.
+ */
+class PartCursor {
+  /** @type {ReadonlyArray<LinePart>} The parts. */
+  #parts;
+
+  /** @type {number} The index of the part the position is in. */
+  #index = 0;
+
+  /** @type {number} The index of the position's cell within its part. */
+  #cell = 0;
+
+  /** @type {number} The columns of the position's part before its cell. */
+  #passed = 0;
+
+  /** @type {number} The columns which remain. */
+  #columns;
+
+  /**
+   * Constructs an instance, at the start of the parts.
+   *
+   * @param {ReadonlyArray<LinePart>} parts The parts.
+   * @param {number} columns The columns the parts take, all told.
+   */
+  constructor(parts, columns) {
+    this.#parts   = parts;
+    this.#columns = columns;
+  }
+
+  /** @returns {number} The columns which remain. */
+  get columns() {
+    return this.#columns;
   }
 
   /**
-   * Splits this part after its first cell, for when nothing else can be
-   * done: the first cell, and the rest.
+   * Takes everything which remains: the rest of the position's part, and
+   * every part after it.
    *
-   * @returns {[LinePart, LinePart]} The two parts.
+   * @returns {Array<LinePart>} What was taken.
    */
-  splitFirstCell() {
-    const textOf = (cells) => cells.map((cell) => cell.text).join('');
-    const head   = this.cells.slice(0, 1);
-    const tail   = this.cells.slice(1);
+  takeAll() {
+    const taken = [];
 
-    return [
-      new LinePart(this.kind, this.style, textOf(head), head),
-      new LinePart(this.kind, this.style, textOf(tail), tail)
-    ];
+    while (this.#index < this.#parts.length) {
+      taken.push(this.#takeRestOfPart());
+    }
+
+    return taken;
+  }
+
+  /**
+   * Takes as many of the remaining parts (and cells of the first part which
+   * does not fit whole) as fit in a number of columns. Zero-width cells
+   * after the last cell which fits are taken with it. At least one cell is
+   * always taken, so that a cell wider than the room still makes progress.
+   *
+   * @param {number} room The columns available.
+   * @returns {Array<LinePart>} What was taken.
+   */
+  take(room) {
+    const taken = [];
+    let   left  = room;
+
+    while (this.#index < this.#parts.length) {
+      const part = this.#parts[this.#index];
+      const rest = part.columns - this.#passed;
+
+      if (rest <= left) {
+        taken.push(this.#takeRestOfPart());
+        left -= rest;
+        continue;
+      }
+
+      const { cells } = part;
+      const start     = this.#cell;
+      let   end       = start;
+      let   used      = 0;
+
+      while ((end < cells.length) && (used + cells[end].width <= left)) {
+        used += cells[end].width;
+        end++;
+      }
+
+      if ((end === start) && (taken.length === 0) && (end < cells.length)) {
+        // Nothing fits, so the first cell is taken anyway.
+        used = cells[end].width;
+        end++;
+      }
+
+      if (end !== start) {
+        taken.push(part.slice(start, end));
+      }
+
+      this.#cell     = end;
+      this.#passed  += used;
+      this.#columns -= used;
+      break;
+    }
+
+    return taken;
+  }
+
+  /**
+   * Takes the rest of the position's part, moving to the start of the next.
+   *
+   * @returns {LinePart} The rest of the part, possibly with no text.
+   */
+  #takeRestOfPart() {
+    const part   = this.#parts[this.#index];
+    const result = part.slice(this.#cell, part.cells.length);
+
+    this.#columns -= part.columns - this.#passed;
+    this.#index++;
+    this.#cell   = 0;
+    this.#passed = 0;
+
+    return result;
   }
 
   static {
@@ -436,7 +537,7 @@ class RenderedLine {
       ? 0
       : hangFor;
     const lines   = [];
-    let   rest    = this.parts;
+    const rest    = new PartCursor(this.parts, this.columns);
 
     for (;;) {
       const line = new RenderedLine();
@@ -446,68 +547,25 @@ class RenderedLine {
           new LinePart(SpanKind.INDENT, styles.indent, ' '.repeat(hang)));
       }
 
-      const room  = width - line.columns;
-      const whole = RenderedLine.#take(rest, room);
+      const room = width - line.columns;
 
-      if (whole.rest.length === 0) {
+      if (rest.columns <= room) {
         // Everything left fits: this is the last line, with no marker.
-        line.#addParts(whole.taken);
+        line.#addParts(rest.takeAll());
         lines.push(line);
         break;
       }
 
       // More follows, so the line ends with the marker, which takes a
       // column of the room (when there is one to give).
-      const marked = (room >= 2) ? RenderedLine.#take(rest, room - 1) : whole;
-
-      line.#addParts(marked.taken);
+      line.#addParts(rest.take((room >= 2) ? (room - 1) : room));
       line.#addPart(new LinePart(
         SpanKind.CONTINUATION, styles.continuation,
         AnsiRenderer.CONTINUATION_MARKER));
       lines.push(line);
-      rest = marked.rest;
     }
 
     return lines;
-  }
-
-  /**
-   * Takes as many leading parts (and cells of the first part which does
-   * not fit whole) as fit in a number of columns. At least one cell is
-   * always taken, so that a cell wider than the room still makes progress.
-   *
-   * @param {Array<LinePart>} parts The parts.
-   * @param {number} room The columns available.
-   * @returns {{ taken: Array<LinePart>, rest: Array<LinePart> }} What was
-   *   taken, and what remains.
-   */
-  static #take(parts, room) {
-    const taken = [];
-    let   left  = room;
-
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
-
-      if (part.columns <= left) {
-        taken.push(part);
-        left -= part.columns;
-        continue;
-      }
-
-      let [head, tail] = part.splitToFit(left);
-
-      if ((head.text === '') && (taken.length === 0)) {
-        [head, tail] = part.splitFirstCell();
-      }
-
-      if (head.text !== '') {
-        taken.push(head);
-      }
-
-      return { taken, rest: [tail, ...parts.slice(i + 1)] };
-    }
-
-    return { taken, rest: [] };
   }
 
   /**
