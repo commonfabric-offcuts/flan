@@ -1,8 +1,8 @@
 Errors
 ======
 
-Two kinds of error are part of the formats and the `fvi` language: a **syntax
-error**, reported when text does not parse as a value or as an expression, and a
+Two kinds of error are part of the formats and Flan: a **syntax error**,
+reported when text does not parse as a value or as an expression, and a
 **runtime error**, reported when an expression cannot be evaluated against a
 value. This page specifies both: when each arises, where a syntax error is
 located, and the exact text of every message.
@@ -16,8 +16,8 @@ match both.
 
 An implementation also reports misuse of its own programming interface, such as
 an argument of the wrong host-language type, in whatever way is idiomatic for
-its host. Those reports are about the implementation, not the formats or the
-language, and this page does not specify them.
+its host. Those reports are about the implementation, not the formats or
+Flan, and this page does not specify them.
 
 ## Syntax errors
 
@@ -126,7 +126,7 @@ are part of the text. Every message ends with a period.
 
 A literal taken from the text or the value (a token, a word, a name, a key)
 appears in a message between backticks, as is. Where a message shows a value
-whose type may vary, the value's rendering in the language's own syntax goes
+whose type may vary, the value's rendering in Flan's own syntax goes
 between the backticks instead, so a string shows with its double quotes, as in
 `` `"x"` ``, and an integer as `` `5` ``.
 
@@ -239,8 +239,8 @@ Each of these is located at the start of the offending token.
   however it is spelled: `{ a: 1, "a": 2 }`. Located at the first key which
   repeats an earlier one. The check is made when the record's closing `}` is
   read, so any syntax error before that point, a duplicate key in a nested
-  record included, is the one reported. (A construction in the `fvi` language
-  may repeat a key; see the [language page](./fvi-lang/README.md#evaluation).)
+  record included, is the one reported. (A Flan construction may repeat a
+  key; see the [Flan](./flan/README.md#evaluation) page.)
   JSON and FVJ1 objects have the same message, [below](#json-syntax-errors).
 * `Invalid tag: `<word>`.` -- An unquoted instance or hash tag (a word or
   number token) whose name is not a `.`-joined sequence of identifiers, such
@@ -249,8 +249,8 @@ Each of these is located at the start of the offending token.
   `@<version>` is not a decimal integer of at least 1 with no leading zero,
   such as `Abc@0`, `Abc@01`, or `Abc@`.
 * `Instance tag `<tag>` is outside the FVAL1 type tag syntax.` -- In FVAL1,
-  an instance tag which the `fvi` language syntax reads but FVAL1 does not: any
-  quoted tag (`"Odd Tag"`, and `"Abc@1"` too), or an unquoted one outside the
+  an instance tag which Flan reads but FVAL1 does not: any quoted tag
+  (`"Odd Tag"`, and `"Abc@1"` too), or an unquoted one outside the
   [type tag syntax](./formats/fval1/datatypes/instance.md#syntax), such as
   `widget` or `core.Globals` (with no version). `<tag>` is as written, quotes
   included. A tag malformed in both syntaxes is `Invalid tag`
@@ -396,7 +396,7 @@ The messages particular to FVJ1, on top of JSON's:
     `` Unavailable reason `<reason>` does not take an error kind. ``, and
     `` Unavailable reason `<reason>` does not take an error message. ``.
 
-In a message, a key is written as the language's own string syntax writes
+In a message, a key is written as Flan's own string syntax writes
 its content (without the quotes), so a control character or unpaired
 surrogate in it appears as a `\u{...}` escape and the message stays on one
 line.
@@ -404,7 +404,7 @@ line.
 ## Runtime errors
 
 A runtime error arises while evaluating an [accessor
-expression](./fvi-lang/README.md) in an environment. Evaluation stops at the
+expression](./flan/README.md) in an environment. Evaluation stops at the
 first step that fails, and the message names that step:
 
 ```
@@ -421,7 +421,7 @@ reported without the `In step` wrapper, is an unbound variable:
   the environment does not bind. (`fvi` finds this before evaluating anything
   and reports it as a usage error instead.)
 
-An error in a part of a [construction](./fvi-lang/README.md#expressions) (a
+An error in a part of a [construction](./flan/README.md#expressions) (a
 parenthesized expression inside a compound literal) names that part in the
 same way:
 
@@ -479,7 +479,7 @@ error is wrapped in the step's as well.
   `.hashUsing("fid1")` is `` Argument 1 of `.hashUsing()` must be a value of
   type `symbol`; got `string`. ``
 * `Unknown hash algorithm: `<name>`.` -- The argument of `.hashUsing()` is a
-  symbol whose string names no algorithm the language defines. `<name>` is
+  symbol whose string names no algorithm Flan defines. `<name>` is
   that string, not the symbol's syntax: `.hashUsing(@md5)` reports
   `` Unknown hash algorithm: `md5`. ``
 * `Cannot hash a value of type `<type>` with `<name>`.` -- `.hashUsing()` (or

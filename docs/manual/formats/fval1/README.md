@@ -19,8 +19,8 @@ integers), and a general-purpose "instance" type for type-tagged data.
 
 FVAL1 is a syntax for values only. The output forms (compact and simple
 indented) are both FVAL1. Navigating within a value, computing a value, and
-referring to a variable belong to the [`fvi` language](../../fvi-lang), which
-extends FVAL1.
+referring to a variable belong to [Flan](../../flan), which extends
+FVAL1.
 
 FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This syntax is its own
@@ -161,8 +161,7 @@ See also:
   how values map onto it, and what cannot.
 * [The `debug` output form](../debug.md): a way to write any value at all,
   including those FVAL1 refuses, for a person to read.
-* [The `fvi` language](../../fvi-lang): expressions, and how the language
-  extends FVAL1.
+* [Flan](../../flan): the expression language, and how it extends FVAL1.
 * [Hashing](../../hashing.md): `.hash` and `.hashUsing()`, and the `fid1`
   algorithm.
 * [Errors](../../errors.md): the text of every error, syntax errors

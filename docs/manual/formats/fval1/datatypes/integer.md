@@ -72,8 +72,7 @@ $ fvi <<<'-0b1010'
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@integer`.
 * `.hash` -- The value's hash under the default algorithm; see

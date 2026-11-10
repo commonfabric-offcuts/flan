@@ -5,15 +5,15 @@
 # input is a syntax error.
 #
 
-source-1.fvi:
+source-1.flan:
 [ #a.b.c@2(1), #x.Y@3(2), #"a.b@1"(8), #"Widget@1"(9) ]
 --
 
-$ fvi --no-read --write-format=compact --load-from=source-1.fvi
+$ fvi --no-read --write-format=compact --load-from=source-1.flan
 [#a.b.c@2(1),#x.Y@3(2),#a.b@1(8),#Widget@1(9)]
 --
 
-$ fvi --no-read --load-from=source-1.fvi
+$ fvi --no-read --load-from=source-1.flan
 [
   #a.b.c@2(1),
   #x.Y@3(2),
@@ -26,7 +26,7 @@ $ fvi --no-read --write-format=compact '#"a.b@1"(8).tag'
 @a.b@1
 --
 
-$ fvi < source-1.fvi
+$ fvi < source-1.flan
 --
 stderr:
 fvi: stdin:1:28: Instance tag `"a.b@1"` is outside the FVAL1 type tag syntax.

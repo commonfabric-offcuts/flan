@@ -66,8 +66,8 @@ rule (see [the type tag syntax](instance.md#syntax)). For a record key or a
 symbol name, a quoted [`string`](string.md) is also accepted, which is how a
 name that doesn't fit the identifier syntax (including the empty string) gets
 written. A tag is never quoted in FVAL1, which reads and writes only instance
-tags in the type tag syntax and hash tags in the tag syntax; a program's
-literals (the `fvi` language syntax) also accept a quoted tag.
+tags in the type tag syntax and hash tags in the tag syntax; a Flan
+program's literals also accept a quoted tag.
 
 ### Minimal whole numbers
 
@@ -128,8 +128,8 @@ typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
   syntax, each type's page says what its payload looks like.
 * In a program, a primitive form's payload is read exactly as an instance's
   is: its parentheses hold an expression, and an array or record payload
-  takes parts, as the [`fvi` language](../../../fvi-lang/README.md) page
-  describes (`##epochDay(value["day"])`). The type name never does.
+  takes parts, as the [Flan](../../../flan/README.md) page describes
+  (`##epochDay(value["day"])`). The type name never does.
 
 The primitive form exists for two reasons. First, it is the only spelling of
 the primitive types that have no direct syntax. Second, it gives every
@@ -189,8 +189,8 @@ possibilities, not commitments.
 
 ## Accessors
 
-Accessors belong to the [`fvi` language](../../../fvi-lang), not to FVAL1;
-that page covers the general syntax and semantics of expressions. This
+Accessors belong to [Flan](../../../flan), not to FVAL1; that page
+covers the general syntax and semantics of expressions. This
 section defines what each accessor name means, wherever it applies.
 
 ### `.type`
@@ -246,9 +246,8 @@ parts, exactly as if they had a syntax of their own:
 
 ### Methods
 
-A method is applied with the [method form](../../../fvi-lang/README.md#steps),
-`.name(arguments)`. The `fvi` language defines one method, which every type
-supports:
+A method is applied with the [method form](../../../flan/README.md#steps),
+`.name(arguments)`. Flan defines one method, which every type supports:
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
   algorithm, yielding a `hash` value whose tag is `<algorithm>`.

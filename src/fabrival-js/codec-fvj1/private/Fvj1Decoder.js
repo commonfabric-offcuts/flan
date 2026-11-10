@@ -299,7 +299,7 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Renders a key for an error message: its content as the language's string
+   * Renders a key for an error message: its content as Flan's string
    * syntax writes it (so a control character or unpaired surrogate appears as
    * a `\u{...}` escape and the message stays on one line), without quotes.
    *

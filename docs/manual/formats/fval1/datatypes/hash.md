@@ -30,12 +30,11 @@ payload ::= ("0x" hexDigit*) | ("base64" base64Digit*) | base64Digit*
   a type, and needs none. By convention a tag with no prefix is reserved for
   the algorithms the data model's specifications define (`fid1`, `sha256`),
   so any other algorithm's tag has a prefix, and with it a version. In a
-  program (the `fvi` language syntax) the tag may also be an unquoted tag
-  with prefixes and no version or an arbitrary double-quoted
-  [`string`](string.md). FVAL1 reads and writes a hash only if its tag fits
-  the tag syntax, unquoted: as FVAL1 input any other tag is a syntax error
-  (``Hash tag `<tag>` is outside the FVAL1 tag syntax.``), and the
-  [`debug` form](../../debug.md) writes any.
+  Flan program the tag may also be an unquoted tag with prefixes and no version
+  or an arbitrary double-quoted [`string`](string.md). FVAL1 reads and writes a
+  hash only if its tag fits the tag syntax, unquoted: as FVAL1 input any other
+  tag is a syntax error (``Hash tag `<tag>` is outside the FVAL1 tag syntax.``),
+  and the [`debug` form](../../debug.md) writes any.
 * The payload is the hash's bytes as digits in a base, optionally introduced
   by a **base marker**, `0x` for hex or `base64` for URL-safe base64, exactly
   as in a [`bytes`](bytes.md) value; with no marker, the digits are base64.
@@ -106,8 +105,7 @@ fvi: Cannot write the hash tag `abc def` as FVAL1.
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@hash`.
 * `.hash` -- The value's hash under the default algorithm; see

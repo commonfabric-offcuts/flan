@@ -1,224 +1,223 @@
 #
 # Canonical round trips, in the `debug` form, of values whose tags FVAL1
 # refuses: the compact and indented forms are each other's output, and the
-# text, loaded as a program (the `fvi` language syntax reads such tags; FVAL1
-# does not), evaluates to the same value. A tag that fits the unquoted syntax
-# the language reads (`core.Globals`, `a.b`, and, as an instance tag,
-# `widget`) is written as it is; any other is quoted, `Abc@0` among them,
-# since a version of `0` is not in that syntax. Instance tags and hash tags
-# are alike.
+# text, loaded as a program (Flan reads such tags; FVAL1 does not), evaluates
+# to the same value. A tag that fits the unquoted syntax Flan reads
+# (`core.Globals`, `a.b`, and, as an instance tag, `widget`) is written as it
+# is; any other is quoted, `Abc@0` among them, since a version of `0` is not
+# in that syntax. Instance tags and hash tags are alike.
 #
 
-indented-1.fvi:
+indented-1.flan:
 #"J K L@7"(null)
 --
 
-compact-1.fvi:
+compact-1.flan:
 #"J K L@7"(null)
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-1.fvi
--- < compact-1.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-1.flan
+-- < compact-1.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-1.fvi
--- < indented-1.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-1.flan
+-- < indented-1.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-1.fvi
--- < indented-1.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-1.flan
+-- < indented-1.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-1.fvi
--- < compact-1.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-1.flan
+-- < compact-1.flan
 
-indented-2.fvi:
+indented-2.flan:
 #"Abc@0"(null)
 --
 
-compact-2.fvi:
+compact-2.flan:
 #"Abc@0"(null)
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-2.fvi
--- < compact-2.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-2.flan
+-- < compact-2.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-2.fvi
--- < indented-2.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-2.flan
+-- < indented-2.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-2.fvi
--- < indented-2.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-2.flan
+-- < indented-2.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-2.fvi
--- < compact-2.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-2.flan
+-- < compact-2.flan
 
-indented-3.fvi:
+indented-3.flan:
 #""(null)
 --
 
-compact-3.fvi:
+compact-3.flan:
 #""(null)
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-3.fvi
--- < compact-3.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-3.flan
+-- < compact-3.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-3.fvi
--- < indented-3.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-3.flan
+-- < indented-3.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-3.fvi
--- < indented-3.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-3.flan
+-- < indented-3.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-3.fvi
--- < compact-3.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-3.flan
+-- < compact-3.flan
 
-indented-4.fvi:
+indented-4.flan:
 #core.Globals(3)
 --
 
-compact-4.fvi:
+compact-4.flan:
 #core.Globals(3)
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-4.fvi
--- < compact-4.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-4.flan
+-- < compact-4.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-4.fvi
--- < indented-4.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-4.flan
+-- < indented-4.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-4.fvi
--- < indented-4.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-4.flan
+-- < indented-4.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-4.fvi
--- < compact-4.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-4.flan
+-- < compact-4.flan
 
-indented-5.fvi:
+indented-5.flan:
 #a.b {
   "a b": #"/epochDay"(7)
 }
 --
 
-compact-5.fvi:
+compact-5.flan:
 #a.b{"a b":#"/epochDay"(7)}
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-5.fvi
--- < compact-5.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-5.flan
+-- < compact-5.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-5.fvi
--- < indented-5.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-5.flan
+-- < indented-5.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-5.fvi
--- < indented-5.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-5.flan
+-- < indented-5.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-5.fvi
--- < compact-5.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-5.flan
+-- < compact-5.flan
 
-indented-6.fvi:
+indented-6.flan:
 [: "abc def": AAECAwQFBgcI :]
 --
 
-compact-6.fvi:
+compact-6.flan:
 [:"abc def":AAECAwQFBgcI:]
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-6.fvi
--- < compact-6.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-6.flan
+-- < compact-6.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-6.fvi
--- < indented-6.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-6.flan
+-- < indented-6.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-6.fvi
--- < indented-6.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-6.flan
+-- < indented-6.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-6.fvi
--- < compact-6.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-6.flan
+-- < compact-6.flan
 
-indented-7.fvi:
+indented-7.flan:
 [: "": AA :]
 --
 
-compact-7.fvi:
+compact-7.flan:
 [:"":AA:]
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-7.fvi
--- < compact-7.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-7.flan
+-- < compact-7.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-7.fvi
--- < indented-7.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-7.flan
+-- < indented-7.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-7.fvi
--- < indented-7.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-7.flan
+-- < indented-7.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-7.fvi
--- < compact-7.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-7.flan
+-- < compact-7.flan
 
-indented-8.fvi:
+indented-8.flan:
 [: a.b: AA :]
 --
 
-compact-8.fvi:
+compact-8.flan:
 [:a.b:AA:]
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-8.fvi
--- < compact-8.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-8.flan
+-- < compact-8.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-8.fvi
--- < indented-8.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-8.flan
+-- < indented-8.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-8.fvi
--- < indented-8.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-8.flan
+-- < indented-8.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-8.fvi
--- < compact-8.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-8.flan
+-- < compact-8.flan
 
-indented-9.fvi:
+indented-9.flan:
 [: "x-y":
   ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
   wA
 :]
 --
 
-compact-9.fvi:
+compact-9.flan:
 [:"x-y":ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA:]
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-9.fvi
--- < compact-9.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-9.flan
+-- < compact-9.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-9.fvi
--- < indented-9.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-9.flan
+-- < indented-9.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-9.fvi
--- < indented-9.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-9.flan
+-- < indented-9.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-9.fvi
--- < compact-9.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-9.flan
+-- < compact-9.flan
 
-indented-10.fvi:
+indented-10.flan:
 #widget(null)
 --
 
-compact-10.fvi:
+compact-10.flan:
 #widget(null)
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-10.fvi
--- < compact-10.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-10.flan
+-- < compact-10.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-10.fvi
--- < indented-10.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-10.flan
+-- < indented-10.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-10.fvi
--- < indented-10.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-10.flan
+-- < indented-10.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-10.fvi
--- < compact-10.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-10.flan
+-- < compact-10.flan
 
 #
 # Where an instance comes first in an array, the compact form writes its
 # `#` right after the `[`, as FVAL1 does.
 #
-indented-11.fvi:
+indented-11.flan:
 [
   #widget(1),
   #"Odd Tag" [
@@ -227,18 +226,18 @@ indented-11.fvi:
 ]
 --
 
-compact-11.fvi:
+compact-11.flan:
 [#widget(1),#"Odd Tag"[#core.Globals{}]]
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=indented-11.fvi
--- < compact-11.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=indented-11.flan
+-- < compact-11.flan
 
-$ fvi --no-read --write-format=debug --load-from=compact-11.fvi
--- < indented-11.fvi
+$ fvi --no-read --write-format=debug --load-from=compact-11.flan
+-- < indented-11.flan
 
-$ fvi --no-read --write-format=debug --load-from=indented-11.fvi
--- < indented-11.fvi
+$ fvi --no-read --write-format=debug --load-from=indented-11.flan
+-- < indented-11.flan
 
-$ fvi --no-read --write-format=debug:compact --load-from=compact-11.fvi
--- < compact-11.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=compact-11.flan
+-- < compact-11.flan

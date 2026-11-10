@@ -1,7 +1,7 @@
 #
 # Literal bases the expression parser refuses: a format prefix, a bare
 # `value` inside a literal (not a reference there; a parenthesized one is,
-# as `fvi-lang/constructions/` shows), a top-level `void`, a bad literal,
+# as `flan/constructions/` shows), a top-level `void`, a bad literal,
 # and what is required at the start of an expression.
 #
 

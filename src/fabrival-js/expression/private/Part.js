@@ -8,7 +8,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 /**
  * One part of a construction: a parenthesized expression at a value
- * position of a compound literal, per the manual's `fvi` language page.
+ * position of a compound literal, per the manual's Flan page.
  * It holds the expression, the position it is at, and its source text, for
  * errors. Evaluating it evaluates the expression and checks that the result
  * is of a type the position takes: any value for an element, a record value,

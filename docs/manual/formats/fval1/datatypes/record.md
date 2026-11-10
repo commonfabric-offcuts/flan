@@ -27,9 +27,9 @@ key      ::= identifier | wholeNumber | string
   characters, and the empty string.
 * A key may appear only once, however it is spelled: `{ a: 1, a: 2 }` and
   `{ 10: 1, "10": 2 }` are syntax errors, as a duplicate key is in
-  [FVJ1](../../fvj1.md) and [JSON](../../json.md) text. (In the `fvi`
-  language, a record with computed parts may repeat a key; see the
-  [language page](../../../fvi-lang/README.md#evaluation).)
+  [FVJ1](../../fvj1.md) and [JSON](../../json.md) text. (In Flan, a
+  record with computed parts may repeat a key; see the
+  [Flan](../../../flan/README.md#evaluation) page.)
 
 Examples:
 
@@ -69,8 +69,7 @@ $ fvi --write-format=compact <<<'{ "x y": 1, 10: 2, Zed: 3, abc: 4 }'
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@record`.
 * `.hash` -- The value's hash under the default algorithm; see

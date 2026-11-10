@@ -14,7 +14,7 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *
  * Each value has members in two namespaces:
  *
- * * The **model protocol** is the language's accessors, as the manual defines
+ * * The **model protocol** is Flan's accessors, as the manual defines
  *   them: a `_model_<name>` getter for each getter-form accessor a type
  *   supports (`.type`, `.length`, `.size`, `.tag`, and so on), a
  *   `_model_<name>()` method for each method-form accessor (`.hashUsing()`),
@@ -26,7 +26,7 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   by looking the like-named member up on the value, so each class's
  *   definitions _are_ the set of accessors it supports, and a step whose
  *   member a value lacks is a runtime error. A `_model_<name>()` method
- *   declares exactly the parameters the language's method takes (no optional
+ *   declares exactly the parameters Flan's method takes (no optional
  *   or rest parameters), since the evaluator takes its arity from the
  *   function's own `length`. This base class defines only `_model_type` and
  *   `_model_hashUsing()`, which every value supports. The evaluator is the one
@@ -100,11 +100,11 @@ export class BaseFabricValue {
 
   /**
    * Applies the `.hashUsing()` method: the argument must be a symbol whose
-   * string names one of the hash algorithms the language defines, and the
+   * string names one of the hash algorithms Flan defines, and the
    * result is this value's hash under that algorithm, a `hash` value tagged
    * with that symbol. The algorithms are the classes registered through
    * `registerHashAlgorithm()`, which `Fabrival.init()` does for the
-   * language's `fid1` (`Fid1`), so that this class need not import them.
+   * Flan's `fid1` (`Fid1`), so that this class need not import them.
    *
    * @param {BaseFabricValue} algorithm The algorithm, a symbol value.
    * @returns {BaseFabricValue} The hash.
@@ -181,7 +181,7 @@ export class BaseFabricValue {
   /**
    * @returns {Array<string>} The names of the registered hash algorithms, in
    *   registration order. Empty until `registerHashAlgorithm()` is called,
-   *   which `Fabrival.init()` does for the language's `fid1`.
+   *   which `Fabrival.init()` does for Flan's `fid1`.
    */
   static get HASH_ALGORITHMS() {
     return [...BaseFabricValue.#hashers.keys()];
@@ -286,7 +286,7 @@ export class BaseFabricValue {
    * hashes it makes, and its static `hash(value)` returns the `hash` value.
    * Registering a class again under its own name is a no-op; registering a
    * different class under a taken name is an error. `Fabrival.init()` calls
-   * this for the language's algorithms and for any a program adds.
+   * this for Flan's algorithms and for any a program adds.
    *
    * @param {{ NAME: string, hash: (value: BaseFabricValue) => BaseFabricValue
    *   }} hasher The implementation class.

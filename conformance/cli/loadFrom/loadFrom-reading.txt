@@ -8,13 +8,13 @@ value.fval:
 [1, 2] "abc"
 --
 
-prog.fvi:
+prog.flan:
 // The type of each value, then the arguments.
 value.type;
 globals.args
 --
 
-literal.fvi:
+literal.flan:
 [1, 2, 3].length; globals.args
 --
 
@@ -23,21 +23,21 @@ literal.fvi:
 # options, which may themselves look like options.
 #
 
-$ fvi --write-format=compact --load-from=prog.fvi a --b < value.fval
+$ fvi --write-format=compact --load-from=prog.flan a --b < value.fval
 @array
 ["a","--b"]
 @string
 ["a","--b"]
 --
 
-$ fvi --load-from=prog.fvi --write-format=compact -- --a < value.fval
+$ fvi --load-from=prog.flan --write-format=compact -- --a < value.fval
 @array
 ["--a"]
 @string
 ["--a"]
 --
 
-$ fvi --load-from=prog.fvi --write-format=compact < value.fval
+$ fvi --load-from=prog.flan --write-format=compact < value.fval
 @array
 []
 @string
@@ -49,18 +49,18 @@ $ fvi --load-from=prog.fvi --write-format=compact < value.fval
 # with `--read-value` and `--arg-format` as an inline expression does.
 #
 
-$ fvi --no-read --write-format=compact --load-from=literal.fvi x y
+$ fvi --no-read --write-format=compact --load-from=literal.flan x y
 3
 ["x","y"]
 --
 
 $ fvi --no-read --arg-format=fval1 --write-format=compact \
-  --load-from=literal.fvi '[1]' '"two"'
+  --load-from=literal.flan '[1]' '"two"'
 3
 [[1],"two"]
 --
 
-$ fvi --read-value='{ a: 1 }' --write-format=compact --load-from=prog.fvi z
+$ fvi --read-value='{ a: 1 }' --write-format=compact --load-from=prog.flan z
 @record
 ["z"]
 --
@@ -70,20 +70,20 @@ $ fvi --read-value='{ a: 1 }' --write-format=compact --load-from=prog.fvi z
 # located in the file; so is a variable `fvi` does not bind.
 #
 
-bad.fvi:
+bad.flan:
 value.type;
 value[
 --
 
-$ fvi --load-from=bad.fvi < value.fval
+$ fvi --load-from=bad.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: bad.fvi:3:1: Expected a string or integer key.
+fvi: Invalid expression: bad.flan:3:1: Expected a string or integer key.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi --no-read --load-from=prog.fvi
+$ fvi --no-read --load-from=prog.flan
 --
 stderr:
 fvi: Unbound variable: `value` (there is no input with `--no-read`).
@@ -104,10 +104,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --load-from=missing.fvi < value.fval
+$ fvi --load-from=missing.flan < value.fval
 --
 stderr:
-fvi: --load-from: missing.fvi: Cannot open file.
+fvi: --load-from: missing.flan: Cannot open file.
 Try `fvi --help`.
 --
 exit 2
@@ -120,7 +120,7 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --load-from=prog.fvi --load-from=literal.fvi < value.fval
+$ fvi --load-from=prog.flan --load-from=literal.flan < value.fval
 --
 stderr:
 fvi: `--load-from` cannot be repeated.

@@ -10,7 +10,7 @@ import { Style } from '#x/Style';
  * `default`. Each entry is a partial {@link Style}: a kind's effective style
  * takes each property from the kind's own entry when that entry gives it,
  * else from the `default` entry, else leaves it unset. There is no built-in
- * palette: `fvi` defines its defaults as records in the language, read
+ * palette: `fvi` defines its defaults as records in FVAL1, read
  * through {@link Palette.fromValue} like a user's.
  */
 export class Palette {
@@ -115,7 +115,7 @@ export class Palette {
   static DEFAULT_KEY = 'default';
 
   /**
-   * Makes a palette from a record value in the language, as `fvi`'s
+   * Makes a palette from a record value, as `fvi`'s
    * `--tty-color-palette` option gives it: each key is a span kind name or
    * `default`, and each member is a style record with optional `bold` and
    * `dim` (booleans), `color`, and `background` (each as

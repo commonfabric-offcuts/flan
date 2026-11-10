@@ -197,9 +197,9 @@ export class Color {
   static BRIGHT_WHITE = new Color({ name: 'brightWhite' });
 
   /**
-   * Makes a color from a value in the language, as a palette record gives
-   * it: a string naming a standard color, a string `xterm<N>` naming the
-   * 256-color index `<N>` (`0` through `255`, no leading zeros), a CSS-style
+   * Makes a color from a `FabricValue`, as a palette record gives it: a
+   * string naming a standard color, a string `xterm<N>` naming the 256-color
+   * index `<N>` (`0` through `255`, no leading zeros), a CSS-style
    * RGB string (`#` and three or six hex digits, case insensitive, three
    * digits each doubled), or a record with any of the keys `ansi16` (a name),
    * `xterm256` (an `xterm<N>` string), and `rgb` (an RGB string).

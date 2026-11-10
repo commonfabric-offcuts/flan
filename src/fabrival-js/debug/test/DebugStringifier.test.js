@@ -12,7 +12,7 @@ import { Base64Url } from '@this/util';
 const compact = (value) =>
   DebugStringifier.stringify(value, DebugStringifier.COMPACT);
 
-// A value as the `fvi` language reads it: FVAL1 refuses the odd tags.
+// A value as Flan reads it: FVAL1 refuses the odd tags.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 const parsed  = (text) => compact(program(text));
 

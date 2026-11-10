@@ -4,19 +4,19 @@
 # input, the quoted tag is the error, found first.
 #
 
-reject-1.fvi:
+reject-1.flan:
 [: "": :]
 -- no-newline
 
-$ fvi --no-read --load-from=reject-1.fvi
+$ fvi --no-read --load-from=reject-1.flan
 --
 stderr:
-fvi: Invalid expression: reject-1.fvi:1:8: Hash payload must be non-empty.
+fvi: Invalid expression: reject-1.flan:1:8: Hash payload must be non-empty.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi --read-format=fval1:whole-file < reject-1.fvi
+$ fvi --read-format=fval1:whole-file < reject-1.flan
 --
 stderr:
 fvi: stdin:1:4: Hash tag `""` is outside the FVAL1 tag syntax.

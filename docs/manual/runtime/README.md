@@ -1,14 +1,13 @@
 Runtime library
 ===============
 
-The [`fvi` language](../fvi-lang), built on the [FVAL1](../formats/fval1) value
-syntax, defines values and the expressions that navigate them, and the
-**language runtime** is what evaluates them. A context that invokes the runtime,
-such as the `fvi` tool or a program embedding the `fabrival` library, provides
-more than the language: the bindings an expression starts from, and values which
-exist only at run time and describe the context itself. This section covers that
-**runtime library**: what a context provides beyond the language, and how such
-values behave.
+[Flan](../flan), built on the [FVAL1](../formats/fval1) value syntax, defines
+values and the expressions that navigate them, and the **language runtime** is
+what evaluates them. A context that invokes the runtime, such as the `fvi` tool
+or a program embedding the `fabrival` library, provides more than Flan: the
+bindings an expression starts from, and values which exist only at run time and
+describe the context itself. This section covers that **runtime library**: what
+a context provides beyond Flan, and how such values behave.
 
 Contents:
 
@@ -35,7 +34,7 @@ tag outside interchange. Such a tag is outside the interchange syntax, since the
 interchange formats requires a version: so FVAL1 and
 [FVJ1](../formats/fvj1.md) both refuse to write it, by the tag alone, and the
 [`debug` form](../formats/debug.md) is how it is written out (for debugging).
-FVAL1 does not read it either; a program can write it, since the `fvi` language
-syntax reads such tags. The `core.` convention is only that: the language
-accepts a `core.` tag like any other, a `core.` tag with a version is a type tag
-that FVAL1 and FVJ1 carry, and the bare name `core` has no special meaning.
+FVAL1 does not read it either; a program can write it, since Flan reads such
+tags. The `core.` convention is only that: Flan accepts a `core.` tag like any
+other, a `core.` tag with a version is a type tag that FVAL1 and FVJ1 carry, and
+the bare name `core` has no special meaning.

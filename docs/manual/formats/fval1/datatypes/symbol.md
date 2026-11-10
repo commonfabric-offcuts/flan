@@ -30,10 +30,9 @@ version     ::= [1-9] [0-9]*
   the symbol's string is a `name`: one or more
   [identifiers](README.md#identifiers) joined by `.`, optionally followed by
   `@` and a version, a whole number of at least 1 with no leading zero. This
-  is the unquoted form of an [instance tag](instance.md#syntax) in the
-  [`fvi` language](../../../fvi-lang), so a symbol whose string is a tag
-  written unquoted is written unquoted too: `@Tag@1`, `@core.Globals`,
-  `@fid1`, `@a.b.c@2`.
+  is the unquoted form of an [instance tag](instance.md#syntax) in
+  [Flan](../../../flan), so a symbol whose string is a tag written unquoted
+  is written unquoted too: `@Tag@1`, `@core.Globals`, `@fid1`, `@a.b.c@2`.
 * The whole unquoted symbol is one token, with nothing between its parts. A
   `.` continues the name only when an identifier character follows it, and
   the name ends after its version. `@` by itself, or followed by something
@@ -58,7 +57,7 @@ Examples:
 @""
 ```
 
-In an [`fvi` expression](../../../fvi-lang/README.md#expressions), the
+In a [Flan expression](../../../flan/README.md#expressions), the
 consequence is that `@sym.name` is the symbol whose string is `sym.name`, not
 the step `.name` applied to `@sym`. To apply a step to a symbol literal,
 parenthesize it:
@@ -95,8 +94,7 @@ $ fvi --write-format=compact <<<'@"a..b"'
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@symbol`.
 * `.hash` -- The value's hash under the default algorithm; see

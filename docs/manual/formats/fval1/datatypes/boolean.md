@@ -22,8 +22,7 @@ spelling is never used on output.
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@boolean`.
 * `.hash` -- The value's hash under the default algorithm; see

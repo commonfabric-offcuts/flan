@@ -88,7 +88,7 @@ export class Options {
    *   `writeFormat`, `readFrom`, `values` (or `null`), `expression`, and
    *   optionally `loadFrom` (`null` when absent), `args` (empty when
    *   absent), `argFormat` (`string` when absent), `noRead` (`false` when
-   *   absent), `defaultHash` (the language's default when absent),
+   *   absent), `defaultHash` (Flan's default when absent),
    *   `color` (`auto` at the detected depth when absent), `colorPalette`
    *   (`null`, no overrides, when absent), `colorMode` (`auto` when
    *   absent), and `width` (`null`, the terminal's, when absent).

@@ -17,8 +17,8 @@ import { Part } from '#p/Part';
 
 /**
  * A construction, as the base of an expression (or within another
- * construction, or as a method argument), per the manual's `fvi` language
- * page: a compound literal (an array, a record, an instance, a hash, or a
+ * construction, or as a method argument), per the manual's Flan page: a
+ * compound literal (an array, a record, an instance, a hash, or a
  * primitive form) with
  * parenthesized expressions ({@link Part}s) at some of its value positions,
  * directly or within a nested compound literal, which is then a construction

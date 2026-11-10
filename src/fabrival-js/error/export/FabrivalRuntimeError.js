@@ -240,7 +240,7 @@ export class FabrivalRuntimeError extends FabrivalError {
    * A float JSON has no number for (NaN or an infinity), which the JSON
    * writer therefore refuses rather than converts.
    *
-   * @param {string} spelling The float as the language spells it.
+   * @param {string} spelling The float as Flan spells it.
    * @returns {FabrivalRuntimeError} The error.
    */
   static jsonCannotWriteFloat(spelling) {
@@ -318,7 +318,7 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A hash algorithm name which the language does not define.
+   * A hash algorithm name which Flan does not define.
    *
    * @param {string} name The algorithm name.
    * @returns {FabrivalRuntimeError} The error.

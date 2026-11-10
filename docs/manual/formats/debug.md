@@ -15,9 +15,9 @@ Where FVAL1 refuses a value, `debug` writes it anyway, in the same layout:
 * A tag outside its FVAL1 syntax (the
   [type tag syntax](./fval1/datatypes/instance.md#syntax) for an instance, the
   [tag syntax](./fval1/datatypes/hash.md#syntax) for a hash) is written as it
-  is when it fits the unquoted syntax the `fvi` language reads (a `.`-joined
-  sequence of identifiers with an optional version of at least 1, such as
-  `widget`, `core.Globals`, or `a.b`), and quoted as a
+  is when it fits the unquoted syntax Flan reads (a `.`-joined sequence of
+  identifiers with an optional version of at least 1, such as `widget`,
+  `core.Globals`, or `a.b`), and quoted as a
   [string](./fval1/datatypes/string.md) otherwise (`"Odd Tag"`, `"x-y"`).
 * A [runtime value](../runtime), such as `globals`, is written as the
   instance it is.
@@ -38,7 +38,7 @@ refuses may change whenever that serves its readers better. It is held to the
 [conformance suite](../../../conformance) all the same, so that every
 implementation writes the same text, and the suite's expectations change
 along with it. Text it writes need not read back, though today it does, as
-a program in the `fvi` language syntax (FVAL1 itself refuses its tags).
+a Flan program (FVAL1 itself refuses its tags).
 
 When [terminal output](../fvi/fvi-tty.md) is colored, `debug` output is colored as
 FVAL is.

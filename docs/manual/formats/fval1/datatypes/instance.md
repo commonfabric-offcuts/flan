@@ -27,8 +27,8 @@ written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
 `#Tag@1 { x: 1 }` are the same values as `#Tag@1([1, 2])` and
 `#Tag@1({ x: 1 })`.
 In a program, the parentheses hold an expression instead of a value
-(`#Tag@1(value.length)`), as the [`fvi` language](../../../fvi-lang/README.md)
-describes; a value written there means the same as in FVAL1.
+(`#Tag@1(value.length)`), as [Flan](../../../flan/README.md) describes; a
+value written there means the same as in FVAL1.
 
 * A **tag** fits the **type tag syntax**, `(<prefix>.)*<name>@<version>`:
   each prefix and the name is an ASCII letter followed by ASCII letters and
@@ -45,25 +45,24 @@ describes; a value written there means the same as in FVAL1.
   with no prefix and required on one with a prefix. That is the syntax of
   [hash](hash.md) algorithm tags (`fid1`, `sha256`, `com.example.Sha@2`),
   which name an algorithm rather than a type.
-* The `fvi` language syntax, in which a program's literals are written (see [the
-  `fvi` language](../../../fvi-lang/README.md)), also reads tags outside the
-  type tag syntax, for values that are not for interchange: an unquoted tag with
-  no version, with prefixes or without (`widget`, `core.Globals`), and an
-  arbitrary double-quoted [`string`](string.md)
-  (including the empty string, and a string whose content is a type tag, which
-  is then just that tag). Such an instance is a value like any other, but FVAL1
-  has no spelling for it: as FVAL1 input any such tag, quoted or not, is a
-  syntax error (``Instance tag `<tag>` is outside the FVAL1 type tag
-  syntax.``), writing the value in FVAL1 is an error, and the
-  [`debug` form](../../debug.md) writes it, quoting the tag where the unquoted
-  syntax does not fit.
+* [Flan](../../../flan/README.md), in which a program's literals are written,
+  also reads tags outside the type tag syntax, for values that are not for
+  interchange: an unquoted tag with no version, with prefixes or without
+  (`widget`, `core.Globals`), and an arbitrary double-quoted
+  [`string`](string.md) (including the empty string, and a string whose content
+  is a type tag, which is then just that tag). Such an instance is a value like
+  any other, but FVAL1 has no spelling for it: as FVAL1 input any such tag,
+  quoted or not, is a syntax error (``Instance tag `<tag>` is outside the FVAL1
+  type tag syntax.``), writing the value in FVAL1 is an error, and the [`debug`
+  form](../../debug.md) writes it, quoting the tag where the unquoted syntax
+  does not fit.
 * The tag immediately follows the `#`, with no whitespace or comment
   between, as a symbol's name follows its `@`: `# Abc@1(1)` is a syntax
   error.
 * An unquoted tag is a token: no whitespace anywhere in it, as with `@` on a
   symbol and `##` on a primitive form, and no empty component. So `a .b`,
   `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax errors, as are
-  `a.1`, `Abc@0`, and `Abc@01`, in the `fvi` language too.
+  `a.1`, `Abc@0`, and `Abc@01`, in Flan too.
 * Whitespace and comments between the tag and the `(`, `[`, or `{` are
   optional: `#Abc@1[1]` and `#Abc@1 [1]` are the same.
 * The payload can be any value. Both the tag and the payload are required:
@@ -193,8 +192,7 @@ fvi: Cannot write the instance tag `Odd Tag` as FVAL1.
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@instance` (and notably not the tag).
 * `.hash` -- The value's hash under the default algorithm; see

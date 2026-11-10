@@ -4,11 +4,11 @@
 # or a standard type; or a hash tag outside the tag syntax. The special forms'
 # names (`hole`, `object`, `quote`) have no version, so they are not type tags
 # and are refused like any other unversioned tag. A tag outside its syntax is
-# not FVAL1, so those values come from programs (`.fvi`), which the `fvi`
-# language syntax reads.
+# not FVAL1, so those values come from Flan programs (`.flan`), which read
+# such tags.
 #
 
-notTag.fvi:
+notTag.flan:
 #"x y"(1)
 --
 
@@ -16,43 +16,43 @@ standardType.fval:
 #Bytes@1(1)
 --
 
-unversioned.fvi:
+unversioned.flan:
 #widget(1)
 --
 
-prefixUnversioned.fvi:
+prefixUnversioned.flan:
 #a.widget(1)
 --
 
-globals.fvi:
+globals.flan:
 #core.Globals(1)
 --
 
-zeroVersion.fvi:
+zeroVersion.flan:
 #"Abc@0"(1)
 --
 
-quote.fvi:
+quote.flan:
 #quote { "/a": 1 }
 --
 
-object.fvi:
+object.flan:
 #object {}
 --
 
-hole.fvi:
+hole.flan:
 #hole(1)
 --
 
-hashNotTag.fvi:
+hashNotTag.flan:
 [: "": AA :]
 --
 
-hashPrefixUnversioned.fvi:
+hashPrefixUnversioned.flan:
 [: a.b: AA :]
 --
 
-$ fvi --no-read --write-format=fvj1 --load-from=notTag.fvi
+$ fvi --no-read --write-format=fvj1 --load-from=notTag.flan
 --
 stderr:
 fvi: Cannot write the instance tag `x y` as FVJ1.
@@ -66,63 +66,63 @@ fvi: stdin: Instance tag `Bytes@1` is an FVJ1 standard type.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 --load-from=unversioned.fvi
+$ fvi --no-read --write-format=fvj1 --load-from=unversioned.flan
 --
 stderr:
 fvi: Cannot write the instance tag `widget` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 --load-from=prefixUnversioned.fvi
+$ fvi --no-read --write-format=fvj1 --load-from=prefixUnversioned.flan
 --
 stderr:
 fvi: Cannot write the instance tag `a.widget` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 --load-from=globals.fvi
+$ fvi --no-read --write-format=fvj1 --load-from=globals.flan
 --
 stderr:
 fvi: Cannot write the instance tag `core.Globals` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 --load-from=zeroVersion.fvi
+$ fvi --no-read --write-format=fvj1 --load-from=zeroVersion.flan
 --
 stderr:
 fvi: Cannot write the instance tag `Abc@0` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 --load-from=quote.fvi
+$ fvi --no-read --write-format=fvj1 --load-from=quote.flan
 --
 stderr:
 fvi: Cannot write the instance tag `quote` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 --load-from=object.fvi
+$ fvi --no-read --write-format=fvj1 --load-from=object.flan
 --
 stderr:
 fvi: Cannot write the instance tag `object` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 --load-from=hole.fvi
+$ fvi --no-read --write-format=fvj1 --load-from=hole.flan
 --
 stderr:
 fvi: Cannot write the instance tag `hole` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 --load-from=hashNotTag.fvi
+$ fvi --no-read --write-format=fvj1 --load-from=hashNotTag.flan
 --
 stderr:
 fvi: Cannot write the hash tag `` as FVJ1.
 --
 exit 1
 
-$ fvi --no-read --write-format=fvj1 --load-from=hashPrefixUnversioned.fvi
+$ fvi --no-read --write-format=fvj1 --load-from=hashPrefixUnversioned.flan
 --
 stderr:
 fvi: Cannot write the hash tag `a.b` as FVJ1.

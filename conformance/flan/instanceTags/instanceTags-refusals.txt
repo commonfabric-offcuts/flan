@@ -2,154 +2,154 @@
 # Instances whose tags fall outside the type tag syntax,
 # `(<prefix>.)*<name>@<version>`: quoted tags, unversioned tags (`widget`,
 # and with a prefix `core.Globals`, the tag of a runtime value such as
-# `globals`), and version `0`, which only the quoted syntax can spell. The
-# language reads each as a program, which evaluates fine; FVAL1 refuses to
-# write the result, and the `debug` form writes it. The same text as FVAL1
+# `globals`), and version `0`, which only the quoted syntax can spell. Flan
+# reads each as a program, which evaluates fine; FVAL1 refuses to write the
+# result, and the `debug` form writes it. The same text as FVAL1
 # input is a syntax error. Unquoted, a version of `0` is a syntax error both
 # in a program and as FVAL1 input.
 #
 
-quoted.fvi:
+quoted.flan:
 #"J K L@7"(null)
 --
 
-$ fvi --no-read --load-from=quoted.fvi
+$ fvi --no-read --load-from=quoted.flan
 --
 stderr:
 fvi: Cannot write the instance tag `J K L@7` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact --load-from=quoted.fvi
+$ fvi --no-read --write-format=compact --load-from=quoted.flan
 --
 stderr:
 fvi: Cannot write the instance tag `J K L@7` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=debug:compact --load-from=quoted.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=quoted.flan
 #"J K L@7"(null)
 --
 
-$ fvi < quoted.fvi
+$ fvi < quoted.flan
 --
 stderr:
 fvi: stdin:1:2: Instance tag `"J K L@7"` is outside the FVAL1 type tag syntax.
 --
 exit 1
 
-empty.fvi:
+empty.flan:
 #""(null)
 --
 
-$ fvi --no-read --load-from=empty.fvi
+$ fvi --no-read --load-from=empty.flan
 --
 stderr:
 fvi: Cannot write the instance tag `` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=debug:compact --load-from=empty.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=empty.flan
 #""(null)
 --
 
-$ fvi < empty.fvi
+$ fvi < empty.flan
 --
 stderr:
 fvi: stdin:1:2: Instance tag `""` is outside the FVAL1 type tag syntax.
 --
 exit 1
 
-zeroVersion.fvi:
+zeroVersion.flan:
 #"Abc@0"(null)
 --
 
-$ fvi --no-read --load-from=zeroVersion.fvi
+$ fvi --no-read --load-from=zeroVersion.flan
 --
 stderr:
 fvi: Cannot write the instance tag `Abc@0` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=debug:compact --load-from=zeroVersion.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=zeroVersion.flan
 #"Abc@0"(null)
 --
 
-$ fvi < zeroVersion.fvi
+$ fvi < zeroVersion.flan
 --
 stderr:
 fvi: stdin:1:2: Instance tag `"Abc@0"` is outside the FVAL1 type tag syntax.
 --
 exit 1
 
-zeroVersionUnquoted.fvi:
+zeroVersionUnquoted.flan:
 #Abc@0(null)
 --
 
-$ fvi --no-read --load-from=zeroVersionUnquoted.fvi
+$ fvi --no-read --load-from=zeroVersionUnquoted.flan
 --
 stderr:
-fvi: Invalid expression: zeroVersionUnquoted.fvi:1:2: Invalid tag version: `Abc@0`.
+fvi: Invalid expression: zeroVersionUnquoted.flan:1:2: Invalid tag version: `Abc@0`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi < zeroVersionUnquoted.fvi
+$ fvi < zeroVersionUnquoted.flan
 --
 stderr:
 fvi: stdin:1:2: Invalid tag version: `Abc@0`.
 --
 exit 1
 
-unversioned.fvi:
+unversioned.flan:
 #widget(3)
 --
 
-$ fvi --no-read --load-from=unversioned.fvi
+$ fvi --no-read --load-from=unversioned.flan
 --
 stderr:
 fvi: Cannot write the instance tag `widget` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=debug:compact --load-from=unversioned.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=unversioned.flan
 #widget(3)
 --
 
-$ fvi < unversioned.fvi
+$ fvi < unversioned.flan
 --
 stderr:
 fvi: stdin:1:2: Instance tag `widget` is outside the FVAL1 type tag syntax.
 --
 exit 1
 
-prefixUnversioned.fvi:
+prefixUnversioned.flan:
 #core.Globals(3)
 --
 
-$ fvi --no-read --load-from=prefixUnversioned.fvi
+$ fvi --no-read --load-from=prefixUnversioned.flan
 --
 stderr:
 fvi: Cannot write the instance tag `core.Globals` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=debug:compact --load-from=prefixUnversioned.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=prefixUnversioned.flan
 #core.Globals(3)
 --
 
-$ fvi < prefixUnversioned.fvi
+$ fvi < prefixUnversioned.flan
 --
 stderr:
 fvi: stdin:1:2: Instance tag `core.Globals` is outside the FVAL1 type tag syntax.
 --
 exit 1
 
-quotedUnversioned.fvi:
+quotedUnversioned.flan:
 #"a.b"(4)
 --
 
-$ fvi --no-read --write-format=compact --load-from=quotedUnversioned.fvi
+$ fvi --no-read --write-format=compact --load-from=quotedUnversioned.flan
 --
 stderr:
 fvi: Cannot write the instance tag `a.b` as FVAL1.
@@ -157,7 +157,7 @@ fvi: Cannot write the instance tag `a.b` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact \
-  --load-from=quotedUnversioned.fvi
+  --load-from=quotedUnversioned.flan
 #a.b(4)
 --
 
@@ -172,18 +172,18 @@ exit 1
 # The tags read fine: only the writing fails, after the results before it.
 # As FVAL1 input, the error is at the first tag outside the syntax.
 #
-nested.fvi:
+nested.flan:
 [ #a.b.c@2(1), #"a..b"(5) ]
 --
 
-nested-steps.fvi:
+nested-steps.flan:
 [ #a.b.c@2(1), #"a..b"(5) ][0];
 [ #a.b.c@2(1), #"a..b"(5) ][1].tag;
 [ #a.b.c@2(1), #"a..b"(5) ][1].payload;
 [ #a.b.c@2(1), #"a..b"(5) ]
 --
 
-$ fvi --no-read --write-format=compact --load-from=nested-steps.fvi
+$ fvi --no-read --write-format=compact --load-from=nested-steps.flan
 #a.b.c@2(1)
 @"a..b"
 5
@@ -193,11 +193,11 @@ fvi: Cannot write the instance tag `a..b` as FVAL1.
 --
 exit 1
 
-$ fvi --no-read --write-format=debug:compact --load-from=nested.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=nested.flan
 [#a.b.c@2(1),#"a..b"(5)]
 --
 
-$ fvi --write-format=compact < nested.fvi
+$ fvi --write-format=compact < nested.flan
 --
 stderr:
 fvi: stdin:1:17: Instance tag `"a..b"` is outside the FVAL1 type tag syntax.
