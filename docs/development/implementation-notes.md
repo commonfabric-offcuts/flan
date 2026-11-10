@@ -5,8 +5,8 @@ Implementation notes for this project.
 
 ## Value model
 
-A reference implementation models every one of the twelve types as its own
-class, inheriting from a common base; it does not "pun" types onto the host
+A reference implementation models every one of the data model's types as
+its own class, inheriting from a common base; it does not "pun" types onto the host
 language's native types even where they line up (JS `bigint` for integers, and
 so on). Each accessor from the manual is a member of the value class, with the
 base class providing the "not supported by this type" error, and the bracket
