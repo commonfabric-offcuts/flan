@@ -2,6 +2,7 @@ import stringWidth from 'string-width';
 
 import { FabrivalArgumentError } from '@this/error';
 
+import { ForwardSearch } from '#p/ForwardSearch';
 import { TextCell } from '#x/TextCell';
 
 /**
@@ -43,15 +44,21 @@ export class TextWidth {
       throw FabrivalArgumentError.mustBe('text', 'string');
     }
 
-    const result   = [];
-    let   runStart = 0;
+    const result    = [];
+    let   belSearch = null;
+    let   stSearch  = null;
+    let   runStart  = 0;
 
     for (let i = 0; i < text.length; i++) {
       if (text.charCodeAt(i) !== 0x1b) {
         continue;
       }
 
-      const length = TextWidth.#escapeLengthAt(text, i);
+      belSearch ??= new ForwardSearch(text, '\x07');
+      stSearch  ??= new ForwardSearch(text, '\x1b\\');
+
+      const length =
+        TextWidth.#escapeLengthAt(text, i, belSearch, stSearch);
 
       if (length === 0) {
         continue;
@@ -108,12 +115,20 @@ export class TextWidth {
    * as one ending the text or an unterminated control string, is an
    * ordinary control character.
    *
+   * A control string's terminator is found by `belSearch` and `stSearch`,
+   * which search this same text and keep their answers between calls, so
+   * that measuring at each `ESC` of a text in turn takes time linear in its
+   * length, however many unterminated control strings it holds.
+   *
    * @param {string} text The text.
    * @param {number} at The index of the `ESC`.
+   * @param {ForwardSearch} belSearch The search of the text for `BEL`.
+   * @param {ForwardSearch} stSearch The search of the text for the string
+   *   terminator `ESC \`.
    * @returns {number} The sequence's length in code units, or `0` if no
    *   sequence starts there.
    */
-  static #escapeLengthAt(text, at) {
+  static #escapeLengthAt(text, at, belSearch, stSearch) {
     const next = text.charCodeAt(at + 1);
 
     if (Number.isNaN(next)) {
@@ -136,15 +151,12 @@ export class TextWidth {
 
       // `]`: an operating system command (OSC).
       case 0x5d: {
-        for (let i = at + 2; i < text.length; i++) {
-          const c = text.charCodeAt(i);
-          if (c === 0x07) {
-            return i + 1 - at;
-          } else if ((c === 0x1b) && (text.charCodeAt(i + 1) === 0x5c)) {
-            return i + 2 - at;
-          }
+        const bel = belSearch.indexFrom(at + 2);
+        const st  = stSearch.indexFrom(at + 2);
+        if ((bel !== -1) && ((st === -1) || (bel < st))) {
+          return bel + 1 - at;
         }
-        return 0;
+        return (st === -1) ? 0 : (st + 2 - at);
       }
 
       // DCS, SOS, PM, APC.
@@ -152,13 +164,8 @@ export class TextWidth {
       case 0x58:
       case 0x5e:
       case 0x5f: {
-        for (let i = at + 2; i < text.length; i++) {
-          if ((text.charCodeAt(i) === 0x1b)
-              && (text.charCodeAt(i + 1) === 0x5c)) {
-            return i + 2 - at;
-          }
-        }
-        return 0;
+        const st = stSearch.indexFrom(at + 2);
+        return (st === -1) ? 0 : (st + 2 - at);
       }
 
       default: {

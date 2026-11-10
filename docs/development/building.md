@@ -511,6 +511,11 @@ through 200k columns so that the scaling
 shows: one string span of ASCII or of mixed text
 (`ansi-render-long-string`), and many short spans, as a compact array
 (`ansi-render-long-line`).
+The display width measure (`@this/text-width`'s `TextWidth`) is another,
+timed on a line of ordinary text (`text-width-line`: ASCII, mixed scripts,
+and text bearing escapes) and on texts of nothing but unterminated control
+strings, at 10k through 160k strings so that the scaling shows
+(`text-width-unterminated`).
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
 (`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or
