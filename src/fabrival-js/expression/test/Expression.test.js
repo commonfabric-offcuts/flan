@@ -3,6 +3,7 @@ import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
+import { Sha256 } from '@this/sha256';
 
 const env = (text) => Environment.EMPTY.with('value', Fval1Parser.parseOne(text));
 
@@ -17,8 +18,9 @@ const evaluate = (expr, text) => Expression.parse(expr).evaluate(env(text));
 const baseName = (expression) =>
   /** @type {{ name: string }} */ (expression.base).name;
 
-beforeAll(() => {
+beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
+  await Sha256.init();
 });
 
 describe('parse()', () => {

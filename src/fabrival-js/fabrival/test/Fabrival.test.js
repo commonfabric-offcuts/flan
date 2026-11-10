@@ -5,11 +5,12 @@ import { FabrivalArgumentError } from '@this/error';
 import { Fabrival } from '@this/fabrival';
 import { Fid1 } from '@this/hash-fid1';
 import { HashSha256 } from '@this/hash-sha256';
+import { Sha256 } from '@this/sha256';
 
 describe('Fabrival.init()', () => {
-  test('registers `fid1` and `sha256` by default, and may be called again', () => {
-    Fabrival.init();
-    Fabrival.init();
+  test('registers `fid1` and `sha256` by default, and may be called again', async () => {
+    await Fabrival.init();
+    await Fabrival.init();
 
     const one   = new FabricInteger(1n);
     const bytes = new FabricBytes(new Uint8Array([1, 2, 3]));
@@ -21,7 +22,15 @@ describe('Fabrival.init()', () => {
       .toBe(true);
   });
 
-  test('registers the algorithms it is given', () => {
+  test('returns `Sha256`\'s readiness, with the registration done', () => {
+    const ready = Fabrival.init();
+
+    expect(ready).toBeInstanceOf(Promise);
+    expect(ready).toBe(Sha256.init());
+    expect(BaseFabricValue.HASH_ALGORITHMS).toContain('sha256');
+  });
+
+  test('registers the algorithms it is given', async () => {
     class Rehashed {
       static NAME = 'test-rehashed';
       static hash(value) {
@@ -30,7 +39,7 @@ describe('Fabrival.init()', () => {
       }
     }
 
-    Fabrival.init({ hashAlgorithms: [Fid1, Rehashed] });
+    await Fabrival.init({ hashAlgorithms: [Fid1, Rehashed] });
 
     const one = new FabricInteger(1n);
 

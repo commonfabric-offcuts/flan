@@ -136,6 +136,8 @@ describe('FabrivalArgumentError', () => {
       .toBe('Use `FabricBoolean.from()`; `FabricBoolean` has exactly two instances.');
     expect(FabrivalArgumentError.notFabricValue(5n))
       .toBeInstanceOf(FabrivalError);
+    expect(FabrivalArgumentError.notInitialized('Sha256').message)
+      .toBe('`Sha256` is not initialized; await `Fabrival.init()` first.');
   });
 
   test('describes odd values without throwing', () => {

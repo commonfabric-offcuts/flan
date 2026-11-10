@@ -138,8 +138,8 @@ function runCommand(file, command) {
 
 const text = (bytes) => Utf8.decode(bytes);
 
-beforeAll(() => {
-  Fabrival.init();
+beforeAll(async () => {
+  await Fabrival.init();
 });
 
 describe('conformance suite', () => {

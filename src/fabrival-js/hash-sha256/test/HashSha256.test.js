@@ -4,14 +4,16 @@ import {
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { HashSha256 } from '@this/hash-sha256';
+import { Sha256 } from '@this/sha256';
 import { Base64Url, Utf8 } from '@this/util';
 
 const bytes = (...b) => new FabricBytes(new Uint8Array(b));
 const text  = (s) => new FabricBytes(Utf8.encode(s));
 const b64   = (hash) => Base64Url.encode(hash.bytes.value);
 
-beforeAll(() => {
+beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(HashSha256);
+  await Sha256.init();
 });
 
 describe('HashSha256', () => {

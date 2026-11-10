@@ -29,10 +29,12 @@ order, each depending only on those before it:
   `Base64Url`, `IdentifierUtil`, `StringUtil`, `TagSyntax` (the interchange
   tag syntax, which FVAL1 and FVJ1 share), `TwosComplement`, `Utf8`.
 * `sha256/` (`@this/sha256`): `Sha256`, which picks the best available
-  implementation when it loads: the host's `node:crypto` under Node
-  (private `NodeHasher`, the one library file that touches a Node module,
-  behind a runtime check), and otherwise the pure-JS `@noble/hashes`
-  (`NobleHasher`), the project's one external runtime dependency.
+  implementation: the host's `node:crypto` under Node (private
+  `NodeHasher`, the one library file that touches a Node module, which it
+  asks the host for at run time rather than importing), chosen as it loads,
+  and otherwise the pure-JS `@noble/hashes` (`NobleHasher`), the project's
+  one external runtime dependency, imported on demand by `Sha256.init()`
+  (which `Fabrival.init()` calls).
 * `lexer/` (`@this/lexer`): lexing infrastructure with no knowledge of any
   grammar: `CharStream` (a bounded-lookahead character stream over a chunk
   source, with marks), `Token`, and `BaseTokenizer`.
@@ -94,9 +96,10 @@ order, each depending only on those before it:
   algorithm (the raw `Sha256` digest of a `bytes` value, refusing any other
   type). Nothing registers it on import; `Fabrival.init()` does.
 * `fabrival/` (`@this/fabrival`): the library's public API; re-exports every
-  package above, plus `Fabrival`, whose `init()` a program calls once before
-  hashing: it registers the hash algorithms, `Fid1` and `HashSha256` by
-  default, or the list it is given. This is what a library distribution
+  package above, plus `Fabrival`, whose `init()` a program calls once, and
+  whose promise it awaits, before hashing: it registers the hash algorithms,
+  `Fid1` and `HashSha256` by default, or the list it is given, and makes sure
+  `Sha256` has its implementation. This is what a library distribution
   ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches
   Node-specific things (`process`, stdin, the filesystem). Its one export,

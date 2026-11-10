@@ -204,8 +204,8 @@ function versionOf() {
 /**
  * Main entry point.
  */
-function main() {
-  Fabrival.init();
+async function main() {
+  await Fabrival.init();
 
   const isTTY  = Boolean(stdout.isTTY);
   // `argv[0]` is the Node executable and `argv[1]` the program (this script,

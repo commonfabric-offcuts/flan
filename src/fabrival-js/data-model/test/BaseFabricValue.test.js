@@ -8,6 +8,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError }
   from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
+import { Sha256 } from '@this/sha256';
 
 const env = (value) => Environment.EMPTY.with('value', value);
 
@@ -17,8 +18,9 @@ const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
 const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, [:0x 01:], @sym, #T@1(1), [: h: AA :]]');
 
-beforeAll(() => {
+beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
+  await Sha256.init();
 });
 
 describe('BaseFabricValue', () => {

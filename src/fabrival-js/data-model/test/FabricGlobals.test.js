@@ -7,6 +7,7 @@ import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
+import { Sha256 } from '@this/sha256';
 
 const str   = (s) => new FabricString(s);
 const parse = (text) => Fval1Parser.parseOne(text);
@@ -14,10 +15,12 @@ const parse = (text) => Fval1Parser.parseOne(text);
 // A value as Flan reads it: FVAL1 refuses the tag `core.Globals`.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
-beforeAll(() => {
+beforeAll(async () => {
   if (!BaseFabricValue.HASH_ALGORITHMS.includes('fid1')) {
     BaseFabricValue.registerHashAlgorithm(Fid1);
   }
+
+  await Sha256.init();
 });
 
 const plain = () => ({
