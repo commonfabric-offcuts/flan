@@ -137,13 +137,16 @@ export class BaseTokenizer {
    *
    * @param {string} kind The kind.
    * @param {*} value The decoded value, or `null`.
+   * @param {boolean} [isIdentifier] Whether the token's scan showed its text
+   *   to be an identifier (see `Token`'s `isIdentifier`). Default `false`.
    * @returns {Token} The token.
    */
-  _prot_token(kind, value) {
+  _prot_token(kind, value, isIdentifier = false) {
     const stream = this.#stream;
 
     return new Token(
-      kind, stream.tokenText(), value, stream.tokenStart, stream);
+      kind, stream.tokenText(), value, stream.tokenStart, stream,
+      isIdentifier);
   }
 
   /**

@@ -920,7 +920,9 @@ export class BaseValueParser extends BaseParser {
    * (a tag or a minimal whole number, per `@this/util`'s `TagSyntax`, the
    * one predicate the writers quote by too), which yields a string; or a
    * `(`, which yields the part it begins if the grammar admits one. The
-   * token was read in a tag's place, so a hierarchical tag is one word.
+   * token was read in a tag's place, so a hierarchical tag is one word. A
+   * word the tokenizer vouches is an identifier (`Token`'s `isIdentifier`)
+   * is a tag, and is taken without testing its text again.
    *
    * @param {object} token The token.
    * @returns {string|object} The key, or the part.
@@ -934,7 +936,7 @@ export class BaseValueParser extends BaseParser {
       case 'word':
       case 'number': {
         const text = token.text;
-        if (TagSyntax.isUnquotedKey(text)) {
+        if (token.isIdentifier || TagSyntax.isUnquotedKey(text)) {
           return text;
         }
         throw FabrivalSyntaxError.invalidRecordKey(text, token.location);
@@ -1042,7 +1044,9 @@ export class BaseValueParser extends BaseParser {
    * Gets the tag an unquoted tag token spells, which must be in the unquoted
    * form (`@this/util`'s `TagSyntax`): the interchange tag syntax, or a
    * `.`-joined run of identifiers with an optional `@<version>` that is a
-   * decimal integer of at least 1 with no leading zero.
+   * decimal integer of at least 1 with no leading zero. A word the
+   * tokenizer vouches is an identifier (`Token`'s `isIdentifier`) is in that
+   * form, and is taken without testing its text again.
    *
    * @param {Token} token The `word` or `number` token.
    * @returns {string} The tag.
@@ -1050,6 +1054,10 @@ export class BaseValueParser extends BaseParser {
    */
   static #unquotedTagFrom(token) {
     const text = token.text;
+
+    if (token.isIdentifier) {
+      return text;
+    }
 
     switch (TagSyntax.unquotedFlaw(text)) {
       case null: {

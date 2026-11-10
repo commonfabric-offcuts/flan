@@ -640,4 +640,33 @@ describe('the tag size limits', () => {
     expect(() => Fval1Parser.parseOne(`{ ${text}: 1 }`))
       .toThrow(`1:3: Invalid record key: \`${text}\`.`);
   });
+
+  // An identifier key or tag is taken on the tokenizer's word that it is one
+  // (`Token`'s `isIdentifier`), with no test of its text; one past the length
+  // limit gets no such word, and is tested and refused as before. In chunks
+  // too, since the length is counted across them.
+  test.each`
+    label                               | text                       | message
+    ${'a 256-character record key'}     | ${`{ ${name(256)}: 1 }`}   | ${null}
+    ${'a 257-character record key'}     | ${`{ ${name(257)}: 1 }`}   | ${`1:3: Invalid record key: \`${name(257)}\`.`}
+    ${'a 257-character key after another'} | ${`{ a: 1, ${name(257)}: 1 }`} | ${`1:9: Invalid record key: \`${name(257)}\`.`}
+    ${'a 256-character hash tag'}       | ${`[: ${name(256)}: AA :]`} | ${null}
+    ${'a 257-character hash tag'}       | ${`[: ${name(257)}: AA :]`} | ${`1:4: Invalid tag: \`${name(257)}\`.`}
+  `('reads or refuses $label the same through the tokenizer\'s word, whole or in chunks', ({ text, message }) => {
+    const chunksOf = function* chunksOf() {
+      for (let at = 0; at < text.length; at += 7) {
+        yield text.slice(at, at + 7);
+      }
+    };
+
+    for (const source of [text, chunksOf()]) {
+      if (message === null) {
+        expect(Fval1Parser.parseOne(source).equals(Fval1Parser.parseOne(text)))
+          .toBe(true);
+        expect(compact(text)).toContain(name(256));
+      } else {
+        expect(() => Fval1Parser.parseOne(source)).toThrow(message);
+      }
+    }
+  });
 });

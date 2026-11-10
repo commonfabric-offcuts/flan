@@ -39,6 +39,19 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  * (`a`, `Tag@1`, `a.b.Thing@2`, `10`, but not `a.b`, `01`, or `-1`). That is
  * the one predicate both for what a reader takes as an unquoted key and for
  * what a writer leaves unquoted ({@link #isUnquotedKey}).
+ *
+ * The regexes are the definition of these syntaxes. In front of them, each
+ * predicate first asks a hand scanner ({@link #shapeOf}), one pass over the
+ * text's character codes, which answers for the common texts and leaves the
+ * rest to the regexes: a text that starts with a letter and is at most
+ * {@link #MAX_FAST_LENGTH} characters long, with at most
+ * {@link #MAX_FAST_COMPONENTS} components and a version of at most
+ * {@link #MAX_FAST_VERSION_DIGITS} digits. Within those bounds none of the
+ * syntaxes' limits can bind, so the scanner's answer is the regexes'; see
+ * {@link #shapeOf} for the argument. {@link #isTag} and {@link #isUnquotedKey}
+ * ask the scanner only about a text of at most {@link #MAX_FAST_TAG_LENGTH}
+ * characters, since their regexes take a long identifier faster than the
+ * scanner does.
  */
 export class TagSyntax {
   //
@@ -58,10 +71,74 @@ export class TagSyntax {
   static MAX_VERSION_DIGITS = 10;
 
   /**
+   * @type {number} The longest text the hand scanner ({@link #shapeOf})
+   * answers for. It is well under `IdentifierUtil.MAX_LENGTH`, so that no
+   * component of such a text can be too long.
+   */
+  static #MAX_FAST_LENGTH = 49;
+
+  /**
+   * @type {number} The longest text that {@link #isTag} and
+   * {@link #isUnquotedKey} ask the hand scanner about. Their regexes begin
+   * with the single-component alternative, which V8 runs over an identifier
+   * at about a nanosecond a character after a fixed cost of about 25, where
+   * the scanner costs about three a character (`charCodeAt()` on strings of
+   * mixed representations); so the scanner is the faster of the two up to
+   * about this length, and for every hierarchical or versioned text. The
+   * other predicates' regexes begin with the prefixes, which costs more on
+   * every text, so they ask the scanner about anything up to
+   * {@link #MAX_FAST_LENGTH}.
+   */
+  static #MAX_FAST_TAG_LENGTH = 10;
+
+  /**
+   * @type {number} The most components a text the hand scanner answers for
+   * may have. It is under {@link #MAX_COMPONENTS}.
+   */
+  static #MAX_FAST_COMPONENTS = 4;
+
+  /**
+   * @type {number} The most version digits a text the hand scanner answers
+   * for may have. It is under {@link #MAX_VERSION_DIGITS}.
+   */
+  static #MAX_FAST_VERSION_DIGITS = 3;
+
+  /**
    * @type {number} The most prefixes a name may have: one fewer than
    * {@link #MAX_COMPONENTS}.
    */
   static #MAX_PREFIXES = TagSyntax.MAX_COMPONENTS - 1;
+
+  /**
+   * @type {number} Shape ({@link #shapeOf}): the scanner leaves the text to
+   * the regexes.
+   */
+  static #SHAPE_DEFER = -1;
+
+  /**
+   * @type {number} Shape ({@link #shapeOf}): the text is in none of the
+   * syntaxes, an unquoted record key included.
+   */
+  static #SHAPE_NONE = 0;
+
+  /**
+   * @type {number} Shape bit ({@link #shapeOf}): the text is in the unquoted
+   * form. Every shape but {@link #SHAPE_DEFER} and {@link #SHAPE_NONE} has
+   * it; alone, it means an identifier, a single component with no version.
+   */
+  static #SHAPE_UNQUOTED = 1;
+
+  /**
+   * @type {number} Shape bit ({@link #shapeOf}): the text in the unquoted
+   * form has a version.
+   */
+  static #SHAPE_VERSIONED = 2;
+
+  /**
+   * @type {number} Shape bit ({@link #shapeOf}): the text in the unquoted
+   * form has more than one component.
+   */
+  static #SHAPE_PREFIXED = 4;
 
   /**
    * @type {string} Pattern source for a version: a decimal integer of at
@@ -125,7 +202,13 @@ export class TagSyntax {
    * @returns {boolean} `true` iff it is a tag.
    */
   static isTag(text) {
-    return TagSyntax.#TAG_TEST(text);
+    const shape = (text.length <= TagSyntax.#MAX_FAST_TAG_LENGTH)
+      ? TagSyntax.#shapeOf(text)
+      : TagSyntax.#SHAPE_DEFER;
+
+    return (shape === TagSyntax.#SHAPE_DEFER)
+      ? TagSyntax.#TAG_TEST(text)
+      : TagSyntax.#isTagShape(shape);
   }
 
   /**
@@ -136,7 +219,11 @@ export class TagSyntax {
    * @returns {boolean} `true` iff it is a type tag.
    */
   static isTypeTag(text) {
-    return TagSyntax.#TYPE_TAG_TEST(text);
+    const shape = TagSyntax.#shapeOf(text);
+
+    return (shape === TagSyntax.#SHAPE_DEFER)
+      ? TagSyntax.#TYPE_TAG_TEST(text)
+      : ((shape & TagSyntax.#SHAPE_VERSIONED) !== 0);
   }
 
   /**
@@ -147,7 +234,11 @@ export class TagSyntax {
    * @returns {boolean} `true` iff it is in the unquoted form.
    */
   static isUnquoted(text) {
-    return TagSyntax.#UNQUOTED_TEST(text);
+    const shape = TagSyntax.#shapeOf(text);
+
+    return (shape === TagSyntax.#SHAPE_DEFER)
+      ? TagSyntax.#UNQUOTED_TEST(text)
+      : (shape !== TagSyntax.#SHAPE_NONE);
   }
 
   /**
@@ -158,7 +249,15 @@ export class TagSyntax {
    * @returns {boolean} `true` iff it may be an unquoted record key.
    */
   static isUnquotedKey(text) {
-    return TagSyntax.#UNQUOTED_KEY_TEST(text);
+    const shape = (text.length <= TagSyntax.#MAX_FAST_TAG_LENGTH)
+      ? TagSyntax.#shapeOf(text)
+      : TagSyntax.#SHAPE_DEFER;
+
+    // A text the scanner answers for starts with a letter, so it is not a
+    // whole number, and is an unquoted key exactly when it is a tag.
+    return (shape === TagSyntax.#SHAPE_DEFER)
+      ? TagSyntax.#UNQUOTED_KEY_TEST(text)
+      : TagSyntax.#isTagShape(shape);
   }
 
   /**
@@ -174,7 +273,13 @@ export class TagSyntax {
    *   is in the unquoted form.
    */
   static unquotedFlaw(text) {
-    if (TagSyntax.#UNQUOTED_TEST(text)) {
+    const shape = TagSyntax.#shapeOf(text);
+
+    const isUnquoted = (shape === TagSyntax.#SHAPE_DEFER)
+      ? TagSyntax.#UNQUOTED_TEST(text)
+      : (shape !== TagSyntax.#SHAPE_NONE);
+
+    if (isUnquoted) {
       return null;
     }
 
@@ -183,6 +288,48 @@ export class TagSyntax {
 
     // With the name in the form, only the version can keep the text out.
     return TagSyntax.#NAME_REGEX.test(name) ? 'version' : 'name';
+  }
+
+  /**
+   * Gets each predicate's answer by its regex alone, without the hand
+   * scanner. For the unit tests, which check that the two agree.
+   *
+   * @param {string} text The text.
+   * @returns {{ isTag: boolean, isTypeTag: boolean, isUnquoted: boolean,
+   *   isUnquotedKey: boolean }} The regexes' answers.
+   */
+  static _testing_regexAnswers(text) {
+    return {
+      isTag:         TagSyntax.#TAG_TEST(text),
+      isTypeTag:     TagSyntax.#TYPE_TAG_TEST(text),
+      isUnquoted:    TagSyntax.#UNQUOTED_TEST(text),
+      isUnquotedKey: TagSyntax.#UNQUOTED_KEY_TEST(text)
+    };
+  }
+
+  /**
+   * Indicates whether the hand scanner answers for a text itself, rather
+   * than deferring to the regexes. For the unit tests, which check that it
+   * does where it is meant to.
+   *
+   * @param {string} text The text.
+   * @returns {boolean} `true` iff the scanner answers for it.
+   */
+  static _testing_scannerAnswers(text) {
+    return TagSyntax.#shapeOf(text) !== TagSyntax.#SHAPE_DEFER;
+  }
+
+  /**
+   * Indicates whether a shape that the hand scanner answered with (not
+   * {@link #SHAPE_DEFER}) is that of a tag: an identifier, or any text in the
+   * unquoted form with a version.
+   *
+   * @param {number} shape The shape.
+   * @returns {boolean} `true` iff it is a tag's.
+   */
+  static #isTagShape(shape) {
+    return (shape === TagSyntax.#SHAPE_UNQUOTED)
+      || ((shape & TagSyntax.#SHAPE_VERSIONED) !== 0);
   }
 
   /**
@@ -195,6 +342,127 @@ export class TagSyntax {
    */
   static #prefixes(component, min) {
     return `(?:${component}\\.){${min},${TagSyntax.#MAX_PREFIXES}}`;
+  }
+
+  /**
+   * The hand scanner: finds the shape of a text, in one pass over its
+   * character codes, for the common texts, and otherwise defers to the
+   * regexes. The shape is {@link #SHAPE_DEFER}; {@link #SHAPE_NONE}, for a
+   * text in none of the syntaxes; or {@link #SHAPE_UNQUOTED}, for a text in
+   * the unquoted form, with {@link #SHAPE_VERSIONED} added if it has a
+   * version and {@link #SHAPE_PREFIXED} if it has more than one component.
+   * From that, each predicate's answer follows by the rule in the class
+   * header.
+   *
+   * The answer is exact, that is the regexes' own, by these steps:
+   *
+   * * A text that does not start with an ASCII letter, or is longer than
+   *   {@link #MAX_FAST_LENGTH}, is deferred. So every text answered for starts
+   *   with a letter, which rules out the whole number of an unquoted key.
+   * * {@link #SHAPE_NONE} is the answer only on finding a flaw that keeps the
+   *   text out of every syntax whatever the rest of it is: an empty
+   *   component, a component that starts with a digit, a version that is
+   *   empty or starts with `0` or has a character other than a digit, or a
+   *   character that is not an ASCII letter or digit, `.`, or `@` in the
+   *   name. None of them depends on a limit.
+   * * Otherwise the text is a `.`-joined run of components, each an ASCII
+   *   letter and then letters and digits, with an optional `@` and a version
+   *   that is a decimal integer of at least 1 with no leading zero. A text of
+   *   more than {@link #MAX_FAST_COMPONENTS} components, or with more than
+   *   {@link #MAX_FAST_VERSION_DIGITS} version digits, is deferred. What
+   *   remains is answered for, and within those bounds and
+   *   {@link #MAX_FAST_LENGTH} characters, every limit of the syntaxes (on
+   *   components, on a component's length, and on version digits) holds, so
+   *   the bounded regexes accept it exactly as its shape says.
+   *
+   * A differential unit test checks the scanner's answers against the
+   * regexes' on texts near every one of these bounds.
+   *
+   * @param {string} text The text.
+   * @returns {number} The shape.
+   */
+  static #shapeOf(text) {
+    const length = text.length;
+
+    if (length > TagSyntax.#MAX_FAST_LENGTH) {
+      return TagSyntax.#SHAPE_DEFER;
+    }
+
+    // The character classes are tested with unsigned range checks, written
+    // out rather than called, which measured faster: `((c | 0x20) - 0x61)
+    // >>> 0 < 26` for an ASCII letter (setting bit `0x20` maps `A`-`Z` onto
+    // `a`-`z` and moves no other code into that range), and `(c - 0x30) >>>
+    // 0 < 10` for a digit. `charCodeAt()` past the end is `NaN`, which the
+    // letter check refuses (`NaN | 0x20` is `0x20`) but the digit check
+    // would take (`NaN >>> 0` is `0`), so a digit is only ever tested at an
+    // index known to be in the text.
+    let c = text.charCodeAt(0);
+
+    if ((((c | 0x20) - 0x61) >>> 0) >= 26) {
+      return TagSyntax.#SHAPE_DEFER;
+    }
+
+    let at         = 1;
+    let components = 1;
+
+    // The name: each component's first letter has been seen; scan the rest.
+    for (;;) {
+      for (; at < length; at++) {
+        c = text.charCodeAt(at);
+
+        if (((((c | 0x20) - 0x61) >>> 0) >= 26)
+            && (((c - 0x30) >>> 0) >= 10)) {
+          break;
+        }
+      }
+
+      if (at === length) {
+        return (components === 1)
+          ? TagSyntax.#SHAPE_UNQUOTED
+          : (TagSyntax.#SHAPE_UNQUOTED | TagSyntax.#SHAPE_PREFIXED);
+      } else if (c !== 0x2e) { // Not `.`.
+        break;
+      }
+
+      // A `.`, which a component starting with a letter must follow.
+      at++;
+      c = text.charCodeAt(at);
+
+      if ((((c | 0x20) - 0x61) >>> 0) >= 26) {
+        return TagSyntax.#SHAPE_NONE;
+      } else if (components === TagSyntax.#MAX_FAST_COMPONENTS) {
+        return TagSyntax.#SHAPE_DEFER;
+      }
+
+      components++;
+      at++;
+    }
+
+    if (c !== 0x40) { // Not `@`.
+      return TagSyntax.#SHAPE_NONE;
+    }
+
+    // The version: a digit other than `0`, then digits, to the end.
+    const versionStart = ++at;
+
+    if ((at === length) || (((text.charCodeAt(at) - 0x31) >>> 0) >= 9)) {
+      return TagSyntax.#SHAPE_NONE;
+    }
+
+    for (at++; at < length; at++) {
+      if (((text.charCodeAt(at) - 0x30) >>> 0) >= 10) {
+        return TagSyntax.#SHAPE_NONE;
+      }
+    }
+
+    if ((length - versionStart) > TagSyntax.#MAX_FAST_VERSION_DIGITS) {
+      return TagSyntax.#SHAPE_DEFER;
+    }
+
+    return (components === 1)
+      ? (TagSyntax.#SHAPE_UNQUOTED | TagSyntax.#SHAPE_VERSIONED)
+      : (TagSyntax.#SHAPE_UNQUOTED | TagSyntax.#SHAPE_VERSIONED
+        | TagSyntax.#SHAPE_PREFIXED);
   }
 
   /**

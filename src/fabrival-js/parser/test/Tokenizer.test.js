@@ -2,6 +2,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
 import { CharStream, Token } from '@this/lexer';
+import { IdentifierUtil } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
@@ -459,6 +460,98 @@ describe('ValueTokenizer', () => {
   });
 });
 
+describe('ValueTokenizer, vouching for identifiers', () => {
+  const name = (n) => 'a'.repeat(n);
+
+  /**
+   * Reads the first token of a text, in a tag's place or not.
+   *
+   * @param {string|Iterator<string>} source The text, or its chunks.
+   * @param {boolean} isTag Whether the token is in a tag's place.
+   * @returns {Token} The token.
+   */
+  const firstOf = (source, isTag) => {
+    const tokenizer = new ValueTokenizer(new CharStream(source));
+
+    if (isTag) {
+      tokenizer.expectTag();
+    }
+
+    return tokenizer.next();
+  };
+
+  test.each`
+    text               | isTag    | word               | expected
+    ${'a'}             | ${false} | ${'a'}             | ${true}
+    ${'someKey2'}      | ${false} | ${'someKey2'}      | ${true}
+    ${'true'}          | ${false} | ${'true'}          | ${true}
+    ${'Abc:'}          | ${true}  | ${'Abc'}           | ${true}
+    ${'a.b'}           | ${false} | ${'a'}             | ${true}
+    ${'a.b'}           | ${true}  | ${'a.b'}           | ${false}
+    ${'a.b@1'}         | ${true}  | ${'a.b@1'}         | ${false}
+    ${'a.(x'}          | ${true}  | ${'a'}             | ${true}
+    ${'Tag@1'}         | ${false} | ${'Tag@1'}         | ${false}
+    ${'Tag@1'}         | ${true}  | ${'Tag@1'}         | ${false}
+    ${'a@'}            | ${false} | ${'a@'}            | ${false}
+    ${'a_b'}           | ${false} | ${'a_b'}           | ${false}
+    ${'ab_'}           | ${true}  | ${'ab_'}           | ${false}
+    ${'a1_2b'}         | ${false} | ${'a1_2b'}         | ${false}
+    ${name(256)}       | ${false} | ${name(256)}       | ${true}
+    ${name(256)}       | ${true}  | ${name(256)}       | ${true}
+    ${name(257)}       | ${false} | ${name(257)}       | ${false}
+    ${name(257)}       | ${true}  | ${name(257)}       | ${false}
+    ${`${name(256)} `} | ${false} | ${name(256)}       | ${true}
+  `('vouches for $word in $text (tag: $isTag): $expected', ({ text, isTag, word, expected }) => {
+    for (const source of [text, chunkySource(text)]) {
+      const token = firstOf(source, isTag);
+
+      expect([token.kind, token.text]).toStrictEqual(['word', word]);
+      expect(token.isIdentifier).toBe(expected);
+    }
+  });
+
+  test('vouches exactly for the words that are identifiers, and no other token', () => {
+    const texts = [
+      ...CORPUS,
+      '{ a: 1, b_c: 2, Tag@1: x, d.e@2: y } @sym @"s" 0x1f 1e5 abc',
+      `${name(255)} ${name(256)} ${name(257)} x.y z`
+    ];
+
+    for (const text of texts) {
+      for (const source of [text, chunkySource(text)]) {
+        for (const token of tokensOf(source)) {
+          const expected = (token.kind === 'word')
+            && IdentifierUtil.isIdentifier(token.text);
+
+          expect([token.text, token.isIdentifier])
+            .toStrictEqual([token.text, expected]);
+        }
+      }
+    }
+  });
+
+  test.each`
+    text                 | message
+    ${`@${name(256)}`}   | ${null}
+    ${`@${name(257)}`}   | ${`1:2: Invalid symbol: \`@${name(257)}\`.`}
+    ${'@a1B2'}           | ${null}
+    ${'@a_b'}            | ${'1:2: Invalid symbol: `@a_b`.'}
+    ${'@1ab'}            | ${'1:2: Invalid symbol: `@1ab`.'}
+  `('takes or refuses the symbol $text as it did without the vouch', ({ text, message }) => {
+    for (const source of [text, chunkySource(text)]) {
+      const read = () => new ValueTokenizer(new CharStream(source)).next();
+
+      if (message === null) {
+        const token = read();
+        expect([token.kind, token.value]).toStrictEqual(['symbol', text.slice(1)]);
+        expect(token.isIdentifier).toBe(false);
+      } else {
+        expect(read).toThrow(message);
+      }
+    }
+  });
+});
+
 describe('StringTokenizer', () => {
   /**
    * Makes a tokenizer positioned just past the opening quote of the given
@@ -685,6 +778,8 @@ describe('CharStream over a chunk source', () => {
     expect(summarize(chunky)).toStrictEqual(whole);
     expect(chunky.map((t) => t.value))
       .toStrictEqual(tokensOf(text).map((t) => t.value));
+    expect(chunky.map((t) => t.isIdentifier))
+      .toStrictEqual(tokensOf(text).map((t) => t.isIdentifier));
   });
 
   test('parses the same in small chunks as in one', () => {
@@ -838,6 +933,8 @@ describe('Token', () => {
     const stream = new CharStream('x');
     expect(() => new Token('', 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
     expect(() => new Token(null, 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
+    expect(new Token('word', 'x', null, 0, stream).isIdentifier).toBe(false);
+    expect(new Token('word', 'x', null, 0, stream, true).isIdentifier).toBe(true);
     expect(ValueTokenizer.PUNCTUATION).toContain('##');
   });
 
@@ -846,7 +943,9 @@ describe('Token', () => {
 
     // Deliberately not frozen (see the constructor), but no member is a
     // settable field, so the state cannot be changed through the class.
-    for (const name of ['kind', 'text', 'value', 'position', 'location']) {
+    for (const name of [
+      'kind', 'text', 'value', 'position', 'location', 'isIdentifier'
+    ]) {
       const descriptor = Object.getOwnPropertyDescriptor(Token.prototype, name);
       expect(descriptor.get).toBeInstanceOf(Function);
       expect(descriptor.set).toBeUndefined();

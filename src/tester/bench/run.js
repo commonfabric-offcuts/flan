@@ -9,12 +9,17 @@
  * with its own `write` function (a stream document's values one per line),
  * optionally converts that text with its `prepare` function (to bytes, say),
  * and is timed reading it back with its `read` function, which is told
- * whether the document is a stream. Usage: `node run.js <tree-dir>
+ * whether the document is a stream. A call case (`kind: 'call'`) is a
+ * micro-benchmark, not timed over the documents: it has its own named
+ * inputs, and a `run` function that calls the code under test on one input a
+ * given number of times; each input is timed on its own, and reported in
+ * nanoseconds per call. Usage: `node run.js <tree-dir>
  * [--time=<ms>] [--only=<text>] [--styled] [--dump=<dir>]`, where
  * `<tree-dir>` is a built product tree under `out/` (so that its packages
  * resolve). `--time` is how long to time each case (default 1000), after a
  * warmup of a quarter of that; `--only` restricts the run to the cases whose
- * name (`<case>/<document>`) contains the text; `--styled` also times the
+ * name (`<case>/<document>`, or `<case>/<input>` for a call case) contains
+ * the text; `--styled` also times the
  * writing cases marked as the styled path (spans, without rendering them);
  * `--dump` writes each case's text to a file in the given directory, for
  * comparing outputs across versions. `scripts/dev-bench` wraps this.
@@ -132,13 +137,25 @@ async function importFrom(treeDir, ...path) {
 }
 
 /**
+ * @typedef {{ name: string, kind?: string, styled?: boolean,
+ *   write?: (value: *) => *, prepare?: (text: string) => *,
+ *   read?: (input: *, stream: boolean) => void,
+ *   inputs?: ReadonlyArray<{ name: string, input: * }>,
+ *   run?: (input: *, count: number) => number }} TypeBenchCase A benchmark
+ *   case, as a package's `bench/*.bench.js` exports it in `CASES`: a writing
+ *   case (`write`), a reading case (`kind: 'read'`, with `write`, `read`, and
+ *   optionally `prepare`), or a call case (`kind: 'call'`, with `inputs` and
+ *   `run`, which calls the code under test `count` times on one input and
+ *   returns something derived from the results, so that the calls cannot be
+ *   optimized away).
+ */
+
+/**
  * Finds the benchmark cases of every package in the tree, in package and file
  * order.
  *
  * @param {string} treeDir The tree.
- * @returns {Promise<Array<{ name: string, kind?: string, styled?: boolean,
- *   write: (value: *) => *, prepare?: (text: string) => *,
- *   read?: (input: *, stream: boolean) => void }>>} The cases.
+ * @returns {Promise<Array<TypeBenchCase>>} The cases.
  */
 async function casesOf(treeDir) {
   const packagesDir = join(treeDir, 'node_modules', '@this');
@@ -179,9 +196,8 @@ function consume(result) {
  * Makes the function a reading case times: it reads the text (as the case
  * prepares it) back, as a stream of values or as one.
  *
- * @param {{ prepare?: (text: string) => *,
- *   read?: (input: *, stream: boolean) => void }} benchCase The case, a
- *   reading one (so `read` is there).
+ * @param {TypeBenchCase} benchCase The case, a reading one (so `read` is
+ *   there).
  * @param {string} text The text the case wrote.
  * @param {boolean} stream Whether the text is a stream of values.
  * @returns {() => void} The function.
@@ -213,6 +229,47 @@ function timeOf(fn, time) {
   }
 
   return (now - start) / count;
+}
+
+/** @type {number} How many calls each timed run of a call case makes. */
+const CALLS_PER_RUN = 1000;
+
+/**
+ * Times a call case over each of its inputs, reporting nanoseconds per call.
+ * Each timed function makes {@link CALLS_PER_RUN} calls, so that the timer's
+ * own cost is spread thin.
+ *
+ * @param {TypeBenchCase} benchCase The case, a call case (so `inputs` and
+ *   `run` are there).
+ * @param {{ time: number, only: string }} options The options.
+ */
+function timeCallCase(benchCase, options) {
+  const run    = /** @type {(input: *, count: number) => number} */
+    (benchCase.run);
+  const inputs = benchCase.inputs ?? [];
+  let   sink   = 0;
+
+  for (const { name: inputName, input } of inputs) {
+    const name = `${benchCase.name}/${inputName}`;
+
+    if (!name.includes(options.only)) {
+      continue;
+    }
+
+    const fn = () => {
+      sink += run(input, CALLS_PER_RUN);
+    };
+
+    timeOf(fn, options.time / 4);
+    const msec = timeOf(fn, options.time);
+
+    console.log(`${name.padEnd(40)} ${formatted(msec * 1e6 / CALLS_PER_RUN)} `
+      + 'ns/call');
+  }
+
+  if (sink === -1) {
+    console.log('(unreachable)');
+  }
 }
 
 /**
@@ -254,6 +311,11 @@ async function main() {
     + `${'values/s'.padStart(9)} ${'ms/doc'.padStart(9)}`);
 
   for (const benchCase of cases) {
+    if (benchCase.kind === 'call') {
+      timeCallCase(benchCase, options);
+      continue;
+    }
+
     for (const doc of docs) {
       const name = `${benchCase.name}/${doc.name}`;
 
@@ -263,8 +325,10 @@ async function main() {
 
       let texts;
 
+      const write = /** @type {(value: *) => *} */ (benchCase.write);
+
       try {
-        texts = doc.values.map((v) => benchCase.write(v));
+        texts = doc.values.map((v) => write(v));
       } catch (e) {
         console.log(`${name.padEnd(32)} (cannot write: ${e.message})`);
         continue;
@@ -280,7 +344,7 @@ async function main() {
         ? readerOf(benchCase, text, doc.stream)
         : () => {
           for (const v of doc.values) {
-            consume(benchCase.write(v));
+            consume(write(v));
           }
         };
 

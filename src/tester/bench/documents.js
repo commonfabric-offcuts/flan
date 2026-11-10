@@ -121,6 +121,46 @@ function recordsOf(random, count) {
 }
 
 /**
+ * Makes a record-heavy document like {@link recordsOf}'s, with the same
+ * shape and kinds of values, whose keys are tags rather than identifiers:
+ * versioned (`Tag@1`) and hierarchical (`com.example.Thing@2`), each of which
+ * a writer may leave unquoted and a reader takes unquoted, along with the one
+ * key that is not a tag.
+ *
+ * @param {() => number} random The generator.
+ * @param {number} count How many records.
+ * @returns {Array<object>} The document.
+ */
+function tagRecordsOf(random, count) {
+  const result = [];
+
+  for (let i = 0; i < count; i++) {
+    const word = () => WORDS[Math.floor(random() * WORDS.length)];
+
+    result.push({
+      'Id@1':                i,
+      'com.example.Name@2':  `${word()} ${word()}`,
+      'Active@1':            random() < 0.5,
+      'com.example.Score@1': floatOf(random),
+      'Ratio@2':             Math.round(random() * 1e6) / 1e6,
+      'org.sample.Parent@1': (random() < 0.3)
+        ? null
+        : Math.floor(random() * count),
+      'kebab-key':           word(),
+      'app.Tags@3':          [word(), word(), word()],
+      'geo.Location@1':      {
+        'Lat@1':  Math.round((random() * 180 - 90) * 1e5) / 1e5,
+        'Long@1': Math.round((random() * 360 - 180) * 1e5) / 1e5,
+        'City@1': word()
+      },
+      'Note@1':              proseOf(random, 40)
+    });
+  }
+
+  return result;
+}
+
+/**
  * Makes the stream of small values: what a program writing one value per
  * result (or per line) produces, cycling through a small record, a string, a
  * float, and a short array.
@@ -163,7 +203,9 @@ function smallValuesOf(random, count) {
 /**
  * Makes the benchmark's documents. Each has a name (for the report), whether
  * it is a stream (an array whose elements are each written on their own)
- * rather than one document, and the value.
+ * rather than one document, and the value. The one with tag keys comes last,
+ * so that the generator's sequence for the others is what it was before it
+ * was added.
  *
  * @returns {Array<{ name: string, stream: boolean, value: * }>} The
  *   documents.
@@ -186,6 +228,11 @@ export function documents() {
     { name: 'records', stream: false, value: recordsOf(random, 5_000) },
     { name: 'numbers', stream: false, value: floats },
     { name: 'strings', stream: false, value: strings },
-    { name: 'stream', stream: true, value: smallValuesOf(random, 20_000) }
+    { name: 'stream', stream: true, value: smallValuesOf(random, 20_000) },
+    {
+      name:   'tag-records',
+      stream: false,
+      value:  tagRecordsOf(random, 5_000)
+    }
   ];
 }

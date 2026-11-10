@@ -35,6 +35,16 @@ describe('LangValueParser', () => {
       .toThrow('1:3: Unexpected token `@sym`; expected a record key.');
   });
 
+  test('reads an identifier record key within the length limit only', () => {
+    // The tokenizer vouches for the first (`Token`'s `isIdentifier`), and not
+    // for the second, which is tested and refused as before.
+    const name = (n) => 'a'.repeat(n);
+
+    expect(parse(`{ ${name(256)}: 1 }`).sortedKeys).toStrictEqual([name(256)]);
+    expect(() => parse(`{ ${name(257)}: 1 }`))
+      .toThrow(`1:3: Invalid record key: \`${name(257)}\`.`);
+  });
+
   test('reads an unquoted tag with no version within the size limits only', () => {
     const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
     const name  = 'a'.repeat(257);
