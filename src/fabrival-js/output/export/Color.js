@@ -6,7 +6,7 @@ import { FabrivalArgumentError } from '@this/error';
  * one of the sixteen standard terminal colors by name, a 256-color index, and
  * an RGB value. A color may be given at any one depth or several; what is not
  * given is derived from the most precise depth that is, by the rules the
- * manual's `fvi-tty.md` states (the xterm tables upward, nearest-color
+ * manual's `fvi/fvi-tty.md` states (the xterm tables upward, nearest-color
  * downward). The statics are the sixteen standard colors.
  */
 export class Color {

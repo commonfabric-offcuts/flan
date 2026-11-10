@@ -562,4 +562,4 @@ runtime error, `fvi: <source>: In step ...` (or `In <part> ...`, for one in
 a construction). A program that does not parse is
 a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with
 `<path>:` before the line when the program is loaded from a file
-(`--load-from`). See the [`fvi` manual](./fvi.md).
+(`--load-from`). See the [`fvi` manual](./fvi/README.md).

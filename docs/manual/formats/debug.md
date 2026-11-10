@@ -3,7 +3,7 @@ The `debug` output form
 
 The `debug` form is a way to write any value at all, for a person to read: a
 write-only stringification which never fails. `fvi` writes it with
-`--write-format=debug` (see [`fvi`](../fvi.md#debug)), and the library with
+`--write-format=debug` (see [`fvi`](../fvi/README.md#debug)), and the library with
 `DebugStringifier`.
 
 It is FVAL1 wherever FVAL1 suffices: every value that FVAL1 can write is
@@ -40,5 +40,5 @@ implementation writes the same text, and the suite's expectations change
 along with it. Text it writes need not read back, though today it does, as
 a program in the `fvi` language syntax (FVAL1 itself refuses its tags).
 
-When [terminal output](../fvi-tty.md) is colored, `debug` output is colored as
+When [terminal output](../fvi/fvi-tty.md) is colored, `debug` output is colored as
 FVAL is.

@@ -5,7 +5,7 @@ When `fvi` writes to a terminal, its output may be colored with ANSI escape
 sequences, laid out to the terminal's width, and wrapped by `fvi` itself.
 This page specifies all of that. The options about the terminal as a device
 share the prefix `--tty-`: `--tty-color`, `--tty-color-mode`,
-`--tty-color-palette`, and `--tty-width`; the [`fvi` manual](./fvi.md) covers
+`--tty-color-palette`, and `--tty-width`; the [`fvi` manual](./README.md) covers
 everything else about the tool. Output to stdout may be colored in any write
 format; diagnostics on stderr never are.
 
@@ -74,7 +74,7 @@ The output is a sequence of spans, each of one kind:
 |               | on the next. No value has these: they are written when       |
 |               | output is wrapped, and only then.                            |
 
-The [`debug` form](./formats/debug.md) is laid out as FVAL is, so its spans are
+The [`debug` form](../formats/debug.md) is laid out as FVAL is, so its spans are
 FVAL's: a tag FVAL1 refuses, quoted or not, is a `type` span like any other tag.
 
 ## How a span is written

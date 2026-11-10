@@ -6,7 +6,7 @@ This includes:
 * an implementation of the `fabrival` library for parsing, stringifying, and
   accessing `FabricValue` values.
 * an implementation of the CLI tool `fvi`, as described in the manual
-  (`docs/manual/fvi.md`).
+  (`docs/manual/fvi/README.md`).
 
 The implementation in this directory is pure JavaScript, using modest
 dependencies available via `npm`. As a standalone tool and library, it is
@@ -63,7 +63,7 @@ order, each depending only on those before it:
   text) behind it; `AnsiRenderer`, which
   colors spans with ANSI SGR sequences at a depth of `ansi16`, `xterm256`, or
   `rgb` through a `Palette` of `Style`s (`Color` plus bold or dim), as the
-  manual's `fvi-tty.md` specifies.
+  manual's `fvi/fvi-tty.md` specifies.
 * `codec-fval1/` (`@this/codec-fval1`): FVAL1, the strict interchange syntax.
   `Fval1Parser` reads it (a `BaseValueParser` adding the document level and
   refusing any tag outside the tag syntax, quoted tags included);

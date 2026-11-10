@@ -46,13 +46,13 @@ class Exit {
 }
 
 /**
- * The `fvi` command-line tool, per `docs/manual/fvi.md`, as a function of its
- * arguments and an I/O environment: {@link Fvi.run} parses the arguments,
- * reads the sources, evaluates, writes, and returns the exit status, doing
- * all its I/O through the object it is given, so that the same code runs
- * under Node (`bin/fvi.js`, which supplies real file descriptors and
- * terminal facts) and in-process in the tests (which supply strings). This
- * is the one implementation of the tool's option semantics.
+ * The `fvi` command-line tool, per `docs/manual/fvi/README.md`, as a function
+ * of its arguments and an I/O environment: {@link Fvi.run} parses the
+ * arguments, reads the sources, evaluates, writes, and returns the exit status,
+ * doing all its I/O through the object it is given, so that the same code runs
+ * under Node (`bin/fvi.js`, which supplies real file descriptors and terminal
+ * facts) and in-process in the tests (which supply strings). This is the one
+ * implementation of the tool's option semantics.
  *
  * Exit status: 0 on success; 1 for a parse, evaluation, or input error; 2
  * for a usage error.

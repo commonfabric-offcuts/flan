@@ -105,7 +105,7 @@ FVAL1.
 * `.displayWidth` -- Gets the display width in columns, as an integer: the
   number of monospace cells the string occupies when written on one line,
   measured as the `fvi` manual's [terminal output
-  page](../../../fvi-tty.md#the-right-margin) defines columns (grapheme
+  page](../../../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme
   clusters, Unicode East Asian Width and emoji data), so that a wide character
   counts two, a combining mark counts none, and an emoji sequence counts two as
   one cluster. Where `.length` counts code points, `.displayWidth` counts cells:

@@ -183,7 +183,7 @@ scripts/dev-lint [--js] [--rust] [--fix]
 Linting also checks that the manual quotes code exactly where it does so
 (`src/tester/lint/check-docs.js`): the default palettes in
 `src/fabrival-js/fvi/export/DefaultPalette.js` are the source, and the
-fenced records in `docs/manual/fvi-tty.md` must match them byte for byte.
+fenced records in `docs/manual/fvi/fvi-tty.md` must match them byte for byte.
 
 JavaScript: ESLint over the trees under `src/`, with the configuration in
 `src/eslint.config.mjs`, run from its install in `out/lint/` (made by

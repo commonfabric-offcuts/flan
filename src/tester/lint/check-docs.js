@@ -6,7 +6,7 @@
  * Today that is the two default palettes: the record texts `LIGHT_TEXT` and
  * `DARK_TEXT` in `src/fabrival-js/fvi/export/DefaultPalette.js` must appear
  * verbatim as the fenced blocks following "The `light` palette:" and "The
- * `dark` palette:" in `docs/manual/fvi-tty.md`. The code is the single
+ * `dark` palette:" in `docs/manual/fvi/fvi-tty.md`. The code is the single
  * source; this check keeps the manual honest when it changes.
  *
  * Exits 0 if all is well, 1 with a report if not, 2 on usage problems.
@@ -67,7 +67,7 @@ function main() {
 
   const paletteSource = readFileSync(
     `${projectDir}/src/fabrival-js/fvi/export/DefaultPalette.js`, 'utf-8');
-  const manual = readFileSync(`${projectDir}/docs/manual/fvi-tty.md`, 'utf-8');
+  const manual = readFileSync(`${projectDir}/docs/manual/fvi/fvi-tty.md`, 'utf-8');
   const checks = [
     ['LIGHT_TEXT', 'The `light` palette:'],
     ['DARK_TEXT',  'The `dark` palette:']
@@ -80,7 +80,7 @@ function main() {
 
     if (code !== docs) {
       problems++;
-      console.error(`docs/manual/fvi-tty.md: the block after "${leadIn}" differs from \`${name}\`.`);
+      console.error(`docs/manual/fvi/fvi-tty.md: the block after "${leadIn}" differs from \`${name}\`.`);
     }
   }
 

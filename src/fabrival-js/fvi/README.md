@@ -1,7 +1,7 @@
 @this/fvi
 =========
 
-The `fvi` command-line tool, per `docs/manual/fvi.md`. The one place in the
+The `fvi` command-line tool, per `docs/manual/fvi/README.md`. The one place in the
 JS implementation that touches Node-specific things. `bin/fvi.js` is the
 tool. The package exports `DefaultPalette`, the color palettes it uses, and
 `PaletteOverride`, what a `--tty-color-palette` option gives (one palette, or
@@ -16,7 +16,7 @@ span kind the stringifiers emit, for seeing a palette in situ:
 
 ## References
 
-* The manual's `docs/manual/fvi.md` and `fvi-tty.md`: the CLI's specification,
+* The manual's `docs/manual/fvi/README.md` and `fvi/fvi-tty.md`: the CLI's specification,
   and its terminal output.
 * [no-color.org](https://no-color.org/): the `NO_COLOR` convention `auto`
   honors.

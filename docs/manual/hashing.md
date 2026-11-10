@@ -30,7 +30,7 @@ Two accessors expose hashing, and every type supports both:
   a symbol, a string included.
 * `.hash` -- The same, with the **default hash algorithm**, which is `fid1`
   unless whatever evaluates the expression names another (`fvi` takes one
-  from its [`--default-hash`](./fvi.md#hashing) option, and the library from
+  from its [`--default-hash`](./fvi/README.md#hashing) option, and the library from
   its caller). So a value written down with `.hash` means the same thing
   wherever it is read, as long as the same default is in force.
 

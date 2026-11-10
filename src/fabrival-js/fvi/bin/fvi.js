@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * The `fvi` CLI, per `docs/manual/fvi.md`: the Node-facing layer only. The
- * tool itself is `Fvi.run()`; this file supplies it with the real stdout,
+ * The `fvi` CLI, per `docs/manual/fvi/README.md`: the Node-facing layer only.
+ * The tool itself is `Fvi.run()`; this file supplies it with the real stdout,
  * stderr, files, terminal facts, and version, and exits with its status.
  */
 

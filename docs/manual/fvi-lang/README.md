@@ -24,7 +24,7 @@ accessors that apply to that type, and the [datatypes
 overview](../formats/fval1/datatypes/README.md#accessors) gives the baseline
 definition of each accessor name and lists the methods. The `fvi` tool's use
 of expressions, including how a list of them is evaluated against each value
-read, is described in the [`fvi` manual](../fvi.md#expressions).
+read, is described in the [`fvi` manual](../fvi/README.md#expressions).
 
 ## How the language extends FVAL1
 
@@ -90,7 +90,7 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   environment the expression is evaluated in. Which names are bound is the
   evaluating context's business: `fvi` binds `value` to the value that was read
   (not with `--no-read`) and [`globals`](../runtime/globals.md) to what the
-  host provides, as its [manual](../fvi.md#expressions) describes. The words the
+  host provides, as its [manual](../fvi/README.md#expressions) describes. The words the
   value syntax reserves (`true`, `false`, `null`, `undefined`, `infinity`,
   `nan`, and `void`) are never variables: the first six are literals, and `void`
   is a syntax error, as it is anywhere a value is expected. A word which is not
