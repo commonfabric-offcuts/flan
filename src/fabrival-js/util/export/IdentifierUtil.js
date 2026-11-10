@@ -1,7 +1,7 @@
 /**
  * Utilities for "identifiers," as the manual's data model chapter defines
  * them: a non-empty sequence of ASCII alphanumerics, of length up to
- * {@link IdentifierUtil.MAX_LENGTH} (256), which starts with a letter. An
+ * {@link IdentifierUtil.MAX_LENGTH} (100), which starts with a letter. An
  * identifier is exactly a tag (`TagSyntax`) of one component and no version,
  * and the tag syntax builds its components from {@link IdentifierUtil.PATTERN}
  * (and {@link IdentifierUtil.UNBOUNDED_PATTERN}) so that the two cannot drift
@@ -16,7 +16,7 @@ export class IdentifierUtil {
    * @type {number} The most characters an identifier may have. It is also
    * the most a tag's component may have, since a component is an identifier.
    */
-  static MAX_LENGTH = 256;
+  static MAX_LENGTH = 100;
 
   /**
    * @type {string} Pattern source for the identifier syntax, unanchored, for

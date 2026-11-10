@@ -92,8 +92,8 @@ describe('DebugStringifier', () => {
       new FabricInstance(new FabricSymbol(tag), new FabricInteger(1n)));
     const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
 
-    expect(write('x'.repeat(256))).toBe(`#${'x'.repeat(256)}(1)`);
-    expect(write('x'.repeat(257))).toBe(`#"${'x'.repeat(257)}"(1)`);
+    expect(write('x'.repeat(100))).toBe(`#${'x'.repeat(100)}(1)`);
+    expect(write('x'.repeat(101))).toBe(`#"${'x'.repeat(101)}"(1)`);
     expect(write(parts(10))).toBe(`#${parts(10)}(1)`);
     expect(write(parts(11))).toBe(`#"${parts(11)}"(1)`);
     expect(write('a@1234567890')).toBe('#a@1234567890(1)');

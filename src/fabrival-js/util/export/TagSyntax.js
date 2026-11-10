@@ -26,7 +26,7 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  * Each of these syntaxes is bounded: a text has at most
  * {@link TagSyntax.MAX_COMPONENTS} (ten) components, the prefixes and the
  * name counted together; each component is an identifier (`IdentifierUtil`),
- * so of at most `IdentifierUtil.MAX_LENGTH` (256) characters; and a version
+ * so of at most `IdentifierUtil.MAX_LENGTH` (100) characters; and a version
  * has at most {@link TagSyntax.MAX_VERSION_DIGITS} (ten) digits. A text past
  * a limit is outside the syntax, like any other text that does not fit it.
  * The limits are bounded quantifiers in the regexes, so that each predicate

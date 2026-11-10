@@ -99,6 +99,15 @@ $ fvi --write-format=compact '1 .type; 1.5 .type; 1. .type; -42 .type' < null.fv
 @integer
 --
 
+#
+# Float literals at the edges of a double's range, as in FVAL1.
+#
+$ fvi --write-format=compact '1.7976931348623157e308; 5e-324; 0.000e-400' < null.fval
+1.7976931348623157e+308
+5e-324
+0.
+--
+
 $ fvi --write-format=compact '1[0]' < null.fval
 --
 stderr:

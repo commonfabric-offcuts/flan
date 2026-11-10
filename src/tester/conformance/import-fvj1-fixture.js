@@ -77,7 +77,9 @@ const ERROR_FIELDS = Object.freeze(['type', 'name', 'message', 'stack', 'cause']
 
 /**
  * @type {Map<string, number>} This project's guarantees by each size measure
- * of section 12 of the format, keyed as `requires` names them: the floors.
+ * of section 12 of the format, keyed as `requires` names them: the floors,
+ * including `bigintBytes` (the minimal two's-complement state of an integer,
+ * in bytes), the measure this project states ahead of the specification.
  */
 const GUARANTEES = new Map([
   ['arrayLength',     2 ** 24],
@@ -85,7 +87,8 @@ const GUARANTEES = new Map([
   ['stringLength',    2 ** 24],
   ['bytesLength',     2 ** 24],
   ['symbolKeyLength', 2 ** 10],
-  ['depth',           2 ** 10]
+  ['depth',           2 ** 10],
+  ['bigintBytes',     2 ** 21]
 ]);
 
 /**

@@ -100,10 +100,10 @@ Each type's page has the same five sections, in the same order:
 ### Identifiers
 
 An **identifier** is a non-empty sequence of ASCII-alphanumeric characters of
-length up to 256, which must start with an alpha (non-numeric) character.
+length up to 100, which must start with an alpha (non-numeric) character.
 
 ```
-identifier ::= alpha (alpha | digit)*        (at most 256 characters)
+identifier ::= alpha (alpha | digit)*        (at most 100 characters)
 alpha      ::= "a" | ... | "z" | "A" | ... | "Z"
 digit      ::= "0" | ... | "9"
 ```
@@ -145,7 +145,7 @@ model's interchange formats, `(<prefix>.)*<name>(@<version>)?`:
 tag       ::= component ("@" version)?                (at most 10 components)
             | (component ".")+ component "@" version
 typeTag   ::= (component ".")* component "@" version  (at most 10 components)
-component ::= alpha (alpha | digit)*                  (at most 256 characters)
+component ::= alpha (alpha | digit)*                  (at most 100 characters)
 ```
 
 * Each prefix and the name is a **component**: an ASCII letter followed by
@@ -164,13 +164,13 @@ component ::= alpha (alpha | digit)*                  (at most 256 characters)
   component. So `a .b`, `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax
   errors, as are `a.1`, `Abc@0`, and `Abc@01`, in Flan too.
 * A tag has **size limits**: at most ten components, the prefixes and the
-  name counted together; each component at most 256 characters, the length
-  limit of an [identifier](#identifiers); and a version of at most ten
-  digits. So `a.b.c.d.e.f.g.h.i.j@1` and `Abc@1234567890` are tags, while
-  `a.b.c.d.e.f.g.h.i.j.k@1`, `Abc@12345678901`, and a name of 257 letters are
-  not. The same limits bound each unquoted form built from components: Flan's
-  broader unquoted tags, unquoted [symbols](symbol.md) (with a version or
-  without), and unquoted [record keys](record.md).
+  name counted together; each component within the length limit of an
+  [identifier](#identifiers); and a version of at most ten digits. So
+  `a.b.c.d.e.f.g.h.i.j@1` and `Abc@1234567890` are tags, while
+  `a.b.c.d.e.f.g.h.i.j.k@1`, `Abc@12345678901`, and a name longer than any
+  identifier are not. The same limits bound each unquoted form built from
+  components: Flan's broader unquoted tags, unquoted [symbols](symbol.md)
+  (with a version or without), and unquoted [record keys](record.md).
 * Text past a limit is outside the syntax, like any other text that does not
   fit it: a syntax error where it is read unquoted, and written quoted where
   a quoted form exists, as for a long symbol or record key. FVAL1 cannot

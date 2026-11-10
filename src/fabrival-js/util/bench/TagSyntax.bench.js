@@ -9,7 +9,7 @@
 import { TagSyntax } from '@this/util';
 
 /** @type {string} An identifier longer than any component may be. */
-const LONG_IDENTIFIER = 'propertyName'.repeat(22);
+const LONG_IDENTIFIER = 'propertyName'.repeat(9);
 
 /**
  * @type {ReadonlyArray<{ name: string, input: string }>} The texts each
@@ -25,7 +25,7 @@ const INPUTS = Object.freeze([
   { name: 'ident16',             input: LONG_IDENTIFIER.slice(0, 16) },
   { name: 'ident24',             input: LONG_IDENTIFIER.slice(0, 24) },
   { name: 'ident40',             input: LONG_IDENTIFIER.slice(0, 40) },
-  { name: 'ident257',            input: LONG_IDENTIFIER.slice(0, 257) },
+  { name: 'ident101',            input: LONG_IDENTIFIER.slice(0, 101) },
   { name: 'a.b',                 input: 'a.b' },
   { name: 'x@0',                 input: 'x@0' }
 ].map((i) => Object.freeze(i)));

@@ -19,9 +19,9 @@ and points to where it is defined or where it comes from.
 
 | Limit | Defined in |
 |-------|------------|
-| An identifier is 1 to 256 characters: an ASCII letter, then ASCII letters and digits. | [Identifiers](./data-model/README.md#identifiers) |
+| An identifier is 1 to 100 characters: an ASCII letter, then ASCII letters and digits. | [Identifiers](./data-model/README.md#identifiers) |
 | A tag has at most 10 components, the prefixes and the name counted together. | [Tags](./data-model/README.md#tags) |
-| Each component of a tag is at most 256 characters, the identifier limit. | [Tags](./data-model/README.md#tags) |
+| Each component of a tag is at most 100 characters, the identifier limit. | [Tags](./data-model/README.md#tags) |
 | A version is a whole number of at least 1, in minimal form, of at most 10 digits. | [Minimal whole numbers](./data-model/README.md#minimal-whole-numbers), [Tags](./data-model/README.md#tags) |
 | A tag with a prefix has a version; an instance's tag (a type tag) always does. | [Tags](./data-model/README.md#tags) |
 | An unquoted symbol is at most 10 identifiers and a version, under the tag limits. | [`symbol`](./data-model/symbol.md#fval1-syntax), [Tags](./data-model/README.md#tags) |
@@ -37,6 +37,7 @@ The quoted forms have no length limit of their own.
 |-------|------------|
 | An `integer` has arbitrary precision: no fixed width and no overflow. | [`integer`](./data-model/integer.md#overview-and-semantics) |
 | A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to `1.7976931348623157e+308`, plus `-0.`, the infinities, and `nan`. | [`float`](./data-model/float.md#overview-and-semantics) |
+| An FVAL1 float literal that would round to an infinity, or a nonzero one that would round to zero, is refused. | [`float`](./data-model/float.md#fval1-syntax) |
 | The four temporal types hold an `integer` count with no fixed range. | [`epochNsec`](./data-model/epochNsec.md#overview-and-semantics), [`epochDay`](./data-model/epochDay.md#overview-and-semantics), [`durationNsec`](./data-model/durationNsec.md#overview-and-semantics), [`durationDay`](./data-model/durationDay.md#overview-and-semantics) |
 | A hole run `void * <N>` has `<N>` of at least 1, with no maximum. | [`array`](./data-model/array.md#fval1-syntax) |
 | A JSON number too large in magnitude for a double is refused, and one too small rounds to zero. | [JSON reading](./formats/json.md#reading) |
@@ -73,7 +74,7 @@ The quoted forms have no length limit of their own.
 |-------|------------|
 | A value is a tree: nothing contains itself. | [Values](./data-model/README.md#values) |
 | A record has at most one property per key, and a record literal, JSON object, or FVJ1 object naming a key twice is refused. | [`record`](./data-model/record.md#fval1-syntax) |
-| An FVJ1 implementation states the sizes it guarantees, each at or above a floor: arrays of 2^24 elements, records of 2^14 members, strings and byte sequences of 2^24, symbol keys of 2^10 code points, depth of 2^10 containers, and (this project's addition) integers of 2^24 bits of two's-complement state. | [Implementation guarantees](./formats/fvj1.md#implementation-guarantees) |
+| An FVJ1 implementation states the sizes it guarantees, each at or above a floor: arrays of 2^24 elements, records of 2^14 members, strings and byte sequences of 2^24, symbol keys of 2^10 code points, depth of 2^10 containers, and (this project's addition) an integer's minimal two's-complement state of 2^21 bytes (2^24 bits). | [Implementation guarantees](./formats/fvj1.md#implementation-guarantees) |
 
 ## Limits of this implementation
 
@@ -146,9 +147,6 @@ bounded by the engine's call stack. Past the bound, the run ends with
 * **Integers.** The engine's `bigint` holds at most 2^30 bits, about 323
   million decimal digits. An integer literal exhausts the heap well before
   that; one of 10 million decimal digits reads in about 6 seconds and 0.9 GiB.
-* **Floats out of range.** An FVAL1 float literal beyond a double's range
-  reads as `infinity` or `-infinity`, and one below its smallest magnitude as
-  zero, as the engine's conversion rounds it.
 
 ### `fvi` options and the terminal
 

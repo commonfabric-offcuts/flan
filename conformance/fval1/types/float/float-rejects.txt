@@ -133,3 +133,69 @@ stderr:
 fvi: stdin:1:1: Unexpected word: `e5`.
 --
 exit 1
+
+reject-13.fval:
+1e400
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-13.fval
+--
+stderr:
+fvi: stdin:1:1: Number out of range: `1e400`.
+--
+exit 1
+
+reject-14.fval:
+-1e309
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-14.fval
+--
+stderr:
+fvi: stdin:1:1: Number out of range: `-1e309`.
+--
+exit 1
+
+reject-15.fval:
+1.7976931348623159e308
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-15.fval
+--
+stderr:
+fvi: stdin:1:1: Number out of range: `1.7976931348623159e308`.
+--
+exit 1
+
+reject-16.fval:
+1e-400
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-16.fval
+--
+stderr:
+fvi: stdin:1:1: Number out of range: `1e-400`.
+--
+exit 1
+
+reject-17.fval:
+2.4703282292062327e-324
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-17.fval
+--
+stderr:
+fvi: stdin:1:1: Number out of range: `2.4703282292062327e-324`.
+--
+exit 1
+
+reject-18.fval:
+[1., ##float(-1e-400)]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-18.fval
+--
+stderr:
+fvi: stdin:1:14: Number out of range: `-1e-400`.
+--
+exit 1

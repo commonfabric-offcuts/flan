@@ -113,8 +113,8 @@ describe('parseOne()', () => {
     expect(tagOf('#a.b.Widget@2(1)')).toBe('a.b.Widget@2');
     expect(tagOf('[: fid1: AA :]')).toBe('fid1');
     expect(tagOf('[: a.b@1: AA :]')).toBe('a.b@1');
-    expect(tagOf(`#${'x'.repeat(256)}@1(1)`))
-      .toBe(`${'x'.repeat(256)}@1`);
+    expect(tagOf(`#${'x'.repeat(100)}@1(1)`))
+      .toBe(`${'x'.repeat(100)}@1`);
   });
 
   test.each`
@@ -318,6 +318,50 @@ describe('parseOne()', () => {
     expect(compact('[: x: 0x 01  :]')).toBe('[:x:AQ:]');
     expect(compact('[: x: -w :]')).toBe('[:x:-w:]');
     expect(compact('[: x: _w :]')).toBe('[:x:_w:]');
+  });
+});
+
+describe('float literal range', () => {
+  test.each`
+    text                         | message
+    ${'1e400'}                   | ${'1:1: Number out of range: `1e400`.'}
+    ${'-1e309'}                  | ${'1:1: Number out of range: `-1e309`.'}
+    ${'+1e309'}                  | ${'1:1: Number out of range: `+1e309`.'}
+    ${'1.7976931348623159e308'}  | ${'1:1: Number out of range: `1.7976931348623159e308`.'}
+    ${'1_000e1_000'}             | ${'1:1: Number out of range: `1_000e1_000`.'}
+    ${'1e-400'}                  | ${'1:1: Number out of range: `1e-400`.'}
+    ${'-1e-400'}                 | ${'1:1: Number out of range: `-1e-400`.'}
+    ${'0.0001e-400'}             | ${'1:1: Number out of range: `0.0001e-400`.'}
+    ${'2.4703282292062327e-324'} | ${'1:1: Number out of range: `2.4703282292062327e-324`.'}
+    ${'[1., 1e400]'}             | ${'1:6: Number out of range: `1e400`.'}
+    ${'{ a: [\n  1e-400 ] }'}    | ${'2:3: Number out of range: `1e-400`.'}
+    ${'##float(1e400)'}          | ${'1:9: Number out of range: `1e400`.'}
+  `('reports $message for $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+  });
+
+  test.each`
+    text                         | expected
+    ${'1.7976931348623157e308'}  | ${'1.7976931348623157e+308'}
+    ${'-1.7976931348623157e308'} | ${'-1.7976931348623157e+308'}
+    ${'1.7976931348623158e308'}  | ${'1.7976931348623157e+308'}
+    ${'5e-324'}                  | ${'5e-324'}
+    ${'-5e-324'}                 | ${'-5e-324'}
+    ${'2.4703282292062328e-324'} | ${'5e-324'}
+    ${'1e-320'}                  | ${'1e-320'}
+    ${'0.0'}                     | ${'0.'}
+    ${'-0.'}                     | ${'-0.'}
+    ${'0e5'}                     | ${'0.'}
+    ${'0e-400'}                  | ${'0.'}
+    ${'0.000e-400'}              | ${'0.'}
+    ${'-0.000e400'}              | ${'-0.'}
+    ${'.0e999'}                  | ${'0.'}
+    ${'infinity'}                | ${'infinity'}
+    ${'+infinity'}               | ${'infinity'}
+    ${'-infinity'}               | ${'-infinity'}
+    ${'nan'}                     | ${'nan'}
+  `('reads $text as $expected', ({ text, expected }) => {
+    expect(compact(text)).toBe(expected);
   });
 });
 
@@ -534,16 +578,16 @@ describe('the `errors` read option', () => {
 });
 
 describe('the tag size limits', () => {
-  // Ten components, a 256-character component, and a ten-digit version are
+  // Ten components, a 100-character component, and a ten-digit version are
   // each at a limit; one more of any is past it.
   const name  = (n) => 'a'.repeat(n);
   const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
-  const max   = `${Array(10).fill(name(256)).join('.')}@1234567890`;
+  const max   = `${Array(10).fill(name(100)).join('.')}@1234567890`;
 
   test.each`
     label                                  | text
     ${'a type tag of ten components'}      | ${`${parts(10)}@1`}
-    ${'a type tag of 256 characters'}      | ${`${name(256)}@1`}
+    ${'a type tag of 100 characters'}      | ${`${name(100)}@1`}
     ${'a type tag with a ten-digit version'} | ${'a@1234567890'}
     ${'a type tag at every limit at once'} | ${max}
   `('reads an instance tag that is $label', ({ text }) => {
@@ -557,8 +601,8 @@ describe('the tag size limits', () => {
   test.each`
     label                                  | text                  | message
     ${'eleven components'}                 | ${`${parts(11)}@1`}   | ${'Invalid tag'}
-    ${'a 257-character component'}         | ${`${name(257)}@1`}   | ${'Invalid tag'}
-    ${'a 257-character prefix'}            | ${`${name(257)}.b@1`} | ${'Invalid tag'}
+    ${'a 101-character component'}         | ${`${name(101)}@1`}   | ${'Invalid tag'}
+    ${'a 101-character prefix'}            | ${`${name(101)}.b@1`} | ${'Invalid tag'}
     ${'an eleven-digit version'}           | ${'a@12345678901'}    | ${'Invalid tag version'}
   `('refuses an instance tag with $label', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(`#${text}(1)`))
@@ -573,10 +617,10 @@ describe('the tag size limits', () => {
   test.each`
     label                       | text                | message
     ${'ten components'}         | ${`${parts(10)}@1`} | ${null}
-    ${'256 characters'}         | ${name(256)}        | ${null}
+    ${'100 characters'}         | ${name(100)}        | ${null}
     ${'a ten-digit version'}    | ${'a@9999999999'}   | ${null}
     ${'eleven components'}      | ${`${parts(11)}@1`} | ${'Invalid tag'}
-    ${'257 characters'}         | ${name(257)}        | ${'Invalid tag'}
+    ${'101 characters'}         | ${name(101)}        | ${'Invalid tag'}
     ${'an eleven-digit version'} | ${'a@99999999999'} | ${'Invalid tag version'}
   `('reads or refuses a hash tag of $label', ({ text, message }) => {
     const hash = `[: ${text}: AA :]`;
@@ -595,8 +639,8 @@ describe('the tag size limits', () => {
     label                                 | text
     ${'ten components'}                   | ${parts(10)}
     ${'ten components and a version'}     | ${`${parts(10)}@1`}
-    ${'256 characters'}                   | ${name(256)}
-    ${'a 256-character middle component'} | ${`a.${name(256)}.b`}
+    ${'100 characters'}                   | ${name(100)}
+    ${'a 100-character middle component'} | ${`a.${name(100)}.b`}
     ${'a ten-digit version'}              | ${'a@1234567890'}
     ${'every limit at once'}              | ${max}
   `('reads an unquoted symbol of $label', ({ text }) => {
@@ -609,8 +653,8 @@ describe('the tag size limits', () => {
     label                                 | text                  | message
     ${'eleven components'}                | ${parts(11)}          | ${'Invalid symbol'}
     ${'eleven components and a version'}  | ${`${parts(11)}@1`}   | ${'Invalid symbol'}
-    ${'257 characters'}                   | ${name(257)}          | ${'Invalid symbol'}
-    ${'a 257-character middle component'} | ${`a.${name(257)}.b`} | ${'Invalid symbol'}
+    ${'101 characters'}                   | ${name(101)}          | ${'Invalid symbol'}
+    ${'a 101-character middle component'} | ${`a.${name(101)}.b`} | ${'Invalid symbol'}
     ${'an eleven-digit version'}          | ${'a@12345678901'}    | ${'Invalid symbol version'}
   `('refuses an unquoted symbol of $label', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(`@${text}`))
@@ -620,7 +664,7 @@ describe('the tag size limits', () => {
   test.each`
     label                       | text
     ${'ten components'}         | ${`${parts(10)}@1`}
-    ${'256 characters'}         | ${name(256)}
+    ${'100 characters'}         | ${name(100)}
     ${'a ten-digit version'}    | ${'a@1234567890'}
     ${'every limit at once'}    | ${max}
     ${'a 300-digit number'}     | ${'9'.repeat(300)}
@@ -633,8 +677,8 @@ describe('the tag size limits', () => {
   test.each`
     label                       | text
     ${'eleven components'}      | ${`${parts(11)}@1`}
-    ${'257 characters'}         | ${name(257)}
-    ${'a 257-character prefix'} | ${`${name(257)}.b@1`}
+    ${'101 characters'}         | ${name(101)}
+    ${'a 101-character prefix'} | ${`${name(101)}.b@1`}
     ${'an eleven-digit version'} | ${'a@12345678901'}
   `('refuses an unquoted record key of $label', ({ text }) => {
     expect(() => Fval1Parser.parseOne(`{ ${text}: 1 }`))
@@ -647,11 +691,11 @@ describe('the tag size limits', () => {
   // too, since the length is counted across them.
   test.each`
     label                               | text                       | message
-    ${'a 256-character record key'}     | ${`{ ${name(256)}: 1 }`}   | ${null}
-    ${'a 257-character record key'}     | ${`{ ${name(257)}: 1 }`}   | ${`1:3: Invalid record key: \`${name(257)}\`.`}
-    ${'a 257-character key after another'} | ${`{ a: 1, ${name(257)}: 1 }`} | ${`1:9: Invalid record key: \`${name(257)}\`.`}
-    ${'a 256-character hash tag'}       | ${`[: ${name(256)}: AA :]`} | ${null}
-    ${'a 257-character hash tag'}       | ${`[: ${name(257)}: AA :]`} | ${`1:4: Invalid tag: \`${name(257)}\`.`}
+    ${'a 100-character record key'}     | ${`{ ${name(100)}: 1 }`}   | ${null}
+    ${'a 101-character record key'}     | ${`{ ${name(101)}: 1 }`}   | ${`1:3: Invalid record key: \`${name(101)}\`.`}
+    ${'a 101-character key after another'} | ${`{ a: 1, ${name(101)}: 1 }`} | ${`1:9: Invalid record key: \`${name(101)}\`.`}
+    ${'a 100-character hash tag'}       | ${`[: ${name(100)}: AA :]`} | ${null}
+    ${'a 101-character hash tag'}       | ${`[: ${name(101)}: AA :]`} | ${`1:4: Invalid tag: \`${name(101)}\`.`}
   `('reads or refuses $label the same through the tokenizer\'s word, whole or in chunks', ({ text, message }) => {
     const chunksOf = function* chunksOf() {
       for (let at = 0; at < text.length; at += 7) {
@@ -663,7 +707,7 @@ describe('the tag size limits', () => {
       if (message === null) {
         expect(Fval1Parser.parseOne(source).equals(Fval1Parser.parseOne(text)))
           .toBe(true);
-        expect(compact(text)).toContain(name(256));
+        expect(compact(text)).toContain(name(100));
       } else {
         expect(() => Fval1Parser.parseOne(source)).toThrow(message);
       }

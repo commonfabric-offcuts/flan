@@ -150,9 +150,9 @@ describe('isUnquotedKey()', () => {
 });
 
 describe('the size limits', () => {
-  test('are ten components, 256 characters each, and a ten-digit version', () => {
+  test('are ten components, 100 characters each, and a ten-digit version', () => {
     expect(TagSyntax.MAX_COMPONENTS).toBe(10);
-    expect(IdentifierUtil.MAX_LENGTH).toBe(256);
+    expect(IdentifierUtil.MAX_LENGTH).toBe(100);
     expect(TagSyntax.MAX_VERSION_DIGITS).toBe(10);
   });
 
@@ -162,20 +162,22 @@ describe('the size limits', () => {
     ${'eleven components'}              | ${`${parts(11)}@1`}               | ${false} | ${false} | ${'name'}    | ${false}
     ${'ten unversioned components'}     | ${parts(10)}                      | ${false} | ${false} | ${null}      | ${false}
     ${'eleven unversioned components'}  | ${parts(11)}                      | ${false} | ${false} | ${'name'}    | ${false}
-    ${'a 256-character name'}           | ${name(256)}                      | ${true}  | ${false} | ${null}      | ${true}
-    ${'a 257-character name'}           | ${name(257)}                      | ${false} | ${false} | ${'name'}    | ${false}
-    ${'a 256-character versioned name'} | ${`${name(256)}@1`}               | ${true}  | ${true}  | ${null}      | ${true}
-    ${'a 257-character versioned name'} | ${`${name(257)}@1`}               | ${false} | ${false} | ${'name'}    | ${false}
-    ${'a 256-character prefix'}         | ${`${name(256)}.b@1`}             | ${true}  | ${true}  | ${null}      | ${true}
-    ${'a 257-character prefix'}         | ${`${name(257)}.b@1`}             | ${false} | ${false} | ${'name'}    | ${false}
-    ${'a 256-character middle'}         | ${`a.${name(256)}.b`}             | ${false} | ${false} | ${null}      | ${false}
-    ${'a 257-character middle'}         | ${`a.${name(257)}.b`}             | ${false} | ${false} | ${'name'}    | ${false}
+    ${'a 100-character name'}           | ${name(100)}                      | ${true}  | ${false} | ${null}      | ${true}
+    ${'a 101-character name'}           | ${name(101)}                      | ${false} | ${false} | ${'name'}    | ${false}
+    ${'a 100-character versioned name'} | ${`${name(100)}@1`}               | ${true}  | ${true}  | ${null}      | ${true}
+    ${'a 101-character versioned name'} | ${`${name(101)}@1`}               | ${false} | ${false} | ${'name'}    | ${false}
+    ${'a 100-character prefix'}         | ${`${name(100)}.b@1`}             | ${true}  | ${true}  | ${null}      | ${true}
+    ${'a 101-character prefix'}         | ${`${name(101)}.b@1`}             | ${false} | ${false} | ${'name'}    | ${false}
+    ${'a 100-character middle'}         | ${`a.${name(100)}.b`}             | ${false} | ${false} | ${null}      | ${false}
+    ${'a 101-character middle'}         | ${`a.${name(101)}.b`}             | ${false} | ${false} | ${'name'}    | ${false}
+    ${'a 300-character name'}           | ${name(300)}                      | ${false} | ${false} | ${'name'}    | ${false}
+    ${'a 300-character prefix'}         | ${`${name(300)}.b@1`}             | ${false} | ${false} | ${'name'}    | ${false}
     ${'a ten-digit version'}            | ${'a@1234567890'}                 | ${true}  | ${true}  | ${null}      | ${true}
     ${'an eleven-digit version'}        | ${'a@12345678901'}                | ${false} | ${false} | ${'version'} | ${false}
     ${'a prefixed ten-digit version'}   | ${'a.b@9999999999'}               | ${true}  | ${true}  | ${null}      | ${true}
     ${'a prefixed eleven-digit one'}    | ${'a.b@99999999999'}              | ${false} | ${false} | ${'version'} | ${false}
     ${'a ten-digit leading zero'}       | ${'a@0123456789'}                 | ${false} | ${false} | ${'version'} | ${false}
-    ${'every limit at once'}            | ${`${Array(10).fill(name(256)).join('.')}@1234567890`} | ${true} | ${true} | ${null} | ${true}
+    ${'every limit at once'}            | ${`${Array(10).fill(name(100)).join('.')}@1234567890`} | ${true} | ${true} | ${null} | ${true}
   `('sorts $label', ({ text, tag, typeTag, flaw, key }) => {
     expect(TagSyntax.isTag(text)).toBe(tag);
     expect(TagSyntax.isTypeTag(text)).toBe(typeTag);
@@ -186,12 +188,12 @@ describe('the size limits', () => {
 
   test.each`
     text                           | length | expected
-    ${`${name(254)}@1`}            | ${256} | ${true}
-    ${`${name(255)}@1`}            | ${257} | ${true}
-    ${`${name(256)}@1`}            | ${258} | ${true}
-    ${`${name(257)}@1`}            | ${259} | ${false}
-    ${`a.${name(254)}@1`}          | ${258} | ${true}
-    ${`${parts(10)}.${name(234)}@1`} | ${256} | ${false}
+    ${`${name(98)}@1`}             | ${100} | ${true}
+    ${`${name(99)}@1`}             | ${101} | ${true}
+    ${`${name(100)}@1`}            | ${102} | ${true}
+    ${`${name(101)}@1`}            | ${103} | ${false}
+    ${`a.${name(98)}@1`}           | ${102} | ${true}
+    ${`${parts(10)}.${name(78)}@1`} | ${100} | ${false}
   `('agree on either side of the short-text cutoff, at length $length', ({ text, length, expected }) => {
     expect(text.length).toBe(length);
     expect(TagSyntax.isTag(text)).toBe(expected);
@@ -205,7 +207,7 @@ describe('the size limits', () => {
   });
 
   test('keep an identifier exactly a tag of one component and no version', () => {
-    for (const text of [name(256), name(257), 'a1', '1a', 'a@1', 'a.b@1']) {
+    for (const text of [name(100), name(101), 'a1', '1a', 'a@1', 'a.b@1']) {
       expect(IdentifierUtil.isIdentifier(text))
         .toBe(TagSyntax.isTag(text) && !/[.@]/.test(text));
     }
@@ -271,10 +273,10 @@ describe('the hand scanner', () => {
     }
 
     // Lengths on either side of the scanner's cutoff (49) and the limits
-    // (256 for a component, ten version digits), with one or more
+    // (100 for a component, ten version digits), with one or more
     // components and a version or not; the first or the last component
     // takes up the length.
-    const lengths = [47, 48, 49, 50, 51, 52, 254, 255, 256, 257, 258, 259];
+    const lengths = [47, 48, 49, 50, 51, 52, 98, 99, 100, 101, 102, 103];
     for (const length of lengths) {
       for (const count of [1, 2, 4, 5, 10, 11]) {
         for (const version of ['', '@1', '@123', '@1234', '@1234567890',

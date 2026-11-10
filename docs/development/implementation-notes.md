@@ -276,7 +276,7 @@ the answer the regexes would, and leaves anything it is not sure of to them.
   readers' other words), each predicate first asks one pass over the text's
   character codes. It answers for a text that starts with a letter and has
   at most 49 characters, four components, and three version digits; within
-  those bounds no limit of the syntaxes (ten components, 256 characters a
+  those bounds no limit of the syntaxes (ten components, 100 characters a
   component, ten version digits) can bind, so the structure alone decides,
   and the scanner's answer is the regexes'. Its "no" is only ever for a flaw
   that no limit enters into (an empty component, a leading digit, a bad

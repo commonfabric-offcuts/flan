@@ -496,11 +496,11 @@ describe('ValueTokenizer, vouching for identifiers', () => {
     ${'a_b'}           | ${false} | ${'a_b'}           | ${false}
     ${'ab_'}           | ${true}  | ${'ab_'}           | ${false}
     ${'a1_2b'}         | ${false} | ${'a1_2b'}         | ${false}
-    ${name(256)}       | ${false} | ${name(256)}       | ${true}
-    ${name(256)}       | ${true}  | ${name(256)}       | ${true}
-    ${name(257)}       | ${false} | ${name(257)}       | ${false}
-    ${name(257)}       | ${true}  | ${name(257)}       | ${false}
-    ${`${name(256)} `} | ${false} | ${name(256)}       | ${true}
+    ${name(100)}       | ${false} | ${name(100)}       | ${true}
+    ${name(100)}       | ${true}  | ${name(100)}       | ${true}
+    ${name(101)}       | ${false} | ${name(101)}       | ${false}
+    ${name(101)}       | ${true}  | ${name(101)}       | ${false}
+    ${`${name(100)} `} | ${false} | ${name(100)}       | ${true}
   `('vouches for $word in $text (tag: $isTag): $expected', ({ text, isTag, word, expected }) => {
     for (const source of [text, chunkySource(text)]) {
       const token = firstOf(source, isTag);
@@ -514,7 +514,7 @@ describe('ValueTokenizer, vouching for identifiers', () => {
     const texts = [
       ...CORPUS,
       '{ a: 1, b_c: 2, Tag@1: x, d.e@2: y } @sym @"s" 0x1f 1e5 abc',
-      `${name(255)} ${name(256)} ${name(257)} x.y z`
+      `${name(99)} ${name(100)} ${name(101)} x.y z`
     ];
 
     for (const text of texts) {
@@ -532,8 +532,8 @@ describe('ValueTokenizer, vouching for identifiers', () => {
 
   test.each`
     text                 | message
-    ${`@${name(256)}`}   | ${null}
-    ${`@${name(257)}`}   | ${`1:2: Invalid symbol: \`@${name(257)}\`.`}
+    ${`@${name(100)}`}   | ${null}
+    ${`@${name(101)}`}   | ${`1:2: Invalid symbol: \`@${name(101)}\`.`}
     ${'@a1B2'}           | ${null}
     ${'@a_b'}            | ${'1:2: Invalid symbol: `@a_b`.'}
     ${'@1ab'}            | ${'1:2: Invalid symbol: `@1ab`.'}
