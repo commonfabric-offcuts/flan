@@ -66,7 +66,7 @@ Taken together, these cover:
   `record`, and `string`. (JSON's single number type is `float` here; a JSON
   number is never an `integer`.)
 * Further territory available in JavaScript: `bytes`, `integer` (arbitrary
-  precision), `symbol`, and `undefined`.
+  precision; equivalent to JavaScript `bigint`), `symbol`, and `undefined`.
 * A general `instance` type, which is meant to be a catch-all for type-tagged
   data (which isn't mistaken for any other type), and a `hash` type for the
   common special case of a tagged digest.
