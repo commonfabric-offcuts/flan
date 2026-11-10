@@ -3,7 +3,7 @@ import { FabrivalArgumentError } from '@this/error';
 /**
  * Where a byte sequence stops being well-formed UTF-8: the offset of the
  * first byte of the invalid sequence, and the line and column (counted in
- * code points, as the language locates everything) at which that sequence
+ * code points, as every syntax error is located) at which that sequence
  * begins, computed over the well-formed prefix.
  */
 export class Utf8Problem {

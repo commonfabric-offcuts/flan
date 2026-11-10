@@ -11,7 +11,7 @@ import { Span, SpanKind } from '@this/output';
 const compact = (value) =>
   Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
 
-// A value as the `fvi` language reads it, which may have tags FVAL1 refuses.
+// A value as Flan reads it, which may have tags FVAL1 refuses.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
 /**

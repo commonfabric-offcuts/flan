@@ -4,9 +4,9 @@ Hashing
 Every value has a hash: a [`hash`](./formats/fval1/datatypes/hash.md) value
 which identifies it by content. Two values that are equal have the same hash,
 whatever their source text looked like, and a hash depends on nothing but the
-value. The language defines two hash algorithms: `fid1`, which hashes every
-value, and `sha256`, which hashes a
-[`bytes`](./formats/fval1/datatypes/bytes.md) value's content alone.
+value. Flan defines two hash algorithms: `fid1`, which hashes every value,
+and `sha256`, which hashes a [`bytes`](./formats/fval1/datatypes/bytes.md)
+value's content alone.
 
 ```
 $ fvi 'value.hashUsing(@fid1)' <<<'{ a: 1, b: "two" }'
@@ -21,11 +21,11 @@ $ fvi 'value.hash' <<<'{ a: 1, b: "two" }'
 Two accessors expose hashing, and every type supports both:
 
 * `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
-  algorithm, a [method form](./fvi-lang/README.md#steps) step whose one argument
+  algorithm, a [method form](./flan/README.md#steps) step whose one argument
   is a [`symbol`](./formats/fval1/datatypes/symbol.md) whose string is the
   algorithm's name, as in `.hashUsing(@fid1)`. The result is a `hash` whose
   tag is that symbol and whose payload is the digest. A name that is not an
-  algorithm the language defines is an error
+  algorithm Flan defines is an error
   (`` Unknown hash algorithm: `<name>`. ``), and so is an argument that is not
   a symbol, a string included.
 * `.hash` -- The same, with the **default hash algorithm**, which is `fid1`
@@ -50,8 +50,8 @@ stream which encodes the value unambiguously, and its result is a `hash` tagged
 specifies, in the Common Fabric [`labs`](https://github.com/commonfabric/labs)
 project's `docs/specs/space-model-formal-spec/2-hash-byte-format.md` (the "hash
 byte format"), which also lists the tag bytes, in its section 2. That document
-is the authority on the stream; this section specifies how this language's
-types map onto it, and restates the stream itself so that an
+is the authority on the stream; this section specifies how FVAL1's
+datatypes map onto it, and restates the stream itself so that an
 implementation can be written from this page, with the format's section numbers
 for reference. Where the two disagree, the format wins and this page is wrong.
 
@@ -117,7 +117,7 @@ Details the table abbreviates:
   code unit's value. That is not the order of UTF-16 code units: a key
   starting with a supplementary character sorts after every key starting
   with a character of the Basic Multilingual Plane.
-* **Instances** are all fed the same way, whatever their tag; the language
+* **Instances** are all fed the same way, whatever their tag; Flan
   attaches no meaning to a tag, so none of the format's dedicated encodings
   applies through an instance. An instance tagged `Bytes@1` hashes as an
   instance, not as a `bytes`.
@@ -193,7 +193,7 @@ fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `string` 
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the byte stream
-  `fid1` digests and its tag values, which this page maps this language's types
+  `fid1` digests and its tag values, which this page maps FVAL1's datatypes
   onto; section 6 of `1-fabric-values.md`, the hashing rules; and
   `base/content-hash`, the SHA-256 digest primitive.
 * FIPS 180-4: SHA-256, the digest of both algorithms.

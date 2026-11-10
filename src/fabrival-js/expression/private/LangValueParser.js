@@ -9,8 +9,8 @@ import { Part } from '#p/Part';
 /** @typedef {import('#x/Expression').Expression} Expression */
 
 /**
- * Parser for the value grammar of the `fvi` language syntax, the literals of
- * an expression, per the manual's `fvi` language page: FVAL1's value grammar
+ * Parser for Flan's value grammar, the literals of an expression, per the
+ * manual's Flan page: FVAL1's value grammar
  * ({@link BaseValueParser}'s productions) with two extensions. The broad tag
  * forms, which FVAL1 refuses, are admitted: an instance or hash tag may be
  * any string literal (`"Odd Tag"`), or an unquoted `.`-joined run of

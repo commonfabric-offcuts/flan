@@ -21,10 +21,9 @@ Contents:
     comments, and how values map onto it.
   * [The `debug` output form](./formats/debug.md): a way to write any value at
     all, for a person to read.
-* [The `fvi` language](./fvi-lang): expressions, and how the language extends
-  FVAL1.
+* [Flan](./flan): the expression language, and how it extends FVAL1.
 * [Runtime library](./runtime): what an evaluating context provides beyond
-  the language, such as `fvi`'s `globals`.
+  Flan itself, such as `fvi`'s `globals`.
 * [Hashing](./hashing.md): `.hash` and `.hashUsing()`, and the hash
   algorithms.
 * [Errors](./errors.md): every syntax error and runtime error, and the exact

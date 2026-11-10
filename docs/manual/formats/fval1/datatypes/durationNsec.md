@@ -49,8 +49,7 @@ $ fvi --write-format=compact <<<'##durationNsec(1_500_000_000)'
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@durationNsec`.
 * `.hash` -- The value's hash under the default algorithm; see

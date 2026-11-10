@@ -13,8 +13,8 @@ symbols, byte arrays, and arbitrary-precision integers), and a general
 "instance" type for type-tagged data. It has its own text syntax, the Fabric
 Value syntax (FVAL, files `.fval`), which resembles JSON and JavaScript where
 that is convenient and deliberately diverges where it isn't. The syntax, the
-canonical output forms, and the accessor language are all specified in the
-[manual](./docs/manual).
+canonical output forms, and the expression language, Flan, are all specified
+in the [manual](./docs/manual).
 
 The reference implementation is pure JavaScript (ECMAScript 2026). It also has
 an implementation in Rust. It can be built as both a standalone CLI and in
@@ -49,8 +49,8 @@ true
 
 * [`docs/manual`](./docs/manual): the manual, covering the
   [formats](./docs/manual/formats) (FVAL1 with its datatypes, syntax, and
-  output forms; FVJ1; JSON; `debug`), the
-  [`fvi` language](./docs/manual/fvi-lang) (expressions and accessors), the
+  output forms; FVJ1; JSON; `debug`), [Flan](./docs/manual/flan) (the
+  expression language, with its accessors), the
   [`fvi` CLI tool](./docs/manual/fvi/README.md), and the
   [`fabrival` library](./docs/manual/fabrival.md).
 * [`docs/development`](./docs/development): building, testing, coding

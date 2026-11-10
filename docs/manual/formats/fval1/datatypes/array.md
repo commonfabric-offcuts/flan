@@ -71,8 +71,7 @@ $ fvi <<<'[void * 1, 2, void * 0x2, void]'
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@array`.
 * `.hash` -- The value's hash under the default algorithm; see

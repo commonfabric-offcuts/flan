@@ -9,76 +9,76 @@ value.fval:
 { a: 1 }
 --
 
-text-1.fvi:
+text-1.flan:
 value
 -- no-newline
 
-$ fvi --write-format=compact --load-from=text-1.fvi < value.fval
+$ fvi --write-format=compact --load-from=text-1.flan < value.fval
 {a:1}
 --
 
-$ fvi --read-format=fval1:whole-file < text-1.fvi
+$ fvi --read-format=fval1:whole-file < text-1.flan
 --
 stderr:
 fvi: stdin:1:1: Unexpected word: `value`.
 --
 exit 1
 
-text-2.fvi:
+text-2.flan:
 value["a"]
 -- no-newline
 
-$ fvi --load-from=text-2.fvi < value.fval
+$ fvi --load-from=text-2.flan < value.fval
 1
 --
 
-$ fvi --read-format=fval1:whole-file < text-2.fvi
+$ fvi --read-format=fval1:whole-file < text-2.flan
 --
 stderr:
 fvi: stdin:1:1: Unexpected word: `value`.
 --
 exit 1
 
-text-3.fvi:
+text-3.flan:
 [1, 2].length
 -- no-newline
 
-$ fvi --no-read --load-from=text-3.fvi
+$ fvi --no-read --load-from=text-3.flan
 2
 --
 
-$ fvi --read-format=fval1:whole-file < text-3.fvi
+$ fvi --read-format=fval1:whole-file < text-3.flan
 --
 stderr:
 fvi: stdin:1:7: Unexpected token `.`; expected end of input after the value.
 --
 exit 1
 
-text-4.fvi:
+text-4.flan:
 (1).type
 -- no-newline
 
-$ fvi --no-read --load-from=text-4.fvi
+$ fvi --no-read --load-from=text-4.flan
 @integer
 --
 
-$ fvi --read-format=fval1:whole-file < text-4.fvi
+$ fvi --read-format=fval1:whole-file < text-4.flan
 --
 stderr:
 fvi: stdin:1:1: Unexpected token `(`; expected a value.
 --
 exit 1
 
-text-5.fvi:
+text-5.flan:
 1; 2
 -- no-newline
 
-$ fvi --no-read --load-from=text-5.fvi
+$ fvi --no-read --load-from=text-5.flan
 1
 2
 --
 
-$ fvi --read-format=fval1:whole-file < text-5.fvi
+$ fvi --read-format=fval1:whole-file < text-5.flan
 --
 stderr:
 fvi: stdin:1:2: Unexpected token `;`; expected end of input after the value.

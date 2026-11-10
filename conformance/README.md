@@ -15,8 +15,8 @@ The top level groups the areas by what their cases are mostly about:
   `primitiveForm/`, `syntax/`, `whitespace/`), and one area per datatype
   under `fval1/types/` (`types/array/`, `types/string/`, and so on), each of
   which also exercises the accessors and methods that apply to its type.
-  Every input here is FVAL1 or an error in it; nothing of the `fvi` language
-  syntax beyond FVAL1 appears, not even as an error case.
+  Every input here is FVAL1 or an error in it; nothing of Flan beyond FVAL1
+  appears, not even as an error case.
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
   `fvj1/encodingErrors/`).
 * `json/` holds the areas for JSON and JSONC (`json/core/`, `json/jsonc/`).
@@ -24,14 +24,13 @@ The top level groups the areas by what their cases are mostly about:
   to write, by their tags (`debug/tags/`, whose values come from programs,
   since FVAL1 cannot express them), runtime values (`debug/runtime/`), and
   its agreement with FVAL1 for everything else (`debug/core/`).
-* `fvi-lang/` holds the areas for the `fvi` language syntax: the expression
-  language itself, such as the method form in general (`fvi-lang/method/`)
-  and constructions (`fvi-lang/constructions/`), and the syntax that is
-  nearly FVAL1 but not FVAL1, such as quoted and unversioned tags
-  (`fvi-lang/instanceTags/`, `fvi-lang/hashTags/`) and expression text
-  (`fvi-lang/expressionInput/`). Such a text appears both as a program,
-  evaluated successfully, and as FVAL1 input, refused with the FVAL1 syntax
-  error.
+* `flan/` holds the areas for Flan: the expression language itself, such as the
+  method form in general (`flan/method/`) and constructions
+  (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,
+  such as quoted and unversioned tags (`flan/instanceTags/`, `flan/hashTags/`)
+  and expression text (`flan/expressionInput/`). Such a text appears both as a
+  program, evaluated successfully, and as FVAL1 input, refused with the FVAL1
+  syntax error.
 * `cli/` holds the areas for `fvi` as a program: read modes and sources,
   loading the program from a file (`cli/loadFrom/`), encoding errors, usage
   errors, source names in errors, `--help` and
@@ -95,11 +94,11 @@ newline. A terminator of `-- no-newline` instead leaves the last line without
 one, for a file which does not end with a newline. The content is exactly
 those bytes, as UTF-8. A name holds no whitespace and no `:`, and may not be
 `stderr`. A name may be given only once in a file. A section holding FVAL1
-text takes the standard suffix `.fval`, one holding a program (an expression
-list in the `fvi` language syntax, for `--load-from`) takes `.fvi`, one
+text takes the standard suffix `.fval`, one holding a program (a Flan
+expression list, for `--load-from`) takes `.flan`, one
 holding FVJ1 text takes `.fvj1`, one holding JSON or JSONC takes `.json` or
 `.jsonc`, and one holding anything else (the bytes of a `values` section)
-takes `.txt`. A `.fvi` section may also be fed as FVAL1 input, to show that
+takes `.txt`. A `.flan` section may also be fed as FVAL1 input, to show that
 the same text is not FVAL1.
 
 ```
@@ -111,8 +110,8 @@ the same text is not FVAL1.
 A `values` section gives its content as a sequence of values in the value
 syntax, each a `bytes` or a `string`, concatenated: the bytes as they are, a
 string as its UTF-8 encoding. This is how a case states input which is not
-text, such as a byte-order mark or an invalid UTF-8 sequence, in the
-language's own syntax. The harness decodes these sections with its own
+text, such as a byte-order mark or an invalid UTF-8 sequence, in FVAL1's
+own syntax. The harness decodes these sections with its own
 parser of FVAL1, so a few trivial `values` cases come early in
 the suite, as a preflight of that parser.
 
@@ -384,8 +383,8 @@ the string form); the converter writes one case file per entry,
 `hashFixture-<N>.txt`, numbered in the fixture's order among the entries
 written, with the text as a `value.txt` section and two commands reading it
 as FVJ1 and expecting the entry's hash in compact form, `[:fid1:...:]`, one
-for `value.hashUsing(@fid1)` and one for `value.hash` (`fid1` being the
-language's default algorithm). The byte streams themselves are checked by the
+for `value.hashUsing(@fid1)` and one for `value.hash` (`fid1` being
+Flan's default algorithm). The byte streams themselves are checked by the
 reference implementation's unit tests (`src/fabrival-js/fabrival/test/`),
 which read the same fixture copy.
 

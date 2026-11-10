@@ -12,14 +12,13 @@ import { TagSyntax } from '@this/util';
  * parse.
  *
  * The value productions are {@link BaseValueParser}'s. This class adds the
- * document level (a series of values, or exactly one, each optionally
- * preceded by the format prefix `fval1:`) and the FVAL1 tag rule: an
- * instance tag must fit the type tag syntax and a hash tag the tag syntax
- * (both `@this/util`'s `TagSyntax`), written unquoted. A quoted tag, or an
- * unquoted one beyond its syntax (`widget` for an instance, `core.Globals`
- * for either), is a syntax error here; such tags are the
- * `fvi` language syntax's, which reads them in an expression. FVAL1 admits
- * no parts inside a compound literal (it leaves
+ * document level (a series of values, or exactly one, each optionally preceded
+ * by the format prefix `fval1:`) and the FVAL1 tag rule: an instance tag must
+ * fit the type tag syntax and a hash tag the tag syntax (both `@this/util`'s
+ * `TagSyntax`), written unquoted. A quoted tag, or an unquoted one beyond its
+ * syntax (`widget` for an instance, `core.Globals` for either), is a syntax
+ * error here; such tags are Flan's, which reads them in an expression. FVAL1
+ * admits no parts inside a compound literal (it leaves
  * {@link BaseValueParser#_impl_parsePart} unimplemented), so a `(` is the
  * same syntax error at every value position as anywhere else a value is
  * required.

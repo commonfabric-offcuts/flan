@@ -330,7 +330,7 @@ exit 1
 
 #
 # A name after `.` may be a string literal, spelling any name: the bracket
-# form `a[k]` is `a."[]"(k)`, and a quoted name reaches only the language's
+# form `a[k]` is `a."[]"(k)`, and a quoted name reaches only Flan's
 # accessors.
 #
 

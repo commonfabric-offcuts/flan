@@ -18,7 +18,7 @@ implementation's own API: in JS the accessors are `_model_<name>` getters and
 methods (the bracket form being the method `[]`, the member `_model_[]`), read
 only by the language runtime, while plain-named members (`length`, `tag`,
 `value`, and so on) are for the implementation and return host-language values.
-The mapping from the language's accessor names to the protocol happens in
+The mapping from Flan's accessor names to the protocol happens in
 exactly one place, the language runtime, by name lookup and with no list of
 names anywhere, so the two sides cannot collide however the implementation names
 its own members, and the set of accessors a type supports is nothing but the
@@ -38,7 +38,7 @@ the hasher any more than it can import `FabricString`: the hasher walks every
 concrete type. So `BaseFabricValue` keeps a registry of hash algorithm
 classes by name, and `hashUsing()` looks the implementation up there.
 Registration is explicit, not a side effect of loading a module:
-`Fabrival.init()`, in the umbrella package, registers the language's `Fid1`
+`Fabrival.init()`, in the umbrella package, registers Flan's `Fid1`
 (from `@this/hash-fid1`) and `HashSha256` (from `@this/hash-sha256`), and is
 also where a program hooks up an algorithm of its own, by listing it in the
 `hashAlgorithms` option. `HASH_ALGORITHMS`
@@ -98,14 +98,14 @@ FVJ1 encoding's JSON reader) sets the pattern:
   its `#`, and a primitive form's name right after its `##` (by the two
   tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
-  grammars: FVAL1 (`Fval1Parser`, which refuses any tag outside the tag
-  syntax) and the `fvi` language syntax's literals (`LangValueParser`, which
-  admits the broad tag forms, and which the parser inside `Expression`
-  extends for the accessor expressions). They sit on a shared token-level
-  base (`BaseParser`), which also implements the one rule for syntax errors: a
-  wrong token present is reported as `Unexpected token ...; expected ...`, and
-  the end of the text where something is required as `Expected ...`. The
-  manual's errors page is the specification of the messages.
+  grammars: FVAL1 (`Fval1Parser`, which refuses any tag outside the tag syntax)
+  and Flan's literals (`LangValueParser`, which admits the broad tag forms, and
+  which the parser inside `Expression` extends for the accessor expressions).
+  They sit on a shared token-level base (`BaseParser`), which also implements
+  the one rule for syntax errors: a wrong token present is reported as
+  `Unexpected token ...; expected ...`, and the end of the text where something
+  is required as `Expected ...`. The manual's errors page is the specification
+  of the messages.
 * A primitive form's payload is checked against its type in one place,
   `PrimitiveFormUtil` (in `@this/parser`), which describes what is wrong as
   a `PrimitivePayloadProblem` (in `@this/error`) rather than throwing. The

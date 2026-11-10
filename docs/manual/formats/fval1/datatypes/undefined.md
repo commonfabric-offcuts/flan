@@ -34,8 +34,7 @@ $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@undefined`.
 * `.hash` -- The value's hash under the default algorithm; see

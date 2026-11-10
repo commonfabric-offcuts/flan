@@ -1,21 +1,21 @@
 #
 # Non-canonical programs whose values have tags FVAL1 refuses (so they are
-# written in the `fvi` language syntax, which reads such tags, and loaded as
-# programs), and the `debug` output each produces: unquoted where the tag
-# fits the unquoted syntax the language reads (identifiers joined by `.`,
-# with an optional whole number version), quoted otherwise.
+# written in Flan, which reads such tags, and loaded as programs), and the
+# `debug` output each produces: unquoted where the tag fits the unquoted
+# syntax Flan reads (identifiers joined by `.`, with an optional whole number
+# version), quoted otherwise.
 #
 
-source-1.fvi:
+source-1.flan:
 [ #a.b.c@2(1), #x.Y@3(2), #core.Globals(3), #"a.b"(4),
   #"a..b"(5), #"a."(6), #"a@1.b"(7), #"a.b@1"(8) ]
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=source-1.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=source-1.flan
 [#a.b.c@2(1),#x.Y@3(2),#core.Globals(3),#a.b(4),#"a..b"(5),#"a."(6),#"a@1.b"(7),#a.b@1(8)]
 --
 
-$ fvi --no-read --write-format=debug --load-from=source-1.fvi
+$ fvi --no-read --write-format=debug --load-from=source-1.flan
 [
   #a.b.c@2(1),
   #x.Y@3(2),
@@ -28,11 +28,11 @@ $ fvi --no-read --write-format=debug --load-from=source-1.fvi
 ]
 --
 
-source-2.fvi:
+source-2.flan:
 [ [: "fid1": AA :], [: "a.b": AA :], [: "a b": AA :], [: "a\n": AA :],
   [: "x@01": AA :] ]
 --
 
-$ fvi --no-read --write-format=debug:compact --load-from=source-2.fvi
+$ fvi --no-read --write-format=debug:compact --load-from=source-2.flan
 [[:fid1:AA:],[:a.b:AA:],[:"a b":AA:],[:"a\n":AA:],[:"x@01":AA:]]
 --

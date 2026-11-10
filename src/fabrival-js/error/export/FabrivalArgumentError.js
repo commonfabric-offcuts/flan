@@ -4,8 +4,8 @@ import { FabrivalError } from '#x/FabrivalError';
  * Error reported when a caller misuses the library's own API: an argument of
  * the wrong type or out of range, or an attempt to construct a value that the
  * API hands out only through a fixed instance. These are host-level errors,
- * about the JavaScript API rather than the language; their texts are not part
- * of the specification. Construct instances with the static factories, one
+ * about the JavaScript API rather than the formats or Flan; their texts are not
+ * part of the specification. Construct instances with the static factories, one
  * per situation.
  */
 export class FabrivalArgumentError extends FabrivalError {
@@ -312,7 +312,7 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
-   * A hash algorithm name which the language does not define.
+   * A hash algorithm name which Flan does not define.
    *
    * @param {string} name The name.
    * @returns {FabrivalArgumentError} The error.
@@ -336,7 +336,7 @@ export class FabrivalArgumentError extends FabrivalError {
 
   /**
    * Describes an arbitrary JS value for a message, without ever throwing (as
-   * `String()` can for some objects) and without consulting the language's
+   * `String()` can for some objects) and without consulting the library's
    * own stringification, which is for `FabricValue`s only.
    *
    * @param {*} value The value.

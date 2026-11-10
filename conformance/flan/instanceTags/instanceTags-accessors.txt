@@ -9,11 +9,11 @@
 # Value: #"Abc" [1, 2]
 #
 
-value-1.fvi:
+value-1.flan:
 #"Abc" [1, 2]
 --
 
-value-1-steps.fvi:
+value-1-steps.flan:
 #"Abc" [1, 2].type;
 #"Abc" [1, 2].tag;
 #"Abc" [1, 2].payload.type;
@@ -21,7 +21,7 @@ value-1-steps.fvi:
 #"Abc" [1, 2].payload[1]
 --
 
-$ fvi --no-read --write-format=compact --load-from=value-1-steps.fvi
+$ fvi --no-read --write-format=compact --load-from=value-1-steps.flan
 @instance
 @Abc
 @array
@@ -29,7 +29,7 @@ $ fvi --no-read --write-format=compact --load-from=value-1-steps.fvi
 2
 --
 
-$ fvi --read-format=fval1:whole-file < value-1.fvi
+$ fvi --read-format=fval1:whole-file < value-1.flan
 --
 stderr:
 fvi: stdin:1:2: Instance tag `"Abc"` is outside the FVAL1 type tag syntax.
@@ -40,23 +40,23 @@ exit 1
 # Value: #""(1)
 #
 
-value-2.fvi:
+value-2.flan:
 #""(1)
 --
 
-value-2-steps.fvi:
+value-2-steps.flan:
 #""(1).type;
 #""(1).tag;
 #""(1).payload
 --
 
-$ fvi --no-read --write-format=compact --load-from=value-2-steps.fvi
+$ fvi --no-read --write-format=compact --load-from=value-2-steps.flan
 @instance
 @""
 1
 --
 
-$ fvi --read-format=fval1:whole-file < value-2.fvi
+$ fvi --read-format=fval1:whole-file < value-2.flan
 --
 stderr:
 fvi: stdin:1:2: Instance tag `""` is outside the FVAL1 type tag syntax.
@@ -67,25 +67,25 @@ exit 1
 # Value: #widget(null)
 #
 
-value-3.fvi:
+value-3.flan:
 #widget(null)
 --
 
-value-3-steps.fvi:
+value-3-steps.flan:
 #widget(null).type;
 #widget(null).tag;
 #widget(null).tag.string;
 #widget(null).payload
 --
 
-$ fvi --no-read --write-format=compact --load-from=value-3-steps.fvi
+$ fvi --no-read --write-format=compact --load-from=value-3-steps.flan
 @instance
 @widget
 "widget"
 null
 --
 
-$ fvi --read-format=fval1:whole-file < value-3.fvi
+$ fvi --read-format=fval1:whole-file < value-3.flan
 --
 stderr:
 fvi: stdin:1:2: Instance tag `widget` is outside the FVAL1 type tag syntax.

@@ -14,10 +14,10 @@ import { Variable } from '#p/Variable';
 import { Environment } from '#x/Environment';
 
 /**
- * A parsed expression, per the manual's `fvi` language page: a base, which is a
+ * A parsed expression, per the manual's Flan page: a base, which is a
  * variable (an identifier naming a binding in the environment), a literal
- * (a value in the `fvi` language syntax, which is FVAL1's with the broad tag
- * forms, and with no format prefix), a construction (a compound literal with
+ * (a value in Flan, which is FVAL1's with the broad tag forms, and with no
+ * format prefix), a construction (a compound literal with
  * parenthesized expressions inside it), or a parenthesized expression,
  * followed by zero or more steps, each `[<key>]` (a string or integer
  * literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate it in an
@@ -134,7 +134,7 @@ export class Expression {
    * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
    *   options: `defaultHashAlgorithm` is the algorithm `.hash` uses, which
    *   must be registered (one of {@link BaseFabricValue.HASH_ALGORITHMS});
-   *   `null` or absent means the language's default, whose registration is
+   *   `null` or absent means Flan's default, whose registration is
    *   `Fabrival.init()`'s business, so a `.hash` step without it fails as a
    *   runtime error naming the default.
    * @returns {BaseFabricValue} The result.
@@ -208,7 +208,7 @@ export class Expression {
 
   /**
    * Parses expression-list text: one or more expressions separated by `;`,
-   * with a single `;` allowed at the end, per the manual's `fvi` language page.
+   * with a single `;` allowed at the end, per the manual's Flan page.
    * An empty list, or an empty element, is a syntax error.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
@@ -296,7 +296,7 @@ export class Expression {
    */
   static #applyGetter(value, name, defaultHashAlgorithm) {
     if (name === 'hash') {
-      // The language rule: `.hash` is `.hashUsing()` with the default
+      // Flan's rule: `.hash` is `.hashUsing()` with the default
       // algorithm, which only the evaluator knows, so no value class defines
       // a `_model_hash`.
       return value._model_hashUsing(new FabricSymbol(defaultHashAlgorithm));
@@ -391,10 +391,10 @@ export class Expression {
   }
 
   /**
-   * Parser for expression text. It is the `fvi` language syntax's value
-   * parser ({@link LangValueParser}), so that a literal base and a method's
+   * Parser for expression text. It is Flan's value parser
+   * ({@link LangValueParser}), so that a literal base and a method's
    * arguments can be parsed as values with the same tokenizer over the same
-   * stream, with the language's broad tag forms and its constructions; and
+   * stream, with Flan's broad tag forms and its constructions; and
    * it reads the expressions inside a construction's parentheses.
    */
   static #Parser = class Parser extends LangValueParser {

@@ -11,7 +11,7 @@ import { Fid1 } from '@this/hash-fid1';
 const str   = (s) => new FabricString(s);
 const parse = (text) => Fval1Parser.parseOne(text);
 
-// A value as the `fvi` language reads it: FVAL1 refuses the tag `core.Globals`.
+// A value as Flan reads it: FVAL1 refuses the tag `core.Globals`.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
 beforeAll(() => {

@@ -11,7 +11,7 @@ import { ByteSink } from '#p/ByteSink';
  * The `fid1` hash algorithm: SHA-256 over a tagged byte stream which encodes
  * a value unambiguously, as the manual's hashing page specifies (and, behind
  * it, the `labs` project's hash byte format). {@link Fid1.hash} is the
- * operation the language's `.hash` and `.hashUsing(@fid1)` perform;
+ * operation Flan's `.hash` and `.hashUsing(@fid1)` perform;
  * {@link Fid1.streamOf} exposes the byte stream itself, for checking an
  * implementation against the format's examples and fixtures.
  */

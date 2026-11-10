@@ -9,14 +9,14 @@ writing) intentionally minimal.
 In a single run, `fvi`:
 
 1. Reads one or more values, from stdin or from the command line.
-2. Optionally evaluates an [expression](../fvi-lang/README.md)
+2. Optionally evaluates an [expression](../flan/README.md)
    against each value.
 3. Writes each result to stdout in one of the defined
    [output forms](../formats/fval1/README.md#output-forms).
 
 The syntax of values is covered by the [FVAL1](../formats/fval1) chapter and
-that of expressions by the [`fvi` language](../fvi-lang) page; this page
-covers how the tool is driven from a shell.
+that of expressions by the [Flan](../flan) page; this page covers how the
+tool is driven from a shell.
 
 ## Synopsis
 
@@ -313,9 +313,9 @@ like options.
 `--no-read` reads no input at all: stdin is not opened, and the expression list
 is evaluated exactly once, with its results written as usual. Since nothing is
 read, the environment does not bind `value`: every expression must stand on a
-literal or on [`globals`](../runtime/globals.md) (see the [`fvi`
-language](../fvi-lang/README.md) page), and an expression argument (or
-`--load-from`) is required. An expression that mentions `value` (the usage error
+literal or on [`globals`](../runtime/globals.md) (see the
+[Flan](../flan/README.md) page), and an expression argument (or `--load-from`)
+is required. An expression that mentions `value` (the usage error
 says so: ``Unbound variable: `value` (there is no input with `--no-read`).``) or
 any other variable, a missing expression, `--read-from`, and `--read-value` are
 each a usage error. `--read-format` is accepted alongside `--no-read`, though it
@@ -385,11 +385,10 @@ expressions separated by `;` (a single `;` is allowed at the end), to evaluate
 against each value that was read; the arguments after it are the expression's
 [arguments](#arguments). (With `--load-from`, the list comes from a file
 instead; see [below](#loading-the-program-from-a-file).) The expression list is
-the program, written in the `fvi` language syntax: its literals are FVAL1's,
-plus the tags FVAL1 refuses (see the [`fvi` language](../fvi-lang/README.md)
-page), so a program can make a value that no FVAL1 input can. Expressions are
-evaluated in an environment of variable bindings, and `fvi` binds exactly two
-variables:
+the program, written in [Flan](../flan/README.md): its literals are FVAL1's,
+plus the tags FVAL1 refuses, so a program can make a value that no FVAL1 input
+can. Expressions are evaluated in an environment of variable bindings, and `fvi`
+binds exactly two variables:
 
 * `value`, to the value that was read (with `--no-read`, it is not bound; see
   [Reading nothing](#reading-nothing)).
@@ -406,9 +405,9 @@ Any other variable in the expression list is a usage error, ``Unbound variable:
 `<name>`.``, naming the first such variable in the order written and found
 before any input is read. Passing no expression argument is the same as just
 passing `value`, which is why the examples above simply echo their input back in
-canonical form. The expression language itself (variables, literals, the
-bracket, getter, and method steps, and what each yields) is specified in the
-[`fvi` language](../fvi-lang/README.md) page, and each
+canonical form. Flan itself (variables, literals, the bracket, getter, and
+method steps, and what each yields) is specified in the
+[Flan](../flan/README.md) page, and each
 [datatype](../formats/fval1/datatypes) page lists the accessors that apply to
 that type.
 
@@ -449,19 +448,20 @@ $ fvi 'value[0]' <<<$'[1]\n[2]\n[]\n[4]'
 `--load-from=<path>` names a file to load the expression list from, in place
 of the expression argument: no argument is taken as the expressions, and
 every non-option argument is one of [`globals.args`](#arguments), the first
-of them included. The file is read as UTF-8, and its text is an expression
-list exactly as an expression argument would be, with comments and line
-breaks as the language allows; with `--no-read`, it satisfies the need for an
+of them included. The file is read as UTF-8, and its text is a Flan
+expression list exactly as an expression argument would be, with comments and
+line breaks as Flan allows; with `--no-read`, it satisfies the need for an
 expression. It combines with `--read-value`, `--read-from`, and
-`--arg-format` as an expression argument does.
+`--arg-format` as an expression argument does. A program file takes the
+suffix `.flan` by convention; `fvi` does not check it.
 
 ```
-$ cat prog.fvi
+$ cat prog.flan
 // The type of each value, then the arguments.
 value.type;
 globals.args
 
-$ fvi --write-format=compact --load-from=prog.fvi a --b <<<'[1, 2]'
+$ fvi --write-format=compact --load-from=prog.flan a --b <<<'[1, 2]'
 @array
 ["a","--b"]
 ```

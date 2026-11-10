@@ -17,10 +17,10 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  *
  * Beside them is the broader **unquoted form**: the tag syntax, or else
  * `<identifier>(.<identifier>)*(@<version>)?` with the version, as in the tag
- * syntax, a decimal integer of at least 1 with no leading zero
- * (`core.Globals`, `a.b`). It is what the `fvi` language reads as an unquoted
- * tag, and what every grammar reads as an unquoted symbol (`@core.Globals`),
- * and so what the writers write unquoted.
+ * syntax, a decimal integer of at least 1 with no leading zero (`core.Globals`,
+ * `a.b`). It is what Flan reads as an unquoted tag, and what every grammar
+ * reads as an unquoted symbol (`@core.Globals`), and so what the writers write
+ * unquoted.
  */
 export class TagSyntax {
   //

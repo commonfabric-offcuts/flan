@@ -57,7 +57,7 @@ export class StringUtil {
   }
 
   /**
-   * Escapes a string's content the way the language's string syntax writes
+   * Escapes a string's content the way Flan's string syntax writes
    * it, without the surrounding quotes: `\"`, `\\`, `\n`, `\r`, `\t`, and
    * `\e` use those forms; every other control character (`U+0000` through
    * `U+001F`, and `U+007F`) and every unpaired surrogate uses `\u{...}` with

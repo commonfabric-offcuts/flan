@@ -7,7 +7,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Span, SpanKind } from '@this/output';
 
-// A value as the `fvi` language reads it, which may have tags FVAL1 refuses.
+// A value as Flan reads it, which may have tags FVAL1 refuses.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
 const kindsOf = (text, format) => Fval1Stringifier

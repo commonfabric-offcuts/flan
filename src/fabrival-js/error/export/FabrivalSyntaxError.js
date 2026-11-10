@@ -331,7 +331,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   /**
    * A hash algorithm tag which FVAL1 does not admit: quoted, or unquoted but
    * outside the tag syntax (`(<prefix>.)*<name>(@<version>)?`, the version
-   * required when there is a prefix). The `fvi` language syntax admits it.
+   * required when there is a prefix). Flan admits it.
    *
    * @param {string} text The tag as written, quotes included if quoted.
    * @param {object} location Where.
@@ -345,7 +345,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   /**
    * An instance type tag which FVAL1 does not admit: quoted, or unquoted but
    * outside the type tag syntax (`(<prefix>.)*<name>@<version>`), such as
-   * `widget` or `core.Globals`. The `fvi` language syntax admits it.
+   * `widget` or `core.Globals`. Flan admits it.
    *
    * @param {string} text The tag as written, quotes included if quoted.
    * @param {object} location Where.
@@ -806,8 +806,8 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A record literal (FVAL1, or a literal in the `fvi` language) or a JSON
-   * object naming one key twice.
+   * A record literal (FVAL1, or a literal in Flan) or a JSON object naming
+   * one key twice.
    *
    * @param {string} key The key, as a message spells it.
    * @param {object} location Where: the key's second occurrence.

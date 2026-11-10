@@ -4,7 +4,7 @@ import { FabricString } from '#x/FabricString';
 /**
  * A `FabricValue` of type `regExp`: a regular expression, as its pattern
  * (`source`), its flag string (`flags`), and the name of the dialect it is
- * written in (`flavor`). All three are strings, and the language attaches no
+ * written in (`flavor`). All three are strings, and Flan attaches no
  * meaning to any of them; in particular the pattern is not validated.
  */
 export class FabricRegExp extends BaseFabricValue {

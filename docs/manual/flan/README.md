@@ -1,12 +1,11 @@
-The `fvi` language
-==================
+Flan
+====
 
-The `fvi` language is the language of expressions that `fvi` evaluates, and
-that the `fabrival` library evaluates for any context embedding it. It is a
-strict superset of [FVAL1](../formats/fval1/README.md), in both its values
-and its syntax: every FVAL1 value is an expression of the language, which
-evaluates to that value. The language is only ever evaluated; no read format
-names it.
+Flan is the language of expressions that `fvi` evaluates, and that the
+`fabrival` library evaluates for any context embedding it. It is a strict
+superset of [FVAL1](../formats/fval1/README.md), in both its values and its
+syntax: every FVAL1 value is an expression of Flan, which evaluates to that
+value. Flan is only ever evaluated; no read format names it.
 
 An expression names a part of a value. Starting from a base value, each step
 picks out something about the value it is applied to (an element, a property,
@@ -17,7 +16,7 @@ in an **environment**, a set of bindings of names to values, which is how the
 expression gets at the value being operated on: the context that invokes the
 runtime decides what the environment binds.
 
-This page is the specification of the language: how it extends FVAL1, its
+This page is the specification of Flan: how it extends FVAL1, its
 syntax, how expressions are evaluated, and how they fail. It does not list
 every accessor: each [datatype](../formats/fval1/datatypes) page lists the
 accessors that apply to that type, and the [datatypes
@@ -26,9 +25,9 @@ definition of each accessor name and lists the methods. The `fvi` tool's use
 of expressions, including how a list of them is evaluated against each value
 read, is described in the [`fvi` manual](../fvi/README.md#expressions).
 
-## How the language extends FVAL1
+## How Flan extends FVAL1
 
-The language starts from FVAL1 and adds to it. Everything it does not add is
+Flan starts from FVAL1 and adds to it. Everything it does not add is
 FVAL1's: the text encoding, the tokens, whitespace, and comments, and the
 syntax of every literal value, as the [FVAL1](../formats/fval1/README.md)
 chapter specifies them. The additions:
@@ -37,8 +36,8 @@ chapter specifies them. The additions:
   something about the value before it: `[1, 2, 3].length`,
   `value["x"][2]`. A step is a getter (`.name`), a method call
   (`.name(arguments)`), or the bracket form (`[key]`). FVAL1 has no steps;
-  the accessors are the language's, and each datatype page lists the ones
-  its type has.
+  the accessors are Flan's, and each datatype page lists the ones its
+  type has.
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves, is a variable: a reference to a binding, such as
   `value` or `globals`. In FVAL1, such a word is a syntax error.
@@ -89,23 +88,23 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   letter followed by letters and digits), which names a binding in the
   environment the expression is evaluated in. Which names are bound is the
   evaluating context's business: `fvi` binds `value` to the value that was read
-  (not with `--no-read`) and [`globals`](../runtime/globals.md) to what the
-  host provides, as its [manual](../fvi/README.md#expressions) describes. The words the
-  value syntax reserves (`true`, `false`, `null`, `undefined`, `infinity`,
+  (not with `--no-read`) and [`globals`](../runtime/globals.md) to what the host
+  provides, as its [manual](../fvi/README.md#expressions) describes. The words
+  the value syntax reserves (`true`, `false`, `null`, `undefined`, `infinity`,
   `nan`, and `void`) are never variables: the first six are literals, and `void`
   is a syntax error, as it is anywhere a value is expected. A word which is not
   an identifier (`a_b`, `Tag@1`) is a syntax error.
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the
   `fval1:` format prefix (writing one is a syntax error). The value syntax here
-  is the `fvi` language syntax's, which is FVAL1's with one extension: an
-  instance or hash tag may be outside its FVAL1 syntax, quoted or unquoted
-  (`#"Odd Tag"(1)`, `#widget(1)`, `#core.Globals {}`), as the
+  is Flan's, which is FVAL1's with one extension: an instance or hash tag may be
+  outside its FVAL1 syntax, quoted or unquoted (`#"Odd Tag"(1)`, `#widget(1)`,
+  `#core.Globals {}`), as the
   [`instance`](../formats/fval1/datatypes/instance.md#syntax) page describes.
   FVAL1 input refuses such tags. A bare word is not a reference inside a
   literal, so `[value]` is a syntax error, as it is in any FVAL text; a
-  parenthesized expression is, and makes the literal a construction, as does
-  an expression in the payload parentheses of an instance or a primitive form
+  parenthesized expression is, and makes the literal a construction, as does an
+  expression in the payload parentheses of an instance or a primitive form
   (`#Tag@1(value)`, `##epochDay(value)`).
 * A **construction** is a literal (an array, a record, an instance, a hash, or
   a primitive form) with a parenthesized expression, a **part**, at one or
@@ -169,7 +168,7 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
 
 ### Base syntax and transformations
 
-The language is designed around a small **base syntax** which is as free of
+Flan is designed around a small **base syntax** which is as free of
 operators as can be managed: a base is a variable, a literal, or a
 parenthesized expression, and a step is one of the two **member forms**,
 `.name` and `.name(arguments)`, where `name` is an identifier or a string.
@@ -211,7 +210,7 @@ written out instead.
   identifier or a string literal, as a record key, a tag, or a symbol's name
   may be: the string's content is the name, so `value."length"` is
   `value.length`, and the quoted form is how a name which is not an
-  identifier, such as `[]`, is spelled. It reaches only the language's
+  identifier, such as `[]`, is spelled. It reaches only Flan's
   accessors, never anything of the implementation's: `value."constructor"` is
   as much an error as `value.constructor`.
 
@@ -309,7 +308,7 @@ $ fvi --no-read '[void * (2), ([1, 2].length)]'
   * A record key takes a `string`, whose content is the key. Nothing is
     converted to a key: `{ (1): 1 }` is a runtime error, not `{ 1: 1 }`.
   * An instance or hash tag takes a `symbol`, whose string is the tag. Any
-    symbol will do, with the latitude the language's own tags have: whether
+    symbol will do, with the latitude Flan's own tags have: whether
     the tag fits the FVAL1 or FVJ1 tag syntax matters only when the value is
     written in that format.
   * A hash payload takes a `bytes` value, which must not be empty; its
@@ -334,7 +333,7 @@ $ fvi --no-read '[void * (2), ([1, 2].length)]'
   else, and `.displayWidth` applies only to strings.
 * A method step applies the method to the current value with its arguments
   and yields a `FabricValue`, which the next step applies to, like any other
-  step. The methods the language defines, and what each accepts, are listed
+  step. The methods Flan defines, and what each accepts, are listed
   in the [datatypes overview](../formats/fval1/datatypes/README.md#methods).
 * One getter, `.hash`, depends on something besides the value: the default
   hash algorithm, which whatever evaluates the expression supplies. See the
@@ -376,7 +375,7 @@ text of every runtime error is specified in the
 The syntax, in the [notation](../formats/fval1/README.md#notation) of the
 FVAL1 chapter. `identifier`, `string`, `integer`, and `value` are FVAL1's,
 and `literal` is any `value`, except that within it the productions below
-from `element` on are the language's own, in place of FVAL1's: an array's
+from `element` on are Flan's own, in place of FVAL1's: an array's
 `element` and `hole`, a record's `property` and its key, `instance`,
 `primitiveForm`, and `hash`, and the instance and hash `tag`. Each adds
 `part`, a parenthesized expression, at a value position, and `formPayload`,
@@ -418,5 +417,5 @@ in it, at any depth, is a construction, and so is an `instance` or a
 
 ## References
 
-The `fvi` language is this project's own design; no outside specification
+Flan is this project's own design; no outside specification
 applies beyond the FVAL1 syntax of its literals, keys, and arguments.

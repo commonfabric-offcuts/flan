@@ -453,7 +453,7 @@ describe('`.hash`', () => {
       .equals(Fval1Parser.parseOne('1').hashUsing('fid1').hashUsing('fid1'))).toBe(true);
   });
 
-  test('uses the language default when the caller names none', () => {
+  test('uses the Flan default when the caller names none', () => {
     const noDefaults = [undefined, null, {}, { defaultHashAlgorithm: null }];
     const value      = Fval1Parser.parseOne('[1]');
     const want       = value.hashUsing(BaseFabricValue.DEFAULT_HASH_ALGORITHM);

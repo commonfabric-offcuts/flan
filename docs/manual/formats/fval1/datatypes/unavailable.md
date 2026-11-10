@@ -66,8 +66,7 @@ $ fvi <<<'##unavailable { reason: "error", errorKind: "network" }'
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@unavailable`.
 * `.hash` -- The value's hash under the default algorithm; see

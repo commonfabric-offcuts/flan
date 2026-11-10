@@ -99,12 +99,12 @@ describe('Options', () => {
       expression:  'value.type'
     };
     const inline = new Options(parts);
-    const loaded = new Options({ ...parts, loadFrom: 'prog.fvi' });
+    const loaded = new Options({ ...parts, loadFrom: 'prog.flan' });
 
     expect(inline.expression).toBe('value.type');
     expect(inline.loadFrom).toBeNull();
     expect(loaded.expression).toBe('value.type');
-    expect(loaded.loadFrom).toBe('prog.fvi');
+    expect(loaded.loadFrom).toBe('prog.flan');
   });
 
   test('holds `noRead`, and checks it', () => {

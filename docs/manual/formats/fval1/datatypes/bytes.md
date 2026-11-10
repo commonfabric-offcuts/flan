@@ -94,8 +94,7 @@ $ fvi --write-format=compact <<<'[: 0x 01AB 99 27 :]'
 
 ## Accessors
 
-These accessors belong to the [`fvi` language](../../../fvi-lang), not to
-FVAL1.
+These accessors belong to [Flan](../../../flan), not to FVAL1.
 
 * `.type` -- `@bytes`.
 * `.hash` -- The value's hash under the default algorithm; see

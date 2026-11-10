@@ -8,7 +8,7 @@ import { PrimitivePayloadProblem } from '@this/error';
  * manual's datatypes page: which value a payload denotes for a type, or what
  * is wrong with it. It is shared by the two places a payload is checked: the
  * value parser (`BaseValueParser`), for a literal primitive form,
- * which reports a problem as a syntax error; and the `fvi` language's
+ * which reports a problem as a syntax error; and Flan's
  * constructions, for a primitive form with parts, whose payload is known
  * only when it is evaluated and which reports a problem as a runtime error.
  * Either way the problem is described the same, as a

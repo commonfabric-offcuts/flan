@@ -666,58 +666,58 @@ describe('--load-from', () => {
 
   test('loads the program from a file, every non-option argument an arg', () => {
     const files = {
-      'prog.fvi': 'value.type;\nglobals.args\n',
+      'prog.flan': 'value.type;\nglobals.args\n',
       'in.fval':  '[1]'
     };
 
-    expect(run(['--load-from=prog.fvi', '--read-from=in.fval',
+    expect(run(['--load-from=prog.flan', '--read-from=in.fval',
       '--write-format=compact', 'a', '--b'], files))
       .toStrictEqual(
         { status: 0, stdout: '@array\n["a","--b"]\n', stderr: '' });
-    expect(run(['--load-from=prog.fvi', '--read-from=in.fval',
+    expect(run(['--load-from=prog.flan', '--read-from=in.fval',
       '--write-format=compact', '--', '--a'], files))
       .toStrictEqual(
         { status: 0, stdout: '@array\n["--a"]\n', stderr: '' });
   });
 
   test('takes options after it, up to the first non-option', () => {
-    const files = { 'prog.fvi': 'globals.args' };
+    const files = { 'prog.flan': 'globals.args' };
 
-    expect(run(['--no-read', '--load-from=prog.fvi', '--write-format=compact',
+    expect(run(['--no-read', '--load-from=prog.flan', '--write-format=compact',
       'x', '--write-format=json'], files))
       .toStrictEqual(
         { status: 0, stdout: '["x","--write-format=json"]\n', stderr: '' });
   });
 
   test('satisfies `--no-read`, and combines with `--read-value` and `--arg-format`', () => {
-    const prog = { 'prog.fvi': 'value; globals.args' };
+    const prog = { 'prog.flan': 'value; globals.args' };
 
-    expect(run(['--no-read', '--load-from=lit.fvi',
-      '--write-format=debug:compact'], { 'lit.fvi': '#"Odd Tag"(1)' }))
+    expect(run(['--no-read', '--load-from=lit.flan',
+      '--write-format=debug:compact'], { 'lit.flan': '#"Odd Tag"(1)' }))
       .toStrictEqual({ status: 0, stdout: '#"Odd Tag"(1)\n', stderr: '' });
-    expect(run(['--read-value=1', '--arg-format=fval1', '--load-from=prog.fvi',
+    expect(run(['--read-value=1', '--arg-format=fval1', '--load-from=prog.flan',
       '--write-format=compact', '[2]'], prog))
       .toStrictEqual({ status: 0, stdout: '1\n[[2]]\n', stderr: '' });
-    expect(run(['--no-read', '--load-from=prog.fvi'], prog))
+    expect(run(['--no-read', '--load-from=prog.flan'], prog))
       .toStrictEqual(usage('Unbound variable: `value` '
         + '(there is no input with `--no-read`).'));
   });
 
   test('reports a program that does not parse at its place in the file', () => {
-    expect(run(['--no-read', '--load-from=bad.fvi'], { 'bad.fvi': '1;\n[' }))
+    expect(run(['--no-read', '--load-from=bad.flan'], { 'bad.flan': '1;\n[' }))
       .toStrictEqual(
-        usage('Invalid expression: bad.fvi:2:2: Expected a value.'));
+        usage('Invalid expression: bad.flan:2:2: Expected a value.'));
   });
 
   test('is a usage error without a readable file, or with stdin', () => {
-    expect(run(['--no-read', '--load-from=missing.fvi']))
-      .toStrictEqual(usage('--load-from: missing.fvi: Cannot open file.'));
+    expect(run(['--no-read', '--load-from=missing.flan']))
+      .toStrictEqual(usage('--load-from: missing.flan: Cannot open file.'));
     expect(run(['--no-read', '--load-from=-']))
       .toStrictEqual(usage('`--load-from` cannot be read from stdin.'));
     expect(run(['--no-read', '--load-from']))
       .toStrictEqual(usage('`--load-from` needs a path.'));
-    expect(run(['--load-from=a.fvi', '--load-from=b.fvi'],
-      { 'a.fvi': 'value', 'b.fvi': 'value' }))
+    expect(run(['--load-from=a.flan', '--load-from=b.flan'],
+      { 'a.flan': 'value', 'b.flan': 'value' }))
       .toStrictEqual(usage('`--load-from` cannot be repeated.'));
   });
 });
