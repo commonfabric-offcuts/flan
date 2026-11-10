@@ -31,18 +31,17 @@
  * written), 1 if any fails, 2 on usage problems.
  */
 
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { argv, env, exit, hrtime } from 'node:process';
+import { argv, exit, hrtime } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { CaseFile } from './CaseFile.js';
 import { CommandLine } from './CommandLine.js';
 import { loadFiles } from './FileLoader.js';
 import { QuotedOutput } from './QuotedOutput.js';
+import { ShellHarness } from './ShellHarness.js';
 import { CaseUpdater } from './UpdateCases.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
 
@@ -56,75 +55,6 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_LIBRARY =
   join(SCRIPT_DIR, '..', '..', 'fabrival-js', 'node_modules', '@this',
     'fabrival', 'index.js');
-
-/**
- * Quotes a word for the shell.
- *
- * @param {string} word The word.
- * @returns {string} The quoted word.
- */
-function shellQuote(word) {
-  return `'${word.replace(/'/g, '\'\\\'\'')}'`;
-}
-
-/**
- * Makes the directory of wrappers that a case's command line finds first on
- * its `PATH`: `fvi`, which runs the implementation under test, and `quote`.
- *
- * @param {string} runDir The directory for this run's scratch files.
- * @param {Array<string>} command How to run the implementation.
- * @returns {Promise<string>} The wrappers' directory.
- */
-async function makeBinDir(runDir, command) {
-  const binDir = join(runDir, 'bin');
-
-  await mkdir(binDir);
-
-  // The command runs from a case's working directory, so a relative path
-  // among its words (as a hand run might give) has to become absolute.
-  const words = command.map(
-    (word) => (word.includes('/') && existsSync(word)) ? resolve(word) : word);
-  const fvi   = `#!/bin/bash\nexec ${words.map(shellQuote).join(' ')} "$@"\n`;
-  const quote = '#!/bin/bash\nexec fvi --read-format=string:whole-file value "$@"\n';
-
-  for (const [name, text] of [['fvi', fvi], ['quote', quote]]) {
-    const path = join(binDir, name);
-    await writeFile(path, text);
-    await chmod(path, 0o755);
-  }
-
-  return binDir;
-}
-
-/**
- * Runs one command line in the given working directory.
- *
- * @param {string} commandText The command line.
- * @param {string} cwd The working directory.
- * @param {string} binDir The wrappers' directory.
- * @returns {Promise<{ status: ?number, stdout: Buffer, stderr: Buffer }>}
- *   The outcome.
- */
-function runCommand(commandText, cwd, binDir) {
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn('bash', ['-c', `set -o pipefail\n${commandText}`], {
-      cwd,
-      env:   { PATH: `${binDir}:${env.PATH ?? ''}`, HOME: cwd },
-      stdio: ['ignore', 'pipe', 'pipe']
-    });
-    const out = [];
-    const err = [];
-
-    child.stdout.on('data', (chunk) => out.push(chunk));
-    child.stderr.on('data', (chunk) => err.push(chunk));
-    child.on('error', reject);
-    child.on('close', (status) => {
-      resolvePromise({
-        status, stdout: Buffer.concat(out), stderr: Buffer.concat(err)
-      });
-    });
-  });
-}
 
 /**
  * Indicates whether two byte sequences are equal.
@@ -249,29 +179,6 @@ function report(path, command, problem, result, quoted) {
 }
 
 /**
- * Runs tasks with a concurrency limit, preserving order in the result.
- *
- * @param {Array<Function>} tasks The tasks, each returning a promise.
- * @param {number} jobs Maximum concurrency.
- * @returns {Promise<Array<*>>} The results.
- */
-async function runAll(tasks, jobs) {
-  const results = new Array(tasks.length);
-  let   next    = 0;
-
-  async function worker() {
-    while (next < tasks.length) {
-      const i = next++;
-      results[i] = await tasks[i]();
-    }
-  }
-
-  await Promise.all(Array.from({ length: jobs }, worker));
-
-  return results;
-}
-
-/**
  * Rewrites the case files from the observed outcomes, and reports.
  *
  * @param {string} dir The conformance directory.
@@ -368,8 +275,8 @@ async function main() {
   let   total  = 0;
 
   try {
-    const binDir = await makeBinDir(runDir, command);
-    const tasks  = [];
+    const harness = await ShellHarness.make(runDir, command);
+    const tasks   = [];
 
     for (const [i, file] of files.entries()) {
       const workDir = join(runDir, `case-${i}`);
@@ -382,14 +289,14 @@ async function main() {
       for (const cmd of file.commands) {
         total++;
         tasks.push(async () => {
-          const result  = await runCommand(cmd.text, workDir, binDir);
+          const result  = await harness.run(cmd.text, workDir);
           const problem = problemOf(cmd, result, quoted);
           return { file, cmd, problem, result };
         });
       }
     }
 
-    const results = await runAll(tasks, jobs);
+    const results = await ShellHarness.runAll(tasks, jobs);
 
     if (update) {
       await updateFiles(dir, sources, results, quoted);

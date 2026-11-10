@@ -34,6 +34,9 @@ drives it.
     command line through a real shell with any `fvi` as the implementation
     under test, per the harness contract in `conformance/README.md`.
     `scripts/dev-conformance` wraps it.
+  * `ShellHarness.js`: the shell side of that harness contract (the `fvi`
+    and `quote` wrappers, the environment, `bash -c`), shared by `run-cli.js`
+    and `lint/check-examples.js`.
   * `import-fvj1-fixture.js`: converts the Common Fabric
     [`labs`](https://github.com/commonfabric/labs) project's FVJ1 conformance
     fixture into case files for the `labs/fvj1Fixture` area; its header and
@@ -83,9 +86,21 @@ drives it.
   intra-package), separated by single blank lines, with two after the last;
   with `--sections` it runs only that check, which `scripts/dev-lint` does
   over this tooling and the lint configuration. `scripts/dev-lint` runs it.
-* `lint/check-docs.js`: checks that the manual restates code exactly where
-  it quotes it: the two default palette texts in `DefaultPalette.js` must
-  appear verbatim in `docs/manual/fvi/fvi-tty.md`. `scripts/dev-lint` runs it.
+* The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
+  (`docs/development/building.md`, "Linting", says what each checks):
+  * `check-docs.js`: the manual restates code exactly where it quotes it:
+    the two default palette texts in `DefaultPalette.js` must appear verbatim
+    in `docs/manual/fvi/fvi-tty.md`.
+  * `check-links.js`: every relative link in the Markdown files resolves,
+    anchors included.
+  * `check-examples.js`: runs the command examples in the Markdown files
+    against an `fvi`, through `ShellHarness`, and compares what they show.
+  * `MarkdownDoc.js`: a Markdown file read as far as those checks need: its
+    fenced blocks, the links in its prose, and its headings' anchors.
+    Runtime-neutral.
+  * `ManualExample.js`: the example blocks of a `MarkdownDoc`, their
+    commands and expected output, and the skip marker. Runtime-neutral.
+  * `DocFiles.js`: loads the project's Markdown files (Node).
 * `typecheck/filter-diagnostics.js`: filters the TypeScript compiler's output
   for `scripts/dev-typecheck`, suppressing (and ratcheting the count of) the
   diagnostic categories whose only fix would be an inline annotation; its
@@ -104,8 +119,9 @@ drives it.
   times them over the documents, and reports megabytes and values per second;
   and it times call cases, micro-benchmarks of a single function over their
   own inputs, in nanoseconds per call. `scripts/dev-bench` wraps it.
-* `test/`: this tooling's own unit tests (for `CaseFile` and
-  `CommandLine`), run the same way as a product tree's.
+* `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
+  `MarkdownDoc`, `ManualExample`, and others), run the same way as a product
+  tree's.
 
 The same test files run in both places; write them to Jest's API and stay
 within what `shim.js` supports (see its header comment).

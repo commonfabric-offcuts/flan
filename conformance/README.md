@@ -117,6 +117,7 @@ the suite, as a preflight of that parser.
 
 ### Commands
 
+<!-- examples: skip: case-file syntax, not a terminal session -->
 ```
 $ <command line>
 <expected output lines>
@@ -139,6 +140,7 @@ single quotes). A continuation line belongs to the command whatever it looks
 like, and the expected output begins after the last of them. The case files
 here keep command lines within 80 columns this way:
 
+<!-- examples: skip: case-file syntax, not a terminal session -->
 ```
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.txt

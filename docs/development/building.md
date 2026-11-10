@@ -177,13 +177,8 @@ every checkout on the machine.
 ## Linting
 
 ```
-scripts/dev-lint [--js] [--rust] [--fix]
+scripts/dev-lint [--js] [--rust] [--docs] [--fix]
 ```
-
-Linting also checks that the manual quotes code exactly where it does so
-(`src/tester/lint/check-docs.js`): the default palettes in
-`src/fabrival-js/fvi/export/DefaultPalette.js` are the source, and the
-fenced records in `docs/manual/fvi/fvi-tty.md` must match them byte for byte.
 
 JavaScript: ESLint over the trees under `src/`, with the configuration in
 `src/eslint.config.mjs`, run from its install in `out/lint/` (made by
@@ -192,8 +187,55 @@ nothing lands in `src/`. Paths (relative to `src/`) narrow the run.
 
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors.
 
-`--fix` applies ESLint's automatic fixes and runs `rustfmt`. See the coding
-guidelines under `docs/development/coding-guidelines/` for what the rules mean.
+Docs: three checks over the project's Markdown files (every `*.md` outside
+`out/`), each a script in `src/tester/lint/`:
+
+* `check-docs.js`: the manual quotes code exactly where it does so. The
+  default palettes in `src/fabrival-js/fvi/export/DefaultPalette.js` are the
+  source, and the fenced records in `docs/manual/fvi/fvi-tty.md` must match
+  them byte for byte.
+* `check-links.js`: every relative link resolves. A link's target must exist,
+  relative to the linking file; a directory stands for its `README.md`, which
+  must exist; an anchor must be one the target's headings make, by GitHub's
+  rules. Links inside code spans and fenced code are not links.
+* `check-examples.js`: the command examples show what the commands do (see
+  "Command examples" below). They run against the built JS CLI, so the docs
+  check needs `scripts/dev-build --js` first, and reports it if not built.
+
+`--js`, `--rust`, or `--docs` runs just that part. `--fix` applies ESLint's
+automatic fixes and runs `rustfmt`. See the coding guidelines under
+`docs/development/coding-guidelines/` for what the rules mean.
+
+### Command examples
+
+An example block is a fenced block with no info string whose first non-blank
+line begins with `$ `. Each `$ ` line is a command, as typed at a shell (it
+continues over the following lines while a quote is open or a line ends in a
+backslash), and the lines after it, up to the next command or a blank line,
+are what the terminal shows: stdout and stderr together. In those lines,
+`...` elides any text, line breaks included.
+
+The check runs each example block as one shell session, in a fresh empty
+directory with empty stdin, under the conformance harness's environment (see
+"The harness" in `conformance/README.md`): just `PATH` and `HOME`, with
+`fvi` the implementation under test. Since the commands of a block share the
+session, an exit status is shown as it would be by hand, with `$ echo $?`.
+Color is shown through `| cat -v` or `| fvi --read-format=string:whole-file`,
+as a person would see it.
+
+So an example is self-contained when its input is a here-string, a
+`--read-value`, or `--no-read`. One that depends on the host (files it does
+not provide, a real terminal, the environment, the version) is marked by an
+HTML comment on the line before its block, which the rendered page does not
+show:
+
+```
+<!-- examples: skip: reads files the page does not provide -->
+```
+
+The reason is required. A marker skips its whole block, so a page puts
+host-dependent examples in a block of their own. The check reports how many
+examples it ran and skipped.
 
 ## Building
 

@@ -32,7 +32,7 @@ usage error.
 
 ```
 $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
-{^[[1;34ma^[[0m:[^[[31m1^[[0m,^[[32m"x"^[[0m,^[[31mtrue^[[0m]}
+{^[[1;31ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m,^[[1;34mtrue^[[0m]}
 ```
 
 ## What is colored
