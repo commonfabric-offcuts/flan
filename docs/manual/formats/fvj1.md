@@ -148,7 +148,7 @@ for the specification as a seventh measure with the same floor:
 | Length of a byte sequence | 2^24 (16,777,216) bytes |
 | Length of a symbol's key, in code points | 2^10 (1,024) |
 | Depth, in containers | 2^10 (1,024) |
-| Size of an integer, in bits of its two's-complement state | 2^27 (134,217,728) bits, that is 2^24 bytes |
+| Size of an integer, in bits of its two's-complement state | 2^24 (16,777,216) bits |
 
 Past a guarantee the implementation may still handle the value, and says
 nothing either way. A `labs` fixture entry whose `requires` names a figure
