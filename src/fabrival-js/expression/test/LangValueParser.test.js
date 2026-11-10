@@ -40,14 +40,14 @@ describe('LangValueParser', () => {
     // for the second, which is tested and refused as before.
     const name = (n) => 'a'.repeat(n);
 
-    expect(parse(`{ ${name(256)}: 1 }`).sortedKeys).toStrictEqual([name(256)]);
-    expect(() => parse(`{ ${name(257)}: 1 }`))
-      .toThrow(`1:3: Invalid record key: \`${name(257)}\`.`);
+    expect(parse(`{ ${name(100)}: 1 }`).sortedKeys).toStrictEqual([name(100)]);
+    expect(() => parse(`{ ${name(101)}: 1 }`))
+      .toThrow(`1:3: Invalid record key: \`${name(101)}\`.`);
   });
 
   test('reads an unquoted tag with no version within the size limits only', () => {
     const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
-    const name  = 'a'.repeat(257);
+    const name  = 'a'.repeat(101);
 
     expect(parse(`#${parts(10)}[1]`).tag.string).toBe(parts(10));
     expect(parse(`[: ${parts(10)}: AQ :]`).tag.string).toBe(parts(10));

@@ -198,7 +198,7 @@ value         ::= null | undefined | boolean | integer | float | string
                 | symbol | bytes | hash | array | record | instance
                 | primitiveForm
 
-identifier    ::= alpha (alpha | digit)*        (at most 256 characters)
+identifier    ::= alpha (alpha | digit)*        (at most 100 characters)
 alpha         ::= "a" | ... | "z" | "A" | ... | "Z"
 digit         ::= "0" | ... | "9"
 wholeNumber   ::= "0" | nonzeroDigit digit*
@@ -208,7 +208,7 @@ tag           ::= component ("@" version)?      (at most 10 components)
                 | (component ".")+ component "@" version
 typeTag       ::= (component ".")* component    (at most 10 components)
                   "@" version
-component     ::= alpha (alpha | digit)*        (at most 256 characters)
+component     ::= alpha (alpha | digit)*        (at most 100 characters)
 primitiveForm ::= "##" typeName formPayload
 formPayload   ::= "(" value ")" | array | record
 typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"

@@ -93,7 +93,7 @@ describe('Fvj1Stringifier.stringify()', () => {
       ['#sys.Boop(1)', 'sys.Boop'], ['#"sys_x.Boop@1"(1)', 'sys_x.Boop@1'],
       ['#"sys..Boop@1"(1)', 'sys..Boop@1'], ['#".Boop@1"(1)', '.Boop@1'],
       ['#"Abc@12345678901"(1)', 'Abc@12345678901'],
-      [`#"${'a'.repeat(257)}@1"(1)`, `${'a'.repeat(257)}@1`]
+      [`#"${'a'.repeat(101)}@1"(1)`, `${'a'.repeat(101)}@1`]
     ]) {
       const value = program(literal);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
