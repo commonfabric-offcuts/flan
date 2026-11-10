@@ -164,7 +164,7 @@ See also:
 * [Flan](../../flan): the expression language, and how it extends FVAL1.
 * [Hashing](../../hashing.md): `.hash` and `.hashUsing()`, and the `fid1`
   algorithm.
-* [Errors](../../errors.md): the text of every error, syntax errors
+* [Errors](../../flan/errors.md): the text of every error, syntax errors
   included.
 
 ## References

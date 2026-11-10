@@ -191,7 +191,7 @@ U+2028, as itself.
 An instance can be written only if its tag is a type tag by the rule above
 and is not one of the standard types in the second table, and a hash only if
 its algorithm tag is in the tag syntax. Writing any other instance or hash (or
-a value containing one) is a [runtime error](../errors.md#fvj1-encoding-errors).
+a value containing one) is a [runtime error](../flan/errors.md#fvj1-encoding-errors).
 An instance FVAL1 can write, FVJ1 can too, but for those standard types:
 `#com.example.Widget@2(1.)` is written as
 `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.)` as

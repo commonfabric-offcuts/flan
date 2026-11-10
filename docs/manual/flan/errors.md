@@ -9,7 +9,7 @@ located, and the exact text of every message.
 
 The texts are part of the specification. An implementation must produce them
 exactly, character for character, so that a user (or a test) sees the same
-report from every implementation. The [conformance suite](../../conformance)
+report from every implementation. The [conformance suite](../../../conformance)
 checks them: a reject case may state the expected syntax error and an `error`
 access line may state the expected runtime error, and an implementation must
 match both.
@@ -75,7 +75,7 @@ comments between tokens are not tokens. A character which begins no token at all
 The location is a 1-based line and column within the text being parsed.
 
 * Lines are separated by line breaks as the [syntax
-  overview](./formats/fval1/README.md#tokens-whitespace-and-comments) defines
+  overview](../formats/fval1/README.md#tokens-whitespace-and-comments) defines
   them: `\n`, `\r`, or the pair `\r\n`, which counts as one.
 * A column counts code points from the start of the line, so a character
   outside the Basic Multilingual Plane counts once, and a tab counts once.
@@ -201,7 +201,7 @@ Each of these is located at the start of the offending token.
 
 * `Invalid UTF-8 byte sequence at byte <offset>.` -- In text carried as bytes, a
   byte sequence which is not well-formed UTF-8 (see [Text
-  encoding](./formats/fval1/README.md#text-encoding)). `<offset>` is the
+  encoding](../formats/fval1/README.md#text-encoding)). `<offset>` is the
   zero-based offset of the sequence's first byte, in plain decimal; the location
   is where that sequence begins in the text decoded up to it.
 * `Unexpected character: `<char>`.` -- A character which begins no token at
@@ -240,7 +240,7 @@ Each of these is located at the start of the offending token.
   repeats an earlier one. The check is made when the record's closing `}` is
   read, so any syntax error before that point, a duplicate key in a nested
   record included, is the one reported. (A Flan construction may repeat a
-  key; see the [Flan](./flan/README.md#evaluation) page.)
+  key; see the [Flan](./README.md#evaluation) page.)
   JSON and FVJ1 objects have the same message, [below](#json-syntax-errors).
 * `Invalid tag: `<word>`.` -- An unquoted instance or hash tag (a word or
   number token) whose name is not a `.`-joined sequence of identifiers, such
@@ -251,13 +251,13 @@ Each of these is located at the start of the offending token.
 * `Instance tag `<tag>` is outside the FVAL1 type tag syntax.` -- In FVAL1,
   an instance tag which Flan reads but FVAL1 does not: any quoted tag
   (`"Odd Tag"`, and `"Abc@1"` too), or an unquoted one outside the
-  [type tag syntax](./formats/fval1/datatypes/instance.md#syntax), such as
+  [type tag syntax](../formats/fval1/datatypes/instance.md#syntax), such as
   `widget` or `core.Globals` (with no version). `<tag>` is as written, quotes
   included. A tag malformed in both syntaxes is `Invalid tag`
   or `Invalid tag version` instead.
 * `Hash tag `<tag>` is outside the FVAL1 tag syntax.` -- The same, for a
   hash's algorithm tag outside the
-  [tag syntax](./formats/fval1/datatypes/hash.md#syntax), such as `"x-y"` or
+  [tag syntax](../formats/fval1/datatypes/hash.md#syntax), such as `"x-y"` or
   `a.b`.
 * `Unknown format prefix `<prefix>`.` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
@@ -328,7 +328,7 @@ directly. `<type>` is the primitive type name as written.
 
 ## JSON syntax errors
 
-Text read as [JSON or JSONC](./formats/json.md), or as [FVJ1](./formats/fvj1.md)
+Text read as [JSON or JSONC](../formats/json.md), or as [FVJ1](../formats/fvj1.md)
 (which is JSON), is mostly subject to JSON syntax errors, reported with the
 messages above: `Expected <what>.` and `` Unexpected token `<token>`; expected
 <what>. `` with JSON's tokens (`{`, `}`, `[`, `]`, `,`, `:`, strings, numbers,
@@ -404,7 +404,7 @@ line.
 ## Runtime errors
 
 A runtime error arises while evaluating an [accessor
-expression](./flan/README.md) in an environment. Evaluation stops at the
+expression](./README.md) in an environment. Evaluation stops at the
 first step that fails, and the message names that step:
 
 ```
@@ -421,7 +421,7 @@ reported without the `In step` wrapper, is an unbound variable:
   the environment does not bind. (`fvi` finds this before evaluating anything
   and reports it as a usage error instead.)
 
-An error in a part of a [construction](./flan/README.md#expressions) (a
+An error in a part of a [construction](./README.md#expressions) (a
 parenthesized expression inside a compound literal) names that part in the
 same way:
 
@@ -510,14 +510,14 @@ error is wrapped in the step's as well.
 ### FVAL1 encoding errors
 
 Writing a value as FVAL1 is a runtime error for a value with an instance tag
-outside the [type tag syntax](./formats/fval1/datatypes/instance.md#syntax)
+outside the [type tag syntax](../formats/fval1/datatypes/instance.md#syntax)
 (`(<prefix>.)*<name>@<version>`): one with no version, such as `widget` or
 `core.Globals`, or one which only the quoted syntax can spell; and for one
 with a hash tag outside the
-[tag syntax](./formats/fval1/datatypes/hash.md#syntax)
+[tag syntax](../formats/fval1/datatypes/hash.md#syntax)
 (`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
-prefix). The [runtime library](./runtime)'s values are refused this way. The
-[`debug` form](./formats/debug.md) writes all of them. The message has no
+prefix). The [runtime library](../runtime)'s values are refused this way. The
+[`debug` form](../formats/debug.md) writes all of them. The message has no
 `In step` prefix:
 
 * `` Cannot write the instance tag `<tag>` as FVAL1. `` -- An instance's tag.
@@ -525,29 +525,29 @@ prefix). The [runtime library](./runtime)'s values are refused this way. The
 
 ### FVJ1 encoding errors
 
-Writing a value as [FVJ1](./formats/fvj1.md) is a runtime error for a value
+Writing a value as [FVJ1](../formats/fvj1.md) is a runtime error for a value
 with a tag the format cannot carry. The message has no `In step` prefix:
 
 * `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside the
-  [type tag syntax](./formats/fval1/datatypes/instance.md#syntax), as for FVAL1
+  [type tag syntax](../formats/fval1/datatypes/instance.md#syntax), as for FVAL1
   above. The names of FVJ1's own forms (`hole`, `object`, `quote`), having no
   version, are refused this way, and so are the
-  [runtime library](./runtime)'s values.
+  [runtime library](../runtime)'s values.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
-  outside the [tag syntax](./formats/fval1/datatypes/hash.md#syntax), as for
+  outside the [tag syntax](../formats/fval1/datatypes/hash.md#syntax), as for
   FVAL1 above.
 
 ### JSON encoding errors
 
-Writing a value as [JSON](./formats/json.md) is a runtime error for a value JSON
+Writing a value as [JSON](../formats/json.md) is a runtime error for a value JSON
 has no form for; nothing is converted (death before confusion). The message has
 no `In step` prefix:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `integer` (JSON has only floats), `undefined`, `symbol`, `bytes`,
-  `hash`, `instance` (the [runtime library](./runtime)'s values included),
+  `hash`, `instance` (the [runtime library](../runtime)'s values included),
   and the primitive types.
 * `` Cannot write the float `<spelling>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
@@ -562,4 +562,4 @@ runtime error, `fvi: <source>: In step ...` (or `In <part> ...`, for one in
 a construction). A program that does not parse is
 a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with
 `<path>:` before the line when the program is loaded from a file
-(`--load-from`). See the [`fvi` manual](./fvi/README.md).
+(`--load-from`). See the [`fvi` manual](../fvi/README.md).

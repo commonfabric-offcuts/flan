@@ -76,12 +76,12 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 
 A syntax error is reported like any other, with its line and column; the
 messages are listed with the
-[JSON syntax errors](../errors.md#json-syntax-errors).
+[JSON syntax errors](../flan/errors.md#json-syntax-errors).
 
 ## Writing
 
 A value is written as JSON by this mapping, and a value with no row here is
-a [runtime error](../errors.md#json-encoding-errors), never converted:
+a [runtime error](../flan/errors.md#json-encoding-errors), never converted:
 
 | `FabricValue` | JSON |
 |---------------|------|

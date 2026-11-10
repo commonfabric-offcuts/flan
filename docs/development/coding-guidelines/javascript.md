@@ -295,7 +295,7 @@ subclasses of `FabrivalError`, each with a `static NAME`:
   the library itself.
 
 The first two are the language-level errors whose texts the manual specifies
-(`docs/manual/errors.md`); the other two are about the JavaScript
+(`docs/manual/flan/errors.md`); the other two are about the JavaScript
 API, and their texts are not specified. The linter forbids `new Error()`,
 `new TypeError()`, and `new RangeError()` anywhere under `lib/`.
 

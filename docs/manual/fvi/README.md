@@ -749,7 +749,7 @@ fvi: <source>: In step `<step>`: <message>   (a runtime error)
 is no source, and the runtime-error form is `fvi: In step ...` with no
 `<source>:` part. A runtime error in a part of a construction begins
 ``In <part> `<text>`:`` where the other begins ``In step `<step>`:``. The
-rest is the error's message, which the manual's [errors page](../errors.md)
+rest is the error's message, which the manual's [errors page](../flan/errors.md)
 specifies exactly, so every implementation of `fvi` reports the same text. An
 expression that does not parse is reported as a usage error, `fvi: Invalid
 expression: <line>:<column>: <message>`, with the same `<message>` the errors

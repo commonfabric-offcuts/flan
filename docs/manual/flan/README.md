@@ -368,7 +368,7 @@ error for the whole expression; nothing after it is evaluated. In an
 expression list, evaluation stops at the failing expression: the results of
 the expressions before it stand, and none after it is evaluated. The exact
 text of every runtime error is specified in the
-[errors](../errors.md#runtime-errors) page.
+[errors](./errors.md#runtime-errors) page.
 
 ## Grammar
 

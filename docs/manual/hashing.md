@@ -185,7 +185,7 @@ fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `string` 
 * `` Cannot hash a value of type `<type>` with `<name>`. `` -- The algorithm
   is not defined for the value's type, as `sha256` is defined only for
   `bytes`.
-* The [general method errors](./errors.md#runtime-error-catalog) apply to
+* The [general method errors](./flan/errors.md#runtime-error-catalog) apply to
   `.hashUsing()`: the wrong argument count or an argument that is not a
   symbol.
 

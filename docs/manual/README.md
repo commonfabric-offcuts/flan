@@ -22,12 +22,12 @@ Contents:
   * [The `debug` output form](./formats/debug.md): a way to write any value at
     all, for a person to read.
 * [Flan](./flan): the expression language, and how it extends FVAL1.
+  * [Errors](./flan/errors.md): every syntax error and runtime error, and
+    the exact text of each.
 * [Runtime library](./runtime): what an evaluating context provides beyond
   Flan itself, such as `fvi`'s `globals`.
 * [Hashing](./hashing.md): `.hash` and `.hashUsing()`, and the hash
   algorithms.
-* [Errors](./errors.md): every syntax error and runtime error, and the exact
-  text of each.
 * [`fvi` CLI tool](./fvi/README.md)
   * [Terminal output](./fvi/fvi-tty.md): color, palettes, width, and
     wrapping when `fvi` writes to a terminal.
