@@ -2,11 +2,12 @@ import { FabrivalArgumentError } from '@this/fabrival';
 
 /**
  * Synchronous reading and writing through a descriptor that may be
- * non-blocking, as Node makes a pipe on stdin or stdout: a read that waits
- * until there is input, and a write that waits until all of it is taken. A
- * descriptor that has nothing to give or no room to take reports `EAGAIN`,
- * and the operation pauses and tries again, each pause in a row twice as long
- * as the one before, up to a bound, so that a long wait is not a busy loop.
+ * non-blocking, as a pipe on stdin or stdout is when the process that made
+ * it leaves it so: a read that waits until there is input, and a write that
+ * waits until all of it is taken. A descriptor that has nothing to give or no
+ * room to take reports `EAGAIN`, and the operation pauses and tries again,
+ * each pause in a row twice as long as the one before, up to a bound, so that
+ * a long wait is not a busy loop.
  *
  * The descriptor calls and the pause are passed in, so that this class stays
  * runtime-neutral and is tested without a descriptor; the CLI
