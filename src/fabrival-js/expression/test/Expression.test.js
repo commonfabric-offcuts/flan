@@ -304,6 +304,29 @@ describe('variables', () => {
     expect(() => Expression.parse('Tag@1')).toThrow('Not an identifier: `Tag@1`.');
   });
 
+  test.each`
+    text            | message
+    ${'a_.type'}    | ${'1:1: Not an identifier: `a_`.'}
+    ${'x@0'}        | ${'1:1: Not an identifier: `x@0`.'}
+    ${'(a1_b)'}     | ${'1:2: Not an identifier: `a1_b`.'}
+    ${'value; a@1'} | ${'1:8: Not an identifier: `a@1`.'}
+  `('a word almost an identifier is refused where it is written: $text', ({ text, message }) => {
+    expect(() => Expression.parseList(text)).toThrow(message);
+  });
+
+  test('a variable name is an identifier of up to 100 characters', () => {
+    const name        = 'v'.repeat(100);
+    const value       = Fval1Parser.parseOne('[1]');
+    const environment = Environment.EMPTY.with(name, value);
+
+    expect(Expression.parse(name).evaluate(environment)).toBe(value);
+    expect(Expression.parse(`${name}.type`).freeVariables).toStrictEqual([name]);
+    expect(() => Expression.parse(`${name}v.type`))
+      .toThrow(`1:1: Not an identifier: \`${name}v\`.`);
+    expect(() => Expression.parse(`(${name}v)`))
+      .toThrow(`1:2: Not an identifier: \`${name}v\`.`);
+  });
+
   test('lists free variables once each, in order of first appearance', () => {
     const list = Expression.parseList('b; (a)[0]; b.type; [1]; ((c))');
     const names = list.flatMap((e) => e.freeVariables);
@@ -448,6 +471,29 @@ describe('method steps', () => {
       .toThrow('Unexpected token `(`; expected an identifier or a string.');
     expect(() => Expression.parse('value."x'))
       .toThrow(FabrivalSyntaxError);
+  });
+
+  test('a name after `.` is an identifier of up to 100 characters', () => {
+    const name = 'n'.repeat(100);
+
+    expect(() => evaluate(`value.${name}`, '[1]'))
+      .toThrow(`In step \`.${name}\`: Cannot get \`.${name}\` of a value of type \`array\`.`);
+    expect(() => evaluate(`value.${name}()`, '[1]'))
+      .toThrow(`In step \`.${name}()\`: Cannot call \`.${name}()\` on a value of type \`array\`.`);
+    expect(() => Expression.parse(`value.${name}n`))
+      .toThrow(`1:7: Not an identifier: \`${name}n\`.`);
+    expect(() => Expression.parse(`value.${name}n()`))
+      .toThrow(`1:7: Not an identifier: \`${name}n\`.`);
+  });
+
+  test.each`
+    text                | message
+    ${'value.a_b'}      | ${'1:7: Not an identifier: `a_b`.'}
+    ${'value.Tag@1'}    | ${'1:7: Not an identifier: `Tag@1`.'}
+    ${'value.x@0()'}    | ${'1:7: Not an identifier: `x@0`.'}
+    ${'value.type.a1_'} | ${'1:12: Not an identifier: `a1_`.'}
+  `('a word almost an identifier after `.` is refused: $text', ({ text, message }) => {
+    expect(() => Expression.parse(text)).toThrow(message);
   });
 
   test('resolves a method on the value, then checks the arity', () => {

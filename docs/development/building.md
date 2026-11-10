@@ -498,9 +498,19 @@ megabytes of text (UTF-8, written or read) per second, values per second
 (every value counts, however deeply nested), and milliseconds per document.
 A call case (`kind: 'call'`) is a micro-benchmark of a single function, not
 timed over the documents: it has its own named inputs, and a function that
-calls the code under test a given number of times on one of them; each input
-is timed on its own, and reported in nanoseconds per call. Those are the tag
-syntax predicates (`@this/util`'s `TagSyntax`, as `tag-syntax-<predicate>`).
+calls the code under test a given number of times on one of them (1000 per
+timed run, unless the case sets fewer as `callsPerRun`); each input is timed
+on its own, and reported in nanoseconds per call. Those are the tag syntax
+predicates (`@this/util`'s `TagSyntax`, as `tag-syntax-<predicate>`);
+parsing a Flan program dense with identifiers (variables, getter steps, and
+method steps, with names of one or two characters, of typical lengths, and
+of the longest an identifier may be), without evaluating it
+(`lang-identifier-parse`); and the terminal renderer (`@this/output`'s
+`AnsiRenderer`) wrapping one line far longer than the width, at 25k
+through 200k columns so that the scaling
+shows: one string span of ASCII or of mixed text
+(`ansi-render-long-string`), and many short spans, as a compact array
+(`ansi-render-long-line`).
 A memory case (`kind: 'memory'`) also has its own named inputs, and a
 function that reads one of them once, sampling the heap as it goes; each
 input is measured on its own, after a garbage collection, and reported as

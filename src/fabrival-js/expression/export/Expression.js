@@ -13,6 +13,8 @@ import { Step } from '#p/Step';
 import { Variable } from '#p/Variable';
 import { Environment } from '#x/Environment';
 
+/** @typedef {import('@this/lexer').Token} Token */
+
 /**
  * A parsed expression, per the manual's Flan page: a base, which is a
  * variable (an identifier naming a binding in the environment), a literal
@@ -477,7 +479,7 @@ export class Expression {
 
       switch (token.kind) {
         case 'word': {
-          if (!IdentifierUtil.isIdentifier(token.text)) {
+          if (!Parser.#isIdentifier(token)) {
             throw FabrivalSyntaxError.notIdentifier(token.text, token.location);
           }
           return token.text;
@@ -527,7 +529,7 @@ export class Expression {
               prefix, token.location);
           } else if (LangValueParser.RESERVED_WORDS.includes(token.text)) {
             break;
-          } else if (!IdentifierUtil.isIdentifier(token.text)) {
+          } else if (!Parser.#isIdentifier(token)) {
             throw FabrivalSyntaxError.notIdentifier(token.text, token.location);
           }
 
@@ -612,6 +614,21 @@ export class Expression {
       }
 
       throw this._prot_mismatch(token, 'a string or integer key');
+    }
+
+    /**
+     * Indicates whether a `word` token's text is an identifier. A token the
+     * tokenizer vouches for (`Token`'s `isIdentifier`, which the value
+     * tokenizer sets on every word that is one) is taken without testing its
+     * text again; any other has its text tested (`@this/util`'s
+     * `IdentifierUtil`), since the flag being `false` says only that the
+     * tokenizer did not vouch for it.
+     *
+     * @param {Token} token The token.
+     * @returns {boolean} `true` iff the token's text is an identifier.
+     */
+    static #isIdentifier(token) {
+      return token.isIdentifier || IdentifierUtil.isIdentifier(token.text);
     }
 
     /**

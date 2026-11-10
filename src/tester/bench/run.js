@@ -12,12 +12,13 @@
  * whether the document is a stream. A call case (`kind: 'call'`) is a
  * micro-benchmark, not timed over the documents: it has its own named
  * inputs, and a `run` function that calls the code under test on one input a
- * given number of times; each input is timed on its own, and reported in
- * nanoseconds per call. A memory case (`kind: 'memory'`) also has its own
- * named inputs, and a `run` function that reads one input once, calling a
- * sampling function as it goes; each input is measured on its own, after a
- * garbage collection, and reported as the heap's peak growth while it was
- * read, in bytes per character of its text (and the time the read took).
+ * given number of times (its `callsPerRun`, or {@link CALLS_PER_RUN} by
+ * default); each input is timed on its own, and reported in nanoseconds per
+ * call. A memory case (`kind: 'memory'`) also has its own named inputs, and
+ * a `run` function that reads one input once, calling a sampling function
+ * as it goes; each input is measured on its own, after a garbage
+ * collection, and reported as the heap's peak growth while it was read, in
+ * bytes per character of its text (and the time the read took).
  * Usage: `node run.js <tree-dir>
  * [--time=<ms>] [--only=<text>] [--styled] [--dump=<dir>]`, where
  * `<tree-dir>` is a built product tree under `out/` (so that its packages
@@ -148,16 +149,19 @@ async function importFrom(treeDir, ...path) {
  *   write?: (value: *) => *, prepare?: (text: string) => *,
  *   read?: (input: *, stream: boolean) => void,
  *   inputs?: ReadonlyArray<{ name: string, input: * }>,
- *   run?: (input: *, arg: *) => number }} TypeBenchCase A benchmark
- *   case, as a package's `bench/*.bench.js` exports it in `CASES`: a writing
- *   case (`write`), a reading case (`kind: 'read'`, with `write`, `read`, and
- *   optionally `prepare`), a call case (`kind: 'call'`, with `inputs` and
- *   `run`, which calls the code under test `count` times on one input and
- *   returns something derived from the results, so that the calls cannot be
- *   optimized away), or a memory case (`kind: 'memory'`, with `inputs`,
- *   optionally `prepare`, which makes what is read of an input before the
- *   measuring, and `run`, which reads it once, calling the sampling function
- *   it is given as it goes, and returns the length of its text).
+ *   run?: (input: *, arg: *) => number,
+ *   callsPerRun?: number }} TypeBenchCase A benchmark case, as a package's
+ *   `bench/*.bench.js` exports it in `CASES`: a writing case (`write`), a
+ *   reading case (`kind: 'read'`, with `write`, `read`, and optionally
+ *   `prepare`), a call case (`kind: 'call'`, with `inputs` and `run`, which
+ *   calls the code under test `count` times on one input and returns
+ *   something derived from the results, so that the calls cannot be
+ *   optimized away; and optionally `callsPerRun`, for calls slow enough that
+ *   fewer than {@link CALLS_PER_RUN} make a timed run), or a memory case
+ *   (`kind: 'memory'`, with `inputs`, optionally `prepare`, which makes what
+ *   is read of an input before the measuring, and `run`, which reads it
+ *   once, calling the sampling function it is given as it goes, and returns
+ *   the length of its text).
  */
 
 /**
@@ -241,13 +245,16 @@ function timeOf(fn, time) {
   return (now - start) / count;
 }
 
-/** @type {number} How many calls each timed run of a call case makes. */
+/**
+ * @type {number} How many calls each timed run of a call case makes, unless
+ * the case says otherwise.
+ */
 const CALLS_PER_RUN = 1000;
 
 /**
  * Times a call case over each of its inputs, reporting nanoseconds per call.
- * Each timed function makes {@link CALLS_PER_RUN} calls, so that the timer's
- * own cost is spread thin.
+ * Each timed function makes the case's `callsPerRun` calls ({@link
+ * CALLS_PER_RUN} by default), so that the timer's own cost is spread thin.
  *
  * @param {TypeBenchCase} benchCase The case, a call case (so `inputs` and
  *   `run` are there).
@@ -257,6 +264,7 @@ function timeCallCase(benchCase, options) {
   const run    = /** @type {(input: *, count: number) => number} */
     (benchCase.run);
   const inputs = benchCase.inputs ?? [];
+  const calls  = benchCase.callsPerRun ?? CALLS_PER_RUN;
   let   sink   = 0;
 
   for (const { name: inputName, input } of inputs) {
@@ -267,13 +275,13 @@ function timeCallCase(benchCase, options) {
     }
 
     const fn = () => {
-      sink += run(input, CALLS_PER_RUN);
+      sink += run(input, calls);
     };
 
     timeOf(fn, options.time / 4);
     const msec = timeOf(fn, options.time);
 
-    console.log(`${name.padEnd(40)} ${formatted(msec * 1e6 / CALLS_PER_RUN)} `
+    console.log(`${name.padEnd(40)} ${formatted(msec * 1e6 / calls)} `
       + 'ns/call');
   }
 

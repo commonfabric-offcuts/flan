@@ -3,10 +3,18 @@
  * The `fvi` CLI, per `docs/manual/fvi/README.md`: the Node-facing layer only.
  * The tool itself is `Fvi.run()`; this file supplies it with the real stdout,
  * stderr, files, terminal facts, and version, and exits with its status.
+ *
+ * `process` is the global here, never an import of `node:process`: importing
+ * it reads every property, `stdin`, `stdout`, and `stderr` included, and the
+ * first read of each of those makes a Node stream of its descriptor, which
+ * puts a pipe in non-blocking mode. This file reads and writes the
+ * descriptors itself, and a blocking stdin delivers input as soon as it
+ * arrives, where a non-blocking one is polled, with pauses between tries (see
+ * `SyncIoUtil`). The one stream made is stdout's when it is a terminal, for
+ * its column count (see `main()`).
  */
 
 import { closeSync, fstatSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
-import { argv, env, exit, stdout } from 'node:process';
 import { isatty } from 'node:tty';
 
 import { Fabrival } from '@this/fabrival';
@@ -44,10 +52,10 @@ const WRITE_BUFFER = new Uint8Array(Fvi.OUTPUT_BUFFER_SIZE * 3);
 
 /**
  * Writes text to stdout or stderr, synchronously, all of it: when the output
- * is a pipe (which Node makes non-blocking), a single write takes only what
- * the pipe has room for, so this writes until every byte is taken, pausing
- * while the pipe is full. If the reader has gone away (`EPIPE`, as with
- * `fvi ... | head`), exits quietly.
+ * is a non-blocking pipe (as the process that made the pipe can leave it), a
+ * single write takes only what the pipe has room for, so this writes until
+ * every byte is taken, pausing while the pipe is full. If the reader has gone
+ * away (`EPIPE`, as with `fvi ... | head`), exits quietly.
  *
  * @param {number} fd The file descriptor, `1` or `2`.
  * @param {string} text The text.
@@ -67,7 +75,7 @@ function write(fd, text) {
     }
   } catch (e) {
     if (e.code === 'EPIPE') {
-      exit(0);
+      process.exit(0);
     }
     throw e;
   }
@@ -225,7 +233,8 @@ function versionOf() {
 async function main() {
   await Fabrival.init();
 
-  const isTTY  = Boolean(stdout.isTTY);
+  const { argv, env } = process;
+  const isTTY         = isatty(1);
   // `argv[0]` is the Node executable and `argv[1]` the program (this script,
   // or under a standalone build the binary itself); the tool's own `argv`
   // starts at the program.
@@ -233,14 +242,15 @@ async function main() {
     version:         versionOf(),
     argv:            argv.slice(1),
     isTTY,
-    columns:         isTTY ? (stdout.columns ?? null) : null,
+    // A terminal's stream leaves its descriptor blocking, and stdin as it was.
+    columns:         isTTY ? (process.stdout.columns ?? null) : null,
     env,
     queryBackground,
     write,
     openSource
   });
 
-  exit(status);
+  process.exit(status);
 }
 
 main();
