@@ -32,44 +32,77 @@ export class LineTally {
   }
 
   /**
-   * Counts part of a string.
+   * Counts part of a string. The line breaks are found with `indexOf()`, and
+   * only the text after the last of them is looked at character by
+   * character, for its column, since every column before it is reset by a
+   * line break.
    *
    * @param {string} text The string.
    * @param {number} start Index of the first character to count.
    * @param {number} end Index just past the last character to count.
    */
   add(text, start, end) {
+    if (start >= end) {
+      return;
+    }
+
     let line      = this.#line;
     let column    = this.#column;
-    let afterCR   = this.#afterCR;
     let afterHigh = this.#afterHighSurrogate;
+    let lineStart = start;
 
-    for (let i = start; i < end; i++) {
+    // The newline of a CRLF pair is part of the line break already counted
+    // at the carriage return, which ended the text counted before.
+    if (this.#afterCR && (text.charCodeAt(start) === 0x0a)) {
+      lineStart++;
+    }
+
+    let nextNewline = LineTally.#indexOf(text, '\n', lineStart);
+    let nextReturn  = LineTally.#indexOf(text, '\r', lineStart);
+
+    for (;;) {
+      const at = Math.min(nextNewline, nextReturn);
+
+      if (at >= end) {
+        break;
+      }
+
+      line++;
+      column    = 1;
+      afterHigh = false;
+      lineStart = at + 1;
+
+      if ((at === nextReturn) && (lineStart < end)
+          && (text.charCodeAt(lineStart) === 0x0a)) {
+        lineStart++;
+      }
+
+      // Each search is made again only once it has been passed, so that the
+      // text is searched once for each kind of break.
+      if (nextNewline < lineStart) {
+        nextNewline = LineTally.#indexOf(text, '\n', lineStart);
+      }
+
+      if (nextReturn < lineStart) {
+        nextReturn = LineTally.#indexOf(text, '\r', lineStart);
+      }
+    }
+
+    for (let i = lineStart; i < end; i++) {
       const c = text.charCodeAt(i);
 
-      if (c === 0x0d) {
-        line++;
-        column = 1;
-      } else if (c === 0x0a) {
-        // The newline of a CRLF pair is part of the line break already
-        // counted at the carriage return.
-        if (!afterCR) {
-          line++;
-          column = 1;
-        }
-      } else if (!(afterHigh && (c >= 0xdc00) && (c <= 0xdfff))) {
-        // Anything but the low half of a surrogate pair, whose column was
-        // counted at the high half.
+      // Anything but the low half of a surrogate pair, whose column was
+      // counted at the high half.
+      if (!(afterHigh && (c >= 0xdc00) && (c <= 0xdfff))) {
         column++;
       }
 
-      afterCR   = (c === 0x0d);
       afterHigh = (c >= 0xd800) && (c <= 0xdbff);
     }
 
     this.#line               = line;
     this.#column             = column;
-    this.#afterCR            = afterCR;
+    this.#afterCR            = (text.charCodeAt(end - 1) === 0x0d);
     this.#afterHighSurrogate = afterHigh;
   }
 
@@ -87,6 +120,25 @@ export class LineTally {
     result.#afterHighSurrogate = this.#afterHighSurrogate;
 
     return result;
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * Finds a character in a string, from a position on.
+   *
+   * @param {string} text The string.
+   * @param {string} char The character.
+   * @param {number} from The position to search from.
+   * @returns {number} The index of the character, or `Infinity` if the
+   *   string has none from the position on.
+   */
+  static #indexOf(text, char, from) {
+    const result = text.indexOf(char, from);
+
+    return (result === -1) ? Infinity : result;
   }
 
   static {

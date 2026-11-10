@@ -483,7 +483,12 @@ does, in 64 KiB chunks through the UTF-8 decoder (`-read-bytes`); and
 reading a document as a Flan program (`@this/expression`), one
 expression per value, parsed and evaluated, with each value written as its
 literal (`lang-literal-read`) or as a construction, every array element and
-record value parenthesized (`lang-construction-read`). Each case
+record value parenthesized (`lang-construction-read`); and `fvi`'s
+per-value loop (`@this/fvi`), run in-process over a document's FVAL1 bytes as
+stdin, with every identifier string written as a symbol, evaluating `value`
+against each value and writing each result compact (`fvi-fval1-compact`) or
+indented (`fvi-fval1-indented`), timing all of `fvi`'s work but the system
+calls. Each case
 is timed over five generated documents: a record-heavy array; an array of
 numbers; an array of long strings; a stream of small values, written one
 at a time, and read as one text of one value per line; and a record-heavy

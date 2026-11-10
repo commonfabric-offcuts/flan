@@ -28,6 +28,28 @@ function* chunky(text) {
   }
 }
 
+/**
+ * Makes a chunk source delivering each of some lines as its own chunk, as a
+ * producer writing a line at a time does, and counting the chunks pulled
+ * from it so far.
+ *
+ * @param {Array<string>} lines The lines.
+ * @returns {{ chunks: Iterator<string>, pulled: () => number }} The source:
+ *   its chunks, and a function telling how many of them have been pulled.
+ */
+function lineSource(lines) {
+  let pulled = 0;
+
+  const chunks = (function* chunksOf() {
+    for (const line of lines) {
+      pulled++;
+      yield line;
+    }
+  })();
+
+  return { chunks, pulled: () => pulled };
+}
+
 describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
   test.each`
     text                                    | literal
@@ -153,6 +175,25 @@ describe.each(PARSERS)('$name.parseStream()', ({ Parser }) => {
     };
     expect(run).toThrow('1:8: Unexpected token `]`; expected a value.');
     expect(got).toStrictEqual(['1.', '2.']);
+  });
+
+  test('yields each value before reading past the line that ends it', () => {
+    const lines = [
+      '1\n', '-0.5e1\n', '"a\\u0041"\n', 'true\n', 'null\n', '[1, [2]]\n',
+      '{"b": 3, "c": {}}\n'
+    ];
+    const source   = lineSource(lines);
+    const iterator = Parser.parseStream(source.chunks);
+
+    for (const [i, line] of lines.entries()) {
+      const { value, done } = iterator.next();
+
+      expect(done).toBe(false);
+      expect(compact(value)).toBe(compact(Parser.parseOne(line)));
+      expect(source.pulled()).toBe(i + 1);
+    }
+
+    expect(iterator.next().done).toBe(true);
   });
 });
 

@@ -15,6 +15,28 @@ const compact = (value) =>
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
 /**
+ * Makes a chunk source delivering each of some lines as its own chunk, as a
+ * producer writing a line at a time does, and counting the chunks pulled
+ * from it so far.
+ *
+ * @param {Array<string>} lines The lines.
+ * @returns {{ chunks: Iterator<string>, pulled: () => number }} The source:
+ *   its chunks, and a function telling how many of them have been pulled.
+ */
+function lineSource(lines) {
+  let pulled = 0;
+
+  const chunks = (function* chunksOf() {
+    for (const line of lines) {
+      pulled++;
+      yield line;
+    }
+  })();
+
+  return { chunks, pulled: () => pulled };
+}
+
+/**
  * Makes a chunk source delivering a text in chunks of varying small sizes.
  *
  * @param {string} text The text.
@@ -253,6 +275,25 @@ describe('Fvj1Parser.parseStream()', () => {
     const iterator = Fvj1Parser.parseStream('fvj1:1 fvj1:{');
     expect(compact(iterator.next().value)).toBe('1.');
     expect(() => iterator.next()).toThrow(FabrivalSyntaxError);
+  });
+
+  test('yields each value before reading past the line that ends it', () => {
+    const lines = [
+      'fvj1:1\n', 'fvj1:[2, "x"]\n', 'fvj1:{"/Symbol@1":"s"}\n',
+      'fvj1:{"a": {"/BigInt@1":"AQ"}}\n'
+    ];
+    const source   = lineSource(lines);
+    const iterator = Fvj1Parser.parseStream(source.chunks);
+
+    for (const [i, line] of lines.entries()) {
+      const { value, done } = iterator.next();
+
+      expect(done).toBe(false);
+      expect(compact(value)).toBe(compact(Fvj1Parser.parseOne(line)));
+      expect(source.pulled()).toBe(i + 1);
+    }
+
+    expect(iterator.next().done).toBe(true);
   });
 });
 

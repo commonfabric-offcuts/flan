@@ -1,5 +1,5 @@
 import { FabrivalSyntaxError } from '@this/error';
-import { BaseTokenizer, CharStream } from '@this/lexer';
+import { BaseTokenizer, CharStream, PunctuationSet } from '@this/lexer';
 
 import { JsonStringTokenizer } from '#p/JsonStringTokenizer';
 
@@ -69,7 +69,7 @@ export class BaseJsonTokenizer extends BaseTokenizer {
     }
 
     const punctuation =
-      this._prot_punctuation(BaseJsonTokenizer.#PUNCTUATION_REGEX);
+      this._prot_punctuation(BaseJsonTokenizer.#PUNCTUATION_SET);
 
     if (punctuation !== null) {
       return punctuation;
@@ -146,9 +146,9 @@ export class BaseJsonTokenizer extends BaseTokenizer {
   /** @type {RegExp} Matcher for a JSON number. */
   static #NUMBER_REGEX = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$/;
 
-  /** @type {RegExp} Regex for {@link #_prot_punctuation}. */
-  static #PUNCTUATION_REGEX =
-    BaseTokenizer.punctuationRegexFrom(BaseJsonTokenizer.PUNCTUATION);
+  /** @type {PunctuationSet} The set for {@link #_prot_punctuation}. */
+  static #PUNCTUATION_SET =
+    new PunctuationSet(BaseJsonTokenizer.PUNCTUATION);
 
   /** @type {RegExp} Run regex for JSON whitespace. */
   static #WHITESPACE_RUN_REGEX = /[ \t\n\r]*/y;

@@ -43,7 +43,7 @@ export class HexTokenizer extends BaseTokenizer {
     }
 
     const punctuation =
-      this._prot_punctuation(ValueTokenizer.PUNCTUATION_REGEX);
+      this._prot_punctuation(ValueTokenizer.PUNCTUATION_SET);
 
     if (punctuation !== null) {
       return punctuation;

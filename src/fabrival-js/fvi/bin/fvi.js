@@ -31,6 +31,17 @@ const WAIT_CELL = new Int32Array(new SharedArrayBuffer(4));
  */
 let stdinPending = new Uint8Array(0);
 
+/** @type {TextEncoder} The encoder for {@link write}. */
+const ENCODER = new TextEncoder();
+
+/**
+ * @type {Uint8Array} Where {@link write} encodes text: big enough for a whole
+ * batch of output (three bytes per UTF-16 code unit at most), and reused, so
+ * that writing allocates nothing per write; longer text is encoded and
+ * written a part at a time.
+ */
+const WRITE_BUFFER = new Uint8Array(Fvi.OUTPUT_BUFFER_SIZE * 3);
+
 /**
  * Writes text to stdout or stderr, synchronously, all of it: when the output
  * is a pipe (which Node makes non-blocking), a single write takes only what
@@ -42,11 +53,18 @@ let stdinPending = new Uint8Array(0);
  * @param {string} text The text.
  */
 function write(fd, text) {
+  const writeOnce = (bytes, offset, length) =>
+    writeSync(fd, bytes, offset, length);
+
   try {
-    SyncIoUtil.writeAll(
-      Buffer.from(text, 'utf-8'),
-      (bytes, offset, length) => writeSync(fd, bytes, offset, length),
-      pause);
+    // `encodeInto()` encodes as much as fits, never half of a surrogate
+    // pair, and says how much of the text that was.
+    for (let rest = text; rest !== '';) {
+      const { read, written } = ENCODER.encodeInto(rest, WRITE_BUFFER);
+
+      SyncIoUtil.writeAll(WRITE_BUFFER.subarray(0, written), writeOnce, pause);
+      rest = rest.slice(read);
+    }
   } catch (e) {
     if (e.code === 'EPIPE') {
       exit(0);

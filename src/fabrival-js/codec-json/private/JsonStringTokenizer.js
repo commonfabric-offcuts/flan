@@ -106,7 +106,7 @@ export class JsonStringTokenizer extends BaseTokenizer {
     } else if (c === 'u') {
       stream.advance(2);
 
-      const hex = stream.match(JsonStringTokenizer.#FOUR_HEX_DIGITS_REGEX);
+      const hex = stream.match(JsonStringTokenizer.#FOUR_HEX_DIGITS_REGEX, 4);
 
       if (hex === null) {
         throw FabrivalSyntaxError.jsonInvalidUnicodeEscape(

@@ -1,0 +1,35 @@
+#
+# Results are written in order, all of them, and before any error message:
+# each result is on stdout before the message that ends the run is on
+# stderr. In the first two cases stderr joins stdout, so the order shows.
+#
+
+#
+# A syntax error in the series, after two values.
+#
+$ printf '[1]\n[2]\n]\n[3]\n' | fvi --write-format=compact 2>&1
+[1]
+[2]
+fvi: stdin:3:1: Unexpected token `]`; expected a value.
+--
+exit 1
+
+#
+# A runtime error in the third expression.
+#
+$ fvi --no-read --write-format=compact '1; 2; [1][5]; 3' 2>&1
+1
+2
+fvi: In step `[5]`: Index 5 out of range (length 1).
+--
+exit 1
+
+#
+# A series of 30,000 values (228,894 bytes of output), through a pipe to a
+# reader which starts reading only after a pause, then writes the length of
+# all it read.
+#
+$ printf '[%s]\n' {1..30000} | fvi --write-format=compact \
+    | (sleep 0.5; fvi --read-format=string:whole-file value.length)
+228894
+--
