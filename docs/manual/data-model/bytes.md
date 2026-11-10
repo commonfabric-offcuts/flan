@@ -64,7 +64,7 @@ while `[: base64 AQID :]` is a byte array; what follows the word decides. The
 * An empty byte array is always written as `[:0x:]`, no matter the output
   form.
 * Output is always in hex, whichever base the input used, with alpha hex
-  digits in lower case. The primitive form is never written.
+  digits in lower case.
 * In compact form, the only internal space is the one that must follow the
   marker: `[:0x 01ab99275678:]`.
 * In simple indented form, with 32 bytes or fewer: on a single line, as

@@ -17,7 +17,7 @@ Each is a token, written in lower case only.
 
 ## Canonical output syntax
 
-`true` or `false`, in every output form. The primitive form is never written.
+`true` or `false`, in every output form.
 
 ## Flan syntax
 

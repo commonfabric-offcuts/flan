@@ -64,8 +64,7 @@ Examples:
 ## Canonical output syntax
 
 A symbol is "barely structured," and is written the same way in every output
-form: unquoted if its string is a `symbolName`, and quoted otherwise. The
-primitive form is never written.
+form: unquoted if its string is a `symbolName`, and quoted otherwise.
 
 ```
 $ fvi <<<'@"florp"'

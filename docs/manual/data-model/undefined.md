@@ -24,7 +24,7 @@ A token, written in lower case only.
 
 ## Canonical output syntax
 
-`undefined`, in every output form. The primitive form is never written.
+`undefined`, in every output form.
 
 ```
 $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'

@@ -71,7 +71,7 @@ fvi: stdin:1:4: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
   [`debug` form](../formats/debug.md) writes it, quoted where the unquoted
   syntax does not fit.
 * The payload is always base64 with no marker, whichever base it was written
-  in. The primitive form is never written.
+  in.
 * In compact form there are no spaces: `[:tag:payload:]`.
 * In simple indented form, with a payload of 48 characters or fewer: on a
   single line, a single space separating the parts, as in `[: tag: payload :]`.

@@ -56,7 +56,7 @@ Examples:
 ## Canonical output syntax
 
 An integer is written the same way in every output form: always plain decimal,
-with no `_`s and no `+` prefix, and never in the primitive form.
+with no `_`s and no `+` prefix.
 
 ```
 $ fvi <<<'+1_000'

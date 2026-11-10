@@ -63,8 +63,7 @@ nan
 
 ## Canonical output syntax
 
-A float is written the same way in every output form, and never in the
-primitive form.
+A float is written the same way in every output form.
 
 * No leading `+`.
 * No `_` spacing.

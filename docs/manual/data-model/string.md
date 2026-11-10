@@ -69,8 +69,7 @@ continued"
 
 ## Canonical output syntax
 
-A string is written the same way in every output form, and never in the
-primitive form.
+A string is written the same way in every output form.
 
 * Characters are output unescaped, except for ASCII control characters
   (`U+0000` through `U+001F`, and `U+007F` DEL), unpaired surrogates, `"`, and

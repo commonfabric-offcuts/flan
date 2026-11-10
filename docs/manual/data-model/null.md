@@ -18,7 +18,7 @@ A token, written in lower case only.
 
 ## Canonical output syntax
 
-`null`, in every output form. The primitive form is never written.
+`null`, in every output form.
 
 ## Flan syntax
 
