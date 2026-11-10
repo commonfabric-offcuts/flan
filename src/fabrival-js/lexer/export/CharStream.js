@@ -232,15 +232,20 @@ export class CharStream {
 
   /**
    * Consumes a token-sized match of a sticky regex at the current position,
-   * if there is one.
+   * if there is one. The stream makes `length` characters available to the
+   * regex (or what is left of the text, if less), and no more: it reads no
+   * further ahead than the regex might match, so that text which ends right
+   * after a token is not waited on for more.
    *
-   * @param {RegExp} regex The regex, with the `y` flag. Its matches must be
-   *   no longer than {@link CharStream.MAX_LOOKAHEAD}.
+   * @param {RegExp} regex The regex, with the `y` flag.
+   * @param {number} length The length of its longest match, at most
+   *   {@link CharStream.MAX_LOOKAHEAD}.
    * @returns {?string} The matched text, or `null` if the regex does not
    *   match here (in which case nothing is consumed).
    */
-  match(regex) {
-    this.#ensure(CharStream.MAX_LOOKAHEAD);
+  match(regex, length) {
+    CharStream.#checkLookahead(length);
+    this.#ensure(length);
 
     const index = this.#index;
 
@@ -525,7 +530,7 @@ export class CharStream {
   /**
    * @type {number} How far past the current position {@link #peek} may look,
    * and the longest literal {@link #startsWith} accepts and match {@link
-   * #match} makes. Two characters are all the tokenizers and the parser need
+   * #match} may make. Two characters are all the tokenizers and the parser need
    * for the punctuation and comment starts; the longest literal checked is
    * the six-character `base64` marker; the limit leaves some slack.
    */

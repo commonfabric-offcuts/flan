@@ -11,6 +11,28 @@ const compact = (text) =>
   Fval1Stringifier.stringify(
     Fval1Parser.parseOne(text), Fval1Stringifier.COMPACT);
 
+/**
+ * Makes a chunk source delivering each of some lines as its own chunk, as a
+ * producer writing a line at a time does, and counting the chunks pulled
+ * from it so far.
+ *
+ * @param {Array<string>} lines The lines.
+ * @returns {{ chunks: Iterator<string>, pulled: () => number }} The source:
+ *   its chunks, and a function telling how many of them have been pulled.
+ */
+function lineSource(lines) {
+  let pulled = 0;
+
+  const chunks = (function* chunksOf() {
+    for (const line of lines) {
+      pulled++;
+      yield line;
+    }
+  })();
+
+  return { chunks, pulled: () => pulled };
+}
+
 describe('non-graphic unexpected characters', () => {
   test('are shown as escapes in the message', () => {
     expect(() => Fval1Parser.parseOne('\ufeff1'))
@@ -426,6 +448,27 @@ describe('parseStream()', () => {
       }
     }).toThrow(FabrivalSyntaxError);
     expect(got.map((v) => v.value)).toStrictEqual([1n, 2n]);
+  });
+
+  test('yields each value before reading past the line that ends it', () => {
+    const lines = [
+      '1\n', '-1.5e3\n', '0x1F\n', '"s\\n"\n', 'true\n', 'null\n', '@sym\n',
+      '[1, [2]]\n', '{ a: 1, "b c": {} }\n', '#Abc@1 { a: 1 }\n',
+      '##epochDay(2)\n', '[: 0x 01ff :]\n', 'fval1: [3]\n', '[] // c\n'
+    ];
+    const source   = lineSource(lines);
+    const iterator = Fval1Parser.parseStream(source.chunks);
+
+    for (const [i, line] of lines.entries()) {
+      const { value, done } = iterator.next();
+
+      expect(done).toBe(false);
+      expect(Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT))
+        .toBe(compact(line));
+      expect(source.pulled()).toBe(i + 1);
+    }
+
+    expect(iterator.next().done).toBe(true);
   });
 });
 

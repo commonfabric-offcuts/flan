@@ -10,6 +10,7 @@ import { ArgFormat } from '#p/ArgFormat';
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
 import { Options } from '#p/Options';
+import { OutputBuffer } from '#p/OutputBuffer';
 import { ReadFormat } from '#p/ReadFormat';
 import { Source } from '#p/Source';
 import { WriteFormat } from '#p/WriteFormat';
@@ -121,6 +122,12 @@ evaluated; 2 for a usage error.`;
   static READ_CHUNK_SIZE = 65536;
 
   /**
+   * @type {number} How much output text, in UTF-16 code units, to hold
+   * before writing it, when nothing else calls for a write sooner.
+   */
+  static OUTPUT_BUFFER_SIZE = 65536;
+
+  /**
    * Runs the tool.
    *
    * @param {Array<string>} args The command-line arguments, without the
@@ -138,17 +145,72 @@ evaluated; 2 for a usage error.`;
    *   stdin) as `{ read(buffer), close() }`, `read` filling the start of a
    *   `Uint8Array` and returning how many bytes it read (`0` at the end), or
    *   throws an `Error` whose message says why it could not be opened.
+   *   Stdout is written in batches, each `write()` carrying many results
+   *   (see {@link #bufferedIo}), and all of it before `run()` returns or
+   *   throws.
    * @returns {number} The exit status.
    */
   static run(args, io) {
+    if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) {
+      throw FabrivalArgumentError.mustBe('args', 'Array<string>');
+    } else if ((io === null) || (typeof io !== 'object')) {
+      throw FabrivalArgumentError.mustBe('io', 'object');
+    } else if (!Array.isArray(io.argv)
+        || !io.argv.every((a) => typeof a === 'string')) {
+      throw FabrivalArgumentError.mustBe('io.argv', 'Array<string>');
+    }
+
+    const output = new OutputBuffer(
+      (text) => io.write(1, text), Fvi.OUTPUT_BUFFER_SIZE);
+
     try {
-      return Fvi.#run(args, io);
+      return Fvi.#run(args, Fvi.#bufferedIo(io, output));
     } catch (e) {
       if (e instanceof Exit) {
         return e.status;
       }
       throw e;
+    } finally {
+      output.flush();
     }
+  }
+
+  /**
+   * Makes the I/O environment that a run does its I/O through: the given one,
+   * with stdout held in an {@link OutputBuffer} and written in batches. The
+   * held output is flushed before each read of an input, so that whoever
+   * reads the output sees the results of all the input read so far, whether
+   * or not more is on its way; and before anything is written to stderr, so
+   * that the results before an error message come before it. ({@link #run}
+   * flushes it at the end, however the run ends.)
+   *
+   * @param {object} io The I/O environment.
+   * @param {OutputBuffer} output The buffer for stdout.
+   * @returns {object} The buffered I/O environment.
+   */
+  static #bufferedIo(io, output) {
+    const write = (fd, text) => {
+      if (fd === 1) {
+        output.write(text);
+      } else {
+        output.flush();
+        io.write(fd, text);
+      }
+    };
+
+    const openSource = (path) => {
+      const input = io.openSource(path);
+
+      return Object.freeze({
+        read: (buffer) => {
+          output.flush();
+          return input.read(buffer);
+        },
+        close: () => input.close()
+      });
+    };
+
+    return Object.freeze({ ...io, write, openSource });
   }
 
   /**
@@ -159,15 +221,6 @@ evaluated; 2 for a usage error.`;
    * @returns {number} The exit status, when the run gets to its natural end.
    */
   static #run(args, io) {
-    if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) {
-      throw FabrivalArgumentError.mustBe('args', 'Array<string>');
-    } else if ((io === null) || (typeof io !== 'object')) {
-      throw FabrivalArgumentError.mustBe('io', 'object');
-    } else if (!Array.isArray(io.argv)
-        || !io.argv.every((a) => typeof a === 'string')) {
-      throw FabrivalArgumentError.mustBe('io.argv', 'Array<string>');
-    }
-
     // `--help` and `--version` take precedence over everything else,
     // including otherwise-invalid arguments. Only arguments before a `--`
     // count.
@@ -404,79 +457,122 @@ evaluated; 2 for a usage error.`;
       ? [text][Symbol.iterator]()
       : text;
 
-    // The pieces are what lie between separators, the last being the text
-    // after the final separator (or the whole of a separator-free text). The
-    // last piece is a string in its own right with a `-separated` variant;
-    // with a `-terminated` one it must be empty, and is not a string.
+    // Each piece the splitter yields ended at a separator, and is a string.
+    // What it returns is the text after the final separator (or the whole of
+    // a separator-free text): a string in its own right with a `-separated`
+    // variant; with a `-terminated` one it must be empty, and is not a
+    // string. The location is needed only for that variant's error.
+    const pieces   = Fvi.#pieces(chunks, newline);
     const location = { line: 1, column: 1 };
-    let   last     = null;
 
-    for (const piece of Fvi.#pieces(chunks, newline)) {
-      if (last !== null) {
-        yield new FabricString(last);
-        Fvi.#advance(location, last, newline ? 'newline' : 'null');
+    for (;;) {
+      const { value: piece, done } = pieces.next();
+
+      if (done) {
+        if (!terminated) {
+          yield new FabricString(piece);
+        } else if (piece !== '') {
+          Fvi.#advance(location, piece, null);
+          throw FabrivalSyntaxError.expected(
+            `${newline ? 'a newline' : 'a null'} at end of input`,
+            { path: name, ...location });
+        }
+
+        return;
       }
-      last = piece;
-    }
 
-    if (!terminated) {
-      yield new FabricString(last ?? '');
-    } else if ((last !== null) && (last !== '')) {
-      Fvi.#advance(location, last, null);
-      throw FabrivalSyntaxError.expected(
-        `${newline ? 'a newline' : 'a null'} at end of input`,
-        { path: name, ...location });
+      yield new FabricString(piece);
+
+      if (terminated) {
+        Fvi.#advance(location, piece, newline ? 'newline' : 'null');
+      }
     }
   }
 
   /**
-   * Splits chunks of text at each separator, yielding the pieces between,
-   * then the piece after the last separator (which is empty when the text
-   * ends with a separator, and the whole text when it holds none). A
-   * `\r\n` is one separator, even across a chunk boundary.
+   * Splits chunks of text at each separator, yielding each piece as soon as
+   * the separator which ends it has been read, and then returning the piece
+   * after the last separator (which is empty when the text ends with a
+   * separator, and the whole text when it holds none). A `\r\n` is one
+   * separator, even across a chunk boundary. Each chunk is searched once,
+   * and a piece that spans chunks is joined once, so the time taken is in
+   * proportion to the length of the text, however long its pieces.
    *
    * @param {Iterator<string>} chunks The chunks.
    * @param {boolean} newline Whether the separator is a newline (else a
    *   null).
-   * @yields {string} Each piece.
+   * @yields {string} Each piece which a separator ends.
+   * @returns {Iterator<string, string>} The generator, whose
+   *   return value is the piece after the last separator.
    */
   static *#pieces(chunks, newline) {
-    let pending = '';
+    // The text of the current piece, from the chunks searched so far.
+    let parts = [];
+    // Whether the last chunk ended with a carriage return, whose newline (if
+    // it is a pair) would be at the start of the next chunk.
+    let afterCR = false;
 
     for (let next = chunks.next(); !next.done; next = chunks.next()) {
-      pending += next.value;
+      const chunk = next.value;
+      let   start = (afterCR && (chunk[0] === '\n')) ? 1 : 0;
 
-      let start = 0;
+      afterCR = false;
 
-      for (let i = 0; i < pending.length; i++) {
-        const c = pending[i];
+      let nextNewline = Fvi.#indexOf(chunk, newline ? '\n' : '\0', start);
+      let nextReturn  = newline ? Fvi.#indexOf(chunk, '\r', start) : Infinity;
 
-        if (newline && (c === '\r')) {
-          if (i === (pending.length - 1)) {
-            // A `\n` may follow in the next chunk; wait for it.
-            break;
+      for (;;) {
+        const at = Math.min(nextNewline, nextReturn);
+
+        if (at === Infinity) {
+          break;
+        }
+
+        parts.push(chunk.slice(start, at));
+        yield (parts.length === 1) ? parts[0] : parts.join('');
+        parts = [];
+        start = at + 1;
+
+        if (at === nextReturn) {
+          if (start === chunk.length) {
+            afterCR = true;
+          } else if (chunk[start] === '\n') {
+            start++;
           }
-          yield pending.slice(start, i);
-          if (pending[i + 1] === '\n') {
-            i++;
-          }
-          start = i + 1;
-        } else if (newline ? (c === '\n') : (c === '\0')) {
-          yield pending.slice(start, i);
-          start = i + 1;
+        }
+
+        // Each search is made again only once it has been passed, so that
+        // the chunk is searched once for each kind of separator.
+        if (nextNewline < start) {
+          nextNewline = Fvi.#indexOf(chunk, newline ? '\n' : '\0', start);
+        }
+
+        if (nextReturn < start) {
+          nextReturn = Fvi.#indexOf(chunk, '\r', start);
         }
       }
 
-      pending = pending.slice(start);
+      if (start < chunk.length) {
+        parts.push(chunk.slice(start));
+      }
     }
 
-    // A `\r` held at the very end is a newline after all.
-    if (newline && pending.endsWith('\r')) {
-      yield pending.slice(0, -1);
-      pending = '';
-    }
+    return parts.join('');
+  }
 
-    yield pending;
+  /**
+   * Finds a character in a string, from a position on.
+   *
+   * @param {string} text The string.
+   * @param {string} char The character.
+   * @param {number} from The position to search from.
+   * @returns {number} The index of the character, or `Infinity` if the
+   *   string has none from the position on.
+   */
+  static #indexOf(text, char, from) {
+    const result = text.indexOf(char, from);
+
+    return (result === -1) ? Infinity : result;
   }
 
   /**

@@ -127,8 +127,8 @@ describe('CharStream', () => {
     expect(stream.scanRun(/a*/y)).toBe('');
     stream.advance();
     stream.skipRun(/ */y);
-    expect(stream.match(/\[:|\[/y)).toBe('[:');
-    expect(stream.match(/\[:|\[/y)).toBeNull();
+    expect(stream.match(/\[:|\[/y, 2)).toBe('[:');
+    expect(stream.match(/\[:|\[/y, 2)).toBeNull();
     expect(stream.peek()).toBe('x');
   });
 
@@ -911,6 +911,68 @@ describe('CharStream over a chunk source', () => {
       .toThrow('3:48: Duplicate key: `k\\n`.');
     expect(() => Fval1Parser.parseOne(chunkySource(text)))
       .toThrow('3:48: Duplicate key: `k\\n`.');
+  });
+
+  test('counts lines and columns the same however the text is split', () => {
+    // The location of each position, counted a character at a time.
+    const expected = (text, position) => {
+      let line   = 1;
+      let column = 1;
+
+      for (let i = 0; i < position; i++) {
+        const c = text[i];
+
+        if ((c === '\r') || ((c === '\n') && (text[i - 1] !== '\r'))) {
+          line++;
+          column = 1;
+        } else if ((c !== '\n')
+            && !(/[\udc00-\udfff]/.test(c) && /[\ud800-\udbff]/.test(text[i - 1] ?? ''))) {
+          column++;
+        }
+      }
+
+      return { line, column };
+    };
+
+    // A fixed-seed linear congruential generator, so every run is the same.
+    let seed = 12345;
+    const random = (n) => {
+      seed = ((seed * 1103515245) + 12345) % 2147483648;
+      return seed % n;
+    };
+
+    const pieces = [
+      'a', 'bc', '\n', '\r', '\r\n', '\n\r', '\u{1f600}', 'é', '\ud800',
+      '\udc00'
+    ];
+
+    for (let n = 0; n < 300; n++) {
+      const text = Array.from(
+        { length: 1 + random(30) }, () => pieces[random(pieces.length)]).join('');
+      const chunks = [];
+
+      for (let at = 0; at < text.length; /* empty */) {
+        const size = 1 + random(7);
+
+        chunks.push(text.slice(at, at + size));
+        at += size;
+      }
+
+      // Starting a value at every position settles the count of the text
+      // let go of so far; the location counts on from there through the
+      // buffer.
+      const stream = new CharStream(chunks[Symbol.iterator]());
+
+      for (let position = 0; position <= text.length; position++) {
+        stream.beginValue();
+
+        const { line, column } = stream.location;
+
+        expect({ text, position, line, column })
+          .toStrictEqual({ text, position, ...expected(text, position) });
+        stream.advance();
+      }
+    }
   });
 
   test('lets go of the text before the current value', () => {

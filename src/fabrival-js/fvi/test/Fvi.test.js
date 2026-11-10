@@ -247,6 +247,108 @@ describe('--read-format', () => {
   });
 });
 
+describe('writing output', () => {
+  const compact = ['--write-format=compact'];
+
+  /**
+   * Runs, with a file (if `chunks` is given) whose bytes arrive in the given
+   * chunks, one per read, as from a producer that writes a little at a time,
+   * logging each read and each write in the order made.
+   *
+   * @param {Array<string>} args The arguments.
+   * @param {?Array<string>} [chunks] The chunks of the file `in.txt`, which
+   *   is read if given.
+   * @returns {{ status: number, events: Array<string> }} The status, and the
+   *   log: `read <byte count>` for each read, and `<fd>: <text>` for each
+   *   write.
+   */
+  function runLogged(args, chunks = null) {
+    const fullArgs = (chunks === null) ? args : [...args, '--read-from=in.txt'];
+    const events   = [];
+    let   at       = 0;
+    const status   = Fvi.run(fullArgs, {
+      version:         'test',
+      argv:            ['fvi', ...fullArgs],
+      isTTY:           false,
+      columns:         null,
+      env:             {},
+      queryBackground: () => null,
+      write:           (fd, text) => events.push(`${fd}: ${text}`),
+      openSource:      () => ({
+        read: (buffer) => {
+          const bytes = new TextEncoder().encode(chunks?.[at++] ?? '');
+
+          buffer.set(bytes);
+          events.push(`read ${bytes.length}`);
+          return bytes.length;
+        },
+        close: () => null
+      })
+    });
+
+    return { status, events };
+  }
+
+  test('writes the results of all the input read so far before reading more', () => {
+    expect(runLogged(compact, ['[1]\n[2]\n', 'true\n"x"\n', '{ a: 1 }\n']))
+      .toStrictEqual({
+        status: 0,
+        events: [
+          'read 8', '1: [1]\n[2]\n',
+          'read 9', '1: true\n"x"\n',
+          'read 9', '1: {a:1}\n',
+          'read 0'
+        ]
+      });
+  });
+
+  test('writes each string of `string` input before reading more', () => {
+    expect(runLogged(['--read-format=string', ...compact], ['a\nb', 'c\r', '\nd\n']))
+      .toStrictEqual({
+        status: 0,
+        events: [
+          'read 3', '1: "a"\n',
+          'read 2', '1: "bc"\n',
+          'read 3', '1: "d"\n',
+          'read 0', '1: ""\n'
+        ]
+      });
+  });
+
+  test('writes the results before an error message', () => {
+    expect(runLogged(compact, ['[1]\n[2]\n]\n[3]\n']))
+      .toStrictEqual({
+        status: 1,
+        events: [
+          'read 14', '1: [1]\n[2]\n',
+          '2: fvi: in.txt:3:1: Unexpected token `]`; expected a value.\n'
+        ]
+      });
+
+    expect(runLogged(['--no-read', ...compact, '1; 2; [1][5]; 3']))
+      .toStrictEqual({
+        status: 1,
+        events: [
+          '1: 1\n2\n',
+          '2: fvi: In step `[5]`: Index 5 out of range (length 1).\n'
+        ]
+      });
+  });
+
+  test('writes in batches of up to `OUTPUT_BUFFER_SIZE` when nothing calls for a write sooner', () => {
+    // Each result is eight characters, `[12345]` and a newline.
+    const count  = 10_000;
+    const values = Array.from({ length: count }, () => '--read-value=[12345]');
+    const result = runLogged([...compact, ...values]);
+    const sizes  = result.events.map((e) => e.length - '1: '.length);
+
+    expect(result.status).toBe(0);
+    expect(result.events.every((e) => e.startsWith('1: [12345]\n'))).toBe(true);
+    expect(sizes).toStrictEqual(
+      [Fvi.OUTPUT_BUFFER_SIZE, (count * 8) - Fvi.OUTPUT_BUFFER_SIZE]);
+  });
+});
+
 describe('--read-format=string', () => {
   const compact = ['--write-format=compact'];
 

@@ -158,9 +158,6 @@ bounded by the engine's call stack. Past the bound, the run ends with
 * **The terminal query.** With `--tty-color-mode=auto`, `fvi` waits up to one
   second for a terminal that answers neither query: see [the color
   mode](./fvi/fvi-tty.md#the-color-mode-and-the-default-palettes).
-* **`--read-format=string` with `multi`.** Splitting takes time that grows
-  faster than the length of a line: a 10 MiB line with no newline takes
-  about 7 seconds, and a 20 MiB one about 20.
 
 ## References
 

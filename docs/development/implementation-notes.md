@@ -81,7 +81,9 @@ FVJ1 encoding's JSON reader) sets the pattern:
 
 * A character stream (`CharStream`) over a source that delivers text
   incrementally (a string, or an iterator of chunks): consumption in order,
-  bounded lookahead (two characters is all the grammar needs), runs scanned
+  bounded lookahead (two characters is all the grammar needs, and the stream
+  pulls no more than a lookup asks for, so that text which ends right after
+  a value is not waited on for more), runs scanned
   by sticky regular expressions, marks for rewinding and for reading back the
   text consumed since, and a buffer that lets go of text as it pulls the next
   chunk. It tracks positions only; lines and columns are worked out when an

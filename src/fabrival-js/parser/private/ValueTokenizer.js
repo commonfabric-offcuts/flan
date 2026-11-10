@@ -1,5 +1,5 @@
 import { FabrivalSyntaxError } from '@this/error';
-import { BaseTokenizer, CharStream } from '@this/lexer';
+import { BaseTokenizer, CharStream, PunctuationSet } from '@this/lexer';
 import { IdentifierUtil, TagSyntax } from '@this/util';
 
 import { StringTokenizer } from '#p/StringTokenizer';
@@ -139,7 +139,7 @@ export class ValueTokenizer extends BaseTokenizer {
     }
 
     const punctuation =
-      this._prot_punctuation(ValueTokenizer.PUNCTUATION_REGEX);
+      this._prot_punctuation(ValueTokenizer.PUNCTUATION_SET);
 
     if (punctuation !== null) {
       return punctuation;
@@ -301,12 +301,11 @@ export class ValueTokenizer extends BaseTokenizer {
   ]);
 
   /**
-   * @type {RegExp} The regex for {@link #PUNCTUATION}, for `BaseTokenizer`'s
-   * `_prot_punctuation()`; the special-context tokenizers of this package
-   * use it too.
+   * @type {PunctuationSet} The set of {@link #PUNCTUATION}, for
+   * `BaseTokenizer`'s `_prot_punctuation()`; the special-context tokenizers
+   * of this package use it too.
    */
-  static PUNCTUATION_REGEX =
-    BaseTokenizer.punctuationRegexFrom(ValueTokenizer.PUNCTUATION);
+  static PUNCTUATION_SET = new PunctuationSet(ValueTokenizer.PUNCTUATION);
 
   /** @type {RegExp} Run regex for the characters that can be in a number. */
   static #NUMBER_RUN_REGEX = /[0-9A-Za-z_.+-]*/y;

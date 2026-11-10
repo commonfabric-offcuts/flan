@@ -1,0 +1,112 @@
+import { FabrivalArgumentError } from '@this/fabrival';
+
+import { OutputBuffer } from '#p/OutputBuffer';
+
+/**
+ * Makes a buffer over a sink that records what it is given.
+ *
+ * @param {number} limit The buffer's limit.
+ * @returns {{ buffer: OutputBuffer, flushed: Array<string> }} The buffer, and
+ *   the text of each flush, in order.
+ */
+function recording(limit) {
+  const flushed = [];
+  const buffer  = new OutputBuffer((text) => flushed.push(text), limit);
+
+  return { buffer, flushed };
+}
+
+describe('constructor', () => {
+  test('requires a sink function and a positive integer limit', () => {
+    const sink = () => null;
+
+    for (const [badSink, badLimit] of [
+      [null, 10], ['x', 10], [sink, 0], [sink, -1], [sink, 1.5], [sink, '10'],
+      [sink, Infinity]
+    ]) {
+      const [anySink, anyLimit] = /** @type {*} */ ([badSink, badLimit]);
+
+      expect(() => new OutputBuffer(anySink, anyLimit))
+        .toThrow(FabrivalArgumentError);
+    }
+  });
+
+  test('makes a frozen, empty buffer', () => {
+    const { buffer } = recording(10);
+
+    expect(Object.isFrozen(buffer)).toBe(true);
+    expect(buffer.length).toBe(0);
+  });
+});
+
+describe('write()', () => {
+  test('holds text below the limit, sending nothing', () => {
+    const { buffer, flushed } = recording(10);
+
+    buffer.write('abc');
+    buffer.write('def');
+    expect(flushed).toStrictEqual([]);
+    expect(buffer.length).toBe(6);
+  });
+
+  test('flushes all the held text, as one string, once it reaches the limit', () => {
+    const { buffer, flushed } = recording(10);
+
+    buffer.write('abcd');
+    buffer.write('efghij');
+    expect(flushed).toStrictEqual(['abcdefghij']);
+    expect(buffer.length).toBe(0);
+
+    buffer.write('a');
+    buffer.write('0123456789xyz');
+    expect(flushed).toStrictEqual(['abcdefghij', 'a0123456789xyz']);
+  });
+
+  test('ignores empty text, and requires a string', () => {
+    const { buffer, flushed } = recording(1);
+
+    buffer.write('');
+    expect(flushed).toStrictEqual([]);
+    expect(() => buffer.write(/** @type {*} */ (5)))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('counts length in UTF-16 code units', () => {
+    const { buffer, flushed } = recording(4);
+
+    buffer.write('\u{1f600}');
+    expect(buffer.length).toBe(2);
+    expect(flushed).toStrictEqual([]);
+    buffer.write('\u{1f600}');
+    expect(flushed).toStrictEqual(['\u{1f600}\u{1f600}']);
+  });
+});
+
+describe('flush()', () => {
+  test('sends the held text, and does nothing with none held', () => {
+    const { buffer, flushed } = recording(100);
+
+    buffer.flush();
+    expect(flushed).toStrictEqual([]);
+
+    buffer.write('a');
+    buffer.write('b');
+    buffer.flush();
+    buffer.flush();
+    expect(flushed).toStrictEqual(['ab']);
+  });
+
+  test('empties the buffer before calling the sink, so text is never sent twice', () => {
+    let   calls  = 0;
+    const buffer = new OutputBuffer(() => {
+      calls++;
+      throw new Error('gone');
+    }, 100);
+
+    buffer.write('a');
+    expect(() => buffer.flush()).toThrow('gone');
+    expect(buffer.length).toBe(0);
+    buffer.flush();
+    expect(calls).toBe(1);
+  });
+});

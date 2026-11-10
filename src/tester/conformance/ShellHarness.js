@@ -1,0 +1,139 @@
+/**
+ * The shell side of the conformance harness, as `conformance/README.md`
+ * ("The harness") specifies it: a directory of wrappers (`fvi`, which runs
+ * the implementation under test, and `quote`) put first on the `PATH`, and
+ * command lines run by `bash -c` in an environment of just that `PATH` and
+ * `HOME`. Node-only. The conformance runner (`run-cli.js`) and the manual's
+ * example check (`../lint/check-examples.js`) both run their command lines
+ * through it.
+ */
+
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { chmod, mkdir, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { env } from 'node:process';
+
+/** The wrappers' directory, and the running of command lines with it. */
+export class ShellHarness {
+  /** @type {string} The wrappers' directory. */
+  #binDir;
+
+  /**
+   * Constructs an instance. Use {@link ShellHarness.make} to make the
+   * wrappers too.
+   *
+   * @param {string} binDir The wrappers' directory, already populated.
+   */
+  constructor(binDir) {
+    this.#binDir = binDir;
+    Object.freeze(this);
+  }
+
+  /** @returns {string} The wrappers' directory. */
+  get binDir() {
+    return this.#binDir;
+  }
+
+  /**
+   * Runs one command line by `bash -c`, with `set -o pipefail` in effect,
+   * in the given working directory, with stdin empty.
+   *
+   * @param {string} commandText The command line.
+   * @param {string} cwd The working directory, which is also `HOME`.
+   * @returns {Promise<{ status: ?number, stdout: Buffer, stderr: Buffer }>}
+   *   The outcome.
+   */
+  run(commandText, cwd) {
+    return new Promise((resolvePromise, reject) => {
+      const child = spawn('bash', ['-c', `set -o pipefail\n${commandText}`], {
+        cwd,
+        env:   { PATH: `${this.#binDir}:${env.PATH ?? ''}`, HOME: cwd },
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      const out = [];
+      const err = [];
+
+      child.stdout.on('data', (chunk) => out.push(chunk));
+      child.stderr.on('data', (chunk) => err.push(chunk));
+      child.on('error', reject);
+      child.on('close', (status) => {
+        resolvePromise({
+          status, stdout: Buffer.concat(out), stderr: Buffer.concat(err)
+        });
+      });
+    });
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * Makes the wrappers' directory, `<runDir>/bin`, and an instance which
+   * runs command lines with it.
+   *
+   * @param {string} runDir The directory for a run's scratch files.
+   * @param {Array<string>} command How to run the implementation under test:
+   *   a command and its arguments.
+   * @returns {Promise<ShellHarness>} The instance.
+   */
+  static async make(runDir, command) {
+    const binDir = join(runDir, 'bin');
+
+    await mkdir(binDir);
+
+    // The command runs from a case's working directory, so a relative path
+    // among its words (as a hand run might give) has to become absolute.
+    const words = command.map(
+      (word) => (word.includes('/') && existsSync(word)) ? resolve(word) : word);
+    const fvi   = `#!/bin/bash\nexec ${words.map(ShellHarness.#shellQuote).join(' ')} "$@"\n`;
+    const quote = '#!/bin/bash\nexec fvi --read-format=string:whole-file value "$@"\n';
+
+    for (const [name, text] of [['fvi', fvi], ['quote', quote]]) {
+      const path = join(binDir, name);
+      await writeFile(path, text);
+      await chmod(path, 0o755);
+    }
+
+    return new ShellHarness(binDir);
+  }
+
+  /**
+   * Runs tasks (typically each running a command line) with a concurrency
+   * limit, preserving order in the result.
+   *
+   * @param {Array<Function>} tasks The tasks, each returning a promise.
+   * @param {number} jobs Maximum concurrency.
+   * @returns {Promise<Array<*>>} The results.
+   */
+  static async runAll(tasks, jobs) {
+    const results = new Array(tasks.length);
+    let   next    = 0;
+
+    async function worker() {
+      while (next < tasks.length) {
+        const i = next++;
+        results[i] = await tasks[i]();
+      }
+    }
+
+    await Promise.all(Array.from({ length: jobs }, worker));
+
+    return results;
+  }
+
+  /**
+   * Quotes a word for the shell.
+   *
+   * @param {string} word The word.
+   * @returns {string} The quoted word.
+   */
+  static #shellQuote(word) {
+    return `'${word.replace(/'/g, '\'\\\'\'')}'`;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

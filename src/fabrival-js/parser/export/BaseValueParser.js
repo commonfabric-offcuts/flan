@@ -107,11 +107,19 @@ export class BaseValueParser extends BaseParser {
    * to do with it (FVAL1 recognizes only `fval1:`; an expression takes
    * none).
    *
-   * @param {object} token The word token just read.
+   * @param {object} token The word token just read, which the stream is
+   *   just past.
    * @returns {?string} The prefix as written, colon included, or `null` if
    *   the word is not one (in which case nothing is consumed).
    */
   _prot_consumeFormatPrefix(token) {
+    // The character right after the word settles most cases without reading
+    // the next token, which may not have arrived yet when the word ends a
+    // line.
+    if (this._prot_stream.peek() !== ':') {
+      return null;
+    }
+
     const colon    = this._prot_peek();
     const adjacent = colon.isPunctuation(':')
       && (colon.position === (token.position + token.text.length));

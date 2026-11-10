@@ -1,6 +1,7 @@
 import { FabrivalArgumentError, FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 
 import { CharStream } from '#x/CharStream';
+import { PunctuationSet } from '#x/PunctuationSet';
 import { Token } from '#x/Token';
 
 /**
@@ -102,13 +103,14 @@ export class BaseTokenizer {
   /**
    * Scans a punctuation token at the current position, if there is one.
    *
-   * @param {RegExp} punctuationRegex The punctuation texts to try, as
-   *   {@link BaseTokenizer.punctuationRegexFrom} makes the regex for them.
+   * @param {PunctuationSet} punctuation The punctuation texts to try.
    * @returns {?Token} The token, or `null` if no punctuation is at the
    *   position (in which case nothing is consumed).
    */
-  _prot_punctuation(punctuationRegex) {
-    return (this.#stream.match(punctuationRegex) === null)
+  _prot_punctuation(punctuation) {
+    const { regex, longest } = punctuation;
+
+    return (this.#stream.match(regex, longest) === null)
       ? null
       : this._prot_token('punctuation', null);
   }
@@ -175,22 +177,6 @@ export class BaseTokenizer {
   //
   // Static members
   //
-
-  /**
-   * Makes the regex that {@link #_prot_punctuation} matches a punctuation set
-   * with: a sticky alternation of the texts, in the given order, so that
-   * listing longer texts first makes the longest match win.
-   *
-   * @param {ReadonlyArray<string>} punctuation The punctuation texts, each no
-   *   longer than `CharStream.MAX_LOOKAHEAD`, longest first.
-   * @returns {RegExp} The regex.
-   */
-  static punctuationRegexFrom(punctuation) {
-    const alternatives =
-      punctuation.map((p) => p.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&'));
-
-    return new RegExp(alternatives.join('|'), 'y');
-  }
 
   static {
     Object.freeze(this);

@@ -62,22 +62,21 @@ $ fvi --no-read --write-format=debug 'globals' one
     "one"
   ],
   argv: [
-    "fvi",
+    ...,
     "--no-read",
     "--write-format=debug",
     "globals",
     "one"
   ],
   env: {
-    HOME: "/home/someone",
-    PATH: "/usr/bin:/bin"
+    ...
   }
 }
 ```
 
-(What `argv[0]` and `env` hold depends on the host.) [JSON](../formats/json.md)
-refuses it as it refuses every instance, and [FVJ1](../formats/fvj1.md)
-refuses its tag, as FVAL1 does.
+(The second example's `argv[0]` and `env` are elided; they depend on the
+host.) [JSON](../formats/json.md) refuses it as it refuses every instance,
+and [FVJ1](../formats/fvj1.md) refuses its tag, as FVAL1 does.
 
 ## Examples
 

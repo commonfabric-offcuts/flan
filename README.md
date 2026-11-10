@@ -49,9 +49,12 @@ true
 
 * [`docs/manual`](./docs/manual): the manual, covering the
   [data model](./docs/manual/data-model/README.md) (each type's syntax,
-  output, and accessors, and hashing), the [formats](./docs/manual/formats)
-  (FVAL1 with its lexical structure, output forms, and grammar; FVJ1; JSON;
-  `debug`), [Flan](./docs/manual/flan/README.md) (the language), the
+  output, and accessors, and hashing), the formats
+  ([FVAL1](./docs/manual/formats/fval1/README.md) with its lexical structure,
+  output forms, and grammar; [FVJ1](./docs/manual/formats/fvj1.md);
+  [JSON](./docs/manual/formats/json.md);
+  [`debug`](./docs/manual/formats/debug.md)),
+  [Flan](./docs/manual/flan/README.md) (the language), the
   [runtime library](./docs/manual/runtime/README.md), the
   [`fvi` CLI tool](./docs/manual/fvi/README.md), the
   [`fabrival` library](./docs/manual/fabrival.md), and the

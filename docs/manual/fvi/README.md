@@ -112,12 +112,15 @@ Zero values is fine: there is no output, and the run succeeds.
 The series is read from stdin unless one or more `--read-from=<path>` options
 are given; see below.
 
-Input is read incrementally, and each value is processed, and its result
-written, as soon as it has been read: a value in a stream is written before
-the rest of the input arrives, and an input of any length is read in memory
-bounded by its longest value. Processing stops at the first value that
-cannot be parsed or (if an expression is given) evaluated, with an error
-after any output already produced for the values before it.
+Input is read incrementally, and each value is processed as soon as it has
+been read, along with at most one character after it (so a value that ends
+a line is processed once that line has arrived). Results are written in
+batches, and every result is written before `fvi` reads, or waits for, more
+input: a value in a stream is written before the rest of the input arrives,
+and an input of any length is read in memory bounded by its longest value.
+Processing stops at the first value that cannot be parsed or (if an
+expression is given) evaluated, with an error after any output already
+produced for the values before it.
 
 ```
 $ fvi <<<$'true\nfalse'
@@ -173,6 +176,7 @@ the order given, each as its own series of items (a value, or a string, cannot
 straddle the boundary between two files), and `-` can be mixed freely with
 file names.
 
+<!-- examples: skip: reads files the page does not provide -->
 ```
 $ fvi --read-from=first.txt --read-from=second.txt
 ...
@@ -193,6 +197,7 @@ one value. Zero values and more than one value are both errors. The input is
 stdin by default, or the one file named by `--read-from=<path>`; with this
 variant the option may not be repeated.
 
+<!-- examples: skip: reads files the page does not provide -->
 ```
 $ fvi --read-format=fval1:whole-file --read-from=config.txt 'value["port"]'
 8080
@@ -221,7 +226,7 @@ $ printf 'hello\nworld' | fvi --read-format=string:whole-file
 "hello\nworld"
 
 $ fvi --tty-color=on:ansi16 --write-format=compact <<<'[1]' | fvi --read-format=string:whole-file
-"[\e[31m1\e[0m]\n"
+"[\e[34m1\e[0m]\n"
 ```
 
 With `multi` (the default), the text splits into a series of strings, at
@@ -252,7 +257,10 @@ $ printf 'a\nb\n' | fvi --read-format=string --write-format=compact
 $ printf 'a\nb\n' | fvi --read-format=string:newline-terminated --write-format=compact
 "a"
 "b"
+```
 
+<!-- examples: skip: reads the host's files -->
+```
 $ find . -name '*.txt' -print0 | fvi --read-format=string:null-terminated
 ...
 ```
@@ -443,7 +451,7 @@ of its expressions, is a usage error, found before any input is read.
 $ fvi 'value[0]' <<<$'[1]\n[2]\n[]\n[4]'
 1
 2
-<error>
+fvi: stdin: In step `[0]`: Index 0 out of range (length 0).
 ```
 
 ### Loading the program from a file
@@ -458,6 +466,7 @@ expression. It combines with `--read-value`, `--read-from`, and
 `--arg-format` as an expression argument does. A program file takes the
 suffix `.flan` by convention; `fvi` does not check it.
 
+<!-- examples: skip: reads files the page does not provide -->
 ```
 $ cat prog.flan
 // The type of each value, then the arguments.
@@ -666,6 +675,7 @@ colors, and the `--tty-*` options control all of it. The
 to stdout. Either one does nothing else: no input is read, no expression is
 evaluated, and the exit status is zero.
 
+<!-- examples: skip: the version varies -->
 ```
 $ fvi --version
 fvi <version>
@@ -764,6 +774,7 @@ page specifies; for a program loaded with `--load-from`, the location is
 
 Pretty-print a value held in a file, or normalize it to a canonical spelling:
 
+<!-- examples: skip: reads files the page does not provide -->
 ```
 $ fvi < some-value.txt
 $ fvi --write-format=compact < some-value.txt > some-value.compact.txt
@@ -771,6 +782,7 @@ $ fvi --write-format=compact < some-value.txt > some-value.compact.txt
 
 Pull one field out of a value:
 
+<!-- examples: skip: reads files the page does not provide -->
 ```
 $ fvi 'value["config"]["port"]' < service.txt
 8080
@@ -779,6 +791,7 @@ $ fvi 'value["config"]["port"]' < service.txt
 Validate that a file holds exactly one well-formed value, caring only about
 the exit status:
 
+<!-- examples: skip: reads files the page does not provide -->
 ```
 $ if fvi --read-format=fval1:whole-file < candidate.txt > /dev/null; then
     echo valid
