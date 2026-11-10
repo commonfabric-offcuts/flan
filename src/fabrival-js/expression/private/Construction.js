@@ -98,7 +98,8 @@ export class Construction {
    *   options, as `Expression.evaluate()` takes them.
    * @returns {BaseFabricValue} The value.
    * @throws {Error} Thrown (as a `FabrivalRuntimeError`) if a part fails,
-   *   or its result is not of a type its position takes.
+   *   or its result is not of a type its position takes, or an array would
+   *   be longer than `FabricArray.MAX_LENGTH`.
    */
   evaluate(env, options = null) {
     const parts = this.#parts;
@@ -112,9 +113,16 @@ export class Construction {
             const count =
               /** @type {FabricInteger} */ (item.evaluate(env, options));
 
+            if (count.value
+                > BigInt(FabricArray.MAX_LENGTH - elements.length)) {
+              throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
+            }
+
             for (let i = 0n; i < count.value; i++) {
               elements.push(Hole.INSTANCE);
             }
+          } else if (elements.length === FabricArray.MAX_LENGTH) {
+            throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
           } else {
             elements.push(Construction.#valueOf(item, env, options));
           }

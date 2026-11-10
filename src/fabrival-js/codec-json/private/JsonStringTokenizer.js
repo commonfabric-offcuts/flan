@@ -1,5 +1,5 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
-import { BaseTokenizer } from '@this/lexer';
+import { BaseTokenizer, TextBuilder } from '@this/lexer';
 
 /**
  * Tokenizer for the contents of a JSON string literal: `chars` runs and
@@ -28,7 +28,6 @@ export class JsonStringTokenizer extends BaseTokenizer {
    */
   readString() {
     const stream = this._prot_stream;
-    let   result = '';
 
     if (stream.peek() !== '"') {
       throw FabrivalArgumentError.streamNotAt('an opening `"`');
@@ -36,20 +35,38 @@ export class JsonStringTokenizer extends BaseTokenizer {
 
     stream.advance();
 
-    for (;;) {
+    // Most strings are a few pieces (runs and escapes), and are built by
+    // appending to a string; a string of many pieces is built the rest of
+    // the way by a `TextBuilder`, which keeps its memory in proportion to its
+    // length.
+    let result = '';
+
+    for (let pieces = 0; pieces < TextBuilder.MIN_PIECES; pieces += 2) {
       result += this.#scanChars();
 
-      const c = stream.peek();
+      const piece = this.#scanStop();
 
-      if (c === '"') {
-        stream.advance();
+      if (piece === null) {
         return result;
-      } else if (c === '\\') {
-        result += this.#scanEscape();
-      } else {
-        // `#scanChars()` stops only at a quote, a backslash, or the end.
-        throw FabrivalSyntaxError.unterminatedString(stream.location);
       }
+
+      result += piece;
+    }
+
+    const builder = new TextBuilder();
+
+    builder.add(result);
+
+    for (;;) {
+      builder.add(this.#scanChars());
+
+      const piece = this.#scanStop();
+
+      if (piece === null) {
+        return builder.text;
+      }
+
+      builder.add(piece);
     }
   }
 
@@ -86,6 +103,29 @@ export class JsonStringTokenizer extends BaseTokenizer {
     }
 
     return result;
+  }
+
+  /**
+   * Scans what stops a run of characters that stand for themselves (see
+   * {@link #scanChars}): the closing quote or an escape.
+   *
+   * @returns {?string} The text the escape stands for, or `null` for the
+   *   closing quote, which is consumed.
+   * @throws {FabrivalSyntaxError} Thrown at the end of the text.
+   */
+  #scanStop() {
+    const stream = this._prot_stream;
+    const c      = stream.peek();
+
+    if (c === '"') {
+      stream.advance();
+      return null;
+    } else if (c === '\\') {
+      return this.#scanEscape();
+    }
+
+    // `#scanChars()` stops only at a quote, a backslash, or the end.
+    throw FabrivalSyntaxError.unterminatedString(stream.location);
   }
 
   /**

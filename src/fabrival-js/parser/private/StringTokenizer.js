@@ -1,5 +1,5 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
-import { BaseTokenizer } from '@this/lexer';
+import { BaseTokenizer, TextBuilder } from '@this/lexer';
 
 /**
  * Tokenizer for string literals. {@link #next} tokenizes the contents, with
@@ -28,7 +28,6 @@ export class StringTokenizer extends BaseTokenizer {
    */
   readString() {
     const stream = this._prot_stream;
-    let   result = '';
 
     if (stream.peek() !== '"') {
       throw FabrivalArgumentError.streamNotAt('an opening `"`');
@@ -36,20 +35,38 @@ export class StringTokenizer extends BaseTokenizer {
 
     stream.advance();
 
-    for (;;) {
-      result += this.#scanChars();
+    // Most strings are a few pieces (runs, escapes, and line breaks), and
+    // are built by appending to a string; a string of many pieces is built
+    // the rest of the way by a `TextBuilder`, which keeps its memory in
+    // proportion to its length.
+    let result = '';
 
-      const c = stream.peek();
+    for (let pieces = 0; pieces < TextBuilder.MIN_PIECES; pieces += 2) {
+      result += this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX);
 
-      if (c === '"') {
-        stream.advance();
+      const piece = this.#scanStop();
+
+      if (piece === null) {
         return result;
-      } else if (c === '\\') {
-        result += this.#scanEscape();
-      } else {
-        // `#scanChars()` stops only at a quote, a backslash, or the end.
-        throw FabrivalSyntaxError.unterminatedString(stream.location);
       }
+
+      result += piece;
+    }
+
+    const builder = new TextBuilder();
+
+    builder.add(result);
+
+    for (;;) {
+      builder.add(this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX));
+
+      const piece = this.#scanStop();
+
+      if (piece === null) {
+        return builder.text;
+      }
+
+      builder.add(piece);
     }
   }
 
@@ -70,42 +87,64 @@ export class StringTokenizer extends BaseTokenizer {
       return this._prot_token(kind, this.#scanEscape());
     }
 
-    return this._prot_token('chars', this.#scanChars());
-  }
-
-  /**
-   * Scans a run of characters that stand for themselves (possibly empty),
-   * stopping at a quote, a backslash, or the end of the text. A raw line
-   * break in the run (`\n`, `\r`, or `\r\n`) is one newline.
-   *
-   * @returns {string} The run.
-   * @throws {FabrivalSyntaxError} Thrown at a control character which may
-   *   not appear raw in a string.
-   */
-  #scanChars() {
-    const stream = this._prot_stream;
-    let   result = '';
+    // Runs of characters that stand for themselves, and the raw line breaks
+    // between them, up to a quote, a backslash, or the end.
+    const chars = new TextBuilder();
 
     for (;;) {
-      result += this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX);
+      chars.add(this._prot_scanRun(StringTokenizer.#CHARS_RUN_REGEX));
 
       const next = stream.peek();
 
-      if (next === '\r') {
-        // A raw line break is one newline, whether written as `\n`, `\r`, or
-        // `\r\n`; the run regex passes `\n` through as itself, so only the
-        // `\r` forms need normalizing here.
+      if ((next === '"') || (next === '\\') || (next === '')) {
+        return this._prot_token('chars', chars.text);
+      }
+
+      // A raw line break, or a control character, which this throws for.
+      chars.add(/** @type {string} */ (this.#scanStop()));
+    }
+  }
+
+  /**
+   * Scans what stops a run of characters that stand for themselves: the
+   * closing quote, an escape or a line continuation, or a raw line break
+   * (`\n` passes through a run as itself; `\r` or `\r\n` is one newline).
+   *
+   * @returns {?string} The text it stands for (empty for a continuation),
+   *   or `null` for the closing quote, which is consumed.
+   * @throws {FabrivalSyntaxError} Thrown at the end of the text, or at a
+   *   control character which may not appear raw in a string.
+   */
+  #scanStop() {
+    const stream = this._prot_stream;
+    const c      = stream.peek();
+
+    switch (c) {
+      case '"': {
+        stream.advance();
+        return null;
+      }
+
+      case '\\': {
+        return this.#scanEscape();
+      }
+
+      case '\r': {
         stream.advance();
         if (stream.peek() === '\n') {
           stream.advance();
         }
-        result += '\n';
-      } else if ((next !== '"') && (next !== '\\') && (next !== '')) {
+        return '\n';
+      }
+
+      case '': {
+        throw FabrivalSyntaxError.unterminatedString(stream.location);
+      }
+
+      default: {
         // The run stopped at a control character.
         throw FabrivalSyntaxError.stringControlCharacter(
-          next.charCodeAt(0), stream.location);
-      } else {
-        return result;
+          c.charCodeAt(0), stream.location);
       }
     }
   }

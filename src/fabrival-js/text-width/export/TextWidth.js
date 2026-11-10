@@ -81,13 +81,39 @@ export class TextWidth {
    * @returns {number} The width.
    */
   static of(text) {
-    let width = 0;
-
-    for (const cell of TextWidth.cells(text)) {
-      width += cell.width;
+    if (typeof text !== 'string') {
+      throw FabrivalArgumentError.mustBe('text', 'string');
     }
 
-    return width;
+    // The cells as `cells()` finds them, summed as they are found rather
+    // than kept, so that this costs no memory however long the text is. An
+    // escape sequence's cell has no width.
+    let result    = 0;
+    let belSearch = null;
+    let stSearch  = null;
+    let runStart  = 0;
+
+    for (let i = 0; i < text.length; i++) {
+      if (text.charCodeAt(i) !== 0x1b) {
+        continue;
+      }
+
+      belSearch ??= new ForwardSearch(text, '\x07');
+      stSearch  ??= new ForwardSearch(text, '\x1b\\');
+
+      const length =
+        TextWidth.#escapeLengthAt(text, i, belSearch, stSearch);
+
+      if (length === 0) {
+        continue;
+      }
+
+      result  += TextWidth.#widthOfClusters(text.slice(runStart, i));
+      i       += length - 1;
+      runStart = i + 1;
+    }
+
+    return result + TextWidth.#widthOfClusters(text.slice(runStart));
   }
 
   /**
@@ -100,6 +126,23 @@ export class TextWidth {
     for (const { segment } of TextWidth.#SEGMENTER.segment(run)) {
       result.push(new TextCell(segment, TextWidth.#widthOfCluster(segment)));
     }
+  }
+
+  /**
+   * Gets the width of a run of text, the sum of its grapheme clusters'
+   * widths.
+   *
+   * @param {string} run The text, holding no recognized escape sequence.
+   * @returns {number} The width.
+   */
+  static #widthOfClusters(run) {
+    let result = 0;
+
+    for (const { segment } of TextWidth.#SEGMENTER.segment(run)) {
+      result += TextWidth.#widthOfCluster(segment);
+    }
+
+    return result;
   }
 
   /**

@@ -22,6 +22,16 @@ import { MinimalLocator } from '#p/MinimalLocator';
  * token. There is no access to the text as a whole and no seeking to an
  * arbitrary position.
  *
+ * **Long spans.** The text consumed since the oldest live mark or the start of
+ * the current token is held as the chunks it arrived in, not joined into the
+ * buffer, so that the buffer the scanning methods work on stays about a chunk
+ * long however long a token is. A token millions of characters long is then
+ * read in time and memory in proportion to its length: each chunk is copied a
+ * bounded number of times, and the strings the stream gives out (a run, a
+ * token's text) are made of pieces of the chunks rather than of copies of
+ * everything held. Only rewinding into the held text (to a mark, or to the
+ * start of the token) joins it back into the buffer.
+ *
  * **Positions, not locations.** While reading, the stream tracks only the
  * absolute position (in UTF-16 code units from the start of the text); it
  * counts no lines or columns. A syntax error's location is worked out when the
@@ -62,6 +72,17 @@ export class CharStream {
 
   /** @type {number} The current position, as an index into the buffer. */
   #index = 0;
+
+  /**
+   * @type {Array<string>} The held text: consumed text just before the
+   * buffer that a live mark or the current token still needs, in order, in
+   * the pieces it was let out of the buffer in. It runs from
+   * {@link #heldStart} to {@link #bufferStart}.
+   */
+  #held = [];
+
+  /** @type {number} The absolute position of the first held character. */
+  #heldStart = 0;
 
   /** @type {boolean} Whether the source has delivered its last chunk. */
   #exhausted = false;
@@ -201,7 +222,8 @@ export class CharStream {
    *   or `null`.
    */
   locationAt(position) {
-    const lineColumn = this.#locator.lineColumnAt(position, this.#buffer);
+    const lineColumn = this.#locator.lineColumnAt(
+      position, this.#heldFrom(this.#heldStart) + this.#buffer);
 
     return Object.freeze({
       path:       this.#path,
@@ -288,7 +310,7 @@ export class CharStream {
    * Rewinds to the start of the current token, per {@link #startToken}.
    */
   resetToken() {
-    this.#index = this.#tokenStart - this.#bufferStart;
+    this.#rewind(this.#tokenStart);
   }
 
   /**
@@ -306,7 +328,8 @@ export class CharStream {
    */
   retainedTextFrom(position) {
     return this.#locator.textFrom(
-      position, this.#buffer.slice(0, this.#index));
+      position,
+      this.#heldFrom(this.#heldStart) + this.#buffer.slice(0, this.#index));
   }
 
   /**
@@ -388,19 +411,17 @@ export class CharStream {
    * @returns {string} The text.
    */
   tokenText() {
-    const start = this.#tokenStart - this.#bufferStart;
-
-    return this.#buffer.slice(start, this.#index);
+    return this.#textFrom(this.#tokenStart);
   }
 
   /**
-   * Gets how much text is buffered. For unit tests, which check that the
-   * buffer stays bounded.
+   * Gets how much text is buffered, held text included. For unit tests,
+   * which check that the buffer stays bounded.
    *
    * @returns {number} The buffered length, in UTF-16 code units.
    */
   _testing_bufferLength() {
-    return this.#buffer.length;
+    return (this.#bufferStart - this.#heldStart) + this.#buffer.length;
   }
 
   /**
@@ -488,35 +509,129 @@ export class CharStream {
    * @param {number} position The absolute position.
    */
   #rewind(position) {
+    if (position < this.#bufferStart) {
+      // Back into the held text, which goes back into the buffer.
+      this.#buffer      = this.#held.join('') + this.#buffer;
+      this.#bufferStart = this.#heldStart;
+      this.#held        = [];
+    }
+
     this.#index = position - this.#bufferStart;
   }
 
   /**
-   * Gets the buffered text from an absolute position up to the current
-   * position. Called only by instances of `Mark`.
+   * Gets the held text from an absolute position on, through the start of
+   * the buffer. The pieces are concatenated, not copied into one string, so
+   * that this costs time and memory in proportion to their number, not their
+   * length.
    *
-   * @param {number} position The absolute position, at or after the buffer
-   *   start.
-   * @returns {string} The text.
+   * @param {number} position The absolute position, at or after the start of
+   *   the held text.
+   * @returns {string} The text, empty if the position is at or after the
+   *   start of the buffer.
    */
-  #textFrom(position) {
-    return this.#buffer.slice(position - this.#bufferStart, this.#index);
+  #heldFrom(position) {
+    const held   = this.#held;
+    let   at     = this.#heldStart;
+    let   result = '';
+    let   i      = 0;
+
+    // Skip the pieces wholly before the position.
+    for (; (i < held.length) && ((at + held[i].length) <= position); i++) {
+      at += held[i].length;
+    }
+
+    if (i < held.length) {
+      result = held[i].slice(position - at);
+
+      for (i++; i < held.length; i++) {
+        result += held[i];
+      }
+    }
+
+    return result;
   }
 
   /**
-   * Lets go of the buffered text before the oldest live mark, the current
-   * token's start, and the current position, handing it to the locator.
+   * Gets the text from an absolute position up to the current position.
+   * Called by {@link #tokenText}, and by instances of `Mark`.
+   *
+   * @param {number} position The absolute position, at or after the start of
+   *   the held text.
+   * @returns {string} The text.
+   */
+  #textFrom(position) {
+    const start = position - this.#bufferStart;
+
+    return (start >= 0)
+      ? this.#buffer.slice(start, this.#index)
+      : this.#heldFrom(position) + this.#buffer.slice(0, this.#index);
+  }
+
+  /**
+   * Lets go of the text before the oldest live mark, the current token's
+   * start, and the current position, handing it to the locator; and moves
+   * the consumed text after that point out of the buffer, into the held
+   * text, so that the buffer keeps only what is not yet consumed.
    */
   #trim() {
-    const marked = (this.#markDepth === 0) ? Infinity : this.#markFloor;
-    const floor  = Math.min(this.position, this.#tokenStart, marked);
-    const cut    = floor - this.#bufferStart;
+    const marked  = (this.#markDepth === 0) ? Infinity : this.#markFloor;
+    const floor   = Math.min(this.position, this.#tokenStart, marked);
+    const locator = this.#locator;
+    const held    = this.#held;
+
+    // Let go of the held pieces before the floor, the last of them perhaps
+    // in part.
+    if ((held.length !== 0) && (this.#heldStart < floor)) {
+      let dropped = 0;
+
+      for (; dropped < held.length; dropped++) {
+        const piece = held[dropped];
+        const cut   = floor - this.#heldStart;
+
+        if (cut < piece.length) {
+          if (cut > 0) {
+            locator.discard(piece.slice(0, cut));
+            held[dropped]   = piece.slice(cut);
+            this.#heldStart = floor;
+          }
+          break;
+        }
+
+        locator.discard(piece);
+        this.#heldStart += piece.length;
+      }
+
+      held.splice(0, dropped);
+    }
+
+    const index = this.#index;
+
+    if (index === 0) {
+      return;
+    }
+
+    const buffer = this.#buffer;
+    const cut    = Math.max(floor - this.#bufferStart, 0);
 
     if (cut > 0) {
-      this.#locator.discard(this.#buffer.slice(0, cut));
-      this.#buffer       = this.#buffer.slice(cut);
-      this.#bufferStart  = floor;
-      this.#index       -= cut;
+      locator.discard(buffer.slice(0, cut));
+    }
+
+    if (index > cut) {
+      if (held.length === 0) {
+        this.#heldStart = this.#bufferStart + cut;
+      }
+
+      held.push(buffer.slice(cut, index));
+    }
+
+    this.#buffer       = buffer.slice(index);
+    this.#bufferStart += index;
+    this.#index        = 0;
+
+    if (held.length === 0) {
+      this.#heldStart = this.#bufferStart;
     }
   }
 

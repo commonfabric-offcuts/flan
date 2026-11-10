@@ -89,6 +89,17 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A construction of an array longer than this implementation can hold, as
+   * a hole count can make one: an implementation limit, not a rule of Flan.
+   *
+   * @param {number} max The most elements an array can hold.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static arrayTooLong(max) {
+    return new FabrivalRuntimeError(`Array too long: more than ${max} elements.`);
+  }
+
+  /**
    * A construction's hole count which is an integer less than 1.
    *
    * @returns {FabrivalRuntimeError} The error.

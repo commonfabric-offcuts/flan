@@ -86,9 +86,15 @@ FVJ1 encoding's JSON reader) sets the pattern:
   a value is not waited on for more), runs scanned
   by sticky regular expressions, marks for rewinding and for reading back the
   text consumed since, and a buffer that lets go of text as it pulls the next
-  chunk. It tracks positions only; lines and columns are worked out when an
-  error asks (see "Readers", below). It knows nothing of the grammar;
-  whitespace and comments are the tokenizers' business.
+  chunk. Text that a mark or the current token still needs is held as the
+  chunks it came in, not joined into the buffer, and a token's runs and
+  text are made of pieces of those chunks, so that a token of millions of
+  characters reads in time and memory in proportion to its length; the
+  string tokenizers likewise assemble a value with many escapes through a
+  `TextBuilder`, which joins short pieces in batches. It tracks positions
+  only; lines and columns are worked out when an error asks (see "Readers",
+  below). It knows nothing of the grammar; whitespace and comments are the
+  tokenizers' business.
 * Several tokenizers over that one stream, not one modal tokenizer: the
   ordinary one (`ValueTokenizer`: punctuation including the two-character
   delimiters, numbers, strings, words, symbols), one for the inside of a bytes

@@ -14,7 +14,12 @@
  * inputs, and a `run` function that calls the code under test on one input a
  * given number of times (its `callsPerRun`, or {@link CALLS_PER_RUN} by
  * default); each input is timed on its own, and reported in nanoseconds per
- * call. Usage: `node run.js <tree-dir>
+ * call. A memory case (`kind: 'memory'`) also has its own named inputs, and
+ * a `run` function that reads one input once, calling a sampling function
+ * as it goes; each input is measured on its own, after a garbage
+ * collection, and reported as the heap's peak growth while it was read, in
+ * bytes per character of its text (and the time the read took).
+ * Usage: `node run.js <tree-dir>
  * [--time=<ms>] [--only=<text>] [--styled] [--dump=<dir>]`, where
  * `<tree-dir>` is a built product tree under `out/` (so that its packages
  * resolve). `--time` is how long to time each case (default 1000), after a
@@ -30,6 +35,8 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { argv, exit } from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { getHeapStatistics, setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 
 import { documents } from './documents.js';
 
@@ -142,15 +149,19 @@ async function importFrom(treeDir, ...path) {
  *   write?: (value: *) => *, prepare?: (text: string) => *,
  *   read?: (input: *, stream: boolean) => void,
  *   inputs?: ReadonlyArray<{ name: string, input: * }>,
- *   run?: (input: *, count: number) => number,
+ *   run?: (input: *, arg: *) => number,
  *   callsPerRun?: number }} TypeBenchCase A benchmark case, as a package's
  *   `bench/*.bench.js` exports it in `CASES`: a writing case (`write`), a
  *   reading case (`kind: 'read'`, with `write`, `read`, and optionally
- *   `prepare`), or a call case (`kind: 'call'`, with `inputs` and `run`,
- *   which calls the code under test `count` times on one input and returns
+ *   `prepare`), a call case (`kind: 'call'`, with `inputs` and `run`, which
+ *   calls the code under test `count` times on one input and returns
  *   something derived from the results, so that the calls cannot be
  *   optimized away; and optionally `callsPerRun`, for calls slow enough that
- *   fewer than {@link CALLS_PER_RUN} make a timed run).
+ *   fewer than {@link CALLS_PER_RUN} make a timed run), or a memory case
+ *   (`kind: 'memory'`, with `inputs`, optionally `prepare`, which makes what
+ *   is read of an input before the measuring, and `run`, which reads it
+ *   once, calling the sampling function it is given as it goes, and returns
+ *   the length of its text).
  */
 
 /**
@@ -280,6 +291,50 @@ function timeCallCase(benchCase, options) {
 }
 
 /**
+ * Measures a memory case over each of its inputs, reporting the heap's peak
+ * growth while each is read, in bytes per character of its text: the most
+ * heap in use at any sample (taken by the case as it reads, and once after)
+ * less what was in use after a garbage collection before the read.
+ *
+ * @param {TypeBenchCase} benchCase The case, a memory case (so `inputs` and
+ *   `run` are there).
+ * @param {{ only: string }} options The options.
+ */
+function measureMemoryCase(benchCase, options) {
+  const run = /** @type {(input: *, sample: () => void) => number} */
+    (benchCase.run);
+
+  // Node makes the collector callable only by a flag; this sets the flag
+  // and gets the function it exposes.
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc');
+
+  for (const { name: inputName, input } of benchCase.inputs ?? []) {
+    const name = `${benchCase.name}/${inputName}`;
+
+    if (!name.includes(options.only)) {
+      continue;
+    }
+
+    const prepared = benchCase.prepare ? benchCase.prepare(input) : input;
+
+    gc();
+
+    const base   = getHeapStatistics().used_heap_size;
+    let   peak   = base;
+    const sample = () => {
+      peak = Math.max(peak, getHeapStatistics().used_heap_size);
+    };
+    const start  = performance.now();
+    const length = run(prepared, sample);
+    const msec   = performance.now() - start;
+
+    console.log(`${name.padEnd(40)} ${formatted((peak - base) / length)} `
+      + `B/char ${formatted(msec)} ms`);
+  }
+}
+
+/**
  * Formats a number for the report, with three significant digits.
  *
  * @param {number} n The number.
@@ -320,6 +375,9 @@ async function main() {
   for (const benchCase of cases) {
     if (benchCase.kind === 'call') {
       timeCallCase(benchCase, options);
+      continue;
+    } else if (benchCase.kind === 'memory') {
+      measureMemoryCase(benchCase, options);
       continue;
     }
 

@@ -175,6 +175,18 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * An array longer than this implementation can hold, as a hole run can
+   * make one: an implementation limit, not a rule of the formats.
+   *
+   * @param {number} max The most elements an array can hold.
+   * @param {object} location Where: the count that would pass the limit.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static arrayTooLong(max, location) {
+    return new FabrivalSyntaxError(`Array too long: more than ${max} elements.`, location);
+  }
+
+  /**
    * A hole count (`void * <N>`) which is not a positive integer.
    *
    * @param {object} location Where.

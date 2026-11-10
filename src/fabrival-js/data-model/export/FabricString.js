@@ -36,9 +36,28 @@ export class FabricString extends BaseFabricValue {
     return TextWidth.of(this.#value);
   }
 
-  /** @returns {number} The length, in code points. */
+  /**
+   * @returns {number} The length, in code points: counted in place, so that
+   * it costs no memory however long the string is.
+   */
   get length() {
-    return this.#codePoints().length;
+    const value = this.#value;
+
+    if (!FabricString.#SURROGATE_REGEX.test(value)) {
+      return value.length;
+    }
+
+    let result = 0;
+
+    for (let i = 0; i < value.length; i++) {
+      result++;
+
+      if (FabricString.#isPairAt(value, i)) {
+        i++;
+      }
+    }
+
+    return result;
   }
 
   /** @returns {number} The length, in code points (same as `length`). */
@@ -81,19 +100,22 @@ export class FabricString extends BaseFabricValue {
    * @returns {FabricString} The code point.
    */
   ['_model_[]'](key) {
-    const codePoints = this.#codePoints();
-    const index      = this._prot_indexFromKey(key, codePoints.length);
+    const value = this.#value;
+    const index = this._prot_indexFromKey(key, this.length);
 
-    return new FabricString(codePoints[index]);
-  }
+    if (!FabricString.#SURROGATE_REGEX.test(value)) {
+      return new FabricString(value[index]);
+    }
 
-  /**
-   * Gets the value split into code points.
-   *
-   * @returns {Array<string>} The code points, each a one-code-point string.
-   */
-  #codePoints() {
-    return [...this.#value];
+    // Walk to the code point, in place.
+    let at = 0;
+
+    for (let i = 0; i < index; i++) {
+      at += FabricString.#isPairAt(value, at) ? 2 : 1;
+    }
+
+    return new FabricString(
+      value.slice(at, at + (FabricString.#isPairAt(value, at) ? 2 : 1)));
   }
 
   //
@@ -102,6 +124,12 @@ export class FabricString extends BaseFabricValue {
 
   /** @override */
   static TYPE_NAME = 'string';
+
+  /**
+   * @type {RegExp} Matcher for a surrogate, either half. A string without one
+   * has a code point per code unit.
+   */
+  static #SURROGATE_REGEX = /[\ud800-\udfff]/;
 
   /**
    * Gets an instance for the given value, which may be a JS `string` or
@@ -121,6 +149,26 @@ export class FabricString extends BaseFabricValue {
     }
 
     throw FabrivalArgumentError.mustBeOneOf('value', ['string', 'FabricString']);
+  }
+
+  /**
+   * Indicates whether a surrogate pair (a high surrogate followed by a low
+   * one, which together are one code point) starts at an index.
+   *
+   * @param {string} value The string.
+   * @param {number} at The index.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isPairAt(value, at) {
+    const c = value.charCodeAt(at);
+
+    if ((c < 0xd800) || (c > 0xdbff)) {
+      return false;
+    }
+
+    const next = value.charCodeAt(at + 1);
+
+    return (next >= 0xdc00) && (next <= 0xdfff);
   }
 
   static {

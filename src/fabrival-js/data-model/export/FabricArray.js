@@ -114,6 +114,15 @@ export class FabricArray extends BaseFabricValue {
   /** @override */
   static HAS_PRIMITIVE_FORM = false;
 
+  /**
+   * @type {number} The most elements, holes included, that an array can
+   * hold in this implementation: 2^27, the bound the JS engine (V8) puts on
+   * an array's backing store. Not a rule of the data model; a reader refuses
+   * a longer array (which a hole run can make cheaply) with an error of its
+   * own rather than letting the engine's error escape.
+   */
+  static MAX_LENGTH = 2 ** 27;
+
   static {
     this._prot_register();
     Object.freeze(this);

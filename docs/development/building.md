@@ -516,6 +516,17 @@ timed on a line of ordinary text (`text-width-line`: ASCII, mixed scripts,
 and text bearing escapes) and on texts of nothing but unterminated control
 strings, at 10k through 160k strings so that the scaling shows
 (`text-width-unterminated`).
+A memory case (`kind: 'memory'`) also has its own named inputs, and a
+function that reads one of them once, sampling the heap as it goes; each
+input is measured on its own, after a garbage collection, and reported as
+the heap's peak growth while it was read, in bytes per character of its
+text. Those are texts of one long token, about 8 million characters (a
+string literal of each kind, runs of hex and base64 digits, a hex integer
+literal, and FVJ1 states), read as `fvi` reads them, in 64 KiB chunks
+through the UTF-8 decoder, by the FVAL1, JSON, and FVJ1 parsers
+(`@this/lexer`, as `long-token/<input>`): a token spanning many chunks is
+where holding text across chunks costs memory, which no throughput case
+shows.
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
 (`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or
