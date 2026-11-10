@@ -10,8 +10,10 @@
 # the built tree `out/fabrival-js`: today, the FVAL1, FVJ1, and JSON writers
 # and readers, and Flan's literals and constructions read as programs) over a
 # set of generated documents (a record-heavy array, an array of numbers, an
-# array of long strings, and a stream of small values), and reports megabytes
-# of text per second and values per second. `--build` runs
+# array of long strings, a stream of small values, and a record-heavy array
+# with tags for keys), and reports megabytes of text per second and values
+# per second; and the micro-benchmarks among them (the tag syntax
+# predicates), each over its own inputs, reporting nanoseconds per call. `--build` runs
 # `scripts/dev-build --js` first. The other options pass through to the
 # runner, `src/tester/bench/run.js`, whose header says what they do.
 #

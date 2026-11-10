@@ -96,12 +96,14 @@ drives it.
 * `bench/`: the generic benchmark plumbing; the cases themselves live in
   each package's `bench/` (`<Subject>.bench.js`, exporting `CASES`).
   `documents.js` generates the documents they are timed over (a record-heavy
-  array, an array of numbers, an array of long strings, and a stream of small
-  values) as plain JS data from a fixed seed, importing nothing, so that
-  another implementation's benchmark can time the same ones; `run.js` finds
-  every package's cases in a built tree (writing cases, and reading cases,
-  which read back text written once), times them over the documents, and
-  reports megabytes and values per second. `scripts/dev-bench` wraps it.
+  array, an array of numbers, an array of long strings, a stream of small
+  values, and a record-heavy array with tags for keys) as plain JS data from
+  a fixed seed, importing nothing, so that another implementation's benchmark
+  can time the same ones; `run.js` finds every package's cases in a built
+  tree (writing cases, and reading cases, which read back text written once),
+  times them over the documents, and reports megabytes and values per second;
+  and it times call cases, micro-benchmarks of a single function over their
+  own inputs, in nanoseconds per call. `scripts/dev-bench` wraps it.
 * `test/`: this tooling's own unit tests (for `CaseFile` and
   `CommandLine`), run the same way as a product tree's.
 

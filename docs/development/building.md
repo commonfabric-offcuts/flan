@@ -442,17 +442,25 @@ reading a document as a Flan program (`@this/expression`), one
 expression per value, parsed and evaluated, with each value written as its
 literal (`lang-literal-read`) or as a construction, every array element and
 record value parenthesized (`lang-construction-read`). Each case
-is timed over four generated documents (a record-heavy array, an array of
-numbers, an array of long strings, and a stream of small values, written one
-at a time, and read as one text of one value per line). Each case reports
+is timed over five generated documents: a record-heavy array; an array of
+numbers; an array of long strings; a stream of small values, written one
+at a time, and read as one text of one value per line; and a record-heavy
+array like the first whose keys are tags (`Tag@1`, `com.example.Thing@2`)
+rather than identifiers. Each case reports
 megabytes of text (UTF-8, written or read) per second, values per second
 (every value counts, however deeply nested), and milliseconds per document.
+A call case (`kind: 'call'`) is a micro-benchmark of a single function, not
+timed over the documents: it has its own named inputs, and a function that
+calls the code under test a given number of times on one of them; each input
+is timed on its own, and reported in nanoseconds per call. Those are the tag
+syntax predicates (`@this/util`'s `TagSyntax`, as `tag-syntax-<predicate>`).
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
-(`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`) contains
-the text; `--styled` adds the styled path (each writer's spans, unrendered);
-`--dump` writes each case's text to a file in the given directory, so that
-two versions' outputs can be compared with `cmp`. `--build` runs
+(`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or
+`<case>/<input>` for a call case) contains the text; `--styled` adds the
+styled path (each writer's spans, unrendered); `--dump` writes each case's
+text to a file in the given directory, so that two versions' outputs can be
+compared with `cmp`. `--build` runs
 `scripts/dev-build --js` first.
 
 The generic parts live in the test tooling: the runner,

@@ -211,3 +211,164 @@ describe('the size limits', () => {
     }
   });
 });
+
+describe('the hand scanner', () => {
+  // Components and versions that the generated texts are built from: good
+  // ones, and each kind of flaw (an empty component, a leading digit, `_`,
+  // other ASCII, non-ASCII, a space; an empty version, a leading zero, a
+  // non-digit, a second `@` or a `.` after one).
+  const COMPONENTS = [
+    'a', 'Z', 'ab1', 'x9Y', '1a', '9', '', 'a_b', 'a-b', 'é', 'aé', 'a b'
+  ];
+  const VERSIONS = [
+    '', '@', '@0', '@1', '@9', '@01', '@10', '@99', '@123', '@999', '@1000',
+    '@0123', '@1234', '@1a', '@a', '@1.2', '@1@2', '@-1', '@1 '
+  ];
+
+  // A deterministic generator (`mulberry32`, as `src/tester/bench/` uses).
+  const randomFrom = (seed) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  // Every text the test checks.
+  const texts = () => {
+    const result = [];
+    const add    = (components, version) => {
+      result.push(`${components.join('.')}${version}`);
+    };
+
+    // Every combination of up to three components, with every version.
+    for (const a of COMPONENTS) {
+      for (const version of VERSIONS) {
+        add([a], version);
+        for (const b of COMPONENTS) {
+          add([a, b], version);
+          for (const c of COMPONENTS) {
+            add([a, b, c], version);
+          }
+        }
+      }
+    }
+
+    // Four to eleven components, each place varied in turn.
+    for (let count = 4; count <= 11; count++) {
+      for (let place = 0; place < count; place++) {
+        for (const component of COMPONENTS) {
+          for (const version of VERSIONS) {
+            const components = Array(count).fill('b');
+            components[place] = component;
+            add(components, version);
+          }
+        }
+      }
+    }
+
+    // Lengths on either side of the scanner's cutoff (49) and the limits
+    // (256 for a component, ten version digits), with one or more
+    // components and a version or not; the first or the last component
+    // takes up the length.
+    const lengths = [47, 48, 49, 50, 51, 52, 254, 255, 256, 257, 258, 259];
+    for (const length of lengths) {
+      for (const count of [1, 2, 4, 5, 10, 11]) {
+        for (const version of ['', '@1', '@123', '@1234', '@1234567890',
+          '@12345678901', '@0', '@']) {
+          for (const padFirst of [false, true]) {
+            const components = Array(count).fill('c');
+            const pad        = length - (2 * count - 1) - version.length;
+            if (pad < 0) {
+              continue;
+            }
+            components[padFirst ? 0 : count - 1] = `c${'d'.repeat(pad)}`;
+            add(components, version);
+          }
+        }
+      }
+    }
+
+    // Whole numbers and number-like texts, the other half of a key.
+    result.push('0', '00', '01', '1', '10', '-1', '+1', '1.0', '1e5', '0x1',
+      '1'.repeat(49), '1'.repeat(50), '1'.repeat(300), '1a', '1@1', '');
+
+    // Random texts over the syntax's alphabet and a few characters outside
+    // it, weighted toward the alphabet.
+    const random   = randomFrom(0x7a65);
+    const alphabet = 'aaaZZZ000111999....@@@_-é ';
+    for (let i = 0; i < 20_000; i++) {
+      const length = Math.floor(random() * 16);
+      let   text   = '';
+      for (let j = 0; j < length; j++) {
+        text += alphabet[Math.floor(random() * alphabet.length)];
+      }
+      result.push(text);
+    }
+
+    return result;
+  };
+
+  test('answers every predicate exactly as the regexes do', () => {
+    const all        = texts();
+    const mismatches = [];
+    let   answered   = 0;
+
+    for (const text of all) {
+      const want = TagSyntax._testing_regexAnswers(text);
+      const got  = {
+        isTag:         TagSyntax.isTag(text),
+        isTypeTag:     TagSyntax.isTypeTag(text),
+        isUnquoted:    TagSyntax.isUnquoted(text),
+        isUnquotedKey: TagSyntax.isUnquotedKey(text)
+      };
+
+      if ((got.isTag !== want.isTag) || (got.isTypeTag !== want.isTypeTag)
+          || (got.isUnquoted !== want.isUnquoted)
+          || (got.isUnquotedKey !== want.isUnquotedKey)
+          || ((TagSyntax.unquotedFlaw(text) === null) !== want.isUnquoted)) {
+        mismatches.push({ text, want, got });
+      }
+
+      if (TagSyntax._testing_scannerAnswers(text)) {
+        answered++;
+      }
+    }
+
+    expect(mismatches).toEqual([]);
+
+    // The scanner answers for many of them itself, and the regexes for many
+    // others (more than half of them start with something other than a
+    // letter): so both sides were tested.
+    expect(answered).toBeGreaterThan(all.length / 3);
+    expect(answered).toBeLessThan(all.length - 1000);
+  });
+
+  test.each`
+    text                         | answers
+    ${'a'}                       | ${true}
+    ${name(49)}                  | ${true}
+    ${name(50)}                  | ${false}
+    ${`${name(45)}@123`}         | ${true}
+    ${`${name(44)}@1234`}        | ${false}
+    ${`${name(41)}.b.c.d@1`}     | ${true}
+    ${'a.b.c.d'}                 | ${true}
+    ${'a.b.c.d.e'}               | ${false}
+    ${'a.b.c.d@123'}             | ${true}
+    ${'a@1234'}                  | ${false}
+    ${'a..b'}                    | ${true}
+    ${'a.1'}                     | ${true}
+    ${'a-b'}                     | ${true}
+    ${'a@'}                      | ${true}
+    ${'a@0'}                     | ${true}
+    ${'a@01234'}                 | ${true}
+    ${'1'}                       | ${false}
+    ${'.a'}                      | ${false}
+    ${''}                        | ${false}
+  `('answers for $text itself: $answers', ({ text, answers }) => {
+    expect(TagSyntax._testing_scannerAnswers(text)).toBe(answers);
+  });
+});

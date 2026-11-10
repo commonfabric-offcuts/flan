@@ -257,6 +257,43 @@ token (each instance frozen, per the coding guidelines) and of the values
 themselves (records sort their keys); FVJ1 and JSON also build a tree of JSON
 nodes before decoding it.
 
+## Tag validation
+
+The bounded regexes of `TagSyntax` (in `@this/util`) are the definition of
+the tag syntaxes, and the record key check runs on every key read and
+written, so two fast paths sit in front of them (bl-034). Each may only give
+the answer the regexes would, and leaves anything it is not sure of to them.
+
+* **The tokenizer vouches for identifiers.** `ValueTokenizer` scans a word's
+  first run without `_`, so it knows, at no extra cost, whether the word is
+  one run of letters and digits, and its length is how far the scan went. A
+  `word` token whose text is an identifier says so (`Token`'s
+  `isIdentifier`), and the parser takes it as a record key, an unquoted tag,
+  or a symbol's name without testing its text. Only other words (dotted,
+  versioned, with a `_`, or too long) reach `TagSyntax`.
+* **A hand scanner answers for common texts.** For callers that have only a
+  string (the writers' key quoting and symbols, FVJ1's tag checks, the
+  readers' other words), each predicate first asks one pass over the text's
+  character codes. It answers for a text that starts with a letter and has
+  at most 49 characters, four components, and three version digits; within
+  those bounds no limit of the syntaxes (ten components, 256 characters a
+  component, ten version digits) can bind, so the structure alone decides,
+  and the scanner's answer is the regexes'. Its "no" is only ever for a flaw
+  that no limit enters into (an empty component, a leading digit, a bad
+  version, a character outside the syntax), and a text that starts with a
+  letter cannot be a whole-number key. A differential unit test checks its
+  answers against the regexes' on texts at every one of these edges.
+
+Measured with interleaved runs against the previous build: the predicates
+are two to three times faster on short texts, and up to twice as fast on
+long identifiers for the predicates whose regexes begin with the prefixes
+(`isUnquoted`, `isTypeTag`); reading and writing FVAL1 records got a few
+percent faster. The scanner reads about three nanoseconds a character
+(`charCodeAt()` on strings of mixed representations), where V8's regex
+engine reads one after a fixed cost of about 25, so the two predicates
+whose regexes begin with the single-component alternative (`isTag`,
+`isUnquotedKey`) ask the scanner only about texts of up to ten characters.
+
 ## Placeholder
 
 More to come!

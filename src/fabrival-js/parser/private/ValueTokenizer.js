@@ -1,6 +1,6 @@
 import { FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream } from '@this/lexer';
-import { TagSyntax } from '@this/util';
+import { IdentifierUtil, TagSyntax } from '@this/util';
 
 import { StringTokenizer } from '#p/StringTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
@@ -22,6 +22,14 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * an instance opener `#`, a primitive form opener `##`, or a hash form
  * opener, which the tokenizer notes itself, and the token after a call to
  * {@link #expectTag}, which is how the parser marks a record key's place.
+ *
+ * A `word` token whose text is an identifier (`@this/util`'s
+ * `IdentifierUtil`) says so (`Token`'s `isIdentifier`), and no other token
+ * does. The scan shows it for free: the word's first run is scanned without
+ * `_`, so the word is one identifier exactly when nothing (no `_`, no `.`
+ * part, no `@` part) follows that run, and its length is the distance the
+ * scan went. The parser takes such a word as a record key or a tag without
+ * testing its text again; only other words reach `TagSyntax`.
  */
 export class ValueTokenizer extends BaseTokenizer {
   /**
@@ -123,8 +131,11 @@ export class ValueTokenizer extends BaseTokenizer {
       const text = this.#scanNumberText();
       return this._prot_token('number', ValueTokenizer.#numberFromText(text));
     } else if (ValueTokenizer.#isLetter(c)) {
-      this.#scanWordRest(isTag);
-      return this._prot_token('word', null);
+      const isRun = this.#scanWordRest(isTag);
+      const isId  = isRun
+        && ((stream.position - stream.tokenStart) <= IdentifierUtil.MAX_LENGTH);
+
+      return this._prot_token('word', null, isId);
     }
 
     const punctuation =
@@ -169,22 +180,44 @@ export class ValueTokenizer extends BaseTokenizer {
    * are part of the word). A `.` not followed by a word character, or
    * anywhere but in a tag, is not part of the word.
    *
+   * The first run is scanned in two steps, letters and digits first and then
+   * the rest of the word characters if a `_` follows, so that the scan shows
+   * whether the word is a single run of letters and digits.
+   *
    * @param {boolean} isTag Whether the word is in a tag's place, where it may
    *   be hierarchical.
+   * @returns {boolean} Whether the word is a single run of ASCII letters and
+   *   digits: no `_`, and no `.` or `@` part.
    */
   #scanWordRest(isTag) {
     const stream = this._prot_stream;
+    let   isRun  = true;
 
-    stream.skipRun(ValueTokenizer.#WORD_RUN_REGEX);
-    while (isTag && (stream.peek() === '.')
+    stream.skipRun(ValueTokenizer.#ALPHANUMERIC_RUN_REGEX);
+
+    let c = stream.peek();
+
+    if (c === '_') {
+      isRun = false;
+      stream.skipRun(ValueTokenizer.#WORD_RUN_REGEX);
+      c = stream.peek();
+    }
+
+    while (isTag && (c === '.')
         && ValueTokenizer.#isWordChar(stream.peek(1))) {
+      isRun = false;
+      stream.advance();
+      stream.skipRun(ValueTokenizer.#WORD_RUN_REGEX);
+      c = stream.peek();
+    }
+
+    if (c === '@') {
+      isRun = false;
       stream.advance();
       stream.skipRun(ValueTokenizer.#WORD_RUN_REGEX);
     }
-    if (stream.peek() === '@') {
-      stream.advance();
-      stream.skipRun(ValueTokenizer.#WORD_RUN_REGEX);
-    }
+
+    return isRun;
   }
 
   /**
@@ -206,16 +239,22 @@ export class ValueTokenizer extends BaseTokenizer {
     }
 
     const namePosition = stream.position;
+    const first        = stream.peek();
 
-    if (!ValueTokenizer.#isWordChar(stream.peek())) {
+    if (!ValueTokenizer.#isWordChar(first)) {
       throw FabrivalSyntaxError.expected(
         'an identifier', stream.locationAt(namePosition));
     }
 
-    this.#scanWordRest(true);
+    const isRun = this.#scanWordRest(true);
+    const name  = stream.tokenText().slice(1);
 
-    const name     = stream.tokenText().slice(1);
-    const location = stream.locationAt(namePosition);
+    // A name that is an identifier, as the scan shows, is in the unquoted
+    // form without testing it again.
+    if (isRun && ValueTokenizer.#isLetter(first)
+        && (name.length <= IdentifierUtil.MAX_LENGTH)) {
+      return this._prot_token('symbol', name);
+    }
 
     switch (TagSyntax.unquotedFlaw(name)) {
       case null: {
@@ -223,11 +262,13 @@ export class ValueTokenizer extends BaseTokenizer {
       }
 
       case 'name': {
-        throw FabrivalSyntaxError.invalidSymbol(name, location);
+        throw FabrivalSyntaxError.invalidSymbol(
+          name, stream.locationAt(namePosition));
       }
 
       default: {
-        throw FabrivalSyntaxError.invalidSymbolVersion(name, location);
+        throw FabrivalSyntaxError.invalidSymbolVersion(
+          name, stream.locationAt(namePosition));
       }
     }
   }
@@ -269,6 +310,12 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /** @type {RegExp} Run regex for the characters that can be in a number. */
   static #NUMBER_RUN_REGEX = /[0-9A-Za-z_.+-]*/y;
+
+  /**
+   * @type {RegExp} Run regex for ASCII letters and digits, the "word"
+   * characters other than `_`.
+   */
+  static #ALPHANUMERIC_RUN_REGEX = /[0-9A-Za-z]*/y;
 
   /** @type {RegExp} Run regex for "word" characters. */
   static #WORD_RUN_REGEX = /[0-9A-Za-z_]*/y;
