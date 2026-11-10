@@ -322,7 +322,7 @@ These are its renderings in the two default palettes, made from that file by
 `scripts/dev-render-docs` in `fval1:prefixed` form, with a `default`
 background added:
 
-| <img src="images/style-demo-light.png" width="100%" alt="The default light palette"> | <img src="images/style-demo-dark.png" width="100%" alt="The default dark palette"> |
+| <img src="style-demo-light.png" width="100%" alt="The default light palette"> | <img src="style-demo-dark.png" width="100%" alt="The default dark palette"> |
 |:--:|:--:|
 | The default light palette. | The default dark palette. |
 

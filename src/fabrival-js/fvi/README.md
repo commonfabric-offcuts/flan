@@ -8,9 +8,9 @@ tool. The package exports `DefaultPalette`, the color palettes it uses, and
 one per color mode), so that the conformance tests can apply them as the
 CLI does.
 
-The manual's `docs/manual/style-demo.fval` is a value that exercises every
+The manual's `docs/manual/fvi/style-demo.fval` is a value that exercises every
 span kind the stringifiers emit, for seeing a palette in situ:
-`fvi --read-from=docs/manual/style-demo.fval`, and with
+`fvi --read-from=docs/manual/fvi/style-demo.fval`, and with
 `--tty-color-palette='{ border: { background: "#eee" }, rightMargin:
 { background: "#ddd" } }'` for the two kinds only the renderer adds.
 

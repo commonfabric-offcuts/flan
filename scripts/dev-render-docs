@@ -4,10 +4,10 @@
 #
 #     scripts/dev-render-docs
 #
-# Renders `docs/manual/style-demo.fval` through the built `fvi` (in prefixed
+# Renders `docs/manual/fvi/style-demo.fval` through the built `fvi` (in prefixed
 # simple indented form, so the `prefix` style shows), once
 # in each default color mode with a `default` background added, into
-# `docs/manual/images/style-demo-light.png` and `style-demo-dark.png`,
+# `docs/manual/fvi/style-demo-light.png` and `style-demo-dark.png`,
 # through `scripts/dev-render-png`, against a fresh `--js` build. Re-run it
 # after a change to a default palette, to the span kinds, or to the demo.
 # Reaches no network; those two scripts check that their dependencies are
@@ -44,8 +44,8 @@ done
 "${projectDir}/scripts/dev-build" --js || exit "$?"
 
 fvi="${outDir}/fabrival-js/bin/fvi.js"
-demo="${projectDir}/docs/manual/style-demo.fval"
-imagesDir="${projectDir}/docs/manual/images"
+demo="${projectDir}/docs/manual/fvi/style-demo.fval"
+imagesDir="${projectDir}/docs/manual/fvi"
 
 # Renders one mode: `$1` is the mode, `$2` the page background, `$3` the color
 # of unstyled text.
