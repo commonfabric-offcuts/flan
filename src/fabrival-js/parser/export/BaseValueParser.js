@@ -1027,6 +1027,9 @@ export class BaseValueParser extends BaseParser {
   static #BASE64_DIGITS_WHAT =
     `base64 digits or \`${BaseValueParser.HASH_FORM_CLOSER}\``;
 
+  /** @type {RegExp} Matcher for text with a decimal digit in it. */
+  static #DIGIT_REGEX = /[0-9]/;
+
   /**
    * @type {string} What is required among the hex digits of a hash form,
    * for a syntax error there.
@@ -1034,11 +1037,34 @@ export class BaseValueParser extends BaseParser {
   static #HEX_DIGITS_WHAT =
     `hex digits or \`${BaseValueParser.HASH_FORM_CLOSER}\``;
 
+  /**
+   * @type {RegExp} Matcher for a float literal with a nonzero digit before
+   * any exponent, that is, one whose value is not zero.
+   */
+  static #NONZERO_SIGNIFICAND_REGEX = /^[^eE]*[1-9]/;
+
   /** @type {RegExp} Matcher for a single whitespace character. */
   static #WHITESPACE_REGEX = /^[ \t\r\n]$/;
 
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
+
+  /**
+   * Indicates whether a float literal is out of range: its value, as the
+   * conversion rounds it, is a zero or not finite, which the literal itself
+   * does not say. That is, a literal with a nonzero digit before any
+   * exponent became a zero, or a literal with digits (not `infinity` or
+   * `nan`) became an infinity.
+   *
+   * @param {number} number The value, a zero or not finite.
+   * @param {string} text The literal.
+   * @returns {boolean} `true` iff the literal is out of range.
+   */
+  static #isOutOfRange(number, text) {
+    return (number === 0)
+      ? BaseValueParser.#NONZERO_SIGNIFICAND_REGEX.test(text)
+      : BaseValueParser.#DIGIT_REGEX.test(text);
+  }
 
   /**
    * Gets the tag an unquoted tag token spells, which must be in the unquoted
@@ -1103,11 +1129,16 @@ export class BaseValueParser extends BaseParser {
   static #valueFromNumber(token) {
     const number = token.value;
 
-    if (number === null) {
+    if (typeof number === 'bigint') {
+      return new FabricInteger(number);
+    } else if (number === null) {
       throw FabrivalSyntaxError.invalidNumber(token.text, token.location);
+    } else if (((number === 0) || !Number.isFinite(number))
+        && BaseValueParser.#isOutOfRange(number, token.text)) {
+      throw FabrivalSyntaxError.numberOutOfRange(token.text, token.location);
     }
 
-    return (typeof number === 'bigint') ? new FabricInteger(number) : new FabricFloat(number);
+    return new FabricFloat(number);
   }
 
   static {

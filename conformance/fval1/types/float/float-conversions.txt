@@ -113,3 +113,67 @@ source-14.fval:
 $ fvi --write-format=compact < source-14.fval
 0.00001
 --
+
+source-15.fval:
+1.7976931348623157e308
+--
+
+$ fvi --write-format=compact < source-15.fval
+1.7976931348623157e+308
+--
+
+source-16.fval:
+1.7976931348623158e308
+--
+
+$ fvi --write-format=compact < source-16.fval
+1.7976931348623157e+308
+--
+
+source-17.fval:
+-1.7976931348623157e308
+--
+
+$ fvi --write-format=compact < source-17.fval
+-1.7976931348623157e+308
+--
+
+source-18.fval:
+4.9406564584124654e-324
+--
+
+$ fvi --write-format=compact < source-18.fval
+5e-324
+--
+
+source-19.fval:
+2.4703282292062328e-324
+--
+
+$ fvi --write-format=compact < source-19.fval
+5e-324
+--
+
+source-20.fval:
+1e-320
+--
+
+$ fvi --write-format=compact < source-20.fval
+1e-320
+--
+
+source-21.fval:
+0.000e-400
+--
+
+$ fvi --write-format=compact < source-21.fval
+0.
+--
+
+source-22.fval:
+-0e400
+--
+
+$ fvi --write-format=compact < source-22.fval
+-0.
+--

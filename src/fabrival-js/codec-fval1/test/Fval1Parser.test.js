@@ -321,6 +321,50 @@ describe('parseOne()', () => {
   });
 });
 
+describe('float literal range', () => {
+  test.each`
+    text                         | message
+    ${'1e400'}                   | ${'1:1: Number out of range: `1e400`.'}
+    ${'-1e309'}                  | ${'1:1: Number out of range: `-1e309`.'}
+    ${'+1e309'}                  | ${'1:1: Number out of range: `+1e309`.'}
+    ${'1.7976931348623159e308'}  | ${'1:1: Number out of range: `1.7976931348623159e308`.'}
+    ${'1_000e1_000'}             | ${'1:1: Number out of range: `1_000e1_000`.'}
+    ${'1e-400'}                  | ${'1:1: Number out of range: `1e-400`.'}
+    ${'-1e-400'}                 | ${'1:1: Number out of range: `-1e-400`.'}
+    ${'0.0001e-400'}             | ${'1:1: Number out of range: `0.0001e-400`.'}
+    ${'2.4703282292062327e-324'} | ${'1:1: Number out of range: `2.4703282292062327e-324`.'}
+    ${'[1., 1e400]'}             | ${'1:6: Number out of range: `1e400`.'}
+    ${'{ a: [\n  1e-400 ] }'}    | ${'2:3: Number out of range: `1e-400`.'}
+    ${'##float(1e400)'}          | ${'1:9: Number out of range: `1e400`.'}
+  `('reports $message for $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+  });
+
+  test.each`
+    text                         | expected
+    ${'1.7976931348623157e308'}  | ${'1.7976931348623157e+308'}
+    ${'-1.7976931348623157e308'} | ${'-1.7976931348623157e+308'}
+    ${'1.7976931348623158e308'}  | ${'1.7976931348623157e+308'}
+    ${'5e-324'}                  | ${'5e-324'}
+    ${'-5e-324'}                 | ${'-5e-324'}
+    ${'2.4703282292062328e-324'} | ${'5e-324'}
+    ${'1e-320'}                  | ${'1e-320'}
+    ${'0.0'}                     | ${'0.'}
+    ${'-0.'}                     | ${'-0.'}
+    ${'0e5'}                     | ${'0.'}
+    ${'0e-400'}                  | ${'0.'}
+    ${'0.000e-400'}              | ${'0.'}
+    ${'-0.000e400'}              | ${'-0.'}
+    ${'.0e999'}                  | ${'0.'}
+    ${'infinity'}                | ${'infinity'}
+    ${'+infinity'}               | ${'infinity'}
+    ${'-infinity'}               | ${'-infinity'}
+    ${'nan'}                     | ${'nan'}
+  `('reads $text as $expected', ({ text, expected }) => {
+    expect(compact(text)).toBe(expected);
+  });
+});
+
 describe('primitive form, over the type registry', () => {
   // A payload sample per type with the form; the registry drives the loop, so
   // a newly registered type without a sample here fails the test.

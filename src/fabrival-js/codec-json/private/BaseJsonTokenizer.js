@@ -105,7 +105,7 @@ export class BaseJsonTokenizer extends BaseTokenizer {
     const value = Number(text);
 
     if (!Number.isFinite(value)) {
-      throw FabrivalSyntaxError.jsonNumberOutOfRange(text, this.#tokenLocation);
+      throw FabrivalSyntaxError.numberOutOfRange(text, this.#tokenLocation);
     }
 
     return this._prot_token('number', value);
