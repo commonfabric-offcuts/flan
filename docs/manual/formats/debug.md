@@ -3,8 +3,8 @@ The `debug` output form
 
 The `debug` form is a way to write any value at all, for a person to read: a
 write-only stringification which never fails. `fvi` writes it with
-`--write-format=debug` (see [`fvi`](../fvi/README.md#debug)), and the library with
-`DebugStringifier`.
+`--write-format=debug` (see [`fvi`](../fvi/README.md#debug)), and the library
+with `DebugStringifier`.
 
 It is FVAL1 wherever FVAL1 suffices: every value that FVAL1 can write is
 written exactly as FVAL1 writes it, in the same two layouts, simple indented
@@ -13,12 +13,12 @@ written exactly as FVAL1 writes it, in the same two layouts, simple indented
 Where FVAL1 refuses a value, `debug` writes it anyway, in the same layout:
 
 * A tag outside its FVAL1 syntax (the
-  [type tag syntax](./fval1/datatypes/instance.md#syntax) for an instance, the
-  [tag syntax](./fval1/datatypes/hash.md#syntax) for a hash) is written as it
+  [type tag syntax](../data-model/README.md#tags) for an instance, the
+  [tag syntax](../data-model/README.md#tags) for a hash) is written as it
   is when it fits the unquoted syntax Flan reads (a `.`-joined sequence of
   identifiers with an optional version of at least 1, such as `widget`,
   `core.Globals`, or `a.b`), and quoted as a
-  [string](./fval1/datatypes/string.md) otherwise (`"Odd Tag"`, `"x-y"`).
+  [string](../data-model/string.md) otherwise (`"Odd Tag"`, `"x-y"`).
 * A [runtime value](../runtime), such as `globals`, is written as the
   instance it is.
 
@@ -40,5 +40,5 @@ implementation writes the same text, and the suite's expectations change
 along with it. Text it writes need not read back, though today it does, as
 a Flan program (FVAL1 itself refuses its tags).
 
-When [terminal output](../fvi/fvi-tty.md) is colored, `debug` output is colored as
-FVAL is.
+When [terminal output](../fvi/fvi-tty.md) is colored, `debug` output is colored
+as FVAL is.

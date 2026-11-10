@@ -1,19 +1,24 @@
 Types: `record`
 ===============
 
+## Overview and semantics
+
 A `record` is an ad-hoc collection of named properties, each a value of any
-type. It is a "plain object" in JavaScript terms, or an object in JSON terms.
+type. It is a "plain object" in JavaScript terms, or an object in JSON terms,
+and corresponds to the plain object of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's data model
+(`FabricPlainObject`).
 
 Property keys are always strings, and a record has at most one property per
 key. Properties have no inherent order. (On output they are sorted, so that the
 text of a record is fully determined.)
 
-## Syntax
+## FVAL1 syntax
 
 ```
-record   ::= "{" "}" | "{" property ("," property)* "}"
-property ::= key ":" value
-key      ::= identifier | wholeNumber | string
+record    ::= "{" "}" | "{" property ("," property)* "}"
+property  ::= recordKey ":" value
+recordKey ::= identifier | wholeNumber | string
 ```
 
 * Curly brace-surrounded, with comma-separated properties. A trailing comma is
@@ -27,9 +32,7 @@ key      ::= identifier | wholeNumber | string
   characters, and the empty string.
 * A key may appear only once, however it is spelled: `{ a: 1, a: 2 }` and
   `{ 10: 1, "10": 2 }` are syntax errors, as a duplicate key is in
-  [FVJ1](../../fvj1.md) and [JSON](../../json.md) text. (In Flan, a
-  record with computed parts may repeat a key; see the
-  [Flan](../../../flan/README.md#evaluation) page.)
+  [FVJ1](../formats/fvj1.md) and [JSON](../formats/json.md) text.
 
 Examples:
 
@@ -40,9 +43,9 @@ Examples:
 { "x y": true, "": false, 10: "ten" }
 ```
 
-### Output forms
+## Canonical output syntax
 
-* An empty record is always represented as `{}`, no matter the output form.
+* An empty record is always written as `{}`, no matter the output form.
 * Keys are always sorted by Unicode code point order.
 * A key is written unquoted if it fits either unquoted syntax (identifier or
   minimal whole number), and quoted otherwise. A key that was quoted on input
@@ -67,13 +70,42 @@ $ fvi --write-format=compact <<<'{ "x y": 1, 10: 2, Zed: 3, abc: 4 }'
 {10:2,Zed:3,abc:4,"x y":1}
 ```
 
+## Flan syntax
+
+Flan adds [parts](../flan/README.md#expressions), parenthesized expressions,
+at both positions of a property, which make the record a construction:
+
+```
+property ::= (recordKey | part) ":" (value | part)
+```
+
+* A key may be a part, `{ (k): 1 }`, which takes a `string`, whose content is
+  the key. Nothing is converted to a key: `{ (1): 1 }` is a runtime error
+  (``In record key `(1)`: Record key must be a value of type `string`; got
+  `integer`.``), not `{ 1: 1 }`.
+* A value may be a part, `{ n: (value.length) }`, which takes a value of any
+  type.
+* A record built this way may name a key more than once, by a literal key or
+  a part, and the later property wins: `{ (k): 1, a: 2 }` is `{ a: 2 }` when
+  `k` is `"a"`, and so is `{ a: (1), a: 2 }`. A record literal with no parts
+  is different: a repeated key in one is a syntax error, as in FVAL1.
+
+```
+$ fvi '{ n: (value.length), first: (value[0]) }' <<<'[10, 20]'
+{
+  first: 10,
+  n: 2
+}
+
+$ fvi --no-read --write-format=compact '{ a: (1), a: 2 }'
+{a:2}
+```
+
 ## Accessors
 
-These accessors belong to [Flan](../../../flan), not to FVAL1.
+Besides the [universal accessors](README.md#universal-accessors), under which
+a record's `.type` is `@record`, a record has:
 
-* `.type` -- `@record`.
-* `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../../../hashing.md).
 * `["key"]` -- Gets the value of the property with the given key, which must
   be a string. A key that isn't present is an error. Because keys are always
   strings, an integer in the brackets is also an error: `value[10]` on a record
@@ -96,3 +128,9 @@ $ fvi 'value.size' <<<'{ x: 10.2, y: 56.7 }'
 $ fvi 'value["10"]' <<<'{ 10: "ten" }'
 "ten"
 ```
+
+## References
+
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` sections 1.2 and
+  1.5: the plain object.

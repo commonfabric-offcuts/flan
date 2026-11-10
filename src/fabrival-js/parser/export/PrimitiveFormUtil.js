@@ -5,7 +5,7 @@ import { PrimitivePayloadProblem } from '@this/error';
 
 /**
  * The meaning of a primitive form's payload, `##<type>(<payload>)`, per the
- * manual's datatypes page: which value a payload denotes for a type, or what
+ * manual's data model pages: which value a payload denotes for a type, or what
  * is wrong with it. It is shared by the two places a payload is checked: the
  * value parser (`BaseValueParser`), for a literal primitive form,
  * which reports a problem as a syntax error; and Flan's

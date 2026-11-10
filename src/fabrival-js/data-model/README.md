@@ -12,6 +12,6 @@ and the `Hole` array-hole sentinel.
   `docs/specs/space-model-formal-spec/1-fabric-values.md`: the data model this
   package represents, its type set, and its equality rules.
 * IEEE 754 binary64: the `float` type's values.
-* The manual's `docs/manual/formats/fval1/datatypes/`: the authority on each
-  type's accessors.
+* The manual's `docs/manual/data-model/`: the authority on each type's
+  accessors.
 * `@this/text-width`: the measure behind a string's `.displayWidth`.

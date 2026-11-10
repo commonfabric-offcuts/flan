@@ -1,14 +1,19 @@
 Types: `durationDay`
 ====================
 
+## Overview and semantics
+
 A `durationDay` is a span of whole days, represented as a count of days,
 negative for a span running backwards. The count is an [`integer`](integer.md)
 of arbitrary size: there is no fixed range.
 
 This is the companion to [`epochDay`](epochDay.md): the difference between
-two days. It corresponds to `FabricDurationDay` in the Fabric data model.
+two days. It corresponds to `FabricDurationDay` in the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's data model.
 
-## Syntax
+See also [`epochDay`](./epochDay.md) and [`durationNsec`](./durationNsec.md).
+
+## FVAL1 syntax
 
 A `durationDay` has no direct syntax of its own. It is written in the
 [primitive form](README.md#primitives-and-the-primitive-form), with an integer
@@ -31,7 +36,7 @@ Examples:
 ##durationDay(0)
 ```
 
-### Output forms
+## Canonical output syntax
 
 Always the primitive form with the payload in plain decimal, the same in
 compact and simple indented form, with no spaces:
@@ -45,13 +50,24 @@ $ fvi --write-format=compact <<<'##durationDay(90)'
 ##durationDay(90)
 ```
 
+## Flan syntax
+
+Flan adds one thing: the payload in the parentheses may be an expression, as
+for every [primitive form](../flan/README.md#expressions), which makes the
+form a construction. Its result must be an `integer`, and anything else is a
+runtime error (``Bad payload for `durationDay`: expected a value of type
+`integer`; got `string`.``).
+
+```
+$ fvi '##durationDay(value["days"])' <<<'{ days: 90 }'
+##durationDay(90)
+```
+
 ## Accessors
 
-These accessors belong to [Flan](../../../flan), not to FVAL1.
+Besides the [universal accessors](README.md#universal-accessors), under which
+its `.type` is `@durationDay`, a `durationDay` has:
 
-* `.type` -- `@durationDay`.
-* `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../../../hashing.md).
 * `.value` -- Gets the day count, as an integer.
 
 ```
@@ -59,5 +75,8 @@ $ fvi 'value.value' <<<'##durationDay(90)'
 90
 ```
 
-See also [`epochDay`](./epochDay.md) and
-[`durationNsec`](./durationNsec.md).
+## References
+
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.4.14:
+  `FabricDurationDay`.

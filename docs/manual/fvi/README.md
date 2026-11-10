@@ -14,9 +14,9 @@ In a single run, `fvi`:
 3. Writes each result to stdout in one of the defined
    [output forms](../formats/fval1/README.md#output-forms).
 
-The syntax of values is covered by the [FVAL1](../formats/fval1) chapter and
-that of expressions by the [Flan](../flan) page; this page covers how the
-tool is driven from a shell.
+Values and their syntax are covered by the [data model](../data-model) and
+[FVAL1](../formats/fval1) chapters and expressions by the [Flan](../flan)
+page; this page covers how the tool is driven from a shell.
 
 ## Synopsis
 
@@ -407,9 +407,9 @@ before any input is read. Passing no expression argument is the same as just
 passing `value`, which is why the examples above simply echo their input back in
 canonical form. Flan itself (variables, literals, the bracket, getter, and
 method steps, and what each yields) is specified in the
-[Flan](../flan/README.md) page, and each
-[datatype](../formats/fval1/datatypes) page lists the accessors that apply to
-that type.
+[Flan](../flan/README.md) page, and each type's page in the
+[data model](../data-model/README.md) chapter lists the accessors that apply
+to that type.
 
 For each value read, every expression of the list is evaluated in order and
 each result is written, so the output is grouped by value. That holds for an
@@ -477,7 +477,7 @@ is the usage error an expression argument would give, located in the file:
 The `.hash` accessor is `.hashUsing(@<default>)`, where the default hash
 algorithm is `fid1` unless `--default-hash=<name>` names another, `fid1` or
 `sha256`, by its name as plain text (`--default-hash=sha256`); see the
-[hashing](../hashing.md) page. Any other name is a
+[hashing](../data-model/hashing.md) page. Any other name is a
 usage error. (`sha256` hashes only `bytes` values, so with it, `.hash` on any
 other value is an error.)
 
@@ -521,9 +521,9 @@ variants, variants on `fvj1`, or `prefixed` on `json` or `debug` is a usage
 error.
 
 A result FVAL1 cannot write, a value with an instance tag outside the
-[type tag syntax](../formats/fval1/datatypes/instance.md#syntax) (such as
+[type tag syntax](../data-model/README.md#tags) (such as
 `globals`, tagged `core.Globals`) or a hash tag outside the
-[tag syntax](../formats/fval1/datatypes/hash.md#syntax), is a runtime error,
+[tag syntax](../data-model/README.md#tags), is a runtime error,
 reported like an access error and stopping the run; `--write-format=debug`
 writes it.
 

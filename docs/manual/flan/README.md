@@ -17,13 +17,14 @@ expression gets at the value being operated on: the context that invokes the
 runtime decides what the environment binds.
 
 This page is the specification of Flan: how it extends FVAL1, its
-syntax, how expressions are evaluated, and how they fail. It does not list
-every accessor: each [datatype](../formats/fval1/datatypes) page lists the
-accessors that apply to that type, and the [datatypes
-overview](../formats/fval1/datatypes/README.md#accessors) gives the baseline
-definition of each accessor name and lists the methods. The `fvi` tool's use
-of expressions, including how a list of them is evaluated against each value
-read, is described in the [`fvi` manual](../fvi/README.md#expressions).
+syntax, how expressions are evaluated, and how they fail. What it adds to the
+syntax of each type, and the accessors each type has, are on that type's page
+in the [data model](../data-model/README.md) chapter, under "Flan syntax" and
+"Accessors"; the chapter's overview gives the meaning of each accessor name
+and the [universal accessors](../data-model/README.md#universal-accessors).
+The `fvi` tool's use of expressions, including how a list of them is
+evaluated against each value read, is described in the
+[`fvi` manual](../fvi/README.md#expressions).
 
 ## How Flan extends FVAL1
 
@@ -36,8 +37,8 @@ chapter specifies them. The additions:
   something about the value before it: `[1, 2, 3].length`,
   `value["x"][2]`. A step is a getter (`.name`), a method call
   (`.name(arguments)`), or the bracket form (`[key]`). FVAL1 has no steps;
-  the accessors are Flan's, and each datatype page lists the ones its
-  type has.
+  the accessors are Flan's, and each type's page lists the ones its type
+  has.
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves, is a variable: a reference to a binding, such as
   `value` or `globals`. In FVAL1, such a word is a syntax error.
@@ -53,12 +54,11 @@ chapter specifies them. The additions:
 * **`[]` as a method.** The bracket form is not an operation of its own:
   `a[k]` is a spelling of `a."[]"(k)`, a call of the method named `[]`.
 * **Tags beyond the tag rule.** An instance or hash tag in a literal may be
-  outside its FVAL1 syntax (the
-  [type tag syntax](../formats/fval1/datatypes/instance.md#syntax) for an
-  instance, the [tag syntax](../formats/fval1/datatypes/hash.md#syntax) for a
-  hash): an unquoted instance tag with no version (`widget`), unquoted with
-  prefixes and no version (`core.Globals`), or quoted (`#"Odd Tag"(1)`).
-  Such a value is a value like any other, but FVAL1 cannot write it; the
+  outside its FVAL1 [tag syntax](../data-model/README.md#tags), unquoted or
+  quoted (`#widget(1)`, `#core.Globals {}`, `#"Odd Tag"(1)`), as the
+  [`instance`](../data-model/instance.md#flan-syntax) and
+  [`hash`](../data-model/hash.md#flan-syntax) pages describe. Such a value is
+  a value like any other, but FVAL1 cannot write it; the
   [`debug` form](../formats/debug.md) can.
 * **Constructions.** Inside a compound literal, a parenthesized expression
   may stand at a value position: an array element (`[1, (value)]`), a hole
@@ -69,7 +69,8 @@ chapter specifies them. The additions:
   (`#Tag@1(value.length)`, `##epochDay(value["day"])`). Such a literal is a
   **construction**, which builds its value each time it is evaluated. In
   FVAL1, a `(` in any of these places is a syntax error, and a payload's
-  parentheses hold only a value.
+  parentheses hold only a value. Each type's page says which of its
+  positions take parts, and what each takes.
 * **Expression lists.** Several expressions separated by `;` are evaluated
   in order, in one environment, each yielding its own result:
   `value.type; value.length`.
@@ -100,7 +101,7 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   is Flan's, which is FVAL1's with one extension: an instance or hash tag may be
   outside its FVAL1 syntax, quoted or unquoted (`#"Odd Tag"(1)`, `#widget(1)`,
   `#core.Globals {}`), as the
-  [`instance`](../formats/fval1/datatypes/instance.md#syntax) page describes.
+  [`instance`](../data-model/instance.md#flan-syntax) page describes.
   FVAL1 input refuses such tags. A bare word is not a reference inside a
   literal, so `[value]` is a syntax error, as it is in any FVAL text; a
   parenthesized expression is, and makes the literal a construction, as does an
@@ -151,20 +152,18 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   an instance begins with a `#`, a primitive form with `##`, and the bracketed
   literal forms `[: :]` with the two-character token `[:`, so a lone `[` always
   begins an array. A `/` begins nothing but a comment.
-* Steps after a literal apply to the literal's value. For an instance, that is
-  the instance, whichever form its payload takes: in `#Tag@1 [1, 2][0]` the
-  `[0]` is a step on the instance (an error, since an instance has no bracket
-  access), and `#Tag@1 [1, 2].payload[0]` is `1`.
+* Steps after a literal apply to the literal's value, as a whole: after an
+  instance with an array or record payload, a step applies to the instance,
+  not the payload (see [`instance`](../data-model/instance.md#flan-syntax)).
 * Whitespace is allowed between any two tokens of an expression, so `value [1]`
   and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
-  or a number is a single token and cannot contain whitespace. One consequence
-  for a number as a base: since `1.` is a float, `1.type` is a single (invalid)
-  number token; write `(1).type` (or `(-42).type`) to apply a getter to a
-  number. (Whitespace before the `.`, as in `1 .type`, also works.) The same
-  goes for an unquoted symbol, whose name takes in each `.` that an
-  identifier follows (see [`symbol`](../formats/fval1/datatypes/symbol.md)):
-  `@sym.string` is the one symbol whose string is `sym.string`, so write
-  `(@sym).string` to apply a getter to a symbol literal.
+  or a number is a single token and cannot contain whitespace. So is an
+  unquoted symbol, and a `.` can belong to the token of a number or a symbol:
+  `1.type` and `@sym.string` are each a single token, not a step on a
+  literal. Parentheses, `(1).type` and `(@sym).string`, make the literal a
+  base, as the [`integer`](../data-model/integer.md#flan-syntax),
+  [`float`](../data-model/float.md#flan-syntax), and
+  [`symbol`](../data-model/symbol.md#flan-syntax) pages describe.
 
 ### Base syntax and transformations
 
@@ -192,10 +191,11 @@ written out instead.
   and `value[2]` are both well-formed.
 * `.name` is the **getter form**. It retrieves a named property of the value
   itself, such as its length or its type. Which getters a value has is a matter
-  of its type: each [datatype](../formats/fval1/datatypes) page lists the
-  accessors the type supports, and a getter the value's type does not have is a
-  runtime error. In particular, `.name` is never a way to get at a record
-  property; records are always accessed with the bracket form.
+  of its type: each type's page in the [data model](../data-model/README.md)
+  chapter lists the accessors the type supports, and a getter the value's type
+  does not have is a runtime error. In particular, `.name` is never a way to
+  get at a record property; records are always accessed with the bracket
+  form.
 * `.name(arguments)` is the **method form**. It applies a named method to the
   value, with zero or more arguments, each a literal (any value, not just a
   string or integer; the method decides what it accepts). An argument may be
@@ -303,24 +303,14 @@ $ fvi --no-read '[void * (2), ([1, 2].length)]'
 * A construction is built anew each time it is evaluated. Its parts are
   evaluated in the environment the construction is, left to right as
   written, each once, and the value is the literal's with each part's
-  result in that part's place. Each position takes values of its own kind:
-  * An array element, a record value, or an instance payload takes any value.
-  * A record key takes a `string`, whose content is the key. Nothing is
-    converted to a key: `{ (1): 1 }` is a runtime error, not `{ 1: 1 }`.
-  * An instance or hash tag takes a `symbol`, whose string is the tag. Any
-    symbol will do, with the latitude Flan's own tags have: whether
-    the tag fits the FVAL1 or FVJ1 tag syntax matters only when the value is
-    written in that format.
-  * A hash payload takes a `bytes` value, which must not be empty; its
-    length is not otherwise checked.
-  * A hole count takes an `integer`, which must be at least 1, as a literal
-    count must be; there is no maximum.
-
-  A record built this way may name a key more than once, by a literal key or
-  a part, and the later property wins: `{ (k): 1, a: 2 }` is `{ a: 2 }` when
-  `k` is `"a"`, and so is `{ a: (1), a: 2 }`. A
-  [record](../formats/fval1/datatypes/record.md) literal with no parts is
-  different: a repeated key in one is a syntax error, here as in FVAL1.
+  result in that part's place. Each position takes values of its own kind,
+  which the page of the type it belongs to gives under "Flan syntax": an
+  [array](../data-model/array.md#flan-syntax)'s elements and hole counts, a
+  [record](../data-model/record.md#flan-syntax)'s keys and values (including
+  what a repeated key means), an
+  [instance](../data-model/instance.md#flan-syntax)'s or a
+  [hash](../data-model/hash.md#flan-syntax)'s tag and payload, and the
+  payload of each primitive type's primitive form.
 * Steps are applied left to right. `value[1]["x"][2]` gets element 1 of the
   base, then property `"x"` of that, then element 2 of that.
 * The result of every step is itself an ordinary `FabricValue`: `.length`
@@ -333,11 +323,12 @@ $ fvi --no-read '[void * (2), ([1, 2].length)]'
   else, and `.displayWidth` applies only to strings.
 * A method step applies the method to the current value with its arguments
   and yields a `FabricValue`, which the next step applies to, like any other
-  step. The methods Flan defines, and what each accepts, are listed
-  in the [datatypes overview](../formats/fval1/datatypes/README.md#methods).
+  step. The methods Flan defines, and what each accepts, are listed on the
+  type pages, and the one every type has, `.hashUsing()`, among the
+  [universal accessors](../data-model/README.md#universal-accessors).
 * One getter, `.hash`, depends on something besides the value: the default
   hash algorithm, which whatever evaluates the expression supplies. See the
-  [hashing](../hashing.md) page.
+  [hashing](../data-model/hashing.md) page.
 * In an expression list, the expressions are evaluated in order, each in the
   same environment, and each yields its own result.
 
@@ -373,14 +364,15 @@ text of every runtime error is specified in the
 ## Grammar
 
 The syntax, in the [notation](../formats/fval1/README.md#notation) of the
-FVAL1 chapter. `identifier`, `string`, `integer`, and `value` are FVAL1's,
-and `literal` is any `value`, except that within it the productions below
-from `element` on are Flan's own, in place of FVAL1's: an array's
-`element` and `hole`, a record's `property` and its key, `instance`,
-`primitiveForm`, and `hash`, and the instance and hash `tag`. Each adds
-`part`, a parenthesized expression, at a value position, and `formPayload`,
-which instances and primitive forms share, takes an `expression` between its
-parentheses.
+FVAL1 chapter. `identifier`, `string`, `integer`, and `value` are those of
+FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
+`value`, except that within it the productions below from `element` on are
+Flan's own, in place of FVAL1's: an array's `element` and `hole`, a record's
+`property`, `instance`, `formPayload`, and `hash`, and `tag`, which in Flan is
+the tag of both an instance and a hash, in place of FVAL1's `typeTag` and
+`tag`. Each adds `part`, a parenthesized expression, at a value position, and
+`formPayload`, which instances and primitive forms share, takes an
+`expression` between its parentheses.
 
 ```
 expressionList ::= expression (";" expression)* ";"?
@@ -396,24 +388,21 @@ part           ::= "(" expression ")"
 element        ::= value | hole | part
 hole           ::= "void" | "void" "*" (integer | part)
 property       ::= (recordKey | part) ":" (value | part)
-recordKey      ::= identifier | wholeNumber | string
 instance       ::= "#" (tag | part) formPayload
-primitiveForm  ::= "##" typeName formPayload
 formPayload    ::= "(" expression ")" | array | record
-hash           ::= "[:" (tag | part) ":" (payload | part) ":]"
+hash           ::= "[:" (tag | part) ":" (hashPayload | part) ":]"
 tag            ::= (component ".")* component ("@" version)? | string
 
 a[k]  is defined as  a."[]"(k)
 ```
 
-Here `recordKey` is FVAL1's record `key`, renamed apart from a step's
-`key`, and `wholeNumber`, `typeName`, and `payload` (a hash's digits) are
-FVAL1's; `array` and `record` are FVAL1's, made of the `element` and
-`property` above. As in FVAL1, an instance's tag immediately follows its
-`#`, and a primitive form's type name its `##`. A `literal` with any `part`
-in it, at any depth, is a construction, and so is an `instance` or a
-`primitiveForm` whose `formPayload` expression is anything other than a
-`literal` with no steps (which is the value it spells, as in FVAL1).
+Here `recordKey`, `component`, `version`, and `hashPayload` (a hash's digits)
+are FVAL1's, and so are `array`, `record`, and `primitiveForm`, made of the
+`element`, `property`, and `formPayload` above. As in FVAL1, an instance's tag
+immediately follows its `#`, and a primitive form's type name its `##`. A
+`literal` with any `part` in it, at any depth, is a construction, and so is an
+`instance` or a `primitiveForm` whose `formPayload` expression is anything other
+than a `literal` with no steps (which is the value it spells, as in FVAL1).
 
 ## References
 

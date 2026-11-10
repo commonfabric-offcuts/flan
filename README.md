@@ -48,9 +48,11 @@ true
 ## Where to look
 
 * [`docs/manual`](./docs/manual): the manual, covering the
-  [formats](./docs/manual/formats) (FVAL1 with its datatypes, syntax, and
-  output forms; FVJ1; JSON; `debug`), [Flan](./docs/manual/flan) (the
-  expression language, with its accessors), the
+  [data model](./docs/manual/data-model/README.md) (each type's syntax,
+  output, and accessors, and hashing), the [formats](./docs/manual/formats)
+  (FVAL1 with its lexical structure, output forms, and grammar; FVJ1; JSON;
+  `debug`), [Flan](./docs/manual/flan/README.md) (the language), the
+  [runtime library](./docs/manual/runtime/README.md), the
   [`fvi` CLI tool](./docs/manual/fvi/README.md), and the
   [`fabrival` library](./docs/manual/fabrival.md).
 * [`docs/development`](./docs/development): building, testing, coding

@@ -19,7 +19,8 @@ import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
 /**
  * Base class for the parsers of `FabricValue` literal text: the productions the
  * value grammars share, per the manual's FVAL1 chapter
- * (`docs/manual/formats/fval1/`) and Flan page (`docs/manual/flan/`). There are
+ * (`docs/manual/formats/fval1/`), data model chapter
+ * (`docs/manual/data-model/`), and Flan page (`docs/manual/flan/`). There are
  * two grammars. FVAL1, the strict interchange syntax, is `@this/codec-fval1`'s
  * `Fval1Parser`, which adds the document level (a series of values, or exactly
  * one, each optionally prefixed `fval1:`); Flan's value grammar, a superset of

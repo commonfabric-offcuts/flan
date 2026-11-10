@@ -1,13 +1,17 @@
 Types: `integer`
 ================
 
+## Overview and semantics
+
 An `integer` is a whole number of arbitrary size: there is no fixed bit width
-and no overflow. It corresponds to JavaScript's `BigInt`.
+and no overflow. It corresponds to JavaScript's `BigInt`, which the Common
+Fabric [`labs`](https://github.com/commonfabric/labs) project's data model
+carries as `bigint`.
 
 Integers and [floats](float.md) are distinct types: `1` is an integer and `1.`
 is a float.
 
-## Syntax
+## FVAL1 syntax
 
 ```
 integer  ::= sign? (decimal | hex | binary)
@@ -49,15 +53,14 @@ Examples:
 123456789012345678901234567890
 ```
 
-Like every primitive, a `integer` can also be written in the long-hand
+Like every primitive, an `integer` can also be written in the long-hand
 [primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload: `##integer(1234)`. This
-spelling is never used on output.
+type and then gives the value as its payload: `##integer(1234)`.
 
-### Output forms
+## Canonical output syntax
 
 An integer is written the same way in every output form: always plain decimal,
-with no `_`s and no `+` prefix.
+with no `_`s and no `+` prefix, and never in the primitive form.
 
 ```
 $ fvi <<<'+1_000'
@@ -70,12 +73,33 @@ $ fvi <<<'-0b1010'
 -10
 ```
 
+## Flan syntax
+
+An integer literal in a program is FVAL1's, a single token, and Flan adds
+only what it adds for every primitive: the payload of a `##integer` primitive
+form may be an expression, as for every
+[primitive form](../flan/README.md#expressions), whose result must be an
+`integer`.
+
+Because an integer is a token, an integer literal followed by a getter needs
+care: `1.type` is not a step on `1` but a single (invalid) number token,
+since `1.` is a float. To apply a step to an integer literal, parenthesize it,
+`(1).type` or `(-42).type`, or put whitespace before the `.`, `1 .type`.
+
+```
+$ fvi --no-read '(1).type; (-42).type; ##integer([1, 2].length)'
+@integer
+@integer
+2
+```
+
 ## Accessors
 
-These accessors belong to [Flan](../../../flan), not to FVAL1.
+An `integer` has only the [universal accessors](README.md#universal-accessors),
+under which its `.type` is `@integer`.
 
-* `.type` -- `@integer`.
-* `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../../../hashing.md).
+## References
 
-No other accessors apply.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` sections 1.3 and
+  1.4.16: the primitive types, and `bigint`.

@@ -1,17 +1,22 @@
 Types: `epochNsec`
 ==================
 
+## Overview and semantics
+
 A `epochNsec` is an instant in time, represented as the count of nanoseconds
 since the POSIX Epoch (1970-01-01T00:00:00Z), negative for instants before it.
 The count is an [`integer`](integer.md) of arbitrary size: there is no fixed
 range.
 
 This is the primary temporal type. It corresponds to `FabricEpochNsec` in the
-Fabric data model, and to a JavaScript `Temporal.Instant`, which also counts
-nanoseconds from the epoch. A JavaScript `Date` has only millisecond
-precision; converting one multiplies by a million.
+Common Fabric [`labs`](https://github.com/commonfabric/labs) project's data
+model, and to a JavaScript `Temporal.Instant`, which also counts nanoseconds
+from the epoch. A JavaScript `Date` has only millisecond precision;
+converting one multiplies by a million.
 
-## Syntax
+See also [`durationNsec`](./durationNsec.md) and [`epochDay`](./epochDay.md).
+
+## FVAL1 syntax
 
 A `epochNsec` has no direct syntax of its own. It is written in the
 [primitive form](README.md#primitives-and-the-primitive-form), with an integer
@@ -34,7 +39,7 @@ Examples:
 ##epochNsec(0)
 ```
 
-### Output forms
+## Canonical output syntax
 
 Always the primitive form with the payload in plain decimal, the same in
 compact and simple indented form, with no spaces:
@@ -48,13 +53,24 @@ $ fvi --write-format=compact <<<'##epochNsec(1700000000000000000)'
 ##epochNsec(1700000000000000000)
 ```
 
+## Flan syntax
+
+Flan adds one thing: the payload in the parentheses may be an expression, as
+for every [primitive form](../flan/README.md#expressions), which makes the
+form a construction. Its result must be an `integer`, and anything else is a
+runtime error (``Bad payload for `epochNsec`: expected a value of type
+`integer`; got `string`.``).
+
+```
+$ fvi '##epochNsec(value["t"])' <<<'{ t: 1700000000000000000 }'
+##epochNsec(1700000000000000000)
+```
+
 ## Accessors
 
-These accessors belong to [Flan](../../../flan), not to FVAL1.
+Besides the [universal accessors](README.md#universal-accessors), under which
+its `.type` is `@epochNsec`, a `epochNsec` has:
 
-* `.type` -- `@epochNsec`.
-* `.hash` -- The value's hash under the default algorithm; see
-  [hashing](../../../hashing.md).
 * `.value` -- Gets the nanosecond count, as an integer.
 
 ```
@@ -62,5 +78,8 @@ $ fvi 'value.value' <<<'##epochNsec(1700000000000000000)'
 1700000000000000000
 ```
 
-See also [`durationNsec`](./durationNsec.md) and
-[`epochDay`](./epochDay.md).
+## References
+
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.4.7:
+  `FabricEpochNsec`.

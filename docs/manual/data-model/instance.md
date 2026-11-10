@@ -1,0 +1,222 @@
+Types: `instance`
+=================
+
+## Overview and semantics
+
+An `instance` is the general form for type-tagged values. It pairs a **type
+tag**, which names what kind of thing the value is, with a **payload**, which
+is any value at all. It is meant to be a catch-all for data that has a type
+beyond the built-in ones, in a way which can't be mistaken for any other type.
+It corresponds to `FabricInstance` in the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's data model, as that
+model carries an instance between implementations: as a tag and the payload
+that encodes its state.
+
+The data model attaches no meaning to any particular tag or to the shape of
+the payload. It is up to the producer and consumer of a value to agree on
+those. The version that every type tag carries is a convention for evolving
+such agreements over time: the [tag syntax](README.md#tags) requires it, but
+gives no version a meaning. An instance tagged `Bytes@1` is an instance, not a
+[`bytes`](bytes.md) value, whatever its payload, and an instance's `.type` is
+`@instance`, never its tag.
+
+### The `core.` namespace
+
+By convention, a tag whose first component is `core` is reserved for each
+implementation's own purposes (see [tags in
+interchange](README.md#tags-in-interchange)), which here are the standard
+execution environment: the values a runtime provides to an evaluation, which
+the manual's [runtime library](../runtime) section describes. Such values are
+for a running evaluation, not for interchange, and their tags
+(`core.Globals`) have a prefix and no version, the form expected of such a
+tag. That puts them outside the interchange syntax, so FVAL1 neither reads
+nor writes them, by the type tag syntax alone; the
+[`debug` form](../formats/debug.md) shows them. A `core.` tag with a version
+(`core.Anything@1`) is a type tag like any other, which FVAL1 reads and
+writes, and which another implementation reads as a type it does not know.
+The bare name `core` (with no `.`) has no special meaning.
+
+## FVAL1 syntax
+
+```
+instance    ::= "#" typeTag formPayload
+formPayload ::= "(" value ")" | array | record
+```
+
+An instance is a `#`, the tag, and the payload. The payload is a value in
+parentheses, `#Tag@1(<payload>)`, which works for any payload; or, when it is
+an [`array`](array.md) or a [`record`](record.md), the array or record itself,
+written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
+`#Tag@1 { x: 1 }` are the same values as `#Tag@1([1, 2])` and
+`#Tag@1({ x: 1 })`.
+
+* The tag is a [type tag](README.md#tags), `(<prefix>.)*<name>@<version>`,
+  written unquoted: `Donut@2`, `widget@1`, and `com.example.Widget@2`. FVAL1
+  reads an instance only if its tag is a type tag: any other tag, quoted or
+  not, is a syntax error (``Instance tag `<tag>` is outside the FVAL1 type tag
+  syntax.``).
+* The tag immediately follows the `#`, with no whitespace or comment
+  between, as a symbol's name follows its `@`: `# Abc@1(1)` is a syntax
+  error.
+* Whitespace and comments between the tag and the `(`, `[`, or `{` are
+  optional: `#Abc@1[1]` and `#Abc@1 [1]` are the same.
+* The payload can be any value. Both the tag and the payload are required:
+  `#Abc@1` and `#Abc@1()` are syntax errors. A payload other than an array
+  or a record takes the parentheses: `#Abc@1 1` and `#Abc@1 [: 0x 01 :]` are
+  syntax errors, where `#Abc@1(1)` and `#Abc@1([: 0x 01 :])` are not.
+* The `#` is a token of its own, distinct from the `##` of the
+  [primitive form](README.md#primitives-and-the-primitive-form), which takes
+  the same shape with a primitive type name in place of the tag:
+  `##epochDay(7)` is an `epochDay`, while `#epochDay(7)` is an instance tagged
+  `epochDay` (which only a program can write, since the tag has no version).
+
+Examples:
+
+```
+#MyType@123 { x: 876 }
+#Zoop@1(@boop)
+#Tag@5(123)
+#SomeOtherTag@23 [true, false, "yes!"]
+#com.example.Widget@2 { size: 3 }
+[#Zoop@1(@boop), #Zoop@1(@beep)]
+```
+
+```
+$ fvi <<<'#"Odd Tag"(1)'
+fvi: stdin:1:2: Instance tag `"Odd Tag"` is outside the FVAL1 type tag syntax.
+
+$ fvi <<<'#widget(1)'
+fvi: stdin:1:2: Instance tag `widget` is outside the FVAL1 type tag syntax.
+```
+
+## Canonical output syntax
+
+* The type tag is written as it is. FVAL1 writes an instance only if its tag
+  is a type tag, none of which needs quoting; writing any other is an error
+  (``Cannot write the instance tag `<tag>` as FVAL1.``), and the
+  [`debug` form](../formats/debug.md) writes it, quoted where the unquoted
+  syntax does not fit.
+* The `#` and the tag are written together, followed by the payload: an
+  array or a record (empty or not) with its own brackets, and any other value
+  in parentheses.
+* In compact form, there are no spaces outside the payload: `#Zoop@1(@boop)`,
+  `#Bag@1[1,2]`, `#Bag@1[]`.
+* In simple indented form, a payload in parentheses follows the tag directly,
+  with no space inside the parentheses; an array or record payload follows
+  the tag and a single space. Either way the payload is written at the
+  instance's own level, so its lines break as they would with no instance
+  around it: `#Bag@1 [`, then the elements one level in, then `]` on a line
+  of its own; and `#Bag@1 []` when it is empty.
+
+```
+$ fvi <<<'#Donut@2 { filled: false, coated: true }'
+#Donut@2 {
+  coated: true,
+  filled: false
+}
+
+$ fvi <<<'#Bag@1 [1, 2]'
+#Bag@1 [
+  1,
+  2
+]
+
+$ fvi <<<'#Zoop@1(@boop)'
+#Zoop@1(@boop)
+
+$ fvi --write-format=compact <<<'[#Zoop@1(@boop), #Bag@1 [#Zoop@1(1)]]'
+[#Zoop@1(@boop),#Bag@1[#Zoop@1(1)]]
+
+$ fvi --no-read '#"Odd Tag"(1)'
+fvi: Cannot write the instance tag `Odd Tag` as FVAL1.
+```
+
+## Flan syntax
+
+Flan extends the FVAL1 syntax of an instance in its tag and its payload:
+
+```
+instance    ::= "#" (tag | part) formPayload
+formPayload ::= "(" expression ")" | array | record
+tag         ::= (component ".")* component ("@" version)? | string
+```
+
+* The tag may be outside the type tag syntax, for values that are not for
+  interchange: an unquoted tag with no version, with prefixes or without
+  (`widget`, `core.Globals`), or an arbitrary double-quoted
+  [`string`](string.md), whose content is the tag (including the empty
+  string, and a string whose content is a type tag, which is then just that
+  tag). Such an instance is a value like any other, but FVAL1 cannot write
+  it. The rules of the unquoted [tag syntax](README.md#tags) still apply:
+  `a..b` and `Abc@0` are syntax errors in Flan too.
+* The tag may be a [part](../flan/README.md#expressions), a parenthesized
+  expression, followed by the payload in either form: `#(t)(1)` or
+  `#(t) [1]`. It takes a [`symbol`](symbol.md), whose string is the tag, and
+  any symbol will do: whether the tag is a type tag matters only when the
+  value is written in a format that requires one.
+* The parentheses of the payload hold an expression, so `#Tag@1(value.length)`
+  is a construction, built each time it is evaluated, except that an
+  expression which is a literal with no steps is just that value:
+  `#Tag@1(1)` is a value, as in FVAL1. An array or record payload written
+  directly is a literal with value positions of its own, `#Tag@1 [(value)]`,
+  in which a bare word is the syntax error it is in any literal.
+* A step written after an instance applies to the instance, whichever form
+  its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
+  `#Bag@1 [1, 2][0]` is an error, since an instance has no bracket access.
+
+Examples, which only a program can write:
+
+```
+#widget(1)
+#core.Globals { args: [], argv: [], env: {} }
+#"not an identifier" [1, 2, 3]
+#""(null)
+#(value.tag)(value.payload)
+```
+
+```
+$ fvi '#Pair@1 { first: (value[0]), size: (value.size) }' <<<'[7, 8]'
+#Pair@1 {
+  first: 7,
+  size: 2
+}
+
+$ fvi --no-read --write-format=debug:compact '[#widget(1), #"Odd Tag" [1], #(@Tag@1)([1, 2].length)]'
+[#widget(1),#"Odd Tag"[1],#Tag@1(2)]
+```
+
+## Accessors
+
+Besides the [universal accessors](README.md#universal-accessors), under which
+an instance's `.type` is `@instance` (and notably not its tag), an instance
+has:
+
+* `.tag` -- Gets the type tag, as a [`symbol`](symbol.md) whose string is the
+  whole tag, the version included. `.tag.string` gets the tag as a string.
+* `.payload` -- Gets the payload.
+
+```
+$ fvi 'value.tag' <<<'#Donut@2 { filled: false, coated: true }'
+@Donut@2
+
+$ fvi --no-read '#widget(1).tag'
+@widget
+
+$ fvi 'value.tag.string' <<<'#Donut@2 { filled: false, coated: true }'
+"Donut@2"
+
+$ fvi 'value.payload["filled"]' <<<'#Donut@2 { filled: false, coated: true }'
+false
+```
+
+An instance has no `.length`, `.size`, or bracket access of its own; use
+`.payload` and then access the resulting value.
+
+## References
+
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` sections 1.4.6 and
+  2.4: `FabricInstance`, and the type tag and state an instance is encoded as;
+  and sections 2.5.1 through 2.5.3: the type tag syntax of the data model's
+  interchange formats, which FVAL1 uses as it is, and the conventions for tags
+  described under [tags in interchange](README.md#tags-in-interchange).
