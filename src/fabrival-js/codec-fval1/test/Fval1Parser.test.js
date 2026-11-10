@@ -1,7 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
-  FabricInteger, FabricNull, FabricRecord, FabricString, FabricUndefined, Hole
+  FabricHash, FabricInstance, FabricInteger, FabricNull, FabricRecord,
+  FabricString, FabricSymbol, FabricUndefined, Hole
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
@@ -112,8 +113,8 @@ describe('parseOne()', () => {
     expect(tagOf('#a.b.Widget@2(1)')).toBe('a.b.Widget@2');
     expect(tagOf('[: fid1: AA :]')).toBe('fid1');
     expect(tagOf('[: a.b@1: AA :]')).toBe('a.b@1');
-    expect(tagOf(`#${'x'.repeat(300)}@1(1)`))
-      .toBe(`${'x'.repeat(300)}@1`);
+    expect(tagOf(`#${'x'.repeat(256)}@1(1)`))
+      .toBe(`${'x'.repeat(256)}@1`);
   });
 
   test.each`
@@ -529,5 +530,114 @@ describe('the `errors` read option', () => {
     const unknown = /** @type {*} */ ({ colors: true });
     expect(() => [...Fval1Parser.parseStream('1', null, unknown)])
       .toThrow('`options` has unrecognized option `colors`.');
+  });
+});
+
+describe('the tag size limits', () => {
+  // Ten components, a 256-character component, and a ten-digit version are
+  // each at a limit; one more of any is past it.
+  const name  = (n) => 'a'.repeat(n);
+  const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
+  const max   = `${Array(10).fill(name(256)).join('.')}@1234567890`;
+
+  test.each`
+    label                                  | text
+    ${'a type tag of ten components'}      | ${`${parts(10)}@1`}
+    ${'a type tag of 256 characters'}      | ${`${name(256)}@1`}
+    ${'a type tag with a ten-digit version'} | ${'a@1234567890'}
+    ${'a type tag at every limit at once'} | ${max}
+  `('reads an instance tag that is $label', ({ text }) => {
+    const value =
+      new FabricInstance(new FabricSymbol(text), new FabricInteger(1n));
+
+    expect(Fval1Parser.parseOne(`#${text}(1)`).equals(value)).toBe(true);
+    expect(compact(`#${text}(1)`)).toBe(`#${text}(1)`);
+  });
+
+  test.each`
+    label                                  | text                  | message
+    ${'eleven components'}                 | ${`${parts(11)}@1`}   | ${'Invalid tag'}
+    ${'a 257-character component'}         | ${`${name(257)}@1`}   | ${'Invalid tag'}
+    ${'a 257-character prefix'}            | ${`${name(257)}.b@1`} | ${'Invalid tag'}
+    ${'an eleven-digit version'}           | ${'a@12345678901'}    | ${'Invalid tag version'}
+  `('refuses an instance tag with $label', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(`#${text}(1)`))
+      .toThrow(`1:2: ${message}: \`${text}\`.`);
+  });
+
+  test('refuses an instance tag of ten components with no version as not a type tag', () => {
+    expect(() => Fval1Parser.parseOne(`#${parts(10)}(1)`)).toThrow(
+      `1:2: Instance tag \`${parts(10)}\` is outside the FVAL1 type tag syntax.`);
+  });
+
+  test.each`
+    label                       | text                | message
+    ${'ten components'}         | ${`${parts(10)}@1`} | ${null}
+    ${'256 characters'}         | ${name(256)}        | ${null}
+    ${'a ten-digit version'}    | ${'a@9999999999'}   | ${null}
+    ${'eleven components'}      | ${`${parts(11)}@1`} | ${'Invalid tag'}
+    ${'257 characters'}         | ${name(257)}        | ${'Invalid tag'}
+    ${'an eleven-digit version'} | ${'a@99999999999'} | ${'Invalid tag version'}
+  `('reads or refuses a hash tag of $label', ({ text, message }) => {
+    const hash = `[: ${text}: AA :]`;
+
+    if (message === null) {
+      const value = new FabricHash(
+        new FabricSymbol(text), new FabricBytes(new Uint8Array([0])));
+      expect(Fval1Parser.parseOne(hash).equals(value)).toBe(true);
+    } else {
+      expect(() => Fval1Parser.parseOne(hash))
+        .toThrow(`1:4: ${message}: \`${text}\`.`);
+    }
+  });
+
+  test.each`
+    label                                 | text
+    ${'ten components'}                   | ${parts(10)}
+    ${'ten components and a version'}     | ${`${parts(10)}@1`}
+    ${'256 characters'}                   | ${name(256)}
+    ${'a 256-character middle component'} | ${`a.${name(256)}.b`}
+    ${'a ten-digit version'}              | ${'a@1234567890'}
+    ${'every limit at once'}              | ${max}
+  `('reads an unquoted symbol of $label', ({ text }) => {
+    expect(Fval1Parser.parseOne(`@${text}`).equals(new FabricSymbol(text)))
+      .toBe(true);
+    expect(compact(`@${text}`)).toBe(`@${text}`);
+  });
+
+  test.each`
+    label                                 | text                  | message
+    ${'eleven components'}                | ${parts(11)}          | ${'Invalid symbol'}
+    ${'eleven components and a version'}  | ${`${parts(11)}@1`}   | ${'Invalid symbol'}
+    ${'257 characters'}                   | ${name(257)}          | ${'Invalid symbol'}
+    ${'a 257-character middle component'} | ${`a.${name(257)}.b`} | ${'Invalid symbol'}
+    ${'an eleven-digit version'}          | ${'a@12345678901'}    | ${'Invalid symbol version'}
+  `('refuses an unquoted symbol of $label', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(`@${text}`))
+      .toThrow(`1:2: ${message}: \`@${text}\`.`);
+  });
+
+  test.each`
+    label                       | text
+    ${'ten components'}         | ${`${parts(10)}@1`}
+    ${'256 characters'}         | ${name(256)}
+    ${'a ten-digit version'}    | ${'a@1234567890'}
+    ${'every limit at once'}    | ${max}
+    ${'a 300-digit number'}     | ${'9'.repeat(300)}
+  `('reads an unquoted record key of $label', ({ text }) => {
+    expect(Fval1Parser.parseOne(`{ ${text}: 1 }`).sortedKeys)
+      .toStrictEqual([text]);
+    expect(compact(`{ ${text}: 1 }`)).toBe(`{${text}:1}`);
+  });
+
+  test.each`
+    label                       | text
+    ${'eleven components'}      | ${`${parts(11)}@1`}
+    ${'257 characters'}         | ${name(257)}
+    ${'a 257-character prefix'} | ${`${name(257)}.b@1`}
+    ${'an eleven-digit version'} | ${'a@12345678901'}
+  `('refuses an unquoted record key of $label', ({ text }) => {
+    expect(() => Fval1Parser.parseOne(`{ ${text}: 1 }`))
+      .toThrow(`1:3: Invalid record key: \`${text}\`.`);
   });
 });

@@ -1,0 +1,107 @@
+#
+# Unquoted symbols at the tag size limits, which also bound the unquoted
+# form, and one past each limit: refused unquoted, and written quoted.
+#
+# The tag size limits: at most ten components (the prefixes and the name
+# counted together), each of at most 256 characters, and a version of at most
+# ten digits.
+#
+
+value-1.fval:
+[@a.a.a.a.a.a.a.a.a.a, @a.a.a.a.a.a.a.a.a.a@1, @a@1234567890,
+  @"a.a.a.a.a.a.a.a.a.a.a", @"a@12345678901"]
+--
+
+$ fvi --write-format=compact < value-1.fval
+[@a.a.a.a.a.a.a.a.a.a,@a.a.a.a.a.a.a.a.a.a@1,@a@1234567890,@"a.a.a.a.a.a.a.a.a.a.a",@"a@12345678901"]
+--
+
+#
+# An unquoted symbol of 256 characters, written unquoted.
+#
+
+value-2.txt: values
+"@"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+--
+
+$ fvi --write-format=compact < value-2.txt | quote
+"@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaa\n"
+--
+
+#
+# A quoted symbol of 257 characters, which stays quoted.
+#
+
+value-3.txt: values
+"@\""
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"a"
+"\""
+--
+
+$ fvi --write-format=compact < value-3.txt | quote
+"@\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaa\"\n"
+--
+
+$ fvi 'value.string.length' < value-3.txt
+257
+--
+
+#
+# One past each limit, refused unquoted.
+#
+
+reject-1.fval:
+@a.a.a.a.a.a.a.a.a.a.a
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-1.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid symbol: `@a.a.a.a.a.a.a.a.a.a.a`.
+--
+exit 1
+
+reject-2.fval:
+@a@12345678901
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-2.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid symbol version: `@a@12345678901`.
+--
+exit 1
+
+#
+# An unquoted symbol of 257 characters.
+#
+
+reject-3.txt: values
+"@"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"a"
+--
+
+$ fvi --read-format=fval1:whole-file < reject-3.txt
+--
+stderr:
+fvi: stdin:1:2: Invalid symbol: `@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`.
+--
+exit 1

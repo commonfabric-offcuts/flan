@@ -124,7 +124,7 @@ zero or greater, written with no sign, no `_` spacing, and no leading zeros.
 
 ```
 wholeNumber  ::= "0" | nonzeroDigit digit*
-version      ::= nonzeroDigit digit*
+version      ::= nonzeroDigit digit*          (at most 10 digits)
 nonzeroDigit ::= "1" | ... | "9"
 ```
 
@@ -142,10 +142,10 @@ algorithm that made it. Both are written in the **tag syntax** of the data
 model's interchange formats, `(<prefix>.)*<name>(@<version>)?`:
 
 ```
-tag       ::= component ("@" version)?
+tag       ::= component ("@" version)?                (at most 10 components)
             | (component ".")+ component "@" version
-typeTag   ::= (component ".")* component "@" version
-component ::= alpha (alpha | digit)*
+typeTag   ::= (component ".")* component "@" version  (at most 10 components)
+component ::= alpha (alpha | digit)*                  (at most 256 characters)
 ```
 
 * Each prefix and the name is a **component**: an ASCII letter followed by
@@ -163,6 +163,18 @@ component ::= alpha (alpha | digit)*
 * A tag is a token: no whitespace or comment anywhere in it, and no empty
   component. So `a .b`, `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax
   errors, as are `a.1`, `Abc@0`, and `Abc@01`, in Flan too.
+* A tag has **size limits**: at most ten components, the prefixes and the
+  name counted together; each component at most 256 characters, the length
+  limit of an [identifier](#identifiers); and a version of at most ten
+  digits. So `a.b.c.d.e.f.g.h.i.j@1` and `Abc@1234567890` are tags, while
+  `a.b.c.d.e.f.g.h.i.j.k@1`, `Abc@12345678901`, and a name of 257 letters are
+  not. The same limits bound each unquoted form built from components: Flan's
+  broader unquoted tags, unquoted [symbols](symbol.md) (with a version or
+  without), and unquoted [record keys](record.md).
+* Text past a limit is outside the syntax, like any other text that does not
+  fit it: a syntax error where it is read unquoted, and written quoted where
+  a quoted form exists, as for a long symbol or record key. FVAL1 cannot
+  write an instance or hash whose tag is past a limit.
 * A tag is never quoted in FVAL1, which reads and writes an instance only if
   its tag is a type tag, and a hash only if its tag is in the tag syntax.
   [Flan](../flan/README.md) reads broader tags in a program's literals, as the
@@ -355,4 +367,5 @@ possibilities, not commitments.
   data model's types, which this chapter's types follow; and sections 2.5.1
   through 2.5.3, the tag and type tag syntaxes of the interchange formats and
   the conventions for tags described under
-  [tags in interchange](#tags-in-interchange).
+  [tags in interchange](#tags-in-interchange). The tag size limits are this
+  project's, and not yet part of that specification.

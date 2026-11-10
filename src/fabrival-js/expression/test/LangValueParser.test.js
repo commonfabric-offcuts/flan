@@ -35,6 +35,20 @@ describe('LangValueParser', () => {
       .toThrow('1:3: Unexpected token `@sym`; expected a record key.');
   });
 
+  test('reads an unquoted tag with no version within the size limits only', () => {
+    const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
+    const name  = 'a'.repeat(257);
+
+    expect(parse(`#${parts(10)}[1]`).tag.string).toBe(parts(10));
+    expect(parse(`[: ${parts(10)}: AQ :]`).tag.string).toBe(parts(10));
+    expect(() => parse(`#${parts(11)}[1]`))
+      .toThrow(`1:2: Invalid tag: \`${parts(11)}\`.`);
+    expect(() => parse(`#${name}[1]`)).toThrow(`1:2: Invalid tag: \`${name}\`.`);
+    expect(() => parse('#a.b@12345678901[1]'))
+      .toThrow('1:2: Invalid tag version: `a.b@12345678901`.');
+    expect(parse(`#"${name}"[1]`).tag.string).toBe(name);
+  });
+
   test('leaves the expression inside a part to a subclass', () => {
     expect(() => parse('[(1)]')).toThrow(FabrivalInternalError);
     expect(parse('[1]').typeName).toBe('array');

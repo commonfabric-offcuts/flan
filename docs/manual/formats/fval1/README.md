@@ -202,12 +202,13 @@ identifier    ::= alpha (alpha | digit)*        (at most 256 characters)
 alpha         ::= "a" | ... | "z" | "A" | ... | "Z"
 digit         ::= "0" | ... | "9"
 wholeNumber   ::= "0" | nonzeroDigit digit*
-version       ::= nonzeroDigit digit*
+version       ::= nonzeroDigit digit*           (at most 10 digits)
 nonzeroDigit  ::= "1" | ... | "9"
-tag           ::= component ("@" version)?
+tag           ::= component ("@" version)?      (at most 10 components)
                 | (component ".")+ component "@" version
-typeTag       ::= (component ".")* component "@" version
-component     ::= alpha (alpha | digit)*
+typeTag       ::= (component ".")* component    (at most 10 components)
+                  "@" version
+component     ::= alpha (alpha | digit)*        (at most 256 characters)
 primitiveForm ::= "##" typeName formPayload
 formPayload   ::= "(" value ")" | array | record
 typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
@@ -235,7 +236,8 @@ digits        ::= digit+
 string        ::= '"' stringChar* '"'
 
 symbol        ::= "@" symbolName | "@" string
-symbolName    ::= identifier ("." identifier)* ("@" version)?
+symbolName    ::= identifier ("." identifier)*  (at most 10 identifiers)
+                  ("@" version)?
 
 bytes         ::= "[:" (hexBytes | base64Bytes) ":]"
 hexBytes      ::= ("0x" | "0X") hexDigit*

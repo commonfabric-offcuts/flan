@@ -68,7 +68,8 @@ describe('stringify()', () => {
     ${'x@1'}                  | ${'x@1'}
     ${'10'}                   | ${'10'}
     ${'0'}                    | ${'0'}
-    ${'a'.repeat(300)}        | ${'a'.repeat(300)}
+    ${'a'.repeat(256)}        | ${'a'.repeat(256)}
+    ${'a'.repeat(257)}        | ${`"${'a'.repeat(257)}"`}
     ${'a.b'}                  | ${'"a.b"'}
     ${'core.Globals'}         | ${'"core.Globals"'}
     ${'a@0'}                  | ${'"a@0"'}
@@ -370,5 +371,71 @@ describe('spans()', () => {
   test('rejects an unknown format', () => {
     expect(() => Fval1Stringifier.spans(Fval1Parser.parseOne('1'), 'florp'))
       .toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('the tag size limits, on output', () => {
+  // Ten components, a 256-character component, and a ten-digit version are
+  // each at a limit; one more of any is past it.
+  const name  = (n) => 'a'.repeat(n);
+  const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
+
+  test.each`
+    label                         | text                  | bare
+    ${'ten components'}           | ${`${parts(10)}@1`}   | ${true}
+    ${'eleven components'}        | ${`${parts(11)}@1`}   | ${false}
+    ${'256 characters'}           | ${name(256)}          | ${true}
+    ${'257 characters'}           | ${name(257)}          | ${false}
+    ${'a 257-character prefix'}   | ${`${name(257)}.b@1`} | ${false}
+    ${'a ten-digit version'}      | ${'a@1234567890'}     | ${true}
+    ${'an eleven-digit version'}  | ${'a@12345678901'}    | ${false}
+  `('writes a record key of $label quoted only past a limit', ({ text, bare }) => {
+    const record = new FabricRecord([[text, new FabricInteger(1n)]]);
+
+    for (const format of Fval1Stringifier.FORMATS) {
+      const out = Fval1Stringifier.stringify(record, format);
+      expect(out.includes(bare ? text : `"${text}"`)).toBe(true);
+      expect(out.includes('"')).toBe(!bare);
+      expect(Fval1Parser.parseOne(out).equals(record)).toBe(true);
+    }
+  });
+
+  test.each`
+    label                         | text                  | bare
+    ${'ten components'}           | ${parts(10)}          | ${true}
+    ${'eleven components'}        | ${parts(11)}          | ${false}
+    ${'256 characters'}           | ${name(256)}          | ${true}
+    ${'257 characters'}           | ${name(257)}          | ${false}
+    ${'a 257-character middle'}   | ${`a.${name(257)}.b`} | ${false}
+    ${'a ten-digit version'}      | ${'a@1234567890'}     | ${true}
+    ${'an eleven-digit version'}  | ${'a@12345678901'}    | ${false}
+  `('writes a symbol of $label quoted only past a limit', ({ text, bare }) => {
+    const value = new FabricSymbol(text);
+    const out   = Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
+
+    expect(out).toBe(bare ? `@${text}` : `@"${text}"`);
+    expect(Fval1Parser.parseOne(out).equals(value)).toBe(true);
+  });
+
+  test.each`
+    label                         | text
+    ${'eleven components'}        | ${`${parts(11)}@1`}
+    ${'a 257-character name'}     | ${`${name(257)}@1`}
+    ${'an eleven-digit version'}  | ${'a@12345678901'}
+  `('refuses to write an instance tag of $label', ({ text }) => {
+    const value = program(`#"${text}"(1)`);
+
+    expect(() => Fval1Stringifier.stringify(value))
+      .toThrow(`Cannot write the instance tag \`${text}\` as FVAL1.`);
+  });
+
+  test('refuses to write a hash tag past a limit', () => {
+    const value = program(`[: "${name(257)}": AQ :]`);
+
+    expect(() => Fval1Stringifier.stringify(value))
+      .toThrow(`Cannot write the hash tag \`${name(257)}\` as FVAL1.`);
+    expect(Fval1Stringifier.stringify(
+      program(`[: ${name(256)}: AQ :]`), Fval1Stringifier.COMPACT))
+      .toBe(`[:${name(256)}:AQ:]`);
   });
 });

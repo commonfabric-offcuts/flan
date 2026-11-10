@@ -1,28 +1,42 @@
 /**
- * Utilities for "identifiers," as the top-level `README.md` defines them: a
- * non-empty sequence of ASCII alphanumerics, of length up to 256, which starts
- * with a letter.
+ * Utilities for "identifiers," as the manual's data model chapter defines
+ * them: a non-empty sequence of ASCII alphanumerics, of length up to
+ * {@link IdentifierUtil.MAX_LENGTH} (256), which starts with a letter. An
+ * identifier is exactly a tag (`TagSyntax`) of one component and no version,
+ * and the tag syntax builds its components from {@link IdentifierUtil.PATTERN}
+ * (and {@link IdentifierUtil.UNBOUNDED_PATTERN}) so that the two cannot drift
+ * apart.
  */
 export class IdentifierUtil {
   //
   // Static members
   //
 
-  /** @type {RegExp} Matcher for the identifier syntax. */
-  static #IDENTIFIER_REGEX = /^[A-Za-z][A-Za-z0-9]{0,255}$/;
+  /**
+   * @type {number} The most characters an identifier may have. It is also
+   * the most a tag's component may have, since a component is an identifier.
+   */
+  static MAX_LENGTH = 256;
 
   /**
-   * Indicates whether the given string is a hierarchical identifier: one or
-   * more identifiers joined by single `.`s, as an instance tag's name may
-   * be (`core.Globals`).
-   *
-   * @param {string} string The string in question.
-   * @returns {boolean} `true` iff `string` is a hierarchical identifier.
+   * @type {string} Pattern source for the identifier syntax, unanchored, for
+   * a regex to be built from (as `TagSyntax` builds its components). The
+   * length limit is a bounded quantifier, so a matcher built from it needs no
+   * separate length check.
    */
-  static isHierarchicalIdentifier(string) {
-    return (typeof string === 'string') && (string !== '')
-      && string.split('.').every((s) => IdentifierUtil.#IDENTIFIER_REGEX.test(s));
-  }
+  static PATTERN = `[A-Za-z][A-Za-z0-9]{0,${IdentifierUtil.MAX_LENGTH - 1}}`;
+
+  /**
+   * @type {string} Pattern source for the identifier syntax without its
+   * length limit, unanchored: for a matcher which is only ever given a text
+   * of at most {@link #MAX_LENGTH} characters, in which no identifier can be
+   * too long. V8 runs an unbounded quantifier markedly faster than a bounded
+   * one, and short texts are the common case (see `TagSyntax`).
+   */
+  static UNBOUNDED_PATTERN = '[A-Za-z][A-Za-z0-9]*';
+
+  /** @type {RegExp} Matcher for the identifier syntax. */
+  static #IDENTIFIER_REGEX = new RegExp(`^${IdentifierUtil.PATTERN}$`);
 
   /**
    * Indicates whether the given string is an identifier.

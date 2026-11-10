@@ -1,0 +1,92 @@
+#
+# Instance tags at the tag size limits, read and written, and one past
+# each limit, refused.
+#
+# The tag size limits: at most ten components (the prefixes and the name
+# counted together), each of at most 256 characters, and a version of at most
+# ten digits.
+#
+
+value-1.fval:
+[#a.a.a.a.a.a.a.a.a.a@1(1), #a@1234567890(2)]
+--
+
+$ fvi --write-format=compact < value-1.fval
+[#a.a.a.a.a.a.a.a.a.a@1(1),#a@1234567890(2)]
+--
+
+$ fvi 'value[0].tag; value[1].tag' < value-1.fval
+@a.a.a.a.a.a.a.a.a.a@1
+@a@1234567890
+--
+
+#
+# An instance tag of 256 characters and a version.
+#
+
+value-2.txt: values
+"#"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"@1(1)"
+--
+
+$ fvi --write-format=compact < value-2.txt | quote
+"#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaa@1(1)\n"
+--
+
+$ fvi 'value.tag.string.length' < value-2.txt
+258
+--
+
+#
+# One past each limit, refused.
+#
+
+reject-1.fval:
+#a.a.a.a.a.a.a.a.a.a.a@1(1)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-1.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid tag: `a.a.a.a.a.a.a.a.a.a.a@1`.
+--
+exit 1
+
+reject-2.fval:
+#a@12345678901(1)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-2.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid tag version: `a@12345678901`.
+--
+exit 1
+
+#
+# An instance tag of 257 characters and a version.
+#
+
+reject-3.txt: values
+"#"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"a"
+"@1(1)"
+--
+
+$ fvi --read-format=fval1:whole-file < reject-3.txt
+--
+stderr:
+fvi: stdin:1:2: Invalid tag: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@1`.
+--
+exit 1

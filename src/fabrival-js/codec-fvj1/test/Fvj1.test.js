@@ -91,7 +91,9 @@ describe('Fvj1Stringifier.stringify()', () => {
       ['#"Abc@0"(1)', 'Abc@0'], ['#core.Globals(1)', 'core.Globals'],
       ['#a.widget(1)', 'a.widget'],
       ['#sys.Boop(1)', 'sys.Boop'], ['#"sys_x.Boop@1"(1)', 'sys_x.Boop@1'],
-      ['#"sys..Boop@1"(1)', 'sys..Boop@1'], ['#".Boop@1"(1)', '.Boop@1']
+      ['#"sys..Boop@1"(1)', 'sys..Boop@1'], ['#".Boop@1"(1)', '.Boop@1'],
+      ['#"Abc@12345678901"(1)', 'Abc@12345678901'],
+      [`#"${'a'.repeat(257)}@1"(1)`, `${'a'.repeat(257)}@1`]
     ]) {
       const value = program(literal);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
@@ -217,6 +219,9 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Link@1":{"/x.y":1}}'}           | ${'1:18: Reserved key `/x.y` is not a type tag.'}
     ${'fvj1:{"/Link@1":{"/x":1}}'}             | ${'1:18: Reserved key `/x` is not a type tag.'}
     ${'fvj1:{"/Abc@0":1}'}                     | ${'1:7: Reserved key `/Abc@0` is not a type tag.'}
+    ${'fvj1:{"/Abc@12345678901":1}'}           | ${'1:7: Reserved key `/Abc@12345678901` is not a type tag.'}
+    ${'fvj1:{"/a.a.a.a.a.a.a.a.a.a.a@1":1}'}   | ${'1:7: Reserved key `/a.a.a.a.a.a.a.a.a.a.a@1` is not a type tag.'}
+    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a@12345678901"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:"a\\u00"'}                         | ${'1:8: Invalid `\\u` escape; four hex digits must follow.'}
     ${'fvj1:"a\\tb"'}                          | ${'1:8: Control character in a string must be escaped.'}
     ${'fvj1:1 2'}                              | ${'1:8: Unexpected token `2`; expected end of input after the value.'}

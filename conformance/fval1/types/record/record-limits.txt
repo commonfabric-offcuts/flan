@@ -1,0 +1,105 @@
+#
+# Unquoted record keys at the tag size limits, and one past each limit:
+# refused unquoted, and written quoted.
+#
+# The tag size limits: at most ten components (the prefixes and the name
+# counted together), each of at most 256 characters, and a version of at most
+# ten digits.
+#
+
+value-1.fval:
+{ a.a.a.a.a.a.a.a.a.a@1: 1, a@1234567890: 2,
+  "a.a.a.a.a.a.a.a.a.a.a@1": 3, "a@12345678901": 4 }
+--
+
+$ fvi --write-format=compact < value-1.fval
+{"a.a.a.a.a.a.a.a.a.a.a@1":3,a.a.a.a.a.a.a.a.a.a@1:1,a@1234567890:2,"a@12345678901":4}
+--
+
+#
+# An unquoted key of 256 characters, written unquoted.
+#
+
+value-2.txt: values
+"{ "
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+": 1 }"
+--
+
+$ fvi --write-format=compact < value-2.txt | quote
+"{aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaa:1}\n"
+--
+
+#
+# A quoted key of 257 characters, which stays quoted.
+#
+
+value-3.txt: values
+"{ \""
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"a"
+"\": 1 }"
+--
+
+$ fvi --write-format=compact < value-3.txt | quote
+"{\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaa\":1}\n"
+--
+
+#
+# One past each limit, refused unquoted.
+#
+
+reject-1.fval:
+{ a.a.a.a.a.a.a.a.a.a.a@1: 1 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-1.fval
+--
+stderr:
+fvi: stdin:1:3: Invalid record key: `a.a.a.a.a.a.a.a.a.a.a@1`.
+--
+exit 1
+
+reject-2.fval:
+{ a@12345678901: 1 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-2.fval
+--
+stderr:
+fvi: stdin:1:3: Invalid record key: `a@12345678901`.
+--
+exit 1
+
+#
+# An unquoted key of 257 characters.
+#
+
+reject-3.txt: values
+"{ "
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+"a"
+": 1 }"
+--
+
+$ fvi --read-format=fval1:whole-file < reject-3.txt
+--
+stderr:
+fvi: stdin:1:3: Invalid record key: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`.
+--
+exit 1
