@@ -73,7 +73,7 @@ The quoted forms have no length limit of their own.
 |-------|------------|
 | A value is a tree: nothing contains itself. | [Values](./data-model/README.md#values) |
 | A record has at most one property per key, and a record literal, JSON object, or FVJ1 object naming a key twice is refused. | [`record`](./data-model/record.md#fval1-syntax) |
-| An FVJ1 implementation states the sizes it guarantees, each at or above a floor: arrays of 2^24 elements, records of 2^14 members, strings and byte sequences of 2^24, symbol keys of 2^10 code points, and depth of 2^10 containers. | [Implementation guarantees](./formats/fvj1.md#implementation-guarantees) |
+| An FVJ1 implementation states the sizes it guarantees, each at or above a floor: arrays of 2^24 elements, records of 2^14 members, strings and byte sequences of 2^24, symbol keys of 2^10 code points, depth of 2^10 containers, and (this project's addition) integers of 2^27 bits, that is 2^24 bytes of state. | [Implementation guarantees](./formats/fvj1.md#implementation-guarantees) |
 
 ## Limits of this implementation
 
@@ -95,8 +95,10 @@ written for earlier values stays written, as for any
 This implementation states exactly the FVJ1 floors as its guarantees: see
 [implementation guarantees](./formats/fvj1.md#implementation-guarantees).
 On the host above, a string of 2^24 code points outside the Basic
-Multilingual Plane exhausts the heap, and a byte sequence of 2^24 bytes
-written back as FVJ1 comes within a few percent of the heap limit.
+Multilingual Plane exhausts the heap, a byte sequence of 2^24 bytes written
+back as FVJ1 comes within a few percent of the heap limit, and an integer of
+2^27 bits written as an FVAL1 hex literal (2^25 digits) exhausts the heap
+while being read.
 
 ### Nesting depth
 

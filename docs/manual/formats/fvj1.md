@@ -136,7 +136,9 @@ key, and writes back without it.
 
 Section 12 of the wire-format specification has an implementation state how
 large a value it guarantees to encode and decode, by six measures, each with
-a floor. This implementation guarantees exactly the floors:
+a floor. This implementation guarantees exactly the floors, and states one
+further guarantee of its own, for the size of an `integer`, which it intends
+for the specification as a seventh measure with the same floor:
 
 | Measure | Guarantee |
 |---------|-----------|
@@ -146,6 +148,7 @@ a floor. This implementation guarantees exactly the floors:
 | Length of a byte sequence | 2^24 (16,777,216) bytes |
 | Length of a symbol's key, in code points | 2^10 (1,024) |
 | Depth, in containers | 2^10 (1,024) |
+| Size of an integer, in bits of its two's-complement state | 2^27 (134,217,728) bits, that is 2^24 bytes |
 
 Past a guarantee the implementation may still handle the value, and says
 nothing either way. A `labs` fixture entry whose `requires` names a figure
