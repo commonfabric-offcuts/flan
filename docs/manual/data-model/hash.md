@@ -63,11 +63,6 @@ $ fvi <<<'[: "abc def": AA :]'
 fvi: stdin:1:4: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
 ```
 
-Like every primitive, a `hash` can also be written in the long-hand
-[primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload:
-`##hash([: md5: CY9rzUYh03PK3k6DJie09g :])`.
-
 ## Canonical output syntax
 
 * The algorithm tag is written as it is. FVAL1 writes a hash only if its tag

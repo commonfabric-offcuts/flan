@@ -61,10 +61,6 @@ infinity
 nan
 ```
 
-Like every primitive, a `float` can also be written in the long-hand
-[primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload: `##float(3.14159)`.
-
 ## Canonical output syntax
 
 A float is written the same way in every output form, and never in the

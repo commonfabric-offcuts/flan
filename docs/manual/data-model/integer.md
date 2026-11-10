@@ -53,10 +53,6 @@ Examples:
 123456789012345678901234567890
 ```
 
-Like every primitive, an `integer` can also be written in the long-hand
-[primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload: `##integer(1234)`.
-
 ## Canonical output syntax
 
 An integer is written the same way in every output form: always plain decimal,

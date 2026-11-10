@@ -22,10 +22,6 @@ undefined ::= "undefined"
 
 A token, written in lower case only.
 
-Like every primitive, a `undefined` can also be written in the long-hand
-[primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload: `##undefined(undefined)`.
-
 ## Canonical output syntax
 
 `undefined`, in every output form. The primitive form is never written.

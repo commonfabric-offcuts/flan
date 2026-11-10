@@ -67,10 +67,6 @@ Examples:
 continued"
 ```
 
-Like every primitive, a `string` can also be written in the long-hand
-[primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload: `##string("I am stringy!")`.
-
 ## Canonical output syntax
 
 A string is written the same way in every output form, and never in the

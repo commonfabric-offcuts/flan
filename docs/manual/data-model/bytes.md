@@ -59,10 +59,6 @@ while `[: base64 AQID :]` is a byte array; what follows the word decides. The
 `:` that begins the closing `:]` is not a tag's colon, so `[: base64 :]` and
 `[:base64:]` are the empty byte array.
 
-Like every primitive, a `bytes` can also be written in the long-hand
-[primitive form](README.md#primitives-and-the-primitive-form), which names the
-type and then gives the value as its payload: `##bytes([: 0x 01ab :])`.
-
 ## Canonical output syntax
 
 * An empty byte array is always written as `[:0x:]`, no matter the output
