@@ -3,6 +3,71 @@ import { TwosComplement } from '@this/util';
 
 const bytes = (...values) => new Uint8Array(values);
 
+/**
+ * Converts a `bigint` to its minimal two's-complement big-endian bytes one
+ * byte at a time, the plain way (quadratic in the size), as the reference
+ * that the library's conversion is checked against.
+ *
+ * @param {bigint} n The integer.
+ * @returns {Array<number>} The bytes.
+ */
+function referenceBytes(n) {
+  const magnitude = (n < 0n) ? (-n - 1n) : n;
+  const bitLength = (magnitude === 0n) ? 0 : magnitude.toString(2).length;
+  const count     = Math.floor(bitLength / 8) + 1;
+  const result    = [];
+  let   value     = BigInt.asUintN(count * 8, n);
+
+  for (let i = 0; i < count; i++) {
+    result.unshift(Number(value & 0xffn));
+    value >>= 8n;
+  }
+
+  return result;
+}
+
+/**
+ * Makes a deterministic pseudo-random number generator: Tommy Ettinger's
+ * `mulberry32`, as in the benchmark documents.
+ *
+ * @param {number} seed The seed.
+ * @returns {() => number} A function returning floats in `[0, 1)`.
+ */
+function randomFrom(seed) {
+  let state = seed >>> 0;
+
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Makes a random `bigint` of exactly the given bit length (its top bit set),
+ * with a random sign.
+ *
+ * @param {() => number} random The generator.
+ * @param {number} bits The bit length, at least one.
+ * @returns {bigint} The integer.
+ */
+function randomBigint(random, bits) {
+  const words = [];
+
+  for (let i = 0; i < Math.ceil(bits / 32); i++) {
+    words.push(Math.floor(random() * 0x1_0000_0000)
+      .toString(16)
+      .padStart(8, '0'));
+  }
+
+  const value = BigInt.asUintN(bits, BigInt(`0x${words.join('')}`))
+    | (1n << BigInt(bits - 1));
+
+  return (random() < 0.5) ? -value : value;
+}
+
 describe('TwosComplement', () => {
   test.each`
     n                       | expected
@@ -23,6 +88,15 @@ describe('TwosComplement', () => {
     ${-32769n}              | ${[0xff, 0x7f, 0xff]}
     ${(1n << 64n)}          | ${[0x01, 0, 0, 0, 0, 0, 0, 0, 0]}
     ${-(1n << 64n)}         | ${[0xff, 0, 0, 0, 0, 0, 0, 0, 0]}
+    ${(1n << 48n) - 1n}     | ${[0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]}
+    ${(1n << 48n)}          | ${[0x01, 0, 0, 0, 0, 0, 0]}
+    ${-(1n << 48n)}         | ${[0xff, 0, 0, 0, 0, 0, 0]}
+    ${-(1n << 48n) - 1n}    | ${[0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]}
+    ${(1n << 63n) - 1n}     | ${[0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]}
+    ${(1n << 63n)}          | ${[0x00, 0x80, 0, 0, 0, 0, 0, 0, 0]}
+    ${-(1n << 63n)}         | ${[0x80, 0, 0, 0, 0, 0, 0, 0]}
+    ${-(1n << 63n) - 1n}    | ${[0xff, 0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]}
+    ${(1n << 64n) - 1n}     | ${[0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]}
   `('converts $n both ways', ({ n, expected }) => {
     const got = TwosComplement.fromBigint(n);
 
@@ -31,9 +105,75 @@ describe('TwosComplement', () => {
     expect(TwosComplement.toBigint(got)).toBe(n);
   });
 
+  test('converts powers of two, and their neighbors, as the reference does', () => {
+    // The small sizes, and those around 128 bytes, where `toBigint()`
+    // changes method.
+    const exponents = [
+      ...Array.from({ length: 141 }, (_unused, k) => BigInt(k)),
+      ...Array.from({ length: 41 }, (_unused, k) => BigInt(k + 1004))
+    ];
+
+    for (const k of exponents) {
+      const power = 1n << k;
+
+      for (const n of [power - 1n, power, power + 1n, -power, -power - 1n]) {
+        const got = TwosComplement.fromBigint(n);
+
+        expect([...got]).toStrictEqual(referenceBytes(n));
+        expect(TwosComplement.toBigint(got)).toBe(n);
+      }
+    }
+  });
+
+  test('round-trips random integers of many sizes, up to 2^20 bits', () => {
+    const random  = randomFrom(0x7c0ffee);
+    const maxLog2 = 20;
+
+    for (let i = 0; i < 120; i++) {
+      // Sizes spread evenly by magnitude of size, so small ones are as
+      // well covered as big ones; then the sizes at and around byte
+      // boundaries, and the largest.
+      const bits = Math.max(1, Math.round(2 ** (random() * maxLog2)));
+
+      for (const size of [bits, bits - (bits % 8), (bits | 7) + 1]) {
+        if (size < 1) {
+          continue;
+        }
+
+        const n   = randomBigint(random, size);
+        const got = TwosComplement.fromBigint(n);
+        const mag = (n < 0n) ? (-n - 1n) : n;
+        const len = (mag === 0n) ? 0 : mag.toString(2).length;
+
+        expect(got.length).toBe(Math.floor(len / 8) + 1);
+        expect(TwosComplement.isMinimal(got)).toBe(true);
+        expect(TwosComplement.toBigint(got)).toBe(n);
+
+        if (size <= 4096) {
+          expect([...got]).toStrictEqual(referenceBytes(n));
+        }
+      }
+    }
+
+    const largest = randomBigint(random, 2 ** maxLog2);
+
+    expect(TwosComplement.toBigint(TwosComplement.fromBigint(largest)))
+      .toBe(largest);
+    expect(TwosComplement.toBigint(TwosComplement.fromBigint(-largest)))
+      .toBe(-largest);
+  });
+
   test('reads non-minimal bytes as the same value', () => {
     expect(TwosComplement.toBigint(bytes(0x00, 0x00, 0x05))).toBe(5n);
     expect(TwosComplement.toBigint(bytes(0xff, 0xff, 0xfb))).toBe(-5n);
+    expect(TwosComplement.toBigint(new Uint8Array(9).fill(0x00, 0, 8)))
+      .toBe(0n);
+    expect(TwosComplement.toBigint(new Uint8Array(9).fill(0xff))).toBe(-1n);
+    expect(TwosComplement.toBigint(bytes(0, 0, 0, 0, 0, 0, 0, 0, 0x05)))
+      .toBe(5n);
+    expect(TwosComplement.toBigint(
+      bytes(0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfb)))
+      .toBe(-5n);
   });
 
   test.each`

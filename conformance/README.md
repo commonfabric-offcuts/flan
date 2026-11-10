@@ -34,7 +34,7 @@ The top level groups the areas by what their cases are mostly about:
 * `cli/` holds the areas for `fvi` as a program: read modes and sources,
   loading the program from a file (`cli/loadFrom/`), encoding errors, usage
   errors, source names in errors, `--help` and
-  `--version`, and the terminal as a device (`cli/tty/`: the `--tty-*`
+  `--version`, output through a pipe (`cli/output/`), and the terminal as a device (`cli/tty/`: the `--tty-*`
   options, so color at each depth and mode, palettes, width, the right
   margin, the border, and wrapping).
 * `labs/` holds everything imported from the Common Fabric

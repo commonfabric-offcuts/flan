@@ -1,0 +1,34 @@
+#
+# Output through a pipe is written whole, however long. A pipe takes only so
+# much at a time (often 64 KiB), so each output here, over 200 KB, takes
+# several writes. A second `fvi` reads each one back through the pipe and
+# writes its length; an output cut short would be refused as unterminated.
+#
+
+#
+# Stdout: a string of 200,000 digits, written as its literal of 200,002
+# bytes.
+#
+$ printf '%0200000d' 0 | fvi --read-format=string:whole-file value \
+    | fvi value.length
+200000
+--
+
+#
+# Styled stdout: an array of the numbers 1 through 30,000 and 0, written in
+# color, read back by `quote` as a string (the text and its escape
+# sequences), and measured.
+#
+$ printf '[%s0]' "$(printf '%s,' {1..30000})" \
+    | fvi --write-format=compact --tty-color=on:ansi16 value \
+    | quote | fvi value.length
+479081
+--
+
+#
+# Stderr: an error message which quotes a word of 200,001 characters.
+#
+$ printf '[x%0200000d]' 0 | fvi 2>&1 >/dev/null | quote | fvi value.length
+200038
+--
+exit 1

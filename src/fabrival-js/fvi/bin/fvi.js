@@ -11,25 +11,15 @@ import { isatty } from 'node:tty';
 
 import { Fabrival } from '@this/fabrival';
 
+import { SyncIoUtil } from '#p/SyncIoUtil';
 import { TerminalQuery } from '#p/TerminalQuery';
 import { Fvi } from '#x/Fvi';
 
 /**
  * @type {Int32Array} A cell to wait on, for pausing when a non-blocking input
- * has nothing to read yet.
+ * has nothing to read yet or a non-blocking output has no room yet.
  */
 const WAIT_CELL = new Int32Array(new SharedArrayBuffer(4));
-
-/**
- * @type {number} How long to pause, in milliseconds, the first time in a row
- * that a non-blocking input has nothing to read yet. Each further empty read
- * doubles the pause, up to {@link WAIT_MAX_MSEC}, so that a long wait is not
- * a busy loop; a successful read resets it.
- */
-const WAIT_INITIAL_MSEC = 10;
-
-/** @type {number} The longest pause between empty reads, in milliseconds. */
-const WAIT_MAX_MSEC = 500;
 
 /**
  * @type {Uint8Array} Input for stdin to deliver before reading from its
@@ -42,21 +32,36 @@ const WAIT_MAX_MSEC = 500;
 let stdinPending = new Uint8Array(0);
 
 /**
- * Writes text to stdout or stderr, synchronously. If the reader has gone away
- * (`EPIPE`, as with `fvi ... | head`), exits quietly.
+ * Writes text to stdout or stderr, synchronously, all of it: when the output
+ * is a pipe (which Node makes non-blocking), a single write takes only what
+ * the pipe has room for, so this writes until every byte is taken, pausing
+ * while the pipe is full. If the reader has gone away (`EPIPE`, as with
+ * `fvi ... | head`), exits quietly.
  *
  * @param {number} fd The file descriptor, `1` or `2`.
  * @param {string} text The text.
  */
 function write(fd, text) {
   try {
-    writeSync(fd, text);
+    SyncIoUtil.writeAll(
+      Buffer.from(text, 'utf-8'),
+      (bytes, offset, length) => writeSync(fd, bytes, offset, length),
+      pause);
   } catch (e) {
     if (e.code === 'EPIPE') {
       exit(0);
     }
     throw e;
   }
+}
+
+/**
+ * Pauses this thread, for waiting on a non-blocking descriptor.
+ *
+ * @param {number} msec How long, in milliseconds.
+ */
+function pause(msec) {
+  Atomics.wait(WAIT_CELL, 0, 0, msec);
 }
 
 /**
@@ -174,31 +179,8 @@ function readStdin(fd, buffer) {
  * @throws {Error} Thrown on a read failure.
  */
 function readSome(fd, buffer) {
-  let waitMsec = WAIT_INITIAL_MSEC;
-
-  for (;;) {
-    try {
-      return readSync(fd, buffer, 0, buffer.length, null);
-    } catch (e) {
-      switch (e.code) {
-        case 'EAGAIN': {
-          // A non-blocking input (as stdin can be) with nothing to read yet.
-          Atomics.wait(WAIT_CELL, 0, 0, waitMsec);
-          waitMsec = Math.min(waitMsec * 2, WAIT_MAX_MSEC);
-          break;
-        }
-
-        case 'EOF': {
-          // How some platforms report the end of a console input.
-          return 0;
-        }
-
-        default: {
-          throw e;
-        }
-      }
-    }
-  }
+  return SyncIoUtil.readSome(
+    () => readSync(fd, buffer, 0, buffer.length, null), pause);
 }
 
 /**

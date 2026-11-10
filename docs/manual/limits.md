@@ -97,8 +97,8 @@ This implementation states exactly the FVJ1 floors as its guarantees: see
 On the host above, a string of 2^24 code points outside the Basic
 Multilingual Plane exhausts the heap, a byte sequence of 2^24 bytes written
 back as FVJ1 comes within a few percent of the heap limit. An integer of
-2^24 bits reads from an FVAL1 hex literal in under a second, but writing it
-as FVJ1 takes about three minutes.
+2^24 bits reads from an FVAL1 hex literal, writes as FVJ1, and reads back
+from FVJ1, each in under a second.
 
 ### Nesting depth
 
