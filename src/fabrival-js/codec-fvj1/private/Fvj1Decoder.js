@@ -81,9 +81,14 @@ export class Fvj1Decoder {
     const elements = [];
 
     for (const item of node.items) {
-      const count = Fvj1Decoder.#holeCountOf(item);
+      const count = Fvj1Decoder.#holeCountOf(item, elements.length);
 
       if (count === null) {
+        if (elements.length === FabricArray.MAX_LENGTH) {
+          throw FabrivalSyntaxError.arrayTooLong(
+            FabricArray.MAX_LENGTH, item.location);
+        }
+
         elements.push(Fvj1Decoder.decode(item));
       } else {
         for (let i = 0; i < count; i++) {
@@ -314,9 +319,13 @@ export class Fvj1Decoder {
    * Gets the hole count of an array item, if the item is a `/hole` marker.
    *
    * @param {JsonNode} item The item.
+   * @param {number} lengthSoFar The length of the array before the item,
+   *   holes included.
    * @returns {?number} The count, or `null` if the item is not a marker.
+   * @throws {FabrivalSyntaxError} Thrown if the count is not a positive
+   *   integer, or would make the array longer than `FabricArray.MAX_LENGTH`.
    */
-  static #holeCountOf(item) {
+  static #holeCountOf(item, lengthSoFar) {
     if ((item.kind !== 'object') || (item.entries.length !== 1)
         || (item.entries[0].key !== '/hole')) {
       return null;
@@ -327,6 +336,9 @@ export class Fvj1Decoder {
     if ((count.kind !== 'number') || !Number.isInteger(count.value)
         || (count.value < 1)) {
       throw FabrivalSyntaxError.fvj1HoleCountInvalid(count.location);
+    } else if (count.value > (FabricArray.MAX_LENGTH - lengthSoFar)) {
+      throw FabrivalSyntaxError.arrayTooLong(
+        FabricArray.MAX_LENGTH, count.location);
     }
 
     return count.value;

@@ -66,7 +66,7 @@ export class BaseJsonParser {
     for (;;) {
       this.#stream.beginValue();
 
-      if (tokenizer.peek().kind === 'end') {
+      if (tokenizer.atEnd()) {
         return;
       }
 
@@ -87,7 +87,7 @@ export class BaseJsonParser {
 
     this.#stream.beginValue();
 
-    if (tokenizer.peek().kind === 'end') {
+    if (tokenizer.atEnd()) {
       throw FabrivalSyntaxError.noValue(tokenizer.next().location);
     }
 

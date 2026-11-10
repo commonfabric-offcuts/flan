@@ -45,6 +45,21 @@ export class BaseTokenizer {
   }
 
   /**
+   * Indicates whether the text ends before the next token, consuming
+   * whatever the context allows before a token (see
+   * {@link #_impl_skipLeading}) but not the token itself. It says what
+   * `peek().kind === 'end'` would without scanning the next token, so that a
+   * long token (a string literal of millions of characters, say) is scanned
+   * once, to read it, rather than also to peek at it.
+   *
+   * @returns {boolean} `true` iff the next token is the end.
+   */
+  atEnd() {
+    this._impl_skipLeading();
+    return this.#stream.atEnd;
+  }
+
+  /**
    * Reads the next token, consuming it. Whatever the context allows before a
    * token (see {@link #_impl_skipLeading}) is consumed first.
    *

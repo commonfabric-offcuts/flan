@@ -6,6 +6,7 @@ import {
 import {
   FabrivalInternalError, FabrivalSyntaxError, PrimitivePayloadProblem
 } from '@this/error';
+import { TextBuilder } from '@this/lexer';
 import { Base64Url, StringUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
@@ -425,14 +426,14 @@ export class BaseValueParser extends BaseParser {
    * @returns {FabricBytes} The bytes.
    */
   #parseHexContent(allowEmpty) {
-    let run   = '';
-    let first = null; // The first digits token, for errors.
+    const runs  = new TextBuilder();
+    let   first = null; // The first digits token, for errors.
 
     for (;;) {
       const token = this.#hexTokenizer.next();
 
       if (token.isPunctuation(BaseValueParser.HASH_FORM_CLOSER)) {
-        if (!allowEmpty && (run === '')) {
+        if (!allowEmpty && (first === null)) {
           throw FabrivalSyntaxError.emptyHashPayload(token.location);
         }
         break;
@@ -443,8 +444,10 @@ export class BaseValueParser extends BaseParser {
       }
 
       first ??= token;
-      run    += token.value;
+      runs.add(token.value);
     }
+
+    const run = runs.text;
 
     if ((run.length % 2) !== 0) {
       // There are digits, so there is a first token.
@@ -471,14 +474,14 @@ export class BaseValueParser extends BaseParser {
    * @returns {FabricBytes} The bytes.
    */
   #parseBase64Content(allowEmpty) {
-    let run   = '';
-    let first = null; // The first digits token, for errors.
+    const runs  = new TextBuilder();
+    let   first = null; // The first digits token, for errors.
 
     for (;;) {
       const token = this.#base64UrlTokenizer.next();
 
       if (token.isPunctuation(BaseValueParser.HASH_FORM_CLOSER)) {
-        if (!allowEmpty && (run === '')) {
+        if (!allowEmpty && (first === null)) {
           throw FabrivalSyntaxError.emptyHashPayload(token.location);
         }
         break;
@@ -487,8 +490,10 @@ export class BaseValueParser extends BaseParser {
       }
 
       first ??= token;
-      run    += token.value;
+      runs.add(token.value);
     }
+
+    const run = runs.text;
 
     if (run === '') {
       return new FabricBytes(new Uint8Array(0));
@@ -627,6 +632,11 @@ export class BaseValueParser extends BaseParser {
    *   far.
    */
   #parseElementInto(token, elements) {
+    if (elements.length === FabricArray.MAX_LENGTH) {
+      throw FabrivalSyntaxError.arrayTooLong(
+        FabricArray.MAX_LENGTH, token.location);
+    }
+
     if (!((token.kind === 'word') && (token.text === 'void'))) {
       elements.push(this.#valueFrom(token, 'element'));
       return;
@@ -648,6 +658,10 @@ export class BaseValueParser extends BaseParser {
           countToken.text, countToken.location);
       } else if ((typeof countToken.value !== 'bigint') || (countToken.value <= 0n)) {
         throw FabrivalSyntaxError.holeCountNotPositive(countToken.location);
+      } else if (countToken.value
+          > BigInt(FabricArray.MAX_LENGTH - elements.length)) {
+        throw FabrivalSyntaxError.arrayTooLong(
+          FabricArray.MAX_LENGTH, countToken.location);
       }
 
       count = Number(countToken.value);

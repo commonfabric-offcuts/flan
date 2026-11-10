@@ -292,6 +292,9 @@ describe('parseOne()', () => {
     ${'[: a@01: AA :]'}         | ${'1:4: Invalid tag version: `a@01`.'}
     ${'[: a.1: AA :]'}          | ${'1:4: Invalid tag: `a.1`.'}
     ${'[void * 02]'}            | ${'1:9: Invalid number: `02`.'}
+    ${'[void * 134217729]'}     | ${'1:9: Array too long: more than 134217728 elements.'}
+    ${'[1, void * 134217728]'}  | ${'1:12: Array too long: more than 134217728 elements.'}
+    ${'[void * 1000000000000000000000]'} | ${'1:9: Array too long: more than 134217728 elements.'}
     ${'[:0x "x" :]'}            | ${'1:6: Unexpected token `"x"`; expected hex digits or `:]`.'}
     ${'[: x: "AA" :]'}          | ${'1:7: Unexpected token `"AA"`; expected base64 digits or `:]`.'}
     ${'[: 0102 :]'}             | ${'1:4: Unexpected token `0102`; expected a base marker (`0x` or `base64`) or a tag.'}

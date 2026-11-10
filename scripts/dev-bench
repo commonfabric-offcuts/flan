@@ -14,7 +14,9 @@
 # of small values, and a record-heavy array with tags for keys), and reports
 # megabytes of text per second and values per second; and the
 # micro-benchmarks among them (the tag syntax predicates), each over its own
-# inputs, reporting nanoseconds per call. `--build` runs
+# inputs, reporting nanoseconds per call; and the memory cases (a long token
+# read by each parser), reporting the heap's peak growth per character of
+# text. `--build` runs
 # `scripts/dev-build --js` first. The other options pass through to the
 # runner, `src/tester/bench/run.js`, whose header says what they do.
 #

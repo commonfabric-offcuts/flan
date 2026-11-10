@@ -95,11 +95,12 @@ written for earlier values stays written, as for any
 
 This implementation states exactly the FVJ1 floors as its guarantees: see
 [implementation guarantees](./formats/fvj1.md#implementation-guarantees).
-On the host above, a string of 2^24 code points outside the Basic
-Multilingual Plane exhausts the heap, a byte sequence of 2^24 bytes written
-back as FVJ1 comes within a few percent of the heap limit. An integer of
-2^24 bits reads from an FVAL1 hex literal, writes as FVJ1, and reads back
-from FVJ1, each in under a second.
+On the host above, each is met with room to spare: a string of 2^24 code
+points outside the Basic Multilingual Plane reads from FVJ1 and writes back
+as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
+in about 3 seconds and 700 MiB; an array of 2^24 holes, in about 2 seconds
+and 550 MiB; and an integer of 2^24 bits reads from an FVAL1 hex literal,
+writes as FVJ1, and reads back from FVJ1, each in under a second.
 
 ### Nesting depth
 
@@ -129,24 +130,34 @@ bounded by the engine's call stack. Past the bound, the run ends with
   value (see [reading a series of
   values](./fvi/README.md#reading-a-series-of-values-the-default)): a 100 MB
   series of small values reads in about 140 MiB.
-* **A single long token.** A string literal, an unbroken run of hex digits
-  in a `[: :]` form, or an integer literal costs on the order of a hundred
-  bytes of heap per character while it is read. A string literal of about
-  20 million characters, or a hex run of 32 million digits, exhausts the
-  heap: `FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap
-  out of memory`. So does an unterminated string that runs on through a
-  large input, before `Unterminated string.` can be reported.
+* **A single long token.** A string literal, a run of hex or base64 digits
+  in a `[: :]` form or an FVJ1 state, or an integer literal is read in time
+  and memory in proportion to its length: the heap grows by at most a few
+  bytes per character of the text while it is read, about 1.5 for a string
+  of ASCII characters and up to 5 for one dense with escapes or for a run of
+  digits (10 for an FVJ1 `BigInt@1` state, which is converted through hex
+  digits). A 64 MB token of any of these kinds reads in at most a few
+  seconds and under 1 GiB. A string literal is bounded by the engine's
+  strings (below), and an integer literal by its `bigint`s; an unterminated
+  string that runs on through a large input is reported as `Unterminated
+  string.` at the end of the input.
 * **Strings.** The engine's strings hold at most 536,870,888 UTF-16 code
   units, about 537 million. A longer input read as one string
-  (`--read-format=string:whole-file`) ends with `RangeError: Invalid string
-  length`.
+  (`--read-format=string:whole-file`), or a string literal whose text,
+  quotes included, is longer, ends with `RangeError: Invalid string length`.
+  A string literal of 536,870,886 ASCII characters reads in about a second
+  and 1.2 GiB, and one of 2^27 code points outside the Basic Multilingual
+  Plane, in about 5 seconds and 1.2 GiB.
 * **Arrays.** An array holds at most 2^27 (134,217,728) elements, holes
-  included, the engine's limit on an array's backing store. A longer hole
-  run, in FVAL1 or FVJ1, ends with `RangeError: Invalid array length`, after
-  some seconds and a few GiB of memory, since each hole is stored.
+  included, the engine's limit on an array's backing store. A longer array
+  is refused, as a syntax error located at the hole count that would make
+  it, or (for a construction) as a runtime error: `Array too long: more than
+  134217728 elements.` Each hole is stored, so an array of 2^27 holes takes
+  about 12 seconds and 3 GiB.
 * **Integers.** The engine's `bigint` holds at most 2^30 bits, about 323
-  million decimal digits. An integer literal exhausts the heap well before
-  that; one of 10 million decimal digits reads in about 6 seconds and 0.9 GiB.
+  million decimal digits. A hex literal of 2^28 digits (2^30 bits) reads in
+  about 3 seconds and 1.3 GiB; a decimal literal is slower to convert, and
+  one of 10 million digits reads in about 4 seconds and 150 MiB.
 
 ### `fvi` options and the terminal
 
