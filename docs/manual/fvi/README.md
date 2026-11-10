@@ -83,7 +83,8 @@ Terminal output (see [terminal output](./fvi-tty.md) for all of these):
 * `--tty-color-palette=<record>`: Override the colors with a palette record,
   or with `@<path>`, a file holding one. See
   [palette overrides](./fvi-tty.md#palette-overrides).
-* `--tty-width=<columns>`: The output width for the terminal layout rules.
+* `--tty-width=<columns>`: The output width for the terminal layout rules, a
+  positive integer in decimal with no leading zero.
 
 The first non-option argument is an expression list (one or more expressions
 separated by `;`) to evaluate against each value, unless `--load-from` names
@@ -111,10 +112,10 @@ are given; see below.
 
 Input is read incrementally, and each value is processed, and its result
 written, as soon as it has been read: a value in a stream is written before
-the rest of the input arrives, and an input of any length is read in bounded
-memory. Processing stops at the first value that cannot be parsed or (if an
-expression is given) evaluated, with an error after any output already
-produced for the values before it.
+the rest of the input arrives, and an input of any length is read in memory
+bounded by its longest value. Processing stops at the first value that
+cannot be parsed or (if an expression is given) evaluated, with an error
+after any output already produced for the values before it.
 
 ```
 $ fvi <<<$'true\nfalse'

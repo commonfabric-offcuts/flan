@@ -32,3 +32,5 @@ Contents:
   * [Terminal output](./fvi/fvi-tty.md): color, palettes, width, and
     wrapping when `fvi` writes to a terminal.
 * [`fabrival` library](./fabrival.md)
+* [Limits](./limits.md): the limits of the data model and formats, and
+  those of this implementation, collected in one place.

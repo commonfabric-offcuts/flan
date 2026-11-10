@@ -53,8 +53,10 @@ true
   (FVAL1 with its lexical structure, output forms, and grammar; FVJ1; JSON;
   `debug`), [Flan](./docs/manual/flan/README.md) (the language), the
   [runtime library](./docs/manual/runtime/README.md), the
-  [`fvi` CLI tool](./docs/manual/fvi/README.md), and the
-  [`fabrival` library](./docs/manual/fabrival.md).
+  [`fvi` CLI tool](./docs/manual/fvi/README.md), the
+  [`fabrival` library](./docs/manual/fabrival.md), and the
+  [limits](./docs/manual/limits.md) of the formats and of this
+  implementation.
 * [`docs/development`](./docs/development): building, testing, coding
   guidelines, and implementation notes.
 * [`conformance`](./conformance): the implementation-independent conformance
