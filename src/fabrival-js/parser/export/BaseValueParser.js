@@ -6,7 +6,7 @@ import {
 import {
   FabrivalInternalError, FabrivalSyntaxError, PrimitivePayloadProblem
 } from '@this/error';
-import { Base64Url, IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
+import { Base64Url, StringUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
@@ -850,7 +850,7 @@ export class BaseValueParser extends BaseParser {
   #parseRecordRest(open) {
     const parts   = this.#partCount;
     const entries = [];
-    let   token   = this._prot_next();
+    let   token   = this._prot_nextInTagPlace();
 
     if (token.isPunctuation('}')) {
       return new FabricRecord(entries);
@@ -884,7 +884,7 @@ export class BaseValueParser extends BaseParser {
         throw this._prot_mismatch(separator, '`,` or `}`');
       }
 
-      token = this._prot_next();
+      token = this._prot_nextInTagPlace();
     }
   }
 
@@ -901,7 +901,7 @@ export class BaseValueParser extends BaseParser {
     this._prot_next(); // The `{`.
 
     for (;;) {
-      const token = this._prot_next();
+      const token = this._prot_nextInTagPlace();
       const key   = this.#recordKeyFrom(token);
 
       if (seen.has(key)) {
@@ -916,9 +916,11 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Interprets a token as a record key: a string literal, an identifier, or a
-   * minimal whole number, which yields a string; or a `(`, which yields the
-   * part it begins if the grammar admits one.
+   * Interprets a token as a record key: a string literal, or an unquoted key
+   * (a tag or a minimal whole number, per `@this/util`'s `TagSyntax`, the
+   * one predicate the writers quote by too), which yields a string; or a
+   * `(`, which yields the part it begins if the grammar admits one. The
+   * token was read in a tag's place, so a hierarchical tag is one word.
    *
    * @param {object} token The token.
    * @returns {string|object} The key, or the part.
@@ -932,8 +934,7 @@ export class BaseValueParser extends BaseParser {
       case 'word':
       case 'number': {
         const text = token.text;
-        if (IdentifierUtil.isIdentifier(text)
-            || BaseValueParser.#WHOLE_NUMBER_REGEX.test(text)) {
+        if (TagSyntax.isUnquotedKey(text)) {
           return text;
         }
         throw FabrivalSyntaxError.invalidRecordKey(text, token.location);
@@ -1033,9 +1034,6 @@ export class BaseValueParser extends BaseParser {
 
   /** @type {RegExp} Matcher for a single whitespace character. */
   static #WHITESPACE_REGEX = /^[ \t\r\n]$/;
-
-  /** @type {RegExp} Matcher for a whole number in minimal form. */
-  static #WHOLE_NUMBER_REGEX = /^(?:0|[1-9][0-9]*)$/;
 
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;

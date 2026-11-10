@@ -150,6 +150,63 @@ describe('parseOne()', () => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
 
+  test.each`
+    text                                                | expected
+    ${'{ Tag@1: 1 }'}                                   | ${'{Tag@1:1}'}
+    ${'{ com.example.Thing@2: 2 }'}                     | ${'{com.example.Thing@2:2}'}
+    ${'{ Tag@1: 1, com.example.Thing@2: 2, a: 3, 10: 4 }'} | ${'{10:4,Tag@1:1,a:3,com.example.Thing@2:2}'}
+    ${'{ "Tag@1": 1, "a.b@1": 2, "a.b": 3 }'}           | ${'{Tag@1:1,"a.b":3,a.b@1:2}'}
+    ${'{ a.b@1: { c.d@2: [{ e@3: 1 }] } }'}             | ${'{a.b@1:{c.d@2:[{e@3:1}]}}'}
+    ${'#T@1{ a.b@1: 1 }'}                               | ${'#T@1{a.b@1:1}'}
+    ${'##regExp{ source: "x", flags: "", flavor: "ecma" }'} | ${'##regExp{flags:"",flavor:"ecma",source:"x"}'}
+    ${'{ /* c */ a.b@1 /* c */ : 1 }'}                  | ${'{a.b@1:1}'}
+    ${'{ true: 1, null@1: 2, void: 3 }'}                | ${'{null@1:2,true:1,void:3}'}
+  `('reads and writes a key in the tag syntax unquoted: $text', ({ text, expected }) => {
+    expect(compact(text)).toBe(expected);
+    expect(compact(expected)).toBe(expected);
+  });
+
+  test('reads a key in the tag syntax from text delivered one character at a time', () => {
+    const text   = '{ a.b@1: 1,\n  c.Tag@22: { x@3: 2 } }';
+    const record = Fval1Parser.parseOne(text.split('')[Symbol.iterator]());
+
+    expect(Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT))
+      .toBe('{a.b@1:1,c.Tag@22:{x@3:2}}');
+    expect(() => Fval1Parser.parseOne('{ a.b: 1 }'.split('')[Symbol.iterator]()))
+      .toThrow('1:3: Invalid record key: `a.b`.');
+  });
+
+  test('reads a key in the tag syntax as its string', () => {
+    const record   = Fval1Parser.parseOne('{ Tag@1: 1, a.b@2: 2 }');
+    const expected = new FabricRecord([
+      ['Tag@1', new FabricInteger(1n)], ['a.b@2', new FabricInteger(2n)]
+    ]);
+
+    expect(record.equals(expected)).toBe(true);
+  });
+
+  test('reads a value after a key in the tag syntax in the ordinary way', () => {
+    expect(() => Fval1Parser.parseOne('{ a.b@1: x.y }'))
+      .toThrow('1:10: Unexpected word: `x`.');
+    expect(compact('{ a.b@1: 1.5, c: [1.5] }')).toBe('{a.b@1:1.5,c:[1.5]}');
+  });
+
+  test.each`
+    text                    | message
+    ${'{ a.b: 1 }'}         | ${'1:3: Invalid record key: `a.b`.'}
+    ${'{ x: 1, a.b: 1 }'}   | ${'1:9: Invalid record key: `a.b`.'}
+    ${'{ a .b@1: 1 }'}      | ${'1:5: Unexpected token `.`; expected `:`.'}
+    ${'{ a. b@1: 1 }'}      | ${'1:4: Unexpected token `.`; expected `:`.'}
+    ${'{ a@1.b: 1 }'}       | ${'1:6: Unexpected token `.`; expected `:`.'}
+    ${'{ @sym: 1 }'}        | ${'1:3: Unexpected token `@sym`; expected a record key.'}
+    ${'{ x: 1, @a.b@1: 1 }'} | ${'1:9: Unexpected token `@a.b@1`; expected a record key.'}
+    ${'{ a.b@1: 1, a.b@1: 2 }'} | ${'1:13: Duplicate key: `a.b@1`.'}
+    ${'{ "a.b@1": 1, a.b@1: 2 }'} | ${'1:15: Duplicate key: `a.b@1`.'}
+  `('refuses $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
+  });
+
   test('takes the same key in different records', () => {
     expect(compact('{ a: { a: 1 }, b: [{ a: 2 }, { a: 3 }] }'))
       .toBe('{a:{a:1},b:[{a:2},{a:3}]}');
@@ -204,7 +261,7 @@ describe('parseOne()', () => {
     ${'[1,]'}                   | ${'1:4: Unexpected token `]`; expected a value.'}
     ${'[1 2]'}                  | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
     ${'{01: 1}'}                | ${'1:2: Invalid record key: `01`.'}
-    ${'{a@1: 1}'}               | ${'1:2: Invalid record key: `a@1`.'}
+    ${'{a@0: 1}'}               | ${'1:2: Invalid record key: `a@0`.'}
     ${'#1abc(1)'}               | ${'1:2: Invalid tag: `1abc`.'}
     ${'#Abc@0(1)'}              | ${'1:2: Invalid tag version: `Abc@0`.'}
     ${'#a.b@0(1)'}              | ${'1:2: Invalid tag version: `a.b@0`.'}

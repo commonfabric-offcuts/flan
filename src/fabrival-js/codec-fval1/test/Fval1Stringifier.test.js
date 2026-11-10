@@ -60,6 +60,42 @@ describe('stringify()', () => {
     expect(Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT)).toBe('{"～":2,"\u{1f600}":1}');
   });
 
+  test.each`
+    key                       | expected
+    ${'a'}                    | ${'a'}
+    ${'Tag@1'}                | ${'Tag@1'}
+    ${'com.example.Thing@2'}  | ${'com.example.Thing@2'}
+    ${'x@1'}                  | ${'x@1'}
+    ${'10'}                   | ${'10'}
+    ${'0'}                    | ${'0'}
+    ${'a'.repeat(300)}        | ${'a'.repeat(300)}
+    ${'a.b'}                  | ${'"a.b"'}
+    ${'core.Globals'}         | ${'"core.Globals"'}
+    ${'a@0'}                  | ${'"a@0"'}
+    ${'a@1.b'}                | ${'"a@1.b"'}
+    ${'@sym'}                 | ${'"@sym"'}
+    ${'01'}                   | ${'"01"'}
+    ${'-1'}                   | ${'"-1"'}
+    ${'x y'}                  | ${'"x y"'}
+    ${''}                     | ${'""'}
+  `('writes the key $key as $expected, in both forms', ({ key, expected }) => {
+    const record = new FabricRecord([[key, new FabricInteger(1n)]]);
+
+    expect(Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT))
+      .toBe(`{${expected}:1}`);
+    expect(Fval1Stringifier.stringify(record, Fval1Stringifier.SIMPLE_INDENTED))
+      .toBe(`{\n  ${expected}: 1\n}`);
+    expect(Fval1Parser.parseOne(`{${expected}:1}`).equals(record)).toBe(true);
+  });
+
+  test('sorts keys in the tag syntax by code point, among the others', () => {
+    const record = Fval1Parser.parseOne(
+      '{ b: 1, a.b@1: 2, "a.b": 3, A@1: 4, 9: 5, a: 6 }');
+
+    expect(Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT))
+      .toBe('{9:5,A@1:4,a:6,"a.b":3,a.b@1:2,b:1}');
+  });
+
   test('escapes exactly what the manual says', () => {
     const string = new FabricString('a"b\\c\nd\re\tf\u{0}g\u{7f}h\u{d800}i\u{e9}j\u{1f600}');
     expect(Fval1Stringifier.stringify(string)).toBe('"a\\"b\\\\c\\nd\\re\\tf\\u{0}g\\u{7f}h\\u{d800}i\u{e9}j\u{1f600}"');
@@ -282,6 +318,8 @@ describe('spans()', () => {
       ]);
     expect(kindsOf('{ "a b": 1 }', 'compact'))
       .toStrictEqual(['delimiter:{', 'key:"a b"', 'punctuation::', 'integer:1', 'delimiter:}']);
+    expect(kindsOf('{ a.b@1: 1 }', 'compact'))
+      .toStrictEqual(['delimiter:{', 'key:a.b@1', 'punctuation::', 'integer:1', 'delimiter:}']);
   });
 
   test('gives each piece its kind, indented', () => {

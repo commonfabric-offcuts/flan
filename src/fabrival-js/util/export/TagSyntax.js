@@ -21,6 +21,12 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  * `a.b`). It is what Flan reads as an unquoted tag, and what every grammar
  * reads as an unquoted symbol (`@core.Globals`), and so what the writers write
  * unquoted.
+ *
+ * A record key may be written unquoted if it is a tag or a whole number in
+ * minimal form, a decimal integer with no sign, no `_`, and no leading zero
+ * (`a`, `Tag@1`, `a.b.Thing@2`, `10`, but not `a.b`, `01`, or `-1`). That is
+ * the one predicate both for what a reader takes as an unquoted key and for
+ * what a writer leaves unquoted ({@link #isUnquotedKey}).
  */
 export class TagSyntax {
   //
@@ -28,14 +34,27 @@ export class TagSyntax {
   //
 
   /**
-   * @type {RegExp} Matcher for the tag syntax: a single component with an
-   * optional version, or prefixed components with a required one. This is
-   * the tag syntax of section 2.5.1 of the Common Fabric `labs` project's
+   * @type {string} Pattern source for the tag syntax, as alternatives to be
+   * grouped: a single component with an optional version, or prefixed
+   * components with a required one. This is the tag syntax of section 2.5.1
+   * of the Common Fabric `labs` project's
    * `docs/specs/space-model-formal-spec/1-fabric-values.md`.
    */
-  static #TAG_REGEX = new RegExp(
-    '^(?:[A-Za-z][A-Za-z0-9]*(?:@[1-9][0-9]*)?'
-    + '|(?:[A-Za-z][A-Za-z0-9]*\\.)+[A-Za-z][A-Za-z0-9]*@[1-9][0-9]*)$');
+  static #TAG_PATTERN =
+    '[A-Za-z][A-Za-z0-9]*(?:@[1-9][0-9]*)?'
+    + '|(?:[A-Za-z][A-Za-z0-9]*\\.)+[A-Za-z][A-Za-z0-9]*@[1-9][0-9]*';
+
+  /** @type {RegExp} Matcher for the tag syntax; see {@link #TAG_PATTERN}. */
+  static #TAG_REGEX = new RegExp(`^(?:${TagSyntax.#TAG_PATTERN})$`);
+
+  /**
+   * @type {RegExp} Matcher for an unquoted record key: the tag syntax (see
+   * {@link #TAG_PATTERN}), or a whole number in minimal form. One regex
+   * rather than two tests, since a reader and a writer each ask it once per
+   * key.
+   */
+  static #UNQUOTED_KEY_REGEX =
+    new RegExp(`^(?:${TagSyntax.#TAG_PATTERN}|0|[1-9][0-9]*)$`);
 
   /**
    * @type {RegExp} Matcher for the type tag syntax: any number of prefixed
@@ -82,6 +101,17 @@ export class TagSyntax {
    */
   static isUnquoted(text) {
     return TagSyntax.unquotedFlaw(text) === null;
+  }
+
+  /**
+   * Indicates whether a text may be written unquoted as a record key: a tag,
+   * or a whole number in minimal form, per the class header.
+   *
+   * @param {string} text The text.
+   * @returns {boolean} `true` iff it may be an unquoted record key.
+   */
+  static isUnquotedKey(text) {
+    return TagSyntax.#UNQUOTED_KEY_REGEX.test(text);
   }
 
   /**

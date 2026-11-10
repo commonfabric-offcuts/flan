@@ -253,7 +253,7 @@ hole          ::= "void" | "void" "*" integer
 
 record        ::= "{" "}" | "{" property ("," property)* "}"
 property      ::= recordKey ":" value
-recordKey     ::= identifier | wholeNumber | string
+recordKey     ::= tag | wholeNumber | string
 
 instance      ::= "#" typeTag formPayload
 

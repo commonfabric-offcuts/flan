@@ -110,11 +110,12 @@ digit      ::= "0" | ... | "9"
 
 An identifier is a token: it cannot contain whitespace or comments.
 
-Identifiers are used for unquoted record keys and unquoted symbol names, and
-the components of [tags](#tags) follow the same rule. For a record key or a
-symbol name, a quoted [`string`](string.md) is also accepted, which is how a
-name that doesn't fit the identifier syntax (including the empty string) gets
-written.
+Identifiers are used for unquoted symbol names, and the components of
+[tags](#tags) follow the same rule, so an identifier is also a tag (one with
+no prefix and no version) and may be an unquoted record key. For a record key
+or a symbol name, a quoted [`string`](string.md) is also accepted, which is
+how a name that doesn't fit the unquoted syntax (including the empty string)
+gets written.
 
 ### Minimal whole numbers
 
@@ -172,6 +173,11 @@ component ::= alpha (alpha | digit)*
 A tag's text is the string of the [`symbol`](symbol.md) that the accessor
 `.tag` yields, and a symbol whose string is a tag is written unquoted:
 `@Donut@2`, `@fid1`.
+
+The tag syntax is also the unquoted syntax of a [record key](record.md), along
+with minimal whole numbers: `{ Tag@1: 1, com.example.Thing@2: 2, a: 3 }`. The
+key is the string the tag spells, and its place is a tag's place, so an
+unquoted key is one token like any other tag.
 
 ### Tags in interchange
 

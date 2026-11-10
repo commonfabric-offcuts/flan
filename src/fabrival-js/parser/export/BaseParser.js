@@ -157,6 +157,20 @@ export class BaseParser {
   }
 
   /**
+   * Reads the next ordinary token, consuming it, as a token in a tag's place
+   * (see `ValueTokenizer.expectTag()`): a word there may be hierarchical
+   * (`a.b.c@1`). For a record key, whose unquoted form is the tag syntax.
+   *
+   * @returns {Token} The token.
+   */
+  _prot_nextInTagPlace() {
+    const tokenizer = this.#tokenizer;
+
+    tokenizer.expectTag();
+    return tokenizer.next();
+  }
+
+  /**
    * Peeks at the next ordinary token without consuming it.
    *
    * @returns {Token} The token.

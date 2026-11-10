@@ -30,3 +30,53 @@ source-3.fval:
 $ fvi --write-format=compact < source-3.fval
 {}
 --
+
+#
+# A quoted key that fits the tag syntax is written unquoted; one that does
+# not (a prefixed name with no version, a bad version) stays quoted.
+#
+
+source-4.fval:
+{ "Tag@1": 1, "a.b@1": 2, "a.b": 3, "x@0": 4, "x@1": 5 }
+--
+
+$ fvi --write-format=compact < source-4.fval
+{Tag@1:1,"a.b":3,a.b@1:2,"x@0":4,x@1:5}
+--
+
+source-5.fval:
+{ /* before */ a.b@1 /* after */ : 1, Tag@1
+  : 2 }
+--
+
+$ fvi --write-format=compact < source-5.fval
+{Tag@1:2,a.b@1:1}
+--
+
+#
+# JSON keys are always quoted on the wire, and read as the strings they are;
+# FVAL1 writes the ones in the tag syntax unquoted.
+#
+
+source-6.json:
+{"x@1": 1, "com.example.Thing@2": [true], "a.b": 2, "@sym": 3}
+--
+
+$ fvi --read-format=json --write-format=compact < source-6.json
+{"@sym":3.,"a.b":2.,com.example.Thing@2:[true],x@1:1.}
+--
+
+$ fvi --read-format=json < source-6.json
+{
+  "@sym": 3.,
+  "a.b": 2.,
+  com.example.Thing@2: [
+    true
+  ],
+  x@1: 1.
+}
+--
+
+$ fvi --read-format=json --write-format=json:compact < source-6.json
+{"@sym":3,"a.b":2,"com.example.Thing@2":[true],"x@1":1}
+--

@@ -18,18 +18,26 @@ text of a record is fully determined.)
 ```
 record    ::= "{" "}" | "{" property ("," property)* "}"
 property  ::= recordKey ":" value
-recordKey ::= identifier | wholeNumber | string
+recordKey ::= tag | wholeNumber | string
 ```
 
 * Curly brace-surrounded, with comma-separated properties. A trailing comma is
   a syntax error, as is a property with no value (`{a}` or `{a:}`).
-* A key may be unquoted if it is an [identifier](README.md#identifiers) _or_ a
-  whole number in [minimal form](README.md#minimal-whole-numbers) (so `{01: 1}`
-  is a syntax error). Numeric-looking keys are nonetheless strings: `{ 10: "x"
-  }` has the single key `"10"`.
+* A key may be unquoted if it is in the [tag syntax](README.md#tags) _or_ is
+  a whole number in [minimal form](README.md#minimal-whole-numbers) (so
+  `{01: 1}` is a syntax error). The tag syntax covers an
+  [identifier](README.md#identifiers) (`a`, `florp`), a name with a version
+  (`Tag@1`), and a prefixed name with a version (`com.example.Thing@2`); a
+  prefixed name with no version is not a tag, so `{ a.b: 1 }` is a syntax
+  error. An unquoted key is one token, as a tag always is: `{ a .b@1: 1 }` is
+  a syntax error too.
+* Unquoted keys are nonetheless strings: `{ 10: "x" }` has the single key
+  `"10"`, and `{ Tag@1: 1 }` the single key `"Tag@1"`. The words the value
+  syntax reserves are keys like any other identifier: `{ true: 1 }` has the
+  key `"true"`.
 * Quoted [`string`](string.md) syntax for keys can be used to represent
-  arbitrary string keys, including ones with spaces or other non-identifier
-  characters, and the empty string.
+  arbitrary string keys, including ones with spaces or other characters
+  outside the unquoted syntax, and the empty string.
 * A key may appear only once, however it is spelled: `{ a: 1, a: 2 }` and
   `{ 10: 1, "10": 2 }` are syntax errors, as a duplicate key is in
   [FVJ1](../formats/fvj1.md) and [JSON](../formats/json.md) text.
@@ -41,15 +49,18 @@ Examples:
 { a: 914, b: 226 }
 { key: "value", otherKey: ["other", "value"] }
 { "x y": true, "": false, 10: "ten" }
+{ Tag@1: 1, com.example.Thing@2: 2, "a.b": 3 }
 ```
 
 ## Canonical output syntax
 
 * An empty record is always written as `{}`, no matter the output form.
 * Keys are always sorted by Unicode code point order.
-* A key is written unquoted if it fits either unquoted syntax (identifier or
-  minimal whole number), and quoted otherwise. A key that was quoted on input
-  but didn't need to be is unquoted on output.
+* A key is written unquoted if it fits either unquoted syntax (the tag syntax
+  or a minimal whole number), and quoted otherwise. A key that was quoted on
+  input but didn't need to be is unquoted on output, so a key read from
+  [JSON](../formats/json.md) or [FVJ1](../formats/fvj1.md) as `"x@1"` is
+  written `x@1`.
 * In compact form, there are no spaces: `{a:[1,2],b:undefined}`.
 * In simple indented form, `{` ends its line, each property starts a new line
   at one deeper indentation level as `key: value` (with a single space after
@@ -68,6 +79,9 @@ $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 
 $ fvi --write-format=compact <<<'{ "x y": 1, 10: 2, Zed: 3, abc: 4 }'
 {10:2,Zed:3,abc:4,"x y":1}
+
+$ fvi --write-format=compact <<<'{ "Tag@1": 1, "a.b@1": 2, "a.b": 3 }'
+{Tag@1:1,"a.b":3,a.b@1:2}
 ```
 
 ## Flan syntax
@@ -79,6 +93,7 @@ at both positions of a property, which make the record a construction:
 property ::= (recordKey | part) ":" (value | part)
 ```
 
+* A literal key is FVAL1's, in any of its forms: `{ Tag@1: (v) }`.
 * A key may be a part, `{ (k): 1 }`, which takes a `string`, whose content is
   the key. Nothing is converted to a key: `{ (1): 1 }` is a runtime error
   (``In record key `(1)`: Record key must be a value of type `string`; got

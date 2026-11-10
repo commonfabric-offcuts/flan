@@ -233,8 +233,8 @@ Each of these is located at the start of the offending token.
   `@<version>` is not a decimal integer of at least 1 with no leading zero,
   such as `@sym@0`, `@sym@01`, or `@sym@`. Located just past the `@`.
 * `Invalid record key: `<word>`.` -- An unquoted record key (a word or number
-  token) which is neither an identifier nor a minimal whole number, such as
-  `01` or `a@1`.
+  token) which is neither in the tag syntax nor a minimal whole number, such
+  as `01`, `a.b` (a prefixed name with no version), or `a@0`.
 * `` Duplicate key: `<key>`. `` -- A record literal naming one key twice,
   however it is spelled: `{ a: 1, "a": 2 }`. Located at the first key which
   repeats an earlier one. The check is made when the record's closing `}` is

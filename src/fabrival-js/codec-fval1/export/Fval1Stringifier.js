@@ -680,14 +680,16 @@ export class Fval1Stringifier {
   }
 
   /**
-   * Converts a record key to its output text: unquoted if it is an
-   * identifier or a minimal whole number, quoted otherwise.
+   * Converts a record key to its output text: unquoted if it may be written
+   * unquoted (a tag or a minimal whole number, per `@this/util`'s
+   * `TagSyntax`, the one predicate the reader takes keys by too), quoted
+   * otherwise.
    *
    * @param {string} key The key.
    * @returns {string} The text.
    */
   static #keyText(key) {
-    return (IdentifierUtil.isIdentifier(key) || /^(?:0|[1-9][0-9]*)$/.test(key))
+    return TagSyntax.isUnquotedKey(key)
       ? key
       : Fval1Stringifier.#stringText(key);
   }

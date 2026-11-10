@@ -1,4 +1,4 @@
-import { Fval1Parser } from '@this/codec-fval1';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
@@ -234,6 +234,36 @@ describe('literal bases', () => {
     expect(list.length).toBe(2);
     expect(list[0].base).toBeInstanceOf(BaseFabricValue);
     expect(baseName(list[1])).toBe('value');
+  });
+});
+
+describe('record keys in the tag syntax', () => {
+  test('are read in a literal, a construction, and a parenthesized payload', () => {
+    const compactOf = (expr) =>
+      Fval1Stringifier.stringify(evaluate(expr, '{ k: "p.q@1" }'),
+        Fval1Stringifier.COMPACT);
+
+    expect(compactOf('{ a.b@1: 1, Tag@1: 2 }')).toBe('{Tag@1:2,a.b@1:1}');
+    expect(compactOf('{ (value["k"]): 1, a.b@1: (value["k"]) }'))
+      .toBe('{a.b@1:"p.q@1",p.q@1:1}');
+    expect(compactOf('{ ("a.b"): 1, x.y@2: 2 }')).toBe('{"a.b":1,x.y@2:2}');
+    expect(compactOf('#T@1({ a.b@1: (value.size) })')).toBe('#T@1{a.b@1:1}');
+    expect(compactOf('{ a.b@1: 1 }["a.b@1"]')).toBe('1');
+    expect(compactOf('{ a.b@1: { c@2: 3 } }["a.b@1"]["c@2"]')).toBe('3');
+  });
+
+  test('leave the steps after a record as steps', () => {
+    expect(Fval1Stringifier.stringify(evaluate('{ a.b@1: 1, c: 2 }.size', '1')))
+      .toBe('2');
+  });
+
+  test('are refused in the generic ways when not in the tag syntax', () => {
+    expect(() => Expression.parse('{ a.b: 1 }'))
+      .toThrow('1:3: Invalid record key: `a.b`.');
+    expect(() => Expression.parse('{ (value): 1, a .b@1: 1 }'))
+      .toThrow('1:17: Unexpected token `.`; expected `:`.');
+    expect(() => Expression.parse('{ @sym: 1 }'))
+      .toThrow('1:3: Unexpected token `@sym`; expected a record key.');
   });
 });
 

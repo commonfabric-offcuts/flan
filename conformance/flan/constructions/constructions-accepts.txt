@@ -26,6 +26,17 @@ $ fvi --no-read --write-format=compact '{ ("a"): 1 }; { ("x y"): (2) }; { a: ("b
 {a:1}
 --
 
+#
+# A literal key in a construction is FVAL1's, in the tag syntax too; a part
+# is the key it yields, written unquoted when it fits that syntax.
+#
+
+$ fvi --no-read --write-format=compact \
+  '{ ("a.b@1"): 1, c.D@2: (2) }; { ("a.b"): 1, Tag@1: 2 }'
+{a.b@1:1,c.D@2:2}
+{Tag@1:2,"a.b":1}
+--
+
 $ fvi --no-read --write-format=compact '#(@T@1) [(1)]; #Abc@1((2))'
 #T@1[1]
 #Abc@1(2)

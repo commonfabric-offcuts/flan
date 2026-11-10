@@ -23,6 +23,18 @@ describe('LangValueParser', () => {
     expect(() => parse(text)).toThrow(FabrivalSyntaxError);
   });
 
+  test('reads a record key in the tag syntax, as FVAL1 does', () => {
+    const record = parse('{ Tag@1: 1, com.example.Thing@2: 2, a: 3, 10: 4 }');
+
+    expect(record.sortedKeys)
+      .toStrictEqual(['10', 'Tag@1', 'a', 'com.example.Thing@2']);
+    expect(() => parse('{ a.b: 1 }')).toThrow('1:3: Invalid record key: `a.b`.');
+    expect(() => parse('{ a .b@1: 1 }'))
+      .toThrow('1:5: Unexpected token `.`; expected `:`.');
+    expect(() => parse('{ @sym: 1 }'))
+      .toThrow('1:3: Unexpected token `@sym`; expected a record key.');
+  });
+
   test('leaves the expression inside a part to a subclass', () => {
     expect(() => parse('[(1)]')).toThrow(FabrivalInternalError);
     expect(parse('[1]').typeName).toBe('array');

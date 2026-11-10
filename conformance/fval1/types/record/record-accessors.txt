@@ -101,3 +101,29 @@ stderr:
 fvi: stdin: In step `[-1]`: Record keys are strings; got a key of type `integer`.
 --
 exit 1
+
+#
+# Value: { Tag@1: 1, com.example.Thing@2: 2, "a.b": 3 }
+#
+# A key written in the tag syntax is the string it spells.
+#
+
+value-4.fval:
+{ Tag@1: 1, com.example.Thing@2: 2, "a.b": 3 }
+--
+
+$ fvi --write-format=compact \
+  'value.size; value["Tag@1"]; value["com.example.Thing@2"]; value["a.b"]' \
+  < value-4.fval
+3
+1
+2
+3
+--
+
+$ fvi 'value["Tag"]' < value-4.fval
+--
+stderr:
+fvi: stdin: In step `["Tag"]`: No such key: `Tag`.
+--
+exit 1

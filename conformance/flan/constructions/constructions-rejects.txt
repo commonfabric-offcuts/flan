@@ -143,3 +143,32 @@ fvi: Invalid expression: 1:19: Duplicate key: `a`.
 Try `fvi --help`.
 --
 exit 2
+
+#
+# A literal key beside parts is FVAL1's, refused in the same generic ways: a
+# prefixed name with no version, whitespace inside a tag, a symbol.
+#
+
+$ fvi '{ (value): 1, a.b: 2 }' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:15: Invalid record key: `a.b`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '{ (value): 1, a .b@1: 2 }' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:17: Unexpected token `.`; expected `:`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '{ (value): 1, @sym: 2 }' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:15: Unexpected token `@sym`; expected a record key.
+Try `fvi --help`.
+--
+exit 2

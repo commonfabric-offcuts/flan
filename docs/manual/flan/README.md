@@ -85,7 +85,7 @@ FVAL1 rather than a part of a program.
 An expression is a **base** followed by zero or more **steps**. The names in
 backticks below are those of the [grammar](#grammar) at the end of this page.
 
-* A `variable` is an identifier (the same syntax as an unquoted record key: a
+* A `variable` is an [identifier](../data-model/README.md#identifiers) (a
   letter followed by letters and digits), which names a binding in the
   environment the expression is evaluated in. Which names are bound is the
   evaluating context's business: `fvi` binds `value` to the value that was read
@@ -207,10 +207,10 @@ written out instead.
   has, each a runtime error. A trailing comma in the argument list is a
   syntax error.
 * In both the getter and the method forms, the `name` after the `.` is an
-  identifier or a string literal, as a record key, a tag, or a symbol's name
-  may be: the string's content is the name, so `value."length"` is
-  `value.length`, and the quoted form is how a name which is not an
-  identifier, such as `[]`, is spelled. It reaches only Flan's
+  identifier or a string literal, the quoted form a record key, a tag, or a
+  symbol's name may also take: the string's content is the name, so
+  `value."length"` is `value.length`, and the quoted form is how a name which
+  is not an identifier, such as `[]`, is spelled. It reaches only Flan's
   accessors, never anything of the implementation's: `value."constructor"` is
   as much an error as `value.constructor`.
 

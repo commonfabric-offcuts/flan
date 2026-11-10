@@ -64,6 +64,18 @@ describe('DebugStringifier', () => {
     expect(parsed('[: "a b\\n": AQ :]')).toBe('[:"a b\\n":AQ:]');
   });
 
+  test('writes record keys as FVAL1 does: a tag or a whole number unquoted', () => {
+    const value = Fval1Parser.parseOne(
+      '{ Tag@1: 1, "a.b": 2, a.b@1: 3, 10: 4, "01": 5, "x y": 6 }');
+
+    expect(compact(value))
+      .toBe('{"01":5,10:4,Tag@1:1,"a.b":2,a.b@1:3,"x y":6}');
+    expect(DebugStringifier.stringify(value))
+      .toBe(Fval1Stringifier.stringify(value));
+    expect(parsed('#core.Globals { p.q@1: 1, "p.q": 2 }'))
+      .toBe('#core.Globals{"p.q":2,p.q@1:1}');
+  });
+
   test('writes an instance tag of any length or content', () => {
     const tag   = 'x'.repeat(300);
     const value =

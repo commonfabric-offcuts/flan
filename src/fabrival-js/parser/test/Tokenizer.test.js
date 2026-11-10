@@ -342,6 +342,54 @@ describe('ValueTokenizer', () => {
     expect(tokenizer.next().text).toBe('(');
   });
 
+  test('reads a hierarchical tag as one word after `expectTag()`, for that token only', () => {
+    const tokenizer = new ValueTokenizer(new CharStream('{ a.b@1: x.y, c.d@2: 1 }'));
+    const texts     = [];
+
+    texts.push(tokenizer.next().text); // `{`
+    tokenizer.expectTag();
+    for (let i = 0; i < 4; i++) {
+      texts.push(tokenizer.next().text); // `a.b@1`, `:`, `x`, `.`
+    }
+    texts.push(tokenizer.next().text); // `y`
+    texts.push(tokenizer.next().text); // `,`
+    tokenizer.expectTag();
+    texts.push(tokenizer.next().text); // `c.d@2`
+
+    expect(texts).toStrictEqual(
+      ['{', 'a.b@1', ':', 'x', '.', 'y', ',', 'c.d@2']);
+  });
+
+  test('scans a word as a tag after `expectTag()`, whether peeked first or not', () => {
+    // Peeked before the call: the peek scanned it as an ordinary word, and
+    // nothing of that scan is kept, so the read after the call is a tag.
+    const before = new ValueTokenizer(new CharStream('  a.b@1:'));
+    expect(before.peek().text).toBe('a');
+    before.expectTag();
+    expect(before.next().text).toBe('a.b@1');
+    expect(before.next().text).toBe(':');
+
+    // Peeked after the call, any number of times: the place is keyed by
+    // position, so the peeks and the read all see a tag.
+    const after = new ValueTokenizer(new CharStream('/* c */ a.b@1 .c'));
+    after.expectTag();
+    expect(after.peek().text).toBe('a.b@1');
+    expect(after.peek().text).toBe('a.b@1');
+    expect(after.next().text).toBe('a.b@1');
+    expect(after.next().text).toBe('.');
+    expect(after.next().text).toBe('c');
+
+    // Whitespace inside is not part of it, as for any tag.
+    const spaced = new ValueTokenizer(new CharStream('a .b@1'));
+    spaced.expectTag();
+    expect(spaced.next().text).toBe('a');
+    expect(spaced.next().text).toBe('.');
+
+    // Without the call, the same text is three tokens.
+    expect(tokensOf('a.b@1').map((t) => t.text))
+      .toStrictEqual(['a', '.', 'b@1', '']);
+  });
+
   test('reads symbols as one token and requires the name to be adjacent', () => {
     const [a, b] = tokensOf('@florp @"x y"');
 

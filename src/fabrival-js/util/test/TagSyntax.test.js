@@ -108,3 +108,43 @@ describe('isUnquoted() and unquotedFlaw()', () => {
     expect(TagSyntax.isUnquoted(text)).toBe(flaw === null);
   });
 });
+
+describe('isUnquotedKey()', () => {
+  test.each`
+    text                         | expected
+    ${'a'}                       | ${true}
+    ${'Tag@1'}                   | ${true}
+    ${'com.example.Thing@2'}     | ${true}
+    ${'fid1'}                    | ${true}
+    ${'true'}                    | ${true}
+    ${'a'.repeat(300)}           | ${true}
+    ${'0'}                       | ${true}
+    ${'10'}                      | ${true}
+    ${'1234567890123456789012'}  | ${true}
+    ${''}                        | ${false}
+    ${'a.b'}                     | ${false}
+    ${'core.Globals'}            | ${false}
+    ${'a@0'}                     | ${false}
+    ${'a@01'}                    | ${false}
+    ${'a@1.b'}                   | ${false}
+    ${'@sym'}                    | ${false}
+    ${'01'}                      | ${false}
+    ${'-1'}                      | ${false}
+    ${'+1'}                      | ${false}
+    ${'1_000'}                   | ${false}
+    ${'1.5'}                     | ${false}
+    ${'1a'}                      | ${false}
+    ${'a_b'}                     | ${false}
+    ${'x y'}                     | ${false}
+    ${'10\n'}                    | ${false}
+    ${'a\n'}                     | ${false}
+  `('returns $expected for $text', ({ text, expected }) => {
+    expect(TagSyntax.isUnquotedKey(text)).toBe(expected);
+  });
+
+  test('agrees with isTag() on every tag', () => {
+    for (const text of ['a', 'Tag@1', 'a.b@1', 'a.b', 'a@0', '1a', '']) {
+      expect(TagSyntax.isUnquotedKey(text)).toBe(TagSyntax.isTag(text));
+    }
+  });
+});

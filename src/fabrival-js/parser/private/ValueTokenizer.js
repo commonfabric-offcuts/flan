@@ -16,6 +16,12 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * valid integer or float still comes back as a `number` token, with a `null`
  * value, so that the parser can report it in whatever way fits the context (a
  * bad number where a value is expected, a bad record key, and so on).
+ *
+ * A word in a tag's place may be hierarchical (`a.b.c@1`), where elsewhere a
+ * `.` after a word is its own token. A tag's place is the token right after
+ * an instance opener `#`, a primitive form opener `##`, or a hash form
+ * opener, which the tokenizer notes itself, and the token after a call to
+ * {@link #expectTag}, which is how the parser marks a record key's place.
  */
 export class ValueTokenizer extends BaseTokenizer {
   /**
@@ -28,22 +34,22 @@ export class ValueTokenizer extends BaseTokenizer {
   #stringTokenizer;
 
   /**
-   * @type {?number} The position of the token right after an instance
-   * opener `#`, a primitive form opener `##`, or a hash form opener (the tag
-   * or name, if there is one), once that token has been scanned, or `null`
-   * when the token scanned last was not an opener or that tag. A word
-   * scanned at this position is a tag, which may be hierarchical
-   * (`a.b.c@1`); only there: elsewhere a `.` after a word is its own token
-   * (an expression's getter step). Keyed by position, not by order, so
-   * that peeking at the tag (which scans it and then rewinds) does not use
-   * the context up.
+   * @type {?number} The position of the token in a tag's place (right after
+   * an instance opener `#`, a primitive form opener `##`, or a hash form
+   * opener, or after {@link #expectTag}), once that token has been scanned,
+   * or `null` when the token scanned last was neither in a tag's place nor
+   * one that puts the next token there. A word scanned at this position is
+   * a tag, which may be hierarchical (`a.b.c@1`); only there: elsewhere a
+   * `.` after a word is its own token (an expression's getter step). Keyed
+   * by position, not by order, so that peeking at the tag (which scans it
+   * and then rewinds) does not use the context up.
    */
   #tagPosition = null;
 
   /**
-   * @type {boolean} Whether the token scanned last was an instance opener
-   * `#`, a primitive form opener `##`, or a hash form opener, so that the
-   * next token scanned may be a tag.
+   * @type {boolean} Whether the next token scanned is in a tag's place: the
+   * token scanned last was an instance opener `#`, a primitive form opener
+   * `##`, or a hash form opener, or {@link #expectTag} was called since.
    */
   #afterTagOpen = false;
 
@@ -58,6 +64,19 @@ export class ValueTokenizer extends BaseTokenizer {
     super(stream, fallback);
     this.#whitespaceTokenizer = new WhitespaceTokenizer(stream);
     this.#stringTokenizer     = new StringTokenizer(stream);
+  }
+
+  /**
+   * Puts the next token scanned in a tag's place, so that a word there may
+   * be hierarchical (see the class header), as after an instance opener.
+   * The parser calls this right before reading a record key, whose unquoted
+   * form is the tag syntax. Like the place an opener makes, it is keyed by
+   * the position of that token, so peeking at the token and then reading it
+   * scans it the same way both times; and it lasts for that one token, so
+   * what follows is scanned as usual.
+   */
+  expectTag() {
+    this.#afterTagOpen = true;
   }
 
   /** @override */

@@ -122,8 +122,19 @@ Lexical points worth knowing when writing another implementation:
   rather than two values. A malformed number is still a token; what error it
   produces depends on where it appears (a bad value, a bad record key).
 * A word starts with a letter and may contain one `@` followed by more word
-  characters, so an instance tag with a version (`Abc@2`) is one token;
-  elsewhere such a word is simply not a valid keyword, key, or identifier.
+  characters, so an instance tag with a version (`Abc@2`) is one token, and
+  so is a record key with one; elsewhere such a word is simply not a valid
+  keyword or identifier.
+* In a tag's place, a word may also be hierarchical: each `.` that a word
+  character follows continues it, so `a.b.C@2` is one token, while `a .b@2`
+  and `a. b@2` are not. A tag's place is the token right after `#`, `##`, or
+  `[:`, which the tokenizer notes itself, and a record key's (after `{` and
+  after each `,` in a record), which the parser marks by calling
+  `ValueTokenizer.expectTag()` just before reading the key. Either way the
+  place is keyed by the token's position, so a peek and the read after it
+  scan the token alike, and it lasts for that one token: the value after a
+  key's `:` is read as usual. Elsewhere a `.` after a word is its own token,
+  an expression's getter step.
 * A keyword followed directly by word characters (`truefalse`, `true_`) is one
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is

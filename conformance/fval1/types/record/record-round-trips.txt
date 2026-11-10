@@ -260,3 +260,63 @@ $ fvi < indented-11.fval
 
 $ fvi --write-format=compact < compact-11.fval
 -- < compact-11.fval
+
+#
+# A key in the tag syntax is written unquoted: a name with a version, or a
+# prefixed name with one. Keys sort by code point however they are written.
+#
+
+indented-12.fval:
+{
+  10: 4,
+  Tag@1: 1,
+  a: 3,
+  com.example.Thing@2: 2
+}
+--
+
+compact-12.fval:
+{10:4,Tag@1:1,a:3,com.example.Thing@2:2}
+--
+
+$ fvi --write-format=compact < indented-12.fval
+-- < compact-12.fval
+
+$ fvi < compact-12.fval
+-- < indented-12.fval
+
+$ fvi < indented-12.fval
+-- < indented-12.fval
+
+$ fvi --write-format=compact < compact-12.fval
+-- < compact-12.fval
+
+indented-13.fval:
+{
+  a.b@1: {
+    "a.b": #T@1 {
+      x.Y@22: [
+        {
+          true@1: null
+        }
+      ]
+    }
+  }
+}
+--
+
+compact-13.fval:
+{a.b@1:{"a.b":#T@1{x.Y@22:[{true@1:null}]}}}
+--
+
+$ fvi --write-format=compact < indented-13.fval
+-- < compact-13.fval
+
+$ fvi < compact-13.fval
+-- < indented-13.fval
+
+$ fvi < indented-13.fval
+-- < indented-13.fval
+
+$ fvi --write-format=compact < compact-13.fval
+-- < compact-13.fval
