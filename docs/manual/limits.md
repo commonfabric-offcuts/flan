@@ -37,6 +37,7 @@ The quoted forms have no length limit of their own.
 |-------|------------|
 | An `integer` has arbitrary precision: no fixed width and no overflow. | [`integer`](./data-model/integer.md#overview-and-semantics) |
 | A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to `1.7976931348623157e+308`, plus `-0.`, the infinities, and `nan`. | [`float`](./data-model/float.md#overview-and-semantics) |
+| An FVAL1 float literal that would round to an infinity, or a nonzero one that would round to zero, is refused. | [`float`](./data-model/float.md#fval1-syntax) |
 | The four temporal types hold an `integer` count with no fixed range. | [`epochNsec`](./data-model/epochNsec.md#overview-and-semantics), [`epochDay`](./data-model/epochDay.md#overview-and-semantics), [`durationNsec`](./data-model/durationNsec.md#overview-and-semantics), [`durationDay`](./data-model/durationDay.md#overview-and-semantics) |
 | A hole run `void * <N>` has `<N>` of at least 1, with no maximum. | [`array`](./data-model/array.md#fval1-syntax) |
 | A JSON number too large in magnitude for a double is refused, and one too small rounds to zero. | [JSON reading](./formats/json.md#reading) |
@@ -146,9 +147,6 @@ bounded by the engine's call stack. Past the bound, the run ends with
 * **Integers.** The engine's `bigint` holds at most 2^30 bits, about 323
   million decimal digits. An integer literal exhausts the heap well before
   that; one of 10 million decimal digits reads in about 6 seconds and 0.9 GiB.
-* **Floats out of range.** An FVAL1 float literal beyond a double's range
-  reads as `infinity` or `-infinity`, and one below its smallest magnitude as
-  zero, as the engine's conversion rounds it.
 
 ### `fvi` options and the terminal
 

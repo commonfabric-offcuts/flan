@@ -53,6 +53,8 @@ describe('parse()', () => {
     ${'fval2: 1'} | ${'1:1: Format prefix `fval2:` is not allowed in an expression.'}
     ${'[value]'}  | ${'1:2: Unexpected word: `value`.'}
     ${'1.type'}   | ${'1:1: Invalid number: `1.type`.'}
+    ${'[1e400]'}  | ${'1:2: Number out of range: `1e400`.'}
+    ${'1e-400'}   | ${'1:1: Number out of range: `1e-400`.'}
     ${'[1,'}      | ${'1:4: Expected a value.'}
     ${'value.'}   | ${'1:7: Expected an identifier or a string.'}
     ${'value.1'}  | ${'1:6: Unexpected token `.1`; expected `[`, `.`, or end of expression.'}

@@ -346,7 +346,8 @@ The messages particular to JSON, each located at the start of the offending
 token (a key's location is that of the key):
 
 * `` Number out of range: `<token>`. `` -- A number literal too large in
-  magnitude for a double.
+  magnitude for a double. (An FVAL1 float literal out of a double's range has
+  the same message; see [`float`](../data-model/float.md#fval1-syntax).)
 * `` Invalid `\u` escape; four hex digits must follow. `` -- A `\u` not
   followed by four hex digits. Located at the backslash.
 * `Control character in a string must be escaped.` -- A character below U+0020
