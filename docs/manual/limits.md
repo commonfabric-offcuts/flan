@@ -74,7 +74,7 @@ The quoted forms have no length limit of their own.
 |-------|------------|
 | A value is a tree: nothing contains itself. | [Values](./data-model/README.md#values) |
 | A record has at most one property per key, and a record literal, JSON object, or FVJ1 object naming a key twice is refused. | [`record`](./data-model/record.md#fval1-syntax) |
-| An FVJ1 implementation states the sizes it guarantees, each at or above a floor: arrays of 2^24 elements, records of 2^14 members, strings and byte sequences of 2^24, symbol keys of 2^10 code points, depth of 2^10 containers, and (this project's addition) an integer's minimal two's-complement state of 2^21 bytes (2^24 bits). | [Implementation guarantees](./formats/fvj1.md#implementation-guarantees) |
+| An FVJ1 implementation states the sizes it guarantees, each at or above a floor: arrays of 2^24 elements, records of 2^14 members, strings and byte sequences of 2^24, symbol keys of 2^10 code points, depth of 2^9 (512) containers, and (this project's addition) an integer's minimal two's-complement state of 2^21 bytes (2^24 bits). | [Implementation guarantees](./formats/fvj1.md#implementation-guarantees) |
 
 ## Limits of this implementation
 
@@ -101,43 +101,51 @@ On the host above, each is met with room to spare: a string of 2^24 code
 points outside the Basic Multilingual Plane reads from FVJ1 and writes back
 as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
 in under a second and about 210 MiB; an array of 2^24 holes, in a fraction of a
-second and no more memory than `fvi` starts with (about 65 MiB); and an
+second and no more memory than `fvi` starts with (about 65 MiB); an
 integer of 2^24 bits reads from an FVAL1 hex literal, writes as FVJ1, and
-reads back from FVJ1, each in under a second.
+reads back from FVJ1, each in under a second; and a value nested 512 levels
+deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
+alike (see [nesting depth](#nesting-depth)).
 
 ### Nesting depth
 
-* **FVAL1 text.** FVAL1 text is read to 512 levels of nesting. Each array,
-  record, and instance is a level, so an instance whose payload is an array
-  or a record is two; a primitive form and the container that is its
-  payload are none. Text nested deeper is refused as a syntax error located
-  at the token that opens the level past the limit: `Nesting too deep: more
-  than 512 levels.` The reader keeps the containers it has open in memory,
-  not on the engine's call stack, so it takes the same small part of the
-  stack however deep the text; and since it stops at the limit, text nested
-  far deeper is refused as quickly. The limit is on reading text, not on
-  values: a value nested deeper can be built, as by a Flan construction.
+* **Reading text.** FVAL1, FVJ1, JSON, and JSONC text is read to 512 levels
+  of nesting, counted as levels of the value: each array, record, and
+  instance is a level, so an instance whose payload is an array or a record
+  is two. In FVAL1, a primitive form and the container that is its payload
+  are none; in FVJ1, an escape (`/object`, `/quote`), a `/hole` entry, and a
+  standard type's state are none, so a value's JSON can nest deeper than the
+  value. Text nested deeper is refused as a syntax error located at the token
+  where the level past the limit begins (in FVJ1, the `[` or `{` where that
+  value's text starts): `Nesting too deep: more than 512 levels.` FVJ1 text
+  whose JSON nests deeper than any value of 512 levels needs (1,026 levels)
+  is refused with the same error as the JSON is read, located where it passes
+  that. The readers keep the containers they have open in memory, not on
+  the engine's call stack, so they take the same small part of the stack
+  however deep the text; and since they stop at the limit, text nested far
+  deeper is refused as quickly. The limit is on reading text, not on values:
+  a value nested deeper can be built, as by a Flan construction.
 * **Flan programs.** A literal in a program is read as FVAL1 text is, so a
   literal whose containers nest past 512 levels within it is refused the
   same way. Nesting through a construction's parts or through parentheses
   is not counted; it recurses, and is bounded by the engine's call stack, as
   below.
-* **Everything else.** Reading JSON, JSONC, and FVJ1, writing, `.hash`, and
-  evaluation are recursive, so the depth they handle is bounded by the
-  engine's call stack. Past the bound, the run ends with the engine's own
-  error, as the engine reports it: V8's is usually `RangeError: Maximum call
-  stack size exceeded`, and sometimes a `SyntaxError` about a regular
-  expression.
+* **Everything else.** Writing, `.hash`, and evaluation are recursive, so
+  the depth they handle is bounded by the engine's call stack. Past the
+  bound, the run ends with the engine's own error, as the engine reports it:
+  V8's is usually `RangeError: Maximum call stack size exceeded`, and
+  sometimes a `SyntaxError` about a regular expression.
 
 | Nesting | Deepest that works |
 |---------|--------------------|
-| JSON and JSONC arrays | about 2,900 levels |
-| FVJ1 arrays, read | about 2,900 levels |
-| FVJ1 arrays, read and written back as FVJ1 | about 2,700 levels |
-| FVJ1 instances, each the state of the next | about 2,200 levels |
+| A value of nested records, written as FVJ1 | about 1,600 levels |
+| A value of nested arrays, written as FVAL1 or JSON | about 4,900 levels |
 | `.hash` of nested arrays | about 2,200 levels |
 | A Flan program: nested parentheses | about 1,400 levels |
 | A Flan program: nested constructions, as in `[([(...)])]` | about 600 levels |
+
+Text is read only to 512 levels, so the figures for writing and `.hash` are
+for values built through the library, on the same engine as the binary.
 
 ### Sizes
 

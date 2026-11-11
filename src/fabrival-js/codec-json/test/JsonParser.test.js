@@ -1,7 +1,12 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
-import { BaseJsonParser, JsonParser, JsoncParser } from '@this/codec-json';
+import {
+  BaseJsonParser, JsonParser, JsonReader, JsonStringifier, JsonTokenizer,
+  JsoncParser
+} from '@this/codec-json';
 import { FabricFloat, FabricRecord } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
+import { CharStream } from '@this/lexer';
+import { FormatLimits } from '@this/util';
 
 const compact = (value) =>
   Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
@@ -285,5 +290,140 @@ describe.each(PARSERS)('$name with the `errors` read option', ({ Parser }) => {
       .toStrictEqual([null, null, 1]);
     expect(() => Parser.parseOne(text, null, { errors: 'located' }))
       .toThrow('2:1: Unexpected token `{`; expected end of input after the value.');
+  });
+});
+
+describe('nesting depth', () => {
+  const MAX = FormatLimits.MAX_DEPTH;
+
+  /**
+   * Makes the text of `count` levels, each opened by `open` and closed by
+   * `close`, around `inner`.
+   *
+   * @param {string} open The text that opens a level.
+   * @param {string} inner The text at the bottom.
+   * @param {string} close The text that closes a level.
+   * @param {number} count How many levels.
+   * @returns {string} The text.
+   */
+  const nest = (open, inner, close, count) =>
+    open.repeat(count) + inner + close.repeat(count);
+
+  /**
+   * Gets the message of the nesting error located at a column of the first
+   * line.
+   *
+   * @param {number} column The column.
+   * @returns {string} The message.
+   */
+  const tooDeepAt = (column) =>
+    `1:${column}: Nesting too deep: more than ${MAX} levels.`;
+
+  /**
+   * Reads a text and writes it back as compact JSON.
+   *
+   * @param {*} Parser The parser class.
+   * @param {string|Iterator<string>} source The text.
+   * @returns {string} The JSON.
+   */
+  const roundTrip = (Parser, source) =>
+    JsonStringifier.stringify(Parser.parseOne(source), JsonStringifier.COMPACT);
+
+  /**
+   * Gets what a function throws.
+   *
+   * @param {() => *} fn The function.
+   * @returns {*} What it throws.
+   */
+  const thrownBy = (fn) => {
+    try {
+      fn();
+    } catch (e) {
+      return e;
+    }
+    throw new Error('Expected a throw.');
+  };
+
+  describe.each(PARSERS)('$name', ({ Parser }) => {
+    test.each`
+      label        | open        | inner  | close
+      ${'arrays'}  | ${'['}      | ${''}  | ${']'}
+      ${'objects'} | ${'{"a":'}  | ${'1'} | ${'}'}
+      ${'mixed'}   | ${'[1,{"a":'} | ${'2'} | ${'}]'}
+    `('$label: read at the limit, and refused one level past it at its opening token, whole or in chunks', ({ open, inner, close }) => {
+      // `mixed` opens two levels at a time.
+      const per     = (open === '[1,{"a":') ? 2 : 1;
+      const atLimit = nest(open, inner, close, MAX / per);
+      const past    = (per === 1)
+        ? nest(open, inner, close, MAX + 1)
+        : nest(open, `[${inner}]`, close, MAX / per);
+      const column  = ((MAX / per) * open.length) + 1;
+
+      expect(roundTrip(Parser, atLimit)).toBe(atLimit);
+      expect(roundTrip(Parser, chunky(atLimit))).toBe(atLimit);
+      expect(() => Parser.parseOne(past)).toThrow(tooDeepAt(column));
+      expect(() => Parser.parseOne(chunky(past))).toThrow(tooDeepAt(column));
+    });
+
+    test('an empty array or object is a level', () => {
+      expect(roundTrip(Parser, nest('[', '{}', ']', MAX - 1)))
+        .toBe(nest('[', '{}', ']', MAX - 1));
+      expect(() => Parser.parseOne(nest('[', '{}', ']', MAX)))
+        .toThrow(tooDeepAt(MAX + 1));
+    });
+
+    test('closes levels as it goes: siblings each reach the limit', () => {
+      const sibling = nest('[', '', ']', MAX - 1);
+      const array   = `[${sibling},${sibling}]`;
+      const object  = `{"a":${sibling},"b":${sibling}}`;
+
+      expect(roundTrip(Parser, array)).toBe(array);
+      expect(roundTrip(Parser, object)).toBe(object);
+      expect(() => Parser.parseOne(`[${sibling},${nest('[', '', ']', MAX)}]`))
+        .toThrow(tooDeepAt(sibling.length + 2 + MAX));
+    });
+
+    test('refuses text far past the limit at the same opening token', () => {
+      expect(() => Parser.parseOne(nest('[', '', ']', 100_000)))
+        .toThrow(tooDeepAt(MAX + 1));
+      expect(() => Parser.parseOne(nest('{"a":', '1', '}', 100_000)))
+        .toThrow(tooDeepAt((MAX * 5) + 1));
+    });
+
+    test('with minimal errors, refuses with the bare message', () => {
+      const error = thrownBy(() =>
+        Parser.parseOne(nest('[', '', ']', MAX + 1), 'f', { errors: 'minimal' }));
+
+      expect(error).toBeInstanceOf(FabrivalSyntaxError);
+      expect(error.message).toBe(`Nesting too deep: more than ${MAX} levels.`);
+      expect([error.line, error.column]).toStrictEqual([null, null]);
+    });
+
+    test('counts each value of a series afresh', () => {
+      const atLimit = nest('[', '', ']', MAX);
+
+      expect([...Parser.parseStream(`${atLimit}\n${atLimit}`)].length).toBe(2);
+      expect(() => [...Parser.parseStream(`${atLimit}\n${nest('[', '', ']', MAX + 1)}`)])
+        .toThrow(`2:${MAX + 1}: Nesting too deep: more than ${MAX} levels.`);
+    });
+  });
+
+  test('JSONC: locates the refusal through comments', () => {
+    const text = '[ /* a */ '.repeat(MAX) + '\n  // one more:\n  [1]'
+      + ']'.repeat(MAX);
+
+    expect(() => JsoncParser.parseOne(text))
+      .toThrow(`3:3: Nesting too deep: more than ${MAX} levels.`);
+  });
+
+  test('`JsonReader` reads to the depth it is given, and refuses past it with the error for the limit on values', () => {
+    const reader = (text, maxDepth) =>
+      new JsonReader(new JsonTokenizer(new CharStream(text)), maxDepth);
+
+    expect(reader('[[[1]]]', 3).readValue().kind).toBe('array');
+    expect(() => reader('[[[[1]]]]', 3).readValue()).toThrow(tooDeepAt(4));
+    expect(() => reader('[]', 0).readValue()).toThrow(tooDeepAt(1));
+    expect(reader('1', 0).readValue().kind).toBe('number');
+    expect(() => reader('1', -1)).toThrow('maxDepth');
   });
 });
