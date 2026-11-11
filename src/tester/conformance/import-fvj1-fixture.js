@@ -87,7 +87,7 @@ const GUARANTEES = new Map([
   ['stringLength',    2 ** 24],
   ['bytesLength',     2 ** 24],
   ['symbolKeyLength', 2 ** 10],
-  ['depth',           2 ** 10],
+  ['depth',           2 ** 9],
   ['bigintBytes',     2 ** 21]
 ]);
 

@@ -30,8 +30,9 @@
  * `patches` describes a value this language does not have (a symbol with no
  * registry key) and is skipped. An entry whose text the given `fvi` refuses
  * is skipped if the refusal is one this project makes by design (a `hash`
- * whose payload is empty); any other refusal is reported as a finding and
- * fails the run. Every skip is listed on stderr.
+ * whose payload is empty, or a value nested past this project's stated
+ * guarantee for depth); any other refusal is reported as a finding and fails
+ * the run. Every skip is listed on stderr.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -47,10 +48,12 @@ const LABS_INSTANCE_TAGS = new Set(
   ['Link@1', 'Map@1', 'Set@1', 'Error@1', 'Problematic@1']);
 
 /**
- * @type {RegExp} Matcher for the one refusal this project makes by design
- * among the fixture's texts.
+ * @type {RegExp} Matcher for the refusals this project makes by design among
+ * the fixture's texts: a `hash` whose payload is empty, and a value nested
+ * past this project's stated guarantee for depth.
  */
-const KNOWN_REFUSAL_REGEX = /`hash` must be non-empty\.$/;
+const KNOWN_REFUSAL_REGEX =
+  /(`hash` must be non-empty|Nesting too deep: more than \d+ levels)\.$/;
 
 /** Thrown to skip a case. */
 class Skip extends Error {}

@@ -147,11 +147,12 @@ intends for the specification as a seventh measure with the same floor:
 | Length of a string, in code points | 2^24 (16,777,216) |
 | Length of a byte sequence | 2^24 (16,777,216) bytes |
 | Length of a symbol's key, in code points | 2^10 (1,024) |
-| Depth, in containers | 2^10 (1,024) |
+| Depth, in containers | 2^9 (512) |
 | Size of an integer's minimal two's-complement state, in bytes | 2^21 (2,097,152) bytes (2^24 bits) |
 
 Past a guarantee the implementation may still handle the value, and says
-nothing either way. A `labs` fixture entry whose `requires` names a figure
+nothing either way, except for depth: a value nested deeper is refused as it
+is read (see [nesting depth](../limits.md#nesting-depth)). A `labs` fixture entry whose `requires` names a figure
 past one of these, or names a regular-expression flavor, does not apply to
 this implementation, and the conformance tooling skips it.
 

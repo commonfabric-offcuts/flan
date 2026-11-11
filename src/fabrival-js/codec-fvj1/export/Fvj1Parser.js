@@ -1,6 +1,7 @@
 import { JsonReader, JsonTokenizer } from '@this/codec-json';
 import { FabrivalSyntaxError } from '@this/error';
 import { CharStream } from '@this/lexer';
+import { FormatLimits } from '@this/util';
 
 import { Fvj1Decoder } from '#p/Fvj1Decoder';
 import { Fvj1Util } from '#p/Fvj1Util';
@@ -41,7 +42,8 @@ export class Fvj1Parser {
    */
   constructor(source, path = null, options = {}) {
     this.#stream = new CharStream(source, path, options);
-    this.#reader = new JsonReader(new JsonTokenizer(this.#stream));
+    this.#reader = new JsonReader(
+      new JsonTokenizer(this.#stream), Fvj1Parser.#MAX_JSON_DEPTH);
   }
 
   /**
@@ -118,6 +120,17 @@ export class Fvj1Parser {
   //
   // Static members
   //
+
+  /**
+   * @type {number} The most levels of JSON nesting read: as many as a value
+   * of `FormatLimits.MAX_DEPTH` levels can take, each level a record
+   * escaped with `/object` (two JSON levels), and at the bottom a standard
+   * type whose state is an object (two more). Deeper JSON encodes a deeper
+   * value, or is malformed, so it is refused as the JSON is read. A value
+   * within this but deeper than `FormatLimits.MAX_DEPTH` is refused as it is
+   * decoded.
+   */
+  static #MAX_JSON_DEPTH = (2 * FormatLimits.MAX_DEPTH) + 2;
 
   /** @type {RegExp} Run regex for JSON whitespace. */
   static #WHITESPACE_RUN_REGEX = /[ \t\n\r]*/y;
