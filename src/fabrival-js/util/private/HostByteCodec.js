@@ -35,6 +35,16 @@ export class HostByteCodec {
     && (typeof HostByteCodec.#Uint8Array.prototype.toBase64 === 'function')
     && (typeof HostByteCodec.#Uint8Array.prototype.toHex === 'function');
 
+  /**
+   * @type {boolean} Whether the host has `setFromBase64()` on an instance,
+   * which decodes into an existing array, for
+   * {@link #decodeBase64urlGroupsInto}. (It comes from the same proposal as
+   * the four methods, and hosts have shipped them together.)
+   */
+  static #INTO_AVAILABLE = HostByteCodec.#AVAILABLE
+    && (typeof HostByteCodec.#Uint8Array.prototype.setFromBase64
+      === 'function');
+
   /** @type {object} Options for `Uint8Array.fromBase64()`. */
   static #DECODE_OPTIONS = Object.freeze({ alphabet: 'base64url' });
 
@@ -55,6 +65,14 @@ export class HostByteCodec {
   /** @returns {boolean} Whether this implementation can be used here. */
   static get isAvailable() {
     return HostByteCodec.#AVAILABLE;
+  }
+
+  /**
+   * @returns {boolean} Whether {@link #decodeBase64urlGroupsInto} can be
+   * used here.
+   */
+  static get isIntoAvailable() {
+    return HostByteCodec.#INTO_AVAILABLE;
   }
 
   /**
@@ -102,6 +120,21 @@ export class HostByteCodec {
     }
 
     return result;
+  }
+
+  /**
+   * Decodes whole groups of base64url digits into an array, where
+   * {@link #isIntoAvailable}: text known to be groups of four base64url
+   * digits, which always decode, three bytes per group.
+   *
+   * @param {string} text The text.
+   * @param {Uint8Array} target Where the bytes go, from its start, with room
+   *   for them all.
+   * @returns {number} How many bytes were decoded.
+   */
+  static decodeBase64urlGroupsInto(text, target) {
+    return HostByteCodec.#hostView(target).setFromBase64(
+      text, HostByteCodec.#DECODE_OPTIONS).written;
   }
 
   /**

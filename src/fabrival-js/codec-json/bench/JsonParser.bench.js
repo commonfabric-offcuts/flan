@@ -30,22 +30,25 @@ function readAll(text, stream, options) {
 }
 
 /**
- * @type {ReadonlyArray<{ name: string, kind: string,
+ * @type {ReadonlyArray<{ name: string, kind: string, json: boolean,
  *   write: (value: *) => string,
  *   read: (input: *, stream: boolean) => number }>} The cases: each a name,
- *   the writing function that makes the text to read, and the reading
- *   function.
+ *   that its text is JSON (so that a document JSON cannot carry is
+ *   skipped), the writing function that makes the text to read, and the
+ *   reading function.
  */
 export const CASES = Object.freeze([
   {
     name:  'json-read',
     kind:  'read',
+    json:  true,
     write: (v) => JsonStringifier.stringify(v, JsonStringifier.COMPACT),
     read:  (text, stream) => readAll(text, stream, {})
   },
   {
     name:  'json-read-minimal',
     kind:  'read',
+    json:  true,
     write: (v) => JsonStringifier.stringify(v, JsonStringifier.COMPACT),
     read:  (text, stream) => readAll(text, stream, { errors: 'minimal' })
   }

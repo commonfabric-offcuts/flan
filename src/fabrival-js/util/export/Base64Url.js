@@ -64,6 +64,34 @@ export class Base64Url {
   }
 
   /**
+   * Decodes whole groups of base64url digits into an array at an offset:
+   * text known to be groups of four base64url digits, which always decode,
+   * three bytes per group. This is for a caller that decodes a long text a
+   * piece at a time, into a buffer of its own, which then holds the bytes
+   * with no copy of them made.
+   *
+   * @param {string} text The text, a multiple of four base64url digits.
+   * @param {Uint8Array} target Where the bytes go.
+   * @param {number} offset The index in `target` of the first byte, with
+   *   room after it for them all.
+   * @returns {number} How many bytes were decoded.
+   */
+  static decodeGroupsInto(text, target, offset) {
+    if (HostByteCodec.isIntoAvailable
+        && (text.length >= Base64Url.#HOST_DECODE_MIN)) {
+      return HostByteCodec.decodeBase64urlGroupsInto(
+        text, target.subarray(offset));
+    }
+
+    const bytes = /** @type {Uint8Array} */
+      (PortableByteCodec.decodeBase64url(text));
+
+    target.set(bytes, offset);
+
+    return bytes.length;
+  }
+
+  /**
    * Decodes a base64url string if it is valid canonical unpadded base64url,
    * as {@link #decode} does, without saying what is wrong if it is not. A
    * caller that reports the problem in its own terms (as the parser does)

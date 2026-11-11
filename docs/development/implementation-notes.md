@@ -106,6 +106,15 @@ FVJ1 encoding's JSON reader) sets the pattern:
   recognize to the ordinary one, so that errors name a wrong token rather than
   a wrong character. Each token carries its source text and position, from
   which its location is worked out if an error needs it.
+* A `bytes` or hash payload is decoded run by run as it is read, into a
+  buffer of bytes, with no text gathered (`HexPayload`, `Base64UrlPayload`);
+  the digits an error quotes are made again from the bytes, and from a
+  record of which digits were uppercase, only for the error. After its first
+  few runs, the parser has the payload's tokenizer read as many whole runs
+  as the stream has buffered as one token (`nextRuns()`), so that a long
+  payload in groups reads at nearly the speed of one unbroken run; a run the
+  buffer cuts off, a comment, and anything not a digit are left to the
+  token-at-a-time path, which reports every error as it always does.
 * Two places choose a tokenizer by looking at the text itself: just after
   `[:`, a base marker (`0x` or `0X`, or a `base64` not followed by a `:`
   other than the one that begins the closer `:]`) means a bytes literal and
@@ -197,7 +206,13 @@ A few measurements (with `scripts/dev-bench`) settled the details:
 
 * Appending with `+=` beats collecting pieces in an array and joining them,
   even counting the flattening of the resulting string; V8 builds the string
-  as a rope.
+  as a rope. (Joining in batches of a thousand measured 30 to 80 percent
+  slower on every document.) The exception is a long `bytes` or hash
+  payload in indented form, whose groups of eight digits would each cost a
+  string node of several times their size: the writer hands its digits to
+  the sink a slice of lines at a time (`emitLines()`), and `TextSink` lays a
+  slice out in a buffer of bytes and decodes it as one string, while
+  `SpanSink` makes the same spans as piece-by-piece writing would.
 * The sink's method calls cost little: an FVJ1 writer that concatenated
   directly, with no sink, was faster by less than a tenth, which is about
   the benchmark's run-to-run variation.

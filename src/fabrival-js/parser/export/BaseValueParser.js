@@ -6,10 +6,11 @@ import {
 import {
   FabrivalInternalError, FabrivalSyntaxError, PrimitivePayloadProblem
 } from '@this/error';
-import { TextBuilder } from '@this/lexer';
-import { Base64Url, Hex, StringUtil, TagSyntax } from '@this/util';
+import { StringUtil, TagSyntax } from '@this/util';
 
+import { Base64UrlPayload } from '#p/Base64UrlPayload';
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
+import { HexPayload } from '#p/HexPayload';
 import { HexTokenizer } from '#p/HexTokenizer';
 import { ValueTokenizer } from '#p/ValueTokenizer';
 import { BaseParser } from '#x/BaseParser';
@@ -440,19 +441,53 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Adds to a hash form's payload as many whole runs of digits as the stream
+   * has buffered, read as one token by the payload's tokenizer (see
+   * `nextRuns()` of `HexTokenizer` and `Base64UrlTokenizer`), if there are
+   * any, and if they would not make the digits too long; otherwise reads
+   * nothing, leaving the runs to be read a token at a time, which finds the
+   * run that passes the limit.
+   *
+   * @param {HexTokenizer|Base64UrlTokenizer} tokenizer The payload's
+   *   tokenizer.
+   * @param {HexPayload|Base64UrlPayload} payload The payload so far.
+   * @returns {boolean} `true` if runs were added.
+   */
+  #addRuns(tokenizer, payload) {
+    const mark  = this._prot_stream.mark();
+    const token = tokenizer.nextRuns();
+
+    if ((token === null)
+        || ((payload.digitCount + token.text.length) > StringUtil.MAX_LENGTH)) {
+      mark.reset();
+      return false;
+    }
+
+    mark.release();
+    payload.addRuns(token.text);
+
+    return true;
+  }
+
+  /**
    * Parses the hex digits of a hash form, after the `0x` marker, through
    * and including the closer: runs of digits with whitespace between, taken
-   * together.
+   * together, and decoded run by run (see {@link HexPayload}).
    *
    * @param {boolean} allowEmpty Whether no digits at all is acceptable.
    * @returns {FabricBytes} The bytes.
    */
   #parseHexContent(allowEmpty) {
-    const runs  = new TextBuilder();
-    let   first = null; // The first digits token, for errors.
-    let   count = 0;    // How many digits so far.
+    const payload = new HexPayload();
+    let   first   = null; // The first digits token, for errors.
+    let   runs    = 0;    // How many runs have been read a token at a time.
 
     for (;;) {
+      if ((runs >= BaseValueParser.#RUNS_BEFORE_BULK)
+          && this.#addRuns(this.#hexTokenizer, payload)) {
+        continue;
+      }
+
       const token = this.#hexTokenizer.next();
 
       if (token.isPunctuation(BaseValueParser.HASH_FORM_CLOSER)) {
@@ -462,43 +497,55 @@ export class BaseValueParser extends BaseParser {
         break;
       } else if (token.kind !== 'hexRun') {
         throw this._prot_mismatch(token, BaseValueParser.#HEX_DIGITS_WHAT);
-      } else if (!/^[0-9a-fA-F]*$/.test(token.value)) {
-        throw FabrivalSyntaxError.invalidHexDigits(token.value, token.location);
       }
 
+      const run = token.value;
+
       first ??= token;
-      count += token.value.length;
-      BaseValueParser.#checkPayloadLength(count, token);
-      runs.add(token.value);
+      runs++;
+
+      // A run that would make the digits too long is checked for what else
+      // is wrong with it, rather than added.
+      if ((payload.digitCount + run.length) > StringUtil.MAX_LENGTH) {
+        if (!BaseValueParser.#HEX_DIGITS_REGEX.test(run)) {
+          throw FabrivalSyntaxError.invalidHexDigits(run, token.location);
+        }
+        BaseValueParser.#checkPayloadLength(
+          payload.digitCount + run.length, token);
+      } else if (!payload.add(run)) {
+        throw FabrivalSyntaxError.invalidHexDigits(run, token.location);
+      }
     }
 
-    const run = runs.text;
-
-    if ((run.length % 2) !== 0) {
+    if (payload.hasDigitOver) {
       // There are digits, so there is a first token.
       throw FabrivalSyntaxError.oddHexDigits(
-        run, /** @type {Token} */ (first).location);
+        payload.digits, /** @type {Token} */ (first).location);
     }
 
-    // Each run is hex digits, and there is an even number of them in all.
-    return new FabricBytes(/** @type {Uint8Array} */ (Hex.decodeOrNull(run)));
+    return new FabricBytes(payload.bytes);
   }
 
   /**
    * Parses the base64 digits of a hash form, after the marker (or where the
    * default base applies), through and including the closer: runs of digits
    * with whitespace between, taken together and validated as one base64url
-   * text.
+   * text, and decoded run by run (see {@link Base64UrlPayload}).
    *
    * @param {boolean} allowEmpty Whether no digits at all is acceptable.
    * @returns {FabricBytes} The bytes.
    */
   #parseBase64Content(allowEmpty) {
-    const runs  = new TextBuilder();
-    let   first = null; // The first digits token, for errors.
-    let   count = 0;    // How many digits so far.
+    const payload = new Base64UrlPayload();
+    let   first   = null; // The first digits token, for errors.
+    let   runs    = 0;    // How many runs have been read a token at a time.
 
     for (;;) {
+      if ((runs >= BaseValueParser.#RUNS_BEFORE_BULK) && payload.isDecoding
+          && this.#addRuns(this.#base64UrlTokenizer, payload)) {
+        continue;
+      }
+
       const token = this.#base64UrlTokenizer.next();
 
       if (token.isPunctuation(BaseValueParser.HASH_FORM_CLOSER)) {
@@ -511,55 +558,45 @@ export class BaseValueParser extends BaseParser {
       }
 
       first ??= token;
-      count += token.value.length;
-      BaseValueParser.#checkPayloadLength(count, token);
-      runs.add(token.value);
+      runs++;
+      BaseValueParser.#checkPayloadLength(
+        payload.digitCount + token.value.length, token);
+      payload.add(token.value);
     }
 
-    const run = runs.text;
-
-    if (run === '') {
+    if (first === null) {
       return new FabricBytes(new Uint8Array(0));
     }
 
-    const bytes = Base64Url.decodeOrNull(run);
-
-    if (bytes !== null) {
-      return new FabricBytes(bytes);
-    }
-
     // Recognition rules, in this order: a standard-base64 character, then
-    // padding, then what `problemOf()` finds (length, then canonical form).
-    // The run can contain nothing else, since the tokenizer scans exactly the
-    // base64url alphabet plus `+`, `/`, and `=`. There are digits, so there
-    // is a first token, which locates any problem.
-    const firstToken = /** @type {Token} */ (first);
-    const standard   = /[+/]/.exec(run);
+    // padding, then the length, then canonical form. The runs can contain
+    // nothing else, since the tokenizer scans exactly the base64url alphabet
+    // plus `+`, `/`, and `=`. There are digits, so there is a first token,
+    // which locates any problem.
+    const standard = payload.standardCharacter;
 
     if (standard !== null) {
       throw FabrivalSyntaxError.hashPayloadStandardBase64Character(
-        standard[0], firstToken.location);
-    } else if (run.includes('=')) {
-      throw FabrivalSyntaxError.hashPayloadPadded(firstToken.location);
+        standard, first.location);
+    } else if (payload.padded) {
+      throw FabrivalSyntaxError.hashPayloadPadded(first.location);
     }
 
-    const problem = Base64Url.problemOf(run);
-
-    switch (problem?.kind) {
-      case undefined: {
+    switch (payload.problem) {
+      case null: {
         break;
       }
 
       case 'badLength': {
-        throw FabrivalSyntaxError.hashPayloadBadLength(firstToken.location);
+        throw FabrivalSyntaxError.hashPayloadBadLength(first.location);
       }
 
-      case 'nonCanonical': {
-        throw FabrivalSyntaxError.hashPayloadNonCanonical(firstToken.location);
+      default: {
+        throw FabrivalSyntaxError.hashPayloadNonCanonical(first.location);
       }
     }
 
-    return new FabricBytes(Base64Url.decode(run));
+    return new FabricBytes(payload.bytes);
   }
 
   /**
@@ -1078,6 +1115,18 @@ export class BaseValueParser extends BaseParser {
 
   /** @type {RegExp} Matcher for text with a decimal digit in it. */
   static #DIGIT_REGEX = /[0-9]/;
+
+  /**
+   * @type {number} How many runs of a hash form's payload are read a token
+   * at a time before the parser reads them, where it can, as many at once
+   * as the stream has buffered: enough that a payload written on one line
+   * (in groups or not) is read without trying, few enough that a long
+   * payload in groups is read nearly all at once.
+   */
+  static #RUNS_BEFORE_BULK = 8;
+
+  /** @type {RegExp} Matcher for text of nothing but hex digits. */
+  static #HEX_DIGITS_REGEX = /^[0-9a-fA-F]*$/;
 
   /**
    * @type {string} What is required among the hex digits of a hash form,

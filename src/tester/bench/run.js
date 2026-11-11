@@ -21,7 +21,9 @@
  * bytes per character of its text (and the time the read took). A case of
  * any kind which is not available where it runs (needing a host feature
  * that is absent, say) says why in its `skipped`, and is reported as
- * skipped.
+ * skipped. A writing or reading case whose text is JSON says so (`json`),
+ * and is reported as skipped for each document that JSON cannot carry (see
+ * `documents.js`).
  * Usage: `node run.js <tree-dir>
  * [--time=<ms>] [--only=<text>] [--styled] [--dump=<dir>]`, where
  * `<tree-dir>` is a built product tree under `out/` (so that its packages
@@ -89,7 +91,7 @@ async function importFrom(treeDir, ...path) {
 }
 
 /**
- * @typedef {{ name: string, kind?: string, styled?: boolean,
+ * @typedef {{ name: string, kind?: string, styled?: boolean, json?: boolean,
  *   write?: (value: *) => *, prepare?: (text: string) => *,
  *   read?: (input: *, stream: boolean) => void,
  *   inputs?: ReadonlyArray<{ name: string, input: * }>,
@@ -107,7 +109,9 @@ async function importFrom(treeDir, ...path) {
  *   is read of an input before the measuring, and `run`, which reads it
  *   once, calling the sampling function it is given as it goes, and returns
  *   the length of its text). A case of any kind that is not available
- *   here has `skipped`, saying why, in place of what it would time.
+ *   here has `skipped`, saying why, in place of what it would time; a
+ *   writing or reading case whose text is JSON has `json` set, and is
+ *   skipped for each document that JSON cannot carry.
  */
 
 /**
@@ -337,6 +341,10 @@ async function main() {
       const name = `${benchCase.name}/${doc.name}`;
 
       if (!name.includes(options.only)) {
+        continue;
+      } else if (benchCase.json && !doc.json) {
+        console.log(`${name.padEnd(40)} (skipped: JSON has no form for `
+          + 'its bytes, hashes, and integers)');
         continue;
       }
 

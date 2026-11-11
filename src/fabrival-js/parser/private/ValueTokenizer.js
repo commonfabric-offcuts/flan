@@ -382,11 +382,21 @@ export class ValueTokenizer extends BaseTokenizer {
   /** @type {RegExp} Matcher for a decimal integer, `_` allowed. */
   static #DECIMAL_INTEGER_REGEX = /^[+-]?(?:0|[1-9](?:[0-9_]*[0-9])?)$/;
 
-  /** @type {RegExp} Matcher for a hex integer, `_` allowed. */
-  static #HEX_INTEGER_REGEX = /^[+-]?0[xX](?:[0-9a-fA-F_]*[0-9a-fA-F])$/;
+  /**
+   * @type {RegExp} Run regex for the digits of a hex integer, `_` allowed,
+   * for {@link #isPrefixedInteger}. The space, which a number token never
+   * has, is in the class only for speed: V8 matches a class of five ranges
+   * or more through a table, and one of fewer (as this would be without it)
+   * through branches, which on a long run of hex digits takes several times
+   * as long.
+   */
+  static #HEX_DIGITS_RUN_REGEX = /[ _0-9A-Fa-f]*/y;
 
-  /** @type {RegExp} Matcher for a binary integer, `_` allowed. */
-  static #BINARY_INTEGER_REGEX = /^[+-]?0[bB](?:[01_]*[01])$/;
+  /**
+   * @type {RegExp} Run regex for the digits of a binary integer, `_`
+   * allowed, for {@link #isPrefixedInteger}.
+   */
+  static #BINARY_DIGITS_RUN_REGEX = /[01_]*/y;
 
   /** @type {number} `log2(10)`, the bits per decimal digit. */
   static #LOG2_10 = Math.log2(10);
@@ -397,6 +407,36 @@ export class ValueTokenizer extends BaseTokenizer {
    */
   static #FLOAT_REGEX =
     /^[+-]?(?:[0-9]+\.[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)$/;
+
+  /**
+   * Indicates whether text, after any sign, is a hex or binary integer: `0x`
+   * or `0b` (in either case), then digits of that base and `_`, ending with
+   * a digit. A run regex finds where the digits end, which, for the long run
+   * of digits a large integer has, takes a fraction of the time of one
+   * regex matching the whole text.
+   *
+   * @param {string} unsigned The text, after any sign.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isPrefixedInteger(unsigned) {
+    let regex;
+
+    if (unsigned.startsWith('0x') || unsigned.startsWith('0X')) {
+      regex = ValueTokenizer.#HEX_DIGITS_RUN_REGEX;
+    } else if (unsigned.startsWith('0b') || unsigned.startsWith('0B')) {
+      regex = ValueTokenizer.#BINARY_DIGITS_RUN_REGEX;
+    } else {
+      return false;
+    }
+
+    const last = unsigned[unsigned.length - 1];
+
+    regex.lastIndex = 2;
+    regex.test(unsigned);
+
+    return (regex.lastIndex === unsigned.length) && (unsigned.length > 2)
+      && (last !== '_');
+  }
 
   /**
    * Indicates whether a character is an ASCII letter.
@@ -508,11 +548,16 @@ export class ValueTokenizer extends BaseTokenizer {
     }
 
     if (ValueTokenizer.#DECIMAL_INTEGER_REGEX.test(text)
-        || ValueTokenizer.#HEX_INTEGER_REGEX.test(text)
-        || ValueTokenizer.#BINARY_INTEGER_REGEX.test(text)) {
-      const digits = unsigned.replaceAll('_', '');
-      const result =
-        toBigint(digits.replace(/^0[bB]/, '0b').replace(/^0[xX]/, '0x'));
+        || ValueTokenizer.#isPrefixedInteger(unsigned)) {
+      // `BigInt()` takes only a lowercase prefix. Each step copies the text
+      // only if it changes something.
+      const digits = unsigned.includes('_')
+        ? unsigned.replaceAll('_', '')
+        : unsigned;
+      const result = toBigint(/^0[BX]/.test(digits)
+        ? `0${digits[1].toLowerCase()}${digits.slice(2)}`
+        : digits);
+
       return (sign === '-') ? -result : result;
     }
 

@@ -253,10 +253,8 @@ export class Fval1Stringifier {
       out.emit(SpanKind.BYTES, payload);
       out.emit(SpanKind.WHITESPACE, ' ');
     } else {
-      for (let i = 0; i < payload.length; i += perLine) {
-        out.newline(inner);
-        out.emit(SpanKind.BYTES, payload.slice(i, i + perLine));
-      }
+      // Lines of one group each.
+      out.emitLines(SpanKind.BYTES, payload, perLine, perLine, inner);
       out.newline(indent);
     }
 
@@ -428,6 +426,13 @@ export class Fval1Stringifier {
   static #BYTES_PER_LINE = 32;
 
   /**
+   * @type {number} How many lines of a `bytes` value broken into lines are
+   * converted to digits at a time: enough that each slice's fixed cost is
+   * small, few enough that its digits stay small.
+   */
+  static #LINES_PER_SLICE = 1024;
+
+  /**
    * @type {number} How many base64 characters of a hash payload go on one
    * line in simple indented form, and the most a payload may have while
    * staying on the form's single line.
@@ -587,7 +592,9 @@ export class Fval1Stringifier {
   /**
    * Writes a `bytes` value in simple indented form: on one line if it is
    * short enough, otherwise broken into lines, each one level in. Either way
-   * the bytes go in groups of four.
+   * the bytes go in groups of four. The lines of a long value are written a
+   * slice of them at a time, each slice's digits made at once and laid out
+   * by the sink.
    *
    * @param {Uint8Array} bytes The bytes.
    * @param {string} indent The indentation of the value's nesting level.
@@ -595,8 +602,6 @@ export class Fval1Stringifier {
    */
   static #indentedBytes(bytes, indent, out) {
     const perLine = Fval1Stringifier.#BYTES_PER_LINE;
-    const oneLine = (bytes.length <= perLine);
-    const inner   = indent + Fval1Stringifier.#INDENT;
 
     if (bytes.length === 0) {
       out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
@@ -609,26 +614,31 @@ export class Fval1Stringifier {
     out.emit(SpanKind.WHITESPACE, ' ');
     out.emit(SpanKind.KEYWORD, '0x');
 
-    for (let i = 0; i < bytes.length; i += perLine) {
-      if (oneLine) {
-        out.emit(SpanKind.WHITESPACE, ' ');
-      } else {
-        out.newline(inner);
-      }
-      const end = Math.min(i + perLine, bytes.length);
-      // The line's digits at once, then each group's from them.
-      const hex = Fval1Stringifier.#hexOf(bytes, i, end);
-      for (let j = 0; j < hex.length; j += 8) {
-        if (j !== 0) {
-          out.emit(SpanKind.WHITESPACE, ' ');
-        }
-        out.emit(SpanKind.BYTES, hex.slice(j, j + 8));
-      }
-    }
+    if (bytes.length <= perLine) {
+      // The digits at once, then each group's from them.
+      const hex = Fval1Stringifier.#hexOf(bytes, 0, bytes.length);
 
-    if (oneLine) {
+      for (let i = 0; i < hex.length; i += 8) {
+        out.emit(SpanKind.WHITESPACE, ' ');
+        out.emit(SpanKind.BYTES, hex.slice(i, i + 8));
+      }
+
       out.emit(SpanKind.WHITESPACE, ' ');
     } else {
+      // Whole lines, no more of them than a string can hold the digits of
+      // (as it can a line's, unless the limit is lowered below that).
+      const inner = indent + Fval1Stringifier.#INDENT;
+      const slice = perLine * Math.max(1, Math.min(
+        Fval1Stringifier.#LINES_PER_SLICE,
+        Math.floor(StringUtil.MAX_LENGTH / (perLine * 2))));
+
+      for (let i = 0; i < bytes.length; i += slice) {
+        const hex = Fval1Stringifier.#hexOf(
+          bytes, i, Math.min(i + slice, bytes.length));
+
+        out.emitLines(SpanKind.BYTES, hex, perLine * 2, 8, inner);
+      }
+
       out.newline(indent);
     }
 
