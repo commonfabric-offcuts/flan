@@ -1,3 +1,5 @@
+import stringWidth from 'string-width';
+
 import { FabrivalArgumentError } from '@this/error';
 import { TextCell, TextWidth } from '@this/text-width';
 
@@ -26,6 +28,8 @@ describe('TextWidth', () => {
     ${'tab'}                        | ${'\t'}                                   | ${0}
     ${'NUL'}                        | ${'\u0000'}                               | ${0}
     ${'DEL'}                        | ${'\u007f'}                               | ${0}
+    ${'CAN'}                        | ${'\u0018'}                               | ${0}
+    ${'SUB'}                        | ${'\u001a'}                               | ${1}
   `('measures one cell: $name', ({ text, width }) => {
     const cells = TextWidth.cells(text);
 
@@ -100,9 +104,21 @@ describe('escape sequences', () => {
     ${`${ESC}_a${ESC}Xb${ST}x`}       | ${1}  | ${[`${ESC}_a`, `${ESC}Xb${ST}`, 'x']}
     ${`${ESC}Xa${ESC}]b${BEL}`}       | ${0}  | ${[`${ESC}Xa`, `${ESC}]b${BEL}`]}
     ${`${ESC}]a${CAN}b`}              | ${1}  | ${[`${ESC}]a`, CAN, 'b']}
-    ${`${ESC}Pa${SUB}b`}              | ${1}  | ${[`${ESC}Pa`, SUB, 'b']}
+    ${`${ESC}]a${SUB}b`}              | ${2}  | ${[`${ESC}]a`, SUB, 'b']}
+    ${`${ESC}Pa${CAN}b`}              | ${1}  | ${[`${ESC}Pa`, CAN, 'b']}
+    ${`${ESC}Pa${SUB}b`}              | ${2}  | ${[`${ESC}Pa`, SUB, 'b']}
     ${`${ESC}]${CAN}`}                | ${0}  | ${[`${ESC}]`, CAN]}
-    ${`${ESC}^a${SUB}${BEL}b`}        | ${1}  | ${[`${ESC}^a`, SUB, BEL, 'b']}
+    ${`${ESC}]${SUB}`}                | ${1}  | ${[`${ESC}]`, SUB]}
+    ${`${ESC}^a${SUB}${BEL}b`}        | ${2}  | ${[`${ESC}^a`, SUB, BEL, 'b']}
+    ${`a${SUB}b`}                     | ${3}  | ${['a', SUB, 'b']}
+    ${`${SUB}a`}                      | ${2}  | ${[SUB, 'a']}
+    ${`a${SUB}`}                      | ${2}  | ${['a', SUB]}
+    ${`${SUB}${SUB}${SUB}`}           | ${3}  | ${[SUB, SUB, SUB]}
+    ${`${SUB}\u{301}`}                | ${1}  | ${[SUB, '\u{301}']}
+    ${`a${CAN}b`}                     | ${2}  | ${['a', CAN, 'b']}
+    ${`${CAN}a`}                      | ${1}  | ${[CAN, 'a']}
+    ${`a${CAN}`}                      | ${1}  | ${['a', CAN]}
+    ${`${CAN}${CAN}${CAN}`}           | ${0}  | ${[CAN, CAN, CAN]}
     ${`${ESC}]a\nb\t${BEL}x`}         | ${1}  | ${[`${ESC}]a\nb\t${BEL}`, 'x']}
     ${`${ESC}Pa\r\u{0}b${ST}x`}       | ${1}  | ${[`${ESC}Pa\r\u{0}b${ST}`, 'x']}
     ${`${ESC}]a\u{9c}b`}              | ${0}  | ${[`${ESC}]a\u{9c}b`]}
@@ -155,9 +171,20 @@ describe('escape sequences, against a direct reading of the forms', () => {
       + '|[\\x40-\\x5a\\x5c-\\x5f])',
     'y');
 
+  // The width of a grapheme cluster: `string-width`'s, clamped to the widths
+  // a cell may have, except that `SUB` takes one column.
+  const clusterWidth = (cluster) => {
+    if (cluster === '\x1a') {
+      return 1;
+    }
+
+    const width = stringWidth(cluster, { countAnsiEscapeCodes: true });
+    return Math.min(Math.max(width, 0), 2);
+  };
+
   // The cells of a text, by `SEQUENCE`: each escape sequence a zero-width
-  // cell, and each grapheme cluster between them as `TextWidth` measures it
-  // on its own (a cluster holding an `ESC` is that `ESC` alone).
+  // cell, and each grapheme cluster between them by `clusterWidth()` (a
+  // cluster holding an `ESC` is that `ESC` alone).
   const segmenter =
     new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const directCells = (text) => {
@@ -165,7 +192,7 @@ describe('escape sequences, against a direct reading of the forms', () => {
     const result  = [];
     const pushRun = (run) => {
       for (const { segment } of segmenter.segment(run)) {
-        result.push([segment, TextWidth.of(segment)]);
+        result.push([segment, clusterWidth(segment)]);
       }
     };
     let runStart = 0;

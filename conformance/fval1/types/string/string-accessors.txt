@@ -197,5 +197,22 @@ $ fvi --write-format=compact 'value[5].displayWidth' < value-7.fval
 --
 
 $ fvi --write-format=compact 'value[6].displayWidth' < value-7.fval
+3
+--
+
+#
+# `SUB` counts one column, as xterm displays it; `CAN`, like other control
+# characters, counts none.
+#
+
+value-8.fval:
+["a\u{1a}b", "a\u{18}b"]
+--
+
+$ fvi --write-format=compact 'value[0].displayWidth' < value-8.fval
+3
+--
+
+$ fvi --write-format=compact 'value[1].displayWidth' < value-8.fval
 2
 --

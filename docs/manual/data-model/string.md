@@ -120,13 +120,15 @@ a string's `.type` is `@string`, a string has:
   one cluster. Where `.length` counts code points, `.displayWidth` counts cells:
   `"é"` is `1` whether written as one code point or as `e` plus a combining
   accent. A newline or other control character counts none (the measure is of
-  cells, not of lines), and so does a standard terminal escape sequence,
-  recognized by its general form (ECMA-48's control sequences and control
-  strings) rather than parsed. A terminal never shows a control string's
-  payload, so a control string counts none through its end: its terminator
-  (`ESC \`, or `BEL` for an operating system command), or else just before
-  the next `ESC`, `CAN`, or `SUB`, or else the end of the string. An
-  unterminated title or hyperlink sequence thus counts none, payload and all.
+  cells, not of lines), except `SUB` (`\u{1a}`), which counts one because
+  xterm displays it as an error character. A standard terminal escape
+  sequence counts none too, recognized by its general form (ECMA-48's control
+  sequences and control strings) rather than parsed. A terminal never shows a
+  control string's payload, so a control string counts none through its end:
+  its terminator (`ESC \`, or `BEL` for an operating system command), or
+  else just before the next `ESC`, `CAN`, or `SUB`, or else the end of the
+  string. An unterminated title or hyperlink sequence thus counts none,
+  payload and all.
 
 ```
 $ fvi 'value[1]' <<<'"aé🎉"'
@@ -152,6 +154,9 @@ $ fvi 'value.displayWidth' <<<'"ab\e]0;title"'
 * For `.displayWidth`: the `fvi` terminal output page's references, UAX #11
   (East Asian Width), UTS #51 (Unicode Emoji), UAX #29 (grapheme clusters),
   and `string-width`, the measure's implementation; ECMA-48 (ISO/IEC 6429)
-  for the escape sequence forms that count as zero width; and Paul Williams'
-  description of the DEC terminal parser (vt100.net) and xterm's `ctlseqs`
-  for where a control string ends.
+  for the escape sequence forms that count as zero width; and, for where a
+  control string ends, Paul Williams' description of the DEC terminal parser
+  ([vt100.net](https://vt100.net/emu/dec_ansi_parser)), xterm's
+  [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html) and
+  source, and the parsers of Alacritty, WezTerm, and GNOME VTE; xterm's
+  source also for `SUB`'s column.

@@ -15,8 +15,11 @@ data by hand because it already makes the judgment calls a terminal does, per
 cluster: RGI emoji sequences and keycaps are double width, Hangul jamo
 sequences collapse to one syllable block, spacing marks and halfwidth
 dakuten add width, non-printing clusters take none. Tabs and other control
-characters count as zero columns; rendered output holds none. East Asian
-ambiguous characters count as narrow, which is what most terminals do.
+characters count as zero columns; rendered output holds none. The exception is
+`SUB`, which counts one column, because xterm displays it as an error
+character (as does GNOME VTE, though Alacritty and WezTerm display nothing).
+East Asian ambiguous characters count as narrow, which is what most terminals
+do.
 This package is the project's API over that module: nothing else imports
 it, so a change of module changes one file.
 
@@ -43,28 +46,43 @@ text. An `ESC` that fits no form is an ordinary control character, width zero.
 * ECMA-48 (ISO/IEC 6429): the general forms of control sequences and control
   strings, and the string terminator, that the escape recognizer follows.
 * Paul Williams, [A parser for DEC's ANSI-compatible video
-  terminals](https://vt100.net/emu/dec_ansi_parser): where a control string
-  ends (the string terminator, the next `ESC`, `CAN`, or `SUB`), and that its
-  payload is never displayed.
+  terminals](https://vt100.net/emu/dec_ansi_parser) (vt100.net, modified
+  2017-08-25): the DEC parser state machine, whose control string states end
+  a string at the string terminator, at any other `ESC`, and at `CAN` or
+  `SUB`, take the other C0 controls as payload, and never display the payload.
 * xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html)
-  document (as updated for XTerm Patch #411): `BEL` ending an OSC.
-* xterm's source, `charproc.c` (revision 1.2134) and `VTPrsTbl.c` (revision
-  1.131), from the `ThomasDickey/xterm-snapshots` repository: that `BEL`
-  ends only an OSC (in the other control strings the string goes on), that
-  `ESC`, `CAN`, and `SUB` each end a string, that the other C0 controls are
-  payload, and that in UTF-8 mode the C1 controls `U+0080` through `U+009F`
-  are ignored, so that none of them introduces or terminates a string.
-* Three more terminals' parsers, read for where they agree and differ:
-  Alacritty's [`vte`](https://raw.githubusercontent.com/alacritty/vte/master/src/lib.rs)
-  (`src/lib.rs`), WezTerm's `vtparse`
-  ([`lib.rs`](https://raw.githubusercontent.com/wezterm/wezterm/main/vtparse/src/lib.rs),
-  [`transitions.rs`](https://raw.githubusercontent.com/wezterm/wezterm/main/vtparse/src/transitions.rs)),
-  and GNOME VTE's
-  [`parser.hh`](https://gitlab.gnome.org/GNOME/vte/-/raw/master/src/parser.hh).
-  All agree with the rule above on what ends a control string and that its
-  payload is not displayed. They differ from xterm, and from each other, on
-  the C1 controls (GNOME VTE and, in places, WezTerm recognize them as
-  introducers and as the string terminator; Alacritty does not), and on
-  whether `SUB` displays a substitute character (xterm and GNOME VTE show
-  one; Alacritty and WezTerm do not); this package follows xterm on the
-  first and counts `SUB` as an ordinary control character.
+  document (updated for xterm patch #411): `BEL` ending an OSC.
+* xterm's source (Thomas Dickey, `ThomasDickey/xterm-snapshots`, `master` as
+  fetched 2026-11-10), for what xterm does in a control string:
+  * <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/charproc.c>
+    (`charproc.c` 1.2134): `BEL` ends only an OSC; `ESC`, `CAN`, and `SUB`
+    end any control string; `SUB` is displayed as a glyph; C1 controls
+    decoded from UTF-8 are ignored.
+  * <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/VTPrsTbl.c>
+    (`VTPrsTbl.c` 1.131): the control string state's table, which takes the
+    other C0 controls as payload.
+  * <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/ptydata.c>
+    (`ptydata.c` 1.173),
+    <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/ptyx.h>
+    (`ptyx.h` 1.1174), and
+    <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/xterm.man>
+    (`xterm.man` 1.948): UTF-8 decoding and the C1 controls, and the default
+    terminal identity, which decides how `SUB` is displayed.
+* Other terminals' parsers, `master` or `main` as fetched 2026-11-10, read
+  for where they agree with xterm and where they differ:
+  * Alacritty's `vte` crate (version 0.15.0):
+    <https://raw.githubusercontent.com/alacritty/vte/master/src/lib.rs> and
+    <https://raw.githubusercontent.com/alacritty/vte/master/src/ansi.rs>, with
+    <https://raw.githubusercontent.com/alacritty/alacritty/master/alacritty_terminal/src/term/mod.rs>
+    for how `SUB` is displayed.
+  * WezTerm's `vtparse` crate:
+    <https://raw.githubusercontent.com/wezterm/wezterm/main/vtparse/src/lib.rs>
+    and
+    <https://raw.githubusercontent.com/wezterm/wezterm/main/vtparse/src/transitions.rs>,
+    with
+    <https://raw.githubusercontent.com/wezterm/wezterm/main/term/src/terminalstate/performer.rs>
+    for how `SUB` is displayed.
+  * GNOME VTE:
+    <https://gitlab.gnome.org/GNOME/vte/-/raw/master/src/parser.hh>, with
+    <https://gitlab.gnome.org/GNOME/vte/-/raw/master/src/vteseq.cc> for how
+    `SUB` is displayed.
