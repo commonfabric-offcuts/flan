@@ -75,7 +75,7 @@ describe('escape sequences', () => {
     ${`${ESC}Mx`}                     | ${1}  | ${[`${ESC}M`, 'x']}
     ${`x${ST}`}                       | ${1}  | ${['x', ST]}
     ${`a${ESC}`}                      | ${1}  | ${['a', ESC]}
-    ${`${ESC}7x`}                     | ${2}  | ${[ESC, '7', 'x']}
+    ${`${ESC}7x`}                     | ${1}  | ${[`${ESC}7`, 'x']}
     ${`${ESC}]0;title${BEL}x`}        | ${1}  | ${[`${ESC}]0;title${BEL}`, 'x']}
     ${`${ESC}]0;title${ST}x`}         | ${1}  | ${[`${ESC}]0;title${ST}`, 'x']}
     ${`${ESC}Pq${ST}x`}               | ${1}  | ${[`${ESC}Pq${ST}`, 'x']}
@@ -97,7 +97,7 @@ describe('escape sequences', () => {
     ${`${ESC}]a${ESC}[mb${BEL}x`}     | ${2}  | ${[`${ESC}]a`, `${ESC}[m`, 'b', BEL, 'x']}
     ${`${ESC}]a${ESC}[1`}             | ${2}  | ${[`${ESC}]a`, ESC, '[', '1']}
     ${`${ESC}]a${ESC}Mx`}             | ${1}  | ${[`${ESC}]a`, `${ESC}M`, 'x']}
-    ${`${ESC}]a${ESC}7x`}             | ${2}  | ${[`${ESC}]a`, ESC, '7', 'x']}
+    ${`${ESC}]a${ESC}7x`}             | ${1}  | ${[`${ESC}]a`, `${ESC}7`, 'x']}
     ${`${ESC}]a${ESC}${ST}x`}         | ${1}  | ${[`${ESC}]a`, ESC, ST, 'x']}
     ${`${ESC}]a${ESC}]b${BEL}x`}      | ${1}  | ${[`${ESC}]a`, `${ESC}]b${BEL}`, 'x']}
     ${`${ESC}]a${ESC}]b${ST}x`}       | ${1}  | ${[`${ESC}]a`, `${ESC}]b${ST}`, 'x']}
@@ -141,6 +141,85 @@ describe('escape sequences', () => {
     expect(TextWidth.of(text)).toBe(width);
   });
 
+  // What terminfo's `xterm-256color` entry has `tput` emit for everyday
+  // capabilities, verbatim: `sgr0`, `smacs` and `rmacs`, `sc` and `rc`,
+  // `smkx` and `rmkx`, `rs1`, and `is2` (which `rs2` equals); then text
+  // around them.
+  test.each`
+    text                                           | width | cells
+    ${`${ESC}(B${ESC}[m`}                          | ${0}  | ${[`${ESC}(B`, `${ESC}[m`]}
+    ${`${ESC}(0`}                                  | ${0}  | ${[`${ESC}(0`]}
+    ${`${ESC}(B`}                                  | ${0}  | ${[`${ESC}(B`]}
+    ${`${ESC}7`}                                   | ${0}  | ${[`${ESC}7`]}
+    ${`${ESC}8`}                                   | ${0}  | ${[`${ESC}8`]}
+    ${`${ESC}[?1h${ESC}=`}                         | ${0}  | ${[`${ESC}[?1h`, `${ESC}=`]}
+    ${`${ESC}[?1l${ESC}>`}                         | ${0}  | ${[`${ESC}[?1l`, `${ESC}>`]}
+    ${`${ESC}c`}                                   | ${0}  | ${[`${ESC}c`]}
+    ${`${ESC}[!p${ESC}[?3;4l${ESC}[4l${ESC}>`}     | ${0}  | ${[`${ESC}[!p`, `${ESC}[?3;4l`, `${ESC}[4l`, `${ESC}>`]}
+    ${`${ESC}[1mbold${ESC}(B${ESC}[m.`}            | ${5}  | ${[`${ESC}[1m`, 'b', 'o', 'l', 'd', `${ESC}(B`, `${ESC}[m`, '.']}
+    ${`${ESC}(0qq${ESC}(Bx`}                       | ${3}  | ${[`${ESC}(0`, 'q', 'q', `${ESC}(B`, 'x']}
+    ${`a${ESC}7bc${ESC}8d`}                        | ${4}  | ${['a', `${ESC}7`, 'b', 'c', `${ESC}8`, 'd']}
+  `('measures terminfo output $text', ({ text, width, cells }) => {
+    expect(TextWidth.of(text)).toBe(width);
+    expect(TextWidth.cells(text).map((c) => c.text)).toStrictEqual(cells);
+  });
+
+  // `ESC` with a final byte, and `ESC` with intermediate bytes and a final
+  // byte, at each end of each range, and how such a sequence ends early.
+  const DEL = '\u{7f}';
+  test.each`
+    text                                | width | cells
+    ${`${ESC}0x`}                       | ${1}  | ${[`${ESC}0`, 'x']}
+    ${`${ESC}?x`}                       | ${1}  | ${[`${ESC}?`, 'x']}
+    ${`${ESC}=x`}                       | ${1}  | ${[`${ESC}=`, 'x']}
+    ${`${ESC}@x`}                       | ${1}  | ${[`${ESC}@`, 'x']}
+    ${`${ESC}\`x`}                      | ${1}  | ${[`${ESC}\``, 'x']}
+    ${`${ESC}~x`}                       | ${1}  | ${[`${ESC}~`, 'x']}
+    ${`${ESC}${DEL}x`}                  | ${1}  | ${[ESC, DEL, 'x']}
+    ${`${ESC}${DEL}7`}                  | ${1}  | ${[ESC, DEL, '7']}
+    ${`${ESC}\n7`}                      | ${1}  | ${[ESC, '\n', '7']}
+    ${`${ESC}${CAN}7`}                  | ${1}  | ${[ESC, CAN, '7']}
+    ${`${ESC}${SUB}7`}                  | ${2}  | ${[ESC, SUB, '7']}
+    ${`${ESC} Fx`}                      | ${1}  | ${[`${ESC} F`, 'x']}
+    ${`${ESC}#8x`}                      | ${1}  | ${[`${ESC}#8`, 'x']}
+    ${`${ESC}%Gx`}                      | ${1}  | ${[`${ESC}%G`, 'x']}
+    ${`${ESC}-Ax`}                      | ${1}  | ${[`${ESC}-A`, 'x']}
+    ${`${ESC}/~x`}                      | ${1}  | ${[`${ESC}/~`, 'x']}
+    ${`${ESC}(%5x`}                     | ${1}  | ${[`${ESC}(%5`, 'x']}
+    ${`${ESC}!!!0x`}                    | ${1}  | ${[`${ESC}!!!0`, 'x']}
+    ${`${ESC}([31m`}                    | ${3}  | ${[`${ESC}([`, '3', '1', 'm']}
+    ${`${ESC}(]x${BEL}`}                | ${1}  | ${[`${ESC}(]`, 'x', BEL]}
+    ${`${ESC}(`}                        | ${0}  | ${[`${ESC}(`]}
+    ${`ab${ESC}(%`}                     | ${2}  | ${['a', 'b', `${ESC}(%`]}
+    ${`${ESC}(\n`}                      | ${0}  | ${[`${ESC}(\n`]}
+    ${`${ESC}(${ESC}[mx`}               | ${1}  | ${[`${ESC}(`, `${ESC}[m`, 'x']}
+    ${`${ESC}(${ESC}(Bx`}               | ${1}  | ${[`${ESC}(`, `${ESC}(B`, 'x']}
+    ${`${ESC}(${ESC}`}                  | ${0}  | ${[`${ESC}(`, ESC]}
+    ${`${ESC}(${ESC}]0;t${BEL}x`}       | ${1}  | ${[`${ESC}(`, `${ESC}]0;t${BEL}`, 'x']}
+    ${`${ESC}(${CAN}Bx`}                | ${2}  | ${[`${ESC}(`, CAN, 'B', 'x']}
+    ${`${ESC}(${SUB}Bx`}                | ${3}  | ${[`${ESC}(`, SUB, 'B', 'x']}
+    ${`${ESC}(\nBx`}                    | ${1}  | ${[`${ESC}(\nB`, 'x']}
+    ${`${ESC}(\t\u{0}${BEL}\rBx`}       | ${1}  | ${[`${ESC}(\t\u{0}${BEL}\rB`, 'x']}
+    ${`${ESC}(${DEL}Bx`}                | ${1}  | ${[`${ESC}(${DEL}B`, 'x']}
+    ${`${ESC}(\u{85}Bx`}                | ${1}  | ${[`${ESC}(\u{85}B`, 'x']}
+    ${`${ESC}(\u{9c}Bx`}                | ${1}  | ${[`${ESC}(\u{9c}B`, 'x']}
+    ${`${ESC}(\u{a0}Bx`}                | ${1}  | ${[`${ESC}(\u{a0}B`, 'x']}
+    ${`${ESC}(\u{af}Bx`}                | ${1}  | ${[`${ESC}(\u{af}B`, 'x']}
+    ${`${ESC}(\u{b0}x`}                 | ${1}  | ${[`${ESC}(\u{b0}`, 'x']}
+    ${`${ESC}(éx`}                      | ${1}  | ${[`${ESC}(é`, 'x']}
+    ${`${ESC}(\u{fe}x`}                 | ${1}  | ${[`${ESC}(\u{fe}`, 'x']}
+    ${`${ESC}(\u{ff}Bx`}                | ${1}  | ${[`${ESC}(\u{ff}B`, 'x']}
+    ${`${ESC}(\u{100}x`}                | ${1}  | ${[`${ESC}(\u{100}`, 'x']}
+    ${`${ESC}(字x`}                     | ${1}  | ${[`${ESC}(字`, 'x']}
+    ${`${ESC}(\u{1F600}x`}              | ${1}  | ${[`${ESC}(\u{1F600}`, 'x']}
+    ${`${ESC}(\u{d800}x`}               | ${1}  | ${[`${ESC}(\u{d800}`, 'x']}
+    ${`${ESC}(\u{301}x`}                | ${1}  | ${[`${ESC}(\u{301}`, 'x']}
+    ${`${ESC}(e\u{301}`}                | ${0}  | ${[`${ESC}(e`, '\u{301}']}
+  `('measures $text', ({ text, width, cells }) => {
+    expect(TextWidth.of(text)).toBe(width);
+    expect(TextWidth.cells(text).map((c) => c.text)).toStrictEqual(cells);
+  });
+
   test('reports a recognized sequence as a zero-width cell', () => {
     const [cell] = TextWidth.cells(`${ESC}]0;title`);
 
@@ -155,6 +234,14 @@ describe('escape sequences', () => {
     expect(TextWidth.of(text)).toBe(0);
     expect(TextWidth.cells(text)).toHaveLength(60_000);
   });
+
+  test('measures many unfinished intermediate sequences in one text', () => {
+    const text = `${ESC}(`.repeat(20_000) + `${ESC}(\n\t`.repeat(20_000)
+      + `${ESC}!!!`.repeat(20_000);
+
+    expect(TextWidth.of(text)).toBe(0);
+    expect(TextWidth.cells(text)).toHaveLength(60_000);
+  });
 });
 
 describe('escape sequences, against a direct reading of the forms', () => {
@@ -162,13 +249,22 @@ describe('escape sequences, against a direct reading of the forms', () => {
   // `TextWidth` documents, each written as a pattern: a control sequence; an
   // OSC, through `BEL` or the string terminator if one comes before any
   // `ESC`, `CAN`, or `SUB`, and otherwise up to that or the end of the text;
-  // the other control strings likewise, without `BEL`; and any other
-  // two-character sequence. A malformed control sequence is none of these.
+  // the other control strings likewise, without `BEL`; a sequence with
+  // intermediates, which takes in intermediates (`U+00A0` through `U+00AF`
+  // among them), the other control characters, `DEL`, the C1 controls, and
+  // `U+00FF`, through a final byte (`U+00B0` through `U+00FE`, and any code
+  // point above `U+00FF`, among them) if one comes before any `ESC`, `CAN`,
+  // or `SUB`, and otherwise up to that or the end of the text; and any other
+  // two-character sequence with a final byte. A malformed control sequence
+  // is none of these.
   const SEQUENCE = new RegExp(
     '\\x1b(?:\\[[\\x30-\\x3f]*[\\x20-\\x2f]*[\\x40-\\x7e]'
       + '|\\][^\\x07\\x18\\x1a\\x1b]*(?:\\x07|\\x1b\\\\)?'
       + '|[PX^_][^\\x18\\x1a\\x1b]*(?:\\x1b\\\\)?'
-      + '|[\\x40-\\x5a\\x5c-\\x5f])',
+      + '|[\\x20-\\x2f][\\x00-\\x17\\x19\\x1c-\\x2f\\x7f-\\xaf\\xff]*'
+      + '(?:[\\x30-\\x7e\\xb0-\\xfe]|[\\ud800-\\udbff][\\udc00-\\udfff]'
+      + '|[\\u0100-\\uffff])?'
+      + '|[\\x30-\\x5a\\x5c-\\x7e])',
     'y');
 
   // The width of a grapheme cluster: `string-width`'s, clamped to the widths
@@ -225,15 +321,20 @@ describe('escape sequences, against a direct reading of the forms', () => {
   };
 
   // The pieces texts are made of: the escape introducers, the string ends
-  // (`ESC \`, `BEL`, `CAN`, and `SUB`) and the C1 string terminator (which is
-  // payload), other controls, parameter and final bytes, wide and combining
-  // characters, and whole sequences.
+  // (`ESC \`, `BEL`, `CAN`, and `SUB`) and the C1 controls (payload in a
+  // control string, and part of a sequence with intermediates), other
+  // controls and `DEL`, intermediate, parameter, and final bytes of each
+  // range, the characters `U+00A0` through `U+00FF` that a sequence with
+  // intermediates takes in, wide and combining characters, and whole
+  // sequences.
   const PIECES = [
-    '\x1b', '\x1b', '\x1b', ']', 'P', 'X', '^', '_', '[', '\\', '\x07',
-    '\x9c', '\x18', '\x1a', '\n', '0', '9', ';', '?', ' ', 'm', 'M', '7',
-    'a', '字', '́', '\u{1F468}', '\x1b]', '\x1bP', '\x1bX', '\x1b^',
-    '\x1b_', '\x1b[', '\x1b\\', '\x1b]0;t\x07', '\x1b[31m', '\x1bPq\x1b\\',
-    '\x1bM'
+    '\x1b', '\x1b', '\x1b', '\x1b', ']', 'P', 'X', '^', '_', '[', '\\',
+    '\x07', '\x9c', '\x85', '\x18', '\x1a', '\n', '\t', '\x7f', '0', '9',
+    ';', '?', '=', ' ', '(', '%', '!', '/', 'm', 'M', '@', 'c', '`', '~',
+    '7', 'a', '\xa0', '\xaf', '\xb0', 'é', '\xff', '字', '́', '\u{1F468}',
+    '\x1b]', '\x1bP', '\x1bX', '\x1b^', '\x1b_', '\x1b[', '\x1b\\', '\x1b(',
+    '\x1b#', '\x1b]0;t\x07', '\x1b[31m', '\x1bPq\x1b\\', '\x1bM', '\x1b(B',
+    '\x1b(%5', '\x1b7', '\x1bc'
   ];
 
   test('finds the cells a direct reading finds', () => {

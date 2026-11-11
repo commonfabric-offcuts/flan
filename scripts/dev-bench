@@ -11,7 +11,8 @@
 # Runs every package's benchmark cases (`bench/*.bench.js` in each package of
 # the built tree `out/fabrival-js`: today, the FVAL1, FVJ1, and JSON writers
 # and readers, Flan's literals and constructions read as programs, and
-# `fvi`'s per-value loop, in-process) over a set of generated documents (a
+# `fvi`'s per-value loop, in-process, and hashing with `.hash`) over a set
+# of generated documents (a
 # record-heavy array, an array of numbers, an array of long strings, a stream
 # of small values, and a record-heavy array with tags for keys), and reports
 # megabytes of text per second and values per second; and the
@@ -19,9 +20,11 @@
 # identifier-dense Flan program, and the terminal renderer wrapping very
 # long lines, measuring the display width of ordinary lines and of
 # unterminated control strings, the base64url, hex, and two's-complement
-# byte codecs, and reading, writing, and hashing arrays with holes), each
-# over its own inputs, reporting nanoseconds per call; and the memory cases
-# (a long token read by each parser, and arrays with holes), reporting the
+# byte codecs, reading, writing, and hashing arrays with holes, SHA-256 by
+# each implementation, and the `sha256` and `fid1` hash algorithms on
+# `bytes` and integers), each over its own inputs, reporting nanoseconds per
+# call; and the memory cases (a long token read by each parser, arrays with
+# holes, and `fid1` on large `bytes` and integers), reporting the
 # heap's peak growth per character of text. `--build`
 # runs
 # `scripts/dev-build --js` first. The other options pass through to the

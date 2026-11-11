@@ -146,13 +146,22 @@ export class TextWidth {
 
   /**
    * Measures the standard terminal escape sequence starting at an `ESC` in
-   * the text, by the general forms of ECMA-48 and without parsing it
-   * exactly: a control sequence (CSI: `ESC [`, parameter bytes `0x30`
-   * through `0x3f`, intermediate bytes `0x20` through `0x2f`, and one final
-   * byte `0x40` through `0x7e`); a control string (see {@link
-   * TextWidth.#controlStringLengthAt}); or any other two-character sequence
-   * of `ESC` and a byte `0x40` through `0x5f`. An `ESC` that fits no form,
-   * such as one ending the text, is an ordinary control character.
+   * the text, by its general form and without parsing it exactly: a control
+   * sequence (CSI: `ESC [`, parameter bytes `0x30` through `0x3f`,
+   * intermediate bytes `0x20` through `0x2f`, and one final byte `0x40`
+   * through `0x7e`); a control string (see {@link
+   * TextWidth.#controlStringLengthAt}); an escape sequence with intermediate
+   * bytes, such as a character set designation `ESC ( B` (see {@link
+   * TextWidth.#intermediateEscapeLengthAt}); or any other two-character
+   * sequence of `ESC` and a final byte `0x30` through `0x7e`, such as
+   * `ESC 7` or `ESC c`. The byte after the `ESC` decides the form, as in the
+   * DEC parser's escape state, which dispatches `ESC` and a final byte `0x30`
+   * through `0x7e` other than those that introduce a control sequence or a
+   * control string. An `ESC` that fits no form, such as one ending the text,
+   * is an ordinary control character. That includes an `ESC` followed by
+   * `DEL` or by a control character other than `CAN`, `SUB`, and `ESC`,
+   * which the DEC parser and xterm ignore or execute without leaving the
+   * escape state.
    *
    * No form's scan passes the next `ESC` after the one it starts at, so
    * measuring at each `ESC` of a text in turn takes time linear in its
@@ -198,9 +207,87 @@ export class TextWidth {
       }
 
       default: {
-        return ((next >= 0x40) && (next <= 0x5f)) ? 2 : 0;
+        if ((next >= 0x20) && (next <= 0x2f)) {
+          return TextWidth.#intermediateEscapeLengthAt(text, at);
+        }
+
+        return ((next >= 0x30) && (next <= 0x7e)) ? 2 : 0;
       }
     }
+  }
+
+  /**
+   * Measures the escape sequence with intermediate bytes starting at an `ESC`
+   * in the text: `ESC`, one or more intermediate bytes `0x20` through `0x2f`,
+   * and a final byte `0x30` through `0x7e`, as the DEC parser's escape
+   * intermediate state collects and dispatches it, and as xterm does through
+   * its tables for each intermediate (the character set designations
+   * `ESC (`, `ESC )`, `ESC *`, `ESC +`, `ESC -`, `ESC .`, and `ESC /`, and
+   * `ESC #`, `ESC %`, `ESC SP`, and the rest), two-byte designators such as
+   * `ESC ( % 5` included. A terminal displays none of it, and the sequence
+   * ends where a terminal ends it, at the first of:
+   *
+   * * The final byte, which is part of the sequence.
+   * * An `ESC`, which cancels the sequence in the DEC parser and in every
+   *   terminal surveyed. The sequence ends just before it, and it is measured
+   *   on its own, as the start of whatever sequence follows it.
+   * * `CAN` or `SUB`, which abort the sequence, likewise in the DEC parser
+   *   and in every terminal surveyed. The sequence ends just before it, and
+   *   it is measured on its own, as a control character: `CAN` of zero width,
+   *   and `SUB` of one column (see {@link TextWidth.#widthOfCluster}).
+   * * The end of the text, since no terminal surveyed displays a sequence
+   *   still being received.
+   *
+   * Every other character is part of the sequence, since no terminal
+   * surveyed displays it:
+   *
+   * * The other control characters, which the DEC parser and every terminal
+   *   surveyed execute without leaving the sequence, and `DEL`, which they
+   *   all ignore.
+   * * The C1 controls (`0x80` through `0x9f`), which xterm ignores in UTF-8,
+   *   as Alacritty does, while the DEC parser, WezTerm, and GNOME VTE take
+   *   them as cancelling the sequence.
+   * * The characters `U+00A0` and above, outside the general form, which
+   *   xterm reads as follows, and this measure with it: `U+00A0` through
+   *   `U+00FF` as their counterparts `0x20` through `0x7f` (as the DEC parser
+   *   reads its 8-bit codes), so that `U+00A0` through `U+00AF` are
+   *   intermediates, `U+00B0` through `U+00FE` final bytes, and `U+00FF`
+   *   ignored; and any character above `U+00FF` as a final byte. The
+   *   exception in xterm is a combining character of zero width, which it
+   *   attaches to the cell before it without leaving the sequence; this
+   *   measure takes it as a final byte like any other. GNOME VTE ends the
+   *   sequence at any of these characters, Alacritty ignores them, and
+   *   WezTerm acts on their UTF-8 bytes one at a time; none displays them.
+   *
+   * "The DEC parser" and "the terminals surveyed" are as in {@link
+   * TextWidth.#controlStringLengthAt}.
+   *
+   * @param {string} text The text.
+   * @param {number} at The index of the `ESC`, which an intermediate byte
+   *   follows.
+   * @returns {number} The sequence's length in code units.
+   */
+  static #intermediateEscapeLengthAt(text, at) {
+    for (let i = at + 2; i < text.length; i++) {
+      const ch = text.charCodeAt(i);
+
+      if ((ch === 0x18) || (ch === 0x1a) || (ch === 0x1b)) {
+        return i - at;
+      } else if ((ch >= 0x30) && (ch <= 0x7e)) {
+        return i + 1 - at;
+      } else if ((ch >= 0xb0) && (ch <= 0xfe)) {
+        return i + 1 - at;
+      } else if (ch > 0xff) {
+        // One code point, so a surrogate pair is the final byte whole.
+        const isPair = (ch >= 0xd800) && (ch <= 0xdbff)
+          && (text.charCodeAt(i + 1) >= 0xdc00)
+          && (text.charCodeAt(i + 1) <= 0xdfff);
+
+        return (isPair ? (i + 2) : (i + 1)) - at;
+      }
+    }
+
+    return text.length - at;
   }
 
   /**

@@ -589,7 +589,11 @@ per-value loop (`@this/fvi`), run in-process over a document's FVAL1 bytes as
 stdin, with every identifier string written as a symbol, evaluating `value`
 against each value and writing each result compact (`fvi-fval1-compact`) or
 indented (`fvi-fval1-indented`), timing all of `fvi`'s work but the system
-calls. Each case
+calls.
+Hashing with `.hash` (`@this/hash-fid1`, as `hash-fid1`) is another, timed
+over the values read back from compact FVAL1 (whose megabytes it reports),
+each value of a stream hashed on its own, as `fvi` hashes them.
+Each case
 is timed over five generated documents: a record-heavy array; an array of
 numbers; an array of long strings; a stream of small values, written one
 at a time, and read as one text of one value per line; and a record-heavy
@@ -628,6 +632,13 @@ another: read from FVAL1 and FVJ1, written as both, and hashed, with one
 run of holes at 2^16 through 2^32 - 1 slots so that the cost's independence
 of the length shows, and with many elements, each after a short run, after
 a long one, or after none.
+Hashing is another: SHA-256 by each implementation `@this/sha256` selects
+among (`sha256-node-<operation>` and `sha256-noble-<operation>`, skipped
+with the reason where it is not available), in one update, in 8-byte
+updates, and in 64 KiB updates, on 32 bytes, 1 KiB, and 1 MiB; the `sha256`
+algorithm on `bytes` values (`hash-sha256`); and `fid1` on `bytes` and
+`integer` values of 1 MiB and 16 MiB (`hash-fid1-bytes`,
+`hash-fid1-integer`), whose cost is per byte of the payload.
 A memory case (`kind: 'memory'`) also has its own named inputs, and a
 function that reads one of them once, sampling the heap as it goes; each
 input is measured on its own, after a garbage collection, and reported as
@@ -640,6 +651,8 @@ through the UTF-8 decoder, by the FVAL1, JSON, and FVJ1 parsers
 where holding text across chunks costs memory, which no throughput case
 shows. Arrays with holes read from FVAL1 are another
 (`array-holes-read-memory`): a short text can stand for a long array.
+Hashing 16 MiB `bytes` and `integer` values with `fid1` is another
+(`hash-fid1-memory`), reported per byte of the payload.
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
 (`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or

@@ -18,7 +18,10 @@
  * a `run` function that reads one input once, calling a sampling function
  * as it goes; each input is measured on its own, after a garbage
  * collection, and reported as the heap's peak growth while it was read, in
- * bytes per character of its text (and the time the read took).
+ * bytes per character of its text (and the time the read took). A case of
+ * any kind which is not available where it runs (needing a host feature
+ * that is absent, say) says why in its `skipped`, and is reported as
+ * skipped.
  * Usage: `node run.js <tree-dir>
  * [--time=<ms>] [--only=<text>] [--styled] [--dump=<dir>]`, where
  * `<tree-dir>` is a built product tree under `out/` (so that its packages
@@ -91,8 +94,9 @@ async function importFrom(treeDir, ...path) {
  *   read?: (input: *, stream: boolean) => void,
  *   inputs?: ReadonlyArray<{ name: string, input: * }>,
  *   run?: (input: *, arg: *) => number,
- *   callsPerRun?: number }} TypeBenchCase A benchmark case, as a package's
- *   `bench/*.bench.js` exports it in `CASES`: a writing case (`write`), a
+ *   callsPerRun?: number, skipped?: string }} TypeBenchCase A benchmark
+ *   case, as a package's `bench/*.bench.js` exports it in `CASES`: a
+ *   writing case (`write`), a
  *   reading case (`kind: 'read'`, with `write`, `read`, and optionally
  *   `prepare`), a call case (`kind: 'call'`, with `inputs` and `run`, which
  *   calls the code under test `count` times on one input and returns
@@ -102,7 +106,8 @@ async function importFrom(treeDir, ...path) {
  *   (`kind: 'memory'`, with `inputs`, optionally `prepare`, which makes what
  *   is read of an input before the measuring, and `run`, which reads it
  *   once, calling the sampling function it is given as it goes, and returns
- *   the length of its text).
+ *   the length of its text). A case of any kind that is not available
+ *   here has `skipped`, saying why, in place of what it would time.
  */
 
 /**
@@ -314,7 +319,13 @@ async function main() {
     + `${'values/s'.padStart(9)} ${'ms/doc'.padStart(9)}`);
 
   for (const benchCase of cases) {
-    if (benchCase.kind === 'call') {
+    if (benchCase.skipped !== undefined) {
+      if (benchCase.name.includes(options.only)) {
+        console.log(`${benchCase.name.padEnd(40)} (skipped: `
+          + `${benchCase.skipped})`);
+      }
+      continue;
+    } else if (benchCase.kind === 'call') {
       timeCallCase(benchCase, options);
       continue;
     } else if (benchCase.kind === 'memory') {

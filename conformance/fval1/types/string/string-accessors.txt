@@ -216,3 +216,51 @@ $ fvi --write-format=compact 'value[0].displayWidth' < value-8.fval
 $ fvi --write-format=compact 'value[1].displayWidth' < value-8.fval
 2
 --
+
+#
+# An escape sequence of `ESC`, intermediates, and a final byte, or of `ESC` and
+# a final byte alone, counts none: text around what `tput` emits for
+# `xterm-256color` (`sgr0`, `smacs` and `rmacs`, `sc` and `rc`, `smkx` and
+# `rmkx`, and `rs1`), a two-byte character set designator, and a designation
+# the string ends in the middle of.
+#
+
+value-9.fval:
+[
+  "\e[1mbold\e(B\e[m",
+  "\e(0qqqq\e(B",
+  "a\e7bc\e8d",
+  "\e[?1h\e=keys\e[?1l\e>",
+  "\ecreset",
+  "\e(%5x",
+  "ab\e("
+]
+--
+
+$ fvi --write-format=compact 'value[0].displayWidth' < value-9.fval
+4
+--
+
+$ fvi --write-format=compact 'value[1].displayWidth' < value-9.fval
+4
+--
+
+$ fvi --write-format=compact 'value[2].displayWidth' < value-9.fval
+4
+--
+
+$ fvi --write-format=compact 'value[3].displayWidth' < value-9.fval
+4
+--
+
+$ fvi --write-format=compact 'value[4].displayWidth' < value-9.fval
+5
+--
+
+$ fvi --write-format=compact 'value[5].displayWidth' < value-9.fval
+1
+--
+
+$ fvi --write-format=compact 'value[6].displayWidth' < value-9.fval
+2
+--
