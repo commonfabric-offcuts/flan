@@ -167,7 +167,12 @@ bounded by the engine's call stack. Past the bound, the run ends with
     536870888 UTF-16 code units.` A string's escapes are made a slice at a
     time, so a string dense with them is written in time and memory in
     proportion to its length: 150 million newlines write as FVAL1 or JSON
-    in about 10 seconds and 1.8 GiB.
+    in about 10 seconds and 1.8 GiB. A `bytes` value is written as two hex
+    digits per byte in FVAL1 and as four base64 digits per three bytes in
+    FVJ1, so it is refused past about 268 million bytes as FVAL1 and about
+    402 million as FVJ1: one of 150 million bytes writes as FVAL1 in about
+    a second and 1.3 GiB, and one of 300 million is refused as FVAL1 and
+    writes as FVJ1 in about 2 seconds and 2.1 GiB.
 
   A string literal of 536,870,886 ASCII characters reads in about a second
   and 1.2 GiB, and one of 2^27 code points outside the Basic Multilingual
@@ -202,13 +207,9 @@ bounded by the engine's call stack. Past the bound, the run ends with
 * **Heap and engine bounds met first.** A few paths meet other bounds
   before these. Writing a string with color (`--tty-color=on`) takes about
   100 bytes of heap per character, so that one of 64 million characters
-  exhausts the heap. Writing a `bytes` value as FVAL1 exhausts the heap at
-  about 150 million bytes. Writing base64 of more than about 100 million
-  bytes (a `bytes` value as FVJ1, or an integer of more than about 800
-  million bits as FVJ1) ends with `RangeError: Invalid array length`. And
-  an error message that quotes a token in full cannot be made for a token
-  within a few dozen code units of the bound on strings, and ends with
-  `RangeError: Invalid string length`.
+  exhausts the heap. And an error message that quotes a token in full
+  cannot be made for a token within a few dozen code units of the bound on
+  strings, and ends with `RangeError: Invalid string length`.
 
 ### `fvi` options and the terminal
 
