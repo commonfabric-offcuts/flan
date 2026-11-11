@@ -533,19 +533,9 @@ export class CharStream {
     let result = first;
 
     for (;;) {
-      const run = this.#scanRunHere(regex);
-
-      // The concatenation's length has been checked, and it can throw
-      // nothing but the engine's refusal, as an engine whose bound is lower
-      // than the limit would refuse it.
-      try {
-        result += run;
-      } catch (e) {
-        if (e instanceof RangeError) {
-          throw this.#tokenTooLong(this.#tokenStart);
-        }
-        throw e;
-      }
+      // The token's length, and so the result's, has been checked by
+      // `#scanRunHere()`.
+      result += this.#scanRunHere(regex);
 
       if ((this.#index < this.#buffer.length) || !this.#pull()) {
         return result;
@@ -680,16 +670,13 @@ export class CharStream {
 
   /**
    * {@link #textFrom} for a position in the held text, whose length has been
-   * checked against `StringUtil.MAX_LENGTH`. (A method of its own so that
-   * {@link #textFrom}, which every token calls, makes no closures.)
+   * checked against `StringUtil.MAX_LENGTH`.
    *
    * @param {number} position The absolute position, before the buffer.
    * @returns {string} The text.
    */
   #textFromHeld(position) {
-    return StringUtil.attempt(
-      () => this.#heldFrom(position) + this.#buffer.slice(0, this.#index),
-      () => this.#tokenTooLong(position));
+    return this.#heldFrom(position) + this.#buffer.slice(0, this.#index);
   }
 
   /**

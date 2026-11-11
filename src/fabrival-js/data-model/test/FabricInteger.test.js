@@ -80,28 +80,5 @@ describe('FabricInteger', () => {
         }
       });
     });
-
-    test.each`
-    error
-    ${new RangeError('Maximum BigInt size exceeded')}
-    ${new SyntaxError('Cannot convert 0x123 to a BigInt')}
-    `('turns the engine\'s refusal, `$error`, into the error', ({ error }) => {
-      const convert = () => {
-        throw error;
-      };
-
-      expect(() => FabricInteger.convertWithin(convert, 0, 8, tooLarge))
-        .toThrow('Too large.');
-    });
-
-    test('rethrows anything else the conversion throws', () => {
-      const error   = new TypeError('Not that.');
-      const convert = () => {
-        throw error;
-      };
-
-      expect(() => FabricInteger.convertWithin(convert, 0, 8, tooLarge))
-        .toThrow(error);
-    });
   });
 });

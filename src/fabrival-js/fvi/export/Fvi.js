@@ -596,25 +596,12 @@ evaluated; 2 for a usage error.`;
    * @param {number} length Their total length.
    * @returns {string} The text.
    * @throws {FabrivalRuntimeError} Thrown if it is longer than a string can
-   *   be, or the engine refuses it.
+   *   be.
    */
   static #joined(pieces, length) {
     Fvi.#checkTextLength(length);
 
-    return (pieces.length === 1) ? pieces[0] : Fvi.#join(pieces);
-  }
-
-  /**
-   * Joins pieces, for {@link #joined}, refusing the text if the engine
-   * refuses the string. (A method of its own so that {@link #joined}, which
-   * every line calls, makes no closures.)
-   *
-   * @param {Array<string>} pieces The pieces.
-   * @returns {string} The text.
-   */
-  static #join(pieces) {
-    return StringUtil.attempt(() => pieces.join(''),
-      () => FabrivalRuntimeError.textTooLong(StringUtil.MAX_LENGTH));
+    return (pieces.length === 1) ? pieces[0] : pieces.join('');
   }
 
   /**

@@ -8,8 +8,8 @@ import { SpanKind } from '#x/SpanKind';
  * An output sink that collects plain text: the unstyled path, which ignores
  * each piece's kind and appends its text to a single string. A string holds
  * at most `@this/util`'s `StringUtil.MAX_LENGTH` code units, and text which
- * is longer is refused, as a value that cannot be written: as the engine
- * refuses to make it, or when it is asked for, whichever comes first.
+ * would be longer is refused, as a value that cannot be written, at the
+ * piece that would make it so, before that piece is appended.
  *
  * @implements {IntfOutputSink}
  */
@@ -25,16 +25,8 @@ export class TextSink {
 
   // @defaultConstructor
 
-  /**
-   * @returns {string} The text so far.
-   * @throws {FabrivalRuntimeError} Thrown if it is longer than
-   *   `StringUtil.MAX_LENGTH`.
-   */
+  /** @returns {string} The text so far. */
   get text() {
-    if (this.#text.length > this.#maxLength) {
-      throw FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength);
-    }
-
     return this.#text;
   }
 
@@ -45,16 +37,12 @@ export class TextSink {
    * @param {SpanKind} kind_unused The text's kind, which plain text has no
    *   use for.
    * @param {string} text The text.
+   * @throws {FabrivalRuntimeError} Thrown if the text would be longer than
+   *   `StringUtil.MAX_LENGTH`.
    */
   emit(kind_unused, text) {
-    // The text is checked against the limit when it is asked for, rather
-    // than piece by piece; an engine refuses the concatenation (which can
-    // throw nothing else) as soon as it passes the engine's own bound.
-    try {
-      this.#text += text;
-    } catch (e) {
-      throw this.#refusal(e);
-    }
+    this.#checkRoom(text.length);
+    this.#text += text;
   }
 
   /**
@@ -70,6 +58,8 @@ export class TextSink {
    *   a multiple of `groupLength`.
    * @param {number} groupLength How many of its characters go in each group.
    * @param {string} indentation The indentation of each line.
+   * @throws {FabrivalRuntimeError} Thrown if the text would be longer than
+   *   `StringUtil.MAX_LENGTH`.
    */
   emitLines(kind_unused, text, lineLength, groupLength, indentation) {
     // Whole lines per slice, each with its line end and indentation.
@@ -84,11 +74,8 @@ export class TextSink {
         ?? TextSink.#lines(text, start, end, lineLength, groupLength,
           indentation);
 
-      try {
-        this.#text += slice;
-      } catch (e) {
-        throw this.#refusal(e);
-      }
+      this.#checkRoom(slice.length);
+      this.#text += slice;
     }
   }
 
@@ -97,28 +84,26 @@ export class TextSink {
    *
    * @param {string} indentation The next line's indentation, which may be
    *   empty.
+   * @throws {FabrivalRuntimeError} Thrown if the text would be longer than
+   *   `StringUtil.MAX_LENGTH`.
    */
   newline(indentation) {
-    try {
-      this.#text += '\n';
-      this.#text += indentation;
-    } catch (e) {
-      throw this.#refusal(e);
-    }
+    this.#checkRoom(1 + indentation.length);
+    this.#text += '\n';
+    this.#text += indentation;
   }
 
   /**
-   * Gets what to throw for an error from appending text: the engine's
-   * refusal of the string, a `RangeError`, is a value that cannot be
-   * written; anything else is itself.
+   * Checks that the text has room for more of the given length, refusing it
+   * if it would then be longer than `StringUtil.MAX_LENGTH`.
    *
-   * @param {*} error The error.
-   * @returns {*} What to throw.
+   * @param {number} length How long the more is.
+   * @throws {FabrivalRuntimeError} Thrown if there is not room.
    */
-  #refusal(error) {
-    return (error instanceof RangeError)
-      ? FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength)
-      : error;
+  #checkRoom(length) {
+    if (length > (this.#maxLength - this.#text.length)) {
+      throw FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength);
+    }
   }
 
   //

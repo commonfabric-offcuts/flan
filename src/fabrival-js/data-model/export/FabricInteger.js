@@ -83,14 +83,11 @@ export class FabricInteger extends BaseFabricValue {
    * Makes the value of an integer by converting its digits or bytes, whose
    * count bounds the bit length of its magnitude, refusing an integer whose
    * magnitude is longer than {@link #MAX_BITS}: before converting, if its
-   * least possible length is longer; after converting, if its greatest
-   * possible length is longer and the result is; and, for an engine whose
-   * bound is lower than the limit, if the engine refuses the conversion.
-   * V8 refuses a conversion from text as a `SyntaxError`, and arithmetic as
-   * a `RangeError`; each is taken as the engine's refusal, and anything else
-   * thrown is rethrown. So the conversion must be one that runs no code of
-   * its own and can fail in no other way, as `BigInt()` of digits already
-   * checked against the syntax.
+   * least possible length is longer; and after converting, if its greatest
+   * possible length is longer and the result is. The conversion itself is
+   * the engine's, and an engine that refuses one within the limit (as V8
+   * refuses decimal digits past a count a little short of it) throws its
+   * own error, which is not caught here.
    *
    * @param {() => bigint} convert The conversion.
    * @param {number} leastBits The least bit length the result can have.
@@ -105,16 +102,7 @@ export class FabricInteger extends BaseFabricValue {
       throw makeError();
     }
 
-    let result;
-
-    try {
-      result = convert();
-    } catch (e) {
-      if ((e instanceof RangeError) || (e instanceof SyntaxError)) {
-        throw makeError();
-      }
-      throw e;
-    }
+    const result = convert();
 
     if ((mostBits > maxBits)
         && !FabricInteger.#isWithinBits(result, maxBits)) {

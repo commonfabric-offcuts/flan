@@ -29,7 +29,7 @@ describe('TextSink', () => {
     expect(out.text).toBe('{\n  a\n}');
   });
 
-  test('refuses text longer than a string can be, when it is asked for', () => {
+  test('refuses a piece that would make the text longer than a string can be, appending none of it', () => {
     StringUtil._testing_withMaxLength(10, () => {
       const out     = new TextSink();
       const tooLong =
@@ -39,8 +39,9 @@ describe('TextSink', () => {
       out.newline('');
       out.emit(SpanKind.INTEGER, '1');
       expect(out.text).toBe('"abcdef"\n1');
-      out.emit(SpanKind.INTEGER, '2');
-      expect(() => out.text).toThrow(tooLong);
+      expect(() => out.emit(SpanKind.INTEGER, '2')).toThrow(tooLong);
+      expect(() => out.newline('')).toThrow(tooLong);
+      expect(out.text).toBe('"abcdef"\n1');
     });
   });
 });
@@ -124,15 +125,15 @@ describe('TextSink.emitLines()', () => {
     expect(out.text).toBe(expected.text);
   });
 
-  test('refuses text longer than a string can be, when it is asked for', () => {
+  test('refuses lines that would make the text longer than a string can be, appending none of them', () => {
     StringUtil._testing_withMaxLength(10, () => {
       const out = new TextSink();
 
       out.emitLines(SpanKind.BYTES, 'abcdefgh', 64, 8, '');
       expect(out.text).toBe('\nabcdefgh');
-      out.emitLines(SpanKind.BYTES, 'ab', 64, 8, '');
-      expect(() => out.text).toThrow(
+      expect(() => out.emitLines(SpanKind.BYTES, 'ab', 64, 8, '')).toThrow(
         'Cannot write the value: its text would be more than 10 UTF-16 code units.');
+      expect(out.text).toBe('\nabcdefgh');
     });
   });
 });

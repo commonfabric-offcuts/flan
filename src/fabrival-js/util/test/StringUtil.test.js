@@ -23,32 +23,6 @@ describe('StringUtil', () => {
     });
   });
 
-  describe('.attempt()', () => {
-    const tooLong = () => new FabrivalRuntimeError('Too long.');
-
-    test('returns what the operation makes', () => {
-      expect(StringUtil.attempt(() => 'a' + 'b', tooLong)).toBe('ab');
-    });
-
-    test('turns a `RangeError` from the operation into the error', () => {
-      const operation = () => {
-        throw new RangeError('Invalid string length');
-      };
-
-      expect(() => StringUtil.attempt(operation, tooLong))
-        .toThrow(new FabrivalRuntimeError('Too long.'));
-    });
-
-    test('rethrows anything else the operation throws', () => {
-      const error     = new TypeError('Not that.');
-      const operation = () => {
-        throw error;
-      };
-
-      expect(() => StringUtil.attempt(operation, tooLong)).toThrow(error);
-    });
-  });
-
   describe('.escapeContent()', () => {
     test.each`
     string         | expected

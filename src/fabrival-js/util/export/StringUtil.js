@@ -48,36 +48,12 @@ export class StringUtil {
    * Node and of Chromium, which is lower than those of the other major
    * engines. Not a rule of the data model. Whatever makes a string from
    * input or for output checks against this first, and refuses with an
-   * error of its own a string that would be longer, before making it; see
-   * also {@link #attempt}. (A getter only so that a unit test can lower the
-   * limit in effect, as no test can make strings this long.)
+   * error of its own a string that would be longer, before making it. (A
+   * getter only so that a unit test can lower the limit in effect, as no
+   * test can make strings this long.)
    */
   static get MAX_LENGTH() {
     return StringUtil.#maxLength;
-  }
-
-  /**
-   * Makes a string by an operation (a concatenation or a join) whose result's
-   * length has been checked against {@link #MAX_LENGTH}, refusing the result
-   * as the given error if the engine refuses it after all, as an engine whose
-   * bound is lower than the limit would: the engine's refusal is a
-   * `RangeError`, which is turned into the error, and anything else thrown
-   * is rethrown. The operation must be one that runs no code of its own,
-   * so that the only `RangeError` it can throw is the engine's refusal.
-   *
-   * @param {() => string} operation The operation.
-   * @param {() => Error} makeError Makes the error for a refusal.
-   * @returns {string} The string.
-   */
-  static attempt(operation, makeError) {
-    try {
-      return operation();
-    } catch (e) {
-      if (e instanceof RangeError) {
-        throw makeError();
-      }
-      throw e;
-    }
   }
 
   /**
@@ -259,8 +235,7 @@ export class StringUtil {
       at = end;
     }
 
-    return StringUtil.attempt(() => slices.join(''),
-      () => FabrivalRuntimeError.cannotWriteTooLong(maxLength));
+    return slices.join('');
   }
 
   /**

@@ -85,11 +85,15 @@ limit is about 4 GiB. Node sizes that limit from the host's memory, and the
 stack figures depend on the code, so the figures are approximate and hold
 only for such a host.
 
-Past the bounds on sizes, a value is refused with an error of its own, as
-each entry below says, and so are text nested past the limit on nesting and
-a value nested too deep to write. Past the other bounds on nesting depth,
-`fvi` does not report a clean error: the engine's error escapes instead, as a stack trace on stderr,
-and the run ends with status `1`; and when the heap is exhausted, it ends with
+What is guaranteed is that input and output within these bounds are
+handled. Past a bound, where the size is known before the work is done, the
+value or text is refused with an error of its own, as each entry below says;
+so are text nested past the limit on nesting and a value nested too deep to
+write. Otherwise the engine's own error may surface, as the engine reports
+it, and how it looks is not part of what is promised: past the other bounds
+on nesting depth, or where the engine meets a bound of its own first (as
+the entries below say), `fvi` ends with the engine's error as a stack trace
+on stderr, and status `1`; and when the heap is exhausted, it ends with
 status `134`. Either way, output already written for earlier values stays
 written, as for any [error](./fvi/README.md#errors-and-exit-status).
 
@@ -236,8 +240,10 @@ binary.
   where its count of digits or bytes shows it to be too large, as a hex
   literal of more than 2^28 significant digits does; a binary literal meets
   the bound on tokens first, at about 537 million bits. A decimal literal
-  is refused as the engine refuses to convert it, which V8 does past
-  318,767,104 digits, a little short of the bound. A hex literal of 2^28
+  is refused likewise past about 323 million digits; the engine converts
+  it, and V8 converts one of at most 318,767,104 digits, a little short of
+  the bound, so a longer one short of the refusal ends with the engine's own
+  error. A hex literal of 2^28
   digits (2^30 bits) reads in about a second and 1 GiB; a decimal literal
   is slower to convert, and one of 10 million digits reads in about 4
   seconds and 150 MiB.
