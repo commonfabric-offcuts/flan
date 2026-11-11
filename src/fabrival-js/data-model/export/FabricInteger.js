@@ -1,5 +1,4 @@
 import { FabrivalArgumentError } from '@this/error';
-import { StackOverflow } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -89,12 +88,9 @@ export class FabricInteger extends BaseFabricValue {
    * bound is lower than the limit, if the engine refuses the conversion.
    * V8 refuses a conversion from text as a `SyntaxError`, and arithmetic as
    * a `RangeError`; each is taken as the engine's refusal, and anything else
-   * thrown is rethrown, as is the engine's stack overflow (which is also a
-   * `RangeError` or a `SyntaxError` in V8, and which a conversion can throw
-   * if a caller leaves it too little of the stack; see `StackOverflow`). So
-   * the conversion must be one that runs no code of its own and can fail in
-   * no other way, as `BigInt()` of digits already checked against the
-   * syntax.
+   * thrown is rethrown. So the conversion must be one that runs no code of
+   * its own and can fail in no other way, as `BigInt()` of digits already
+   * checked against the syntax.
    *
    * @param {() => bigint} convert The conversion.
    * @param {number} leastBits The least bit length the result can have.
@@ -114,8 +110,7 @@ export class FabricInteger extends BaseFabricValue {
     try {
       result = convert();
     } catch (e) {
-      if (((e instanceof RangeError) || (e instanceof SyntaxError))
-          && !StackOverflow.isOverflow(e)) {
+      if ((e instanceof RangeError) || (e instanceof SyntaxError)) {
         throw makeError();
       }
       throw e;

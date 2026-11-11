@@ -1,11 +1,11 @@
 import { JsonReader, JsonTokenizer } from '@this/codec-json';
-import { BaseFabricValue } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import { CharStream } from '@this/lexer';
-import { StackOverflow } from '@this/util';
 
 import { Fvj1Decoder } from '#p/Fvj1Decoder';
 import { Fvj1Util } from '#p/Fvj1Util';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
  * Parser for the FVJ1 encoding: `fvj1:` followed by JSON, as the manual's
@@ -41,8 +41,7 @@ export class Fvj1Parser {
    */
   constructor(source, path = null, options = {}) {
     this.#stream = new CharStream(source, path, options);
-    this.#reader = new JsonReader(
-      new JsonTokenizer(this.#stream), Fvj1Parser.#maxJsonLevels());
+    this.#reader = new JsonReader(new JsonTokenizer(this.#stream));
   }
 
   /**
@@ -106,12 +105,7 @@ export class Fvj1Parser {
 
     stream.advance(Fvj1Util.PREFIX.length);
 
-    try {
-      return Fvj1Decoder.decode(this.#reader.readValue());
-    } catch (e) {
-      throw StackOverflow.translate(
-        e, () => FabrivalSyntaxError.nestingOutOfStack(stream.location));
-    }
+    return Fvj1Decoder.decode(this.#reader.readValue());
   }
 
   /**
@@ -127,20 +121,6 @@ export class Fvj1Parser {
 
   /** @type {RegExp} Run regex for JSON whitespace. */
   static #WHITESPACE_RUN_REGEX = /[ \t\n\r]*/y;
-
-  /**
-   * Gets how many levels the JSON of an encoded value may nest: as deep as
-   * the JSON of a value within `BaseFabricValue.MAX_DEPTH` can be, which
-   * the decoder then holds to that limit. Each level of the value is at
-   * most two of the JSON (a record wrapped in `/object`), and the deepest
-   * point of a value is at most two more (a standard type's state object
-   * inside its tagged form).
-   *
-   * @returns {number} The count.
-   */
-  static #maxJsonLevels() {
-    return (2 * BaseFabricValue.MAX_DEPTH) + 2;
-  }
 
   /**
    * Parses text which must contain exactly one encoded value (with JSON

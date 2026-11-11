@@ -1,5 +1,5 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
-import { StackOverflow, StringUtil } from '@this/util';
+import { StringUtil } from '@this/util';
 
 import { IntfLocator } from '#p/IntfLocator';
 import { LineColumnLocator } from '#p/LineColumnLocator';
@@ -505,12 +505,11 @@ export class CharStream {
 
       // The concatenation's length has been checked, and it can throw
       // nothing but the engine's refusal, as an engine whose bound is lower
-      // than the limit would refuse it (or the engine's stack overflow, for
-      // a caller that left too little of the stack, which is not a refusal).
+      // than the limit would refuse it.
       try {
         result += run;
       } catch (e) {
-        if ((e instanceof RangeError) && !StackOverflow.isOverflow(e)) {
+        if (e instanceof RangeError) {
           throw this.#tokenTooLong(this.#tokenStart);
         }
         throw e;

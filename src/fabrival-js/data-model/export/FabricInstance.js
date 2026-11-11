@@ -15,9 +15,6 @@ export class FabricInstance extends BaseFabricValue {
   /** @type {BaseFabricValue} The payload. */
   #payload;
 
-  /** @type {number} The depth; see {@link BaseFabricValue#depth}. */
-  #depth;
-
   /**
    * Constructs an instance.
    *
@@ -33,16 +30,6 @@ export class FabricInstance extends BaseFabricValue {
 
     this.#tag     = tag;
     this.#payload = BaseFabricValue.mustBeValue(payload);
-    this.#depth   = BaseFabricValue.depthOver(payload.depth);
-  }
-
-  /**
-   * @override
-   * @returns {number} The depth: one more than the payload's, so that an
-   * instance and a payload that is a container are two levels.
-   */
-  get depth() {
-    return this.#depth;
   }
 
   /** @returns {BaseFabricValue} The payload. */
@@ -60,8 +47,7 @@ export class FabricInstance extends BaseFabricValue {
 
   /** @override */
   _impl_equals(other) {
-    return this.#tag.equals(other.tag)
-      && this.#payload.nestedEquals(other.payload);
+    return this.#tag.equals(other.tag) && this.#payload.equals(other.payload);
   }
 
   /** @returns {BaseFabricValue} The model accessor `.payload`: the payload. */

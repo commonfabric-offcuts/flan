@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricDurationDay,
+  FabricArray, FabricBoolean, FabricBytes, FabricDurationDay,
   FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
   FabricHash, FabricInstance, FabricInteger, FabricKeyPair, FabricNull,
   FabricRecord, FabricRegExp, FabricString, FabricSymbol, FabricUnavailable,
@@ -11,21 +11,13 @@ import { Base64Url, StringUtil, TagSyntax, TwosComplement } from '@this/util';
 import { Fvj1Util } from '#p/Fvj1Util';
 
 /** @typedef {import('@this/codec-json').JsonNode} JsonNode */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
  * Decoder from JSON nodes (the text's structure, as `JsonReader` reads it) to
  * values, per the manual's `fvj1.md`: tagged objects become the standard
  * types or instances, `/object` and `/quote` are unwrapped, `/hole` runs
  * become array holes, and everything else is itself.
- *
- * A value nests at most `BaseFabricValue.MAX_DEPTH` levels, counted as the
- * values are (each array, record, and instance a level), not as the JSON
- * is: an escape or a tagged form's wrapper is a level of the JSON but not
- * of the value, and the state of a standard type is no level of it at all.
- * So the decoder counts the levels itself, and refuses the container that
- * would open one past the limit, located at its JSON; the reader
- * (`JsonReader`) holds the JSON only to as deep as a value within the limit
- * can need (see `Fvj1Parser`).
  */
 export class Fvj1Decoder {
   //
@@ -54,40 +46,13 @@ export class Fvj1Decoder {
    * @returns {BaseFabricValue} The value.
    */
   static decode(node) {
-    return Fvj1Decoder.#decode(node, 0);
-  }
-
-  /**
-   * Checks that a container may open one level further in than its
-   * surroundings, refusing it if that would be past the limit.
-   *
-   * @param {JsonNode} node The container's node, for the error.
-   * @param {number} depth How many levels enclose it.
-   * @throws {FabrivalSyntaxError} Thrown if the level would be past the
-   *   limit.
-   */
-  static #checkDepth(node, depth) {
-    if (depth >= BaseFabricValue.MAX_DEPTH) {
-      throw FabrivalSyntaxError.nestingTooDeep(
-        BaseFabricValue.MAX_DEPTH, node.location);
-    }
-  }
-
-  /**
-   * Decodes a node, inside the given number of levels.
-   *
-   * @param {JsonNode} node The node.
-   * @param {number} depth How many levels enclose it.
-   * @returns {BaseFabricValue} The value.
-   */
-  static #decode(node, depth) {
     switch (node.kind) {
       case 'null':    return FabricNull.INSTANCE;
       case 'boolean': return FabricBoolean.from(node.value);
       case 'number':  return Fvj1Decoder.#decodeNumber(node);
       case 'string':  return new FabricString(node.value);
-      case 'array':   return Fvj1Decoder.#decodeArray(node, depth);
-      default:        return Fvj1Decoder.#decodeObject(node, depth);
+      case 'array':   return Fvj1Decoder.#decodeArray(node);
+      default:        return Fvj1Decoder.#decodeObject(node);
     }
   }
 
@@ -110,17 +75,12 @@ export class Fvj1Decoder {
    * Decodes an array, expanding `/hole` runs.
    *
    * @param {JsonNode} node The array node.
-   * @param {number} depth How many levels enclose it.
    * @returns {FabricArray} The array.
    */
-  static #decodeArray(node, depth) {
-    Fvj1Decoder.#checkDepth(node, depth);
-
-    const items   = node.items;
+  static #decodeArray(node) {
     const builder = new FabricArray.Builder();
 
-    for (let i = 0; i < items.length; i++) {
-      const item  = items[i];
+    for (const item of node.items) {
       const count = Fvj1Decoder.#holeCountOf(item, builder.length);
 
       if (count === null) {
@@ -129,11 +89,7 @@ export class Fvj1Decoder {
             FabricArray.MAX_LENGTH, item.location);
         }
 
-        // A nested array is decoded from here directly, rather than through
-        // `#decode()`, to spend as little of the stack per level as can be.
-        builder.addElement((item.kind === 'array')
-          ? Fvj1Decoder.#decodeArray(item, depth + 1)
-          : Fvj1Decoder.#decode(item, depth + 1));
+        builder.addElement(Fvj1Decoder.decode(item));
       } else {
         builder.addHoles(count);
       }
@@ -146,16 +102,13 @@ export class Fvj1Decoder {
    * Decodes an object: a record, an escape, a standard type, or an instance.
    *
    * @param {JsonNode} node The object node.
-   * @param {number} depth How many levels enclose it.
    * @returns {BaseFabricValue} The value.
    */
-  static #decodeObject(node, depth) {
+  static #decodeObject(node) {
     const reserved = node.entries.find((e) => e.key.startsWith('/'));
 
     if (reserved === undefined) {
-      Fvj1Decoder.#checkDepth(node, depth);
-      return Fvj1Decoder.#recordFrom(
-        node.entries, Fvj1Decoder.#decode, depth + 1);
+      return Fvj1Decoder.#recordFrom(node.entries, Fvj1Decoder.decode);
     } else if (node.entries.length !== 1) {
       throw FabrivalSyntaxError.fvj1ReservedKeyAmongOthers(
         Fvj1Decoder.#displayKey(reserved.key), reserved.keyLocation);
@@ -177,13 +130,11 @@ export class Fvj1Decoder {
         if (value.kind !== 'object') {
           throw FabrivalSyntaxError.fvj1EscapeNotObject(value.location);
         }
-        Fvj1Decoder.#checkDepth(node, depth);
-        return Fvj1Decoder.#recordFrom(
-          value.entries, Fvj1Decoder.#decode, depth + 1);
+        return Fvj1Decoder.#recordFrom(value.entries, Fvj1Decoder.decode);
       }
 
       case '/quote': {
-        return Fvj1Decoder.#decodeLiteral(value, depth);
+        return Fvj1Decoder.#decodeLiteral(value);
       }
     }
 
@@ -194,13 +145,8 @@ export class Fvj1Decoder {
 
     const standard = Fvj1Decoder.#decodeStandard(tag, value);
 
-    if (standard !== null) {
-      return standard;
-    }
-
-    Fvj1Decoder.#checkDepth(node, depth);
-    return new FabricInstance(
-      new FabricSymbol(tag), Fvj1Decoder.#decode(value, depth + 1));
+    return standard
+      ?? new FabricInstance(new FabricSymbol(tag), Fvj1Decoder.decode(value));
   }
 
   /**
@@ -208,29 +154,25 @@ export class Fvj1Decoder {
    * object is a tagged form.
    *
    * @param {JsonNode} node The node.
-   * @param {number} depth How many levels enclose it.
    * @returns {BaseFabricValue} The value.
    */
-  static #decodeLiteral(node, depth) {
+  static #decodeLiteral(node) {
     switch (node.kind) {
       case 'array': {
-        Fvj1Decoder.#checkDepth(node, depth);
-        const items   = node.items;
         const builder = new FabricArray.Builder();
-        for (let i = 0; i < items.length; i++) {
-          builder.addElement(Fvj1Decoder.#decodeLiteral(items[i], depth + 1));
+        for (const item of node.items) {
+          builder.addElement(Fvj1Decoder.#decodeLiteral(item));
         }
         return builder.build();
       }
 
       case 'object': {
-        Fvj1Decoder.#checkDepth(node, depth);
         return Fvj1Decoder.#recordFrom(
-          node.entries, Fvj1Decoder.#decodeLiteral, depth + 1);
+          node.entries, Fvj1Decoder.#decodeLiteral);
       }
 
       default: {
-        return Fvj1Decoder.#decode(node, depth);
+        return Fvj1Decoder.decode(node);
       }
     }
   }
@@ -492,32 +434,14 @@ export class Fvj1Decoder {
 
   /**
    * Makes a record from object entries, decoding each value with the given
-   * function, with a plain loop, which costs no stack per level beyond the
-   * frames of the decoding itself.
+   * function.
    *
    * @param {ReadonlyArray<object>} entries The entries.
-   * @param {(node: JsonNode, depth: number) => BaseFabricValue} decodeValue
-   *   The value decoder.
-   * @param {number} depth How many levels enclose each value.
+   * @param {Function} decodeValue The value decoder.
    * @returns {FabricRecord} The record.
    */
-  static #recordFrom(entries, decodeValue, depth) {
-    const properties = [];
-
-    for (let i = 0; i < entries.length; i++) {
-      const entry = entries[i];
-      const value = entry.value;
-
-      // A nested object, the commonest nesting, is decoded from here
-      // directly, rather than through `#decode()`, to spend as little of the
-      // stack per level as can be.
-      properties.push([entry.key,
-        ((value.kind === 'object') && (decodeValue === Fvj1Decoder.#decode))
-          ? Fvj1Decoder.#decodeObject(value, depth)
-          : decodeValue(value, depth)]);
-    }
-
-    return new FabricRecord(properties);
+  static #recordFrom(entries, decodeValue) {
+    return new FabricRecord(entries.map((e) => [e.key, decodeValue(e.value)]));
   }
 
   /**

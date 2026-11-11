@@ -100,30 +100,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A value that would nest deeper than this implementation's values can,
-   * as a construction can make one: an implementation limit, not a rule of
-   * Flan.
-   *
-   * @param {number} max The most levels a value can nest.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static nestingTooDeep(max) {
-    return new FabrivalRuntimeError(`Nesting too deep: more than ${max} levels.`);
-  }
-
-  /**
-   * A value or program nested too deeply for what remained of the engine's
-   * call stack, though within this implementation's limit on nesting: what
-   * its stack overflow becomes, for a caller that left a writer, a hash,
-   * a comparison, or the runtime too little of it.
-   *
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static nestingOutOfStack() {
-    return new FabrivalRuntimeError('Nesting too deep: the call stack ran out.');
-  }
-
-  /**
    * A value whose written text would be longer than this implementation can
    * hold as one string: an implementation limit, not a rule of the formats.
    *

@@ -4,7 +4,6 @@ import {
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { CharStream } from '@this/lexer';
-import { StackOverflow } from '@this/util';
 
 import { BaseJsonTokenizer } from '#p/BaseJsonTokenizer';
 import { JsonNode } from '#x/JsonNode';
@@ -23,9 +22,7 @@ import { JsonReader } from '#x/JsonReader';
  * Every JSON number becomes a `float`, since JSON has one kind of number and
  * that is it; nothing is ever read as an `integer`. Every object becomes a
  * `record` and every array an `array`. There is no mapping for any other
- * type, so none is attempted: death before confusion. So the JSON nests
- * exactly as the value does, and the reader (`JsonReader`) holds it to
- * `BaseFabricValue.MAX_DEPTH` levels as it reads.
+ * type, so none is attempted: death before confusion.
  *
  * The entry points take the read options of `@this/lexer`'s `CharStream`, of
  * which `errors` chooses between `located` errors (the default) and
@@ -73,7 +70,7 @@ export class BaseJsonParser {
         return;
       }
 
-      yield this.#readValue();
+      yield BaseJsonParser.#decode(this.#reader.readValue());
     }
   }
 
@@ -94,7 +91,7 @@ export class BaseJsonParser {
       throw FabrivalSyntaxError.noValue(tokenizer.next().location);
     }
 
-    const result = this.#readValue();
+    const result = BaseJsonParser.#decode(this.#reader.readValue());
     const next   = tokenizer.next();
 
     if (next.kind !== 'end') {
@@ -103,22 +100,6 @@ export class BaseJsonParser {
     }
 
     return result;
-  }
-
-  /**
-   * Reads and decodes one value. This is where every value is read from, so
-   * it is where the engine's stack overflow, if a caller leaves too little
-   * of the stack for the value, becomes a syntax error.
-   *
-   * @returns {BaseFabricValue} The value.
-   */
-  #readValue() {
-    try {
-      return BaseJsonParser.#decode(this.#reader.readValue());
-    } catch (e) {
-      throw StackOverflow.translate(
-        e, () => FabrivalSyntaxError.nestingOutOfStack(this.#stream.location));
-    }
   }
 
   /**
@@ -195,25 +176,17 @@ export class BaseJsonParser {
         return new FabricString(node.value);
       }
 
-      // Each container is decoded with a plain loop, which costs no stack
-      // per level beyond this method's own frame.
       case 'array': {
-        const items   = node.items;
         const builder = new FabricArray.Builder();
-        for (let i = 0; i < items.length; i++) {
-          builder.addElement(BaseJsonParser.#decode(items[i]));
+        for (const item of node.items) {
+          builder.addElement(BaseJsonParser.#decode(item));
         }
         return builder.build();
       }
 
       case 'object': {
-        const entries    = node.entries;
-        const properties = [];
-        for (let i = 0; i < entries.length; i++) {
-          const entry = entries[i];
-          properties.push([entry.key, BaseJsonParser.#decode(entry.value)]);
-        }
-        return new FabricRecord(properties);
+        return new FabricRecord(
+          node.entries.map((e) => [e.key, BaseJsonParser.#decode(e.value)]));
       }
     }
 

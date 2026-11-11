@@ -37,9 +37,6 @@ export class FabricArray extends BaseFabricValue {
   /** @type {number} The count of elements, holes excluded. */
   #size;
 
-  /** @type {number} The depth; see {@link BaseFabricValue#depth}. */
-  #depth;
-
   /**
    * Constructs an instance from a JS array, which is copied. A hole in it (an
    * absent index) is a hole in the result; a present index must hold a
@@ -57,7 +54,6 @@ export class FabricArray extends BaseFabricValue {
       FabricArray.#adopted = null;
       this.#elements       = elements;
       this.#size           = FabricArray.#adoptedSize;
-      this.#depth          = FabricArray.#adoptedDepth;
       return;
     } else if (!Array.isArray(elements)) {
       throw FabrivalArgumentError.mustBe('elements', 'Array');
@@ -66,13 +62,7 @@ export class FabricArray extends BaseFabricValue {
     const storage = [];
 
     this.#size     = FabricArray.#copyPresent(elements, storage);
-    this.#depth    = BaseFabricValue.depthOver(FabricArray.#copiedDepth);
     this.#elements = Object.freeze(storage);
-  }
-
-  /** @override */
-  get depth() {
-    return this.#depth;
   }
 
   /** @returns {number} The length, holes included. */
@@ -132,8 +122,7 @@ export class FabricArray extends BaseFabricValue {
       if (element !== null) {
         const theirElement = theirs[items.index];
 
-        if ((theirElement === undefined)
-            || !element.nestedEquals(theirElement)) {
+        if ((theirElement === undefined) || !element.equals(theirElement)) {
           return false;
         }
       }
@@ -221,9 +210,7 @@ export class FabricArray extends BaseFabricValue {
    * array. Not frozen: an instance is a stateful handle, not a piece of data.
    * A reader checks a run against {@link FabricArray.MAX_LENGTH} before
    * adding it, so as to report the error its own way; the builder refuses
-   * one that would pass the limit as an argument error, and likewise an
-   * element that would make the array deeper than
-   * `BaseFabricValue.MAX_DEPTH`.
+   * one that would pass the limit as an argument error.
    */
   static Builder = class Builder {
     /**
@@ -238,9 +225,6 @@ export class FabricArray extends BaseFabricValue {
 
     /** @type {number} The count of holes so far. */
     #holes = 0;
-
-    /** @type {number} The greatest depth among the elements so far. */
-    #innerDepth = 0;
 
     /** @returns {number} The length so far, holes included. */
     get length() {
@@ -258,16 +242,10 @@ export class FabricArray extends BaseFabricValue {
       }
 
       const length = this.#length;
-      const depth  = element.depth;
 
       if (length === FabricArray.MAX_LENGTH) {
         throw FabrivalArgumentError.mustBeAtMost(
           'length', FabricArray.MAX_LENGTH, length + 1);
-      } else if (depth > this.#innerDepth) {
-        // Checked here, so that a too-deep element is refused as it is
-        // added.
-        BaseFabricValue.depthOver(depth);
-        this.#innerDepth = depth;
       }
 
       // Assigned past the end rather than pushed, so that a pending run of
@@ -301,23 +279,21 @@ export class FabricArray extends BaseFabricValue {
     build() {
       const length  = this.#length;
       const size    = length - this.#holes;
-      const depth   = BaseFabricValue.depthOver(this.#innerDepth);
       let   storage = this.#storage;
 
-      this.#storage    = null;
-      this.#length     = 0;
-      this.#holes      = 0;
-      this.#innerDepth = 0;
+      this.#storage = null;
+      this.#length  = 0;
+      this.#holes   = 0;
 
       if (length === 0) {
-        return FabricArray.#fromStorage(FabricArray.#EMPTY, 0, depth);
+        return FabricArray.#fromStorage(FabricArray.#EMPTY, 0);
       }
 
       // The trailing run of holes, if any.
       storage ??= [];
       FabricArray.#extend(storage, length);
 
-      return FabricArray.#fromStorage(Object.freeze(storage), size, depth);
+      return FabricArray.#fromStorage(Object.freeze(storage), size);
     }
 
     static {
@@ -467,8 +443,7 @@ export class FabricArray extends BaseFabricValue {
    * that each holds a `FabricValue`, and gives the copy the same length. The
    * source is visited by index while it is dense enough, and through
    * `Object.keys()` from the first point it is not, so the copy takes time
-   * in proportion to the elements. The greatest depth among the elements is
-   * left in {@link #copiedDepth}.
+   * in proportion to the elements.
    *
    * @param {ReadonlyArray<*>} source The array to copy.
    * @param {Array<BaseFabricValue>} target The empty array to copy into.
@@ -478,8 +453,6 @@ export class FabricArray extends BaseFabricValue {
     const length = source.length;
     let   size   = 0;
     let   index  = 0;
-
-    FabricArray.#copiedDepth = 0;
 
     for (; index < length; index++) {
       const element = source[index];
@@ -518,8 +491,7 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * Checks that an element is a `FabricValue`, noting its depth in
-   * {@link #copiedDepth}.
+   * Checks that an element is a `FabricValue`.
    *
    * @param {*} element The would-be element.
    * @returns {BaseFabricValue} The element.
@@ -527,12 +499,6 @@ export class FabricArray extends BaseFabricValue {
   static #checkElement(element) {
     if (!(element instanceof BaseFabricValue)) {
       throw FabrivalArgumentError.mustBe('element', 'FabricValue');
-    }
-
-    const depth = element.depth;
-
-    if (depth > FabricArray.#copiedDepth) {
-      FabricArray.#copiedDepth = depth;
     }
 
     return element;
@@ -565,13 +531,11 @@ export class FabricArray extends BaseFabricValue {
    *
    * @param {ReadonlyArray<BaseFabricValue>} storage The storage, frozen.
    * @param {number} size The count of its elements.
-   * @param {number} depth The array's depth, already checked.
    * @returns {FabricArray} The instance.
    */
-  static #fromStorage(storage, size, depth) {
-    FabricArray.#adopted      = storage;
-    FabricArray.#adoptedSize  = size;
-    FabricArray.#adoptedDepth = depth;
+  static #fromStorage(storage, size) {
+    FabricArray.#adopted     = storage;
+    FabricArray.#adoptedSize = size;
 
     return new FabricArray(storage);
   }
@@ -585,15 +549,6 @@ export class FabricArray extends BaseFabricValue {
 
   /** @type {number} The count of elements of {@link #adopted}. */
   static #adoptedSize = 0;
-
-  /** @type {number} The depth of the array {@link #adopted} makes. */
-  static #adoptedDepth = 0;
-
-  /**
-   * @type {number} The greatest depth among the elements {@link
-   * #copyPresent} last copied.
-   */
-  static #copiedDepth = 0;
 
   /** @type {ReadonlyArray<BaseFabricValue>} Empty storage, shared. */
   static #EMPTY = Object.freeze([]);

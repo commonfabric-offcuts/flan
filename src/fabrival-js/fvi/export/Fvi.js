@@ -384,8 +384,7 @@ evaluated; 2 for a usage error.`;
    * Translates the arguments after the expression into the values of
    * `globals.args`, per `--arg-format`: each is one string as given, or is
    * parsed as exactly one value of the format. One that does not parse is a
-   * usage error, naming the argument by its position, as is one too deep
-   * for the globals to hold (deeper than `FabricGlobals.MAX_ARG_DEPTH`).
+   * usage error, naming the argument by its position.
    *
    * @param {Options} options The options.
    * @param {object} io The I/O environment, for reporting a usage error.
@@ -401,24 +400,14 @@ evaluated; 2 for a usage error.`;
     const parser = Fvi.#parserFor(format);
 
     return options.args.map((arg, i) => {
-      const name = `argument #${i + 1}`;
-      let   value;
-
       try {
-        value = parser.parseOne(arg, name);
+        return parser.parseOne(arg, `argument #${i + 1}`);
       } catch (e) {
         if (e instanceof FabrivalError) {
           return Fvi.#usageError(io, e.message);
         }
         throw e;
       }
-
-      if (value.depth > FabricGlobals.MAX_ARG_DEPTH) {
-        return Fvi.#usageError(io,
-          `${name}: Nesting too deep: more than ${FabricGlobals.MAX_ARG_DEPTH} levels.`);
-      }
-
-      return value;
     });
   }
 

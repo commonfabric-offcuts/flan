@@ -17,9 +17,6 @@ export class FabricRecord extends BaseFabricValue {
   /** @type {ReadonlyArray<string>} The keys, sorted, frozen. */
   #sortedKeys;
 
-  /** @type {number} The depth; see {@link BaseFabricValue#depth}. */
-  #depth;
-
   /**
    * Constructs an instance. If a key appears more than once, the last
    * occurrence wins.
@@ -31,7 +28,6 @@ export class FabricRecord extends BaseFabricValue {
     super();
 
     const properties = new Map();
-    let   innerDepth = 0;
 
     for (const [key, value] of entries) {
       if (typeof key !== 'string') {
@@ -39,23 +35,11 @@ export class FabricRecord extends BaseFabricValue {
       }
 
       properties.set(key, BaseFabricValue.mustBeValue(value));
-
-      const depth = value.depth;
-
-      if (depth > innerDepth) {
-        innerDepth = depth;
-      }
     }
 
-    this.#depth      = BaseFabricValue.depthOver(innerDepth);
     this.#properties = properties;
     this.#sortedKeys =
       Object.freeze([...properties.keys()].sort(StringUtil.compareStrings));
-  }
-
-  /** @override */
-  get depth() {
-    return this.#depth;
   }
 
   /** @returns {number} The count of properties. */
@@ -99,7 +83,7 @@ export class FabricRecord extends BaseFabricValue {
     for (const [key, value] of this.#properties) {
       const otherValue = other.getOrNull(key);
 
-      if ((otherValue === null) || !value.nestedEquals(otherValue)) {
+      if ((otherValue === null) || !value.equals(otherValue)) {
         return false;
       }
     }

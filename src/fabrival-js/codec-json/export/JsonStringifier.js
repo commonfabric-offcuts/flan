@@ -1,7 +1,6 @@
 import { BaseFabricValue, FabricArray } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
-import { StackOverflow } from '@this/util';
 
 import { JsonText } from '#x/JsonText';
 
@@ -277,9 +276,7 @@ export class JsonStringifier {
   }
 
   /**
-   * Writes a value in the given form. This is where every value is written
-   * from, so it is where the engine's stack overflow, if a caller leaves
-   * too little of the stack for the value, becomes a runtime error.
+   * Writes a value in the given form.
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} form The form, one of {@link #FORMS}.
@@ -290,26 +287,18 @@ export class JsonStringifier {
     BaseFabricValue.mustBeValue(value);
 
     switch (form) {
-      case JsonStringifier.SIMPLE_INDENTED:
-      case JsonStringifier.COMPACT: {
-        break;
-      }
-
-      default: {
-        throw FabrivalArgumentError.unknownFormat(form);
-      }
-    }
-
-    try {
-      if (form === JsonStringifier.COMPACT) {
-        JsonStringifier.#compact(value, out);
-      } else {
+      case JsonStringifier.SIMPLE_INDENTED: {
         JsonStringifier.#indented(value, '', out);
+        return;
       }
-    } catch (e) {
-      throw StackOverflow.translate(
-        e, () => FabrivalRuntimeError.nestingOutOfStack());
+
+      case JsonStringifier.COMPACT: {
+        JsonStringifier.#compact(value, out);
+        return;
+      }
     }
+
+    throw FabrivalArgumentError.unknownFormat(form);
   }
 
   static {
