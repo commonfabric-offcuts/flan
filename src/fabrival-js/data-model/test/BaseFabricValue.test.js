@@ -2,7 +2,7 @@ import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
   FabricGlobals, FabricHash, FabricInstance, FabricInteger, FabricNull,
-  FabricRecord, FabricString, FabricSymbol, FabricUndefined, Hole
+  FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError }
   from '@this/error';
@@ -52,10 +52,11 @@ describe('BaseFabricValue', () => {
   });
 
   test('every value has a `_model_type` and a `typeName`', () => {
-    for (const value of sample().elements) {
-      if (value === Hole.INSTANCE) {
-        continue;
-      }
+    const items = sample().items();
+
+    while (items.next()) {
+      const value = items.element;
+
       expect(value).toBeInstanceOf(BaseFabricValue);
       expect(value)
         .toBeInstanceOf(BaseFabricValue.classForTypeName(value.typeName));

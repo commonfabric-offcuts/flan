@@ -98,9 +98,10 @@ This implementation states exactly the FVJ1 floors as its guarantees: see
 On the host above, each is met with room to spare: a string of 2^24 code
 points outside the Basic Multilingual Plane reads from FVJ1 and writes back
 as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
-in about 3 seconds and 700 MiB; an array of 2^24 holes, in about 2 seconds
-and 550 MiB; and an integer of 2^24 bits reads from an FVAL1 hex literal,
-writes as FVJ1, and reads back from FVJ1, each in under a second.
+in about 3 seconds and 700 MiB; an array of 2^24 holes, in a fraction of a
+second and no more memory than `fvi` starts with (about 65 MiB); and an
+integer of 2^24 bits reads from an FVAL1 hex literal, writes as FVJ1, and
+reads back from FVJ1, each in under a second.
 
 ### Nesting depth
 
@@ -148,12 +149,19 @@ bounded by the engine's call stack. Past the bound, the run ends with
   A string literal of 536,870,886 ASCII characters reads in about a second
   and 1.2 GiB, and one of 2^27 code points outside the Basic Multilingual
   Plane, in about 5 seconds and 1.2 GiB.
-* **Arrays.** An array holds at most 2^27 (134,217,728) elements, holes
-  included, the engine's limit on an array's backing store. A longer array
-  is refused, as a syntax error located at the hole count that would make
-  it, or (for a construction) as a runtime error: `Array too long: more than
-  134217728 elements.` Each hole is stored, so an array of 2^27 holes takes
-  about 12 seconds and 3 GiB.
+* **Arrays.** An array holds at most 2^32 - 1 (4,294,967,295) elements,
+  holes included, the most a JavaScript array holds. A longer array is
+  refused, as a syntax error located at the hole count or element that
+  would make it, or (for a construction) as a runtime error: `Array too
+  long: more than 4294967295 elements.` A run of holes costs the same
+  however long it is, so an array of 2^32 - 1 holes reads, writes, and
+  hashes in a fraction of a second; what an array costs is in proportion to
+  its elements and its runs of holes. A million integers, read and written
+  compact, take about 1.3 seconds and 290 MiB; the same after one run of
+  2^30 holes, about 2.2 seconds and 370 MiB (the engine stores an array
+  with a run that long as a dictionary, which takes more time and memory
+  per element); and each after a run of three holes, about 2.7 seconds and
+  490 MiB.
 * **Integers.** The engine's `bigint` holds at most 2^30 bits, about 323
   million decimal digits. A hex literal of 2^28 digits (2^30 bits) reads in
   about 3 seconds and 1.3 GiB; a decimal literal is slower to convert, and

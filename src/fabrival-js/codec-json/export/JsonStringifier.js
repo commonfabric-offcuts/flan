@@ -1,4 +1,4 @@
-import { BaseFabricValue, Hole } from '@this/data-model';
+import { BaseFabricValue, FabricArray } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
 
@@ -141,14 +141,13 @@ export class JsonStringifier {
   static #compact(value, out) {
     switch (value.typeName) {
       case 'array': {
-        const elements = value.elements;
+        const items = value.items();
         out.emit(SpanKind.DELIMITER, '[');
-        for (let i = 0; i < elements.length; i++) {
-          if (i !== 0) {
+        while (items.next()) {
+          if (items.index !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
-          JsonStringifier.#compact(
-            JsonStringifier.#elementAt(elements, i), out);
+          JsonStringifier.#compact(JsonStringifier.#elementOf(items), out);
         }
         out.emit(SpanKind.DELIMITER, ']');
         return;
@@ -177,17 +176,18 @@ export class JsonStringifier {
   }
 
   /**
-   * Gets an array element to write, which must not be a hole: JSON has none.
+   * Gets the element of an array's current item, which must not be a run of
+   * holes: JSON has none.
    *
-   * @param {ReadonlyArray<*>} elements The array's elements.
-   * @param {number} index The index.
+   * @param {InstanceType<typeof FabricArray.ItemCursor>} items The array's
+   *   items, at the one to write.
    * @returns {BaseFabricValue} The element.
-   * @throws {FabrivalRuntimeError} Thrown if the element is a hole.
+   * @throws {FabrivalRuntimeError} Thrown if the item is a run of holes.
    */
-  static #elementAt(elements, index) {
-    const element = elements[index];
+  static #elementOf(items) {
+    const element = items.element;
 
-    if (element instanceof Hole) {
+    if (element === null) {
       throw FabrivalRuntimeError.jsonCannotWriteHoles();
     }
 
@@ -229,18 +229,18 @@ export class JsonStringifier {
   static #indented(value, indent, out) {
     switch (value.typeName) {
       case 'array': {
-        const elements = value.elements;
-        const inner    = indent + JsonStringifier.#INDENT;
+        const items = value.items();
+        const inner = indent + JsonStringifier.#INDENT;
         out.emit(SpanKind.DELIMITER, '[');
-        for (let i = 0; i < elements.length; i++) {
-          if (i !== 0) {
+        while (items.next()) {
+          if (items.index !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
           out.newline(inner);
           JsonStringifier.#indented(
-            JsonStringifier.#elementAt(elements, i), inner, out);
+            JsonStringifier.#elementOf(items), inner, out);
         }
-        if (elements.length !== 0) {
+        if (items.index !== 0) {
           out.newline(indent);
         }
         out.emit(SpanKind.DELIMITER, ']');

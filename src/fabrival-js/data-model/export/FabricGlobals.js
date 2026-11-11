@@ -6,7 +6,6 @@ import { FabricInstance } from '#x/FabricInstance';
 import { FabricRecord } from '#x/FabricRecord';
 import { FabricString } from '#x/FabricString';
 import { FabricSymbol } from '#x/FabricSymbol';
-import { Hole } from '#x/Hole';
 
 /**
  * The runtime library's `globals`: what the host of an evaluation makes
@@ -54,16 +53,18 @@ export class FabricGlobals extends FabricInstance {
       }
     }
 
-    for (const element of argv.elements) {
-      if ((element === Hole.INSTANCE) || (element.typeName !== 'string')) {
+    const argvItems = argv.items();
+
+    while (argvItems.next()) {
+      const element = argvItems.element;
+
+      if ((element === null) || (element.typeName !== 'string')) {
         throw FabrivalArgumentError.mustBe('argv', 'FabricArray of strings');
       }
     }
 
-    for (const element of args.elements) {
-      if (element === Hole.INSTANCE) {
-        throw FabrivalArgumentError.mustBe('args', 'FabricArray without holes');
-      }
+    if (args.size !== args.length) {
+      throw FabrivalArgumentError.mustBe('args', 'FabricArray without holes');
     }
 
     super(FabricGlobals.TAG,

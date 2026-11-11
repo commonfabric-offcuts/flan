@@ -9,8 +9,8 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
 /**
  * Abstract base class for all `FabricValue`s. Every one of the types of the
  * manual's data model is a concrete subclass, and nothing else is a
- * `FabricValue`. (Notably, `Hole` is not; it is a sentinel which can only
- * appear inside an array.)
+ * `FabricValue`. (A hole in an array is not a value; it is an index with
+ * none.)
  *
  * Each value has members in two namespaces:
  *

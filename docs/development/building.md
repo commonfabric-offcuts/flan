@@ -516,6 +516,11 @@ timed on a line of ordinary text (`text-width-line`: ASCII, mixed scripts,
 and text bearing escapes) and on texts of nothing but unterminated control
 strings, at 10k through 160k strings so that the scaling shows
 (`text-width-unterminated`).
+Arrays with holes (`@this/data-model`, as `array-holes-<operation>`) are
+another: read from FVAL1 and FVJ1, written as both, and hashed, with one
+run of holes at 2^16 through 2^32 - 1 slots so that the cost's independence
+of the length shows, and with many elements, each after a short run, after
+a long one, or after none.
 A memory case (`kind: 'memory'`) also has its own named inputs, and a
 function that reads one of them once, sampling the heap as it goes; each
 input is measured on its own, after a garbage collection, and reported as
@@ -526,7 +531,8 @@ literal, and FVJ1 states), read as `fvi` reads them, in 64 KiB chunks
 through the UTF-8 decoder, by the FVAL1, JSON, and FVJ1 parsers
 (`@this/lexer`, as `long-token/<input>`): a token spanning many chunks is
 where holding text across chunks costs memory, which no throughput case
-shows.
+shows. Arrays with holes read from FVAL1 are another
+(`array-holes-read-memory`): a short text can stand for a long array.
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
 (`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or

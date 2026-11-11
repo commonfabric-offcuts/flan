@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricGlobals, FabricInstance, FabricInteger,
-  FabricRecord, FabricString, FabricSymbol, Hole
+  FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
@@ -90,7 +90,9 @@ describe('FabricGlobals', () => {
     const argv = new FabricArray([str('fvi')]);
     const args = new FabricArray([new FabricInteger(1n)]);
 
-    const holey = new FabricArray([Hole.INSTANCE]);
+    const builder = new FabricArray.Builder();
+    builder.addHoles(1);
+    const holey = builder.build();
     const bad   = (fn) => expect(fn).toThrow(FabrivalArgumentError);
 
     expect(new FabricGlobals(env, argv, args).args).toBe(args);

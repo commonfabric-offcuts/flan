@@ -1,0 +1,465 @@
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
+import {
+  BaseFabricValue, FabricArray, FabricInteger, FabricString
+} from '@this/data-model';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { Fid1 } from '@this/hash-fid1';
+import { Sha256 } from '@this/sha256';
+
+const MAX = FabricArray.MAX_LENGTH;
+
+const int = (n) => new FabricInteger(BigInt(n));
+const str = (s) => new FabricString(s);
+
+const textOf = (value) => ((value === null)
+  ? null
+  : Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT));
+
+/**
+ * Makes an array from items, each an element or `{ holes: <count> }`, through
+ * the builder.
+ *
+ * @param {...*} items The items.
+ * @returns {FabricArray} The array.
+ */
+const build = (...items) => {
+  const builder = new FabricArray.Builder();
+
+  for (const item of items) {
+    if (item instanceof BaseFabricValue) {
+      builder.addElement(item);
+    } else {
+      builder.addHoles(item.holes);
+    }
+  }
+
+  return builder.build();
+};
+
+/**
+ * Lists an array's items, as `[index, element]` and `[index, { holes }]`,
+ * each element as its compact FVAL1 text unless asked for as itself. (Jest
+ * compares two values by their properties, and a value has none, so the
+ * text is what tells them apart.)
+ *
+ * @param {FabricArray} array The array.
+ * @param {boolean} [asValues] Whether to list each element itself.
+ * @returns {Array<Array<*>>} The items.
+ */
+const itemsOf = (array, asValues = false) => {
+  const result = [];
+  const items  = array.items();
+
+  while (items.next()) {
+    const element = items.element;
+    result.push((items.holeCount === 0)
+      ? [items.index, asValues ? element : textOf(element)]
+      : [items.index, { holes: items.holeCount }]);
+  }
+
+  // After the last item, the index is the length.
+  expect(items.index).toBe(array.length);
+  expect(items.next()).toBe(false);
+  return result;
+};
+
+beforeAll(async () => {
+  BaseFabricValue.registerHashAlgorithm(Fid1);
+  await Sha256.init();
+});
+
+describe('against a dense reference', () => {
+  // A deterministic generator (`mulberry32`, as `src/tester/bench/` uses).
+  const randomFrom = (seed) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  // The reference: a plain list with one `HOLE` per hole.
+  const HOLE = Symbol('hole');
+
+  // A random shape, as the runs to build it from (adjacent hole runs left
+  // separate, as a reader may meet them) and its reference. Shapes run from
+  // dense with a few holes to a few elements among long runs, so that both
+  // ways of visiting the storage are used.
+  const shapeFrom = (random) => {
+    const runs      = [];
+    const reference = [];
+    const count     = Math.floor(random() * 24);
+    const longRuns  = random() < 0.4;
+
+    for (let i = 0; i < count; i++) {
+      if (random() < 0.4) {
+        const holes = 1 + Math.floor(random() * (longRuns ? 3000 : 3));
+        runs.push({ holes });
+        for (let j = 0; j < holes; j++) {
+          reference.push(HOLE);
+        }
+      } else {
+        const element = int(Math.floor(random() * 5));
+        runs.push(element);
+        reference.push(element);
+      }
+    }
+
+    return { runs, reference };
+  };
+
+  // The reference's items: each element, and each maximal run of holes.
+  const referenceItems = (reference) => {
+    const result = [];
+
+    for (let i = 0; i < reference.length; i++) {
+      if (reference[i] !== HOLE) {
+        result.push([i, reference[i]]);
+      } else if ((i === 0) || (reference[i - 1] !== HOLE)) {
+        let end = i;
+        while ((end < reference.length) && (reference[end] === HOLE)) {
+          end++;
+        }
+        result.push([i, { holes: end - i }]);
+      }
+    }
+
+    return result;
+  };
+
+  // A JS array with holes from the reference.
+  const holeyFrom = (reference) => {
+    const result = [];
+
+    result.length = reference.length;
+    for (let i = 0; i < reference.length; i++) {
+      if (reference[i] !== HOLE) {
+        result[i] = reference[i];
+      }
+    }
+
+    return result;
+  };
+
+  const shapes = () => {
+    const random = randomFrom(0xa77a);
+    const result = [];
+
+    for (let i = 0; i < 400; i++) {
+      result.push(shapeFrom(random));
+    }
+
+    return result;
+  };
+
+  test('builds, reads, and visits every shape as the reference does', () => {
+    for (const { runs, reference } of shapes()) {
+      const built  = build(...runs);
+      const copied = new FabricArray(holeyFrom(reference));
+      const size   = reference.filter((e) => e !== HOLE).length;
+      const want   = referenceItems(reference);
+
+      for (const array of [built, copied]) {
+        expect(array.length).toBe(reference.length);
+        expect(array.size).toBe(size);
+
+        // The items, each element the very one built from.
+        const items = itemsOf(array, true);
+        expect(items.length).toBe(want.length);
+        const misplaced = items.filter(([index, item], n) => {
+          const [wantIndex, wantItem] = want[n];
+          return (index !== wantIndex) || ((item instanceof BaseFabricValue)
+            ? (item !== wantItem)
+            : (item.holes !== wantItem.holes));
+        });
+        expect(misplaced).toStrictEqual([]);
+
+        // The element or hole at each element's index, and at each run's
+        // ends and middle.
+        const wrong = [];
+        for (const [index, item] of want) {
+          const last = (item instanceof BaseFabricValue)
+            ? index
+            : index + item.holes - 1;
+          for (const i of [index, Math.floor((index + last) / 2), last]) {
+            const wantAt = (reference[i] === HOLE) ? null : reference[i];
+            if (array.getOrNull(i) !== wantAt) {
+              wrong.push(i);
+            }
+          }
+        }
+        expect(wrong).toStrictEqual([]);
+      }
+
+      expect(built.equals(copied)).toBe(true);
+      expect(copied.equals(built)).toBe(true);
+    }
+  });
+
+  test('is unequal to the same shape with one hole or element moved', () => {
+    let checked = 0;
+
+    for (const { reference } of shapes()) {
+      const holeAt    = reference.indexOf(HOLE);
+      const elementAt = reference.findIndex((e) => e !== HOLE);
+
+      if ((holeAt === -1) || (elementAt === -1)) {
+        continue;
+      }
+
+      const swapped = [...reference];
+      swapped[holeAt]    = reference[elementAt];
+      swapped[elementAt] = HOLE;
+
+      const a = new FabricArray(holeyFrom(reference));
+      const b = new FabricArray(holeyFrom(swapped));
+
+      expect(a.length).toBe(b.length);
+      expect(a.size).toBe(b.size);
+      expect(a.equals(b)).toBe(false);
+      expect(b.equals(a)).toBe(false);
+      checked++;
+    }
+
+    expect(checked).toBeGreaterThan(100);
+  });
+});
+
+describe('equality', () => {
+  test.each`
+    a                      | b                      | equal
+    ${'[1, void, 2]'}      | ${'[1, 2, void]'}      | ${false}
+    ${'[void, 1]'}         | ${'[1, void]'}         | ${false}
+    ${'[void * 2]'}        | ${'[void, void]'}      | ${true}
+    ${'[void * 2]'}        | ${'[void * 3]'}        | ${false}
+    ${'[1, void * 2]'}     | ${'[1, 1, void]'}      | ${false}
+    ${'[1, void * 2]'}     | ${'[2, void * 2]'}     | ${false}
+    ${'[[void], 1]'}       | ${'[[void * 1], 1]'}   | ${true}
+    ${'[[void], 1]'}       | ${'[[1], void]'}       | ${false}
+    ${'[]'}                | ${'[]'}                | ${true}
+  `('$a equals $b: $equal', ({ a, b, equal }) => {
+    const arrayA = Fval1Parser.parseOne(a);
+    const arrayB = Fval1Parser.parseOne(b);
+
+    expect(arrayA.equals(arrayB)).toBe(equal);
+    expect(arrayB.equals(arrayA)).toBe(equal);
+  });
+});
+
+describe('accessors', () => {
+  test('`[i]` gets an element, and refuses a hole or an index out of range', () => {
+    const array = build({ holes: 2 }, str('x'), { holes: 1 });
+
+    expect(array['_model_[]'](int(2))).toBe(array.getOrNull(2));
+    expect(() => array['_model_[]'](int(0)))
+      .toThrow(new FabrivalRuntimeError('Index 0 is a hole.'));
+    expect(() => array['_model_[]'](int(3)))
+      .toThrow(new FabrivalRuntimeError('Index 3 is a hole.'));
+    expect(() => array['_model_[]'](int(4))).toThrow(FabrivalRuntimeError);
+    expect(array._model_length.value).toBe(4n);
+    expect(array._model_size.value).toBe(1n);
+  });
+
+  test('`getOrNull()` refuses an index out of range', () => {
+    const array = build(int(1), { holes: 1 });
+
+    expect(() => array.getOrNull(2)).toThrow(FabrivalArgumentError);
+    expect(() => array.getOrNull(-1)).toThrow(FabrivalArgumentError);
+    expect(() => array.getOrNull(0.5)).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('construction', () => {
+  test('copies a JS array with holes, by its present indices', () => {
+    const source = [];
+    source.length = 10;
+    source[2]     = int(2);
+    source[9]     = int(9);
+
+    const array = new FabricArray(source);
+    source[3] = int(3);
+
+    expect(array.length).toBe(10);
+    expect(array.size).toBe(2);
+    expect(itemsOf(array)).toStrictEqual([
+      [0, { holes: 2 }], [2, '2'], [3, { holes: 6 }], [9, '9']
+    ]);
+    expect(Object.isFrozen(array)).toBe(true);
+  });
+
+  test('copies an element just past where it starts visiting by key', () => {
+    // Visited by index up to the first hole past `4 * size + 64`: here, index
+    // 69, with an element at 70.
+    const source = [int(0)];
+    source.length = 100;
+    source[70]    = int(70);
+    source[71]    = int(71);
+
+    expect(itemsOf(new FabricArray(source))).toStrictEqual([
+      [0, '0'], [1, { holes: 69 }], [70, '70'], [71, '71'], [72, { holes: 28 }]
+    ]);
+  });
+
+  test('ignores a JS array\'s properties that are not indices', () => {
+    const source = [int(0)];
+    source.length = 5000;
+    source[4000]  = int(1);
+    Reflect.set(source, 'extra', int(2));
+
+    expect(itemsOf(new FabricArray(source))).toStrictEqual([
+      [0, '0'], [1, { holes: 3999 }], [4000, '1'], [4001, { holes: 999 }]
+    ]);
+  });
+
+  test('refuses an element that is not a value, present or `undefined`', () => {
+    const sparse = [];
+    sparse.length = 10_000;
+    sparse[9000]  = 1n;
+
+    expect(() => new FabricArray([int(1), 1n])).toThrow(FabrivalArgumentError);
+    expect(() => new FabricArray([int(1), undefined]))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new FabricArray(sparse)).toThrow(FabrivalArgumentError);
+    expect(() => new FabricArray('abc')).toThrow(FabrivalArgumentError);
+  });
+
+  test('the builder refuses what is not an element or a count', () => {
+    const builder = new FabricArray.Builder();
+
+    expect(() => builder.addElement(1n)).toThrow(FabrivalArgumentError);
+    expect(() => builder.addHoles(-1)).toThrow(FabrivalArgumentError);
+    expect(() => builder.addHoles(1.5)).toThrow(FabrivalArgumentError);
+    expect(() => builder.addHoles(1n)).toThrow(FabrivalArgumentError);
+    expect(() => builder.addHoles(2 ** 53)).toThrow(FabrivalArgumentError);
+    expect(builder.length).toBe(0);
+  });
+
+  test('the builder starts over after building', () => {
+    const builder = new FabricArray.Builder();
+
+    builder.addElement(int(1));
+    builder.addHoles(2);
+    const first = builder.build();
+
+    expect(builder.length).toBe(0);
+    builder.addHoles(0);
+    builder.addElement(int(2));
+
+    expect(itemsOf(first)).toStrictEqual([[0, '1'], [1, { holes: 2 }]]);
+    expect(itemsOf(builder.build())).toStrictEqual([[0, '2']]);
+  });
+});
+
+describe('the length bound', () => {
+  test('is the most a JS array holds', () => {
+    expect(MAX).toBe(4294967295);
+  });
+
+  test('a run up to the bound is accepted, and nothing past it', () => {
+    const builder = new FabricArray.Builder();
+
+    builder.addHoles(MAX - 1);
+    builder.addElement(int(1));
+    expect(builder.length).toBe(MAX);
+    expect(() => builder.addElement(int(2))).toThrow(FabrivalArgumentError);
+    expect(() => builder.addHoles(1)).toThrow(FabrivalArgumentError);
+    builder.addHoles(0);
+
+    const array = builder.build();
+    expect(array.length).toBe(MAX);
+    expect(textOf(array.getOrNull(MAX - 1))).toBe('1');
+    expect(array.getOrNull(MAX - 2)).toBeNull();
+    expect(() => array.getOrNull(MAX)).toThrow(FabrivalArgumentError);
+  });
+
+  test('runs whose sum passes the bound are refused', () => {
+    const builder = new FabricArray.Builder();
+
+    builder.addHoles(2 ** 31);
+    expect(() => builder.addHoles(2 ** 31)).toThrow(FabrivalArgumentError);
+    builder.addHoles((2 ** 31) - 1);
+    expect(builder.length).toBe(MAX);
+  });
+
+  test.each`
+    text                                         | message
+    ${'[void * 4294967296]'}                     | ${'1:9: Array too long: more than 4294967295 elements.'}
+    ${'[void * 2147483648, void * 2147483648]'}  | ${'1:28: Array too long: more than 4294967295 elements.'}
+    ${'[void * 4294967294, 1, 2]'}               | ${'1:24: Array too long: more than 4294967295 elements.'}
+    ${'[void * 4294967295, void]'}               | ${'1:21: Array too long: more than 4294967295 elements.'}
+    ${'[1, void * 0x1_0000_0000_0000_0000]'}     | ${'1:12: Array too long: more than 4294967295 elements.'}
+  `('FVAL1 refuses $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+  });
+
+  test.each`
+    text                                                   | message
+    ${'fvj1:[{"/hole":2147483648},{"/hole":2147483648}]'}  | ${'1:37: Array too long: more than 4294967295 elements.'}
+    ${'fvj1:[{"/hole":4294967294},1,2]'}                   | ${'1:30: Array too long: more than 4294967295 elements.'}
+    ${'fvj1:[{"/hole":1e300}]'}                            | ${'1:16: Array too long: more than 4294967295 elements.'}
+  `('FVJ1 refuses $text', ({ text, message }) => {
+    expect(() => Fvj1Parser.parseOne(text)).toThrow(message);
+  });
+});
+
+describe('huge arrays', () => {
+  // Each of these would take minutes if anything visited every slot.
+  test('one enormous run plus scattered elements', () => {
+    const text  = '[1, void * 4294967292, "x", void]';
+    const array = Fval1Parser.parseOne(text);
+
+    expect(array.length).toBe(MAX);
+    expect(array.size).toBe(2);
+    expect(itemsOf(array)).toStrictEqual([
+      [0, '1'], [1, { holes: 4294967292 }], [4294967293, '"x"'],
+      [4294967294, { holes: 1 }]
+    ]);
+    expect(Fval1Stringifier.stringify(array, Fval1Stringifier.COMPACT))
+      .toBe('[1,void*4294967292,"x",void]');
+
+    const fvj1 = Fvj1Stringifier.stringify(array);
+    expect(fvj1)
+      .toBe('fvj1:[{"/BigInt@1":"AQ"},{"/hole":4294967292},"x",{"/hole":1}]');
+
+    const back = Fvj1Parser.parseOne(fvj1);
+    expect(back.equals(array)).toBe(true);
+    expect(Fid1.digestOf(back)).toStrictEqual(Fid1.digestOf(array));
+    expect(back.equals(Fval1Parser.parseOne('[1, void * 4294967293, "x"]')))
+      .toBe(false);
+  });
+
+  test('a JS array of the most length, copied', () => {
+    const source = [];
+    source.length   = MAX;
+    source[5]       = int(5);
+    source[MAX - 1] = int(6);
+
+    const array = new FabricArray(source);
+    expect(array.size).toBe(2);
+    expect(itemsOf(array)).toStrictEqual([
+      [0, { holes: 5 }], [5, '5'], [6, { holes: MAX - 7 }], [MAX - 1, '6']
+    ]);
+  });
+
+  test('many elements, each after a short run', () => {
+    const builder = new FabricArray.Builder();
+
+    for (let i = 0; i < 20_000; i++) {
+      builder.addHoles(1 + (i % 7));
+      builder.addElement(int(i));
+    }
+
+    const array = builder.build();
+    const items = itemsOf(array);
+
+    expect(array.size).toBe(20_000);
+    expect(items.length).toBe(40_000);
+    expect(items[39_999]).toStrictEqual([array.length - 1, '19999']);
+    expect(Fval1Parser.parseOne(Fval1Stringifier.stringify(array))
+      .equals(array)).toBe(true);
+  });
+});

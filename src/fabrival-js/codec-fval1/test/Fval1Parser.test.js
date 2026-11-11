@@ -2,7 +2,7 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
   FabricHash, FabricInstance, FabricInteger, FabricNull, FabricRecord,
-  FabricString, FabricSymbol, FabricUndefined, Hole
+  FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
@@ -106,9 +106,9 @@ describe('parseOne()', () => {
 
     const array = Fval1Parser.parseOne('[void, 1]');
     expect(array).toBeInstanceOf(FabricArray);
-    expect(Object.isFrozen(array.elements)).toBe(true);
-    expect(array.elements[0]).toBe(Hole.INSTANCE);
-    expect(array.elements[1].value).toBe(1n);
+    expect(array.length).toBe(2);
+    expect(array.getOrNull(0)).toBeNull();
+    expect(array.getOrNull(1).value).toBe(1n);
 
     const record = Fval1Parser.parseOne('{ a: 1 }');
     expect(record).toBeInstanceOf(FabricRecord);
@@ -292,9 +292,9 @@ describe('parseOne()', () => {
     ${'[: a@01: AA :]'}         | ${'1:4: Invalid tag version: `a@01`.'}
     ${'[: a.1: AA :]'}          | ${'1:4: Invalid tag: `a.1`.'}
     ${'[void * 02]'}            | ${'1:9: Invalid number: `02`.'}
-    ${'[void * 134217729]'}     | ${'1:9: Array too long: more than 134217728 elements.'}
-    ${'[1, void * 134217728]'}  | ${'1:12: Array too long: more than 134217728 elements.'}
-    ${'[void * 1000000000000000000000]'} | ${'1:9: Array too long: more than 134217728 elements.'}
+    ${'[void * 4294967296]'}    | ${'1:9: Array too long: more than 4294967295 elements.'}
+    ${'[1, void * 4294967295]'} | ${'1:12: Array too long: more than 4294967295 elements.'}
+    ${'[void * 1000000000000000000000]'} | ${'1:9: Array too long: more than 4294967295 elements.'}
     ${'[:0x "x" :]'}            | ${'1:6: Unexpected token `"x"`; expected hex digits or `:]`.'}
     ${'[: x: "AA" :]'}          | ${'1:7: Unexpected token `"AA"`; expected base64 digits or `:]`.'}
     ${'[: 0102 :]'}             | ${'1:4: Unexpected token `0102`; expected a base marker (`0x` or `base64`) or a tag.'}
