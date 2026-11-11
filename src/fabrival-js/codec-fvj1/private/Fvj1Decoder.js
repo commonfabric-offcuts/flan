@@ -276,7 +276,13 @@ export class Fvj1Decoder {
    */
   static #base64urlState(tag, state, key = null) {
     const text     = Fvj1Decoder.#stringState(tag, state, key);
-    const problem  = Fvj1Util.base64urlProblemOf(text);
+    const bytes    = Fvj1Util.decodeBase64url(text);
+
+    if (bytes !== null) {
+      return bytes;
+    }
+
+    const problem = Fvj1Util.base64urlProblemOf(text);
 
     switch (problem?.kind) {
       case undefined: {

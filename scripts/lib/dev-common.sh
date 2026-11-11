@@ -57,10 +57,17 @@ function exit-if-missing-deps {
 #
 # `npm` dependency trees
 #
-# Each is a directory `out/<name>/` with a generated `package.json`, whose
-# dependencies `scripts/dev-install-deps` installs into its `node_modules/`.
-# The install leaves a copy of the manifest it installed against as a stamp,
-# and a tree counts as installed exactly when its manifest matches the stamp.
+# Each is a directory `out/<name>/` with a `package.json` written from the
+# tree's declared dependencies (see `npm-tree-manifest`), into whose
+# `node_modules/` `scripts/dev-install-deps` installs exactly the versions
+# that the tree's checked-in lockfile pins (see `npm-tree-home`), with
+# `npm ci`. The install leaves copies of the manifest and the lockfile it was
+# made from as stamps, and a tree counts as installed exactly when both
+# stamps match the manifest and lockfile as they now stand and `npm` has not
+# changed the install since. Lockfiles change only through
+# `scripts/dev-install-deps --update` or `--upgrade`. Based on the
+# `lactoserv` project's checked-in lockfiles, with installing and updating
+# separated; see "Dependency versions" in `docs/development/building.md`.
 #
 
 # The `npm` trees: the test tooling, the library tree that `scripts/dev-build`
@@ -68,49 +75,48 @@ function exit-if-missing-deps {
 # (`scripts/dev-typecheck`).
 npmTrees=(tester fabrival-js lint typecheck)
 
-# The linter's manifest, pinned at the major versions the Lactoserv project
-# uses.
-lintPackageJson=$'{
-  "name": "fabrival-lint",
-  "version": "0.0.1",
-  "type": "module",
-  "private": true,
-  "dependencies": {
-    "@eslint/js": "^10.0.1",
-    "@stylistic/eslint-plugin": "^5.10.0",
-    "eslint": "^10.10.0",
-    "eslint-plugin-jest": "^29.16.6",
-    "eslint-plugin-jsdoc": "^64.3.6",
-    "globals": "^17.12.0"
-  }
-}'
+# Sets `npmTreeHome` to the checked-in directory that holds the named `npm`
+# tree's lockfile (`package-lock.json`) and the source of its manifest: for
+# the test tooling, its own `package.json`; for the library tree, its
+# packages, each declaring its own external dependencies; for the linter and
+# the typechecker, a `package.json` of their own. The linter's follows the
+# major versions that the `lactoserv` project's linter uses. (It sets a
+# variable rather than printing, to spare the install checks that every dev
+# script makes at startup a subshell.)
+function npm-tree-home {
+    case "$1" in
+        tester|fabrival-js) npmTreeHome="${srcDir}/$1" ;;
+        lint|typecheck)     npmTreeHome="${projectDir}/scripts/lib/$1" ;;
+        *)
+            echo "Unknown npm tree: $1" 1>&2
+            return 1
+            ;;
+    esac
+}
 
 # Prints the manifest (`package.json`) of the named `npm` tree. The library
-# tree's carries its packages' external dependencies, and the typechecker's
-# the same plus the compiler and type declarations (so that the copied source
-# resolves its imports there).
+# tree's carries its packages' external dependencies. The typechecker's
+# carries its own (the compiler and type declarations) plus those of the
+# trees it checks, the library's packages and the test tooling, so that the
+# copied source resolves its imports there; each range stays declared in one
+# place.
 function npm-tree-manifest {
     local name="$1"
     local makeManifest="${srcDir}/tester/build/make-tree-manifest.js"
 
+    npm-tree-home "${name}" || return "$?"
+    local home="${npmTreeHome}"
+
     case "${name}" in
-        tester)
-            cat "${srcDir}/tester/package.json"
+        tester|lint)
+            cat "${home}/package.json"
             ;;
         fabrival-js)
-            node "${makeManifest}" "${srcDir}/fabrival-js" fabrival-js-build
-            ;;
-        lint)
-            echo "${lintPackageJson}"
+            node "${makeManifest}" fabrival-js-build "${home}"
             ;;
         typecheck)
-            node "${makeManifest}" "${srcDir}/fabrival-js" fabrival-typecheck \
-                '@types/jest=^30.0.0' '@types/node=^24.0.0' \
-                'esbuild=^0.28.2' 'typescript=^5.9.0'
-            ;;
-        *)
-            echo "Unknown npm tree: ${name}" 1>&2
-            return 1
+            node "${makeManifest}" fabrival-typecheck "${home}/package.json" \
+                "${srcDir}/fabrival-js" "${srcDir}/tester/package.json"
             ;;
     esac
 }
@@ -131,24 +137,27 @@ function write-npm-tree-manifest {
     fi
 }
 
-# The stamp an install leaves in the named `npm` tree.
-function npm-tree-stamp {
-    echo "${outDir}/$1/node_modules/.installed-package.json"
-}
-
-# Whether the named `npm` tree is installed against its current
-# `out/<name>/package.json`. Looks only at files; runs no `npm`.
+# Whether the named `npm` tree is installed from its current
+# `out/<name>/package.json` and its checked-in lockfile, and untouched by
+# `npm` since (which rewrites `node_modules/.package-lock.json` whenever it
+# changes the install). Looks only at files; runs no `npm`.
 function npm-tree-is-installed {
     local name="$1"
-    local stamp
+    local dir="${outDir}/${name}"
+    local stamp="${dir}/node_modules/.installed"
 
-    stamp="$(npm-tree-stamp "${name}")"
-    [[ -r ${outDir}/${name}/package.json && -r ${stamp} ]] \
-    && cmp -s "${outDir}/${name}/package.json" "${stamp}"
+    npm-tree-home "${name}" || return 1
+    local lockfile="${npmTreeHome}/package-lock.json"
+
+    [[ -r ${dir}/package.json && -r ${lockfile} ]] \
+    && cmp -s "${dir}/package.json" "${stamp}-package.json" \
+    && cmp -s "${lockfile}" "${stamp}-package-lock.json" \
+    && [[ ! ${dir}/node_modules/.package-lock.json -nt \
+        ${stamp}-package-lock.json ]]
 }
 
-# Notes the named `npm` tree as missing if it is not installed against its
-# `out/<name>/package.json`.
+# Notes the named `npm` tree as missing if it is not installed from its
+# `out/<name>/package.json` and its checked-in lockfile.
 function require-npm-tree {
     local name="$1"
 
@@ -157,22 +166,106 @@ function require-npm-tree {
     fi
 }
 
-# Network: installs the named `npm` tree against its manifest (which must
-# already be written), unless it is installed already.
+# Checks that the named `npm` tree's checked-in lockfile exists and was made
+# from its manifest (which must already be written), with
+# `src/tester/build/check-lockfile.js`. If not, says so, naming the update
+# step, and returns nonzero. Reaches nothing.
+function check-npm-tree-lockfile {
+    local name="$1"
+    local problems
+
+    npm-tree-home "${name}" || return "$?"
+    local lockfile="${npmTreeHome}/package-lock.json"
+
+    if [[ ! -r ${lockfile} ]]; then
+        echo "No lockfile ${lockfile#"${projectDir}/"} for out/${name}."
+        echo '`scripts/dev-install-deps --update` makes it; commit the result.'
+        return 1
+    fi
+
+    if problems="$(
+        node "${srcDir}/tester/build/check-lockfile.js" \
+            "${outDir}/${name}/package.json" "${lockfile}"
+    )"; then
+        return 0
+    fi
+
+    echo "The lockfile ${lockfile#"${projectDir}/"} was not made from" \
+        "out/${name}/package.json:"
+    sed 's/^/  * /' <<< "${problems}"
+    echo 'After changing a declared dependency, update the lockfile to agree'
+    echo 'with `scripts/dev-install-deps --update`, and commit the result.'
+    return 1
+}
+
+# Network: installs the named `npm` tree's packages exactly as its checked-in
+# lockfile pins them, with `npm ci`, unless they are installed already. The
+# manifest must already be written. Installs nothing if the lockfile is
+# missing or was not made from the manifest.
 function install-npm-tree {
     local name="$1"
     local dir="${outDir}/${name}"
+    local stamp="${dir}/node_modules/.installed"
+    local lockfile
 
     if npm-tree-is-installed "${name}"; then
         return 0
     fi
 
-    (cd "${dir}" && npm install --no-audit --no-fund --loglevel=error) \
+    check-npm-tree-lockfile "${name}" || return "$?"
+    npm-tree-home "${name}" || return "$?"
+    lockfile="${npmTreeHome}/package-lock.json"
+
+    rm -f "${stamp}-package.json" "${stamp}-package-lock.json" \
+    && cp "${lockfile}" "${dir}/package-lock.json" \
+    && (cd "${dir}" && npm ci --no-audit --no-fund --loglevel=error) \
     || return "$?"
 
-    # With no dependencies, `npm install` makes no `node_modules` at all.
+    # With no dependencies, `npm ci` makes no `node_modules` at all.
     mkdir -p "${dir}/node_modules" \
-    && cp "${dir}/package.json" "$(npm-tree-stamp "${name}")"
+    && cp "${dir}/package.json" "${stamp}-package.json" \
+    && cp "${lockfile}" "${stamp}-package-lock.json"
+}
+
+# Network: rewrites the named `npm` tree's checked-in lockfile from its
+# manifest (which must already be written), with `npm install
+# --package-lock-only` in a scratch directory under `out/`, which resolves
+# versions and installs nothing. With `keep`, resolution starts from the
+# current lockfile, so every pinned version that the manifest still allows
+# stays pinned; with `newest`, every dependency resolves to the newest
+# version its range allows. Prints whether the lockfile changed.
+function update-npm-tree-lockfile {
+    local name="$1"
+    local how="$2"
+    local workDir="${outDir}/npm-update/${name}"
+
+    npm-tree-home "${name}" || return "$?"
+    local lockfile="${npmTreeHome}/package-lock.json"
+
+    rm -rf "${workDir:?}" \
+    && mkdir -p "${workDir}" \
+    && cp "${outDir}/${name}/package.json" "${workDir}/package.json" \
+    || return "$?"
+
+    if [[ ${how} == 'keep' && -r ${lockfile} ]]; then
+        cp "${lockfile}" "${workDir}/package-lock.json" || return "$?"
+    fi
+
+    (
+        cd "${workDir}" \
+        && npm install --package-lock-only --no-audit --no-fund \
+            --loglevel=error > /dev/null
+    ) \
+    || return "$?"
+
+    if cmp -s "${workDir}/package-lock.json" "${lockfile}"; then
+        echo "unchanged: ${lockfile#"${projectDir}/"}"
+    else
+        cp "${workDir}/package-lock.json" "${lockfile}" || return "$?"
+        echo "updated:   ${lockfile#"${projectDir}/"}"
+    fi
+
+    rm -rf "${workDir:?}"
 }
 
 
@@ -266,19 +359,23 @@ function install-sea-node {
 # Rust crates
 #
 # Cargo keeps downloaded crates in its own cache (under `~/.cargo`), outside
-# this tree. Every `cargo` run here is offline, except the fetch in the
-# install step.
+# this tree, and the workspace's checked-in `Cargo.lock` pins their versions.
+# Every `cargo` run here is offline and leaves `Cargo.lock` as it stands
+# (`--frozen`), except the fetch in the install step, which is online and
+# still leaves it (`--locked`), and the install step's `--update` and
+# `--upgrade`, which rewrite it.
 #
 
-# Runs `cargo` in the Rust workspace, offline, with the project's `PATH`
-# additions in effect (so that `cargo` is the `rustup` proxy).
+# Runs `cargo` in the Rust workspace, offline and with `Cargo.lock` as it
+# stands, with the project's `PATH` additions in effect (so that `cargo` is
+# the `rustup` proxy).
 function cargo-in-workspace {
     . "${projectDir}/scripts/dev-setup.sh"
-    (cd "${rustDir}" && CARGO_NET_OFFLINE=true cargo "$@")
+    (cd "${rustDir}" && cargo --frozen "$@")
 }
 
-# Whether every crate the Rust workspace needs (for any target) is in Cargo's
-# cache.
+# Whether every crate the Rust workspace needs (for any target), at the
+# versions `Cargo.lock` pins, is in Cargo's cache.
 function cargo-crates-are-installed {
     cargo-in-workspace fetch --quiet > /dev/null 2>&1
 }
@@ -290,11 +387,42 @@ function require-cargo-crates {
     fi
 }
 
-# Network: fetches every crate the Rust workspace needs, for every target,
-# into Cargo's cache.
+# Network: fetches every crate the Rust workspace needs, for every target, at
+# the versions `Cargo.lock` pins, into Cargo's cache. Fails if `Cargo.lock`
+# does not satisfy `Cargo.toml`.
 function install-cargo-crates {
     . "${projectDir}/scripts/dev-setup.sh"
-    (cd "${rustDir}" && CARGO_NET_OFFLINE=false cargo fetch)
+
+    if ! (cd "${rustDir}" && cargo --locked fetch); then
+        echo 'If `Cargo.lock` needs updating after a change to a `Cargo.toml`,'
+        echo '`scripts/dev-install-deps --update` updates it.'
+        return 1
+    fi
+}
+
+# Network: rewrites the Rust workspace's `Cargo.lock`. With `keep`, only as
+# far as the `Cargo.toml` files require (every pinned version they still allow
+# stays pinned); with `newest`, every crate goes to the newest version its
+# requirement allows. Prints whether the lockfile changed.
+function update-cargo-lockfile {
+    local how="$1"
+    local lockfile="${rustDir}/Cargo.lock"
+    local before
+
+    . "${projectDir}/scripts/dev-setup.sh"
+    before="$(cat "${lockfile}")" || return "$?"
+
+    if [[ ${how} == 'newest' ]]; then
+        (cd "${rustDir}" && cargo update --quiet) || return "$?"
+    else
+        (cd "${rustDir}" && cargo fetch --quiet) || return "$?"
+    fi
+
+    if [[ "$(cat "${lockfile}")" == "${before}" ]]; then
+        echo "unchanged: ${lockfile#"${projectDir}/"}"
+    else
+        echo "updated:   ${lockfile#"${projectDir}/"}"
+    fi
 }
 
 

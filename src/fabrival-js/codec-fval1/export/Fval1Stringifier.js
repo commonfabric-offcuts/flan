@@ -3,7 +3,9 @@ import {
   FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError
 } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
-import { Base64Url, IdentifierUtil, StringUtil, TagSyntax } from '@this/util';
+import {
+  Base64Url, Hex, IdentifierUtil, StringUtil, TagSyntax
+} from '@this/util';
 
 /**
  * Converter from `FabricValue`s to FVAL1 text, per the manual's FVAL1 chapter:
@@ -437,10 +439,6 @@ export class Fval1Stringifier {
    */
   static #INSTANCE = new Fval1Stringifier();
 
-  /** @type {ReadonlyArray<string>} Each byte value's two hex digits. */
-  static #HEX = Object.freeze(Array.from(
-    { length: 256 }, (_unused, b) => b.toString(16).padStart(2, '0')));
-
   /**
    * Converts a value to text in the given format.
    *
@@ -560,13 +558,7 @@ export class Fval1Stringifier {
    * @returns {string} The hex.
    */
   static #hexOf(bytes, start, end) {
-    let result = '';
-
-    for (let i = start; i < end; i++) {
-      result += Fval1Stringifier.#HEX[bytes[i]];
-    }
-
-    return result;
+    return Hex.encode(bytes, start, end);
   }
 
   /**
@@ -624,12 +616,13 @@ export class Fval1Stringifier {
         out.newline(inner);
       }
       const end = Math.min(i + perLine, bytes.length);
-      for (let j = i; j < end; j += 4) {
-        if (j !== i) {
+      // The line's digits at once, then each group's from them.
+      const hex = Fval1Stringifier.#hexOf(bytes, i, end);
+      for (let j = 0; j < hex.length; j += 8) {
+        if (j !== 0) {
           out.emit(SpanKind.WHITESPACE, ' ');
         }
-        out.emit(SpanKind.BYTES,
-          Fval1Stringifier.#hexOf(bytes, j, Math.min(j + 4, end)));
+        out.emit(SpanKind.BYTES, hex.slice(j, j + 8));
       }
     }
 

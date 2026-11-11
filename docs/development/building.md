@@ -12,10 +12,11 @@ Three steps, of which only the first two reach the network:
    the install command beside each miss; `--install` runs the automatable
    ones.
 2. **The project-local dependencies.** `scripts/dev-install-deps` installs
-   everything the dev scripts need beyond the system toolchain: the `npm`
-   packages of each `npm` tree under `out/` (the test tooling, the library
-   tree, the linter, and the typechecker), Playwright's Chromium (into
-   Playwright's own cache), the official Node build that the standalone
+   everything the dev scripts need beyond the system toolchain, at the
+   versions the checked-in lockfiles pin (see "Dependency versions" below):
+   the `npm` packages of each `npm` tree under `out/` (the test tooling, the
+   library tree, the linter, and the typechecker), Playwright's Chromium
+   (into Playwright's own cache), the official Node build that the standalone
    binary is built with (when the installed Node cannot build it), and the
    Rust workspace's crates (into Cargo's cache). It runs the system check
    first and stops if that fails. Each step runs only if what it installs is
@@ -25,10 +26,9 @@ Three steps, of which only the first two reach the network:
 3. **The build.** `scripts/dev-build`, and then any of the other dev scripts
    below.
 
-Re-run `scripts/dev-install-deps` whenever a dev script says so: after a
-dependency is added or changed in a `package.json` (or in the manifests that
-`scripts/lib/dev-common.sh` defines), after a Node upgrade (for the standalone
-build's Node), and after `scripts/dev-clean`.
+Re-run `scripts/dev-install-deps` whenever a dev script says so: after
+pulling a change to a lockfile or to a declared dependency, after a Node
+upgrade (for the standalone build's Node), and after `scripts/dev-clean`.
 
 ### No networking
 
@@ -37,8 +37,9 @@ No dev script other than `scripts/dev-install-deps` and
 others checks, before doing its work, that the project-local dependencies it
 needs are in place, by looking at files only (the `npm` trees' install stamps,
 Playwright's cache, the downloaded Node, and Cargo's cache, with `cargo`
-itself always run offline). If anything is missing it fails with one message
-format, shared through `scripts/lib/dev-common.sh`:
+itself always run offline and with `Cargo.lock` as it stands). If anything
+is missing it fails with one message format, shared through
+`scripts/lib/dev-common.sh`:
 
 ```
 Missing development dependencies:
@@ -60,6 +61,108 @@ sandbox-exec -p '(version 1)(allow default)(deny network*)' scripts/dev-test
 A dev script that tries the network under it fails rather than quietly
 fetching, so a run there doubles as a check of the rule.
 
+## Dependency versions
+
+Every project-local dependency is installed at a version that source control
+fixes, so that two checkouts, or one checkout on two days, build, test, and
+benchmark against the same code. The scheme follows the
+[`lactoserv`](https://github.com/danfuzz/lactoserv) project's: each `npm`
+tree's lockfile (`package-lock.json`) is checked in beside the source of the
+tree's manifest, and the install copies it next to the manifest generated
+under `out/`, so the source directories hold no installed packages. Where
+`lactoserv` installs with `npm install` during the build and copies the
+resulting lockfile back into the source each time, here the install never
+re-resolves a version and only an explicit update writes a lockfile.
+
+### The lockfiles
+
+Each dependency's range is declared in exactly one place, and each tree's
+lockfile sits beside where its ranges are declared:
+
+* `out/tester` (the test tooling): ranges in `src/tester/package.json`;
+  lockfile `src/tester/package-lock.json`.
+* `out/fabrival-js` (the library tree): ranges in each package's own
+  `package.json` under `src/fabrival-js/`, which the tree's generated
+  manifest collects; lockfile `src/fabrival-js/package-lock.json`.
+* `out/lint` (ESLint and its plugins): ranges in
+  `scripts/lib/lint/package.json`; lockfile
+  `scripts/lib/lint/package-lock.json`.
+* `out/typecheck` (the TypeScript compiler): ranges for the compiler and the
+  type declarations in `scripts/lib/typecheck/package.json`, plus those of
+  the trees it checks (the library's packages and the test tooling), which
+  its generated manifest collects; lockfile
+  `scripts/lib/typecheck/package-lock.json`.
+* The Rust workspace: requirements in its `Cargo.toml` files; lockfile
+  `src/fabrival-rust/Cargo.lock`.
+
+A generated manifest is written by `src/tester/build/make-tree-manifest.js`,
+which refuses two different ranges for one dependency.
+
+### Installing, checking, and updating
+
+`scripts/dev-install-deps` installs each `npm` tree with `npm ci`, which
+installs exactly the lockfile's versions and checks each package against the
+lockfile's integrity hash. Before that, `src/tester/build/check-lockfile.js`
+checks that the lockfile was made from the manifest (its root entry declares
+exactly the manifest's ranges), since `npm ci` accepts a lockfile whose
+versions merely satisfy the ranges; if not, the tree is not installed. The
+Rust crates are fetched with `cargo --locked`, which fails rather than change
+`Cargo.lock`.
+
+The install leaves copies of the manifest and the lockfile it was made from
+in the tree's `node_modules/` (`.installed-package.json` and
+`.installed-package-lock.json`). A tree counts as installed exactly when both
+match the manifest and the lockfile as they now stand and `npm`'s own record
+of the install (`node_modules/.package-lock.json`) is not newer than they
+are. So a pulled lockfile change, or a hand-run `npm` in `out/`, makes every
+dev script that needs the tree report it missing, and so does a changed
+range for the scripts that write the tree's manifest (`scripts/dev-build`,
+`scripts/dev-lint`, and `scripts/dev-typecheck`). Every `cargo` run outside
+the install step is `--frozen`.
+
+Updating is the only operation that writes a checked-in lockfile:
+
+* `scripts/dev-install-deps --update` rewrites each lockfile to agree with
+  the declared ranges, keeping every pinned version that the ranges still
+  allow. Run it after adding a dependency or changing a range.
+* `scripts/dev-install-deps --upgrade` rewrites each lockfile with every
+  dependency at the newest version its range allows (`cargo update`, for the
+  Rust workspace).
+
+Either reports each lockfile as updated or unchanged and then installs as
+usual. The `npm` lockfiles are resolved in a scratch directory,
+`out/npm-update/`, with `npm install --package-lock-only`, so a failed update
+leaves the checked-in lockfiles as they were. Commit changed lockfiles with
+the change that needed them; to take only some of an `--upgrade`, restore the
+others with `git checkout`.
+
+In short:
+
+* After pulling: run `scripts/dev-install-deps` when a dev script says to.
+* To add or change a dependency: edit its range where it is declared, run
+  `scripts/dev-install-deps --update`, and commit the range and the
+  lockfile together.
+* To take newer versions within the ranges: run
+  `scripts/dev-install-deps --upgrade`, review the lockfile diffs, run the
+  checks, and commit.
+
+### What is pinned
+
+* Every `npm` package, direct or transitive: its version and integrity hash,
+  in the lockfiles. That includes platform-specific optional packages (such
+  as esbuild's binaries) for every platform, so one lockfile serves macOS
+  and Linux.
+* Playwright's Chromium: the browser revision is the one the installed
+  `playwright-core` names, so the test tooling's lockfile pins it.
+* Rust crates: their versions and checksums, in `Cargo.lock`.
+* Node: the major version, which `scripts/dev-check-prerequisites` requires
+  (see "Node" below); the minor and patch versions are whatever is installed.
+  The standalone build's official Node is the same version as the installed
+  one (see "Standalone binary" below).
+* Not pinned: `npm`, the Rust toolchain (`rustup`'s `stable`), and the WASM
+  tooling, whose presence `scripts/dev-check-prerequisites` checks but not
+  their versions.
+
 ## Prerequisites
 
 Two platforms are covered: macOS with Homebrew, and Linux. The Linux notes
@@ -68,7 +171,8 @@ alternatives.
 
 ### Node
 
-Node (the project is developed with Node 26) and `npm`.
+Node 26 and `npm`. `scripts/dev-check-prerequisites` checks the major
+version.
 
 * macOS: `brew install node`.
 * Linux: your distribution's package, or `nvm`/`fnm`, or NodeSource; whatever
@@ -182,8 +286,8 @@ scripts/dev-lint [--js] [--rust] [--docs] [--fix]
 
 JavaScript: ESLint over the trees under `src/`, with the configuration in
 `src/eslint.config.mjs`, run from its install in `out/lint/` (made by
-`scripts/dev-install-deps`, against a manifest in `scripts/lib/dev-common.sh`);
-nothing lands in `src/`. Paths (relative to `src/`) narrow the run.
+`scripts/dev-install-deps`, from `scripts/lib/lint/package.json` and its
+lockfile); nothing lands in `src/`. Paths (relative to `src/`) narrow the run.
 
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors.
 
@@ -247,9 +351,9 @@ JavaScript: assembles `src/fabrival-js` as a Node-resolvable tree under
 `out/fabrival-js` and copies `src/tester` to `out/tester`. Nothing in `out/`
 points back at `src/`. The `npm` dependencies of both are installed by
 `scripts/dev-install-deps`, not by the build: before building, it writes each
-tree's manifest and checks it against the stamp the install left (so a
-changed dependency is a prerequisite failure, not a stale tree), and checks
-that Playwright's Chromium is present.
+tree's manifest and checks the install against it and the lockfile (see
+"Dependency versions"; a changed dependency is a prerequisite failure, not a
+stale tree), and checks that Playwright's Chromium is present.
 
 ### Package layout
 
@@ -286,12 +390,9 @@ Rust: builds the workspace in `src/fabrival-rust` natively and for
 `.cargo/config.toml` says so), and the deliverables are collected in
 `out/fabrival-rust/`: `fvi` (native CLI), `fvi.wasm` (the CLI for `wasmtime`),
 and `fabrival.wasm` with its extracted `fabrival.wit`. Debug builds for now.
-The one exception to "nothing outside `out/`" is `Cargo.lock` in the
-workspace, which Cargo updates when dependencies change and which is checked
-in.
-
-Rust: Cargo runs offline, with the crates that `scripts/dev-install-deps`
-fetched into its cache; the build checks for them first.
+Cargo runs offline and with the workspace's checked-in `Cargo.lock` as it
+stands, using the crates that `scripts/dev-install-deps` fetched into its
+cache; the build checks for them first.
 
 `--js` or `--rust` builds just that side. `--clean` first removes everything
 in `out/` except what `scripts/dev-install-deps` installed there, so a clean
@@ -516,6 +617,12 @@ timed on a line of ordinary text (`text-width-line`: ASCII, mixed scripts,
 and text bearing escapes) and on texts of nothing but unterminated control
 strings, at 10k through 160k strings so that the scaling shows
 (`text-width-unterminated`).
+The byte codecs (`@this/util`'s `Base64Url`, `Hex`, and `TwosComplement`)
+are others, each direction timed on small values, so that the cost of a
+call shows (`base64url-decode`, `base64url-encode`, `hex-decode`,
+`hex-encode`, `twos-complement-from-bigint`, and `twos-complement-to-bigint`),
+and, as the same name with `-large`, on 1 MiB, so that the cost per byte
+shows.
 Arrays with holes (`@this/data-model`, as `array-holes-<operation>`) are
 another: read from FVAL1 and FVJ1, written as both, and hashed, with one
 run of holes at 2^16 through 2^32 - 1 slots so that the cost's independence

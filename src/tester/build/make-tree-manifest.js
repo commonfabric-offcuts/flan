@@ -1,60 +1,111 @@
 /**
- * Writes, to stdout, the top-level `package.json` for a built package tree: a
- * private manifest named as given, whose `dependencies` are every dependency of
- * the tree's packages that is not itself one of those packages (that is, the
- * external ones). Usage: `node make-tree-manifest.js <tree-src-dir> <name>
- * [<dep>=<version> ...]`, where each `<dep>=<version>` is an extra dependency
- * to include, as `scripts/dev-typecheck` does for the compiler.
+ * Writes, to stdout, the top-level `package.json` for a built `npm` tree: a
+ * private manifest named as given, whose `dependencies` are collected from
+ * the given sources. Usage: `node make-tree-manifest.js <name> <source> ...`,
+ * where each `<source>` is either a directory of packages (such as
+ * `src/fabrival-js`), contributing every dependency of its packages that is
+ * not itself one of those packages (that is, the external ones), or a
+ * `package.json` file, contributing all of its `dependencies`, as
+ * `scripts/lib/dev-common.sh` does for the typechecker's tree.
  *
- * The packages themselves are copied into the built tree's `node_modules`
- * after `npm install` has run against this manifest; see `scripts/lib/
- * dev-common.sh`.
+ * A dependency that more than one source declares must be declared with the
+ * same range by each, so that every range has one meaning; a conflict is an
+ * error. The dependencies are written in name order.
+ *
+ * A packages directory's packages are copied into the built tree's
+ * `node_modules` after the install has run against this manifest; see
+ * `scripts/lib/dev-common.sh`.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { argv, exit, stdout } from 'node:process';
 
-const [treeSrc, name, ...extras] = argv.slice(2);
+const [name, ...sources] = argv.slice(2);
 
-if (!(treeSrc && name)) {
-  console.error('Usage: node make-tree-manifest.js <tree-src-dir> <name> [<dep>=<version> ...]');
+if (!(name && (sources.length > 0))) {
+  console.error('Usage: node make-tree-manifest.js <name> <source> ...');
   exit(2);
 }
 
-const manifests = [];
+/**
+ * Reads a JSON file.
+ *
+ * @param {string} path The path.
+ * @returns {any} The parsed contents.
+ */
+function readJson(path) {
+  return JSON.parse(readFileSync(path, 'utf-8'));
+}
 
-for (const entry of readdirSync(treeSrc).sort()) {
-  const manifestPath = join(treeSrc, entry, 'package.json');
-  try {
-    if (statSync(manifestPath).isFile()) {
-      manifests.push(JSON.parse(readFileSync(manifestPath, 'utf-8')));
+/**
+ * The external dependencies of a source, as `[dep, range, declaredBy]`
+ * triples.
+ *
+ * @param {string} source A packages directory or a `package.json` file.
+ * @returns {Array<[string, string, string]>} The dependencies.
+ */
+function dependenciesOf(source) {
+  if (!statSync(source).isDirectory()) {
+    return Object.entries(readJson(source).dependencies ?? {})
+      .map(([dep, range]) => [dep, range, source]);
+  }
+
+  const manifests = [];
+
+  for (const entry of readdirSync(source).sort()) {
+    const manifestPath = join(source, entry, 'package.json');
+    try {
+      if (statSync(manifestPath).isFile()) {
+        manifests.push([manifestPath, readJson(manifestPath)]);
+      }
+    } catch {
+      // Not a package directory.
     }
-  } catch {
-    // Not a package directory.
+  }
+
+  const localNames = new Set(manifests.map(([, m]) => m.name));
+
+  /** @type {Array<[string, string, string]>} */
+  const result = [];
+
+  for (const [path, m] of manifests) {
+    for (const [dep, range] of Object.entries(m.dependencies ?? {})) {
+      if (!localNames.has(dep)) {
+        result.push([dep, range, path]);
+      }
+    }
+  }
+
+  return result;
+}
+
+const ranges    = new Map();
+const declarers = new Map();
+let   conflicts = 0;
+
+for (const source of sources) {
+  for (const [dep, range, declaredBy] of dependenciesOf(source)) {
+    const already = ranges.get(dep);
+
+    if (already === undefined) {
+      ranges.set(dep, range);
+      declarers.set(dep, declaredBy);
+    } else if (already !== range) {
+      console.error(`Conflicting ranges for \`${dep}\`: \`${already}\` in ${declarers.get(dep)}, \`${range}\` in ${declaredBy}.`);
+      conflicts++;
+    }
   }
 }
 
-const localNames   = new Set(manifests.map((m) => m.name));
+if (conflicts > 0) {
+  exit(1);
+}
+
 const dependencies = {};
 
-for (const m of manifests) {
-  for (const [dep, version] of Object.entries(m.dependencies ?? {})) {
-    if (!localNames.has(dep)) {
-      dependencies[dep] = version;
-    }
-  }
-}
-
-for (const extra of extras) {
-  const match = /^([^=]+)=(.+)$/.exec(extra);
-
-  if (!match) {
-    console.error(`Bad extra dependency: ${extra}`);
-    exit(2);
-  }
-
-  dependencies[match[1]] = match[2];
+for (const dep of [...ranges.keys()].sort()) {
+  dependencies[dep] = ranges.get(dep);
 }
 
 const result = {

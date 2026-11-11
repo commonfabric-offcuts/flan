@@ -94,7 +94,8 @@ export class Fvj1Stringifier {
    * @returns {string} The JSON string.
    */
   static #base64urlText(bytes) {
-    return JsonText.stringText(Base64Url.encode(bytes));
+    // No base64url digit needs escaping in JSON.
+    return `"${Base64Url.encode(bytes)}"`;
   }
 
   /**

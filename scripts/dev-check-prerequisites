@@ -82,6 +82,10 @@ refresh-path
 
 docPointer='see docs/development/building.md, "Prerequisites"'
 
+# The major version of Node the project uses, for running the tools and as
+# the Node that the standalone build copies.
+nodeMajor=26
+
 function reset-item {
     itemName="$1"
     itemStatus='ok'
@@ -110,6 +114,10 @@ function check-node {
     reset-item 'node'
     if command -v node >/dev/null 2>&1; then
         itemDetail="$(version-of node --version)"
+        if [[ ${itemDetail} != "v${nodeMajor}."* ]]; then
+            itemStatus='manual'
+            itemDetail+="; the project uses Node ${nodeMajor}; ${docPointer}"
+        fi
     elif [[ ${platform} == 'mac' ]]; then
         itemStatus='missing'
         itemDetail='not found'

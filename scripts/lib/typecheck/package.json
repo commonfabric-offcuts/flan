@@ -1,0 +1,11 @@
+{
+  "name": "fabrival-typecheck",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

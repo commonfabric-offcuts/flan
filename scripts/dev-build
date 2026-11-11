@@ -26,7 +26,7 @@
 #
 # Reaches no network. Before building, checks that the dependencies the
 # requested sides need are installed: the `npm` packages of `out/tester` and
-# `out/fabrival-js` (against the manifests as they stand), Playwright's
+# `out/fabrival-js` (as their manifests and lockfiles now stand), Playwright's
 # Chromium, the Node for the standalone build, and the Rust crates. If any is
 # missing, lists them and exits nonzero; `scripts/dev-install-deps` installs
 # them.

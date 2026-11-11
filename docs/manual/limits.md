@@ -99,7 +99,7 @@ This implementation states exactly the FVJ1 floors as its guarantees: see
 On the host above, each is met with room to spare: a string of 2^24 code
 points outside the Basic Multilingual Plane reads from FVJ1 and writes back
 as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
-in about 3 seconds and 700 MiB; an array of 2^24 holes, in a fraction of a
+in under a second and about 210 MiB; an array of 2^24 holes, in a fraction of a
 second and no more memory than `fvi` starts with (about 65 MiB); and an
 integer of 2^24 bits reads from an FVAL1 hex literal, writes as FVJ1, and
 reads back from FVJ1, each in under a second.
@@ -135,12 +135,14 @@ bounded by the engine's call stack. Past the bound, the run ends with
 * **A single long token.** A string literal, a run of hex or base64 digits
   in a `[: :]` form or an FVJ1 state, or an integer literal is read in time
   and memory in proportion to its length: the heap grows by at most a few
-  bytes per character of the text while it is read, about 1.5 for a string
-  of ASCII characters and up to 5 for one dense with escapes or for a run of
-  digits (10 for an FVJ1 `BigInt@1` state, which is converted through hex
-  digits). A 64 MB token of any of these kinds reads in at most a few
-  seconds and under 1 GiB. Every token is bounded by the engine's strings,
-  and an integer literal also by its `bigint`s (below). An unterminated
+  bytes per character of the text while it is read: about 1.5 for a string
+  of ASCII characters, 2.5 for an unbroken run of digits in a `[: :]` form
+  or an FVJ1 `Bytes@1` state, and up to 6 otherwise (for a string dense with
+  escapes, for digits broken up by whitespace, or for an FVJ1 `BigInt@1`
+  state, which is converted through hex digits). A 64 MB token of any of
+  these kinds reads in at most a few seconds and under 1 GiB. Every token is
+  bounded by the engine's strings, and an integer literal also by its
+  `bigint`s (below). An unterminated
   string that runs on through a large input is reported as `Unterminated
   string.` at the end of the input if the input ends before the literal
   passes the bound on strings, and is refused as too long, as soon as it
