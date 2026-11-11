@@ -39,12 +39,14 @@ export class IntfLocator {
    * current value, given the text the stream still holds.
    *
    * @param {number} position_unused The absolute position.
-   * @param {string} buffer_unused The stream's buffered text, which runs from
-   *   just after the text discarded so far.
+   * @param {ReadonlyArray<string>} pieces_unused The text the stream still
+   *   holds, which runs from just after the text discarded so far, in
+   *   pieces, in order (so that it is never joined into one string, which
+   *   might be longer than a string can be).
    * @returns {?{ line: number, column: number }} The line and column, or
    *   `null` if this locator does not locate.
    */
-  lineColumnAt(position_unused, buffer_unused) {
+  lineColumnAt(position_unused, pieces_unused) {
     throw FabrivalInternalError.abstractMethod('lineColumnAt');
   }
 
@@ -54,11 +56,12 @@ export class IntfLocator {
    * locator keeps the text it would need to locate positions there.
    *
    * @param {number} position_unused The absolute position.
-   * @param {string} buffer_unused The stream's buffered text, up to the end
-   *   wanted.
+   * @param {ReadonlyArray<string>} pieces_unused The text the stream still
+   *   holds, up to the end wanted, in pieces, in order, as for
+   *   {@link #lineColumnAt}.
    * @returns {?string} The text, or `null` if this locator keeps none.
    */
-  textFrom(position_unused, buffer_unused) {
+  textFrom(position_unused, pieces_unused) {
     throw FabrivalInternalError.abstractMethod('textFrom');
   }
 

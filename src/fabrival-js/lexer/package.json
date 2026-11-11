@@ -13,6 +13,7 @@
   },
 
   "dependencies": {
-    "@this/error": "*"
+    "@this/error": "*",
+    "@this/util": "*"
   }
 }

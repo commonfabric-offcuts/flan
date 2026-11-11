@@ -1,4 +1,5 @@
 import { SpanKind, TextSink } from '@this/output';
+import { StringUtil } from '@this/util';
 
 describe('TextSink', () => {
   test('starts empty', () => {
@@ -26,5 +27,20 @@ describe('TextSink', () => {
     out.newline('');
     out.emit(SpanKind.DELIMITER, '}');
     expect(out.text).toBe('{\n  a\n}');
+  });
+
+  test('refuses text longer than a string can be, when it is asked for', () => {
+    StringUtil._testing_withMaxLength(10, () => {
+      const out     = new TextSink();
+      const tooLong =
+        'Cannot write the value: its text would be more than 10 UTF-16 code units.';
+
+      out.emit(SpanKind.STRING, '"abcdef"');
+      out.newline('');
+      out.emit(SpanKind.INTEGER, '1');
+      expect(out.text).toBe('"abcdef"\n1');
+      out.emit(SpanKind.INTEGER, '2');
+      expect(() => out.text).toThrow(tooLong);
+    });
   });
 });

@@ -1,4 +1,5 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
+import { StringUtil } from '@this/util';
 
 import { IntfLocator } from '#p/IntfLocator';
 import { LineColumnLocator } from '#p/LineColumnLocator';
@@ -32,6 +33,14 @@ import { MinimalLocator } from '#p/MinimalLocator';
  * everything held. Only rewinding into the held text (to a mark, or to the
  * start of the token) joins it back into the buffer.
  *
+ * **Long tokens.** A token's text is a string, and no string is longer than
+ * `@this/util`'s `StringUtil.MAX_LENGTH`. The stream refuses a token whose
+ * text would be longer, as a syntax error located at the token's start, as
+ * soon as {@link #scanRun} finds the token that long (or, for a token scanned
+ * otherwise, when its text is asked for): so the token's runs and its text,
+ * and whatever a tokenizer makes of them (such as a string literal's value,
+ * which is never longer than its text), are strings within the limit.
+ *
  * **Positions, not locations.** While reading, the stream tracks only the
  * absolute position (in UTF-16 code units from the start of the text); it
  * counts no lines or columns. A syntax error's location is worked out when the
@@ -63,6 +72,12 @@ export class CharStream {
 
   /** @type {IntfLocator} What turns a position into a line and column. */
   #locator;
+
+  /**
+   * @type {number} The longest text this instance makes one string of may
+   * be: `StringUtil.MAX_LENGTH` as it was when this instance was made.
+   */
+  #maxLength = StringUtil.MAX_LENGTH;
 
   /** @type {string} The buffered text. */
   #buffer = '';
@@ -222,8 +237,8 @@ export class CharStream {
    *   or `null`.
    */
   locationAt(position) {
-    const lineColumn = this.#locator.lineColumnAt(
-      position, this.#heldFrom(this.#heldStart) + this.#buffer);
+    const lineColumn =
+      this.#locator.lineColumnAt(position, [...this.#held, this.#buffer]);
 
     return Object.freeze({
       path:       this.#path,
@@ -319,17 +334,22 @@ export class CharStream {
    * error, must look back at text it has already read to say where. Reading
    * with located errors, any position at or after the start of the current
    * value (see {@link #beginValue}) may be asked for; reading with minimal
-   * errors, no text is kept, and the answer is `null`. Asking costs time in
-   * proportion to the text kept, so it is meant for errors only.
+   * errors, no text is kept, and the answer is `null`, as it is for text
+   * longer than a string can be (`StringUtil.MAX_LENGTH`). Asking costs time
+   * in proportion to the text kept, so it is meant for errors only.
    *
    * @param {number} position The absolute position, at or after the start of
    *   the current value and at or before the current position.
-   * @returns {?string} The text, or `null` when reading with minimal errors.
+   * @returns {?string} The text, or `null` when reading with minimal errors
+   *   or when the text is too long.
    */
   retainedTextFrom(position) {
+    if ((this.position - position) > this.#maxLength) {
+      return null;
+    }
+
     return this.#locator.textFrom(
-      position,
-      this.#heldFrom(this.#heldStart) + this.#buffer.slice(0, this.#index));
+      position, [...this.#held, this.#buffer.slice(0, this.#index)]);
   }
 
   /**
@@ -342,23 +362,18 @@ export class CharStream {
    *   it always matches, and a run cut by a chunk boundary continues in the
    *   next chunk.)
    * @returns {string} The run, possibly empty.
+   * @throws {FabrivalSyntaxError} Thrown if the current token's text, the
+   *   run included, is longer than `StringUtil.MAX_LENGTH`.
    */
   scanRun(regex) {
-    let result = '';
+    const run = this.#scanRunHere(regex);
 
-    for (;;) {
-      const start = this.#index;
-
-      regex.lastIndex = start;
-      regex.test(this.#buffer);
-      this.#index = regex.lastIndex;
-      result     += this.#buffer.slice(start, this.#index);
-
-      if ((this.#index < this.#buffer.length) || !this.#pull()) {
-        return result;
-      }
-    }
+    // A run that the buffer ends is continued in the chunks that follow.
+    return ((this.#index < this.#buffer.length) || !this.#pull())
+      ? run
+      : this.#scanRunOn(regex, run);
   }
+
 
   /**
    * Consumes the maximal run of characters at the current position that a
@@ -409,6 +424,8 @@ export class CharStream {
    * {@link #startToken}, to the current position.
    *
    * @returns {string} The text.
+   * @throws {FabrivalSyntaxError} Thrown if the text is longer than
+   *   `StringUtil.MAX_LENGTH`.
    */
   tokenText() {
     return this.#textFrom(this.#tokenStart);
@@ -444,6 +461,63 @@ export class CharStream {
 
       this.#index += step;
       remaining   -= step;
+    }
+  }
+
+  /**
+   * Consumes the maximal run of characters at the current position that a
+   * run regex matches, within the buffer, returning it: one step of
+   * {@link #scanRun}. The token's text, the run included, is checked against
+   * `StringUtil.MAX_LENGTH` at each step, so that a long token is refused
+   * within a chunk of passing the limit.
+   *
+   * @param {RegExp} regex The run regex.
+   * @returns {string} The run, possibly empty.
+   */
+  #scanRunHere(regex) {
+    const start = this.#index;
+
+    regex.lastIndex = start;
+    regex.test(this.#buffer);
+    this.#index = regex.lastIndex;
+
+    if (((this.#bufferStart + this.#index) - this.#tokenStart)
+        > this.#maxLength) {
+      throw this.#tokenTooLong(this.#tokenStart);
+    }
+
+    return this.#buffer.slice(start, this.#index);
+  }
+
+  /**
+   * Continues a run that the buffer ended, for {@link #scanRun}, through
+   * the chunks that follow.
+   *
+   * @param {RegExp} regex The run regex.
+   * @param {string} first The run so far.
+   * @returns {string} The whole run.
+   */
+  #scanRunOn(regex, first) {
+    let result = first;
+
+    for (;;) {
+      const run = this.#scanRunHere(regex);
+
+      // The concatenation's length has been checked, and it can throw
+      // nothing but the engine's refusal, as an engine whose bound is lower
+      // than the limit would refuse it.
+      try {
+        result += run;
+      } catch (e) {
+        if (e instanceof RangeError) {
+          throw this.#tokenTooLong(this.#tokenStart);
+        }
+        throw e;
+      }
+
+      if ((this.#index < this.#buffer.length) || !this.#pull()) {
+        return result;
+      }
     }
   }
 
@@ -563,9 +637,38 @@ export class CharStream {
   #textFrom(position) {
     const start = position - this.#bufferStart;
 
+    if ((this.#index - start) > this.#maxLength) {
+      throw this.#tokenTooLong(position);
+    }
+
     return (start >= 0)
       ? this.#buffer.slice(start, this.#index)
-      : this.#heldFrom(position) + this.#buffer.slice(0, this.#index);
+      : this.#textFromHeld(position);
+  }
+
+  /**
+   * {@link #textFrom} for a position in the held text, whose length has been
+   * checked against `StringUtil.MAX_LENGTH`. (A method of its own so that
+   * {@link #textFrom}, which every token calls, makes no closures.)
+   *
+   * @param {number} position The absolute position, before the buffer.
+   * @returns {string} The text.
+   */
+  #textFromHeld(position) {
+    return StringUtil.attempt(
+      () => this.#heldFrom(position) + this.#buffer.slice(0, this.#index),
+      () => this.#tokenTooLong(position));
+  }
+
+  /**
+   * Makes the error for a token whose text is too long.
+   *
+   * @param {number} position Where the token starts.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  #tokenTooLong(position) {
+    return FabrivalSyntaxError.tokenTooLong(
+      this.#maxLength, this.locationAt(position));
   }
 
   /**

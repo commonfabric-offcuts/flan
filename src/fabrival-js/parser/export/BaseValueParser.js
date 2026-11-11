@@ -7,7 +7,7 @@ import {
   FabrivalInternalError, FabrivalSyntaxError, PrimitivePayloadProblem
 } from '@this/error';
 import { TextBuilder } from '@this/lexer';
-import { Base64Url, StringUtil, TagSyntax } from '@this/util';
+import { Base64Url, Hex, StringUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
@@ -403,7 +403,8 @@ export class BaseValueParser extends BaseParser {
    * again from its `{` by a fresh parser of this one's grammar, noting each
    * key's position until one repeats. Reading with minimal errors, the
    * stream keeps no text and the error has no line or column to report, so
-   * there is no reading again.
+   * there is no reading again; nor is there for a record whose text is
+   * longer than a string can be, and the error is located at its `{`.
    *
    * @param {Array<Array<*>>} entries The `[key, value]` entries, in order,
    *   with a repeated key among them.
@@ -449,6 +450,7 @@ export class BaseValueParser extends BaseParser {
   #parseHexContent(allowEmpty) {
     const runs  = new TextBuilder();
     let   first = null; // The first digits token, for errors.
+    let   count = 0;    // How many digits so far.
 
     for (;;) {
       const token = this.#hexTokenizer.next();
@@ -465,6 +467,8 @@ export class BaseValueParser extends BaseParser {
       }
 
       first ??= token;
+      count += token.value.length;
+      BaseValueParser.#checkPayloadLength(count, token);
       runs.add(token.value);
     }
 
@@ -476,13 +480,8 @@ export class BaseValueParser extends BaseParser {
         run, /** @type {Token} */ (first).location);
     }
 
-    const bytes = new Uint8Array(run.length / 2);
-
-    for (let i = 0; i < bytes.length; i++) {
-      bytes[i] = parseInt(run.slice(i * 2, (i * 2) + 2), 16);
-    }
-
-    return new FabricBytes(bytes);
+    // Each run is hex digits, and there is an even number of them in all.
+    return new FabricBytes(/** @type {Uint8Array} */ (Hex.decodeOrNull(run)));
   }
 
   /**
@@ -497,6 +496,7 @@ export class BaseValueParser extends BaseParser {
   #parseBase64Content(allowEmpty) {
     const runs  = new TextBuilder();
     let   first = null; // The first digits token, for errors.
+    let   count = 0;    // How many digits so far.
 
     for (;;) {
       const token = this.#base64UrlTokenizer.next();
@@ -511,6 +511,8 @@ export class BaseValueParser extends BaseParser {
       }
 
       first ??= token;
+      count += token.value.length;
+      BaseValueParser.#checkPayloadLength(count, token);
       runs.add(token.value);
     }
 
@@ -518,6 +520,12 @@ export class BaseValueParser extends BaseParser {
 
     if (run === '') {
       return new FabricBytes(new Uint8Array(0));
+    }
+
+    const bytes = Base64Url.decodeOrNull(run);
+
+    if (bytes !== null) {
+      return new FabricBytes(bytes);
     }
 
     // Recognition rules, in this order: a standard-base64 character, then
@@ -1089,6 +1097,21 @@ export class BaseValueParser extends BaseParser {
 
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
+
+  /**
+   * Checks the length of a hash form's digits so far, which are taken
+   * together as one string, against `StringUtil.MAX_LENGTH`.
+   *
+   * @param {number} count How many digits so far.
+   * @param {Token} token The digits token just read, for the error.
+   * @throws {FabrivalSyntaxError} Thrown if the count is past the limit.
+   */
+  static #checkPayloadLength(count, token) {
+    if (count > StringUtil.MAX_LENGTH) {
+      throw FabrivalSyntaxError.payloadTooLong(
+        StringUtil.MAX_LENGTH, token.location);
+    }
+  }
 
   /**
    * Lists an array's items as {@link #_impl_construct} takes them: each

@@ -62,11 +62,12 @@ export class LineColumnLocator {
    * current value.
    *
    * @param {number} position The absolute position.
-   * @param {string} buffer The stream's buffered text, which runs from just
-   *   after the text discarded so far.
+   * @param {ReadonlyArray<string>} pieces The text the stream still holds,
+   *   which runs from just after the text discarded so far, in pieces, in
+   *   order.
    * @returns {{ line: number, column: number }} The line and column.
    */
-  lineColumnAt(position, buffer) {
+  lineColumnAt(position, pieces) {
     if (position < this.#countedPosition) {
       throw FabrivalArgumentError.positionNotRetained(position);
     }
@@ -74,41 +75,54 @@ export class LineColumnLocator {
     const tally = this.#tally.copy();
     let   at    = this.#countedPosition;
 
-    for (const piece of this.#pieces) {
-      const end = Math.min(piece.length, position - at);
+    // The stream's pieces start where the discarded ones end; the last of
+    // them is counted up to the position whatever its length.
+    const all  = [...this.#pieces, ...pieces];
+    const last = all.length - 1;
+
+    for (let i = 0; (i <= last) && (at < position); i++) {
+      const piece = all[i];
+      const end   =
+        (i === last) ? (position - at) : Math.min(piece.length, position - at);
 
       tally.add(piece, 0, end);
       at += end;
-
-      if (at === position) {
-        break;
-      }
     }
-
-    // The buffer starts where the pieces end.
-    tally.add(buffer, 0, position - at);
 
     return { line: tally.line, column: tally.column };
   }
 
   /**
    * Gets the text from a position at or after the start of the current value
-   * through the end of the given buffered text.
+   * through the end of the given text the stream holds.
    *
    * @param {number} position The absolute position.
-   * @param {string} buffer The stream's buffered text, which runs from just
-   *   after the text discarded so far, up to the end wanted.
+   * @param {ReadonlyArray<string>} pieces The text the stream still holds,
+   *   which runs from just after the text discarded so far up to the end
+   *   wanted, in pieces, in order.
    * @returns {string} The text.
    */
-  textFrom(position, buffer) {
+  textFrom(position, pieces) {
     if (position < this.#countedPosition) {
       throw FabrivalArgumentError.positionNotRetained(position);
     }
 
-    // The pieces run from the counted position; the buffer follows them.
-    const text = this.#pieces.join('') + buffer;
+    // The stream's pieces start where the discarded ones end. Only the text
+    // from the position on is joined.
+    const parts = [];
+    let   at    = this.#countedPosition;
 
-    return text.slice(position - this.#countedPosition);
+    for (const piece of [...this.#pieces, ...pieces]) {
+      const end = at + piece.length;
+
+      if (end > position) {
+        parts.push((at >= position) ? piece : piece.slice(position - at));
+      }
+
+      at = end;
+    }
+
+    return parts.join('');
   }
 
   /**

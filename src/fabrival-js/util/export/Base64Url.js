@@ -1,25 +1,46 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
+import { HostByteCodec } from '#p/HostByteCodec';
+import { PortableByteCodec } from '#p/PortableByteCodec';
 import { Base64UrlProblem } from '#x/Base64UrlProblem';
+import { StringUtil } from '#x/StringUtil';
 
 /**
  * Encoding and decoding of base64url (RFC 4648 section 5) without padding,
- * as used for hash payloads. Runtime-neutral: no `Buffer`, no `atob()`.
- * Based on `lactoserv`'s `src/net-util/export/Base64Url.js`
- * (<https://github.com/danfuzz/lactoserv>): the same bit-accumulating design
- * and alphabet table; the validation rules follow RFC 4648 section 5 and the
- * `labs` FVJ1 base64url convention.
+ * as used for hash payloads and FVJ1 states. Runtime-neutral: where the host
+ * has the `Uint8Array` base64 methods, a value past a small size goes
+ * through them (`HostByteCodec`); otherwise, and for small values, through
+ * plain ECMAScript (`PortableByteCodec`). Both give exactly the same results.
+ * The class's shape (static `decode()` and `encode()`) is based on
+ * `lactoserv`'s `src/net-util/export/Base64Url.js`
+ * (<https://github.com/danfuzz/lactoserv>); the validation rules follow RFC
+ * 4648 section 5 and the `labs` FVJ1 base64url convention.
  */
 export class Base64Url {
   //
   // Static members
   //
 
-  /** @type {string} The alphabet, indexed by value. */
-  static #ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  /**
+   * @type {Uint8Array} Whether each character code below 128 is a base64url
+   * digit (`1`) or not (`0`).
+   */
+  static #IS_DIGIT = Uint8Array.from(
+    { length: 128 },
+    (_unused, c) => (/[-0-9A-Z_a-z]/.test(String.fromCharCode(c)) ? 1 : 0));
 
-  /** @type {Map<string, number>} Map from character to value. */
-  static #VALUES = new Map([...Base64Url.#ALPHABET].map((c, i) => [c, i]));
+  /**
+   * @type {number} The shortest text that {@link #decode} hands to the host's
+   * decoder, where there is one: below this, its fixed cost per call is more
+   * than the portable decoder takes.
+   */
+  static #HOST_DECODE_MIN = 128;
+
+  /**
+   * @type {number} The fewest bytes that {@link #encode} hands to the host's
+   * encoder, where there is one, by the same measure.
+   */
+  static #HOST_ENCODE_MIN = 24;
 
   /**
    * Decodes a base64url string. Padding is not allowed, and the encoding must
@@ -32,35 +53,37 @@ export class Base64Url {
    *   throwing.
    */
   static decode(text) {
-    const problem = Base64Url.problemOf(text);
+    const result = Base64Url.decodeOrNull(text);
 
-    if (problem !== null) {
-      throw problem.toArgumentError();
-    }
-
-    const result = new Uint8Array(Math.floor((text.length * 6) / 8));
-    let   bits   = 0;
-    let   count  = 0;
-    let   at     = 0;
-
-    for (const c of text) {
-      bits   = (bits << 6) | Base64Url.#VALUES.get(c);
-      count += 6;
-
-      if (count >= 8) {
-        count -= 8;
-        result[at++] = (bits >> count) & 0xff;
-        bits &= (1 << count) - 1;
-      }
+    if (result === null) {
+      throw /** @type {Base64UrlProblem} */ (Base64Url.problemOf(text))
+        .toArgumentError();
     }
 
     return result;
   }
 
   /**
+   * Decodes a base64url string if it is valid canonical unpadded base64url,
+   * as {@link #decode} does, without saying what is wrong if it is not. A
+   * caller that reports the problem in its own terms (as the parser does)
+   * calls this, and then {@link #problemOf} only on `null`.
+   *
+   * @param {string} text The text to decode.
+   * @returns {?Uint8Array} The decoded bytes, or `null` if `text` is not
+   *   valid.
+   */
+  static decodeOrNull(text) {
+    return (HostByteCodec.isAvailable
+        && (text.length >= Base64Url.#HOST_DECODE_MIN))
+      ? HostByteCodec.decodeBase64url(text)
+      : PortableByteCodec.decodeBase64url(text);
+  }
+
+  /**
    * Checks whether a string is valid canonical unpadded base64url, reporting
-   * the first problem found, if any. This is what {@link #decode} checks
-   * before decoding; a caller that wants to report the problem in its own
+   * the first problem found, if any. This is what {@link #decode} reports
+   * when it throws; a caller that wants to report the problem in its own
    * terms (as the parser does) uses this directly.
    *
    * @param {string} text The text to check.
@@ -75,26 +98,23 @@ export class Base64Url {
       return new Base64UrlProblem('badLength');
     }
 
-    let bits  = 0;
-    let count = 0;
+    const isDigit = Base64Url.#IS_DIGIT;
 
-    for (const c of text) {
-      const value = Base64Url.#VALUES.get(c);
+    for (let i = 0; i < length; i++) {
+      const c = text.charCodeAt(i);
 
-      if (value === undefined) {
-        return new Base64UrlProblem('badCharacter', c);
-      }
+      if ((c >= 128) || (isDigit[c] === 0)) {
+        // The whole character: both halves of a surrogate pair.
+        const char = String.fromCodePoint(
+          /** @type {number} */ (text.codePointAt(i)));
 
-      bits   = (bits << 6) | value;
-      count += 6;
-
-      if (count >= 8) {
-        count -= 8;
-        bits &= (1 << count) - 1;
+        return new Base64UrlProblem('badCharacter', char);
       }
     }
 
-    return (bits === 0) ? null : new Base64UrlProblem('nonCanonical');
+    return (PortableByteCodec.decodeBase64url(text) === null)
+      ? new Base64UrlProblem('nonCanonical')
+      : null;
   }
 
   /**
@@ -102,29 +122,19 @@ export class Base64Url {
    *
    * @param {Uint8Array} bytes The bytes.
    * @returns {string} The encoded text.
+   * @throws {FabrivalRuntimeError} Thrown if the text would be longer than a
+   *   string can be (`StringUtil.MAX_LENGTH`), as a value that cannot be
+   *   written.
    */
   static encode(bytes) {
-    const alphabet = Base64Url.#ALPHABET;
-    const parts    = [];
-    let   bits     = 0;
-    let   count    = 0;
-
-    for (const b of bytes) {
-      bits   = (bits << 8) | b;
-      count += 8;
-
-      while (count >= 6) {
-        count -= 6;
-        parts.push(alphabet[(bits >> count) & 0x3f]);
-        bits &= (1 << count) - 1;
-      }
+    if (Math.ceil((bytes.length * 4) / 3) > StringUtil.MAX_LENGTH) {
+      throw FabrivalRuntimeError.cannotWriteTooLong(StringUtil.MAX_LENGTH);
     }
 
-    if (count > 0) {
-      parts.push(alphabet[(bits << (6 - count)) & 0x3f]);
-    }
-
-    return parts.join('');
+    return (HostByteCodec.isAvailable
+        && (bytes.length >= Base64Url.#HOST_ENCODE_MIN))
+      ? HostByteCodec.encodeBase64url(bytes)
+      : PortableByteCodec.encodeBase64url(bytes);
   }
 
   static {

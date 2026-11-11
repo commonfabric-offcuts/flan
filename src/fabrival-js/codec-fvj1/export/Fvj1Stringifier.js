@@ -2,7 +2,7 @@ import { JsonText } from '@this/codec-json';
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
-import { Base64Url, TagSyntax, TwosComplement } from '@this/util';
+import { Base64Url, StringUtil, TagSyntax, TwosComplement } from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
@@ -94,7 +94,8 @@ export class Fvj1Stringifier {
    * @returns {string} The JSON string.
    */
   static #base64urlText(bytes) {
-    return JsonText.stringText(Base64Url.encode(bytes));
+    // No base64url digit needs escaping in JSON.
+    return StringUtil.quoted(Base64Url.encode(bytes));
   }
 
   /**

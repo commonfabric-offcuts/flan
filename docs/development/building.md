@@ -617,6 +617,12 @@ timed on a line of ordinary text (`text-width-line`: ASCII, mixed scripts,
 and text bearing escapes) and on texts of nothing but unterminated control
 strings, at 10k through 160k strings so that the scaling shows
 (`text-width-unterminated`).
+The byte codecs (`@this/util`'s `Base64Url`, `Hex`, and `TwosComplement`)
+are others, each direction timed on small values, so that the cost of a
+call shows (`base64url-decode`, `base64url-encode`, `hex-decode`,
+`hex-encode`, `twos-complement-from-bigint`, and `twos-complement-to-bigint`),
+and, as the same name with `-large`, on 1 MiB, so that the cost per byte
+shows.
 Arrays with holes (`@this/data-model`, as `array-holes-<operation>`) are
 another: read from FVAL1 and FVJ1, written as both, and hashed, with one
 run of holes at 2^16 through 2^32 - 1 slots so that the cost's independence
