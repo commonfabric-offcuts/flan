@@ -707,7 +707,7 @@ export class BaseValueParser extends BaseParser {
     }
 
     // The payload's buffer is its own, and the payload is used no further.
-    return FabricBytes.fromTransferred(payload.bytes);
+    return FabricBytes.dangerouslyAdoptBytes(payload.bytes);
   }
 
   /**
@@ -781,7 +781,7 @@ export class BaseValueParser extends BaseParser {
     }
 
     // The payload's buffer is its own, and the payload is used no further.
-    return FabricBytes.fromTransferred(payload.bytes);
+    return FabricBytes.dangerouslyAdoptBytes(payload.bytes);
   }
 
   /**

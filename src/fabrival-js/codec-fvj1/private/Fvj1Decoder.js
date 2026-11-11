@@ -410,7 +410,7 @@ export class Fvj1Decoder {
 
       case 'Bytes@1': {
         // A new array (see `#base64urlState()`), used no further.
-        return FabricBytes.fromTransferred(
+        return FabricBytes.dangerouslyAdoptBytes(
           Fvj1Decoder.#base64urlState(tag, state));
       }
 
@@ -427,7 +427,7 @@ export class Fvj1Decoder {
         }
         // A new array (see `#base64urlState()`), used no further.
         return new FabricHash(
-          new FabricSymbol(hashTag), FabricBytes.fromTransferred(bytes));
+          new FabricSymbol(hashTag), FabricBytes.dangerouslyAdoptBytes(bytes));
       }
 
       case 'KeyPair@1': {
@@ -445,8 +445,8 @@ export class Fvj1Decoder {
         // New arrays (see `#base64urlState()`), used no further.
         return new FabricKeyPair(
           algorithm,
-          FabricBytes.fromTransferred(publicKey),
-          FabricBytes.fromTransferred(privateKey));
+          FabricBytes.dangerouslyAdoptBytes(publicKey),
+          FabricBytes.dangerouslyAdoptBytes(privateKey));
       }
 
       case 'RegExp@1': {

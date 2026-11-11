@@ -46,20 +46,20 @@ describe('FabricBytes.copyInto()', () => {
   });
 });
 
-describe('FabricBytes._unsafe_storage()', () => {
+describe('FabricBytes.dangerouslyBorrowBytes()', () => {
   test('returns the same array on every call, holding the value\'s bytes', () => {
     const given = new Uint8Array([1, 2, 3]);
     const bytes = new FabricBytes(given);
-    const got   = bytes._unsafe_storage();
+    const got   = bytes.dangerouslyBorrowBytes();
 
-    expect(got).toBe(bytes._unsafe_storage());
+    expect(got).toBe(bytes.dangerouslyBorrowBytes());
     expect(got).not.toBe(given);
     expect([...got]).toStrictEqual([1, 2, 3]);
   });
 
   test('returns the storage itself, so that a write to it changes the value (the hazard its name warns of)', () => {
     const bytes   = new FabricBytes(new Uint8Array([1, 2, 3]));
-    const storage = bytes._unsafe_storage();
+    const storage = bytes.dangerouslyBorrowBytes();
 
     try {
       storage[0] = 99;
@@ -75,7 +75,7 @@ describe('FabricBytes._unsafe_storage()', () => {
   });
 });
 
-describe('FabricBytes.fromTransferred()', () => {
+describe('FabricBytes.dangerouslyAdoptBytes()', () => {
   const filled = (length) =>
     Uint8Array.from({ length }, (_unused, i) => (i * 13) & 0xff);
 
@@ -88,7 +88,7 @@ describe('FabricBytes.fromTransferred()', () => {
     ${100_000}
   `('makes a value of the bytes, which the given array cannot change ($length bytes)', ({ length }) => {
     const given = filled(length);
-    const bytes = FabricBytes.fromTransferred(given);
+    const bytes = FabricBytes.dangerouslyAdoptBytes(given);
 
     expect(bytes.equals(new FabricBytes(filled(length)))).toBe(true);
 
@@ -102,7 +102,7 @@ describe('FabricBytes.fromTransferred()', () => {
 
   test('takes over a large array\'s whole buffer, detaching the given array', () => {
     const given = filled(100_000);
-    const bytes = FabricBytes.fromTransferred(given);
+    const bytes = FabricBytes.dangerouslyAdoptBytes(given);
 
     expect(given.length).toBe(0);
     expect(given.buffer.byteLength).toBe(0);
@@ -112,7 +112,7 @@ describe('FabricBytes.fromTransferred()', () => {
   test('copies an array that is part of a larger buffer, leaving the rest alone', () => {
     const whole = filled(100_000);
     const given = whole.subarray(0, 50_000);
-    const bytes = FabricBytes.fromTransferred(given);
+    const bytes = FabricBytes.dangerouslyAdoptBytes(given);
 
     expect(whole.length).toBe(100_000);
     expect(bytes.equals(new FabricBytes(filled(50_000)))).toBe(true);
@@ -121,14 +121,14 @@ describe('FabricBytes.fromTransferred()', () => {
   test('never takes over an empty array, which may be shared', () => {
     const empty = new Uint8Array(0);
 
-    FabricBytes.fromTransferred(empty);
+    FabricBytes.dangerouslyAdoptBytes(empty);
 
     // A view of a detached buffer cannot be made.
     expect(() => new Uint8Array(empty.buffer)).not.toThrow();
   });
 
   test('rejects a non-array', () => {
-    expect(() => FabricBytes.fromTransferred([1, 2]))
+    expect(() => FabricBytes.dangerouslyAdoptBytes([1, 2]))
       .toThrow(FabrivalArgumentError);
   });
 });

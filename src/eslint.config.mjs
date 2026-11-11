@@ -224,19 +224,6 @@ const modelAccessSelector =
   + ':matches([computed=false][property.name=/^_model_/], [computed=true][property.value=/^_model_/])';
 const modelAccessMessage = 'Only access `_model_*` (value model protocol) on `this`, except in the expression evaluator.';
 
-// The `_unsafe_*` members lend out what an immutable value holds, uncopied
-// (`FabricBytes._unsafe_storage()`), for consumers that only read it. Only the
-// files in `unsafeAccessFiles` may use them; that block, below, repeats the
-// library rules without this selector. A new use is a deliberate act: add the
-// file there, with a comment at the use saying what keeps it safe.
-const unsafeAccessSelector = 'MemberExpression[property.name=/^_unsafe_/]';
-const unsafeAccessFiles    = [
-  'codec-fval1/export/Fval1Stringifier.js',
-  'codec-fvj1/export/Fvj1Stringifier.js',
-  'hash-fid1/private/ByteSink.js',
-  'hash-sha256/export/HashSha256.js'
-];
-
 const disallowedFunctionalityNonTesting = {
   'no-restricted-syntax': [
     'error',
@@ -259,10 +246,6 @@ const disallowedFunctionalityNonTesting = {
     {
       selector: modelAccessSelector,
       message:  modelAccessMessage
-    },
-    {
-      selector: unsafeAccessSelector,
-      message:  'Only use `_unsafe_*` members in the files `eslint.config.mjs` allows (`unsafeAccessFiles`).'
     }
   ]
 };
@@ -488,8 +471,72 @@ const switchCaseStyleRule = {
   }
 };
 
+// `@this/data-model`'s `FabricBytes` has two methods that skip a copy on a
+// promise their caller makes: `dangerouslyBorrowBytes()` lends out a value's
+// storage to a caller that only reads it, and `dangerouslyAdoptBytes()` takes
+// over an array its caller never uses again. Each is allowed only in the files
+// listed for it here; a new use is a deliberate act: add the file, with a
+// comment at the use saying what keeps it safe. Paths are relative to `src/`,
+// and apply in each JS tree. Any other `dangerously*` member is reported until
+// it is listed.
+const dangerousCallFiles = {
+  // Each only reads the storage, during the call: the hashers (the `fid1`
+  // sink's `appendBytes()`, which copies it or hands it to the hasher's
+  // `update()`; and the `sha256` digest), the writers' encoders (`Hex` and
+  // `Base64Url`), and the method's own tests.
+  dangerouslyBorrowBytes: [
+    'codec-fval1/export/Fval1Stringifier.js',
+    'codec-fvj1/export/Fvj1Stringifier.js',
+    'hash-fid1/private/ByteSink.js',
+    'hash-sha256/export/HashSha256.js',
+    'data-model/test/FabricBytes.test.js',
+    'hash-fid1/test/ByteSink.test.js'
+  ],
+
+  // Each hands over an array it decoded into and uses no further: the FVAL1
+  // hash-form payloads and the FVJ1 base64url states; and the method's own
+  // tests.
+  dangerouslyAdoptBytes: [
+    'codec-fvj1/private/Fvj1Decoder.js',
+    'parser/export/BaseValueParser.js',
+    'data-model/test/FabricBytes.test.js'
+  ]
+};
+
+const dangerousCallsRule = {
+  meta: {
+    type:   'problem',
+    schema: []
+  },
+  create(context) {
+    const path = context.filename.replaceAll('\\', '/');
+    const allowedHere = (name) => (dangerousCallFiles[name] ?? []).some(
+      (file) => jsTrees.some((tree) => path.endsWith(`/${tree}/${file}`)));
+
+    return {
+      MemberExpression(node) {
+        const name = (node.property.type === 'Identifier')
+          ? node.property.name
+          : node.property.value;
+
+        if ((typeof name === 'string') && /^dangerously[A-Z]/.test(name)
+            && !allowedHere(name)) {
+          context.report({
+            node,
+            message: `\`${name}()\` skips a copy of a \`bytes\` value's storage, `
+              + 'on a promise its caller must keep (see `FabricBytes`); a new '
+              + 'use must be added deliberately to `dangerousCallFiles` in '
+              + '`src/eslint.config.mjs`.'
+          });
+        }
+      }
+    };
+  }
+};
+
 const localPlugin = {
   rules: {
+    'dangerous-calls':   dangerousCallsRule,
     'switch-case-style': switchCaseStyleRule
   }
 };
@@ -527,6 +574,7 @@ export default [
       ...semanticRules,
       ...disallowedFunctionality,
       ...jsdocRules,
+      'local/dangerous-calls':   'error',
       'local/switch-case-style': 'error'
     },
     settings: {
@@ -595,18 +643,6 @@ export default [
       'no-restricted-syntax': [
         ...disallowedSyntaxLibrary['no-restricted-syntax'],
         ...holeyArraySyntax
-      ]
-    }
-  },
-
-  // The files that may use `_unsafe_*` members (see `unsafeAccessFiles`): the
-  // library rules, minus that selector.
-  {
-    files: unsafeAccessFiles.flatMap((f) => inTrees(f)),
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...disallowedSyntaxLibrary['no-restricted-syntax'].slice(1).filter((r) => r.selector !== unsafeAccessSelector)
       ]
     }
   },
