@@ -74,7 +74,7 @@ The quoted forms have no length limit of their own.
 |-------|------------|
 | A value is a tree: nothing contains itself. | [Values](./data-model/README.md#values) |
 | A record has at most one property per key, and a record literal, JSON object, or FVJ1 object naming a key twice is refused. | [`record`](./data-model/record.md#fval1-syntax) |
-| An FVJ1 implementation states the sizes it guarantees, each at or above a floor: arrays of 2^24 elements, records of 2^14 members, strings and byte sequences of 2^24, symbol keys of 2^10 code points, depth of 2^10 containers, and (this project's addition) an integer's minimal two's-complement state of 2^21 bytes (2^24 bits). | [Implementation guarantees](./formats/fvj1.md#implementation-guarantees) |
+| An FVJ1 implementation states the sizes it guarantees, each at or above a floor: arrays of 2^24 elements, records of 2^14 members, strings and byte sequences of 2^24, symbol keys of 2^10 code points, depth of 2^9 (512) containers, and (this project's addition) an integer's minimal two's-complement state of 2^21 bytes (2^24 bits). | [Implementation guarantees](./formats/fvj1.md#implementation-guarantees) |
 
 ## Limits of this implementation
 
@@ -86,8 +86,9 @@ stack figures depend on the code, so the figures are approximate and hold
 only for such a host.
 
 Past the bounds on sizes, a value is refused with an error of its own, as
-each entry below says. Past the bounds on nesting depth, `fvi` does not report
-a clean error: the engine's error escapes instead, as a stack trace on stderr,
+each entry below says, and so are text nested past the limit on nesting and
+a value nested too deep to write. Past the other bounds on nesting depth,
+`fvi` does not report a clean error: the engine's error escapes instead, as a stack trace on stderr,
 and the run ends with status `1`; and when the heap is exhausted, it ends with
 status `134`. Either way, output already written for earlier values stays
 written, as for any [error](./fvi/README.md#errors-and-exit-status).
@@ -100,33 +101,65 @@ On the host above, each is met with room to spare: a string of 2^24 code
 points outside the Basic Multilingual Plane reads from FVJ1 and writes back
 as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
 in under a second and about 210 MiB; an array of 2^24 holes, in a fraction of a
-second and no more memory than `fvi` starts with (about 65 MiB); and an
+second and no more memory than `fvi` starts with (about 65 MiB); an
 integer of 2^24 bits reads from an FVAL1 hex literal, writes as FVJ1, and
-reads back from FVJ1, each in under a second.
+reads back from FVJ1, each in under a second; and a value nested 512 levels
+deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
+alike (see [nesting depth](#nesting-depth)).
 
 ### Nesting depth
 
-Readers, writers, and the evaluator are recursive, so nesting depth is
-bounded by the engine's call stack. Past the bound, the run ends with
-`RangeError: Maximum call stack size exceeded`.
+* **Reading text.** FVAL1, FVJ1, JSON, and JSONC text is read to 512 levels
+  of nesting, counted as levels of the value: each array, record, and
+  instance is a level, so an instance whose payload is an array or a record
+  is two. In FVAL1, a primitive form and the container that is its payload
+  are none; in FVJ1, an escape (`/object`, `/quote`), a `/hole` entry, and a
+  standard type's state are none, so a value's JSON can nest deeper than the
+  value. Text nested deeper is refused as a syntax error located at the token
+  where the level past the limit begins (in FVJ1, the `[` or `{` where that
+  value's text starts): `Nesting too deep: more than 512 levels.` FVJ1 text
+  whose JSON nests deeper than any value of 512 levels needs (1,026 levels)
+  is refused with the same error as the JSON is read, located where it passes
+  that. The readers keep the containers they have open in memory, not on
+  the engine's call stack, so they take the same small part of the stack
+  however deep the text; and since they stop at the limit, text nested far
+  deeper is refused as quickly. The limit is on text, not on values: a value
+  nested deeper can be built, as by a Flan construction.
+* **Writing text.** FVAL1, FVJ1, and JSON (and so JSONC) are written to the
+  same 512 levels, counted as each format's reader counts them, so that
+  whatever is written reads back. A value nested deeper is refused before
+  any of its text is written, as a runtime error: `Cannot write the value:
+  nesting too deep: more than 512 levels.` (and `fvi` ends with status `1`,
+  after the results before it). The `debug` form, which is never read back,
+  has no limit. The writers are recursive: writing a value at the limit
+  takes up to about a third of the engine's default call stack (FVJ1, for
+  records it escapes with `/object`; FVAL1 and JSON, about a tenth), so the
+  limit holds when the writer is called with at least that much of the
+  stack free, as from a program's top level.
+* **Flan programs.** A literal in a program is read as FVAL1 text is, so a
+  literal whose containers nest past 512 levels within it is refused the
+  same way. Nesting through a construction's parts or through parentheses
+  is not counted; it recurses, and is bounded by the engine's call stack, as
+  below.
+* **Comparing and hashing values.** The library's equality of values
+  (`equals()`) and hashing (`.hash` and `.hashUsing()`) handle values of any
+  depth, bounded only by memory: each keeps what it has still to visit in
+  memory, not on the engine's call stack.
+* **Everything else.** Writing the `debug` form and evaluation are
+  recursive, so the depth they handle is bounded by the engine's call stack;
+  so is a writer called with less of the stack free than it needs. Past the
+  bound, the run ends with the engine's own error, as the engine reports it:
+  V8's is usually `RangeError: Maximum call stack size exceeded`, and
+  sometimes a `SyntaxError` about a regular expression.
 
 | Nesting | Deepest that works |
 |---------|--------------------|
-| FVAL1 arrays | about 2,000 levels |
-| FVAL1 records | about 2,900 levels |
-| FVAL1 instances, payload in parentheses | about 1,800 levels |
-| FVAL1 instances, array payload | about 1,100 levels (2,200 containers) |
-| FVAL1 primitive forms, each the payload of the next | about 1,700 levels |
-| JSON and JSONC arrays | about 2,900 levels |
-| FVJ1 arrays, read | about 2,900 levels |
-| FVJ1 arrays, read and written back as FVJ1 | about 2,700 levels |
-| FVJ1 instances, each the state of the next | about 2,200 levels |
-| A Flan program: a literal of nested arrays | about 1,900 levels |
+| A value of nested arrays, written in the `debug` form | about 4,900 levels |
 | A Flan program: nested parentheses | about 1,400 levels |
-| A Flan program: nested constructions, as in `[([(...)])]` | about 580 levels |
+| A Flan program: nested constructions, as in `[([(...)])]` | about 600 levels |
 
-Hashing (`.hash` and `.hashUsing()`) walks a value without recursing, so it
-has no bound on depth of its own: a value hashes however deep it is.
+Text is read only to 512 levels, so the figure for the `debug` form is for a
+value built through the library, on the same engine as the binary.
 
 ### Sizes
 
@@ -138,13 +171,13 @@ has no bound on depth of its own: a value hashes however deep it is.
   in a `[: :]` form or an FVJ1 state, or an integer literal is read in time
   and memory in proportion to its length: the heap grows by at most a few
   bytes per character of the text while it is read: about 1.5 for a string
-  of ASCII characters, 2.5 for an unbroken run of digits in a `[: :]` form
-  or an FVJ1 `Bytes@1` state, and up to 6 otherwise (for a string dense with
-  escapes, for digits broken up by whitespace, or for an FVJ1 `BigInt@1`
-  state, which is converted through hex digits). A 64 MB token of any of
-  these kinds reads in at most a few seconds and under 1 GiB. Every token is
-  bounded by the engine's strings, and an integer literal also by its
-  `bigint`s (below). An unterminated
+  of ASCII characters and for the digits of a `[: :]` form broken up by
+  whitespace, 2.5 for an unbroken run of them or an FVJ1 `Bytes@1` state,
+  and up to 6 otherwise (for a string dense with escapes, or for an FVJ1
+  `BigInt@1` state, which is converted through hex digits). A 64 MB token
+  of any of these kinds reads in at most a few seconds and under 1 GiB.
+  Every token is bounded by the engine's strings, and an integer literal
+  also by its `bigint`s (below). An unterminated
   string that runs on through a large input is reported as `Unterminated
   string.` at the end of the input if the input ends before the literal
   passes the bound on strings, and is refused as too long, as soon as it
@@ -172,9 +205,10 @@ has no bound on depth of its own: a value hashes however deep it is.
     in about 10 seconds and 1.8 GiB. A `bytes` value is written as two hex
     digits per byte in FVAL1 and as four base64 digits per three bytes in
     FVJ1, so it is refused past about 268 million bytes as FVAL1 and about
-    402 million as FVJ1: one of 150 million bytes writes as FVAL1 in about
-    a second and 1.3 GiB, and one of 300 million is refused as FVAL1 and
-    writes as FVJ1 in about 2 seconds and 2.1 GiB.
+    402 million as FVJ1: one of 150 million bytes writes as compact FVAL1 in
+    about a second and 1.3 GiB, and as indented FVAL1 in about 3 seconds
+    and 1.4 GiB, and one of 300 million is refused as FVAL1 and writes as
+    FVJ1 in about 2 seconds and 2.1 GiB.
 
   A string literal of 536,870,886 ASCII characters reads in about a second
   and 1.2 GiB, and one of 2^27 code points outside the Basic Multilingual
@@ -203,7 +237,7 @@ has no bound on depth of its own: a value hashes however deep it is.
   the bound on tokens first, at about 537 million bits. A decimal literal
   is refused as the engine refuses to convert it, which V8 does past
   318,767,104 digits, a little short of the bound. A hex literal of 2^28
-  digits (2^30 bits) reads in about 3 seconds and 1.3 GiB; a decimal literal
+  digits (2^30 bits) reads in about a second and 1 GiB; a decimal literal
   is slower to convert, and one of 10 million digits reads in about 4
   seconds and 150 MiB.
 * **Hashing.** `.hash` feeds a value's byte stream to SHA-256 as it walks

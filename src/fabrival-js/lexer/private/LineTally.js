@@ -33,9 +33,9 @@ export class LineTally {
 
   /**
    * Counts part of a string. The line breaks are found with `indexOf()`, and
-   * only the text after the last of them is looked at character by
-   * character, for its column, since every column before it is reset by a
-   * line break.
+   * only the text after the last of them is counted for its column, since
+   * every column before it is reset by a line break; of that, only the text
+   * from its first surrogate on is looked at character by character.
    *
    * @param {string} text The string.
    * @param {number} start Index of the first character to count.
@@ -88,7 +88,22 @@ export class LineTally {
       }
     }
 
-    for (let i = lineStart; i < end; i++) {
+    // Every character before the first surrogate is a column of its own,
+    // so only the text from there on is looked at character by character;
+    // in text with no surrogate at all, none is.
+    const regex = LineTally.#SURROGATE_REGEX;
+
+    regex.lastIndex = lineStart;
+
+    const surrogate = regex.test(text) ? (regex.lastIndex - 1) : end;
+    const plain     = Math.min(surrogate, end);
+
+    if (plain > lineStart) {
+      column    += plain - lineStart;
+      afterHigh  = false;
+    }
+
+    for (let i = plain; i < end; i++) {
       const c = text.charCodeAt(i);
 
       // Anything but the low half of a surrogate pair, whose column was
@@ -125,6 +140,9 @@ export class LineTally {
   //
   // Static members
   //
+
+  /** @type {RegExp} Matcher for a surrogate, either half. */
+  static #SURROGATE_REGEX = /[\ud800-\udfff]/g;
 
   /**
    * Finds a character in a string, from a position on.

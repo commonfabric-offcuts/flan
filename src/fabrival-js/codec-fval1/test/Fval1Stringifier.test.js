@@ -1,11 +1,12 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricInteger,
-  FabricRecord, FabricString, FabricSymbol
+  FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricInstance,
+  FabricInteger, FabricKeyPair, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Span, SpanKind } from '@this/output';
+import { FormatLimits, StringUtil } from '@this/util';
 
 // A value as Flan reads it, which may have tags FVAL1 refuses.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
@@ -115,6 +116,48 @@ describe('stringify()', () => {
       + '  00010203 04050607 08090a0b 0c0d0e0f'
       + ' 10111213 14151617 18191a1b 1c1d1e1f\n'
       + '  20212223 2425\n:]');
+  });
+
+  test.each`
+  length
+  ${33}
+  ${100}
+  ${(32 * 1024) - 1}
+  ${32 * 1024}
+  ${(32 * 1024) + 1}
+  ${(32 * 1024) + 33}
+  ${100_003}
+  `('lays out a long bytes value as its lines one by one would be: $length bytes, nested', ({ length }) => {
+    const bytes = new Uint8Array(length).map((b_unused, i) => (i * 7) & 0xff);
+    const hex   = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const lines = [];
+
+    for (let at = 0; at < hex.length; at += 64) {
+      const groups = [];
+
+      for (let g = at; g < Math.min(at + 64, hex.length); g += 8) {
+        groups.push(hex.slice(g, Math.min(g + 8, at + 64)));
+      }
+
+      lines.push(`\n    ${groups.join(' ')}`);
+    }
+
+    expect(Fval1Stringifier.stringify(
+      new FabricArray([new FabricBytes(bytes)])))
+      .toBe(`[\n  [: 0x${lines.join('')}\n  :]\n]`);
+  });
+
+  test('writes the spans of a long bytes value a line at a time, under a limit on strings lowered to a line\'s digits', () => {
+    const bytes = new FabricBytes(new Uint8Array(42));
+    const text  = '[: 0x\n  ' + '00000000 '.repeat(7) + '00000000\n'
+      + '  00000000 00000000 0000\n:]';
+
+    StringUtil._testing_withMaxLength(64, () => {
+      expect(Fval1Stringifier.spans(bytes).map((s) => s.text).join(''))
+        .toBe(text);
+      expect(() => Fval1Stringifier.stringify(bytes)).toThrow(
+        'Cannot write the value: its text would be more than 64 UTF-16 code units.');
+    });
   });
 
   test('writes the format prefix only in the `:prefixed` formats', () => {
@@ -437,5 +480,94 @@ describe('the tag size limits, on output', () => {
     expect(Fval1Stringifier.stringify(
       program(`[: ${name(100)}: AQ :]`), Fval1Stringifier.COMPACT))
       .toBe(`[:${name(100)}:AQ:]`);
+  });
+});
+
+describe('nesting depth', () => {
+  const MAX      = FormatLimits.MAX_DEPTH;
+  const TOO_DEEP = `Cannot write the value: nesting too deep: more than ${MAX} levels.`;
+  const TAG      = new FabricSymbol('T@1');
+
+  /**
+   * Wraps a value in a number of levels, each made by a function.
+   *
+   * @param {(v: *) => *} make Makes one level around a value.
+   * @param {*} inner The value at the bottom.
+   * @param {number} count How many levels.
+   * @returns {*} The value.
+   */
+  const nest = (make, inner, count) => {
+    let value = inner;
+
+    for (let i = 0; i < count; i++) {
+      value = make(value);
+    }
+
+    return value;
+  };
+
+  const ONE      = FabricInteger.from(1);
+  const array    = (v) => new FabricArray([v]);
+  const record   = (v) => new FabricRecord([['a', v]]);
+  const instance = (v) => new FabricInstance(TAG, v);
+  const keyPair  = new FabricKeyPair('A',
+    new FabricBytes(new Uint8Array([1])), new FabricBytes(new Uint8Array([2])));
+
+  // Each row's `make` is `levels` levels.
+  test.each`
+    label                                | make                                | levels
+    ${'arrays'}                          | ${array}                            | ${1}
+    ${'records'}                         | ${record}                           | ${1}
+    ${'instances, scalar payload'}       | ${instance}                         | ${1}
+    ${'instances, array payload'}        | ${(v) => instance(array(v))}        | ${2}
+    ${'mixed'}                           | ${(v) => array(record(instance(v)))} | ${3}
+  `('$label: written at the limit, in every format, and refused one level past it', ({ make, levels }) => {
+    const count   = Math.floor(MAX / levels);
+    const atLimit = nest(make, ONE, count);
+    const past    = nest(array, atLimit, (MAX - (count * levels)) + 1);
+
+    for (const format of Fval1Stringifier.FORMATS) {
+      const text = Fval1Stringifier.stringify(atLimit, format);
+
+      expect(Fval1Parser.parseOne(text).equals(atLimit)).toBe(true);
+      expect(Fval1Stringifier.spans(atLimit, format).map((sp) => sp.text).join(''))
+        .toBe(text);
+      expect(() => Fval1Stringifier.stringify(past, format))
+        .toThrow(FabrivalRuntimeError);
+      expect(() => Fval1Stringifier.stringify(past, format)).toThrow(TOO_DEEP);
+      expect(() => Fval1Stringifier.spans(past, format)).toThrow(TOO_DEEP);
+    }
+  });
+
+  test('writes a primitive form at the limit: neither the form nor its payload is a level', () => {
+    const atLimit = nest(array, keyPair, MAX);
+    const text    =
+      Fval1Stringifier.stringify(atLimit, Fval1Stringifier.COMPACT);
+
+    expect(text).toContain('##keyPair{');
+    expect(Fval1Parser.parseOne(text).equals(atLimit)).toBe(true);
+    expect(Fval1Parser.parseOne(Fval1Stringifier.stringify(atLimit))
+      .equals(atLimit)).toBe(true);
+
+    for (const format of Fval1Stringifier.FORMATS) {
+      expect(() => Fval1Stringifier.stringify(array(atLimit), format))
+        .toThrow(TOO_DEEP);
+    }
+  });
+
+  test('closes levels as it goes: siblings each reach the limit', () => {
+    const sibling = nest(array, ONE, MAX - 1);
+    const value   = new FabricRecord([['a', sibling], ['b', sibling]]);
+
+    expect(Fval1Parser.parseOne(Fval1Stringifier.stringify(value))
+      .equals(value)).toBe(true);
+    expect(() => Fval1Stringifier.stringify(
+      new FabricRecord([['a', sibling], ['b', array(sibling)]])))
+      .toThrow(TOO_DEEP);
+  });
+
+  test('refuses a value far past the limit as quickly', () => {
+    expect(() => Fval1Stringifier.stringify(nest(array, ONE, 100_000)))
+      .toThrow(TOO_DEEP);
   });
 });

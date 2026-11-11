@@ -6,10 +6,12 @@ import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { CharStream } from '@this/lexer';
 
 import { BaseJsonTokenizer } from '#p/BaseJsonTokenizer';
+import { JsonDecodeFrame } from '#p/JsonDecodeFrame';
 import { JsonNode } from '#x/JsonNode';
 import { JsonReader } from '#x/JsonReader';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {InstanceType<typeof FabricArray.Builder>} ArrayBuilder */
 
 /**
  * Base class for the parsers of plain JSON text and its relatives into
@@ -153,12 +155,113 @@ export class BaseJsonParser {
 
   /**
    * Converts a JSON node to the value it denotes, per the mapping in the
-   * class comment.
+   * class comment. Arrays and objects are decoded by a loop over a stack of
+   * the ones being decoded, so that the depth decoded is bounded by memory,
+   * not by the engine's call stack.
    *
-   * @param {JsonNode} node The node.
+   * @param {JsonNode} root The node.
    * @returns {BaseFabricValue} The value.
    */
-  static #decode(node) {
+  static #decode(root) {
+    const scalar = BaseJsonParser.#scalarFrom(root);
+
+    if (scalar !== null) {
+      return scalar;
+    }
+
+    /** @type {Array<JsonDecodeFrame>} */
+    const stack = [BaseJsonParser.#frameFor(root)];
+
+    for (;;) {
+      const frame   = stack[stack.length - 1];
+      const node    = frame.node;
+      const isArray = (node.kind === 'array');
+      const count   = isArray ? node.items.length : node.entries.length;
+      let   opened  = false;
+
+      // Each scalar element or member is decoded in place; an array or
+      // object is pushed, and decoded before the rest.
+      while (frame.index < count) {
+        const child = isArray
+          ? node.items[frame.index]
+          : node.entries[frame.index].value;
+        const value = BaseJsonParser.#scalarFrom(child);
+
+        if (value === null) {
+          stack.push(BaseJsonParser.#frameFor(child));
+          opened = true;
+          break;
+        }
+
+        BaseJsonParser.#addTo(frame, value);
+      }
+
+      if (opened) {
+        continue;
+      }
+
+      stack.pop();
+
+      const value = isArray
+        ? /** @type {ArrayBuilder} */ (frame.builder).build()
+        : new FabricRecord(
+          /** @type {Array<[string, BaseFabricValue]>} */ (frame.properties));
+
+      if (stack.length === 0) {
+        return value;
+      }
+
+      BaseJsonParser.#addTo(stack[stack.length - 1], value);
+    }
+  }
+
+  /**
+   * Adds the value of the next element or member to an array or object
+   * being decoded.
+   *
+   * @param {JsonDecodeFrame} frame The array or object.
+   * @param {BaseFabricValue} value The value.
+   */
+  static #addTo(frame, value) {
+    if (frame.builder !== null) {
+      frame.builder.addElement(value);
+    } else {
+      const key = frame.node.entries[frame.index].key;
+
+      /** @type {Array<[string, BaseFabricValue]>} */ (frame.properties)
+        .push([key, value]);
+    }
+
+    frame.index++;
+  }
+
+  /**
+   * Makes the frame for decoding an array or object node.
+   *
+   * @param {JsonNode} node The node.
+   * @returns {JsonDecodeFrame} The frame.
+   */
+  static #frameFor(node) {
+    const frame = new JsonDecodeFrame(node);
+
+    if (node.kind === 'array') {
+      frame.builder = new FabricArray.Builder();
+    } else {
+      frame.properties = [];
+    }
+
+    return frame;
+  }
+
+  /**
+   * Gets the value a scalar node denotes, per the mapping in the class
+   * comment.
+   *
+   * @param {JsonNode} node The node.
+   * @returns {?BaseFabricValue} The value, or `null` if the node is an array
+   *   or object.
+   */
+  static #scalarFrom(node) {
     switch (node.kind) {
       case 'null': {
         return FabricNull.INSTANCE;
@@ -176,17 +279,9 @@ export class BaseJsonParser {
         return new FabricString(node.value);
       }
 
-      case 'array': {
-        const builder = new FabricArray.Builder();
-        for (const item of node.items) {
-          builder.addElement(BaseJsonParser.#decode(item));
-        }
-        return builder.build();
-      }
-
+      case 'array':
       case 'object': {
-        return new FabricRecord(
-          node.entries.map((e) => [e.key, BaseJsonParser.#decode(e.value)]));
+        return null;
       }
     }
 

@@ -259,6 +259,24 @@ describe('Base64Url', () => {
     }
   });
 
+  describe('.decodeGroupsInto()', () => {
+    test('decodes whole groups of every count to 200 into an array at an offset, as the reference decodes them', () => {
+      const random = randomFrom(4);
+
+      for (let groups = 0; groups <= 200; groups++) {
+        const bytes  = randomBytes(random, groups * 3);
+        const text   = referenceEncode(bytes);
+        const offset = groups % 5;
+        const target = new Uint8Array(offset + bytes.length + 2).fill(7);
+
+        expect(Base64Url.decodeGroupsInto(text, target, offset))
+          .toBe(bytes.length);
+        expect([...target]).toStrictEqual(
+          [...Array(offset).fill(7), ...bytes, 7, 7]);
+      }
+    });
+  });
+
   describe('.encode()', () => {
     test('refuses bytes whose text would be longer than a string can be', () => {
       StringUtil._testing_withMaxLength(12, () => {

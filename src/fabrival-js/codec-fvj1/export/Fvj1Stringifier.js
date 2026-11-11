@@ -2,7 +2,9 @@ import { JsonText } from '@this/codec-json';
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
-import { Base64Url, StringUtil, TagSyntax, TwosComplement } from '@this/util';
+import {
+  Base64Url, FormatLimits, StringUtil, TagSyntax, TwosComplement
+} from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
@@ -15,6 +17,14 @@ import { Fvj1Util } from '#p/Fvj1Util';
  * a renderer may style. Both encode with the same code, which writes to an
  * {@link IntfOutputSink}; the two differ only in the sink they pass it, so
  * the plain path builds no spans at all.
+ *
+ * A value nested deeper than FVJ1 is read (`FormatLimits.MAX_DEPTH` levels,
+ * counted as the reader counts them: each array, record, and instance a
+ * level, and an escape or a standard type's state none) is refused, so that
+ * what is written reads back: the depth is counted down as the encoding
+ * descends, and the container that would pass the limit is refused before
+ * any of its text is written. The encoding is recursive, so a value within
+ * the limit is written with the engine's call stack.
  */
 export class Fvj1Stringifier {
   //
@@ -64,8 +74,11 @@ export class Fvj1Stringifier {
    *
    * @param {BaseFabricValue} array The array.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open here.
    */
-  static #array(array, out) {
+  static #array(array, out, levels) {
+    Fvj1Stringifier.#checkLevels(levels);
+
     const items = array.items();
 
     out.emit(SpanKind.DELIMITER, '[');
@@ -76,7 +89,7 @@ export class Fvj1Stringifier {
       }
 
       if (items.holeCount === 0) {
-        Fvj1Stringifier.#encode(items.element, out);
+        Fvj1Stringifier.#encode(items.element, out, levels - 1);
       } else {
         Fvj1Stringifier.#openTagged('/hole', out);
         out.emit(SpanKind.INTEGER, String(items.holeCount));
@@ -85,6 +98,19 @@ export class Fvj1Stringifier {
     }
 
     out.emit(SpanKind.DELIMITER, ']');
+  }
+
+  /**
+   * Checks that a container may open where the given number of levels may
+   * still open, refusing it if none may.
+   *
+   * @param {number} levels How many more levels of nesting may open.
+   * @throws {FabrivalRuntimeError} Thrown if none may.
+   */
+  static #checkLevels(levels) {
+    if (levels === 0) {
+      throw FabrivalRuntimeError.cannotWriteTooDeep(FormatLimits.MAX_DEPTH);
+    }
   }
 
   /**
@@ -103,8 +129,9 @@ export class Fvj1Stringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open here.
    */
-  static #encode(value, out) {
+  static #encode(value, out, levels) {
     const type = value.typeName;
 
     switch (type) {
@@ -200,17 +227,17 @@ export class Fvj1Stringifier {
       }
 
       case 'array': {
-        Fvj1Stringifier.#array(value, out);
+        Fvj1Stringifier.#array(value, out, levels);
         return;
       }
 
       case 'record': {
-        Fvj1Stringifier.#record(value, out);
+        Fvj1Stringifier.#record(value, out, levels);
         return;
       }
 
       case 'instance': {
-        Fvj1Stringifier.#instance(value, out);
+        Fvj1Stringifier.#instance(value, out, levels);
         return;
       }
     }
@@ -258,8 +285,9 @@ export class Fvj1Stringifier {
    *
    * @param {BaseFabricValue} instance The instance.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open here.
    */
-  static #instance(instance, out) {
+  static #instance(instance, out, levels) {
     const tag = instance.tag.string;
 
     if (!TagSyntax.isTypeTag(tag)) {
@@ -268,8 +296,9 @@ export class Fvj1Stringifier {
       throw FabrivalRuntimeError.fvj1TagIsStandardType(tag);
     }
 
+    Fvj1Stringifier.#checkLevels(levels);
     Fvj1Stringifier.#openTagged(tag, out);
-    Fvj1Stringifier.#encode(instance.payload, out);
+    Fvj1Stringifier.#encode(instance.payload, out, levels - 1);
     out.emit(SpanKind.DELIMITER, '}');
   }
 
@@ -291,12 +320,16 @@ export class Fvj1Stringifier {
   /**
    * Indicates whether a value is literal: representable as plain JSON with
    * nothing needing a tagged form, so that a record containing it may be
-   * written under `/quote`.
+   * written under `/quote`. A literal array or record nested past the given
+   * number of levels is refused here, as writing it would be.
    *
    * @param {BaseFabricValue} value The value.
+   * @param {number} levels How many more levels of nesting may open here.
    * @returns {boolean} `true` iff literal.
+   * @throws {FabrivalRuntimeError} Thrown if a literal container is nested
+   *   too deep.
    */
-  static #isLiteral(value) {
+  static #isLiteral(value, levels) {
     switch (value.typeName) {
       case 'null':
       case 'boolean':
@@ -312,9 +345,11 @@ export class Fvj1Stringifier {
         if (value.size !== value.length) {
           return false;
         }
+
+        Fvj1Stringifier.#checkLevels(levels);
         const items = value.items();
         while (items.next()) {
-          if (!Fvj1Stringifier.#isLiteral(items.element)) {
+          if (!Fvj1Stringifier.#isLiteral(items.element, levels - 1)) {
             return false;
           }
         }
@@ -322,8 +357,10 @@ export class Fvj1Stringifier {
       }
 
       case 'record': {
+        Fvj1Stringifier.#checkLevels(levels);
+
         for (const key of value.sortedKeys) {
-          if (!Fvj1Stringifier.#isLiteral(value.getOrNull(key))) {
+          if (!Fvj1Stringifier.#isLiteral(value.getOrNull(key), levels - 1)) {
             return false;
           }
         }
@@ -338,12 +375,14 @@ export class Fvj1Stringifier {
 
   /**
    * Encodes a literal value (see {@link #isLiteral}) as plain JSON, with no
-   * key reserved and no tagged forms.
+   * key reserved and no tagged forms. Its depth is what {@link #isLiteral}
+   * checked in finding it literal, so it is not checked again here.
    *
    * @param {BaseFabricValue} value The value.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open here.
    */
-  static #literal(value, out) {
+  static #literal(value, out, levels) {
     switch (value.typeName) {
       case 'array': {
         // A literal array has no holes (see `#isLiteral()`).
@@ -353,19 +392,19 @@ export class Fvj1Stringifier {
           if (items.index !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
-          Fvj1Stringifier.#literal(items.element, out);
+          Fvj1Stringifier.#literal(items.element, out, levels - 1);
         }
         out.emit(SpanKind.DELIMITER, ']');
         return;
       }
 
       case 'record': {
-        Fvj1Stringifier.#object(value, Fvj1Stringifier.#literal, out);
+        Fvj1Stringifier.#object(value, Fvj1Stringifier.#literal, out, levels);
         return;
       }
 
       default: {
-        Fvj1Stringifier.#encode(value, out);
+        Fvj1Stringifier.#encode(value, out, levels);
         return;
       }
     }
@@ -376,11 +415,13 @@ export class Fvj1Stringifier {
    * written by the given function.
    *
    * @param {BaseFabricValue} record The record.
-   * @param {(value: BaseFabricValue, out: IntfOutputSink) => void} writeValue
-   *   Writes one value.
+   * @param {(value: BaseFabricValue, out: IntfOutputSink, levels: number) =>
+   *   void} writeValue Writes one value.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open in the
+   *   record's place (which the caller has checked).
    */
-  static #object(record, writeValue, out) {
+  static #object(record, writeValue, out, levels) {
     const keys = record.sortedKeys;
 
     out.emit(SpanKind.DELIMITER, '{');
@@ -391,7 +432,7 @@ export class Fvj1Stringifier {
       }
       out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
       out.emit(SpanKind.PUNCTUATION, ':');
-      writeValue(record.getOrNull(keys[i]), out);
+      writeValue(record.getOrNull(keys[i]), out, levels - 1);
     }
 
     out.emit(SpanKind.DELIMITER, '}');
@@ -419,8 +460,11 @@ export class Fvj1Stringifier {
    *
    * @param {BaseFabricValue} record The record.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open here.
    */
-  static #record(record, out) {
+  static #record(record, out, levels) {
+    Fvj1Stringifier.#checkLevels(levels);
+
     let reserved = false;
 
     for (const key of record.sortedKeys) {
@@ -431,14 +475,14 @@ export class Fvj1Stringifier {
     }
 
     if (!reserved) {
-      Fvj1Stringifier.#object(record, Fvj1Stringifier.#encode, out);
-    } else if (Fvj1Stringifier.#isLiteral(record)) {
+      Fvj1Stringifier.#object(record, Fvj1Stringifier.#encode, out, levels);
+    } else if (Fvj1Stringifier.#isLiteral(record, levels)) {
       Fvj1Stringifier.#openTagged('/quote', out);
-      Fvj1Stringifier.#literal(record, out);
+      Fvj1Stringifier.#literal(record, out, levels);
       out.emit(SpanKind.DELIMITER, '}');
     } else {
       Fvj1Stringifier.#openTagged('/object', out);
-      Fvj1Stringifier.#object(record, Fvj1Stringifier.#encode, out);
+      Fvj1Stringifier.#object(record, Fvj1Stringifier.#encode, out, levels);
       out.emit(SpanKind.DELIMITER, '}');
     }
   }
@@ -480,7 +524,7 @@ export class Fvj1Stringifier {
     BaseFabricValue.mustBeValue(value);
 
     out.emit(SpanKind.PREFIX, Fvj1Util.PREFIX);
-    Fvj1Stringifier.#encode(value, out);
+    Fvj1Stringifier.#encode(value, out, FormatLimits.MAX_DEPTH);
   }
 
   static {

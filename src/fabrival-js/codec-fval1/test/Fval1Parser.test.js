@@ -6,6 +6,7 @@ import {
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
+import { FormatLimits } from '@this/util';
 
 const compact = (text) =>
   Fval1Stringifier.stringify(
@@ -758,5 +759,209 @@ describe('the tag size limits', () => {
         expect(() => Fval1Parser.parseOne(source)).toThrow(message);
       }
     }
+  });
+});
+
+describe('nesting depth', () => {
+  const MAX = FormatLimits.MAX_DEPTH;
+
+  /**
+   * Makes the text of `count` levels, each opened by `open` and closed by
+   * `close`, around `inner`.
+   *
+   * @param {string} open The text that opens a level.
+   * @param {string} inner The text at the bottom.
+   * @param {string} close The text that closes a level.
+   * @param {number} count How many levels.
+   * @returns {string} The text.
+   */
+  const nest = (open, inner, close, count) =>
+    open.repeat(count) + inner + close.repeat(count);
+
+  /**
+   * Gets the message of the nesting error located at a column of the first
+   * line.
+   *
+   * @param {number} column The column.
+   * @returns {string} The message.
+   */
+  const tooDeepAt = (column) =>
+    `1:${column}: Nesting too deep: more than ${MAX} levels.`;
+
+  /**
+   * Splits a text into chunks of seven characters, as an input arriving in
+   * pieces delivers it.
+   *
+   * @param {string} text The text.
+   * @yields {string} Each chunk.
+   */
+  const chunksOf = function* chunksOf(text) {
+    for (let at = 0; at < text.length; at += 7) {
+      yield text.slice(at, at + 7);
+    }
+  };
+
+  /**
+   * Gets what a function throws.
+   *
+   * @param {() => *} fn The function.
+   * @returns {*} What it throws.
+   */
+  const thrownBy = (fn) => {
+    try {
+      fn();
+    } catch (e) {
+      return e;
+    }
+    throw new Error('Expected a throw.');
+  };
+
+  const KEY_PAIR =
+    '##keyPair{algorithm:"A",privateKey:[:0x 02:],publicKey:[:0x 01:]}';
+
+  test('is 512 levels', () => {
+    expect(MAX).toBe(512);
+  });
+
+  // Each row's `open` is one level; `levels` says how many levels each
+  // `open` is.
+  test.each`
+    label                                  | open          | inner   | close   | levels
+    ${'arrays'}                            | ${'['}        | ${''}   | ${']'}  | ${1}
+    ${'records'}                           | ${'{a:'}      | ${'1'}  | ${'}'}  | ${1}
+    ${'instances, payload in parentheses'} | ${'#T@1('}    | ${'1'}  | ${')'}  | ${1}
+    ${'instances, array payload'}          | ${'#T@1['}    | ${''}   | ${']'}  | ${2}
+    ${'instances, record payload'}         | ${'#T@1{a:'}  | ${'1'}  | ${'}'}  | ${2}
+    ${'arrays with holes'}                 | ${'[void,'}   | ${'1'}  | ${']'}  | ${1}
+  `('$label: read at the limit, and refused one level past it at its opening token, whole or in chunks', ({ open, inner, close, levels }) => {
+    const atLimit = nest(open, inner, close, MAX / levels);
+    const past    = nest(open, inner, close, (MAX / levels) + 1);
+    const message = tooDeepAt(((MAX / levels) * open.length) + 1);
+
+    expect(compact(atLimit)).toBe(atLimit);
+    expect(compact(chunksOf(atLimit))).toBe(atLimit);
+    expect(() => Fval1Parser.parseOne(past)).toThrow(message);
+    expect(() => Fval1Parser.parseOne(chunksOf(past))).toThrow(message);
+  });
+
+  test.each`
+    label       | empty
+    ${'array'}  | ${'[]'}
+    ${'record'} | ${'{}'}
+  `('an empty $label is a level', ({ empty }) => {
+    const text = nest('[', empty, ']', MAX - 1);
+
+    expect(compact(text)).toBe(text);
+    expect(() => Fval1Parser.parseOne(nest('[', empty, ']', MAX)))
+      .toThrow(tooDeepAt(MAX + 1));
+  });
+
+  test('refuses the opening token of the level past the limit, even when what follows it is malformed', () => {
+    expect(() => Fval1Parser.parseOne('['.repeat(MAX) + '[,'))
+      .toThrow(tooDeepAt(MAX + 1));
+    expect(() => Fval1Parser.parseOne('['.repeat(MAX) + '# T@1(1)'))
+      .toThrow(tooDeepAt(MAX + 1));
+  });
+
+  test('counts every kind of container as a level, mixed', () => {
+    // Five levels: an array, a record, an instance with its payload in
+    // parentheses, and an instance with an array payload (two).
+    const open  = '[{a:#T@1(#T@1[void,';
+    const close = '])}]';
+    const units = Math.floor(MAX / 5);
+    const rest  = MAX - (units * 5);
+    const head  = open.repeat(units) + '['.repeat(rest);
+    const tail  = ']'.repeat(rest) + close.repeat(units);
+
+    expect(compact(head + '1' + tail)).toBe(head + '1' + tail);
+    expect(() => Fval1Parser.parseOne(head + '{a:1}' + tail))
+      .toThrow(tooDeepAt(head.length + 1));
+  });
+
+  test('closes levels as it goes: siblings each reach the limit', () => {
+    const sibling = nest('[', '', ']', MAX - 1);
+    const array   = `[${sibling},${sibling},${sibling}]`;
+    const record  = `{a:${sibling},b:${sibling}}`;
+    const payload = `#T@1${sibling}`;
+
+    expect(compact(array)).toBe(array);
+    expect(compact(record)).toBe(record);
+    expect(compact(payload)).toBe(payload);
+
+    const deeper = nest('[', '', ']', MAX);
+    const after  = `[${sibling},${sibling},${deeper}]`;
+    const column = (2 * (sibling.length + 1)) + 1 + MAX;
+
+    expect(() => Fval1Parser.parseOne(after)).toThrow(tooDeepAt(column));
+  });
+
+  test('refuses text far past the limit at the same opening token', () => {
+    for (const [open, inner, close] of [['[', '', ']'], ['{a:', '1', '}'], ['#T@1(', '1', ')']]) {
+      const text = nest(open, inner, close, 100_000);
+
+      expect(() => Fval1Parser.parseOne(text))
+        .toThrow(tooDeepAt((MAX * open.length) + 1));
+    }
+  });
+
+  test('reads a primitive form at the limit: neither the form nor the container that is its payload is a level', () => {
+    const atLimit = nest('[', KEY_PAIR, ']', MAX);
+
+    expect(compact(atLimit)).toBe(atLimit);
+    expect(compact(nest('[', '##integer(5)', ']', MAX)))
+      .toBe(nest('[', '5', ']', MAX));
+  });
+
+  test('reads a chain of primitive forms of any length, since none is a level', () => {
+    expect(compact(nest('##integer(', '5', ')', 100_000))).toBe('5');
+  });
+
+  test('counts a container inside a primitive form\'s payload from the form\'s level', () => {
+    const form = '##keyPair{algorithm:[1]}';
+
+    // In range, so the payload is what is refused.
+    expect(() => Fval1Parser.parseOne(nest('[', form, ']', MAX - 1)))
+      .toThrow(`1:${MAX - 1 + 10}: Bad payload for \`keyPair\`: \`algorithm\` must be a value of type \`string\`; got \`array\`.`);
+    expect(() => Fval1Parser.parseOne(nest('[', form, ']', MAX)))
+      .toThrow(tooDeepAt(MAX + form.indexOf('[') + 1));
+  });
+
+  test('locates the refusal by line and column through whitespace and comments', () => {
+    const lines  = '[ // a level\n'.repeat(MAX) + '  /* one more: */ [ 1 ]';
+    const blocks = '{ /* k */ a : '.repeat(MAX + 1) + '1' + ' }'.repeat(MAX + 1);
+
+    expect(() => Fval1Parser.parseOne(lines))
+      .toThrow(`${MAX + 1}:19: Nesting too deep: more than ${MAX} levels.`);
+    expect(() => Fval1Parser.parseOne(blocks))
+      .toThrow(tooDeepAt((MAX * 14) + 1));
+    expect(compact('[ // a level\n'.repeat(MAX) + ']'.repeat(MAX)))
+      .toBe(nest('[', '', ']', MAX));
+  });
+
+  test('with minimal errors, refuses with the bare message', () => {
+    const error = thrownBy(() =>
+      Fval1Parser.parseOne(nest('[', '', ']', MAX + 1), 'f', { errors: 'minimal' }));
+
+    expect(error).toBeInstanceOf(FabrivalSyntaxError);
+    expect(error.message).toBe(`Nesting too deep: more than ${MAX} levels.`);
+    expect([error.line, error.column]).toStrictEqual([null, null]);
+  });
+
+  test('counts each value of a series afresh', () => {
+    const atLimit = nest('[', '', ']', MAX);
+    const values  = [...Fval1Parser.parseStream(`${atLimit}\n${atLimit}`)];
+
+    expect(values.length).toBe(2);
+
+    const error = thrownBy(() =>
+      [...Fval1Parser.parseStream(`${atLimit}\n${nest('[', '', ']', MAX + 1)}`)]);
+
+    expect(error.message).toBe(`2:${MAX + 1}: Nesting too deep: more than ${MAX} levels.`);
+    expect(error.valueIndex).toBe(1);
+  });
+
+  test('locates a duplicate key in a record at the limit', () => {
+    expect(() => Fval1Parser.parseOne(nest('[', '{a:1,a:2}', ']', MAX - 1)))
+      .toThrow(`1:${MAX - 1 + 6}: Duplicate key: \`a\`.`);
   });
 });

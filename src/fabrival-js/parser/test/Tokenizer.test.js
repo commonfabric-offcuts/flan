@@ -5,7 +5,7 @@ import { FabricInteger, FabricString } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
 import { CharStream, Token } from '@this/lexer';
-import { IdentifierUtil, StringUtil } from '@this/util';
+import { Base64Url, IdentifierUtil, StringUtil } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
@@ -56,6 +56,19 @@ describe('CharStream', () => {
     stream.advance();
     expect(stream.atEnd).toBe(true);
     expect(stream.peek()).toBe('');
+  });
+
+  test('counts a column per code point in a long line, a pair split between chunks once, and lone halves each once', () => {
+    const ascii  = 'a'.repeat(1000);
+    const chunks = [
+      `x${ascii}\ud800`, `b${ascii}\udc00y`, `\ud83d`, `\ude00${ascii}`
+    ];
+    const stream = new CharStream(chunks[Symbol.iterator]());
+
+    // `x`, the run, and a lone high half; `b`, the run, a lone low half,
+    // and `y`; a pair split between chunks; the run.
+    stream.advance(chunks.join('').length);
+    expect(stream.location.column).toBe(1 + 1002 + 1003 + 1 + 1000);
   });
 
   test('counts a newline, a carriage return, or the pair as one line break', () => {
@@ -133,6 +146,23 @@ describe('CharStream', () => {
     expect(stream.match(/\[:|\[/y, 2)).toBe('[:');
     expect(stream.match(/\[:|\[/y, 2)).toBeNull();
     expect(stream.peek()).toBe('x');
+  });
+
+  test('matches over the buffered text only, pulling a chunk only when none is buffered', () => {
+    const stream = new CharStream(['ab c', 'd ef', ' g'][Symbol.iterator]());
+    const regex  = /[a-z][a-z ]*[ ]/y;
+
+    expect(stream.matchBuffered(regex)).toBe('ab ');
+    // `c` is buffered, and the regex cannot match it alone.
+    expect(stream.matchBuffered(regex)).toBeNull();
+    expect(stream.peek()).toBe('c');
+    stream.advance();
+    // Nothing is buffered, so the next chunk is pulled.
+    expect(stream.matchBuffered(regex)).toBe('d ');
+    expect(stream.matchBuffered(/x/y)).toBeNull();
+    expect(stream.scanRun(/[a-z]*/y)).toBe('ef');
+    expect(stream.matchBuffered(regex)).toBeNull();
+    expect(stream.peek()).toBe(' ');
   });
 
   test('notes a token start, to read its text and to rewind to it', () => {
@@ -709,6 +739,42 @@ describe('the special-context tokenizers', () => {
 
     expect(b64.next()).toMatchObject({ kind: 'base64url', value: 'AB+/==' });
     expect(b64.next().isPunctuation(':]')).toBe(true);
+  });
+
+  test('HexTokenizer reads the whole runs the stream has buffered as one token, and leaves the rest', () => {
+    const stream = new CharStream(
+      [' 0102 abCD\n 03', '04 05 /* c */ 06 0g :]'][Symbol.iterator]());
+    const hex    = new HexTokenizer(stream);
+
+    expect(hex.nextRuns())
+      .toMatchObject({ kind: 'hexRuns', text: '0102 abCD\n ' });
+    // A run the buffer cuts off is left to `next()`.
+    expect(hex.nextRuns()).toBeNull();
+    expect(hex.next()).toMatchObject({ kind: 'hexRun', value: '0304' });
+    // A comment ends the runs; one before them is skipped, as before any
+    // token.
+    expect(hex.nextRuns()).toMatchObject({ text: '05 ' });
+    expect(hex.nextRuns()).toMatchObject({ text: '06 ' });
+    // A run with a character that is not a hex digit is left to `next()`.
+    expect(hex.nextRuns()).toBeNull();
+    expect(hex.next()).toMatchObject({ kind: 'hexRun', value: '0g' });
+    expect(hex.nextRuns()).toBeNull();
+    expect(hex.next().isPunctuation(':]')).toBe(true);
+  });
+
+  test('Base64UrlTokenizer reads the whole runs the stream has buffered as one token, and leaves the rest', () => {
+    const stream = new CharStream(' AQ-_ ID\r\n AB+C AQ== AQ:]');
+    const b64    = new Base64UrlTokenizer(stream);
+
+    expect(b64.nextRuns())
+      .toMatchObject({ kind: 'base64urlRuns', text: 'AQ-_ ID\r\n ' });
+    expect(b64.nextRuns()).toBeNull();
+    expect(b64.next()).toMatchObject({ kind: 'base64url', value: 'AB+C' });
+    expect(b64.nextRuns()).toBeNull();
+    expect(b64.next()).toMatchObject({ kind: 'base64url', value: 'AQ==' });
+    // A run with no whitespace after it.
+    expect(b64.nextRuns()).toBeNull();
+    expect(b64.next()).toMatchObject({ kind: 'base64url', value: 'AQ' });
   });
 
   test('hand unrecognized text to the fallback tokenizer, and otherwise report the character', () => {
@@ -1493,6 +1559,21 @@ describe('tokens and integers past this implementation\'s limits', () => {
     });
   });
 
+  test.each`
+  text                                        | at
+  ${'[: 0x 1 2 3 4 5 6 7 8 9 a b :]'}         | ${27}
+  ${'[: 0x 1 2 3 4 5 6 7 8 9 a b c d e f :]'} | ${27}
+  ${'[: base64 A A A A A A A A A A A A :]'}   | ${31}
+  ${'[: x: A A A A A A A A A A A A A A :]'}   | ${27}
+  `('a hash form of many runs is refused at the run that passes the limit, however many are read at once: `$text`', ({ text, at }) => {
+    withMaxLength(() => {
+      for (const source of [text, chunkySource(text)]) {
+        expect(() => Fval1Parser.parseOne(source))
+          .toThrow(`1:${at}: Payload too long: more than 10 digits.`);
+      }
+    });
+  });
+
   test('a record whose text is too long to keep has a repeated key located at its start', () => {
     const text = '{a: 1, a: 2}';
 
@@ -1500,6 +1581,42 @@ describe('tokens and integers past this implementation\'s limits', () => {
     withMaxLength(() => {
       expect(() => Fval1Parser.parseOne(text)).toThrow('1:1: Duplicate key');
     });
+  });
+
+  test.each`
+  length
+  ${3}
+  ${255}
+  ${256}
+  ${(64 * 1024) + 10}
+  `('reads a hex or binary literal of $length digits, short or long, and refuses one with anything else among them', ({ length }) => {
+    const hex     = '1' + 'f'.repeat(length - 1);
+    const bin     = '1' + '0'.repeat(length - 1);
+    const valueOf = (text) =>
+      /** @type {FabricInteger} */ (Fval1Parser.parseOne(text)).value;
+
+    expect(valueOf(`0x${hex}`)).toBe(BigInt(`0x${hex}`));
+    expect(valueOf(`-0X${hex.toUpperCase()}`)).toBe(-BigInt(`0x${hex}`));
+    expect(valueOf(`0b${bin}`)).toBe(BigInt(`0b${bin}`));
+    expect(valueOf(`0x${hex.slice(0, 2)}_${hex.slice(2)}`))
+      .toBe(BigInt(`0x${hex}`));
+
+    // Positions at the ends, the middle, and around 64 Ki digits in, where
+    // a long literal's digits are split to be checked.
+    const positions = [0, 1, length >> 1, length - 2, length - 1]
+      .concat((length > (64 * 1024)) ? [(64 * 1024) - 1, 64 * 1024] : []);
+
+    for (const at of positions) {
+      for (const [prefix, digits, bad] of [['0x', hex, 'g'], ['0b', bin, '2']]) {
+        const text = `${prefix}${digits.slice(0, at)}${bad}${digits.slice(at + 1)}`;
+
+        expect(() => Fval1Parser.parseOne(text))
+          .toThrow(`1:1: Invalid number: \`${text}\`.`);
+      }
+    }
+
+    expect(() => Fval1Parser.parseOne(`0x${hex}_`))
+      .toThrow(`1:1: Invalid number: \`0x${hex}_\`.`);
   });
 
   describe('an integer of more bits than an integer can have', () => {
@@ -1561,5 +1678,112 @@ describe('tokens and integers past this implementation\'s limits', () => {
         }
       });
     });
+  });
+});
+
+describe('a hash form payload in many runs', () => {
+  /**
+   * Makes a deterministic pseudo-random number generator: Tommy Ettinger's
+   * `mulberry32`, as in the benchmark documents.
+   *
+   * @param {number} seed The seed.
+   * @returns {() => number} A function returning floats in `[0, 1)`.
+   */
+  function randomFrom(seed) {
+    let state = seed >>> 0;
+
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * Splits text into chunks of a given size.
+   *
+   * @param {string} text The text.
+   * @param {number} size The size.
+   * @returns {Iterator<string>} The chunks.
+   */
+  const chunksOf = (text, size) => {
+    const chunks = [];
+
+    for (let at = 0; at < text.length; at += size) {
+      chunks.push(text.slice(at, at + size));
+    }
+
+    return chunks[Symbol.iterator]();
+  };
+
+  /**
+   * Lays digits out in runs of random lengths, separated by a random choice
+   * of whitespace and comments.
+   *
+   * @param {string} digits The digits.
+   * @param {() => number} random The generator.
+   * @param {number} most The longest run.
+   * @returns {string} The text.
+   */
+  const raggedOf = (digits, random, most) => {
+    const separators = [' ', '\n  ', '\r\n', '\t', ' /* c */ ', ' // c\n'];
+    let   result     = '';
+
+    for (let at = 0; at < digits.length;) {
+      const length = 1 + Math.floor(random() * most);
+
+      result += digits.slice(at, at + length)
+        + separators[Math.floor(random() * separators.length)];
+      at += length;
+    }
+
+    return result;
+  };
+
+  const random = randomFrom(58);
+  const bytes  =
+    Uint8Array.from({ length: 3000 }, () => Math.floor(random() * 256));
+  const hex    = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const b64    = Base64Url.encode(bytes);
+  const mixed  = hex.replace(/[a-f]/g, (c, i) => ((i % 3) ? c : c.toUpperCase()));
+
+  test.each`
+  what                              | text
+  ${'one run'}                      | ${`[: 0x ${hex} :]`}
+  ${'groups of 8, lines of 64'}     | ${`[: 0x\n${hex.replace(/.{1,64}/g, (l) => `  ${l.replace(/(.{8})(?=.)/g, '$1 ')}\n`)}:]`}
+  ${'uppercase groups'}             | ${`[: 0X ${hex.toUpperCase().replace(/(.{8})/g, '$1 ')} :]`}
+  ${'mixed case, ragged runs'}      | ${`[: 0x ${raggedOf(mixed, random, 11)}:]`}
+  ${'single digits'}                | ${`[: 0x ${hex.split('').join(' ')} :]`}
+  ${'base64, one run'}              | ${`[: base64 ${b64} :]`}
+  ${'base64, lines of 48'}          | ${`[: base64\n${b64.replace(/.{1,48}/g, '  $&\n')}:]`}
+  ${'base64, ragged runs'}          | ${`[: base64 ${raggedOf(b64, random, 7)}:]`}
+  ${'a hash, ragged runs'}          | ${`[: x: ${raggedOf(b64, random, 5)}:]`}
+  `('reads the same bytes in every chunking: $what', ({ text }) => {
+    for (const source of [text, chunkySource(text), chunksOf(text, 7),
+      chunksOf(text, 100), chunksOf(text, 1000)]) {
+      const value = /** @type {*} */ (Fval1Parser.parseOne(source));
+      const read  = (value.typeName === 'hash') ? value.bytes.value : value.value;
+
+      expect([...read]).toStrictEqual([...bytes]);
+    }
+  });
+
+  test.each`
+  what                                       | text                                                | message
+  ${'an odd count, mixed case, after many runs'} | ${`[: 0x ${raggedOf(mixed.slice(0, 501), random, 9)}:]`} | ${`1:7: Odd number of hex digits: \`${mixed.slice(0, 501)}\`.`}
+  ${'a bad digit after many runs'}           | ${`[: 0x ${'ab '.repeat(20)}0g :]`}              | ${'1:67: Invalid hex digits: `0g`.'}
+  ${'a bad digit in a long run after many'}  | ${`[: 0x ${'ab '.repeat(20)}${'0'.repeat(300)}_ :]`} | ${`1:67: Invalid hex digits: \`${'0'.repeat(300)}_\`.`}
+  ${'a comma after many runs'}               | ${`[: 0x ${'ab '.repeat(20)}, :]`}               | ${'1:67: Unexpected token `,`; expected hex digits or `:]`.'}
+  ${'a standard character after many runs'}  | ${`[: base64 ${'AQID '.repeat(20)}A+ AQ :]`}     | ${'1:11: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.'}
+  ${'padding after many runs'}               | ${`[: base64 ${'AQID '.repeat(20)}AQ== :]`}      | ${'1:11: Invalid base64 payload: Padding is not allowed.'}
+  ${'a bad length after many runs'}          | ${`[: base64 ${'AQID '.repeat(20)}A :]`}         | ${'1:11: Invalid base64 payload: Invalid base64url length.'}
+  ${'leftover bits after many runs'}         | ${`[: x: ${'AQID '.repeat(20)}AB :]`}            | ${'1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
+  `('reports the same error in every chunking: $what', ({ text, message }) => {
+    for (const source of [text, chunkySource(text), chunksOf(text, 7),
+      chunksOf(text, 100)]) {
+      expect(() => Fval1Parser.parseOne(source)).toThrow(message);
+    }
   });
 });

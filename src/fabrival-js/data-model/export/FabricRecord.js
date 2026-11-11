@@ -76,6 +76,11 @@ export class FabricRecord extends BaseFabricValue {
 
   /** @override */
   _impl_equals(other) {
+    return this._prot_containerEquals(other);
+  }
+
+  /** @override */
+  _impl_equalsShallow(other, pending) {
     if (this.#sortedKeys.length !== other.sortedKeys.length) {
       return false;
     }
@@ -83,7 +88,8 @@ export class FabricRecord extends BaseFabricValue {
     for (const [key, value] of this.#properties) {
       const otherValue = other.getOrNull(key);
 
-      if ((otherValue === null) || !value.equals(otherValue)) {
+      if ((otherValue === null)
+          || !this._prot_equalsOrDefer(value, otherValue, pending)) {
         return false;
       }
     }
@@ -130,6 +136,9 @@ export class FabricRecord extends BaseFabricValue {
   // A structural type: no primitive form.
   /** @override */
   static HAS_PRIMITIVE_FORM = false;
+
+  /** @override */
+  static IS_CONTAINER = true;
 
   static {
     this._prot_register();

@@ -14,7 +14,9 @@
 # `fvi`'s per-value loop, in-process, and hashing with `.hash`) over a set
 # of generated documents (a
 # record-heavy array, an array of numbers, an array of long strings, a stream
-# of small values, and a record-heavy array with tags for keys), and reports
+# of small values, a record-heavy array with tags for keys, and an array of
+# records rich in hashes, `bytes`, and integers, which the JSON cases skip),
+# and reports
 # megabytes of text per second and values per second; and the
 # micro-benchmarks among them (the tag syntax predicates, parsing an
 # identifier-dense Flan program, and the terminal renderer wrapping very

@@ -1,8 +1,11 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { JsonParser, JsonStringifier, JsonText } from '@this/codec-json';
-import { FabricArray, FabricFloat, FabricGlobals, FabricString } from '@this/data-model';
+import {
+  FabricArray, FabricFloat, FabricGlobals, FabricRecord, FabricString
+} from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
+import { FormatLimits } from '@this/util';
 
 const write = (literal) =>
   JsonStringifier.stringify(Fval1Parser.parseOne(literal));
@@ -233,5 +236,69 @@ describe('arrays with holes', () => {
     builder.addHoles(1);
     expect(() => JsonStringifier.stringify(builder.build()))
       .toThrow('Cannot write an array with holes as JSON.');
+  });
+});
+
+describe('nesting depth', () => {
+  const MAX      = FormatLimits.MAX_DEPTH;
+  const TOO_DEEP = `Cannot write the value: nesting too deep: more than ${MAX} levels.`;
+
+  /**
+   * Wraps a value in a number of levels, each made by a function.
+   *
+   * @param {(v: *) => *} make Makes one level around a value.
+   * @param {*} inner The value at the bottom.
+   * @param {number} count How many levels.
+   * @returns {*} The value.
+   */
+  const nest = (make, inner, count) => {
+    let value = inner;
+
+    for (let i = 0; i < count; i++) {
+      value = make(value);
+    }
+
+    return value;
+  };
+
+  const ONE    = new FabricFloat(1);
+  const array  = (v) => new FabricArray([v]);
+  const record = (v) => new FabricRecord([['a', v]]);
+
+  test.each`
+    label        | make                         | levels
+    ${'arrays'}  | ${array}                     | ${1}
+    ${'objects'} | ${record}                    | ${1}
+    ${'mixed'}   | ${(v) => array(record(v))}   | ${2}
+  `('$label: written at the limit in both forms, and refused one level past it', ({ make, levels }) => {
+    const atLimit = nest(make, ONE, MAX / levels);
+    const past    = array(atLimit);
+
+    for (const form of JsonStringifier.FORMS) {
+      const text = JsonStringifier.stringify(atLimit, form);
+
+      expect(JsonParser.parseOne(text).equals(atLimit)).toBe(true);
+      expect(JsonStringifier.spans(atLimit, form).map((sp) => sp.text).join(''))
+        .toBe(text);
+      expect(() => JsonStringifier.stringify(past, form))
+        .toThrow(FabrivalRuntimeError);
+      expect(() => JsonStringifier.stringify(past, form)).toThrow(TOO_DEEP);
+      expect(() => JsonStringifier.spans(past, form)).toThrow(TOO_DEEP);
+    }
+  });
+
+  test('closes levels as it goes: siblings each reach the limit', () => {
+    const sibling = nest(array, ONE, MAX - 1);
+    const value   = new FabricArray([sibling, sibling]);
+
+    expect(JsonParser.parseOne(JsonStringifier.stringify(value))
+      .equals(value)).toBe(true);
+    expect(() => JsonStringifier.stringify(
+      new FabricArray([sibling, array(sibling)]))).toThrow(TOO_DEEP);
+  });
+
+  test('refuses a value far past the limit as quickly', () => {
+    expect(() => JsonStringifier.stringify(nest(record, ONE, 100_000)))
+      .toThrow(TOO_DEEP);
   });
 });

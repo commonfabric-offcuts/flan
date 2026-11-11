@@ -1,6 +1,7 @@
 import { BaseFabricValue, FabricArray } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
+import { FormatLimits } from '@this/util';
 
 import { JsonText } from '#x/JsonText';
 
@@ -22,6 +23,13 @@ import { JsonText } from '#x/JsonText';
  * arrays have a JSON form. Anything else, an `integer` included, is a
  * runtime error: JSON has one kind of number, and it is the float, so a
  * conversion would hide the type. Death before confusion!
+ *
+ * A value nested deeper than JSON is read (`FormatLimits.MAX_DEPTH` levels,
+ * each array and object a level) is refused, so that what is written reads
+ * back: the depth is counted down as the layout descends, and the container
+ * that would pass the limit is refused before any of its text is written.
+ * The layout is recursive, so a value within the limit is written with the
+ * engine's call stack.
  */
 export class JsonStringifier {
   //
@@ -137,23 +145,29 @@ export class JsonStringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open here.
    */
-  static #compact(value, out) {
+  static #compact(value, out, levels) {
     switch (value.typeName) {
       case 'array': {
+        JsonStringifier.#checkLevels(levels);
+
         const items = value.items();
         out.emit(SpanKind.DELIMITER, '[');
         while (items.next()) {
           if (items.index !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
-          JsonStringifier.#compact(JsonStringifier.#elementOf(items), out);
+          JsonStringifier.#compact(
+            JsonStringifier.#elementOf(items), out, levels - 1);
         }
         out.emit(SpanKind.DELIMITER, ']');
         return;
       }
 
       case 'record': {
+        JsonStringifier.#checkLevels(levels);
+
         const keys = value.sortedKeys;
         out.emit(SpanKind.DELIMITER, '{');
         for (let i = 0; i < keys.length; i++) {
@@ -162,7 +176,7 @@ export class JsonStringifier {
           }
           out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
           out.emit(SpanKind.PUNCTUATION, ':');
-          JsonStringifier.#compact(value.getOrNull(keys[i]), out);
+          JsonStringifier.#compact(value.getOrNull(keys[i]), out, levels - 1);
         }
         out.emit(SpanKind.DELIMITER, '}');
         return;
@@ -172,6 +186,19 @@ export class JsonStringifier {
         JsonStringifier.#atom(value, out);
         return;
       }
+    }
+  }
+
+  /**
+   * Checks that an array or object may open where the given number of levels
+   * may still open, refusing it if none may.
+   *
+   * @param {number} levels How many more levels of nesting may open.
+   * @throws {FabrivalRuntimeError} Thrown if none may.
+   */
+  static #checkLevels(levels) {
+    if (levels === 0) {
+      throw FabrivalRuntimeError.cannotWriteTooDeep(FormatLimits.MAX_DEPTH);
     }
   }
 
@@ -225,10 +252,13 @@ export class JsonStringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} indent The indentation of the value's nesting level.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open here.
    */
-  static #indented(value, indent, out) {
+  static #indented(value, indent, out, levels) {
     switch (value.typeName) {
       case 'array': {
+        JsonStringifier.#checkLevels(levels);
+
         const items = value.items();
         const inner = indent + JsonStringifier.#INDENT;
         out.emit(SpanKind.DELIMITER, '[');
@@ -238,7 +268,7 @@ export class JsonStringifier {
           }
           out.newline(inner);
           JsonStringifier.#indented(
-            JsonStringifier.#elementOf(items), inner, out);
+            JsonStringifier.#elementOf(items), inner, out, levels - 1);
         }
         if (items.index !== 0) {
           out.newline(indent);
@@ -248,6 +278,8 @@ export class JsonStringifier {
       }
 
       case 'record': {
+        JsonStringifier.#checkLevels(levels);
+
         const keys  = value.sortedKeys;
         const inner = indent + JsonStringifier.#INDENT;
         out.emit(SpanKind.DELIMITER, '{');
@@ -259,7 +291,8 @@ export class JsonStringifier {
           out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
           out.emit(SpanKind.PUNCTUATION, ':');
           out.emit(SpanKind.WHITESPACE, ' ');
-          JsonStringifier.#indented(value.getOrNull(keys[i]), inner, out);
+          JsonStringifier.#indented(
+            value.getOrNull(keys[i]), inner, out, levels - 1);
         }
         if (keys.length !== 0) {
           out.newline(indent);
@@ -288,12 +321,12 @@ export class JsonStringifier {
 
     switch (form) {
       case JsonStringifier.SIMPLE_INDENTED: {
-        JsonStringifier.#indented(value, '', out);
+        JsonStringifier.#indented(value, '', out, FormatLimits.MAX_DEPTH);
         return;
       }
 
       case JsonStringifier.COMPACT: {
-        JsonStringifier.#compact(value, out);
+        JsonStringifier.#compact(value, out, FormatLimits.MAX_DEPTH);
         return;
       }
     }

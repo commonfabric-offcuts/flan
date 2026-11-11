@@ -52,3 +52,47 @@ describe('SpanSink', () => {
     expect(out.spans.length).toBe(2);
   });
 });
+
+describe('SpanSink.emitLines()', () => {
+  /**
+   * Writes text in lines and groups the piece-by-piece way, as the reference
+   * that `emitLines()` is checked against.
+   *
+   * @param {SpanSink} out Where to write.
+   * @param {string} text The text.
+   * @param {number} lineLength The line length.
+   * @param {number} groupLength The group length.
+   * @param {string} indentation The indentation.
+   */
+  function referenceLines(out, text, lineLength, groupLength, indentation) {
+    for (let line = 0; line < text.length; line += lineLength) {
+      out.newline(indentation);
+      const lineText = text.slice(line, line + lineLength);
+      for (let g = 0; g < lineText.length; g += groupLength) {
+        if (g !== 0) {
+          out.emit(SpanKind.WHITESPACE, ' ');
+        }
+        out.emit(SpanKind.BYTES, lineText.slice(g, g + groupLength));
+      }
+    }
+  }
+
+  test.each`
+  length | lineLength | groupLength | indentation
+  ${0}   | ${64}      | ${8}        | ${'  '}
+  ${1}   | ${64}      | ${8}        | ${'  '}
+  ${8}   | ${64}      | ${8}        | ${''}
+  ${9}   | ${64}      | ${8}        | ${'    '}
+  ${64}  | ${64}      | ${8}        | ${'  '}
+  ${65}  | ${64}      | ${8}        | ${'  '}
+  ${200} | ${48}      | ${48}       | ${'  '}
+  `('makes the spans newline, emit, and a space between groups would: $length in lines of $lineLength, groups of $groupLength', ({ length, lineLength, groupLength, indentation }) => {
+    const text     = 'abcdefghij'.repeat(25).slice(0, length);
+    const out      = new SpanSink();
+    const expected = new SpanSink();
+
+    out.emitLines(SpanKind.BYTES, text, lineLength, groupLength, indentation);
+    referenceLines(expected, text, lineLength, groupLength, indentation);
+    expect(kindsOf(out.spans)).toStrictEqual(kindsOf(expected.spans));
+  });
+});

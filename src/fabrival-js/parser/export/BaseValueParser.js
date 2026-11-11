@@ -6,16 +6,19 @@ import {
 import {
   FabrivalInternalError, FabrivalSyntaxError, PrimitivePayloadProblem
 } from '@this/error';
-import { TextBuilder } from '@this/lexer';
-import { Base64Url, Hex, StringUtil, TagSyntax } from '@this/util';
+import { FormatLimits, StringUtil, TagSyntax } from '@this/util';
 
+import { Base64UrlPayload } from '#p/Base64UrlPayload';
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
+import { HexPayload } from '#p/HexPayload';
 import { HexTokenizer } from '#p/HexTokenizer';
+import { ValueFrame } from '#p/ValueFrame';
 import { ValueTokenizer } from '#p/ValueTokenizer';
 import { BaseParser } from '#x/BaseParser';
 import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
 
 /** @typedef {import('@this/lexer').Token} Token */
+/** @typedef {InstanceType<typeof FabricArray.Builder>} ArrayBuilder */
 
 /**
  * Base class for the parsers of `FabricValue` literal text: the productions the
@@ -47,6 +50,11 @@ import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
  * which the concrete grammar makes from the parts this class hands it
  * ({@link #_impl_construct}). One with none is a value, made here exactly
  * as it would be with no such grammar.
+ *
+ * Containers are read by a loop over a stack of the containers open (see
+ * {@link #valueFrom}), so text is read to `FormatLimits.MAX_DEPTH` levels of
+ * nesting whatever room the engine's call stack has, and refused past that.
+ * Reading recurses only into a part, which the concrete grammar reads.
  *
  * Every character and token this class reads comes through
  * {@link BaseParser}'s seams: the `CharStream` (`_prot_stream`), the
@@ -243,61 +251,146 @@ export class BaseValueParser extends BaseParser {
    * its tokens. At a value position of a compound literal, a part (see
    * {@link #_impl_parsePart}) is admitted in its place.
    *
-   * @param {object} token The first token.
+   * Containers are read by a loop over a stack of `ValueFrame`s, one per
+   * open container, so that the depth of what is read is bounded by memory,
+   * not by the engine's call stack. Each step either finishes a value, which
+   * goes to the innermost open container (or is the result, when none is
+   * open), or opens a container and asks for the first value inside it. The
+   * loop counts levels as containers open (see `ValueFrame`'s `depth`) and
+   * refuses one past `FormatLimits.MAX_DEPTH` at its opening token. A part
+   * is the concrete grammar's to read, and any value it reads is read by a
+   * loop of its own, whose count starts again from zero.
+   *
+   * @param {Token} token The first token.
    * @param {?string} [position] The value position (as
    *   {@link #_impl_parsePart} names them), if this is one.
    * @returns {BaseFabricValue|object} The value, the construction, or the
    *   part.
    */
   #valueFrom(token, position = null) {
-    switch (token.kind) {
-      case 'string': {
-        return new FabricString(token.value);
-      }
+    /** @type {Array<ValueFrame>} */
+    const stack = [];
 
-      case 'symbol': {
-        return new FabricSymbol(token.value);
-      }
+    for (;;) {
+      let result = this.#begin(token, position, stack);
 
-      case 'number': {
-        return BaseValueParser.#valueFromNumber(token);
-      }
-
-      case 'word': {
-        return BaseValueParser.#valueFromKeyword(token);
-      }
-
-      case 'punctuation': {
-        switch (token.text) {
-          case '[': {
-            return this.#parseArrayRest();
-          }
-
-          case '{': {
-            return this.#parseRecordRest(token);
-          }
-
-          case '#': {
-            return this.#parseInstanceRest(token);
-          }
-
-          case '##': {
-            return this.#parsePrimitiveFormRest(token);
-          }
-
-          case BaseValueParser.HASH_FORM_OPENER: {
-            return this.#parseHashFormRest();
-          }
-
-          case '(': {
-            return this.#partOrMismatch(position, token, 'a value');
-          }
+      while (result !== BaseValueParser.#WANTS_VALUE) {
+        if (stack.length === 0) {
+          return result;
         }
-        break;
+
+        result = this.#feed(stack[stack.length - 1], result, stack);
+      }
+
+      // The innermost frame wants a value, and says where it starts.
+      const top = stack[stack.length - 1];
+
+      token    = /** @type {Token} */ (top.token);
+      position = top.position;
+    }
+  }
+
+  /**
+   * Helper for {@link #valueFrom}, which begins a value at its first token:
+   * a value that is a single token, or a hash form, is read whole; a
+   * container opens, read whole if it is empty, and otherwise pushed.
+   *
+   * @param {Token} token The first token.
+   * @param {?string} position The value position, or `null` if this is not
+   *   one.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The value, the construction, or the part; or
+   *   {@link #WANTS_VALUE} if a container opened and wants a value.
+   */
+  #begin(token, position, stack) {
+    const leaf = BaseValueParser.#leafFrom(token);
+
+    if (leaf !== null) {
+      return leaf;
+    } else if (token.kind === 'punctuation') {
+      switch (token.text) {
+        case '[': {
+          return this.#beginArray(token, stack);
+        }
+
+        case '{': {
+          return this.#beginRecord(token, stack);
+        }
+
+        case '#': {
+          return this.#beginInstance(token, stack);
+        }
+
+        case '##': {
+          return this.#beginPrimitiveForm(token, stack);
+        }
+
+        case BaseValueParser.HASH_FORM_OPENER: {
+          return this.#parseHashFormRest();
+        }
+
+        case '(': {
+          return this.#partOrMismatch(position, token, 'a value');
+        }
       }
     }
 
     throw this._prot_mismatch(token, 'a value');
+  }
+
+  /**
+   * Helper for {@link #valueFrom}, which gives a finished value to the
+   * innermost open container.
+   *
+   * @param {ValueFrame} frame The innermost open container.
+   * @param {*} value The value, construction, or part.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} What the container then yields: the container itself,
+   *   finished, or {@link #WANTS_VALUE}.
+   */
+  #feed(frame, value, stack) {
+    switch (frame.kind) {
+      case 'array': {
+        return this.#arrayFeed(frame, value, stack);
+      }
+
+      case 'record': {
+        return this.#recordFeed(frame, value, stack);
+      }
+
+      default: {
+        return this.#payloadFeed(frame, value, stack);
+      }
+    }
+  }
+
+  /**
+   * Gets the depth of a container (an array, a record, or an instance) about
+   * to open inside the innermost open one, if any, refusing it if it would
+   * be deeper than `FormatLimits.MAX_DEPTH`. It is one level deeper than the
+   * container it is in, except that the payload of a primitive form adds
+   * nothing.
+   *
+   * @param {Token} open The container's opening token.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {number} The depth.
+   * @throws {FabrivalSyntaxError} Thrown if it is too deep.
+   */
+  #depthOf(open, stack) {
+    if (stack.length === 0) {
+      return 1;
+    }
+
+    const outer = stack[stack.length - 1];
+
+    if (outer.kind === 'primitive') {
+      return outer.depth;
+    } else if (outer.depth === FormatLimits.MAX_DEPTH) {
+      throw FabrivalSyntaxError.nestingTooDeep(
+        FormatLimits.MAX_DEPTH, open.location);
+    }
+
+    return outer.depth + 1;
   }
 
   /**
@@ -344,49 +437,140 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of an array, after the `[`.
+   * Begins an array, after its `[`: read whole if it is empty, and otherwise
+   * opened, wanting its first element.
    *
-   * @returns {FabricArray|object} The array value, or the construction.
+   * @param {Token} open The `[` token.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The empty array, or {@link #WANTS_VALUE}.
    */
-  #parseArrayRest() {
-    // The array so far, until there is a part in it; then `items`, the
-    // construction's items. And `length`, as `#parseElement()` takes it.
-    const builder = new FabricArray.Builder();
-    let   items   = null;
-    let   length  = 0;
-    let   token   = this._prot_next();
+  #beginArray(open, stack) {
+    const depth = this.#depthOf(open, stack);
+    const token = this._prot_next();
 
     if (token.isPunctuation(']')) {
-      return builder.build();
+      return new FabricArray.Builder().build();
     }
 
+    const frame = new ValueFrame('array', depth);
+
+    frame.builder = new FabricArray.Builder();
+    stack.push(frame);
+
+    return this.#arrayItemAt(frame, token, stack);
+  }
+
+  /**
+   * Adds an item to an open array: a value, a run of holes (its count), a
+   * part, or a construction. The array so far is a `FabricArray.Builder`
+   * until its first part or construction, and from then on the items, as
+   * {@link #_impl_construct} takes them.
+   *
+   * @param {ValueFrame} frame The array.
+   * @param {*} item The item.
+   */
+  #arrayAdd(frame, item) {
+    if (typeof item === 'number') {
+      frame.length += item;
+    } else {
+      frame.length++;
+    }
+
+    if (frame.items !== null) {
+      frame.items.push(item);
+      return;
+    }
+
+    // No part yet, so the array so far is in the builder.
+    const builder = /** @type {ArrayBuilder} */ (frame.builder);
+
+    if (typeof item === 'number') {
+      builder.addHoles(item);
+    } else if (item instanceof BaseFabricValue) {
+      builder.addElement(item);
+    } else {
+      // The first part (or construction): the array is a construction.
+      frame.items = BaseValueParser.#itemsOf(builder.build());
+      frame.items.push(item);
+    }
+  }
+
+  /**
+   * Finishes an open array, after its `]`, closing it.
+   *
+   * @param {ValueFrame} frame The array.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {FabricArray|object} The array value, or the construction.
+   */
+  #arrayEnd(frame, stack) {
+    stack.pop();
+
+    return (frame.items === null)
+      ? /** @type {ArrayBuilder} */ (frame.builder).build()
+      : this._impl_construct('array', frame.items);
+  }
+
+  /**
+   * Gives an open array the element it wanted, and reads on: the separator,
+   * and then any holes, until the array wants another value or is finished.
+   *
+   * @param {ValueFrame} frame The array.
+   * @param {*} item The element: a value, a part, or a construction.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The array, finished, or {@link #WANTS_VALUE}.
+   */
+  #arrayFeed(frame, item, stack) {
+    this.#arrayAdd(frame, item);
+
+    const separator = this._prot_next();
+
+    if (separator.isPunctuation(']')) {
+      return this.#arrayEnd(frame, stack);
+    } else if (!separator.isPunctuation(',')) {
+      throw this._prot_mismatch(separator, '`,` or `]`');
+    }
+
+    return this.#arrayItemAt(frame, this._prot_next(), stack);
+  }
+
+  /**
+   * Reads an open array's items from the first token of one: each run of
+   * holes, and each value that is a single token, with the separator after
+   * it, until an item is any other value (which the array then wants,
+   * starting at that token) or the array is finished.
+   *
+   * @param {ValueFrame} frame The array.
+   * @param {Token} token The item's first token.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The array, finished, or {@link #WANTS_VALUE}.
+   */
+  #arrayItemAt(frame, token, stack) {
     for (;;) {
-      const item = this.#parseElement(token, length);
-
-      if (typeof item === 'number') {
-        length += item;
-      } else {
-        length++;
+      if (frame.length === FabricArray.MAX_LENGTH) {
+        throw FabrivalSyntaxError.arrayTooLong(
+          FabricArray.MAX_LENGTH, token.location);
       }
 
-      if (items !== null) {
-        items.push(item);
-      } else if (typeof item === 'number') {
-        builder.addHoles(item);
-      } else if (item instanceof BaseFabricValue) {
-        builder.addElement(item);
+      let item;
+
+      if ((token.kind === 'word') && (token.text === 'void')) {
+        item = this.#parseHoleRunRest(frame.length);
       } else {
-        // The first part (or construction): the array is a construction.
-        items = BaseValueParser.#itemsOf(builder.build());
-        items.push(item);
+        item = BaseValueParser.#leafFrom(token);
+
+        if (item === null) {
+          frame.token    = token;
+          frame.position = 'element';
+          return BaseValueParser.#WANTS_VALUE;
+        }
       }
+
+      this.#arrayAdd(frame, item);
 
       const separator = this._prot_next();
 
       if (separator.isPunctuation(']')) {
-        return (items === null)
-          ? builder.build()
-          : this._impl_construct('array', items);
+        return this.#arrayEnd(frame, stack);
       } else if (!separator.isPunctuation(',')) {
         throw this._prot_mismatch(separator, '`,` or `]`');
       }
@@ -440,19 +624,53 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
+   * Adds to a hash form's payload as many whole runs of digits as the stream
+   * has buffered, read as one token by the payload's tokenizer (see
+   * `nextRuns()` of `HexTokenizer` and `Base64UrlTokenizer`), if there are
+   * any, and if they would not make the digits too long; otherwise reads
+   * nothing, leaving the runs to be read a token at a time, which finds the
+   * run that passes the limit.
+   *
+   * @param {HexTokenizer|Base64UrlTokenizer} tokenizer The payload's
+   *   tokenizer.
+   * @param {HexPayload|Base64UrlPayload} payload The payload so far.
+   * @returns {boolean} `true` if runs were added.
+   */
+  #addRuns(tokenizer, payload) {
+    const mark  = this._prot_stream.mark();
+    const token = tokenizer.nextRuns();
+
+    if ((token === null)
+        || ((payload.digitCount + token.text.length) > StringUtil.MAX_LENGTH)) {
+      mark.reset();
+      return false;
+    }
+
+    mark.release();
+    payload.addRuns(token.text);
+
+    return true;
+  }
+
+  /**
    * Parses the hex digits of a hash form, after the `0x` marker, through
    * and including the closer: runs of digits with whitespace between, taken
-   * together.
+   * together, and decoded run by run (see {@link HexPayload}).
    *
    * @param {boolean} allowEmpty Whether no digits at all is acceptable.
    * @returns {FabricBytes} The bytes.
    */
   #parseHexContent(allowEmpty) {
-    const runs  = new TextBuilder();
-    let   first = null; // The first digits token, for errors.
-    let   count = 0;    // How many digits so far.
+    const payload = new HexPayload();
+    let   first   = null; // The first digits token, for errors.
+    let   runs    = 0;    // How many runs have been read a token at a time.
 
     for (;;) {
+      if ((runs >= BaseValueParser.#RUNS_BEFORE_BULK)
+          && this.#addRuns(this.#hexTokenizer, payload)) {
+        continue;
+      }
+
       const token = this.#hexTokenizer.next();
 
       if (token.isPunctuation(BaseValueParser.HASH_FORM_CLOSER)) {
@@ -462,43 +680,55 @@ export class BaseValueParser extends BaseParser {
         break;
       } else if (token.kind !== 'hexRun') {
         throw this._prot_mismatch(token, BaseValueParser.#HEX_DIGITS_WHAT);
-      } else if (!/^[0-9a-fA-F]*$/.test(token.value)) {
-        throw FabrivalSyntaxError.invalidHexDigits(token.value, token.location);
       }
 
+      const run = token.value;
+
       first ??= token;
-      count += token.value.length;
-      BaseValueParser.#checkPayloadLength(count, token);
-      runs.add(token.value);
+      runs++;
+
+      // A run that would make the digits too long is checked for what else
+      // is wrong with it, rather than added.
+      if ((payload.digitCount + run.length) > StringUtil.MAX_LENGTH) {
+        if (!BaseValueParser.#HEX_DIGITS_REGEX.test(run)) {
+          throw FabrivalSyntaxError.invalidHexDigits(run, token.location);
+        }
+        BaseValueParser.#checkPayloadLength(
+          payload.digitCount + run.length, token);
+      } else if (!payload.add(run)) {
+        throw FabrivalSyntaxError.invalidHexDigits(run, token.location);
+      }
     }
 
-    const run = runs.text;
-
-    if ((run.length % 2) !== 0) {
+    if (payload.hasDigitOver) {
       // There are digits, so there is a first token.
       throw FabrivalSyntaxError.oddHexDigits(
-        run, /** @type {Token} */ (first).location);
+        payload.digits, /** @type {Token} */ (first).location);
     }
 
-    // Each run is hex digits, and there is an even number of them in all.
-    return new FabricBytes(/** @type {Uint8Array} */ (Hex.decodeOrNull(run)));
+    return new FabricBytes(payload.bytes);
   }
 
   /**
    * Parses the base64 digits of a hash form, after the marker (or where the
    * default base applies), through and including the closer: runs of digits
    * with whitespace between, taken together and validated as one base64url
-   * text.
+   * text, and decoded run by run (see {@link Base64UrlPayload}).
    *
    * @param {boolean} allowEmpty Whether no digits at all is acceptable.
    * @returns {FabricBytes} The bytes.
    */
   #parseBase64Content(allowEmpty) {
-    const runs  = new TextBuilder();
-    let   first = null; // The first digits token, for errors.
-    let   count = 0;    // How many digits so far.
+    const payload = new Base64UrlPayload();
+    let   first   = null; // The first digits token, for errors.
+    let   runs    = 0;    // How many runs have been read a token at a time.
 
     for (;;) {
+      if ((runs >= BaseValueParser.#RUNS_BEFORE_BULK) && payload.isDecoding
+          && this.#addRuns(this.#base64UrlTokenizer, payload)) {
+        continue;
+      }
+
       const token = this.#base64UrlTokenizer.next();
 
       if (token.isPunctuation(BaseValueParser.HASH_FORM_CLOSER)) {
@@ -511,55 +741,45 @@ export class BaseValueParser extends BaseParser {
       }
 
       first ??= token;
-      count += token.value.length;
-      BaseValueParser.#checkPayloadLength(count, token);
-      runs.add(token.value);
+      runs++;
+      BaseValueParser.#checkPayloadLength(
+        payload.digitCount + token.value.length, token);
+      payload.add(token.value);
     }
 
-    const run = runs.text;
-
-    if (run === '') {
+    if (first === null) {
       return new FabricBytes(new Uint8Array(0));
     }
 
-    const bytes = Base64Url.decodeOrNull(run);
-
-    if (bytes !== null) {
-      return new FabricBytes(bytes);
-    }
-
     // Recognition rules, in this order: a standard-base64 character, then
-    // padding, then what `problemOf()` finds (length, then canonical form).
-    // The run can contain nothing else, since the tokenizer scans exactly the
-    // base64url alphabet plus `+`, `/`, and `=`. There are digits, so there
-    // is a first token, which locates any problem.
-    const firstToken = /** @type {Token} */ (first);
-    const standard   = /[+/]/.exec(run);
+    // padding, then the length, then canonical form. The runs can contain
+    // nothing else, since the tokenizer scans exactly the base64url alphabet
+    // plus `+`, `/`, and `=`. There are digits, so there is a first token,
+    // which locates any problem.
+    const standard = payload.standardCharacter;
 
     if (standard !== null) {
       throw FabrivalSyntaxError.hashPayloadStandardBase64Character(
-        standard[0], firstToken.location);
-    } else if (run.includes('=')) {
-      throw FabrivalSyntaxError.hashPayloadPadded(firstToken.location);
+        standard, first.location);
+    } else if (payload.padded) {
+      throw FabrivalSyntaxError.hashPayloadPadded(first.location);
     }
 
-    const problem = Base64Url.problemOf(run);
-
-    switch (problem?.kind) {
-      case undefined: {
+    switch (payload.problem) {
+      case null: {
         break;
       }
 
       case 'badLength': {
-        throw FabrivalSyntaxError.hashPayloadBadLength(firstToken.location);
+        throw FabrivalSyntaxError.hashPayloadBadLength(first.location);
       }
 
-      case 'nonCanonical': {
-        throw FabrivalSyntaxError.hashPayloadNonCanonical(firstToken.location);
+      default: {
+        throw FabrivalSyntaxError.hashPayloadNonCanonical(first.location);
       }
     }
 
-    return new FabricBytes(Base64Url.decode(run));
+    return new FabricBytes(payload.bytes);
   }
 
   /**
@@ -653,50 +873,37 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses one array element (a value or a hole run) whose first token has
-   * been read, as an item of the kind {@link #_impl_construct} takes for an
-   * array.
+   * Parses the rest of a run of holes in an array, after its `void`: nothing
+   * more for one hole, or `* <N>` for `N` of them, or `* (...)`, a part in
+   * the count's place.
    *
-   * @param {object} token The element's first token.
    * @param {number} length The array's length so far, holes included, a
    *   part counting as one.
-   * @returns {*} The item: a value, a run of holes (its count), a part, or a
-   *   construction.
+   * @returns {number|object} The count, or the part.
    */
-  #parseElement(token, length) {
-    if (length === FabricArray.MAX_LENGTH) {
+  #parseHoleRunRest(length) {
+    if (!this._prot_consumePunctuation('*')) {
+      return 1;
+    }
+
+    const countToken = this._prot_next();
+
+    if (countToken.isPunctuation('(')) {
+      return this.#partOrMismatch('holeCount', countToken, 'a number');
+    } else if (countToken.kind !== 'number') {
+      throw this._prot_mismatch(countToken, 'a number');
+    } else if (countToken.value === null) {
+      throw FabrivalSyntaxError.invalidNumber(
+        countToken.text, countToken.location);
+    } else if ((typeof countToken.value !== 'bigint') || (countToken.value <= 0n)) {
+      throw FabrivalSyntaxError.holeCountNotPositive(countToken.location);
+    } else if (countToken.value > BigInt(FabricArray.MAX_LENGTH - length)) {
+      // Compared as `bigint`s, since a count may be of any size.
       throw FabrivalSyntaxError.arrayTooLong(
-        FabricArray.MAX_LENGTH, token.location);
+        FabricArray.MAX_LENGTH, countToken.location);
     }
 
-    if (!((token.kind === 'word') && (token.text === 'void'))) {
-      return this.#valueFrom(token, 'element');
-    }
-
-    let count = 1;
-
-    if (this._prot_consumePunctuation('*')) {
-      const countToken = this._prot_next();
-
-      if (countToken.isPunctuation('(')) {
-        return this.#partOrMismatch('holeCount', countToken, 'a number');
-      } else if (countToken.kind !== 'number') {
-        throw this._prot_mismatch(countToken, 'a number');
-      } else if (countToken.value === null) {
-        throw FabrivalSyntaxError.invalidNumber(
-          countToken.text, countToken.location);
-      } else if ((typeof countToken.value !== 'bigint') || (countToken.value <= 0n)) {
-        throw FabrivalSyntaxError.holeCountNotPositive(countToken.location);
-      } else if (countToken.value > BigInt(FabricArray.MAX_LENGTH - length)) {
-        // Compared as `bigint`s, since a count may be of any size.
-        throw FabrivalSyntaxError.arrayTooLong(
-          FabricArray.MAX_LENGTH, countToken.location);
-      }
-
-      count = Number(countToken.value);
-    }
-
-    return count;
+    return Number(countToken.value);
   }
 
   /**
@@ -739,29 +946,29 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of an instance, after its `#`: the tag (or a part in its
-   * place), which must immediately follow the `#`, and then the payload,
-   * which is either in parentheses, `#<tag>(<payload>)` (a value, or what
-   * the grammar admits there instead; see
-   * {@link #_impl_parseParenthesizedPayload}), or an array or record literal
-   * written directly, `#<tag> [...]` or `#<tag> {...}`, with whitespace
-   * optional before the `(`, `[`, or `{`.
+   * Begins an instance, after its `#`: the tag (or a part in its place),
+   * which must immediately follow the `#`, and then the payload, which is
+   * either in parentheses, `#<tag>(<payload>)` (a value, or what the grammar
+   * admits there instead; see {@link #_impl_parseParenthesizedPayload}), or
+   * an array or record literal written directly, `#<tag> [...]` or
+   * `#<tag> {...}`, with whitespace optional before the `(`, `[`, or `{`.
    *
    * @param {Token} hash The `#` token.
-   * @returns {FabricInstance|object} The value, or the construction.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The instance, finished, or {@link #WANTS_VALUE}.
    */
-  #parseInstanceRest(hash) {
+  #beginInstance(hash, stack) {
+    const depth = this.#depthOf(hash, stack);
+
     this.#expectAdjacent(hash, 'a tag');
 
-    const parts     = this.#partCount;
-    const tag       = this.#parseTag(false);
-    const [payload] = this.#parsePayload('instancePayload');
+    const frame = new ValueFrame('instance', depth);
 
-    return (this.#partCount === parts)
-      ? new FabricInstance(
-        /** @type {FabricSymbol} */ (tag),
-        /** @type {BaseFabricValue} */ (payload))
-      : this._impl_construct('instance', [tag, payload]);
+    frame.parts = this.#partCount;
+    frame.tag   = this.#parseTag(false);
+    stack.push(frame);
+
+    return this.#payloadAt(frame, 'instancePayload', stack);
   }
 
   /**
@@ -783,26 +990,26 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the payload that instances and primitive forms share, after the
-   * tag or name: either in parentheses, `(<payload>)` (a value, or what the
-   * grammar admits there instead; see
-   * {@link #_impl_parseParenthesizedPayload}), or an array or record
-   * literal written directly, with whitespace optional before the `(`, `[`,
-   * or `{`.
+   * Reads the start of the payload that instances and primitive forms share,
+   * after the tag or name: either in parentheses, `(<payload>)` (a value, or
+   * what the grammar admits there instead; see
+   * {@link #_impl_parseParenthesizedPayload}), or an array or record literal
+   * written directly, with whitespace optional before the `(`, `[`, or `{`.
    *
+   * @param {ValueFrame} frame The instance or primitive form.
    * @param {string} position The position, for the grammar's hook:
    *   `instancePayload` or `primitivePayload`.
-   * @returns {[BaseFabricValue|object, Token]} The payload (a value, a
-   *   part, or a construction), and its first token, for errors: the token
-   *   after a `(`, or else the `[` or `{`.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The instance or primitive form, finished (when the grammar
+   *   admitted what is in the parentheses), or {@link #WANTS_VALUE}.
    */
-  #parsePayload(position) {
+  #payloadAt(frame, position, stack) {
     const open = this._prot_next();
 
-    if (open.isPunctuation('[')) {
-      return [this.#parseArrayRest(), open];
-    } else if (open.isPunctuation('{')) {
-      return [this.#parseRecordRest(open), open];
+    if (open.isPunctuation('[') || open.isPunctuation('{')) {
+      frame.first = open;
+      frame.token = open;
+      return BaseValueParser.#WANTS_VALUE;
     } else if (!open.isPunctuation('(')) {
       throw this._prot_mismatch(open, '`(`, `[`, or `{`');
     }
@@ -813,33 +1020,91 @@ export class BaseValueParser extends BaseParser {
       if (!(admitted instanceof BaseFabricValue)) {
         this.#partCount++;
       }
-      return [admitted, open];
+
+      frame.first = open;
+      return this.#payloadEnd(frame, admitted, stack);
     }
 
     const first = this._prot_next();
-    const value = this.#valueFrom(first);
 
-    this._prot_expectPunctuation(')');
-    return [value, first];
+    frame.first      = first;
+    frame.closeParen = true;
+    frame.token      = first;
+    return BaseValueParser.#WANTS_VALUE;
   }
 
   /**
-   * Parses the rest of a primitive form, `##<name>(<payload>)` (or with an
-   * array or record payload written directly, as an instance's may be),
-   * after its `##`, which the name must immediately follow. Which types have
-   * the form is the data model's to say (each class's `HAS_PRIMITIVE_FORM`,
-   * through the type registry), not a list here. For a type with a direct
-   * syntax, the payload must be a value of that type and is the result; for
-   * the primitive-only types, the payload is an integer or a record of the
-   * shape the manual gives for that type (`PrimitiveFormUtil` says which).
-   * The payload is read as an instance's is, parts and all; the name is not
-   * a value position. A primitive form with parts is a construction, whose
-   * payload is checked when it is evaluated.
+   * Finishes an instance or a primitive form, given its payload, closing it.
+   * A primitive form with no parts in it is the value its payload denotes,
+   * checked against its type with `PrimitiveFormUtil`.
    *
-   * @param {Token} marker The `##` token.
+   * @param {ValueFrame} frame The instance or primitive form.
+   * @param {*} payload The payload: a value, a part, or a construction.
+   * @param {Array<ValueFrame>} stack The open containers.
    * @returns {BaseFabricValue|object} The value, or the construction.
    */
-  #parsePrimitiveFormRest(marker) {
+  #payloadEnd(frame, payload, stack) {
+    stack.pop();
+
+    if (frame.kind === 'instance') {
+      return (this.#partCount === frame.parts)
+        ? new FabricInstance(
+          /** @type {FabricSymbol} */ (frame.tag),
+          /** @type {BaseFabricValue} */ (payload))
+        : this._impl_construct('instance', [frame.tag, payload]);
+    } else if (this.#partCount !== frame.parts) {
+      return this._impl_construct('primitive', [frame.typeName, payload]);
+    }
+
+    const result = PrimitiveFormUtil.valueFrom(
+      /** @type {string} */ (frame.typeName),
+      /** @type {BaseFabricValue} */ (payload));
+
+    if (result instanceof PrimitivePayloadProblem) {
+      throw FabrivalSyntaxError.badPrimitivePayload(
+        result, /** @type {Token} */ (frame.first).location);
+    }
+
+    return result;
+  }
+
+  /**
+   * Gives an open instance or primitive form the payload it wanted, after
+   * which only the `)` of a payload in parentheses remains.
+   *
+   * @param {ValueFrame} frame The instance or primitive form.
+   * @param {*} payload The payload: a value, a part, or a construction.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {BaseFabricValue|object} The value, or the construction.
+   */
+  #payloadFeed(frame, payload, stack) {
+    if (frame.closeParen) {
+      this._prot_expectPunctuation(')');
+    }
+
+    return this.#payloadEnd(frame, payload, stack);
+  }
+
+  /**
+   * Begins a primitive form, `##<name>(<payload>)` (or with an array or
+   * record payload written directly, as an instance's may be), after its
+   * `##`, which the name must immediately follow. Which types have the form
+   * is the data model's to say (each class's `HAS_PRIMITIVE_FORM`, through
+   * the type registry), not a list here. For a type with a direct syntax,
+   * the payload must be a value of that type and is the result; for the
+   * primitive-only types, the payload is an integer or a record of the shape
+   * the manual gives for that type (`PrimitiveFormUtil` says which). The
+   * payload is read as an instance's is, parts and all; the name is not a
+   * value position. A primitive form with parts is a construction, whose
+   * payload is checked when it is evaluated. Neither the form nor the
+   * container that is its payload is a level of nesting.
+   *
+   * @param {Token} marker The `##` token.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The value or construction, finished, or
+   *   {@link #WANTS_VALUE}.
+   */
+  #beginPrimitiveForm(marker, stack) {
     const what = 'a primitive type name';
 
     this.#expectAdjacent(marker, what);
@@ -868,73 +1133,142 @@ export class BaseValueParser extends BaseParser {
         typeName, nameToken.location);
     }
 
-    const parts            = this.#partCount;
-    const [payload, first] = this.#parsePayload('primitivePayload');
+    const depth = (stack.length === 0) ? 0 : stack[stack.length - 1].depth;
+    const frame = new ValueFrame('primitive', depth);
 
-    if (this.#partCount !== parts) {
-      return this._impl_construct('primitive', [typeName, payload]);
-    }
+    frame.parts    = this.#partCount;
+    frame.typeName = typeName;
+    stack.push(frame);
 
-    const result = PrimitiveFormUtil.valueFrom(
-      typeName, /** @type {BaseFabricValue} */ (payload));
-
-    if (result instanceof PrimitivePayloadProblem) {
-      throw FabrivalSyntaxError.badPrimitivePayload(result, first.location);
-    }
-
-    return result;
+    return this.#payloadAt(frame, 'primitivePayload', stack);
   }
 
   /**
-   * Parses the rest of a record, after the `{`. A record literal may not
-   * name a key twice; this is checked once the closing `}` is read, when it
-   * is known whether the record is a literal or a construction (which may),
-   * and costs nothing more than building the record: a repeat shows as a
-   * record with fewer properties than were written, and only then is the
-   * repeat located (see {@link #duplicateKeyError}).
+   * Begins a record, after its `{`: read whole if it is empty, and otherwise
+   * opened, wanting its first value. A record literal may not name a key
+   * twice; this is checked once the closing `}` is read, when it is known
+   * whether the record is a literal or a construction (which may), and costs
+   * nothing more than building the record: a repeat shows as a record with
+   * fewer properties than were written, and only then is the repeat located
+   * (see {@link #duplicateKeyError}).
    *
    * @param {Token} open The `{` token.
-   * @returns {FabricRecord|object} The record value, or the construction.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The empty record, or {@link #WANTS_VALUE}.
    */
-  #parseRecordRest(open) {
-    const parts   = this.#partCount;
-    const entries = [];
-    let   token   = this._prot_nextInTagPlace();
+  #beginRecord(open, stack) {
+    const depth = this.#depthOf(open, stack);
+    const parts = this.#partCount;
+    const token = this._prot_nextInTagPlace();
 
     if (token.isPunctuation('}')) {
-      return new FabricRecord(entries);
+      return new FabricRecord([]);
     }
+
+    const frame = new ValueFrame('record', depth);
+
+    frame.parts   = parts;
+    frame.entries = [];
+    frame.open    = open;
+    stack.push(frame);
+
+    return this.#recordEntryAt(frame, token, stack);
+  }
+
+  /**
+   * Finishes an open record, after its `}`, closing it.
+   *
+   * @param {ValueFrame} frame The record.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {FabricRecord|object} The record value, or the construction.
+   */
+  #recordEnd(frame, stack) {
+    const entries = /** @type {Array<Array<*>>} */ (frame.entries);
+
+    stack.pop();
+
+    if (this.#partCount !== frame.parts) {
+      return this._impl_construct('record', entries);
+    }
+
+    const record = new FabricRecord(entries);
+
+    if (record.size !== entries.length) {
+      // The record kept fewer properties than were written.
+      throw this.#duplicateKeyError(
+        entries, /** @type {Token} */ (frame.open).position);
+    }
+
+    return record;
+  }
+
+  /**
+   * Reads an open record's entries from the first token of one: its key (or
+   * a part in the key's place) and `:`, and then, for each entry whose value
+   * is a single token, the value and the separator after it, until an
+   * entry's value is any other value (which the record then wants, starting
+   * at its first token) or the record is finished.
+   *
+   * @param {ValueFrame} frame The record.
+   * @param {Token} token The key's token.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The record or construction, finished, or
+   *   {@link #WANTS_VALUE}.
+   */
+  #recordEntryAt(frame, token, stack) {
+    const entries = /** @type {Array<Array<*>>} */ (frame.entries);
 
     for (;;) {
       const key = this.#recordKeyFrom(token);
 
       this._prot_expectPunctuation(':');
 
-      const value = this.#valueFrom(this._prot_next(), 'recordValue');
+      const first = this._prot_next();
+      const leaf  = BaseValueParser.#leafFrom(first);
 
-      entries.push([key, value]);
+      if (leaf === null) {
+        frame.key      = key;
+        frame.token    = first;
+        frame.position = 'recordValue';
+        return BaseValueParser.#WANTS_VALUE;
+      }
+
+      entries.push([key, leaf]);
 
       const separator = this._prot_next();
 
       if (separator.isPunctuation('}')) {
-        if (this.#partCount !== parts) {
-          return this._impl_construct('record', entries);
-        }
-
-        const record = new FabricRecord(entries);
-
-        if (record.size !== entries.length) {
-          // The record kept fewer properties than were written.
-          throw this.#duplicateKeyError(entries, open.position);
-        }
-
-        return record;
+        return this.#recordEnd(frame, stack);
       } else if (!separator.isPunctuation(',')) {
         throw this._prot_mismatch(separator, '`,` or `}`');
       }
 
       token = this._prot_nextInTagPlace();
     }
+  }
+
+  /**
+   * Gives an open record the value it wanted, and reads on: the separator,
+   * and then either the next entry or the record's end.
+   *
+   * @param {ValueFrame} frame The record.
+   * @param {*} value The value: a value, a part, or a construction.
+   * @param {Array<ValueFrame>} stack The open containers.
+   * @returns {*} The record or construction, finished, or
+   *   {@link #WANTS_VALUE}.
+   */
+  #recordFeed(frame, value, stack) {
+    /** @type {Array<Array<*>>} */ (frame.entries).push([frame.key, value]);
+
+    const separator = this._prot_next();
+
+    if (separator.isPunctuation('}')) {
+      return this.#recordEnd(frame, stack);
+    } else if (!separator.isPunctuation(',')) {
+      throw this._prot_mismatch(separator, '`,` or `}`');
+    }
+
+    return this.#recordEntryAt(frame, this._prot_nextInTagPlace(), stack);
   }
 
   /**
@@ -1080,6 +1414,18 @@ export class BaseValueParser extends BaseParser {
   static #DIGIT_REGEX = /[0-9]/;
 
   /**
+   * @type {number} How many runs of a hash form's payload are read a token
+   * at a time before the parser reads them, where it can, as many at once
+   * as the stream has buffered: enough that a payload written on one line
+   * (in groups or not) is read without trying, few enough that a long
+   * payload in groups is read nearly all at once.
+   */
+  static #RUNS_BEFORE_BULK = 8;
+
+  /** @type {RegExp} Matcher for text of nothing but hex digits. */
+  static #HEX_DIGITS_REGEX = /^[0-9a-fA-F]*$/;
+
+  /**
    * @type {string} What is required among the hex digits of a hash form,
    * for a syntax error there.
    */
@@ -1091,6 +1437,12 @@ export class BaseValueParser extends BaseParser {
    * any exponent, that is, one whose value is not zero.
    */
   static #NONZERO_SIGNIFICAND_REGEX = /^[^eE]*[1-9]/;
+
+  /**
+   * @type {symbol} What a step of {@link #valueFrom} yields when the
+   * innermost open container wants a value, rather than a finished value.
+   */
+  static #WANTS_VALUE = Symbol('wantsValue');
 
   /** @type {RegExp} Matcher for a single whitespace character. */
   static #WHITESPACE_REGEX = /^[ \t\r\n]$/;
@@ -1178,6 +1530,39 @@ export class BaseValueParser extends BaseParser {
 
       default: {
         throw FabrivalSyntaxError.invalidTagVersion(text, token.location);
+      }
+    }
+  }
+
+  /**
+   * Gets the value a token is by itself, if it is one: a string, a symbol, a
+   * number, or a keyword (whose word must be one; see
+   * {@link #valueFromKeyword}).
+   *
+   * @param {Token} token The token.
+   * @returns {?BaseFabricValue} The value, or `null` if the token is not of
+   *   a kind that is a value by itself.
+   */
+  static #leafFrom(token) {
+    switch (token.kind) {
+      case 'string': {
+        return new FabricString(token.value);
+      }
+
+      case 'symbol': {
+        return new FabricSymbol(token.value);
+      }
+
+      case 'number': {
+        return BaseValueParser.#valueFromNumber(token);
+      }
+
+      case 'word': {
+        return BaseValueParser.#valueFromKeyword(token);
+      }
+
+      default: {
+        return null;
       }
     }
   }

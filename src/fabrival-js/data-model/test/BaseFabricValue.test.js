@@ -348,3 +348,126 @@ describe('methods', () => {
     expect(() => value._model_hashUsing('fid1')).toThrow(FabrivalArgumentError);
   });
 });
+
+describe('equals() of deeply nested values', () => {
+  const DEPTH = 100_000;
+  const TAG   = sym('T@1');
+
+  /**
+   * Makes a value nested to a depth, its levels cycling through the given
+   * kinds, around a value at the bottom.
+   *
+   * @param {Array<string>} kinds The kinds of level, in the order they repeat:
+   *   `array`, `record`, `instance`, or `holes` (an array with a hole before
+   *   its element).
+   * @param {BaseFabricValue} inner The value at the bottom.
+   * @returns {BaseFabricValue} The value.
+   */
+  const nest = (kinds, inner) => {
+    let value = inner;
+
+    for (let i = 0; i < DEPTH; i++) {
+      switch (kinds[i % kinds.length]) {
+        case 'array': {
+          value = new FabricArray([value]);
+          break;
+        }
+
+        case 'record': {
+          value = new FabricRecord([['a', value], ['b', int(i)]]);
+          break;
+        }
+
+        case 'instance': {
+          value = new FabricInstance(TAG, value);
+          break;
+        }
+
+        case 'holes': {
+          const elements = [];
+          elements[1] = value;
+          value = new FabricArray(elements);
+          break;
+        }
+      }
+    }
+
+    return value;
+  };
+
+  test.each`
+    label          | kinds
+    ${'arrays'}    | ${['array']}
+    ${'records'}   | ${['record']}
+    ${'instances'} | ${['instance']}
+    ${'mixed'}     | ${['array', 'record', 'instance', 'holes']}
+  `('compares $label 100,000 levels deep: equal, and differing only at the bottom, either way round', ({ kinds }) => {
+    const one   = nest(kinds, int(1));
+    const same  = nest(kinds, int(1));
+    const other = nest(kinds, int(2));
+    const type  = nest(kinds, str('1'));
+
+    expect(one.equals(same)).toBe(true);
+    expect(same.equals(one)).toBe(true);
+    expect(one.equals(one)).toBe(true);
+    expect(one.equals(other)).toBe(false);
+    expect(other.equals(one)).toBe(false);
+    expect(one.equals(type)).toBe(false);
+    expect(type.equals(one)).toBe(false);
+  });
+
+  test('finds a difference partway down: a tag, a key, or the kind of container', () => {
+    /**
+     * Makes arrays nested to a depth around an inner value, with one level
+     * halfway down made by a function instead.
+     *
+     * @param {(v: BaseFabricValue) => BaseFabricValue} middle Makes the
+     *   middle level.
+     * @returns {BaseFabricValue} The value.
+     */
+    const withMiddle = (middle) => {
+      /** @type {BaseFabricValue} */
+      let value = int(1);
+
+      for (let i = 0; i < DEPTH; i++) {
+        value = (i === (DEPTH / 2)) ? middle(value) : new FabricArray([value]);
+      }
+
+      return value;
+    };
+
+    const base = withMiddle((v) => new FabricInstance(TAG, v));
+    const pairs = [
+      withMiddle((v) => new FabricInstance(sym('U@1'), v)),
+      withMiddle((v) => new FabricRecord([['a', v]])),
+      withMiddle((v) => new FabricArray([v]))
+    ];
+
+    const same = withMiddle((v) => new FabricInstance(TAG, v));
+
+    expect(base.equals(same)).toBe(true);
+
+    for (const other of pairs) {
+      expect(base.equals(other)).toBe(false);
+      expect(other.equals(base)).toBe(false);
+    }
+
+    const keyed = (key) => withMiddle((v) => new FabricRecord([[key, v]]));
+
+    expect(keyed('a').equals(keyed('a'))).toBe(true);
+    expect(keyed('a').equals(keyed('b'))).toBe(false);
+    expect(keyed('b').equals(keyed('a'))).toBe(false);
+  });
+
+  test('compares values that share parts', () => {
+    const shared = nest(['array'], int(1));
+    const a      = new FabricRecord([['x', shared], ['y', shared]]);
+    const b      =
+      new FabricRecord([['x', shared], ['y', nest(['array'], int(1))]]);
+    const c      =
+      new FabricRecord([['x', shared], ['y', nest(['array'], int(3))]]);
+
+    expect(a.equals(b)).toBe(true);
+    expect(a.equals(c)).toBe(false);
+  });
+});

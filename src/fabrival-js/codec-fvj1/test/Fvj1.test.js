@@ -1,12 +1,15 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
+import { JsonParser } from '@this/codec-json';
 import {
-  FabricArray, FabricGlobals, FabricHash, FabricInstance, FabricInteger,
-  FabricString, FabricSymbol
+  FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricHash,
+  FabricInstance, FabricInteger, FabricKeyPair, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Span, SpanKind } from '@this/output';
+import { FormatLimits } from '@this/util';
 
 const compact = (value) =>
   Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
@@ -495,5 +498,200 @@ describe('Fvj1Parser\'s `errors` read option', () => {
         ? 'f:2:19: Bad state for `Bytes@1`: expected a string.'
         : 'Bad state for `Bytes@1`: expected a string.');
     }
+  });
+});
+
+describe('Fvj1Parser nesting depth', () => {
+  const MAX = FormatLimits.MAX_DEPTH;
+
+  /**
+   * Makes the text of `count` levels, each opened by `open` and closed by
+   * `close`, around `inner`.
+   *
+   * @param {string} open The text that opens a level.
+   * @param {string} inner The text at the bottom.
+   * @param {string} close The text that closes a level.
+   * @param {number} count How many levels.
+   * @returns {string} The text.
+   */
+  const nest = (open, inner, close, count) =>
+    open.repeat(count) + inner + close.repeat(count);
+
+  /**
+   * Gets the message of the nesting error located at a column of the first
+   * line.
+   *
+   * @param {number} column The column.
+   * @returns {string} The message.
+   */
+  const tooDeepAt = (column) =>
+    `1:${column}: Nesting too deep: more than ${MAX} levels.`;
+
+  const KEY_PAIR =
+    '{"/KeyPair@1":{"algorithm":"A","privateKey":"Ag","publicKey":"AQ"}}';
+
+  // Each row's `open` is `levels` levels of the value. `fval1` is the same
+  // value's FVAL1 text at the limit, to compare with.
+  test.each`
+    label                                   | open                   | inner          | close   | levels | fval1
+    ${'arrays'}                             | ${'['}                 | ${''}          | ${']'}  | ${1}   | ${(n) => nest('[', '', ']', n)}
+    ${'records'}                            | ${'{"a":'}             | ${'1'}         | ${'}'}  | ${1}   | ${(n) => nest('{a:', '1.0', '}', n)}
+    ${'records escaped with `/object`'}     | ${'{"/object":{"/a":'} | ${'1'}         | ${'}}'} | ${1}   | ${(n) => nest('{"/a":', '1.0', '}', n)}
+    ${'instances, scalar state'}            | ${'{"/T@1":'}          | ${'1'}         | ${'}'}  | ${1}   | ${(n) => nest('#T@1(', '1.0', ')', n)}
+    ${'instances, array state'}             | ${'{"/T@1":['}         | ${''}          | ${']}'} | ${2}   | ${(n) => nest('#T@1[', '', ']', n)}
+    ${'arrays with a hole'}                 | ${'[{"/hole":1},'}     | ${'1'}         | ${']'}  | ${1}   | ${(n) => nest('[void,', '1.0', ']', n)}
+  `('$label: read at the limit, and refused one level past it where its text starts, whole or in chunks', ({ open, inner, close, levels, fval1 }) => {
+    const count   = MAX / levels;
+    const atLimit = `fvj1:${nest(open, inner, close, count)}`;
+    const past    = `fvj1:${nest(open, inner, close, count + 1)}`;
+    const message = tooDeepAt(5 + (count * open.length) + 1);
+    const value   = Fval1Parser.parseOne(fval1(count));
+
+    expect(Fvj1Parser.parseOne(atLimit).equals(value)).toBe(true);
+    expect(Fvj1Parser.parseOne(chunky(atLimit)).equals(value)).toBe(true);
+    expect(() => Fvj1Parser.parseOne(past)).toThrow(message);
+    expect(() => Fvj1Parser.parseOne(chunky(past))).toThrow(message);
+  });
+
+  test('counts the levels inside `/quote`, and the escape itself as none', () => {
+    const atLimit = `fvj1:{"/quote":${nest('{"/a":', '1', '}', MAX)}}`;
+    const past    = `fvj1:{"/quote":${nest('[', '', ']', MAX + 1)}}`;
+
+    expect(Fvj1Parser.parseOne(atLimit)
+      .equals(Fval1Parser.parseOne(nest('{"/a":', '1.0', '}', MAX))))
+      .toBe(true);
+    expect(() => Fvj1Parser.parseOne(past)).toThrow(tooDeepAt(15 + MAX + 1));
+  });
+
+  test('counts value levels, not JSON levels: a value at the limit may take twice as many JSON levels, and a standard type at the bottom two more', () => {
+    const json = nest('{"/object":{"/a":', KEY_PAIR, '}}', MAX);
+    const fval = nest('{"/a":',
+      '##keyPair{algorithm:"A",privateKey:[:0x 02:],publicKey:[:0x 01:]}',
+      '}', MAX);
+
+    expect(Fvj1Parser.parseOne(`fvj1:${json}`)
+      .equals(Fval1Parser.parseOne(fval))).toBe(true);
+    expect(() => JsonParser.parseOne(json))
+      .toThrow(tooDeepAt(((MAX / 2) * 17) + 1));
+  });
+
+  test('refuses JSON nested past what any value within the limit takes', () => {
+    // The JSON layer stops first here; the error is the same.
+    for (const [open, inner, close] of [['[', '', ']'], ['{"/object":{"/a":', '1', '}}'], ['{"/T@1":', '1', '}']]) {
+      expect(() => Fvj1Parser.parseOne(`fvj1:${nest(open, inner, close, 100_000)}`))
+        .toThrow(/^1:\d+: Nesting too deep: more than 512 levels\.$/);
+    }
+  });
+
+  test('closes levels as it goes: siblings each reach the limit', () => {
+    // Within the record, each value reaches the limit.
+    const sibling = nest('[', '', ']', MAX - 1);
+    const shorter = nest('[', '', ']', MAX - 2);
+    const text    =
+      `fvj1:{"a":${sibling},"b":{"/T@1":${shorter}},"c":[${shorter}]}`;
+
+    expect(Fvj1Stringifier.stringify(Fvj1Parser.parseOne(text))).toBe(text);
+    expect(() => Fvj1Parser.parseOne(`fvj1:[${sibling},${nest('[', '', ']', MAX)}]`))
+      .toThrow(tooDeepAt(5 + sibling.length + 2 + MAX));
+  });
+
+  test('with minimal errors, refuses with the bare message', () => {
+    const error = thrownBy(() => Fvj1Parser.parseOne(
+      `fvj1:${nest('[', '', ']', MAX + 1)}`, 'f', { errors: 'minimal' }));
+
+    expect(error).toBeInstanceOf(FabrivalSyntaxError);
+    expect(error.message).toBe(`Nesting too deep: more than ${MAX} levels.`);
+    expect([error.line, error.column]).toStrictEqual([null, null]);
+  });
+
+  test('counts each value of a series afresh', () => {
+    const atLimit = `fvj1:${nest('[', '', ']', MAX)}`;
+
+    expect([...Fvj1Parser.parseStream(`${atLimit}\n${atLimit}`)].length).toBe(2);
+    expect(() => [...Fvj1Parser.parseStream(`${atLimit}\nfvj1:${nest('[', '', ']', MAX + 1)}`)])
+      .toThrow(`2:${5 + MAX + 1}: Nesting too deep: more than ${MAX} levels.`);
+  });
+});
+
+describe('Fvj1Stringifier nesting depth', () => {
+  const MAX      = FormatLimits.MAX_DEPTH;
+  const TOO_DEEP = `Cannot write the value: nesting too deep: more than ${MAX} levels.`;
+  const TAG      = new FabricSymbol('T@1');
+
+  /**
+   * Wraps a value in a number of levels, each made by a function.
+   *
+   * @param {(v: *) => *} make Makes one level around a value.
+   * @param {*} inner The value at the bottom.
+   * @param {number} count How many levels.
+   * @returns {*} The value.
+   */
+  const nest = (make, inner, count) => {
+    let value = inner;
+
+    for (let i = 0; i < count; i++) {
+      value = make(value);
+    }
+
+    return value;
+  };
+
+  const ONE      = new FabricFloat(1);
+  const array    = (v) => new FabricArray([v]);
+  const record   = (v) => new FabricRecord([['a', v]]);
+  const escaped  = (v) => new FabricRecord([['/a', v]]);
+  const instance = (v) => new FabricInstance(TAG, v);
+  const keyPair  = new FabricKeyPair('A',
+    new FabricBytes(new Uint8Array([1])), new FabricBytes(new Uint8Array([2])));
+
+  // Each row's `make` is `levels` levels. Records with a `/` key and no
+  // tagged value inside are written under `/quote`; with a tagged value
+  // inside, under `/object`.
+  test.each`
+    label                                  | make                          | inner      | levels
+    ${'arrays'}                            | ${array}                      | ${ONE}     | ${1}
+    ${'records'}                           | ${record}                     | ${ONE}     | ${1}
+    ${'records written under `/quote`'}    | ${escaped}                    | ${ONE}     | ${1}
+    ${'records written under `/object`'}   | ${escaped}                    | ${keyPair} | ${1}
+    ${'instances, scalar state'}           | ${instance}                   | ${ONE}     | ${1}
+    ${'instances, array state'}            | ${(v) => instance(array(v))}  | ${ONE}     | ${2}
+    ${'mixed, a key pair at the bottom'}   | ${(v) => record(escaped(instance(v)))} | ${keyPair} | ${3}
+  `('$label: written at the limit, and refused one level past it', ({ make, inner, levels }) => {
+    const count   = Math.floor(MAX / levels);
+    const atLimit = nest(make, inner, count);
+    const past    = nest(array, atLimit, (MAX - (count * levels)) + 1);
+    const text    = Fvj1Stringifier.stringify(atLimit);
+
+    expect(Fvj1Parser.parseOne(text).equals(atLimit)).toBe(true);
+    expect(Fvj1Stringifier.spans(atLimit).map((sp) => sp.text).join(''))
+      .toBe(text);
+    expect(() => Fvj1Stringifier.stringify(past)).toThrow(FabrivalRuntimeError);
+    expect(() => Fvj1Stringifier.stringify(past)).toThrow(TOO_DEEP);
+    expect(() => Fvj1Stringifier.spans(past)).toThrow(TOO_DEEP);
+  });
+
+  test('refuses a record that would go under `/quote` and nests past the limit, whatever is inside', () => {
+    // The check that the record is literal descends no further than the
+    // limit either.
+    expect(() => Fvj1Stringifier.stringify(nest(escaped, ONE, 100_000)))
+      .toThrow(TOO_DEEP);
+    expect(() => Fvj1Stringifier.stringify(
+      escaped(nest(array, ONE, MAX)))).toThrow(TOO_DEEP);
+  });
+
+  test('closes levels as it goes: siblings each reach the limit', () => {
+    const sibling = nest(array, ONE, MAX - 1);
+    const value   = new FabricRecord([['/a', sibling], ['b', sibling]]);
+
+    expect(Fvj1Parser.parseOne(Fvj1Stringifier.stringify(value))
+      .equals(value)).toBe(true);
+    expect(() => Fvj1Stringifier.stringify(
+      new FabricRecord([['a', sibling], ['b', array(sibling)]])))
+      .toThrow(TOO_DEEP);
+  });
+
+  test('refuses a value far past the limit as quickly', () => {
+    expect(() => Fvj1Stringifier.stringify(nest(instance, ONE, 100_000)))
+      .toThrow(TOO_DEEP);
   });
 });

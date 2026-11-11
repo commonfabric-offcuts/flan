@@ -47,7 +47,13 @@ export class FabricInstance extends BaseFabricValue {
 
   /** @override */
   _impl_equals(other) {
-    return this.#tag.equals(other.tag) && this.#payload.equals(other.payload);
+    return this._prot_containerEquals(other);
+  }
+
+  /** @override */
+  _impl_equalsShallow(other, pending) {
+    return this.#tag.equals(other.tag)
+      && this._prot_equalsOrDefer(this.#payload, other.payload, pending);
   }
 
   /** @returns {BaseFabricValue} The model accessor `.payload`: the payload. */
@@ -70,6 +76,9 @@ export class FabricInstance extends BaseFabricValue {
   // A structural type: no primitive form.
   /** @override */
   static HAS_PRIMITIVE_FORM = false;
+
+  /** @override */
+  static IS_CONTAINER = true;
 
   static {
     this._prot_register();
