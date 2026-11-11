@@ -3,6 +3,7 @@ import { FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream, PunctuationSet } from '@this/lexer';
 import { IdentifierUtil, TagSyntax } from '@this/util';
 
+import { AsciiCodes } from '#p/AsciiCodes';
 import { StringTokenizer } from '#p/StringTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
@@ -383,20 +384,25 @@ export class ValueTokenizer extends BaseTokenizer {
   static #DECIMAL_INTEGER_REGEX = /^[+-]?(?:0|[1-9](?:[0-9_]*[0-9])?)$/;
 
   /**
-   * @type {RegExp} Run regex for the digits of a hex integer, `_` allowed,
-   * for {@link #isPrefixedInteger}. The space, which a number token never
-   * has, is in the class only for speed: V8 matches a class of five ranges
-   * or more through a table, and one of fewer (as this would be without it)
-   * through branches, which on a long run of hex digits takes several times
-   * as long.
+   * @type {Uint8Array} Whether each character code below 128 is a hex digit
+   * or `_` (`1`) or not (`0`), for {@link #isPrefixedInteger}.
    */
-  static #HEX_DIGITS_RUN_REGEX = /[ _0-9A-Fa-f]*/y;
+  static #HEX_DIGIT_CODES = Uint8Array.from({ length: 128 },
+    (_unused, c) => (/[_0-9A-Fa-f]/.test(String.fromCharCode(c)) ? 1 : 0));
 
   /**
-   * @type {RegExp} Run regex for the digits of a binary integer, `_`
-   * allowed, for {@link #isPrefixedInteger}.
+   * @type {Uint8Array} Whether each character code below 128 is a binary
+   * digit or `_` (`1`) or not (`0`), for {@link #isPrefixedInteger}.
    */
-  static #BINARY_DIGITS_RUN_REGEX = /[01_]*/y;
+  static #BINARY_DIGIT_CODES = Uint8Array.from({ length: 128 },
+    (_unused, c) => (/[_01]/.test(String.fromCharCode(c)) ? 1 : 0));
+
+  /**
+   * @type {number} The fewest digits {@link #isPrefixedInteger} reads
+   * through `AsciiCodes` rather than with `charCodeAt()`: about where that
+   * costs less.
+   */
+  static #LONG_DIGITS = 256;
 
   /** @type {number} `log2(10)`, the bits per decimal digit. */
   static #LOG2_10 = Math.log2(10);
@@ -411,32 +417,61 @@ export class ValueTokenizer extends BaseTokenizer {
   /**
    * Indicates whether text, after any sign, is a hex or binary integer: `0x`
    * or `0b` (in either case), then digits of that base and `_`, ending with
-   * a digit. A run regex finds where the digits end, which, for the long run
-   * of digits a large integer has, takes a fraction of the time of one
-   * regex matching the whole text.
+   * a digit. The digits are checked a character code at a time, against a
+   * table.
    *
    * @param {string} unsigned The text, after any sign.
    * @returns {boolean} `true` iff so.
    */
   static #isPrefixedInteger(unsigned) {
-    let regex;
+    let codes;
 
     if (unsigned.startsWith('0x') || unsigned.startsWith('0X')) {
-      regex = ValueTokenizer.#HEX_DIGITS_RUN_REGEX;
+      codes = ValueTokenizer.#HEX_DIGIT_CODES;
     } else if (unsigned.startsWith('0b') || unsigned.startsWith('0B')) {
-      regex = ValueTokenizer.#BINARY_DIGITS_RUN_REGEX;
+      codes = ValueTokenizer.#BINARY_DIGIT_CODES;
     } else {
       return false;
     }
 
-    const last = unsigned[unsigned.length - 1];
+    const length = unsigned.length;
 
-    regex.lastIndex = 2;
-    regex.test(unsigned);
+    // At least one digit, and the last not `_`.
+    if ((length === 2) || unsigned.endsWith('_')) {
+      return false;
+    }
 
-    return (regex.lastIndex === unsigned.length) && (unsigned.length > 2)
-      && (last !== '_');
+    // A long run of digits is read through `AsciiCodes` a slice at a time,
+    // and a short one with `charCodeAt()`, which costs less for a few. (A
+    // number token is all ASCII.)
+    if (length < ValueTokenizer.#LONG_DIGITS) {
+      for (let i = 2; i < length; i++) {
+        const c = unsigned.charCodeAt(i);
+
+        if ((c >= 128) || (codes[c] === 0)) {
+          return false;
+        }
+      }
+
+      return true;
+    }
+
+    const slice = AsciiCodes.SLICE_LENGTH;
+
+    for (let start = 2; start < length; start += slice) {
+      const chars = AsciiCodes.of(
+        unsigned, start, Math.min(start + slice, length));
+
+      for (let i = 0; i < chars.length; i++) {
+        if (codes[chars[i]] !== 1) {
+          return false;
+        }
+      }
+    }
+
+    return true;
   }
+
 
   /**
    * Indicates whether a character is an ASCII letter.

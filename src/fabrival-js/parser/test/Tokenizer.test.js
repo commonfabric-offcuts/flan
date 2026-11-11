@@ -1583,6 +1583,42 @@ describe('tokens and integers past this implementation\'s limits', () => {
     });
   });
 
+  test.each`
+  length
+  ${3}
+  ${255}
+  ${256}
+  ${(64 * 1024) + 10}
+  `('reads a hex or binary literal of $length digits, short or long, and refuses one with anything else among them', ({ length }) => {
+    const hex     = '1' + 'f'.repeat(length - 1);
+    const bin     = '1' + '0'.repeat(length - 1);
+    const valueOf = (text) =>
+      /** @type {FabricInteger} */ (Fval1Parser.parseOne(text)).value;
+
+    expect(valueOf(`0x${hex}`)).toBe(BigInt(`0x${hex}`));
+    expect(valueOf(`-0X${hex.toUpperCase()}`)).toBe(-BigInt(`0x${hex}`));
+    expect(valueOf(`0b${bin}`)).toBe(BigInt(`0b${bin}`));
+    expect(valueOf(`0x${hex.slice(0, 2)}_${hex.slice(2)}`))
+      .toBe(BigInt(`0x${hex}`));
+
+    // Positions at the ends, the middle, and around 64 Ki digits in, where
+    // a long literal's digits are split to be checked.
+    const positions = [0, 1, length >> 1, length - 2, length - 1]
+      .concat((length > (64 * 1024)) ? [(64 * 1024) - 1, 64 * 1024] : []);
+
+    for (const at of positions) {
+      for (const [prefix, digits, bad] of [['0x', hex, 'g'], ['0b', bin, '2']]) {
+        const text = `${prefix}${digits.slice(0, at)}${bad}${digits.slice(at + 1)}`;
+
+        expect(() => Fval1Parser.parseOne(text))
+          .toThrow(`1:1: Invalid number: \`${text}\`.`);
+      }
+    }
+
+    expect(() => Fval1Parser.parseOne(`0x${hex}_`))
+      .toThrow(`1:1: Invalid number: \`0x${hex}_\`.`);
+  });
+
   describe('an integer of more bits than an integer can have', () => {
     test.each`
     text                        | written

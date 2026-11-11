@@ -215,7 +215,7 @@ reads back from FVJ1, each in under a second.
   the bound on tokens first, at about 537 million bits. A decimal literal
   is refused as the engine refuses to convert it, which V8 does past
   318,767,104 digits, a little short of the bound. A hex literal of 2^28
-  digits (2^30 bits) reads in about 2 seconds and 1 GiB; a decimal literal
+  digits (2^30 bits) reads in about a second and 1 GiB; a decimal literal
   is slower to convert, and one of 10 million digits reads in about 4
   seconds and 150 MiB.
 * **Heap and engine bounds met first.** A few paths meet other bounds
