@@ -125,6 +125,15 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   times them over the documents, and reports megabytes and values per second;
   and it times call cases, micro-benchmarks of a single function over their
   own inputs, in nanoseconds per call. `scripts/dev-bench` wraps it.
+  `run-cli.js` is the CLI bench (Node), which runs the built `fvi`
+  executables as child processes over generated input files, through files,
+  pipes, and `/dev/null`, and reports throughput, peak memory, and the delay
+  of each result when input arrives slowly; `scripts/dev-bench --cli` wraps
+  it. Its logic with branches is in runtime-neutral classes:
+  `CliBenchCase.js` (the cases, their names, and their command lines),
+  `TimeReport.js` (the peak memory in `/usr/bin/time`'s report),
+  `SampleSummary.js` (median and spread), and `LineArrivals.js` (when each
+  line of output arrived).
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
   `MarkdownDoc`, `ManualExample`, and others), run the same way as a product
   tree's.

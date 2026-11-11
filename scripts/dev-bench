@@ -5,6 +5,8 @@
 #
 #     scripts/dev-bench [--build] [--time=<ms>] [--only=<text>] [--styled] \
 #         [--dump=<dir>]
+#     scripts/dev-bench --cli [--build] [--runs=<n>] [--size=<MB>] \
+#         [--only=<text>] [--keep]
 #
 # Runs every package's benchmark cases (`bench/*.bench.js` in each package of
 # the built tree `out/fabrival-js`: today, the FVAL1, FVJ1, and JSON writers
@@ -25,6 +27,15 @@
 # `scripts/dev-build --js` first. The other options pass through to the
 # runner, `src/tester/bench/run.js`, whose header says what they do.
 #
+# With `--cli`, runs the CLI bench instead: the built `fvi` executables
+# (`out/fabrival-js/bin/fvi.js` under Node, and the standalone
+# `out/node-sea/fvi` if it is built) as child processes over generated input
+# files, with input and output through files, pipes, and `/dev/null`,
+# reporting throughput and peak memory per case, and the delay of each result
+# when values arrive slowly through a pipe. `--build` then runs
+# `scripts/dev-build --js --sea` first. The other options pass through to its
+# runner, `src/tester/bench/run-cli.js`, whose header says what they do.
+#
 # Reaches no network. Checks first that the `npm` packages of
 # `out/fabrival-js` are installed; if not, says so and exits nonzero
 # (`scripts/dev-install-deps` installs them).
@@ -37,12 +48,17 @@
 #
 
 doBuild=0
+doCli=0
 benchArgs=()
 
 for arg in "$@"; do
     case "${arg}" in
         --build) doBuild=1 ;;
+        --cli)   doCli=1 ;;
         --time=*|--only=*|--styled|--dump=*)
+            benchArgs+=("${arg}")
+            ;;
+        --runs=*|--size=*|--keep)
             benchArgs+=("${arg}")
             ;;
         --help|-h)
@@ -62,7 +78,11 @@ done
 #
 
 if (( doBuild )); then
-    "${projectDir}/scripts/dev-build" --js || exit "$?"
+    if (( doCli )); then
+        "${projectDir}/scripts/dev-build" --js --sea || exit "$?"
+    else
+        "${projectDir}/scripts/dev-build" --js || exit "$?"
+    fi
 fi
 
 if [[ ! -d ${outDir}/fabrival-js || ! -d ${outDir}/tester/bench ]]; then
@@ -72,6 +92,20 @@ fi
 
 require-npm-tree fabrival-js
 exit-if-missing-deps
+
+if (( doCli )); then
+    seaArgs=()
+
+    if [[ -x ${outDir}/node-sea/fvi ]]; then
+        seaArgs=("--sea=${outDir}/node-sea/fvi")
+    else
+        echo 'Skipping the standalone `fvi`: not built.' \
+            '(`scripts/dev-build --sea` builds it.)' 1>&2
+    fi
+
+    exec node "${outDir}/tester/bench/run-cli.js" "${outDir}/fabrival-js" \
+        "${seaArgs[@]}" "${benchArgs[@]}"
+fi
 
 node "${outDir}/tester/bench/run.js" "${outDir}/fabrival-js" \
     "${benchArgs[@]}"

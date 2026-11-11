@@ -38,7 +38,7 @@ import { pathToFileURL } from 'node:url';
 import { getHeapStatistics, setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 
-import { documents } from './documents.js';
+import { countOf, documents, valueFrom } from './documents.js';
 
 /**
  * Parses the command line.
@@ -72,65 +72,6 @@ function parseArgs() {
   return ((treeDir === null) || !(time > 0))
     ? null
     : { treeDir, time, only, styled, dump };
-}
-
-/**
- * Converts plain JS data to library values: numbers become floats.
- *
- * @param {object} library The `@this/data-model` exports.
- * @param {*} data The data.
- * @returns {*} The value.
- */
-function valueFrom(library, data) {
-  const {
-    FabricArray, FabricBoolean, FabricFloat, FabricNull, FabricRecord,
-    FabricString
-  } = library;
-
-  if (data === null) {
-    return FabricNull.INSTANCE;
-  }
-
-  switch (typeof data) {
-    case 'boolean': {
-      return FabricBoolean.from(data);
-    }
-
-    case 'number': {
-      return new FabricFloat(data);
-    }
-
-    case 'string': {
-      return new FabricString(data);
-    }
-  }
-
-  if (Array.isArray(data)) {
-    return new FabricArray(data.map((d) => valueFrom(library, d)));
-  }
-
-  return new FabricRecord(
-    Object.entries(data).map(([k, v]) => [k, valueFrom(library, v)]));
-}
-
-/**
- * Counts the values in plain JS data, every nested one included.
- *
- * @param {*} data The data.
- * @returns {number} The count.
- */
-function countOf(data) {
-  if ((data === null) || (typeof data !== 'object')) {
-    return 1;
-  }
-
-  let count = 1;
-
-  for (const d of Object.values(data)) {
-    count += countOf(d);
-  }
-
-  return count;
 }
 
 /**

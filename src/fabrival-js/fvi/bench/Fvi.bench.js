@@ -10,7 +10,9 @@
  * is written with every string that is an identifier written as a symbol
  * instead, so that symbols are read too (the documents, plain JS data, have
  * none). `scripts/dev-bench` times them over its documents; see
- * `src/tester/bench/`.
+ * `src/tester/bench/`. The CLI bench (`src/tester/bench/run-cli.js`) makes
+ * its inputs with this module's {@link withSymbols} and {@link inputOf}, so
+ * that the two benches read the same text.
  */
 
 /* global TextEncoder */
@@ -104,7 +106,7 @@ function runOver(args, bytes) {
  * @param {*} value The value.
  * @returns {*} The copy.
  */
-function withSymbols(value) {
+export function withSymbols(value) {
   if (value instanceof FabricString) {
     return IdentifierUtil.isIdentifier(value.value)
       ? new FabricSymbol(value.value)
@@ -137,7 +139,7 @@ function withSymbols(value) {
  * @param {*} value The value.
  * @returns {string} The text.
  */
-function inputOf(value) {
+export function inputOf(value) {
   return Fval1Stringifier.stringify(
     withSymbols(value), Fval1Stringifier.COMPACT);
 }
