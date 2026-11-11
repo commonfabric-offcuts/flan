@@ -22,6 +22,24 @@ rustTargetDir="${outDir}/rust-target"
 # `src/tester/build/sea-node.js`.
 seaNodeDistDir="${outDir}/node-sea/node-dist"
 
+# The default `labs` checkout: `labs` beside this project's top-level
+# repository. In a git worktree, that is beside the main checkout (whose
+# `.git` directory the worktree shares), not beside the worktree. Prints the
+# path, which may not exist.
+function default-labs-dir {
+    local gitDir
+    gitDir="$(git -C "${projectDir}" rev-parse --path-format=absolute \
+        --git-common-dir 2>/dev/null)"
+
+    if [[ ${gitDir} == '' ]]; then
+        # Not in a repository after all. This project sits two levels below
+        # its repository's top level.
+        echo "${projectDir}/../../../labs"
+    else
+        echo "$(dirname "$(dirname "${gitDir}")")/labs"
+    fi
+}
+
 
 #
 # Networking rule

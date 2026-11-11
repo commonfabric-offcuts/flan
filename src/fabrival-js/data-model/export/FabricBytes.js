@@ -5,12 +5,19 @@ import { FabricInteger } from '#x/FabricInteger';
 
 /**
  * A `FabricValue` of type `bytes`: an ordered sequence of bytes. The contents
- * are copied in on construction and copied out by {@link #value}, so an
- * instance is immutable no matter what callers do with the arrays they pass
- * in or get back.
+ * are copied in on construction and copied out by {@link #value} and
+ * {@link #copyInto}, so an instance is immutable no matter what callers do
+ * with the arrays they pass in or get back. Two named exceptions avoid a
+ * copy: {@link FabricBytes.fromTransferred} takes over an array its caller
+ * hands over, which stays safe, and {@link #_unsafe_storage} lends the
+ * storage itself to a consumer that only reads it, which is not safe, and is
+ * allowed only where the linter permits it.
  */
 export class FabricBytes extends BaseFabricValue {
-  /** @type {Uint8Array} The bytes. Never exposed directly. */
+  /**
+   * @type {Uint8Array} The bytes. Never exposed, except as
+   * {@link #_unsafe_storage} lends it.
+   */
   #bytes;
 
   /**
@@ -96,6 +103,28 @@ export class FabricBytes extends BaseFabricValue {
     return count;
   }
 
+  /**
+   * Gets this instance's storage: the array that holds its bytes, itself,
+   * not a copy. **Unsafe.** The array is writable (JS has no read-only
+   * `Uint8Array`, and a `subarray()` of it would be just as writable), and
+   * writing to it changes this value, which is meant to be immutable,
+   * breaking everything that relies on that: its equality with other values,
+   * every hash of it, and every holder of it, all of whom see the change.
+   * This is for a consumer that only reads the bytes, during the call that
+   * gets them, and neither keeps the array nor hands it to anything that
+   * might keep or change it: feeding a hasher or an encoder, say, where a
+   * copy would be made only to be read once and dropped. Anything else gets
+   * a copy, from {@link #value} or {@link #copyInto}. The linter reports a
+   * use of an `_unsafe_*` member outside the files it allows (see
+   * `src/eslint.config.mjs`), so that each new use is a deliberate one.
+   *
+   * @returns {Uint8Array} The storage, to be read during the caller's call
+   *   only: never written to, kept, or exposed.
+   */
+  _unsafe_storage() {
+    return this.#bytes;
+  }
+
   /** @override */
   _impl_equals(other) {
     const a = this.#bytes;
@@ -142,6 +171,76 @@ export class FabricBytes extends BaseFabricValue {
 
   /** @override */
   static TYPE_NAME = 'bytes';
+
+  /**
+   * @type {number} The fewest bytes {@link FabricBytes.fromTransferred}
+   * takes a buffer over for: below about this, making the new buffer object
+   * costs more than copying the bytes.
+   */
+  static #TRANSFER_MIN = 1024;
+
+  /**
+   * @type {boolean} Whether the host has `ArrayBuffer.prototype.transfer()`
+   * (ES2024).
+   */
+  static #CAN_TRANSFER = (typeof (/** @type {*} */ (ArrayBuffer.prototype))
+    .transfer === 'function');
+
+  /**
+   * Makes an instance from an array whose bytes the caller hands over, and
+   * so never uses again. Where it can, the instance takes the array's buffer
+   * over, uncopied, with `ArrayBuffer.prototype.transfer()`, which detaches
+   * the caller's array (it then reads as empty), so that nothing but the
+   * instance can reach its storage: as safe as the constructor, which copies.
+   * It can when the array covers the whole of an `ArrayBuffer` (not a part,
+   * whose rest may belong to others, nor a `SharedArrayBuffer`, which cannot
+   * be detached) of at least {@link FabricBytes.#TRANSFER_MIN} bytes;
+   * otherwise it copies, as the constructor does. An empty array, often a
+   * constant shared by many users, is never taken over. Since the caller
+   * cannot tell which happened, it must treat the array as gone either way.
+   * A buffer that can be neither detached nor told apart beforehand (a
+   * `WebAssembly.Memory`'s) makes this throw.
+   *
+   * Based on `labs` `base/bytes/src/buffers.ts` (the Common Fabric `labs`
+   * project), whose `toOwnedUint8Array()` takes over a ceded buffer under the
+   * same conditions.
+   *
+   * @param {Uint8Array} bytes The bytes, handed over.
+   * @returns {FabricBytes} The instance.
+   */
+  static fromTransferred(bytes) {
+    if (!(bytes instanceof Uint8Array)) {
+      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+    }
+
+    // The length first: getting a small array's `buffer` costs more than
+    // copying it.
+    if (!FabricBytes.#CAN_TRANSFER
+        || (bytes.length < FabricBytes.#TRANSFER_MIN)) {
+      return new FabricBytes(bytes);
+    }
+
+    const buffer = bytes.buffer;
+
+    if ((buffer instanceof ArrayBuffer)
+        && (bytes.byteOffset === 0)
+        && (bytes.byteLength === buffer.byteLength)) {
+      const result = new FabricBytes(FabricBytes.#NO_BYTES);
+
+      result.#bytes = new Uint8Array(
+        /** @type {*} */ (buffer).transfer());
+
+      return result;
+    }
+
+    return new FabricBytes(bytes);
+  }
+
+  /**
+   * @type {Uint8Array} An empty array, from which {@link #fromTransferred}
+   * constructs an instance before giving it the buffer it takes over.
+   */
+  static #NO_BYTES = new Uint8Array(0);
 
   static {
     this._prot_register();

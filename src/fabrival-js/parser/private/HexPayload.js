@@ -49,7 +49,9 @@ export class HexPayload {
   /**
    * @returns {Uint8Array} The bytes so far, not counting a digit over: the
    * buffer, or a view of its start, valid until the next {@link #add}, and
-   * not to be changed.
+   * not to be changed. The buffer is this instance's own (but for the empty
+   * one every instance starts with), so a caller done with the instance may
+   * take it over, as `FabricBytes.fromTransferred()` does.
    */
   get bytes() {
     // A buffer just big enough is the bytes as it is; making a view of part

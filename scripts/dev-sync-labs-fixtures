@@ -44,8 +44,7 @@ for arg in "$@"; do
 done
 
 if [[ ${labsDir} == '' ]]; then
-    # This project sits two levels below its repository's top level.
-    labsDir="${projectDir}/../../../labs"
+    labsDir="$(default-labs-dir)"
 fi
 
 if [[ ! -d "${labsDir}/.git" && ! -f "${labsDir}/.git" ]]; then

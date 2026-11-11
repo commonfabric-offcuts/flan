@@ -224,6 +224,19 @@ const modelAccessSelector =
   + ':matches([computed=false][property.name=/^_model_/], [computed=true][property.value=/^_model_/])';
 const modelAccessMessage = 'Only access `_model_*` (value model protocol) on `this`, except in the expression evaluator.';
 
+// The `_unsafe_*` members lend out what an immutable value holds, uncopied
+// (`FabricBytes._unsafe_storage()`), for consumers that only read it. Only the
+// files in `unsafeAccessFiles` may use them; that block, below, repeats the
+// library rules without this selector. A new use is a deliberate act: add the
+// file there, with a comment at the use saying what keeps it safe.
+const unsafeAccessSelector = 'MemberExpression[property.name=/^_unsafe_/]';
+const unsafeAccessFiles    = [
+  'codec-fval1/export/Fval1Stringifier.js',
+  'codec-fvj1/export/Fvj1Stringifier.js',
+  'hash-fid1/private/ByteSink.js',
+  'hash-sha256/export/HashSha256.js'
+];
+
 const disallowedFunctionalityNonTesting = {
   'no-restricted-syntax': [
     'error',
@@ -246,6 +259,10 @@ const disallowedFunctionalityNonTesting = {
     {
       selector: modelAccessSelector,
       message:  modelAccessMessage
+    },
+    {
+      selector: unsafeAccessSelector,
+      message:  'Only use `_unsafe_*` members in the files `eslint.config.mjs` allows (`unsafeAccessFiles`).'
     }
   ]
 };
@@ -578,6 +595,18 @@ export default [
       'no-restricted-syntax': [
         ...disallowedSyntaxLibrary['no-restricted-syntax'],
         ...holeyArraySyntax
+      ]
+    }
+  },
+
+  // The files that may use `_unsafe_*` members (see `unsafeAccessFiles`): the
+  // library rules, minus that selector.
+  {
+    files: unsafeAccessFiles.flatMap((f) => inTrees(f)),
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...disallowedSyntaxLibrary['no-restricted-syntax'].slice(1).filter((r) => r.selector !== unsafeAccessSelector)
       ]
     }
   },

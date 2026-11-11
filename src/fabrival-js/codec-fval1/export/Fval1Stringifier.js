@@ -125,7 +125,8 @@ export class Fval1Stringifier {
       }
 
       case 'bytes': {
-        const bytes = value.value;
+        // The storage is only read, by the encoder, and not kept.
+        const bytes = value._unsafe_storage();
         out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
         out.emit(SpanKind.KEYWORD, '0x');
         if (bytes.length !== 0) {
@@ -141,7 +142,9 @@ export class Fval1Stringifier {
         out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
         out.emit(SpanKind.TYPE, this._impl_tagText(value.tag.string, true));
         out.emit(SpanKind.PUNCTUATION, ':');
-        out.emit(SpanKind.BYTES, Base64Url.encode(value.bytes.value));
+        // The storage is only read, by the encoder, and not kept.
+        out.emit(SpanKind.BYTES,
+          Base64Url.encode(value.bytes._unsafe_storage()));
         out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
         break;
       }
@@ -225,7 +228,9 @@ export class Fval1Stringifier {
       }
 
       case 'bytes': {
-        Fval1Stringifier.#indentedBytes(value.value, indent, out);
+        // The storage is only read, by the encoder, and not kept.
+        Fval1Stringifier.#indentedBytes(
+          value._unsafe_storage(), indent, out);
         break;
       }
 
@@ -282,7 +287,8 @@ export class Fval1Stringifier {
    * @param {IntfOutputSink} out Where to write.
    */
   #indentedHash(hash, indent, out) {
-    const payload = Base64Url.encode(hash.bytes.value);
+    // The storage is only read, by the encoder, and not kept.
+    const payload = Base64Url.encode(hash.bytes._unsafe_storage());
     const perLine = Fval1Stringifier.#HASH_CHARS_PER_LINE;
     const inner   = indent + Fval1Stringifier.#INDENT;
 

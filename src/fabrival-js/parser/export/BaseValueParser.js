@@ -706,7 +706,8 @@ export class BaseValueParser extends BaseParser {
         payload.digits, /** @type {Token} */ (first).location);
     }
 
-    return new FabricBytes(payload.bytes);
+    // The payload's buffer is its own, and the payload is used no further.
+    return FabricBytes.fromTransferred(payload.bytes);
   }
 
   /**
@@ -779,7 +780,8 @@ export class BaseValueParser extends BaseParser {
       }
     }
 
-    return new FabricBytes(payload.bytes);
+    // The payload's buffer is its own, and the payload is used no further.
+    return FabricBytes.fromTransferred(payload.bytes);
   }
 
   /**

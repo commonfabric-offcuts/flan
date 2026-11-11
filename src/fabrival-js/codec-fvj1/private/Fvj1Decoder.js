@@ -409,7 +409,9 @@ export class Fvj1Decoder {
       }
 
       case 'Bytes@1': {
-        return new FabricBytes(Fvj1Decoder.#base64urlState(tag, state));
+        // A new array (see `#base64urlState()`), used no further.
+        return FabricBytes.fromTransferred(
+          Fvj1Decoder.#base64urlState(tag, state));
       }
 
       case 'Hash@1': {
@@ -423,8 +425,9 @@ export class Fvj1Decoder {
           throw FabrivalSyntaxError.fvj1StateHashTagOutsideSyntax(
             tag, parts.tag.location);
         }
+        // A new array (see `#base64urlState()`), used no further.
         return new FabricHash(
-          new FabricSymbol(hashTag), new FabricBytes(bytes));
+          new FabricSymbol(hashTag), FabricBytes.fromTransferred(bytes));
       }
 
       case 'KeyPair@1': {
@@ -435,10 +438,15 @@ export class Fvj1Decoder {
           throw FabrivalSyntaxError.fvj1StateEmptyProperty(
             tag, 'algorithm', parts.algorithm.location);
         }
+        const publicKey =
+          Fvj1Decoder.#base64urlState(tag, parts.publicKey, 'publicKey');
+        const privateKey =
+          Fvj1Decoder.#base64urlState(tag, parts.privateKey, 'privateKey');
+        // New arrays (see `#base64urlState()`), used no further.
         return new FabricKeyPair(
           algorithm,
-          new FabricBytes(Fvj1Decoder.#base64urlState(tag, parts.publicKey, 'publicKey')),
-          new FabricBytes(Fvj1Decoder.#base64urlState(tag, parts.privateKey, 'privateKey')));
+          FabricBytes.fromTransferred(publicKey),
+          FabricBytes.fromTransferred(privateKey));
       }
 
       case 'RegExp@1': {
@@ -468,7 +476,8 @@ export class Fvj1Decoder {
    * @param {string} tag The tag, for errors.
    * @param {JsonNode} state The state node.
    * @param {?string} [key] The property holding the state, if it is one.
-   * @returns {Uint8Array} The bytes.
+   * @returns {Uint8Array} The bytes, in a new array which nothing else
+   *   holds.
    */
   static #base64urlState(tag, state, key = null) {
     const text     = Fvj1Decoder.#stringState(tag, state, key);

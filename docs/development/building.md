@@ -724,30 +724,88 @@ read; tens to hundreds mean input is polled; delays that shrink by 200
 toward the last, with no startup result, mean results are held until the
 input ends.
 
+### Comparing two builds
+
+```
+scripts/dev-bench --baseline=<tree-dir> [--build] [--rounds=<n>] \
+    [--time=<ms>] [--only=<text>]...
+```
+
+Compares the built tree `out/fabrival-js` with a baseline tree: a copy of
+`out/fabrival-js` saved before a change (`cp -R out/fabrival-js <dir>/`),
+say. It runs the in-process bench over each tree alternately, each run in a
+fresh process, for `--rounds` rounds (default 3), with the first tree of
+each round alternating, so that both see the same load on the machine.
+`--time` passes to the runner; `--only` may be given more than once, to run
+each text's cases in turn. Each tree's cases are its own, so a case added
+since the baseline shows for the tree under test alone. The report gives
+the load average at the start and at the end, then a line per case: its
+unit, each tree's median with its spread (least and greatest), the ratio of
+the tree's median to the baseline's, and a verdict, `better` or `worse`
+when the two spreads are apart (every measurement of one beat every one of
+the other) and `~` when they overlap, with none for fewer than three rounds.
+Which way is better follows from the unit: higher `MB/s` is, lower
+`ns/call` and `B/char` are. The runner is `src/tester/bench/run-ab.js`.
+
 ### Comparing hashing with `labs`
 
-The `fid1` cases have counterparts in the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) project's own benches, which
-run under Deno. In a `labs` checkout, `deno task bench
-bench/hashing.bench.ts` in `base/data-model` times its value hashing, and
-`deno task bench` in `base/content-hash` its SHA-256 implementations.
-`hash-fid1-values/small-record`, `medium-record`, and `large-tree` are the
-values of `labs`' `small object (5 keys, fresh)`, `medium object (15 keys,
-fresh)`, and `large tree (~364 nodes)`; `sha256-node-digest` corresponds to
-`sha256Deno`'s `sha256()` cases. To time the benchmark documents on both
-sides, a script outside the `labs` tree can import
-`src/tester/bench/documents.js` and hash each document's plain data with
-`ValueHasher.computeHash()`, from
-`base/data-model/src/value-hash/ValueHasher.ts`, which consults no cache of
-whole values; run it from `base/data-model` with `deno run --frozen --config
-deno.jsonc` (that member's config gives the script's imports of `labs`
-modules their import map, and `--frozen` leaves the lockfile as it is),
-while `hash-fid1/<document>` times the same documents here. The two produce
-the same digests, which shows that the inputs are the same. `labs` keeps a
-cache of string encodings (8 MiB), so a long string hashed again costs it
-almost nothing; to time a long string's encoding and digest on both sides,
-hash more distinct strings than that cache holds. Run the two sides
-alternately, on a quiet machine.
+```
+scripts/dev-bench --labs[=<dir>] [--build] [--rounds=<n>] [--time=<ms>] \
+    [--only=<text>]
+```
+
+Compares fabrival's `fid1` hashing with that of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project, which runs under
+Deno. It needs Deno on the `PATH` and a `labs` checkout: by default `labs`
+beside this project's top-level repository (beside the main checkout, from a
+git worktree), or the one `--labs=<dir>` names. Without Deno, or without a
+checkout in the default place, it says so and does nothing; a checkout with
+uncommitted changes is refused, since what it timed would be no commit of
+`labs`. It writes nothing into the checkout and reaches no network: the
+`labs` side runs as `deno run --frozen --cached-only --no-check` with the
+configuration of `labs`' `base/data-model` member (whose import map resolves
+the `labs` modules' imports), with permission to read only the checkout and
+the tooling, so a dependency Deno has not cached is an error rather than a
+fetch.
+
+Both sides build the same values from one seeded source
+(`src/tester/bench/HashCompareCase.js`): the bench documents, each hashed
+whole (`doc-<name>`, the stream's values one by one), the `binary` one
+included; the values of `labs`' own hashing bench
+(`base/data-model/bench/hashing.bench.ts`, as `labs-<name>`); and strings,
+short and long, of ASCII, of other characters, and with unpaired surrogates
+(`string-<kind>`). Fabrival hashes with `.hashUsing('fid1')` under Node;
+`labs` with `ValueHasher.computeHash()` under Deno, its `bytes` and hashes
+made as its `FabricBytes` and `FabricHash`. First each side hashes every
+value once, and the digests are compared: any difference is listed and ends
+the run (status 1) before anything is timed. Then the sides are timed
+alternately, `--rounds` times (default 3), each in a fresh process, for
+`--time` milliseconds per case (default 1000: a quarter of that to warm up,
+then five runs, whose median is the round's figure). `--only` restricts the
+run to the cases whose name contains the text. A full run takes about four
+minutes.
+
+The report gives the load average at the start, the `labs` commit, each
+side's runtime, and the count of values whose digests agreed; then, per
+case, nanoseconds per hash on each side (the median over the rounds, and
+its spread), the ratio of fabrival's median to `labs`', and a verdict as
+for `--baseline`; then the SHA-256 backends of each side on 32 bytes, 1
+KiB, and 1 MiB, in nanoseconds per digest: `node-crypto-hasher` (a
+`node:crypto` hash context made, fed, and digested, which is `labs`'
+`sha256Deno()`) on both, so that Deno's `node:crypto` and Node's can be set
+side by side, and each side's others.
+
+To read it: `labs` keeps a cache of string encodings (8 MiB), and fabrival
+caches nothing, so a long string hashed again costs `labs` almost nothing;
+the `string-long-*` cases, `labs-assertion-16KB`, and `doc-strings` (a
+hundred long strings, hashed again each time) show that cache, and the
+`distinct-*` cases, a thousand different long strings each, more than it
+holds, show the encoding and digest themselves. Every other case is the
+work of the walk and the hasher on both sides. The two sides also run
+different engines (Deno's V8 and Node's), and their `node:crypto`s differ
+for short inputs, which the backend table shows. The runner is
+`src/tester/bench/compare-labs.js`; the two sides are
+`compare-labs-node.js` and `compare-labs-deno.js` beside it.
 
 ## Placeholder
 

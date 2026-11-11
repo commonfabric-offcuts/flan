@@ -176,7 +176,9 @@ export class Fvj1Stringifier {
 
       case 'bytes': {
         Fvj1Stringifier.#openTagged('Bytes@1', out);
-        out.emit(SpanKind.BYTES, Fvj1Stringifier.#base64urlText(value.value));
+        // The storage is only read, by the encoder, and not kept.
+        out.emit(SpanKind.BYTES,
+          Fvj1Stringifier.#base64urlText(value._unsafe_storage()));
         out.emit(SpanKind.DELIMITER, '}');
         return;
       }
@@ -186,19 +188,23 @@ export class Fvj1Stringifier {
         if (!TagSyntax.isTag(tag)) {
           throw FabrivalRuntimeError.fvj1HashTagNotEncodable(tag);
         }
+        // The storage is only read, by the encoder, and not kept.
         Fvj1Stringifier.#stringsTagged('Hash@1', [
-          ['hash', SpanKind.BYTES, Base64Url.encode(value.bytes.value)],
+          ['hash', SpanKind.BYTES,
+            Base64Url.encode(value.bytes._unsafe_storage())],
           ['tag', SpanKind.TYPE, tag]
         ], out);
         return;
       }
 
       case 'keyPair': {
+        // The storage is only read, by the encoder, and not kept.
         Fvj1Stringifier.#stringsTagged('KeyPair@1', [
           ['algorithm', SpanKind.STRING, value.algorithm],
           ['privateKey', SpanKind.BYTES,
-            Base64Url.encode(value.privateKey.value)],
-          ['publicKey', SpanKind.BYTES, Base64Url.encode(value.publicKey.value)]
+            Base64Url.encode(value.privateKey._unsafe_storage())],
+          ['publicKey', SpanKind.BYTES,
+            Base64Url.encode(value.publicKey._unsafe_storage())]
         ], out);
         return;
       }

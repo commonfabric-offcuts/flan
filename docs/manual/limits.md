@@ -248,8 +248,9 @@ value built through the library, on the same engine as the binary.
   seconds and 150 MiB.
 * **Hashing.** `.hash` feeds a value's byte stream to SHA-256 as it walks
   the value, so beyond the value it takes memory of a fixed size, and time
-  in proportion to the stream: the bytes of a `bytes` value hash at about 2
-  GB per second (one of 64 MiB adds about 30 milliseconds to reading it), and
+  in proportion to the stream: the bytes of a `bytes` value hash at about
+  2.4 GB per second, the speed of SHA-256 itself on the host above (one of
+  64 MiB adds about 30 milliseconds to reading it), and
   a value of many small parts at about 150 MB per second of its compact FVAL1
   text.
 * **Heap and engine bounds met first.** A few paths meet other bounds

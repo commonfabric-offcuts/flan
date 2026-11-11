@@ -9,7 +9,7 @@ import {
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Span, SpanKind } from '@this/output';
-import { FormatLimits } from '@this/util';
+import { Base64Url, FormatLimits } from '@this/util';
 
 const compact = (value) =>
   Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
@@ -378,6 +378,43 @@ describe('round trips', () => {
       const value = Fval1Parser.parseOne(literal);
       const back  = Fvj1Parser.parseOne(Fvj1Stringifier.stringify(value));
       expect(back.equals(value)).toBe(true);
+    }
+  });
+
+  test('`bytes`, hashes, and key pairs of every size survive each form of FVAL1 and FVJ1', () => {
+    // Sizes on both sides of a kilobyte, and one that FVAL1 writes as many
+    // lines when indented.
+    for (const length of [1, 1023, 1024, 1025, 70_000]) {
+      const payload = Uint8Array.from(
+        { length }, (_unused, i) => (i * 7) ^ (i >> 8));
+      const bytes   = new FabricBytes(payload);
+      const values  = [
+        bytes,
+        new FabricHash(new FabricSymbol('t'), bytes),
+        new FabricKeyPair('a', bytes, new FabricBytes(payload.reverse()))
+      ];
+
+      for (const value of values) {
+        const texts = [
+          Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT),
+          Fval1Stringifier.stringify(value, Fval1Stringifier.SIMPLE_INDENTED)
+        ];
+        const fvj1  = Fvj1Stringifier.stringify(value);
+
+        for (const text of texts) {
+          const back = Fval1Parser.parseOne(text);
+          expect(back.equals(value)).toBe(true);
+          expect(Fvj1Stringifier.stringify(back)).toBe(fvj1);
+        }
+
+        const back = Fvj1Parser.parseOne(fvj1);
+        expect(back.equals(value)).toBe(true);
+        expect(Fval1Stringifier.stringify(back, Fval1Stringifier.COMPACT))
+          .toBe(texts[0]);
+      }
+
+      const base64 = `[: base64 ${Base64Url.encode(bytes.value)} :]`;
+      expect(Fval1Parser.parseOne(base64).equals(bytes)).toBe(true);
     }
   });
 

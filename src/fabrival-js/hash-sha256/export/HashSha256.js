@@ -40,8 +40,9 @@ export class HashSha256 {
         value.typeName, HashSha256.NAME);
     }
 
+    // The storage is only read, by the digest, and not kept.
     return new FabricHash(HashSha256.#HASH_TAG,
-      new FabricBytes(Sha256.digest(value.value)));
+      new FabricBytes(Sha256.digest(value._unsafe_storage())));
   }
 
   static {

@@ -23,9 +23,9 @@ import { Utf8 } from '@this/util';
  * floats, short strings) are written into a
  * {@link ByteSink.BUFFER_SIZE}-byte `Uint8Array`, which goes to the hasher's
  * `update()` each time it fills. An array of bytes which does not fit in the
- * space left (a big integer's bytes, say) goes to `update()` as it is, after
- * what is buffered; the bytes of a `bytes` value, which it does not expose,
- * are copied through the buffer. The hasher is made only when the buffer
+ * space left (a big integer's bytes, or the storage of a large `bytes`
+ * value, say) goes to `update()` as it is, after what is buffered. The
+ * hasher is made only when the buffer
  * first fills: a stream which fits in the buffer is digested in one call,
  * which costs less than making a hasher. So no array of a whole stream is
  * built, and the memory a stream takes beyond the value is the buffer.
@@ -106,27 +106,16 @@ export class ByteSink {
   }
 
   /**
-   * Appends the bytes of a `bytes` value, copied through the buffer a
-   * bufferful at a time with `FabricBytes.copyInto()`, so that no copy of
-   * the whole is made.
+   * Appends the bytes of a `bytes` value, as {@link #appendBytes} appends an
+   * array: from the value's own storage, uncopied, which is copied into the
+   * buffer if it fits in the space left there, and otherwise sent to the
+   * hasher as it is.
    *
    * @param {import('@this/data-model').FabricBytes} value The value.
    */
   appendFabricBytes(value) {
-    const length = value.length;
-    let   from   = 0;
-
-    while (from < length) {
-      if (this.#at === ByteSink.BUFFER_SIZE) {
-        this.#flush();
-      }
-
-      const count = Math.min(ByteSink.BUFFER_SIZE - this.#at, length - from);
-
-      value.copyInto(this.#buffer, this.#at, from, from + count);
-      this.#at += count;
-      from     += count;
-    }
+    // Only read, here or by the hasher during `update()`, and not kept.
+    this.appendBytes(value._unsafe_storage());
   }
 
   /**

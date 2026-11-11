@@ -7,6 +7,10 @@
 #         [--dump=<dir>]
 #     scripts/dev-bench --cli [--build] [--runs=<n>] [--size=<MB>] \
 #         [--only=<text>] [--keep]
+#     scripts/dev-bench --baseline=<tree-dir> [--build] [--rounds=<n>] \
+#         [--time=<ms>] [--only=<text>]...
+#     scripts/dev-bench --labs[=<dir>] [--build] [--rounds=<n>] \
+#         [--time=<ms>] [--only=<text>]
 #
 # Runs every package's benchmark cases (`bench/*.bench.js` in each package of
 # the built tree `out/fabrival-js`: today, the FVAL1, FVJ1, and JSON writers
@@ -42,6 +46,23 @@
 # `scripts/dev-build --js --sea` first. The other options pass through to its
 # runner, `src/tester/bench/run-cli.js`, whose header says what they do.
 #
+# With `--baseline`, compares the built tree with a baseline tree (a copy of
+# `out/fabrival-js` saved before a change, say): runs the in-process bench
+# over each, alternately, for `--rounds` rounds (default 3), and reports each
+# case's median and spread on each side, their ratio, and a verdict where
+# the spreads are apart. `--only` may be given more than once, to run each
+# text's cases in turn. Its runner is `src/tester/bench/run-ab.js`.
+#
+# With `--labs`, compares hashing with the Common Fabric `labs` project's,
+# under Deno, over a `labs` checkout (by default `../labs` beside this
+# project's top-level repository; with `=<dir>`, that one): checks first
+# that both produce identical digests of every value, then times both
+# alternately, and reports each case's nanoseconds per hash on each side and
+# their ratio, and each side's SHA-256 backends. Without Deno, or without a
+# checkout at the default place, says so and does nothing; a checkout with
+# uncommitted changes is refused. It writes nothing into the checkout. Its
+# runner is `src/tester/bench/compare-labs.js`, whose header says more.
+#
 # Reaches no network. Checks first that the `npm` packages of
 # `out/fabrival-js` are installed; if not, says so and exits nonzero
 # (`scripts/dev-install-deps` installs them).
@@ -55,16 +76,22 @@
 
 doBuild=0
 doCli=0
+doLabs=0
+labsDir=''
+baselineDir=''
 benchArgs=()
 
 for arg in "$@"; do
     case "${arg}" in
-        --build) doBuild=1 ;;
-        --cli)   doCli=1 ;;
+        --build)      doBuild=1 ;;
+        --cli)        doCli=1 ;;
+        --labs)       doLabs=1 ;;
+        --labs=*)     doLabs=1; labsDir="${arg#--labs=}" ;;
+        --baseline=*) baselineDir="${arg#--baseline=}" ;;
         --time=*|--only=*|--styled|--dump=*)
             benchArgs+=("${arg}")
             ;;
-        --runs=*|--size=*|--keep)
+        --runs=*|--size=*|--keep|--rounds=*)
             benchArgs+=("${arg}")
             ;;
         --help|-h)
@@ -77,6 +104,12 @@ for arg in "$@"; do
             ;;
     esac
 done
+
+
+if (( (doCli + doLabs + (${#baselineDir} > 0)) > 1 )); then
+    echo 'Only one of `--cli`, `--labs`, and `--baseline` at a time.' 1>&2
+    exit 2
+fi
 
 
 #
@@ -98,6 +131,41 @@ fi
 
 require-npm-tree fabrival-js
 exit-if-missing-deps
+
+if [[ ${baselineDir} != '' ]]; then
+    if [[ ! -d ${baselineDir}/node_modules/@this ]]; then
+        echo "Not a built tree: ${baselineDir}" 1>&2
+        exit 2
+    fi
+
+    exec node "${outDir}/tester/bench/run-ab.js" "${outDir}/fabrival-js" \
+        "--baseline=${baselineDir}" "${benchArgs[@]}"
+fi
+
+if (( doLabs )); then
+    if [[ ${labsDir} == '' ]]; then
+        labsDir="$(default-labs-dir)"
+        if [[ ! -d "${labsDir}/.git" && ! -f "${labsDir}/.git" ]]; then
+            echo 'Skipping the `labs` comparison: no `labs` checkout at' \
+                "${labsDir} (\`--labs=<dir>\` names one elsewhere)." 1>&2
+            exit 0
+        fi
+    elif [[ ! -d "${labsDir}/.git" && ! -f "${labsDir}/.git" ]]; then
+        echo "Not a git checkout: ${labsDir}" 1>&2
+        exit 2
+    fi
+
+    deno="$(command -v deno)"
+    if [[ ${deno} == '' ]]; then
+        echo 'Skipping the `labs` comparison: no `deno` on the `PATH`.' 1>&2
+        exit 0
+    fi
+
+    labsDir="$(cd "${labsDir}" && pwd)"
+    exec node "${outDir}/tester/bench/compare-labs.js" \
+        "${outDir}/fabrival-js" "--labs=${labsDir}" "--deno=${deno}" \
+        "${benchArgs[@]}"
+fi
 
 if (( doCli )); then
     seaArgs=()

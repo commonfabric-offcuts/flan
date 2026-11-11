@@ -136,6 +136,23 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `TimeReport.js` (the peak memory in `/usr/bin/time`'s report),
   `SampleSummary.js` (median and spread), and `LineArrivals.js` (when each
   line of output arrived).
+  `run-ab.js` compares two built trees by running `run.js` over each,
+  alternately, for several rounds, and reporting each case's median and
+  spread on each side; `scripts/dev-bench --baseline=<tree-dir>` wraps it.
+  Its runtime-neutral parts are `BenchFigure.js` (a figure parsed from a
+  line of `run.js`'s output) and `FigureComparison.js` (the measurements of
+  two sides, case by case, summarized and formatted as a table, with the
+  ratio and a verdict).
+  `compare-labs.js` compares `fid1` hashing with the Common Fabric `labs`
+  project's: it checks that both sides give identical digests of every value,
+  then times them alternately and reports one table through
+  `FigureComparison`; `scripts/dev-bench --labs` wraps it. Its sides are
+  `compare-labs-node.js` (fabrival, over a built tree) and
+  `compare-labs-deno.js` (`labs`, under Deno, importing `labs` modules by
+  path from a checkout); the runtime-neutral parts both import are
+  `HashCompareCase.js` (the cases, as plain data from one seeded source) and
+  `HashCompareSide.js` (the hashing, the timing, and the digest
+  comparison).
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
   `MarkdownDoc`, `ManualExample`, and others), run the same way as a product
   tree's.
@@ -156,7 +173,9 @@ directory.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project:
   the FVJ1 and hash conformance fixtures the converters import, and their
   notation (`base/data-model/test/fixtures/value-probes.md`,
-  `fvj1-conformance.md`, `hash-conformance.md`).
+  `fvj1-conformance.md`, `hash-conformance.md`); and the values of its
+  hashing bench (`base/data-model/bench/hashing.bench.ts`), which
+  `bench/HashCompareCase.js` reproduces.
 * Node's [single-executable
   applications](https://nodejs.org/api/single-executable-applications.html)
   documentation, for `build-sea.js` and `sea-node.js`.
