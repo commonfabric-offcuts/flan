@@ -106,10 +106,10 @@ describe('TwosComplement', () => {
   });
 
   test('converts powers of two, and their neighbors, as the reference does', () => {
-    // The small sizes, and those around 128 bytes, where `toBigint()`
-    // changes method.
+    // The sizes through 37 bytes, past each change of method (at 4, 8, and
+    // 32 bytes), and some around 128 bytes.
     const exponents = [
-      ...Array.from({ length: 141 }, (_unused, k) => BigInt(k)),
+      ...Array.from({ length: 300 }, (_unused, k) => BigInt(k)),
       ...Array.from({ length: 41 }, (_unused, k) => BigInt(k + 1004))
     ];
 
@@ -174,6 +174,17 @@ describe('TwosComplement', () => {
     expect(TwosComplement.toBigint(
       bytes(0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfb)))
       .toBe(-5n);
+
+    for (const length of [33, 200]) {
+      const zeros = new Uint8Array(length);
+      const ones  = new Uint8Array(length).fill(0xff);
+
+      zeros[length - 1] = 0x05;
+      ones[length - 1]  = 0xfb;
+
+      expect(TwosComplement.toBigint(zeros)).toBe(5n);
+      expect(TwosComplement.toBigint(ones)).toBe(-5n);
+    }
   });
 
   test.each`

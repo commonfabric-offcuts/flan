@@ -37,14 +37,28 @@ export class Fvj1Util {
    */
   static base64urlProblemOf(text) {
     const unpadded = Fvj1Util.unpadBase64url(text);
-    const padding  = text.length - unpadded.length;
 
-    if ((padding > 0)
-        && ((padding > 2) || ((unpadded.length + padding) % 4 !== 0))) {
+    if (!Fvj1Util.#isPaddingValid(text, unpadded)) {
       return new Base64UrlProblem('badPadding');
     }
 
     return Base64Url.problemOf(unpadded);
+  }
+
+  /**
+   * Decodes a base64url state, padding included, if it is valid, as
+   * {@link #base64urlProblemOf} judges.
+   *
+   * @param {string} text The state text.
+   * @returns {?Uint8Array} The bytes, or `null` if `text` is not valid; then
+   *   {@link #base64urlProblemOf} says why.
+   */
+  static decodeBase64url(text) {
+    const unpadded = Fvj1Util.unpadBase64url(text);
+
+    return Fvj1Util.#isPaddingValid(text, unpadded)
+      ? Base64Url.decodeOrNull(unpadded)
+      : null;
   }
 
   /**
@@ -55,7 +69,28 @@ export class Fvj1Util {
    * @returns {string} The text without trailing `=`.
    */
   static unpadBase64url(text) {
-    return text.replace(/=+$/, '');
+    let end = text.length;
+
+    while ((end > 0) && (text.charCodeAt(end - 1) === 0x3d)) { // `=`
+      end--;
+    }
+
+    return (end === text.length) ? text : text.slice(0, end);
+  }
+
+  /**
+   * Indicates whether a base64url state's padding, if any, is what standard
+   * base64 would write: enough `=` to make the length a multiple of 4.
+   *
+   * @param {string} text The state text.
+   * @param {string} unpadded The text without its trailing `=`.
+   * @returns {boolean} `true` iff the padding is valid.
+   */
+  static #isPaddingValid(text, unpadded) {
+    const padding = text.length - unpadded.length;
+
+    return (padding === 0)
+      || ((padding <= 2) && (((unpadded.length + padding) % 4) === 0));
   }
 
   static {

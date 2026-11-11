@@ -7,7 +7,7 @@ import {
   FabrivalInternalError, FabrivalSyntaxError, PrimitivePayloadProblem
 } from '@this/error';
 import { TextBuilder } from '@this/lexer';
-import { Base64Url, StringUtil, TagSyntax } from '@this/util';
+import { Base64Url, Hex, StringUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
@@ -455,13 +455,8 @@ export class BaseValueParser extends BaseParser {
         run, /** @type {Token} */ (first).location);
     }
 
-    const bytes = new Uint8Array(run.length / 2);
-
-    for (let i = 0; i < bytes.length; i++) {
-      bytes[i] = parseInt(run.slice(i * 2, (i * 2) + 2), 16);
-    }
-
-    return new FabricBytes(bytes);
+    // Each run is hex digits, and there is an even number of them in all.
+    return new FabricBytes(/** @type {Uint8Array} */ (Hex.decodeOrNull(run)));
   }
 
   /**
@@ -497,6 +492,12 @@ export class BaseValueParser extends BaseParser {
 
     if (run === '') {
       return new FabricBytes(new Uint8Array(0));
+    }
+
+    const bytes = Base64Url.decodeOrNull(run);
+
+    if (bytes !== null) {
+      return new FabricBytes(bytes);
     }
 
     // Recognition rules, in this order: a standard-base64 character, then

@@ -1,11 +1,25 @@
 import { FabrivalArgumentError } from '@this/error';
 
+import { HostByteCodec } from '#p/HostByteCodec';
+import { Hex } from '#x/Hex';
+
 /**
  * Conversion between `bigint`s and their minimal two's-complement big-endian
  * byte form, the form in which the FVJ1 encoding and the `fid1` hash byte
  * stream both carry integers. Minimal means the fewest bytes that hold the
  * value with its sign: `0n` is `00`, `127n` is `7f`, `128n` is `00 80`,
  * `-1n` is `ff`, `-128n` is `80`, and `-129n` is `ff 7f`.
+ *
+ * Based on `labs` `base/bytes/src/bigint-uint8-direct.ts`,
+ * `bigint-uint8-hex-string.ts`, and `bigint-shared-impl.ts` (the Common
+ * Fabric `labs` project): a value of up to 8 bytes goes through `number`s
+ * or a 64-bit `DataView` field, a mid-sized one through a loop over 64-bit
+ * pieces, and a large one through hex digits, which the host's `Uint8Array`
+ * hex methods convert fast where there are some (see {@link Hex}); a
+ * negative value's bytes are the complement of those of `~value`, which is
+ * non-negative. Each private method says what it is based on. Reading a
+ * large negative value as the signed reinterpretation of its unsigned one
+ * (`BigInt.asIntN()`) is this class's own.
  */
 export class TwosComplement {
   //
@@ -13,38 +27,20 @@ export class TwosComplement {
   //
 
   /**
-   * @type {number} How many bytes `toBigint()` converts together, as one
-   * string of hex digits, before joining the strings.
+   * @type {Uint8Array} An 8-byte scratch buffer, for {@link #fromInt64}.
    */
-  static #CHUNK = 4096;
+  static #INT64_BYTES = new Uint8Array(8);
+
+  /** @type {DataView} A view of {@link #INT64_BYTES}. */
+  static #INT64_VIEW = new DataView(TwosComplement.#INT64_BYTES.buffer);
 
   /**
-   * @type {Uint16Array} The character codes of the two lowercase hex digits
-   * of each byte value: those of byte `b` at `2 * b` and `2 * b + 1`.
+   * @type {number} The most bytes that {@link #toBigint} converts by a loop
+   * over 64-bit pieces rather than through hex digits: about where the hex
+   * digits become the faster way, which is much sooner with the host's hex
+   * encoder than without it.
    */
-  static #HEX_CODES = Uint16Array.from(
-    { length: 512 },
-    (_unused, i) => (i >> 1).toString(16).padStart(2, '0').charCodeAt(i & 1));
-
-  /**
-   * @type {number} The most bytes that `toBigint()` converts by a loop over
-   * whole `number`s rather than through hex digits: about where the hex
-   * digits become the faster way.
-   */
-  static #LIMB_LOOP_MAX = 128;
-
-  /**
-   * @type {number} The most bytes whose value always fits exactly in a
-   * `number`.
-   */
-  static #NUMBER_BYTES = 6;
-
-  /**
-   * @type {bigint} The largest magnitude converted through a `number`
-   * rather than through hex digits: `2^48 - 1`, the largest that
-   * {@link #NUMBER_BYTES} bytes hold.
-   */
-  static #NUMBER_MAX = (1n << 48n) - 1n;
+  static #PIECE_LOOP_MAX = HostByteCodec.isAvailable ? 32 : 256;
 
   /**
    * Converts a `bigint` to its minimal two's-complement big-endian bytes.
@@ -57,40 +53,24 @@ export class TwosComplement {
       throw FabrivalArgumentError.mustBe('n', 'bigint');
     }
 
-    // A negative `n`'s bytes are the complement of those of `~n` (that is,
-    // `-n - 1n`), which is non-negative. So both signs come down to the
-    // minimal bytes of a non-negative magnitude, complemented for a negative
-    // `n`, and taken from one `number` when small, or else from its hex
-    // digits (a linear conversion).
-    const negative  = n < 0n;
-    const mask      = negative ? 0xff : 0x00;
-    const magnitude = negative ? ~n : n;
-
-    if (magnitude <= TwosComplement.#NUMBER_MAX) {
-      return TwosComplement.#fromSmall(Number(magnitude), mask);
+    if ((n >= -0x8000_0000n) && (n <= 0x7fff_ffffn)) {
+      return TwosComplement.#fromInt32(Number(n));
+    } else if ((n >= -0x8000_0000_0000_0000n)
+        && (n <= 0x7fff_ffff_ffff_ffffn)) {
+      return TwosComplement.#fromInt64(n);
     }
 
-    const hex      = magnitude.toString(16);
-    const odd      = hex.length & 1;
-    // The first byte's digits: one, if there is an odd number of them.
-    const first    = odd
-      ? TwosComplement.#digitValue(hex, 0)
-      : ((TwosComplement.#digitValue(hex, 0) << 4)
-        | TwosComplement.#digitValue(hex, 1));
-    // A leading zero byte, when the top bit is set, keeps the sign clear.
-    const lead     = (first & 0x80) ? 1 : 0;
-    const digitEnd = hex.length;
-    const result   = new Uint8Array(lead + ((digitEnd + odd) >> 1));
+    // Through hex digits: those of the magnitude for a non-negative `n`, or
+    // of `~n` for a negative one, complemented byte by byte after.
+    const negative = n < 0n;
+    const bytes    = /** @type {Uint8Array} */ (Hex.decodeOrNull(
+      TwosComplement.#hexOfMagnitude(negative ? ~n : n)));
 
-    result.fill(mask, 0, lead);
-    result[lead] = first ^ mask;
-
-    for (let at = lead + 1, d = 2 - odd; d < digitEnd; at++, d += 2) {
-      result[at] = ((TwosComplement.#digitValue(hex, d) << 4)
-        | TwosComplement.#digitValue(hex, d + 1)) ^ mask;
+    if (negative) {
+      TwosComplement.#complement(bytes);
     }
 
-    return result;
+    return bytes;
   }
 
   /**
@@ -108,63 +88,20 @@ export class TwosComplement {
       throw FabrivalArgumentError.mustBeNonEmpty('bytes');
     }
 
-    // As in `fromBigint()`: a negative value's bytes are the complement of
-    // those of `~value`, which is non-negative. Its magnitude comes from one
-    // `number`, from a loop over `number`s, or (past a small size, so that
-    // the time is linear) from hex digits.
+    const length   = bytes.length;
     const negative = (bytes[0] & 0x80) !== 0;
-    const mask     = negative ? 0xff : 0x00;
-    let   magnitude;
 
-    if (bytes.length <= TwosComplement.#NUMBER_BYTES) {
-      magnitude = BigInt(
-        TwosComplement.#numberFrom(bytes, 0, bytes.length, mask));
-    } else if (bytes.length <= TwosComplement.#LIMB_LOOP_MAX) {
-      // Short enough that a loop over whole `number`s, each shifting the
-      // result, is faster than going through hex digits.
-      const length = bytes.length;
-      const size   = TwosComplement.#NUMBER_BYTES;
-      const shift  = BigInt(size * 8);
-      let   at     = (length % size) || size;
-
-      magnitude = BigInt(TwosComplement.#numberFrom(bytes, 0, at, mask));
-
-      for (; at < length; at += size) {
-        magnitude = (magnitude << shift)
-          | BigInt(TwosComplement.#numberFrom(bytes, at, at + size, mask));
-      }
-    } else {
-      // Long: through hex digits, a linear conversion.
-      const hexCodes = TwosComplement.#HEX_CODES;
-      const chunk    = TwosComplement.#CHUNK;
-      // A plain array, because `String.fromCharCode.apply()` is fastest with
-      // one.
-      const codes    = new Array(Math.min(chunk, bytes.length) * 2).fill(0);
-      const parts    = [];
-
-      for (let at = 0; at < bytes.length; at += chunk) {
-        const end   = Math.min(at + chunk, bytes.length);
-        let   count = 0;
-
-        for (let i = at; i < end; i++) {
-          const code = (bytes[i] ^ mask) * 2;
-
-          codes[count++] = hexCodes[code];
-          codes[count++] = hexCodes[code + 1];
-        }
-
-        if (count < codes.length) {
-          // The last chunk, shorter than the others.
-          codes.length = count;
-        }
-
-        parts.push(String.fromCharCode.apply(null, codes));
-      }
-
-      magnitude = BigInt(`0x${parts.join('')}`);
+    if (length <= 8) {
+      return TwosComplement.#toBigintSmall(bytes);
+    } else if (length <= TwosComplement.#PIECE_LOOP_MAX) {
+      return TwosComplement.#toBigintByPieces(bytes, negative);
     }
 
-    return negative ? ~magnitude : magnitude;
+    // Through hex digits, a linear conversion: the unsigned value, then
+    // reinterpreted as signed, in as many bits as there are.
+    const unsigned = BigInt(`0x${Hex.encode(bytes)}`);
+
+    return negative ? BigInt.asIntN(length * 8, unsigned) : unsigned;
   }
 
   /**
@@ -196,68 +133,211 @@ export class TwosComplement {
   }
 
   /**
-   * Gets the value of the hex digit at a position in a string of lowercase
-   * hex digits.
+   * Complements bytes in place. Past a small size, four at a time through
+   * a `Uint32Array` view, which needs the bytes to start on a 4-byte
+   * boundary of their buffer. Based on `labs` `bigintToMtcHex()`, which
+   * measured the view to be faster from about 128 bytes.
    *
-   * @param {string} hex The digits.
-   * @param {number} at The position.
-   * @returns {number} The digit's value.
+   * @param {Uint8Array} bytes The bytes.
    */
-  static #digitValue(hex, at) {
-    const c = hex.charCodeAt(at);
+  static #complement(bytes) {
+    const length = bytes.length;
+    let   i      = 0;
 
-    // `0`-`9` are 48-57, and `a`-`f` are 97-102.
-    return (c <= 57) ? (c - 48) : (c - 87);
+    if ((length >= 128) && ((bytes.byteOffset & 3) === 0)) {
+      const words =
+        new Uint32Array(bytes.buffer, bytes.byteOffset, length >> 2);
+
+      for (let w = 0; w < words.length; w++) {
+        words[w] = ~words[w];
+      }
+
+      i = words.length * 4;
+    }
+
+    for (; i < length; i++) {
+      bytes[i] = ~bytes[i];
+    }
   }
 
   /**
-   * Makes the minimal bytes of a magnitude that fits exactly in a `number`,
-   * complemented for a negative value.
+   * Makes the minimal bytes of a value in the 32-bit signed range, from one
+   * `number`, as `labs` `bigintToMtcDirect()` does.
    *
-   * @param {number} magnitude The magnitude, a non-negative integer no more
-   *   than {@link #NUMBER_MAX}.
-   * @param {number} mask `0xff` to complement the bytes, or `0x00`.
-   * @returns {Uint8Array} The bytes.
+   * @param {number} n The value, an integer in the range `-2^31` through
+   *   `2^31 - 1`.
+   * @returns {Uint8Array} The bytes, one to four.
    */
-  static #fromSmall(magnitude, mask) {
-    // The fewest bytes whose top bit, the sign, is clear.
-    let count = 1;
-    let limit = 0x80;
+  static #fromInt32(n) {
+    // The fewest bytes whose top bit is the sign.
+    let count = 4;
 
-    while (magnitude >= limit) {
-      count++;
-      limit *= 256;
+    if ((n >= -0x80) && (n <= 0x7f)) {
+      count = 1;
+    } else if ((n >= -0x8000) && (n <= 0x7fff)) {
+      count = 2;
+    } else if ((n >= -0x80_0000) && (n <= 0x7f_ffff)) {
+      count = 3;
     }
 
     const result = new Uint8Array(count);
-    let   value  = magnitude;
 
-    for (let i = count - 1; i >= 0; i--) {
-      result[i] = (value % 256) ^ mask;
-      value     = Math.floor(value / 256);
+    // A `Uint8Array` keeps the low 8 bits of what is stored.
+    for (let i = count - 1, shift = 0; i >= 0; i--, shift += 8) {
+      result[i] = n >> shift;
     }
 
     return result;
   }
 
   /**
-   * Gets the value of a run of bytes, at most {@link #NUMBER_BYTES} of them,
-   * as a `number`, each byte first combined with a mask.
+   * Makes the minimal bytes of a value in the 64-bit signed range but not the
+   * 32-bit one: the 8 bytes of a 64-bit field, without the leading bytes
+   * that only repeat the sign. Based on `labs` `encode5To8Bytes()`.
    *
-   * @param {Uint8Array} bytes The bytes.
-   * @param {number} start The start of the run.
-   * @param {number} end The end of the run, exclusive.
-   * @param {number} mask `0xff` to complement the bytes, or `0x00`.
-   * @returns {number} The value.
+   * @param {bigint} n The value.
+   * @returns {Uint8Array} The bytes, five to eight.
    */
-  static #numberFrom(bytes, start, end, mask) {
-    let value = 0;
+  static #fromInt64(n) {
+    const bytes = TwosComplement.#INT64_BYTES;
+    const skip  = (n < 0n) ? 0xff : 0x00;
 
-    for (let i = start; i < end; i++) {
-      value = (value * 256) + (bytes[i] ^ mask);
+    TwosComplement.#INT64_VIEW.setBigInt64(0, n); // Big-endian.
+
+    // The value is outside the 32-bit range, so a byte other than `skip` is
+    // among the first five.
+    let at = 0;
+
+    while (bytes[at] === skip) {
+      at++;
     }
 
-    return value;
+    // Keep one more byte if the first kept one's top bit is not the sign.
+    if ((bytes[at] & 0x80) !== (skip & 0x80)) {
+      at--;
+    }
+
+    return bytes.slice(at);
+  }
+
+  /**
+   * Gets the hex digits of a non-negative value's minimal two's-complement
+   * bytes: an even number of them, starting with a digit below `8`. Based on
+   * `labs` `hexStringFromPositiveValue()`.
+   *
+   * @param {bigint} magnitude The value, non-negative.
+   * @returns {string} The digits, lowercase.
+   */
+  static #hexOfMagnitude(magnitude) {
+    const hex = magnitude.toString(16);
+
+    if ((hex.length & 1) !== 0) {
+      return `0${hex}`;
+    }
+
+    // `0`-`7` are below `8` (code 56).
+    return (hex.charCodeAt(0) >= 56) ? `00${hex}` : hex;
+  }
+
+  /**
+   * Converts 9 or more bytes to a `bigint` by a loop over 64-bit pieces,
+   * each two `number`s, after the bytes before the rest divide into pieces
+   * of 8. Based on `labs` `bigintFromMtcDirect()`, which also builds a large
+   * negative value from its complement.
+   *
+   * @param {Uint8Array} bytes The bytes, at least 9.
+   * @param {boolean} negative Whether the value is negative.
+   * @returns {bigint} The integer.
+   */
+  static #toBigintByPieces(bytes, negative) {
+    // Shifting a large negative `bigint` is slower than shifting a
+    // non-negative one, so a negative value is built as the complement of
+    // its complement: the loop runs over complemented bytes.
+    const mask   = negative ? 0xff : 0x00;
+    const length = bytes.length;
+    const head   = length & 7;
+    let   result = 0n;
+    let   i      = 0;
+
+    for (; i < head; i++) {
+      result = (result << 8n) | BigInt(bytes[i] ^ mask);
+    }
+
+    for (; i < length; i += 8) {
+      const high = ((bytes[i] << 24) | (bytes[i + 1] << 16)
+        | (bytes[i + 2] << 8) | bytes[i + 3]) ^ (mask * 0x0101_0101);
+      const low = ((bytes[i + 4] << 24) | (bytes[i + 5] << 16)
+        | (bytes[i + 6] << 8) | bytes[i + 7]) ^ (mask * 0x0101_0101);
+
+      result = (result << 64n)
+        | (BigInt(high >>> 0) << 32n)
+        | BigInt(low >>> 0);
+    }
+
+    return negative ? ~result : result;
+  }
+
+  /**
+   * Converts 1 to 8 bytes to a `bigint`, through `number`s: up to 4 bytes
+   * sign-extended from the top of a 32-bit integer, and the rest unsigned.
+   * Copied from `labs` `base/bytes/src/bigint-uint8-direct.ts`,
+   * `bigintFromMtcDirect()`, with its types removed.
+   *
+   * @param {Uint8Array} bytes The bytes, 1 to 8.
+   * @returns {bigint} The integer.
+   */
+  static #toBigintSmall(bytes) {
+    switch (bytes.length) {
+      case 1: {
+        // `(x << 24) >> 24` to sign extend. Similar below.
+        return BigInt((bytes[0] << 24) >> 24);
+      }
+
+      case 2: {
+        return BigInt(((bytes[0] << 24) | (bytes[1] << 16)) >> 16);
+      }
+
+      case 3: {
+        return BigInt(
+          ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8)) >> 8);
+      }
+
+      case 4: {
+        return BigInt(
+          (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]);
+      }
+
+      case 5: {
+        const subResult1 = BigInt(
+          (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]);
+        const subResult2 = BigInt(bytes[4]);
+        return (subResult1 << 8n) | subResult2;
+      }
+
+      case 6: {
+        const subResult1 = BigInt(
+          (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]);
+        const subResult2 = BigInt((bytes[4] << 8) | bytes[5]);
+        return (subResult1 << 16n) | subResult2;
+      }
+
+      case 7: {
+        const subResult1 = BigInt(
+          (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]);
+        const subResult2 = BigInt(
+          (bytes[4] << 16) | (bytes[5] << 8) | bytes[6]);
+        return (subResult1 << 24n) | subResult2;
+      }
+
+      default: {
+        const subResult1 = BigInt(
+          (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]);
+        const subResult2 = BigInt(
+          (bytes[4] << 24) | (bytes[5] << 16) | (bytes[6] << 8) | bytes[7])
+          & 0xffff_ffffn;
+        return (subResult1 << 32n) | subResult2;
+      }
+    }
   }
 
   static {

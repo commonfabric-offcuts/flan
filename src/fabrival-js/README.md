@@ -26,8 +26,9 @@ order, each depending only on those before it:
   `FabrivalArgumentError` (misuse of this library's API), and
   `FabrivalInternalError` (a bug in this library).
 * `util/` (`@this/util`): general utilities with no `FabricValue` knowledge:
-  `Base64Url`, `IdentifierUtil`, `StringUtil`, `TagSyntax` (the interchange
-  tag syntax, which FVAL1 and FVJ1 share), `TwosComplement`, `Utf8`.
+  `Base64Url`, `Hex`, `IdentifierUtil`, `StringUtil`, `TagSyntax` (the
+  interchange tag syntax, which FVAL1 and FVJ1 share), `TwosComplement`,
+  `Utf8`.
 * `sha256/` (`@this/sha256`): `Sha256`, which picks the best available
   implementation: the host's `node:crypto` under Node (private
   `NodeHasher`, the one library file that touches a Node module, which it
