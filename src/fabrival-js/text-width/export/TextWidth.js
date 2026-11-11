@@ -2,7 +2,6 @@ import stringWidth from 'string-width';
 
 import { FabrivalArgumentError } from '@this/error';
 
-import { ForwardSearch } from '#p/ForwardSearch';
 import { TextCell } from '#x/TextCell';
 
 /**
@@ -16,8 +15,9 @@ import { TextCell } from '#x/TextCell';
  * for East Asian wide and fullwidth characters (UAX #11) and for emoji
  * presentation (UTS #51), `0` for a cluster with no visible character
  * (combining marks on their own, variation selectors, zero-width joiners
- * and spaces, and control characters, tabs and newlines included), and `1`
- * otherwise, East Asian ambiguous characters counting as narrow. What a
+ * and spaces, and control characters, tabs and newlines included, except
+ * `SUB`; see {@link TextWidth.#widthOfCluster}), and `1` otherwise, East
+ * Asian ambiguous characters counting as narrow. What a
  * particular terminal draws can still differ; this is the implementation's
  * expectation, which the manual's `fvi/fvi-tty.md` states.
  */
@@ -44,21 +44,15 @@ export class TextWidth {
       throw FabrivalArgumentError.mustBe('text', 'string');
     }
 
-    const result    = [];
-    let   belSearch = null;
-    let   stSearch  = null;
-    let   runStart  = 0;
+    const result   = [];
+    let   runStart = 0;
 
     for (let i = 0; i < text.length; i++) {
       if (text.charCodeAt(i) !== 0x1b) {
         continue;
       }
 
-      belSearch ??= new ForwardSearch(text, '\x07');
-      stSearch  ??= new ForwardSearch(text, '\x1b\\');
-
-      const length =
-        TextWidth.#escapeLengthAt(text, i, belSearch, stSearch);
+      const length = TextWidth.#escapeLengthAt(text, i);
 
       if (length === 0) {
         continue;
@@ -88,21 +82,15 @@ export class TextWidth {
     // The cells as `cells()` finds them, summed as they are found rather
     // than kept, so that this costs no memory however long the text is. An
     // escape sequence's cell has no width.
-    let result    = 0;
-    let belSearch = null;
-    let stSearch  = null;
-    let runStart  = 0;
+    let result   = 0;
+    let runStart = 0;
 
     for (let i = 0; i < text.length; i++) {
       if (text.charCodeAt(i) !== 0x1b) {
         continue;
       }
 
-      belSearch ??= new ForwardSearch(text, '\x07');
-      stSearch  ??= new ForwardSearch(text, '\x1b\\');
-
-      const length =
-        TextWidth.#escapeLengthAt(text, i, belSearch, stSearch);
+      const length = TextWidth.#escapeLengthAt(text, i);
 
       if (length === 0) {
         continue;
@@ -123,6 +111,12 @@ export class TextWidth {
    * @param {string} run The text, holding no recognized escape sequence.
    */
   static #pushClusters(result, run) {
+    // Segmenting even an empty run costs more than the rest of measuring a
+    // short escape sequence, and runs between adjacent sequences are empty.
+    if (run === '') {
+      return;
+    }
+
     for (const { segment } of TextWidth.#SEGMENTER.segment(run)) {
       result.push(new TextCell(segment, TextWidth.#widthOfCluster(segment)));
     }
@@ -136,6 +130,11 @@ export class TextWidth {
    * @returns {number} The width.
    */
   static #widthOfClusters(run) {
+    // As in `#pushClusters()`, an empty run is not segmented.
+    if (run === '') {
+      return 0;
+    }
+
     let result = 0;
 
     for (const { segment } of TextWidth.#SEGMENTER.segment(run)) {
@@ -150,28 +149,21 @@ export class TextWidth {
    * the text, by the general forms of ECMA-48 and without parsing it
    * exactly: a control sequence (CSI: `ESC [`, parameter bytes `0x30`
    * through `0x3f`, intermediate bytes `0x20` through `0x2f`, and one final
-   * byte `0x40` through `0x7e`); an operating system command (OSC: `ESC ]`,
-   * up to `BEL` or the string terminator `ESC \`); the other control
-   * strings (DCS, SOS, PM, and APC: `ESC P`, `ESC X`, `ESC ^`, and `ESC _`,
-   * up to the string terminator); or any other two-character sequence of
-   * `ESC` and a byte `0x40` through `0x5f`. An `ESC` that fits no form, such
-   * as one ending the text or an unterminated control string, is an
-   * ordinary control character.
+   * byte `0x40` through `0x7e`); a control string (see {@link
+   * TextWidth.#controlStringLengthAt}); or any other two-character sequence
+   * of `ESC` and a byte `0x40` through `0x5f`. An `ESC` that fits no form,
+   * such as one ending the text, is an ordinary control character.
    *
-   * A control string's terminator is found by `belSearch` and `stSearch`,
-   * which search this same text and keep their answers between calls, so
-   * that measuring at each `ESC` of a text in turn takes time linear in its
-   * length, however many unterminated control strings it holds.
+   * No form's scan passes the next `ESC` after the one it starts at, so
+   * measuring at each `ESC` of a text in turn takes time linear in its
+   * length.
    *
    * @param {string} text The text.
    * @param {number} at The index of the `ESC`.
-   * @param {ForwardSearch} belSearch The search of the text for `BEL`.
-   * @param {ForwardSearch} stSearch The search of the text for the string
-   *   terminator `ESC \`.
    * @returns {number} The sequence's length in code units, or `0` if no
    *   sequence starts there.
    */
-  static #escapeLengthAt(text, at, belSearch, stSearch) {
+  static #escapeLengthAt(text, at) {
     const next = text.charCodeAt(at + 1);
 
     if (Number.isNaN(next)) {
@@ -194,21 +186,15 @@ export class TextWidth {
 
       // `]`: an operating system command (OSC).
       case 0x5d: {
-        const bel = belSearch.indexFrom(at + 2);
-        const st  = stSearch.indexFrom(at + 2);
-        if ((bel !== -1) && ((st === -1) || (bel < st))) {
-          return bel + 1 - at;
-        }
-        return (st === -1) ? 0 : (st + 2 - at);
+        return TextWidth.#controlStringLengthAt(text, at, true);
       }
 
-      // DCS, SOS, PM, APC.
+      // `P`, `X`, `^`, `_`: DCS, SOS, PM, APC.
       case 0x50:
       case 0x58:
       case 0x5e:
       case 0x5f: {
-        const st = stSearch.indexFrom(at + 2);
-        return (st === -1) ? 0 : (st + 2 - at);
+        return TextWidth.#controlStringLengthAt(text, at, false);
       }
 
       default: {
@@ -218,13 +204,77 @@ export class TextWidth {
   }
 
   /**
+   * Measures the control string starting at an `ESC` in the text: an
+   * operating system command (OSC, `ESC ]`) or one of the other control
+   * strings (DCS, SOS, PM, and APC: `ESC P`, `ESC X`, `ESC ^`, and `ESC _`).
+   * A terminal never displays a control string's payload, whether or not the
+   * string is terminated, and the string ends where a terminal ends it, at
+   * the first of:
+   *
+   * * The string terminator `ESC \`, or for an OSC also `BEL`. The
+   *   terminator is part of the string. `ESC \` is the DEC parser's; `BEL`
+   *   ending an OSC is xterm's extension, which the other terminals surveyed
+   *   share and the DEC parser lacks. In the other control strings, `BEL`
+   *   ends nothing in any of them.
+   * * An `ESC` that does not begin the string terminator, one ending the text
+   *   included, which cancels the string in the DEC parser and in every
+   *   terminal surveyed. The string ends just before it, and it is measured on
+   *   its own, as the start of whatever sequence follows it.
+   * * `CAN` or `SUB`, which abort the string, likewise in the DEC parser and
+   *   in every terminal surveyed. The string ends just before it, and it is
+   *   measured on its own, as a control character: `CAN` of zero width, and
+   *   `SUB` of one column (see {@link TextWidth.#widthOfCluster}).
+   * * The end of the text, since no terminal surveyed displays a payload
+   *   still being received.
+   *
+   * Every other character is payload: the other control characters, as in
+   * the DEC parser and xterm by default, and the C1 controls (`0x80` through
+   * `0x9f`), which xterm ignores in UTF-8 while GNOME VTE and WezTerm take
+   * some of them as introducers and as the string terminator.
+   *
+   * "The DEC parser" is the state machine Paul Williams describes, and "the
+   * terminals surveyed" are xterm, Alacritty, WezTerm, and GNOME VTE, as
+   * their parsers' sources show; all are listed in this package's
+   * `README.md`, under "References".
+   *
+   * @param {string} text The text.
+   * @param {number} at The index of the `ESC`.
+   * @param {boolean} isOsc Whether the string is an OSC, which `BEL` ends.
+   * @returns {number} The string's length in code units.
+   */
+  static #controlStringLengthAt(text, at, isOsc) {
+    for (let i = at + 2; i < text.length; i++) {
+      const ch = text.charCodeAt(i);
+
+      if ((ch === 0x07) && isOsc) {
+        return i + 1 - at;
+      } else if (ch === 0x1b) {
+        return (text.charCodeAt(i + 1) === 0x5c) ? (i + 2 - at) : (i - at);
+      } else if ((ch === 0x18) || (ch === 0x1a)) {
+        return i - at;
+      }
+    }
+
+    return text.length - at;
+  }
+
+  /**
    * Gets the width of one grapheme cluster, clamped to the three widths a
-   * cell may have.
+   * cell may have. The control character `SUB` (`0x1a`), always a cluster
+   * of its own, takes one column, as xterm displays it in its default VT420
+   * identity (`DFT_DECID` in xterm's `ptyx.h`): as the error character
+   * U+2426 (`CASE_SUB` in xterm's `charproc.c`), which GNOME VTE also
+   * displays, and which Alacritty and WezTerm do not. The sources are
+   * listed in this package's `README.md`, under "References".
    *
    * @param {string} cluster The cluster.
    * @returns {number} The width, `0`, `1`, or `2`.
    */
   static #widthOfCluster(cluster) {
+    if (cluster === '\x1a') {
+      return 1;
+    }
+
     const width = stringWidth(cluster, { countAnsiEscapeCodes: true });
 
     return Math.min(Math.max(width, 0), 2);

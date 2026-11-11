@@ -154,3 +154,65 @@ $ fvi --write-format=compact 'value.length; value.displayWidth' < value-6.fval
 11
 2
 --
+
+#
+# A control string counts none through its end: its terminator, or else just
+# before the next `ESC`, `CAN`, or `SUB`, or else the end of the string.
+#
+
+value-7.fval:
+[
+  "\e]0;abc\e[1mdef\u{7}x",
+  "\e]0;never ends",
+  "\e]8;;http://x link\e[0m",
+  "\ePabc\u{7}def",
+  "\e]0;abc\e]0;t\u{7}x",
+  "\e]0;t\e\\x",
+  "\e_abc\u{18}x\u{1a}y"
+]
+--
+
+$ fvi --write-format=compact 'value[0].displayWidth' < value-7.fval
+4
+--
+
+$ fvi --write-format=compact 'value[1].displayWidth' < value-7.fval
+0
+--
+
+$ fvi --write-format=compact 'value[2].displayWidth' < value-7.fval
+0
+--
+
+$ fvi --write-format=compact 'value[3].displayWidth' < value-7.fval
+0
+--
+
+$ fvi --write-format=compact 'value[4].displayWidth' < value-7.fval
+1
+--
+
+$ fvi --write-format=compact 'value[5].displayWidth' < value-7.fval
+1
+--
+
+$ fvi --write-format=compact 'value[6].displayWidth' < value-7.fval
+3
+--
+
+#
+# `SUB` counts one column, as xterm displays it; `CAN`, like other control
+# characters, counts none.
+#
+
+value-8.fval:
+["a\u{1a}b", "a\u{18}b"]
+--
+
+$ fvi --write-format=compact 'value[0].displayWidth' < value-8.fval
+3
+--
+
+$ fvi --write-format=compact 'value[1].displayWidth' < value-8.fval
+2
+--

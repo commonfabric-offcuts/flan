@@ -1,3 +1,5 @@
+import stringWidth from 'string-width';
+
 import { FabrivalArgumentError } from '@this/error';
 import { TextCell, TextWidth } from '@this/text-width';
 
@@ -26,6 +28,8 @@ describe('TextWidth', () => {
     ${'tab'}                        | ${'\t'}                                   | ${0}
     ${'NUL'}                        | ${'\u0000'}                               | ${0}
     ${'DEL'}                        | ${'\u007f'}                               | ${0}
+    ${'CAN'}                        | ${'\u0018'}                               | ${0}
+    ${'SUB'}                        | ${'\u001a'}                               | ${1}
   `('measures one cell: $name', ({ text, width }) => {
     const cells = TextWidth.cells(text);
 
@@ -58,103 +62,148 @@ describe('TextWidth', () => {
 describe('escape sequences', () => {
   const ESC = '\u{1b}';
   const BEL = '\u{7}';
+  const CAN = '\u{18}';
+  const SUB = '\u{1a}';
   const ST  = `${ESC}\\`;
 
   test.each`
-    text                          | width | cells
-    ${`${ESC}[31mab${ESC}[0m`}    | ${2}  | ${[`${ESC}[31m`, 'a', 'b', `${ESC}[0m`]}
-    ${`${ESC}[?25l`}              | ${0}  | ${[`${ESC}[?25l`]}
-    ${`${ESC}[1 q`}               | ${0}  | ${[`${ESC}[1 q`]}
-    ${`${ESC}]0;title${BEL}x`}    | ${1}  | ${[`${ESC}]0;title${BEL}`, 'x']}
-    ${`${ESC}]0;title${ST}x`}     | ${1}  | ${[`${ESC}]0;title${ST}`, 'x']}
-    ${`${ESC}Pq${ST}x`}           | ${1}  | ${[`${ESC}Pq${ST}`, 'x']}
-    ${`${ESC}Mx`}                 | ${1}  | ${[`${ESC}M`, 'x']}
-    ${`a${ESC}`}                  | ${1}  | ${['a', ESC]}
-    ${`${ESC}]0;never ends`}      | ${13} | ${null}
-    ${`${ESC}]`}                  | ${1}  | ${[ESC, ']']}
-    ${`${ESC}]${BEL}`}            | ${0}  | ${[`${ESC}]${BEL}`]}
-    ${`${ESC}]a${ST}b${BEL}`}     | ${1}  | ${[`${ESC}]a${ST}`, 'b', BEL]}
-    ${`${ESC}]a${BEL}b${ST}`}     | ${1}  | ${[`${ESC}]a${BEL}`, 'b', ST]}
-    ${`${ESC}]a${ESC}[mb${BEL}x`} | ${1}  | ${[`${ESC}]a${ESC}[mb${BEL}`, 'x']}
-    ${`${ESC}]a${ESC}]b${BEL}x`}  | ${1}  | ${[`${ESC}]a${ESC}]b${BEL}`, 'x']}
-    ${`${ESC}]${ESC}]${ESC}]`}    | ${3}  | ${[ESC, ']', ESC, ']', ESC, ']']}
-    ${`${ESC}Pq${BEL}x`}          | ${3}  | ${[ESC, 'P', 'q', BEL, 'x']}
-    ${`${ESC}Pa${BEL}b${ST}x`}    | ${1}  | ${[`${ESC}Pa${BEL}b${ST}`, 'x']}
-    ${`${ESC}_a${ESC}Xb${ST}x`}   | ${1}  | ${[`${ESC}_a${ESC}Xb${ST}`, 'x']}
-    ${`${ESC}Xa${ESC}]b${BEL}`}   | ${2}  | ${[ESC, 'X', 'a', `${ESC}]b${BEL}`]}
-    ${`${ESC}[12;3`}              | ${5}  | ${[ESC, '[', '1', '2', ';', '3']}
+    text                              | width | cells
+    ${`${ESC}[31mab${ESC}[0m`}        | ${2}  | ${[`${ESC}[31m`, 'a', 'b', `${ESC}[0m`]}
+    ${`${ESC}[?25l`}                  | ${0}  | ${[`${ESC}[?25l`]}
+    ${`${ESC}[1 q`}                   | ${0}  | ${[`${ESC}[1 q`]}
+    ${`${ESC}[12;3`}                  | ${5}  | ${[ESC, '[', '1', '2', ';', '3']}
+    ${`${ESC}Mx`}                     | ${1}  | ${[`${ESC}M`, 'x']}
+    ${`x${ST}`}                       | ${1}  | ${['x', ST]}
+    ${`a${ESC}`}                      | ${1}  | ${['a', ESC]}
+    ${`${ESC}7x`}                     | ${2}  | ${[ESC, '7', 'x']}
+    ${`${ESC}]0;title${BEL}x`}        | ${1}  | ${[`${ESC}]0;title${BEL}`, 'x']}
+    ${`${ESC}]0;title${ST}x`}         | ${1}  | ${[`${ESC}]0;title${ST}`, 'x']}
+    ${`${ESC}Pq${ST}x`}               | ${1}  | ${[`${ESC}Pq${ST}`, 'x']}
+    ${`${ESC}]${BEL}`}                | ${0}  | ${[`${ESC}]${BEL}`]}
+    ${`${ESC}]${ST}x`}                | ${1}  | ${[`${ESC}]${ST}`, 'x']}
+    ${`${ESC}_${ST}x`}                | ${1}  | ${[`${ESC}_${ST}`, 'x']}
+    ${`${ESC}]a${ST}b${BEL}`}         | ${1}  | ${[`${ESC}]a${ST}`, 'b', BEL]}
+    ${`${ESC}]a${BEL}b${ST}`}         | ${1}  | ${[`${ESC}]a${BEL}`, 'b', ST]}
+    ${`${ESC}Pa${BEL}b${ST}x`}        | ${1}  | ${[`${ESC}Pa${BEL}b${ST}`, 'x']}
+    ${`${ESC}Pq${BEL}x`}              | ${0}  | ${[`${ESC}Pq${BEL}x`]}
+    ${`${ESC}Xa${BEL}b`}              | ${0}  | ${[`${ESC}Xa${BEL}b`]}
+    ${`${ESC}^a${BEL}b`}              | ${0}  | ${[`${ESC}^a${BEL}b`]}
+    ${`${ESC}_a${BEL}b`}              | ${0}  | ${[`${ESC}_a${BEL}b`]}
+    ${`${ESC}]0;never ends`}          | ${0}  | ${[`${ESC}]0;never ends`]}
+    ${`ab${ESC}]c`}                   | ${2}  | ${['a', 'b', `${ESC}]c`]}
+    ${`${ESC}]`}                      | ${0}  | ${[`${ESC}]`]}
+    ${`${ESC}]${ESC}]${ESC}]`}        | ${0}  | ${[`${ESC}]`, `${ESC}]`, `${ESC}]`]}
+    ${`${ESC}]a${ESC}`}               | ${0}  | ${[`${ESC}]a`, ESC]}
+    ${`${ESC}]a${ESC}[mb${BEL}x`}     | ${2}  | ${[`${ESC}]a`, `${ESC}[m`, 'b', BEL, 'x']}
+    ${`${ESC}]a${ESC}[1`}             | ${2}  | ${[`${ESC}]a`, ESC, '[', '1']}
+    ${`${ESC}]a${ESC}Mx`}             | ${1}  | ${[`${ESC}]a`, `${ESC}M`, 'x']}
+    ${`${ESC}]a${ESC}7x`}             | ${2}  | ${[`${ESC}]a`, ESC, '7', 'x']}
+    ${`${ESC}]a${ESC}${ST}x`}         | ${1}  | ${[`${ESC}]a`, ESC, ST, 'x']}
+    ${`${ESC}]a${ESC}]b${BEL}x`}      | ${1}  | ${[`${ESC}]a`, `${ESC}]b${BEL}`, 'x']}
+    ${`${ESC}]a${ESC}]b${ST}x`}       | ${1}  | ${[`${ESC}]a`, `${ESC}]b${ST}`, 'x']}
+    ${`${ESC}_a${ESC}Xb${ST}x`}       | ${1}  | ${[`${ESC}_a`, `${ESC}Xb${ST}`, 'x']}
+    ${`${ESC}Xa${ESC}]b${BEL}`}       | ${0}  | ${[`${ESC}Xa`, `${ESC}]b${BEL}`]}
+    ${`${ESC}]a${CAN}b`}              | ${1}  | ${[`${ESC}]a`, CAN, 'b']}
+    ${`${ESC}]a${SUB}b`}              | ${2}  | ${[`${ESC}]a`, SUB, 'b']}
+    ${`${ESC}Pa${CAN}b`}              | ${1}  | ${[`${ESC}Pa`, CAN, 'b']}
+    ${`${ESC}Pa${SUB}b`}              | ${2}  | ${[`${ESC}Pa`, SUB, 'b']}
+    ${`${ESC}]${CAN}`}                | ${0}  | ${[`${ESC}]`, CAN]}
+    ${`${ESC}]${SUB}`}                | ${1}  | ${[`${ESC}]`, SUB]}
+    ${`${ESC}^a${SUB}${BEL}b`}        | ${2}  | ${[`${ESC}^a`, SUB, BEL, 'b']}
+    ${`a${SUB}b`}                     | ${3}  | ${['a', SUB, 'b']}
+    ${`${SUB}a`}                      | ${2}  | ${[SUB, 'a']}
+    ${`a${SUB}`}                      | ${2}  | ${['a', SUB]}
+    ${`${SUB}${SUB}${SUB}`}           | ${3}  | ${[SUB, SUB, SUB]}
+    ${`${SUB}\u{301}`}                | ${1}  | ${[SUB, '\u{301}']}
+    ${`a${CAN}b`}                     | ${2}  | ${['a', CAN, 'b']}
+    ${`${CAN}a`}                      | ${1}  | ${[CAN, 'a']}
+    ${`a${CAN}`}                      | ${1}  | ${['a', CAN]}
+    ${`${CAN}${CAN}${CAN}`}           | ${0}  | ${[CAN, CAN, CAN]}
+    ${`${ESC}]a\nb\t${BEL}x`}         | ${1}  | ${[`${ESC}]a\nb\t${BEL}`, 'x']}
+    ${`${ESC}Pa\r\u{0}b${ST}x`}       | ${1}  | ${[`${ESC}Pa\r\u{0}b${ST}`, 'x']}
+    ${`${ESC}]a\u{9c}b`}              | ${0}  | ${[`${ESC}]a\u{9c}b`]}
+    ${`${ESC}]字${BEL}字`}            | ${2}  | ${[`${ESC}]字${BEL}`, '字']}
   `('measures $text', ({ text, width, cells }) => {
     expect(TextWidth.of(text)).toBe(width);
-    if (cells !== null) {
-      expect(TextWidth.cells(text).map((c) => c.text)).toStrictEqual(cells);
-    }
+    expect(TextWidth.cells(text).map((c) => c.text)).toStrictEqual(cells);
+  });
+
+  // The examples the ruling on control strings gave, as a terminal shows
+  // them.
+  test.each`
+    text                                   | width
+    ${`${ESC}]0;abc${ESC}[1mdef${BEL}x`}   | ${4}
+    ${`${ESC}]0;never ends`}               | ${0}
+    ${`${ESC}]8;;http://x link${ESC}[0m`}  | ${0}
+    ${`${ESC}Pabc${BEL}def`}               | ${0}
+    ${`${ESC}]0;abc${ESC}]0;t${BEL}x`}     | ${1}
+  `('measures $text as a terminal shows it', ({ text, width }) => {
+    expect(TextWidth.of(text)).toBe(width);
   });
 
   test('reports a recognized sequence as a zero-width cell', () => {
-    const [cell] = TextWidth.cells(`${ESC}[31m`);
+    const [cell] = TextWidth.cells(`${ESC}]0;title`);
 
     expect(cell.width).toBe(0);
-    expect(cell.text).toBe(`${ESC}[31m`);
+    expect(cell.text).toBe(`${ESC}]0;title`);
   });
 
   test('measures many unterminated control strings in one text', () => {
     const text = `${ESC}P${BEL}`.repeat(20_000) + `${ESC}_`.repeat(20_000)
       + `${ESC}]`.repeat(20_000);
 
-    expect(TextWidth.of(text)).toBe(60_000);
+    expect(TextWidth.of(text)).toBe(0);
+    expect(TextWidth.cells(text)).toHaveLength(60_000);
   });
 });
 
-describe('escape sequences, against a direct scan', () => {
-  // The length of the escape sequence at an `ESC`, found by scanning the
-  // text from there each time, by the forms `TextWidth` documents.
-  const directLengthAt = (text, at) => {
-    const next = text.charCodeAt(at + 1);
+describe('escape sequences, against a direct reading of the forms', () => {
+  // The escape sequence at the start of a text's tail, by the forms
+  // `TextWidth` documents, each written as a pattern: a control sequence; an
+  // OSC, through `BEL` or the string terminator if one comes before any
+  // `ESC`, `CAN`, or `SUB`, and otherwise up to that or the end of the text;
+  // the other control strings likewise, without `BEL`; and any other
+  // two-character sequence. A malformed control sequence is none of these.
+  const SEQUENCE = new RegExp(
+    '\\x1b(?:\\[[\\x30-\\x3f]*[\\x20-\\x2f]*[\\x40-\\x7e]'
+      + '|\\][^\\x07\\x18\\x1a\\x1b]*(?:\\x07|\\x1b\\\\)?'
+      + '|[PX^_][^\\x18\\x1a\\x1b]*(?:\\x1b\\\\)?'
+      + '|[\\x40-\\x5a\\x5c-\\x5f])',
+    'y');
 
-    if (next === 0x5b) {
-      let i = at + 2;
-      while ((text.charCodeAt(i) >= 0x30) && (text.charCodeAt(i) <= 0x3f)) {
-        i++;
-      }
-      while ((text.charCodeAt(i) >= 0x20) && (text.charCodeAt(i) <= 0x2f)) {
-        i++;
-      }
-      const final = text.charCodeAt(i);
-      return ((final >= 0x40) && (final <= 0x7e)) ? (i + 1 - at) : 0;
-    } else if ([0x5d, 0x50, 0x58, 0x5e, 0x5f].includes(next)) {
-      for (let i = at + 2; i < text.length; i++) {
-        if ((next === 0x5d) && (text[i] === '\x07')) {
-          return i + 1 - at;
-        } else if (text.startsWith('\x1b\\', i)) {
-          return i + 2 - at;
-        }
-      }
-      return 0;
+  // The width of a grapheme cluster: `string-width`'s, clamped to the widths
+  // a cell may have, except that `SUB` takes one column.
+  const clusterWidth = (cluster) => {
+    if (cluster === '\x1a') {
+      return 1;
     }
 
-    return ((next >= 0x40) && (next <= 0x5f)) ? 2 : 0;
+    const width = stringWidth(cluster, { countAnsiEscapeCodes: true });
+    return Math.min(Math.max(width, 0), 2);
   };
 
-  // The cells of a text, by `directLengthAt()`: each escape sequence a
-  // zero-width cell, and each grapheme cluster between them as `TextWidth`
-  // measures it on its own (a cluster holding an `ESC` is that `ESC` alone).
+  // The cells of a text, by `SEQUENCE`: each escape sequence a zero-width
+  // cell, and each grapheme cluster between them by `clusterWidth()` (a
+  // cluster holding an `ESC` is that `ESC` alone).
   const segmenter =
     new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   const directCells = (text) => {
-    const result    = [];
-    const pushRun   = (run) => {
+    /** @type {Array<[string, number]>} */
+    const result  = [];
+    const pushRun = (run) => {
       for (const { segment } of segmenter.segment(run)) {
-        result.push([segment, TextWidth.of(segment)]);
+        result.push([segment, clusterWidth(segment)]);
       }
     };
     let runStart = 0;
 
     for (let i = 0; i < text.length; i++) {
-      const length = (text[i] === '\x1b') ? directLengthAt(text, i) : 0;
-      if (length !== 0) {
+      SEQUENCE.lastIndex = i;
+      const match = SEQUENCE.exec(text);
+      if (match !== null) {
         pushRun(text.slice(runStart, i));
-        result.push([text.slice(i, i + length), 0]);
-        i += length - 1;
+        result.push([match[0], 0]);
+        i += match[0].length - 1;
         runStart = i + 1;
       }
     }
@@ -175,18 +224,19 @@ describe('escape sequences, against a direct scan', () => {
     };
   };
 
-  // The pieces texts are made of: the escape introducers and terminators
-  // (`ESC \` and `BEL`, and the C1 string terminator, `CAN`, and `SUB`,
-  // which are not terminators here), parameter and final bytes, wide and
-  // combining characters, and whole sequences.
+  // The pieces texts are made of: the escape introducers, the string ends
+  // (`ESC \`, `BEL`, `CAN`, and `SUB`) and the C1 string terminator (which is
+  // payload), other controls, parameter and final bytes, wide and combining
+  // characters, and whole sequences.
   const PIECES = [
     '\x1b', '\x1b', '\x1b', ']', 'P', 'X', '^', '_', '[', '\\', '\x07',
-    '\x9c', '\x18', '\x1a', '0', '9', ';', '?', ' ', 'm', 'a', '字', '\u0301',
-    '\u{1F468}', '\x1b]', '\x1bP', '\x1bX', '\x1b^', '\x1b_', '\x1b[',
-    '\x1b\\', '\x1b]0;t\x07', '\x1b[31m', '\x1bPq\x1b\\', '\x1bM'
+    '\x9c', '\x18', '\x1a', '\n', '0', '9', ';', '?', ' ', 'm', 'M', '7',
+    'a', '字', '́', '\u{1F468}', '\x1b]', '\x1bP', '\x1bX', '\x1b^',
+    '\x1b_', '\x1b[', '\x1b\\', '\x1b]0;t\x07', '\x1b[31m', '\x1bPq\x1b\\',
+    '\x1bM'
   ];
 
-  test('finds the cells a direct scan finds', () => {
+  test('finds the cells a direct reading finds', () => {
     const random     = randomFrom(0x1b5c);
     const mismatches = [];
 
