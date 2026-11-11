@@ -298,6 +298,38 @@ export class CharStream {
   }
 
   /**
+   * Consumes a match of a sticky regex at the current position, if there is
+   * one, made over the text the stream has buffered: unlike {@link #match},
+   * the match may be of any length, and the stream reads no further ahead
+   * for it, pulling a chunk only if none of the text from the current
+   * position is buffered. So the match is at most about a chunk long, and a
+   * caller that takes a long stretch of text this way, a piece at a time,
+   * holds no more than that at once; the text after the match is still
+   * there to be read, by this or anything else.
+   *
+   * @param {RegExp} regex The regex, with the `y` flag.
+   * @returns {?string} The matched text, or `null` if the regex does not
+   *   match here (in which case nothing is consumed).
+   */
+  matchBuffered(regex) {
+    if (this.#index >= this.#buffer.length) {
+      this.#pull();
+    }
+
+    const index = this.#index;
+
+    regex.lastIndex = index;
+
+    if (!regex.test(this.#buffer)) {
+      return null;
+    }
+
+    this.#index = regex.lastIndex;
+
+    return this.#buffer.slice(index, this.#index);
+  }
+
+  /**
    * Peeks at a character at or after the current position, without consuming
    * anything.
    *

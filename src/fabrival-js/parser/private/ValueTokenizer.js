@@ -3,6 +3,7 @@ import { FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream, PunctuationSet } from '@this/lexer';
 import { IdentifierUtil, TagSyntax } from '@this/util';
 
+import { AsciiCodes } from '#p/AsciiCodes';
 import { StringTokenizer } from '#p/StringTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
@@ -382,11 +383,26 @@ export class ValueTokenizer extends BaseTokenizer {
   /** @type {RegExp} Matcher for a decimal integer, `_` allowed. */
   static #DECIMAL_INTEGER_REGEX = /^[+-]?(?:0|[1-9](?:[0-9_]*[0-9])?)$/;
 
-  /** @type {RegExp} Matcher for a hex integer, `_` allowed. */
-  static #HEX_INTEGER_REGEX = /^[+-]?0[xX](?:[0-9a-fA-F_]*[0-9a-fA-F])$/;
+  /**
+   * @type {Uint8Array} Whether each character code below 128 is a hex digit
+   * or `_` (`1`) or not (`0`), for {@link #isPrefixedInteger}.
+   */
+  static #HEX_DIGIT_CODES = Uint8Array.from({ length: 128 },
+    (_unused, c) => (/[_0-9A-Fa-f]/.test(String.fromCharCode(c)) ? 1 : 0));
 
-  /** @type {RegExp} Matcher for a binary integer, `_` allowed. */
-  static #BINARY_INTEGER_REGEX = /^[+-]?0[bB](?:[01_]*[01])$/;
+  /**
+   * @type {Uint8Array} Whether each character code below 128 is a binary
+   * digit or `_` (`1`) or not (`0`), for {@link #isPrefixedInteger}.
+   */
+  static #BINARY_DIGIT_CODES = Uint8Array.from({ length: 128 },
+    (_unused, c) => (/[_01]/.test(String.fromCharCode(c)) ? 1 : 0));
+
+  /**
+   * @type {number} The fewest digits {@link #isPrefixedInteger} reads
+   * through `AsciiCodes` rather than with `charCodeAt()`: about where that
+   * costs less.
+   */
+  static #LONG_DIGITS = 256;
 
   /** @type {number} `log2(10)`, the bits per decimal digit. */
   static #LOG2_10 = Math.log2(10);
@@ -397,6 +413,65 @@ export class ValueTokenizer extends BaseTokenizer {
    */
   static #FLOAT_REGEX =
     /^[+-]?(?:[0-9]+\.[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)$/;
+
+  /**
+   * Indicates whether text, after any sign, is a hex or binary integer: `0x`
+   * or `0b` (in either case), then digits of that base and `_`, ending with
+   * a digit. The digits are checked a character code at a time, against a
+   * table.
+   *
+   * @param {string} unsigned The text, after any sign.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isPrefixedInteger(unsigned) {
+    let codes;
+
+    if (unsigned.startsWith('0x') || unsigned.startsWith('0X')) {
+      codes = ValueTokenizer.#HEX_DIGIT_CODES;
+    } else if (unsigned.startsWith('0b') || unsigned.startsWith('0B')) {
+      codes = ValueTokenizer.#BINARY_DIGIT_CODES;
+    } else {
+      return false;
+    }
+
+    const length = unsigned.length;
+
+    // At least one digit, and the last not `_`.
+    if ((length === 2) || unsigned.endsWith('_')) {
+      return false;
+    }
+
+    // A long run of digits is read through `AsciiCodes` a slice at a time,
+    // and a short one with `charCodeAt()`, which costs less for a few. (A
+    // number token is all ASCII.)
+    if (length < ValueTokenizer.#LONG_DIGITS) {
+      for (let i = 2; i < length; i++) {
+        const c = unsigned.charCodeAt(i);
+
+        if ((c >= 128) || (codes[c] === 0)) {
+          return false;
+        }
+      }
+
+      return true;
+    }
+
+    const slice = AsciiCodes.SLICE_LENGTH;
+
+    for (let start = 2; start < length; start += slice) {
+      const chars = AsciiCodes.of(
+        unsigned, start, Math.min(start + slice, length));
+
+      for (let i = 0; i < chars.length; i++) {
+        if (codes[chars[i]] !== 1) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
 
   /**
    * Indicates whether a character is an ASCII letter.
@@ -508,11 +583,16 @@ export class ValueTokenizer extends BaseTokenizer {
     }
 
     if (ValueTokenizer.#DECIMAL_INTEGER_REGEX.test(text)
-        || ValueTokenizer.#HEX_INTEGER_REGEX.test(text)
-        || ValueTokenizer.#BINARY_INTEGER_REGEX.test(text)) {
-      const digits = unsigned.replaceAll('_', '');
-      const result =
-        toBigint(digits.replace(/^0[bB]/, '0b').replace(/^0[xX]/, '0x'));
+        || ValueTokenizer.#isPrefixedInteger(unsigned)) {
+      // `BigInt()` takes only a lowercase prefix. Each step copies the text
+      // only if it changes something.
+      const digits = unsigned.includes('_')
+        ? unsigned.replaceAll('_', '')
+        : unsigned;
+      const result = toBigint(/^0[BX]/.test(digits)
+        ? `0${digits[1].toLowerCase()}${digits.slice(2)}`
+        : digits);
+
       return (sign === '-') ? -result : result;
     }
 

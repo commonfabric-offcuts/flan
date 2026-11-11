@@ -6,7 +6,7 @@ import {
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Span, SpanKind } from '@this/output';
-import { FormatLimits } from '@this/util';
+import { FormatLimits, StringUtil } from '@this/util';
 
 // A value as Flan reads it, which may have tags FVAL1 refuses.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
@@ -116,6 +116,48 @@ describe('stringify()', () => {
       + '  00010203 04050607 08090a0b 0c0d0e0f'
       + ' 10111213 14151617 18191a1b 1c1d1e1f\n'
       + '  20212223 2425\n:]');
+  });
+
+  test.each`
+  length
+  ${33}
+  ${100}
+  ${(32 * 1024) - 1}
+  ${32 * 1024}
+  ${(32 * 1024) + 1}
+  ${(32 * 1024) + 33}
+  ${100_003}
+  `('lays out a long bytes value as its lines one by one would be: $length bytes, nested', ({ length }) => {
+    const bytes = new Uint8Array(length).map((b_unused, i) => (i * 7) & 0xff);
+    const hex   = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const lines = [];
+
+    for (let at = 0; at < hex.length; at += 64) {
+      const groups = [];
+
+      for (let g = at; g < Math.min(at + 64, hex.length); g += 8) {
+        groups.push(hex.slice(g, Math.min(g + 8, at + 64)));
+      }
+
+      lines.push(`\n    ${groups.join(' ')}`);
+    }
+
+    expect(Fval1Stringifier.stringify(
+      new FabricArray([new FabricBytes(bytes)])))
+      .toBe(`[\n  [: 0x${lines.join('')}\n  :]\n]`);
+  });
+
+  test('writes the spans of a long bytes value a line at a time, under a limit on strings lowered to a line\'s digits', () => {
+    const bytes = new FabricBytes(new Uint8Array(42));
+    const text  = '[: 0x\n  ' + '00000000 '.repeat(7) + '00000000\n'
+      + '  00000000 00000000 0000\n:]';
+
+    StringUtil._testing_withMaxLength(64, () => {
+      expect(Fval1Stringifier.spans(bytes).map((s) => s.text).join(''))
+        .toBe(text);
+      expect(() => Fval1Stringifier.stringify(bytes)).toThrow(
+        'Cannot write the value: its text would be more than 64 UTF-16 code units.');
+    });
   });
 
   test('writes the format prefix only in the `:prefixed` formats', () => {

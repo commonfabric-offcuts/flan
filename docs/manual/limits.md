@@ -170,13 +170,13 @@ binary.
   in a `[: :]` form or an FVJ1 state, or an integer literal is read in time
   and memory in proportion to its length: the heap grows by at most a few
   bytes per character of the text while it is read: about 1.5 for a string
-  of ASCII characters, 2.5 for an unbroken run of digits in a `[: :]` form
-  or an FVJ1 `Bytes@1` state, and up to 6 otherwise (for a string dense with
-  escapes, for digits broken up by whitespace, or for an FVJ1 `BigInt@1`
-  state, which is converted through hex digits). A 64 MB token of any of
-  these kinds reads in at most a few seconds and under 1 GiB. Every token is
-  bounded by the engine's strings, and an integer literal also by its
-  `bigint`s (below). An unterminated
+  of ASCII characters and for the digits of a `[: :]` form broken up by
+  whitespace, 2.5 for an unbroken run of them or an FVJ1 `Bytes@1` state,
+  and up to 6 otherwise (for a string dense with escapes, or for an FVJ1
+  `BigInt@1` state, which is converted through hex digits). A 64 MB token
+  of any of these kinds reads in at most a few seconds and under 1 GiB.
+  Every token is bounded by the engine's strings, and an integer literal
+  also by its `bigint`s (below). An unterminated
   string that runs on through a large input is reported as `Unterminated
   string.` at the end of the input if the input ends before the literal
   passes the bound on strings, and is refused as too long, as soon as it
@@ -204,9 +204,10 @@ binary.
     in about 10 seconds and 1.8 GiB. A `bytes` value is written as two hex
     digits per byte in FVAL1 and as four base64 digits per three bytes in
     FVJ1, so it is refused past about 268 million bytes as FVAL1 and about
-    402 million as FVJ1: one of 150 million bytes writes as FVAL1 in about
-    a second and 1.3 GiB, and one of 300 million is refused as FVAL1 and
-    writes as FVJ1 in about 2 seconds and 2.1 GiB.
+    402 million as FVJ1: one of 150 million bytes writes as compact FVAL1 in
+    about a second and 1.3 GiB, and as indented FVAL1 in about 3 seconds
+    and 1.4 GiB, and one of 300 million is refused as FVAL1 and writes as
+    FVJ1 in about 2 seconds and 2.1 GiB.
 
   A string literal of 536,870,886 ASCII characters reads in about a second
   and 1.2 GiB, and one of 2^27 code points outside the Basic Multilingual
@@ -235,7 +236,7 @@ binary.
   the bound on tokens first, at about 537 million bits. A decimal literal
   is refused as the engine refuses to convert it, which V8 does past
   318,767,104 digits, a little short of the bound. A hex literal of 2^28
-  digits (2^30 bits) reads in about 3 seconds and 1.3 GiB; a decimal literal
+  digits (2^30 bits) reads in about a second and 1 GiB; a decimal literal
   is slower to convert, and one of 10 million digits reads in about 4
   seconds and 150 MiB.
 * **Heap and engine bounds met first.** A few paths meet other bounds

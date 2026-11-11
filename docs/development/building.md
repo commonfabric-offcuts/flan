@@ -594,11 +594,16 @@ Hashing with `.hash` (`@this/hash-fid1`, as `hash-fid1`) is another, timed
 over the values read back from compact FVAL1 (whose megabytes it reports),
 each value of a stream hashed on its own, as `fvi` hashes them.
 Each case
-is timed over five generated documents: a record-heavy array; an array of
+is timed over six generated documents: a record-heavy array; an array of
 numbers; an array of long strings; a stream of small values, written one
-at a time, and read as one text of one value per line; and a record-heavy
+at a time, and read as one text of one value per line; a record-heavy
 array like the first whose keys are tags (`Tag@1`, `com.example.Thing@2`)
-rather than identifiers. Each case reports
+rather than identifiers; and an array of records as content-addressed,
+signed data has them (`binary`), each with hashes, `bytes` (32-byte keys, a
+64-byte signature, a nonce of tens of bytes), and integers of 64 to 512
+bits, and one record in a hundred with an attachment of a few kilobytes.
+JSON has no form for `bytes`, hashes, or integers, so the JSON cases report
+the last as skipped. Each case reports
 megabytes of text (UTF-8, written or read) per second, values per second
 (every value counts, however deeply nested), and milliseconds per document.
 A call case (`kind: 'call'`) is a micro-benchmark of a single function, not

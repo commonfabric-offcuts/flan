@@ -116,6 +116,32 @@ export class BaseTokenizer {
   }
 
   /**
+   * Reads, as one token of the given kind, a match of a sticky regex at the
+   * start of the next token (after whatever the context allows before a
+   * token; see {@link #_impl_skipLeading}), made over the text the stream
+   * has buffered (see `CharStream`'s `matchBuffered()`), if there is one
+   * there: for a tokenizer that can take many of its tokens at once where
+   * they arrive together.
+   *
+   * @param {string} kind The token's kind.
+   * @param {RegExp} regex The regex, with the `y` flag.
+   * @returns {?Token} The token, or `null` if the regex does not match there
+   *   (in which case nothing past the skipped text is consumed).
+   */
+  _prot_nextBuffered(kind, regex) {
+    const stream = this.#stream;
+
+    this._impl_skipLeading();
+    stream.startToken();
+
+    const text = stream.matchBuffered(regex);
+
+    return (text === null)
+      ? null
+      : new Token(kind, text, null, stream.tokenStart, stream);
+  }
+
+  /**
    * Scans a punctuation token at the current position, if there is one.
    *
    * @param {PunctuationSet} punctuation The punctuation texts to try.

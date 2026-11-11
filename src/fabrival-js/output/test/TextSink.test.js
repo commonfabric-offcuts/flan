@@ -44,3 +44,95 @@ describe('TextSink', () => {
     });
   });
 });
+
+describe('TextSink.emitLines()', () => {
+  /**
+   * Writes text in lines and groups the piece-by-piece way, as the reference
+   * that `emitLines()` is checked against.
+   *
+   * @param {TextSink} out Where to write.
+   * @param {string} text The text.
+   * @param {number} lineLength The line length.
+   * @param {number} groupLength The group length.
+   * @param {string} indentation The indentation.
+   */
+  function referenceLines(out, text, lineLength, groupLength, indentation) {
+    for (let line = 0; line < text.length; line += lineLength) {
+      out.newline(indentation);
+      const lineText = text.slice(line, line + lineLength);
+      for (let g = 0; g < lineText.length; g += groupLength) {
+        if (g !== 0) {
+          out.emit(SpanKind.WHITESPACE, ' ');
+        }
+        out.emit(SpanKind.BYTES, lineText.slice(g, g + groupLength));
+      }
+    }
+  }
+
+  /**
+   * Makes text of a given length from a repeated unit.
+   *
+   * @param {string} unit The unit.
+   * @param {number} length The length.
+   * @returns {string} The text.
+   */
+  const textOf = (unit, length) =>
+    unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
+
+  // Lengths around a line, and around the 64 Ki characters of a slice.
+  test.each`
+  length         | lineLength | groupLength | indentation
+  ${0}           | ${64}      | ${8}        | ${'  '}
+  ${1}           | ${64}      | ${8}        | ${'  '}
+  ${7}           | ${64}      | ${8}        | ${''}
+  ${8}           | ${64}      | ${8}        | ${'  '}
+  ${9}           | ${64}      | ${8}        | ${'  '}
+  ${63}          | ${64}      | ${8}        | ${'      '}
+  ${64}          | ${64}      | ${8}        | ${'  '}
+  ${65}          | ${64}      | ${8}        | ${'  '}
+  ${300}         | ${48}      | ${48}       | ${'  '}
+  ${(2 ** 16) - 1} | ${64}    | ${8}        | ${'  '}
+  ${2 ** 16}     | ${64}      | ${8}        | ${'  '}
+  ${(2 ** 16) + 1} | ${64}    | ${8}        | ${'  '}
+  ${200_001}     | ${64}      | ${8}        | ${'    '}
+  ${200_001}     | ${48}      | ${48}       | ${'  '}
+  `('writes what newline, emit, and a space between groups would: $length in lines of $lineLength, groups of $groupLength', ({ length, lineLength, groupLength, indentation }) => {
+    const text     = textOf('0123456789abcdef', length);
+    const out      = new TextSink();
+    const expected = new TextSink();
+
+    out.emit(SpanKind.DELIMITER, '[');
+    out.emitLines(SpanKind.BYTES, text, lineLength, groupLength, indentation);
+    out.newline('');
+    expected.emit(SpanKind.DELIMITER, '[');
+    referenceLines(expected, text, lineLength, groupLength, indentation);
+    expected.newline('');
+    expect(out.text).toBe(expected.text);
+  });
+
+  test.each`
+  what                          | text                         | indentation
+  ${'text outside ASCII'}       | ${textOf('ab\u00e9\u{1f600}', 1000)} | ${'  '}
+  ${'indentation outside ASCII'} | ${textOf('abcd', 1000)}      | ${'\u00a0'}
+  ${'indentation longer than a slice'} | ${textOf('abcd', 1000)} | ${' '.repeat(70_000)}
+  `('writes the same for $what', ({ text, indentation }) => {
+    const out      = new TextSink();
+    const expected = new TextSink();
+
+    out.emitLines(SpanKind.BYTES, text, 64, 8, indentation);
+    referenceLines(expected, text, 64, 8, indentation);
+    expect(out.text).toBe(expected.text);
+  });
+
+  test('refuses text longer than a string can be, when it is asked for', () => {
+    StringUtil._testing_withMaxLength(10, () => {
+      const out = new TextSink();
+
+      out.emitLines(SpanKind.BYTES, 'abcdefgh', 64, 8, '');
+      expect(out.text).toBe('\nabcdefgh');
+      out.emitLines(SpanKind.BYTES, 'ab', 64, 8, '');
+      expect(() => out.text).toThrow(
+        'Cannot write the value: its text would be more than 10 UTF-16 code units.');
+    });
+  });
+});

@@ -27,6 +27,31 @@ export class IntfOutputSink {
   }
 
   /**
+   * Appends text laid out in lines and groups, as a long `bytes` or `hash`
+   * payload is: for each `lineLength` characters of the text (the last line
+   * perhaps fewer), a line end and `indentation` (as {@link #newline}
+   * writes them), and then the line's characters in groups of `groupLength`
+   * (the last perhaps fewer), each a piece of the given kind, with a
+   * piece of whitespace, a single space, between each two. So it writes
+   * exactly what those calls of {@link #newline} and {@link #emit} would,
+   * and an implementation may lay the text out in bulk instead of piece by
+   * piece. The text never contains a newline.
+   *
+   * @param {SpanKind} kind_unused The kind of each group.
+   * @param {string} text_unused The text, with nothing between its groups.
+   * @param {number} lineLength_unused How many of its characters go on each
+   *   line, a multiple of `groupLength`.
+   * @param {number} groupLength_unused How many of its characters go in
+   *   each group, a positive integer.
+   * @param {string} indentation_unused The indentation of each line, which
+   *   may be empty.
+   */
+  emitLines(kind_unused, text_unused, lineLength_unused, groupLength_unused,
+      indentation_unused) {
+    throw FabrivalInternalError.abstractMethod('emitLines');
+  }
+
+  /**
    * Ends a line and indents the next.
    *
    * @param {string} indentation_unused The next line's indentation, which
