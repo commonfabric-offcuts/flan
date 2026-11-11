@@ -1,5 +1,5 @@
 import { JsonText } from '@this/codec-json';
-import { BaseFabricValue, Hole } from '@this/data-model';
+import { BaseFabricValue } from '@this/data-model';
 import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
 import { Base64Url, TagSyntax, TwosComplement } from '@this/util';
@@ -66,26 +66,21 @@ export class Fvj1Stringifier {
    * @param {IntfOutputSink} out Where to write.
    */
   static #array(array, out) {
-    const elements = array.elements;
+    const items = array.items();
 
     out.emit(SpanKind.DELIMITER, '[');
 
-    for (let i = 0; i < elements.length; i++) {
-      if (i !== 0) {
+    while (items.next()) {
+      if (items.index !== 0) {
         out.emit(SpanKind.PUNCTUATION, ',');
       }
 
-      if (elements[i] instanceof Hole) {
-        let count = 1;
-        while ((i + 1 < elements.length) && (elements[i + 1] instanceof Hole)) {
-          count++;
-          i++;
-        }
-        Fvj1Stringifier.#openTagged('/hole', out);
-        out.emit(SpanKind.INTEGER, String(count));
-        out.emit(SpanKind.DELIMITER, '}');
+      if (items.holeCount === 0) {
+        Fvj1Stringifier.#encode(items.element, out);
       } else {
-        Fvj1Stringifier.#encode(elements[i], out);
+        Fvj1Stringifier.#openTagged('/hole', out);
+        out.emit(SpanKind.INTEGER, String(items.holeCount));
+        out.emit(SpanKind.DELIMITER, '}');
       }
     }
 
@@ -313,8 +308,16 @@ export class Fvj1Stringifier {
       }
 
       case 'array': {
-        return value.elements.every(
-          (e) => !(e instanceof Hole) && Fvj1Stringifier.#isLiteral(e));
+        if (value.size !== value.length) {
+          return false;
+        }
+        const items = value.items();
+        while (items.next()) {
+          if (!Fvj1Stringifier.#isLiteral(items.element)) {
+            return false;
+          }
+        }
+        return true;
       }
 
       case 'record': {
@@ -342,13 +345,14 @@ export class Fvj1Stringifier {
   static #literal(value, out) {
     switch (value.typeName) {
       case 'array': {
-        const elements = value.elements;
+        // A literal array has no holes (see `#isLiteral()`).
+        const items = value.items();
         out.emit(SpanKind.DELIMITER, '[');
-        for (let i = 0; i < elements.length; i++) {
-          if (i !== 0) {
+        while (items.next()) {
+          if (items.index !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
-          Fvj1Stringifier.#literal(elements[i], out);
+          Fvj1Stringifier.#literal(items.element, out);
         }
         out.emit(SpanKind.DELIMITER, ']');
         return;

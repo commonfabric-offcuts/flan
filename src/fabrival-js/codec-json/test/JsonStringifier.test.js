@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { JsonParser, JsonStringifier, JsonText } from '@this/codec-json';
-import { FabricArray, FabricFloat, FabricGlobals, FabricString, Hole } from '@this/data-model';
+import { FabricArray, FabricFloat, FabricGlobals, FabricString } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Span, SpanKind } from '@this/output';
 
@@ -191,7 +191,7 @@ describe('round trips', () => {
     const back    = JsonParser.parseOne(JsonStringifier.stringify(value));
 
     expect(back.equals(value)).toBe(true);
-    expect(Object.is(back.elements?.[1], undefined)).toBe(true);
+    expect(Object.is(back.getOrNull('a').getOrNull(1).value, -0)).toBe(true);
   });
 
   test('negative zero survives', () => {
@@ -228,8 +228,10 @@ describe('JsonText', () => {
 
 describe('arrays with holes', () => {
   test('are refused however the hole got there', () => {
-    const array = new FabricArray([new FabricString('a'), Hole.INSTANCE]);
-    expect(() => JsonStringifier.stringify(array))
+    const builder = new FabricArray.Builder();
+    builder.addElement(new FabricString('a'));
+    builder.addHoles(1);
+    expect(() => JsonStringifier.stringify(builder.build()))
       .toThrow('Cannot write an array with holes as JSON.');
   });
 });

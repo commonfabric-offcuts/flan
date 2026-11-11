@@ -5,7 +5,7 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
 /**
  * A `FabricValue` of type `undefined`. There is exactly one instance,
  * {@link FabricUndefined.INSTANCE}. It is a value in its own right: a record
- * property or array element holding it is present (unlike a `Hole`).
+ * property or array element holding it is present (unlike a hole).
  */
 export class FabricUndefined extends BaseFabricValue {
   /**

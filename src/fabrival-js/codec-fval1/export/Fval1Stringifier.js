@@ -1,4 +1,4 @@
-import { BaseFabricValue, FabricInteger, FabricRecord, FabricString, Hole } from '@this/data-model';
+import { BaseFabricValue, FabricInteger, FabricRecord, FabricString } from '@this/data-model';
 import {
   FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError
 } from '@this/error';
@@ -79,18 +79,16 @@ export class Fval1Stringifier {
   #compact(value, out) {
     switch (value.typeName) {
       case 'array': {
-        const elements = value.elements;
+        const items = value.items();
         out.emit(SpanKind.DELIMITER, '[');
-        for (let i = 0; i < elements.length; i++) {
-          if (i !== 0) {
+        while (items.next()) {
+          if (items.index !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
-          const holes = Fval1Stringifier.#holesAt(elements, i);
-          if (holes === 0) {
-            this.#compact(elements[i], out);
+          if (items.holeCount === 0) {
+            this.#compact(items.element, out);
           } else {
-            Fval1Stringifier.#holes(holes, false, out);
-            i += holes - 1;
+            Fval1Stringifier.#holes(items.holeCount, false, out);
           }
         }
         out.emit(SpanKind.DELIMITER, ']');
@@ -164,23 +162,21 @@ export class Fval1Stringifier {
   #indented(value, indent, out) {
     switch (value.typeName) {
       case 'array': {
-        const elements = value.elements;
-        const inner    = indent + Fval1Stringifier.#INDENT;
+        const items = value.items();
+        const inner = indent + Fval1Stringifier.#INDENT;
         out.emit(SpanKind.DELIMITER, '[');
-        for (let i = 0; i < elements.length; i++) {
-          if (i !== 0) {
+        while (items.next()) {
+          if (items.index !== 0) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
           out.newline(inner);
-          const holes = Fval1Stringifier.#holesAt(elements, i);
-          if (holes === 0) {
-            this.#indented(elements[i], inner, out);
+          if (items.holeCount === 0) {
+            this.#indented(items.element, inner, out);
           } else {
-            Fval1Stringifier.#holes(holes, true, out);
-            i += holes - 1;
+            Fval1Stringifier.#holes(items.holeCount, true, out);
           }
         }
-        if (elements.length !== 0) {
+        if (items.index !== 0) {
           out.newline(indent);
         }
         out.emit(SpanKind.DELIMITER, ']');
@@ -594,25 +590,6 @@ export class Fval1Stringifier {
       }
       out.emit(SpanKind.INTEGER, String(holes));
     }
-  }
-
-  /**
-   * Counts the run of adjacent holes starting at an index of an array's
-   * elements, so that the run is written as one item.
-   *
-   * @param {ReadonlyArray<*>} elements The elements.
-   * @param {number} index The index.
-   * @returns {number} The length of the run, `0` if the element at `index`
-   *   is not a hole.
-   */
-  static #holesAt(elements, index) {
-    let end = index;
-
-    while ((end < elements.length) && (elements[end] === Hole.INSTANCE)) {
-      end++;
-    }
-
-    return end - index;
   }
 
   /**

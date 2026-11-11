@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricBytes, FabricHash, FabricSymbol, Hole
+  BaseFabricValue, FabricArray, FabricBytes, FabricHash, FabricSymbol
 } from '@this/data-model';
 import { FabrivalInternalError } from '@this/error';
 import { Sha256 } from '@this/sha256';
@@ -104,7 +104,7 @@ export class Fid1 {
   static #feedValue(sink, value) {
     switch (value.typeName) {
       case 'array': {
-        Fid1.#feedArray(sink, value.elements);
+        Fid1.#feedArray(sink, value);
         break;
       }
 
@@ -233,35 +233,24 @@ export class Fid1 {
   }
 
   /**
-   * Feeds an array: the tag, each element (holes coalesced into maximal
-   * runs), and the end marker.
+   * Feeds an array: the tag, each element and each maximal run of holes,
+   * and the end marker.
    *
    * @param {ByteSink} sink The sink.
-   * @param {ReadonlyArray<BaseFabricValue|Hole>} elements The elements.
+   * @param {FabricArray} array The array.
    */
-  static #feedArray(sink, elements) {
-    let holeRun = 0;
+  static #feedArray(sink, array) {
+    const items = array.items();
 
     sink.appendByte(Fid1.#TAG_ARRAY);
 
-    for (const element of elements) {
-      if (element === Hole.INSTANCE) {
-        holeRun++;
-        continue;
-      }
-
-      if (holeRun !== 0) {
+    while (items.next()) {
+      if (items.holeCount === 0) {
+        Fid1.#feedValue(sink, items.element);
+      } else {
         sink.appendByte(Fid1.#TAG_HOLE);
-        sink.appendLeb128(holeRun);
-        holeRun = 0;
+        sink.appendLeb128(items.holeCount);
       }
-
-      Fid1.#feedValue(sink, element);
-    }
-
-    if (holeRun !== 0) {
-      sink.appendByte(Fid1.#TAG_HOLE);
-      sink.appendLeb128(holeRun);
     }
 
     sink.appendByte(Fid1.#TAG_END);

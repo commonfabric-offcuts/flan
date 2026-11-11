@@ -96,7 +96,7 @@ describe('parsing', () => {
     const result =
       /** @type {FabricArray} */ (base.evaluate(Environment.EMPTY));
 
-    expect(result.elements[1]).toBeInstanceOf(FabricArray);
+    expect(result.getOrNull(1)).toBeInstanceOf(FabricArray);
   });
 
   test.each`
@@ -263,8 +263,8 @@ describe('runtime errors', () => {
     ${'[void * (2.0)]'}                | ${'In hole count `(2.0)`: Hole count must be a value of type `integer`; got `float`.'}
     ${'[void * (0)]'}                  | ${'In hole count `(0)`: Hole count must be a positive integer.'}
     ${'[void * (-1)]'}                 | ${'In hole count `(-1)`: Hole count must be a positive integer.'}
-    ${'[void * (134217729)]'}          | ${'Array too long: more than 134217728 elements.'}
-    ${'[(k), void * (134217728)]'}     | ${'Array too long: more than 134217728 elements.'}
+    ${'[void * (4294967296)]'}         | ${'Array too long: more than 4294967295 elements.'}
+    ${'[(k), void * (4294967295)]'}    | ${'Array too long: more than 4294967295 elements.'}
     ${'[(k[5])]'}                      | ${'In array element `(k[5])`: In step `[5]`: Cannot index a value of type `integer`.'}
     ${'{ a: (k.length) }'}             | ${'In record value `(k.length)`: In step `.length`: Cannot get `.length` of a value of type `integer`.'}
     ${'#T@1(k.x)'}                     | ${'In instance payload `(k.x)`: In step `.x`: Cannot get `.x` of a value of type `integer`.'}

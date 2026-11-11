@@ -208,8 +208,8 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Bytes@1\\n":1}'}                | ${'1:7: Reserved key `/Bytes@1\\n` is not a type tag.'}
     ${'fvj1:{"/hole":1}'}                      | ${'1:7: `/hole` is allowed only as an array element.'}
     ${'fvj1:[{"/hole":0}]'}                    | ${'1:16: `/hole` must be a positive integer.'}
-    ${'fvj1:[{"/hole":134217729}]'}            | ${'1:16: Array too long: more than 134217728 elements.'}
-    ${'fvj1:[1,{"/hole":134217728}]'}          | ${'1:18: Array too long: more than 134217728 elements.'}
+    ${'fvj1:[{"/hole":4294967296}]'}           | ${'1:16: Array too long: more than 4294967295 elements.'}
+    ${'fvj1:[1,{"/hole":4294967295}]'}         | ${'1:18: Array too long: more than 4294967295 elements.'}
     ${'fvj1:{"/Undefined@1":1}'}               | ${'1:22: Bad state for `Undefined@1`: expected `null`.'}
     ${'fvj1:{"/BigInt@1":"AAA"}'}              | ${'1:19: Bad state for `BigInt@1`: integer bytes are not minimal.'}
     ${'fvj1:{"/BigInt@1":"__8"}'}              | ${'1:19: Bad state for `BigInt@1`: integer bytes are not minimal.'}

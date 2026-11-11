@@ -2,15 +2,34 @@
 ================
 
 The in-memory representation of `FabricValue`s: `BaseFabricValue`, its
-nineteen concrete datatype classes, `FabricGlobals` (the runtime library's
-`globals`, an `instance` subclass tagged `core.Globals` rather than a type),
-and the `Hole` array-hole sentinel.
+nineteen concrete datatype classes, and `FabricGlobals` (the runtime
+library's `globals`, an `instance` subclass tagged `core.Globals` rather than
+a type).
+
+## Arrays and their holes
+
+`FabricArray` stores its elements as the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) data model does: a frozen JS
+array in which a hole is an absent index. Such an array can be 2^32 - 1
+slots long and hold a handful of elements, so every operation on one costs
+in proportion to its elements and its runs of holes, never to its length.
+To keep it so, only `FabricArray` touches that storage (it is `#private`),
+and nothing there applies a JS builtin that walks every index (`forEach`,
+`slice`, spread, `for...of`, `Array.from`, and the like); the linter checks
+`FabricArray.js` for them. Everything else visits an array through
+`items()`, a cursor over its elements and maximal runs of holes in order,
+or reads one index with `getOrNull()`, and builds one with
+`FabricArray.Builder`, which takes a run of holes as a count. The
+constructor also takes a JS array with holes, which it copies by its present
+indices.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+* The `labs` project
   `docs/specs/space-model-formal-spec/1-fabric-values.md`: the data model this
   package represents, its type set, and its equality rules.
+* The `labs` project `docs/specs/sparse-array-preservation.md`: arrays with
+  holes as JS arrays with absent indices, which `FabricArray` follows.
 * IEEE 754 binary64: the `float` type's values.
 * The manual's `docs/manual/data-model/`: the authority on each type's
   accessors.

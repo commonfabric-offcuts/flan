@@ -177,7 +177,11 @@ export class BaseJsonParser {
       }
 
       case 'array': {
-        return new FabricArray(node.items.map(BaseJsonParser.#decode));
+        const builder = new FabricArray.Builder();
+        for (const item of node.items) {
+          builder.addElement(BaseJsonParser.#decode(item));
+        }
+        return builder.build();
       }
 
       case 'object': {

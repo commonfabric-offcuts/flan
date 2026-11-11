@@ -3,7 +3,7 @@ import {
   FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
   FabricGlobals, FabricHash, FabricInstance, FabricInteger, FabricKeyPair,
   FabricNull, FabricRecord, FabricRegExp, FabricString, FabricSymbol,
-  FabricUnavailable, FabricUndefined, Hole
+  FabricUnavailable, FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -17,7 +17,18 @@ const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
 const int    = (n) => new FabricInteger(n);
 const float  = (n) => new FabricFloat(n);
-const arr    = (...e) => new FabricArray(e);
+const hole   = (count = 1) => ({ holeCount: count });
+const arr    = (...items) => {
+  const builder = new FabricArray.Builder();
+  for (const item of items) {
+    if (item instanceof BaseFabricValue) {
+      builder.addElement(item);
+    } else {
+      builder.addHoles(item.holeCount);
+    }
+  }
+  return builder.build();
+};
 const rec    = (entries) => new FabricRecord(Object.entries(entries));
 
 beforeAll(async () => {
@@ -50,7 +61,7 @@ describe('Fid1', () => {
     ${'7.11'} | ${new FabricHash(sym('fid1'), bytes(0xde, 0xad, 0xbe, 0xef))}    | ${'29 24 04 66 69 64 31 04 de ad be ef'}
     ${'7.12'} | ${new FabricRegExp('abc', 'gi', 'es2025')}                       | ${'2b 24 03 61 62 63 24 02 67 69 24 06 65 73 32 30 32 35'}
     ${'7.13'} | ${new FabricKeyPair('Ed25519', bytes(0xde, 0xad), bytes(0xbe, 0xef, 0x01))} | ${'2c 24 07 45 64 32 35 35 31 39 25 02 de ad 25 03 be ef 01'}
-    ${'7.14'} | ${arr(float(1), Hole.INSTANCE, float(3))}                        | ${'10 23 3f f0 00 00 00 00 00 00 01 01 23 40 08 00 00 00 00 00 00 00'}
+    ${'7.14'} | ${arr(float(1), hole(), float(3))}                                | ${'10 23 3f f0 00 00 00 00 00 00 01 01 23 40 08 00 00 00 00 00 00 00'}
     ${'7.15'} | ${arr()}                                                         | ${'10 00'}
     ${'7.16'} | ${rec({ a: float(1), b: float(2) })}                             | ${'11 24 01 61 23 3f f0 00 00 00 00 00 00 24 01 62 23 40 00 00 00 00 00 00 00 00'}
     ${'7.17'} | ${rec({})}                                                       | ${'11 00'}
@@ -81,17 +92,16 @@ describe('Fid1', () => {
     ${'unavailable no msg'}  | ${new FabricUnavailable('error', 'general')}              | ${'2d 24 05 65 72 72 6f 72 24 07 67 65 6e 65 72 61 6c 20'}
     ${'lone surrogate'}      | ${str('\ud800')}                                          | ${'24 03 ed a0 80'}
     ${'supplementary'}       | ${str('\u{1f600}')}                                       | ${'24 04 f0 9f 98 80'}
-    ${'leading holes'}       | ${arr(Hole.INSTANCE, Hole.INSTANCE, int(1n))}             | ${'10 01 02 26 01 01 00'}
-    ${'trailing holes'}      | ${arr(int(1n), Hole.INSTANCE, Hole.INSTANCE, Hole.INSTANCE)} | ${'10 26 01 01 01 03 00'}
-    ${'only holes'}          | ${arr(Hole.INSTANCE)}                                     | ${'10 01 01 00'}
+    ${'leading holes'}       | ${arr(hole(), hole(), int(1n))}                           | ${'10 01 02 26 01 01 00'}
+    ${'trailing holes'}      | ${arr(int(1n), hole(), hole(2))}                          | ${'10 26 01 01 01 03 00'}
+    ${'only holes'}          | ${arr(hole())}                                            | ${'10 01 01 00'}
   `('produces the stream for $label', ({ value, expected }) => {
     expect(stream(value)).toBe(expected);
   });
 
   test('coalesces hole runs and writes long counts as LEB128', () => {
-    const holes = new Array(300).fill(Hole.INSTANCE);
-
-    expect(stream(arr(...holes, int(1n)))).toBe('10 01 ac 02 26 01 01 00');
+    expect(stream(arr(hole(100), hole(200), int(1n))))
+      .toBe('10 01 ac 02 26 01 01 00');
   });
 
   test('writes strings of up to 64 UTF-8 bytes directly and longer ones hashed', () => {
