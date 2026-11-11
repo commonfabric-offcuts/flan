@@ -9,10 +9,20 @@
  * Based on `labs` `base/bytes/src/base64url.ts` (the Common Fabric `labs`
  * project): the alphabet and its reverse-lookup table, and
  * `toBase64Polyfill()`'s loop of three bytes to four digits and its
- * treatment of a final partial group. The decoders here take whole groups
- * (four base64url digits, or two hex digits) per step, and the encoders
- * build their text through arrays of character codes rather than by
- * appending a character at a time.
+ * treatment of a final partial group. The encoders here build their text
+ * through arrays of character codes rather than by appending a character at
+ * a time.
+ *
+ * The decoders take a whole group (four base64url digits, or two hex
+ * digits) per step: each digit is looked up in a table, the group's values
+ * are combined with OR, and one test on the combination finds an invalid
+ * digit anywhere in the group. That technique is the one of Nick
+ * Galbreath's `modp_b64` and `modp_b16` decoders, in his `stringencoders`
+ * library (https://github.com/client9/stringencoders, `src/modp_b64.c` and
+ * `src/modp_b16.c`; MIT license). The code here is not a port of them: they
+ * read four characters as one 32-bit word and use a table per character
+ * position, whose entries are already shifted into place, where this reads
+ * character codes from a string and uses one table of digit values.
  */
 export class PortableByteCodec {
   //
@@ -103,9 +113,10 @@ export class PortableByteCodec {
     let   at     = 0;
     let   i      = 0;
 
-    // Four digits (24 bits, three bytes) at a time. A code of 128 or more
-    // reads as `undefined` from the table, so codes are checked along with
-    // values.
+    // Four digits (24 bits, three bytes) at a time, with one validity test
+    // for the group, as `modp_b64` does (see the class header). A code of
+    // 128 or more reads as `undefined` from the table, so codes are checked
+    // along with values.
     for (; i < whole; i += 4) {
       const c0 = text.charCodeAt(i);
       const c1 = text.charCodeAt(i + 1);
@@ -179,8 +190,9 @@ export class PortableByteCodec {
     const values = PortableByteCodec.#HEX_VALUES;
     const result = new Uint8Array(length >> 1);
 
-    // As in `decodeBase64url()`, codes of 128 or more are checked along with
-    // values.
+    // Two digits at a time, with one validity test for the pair, as
+    // `modp_b16` does (see the class header). As in `decodeBase64url()`,
+    // codes of 128 or more are checked along with values.
     for (let at = 0, i = 0; i < length; at++, i += 2) {
       const c0 = text.charCodeAt(i);
       const c1 = text.charCodeAt(i + 1);

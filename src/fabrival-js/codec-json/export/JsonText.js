@@ -1,3 +1,5 @@
+import { StringUtil } from '@this/util';
+
 /**
  * The text forms JSON writers share: how a string is quoted and escaped, and
  * how a finite float is spelled.
@@ -58,10 +60,10 @@ export class JsonText {
     // Most strings have nothing to escape, and checking first is the
     // cheaper way to find that out.
     const content = JsonText.#NEEDS_ESCAPE.test(string)
-      ? string.replace(JsonText.#NEEDS_ESCAPE_ALL, JsonText.#escapeOf)
+      ? StringUtil.escapeSlices(string, JsonText.#escapeSlice)
       : string;
 
-    return `"${content}"`;
+    return StringUtil.quoted(content);
   }
 
   /**
@@ -81,6 +83,17 @@ export class JsonText {
 
     return JsonText.#SIMPLE_ESCAPES.get(ch)
       ?? `\\u${unit.toString(16).padStart(4, '0')}`;
+  }
+
+  /**
+   * Escapes a string, or a slice of one, for {@link #stringText} (by way of
+   * `StringUtil.escapeSlices()`).
+   *
+   * @param {string} slice The string or slice.
+   * @returns {string} The escaped text.
+   */
+  static #escapeSlice(slice) {
+    return slice.replace(JsonText.#NEEDS_ESCAPE_ALL, JsonText.#escapeOf);
   }
 
   static {

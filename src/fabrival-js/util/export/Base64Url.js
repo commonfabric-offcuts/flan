@@ -1,8 +1,9 @@
-import { FabrivalArgumentError } from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { HostByteCodec } from '#p/HostByteCodec';
 import { PortableByteCodec } from '#p/PortableByteCodec';
 import { Base64UrlProblem } from '#x/Base64UrlProblem';
+import { StringUtil } from '#x/StringUtil';
 
 /**
  * Encoding and decoding of base64url (RFC 4648 section 5) without padding,
@@ -121,8 +122,15 @@ export class Base64Url {
    *
    * @param {Uint8Array} bytes The bytes.
    * @returns {string} The encoded text.
+   * @throws {FabrivalRuntimeError} Thrown if the text would be longer than a
+   *   string can be (`StringUtil.MAX_LENGTH`), as a value that cannot be
+   *   written.
    */
   static encode(bytes) {
+    if (Math.ceil((bytes.length * 4) / 3) > StringUtil.MAX_LENGTH) {
+      throw FabrivalRuntimeError.cannotWriteTooLong(StringUtil.MAX_LENGTH);
+    }
+
     return (HostByteCodec.isAvailable
         && (bytes.length >= Base64Url.#HOST_ENCODE_MIN))
       ? HostByteCodec.encodeBase64url(bytes)

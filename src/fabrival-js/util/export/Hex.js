@@ -1,5 +1,8 @@
+import { FabrivalRuntimeError } from '@this/error';
+
 import { HostByteCodec } from '#p/HostByteCodec';
 import { PortableByteCodec } from '#p/PortableByteCodec';
+import { StringUtil } from '#x/StringUtil';
 
 /**
  * Encoding and decoding of bytes as hex digits, two per byte, as the FVAL1
@@ -51,8 +54,15 @@ export class Hex {
    * @param {number} [end] The index just past the last. Default the end of
    *   `bytes`.
    * @returns {string} The encoded text.
+   * @throws {FabrivalRuntimeError} Thrown if the text would be longer than a
+   *   string can be (`StringUtil.MAX_LENGTH`), as a value that cannot be
+   *   written.
    */
   static encode(bytes, start = 0, end = bytes.length) {
+    if (((end - start) * 2) > StringUtil.MAX_LENGTH) {
+      throw FabrivalRuntimeError.cannotWriteTooLong(StringUtil.MAX_LENGTH);
+    }
+
     if (HostByteCodec.isAvailable) {
       if ((start === 0) && (end === bytes.length)) {
         return HostByteCodec.encodeHex(bytes);

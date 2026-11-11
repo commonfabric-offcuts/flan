@@ -1,11 +1,11 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser } from '@this/codec-fvj1';
 import { JsonParser } from '@this/codec-json';
-import { FabricString } from '@this/data-model';
+import { FabricInteger, FabricString } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
 import { CharStream, Token } from '@this/lexer';
-import { IdentifierUtil } from '@this/util';
+import { IdentifierUtil, StringUtil } from '@this/util';
 
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
@@ -1379,5 +1379,187 @@ describe('Token', () => {
 describe('error classes used by the tokenizers', () => {
   test('are the syntax error', () => {
     expect(() => tokensOf('"\\u41"')).toThrow(FabrivalSyntaxError);
+  });
+});
+
+describe('tokens and integers past this implementation\'s limits', () => {
+  // The limits are lowered, as no test can make strings or integers of the
+  // real size; the checks are the same.
+  const withMaxLength = (fn) => StringUtil._testing_withMaxLength(10, fn);
+  const withMaxBits   = (fn) => FabricInteger._testing_withMaxBits(8, fn);
+  const TOKEN_TOO_LONG = 'Token too long: more than 10 UTF-16 code units.';
+  const TOO_LARGE      = 'Integer too large: more than 8 bits.';
+  const writtenOf      =
+    (value) => Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
+
+  describe('a token longer than a string can be', () => {
+    test.each`
+    text                        | written
+    ${'"aaaaaaaa"'}             | ${'"aaaaaaaa"'}
+    ${'"\\n\\n\\n\\n"'} | ${'"\\n\\n\\n\\n"'}
+    ${'@"aaaaaaa"'}             | ${'@aaaaaaa'}
+    ${'0b11111111'}             | ${'255'}
+    `('is not refused at the limit: `$text`', ({ text, written }) => {
+      withMaxLength(() => {
+        for (const source of [text, chunkySource(text)]) {
+          expect(writtenOf(Fval1Parser.parseOne(source))).toBe(written);
+        }
+      });
+    });
+
+    test.each`
+    text
+    ${'"aaaaaaaaa"'}
+    ${'"\\n\\n\\n\\n\\n"'}
+    ${'"\\u{000000041}"'}
+    ${'@"aaaaaaaa"'}
+    ${'{"aaaaaaaaa": 1}'}
+    ${'0b111111111'}
+    ${'abcdefghijk'}
+    `('is refused, located at its start: `$text`', ({ text }) => {
+      const at = text.startsWith('{') ? 2 : 1;
+
+      withMaxLength(() => {
+        for (const source of [text, chunkySource(text)]) {
+          expect(() => Fval1Parser.parseOne(source, 'f'))
+            .toThrow(`f:1:${at}: ${TOKEN_TOO_LONG}`);
+        }
+      });
+    });
+
+    test('is refused in JSON and FVJ1', () => {
+      withMaxLength(() => {
+        expect(() => JsonParser.parseOne(chunkySource('\n "aaaaaaaaa"')))
+          .toThrow(`2:2: ${TOKEN_TOO_LONG}`);
+        expect(() => Fvj1Parser.parseOne(chunkySource('fvj1:["aaaaaaaaa"]')))
+          .toThrow(`1:7: ${TOKEN_TOO_LONG}`);
+      });
+    });
+
+    test('is refused without a location with minimal errors', () => {
+      withMaxLength(() => {
+        const options = { errors: 'minimal' };
+
+        expect(() => Fval1Parser.parseOne(chunkySource('"aaaaaaaaa"'), 'f', options))
+          .toThrow(new RegExp(`^${TOKEN_TOO_LONG.replaceAll('.', '\\.')}$`));
+      });
+    });
+
+    test('is refused soon after it passes the limit, before the text ends', () => {
+      function* endless() {
+        yield '"';
+        for (;;) {
+          yield 'aaaa';
+        }
+      }
+
+      withMaxLength(() => {
+        expect(() => Fval1Parser.parseOne(endless())).toThrow(TOKEN_TOO_LONG);
+      });
+    });
+
+    test('is unterminated if the text ends before it passes the limit', () => {
+      withMaxLength(() => {
+        expect(() => Fval1Parser.parseOne(chunkySource('"aaaaaaaa')))
+          .toThrow('1:10: Unterminated string.');
+        expect(() => Fval1Parser.parseOne(chunkySource('"aaaaaaaaaaaa')))
+          .toThrow(`1:1: ${TOKEN_TOO_LONG}`);
+      });
+    });
+
+    test('is refused by the stream for any tokenizer', () => {
+      withMaxLength(() => {
+        const stream = new CharStream(chunkySource(' abcdefghijk'));
+
+        stream.advance();
+        stream.startToken();
+        stream.skipRun(/[a-z]*/y);
+        expect(() => stream.tokenText()).toThrow(`1:2: ${TOKEN_TOO_LONG}`);
+      });
+    });
+  });
+
+  test.each`
+  text                                 | at
+  ${'[: 0x abab abab abab :]'}         | ${17}
+  ${'[: base64 AAAA AAAA AAAA :]'}     | ${21}
+  ${'[: x: AAAA AAAA AAAA :]'}         | ${17}
+  `('a hash form whose digits, taken together, are too long is refused at the run that passes the limit: `$text`', ({ text, at }) => {
+    withMaxLength(() => {
+      expect(() => Fval1Parser.parseOne(text))
+        .toThrow(`1:${at}: Payload too long: more than 10 digits.`);
+      expect(Fval1Parser.parseOne(text.replace(/ [^ ]* :\]$/, ' :]')))
+        .toBeDefined();
+    });
+  });
+
+  test('a record whose text is too long to keep has a repeated key located at its start', () => {
+    const text = '{a: 1, a: 2}';
+
+    expect(() => Fval1Parser.parseOne(text)).toThrow('1:8: Duplicate key');
+    withMaxLength(() => {
+      expect(() => Fval1Parser.parseOne(text)).toThrow('1:1: Duplicate key');
+    });
+  });
+
+  describe('an integer of more bits than an integer can have', () => {
+    test.each`
+    text                        | written
+    ${'255'}                    | ${'255'}
+    ${'-255'}                   | ${'-255'}
+    ${'0xff'}                   | ${'255'}
+    ${'-0xFF'}                  | ${'-255'}
+    ${'0x000000000000000000ff'} | ${'255'}
+    ${'0b1111_1111'}            | ${'255'}
+    ${'2_5_5'}                  | ${'255'}
+    `('is not refused at the limit: `$text`', ({ text, written }) => {
+      withMaxBits(() => {
+        expect(writtenOf(Fval1Parser.parseOne(text))).toBe(written);
+      });
+    });
+
+    test.each`
+    text                | at
+    ${'256'}            | ${1}
+    ${'-256'}           | ${1}
+    ${'0x100'}          | ${1}
+    ${'0x0000000000100'} | ${1}
+    ${'0b1_0000_0000'}  | ${1}
+    ${'99999999999'}    | ${1}
+    ${'[1, 0x1ff]'}     | ${5}
+    ${'##epochNsec(-0x1_00)'} | ${13}
+    `('is refused, located at the literal: `$text`', ({ text, at }) => {
+      withMaxBits(() => {
+        expect(() => Fval1Parser.parseOne(text, 'f'))
+          .toThrow(`f:1:${at}: ${TOO_LARGE}`);
+      });
+    });
+
+    test('is refused without a location with minimal errors', () => {
+      withMaxBits(() => {
+        expect(() => Fval1Parser.parseOne('0x100', 'f', { errors: 'minimal' }))
+          .toThrow(new RegExp(`^${TOO_LARGE.replaceAll('.', '\\.')}$`));
+      });
+    });
+
+    test.each`
+    state    | written
+    ${'AP8'} | ${'255'}
+    ${'_wE'} | ${'-255'}
+    ${'AQA'} | ${null}
+    ${'_wA'} | ${null}
+    ${'_v8'} | ${null}
+    `('is refused in an FVJ1 state past the limit: `$state`', ({ state, written }) => {
+      const text = `fvj1:{"/BigInt@1":"${state}"}`;
+
+      withMaxBits(() => {
+        if (written === null) {
+          expect(() => Fvj1Parser.parseOne(text))
+            .toThrow(`1:19: ${TOO_LARGE}`);
+        } else {
+          expect(writtenOf(Fvj1Parser.parseOne(text))).toBe(written);
+        }
+      });
+    });
   });
 });

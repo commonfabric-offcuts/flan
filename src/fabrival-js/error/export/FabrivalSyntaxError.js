@@ -187,6 +187,44 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * An integer whose magnitude has more bits than this implementation's
+   * integers can: an implementation limit, not a rule of the formats.
+   *
+   * @param {number} max The most bits an integer's magnitude can have.
+   * @param {object} location Where: the literal or state.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static integerTooLarge(max, location) {
+    return new FabrivalSyntaxError(`Integer too large: more than ${max} bits.`, location);
+  }
+
+  /**
+   * The digits of a hash form's payload, taken together, longer than this
+   * implementation can hold as one string: an implementation limit, not a
+   * rule of the formats.
+   *
+   * @param {number} max The most UTF-16 code units a string can hold.
+   * @param {object} location Where: the run of digits that would pass the
+   *   limit.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static payloadTooLong(max, location) {
+    return new FabrivalSyntaxError(`Payload too long: more than ${max} digits.`, location);
+  }
+
+  /**
+   * A token whose text is longer than this implementation can hold as one
+   * string: an implementation limit, not a rule of the formats.
+   *
+   * @param {number} max The most UTF-16 code units a string can hold.
+   * @param {object} location Where: the start of the token.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static tokenTooLong(max, location) {
+    return new FabrivalSyntaxError(`Token too long: more than ${max} UTF-16 code units.`, location);
+  }
+
+  /**
    * A hole count (`void * <N>`) which is not a positive integer.
    *
    * @param {object} location Where.

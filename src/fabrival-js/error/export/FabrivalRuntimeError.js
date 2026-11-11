@@ -100,6 +100,30 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A value whose written text would be longer than this implementation can
+   * hold as one string: an implementation limit, not a rule of the formats.
+   *
+   * @param {number} max The most UTF-16 code units a string can hold.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotWriteTooLong(max) {
+    return new FabrivalRuntimeError(
+      `Cannot write the value: its text would be more than ${max} UTF-16 code units.`);
+  }
+
+  /**
+   * Text, read as one string (a whole input, one of its lines, or a
+   * program), which is longer than this implementation can hold as one: an
+   * implementation limit, not a rule of the formats.
+   *
+   * @param {number} max The most UTF-16 code units a string can hold.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static textTooLong(max) {
+    return new FabrivalRuntimeError(`Text too long: more than ${max} UTF-16 code units.`);
+  }
+
+  /**
    * A construction's hole count which is an integer less than 1.
    *
    * @returns {FabrivalRuntimeError} The error.

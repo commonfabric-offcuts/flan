@@ -38,6 +38,15 @@ same results.
   `TwosComplement`'s methods by size (`number`s and a 64-bit `DataView`
   field, 64-bit pieces, hex digits), its conversion of up to 8 bytes
   (copied), and its complementing four bytes at a time.
+* Nick Galbreath's [`stringencoders`](https://github.com/client9/stringencoders)
+  library (MIT license),
+  [`src/modp_b64.c`](https://raw.githubusercontent.com/client9/stringencoders/master/src/modp_b64.c)
+  and
+  [`src/modp_b16.c`](https://raw.githubusercontent.com/client9/stringencoders/master/src/modp_b16.c):
+  the technique of `PortableByteCodec`'s decoders, which look up a whole
+  group of digits per step, combine the values with OR, and test the
+  combination once for an invalid digit. The technique only; the code is
+  not a port.
 * The `Uint8Array` base64 and hex methods (TC39's `arraybuffer-base64`
   proposal, part of ECMAScript 2026), which `HostByteCodec` uses where the
   host has them.
@@ -45,12 +54,3 @@ same results.
   minimal two's complement encoding; and section 2.5 of `1-fabric-values.md`,
   the type-tag syntax on which `TagSyntax` is based (it admits any case in
   each component, and needs no version on a tag with no prefix).
-
-### Possibly recalled
-
-* POSSIBLY-RECALLED: `PortableByteCodec.decodeBase64url()` and
-  `decodeHex()` decode a whole group (four base64url digits, or two hex
-  digits) per step through a lookup table, checking the group's codes and
-  values with one combined test; that shape is common in published base64
-  decoders (Nick Galbreath's `stringencoders` `modp_b64`, for one), and it
-  was written without one in view.

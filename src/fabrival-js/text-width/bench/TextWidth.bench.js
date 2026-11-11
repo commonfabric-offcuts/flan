@@ -1,10 +1,11 @@
 /**
  * Benchmark cases for `TextWidth`: measuring a line of ordinary text (ASCII,
- * mixed scripts, and text bearing color and hyperlink escapes), and
- * measuring texts made of nothing but unterminated control strings (`ESC ]`,
- * and `ESC P` with a `BEL` that does not end it), at several lengths so that
- * how the time scales with the length shows. `scripts/dev-bench` runs them;
- * see `src/tester/bench/`.
+ * mixed scripts, text bearing color and hyperlink escapes, and text bearing
+ * what `tput` emits for `xterm-256color`'s `sgr0`, `smacs` and `rmacs`, and
+ * `sc` and `rc`), and measuring texts made of nothing but unterminated
+ * control strings (`ESC ]`, and `ESC P` with a `BEL` that does not end it),
+ * at several lengths so that how the time scales with the length shows.
+ * `scripts/dev-bench` runs them; see `src/tester/bench/`.
  */
 
 import { TextWidth } from '@this/text-width';
@@ -38,6 +39,12 @@ const LINES = Object.freeze([
     input: `${ESC}[1;32mkey${ESC}[0m: ${ESC}[34m"value"${ESC}[0m, `
       + `${ESC}]8;;https://example.com/${ESC}\\link${ESC}]8;;${ESC}\\ `
       + `${ESC}[2mdim${ESC}[0m ${ESC}]0;title\x07and more text`
+  },
+  {
+    name:  'terminfo',
+    input: `${ESC}[1mbold${ESC}(B${ESC}[m and ${ESC}[4munder${ESC}(B${ESC}[m, `
+      + `${ESC}7${ESC}[1;70Hstatus${ESC}8 then ${ESC}(0lqqqk${ESC}(B a box, `
+      + `${ESC}[7mreverse${ESC}(B${ESC}[m and more text to end`
   }
 ].map((i) => Object.freeze(i)));
 

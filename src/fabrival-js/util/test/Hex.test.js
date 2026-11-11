@@ -1,4 +1,5 @@
-import { Hex } from '@this/util';
+import { FabrivalRuntimeError } from '@this/error';
+import { Hex, StringUtil } from '@this/util';
 
 import { HostByteCodec } from '#p/HostByteCodec';
 import { PortableByteCodec } from '#p/PortableByteCodec';
@@ -203,5 +204,18 @@ describe('Hex', () => {
         }
       }
     }
+  });
+
+  describe('.encode()', () => {
+    test('refuses bytes whose text would be longer than a string can be', () => {
+      StringUtil._testing_withMaxLength(12, () => {
+        expect(Hex.encode(new Uint8Array(6))).toBe('000000000000');
+        expect(() => Hex.encode(new Uint8Array(7))).toThrow(
+          FabrivalRuntimeError.cannotWriteTooLong(12));
+        expect(Hex.encode(new Uint8Array(20), 3, 9)).toBe('000000000000');
+        expect(() => Hex.encode(new Uint8Array(20), 3, 10)).toThrow(
+          FabrivalRuntimeError.cannotWriteTooLong(12));
+      });
+    });
   });
 });
