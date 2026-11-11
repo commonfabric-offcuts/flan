@@ -24,14 +24,25 @@ This package is the project's API over that module: nothing else imports
 it, so a change of module changes one file.
 
 Standard terminal escape sequences count as zero width, recognized by their
-general form rather than parsed: control sequences (CSI), control strings
-(OSC, DCS, SOS, PM, and APC), and any other two-character `ESC` sequence. A
-terminal never displays a control string's payload, terminated or not, so a
-control string is zero width through its end as a terminal finds it: its
-string terminator `ESC \` (or, for an OSC, `BEL`); otherwise just before the
-next `ESC`, or before a `CAN` or `SUB`, which aborts it; otherwise the end of
-the text. `cells()` reports each sequence as a zero-width cell holding its
-text. An `ESC` that fits no form is an ordinary control character, width zero.
+general form rather than parsed: control sequences (CSI); control strings
+(OSC, DCS, SOS, PM, and APC); escape sequences with intermediate bytes
+(`ESC`, one or more bytes `0x20` through `0x2f`, and a final byte `0x30`
+through `0x7e`), such as the character set designations `ESC ( B` and
+`ESC ( 0`; and any other two-character sequence of `ESC` and a final byte
+`0x30` through `0x7e`, such as `ESC 7`, `ESC M`, or `ESC c`. A terminal never
+displays a control string's payload, terminated or not, so a control string
+is zero width through its end as a terminal finds it: its string terminator
+`ESC \` (or, for an OSC, `BEL`); otherwise just before the next `ESC`, or
+before a `CAN` or `SUB`, which aborts it; otherwise the end of the text. An
+escape sequence with intermediate bytes likewise ends at its final byte,
+otherwise just before an `ESC`, `CAN`, or `SUB`, otherwise at the end of the
+text. A control character, `DEL`, or C1 control within it is part of it, as
+xterm executes or ignores those without leaving the sequence, and a
+character `U+00A0` or above is read as xterm reads it there: `U+00A0`
+through `U+00AF` as intermediates, `U+00FF` ignored, and any other as a
+final byte. `cells()` reports each sequence as a zero-width cell holding its
+text. An `ESC` that fits no form is an ordinary control character, width
+zero.
 
 ## References
 
@@ -49,18 +60,30 @@ text. An `ESC` that fits no form is an ordinary control character, width zero.
   terminals](https://vt100.net/emu/dec_ansi_parser) (vt100.net, modified
   2017-08-25): the DEC parser state machine, whose control string states end
   a string at the string terminator, at any other `ESC`, and at `CAN` or
-  `SUB`, take the other C0 controls as payload, and never display the payload.
+  `SUB`, take the other C0 controls as payload, and never display the
+  payload; and whose escape and escape intermediate states take `ESC` with a
+  final byte, or with intermediate bytes and a final byte, as one sequence,
+  executing the other C0 controls and ignoring `DEL` within it, and reading
+  8-bit codes `0xa0` through `0xff` as `0x20` through `0x7f`.
 * xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html)
-  document (updated for xterm patch #411): `BEL` ending an OSC.
+  document (updated for xterm patch #411): `BEL` ending an OSC, and the
+  escape sequences xterm implements, two-byte character set designators such
+  as `% 3` and `& 4` among them.
 * xterm's source (Thomas Dickey, `ThomasDickey/xterm-snapshots`, `master` as
-  fetched 2026-11-10), for what xterm does in a control string:
+  fetched 2026-11-10), for what xterm does in a control string and in an
+  escape sequence:
   * <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/charproc.c>
     (`charproc.c` 1.2134): `BEL` ends only an OSC; `ESC`, `CAN`, and `SUB`
-    end any control string; `SUB` is displayed as a glyph; C1 controls
-    decoded from UTF-8 are ignored.
+    end any control string or escape sequence; `SUB` is displayed as a glyph;
+    C1 controls decoded from UTF-8 are ignored; a character above `U+00FF`
+    ends an escape sequence, and one of `U+00A0` through `U+00FF` is looked
+    up in the escape sequence's table.
   * <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/VTPrsTbl.c>
     (`VTPrsTbl.c` 1.131): the control string state's table, which takes the
-    other C0 controls as payload.
+    other C0 controls as payload; and the escape state's table and those of
+    the escape sequences with intermediate bytes (`esc_table`, `eigtable`,
+    `scstable`, and the rest), which take intermediate and final bytes,
+    execute the other C0 controls, and ignore `DEL`.
   * <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/ptydata.c>
     (`ptydata.c` 1.173),
     <https://raw.githubusercontent.com/ThomasDickey/xterm-snapshots/master/ptyx.h>

@@ -123,12 +123,13 @@ a string's `.type` is `@string`, a string has:
   cells, not of lines), except `SUB` (`\u{1a}`), which counts one because
   xterm displays it as an error character. A standard terminal escape
   sequence counts none too, recognized by its general form (ECMA-48's control
-  sequences and control strings) rather than parsed. A terminal never shows a
-  control string's payload, so a control string counts none through its end:
-  its terminator (`ESC \`, or `BEL` for an operating system command), or
-  else just before the next `ESC`, `CAN`, or `SUB`, or else the end of the
-  string. An unterminated title or hyperlink sequence thus counts none,
-  payload and all.
+  sequences and control strings, and the shorter sequences of `ESC`, any
+  intermediate bytes, and a final byte, such as `\e(B` and `\e7`) rather than
+  parsed. A terminal never shows a control string's payload, so a control
+  string counts none through its end: its terminator (`ESC \`, or `BEL` for
+  an operating system command), or else just before the next `ESC`, `CAN`, or
+  `SUB`, or else the end of the string. An unterminated title or hyperlink
+  sequence thus counts none, payload and all.
 
 ```
 $ fvi 'value[1]' <<<'"aé🎉"'
@@ -154,8 +155,9 @@ $ fvi 'value.displayWidth' <<<'"ab\e]0;title"'
 * For `.displayWidth`: the `fvi` terminal output page's references, UAX #11
   (East Asian Width), UTS #51 (Unicode Emoji), UAX #29 (grapheme clusters),
   and `string-width`, the measure's implementation; ECMA-48 (ISO/IEC 6429)
-  for the escape sequence forms that count as zero width; and, for where a
-  control string ends, Paul Williams' description of the DEC terminal parser
+  for the forms of control sequences and control strings; and, for the other
+  escape sequences and for where a control string or other escape sequence
+  ends, Paul Williams' description of the DEC terminal parser
   ([vt100.net](https://vt100.net/emu/dec_ansi_parser)), xterm's
   [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html) and
   source, and the parsers of Alacritty, WezTerm, and GNOME VTE; xterm's
