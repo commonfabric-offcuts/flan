@@ -4,6 +4,9 @@ import { Fval1Parser } from '@this/codec-fval1';
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { Utf8, Utf8Problem } from '@this/util';
 
+import { HostUtf8Encoder } from '#p/HostUtf8Encoder';
+import { PortableUtf8Encoder } from '#p/PortableUtf8Encoder';
+
 const bytes = (...values) => new Uint8Array(values);
 
 describe('Utf8.decode()', () => {
@@ -142,5 +145,185 @@ describe('Utf8.encode()', () => {
 
   test('rejects a non-string', () => {
     expect(() => Utf8.encode(bytes(0x61))).toThrow(FabrivalArgumentError);
+  });
+});
+
+/**
+ * Encodes text as WTF-8 by the definition, a code point at a time: the
+ * reference the encoders are checked against.
+ *
+ * @param {string} text The text.
+ * @returns {Array<number>} The bytes.
+ */
+function referenceEncode(text) {
+  const result = [];
+
+  // `for...of` yields each code point, an unpaired surrogate as its own.
+  for (const char of text) {
+    const cp = char.codePointAt(0) ?? 0;
+
+    if (cp < 0x80) {
+      result.push(cp);
+    } else if (cp < 0x800) {
+      result.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+    } else if (cp < 0x10000) {
+      result.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f),
+        0x80 | (cp & 0x3f));
+    } else {
+      result.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f),
+        0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Indicates whether text has an unpaired surrogate, by the definition: the
+ * reference for `isWellFormed()`.
+ *
+ * @param {string} text The text.
+ * @returns {boolean} Whether `text` is well-formed.
+ */
+function referenceIsWellFormed(text) {
+  for (const char of text) {
+    const cp = char.codePointAt(0) ?? 0;
+
+    if ((cp >= 0xd800) && (cp <= 0xdfff)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Makes seeded pseudo-random text from pieces chosen to cover every
+ * encoded length and every way a surrogate can be paired or not.
+ *
+ * @param {number} seed The seed.
+ * @param {number} count How many pieces.
+ * @returns {string} The text.
+ */
+function randomText(seed, count) {
+  const pieces = [
+    'a', 'z', '~', '\u0000', '\u007f', '\u0080', 'é', '\u07ff', '\u0800',
+    '€', '\ud7ff', '\ue000', '\uffff', '\u{10000}', '\u{1f600}',
+    '\u{10ffff}', '\ud800', '\udbff', '\udc00', '\udfff'
+  ];
+  let state  = seed;
+  let result = '';
+
+  for (let i = 0; i < count; i++) {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    result += pieces[(state >>> 0) % pieces.length];
+  }
+
+  return result;
+}
+
+/**
+ * @type {Array<string>} Texts every encoder is checked on: the edge cases,
+ * then seeded random ones of many lengths, some well-formed only by chance.
+ */
+const ENCODER_TEXTS = [
+  '', 'a', '\ud800', '\udc00', '\ud800\udc00', '\udc00\ud800', 'a\ud800',
+  '\ud800a', '\ud800\ud800\udc00', '\ud800\ue000', 'x'.repeat(1000),
+  `${'é'.repeat(500)}\ud800`, `\udfff${'\u{1f600}'.repeat(500)}`,
+  ...Array.from({ length: 200 }, (_unused, i) => randomText(i + 1, i % 70)),
+  ...Array.from({ length: 5 }, (_unused, i) => randomText(i + 999, 5000))
+];
+
+/**
+ * @type {Array<{ name: string,
+ *   encoder: { encode: (text: string) => Uint8Array } }>} The encoders to
+ *   check: the portable one, and the host's where it is
+ *   available.
+ */
+const ENCODERS = [
+  { name: 'portable', encoder: PortableUtf8Encoder },
+  ...(HostUtf8Encoder.isAvailable
+    ? [{ name: 'host', encoder: HostUtf8Encoder }]
+    : [])
+];
+
+describe.each(ENCODERS)('the $name UTF-8 encoder', ({ encoder }) => {
+  test('encodes as the reference does', () => {
+    for (const text of ENCODER_TEXTS) {
+      const got = encoder.encode(text);
+
+      expect(Object.getPrototypeOf(got)).toBe(Uint8Array.prototype);
+      expect([...got]).toStrictEqual(referenceEncode(text));
+    }
+  });
+});
+
+describe('the portable UTF-8 encoder', () => {
+  test('checks well-formedness as the reference does', () => {
+    for (const text of ENCODER_TEXTS) {
+      expect(PortableUtf8Encoder.isWellFormed(text))
+        .toBe(referenceIsWellFormed(text));
+    }
+  });
+
+  test('agrees with the host\'s check, where there is one', () => {
+    const isWellFormed = String.prototype['isWellFormed'];
+
+    if (typeof isWellFormed === 'function') {
+      for (const text of ENCODER_TEXTS) {
+        expect(PortableUtf8Encoder.isWellFormed(text))
+          .toBe(isWellFormed.call(text));
+      }
+    }
+  });
+});
+
+describe('Utf8.encodeInto()', () => {
+  test('writes what `encode()` does, within the given range only', () => {
+    for (const text of ENCODER_TEXTS) {
+      const want   = referenceEncode(text);
+      const target = new Uint8Array(want.length + 10).fill(0xaa);
+
+      expect(Utf8.encodeInto(text, target, 3, want.length + 3))
+        .toBe(want.length);
+      expect([...target.subarray(3, want.length + 3)]).toStrictEqual(want);
+      expect([...target.subarray(0, 3)]).toStrictEqual([0xaa, 0xaa, 0xaa]);
+      expect([...target.subarray(want.length + 3)])
+        .toStrictEqual(Array(7).fill(0xaa));
+    }
+  });
+
+  test('reports text which does not fit, writing nothing past the range', () => {
+    for (const text of ENCODER_TEXTS.filter((t) => t !== '')) {
+      const want   = referenceEncode(text);
+      const target = new Uint8Array(want.length + 10).fill(0xaa);
+
+      expect(Utf8.encodeInto(text, target, 2, want.length + 1)).toBe(-1);
+      expect([...target.subarray(want.length + 1)])
+        .toStrictEqual(Array(9).fill(0xaa));
+    }
+  });
+
+  test('fits each encoded length exactly', () => {
+    for (const text of ['a', 'é', '€', '\ud800', '\u{1f600}']) {
+      const length = referenceEncode(text).length;
+      const target = new Uint8Array(8);
+
+      expect(Utf8.encodeInto(text, target, 4, 4 + length)).toBe(length);
+      expect(Utf8.encodeInto(text, target, 4, 3 + length)).toBe(-1);
+    }
+
+    expect(Utf8.encodeInto('', new Uint8Array(0), 0, 0)).toBe(0);
+  });
+
+  test.each`
+    label                 | text           | target
+    ${'non-string text'}  | ${bytes(0x61)} | ${new Uint8Array(4)}
+    ${'non-array target'} | ${'a'}         | ${[0, 0, 0, 0]}
+  `('rejects a $label', ({ text, target }) => {
+    expect(() => Utf8.encodeInto(text, target, 0, 4))
+      .toThrow(FabrivalArgumentError);
   });
 });

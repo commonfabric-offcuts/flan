@@ -14,6 +14,12 @@ settled. `Fabrival.init()` calls `Sha256.init()` and returns its promise, so a
 program that awaits `Fabrival.init()` need do nothing more. No module here has
 a top-level `await` (see BL-026), and `Sha256.digest()` stays synchronous.
 
+`Sha256.digest()` digests bytes in one call through the implementation's
+one-shot digest, which skips making a hasher: `crypto.hash()` under Node
+(where the host has it, and otherwise a `node:crypto` hash context), and
+Noble's `sha256()`. For a short input, `crypto.hash()` takes about four fifths
+of the time a context does. `Sha256.create()` makes an incremental hasher.
+
 ## References
 
 * FIPS 180-4: SHA-256.

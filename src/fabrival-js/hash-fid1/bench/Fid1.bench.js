@@ -7,14 +7,21 @@
  * per call, hashing large `bytes` and `integer` values (1 MiB and 16 MiB),
  * where the cost is per byte of the payload; and, as a memory case, the
  * heap's peak growth while hashing the 16 MiB ones, reported per byte of the
- * payload (the runner's `B/char`). Long runs of holes are hashed by
- * `array-holes-hash`, in `data-model`. No value caches its hash, so each
- * call hashes the value afresh. `scripts/dev-bench` runs them; see
- * `src/tester/bench/`.
+ * payload (the runner's `B/char`). Then, by time per value hashed, strings
+ * (`hash-fid1-strings`: short and long, of ASCII, of other characters, and
+ * with unpaired surrogates) and values of a few shapes
+ * (`hash-fid1-values`: the shapes of `labs`' own hashing bench, a float, and
+ * a record holding a value of every type JSON has no form for). Long runs of
+ * holes are hashed by `array-holes-hash`, in `data-model`. No value caches
+ * its hash, so each call hashes the value afresh. `scripts/dev-bench` runs
+ * them; see `src/tester/bench/`.
  */
 
 import {
-  BaseFabricValue, Fabrival, FabricBytes, FabricInteger, Fval1Parser,
+  BaseFabricValue, Fabrival, FabricArray, FabricBoolean, FabricBytes,
+  FabricDurationDay, FabricEpochNsec, FabricFloat, FabricHash, FabricInstance,
+  FabricInteger, FabricKeyPair, FabricNull, FabricRecord, FabricRegExp,
+  FabricString, FabricSymbol, FabricUnavailable, FabricUndefined, Fval1Parser,
   Fval1Stringifier, TwosComplement
 } from '@this/fabrival';
 
@@ -171,6 +178,207 @@ function largeCase(name, inputs) {
 }
 
 /**
+ * Converts plain JS data to a value, as the benchmark documents are: a
+ * number becomes a `float`, an array an `array` (holes kept), and an object a
+ * `record`.
+ *
+ * @param {*} data The data.
+ * @returns {BaseFabricValue} The value.
+ */
+function valueOf(data) {
+  if (data === null) {
+    return FabricNull.INSTANCE;
+  }
+
+  switch (typeof data) {
+    case 'boolean': {
+      return FabricBoolean.from(data);
+    }
+
+    case 'number': {
+      return new FabricFloat(data);
+    }
+
+    case 'string': {
+      return new FabricString(data);
+    }
+  }
+
+  if (Array.isArray(data)) {
+    return new FabricArray(data.map(valueOf));
+  }
+
+  return new FabricRecord(
+    Object.entries(data).map(([k, v]) => [k, valueOf(v)]));
+}
+
+/**
+ * Joins words, cycling through a list, into text of about a given length,
+ * never ending in the first half of a surrogate pair.
+ *
+ * @param {ReadonlyArray<string>} words The words.
+ * @param {number} length The length, in code units, at most.
+ * @returns {string} The text.
+ */
+function textOf(words, length) {
+  let result = '';
+
+  for (let i = 0; result.length < length; i++) {
+    result += `${words[i % words.length]} `;
+  }
+
+  const last = result.charCodeAt(length - 1);
+
+  return result.slice(0,
+    ((last >= 0xd800) && (last <= 0xdbff)) ? (length - 1) : length);
+}
+
+/**
+ * Makes an input of values, made on first use.
+ *
+ * @param {string} name The input's name.
+ * @param {() => Array<*>} make Makes the plain data or values.
+ * @returns {{ name: string, input: { values: Array<BaseFabricValue> } }}
+ *   The input.
+ */
+function valuesInput(name, make) {
+  let values = null;
+
+  return Object.freeze({
+    name,
+    input: {
+      get values() {
+        values ??= make().map(
+          (d) => ((d instanceof BaseFabricValue) ? d : valueOf(d)));
+        return values;
+      }
+    }
+  });
+}
+
+/**
+ * @type {ReadonlyArray<{ name: string,
+ *   input: { values: Array<BaseFabricValue> } }>} The string inputs: a
+ *   thousand short strings (at most 64 bytes, so written into the stream
+ *   directly), or one long one (about 12k code units, so hashed on its own),
+ *   of each kind.
+ */
+const STRINGS = Object.freeze([
+  valuesInput('short-ascii', () => Array.from({ length: 1000 },
+    (_unused, i) => textOf([`w${i}`, 'alpha', 'beta', 'gamma'], 20))),
+  valuesInput('short-nonascii', () => Array.from({ length: 1000 },
+    (_unused, i) => textOf([`w${i}`, 'ålpha', 'βeta', '€uro'], 16))),
+  valuesInput('long-ascii',
+    () => [textOf(['lorem', 'ipsum', 'dolor', 'sit', 'amet'], 12_000)]),
+  valuesInput('long-nonascii',
+    () => [textOf(['lörem', 'ípsum', 'dolor', 'sít', '\u{1f600}'], 12_000)]),
+  valuesInput('long-lone-surrogates', () =>
+    [textOf(['lorem', 'ip\ud800sum', 'dolor', 'sit', '\udc00amet'], 12_000)])
+]);
+
+/**
+ * Makes the shapes of the Common Fabric `labs` project's hashing bench
+ * (`base/data-model/bench/hashing.bench.ts`): its medium object and large
+ * tree.
+ *
+ * @returns {{ medium: object, tree: object }} The plain data.
+ */
+function labsShapes() {
+  const medium = {};
+
+  for (let i = 0; i < 15; i++) {
+    medium[`key_${i}`] = {
+      value:  `value_${i}`,
+      count:  i * 10,
+      nested: { a: i, b: `nested_${i}`, flag: (i % 2) === 0 }
+    };
+  }
+
+  const treeOf = (depth) => {
+    if (depth === 0) {
+      return { leaf: true, value: 42.5, label: 'leaf-node' };
+    }
+
+    const children = {};
+
+    for (let i = 0; i < 3; i++) {
+      children[`child_${i}`] = treeOf(depth - 1);
+    }
+
+    return { depth, children };
+  };
+
+  return { medium, tree: treeOf(6) };
+}
+
+/**
+ * Makes a record holding a value of each type that JSON has no form for.
+ *
+ * @returns {BaseFabricValue} The value.
+ */
+function mixedValue() {
+  const bytes =
+    new FabricBytes(Uint8Array.from({ length: 32 }, (_unused, i) => i));
+  const holes = new FabricArray.Builder();
+
+  holes.addElement(new FabricInteger(1n));
+  holes.addHoles(1000);
+  holes.addElement(FabricUndefined.INSTANCE);
+
+  return new FabricRecord([
+    ['bytes', bytes],
+    ['durationDay', new FabricDurationDay(7n)],
+    ['epochNsec', new FabricEpochNsec(1_700_000_000_000_000_000n)],
+    ['hash', new FabricHash(new FabricSymbol('fid1'), bytes)],
+    ['holes', holes.build()],
+    ['instance', new FabricInstance(new FabricSymbol('Point@1'),
+      valueOf({ x: 1, y: 2 }))],
+    ['integer', new FabricInteger(2n ** 100n)],
+    ['keyPair', new FabricKeyPair('Ed25519', bytes, bytes)],
+    ['regExp', new FabricRegExp('^a+b?$', 'gi', 'es2025')],
+    ['symbol', new FabricSymbol('com.example.Thing@2')],
+    ['unavailable', new FabricUnavailable('error', 'network', 'timed out')]
+  ]);
+}
+
+/**
+ * @type {ReadonlyArray<{ name: string,
+ *   input: { values: Array<BaseFabricValue> } }>} The value inputs.
+ */
+const VALUES = Object.freeze([
+  valuesInput('small-record', () =>
+    [{ name: 'Alice', age: 30, active: true, score: 95.5, tag: null }]),
+  valuesInput('medium-record', () => [labsShapes().medium]),
+  valuesInput('large-tree', () => [labsShapes().tree]),
+  valuesInput('float', () => [42.5]),
+  valuesInput('mixed', () => [mixedValue()])
+]);
+
+/**
+ * Makes a call case over inputs of values, each call hashing the next value
+ * of the input.
+ *
+ * @param {string} name The case's name.
+ * @param {ReadonlyArray<{ name: string,
+ *   input: { values: Array<BaseFabricValue> } }>} inputs The inputs.
+ * @returns {object} The case.
+ */
+function valuesCase(name, inputs) {
+  return Object.freeze({
+    name,
+    kind:   'call',
+    inputs,
+    run:    ({ values }, count) => {
+      let result = 0;
+      for (let i = 0; i < count; i++) {
+        result += hashOf(values[i % values.length]);
+      }
+      return result;
+    }
+  });
+}
+
+/**
  * @type {ReadonlyArray<object>} The cases.
  */
 export const CASES = Object.freeze([
@@ -189,6 +397,8 @@ export const CASES = Object.freeze([
   }),
   largeCase('hash-fid1-bytes', BYTES),
   largeCase('hash-fid1-integer', INTEGERS),
+  valuesCase('hash-fid1-strings', STRINGS),
+  valuesCase('hash-fid1-values', VALUES),
   Object.freeze({
     name:    'hash-fid1-memory',
     kind:    'memory',

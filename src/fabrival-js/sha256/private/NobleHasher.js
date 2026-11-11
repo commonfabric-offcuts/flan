@@ -40,6 +40,11 @@ export class NobleHasher extends BaseHasher {
   /** @override */
   static IMPLEMENTATION_NAME = 'noble';
 
+  /** @override */
+  static _impl_digestOf(bytes) {
+    return sha256(bytes);
+  }
+
   static {
     Object.freeze(this);
   }

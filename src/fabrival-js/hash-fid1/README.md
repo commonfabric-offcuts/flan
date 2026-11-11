@@ -1,13 +1,24 @@
 @this/hash-fid1
 ===============
 
-The `fid1` hash algorithm: `Fid1`, which produces the tagged byte stream the
-manual's hashing page specifies for a value and digests it with `Sha256`.
-Importing this package registers nothing; `Fabrival.init()` (in
+The `fid1` hash algorithm: `Fid1`, which feeds a value's tagged byte stream,
+as the manual's hashing page specifies it, to SHA-256 (`Sha256`) as it walks
+the value. Importing this package registers nothing; `Fabrival.init()` (in
 `@this/fabrival`) registers `Fid1` with `BaseFabricValue`, which is what makes
 `.hash` and `.hashUsing(@fid1)` work. A program using the packages below the
 umbrella on their own registers it the same way, through
 `BaseFabricValue.registerHashAlgorithm(Fid1)`.
+
+The walk writes the stream into a private `ByteSink`, a buffer of 4096 bytes
+which goes to the hasher each time it fills, so no array of the whole stream
+is built: tags, lengths, floats, and strings of up to 64 bytes are written into
+the buffer in place; an array of bytes too large for the space left (an
+integer's bytes) goes to the hasher as it is; and a `bytes` value is copied
+through the buffer (`FabricBytes.copyInto()`). A stream which fits in the
+buffer is digested in one call, which for a small value costs less than
+making a hasher. A string longer than 64 bytes is fed as the SHA-256 of its
+bytes, encoded a chunk at a time when it is long. `Fid1.streamOf()` builds the
+whole stream, for checking it against the format's examples and fixtures.
 
 ## References
 
@@ -16,6 +27,13 @@ umbrella on their own registers it the same way, through
   stream this package produces, section by section, with the tag values of
   its section 2; the `labs` hash conformance fixture is imported into the
   suite and checked byte for byte.
+* `labs` `base/data-model/src/value-hash/ValueHasher.ts`: feeding the stream
+  to one SHA-256 context as the value is walked; and `float64BytesOf.ts`
+  there: a float's bytes formed in one reused buffer.
+* `labs` `base/content-hash/src/BaseSmallChunkUpdatingHasher.ts`: the shape
+  of `ByteSink`'s buffering (its size, the pool of buffers, and the rule that
+  a piece is copied into the buffer if it fits in the space left and
+  otherwise goes to the hasher itself, after what is buffered).
 * FIPS 180-4: SHA-256, the digest over the stream (through `@this/sha256`).
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, the
   hash value's text form.

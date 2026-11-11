@@ -145,10 +145,11 @@ alike (see [nesting depth](#nesting-depth)).
   same way. Nesting through a construction's parts or through parentheses
   is not counted; it recurses, and is bounded by the engine's call stack, as
   below.
-* **Comparing values.** The library's equality of values (`equals()`)
-  compares values of any depth, bounded only by memory: it keeps the pairs
-  still to compare in memory, not on the engine's call stack.
-* **Everything else.** Writing the `debug` form, `.hash`, and evaluation are
+* **Comparing and hashing values.** The library's equality of values
+  (`equals()`) and hashing (`.hash` and `.hashUsing()`) handle values of any
+  depth, bounded only by memory: each keeps what it has still to visit in
+  memory, not on the engine's call stack.
+* **Everything else.** Writing the `debug` form and evaluation are
   recursive, so the depth they handle is bounded by the engine's call stack;
   so is a writer called with less of the stack free than it needs. Past the
   bound, the run ends with the engine's own error, as the engine reports it:
@@ -158,13 +159,11 @@ alike (see [nesting depth](#nesting-depth)).
 | Nesting | Deepest that works |
 |---------|--------------------|
 | A value of nested arrays, written in the `debug` form | about 4,900 levels |
-| `.hash` of nested arrays | about 2,200 levels |
 | A Flan program: nested parentheses | about 1,400 levels |
 | A Flan program: nested constructions, as in `[([(...)])]` | about 600 levels |
 
-Text is read only to 512 levels, so the figures for the `debug` form and
-`.hash` are for values built through the library, on the same engine as the
-binary.
+Text is read only to 512 levels, so the figure for the `debug` form is for a
+value built through the library, on the same engine as the binary.
 
 ### Sizes
 
@@ -247,6 +246,12 @@ binary.
   digits (2^30 bits) reads in about a second and 1 GiB; a decimal literal
   is slower to convert, and one of 10 million digits reads in about 4
   seconds and 150 MiB.
+* **Hashing.** `.hash` feeds a value's byte stream to SHA-256 as it walks
+  the value, so beyond the value it takes memory of a fixed size, and time
+  in proportion to the stream: the bytes of a `bytes` value hash at about 2
+  GB per second (one of 64 MiB adds about 30 milliseconds to reading it), and
+  a value of many small parts at about 150 MB per second of its compact FVAL1
+  text.
 * **Heap and engine bounds met first.** A few paths meet other bounds
   before these. Writing a string with color (`--tty-color=on`) takes about
   100 bytes of heap per character, so that one of 64 million characters

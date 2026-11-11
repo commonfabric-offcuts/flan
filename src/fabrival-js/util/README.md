@@ -7,7 +7,14 @@ tag syntax, code point string comparison, strict UTF-8 (`Utf8`, and
 `Utf8Decoder` for input in chunks), and the limits this implementation sets
 on the formats it reads (`FormatLimits`). Where the host has `TextDecoder`,
 `Utf8Decoder` decodes with it, in its `fatal` mode, and runs its own scan only
-to locate a problem; without it, the scan does everything. Likewise, where the
+to locate a problem; without it, the scan does everything. `Utf8.encode()`
+encodes text as UTF-8 generalized to WTF-8: where the host has `TextEncoder`,
+it encodes text with no unpaired surrogate through it (private
+`HostUtf8Encoder`, which checks with `String.prototype.isWellFormed()` where
+the host has that), and otherwise through a loop over code units in plain
+ECMAScript (`PortableUtf8Encoder`), with exactly the same results; that loop
+is also `Utf8.encodeInto()`, which encodes short text into a byte array the
+caller has, as the `fid1` hash does its short strings. Likewise, where the
 host has the `Uint8Array` base64 and hex methods (`Uint8Array.fromBase64()`
 and the rest), `Base64Url`, `Hex`, and `TwosComplement` convert all but small
 values through them (private `HostByteCodec`), and otherwise through
@@ -17,14 +24,15 @@ same results.
 ## References
 
 * [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629): UTF-8; section 3's
-  encoding procedure is the shape of `Utf8.encode()`.
+  encoding procedure is the shape of `PortableUtf8Encoder`'s loop.
 * The Unicode Standard, section 3.9 (Table 3-7, Well-Formed UTF-8 Byte
   Sequences): the byte ranges the strict decoder accepts.
 * The [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#utf-8-decoder),
   UTF-8 decoder: `Utf8Decoder` classifies a sequence by its lead byte the way
   that algorithm narrows the lower and upper boundary of the next byte; and
   the standard's `TextDecoder`, which `Utf8Decoder` uses (in its `fatal`
-  mode) where the host has it.
+  mode) where the host has it, and its `TextEncoder`, which
+  `HostUtf8Encoder` uses where the host has it.
 * [WTF-8](https://simonsapin.github.io/wtf-8/) (Simon Sapin): the encoder's
   treatment of unpaired surrogates.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
@@ -39,6 +47,10 @@ same results.
   `TwosComplement`'s methods by size (`number`s and a 64-bit `DataView`
   field, 64-bit pieces, hex digits), its conversion of up to 8 bytes
   (copied), and its complementing four bytes at a time.
+* `labs` `base/text/src/wtf8.ts`, `encodeWtf8()`: `HostUtf8Encoder`'s check
+  for an unpaired surrogate before it encodes text through `TextEncoder`.
+* ECMAScript 2024's `String.prototype.isWellFormed()`, which
+  `HostUtf8Encoder` uses where the host has it.
 * Nick Galbreath's [`stringencoders`](https://github.com/client9/stringencoders)
   library (MIT license),
   [`src/modp_b64.c`](https://raw.githubusercontent.com/client9/stringencoders/master/src/modp_b64.c)

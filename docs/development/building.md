@@ -643,7 +643,12 @@ with the reason where it is not available), in one update, in 8-byte
 updates, and in 64 KiB updates, on 32 bytes, 1 KiB, and 1 MiB; the `sha256`
 algorithm on `bytes` values (`hash-sha256`); and `fid1` on `bytes` and
 `integer` values of 1 MiB and 16 MiB (`hash-fid1-bytes`,
-`hash-fid1-integer`), whose cost is per byte of the payload.
+`hash-fid1-integer`), whose cost is per byte of the payload; on strings,
+short and long, of ASCII, of other characters, and with unpaired surrogates
+(`hash-fid1-strings`); and on values hashed one at a time
+(`hash-fid1-values`): the small record, medium record, and tree of the
+`labs` hashing bench, a float, and a record holding a value of every type
+JSON has no form for.
 A memory case (`kind: 'memory'`) also has its own named inputs, and a
 function that reads one of them once, sampling the heap as it goes; each
 input is measured on its own, after a garbage collection, and reported as
@@ -718,6 +723,31 @@ under a few milliseconds means each result goes out as soon as its value is
 read; tens to hundreds mean input is polled; delays that shrink by 200
 toward the last, with no startup result, mean results are held until the
 input ends.
+
+### Comparing hashing with `labs`
+
+The `fid1` cases have counterparts in the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's own benches, which
+run under Deno. In a `labs` checkout, `deno task bench
+bench/hashing.bench.ts` in `base/data-model` times its value hashing, and
+`deno task bench` in `base/content-hash` its SHA-256 implementations.
+`hash-fid1-values/small-record`, `medium-record`, and `large-tree` are the
+values of `labs`' `small object (5 keys, fresh)`, `medium object (15 keys,
+fresh)`, and `large tree (~364 nodes)`; `sha256-node-digest` corresponds to
+`sha256Deno`'s `sha256()` cases. To time the benchmark documents on both
+sides, a script outside the `labs` tree can import
+`src/tester/bench/documents.js` and hash each document's plain data with
+`ValueHasher.computeHash()`, from
+`base/data-model/src/value-hash/ValueHasher.ts`, which consults no cache of
+whole values; run it from `base/data-model` with `deno run --frozen --config
+deno.jsonc` (that member's config gives the script's imports of `labs`
+modules their import map, and `--frozen` leaves the lockfile as it is),
+while `hash-fid1/<document>` times the same documents here. The two produce
+the same digests, which shows that the inputs are the same. `labs` keeps a
+cache of string encodings (8 MiB), so a long string hashed again costs it
+almost nothing; to time a long string's encoding and digest on both sides,
+hash more distinct strings than that cache holds. Run the two sides
+alternately, on a quiet machine.
 
 ## Placeholder
 

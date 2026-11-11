@@ -93,6 +93,37 @@ export class BaseHasher {
    */
   static IMPLEMENTATION_NAME = null;
 
+  /**
+   * Computes the digest of bytes already in hand, in one call. The result is
+   * the digest an instance of the class this is called on yields when fed
+   * the same bytes.
+   *
+   * @param {Uint8Array} bytes The bytes.
+   * @returns {Uint8Array} The 32-byte digest, as a plain `Uint8Array`.
+   */
+  static digestOf(bytes) {
+    if (!(bytes instanceof Uint8Array)) {
+      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+    }
+
+    return this._impl_digestOf(bytes);
+  }
+
+  /**
+   * Computes the digest of bytes already checked, in one call. This default
+   * feeds them to a new instance; a subclass overrides it where its library
+   * has a one-shot call that costs less than an instance.
+   *
+   * @param {Uint8Array} bytes The bytes.
+   * @returns {Uint8Array} The 32-byte digest, as a plain `Uint8Array`.
+   */
+  static _impl_digestOf(bytes) {
+    const Hasher =
+      /** @type {new () => BaseHasher} */ (/** @type {*} */ (this));
+
+    return new Hasher().update(bytes).digest();
+  }
+
   static {
     Object.freeze(this);
   }
