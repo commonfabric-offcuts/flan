@@ -103,5 +103,26 @@ describe('FabricInteger', () => {
       expect(() => FabricInteger.convertWithin(convert, 0, 8, tooLarge))
         .toThrow(error);
     });
+
+    test('rethrows the engine\'s stack overflow, which is not a refusal', () => {
+      // A conversion that runs out of stack, as one would for a caller that
+      // left it too little.
+      const convert = () => {
+        const dive = () => dive() + 1n;
+        return dive();
+      };
+
+      /** @type {*} */
+      let thrown = null;
+
+      try {
+        FabricInteger.convertWithin(convert, 0, 8, tooLarge);
+      } catch (e) {
+        thrown = e;
+      }
+
+      expect(thrown).toBeInstanceOf(RangeError);
+      expect(thrown.message).not.toBe('Too large.');
+    });
   });
 });

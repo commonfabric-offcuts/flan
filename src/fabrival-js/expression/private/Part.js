@@ -55,14 +55,6 @@ export class Part {
     return this.#expression;
   }
 
-  /**
-   * @returns {ReadonlyArray<string>} The names of the variables the
-   * expression refers to, as {@link Expression#freeVariables} gives them.
-   */
-  get freeVariables() {
-    return this.#expression.freeVariables;
-  }
-
   /** @returns {string} The position, one of {@link Part.POSITIONS}. */
   get position() {
     return this.#position;

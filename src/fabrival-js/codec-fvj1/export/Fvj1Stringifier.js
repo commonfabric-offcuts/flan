@@ -2,7 +2,9 @@ import { JsonText } from '@this/codec-json';
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
-import { Base64Url, StringUtil, TagSyntax, TwosComplement } from '@this/util';
+import {
+  Base64Url, StackOverflow, StringUtil, TagSyntax, TwosComplement
+} from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
 
@@ -471,7 +473,10 @@ export class Fvj1Stringifier {
   }
 
   /**
-   * Writes a value's encoding, prefix and all.
+   * Writes a value's encoding, prefix and all. This is where every value
+   * is written from, so it is where the engine's stack overflow, if a
+   * caller leaves too little of the stack for the value, becomes a runtime
+   * error.
    *
    * @param {BaseFabricValue} value The value.
    * @param {IntfOutputSink} out Where to write.
@@ -480,7 +485,12 @@ export class Fvj1Stringifier {
     BaseFabricValue.mustBeValue(value);
 
     out.emit(SpanKind.PREFIX, Fvj1Util.PREFIX);
-    Fvj1Stringifier.#encode(value, out);
+    try {
+      Fvj1Stringifier.#encode(value, out);
+    } catch (e) {
+      throw StackOverflow.translate(
+        e, () => FabrivalRuntimeError.nestingOutOfStack());
+    }
   }
 
   static {

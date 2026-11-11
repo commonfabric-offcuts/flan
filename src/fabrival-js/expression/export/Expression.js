@@ -5,10 +5,11 @@ import {
   FabrivalArgumentError, FabrivalRuntimeError,
   FabrivalSyntaxError
 } from '@this/error';
-import { IdentifierUtil, StringUtil } from '@this/util';
+import { IdentifierUtil, StackOverflow, StringUtil } from '@this/util';
 
 import { Construction } from '#p/Construction';
 import { LangValueParser } from '#p/LangValueParser';
+import { Part } from '#p/Part';
 import { Step } from '#p/Step';
 import { Variable } from '#p/Variable';
 import { Environment } from '#x/Environment';
@@ -35,6 +36,12 @@ export class Expression {
 
   /** @type {ReadonlyArray<Step>} The steps. */
   #steps;
+
+  /**
+   * @type {?ReadonlyArray<string>} The free variables, frozen, once they
+   * have been asked for (see {@link #freeVariables}); `null` before.
+   */
+  #freeVariables = null;
 
   /**
    * Constructs an instance. Use {@link #parse} rather than calling this
@@ -71,37 +78,12 @@ export class Expression {
    * refers to, directly, inside parentheses, or inside a construction (as
    * the base or a method argument), each once, in order of first
    * appearance; frozen. The environment it is evaluated in must bind them
-   * all.
+   * all. (Worked out when first asked for, by a walk over the parts with
+   * a list of what is yet to be visited, rather than by recursion, so that
+   * it spends none of the stack per level of nesting; and kept.)
    */
   get freeVariables() {
-    const base  = this.#base;
-    const names = new Set();
-
-    if (base instanceof Variable) {
-      names.add(base.name);
-    } else if (!(base instanceof BaseFabricValue)) {
-      for (const name of base.freeVariables) {
-        names.add(name);
-      }
-    }
-
-    for (const step of this.#steps) {
-      if (step.argsAreValues) {
-        continue;
-      }
-
-      for (const arg of step.args) {
-        if (arg instanceof Construction) {
-          for (const name of arg.freeVariables) {
-            names.add(name);
-          }
-        }
-      }
-    }
-
-    return (names.size === 0)
-      ? Expression.#NO_VARIABLES
-      : Object.freeze([...names]);
+    return this.#freeVariables ??= Expression.#freeVariablesOf(this);
   }
 
   /** @returns {number} The number of steps. */
@@ -141,15 +123,23 @@ export class Expression {
    *   runtime error naming the default.
    * @returns {BaseFabricValue} The result.
    * @throws {FabrivalRuntimeError} Thrown if a variable is unbound or any step
-   *   cannot be applied.
+   *   cannot be applied; or if the evaluation runs out of the engine's call
+   *   stack, which (for an expression within the limit on nesting) can
+   *   only be for a caller which left it too little: the outermost
+   *   evaluation (not one of a part, or of a parenthesized expression, while
+   *   another is under way) turns the engine's stack overflow into this
+   *   error.
    */
   evaluate(env, options = null) {
+    if (!Expression.#evaluating) {
+      return Expression.#evaluateOutermost(this, env, options);
+    }
+
     if (!(env instanceof Environment)) {
       throw FabrivalArgumentError.mustBe('env', 'Environment');
     }
 
-    const given = options?.defaultHashAlgorithm ?? null;
-    const base  = this.#base;
+    const base = this.#base;
     let   current;
 
     if (base instanceof Variable) {
@@ -160,12 +150,35 @@ export class Expression {
       current = base.evaluate(env, options);
     }
 
+    // The steps are applied by a method of their own, so that this one,
+    // which is on the path of every level of nesting, spends as little of
+    // the stack as can be; with no steps and no option to check, there is
+    // nothing for it to do.
+    return ((this.#steps.length === 0)
+        && ((options?.defaultHashAlgorithm ?? null) === null))
+      ? current
+      : this.#applySteps(current, env, options);
+  }
+
+  /**
+   * Applies this expression's steps, for {@link #evaluate}, to the value of
+   * its base.
+   *
+   * @param {BaseFabricValue} value The value of the base.
+   * @param {Environment} env The environment.
+   * @param {?{ defaultHashAlgorithm?: ?string }} options Evaluation options.
+   * @returns {BaseFabricValue} The result.
+   */
+  #applySteps(value, env, options) {
+    const given = options?.defaultHashAlgorithm ?? null;
+
     if ((given !== null) && !BaseFabricValue.HASH_ALGORITHMS.includes(given)) {
       throw FabrivalArgumentError.unknownHashAlgorithm(given);
     }
 
     const defaultHashAlgorithm =
       given ?? BaseFabricValue.DEFAULT_HASH_ALGORITHM;
+    let current = value;
 
     for (const step of this.#steps) {
       try {
@@ -190,6 +203,81 @@ export class Expression {
   static #NO_VARIABLES = Object.freeze([]);
 
   /**
+   * @type {boolean} Whether an evaluation is under way, so that a nested
+   * one (of a part, or a parenthesized expression) leaves the backstop to
+   * the outermost; see {@link #evaluate}.
+   */
+  static #evaluating = false;
+
+  /**
+   * Works out the free variables of an expression (see
+   * {@link #freeVariables}), visiting its parts in the order they are
+   * written: the base, then the constructions among the steps' arguments.
+   * An expression whose free variables are known already is not visited
+   * again.
+   *
+   * @param {Expression} expression The expression.
+   * @returns {ReadonlyArray<string>} The names, frozen.
+   */
+  static #freeVariablesOf(expression) {
+    const names = new Set();
+
+    // What is yet to be visited, the next last: expressions, variables,
+    // constructions, parts, and anything else a construction holds, which
+    // has no variables.
+    /** @type {Array<*>} */
+    const pending = [expression];
+
+    while (pending.length !== 0) {
+      const item = pending.pop();
+
+      if (item instanceof Expression) {
+        const known = item.#freeVariables;
+
+        if (known !== null) {
+          for (const name of known) {
+            names.add(name);
+          }
+          continue;
+        }
+
+        const steps = item.#steps;
+
+        for (let i = steps.length - 1; i >= 0; i--) {
+          const step = steps[i];
+
+          if (!step.argsAreValues) {
+            for (let j = step.args.length - 1; j >= 0; j--) {
+              pending.push(step.args[j]);
+            }
+          }
+        }
+
+        pending.push(item.#base);
+      } else if (item instanceof Variable) {
+        names.add(item.name);
+      } else if (item instanceof Part) {
+        pending.push(item.expression);
+      } else if (item instanceof Construction) {
+        const parts = item.parts;
+
+        for (let i = parts.length - 1; i >= 0; i--) {
+          if (item.type === 'record') {
+            // A record's parts are its entries, each a key and a value.
+            pending.push(parts[i][1], parts[i][0]);
+          } else {
+            pending.push(parts[i]);
+          }
+        }
+      }
+    }
+
+    return (names.size === 0)
+      ? Expression.#NO_VARIABLES
+      : Object.freeze([...names]);
+  }
+
+  /**
    * Parses expression text.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
@@ -203,9 +291,7 @@ export class Expression {
   static parse(source, path = null) {
     const parser = new Expression.#Parser(source, path);
 
-    const { base, steps } = parser.parseExpression(false);
-
-    return new Expression(base, steps);
+    return Expression.#parseOne(parser, false);
   }
 
   /**
@@ -226,13 +312,53 @@ export class Expression {
     const result = [];
 
     for (;;) {
-      const { base, steps } = parser.parseExpression(true);
-
-      result.push(new Expression(base, steps));
+      result.push(Expression.#parseOne(parser, true));
 
       if (!parser.consumeSeparator()) {
         return result;
       }
+    }
+  }
+
+  /**
+   * Evaluates an expression as the outermost evaluation, the one with the
+   * backstop against the engine's stack overflow (see {@link #evaluate}),
+   * marking an evaluation as under way while it runs.
+   *
+   * @param {Expression} expression The expression.
+   * @param {Environment} env The environment.
+   * @param {?{ defaultHashAlgorithm?: ?string }} options Evaluation options.
+   * @returns {BaseFabricValue} The result.
+   */
+  static #evaluateOutermost(expression, env, options) {
+    Expression.#evaluating = true;
+
+    try {
+      return expression.evaluate(env, options);
+    } catch (e) {
+      throw StackOverflow.translate(
+        e, () => FabrivalRuntimeError.nestingOutOfStack());
+    } finally {
+      Expression.#evaluating = false;
+    }
+  }
+
+  /**
+   * Parses one expression, for {@link #parse} or {@link #parseList}, which
+   * is where every expression is read from, so it is where the engine's
+   * stack overflow, if a caller leaves too little of the stack for the
+   * expression, becomes a syntax error.
+   *
+   * @param {object} parser The parser, an instance of {@link #Parser}.
+   * @param {boolean} inList Whether a `;` may end the expression.
+   * @returns {Expression} The expression.
+   */
+  static #parseOne(parser, inList) {
+    try {
+      return parser.parseExpression(inList);
+    } catch (e) {
+      throw StackOverflow.translate(
+        e, () => FabrivalSyntaxError.nestingOutOfStack(parser.location));
     }
   }
 
@@ -403,32 +529,60 @@ export class Expression {
     // @defaultConstructor
 
     /**
-     * Parses the expression inside parentheses, after the `(`, up to the
-     * `)`, which is left unconsumed.
-     *
-     * @override
-     * @returns {Expression} The expression.
+     * @returns {{ path: ?string, line: ?number, column: ?number,
+     *   valueIndex: ?number }} The location of the stream's current
+     *   position, for an error.
      */
-    _impl_parseExpression() {
-      const { base, steps } = this.parseExpression(false, true);
-
-      return new Expression(base, steps);
+    get location() {
+      return this._prot_location();
     }
 
     /**
-     * Parses one expression: through the end of the text; or, when in a
-     * list, through the `;` or end of text that follows it; or, when inside
-     * parentheses, through the `)` that closes them. The `;` or `)` is left
-     * unconsumed.
+     * Parses one expression at the top level: through the end of the text;
+     * or, when in a list, through the `;` or end of text that follows it,
+     * which is left unconsumed.
      *
      * @param {boolean} inList Whether a `;` may end the expression.
+     * @returns {Expression} The expression.
+     */
+    parseExpression(inList) {
+      return this._impl_parseExpression(inList, false);
+    }
+
+    /**
+     * Parses one expression: by default, the expression inside parentheses,
+     * after the `(`, through the `)` that closes them, as the value parser
+     * asks for it; or, as {@link #parseExpression} asks for it, at the top
+     * level. The `;` or `)` is left unconsumed. (A parenthesized expression
+     * is read by this method itself, with no other method of this class
+     * between, to spend as little of the stack per level as can be.)
+     *
+     * @override
+     * @param {boolean} [inList] Whether a `;` may end the expression.
      * @param {boolean} [inParens] Whether a `)` ends the expression (and
      *   the end of the text is an error).
-     * @returns {{ base: Variable|BaseFabricValue|Construction|Expression,
-     *   steps: Array<Step> }} The base and the steps.
+     * @returns {Expression} The expression.
      */
-    parseExpression(inList, inParens = false) {
-      const base  = this.#parseBase();
+    _impl_parseExpression(inList = false, inParens = true) {
+      // The base. The kinds of base that nest are read here, and the rest
+      // by `#baseFrom()`.
+      const first = this._prot_next();
+      let   base;
+
+      if (first.isPunctuation('(')) {
+        this._prot_enterLevel(first);
+        base = this._impl_parseExpression();
+        this._prot_expectPunctuation(')');
+        this._prot_leaveLevel();
+      } else if ((first.kind === 'punctuation')
+          && Parser.#VALUE_OPENERS.includes(first.text)) {
+        // This grammar's value parser yields values and constructions.
+        base = /** @type {BaseFabricValue|Construction} */ (
+          this._prot_valueFrom(first));
+      } else {
+        base = this.#baseFrom(first);
+      }
+
       const steps = [];
       const ends  = Parser.#stepEnds(inList, inParens);
 
@@ -437,7 +591,7 @@ export class Expression {
 
         if ((inList && next.isPunctuation(';'))
             || (inParens && next.isPunctuation(')'))) {
-          return { base, steps };
+          return new Expression(base, steps);
         }
 
         const mark  = this._prot_mark();
@@ -448,7 +602,7 @@ export class Expression {
           if (inParens) {
             throw this._prot_mismatch(token, ends);
           }
-          return { base, steps };
+          return new Expression(base, steps);
         } else if (token.isPunctuation('[')) {
           const key = this.#parseKey();
           this._prot_expectPunctuation(']');
@@ -496,28 +650,30 @@ export class Expression {
     }
 
     /**
-     * Parses the base of an expression: a variable, a literal (or a
-     * construction), or a parenthesized expression. The one token of
-     * lookahead decides which: a
+     * Parses the base of an expression, given its first token, which is
+     * neither a `(` nor a token that opens a compound literal (those
+     * {@link #_impl_parseExpression} reads itself): a variable, or a
+     * literal with no nesting. The one token of lookahead decides which: a
      * word is a literal if the value syntax reserves it (`true`, `null`, and
      * so on; `void` too, though it is not a value on its own), and otherwise
-     * a variable, which must be an identifier; a bare `(` opens a
-     * parenthesized expression (an instance opens with `#`, a primitive
+     * a variable, which must be an identifier; and any other token that can
+     * begin a value begins a literal, which the value parser reads (so that
+     * an error in it is the value parser's error). (A parenthesized
+     * expression opens with a bare `(`; an instance with `#`, a primitive
      * form with `##`, and the `bytes` and `hash` forms with the token `[:`,
-     * so a lone `[` is an array); and anything else
-     * that can begin a value begins a literal, which the value parser then
-     * reads in full (so an error inside it is the value parser's error), and
-     * which is a construction if it has parenthesized parts inside it. A
-     * format prefix is not allowed on a literal here.
+     * so a lone `[` is an array; each of these is read in full by the value
+     * parser too, and is a construction if it has parenthesized parts inside
+     * it.) A format prefix is not allowed on a literal here.
      *
-     * @returns {Variable|BaseFabricValue|Construction|Expression} The base.
+     * @param {Token} token The first token.
+     * @returns {Variable|BaseFabricValue} The base.
      */
-    #parseBase() {
-      const token = this._prot_next();
-      const what  = 'a variable or a literal';
+    #baseFrom(token) {
+      const what = 'a variable or a literal';
 
       switch (token.kind) {
-        case 'end': {
+        case 'end':
+        case 'punctuation': {
           throw this._prot_mismatch(token, what);
         }
 
@@ -535,24 +691,11 @@ export class Expression {
 
           return new Variable(token.text);
         }
-
-        case 'punctuation': {
-          if (token.isPunctuation('(')) {
-            const inner = this._impl_parseExpression();
-
-            this._prot_expectPunctuation(')');
-            return inner;
-          } else if (!Parser.#VALUE_OPENERS.includes(token.text)) {
-            throw this._prot_mismatch(token, what);
-          }
-
-          break;
-        }
       }
 
-      // This grammar's value parser yields values and constructions.
-      return /** @type {BaseFabricValue|Construction} */ (
-        this._prot_valueFrom(token));
+      // This grammar's value parser yields a value for a token that opens
+      // no compound literal.
+      return /** @type {BaseFabricValue} */ (this._prot_valueFrom(token));
     }
 
     /**

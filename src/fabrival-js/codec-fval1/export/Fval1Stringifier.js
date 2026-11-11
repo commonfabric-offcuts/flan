@@ -4,7 +4,7 @@ import {
 } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
 import {
-  Base64Url, Hex, IdentifierUtil, StringUtil, TagSyntax
+  Base64Url, Hex, IdentifierUtil, StackOverflow, StringUtil, TagSyntax
 } from '@this/util';
 
 /**
@@ -349,6 +349,25 @@ export class Fval1Stringifier {
   #write(value, format, out) {
     BaseFabricValue.mustBeValue(value);
 
+    try {
+      this.#writeValue(value, format, out);
+    } catch (e) {
+      throw StackOverflow.translate(
+        e, () => FabrivalRuntimeError.nestingOutOfStack());
+    }
+  }
+
+  /**
+   * {@link #write}, after the check of the value. This is where every value
+   * is written
+   * from, so it is where the engine's stack overflow, if a caller leaves
+   * too little of the stack for the value, becomes a runtime error.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} format The format name, one of {@link #FORMATS}.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  #writeValue(value, format, out) {
     switch (format) {
       case Fval1Stringifier.COMPACT: {
         this.#compact(value, out);
@@ -373,6 +392,7 @@ export class Fval1Stringifier {
         return;
       }
     }
+
 
     throw FabrivalArgumentError.unknownFormat(format);
   }

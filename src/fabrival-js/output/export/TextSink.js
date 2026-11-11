@@ -1,5 +1,5 @@
 import { FabrivalRuntimeError } from '@this/error';
-import { StringUtil } from '@this/util';
+import { StackOverflow, StringUtil } from '@this/util';
 
 import { IntfOutputSink } from '#x/IntfOutputSink';
 import { SpanKind } from '#x/SpanKind';
@@ -75,13 +75,14 @@ export class TextSink {
   /**
    * Gets what to throw for an error from appending text: the engine's
    * refusal of the string, a `RangeError`, is a value that cannot be
-   * written; anything else is itself.
+   * written; anything else, the engine's stack overflow (also a
+   * `RangeError`; see `StackOverflow`) included, is itself.
    *
    * @param {*} error The error.
    * @returns {*} What to throw.
    */
   #refusal(error) {
-    return (error instanceof RangeError)
+    return ((error instanceof RangeError) && !StackOverflow.isOverflow(error))
       ? FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength)
       : error;
   }

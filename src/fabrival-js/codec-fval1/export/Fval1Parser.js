@@ -1,6 +1,6 @@
 import { FabrivalSyntaxError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
-import { TagSyntax } from '@this/util';
+import { StackOverflow, TagSyntax } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/lexer').Token} Token */
@@ -56,8 +56,7 @@ export class Fval1Parser extends BaseValueParser {
         return;
       }
 
-      // FVAL1 admits no parts, so there are no constructions.
-      yield /** @type {BaseFabricValue} */ (this._prot_valueFrom(token));
+      yield this.#valueFrom(token);
     }
   }
 
@@ -78,9 +77,7 @@ export class Fval1Parser extends BaseValueParser {
       throw FabrivalSyntaxError.noValue(first.location);
     }
 
-    // FVAL1 admits no parts, so there are no constructions.
-    const result =
-      /** @type {BaseFabricValue} */ (this._prot_valueFrom(first));
+    const result = this.#valueFrom(first);
     const next   = this._prot_next();
 
     if (next.kind !== 'end') {
@@ -112,6 +109,25 @@ export class Fval1Parser extends BaseValueParser {
         token.text, token.location)
       : FabrivalSyntaxError.fval1InstanceTagOutsideSyntax(
         token.text, token.location);
+  }
+
+  /**
+   * Parses one top-level value whose first token has been read. This is
+   * where every value is read from, so it is where the engine's stack
+   * overflow, if a caller leaves too little of the stack for the value,
+   * becomes a syntax error.
+   *
+   * @param {Token} token The first token.
+   * @returns {BaseFabricValue} The value.
+   */
+  #valueFrom(token) {
+    // FVAL1 admits no parts, so there are no constructions.
+    try {
+      return /** @type {BaseFabricValue} */ (this._prot_valueFrom(token));
+    } catch (e) {
+      throw StackOverflow.translate(
+        e, () => FabrivalSyntaxError.nestingOutOfStack(this._prot_location()));
+    }
   }
 
   /**

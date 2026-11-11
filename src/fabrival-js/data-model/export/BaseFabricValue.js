@@ -1,4 +1,5 @@
 import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
+import { StackOverflow } from '@this/util';
 
 /**
  * @typedef {new (...args: any[]) => BaseFabricValue} ValueClass A concrete
@@ -57,6 +58,19 @@ export class BaseFabricValue {
   }
 
   /**
+   * @returns {number} This value's depth: the greatest number of containers
+   * (arrays, records, and instances) enclosing any point in it, as FVJ1's
+   * guarantees measure it. `0` here, for a primitive; each container class
+   * says its own, which it works out from its contents when it is
+   * constructed, refusing one deeper than {@link BaseFabricValue.MAX_DEPTH}.
+   * (This getter is replaced by a data property of the same value; see the
+   * static block.)
+   */
+  get depth() {
+    return 0;
+  }
+
+  /**
    * @returns {string} The name of this value's type, as a plain JS string, one
    * of {@link BaseFabricValue.typeNames}.
    */
@@ -72,9 +86,32 @@ export class BaseFabricValue {
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {boolean} `true` iff the two are equal.
+   * @throws {FabrivalRuntimeError} Thrown if the comparison runs out of the
+   *   engine's call stack, which (for values within
+   *   {@link BaseFabricValue.MAX_DEPTH}) can only be for a caller which left
+   *   it too little.
    */
   equals(other) {
     BaseFabricValue.mustBeValue(other);
+
+    try {
+      return this.nestedEquals(other);
+    } catch (e) {
+      throw StackOverflow.translate(
+        e, () => FabrivalRuntimeError.nestingOutOfStack());
+    }
+  }
+
+  /**
+   * {@link #equals}, but for the backstop against the engine's stack
+   * overflow, which only the outermost comparison has, and for the check
+   * of the argument: what a container calls to compare its contents, with
+   * a comparison already under way.
+   *
+   * @param {BaseFabricValue} other The value to compare with.
+   * @returns {boolean} `true` iff the two are equal.
+   */
+  nestedEquals(other) {
     return (other.typeName === this.typeName) && this._impl_equals(other);
   }
 
@@ -213,6 +250,12 @@ export class BaseFabricValue {
   static TYPE_NAME = null;
 
   /**
+   * @type {number} The value of {@link #MAX_DEPTH}, which a unit test may
+   * lower (see {@link #_testing_withMaxDepth}).
+   */
+  static #maxDepth = 2 ** 10;
+
+  /**
    * @type {Map<string, ValueClass>} The registered classes, by type
    * name.
    */
@@ -229,6 +272,21 @@ export class BaseFabricValue {
    * type name.
    */
   static #typeValues = new Map();
+
+  /**
+   * @returns {number} The greatest depth (see {@link #depth}) a value can
+   * have in this implementation: 2^10 (1,024), the depth FVJ1 guarantees,
+   * which every path that visits a value level by level (the readers, the
+   * writers, hashing, equality, and the language runtime) handles with
+   * room to spare on the engine's call stack. Not a rule of the data model.
+   * A container deeper than this cannot be constructed, and a reader
+   * refuses one with an error of its own, at the token that opens it,
+   * before reading further. (A getter only so that a unit test can lower
+   * the limit in effect.)
+   */
+  static get MAX_DEPTH() {
+    return BaseFabricValue.#maxDepth;
+  }
 
   /** @returns {Array<string>} The names of all the types, alphabetically. */
   static get typeNames() {
@@ -313,6 +371,28 @@ export class BaseFabricValue {
   }
 
   /**
+   * Works out a container's depth (see {@link #depth}) from the greatest
+   * depth among its contents, refusing a container deeper than
+   * {@link #MAX_DEPTH}. Each container class calls this from its
+   * constructor, which visits its contents anyway; it is of no use outside
+   * the data model, though harmless.
+   *
+   * @param {number} innerDepth The greatest depth among the contents, `0`
+   *   if there are none.
+   * @returns {number} The container's depth, one more.
+   * @throws {FabrivalArgumentError} Thrown if that is more than the limit.
+   */
+  static depthOver(innerDepth) {
+    const maxDepth = BaseFabricValue.#maxDepth;
+
+    if (innerDepth >= maxDepth) {
+      throw FabrivalArgumentError.nestingTooDeep(maxDepth);
+    }
+
+    return innerDepth + 1;
+  }
+
+  /**
    * Registers the calling class (`this`) as the class for its `TYPE_NAME`.
    * Each concrete subclass calls this from its static block.
    */
@@ -326,6 +406,27 @@ export class BaseFabricValue {
     }
 
     BaseFabricValue.#classes.set(typeName, this);
+  }
+
+  /**
+   * Runs a function with {@link #MAX_DEPTH} lowered, for a unit test of a
+   * check against the limit with values and texts of a convenient size.
+   * The limit is restored when the function returns or throws.
+   *
+   * @param {number} maxDepth The limit in effect while the function runs.
+   * @param {() => *} fn The function.
+   * @returns {*} What the function returns.
+   */
+  static _testing_withMaxDepth(maxDepth, fn) {
+    const saved = BaseFabricValue.#maxDepth;
+
+    BaseFabricValue.#maxDepth = maxDepth;
+
+    try {
+      return fn();
+    } finally {
+      BaseFabricValue.#maxDepth = saved;
+    }
   }
 
   /**
@@ -349,6 +450,10 @@ export class BaseFabricValue {
   }
 
   static {
+    // A primitive's `depth` is a data property rather than the getter: it is
+    // read for every element of every container constructed, of every type,
+    // where a getter would cost a call. The containers' own are getters.
+    Object.defineProperty(this.prototype, 'depth', { value: 0 });
     Object.freeze(this);
   }
 }

@@ -47,6 +47,27 @@ describe('StringUtil', () => {
 
       expect(() => StringUtil.attempt(operation, tooLong)).toThrow(error);
     });
+
+    test('rethrows the engine\'s stack overflow, which is not a refusal', () => {
+      // An operation that runs out of stack, as one would for a caller that
+      // left it too little.
+      const operation = () => {
+        const dive = () => dive() + 'x';
+        return dive();
+      };
+
+      /** @type {*} */
+      let thrown = null;
+
+      try {
+        StringUtil.attempt(operation, tooLong);
+      } catch (e) {
+        thrown = e;
+      }
+
+      expect(thrown).toBeInstanceOf(RangeError);
+      expect(thrown.message).not.toBe('Too long.');
+    });
   });
 
   describe('.escapeContent()', () => {

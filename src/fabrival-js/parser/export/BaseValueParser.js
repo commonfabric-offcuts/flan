@@ -71,6 +71,22 @@ export class BaseValueParser extends BaseParser {
   #partCount = 0;
 
   /**
+   * @type {number} How many levels are open where the parse is: one for
+   * each array, record, instance, and primitive form being read (and,
+   * through {@link #_prot_enterLevel}, whatever a subclass counts), held to
+   * `BaseFabricValue.MAX_DEPTH` (see {@link #_prot_enterLevel}).
+   */
+  #depth = 0;
+
+  /**
+   * @type {number} The level at which the array or record that is the
+   * payload of the primitive form being read may open past the limit, as
+   * the form's own level may (see {@link #parsePrimitiveFormRest}); `-1`
+   * outside a primitive form.
+   */
+  #payloadLevel = -1;
+
+  /**
    * Constructs an instance.
    *
    * @param {string|Iterator<string>} source The text to parse, or an iterator
@@ -98,7 +114,7 @@ export class BaseValueParser extends BaseParser {
    * @returns {BaseFabricValue|object} The value, or the construction.
    */
   parseValue() {
-    return this.#valueFrom(this._prot_next());
+    return this._prot_valueFrom(this._prot_next());
   }
 
   /**
@@ -135,15 +151,32 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses one value whose first token has been read, consuming the rest of
-   * its tokens. This is {@link #parseValue} for a subclass which has already
-   * read the first token to decide what it is looking at.
+   * Opens a level of nesting, at the token that opens it, refusing it if it
+   * would be past the limit, `BaseFabricValue.MAX_DEPTH`. This class opens
+   * one for each array, record, and instance, at its `[`, `{`, or `#`, and
+   * for each primitive form, at its `##` (as {@link #parsePrimitiveFormRest}
+   * describes); a subclass opens one for whatever else of its grammar it
+   * counts, and closes it ({@link #_prot_leaveLevel}) when that has been
+   * read. A syntax error ends the parse, so a level need not be closed when
+   * one is thrown.
    *
-   * @param {object} token The first token.
-   * @returns {BaseFabricValue|object} The value, or the construction.
+   * @param {Token} token The token that opens the level, for the error.
+   * @throws {FabrivalSyntaxError} Thrown if the level would be past the limit.
    */
-  _prot_valueFrom(token) {
-    return this.#valueFrom(token);
+  _prot_enterLevel(token) {
+    const depth = this.#depth + 1;
+
+    if ((depth > BaseFabricValue.MAX_DEPTH) && (depth !== this.#payloadLevel)) {
+      throw FabrivalSyntaxError.nestingTooDeep(
+        BaseFabricValue.MAX_DEPTH, token.location);
+    }
+
+    this.#depth = depth;
+  }
+
+  /** Closes the level of nesting most recently opened. */
+  _prot_leaveLevel() {
+    this.#depth--;
   }
 
   /**
@@ -227,21 +260,29 @@ export class BaseValueParser extends BaseParser {
    * {@link #_impl_parseParenthesizedPayload}.) A primitive form's type name
    * is not such a position. A grammar which admits no parts leaves this
    * unimplemented: this default returns `null`, and the `(` is
-   * then the syntax error it would be with no such hook.
+   * then the syntax error it would be with no such hook. A grammar which
+   * counts a part as a level of nesting opens it at the `(` (see
+   * {@link #_prot_enterLevel}).
    *
    * @param {string} position_unused The position, as above.
+   * @param {Token} open_unused The `(` token.
    * @returns {?object} The part, which must not be a value, consumed through
    *   its closing `)`; or `null` if the grammar admits none, with nothing
    *   more consumed.
    */
-  _impl_parsePart(position_unused) {
+  _impl_parsePart(position_unused, open_unused) {
     return null;
   }
 
   /**
    * Parses one value whose first token has been read, consuming the rest of
    * its tokens. At a value position of a compound literal, a part (see
-   * {@link #_impl_parsePart}) is admitted in its place.
+   * {@link #_impl_parsePart}) is admitted in its place. This is also
+   * {@link #parseValue} for a subclass which has already read the first
+   * token to decide what it is looking at (which passes no position). It is
+   * on the path of every level of nesting, so it is called directly, with
+   * no other method between, to spend as little of the stack per level as
+   * can be.
    *
    * @param {object} token The first token.
    * @param {?string} [position] The value position (as
@@ -249,7 +290,7 @@ export class BaseValueParser extends BaseParser {
    * @returns {BaseFabricValue|object} The value, the construction, or the
    *   part.
    */
-  #valueFrom(token, position = null) {
+  _prot_valueFrom(token, position = null) {
     switch (token.kind) {
       case 'string': {
         return new FabricString(token.value);
@@ -270,7 +311,7 @@ export class BaseValueParser extends BaseParser {
       case 'punctuation': {
         switch (token.text) {
           case '[': {
-            return this.#parseArrayRest();
+            return this.#parseArrayRest(token);
           }
 
           case '{': {
@@ -290,7 +331,18 @@ export class BaseValueParser extends BaseParser {
           }
 
           case '(': {
-            return this.#partOrMismatch(position, token, 'a value');
+            // As `#partOrMismatch()` would do, but here, for as little of
+            // the stack per level as can be.
+            const part = (position !== null)
+              ? this._impl_parsePart(position, token)
+              : null;
+
+            if (part !== null) {
+              this.#partCount++;
+              return part;
+            }
+
+            break;
           }
         }
         break;
@@ -301,31 +353,10 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses a part at a value position, after its `(`, if the grammar admits
-   * one there (see {@link #_impl_parsePart}), counting it.
-   *
-   * @param {?string} position The value position, or `null` if this is not
-   *   one.
-   * @returns {?object} The part, or `null` if none is admitted.
-   */
-  #partAt(position) {
-    if (position === null) {
-      return null;
-    }
-
-    const part = this._impl_parsePart(position);
-
-    if (part !== null) {
-      this.#partCount++;
-    }
-
-    return part;
-  }
-
-  /**
    * Parses a part at a value position, given the token just read there: if
-   * it is a `(` and the grammar admits a part there, the part it begins;
-   * otherwise, throws the syntax error the token is.
+   * it is a `(` and the grammar admits a part there (see
+   * {@link #_impl_parsePart}), the part it begins, counted; otherwise, throws
+   * the syntax error the token is.
    *
    * @param {?string} position The value position, or `null` if this is not
    *   one.
@@ -334,34 +365,51 @@ export class BaseValueParser extends BaseParser {
    * @returns {object} The part.
    */
   #partOrMismatch(position, open, what) {
-    const part = open.isPunctuation('(') ? this.#partAt(position) : null;
+    const part = ((position !== null) && open.isPunctuation('('))
+      ? this._impl_parsePart(position, open)
+      : null;
 
     if (part === null) {
       throw this._prot_mismatch(open, what);
     }
 
+    this.#partCount++;
     return part;
   }
 
   /**
-   * Parses the rest of an array, after the `[`.
+   * Parses the rest of an array, after the `[`, which opens a level.
    *
+   * @param {Token} open The `[` token.
    * @returns {FabricArray|object} The array value, or the construction.
    */
-  #parseArrayRest() {
+  #parseArrayRest(open) {
+    this._prot_enterLevel(open);
+
     // The array so far, until there is a part in it; then `items`, the
-    // construction's items. And `length`, as `#parseElement()` takes it.
+    // construction's items. And `length`, as `#parseHoles()` takes it.
     const builder = new FabricArray.Builder();
     let   items   = null;
     let   length  = 0;
     let   token   = this._prot_next();
 
     if (token.isPunctuation(']')) {
+      this.#depth--;
       return builder.build();
     }
 
     for (;;) {
-      const item = this.#parseElement(token, length);
+      if (length === FabricArray.MAX_LENGTH) {
+        throw FabrivalSyntaxError.arrayTooLong(
+          FabricArray.MAX_LENGTH, token.location);
+      }
+
+      // An element is a value (or a part) or a run of holes. A value is read
+      // here rather than in a method of its own, for as little of the stack
+      // per level as can be.
+      const item = ((token.kind === 'word') && (token.text === 'void'))
+        ? this.#parseHoles(length)
+        : this._prot_valueFrom(token, 'element');
 
       if (typeof item === 'number') {
         length += item;
@@ -384,6 +432,7 @@ export class BaseValueParser extends BaseParser {
       const separator = this._prot_next();
 
       if (separator.isPunctuation(']')) {
+        this.#depth--;
         return (items === null)
           ? builder.build()
           : this._impl_construct('array', items);
@@ -653,26 +702,15 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses one array element (a value or a hole run) whose first token has
-   * been read, as an item of the kind {@link #_impl_construct} takes for an
-   * array.
+   * Parses the rest of a run of holes in an array, after its `void`: either
+   * nothing more, for one hole, or `* <N>`, as an item of the kind
+   * {@link #_impl_construct} takes for an array.
    *
-   * @param {object} token The element's first token.
    * @param {number} length The array's length so far, holes included, a
    *   part counting as one.
-   * @returns {*} The item: a value, a run of holes (its count), a part, or a
-   *   construction.
+   * @returns {*} The item: the run's count, or a part in its place.
    */
-  #parseElement(token, length) {
-    if (length === FabricArray.MAX_LENGTH) {
-      throw FabrivalSyntaxError.arrayTooLong(
-        FabricArray.MAX_LENGTH, token.location);
-    }
-
-    if (!((token.kind === 'word') && (token.text === 'void'))) {
-      return this.#valueFrom(token, 'element');
-    }
-
+  #parseHoles(length) {
     let count = 1;
 
     if (this._prot_consumePunctuation('*')) {
@@ -739,7 +777,8 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of an instance, after its `#`: the tag (or a part in its
+   * Parses the rest of an instance, after its `#`, which opens a level: the
+   * tag (or a part in its
    * place), which must immediately follow the `#`, and then the payload,
    * which is either in parentheses, `#<tag>(<payload>)` (a value, or what
    * the grammar admits there instead; see
@@ -752,10 +791,13 @@ export class BaseValueParser extends BaseParser {
    */
   #parseInstanceRest(hash) {
     this.#expectAdjacent(hash, 'a tag');
+    this._prot_enterLevel(hash);
 
     const parts     = this.#partCount;
     const tag       = this.#parseTag(false);
     const [payload] = this.#parsePayload('instancePayload');
+
+    this.#depth--;
 
     return (this.#partCount === parts)
       ? new FabricInstance(
@@ -800,7 +842,7 @@ export class BaseValueParser extends BaseParser {
     const open = this._prot_next();
 
     if (open.isPunctuation('[')) {
-      return [this.#parseArrayRest(), open];
+      return [this.#parseArrayRest(open), open];
     } else if (open.isPunctuation('{')) {
       return [this.#parseRecordRest(open), open];
     } else if (!open.isPunctuation('(')) {
@@ -817,7 +859,7 @@ export class BaseValueParser extends BaseParser {
     }
 
     const first = this._prot_next();
-    const value = this.#valueFrom(first);
+    const value = this._prot_valueFrom(first);
 
     this._prot_expectPunctuation(')');
     return [value, first];
@@ -835,6 +877,13 @@ export class BaseValueParser extends BaseParser {
    * The payload is read as an instance's is, parts and all; the name is not
    * a value position. A primitive form with parts is a construction, whose
    * payload is checked when it is evaluated.
+   *
+   * A primitive form opens a level, at its `##`, and so does the array or
+   * record that is its payload, as an instance's do. A value has none of
+   * them, so that a primitive at the limit, in a container
+   * `BaseFabricValue.MAX_DEPTH` levels in, may be written in the form:
+   * these two levels, and no others, may open past the limit. Nothing
+   * inside them may, so that the text of a payload nests no further.
    *
    * @param {Token} marker The `##` token.
    * @returns {BaseFabricValue|object} The value, or the construction.
@@ -868,8 +917,21 @@ export class BaseValueParser extends BaseParser {
         typeName, nameToken.location);
     }
 
-    const parts            = this.#partCount;
+    if (this.#depth > BaseFabricValue.MAX_DEPTH) {
+      throw FabrivalSyntaxError.nestingTooDeep(
+        BaseFabricValue.MAX_DEPTH, marker.location);
+    }
+
+    const parts        = this.#partCount;
+    const payloadLevel = this.#payloadLevel;
+
+    this.#depth++;
+    this.#payloadLevel = this.#depth + 1;
+
     const [payload, first] = this.#parsePayload('primitivePayload');
+
+    this.#payloadLevel = payloadLevel;
+    this.#depth--;
 
     if (this.#partCount !== parts) {
       return this._impl_construct('primitive', [typeName, payload]);
@@ -886,7 +948,8 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a record, after the `{`. A record literal may not
+   * Parses the rest of a record, after the `{`, which opens a level. A
+   * record literal may not
    * name a key twice; this is checked once the closing `}` is read, when it
    * is known whether the record is a literal or a construction (which may),
    * and costs nothing more than building the record: a repeat shows as a
@@ -897,11 +960,14 @@ export class BaseValueParser extends BaseParser {
    * @returns {FabricRecord|object} The record value, or the construction.
    */
   #parseRecordRest(open) {
+    this._prot_enterLevel(open);
+
     const parts   = this.#partCount;
     const entries = [];
     let   token   = this._prot_nextInTagPlace();
 
     if (token.isPunctuation('}')) {
+      this.#depth--;
       return new FabricRecord(entries);
     }
 
@@ -910,13 +976,15 @@ export class BaseValueParser extends BaseParser {
 
       this._prot_expectPunctuation(':');
 
-      const value = this.#valueFrom(this._prot_next(), 'recordValue');
+      const value = this._prot_valueFrom(this._prot_next(), 'recordValue');
 
       entries.push([key, value]);
 
       const separator = this._prot_next();
 
       if (separator.isPunctuation('}')) {
+        this.#depth--;
+
         if (this.#partCount !== parts) {
           return this._impl_construct('record', entries);
         }
@@ -959,7 +1027,7 @@ export class BaseValueParser extends BaseParser {
 
       seen.add(key);
       this._prot_expectPunctuation(':');
-      this.#valueFrom(this._prot_next());
+      this._prot_valueFrom(this._prot_next());
       this._prot_next(); // The `,`, since a repeat is yet to come.
     }
   }

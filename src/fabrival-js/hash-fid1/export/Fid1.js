@@ -1,9 +1,9 @@
 import {
   BaseFabricValue, FabricArray, FabricBytes, FabricHash, FabricSymbol
 } from '@this/data-model';
-import { FabrivalInternalError } from '@this/error';
+import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { Sha256 } from '@this/sha256';
-import { TwosComplement, Utf8 } from '@this/util';
+import { StackOverflow, TwosComplement, Utf8 } from '@this/util';
 
 import { ByteSink } from '#p/ByteSink';
 
@@ -80,7 +80,10 @@ export class Fid1 {
   }
 
   /**
-   * Produces the byte stream which a value hashes over.
+   * Produces the byte stream which a value hashes over. This is where
+   * every value is hashed from, so it is where the engine's stack overflow,
+   * if a caller leaves too little of the stack for the value, becomes a
+   * runtime error.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {Uint8Array} The bytes.
@@ -90,7 +93,12 @@ export class Fid1 {
 
     const sink = new ByteSink();
 
-    Fid1.#feedValue(sink, value);
+    try {
+      Fid1.#feedValue(sink, value);
+    } catch (e) {
+      throw StackOverflow.translate(
+        e, () => FabrivalRuntimeError.nestingOutOfStack());
+    }
 
     return sink.bytes;
   }

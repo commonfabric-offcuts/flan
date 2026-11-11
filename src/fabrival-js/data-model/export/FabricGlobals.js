@@ -133,6 +133,16 @@ export class FabricGlobals extends FabricInstance {
   static TAG = new FabricSymbol('core.Globals');
 
   /**
+   * @returns {number} The greatest depth an argument can have, so that the
+   * globals that holds it is within `BaseFabricValue.MAX_DEPTH`: three
+   * levels less, since the globals holds each argument three levels in (the
+   * instance, its payload record, and the `args` array).
+   */
+  static get MAX_ARG_DEPTH() {
+    return BaseFabricValue.MAX_DEPTH - 3;
+  }
+
+  /**
    * Constructs an instance from plain JS values: the host's own
    * representation of each part.
    *

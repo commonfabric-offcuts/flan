@@ -1,7 +1,12 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
-import { BaseJsonParser, JsonParser, JsoncParser } from '@this/codec-json';
+import {
+  BaseJsonParser, JsonParser, JsonReader, JsonTokenizer, JsoncParser
+} from '@this/codec-json';
 import { FabricFloat, FabricRecord } from '@this/data-model';
-import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
+import {
+  FabrivalArgumentError, FabrivalInternalError, FabrivalSyntaxError
+} from '@this/error';
+import { CharStream } from '@this/lexer';
 
 const compact = (value) =>
   Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
@@ -285,5 +290,22 @@ describe.each(PARSERS)('$name with the `errors` read option', ({ Parser }) => {
       .toStrictEqual([null, null, 1]);
     expect(() => Parser.parseOne(text, null, { errors: 'located' }))
       .toThrow('2:1: Unexpected token `{`; expected end of input after the value.');
+  });
+});
+
+describe('JsonReader', () => {
+  const readerOver = (text, ...rest) =>
+    new JsonReader(new JsonTokenizer(new CharStream(text)), ...rest);
+
+  test('reads arrays and objects nested as deep as it is told, and refuses one more', () => {
+    expect(readerOver('[{"a":[1]}]', 3).readValue().kind).toBe('array');
+    expect(() => readerOver('[{"a":[[1]]}]', 3).readValue())
+      .toThrow('1:8: Nesting too deep: more than 1024 levels.');
+  });
+
+  test('refuses a bad count of levels', () => {
+    for (const levels of [-1, 1.5, '3', null]) {
+      expect(() => readerOver('1', levels)).toThrow(FabrivalArgumentError);
+    }
   });
 });

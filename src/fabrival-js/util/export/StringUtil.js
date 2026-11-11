@@ -1,5 +1,7 @@
 import { FabrivalRuntimeError } from '@this/error';
 
+import { StackOverflow } from '#x/StackOverflow';
+
 /** Utilities for plain JS strings. */
 export class StringUtil {
   //
@@ -63,7 +65,10 @@ export class StringUtil {
    * bound is lower than the limit would: the engine's refusal is a
    * `RangeError`, which is turned into the error, and anything else thrown
    * is rethrown. The operation must be one that runs no code of its own,
-   * so that the only `RangeError` it can throw is the engine's refusal.
+   * so that the only `RangeError` it can throw, besides the engine's stack
+   * overflow (which it can throw if a caller leaves it too little of the
+   * stack, and which is rethrown as it is; see `StackOverflow`), is the
+   * engine's refusal.
    *
    * @param {() => string} operation The operation.
    * @param {() => Error} makeError Makes the error for a refusal.
@@ -73,7 +78,7 @@ export class StringUtil {
     try {
       return operation();
     } catch (e) {
-      if (e instanceof RangeError) {
+      if ((e instanceof RangeError) && !StackOverflow.isOverflow(e)) {
         throw makeError();
       }
       throw e;

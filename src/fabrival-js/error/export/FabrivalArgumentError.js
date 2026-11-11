@@ -188,6 +188,17 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * A value that would nest deeper than this implementation's values can:
+   * the elements or payload given to a container's constructor.
+   *
+   * @param {number} max The most levels a value can nest.
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static nestingTooDeep(max) {
+    return new FabrivalArgumentError(`Nesting too deep: more than ${max} levels.`);
+  }
+
+  /**
    * An argument which must be a non-negative integer but is not.
    *
    * @param {string} argumentName The argument.

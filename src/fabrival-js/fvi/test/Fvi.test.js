@@ -802,6 +802,22 @@ describe('globals', () => {
     }
   });
 
+  test('takes an argument as deep as `globals` can hold it, and refuses a deeper one as a usage error', () => {
+    // The globals holds each argument three levels in.
+    const arrays = (n) => '['.repeat(n) + ']'.repeat(n);
+    const ok     = run(['--no-read', '--arg-format=fval1', 'globals.args[0].type', arrays(1021)]);
+
+    expect(ok).toStrictEqual({ status: 0, stdout: '@array\n', stderr: '' });
+
+    for (const [format, text] of [['fval1', arrays(1022)], ['json', arrays(1022)],
+      ['fvj1', `fvj1:${arrays(1022)}`]]) {
+      const result = run(['--no-read', `--arg-format=${format}`, 'globals.args', text]);
+      expect(result.status).toBe(2);
+      expect(result.stderr).toBe(
+        'fvi: argument #1: Nesting too deep: more than 1021 levels.\nTry `fvi --help`.\n');
+    }
+  });
+
   test('is a usage error for a malformed `--arg-format`', () => {
     for (const [arg, message] of [
       ['--arg-format', '`--arg-format` needs a format.'],

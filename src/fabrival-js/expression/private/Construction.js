@@ -1,5 +1,5 @@
 import {
-  FabricArray, FabricHash, FabricInstance, FabricRecord
+  BaseFabricValue, FabricArray, FabricHash, FabricInstance, FabricRecord
 } from '@this/data-model';
 import {
   FabrivalArgumentError, FabrivalRuntimeError, PrimitivePayloadProblem
@@ -8,7 +8,6 @@ import { PrimitiveFormUtil } from '@this/parser';
 
 import { Part } from '#p/Part';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricBytes} FabricBytes */
 /** @typedef {import('@this/data-model').FabricInteger} FabricInteger */
 /** @typedef {import('@this/data-model').FabricString} FabricString */
@@ -65,23 +64,11 @@ export class Construction {
   }
 
   /**
-   * @returns {ReadonlyArray<string>} The names of the variables this
-   * construction's parts refer to, at any depth, each once, in order of
-   * first appearance; frozen.
+   * @returns {ReadonlyArray<*>} The parts, as the class header describes
+   * them, frozen (each of a record's entries too).
    */
-  get freeVariables() {
-    const items = (this.#type === 'record') ? this.#parts.flat() : this.#parts;
-    const names = new Set();
-
-    for (const item of items) {
-      if ((item instanceof Part) || (item instanceof Construction)) {
-        for (const name of item.freeVariables) {
-          names.add(name);
-        }
-      }
-    }
-
-    return Object.freeze([...names]);
+  get parts() {
+    return this.#parts;
   }
 
   /** @returns {string} The type, one of {@link Construction.TYPES}. */
@@ -91,7 +78,12 @@ export class Construction {
 
   /**
    * Evaluates this construction in the given environment: its parts, left
-   * to right, each once, then the value they make.
+   * to right, each once, then the value they make, which may not be deeper
+   * than `BaseFabricValue.MAX_DEPTH`: a value that would be put inside it
+   * may be at most one level less. (A part that holds a value, as an
+   * element, a record value, or an instance's payload, is evaluated here
+   * rather than through {@link #valueOf}, for as little of the stack per
+   * level as can be.)
    *
    * @param {Environment} env The environment.
    * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
@@ -99,10 +91,12 @@ export class Construction {
    * @returns {BaseFabricValue} The value.
    * @throws {Error} Thrown (as a `FabrivalRuntimeError`) if a part fails,
    *   or its result is not of a type its position takes, or an array would
-   *   be longer than `FabricArray.MAX_LENGTH`.
+   *   be longer than `FabricArray.MAX_LENGTH`, or the value would be deeper
+   *   than `BaseFabricValue.MAX_DEPTH`.
    */
   evaluate(env, options = null) {
-    const parts = this.#parts;
+    const parts    = this.#parts;
+    const maxDepth = BaseFabricValue.MAX_DEPTH;
 
     switch (this.#type) {
       case 'array': {
@@ -121,7 +115,17 @@ export class Construction {
             builder.addHoles(Number(count.value));
           } else {
             Construction.#checkRoomFor(1, builder);
-            builder.addElement(Construction.#valueOf(item, env, options));
+
+            const element =
+              ((item instanceof Part) || (item instanceof Construction))
+                ? item.evaluate(env, options)
+                : item;
+
+            if (element.depth >= maxDepth) {
+              throw FabrivalRuntimeError.nestingTooDeep(maxDepth);
+            }
+
+            builder.addElement(element);
           }
         }
 
@@ -135,8 +139,16 @@ export class Construction {
           const keyString = (key instanceof Part)
             ? /** @type {FabricString} */ (key.evaluate(env, options)).value
             : key;
+          const property =
+            ((value instanceof Part) || (value instanceof Construction))
+              ? value.evaluate(env, options)
+              : value;
 
-          entries.push([keyString, Construction.#valueOf(value, env, options)]);
+          if (property.depth >= maxDepth) {
+            throw FabrivalRuntimeError.nestingTooDeep(maxDepth);
+          }
+
+          entries.push([keyString, property]);
         }
 
         return new FabricRecord(entries);
@@ -144,7 +156,15 @@ export class Construction {
 
       case 'instance': {
         const tag     = Construction.#valueOf(parts[0], env, options);
-        const payload = Construction.#valueOf(parts[1], env, options);
+        const item    = parts[1];
+        const payload =
+          ((item instanceof Part) || (item instanceof Construction))
+            ? item.evaluate(env, options)
+            : item;
+
+        if (payload.depth >= maxDepth) {
+          throw FabrivalRuntimeError.nestingTooDeep(maxDepth);
+        }
 
         return new FabricInstance(/** @type {FabricSymbol} */ (tag), payload);
       }

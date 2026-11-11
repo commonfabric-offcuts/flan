@@ -199,6 +199,30 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A container that would nest deeper than this implementation's values
+   * can: an implementation limit, not a rule of the formats.
+   *
+   * @param {number} max The most levels a value can nest.
+   * @param {object} location Where: the token that opens the container.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static nestingTooDeep(max, location) {
+    return new FabrivalSyntaxError(`Nesting too deep: more than ${max} levels.`, location);
+  }
+
+  /**
+   * Text nested too deeply for what remained of the engine's call stack,
+   * though within this implementation's limit on nesting: what its stack
+   * overflow becomes, for a caller that left the reader too little of it.
+   *
+   * @param {object} location Where: how far the reader had read.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static nestingOutOfStack(location) {
+    return new FabrivalSyntaxError('Nesting too deep: the call stack ran out.', location);
+  }
+
+  /**
    * The digits of a hash form's payload, taken together, longer than this
    * implementation can hold as one string: an implementation limit, not a
    * rule of the formats.

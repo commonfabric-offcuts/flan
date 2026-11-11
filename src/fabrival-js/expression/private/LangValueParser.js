@@ -94,17 +94,22 @@ export class LangValueParser extends BaseValueParser {
   }
 
   /**
-   * Parses a part, after its `(`: an expression, then the `)`.
+   * Parses a part, after its `(`, which opens a level of nesting (see
+   * `_prot_enterLevel()`): an expression, then the `)`.
    *
    * @override
    * @param {string} position The position.
+   * @param {Token} open The `(` token.
    * @returns {Part} The part.
    */
-  _impl_parsePart(position) {
+  _impl_parsePart(position, open) {
+    this._prot_enterLevel(open);
+
     const mark       = this._prot_mark();
     const expression = this._impl_parseExpression();
 
     this._prot_expectPunctuation(')');
+    this._prot_leaveLevel();
 
     return new Part(position, `(${mark.textSince()}`, expression);
   }
