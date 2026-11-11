@@ -68,19 +68,24 @@ export class BaseFabricValue {
    * Indicates whether this value is structurally equal to another. Values of
    * different types are never equal. Floats compare with `Object.is()`
    * semantics (`nan` equals `nan`, and `-0.` does not equal `0.`), matching
-   * their written forms.
+   * their written forms. Values of any depth compare: the containers (arrays,
+   * records, and instances) are compared by a loop over a stack of the pairs
+   * still to compare, so the depth is bounded by memory, not by the engine's
+   * call stack.
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {boolean} `true` iff the two are equal.
    */
   equals(other) {
     BaseFabricValue.mustBeValue(other);
-    return (other.typeName === this.typeName) && this._impl_equals(other);
+    return (other === this)
+      || ((other.typeName === this.typeName) && this._impl_equals(other));
   }
 
   /**
    * Subclass-specific equality check, called only when `other` is already
-   * known to be of the same type as this value.
+   * known to be of the same type as this value. A container (see
+   * {@link #IS_CONTAINER}) implements it as {@link #_prot_containerEquals}.
    *
    * @abstract
    * @param {BaseFabricValue} other_unused The other value.
@@ -88,6 +93,26 @@ export class BaseFabricValue {
    */
   _impl_equals(other_unused) {
     throw FabrivalInternalError.abstractMethod('_impl_equals');
+  }
+
+  /**
+   * Subclass-specific equality check for a container (an array, a record, or
+   * an instance; see {@link #IS_CONTAINER}), called only when `other` is
+   * already known to be of the same type: compares this value's own contents
+   * with the other's, one level down, comparing each pair of values it holds
+   * with {@link #_prot_equalsOrDefer}, which puts off a pair of containers by
+   * pushing it onto `pending`, for {@link #_prot_containerEquals} to compare
+   * later.
+   *
+   * @abstract
+   * @param {BaseFabricValue} other_unused The other value.
+   * @param {Array<BaseFabricValue>} pending_unused The pairs of containers
+   *   still to compare, flat (`[a1, b1, a2, b2, ...]`), to push onto.
+   * @returns {boolean} `false` if a difference was found at this level, and
+   *   otherwise `true` (the deferred pairs being still to compare).
+   */
+  _impl_equalsShallow(other_unused, pending_unused) {
+    throw FabrivalInternalError.abstractMethod('_impl_equalsShallow');
   }
 
   /**
@@ -149,6 +174,89 @@ export class BaseFabricValue {
   }
 
   /**
+   * Compares a pair of values held by two containers, for a container's
+   * {@link #_impl_equalsShallow}: a pair of containers of the same type is
+   * pushed onto `pending`, for {@link #_prot_containerEquals} to compare
+   * later; any other pair is compared here.
+   *
+   * @param {BaseFabricValue} a The one value.
+   * @param {BaseFabricValue} b The other value.
+   * @param {Array<BaseFabricValue>} pending The pairs of containers still to
+   *   compare.
+   * @returns {boolean} `false` if the two are found to differ, and otherwise
+   *   `true` (including when they are put off).
+   */
+  _prot_equalsOrDefer(a, b, pending) {
+    if (a === b) {
+      return true;
+    }
+
+    const typeName = a.typeName;
+
+    if (typeName !== b.typeName) {
+      return false;
+    } else if (BaseFabricValue.#containerTypeNames.has(typeName)) {
+      pending.push(a, b);
+      return true;
+    }
+
+    return a.#equalsWhole(b);
+  }
+
+  /**
+   * Compares this container with another of the same type, for a container's
+   * {@link #_impl_equals}: their own contents first, and then each pair of
+   * containers found inside them, from a stack, until a difference or the
+   * end, so that values of any depth compare without recursion.
+   *
+   * @param {BaseFabricValue} other The other container.
+   * @returns {boolean} `true` iff the two are equal.
+   */
+  _prot_containerEquals(other) {
+    /** @type {Array<BaseFabricValue>} */
+    const pending = [];
+
+    if (!this._impl_equalsShallow(other, pending)) {
+      return false;
+    }
+
+    while (pending.length !== 0) {
+      const b = /** @type {BaseFabricValue} */ (pending.pop());
+      const a = /** @type {BaseFabricValue} */ (pending.pop());
+
+      if (!a.#equalsShallow(b, pending)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Compares this container's own contents with another's, of the same type,
+   * for {@link #_prot_containerEquals}: its {@link #_impl_equalsShallow}.
+   *
+   * @param {BaseFabricValue} other The other container.
+   * @param {Array<BaseFabricValue>} pending The pairs of containers still to
+   *   compare.
+   * @returns {boolean} `false` if a difference was found at this level.
+   */
+  #equalsShallow(other, pending) {
+    return this._impl_equalsShallow(other, pending);
+  }
+
+  /**
+   * Compares this value, which is not a container, with another of the same
+   * type, for {@link #_prot_equalsOrDefer}: its {@link #_impl_equals}.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {boolean} `true` iff the two are equal.
+   */
+  #equalsWhole(other) {
+    return this._impl_equals(other);
+  }
+
+  /**
    * Converts a bracket-form key to a JS array index, for the indexable types
    * (array, bytes, string), or throws the appropriate runtime error.
    *
@@ -207,6 +315,13 @@ export class BaseFabricValue {
   static HAS_PRIMITIVE_FORM = true;
 
   /**
+   * @type {boolean} Whether this class's values are containers, which hold
+   * values of their own at any depth: arrays, records, and instances, each of
+   * which overrides this, and implements {@link #_impl_equalsShallow}.
+   */
+  static IS_CONTAINER = false;
+
+  /**
    * @type {?string} The type name of this class's instances. `null` here;
    * each concrete subclass defines it.
    */
@@ -217,6 +332,13 @@ export class BaseFabricValue {
    * name.
    */
   static #classes = new Map();
+
+  /**
+   * @type {Set<string>} The type names of the registered classes whose
+   * values are containers (see {@link #IS_CONTAINER}), for telling one by its
+   * type name alone.
+   */
+  static #containerTypeNames = new Set();
 
   /**
    * @type {Map<string, { hash: (value: BaseFabricValue) => BaseFabricValue }>}
@@ -326,6 +448,10 @@ export class BaseFabricValue {
     }
 
     BaseFabricValue.#classes.set(typeName, this);
+
+    if (this.IS_CONTAINER) {
+      BaseFabricValue.#containerTypeNames.add(typeName);
+    }
   }
 
   /**

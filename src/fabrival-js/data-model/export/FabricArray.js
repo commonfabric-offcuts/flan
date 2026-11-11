@@ -104,6 +104,11 @@ export class FabricArray extends BaseFabricValue {
 
   /** @override */
   _impl_equals(other) {
+    return this._prot_containerEquals(other);
+  }
+
+  /** @override */
+  _impl_equalsShallow(other, pending) {
     const that   = /** @type {FabricArray} */ (other);
     const theirs = that.#elements;
 
@@ -122,7 +127,8 @@ export class FabricArray extends BaseFabricValue {
       if (element !== null) {
         const theirElement = theirs[items.index];
 
-        if ((theirElement === undefined) || !element.equals(theirElement)) {
+        if ((theirElement === undefined)
+            || !this._prot_equalsOrDefer(element, theirElement, pending)) {
           return false;
         }
       }
@@ -170,6 +176,9 @@ export class FabricArray extends BaseFabricValue {
   // A structural type: no primitive form.
   /** @override */
   static HAS_PRIMITIVE_FORM = false;
+
+  /** @override */
+  static IS_CONTAINER = true;
 
   /**
    * @type {number} The most elements, holes included, that an array can

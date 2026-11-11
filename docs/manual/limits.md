@@ -141,10 +141,12 @@ alike (see [nesting depth](#nesting-depth)).
   same way. Nesting through a construction's parts or through parentheses
   is not counted; it recurses, and is bounded by the engine's call stack, as
   below.
-* **Everything else.** Writing the `debug` form, `.hash`, equality, and
-  evaluation are recursive, so the depth they handle is bounded by the
-  engine's call stack; so is a writer called with less of the stack free
-  than it needs. Past the
+* **Comparing values.** The library's equality of values (`equals()`)
+  compares values of any depth, bounded only by memory: it keeps the pairs
+  still to compare in memory, not on the engine's call stack.
+* **Everything else.** Writing the `debug` form, `.hash`, and evaluation are
+  recursive, so the depth they handle is bounded by the engine's call stack;
+  so is a writer called with less of the stack free than it needs. Past the
   bound, the run ends with the engine's own error, as the engine reports it:
   V8's is usually `RangeError: Maximum call stack size exceeded`, and
   sometimes a `SyntaxError` about a regular expression.
