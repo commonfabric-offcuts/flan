@@ -589,7 +589,11 @@ per-value loop (`@this/fvi`), run in-process over a document's FVAL1 bytes as
 stdin, with every identifier string written as a symbol, evaluating `value`
 against each value and writing each result compact (`fvi-fval1-compact`) or
 indented (`fvi-fval1-indented`), timing all of `fvi`'s work but the system
-calls. Each case
+calls.
+Hashing with `.hash` (`@this/hash-fid1`, as `hash-fid1`) is another, timed
+over the values read back from compact FVAL1 (whose megabytes it reports),
+each value of a stream hashed on its own, as `fvi` hashes them.
+Each case
 is timed over five generated documents: a record-heavy array; an array of
 numbers; an array of long strings; a stream of small values, written one
 at a time, and read as one text of one value per line; and a record-heavy
@@ -628,6 +632,13 @@ another: read from FVAL1 and FVJ1, written as both, and hashed, with one
 run of holes at 2^16 through 2^32 - 1 slots so that the cost's independence
 of the length shows, and with many elements, each after a short run, after
 a long one, or after none.
+Hashing is another: SHA-256 by each implementation `@this/sha256` selects
+among (`sha256-node-<operation>` and `sha256-noble-<operation>`, skipped
+with the reason where it is not available), in one update, in 8-byte
+updates, and in 64 KiB updates, on 32 bytes, 1 KiB, and 1 MiB; the `sha256`
+algorithm on `bytes` values (`hash-sha256`); and `fid1` on `bytes` and
+`integer` values of 1 MiB and 16 MiB (`hash-fid1-bytes`,
+`hash-fid1-integer`), whose cost is per byte of the payload.
 A memory case (`kind: 'memory'`) also has its own named inputs, and a
 function that reads one of them once, sampling the heap as it goes; each
 input is measured on its own, after a garbage collection, and reported as
@@ -640,6 +651,8 @@ through the UTF-8 decoder, by the FVAL1, JSON, and FVJ1 parsers
 where holding text across chunks costs memory, which no throughput case
 shows. Arrays with holes read from FVAL1 are another
 (`array-holes-read-memory`): a short text can stand for a long array.
+Hashing 16 MiB `bytes` and `integer` values with `fid1` is another
+(`hash-fid1-memory`), reported per byte of the payload.
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
 (`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or
@@ -654,6 +667,52 @@ The generic parts live in the test tooling: the runner,
 them, and the documents, which `src/tester/bench/documents.js` makes. That module imports nothing and runs
 anywhere, so another implementation's benchmark can import it and time the
 same documents: the `labs` FVJ1 encoder and decoder, for example, under Deno.
+
+```
+scripts/dev-bench --cli [--build] [--runs=<n>] [--size=<MB>] \
+    [--only=<text>] [--keep]
+```
+
+The CLI bench runs the built `fvi` executables as child processes, to show
+what the in-process cases cannot, since those make no system calls: what
+the reads and writes themselves cost, how many there are, and when results
+go out. The executables are `out/fabrival-js/bin/fvi.js` under Node (`node`)
+and the standalone `out/node-sea/fvi` (`sea`, skipped with a note if not
+built); `--build` runs `scripts/dev-build --js --sea` first. The inputs are
+generated once per run into `out/cli-bench-<random>/` (removed afterward
+unless `--keep`), written as the in-process `fvi` cases write theirs, every
+identifier string a symbol: the stream document's small values, repeated to
+about `--size` megabytes (default 10), in compact FVAL1 (`stream`) and in
+FVJ1 (`stream-fvj1`), and the record-heavy document's records, repeated to
+about the same size, as one value (`records`). A case is named
+`<executable>/<input>/<from>-<to>/<format>`: the input arrives on stdin from
+the file (`file`), through `cat <file> |` (`pipe`), or by `--read-from`
+(`readfrom`); the output goes to `/dev/null` (`null`), a regular file
+(`file`), or `| cat > /dev/null` (`pipe`); the writer is the default
+(`indented`) or `--write-format=compact`. The combinations are those with
+distinct code paths, not the whole product; `src/tester/bench/CliBenchCase.js`
+lists them and says what each is for. `<executable>/startup` runs `fvi`
+reading nothing: the fixed cost every other run includes. Each case runs
+`--runs` times (default 3), after one warm-up run per executable, and
+reports the median as megabytes of input per second, values per second
+(every value counts, however deeply nested), and milliseconds per run, with
+the least and greatest time, and the median peak resident set size of the
+`fvi` process alone, measured by `/usr/bin/time` (`-l` on macOS, GNU `-v` on
+Linux; elsewhere it is not reported). Last, `<executable>/latency` feeds
+`cat | fvi --write-format=compact` five values, 200 milliseconds apart, and
+reports the milliseconds from writing each to reading its result. `--only`
+selects cases by name, as in the in-process bench.
+
+To read it: the first line is the load average at the start, and on a busy
+machine the numbers move together from run to run, so compare cases within
+one run, or two versions run back to back, and trust differences well
+beyond the spread. Within a run, a `file-file` case well slower than its
+`file-null` means many writes; a `stream` case much slower than `records`
+per megabyte means a cost per value, such as per-symbol work. A latency
+under a few milliseconds means each result goes out as soon as its value is
+read; tens to hundreds mean input is polled; delays that shrink by 200
+toward the last, with no startup result, mean results are held until the
+input ends.
 
 ## Placeholder
 

@@ -5,7 +5,10 @@
  * implementation's run over the same module) writes the same text. This
  * module is runtime-neutral and imports nothing, so that a benchmark of
  * another implementation (such as the `labs` FVJ1 encoder, under Deno) can
- * import it directly and time the same documents.
+ * import it directly and time the same documents. It also exports what the
+ * runners share over the documents: {@link countOf}, which counts a
+ * document's values, and {@link valueFrom}, which makes a document into
+ * library values, given the library.
  */
 
 /**
@@ -235,4 +238,63 @@ export function documents() {
       value:  tagRecordsOf(random, 5_000)
     }
   ];
+}
+
+/**
+ * Converts plain JS data to library values: numbers become floats.
+ *
+ * @param {object} library The `@this/data-model` exports.
+ * @param {*} data The data.
+ * @returns {*} The value.
+ */
+export function valueFrom(library, data) {
+  const {
+    FabricArray, FabricBoolean, FabricFloat, FabricNull, FabricRecord,
+    FabricString
+  } = library;
+
+  if (data === null) {
+    return FabricNull.INSTANCE;
+  }
+
+  switch (typeof data) {
+    case 'boolean': {
+      return FabricBoolean.from(data);
+    }
+
+    case 'number': {
+      return new FabricFloat(data);
+    }
+
+    case 'string': {
+      return new FabricString(data);
+    }
+  }
+
+  if (Array.isArray(data)) {
+    return new FabricArray(data.map((d) => valueFrom(library, d)));
+  }
+
+  return new FabricRecord(
+    Object.entries(data).map(([k, v]) => [k, valueFrom(library, v)]));
+}
+
+/**
+ * Counts the values in plain JS data, every nested one included.
+ *
+ * @param {*} data The data.
+ * @returns {number} The count.
+ */
+export function countOf(data) {
+  if ((data === null) || (typeof data !== 'object')) {
+    return 1;
+  }
+
+  let count = 1;
+
+  for (const d of Object.values(data)) {
+    count += countOf(d);
+  }
+
+  return count;
 }

@@ -18,7 +18,10 @@
  * a `run` function that reads one input once, calling a sampling function
  * as it goes; each input is measured on its own, after a garbage
  * collection, and reported as the heap's peak growth while it was read, in
- * bytes per character of its text (and the time the read took).
+ * bytes per character of its text (and the time the read took). A case of
+ * any kind which is not available where it runs (needing a host feature
+ * that is absent, say) says why in its `skipped`, and is reported as
+ * skipped.
  * Usage: `node run.js <tree-dir>
  * [--time=<ms>] [--only=<text>] [--styled] [--dump=<dir>]`, where
  * `<tree-dir>` is a built product tree under `out/` (so that its packages
@@ -38,7 +41,7 @@ import { pathToFileURL } from 'node:url';
 import { getHeapStatistics, setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 
-import { documents } from './documents.js';
+import { countOf, documents, valueFrom } from './documents.js';
 
 /**
  * Parses the command line.
@@ -75,65 +78,6 @@ function parseArgs() {
 }
 
 /**
- * Converts plain JS data to library values: numbers become floats.
- *
- * @param {object} library The `@this/data-model` exports.
- * @param {*} data The data.
- * @returns {*} The value.
- */
-function valueFrom(library, data) {
-  const {
-    FabricArray, FabricBoolean, FabricFloat, FabricNull, FabricRecord,
-    FabricString
-  } = library;
-
-  if (data === null) {
-    return FabricNull.INSTANCE;
-  }
-
-  switch (typeof data) {
-    case 'boolean': {
-      return FabricBoolean.from(data);
-    }
-
-    case 'number': {
-      return new FabricFloat(data);
-    }
-
-    case 'string': {
-      return new FabricString(data);
-    }
-  }
-
-  if (Array.isArray(data)) {
-    return new FabricArray(data.map((d) => valueFrom(library, d)));
-  }
-
-  return new FabricRecord(
-    Object.entries(data).map(([k, v]) => [k, valueFrom(library, v)]));
-}
-
-/**
- * Counts the values in plain JS data, every nested one included.
- *
- * @param {*} data The data.
- * @returns {number} The count.
- */
-function countOf(data) {
-  if ((data === null) || (typeof data !== 'object')) {
-    return 1;
-  }
-
-  let count = 1;
-
-  for (const d of Object.values(data)) {
-    count += countOf(d);
-  }
-
-  return count;
-}
-
-/**
  * Imports a module of the built tree by its path within the tree.
  *
  * @param {string} treeDir The tree.
@@ -150,8 +94,9 @@ async function importFrom(treeDir, ...path) {
  *   read?: (input: *, stream: boolean) => void,
  *   inputs?: ReadonlyArray<{ name: string, input: * }>,
  *   run?: (input: *, arg: *) => number,
- *   callsPerRun?: number }} TypeBenchCase A benchmark case, as a package's
- *   `bench/*.bench.js` exports it in `CASES`: a writing case (`write`), a
+ *   callsPerRun?: number, skipped?: string }} TypeBenchCase A benchmark
+ *   case, as a package's `bench/*.bench.js` exports it in `CASES`: a
+ *   writing case (`write`), a
  *   reading case (`kind: 'read'`, with `write`, `read`, and optionally
  *   `prepare`), a call case (`kind: 'call'`, with `inputs` and `run`, which
  *   calls the code under test `count` times on one input and returns
@@ -161,7 +106,8 @@ async function importFrom(treeDir, ...path) {
  *   (`kind: 'memory'`, with `inputs`, optionally `prepare`, which makes what
  *   is read of an input before the measuring, and `run`, which reads it
  *   once, calling the sampling function it is given as it goes, and returns
- *   the length of its text).
+ *   the length of its text). A case of any kind that is not available
+ *   here has `skipped`, saying why, in place of what it would time.
  */
 
 /**
@@ -373,7 +319,13 @@ async function main() {
     + `${'values/s'.padStart(9)} ${'ms/doc'.padStart(9)}`);
 
   for (const benchCase of cases) {
-    if (benchCase.kind === 'call') {
+    if (benchCase.skipped !== undefined) {
+      if (benchCase.name.includes(options.only)) {
+        console.log(`${benchCase.name.padEnd(40)} (skipped: `
+          + `${benchCase.skipped})`);
+      }
+      continue;
+    } else if (benchCase.kind === 'call') {
       timeCallCase(benchCase, options);
       continue;
     } else if (benchCase.kind === 'memory') {
