@@ -269,6 +269,11 @@ outside could tell, and the code does neither.
   final`.
 * `_testing_<name>()`: exists only to let unit tests break encapsulation. Only
   test files may call it, and the linter checks.
+* `_unsafe_<name>()`: lends out something an immutable value holds, uncopied
+  (`FabricBytes._unsafe_borrowBytes()`), for a caller that only reads it and
+  neither keeps nor exposes it. Only the files listed in `src/eslint.config.mjs`
+  (`unsafeAccessFiles`) may use it, and the linter checks, so that each new
+  use is a deliberate one.
 
 ### Morphemes
 

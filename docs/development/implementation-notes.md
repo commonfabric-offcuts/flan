@@ -216,6 +216,14 @@ A few measurements (with `scripts/dev-bench`) settled the details:
 * The sink's method calls cost little: an FVJ1 writer that concatenated
   directly, with no sink, was faster by less than a tenth, which is about
   the benchmark's run-to-run variation.
+* The writers encode a `bytes` value from its own storage
+  (`_unsafe_borrowBytes()`) rather than from a copy. On the `binary` bench
+  document, indented FVAL1 writing measured about 12 percent slower that way
+  in-process at the engine's default young-generation size, and 6 to 10
+  percent faster at 8 or 64 MiB, with the same number of collections but
+  costlier ones; through `fvi` it is no slower. That is the collector's
+  timing on that document, not a cost of the borrow, so nothing is shaped
+  around it.
 * String escaping checks a string with one regular expression first, and
   escapes (with a global `replace()`) only a string that needs it. Under the
   `u` flag, `\p{Cs}` matches exactly the unpaired surrogates, so the

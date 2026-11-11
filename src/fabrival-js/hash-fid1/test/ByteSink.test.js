@@ -110,7 +110,7 @@ describe('ByteSink', () => {
       expect(hex(sink.finish())).toBe(hex([0x01, ...payload, 0x02]));
       expect(recorder.calls).toStrictEqual(
         ['create', 'update 1', `update ${length}`, 'update 1', 'digest']);
-      expect(recorder.updates[1]).toBe(value.dangerouslyBorrowBytes());
+      expect(recorder.updates[1]).toBe(value._unsafe_borrowBytes());
     }
   });
 
@@ -143,7 +143,7 @@ describe('ByteSink', () => {
       expect(recorder.calls).toStrictEqual([
         'create', `update ${SIZE - room}`, `update ${room + 1}`, 'digest'
       ]);
-      expect(recorder.updates.at(-1)).toBe(value.dangerouslyBorrowBytes());
+      expect(recorder.updates.at(-1)).toBe(value._unsafe_borrowBytes());
     }
   });
 

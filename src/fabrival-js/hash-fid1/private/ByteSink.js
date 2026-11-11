@@ -115,7 +115,7 @@ export class ByteSink {
    */
   appendFabricBytes(value) {
     // Only read, here or by the hasher during `update()`, and not kept.
-    this.appendBytes(value.dangerouslyBorrowBytes());
+    this.appendBytes(value._unsafe_borrowBytes());
   }
 
   /**

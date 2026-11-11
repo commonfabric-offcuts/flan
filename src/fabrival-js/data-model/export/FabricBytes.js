@@ -7,17 +7,16 @@ import { FabricInteger } from '#x/FabricInteger';
  * A `FabricValue` of type `bytes`: an ordered sequence of bytes. The contents
  * are copied in on construction and copied out by {@link #value} and
  * {@link #copyInto}, so an instance is immutable no matter what callers do
- * with the arrays they pass in or get back. Two `dangerously*` methods skip
- * a copy, each on a promise its caller makes: {@link #dangerouslyBorrowBytes}
- * lends out the storage itself, to a caller that only reads it, and
- * {@link FabricBytes.dangerouslyAdoptBytes} takes over an array its caller
- * hands over and never uses again. The linter allows a call of either only in
- * the files it lists (`src/eslint.config.mjs`).
+ * with the arrays they pass in or get back. Two named exceptions avoid a
+ * copy: {@link FabricBytes.fromTransferred} takes over an array its caller
+ * hands over, which stays safe, and {@link #_unsafe_borrowBytes} lends the
+ * storage itself to a consumer that only reads it, which is not safe, and is
+ * allowed only where the linter permits it.
  */
 export class FabricBytes extends BaseFabricValue {
   /**
    * @type {Uint8Array} The bytes. Never exposed, except as
-   * {@link #dangerouslyBorrowBytes} lends it.
+   * {@link #_unsafe_borrowBytes} lends it.
    */
   #bytes;
 
@@ -105,23 +104,24 @@ export class FabricBytes extends BaseFabricValue {
   }
 
   /**
-   * Lends out this instance's storage: the array that holds its bytes, itself,
-   * not a copy. **Dangerous.** The array is writable (JS has no read-only
+   * Lends out this instance's storage: the array that holds its bytes,
+   * itself, not a copy. **Unsafe.** The array is writable (JS has no read-only
    * `Uint8Array`, and a `subarray()` of it would be just as writable), and
-   * writing to it changes this value, which is meant to be immutable, breaking
-   * everything that relies on that: its equality with other values, every hash
-   * of it, and every holder of it, all of whom see the change. This is for a
-   * consumer that only reads the bytes, during the call that gets them, and
-   * neither keeps the array nor hands it to anything that might keep or change
-   * it: feeding a hasher or an encoder, say, where a copy would be made only to
-   * be read once and dropped. Anything else gets a copy, from {@link #value} or
-   * {@link #copyInto}. The linter reports a call of this outside the files it
-   * lists (`src/eslint.config.mjs`), so that each new use is a deliberate one.
+   * writing to it changes this value, which is meant to be immutable,
+   * breaking everything that relies on that: its equality with other values,
+   * every hash of it, and every holder of it, all of whom see the change.
+   * This is for a consumer that only reads the bytes, during the call that
+   * gets them, and neither keeps the array nor hands it to anything that
+   * might keep or change it: feeding a hasher or an encoder, say, where a
+   * copy would be made only to be read once and dropped. Anything else gets
+   * a copy, from {@link #value} or {@link #copyInto}. The linter reports a
+   * use of an `_unsafe_*` member outside the files it allows (see
+   * `src/eslint.config.mjs`), so that each new use is a deliberate one.
    *
    * @returns {Uint8Array} The storage, to be read during the caller's call
    *   only: never written to, kept, or exposed.
    */
-  dangerouslyBorrowBytes() {
+  _unsafe_borrowBytes() {
     return this.#bytes;
   }
 
@@ -173,7 +173,7 @@ export class FabricBytes extends BaseFabricValue {
   static TYPE_NAME = 'bytes';
 
   /**
-   * @type {number} The fewest bytes {@link FabricBytes.dangerouslyAdoptBytes}
+   * @type {number} The fewest bytes {@link FabricBytes.fromTransferred}
    * takes a buffer over for: below about this, making the new buffer object
    * costs more than copying the bytes.
    */
@@ -187,25 +187,20 @@ export class FabricBytes extends BaseFabricValue {
     .transfer === 'function');
 
   /**
-   * Makes an instance which adopts the given array's bytes, which the caller
-   * hands over and must never use again: the counterpart of
-   * {@link #dangerouslyBorrowBytes}, for a caller that made the array only to
-   * construct the value from it. **Dangerous** to the caller rather than to the
-   * value: where it can, the instance takes the array's buffer over, uncopied,
-   * with `ArrayBuffer.prototype.transfer()`, which detaches the caller's array
-   * (it then reads as empty, and any other view of the same buffer with it), so
-   * that nothing but the instance can reach its storage, which stays as safe as
-   * the constructor's copy. It can when the array covers the whole of an
-   * `ArrayBuffer` (not a part, whose rest may belong to others, nor a
-   * `SharedArrayBuffer`, which cannot be detached) of at least
-   * {@link FabricBytes.#TRANSFER_MIN} bytes; otherwise it copies, as the
-   * constructor does. An empty array, often a constant shared by many users, is
-   * never taken over. Since the caller cannot tell which happened, it must
-   * treat the array as gone either way; a caller that still needs it, or that
-   * cannot be sure nothing else holds a view of its buffer, uses the
-   * constructor. The linter reports a call of this outside the files it lists
-   * (`src/eslint.config.mjs`). A buffer that can be neither detached nor told
-   * apart beforehand (a `WebAssembly.Memory`'s) makes this throw.
+   * Makes an instance from an array whose bytes the caller hands over, and
+   * so never uses again. Where it can, the instance takes the array's buffer
+   * over, uncopied, with `ArrayBuffer.prototype.transfer()`, which detaches
+   * the caller's array (it then reads as empty, and is unusable afterwards,
+   * as is any other view of the same buffer), so that nothing but the
+   * instance can reach its storage: as safe as the constructor, which copies.
+   * It can when the array covers the whole of an `ArrayBuffer` (not a part,
+   * whose rest may belong to others, nor a `SharedArrayBuffer`, which cannot
+   * be detached) of at least {@link FabricBytes.#TRANSFER_MIN} bytes;
+   * otherwise it copies, as the constructor does. An empty array, often a
+   * constant shared by many users, is never taken over. Since the caller
+   * cannot tell which happened, it must treat the array as gone either way.
+   * A buffer that can be neither detached nor told apart beforehand (a
+   * `WebAssembly.Memory`'s) makes this throw.
    *
    * Based on `labs` `base/bytes/src/buffers.ts` (the Common Fabric `labs`
    * project), whose `toOwnedUint8Array()` takes over a ceded buffer under the
@@ -214,7 +209,7 @@ export class FabricBytes extends BaseFabricValue {
    * @param {Uint8Array} bytes The bytes, handed over.
    * @returns {FabricBytes} The instance.
    */
-  static dangerouslyAdoptBytes(bytes) {
+  static fromTransferred(bytes) {
     if (!(bytes instanceof Uint8Array)) {
       throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
     }
@@ -243,9 +238,8 @@ export class FabricBytes extends BaseFabricValue {
   }
 
   /**
-   * @type {Uint8Array} An empty array, from which
-   * {@link #dangerouslyAdoptBytes} constructs an instance before giving it
-   * the buffer it takes over.
+   * @type {Uint8Array} An empty array, from which {@link #fromTransferred}
+   * constructs an instance before giving it the buffer it takes over.
    */
   static #NO_BYTES = new Uint8Array(0);
 

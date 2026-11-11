@@ -13,7 +13,7 @@ The walk writes the stream into a private `ByteSink`, a buffer of 4096 bytes
 which goes to the hasher each time it fills, so no array of the whole stream
 is built: tags, lengths, floats, and strings of up to 64 bytes are written into
 the buffer in place; and an array of bytes (an integer's, or a `bytes`
-value's own storage, which `FabricBytes.dangerouslyBorrowBytes()` lends uncopied)
+value's own storage, which `FabricBytes._unsafe_borrowBytes()` lends uncopied)
 is copied into the buffer if it fits in the space left, and otherwise goes
 to the hasher as it is. A stream which fits in the
 buffer is digested in one call, which for a small value costs less than
