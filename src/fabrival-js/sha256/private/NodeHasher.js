@@ -49,9 +49,27 @@ export class NodeHasher extends BaseHasher {
   /** @override */
   static IMPLEMENTATION_NAME = 'node';
 
+  /**
+   * @type {boolean} Whether the host has `crypto.hash()`, the one-shot
+   * digest (Node 21.7 and 20.12 on), which skips making a hash context: for
+   * a short input it takes about four fifths of the time a context does.
+   */
+  static #HAS_ONE_SHOT = (typeof nodeCrypto?.hash === 'function');
+
   /** @returns {boolean} Whether this implementation can be used here. */
   static get isAvailable() {
     return nodeCrypto !== null;
+  }
+
+  /** @override */
+  static _impl_digestOf(bytes) {
+    if (!NodeHasher.#HAS_ONE_SHOT) {
+      return super._impl_digestOf(bytes);
+    }
+
+    // `crypto.hash()` yields a `Buffer`, which may be a view of a buffer
+    // shared with others; callers get a plain `Uint8Array` of their own.
+    return new Uint8Array(nodeCrypto.hash('sha256', bytes, 'buffer'));
   }
 
   static {

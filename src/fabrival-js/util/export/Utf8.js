@@ -1,5 +1,7 @@
 import { FabrivalArgumentError } from '@this/error';
 
+import { HostUtf8Encoder } from '#p/HostUtf8Encoder';
+import { PortableUtf8Encoder } from '#p/PortableUtf8Encoder';
 import { Utf8Decoder } from '#x/Utf8Decoder';
 import { Utf8Problem } from '#x/Utf8Problem';
 
@@ -11,6 +13,13 @@ export class Utf8 {
   //
   // Static members
   //
+
+  /**
+   * @type {typeof HostUtf8Encoder|typeof PortableUtf8Encoder} The encoder
+   * {@link Utf8.encode} uses: the host's where it is available.
+   */
+  static #ENCODER =
+    HostUtf8Encoder.isAvailable ? HostUtf8Encoder : PortableUtf8Encoder;
 
   /**
    * Decodes bytes as UTF-8, or throws a syntax error locating the first
@@ -35,9 +44,10 @@ export class Utf8 {
    * encoded as the three bytes UTF-8 would use for a code point of that
    * value, rather than being replaced or rejected. Text with no unpaired
    * surrogate encodes exactly as UTF-8. This is the encoding the `fid1`
-   * hash byte stream requires for strings. Based on the encoding procedure
-   * of RFC 3629 section 3 (the one-through-four-byte forms by code point
-   * range), generalized to unpaired surrogates as WTF-8 specifies.
+   * hash byte stream requires for strings. The host's `TextEncoder` does
+   * the encoding where there is one (`HostUtf8Encoder`), and a loop in plain
+   * ECMAScript does it elsewhere (`PortableUtf8Encoder`); both give the same
+   * bytes.
    *
    * @param {string} text The text.
    * @returns {Uint8Array} The bytes.
@@ -47,35 +57,34 @@ export class Utf8 {
       throw FabrivalArgumentError.mustBe('text', 'string');
     }
 
-    // Worst case is three bytes per code unit.
-    const result = new Uint8Array(text.length * 3);
-    let   at     = 0;
+    return Utf8.#ENCODER.encode(text);
+  }
 
-    for (const char of text) {
-      // `char` is one code point: one code unit, or a surrogate pair.
-      const cp = (char.length === 1)
-        ? char.charCodeAt(0)
-        : 0x10000 + ((char.charCodeAt(0) - 0xd800) << 10)
-          + (char.charCodeAt(1) - 0xdc00);
-
-      if (cp <= 0x7f) {
-        result[at++] = cp;
-      } else if (cp <= 0x7ff) {
-        result[at++] = 0xc0 | (cp >>> 6);
-        result[at++] = 0x80 | (cp & 0x3f);
-      } else if (cp <= 0xffff) {
-        result[at++] = 0xe0 | (cp >>> 12);
-        result[at++] = 0x80 | ((cp >>> 6) & 0x3f);
-        result[at++] = 0x80 | (cp & 0x3f);
-      } else {
-        result[at++] = 0xf0 | (cp >>> 18);
-        result[at++] = 0x80 | ((cp >>> 12) & 0x3f);
-        result[at++] = 0x80 | ((cp >>> 6) & 0x3f);
-        result[at++] = 0x80 | (cp & 0x3f);
-      }
+  /**
+   * Encodes text as {@link Utf8.encode} does, into part of a byte array the
+   * caller has, as long as the bytes fit there. This is a loop over the
+   * text's code units (`PortableUtf8Encoder`), which for short text costs
+   * less than a call to the host's encoder; it suits text of up to a few
+   * dozen code units, such as the strings the `fid1` byte stream holds
+   * directly.
+   *
+   * @param {string} text The text.
+   * @param {Uint8Array} target The array to write into.
+   * @param {number} start Index in `target` of the first byte to write.
+   * @param {number} end Index in `target` just past the last byte which may
+   *   be written; at most `target.length`.
+   * @returns {number} How many bytes were written, or `-1` if the encoding
+   *   does not fit, in which case some of `[start, end)` may have been
+   *   written.
+   */
+  static encodeInto(text, target, start, end) {
+    if (typeof text !== 'string') {
+      throw FabrivalArgumentError.mustBe('text', 'string');
+    } else if (!(target instanceof Uint8Array)) {
+      throw FabrivalArgumentError.mustBe('target', 'Uint8Array');
     }
 
-    return result.slice(0, at);
+    return PortableUtf8Encoder.encodeInto(text, target, start, end);
   }
 
   /**

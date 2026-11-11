@@ -63,6 +63,15 @@ describe('Sha256', () => {
       expect(hex(Sha256.digest(ascii(text)))).toBe(want);
     });
 
+    test('digests in one call as an incremental hasher does', () => {
+      for (const size of [0, 1, 64, 65, 5000]) {
+        const bytes = Uint8Array.from({ length: size }, (_unused, i) => i);
+
+        expect(hex(Sha256.digest(bytes)))
+          .toBe(hex(Sha256.create().update(bytes).digest()));
+      }
+    });
+
     test('yields a plain `Uint8Array`', () => {
       const digest = Sha256.digest(ascii('abc'));
 
@@ -99,6 +108,34 @@ describe.each(IMPLEMENTATIONS)('$name implementation', ({ name, Hasher }) => {
     hasher.update(new Uint8Array(0));
 
     expect(hex(hasher.digest())).toBe(want);
+  });
+
+  test('digests in one call (`digestOf()`) as an instance does', () => {
+    // Sizes around SHA-256's 64-byte block and its 56-byte padding limit,
+    // and larger ones.
+    for (const size of [0, 1, 55, 56, 63, 64, 65, 1000, 4096, 100_003]) {
+      const bytes = Uint8Array.from({ length: size }, (_unused, i) => i * 7);
+      const want  = hex(new Hasher().update(bytes).digest());
+
+      expect(hex(Hasher.digestOf(bytes))).toBe(want);
+      expect(hex(Hasher.digestOf(bytes.subarray(0)))).toBe(want);
+    }
+
+    for (const [text, want] of VECTORS) {
+      expect(hex(Hasher.digestOf(ascii(text)))).toBe(want);
+    }
+  });
+
+  test('yields a plain `Uint8Array` of its own from `digestOf()`', () => {
+    const first  = Hasher.digestOf(ascii('abc'));
+    const second = Hasher.digestOf(ascii('abc'));
+
+    expect(Object.getPrototypeOf(first)).toBe(Uint8Array.prototype);
+    expect(first.length).toBe(32);
+    expect(first.byteOffset).toBe(0);
+    expect(first.buffer.byteLength).toBe(32);
+    first.fill(0);
+    expect(hex(second)).toBe(VECTORS[1][1]);
   });
 
   test('yields a plain `Uint8Array` and takes its digest only once', () => {

@@ -66,14 +66,15 @@ export class Sha256 {
   }
 
   /**
-   * Computes the digest of bytes.
+   * Computes the digest of bytes, in one call, through the implementation's
+   * one-shot digest where it has one (`crypto.hash()` under Node).
    *
    * @param {Uint8Array} bytes The bytes.
    * @returns {Uint8Array} The 32-byte digest.
    * @throws {FabrivalArgumentError} Thrown if not yet initialized.
    */
   static digest(bytes) {
-    return Sha256.create().update(bytes).digest();
+    return Sha256.#readyHasher().digestOf(bytes);
   }
 
   /**

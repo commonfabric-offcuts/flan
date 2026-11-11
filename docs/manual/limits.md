@@ -121,10 +121,12 @@ bounded by the engine's call stack. Past the bound, the run ends with
 | FVJ1 arrays, read | about 2,900 levels |
 | FVJ1 arrays, read and written back as FVJ1 | about 2,700 levels |
 | FVJ1 instances, each the state of the next | about 2,200 levels |
-| `.hash` of nested arrays | about 2,200 levels |
 | A Flan program: a literal of nested arrays | about 1,900 levels |
 | A Flan program: nested parentheses | about 1,400 levels |
 | A Flan program: nested constructions, as in `[([(...)])]` | about 580 levels |
+
+Hashing (`.hash` and `.hashUsing()`) walks a value without recursing, so it
+has no bound on depth of its own: a value hashes however deep it is.
 
 ### Sizes
 
@@ -204,6 +206,12 @@ bounded by the engine's call stack. Past the bound, the run ends with
   digits (2^30 bits) reads in about 3 seconds and 1.3 GiB; a decimal literal
   is slower to convert, and one of 10 million digits reads in about 4
   seconds and 150 MiB.
+* **Hashing.** `.hash` feeds a value's byte stream to SHA-256 as it walks
+  the value, so beyond the value it takes memory of a fixed size, and time
+  in proportion to the stream: the bytes of a `bytes` value hash at about 2
+  GB per second (one of 64 MiB adds about 30 milliseconds to reading it), and
+  a value of many small parts at about 150 MB per second of its compact FVAL1
+  text.
 * **Heap and engine bounds met first.** A few paths meet other bounds
   before these. Writing a string with color (`--tty-color=on`) takes about
   100 bytes of heap per character, so that one of 64 million characters

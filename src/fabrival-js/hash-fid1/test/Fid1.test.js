@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricArray, FabricBytes, FabricDurationDay,
+  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricDurationDay,
   FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
   FabricGlobals, FabricHash, FabricInstance, FabricInteger, FabricKeyPair,
   FabricNull, FabricRecord, FabricRegExp, FabricString, FabricSymbol,
@@ -9,6 +9,8 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
 import { Utf8 } from '@this/util';
+
+import { ByteSink } from '#p/ByteSink';
 
 const hex    = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const stream = (value) => hex(Fid1.streamOf(value)).replace(/(..)/g, '$1 ').trim();
@@ -171,5 +173,641 @@ describe('Fid1', () => {
     expect(() => str('x').hashUsing('md5')).toThrow(FabrivalRuntimeError);
     expect(() => str('x').hashUsing('md5')).toThrow('Unknown hash algorithm: `md5`.');
     expect(() => str('x').hashUsing(1)).toThrow(FabrivalArgumentError);
+  });
+});
+
+/**
+ * Encodes text as WTF-8 by the definition, a code point at a time.
+ *
+ * @param {string} text The text.
+ * @returns {Array<number>} The bytes.
+ */
+function referenceWtf8(text) {
+  const result = [];
+
+  // `for...of` yields each code point, an unpaired surrogate as its own.
+  for (const char of text) {
+    const cp = char.codePointAt(0) ?? 0;
+
+    if (cp < 0x80) {
+      result.push(cp);
+    } else if (cp < 0x800) {
+      result.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+    } else if (cp < 0x10000) {
+      result.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f),
+        0x80 | (cp & 0x3f));
+    } else {
+      result.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f),
+        0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Compares two byte arrays in byte order.
+ *
+ * @param {Array<number>} a One.
+ * @param {Array<number>} b The other.
+ * @returns {number} Negative, zero, or positive, as `a` sorts before, with,
+ *   or after `b`.
+ */
+function compareBytes(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] !== b[i]) {
+      return a[i] - b[i];
+    }
+  }
+
+  return a.length - b.length;
+}
+
+/**
+ * Makes the minimal two's-complement big-endian bytes of an integer, through
+ * its hex digits.
+ *
+ * @param {bigint} n The integer.
+ * @returns {Array<number>} The bytes.
+ */
+function referenceIntegerBytes(n) {
+  const magnitude = (n < 0n) ? (-n - 1n) : n;
+  const bitLength = (magnitude === 0n) ? 0 : magnitude.toString(2).length;
+  const count     = Math.floor(bitLength / 8) + 1;
+  const digits    = BigInt.asUintN(count * 8, n).toString(16)
+    .padStart(count * 2, '0');
+
+  return Array.from({ length: count },
+    (_unused, i) => parseInt(digits.slice(i * 2, (i * 2) + 2), 16));
+}
+
+/**
+ * Builds the whole `fid1` byte stream of a value, the plain way, by the
+ * manual's hashing page: the reference that `Fid1` is checked against.
+ *
+ * @param {BaseFabricValue} value The value.
+ * @returns {Array<number>} The stream.
+ */
+function referenceStream(value) {
+  const out = [];
+
+  const leb = (n) => {
+    let rest = n;
+    do {
+      const low = rest % 128;
+      rest = Math.floor(rest / 128);
+      out.push((rest === 0) ? low : (low | 0x80));
+    } while (rest !== 0);
+  };
+  const raw = (data) => {
+    for (const b of data) {
+      out.push(b);
+    }
+  };
+  const text = (t) => {
+    const encoded = referenceWtf8(t);
+
+    if (encoded.length <= 64) {
+      out.push(0x24);
+      leb(encoded.length);
+      raw(encoded);
+    } else {
+      out.push(0xf0);
+      raw(Sha256.digest(Uint8Array.from(encoded)));
+    }
+  };
+  const textOrNull = (t) => {
+    if (t === null) {
+      out.push(0x20);
+    } else {
+      text(t);
+    }
+  };
+  const integer = (tag, n) => {
+    const encoded = referenceIntegerBytes(n);
+    out.push(tag);
+    leb(encoded.length);
+    raw(encoded);
+  };
+  const byteValue = (b) => {
+    out.push(0x25);
+    leb(b.length);
+    raw(b.value);
+  };
+  const walk = (v) => {
+    switch (v.typeName) {
+      case 'array': {
+        out.push(0x10);
+        for (let i = 0; i < v.length;) {
+          if (v.getOrNull(i) === null) {
+            let run = 0;
+            while ((i < v.length) && (v.getOrNull(i) === null)) {
+              run++;
+              i++;
+            }
+            out.push(0x01);
+            leb(run);
+          } else {
+            walk(v.getOrNull(i));
+            i++;
+          }
+        }
+        out.push(0x00);
+        break;
+      }
+
+      case 'boolean': {
+        out.push(0x22, v.value ? 1 : 0);
+        break;
+      }
+
+      case 'bytes': {
+        byteValue(v);
+        break;
+      }
+
+      case 'durationDay': {
+        integer(0x2f, v.value);
+        break;
+      }
+
+      case 'durationNsec': {
+        integer(0x2e, v.value);
+        break;
+      }
+
+      case 'epochDay': {
+        integer(0x28, v.value);
+        break;
+      }
+
+      case 'epochNsec': {
+        integer(0x27, v.value);
+        break;
+      }
+
+      case 'float': {
+        const view = new DataView(new ArrayBuffer(8));
+        view.setFloat64(0, Number.isNaN(v.value) ? NaN : v.value);
+        out.push(0x23);
+        raw(Number.isNaN(v.value)
+          ? [0x7f, 0xf8, 0, 0, 0, 0, 0, 0]
+          : new Uint8Array(view.buffer));
+        break;
+      }
+
+      case 'hash': {
+        out.push(0x29);
+        text(v.tag.string);
+        leb(v.bytes.length);
+        raw(v.bytes.value);
+        break;
+      }
+
+      case 'instance': {
+        out.push(0x12);
+        text(v.tag.string);
+        walk(v.payload);
+        break;
+      }
+
+      case 'integer': {
+        integer(0x26, v.value);
+        break;
+      }
+
+      case 'keyPair': {
+        out.push(0x2c);
+        text(v.algorithm);
+        byteValue(v.publicKey);
+        byteValue(v.privateKey);
+        break;
+      }
+
+      case 'null': {
+        out.push(0x20);
+        break;
+      }
+
+      case 'record': {
+        const keys = [...v.sortedKeys]
+          .sort((a, b) => compareBytes(referenceWtf8(a), referenceWtf8(b)));
+        out.push(0x11);
+        for (const key of keys) {
+          text(key);
+          walk(v.getOrNull(key));
+        }
+        out.push(0x00);
+        break;
+      }
+
+      case 'regExp': {
+        out.push(0x2b);
+        text(v.source);
+        text(v.flags);
+        text(v.flavor);
+        break;
+      }
+
+      case 'string': {
+        text(v.value);
+        break;
+      }
+
+      case 'symbol': {
+        out.push(0x2a);
+        text(v.string);
+        break;
+      }
+
+      case 'unavailable': {
+        out.push(0x2d);
+        text(v.reason);
+        textOrNull(v.errorKind);
+        textOrNull(v.errorMessage);
+        break;
+      }
+
+      case 'undefined': {
+        out.push(0x21);
+        break;
+      }
+
+      default: {
+        throw new Error(`Unexpected type: ${v.typeName}`);
+      }
+    }
+  };
+
+  walk(value);
+  return out;
+}
+
+/**
+ * Makes a deterministic pseudo-random number generator: Tommy Ettinger's
+ * `mulberry32`, as in the benchmark documents.
+ *
+ * @param {number} seed The seed.
+ * @returns {() => number} A function returning floats in `[0, 1)`.
+ */
+function randomFrom(seed) {
+  let state = seed >>> 0;
+
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** @type {number} The sink's buffer size, around which sizes cluster. */
+const SIZE = ByteSink.BUFFER_SIZE;
+
+/**
+ * @type {Array<number>} Lengths at the internal boundaries: the direct
+ * string form's limit, and the sink's buffer size and its multiples.
+ */
+const BOUNDARY_LENGTHS = [
+  63, 64, 65, SIZE - 1, SIZE, SIZE + 1, (2 * SIZE) - 1, 2 * SIZE,
+  (2 * SIZE) + 1, (3 * SIZE) + 5
+];
+
+/**
+ * Makes the generators of random values.
+ *
+ * @param {() => number} random The generator of numbers.
+ * @returns {{ value: (depth: number) => BaseFabricValue,
+ *   text: (length: number) => string,
+ *   bytesValue: (length: number) => FabricBytes,
+ *   integer: (byteLength: number) => bigint,
+ *   length: () => number }} The generators.
+ */
+function generatorsOf(random) {
+  const below  = (n) => Math.floor(random() * n);
+  const pieces = [
+    'a', 'k', '~', ' ', '\u0000', '\u007f', '\u0080', 'é', '\u07ff', '\u0800',
+    '€', '\ue000', '\uffff', '\u{10000}', '\u{1f600}', '\u{10ffff}', '\ud800',
+    '\udbff', '\udc00', '\udfff'
+  ];
+
+  const length = () => ((random() < 0.9)
+    ? below(90)
+    : BOUNDARY_LENGTHS[below(BOUNDARY_LENGTHS.length)]);
+  const text = (n) => {
+    // Mostly ASCII, so that text of every length occurs in the direct form.
+    let result = '';
+    while (result.length < n) {
+      result += (random() < 0.7)
+        ? String.fromCharCode(0x20 + below(0x5f))
+        : pieces[below(pieces.length)];
+    }
+    return result.slice(0, n);
+  };
+  const bytesValue = (n) =>
+    new FabricBytes(Uint8Array.from({ length: n }, () => below(256)));
+  const integer = (n) => {
+    const digits = Array.from({ length: n },
+      () => below(256).toString(16).padStart(2, '0')).join('');
+    const magnitude = BigInt(`0x0${digits}`);
+    return (random() < 0.5) ? -magnitude : magnitude;
+  };
+  const smallLength = () => ((random() < 0.95) ? below(20) : length());
+
+  const value = (depth) => {
+    const kinds = (depth > 0) ? 22 : 18;
+
+    switch (below(kinds)) {
+      case 0: {
+        return FabricNull.INSTANCE;
+      }
+
+      case 1: {
+        return FabricUndefined.INSTANCE;
+      }
+
+      case 2: {
+        return FabricBoolean.from(random() < 0.5);
+      }
+
+      case 3: {
+        const special = [0, -0, NaN, Infinity, -Infinity, 5e-324, 1.5];
+        return float((random() < 0.3)
+          ? special[below(special.length)]
+          : (random() - 0.5) * (2 ** below(80)));
+      }
+
+      case 4: {
+        return int(integer(smallLength()));
+      }
+
+      case 5:
+      case 6: {
+        return str(text(length()));
+      }
+
+      case 7: {
+        return bytesValue(length());
+      }
+
+      case 8: {
+        return sym(text(below(70)));
+      }
+
+      case 9: {
+        return new FabricHash(sym(text(below(10))), bytesValue(1 + below(40)));
+      }
+
+      case 10: {
+        return new FabricEpochNsec(integer(below(12)));
+      }
+
+      case 11: {
+        return new FabricEpochDay(integer(below(5)));
+      }
+
+      case 12: {
+        return new FabricDurationNsec(integer(below(12)));
+      }
+
+      case 13: {
+        return new FabricDurationDay(integer(below(5)));
+      }
+
+      case 14: {
+        return new FabricRegExp(text(below(80)), text(below(4)), 'es2025');
+      }
+
+      case 15: {
+        return new FabricKeyPair(text(1 + below(10)), bytesValue(below(40)),
+          bytesValue(below(70)));
+      }
+
+      case 16: {
+        return (random() < 0.5)
+          ? new FabricUnavailable('pending')
+          : new FabricUnavailable('error', 'network',
+            (random() < 0.5) ? null : text(below(80)));
+      }
+
+      case 17: {
+        return str(text(below(66)));
+      }
+
+      case 18:
+      case 19: {
+        const builder = new FabricArray.Builder();
+        const count   = below(12);
+        for (let i = 0; i < count; i++) {
+          if (random() < 0.25) {
+            const runs = [1, 2, 127, 128, 129, 16_383, 16_384, 70_000];
+            builder.addHoles((random() < 0.8)
+              ? 1 + below(5)
+              : runs[below(runs.length)]);
+          } else {
+            builder.addElement(value(depth - 1));
+          }
+        }
+        return builder.build();
+      }
+
+      case 20: {
+        const entries = [];
+        const count   = below(10);
+        for (let i = 0; i < count; i++) {
+          entries.push([text(below(8)), value(depth - 1)]);
+        }
+        return new FabricRecord(entries);
+      }
+
+      default: {
+        return new FabricInstance(sym(text(1 + below(12))), value(depth - 1));
+      }
+    }
+  };
+
+  return { value, text, bytesValue, integer, length };
+}
+
+/**
+ * Checks `Fid1` against the reference on a value: the stream, byte for byte,
+ * and the digest, against one digest of the reference's whole stream.
+ *
+ * @param {BaseFabricValue} value The value.
+ */
+function expectAsReference(value) {
+  const want       = Uint8Array.from(referenceStream(value));
+  const wantDigest = hex(Sha256.digest(want));
+  const got        = Fid1.streamOf(value);
+
+  if (want.length <= 2000) {
+    // Short enough that a difference is worth seeing byte by byte.
+    expect(hex(got)).toBe(hex(want));
+  }
+
+  expect(hex(Sha256.digest(got))).toBe(wantDigest);
+  expect(hex(Fid1.digestOf(value))).toBe(wantDigest);
+}
+
+describe('Fid1, against a reference built the plain way', () => {
+  test('agrees on seeded random values', () => {
+    const { value } = generatorsOf(randomFrom(0xf1d1));
+
+    for (let i = 0; i < 400; i++) {
+      expectAsReference(value(3));
+    }
+  });
+
+  test('agrees on values of every type at the boundary lengths', () => {
+    const { text, bytesValue, integer } = generatorsOf(randomFrom(0xb0b));
+
+    for (const length of [0, 1, ...BOUNDARY_LENGTHS]) {
+      expectAsReference(str('x'.repeat(length)));
+      expectAsReference(str(text(length)));
+      expectAsReference(str('é'.repeat(Math.ceil(length / 2))));
+      expectAsReference(str('\u{1f600}'.repeat(Math.ceil(length / 4))));
+      expectAsReference(str('\ud800'.repeat(Math.ceil(length / 3))));
+      expectAsReference(bytesValue(length));
+      expectAsReference(int(integer(length)));
+      expectAsReference(new FabricHash(sym('t'), bytesValue(length + 1)));
+      expectAsReference(arr(hole(length + 1), int(1n)));
+    }
+  });
+
+  test('agrees on every piece straddling the end of the sink\'s buffer', () => {
+    const { bytesValue, text, integer } = generatorsOf(randomFrom(0x5eed));
+    const pieces = [
+      float(-1.25), float(NaN), str(''), str('k'.repeat(64)),
+      str('\u{1f600}'.repeat(16)), str('é'.repeat(40)), str('\ud800'),
+      str(text(500)), int(integer(3)), int(integer(SIZE + 2)), bytesValue(5),
+      bytesValue(SIZE + 3), arr(hole(300), int(-1n)),
+      rec({ b: int(1n), a: str('x') }),
+      new FabricInstance(sym('Map@1'), arr()),
+      new FabricHash(sym('fid1'), bytesValue(32))
+    ];
+    const lebLength = (n) => Math.max(1, Math.ceil(Math.log2(n + 1) / 7));
+
+    const rooms = new Map([
+      [SIZE, Array.from({ length: 71 }, (_unused, i) => i)],
+      [2 * SIZE, [0, 1, 7, 8, 9, 31, 32, 33, 63, 64, 65, 66]]
+    ]);
+
+    for (const [target, targetRooms] of rooms) {
+      for (const room of targetRooms) {
+        // A leading `bytes` whose stream ends `room` bytes short of the
+        // target: the array's tag, the bytes' tag, its length, and its
+        // payload.
+        let payload = target - room - 4;
+        while ((2 + lebLength(payload) + payload) > (target - room)) {
+          payload--;
+        }
+        while ((2 + lebLength(payload) + payload) < (target - room)) {
+          payload++;
+        }
+        const filler = bytesValue(payload);
+
+        for (const piece of pieces) {
+          expectAsReference(arr(filler, piece, float(2)));
+        }
+      }
+    }
+  });
+
+  test('agrees on long strings, with surrogates where they are encoded in pieces', () => {
+    // `Fid1` encodes a string longer than 64 Ki code units a piece of that
+    // many at a time; each case puts a pair, half of one, or an unpaired
+    // surrogate at or around the end of a piece.
+    const chunk = 64 * 1024;
+    const { text } = generatorsOf(randomFrom(0x10ff));
+    const around = (at, inner) =>
+      `${'a'.repeat(at)}${inner}${'b'.repeat((2 * chunk) - at)}`;
+
+    const starts = [chunk - 2, chunk - 1, chunk, chunk + 1, (2 * chunk) - 1];
+
+    for (const at of starts) {
+      for (const inner of ['\u{1f600}', '\ud800', '\udc00', '\ud800\ud800\udc00',
+        '\udc00\ud800', 'é€']) {
+        expectAsReference(str(around(at, inner)));
+      }
+    }
+
+    expectAsReference(str('\u{1f600}'.repeat(chunk)));
+    expectAsReference(str(`x${'\u{1f600}'.repeat(chunk)}`));
+    expectAsReference(str('\ud800'.repeat(chunk + 1)));
+    expectAsReference(str(text((3 * chunk) + 7)));
+    expectAsReference(str('z'.repeat(chunk)));
+    expectAsReference(str('z'.repeat(chunk + 1)));
+  });
+
+  test('agrees on records whose keys need sorting', () => {
+    const { text } = generatorsOf(randomFrom(0x50f7));
+
+    for (let i = 0; i < 50; i++) {
+      const entries = Array.from({ length: 1 + (i * 7) },
+        (_unused, j) => [text(j % 9), int(BigInt(j))]);
+      expectAsReference(new FabricRecord(entries));
+    }
+
+    expectAsReference(rec({ '\u{10000}': int(1n), '\ue000': int(2n), '\ud800': int(3n),
+      '\udc00': int(4n), '': int(5n), 'é': int(6n) }));
+  });
+
+  test('hashes a value of any depth: 100,000 levels of each container', () => {
+    const DEPTH = 100_000;
+    const leaf  = int(7n);
+    const kinds = {
+      array:    { wrap: (v) => arr(v), open: [0x10], close: [0x00] },
+      record:   {
+        wrap:  (v) => new FabricRecord([['k', v]]),
+        open:  [0x11, 0x24, 0x01, 0x6b],
+        close: [0x00]
+      },
+      instance: {
+        wrap:  (v) => new FabricInstance(sym('T@1'), v),
+        open:  [0x12, 0x24, 0x03, 0x54, 0x40, 0x31],
+        close: []
+      }
+    };
+    const kindNames = Object.keys(kinds);
+
+    for (const pattern of [...kindNames.map((k) => [k]), kindNames]) {
+      // Built from the inside out; level `i` (from the outside) is of kind
+      // `pattern[i % pattern.length]`.
+      let value = leaf;
+      for (let i = DEPTH - 1; i >= 0; i--) {
+        value = kinds[pattern[i % pattern.length]].wrap(value);
+      }
+
+      const want = [];
+      for (let i = 0; i < DEPTH; i++) {
+        want.push(...kinds[pattern[i % pattern.length]].open);
+      }
+      want.push(0x26, 0x01, 0x07);
+      for (let i = DEPTH - 1; i >= 0; i--) {
+        want.push(...kinds[pattern[i % pattern.length]].close);
+      }
+      const wantDigest = hex(Sha256.digest(Uint8Array.from(want)));
+
+      expect(hex(Sha256.digest(Fid1.streamOf(value)))).toBe(wantDigest);
+      expect(hex(Fid1.digestOf(value))).toBe(wantDigest);
+      expect(hex(value.hashUsing('fid1').bytes.value)).toBe(wantDigest);
+    }
+  });
+
+  test('agrees on deep-ish nesting', () => {
+    /** @type {BaseFabricValue} */
+    let value = str('leaf');
+    for (let i = 0; i < 100; i++) {
+      if ((i % 3) === 0) {
+        value = arr(value, hole(i + 1));
+      } else if ((i % 3) === 1) {
+        value = rec({ [`k${i}`]: value });
+      } else {
+        value = new FabricInstance(sym(`T${i}@1`), value);
+      }
+    }
+
+    expectAsReference(value);
   });
 });
