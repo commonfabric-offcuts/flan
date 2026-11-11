@@ -81,7 +81,8 @@ the tools' purpose), and possible future types such as a set and a map.
   format (`2-hash-byte-format.md`), and the conformance fixtures this project
   imports; `1-fabric-values.md` defines the values themselves.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv) (Dan Bornstein): the
-  source of this project's code style, package layout, and lint configuration.
+  source of this project's code style, package layout, lint configuration,
+  and checked-in `npm` lockfiles.
 * Specifications the implementation adheres to, each cited by the package that
   uses it: FIPS 180-4 (SHA-256), RFC 3629 and the Unicode Standard section 3.9
   (UTF-8), RFC 4648 section 5 (base64url), RFC 8259 (JSON), ECMA-262 (number

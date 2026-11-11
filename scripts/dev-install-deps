@@ -1,12 +1,14 @@
 #!/bin/bash
 #
-# Installs the project-local development dependencies. This is the one dev
-# script that reaches the network (besides `scripts/dev-check-prerequisites
-# --install`, for the system toolchain); after it has run, every other dev
-# script works with networking blocked. See "First-time setup" in
+# Installs the project-local development dependencies, at the versions the
+# checked-in lockfiles pin, and is the one way to update those lockfiles. This
+# is the one dev script that reaches the network (besides
+# `scripts/dev-check-prerequisites --install`, for the system toolchain); after
+# it has run, every other dev script works with networking blocked. See
+# "First-time setup" and "Dependency versions" in
 # `docs/development/building.md`.
 #
-#     scripts/dev-install-deps [--dry-run] [--reinstall] [--help]
+#     scripts/dev-install-deps [--dry-run] [--reinstall] [--update | --upgrade]
 #
 # First checks the system toolchain with `scripts/dev-check-prerequisites`,
 # and stops if anything is missing (that script's `--install` installs the
@@ -14,19 +16,34 @@
 #
 # * The `npm` packages of each `npm` tree under `out/`: the test tooling
 #   (`out/tester`), the library tree (`out/fabrival-js`), the linter
-#   (`out/lint`), and the typechecker (`out/typecheck`), each against the same
-#   generated manifest that `scripts/dev-build`, `scripts/dev-lint`, and
-#   `scripts/dev-typecheck` check the install against.
-# * Playwright's Chromium, into Playwright's own cache.
+#   (`out/lint`), and the typechecker (`out/typecheck`). Each is installed with
+#   `npm ci`, exactly as the tree's checked-in `package-lock.json` pins it,
+#   against the same generated manifest that `scripts/dev-build`,
+#   `scripts/dev-lint`, and `scripts/dev-typecheck` check the install against.
+#   A lockfile that was not made from its manifest (a declared range changed
+#   without `--update`) is an error, and nothing is installed for that tree.
+# * Playwright's Chromium, into Playwright's own cache, at the revision the
+#   installed Playwright names.
 # * The official Node build that the standalone binary is built with, into
 #   `out/node-sea/node-dist/`, if the installed Node cannot build it.
-# * The crates of the Rust workspace, for every target, into Cargo's cache.
+# * The crates of the Rust workspace, for every target, at the versions its
+#   `Cargo.lock` pins, into Cargo's cache.
 #
 # A second run finds everything in place and only verifies. `--dry-run`
 # reports each step and whether it would run, and installs nothing.
 # `--reinstall` reinstalls the `npm` trees from scratch. `scripts/dev-build
 # --clean` keeps what this installs into `out/`; `scripts/dev-clean` removes
 # it.
+#
+# `--update` first rewrites each lockfile to agree with its manifest (the
+# `npm` trees' and the Rust workspace's), keeping every pinned version that
+# the manifest still allows; run it after changing a declared dependency.
+# `--upgrade` first rewrites each lockfile with every dependency at the newest
+# version its declared range allows. Either then installs as above. These are
+# the only operations that change a checked-in lockfile; commit the result.
+# Based on the `lactoserv` project's checked-in lockfiles
+# (https://github.com/danfuzz/lactoserv), with installing and updating
+# separated.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -37,11 +54,14 @@
 
 dryRun=0
 doReinstall=0
+updateHow=''
 
 for arg in "$@"; do
     case "${arg}" in
         --dry-run)   dryRun=1 ;;
         --reinstall) doReinstall=1 ;;
+        --update)    updateHow='keep' ;;
+        --upgrade)   updateHow='newest' ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -82,7 +102,7 @@ function item-label {
 function item-command {
     case "$1" in
         npm:*)
-            echo "cd out/${1#npm:} && npm install --no-audit --no-fund"
+            echo "cd out/${1#npm:} && npm ci --no-audit --no-fund"
             ;;
         playwright)
             echo 'node out/tester/node_modules/playwright/cli.js install chromium'
@@ -91,7 +111,7 @@ function item-command {
             echo 'node src/tester/build/sea-node.js --fetch out/node-sea/node-dist'
             ;;
         cargo)
-            echo 'cd src/fabrival-rust && cargo fetch'
+            echo 'cd src/fabrival-rust && cargo --locked fetch'
             ;;
     esac
 }
@@ -133,6 +153,9 @@ function run-step {
     printf '         %s\n' "$(item-command "${item}")"
 
     if (( dryRun )); then
+        if [[ ${item} == npm:* ]]; then
+            check-npm-tree-lockfile "${item#npm:}" | sed 's/^/         /'
+        fi
         echo '         (dry run; not executed)'
         return 0
     fi
@@ -161,13 +184,31 @@ if ! "${projectDir}/scripts/dev-check-prerequisites"; then
     fi
 fi
 
-echo ''
-echo '=== Project dependencies'
-
 # The manifests that the installs are made against.
 for tree in "${npmTrees[@]}"; do
     write-npm-tree-manifest "${tree}" || exit "$?"
 done
+
+if [[ ${updateHow} != '' ]]; then
+    echo ''
+    if [[ ${updateHow} == 'keep' ]]; then
+        echo '=== Lockfiles (update to agree with the manifests)'
+    else
+        echo '=== Lockfiles (upgrade to the newest versions in range)'
+    fi
+
+    if (( dryRun )); then
+        echo '(dry run; lockfiles not changed)'
+    else
+        for tree in "${npmTrees[@]}"; do
+            update-npm-tree-lockfile "${tree}" "${updateHow}" || exit "$?"
+        done
+        update-cargo-lockfile "${updateHow}" || exit "$?"
+    fi
+fi
+
+echo ''
+echo '=== Project dependencies'
 
 if (( doReinstall )); then
     for tree in "${npmTrees[@]}"; do
