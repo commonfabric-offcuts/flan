@@ -15,11 +15,12 @@
 # megabytes of text per second and values per second; and the
 # micro-benchmarks among them (the tag syntax predicates, parsing an
 # identifier-dense Flan program, and the terminal renderer wrapping very
-# long lines, and measuring the display width of ordinary lines and of
-# unterminated control strings, and the base64url, hex, and two's-complement
-# byte codecs), each over its own inputs, reporting
-# nanoseconds per call; and the memory cases (a long token read by each
-# parser), reporting the heap's peak growth per character of text. `--build`
+# long lines, measuring the display width of ordinary lines and of
+# unterminated control strings, the base64url, hex, and two's-complement
+# byte codecs, and reading, writing, and hashing arrays with holes), each
+# over its own inputs, reporting nanoseconds per call; and the memory cases
+# (a long token read by each parser, and arrays with holes), reporting the
+# heap's peak growth per character of text. `--build`
 # runs
 # `scripts/dev-build --js` first. The other options pass through to the
 # runner, `src/tester/bench/run.js`, whose header says what they do.

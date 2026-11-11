@@ -3,7 +3,7 @@ import {
   FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
   FabricHash, FabricInstance, FabricInteger, FabricKeyPair, FabricNull,
   FabricRecord, FabricRegExp, FabricString, FabricSymbol, FabricUnavailable,
-  FabricUndefined, Hole
+  FabricUndefined
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import { Base64Url, StringUtil, TagSyntax, TwosComplement } from '@this/util';
@@ -78,26 +78,24 @@ export class Fvj1Decoder {
    * @returns {FabricArray} The array.
    */
   static #decodeArray(node) {
-    const elements = [];
+    const builder = new FabricArray.Builder();
 
     for (const item of node.items) {
-      const count = Fvj1Decoder.#holeCountOf(item, elements.length);
+      const count = Fvj1Decoder.#holeCountOf(item, builder.length);
 
       if (count === null) {
-        if (elements.length === FabricArray.MAX_LENGTH) {
+        if (builder.length === FabricArray.MAX_LENGTH) {
           throw FabrivalSyntaxError.arrayTooLong(
             FabricArray.MAX_LENGTH, item.location);
         }
 
-        elements.push(Fvj1Decoder.decode(item));
+        builder.addElement(Fvj1Decoder.decode(item));
       } else {
-        for (let i = 0; i < count; i++) {
-          elements.push(Hole.INSTANCE);
-        }
+        builder.addHoles(count);
       }
     }
 
-    return new FabricArray(elements);
+    return builder.build();
   }
 
   /**
@@ -161,7 +159,11 @@ export class Fvj1Decoder {
   static #decodeLiteral(node) {
     switch (node.kind) {
       case 'array': {
-        return new FabricArray(node.items.map(Fvj1Decoder.#decodeLiteral));
+        const builder = new FabricArray.Builder();
+        for (const item of node.items) {
+          builder.addElement(Fvj1Decoder.#decodeLiteral(item));
+        }
+        return builder.build();
       }
 
       case 'object': {

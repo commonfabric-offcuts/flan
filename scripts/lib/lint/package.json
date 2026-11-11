@@ -1,0 +1,14 @@
+{
+  "name": "fabrival-lint",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "eslint": "^10.10.0",
+    "eslint-plugin-jest": "^29.16.6",
+    "eslint-plugin-jsdoc": "^64.3.6",
+    "globals": "^17.12.0"
+  }
+}

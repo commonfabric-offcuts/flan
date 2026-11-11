@@ -3,8 +3,8 @@ Tester
 
 Test tooling for the JavaScript trees. Nothing in here is part of the product;
 `scripts/dev-build` copies it to `out/tester/` (where
-`scripts/dev-install-deps` installs its dependencies), and `scripts/dev-test`
-drives it.
+`scripts/dev-install-deps` installs its dependencies, at the versions
+`package-lock.json` pins), and `scripts/dev-test` drives it.
 
 * `jest.config.mjs`: configuration for the Node run, which uses Jest proper.
   The tree under test is passed as `--rootDir`; tests are found under
@@ -62,12 +62,18 @@ drives it.
     regenerates both generated areas through the converters.
     `scripts/dev-sync-labs-fixtures` wraps it.
 * `build/make-tree-manifest.js`: writes the top-level `package.json` of a built
-  package tree, collecting the packages' external dependencies (plus any
-  extra ones named on its command line, which the typechecker's manifest uses
-  for the compiler). `scripts/lib/dev-common.sh` runs it, so that
+  `npm` tree, collecting the dependencies of its sources: the external
+  dependencies of a directory of packages, and all of those of a
+  `package.json` (as the typechecker's tree has its own, the library's, and
+  this tooling's). A dependency declared with two different ranges is an
+  error. `scripts/lib/dev-common.sh` runs it, so that
   `scripts/dev-install-deps` installs against exactly the manifest that
   `scripts/dev-build` and `scripts/dev-typecheck` then check the install
   against.
+* `build/check-lockfile.js`: checks that a checked-in lockfile was made from
+  its tree's manifest (the same ranges, exactly); `scripts/dev-install-deps`
+  runs it before each install. See "Dependency versions" in
+  `docs/development/building.md`.
 * `build/build-sea.js`: builds the standalone `fvi` binary (a Node
   single-executable application) from the built tree; `scripts/dev-build
   --sea` runs it.

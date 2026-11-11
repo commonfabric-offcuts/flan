@@ -17,7 +17,7 @@
 
 import { Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricRecord, FabricString, Hole
+  FabricArray, FabricRecord, FabricString
 } from '@this/data-model';
 import { Environment, Expression } from '@this/expression';
 
@@ -41,8 +41,18 @@ function compactOf(value) {
  */
 function constructionOf(value) {
   if (value instanceof FabricArray) {
-    const elements = value.elements.map((e) =>
-      (e === Hole.INSTANCE) ? 'void' : `(${constructionOf(e)})`);
+    const elements = [];
+    const items    = value.items();
+
+    while (items.next()) {
+      const count = items.holeCount;
+
+      if (count === 0) {
+        elements.push(`(${constructionOf(items.element)})`);
+      } else {
+        elements.push((count === 1) ? 'void' : `void*${count}`);
+      }
+    }
 
     return `[${elements.join(',')}]`;
   } else if (value instanceof FabricRecord) {

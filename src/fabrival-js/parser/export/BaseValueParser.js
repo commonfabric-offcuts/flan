@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
   FabricHash, FabricInstance, FabricInteger, FabricNull, FabricRecord,
-  FabricString, FabricSymbol, FabricUndefined, Hole
+  FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import {
   FabrivalInternalError, FabrivalSyntaxError, PrimitivePayloadProblem
@@ -173,9 +173,9 @@ export class BaseValueParser extends BaseParser {
    * it only once a part has been read, so a grammar which admits none need
    * not implement it. The parts, by type:
    *
-   * * `array`: the elements in order, each a value, a hole (`Hole.INSTANCE`,
-   *   one per hole of a `void` or a `void * <N>`), a part (the count's, for
-   *   a `void * (...)`), or a construction.
+   * * `array`: the elements in order, each a value, a run of holes (its
+   *   count, a positive `number`), a part (the count's, for a
+   *   `void * (...)`), or a construction.
    * * `record`: the `[key, value]` entries in order, each key a string or a
    *   part, each value a value, a part, or a construction.
    * * `instance`: `[tag, payload]`, the tag a symbol or a part, the payload a
@@ -349,23 +349,44 @@ export class BaseValueParser extends BaseParser {
    * @returns {FabricArray|object} The array value, or the construction.
    */
   #parseArrayRest() {
-    const parts    = this.#partCount;
-    const elements = [];
-    let   token    = this._prot_next();
+    // The array so far, until there is a part in it; then `items`, the
+    // construction's items. And `length`, as `#parseElement()` takes it.
+    const builder = new FabricArray.Builder();
+    let   items   = null;
+    let   length  = 0;
+    let   token   = this._prot_next();
 
     if (token.isPunctuation(']')) {
-      return new FabricArray(elements);
+      return builder.build();
     }
 
     for (;;) {
-      this.#parseElementInto(token, elements);
+      const item = this.#parseElement(token, length);
+
+      if (typeof item === 'number') {
+        length += item;
+      } else {
+        length++;
+      }
+
+      if (items !== null) {
+        items.push(item);
+      } else if (typeof item === 'number') {
+        builder.addHoles(item);
+      } else if (item instanceof BaseFabricValue) {
+        builder.addElement(item);
+      } else {
+        // The first part (or construction): the array is a construction.
+        items = BaseValueParser.#itemsOf(builder.build());
+        items.push(item);
+      }
 
       const separator = this._prot_next();
 
       if (separator.isPunctuation(']')) {
-        return (this.#partCount === parts)
-          ? new FabricArray(elements)
-          : this._impl_construct('array', elements);
+        return (items === null)
+          ? builder.build()
+          : this._impl_construct('array', items);
       } else if (!separator.isPunctuation(',')) {
         throw this._prot_mismatch(separator, '`,` or `]`');
       }
@@ -626,21 +647,23 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Parses one array element (a value or a hole run) whose first token has
-   * been read, into the given array of elements.
+   * been read, as an item of the kind {@link #_impl_construct} takes for an
+   * array.
    *
    * @param {object} token The element's first token.
-   * @param {Array<BaseFabricValue|Hole|object>} elements The elements so
-   *   far.
+   * @param {number} length The array's length so far, holes included, a
+   *   part counting as one.
+   * @returns {*} The item: a value, a run of holes (its count), a part, or a
+   *   construction.
    */
-  #parseElementInto(token, elements) {
-    if (elements.length === FabricArray.MAX_LENGTH) {
+  #parseElement(token, length) {
+    if (length === FabricArray.MAX_LENGTH) {
       throw FabrivalSyntaxError.arrayTooLong(
         FabricArray.MAX_LENGTH, token.location);
     }
 
     if (!((token.kind === 'word') && (token.text === 'void'))) {
-      elements.push(this.#valueFrom(token, 'element'));
-      return;
+      return this.#valueFrom(token, 'element');
     }
 
     let count = 1;
@@ -649,9 +672,7 @@ export class BaseValueParser extends BaseParser {
       const countToken = this._prot_next();
 
       if (countToken.isPunctuation('(')) {
-        elements.push(
-          this.#partOrMismatch('holeCount', countToken, 'a number'));
-        return;
+        return this.#partOrMismatch('holeCount', countToken, 'a number');
       } else if (countToken.kind !== 'number') {
         throw this._prot_mismatch(countToken, 'a number');
       } else if (countToken.value === null) {
@@ -659,8 +680,8 @@ export class BaseValueParser extends BaseParser {
           countToken.text, countToken.location);
       } else if ((typeof countToken.value !== 'bigint') || (countToken.value <= 0n)) {
         throw FabrivalSyntaxError.holeCountNotPositive(countToken.location);
-      } else if (countToken.value
-          > BigInt(FabricArray.MAX_LENGTH - elements.length)) {
+      } else if (countToken.value > BigInt(FabricArray.MAX_LENGTH - length)) {
+        // Compared as `bigint`s, since a count may be of any size.
         throw FabrivalSyntaxError.arrayTooLong(
           FabricArray.MAX_LENGTH, countToken.location);
       }
@@ -668,9 +689,7 @@ export class BaseValueParser extends BaseParser {
       count = Number(countToken.value);
     }
 
-    for (let i = 0; i < count; i++) {
-      elements.push(Hole.INSTANCE);
-    }
+    return count;
   }
 
   /**
@@ -1071,6 +1090,24 @@ export class BaseValueParser extends BaseParser {
 
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
+
+  /**
+   * Lists an array's items as {@link #_impl_construct} takes them: each
+   * element, and each run of holes as its count.
+   *
+   * @param {FabricArray} array The array.
+   * @returns {Array<BaseFabricValue|number>} The items.
+   */
+  static #itemsOf(array) {
+    const result = [];
+    const items  = array.items();
+
+    while (items.next()) {
+      result.push(items.element ?? items.holeCount);
+    }
+
+    return result;
+  }
 
   /**
    * Indicates whether a float literal is out of range: its value, as the

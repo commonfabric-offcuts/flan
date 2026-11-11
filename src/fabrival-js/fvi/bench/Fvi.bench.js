@@ -17,7 +17,7 @@
 
 import {
   Fabrival, FabricArray, FabricRecord, FabricString, FabricSymbol,
-  Fval1Stringifier, Hole, IdentifierUtil, Utf8
+  Fval1Stringifier, IdentifierUtil, Utf8
 } from '@this/fabrival';
 import { Fvi } from '@this/fvi';
 
@@ -110,8 +110,18 @@ function withSymbols(value) {
       ? new FabricSymbol(value.value)
       : value;
   } else if (value instanceof FabricArray) {
-    return new FabricArray(value.elements.map(
-      (e) => ((e === Hole.INSTANCE) ? e : withSymbols(e))));
+    const builder = new FabricArray.Builder();
+    const items   = value.items();
+
+    while (items.next()) {
+      if (items.holeCount === 0) {
+        builder.addElement(withSymbols(items.element));
+      } else {
+        builder.addHoles(items.holeCount);
+      }
+    }
+
+    return builder.build();
   } else if (value instanceof FabricRecord) {
     return new FabricRecord(value.sortedKeys.map(
       (k) => [k, withSymbols(value.getOrNull(k))]));

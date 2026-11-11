@@ -1,5 +1,5 @@
 import {
-  FabricArray, FabricHash, FabricInstance, FabricRecord, Hole
+  FabricArray, FabricHash, FabricInstance, FabricRecord
 } from '@this/data-model';
 import {
   FabrivalArgumentError, FabrivalRuntimeError, PrimitivePayloadProblem
@@ -30,12 +30,12 @@ import { Part } from '#p/Part';
  *
  * The parts, by type, are as `@this/parser`'s `BaseValueParser` hands them
  * over (see its `_impl_construct()`): for `array`, the elements, each a
- * value, a hole, a part, or a construction, where a `holeCount` part is a
- * run of holes; for `record`, the `[key, value]` entries; for `instance`
- * and `hash`, `[tag, payload]`; and for `primitive` (a primitive form),
- * `[typeName, payload]`, whose evaluated payload must fit the type, as
- * `PrimitiveFormUtil` checks it (else a runtime error with the text a
- * literal primitive form's syntax error has).
+ * value, a run of holes (its count), a part, or a construction, where a
+ * `holeCount` part is a run of holes; for `record`, the `[key, value]`
+ * entries; for `instance` and `hash`, `[tag, payload]`; and for `primitive`
+ * (a primitive form), `[typeName, payload]`, whose evaluated payload must fit
+ * the type, as `PrimitiveFormUtil` checks it (else a runtime error with the
+ * text a literal primitive form's syntax error has).
  */
 export class Construction {
   /** @type {string} The type, one of {@link Construction.TYPES}. */
@@ -106,29 +106,26 @@ export class Construction {
 
     switch (this.#type) {
       case 'array': {
-        const elements = [];
+        const builder = new FabricArray.Builder();
 
         for (const item of parts) {
-          if ((item instanceof Part) && (item.position === 'holeCount')) {
+          if (typeof item === 'number') {
+            Construction.#checkRoomFor(item, builder);
+            builder.addHoles(item);
+          } else if ((item instanceof Part)
+              && (item.position === 'holeCount')) {
             const count =
               /** @type {FabricInteger} */ (item.evaluate(env, options));
 
-            if (count.value
-                > BigInt(FabricArray.MAX_LENGTH - elements.length)) {
-              throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
-            }
-
-            for (let i = 0n; i < count.value; i++) {
-              elements.push(Hole.INSTANCE);
-            }
-          } else if (elements.length === FabricArray.MAX_LENGTH) {
-            throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
+            Construction.#checkRoomFor(count.value, builder);
+            builder.addHoles(Number(count.value));
           } else {
-            elements.push(Construction.#valueOf(item, env, options));
+            Construction.#checkRoomFor(1, builder);
+            builder.addElement(Construction.#valueOf(item, env, options));
           }
         }
 
-        return new FabricArray(elements);
+        return builder.build();
       }
 
       case 'record': {
@@ -185,8 +182,27 @@ export class Construction {
     Object.freeze(['array', 'record', 'instance', 'hash', 'primitive']);
 
   /**
+   * Checks that an array being built has room for more elements or holes.
+   *
+   * @param {number|bigint} count How many more, a positive integer of any
+   *   size.
+   * @param {InstanceType<typeof FabricArray.Builder>} builder The builder.
+   * @throws {FabrivalRuntimeError} Thrown if the array would be longer than
+   *   `FabricArray.MAX_LENGTH`.
+   */
+  static #checkRoomFor(count, builder) {
+    // Compared as `bigint`s when the count is one, since it may be of any
+    // size; the room is a safe integer either way.
+    const room = FabricArray.MAX_LENGTH - builder.length;
+
+    if ((typeof count === 'bigint') ? (count > BigInt(room)) : (count > room)) {
+      throw FabrivalRuntimeError.arrayTooLong(FabricArray.MAX_LENGTH);
+    }
+  }
+
+  /**
    * Gets the value of one part: a part or a construction evaluated, or
-   * anything else (a value, a hole, a tag symbol) as is.
+   * anything else (a value or a tag symbol) as is.
    *
    * @param {*} item The part.
    * @param {Environment} env The environment.

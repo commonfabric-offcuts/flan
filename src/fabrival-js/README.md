@@ -48,9 +48,8 @@ order, each depending only on those before it:
   `equals()`, and each class's plain-named getters returning natural JS values.
   The twenty datatypes are its concrete subclasses, `FabricArray` through
   `FabricUndefined`; the four temporal types share the private `BaseTemporal`.
-  `Hole` is the (non-value) array-hole sentinel. The base also holds the
-  registry of hash algorithms that `hashUsing()` looks up by name;
-  `registerHashAlgorithm()` fills it.
+  The base also holds the registry of hash algorithms that `hashUsing()`
+  looks up by name; `registerHashAlgorithm()` fills it.
 * `parser/` (`@this/parser`): `BaseParser` (recursive descent over tokens) and
   `BaseValueParser`, the abstract base of the value grammars: every value
   production, with the tag check (`_impl_checkTag()`) left to a subclass. The

@@ -29,8 +29,8 @@
 #
 # `--js`, `--rust`, or `--docs` lints just that side; <path>s imply `--js`.
 #
-# Reaches no network. Checks first that the linter's `npm` packages (against
-# its manifest in `scripts/lib/dev-common.sh`), the Rust crates, and (for the
+# Reaches no network. Checks first that the linter's `npm` packages (as
+# `scripts/lib/lint/` declares and locks them), the Rust crates, and (for the
 # docs) the built JS CLI and its `npm` packages are in place. If any is
 # missing, lists them and exits nonzero; `scripts/dev-install-deps` installs
 # the dependencies, and `scripts/dev-build --js` builds the CLI.
