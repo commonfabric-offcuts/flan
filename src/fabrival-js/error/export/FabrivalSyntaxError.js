@@ -199,6 +199,18 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
+   * A container nested deeper than this implementation reads: an
+   * implementation limit on the formats, not a rule of the data model.
+   *
+   * @param {number} max The most levels a reader takes.
+   * @param {object} location Where: the token that opens the container.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static nestingTooDeep(max, location) {
+    return new FabrivalSyntaxError(`Nesting too deep: more than ${max} levels.`, location);
+  }
+
+  /**
    * The digits of a hash form's payload, taken together, longer than this
    * implementation can hold as one string: an implementation limit, not a
    * rule of the formats.

@@ -2,6 +2,7 @@
 
 export { Base64Url } from '#x/Base64Url';
 export { Base64UrlProblem } from '#x/Base64UrlProblem';
+export { FormatLimits } from '#x/FormatLimits';
 export { Hex } from '#x/Hex';
 export { IdentifierUtil } from '#x/IdentifierUtil';
 export { StringUtil } from '#x/StringUtil';
