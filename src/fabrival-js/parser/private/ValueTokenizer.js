@@ -1,3 +1,4 @@
+import { FabricInteger } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream, PunctuationSet } from '@this/lexer';
 import { IdentifierUtil, TagSyntax } from '@this/util';
@@ -15,7 +16,9 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * A number token is scanned greedily and then classified; one that is not a
  * valid integer or float still comes back as a `number` token, with a `null`
  * value, so that the parser can report it in whatever way fits the context (a
- * bad number where a value is expected, a bad record key, and so on).
+ * bad number where a value is expected, a bad record key, and so on). An
+ * integer too large for this implementation (`FabricInteger.MAX_BITS`) is
+ * refused as the token is scanned, located at its start.
  *
  * A word in a tag's place may be hierarchical (`a.b.c@1`), where elsewhere a
  * `.` after a word is its own token. A tag's place is the token right after
@@ -60,6 +63,13 @@ export class ValueTokenizer extends BaseTokenizer {
    * `##`, or a hash form opener, or {@link #expectTag} was called since.
    */
   #afterTagOpen = false;
+
+  /**
+   * @type {number} The longest text of a number token whose digits are
+   * converted with no checks around them: four bits a character, within
+   * `FabricInteger.SURE_BITS`.
+   */
+  #sureNumberLength = Math.floor(FabricInteger.SURE_BITS / 4);
 
   /**
    * Constructs an instance.
@@ -128,8 +138,7 @@ export class ValueTokenizer extends BaseTokenizer {
     } else if (c === '@') {
       return this.#scanSymbol();
     } else if (ValueTokenizer.#isNumberStart(c, stream)) {
-      const text = this.#scanNumberText();
-      return this._prot_token('number', ValueTokenizer.#numberFromText(text));
+      return this._prot_token('number', this.#scanNumber());
     } else if (ValueTokenizer.#isLetter(c)) {
       const isRun = this.#scanWordRest(isTag);
       const isId  = isRun
@@ -146,6 +155,40 @@ export class ValueTokenizer extends BaseTokenizer {
     }
 
     return this._prot_unrecognized();
+  }
+
+  /**
+   * Scans a number token, with the stream at its first character, and
+   * converts its text to its value.
+   *
+   * @returns {bigint|number|null} The value, or `null` if the text is not a
+   *   valid number.
+   */
+  #scanNumber() {
+    const text = this.#scanNumberText();
+
+    return (text.length <= this.#sureNumberLength)
+      ? ValueTokenizer.#numberFromText(text)
+      : this.#longNumberFromText(text);
+  }
+
+  /**
+   * Converts the text of a number token too long for its digits to be
+   * converted with no checks around them, refusing an integer too large for
+   * this implementation, located at the token's start. (A method of its own
+   * so that the common case makes no closures.)
+   *
+   * @param {string} text The text.
+   * @returns {bigint|number|null} The value, or `null` if the text is not a
+   *   valid number.
+   */
+  #longNumberFromText(text) {
+    const stream   = this._prot_stream;
+    const tooLarge = () => FabrivalSyntaxError.integerTooLarge(
+      FabricInteger.MAX_BITS, stream.locationAt(stream.tokenStart));
+
+    return ValueTokenizer.#numberFromText(text,
+      (digits) => ValueTokenizer.#checkedBigintFrom(digits, tooLarge));
   }
 
   /**
@@ -345,6 +388,9 @@ export class ValueTokenizer extends BaseTokenizer {
   /** @type {RegExp} Matcher for a binary integer, `_` allowed. */
   static #BINARY_INTEGER_REGEX = /^[+-]?0[bB](?:[01_]*[01])$/;
 
+  /** @type {number} `log2(10)`, the bits per decimal digit. */
+  static #LOG2_10 = Math.log2(10);
+
   /**
    * @type {RegExp} Matcher for a finite float with all `_`s removed. Requires
    * a dot or an exponent.
@@ -395,15 +441,54 @@ export class ValueTokenizer extends BaseTokenizer {
   }
 
   /**
+   * Converts the digits of an integer to its value, as `BigInt()` does (a
+   * decimal integer with an optional sign, or `0x` or `0b` and digits),
+   * refusing an integer of more bits than `FabricInteger.MAX_BITS`: before
+   * it is converted, where its digits show it to be too large.
+   *
+   * @param {string} digits The digits.
+   * @param {() => FabrivalSyntaxError} tooLarge Makes the error for an
+   *   integer too large.
+   * @returns {bigint} The value.
+   */
+  static #checkedBigintFrom(digits, tooLarge) {
+    // The least and greatest bit lengths the digits allow: exact for hex
+    // and binary but for the bits of the first nonzero digit, and within a
+    // digit's worth for decimal (which has no leading zeros).
+    const body   = digits.replace(/^[+-]/, '');
+    const prefix = body.slice(0, 2).toLowerCase();
+    let   least;
+    let   most;
+
+    if ((prefix === '0x') || (prefix === '0b')) {
+      const first = body.slice(2).search(/[^0]/); // -1 if all zeros.
+      const count = (first < 0) ? 0 : (body.length - 2 - first);
+      const width = (prefix === '0x') ? 4 : 1;
+
+      most  = count * width;
+      least = (count === 0) ? 0 : (most - width + 1);
+    } else {
+      least = Math.floor((body.length - 1) * ValueTokenizer.#LOG2_10);
+      most  = Math.ceil(body.length * ValueTokenizer.#LOG2_10);
+    }
+
+    return FabricInteger.convertWithin(
+      () => BigInt(digits), least, most, tooLarge);
+  }
+
+  /**
    * Converts the text of a number token to its value, or returns `null` if
    * the text is not a valid number.
    *
    * @param {string} text The text.
+   * @param {(digits: string) => bigint} [toBigint] Converts an integer's
+   *   digits, as `BigInt()` takes them; default `BigInt()` itself, for text
+   *   short enough that its integer cannot be too large.
    * @returns {bigint|number|null} The value, or `null`.
    */
-  static #numberFromText(text) {
+  static #numberFromText(text, toBigint = BigInt) {
     if (ValueTokenizer.#SIMPLE_INTEGER_REGEX.test(text)) {
-      return BigInt(text);
+      return toBigint(text);
     } else if (ValueTokenizer.#SIMPLE_FLOAT_REGEX.test(text)) {
       return Number(text);
     }
@@ -426,7 +511,8 @@ export class ValueTokenizer extends BaseTokenizer {
         || ValueTokenizer.#HEX_INTEGER_REGEX.test(text)
         || ValueTokenizer.#BINARY_INTEGER_REGEX.test(text)) {
       const digits = unsigned.replaceAll('_', '');
-      const result = BigInt(digits.replace(/^0[bB]/, '0b').replace(/^0[xX]/, '0x'));
+      const result =
+        toBigint(digits.replace(/^0[bB]/, '0b').replace(/^0[xX]/, '0x'));
       return (sign === '-') ? -result : result;
     }
 

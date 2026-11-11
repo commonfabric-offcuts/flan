@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgumentError, StringUtil } from '@this/fabrival';
 
 import { OutputBuffer } from '#p/OutputBuffer';
 
@@ -69,6 +69,19 @@ describe('write()', () => {
     expect(flushed).toStrictEqual([]);
     expect(() => buffer.write(/** @type {*} */ (5)))
       .toThrow(FabrivalArgumentError);
+  });
+
+  test('flushes the held text first when a text would make it longer than a string can be', () => {
+    StringUtil._testing_withMaxLength(10, () => {
+      const { buffer, flushed } = recording(100);
+
+      buffer.write('abc');
+      buffer.write('defghij');
+      expect(flushed).toStrictEqual([]);
+      buffer.write('k');
+      expect(flushed).toStrictEqual(['abcdefghij']);
+      expect(buffer.length).toBe(1);
+    });
   });
 
   test('counts length in UTF-16 code units', () => {

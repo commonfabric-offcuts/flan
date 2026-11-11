@@ -1,4 +1,4 @@
-import { FabrivalArgumentError } from '@this/fabrival';
+import { FabrivalArgumentError, StringUtil } from '@this/fabrival';
 
 /**
  * Output text held so that it is written in batches rather than piece by
@@ -9,7 +9,9 @@ import { FabrivalArgumentError } from '@this/fabrival';
  * every result of the input read so far, however slowly the input arrives),
  * before anything is written to another output (so that the results before
  * an error message come before it), and at the end of the run, however it
- * ends.
+ * ends. A text which would make the held text longer than a string can be
+ * (`StringUtil.MAX_LENGTH`) first flushes what is held, so that it is never
+ * joined with it.
  *
  * An instance is stateful, holding the text not yet flushed.
  */
@@ -28,6 +30,12 @@ export class OutputBuffer {
 
   /** @type {number} The length of the held text. */
   #length = 0;
+
+  /**
+   * @type {number} The longest the held text may be: `StringUtil.MAX_LENGTH`
+   * as it was when this instance was made.
+   */
+  #maxLength = StringUtil.MAX_LENGTH;
 
   /**
    * Constructs an instance.
@@ -83,6 +91,8 @@ export class OutputBuffer {
       throw FabrivalArgumentError.mustBe('text', 'string');
     } else if (text === '') {
       return;
+    } else if (text.length > (this.#maxLength - this.#length)) {
+      this.flush();
     }
 
     this.#pieces.push(text);

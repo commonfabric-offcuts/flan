@@ -34,10 +34,11 @@ export class MinimalLocator {
    * Locates nothing.
    *
    * @param {number} position_unused The absolute position.
-   * @param {string} buffer_unused The stream's buffered text.
+   * @param {ReadonlyArray<string>} pieces_unused The text the stream still
+   *   holds.
    * @returns {null} Always `null`: no location.
    */
-  lineColumnAt(position_unused, buffer_unused) {
+  lineColumnAt(position_unused, pieces_unused) {
     return null;
   }
 
@@ -45,10 +46,11 @@ export class MinimalLocator {
    * Gets no text: this locator keeps none.
    *
    * @param {number} position_unused The absolute position.
-   * @param {string} buffer_unused The stream's buffered text.
+   * @param {ReadonlyArray<string>} pieces_unused The text the stream still
+   *   holds.
    * @returns {null} Always `null`.
    */
-  textFrom(position_unused, buffer_unused) {
+  textFrom(position_unused, pieces_unused) {
     return null;
   }
 

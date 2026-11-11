@@ -1,6 +1,6 @@
 /* global TextEncoder */
 
-import { Fabrival } from '@this/fabrival';
+import { Fabrival, StringUtil } from '@this/fabrival';
 import { Fvi } from '@this/fvi';
 
 /**
@@ -926,5 +926,82 @@ describe('--load-from', () => {
     expect(run(['--load-from=a.flan', '--load-from=b.flan'],
       { 'a.flan': 'value', 'b.flan': 'value' }))
       .toStrictEqual(usage('`--load-from` cannot be repeated.'));
+  });
+});
+
+describe('text longer than a string can be', () => {
+  // The limit is lowered, as no test can make strings of the real length.
+  const withMaxLength = (fn) => StringUtil._testing_withMaxLength(10, fn);
+  const TEXT_TOO_LONG = 'Text too long: more than 10 UTF-16 code units.';
+
+  test('is refused as a whole input read as one string', () => {
+    withMaxLength(() => {
+      const args = [
+        '--read-format=string:whole-file', '--read-from=in.txt', 'value.length'
+      ];
+
+      expect(run(args, { 'in.txt': 'aaaaaaaaaa' }).stdout).toBe('10\n');
+      expect(run(args, { 'in.txt': 'aaaaaaaaaaa' })).toStrictEqual({
+        status: 1, stdout: '', stderr: `fvi: in.txt: ${TEXT_TOO_LONG}\n`
+      });
+    });
+  });
+
+  test('is refused as a line, after the lines before it', () => {
+    withMaxLength(() => {
+      const args = ['--read-format=string', '--read-from=in.txt'];
+
+      expect(run(args, { 'in.txt': 'abc\naaaaaaaaaaa\nxyz' }))
+        .toStrictEqual({
+          status: 1, stdout: '"abc"\n',
+          stderr: `fvi: in.txt: ${TEXT_TOO_LONG}\n`
+        });
+    });
+  });
+
+  test('is refused as a program, as a usage error', () => {
+    withMaxLength(() => {
+      expect(run(['--no-read', '--load-from=p.flan'], { 'p.flan': '1 ; 2 ; 3 ; 4' }))
+        .toStrictEqual({
+          status: 2, stdout: '',
+          stderr: `fvi: --load-from: p.flan: ${TEXT_TOO_LONG}\nTry \`fvi --help\`.\n`
+        });
+    });
+  });
+
+  test('is refused as a token, as a syntax error at its start', () => {
+    withMaxLength(() => {
+      expect(run(['--read-from=in.fval'], { 'in.fval': '1 "aaaaaaaaa"' }))
+        .toStrictEqual({
+          status: 1, stdout: '1\n',
+          stderr: 'fvi: in.fval:1:3: Token too long: more than 10 UTF-16 code units.\n'
+        });
+    });
+  });
+
+  test('cannot be written, and no part of the value is', () => {
+    withMaxLength(() => {
+      const args = ['--read-format=string', '--read-from=in.txt'];
+      const tooLong = 'Cannot write the value: its text would be more than 10 UTF-16 code units.';
+
+      // The second line is short enough to read, and its escape makes it
+      // too long to write.
+      for (const format of ['fval1', 'json', 'fvj1', 'debug']) {
+        expect(run([...args, `--write-format=${format}`],
+          { 'in.txt': 'abc\n\taaaaaaa\nxyz' })).toStrictEqual({
+          status: 1,
+          stdout: `${(format === 'fvj1') ? 'fvj1:' : ''}"abc"\n`,
+          stderr: `fvi: in.txt: ${tooLong}\n`
+        });
+      }
+    });
+  });
+
+  test('can be written when it is as long as a string can be', () => {
+    withMaxLength(() => {
+      expect(run(['--read-format=string', '--read-from=in.txt'],
+        { 'in.txt': 'aaaaaaaa' }))
+        .toStrictEqual({ status: 0, stdout: '"aaaaaaaa"\n', stderr: '' });
+    });
   });
 });

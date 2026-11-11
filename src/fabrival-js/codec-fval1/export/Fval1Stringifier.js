@@ -741,7 +741,7 @@ export class Fval1Stringifier {
    * @returns {string} The text.
    */
   static #stringText(string) {
-    return `"${StringUtil.escapeContent(string)}"`;
+    return StringUtil.quoted(StringUtil.escapeContent(string));
   }
 
   /**

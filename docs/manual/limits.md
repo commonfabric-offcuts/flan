@@ -85,11 +85,12 @@ limit is about 4 GiB. Node sizes that limit from the host's memory, and the
 stack figures depend on the code, so the figures are approximate and hold
 only for such a host.
 
-Past most of these bounds `fvi` does not report a clean error. The engine's
-error escapes instead, as a stack trace on stderr, and the run ends with
-status `1`, or with status `134` when the heap is exhausted. Output already
-written for earlier values stays written, as for any
-[error](./fvi/README.md#errors-and-exit-status).
+Past the bounds on sizes, a value is refused with an error of its own, as
+each entry below says. Past the bounds on nesting depth, `fvi` does not report
+a clean error: the engine's error escapes instead, as a stack trace on stderr,
+and the run ends with status `1`; and when the heap is exhausted, it ends with
+status `134`. Either way, output already written for earlier values stays
+written, as for any [error](./fvi/README.md#errors-and-exit-status).
 
 ### Stated guarantees
 
@@ -138,17 +139,38 @@ bounded by the engine's call stack. Past the bound, the run ends with
   of ASCII characters and up to 5 for one dense with escapes or for a run of
   digits (10 for an FVJ1 `BigInt@1` state, which is converted through hex
   digits). A 64 MB token of any of these kinds reads in at most a few
-  seconds and under 1 GiB. A string literal is bounded by the engine's
-  strings (below), and an integer literal by its `bigint`s; an unterminated
+  seconds and under 1 GiB. Every token is bounded by the engine's strings,
+  and an integer literal also by its `bigint`s (below). An unterminated
   string that runs on through a large input is reported as `Unterminated
-  string.` at the end of the input.
+  string.` at the end of the input if the input ends before the literal
+  passes the bound on strings, and is refused as too long, as soon as it
+  passes it, if not.
 * **Strings.** The engine's strings hold at most 536,870,888 UTF-16 code
-  units, about 537 million. A longer input read as one string
-  (`--read-format=string:whole-file`), or a string literal whose text,
-  quotes included, is longer, ends with `RangeError: Invalid string length`.
+  units, about 537 million, and every string here is held to that bound:
+  * A token whose text would be longer is refused, as a syntax error
+    located at the token's start: `Token too long: more than 536870888
+    UTF-16 code units.` For a string literal, the text is the literal as
+    written, quotes and escapes included, so the longest value of a literal
+    dense with escapes is shorter: 268,435,443 `\n` escapes read, and one
+    more is refused.
+  * The digits of a `[: :]` form, which are taken together, are refused past
+    the same length, located at the run of digits that passes it:
+    `Payload too long: more than 536870888 digits.`
+  * Text read as one string (with `--read-format=string:whole-file`, a line
+    with `string:multi`, or a program with `--load-from`) is refused as soon
+    as that much has been read: `Text too long: more than 536870888 UTF-16
+    code units.` (for a program, as a usage error).
+  * A value whose written text would be longer is refused before any of it
+    is written: `Cannot write the value: its text would be more than
+    536870888 UTF-16 code units.` A string's escapes are made a slice at a
+    time, so a string dense with them is written in time and memory in
+    proportion to its length: 150 million newlines write as FVAL1 or JSON
+    in about 10 seconds and 1.8 GiB.
+
   A string literal of 536,870,886 ASCII characters reads in about a second
   and 1.2 GiB, and one of 2^27 code points outside the Basic Multilingual
-  Plane, in about 5 seconds and 1.2 GiB.
+  Plane, in about 5 seconds and 1.2 GiB; a longer one is refused after
+  about 700 MiB.
 * **Arrays.** An array holds at most 2^32 - 1 (4,294,967,295) elements,
   holes included, the most a JavaScript array holds. A longer array is
   refused, as a syntax error located at the hole count or element that
@@ -163,9 +185,28 @@ bounded by the engine's call stack. Past the bound, the run ends with
   per element); and each after a run of three holes, about 2.7 seconds and
   490 MiB.
 * **Integers.** The engine's `bigint` holds at most 2^30 bits, about 323
-  million decimal digits. A hex literal of 2^28 digits (2^30 bits) reads in
-  about 3 seconds and 1.3 GiB; a decimal literal is slower to convert, and
-  one of 10 million digits reads in about 4 seconds and 150 MiB.
+  million decimal digits, and every integer's magnitude here is held to
+  that bound. A larger integer is refused, as a syntax error located at its
+  literal or FVJ1 state: `Integer too large: more than 1073741824 bits.` A
+  hex or binary literal or an FVJ1 state is refused before it is converted
+  where its count of digits or bytes shows it to be too large, as a hex
+  literal of more than 2^28 significant digits does; a binary literal meets
+  the bound on tokens first, at about 537 million bits. A decimal literal
+  is refused as the engine refuses to convert it, which V8 does past
+  318,767,104 digits, a little short of the bound. A hex literal of 2^28
+  digits (2^30 bits) reads in about 3 seconds and 1.3 GiB; a decimal literal
+  is slower to convert, and one of 10 million digits reads in about 4
+  seconds and 150 MiB.
+* **Heap and engine bounds met first.** A few paths meet other bounds
+  before these. Writing a string with color (`--tty-color=on`) takes about
+  100 bytes of heap per character, so that one of 64 million characters
+  exhausts the heap. Writing a `bytes` value as FVAL1 exhausts the heap at
+  about 150 million bytes. Writing base64 of more than about 100 million
+  bytes (a `bytes` value as FVJ1, or an integer of more than about 800
+  million bits as FVJ1) ends with `RangeError: Invalid array length`. And
+  an error message that quotes a token in full cannot be made for a token
+  within a few dozen code units of the bound on strings, and ends with
+  `RangeError: Invalid string length`.
 
 ### `fvi` options and the terminal
 

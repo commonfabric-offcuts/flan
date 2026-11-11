@@ -1,9 +1,9 @@
 import {
   AnsiRenderer, BaseFabricValue, Environment, Expression, FabricGlobals,
-  FabricString, FabrivalArgumentError, FabrivalError, FabrivalSyntaxError,
-  DebugStringifier, Fval1Parser, Fval1Stringifier, Fvj1Parser,
-  Fvj1Stringifier, JsonParser, JsonStringifier, JsoncParser, Palette, Span,
-  Utf8Decoder
+  FabricString, FabrivalArgumentError, FabrivalError, FabrivalRuntimeError,
+  FabrivalSyntaxError, DebugStringifier, Fval1Parser, Fval1Stringifier,
+  Fvj1Parser, Fvj1Stringifier, JsonParser, JsonStringifier, JsoncParser,
+  Palette, Span, StringUtil, Utf8Decoder
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -362,7 +362,14 @@ evaluated; 2 for a usage error.`;
           }
         }
 
-        io.write(1, `${text}\n`);
+        if (text.length < StringUtil.MAX_LENGTH) {
+          io.write(1, `${text}\n`);
+        } else {
+          // A text as long as a string can be, which the line end cannot
+          // be added to, goes apart from it.
+          io.write(1, text);
+          io.write(1, '\n');
+        }
       }
     } catch (e) {
       if (e instanceof FabrivalError) {
@@ -506,8 +513,10 @@ evaluated; 2 for a usage error.`;
    *   return value is the piece after the last separator.
    */
   static *#pieces(chunks, newline) {
-    // The text of the current piece, from the chunks searched so far.
-    let parts = [];
+    // The text of the current piece, from the chunks searched so far, and
+    // its length.
+    let parts  = [];
+    let length = 0;
     // Whether the last chunk ended with a carriage return, whose newline (if
     // it is a pair) would be at the start of the next chunk.
     let afterCR = false;
@@ -529,9 +538,10 @@ evaluated; 2 for a usage error.`;
         }
 
         parts.push(chunk.slice(start, at));
-        yield (parts.length === 1) ? parts[0] : parts.join('');
-        parts = [];
-        start = at + 1;
+        yield Fvi.#joined(parts, length + (at - start));
+        parts  = [];
+        length = 0;
+        start  = at + 1;
 
         if (at === nextReturn) {
           if (start === chunk.length) {
@@ -553,11 +563,58 @@ evaluated; 2 for a usage error.`;
       }
 
       if (start < chunk.length) {
+        length += chunk.length - start;
+        Fvi.#checkTextLength(length);
         parts.push(chunk.slice(start));
       }
     }
 
-    return parts.join('');
+    return Fvi.#joined(parts, length);
+  }
+
+  /**
+   * Checks the length of text that is to be one string (a whole input, one
+   * of its lines, or a program) as it is gathered, so that text which is
+   * too long is refused as soon as it is found to be, before more of it is
+   * read.
+   *
+   * @param {number} length The length of the text so far.
+   * @throws {FabrivalRuntimeError} Thrown if it is longer than a string can
+   *   be (`StringUtil.MAX_LENGTH`).
+   */
+  static #checkTextLength(length) {
+    if (length > StringUtil.MAX_LENGTH) {
+      throw FabrivalRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
+    }
+  }
+
+  /**
+   * Joins the pieces of text that is to be one string, as gathered by a
+   * caller that has checked their length so far.
+   *
+   * @param {Array<string>} pieces The pieces.
+   * @param {number} length Their total length.
+   * @returns {string} The text.
+   * @throws {FabrivalRuntimeError} Thrown if it is longer than a string can
+   *   be, or the engine refuses it.
+   */
+  static #joined(pieces, length) {
+    Fvi.#checkTextLength(length);
+
+    return (pieces.length === 1) ? pieces[0] : Fvi.#join(pieces);
+  }
+
+  /**
+   * Joins pieces, for {@link #joined}, refusing the text if the engine
+   * refuses the string. (A method of its own so that {@link #joined}, which
+   * every line calls, makes no closures.)
+   *
+   * @param {Array<string>} pieces The pieces.
+   * @returns {string} The text.
+   */
+  static #join(pieces) {
+    return StringUtil.attempt(() => pieces.join(''),
+      () => FabrivalRuntimeError.textTooLong(StringUtil.MAX_LENGTH));
   }
 
   /**
@@ -1090,7 +1147,7 @@ evaluated; 2 for a usage error.`;
     let   text;
 
     try {
-      text = [...Fvi.#readChunks(input, path)].join('');
+      text = Fvi.#wholeTextOf(Fvi.#readChunks(input, path));
     } catch (e) {
       if (e instanceof FabrivalError) {
         return Fvi.#paletteError(io, path, e.message);
@@ -1131,9 +1188,11 @@ evaluated; 2 for a usage error.`;
     const input = Fvi.#openOptionFile(io, 'load-from', path);
 
     try {
-      return [...Fvi.#readChunks(input, path)].join('');
+      return Fvi.#wholeTextOf(Fvi.#readChunks(input, path));
     } catch (e) {
-      if (e instanceof FabrivalError) {
+      if (e instanceof FabrivalRuntimeError) {
+        return Fvi.#usageError(io, `--load-from: ${path}: ${e.message}`);
+      } else if (e instanceof FabrivalError) {
         return Fvi.#usageError(io, `Invalid expression: ${e.message}`);
       }
       throw e;
@@ -1229,6 +1288,9 @@ evaluated; 2 for a usage error.`;
    *
    * @param {string|Iterator<string>} text The text, or its chunks.
    * @returns {string} The whole text.
+   * @throws {FabrivalRuntimeError} Thrown if the text is longer than a
+   *   string can be (`StringUtil.MAX_LENGTH`), as soon as that much of it
+   *   has been read.
    */
   static #wholeTextOf(text) {
     if (typeof text === 'string') {
@@ -1236,12 +1298,15 @@ evaluated; 2 for a usage error.`;
     }
 
     const chunks = [];
+    let   length = 0;
 
     for (let next = text.next(); !next.done; next = text.next()) {
+      length += next.value.length;
+      Fvi.#checkTextLength(length);
       chunks.push(next.value);
     }
 
-    return chunks.join('');
+    return Fvi.#joined(chunks, length);
   }
 
   /**

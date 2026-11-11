@@ -362,7 +362,31 @@ export class Fvj1Decoder {
       throw FabrivalSyntaxError.fvj1StateIntegerNotMinimal(tag, state.location);
     }
 
-    return new FabricInteger(TwosComplement.toBigint(bytes));
+    const value = ((bytes.length * 8) <= FabricInteger.SURE_BITS)
+      ? TwosComplement.toBigint(bytes)
+      : Fvj1Decoder.#largeIntegerFrom(bytes, state);
+
+    return new FabricInteger(value);
+  }
+
+  /**
+   * Converts the bytes of an integer state too many to be converted with no
+   * checks around them, refusing an integer too large for this
+   * implementation.
+   *
+   * @param {Uint8Array} bytes The minimal two's-complement bytes.
+   * @param {JsonNode} state The state node, for errors.
+   * @returns {bigint} The value.
+   */
+  static #largeIntegerFrom(bytes, state) {
+    // The magnitude of a minimal state of `n` bytes is of at least
+    // `8 * (n - 1)` bits, and at most `8 * n`.
+    const mostBits = bytes.length * 8;
+
+    return FabricInteger.convertWithin(
+      () => TwosComplement.toBigint(bytes), mostBits - 8, mostBits,
+      () => FabrivalSyntaxError.integerTooLarge(
+        FabricInteger.MAX_BITS, state.location));
   }
 
   /**
