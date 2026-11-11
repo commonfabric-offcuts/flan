@@ -86,8 +86,9 @@ stack figures depend on the code, so the figures are approximate and hold
 only for such a host.
 
 Past the bounds on sizes, a value is refused with an error of its own, as
-each entry below says. Past the bounds on nesting depth, `fvi` does not report
-a clean error: the engine's error escapes instead, as a stack trace on stderr,
+each entry below says, and so is FVAL1 text nested past the limit on
+nesting. Past the other bounds on nesting depth, `fvi` does not report a
+clean error: the engine's error escapes instead, as a stack trace on stderr,
 and the run ends with status `1`; and when the heap is exhausted, it ends with
 status `134`. Either way, output already written for earlier values stays
 written, as for any [error](./fvi/README.md#errors-and-exit-status).
@@ -106,25 +107,37 @@ reads back from FVJ1, each in under a second.
 
 ### Nesting depth
 
-Readers, writers, and the evaluator are recursive, so nesting depth is
-bounded by the engine's call stack. Past the bound, the run ends with
-`RangeError: Maximum call stack size exceeded`.
+* **FVAL1 text.** FVAL1 text is read to 512 levels of nesting. Each array,
+  record, and instance is a level, so an instance whose payload is an array
+  or a record is two; a primitive form and the container that is its
+  payload are none. Text nested deeper is refused as a syntax error located
+  at the token that opens the level past the limit: `Nesting too deep: more
+  than 512 levels.` The reader keeps the containers it has open in memory,
+  not on the engine's call stack, so it takes the same small part of the
+  stack however deep the text; and since it stops at the limit, text nested
+  far deeper is refused as quickly. The limit is on reading text, not on
+  values: a value nested deeper can be built, as by a Flan construction.
+* **Flan programs.** A literal in a program is read as FVAL1 text is, so a
+  literal whose containers nest past 512 levels within it is refused the
+  same way. Nesting through a construction's parts or through parentheses
+  is not counted; it recurses, and is bounded by the engine's call stack, as
+  below.
+* **Everything else.** Reading JSON, JSONC, and FVJ1, writing, `.hash`, and
+  evaluation are recursive, so the depth they handle is bounded by the
+  engine's call stack. Past the bound, the run ends with the engine's own
+  error, as the engine reports it: V8's is usually `RangeError: Maximum call
+  stack size exceeded`, and sometimes a `SyntaxError` about a regular
+  expression.
 
 | Nesting | Deepest that works |
 |---------|--------------------|
-| FVAL1 arrays | about 2,000 levels |
-| FVAL1 records | about 2,900 levels |
-| FVAL1 instances, payload in parentheses | about 1,800 levels |
-| FVAL1 instances, array payload | about 1,100 levels (2,200 containers) |
-| FVAL1 primitive forms, each the payload of the next | about 1,700 levels |
 | JSON and JSONC arrays | about 2,900 levels |
 | FVJ1 arrays, read | about 2,900 levels |
 | FVJ1 arrays, read and written back as FVJ1 | about 2,700 levels |
 | FVJ1 instances, each the state of the next | about 2,200 levels |
 | `.hash` of nested arrays | about 2,200 levels |
-| A Flan program: a literal of nested arrays | about 1,900 levels |
 | A Flan program: nested parentheses | about 1,400 levels |
-| A Flan program: nested constructions, as in `[([(...)])]` | about 580 levels |
+| A Flan program: nested constructions, as in `[([(...)])]` | about 600 levels |
 
 ### Sizes
 
