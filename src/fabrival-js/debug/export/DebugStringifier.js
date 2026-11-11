@@ -15,11 +15,24 @@ import { StringUtil, TagSyntax } from '@this/util';
  * `globals` is written as the instance it is.
  *
  * The layout is FVAL1's own: this class is a {@link Fval1Stringifier} which
- * overrides only how a tag is written, so the two cannot drift apart, and
- * the FVAL1 writer pays nothing for this one's existence.
+ * overrides only how a tag is written and how deep it writes (with no limit
+ * on nesting, since the form is never read back), so the two cannot drift
+ * apart, and the FVAL1 writer pays nothing for this one's existence.
  */
 export class DebugStringifier extends Fval1Stringifier {
   // @defaultConstructor
+
+  /**
+   * Gets the most levels of nesting this writer writes: no limit, since the
+   * `debug` form is never read back. A value nested deep enough to exhaust
+   * the engine's call stack ends the write with the engine's own error.
+   *
+   * @override
+   * @returns {number} `Infinity`.
+   */
+  _impl_maxDepth() {
+    return Infinity;
+  }
 
   /** @override */
   _impl_tagText(tag, isHash_unused) {

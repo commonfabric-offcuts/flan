@@ -86,9 +86,9 @@ stack figures depend on the code, so the figures are approximate and hold
 only for such a host.
 
 Past the bounds on sizes, a value is refused with an error of its own, as
-each entry below says, and so is FVAL1 text nested past the limit on
-nesting. Past the other bounds on nesting depth, `fvi` does not report a
-clean error: the engine's error escapes instead, as a stack trace on stderr,
+each entry below says, and so are text nested past the limit on nesting and
+a value nested too deep to write. Past the other bounds on nesting depth,
+`fvi` does not report a clean error: the engine's error escapes instead, as a stack trace on stderr,
 and the run ends with status `1`; and when the heap is exhausted, it ends with
 status `134`. Either way, output already written for earlier values stays
 written, as for any [error](./fvi/README.md#errors-and-exit-status).
@@ -123,29 +123,42 @@ alike (see [nesting depth](#nesting-depth)).
   that. The readers keep the containers they have open in memory, not on
   the engine's call stack, so they take the same small part of the stack
   however deep the text; and since they stop at the limit, text nested far
-  deeper is refused as quickly. The limit is on reading text, not on values:
-  a value nested deeper can be built, as by a Flan construction.
+  deeper is refused as quickly. The limit is on text, not on values: a value
+  nested deeper can be built, as by a Flan construction.
+* **Writing text.** FVAL1, FVJ1, and JSON (and so JSONC) are written to the
+  same 512 levels, counted as each format's reader counts them, so that
+  whatever is written reads back. A value nested deeper is refused before
+  any of its text is written, as a runtime error: `Cannot write the value:
+  nesting too deep: more than 512 levels.` (and `fvi` ends with status `1`,
+  after the results before it). The `debug` form, which is never read back,
+  has no limit. The writers are recursive: writing a value at the limit
+  takes up to about a third of the engine's default call stack (FVJ1, for
+  records it escapes with `/object`; FVAL1 and JSON, about a tenth), so the
+  limit holds when the writer is called with at least that much of the
+  stack free, as from a program's top level.
 * **Flan programs.** A literal in a program is read as FVAL1 text is, so a
   literal whose containers nest past 512 levels within it is refused the
   same way. Nesting through a construction's parts or through parentheses
   is not counted; it recurses, and is bounded by the engine's call stack, as
   below.
-* **Everything else.** Writing, `.hash`, and evaluation are recursive, so
-  the depth they handle is bounded by the engine's call stack. Past the
+* **Everything else.** Writing the `debug` form, `.hash`, equality, and
+  evaluation are recursive, so the depth they handle is bounded by the
+  engine's call stack; so is a writer called with less of the stack free
+  than it needs. Past the
   bound, the run ends with the engine's own error, as the engine reports it:
   V8's is usually `RangeError: Maximum call stack size exceeded`, and
   sometimes a `SyntaxError` about a regular expression.
 
 | Nesting | Deepest that works |
 |---------|--------------------|
-| A value of nested records, written as FVJ1 | about 1,600 levels |
-| A value of nested arrays, written as FVAL1 or JSON | about 4,900 levels |
+| A value of nested arrays, written in the `debug` form | about 4,900 levels |
 | `.hash` of nested arrays | about 2,200 levels |
 | A Flan program: nested parentheses | about 1,400 levels |
 | A Flan program: nested constructions, as in `[([(...)])]` | about 600 levels |
 
-Text is read only to 512 levels, so the figures for writing and `.hash` are
-for values built through the library, on the same engine as the binary.
+Text is read only to 512 levels, so the figures for the `debug` form and
+`.hash` are for values built through the library, on the same engine as the
+binary.
 
 ### Sizes
 

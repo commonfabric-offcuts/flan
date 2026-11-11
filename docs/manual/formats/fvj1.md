@@ -152,7 +152,8 @@ intends for the specification as a seventh measure with the same floor:
 
 Past a guarantee the implementation may still handle the value, and says
 nothing either way, except for depth: a value nested deeper is refused as it
-is read (see [nesting depth](../limits.md#nesting-depth)). A `labs` fixture entry whose `requires` names a figure
+is read and as it is written (see [nesting
+depth](../limits.md#nesting-depth)). A `labs` fixture entry whose `requires` names a figure
 past one of these, or names a regular-expression flavor, does not apply to
 this implementation, and the conformance tooling skips it.
 

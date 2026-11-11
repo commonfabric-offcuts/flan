@@ -131,3 +131,33 @@ describe('DebugStringifier', () => {
     expect(() => DebugStringifier.spans('x')).toThrow(FabrivalArgumentError);
   });
 });
+
+describe('DebugStringifier nesting depth', () => {
+  /**
+   * Makes arrays nested to a depth, around an integer.
+   *
+   * @param {number} count How many levels.
+   * @returns {*} The value.
+   */
+  const arrays = (count) => {
+    let value = /** @type {*} */ (FabricInteger.from(1));
+
+    for (let i = 0; i < count; i++) {
+      value = new FabricArray([value]);
+    }
+
+    return value;
+  };
+
+  // Past the formats' limit, and well within the engine's stack wherever
+  // the tests run.
+  test.each([513, 1000])('writes a value %i levels deep, in every form and as spans', (count) => {
+    const value = arrays(count);
+
+    expect(compact(value)).toBe(`${'['.repeat(count)}1${']'.repeat(count)}`);
+    expect(DebugStringifier.stringify(value).split('\n').length)
+      .toBe((2 * count) + 1);
+    expect(DebugStringifier.spans(value, DebugStringifier.COMPACT)
+      .map((sp) => sp.text).join('')).toBe(compact(value));
+  });
+});

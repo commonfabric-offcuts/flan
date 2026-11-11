@@ -4,7 +4,7 @@ import {
 } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
 import {
-  Base64Url, Hex, IdentifierUtil, StringUtil, TagSyntax
+  Base64Url, FormatLimits, Hex, IdentifierUtil, StringUtil, TagSyntax
 } from '@this/util';
 
 /**
@@ -20,9 +20,17 @@ import {
  * tagged `widget`, `core.Globals`, or `"Odd Tag"`, none a type tag; a hash
  * tagged `"x-y"`, not a tag) is refused, not quoted. The layout is an
  * instance's, so that a subclass can reuse it all and differ only in how it
- * writes a tag ({@link #_impl_tagText}): the `debug` writer (`@this/debug`'s
+ * writes a tag ({@link #_impl_tagText}) and how deep it writes
+ * ({@link #_impl_maxDepth}): the `debug` writer (`@this/debug`'s
  * `DebugStringifier`) does so to write every value. The static entry points
  * write with one shared instance.
+ *
+ * A value nested deeper than FVAL1 is read (`FormatLimits.MAX_DEPTH`
+ * levels, counted as the reader counts them) is refused, so that what is
+ * written reads back: the depth is counted down as the layout descends, and
+ * the container that would pass the limit is refused before any of its text
+ * is written. The layout is recursive, so a value within the limit is
+ * written with the engine's call stack, about 200 bytes of it per level.
  */
 export class Fval1Stringifier {
   /**
@@ -46,6 +54,20 @@ export class Fval1Stringifier {
    */
   write(value, format, out) {
     this.#write(value, format, out);
+  }
+
+  /**
+   * Gets the most levels of nesting this writer writes, counted as FVAL1's
+   * reader counts them: each array, record, and instance is a level, and a
+   * primitive form and the container that is its payload are none. A value
+   * nested deeper is refused. FVAL1 writes exactly what it reads,
+   * `FormatLimits.MAX_DEPTH`; a subclass writing a form that need not be
+   * read back may write deeper.
+   *
+   * @returns {number} The most levels, or `Infinity` for no limit.
+   */
+  _impl_maxDepth() {
+    return FormatLimits.MAX_DEPTH;
   }
 
   /**
@@ -77,10 +99,15 @@ export class Fval1Stringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open here.
+   * @throws {FabrivalRuntimeError} Thrown if the value nests deeper than
+   *   that.
    */
-  #compact(value, out) {
+  #compact(value, out, levels) {
     switch (value.typeName) {
       case 'array': {
+        Fval1Stringifier.#checkLevels(levels);
+
         const items = value.items();
         out.emit(SpanKind.DELIMITER, '[');
         while (items.next()) {
@@ -88,7 +115,7 @@ export class Fval1Stringifier {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
           if (items.holeCount === 0) {
-            this.#compact(items.element, out);
+            this.#compact(items.element, out, levels - 1);
           } else {
             Fval1Stringifier.#holes(items.holeCount, false, out);
           }
@@ -120,11 +147,15 @@ export class Fval1Stringifier {
       }
 
       case 'instance': {
-        this.#compactTagged(this.#instanceTagText(value), value.payload, out);
+        Fval1Stringifier.#checkLevels(levels);
+        this.#compactTagged(
+          this.#instanceTagText(value), value.payload, out, levels - 1);
         break;
       }
 
       case 'record': {
+        Fval1Stringifier.#checkLevels(levels);
+
         const keys = value.sortedKeys;
         out.emit(SpanKind.DELIMITER, '{');
         for (let i = 0; i < keys.length; i++) {
@@ -133,7 +164,7 @@ export class Fval1Stringifier {
           }
           out.emit(SpanKind.KEY, Fval1Stringifier.#keyText(keys[i]));
           out.emit(SpanKind.PUNCTUATION, ':');
-          this.#compact(value.getOrNull(keys[i]), out);
+          this.#compact(value.getOrNull(keys[i]), out, levels - 1);
         }
         out.emit(SpanKind.DELIMITER, '}');
         break;
@@ -145,8 +176,11 @@ export class Fval1Stringifier {
           Fval1Stringifier.#atom(value, out);
           break;
         }
+        // Neither the form nor the container that is its payload is a
+        // level: one more for the payload, which counts itself.
         this.#compactTagged(
-          Fval1Stringifier.#primitiveTypeText(value), payload, out);
+          Fval1Stringifier.#primitiveTypeText(value), payload, out,
+          levels + 1);
         break;
       }
     }
@@ -160,10 +194,15 @@ export class Fval1Stringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} indent The indentation of the value's nesting level.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open here.
+   * @throws {FabrivalRuntimeError} Thrown if the value nests deeper than
+   *   that.
    */
-  #indented(value, indent, out) {
+  #indented(value, indent, out, levels) {
     switch (value.typeName) {
       case 'array': {
+        Fval1Stringifier.#checkLevels(levels);
+
         const items = value.items();
         const inner = indent + Fval1Stringifier.#INDENT;
         out.emit(SpanKind.DELIMITER, '[');
@@ -173,7 +212,7 @@ export class Fval1Stringifier {
           }
           out.newline(inner);
           if (items.holeCount === 0) {
-            this.#indented(items.element, inner, out);
+            this.#indented(items.element, inner, out, levels - 1);
           } else {
             Fval1Stringifier.#holes(items.holeCount, true, out);
           }
@@ -196,12 +235,16 @@ export class Fval1Stringifier {
       }
 
       case 'instance': {
+        Fval1Stringifier.#checkLevels(levels);
         this.#indentedTagged(
-          this.#instanceTagText(value), value.payload, indent, out);
+          this.#instanceTagText(value), value.payload, indent, out,
+          levels - 1);
         break;
       }
 
       case 'record': {
+        Fval1Stringifier.#checkLevels(levels);
+
         const keys  = value.sortedKeys;
         const inner = indent + Fval1Stringifier.#INDENT;
         out.emit(SpanKind.DELIMITER, '{');
@@ -213,7 +256,7 @@ export class Fval1Stringifier {
           out.emit(SpanKind.KEY, Fval1Stringifier.#keyText(keys[i]));
           out.emit(SpanKind.PUNCTUATION, ':');
           out.emit(SpanKind.WHITESPACE, ' ');
-          this.#indented(value.getOrNull(keys[i]), inner, out);
+          this.#indented(value.getOrNull(keys[i]), inner, out, levels - 1);
         }
         if (keys.length !== 0) {
           out.newline(indent);
@@ -223,7 +266,7 @@ export class Fval1Stringifier {
       }
 
       default: {
-        this.#indentedPrimitive(value, indent, out);
+        this.#indentedPrimitive(value, indent, out, levels);
         break;
       }
     }
@@ -282,15 +325,19 @@ export class Fval1Stringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} indent The indentation of the value's nesting level.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open here.
    */
-  #indentedPrimitive(value, indent, out) {
+  #indentedPrimitive(value, indent, out, levels) {
     const payload = Fval1Stringifier.#primitivePayloadOf(value);
 
     if (payload === null) {
       Fval1Stringifier.#atom(value, out);
     } else {
+      // Neither the form nor the container that is its payload is a level:
+      // one more for the payload, which counts itself.
       this.#indentedTagged(
-        Fval1Stringifier.#primitiveTypeText(value), payload, indent, out);
+        Fval1Stringifier.#primitiveTypeText(value), payload, indent, out,
+        levels + 1);
     }
   }
 
@@ -302,15 +349,17 @@ export class Fval1Stringifier {
    * @param {string} tagText The tag text, marker included.
    * @param {BaseFabricValue} payload The payload.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open in the
+   *   payload's place.
    */
-  #compactTagged(tagText, payload, out) {
+  #compactTagged(tagText, payload, out, levels) {
     out.emit(SpanKind.TYPE, tagText);
 
     if (Fval1Stringifier.#isBracketed(payload)) {
-      this.#compact(payload, out);
+      this.#compact(payload, out, levels);
     } else {
       out.emit(SpanKind.DELIMITER, '(');
-      this.#compact(payload, out);
+      this.#compact(payload, out, levels);
       out.emit(SpanKind.DELIMITER, ')');
     }
   }
@@ -325,16 +374,18 @@ export class Fval1Stringifier {
    * @param {BaseFabricValue} payload The payload.
    * @param {string} indent The indentation of the value's nesting level.
    * @param {IntfOutputSink} out Where to write.
+   * @param {number} levels How many more levels of nesting may open in the
+   *   payload's place.
    */
-  #indentedTagged(tagText, payload, indent, out) {
+  #indentedTagged(tagText, payload, indent, out, levels) {
     out.emit(SpanKind.TYPE, tagText);
 
     if (Fval1Stringifier.#isBracketed(payload)) {
       out.emit(SpanKind.WHITESPACE, ' ');
-      this.#indented(payload, indent, out);
+      this.#indented(payload, indent, out, levels);
     } else {
       out.emit(SpanKind.DELIMITER, '(');
-      this.#indented(payload, indent, out);
+      this.#indented(payload, indent, out, levels);
       out.emit(SpanKind.DELIMITER, ')');
     }
   }
@@ -349,27 +400,29 @@ export class Fval1Stringifier {
   #write(value, format, out) {
     BaseFabricValue.mustBeValue(value);
 
+    const levels = this._impl_maxDepth();
+
     switch (format) {
       case Fval1Stringifier.COMPACT: {
-        this.#compact(value, out);
+        this.#compact(value, out, levels);
         return;
       }
 
       case Fval1Stringifier.SIMPLE_INDENTED: {
-        this.#indented(value, '', out);
+        this.#indented(value, '', out, levels);
         return;
       }
 
       case Fval1Stringifier.COMPACT_PREFIXED: {
         out.emit(SpanKind.PREFIX, Fval1Stringifier.#PREFIX);
-        this.#compact(value, out);
+        this.#compact(value, out, levels);
         return;
       }
 
       case Fval1Stringifier.SIMPLE_INDENTED_PREFIXED: {
         out.emit(SpanKind.PREFIX, Fval1Stringifier.#PREFIX);
         out.emit(SpanKind.WHITESPACE, ' ');
-        this.#indented(value, '', out);
+        this.#indented(value, '', out, levels);
         return;
       }
     }
@@ -472,6 +525,19 @@ export class Fval1Stringifier {
 
     Fval1Stringifier.#INSTANCE.#write(value, format, out);
     return out.spans;
+  }
+
+  /**
+   * Checks that a container may open where the given number of levels may
+   * still open, refusing it if none may.
+   *
+   * @param {number} levels How many more levels of nesting may open.
+   * @throws {FabrivalRuntimeError} Thrown if none may.
+   */
+  static #checkLevels(levels) {
+    if (levels === 0) {
+      throw FabrivalRuntimeError.cannotWriteTooDeep(FormatLimits.MAX_DEPTH);
+    }
   }
 
   /**

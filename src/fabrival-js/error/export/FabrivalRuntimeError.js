@@ -100,6 +100,18 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A value nested deeper than the format being written is read: an
+   * implementation limit on the formats, not a rule of the data model.
+   *
+   * @param {number} max The most levels the format's reader takes.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static cannotWriteTooDeep(max) {
+    return new FabrivalRuntimeError(
+      `Cannot write the value: nesting too deep: more than ${max} levels.`);
+  }
+
+  /**
    * A value whose written text would be longer than this implementation can
    * hold as one string: an implementation limit, not a rule of the formats.
    *

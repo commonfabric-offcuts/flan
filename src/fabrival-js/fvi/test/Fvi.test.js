@@ -1005,3 +1005,33 @@ describe('text longer than a string can be', () => {
     });
   });
 });
+
+describe('a value nested too deep to write', () => {
+  const deep = `${'['.repeat(512)}${']'.repeat(512)}`;
+
+  test('is refused as the format writes it, after the values before it', () => {
+    const tooDeep = 'Cannot write the value: nesting too deep: more than 512 levels.';
+
+    // `[(value)]` nests the value read one level deeper: past the limit for
+    // the second value.
+    for (const format of ['fval1:compact', 'json:compact', 'fvj1']) {
+      const prefix = (format === 'fvj1') ? 'fvj1:' : '';
+
+      expect(run([`--write-format=${format}`, '--read-from=in.fval', '[(value)]'],
+        { 'in.fval': `1.5\n${deep}\n2.5` })).toStrictEqual({
+        status: 1,
+        stdout: `${prefix}[1.5]\n`,
+        stderr: `fvi: in.fval: ${tooDeep}\n`
+      });
+    }
+  });
+
+  test('is written in the `debug` form, which has no limit', () => {
+    const result = run(
+      ['--write-format=debug:compact', '--read-from=in.fval', '[(value)]'],
+      { 'in.fval': `1.5\n${deep}\n2.5` });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(`[1.5]\n[${deep}]\n[2.5]\n`);
+  });
+});
