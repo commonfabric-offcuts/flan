@@ -75,7 +75,7 @@ describe('FabricBytes._unsafe_borrowBytes()', () => {
   });
 });
 
-describe('FabricBytes.fromTransferred()', () => {
+describe('FabricBytes._unsafe_adoptBytes()', () => {
   const filled = (length) =>
     Uint8Array.from({ length }, (_unused, i) => (i * 13) & 0xff);
 
@@ -88,7 +88,7 @@ describe('FabricBytes.fromTransferred()', () => {
     ${100_000}
   `('makes a value of the bytes, which the given array cannot change ($length bytes)', ({ length }) => {
     const given = filled(length);
-    const bytes = FabricBytes.fromTransferred(given);
+    const bytes = FabricBytes._unsafe_adoptBytes(given);
 
     expect(bytes.equals(new FabricBytes(filled(length)))).toBe(true);
 
@@ -102,7 +102,7 @@ describe('FabricBytes.fromTransferred()', () => {
 
   test('takes over a large array\'s whole buffer, detaching the given array', () => {
     const given = filled(100_000);
-    const bytes = FabricBytes.fromTransferred(given);
+    const bytes = FabricBytes._unsafe_adoptBytes(given);
 
     expect(given.length).toBe(0);
     expect(given.buffer.byteLength).toBe(0);
@@ -112,7 +112,7 @@ describe('FabricBytes.fromTransferred()', () => {
   test('copies an array that is part of a larger buffer, leaving the rest alone', () => {
     const whole = filled(100_000);
     const given = whole.subarray(0, 50_000);
-    const bytes = FabricBytes.fromTransferred(given);
+    const bytes = FabricBytes._unsafe_adoptBytes(given);
 
     expect(whole.length).toBe(100_000);
     expect(bytes.equals(new FabricBytes(filled(50_000)))).toBe(true);
@@ -121,14 +121,14 @@ describe('FabricBytes.fromTransferred()', () => {
   test('never takes over an empty array, which may be shared', () => {
     const empty = new Uint8Array(0);
 
-    FabricBytes.fromTransferred(empty);
+    FabricBytes._unsafe_adoptBytes(empty);
 
     // A view of a detached buffer cannot be made.
     expect(() => new Uint8Array(empty.buffer)).not.toThrow();
   });
 
   test('rejects a non-array', () => {
-    expect(() => FabricBytes.fromTransferred([1, 2]))
+    expect(() => FabricBytes._unsafe_adoptBytes([1, 2]))
       .toThrow(FabrivalArgumentError);
   });
 });

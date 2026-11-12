@@ -28,3 +28,19 @@ starting with the literal tag `POSSIBLY-RECALLED:` (so `grep -rn
 POSSIBLY-RECALLED` finds every one), naming the passage, what it resembles, and
 the reasoning. Resolving one either turns it into a "Based on" comment at the
 use site or removes the bullet.
+
+## Checks that exist for the sake of an error message
+
+A check whose only purpose is a nicer error message must be free when nothing
+is wrong. Checks that improve an error at no measurable cost on the no-error
+path are welcome: a comparison against a size the code already knows, a test
+on a path that is already slow or rare, a count the code keeps anyway. A check
+that costs something measurable on ordinary input, and exists only so that a
+failure reads better, does not belong: make it free, or remove it and let the
+underlying error show through.
+
+"Measurable" means that it shows in the benchmarks on ordinary input
+(`scripts/dev-bench --baseline=<tree>` compares two builds; see
+`docs/development/building.md`). A check that is needed for correctness (one
+without which the code would produce a wrong result rather than a worse
+message) is a different matter, and this rule does not weigh against it.

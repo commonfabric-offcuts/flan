@@ -224,9 +224,11 @@ const modelAccessSelector =
   + ':matches([computed=false][property.name=/^_model_/], [computed=true][property.value=/^_model_/])';
 const modelAccessMessage = 'Only access `_model_*` (value model protocol) on `this`, except in the expression evaluator.';
 
-// The `_unsafe_*` members lend out what an immutable value holds, uncopied
-// (`FabricBytes._unsafe_borrowBytes()`), for consumers that only read it.
-// Only the files in `unsafeAccessFiles` may use them; that block, below,
+// The `_unsafe_*` members skip a copy that keeps an immutable value safe, on a
+// promise the caller must keep: lending out what the value holds, to a
+// consumer that only reads it (`FabricBytes._unsafe_borrowBytes()`), or
+// taking over what the caller hands in and never uses again
+// (`FabricBytes._unsafe_adoptBytes()`). Only the files in `unsafeAccessFiles` may use them; that block, below,
 // repeats the library rules without this selector. A new use is a deliberate
 // act: add the file there, with a comment at the use saying what keeps it
 // safe.
@@ -234,8 +236,10 @@ const unsafeAccessSelector = 'MemberExpression[property.name=/^_unsafe_/]';
 const unsafeAccessFiles    = [
   'codec-fval1/export/Fval1Stringifier.js',
   'codec-fvj1/export/Fvj1Stringifier.js',
+  'codec-fvj1/private/Fvj1Decoder.js',
   'hash-fid1/private/ByteSink.js',
-  'hash-sha256/export/HashSha256.js'
+  'hash-sha256/export/HashSha256.js',
+  'parser/export/BaseValueParser.js'
 ];
 
 const disallowedFunctionalityNonTesting = {
@@ -263,7 +267,7 @@ const disallowedFunctionalityNonTesting = {
     },
     {
       selector: unsafeAccessSelector,
-      message:  'An `_unsafe_*` member (such as `FabricBytes._unsafe_borrowBytes()`) lends out what an immutable value holds, uncopied; a new use must be added deliberately to `unsafeAccessFiles` in `src/eslint.config.mjs`.'
+      message:  'An `_unsafe_*` member (such as `FabricBytes._unsafe_borrowBytes()`) skips a copy that keeps an immutable value safe, on a promise its caller must keep; a new use must be added deliberately to `unsafeAccessFiles` in `src/eslint.config.mjs`.'
     }
   ]
 };

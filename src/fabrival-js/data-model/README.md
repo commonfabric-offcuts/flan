@@ -28,15 +28,16 @@ indices.
 A `FabricBytes` is immutable because nothing outside it can reach the array
 that holds its bytes: the constructor copies the array it is given, and
 every ordinary accessor copies out (`value`, `copyInto()`). Two named
-exceptions skip a copy. `FabricBytes.fromTransferred()` takes over the buffer
-of an array its caller hands over, detaching the caller's array, so it is as
-safe as the constructor; the readers use it for the arrays they decode into.
-`_unsafe_borrowBytes()` lends out the storage array itself, uncopied, to a
-consumer that only reads it during the call and neither keeps nor exposes
-it (the hashers and the writers' encoders); a write through it would change
-an immutable value. The linter allows `_unsafe_*` members only in the files
-listed in `src/eslint.config.mjs` (`unsafeAccessFiles`), so that a new use is
-a deliberate one.
+exceptions skip a copy. `FabricBytes._unsafe_adoptBytes()` takes over the
+buffer of an array its caller hands over, detaching the caller's array (and
+any other view of that buffer), so the caller must have made the array
+itself, shared it with nothing, and be done with it; the readers use it for
+the arrays they decode into. `_unsafe_borrowBytes()` lends out the storage
+array itself, uncopied, to a consumer that only reads it during the call and
+neither keeps nor exposes it (the hashers and the writers' encoders); a
+write through it would change an immutable value. The linter allows
+`_unsafe_*` members only in the files listed in `src/eslint.config.mjs`
+(`unsafeAccessFiles`), so that a new use is a deliberate one.
 
 ## References
 
@@ -47,7 +48,7 @@ a deliberate one.
   holes as JS arrays with absent indices, which `FabricArray` follows.
 * The `labs` project `base/bytes/src/buffers.ts`: `toOwnedUint8Array()`,
   whose conditions for taking over a ceded buffer
-  `FabricBytes.fromTransferred()` follows.
+  `FabricBytes._unsafe_adoptBytes()` follows.
 * IEEE 754 binary64: the `float` type's values.
 * The manual's `docs/manual/data-model/`: the authority on each type's
   accessors.

@@ -8,10 +8,10 @@ import { FabricInteger } from '#x/FabricInteger';
  * are copied in on construction and copied out by {@link #value} and
  * {@link #copyInto}, so an instance is immutable no matter what callers do
  * with the arrays they pass in or get back. Two named exceptions avoid a
- * copy: {@link FabricBytes.fromTransferred} takes over an array its caller
- * hands over, which stays safe, and {@link #_unsafe_borrowBytes} lends the
- * storage itself to a consumer that only reads it, which is not safe, and is
- * allowed only where the linter permits it.
+ * copy, each allowed only where the linter permits it:
+ * {@link FabricBytes._unsafe_adoptBytes} takes over an array its caller
+ * hands over and must never use again, and {@link #_unsafe_borrowBytes}
+ * lends the storage itself to a consumer that only reads it.
  */
 export class FabricBytes extends BaseFabricValue {
   /**
@@ -173,7 +173,7 @@ export class FabricBytes extends BaseFabricValue {
   static TYPE_NAME = 'bytes';
 
   /**
-   * @type {number} The fewest bytes {@link FabricBytes.fromTransferred}
+   * @type {number} The fewest bytes {@link FabricBytes._unsafe_adoptBytes}
    * takes a buffer over for: below about this, making the new buffer object
    * costs more than copying the bytes.
    */
@@ -188,11 +188,19 @@ export class FabricBytes extends BaseFabricValue {
 
   /**
    * Makes an instance from an array whose bytes the caller hands over, and
-   * so never uses again. Where it can, the instance takes the array's buffer
-   * over, uncopied, with `ArrayBuffer.prototype.transfer()`, which detaches
-   * the caller's array (it then reads as empty, and is unusable afterwards,
-   * as is any other view of the same buffer), so that nothing but the
-   * instance can reach its storage: as safe as the constructor, which copies.
+   * so never uses again. **Unsafe**, for the caller: where it can, the
+   * instance takes the array's buffer over, uncopied, with
+   * `ArrayBuffer.prototype.transfer()`, which detaches the caller's array
+   * (it then reads as empty, and is unusable afterwards, as is any other
+   * view of the same buffer). The instance itself stays immutable either
+   * way, since nothing but it can reach its storage afterwards; what the
+   * caller gives up is the array, and anything else that was looking at its
+   * buffer. This is for a caller that made the array itself, has shared it
+   * with nothing, and is done with it, such as a reader handing over the
+   * buffer it decoded into; anything else uses the constructor, which
+   * copies. The linter reports a use of an `_unsafe_*` member outside the
+   * files it allows (see `src/eslint.config.mjs`).
+   *
    * It can when the array covers the whole of an `ArrayBuffer` (not a part,
    * whose rest may belong to others, nor a `SharedArrayBuffer`, which cannot
    * be detached) of at least {@link FabricBytes.#TRANSFER_MIN} bytes;
@@ -209,7 +217,7 @@ export class FabricBytes extends BaseFabricValue {
    * @param {Uint8Array} bytes The bytes, handed over.
    * @returns {FabricBytes} The instance.
    */
-  static fromTransferred(bytes) {
+  static _unsafe_adoptBytes(bytes) {
     if (!(bytes instanceof Uint8Array)) {
       throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
     }
@@ -238,7 +246,7 @@ export class FabricBytes extends BaseFabricValue {
   }
 
   /**
-   * @type {Uint8Array} An empty array, from which {@link #fromTransferred}
+   * @type {Uint8Array} An empty array, from which {@link #_unsafe_adoptBytes}
    * constructs an instance before giving it the buffer it takes over.
    */
   static #NO_BYTES = new Uint8Array(0);
