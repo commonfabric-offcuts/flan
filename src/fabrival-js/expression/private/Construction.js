@@ -18,16 +18,21 @@ import { Part } from '#p/Part';
  * compound literal (an array, a record, an instance, or a primitive form) with
  * parenthesized expressions ({@link Part}s) at some of its value positions,
  * directly or within a nested compound literal, which is then a construction
- * itself. Evaluating it evaluates its parts left to right, each once, in the
- * environment, and builds the value. Its other parts are values, made once
- * when it was parsed. A record built this way may name a key more than once
- * (whether by a literal key or a part); the later property wins. (A record
- * literal with no parts may not; the parser refuses it.)
+ * itself. A record literal with a `void` entry, `{ <key>: void }`, at any
+ * depth, is a construction too. Evaluating it evaluates its parts left to
+ * right, each once, in the environment, and builds the value. Its other parts
+ * are values, made once when it was parsed. A record built this way may name
+ * a key more than once (whether by a literal key or a part), and its entries
+ * apply in order, so the last entry for a key decides: a value sets the
+ * property, and `void` ({@link Construction.VOID}) removes it, if it is
+ * there. (A record literal with neither parts nor `void` entries may not
+ * repeat a key; the parser refuses it.)
  *
  * The parts, by type, are as `@this/parser`'s `BaseValueParser` hands them
  * over (see its `_impl_construct()`): for `array`, the elements, each a value,
  * a run of holes (its count), a part, or a construction, where a `holeCount`
- * part is a run of holes; for `record`, the `[key, value]` entries; for
+ * part is a run of holes; for `record`, the `[key, value]` entries, a value
+ * being {@link Construction.VOID} for a `void` entry; for
  * `instance`, `[tag, payload]`; and for `primitive` (a primitive form),
  * `[typeName, payload]`, whose evaluated payload must fit the type, as
  * `PrimitiveFormUtil` checks it (else a runtime error with the text a literal
@@ -129,17 +134,23 @@ export class Construction {
       }
 
       case 'record': {
-        const entries = [];
+        /** @type {Map<string, BaseFabricValue>} */
+        const properties = new Map();
 
         for (const [key, value] of parts) {
           const keyString = (key instanceof Part)
             ? /** @type {FabricString} */ (key.evaluate(env, options)).value
             : key;
 
-          entries.push([keyString, Construction.#valueOf(value, env, options)]);
+          if (value === Construction.VOID) {
+            properties.delete(keyString);
+          } else {
+            properties.set(keyString,
+              Construction.#valueOf(value, env, options));
+          }
         }
 
-        return new FabricRecord(entries);
+        return new FabricRecord([...properties]);
       }
 
       case 'instance': {
@@ -171,6 +182,12 @@ export class Construction {
   /** @type {ReadonlyArray<string>} The types. */
   static TYPES =
     Object.freeze(['array', 'record', 'instance', 'primitive']);
+
+  /**
+   * @type {object} What stands for `void` as the value of a record entry,
+   * `{ <key>: void }`, which removes the property with that key; frozen.
+   */
+  static VOID = Object.freeze({});
 
   /**
    * Checks that an array being built has room for more elements or holes.

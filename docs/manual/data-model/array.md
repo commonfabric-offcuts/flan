@@ -92,6 +92,8 @@ hole    ::= "void" | "void" "*" (integer | part)
   be a positive integer.``
 * An element that is itself an array, a record, an instance, or a hash may
   have parts of its own, at any depth: `[[(value)]]`.
+* Outside an array, `void` has one other use in Flan: a record's
+  [`void` entry](record.md#flan-syntax).
 
 ```
 $ fvi --no-read --write-format=compact '[(1), void * ([1, 2].length), "x"]'

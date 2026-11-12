@@ -1,0 +1,19 @@
+#
+# Evaluation errors in records with `void` entries: a key's part is
+# evaluated even when its entry is `void`, in order with the other parts,
+# and its result must be a string, as any key part's must.
+#
+
+$ fvi --no-read --write-format=compact '{ (1): void, a: (1 .x) }'
+--
+stderr:
+fvi: In record key `(1)`: Record key must be a value of type `string`; got `integer`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '{ a: (1 .x), (1): void }'
+--
+stderr:
+fvi: In record value `(1 .x)`: In step `.x`: Cannot get `.x` of a value of type `integer`.
+--
+exit 1

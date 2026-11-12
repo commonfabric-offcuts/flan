@@ -1,0 +1,93 @@
+#
+# `void` entries the parser refuses. `void` is record syntax, not a value: a
+# part cannot yield it, and it is a syntax error wherever a value is
+# expected (as a whole expression, inside a part or a payload's
+# parentheses, as a method argument, as a key's part). A hole count has no
+# meaning in a record, so `void * 2` there stops at the `*`. And a record
+# literal with neither parts nor `void` entries still refuses a duplicate
+# key, beside one with a `void` entry too.
+#
+
+null.fval:
+null
+--
+
+$ fvi '{ a: (void) }' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'void' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:1: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value; void' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '[(void)]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:3: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '#T@1(void)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:6: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '[1].f(void)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '{ (void): 1 }' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:4: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '{ a: void * 2 }' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:11: Unexpected token `*`; expected `,` or `}`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '{ a: void.size }' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:10: Unexpected token `.`; expected `,` or `}`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi '[{ a: void }, { a: 1, a: 2 }]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:23: Duplicate key: `a`.
+Try `fvi --help`.
+--
+exit 2

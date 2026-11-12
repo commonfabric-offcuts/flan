@@ -42,12 +42,12 @@ export class ValueFrame {
   position = null;
 
   /**
-   * @type {number} The parser's count of parts when this container opened,
-   * for telling at its close whether it holds any, at any depth. For a
-   * record, an instance, or a primitive form (an array keeps {@link #items}
-   * instead).
+   * @type {number} The parser's count of parts and `void` record entries
+   * when this container opened, for telling at its close whether it holds
+   * any, at any depth. For a record, an instance, or a primitive form (an
+   * array keeps {@link #items} instead).
    */
-  parts = 0;
+  nonValues = 0;
 
   /**
    * @type {?ArrayBuilder} The array so far, until it holds a part.

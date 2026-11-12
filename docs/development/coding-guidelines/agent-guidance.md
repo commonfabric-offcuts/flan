@@ -44,3 +44,7 @@ rule](../documentation-guidelines.md#one-statement-per-rule) and [the project as
 it is, not as it was](./README.md#the-project-as-it-is-not-as-it-was). An agent
 runs those checks over its own change before calling it done, rather than
 trusting a reread to catch them.
+
+The checks for a change as a whole are `scripts/dev-check`'s everyday set
+(see [building](../building.md#checking-a-change)); the full set is for about
+once a day, not for each change.

@@ -1,0 +1,104 @@
+#
+# `void` entries: `void` as a record entry's value, `{ <key>: void }`, which
+# means the record has no property with that key. A record literal with one
+# is a construction, whose entries apply in order, the last entry for a key
+# deciding; a key that is not there is no error. The result is an ordinary
+# record, written as one.
+#
+
+$ fvi --no-read --write-format=compact '{ a: void }; { a: void, b: void }'
+{}
+{}
+--
+
+$ fvi --no-read --write-format=compact \
+  '{ a: 1, a: void }; { a: void, a: 1 }; { a: 1, a: void, a: 3 }'
+{}
+{a:1}
+{a:3}
+--
+
+$ fvi --no-read --write-format=compact '{ a: 1, b: 2, a: void }; { b: 2, a: void }'
+{b:2}
+{b:2}
+--
+
+#
+# Any key a record literal takes: literal keys in any of their forms, the
+# reserved words among them, and parts.
+#
+
+$ fvi --no-read --write-format=compact \
+  '{ "x y": 1, Tag@1: 2, 10: 3, "x y": void, "Tag@1": void, "10": void, c: 4 }'
+{c:4}
+--
+
+$ fvi --no-read --write-format=compact '{ void: 1, true: 2, true: void }'
+{void:1}
+--
+
+$ fvi --no-read --write-format=compact \
+  '{ a: 1, b: 2, ("a"): void }; { ("b"): 1, b: void }; { (["c"][0]): void }'
+{b:2}
+{}
+{}
+--
+
+keys.fval:
+{ keep: 1, drop: 2, name: "drop" }
+--
+
+$ fvi --write-format=compact \
+  '{ keep: (value["keep"]), drop: (value["drop"]), (value["name"]): void }' \
+  < keys.fval
+{keep:1}
+--
+
+#
+# Nesting: a record with a `void` entry inside an array, a record, a part,
+# or an instance's or a primitive form's payload, in either of its forms. A
+# construction at any depth makes the literals around it constructions too,
+# so the outer record here may repeat a key, as with a part.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[{ a: void }, { b: 1 }]; { a: { b: 1, b: void } }; [({ a: 1, a: void })]'
+[{},{b:1}]
+{a:{}}
+[{}]
+--
+
+$ fvi --no-read --write-format=compact \
+  '#T@1 { a: 1, a: void }; #T@1({ a: void, b: 2 }); #(@T@1) { a: void }'
+#T@1{}
+#T@1{b:2}
+#T@1{}
+--
+
+$ fvi --no-read --write-format=compact \
+  '##unavailable { reason: "pending", extra: 1, extra: void }'
+##unavailable{reason:"pending"}
+--
+
+$ fvi --no-read --write-format=compact '{ a: 1, a: 2, b: { c: void } }'
+{a:2,b:{}}
+--
+
+#
+# `void` in an array inside a record is a hole, as anywhere in an array.
+#
+
+$ fvi --no-read --write-format=compact '{ a: [void, 1], b: void }'
+{a:[void,1]}
+--
+
+#
+# The result is an ordinary record, and steps apply to it.
+#
+
+$ fvi --no-read --write-format=compact \
+  '{ a: 1, a: void }.size; { a: 1, b: 2, a: void }["b"]; { a: void }.type'
+0
+2
+@record
+--

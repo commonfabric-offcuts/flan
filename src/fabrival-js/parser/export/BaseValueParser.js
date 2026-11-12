@@ -43,11 +43,13 @@ import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
  * A grammar may also admit **parts** at the value positions of a compound
  * literal (FVAL1 admits none): each begins with a `(` where FVAL1 would
  * have a value, a key, a tag, a payload, or a hole count, and the concrete
- * grammar reads it ({@link #_impl_parsePart}). A compound literal with any
- * part inside it, at any depth, is not a value but a **construction**,
- * which the concrete grammar makes from the parts this class hands it
- * ({@link #_impl_construct}). One with none is a value, made here exactly
- * as it would be with no such grammar.
+ * grammar reads it ({@link #_impl_parsePart}). A grammar may also admit
+ * `void` as the value of a record entry, `{ <key>: void }`, meaning the
+ * record is without that key ({@link #_impl_voidEntry}; FVAL1 admits none).
+ * A compound literal with any part or `void` entry inside it, at any depth,
+ * is not a value but a **construction**, which the concrete grammar makes
+ * from the parts this class hands it ({@link #_impl_construct}). One with
+ * neither is a value, made here exactly as it would be with no such grammar.
  *
  * Containers are read by a loop over a stack of the containers open (see
  * {@link #valueFrom}), so text is read to `FormatLimits.MAX_DEPTH` levels of
@@ -72,11 +74,12 @@ export class BaseValueParser extends BaseParser {
   #base64UrlTokenizer;
 
   /**
-   * @type {number} How many parts (see {@link #_impl_parsePart}) have been
-   * read so far. A compound literal compares the count before and after its
-   * contents to tell whether it is a construction.
+   * @type {number} How many parts (see {@link #_impl_parsePart}) and `void`
+   * record entries (see {@link #_impl_voidEntry}) have been read so far,
+   * neither of which is a value. A compound literal compares the count
+   * before and after its contents to tell whether it is a construction.
    */
-  #partCount = 0;
+  #nonValueCount = 0;
 
   /**
    * Constructs an instance.
@@ -123,17 +126,19 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Makes a construction: what a compound literal is when it has parts
-   * inside it (see {@link #_impl_parsePart}), directly or within a nested
+   * Makes a construction: what a compound literal is when it has parts (see
+   * {@link #_impl_parsePart}) or `void` record entries (see
+   * {@link #_impl_voidEntry}) inside it, directly or within a nested
    * compound literal, which is then a construction itself. This class calls
-   * it only once a part has been read, so a grammar which admits none need
-   * not implement it. The parts, by type:
+   * it only once a part or a `void` entry has been read, so a grammar which
+   * admits neither need not implement it. The parts, by type:
    *
    * * `array`: the elements in order, each a value, a run of holes (its
    *   count, a positive `number`), a part (the count's, for a
    *   `void * (...)`), or a construction.
    * * `record`: the `[key, value]` entries in order, each key a string or a
-   *   part, each value a value, a part, or a construction.
+   *   part, each value a value, a part, a construction, or what
+   *   {@link #_impl_voidEntry} gives for `void`.
    * * `instance`: `[tag, payload]`, the tag a symbol or a part, the payload a
    *   value, a part, or a construction.
    * * `primitive`: `[typeName, payload]`, the primitive type name a string
@@ -189,6 +194,22 @@ export class BaseValueParser extends BaseParser {
    *   more consumed.
    */
   _impl_parsePart(position_unused) {
+    return null;
+  }
+
+  /**
+   * Gets what stands for `void` as the value of a record entry,
+   * `{ <key>: void }`, which means that the record is without that key, if
+   * the grammar admits such an entry. This class hands it to
+   * {@link #_impl_construct} as the entry's value, and, like a part, it
+   * makes the record a construction. A grammar which admits no such entry
+   * leaves this unimplemented: this default returns `null`, and the `void`
+   * is then the syntax error it is wherever a value is expected.
+   *
+   * @returns {?object} What stands for `void`, which must not be a value;
+   *   or `null` if the grammar admits no such entry.
+   */
+  _impl_voidEntry() {
     return null;
   }
 
@@ -413,7 +434,7 @@ export class BaseValueParser extends BaseParser {
     const part = this._impl_parsePart(position);
 
     if (part !== null) {
-      this.#partCount++;
+      this.#nonValueCount++;
     }
 
     return part;
@@ -934,8 +955,8 @@ export class BaseValueParser extends BaseParser {
 
     const frame = new ValueFrame('instance', depth);
 
-    frame.parts = this.#partCount;
-    frame.tag   = this.#tagFrom(this._prot_next(), false);
+    frame.nonValues = this.#nonValueCount;
+    frame.tag       = this.#tagFrom(this._prot_next(), false);
     stack.push(frame);
 
     return this.#payloadAt(frame, 'instancePayload', stack);
@@ -988,7 +1009,7 @@ export class BaseValueParser extends BaseParser {
 
     if (admitted !== null) {
       if (!(admitted instanceof BaseFabricValue)) {
-        this.#partCount++;
+        this.#nonValueCount++;
       }
 
       frame.first = open;
@@ -1017,12 +1038,12 @@ export class BaseValueParser extends BaseParser {
     stack.pop();
 
     if (frame.kind === 'instance') {
-      return (this.#partCount === frame.parts)
+      return (this.#nonValueCount === frame.nonValues)
         ? new FabricInstance(
           /** @type {FabricSymbol} */ (frame.tag),
           /** @type {BaseFabricValue} */ (payload))
         : this._impl_construct('instance', [frame.tag, payload]);
-    } else if (this.#partCount !== frame.parts) {
+    } else if (this.#nonValueCount !== frame.nonValues) {
       return this._impl_construct('primitive', [frame.typeName, payload]);
     }
 
@@ -1106,8 +1127,8 @@ export class BaseValueParser extends BaseParser {
     const depth = (stack.length === 0) ? 0 : stack[stack.length - 1].depth;
     const frame = new ValueFrame('primitive', depth);
 
-    frame.parts    = this.#partCount;
-    frame.typeName = typeName;
+    frame.nonValues = this.#nonValueCount;
+    frame.typeName  = typeName;
     stack.push(frame);
 
     return this.#payloadAt(frame, 'primitivePayload', stack);
@@ -1127,9 +1148,9 @@ export class BaseValueParser extends BaseParser {
    * @returns {*} The empty record, or {@link #WANTS_VALUE}.
    */
   #beginRecord(open, stack) {
-    const depth = this.#depthOf(open, stack);
-    const parts = this.#partCount;
-    const token = this._prot_nextInTagPlace();
+    const depth     = this.#depthOf(open, stack);
+    const nonValues = this.#nonValueCount;
+    const token     = this._prot_nextInTagPlace();
 
     if (token.isPunctuation('}')) {
       return new FabricRecord([]);
@@ -1137,9 +1158,9 @@ export class BaseValueParser extends BaseParser {
 
     const frame = new ValueFrame('record', depth);
 
-    frame.parts   = parts;
-    frame.entries = [];
-    frame.open    = open;
+    frame.nonValues = nonValues;
+    frame.entries   = [];
+    frame.open      = open;
     stack.push(frame);
 
     return this.#recordEntryAt(frame, token, stack);
@@ -1157,7 +1178,7 @@ export class BaseValueParser extends BaseParser {
 
     stack.pop();
 
-    if (this.#partCount !== frame.parts) {
+    if (this.#nonValueCount !== frame.nonValues) {
       return this._impl_construct('record', entries);
     }
 
@@ -1175,9 +1196,10 @@ export class BaseValueParser extends BaseParser {
   /**
    * Reads an open record's entries from the first token of one: its key (or
    * a part in the key's place) and `:`, and then, for each entry whose value
-   * is a single token, the value and the separator after it, until an
-   * entry's value is any other value (which the record then wants, starting
-   * at its first token) or the record is finished.
+   * is a single token (or `void`, if the grammar admits it there; see
+   * {@link #_impl_voidEntry}), the value and the separator after it, until
+   * an entry's value is any other value (which the record then wants,
+   * starting at its first token) or the record is finished.
    *
    * @param {ValueFrame} frame The record.
    * @param {Token} token The key's token.
@@ -1194,7 +1216,9 @@ export class BaseValueParser extends BaseParser {
       this._prot_expectPunctuation(':');
 
       const first = this._prot_next();
-      const leaf  = BaseValueParser.#leafFrom(first);
+      const leaf  = ((first.kind === 'word') && (first.text === 'void'))
+        ? this.#voidEntryFrom(first)
+        : BaseValueParser.#leafFrom(first);
 
       if (leaf === null) {
         frame.key      = key;
@@ -1355,6 +1379,27 @@ export class BaseValueParser extends BaseParser {
     return new FabricSymbol(tag);
   }
 
+  /**
+   * Gets what stands for `void` as the value of a record entry (see
+   * {@link #_impl_voidEntry}), counting it, given the `void` token.
+   *
+   * @param {Token} token The `void` token.
+   * @returns {object} What stands for `void`.
+   * @throws {FabrivalSyntaxError} Thrown if the grammar admits no such
+   *   entry.
+   */
+  #voidEntryFrom(token) {
+    const entry = this._impl_voidEntry();
+
+    if (entry === null) {
+      throw FabrivalSyntaxError.unexpectedWord(token.text, token.location);
+    }
+
+    this.#nonValueCount++;
+
+    return entry;
+  }
+
   //
   // Static members
   //
@@ -1362,8 +1407,10 @@ export class BaseValueParser extends BaseParser {
   /**
    * @type {ReadonlyArray<string>} The words the value syntax reserves: the
    * keyword values (`true`, `false`, `null`, `undefined`, `infinity`, `nan`)
-   * and `void` (an array hole, which is not a value on its own). No other
-   * word is a value, and an expression treats any other word as a variable.
+   * and `void`, which is not a value on its own: it is an array hole, or, in
+   * a grammar which admits it (see {@link #_impl_voidEntry}), a record
+   * entry's value meaning the record is without that key. No other word is
+   * a value, and an expression treats any other word as a variable.
    */
   static RESERVED_WORDS = Object.freeze([
     'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void'

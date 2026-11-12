@@ -82,7 +82,11 @@ describe('parsing', () => {
     ${'##unavailable { reason: (r) }'}   | ${'primitive'}
     ${'#Abc@1 { a: (1) }'}               | ${'instance'}
     ${'[void * (2)]'}                    | ${'array'}
-  `('a literal with a part inside is a construction: $text', ({ text, type }) => {
+    ${'{ a: void }'}                     | ${'record'}
+    ${'[{ a: void }]'}                   | ${'array'}
+    ${'#Abc@1 { a: void }'}              | ${'instance'}
+    ${'#Abc@1({ a: void })'}             | ${'instance'}
+  `('a literal with a part or a `void` entry inside is a construction: $text', ({ text, type }) => {
     const base = Expression.parse(text).base;
 
     expect(base).toBeInstanceOf(Construction);
@@ -123,6 +127,13 @@ describe('parsing', () => {
     ${'#"/x"(("y"))'}            | ${null}
     ${'value.f((1))'}            | ${'1:9: Unexpected token `(`; expected a value.'}
     ${'value[(1)]'}              | ${'1:7: Unexpected token `(`; expected a string or integer key.'}
+    ${'{ a: void }'}             | ${null}
+    ${'{ (k): void }'}           | ${null}
+    ${'{ a: (void) }'}           | ${'1:7: Unexpected word: `void`.'}
+    ${'{ a: void * 2 }'}         | ${'1:11: Unexpected token `*`; expected `,` or `}`.'}
+    ${'{ a: void.size }'}        | ${'1:10: Unexpected token `.`; expected `,` or `}`.'}
+    ${'void'}                    | ${'1:1: Unexpected word: `void`.'}
+    ${'{ void }'}                 | ${'1:8: Unexpected token `}`; expected `:`.'}
   `('parses or refuses $text', ({ text, message }) => {
     if (message === null) {
       expect(() => Expression.parse(text)).not.toThrow();
@@ -205,10 +216,56 @@ describe('evaluation', () => {
     test.each`
       text                             | message
       ${'{ a: 1, a: 2 }'}              | ${'1:9: Duplicate key: `a`.'}
+      ${'[{ a: void }, { a: 1, a: 2 }]'} | ${'1:23: Duplicate key: `a`.'}
       ${'[(1), { a: 1, a: 2 }]'}       | ${'1:15: Duplicate key: `a`.'}
     `('in a literal, even inside a construction, a syntax error: $text', ({ text, message }) => {
       expect(() => Expression.parse(text)).toThrow(message);
       expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
+    });
+  });
+
+  describe('`void` record entries', () => {
+    test.each`
+      text                                  | expected
+      ${'{ a: void }'}                      | ${'{}'}
+      ${'{ a: 1, a: void }'}                | ${'{}'}
+      ${'{ a: void, a: 1 }'}                | ${'{a:1}'}
+      ${'{ a: 1, b: 2, a: void }'}          | ${'{b:2}'}
+      ${'{ a: 1, a: void, a: 3 }'}          | ${'{a:3}'}
+      ${'{ b: 2, a: void }'}                | ${'{b:2}'}
+      ${'{ a: 1, b: 2, (k): void }'}        | ${'{b:2}'}
+      ${'{ (k): 1, a: void }'}              | ${'{}'}
+      ${'{ a: (x), (k): void, c: 3 }'}      | ${'{c:3}'}
+      ${'{ void: 1, true: void }'}          | ${'{void:1}'}
+      ${'{ a: 1, a: 2, b: { c: void } }'}   | ${'{a:2,b:{}}'}
+      ${'[{ a: void }, { b: 1 }]'}          | ${'[{},{b:1}]'}
+      ${'#Abc@1 { a: 1, a: void }'}         | ${'#Abc@1{}'}
+      ${'#Abc@1({ a: void, b: (x[0]) })'}   | ${'#Abc@1{b:7}'}
+      ${'[({ a: 1, a: void })]'}            | ${'[{}]'}
+      ${'{ a: [void], b: void }'}           | ${'{a:[void]}'}
+      ${'{ a: void }.size'}                 | ${'0'}
+    `('$text evaluates to $expected', ({ text, expected }) => {
+      expect(run(text, { x: '[7, 8]', k: '"a"' })).toBe(expected);
+    });
+
+    test('the result equals the record written without the entry', () => {
+      const env = envOf({ k: '"a"' });
+
+      for (const [text, plain] of [
+        ['{ a: 1, b: 2, a: void }', '{ b: 2 }'],
+        ['{ a: void }', '{}'],
+        ['{ x: 1, (k): void }', '{ x: 1 }']
+      ]) {
+        expect(Expression.parse(text).evaluate(env)
+          .equals(Fval1Parser.parseOne(plain))).toBe(true);
+      }
+    });
+
+    test('a key is evaluated even when its entry is `void`, in order', () => {
+      expect(() => run('{ (q): void, a: (r) }'))
+        .toThrow('In record key `(q)`: Unbound variable: `q`.');
+      expect(() => run('{ (1): void }'))
+        .toThrow('In record key `(1)`: Record key must be a value of type `string`; got `integer`.');
     });
   });
 
@@ -290,6 +347,7 @@ describe('free variables', () => {
     ${'[(1), (2)]'}                              | ${[]}
     ${'[(x), (y), (x)]'}                         | ${['x', 'y']}
     ${'{ (k): (v), b: [(w)] }'}                  | ${['k', 'v', 'w']}
+    ${'{ (k): void, a: void, b: (v) }'}          | ${['k', 'v']}
     ${'#(t)((p))'}                               | ${['t', 'p']}
     ${'#(t)(p.length)'}                          | ${['t', 'p']}
     ${'[void * (n)]'}                            | ${['n']}

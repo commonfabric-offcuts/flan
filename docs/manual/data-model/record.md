@@ -87,10 +87,11 @@ $ fvi --write-format=compact <<<'{ "Tag@1": 1, "a.b@1": 2, "a.b": 3 }'
 ## Flan syntax
 
 Flan adds [parts](../flan/README.md#expressions), parenthesized expressions,
-at both positions of a property, which make the record a construction:
+at both positions of a property, and `void` as a property's value, each of
+which makes the record a construction:
 
 ```
-property ::= (recordKey | part) ":" (value | part)
+property ::= (recordKey | part) ":" (value | part | "void")
 ```
 
 * A literal key is FVAL1's, in any of its forms: `{ Tag@1: (v) }`.
@@ -100,10 +101,25 @@ property ::= (recordKey | part) ":" (value | part)
   `integer`.``), not `{ 1: 1 }`.
 * A value may be a part, `{ n: (value.length) }`, which takes a value of any
   type.
+* A value may be `void`, `{ a: void }`, a **`void` entry**, which means that
+  the record has no property with that key. Its key may be of any form, a
+  part included: `{ (k): void }`. Here `void` is part of the record's
+  syntax, not a value, as it is in an array [hole](array.md#fval1-syntax):
+  no part yields it, so `{ a: (void) }` is a syntax error, as `void` is
+  anywhere a value is expected, and so is `{ a: void * 2 }`. The `void`
+  entry is Flan's alone: in FVAL1, a record either has a property or does
+  not, and `void` where a property's value is expected is a syntax error.
 * A record built this way may name a key more than once, by a literal key or
-  a part, and the later property wins: `{ (k): 1, a: 2 }` is `{ a: 2 }` when
-  `k` is `"a"`, and so is `{ a: (1), a: 2 }`. A record literal with no parts
-  is different: a repeated key in one is a syntax error, as in FVAL1.
+  a part, and its properties and `void` entries apply in order, so the last
+  one for a key decides: a property sets it, and a `void` entry removes it,
+  if it is there. `{ (k): 1, a: 2 }` is `{ a: 2 }` when `k` is `"a"`, and so is
+  `{ a: (1), a: 2 }`; `{ a: 1, a: void }` is `{}`, `{ a: void, a: 1 }` is
+  `{ a: 1 }`, and `{ a: 1, b: 2, (k): void }` is `{ b: 2 }` when `k` is
+  `"a"`. A record literal with neither parts nor `void` entries is
+  different: a repeated key in one is a syntax error, as in FVAL1.
+* The result is an ordinary record, the same as one written without the
+  `void` entries: `{ a: void }` is `{}`. No output form writes a `void`
+  entry.
 
 ```
 $ fvi '{ n: (value.length), first: (value[0]) }' <<<'[10, 20]'
@@ -114,6 +130,15 @@ $ fvi '{ n: (value.length), first: (value[0]) }' <<<'[10, 20]'
 
 $ fvi --no-read --write-format=compact '{ a: (1), a: 2 }'
 {a:2}
+
+$ fvi --no-read --write-format=compact '{ a: 1, b: 2, a: void }'
+{b:2}
+
+$ fvi --no-read --write-format=compact '{ a: void, a: 1 }'
+{a:1}
+
+$ fvi --write-format=compact '{ a: 1, b: 2, (value): void }' <<<'"b"'
+{a:1}
 ```
 
 ## Accessors

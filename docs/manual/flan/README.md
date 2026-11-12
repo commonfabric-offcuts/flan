@@ -71,6 +71,12 @@ chapter specifies them. The additions:
   FVAL1, a `(` in any of these places is a syntax error, and a payload's
   parentheses hold only a value. Each type's page says which of its
   positions take parts, and what each takes.
+* **`void` entries.** In a record literal, `void` may stand in place of a
+  property's value, `{ a: 1, a: void }`, meaning that the record has no
+  property with that key, as the
+  [`record`](../data-model/record.md#flan-syntax) page describes. A record
+  literal with one is a construction too. In FVAL1, `void` there is a syntax
+  error.
 * **Expression lists.** Several expressions separated by `;` are evaluated
   in order, in one environment, each yielding its own result:
   `value.type; value.length`.
@@ -93,8 +99,11 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   provides, as its [manual](../fvi/README.md#expressions) describes. The words
   the value syntax reserves (`true`, `false`, `null`, `undefined`, `infinity`,
   `nan`, and `void`) are never variables: the first six are literals, and `void`
-  is a syntax error, as it is anywhere a value is expected. A word which is not
-  an identifier (`a_b`, `Tag@1`) is a syntax error.
+  is not a value at all, but syntax of two compound literals: an array
+  [hole](../data-model/array.md#fval1-syntax), and a record's
+  [`void` entry](../data-model/record.md#flan-syntax). Anywhere a value is
+  expected, `void` is a syntax error. A word which is not an identifier
+  (`a_b`, `Tag@1`) is a syntax error.
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the
   `fval1:` format prefix (writing one is a syntax error). The value syntax here
@@ -109,11 +118,12 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   (`#Tag@1(value)`, `##epochDay(value)`).
 * A **construction** is a literal (an array, a record, an instance, or a
   primitive form) with a parenthesized expression, a **part**, at one or
-  more of its value positions, directly or within a nested compound literal
-  (which is then a construction itself): `[1, (value)]`,
-  `{ n: (value.length) }`, `[[(value)]]`. The value positions are an array
-  element, the count of a hole run (`void * (n)`), a record key, a record
-  value, an instance's tag and payload, and a primitive form's payload.
+  more of its value positions, or with a record's `void` entry, directly or
+  within a nested compound literal (which is then a construction itself):
+  `[1, (value)]`, `{ n: (value.length) }`, `[[(value)]]`, `[{ a: void }]`.
+  The value positions are an array element, the count of a hole run
+  (`void * (n)`), a record key, a record value, an instance's tag and
+  payload, and a primitive form's payload.
 * The payload of an instance and of a primitive form is one production,
   `formPayload` in the [grammar](#grammar), read the same way for both. In
   parentheses it is a part as it stands: the parentheses hold the expression,
@@ -138,8 +148,8 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   string or of a quoted symbol or tag (a string has no interpolation). A part is
   a single expression in parentheses, just as a parenthesized base is, so it may
   refer to variables, have steps, and hold parentheses and constructions of its
-  own: `[((value)), [(value[0]), ([1, (value[1])])]]`. A literal with no parts
-  is not a construction but a value, as it always is.
+  own: `[((value)), [(value[0]), ([1, (value[1])])]]`. A literal with neither
+  parts nor `void` entries is not a construction but a value.
 * A base may also be a **parenthesized expression**: `(` then a single
   expression (a base and its steps, not a list, so a `;` inside the parentheses
   is a syntax error, as is an empty `()`) then `)`. It evaluates to that
@@ -168,9 +178,9 @@ Flan is designed around a small **base syntax** which is as free of
 operators as can be managed: a base is a variable, a literal, or a
 parenthesized expression, and a step is one of the two **member forms**,
 `.name` and `.name(arguments)`, where `name` is an identifier or a string.
-A literal with parenthesized parts, a construction, is base syntax too, not
-an operator: it is the literal's own syntax with expressions where values
-would be, and it means the value it builds, as the
+A construction is base syntax too, not an operator: it is the literal's own
+syntax, with expressions where values would be, or `void` where a
+property's value would be, and it means the value it builds, as the
 [evaluation](#evaluation) rules say.
 Everything else is an **operator form**, defined by a transformation into the
 base syntax rather than by a meaning of its own. Today there is one: the
@@ -304,7 +314,7 @@ $ fvi --no-read '[void * (2), ([1, 2].length)]'
   which the page of the type it belongs to gives under "Flan syntax": an
   [array](../data-model/array.md#flan-syntax)'s elements and hole counts, a
   [record](../data-model/record.md#flan-syntax)'s keys and values (including
-  what a repeated key means), an
+  what a repeated key and a `void` entry mean), an
   [instance](../data-model/instance.md#flan-syntax)'s or a
   [hash](../data-model/hash.md#flan-syntax)'s tag and payload, and the
   payload of each primitive type's primitive form.
@@ -366,7 +376,8 @@ FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
 Flan's own, in place of FVAL1's: an array's `element` and `hole`, a record's
 `property`, `instance`, `formPayload`, and `hash`, and `tag`, which in Flan is
 the tag of both an instance and a hash, in place of FVAL1's `typeTag` and
-`tag`. Each adds `part`, a parenthesized expression, at a value position, and
+`tag`. Each adds `part`, a parenthesized expression, at a value position;
+`property` also takes `"void"` as its value, a `void` entry; and
 `formPayload`, which instances and primitive forms share, takes an
 `expression` between its parentheses.
 
@@ -383,7 +394,7 @@ arguments      ::= literal ("," literal)*
 part           ::= "(" expression ")"
 element        ::= value | hole | part
 hole           ::= "void" | "void" "*" (integer | part)
-property       ::= (recordKey | part) ":" (value | part)
+property       ::= (recordKey | part) ":" (value | part | "void")
 instance       ::= "#" (tag | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
 hash           ::= "#" base "[" tag ":" byteDigits "]"
@@ -396,9 +407,10 @@ Here `recordKey`, `component`, `version`, `base`, and `byteDigits` are
 FVAL1's, and so are `array`, `record`, and `primitiveForm`, made of the
 `element`, `property`, and `formPayload` above. As in FVAL1, an instance's tag
 immediately follows its `#`, and a primitive form's type name its `##`. A
-`literal` with any `part` in it, at any depth, is a construction, and so is an
-`instance` or a `primitiveForm` whose `formPayload` expression is anything other
-than a `literal` with no steps (which is the value it spells, as in FVAL1).
+`literal` with any `part` or `void` entry in it, at any depth, is a
+construction, and so is an `instance` or a `primitiveForm` whose
+`formPayload` expression is anything other than a `literal` with no steps
+(which is the value it spells, as in FVAL1).
 
 ## References
 
