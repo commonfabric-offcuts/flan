@@ -505,8 +505,8 @@ as `fvj1/` is the usual choice), and
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
 `conformance/README.md` specifies, with the chosen implementation as `fvi`.
-It is the one judge for every implementation, and the exit criterion for
-the implementation backlog items. Any failing case is reported with its file
+It is the one judge for every implementation: one is complete when it
+passes every case. Any failing case is reported with its file
 and line, the command line, the exit status, and the expected and actual
 stdout and stderr. Note that an `fvi` which fails every input with exit
 status 1 passes every case that expects exactly that status; the cases that

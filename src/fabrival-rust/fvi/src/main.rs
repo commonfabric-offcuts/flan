@@ -1,5 +1,5 @@
-//! The `fvi` CLI. Placeholder until BL-009: parses no options, reads no input,
-//! and reports what it is.
+//! The `fvi` CLI. A placeholder, until the Rust CLI is implemented: parses no
+//! options, reads no input, and reports what it is.
 
 use std::process::ExitCode;
 
@@ -7,7 +7,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("fvi: Fabric Value Inspector (placeholder; see BL-009)");
+        println!("fvi: Fabric Value Inspector (placeholder; not yet implemented)");
         return ExitCode::SUCCESS;
     }
 

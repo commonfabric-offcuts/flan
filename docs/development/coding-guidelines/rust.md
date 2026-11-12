@@ -27,4 +27,4 @@ bottom of the module. Integration tests, when there are any, go in a crate's
 
 ## Placeholder
 
-More to come as the implementation (BL-008 onward) settles its shape.
+More to come as the Rust implementation, still a stub, settles its shape.

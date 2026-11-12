@@ -3,9 +3,10 @@ Documentation Guidelines
 
 How this project writes its documentation: the manual, the development
 documents, and the READMEs. Comments in code follow the
-[coding guidelines](./coding-guidelines/README.md), and one rule there,
-[the project as it is, not as it was](./coding-guidelines/README.md#the-project-as-it-is-not-as-it-was),
-governs documentation as much as code.
+[coding guidelines](./coding-guidelines/README.md), and two rules there,
+[the project as it is, not as it was](./coding-guidelines/README.md#the-project-as-it-is-not-as-it-was)
+and [self-contained text](./coding-guidelines/README.md#self-contained-text),
+govern documentation as much as code.
 
 ## Where things are stated
 

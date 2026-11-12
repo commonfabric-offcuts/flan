@@ -90,6 +90,15 @@ Its check applies here too: search the added lines of a change for
 old`, and ask of each hit whether it describes the system in the file or one
 that is gone.
 
+## Self-contained text
+
+Project text (code, comments, and documentation) is self-contained: it does
+not refer to work-tracking items, logs, or notes kept outside the project,
+since such a reference means nothing to a reader who has only the project.
+Where a reader needs to know of pending or undecided work, the text says what
+that work is, in words. The check: `grep -rniE '\bbl-[0-9]+'` over the project
+finds nothing.
+
 ## Naming
 
 * File and directory names match the code names they correspond to, unless a

@@ -1,6 +1,6 @@
-//! The WASM Component Model build of `fabrival`. Stub until BL-010: the
-//! interface is in `wit/fabrival.wit`, and every function reports "not yet
-//! implemented".
+//! The WASM Component Model build of `fabrival`. A stub, until the component
+//! is implemented: the interface is in `wit/fabrival.wit`, and every function
+//! reports "not yet implemented".
 
 wit_bindgen::generate!({
     world: "fabrival",

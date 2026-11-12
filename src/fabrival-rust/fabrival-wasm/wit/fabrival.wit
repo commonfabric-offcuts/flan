@@ -1,6 +1,7 @@
-// The WASM Component Model interface of `fabrival`. Text in, text out (see
-// BL-010): values and expressions are passed as text in the project's syntax,
-// and results come back as text in the requested format.
+// The WASM Component Model interface of `fabrival`. Text in, text out (an
+// interface to values themselves is left until a consumer wants one): values
+// and expressions are passed as text in the project's syntax, and results come
+// back as text in the requested format.
 
 package fabrival:fabrival@0.0.1;
 
