@@ -49,7 +49,7 @@ describe('FabrivalRuntimeError', () => {
       .toBe('Record key must be a value of type `string`; got `integer`.');
   });
 
-  test('the evaluator wraps the underlying error', () => {
+  test('the runtime wraps the underlying error', () => {
     let caught = null;
 
     try {

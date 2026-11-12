@@ -22,14 +22,14 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   a computed name, on the indexable types; since `[]` is not an identifier,
  *   only the bracket syntax reaches it). Every one of these yields a
  *   `FabricValue`. There is deliberately no list of the
- *   names anywhere: the expression evaluator resolves `.name` and `.name()`
+ *   names anywhere: the language runtime resolves `.name` and `.name()`
  *   by looking the like-named member up on the value, so each class's
  *   definitions _are_ the set of accessors it supports, and a step whose
  *   member a value lacks is a runtime error. A `_model_<name>()` method
  *   declares exactly the parameters Flan's method takes (no optional
- *   or rest parameters), since the evaluator takes its arity from the
+ *   or rest parameters), since the runtime takes its arity from the
  *   function's own `length`. This base class defines only `_model_type` and
- *   `_model_hashUsing()`, which every value supports. The evaluator is the one
+ *   `_model_hashUsing()`, which every value supports. The runtime is the one
  *   reader of these members on a value other than `this`, which the linter
  *   checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
@@ -298,9 +298,9 @@ export class BaseFabricValue {
   /**
    * @type {string} The default hash algorithm: the one `.hash` uses unless
    * whatever evaluates an expression names another. (`.hash` is the one
-   * accessor with no `_model_` member: the evaluator applies it as
+   * accessor with no `_model_` member: the runtime applies it as
    * `_model_hashUsing()` with the default, since the default is the
-   * evaluator's to know.) Its implementation, `Fid1`, is registered by
+   * runtime's to know.) Its implementation, `Fid1`, is registered by
    * `Fabrival.init()`.
    */
   static DEFAULT_HASH_ALGORITHM = 'fid1';

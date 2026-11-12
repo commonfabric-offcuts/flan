@@ -12,7 +12,9 @@ synchronous and is not an `import`. Elsewhere `Sha256.init()` imports the
 Noble implementation, and hashing throws until the promise it returns has
 settled. `Fabrival.init()` calls `Sha256.init()` and returns its promise, so a
 program that awaits `Fabrival.init()` need do nothing more. No module here has
-a top-level `await` (see BL-026), and `Sha256.digest()` stays synchronous.
+a top-level `await` (see "Runtime neutrality" in the
+[JavaScript guidelines](../../../docs/development/coding-guidelines/javascript.md#runtime-neutrality)),
+and `Sha256.digest()` stays synchronous.
 
 `Sha256.digest()` digests bytes in one call through the implementation's
 one-shot digest, which skips making a hasher: `crypto.hash()` under Node

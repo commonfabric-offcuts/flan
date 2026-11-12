@@ -13,6 +13,14 @@ the conventions for documentation are in the
 working on the project also follows the [agent guidance](./agent-guidance.md),
 which covers what applies to an agent and not to a human contributor.
 
+## Where these guidelines are silent
+
+Where these guidelines are silent, the conventions of
+[`lactoserv`](https://github.com/danfuzz/lactoserv) and of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project are both consulted.
+Where they agree, that is the convention. A point on which they differ is
+settled explicitly and then recorded in these guidelines.
+
 ## File headers
 
 Source files carry no copyright or license header comments, in any language.
@@ -87,9 +95,9 @@ that is gone.
 * File and directory names match the code names they correspond to, unless a
   tool or platform makes that infeasible: a class lives in `<ClassName>.js`, a
   type's manual page is `<typeName>.md`, and a type's conformance area is its
-  lowerCamel name (`conformance/keyPair/`, not `key-pair`). Where one of the
-  project's own tools restricts names, the tool is loosened rather than the
-  name mangled.
+  lowerCamel name (`conformance/fval1/types/keyPair/`, not `key-pair`). Where
+  one of the project's own tools restricts names, the tool is loosened rather
+  than the name mangled.
 * Units are named in the singular, in every name that bears one: `day`, not
   `days`; `sec`, not `secs`.
 * A data model type that wraps a single value exposes it through the accessor

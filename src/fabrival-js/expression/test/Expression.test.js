@@ -102,7 +102,7 @@ describe('parseList()', () => {
       .toThrow('Unexpected token `value`; expected `[`, `.`, `;`, or end of expression.');
   });
 
-  test('`parse()` still takes exactly one expression', () => {
+  test('`parse()` takes exactly one expression', () => {
     expect(() => Expression.parse('value; value'))
       .toThrow('Unexpected token `;`; expected `[`, `.`, or end of expression.');
   });

@@ -37,7 +37,7 @@ describe('LangValueParser', () => {
 
   test('reads an identifier record key within the length limit only', () => {
     // The tokenizer vouches for the first (`Token`'s `isIdentifier`), and not
-    // for the second, which is tested and refused as before.
+    // for the second, which `TagSyntax` tests and refuses.
     const name = (n) => 'a'.repeat(n);
 
     expect(parse(`{ ${name(100)}: 1 }`).sortedKeys).toStrictEqual([name(100)]);

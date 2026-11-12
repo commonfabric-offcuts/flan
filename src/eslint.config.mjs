@@ -198,9 +198,10 @@ const disallowedFunctionality = {
   ]
 };
 
-// The library (`lib/`) is runtime-neutral: it runs unchanged in Node and in a
-// browser. See `docs/development/coding-guidelines/javascript.md`. Note: rule
-// options replace rather than merge, so this repeats the bare-module pattern.
+// The library (each package's `export/`, `private/`, and `index.js`) is
+// runtime-neutral: it runs unchanged in Node and in a browser. See
+// `docs/development/coding-guidelines/javascript.md`. Note: rule options
+// replace rather than merge, so this repeats the bare-module pattern.
 const libraryMessage = 'The library is runtime-neutral; Node modules belong in `bin/`.';
 const disallowedFunctionalityLibrary = {
   'no-restricted-imports': [
@@ -216,13 +217,13 @@ const disallowedFunctionalityLibrary = {
 
 // The `_model_*` members are the value model's accessor protocol (see the
 // coding guidelines), whether written as a plain name (`x._model_length`) or
-// as a computed string (`x['_model_[]']`). Only the expression evaluator reads
-// them on a value other than `this`; that directory gets its own block below,
-// without this selector.
+// as a computed string (`x['_model_[]']`). Only the language runtime reads
+// them on a value other than `this`; its directories get their own block
+// below, without this selector.
 const modelAccessSelector =
   ':not(AssignmentExpression) > MemberExpression[object.type!=ThisExpression][object.type!=Super]'
   + ':matches([computed=false][property.name=/^_model_/], [computed=true][property.value=/^_model_/])';
-const modelAccessMessage = 'Only access `_model_*` (value model protocol) on `this`, except in the expression evaluator.';
+const modelAccessMessage = 'Only access `_model_*` (value model protocol) on `this`, except in the language runtime.';
 
 // The `_unsafe_*` members skip a copy that keeps an immutable value safe, on a
 // promise the caller must keep: lending out what the value holds, to a
@@ -293,7 +294,7 @@ const disallowedSyntaxLibrary = {
     },
     {
       selector: hostErrorSelector,
-      message:  'Throw a `Fabrival*Error` from `lib/error/` (via a factory), not a host error.'
+      message:  'Throw a `Fabrival*Error` from `@this/error` (via a factory), not a host error.'
     }
   ]
 };
@@ -580,7 +581,7 @@ export default [
     }
   },
 
-  // The expression evaluator: the one place that reads `_model_*` members on
+  // The language runtime: the one place that reads `_model_*` members on
   // arbitrary values. Same rules as the library block, minus that selector.
   {
     files: [...inTrees('expression/export/**/*.{js,mjs,cjs}'), ...inTrees('expression/private/**/*.{js,mjs,cjs}')],

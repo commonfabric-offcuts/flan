@@ -318,7 +318,7 @@ describe('methods', () => {
     expect(one.hashUsing('test-twice').equals(Twice.hash(one))).toBe(true);
   });
 
-  test('`.hash` is applied by the evaluator with its default, with no member of its own', () => {
+  test('`.hash` is applied by the runtime with its default, with no member of its own', () => {
     const value = new FabricInteger(1n);
 
     expect('_model_hash' in value).toBe(false);

@@ -140,9 +140,10 @@ fval1:{a:[1,2]}
 --
 
 #
-# Rejects: the old `<variant>:<variant>` spelling, an unknown format or
-# variant, an empty item, a repeat, both indentation variants, variants on
-# `fvj1`, `prefixed` on `json` or `debug`, and a variant on `--read-format`.
+# Rejects: a variant in the format's place (`<variant>:<variant>`), an
+# unknown format or variant, an empty item, a repeat, both indentation
+# variants, variants on `fvj1`, `prefixed` on `json` or `debug`, and a variant
+# on `--read-format`.
 #
 
 $ fvi --write-format=compact:prefixed < value.fval

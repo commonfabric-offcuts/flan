@@ -238,12 +238,12 @@ describe('--read-format', () => {
       'fvi: `--read-format` needs a format.\nTry `fvi --help`.\n');
   });
 
-  test('no longer knows `--read`', () => {
-    const result = run(['--read=one-value']);
+  test('reports an unknown option as a usage error', () => {
+    const result = run(['--florp=one-value']);
 
     expect(result.status).toBe(2);
     expect(result.stderr).toBe(
-      'fvi: Unknown option: --read=one-value\nTry `fvi --help`.\n');
+      'fvi: Unknown option: --florp=one-value\nTry `fvi --help`.\n');
   });
 });
 

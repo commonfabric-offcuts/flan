@@ -608,7 +608,12 @@ describe('StringTokenizer', () => {
    */
   const literalOf = (literal) => new StringTokenizer(new CharStream(literal));
 
-  const describeToken = (token) => `${token.kind}:${JSON.stringify(token.text)}=${JSON.stringify(token.value)}@${token.location.line}:${token.location.column}`;
+  const quote = (text) => (text === null)
+    ? 'null'
+    : Fval1Stringifier.stringify(
+      new FabricString(text), Fval1Stringifier.COMPACT);
+
+  const describeToken = (token) => `${token.kind}:${quote(token.text)}=${quote(token.value)}@${token.location.line}:${token.location.column}`;
 
   test('tokenizes contents as runs, escapes, continuations, and the close quote, located by code point', () => {
     const tokenizer = contentsOf('"a\u{1f600}b\\u{1f389}\\n\\\n x"');

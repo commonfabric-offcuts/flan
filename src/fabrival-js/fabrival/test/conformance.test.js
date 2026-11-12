@@ -4,9 +4,9 @@
  * commands of the one shape `CommandLine` recognizes (see
  * `conformance/README.md`, "The in-process run"). Each recognized command is
  * run through `Fvi.run()` with the case's file sections as its inputs, and
- * `| quote` as a second run; anything else is counted as skipped. Every
- * command the migration tool writes is of that shape, so this run covers the
- * whole migrated suite, in Node and in the browser.
+ * `| quote` as a second run; anything else is counted as skipped. Nearly
+ * every command in the suite is of that shape, so this run covers nearly the
+ * whole suite, in Node and in the browser.
  */
 
 import { Fval1Parser } from '@this/codec-fval1';
@@ -177,7 +177,7 @@ describe('conformance suite', () => {
 
   test('runs most of the suite in-process', () => {
     // Commands outside the recognized shape are CLI-only; there should be
-    // few of them, and the migrated suite has none.
+    // few of them.
     expect(files.length).toBeGreaterThan(0);
     expect(skipped.length).toBeLessThan(total / 10);
   });

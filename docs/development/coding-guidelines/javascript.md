@@ -3,8 +3,9 @@ Coding Guidelines: JavaScript
 
 These apply to the JavaScript trees under `src/` (`fabrival-js` and
 `fabrival-js-wasm`). They are adapted from the conventions of the
-[Lactoserv](https://github.com/danfuzz/lactoserv) project; where this document
-is silent, that project's practice is a reasonable default.
+[Lactoserv](https://github.com/danfuzz/lactoserv) project. Where this document
+is silent, see
+[where these guidelines are silent](./README.md#where-these-guidelines-are-silent).
 
 ## Basic style and language conformance
 
@@ -123,7 +124,7 @@ on the host module being there; outside Node, it imports the fallback on
 demand, from `Sha256.init()` (which `Fabrival.init()` calls), not at module
 load. No library module has a top-level `await`: one that does, reached both
 statically and through a dynamic `import()`, can be seen half-initialized
-under Jest's VM-modules loader (BL-026).
+under Jest's VM-modules loader.
 
 Likewise, `@this/util`'s `Utf8Decoder` uses the host's `TextDecoder` (a web
 platform API, not an ECMAScript built-in) when `globalThis` has one, in its
@@ -314,9 +315,9 @@ outside could tell, and the code does neither.
 
 Unit tests live in each package's `test/`, in files named `<Subject>.test.js`,
 and use Jest's `describe()`, `test()`, and `expect()`. Disabled (`.skip`) and
-focused (`.only`) tests are lint errors. The same test files are meant to run
-in Node and, via Playwright, in Chromium; how the browser run provides the
-Jest API is a build matter (see BL-004).
+focused (`.only`) tests are lint errors. The same test files run in Node and,
+via Playwright, in Chromium; see "Testing" in
+[building](../building.md#testing).
 
 ## Errors
 
@@ -334,7 +335,8 @@ subclasses of `FabrivalError`, each with a `static NAME`:
 The first two are the language-level errors whose texts the manual specifies
 (`docs/manual/flan/errors.md`); the other two are about the JavaScript
 API, and their texts are not specified. The linter forbids `new Error()`,
-`new TypeError()`, and `new RangeError()` anywhere under `lib/`.
+`new TypeError()`, and `new RangeError()` in library code (each package's
+`export/`, `private/`, and `index.js`).
 
 Each class composes its message text in `static` factory methods, one per
 distinct situation, named for the situation:

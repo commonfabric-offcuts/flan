@@ -1,8 +1,8 @@
 /**
  * Writer of case files in the format `conformance/README.md` specifies, for
- * the tools that generate them (the fixture converters and the migration
- * tool): file sections, commands with their expectations, and comments,
- * rendered as text. Runtime-neutral.
+ * the tools that generate them (the fixture converters): file sections,
+ * commands with their expectations, and comments, rendered as text.
+ * Runtime-neutral.
  */
 
 /** The writer. */

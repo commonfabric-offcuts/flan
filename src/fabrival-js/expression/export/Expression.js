@@ -299,7 +299,7 @@ export class Expression {
   static #applyGetter(value, name, defaultHashAlgorithm) {
     if (name === 'hash') {
       // Flan's rule: `.hash` is `.hashUsing()` with the default
-      // algorithm, which only the evaluator knows, so no value class defines
+      // algorithm, which only the runtime knows, so no value class defines
       // a `_model_hash`.
       return value._model_hashUsing(new FabricSymbol(defaultHashAlgorithm));
     }

@@ -39,12 +39,12 @@ order, each depending only on those before it:
 * `lexer/` (`@this/lexer`): lexing infrastructure with no knowledge of any
   grammar: `CharStream` (a bounded-lookahead character stream over a chunk
   source, with marks), `Token`, and `BaseTokenizer`.
-* * `data-model/` (`@this/data-model`): the in-memory representation of values.
+* `data-model/` (`@this/data-model`): the in-memory representation of values.
   `BaseFabricValue` is the abstract base of every value. Each class defines the
-  manual's accessors it supports as the model protocol, `_model_<name>` getters
-  and methods (the bracket form is the method `[]`), each yielding a
-  `FabricValue`; the base defines only `_model_type` and `_model_hashUsing()`,
-  and no list of the names exists. The implementation API is `typeName`,
+  manual's accessors it supports as the model protocol, `_model_<name>` (see
+  "Value model" in the
+  [implementation notes](../../docs/development/implementation-notes.md#value-model)).
+  The implementation API is `typeName`,
   `equals()`, and each class's plain-named getters returning natural JS values.
   The twenty datatypes are its concrete subclasses, `FabricArray` through
   `FabricUndefined`; the four temporal types share the private `BaseTemporal`.

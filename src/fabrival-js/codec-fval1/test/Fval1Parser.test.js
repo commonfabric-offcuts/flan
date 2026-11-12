@@ -734,8 +734,8 @@ describe('the tag size limits', () => {
 
   // An identifier key or tag is taken on the tokenizer's word that it is one
   // (`Token`'s `isIdentifier`), with no test of its text; one past the length
-  // limit gets no such word, and is tested and refused as before. In chunks
-  // too, since the length is counted across them.
+  // limit gets no such word, and is tested by `TagSyntax` and refused. In
+  // chunks too, since the length is counted across them.
   test.each`
     label                               | text                       | message
     ${'a 100-character record key'}     | ${`{ ${name(100)}: 1 }`}   | ${null}

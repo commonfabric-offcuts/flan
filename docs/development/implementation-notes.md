@@ -59,10 +59,9 @@ digested once, which is what the format calls for; `Fid1.streamOf()` exposes
 it so that tests can compare bytes, not just digests.
 
 The digest itself is `@this/sha256`'s, which loads only the implementation it
-chooses and has no top-level `await` anywhere (BL-026: under Jest's
-VM-modules loader, a module with a pending top-level `await` that is reached
-both statically and through a dynamic `import()` can be seen before it has
-initialized). Under Node, `NodeHasher` gets `node:crypto` synchronously from
+chooses and has no top-level `await` anywhere (see "Runtime neutrality" in
+the [JavaScript guidelines](./coding-guidelines/javascript.md#runtime-neutrality)).
+Under Node, `NodeHasher` gets `node:crypto` synchronously from
 `process.getBuiltinModule()`, so the choice is made as `Sha256` loads and
 hashing works at once. Elsewhere `Sha256.init()` imports the Noble fallback;
 `Fabrival.init()` calls it and returns its promise, which a program awaits
@@ -251,7 +250,7 @@ A few measurements (with `scripts/dev-bench`) settled the details:
 Every reader (FVAL1, FVJ1, JSON, and JSONC) reads well-formed text the same
 way, with the same code, whatever a caller wants from its errors; the
 `errors` read option (`located`, the default, or `minimal`) changes only
-what a syntax error carries. The design goal, from bl-024: no position
+what a syntax error carries. The design goal: no position
 tracking and no per-token bookkeeping that only errors need, while keeping
 the errors the manual specifies, to the character, for those who want them.
 
@@ -288,38 +287,37 @@ the errors the manual specifies, to the character, for those who want them.
   position; the minimal mode, which has no position to report, skips that.
   A unit test reads every input of the conformance suite both ways, whole
   and one character at a time, and checks the errors agree.
-* **Where the time went.** Before this design, the stream counted lines and
-  columns per character, each token copied and froze a location, every
-  token and every run took a mark (a frozen object, tracked in a set), and
-  strings were read as a token per run. Profiles of the old readers put
-  most of the time there. Now runs (whitespace, word and number
-  characters, string contents, comments) are each one sticky regex match;
-  a token's start is a position the stream pins without a mark; string
-  literals are read in runs without making tokens; and JSON nodes share an
-  empty array rather than allocating two each. With `scripts/dev-bench`, that
-  made reading three to four times faster on the structured documents and
-  about thirty times faster on long strings, the same in both modes.
+* **Where the time goes.** Runs (whitespace, word and number characters,
+  string contents, comments) are each one sticky regex match; a token's
+  start is a position the stream pins without a mark; string literals are
+  read in runs without making tokens; and JSON nodes share an empty array
+  rather than allocating two each. The bookkeeping this leaves out is where
+  profiles put most of a reader's time: measured with `scripts/dev-bench`, a
+  reader that counts lines and columns per character, copies and freezes a
+  location into each token, takes a mark (a frozen object, tracked in a set)
+  for every token and every run, and reads a string as a token per run is
+  three to four times slower than either mode on the structured documents,
+  and about thirty times slower on long strings.
 * **UTF-8.** `fvi` decodes input bytes as it reads, in 64 KiB chunks, with
-  `Utf8Decoder`, whose own scan (about 70 MB/s) would have added a third
-  again to the time of reading a file once the parsers were faster. Where
+  `Utf8Decoder`, whose own scan (about 70 MB/s) would add a third again to
+  the time of reading a file. Where
   the host has `TextDecoder` (about 1.3 GB/s here), each chunk is
   decoded by it in its `fatal` mode (the same well-formedness rule), and the
   decoder's own scan runs only to locate a problem; the line and column the
   decoder reports for one are counted from each decoded chunk with native
-  string searches. Fusing the decoding into the character stream was
-  considered and not done: the host decoder is far faster than a scanner
-  written in JavaScript could be.
+  string searches. The decoding is not fused into the character stream: the
+  host decoder is far faster than a scanner written in JavaScript could be.
 
 The remaining costs in reading are mostly the allocation of a token per
-token (each instance frozen, per the coding guidelines) and of the values
-themselves (records sort their keys); FVJ1 and JSON also build a tree of JSON
-nodes before decoding it.
+token and of the values themselves (each value frozen, per the coding
+guidelines, and a record's keys sorted); FVJ1 and JSON also build a tree of
+JSON nodes before decoding it.
 
 ## Tag validation
 
 The bounded regexes of `TagSyntax` (in `@this/util`) are the definition of
 the tag syntaxes, and the record key check runs on every key read and
-written, so two fast paths sit in front of them (bl-034). Each may only give
+written, so two fast paths sit in front of them. Each may only give
 the answer the regexes would, and leaves anything it is not sure of to them.
 
 * **The tokenizer vouches for identifiers.** `ValueTokenizer` scans a word's
@@ -342,11 +340,11 @@ the answer the regexes would, and leaves anything it is not sure of to them.
   letter cannot be a whole-number key. A differential unit test checks its
   answers against the regexes' on texts at every one of these edges.
 
-Measured with interleaved runs against the previous build: the predicates
-are two to three times faster on short texts, and up to twice as fast on
-long identifiers for the predicates whose regexes begin with the prefixes
-(`isUnquoted`, `isTypeTag`); reading and writing FVAL1 records got a few
-percent faster. The scanner reads about three nanoseconds a character
+Measured with interleaved runs against a build with the regexes alone: the
+predicates are two to three times faster on short texts, and up to twice as
+fast on long identifiers for the predicates whose regexes begin with the
+prefixes (`isUnquoted`, `isTypeTag`); reading and writing FVAL1 records are a
+few percent faster. The scanner reads about three nanoseconds a character
 (`charCodeAt()` on strings of mixed representations), where V8's regex
 engine reads one after a fixed cost of about 25, so the two predicates
 whose regexes begin with the single-component alternative (`isTag`,
