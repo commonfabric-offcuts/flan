@@ -137,14 +137,14 @@ describe('CharStream', () => {
   });
 
   test('scans and skips runs, and matches tokens, across chunks', () => {
-    const stream = new CharStream(chunkySource('aaaaaaab  [:x'));
+    const stream = new CharStream(chunkySource('aaaaaaab  ##x'));
 
     expect(stream.scanRun(/a*/y)).toBe('aaaaaaa');
     expect(stream.scanRun(/a*/y)).toBe('');
     stream.advance();
     stream.skipRun(/ */y);
-    expect(stream.match(/\[:|\[/y, 2)).toBe('[:');
-    expect(stream.match(/\[:|\[/y, 2)).toBeNull();
+    expect(stream.match(/##|#/y, 2)).toBe('##');
+    expect(stream.match(/##|#/y, 2)).toBeNull();
     expect(stream.peek()).toBe('x');
   });
 
@@ -255,12 +255,11 @@ describe('WhitespaceTokenizer', () => {
 });
 
 describe('ValueTokenizer', () => {
-  test('produces punctuation, including the two-character delimiters, as single tokens', () => {
-    expect(summarize(tokensOf('[{,:*.}]##[::] #'))).toStrictEqual([
+  test('produces punctuation, including the two-character `##`, as single tokens', () => {
+    expect(summarize(tokensOf('[{,:*.}]## #'))).toStrictEqual([
       'punctuation:[@1:1', 'punctuation:{@1:2', 'punctuation:,@1:3', 'punctuation::@1:4',
       'punctuation:*@1:5', 'punctuation:.@1:6', 'punctuation:}@1:7', 'punctuation:]@1:8',
-      'punctuation:##@1:9', 'punctuation:[:@1:11', 'punctuation::]@1:13', 'punctuation:#@1:16',
-      'end:@1:17'
+      'punctuation:##@1:9', 'punctuation:#@1:12', 'end:@1:13'
     ]);
   });
 
@@ -285,27 +284,13 @@ describe('ValueTokenizer', () => {
     ]);
   });
 
-  test('prefers the two-character delimiters over `[`, `]`, `:`, and `#`, including closers against a `]`', () => {
-    expect(summarize(tokensOf('[[: fid1: AQID :]]'))).toStrictEqual([
-      'punctuation:[@1:1', 'punctuation:[:@1:2', 'word:fid1@1:5', 'punctuation::@1:9',
-      'word:AQID@1:11', 'punctuation::]@1:16', 'punctuation:]@1:18', 'end:@1:19'
-    ]);
-    // Where an instance or a primitive form follows a `[`, the `[` is a
-    // token of its own.
+  test('scans a `[` before an instance or a primitive form as a token of its own', () => {
     expect(summarize(tokensOf('[#T@1(1)]'))).toStrictEqual([
       'punctuation:[@1:1', 'punctuation:#@1:2', 'word:T@1@1:3', 'punctuation:(@1:6',
       'number:1@1:7', 'punctuation:)@1:8', 'punctuation:]@1:9', 'end:@1:10'
     ]);
     expect(summarize(tokensOf('[##x(1)]')).slice(0, 3)).toStrictEqual([
       'punctuation:[@1:1', 'punctuation:##@1:2', 'word:x@1:4'
-    ]);
-    // `[:]` is `[:` and then `]`: the token that begins first wins.
-    expect(summarize(tokensOf('[:]'))).toStrictEqual([
-      'punctuation:[:@1:1', 'punctuation:]@1:3', 'end:@1:4'
-    ]);
-    expect(summarize(tokensOf('[:0x:][:base64:]'))).toStrictEqual([
-      'punctuation:[:@1:1', 'number:0x@1:3', 'punctuation::]@1:5',
-      'punctuation:[:@1:7', 'word:base64@1:9', 'punctuation::]@1:15', 'end:@1:17'
     ]);
   });
 
@@ -338,19 +323,16 @@ describe('ValueTokenizer', () => {
     ]);
   });
 
-  test('reads a hierarchical tag as one word, only right after `#` or `[:`', () => {
+  test('reads a hierarchical tag as one word, only right after `#` or `##`', () => {
     expect(summarize(tokensOf('#a.b.c@2(1)'))).toStrictEqual([
       'punctuation:#@1:1', 'word:a.b.c@2@1:2', 'punctuation:(@1:9',
       'number:1@1:10', 'punctuation:)@1:11', 'end:@1:12'
     ]);
-    expect(summarize(tokensOf('[: a.b@2: AA :]')).slice(0, 3)).toStrictEqual([
-      'punctuation:[:@1:1', 'word:a.b@2@1:4', 'punctuation::@1:9'
+    expect(summarize(tokensOf('##a.b(1)')).slice(0, 2)).toStrictEqual([
+      'punctuation:##@1:1', 'word:a.b@1:3'
     ]);
-    // Whitespace before the tag is fine; a `.` not followed by a word
-    // character, or after the version, ends the word.
-    expect(summarize(tokensOf('[:  x.Y: AA :]')).slice(0, 3)).toStrictEqual([
-      'punctuation:[:@1:1', 'word:x.Y@1:5', 'punctuation::@1:8'
-    ]);
+    // A `.` not followed by a word character, or after the version, ends the
+    // word.
     expect(summarize(tokensOf('#a..b(1)')).slice(1, 4)).toStrictEqual([
       'word:a@1:2', 'punctuation:.@1:3', 'punctuation:.@1:4'
     ]);
@@ -721,34 +703,66 @@ describe('StringTokenizer', () => {
 });
 
 describe('the special-context tokenizers', () => {
-  test('HexTokenizer reads hex runs and the closing delimiter', () => {
-    const stream = new CharStream(' 0102 abCD :]');
+  test('HexTokenizer reads hex runs and the closing `]`', () => {
+    const stream = new CharStream(' 0102 abCD ]');
     const hex    = new HexTokenizer(stream);
 
     expect(hex.next()).toMatchObject({ kind: 'hexRun', value: '0102' });
     expect(hex.next()).toMatchObject({ kind: 'hexRun', value: 'abCD' });
-    expect(hex.next().isPunctuation(':]')).toBe(true);
+    expect(hex.next().isPunctuation(']')).toBe(true);
     expect(hex.next().kind).toBe('end');
   });
 
   test('Base64UrlTokenizer reads one run, with `-` and `_` as payload', () => {
-    const stream = new CharStream('12-ab_cd :]');
+    const stream = new CharStream('12-ab_cd ]');
     const b64    = new Base64UrlTokenizer(stream);
 
     expect(b64.next()).toMatchObject({ kind: 'base64url', value: '12-ab_cd' });
-    expect(b64.next().isPunctuation(':]')).toBe(true);
+    expect(b64.next().isPunctuation(']')).toBe(true);
   });
 
   test('Base64UrlTokenizer takes `+`, `/`, and `=` into the run, for topical errors', () => {
-    const b64 = new Base64UrlTokenizer(new CharStream('AB+/== :]'));
+    const b64 = new Base64UrlTokenizer(new CharStream('AB+/== /C ]'));
 
     expect(b64.next()).toMatchObject({ kind: 'base64url', value: 'AB+/==' });
-    expect(b64.next().isPunctuation(':]')).toBe(true);
+    expect(b64.next()).toMatchObject({ kind: 'base64url', value: '/C' });
+    expect(b64.next().isPunctuation(']')).toBe(true);
+  });
+
+  test('Base64UrlTokenizer ends a run at a comment', () => {
+    const b64 = new Base64UrlTokenizer(
+      new CharStream(chunkySource('AB/* c */CD// c\nE/F/*c*/]')));
+
+    expect(b64.next()).toMatchObject({ kind: 'base64url', value: 'AB' });
+    expect(b64.next()).toMatchObject({ kind: 'base64url', value: 'CD' });
+    expect(b64.next()).toMatchObject({ kind: 'base64url', value: 'E/F' });
+    expect(b64.next().isPunctuation(']')).toBe(true);
+  });
+
+  test.each`
+    text                 | hex                       | base64
+    ${'fid1: AA'}        | ${['hexRun', 'fid1']}     | ${['base64url', 'fid1']}
+    ${'a.b@1: AA'}       | ${['tagRun', 'a.b@1']}    | ${['tagRun', 'a.b@1']}
+    ${'fid1@2 : AA'}     | ${['tagRun', 'fid1@2']}   | ${['tagRun', 'fid1@2']}
+    ${'a-b.c+d: AA'}     | ${['hexRun', 'a']}        | ${['tagRun', 'a-b.c+d']}
+    ${'ab .c'}           | ${['hexRun', 'ab']}       | ${['base64url', 'ab']}
+    ${']'}               | ${['punctuation', ']']}   | ${['punctuation', ']']}
+  `('reads the first token of a digits form\'s content, which may be a tag: $text', ({ text, hex, base64 }) => {
+    const leadOf = (tokenizer) => {
+      const token = tokenizer.nextLead();
+      return [token.kind, token.text];
+    };
+
+    expect(leadOf(new HexTokenizer(new CharStream(text)))).toStrictEqual(hex);
+    expect(leadOf(new Base64UrlTokenizer(new CharStream(text))))
+      .toStrictEqual(base64);
+    expect(leadOf(new HexTokenizer(new CharStream(chunkySource(text)))))
+      .toStrictEqual(hex);
   });
 
   test('HexTokenizer reads the whole runs the stream has buffered as one token, and leaves the rest', () => {
     const stream = new CharStream(
-      [' 0102 abCD\n 03', '04 05 /* c */ 06 0g :]'][Symbol.iterator]());
+      [' 0102 abCD\n 03', '04 05 /* c */ 06 0g ]'][Symbol.iterator]());
     const hex    = new HexTokenizer(stream);
 
     expect(hex.nextRuns())
@@ -764,11 +778,11 @@ describe('the special-context tokenizers', () => {
     expect(hex.nextRuns()).toBeNull();
     expect(hex.next()).toMatchObject({ kind: 'hexRun', value: '0g' });
     expect(hex.nextRuns()).toBeNull();
-    expect(hex.next().isPunctuation(':]')).toBe(true);
+    expect(hex.next().isPunctuation(']')).toBe(true);
   });
 
   test('Base64UrlTokenizer reads the whole runs the stream has buffered as one token, and leaves the rest', () => {
-    const stream = new CharStream(' AQ-_ ID\r\n AB+C AQ== AQ:]');
+    const stream = new CharStream(' AQ-_ ID\r\n AB+C AQ== AQ]');
     const b64    = new Base64UrlTokenizer(stream);
 
     expect(b64.nextRuns())
@@ -791,16 +805,16 @@ describe('the special-context tokenizers', () => {
   });
 
   test('several tokenizers share one stream and position', () => {
-    const stream = new CharStream('[: 0x 01 :] tail');
+    const stream = new CharStream('#0x [01] tail');
     const value  = new ValueTokenizer(stream);
     const hex    = new HexTokenizer(stream, value);
 
-    expect(value.next().isPunctuation('[:')).toBe(true);
-    new WhitespaceTokenizer(stream).skip();
-    expect(stream.startsWith('0x')).toBe(true); // The parser's marker check.
+    expect(value.next().isPunctuation('#')).toBe(true);
+    expect(stream.startsWith('0x')).toBe(true); // The parser's base check.
     stream.advance(2);
+    expect(value.next().isPunctuation('[')).toBe(true);
     expect(hex.next().value).toBe('01');
-    expect(hex.next().isPunctuation(':]')).toBe(true);
+    expect(hex.next().isPunctuation(']')).toBe(true);
     expect(value.next()).toMatchObject({ kind: 'word', text: 'tail' });
   });
 });
@@ -827,12 +841,12 @@ function* chunkySource(text) {
 const CORPUS = [
   '#Abc@2 [1, "a\\nb\\u{41}", 1.5e-3, -0x1F, +infinity]',
   '[#a.b@1(@x), #"q"{ k: 1 }]',
-  '/* c */ [: x: AAEC :] // tail',
-  '[: 0x 0102 abCD :]',
+  '/* c */ #0b64 [x: AAEC] // tail',
+  '#0x [0102 abCD]',
   '{ "k": @sym, 10: ##epochNsec(1_000), a: void }',
   '"\u{1f600}" [\n  1,\n  void * 2\n]',
   '##unavailable { reason: "error", errorKind: "network" }',
-  '[: "a b": 0x 01  :] ) ##x ]'
+  '#0x ["a b": 01] ) ##x ]'
 ];
 
 describe('CharStream over a chunk source', () => {
@@ -857,7 +871,7 @@ describe('CharStream over a chunk source', () => {
   });
 
   test('parses the same in small chunks as in one', () => {
-    for (const text of ['[1, "x\\ty", [: 0x 0a0b :], [: h: AQ :], #T@1 { a: 1.5 }, @s, ##epochDay(2)]']) {
+    for (const text of ['[1, "x\\ty", #0x [0a0b], #0b64 [h: AQ], #0b64[], #T@1 { a: 1.5 }, @s, ##epochDay(2)]']) {
       const compact = (value) =>
         Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
       const whole   = compact(Fval1Parser.parseOne(text));
@@ -868,14 +882,14 @@ describe('CharStream over a chunk source', () => {
   });
 
   test('peeks and resets across chunk boundaries', () => {
-    const stream    = new CharStream(chunkySource('[: "a\\"b" :]'));
+    const stream    = new CharStream(chunkySource('[ "a\\"b" ]'));
     const tokenizer = new ValueTokenizer(stream);
 
-    expect(tokenizer.peek().text).toBe('[:');
-    expect(tokenizer.next().text).toBe('[:');
+    expect(tokenizer.peek().text).toBe('[');
+    expect(tokenizer.next().text).toBe('[');
     expect(tokenizer.peek().value).toBe('a"b');
     expect(tokenizer.next().value).toBe('a"b');
-    expect(tokenizer.next().text).toBe(':]');
+    expect(tokenizer.next().text).toBe(']');
     expect(tokenizer.next().kind).toBe('end');
   });
 
@@ -979,7 +993,7 @@ describe('CharStream over a chunk source', () => {
 
   test('locates a duplicate record key the same in small chunks as in one', () => {
     const text = '{\n  "k\\n": [{ a: 1 }, "}, a:"],\n  b: #Abc@1 { c: 1 },'
-      + ' /* a: */ c: [: x: AQ :], "k\\n": 2\n}';
+      + ' /* a: */ c: #0b64[x:AQ], "k\\n": 2\n}';
 
     expect(() => Fval1Parser.parseOne(text))
       .toThrow('3:48: Duplicate key: `k\\n`.');
@@ -1305,8 +1319,8 @@ describe('long tokens across chunk boundaries', () => {
         case 'fval1': {
           result.push(
             `"${piecesOf(random, FVAL1_STRING_PIECES, count)}"`,
-            `[: 0x ${piecesOf(random, HEX_PIECES, count)} :]`,
-            `[: base64 ${piecesOf(random, BASE64_PIECES, count)} :]`,
+            `#0x [${piecesOf(random, HEX_PIECES, count)}]`,
+            `#0b64 [${piecesOf(random, BASE64_PIECES, count)}]`,
             `-${digits('123456789', 1)}${digits('0123456789_', count)}1`,
             `0x${digits('0123456789abcdefABCDEF_', count)}f`);
           break;
@@ -1552,25 +1566,25 @@ describe('tokens and integers past this implementation\'s limits', () => {
 
   test.each`
   text                                 | at
-  ${'[: 0x abab abab abab :]'}         | ${17}
-  ${'[: base64 AAAA AAAA AAAA :]'}     | ${21}
-  ${'[: x: AAAA AAAA AAAA :]'}         | ${17}
-  `('a hash form whose digits, taken together, are too long is refused at the run that passes the limit: `$text`', ({ text, at }) => {
+  ${'#0x [abab abab abab]'}           | ${16}
+  ${'#0b64 [AAAA AAAA AAAA]'}         | ${18}
+  ${'#0b64 [x: AAAA AAAA AAAA]'}      | ${21}
+  `('a `bytes` or `hash` value whose digits, taken together, are too long is refused at the run that passes the limit: `$text`', ({ text, at }) => {
     withMaxLength(() => {
       expect(() => Fval1Parser.parseOne(text))
         .toThrow(`1:${at}: Payload too long: more than 10 digits.`);
-      expect(Fval1Parser.parseOne(text.replace(/ [^ ]* :\]$/, ' :]')))
+      expect(Fval1Parser.parseOne(text.replace(/ [^ ]*\]$/, ']')))
         .toBeDefined();
     });
   });
 
   test.each`
   text                                        | at
-  ${'[: 0x 1 2 3 4 5 6 7 8 9 a b :]'}         | ${27}
-  ${'[: 0x 1 2 3 4 5 6 7 8 9 a b c d e f :]'} | ${27}
-  ${'[: base64 A A A A A A A A A A A A :]'}   | ${31}
-  ${'[: x: A A A A A A A A A A A A A A :]'}   | ${27}
-  `('a hash form of many runs is refused at the run that passes the limit, however many are read at once: `$text`', ({ text, at }) => {
+  ${'#0x [1 2 3 4 5 6 7 8 9 a b]'}           | ${26}
+  ${'#0x [1 2 3 4 5 6 7 8 9 a b c d e f]'}   | ${26}
+  ${'#0b64 [A A A A A A A A A A A A]'}       | ${28}
+  ${'#0b64 [x: A A A A A A A A A A A A A A]'} | ${31}
+  `('a `bytes` or `hash` value of many runs is refused at the run that passes the limit, however many are read at once: `$text`', ({ text, at }) => {
     withMaxLength(() => {
       for (const source of [text, chunkySource(text)]) {
         expect(() => Fval1Parser.parseOne(source))
@@ -1686,7 +1700,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
   });
 });
 
-describe('a hash form payload in many runs', () => {
+describe('the digits of a `bytes` or `hash` value in many runs', () => {
   /**
    * Makes a deterministic pseudo-random number generator: Tommy Ettinger's
    * `mulberry32`, as in the benchmark documents.
@@ -1756,15 +1770,18 @@ describe('a hash form payload in many runs', () => {
 
   test.each`
   what                              | text
-  ${'one run'}                      | ${`[: 0x ${hex} :]`}
-  ${'groups of 8, lines of 64'}     | ${`[: 0x\n${hex.replace(/.{1,64}/g, (l) => `  ${l.replace(/(.{8})(?=.)/g, '$1 ')}\n`)}:]`}
-  ${'uppercase groups'}             | ${`[: 0X ${hex.toUpperCase().replace(/(.{8})/g, '$1 ')} :]`}
-  ${'mixed case, ragged runs'}      | ${`[: 0x ${raggedOf(mixed, random, 11)}:]`}
-  ${'single digits'}                | ${`[: 0x ${hex.split('').join(' ')} :]`}
-  ${'base64, one run'}              | ${`[: base64 ${b64} :]`}
-  ${'base64, lines of 48'}          | ${`[: base64\n${b64.replace(/.{1,48}/g, '  $&\n')}:]`}
-  ${'base64, ragged runs'}          | ${`[: base64 ${raggedOf(b64, random, 7)}:]`}
-  ${'a hash, ragged runs'}          | ${`[: x: ${raggedOf(b64, random, 5)}:]`}
+  ${'one run'}                      | ${`#0x[${hex}]`}
+  ${'groups of 8, lines of 64'}     | ${`#0x [\n${hex.replace(/.{1,64}/g, (l) => `  ${l.replace(/(.{8})(?=.)/g, '$1 ')}\n`)}]`}
+  ${'uppercase groups'}             | ${`#0x [${hex.toUpperCase().replace(/(.{8})/g, '$1 ')}]`}
+  ${'mixed case, ragged runs'}      | ${`#0x [${raggedOf(mixed, random, 11)}]`}
+  ${'single digits'}                | ${`#0x [${hex.split('').join(' ')}]`}
+  ${'base64, one run'}              | ${`#0b64[${b64}]`}
+  ${'base64, lines of 48'}          | ${`#0b64 [\n${b64.replace(/.{1,48}/g, '  $&\n')}]`}
+  ${'base64, ragged runs'}          | ${`#0b64 [${raggedOf(b64, random, 7)}]`}
+  ${'a hash, one run'}              | ${`#0b64[x:${b64}]`}
+  ${'a hash, ragged runs'}          | ${`#0b64 [x: ${raggedOf(b64, random, 5)}]`}
+  ${'a hash, lines of 48'}          | ${`#0b64 [x:\n${b64.replace(/.{1,48}/g, '  $&\n')}]`}
+  ${'a hash in hex, ragged runs'}   | ${`#0x [ a.b@1 /* c */ : ${raggedOf(mixed, random, 11)}]`}
   `('reads the same bytes in every chunking: $what', ({ text }) => {
     for (const source of [text, chunkySource(text), chunksOf(text, 7),
       chunksOf(text, 100), chunksOf(text, 1000)]) {
@@ -1777,14 +1794,15 @@ describe('a hash form payload in many runs', () => {
 
   test.each`
   what                                       | text                                                | message
-  ${'an odd count, mixed case, after many runs'} | ${`[: 0x ${raggedOf(mixed.slice(0, 501), random, 9)}:]`} | ${`1:7: Odd number of hex digits: \`${mixed.slice(0, 501)}\`.`}
-  ${'a bad digit after many runs'}           | ${`[: 0x ${'ab '.repeat(20)}0g :]`}              | ${'1:67: Invalid hex digits: `0g`.'}
-  ${'a bad digit in a long run after many'}  | ${`[: 0x ${'ab '.repeat(20)}${'0'.repeat(300)}_ :]`} | ${`1:67: Invalid hex digits: \`${'0'.repeat(300)}_\`.`}
-  ${'a comma after many runs'}               | ${`[: 0x ${'ab '.repeat(20)}, :]`}               | ${'1:67: Unexpected token `,`; expected hex digits or `:]`.'}
-  ${'a standard character after many runs'}  | ${`[: base64 ${'AQID '.repeat(20)}A+ AQ :]`}     | ${'1:11: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.'}
-  ${'padding after many runs'}               | ${`[: base64 ${'AQID '.repeat(20)}AQ== :]`}      | ${'1:11: Invalid base64 payload: Padding is not allowed.'}
-  ${'a bad length after many runs'}          | ${`[: base64 ${'AQID '.repeat(20)}A :]`}         | ${'1:11: Invalid base64 payload: Invalid base64url length.'}
-  ${'leftover bits after many runs'}         | ${`[: x: ${'AQID '.repeat(20)}AB :]`}            | ${'1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
+  ${'an odd count, mixed case, after many runs'} | ${`#0x [${raggedOf(mixed.slice(0, 501), random, 9)}]`} | ${`1:6: Odd number of hex digits: \`${mixed.slice(0, 501)}\`.`}
+  ${'a bad digit after many runs'}           | ${`#0x [${'ab '.repeat(20)}0g]`}                 | ${'1:66: Invalid hex digits: `0g`.'}
+  ${'a bad digit in a long run after many'}  | ${`#0x [${'ab '.repeat(20)}${'0'.repeat(300)}_]`} | ${`1:66: Invalid hex digits: \`${'0'.repeat(300)}_\`.`}
+  ${'a comma after many runs'}               | ${`#0x [${'ab '.repeat(20)},]`}                  | ${'1:66: Unexpected token `,`; expected hex digits or `]`.'}
+  ${'a colon after many runs'}               | ${`#0x [${'ab '.repeat(20)}:]`}                  | ${'1:66: Unexpected token `:`; expected hex digits or `]`.'}
+  ${'a standard character after many runs'}  | ${`#0b64 [${'AQID '.repeat(20)}A+ AQ]`}          | ${'1:8: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.'}
+  ${'padding after many runs'}               | ${`#0b64 [${'AQID '.repeat(20)}AQ==]`}           | ${'1:8: Invalid base64 payload: Padding is not allowed.'}
+  ${'a bad length after many runs'}          | ${`#0b64 [${'AQID '.repeat(20)}A]`}              | ${'1:8: Invalid base64 payload: Invalid base64url length.'}
+  ${'leftover bits after many runs'}         | ${`#0b64 [x: ${'AQID '.repeat(20)}AB]`}          | ${'1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
   `('reports the same error in every chunking: $what', ({ text, message }) => {
     for (const source of [text, chunkySource(text), chunksOf(text, 7),
       chunksOf(text, 100)]) {

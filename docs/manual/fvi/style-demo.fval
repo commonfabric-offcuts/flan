@@ -7,8 +7,8 @@
   symbols: [@sym, @"two words"],
   primitives: [##epochDay(7), ##durationNsec(1500), ##regExp { source: "a+", flags: "g", flavor: "es2025" }],
   instances: [#Tag@1 { x: 1 }, #odd.Tag@1 [1, 2], #Tag@2(@sym)],
-  hashes: [[: fid1: AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA :], [: x.y@1: AQID :], [: sha512: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUQ :]],
-  bytes: [[:0x:], [:0x 01020304 05:], [: base64 AQID :], [:0x 00112233 44556677 8899aabb ccddeeff 00112233 44556677 8899aabb ccddeeff 00112233 4455:]],
+  hashes: [#0b64 [fid1: AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA], #0b64 [x.y@1: AQID], #0b64 [sha512: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUQ]],
+  bytes: [#0x[], #0x[01020304 05], #0b64 [AQID], #0x[00112233 44556677 8899aabb ccddeeff 00112233 44556677 8899aabb ccddeeff 00112233 4455]],
   holes: [void, 1, void * 3, 2],
   nested: { "deeper still": { deepest: [[[]], {}] } }
 }

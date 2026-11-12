@@ -83,27 +83,27 @@ $ fvi --write-format=compact < source-10.fval
 --
 
 source-11.fval:
-##bytes([: 0x 01AB :])
+##bytes(#0x [01AB])
 --
 
 $ fvi --write-format=compact < source-11.fval
-[:0x 01ab:]
+#0x[01ab]
 --
 
 source-12.fval:
-##bytes([:0x:])
+##bytes(#0x[])
 --
 
 $ fvi --write-format=simple-indented < source-12.fval
-[:0x:]
+#0x []
 --
 
 source-13.fval:
-##hash([: md5: CY9rzUYh03PK3k6DJie09g :])
+##hash(#0b64 [md5: CY9rzUYh03PK3k6DJie09g])
 --
 
 $ fvi --write-format=compact < source-13.fval
-[:md5:CY9rzUYh03PK3k6DJie09g:]
+#0b64[md5:CY9rzUYh03PK3k6DJie09g]
 --
 
 source-14.fval:

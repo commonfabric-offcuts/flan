@@ -62,8 +62,8 @@ export class BaseParser {
 
   /**
    * Skips whitespace and comments at the stream's current position, for a
-   * decision the parser makes at the character level (such as whether a base
-   * marker follows a hash form's opener).
+   * decision the parser makes at the character level (such as whether a `:`
+   * follows the first run of a digits form's content).
    */
   _prot_skipWhitespace() {
     this.#whitespaceTokenizer.skip();
@@ -91,7 +91,7 @@ export class BaseParser {
    * Consumes the next token, which must be the given punctuation, or throws
    * per {@link #_prot_mismatch}.
    *
-   * @param {string} text The punctuation, e.g. `:]`.
+   * @param {string} text The punctuation, e.g. `]`.
    * @param {string} [what] Description of what was expected, for the error.
    *   Defaults to the punctuation in backticks.
    * @returns {Token} The consumed token.

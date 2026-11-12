@@ -1,6 +1,25 @@
 Changelog
 =========
 
+## Unreleased
+
+* **FVAL1 `bytes` and `hash` syntax**: a byte array is now written
+  `#<base>[<digits>]`, and a hash `#<base>[<tag>:<digits>]`, where the base
+  is `0x` (hex) or `0b64` (base64url) and is required: `#0x[01ab]`,
+  `#0b64[AQID]`, `#0b64[fid1:AQID]`. Whitespace and comments may come
+  between the base and the `[`, among the digits, and around the tag's `:`.
+  Canonical output is hex for bytes and base64 for hashes, as before:
+  `#0x[01ab]` and `#0b64[fid1:AQID]` compact, `#0x [01ab]` and
+  `#0b64 [fid1: AQID]` indented. The `[: ... :]` form, its `0x`, `0X`, and
+  `base64` markers, and the default base for a hash payload are gone. This
+  also fixes a round-trip bug: a hash whose base64 payload began with `0x`
+  or `0X` was written in a form the reader refused.
+* **Empty hashes**: a hash's payload may be empty (`#0b64[fid1:]`), in FVAL1,
+  in FVJ1 (`Hash@1` with `"hash":""`), in the data model, and in Flan.
+* **Flan hash literals**: a hash literal no longer takes a computed payload
+  (`[: fid1: (bytes) :]`); its payload is digits only. Its tag may still be a
+  part.
+
 ## 0.1.0 (2026-10-31)
 
 The first versioned release: the JavaScript reference implementation of the

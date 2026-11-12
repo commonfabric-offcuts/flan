@@ -1,12 +1,14 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricInstance,
-  FabricInteger, FabricKeyPair, FabricRecord, FabricString, FabricSymbol
+  FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricHash,
+  FabricInstance, FabricInteger, FabricKeyPair, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
+import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Span, SpanKind } from '@this/output';
-import { FormatLimits, StringUtil } from '@this/util';
+import { Base64Url, FormatLimits, StringUtil } from '@this/util';
 
 // A value as Flan reads it, which may have tags FVAL1 refuses.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
@@ -14,6 +16,25 @@ const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 const kindsOf = (text, format) => Fval1Stringifier
   .spans(Fval1Parser.parseOne(text), format)
   .map((s) => `${s.kind.name}:${s.text}`);
+
+/**
+ * Makes a deterministic pseudo-random number generator: Tommy Ettinger's
+ * `mulberry32`, as in the benchmark documents.
+ *
+ * @param {number} seed The seed.
+ * @returns {() => number} A function returning floats in `[0, 1)`.
+ */
+function randomFrom(seed) {
+  let state = seed >>> 0;
+
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 describe('stringify()', () => {
   test.each`
@@ -112,10 +133,10 @@ describe('stringify()', () => {
 
   test('lays out bytes 32 per line, spaced every 4', () => {
     const bytes = new FabricBytes(new Uint8Array(38).map((b_unused, i) => i));
-    expect(Fval1Stringifier.stringify(bytes)).toBe('[: 0x\n'
+    expect(Fval1Stringifier.stringify(bytes)).toBe('#0x [\n'
       + '  00010203 04050607 08090a0b 0c0d0e0f'
       + ' 10111213 14151617 18191a1b 1c1d1e1f\n'
-      + '  20212223 2425\n:]');
+      + '  20212223 2425\n]');
   });
 
   test.each`
@@ -144,13 +165,13 @@ describe('stringify()', () => {
 
     expect(Fval1Stringifier.stringify(
       new FabricArray([new FabricBytes(bytes)])))
-      .toBe(`[\n  [: 0x${lines.join('')}\n  :]\n]`);
+      .toBe(`[\n  #0x [${lines.join('')}\n  ]\n]`);
   });
 
   test('writes the spans of a long bytes value a line at a time, under a limit on strings lowered to a line\'s digits', () => {
     const bytes = new FabricBytes(new Uint8Array(42));
-    const text  = '[: 0x\n  ' + '00000000 '.repeat(7) + '00000000\n'
-      + '  00000000 00000000 0000\n:]';
+    const text  = '#0x [\n  ' + '00000000 '.repeat(7) + '00000000\n'
+      + '  00000000 00000000 0000\n]';
 
     StringUtil._testing_withMaxLength(64, () => {
       expect(Fval1Stringifier.spans(bytes).map((s) => s.text).join(''))
@@ -182,34 +203,37 @@ describe('stringify()', () => {
     const p48 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv';
     const p50 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA';
 
-    expect(indented(`[: x: ${p48} :]`)).toBe(`[: x: ${p48} :]`);
-    expect(indented(`[: x: ${p50} :]`))
-      .toBe(`[: x:\n  ${p50.slice(0, 48)}\n  ${p50.slice(48)}\n:]`);
-    expect(indented(`[[: x: ${p50} :]]`))
-      .toBe(`[\n  [: x:\n    ${p50.slice(0, 48)}\n    ${p50.slice(48)}\n  :]\n]`);
+    expect(indented(`#0b64 [x: ${p48}]`)).toBe(`#0b64 [x: ${p48}]`);
+    expect(indented(`#0b64 [x: ${p50}]`))
+      .toBe(`#0b64 [x:\n  ${p50.slice(0, 48)}\n  ${p50.slice(48)}\n]`);
+    expect(indented(`[#0b64 [x: ${p50}]]`))
+      .toBe(`[\n  #0b64 [x:\n    ${p50.slice(0, 48)}\n    ${p50.slice(48)}\n  ]\n]`);
+    expect(indented('#0b64 [x:]')).toBe('#0b64 [x:]');
+    expect(indented('[#0x[x:]]')).toBe('[\n  #0b64 [x:]\n]');
   });
 
   test('lays out 32 bytes or fewer on one line, spaced every 4', () => {
     const of = (n) =>
       new FabricBytes(new Uint8Array(n).map((b_unused, i) => i));
-    expect(Fval1Stringifier.stringify(of(1))).toBe('[: 0x 00 :]');
-    expect(Fval1Stringifier.stringify(of(5))).toBe('[: 0x 00010203 04 :]');
+    expect(Fval1Stringifier.stringify(of(1))).toBe('#0x [00]');
+    expect(Fval1Stringifier.stringify(of(5))).toBe('#0x [00010203 04]');
     expect(Fval1Stringifier.stringify(of(16)))
-      .toBe('[: 0x 00010203 04050607 08090a0b 0c0d0e0f :]');
+      .toBe('#0x [00010203 04050607 08090a0b 0c0d0e0f]');
     expect(Fval1Stringifier.stringify(of(32)))
-      .toBe('[: 0x 00010203 04050607 08090a0b 0c0d0e0f'
-        + ' 10111213 14151617 18191a1b 1c1d1e1f :]');
+      .toBe('#0x [00010203 04050607 08090a0b 0c0d0e0f'
+        + ' 10111213 14151617 18191a1b 1c1d1e1f]');
     expect(Fval1Stringifier.stringify(of(33)))
-      .toBe('[: 0x\n  00010203 04050607 08090a0b 0c0d0e0f'
-        + ' 10111213 14151617 18191a1b 1c1d1e1f\n  20\n:]');
-    expect(Fval1Stringifier.stringify(Fval1Parser.parseOne('[[: 0x 01 :]]')))
-      .toBe('[\n  [: 0x 01 :]\n]');
+      .toBe('#0x [\n  00010203 04050607 08090a0b 0c0d0e0f'
+        + ' 10111213 14151617 18191a1b 1c1d1e1f\n  20\n]');
+    expect(Fval1Stringifier.stringify(of(0))).toBe('#0x []');
+    expect(Fval1Stringifier.stringify(Fval1Parser.parseOne('[#0x [01]]')))
+      .toBe('[\n  #0x [01]\n]');
   });
 
   test('nests indentation through an instance', () => {
-    const value = Fval1Parser.parseOne('#Donut@2 { filled: false, coated: [1, [:0x:]] }');
+    const value = Fval1Parser.parseOne('#Donut@2 { filled: false, coated: [1, #0x[]] }');
     expect(Fval1Stringifier.stringify(value)).toBe(
-      '#Donut@2 {\n  coated: [\n    1,\n    [:0x:]\n  ],\n  filled: false\n}');
+      '#Donut@2 {\n  coated: [\n    1,\n    #0x []\n  ],\n  filled: false\n}');
   });
 
   test.each`
@@ -276,9 +300,9 @@ describe('stringify()', () => {
     expect(compact('#quote@1(1)')).toBe('#quote@1(1)');
     expect(compact('#"Donut@2"(1)')).toBe('#Donut@2(1)');
     expect(compact('#"a.b@1"(1)')).toBe('#a.b@1(1)');
-    expect(compact('[: a.b@1: AQ :]')).toBe('[:a.b@1:AQ:]');
-    expect(compact('[: "sha256": AQ :]')).toBe('[:sha256:AQ:]');
-    expect(compact('[: widget: AQ :]')).toBe('[:widget:AQ:]');
+    expect(compact('#0b64 [a.b@1: AQ]')).toBe('#0b64[a.b@1:AQ]');
+    expect(compact('#0b64 ["sha256": AQ]')).toBe('#0b64[sha256:AQ]');
+    expect(compact('#0b64 [widget: AQ]')).toBe('#0b64[widget:AQ]');
   });
 
   test.each`
@@ -291,8 +315,9 @@ describe('stringify()', () => {
     ${'#"Odd Tag"(1)'}            | ${'Cannot write the instance tag `Odd Tag` as FVAL1.'}
     ${'#""(1)'}                   | ${'Cannot write the instance tag `` as FVAL1.'}
     ${'[#"x y"(1)]'}              | ${'Cannot write the instance tag `x y` as FVAL1.'}
-    ${'[: "x-y": AQ :]'}          | ${'Cannot write the hash tag `x-y` as FVAL1.'}
-    ${'[: a.b: AQ :]'}            | ${'Cannot write the hash tag `a.b` as FVAL1.'}
+    ${'#0b64 ["x-y": AQ]'}        | ${'Cannot write the hash tag `x-y` as FVAL1.'}
+    ${'#0b64 [a.b: AQ]'}          | ${'Cannot write the hash tag `a.b` as FVAL1.'}
+    ${'#0x ["": ]'}               | ${'Cannot write the hash tag `` as FVAL1.'}
   `('refuses to write $text', ({ text, message }) => {
     const value = program(text);
 
@@ -315,9 +340,82 @@ describe('stringify()', () => {
   });
 });
 
+describe('`bytes` and `hash` values in every form', () => {
+  const ALPHABET =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+  // Texts that begin a payload's base64 and could be taken for something
+  // else at the start of a digits form's content.
+  const PREFIXES = ['', '0x', '0X', '0b64', 'base64', 'fid1', '-', '_'];
+  const TAGS     = ['fid1', 'sha256', 'x', 'com.example.digest@2', 'a@1'];
+
+  /**
+   * Makes bytes whose base64 begins with the given text, and goes on with
+   * random digits to a whole number of groups.
+   *
+   * @param {() => number} random The generator.
+   * @param {string} prefix The text.
+   * @returns {Uint8Array} The bytes.
+   */
+  function bytesStarting(random, prefix) {
+    const groups = Math.floor(random() * 12);
+    const length = (Math.ceil(prefix.length / 4) + groups) * 4;
+    let   text   = prefix;
+
+    while (text.length < length) {
+      text += ALPHABET[Math.floor(random() * 64)];
+    }
+
+    return Base64Url.decode(text);
+  }
+
+  test('reads back as written, in each FVAL1 format and in `debug` form', () => {
+    const random   = randomFrom(0x5eed);
+    const failures = [];
+
+    for (let i = 0; i < 4000; i++) {
+      const bytes = new FabricBytes(
+        bytesStarting(random, PREFIXES[i % PREFIXES.length]));
+      const tag   = new FabricSymbol(TAGS[i % TAGS.length]);
+
+      for (const value of [bytes, new FabricHash(tag, bytes)]) {
+        const texts = [
+          ...Fval1Stringifier.FORMATS.map(
+            (f) => Fval1Stringifier.stringify(value, f)),
+          DebugStringifier.stringify(value),
+          DebugStringifier.stringify(value, Fval1Stringifier.COMPACT)
+        ];
+
+        for (const text of texts) {
+          if (!Fval1Parser.parseOne(text).equals(value)) {
+            failures.push(text);
+          }
+        }
+      }
+    }
+
+    expect(failures).toStrictEqual([]);
+  });
+
+  test('writes a hash whose payload begins with what could be a base or a tag', () => {
+    const hashOf = (text) => new FabricHash(
+      new FabricSymbol('fid1'), new FabricBytes(Base64Url.decode(text)));
+
+    for (const text of ['0xAB', '0XAB', '0b64', 'base64AA', 'fid1', '-_AA']) {
+      const hash = hashOf(text);
+
+      expect(Fval1Stringifier.stringify(hash, Fval1Stringifier.COMPACT))
+        .toBe(`#0b64[fid1:${text}]`);
+      expect(Fval1Stringifier.stringify(hash)).toBe(`#0b64 [fid1: ${text}]`);
+      expect(Fval1Parser.parseOne(`#0b64[fid1:${text}]`).equals(hash))
+        .toBe(true);
+    }
+  });
+});
+
 describe('spans()', () => {
   test('is what stringify() joins, frozen, with no newline outside whitespace', () => {
-    const value = Fval1Parser.parseOne('{ a: [1, "x", #T@1(@s)], "b c": [: h: AQ :] }');
+    const value = Fval1Parser.parseOne('{ a: [1, "x", #T@1(@s)], "b c": #0b64 [h: AQ] }');
 
     for (const format of Fval1Stringifier.FORMATS) {
       const spans = Fval1Stringifier.spans(value, format);
@@ -341,19 +439,24 @@ describe('spans()', () => {
         'symbol:@s', 'punctuation:,', 'keyword:void', 'punctuation:*',
         'integer:3', 'delimiter:]', 'delimiter:}'
       ]);
-    expect(kindsOf('#Tag@1([: fid1: AQID :])', 'compact')).toStrictEqual([
-      'type:#Tag@1', 'delimiter:(', 'delimiter:[:', 'type:fid1',
-      'punctuation::', 'bytes:AQID', 'delimiter::]', 'delimiter:)'
+    expect(kindsOf('#Tag@1(#0b64 [fid1: AQID])', 'compact')).toStrictEqual([
+      'type:#Tag@1', 'delimiter:(', 'keyword:#0b64', 'delimiter:[',
+      'type:fid1', 'punctuation::', 'bytes:AQID', 'delimiter:]',
+      'delimiter:)'
+    ]);
+    expect(kindsOf('#0x[fid1:]', 'compact')).toStrictEqual([
+      'keyword:#0b64', 'delimiter:[', 'type:fid1', 'punctuation::',
+      'delimiter:]'
     ]);
     expect(kindsOf('[#Tag@1 [1]]', 'compact')).toStrictEqual([
       'delimiter:[', 'type:#Tag@1', 'delimiter:[',
       'integer:1', 'delimiter:]', 'delimiter:]'
     ]);
-    expect(kindsOf('[[: 0x 0102 :], ##epochDay(7), [:0x:]]', 'compact')).toStrictEqual([
-      'delimiter:[', 'delimiter:[:', 'keyword:0x', 'whitespace: ',
-      'bytes:0102', 'delimiter::]', 'punctuation:,', 'type:##epochDay',
-      'delimiter:(', 'integer:7', 'delimiter:)', 'punctuation:,',
-      'delimiter:[:', 'keyword:0x', 'delimiter::]', 'delimiter:]'
+    expect(kindsOf('[#0x [0102], ##epochDay(7), #0x[]]', 'compact')).toStrictEqual([
+      'delimiter:[', 'keyword:#0x', 'delimiter:[', 'bytes:0102',
+      'delimiter:]', 'punctuation:,', 'type:##epochDay', 'delimiter:(',
+      'integer:7', 'delimiter:)', 'punctuation:,', 'keyword:#0x',
+      'delimiter:[', 'delimiter:]', 'delimiter:]'
     ]);
     expect(kindsOf('[##epochDay(7)]', 'compact'))
       .toStrictEqual([
@@ -367,7 +470,7 @@ describe('spans()', () => {
   });
 
   test('gives each piece its kind, indented', () => {
-    expect(kindsOf('{ a: [void, void], b: [: h: AQ :] }', 'simple-indented'))
+    expect(kindsOf('{ a: [void, void], b: #0b64 [h: AQ] }', 'simple-indented'))
       .toStrictEqual([
         'delimiter:{', 'whitespace:\n', 'indent:  ', 'key:a',
         'punctuation::', 'whitespace: ', 'delimiter:[', 'whitespace:\n',
@@ -375,22 +478,28 @@ describe('spans()', () => {
         'whitespace: ', 'integer:2', 'whitespace:\n', 'indent:  ',
         'delimiter:]', 'punctuation:,', 'whitespace:\n', 'indent:  ',
         'key:b', 'punctuation::', 'whitespace: ',
-        'delimiter:[:', 'whitespace: ', 'type:h', 'punctuation::',
-        'whitespace: ', 'bytes:AQ', 'whitespace: ', 'delimiter::]',
+        'keyword:#0b64', 'whitespace: ', 'delimiter:[', 'type:h',
+        'punctuation::', 'whitespace: ', 'bytes:AQ', 'delimiter:]',
         'whitespace:\n', 'delimiter:}'
       ]);
-    expect(kindsOf('[: 0x 0102030405 :]', 'simple-indented')).toStrictEqual([
-      'delimiter:[:', 'whitespace: ', 'keyword:0x', 'whitespace: ',
-      'bytes:01020304', 'whitespace: ', 'bytes:05', 'whitespace: ',
-      'delimiter::]'
+    expect(kindsOf('#0x [0102030405]', 'simple-indented')).toStrictEqual([
+      'keyword:#0x', 'whitespace: ', 'delimiter:[', 'bytes:01020304',
+      'whitespace: ', 'bytes:05', 'delimiter:]'
     ]);
-    expect(kindsOf(`[: 0x ${'01'.repeat(33)} :]`, 'simple-indented'))
+    expect(kindsOf('#0x[]', 'simple-indented')).toStrictEqual([
+      'keyword:#0x', 'whitespace: ', 'delimiter:[', 'delimiter:]'
+    ]);
+    expect(kindsOf('#0b64[h:]', 'simple-indented')).toStrictEqual([
+      'keyword:#0b64', 'whitespace: ', 'delimiter:[', 'type:h',
+      'punctuation::', 'delimiter:]'
+    ]);
+    expect(kindsOf(`#0x[${'01'.repeat(33)}]`, 'simple-indented'))
       .toStrictEqual([
-        'delimiter:[:', 'whitespace: ', 'keyword:0x', 'whitespace:\n',
+        'keyword:#0x', 'whitespace: ', 'delimiter:[', 'whitespace:\n',
         'indent:  ',
         ...Array(7).fill(['bytes:01010101', 'whitespace: ']).flat(),
         'bytes:01010101', 'whitespace:\n', 'indent:  ', 'bytes:01',
-        'whitespace:\n', 'delimiter::]'
+        'whitespace:\n', 'delimiter:]'
       ]);
     expect(kindsOf('##epochDay(7)', 'simple-indented')).toStrictEqual([
       'type:##epochDay', 'delimiter:(', 'integer:7', 'delimiter:)'
@@ -473,13 +582,13 @@ describe('the tag size limits, on output', () => {
   });
 
   test('refuses to write a hash tag past a limit', () => {
-    const value = program(`[: "${name(101)}": AQ :]`);
+    const value = program(`#0b64 ["${name(101)}": AQ]`);
 
     expect(() => Fval1Stringifier.stringify(value))
       .toThrow(`Cannot write the hash tag \`${name(101)}\` as FVAL1.`);
     expect(Fval1Stringifier.stringify(
-      program(`[: ${name(100)}: AQ :]`), Fval1Stringifier.COMPACT))
-      .toBe(`[:${name(100)}:AQ:]`);
+      program(`#0b64 [${name(100)}: AQ]`), Fval1Stringifier.COMPACT))
+      .toBe(`#0b64[${name(100)}:AQ]`);
   });
 });
 

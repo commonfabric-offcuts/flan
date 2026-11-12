@@ -5,24 +5,24 @@
 #
 
 #
-# Value: [: "abc def": 0x 00ff  :]
+# Value: #0x ["abc def": 00ff]
 #
 
 value-1.flan:
-[: "abc def": 0x 00ff  :]
+#0x ["abc def": 00ff]
 --
 
 value-1-steps.flan:
-[: "abc def": 0x 00ff  :].tag;
-[: "abc def": 0x 00ff  :].bytes;
-[: "abc def": 0x 00ff  :].bytes.size;
-[: "abc def": 0x 00ff  :].bytes[1];
-[: "abc def": 0x 00ff  :]
+#0x ["abc def": 00ff].tag;
+#0x ["abc def": 00ff].bytes;
+#0x ["abc def": 00ff].bytes.size;
+#0x ["abc def": 00ff].bytes[1];
+#0x ["abc def": 00ff]
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-1-steps.flan
 @"abc def"
-[:0x 00ff:]
+#0x[00ff]
 2
 255
 --
@@ -34,33 +34,33 @@ exit 1
 $ fvi --read-format=fval1:whole-file < value-1.flan
 --
 stderr:
-fvi: stdin:1:4: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:6: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
 --
 exit 1
 
 #
-# Value: [: "": AA :]
+# Value: #0b64 ["": AA]
 #
 
 value-2.flan:
-[: "": AA :]
+#0b64 ["": AA]
 --
 
 value-2-steps.flan:
-[: "": AA :].tag;
-[: "": AA :].tag.string.length;
-[: "": AA :].bytes
+#0b64 ["": AA].tag;
+#0b64 ["": AA].tag.string.length;
+#0b64 ["": AA].bytes
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-2-steps.flan
 @""
 0
-[:0x 00:]
+#0x[00]
 --
 
 $ fvi --read-format=fval1:whole-file < value-2.flan
 --
 stderr:
-fvi: stdin:1:4: Hash tag `""` is outside the FVAL1 tag syntax.
+fvi: stdin:1:8: Hash tag `""` is outside the FVAL1 tag syntax.
 --
 exit 1

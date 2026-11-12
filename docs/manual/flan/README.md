@@ -64,7 +64,7 @@ chapter specifies them. The additions:
   may stand at a value position: an array element (`[1, (value)]`), a hole
   count (`[void * (n)]`), a record key or value
   (`{ (k): (value.length) }`), an instance's tag (`#(t)(1)`), or a hash's
-  tag or payload (`[: (t): (b) :]`); and the parentheses of the payload of an
+  tag (`#0b64[(t): AQID]`); and the parentheses of the payload of an
   instance or a primitive form hold an expression themselves
   (`#Tag@1(value.length)`, `##epochDay(value["day"])`). Such a literal is a
   **construction**, which builds its value each time it is evaluated. In
@@ -134,24 +134,22 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   take has the same text, reported as a runtime error (`##epochDay(value)`
   with a string `value` fails with ``Bad payload for `epochDay`: expected a
   value of type `integer`; got `string`.``).
-* Nothing else in a literal is a value position: not the digits of a `bytes`
-  value or of a hash payload (the payload as a whole is the position, so
-  `[: fid1: (b) :]` is a construction but `[: fid1: 0x (b) :]` is a syntax
-  error), and not the text of a string or of a quoted symbol or tag (a string
-  has no interpolation). A part is a single expression in parentheses, just
-  as a parenthesized base is, so it may refer to variables, have steps, and
-  hold parentheses and constructions of its own: `[((value)), [(value[0]),
-  ([1, (value[1])])]]`. A literal with no parts is not a construction but a
-  value, as it always is.
+* Nothing else in a literal is a value position: not the digits of a `bytes` or
+  `hash` value (`#0x[fid1: (b)]` is a syntax error), and not the text of a
+  string or of a quoted symbol or tag (a string has no interpolation). A part is
+  a single expression in parentheses, just as a parenthesized base is, so it may
+  refer to variables, have steps, and hold parentheses and constructions of its
+  own: `[((value)), [(value[0]), ([1, (value[1])])]]`. A literal with no parts
+  is not a construction but a value, as it always is.
 * A base may also be a **parenthesized expression**: `(` then a single
   expression (a base and its steps, not a list, so a `;` inside the parentheses
   is a syntax error, as is an empty `()`) then `)`. It evaluates to that
   expression's result, and the steps after the `)` apply to that:
   `(value["a"]).length`, `((1)).type`. Inside the parentheses, a variable is the
   reference it is anywhere else. A `(` always opens a parenthesized expression;
-  an instance begins with a `#`, a primitive form with `##`, and the bracketed
-  literal forms `[: :]` with the two-character token `[:`, so a lone `[` always
-  begins an array. A `/` begins nothing but a comment.
+  an instance, a `bytes` value, and a `hash` value begin with a `#`, and a
+  primitive form with `##`, so a lone `[` always begins an array. A `/` begins
+  nothing but a comment.
 * Steps after a literal apply to the literal's value, as a whole: after an
   instance with an array or record payload, a step applies to the instance,
   not the payload (see [`instance`](../data-model/instance.md#flan-syntax)).
@@ -256,8 +254,8 @@ $ fvi '{ a: 1 }["a"]; "漢字".displayWidth; value' <<<'"x"'
 4
 "x"
 
-$ fvi '[: 0x 0102 :].hash' <<<'null'
-[: fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig :]
+$ fvi '#0x [0102].hash' <<<'null'
+#0b64 [fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 ```
 
 Parentheses make any expression a base:
@@ -349,10 +347,9 @@ to `undefined` or `null`. The system reports a runtime error due to:
 * A method call which the value's type does not have, whose argument count is
   wrong, or whose arguments are not what the method accepts.
 * A part of a construction whose result is not what its position takes (a
-  record key which is not a string, a tag which is not a symbol, a hash
-  payload which is not a non-empty `bytes`, a hole count which is not a
-  positive integer), or whose own evaluation fails. The error names the
-  part.
+  record key which is not a string, a tag which is not a symbol, a hole count
+  which is not a positive integer), or whose own evaluation fails. The error
+  names the part.
 
 An error in the base, in any part of a construction, or in any step is an
 error for the whole expression; nothing after it is evaluated. In an
@@ -390,14 +387,14 @@ hole           ::= "void" | "void" "*" (integer | part)
 property       ::= (recordKey | part) ":" (value | part)
 instance       ::= "#" (tag | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
-hash           ::= "[:" (tag | part) ":" (hashPayload | part) ":]"
+hash           ::= "#" base "[" (tag | part) ":" byteDigits "]"
 tag            ::= (component ".")* component ("@" version)? | string
 
 a[k]  is defined as  a."[]"(k)
 ```
 
-Here `recordKey`, `component`, `version`, and `hashPayload` (a hash's digits)
-are FVAL1's, and so are `array`, `record`, and `primitiveForm`, made of the
+Here `recordKey`, `component`, `version`, `base`, and `byteDigits` are
+FVAL1's, and so are `array`, `record`, and `primitiveForm`, made of the
 `element`, `property`, and `formPayload` above. As in FVAL1, an instance's tag
 immediately follows its `#`, and a primitive form's type name its `##`. A
 `literal` with any `part` in it, at any depth, is a construction, and so is an

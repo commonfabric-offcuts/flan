@@ -1,6 +1,6 @@
 #
-# Generated from the labs hash conformance fixture, entry "regular expression
-# from its parts" (2-hash-byte-format.md section 4.16). Regenerate with
+# Generated from the labs hash conformance fixture, entry "regular expression"
+# (2-hash-byte-format.md section 4.16). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
@@ -10,6 +10,6 @@ fvj1:{"/RegExp@1":{"flags":"gi","flavor":"es2025","source":"abc"}}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[:fid1:QNJIXsAdRKV_Y_EV2rsZmCM49xhB5fgknyp2aaTEzEc:]
-[:fid1:QNJIXsAdRKV_Y_EV2rsZmCM49xhB5fgknyp2aaTEzEc:]
+#0b64[fid1:QNJIXsAdRKV_Y_EV2rsZmCM49xhB5fgknyp2aaTEzEc]
+#0b64[fid1:QNJIXsAdRKV_Y_EV2rsZmCM49xhB5fgknyp2aaTEzEc]
 --

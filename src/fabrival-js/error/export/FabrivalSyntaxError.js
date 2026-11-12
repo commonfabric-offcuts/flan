@@ -118,16 +118,6 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A hash payload with no bytes.
-   *
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static emptyHashPayload(location) {
-    return new FabrivalSyntaxError('Hash payload must be non-empty.', location);
-  }
-
-  /**
    * Something expected was not found. This is the general-purpose factory for
    * the many "expected X" situations.
    *
@@ -141,14 +131,14 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A base64 payload (of a bytes or hash value) containing a standard-base64
-   * character (`+` or `/`), where base64url is required.
+   * The base64 digits of a `bytes` or `hash` value containing a
+   * standard-base64 character (`+` or `/`), where base64url is required.
    *
    * @param {string} char The character.
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static hashPayloadStandardBase64Character(char, location) {
+  static base64PayloadStandardCharacter(char, location) {
     return new FabrivalSyntaxError(
       `Invalid base64 payload: \`${char}\` is a standard base64 character; base64url uses \`-\` and \`_\`.`,
       location);
@@ -161,7 +151,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static hashPayloadBadLength(location) {
+  static base64PayloadBadLength(location) {
     return new FabrivalSyntaxError('Invalid base64 payload: Invalid base64url length.', location);
   }
 
@@ -171,7 +161,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static hashPayloadPadded(location) {
+  static base64PayloadPadded(location) {
     return new FabrivalSyntaxError('Invalid base64 payload: Padding is not allowed.', location);
   }
 
@@ -181,7 +171,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static hashPayloadNonCanonical(location) {
+  static base64PayloadNonCanonical(location) {
     return new FabrivalSyntaxError('Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.', location);
   }
 
@@ -222,7 +212,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * The digits of a hash form's payload, taken together, longer than this
+   * The digits of a `bytes` or `hash` value, taken together, longer than this
    * implementation can hold as one string: an implementation limit, not a
    * rule of the formats.
    *
@@ -282,21 +272,20 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A base marker (`0x` or `base64`) in a `[: :]` form followed by digits
-   * with no whitespace between.
+   * A `#` followed by a decimal digit, which begins a `bytes` or `hash`
+   * value, whose base is not one of the bases (`0x` and `0b64`).
    *
-   * @param {string} marker The marker as written.
-   * @param {object} location Where (the character after the marker).
+   * @param {string} base The run of word characters after the `#`.
+   * @param {object} location Where (the character after the `#`).
    * @returns {FabrivalSyntaxError} The error.
    */
-  static baseMarkerNotSeparated(marker, location) {
-    return new FabrivalSyntaxError(
-      `Base marker \`${marker}\` must be followed by whitespace.`, location);
+  static invalidBase(base, location) {
+    return new FabrivalSyntaxError(`Invalid base: \`${base}\`.`, location);
   }
 
   /**
-   * A run of characters among the hex digits of a `[: :]` form which are not
-   * all hex digits.
+   * A run of characters among the hex digits of a `bytes` or `hash` value
+   * which are not all hex digits.
    *
    * @param {string} run The run as written.
    * @param {object} location Where.
@@ -486,7 +475,8 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * The hex digits of a `[: :]` form, taken together, with an odd count.
+   * The hex digits of a `bytes` or `hash` value, taken together, with an odd
+   * count.
    *
    * @param {string} run The run as written.
    * @param {object} location Where.

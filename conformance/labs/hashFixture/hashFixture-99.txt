@@ -1,15 +1,15 @@
 #
 # Generated from the labs hash conformance fixture, entry "record with a slash
-# key alone" (2-hash-byte-format.md section 4.13). Regenerate with
+# key" (2-hash-byte-format.md section 4.13). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{"/":1}}
+fvj1:{"/quote":{"/a":1}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[:fid1:jvif1DkdFInjn7a4m7H-fymNfcyNrgtPhHac30HDB1k:]
-[:fid1:jvif1DkdFInjn7a4m7H-fymNfcyNrgtPhHac30HDB1k:]
+#0b64[fid1:eIt3-9iieWgctzTo9ZX5QWT_rfeiCnC-ASnS52YBj-A]
+#0b64[fid1:eIt3-9iieWgctzTo9ZX5QWT_rfeiCnC-ASnS52YBj-A]
 --

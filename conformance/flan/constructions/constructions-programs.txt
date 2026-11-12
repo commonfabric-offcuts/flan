@@ -113,32 +113,17 @@ fvi: stdin:1:14: Unexpected token `.`; expected `)`.
 exit 1
 
 hashTag.flan:
-[: (@fid1): AQ :]
+#0b64 [(@fid1): AQ]
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=hashTag.flan
-[:fid1:AQ:]
+#0b64[fid1:AQ]
 --
 
 $ fvi --read-format=fval1:whole-file < hashTag.flan
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `(`; expected a base marker (`0x` or `base64`) or a tag.
---
-exit 1
-
-hashPayload.flan:
-[: fid1: ([: 0x 01 :]) :]
--- no-newline
-
-$ fvi --no-read --write-format=compact --load-from=hashPayload.flan
-[:fid1:AQ:]
---
-
-$ fvi --read-format=fval1:whole-file < hashPayload.flan
---
-stderr:
-fvi: stdin:1:10: Unexpected token `(`; expected base64 digits or `:]`.
+fvi: stdin:1:8: Unexpected token `(`; expected base64 digits, a tag, or `]`.
 --
 exit 1
 

@@ -16,7 +16,7 @@ const int    = (n) => new FabricInteger(BigInt(n));
 const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
-const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, [:0x 01:], @sym, #T@1(1), [: h: AA :]]');
+const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, #0x[01], @sym, #T@1(1), #0b64 [h: AA]]');
 
 beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -92,7 +92,7 @@ describe('BaseFabricValue', () => {
       [parse('{}'),             ['bytes', 'displayWidth', 'length', 'payload', 'string', 'tag']],
       [parse('[]'),             ['bytes', 'displayWidth', 'payload', 'string', 'tag']],
       [parse('#T@1(1)'),   ['bytes', 'displayWidth', 'length', 'size', 'string']],
-      [parse('[: h: AA :]'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
+      [parse('#0b64 [h: AA]'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
       [parse('@s'),             ['bytes', 'displayWidth', 'length', 'payload', 'size', 'tag']],
       [FabricNull.INSTANCE,     ['bytes', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']]
     ];
@@ -110,7 +110,7 @@ describe('BaseFabricValue', () => {
     // getters a value's class (or its ancestors) define, `.name` reaches.
     const samples = [
       int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('#T@1(1)'),
-      parse('[: h: AA :]'), parse('[:0x 00:]'), parse('@s'), parse('2.5'),
+      parse('#0b64 [h: AA]'), parse('#0x[00]'), parse('@s'), parse('2.5'),
       parse('true'), FabricNull.INSTANCE, parse('undefined'),
       parse('##epochDay(7)'), parse('##regExp { source: "a", flags: "", flavor: "es2025" }'),
       FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] })
@@ -168,7 +168,7 @@ describe('BaseFabricValue', () => {
     expect(() => parse('{ 1: "x" }')['_model_[]'](int(1))).toThrow(FabrivalRuntimeError);
     expect(() => parse('[1]')['_model_[]'](str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('"ab"')['_model_[]'](str('0'))).toThrow(FabrivalRuntimeError);
-    expect(() => parse('[:0x 00:]')['_model_[]'](str('0'))).toThrow(FabrivalRuntimeError);
+    expect(() => parse('#0x[00]')['_model_[]'](str('0'))).toThrow(FabrivalRuntimeError);
     expect(() => parse('[1]')['_model_[]'](0n)).toThrow(FabrivalArgumentError);
   });
 
@@ -178,7 +178,7 @@ describe('BaseFabricValue', () => {
     expect(() => parse('[void]')['_model_[]'](int(0))).toThrow(FabrivalRuntimeError);
     expect(() => parse('{ a: 1 }')['_model_[]'](str('b'))).toThrow(FabrivalRuntimeError);
     expect(parse('{ a: 1 }')['_model_[]'](str('a')).value).toBe(1n);
-    expect(parse('[:0x 00ff:]')['_model_[]'](int(1)).value).toBe(255n);
+    expect(parse('#0x[00ff]')['_model_[]'](int(1)).value).toBe(255n);
   });
 
   test('equality is structural and type-strict', () => {
@@ -222,7 +222,6 @@ describe('singletons and constructors', () => {
     expect(() => new FabricInstance('T', int(1))).toThrow('`tag` must be of type `FabricSymbol`.');
     expect(() => new FabricInstance(str('T'), int(1))).toThrow(FabrivalArgumentError);
     expect(() => new FabricHash(sym('h'), new Uint8Array([1]))).toThrow(FabrivalArgumentError);
-    expect(() => new FabricHash(sym('h'), new FabricBytes(new Uint8Array(0)))).toThrow(FabrivalArgumentError);
     expect(() => new FabricHash('h', new FabricBytes(new Uint8Array([1]))))
       .toThrow('`tag` must be of type `FabricSymbol`.');
     expect(() => new FabricHash(str('h'), new FabricBytes(new Uint8Array([1]))))
@@ -262,7 +261,7 @@ describe('singletons and constructors', () => {
     expect(instance._model_payload).toBeInstanceOf(FabricRecord);
     expect(instance.payload).toBe(instance._model_payload);
 
-    const hash = parse('[: h: AAEC :]');
+    const hash = parse('#0b64 [h: AAEC]');
     expect(hash._model_tag).toBeInstanceOf(FabricSymbol);
     expect(hash._model_tag.string).toBe('h');
     expect(hash.tag).toBe(hash._model_tag);

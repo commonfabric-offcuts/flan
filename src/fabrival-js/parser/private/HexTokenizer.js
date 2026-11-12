@@ -4,11 +4,11 @@ import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 
 /**
- * Tokenizer for the hex digits of a hash form (the bracketed form of a
- * `bytes` or `hash` value), after its `0x` marker: runs of word characters
- * (which the parser validates as hex digits, taking the runs together), and
- * punctuation (of which only the form's closer is valid there; the rest is
- * recognized so that the parser can name a wrong token).
+ * Tokenizer for the hex digits of a digits form (`#0x[...]`, a `bytes` or
+ * `hash` value in hex): runs of word characters (which the parser validates
+ * as hex digits, taking the runs together), and punctuation (of which only
+ * the closing `]` is valid there; the rest is recognized so that the parser
+ * can name a wrong token).
  */
 export class HexTokenizer extends BaseTokenizer {
   /**
@@ -34,12 +34,35 @@ export class HexTokenizer extends BaseTokenizer {
   //
 
   /**
+   * Reads the first token of a digits form's content, which may be a hash's
+   * tag rather than digits: as {@link #next}, except that a run which a `.`
+   * or `@` follows goes on through it and the run characters, `.`s, and
+   * `@`s after it, as a tag may, and is then a `tagRun` token, which cannot
+   * be digits. A tag with neither is a `hexRun` token, as digits are: what
+   * follows it decides which it is.
+   *
+   * @returns {Token} The token.
+   */
+  nextLead() {
+    const token  = this.next();
+    const stream = this._prot_stream;
+    const c      = stream.peek();
+
+    if ((token.kind !== 'hexRun') || ((c !== '.') && (c !== '@'))) {
+      return token;
+    }
+
+    stream.skipRun(HexTokenizer.#TAG_RUN_REGEX);
+    return this._prot_token('tagRun', null);
+  }
+
+  /**
    * Reads, as one token of kind `hexRuns`, as many whole runs of hex digits
    * as the stream has buffered at the start of the next token, with the
    * whitespace between them and after the last: text a `hexRun` token at a
    * time would read the same way, as runs which are all hex digits. A run
    * the buffer cuts off, and anything else (a comment, a character that is
-   * not a hex digit, the closer), is left to {@link #next}. This is for a
+   * not a hex digit, the `]`), is left to {@link #next}. This is for a
    * long payload written in groups, which this reads in a step per chunk
    * of the text rather than per run.
    *
@@ -81,6 +104,12 @@ export class HexTokenizer extends BaseTokenizer {
    * whitespace, for {@link #nextRuns}.
    */
   static #RUNS_REGEX = /[0-9A-Fa-f][0-9A-Fa-f \t\n\r]*[ \t\n\r]/y;
+
+  /**
+   * @type {RegExp} Run regex for the rest of a `tagRun` token, for
+   * {@link #nextLead}: the run characters, `.`, and `@`.
+   */
+  static #TAG_RUN_REGEX = /[0-9A-Za-z_.@]*/y;
 
   /** @type {RegExp} Run regex for "word" characters. */
   static #WORD_RUN_REGEX = /[0-9A-Za-z_]*/y;

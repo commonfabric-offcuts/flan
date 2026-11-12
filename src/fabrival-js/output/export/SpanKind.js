@@ -45,9 +45,9 @@ export class SpanKind {
   static PUNCTUATION = new SpanKind('punctuation');
 
   /**
-   * @type {SpanKind} A delimiter: a bracket or brace, the parentheses
-   * around the payload of an instance or a primitive form, or an opening or
-   * closing delimiter of the `[: :]` forms; in FVJ1, a bracket or brace.
+   * @type {SpanKind} A delimiter: a bracket or brace (including the brackets
+   * of a `bytes` or `hash` value), or the parentheses around the payload of
+   * an instance or a primitive form; in FVJ1, a bracket or brace.
    */
   static DELIMITER = new SpanKind('delimiter');
 
@@ -72,7 +72,10 @@ export class SpanKind {
    */
   static NULL = new SpanKind('null');
 
-  /** @type {SpanKind} A keyword of FVAL: `void`, and the base markers. */
+  /**
+   * @type {SpanKind} A keyword of FVAL: `void`, and the `#` and base that
+   * begin a `bytes` or `hash` value (`#0x`, `#0b64`).
+   */
   static KEYWORD = new SpanKind('keyword');
 
   /**
@@ -84,7 +87,8 @@ export class SpanKind {
 
   /**
    * @type {SpanKind} The digits of a byte buffer or hash: the hex of a
-   * bytes value, and FVJ1's base64url state strings.
+   * `bytes` value, the base64 of a `hash` value, and FVJ1's base64url state
+   * strings.
    */
   static BYTES = new SpanKind('bytes');
 

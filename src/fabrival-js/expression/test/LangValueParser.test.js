@@ -50,7 +50,9 @@ describe('LangValueParser', () => {
     const name  = 'a'.repeat(101);
 
     expect(parse(`#${parts(10)}[1]`).tag.string).toBe(parts(10));
-    expect(parse(`[: ${parts(10)}: AQ :]`).tag.string).toBe(parts(10));
+    expect(parse(`#0b64 [${parts(10)}: AQ]`).tag.string).toBe(parts(10));
+    expect(() => parse(`#0b64 [${parts(11)}: AQ]`))
+      .toThrow(`1:8: Invalid tag: \`${parts(11)}\`.`);
     expect(() => parse(`#${parts(11)}[1]`))
       .toThrow(`1:2: Invalid tag: \`${parts(11)}\`.`);
     expect(() => parse(`#${name}[1]`)).toThrow(`1:2: Invalid tag: \`${name}\`.`);
@@ -85,10 +87,12 @@ describe('LangValueParser', () => {
   });
 
   test.each`
-    text                 | tag
-    ${'[: fid1: AA :]'}  | ${'fid1'}
-    ${'[: "x-y": AA :]'} | ${'x-y'}
-    ${'[: a.b: AA :]'}   | ${'a.b'}
+    text                      | tag
+    ${'#0b64 [fid1: AA]'}     | ${'fid1'}
+    ${'#0b64 ["x-y": AA]'}    | ${'x-y'}
+    ${'#0x ["x-y" : 00]'}     | ${'x-y'}
+    ${'#0b64 [a.b: AA]'}      | ${'a.b'}
+    ${'#0x [a.b // c\n: 00]'} | ${'a.b'}
   `('reads the hash tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
     const expected = new FabricHash(
       new FabricSymbol(tag), new FabricBytes(new Uint8Array([0])));
@@ -98,12 +102,11 @@ describe('LangValueParser', () => {
 
   test.each`
     text                 | message
-    ${'#1abc(1)'}        | ${'1:2: Invalid tag: `1abc`.'}
     ${'#a.1(1)'}         | ${'1:2: Invalid tag: `a.1`.'}
     ${'#Abc@0(1)'}       | ${'1:2: Invalid tag version: `Abc@0`.'}
     ${'#a.b@0(1)'}       | ${'1:2: Invalid tag version: `a.b@0`.'}
-    ${'[: a.b@0: AA :]'} | ${'1:4: Invalid tag version: `a.b@0`.'}
-    ${'[: a@01: AA :]'}  | ${'1:4: Invalid tag version: `a@01`.'}
+    ${'#0b64 [a.b@0: AA]'} | ${'1:8: Invalid tag version: `a.b@0`.'}
+    ${'#0b64 [a@01: AA]'}  | ${'1:8: Invalid tag version: `a@01`.'}
     ${'#Abc@(1)'}        | ${'1:2: Invalid tag version: `Abc@`.'}
   `('still refuses a malformed unquoted tag: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);

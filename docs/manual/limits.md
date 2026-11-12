@@ -172,11 +172,11 @@ value built through the library, on the same engine as the binary.
   values](./fvi/README.md#reading-a-series-of-values-the-default)): a 100 MB
   series of small values reads in about 140 MiB.
 * **A single long token.** A string literal, a run of hex or base64 digits
-  in a `[: :]` form or an FVJ1 state, or an integer literal is read in time
-  and memory in proportion to its length: the heap grows by at most a few
-  bytes per character of the text while it is read: about 1.5 for a string
-  of ASCII characters and for the digits of a `[: :]` form broken up by
-  whitespace, 2.5 for an unbroken run of them or an FVJ1 `Bytes@1` state,
+  in a `bytes` or `hash` value or an FVJ1 state, or an integer literal is
+  read in time and memory in proportion to its length: the heap grows by at
+  most a few bytes per character of the text while it is read: about 1.5 for
+  a string of ASCII characters and for the digits of a `bytes` or `hash`
+  value broken up by whitespace, 2.5 for an unbroken run of them or an FVJ1 `Bytes@1` state,
   and up to 6 otherwise (for a string dense with escapes, or for an FVJ1
   `BigInt@1` state, which is converted through hex digits). A 64 MB token
   of any of these kinds reads in at most a few seconds and under 1 GiB.
@@ -194,8 +194,9 @@ value built through the library, on the same engine as the binary.
     written, quotes and escapes included, so the longest value of a literal
     dense with escapes is shorter: 268,435,443 `\n` escapes read, and one
     more is refused.
-  * The digits of a `[: :]` form, which are taken together, are refused past
-    the same length, located at the run of digits that passes it:
+  * The digits of a `bytes` or `hash` value, which are taken together, are
+    refused past the same length, located at the run of digits that passes
+    it:
     `Payload too long: more than 536870888 digits.`
   * Text read as one string (with `--read-format=string:whole-file`, a line
     with `string:multi`, or a program with `--load-from`) is refused as soon

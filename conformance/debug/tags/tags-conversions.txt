@@ -29,10 +29,10 @@ $ fvi --no-read --write-format=debug --load-from=source-1.flan
 --
 
 source-2.flan:
-[ [: "fid1": AA :], [: "a.b": AA :], [: "a b": AA :], [: "a\n": AA :],
-  [: "x@01": AA :] ]
+[ #0b64 ["fid1": AA], #0b64 ["a.b": AA], #0b64 ["a b": AA], #0b64 ["a\n": AA],
+  #0b64 ["x@01": AA] ]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=source-2.flan
-[[:fid1:AA:],[:a.b:AA:],[:"a b":AA:],[:"a\n":AA:],[:"x@01":AA:]]
+[#0b64[fid1:AA],#0b64[a.b:AA],#0b64["a b":AA],#0b64["a\n":AA],#0b64["x@01":AA]]
 --

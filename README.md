@@ -34,8 +34,8 @@ $ fvi <<<'#Donut@2 { filled: false, coated: true, id: 0x2a }'
   id: 42
 }
 
-$ fvi --write-format=compact <<<'[ 1, "x", null, void * 2, [:0x 01ab:] ]'
-[1,"x",null,void*2,[:0x 01ab:]]
+$ fvi --write-format=compact <<<'[ 1, "x", null, void * 2, #0x[01ab] ]'
+[1,"x",null,void*2,#0x[01ab]]
 ```
 
 An expression argument picks out part of each value:

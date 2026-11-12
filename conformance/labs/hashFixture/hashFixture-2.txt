@@ -10,6 +10,6 @@ fvj1:true
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[:fid1:VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c:]
-[:fid1:VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c:]
+#0b64[fid1:VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c]
+#0b64[fid1:VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c]
 --

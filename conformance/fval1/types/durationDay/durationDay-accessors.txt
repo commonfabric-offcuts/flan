@@ -74,8 +74,8 @@ fvi: stdin: In step `["value"]`: Cannot index a value of type `durationDay`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-[:fid1:GpjuvUb8uDZwubWq-PRkTtiSYqPVP_lwh84o5LCTvp0:]
-[:fid1:GpjuvUb8uDZwubWq-PRkTtiSYqPVP_lwh84o5LCTvp0:]
+#0b64[fid1:GpjuvUb8uDZwubWq-PRkTtiSYqPVP_lwh84o5LCTvp0]
+#0b64[fid1:GpjuvUb8uDZwubWq-PRkTtiSYqPVP_lwh84o5LCTvp0]
 --
 
 #

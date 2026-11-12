@@ -6,7 +6,7 @@ import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `hash`: an algorithm tag, a `symbol` whose string
- * names the algorithm, paired with a non-empty payload of bytes.
+ * names the algorithm, paired with a payload of bytes, which may be empty.
  */
 export class FabricHash extends BaseFabricValue {
   /** @type {FabricSymbol} The algorithm tag. */
@@ -19,7 +19,7 @@ export class FabricHash extends BaseFabricValue {
    * Constructs an instance.
    *
    * @param {FabricSymbol} tag The algorithm tag.
-   * @param {FabricBytes} bytes The payload, which must be non-empty.
+   * @param {FabricBytes} bytes The payload.
    */
   constructor(tag, bytes) {
     super();
@@ -28,8 +28,6 @@ export class FabricHash extends BaseFabricValue {
       throw FabrivalArgumentError.mustBe('tag', 'FabricSymbol');
     } else if (!(bytes instanceof FabricBytes)) {
       throw FabrivalArgumentError.mustBe('bytes', 'FabricBytes');
-    } else if (bytes.length === 0) {
-      throw FabrivalArgumentError.mustBeNonEmpty('bytes');
     }
 
     this.#tag   = tag;

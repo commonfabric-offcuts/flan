@@ -8,10 +8,10 @@ $ fvi --no-read '[1, 2, 3].length'
 3
 --
 
-$ fvi --no-read --write-format=compact '"漢字".displayWidth; { a: [1, 2] }["a"]; [: 0x 0102 :].hash'
+$ fvi --no-read --write-format=compact '"漢字".displayWidth; { a: [1, 2] }["a"]; #0x [0102].hash'
 4
 [1,2]
-[:fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig:]
+#0b64[fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 --
 
 $ fvi --no-read --write-format=compact,prefixed '"a"'

@@ -1,9 +1,8 @@
 #
 # Constructions: a parenthesized expression at each value position of a
 # compound literal (array element, hole count, record key and value,
-# instance tag and payload, hash tag and payload), nesting, and duplicate
-# record keys (the later wins in a construction), each as a `--no-read`
-# program.
+# instance tag and payload, hash tag), nesting, and duplicate record keys
+# (the later wins in a construction), each as a `--no-read` program.
 #
 
 $ fvi --no-read --write-format=compact '[1, (2)]; [(1), ([2].length)]'
@@ -136,18 +135,11 @@ $ fvi --no-read --write-format=compact '#(@"Odd Tag")((1)).tag; #(@widget)(1).ta
 @widget
 --
 
-$ fvi --no-read --write-format=compact '[: (@fid1): ([: 0x 01 :]) :].tag; [: (@fid1): AQ :]'
+$ fvi --no-read --write-format=compact \
+  '#0x[(@fid1): 01].tag; #0b64 [(@fid1): AQ]; #0x[(@fid1):]'
 @fid1
-[:fid1:AQ:]
---
-
-$ fvi --no-read --write-format=compact '[: fid1: ([: 0x 0102 :]) :]; [: fid1:([: 0x 01 :]) :]'
-[:fid1:AQI:]
-[:fid1:AQ:]
---
-
-$ fvi --no-read --write-format=compact '[: boop: ([: 0x 010203 :]) :].bytes.length'
-3
+#0b64[fid1:AQ]
+#0b64[fid1:]
 --
 
 #

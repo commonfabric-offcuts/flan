@@ -41,10 +41,8 @@ Text is read as a sequence of **tokens**, and a syntax error is about a token
 ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`,
-  and the two-character tokens `[:`, `:]`, and `##`. A two-character token
-  is one token wherever it appears, and where two could begin at once the
-  one that begins first wins: `[:]` is `[:` and then `]`, not `[` and `:]`;
-  and `###` is `##` and then `#`.
+  and the two-character token `##`. It is one token wherever it appears, so
+  `###` is `##` and then `#`.
 * A number: the longest run of digits, letters, `_`, `.`, `+`, and `-`
   starting with a digit, a sign, or a `.` followed by a digit (plus a sign
   right after a decimal exponent's `e`). It is classified afterward, so `1x`
@@ -61,14 +59,17 @@ ordinary syntax are:
   (`@a.b.c@2` is one token). A `.` that ends the name or doubles another is
   not part of the symbol.
 
-Inside a `[: ... :]` form, after its base marker (or, for a hash, after the
-tag's colon), the tokens are runs of digits and punctuation: for hex, runs of
-word characters (validated as hex digits, the runs taken together); for
-base64, runs of base64url characters, extended with `+`, `/`, and `=` so that
-digits written in standard base64 or with padding are reported as such. The
-base markers `0x` and `base64` are read from the text itself. Whitespace and
-comments between tokens are not tokens. A character which begins no token at all
-(such as `'`, `~`, or a lone `=`) is an error in itself.
+The base of a [`bytes`](../data-model/bytes.md#fval1-syntax) or
+[`hash`](../data-model/hash.md#fval1-syntax) value, `0x` or `0b64`, is read
+from the text itself, right after the `#`. Inside the brackets, the tokens are
+runs of digits and punctuation: for hex, runs of word characters (validated as
+hex digits, the runs taken together); for base64, runs of base64url
+characters, extended with `+`, `/` (where it begins no comment), and `=` so
+that digits written in standard base64 or with padding are reported as such.
+The first run inside the brackets also takes in a `.` or `@` and what follows
+it, as a tag would, and is a hash's tag if a `:` follows it. Whitespace and
+comments between tokens are not tokens. A character which begins no token at
+all (such as `'`, `~`, or a lone `=`) is an error in itself.
 
 ### Location
 
@@ -96,8 +97,8 @@ The location is a 1-based line and column within the text being parsed.
     must begin right after its `#`, is located the same way: just past the
     `#`.
 
-So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `#Abc@1(1 :]`
-fails at `1:10` (the start of the `:]` token), and `1.0_` fails at `1:1` (the
+So `[1,\n  2,\n  3` fails at `3:4` (line 3, just past the `3`), `#Abc@1(1 ]`
+fails at `1:10` (the start of the `]` token), and `1.0_` fails at `1:1` (the
 start of the bad number).
 
 ### `Expected` and `Unexpected token`
@@ -141,14 +142,14 @@ between the backticks instead, so a string shows with its double quotes, as in
 `<what>` is one of the following, each used in the situation it describes:
   * `` `,` or `]` `` -- after an array element, when neither follows.
   * `` `,` or `}` `` -- after a record property, when neither follows.
-  * `` `:` `` -- after a record key or a hash tag.
+  * `` `:` `` -- after a record key, or after a hash tag which is a string
+    or a part.
   * `` `(`, `[`, or `{` `` -- after an instance tag or a primitive form's
     type name, where the payload begins.
   * `` `)` `` -- after the payload in parentheses of an instance or a
     primitive form, in FVAL1. (In a program, those parentheses hold an
     expression, which ends as a parenthesized expression does, with
     `` `[`, `.`, or `)` ``.)
-  * `` `:]` `` -- after a hash payload.
   * `` `]` `` -- after a bracket-form key in an expression.
   * `` `,` or `)` `` -- after a method argument in an expression, when
     neither follows.
@@ -179,10 +180,13 @@ between the backticks instead, so a string shows with its double quotes, as in
     whitespace or a comment comes next, it is `Expected a primitive type
     name.` located just past the `##`, whatever follows, since the name must
     immediately follow the `##`, as an instance's tag follows its `#`.
-  * `` a base marker (`0x` or `base64`) or a tag `` -- after `[:`, when
-    what follows is neither.
-  * `` hex digits or `:]` `` -- among the hex digits of a `[: :]` form.
-  * `` base64 digits or `:]` `` -- among the base64 digits of a `[: :]` form.
+  * `` `[` `` -- after the base of a `bytes` or `hash` value.
+  * `` hex digits, a tag, or `]` `` -- first inside the brackets of a value
+    in hex (`#0x[...]`), when what is there begins none of those.
+  * `` base64 digits, a tag, or `]` `` -- the same, in base64 (`#0b64[...]`).
+  * `` hex digits or `]` `` -- among the hex digits of a value in hex, after
+    the first run of digits or the tag's `:`.
+  * `` base64 digits or `]` `` -- the same, among base64 digits.
   * `a string or integer key` -- inside the brackets of an expression step.
   * `a string key` -- in FVJ1, where a JSON object member must begin.
   * `` `{` after `\u` `` -- in a string, when `\u` is not followed by `{`.
@@ -206,7 +210,7 @@ Each of these is located at the start of the offending token.
   is where that sequence begins in the text decoded up to it.
 * `Unexpected character: `<char>`.` -- A character which begins no token at
   all, such as `'`, `~`, `=`, or a `/` that does not begin a comment (`/x`,
-  `/ x`). (A `]` or a `:]` where a value is required is a token, and so an
+  `/ x`). (A `]` or a `:` where a value is required is a token, and so an
   `Unexpected token`.) A character that is
   not graphic (a control,
   format, or separator character, such as `U+FEFF`) is shown as its `\u{...}`
@@ -242,9 +246,16 @@ Each of these is located at the start of the offending token.
   record included, is the one reported. (A Flan construction may repeat a
   key; see the [`record`](../data-model/record.md#flan-syntax) page.)
   JSON and FVJ1 objects have the same message, [below](#json-syntax-errors).
-* `Invalid tag: `<word>`.` -- An unquoted instance or hash tag (a word or
-  number token) whose name is not a `.`-joined sequence of identifiers, such
-  as `a.1`.
+* `Invalid tag: `<word>`.` -- An unquoted instance or hash tag (for an
+  instance, a word or number token; for a hash, the first run inside the
+  brackets, which a `:` follows) whose name is not a `.`-joined sequence of
+  identifiers, such as `a.1`, `x-y`, or, for a hash, a run of digits written
+  before a `:` (`#0x[01:02]`).
+* `Invalid base: `<base>`.` -- A `#` followed by a decimal digit, which
+  begins a [`bytes`](../data-model/bytes.md#fval1-syntax) or
+  [`hash`](../data-model/hash.md#fval1-syntax) value, with a base other than
+  `0x` and `0b64` (`#0X[01]`, `#0b[01]`, `#1abc(1)`). `<base>` is the run of
+  letters, digits, and `_` after the `#`. Located just past the `#`.
 * `Invalid tag version: `<word>`.` -- An instance or hash tag whose
   `@<version>` is not a decimal integer of at least 1 with no leading zero,
   such as `Abc@0`, `Abc@01`, or `Abc@`.
@@ -272,19 +283,16 @@ Each of these is located at the start of the offending token.
   after them.
 * `Code point out of range: `\u{<hex>}`.` -- A `\u{...}` escape beyond
   `10ffff`, with the digits as written.
-* `Base marker `<marker>` must be followed by whitespace.` -- A `0x` or
-  `base64` in a `[: :]` form with digits right after it and no whitespace
-  between, such as `[:0x0102:]` or `[:base64AQID:]`. (With no digits at all,
-  `[:0x:]` is fine.) Located at the character after the marker.
 * `Invalid hex digits: `<run>`.` -- A run of word characters among the hex
-  digits of a `[: :]` form which are not all hex digits.
-* `Odd number of hex digits: `<run>`.` -- The hex digits of a `[: :]` form,
-  taken together across whitespace, with an odd count; `<run>` is all of them.
-  Located at the first digit.
+  digits of a `bytes` or `hash` value which are not all hex digits, such as
+  `gg`, or a hash's tag left without its `:` (`#0x[fid1 0102]`).
+* `Odd number of hex digits: `<run>`.` -- The hex digits of a `bytes` or
+  `hash` value, taken together across whitespace and comments, with an odd
+  count; `<run>` is all of them. Located at the first digit.
 * `Hole count must be a positive integer.` -- The `<N>` of `void * <N>` is not
   an integer, or is zero or negative. Located at the start of `<N>`.
-* `Invalid base64 payload: <reason>` -- The base64 digits of a `[: :]` form
-  (a bytes or hash value), taken together across whitespace, which are not
+* `Invalid base64 payload: <reason>` -- The base64 digits of a `bytes` or
+  `hash` value, taken together across whitespace and comments, which are not
   valid unpadded, canonical base64url. Located at the first digit. The checks
   run in this order, and the first that fails is the reason reported:
   * `` `<char>` is a standard base64 character; base64url uses `-` and `_`. ``
@@ -292,8 +300,6 @@ Each of these is located at the start of the offending token.
   * `Padding is not allowed.` -- the payload contains `=`.
   * `Invalid base64url length.` -- the length is 1 more than a multiple of 4.
   * `Non-canonical base64url: leftover bits are not zero.`
-* `Hash payload must be non-empty.` -- A hash with no digits after its colon
-  (and base marker, if any). Located at the closing `:]`.
 * `Not a primitive type name: `<name>`.` -- The name after the `##` of a
   primitive form (`##<name>(...)`) is not one of the sixteen primitive type
   names (case matters; a version suffix such as `epochDay@1` is not a type
@@ -382,8 +388,7 @@ The messages particular to FVJ1, on top of JSON's:
   * `` missing property `<key>`. ``
   * `` unexpected property `<key>`. ``
   * `` `<key>` must be a string. ``
-  * `` `<key>` must be non-empty. `` -- a `Hash@1` hash or a `KeyPair@1`
-    algorithm.
+  * `` `<key>` must be non-empty. `` -- a `KeyPair@1` algorithm.
   * `` `tag` is outside the tag syntax. `` -- a `Hash@1` algorithm tag, such
     as `""` or `a.b`.
   * `Invalid base64url length.`, `Invalid base64url padding.`,
@@ -432,8 +437,8 @@ In <part> `<text>`: <message>
 
 `<part>` says which position the part is at: `array element`, `hole count`,
 `record key`, `record value`, `instance tag`, `instance payload`, `hash tag`,
-`hash payload`, or `primitive form payload`. `<text>` is the part's source text
-as written, from its `(` through its `)`. `<message>` is the error in the part's
+or `primitive form payload`. `<text>` is the part's source text as written,
+from its `(` through its `)`. `<message>` is the error in the part's
 expression, with its own `In step` or `In <part>` wrapper if it has one, or one
 of the part entries in the catalog below. So `[(value[5])]` against `[1]`
 reports `` In array element `(value[5])`: In step `[5]`: Index 5 out of range
@@ -490,15 +495,12 @@ error is wrapped in the step's as well.
   of a construction whose result is of a type its position does not take.
   `<Part>` is the position's name with its first letter capitalized, and
   `<expected>` is what it takes: `Record key` takes `string`, `Instance tag`
-  and `Hash tag` take `symbol`, `Hash payload` takes `bytes`, and `Hole
-  count` takes `integer`. So `{ (1): 1 }` reports `` In record key `(1)`:
+  and `Hash tag` take `symbol`, and `Hole count` takes `integer`. So
+  `{ (1): 1 }` reports `` In record key `(1)`:
   Record key must be a value of type `string`; got `integer`. ``
 * `Hole count must be a positive integer.` -- A construction's hole count
   which is an integer less than 1. (The same text is the syntax error for a
   literal count.)
-* `Hash payload must be non-empty.` -- A construction's hash payload which
-  is an empty `bytes` value. (The same text is the syntax error for a
-  literal payload.)
 * `Bad payload for `<type>`: ...` -- A primitive form with parts whose
   payload, once evaluated, is not one its type takes. The text is that of
   the syntax error a literal primitive form with the same payload has (see

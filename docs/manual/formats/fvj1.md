@@ -84,7 +84,7 @@ The standard types and their states, exactly as the wire format defines them:
 | `BigInt@1` | base64url of the minimal two's-complement big-endian bytes | `integer` |
 | `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` | as `BigInt@1` | the temporal type |
 | `Bytes@1` | base64url, possibly empty | `bytes` |
-| `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](../data-model/README.md#tags) and the hash non-empty | `hash` |
+| `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](../data-model/README.md#tags) and the hash possibly empty | `hash` |
 | `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":<base64url>,"privateKey":<base64url>}` | `keyPair` |
 | `RegExp@1` | `{"source":<string>,"flags":<string>,"flavor":<string>}`, all three required; see below | `regExp` |
 | `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are the [`unavailable`](../data-model/unavailable.md) type's | `unavailable` |

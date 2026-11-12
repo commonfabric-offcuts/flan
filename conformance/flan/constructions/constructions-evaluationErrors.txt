@@ -1,7 +1,7 @@
 #
 # Runtime errors in constructions: a part whose result is not of a type its
-# position takes (record key, instance and hash tag, hash payload, hole
-# count), and an error inside a part's own evaluation, each naming the part.
+# position takes (record key, instance and hash tag, hole count), and an
+# error inside a part's own evaluation, each naming the part.
 #
 
 value.fval:
@@ -36,24 +36,10 @@ fvi: In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `
 --
 exit 1
 
-$ fvi --no-read '[: ("fid1"): AQ :]'
+$ fvi --no-read '#0b64 [("fid1"): AQ]'
 --
 stderr:
 fvi: In hash tag `("fid1")`: Hash tag must be a value of type `symbol`; got `string`.
---
-exit 1
-
-$ fvi --no-read '[: x: ("s") :]'
---
-stderr:
-fvi: In hash payload `("s")`: Hash payload must be a value of type `bytes`; got `string`.
---
-exit 1
-
-$ fvi --no-read '[: x: ([: 0x :]) :]'
---
-stderr:
-fvi: In hash payload `([: 0x :])`: Hash payload must be non-empty.
 --
 exit 1
 

@@ -44,8 +44,8 @@ fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `symbol
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-[:fid1:sl62PH76h3NQM5TUNEYMNvT7-b0HUdVUjw9z1dAB0HQ:]
-[:fid1:sl62PH76h3NQM5TUNEYMNvT7-b0HUdVUjw9z1dAB0HQ:]
+#0b64[fid1:sl62PH76h3NQM5TUNEYMNvT7-b0HUdVUjw9z1dAB0HQ]
+#0b64[fid1:sl62PH76h3NQM5TUNEYMNvT7-b0HUdVUjw9z1dAB0HQ]
 --
 
 #

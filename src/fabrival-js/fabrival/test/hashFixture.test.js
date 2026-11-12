@@ -11,7 +11,6 @@
  */
 
 import { Fvj1Parser } from '@this/codec-fvj1';
-import { FabrivalSyntaxError } from '@this/error';
 import { Fabrival } from '@this/fabrival';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
@@ -21,9 +20,6 @@ import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.j
 /** @type {Set<string>} Tags of `labs` instance types; unknown tags here. */
 const LABS_INSTANCE_TAGS = new Set(
   ['Link@1', 'Map@1', 'Set@1', 'Error@1', 'Problematic@1']);
-
-/** @type {RegExp} The one refusal this project makes by design. */
-const KNOWN_REFUSAL_REGEX = /`hash` must be non-empty\.$/;
 
 const fixture    = LabsFixtures.fromFiles(CONFORMANCE_FILES, LabsFixtures.HASH);
 const provenance = LabsFixtures.provenanceFromFiles(CONFORMANCE_FILES);
@@ -48,16 +44,6 @@ function skipReasonOf(entry) {
     }
   }
 
-  try {
-    Fvj1Parser.parseOne(entry.text);
-  } catch (e) {
-    if ((e instanceof FabrivalSyntaxError)
-        && KNOWN_REFUSAL_REGEX.test(e.message)) {
-      return 'refused by design';
-    }
-    throw e;
-  }
-
   return null;
 }
 
@@ -73,9 +59,9 @@ describe('hash fixture', () => {
     expect(fixture.cases.length).toBeGreaterThan(0);
     expect(fixture.cases.length)
       .toBe(provenance.files[LabsFixtures.HASH.name].cases);
-    expect(skipped.length).toBe(18);
+    expect(skipped.length).toBe(17);
     expect(skipped.map((c) => skipReasonOf(c)).filter((r) => r !== 'patches'))
-      .toStrictEqual(['refused by design', 'unclaimed standard tag Bytes@1']);
+      .toStrictEqual(['unclaimed standard tag Bytes@1']);
   });
 
   test.each(checked.map((c) => [c.name, c]))('%s', (name_unused, entry) => {

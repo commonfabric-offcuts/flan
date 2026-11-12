@@ -91,9 +91,9 @@ describe('FabrivalSyntaxError', () => {
   });
 
   test('`unexpectedToken()` names the token and what was expected', () => {
-    const error = FabrivalSyntaxError.unexpectedToken(':]', '`:`', { line: 1, column: 8 });
+    const error = FabrivalSyntaxError.unexpectedToken(']', '`:`', { line: 1, column: 8 });
 
-    expect(error.message).toBe('1:8: Unexpected token `:]`; expected `:`.');
+    expect(error.message).toBe('1:8: Unexpected token `]`; expected `:`.');
     expect(() => Fval1Parser.parseOne('#Abc@1(1]')).toThrow('1:9: Unexpected token `]`; expected `)`.');
     expect(() => Fval1Parser.parseOne('[1,]')).toThrow('1:4: Unexpected token `]`; expected a value.');
     expect(() => Fval1Parser.parseOne('{a}')).toThrow('1:3: Unexpected token `}`; expected `:`.');
@@ -160,9 +160,9 @@ describe('FabrivalArgumentError', () => {
   });
 
   test('the parser turns payload problems into syntax errors, not argument errors', () => {
-    expect(() => Fval1Parser.parseOne('[: x: AB :]')).toThrow(FabrivalSyntaxError);
-    expect(() => Fval1Parser.parseOne('[: x: AB :]'))
-      .toThrow('1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.');
+    expect(() => Fval1Parser.parseOne('#0b64 [x: AB]')).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne('#0b64 [x: AB]'))
+      .toThrow('1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.');
     expect(() => Fval1Parser.parseOne('##unavailable { reason: "bogus" }')).toThrow(FabrivalSyntaxError);
     expect(() => Fval1Parser.parseOne('##unavailable { reason: "bogus" }'))
       .toThrow('Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.');

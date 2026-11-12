@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "link with a payload
-# of arbitrary fields" (2-hash-byte-format.md section 4.14). Regenerate with
+# Generated from the labs hash conformance fixture, entry "link with a path and
+# a space" (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Link@1":{"kind":"example","targets":[1,{"/BigInt@1":"Ag"}]}}
+fvj1:{"/Link@1":{"id":"of:fid1:ccc","path":["a","1"],"space":"did:x"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[:fid1:pfVvpjNoH9cE1DezKAFbAem0VBbe5-pU8J1oZbdyV70:]
-[:fid1:pfVvpjNoH9cE1DezKAFbAem0VBbe5-pU8J1oZbdyV70:]
+#0b64[fid1:TYGqDbLo3kRqzJU3l5qVYIBBGOO8L2ZuHzQ91_Ki7x8]
+#0b64[fid1:TYGqDbLo3kRqzJU3l5qVYIBBGOO8L2ZuHzQ91_Ki7x8]
 --

@@ -124,7 +124,7 @@ fvi: stdin:1:9: Bad payload for `bytes`: expected a value of type `bytes`; got `
 exit 1
 
 reject-12.fval:
-##hash([: 0x 00 :])
+##hash(#0x [00])
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-12.fval
@@ -267,13 +267,13 @@ fvi: stdin:1:12: Expected `)`.
 exit 1
 
 reject-25.fval:
-##integer(1 :]
+##integer(1 ]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-fvi: stdin:1:13: Unexpected token `:]`; expected `)`.
+fvi: stdin:1:13: Unexpected token `]`; expected `)`.
 --
 exit 1
 

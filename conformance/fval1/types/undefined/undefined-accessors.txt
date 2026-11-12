@@ -29,6 +29,6 @@ fvi: stdin: In step `[0]`: Cannot index a value of type `undefined`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-[:fid1:u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I:]
-[:fid1:u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I:]
+#0b64[fid1:u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I]
+#0b64[fid1:u3IIvJtdfATxI2qCoAk6XjP0BCPVuo1CZvcJLDukO2I]
 --

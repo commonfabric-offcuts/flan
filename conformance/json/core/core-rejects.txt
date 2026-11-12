@@ -213,10 +213,10 @@ $ fvi --read-format=json --read-value='{"/BigInt@1":"AQ"}' 'value["/BigInt@1"].t
 @string
 --
 
-$ fvi --read-format=json --read-value='[: T@1: 1 :]'
+$ fvi --read-format=json --read-value='#0b64[x:AQID]'
 --
 stderr:
-fvi: --read-value #1:1:2: Unexpected token `:`; expected a value.
+fvi: --read-value #1:1:1: Unexpected character: `#`.
 --
 exit 1
 

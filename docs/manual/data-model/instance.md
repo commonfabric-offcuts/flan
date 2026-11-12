@@ -62,13 +62,15 @@ written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
   optional: `#Abc@1[1]` and `#Abc@1 [1]` are the same.
 * The payload can be any value. Both the tag and the payload are required:
   `#Abc@1` and `#Abc@1()` are syntax errors. A payload other than an array
-  or a record takes the parentheses: `#Abc@1 1` and `#Abc@1 [: 0x 01 :]` are
-  syntax errors, where `#Abc@1(1)` and `#Abc@1([: 0x 01 :])` are not.
+  or a record takes the parentheses: `#Abc@1 1` and `#Abc@1 #0x[01]` are
+  syntax errors, where `#Abc@1(1)` and `#Abc@1(#0x[01])` are not.
 * The `#` is a token of its own, distinct from the `##` of the
   [primitive form](README.md#primitives-and-the-primitive-form), which takes
   the same shape with a primitive type name in place of the tag:
   `##epochDay(7)` is an `epochDay`, while `#epochDay(7)` is an instance tagged
   `epochDay` (which only a program can write, since the tag has no version).
+  A `#` followed by a digit begins a [`bytes`](bytes.md) or
+  [`hash`](hash.md) value (`#0x[01]`), since a tag begins with a letter.
 
 Examples:
 

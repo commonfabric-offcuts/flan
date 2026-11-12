@@ -70,7 +70,7 @@ const LEAVES = {
     make:  () => new FabricKeyPair('A',
       new FabricBytes(new Uint8Array([1])),
       new FabricBytes(new Uint8Array([2]))),
-    fval1: '##keyPair{algorithm:"A",privateKey:[:0x 02:],publicKey:[:0x 01:]}',
+    fval1: '##keyPair{algorithm:"A",privateKey:#0x[02],publicKey:#0x[01]}',
     fvj1:  '{"/KeyPair@1":{"algorithm":"A","privateKey":"Ag","publicKey":"AQ"}}',
     json:  null
   }

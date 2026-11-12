@@ -1,7 +1,6 @@
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricBytes} FabricBytes */
 /** @typedef {import('@this/data-model').FabricInteger} FabricInteger */
 /** @typedef {import('#x/Environment').Environment} Environment */
 /** @typedef {import('#x/Expression').Expression} Expression */
@@ -14,8 +13,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
  * is of a type the position takes: any value for an element, a record value,
  * an instance payload, or a primitive form payload (whose fit to its type the
  * construction checks); a `string` for a record key; a `symbol` for an
- * instance or hash tag; a non-empty `bytes` for a hash payload; and a
- * positive `integer` for a hole count.
+ * instance or hash tag; and a positive `integer` for a hole count.
  */
 export class Part {
   /** @type {string} The position, one of {@link Part.POSITIONS}. */
@@ -117,7 +115,7 @@ export class Part {
    */
   static POSITIONS = Object.freeze([
     'element', 'holeCount', 'recordKey', 'recordValue', 'instanceTag',
-    'instancePayload', 'hashTag', 'hashPayload', 'primitivePayload'
+    'instancePayload', 'hashTag', 'primitivePayload'
   ]);
 
   /** @type {Map<string, string>} Each position's name, in words. */
@@ -129,7 +127,6 @@ export class Part {
     ['instanceTag',     'instance tag'],
     ['instancePayload', 'instance payload'],
     ['hashTag',         'hash tag'],
-    ['hashPayload',     'hash payload'],
     ['primitivePayload', 'primitive form payload']
   ]);
 
@@ -141,8 +138,7 @@ export class Part {
     ['holeCount',   'integer'],
     ['recordKey',   'string'],
     ['instanceTag', 'symbol'],
-    ['hashTag',     'symbol'],
-    ['hashPayload', 'bytes']
+    ['hashTag',     'symbol']
   ]);
 
   /**
@@ -162,20 +158,9 @@ export class Part {
         Part.#nameOf(position), type, value.typeName);
     }
 
-    switch (position) {
-      case 'holeCount': {
-        if (/** @type {FabricInteger} */ (value).value < 1n) {
-          throw FabrivalRuntimeError.holeCountNotPositive();
-        }
-        break;
-      }
-
-      case 'hashPayload': {
-        if (/** @type {FabricBytes} */ (value).length === 0) {
-          throw FabrivalRuntimeError.hashPayloadEmpty();
-        }
-        break;
-      }
+    if ((position === 'holeCount')
+        && (/** @type {FabricInteger} */ (value).value < 1n)) {
+      throw FabrivalRuntimeError.holeCountNotPositive();
     }
   }
 

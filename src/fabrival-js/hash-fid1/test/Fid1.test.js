@@ -89,6 +89,7 @@ describe('Fid1', () => {
     ${'float -Infinity'}     | ${float(-Infinity)}                                       | ${'23 ff f0 00 00 00 00 00 00'}
     ${'bytes empty'}         | ${bytes()}                                                | ${'25 00'}
     ${'bytes'}               | ${bytes(1, 2, 3)}                                         | ${'25 03 01 02 03'}
+    ${'hash of no bytes'}    | ${new FabricHash(sym('fid1'), bytes())}                   | ${'29 24 04 66 69 64 31 00'}
     ${'symbol'}              | ${new FabricSymbol('foo')}                                | ${'2a 24 03 66 6f 6f'}
     ${'instance'}            | ${new FabricInstance(sym('Map@1'), arr())}                | ${'12 24 05 4d 61 70 40 31 10 00'}
     ${'unavailable no msg'}  | ${new FabricUnavailable('error', 'general')}              | ${'2d 24 05 65 72 72 6f 72 24 07 67 65 6e 65 72 61 6c 20'}

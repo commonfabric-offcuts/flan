@@ -8,19 +8,19 @@ value.fval:
   a: [1, 2.5, "x", @sym, null, undefined, true, void * 2, nan],
   b: #Donut@2 { filled: false },
   c: #widget@1(##epochDay(7)),
-  d: [: fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY :],
-  e: [: 0x 00010203 :],
+  d: #0b64 [fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],
+  e: #0x [00010203],
   f: ##regExp { source: "a+", flags: "g", flavor: "es2025" },
   "g h": #a.b.C@1 {}
 }
 --
 
 $ fvi --write-format=compact < value.fval
-{a:[1,2.5,"x",@sym,null,undefined,true,void*2,nan],b:#Donut@2{filled:false},c:#widget@1(##epochDay(7)),d:[:fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY:],e:[:0x 00010203:],f:##regExp{flags:"g",flavor:"es2025",source:"a+"},"g h":#a.b.C@1{}}
+{a:[1,2.5,"x",@sym,null,undefined,true,void*2,nan],b:#Donut@2{filled:false},c:#widget@1(##epochDay(7)),d:#0b64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:##regExp{flags:"g",flavor:"es2025",source:"a+"},"g h":#a.b.C@1{}}
 --
 
 $ fvi --write-format=debug:compact < value.fval
-{a:[1,2.5,"x",@sym,null,undefined,true,void*2,nan],b:#Donut@2{filled:false},c:#widget@1(##epochDay(7)),d:[:fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY:],e:[:0x 00010203:],f:##regExp{flags:"g",flavor:"es2025",source:"a+"},"g h":#a.b.C@1{}}
+{a:[1,2.5,"x",@sym,null,undefined,true,void*2,nan],b:#Donut@2{filled:false},c:#widget@1(##epochDay(7)),d:#0b64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:##regExp{flags:"g",flavor:"es2025",source:"a+"},"g h":#a.b.C@1{}}
 --
 
 $ fvi < value.fval
@@ -40,8 +40,8 @@ $ fvi < value.fval
     filled: false
   },
   c: #widget@1(##epochDay(7)),
-  d: [: fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY :],
-  e: [: 0x 00010203 :],
+  d: #0b64 [fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],
+  e: #0x [00010203],
   f: ##regExp {
     flags: "g",
     flavor: "es2025",
@@ -68,8 +68,8 @@ $ fvi --write-format=debug < value.fval
     filled: false
   },
   c: #widget@1(##epochDay(7)),
-  d: [: fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY :],
-  e: [: 0x 00010203 :],
+  d: #0b64 [fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],
+  e: #0x [00010203],
   f: ##regExp {
     flags: "g",
     flavor: "es2025",

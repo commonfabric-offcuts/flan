@@ -148,7 +148,7 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
     ${'[1, 2'}                | ${'1:6: Expected `,` or `]`.'}
     ${'{"a": 1'}              | ${'1:8: Expected `,` or `}`.'}
     ${'fval1: 1'}             | ${'1:1: Unexpected word: `fval1`.'}
-    ${'[: T@1: 1 :]'}         | ${'1:2: Unexpected token `:`; expected a value.'}
+    ${'#0b64[x:AQID]'}        | ${'1:1: Unexpected character: `#`.'}
   `('rejects $text', ({ text, message }) => {
     expect(() => Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
     expect(() => Parser.parseOne(text)).toThrow(message);

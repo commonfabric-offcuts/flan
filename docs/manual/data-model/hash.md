@@ -6,7 +6,7 @@ Types: `hash`
 A `hash` is the general form for cryptographic hashes and similar digests. It
 pairs an **algorithm tag**, which says what kind of hash it is (`sha256`,
 `md5`, and so on), with a **payload**, which is the hash value itself as a
-non-empty sequence of bytes. It corresponds to `FabricHash` in the Common
+sequence of zero or more bytes. It corresponds to `FabricHash` in the Common
 Fabric [`labs`](https://github.com/commonfabric/labs) project's data model.
 
 The data model attaches no meaning to a tag as such: a hash with any tag is a
@@ -21,46 +21,49 @@ interchange](README.md#tags-in-interchange)).
 ## FVAL1 syntax
 
 ```
-hash        ::= "[:" tag ":" hashPayload ":]"
-hashPayload ::= hexBytes | base64Bytes | base64Digit*
+hash ::= "#" base "[" tag ":" byteDigits "]"
 ```
 
+A hash is written in the form of a [`bytes`](bytes.md) value, with its
+algorithm tag and a `:` before the digits of its payload:
+`#0b64[fid1:AQID]` in base64, and `#0x[fid1:010203]` in hex. The base and
+the digits follow the rules of a byte array (see
+[`bytes`](bytes.md#fval1-syntax)), and the payload may be empty:
+`#0b64[fid1:]` is a hash of no bytes.
+
 * The algorithm tag is in the [tag syntax](README.md#tags), written unquoted
-  (`fid1`, `sha256`, `com.example.digest@2`), and immediately followed by the
-  `:`. FVAL1 reads a hash only if its tag is in the tag syntax: any other tag
-  is a syntax error (``Hash tag `<tag>` is outside the FVAL1 tag syntax.``).
-* The payload is the hash's bytes as digits in a base, optionally introduced
-  by a **base marker**, `0x` for hex or `base64` for URL-safe base64, exactly
-  as in a [`bytes`](bytes.md) value; with no marker, the digits are base64.
-  A marker is a token which must be followed by whitespace (`[:fid1:0x
-  0102:]`, never `[:fid1:0x0102:]`); whitespace is otherwise allowed anywhere
-  between digits.
-* Base64 digits use the alphabet `A`-`Z`, `a`-`z`, `0`-`9`, `-`, and `_`. The
-  standard base64 characters `+` and `/` are syntax errors, as is `=`
-  padding. The digits must be canonical: any leftover bits in the final digit
-  must be zero (e.g. `AB` is a syntax error, whereas `AA` is fine), and a
-  count of digits that is 1 more than a multiple of 4 can never be valid.
-* The payload must be non-empty: at least one byte, so at least two base64
-  digits or two hex digits.
-* The delimiters `[:` and `:]` are each one token, the same ones a
-  [`bytes`](bytes.md) value uses, so nothing may come between their two
-  characters.
+  (`fid1`, `sha256`, `com.example.digest@2`). FVAL1 reads a hash only if its
+  tag is in the tag syntax: any other tag, quoted or not, is a syntax error
+  (``Hash tag `<tag>` is outside the FVAL1 tag syntax.``), as for an
+  [`instance`](instance.md).
+* Whitespace and comments may come between the `[` and the tag, and between
+  the tag and the `:`, as between a [`record`](record.md)'s key and its `:`:
+  `#0b64[fid1:AQID]` and `#0b64 [ fid1 : AQID ]` are the same.
+* What comes first inside the brackets tells a hash from a byte array: a
+  quoted tag, or a run of characters that a `:` follows (after any
+  whitespace and comments), is a tag. Hex and base64 digits can also be the
+  characters of a tag, so it is the `:` that decides: `#0b64[abcd:AQ]` is a
+  hash tagged `abcd`, while `#0b64[abcd AQ]` is the byte array whose base64
+  digits are `abcdAQ`. A hash written without its `:` is read as a byte
+  array, or refused if its tag is not digits in the base (`#0x[fid1 0102]`
+  is ``Invalid hex digits: `fid1`.``).
 
 Examples:
 
 ```
-[: sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg :]
-[: md5: CY9rzUYh03PK3k6DJie09g :]
-[: goodHash7: AAECAwQFBgcI :]
-[: goodHash7: base64 AAEC AwQF BgcI :]
-[: goodHash7: 0x 00010203 04050607 08 :]
-[: com.example.digest@2: AA :]
-[:x:AA:]
+#0b64 [sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg]
+#0b64 [md5: CY9rzUYh03PK3k6DJie09g]
+#0b64 [goodHash7: AAECAwQFBgcI]
+#0b64 [goodHash7: AAEC AwQF BgcI]
+#0x [goodHash7: 00010203 04050607 08]
+#0b64 [com.example.digest@2: AA]
+#0b64[x:AA]
+#0b64[fid1:]
 ```
 
 ```
-$ fvi <<<'[: "abc def": AA :]'
-fvi: stdin:1:4: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
+$ fvi <<<'#0b64 ["abc def": AA]'
+fvi: stdin:1:8: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
 ```
 
 ## Canonical output syntax
@@ -70,37 +73,43 @@ fvi: stdin:1:4: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
   error (``Cannot write the hash tag `<tag>` as FVAL1.``), and the
   [`debug` form](../formats/debug.md) writes it, quoted where the unquoted
   syntax does not fit.
-* The payload is always base64 with no marker, whichever base it was written
-  in.
-* In compact form there are no spaces: `[:tag:payload:]`.
-* In simple indented form, with a payload of 48 characters or fewer: on a
-  single line, a single space separating the parts, as in `[: tag: payload :]`.
+* The payload is always base64, whichever base it was written in, so the
+  base is always `0b64`.
+* In compact form there is no whitespace: `#0b64[tag:payload]`, and
+  `#0b64[tag:]` for a hash of no bytes.
+* In simple indented form, a space separates the base from the `[`, as for a
+  [`bytes`](bytes.md#canonical-output-syntax) value, and the `:` from the
+  payload, as a record's `:` from its value. With a payload of 48 characters
+  or fewer, the value is on a single line: `#0b64 [tag: payload]`, and
+  `#0b64 [tag:]` for a hash of no bytes.
 * In simple indented form, with a payload of more than 48 characters:
-  * `[: tag:` on its own line.
+  * `#0b64 [tag:` ending the first line.
   * Payload lines at one deeper indentation level, with up to 48 characters
     per line.
-  * `:]` on its own line.
+  * `]` on its own line.
 
 ```
 $ fvi <<<$'
-  [: goodHash7: AAECAwQFBgcI :]
-  [: a.digest@1: 0x 000102030405060708  :]'
-[: goodHash7: AAECAwQFBgcI :]
-[: a.digest@1: AAECAwQFBgcI :]
+  #0b64 [goodHash7: AAECAwQFBgcI]
+  #0x [a.digest@1: 000102030405060708]
+  #0x [fid1:]'
+#0b64 [goodHash7: AAECAwQFBgcI]
+#0b64 [a.digest@1: AAECAwQFBgcI]
+#0b64 [fid1:]
 
-$ fvi --write-format=compact <<<'[: goodHash7: AAECAwQFBgcI :]'
-[:goodHash7:AAECAwQFBgcI:]
+$ fvi --write-format=compact <<<'#0b64 [goodHash7: AAECAwQFBgcI]'
+#0b64[goodHash7:AAECAwQFBgcI]
 
-$ fvi --no-read '[: "abc def": AA :]'
+$ fvi --no-read '#0b64 ["abc def": AA]'
 fvi: Cannot write the hash tag `abc def` as FVAL1.
 ```
 
 ## Flan syntax
 
-Flan extends the FVAL1 syntax of a hash in its tag and its payload:
+Flan extends the FVAL1 syntax of a hash in its tag:
 
 ```
-hash ::= "[:" (tag | part) ":" (hashPayload | part) ":]"
+hash ::= "#" base "[" (tag | part) ":" byteDigits "]"
 tag  ::= (component ".")* component ("@" version)? | string
 ```
 
@@ -112,24 +121,20 @@ tag  ::= (component ".")* component ("@" version)? | string
   expression, which makes the hash a construction. It takes a
   [`symbol`](symbol.md), whose string is the tag, and any symbol will do:
   whether the tag fits the tag syntax matters only when the value is written
-  in a format that requires it.
-* The payload may be a part, which takes a `bytes` value that is not empty;
-  its length is not otherwise checked. The payload as a whole is the
-  position, so `[: fid1: (b) :]` is a construction, but `[: fid1: 0x (b) :]`
-  is a syntax error.
+  in a format that requires it. A part of another type is a runtime error.
+* The payload is digits, as in FVAL1: nothing among them is a value
+  position, and a `(` there is a syntax error. Flan has no form that makes a
+  hash from bytes computed by an expression.
 * The payload of a `##hash` primitive form may be an expression, as for every
   [primitive form](../flan/README.md#expressions), whose result must be a
   `hash`.
 
-A part of the wrong type is a runtime error, as is an empty payload (``In
-hash payload `([: 0x :])`: Hash payload must be non-empty.``).
-
 ```
-$ fvi --no-read --write-format=compact '[: (@sha256): ([: 0x 0102 :]) :]'
-[:sha256:AQI:]
+$ fvi --no-read --write-format=compact '#0x [(@sha256): 0102]'
+#0b64[sha256:AQI]
 
-$ fvi --no-read --write-format=debug '[: com.example.digest: AA :]'
-[: com.example.digest: AA :]
+$ fvi --no-read --write-format=debug '#0b64 [com.example.digest: AA]'
+#0b64 [com.example.digest: AA]
 ```
 
 ## Accessors
@@ -142,16 +147,16 @@ a hash's `.type` is `@hash`, a hash has:
 * `.bytes` -- Gets the payload, as a byte array.
 
 ```
-$ fvi 'value.tag' <<<'[: goodHash7: AAECAwQFBgcI :]'
+$ fvi 'value.tag' <<<'#0b64 [goodHash7: AAECAwQFBgcI]'
 @goodHash7
 
-$ fvi 'value.tag.string' <<<'[: fid1: AAECAwQFBgcI :]'
+$ fvi 'value.tag.string' <<<'#0b64 [fid1: AAECAwQFBgcI]'
 "fid1"
 
-$ fvi 'value.bytes' <<<'[: goodHash7: AAECAwQFBgcI :]'
-[: 0x 00010203 04050607 08 :]
+$ fvi 'value.bytes' <<<'#0b64 [goodHash7: AAECAwQFBgcI]'
+#0x [00010203 04050607 08]
 
-$ fvi 'value.bytes.length' <<<'[: goodHash7: AAECAwQFBgcI :]'
+$ fvi 'value.bytes.length' <<<'#0b64 [goodHash7: AAECAwQFBgcI]'
 9
 ```
 

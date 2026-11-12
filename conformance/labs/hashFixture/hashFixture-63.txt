@@ -10,6 +10,6 @@ fvj1:{"/EpochDay@1":"Kg"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[:fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE:]
-[:fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE:]
+#0b64[fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
+#0b64[fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
 --

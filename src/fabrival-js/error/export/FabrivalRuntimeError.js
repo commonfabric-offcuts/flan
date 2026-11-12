@@ -80,15 +80,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A construction's hash payload which is an empty `bytes` value.
-   *
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static hashPayloadEmpty() {
-    return new FabrivalRuntimeError('Hash payload must be non-empty.');
-  }
-
-  /**
    * A construction of an array longer than this implementation can hold, as
    * a hole count can make one: an implementation limit, not a rule of Flan.
    *

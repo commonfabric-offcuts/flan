@@ -185,30 +185,14 @@ function bytesOf(random, length) {
 }
 
 /**
- * Makes a random hash. Its payload never begins with the base64 digits
- * `0x` or `0X`, which FVAL1 writes and then reads as the hex marker (so
- * that every reading case can read the document back); about one random
- * payload in 2048 does, and has its first byte made again.
+ * Makes a random hash.
  *
  * @param {() => number} random The generator.
  * @param {string} tag The tag.
  * @returns {HashData} The hash.
  */
 function hashOf(random, tag) {
-  const bytes = bytesOf(random, 32);
-
-  for (;;) {
-    // The values of the first two base64 digits: `0` is 52, and `x` and `X`
-    // are 49 and 23.
-    const first  = bytes[0] >> 2;
-    const second = ((bytes[0] & 0x03) << 4) | (bytes[1] >> 4);
-
-    if ((first !== 52) || ((second !== 49) && (second !== 23))) {
-      return new HashData(tag, bytes);
-    }
-
-    bytes[0] = Math.floor(random() * 256);
-  }
+  return new HashData(tag, bytesOf(random, 32));
 }
 
 /**

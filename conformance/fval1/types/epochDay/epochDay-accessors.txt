@@ -74,8 +74,8 @@ fvi: stdin: In step `["value"]`: Cannot index a value of type `epochDay`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-[:fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY:]
-[:fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY:]
+#0b64[fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY]
+#0b64[fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY]
 --
 
 #

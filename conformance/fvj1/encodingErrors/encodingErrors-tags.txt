@@ -45,11 +45,11 @@ hole.flan:
 --
 
 hashNotTag.flan:
-[: "": AA :]
+#0b64 ["": AA]
 --
 
 hashPrefixUnversioned.flan:
-[: a.b: AA :]
+#0b64 [a.b: AA]
 --
 
 $ fvi --no-read --write-format=fvj1 --load-from=notTag.flan

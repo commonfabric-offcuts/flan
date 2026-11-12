@@ -135,25 +135,28 @@ export class Fval1Stringifier {
       case 'bytes': {
         // The storage is only read, by the encoder, and not kept.
         const bytes = value._unsafe_borrowBytes();
-        out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
-        out.emit(SpanKind.KEYWORD, '0x');
+        out.emit(SpanKind.KEYWORD, Fval1Stringifier.#HEX_MARKER);
+        out.emit(SpanKind.DELIMITER, '[');
         if (bytes.length !== 0) {
-          out.emit(SpanKind.WHITESPACE, ' ');
           out.emit(SpanKind.BYTES,
             Fval1Stringifier.#hexOf(bytes, 0, bytes.length));
         }
-        out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
+        out.emit(SpanKind.DELIMITER, ']');
         break;
       }
 
       case 'hash': {
-        out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
-        out.emit(SpanKind.TYPE, this._impl_tagText(value.tag.string, true));
-        out.emit(SpanKind.PUNCTUATION, ':');
+        const tag = this._impl_tagText(value.tag.string, true);
         // The storage is only read, by the encoder, and not kept.
-        out.emit(SpanKind.BYTES,
-          Base64Url.encode(value.bytes._unsafe_borrowBytes()));
-        out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
+        const payload = Base64Url.encode(value.bytes._unsafe_borrowBytes());
+        out.emit(SpanKind.KEYWORD, Fval1Stringifier.#BASE64_MARKER);
+        out.emit(SpanKind.DELIMITER, '[');
+        out.emit(SpanKind.TYPE, tag);
+        out.emit(SpanKind.PUNCTUATION, ':');
+        if (payload !== '') {
+          out.emit(SpanKind.BYTES, payload);
+        }
+        out.emit(SpanKind.DELIMITER, ']');
         break;
       }
 
@@ -288,34 +291,37 @@ export class Fval1Stringifier {
   /**
    * Writes a `hash` value in simple indented form: on one line if its
    * payload is short enough, otherwise with the payload broken into lines,
-   * each one level in.
+   * each one level in. A space separates the base from the `[` and the `:`
+   * from a payload on the same line, as they separate an instance's tag from
+   * its array payload and a record's key from its value.
    *
    * @param {BaseFabricValue} hash The hash.
    * @param {string} indent The indentation of the value's nesting level.
    * @param {IntfOutputSink} out Where to write.
    */
   #indentedHash(hash, indent, out) {
+    const tag     = this._impl_tagText(hash.tag.string, true);
     // The storage is only read, by the encoder, and not kept.
     const payload = Base64Url.encode(hash.bytes._unsafe_borrowBytes());
     const perLine = Fval1Stringifier.#HASH_CHARS_PER_LINE;
     const inner   = indent + Fval1Stringifier.#INDENT;
 
-    out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
+    out.emit(SpanKind.KEYWORD, Fval1Stringifier.#BASE64_MARKER);
     out.emit(SpanKind.WHITESPACE, ' ');
-    out.emit(SpanKind.TYPE, this._impl_tagText(hash.tag.string, true));
+    out.emit(SpanKind.DELIMITER, '[');
+    out.emit(SpanKind.TYPE, tag);
     out.emit(SpanKind.PUNCTUATION, ':');
 
-    if (payload.length <= perLine) {
-      out.emit(SpanKind.WHITESPACE, ' ');
-      out.emit(SpanKind.BYTES, payload);
-      out.emit(SpanKind.WHITESPACE, ' ');
-    } else {
+    if (payload.length > perLine) {
       // Lines of one group each.
       out.emitLines(SpanKind.BYTES, payload, perLine, perLine, inner);
       out.newline(indent);
+    } else if (payload !== '') {
+      out.emit(SpanKind.WHITESPACE, ' ');
+      out.emit(SpanKind.BYTES, payload);
     }
 
-    out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
+    out.emit(SpanKind.DELIMITER, ']');
   }
 
   /**
@@ -474,16 +480,16 @@ export class Fval1Stringifier {
   static #INDENT = '  ';
 
   /**
-   * @type {string} The opener of a hash form, the bracketed form of a
-   * `bytes` or `hash` value. This and {@link #HASH_FORM_CLOSER} are the one
-   * place the writers spell the form's delimiters.
+   * @type {string} The `#` and base with which a `bytes` value is written,
+   * always in hex.
    */
-  static #HASH_FORM_OPENER = '[:';
+  static #HEX_MARKER = '#0x';
 
   /**
-   * @type {string} The closer of a hash form; see {@link #HASH_FORM_OPENER}.
+   * @type {string} The `#` and base with which a `hash` value is written,
+   * always in base64.
    */
-  static #HASH_FORM_CLOSER = ':]';
+  static #BASE64_MARKER = '#0b64';
 
   /**
    * @type {number} How many bytes of a `bytes` value fit on one line in
@@ -672,9 +678,10 @@ export class Fval1Stringifier {
   /**
    * Writes a `bytes` value in simple indented form: on one line if it is
    * short enough, otherwise broken into lines, each one level in. Either way
-   * the bytes go in groups of four. The lines of a long value are written a
-   * slice of them at a time, each slice's digits made at once and laid out
-   * by the sink.
+   * the bytes go in groups of four. A space separates the base from the `[`,
+   * as it separates an instance's tag from its array payload. The lines of a
+   * long value are written a slice of them at a time, each slice's digits
+   * made at once and laid out by the sink.
    *
    * @param {Uint8Array} bytes The bytes.
    * @param {string} indent The indentation of the value's nesting level.
@@ -683,27 +690,20 @@ export class Fval1Stringifier {
   static #indentedBytes(bytes, indent, out) {
     const perLine = Fval1Stringifier.#BYTES_PER_LINE;
 
-    if (bytes.length === 0) {
-      out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
-      out.emit(SpanKind.KEYWORD, '0x');
-      out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
-      return;
-    }
-
-    out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_OPENER);
+    out.emit(SpanKind.KEYWORD, Fval1Stringifier.#HEX_MARKER);
     out.emit(SpanKind.WHITESPACE, ' ');
-    out.emit(SpanKind.KEYWORD, '0x');
+    out.emit(SpanKind.DELIMITER, '[');
 
     if (bytes.length <= perLine) {
       // The digits at once, then each group's from them.
       const hex = Fval1Stringifier.#hexOf(bytes, 0, bytes.length);
 
       for (let i = 0; i < hex.length; i += 8) {
-        out.emit(SpanKind.WHITESPACE, ' ');
+        if (i !== 0) {
+          out.emit(SpanKind.WHITESPACE, ' ');
+        }
         out.emit(SpanKind.BYTES, hex.slice(i, i + 8));
       }
-
-      out.emit(SpanKind.WHITESPACE, ' ');
     } else {
       // Whole lines, no more of them than a string can hold the digits of
       // (as it can a line's, unless the limit is lowered below that).
@@ -722,7 +722,7 @@ export class Fval1Stringifier {
       out.newline(indent);
     }
 
-    out.emit(SpanKind.DELIMITER, Fval1Stringifier.#HASH_FORM_CLOSER);
+    out.emit(SpanKind.DELIMITER, ']');
   }
 
   /**

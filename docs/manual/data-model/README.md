@@ -42,13 +42,13 @@ Contents:
 
 * [`array`](array.md) -- `[1, "x", null]`
 * [`boolean`](boolean.md) -- `true`
-* [`bytes`](bytes.md) -- `[: 0x 01ab9927 5678 :]`
+* [`bytes`](bytes.md) -- `#0x [01ab9927 5678]`
 * [`durationDay`](durationDay.md) -- `##durationDay(90)`
 * [`durationNsec`](durationNsec.md) -- `##durationNsec(1_500_000_000)`
 * [`epochDay`](epochDay.md) -- `##epochDay(20000)`
 * [`epochNsec`](epochNsec.md) -- `##epochNsec(1700000000000000000)`
 * [`float`](float.md) -- `3.14159`
-* [`hash`](hash.md) -- `[: md5: CY9rzUYh03PK3k6DJie09g :]`
+* [`hash`](hash.md) -- `#0b64 [md5: CY9rzUYh03PK3k6DJie09g]`
 * [`instance`](instance.md) -- `#MyType@123 { x: 876 }`
 * [`integer`](integer.md) -- `76543`
 * [`keyPair`](keyPair.md) -- `##keyPair { algorithm: "Ed25519", ... }`
@@ -259,7 +259,7 @@ typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
 * For a type that has its own direct syntax, the payload is simply a value of
   that type, so the primitive form is a long-hand spelling of the same value:
   `##integer(1234)` is `1234`, `##string("x")` is `"x"`, and
-  `##bytes([: 0x 01 :])` is `[: 0x 01 :]`. A payload of the wrong type
+  `##bytes(#0x [01])` is `#0x [01]`. A payload of the wrong type
   (`##integer(1.5)`) is a syntax error. For the types that have no direct
   syntax, each type's page says what its payload looks like.
 
@@ -355,7 +355,7 @@ These types are under consideration but not yet defined. The syntaxes shown are
 possibilities, not commitments.
 
 * `set`: an unordered collection of distinct values, with a syntax not yet
-  chosen (`[: ... :]` being the delimiters of `bytes` and `hash`).
+  chosen.
 * `map`: an unordered collection of key-value pairs where the keys may be any
   value (unlike `record`, whose keys are strings), possibly written
   `{: key: value, key: value :}`.

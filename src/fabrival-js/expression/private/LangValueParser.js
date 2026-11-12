@@ -17,8 +17,8 @@ import { Part } from '#p/Part';
  * identifiers with an optional version of at least 1, including those the
  * tag syntax leaves out (`core.Globals`, `a.b`). And a parenthesized
  * expression is admitted at each value position of a compound literal (an
- * element, a hole count, a record key or value, an instance tag, a hash tag
- * or payload), as a {@link Part}, which makes the literal a
+ * element, a hole count, a record key or value, an instance tag, or a hash
+ * tag), as a {@link Part}, which makes the literal a
  * {@link Construction}; and the parentheses of the payload of an instance
  * or a primitive form, `#<tag>(...)` or `##<name>(...)`, hold an expression
  * rather than a value: one which is a

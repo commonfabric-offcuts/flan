@@ -8,11 +8,11 @@
 #
 
 value-1.fval:
-[[: a.a.a.a.a.a.a.a.a.a@1: AA :], [: a@1234567890: AA :]]
+[#0b64 [a.a.a.a.a.a.a.a.a.a@1: AA], #0b64 [a@1234567890: AA]]
 --
 
 $ fvi --write-format=compact < value-1.fval
-[[:a.a.a.a.a.a.a.a.a.a@1:AA:],[:a@1234567890:AA:]]
+[#0b64[a.a.a.a.a.a.a.a.a.a@1:AA],#0b64[a@1234567890:AA]]
 --
 
 $ fvi 'value[0].tag; value[1].tag' < value-1.fval
@@ -25,15 +25,15 @@ $ fvi 'value[0].tag; value[1].tag' < value-1.fval
 #
 
 value-2.txt: values
-"[: "
+"#0b64 ["
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-": AA :]"
+": AA]"
 --
 
 $ fvi --write-format=compact < value-2.txt | quote
-"[:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
-aaaaaaaaaaaaaaaaaaaaaaaa:AA:]\n"
+"#0b64[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaa:AA]\n"
 --
 
 $ fvi 'value.tag.string.length' < value-2.txt
@@ -45,24 +45,24 @@ $ fvi 'value.tag.string.length' < value-2.txt
 #
 
 reject-1.fval:
-[: a.a.a.a.a.a.a.a.a.a.a@1: AA :]
+#0b64 [a.a.a.a.a.a.a.a.a.a.a@1: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:4: Invalid tag: `a.a.a.a.a.a.a.a.a.a.a@1`.
+fvi: stdin:1:8: Invalid tag: `a.a.a.a.a.a.a.a.a.a.a@1`.
 --
 exit 1
 
 reject-2.fval:
-[: a@12345678901: AA :]
+#0b64 [a@12345678901: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:4: Invalid tag version: `a@12345678901`.
+fvi: stdin:1:8: Invalid tag version: `a@12345678901`.
 --
 exit 1
 
@@ -71,16 +71,16 @@ exit 1
 #
 
 reject-3.txt: values
-"[: "
+"#0b64 ["
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 "a"
-": AA :]"
+": AA]"
 --
 
 $ fvi --read-format=fval1:whole-file < reject-3.txt
 --
 stderr:
-fvi: stdin:1:4: Invalid tag: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`.
+fvi: stdin:1:8: Invalid tag: `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`.
 --
 exit 1

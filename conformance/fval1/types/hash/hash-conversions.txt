@@ -3,71 +3,139 @@
 #
 
 source-1.fval:
-[: sha256: 0x e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855  :]
+#0x [sha256: e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855]
 --
 
 $ fvi --write-format=compact < source-1.fval
-[:sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU:]
+#0b64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
 --
 
 source-2.fval:
-[:x:AA:]
+#0b64[x:AA]
 --
 
 $ fvi --write-format=simple-indented < source-2.fval
-[: x: AA :]
+#0b64 [x: AA]
 --
 
 source-3.fval:
-[: x: 0x FF  :]
+#0x [x: FF]
 --
 
 $ fvi --write-format=simple-indented < source-3.fval
-[: x: _w :]
+#0b64 [x: _w]
 --
 
 source-4.fval:
-[[: x: AA :]]
+[#0b64 [x: AA]]
 --
 
 $ fvi --write-format=simple-indented < source-4.fval
 [
-  [: x: AA :]
+  #0b64 [x: AA]
 ]
 --
 
+#
+# Spaced digits in either base, written canonically.
+#
+
 source-5.fval:
-[: x: 0x 00 :] // A base marker: the one byte `0x00`.
+#0x [fid1: 01 02 03]
 --
 
 $ fvi --write-format=compact < source-5.fval
-[:x:AA:]
+#0b64[fid1:AQID]
 --
 
-#
-# Payloads with a base marker and spaced digits, written canonically.
-#
-
 source-6.fval:
-[: fid1: 0x 01 02 03 :]
+#0b64 [fid1: AQ ID]
 --
 
 $ fvi --write-format=compact < source-6.fval
-[:fid1:AQID:]
+#0b64[fid1:AQID]
 --
 
+#
+# Whitespace and comments around the tag's `:`, between the base and the `[`,
+# and among the digits.
+#
+
 source-7.fval:
-[: fid1: base64 AQ ID :]
+#0b64 [fid1 : AQID]
 --
 
 $ fvi --write-format=compact < source-7.fval
-[:fid1:AQID:]
+#0b64[fid1:AQID]
 --
 
 source-8.fval:
-[: fid1: base64 AQID :]
+#0b64[fid1/* c */:AQID]
 --
 
 $ fvi --write-format=compact < source-8.fval
-[:fid1:AQID:]
+#0b64[fid1:AQID]
+--
+
+source-9.fval:
+#0b64 /* c */ [ /* c */ fid1 // c
+  : AQ // c
+  ID ]
+--
+
+$ fvi --write-format=compact < source-9.fval
+#0b64[fid1:AQID]
+--
+
+source-10.fval:
+#0x
+[
+  fid1:
+    01 02 03
+]
+--
+
+$ fvi --write-format=compact < source-10.fval
+#0b64[fid1:AQID]
+--
+
+#
+# A hash of no bytes, in each base.
+#
+
+source-11.fval:
+#0x [fid1:]
+--
+
+$ fvi --write-format=compact < source-11.fval
+#0b64[fid1:]
+--
+
+source-12.fval:
+#0b64 [ fid1 : ]
+--
+
+$ fvi --write-format=simple-indented < source-12.fval
+#0b64 [fid1:]
+--
+
+#
+# A tag that is also a run of digits in the base: with a `:` after it, it is the
+# tag.
+#
+
+source-13.fval:
+#0x [abcd: 01]
+--
+
+$ fvi --write-format=compact < source-13.fval
+#0b64[abcd:AQ]
+--
+
+source-14.fval:
+#0b64 [base64: AQID]
+--
+
+$ fvi --write-format=compact < source-14.fval
+#0b64[base64:AQID]
 --

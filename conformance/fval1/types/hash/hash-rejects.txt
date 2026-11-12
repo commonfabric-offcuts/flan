@@ -2,323 +2,317 @@
 # Texts the parser refuses as `hash` values, with their errors.
 #
 
+#
+# Base64 digits after the tag's `:`, by the rules of a `bytes` value's.
+#
+
 reject-1.fval:
-[: x: AAECAwQFBgcI= :]
+#0b64 [x: AAECAwQFBgcI=]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:7: Invalid base64 payload: Padding is not allowed.
+fvi: stdin:1:11: Invalid base64 payload: Padding is not allowed.
 --
 exit 1
 
 reject-2.fval:
-[: x: AA== :]
+#0b64 [x: AA==]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-2.fval
 --
 stderr:
-fvi: stdin:1:7: Invalid base64 payload: Padding is not allowed.
+fvi: stdin:1:11: Invalid base64 payload: Padding is not allowed.
 --
 exit 1
 
 reject-3.fval:
-[: x: AA+/ :]
+#0b64 [x: AA+/]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
-fvi: stdin:1:7: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
+fvi: stdin:1:11: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
 --
 exit 1
 
 reject-4.fval:
-[: x: A :]
+#0b64 [x: A]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-fvi: stdin:1:7: Invalid base64 payload: Invalid base64url length.
+fvi: stdin:1:11: Invalid base64 payload: Invalid base64url length.
 --
 exit 1
 
 reject-5.fval:
-[: x: AAECA :]
+#0b64 [x: AAECA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-fvi: stdin:1:7: Invalid base64 payload: Invalid base64url length.
+fvi: stdin:1:11: Invalid base64 payload: Invalid base64url length.
 --
 exit 1
 
 reject-6.fval:
-[: x: AA EC :]
+#0b64 [x: AB]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-6.fval
-[: x: AAEC :]
 --
+stderr:
+fvi: stdin:1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+--
+exit 1
 
 reject-7.fval:
-[: x :]
+#0b64 [x: AAF]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-fvi: stdin:1:6: Unexpected token `:]`; expected `:`.
+fvi: stdin:1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
 --
 exit 1
 
 reject-8.fval:
-[: x: :]
+#0b64 [x: "AA"]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
-fvi: stdin:1:7: Hash payload must be non-empty.
+fvi: stdin:1:11: Unexpected token `"AA"`; expected base64 digits or `]`.
 --
 exit 1
 
 reject-9.fval:
-[: : AA :]
+#0b64 [x: AA #]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `:`; expected a base marker (`0x` or `base64`) or a tag.
+fvi: stdin:1:14: Unexpected token `#`; expected base64 digits or `]`.
 --
 exit 1
 
 reject-10.fval:
-[: 1x: AA :]
+#0b64 [x: AA
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `1x`; expected a base marker (`0x` or `base64`) or a tag.
+fvi: stdin:1:13: Expected base64 digits or `]`.
 --
 exit 1
 
 reject-11.fval:
-[: a b: AA :]
+#0b64 [x: AA] extra
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-fvi: stdin:1:6: Unexpected token `b`; expected `:`.
+fvi: stdin:1:15: Unexpected token `extra`; expected end of input after the value.
 --
 exit 1
 
+#
+# Hex digits after the tag's `:`, by the rules of a `bytes` value's.
+#
+
 reject-12.fval:
-[: x: AA #]
+#0x [x: 0]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-fvi: stdin:1:10: Unexpected token `#`; expected base64 digits or `:]`.
+fvi: stdin:1:9: Odd number of hex digits: `0`.
 --
 exit 1
 
 reject-13.fval:
-#x@1(AA :]
+#0x [x: 1 23]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:6: Unexpected word: `AA`.
+fvi: stdin:1:9: Odd number of hex digits: `123`.
 --
 exit 1
 
 reject-14.fval:
-[: x: AA
+#0x [x: 0x00]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-14.fval
 --
 stderr:
-fvi: stdin:1:9: Expected base64 digits or `:]`.
+fvi: stdin:1:9: Invalid hex digits: `0x00`.
 --
 exit 1
 
+#
+# The tag: in the tag syntax, unquoted, and followed by a `:`. A quoted tag is
+# outside the FVAL1 tag syntax, as an instance's is.
+#
+
 reject-15.fval:
-[: x: "AA" :]
+#0b64 ["x": AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-fvi: stdin:1:7: Unexpected token `"AA"`; expected base64 digits or `:]`.
+fvi: stdin:1:8: Hash tag `"x"` is outside the FVAL1 tag syntax.
 --
 exit 1
 
 reject-16.fval:
-[: x: 0x 00ff :]
+#0x ["fid1": 01]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-16.fval
-[: x: AP8 :]
 --
+stderr:
+fvi: stdin:1:6: Hash tag `"fid1"` is outside the FVAL1 tag syntax.
+--
+exit 1
 
 reject-17.fval:
-[: x: 0x 0  :]
+#0b64 [a.b: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-fvi: stdin:1:10: Odd number of hex digits: `0`.
+fvi: stdin:1:8: Hash tag `a.b` is outside the FVAL1 tag syntax.
 --
 exit 1
 
 reject-18.fval:
-[: x: AA :] extra
+#0b64 [1x: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-fvi: stdin:1:13: Unexpected token `extra`; expected end of input after the value.
+fvi: stdin:1:8: Invalid tag: `1x`.
 --
 exit 1
 
 reject-19.fval:
-[: x: AB :]
+#0b64 [x-y: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-fvi: stdin:1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+fvi: stdin:1:8: Invalid tag: `x-y`.
 --
 exit 1
 
 reject-20.fval:
-[: x: AAF :]
+#0b64 [a@0: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:1:7: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+fvi: stdin:1:8: Invalid tag version: `a@0`.
 --
 exit 1
 
 reject-21.fval:
-[: x: 0x  :]
+#0b64 [: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-fvi: stdin:1:11: Hash payload must be non-empty.
+fvi: stdin:1:8: Unexpected token `:`; expected base64 digits, a tag, or `]`.
 --
 exit 1
 
-#
-# Empty or odd payloads behind a base marker.
-#
-
 reject-22.fval:
-[: x: 0x :]
+#0b64 [a b: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
-fvi: stdin:1:10: Hash payload must be non-empty.
+fvi: stdin:1:11: Unexpected token `:`; expected base64 digits or `]`.
 --
 exit 1
 
 reject-23.fval:
-[: x: base64 :]
+#0b64 [x: AA: BB]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-fvi: stdin:1:14: Hash payload must be non-empty.
+fvi: stdin:1:13: Unexpected token `:`; expected base64 digits or `]`.
 --
 exit 1
 
+#
+# A hierarchical tag is one run: no whitespace around a `.`, no empty segment,
+# and no trailing `.`.
+#
+
 reject-24.fval:
-[: x: 0x 1 :]
+#0b64 [a .b: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-24.fval
 --
 stderr:
-fvi: stdin:1:10: Odd number of hex digits: `1`.
+fvi: stdin:1:10: Unexpected token `.`; expected base64 digits or `]`.
 --
 exit 1
 
 reject-25.fval:
-[: x: base64 AB :]
+#0b64 [a. b: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-fvi: stdin:1:14: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+fvi: stdin:1:8: Unexpected token `a.`; expected base64 digits or `]`.
 --
 exit 1
 
-#
-# A hierarchical tag is one token: no whitespace around a `.`, no empty
-# segment, and no trailing `.`.
-#
 reject-26.fval:
-[: a .b: AA :]
+#0b64 [a..b: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-26.fval
 --
 stderr:
-fvi: stdin:1:6: Unexpected token `.`; expected `:`.
+fvi: stdin:1:8: Invalid tag: `a..b`.
 --
 exit 1
 
 reject-27.fval:
-[: a. b: AA :]
+#0b64 [a.: AA]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-27.fval
 --
 stderr:
-fvi: stdin:1:5: Unexpected token `.`; expected `:`.
---
-exit 1
-
-reject-28.fval:
-[: a..b: AA :]
--- no-newline
-
-$ fvi --read-format=fval1:whole-file < reject-28.fval
---
-stderr:
-fvi: stdin:1:5: Unexpected token `.`; expected `:`.
---
-exit 1
-
-reject-29.fval:
-[: a.: AA :]
--- no-newline
-
-$ fvi --read-format=fval1:whole-file < reject-29.fval
---
-stderr:
-fvi: stdin:1:5: Unexpected token `.`; expected `:`.
+fvi: stdin:1:8: Invalid tag: `a.`.
 --
 exit 1

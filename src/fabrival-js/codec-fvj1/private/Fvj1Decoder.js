@@ -417,9 +417,6 @@ export class Fvj1Decoder {
       case 'Hash@1': {
         const parts = Fvj1Decoder.#objectState(tag, state, ['hash', 'tag'], []);
         const bytes = Fvj1Decoder.#base64urlState(tag, parts.hash, 'hash');
-        if (bytes.length === 0) {
-          throw FabrivalSyntaxError.fvj1StateEmptyProperty(tag, 'hash', parts.hash.location);
-        }
         const hashTag = Fvj1Decoder.#stringState(tag, parts.tag, 'tag');
         if (!TagSyntax.isTag(hashTag)) {
           throw FabrivalSyntaxError.fvj1StateHashTagOutsideSyntax(

@@ -108,37 +108,40 @@ FVJ1 encoding's JSON reader) sets the pattern:
   only; lines and columns are worked out when an error asks (see "Readers",
   below). It knows nothing of the grammar; whitespace and comments are the
   tokenizers' business.
-* Several tokenizers over that one stream, not one modal tokenizer: the
-  ordinary one (`ValueTokenizer`: punctuation including the two-character
-  delimiters, numbers, strings, words, symbols), one for the inside of a bytes
-  literal (`HexTokenizer`: the `0x` marker and hex runs), one for an unmarked
-  hash payload (`Base64UrlTokenizer`), and one for the contents of a string
-  literal (`StringTokenizer`: runs, escapes, continuations, and the closing
-  quote, so that a bad escape is reported at its backslash, and so that an
-  interpolated expression can become one more kind of token within a
-  string's context). The parser picks the tokenizer for its context, and a
-  new lexical context gets a tokenizer of its own over the same stream, where
-  that fits. A special-context tokenizer hands anything it does not
-  recognize to the ordinary one, so that errors name a wrong token rather than
-  a wrong character. Each token carries its source text and position, from
+* Several tokenizers over that one stream, not one modal tokenizer: the ordinary
+  one (`ValueTokenizer`: punctuation including the two-character `##`, numbers,
+  strings, words, symbols), one for the digits of a `bytes` or `hash` value in
+  hex (`HexTokenizer`), one for them in base64 (`Base64UrlTokenizer`), and one
+  for the contents of a string literal (`StringTokenizer`: runs, escapes,
+  continuations, and the closing quote, so that a bad escape is reported at its
+  backslash, and so that an interpolated expression can become one more kind of
+  token within a string's context). The parser picks the tokenizer for its
+  context, and a new lexical context gets a tokenizer of its own over the same
+  stream, where that fits. A special-context tokenizer hands anything it does
+  not recognize to the ordinary one, so that errors name a wrong token rather
+  than a wrong character. Each token carries its source text and position, from
   which its location is worked out if an error needs it.
-* A `bytes` or hash payload is decoded run by run as it is read, into a
-  buffer of bytes, with no text gathered (`HexPayload`, `Base64UrlPayload`);
-  the digits an error quotes are made again from the bytes, and from a
-  record of which digits were uppercase, only for the error. After its first
-  few runs, the parser has the payload's tokenizer read as many whole runs
-  as the stream has buffered as one token (`nextRuns()`), so that a long
+* The digits of a `bytes` or `hash` value are decoded run by run as they are
+  read, into a buffer of bytes, with no text gathered (`HexPayload`,
+  `Base64UrlPayload`); the digits an error quotes are made again from the bytes,
+  and from a record of which digits were uppercase, only for the error. After
+  its first few runs, the parser has the payload's tokenizer read as many whole
+  runs as the stream has buffered as one token (`nextRuns()`), so that a long
   payload in groups reads at nearly the speed of one unbroken run; a run the
   buffer cuts off, a comment, and anything not a digit are left to the
   token-at-a-time path, which reports every error as it always does.
-* Two places choose a tokenizer by looking at the text itself: just after
-  `[:`, a base marker (`0x` or `0X`, or a `base64` not followed by a `:`
-  other than the one that begins the closer `:]`) means a bytes literal and
-  anything else a hash; after a hash tag's `:`, a `0x` marker means hex
-  digits and anything else base64url ones. Beyond that, the parser reads
-  tokens in order, with one-token lookahead (scan and rewind) in a few
-  places, one of them the check that an instance's tag begins right after
-  its `#`, and a primitive form's name right after its `##` (by the two
+* One place chooses a tokenizer by looking at the text itself: a `#` followed by
+  a digit begins a `bytes` or `hash` value, whose base (`0x` or `0b64`, read
+  from the text) chooses the tokenizer for what is inside the brackets. The
+  first token there is read by that tokenizer (`nextLead()`), whose first run
+  takes in a `.` or `@` and what follows, as a tag may; a string or a `(` is a
+  tag, and a run is one if a `:` follows it (after any whitespace and comments,
+  skipped at the character level), and is otherwise the first run of digits,
+  read no further than it has been. So telling a hash from bytes takes one token
+  of lookahead and reads no text twice, however long the first run. Beyond that,
+  the parser reads tokens in order, with one-token lookahead (scan and rewind)
+  in a few places, one of them the check that an instance's tag begins right
+  after its `#`, and a primitive form's name right after its `##` (by the two
   tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
   grammars: FVAL1 (`Fval1Parser`, which refuses any tag outside the tag syntax)
@@ -170,8 +173,8 @@ Lexical points worth knowing when writing another implementation:
   keyword or identifier.
 * In a tag's place, a word may also be hierarchical: each `.` that a word
   character follows continues it, so `a.b.C@2` is one token, while `a .b@2`
-  and `a. b@2` are not. A tag's place is the token right after `#`, `##`, or
-  `[:`, which the tokenizer notes itself, and a record key's (after `{` and
+  and `a. b@2` are not. A tag's place is the token right after `#` or `##`,
+  which the tokenizer notes itself, and a record key's (after `{` and
   after each `,` in a record), which the parser marks by calling
   `ValueTokenizer.expectTag()` just before reading the key. Either way the
   place is keyed by the token's position, so a peek and the read after it
@@ -188,11 +191,6 @@ Lexical points worth knowing when writing another implementation:
   after the tag or name decides the payload's form, by one code path for
   both: `(` for a payload in parentheses, `[` or `{` for an array or record
   written directly.
-* `[:` and `:]` are each always one token, the delimiters of a `bytes` or
-  `hash` form. Each side spells them in one place: the tokenizer
-  (`ValueTokenizer.HASH_FORM_OPENER` and `HASH_FORM_CLOSER`, which the parser
-  and the expression parser read) and the FVAL1 writer (its own pair, which
-  the `debug` writer inherits).
 * A `/` begins nothing but a comment.
 
 ## Writers

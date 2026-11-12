@@ -39,14 +39,14 @@ fvi: --read-value #1: Cannot write a value of type `symbol` as JSON.
 --
 exit 1
 
-$ fvi --write-format=json --read-value='[: 0x 01 :]'
+$ fvi --write-format=json --read-value='#0x [01]'
 --
 stderr:
 fvi: --read-value #1: Cannot write a value of type `bytes` as JSON.
 --
 exit 1
 
-$ fvi --write-format=json --read-value='[: fid1: AQID :]'
+$ fvi --write-format=json --read-value='#0b64 [fid1: AQID]'
 --
 stderr:
 fvi: --read-value #1: Cannot write a value of type `hash` as JSON.

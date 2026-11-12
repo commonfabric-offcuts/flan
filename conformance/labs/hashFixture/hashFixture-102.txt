@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "record with key
-# __proto__" (2-hash-byte-format.md section 4.13). Regenerate with
+# Generated from the labs hash conformance fixture, entry "record shaped like a
+# quoted record" (2-hash-byte-format.md section 4.13). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"__proto__":1}
+fvj1:{"/quote":{"/quote":{"/x":1}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[:fid1:5C8EhN7KjYTLTxcQOTj5GkChbcIG6isQoeEGTroO_MU:]
-[:fid1:5C8EhN7KjYTLTxcQOTj5GkChbcIG6isQoeEGTroO_MU:]
+#0b64[fid1:p6uzJGnpuTZi3d0zsNRZ8v63zdUG0JZH68l4swmJ92E]
+#0b64[fid1:p6uzJGnpuTZi3d0zsNRZ8v63zdUG0JZH68l4swmJ92E]
 --

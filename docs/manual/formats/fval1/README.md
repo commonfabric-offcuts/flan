@@ -26,8 +26,8 @@ FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
 spacing in numbers, `void` array holes, `#`-tagged instances, `##` primitive
-forms, or the `[: ... :]` delimiters), the divergence is by design rather than
-by accident.
+forms, or the `#0x[...]` and `#0b64[...]` forms of byte arrays and hashes),
+the divergence is by design rather than by accident.
 
 ## Documents
 
@@ -117,8 +117,7 @@ away). Each type's page gives the text of its type under the heading
 "Canonical output syntax".
 
 * **Compact single-line form** is always output as a single line, and omits
-  all spaces other than those in quoted strings and the one that must follow
-  the marker of a byte array.
+  all spaces other than those in quoted strings.
 * **Simple indented form** represents unstructured values (and "barely
   structured" values, i.e. symbols) the same as compact form. Structured values
   are represented with the opening indicator ending the line it started on,
@@ -143,8 +142,8 @@ them:
 There are refinements to the "structured means multiple lines" rule of the
 simple indented form:
 
-* An empty structured value (`[]`, `{}`, and `[:0x:]`) is written the same way
-  in both forms.
+* An empty array or record (`[]` or `{}`) is written the same way in both
+  forms, and an empty byte array on a single line (`#0x []` when indented).
 * A byte array of 32 or fewer bytes is written on a single line; see
   [`bytes`](../../data-model/bytes.md#canonical-output-syntax) for longer ones.
 * A hash, which has internal structure (a tag and a payload), is written on a
@@ -239,15 +238,13 @@ symbol        ::= "@" symbolName | "@" string
 symbolName    ::= identifier ("." identifier)*  (at most 10 identifiers)
                   ("@" version)?
 
-bytes         ::= "[:" (hexBytes | base64Bytes) ":]"
-hexBytes      ::= ("0x" | "0X") hexDigit*
-base64Bytes   ::= "base64" base64Digit*
+bytes         ::= "#" base "[" byteDigits "]"
+hash          ::= "#" base "[" tag ":" byteDigits "]"
+base          ::= "0x" | "0b64"
+byteDigits    ::= hexDigit* | base64Digit*
 hexDigit      ::= "0" | ... | "9" | "a" | ... | "f" | "A" | ... | "F"
 base64Digit   ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9"
                 | "-" | "_"
-
-hash          ::= "[:" tag ":" hashPayload ":]"
-hashPayload   ::= hexBytes | base64Bytes | base64Digit*
 
 array         ::= "[" "]" | "[" element ("," element)* "]"
 element       ::= value | hole
@@ -302,9 +299,10 @@ Where each group's productions and rules are defined:
   `stringChar` may be, escapes, and continuations.
 * [`symbol`](../../data-model/symbol.md#fval1-syntax): where an unquoted
   name ends.
-* [`bytes`](../../data-model/bytes.md#fval1-syntax): base markers, digits,
-  and whitespace.
-* [`hash`](../../data-model/hash.md#fval1-syntax): the tag and the payload.
+* [`bytes`](../../data-model/bytes.md#fval1-syntax): bases, digits, and
+  whitespace.
+* [`hash`](../../data-model/hash.md#fval1-syntax): the tag, its `:`, and
+  telling a hash from a byte array.
 * [`array`](../../data-model/array.md#fval1-syntax): elements and holes.
 * [`record`](../../data-model/record.md#fval1-syntax): keys, quoting, and
   duplicates.

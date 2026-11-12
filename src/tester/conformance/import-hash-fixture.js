@@ -14,7 +14,7 @@
  * entry's `text` as a `value.fvj1` section, and one command which reads it
  * as FVJ1 and evaluates `value.hashUsing(@fid1); value.hash` (`fid1` being
  * Flan's default algorithm), expecting the entry's hash in compact
- * form, `[:fid1:<base64url>:]`, twice. The unit test
+ * form, `#0b64[fid1:<base64url>]`, twice. The unit test
  * `fabrival/test/hashFixture.test.js` checks the `stream` and `digest` of
  * every entry in-process; these cases check the same hashes through the
  * CLI.
@@ -29,10 +29,10 @@
  * this project's FVJ1 reader cannot produce and is skipped. An entry with
  * `patches` describes a value this language does not have (a symbol with no
  * registry key) and is skipped. An entry whose text the given `fvi` refuses
- * is skipped if the refusal is one this project makes by design (a `hash`
- * whose payload is empty, or a value nested past this project's stated
- * guarantee for depth); any other refusal is reported as a finding and fails
- * the run. Every skip is listed on stderr.
+ * is skipped if the refusal is one this project makes by design (a value
+ * nested past this project's stated guarantee for depth); any other refusal
+ * is reported as a finding and fails the run. Every skip is listed on
+ * stderr.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -48,12 +48,11 @@ const LABS_INSTANCE_TAGS = new Set(
   ['Link@1', 'Map@1', 'Set@1', 'Error@1', 'Problematic@1']);
 
 /**
- * @type {RegExp} Matcher for the refusals this project makes by design among
- * the fixture's texts: a `hash` whose payload is empty, and a value nested
- * past this project's stated guarantee for depth.
+ * @type {RegExp} Matcher for the refusal this project makes by design among
+ * the fixture's texts: a value nested past this project's stated guarantee
+ * for depth.
  */
-const KNOWN_REFUSAL_REGEX =
-  /(`hash` must be non-empty|Nesting too deep: more than \d+ levels)\.$/;
+const KNOWN_REFUSAL_REGEX = /Nesting too deep: more than \d+ levels\.$/;
 
 /** Thrown to skip a case. */
 class Skip extends Error {}
@@ -111,7 +110,7 @@ function caseTextOf(fvi, entry) {
     throw new Error(`Unexpected hash string: ${entry.hash.string}`);
   }
 
-  const expected = `[:fid1:${match[1]}:]\n`;
+  const expected = `#0b64[fid1:${match[1]}]\n`;
   const writer   = new CaseWriter();
   const args     = ['--read-format=fvj1', '--write-format=compact'];
 

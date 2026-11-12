@@ -1,17 +1,17 @@
 #
-# A program with a quoted hash tag is held to the rest of the hash syntax: an
-# empty payload is a syntax error in the program, as in FVAL1. As FVAL1
-# input, the quoted tag is the error, found first.
+# A program with a quoted hash tag is held to the rest of the hash syntax:
+# the `:` after the tag, and only digits after that. As FVAL1 input, the
+# quoted tag is the error, found first.
 #
 
 reject-1.flan:
-[: "": :]
+#0b64 ["x" AA]
 -- no-newline
 
 $ fvi --no-read --load-from=reject-1.flan
 --
 stderr:
-fvi: Invalid expression: reject-1.flan:1:8: Hash payload must be non-empty.
+fvi: Invalid expression: reject-1.flan:1:12: Unexpected token `AA`; expected `:`.
 Try `fvi --help`.
 --
 exit 2
@@ -19,6 +19,25 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-1.flan
 --
 stderr:
-fvi: stdin:1:4: Hash tag `""` is outside the FVAL1 tag syntax.
+fvi: stdin:1:8: Hash tag `"x"` is outside the FVAL1 tag syntax.
+--
+exit 1
+
+reject-2.flan:
+#0x ["x": 0g]
+-- no-newline
+
+$ fvi --no-read --load-from=reject-2.flan
+--
+stderr:
+fvi: Invalid expression: reject-2.flan:1:11: Invalid hex digits: `0g`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:whole-file < reject-2.flan
+--
+stderr:
+fvi: stdin:1:6: Hash tag `"x"` is outside the FVAL1 tag syntax.
 --
 exit 1

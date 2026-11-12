@@ -7,39 +7,39 @@
 #
 
 empty.fval:
-[: 0x :]
+#0x []
 --
 
 $ fvi --write-format=compact 'value.hashUsing(@sha256)' < empty.fval
-[:sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU:]
+#0b64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
 --
 
 abc.fval:
-[: 0x 616263 :]
+#0x [616263]
 --
 
 $ fvi --write-format=compact 'value.hashUsing(@sha256)' < abc.fval
-[:sha256:ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0:]
+#0b64[sha256:ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 --
 
 $ fvi 'value.hashUsing(@sha256).bytes' < abc.fval
-[: 0x ba7816bf 8f01cfea 414140de 5dae2223 b00361a3 96177a9c b410ff61 f20015ad :]
+#0x [ba7816bf 8f01cfea 414140de 5dae2223 b00361a3 96177a9c b410ff61 f20015ad]
 --
 
 hello.fval:
-[: 0x 68656c6c 6f :]
+#0x [68656c6c 6f]
 --
 
 $ fvi 'value.hashUsing(@sha256)' < hello.fval
-[: sha256: LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ :]
+#0b64 [sha256: LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ]
 --
 
 binary.fval:
-[: 0x 000102ff :]
+#0x [000102ff]
 --
 
 $ fvi --write-format=compact 'value.hashUsing(@sha256)' < binary.fval
-[:sha256:PR9XyYSXjvmKGDeMgWbBy47eAsA-62rufi8SHf7uPlY:]
+#0b64[sha256:PR9XyYSXjvmKGDeMgWbBy47eAsA-62rufi8SHf7uPlY]
 --
 
 #
@@ -47,7 +47,7 @@ $ fvi --write-format=compact 'value.hashUsing(@sha256)' < binary.fval
 #
 $ fvi --default-hash=sha256 --write-format=compact \
   'value.hash; value.hash.tag' < abc.fval
-[:sha256:ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0:]
+#0b64[sha256:ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 @sha256
 --
 

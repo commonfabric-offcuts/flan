@@ -2,266 +2,435 @@
 # Texts the parser refuses as `bytes` values, with their errors.
 #
 
+#
+# Hex digits: an odd count taken together, a character that is not a hex digit,
+# and anything else among the digits.
+#
+
 reject-1.fval:
-[:0x 1:]
+#0x[1]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-1.fval
 --
 stderr:
-fvi: stdin:1:6: Odd number of hex digits: `1`.
+fvi: stdin:1:5: Odd number of hex digits: `1`.
 --
 exit 1
 
 reject-2.fval:
-[:0x 123:]
+#0x[123]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-2.fval
+--
+stderr:
+fvi: stdin:1:5: Odd number of hex digits: `123`.
+--
+exit 1
+
+reject-3.fval:
+#0x [1 23]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-3.fval
 --
 stderr:
 fvi: stdin:1:6: Odd number of hex digits: `123`.
 --
 exit 1
 
-reject-3.fval:
-[:0xgg:]
--- no-newline
-
-$ fvi --read-format=fval1:whole-file < reject-3.fval
---
-stderr:
-fvi: stdin:1:5: Base marker `0x` must be followed by whitespace.
---
-exit 1
-
 reject-4.fval:
-[:0x 12 3 4:]
+#0x[gg]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-4.fval
-[: 0x 1234 :]
 --
+stderr:
+fvi: stdin:1:5: Invalid hex digits: `gg`.
+--
+exit 1
 
 reject-5.fval:
-[:0x 12
+#0x[12_34]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-5.fval
 --
 stderr:
-fvi: stdin:1:8: Expected hex digits or `:]`.
+fvi: stdin:1:5: Invalid hex digits: `12_34`.
 --
 exit 1
 
 reject-6.fval:
-[:0x 12,34:]
+#0x[0x01]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-6.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `,`; expected hex digits or `:]`.
+fvi: stdin:1:5: Invalid hex digits: `0x01`.
 --
 exit 1
 
 reject-7.fval:
-[:0x 12_34 :]
+#0x[12,34]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-fvi: stdin:1:6: Invalid hex digits: `12_34`.
+fvi: stdin:1:7: Unexpected token `,`; expected hex digits or `]`.
 --
 exit 1
 
-#
-# Bad digits in either base, a word that is no base marker, a `[#` (which is
-# an array's `[` and an instance's `#`, with no tag after it), and a `base64`
-# marker run into its digits.
-#
-
 reject-8.fval:
-[: 0x 123 :]
+#0x[01 #]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
-fvi: stdin:1:7: Odd number of hex digits: `123`.
+fvi: stdin:1:8: Unexpected token `#`; expected hex digits or `]`.
 --
 exit 1
 
 reject-9.fval:
-[: 0x 1 23 :]
+#0x[01 "x"]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-fvi: stdin:1:7: Odd number of hex digits: `123`.
+fvi: stdin:1:8: Unexpected token `"x"`; expected hex digits or `]`.
 --
 exit 1
 
 reject-10.fval:
-[: base64 AB :]
+#0x[12
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-fvi: stdin:1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+fvi: stdin:1:7: Expected hex digits or `]`.
 --
 exit 1
 
 reject-11.fval:
-[: base64 A :]
+#0x[
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-11.fval
 --
 stderr:
-fvi: stdin:1:11: Invalid base64 payload: Invalid base64url length.
+fvi: stdin:1:5: Expected hex digits, a tag, or `]`.
 --
 exit 1
 
+#
+# Base64 digits: the URL-safe alphabet only, no padding, no bits left over, and
+# no count one more than a multiple of four, taken together.
+#
+
 reject-12.fval:
-[: base64 AQ== :]
+#0b64 [AB]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-fvi: stdin:1:11: Invalid base64 payload: Padding is not allowed.
+fvi: stdin:1:8: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
 --
 exit 1
 
 reject-13.fval:
-[: base64 A+ :]
+#0b64 [A]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:11: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
+fvi: stdin:1:8: Invalid base64 payload: Invalid base64url length.
 --
 exit 1
 
 reject-14.fval:
-[: hex 01 :]
+#0b64 [AQ ID A]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-14.fval
 --
 stderr:
-fvi: stdin:1:8: Unexpected token `01`; expected `:`.
+fvi: stdin:1:8: Invalid base64 payload: Invalid base64url length.
 --
 exit 1
 
 reject-15.fval:
-[: 0102 :]
+#0b64 [AQ==]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-fvi: stdin:1:4: Unexpected token `0102`; expected a base marker (`0x` or `base64`) or a tag.
+fvi: stdin:1:8: Invalid base64 payload: Padding is not allowed.
 --
 exit 1
 
 reject-16.fval:
-[: base64AQ :]
+#0b64 [A+]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-16.fval
 --
 stderr:
-fvi: stdin:1:13: Unexpected token `:]`; expected `:`.
+fvi: stdin:1:8: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
 --
 exit 1
 
 reject-17.fval:
-[: base 64 AQ :]
+#0b64 [AQ/I]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-fvi: stdin:1:9: Unexpected token `64`; expected `:`.
+fvi: stdin:1:8: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.
 --
 exit 1
 
 reject-18.fval:
-[# 0x 01 #]
+#0b64[AQ,ID]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-fvi: stdin:1:3: Expected a tag.
+fvi: stdin:1:9: Unexpected token `,`; expected base64 digits or `]`.
 --
 exit 1
 
 #
-# A base marker not followed by whitespace.
+# A base other than `0x` and `0b64`, which are lowercase only: what follows a
+# `#` and a digit is reported as the base.
 #
 
 reject-19.fval:
-[:0x0102:]
+#0X[01]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-19.fval
 --
 stderr:
-fvi: stdin:1:5: Base marker `0x` must be followed by whitespace.
+fvi: stdin:1:2: Invalid base: `0X`.
 --
 exit 1
 
 reject-20.fval:
-[:base64AQID:]
+#0B64[AQ]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:1:13: Unexpected token `:]`; expected `:`.
+fvi: stdin:1:2: Invalid base: `0B64`.
 --
 exit 1
 
 reject-21.fval:
-[:0X0102:]
+#0q[01]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-21.fval
 --
 stderr:
-fvi: stdin:1:5: Base marker `0X` must be followed by whitespace.
+fvi: stdin:1:2: Invalid base: `0q`.
 --
 exit 1
 
 reject-22.fval:
-[:fid1:0x0102:]
+#0[01]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-22.fval
 --
 stderr:
-fvi: stdin:1:10: Base marker `0x` must be followed by whitespace.
+fvi: stdin:1:2: Invalid base: `0`.
 --
 exit 1
 
-#
-# Word characters among the hex digits which are not hex digits.
-#
-
 reject-23.fval:
-[: 0x gg :]
+#0b[01]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-23.fval
 --
 stderr:
-fvi: stdin:1:7: Invalid hex digits: `gg`.
+fvi: stdin:1:2: Invalid base: `0b`.
+--
+exit 1
+
+reject-24.fval:
+#0x01[]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-24.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid base: `0x01`.
+--
+exit 1
+
+reject-25.fval:
+#0b64AQ[]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-25.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid base: `0b64AQ`.
+--
+exit 1
+
+reject-26.fval:
+#16[01]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-26.fval
+--
+stderr:
+fvi: stdin:1:2: Invalid base: `16`.
+--
+exit 1
+
+#
+# Whitespace between the `#` and the base, and something other than a `[` after
+# the base.
+#
+
+reject-27.fval:
+# 0x[01]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-27.fval
+--
+stderr:
+fvi: stdin:1:2: Expected a tag.
+--
+exit 1
+
+reject-28.fval:
+#0x(01)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-28.fval
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `(`; expected `[`.
+--
+exit 1
+
+reject-29.fval:
+#0x{}
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-29.fval
+--
+stderr:
+fvi: stdin:1:4: Unexpected token `{`; expected `[`.
+--
+exit 1
+
+reject-30.fval:
+#0x 01
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-30.fval
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `01`; expected `[`.
+--
+exit 1
+
+reject-31.fval:
+#0x
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-31.fval
+--
+stderr:
+fvi: stdin:1:4: Expected `[`.
+--
+exit 1
+
+#
+# A `:` among the digits, and a first run with a `.` or `@` that no `:` follows.
+# The first run is a hash's tag if a `:` follows it, so a `:` there makes it a
+# tag, and a tag left without its `:` reads as digits.
+#
+
+reject-32.fval:
+#0x[01:02]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-32.fval
+--
+stderr:
+fvi: stdin:1:5: Invalid tag: `01`.
+--
+exit 1
+
+reject-33.fval:
+#0x[01 02:03]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-33.fval
+--
+stderr:
+fvi: stdin:1:10: Unexpected token `:`; expected hex digits or `]`.
+--
+exit 1
+
+reject-34.fval:
+#0x[:01]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-34.fval
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `:`; expected hex digits, a tag, or `]`.
+--
+exit 1
+
+reject-35.fval:
+#0x[a.b 01]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-35.fval
+--
+stderr:
+fvi: stdin:1:5: Unexpected token `a.b`; expected hex digits or `]`.
+--
+exit 1
+
+reject-36.fval:
+#0b64[a@1 AQ]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-36.fval
+--
+stderr:
+fvi: stdin:1:7: Unexpected token `a@1`; expected base64 digits or `]`.
+--
+exit 1
+
+reject-37.fval:
+#0x[fid1 0102]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-37.fval
+--
+stderr:
+fvi: stdin:1:5: Invalid hex digits: `fid1`.
 --
 exit 1

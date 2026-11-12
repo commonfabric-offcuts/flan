@@ -3,12 +3,12 @@ import { Hex } from '@this/util';
 import { AsciiCodes } from '#p/AsciiCodes';
 
 /**
- * The hex digits of a hash form's payload, after its `0x` marker, decoded
- * run by run as the parser reads them. The digits are taken together, so a
- * run of an odd number of them leaves a digit over, which pairs with the
- * first digit of the next run. The bytes go into a buffer that grows as it
- * fills, and no text is gathered, so a payload costs memory in proportion to
- * its bytes however many runs it is written in. The digits as they were
+ * The hex digits of a digits form (`#0x[...]`), decoded run by run as the
+ * parser reads them. The digits are taken together, so a run of an odd
+ * number of them leaves a digit over, which pairs with the first digit of
+ * the next run. The bytes go into a buffer that grows as it fills, and no
+ * text is gathered, so a payload costs memory in proportion to its bytes
+ * however many runs it is written in. The digits as they were
  * written, which an error may quote, can still be had ({@link #digits}):
  * they are the bytes' digits and the digit over, in the case each was
  * written in, of which a record is kept only once a digit is uppercase.

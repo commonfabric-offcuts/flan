@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "hash under an
-# algorithm tag of 65 UTF-8 bytes" (2-hash-byte-format.md section 4.11).
-# Regenerate with scripts/dev-sync-labs-fixtures.
+# Generated from the labs hash conformance fixture, entry "hash under the
+# algorithm tag sha256" (2-hash-byte-format.md section 4.11). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Hash@1":{"hash":"AQ","tag":"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"}}
+fvj1:{"/Hash@1":{"hash":"q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s","tag":"sha256"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-[:fid1:266morrourtid73NWlY681O-sT2DTPLQh3WisVvuiwA:]
-[:fid1:266morrourtid73NWlY681O-sT2DTPLQh3WisVvuiwA:]
+#0b64[fid1:hrPokzpBENwXrAxv22IX4Jkxw4B_2kKq_Y0FGqhuCmA]
+#0b64[fid1:hrPokzpBENwXrAxv22IX4Jkxw4B_2kKq_Y0FGqhuCmA]
 --

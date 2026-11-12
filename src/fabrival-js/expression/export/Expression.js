@@ -522,17 +522,16 @@ export class Expression {
     /**
      * Parses the base of an expression: a variable, a literal (or a
      * construction), or a parenthesized expression. The one token of
-     * lookahead decides which: a
-     * word is a literal if the value syntax reserves it (`true`, `null`, and
-     * so on; `void` too, though it is not a value on its own), and otherwise
-     * a variable, which must be an identifier; a bare `(` opens a
-     * parenthesized expression (an instance opens with `#`, a primitive
-     * form with `##`, and the `bytes` and `hash` forms with the token `[:`,
-     * so a lone `[` is an array); and anything else
-     * that can begin a value begins a literal, which the value parser then
-     * reads in full (so an error inside it is the value parser's error), and
-     * which is a construction if it has parenthesized parts inside it. A
-     * format prefix is not allowed on a literal here.
+     * lookahead decides which: a word is a literal if the value syntax
+     * reserves it (`true`, `null`, and so on; `void` too, though it is not a
+     * value on its own), and otherwise a variable, which must be an
+     * identifier; a bare `(` opens a parenthesized expression (an instance,
+     * a `bytes` value, and a `hash` value open with `#`, and a primitive
+     * form with `##`); and anything else that can begin a value begins a
+     * literal, which the value parser then reads in full (so an error inside
+     * it is the value parser's error), and which is a construction if it has
+     * parenthesized parts inside it. A format prefix is not allowed on a
+     * literal here.
      *
      * @returns {Variable|BaseFabricValue|Construction|Expression} The base.
      */
@@ -633,7 +632,7 @@ export class Expression {
      * value.
      */
     static #VALUE_OPENERS = Object.freeze(
-      ['[', '{', '#', '##', LangValueParser.HASH_FORM_OPENER]);
+      ['[', '{', '#', '##']);
 
     /**
      * Indicates whether a `word` token's text is an identifier. A token the

@@ -3,11 +3,11 @@
 #
 
 #
-# Value: [: goodHash7: AAECAwQFBgcI :]
+# Value: #0b64 [goodHash7: AAECAwQFBgcI]
 #
 
 value-1.fval:
-[: goodHash7: AAECAwQFBgcI :]
+#0b64 [goodHash7: AAECAwQFBgcI]
 --
 
 $ fvi --write-format=compact \
@@ -16,7 +16,7 @@ $ fvi --write-format=compact \
 @hash
 @goodHash7
 @symbol
-[:0x 000102030405060708:]
+#0x[000102030405060708]
 @bytes
 9
 8
@@ -78,16 +78,16 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-[:fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w:]
-[:fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w:]
+#0b64[fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w]
+#0b64[fid1:QhvsBqFEsnFxTeBOR1BSysdVnSrPfjR6eZojLLU5w6w]
 --
 
 #
-# Value: [:sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU:]
+# Value: #0b64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
 #
 
 value-2.fval:
-[:sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU:]
+#0b64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
 --
 
 $ fvi --write-format=compact \
@@ -97,20 +97,39 @@ $ fvi --write-format=compact \
 32
 227
 85
-[:sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU:]
+#0b64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
 --
 
 #
-# Value: payloads written with a base marker
+# Value: payloads written in each base, and a tag that is the word `base64`
 #
 
 value-3.fval:
-[[: fid1: 0x 010203 :], [: fid1: base64 AQ ID :], [: base64: AQID :]]
+[#0x [fid1: 010203], #0b64 [fid1: AQ ID], #0b64 [base64: AQID]]
 --
 
 $ fvi --write-format=compact 'value[0].bytes; value[1].bytes; value[2].tag; value[2].bytes' < value-3.fval
-[:0x 010203:]
-[:0x 010203:]
+#0x[010203]
+#0x[010203]
 @base64
-[:0x 010203:]
+#0x[010203]
+--
+
+#
+# Value: a hash of no bytes, and its own `fid1` hash: the stream is the tag
+# `29`, the algorithm tag as a string (`24 04 66 69 64 31`), and a length of
+# zero (`00`).
+#
+
+value-4.fval:
+#0b64[fid1:]
+--
+
+$ fvi --write-format=compact \
+  'value.tag; value.bytes; value.bytes.length; value.hashUsing(@fid1)' \
+  < value-4.fval
+@fid1
+#0x[]
+0
+#0b64[fid1:1GVK1ZOwQ0dehP9HU65jTmjPcEuxKpfJJ65oJQ9Rr7E]
 --

@@ -14,7 +14,7 @@ export class HashData {
    * Constructs an instance.
    *
    * @param {string} tag The tag.
-   * @param {Uint8Array} bytes The bytes, at least one.
+   * @param {Uint8Array} bytes The bytes.
    */
   constructor(tag, bytes) {
     this.#tag   = tag;
