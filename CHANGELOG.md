@@ -30,6 +30,11 @@ Changelog
   value, `{ <key>: void }`, meaning that the record has no property with
   that key. Entries apply in order, the last for a key deciding, and such a
   literal is a construction. FVAL1 does not accept it.
+* **Memory**: a symbol holds its string directly and an array's storage
+  holds exactly its elements, so values take less memory (a symbol 40 bytes
+  less, a small array about 110 bytes less). The manual's limits page states
+  what values cost in memory and what reading and writing one large value
+  takes.
 
 ## 0.1.0 (2026-10-31)
 
