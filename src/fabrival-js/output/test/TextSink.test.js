@@ -29,27 +29,6 @@ describe('TextSink', () => {
     expect(out.text).toBe('{\n  a\n}');
   });
 
-  test('keeps every piece of a long text, in order, however often it is read', () => {
-    const out      = new TextSink();
-    const expected = [];
-
-    for (let i = 0; i < 100_000; i++) {
-      // Now and then a long piece, which is kept apart from the short ones.
-      const piece = ((i % 10_000) === 5) ? 'x'.repeat(5000 + i) : String(i);
-
-      out.emit(SpanKind.INTEGER, piece);
-      out.newline(' ');
-      expected.push(piece, '\n ');
-
-      if ((i % 30_000) === 0) {
-        expect(out.text).toBe(expected.join(''));
-      }
-    }
-
-    expect(out.text).toBe(expected.join(''));
-    expect(out.text).toBe(expected.join(''));
-  });
-
   test('refuses a piece that would make the text longer than a string can be, appending none of it', () => {
     StringUtil._testing_withMaxLength(10, () => {
       const out     = new TextSink();

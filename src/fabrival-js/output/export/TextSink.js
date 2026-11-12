@@ -1,7 +1,6 @@
 import { FabrivalRuntimeError } from '@this/error';
 import { StringUtil } from '@this/util';
 
-import { TextChunks } from '#p/TextChunks';
 import { IntfOutputSink } from '#x/IntfOutputSink';
 import { SpanKind } from '#x/SpanKind';
 
@@ -12,26 +11,11 @@ import { SpanKind } from '#x/SpanKind';
  * would be longer is refused, as a value that cannot be written, at the
  * piece that would make it so, before that piece is appended.
  *
- * While the text is shorter than {@link #LONG_LENGTH}, we append each piece
- * to it with `+=`, which costs least for the short texts of small values;
- * once it reaches that length, we gather the rest with a {@link TextChunks},
- * so that holding a long text as it grows costs about its own length,
- * however small its pieces.
- *
  * @implements {IntfOutputSink}
  */
 export class TextSink {
-  /**
-   * @type {string} The text so far, while it is shorter than
-   * {@link #LONG_LENGTH}; then empty.
-   */
+  /** @type {string} The text so far. */
   #text = '';
-
-  /**
-   * @type {?TextChunks} The text so far, once it has reached
-   * {@link #LONG_LENGTH}; until then `null`.
-   */
-  #chunks = null;
 
   /**
    * @type {number} The longest the text may be: `StringUtil.MAX_LENGTH` as
@@ -47,7 +31,7 @@ export class TextSink {
 
   /** @returns {string} The text so far. */
   get text() {
-    return this.#chunks?.text ?? this.#text;
+    return this.#text;
   }
 
   /**
@@ -61,7 +45,8 @@ export class TextSink {
    *   `StringUtil.MAX_LENGTH`.
    */
   emit(kind_unused, text) {
-    this.#append(text);
+    this.#checkRoom(text.length);
+    this.#text += text;
   }
 
   /**
@@ -93,7 +78,8 @@ export class TextSink {
         ?? TextSink.#lines(text, start, end, lineLength, groupLength,
           indentation);
 
-      this.#append(slice);
+      this.#checkRoom(slice.length);
+      this.#text += slice;
     }
   }
 
@@ -106,56 +92,27 @@ export class TextSink {
    *   `StringUtil.MAX_LENGTH`.
    */
   newline(indentation) {
-    if ((1 + indentation.length)
-        > (this.#maxLength - (this.#chunks?.length ?? this.#text.length))) {
-      throw FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength);
-    }
-
-    this.#append('\n');
-    this.#append(indentation);
+    this.#checkRoom(1 + indentation.length);
+    this.#text += '\n';
+    this.#text += indentation;
   }
 
   /**
-   * Appends a piece of text, refusing it if it would make the text longer
-   * than `StringUtil.MAX_LENGTH`.
+   * Checks that the text has room for more of the given length, refusing it
+   * if it would then be longer than `StringUtil.MAX_LENGTH`.
    *
-   * @param {string} text The piece.
-   * @throws {FabrivalRuntimeError} Thrown if the text would be too long.
+   * @param {number} length How long the more is.
+   * @throws {FabrivalRuntimeError} Thrown if there is not room.
    */
-  #append(text) {
-    const chunks = this.#chunks;
-
-    if (chunks === null) {
-      if (text.length > (this.#maxLength - this.#text.length)) {
-        throw FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength);
-      }
-
-      const all = (this.#text += text);
-
-      if (all.length >= TextSink.#LONG_LENGTH) {
-        this.#chunks = new TextChunks(all);
-        this.#text   = '';
-      }
-    } else {
-      if (text.length > (this.#maxLength - chunks.length)) {
-        throw FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength);
-      }
-
-      chunks.add(text);
+  #checkRoom(length) {
+    if (length > (this.#maxLength - this.#text.length)) {
+      throw FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength);
     }
   }
 
   //
   // Static members
   //
-
-  /**
-   * @type {number} The length, in UTF-16 code units, from which the text is
-   * long, and we gather the rest of it with a {@link TextChunks}: well past
-   * the text of a small value, and short enough that its string nodes cost
-   * little.
-   */
-  static #LONG_LENGTH = 16 * 1024;
 
   /**
    * @type {?{ decode: function(Uint8Array): string }} The host's
