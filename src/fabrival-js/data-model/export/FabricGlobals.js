@@ -144,18 +144,47 @@ export class FabricGlobals extends FabricInstance {
    * @param {object|Map<string, string>} parts.env The environment variables,
    *   name to value, as a plain object (such as Node's `process.env`) or a
    *   `Map`. Only string values are taken.
-   * @param {Array<string>} parts.argv The raw arguments, the program first.
+   * @param {Array<string>} parts.argv The raw arguments, the program first,
+   *   with no holes.
    * @param {Array<BaseFabricValue>} parts.args The arguments handed to the
-   *   evaluation, already translated into values.
+   *   evaluation, already translated into values, with no holes.
    * @returns {FabricGlobals} The instance.
    */
   static from({ env, argv, args }) {
     if ((env === null) || (typeof env !== 'object')) {
       throw FabrivalArgumentError.mustBeOneOf('env', ['object', 'Map']);
-    } else if (!Array.isArray(argv) || !argv.every((a) => typeof a === 'string')) {
+    } else if (!Array.isArray(argv)) {
       throw FabrivalArgumentError.mustBe('argv', 'Array<string>');
-    } else if (!Array.isArray(args)) {
+    }
+
+    // We visit each array by index, and stop at its first hole, which is
+    // an error, so that the work is in proportion to the elements however
+    // long the array. A hole in `argv` reads as `undefined`, which is not a
+    // string.
+    const argvBuilder = new FabricArray.Builder();
+
+    for (let i = 0; i < argv.length; i++) {
+      const arg = argv[i];
+
+      if (typeof arg !== 'string') {
+        throw FabrivalArgumentError.mustBe('argv', 'Array<string>');
+      }
+
+      argvBuilder.addElement(new FabricString(arg));
+    }
+
+    if (!Array.isArray(args)) {
       throw FabrivalArgumentError.mustBe('args', 'Array<FabricValue>');
+    }
+
+    const argsBuilder = new FabricArray.Builder();
+
+    for (let i = 0; i < args.length; i++) {
+      if (!(i in args)) {
+        throw FabrivalArgumentError.mustBe('args', 'Array<FabricValue>');
+      }
+
+      argsBuilder.addElement(BaseFabricValue.mustBeValue(args[i]));
     }
 
     const envEntries = (env instanceof Map)
@@ -167,9 +196,7 @@ export class FabricGlobals extends FabricInstance {
         .map(([key, value]) => [key, new FabricString(value)]));
 
     return new FabricGlobals(
-      envRecord,
-      new FabricArray(argv.map((a) => new FabricString(a))),
-      new FabricArray(args.map((a) => BaseFabricValue.mustBeValue(a))));
+      envRecord, argvBuilder.build(), argsBuilder.build());
   }
 
   static {

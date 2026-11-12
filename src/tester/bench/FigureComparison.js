@@ -158,6 +158,7 @@ export class FigureComparison {
   static #DIRECTIONS = new Map([
     ['MB/s', true],
     ['B/char', false],
+    ['B/value', false],
     ['ns/call', false],
     ['ns/hash', false],
     ['ms', false]
@@ -166,7 +167,7 @@ export class FigureComparison {
   /**
    * Indicates whether a higher figure in the given unit is better: a speed
    * (`MB/s`) is; a time (`ns/call`, `ns/hash`, `ms`) or an amount of memory
-   * (`B/char`) is not.
+   * (`B/char`, `B/value`) is not.
    *
    * @param {string} unit The unit.
    * @returns {?boolean} Whether a higher figure is better, or `null` if the

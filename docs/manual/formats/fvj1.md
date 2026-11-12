@@ -33,7 +33,7 @@ The JSON value becomes a `FabricValue` by this mapping:
 | `null`, `true`, `false` | `null`, `boolean` |
 | A number | `float`. JSON has one kind of number, and it is this one; `fvj1:42` reads as the float `42.`. |
 | A string | `string` |
-| An array | `array`. An element `{"/hole":<n>}` stands for `<n>` holes, `<n>` a positive integer (zero and negative counts are refused); adjacent runs merge. |
+| An array | `array`. An element `{"/hole":<n>}` stands for `<n>` holes, `<n>` a positive integer written in digits alone: a count is checked as written, so zero, a negative count, and a count with a fraction or an exponent (`2.0`, `2e0`) are refused. Adjacent runs merge. |
 | An object with no key beginning with `/` | `record`, with the keys as written. |
 | `{"/object":<object>}` | `record`, with the inner object's keys taken literally (even ones beginning with `/`) and its values read normally. |
 | `{"/quote":<value>}` | The value read literally: objects become records with their keys as written, arrays become arrays, and nothing is a tagged form or a hole marker. |

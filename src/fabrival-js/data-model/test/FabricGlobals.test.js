@@ -106,6 +106,40 @@ describe('FabricGlobals', () => {
     bad(() => FabricGlobals.from({ ...plain(), env: null }));
   });
 
+  test('refuses a hole in `argv` or `args`', () => {
+    const argv    = ['fvi'];
+    const args    = [str('a')];
+    const present = /** @type {*} */ ([undefined]);
+
+    argv[2] = 'a';
+    args[2] = str('b');
+
+    expect(() => FabricGlobals.from({ ...plain(), argv }))
+      .toThrow('`argv` must be of type `Array<string>`.');
+    expect(() => FabricGlobals.from({ ...plain(), args }))
+      .toThrow('`args` must be of type `Array<FabricValue>`.');
+    expect(() => FabricGlobals.from({ ...plain(), args: present }))
+      .toThrow('Expected a `FabricValue`; got `undefined`.');
+  });
+
+  test('refuses a hole in a long sparse `argv` or `args` without visiting each slot', () => {
+    // Length 2^30 with two elements: visiting every slot would take about a
+    // minute.
+    const length = 2 ** 30;
+    const argv   = [];
+    const args   = [];
+
+    argv[0]          = 'fvi';
+    argv[length - 1] = 'a';
+    args[0]          = str('a');
+    args[length - 1] = str('b');
+
+    expect(() => FabricGlobals.from({ ...plain(), argv }))
+      .toThrow('`argv` must be of type `Array<string>`.');
+    expect(() => FabricGlobals.from({ ...plain(), args }))
+      .toThrow('`args` must be of type `Array<FabricValue>`.');
+  });
+
   test('is equal to another with the same parts, as an instance', () => {
     const a = FabricGlobals.from(plain());
     const b = FabricGlobals.from(plain());
