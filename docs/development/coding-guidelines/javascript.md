@@ -178,6 +178,26 @@ definition (classes, functions, other variables). A missing JSDoc comment means
 `/** @override */` is the way to say "no comment needed" on an overriding
 method.
 
+A doc comment has a blank line before it, unless it is the first thing in the
+file or directly under an opening brace. The exception is a block of `@typedef`
+comments: one or more of them in a row, with no blank lines between them, and
+a blank line before and after the block.
+
+```js
+import { Florp } from '@this/florp';
+
+/** @typedef {import('@this/lexer').Token} Token */
+/**
+ * @typedef {{ name: string, count: number }} TypeTally A name and how many
+ *   times it occurs.
+ */
+
+/**
+ * Counts names.
+ */
+export class Tally {
+```
+
 The doc comment of a field or a getter starts with the tag that carries its
 type for the typechecker, `@type {T}` on a field and `@returns {T}` on a
 getter, and then states what it holds in a noun phrase:

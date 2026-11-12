@@ -7,7 +7,6 @@ import { Utf8 } from '@this/util';
  *   and keeps nothing of them, and yields its result once, through
  *   `digest()`.
  */
-
 /**
  * @typedef {{ create: () => TypeHasher,
  *   digest: (bytes: Uint8Array) => Uint8Array }} TypeDestination Where the
