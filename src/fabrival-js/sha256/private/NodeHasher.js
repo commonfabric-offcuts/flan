@@ -30,6 +30,10 @@ export class NodeHasher extends BaseHasher {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @override */
   _impl_update(bytes) {
     this.#context.update(bytes);

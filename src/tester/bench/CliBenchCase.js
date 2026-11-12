@@ -66,6 +66,10 @@ export class CliBenchCase {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {ReadonlyArray<string>} The arguments to `fvi`, apart from
    * `--read-from`.

@@ -73,6 +73,10 @@ export class ByteSink {
       ?? new Uint8Array(ByteSink.BUFFER_SIZE);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Appends one byte.
    *

@@ -37,6 +37,10 @@ export class ColorChoice {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {?string} The depth given, or `null` for the detected one. */
   get depth() {
     return this.#depth;

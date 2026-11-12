@@ -14,6 +14,10 @@ export class StreamCollector {
   /** @type {number} The total length of the pieces. */
   #length = 0;
 
+  //
+  // Instance members
+  //
+
   /**
    * Takes a piece of the stream, keeping a copy of it (since a `ByteSink`
    * reuses its buffer).

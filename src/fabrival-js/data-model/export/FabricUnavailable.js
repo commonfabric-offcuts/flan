@@ -59,6 +59,10 @@ export class FabricUnavailable extends BaseFabricValue {
     }
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {?string} The error kind, or `null` if this value has none. */
   get errorKind() {
     return this.#errorKind?.value ?? null;

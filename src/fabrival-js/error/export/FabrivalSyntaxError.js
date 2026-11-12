@@ -61,6 +61,10 @@ export class FabrivalSyntaxError extends FabrivalError {
     this.#valueIndex = valueIndex;
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {?number} The 1-based column number, or `null`. */
   get column() {
     return this.#column;

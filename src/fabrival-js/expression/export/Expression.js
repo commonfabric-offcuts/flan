@@ -58,6 +58,10 @@ export class Expression {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {Variable|BaseFabricValue|Construction|Expression} The base: a
    * variable, a literal, a construction, or a parenthesized expression.
@@ -402,6 +406,10 @@ export class Expression {
   static #Parser = class Parser extends LangValueParser {
     // @defaultConstructor
 
+    //
+    // Instance members
+    //
+
     /**
      * Parses the expression inside parentheses, after the `(`, up to the
      * `)`, which is left unconsumed.
@@ -615,6 +623,10 @@ export class Expression {
 
       throw this._prot_mismatch(token, 'a string or integer key');
     }
+
+    //
+    // Static members
+    //
 
     /**
      * Indicates whether a `word` token's text is an identifier. A token the

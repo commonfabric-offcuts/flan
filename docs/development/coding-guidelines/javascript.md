@@ -47,11 +47,31 @@ blank line follows the last import. `scripts/dev-lint` checks all of this
 
 ### File header comments
 
-A comment that describes a file as a whole (what a module, script, or test
-file is for) is a JSDoc-style block comment, `/** ... */`, at the top of the
-file (after a shebang, if any), followed by one blank line and then the
-imports. A header that fits on one line is written as one line, `/** ... */`.
-Line comments (`//`) are for remarks inside code, not for file headers.
+Every file has a header comment saying what it is for, except four kinds:
+
+* A file that defines a single thing: one class or one function, with the
+  imports and the private helpers that serve it. That declaration's own doc
+  comment is the file's documentation, and what a header would say goes there
+  instead, so far as it is contract. A second export, or module-level code
+  that does more than serve the one, and the file has a header again. A
+  benchmark file (`<Subject>.bench.js`) is a set of cases, and has one.
+* A unit test file (`<Subject>.test.js`), whose name and `describe()`s say
+  what it tests. One that does something its name would not suggest (runs the
+  conformance cases through the library, checks two read modes against each
+  other) has a header saying so. A helper module under `test/` is an ordinary
+  file.
+* A re-export barrel, a package's `index.js`; the package's `README.md` says
+  what the package is for.
+* A test fixture whose content is the point, since a header would be part of
+  that content.
+
+A header is a JSDoc-style block comment, `/** ... */`, at the top of the file
+(after a shebang, if any), followed by one blank line and then the imports. A
+header that fits on one line is written as one line, `/** ... */`. It opens
+with a claim, in a full sentence, rather than a title, and carries no
+`@fileoverview` or `@module` tag. Line comments (`//`) are for remarks inside
+code, not for file headers. These rules are those of the `labs` project's
+`docs/development/code-comment-style.md` ("File headers").
 
 ### Packages
 
@@ -158,6 +178,16 @@ definition (classes, functions, other variables). A missing JSDoc comment means
 `/** @override */` is the way to say "no comment needed" on an overriding
 method.
 
+The doc comment of a field or a getter starts with the tag that carries its
+type for the typechecker, `@type {T}` on a field and `@returns {T}` on a
+getter, and then says what it holds in a noun phrase:
+`/** @returns {string} The format. */`, `/** @type {boolean} Whether the
+digest has been taken. */`. A field that holds a function says so
+(`Function that makes the value.`) rather than describing it with a verb. This
+is the `labs` project's rule for properties
+(`docs/development/code-comment-style.md`, "How one starts"), where
+TypeScript carries the type and the noun phrase stands alone.
+
 Two conventional comments:
 
 * `// @defaultConstructor` in place of an intentionally omitted constructor.
@@ -183,11 +213,22 @@ Other than direct fields, each section of a class is sorted alphabetically,
 unless there is a readability-related reason not to. Order of sections:
 
 ```javascript
-export class Florp {
+export class BaseFlorp {
   #privateField;
   ...
 
   constructor() { ... }
+
+  //
+  // Subclass contract
+  //
+
+  _impl_declaredMethod() { ... }
+  ...
+
+  //
+  // Instance members
+  //
 
   get publicAccessor() { ... }
   set publicAccessor() { ... }
@@ -196,7 +237,7 @@ export class Florp {
   publicMethod() { ... }
   ...
 
-  _impl_method() { ... }
+  _impl_overriddenMethod() { ... }
   ...
   get _model_accessor() { ... }
   _model_method() { ... }
@@ -222,6 +263,24 @@ export class Florp {
   }
 }
 ```
+
+The `//` blocks are section markers, each a title between two lines holding
+only `//`, with a blank line above (unless it is directly under the class's
+opening brace) and below. A section runs to the next marker or the end of the
+class, and a class has a marker only for a section it has:
+
+* `Subclass contract` heads the `_impl_` methods that the class declares, for
+  its subclasses to override. An `_impl_` method that overrides a base class's
+  is an instance member like any other.
+* `Static members` heads the static members of a class that has any besides
+  its freezing block, and of a class with a subclass contract.
+* `Instance members` heads the accessors and methods of a class with one of
+  the other two sections.
+
+So a class whose only static member is its freezing block, and which declares
+no `_impl_` method, has no markers. The scheme is that of the `labs` project's
+`docs/development/DEVELOPMENT.md` ("Classes") and
+`docs/development/code-comment-style.md` ("Section markers").
 
 Every class ends with that `static` block, which freezes the class itself (not
 its prototype or instances): no one can add, remove, or replace static members

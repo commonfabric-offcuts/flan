@@ -11,7 +11,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { argv, exit } from 'node:process';
 
-import { loadFiles } from './FileLoader.js';
+import { loadFiles } from './loadFiles.js';
 
 async function main() {
   const [dir, outFile] = argv.slice(2);

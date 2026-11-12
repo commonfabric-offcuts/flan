@@ -1,15 +1,17 @@
-/**
- * Loads the project's Markdown files for the documentation checks.
- * Node-only.
- */
-
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import { MarkdownDoc } from './MarkdownDoc.js';
 
-/** The project's Markdown files. */
+/**
+ * The project's Markdown files, loaded for the documentation checks.
+ * Node-only.
+ */
 export class DocFiles {
+  //
+  // Static members
+  //
+
   /**
    * @type {Set<string>} Directory names never descended into: build output,
    * installed packages, and Git's own.

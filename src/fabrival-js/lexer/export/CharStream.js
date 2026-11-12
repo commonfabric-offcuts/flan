@@ -157,6 +157,10 @@ export class CharStream {
       : new LineColumnLocator();
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {boolean} Whether the stream is at the end of the text. */
   get atEnd() {
     return (this.#index >= this.#buffer.length) && !this.#pull();

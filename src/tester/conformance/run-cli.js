@@ -38,12 +38,12 @@ import { argv, exit, hrtime } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { CaseFile } from './CaseFile.js';
+import { CaseUpdater } from './CaseUpdater.js';
 import { CommandLine } from './CommandLine.js';
-import { loadFiles } from './FileLoader.js';
 import { QuotedOutput } from './QuotedOutput.js';
 import { ShellHarness } from './ShellHarness.js';
-import { CaseUpdater } from './UpdateCases.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
+import { loadFiles } from './loadFiles.js';
 
 /** @type {string} The directory this script is in. */
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -86,7 +86,7 @@ function show(bytes) {
  * Tells whether a command's stdout is compared as a string value: it pipes
  * through `quote` and its expectation is written out in the case.
  *
- * @param {object} command The `Command`.
+ * @param {object} command The `CommandSection`.
  * @returns {boolean} `true` iff so.
  */
 function comparesAsString(command) {
@@ -97,7 +97,7 @@ function comparesAsString(command) {
  * Checks a command's stdout against its expectation, as bytes or as a
  * string value.
  *
- * @param {object} command The `Command`.
+ * @param {object} command The `CommandSection`.
  * @param {Buffer} stdout The actual stdout.
  * @param {{ compare: Function }} quoted The comparer for `| quote` outputs.
  * @returns {?string} A problem description, or `null` if it matches.
@@ -113,7 +113,7 @@ function stdoutProblemOf(command, stdout, quoted) {
 /**
  * Checks one command's outcome against its expectations.
  *
- * @param {object} command The `Command`.
+ * @param {object} command The `CommandSection`.
  * @param {{ status: ?number, stdout: Buffer, stderr: Buffer }} result The
  *   outcome.
  * @param {{ compare: Function }} quoted The comparer for `| quote` outputs.
@@ -142,7 +142,7 @@ function problemOf(command, result, quoted) {
  * Prints one failure.
  *
  * @param {string} path The case file path.
- * @param {object} command The `Command`.
+ * @param {object} command The `CommandSection`.
  * @param {string} problem The problem.
  * @param {{ status: ?number, stdout: Buffer, stderr: Buffer }} result The
  *   outcome.

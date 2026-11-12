@@ -25,6 +25,10 @@ export class TextBuilder {
 
   // @defaultConstructor
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {string} The text built so far: every piece appended, in
    * order.

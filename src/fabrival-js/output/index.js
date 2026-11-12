@@ -1,5 +1,3 @@
-/** Entry point for the `@this/output` package. */
-
 export { AnsiRenderer } from '#x/AnsiRenderer';
 export { Color } from '#x/Color';
 export { IntfOutputSink } from '#x/IntfOutputSink';

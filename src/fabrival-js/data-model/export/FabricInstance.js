@@ -32,6 +32,10 @@ export class FabricInstance extends BaseFabricValue {
     this.#payload = BaseFabricValue.mustBeValue(payload);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {BaseFabricValue} The payload. */
   get payload() {
     return this.#payload;

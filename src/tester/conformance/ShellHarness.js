@@ -1,20 +1,18 @@
-/**
- * The shell side of the conformance harness, as `conformance/README.md`
- * ("The harness") specifies it: a directory of wrappers (`fvi`, which runs
- * the implementation under test, and `quote`) put first on the `PATH`, and
- * command lines run by `bash -c` in an environment of just that `PATH` and
- * `HOME`. Node-only. The conformance runner (`run-cli.js`) and the manual's
- * example check (`../lint/check-examples.js`) both run their command lines
- * through it.
- */
-
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { env } from 'node:process';
 
-/** The wrappers' directory, and the running of command lines with it. */
+/**
+ * The shell side of the conformance harness, as `conformance/README.md`
+ * ("The harness") specifies it: a directory of wrappers (`fvi`, which runs
+ * the implementation under test, and `quote`) put first on the `PATH`, and
+ * the running of command lines by `bash -c` in an environment of just that
+ * `PATH` and `HOME`. Node-only. The conformance runner (`run-cli.js`) and the
+ * manual's example check (`../lint/check-examples.js`) both run their command
+ * lines through it.
+ */
 export class ShellHarness {
   /** @type {string} The wrappers' directory. */
   #binDir;
@@ -29,6 +27,10 @@ export class ShellHarness {
     this.#binDir = binDir;
     Object.freeze(this);
   }
+
+  //
+  // Instance members
+  //
 
   /** @returns {string} The wrappers' directory. */
   get binDir() {

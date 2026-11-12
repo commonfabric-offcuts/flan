@@ -65,6 +65,10 @@ export class FabricArray extends BaseFabricValue {
     this.#elements = Object.freeze(storage);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {number} The length, holes included. */
   get length() {
     return this.#elements.length;

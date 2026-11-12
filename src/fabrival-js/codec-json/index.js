@@ -1,5 +1,3 @@
-/** Entry point for the `@this/codec-json` package. */
-
 export { BaseJsonParser } from '#x/BaseJsonParser';
 export { JsonEntry } from '#x/JsonEntry';
 export { JsonNode } from '#x/JsonNode';

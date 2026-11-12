@@ -75,7 +75,10 @@ class Input {
   /** @type {number} The payload's length, in bytes. */
   #length;
 
-  /** @type {(bytes: Uint8Array) => BaseFabricValue} Makes the value. */
+  /**
+   * @type {(bytes: Uint8Array) => BaseFabricValue} Function that makes the
+   * value.
+   */
   #make;
 
   /** @type {?BaseFabricValue} The value, once made. */

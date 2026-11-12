@@ -27,6 +27,10 @@ export class WhitespaceTokenizer {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Skips whitespace and comments at the stream's current position. Throws on
    * an unterminated block comment.

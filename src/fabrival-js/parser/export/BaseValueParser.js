@@ -98,6 +98,10 @@ export class BaseValueParser extends BaseParser {
     this.#base64UrlTokenizer = new Base64UrlTokenizer(stream, tokenizer);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Parses one value, consuming its tokens. In a grammar which admits parts,
    * the result is a construction (see {@link #_impl_construct}) if the

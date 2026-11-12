@@ -1,0 +1,124 @@
+/**
+ * One command section of a case file: a command line and what it must
+ * produce.
+ */
+export class CommandSection {
+  /** @type {number} The 1-based line of the `$` line. */
+  #line;
+
+  /**
+   * @type {string} The command line, after `$ `, with any continuation
+   * lines joined by the backslash and newline that continued them.
+   */
+  #text;
+
+  /** @type {Uint8Array} The expected stdout. */
+  #stdout;
+
+  /**
+   * @type {?Uint8Array} The expected stderr, or `null` if the case says
+   * nothing about it (in which case it must be empty).
+   */
+  #stderr;
+
+  /** @type {number} The expected exit status. */
+  #status;
+
+  /**
+   * @type {?string} The name of the file section the expected stdout was
+   * taken from (a `-- < <name>` terminator), or `null` if it was written out
+   * in the case.
+   */
+  #stdoutReference;
+
+  /**
+   * @type {{ start: number, end: number }} The expectation's place in the
+   * file: the 0-based indices of its first line (the line after the `$`
+   * line) and of the line after its last (the `exit` line, the last
+   * terminator, or the end of the file), so that a tool can replace exactly
+   * the expectation.
+   */
+  #span;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {number} line The line of the `$` line.
+   * @param {string} text The command line.
+   * @param {Uint8Array} stdout The expected stdout.
+   * @param {?Uint8Array} stderr The expected stderr, or `null`.
+   * @param {number} status The expected exit status.
+   * @param {?string} stdoutReference The file section the expected stdout
+   *   was taken from, or `null` if it was written out.
+   * @param {{ start: number, end: number }} span The expectation's place in
+   *   the file, as 0-based line indices, end exclusive.
+   */
+  constructor(line, text, stdout, stderr, status, stdoutReference, span) {
+    this.#line            = line;
+    this.#text            = text;
+    this.#stdout          = stdout;
+    this.#stderr          = stderr;
+    this.#status          = status;
+    this.#stdoutReference = stdoutReference;
+    this.#span            = Object.freeze({ ...span });
+    Object.freeze(this);
+  }
+
+  /** @returns {number} The line of the `$` line. */
+  get line() {
+    return this.#line;
+  }
+
+  /**
+   * @returns {{ start: number, end: number }} The expectation's place in the
+   * file, as 0-based line indices, end exclusive; see the constructor.
+   */
+  get span() {
+    return this.#span;
+  }
+
+  /** @returns {number} The expected exit status. */
+  get status() {
+    return this.#status;
+  }
+
+  /**
+   * @returns {Uint8Array} The expected stderr: what the case states, or
+   * nothing when it states nothing.
+   */
+  get stderr() {
+    return this.#stderr ?? new Uint8Array(0);
+  }
+
+  /** @returns {Uint8Array} The expected stdout. */
+  get stdout() {
+    return this.#stdout;
+  }
+
+  /**
+   * @returns {boolean} Whether the expected stdout was written out in the
+   * case, as opposed to taken from a file section. A `| quote` command's
+   * written-out expectation is compared as a string value; one taken from a
+   * file section is compared bytewise like any other.
+   */
+  get stdoutIsLiteral() {
+    return this.#stdoutReference === null;
+  }
+
+  /**
+   * @returns {?string} The name of the file section the expected stdout was
+   * taken from, or `null` if it was written out in the case.
+   */
+  get stdoutReference() {
+    return this.#stdoutReference;
+  }
+
+  /** @returns {string} The command line, after `$ `. */
+  get text() {
+    return this.#text;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

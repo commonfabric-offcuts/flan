@@ -56,6 +56,10 @@ export class JsonNode {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {ReadonlyArray<object>} For an object, its members in source
    * order, each a `JsonEntry`; otherwise empty.

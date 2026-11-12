@@ -40,6 +40,10 @@ export class Span {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {SpanKind} The kind. */
   get kind() {
     return this.#kind;

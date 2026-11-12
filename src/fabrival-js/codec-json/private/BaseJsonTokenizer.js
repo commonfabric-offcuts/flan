@@ -28,6 +28,10 @@ export class BaseJsonTokenizer extends BaseTokenizer {
     this.#stringTokenizer = new JsonStringTokenizer(stream);
   }
 
+  //
+  // Instance members
+  //
+
   /** @override */
   _impl_skipLeading() {
     const stream = this._prot_stream;

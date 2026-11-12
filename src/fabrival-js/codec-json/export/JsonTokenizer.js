@@ -8,10 +8,6 @@ import { BaseJsonTokenizer } from '#p/BaseJsonTokenizer';
 export class JsonTokenizer extends BaseJsonTokenizer {
   // @defaultConstructor
 
-  //
-  // Static members
-  //
-
   static {
     Object.freeze(this);
   }

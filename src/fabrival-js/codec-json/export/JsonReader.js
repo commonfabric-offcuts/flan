@@ -51,6 +51,10 @@ export class JsonReader {
     this.#maxDepth  = maxDepth;
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {BaseJsonTokenizer} The tokenizer, for peeking at what follows.
    */

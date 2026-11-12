@@ -179,10 +179,6 @@ export class BaseParser {
     return this.#tokenizer.peek();
   }
 
-  //
-  // Static members
-  //
-
   static {
     Object.freeze(this);
   }

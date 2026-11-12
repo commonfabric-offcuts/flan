@@ -29,6 +29,10 @@ export class Base64UrlProblem {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {string} For `badCharacter`, the offending character.
    * @throws {FabrivalArgumentError} Thrown if this is not a `badCharacter`

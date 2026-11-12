@@ -29,6 +29,10 @@ export class HexTokenizer extends BaseTokenizer {
     this.#whitespaceTokenizer = new WhitespaceTokenizer(stream);
   }
 
+  //
+  // Instance members
+  //
+
   /** @override */
   _impl_skipLeading() {
     this.#whitespaceTokenizer.skip();

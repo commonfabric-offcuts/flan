@@ -36,6 +36,10 @@ export class FabricHash extends BaseFabricValue {
     this.#bytes = bytes;
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {FabricBytes} The payload. */
   get bytes() {
     return this.#bytes;

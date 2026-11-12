@@ -17,6 +17,10 @@ import { BaseTokenizer, TextBuilder } from '@this/lexer';
 export class JsonStringTokenizer extends BaseTokenizer {
   // @defaultConstructor
 
+  //
+  // Instance members
+  //
+
   /**
    * Reads a whole string literal, with the stream positioned at its opening
    * `"`, through its closing `"`, and returns the decoded string.

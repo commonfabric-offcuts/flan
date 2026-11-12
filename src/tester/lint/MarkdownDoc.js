@@ -1,3 +1,6 @@
+import { FencedBlock } from './FencedBlock.js';
+import { MarkdownLink } from './MarkdownLink.js';
+
 /**
  * A Markdown file, read as far as the documentation checks need: its fenced
  * code blocks, the links in its prose, and the anchors its headings make.
@@ -14,108 +17,6 @@
  * letters, marks, numbers, connector punctuation, spaces, and hyphens
  * removed, and spaces made hyphens; a repeat gets `-1`, `-2`, and so on.
  */
-
-/** One fenced code block. */
-export class FencedBlock {
-  /** @type {number} The 1-based line of the opening fence. */
-  #line;
-
-  /** @type {string} The info string after the opening fence, trimmed. */
-  #info;
-
-  /**
-   * @type {ReadonlyArray<string>} The content lines, less the opening
-   * fence's indentation.
-   */
-  #lines;
-
-  /**
-   * @type {?string} The HTML comment on the nearest non-blank line before
-   * the opening fence, without its `<!--` and `-->` and trimmed, or `null`
-   * if that line is not such a comment.
-   */
-  #comment;
-
-  /**
-   * Constructs an instance.
-   *
-   * @param {number} line The line of the opening fence.
-   * @param {string} info The info string.
-   * @param {Array<string>} lines The content lines.
-   * @param {?string} comment The comment before the block, or `null`.
-   */
-  constructor(line, info, lines, comment) {
-    this.#line    = line;
-    this.#info    = info;
-    this.#lines   = Object.freeze([...lines]);
-    this.#comment = comment;
-    Object.freeze(this);
-  }
-
-  /**
-   * @returns {?string} The HTML comment just before the block (see the
-   * field), or `null`.
-   */
-  get comment() {
-    return this.#comment;
-  }
-
-  /** @returns {string} The info string. */
-  get info() {
-    return this.#info;
-  }
-
-  /** @returns {number} The line of the opening fence. */
-  get line() {
-    return this.#line;
-  }
-
-  /** @returns {ReadonlyArray<string>} The content lines. */
-  get lines() {
-    return this.#lines;
-  }
-
-  static {
-    Object.freeze(this);
-  }
-}
-
-/** One link in prose. */
-export class Link {
-  /** @type {number} The 1-based line the destination starts on. */
-  #line;
-
-  /** @type {string} The destination, as written. */
-  #destination;
-
-  /**
-   * Constructs an instance.
-   *
-   * @param {number} line The line.
-   * @param {string} destination The destination.
-   */
-  constructor(line, destination) {
-    this.#line        = line;
-    this.#destination = destination;
-    Object.freeze(this);
-  }
-
-  /** @returns {string} The destination, as written. */
-  get destination() {
-    return this.#destination;
-  }
-
-  /** @returns {number} The line the destination starts on. */
-  get line() {
-    return this.#line;
-  }
-
-  static {
-    Object.freeze(this);
-  }
-}
-
-/** A Markdown file, as described in the header comment. */
 export class MarkdownDoc {
   /** @type {string} The path, as given. */
   #path;
@@ -123,7 +24,7 @@ export class MarkdownDoc {
   /** @type {ReadonlyArray<FencedBlock>} The fenced blocks, in order. */
   #blocks;
 
-  /** @type {ReadonlyArray<Link>} The links, in order. */
+  /** @type {ReadonlyArray<MarkdownLink>} The links, in order. */
   #links;
 
   /** @type {Set<string>} The anchors the headings make. */
@@ -150,6 +51,10 @@ export class MarkdownDoc {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {Set<string>} The anchors the headings make, as a new set on
    * each call.
@@ -163,7 +68,7 @@ export class MarkdownDoc {
     return this.#blocks;
   }
 
-  /** @returns {ReadonlyArray<Link>} The links, in order. */
+  /** @returns {ReadonlyArray<MarkdownLink>} The links, in order. */
   get links() {
     return this.#links;
   }
@@ -390,7 +295,7 @@ export class MarkdownDoc {
    * Finds the links in prose.
    *
    * @param {string} text The prose, blanked out.
-   * @returns {Array<Link>} The links.
+   * @returns {Array<MarkdownLink>} The links.
    */
   static #findLinks(text) {
     const links = [];
@@ -405,7 +310,7 @@ export class MarkdownDoc {
       const offset = match.index + match[0].indexOf(destination);
       const line   = text.slice(0, offset).split('\n').length;
 
-      links.push(new Link(line, destination));
+      links.push(new MarkdownLink(line, destination));
     }
 
     return links;

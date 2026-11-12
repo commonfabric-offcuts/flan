@@ -31,6 +31,10 @@ export class TimeReport {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {number} The peak resident set size, in bytes. */
   get maxRss() {
     return this.#maxRss;

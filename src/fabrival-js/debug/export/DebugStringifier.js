@@ -22,6 +22,10 @@ import { StringUtil, TagSyntax } from '@this/util';
 export class DebugStringifier extends Fval1Stringifier {
   // @defaultConstructor
 
+  //
+  // Instance members
+  //
+
   /**
    * Gets the most levels of nesting this writer writes: no limit, since the
    * `debug` form is never read back. A value nested deep enough to exhaust

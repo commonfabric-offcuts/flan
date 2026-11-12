@@ -71,6 +71,10 @@ export class Utf8Decoder {
     this.#path = path;
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {number} How many bytes have been decoded into text so far: the
    * offset of the first byte, if any, still awaiting the rest of its

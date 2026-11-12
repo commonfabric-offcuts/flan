@@ -288,8 +288,12 @@ JavaScript: ESLint over the trees under `src/`, with the configuration in
 `src/eslint.config.mjs`, run from its install in `out/lint/` (made by
 `scripts/dev-install-deps`, from `scripts/lib/lint/package.json` and its
 lockfile); nothing lands in `src/`. Paths (relative to `src/`) narrow the run.
+It also checks that each `TODO` in the shell scripts under `scripts/` names
+its person, as ESLint does in the JavaScript (see "`TODO` comments" in the
+coding guidelines).
 
-Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors.
+Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
+same check of each `TODO`.
 
 Docs: three checks over the project's Markdown files (every `*.md` outside
 `out/`), each a script in `src/tester/lint/`:
@@ -680,9 +684,10 @@ compared with `cmp`. `--build` runs
 
 The generic parts live in the test tooling: the runner,
 `src/tester/bench/run.js`, which finds the cases in the built tree and times
-them, and the documents, which `src/tester/bench/documents.js` makes. That module imports nothing and runs
-anywhere, so another implementation's benchmark can import it and time the
-same documents: the `labs` FVJ1 encoder and decoder, for example, under Deno.
+them, and the documents, which `src/tester/bench/documents.js` makes. That
+module imports only `HashData.js` beside it, and both run anywhere, so another
+implementation's benchmark can import it and time the same documents: the
+`labs` FVJ1 encoder and decoder, for example, under Deno.
 
 ```
 scripts/dev-bench --cli [--build] [--runs=<n>] [--size=<MB>] \

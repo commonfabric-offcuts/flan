@@ -76,6 +76,10 @@ export class BaseJsonParser {
     }
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Parses the whole text, which must contain exactly one value (with the
    * grammar's whitespace allowed around it).

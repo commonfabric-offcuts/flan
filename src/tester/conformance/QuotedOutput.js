@@ -1,12 +1,4 @@
 /**
- * Comparison of a `| quote` command's output with its expectation: each is
- * read as one string value in FVAL, and the two are compared by
- * content, as `conformance/README.md` specifies. Built over the library
- * (whichever copy the caller has), like `ValuesDecoder`, so that this tooling
- * does not import the library itself.
- */
-
-/**
  * Gets the message of a thrown value.
  *
  * @param {*} e The thrown value.
@@ -16,7 +8,13 @@ function messageOf(e) {
   return (e instanceof Error) ? e.message : String(e);
 }
 
-/** The comparer. */
+/**
+ * Comparer of a `| quote` command's output with its expectation: each is
+ * read as one string value in FVAL, and the two are compared by content, as
+ * `conformance/README.md` specifies. Built over the library (whichever copy
+ * the caller has), like `ValuesDecoder`, so that this tooling does not import
+ * the library itself.
+ */
 export class QuotedOutput {
   //
   // Static members

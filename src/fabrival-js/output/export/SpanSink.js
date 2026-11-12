@@ -15,6 +15,10 @@ export class SpanSink {
 
   // @defaultConstructor
 
+  //
+  // Instance members
+  //
+
   /** @returns {ReadonlyArray<Span>} The spans so far, frozen. */
   get spans() {
     return Object.freeze([...this.#spans]);

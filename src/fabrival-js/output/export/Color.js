@@ -61,6 +61,10 @@ export class Color {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {number} The SGR background code at depth `ansi16`. */
   get backgroundCodeAnsi16() {
     return this.codeAnsi16 + 10;

@@ -524,9 +524,7 @@ The form is selected with `--write-format=<format>[:<variants>]`:
   mode line; neither `json` nor `debug` takes it, and `fvj1` (which always
   carries its own prefix) takes no variants at all.
 * A list of variants with no format means `fval1:` and that list: `compact`
-  is `fval1:compact`, and `compact,prefixed` is `fval1:compact,prefixed`. A
-  variant may not stand in a format's place (`compact:prefixed` is a usage
-  error).
+  is `fval1:compact`, and `compact,prefixed` is `fval1:compact,prefixed`.
 
 An unknown format or variant, an empty or repeated variant, both indentation
 variants, variants on `fvj1`, or `prefixed` on `json` or `debug` is a usage
@@ -715,8 +713,7 @@ A usage error (status `2`) is any of:
   `--read-from` with `--no-read`),
   `--default-hash` names an unknown algorithm,
   `--read-format` or `--write-format` is malformed (an unknown format or
-  variant, a variant where the format goes, as in `compact:prefixed`, or a
-  variant alone on `--read-format`, an empty or repeated variant,
+  variant, a variant alone on `--read-format`, an empty or repeated variant,
   `simple-indented` with `compact`, `multi` with `whole-file`, two splitting
   variants, a splitting variant on anything but `string` with `multi`,
   variants on `fvj1`, or `prefixed` on `json` or `debug`), or

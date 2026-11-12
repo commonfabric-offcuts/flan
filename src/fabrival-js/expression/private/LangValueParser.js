@@ -32,6 +32,10 @@ import { Part } from '#p/Part';
 export class LangValueParser extends BaseValueParser {
   // @defaultConstructor
 
+  //
+  // Instance members
+  //
+
   /**
    * Admits every tag the base class reads.
    *

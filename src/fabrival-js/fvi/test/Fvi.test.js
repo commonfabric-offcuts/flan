@@ -709,7 +709,7 @@ describe('--write-format', () => {
   test.each`
     option                           | message
     ${'--write-format'}              | ${'`--write-format` needs a format.'}
-    ${'--write-format=compact:prefixed'} | ${'`compact` is a variant, not a format: write `compact,prefixed` or `fval1:compact,prefixed`.'}
+    ${'--write-format=compact:prefixed'} | ${'Unknown write format: `compact`.'}
     ${'--write-format=fvj1:compact'} | ${'`fvj1` takes no `--write-format` variants.'}
     ${'--write-format=json:prefixed'} | ${'`json` does not take the `prefixed` variant (`jsonc` does).'}
     ${'--write-format=debug:prefixed'} | ${'`debug` does not take the `prefixed` variant.'}

@@ -50,6 +50,10 @@ export class Part {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {Expression} The expression. */
   get expression() {
     return this.#expression;

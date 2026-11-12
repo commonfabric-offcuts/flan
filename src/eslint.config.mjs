@@ -494,9 +494,39 @@ const switchCaseStyleRule = {
   }
 };
 
+// Local rule: a `TODO` comment names its person, `TODO(<person>):`. A
+// mention in a code span (in backticks) is not a `TODO` comment. See
+// `docs/development/coding-guidelines/README.md`.
+const taggedTodoRule = {
+  meta: {
+    type:   'suggestion',
+    docs:   {
+      description: 'A `TODO` names the person on the hook for it.'
+    },
+    schema: []
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const text = comment.value.replace(/`[^`\n]*`/g, '');
+
+          if (/\bTODO\b(?!\([^()\s]+\):)/.test(text)) {
+            context.report({
+              loc:     comment.loc,
+              message: 'Write a `TODO` as `TODO(<person>): <what and when>`.'
+            });
+          }
+        }
+      }
+    };
+  }
+};
+
 const localPlugin = {
   rules: {
-    'switch-case-style': switchCaseStyleRule
+    'switch-case-style': switchCaseStyleRule,
+    'tagged-todo':       taggedTodoRule
   }
 };
 
@@ -533,7 +563,8 @@ export default [
       ...semanticRules,
       ...disallowedFunctionality,
       ...jsdocRules,
-      'local/switch-case-style': 'error'
+      'local/switch-case-style': 'error',
+      'local/tagged-todo':       'error'
     },
     settings: {
       jsdoc: {

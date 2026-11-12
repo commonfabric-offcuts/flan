@@ -30,6 +30,10 @@ export class FormatSpec {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {string} The format. */
   get format() {
     return this.#format;
@@ -82,12 +86,13 @@ export class FormatSpec {
     }
 
     const problem = (message) => FabrivalArgumentError.badFormatOption(message);
+    const unknownFormat = (name) => problem(`Unknown ${kind} format: \`${name}\`.`);
     const colonAt = text.indexOf(':');
     let   format;
     let   variantText;
 
     if (text === '') {
-      throw problem(`Unknown ${kind} format: \`\`.`);
+      throw unknownFormat(text);
     } else if (colonAt === -1) {
       if (formats.includes(text)) {
         format      = text;
@@ -98,23 +103,14 @@ export class FormatSpec {
       } else if (variants.includes(text)) {
         throw problem(`\`${text}\` is a variant, not a format: write \`${formats[0]}:${text}\`.`);
       } else {
-        throw problem(`Unknown ${kind} format: \`${text}\`.`);
+        throw unknownFormat(text);
       }
     } else {
       format      = text.slice(0, colonAt);
       variantText = text.slice(colonAt + 1);
 
       if (!formats.includes(format)) {
-        if (!variants.includes(format)) {
-          throw problem(`Unknown ${kind} format: \`${format}\`.`);
-        }
-
-        const list = text.replace(':', ',');
-        const hint = variantsAlone
-          ? `write \`${list}\` or \`${formats[0]}:${list}\``
-          : `write \`${formats[0]}:${list}\``;
-
-        throw problem(`\`${format}\` is a variant, not a format: ${hint}.`);
+        throw unknownFormat(format);
       }
     }
 
@@ -125,9 +121,9 @@ export class FormatSpec {
         if (variant === '') {
           throw problem(`\`${option}\` has an empty variant: \`${text}\`.`);
         } else if (!variants.includes(variant)) {
-          throw problem((colonAt === -1)
-            ? `Unknown ${kind} format: \`${variant}\`.`
-            : `Unknown ${kind}-format variant: \`${variant}\`.`);
+          throw (colonAt === -1)
+            ? unknownFormat(variant)
+            : problem(`Unknown ${kind}-format variant: \`${variant}\`.`);
         } else if (seen.includes(variant)) {
           throw problem(`\`${option}\` repeats \`${variant}\`.`);
         }

@@ -130,10 +130,6 @@ export class Token {
     return (this.#kind === 'punctuation') && (this.#text === text);
   }
 
-  //
-  // Static members
-  //
-
   static {
     Object.freeze(this);
   }

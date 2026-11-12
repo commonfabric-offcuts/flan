@@ -25,6 +25,10 @@ export class FabricInteger extends BaseFabricValue {
     this.#value = value;
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {bigint} The value. */
   get value() {
     return this.#value;

@@ -20,6 +20,10 @@ export class FabricSymbol extends BaseFabricValue {
     this.#string = FabricString.from(string);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {string} The symbol's string. */
   get string() {
     return this.#string.value;

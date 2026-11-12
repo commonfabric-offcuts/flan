@@ -32,6 +32,10 @@ export class FabricRegExp extends BaseFabricValue {
     this.#flavor = FabricString.from(flavor);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {string} The flag string. */
   get flags() {
     return this.#flags.value;

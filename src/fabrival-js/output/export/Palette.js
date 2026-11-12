@@ -39,6 +39,10 @@ export class Palette {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {Array<[string, Style]>} The names given, with their styles.
    */

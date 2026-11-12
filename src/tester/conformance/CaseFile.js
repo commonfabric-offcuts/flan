@@ -1,181 +1,14 @@
+import { CommandSection } from './CommandSection.js';
+import { FileSection } from './FileSection.js';
+
 /**
- * Parser for the conformance case files under `conformance/`, as
- * `conformance/README.md` specifies them. Runtime-neutral (no file access):
- * callers hand in the path and text of a file, plus a function which decodes
+ * A parsed conformance case file, as `conformance/README.md` specifies the
+ * format: its file sections and its commands, each command with its
+ * expectations resolved to bytes. Runtime-neutral (no file access): the
+ * parser is handed the path and text of a file, plus a function which decodes
  * a `values` section's text into bytes (that takes the library's parser,
- * which this tooling does not import). The result is a {@link CaseFile}
- * holding the file sections and the commands, each with its expectations
- * resolved to bytes.
+ * which this tooling does not import).
  */
-
-/** One file section: a named file the commands may read. */
-export class FileSection {
-  /** @type {string} The name. */
-  #name;
-
-  /** @type {number} The 1-based line of the section's header. */
-  #line;
-
-  /** @type {Uint8Array} The content. */
-  #bytes;
-
-  /**
-   * Constructs an instance.
-   *
-   * @param {string} name The name.
-   * @param {number} line The line of the header.
-   * @param {Uint8Array} bytes The content.
-   */
-  constructor(name, line, bytes) {
-    this.#name  = name;
-    this.#line  = line;
-    this.#bytes = bytes;
-    Object.freeze(this);
-  }
-
-  /** @returns {Uint8Array} The content. */
-  get bytes() {
-    return this.#bytes;
-  }
-
-  /** @returns {number} The line of the header. */
-  get line() {
-    return this.#line;
-  }
-
-  /** @returns {string} The name. */
-  get name() {
-    return this.#name;
-  }
-
-  static {
-    Object.freeze(this);
-  }
-}
-
-/** One command: a command line and what it must produce. */
-export class Command {
-  /** @type {number} The 1-based line of the `$` line. */
-  #line;
-
-  /**
-   * @type {string} The command line, after `$ `, with any continuation
-   * lines joined by the backslash and newline that continued them.
-   */
-  #text;
-
-  /** @type {Uint8Array} The expected stdout. */
-  #stdout;
-
-  /**
-   * @type {?Uint8Array} The expected stderr, or `null` if the case says
-   * nothing about it (in which case it must be empty).
-   */
-  #stderr;
-
-  /** @type {number} The expected exit status. */
-  #status;
-
-  /**
-   * @type {?string} The name of the file section the expected stdout was
-   * taken from (a `-- < <name>` terminator), or `null` if it was written out
-   * in the case.
-   */
-  #stdoutReference;
-
-  /**
-   * @type {{ start: number, end: number }} The expectation's place in the
-   * file: the 0-based indices of its first line (the line after the `$`
-   * line) and of the line after its last (the `exit` line, the last
-   * terminator, or the end of the file), so that a tool can replace exactly
-   * the expectation.
-   */
-  #span;
-
-  /**
-   * Constructs an instance.
-   *
-   * @param {number} line The line of the `$` line.
-   * @param {string} text The command line.
-   * @param {Uint8Array} stdout The expected stdout.
-   * @param {?Uint8Array} stderr The expected stderr, or `null`.
-   * @param {number} status The expected exit status.
-   * @param {?string} stdoutReference The file section the expected stdout
-   *   was taken from, or `null` if it was written out.
-   * @param {{ start: number, end: number }} span The expectation's place in
-   *   the file, as 0-based line indices, end exclusive.
-   */
-  constructor(line, text, stdout, stderr, status, stdoutReference, span) {
-    this.#line            = line;
-    this.#text            = text;
-    this.#stdout          = stdout;
-    this.#stderr          = stderr;
-    this.#status          = status;
-    this.#stdoutReference = stdoutReference;
-    this.#span            = Object.freeze({ ...span });
-    Object.freeze(this);
-  }
-
-  /** @returns {number} The line of the `$` line. */
-  get line() {
-    return this.#line;
-  }
-
-  /**
-   * @returns {{ start: number, end: number }} The expectation's place in the
-   * file, as 0-based line indices, end exclusive; see the constructor.
-   */
-  get span() {
-    return this.#span;
-  }
-
-  /** @returns {number} The expected exit status. */
-  get status() {
-    return this.#status;
-  }
-
-  /**
-   * @returns {Uint8Array} The expected stderr: what the case states, or
-   * nothing when it states nothing.
-   */
-  get stderr() {
-    return this.#stderr ?? new Uint8Array(0);
-  }
-
-  /** @returns {Uint8Array} The expected stdout. */
-  get stdout() {
-    return this.#stdout;
-  }
-
-  /**
-   * @returns {boolean} Whether the expected stdout was written out in the
-   * case, as opposed to taken from a file section. A `| quote` command's
-   * written-out expectation is compared as a string value; one taken from a
-   * file section is compared bytewise like any other.
-   */
-  get stdoutIsLiteral() {
-    return this.#stdoutReference === null;
-  }
-
-  /**
-   * @returns {?string} The name of the file section the expected stdout was
-   * taken from, or `null` if it was written out in the case.
-   */
-  get stdoutReference() {
-    return this.#stdoutReference;
-  }
-
-  /** @returns {string} The command line, after `$ `. */
-  get text() {
-    return this.#text;
-  }
-
-  static {
-    Object.freeze(this);
-  }
-}
-
-/** A parsed case file. */
 export class CaseFile {
   /** @type {string} The path, as given. */
   #path;
@@ -183,7 +16,7 @@ export class CaseFile {
   /** @type {Map<string, FileSection>} The file sections, by name. */
   #files;
 
-  /** @type {ReadonlyArray<Command>} The commands, in order. */
+  /** @type {ReadonlyArray<CommandSection>} The commands, in order. */
   #commands;
 
   /**
@@ -198,7 +31,7 @@ export class CaseFile {
    *
    * @param {string} path The path.
    * @param {Map<string, FileSection>} files The file sections.
-   * @param {Array<Command>} commands The commands.
+   * @param {Array<CommandSection>} commands The commands.
    * @param {Array<string>} lines The file's lines.
    */
   constructor(path, files, commands, lines) {
@@ -209,7 +42,11 @@ export class CaseFile {
     Object.freeze(this);
   }
 
-  /** @returns {ReadonlyArray<Command>} The commands, in order. */
+  //
+  // Instance members
+  //
+
+  /** @returns {ReadonlyArray<CommandSection>} The commands, in order. */
   get commands() {
     return this.#commands;
   }
@@ -333,7 +170,7 @@ export class CaseFile {
     /** @type {Map<string, FileSection>} The file sections so far. */
     #files = new Map();
 
-    /** @type {Array<Command>} The commands so far. */
+    /** @type {Array<CommandSection>} The commands so far. */
     #commands = [];
 
     /**
@@ -470,7 +307,7 @@ export class CaseFile {
         }
       }
 
-      this.#commands.push(new Command(
+      this.#commands.push(new CommandSection(
         commandAt + 1, text, stdout, stderr, status, stdoutBlock.reference,
         { start: spanStart, end: this.#at }));
     }

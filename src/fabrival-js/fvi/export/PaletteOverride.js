@@ -37,6 +37,10 @@ export class PaletteOverride {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {?Palette} The override for `dark`, or `null` for none. */
   get dark() {
     return this.#dark;

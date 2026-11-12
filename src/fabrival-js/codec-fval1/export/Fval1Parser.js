@@ -61,6 +61,10 @@ export class Fval1Parser extends BaseValueParser {
     }
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Parses the whole text, which must contain exactly one value (with
    * whitespace and comments allowed around it).

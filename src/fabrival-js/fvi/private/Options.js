@@ -161,6 +161,10 @@ export class Options {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {ReadonlyArray<string>} The arguments after the expression, as
    * given.

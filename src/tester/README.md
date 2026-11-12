@@ -21,12 +21,15 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `CaseFile.js`: parser for the case files, runtime-neutral. The one
     parser of that format; every consumer below goes through it. A `values`
     section is decoded through a function the caller supplies
-    (`ValuesDecoder.js` makes one over the library).
+    (`ValuesDecoder.js` makes one over the library). A parsed file holds its
+    sections as `FileSection`s and `CommandSection`s.
   * `CommandLine.js`: the partial command recognizer for the in-process run,
     reading the one shape of command line that `conformance/README.md`
     documents for it.
   * `CaseWriter.js`: writer of case files, for the tools that generate them.
-  * `FileLoader.js`: reads the case files from disk (Node).
+  * `CaseUpdater.js`: rewrites a case file's expectations from the outcomes
+    `run-cli.js --update` observes.
+  * `loadFiles.js`: reads the case files from disk (Node).
   * `generate-files.js`: writes the case files into a module,
     `conformance/generated/files.js` (build output; `scripts/dev-build` makes
     it), so that unit tests can get at them in the browser.
@@ -102,10 +105,11 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `check-examples.js`: runs the command examples in the Markdown files
     against an `fvi`, through `ShellHarness`, and compares what they show.
   * `MarkdownDoc.js`: a Markdown file read as far as those checks need: its
-    fenced blocks, the links in its prose, and its headings' anchors.
-    Runtime-neutral.
-  * `ManualExample.js`: the example blocks of a `MarkdownDoc`, their
-    commands and expected output, and the skip marker. Runtime-neutral.
+    fenced blocks (`FencedBlock`), the links in its prose (`MarkdownLink`),
+    and its headings' anchors. Runtime-neutral.
+  * `CommandExampleBlock.js`: the example blocks of a `MarkdownDoc`, and the
+    skip marker; `CommandExample.js`: one example in a block, its command and
+    expected output. Runtime-neutral.
   * `DocFiles.js`: loads the project's Markdown files (Node).
 * `typecheck/filter-diagnostics.js`: filters the TypeScript compiler's output
   for `scripts/dev-typecheck`, suppressing (and ratcheting the count of) the
@@ -120,12 +124,13 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   array, an array of numbers, an array of long strings, a stream of small
   values, a record-heavy array with tags for keys, and an array of records
   rich in hashes, `bytes`, and integers, which JSON cannot carry) as plain JS
-  data from a fixed seed, importing nothing, so that another implementation's
-  benchmark can time the same ones; `run.js` finds every package's cases in
-  a built tree (writing cases, and reading cases, which read back text
-  written once), times them over the documents, and reports megabytes and
-  values per second; and it times call cases, micro-benchmarks of a single
-  function over their own inputs, in nanoseconds per call.
+  data from a fixed seed, with `HashData.js` for a hash, importing nothing
+  else, so that another implementation's benchmark can time the same ones;
+  `run.js` finds every package's cases in a built tree (writing cases, and
+  reading cases, which read back text written once), times them over the
+  documents, and reports megabytes and values per second; and it times call
+  cases, micro-benchmarks of a single function over their own inputs, in
+  nanoseconds per call.
   `scripts/dev-bench` wraps it.
   `run-cli.js` is the CLI bench (Node), which runs the built `fvi`
   executables as child processes over generated input files, through files,
@@ -154,14 +159,14 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `HashCompareSide.js` (the hashing, the timing, and the digest
   comparison).
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
-  `MarkdownDoc`, `ManualExample`, and others), run the same way as a product
-  tree's.
+  `MarkdownDoc`, `CommandExampleBlock`, and others), run the same way as a
+  product tree's.
 
 The same test files run in both places; write them to Jest's API and stay
 within what `shim.js` supports (see its header comment).
 
 Tests in any tree import this tooling as `fabrival-tester/<path>`, for example
-`fabrival-tester/conformance/ConformanceUtil.js`. Nothing is installed into the
+`fabrival-tester/conformance/CaseFile.js`. Nothing is installed into the
 tree to make that work: `jest.config.mjs` maps the prefix with
 `moduleNameMapper`, and `build-bundle.js` with an `esbuild` alias, both to this
 directory.

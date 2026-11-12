@@ -25,6 +25,10 @@ export class TextSink {
 
   // @defaultConstructor
 
+  //
+  // Instance members
+  //
+
   /** @returns {string} The text so far. */
   get text() {
     return this.#text;

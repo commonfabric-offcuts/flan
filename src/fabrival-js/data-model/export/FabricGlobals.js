@@ -71,6 +71,10 @@ export class FabricGlobals extends FabricInstance {
       new FabricRecord([['args', args], ['argv', argv], ['env', env]]));
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {FabricArray} The arguments handed to the evaluation. */
   get args() {
     return /** @type {FabricArray} */ (this.#field('args'));

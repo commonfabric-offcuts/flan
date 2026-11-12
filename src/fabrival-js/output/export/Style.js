@@ -75,6 +75,10 @@ export class Style {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {?Color} The background color, or `null` if the style gives
    * none.

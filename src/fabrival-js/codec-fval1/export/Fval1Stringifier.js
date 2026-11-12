@@ -41,6 +41,10 @@ export class Fval1Stringifier {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Writes a value in the given format to a sink. This is the entry point a
    * subclass's own static methods use; {@link Fval1Stringifier.stringify} and

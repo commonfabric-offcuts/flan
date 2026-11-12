@@ -31,8 +31,8 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  * a limit is outside the syntax, like any other text that does not fit it.
  * The limits are bounded quantifiers in the regexes, so that each predicate
  * stays a single regex test; a text too short for any component to be too
- * long is tested by a like regex whose components are unbounded, which V8
- * runs faster ({@link #testFor}).
+ * long is tested by a like regex whose components are unbounded
+ * ({@link #testFor}).
  *
  * A record key may be written unquoted if it is a tag or a whole number in
  * minimal form, a decimal integer with no sign, no `_`, and no leading zero
@@ -490,8 +490,8 @@ export class TagSyntax {
    * characters, in which no component can be too long, one whose components
    * are unbounded (`IdentifierUtil.UNBOUNDED_PATTERN`); and for any longer
    * text, one whose components are bounded (`IdentifierUtil.PATTERN`). The
-   * two agree on every text the first is given, and V8 runs the first
-   * markedly faster, on the short texts that are the common case.
+   * two agree on every text the first is given, so the bounds are tested only
+   * on a text long enough for one of them to bind.
    *
    * @param {(component: string) => string} sourceOf Makes the anchored
    *   pattern source from a component's.

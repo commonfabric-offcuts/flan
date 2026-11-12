@@ -1,11 +1,3 @@
-/**
- * Rewriting of case files' expectations from observed command outcomes, for
- * `run-cli.js --update`: each command's expectation (its stdout block, its
- * `stderr:` block, and its `exit` line) is replaced by what the command
- * produced, and nothing else in the file is touched. `conformance/README.md`
- * ("Updating expectations") says what is rewritten and what is kept.
- */
-
 import { CommandLine } from './CommandLine.js';
 import { QuotedOutput } from './QuotedOutput.js';
 
@@ -30,7 +22,13 @@ function bytesEqual(a, b) {
   return (a.length === b.length) && a.every((x, i) => x === b[i]);
 }
 
-/** The updater. */
+/**
+ * Rewriter of case files' expectations from observed command outcomes, for
+ * `run-cli.js --update`: each command's expectation (its stdout block, its
+ * `stderr:` block, and its `exit` line) is replaced by what the command
+ * produced, and nothing else in the file is touched. `conformance/README.md`
+ * ("Updating expectations") says what is rewritten and what is kept.
+ */
 export class CaseUpdater {
   //
   // Static members
@@ -107,7 +105,7 @@ export class CaseUpdater {
    * Renders a command's observed outcome as the lines of its expectation,
    * or says why the expectation is kept as written.
    *
-   * @param {object} command The `Command`.
+   * @param {object} command The `CommandSection`.
    * @param {{ status: ?number, stdout: Uint8Array, stderr: Uint8Array }}
    *   observed The outcome.
    * @param {object} file The `CaseFile`, for a referenced section.

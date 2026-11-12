@@ -34,6 +34,10 @@ export class SampleSummary {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {number} How many measurements there are. */
   get count() {
     return this.#count;

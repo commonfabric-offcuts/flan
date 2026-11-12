@@ -5,52 +5,15 @@
  * `bigint`s (integers), and instances of {@link HashData} (hashes). They are
  * generated from a fixed seed, so every run (and any other implementation's
  * run over the same module) writes the same text. This module is
- * runtime-neutral and imports nothing, so that a benchmark of another
- * implementation (such as the `labs` FVJ1 encoder, under Deno) can import it
- * directly and time the same documents. It also exports what the runners
- * share over the documents: {@link countOf}, which counts a document's
- * values, and {@link valueFrom}, which makes a document into library values,
- * given the library.
+ * runtime-neutral and imports only `HashData.js` beside it, so that a
+ * benchmark of another implementation (such as the `labs` FVJ1 encoder, under
+ * Deno) can import it directly and time the same documents. It also exports
+ * what the runners share over the documents: {@link countOf}, which counts a
+ * document's values, and {@link valueFrom}, which makes a document into
+ * library values, given the library.
  */
 
-/**
- * A hash, as document data: its algorithm's tag and its bytes. (Plain JS has
- * no type for it, as it has `Uint8Array` for `bytes` and `bigint` for
- * integers.)
- */
-export class HashData {
-  /** @type {string} The tag. */
-  #tag;
-
-  /** @type {Uint8Array} The bytes. */
-  #bytes;
-
-  /**
-   * Constructs an instance.
-   *
-   * @param {string} tag The tag.
-   * @param {Uint8Array} bytes The bytes, at least one.
-   */
-  constructor(tag, bytes) {
-    this.#tag   = tag;
-    this.#bytes = bytes;
-    Object.freeze(this);
-  }
-
-  /** @returns {Uint8Array} The bytes. */
-  get bytes() {
-    return this.#bytes;
-  }
-
-  /** @returns {string} The tag. */
-  get tag() {
-    return this.#tag;
-  }
-
-  static {
-    Object.freeze(this);
-  }
-}
+import { HashData } from './HashData.js';
 
 /**
  * Makes a deterministic pseudo-random number generator: Tommy Ettinger's

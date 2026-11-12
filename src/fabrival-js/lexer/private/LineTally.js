@@ -21,6 +21,10 @@ export class LineTally {
 
   // @defaultConstructor
 
+  //
+  // Instance members
+  //
+
   /** @returns {number} The column just past the text so far. */
   get column() {
     return this.#column;

@@ -29,6 +29,10 @@ export class PrimitivePayloadProblem {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {string} The text of the error that reports this problem:
    * `Bad payload for `<type>`: <detail>`.

@@ -53,6 +53,10 @@ export class Base64UrlPayload {
     this.#buffer = Base64UrlPayload.#NO_BYTES;
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {Uint8Array} The bytes, once every run has been added and
    * there is no {@link #problem}: the buffer, or a view of its start, valid
@@ -184,10 +188,8 @@ export class Base64UrlPayload {
 
 
   /**
-   * Indicates whether every run so far has been decoded: whether none so
-   * far has a `+`, `/`, or `=`.
-   *
-   * @returns {boolean} `true` iff so.
+   * @returns {boolean} Whether every run so far has been decoded: whether none
+   * so far has a `+`, `/`, or `=`.
    */
   get isDecoding() {
     return (this.#standardCharacter === null) && !this.#padded;

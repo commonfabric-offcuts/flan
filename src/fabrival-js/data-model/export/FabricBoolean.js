@@ -29,6 +29,10 @@ export class FabricBoolean extends BaseFabricValue {
     this.#value = value;
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {boolean} The value. */
   get value() {
     return this.#value;

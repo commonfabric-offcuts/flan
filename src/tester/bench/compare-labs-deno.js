@@ -22,7 +22,7 @@
 
 import { HashCompareCase } from './HashCompareCase.js';
 import { HashCompareSide } from './HashCompareSide.js';
-import { HashData } from './documents.js';
+import { HashData } from './HashData.js';
 
 /** @type {*} Deno's namespace, which only Deno has. */
 const Deno = globalThis.Deno;

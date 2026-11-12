@@ -18,8 +18,25 @@ which covers what applies to an agent and not to a human contributor.
 Where these guidelines are silent, the conventions of
 [`lactoserv`](https://github.com/danfuzz/lactoserv) and of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project are both consulted.
-Where they agree, that is the convention. A point on which they differ is
-settled explicitly and then recorded in these guidelines.
+Where only one of them speaks to a point, or both do and agree, that is the
+convention. A point on which they differ is settled explicitly and then
+recorded in these guidelines. Consulting `labs` does not adopt the rules this
+project departs from deliberately, which the next section lists.
+
+## Deliberate differences from `labs`
+
+* **Versioned formats and tags.** The formats and tags carry version numbers
+  (`fval1`, `fvj1`, `Bytes@1`), where `labs` designs formats and protocols
+  without them: FVAL names a family of formats, of which
+  [FVAL1](../../manual/formats/fval1/README.md) is the current version, and
+  the version every type tag carries is the data model's convention for
+  evolving the agreement on an [`instance`](../../manual/data-model/instance.md)
+  payload over time.
+* **Timeouts, sleeps, retries, and polling.** `labs` forbids them, for reasons
+  specific to its own setting. They are used here where the task calls for
+  them: the deadline and the pauses with which `TerminalQuery` waits for the
+  terminal's reply, and the pauses before `SyncIoUtil` retries a read or write
+  that a non-blocking descriptor refused.
 
 ## File headers
 
@@ -89,6 +106,17 @@ Its check applies here too: search the added lines of a change for
 `before|used to|previously|no longer|formerly|the alternative|rather than the
 old`, and ask of each hit whether it describes the system in the file or one
 that is gone.
+
+## `TODO` comments
+
+A `TODO` comment names the person on the hook for it, `TODO(<person>):`, and
+then says what the fix is and what it waits on, as a condition on the world:
+`TODO(danfuzz): Remove the portable decoder once every supported host decodes
+in fatal mode.` A `TODO` not written that way is a lint error: ESLint's
+`local/tagged-todo` rule checks the JavaScript, and `scripts/dev-lint` checks
+the Rust and the shell scripts the same way. The form and the advice on the
+text are those of the `labs` project's `docs/development/code-comment-style.md`
+("Not a rollout plan").
 
 ## Self-contained text
 

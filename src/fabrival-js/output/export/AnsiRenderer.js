@@ -72,6 +72,10 @@ export class AnsiRenderer {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {string} The depth. */
   get depth() {
     return this.#depth;

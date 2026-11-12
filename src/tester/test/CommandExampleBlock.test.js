@@ -1,24 +1,14 @@
-import { Example, ExampleBlock } from 'fabrival-tester/lint/ManualExample.js';
+import { CommandExampleBlock } from 'fabrival-tester/lint/CommandExampleBlock.js';
 import { MarkdownDoc } from 'fabrival-tester/lint/MarkdownDoc.js';
 
 /**
  * Finds the example blocks of a page given as lines.
  *
  * @param {Array<string>} lines The page's lines.
- * @returns {Array<ExampleBlock>} The blocks.
+ * @returns {Array<CommandExampleBlock>} The blocks.
  */
 function blocksOf(lines) {
-  return ExampleBlock.allIn(new MarkdownDoc('page.md', lines.join('\n')));
-}
-
-/**
- * Makes an example showing the given output lines.
- *
- * @param {Array<string>} output The output lines.
- * @returns {Example} The example.
- */
-function showing(output) {
-  return new Example(1, 'fvi', output);
+  return CommandExampleBlock.allIn(new MarkdownDoc('page.md', lines.join('\n')));
 }
 
 describe('allIn()', () => {
@@ -104,47 +94,5 @@ describe('allIn()', () => {
     ${'a command continuing past the end'} | ${['```', '$ fvi \'a', '```']}
   `('rejects $what', ({ lines }) => {
     expect(() => blocksOf(lines)).toThrow(/^page\.md:\d+: /);
-  });
-});
-
-describe('continues()', () => {
-  test.each`
-    text                    | expected
-    ${'fvi \'a b\''}        | ${false}
-    ${'fvi \'a'}            | ${true}
-    ${'fvi "a\\"b'}         | ${true}
-    ${'fvi "a\\"b"'}        | ${false}
-    ${'fvi $\'a\\\'b'}      | ${true}
-    ${'fvi $\'a\\\'b\''}    | ${false}
-    ${'fvi \'a\\\''}        | ${false}
-    ${'fvi a \\'}           | ${true}
-    ${'fvi \'a \\'}         | ${true}
-    ${'fvi a\\ b'}          | ${false}
-    ${'echo $?'}            | ${false}
-  `('returns $expected for $text', ({ text, expected }) => {
-    expect(Example.continues(text)).toBe(expected);
-  });
-});
-
-describe('matches()', () => {
-  test('matches the output lines, each with a newline', () => {
-    expect(showing(['a', 'b']).matches('a\nb\n')).toBe(true);
-    expect(showing(['a', 'b']).matches('a\nb')).toBe(false);
-    expect(showing(['a', 'b']).matches('a\nb\nc\n')).toBe(false);
-    expect(showing([]).matches('')).toBe(true);
-    expect(showing([]).matches('x\n')).toBe(false);
-  });
-
-  test('takes regular-expression characters literally', () => {
-    expect(showing(['[1.5]* (x)']).matches('[1.5]* (x)\n')).toBe(true);
-    expect(showing(['[1.5]']).matches('[105]\n')).toBe(false);
-  });
-
-  test('takes `...` as any text, line breaks included', () => {
-    const e = showing(['{', '  a: [...],', '  ...', '}']);
-
-    expect(e.matches('{\n  a: [1, 2],\n  b: 1,\n  c: 2\n}\n')).toBe(true);
-    expect(e.matches('{\n  a: [],\n  \n}\n')).toBe(true);
-    expect(e.matches('{\n  b: [1],\n  c\n}\n')).toBe(false);
   });
 });

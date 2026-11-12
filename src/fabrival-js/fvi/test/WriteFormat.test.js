@@ -72,8 +72,8 @@ describe('WriteFormat', () => {
     ${'xml:compact'}                  | ${'Unknown write format: `xml`.'}
     ${'fval1:tight'}                  | ${'Unknown write-format variant: `tight`.'}
     ${'json:compact,tight'}           | ${'Unknown write-format variant: `tight`.'}
-    ${'compact:prefixed'}             | ${'`compact` is a variant, not a format: write `compact,prefixed` or `fval1:compact,prefixed`.'}
-    ${'simple-indented:prefixed'}     | ${'`simple-indented` is a variant, not a format: write `simple-indented,prefixed` or `fval1:simple-indented,prefixed`.'}
+    ${'compact:prefixed'}             | ${'Unknown write format: `compact`.'}
+    ${'simple-indented:prefixed'}     | ${'Unknown write format: `simple-indented`.'}
     ${'fval1:'}                       | ${'`--write-format` has an empty variant: `fval1:`.'}
     ${'fval1:,compact'}               | ${'`--write-format` has an empty variant: `fval1:,compact`.'}
     ${'fval1:compact,'}               | ${'`--write-format` has an empty variant: `fval1:compact,`.'}

@@ -66,6 +66,10 @@ export class Fvj1Parser {
     }
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Parses the whole text, which must contain exactly one encoded value
    * (with JSON whitespace allowed around it).

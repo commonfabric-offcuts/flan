@@ -6,9 +6,10 @@
  *     node check-examples.js [--jobs=<n>] [--only=<text>] <project-dir> \
  *         <command> [<arg>...]
  *
- * The examples are as `ManualExample` reads them, from every Markdown file
- * in the project (see `DocFiles`); `docs/development/building.md` ("Command
- * examples") says how a page writes one, and how it marks a block to skip.
+ * The examples are as `CommandExampleBlock` reads them, from every Markdown
+ * file in the project (see `DocFiles`); `docs/development/building.md`
+ * ("Command examples") says how a page writes one, and how it marks a block
+ * to skip.
  * `<command>` plus `<arg>`s is how to run `fvi`, as for the conformance
  * runner, whose harness (`ShellHarness`) this uses: `fvi` and `quote` first
  * on the `PATH`, an environment of just `PATH` and `HOME`, and `bash -c`.
@@ -17,10 +18,10 @@
  * directory (also `HOME`) with stdin empty, its commands in order, so that a
  * later command sees an earlier one's effects (`$?` included). Each command's
  * stdout and stderr together, as a terminal would show them, are compared
- * with the lines the page shows (see `Example.matches()`). `pipefail` is off,
- * as in an ordinary shell. An exit status is checked only where the page
- * shows it, as with `echo $?`. `--only` restricts the run to files whose path
- * contains the given text; `--jobs` sets how many blocks run at once
+ * with the lines the page shows (see `CommandExample.matches()`). `pipefail`
+ * is off, as in an ordinary shell. An exit status is checked only where the
+ * page shows it, as with `echo $?`. `--only` restricts the run to files whose
+ * path contains the given text; `--jobs` sets how many blocks run at once
  * (default 8).
  *
  * Exits 0 if every example run matches, 1 if any does not (or a page is
@@ -33,8 +34,8 @@ import { join } from 'node:path';
 import { argv, exit, hrtime } from 'node:process';
 
 import { ShellHarness } from '../conformance/ShellHarness.js';
+import { CommandExampleBlock } from './CommandExampleBlock.js';
 import { DocFiles } from './DocFiles.js';
-import { ExampleBlock } from './ManualExample.js';
 
 /**
  * @type {string} What the script writes after each command, to separate
@@ -48,7 +49,7 @@ const SEPARATOR = '\x1e';
  * stdout, then each command followed by the separator, with the command's
  * status kept as `$?` for the next one.
  *
- * @param {ExampleBlock} block The block.
+ * @param {CommandExampleBlock} block The block.
  * @returns {string} The script.
  */
 function scriptOf(block) {
@@ -81,7 +82,7 @@ function show(text) {
  *
  * @param {ShellHarness} harness The harness.
  * @param {string} workDir The working directory.
- * @param {ExampleBlock} block The block.
+ * @param {CommandExampleBlock} block The block.
  * @returns {Promise<number>} How many examples failed.
  */
 async function runBlock(harness, workDir, block) {
@@ -149,7 +150,7 @@ async function main() {
 
   for (const doc of docs) {
     try {
-      blocks.push(...ExampleBlock.allIn(doc));
+      blocks.push(...CommandExampleBlock.allIn(doc));
     } catch (e) {
       malformed++;
       console.log(`FAIL ${(e instanceof Error) ? e.message : String(e)}`);

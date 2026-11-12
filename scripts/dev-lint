@@ -27,6 +27,10 @@
 # Rust: `cargo fmt --check` and `cargo clippy` (warnings are errors) over the
 # workspace. `--fix` runs `cargo fmt` instead of checking.
 #
+# The JavaScript and Rust sides also check that each `TODO` names its person,
+# `TODO(<person>)`: ESLint in the JavaScript, and a search in the Rust and, on
+# the JavaScript side, in the shell scripts under `scripts/`.
+#
 # `--js`, `--rust`, or `--docs` lints just that side; <path>s imply `--js`.
 #
 # Reaches no network. Checks first that the linter's `npm` packages (as
@@ -113,6 +117,16 @@ fi
 
 errors=0
 
+# Reports each `TODO` in the given files that is not written `TODO(<person>)`,
+# outside a code span, as ESLint's `local/tagged-todo` rule does for the
+# JavaScript. Returns nonzero if there is one.
+function check-todos {
+    if grep -nE '(^|[^`[:alnum:]_])TODO([^(`[:alnum:]_]|$)' "$@"; then
+        echo 'Write a `TODO` as `TODO(<person>): <what and when>`.' 1>&2
+        return 1
+    fi
+}
+
 if (( doRust )); then
     echo '=== Rust'
     if (( doFix )); then
@@ -121,6 +135,9 @@ if (( doRust )); then
         cargo-in-workspace fmt --check || (( errors++ ))
     fi
     cargo-in-workspace clippy --workspace --all-targets -- -D warnings \
+    || (( errors++ ))
+    check-todos -r --include='*.rs' --exclude-dir=target \
+        "${srcDir}/fabrival-rust" \
     || (( errors++ ))
 fi
 
@@ -185,6 +202,9 @@ done
 node "${srcDir}/tester/lint/check-deps.js" --sections \
     "${srcDir}/tester" "${srcDir}/eslint.config.mjs" \
 || (( errors++ ))
+
+# The shell scripts' `TODO`s.
+check-todos -r "${projectDir}/scripts" || (( errors++ ))
 
 if (( errors == 0 )); then
     echo 'No linter errors! Yay!'

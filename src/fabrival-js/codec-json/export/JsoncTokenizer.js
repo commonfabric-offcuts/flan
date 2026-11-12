@@ -12,6 +12,10 @@ import { BaseJsonTokenizer } from '#p/BaseJsonTokenizer';
 export class JsoncTokenizer extends BaseJsonTokenizer {
   // @defaultConstructor
 
+  //
+  // Instance members
+  //
+
   /** @override */
   _impl_skipComment() {
     const stream = this._prot_stream;

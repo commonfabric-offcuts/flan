@@ -49,6 +49,10 @@ export class FigureComparison {
     this.#second = second;
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Adds one measurement.
    *

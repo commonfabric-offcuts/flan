@@ -28,6 +28,10 @@ export class FabricString extends BaseFabricValue {
     this.#value = value;
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {number} The display width, in columns: the cells the string
    * occupies on one line, as {@link TextWidth.of} measures it.

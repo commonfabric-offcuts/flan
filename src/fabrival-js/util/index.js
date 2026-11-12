@@ -1,5 +1,3 @@
-/** Entry point for the `@this/util` package. */
-
 export { Base64Url } from '#x/Base64Url';
 export { Base64UrlProblem } from '#x/Base64UrlProblem';
 export { FormatLimits } from '#x/FormatLimits';

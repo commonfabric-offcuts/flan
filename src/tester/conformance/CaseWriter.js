@@ -4,14 +4,16 @@
  * commands with their expectations, and comments, rendered as text.
  * Runtime-neutral.
  */
-
-/** The writer. */
 export class CaseWriter {
   /** @type {Array<string>} The output lines. */
   #lines = [];
 
   /** @type {Set<string>} The file section names written so far. */
   #names = new Set();
+
+  //
+  // Instance members
+  //
 
   /** @returns {string} The file text. */
   get text() {

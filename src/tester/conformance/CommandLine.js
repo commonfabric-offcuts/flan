@@ -1,11 +1,11 @@
 /**
- * The partial command recognizer for the in-process conformance run: reads a
- * case's command line (which the CLI runner hands to a real shell) in the
- * one shape the library can run without a shell, as `conformance/README.md`
- * documents it: optional `NAME=value` assignments, then `fvi` and its
- * arguments (plain or quoted words), optionally `< <name>` to read a file
- * section on stdin, optionally `| quote`. Anything else is reported as not
- * recognized, and the consumer skips the command.
+ * A case's command line (which the CLI runner hands to a real shell), as the
+ * partial command recognizer for the in-process conformance run reads it: in
+ * the one shape the library can run without a shell, as
+ * `conformance/README.md` documents it: optional `NAME=value` assignments,
+ * then `fvi` and its arguments (plain or quoted words), optionally
+ * `< <name>` to read a file section on stdin, optionally `| quote`. Anything
+ * else is reported as not recognized, and the consumer skips the command.
  *
  * Quoting is the shell's for the forms used here: a single-quoted word is
  * literal; a double-quoted word takes `\"`, `\\`, `\$`, and ``\` `` as
@@ -15,8 +15,6 @@
  * inside double quotes, but not inside single quotes. Any other shell syntax
  * (`$` expansion, backquotes, `;`, `&&`, `>`, globbing) is not recognized.
  */
-
-/** A recognized command line. */
 export class CommandLine {
   /** @type {Map<string, string>} The environment assignments. */
   #env;
@@ -48,6 +46,10 @@ export class CommandLine {
     this.#quoted    = quoted;
     Object.freeze(this);
   }
+
+  //
+  // Instance members
+  //
 
   /** @returns {ReadonlyArray<string>} The arguments to `fvi`. */
   get args() {

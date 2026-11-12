@@ -56,6 +56,10 @@ export class BaseFabricValue {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {string} The name of this value's type, as a plain JS string, one
    * of {@link BaseFabricValue.typeNames}.

@@ -19,6 +19,10 @@ export class FabricUndefined extends BaseFabricValue {
     }
   }
 
+  //
+  // Instance members
+  //
+
   /** @override */
   _impl_equals(other_unused) {
     return true;

@@ -18,10 +18,13 @@ export class HashCompareSide {
   /** @type {string} The implementation and runtime, for the report. */
   #runtime;
 
-  /** @type {(data: *) => *} Makes a value from plain data. */
+  /** @type {(data: *) => *} Function that makes a value from plain data. */
   #valueOf;
 
-  /** @type {(value: *) => Uint8Array} Hashes a value, giving its digest. */
+  /**
+   * @type {(value: *) => Uint8Array} Function that hashes a value, giving
+   * its digest.
+   */
   #digestOf;
 
   /**
@@ -50,6 +53,10 @@ export class HashCompareSide {
     this.#backends = Object.freeze([...backends]);
     Object.freeze(this);
   }
+
+  //
+  // Instance members
+  //
 
   /**
    * Hashes every value of each case.

@@ -44,6 +44,10 @@ export class BaseTokenizer {
     this.#fallback = fallback;
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Indicates whether the text ends before the next token, consuming
    * whatever the context allows before a token (see

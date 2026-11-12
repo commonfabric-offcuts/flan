@@ -26,7 +26,7 @@ export class HashCompareCase {
   /** @type {string} The name. */
   #name;
 
-  /** @type {() => Array<*>} Makes the values. */
+  /** @type {() => Array<*>} Function that makes the values. */
   #make;
 
   /** @type {?ReadonlyArray<*>} The values, once made. */
@@ -44,6 +44,10 @@ export class HashCompareCase {
     this.#make = make;
     Object.freeze(this);
   }
+
+  //
+  // Instance members
+  //
 
   /** @returns {string} The name. */
   get name() {

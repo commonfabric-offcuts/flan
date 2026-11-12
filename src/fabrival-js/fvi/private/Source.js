@@ -42,6 +42,10 @@ export class Source {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {boolean} Whether the text was given on the command line. */
   get hasText() {
     return this.#text !== null;

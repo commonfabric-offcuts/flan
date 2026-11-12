@@ -139,7 +139,7 @@ export class LabsFixtures {
 
   /**
    * Finds and parses a fixture copy among loaded conformance files, as the
-   * generated `CONFORMANCE_FILES` module or `FileLoader` provides them.
+   * generated `CONFORMANCE_FILES` module or `loadFiles()` provides them.
    *
    * @param {Array<{ path: string, text: string }>} files The files.
    * @param {{ name: string }} fixture The fixture.

@@ -22,6 +22,10 @@ export class BaseHasher {
     }
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Feeds bytes in.
    *

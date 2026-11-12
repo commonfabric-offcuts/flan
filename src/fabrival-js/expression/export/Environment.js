@@ -26,6 +26,10 @@ export class Environment {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {ReadonlyArray<string>} The bound names, sorted. */
   get names() {
     return Object.freeze([...this.#bindings.keys()].sort());

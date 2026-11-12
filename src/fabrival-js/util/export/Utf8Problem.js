@@ -34,6 +34,10 @@ export class Utf8Problem {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {number} The 1-based column at the invalid sequence. */
   get column() {
     return this.#column;

@@ -44,6 +44,10 @@ export class FabricKeyPair extends BaseFabricValue {
     this.#privateKey = privateKey;
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {string} The algorithm name. */
   get algorithm() {
     return this.#algorithm.value;

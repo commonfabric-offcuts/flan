@@ -59,6 +59,10 @@ export class WriteFormat {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {string} The format. */
   get format() {
     return this.#format;

@@ -25,6 +25,10 @@ export class SpanKind {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {string} The kind's name. */
   get name() {
     return this.#name;

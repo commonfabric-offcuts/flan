@@ -1,5 +1,5 @@
 import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
-import { CaseUpdater } from 'fabrival-tester/conformance/UpdateCases.js';
+import { CaseUpdater } from 'fabrival-tester/conformance/CaseUpdater.js';
 
 const encoder = new TextEncoder();
 const bytes   = (text) => encoder.encode(text);

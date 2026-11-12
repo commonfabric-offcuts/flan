@@ -62,10 +62,6 @@ export class JsonEntry {
     return this.#value;
   }
 
-  //
-  // Static members
-  //
-
   static {
     Object.freeze(this);
   }

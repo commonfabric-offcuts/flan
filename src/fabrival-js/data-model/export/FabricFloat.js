@@ -25,6 +25,10 @@ export class FabricFloat extends BaseFabricValue {
     this.#value = value;
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {number} The value. */
   get value() {
     return this.#value;

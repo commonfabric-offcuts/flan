@@ -1,12 +1,9 @@
 /**
  * Decoder for the `values` file sections of case files: a sequence of values
- * in FVAL1, concatenated as bytes. Built over the library
- * (whichever copy the caller has: the built tree for the Node tools, the
- * package imports for the in-process tests), so that this tooling does not
- * import the library itself.
+ * in FVAL1, concatenated as bytes. Built over the library (whichever copy the
+ * caller has: the built tree for the Node tools, the package imports for the
+ * in-process tests), so that this tooling does not import the library itself.
  */
-
-/** The decoder. */
 export class ValuesDecoder {
   //
   // Static members

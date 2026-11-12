@@ -85,6 +85,10 @@ export class ValueTokenizer extends BaseTokenizer {
     this.#stringTokenizer     = new StringTokenizer(stream);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Puts the next token scanned in a tag's place, so that a word there may
    * be hierarchical (see the class header), as after an instance opener.

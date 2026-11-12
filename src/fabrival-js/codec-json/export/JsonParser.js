@@ -15,10 +15,6 @@ export class JsonParser extends BaseJsonParser {
     return new JsonTokenizer(stream);
   }
 
-  //
-  // Static members
-  //
-
   static {
     Object.freeze(this);
   }

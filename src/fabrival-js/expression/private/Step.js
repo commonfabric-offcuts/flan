@@ -72,6 +72,10 @@ export class Step {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {ReadonlyArray<BaseFabricValue|Construction>} For the method
    * form, the arguments.

@@ -1,15 +1,11 @@
-/**
- * Loads the conformance case files from disk, in the shape that
- * `CaseFile.parseAll()` takes. Node-only.
- */
-
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 /**
  * Reads all the case files under the given directory, and the fixture copies
- * (`.json`) kept beside them. Paths in the result are relative to that
- * directory, using `/` as the separator, and sorted.
+ * (`.json`) kept beside them, in the shape that `CaseFile.parseAll()` takes.
+ * Paths in the result are relative to that directory, using `/` as the
+ * separator, and sorted. Node-only.
  *
  * @param {string} dir The conformance directory.
  * @returns {Promise<Array<{ path: string, text: string }>>} The files.

@@ -30,6 +30,10 @@ export class Base64UrlTokenizer extends BaseTokenizer {
     this.#whitespaceTokenizer = new WhitespaceTokenizer(stream);
   }
 
+  //
+  // Instance members
+  //
+
   /** @override */
   _impl_skipLeading() {
     this.#whitespaceTokenizer.skip();

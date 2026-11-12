@@ -36,6 +36,10 @@ export class BenchFigure {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {string} The case's name. */
   get name() {
     return this.#name;

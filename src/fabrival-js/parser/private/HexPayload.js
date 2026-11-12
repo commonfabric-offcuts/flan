@@ -46,6 +46,10 @@ export class HexPayload {
     this.#buffer = HexPayload.#NO_BYTES;
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {Uint8Array} The bytes so far, not counting a digit over: the
    * buffer, or a view of its start, valid until the next {@link #add}, and
@@ -79,10 +83,8 @@ export class HexPayload {
   }
 
   /**
-   * Indicates whether a digit over awaits its pair: whether the count of
-   * digits so far is odd.
-   *
-   * @returns {boolean} `true` iff so.
+   * @returns {boolean} Whether a digit over awaits its pair: whether the count
+   * of digits so far is odd.
    */
   get hasDigitOver() {
     return this.#over !== -1;

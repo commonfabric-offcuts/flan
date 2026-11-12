@@ -64,6 +64,10 @@ export class Construction {
     Object.freeze(this);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {ReadonlyArray<string>} The names of the variables this
    * construction's parts refer to, at any depth, each once, in order of

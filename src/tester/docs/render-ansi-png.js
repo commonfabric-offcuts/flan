@@ -34,6 +34,10 @@ const ESC = '\x1b';
  * system colors, a 6x6x6 cube, and a 24-step gray ramp.
  */
 class XtermColors {
+  //
+  // Static members
+  //
+
   /** @type {ReadonlyArray<string>} The sixteen standard colors (xterm). */
   static #STANDARD = Object.freeze([
     '#000000', '#cd0000', '#00cd00', '#cdcd00',
@@ -101,6 +105,10 @@ class SgrState {
 
   /** @type {?string} The background, as a CSS color, or `null` if unset. */
   background = null;
+
+  //
+  // Instance members
+  //
 
   /** @returns {boolean} Whether nothing is set. */
   get isEmpty() {
@@ -175,6 +183,10 @@ class SgrState {
       this.background = color;
     }
   }
+
+  //
+  // Static members
+  //
 
   /**
    * Reads the color of an extended (`38`/`48`) parameter.
@@ -283,6 +295,10 @@ class Options {
 
   /** @type {?string} The input file, or `null` for stdin. */
   file = null;
+
+  //
+  // Static members
+  //
 
   /**
    * Parses the command line.
