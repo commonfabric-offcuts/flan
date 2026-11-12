@@ -1,0 +1,86 @@
+Documentation Guidelines
+========================
+
+How this project writes its documentation: the manual, the development
+documents, and the READMEs. Comments in code follow the
+[coding guidelines](./coding-guidelines/README.md), and one rule there,
+[the project as it is, not as it was](./coding-guidelines/README.md#the-project-as-it-is-not-as-it-was),
+governs documentation as much as code.
+
+## Where things are stated
+
+* The [manual](../manual/README.md) is the authority on the syntaxes, their
+  semantics, the error texts, and `fvi`'s command line. A question the manual
+  leaves open, once settled, is written into the manual page it concerns, with
+  conformance cases to match, not into a README.
+* Each `src/<tree>/README.md` is the authority on what that tree delivers:
+  the library, the CLI, and the environments they run in.
+* The top-level `README.md` is an overview, with pointers and a few examples.
+  It carries no rules, and it is not exhaustive: leaving out something that
+  the manual or a tree's README states is not an omission.
+* The [coding guidelines](./coding-guidelines/README.md) and this page are the
+  authority on how the project is written.
+
+## Live documentation
+
+Every document other than a historical record (below) is live: it describes
+the project as it is, and the work still intended, in the present tense. A
+change to behavior that a live document describes updates the document in the
+same change. A live document does not refer to earlier states of the design,
+or justify a decision by contrast with a past choice; the instances of that
+(a changed term, a sentence that makes sense only against a former design)
+are under
+[the project as it is, not as it was](./coding-guidelines/README.md#the-project-as-it-is-not-as-it-was).
+
+## Historical records
+
+A historical record is left as it was written: the changelog's entries for
+past releases, and dated logs. A sweep for a change of syntax or naming does
+not rewrite them, so the `0.1.0` entry of `CHANGELOG.md` keeps the syntax of
+its release; the changelog records the change in the next release's entry
+instead.
+
+## One statement per rule
+
+A rule is stated once, where it is introduced, and other pages link to it
+rather than restating it, so that a reader learning the system does not meet
+the same corner on every page. Collecting is not restating: the
+[grammar](../manual/formats/fval1/README.md#grammar) gathers the productions
+each type's page gives, and the [limits](../manual/limits.md) page gathers
+limits, each with a link to where it is defined. What does not belong is a
+bare reminder that a rule exists, scattered across pages ("within its size
+limits", "like every primitive, it can also be written in the long-hand
+form"). After writing a sentence of that kind, search the documentation for
+its phrase, and keep only the statement where the rule is introduced.
+
+The motto is an example: the manual's front page introduces it and says where
+it comes from, and anywhere else it is simply named, with no attribution of
+its own.
+
+## Naming things
+
+* Something that has a name in the code is referred to by that name, in
+  backticks, rather than by a paraphrase: "called only by instances of
+  `CharStream.Mark`", not "called only by a mark". This goes for classes,
+  members, files, packages, and options alike, in comments as in documents.
+* The first reference to `labs` in a file (or in a section of a long one)
+  names the organization and links the public home: "the Common Fabric
+  [`labs`](https://github.com/commonfabric/labs) project". After that, `labs`
+  alone does.
+* Flan, the language, is a proper noun, written plainly rather than in
+  backticks (`flan` where a directory name is wanted). `fvi` is one tool that
+  evaluates Flan. What evaluates Flan is the language runtime, or just the
+  runtime. FVAL names the family of native formats and `fval1` its current
+  version, as the [FVAL1](../manual/formats/fval1/README.md) page defines.
+
+## Form
+
+* American English.
+* Markdown, wrapped at 80 columns, with `*` for bullets, `_underscores_` for
+  italics, and backticks for paths and code.
+* Asides go in commas, colons, or parentheses, not dashes.
+* A fenced block whose first line begins with `$ ` is a command example, which
+  `scripts/dev-lint --docs` runs: see "Command examples" in
+  [building](./building.md#command-examples). Such examples belong in the
+  manual; the development documents show commands in plain blocks, without
+  the `$ `.
