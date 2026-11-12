@@ -80,13 +80,15 @@ export class TagSyntax {
   /**
    * @type {number} The longest text that {@link #isTag} and
    * {@link #isUnquotedKey} ask the hand scanner about. Their regexes begin
-   * with the single-component alternative, which V8 runs over an identifier
-   * at about a nanosecond a character after a fixed cost of about 25, where
-   * the scanner costs about three a character (`charCodeAt()` on strings of
-   * mixed representations); so the scanner is the faster of the two up to
-   * about this length, and for every hierarchical or versioned text. The
-   * other predicates' regexes begin with the prefixes, which costs more on
-   * every text, so they ask the scanner about anything up to
+   * with the single-component alternative. The length rests on a measurement
+   * of V8 alone, V8 14.6 (Node 26) in 2026: there, that alternative read an
+   * identifier at under a nanosecond a character after a fixed cost of about
+   * 16 nanoseconds, and the scanner at about one and a half a character after
+   * about 9 (`charCodeAt()` on strings of mixed representations), so the
+   * scanner was the faster of the two up to about this length. Re-measure
+   * before relying on the figures or changing the length. The other
+   * predicates' regexes begin with the prefixes, which costs more on every
+   * text, so they ask the scanner about anything up to
    * {@link #MAX_FAST_LENGTH}.
    */
   static #MAX_FAST_TAG_LENGTH = 10;

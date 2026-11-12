@@ -13,15 +13,16 @@ the conventions for documentation are in the
 working on the project also follows the [agent guidance](./agent-guidance.md),
 which covers what applies to an agent and not to a human contributor.
 
-## Where these guidelines are silent
+## Points these guidelines do not cover
 
-Where these guidelines are silent, the conventions of
+Where these guidelines do not cover a point, the conventions of
 [`lactoserv`](https://github.com/danfuzz/lactoserv) and of the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) project are both consulted.
-Where only one of them speaks to a point, or both do and agree, that is the
-convention. A point on which they differ is settled explicitly and then
-recorded in these guidelines. Consulting `labs` does not adopt the rules this
-project departs from deliberately, which the next section lists.
+[`labs`](https://github.com/commonfabric/labs) project are consulted. If only
+one of them covers the point, that is the convention. If both do and they
+agree, that is the convention. A point on which they differ is settled
+explicitly and then recorded in these guidelines. Consulting `labs` does not
+adopt the rules from which this project departs deliberately; those are
+listed in the next section.
 
 ## Deliberate differences from `labs`
 
@@ -110,7 +111,7 @@ that is gone.
 ## `TODO` comments
 
 A `TODO` comment names the person on the hook for it, `TODO(<person>):`, and
-then says what the fix is and what it waits on, as a condition on the world:
+then states the fix and what it waits on, as a condition on the world:
 `TODO(danfuzz): Remove the portable decoder once every supported host decodes
 in fatal mode.` A `TODO` not written that way is a lint error: ESLint's
 `local/tagged-todo` rule checks the JavaScript, and `scripts/dev-lint` checks
@@ -153,8 +154,8 @@ The manual specifies the syntaxes, the semantics, and `fvi`'s options (see
 [documentation guidelines](../documentation-guidelines.md#where-things-are-stated)).
 Its divergences from JSON, from JavaScript, and from the `labs` data model's
 `value-debug` rendering are deliberate, so resemblance to one of them is never
-by itself a reason for a change; and where the manual is silent or
-contradicts itself, the question is settled on its own terms, not by
+by itself a reason for a change; and where the manual does not cover a
+point or contradicts itself, the question is settled on its own terms, not by
 defaulting to the JSON or JavaScript answer.
 
 * **New Flan syntax.** Flan has an operator-free base syntax, and every other
@@ -251,6 +252,15 @@ a lookup table; otherwise it is the plain form, at the plain form's speed.
 Using a documented host facility where it exists, with a neutral fallback, is
 a different matter and is fine (`Uint8Array.fromBase64()`, `TextDecoder`; see
 "Runtime neutrality" in the [JavaScript guidelines](./javascript.md)).
+
+The one exception is a drastic difference, in orders of magnitude of time or
+memory rather than a modest gain, that no engine-neutral form achieves: then
+code may be shaped to one engine's observed behavior. Such code carries
+a comment naming the engine and the version it was observed on, what was
+measured, and what the plain form would be, so that the claim is not taken
+later for a current fact and can be measured again. `FabricArray`'s
+`#extend()`, which makes a long run of holes by storing at the last index
+and deleting it rather than by setting `length`, is the instance.
 
 ## Caching
 

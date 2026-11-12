@@ -105,8 +105,9 @@ const LONG_RUNS = Object.freeze([
 
 /**
  * @type {ReadonlyArray<{ name: string, input: Input }>} The inputs with many
- *   elements: each after a short run, each after a run long enough that the
- *   engine stores the array as a dictionary, and none after any run.
+ *   elements: each after a short run, each after a run long enough that V8
+ *   stores the array as a dictionary (as observed in V8 14.6, Node 26, in
+ *   2026), and none after any run.
  */
 const MANY_RUNS = Object.freeze([
   { name: 'runs-3x10k', count: 10_000, holes: 3 },

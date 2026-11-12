@@ -344,11 +344,11 @@ Measured with interleaved runs against a build with the regexes alone: the
 predicates are two to three times faster on short texts, and up to twice as
 fast on long identifiers for the predicates whose regexes begin with the
 prefixes (`isUnquoted`, `isTypeTag`); reading and writing FVAL1 records are a
-few percent faster. The scanner reads about three nanoseconds a character
-(`charCodeAt()` on strings of mixed representations), where V8's regex
-engine reads one after a fixed cost of about 25, so the two predicates
-whose regexes begin with the single-component alternative (`isTag`,
-`isUnquotedKey`) ask the scanner only about texts of up to ten characters.
+few percent faster. The two predicates whose regexes begin with the
+single-component alternative (`isTag`, `isUnquotedKey`) ask the scanner only
+about texts of up to ten characters, a cutoff measured on V8 alone; the
+comment on `TagSyntax`'s `#MAX_FAST_TAG_LENGTH` gives the measurement, with
+the engine's version.
 
 ## Placeholder
 

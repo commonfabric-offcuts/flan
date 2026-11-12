@@ -3,9 +3,9 @@ Coding Guidelines: JavaScript
 
 These apply to the JavaScript trees under `src/` (`fabrival-js` and
 `fabrival-js-wasm`). They are adapted from the conventions of the
-[Lactoserv](https://github.com/danfuzz/lactoserv) project. Where this document
-is silent, see
-[where these guidelines are silent](./README.md#where-these-guidelines-are-silent).
+[Lactoserv](https://github.com/danfuzz/lactoserv) project. For a point this
+document does not cover, see
+[points these guidelines do not cover](./README.md#points-these-guidelines-do-not-cover).
 
 ## Basic style and language conformance
 
@@ -47,21 +47,21 @@ blank line follows the last import. `scripts/dev-lint` checks all of this
 
 ### File header comments
 
-Every file has a header comment saying what it is for, except four kinds:
+Every file has a header comment stating what it is for, except four kinds:
 
 * A file that defines a single thing: one class or one function, with the
   imports and the private helpers that serve it. That declaration's own doc
-  comment is the file's documentation, and what a header would say goes there
-  instead, so far as it is contract. A second export, or module-level code
+  comment is the file's documentation, and what a header would state goes
+  there instead, so far as it is contract. A second export, or module-level code
   that does more than serve the one, and the file has a header again. A
   benchmark file (`<Subject>.bench.js`) is a set of cases, and has one.
-* A unit test file (`<Subject>.test.js`), whose name and `describe()`s say
+* A unit test file (`<Subject>.test.js`), whose name and `describe()`s state
   what it tests. One that does something its name would not suggest (runs the
   conformance cases through the library, checks two read modes against each
-  other) has a header saying so. A helper module under `test/` is an ordinary
+  other) has a header stating it. A helper module under `test/` is an ordinary
   file.
-* A re-export barrel, a package's `index.js`; the package's `README.md` says
-  what the package is for.
+* A re-export barrel, a package's `index.js`; the package's `README.md`
+  states what the package is for.
 * A test fixture whose content is the point, since a header would be part of
   that content.
 
@@ -180,10 +180,10 @@ method.
 
 The doc comment of a field or a getter starts with the tag that carries its
 type for the typechecker, `@type {T}` on a field and `@returns {T}` on a
-getter, and then says what it holds in a noun phrase:
+getter, and then states what it holds in a noun phrase:
 `/** @returns {string} The format. */`, `/** @type {boolean} Whether the
-digest has been taken. */`. A field that holds a function says so
-(`Function that makes the value.`) rather than describing it with a verb. This
+digest has been taken. */`. A field that holds a function is described as
+one (`Function that makes the value.`), not with a verb. This
 is the `labs` project's rule for properties
 (`docs/development/code-comment-style.md`, "How one starts"), where
 TypeScript carries the type and the noun phrase stands alone.

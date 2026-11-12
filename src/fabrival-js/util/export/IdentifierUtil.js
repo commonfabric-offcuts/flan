@@ -30,8 +30,12 @@ export class IdentifierUtil {
    * @type {string} Pattern source for the identifier syntax without its
    * length limit, unanchored: for a matcher which is only ever given a text
    * of at most {@link #MAX_LENGTH} characters, in which no identifier can be
-   * too long. V8 runs an unbounded quantifier markedly faster than a bounded
-   * one, and short texts are the common case (see `TagSyntax`).
+   * too long. `TagSyntax` matches a text of at most that length with this
+   * form and a longer one with {@link #PATTERN}, a choice made on a
+   * measurement of V8 alone, V8 14.6 (Node 26) in 2026, not on anything the
+   * language guarantees: there, this form read an identifier of 5 to 100
+   * characters at under a nanosecond a character, and the bounded form at
+   * nearly two. Re-measure before relying on the figures.
    */
   static UNBOUNDED_PATTERN = '[A-Za-z][A-Za-z0-9]*';
 
