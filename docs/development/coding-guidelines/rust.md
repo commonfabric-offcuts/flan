@@ -27,4 +27,6 @@ bottom of the module. Integration tests, when there are any, go in a crate's
 
 ## Placeholder
 
-More to come as the Rust implementation, still a stub, settles its shape.
+The Rust library, the `fvi` CLI, and the WASM component are placeholders,
+yet to be built out: none of them reads, writes, or evaluates anything yet.
+More to come as the implementation settles its shape.
