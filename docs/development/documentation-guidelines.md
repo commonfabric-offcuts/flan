@@ -84,11 +84,15 @@ its own.
   applies to documentation, code comments, and other text recorded in the
   project.
 * The active voice, and "we" for a process. Text that walks a reader through
-  what the code does uses the first-person plural ("We make a longer run by
-  storing at the last index and then deleting that element"), not the
-  passive ("A longer run is made by ..."). This is the rule of the `labs`
-  project's `docs/development/code-comment-style.md` ('The royal "we" for
-  process').
+  what the code does uses the first-person plural, in which "we" is the
+  reader and the code together ("We make a longer run by storing at the last
+  index and then deleting that element"), not the passive ("A longer run is
+  made by ..."). This is the rule of the `labs` project's
+  `docs/development/code-comment-style.md` ('The royal "we" for process').
+  That "we" is not the authors: a statement about how something was decided
+  or measured does not describe what the code does, and is written without
+  it, where the passive is fine ("The ratio is based on a measurement of
+  ...", not "We chose the ratio from ...").
 * Markdown, wrapped at 80 columns, with `*` for bullets, `_underscores_` for
   italics, and backticks for paths and code.
 * A fenced block whose first line begins with `$ ` is a command example, which

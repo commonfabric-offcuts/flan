@@ -80,7 +80,7 @@ export class TagSyntax {
   /**
    * @type {number} The longest text that {@link #isTag} and
    * {@link #isUnquotedKey} ask the hand scanner about. Their regexes begin
-   * with the single-component alternative. We chose the length from a
+   * with the single-component alternative. The length is based on a
    * measurement of V8 14.6 (Node 26, 2026): on that engine, that alternative
    * read an identifier at under a nanosecond a character after a fixed cost
    * of about 16 nanoseconds, and the scanner at about one and a half a

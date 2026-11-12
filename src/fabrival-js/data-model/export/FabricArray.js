@@ -196,8 +196,8 @@ export class FabricArray extends BaseFabricValue {
   /**
    * @type {number} How many slots per element, at most, we visit the storage
    * by index rather than through `Object.keys()`: at this ratio or under,
-   * visiting by index is the cheaper, or close to it. We chose the ratio from
-   * a measurement of V8 14.6 (Node 26, 2026), not from anything the language
+   * visiting by index is the cheaper, or close to it. The ratio is based on
+   * a measurement of V8 14.6 (Node 26, 2026), not on anything the language
    * guarantees. On that engine, visiting a slot by index cost about half a
    * nanosecond while V8 stored the array densely and 25 to 40 once it stored
    * it as a dictionary, and enumerating a present index cost 25 to 160.
@@ -537,9 +537,9 @@ export class FabricArray extends BaseFabricValue {
    * This describes one engine at one version, not JS arrays in general.
    * Measure again before relying on it or extending it: the `array-holes-*`
    * cases in `bench/FabricArray.bench.js` show the difference, in particular
-   * on the input `run-at-end-2^24`, which we read in about 2 microseconds
-   * and no measurable memory this way, and in about 21 milliseconds and
-   * 128 MiB with the plain idiom.
+   * on the input `run-at-end-2^24`, whose read took about 2 microseconds and
+   * no measurable memory this way, and about 21 milliseconds and 128 MiB
+   * with the plain idiom.
    *
    * @param {Array<*>} storage The storage.
    * @param {number} length The length, at least the storage's.
