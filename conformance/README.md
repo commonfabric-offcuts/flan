@@ -146,6 +146,13 @@ $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.txt
 ```
 
+This joining is the harness's and the shell's, not Flan's: it leaves no line
+break in the command's arguments, so it never ends an expression of a program
+the way a line break in Flan text does (see "Expression lists" in the
+manual's [Flan](../docs/manual/flan/README.md#expression-lists) page). A
+program written one expression per line is a `.flan` file section, given with
+`--load-from`.
+
 When the command line ends in `| quote`, the expected output and the
 command's stdout are each read as one string value in FVAL1 and
 compared by content, so an expectation may be split across lines with the

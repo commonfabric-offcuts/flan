@@ -77,9 +77,12 @@ chapter specifies them. The additions:
   [`record`](../data-model/record.md#flan-syntax) page describes. A record
   literal with one is a construction too. In FVAL1, `void` there is a syntax
   error.
-* **Expression lists.** Several expressions separated by `;` are evaluated
-  in order, in one environment, each yielding its own result:
-  `value.type; value.length`.
+* **Expression lists.** Several expressions, one per line or separated by
+  `;`, are evaluated in order, in one environment, each yielding its own
+  result: `value.type; value.length`. In a list, a line break outside every
+  delimiter and comment ends an expression, as the
+  [expression lists](#expression-lists) section describes; everywhere else,
+  it is whitespace, as in FVAL1.
 
 A word inside a literal is still never a variable: `[value]` is a syntax
 error, as it is in FVAL1, and the construction `[(value)]` is how to say it.
@@ -223,11 +226,64 @@ written out instead.
 
 ### Expression lists
 
-An `expressionList` is one or more expressions separated by `;`, with a
-single `;` allowed at the end; it is what a context that evaluates several
-expressions in one environment (such as `fvi`'s command line) accepts, each
-expression being evaluated in order. An empty list, and an empty element
-(`;;`, or a leading `;`), are syntax errors.
+An `expressionList` is one or more expressions, each ended by a line break or
+by a `;`; it is what a context that evaluates several expressions in one
+environment (such as `fvi`'s command line) accepts, each expression being
+evaluated in order.
+
+Outside every unclosed delimiter (`(`, `[`, or `{`), a line break which is not
+inside a comment ends the expression, and stands for a `;`. Nothing else is
+considered: not what comes before the line break, and not what comes after it.
+Inside a delimiter, and inside a comment, a line break is whitespace, as it is
+everywhere else in Flan. To continue an expression across lines, put it in
+parentheses. So:
+
+* A line that begins with `.` does not continue the expression before it,
+  which has ended: the `.` is a syntax error, as it is at the start of any
+  expression. `(value` and then `.length)` on the next line is one
+  expression.
+* A line that begins with `[` or `(` begins a new expression (an array
+  literal, or a parenthesized expression), not a bracket step, nor the
+  arguments of a method named on the line before.
+* An expression that is incomplete at the line break is a syntax error there,
+  as it would be at the end of the text: `value.` at the end of a line has no
+  name after its `.`, and `#Tag@1` no payload.
+* Inside a delimiter, which takes in a parenthesized expression, a part, a
+  bracket step's key, a method's arguments, a form's payload, and every array
+  and record literal, a line break ends nothing. A parenthesized expression or
+  a part holds one expression, never a list.
+* A line break inside a `/* ... */` comment is inside the comment, and ends
+  nothing. The one that ends a `//` comment is not inside it, and ends the
+  expression.
+* A line break is FVAL1's [line
+  break](../formats/fval1/README.md#tokens-whitespace-and-comments): `\n`,
+  `\r`, or `\r\n`.
+
+A `;` ends the expression before it, so that expressions can share a line, and
+a single `;` may end the list. Line breaks between expressions (before the
+first, after a `;`, and after the line break that ended an expression) are
+whitespace, as are blank lines and comments. A `;` must follow an expression
+on its line: an empty list, and an empty element (`;;`, a leading `;`, or a
+`;` that begins a line after an expression a line break ended, which is `;;`
+by the rule above), are syntax errors.
+
+Write a line break between expressions, and `;` only between expressions that
+share a line.
+
+```
+$ fvi '[1, 2, 3].length
+value["a"]; value["b"]
+["c"]
+(value["a"]
+  .type)' <<<'{ a: 1, b: 2 }'
+3
+1
+2
+[
+  "c"
+]
+@integer
+```
 
 ### Examples
 
@@ -258,7 +314,9 @@ appear at all:
 $ fvi '[1, 2, 3].length' <<<'null'
 3
 
-$ fvi '{ a: 1 }["a"]; "漢字".displayWidth; value' <<<'"x"'
+$ fvi '{ a: 1 }["a"]
+"漢字".displayWidth
+value' <<<'"x"'
 1
 4
 "x"
@@ -274,7 +332,8 @@ $ fvi '(1).type; (-42).type' <<<'null'
 @integer
 @integer
 
-$ fvi '(value["a"]).length; ((value)["a"])[1]' <<<'{ a: [1, 2] }'
+$ fvi '(value["a"]).length
+((value)["a"])[1]' <<<'{ a: [1, 2] }'
 2
 2
 
@@ -411,6 +470,10 @@ immediately follows its `#`, and a primitive form's type name its `##`. A
 construction, and so is an `instance` or a `primitiveForm` whose
 `formPayload` expression is anything other than a `literal` with no steps
 (which is the value it spells, as in FVAL1).
+
+In an `expressionList`, a line break outside every unclosed delimiter and
+every comment ends the expression it follows and stands for a `;` (see
+[expression lists](#expression-lists)); every other line break is whitespace.
 
 ## References
 

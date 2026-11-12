@@ -34,6 +34,15 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * part, no `@` part) follows that run, and its length is the distance the
  * scan went. The parser takes such a word as a record key or a tag without
  * testing its text again; only other words reach `TagSyntax`.
+ *
+ * For a statement of a program, which a line break ends, the parser turns on
+ * the tokenizer's line mode ({@link #endAtLineBreaks}): a line break which is
+ * not inside a comment then ends the text, yielding an `end` token at the
+ * line break, which is left unconsumed. Inside a delimiter a line break is
+ * whitespace, so an opening `(`, `[`, or `{` turns the mode off, and the
+ * parser turns it back on where it is again outside every delimiter
+ * ({@link #resumeAtLineBreaks} after a closing `)` that a parser of the value
+ * grammar reads, and {@link #endAtLineBreaks} after anything else).
  */
 export class ValueTokenizer extends BaseTokenizer {
   /**
@@ -73,6 +82,18 @@ export class ValueTokenizer extends BaseTokenizer {
   #sureNumberLength = Math.floor(FabricInteger.SURE_BITS / 4);
 
   /**
+   * @type {boolean} Whether line mode is on: a line break outside a comment
+   * ends the text.
+   */
+  #lineMode = false;
+
+  /**
+   * @type {number} The position of the opening delimiter that last turned
+   * line mode off, or `-1` if none did since {@link #endAtLineBreaks}.
+   */
+  #lineModeOpener = -1;
+
+  /**
    * Constructs an instance.
    *
    * @param {CharStream} stream The stream to tokenize.
@@ -90,6 +111,16 @@ export class ValueTokenizer extends BaseTokenizer {
   //
 
   /**
+   * Turns line mode on (see the class header): from the next token on, a line
+   * break outside a comment ends the text, until an opening delimiter turns
+   * the mode off.
+   */
+  endAtLineBreaks() {
+    this.#lineMode       = true;
+    this.#lineModeOpener = -1;
+  }
+
+  /**
    * Puts the next token scanned in a tag's place, so that a word there may
    * be hierarchical (see the class header), as after an instance opener.
    * The parser calls this right before reading a record key, whose unquoted
@@ -102,13 +133,69 @@ export class ValueTokenizer extends BaseTokenizer {
     this.#afterTagOpen = true;
   }
 
+  /**
+   * Turns line mode back on after the closing delimiter that matches the
+   * opening one at the given position, if that opener is the one that turned
+   * it off; otherwise the delimiter was inside another, and the mode stays
+   * off.
+   *
+   * @param {number} openerPosition The position of the opening delimiter.
+   */
+  resumeAtLineBreaks(openerPosition) {
+    if (openerPosition === this.#lineModeOpener) {
+      this.endAtLineBreaks();
+    }
+  }
+
   /** @override */
   _impl_skipLeading() {
-    this.#whitespaceTokenizer.skip();
+    if (this.#lineMode) {
+      this.#whitespaceTokenizer.skipWithinLine();
+    } else {
+      this.#whitespaceTokenizer.skip();
+    }
   }
 
   /** @override */
   _impl_next() {
+    if (this.#lineMode) {
+      return this.#nextInLineMode();
+    }
+
+    return this.#nextToken();
+  }
+
+  /**
+   * Scans the next token in line mode: an `end` token at a line break, or
+   * else the token, turning the mode off if it is an opening delimiter.
+   *
+   * @returns {Token} The token.
+   */
+  #nextInLineMode() {
+    const c = this._prot_stream.peek();
+
+    if ((c === '\n') || (c === '\r')) {
+      return this._prot_token('end', null);
+    }
+
+    const token = this.#nextToken();
+
+    if ((token.kind === 'punctuation')
+        && ValueTokenizer.#OPENERS.includes(token.text)) {
+      this.#lineMode       = false;
+      this.#lineModeOpener = token.position;
+    }
+
+    return token;
+  }
+
+  /**
+   * Scans the next token, with the stream at its first character, keeping
+   * track of a tag's place.
+   *
+   * @returns {Token} The token.
+   */
+  #nextToken() {
     const position = this._prot_stream.tokenStart;
 
     if (this.#afterTagOpen) {
@@ -338,6 +425,9 @@ export class ValueTokenizer extends BaseTokenizer {
    * of this package use it too.
    */
   static PUNCTUATION_SET = new PunctuationSet(ValueTokenizer.PUNCTUATION);
+
+  /** @type {ReadonlyArray<string>} The opening delimiters. */
+  static #OPENERS = Object.freeze(['(', '[', '{']);
 
   /** @type {RegExp} Run regex for the characters that can be in a number. */
   static #NUMBER_RUN_REGEX = /[0-9A-Za-z_.+-]*/y;

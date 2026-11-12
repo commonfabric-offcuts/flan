@@ -34,7 +34,7 @@ exit 2
 $ fvi '1)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:2: Unexpected token `)`; expected `[`, `.`, `;`, or end of expression.
+fvi: Invalid expression: 1:2: Unexpected token `)`; expected `[`, `.`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2
@@ -58,7 +58,7 @@ exit 2
 $ fvi '(1))' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:4: Unexpected token `)`; expected `[`, `.`, `;`, or end of expression.
+fvi: Invalid expression: 1:4: Unexpected token `)`; expected `[`, `.`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2

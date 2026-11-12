@@ -5,9 +5,10 @@ import { CharStream } from '@this/lexer';
  * Tokenizer for whitespace and comments: the one lexical rule that several
  * contexts share. It produces no tokens; {@link #skip} consumes what is at the
  * stream's current position and stops at the first character that is neither
- * whitespace nor the start of a comment. A tokenizer whose tokens may be
- * preceded by whitespace and comments composes one of these; a parser uses
- * one directly before a character-level decision.
+ * whitespace nor the start of a comment, and {@link #skipWithinLine} does the
+ * same but stops at a line break outside a comment. A tokenizer whose tokens
+ * may be preceded by whitespace and comments composes one of these; a parser
+ * uses one directly before a character-level decision.
  */
 export class WhitespaceTokenizer {
   /** @type {CharStream} The stream. */
@@ -55,24 +56,66 @@ export class WhitespaceTokenizer {
       if (next === '/') {
         stream.skipRun(WhitespaceTokenizer.#LINE_COMMENT_RUN_REGEX);
       } else if (next === '*') {
-        const start = stream.position;
-
-        stream.advance(2);
-        for (;;) {
-          stream.skipRun(WhitespaceTokenizer.#NOT_STAR_RUN_REGEX);
-          if (stream.startsWith('*/')) {
-            break;
-          } else if (stream.atEnd) {
-            throw FabrivalSyntaxError.unterminatedBlockComment(
-              stream.locationAt(start));
-          }
-          stream.advance(); // A `*` not followed by `/`.
-        }
-        stream.advance(2);
+        this.#skipBlockComment();
       } else {
         return;
       }
     }
+  }
+
+  /**
+   * Skips whitespace and comments at the stream's current position, as
+   * {@link #skip} does, except that it stops at a line break which is not
+   * inside a comment: one in the whitespace, or the one that ends a `//`
+   * comment. A line break inside a block comment is skipped with the
+   * comment. Throws on an unterminated block comment.
+   *
+   * @throws {FabrivalSyntaxError} Thrown if a block comment never ends.
+   */
+  skipWithinLine() {
+    const stream = this.#stream;
+
+    for (;;) {
+      stream.skipRun(WhitespaceTokenizer.#LINE_WHITESPACE_RUN_REGEX);
+
+      if (stream.peek() !== '/') {
+        return;
+      }
+
+      const next = stream.peek(1);
+
+      if (next === '/') {
+        // The run stops at the line break, which the next round stops at.
+        stream.skipRun(WhitespaceTokenizer.#LINE_COMMENT_RUN_REGEX);
+      } else if (next === '*') {
+        this.#skipBlockComment();
+      } else {
+        return;
+      }
+    }
+  }
+
+  /**
+   * Skips a block comment, with the stream at its `/*`.
+   *
+   * @throws {FabrivalSyntaxError} Thrown if the comment never ends.
+   */
+  #skipBlockComment() {
+    const stream = this.#stream;
+    const start  = stream.position;
+
+    stream.advance(2);
+    for (;;) {
+      stream.skipRun(WhitespaceTokenizer.#NOT_STAR_RUN_REGEX);
+      if (stream.startsWith('*/')) {
+        break;
+      } else if (stream.atEnd) {
+        throw FabrivalSyntaxError.unterminatedBlockComment(
+          stream.locationAt(start));
+      }
+      stream.advance(); // A `*` not followed by `/`.
+    }
+    stream.advance(2);
   }
 
   //
@@ -84,6 +127,12 @@ export class WhitespaceTokenizer {
    * a line break.
    */
   static #LINE_COMMENT_RUN_REGEX = /[^\n\r]*/y;
+
+  /**
+   * @type {RegExp} Run regex for whitespace other than a line break's
+   * characters.
+   */
+  static #LINE_WHITESPACE_RUN_REGEX = /[ \t]*/y;
 
   /**
    * @type {RegExp} Run regex for the inside of a block comment up to a `*`,

@@ -79,7 +79,8 @@ export class LangValueParser extends BaseValueParser {
    * Parses the payload in parentheses of an instance or a primitive form,
    * after the `(`: an expression, then the `)`. An expression which is a
    * literal with no steps is the value it spells; any other is a part, at
-   * the given position.
+   * the given position. The `)` turns the tokenizer's line mode back on as a
+   * part's does (see {@link #_impl_parsePart}).
    *
    * @override
    * @param {string} position The position: `instancePayload` or
@@ -91,6 +92,7 @@ export class LangValueParser extends BaseValueParser {
     const expression = this._impl_parseExpression();
 
     this._prot_expectPunctuation(')');
+    this._prot_tokenizer.resumeAtLineBreaks(mark.position - 1);
 
     if ((expression.stepCount === 0)
         && (expression.base instanceof BaseFabricValue)) {
@@ -102,7 +104,9 @@ export class LangValueParser extends BaseValueParser {
   }
 
   /**
-   * Parses a part, after its `(`: an expression, then the `)`.
+   * Parses a part, after its `(`: an expression, then the `)`. If the `(`
+   * turned the tokenizer's line mode off (see `ValueTokenizer`), the `)`
+   * turns it back on, since what follows is outside the part again.
    *
    * @override
    * @param {string} position The position.
@@ -113,6 +117,7 @@ export class LangValueParser extends BaseValueParser {
     const expression = this._impl_parseExpression();
 
     this._prot_expectPunctuation(')');
+    this._prot_tokenizer.resumeAtLineBreaks(mark.position - 1);
 
     return new Part(position, `(${mark.textSince()}`, expression);
   }

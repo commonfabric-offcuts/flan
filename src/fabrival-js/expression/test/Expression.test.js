@@ -99,12 +99,118 @@ describe('parseList()', () => {
     expect(() => Expression.parseList('value.type; value['))
       .toThrow('1:19: Expected a string or integer key.');
     expect(() => Expression.parseList('value value'))
-      .toThrow('Unexpected token `value`; expected `[`, `.`, `;`, or end of expression.');
+      .toThrow('1:7: Unexpected token `value`; expected `[`, `.`, `;`, a line break, or end of expression.');
   });
 
   test('`parse()` takes exactly one expression', () => {
     expect(() => Expression.parse('value; value'))
       .toThrow('Unexpected token `;`; expected `[`, `.`, or end of expression.');
+  });
+});
+
+describe('line breaks in an expression list', () => {
+  /**
+   * Parses a list and gets the text of each expression's result, compact.
+   *
+   * @param {string} text The list.
+   * @returns {Array<string>} The results.
+   */
+  const results = (text) => Expression.parseList(text).map((e) =>
+    Fval1Stringifier.stringify(e.evaluate(env('{ a: [1, 2], b: "xy" }')),
+      Fval1Stringifier.COMPACT));
+
+  test.each`
+    text                                    | expected
+    ${'value["a"]\nvalue["b"]'}             | ${['[1,2]', '"xy"']}
+    ${'value["a"]\r\nvalue["b"]'}           | ${['[1,2]', '"xy"']}
+    ${'value["a"]\rvalue["b"]'}             | ${['[1,2]', '"xy"']}
+    ${'value["a"]\n\n\nvalue["b"]'}         | ${['[1,2]', '"xy"']}
+    ${'\n// c\nvalue.size\n\n// d\n'}       | ${['2']}
+    ${'value.size; value.type\nvalue["b"]'} | ${['2', '@record', '"xy"']}
+    ${'value.size;\nvalue.type'}            | ${['2', '@record']}
+    ${'value.size // c\nvalue.type'}        | ${['2', '@record']}
+  `('a line break ends an expression: $text', ({ text, expected }) => {
+    expect(results(text)).toStrictEqual(expected);
+  });
+
+  test.each`
+    text                    | expected
+    ${'value\n[1, 2]'}      | ${['{a:[1,2],b:"xy"}', '[1,2]']}
+    ${'value\n["b"]'}       | ${['{a:[1,2],b:"xy"}', '["b"]']}
+    ${'value["a"]\n(3)'}    | ${['[1,2]', '3']}
+    ${'value.size\n.5'}     | ${['2', '0.5']}
+  `('a line that begins with `[` or `(` begins a new expression: $text', ({ text, expected }) => {
+    expect(results(text)).toStrictEqual(expected);
+  });
+
+  test('a `(` on the line after a method name is not its call', () => {
+    expect(Expression.parseList('value.hashUsing\n(@fid1)').length).toBe(2);
+    expect(() => results('value.hashUsing // c\n(@fid1)'))
+      .toThrow('In step `.hashUsing`: Cannot get `.hashUsing` of a value of type `record`.');
+  });
+
+  test.each`
+    text                                       | expected
+    ${'value["a"][\n0\n]'}                     | ${['1']}
+    ${'(value\n["b"]\n.length)'}               | ${['2']}
+    ${'[\n1,\n(value\n.size)\n]'}              | ${['[1,2]']}
+    ${'{\nn: (value\n["b"])\n}'}               | ${['{n:"xy"}']}
+    ${'#T@1(\nvalue\n.size\n)'}                | ${['#T@1(2)']}
+    ${'##epochDay(\nvalue.size\n)'}            | ${['##epochDay(2)']}
+    ${'#T@1 [\n1\n]'}                          | ${['#T@1[1]']}
+    ${'value.hashUsing(\n@fid1\n).bytes.length'} | ${['32']}
+    ${'value /* a\nb */ .size'}                | ${['2']}
+  `('a line break inside a delimiter or a block comment is whitespace: $text', ({ text, expected }) => {
+    expect(results(text)).toStrictEqual(expected);
+  });
+
+  test.each`
+    text                      | message
+    ${'value\n.size'}         | ${'2:1: Unexpected token `.`; expected a variable or a literal.'}
+    ${'[1, 2]\n.length'}      | ${'2:1: Unexpected token `.`; expected a variable or a literal.'}
+    ${'value.\nsize'}         | ${'1:7: Expected an identifier or a string.'}
+    ${'value. // c\nsize'}    | ${'1:12: Expected an identifier or a string.'}
+    ${'#T@1\n(1)'}            | ${'1:5: Expected `(`, `[`, or `{`.'}
+    ${'#(@T@1)\n(1)'}         | ${'1:8: Expected `(`, `[`, or `{`.'}
+    ${'##epochDay\n(1)'}      | ${'1:11: Expected `(`, `[`, or `{`.'}
+    ${'#0x\n[00]'}            | ${'1:4: Expected `[`.'}
+    ${'value\n)'}             | ${'2:1: Unexpected token `)`; expected a variable or a literal.'}
+  `('an expression incomplete at a line break is an error there: $text', ({ text, message }) => {
+    expect(() => Expression.parseList(text)).toThrow(message);
+  });
+
+  test.each`
+    text                   | message
+    ${'value;\n;value'}    | ${'2:1: Unexpected token `;`; expected a variable or a literal.'}
+    ${'value\n;value'}     | ${'2:1: Unexpected token `;`; expected a variable or a literal.'}
+    ${'value\n;'}          | ${'2:1: Unexpected token `;`; expected a variable or a literal.'}
+    ${';\nvalue'}          | ${'1:1: Unexpected token `;`; expected a variable or a literal.'}
+    ${'\n\n'}              | ${'3:1: Expected a variable or a literal.'}
+    ${'// c\n'}            | ${'2:1: Expected a variable or a literal.'}
+  `('a `;` must follow an expression on its line: $text', ({ text, message }) => {
+    expect(() => Expression.parseList(text)).toThrow(message);
+  });
+
+  test.each`
+    text                         | message
+    ${'value value'}             | ${'1:7: Unexpected token `value`; expected `[`, `.`, `;`, a line break, or end of expression.'}
+    ${'value /* c */ value'}     | ${'1:15: Unexpected token `value`; expected `[`, `.`, `;`, a line break, or end of expression.'}
+    ${'value["a"] (1)'}          | ${'1:12: Unexpected token `(`; expected `[`, `.`, `;`, a line break, or end of expression.'}
+    ${'(value\nvalue)'}          | ${'2:1: Unexpected token `value`; expected `[`, `.`, or `)`.'}
+  `('two expressions on one line need a `;`: $text', ({ text, message }) => {
+    expect(() => Expression.parseList(text)).toThrow(message);
+  });
+
+  test('reads the same from text delivered a character at a time', () => {
+    const text = 'value["a"]\r\n( value\n.size ) /* c\r */ .type\n["b"]\n(1);2';
+    const list = Expression.parseList(text[Symbol.iterator]());
+
+    expect(list.map((e) => e.stepCount)).toStrictEqual([1, 1, 0, 0, 0]);
+  });
+
+  test('`parse()` takes a line break as whitespace', () => {
+    expect(Expression.parse('value\n["a"]\n.length').stepCount).toBe(2);
+    expect(Expression.parse('value.hashUsing\n(@fid1)').stepCount).toBe(1);
   });
 });
 

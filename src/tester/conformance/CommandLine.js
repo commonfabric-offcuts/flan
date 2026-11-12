@@ -249,6 +249,9 @@ export class CommandLine {
           push(text[i + 1]);
           i += 2;
         }
+      } else if ((c === '$') || (c === '`')) {
+        // Expansion, including `$'...'` quoting, which this does not read.
+        return null;
       } else {
         push(c);
         i++;

@@ -90,6 +90,11 @@ The location is a 1-based line and column within the text being parsed.
     follows: an `Expected ...` message at the end of the text, or an
     unterminated string. This is the position past the last character,
     including any trailing whitespace and comments.
+    In an expression list, a line break that ends an expression (see
+    [expression lists](./README.md#expression-lists)) is the end of that
+    expression's text: something required and missing there is reported in
+    the `Expected` form, located at the line break, past any whitespace and
+    comments before it on its line.
   * **The start of the construct**, for an unterminated block comment (the
     `/*`), and for something missing inside a token being formed: the name
     after `@` in a symbol (located just past the `@`), or the `{` after `\u`
@@ -111,7 +116,8 @@ it reports depends on whether a token is present in its place:
   the report when a wrong token is present, even when what was required is a
   single specific token (`{a}` reports ``Unexpected token `}`; expected `:`.``).
 * `Expected <what>.` -- Nothing is present: the text ends where something is
-  required. Also used for the cases of something missing right after a
+  required (or, in an expression list, a line break ends the expression
+  there). Also used for the cases of something missing right after a
   marker (after `@` in a symbol, after `#` in an instance, after `##` in a
   primitive form, and after `\u`), where the text that follows is not what
   the marker needs.
@@ -158,8 +164,9 @@ between the backticks instead, so a string shows with its double quotes, as in
     such as `;` or `)`).
   * `` `[`, `.`, or end of expression `` -- after a step in an expression,
     when what follows begins none of those; in an expression list, `` `[`,
-    `.`, `;`, or end of expression ``; inside parentheses, `` `[`, `.`, or
-    `)` `` (where the end of the text is the `Expected` form).
+    `.`, `;`, a line break, or end of expression ``; inside parentheses,
+    `` `[`, `.`, or `)` `` (where the end of the text is the `Expected`
+    form).
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
   * `an identifier or a string` -- after `.` in an expression, where the

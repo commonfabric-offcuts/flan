@@ -194,7 +194,9 @@ export class Expression {
   static #NO_VARIABLES = Object.freeze([]);
 
   /**
-   * Parses expression text.
+   * Parses the text of one expression. A line break in it is whitespace like
+   * any other, since only an expression list ends an expression at one (see
+   * {@link #parseList}).
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
@@ -213,9 +215,11 @@ export class Expression {
   }
 
   /**
-   * Parses expression-list text: one or more expressions separated by `;`,
-   * with a single `;` allowed at the end, per the manual's Flan page.
-   * An empty list, or an empty element, is a syntax error.
+   * Parses expression-list text, per the manual's Flan page: one or more
+   * expressions, each ended by a `;` or by a line break outside every
+   * delimiter and comment, with a single `;` allowed at the end. Line breaks
+   * between expressions are whitespace. An empty list, or an empty element,
+   * is a syntax error.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
@@ -412,22 +416,42 @@ export class Expression {
 
     /**
      * Parses one expression: through the end of the text; or, when in a
-     * list, through the `;` or end of text that follows it; or, when inside
-     * parentheses, through the `)` that closes them. The `;` or `)` is left
-     * unconsumed.
+     * list, through the `;`, line break, or end of text that ends it; or,
+     * when inside parentheses, through the `)` that closes them. What ends
+     * it (the `;`, the line break, or the `)`) is left unconsumed.
      *
-     * @param {boolean} inList Whether a `;` may end the expression.
+     * In a list, the tokenizer is in line mode wherever the expression is
+     * outside every delimiter, so that a line break there (one outside a
+     * comment) reads as the end of the text: after a complete expression it
+     * ends the expression, and anywhere else the expression is incomplete,
+     * the error for the end of the text. Inside a delimiter, and in an
+     * expression that is not in a list, a line break is whitespace.
+     *
+     * @param {boolean} inList Whether the expression is one of a list, which
+     *   a `;` or a line break may end.
      * @param {boolean} [inParens] Whether a `)` ends the expression (and
      *   the end of the text is an error).
      * @returns {{ base: Variable|BaseFabricValue|Construction|Expression,
      *   steps: Array<Step> }} The base and the steps.
      */
     parseExpression(inList, inParens = false) {
+      const tokenizer = this._prot_tokenizer;
+
+      if (inList) {
+        // Line breaks before the expression are whitespace.
+        this._prot_skipWhitespace();
+        tokenizer.endAtLineBreaks();
+      }
+
       const base  = this.#parseBase();
       const steps = [];
       const ends  = Parser.#stepEnds(inList, inParens);
 
       for (;;) {
+        if (inList) {
+          tokenizer.endAtLineBreaks();
+        }
+
         const next = this._prot_peek();
 
         if ((inList && next.isPunctuation(';'))
@@ -463,17 +487,16 @@ export class Expression {
     }
 
     /**
-     * Consumes a `;` separator after an expression in a list, telling whether
-     * another expression follows it: `false` at the end of the text (with or
-     * without a trailing `;`), `true` when more text follows a `;`.
+     * Consumes what ends an expression in a list, a `;` or a line break, and
+     * the whitespace and comments after it, telling whether another
+     * expression follows: `false` at the end of the text (with or without a
+     * trailing `;`), `true` when more text follows.
      *
      * @returns {boolean} Whether another expression follows.
      */
     consumeSeparator() {
-      if (this._prot_consumePunctuation(';') === null) {
-        // `parseExpression()` stopped at the end of the text.
-        return false;
-      }
+      this._prot_consumePunctuation(';');
+      this._prot_skipWhitespace();
 
       return this._prot_peek().kind !== 'end';
     }
@@ -660,7 +683,7 @@ export class Expression {
       if (inParens) {
         return '`[`, `.`, or `)`';
       } else if (inList) {
-        return '`[`, `.`, `;`, or end of expression';
+        return '`[`, `.`, `;`, a line break, or end of expression';
       } else {
         return '`[`, `.`, or end of expression';
       }
