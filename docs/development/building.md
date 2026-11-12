@@ -278,6 +278,32 @@ the network; see "No networking" above. The two caches outside `out` that
 `scripts/dev-install-deps` fills (Playwright's and Cargo's) are shared by
 every checkout on the machine.
 
+## Checking a change
+
+```
+scripts/dev-check [--full]
+```
+
+Runs the checks that a change gets before it is merged, each of them one of
+the scripts described below, stopping at the first that fails.
+
+* Without `--full`, it runs the everyday set, which takes about two minutes:
+  it builds the JS trees and the standalone binary, lints, typechecks, runs
+  the unit tests, and runs the conformance suite against the standalone
+  binary. Almost all of the time of the full set is the conformance suite,
+  which starts a process for each of its commands, and the standalone binary
+  is the faster of the two JS targets to run it against.
+* With `--full`, it runs the whole set, which takes several times as long and
+  is worth running about once a day: it builds everything, the Rust tree
+  included, and after the everyday set it also runs the conformance suite
+  against the JS build, checks that the suite's updater has nothing to
+  update, and regenerates the cases made from the `labs` fixtures.
+
+A change calls for a step of the full set by itself when that step is about
+what the change touches: the fixture sync after a change to the importers or
+the fixtures, and the conformance suite against the JS build after a change
+that could behave differently in the two builds.
+
 ## Linting
 
 ```

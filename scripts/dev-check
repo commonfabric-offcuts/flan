@@ -1,0 +1,89 @@
+#!/bin/bash
+#
+# Runs the checks that a change gets before it is merged.
+#
+#     scripts/dev-check [--full]
+#
+# Without `--full`, runs the everyday set, which takes about two minutes:
+# builds the JS trees and the standalone binary, then lints, typechecks,
+# runs the unit tests, and runs the conformance suite against the standalone
+# binary (the faster of the two JS targets to run it against).
+#
+# `--full` runs the whole set, which takes several times as long, and is
+# worth running about once a day: it builds everything (the Rust tree
+# included), and after the everyday set it also runs the conformance suite
+# against the JS build, checks that the suite's updater has nothing to
+# update, and regenerates the cases made from the `labs` fixtures (which
+# changes files only if the fixtures or their importers changed).
+#
+# Stops at the first step that fails, with that step's exit status. Each
+# step is one of the other `dev-*` scripts, which see for what each needs.
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+doFull=0
+
+for arg in "$@"; do
+    case "${arg}" in
+        --full) doFull=1 ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+
+#
+# Helper functions
+#
+
+# Runs one step, a `dev-*` script with arguments, and exits if it fails.
+function run-step {
+    local started="${SECONDS}"
+
+    echo "=== scripts/$*"
+    "${projectDir}/scripts/$1" "${@:2}" || {
+        local status="$?"
+        echo "Failed: scripts/$*" 1>&2
+        exit "${status}"
+    }
+    echo "=== Done in $(( SECONDS - started )) s: scripts/$*"
+    echo ''
+}
+
+
+#
+# Main script
+#
+
+if (( doFull )); then
+    run-step dev-build
+fi
+
+run-step dev-build --js --sea
+run-step dev-lint
+run-step dev-typecheck
+run-step dev-test
+run-step dev-conformance --sea
+
+if (( doFull )); then
+    run-step dev-conformance --js
+    run-step dev-conformance --update --js
+    run-step dev-sync-labs-fixtures
+fi
+
+if (( doFull )); then
+    echo "All checks passed (full set) in ${SECONDS} s."
+else
+    echo "All checks passed (everyday set) in ${SECONDS} s."
+fi
