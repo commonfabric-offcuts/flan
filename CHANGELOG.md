@@ -19,6 +19,13 @@ Changelog
 * **Flan hash literals**: a hash literal no longer takes a computed payload
   (`[: fid1: (bytes) :]`); its payload is digits only. Its tag may still be a
   part.
+* **FVJ1 hole counts**: a `/hole` count is checked as written. It must be a
+  positive integer in digits alone, so `2.0`, `2e0`, and
+  `4294967295.0000001` are refused (`` `/hole` must be a positive
+  integer. ``), and a count too large for the array limit is refused by its
+  digits, not by its rounded value.
+* **Library**: `FabricGlobals.from()` refuses a hole in `argv` or `args` at
+  the first one, in time that does not depend on the array's length.
 
 ## 0.1.0 (2026-10-31)
 

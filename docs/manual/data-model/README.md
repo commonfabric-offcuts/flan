@@ -354,11 +354,11 @@ Every type additionally has the universal accessors `.type`, `.hash`, and
 These types are under consideration but not yet defined. The syntaxes shown are
 possibilities, not commitments.
 
-* `set`: an unordered collection of distinct values, with a syntax not yet
-  chosen.
+* `set`: an unordered collection of distinct values, possibly written
+  `#[item, item]`.
 * `map`: an unordered collection of key-value pairs where the keys may be any
   value (unlike `record`, whose keys are strings), possibly written
-  `{: key: value, key: value :}`.
+  `#{key: value, key: value}`.
 
 ## References
 
