@@ -26,6 +26,10 @@ Changelog
   digits, not by its rounded value.
 * **Library**: `FabricGlobals.from()` refuses a hole in `argv` or `args` at
   the first one, in time that does not depend on the array's length.
+* **Flan `void` entries**: a record literal may give `void` as a property's
+  value, `{ <key>: void }`, meaning that the record has no property with
+  that key. Entries apply in order, the last for a key deciding, and such a
+  literal is a construction. FVAL1 does not accept it.
 
 ## 0.1.0 (2026-10-31)
 
