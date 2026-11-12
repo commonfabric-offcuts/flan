@@ -81,7 +81,8 @@ its own.
   "speak", "say", "know", "want", or "talk about" anything, and is not
   "silent": where a literal verb exists ("states", "covers", "has a rule
   for", "does not cover"), it is used rather than a figure of speech. This
-  applies to code comments and error messages as much as to documents.
+  applies to documentation, code comments, and other text recorded in the
+  project.
 * Markdown, wrapped at 80 columns, with `*` for bullets, `_underscores_` for
   italics, and backticks for paths and code.
 * A fenced block whose first line begins with `$ ` is a command example, which

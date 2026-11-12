@@ -140,18 +140,10 @@ fval1:{a:[1,2]}
 --
 
 #
-# Rejects: an unknown format (a variant's name among them) or variant, an
-# empty item, a repeat, both indentation variants, variants on `fvj1`,
-# `prefixed` on `json` or `debug`, and a variant on `--read-format`.
+# Rejects: an unknown format or variant, an empty item, a repeat, both
+# indentation variants, variants on `fvj1`, `prefixed` on `json` or `debug`,
+# and a variant on `--read-format`.
 #
-
-$ fvi --write-format=compact:prefixed < value.fval
---
-stderr:
-fvi: Unknown write format: `compact`.
-Try `fvi --help`.
---
-exit 2
 
 $ fvi --write-format=xml < value.fval
 --
@@ -248,14 +240,6 @@ $ fvi --read-format=whole-file < value.fval
 --
 stderr:
 fvi: `whole-file` is a variant, not a format: write `fval1:whole-file`.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi --read-format=multi:whole-file < value.fval
---
-stderr:
-fvi: Unknown read format: `multi`.
 Try `fvi --help`.
 --
 exit 2

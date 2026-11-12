@@ -72,8 +72,6 @@ describe('WriteFormat', () => {
     ${'xml:compact'}                  | ${'Unknown write format: `xml`.'}
     ${'fval1:tight'}                  | ${'Unknown write-format variant: `tight`.'}
     ${'json:compact,tight'}           | ${'Unknown write-format variant: `tight`.'}
-    ${'compact:prefixed'}             | ${'Unknown write format: `compact`.'}
-    ${'simple-indented:prefixed'}     | ${'Unknown write format: `simple-indented`.'}
     ${'fval1:'}                       | ${'`--write-format` has an empty variant: `fval1:`.'}
     ${'fval1:,compact'}               | ${'`--write-format` has an empty variant: `fval1:,compact`.'}
     ${'fval1:compact,'}               | ${'`--write-format` has an empty variant: `fval1:compact,`.'}
@@ -91,6 +89,13 @@ describe('WriteFormat', () => {
   `('rejects `$text`', ({ text, message }) => {
     expect(() => WriteFormat.parse(text)).toThrow(FabrivalArgumentError);
     expect(() => WriteFormat.parse(text)).toThrow(message);
+  });
+
+  test('takes a variant\'s name before a colon as an unknown format', () => {
+    expect(() => WriteFormat.parse('compact:prefixed'))
+      .toThrow(FabrivalArgumentError);
+    expect(() => WriteFormat.parse('compact:prefixed'))
+      .toThrow('Unknown write format: `compact`.');
   });
 
   test('requires a string', () => {

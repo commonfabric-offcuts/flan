@@ -22,7 +22,8 @@ one of them covers the point, that is the convention. If both do and they
 agree, that is the convention. A point on which they differ is settled
 explicitly and then recorded in these guidelines. Consulting `labs` does not
 adopt the rules from which this project departs deliberately; those are
-listed in the next section.
+listed under
+[deliberate differences from `labs`](#deliberate-differences-from-labs).
 
 ## Deliberate differences from `labs`
 
