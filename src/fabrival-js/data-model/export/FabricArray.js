@@ -194,14 +194,14 @@ export class FabricArray extends BaseFabricValue {
   static MAX_LENGTH = 2 ** 32 - 1;
 
   /**
-   * @type {number} How many slots per element, at most, the storage is
-   * visited by index rather than through `Object.keys()`: at this ratio or
-   * under, visiting by index is the cheaper, or close to it. The ratio rests
-   * on a measurement of V8 alone, V8 14.6 (Node 26) in 2026, not on anything
-   * the language guarantees: there, visiting a slot by index cost about half a
+   * @type {number} How many slots per element, at most, we visit the storage
+   * by index rather than through `Object.keys()`: at this ratio or under,
+   * visiting by index is the cheaper, or close to it. We chose the ratio from
+   * a measurement of V8 14.6 (Node 26, 2026), not from anything the language
+   * guarantees. On that engine, visiting a slot by index cost about half a
    * nanosecond while V8 stored the array densely and 25 to 40 once it stored
    * it as a dictionary, and enumerating a present index cost 25 to 160.
-   * Re-measure before relying on these figures or changing the ratio.
+   * Measure again before relying on these figures or changing the ratio.
    */
   static #SLOTS_PER_ELEMENT = 4;
 
@@ -213,12 +213,11 @@ export class FabricArray extends BaseFabricValue {
   static #SLOTS_SLACK = 64;
 
   /**
-   * @type {number} How many more holes than storage being built has slots
-   * it may be extended by through setting its length (see {@link #extend}).
-   * It is V8's bound on the gap a store past the end leaves in dense storage,
-   * as observed in V8 14.6 (Node 26) in 2026: storing at index 1024 of a
-   * one-element array kept it dense, and storing at index 1025 made it a
-   * dictionary.
+   * @type {number} How many more holes than its own slots we add to storage
+   * being built by setting its length (see {@link #extend}). This is the
+   * gap that V8 14.6 (Node 26, 2026) leaves in dense storage when we store
+   * past the end: storing at index 1024 of a one-element array kept it
+   * dense, and storing at index 1025 made it a dictionary.
    */
   static #EXTEND_SLACK = 1024;
 
@@ -525,20 +524,22 @@ export class FabricArray extends BaseFabricValue {
   /**
    * Extends storage being built to the given length with holes.
    *
-   * The plain idiom is `storage.length = length`, which this uses for a run
-   * of at most the storage's own length plus {@link #EXTEND_SLACK} holes. A
-   * longer run is made instead by storing at the last index and deleting
-   * that again, a form chosen for V8 alone, on a measurement of V8 14.6
-   * (Node 26) in 2026. There, setting the length kept the storage dense, a
-   * slot per hole, for every length up to 2^25: a run of 2^24 holes cost
-   * 128 MiB and about 20 ms. Setting a longer length, or storing at an index
-   * far past the end, made the storage a dictionary, and a run of any length
-   * made that way cost nothing measurable. This is one engine at one
-   * version, not a property of JS arrays: re-measure it before relying on it
-   * or extending it. The `array-holes-*` cases in `bench/FabricArray.bench.js`
-   * show it, in particular on the input `run-at-end-2^24`, whose read took
-   * about 2 microseconds and no measurable memory this way, and about 21
-   * milliseconds and 128 MiB through the plain idiom.
+   * For a run of at most the storage's own length plus
+   * {@link #EXTEND_SLACK} holes, we use the plain idiom,
+   * `storage.length = length`. We make a longer run by storing at the last
+   * index and then deleting that element. This unusual choice avoids a
+   * problem with V8 (14.6, Node 26, 2026), which otherwise allocates a slot
+   * per hole: setting the length kept the storage dense for every length up
+   * to 2^25, so that a run of 2^24 holes cost 128 MiB and about 20 ms.
+   * Storing at an index far past the end made the storage a dictionary
+   * instead, and a run of any length then cost nothing measurable.
+   *
+   * This describes one engine at one version, not JS arrays in general.
+   * Measure again before relying on it or extending it: the `array-holes-*`
+   * cases in `bench/FabricArray.bench.js` show the difference, in particular
+   * on the input `run-at-end-2^24`, which we read in about 2 microseconds
+   * and no measurable memory this way, and in about 21 milliseconds and
+   * 128 MiB with the plain idiom.
    *
    * @param {Array<*>} storage The storage.
    * @param {number} length The length, at least the storage's.
