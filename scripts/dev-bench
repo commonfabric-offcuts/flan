@@ -34,7 +34,8 @@
 # large `bytes` and integers), reporting the
 # heap's peak growth per character of text, and, for the cases that ask (the
 # `records` and `stream` documents read as FVAL1, and arrays of many
-# elements), the heap a read retains after a forced collection, per value.
+# elements), the heap a read retains after a forced collection, per value
+# (or, for arrays of many elements of one kind each, per element).
 # `--build`
 # runs
 # `scripts/dev-build --js` first. The other options pass through to the

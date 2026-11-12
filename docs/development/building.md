@@ -679,7 +679,13 @@ than per character, and report what the read retains (on a line of its own,
 the read is done, with what it read still held: reading the `records` and
 `stream` documents' compact FVAL1 (`fval1-read-memory`) and an array of
 many elements, each after a short run of holes or after none
-(`array-holes-many-memory`), are such cases.
+(`array-holes-many-memory`), are such cases. So is reading arrays of many
+elements of one kind each (`fval1-element-memory`), reported per element
+(`B/element`), each element's figure including the 8 bytes of its slot in
+the array: small integers, floats, strings and symbols of 8 and 64
+characters, arrays empty and of three integers, and records of no, one, and
+ten integer properties, so that what a value of each kind costs to hold
+shows.
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
 (`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or
@@ -741,6 +747,18 @@ under a few milliseconds means each result goes out as soon as its value is
 read; tens to hundreds mean input is polled; delays that shrink by 200
 toward the last, with no startup result, mean results are held until the
 input ends.
+
+To see where one run of `fvi` uses memory,
+`src/tester/bench/run-fvi-memory.js` runs `fvi` in-process over an input
+file and reports the heap and the process's memory at the boundaries of the
+run (the input's first read, its last, its end, and the first write of
+output), with `--gc` after a forced collection at each, so that live data
+can be told apart from garbage; its header states what each figure is:
+
+```
+node out/tester/bench/run-fvi-memory.js out/fabrival-js [--gc] \
+    <input-file> [<fvi-arg>...]
+```
 
 ### Comparing two builds
 

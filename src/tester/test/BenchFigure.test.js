@@ -37,6 +37,14 @@ describe('parse()', () => {
       .toStrictEqual(['fval1-read-memory/stream/retained', 256, 'B/value']);
   });
 
+  test('takes a memory case\'s bytes per element', () => {
+    const f = BenchFigure.parse(
+      'fval1-element-memory/integer/retained         56.0 B/element');
+
+    expect([f?.name, f?.value, f?.unit]).toStrictEqual(
+      ['fval1-element-memory/integer/retained', 56, 'B/element']);
+  });
+
   test.each`
     line
     ${'case                                  MB/s  values/s    ms/doc'}

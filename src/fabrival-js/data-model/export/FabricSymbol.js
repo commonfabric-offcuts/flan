@@ -1,3 +1,5 @@
+import { FabrivalArgumentError } from '@this/error';
+
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricString } from '#x/FabricString';
 
@@ -6,7 +8,7 @@ import { FabricString } from '#x/FabricString';
  * or a registered JS `Symbol`. Two symbols with the same string are equal.
  */
 export class FabricSymbol extends BaseFabricValue {
-  /** @type {FabricString} The symbol's string. */
+  /** @type {string} The symbol's string. */
   #string;
 
   /**
@@ -17,7 +19,14 @@ export class FabricSymbol extends BaseFabricValue {
   constructor(string) {
     super();
 
-    this.#string = FabricString.from(string);
+    if (string instanceof FabricString) {
+      this.#string = string.value;
+    } else if (typeof string === 'string') {
+      this.#string = string;
+    } else {
+      throw FabrivalArgumentError.mustBeOneOf(
+        'value', ['string', 'FabricString']);
+    }
   }
 
   //
@@ -26,7 +35,7 @@ export class FabricSymbol extends BaseFabricValue {
 
   /** @returns {string} The symbol's string. */
   get string() {
-    return this.#string.value;
+    return this.#string;
   }
 
   /** @override */
@@ -36,7 +45,7 @@ export class FabricSymbol extends BaseFabricValue {
 
   /** @returns {FabricString} The model accessor `.string`: the string. */
   get _model_string() {
-    return this.#string;
+    return new FabricString(this.#string);
   }
 
   //

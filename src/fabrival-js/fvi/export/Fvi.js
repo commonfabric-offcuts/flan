@@ -362,11 +362,14 @@ evaluated; 2 for a usage error.`;
           }
         }
 
-        if (text.length < StringUtil.MAX_LENGTH) {
+        if ((text.length < Fvi.OUTPUT_BUFFER_SIZE)
+            && (text.length < StringUtil.MAX_LENGTH)) {
           io.write(1, `${text}\n`);
         } else {
-          // A text as long as a string can be, which the line end cannot
-          // be added to, goes apart from it.
+          // A text that fills the output buffer by itself goes apart from
+          // its line end, so that it is written as it is rather than copied
+          // to add the line end; and a text as long as a string can be
+          // cannot have the line end added at all.
           io.write(1, text);
           io.write(1, '\n');
         }

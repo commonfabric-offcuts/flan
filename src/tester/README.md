@@ -143,6 +143,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `TimeReport.js` (the peak memory in `/usr/bin/time`'s report),
   `SampleSummary.js` (median and spread), and `LineArrivals.js` (when each
   line of output arrived).
+  `run-fvi-memory.js` (Node) runs `fvi` in-process over an input file and
+  reports its memory at the boundaries of the run's phases.
   `run-ab.js` compares two built trees by running `run.js` over each,
   alternately, for several rounds, and reporting each case's median and
   spread on each side; `scripts/dev-bench --baseline=<tree-dir>` wraps it.

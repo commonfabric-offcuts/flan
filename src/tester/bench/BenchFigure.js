@@ -77,15 +77,16 @@ export class BenchFigure {
    * @type {RegExp} A call or memory case's line: the name, then the figure
    * and its unit, and perhaps more after.
    */
-  static #UNIT_REGEX = new RegExp(
-    `^(\\S+)\\s+${BenchFigure.#NUMBER}\\s+(ns/call|B/char|B/value)\\b`);
+  static #UNIT_REGEX = new RegExp(`^(\\S+)\\s+${BenchFigure.#NUMBER}\\s+`
+    + '(ns/call|B/char|B/value|B/element)\\b');
 
   /**
    * Parses one line of the runner's output. A writing or reading case's
    * line gives its megabytes per second (`MB/s`); a call case's, its
    * nanoseconds per call (`ns/call`); a memory case's, its bytes per
-   * character (`B/char`) or per value (`B/value`). Any other line (the
-   * heading, a skipped case, one that could not be written) gives nothing.
+   * character (`B/char`), per value (`B/value`), or per element of an array
+   * (`B/element`). Any other line (the heading, a skipped case, one that
+   * could not be written) gives nothing.
    *
    * @param {string} line The line.
    * @returns {?BenchFigure} The figure, or `null` if the line has none.

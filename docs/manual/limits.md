@@ -169,8 +169,38 @@ value built through the library, on the same engine as the binary.
 
 * **Memory per value.** A series is read in memory bounded by its longest
   value (see [reading a series of
-  values](./fvi/README.md#reading-a-series-of-values-the-default)): a 100 MB
-  series of small values reads in about 140 MiB.
+  values](./fvi/README.md#reading-a-series-of-values-the-default)): values
+  read one at a time do not accumulate, and a 100 MB series of small values
+  reads in about 140 MiB. A value held in memory takes about the following,
+  in bytes, as measured on Node 26.12, each figure counting the 8 bytes by
+  which the value's container refers to it:
+
+  | Value | Bytes |
+  |-------|-------|
+  | `true`, `false`, or `null` | 8: each is one shared object |
+  | A small `integer` | 72 |
+  | A `float` | 64 |
+  | A `string` or `symbol` of up to 12 characters | 64, plus a byte per character if every character is in Latin-1 (`U+0000` through `U+00FF`), else two |
+  | An `array` | 56 when empty; else 104, plus its elements |
+  | A `record` | 270, plus its values, plus up to 40 per property |
+
+  So a value of many small parts takes about 100 to 150 bytes per value: an
+  array of 35,000 small records (680,001 values in all) takes about 75 MiB.
+  A `string` or `symbol` of 13 or more characters read from text is held, on
+  this engine, as a part of that text rather than as a copy: it takes 80
+  bytes however long it is, and keeps the text it was read from in memory
+  for as long as it is held. `fvi` reads its input 64 KiB at a time, so such
+  a string keeps up to 64 KiB of the input, and one large value keeps about
+  all of its text.
+* **One large value.** Reading one large value and writing it back takes,
+  at its peak, about 20 times the value's text beyond what `fvi` starts with:
+  the array of records above, 9.5 MB of compact FVAL1, reads and writes back
+  in about 240 MiB with `--write-format=compact`, and about 250 MiB
+  indented. A little under half of what it takes beyond the start is the
+  value and the input text it keeps; the value's written text, which is
+  made whole before any of it is written, is about the size of the input
+  text (half again as much, indented); and most of the rest is memory the
+  engine has taken and not yet reclaimed or used.
 * **A single long token.** A string literal, a run of hex or base64 digits
   in a `bytes` or `hash` value or an FVJ1 state, or an integer literal is
   read in time and memory in proportion to its length: the heap grows by at

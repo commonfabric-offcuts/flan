@@ -58,8 +58,18 @@ describe('write()', () => {
     expect(buffer.length).toBe(0);
 
     buffer.write('a');
+    buffer.write('bcdefghi');
+    buffer.write('jk');
+    expect(flushed).toStrictEqual(['abcdefghij', 'abcdefghijk']);
+  });
+
+  test('sends a text that reaches the limit by itself on its own, after the held text', () => {
+    const { buffer, flushed } = recording(10);
+
+    buffer.write('a');
     buffer.write('0123456789xyz');
-    expect(flushed).toStrictEqual(['abcdefghij', 'a0123456789xyz']);
+    expect(flushed).toStrictEqual(['a', '0123456789xyz']);
+    expect(buffer.length).toBe(0);
   });
 
   test('ignores empty text, and requires a string', () => {
