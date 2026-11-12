@@ -35,6 +35,11 @@ Changelog
   less, a small array about 110 bytes less). The manual's limits page states
   what values cost in memory and what reading and writing one large value
   takes.
+* **Flan line breaks**: outside every delimiter, a line break that is not
+  inside a comment ends an expression in an expression list, so programs
+  (including `fvi`'s expression argument) are written one expression per
+  line. `;` remains for expressions that share a line, and parentheses
+  continue an expression across lines.
 
 ## 0.1.0 (2026-10-31)
 
