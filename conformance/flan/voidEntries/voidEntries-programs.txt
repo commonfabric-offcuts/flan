@@ -1,0 +1,66 @@
+#
+# A `void` entry in a program, and the same text fed as FVAL1 input (rather
+# than as the program), refused: FVAL1 has no `void` entry, so `void` where
+# a property's value is expected is the error any other word there is.
+#
+
+entry.flan:
+{ a: 1, b: 2, a: void }
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=entry.flan
+{b:2}
+--
+
+$ fvi --read-format=fval1:whole-file < entry.flan
+--
+stderr:
+fvi: stdin:1:18: Unexpected word: `void`.
+--
+exit 1
+
+only.flan:
+{ a: void }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < only.flan
+--
+stderr:
+fvi: stdin:1:6: Unexpected word: `void`.
+--
+exit 1
+
+nested.flan:
+[1, #T@1 { b: [void], c: void }]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=nested.flan
+[1,#T@1{b:[void]}]
+--
+
+$ fvi --read-format=fval1:whole-file < nested.flan
+--
+stderr:
+fvi: stdin:1:26: Unexpected word: `void`.
+--
+exit 1
+
+#
+# A program of several expressions, building records from the value read.
+#
+
+program.flan:
+{ name: (value["name"]), (value["drop"]): void };
+{ a: 1, (value["drop"]): void, (value["drop"]): 3 };
+{ x: void }.size
+--
+
+input.fval:
+{ name: "n", drop: "a" }
+--
+
+$ fvi --write-format=compact --load-from=program.flan < input.fval
+{name:"n"}
+{a:3}
+0
+--

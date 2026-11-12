@@ -5,6 +5,7 @@ import {
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
 
+import { Construction } from '#p/Construction';
 import { LangValueParser } from '#p/LangValueParser';
 
 const parse = (text) => new LangValueParser(text).parseValue();
@@ -59,6 +60,15 @@ describe('LangValueParser', () => {
     expect(() => parse('#a.b@12345678901[1]'))
       .toThrow('1:2: Invalid tag version: `a.b@12345678901`.');
     expect(parse(`#"${name}"[1]`).tag.string).toBe(name);
+  });
+
+  test('reads `void` as a record entry\'s value, making the record a construction', () => {
+    const construction = parse('{ a: 1, b: void }');
+
+    expect(construction).toBeInstanceOf(Construction);
+    expect(construction.type).toBe('record');
+    expect(parse('[{ a: void }]')).toBeInstanceOf(Construction);
+    expect(parse('{ a: [void] }').typeName).toBe('record');
   });
 
   test('leaves the expression inside a part to a subclass', () => {

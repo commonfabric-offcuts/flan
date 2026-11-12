@@ -11,7 +11,7 @@ import { Part } from '#p/Part';
 /**
  * Parser for Flan's value grammar, the literals of an expression, per the
  * manual's Flan page: FVAL1's value grammar ({@link BaseValueParser}'s
- * productions) with two extensions. The broad tag forms, which FVAL1 refuses,
+ * productions) with three extensions. The broad tag forms, which FVAL1 refuses,
  * are admitted: an instance or hash tag may be any string literal
  * (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an optional
  * version of at least 1, including those the tag syntax leaves out
@@ -21,8 +21,10 @@ import { Part } from '#p/Part';
  * {@link Construction}; and the parentheses of the payload of an instance or a
  * primitive form, `#<tag>(...)` or `##<name>(...)`, hold an expression rather
  * than a value: one which is a plain literal is that value, and any other is a
- * part. There is no document level here: an expression reads its literals one
- * value at a time, and never takes a format prefix.
+ * part. And a record entry's value may be `void`, `{ <key>: void }`, meaning
+ * the record is without that key, which likewise makes the record a
+ * construction. There is no document level here: an expression reads its
+ * literals one value at a time, and never takes a format prefix.
  *
  * The expression grammar itself is a subclass's, which reads the expression
  * inside a part's parentheses ({@link #_impl_parseExpression}).
@@ -113,6 +115,16 @@ export class LangValueParser extends BaseValueParser {
     this._prot_expectPunctuation(')');
 
     return new Part(position, `(${mark.textSince()}`, expression);
+  }
+
+  /**
+   * Admits `void` as the value of a record entry.
+   *
+   * @override
+   * @returns {object} {@link Construction.VOID}.
+   */
+  _impl_voidEntry() {
+    return Construction.VOID;
   }
 
   //
