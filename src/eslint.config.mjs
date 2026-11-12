@@ -523,8 +523,287 @@ const taggedTodoRule = {
   }
 };
 
+// Local rule: the canonical order of the members of a class, and its section
+// markers. See "Canonical order of items in a class declaration" in
+// `docs/development/coding-guidelines/javascript.md`. Each kind of member has a
+// rank, and we report a member that comes after one of a higher rank. An
+// `_impl_` method whose doc comment has no `@override` is one the class
+// declares, for the subclass contract. Fields of either kind are one group,
+// since their initializers run in source order. A class declared inside a
+// function (a fixture in a test, say) is not checked.
+const MEMBER_KINDS = {
+  field:          { rank: 0,  section: null, what: 'an instance field' },
+  constructor:    { rank: 1,  section: null, what: 'the constructor' },
+  contract:       { rank: 2,  section: 'Subclass contract',
+    what: 'a declared `_impl_` method' },
+  accessor:       { rank: 3,  section: 'Instance members',
+    what: 'a public accessor' },
+  method:         { rank: 4,  section: 'Instance members',
+    what: 'a public method' },
+  impl:           { rank: 5,  section: 'Instance members',
+    what: 'an overriding `_impl_` member' },
+  model:          { rank: 6,  section: 'Instance members',
+    what: 'a `_model_` member' },
+  prot:           { rank: 7,  section: 'Instance members',
+    what: 'a `_prot_` member' },
+  testing:        { rank: 8,  section: 'Instance members',
+    what: 'a `_testing_` member' },
+  unsafe:         { rank: 9,  section: 'Instance members',
+    what: 'an `_unsafe_` member' },
+  private:        { rank: 10, section: 'Instance members',
+    what: 'a private accessor or method' },
+  staticField:    { rank: 11, section: 'Static members',
+    what: 'a static field or initializer' },
+  staticAccessor: { rank: 12, section: 'Static members',
+    what: 'a public static accessor' },
+  staticMethod:   { rank: 13, section: 'Static members',
+    what: 'a public static method' },
+  staticImpl:     { rank: 14, section: 'Static members',
+    what: 'a static `_impl_` member' },
+  staticModel:    { rank: 15, section: 'Static members',
+    what: 'a static `_model_` member' },
+  staticProt:     { rank: 16, section: 'Static members',
+    what: 'a static `_prot_` member' },
+  staticTesting:  { rank: 17, section: 'Static members',
+    what: 'a static `_testing_` member' },
+  staticUnsafe:   { rank: 18, section: 'Static members',
+    what: 'a static `_unsafe_` member' },
+  staticPrivate:  { rank: 19, section: 'Static members',
+    what: 'a private static accessor or method' },
+  innerClass:     { rank: 20, section: 'Static members',
+    what: 'an inner class' },
+  freeze:         { rank: 21, section: 'Static members',
+    what: 'the freezing block' }
+};
+
+const MEMBER_PREFIXES = {
+  _impl_:    'impl',
+  _model_:   'model',
+  _prot_:    'prot',
+  _testing_: 'testing',
+  _unsafe_:  'unsafe'
+};
+
+const classOrderRule = {
+  meta: {
+    type:   'layout',
+    docs:   {
+      description: 'Class members in the canonical order, under section markers.'
+    },
+    schema: []
+  },
+  create(context) {
+    const { sourceCode } = context;
+
+    const nameOf = (member) => {
+      if (member.type === 'StaticBlock') {
+        return 'static { ... }';
+      }
+
+      const { key } = member;
+
+      if (key.type === 'PrivateIdentifier') {
+        return `#${key.name}`;
+      } else if ((key.type === 'Identifier') && !member.computed) {
+        return key.name;
+      } else if (key.type === 'Literal') {
+        return String(key.value);
+      }
+
+      return `[${sourceCode.getText(key)}]`;
+    };
+
+    const isFreezeBlock = (member) => {
+      const last = member.body[member.body.length - 1];
+      const call = last?.expression;
+
+      return (last?.type === 'ExpressionStatement')
+        && (call.type === 'CallExpression')
+        && (call.callee.type === 'MemberExpression')
+        && (call.callee.object.name === 'Object')
+        && (call.callee.property.name === 'freeze')
+        && (call.arguments[0]?.type === 'ThisExpression');
+    };
+
+    const kindOf = (member) => {
+      if (member.type === 'StaticBlock') {
+        return isFreezeBlock(member) ? 'freeze' : 'staticField';
+      } else if (member.kind === 'constructor') {
+        return 'constructor';
+      }
+
+      const isPrivate = member.key.type === 'PrivateIdentifier';
+      const prefix    = /^(_[a-z]+_)/.exec(nameOf(member))?.[1];
+      const kind      = MEMBER_PREFIXES[prefix];
+
+      if (member.type === 'PropertyDefinition') {
+        if (!member.static) {
+          return 'field';
+        }
+
+        return (member.value?.type === 'ClassExpression')
+          ? 'innerClass'
+          : 'staticField';
+      } else if (member.static) {
+        if (isPrivate) {
+          return 'staticPrivate';
+        } else if (kind) {
+          return `static${kind[0].toUpperCase()}${kind.slice(1)}`;
+        }
+
+        return (member.kind === 'method') ? 'staticMethod' : 'staticAccessor';
+      } else if (isPrivate) {
+        return 'private';
+      } else if (kind === 'impl') {
+        const overrides = sourceCode.getCommentsBefore(member).some(
+          (comment) => /@override\b/.test(comment.value));
+
+        return overrides ? 'impl' : 'contract';
+      } else if (kind) {
+        return kind;
+      }
+
+      return (member.kind === 'method') ? 'method' : 'accessor';
+    };
+
+    // Finds the section markers directly in a class body: three line
+    // comments on consecutive lines, the first and last holding only `//`.
+    const markersIn = (body) => {
+      const comments = sourceCode.getAllComments().filter((comment) => (
+        (comment.type === 'Line')
+          && (comment.range[0] > body.range[0])
+          && (comment.range[1] < body.range[1])
+          && !body.body.some((member) => (
+            (comment.range[0] > member.range[0])
+              && (comment.range[1] < member.range[1])))
+      ));
+      const markers = [];
+
+      for (let i = 0; (i + 2) < comments.length; i++) {
+        const [open, title, close] = comments.slice(i, i + 3);
+        const line                 = open.loc.start.line;
+
+        if ((open.value.trim() === '') && (title.value.trim() !== '')
+            && (close.value.trim() === '')
+            && (title.loc.start.line === (line + 1))
+            && (close.loc.start.line === (line + 2))) {
+          markers.push({ title: title.value.trim(), open, close });
+          i += 2;
+        }
+      }
+
+      return markers;
+    };
+
+    const isBlank = (lineNumber) => (
+      (sourceCode.lines[lineNumber - 1] ?? '').trim() === ''
+    );
+
+    return {
+      ClassBody(body) {
+        const inFunction = sourceCode.getAncestors(body).some((node) => (
+          /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/
+            .test(node.type)
+        ));
+
+        if (inFunction) {
+          return;
+        }
+
+        const members = body.body.map((member) => {
+          const kind = kindOf(member);
+          return { member, name: nameOf(member), kind, ...MEMBER_KINDS[kind] };
+        });
+
+        // Order.
+        let highest = null;
+        for (const m of members) {
+          if (highest && (m.rank < highest.rank)) {
+            context.report({
+              node:    m.member,
+              message: `\`${m.name}\` (${m.what}) goes before \`${highest.name}\` (${highest.what}).`
+            });
+          } else if (!highest || (m.rank > highest.rank)) {
+            highest = m;
+          }
+        }
+
+        // Which markers the class has, and which it needs.
+        const kinds       = new Set(members.map((m) => m.kind));
+        const sections    = new Set(members.map((m) => m.section));
+        const hasContract = kinds.has('contract');
+        const hasStatic   = [...kinds].some((kind) => (
+          (MEMBER_KINDS[kind].section === 'Static members')
+            && (kind !== 'freeze')
+        ));
+        const wanted = [];
+
+        if (hasContract) {
+          wanted.push('Subclass contract');
+        }
+
+        if ((hasContract || hasStatic) && sections.has('Instance members')) {
+          wanted.push('Instance members');
+        }
+
+        if (hasContract || hasStatic) {
+          wanted.push('Static members');
+        }
+
+        const markers = markersIn(body);
+        const titles  = markers.map((marker) => marker.title);
+
+        for (const { open, close } of markers) {
+          const underBrace = open.loc.start.line === (body.loc.start.line + 1);
+
+          if ((!underBrace && !isBlank(open.loc.start.line - 1))
+              || !isBlank(close.loc.start.line + 1)) {
+            context.report({
+              loc:     open.loc,
+              message: 'A section marker has a blank line above it (unless it is under the opening brace) and below it.'
+            });
+          }
+        }
+
+        if (titles.join('\n') !== wanted.join('\n')) {
+          const list = (items) => (
+            items.map((item) => `\`${item}\``).join(', ') || 'none'
+          );
+
+          context.report({
+            node:    body,
+            message: `This class needs the section markers ${list(wanted)}, in that order; it has ${list(titles)}.`
+          });
+          return;
+        }
+
+        // Each member under its own marker.
+        for (const m of members) {
+          const above   = markers.filter((marker) => (
+            marker.close.range[1] < m.member.range[0]
+          ));
+          const section = above.length ? above[above.length - 1].title : null;
+
+          if ((m.section !== null) && !wanted.includes(m.section)) {
+            // A freezing block in a class without a `Static members` marker.
+            continue;
+          } else if (section !== m.section) {
+            context.report({
+              node:    m.member,
+              message: m.section
+                ? `\`${m.name}\` (${m.what}) goes under the \`${m.section}\` marker.`
+                : `\`${m.name}\` (${m.what}) goes above the first section marker.`
+            });
+          }
+        }
+      }
+    };
+  }
+};
+
 const localPlugin = {
   rules: {
+    'class-order':       classOrderRule,
     'switch-case-style': switchCaseStyleRule,
     'tagged-todo':       taggedTodoRule
   }
@@ -563,6 +842,7 @@ export default [
       ...semanticRules,
       ...disallowedFunctionality,
       ...jsdocRules,
+      'local/class-order':       'error',
       'local/switch-case-style': 'error',
       'local/tagged-todo':       'error'
     },

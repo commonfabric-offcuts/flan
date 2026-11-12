@@ -411,19 +411,6 @@ export class Expression {
     //
 
     /**
-     * Parses the expression inside parentheses, after the `(`, up to the
-     * `)`, which is left unconsumed.
-     *
-     * @override
-     * @returns {Expression} The expression.
-     */
-    _impl_parseExpression() {
-      const { base, steps } = this.parseExpression(false, true);
-
-      return new Expression(base, steps);
-    }
-
-    /**
      * Parses one expression: through the end of the text; or, when in a
      * list, through the `;` or end of text that follows it; or, when inside
      * parentheses, through the `)` that closes them. The `;` or `)` is left
@@ -473,6 +460,35 @@ export class Expression {
           throw this._prot_mismatch(token, ends);
         }
       }
+    }
+
+    /**
+     * Consumes a `;` separator after an expression in a list, telling whether
+     * another expression follows it: `false` at the end of the text (with or
+     * without a trailing `;`), `true` when more text follows a `;`.
+     *
+     * @returns {boolean} Whether another expression follows.
+     */
+    consumeSeparator() {
+      if (this._prot_consumePunctuation(';') === null) {
+        // `parseExpression()` stopped at the end of the text.
+        return false;
+      }
+
+      return this._prot_peek().kind !== 'end';
+    }
+
+    /**
+     * Parses the expression inside parentheses, after the `(`, up to the
+     * `)`, which is left unconsumed.
+     *
+     * @override
+     * @returns {Expression} The expression.
+     */
+    _impl_parseExpression() {
+      const { base, steps } = this.parseExpression(false, true);
+
+      return new Expression(base, steps);
     }
 
     /**
@@ -564,22 +580,6 @@ export class Expression {
     }
 
     /**
-     * Consumes a `;` separator after an expression in a list, telling whether
-     * another expression follows it: `false` at the end of the text (with or
-     * without a trailing `;`), `true` when more text follows a `;`.
-     *
-     * @returns {boolean} Whether another expression follows.
-     */
-    consumeSeparator() {
-      if (this._prot_consumePunctuation(';') === null) {
-        // `parseExpression()` stopped at the end of the text.
-        return false;
-      }
-
-      return this._prot_peek().kind !== 'end';
-    }
-
-    /**
      * Parses a method's argument list, after the `(`, through the `)`. Each
      * argument is a literal, which may be a construction.
      *
@@ -629,6 +629,13 @@ export class Expression {
     //
 
     /**
+     * @type {ReadonlyArray<string>} The punctuation tokens that open a
+     * value.
+     */
+    static #VALUE_OPENERS = Object.freeze(
+      ['[', '{', '#', '##', LangValueParser.HASH_FORM_OPENER]);
+
+    /**
      * Indicates whether a `word` token's text is an identifier. A token the
      * tokenizer vouches for (`Token`'s `isIdentifier`, which the value
      * tokenizer sets on every word that is one) is taken without testing its
@@ -659,13 +666,6 @@ export class Expression {
         return '`[`, `.`, or end of expression';
       }
     }
-
-    /**
-     * @type {ReadonlyArray<string>} The punctuation tokens that open a
-     * value.
-     */
-    static #VALUE_OPENERS = Object.freeze(
-      ['[', '{', '#', '##', LangValueParser.HASH_FORM_OPENER]);
 
     static {
       Object.freeze(this);

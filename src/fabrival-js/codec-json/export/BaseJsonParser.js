@@ -53,6 +53,26 @@ export class BaseJsonParser {
     this.#reader = new JsonReader(this._impl_newTokenizer(this.#stream));
   }
 
+  //
+  // Subclass contract
+  //
+
+  /**
+   * Makes the tokenizer this parser reads with, which is what defines the
+   * grammar between tokens.
+   *
+   * @abstract
+   * @param {CharStream} stream_unused The stream to tokenize.
+   * @returns {BaseJsonTokenizer} The tokenizer.
+   */
+  _impl_newTokenizer(stream_unused) {
+    throw FabrivalInternalError.abstractMethod('_impl_newTokenizer');
+  }
+
+  //
+  // Instance members
+  //
+
   /**
    * Parses the whole text as a series of zero or more values, one after
    * another with the grammar's whitespace (and comments, if it has them)
@@ -75,10 +95,6 @@ export class BaseJsonParser {
       yield BaseJsonParser.#decode(this.#reader.readValue());
     }
   }
-
-  //
-  // Instance members
-  //
 
   /**
    * Parses the whole text, which must contain exactly one value (with the
@@ -106,18 +122,6 @@ export class BaseJsonParser {
     }
 
     return result;
-  }
-
-  /**
-   * Makes the tokenizer this parser reads with, which is what defines the
-   * grammar between tokens.
-   *
-   * @abstract
-   * @param {CharStream} stream_unused The stream to tokenize.
-   * @returns {BaseJsonTokenizer} The tokenizer.
-   */
-  _impl_newTokenizer(stream_unused) {
-    throw FabrivalInternalError.abstractMethod('_impl_newTokenizer');
   }
 
   //

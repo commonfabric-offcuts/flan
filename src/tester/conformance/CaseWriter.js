@@ -132,6 +132,9 @@ export class CaseWriter {
   /** @type {RegExp} Matcher for a block terminator. */
   static #TERMINATOR_REGEX = /^--(?: (no-newline)| < (\S+))?$/;
 
+  /** @type {number} The width case files keep their command lines within. */
+  static LINE_WIDTH = 80;
+
   /**
    * Wraps text at spaces so that no line exceeds a width (a word longer than
    * the width stands alone on its line).
@@ -158,9 +161,6 @@ export class CaseWriter {
     lines.push(line);
     return lines;
   }
-
-  /** @type {number} The width case files keep their command lines within. */
-  static LINE_WIDTH = 80;
 
   /**
    * Quotes a word for a command line, in the forms the in-process
@@ -219,6 +219,19 @@ export class CaseWriter {
   }
 
   /**
+   * Renders an `fvi` command line of the recognized shape.
+   *
+   * @param {Array<string>} args The arguments.
+   * @param {string} stdinFile The file section read on stdin.
+   * @param {boolean} [quoted] Whether to pipe through `quote`.
+   * @returns {string} The command line, after `$ `.
+   */
+  static fviCommand(args, stdinFile, quoted = false) {
+    const words = ['fvi', ...args.map(CaseWriter.shellWord), '<', stdinFile];
+    return `${words.join(' ')}${quoted ? ' | quote' : ''}`;
+  }
+
+  /**
    * Splits a command line into its shell words, each as written (quotes and
    * escapes intact), so that a line can be broken between them.
    *
@@ -263,19 +276,6 @@ export class CaseWriter {
     }
 
     return words;
-  }
-
-  /**
-   * Renders an `fvi` command line of the recognized shape.
-   *
-   * @param {Array<string>} args The arguments.
-   * @param {string} stdinFile The file section read on stdin.
-   * @param {boolean} [quoted] Whether to pipe through `quote`.
-   * @returns {string} The command line, after `$ `.
-   */
-  static fviCommand(args, stdinFile, quoted = false) {
-    const words = ['fvi', ...args.map(CaseWriter.shellWord), '<', stdinFile];
-    return `${words.join(' ')}${quoted ? ' | quote' : ''}`;
   }
 
   static {

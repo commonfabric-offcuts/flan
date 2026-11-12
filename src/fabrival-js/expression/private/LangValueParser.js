@@ -33,6 +33,21 @@ export class LangValueParser extends BaseValueParser {
   // @defaultConstructor
 
   //
+  // Subclass contract
+  //
+
+  /**
+   * Parses one expression, after a `(` (which has been read), up to the `)`
+   * that closes it, which is left unconsumed.
+   *
+   * @abstract
+   * @returns {Expression} The expression.
+   */
+  _impl_parseExpression() {
+    throw FabrivalInternalError.abstractMethod('_impl_parseExpression');
+  }
+
+  //
   // Instance members
   //
 
@@ -58,17 +73,6 @@ export class LangValueParser extends BaseValueParser {
    */
   _impl_construct(type, parts) {
     return new Construction(type, parts);
-  }
-
-  /**
-   * Parses one expression, after a `(` (which has been read), up to the `)`
-   * that closes it, which is left unconsumed.
-   *
-   * @abstract
-   * @returns {Expression} The expression.
-   */
-  _impl_parseExpression() {
-    throw FabrivalInternalError.abstractMethod('_impl_parseExpression');
   }
 
   /**

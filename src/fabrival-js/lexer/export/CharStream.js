@@ -778,6 +778,55 @@ export class CharStream {
   static MAX_LOOKAHEAD = 8;
 
   /**
+   * Validates read options, filling in the defaults. The one option is
+   * `errors`, which says what a syntax error carries: `located` (the
+   * default) for the line and column where it was found, in its message and
+   * as properties, at the cost of keeping the current value's text; or
+   * `minimal` for the message alone (and, at a parser's document level, the
+   * index of the value being read), keeping nothing. Reading well-formed text
+   * is the same either way.
+   *
+   * @param {{ errors?: string }} options The options.
+   * @returns {{ errors: string }} The options, defaults filled in, frozen.
+   * @throws {FabrivalArgumentError} Thrown if an option is unknown or has a
+   *   bad value.
+   */
+  static optionsFrom(options) {
+    if ((typeof options !== 'object') || (options === null)) {
+      throw FabrivalArgumentError.mustBe('options', 'object');
+    }
+
+    for (const key of Object.keys(options)) {
+      if (key !== 'errors') {
+        throw FabrivalArgumentError.unknownOption('options', key);
+      }
+    }
+
+    const { errors = 'located' } = options;
+
+    if (!CharStream.ERRORS_VALUES.includes(errors)) {
+      throw FabrivalArgumentError.mustBeOptionValue(
+        'errors', CharStream.ERRORS_VALUES, errors);
+    }
+
+    return Object.freeze({ errors });
+  }
+
+  /**
+   * Checks a lookahead distance against the limit.
+   *
+   * @param {number} count How many characters past the current position are
+   *   being looked at.
+   */
+  static #checkLookahead(count) {
+    if (!Number.isInteger(count) || (count < 1)) {
+      throw FabrivalArgumentError.mustBeNonNegativeInteger('offset', count - 1);
+    } else if (count > CharStream.MAX_LOOKAHEAD) {
+      throw FabrivalArgumentError.mustBeAtMost('offset', CharStream.MAX_LOOKAHEAD - 1, count - 1);
+    }
+  }
+
+  /**
    * A position in a stream, for rewinding to and for reading the text
    * consumed since. Made only by {@link CharStream#mark}, and used exactly
    * once, by one of its three methods, before any mark taken before it.
@@ -867,55 +916,6 @@ export class CharStream {
       Object.freeze(this);
     }
   };
-
-  /**
-   * Validates read options, filling in the defaults. The one option is
-   * `errors`, which says what a syntax error carries: `located` (the
-   * default) for the line and column where it was found, in its message and
-   * as properties, at the cost of keeping the current value's text; or
-   * `minimal` for the message alone (and, at a parser's document level, the
-   * index of the value being read), keeping nothing. Reading well-formed text
-   * is the same either way.
-   *
-   * @param {{ errors?: string }} options The options.
-   * @returns {{ errors: string }} The options, defaults filled in, frozen.
-   * @throws {FabrivalArgumentError} Thrown if an option is unknown or has a
-   *   bad value.
-   */
-  static optionsFrom(options) {
-    if ((typeof options !== 'object') || (options === null)) {
-      throw FabrivalArgumentError.mustBe('options', 'object');
-    }
-
-    for (const key of Object.keys(options)) {
-      if (key !== 'errors') {
-        throw FabrivalArgumentError.unknownOption('options', key);
-      }
-    }
-
-    const { errors = 'located' } = options;
-
-    if (!CharStream.ERRORS_VALUES.includes(errors)) {
-      throw FabrivalArgumentError.mustBeOptionValue(
-        'errors', CharStream.ERRORS_VALUES, errors);
-    }
-
-    return Object.freeze({ errors });
-  }
-
-  /**
-   * Checks a lookahead distance against the limit.
-   *
-   * @param {number} count How many characters past the current position are
-   *   being looked at.
-   */
-  static #checkLookahead(count) {
-    if (!Number.isInteger(count) || (count < 1)) {
-      throw FabrivalArgumentError.mustBeNonNegativeInteger('offset', count - 1);
-    } else if (count > CharStream.MAX_LOOKAHEAD) {
-      throw FabrivalArgumentError.mustBeAtMost('offset', CharStream.MAX_LOOKAHEAD - 1, count - 1);
-    }
-  }
 
   static {
     Object.freeze(this);

@@ -46,6 +46,10 @@ export class Fvj1Parser {
       new JsonTokenizer(this.#stream), Fvj1Parser.#MAX_JSON_DEPTH);
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * Parses the whole text as a series of zero or more encoded values,
    * yielding each as it is parsed. A syntax error is thrown from the iterator
@@ -65,10 +69,6 @@ export class Fvj1Parser {
       yield this.#parseValue();
     }
   }
-
-  //
-  // Instance members
-  //
 
   /**
    * Parses the whole text, which must contain exactly one encoded value

@@ -222,6 +222,133 @@ export class FabricArray extends BaseFabricValue {
   static #EXTEND_SLACK = 1024;
 
   /**
+   * @type {?ReadonlyArray<BaseFabricValue>} Storage {@link #fromStorage} is
+   * handing to the constructor, which takes it over instead of copying, or
+   * `null` outside that handover.
+   */
+  static #adopted = null;
+
+  /** @type {number} The count of elements of {@link #adopted}. */
+  static #adoptedSize = 0;
+
+  /** @type {ReadonlyArray<BaseFabricValue>} Empty storage, shared. */
+  static #EMPTY = Object.freeze([]);
+
+  /**
+   * Copies the present indices of a JS array into an empty one, checking
+   * that each holds a `FabricValue`, and gives the copy the same length. The
+   * source is visited by index while it is dense enough, and through
+   * `Object.keys()` from the first point it is not, so the copy takes time
+   * in proportion to the elements.
+   *
+   * @param {ReadonlyArray<*>} source The array to copy.
+   * @param {Array<BaseFabricValue>} target The empty array to copy into.
+   * @returns {number} The count of elements copied.
+   */
+  static #copyPresent(source, target) {
+    const length = source.length;
+    let   size   = 0;
+    let   index  = 0;
+
+    for (; index < length; index++) {
+      const element = source[index];
+
+      if (element !== undefined) {
+        target[index] = FabricArray.#checkElement(element);
+        size++;
+      } else if (index in source) {
+        FabricArray.#checkElement(element);
+      } else if (index > ((FabricArray.#SLOTS_PER_ELEMENT * size)
+          + FabricArray.#SLOTS_SLACK)) {
+        break;
+      }
+    }
+
+    if (index < length) {
+      // Sparse: the rest by present index. The keys come in index order, the
+      // indices first, so the first that is not an index ends them.
+      const keys = Object.keys(source);
+
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        const at  = Number(key);
+
+        if (!(Number.isInteger(at) && (at < length) && (String(at) === key))) {
+          break;
+        } else if (at > index) {
+          target[at] = FabricArray.#checkElement(source[at]);
+          size++;
+        }
+      }
+    }
+
+    FabricArray.#extend(target, length);
+    return size;
+  }
+
+  /**
+   * Checks that an element is a `FabricValue`.
+   *
+   * @param {*} element The would-be element.
+   * @returns {BaseFabricValue} The element.
+   */
+  static #checkElement(element) {
+    if (!(element instanceof BaseFabricValue)) {
+      throw FabrivalArgumentError.mustBe('element', 'FabricValue');
+    }
+
+    return element;
+  }
+
+  /**
+   * Extends storage being built to the given length with holes.
+   *
+   * For a run of at most the storage's own length plus
+   * {@link #EXTEND_SLACK} holes, we use the plain idiom,
+   * `storage.length = length`. We make a longer run by storing at the last
+   * index and then deleting that element. This unusual choice avoids a
+   * problem with V8 (14.6, Node 26, 2026), which otherwise allocates a slot
+   * per hole: setting the length kept the storage dense for every length up
+   * to 2^25, so that a run of 2^24 holes cost 128 MiB and about 20 ms.
+   * Storing at an index far past the end made the storage a dictionary
+   * instead, and a run of any length then cost nothing measurable.
+   *
+   * This describes one engine at one version, not JS arrays in general.
+   * Measure again before relying on it or extending it: the `array-holes-*`
+   * cases in `bench/FabricArray.bench.js` show the difference, in particular
+   * on the input `run-at-end-2^24`, whose read took about 2 microseconds and
+   * no measurable memory this way, and about 21 milliseconds and 128 MiB
+   * with the plain idiom.
+   *
+   * @param {Array<*>} storage The storage.
+   * @param {number} length The length, at least the storage's.
+   */
+  static #extend(storage, length) {
+    const holes = length - storage.length;
+
+    if (holes <= (storage.length + FabricArray.#EXTEND_SLACK)) {
+      storage.length = length;
+    } else {
+      storage[length - 1] = null;
+      delete storage[length - 1];
+    }
+  }
+
+  /**
+   * Makes an instance which takes over the given storage, without copying.
+   *
+   * @param {ReadonlyArray<BaseFabricValue>} storage The storage, frozen.
+   * @param {number} size The count of its elements.
+   * @returns {FabricArray} The instance.
+   */
+  static #fromStorage(storage, size) {
+    FabricArray.#adopted     = storage;
+    FabricArray.#adoptedSize = size;
+
+    return new FabricArray(storage);
+  }
+
+  /**
    * Builder of an array from its elements and runs of holes, in order, in
    * time and memory in proportion to the elements and runs however long the
    * array. Not frozen: an instance is a stateful handle, not a piece of data.
@@ -454,133 +581,6 @@ export class FabricArray extends BaseFabricValue {
       Object.freeze(this);
     }
   };
-
-  /**
-   * Copies the present indices of a JS array into an empty one, checking
-   * that each holds a `FabricValue`, and gives the copy the same length. The
-   * source is visited by index while it is dense enough, and through
-   * `Object.keys()` from the first point it is not, so the copy takes time
-   * in proportion to the elements.
-   *
-   * @param {ReadonlyArray<*>} source The array to copy.
-   * @param {Array<BaseFabricValue>} target The empty array to copy into.
-   * @returns {number} The count of elements copied.
-   */
-  static #copyPresent(source, target) {
-    const length = source.length;
-    let   size   = 0;
-    let   index  = 0;
-
-    for (; index < length; index++) {
-      const element = source[index];
-
-      if (element !== undefined) {
-        target[index] = FabricArray.#checkElement(element);
-        size++;
-      } else if (index in source) {
-        FabricArray.#checkElement(element);
-      } else if (index > ((FabricArray.#SLOTS_PER_ELEMENT * size)
-          + FabricArray.#SLOTS_SLACK)) {
-        break;
-      }
-    }
-
-    if (index < length) {
-      // Sparse: the rest by present index. The keys come in index order, the
-      // indices first, so the first that is not an index ends them.
-      const keys = Object.keys(source);
-
-      for (let i = 0; i < keys.length; i++) {
-        const key = keys[i];
-        const at  = Number(key);
-
-        if (!(Number.isInteger(at) && (at < length) && (String(at) === key))) {
-          break;
-        } else if (at > index) {
-          target[at] = FabricArray.#checkElement(source[at]);
-          size++;
-        }
-      }
-    }
-
-    FabricArray.#extend(target, length);
-    return size;
-  }
-
-  /**
-   * Checks that an element is a `FabricValue`.
-   *
-   * @param {*} element The would-be element.
-   * @returns {BaseFabricValue} The element.
-   */
-  static #checkElement(element) {
-    if (!(element instanceof BaseFabricValue)) {
-      throw FabrivalArgumentError.mustBe('element', 'FabricValue');
-    }
-
-    return element;
-  }
-
-  /**
-   * Extends storage being built to the given length with holes.
-   *
-   * For a run of at most the storage's own length plus
-   * {@link #EXTEND_SLACK} holes, we use the plain idiom,
-   * `storage.length = length`. We make a longer run by storing at the last
-   * index and then deleting that element. This unusual choice avoids a
-   * problem with V8 (14.6, Node 26, 2026), which otherwise allocates a slot
-   * per hole: setting the length kept the storage dense for every length up
-   * to 2^25, so that a run of 2^24 holes cost 128 MiB and about 20 ms.
-   * Storing at an index far past the end made the storage a dictionary
-   * instead, and a run of any length then cost nothing measurable.
-   *
-   * This describes one engine at one version, not JS arrays in general.
-   * Measure again before relying on it or extending it: the `array-holes-*`
-   * cases in `bench/FabricArray.bench.js` show the difference, in particular
-   * on the input `run-at-end-2^24`, whose read took about 2 microseconds and
-   * no measurable memory this way, and about 21 milliseconds and 128 MiB
-   * with the plain idiom.
-   *
-   * @param {Array<*>} storage The storage.
-   * @param {number} length The length, at least the storage's.
-   */
-  static #extend(storage, length) {
-    const holes = length - storage.length;
-
-    if (holes <= (storage.length + FabricArray.#EXTEND_SLACK)) {
-      storage.length = length;
-    } else {
-      storage[length - 1] = null;
-      delete storage[length - 1];
-    }
-  }
-
-  /**
-   * Makes an instance which takes over the given storage, without copying.
-   *
-   * @param {ReadonlyArray<BaseFabricValue>} storage The storage, frozen.
-   * @param {number} size The count of its elements.
-   * @returns {FabricArray} The instance.
-   */
-  static #fromStorage(storage, size) {
-    FabricArray.#adopted     = storage;
-    FabricArray.#adoptedSize = size;
-
-    return new FabricArray(storage);
-  }
-
-  /**
-   * @type {?ReadonlyArray<BaseFabricValue>} Storage {@link #fromStorage} is
-   * handing to the constructor, which takes it over instead of copying, or
-   * `null` outside that handover.
-   */
-  static #adopted = null;
-
-  /** @type {number} The count of elements of {@link #adopted}. */
-  static #adoptedSize = 0;
-
-  /** @type {ReadonlyArray<BaseFabricValue>} Empty storage, shared. */
-  static #EMPTY = Object.freeze([]);
 
   static {
     this._prot_register();

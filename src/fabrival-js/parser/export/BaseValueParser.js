@@ -99,64 +99,8 @@ export class BaseValueParser extends BaseParser {
   }
 
   //
-  // Instance members
+  // Subclass contract
   //
-
-  /**
-   * Parses one value, consuming its tokens. In a grammar which admits parts,
-   * the result is a construction (see {@link #_impl_construct}) if the
-   * value is a compound literal with parts inside it.
-   *
-   * @returns {BaseFabricValue|object} The value, or the construction.
-   */
-  parseValue() {
-    return this.#valueFrom(this._prot_next());
-  }
-
-  /**
-   * Consumes the `:` of a format prefix, if the given just-read word token is
-   * one: a word immediately followed by `:` (no whitespace between) at the
-   * top level is a format prefix, whatever the word. The caller decides what
-   * to do with it (FVAL1 recognizes only `fval1:`; an expression takes
-   * none).
-   *
-   * @param {object} token The word token just read, which the stream is
-   *   just past.
-   * @returns {?string} The prefix as written, colon included, or `null` if
-   *   the word is not one (in which case nothing is consumed).
-   */
-  _prot_consumeFormatPrefix(token) {
-    // The character right after the word settles most cases without reading
-    // the next token, which may not have arrived yet when the word ends a
-    // line.
-    if (this._prot_stream.peek() !== ':') {
-      return null;
-    }
-
-    const colon    = this._prot_peek();
-    const adjacent = colon.isPunctuation(':')
-      && (colon.position === (token.position + token.text.length));
-
-    if (!adjacent) {
-      return null;
-    }
-
-    this._prot_next(); // The `:`.
-
-    return `${token.text}:`;
-  }
-
-  /**
-   * Parses one value whose first token has been read, consuming the rest of
-   * its tokens. This is {@link #parseValue} for a subclass which has already
-   * read the first token to decide what it is looking at.
-   *
-   * @param {object} token The first token.
-   * @returns {BaseFabricValue|object} The value, or the construction.
-   */
-  _prot_valueFrom(token) {
-    return this.#valueFrom(token);
-  }
 
   /**
    * Checks a tag this grammar has read, for an instance or a hash, refusing
@@ -248,6 +192,66 @@ export class BaseValueParser extends BaseParser {
    */
   _impl_parsePart(position_unused) {
     return null;
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Parses one value, consuming its tokens. In a grammar which admits parts,
+   * the result is a construction (see {@link #_impl_construct}) if the
+   * value is a compound literal with parts inside it.
+   *
+   * @returns {BaseFabricValue|object} The value, or the construction.
+   */
+  parseValue() {
+    return this.#valueFrom(this._prot_next());
+  }
+
+  /**
+   * Consumes the `:` of a format prefix, if the given just-read word token is
+   * one: a word immediately followed by `:` (no whitespace between) at the
+   * top level is a format prefix, whatever the word. The caller decides what
+   * to do with it (FVAL1 recognizes only `fval1:`; an expression takes
+   * none).
+   *
+   * @param {object} token The word token just read, which the stream is
+   *   just past.
+   * @returns {?string} The prefix as written, colon included, or `null` if
+   *   the word is not one (in which case nothing is consumed).
+   */
+  _prot_consumeFormatPrefix(token) {
+    // The character right after the word settles most cases without reading
+    // the next token, which may not have arrived yet when the word ends a
+    // line.
+    if (this._prot_stream.peek() !== ':') {
+      return null;
+    }
+
+    const colon    = this._prot_peek();
+    const adjacent = colon.isPunctuation(':')
+      && (colon.position === (token.position + token.text.length));
+
+    if (!adjacent) {
+      return null;
+    }
+
+    this._prot_next(); // The `:`.
+
+    return `${token.text}:`;
+  }
+
+  /**
+   * Parses one value whose first token has been read, consuming the rest of
+   * its tokens. This is {@link #parseValue} for a subclass which has already
+   * read the first token to decide what it is looking at.
+   *
+   * @param {object} token The first token.
+   * @returns {BaseFabricValue|object} The value, or the construction.
+   */
+  _prot_valueFrom(token) {
+    return this.#valueFrom(token);
   }
 
   /**

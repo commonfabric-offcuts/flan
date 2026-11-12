@@ -45,6 +45,32 @@ export class BaseTokenizer {
   }
 
   //
+  // Subclass contract
+  //
+
+  /**
+   * Skips whatever may precede a token in this tokenizer's context, before
+   * {@link #next} notes the token's start. The default skips nothing; a
+   * tokenizer whose tokens may be preceded by whitespace and comments
+   * overrides this to use a `WhitespaceTokenizer`.
+   */
+  _impl_skipLeading() {
+    // @emptyBlock
+  }
+
+  /**
+   * Scans the next token, with the stream positioned at its first character
+   * (not at the end, and past any whitespace and comments), which the stream
+   * has noted as the token's start.
+   *
+   * @abstract
+   * @returns {Token} The token.
+   */
+  _impl_next() {
+    throw FabrivalInternalError.abstractMethod('_impl_next');
+  }
+
+  //
   // Instance members
   //
 
@@ -95,28 +121,6 @@ export class BaseTokenizer {
     } finally {
       mark.reset();
     }
-  }
-
-  /**
-   * Skips whatever may precede a token in this tokenizer's context, before
-   * {@link #next} notes the token's start. The default skips nothing; a
-   * tokenizer whose tokens may be preceded by whitespace and comments
-   * overrides this to use a `WhitespaceTokenizer`.
-   */
-  _impl_skipLeading() {
-    // @emptyBlock
-  }
-
-  /**
-   * Scans the next token, with the stream positioned at its first character
-   * (not at the end, and past any whitespace and comments), which the stream
-   * has noted as the token's start.
-   *
-   * @abstract
-   * @returns {Token} The token.
-   */
-  _impl_next() {
-    throw FabrivalInternalError.abstractMethod('_impl_next');
   }
 
   /**

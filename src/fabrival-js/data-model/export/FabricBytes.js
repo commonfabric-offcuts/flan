@@ -107,28 +107,6 @@ export class FabricBytes extends BaseFabricValue {
     return count;
   }
 
-  /**
-   * Lends out this instance's storage: the array that holds its bytes,
-   * itself, not a copy. **Unsafe.** The array is writable (JS has no read-only
-   * `Uint8Array`, and a `subarray()` of it would be just as writable), and
-   * writing to it changes this value, which is meant to be immutable,
-   * breaking everything that relies on that: its equality with other values,
-   * every hash of it, and every holder of it, all of whom see the change.
-   * This is for a consumer that only reads the bytes, during the call that
-   * gets them, and neither keeps the array nor hands it to anything that
-   * might keep or change it: feeding a hasher or an encoder, say, where a
-   * copy would be made only to be read once and dropped. Anything else gets
-   * a copy, from {@link #value} or {@link #copyInto}. The linter reports a
-   * use of an `_unsafe_*` member outside the files it allows (see
-   * `src/eslint.config.mjs`), so that each new use is a deliberate one.
-   *
-   * @returns {Uint8Array} The storage, to be read during the caller's call
-   *   only: never written to, kept, or exposed.
-   */
-  _unsafe_borrowBytes() {
-    return this.#bytes;
-  }
-
   /** @override */
   _impl_equals(other) {
     const a = this.#bytes;
@@ -169,6 +147,28 @@ export class FabricBytes extends BaseFabricValue {
     return FabricInteger.from(this.#bytes[index]);
   }
 
+  /**
+   * Lends out this instance's storage: the array that holds its bytes,
+   * itself, not a copy. **Unsafe.** The array is writable (JS has no read-only
+   * `Uint8Array`, and a `subarray()` of it would be just as writable), and
+   * writing to it changes this value, which is meant to be immutable,
+   * breaking everything that relies on that: its equality with other values,
+   * every hash of it, and every holder of it, all of whom see the change.
+   * This is for a consumer that only reads the bytes, during the call that
+   * gets them, and neither keeps the array nor hands it to anything that
+   * might keep or change it: feeding a hasher or an encoder, say, where a
+   * copy would be made only to be read once and dropped. Anything else gets
+   * a copy, from {@link #value} or {@link #copyInto}. The linter reports a
+   * use of an `_unsafe_*` member outside the files it allows (see
+   * `src/eslint.config.mjs`), so that each new use is a deliberate one.
+   *
+   * @returns {Uint8Array} The storage, to be read during the caller's call
+   *   only: never written to, kept, or exposed.
+   */
+  _unsafe_borrowBytes() {
+    return this.#bytes;
+  }
+
   //
   // Static members
   //
@@ -189,6 +189,12 @@ export class FabricBytes extends BaseFabricValue {
    */
   static #CAN_TRANSFER = (typeof (/** @type {*} */ (ArrayBuffer.prototype))
     .transfer === 'function');
+
+  /**
+   * @type {Uint8Array} An empty array, from which {@link #_unsafe_adoptBytes}
+   * constructs an instance before giving it the buffer it takes over.
+   */
+  static #NO_BYTES = new Uint8Array(0);
 
   /**
    * Makes an instance from an array whose bytes the caller hands over, and
@@ -248,12 +254,6 @@ export class FabricBytes extends BaseFabricValue {
 
     return new FabricBytes(bytes);
   }
-
-  /**
-   * @type {Uint8Array} An empty array, from which {@link #_unsafe_adoptBytes}
-   * constructs an instance before giving it the buffer it takes over.
-   */
-  static #NO_BYTES = new Uint8Array(0);
 
   static {
     this._prot_register();

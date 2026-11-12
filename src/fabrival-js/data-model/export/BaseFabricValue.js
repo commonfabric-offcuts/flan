@@ -57,34 +57,8 @@ export class BaseFabricValue {
   }
 
   //
-  // Instance members
+  // Subclass contract
   //
-
-  /**
-   * @returns {string} The name of this value's type, as a plain JS string, one
-   * of {@link BaseFabricValue.typeNames}.
-   */
-  get typeName() {
-    return this.constructor.TYPE_NAME;
-  }
-
-  /**
-   * Indicates whether this value is structurally equal to another. Values of
-   * different types are never equal. Floats compare with `Object.is()`
-   * semantics (`nan` equals `nan`, and `-0.` does not equal `0.`), matching
-   * their written forms. Values of any depth compare: the containers (arrays,
-   * records, and instances) are compared by a loop over a stack of the pairs
-   * still to compare, so the depth is bounded by memory, not by the engine's
-   * call stack.
-   *
-   * @param {BaseFabricValue} other The value to compare with.
-   * @returns {boolean} `true` iff the two are equal.
-   */
-  equals(other) {
-    BaseFabricValue.mustBeValue(other);
-    return (other === this)
-      || ((other.typeName === this.typeName) && this._impl_equals(other));
-  }
 
   /**
    * Subclass-specific equality check, called only when `other` is already
@@ -119,6 +93,62 @@ export class BaseFabricValue {
     throw FabrivalInternalError.abstractMethod('_impl_equalsShallow');
   }
 
+  //
+  // Instance members
+  //
+
+  /**
+   * @returns {string} The name of this value's type, as a plain JS string, one
+   * of {@link BaseFabricValue.typeNames}.
+   */
+  get typeName() {
+    return this.constructor.TYPE_NAME;
+  }
+
+  /**
+   * Indicates whether this value is structurally equal to another. Values of
+   * different types are never equal. Floats compare with `Object.is()`
+   * semantics (`nan` equals `nan`, and `-0.` does not equal `0.`), matching
+   * their written forms. Values of any depth compare: the containers (arrays,
+   * records, and instances) are compared by a loop over a stack of the pairs
+   * still to compare, so the depth is bounded by memory, not by the engine's
+   * call stack.
+   *
+   * @param {BaseFabricValue} other The value to compare with.
+   * @returns {boolean} `true` iff the two are equal.
+   */
+  equals(other) {
+    BaseFabricValue.mustBeValue(other);
+    return (other === this)
+      || ((other.typeName === this.typeName) && this._impl_equals(other));
+  }
+
+  /**
+   * Hashes this value with the named algorithm. This is the implementation
+   * API behind `.hashUsing()` and `.hash`, which takes the name as a plain JS
+   * string, the key the algorithms are registered under.
+   *
+   * @param {string} name The algorithm name, one of the registered ones,
+   *   {@link BaseFabricValue.HASH_ALGORITHMS}.
+   * @returns {BaseFabricValue} The hash, a `hash` value whose tag is the
+   *   symbol of `name`.
+   * @throws {FabrivalRuntimeError} Thrown if `name` names no registered
+   *   algorithm.
+   */
+  hashUsing(name) {
+    if (typeof name !== 'string') {
+      throw FabrivalArgumentError.mustBe('name', 'string');
+    }
+
+    const hasher = BaseFabricValue.#hashers.get(name);
+
+    if (hasher === undefined) {
+      throw FabrivalRuntimeError.unknownHashAlgorithm(name);
+    }
+
+    return hasher.hash(this);
+  }
+
   /**
    * @returns {BaseFabricValue} The model accessor `.type`: this value's type
    * name, as a `FabricValue` of type `symbol` (`@integer`), one per type.
@@ -149,32 +179,6 @@ export class BaseFabricValue {
     }
 
     return this.hashUsing(algorithm.string);
-  }
-
-  /**
-   * Hashes this value with the named algorithm. This is the implementation
-   * API behind `.hashUsing()` and `.hash`, which takes the name as a plain JS
-   * string, the key the algorithms are registered under.
-   *
-   * @param {string} name The algorithm name, one of the registered ones,
-   *   {@link BaseFabricValue.HASH_ALGORITHMS}.
-   * @returns {BaseFabricValue} The hash, a `hash` value whose tag is the
-   *   symbol of `name`.
-   * @throws {FabrivalRuntimeError} Thrown if `name` names no registered
-   *   algorithm.
-   */
-  hashUsing(name) {
-    if (typeof name !== 'string') {
-      throw FabrivalArgumentError.mustBe('name', 'string');
-    }
-
-    const hasher = BaseFabricValue.#hashers.get(name);
-
-    if (hasher === undefined) {
-      throw FabrivalRuntimeError.unknownHashAlgorithm(name);
-    }
-
-    return hasher.hash(this);
   }
 
   /**
@@ -237,30 +241,6 @@ export class BaseFabricValue {
   }
 
   /**
-   * Compares this container's own contents with another's, of the same type,
-   * for {@link #_prot_containerEquals}: its {@link #_impl_equalsShallow}.
-   *
-   * @param {BaseFabricValue} other The other container.
-   * @param {Array<BaseFabricValue>} pending The pairs of containers still to
-   *   compare.
-   * @returns {boolean} `false` if a difference was found at this level.
-   */
-  #equalsShallow(other, pending) {
-    return this._impl_equalsShallow(other, pending);
-  }
-
-  /**
-   * Compares this value, which is not a container, with another of the same
-   * type, for {@link #_prot_equalsOrDefer}: its {@link #_impl_equals}.
-   *
-   * @param {BaseFabricValue} other The other value.
-   * @returns {boolean} `true` iff the two are equal.
-   */
-  #equalsWhole(other) {
-    return this._impl_equals(other);
-  }
-
-  /**
    * Converts a bracket-form key to a JS array index, for the indexable types
    * (array, bytes, string), or throws the appropriate runtime error.
    *
@@ -286,18 +266,33 @@ export class BaseFabricValue {
     return Number(index);
   }
 
+  /**
+   * Compares this container's own contents with another's, of the same type,
+   * for {@link #_prot_containerEquals}: its {@link #_impl_equalsShallow}.
+   *
+   * @param {BaseFabricValue} other The other container.
+   * @param {Array<BaseFabricValue>} pending The pairs of containers still to
+   *   compare.
+   * @returns {boolean} `false` if a difference was found at this level.
+   */
+  #equalsShallow(other, pending) {
+    return this._impl_equalsShallow(other, pending);
+  }
+
+  /**
+   * Compares this value, which is not a container, with another of the same
+   * type, for {@link #_prot_equalsOrDefer}: its {@link #_impl_equals}.
+   *
+   * @param {BaseFabricValue} other The other value.
+   * @returns {boolean} `true` iff the two are equal.
+   */
+  #equalsWhole(other) {
+    return this._impl_equals(other);
+  }
+
   //
   // Static members
   //
-
-  /**
-   * @returns {Array<string>} The names of the registered hash algorithms, in
-   *   registration order. Empty until `registerHashAlgorithm()` is called,
-   *   which `Fabrival.init()` does for Flan's `fid1`.
-   */
-  static get HASH_ALGORITHMS() {
-    return [...BaseFabricValue.#hashers.keys()];
-  }
 
   /**
    * @type {string} The default hash algorithm: the one `.hash` uses unless
@@ -355,6 +350,15 @@ export class BaseFabricValue {
    * type name.
    */
   static #typeValues = new Map();
+
+  /**
+   * @returns {Array<string>} The names of the registered hash algorithms, in
+   *   registration order. Empty until `registerHashAlgorithm()` is called,
+   *   which `Fabrival.init()` does for Flan's `fid1`.
+   */
+  static get HASH_ALGORITHMS() {
+    return [...BaseFabricValue.#hashers.keys()];
+  }
 
   /** @returns {Array<string>} The names of all the types, alphabetically. */
   static get typeNames() {

@@ -34,6 +34,10 @@ import { TagSyntax } from '@this/util';
 export class Fval1Parser extends BaseValueParser {
   // @defaultConstructor
 
+  //
+  // Instance members
+  //
+
   /**
    * Parses the whole text as a series of zero or more values, yielding each as
    * it is parsed. A syntax error is thrown from the iterator at the point it
@@ -60,10 +64,6 @@ export class Fval1Parser extends BaseValueParser {
       yield /** @type {BaseFabricValue} */ (this._prot_valueFrom(token));
     }
   }
-
-  //
-  // Instance members
-  //
 
   /**
    * Parses the whole text, which must contain exactly one value (with

@@ -33,11 +33,6 @@ export class HexTokenizer extends BaseTokenizer {
   // Instance members
   //
 
-  /** @override */
-  _impl_skipLeading() {
-    this.#whitespaceTokenizer.skip();
-  }
-
   /**
    * Reads, as one token of kind `hexRuns`, as many whole runs of hex digits
    * as the stream has buffered at the start of the next token, with the
@@ -52,6 +47,11 @@ export class HexTokenizer extends BaseTokenizer {
    */
   nextRuns() {
     return this._prot_nextBuffered('hexRuns', HexTokenizer.#RUNS_REGEX);
+  }
+
+  /** @override */
+  _impl_skipLeading() {
+    this.#whitespaceTokenizer.skip();
   }
 
   /** @override */

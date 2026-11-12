@@ -127,25 +127,6 @@ export class FabricInteger extends BaseFabricValue {
   }
 
   /**
-   * Indicates whether the magnitude of a `bigint` has at most the given
-   * number of bits, without making a copy of a non-negative one.
-   *
-   * @param {bigint} value The value.
-   * @param {number} bits The number of bits.
-   * @returns {boolean} `true` iff so.
-   */
-  static #isWithinBits(value, bits) {
-    const shift = BigInt(bits);
-
-    // A negative value's magnitude is within the bits when the value is at
-    // least `-(2 ** bits - 1)`, that is, when one less is at least
-    // `-(2 ** bits)`.
-    return (value >= 0n)
-      ? ((value >> shift) === 0n)
-      : (((value - 1n) >> shift) === -1n);
-  }
-
-  /**
    * Runs a function with {@link #MAX_BITS} lowered, for a unit test of a
    * check against the limit, which cannot make integers of the real size.
    * The limit is restored when the function returns or throws.
@@ -164,6 +145,25 @@ export class FabricInteger extends BaseFabricValue {
     } finally {
       FabricInteger.#maxBits = saved;
     }
+  }
+
+  /**
+   * Indicates whether the magnitude of a `bigint` has at most the given
+   * number of bits, without making a copy of a non-negative one.
+   *
+   * @param {bigint} value The value.
+   * @param {number} bits The number of bits.
+   * @returns {boolean} `true` iff so.
+   */
+  static #isWithinBits(value, bits) {
+    const shift = BigInt(bits);
+
+    // A negative value's magnitude is within the bits when the value is at
+    // least `-(2 ** bits - 1)`, that is, when one less is at least
+    // `-(2 ** bits)`.
+    return (value >= 0n)
+      ? ((value >> shift) === 0n)
+      : (((value - 1n) >> shift) === -1n);
   }
 
   static {

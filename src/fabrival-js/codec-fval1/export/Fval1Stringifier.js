@@ -42,23 +42,8 @@ export class Fval1Stringifier {
   }
 
   //
-  // Instance members
+  // Subclass contract
   //
-
-  /**
-   * Writes a value in the given format to a sink. This is the entry point a
-   * subclass's own static methods use; {@link Fval1Stringifier.stringify} and
-   * {@link Fval1Stringifier.spans} wrap it.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {string} format The format name, one of {@link #FORMATS}.
-   * @param {IntfOutputSink} out Where to write.
-   * @throws {FabrivalRuntimeError} Thrown if the value has a tag that
-   *   {@link #_impl_tagText} refuses.
-   */
-  write(value, format, out) {
-    this.#write(value, format, out);
-  }
 
   /**
    * Gets the most levels of nesting this writer writes, counted as FVAL1's
@@ -96,6 +81,25 @@ export class Fval1Stringifier {
     throw isHash
       ? FabrivalRuntimeError.fval1HashTagNotWritable(tag)
       : FabrivalRuntimeError.fval1InstanceTagNotWritable(tag);
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Writes a value in the given format to a sink. This is the entry point a
+   * subclass's own static methods use; {@link Fval1Stringifier.stringify} and
+   * {@link Fval1Stringifier.spans} wrap it.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} format The format name, one of {@link #FORMATS}.
+   * @param {IntfOutputSink} out Where to write.
+   * @throws {FabrivalRuntimeError} Thrown if the value has a tag that
+   *   {@link #_impl_tagText} refuses.
+   */
+  write(value, format, out) {
+    this.#write(value, format, out);
   }
 
   /**

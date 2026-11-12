@@ -35,16 +35,16 @@ class Recorder {
     };
   }
 
-  #keep(bytes) {
-    for (const b of bytes) {
-      this.bytes.push(b);
-    }
-  }
-
   digest(bytes) {
     this.calls.push(`one-shot ${bytes.length}`);
     this.#keep(bytes);
     return Uint8Array.from(this.bytes);
+  }
+
+  #keep(bytes) {
+    for (const b of bytes) {
+      this.bytes.push(b);
+    }
   }
 }
 

@@ -100,6 +100,13 @@ export class FabrivalSyntaxError extends FabrivalError {
   static NAME = 'FabrivalSyntaxError';
 
   /**
+   * @type {RegExp} Matcher for a single character which is not graphic: a
+   * control, format, surrogate, private-use, or unassigned character, or a
+   * separator other than an ordinary space.
+   */
+  static #NON_GRAPHIC_REGEX = /^(?:\p{C}|\p{Zl}|\p{Zp}|[^\P{Zs} ])$/u;
+
+  /**
    * A `\u{...}` escape whose code point is beyond `10ffff`.
    *
    * @param {string} hex The hex digits as written.
@@ -519,13 +526,6 @@ export class FabrivalSyntaxError extends FabrivalError {
 
     return new FabrivalSyntaxError(`Unexpected character: \`${shown}\`.`, location);
   }
-
-  /**
-   * @type {RegExp} Matcher for a single character which is not graphic: a
-   * control, format, surrogate, private-use, or unassigned character, or a
-   * separator other than an ordinary space.
-   */
-  static #NON_GRAPHIC_REGEX = /^(?:\p{C}|\p{Zl}|\p{Zp}|[^\P{Zs} ])$/u;
 
   /**
    * A token which is present but not allowed where it is, where something

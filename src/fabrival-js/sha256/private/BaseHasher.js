@@ -23,6 +23,32 @@ export class BaseHasher {
   }
 
   //
+  // Subclass contract
+  //
+
+  /**
+   * Feeds bytes into the underlying library's context. Subclasses must
+   * override this.
+   *
+   * @abstract
+   * @param {Uint8Array} bytes_unused The bytes, already checked.
+   */
+  _impl_update(bytes_unused) {
+    throw FabrivalInternalError.abstractMethod('_impl_update');
+  }
+
+  /**
+   * Takes the digest from the underlying library's context. Subclasses must
+   * override this.
+   *
+   * @abstract
+   * @returns {Uint8Array} The 32-byte digest, as a plain `Uint8Array`.
+   */
+  _impl_digest() {
+    throw FabrivalInternalError.abstractMethod('_impl_digest');
+  }
+
+  //
   // Instance members
   //
 
@@ -63,29 +89,6 @@ export class BaseHasher {
 
     return this._impl_digest();
   }
-
-  /**
-   * Feeds bytes into the underlying library's context. Subclasses must
-   * override this.
-   *
-   * @abstract
-   * @param {Uint8Array} bytes_unused The bytes, already checked.
-   */
-  _impl_update(bytes_unused) {
-    throw FabrivalInternalError.abstractMethod('_impl_update');
-  }
-
-  /**
-   * Takes the digest from the underlying library's context. Subclasses must
-   * override this.
-   *
-   * @abstract
-   * @returns {Uint8Array} The 32-byte digest, as a plain `Uint8Array`.
-   */
-  _impl_digest() {
-    throw FabrivalInternalError.abstractMethod('_impl_digest');
-  }
-
 
   //
   // Static members

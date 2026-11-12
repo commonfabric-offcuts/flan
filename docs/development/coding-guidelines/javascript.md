@@ -244,6 +244,10 @@ export class BaseFlorp {
   ...
   _prot_method() { ... }
   ...
+  _testing_method() { ... }
+  ...
+  _unsafe_method() { ... }
+  ...
 
   get #privateAccessor() { ... }
   #privateMethod() { ... }
@@ -281,6 +285,23 @@ So a class whose only static member is its freezing block, and which declares
 no `_impl_` method, has no markers. The scheme is that of the `labs` project's
 `docs/development/DEVELOPMENT.md` ("Classes") and
 `docs/development/code-comment-style.md` ("Section markers").
+
+Three points the diagram does not cover:
+
+* Fields, public and private alike, are one group, in the order their
+  initializers need: instance field initializers run in source order, and so
+  do static field initializers and static blocks. Among the static members,
+  the fields come first.
+* An `_impl_` method that overrides a base class's has `@override` in its doc
+  comment, and one without it is one the class declares.
+* A static `_impl_` method stays among the static members, in the place the
+  diagram gives an `_impl_` method there, whether the class declares it or
+  overrides it.
+
+The linter checks the order of the sections and the markers (the local rule
+`local/class-order`, in `src/eslint.config.mjs`), though not the alphabetical
+order within a section. It does not check a class declared inside a function,
+such as a fixture in a test.
 
 Every class ends with that `static` block, which freezes the class itself (not
 its prototype or instances): no one can add, remove, or replace static members

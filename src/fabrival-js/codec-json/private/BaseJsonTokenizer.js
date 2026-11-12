@@ -29,6 +29,21 @@ export class BaseJsonTokenizer extends BaseTokenizer {
   }
 
   //
+  // Subclass contract
+  //
+
+  /**
+   * Skips a comment at the stream's current position, if the grammar has
+   * comments and one starts there. The base implementation has none, which
+   * is JSON itself; a subclass with comments overrides this.
+   *
+   * @returns {boolean} `true` iff a comment was consumed.
+   */
+  _impl_skipComment() {
+    return false;
+  }
+
+  //
   // Instance members
   //
 
@@ -45,17 +60,6 @@ export class BaseJsonTokenizer extends BaseTokenizer {
         return;
       }
     }
-  }
-
-  /**
-   * Skips a comment at the stream's current position, if the grammar has
-   * comments and one starts there. The base implementation has none, which
-   * is JSON itself; a subclass with comments overrides this.
-   *
-   * @returns {boolean} `true` iff a comment was consumed.
-   */
-  _impl_skipComment() {
-    return false;
   }
 
   /** @override */

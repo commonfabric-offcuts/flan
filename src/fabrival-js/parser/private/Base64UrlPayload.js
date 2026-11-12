@@ -109,6 +109,14 @@ export class Base64UrlPayload {
   }
 
   /**
+   * @returns {boolean} Whether every run so far has been decoded: whether none
+   * so far has a `+`, `/`, or `=`.
+   */
+  get isDecoding() {
+    return (this.#standardCharacter === null) && !this.#padded;
+  }
+
+  /**
    * Adds a run of the tokenizer's characters: base64url digits, `+`, `/`,
    * and `=`.
    *
@@ -184,15 +192,6 @@ export class Base64UrlPayload {
     this.#bitCount   = bitCount;
     this.#length     = at;
     this.#digitCount = count;
-  }
-
-
-  /**
-   * @returns {boolean} Whether every run so far has been decoded: whether none
-   * so far has a `+`, `/`, or `=`.
-   */
-  get isDecoding() {
-    return (this.#standardCharacter === null) && !this.#padded;
   }
 
   /**

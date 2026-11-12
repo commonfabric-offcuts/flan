@@ -34,11 +34,6 @@ export class Base64UrlTokenizer extends BaseTokenizer {
   // Instance members
   //
 
-  /** @override */
-  _impl_skipLeading() {
-    this.#whitespaceTokenizer.skip();
-  }
-
   /**
    * Reads, as one token of kind `base64urlRuns`, as many whole runs of
    * base64url digits as the stream has buffered at the start of the next
@@ -54,6 +49,11 @@ export class Base64UrlTokenizer extends BaseTokenizer {
   nextRuns() {
     return this._prot_nextBuffered(
       'base64urlRuns', Base64UrlTokenizer.#RUNS_REGEX);
+  }
+
+  /** @override */
+  _impl_skipLeading() {
+    this.#whitespaceTokenizer.skip();
   }
 
   /** @override */

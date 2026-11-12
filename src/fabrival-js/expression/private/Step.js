@@ -139,16 +139,6 @@ export class Step {
   static KINDS = Object.freeze(['bracket', 'getter', 'method']);
 
   /**
-   * Tells whether something is a method argument: a value or a construction.
-   *
-   * @param {*} arg The thing.
-   * @returns {boolean} Whether it is.
-   */
-  static #isArgument(arg) {
-    return (arg instanceof BaseFabricValue) || (arg instanceof Construction);
-  }
-
-  /**
    * Makes a bracket-form step.
    *
    * @param {string} text The step's source text.
@@ -180,6 +170,16 @@ export class Step {
    */
   static method(text, name, args) {
     return new Step('method', text, null, name, args);
+  }
+
+  /**
+   * Tells whether something is a method argument: a value or a construction.
+   *
+   * @param {*} arg The thing.
+   * @returns {boolean} Whether it is.
+   */
+  static #isArgument(arg) {
+    return (arg instanceof BaseFabricValue) || (arg instanceof Construction);
   }
 
   static {

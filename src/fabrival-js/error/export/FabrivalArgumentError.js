@@ -18,6 +18,9 @@ export class FabrivalArgumentError extends FabrivalError {
   /** @override */
   static NAME = 'FabrivalArgumentError';
 
+  /** @type {ReadonlyArray<string>} Words for small counts, indexed by count. */
+  static #COUNT_WORDS = Object.freeze(['zero', 'one', 'two', 'three', 'four']);
+
   /**
    * A stream which is not positioned where the called method requires.
    *
@@ -344,49 +347,6 @@ export class FabrivalArgumentError extends FabrivalError {
     return new FabrivalArgumentError(`No such type: \`${FabrivalArgumentError.#describe(typeName)}\`.`);
   }
 
-  /** @type {ReadonlyArray<string>} Words for small counts, indexed by count. */
-  static #COUNT_WORDS = Object.freeze(['zero', 'one', 'two', 'three', 'four']);
-
-  /**
-   * Describes an arbitrary JS value for a message, without ever throwing (as
-   * `String()` can for some objects) and without consulting the library's
-   * own stringification, which is for `FabricValue`s only.
-   *
-   * @param {*} value The value.
-   * @returns {string} A short description: the text of a primitive, or the
-   *   class name of an object.
-   */
-  static #describe(value) {
-    switch (typeof value) {
-      case 'string': {
-        return value;
-      }
-
-      case 'bigint': {
-        return `${value}n`;
-      }
-
-      case 'symbol': {
-        return value.description ?? 'symbol';
-      }
-
-      case 'function': {
-        return value.name ? `function ${value.name}` : 'function';
-      }
-
-      case 'object': {
-        if (value === null) {
-          return 'null';
-        }
-        return value.constructor?.name ?? 'object';
-      }
-
-      default: {
-        return `${value}`;
-      }
-    }
-  }
-
   /**
    * An argument lacking a required property, or having it with the wrong
    * type.
@@ -515,6 +475,46 @@ export class FabrivalArgumentError extends FabrivalError {
    */
   static unknownSpanKind(name) {
     return new FabrivalArgumentError(`Unknown span kind: \`${name}\`.`);
+  }
+
+  /**
+   * Describes an arbitrary JS value for a message, without ever throwing (as
+   * `String()` can for some objects) and without consulting the library's
+   * own stringification, which is for `FabricValue`s only.
+   *
+   * @param {*} value The value.
+   * @returns {string} A short description: the text of a primitive, or the
+   *   class name of an object.
+   */
+  static #describe(value) {
+    switch (typeof value) {
+      case 'string': {
+        return value;
+      }
+
+      case 'bigint': {
+        return `${value}n`;
+      }
+
+      case 'symbol': {
+        return value.description ?? 'symbol';
+      }
+
+      case 'function': {
+        return value.name ? `function ${value.name}` : 'function';
+      }
+
+      case 'object': {
+        if (value === null) {
+          return 'null';
+        }
+        return value.constructor?.name ?? 'object';
+      }
+
+      default: {
+        return `${value}`;
+      }
+    }
   }
 
   static {
