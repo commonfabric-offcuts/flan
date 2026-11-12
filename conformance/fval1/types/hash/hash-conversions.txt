@@ -15,7 +15,7 @@ source-2.fval:
 --
 
 $ fvi --write-format=simple-indented < source-2.fval
-#0b64 [x: AA]
+#0b64[x: AA]
 --
 
 source-3.fval:
@@ -23,7 +23,7 @@ source-3.fval:
 --
 
 $ fvi --write-format=simple-indented < source-3.fval
-#0b64 [x: _w]
+#0b64[x: _w]
 --
 
 source-4.fval:
@@ -32,7 +32,7 @@ source-4.fval:
 
 $ fvi --write-format=simple-indented < source-4.fval
 [
-  #0b64 [x: AA]
+  #0b64[x: AA]
 ]
 --
 
@@ -116,7 +116,7 @@ source-12.fval:
 --
 
 $ fvi --write-format=simple-indented < source-12.fval
-#0b64 [fid1:]
+#0b64[fid1:]
 --
 
 #

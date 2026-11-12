@@ -291,9 +291,8 @@ export class Fval1Stringifier {
   /**
    * Writes a `hash` value in simple indented form: on one line if its
    * payload is short enough, otherwise with the payload broken into lines,
-   * each one level in. A space separates the base from the `[` and the `:`
-   * from a payload on the same line, as they separate an instance's tag from
-   * its array payload and a record's key from its value.
+   * each one level in. A space separates the `:` from a payload on the same
+   * line, as it separates a record's key from its value.
    *
    * @param {BaseFabricValue} hash The hash.
    * @param {string} indent The indentation of the value's nesting level.
@@ -307,7 +306,6 @@ export class Fval1Stringifier {
     const inner   = indent + Fval1Stringifier.#INDENT;
 
     out.emit(SpanKind.KEYWORD, Fval1Stringifier.#BASE64_MARKER);
-    out.emit(SpanKind.WHITESPACE, ' ');
     out.emit(SpanKind.DELIMITER, '[');
     out.emit(SpanKind.TYPE, tag);
     out.emit(SpanKind.PUNCTUATION, ':');
@@ -678,10 +676,9 @@ export class Fval1Stringifier {
   /**
    * Writes a `bytes` value in simple indented form: on one line if it is
    * short enough, otherwise broken into lines, each one level in. Either way
-   * the bytes go in groups of four. A space separates the base from the `[`,
-   * as it separates an instance's tag from its array payload. The lines of a
-   * long value are written a slice of them at a time, each slice's digits
-   * made at once and laid out by the sink.
+   * the bytes go in groups of four. The lines of a long value are written a
+   * slice of them at a time, each slice's digits made at once and laid out
+   * by the sink.
    *
    * @param {Uint8Array} bytes The bytes.
    * @param {string} indent The indentation of the value's nesting level.
@@ -691,7 +688,6 @@ export class Fval1Stringifier {
     const perLine = Fval1Stringifier.#BYTES_PER_LINE;
 
     out.emit(SpanKind.KEYWORD, Fval1Stringifier.#HEX_MARKER);
-    out.emit(SpanKind.WHITESPACE, ' ');
     out.emit(SpanKind.DELIMITER, '[');
 
     if (bytes.length <= perLine) {

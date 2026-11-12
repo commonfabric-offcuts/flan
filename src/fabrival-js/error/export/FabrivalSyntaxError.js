@@ -272,18 +272,6 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A `#` followed by a decimal digit, which begins a `bytes` or `hash`
-   * value, whose base is not one of the bases (`0x` and `0b64`).
-   *
-   * @param {string} base The run of word characters after the `#`.
-   * @param {object} location Where (the character after the `#`).
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static invalidBase(base, location) {
-    return new FabrivalSyntaxError(`Invalid base: \`${base}\`.`, location);
-  }
-
-  /**
    * A run of characters among the hex digits of a `bytes` or `hash` value
    * which are not all hex digits.
    *
@@ -319,7 +307,9 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * An unquoted instance or hash tag which does not fit the tag syntax.
+   * An unquoted instance or hash tag which does not fit the tag syntax, or
+   * a `#` and a run beginning with a digit which is not a base (`0x` or
+   * `0b64`).
    *
    * @param {string} word The tag as written.
    * @param {object} location Where.

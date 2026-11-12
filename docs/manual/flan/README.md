@@ -63,9 +63,9 @@ chapter specifies them. The additions:
 * **Constructions.** Inside a compound literal, a parenthesized expression
   may stand at a value position: an array element (`[1, (value)]`), a hole
   count (`[void * (n)]`), a record key or value
-  (`{ (k): (value.length) }`), an instance's tag (`#(t)(1)`), or a hash's
-  tag (`#0b64[(t): AQID]`); and the parentheses of the payload of an
-  instance or a primitive form hold an expression themselves
+  (`{ (k): (value.length) }`), or an instance's tag (`#(t)(1)`); and the
+  parentheses of the payload of an instance or a primitive form hold an
+  expression themselves
   (`#Tag@1(value.length)`, `##epochDay(value["day"])`). Such a literal is a
   **construction**, which builds its value each time it is evaluated. In
   FVAL1, a `(` in any of these places is a syntax error, and a payload's
@@ -107,14 +107,13 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   parenthesized expression is, and makes the literal a construction, as does an
   expression in the payload parentheses of an instance or a primitive form
   (`#Tag@1(value)`, `##epochDay(value)`).
-* A **construction** is a literal (an array, a record, an instance, a hash, or
-  a primitive form) with a parenthesized expression, a **part**, at one or
+* A **construction** is a literal (an array, a record, an instance, or a
+  primitive form) with a parenthesized expression, a **part**, at one or
   more of its value positions, directly or within a nested compound literal
   (which is then a construction itself): `[1, (value)]`,
   `{ n: (value.length) }`, `[[(value)]]`. The value positions are an array
   element, the count of a hole run (`void * (n)`), a record key, a record
-  value, an instance's tag and payload, a hash's tag and payload, and a
-  primitive form's payload.
+  value, an instance's tag and payload, and a primitive form's payload.
 * The payload of an instance and of a primitive form is one production,
   `formPayload` in the [grammar](#grammar), read the same way for both. In
   parentheses it is a part as it stands: the parentheses hold the expression,
@@ -254,8 +253,8 @@ $ fvi '{ a: 1 }["a"]; "漢字".displayWidth; value' <<<'"x"'
 4
 "x"
 
-$ fvi '#0x [0102].hash' <<<'null'
-#0b64 [fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
+$ fvi '#0x[0102].hash' <<<'null'
+#0b64[fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 ```
 
 Parentheses make any expression a base:
@@ -387,7 +386,7 @@ hole           ::= "void" | "void" "*" (integer | part)
 property       ::= (recordKey | part) ":" (value | part)
 instance       ::= "#" (tag | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
-hash           ::= "#" base "[" (tag | part) ":" byteDigits "]"
+hash           ::= "#" base "[" tag ":" byteDigits "]"
 tag            ::= (component ".")* component ("@" version)? | string
 
 a[k]  is defined as  a."[]"(k)

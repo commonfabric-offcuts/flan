@@ -136,16 +136,14 @@ export class BaseValueParser extends BaseParser {
    *   part, each value a value, a part, or a construction.
    * * `instance`: `[tag, payload]`, the tag a symbol or a part, the payload a
    *   value, a part, or a construction.
-   * * `hash`: `[tag, payload]`, the tag a part, the payload a `bytes`
-   *   value.
    * * `primitive`: `[typeName, payload]`, the primitive type name a string
    *   (never a part), the payload a part or a construction, which the
    *   construction checks against the type (with `PrimitiveFormUtil`) once
    *   it is evaluated.
    *
    * @abstract
-   * @param {string} type_unused The type: `array`, `record`, `instance`,
-   *   `hash`, or `primitive`.
+   * @param {string} type_unused The type: `array`, `record`, `instance`, or
+   *   `primitive`.
    * @param {Array<*>} parts_unused The parts, as above.
    * @returns {object} The construction, which must not be a value.
    */
@@ -177,11 +175,11 @@ export class BaseValueParser extends BaseParser {
    * Parses a part: what the grammar admits, beyond FVAL1, at a value position
    * of a compound literal where the next token is a `(`, which has just been
    * read. The positions: `element` (an array element), `holeCount` (the
-   * count of a `void * <N>`), `recordKey`, `recordValue`, `instanceTag`, and
-   * `hashTag`. (The payload in parentheses of an
-   * instance or a primitive form has a hook of its own,
-   * {@link #_impl_parseParenthesizedPayload}.) A primitive form's type name
-   * is not such a position. A grammar which admits no parts leaves this
+   * count of a `void * <N>`), `recordKey`, `recordValue`, and `instanceTag`.
+   * (The payload in parentheses of an instance or a primitive form has a
+   * hook of its own, {@link #_impl_parseParenthesizedPayload}.) A primitive
+   * form's type name is not such a position, and nothing in a `bytes` or
+   * `hash` value is. A grammar which admits no parts leaves this
    * unimplemented: this default returns `null`, and the `(` is
    * then the syntax error it would be with no such hook.
    *
@@ -659,17 +657,18 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Makes the error for a `#` which a decimal digit follows, where no base
-   * is: names the run of word characters after the `#`, consuming it.
+   * is: an invalid tag, naming the run of word characters after the `#`, and
+   * consuming it.
    *
    * @returns {FabrivalSyntaxError} The error.
    */
-  #invalidBase() {
+  #noBaseError() {
     const location = this._prot_location();
     const mark     = this._prot_mark();
 
     this._prot_stream.skipRun(BaseValueParser.#BASE_RUN_REGEX);
 
-    return FabrivalSyntaxError.invalidBase(mark.textSince(), location);
+    return FabrivalSyntaxError.invalidTag(mark.textSince(), location);
   }
 
   /**
@@ -818,12 +817,12 @@ export class BaseValueParser extends BaseParser {
    * Telling a hash from bytes takes no more lookahead than one token, and
    * reads no text twice: the content's first token is read by the base's
    * tokenizer (`nextLead()`), whose first run takes in what a tag may have
-   * besides. A string, or a `(` (a part in the tag's place, in a grammar
-   * which admits one), is a tag. A run is a tag if a `:` follows it, after
+   * besides. A string is a tag. A run is a tag if a `:` follows it, after
    * any whitespace and comments, and is otherwise the first run of the
-   * digits, which are then read on from it.
+   * digits, which are then read on from it. No part is admitted anywhere in
+   * the form, in any grammar.
    *
-   * @returns {FabricBytes|FabricHash|object} The value, or the construction.
+   * @returns {FabricBytes|FabricHash} The value.
    */
   #parseDigitsFormRest() {
     const stream = this._prot_stream;
@@ -832,13 +831,12 @@ export class BaseValueParser extends BaseParser {
 
     if ((!isHex && !stream.startsWith('0b64'))
         || BaseValueParser.#WORD_CHAR_REGEX.test(stream.peek(length))) {
-      throw this.#invalidBase();
+      throw this.#noBaseError();
     }
 
     stream.advance(length);
     this._prot_expectPunctuation('[');
 
-    const parts     = this.#partCount;
     const tokenizer = isHex ? this.#hexTokenizer : this.#base64UrlTokenizer;
     const lead      = tokenizer.nextLead();
     let   tag       = null;
@@ -863,15 +861,10 @@ export class BaseValueParser extends BaseParser {
       }
 
       default: {
-        const leadWhat = isHex
-          ? BaseValueParser.#HEX_LEAD_WHAT
-          : BaseValueParser.#BASE64_LEAD_WHAT;
-
-        if (lead.isPunctuation('(')) {
-          tag = this.#partOrMismatch('hashTag', lead, leadWhat);
-          this._prot_expectPunctuation(':');
-        } else if (!lead.isPunctuation(']')) {
-          throw this._prot_mismatch(lead, leadWhat);
+        if (!lead.isPunctuation(']')) {
+          throw this._prot_mismatch(lead, isHex
+            ? BaseValueParser.#HEX_LEAD_WHAT
+            : BaseValueParser.#BASE64_LEAD_WHAT);
         }
         break;
       }
@@ -883,13 +876,9 @@ export class BaseValueParser extends BaseParser {
       ? this.#parseHexDigits(first)
       : this.#parseBase64Digits(first);
 
-    if (tag === null) {
-      return bytes;
-    }
-
-    return (this.#partCount === parts)
-      ? new FabricHash(/** @type {FabricSymbol} */ (tag), bytes)
-      : this._impl_construct('hash', [tag, bytes]);
+    return (tag === null)
+      ? bytes
+      : new FabricHash(/** @type {FabricSymbol} */ (tag), bytes);
   }
 
   /**
@@ -1322,11 +1311,11 @@ export class BaseValueParser extends BaseParser {
    * identifiers joined by `.` (`a.b.c`) with an optional `@<version>` (at
    * least 1), or anything else the interchange tag syntax (`@this/util`'s
    * `TagSyntax`) admits. Then the concrete grammar checks it
-   * ({@link #_impl_checkTag}). Or a `(`, which begins a part in the tag's
-   * place if the grammar admits one. A hash's unquoted tag is a run of the
-   * base's tokenizer (`hexRun`, `base64url`, or `tagRun`), since the first
-   * token of a digits form's content is read before it is known to be a
-   * tag, and is taken as a `word` would be.
+   * ({@link #_impl_checkTag}). Or, for an instance, a `(`, which begins a
+   * part in the tag's place if the grammar admits one. A hash's unquoted tag
+   * is a run of the base's tokenizer (`hexRun`, `base64url`, or `tagRun`),
+   * since the first token of a digits form's content is read before it is
+   * known to be a tag, and is taken as a `word` would be.
    *
    * @param {Token} token The token.
    * @param {boolean} isHash Whether it is a hash algorithm tag (else an
@@ -1353,8 +1342,7 @@ export class BaseValueParser extends BaseParser {
       }
 
       case 'punctuation': {
-        return this.#partOrMismatch(
-          isHash ? 'hashTag' : 'instanceTag', token, what);
+        return this.#partOrMismatch('instanceTag', token, what);
       }
 
       default: {
@@ -1394,8 +1382,8 @@ export class BaseValueParser extends BaseParser {
   static #BASE64_LEAD_WHAT = 'base64 digits, a tag, or `]`';
 
   /**
-   * @type {RegExp} Run regex for what an invalid base is reported as: the
-   * word characters after the `#`.
+   * @type {RegExp} Run regex for what is reported where a `#` and a digit
+   * begin no base: the word characters after the `#`.
    */
   static #BASE_RUN_REGEX = /[0-9A-Za-z_]*/y;
 

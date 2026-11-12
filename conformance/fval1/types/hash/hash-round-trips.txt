@@ -4,7 +4,7 @@
 #
 
 indented-1.fval:
-#0b64 [sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
+#0b64[sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
 --
 
 compact-1.fval:
@@ -24,7 +24,7 @@ $ fvi --write-format=compact < compact-1.fval
 -- < compact-1.fval
 
 indented-2.fval:
-#0b64 [md5: 1B2M2Y8AsgTpgAmY7PhCfg]
+#0b64[md5: 1B2M2Y8AsgTpgAmY7PhCfg]
 --
 
 compact-2.fval:
@@ -44,7 +44,7 @@ $ fvi --write-format=compact < compact-2.fval
 -- < compact-2.fval
 
 indented-3.fval:
-#0b64 [goodHash7: AAECAwQFBgcI]
+#0b64[goodHash7: AAECAwQFBgcI]
 --
 
 compact-3.fval:
@@ -64,7 +64,7 @@ $ fvi --write-format=compact < compact-3.fval
 -- < compact-3.fval
 
 indented-4.fval:
-#0b64 [a.b@1: AAECAwQFBgcI]
+#0b64[a.b@1: AAECAwQFBgcI]
 --
 
 compact-4.fval:
@@ -84,7 +84,7 @@ $ fvi --write-format=compact < compact-4.fval
 -- < compact-4.fval
 
 indented-5.fval:
-#0b64 [x: AA]
+#0b64[x: AA]
 --
 
 compact-5.fval:
@@ -104,7 +104,7 @@ $ fvi --write-format=compact < compact-5.fval
 -- < compact-5.fval
 
 indented-6.fval:
-#0b64 [x: _w]
+#0b64[x: _w]
 --
 
 compact-6.fval:
@@ -124,7 +124,7 @@ $ fvi --write-format=compact < compact-6.fval
 -- < compact-6.fval
 
 indented-7.fval:
-#0b64 [x: -_8]
+#0b64[x: -_8]
 --
 
 compact-7.fval:
@@ -145,8 +145,8 @@ $ fvi --write-format=compact < compact-7.fval
 
 indented-8.fval:
 [
-  #0b64 [a: AA],
-  #0b64 [b: AAE]
+  #0b64[a: AA],
+  #0b64[b: AAE]
 ]
 --
 
@@ -168,7 +168,7 @@ $ fvi --write-format=compact < compact-8.fval
 
 indented-9.fval:
 {
-  h: #0b64 [a: AA]
+  h: #0b64[a: AA]
 }
 --
 
@@ -189,7 +189,7 @@ $ fvi --write-format=compact < compact-9.fval
 -- < compact-9.fval
 
 indented-10.fval:
-#Digest@1(#0b64 [sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU])
+#Digest@1(#0b64[sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU])
 --
 
 compact-10.fval:
@@ -209,7 +209,7 @@ $ fvi --write-format=compact < compact-10.fval
 -- < compact-10.fval
 
 indented-11.fval:
-#0b64 [x@2: AA]
+#0b64[x@2: AA]
 --
 
 compact-11.fval:
@@ -233,7 +233,7 @@ $ fvi --write-format=compact < compact-11.fval
 #
 
 indented-12.fval:
-#0b64 [x: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv]
+#0b64[x: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv]
 --
 
 compact-12.fval:
@@ -257,7 +257,7 @@ $ fvi --write-format=compact < compact-12.fval
 #
 
 indented-13.fval:
-#0b64 [x:
+#0b64[x:
   ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
   wxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef
 ]
@@ -284,7 +284,7 @@ $ fvi --write-format=compact < compact-13.fval
 #
 
 indented-14.fval:
-#0b64 [x:]
+#0b64[x:]
 --
 
 compact-14.fval:
@@ -310,7 +310,7 @@ $ fvi --write-format=compact < compact-14.fval
 #
 
 indented-15.fval:
-#0b64 [fid1: 0xAB]
+#0b64[fid1: 0xAB]
 --
 
 compact-15.fval:
@@ -336,7 +336,7 @@ $ fvi --write-format=debug:compact < indented-15.fval
 -- < compact-15.fval
 
 indented-16.fval:
-#0b64 [fid1: 0XAB]
+#0b64[fid1: 0XAB]
 --
 
 compact-16.fval:
@@ -362,7 +362,7 @@ $ fvi --write-format=debug:compact < indented-16.fval
 -- < compact-16.fval
 
 indented-17.fval:
-#0b64 [fid1: 0b64]
+#0b64[fid1: 0b64]
 --
 
 compact-17.fval:
@@ -388,7 +388,7 @@ $ fvi --write-format=debug:compact < indented-17.fval
 -- < compact-17.fval
 
 indented-18.fval:
-#0b64 [fid1: base64AA]
+#0b64[fid1: base64AA]
 --
 
 compact-18.fval:
@@ -414,7 +414,7 @@ $ fvi --write-format=debug:compact < indented-18.fval
 -- < compact-18.fval
 
 indented-19.fval:
-#0b64 [fid1: fid1]
+#0b64[fid1: fid1]
 --
 
 compact-19.fval:
@@ -440,7 +440,7 @@ $ fvi --write-format=debug:compact < indented-19.fval
 -- < compact-19.fval
 
 indented-20.fval:
-#0b64 [fid1:
+#0b64[fid1:
   0xABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrst
   0b64efghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJ
 ]

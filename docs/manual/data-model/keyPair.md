@@ -40,8 +40,8 @@ Example:
 ```
 ##keyPair {
   algorithm: "Ed25519",
-  publicKey: #0x [d75a9801 82b10ab7 d54bfed3 c964073a 0ee172f3 daa62325 af021a68 f707511a],
-  privateKey: #0x [9d61b19d effd5a60 ba844af4 92ec2cc4 4449c569 7b326919 703bac03 1cae7f60]
+  publicKey: #0x[d75a9801 82b10ab7 d54bfed3 c964073a 0ee172f3 daa62325 af021a68 f707511a],
+  privateKey: #0x[9d61b19d effd5a60 ba844af4 92ec2cc4 4449c569 7b326919 703bac03 1cae7f60]
 }
 ```
 
@@ -54,14 +54,14 @@ payload is written as a record, so its properties come out sorted by key
 32 bytes or fewer stays on one line.
 
 ```
-$ fvi <<<'##keyPair { algorithm: "Ed25519", publicKey: #0x [d75a9801 82b10ab7], privateKey: #0x [9d61b19d effd5a60] }'
+$ fvi <<<'##keyPair { algorithm: "Ed25519", publicKey: #0x[d75a9801 82b10ab7], privateKey: #0x[9d61b19d effd5a60] }'
 ##keyPair {
   algorithm: "Ed25519",
-  privateKey: #0x [9d61b19d effd5a60],
-  publicKey: #0x [d75a9801 82b10ab7]
+  privateKey: #0x[9d61b19d effd5a60],
+  publicKey: #0x[d75a9801 82b10ab7]
 }
 
-$ fvi --write-format=compact <<<'##keyPair { algorithm: "Ed25519", publicKey: #0x [d75a9801 82b10ab7], privateKey: #0x [9d61b19d effd5a60] }'
+$ fvi --write-format=compact <<<'##keyPair { algorithm: "Ed25519", publicKey: #0x[d75a9801 82b10ab7], privateKey: #0x[9d61b19d effd5a60] }'
 ##keyPair{algorithm:"Ed25519",privateKey:#0x[9d61b19deffd5a60],publicKey:#0x[d75a980182b10ab7]}
 ```
 
@@ -82,11 +82,11 @@ rules of the FVAL1 syntax above, and a payload the type does not take is a
 runtime error with the same text as the syntax error.
 
 ```
-$ fvi '##keyPair { algorithm: "Ed25519", publicKey: (value[0]), privateKey: (value[1]) }' <<<'[#0x [01], #0x [02]]'
+$ fvi '##keyPair { algorithm: "Ed25519", publicKey: (value[0]), privateKey: (value[1]) }' <<<'[#0x[01], #0x[02]]'
 ##keyPair {
   algorithm: "Ed25519",
-  privateKey: #0x [02],
-  publicKey: #0x [01]
+  privateKey: #0x[02],
+  publicKey: #0x[01]
 }
 ```
 
@@ -100,10 +100,10 @@ its `.type` is `@keyPair`, a `keyPair` has:
 * `.privateKey` -- Gets the private key, as a byte array.
 
 ```
-$ fvi 'value.algorithm' <<<'##keyPair { algorithm: "Ed25519", publicKey: #0x [01], privateKey: #0x [02] }'
+$ fvi 'value.algorithm' <<<'##keyPair { algorithm: "Ed25519", publicKey: #0x[01], privateKey: #0x[02] }'
 "Ed25519"
 
-$ fvi 'value.publicKey.length' <<<'##keyPair { algorithm: "Ed25519", publicKey: #0x [01], privateKey: #0x [02] }'
+$ fvi 'value.publicKey.length' <<<'##keyPair { algorithm: "Ed25519", publicKey: #0x[01], privateKey: #0x[02] }'
 1
 ```
 

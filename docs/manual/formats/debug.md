@@ -23,7 +23,7 @@ Where FVAL1 refuses a value, `debug` writes it anyway, in the same layout:
   instance it is.
 
 ```
-$ fvi --no-read --write-format=debug:compact '[#"Odd Tag"(1), #0b64 ["x-y": AA]]'
+$ fvi --no-read --write-format=debug:compact '[#"Odd Tag"(1), #0b64["x-y": AA]]'
 [#"Odd Tag"(1),#0b64["x-y":AA]]
 
 $ fvi --no-read --write-format=debug:compact 'globals' one

@@ -27,9 +27,9 @@ the digits, and these rules for the base and the digits are a hash's too.
 * The base is `0x` for hex or `0b64` for base64, in lowercase, right after
   the `#` with no whitespace or comment between, as an instance's tag follows
   its `#`. A tag begins with a letter, so a `#` followed by a digit always
-  begins a base, and a base other than these two is a syntax error
-  (``Invalid base: `<base>`.``): `#0X[01]`, `#0B64[AQ]`, and `#0b[01]` are
-  errors.
+  begins a base, and a base other than these two is a syntax error, reported
+  as an invalid tag: `#0X[01]` is ``Invalid tag: `0X`.``, and `#0B64[AQ]` and
+  `#0b[01]` are errors too.
 * Whitespace and comments between the base and the `[` are optional, as
   between an instance's tag and its bracket: `#0x[01]` and `#0x [01]` are
   the same.
@@ -56,11 +56,11 @@ Examples:
 #0x[]
 #0x[12345678]
 #0x [12345678]
-#0x [01ab9927 5678]
-#0x [01AB9927 5678]
-#0b64 [AauZJ1Z4]
-#0b64 [Aau ZJ1 Z4]
-#0x [
+#0x[01ab9927 5678]
+#0x[01AB9927 5678]
+#0b64[AauZJ1Z4]
+#0b64[Aau ZJ1 Z4]
+#0x[
   01ab9927 // Some bytes.
   5678
 ]
@@ -72,28 +72,27 @@ Examples:
   digits in lower case.
 * In compact form there is no whitespace: `#0x[01ab99275678]`, and `#0x[]`
   for the empty byte array.
-* In simple indented form, a space separates the base from the `[`, as it
-  separates an instance's tag from its array payload, and none comes just
-  inside the brackets. With 32 bytes or fewer, the value is on a single line,
-  with a space every four bytes: `#0x [01ab9927 5678]`, and `#0x []` for the
-  empty byte array.
+* In simple indented form, as in compact form, nothing comes between the
+  base and the `[` or just inside the brackets. With 32 bytes or fewer, the
+  value is on a single line, with a space every four bytes:
+  `#0x[01ab9927 5678]`, and `#0x[]` for the empty byte array.
 * In simple indented form, with more than 32 bytes:
-  * `#0x [` ending the first line.
+  * `#0x[` ending the first line.
   * Content lines at one deeper indentation level, with up to 32 bytes per
     line and a space every four bytes.
   * `]` on its own line.
 
 ```
 $ fvi <<<'#0x[1234 5678 9a]'
-#0x [12345678 9a]
+#0x[12345678 9a]
 
-$ fvi <<<'#0b64 [AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCU]'
-#0x [
+$ fvi <<<'#0b64[AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCU]'
+#0x[
   00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f
   20212223 2425
 ]
 
-$ fvi --write-format=compact <<<'#0x [01AB 99 27]'
+$ fvi --write-format=compact <<<'#0x[01AB 99 27]'
 #0x[01ab9927]
 ```
 
@@ -108,7 +107,7 @@ syntax error.
 
 ```
 $ fvi '##bytes(value.bytes)' <<<'#0b64[fid1:AAEC]'
-#0x [000102]
+#0x[000102]
 ```
 
 ## Accessors
@@ -123,10 +122,10 @@ a byte array's `.type` is `@bytes`, a byte array has:
 * `.size` -- Also gets the length in bytes (the same as `.length`).
 
 ```
-$ fvi 'value[1]' <<<'#0x [00ff10]'
+$ fvi 'value[1]' <<<'#0x[00ff10]'
 255
 
-$ fvi 'value.length' <<<'#0x [00ff10]'
+$ fvi 'value.length' <<<'#0x[00ff10]'
 3
 ```
 

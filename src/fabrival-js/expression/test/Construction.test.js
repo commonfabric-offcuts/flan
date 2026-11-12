@@ -81,8 +81,6 @@ describe('parsing', () => {
     ${'##epochDay((1))'}                 | ${'primitive'}
     ${'##unavailable { reason: (r) }'}   | ${'primitive'}
     ${'#Abc@1 { a: (1) }'}               | ${'instance'}
-    ${'#0b64 [(t): AQ]'}                 | ${'hash'}
-    ${'#0x [(t):]'}                      | ${'hash'}
     ${'[void * (2)]'}                    | ${'array'}
   `('a literal with a part inside is a construction: $text', ({ text, type }) => {
     const base = Expression.parse(text).base;
@@ -109,7 +107,8 @@ describe('parsing', () => {
     ${'[void * ()]'}             | ${'1:10: Unexpected token `)`; expected a variable or a literal.'}
     ${'#0b64 [fid1: (e)]'}       | ${'1:14: Unexpected token `(`; expected base64 digits or `]`.'}
     ${'#0x [fid1: 01 (e)]'}      | ${'1:15: Unexpected token `(`; expected hex digits or `]`.'}
-    ${'#0x [(t) 01]'}            | ${'1:10: Unexpected token `01`; expected `:`.'}
+    ${'#0x [(t): 01]'}           | ${'1:6: Unexpected token `(`; expected hex digits, a tag, or `]`.'}
+    ${'#0b64[(t):]'}             | ${'1:7: Unexpected token `(`; expected base64 digits, a tag, or `]`.'}
     ${'#T@1()'}                  | ${'1:6: Unexpected token `)`; expected a variable or a literal.'}
     ${'#T@1(1; 2)'}              | ${'1:7: Unexpected token `;`; expected `[`, `.`, or `)`.'}
     ${'#T@1 [x]'}                | ${'1:7: Unexpected word: `x`.'}
@@ -164,9 +163,6 @@ describe('evaluation', () => {
     ${'##string(k)'}                        | ${'"key"'}
     ${'##unavailable { reason: ("pending") }'} | ${'##unavailable{reason:"pending"}'}
     ${'[##epochDay(x[0]), (x[1])]'}         | ${'[##epochDay(7),8]'}
-    ${'#0x [(@fid1): 01]'}                  | ${'#0b64[fid1:AQ]'}
-    ${'#0b64 [(@fid1): AQ]'}                | ${'#0b64[fid1:AQ]'}
-    ${'#0b64[(t):]'}                        | ${'#0b64[Abc@1:]'}
     ${'[void * (2), 1]'}                    | ${'[void*2,1]'}
     ${'[void * (x.length), (x[0])]'}        | ${'[void*2,7]'}
     ${'[void * (1)]'}                       | ${'[void]'}
@@ -191,7 +187,7 @@ describe('evaluation', () => {
 
   test('a tag is not checked against the FVAL1 tag syntax', () => {
     expect(run('#(@"Odd Tag")(1).tag')).toBe('@"Odd Tag"');
-    expect(run('#0b64 [(@a.b): AQ].tag')).toBe('@a.b');
+    expect(run('#0b64 [a.b: AQ].tag')).toBe('@a.b');
   });
 
   describe('duplicate record keys', () => {
@@ -252,7 +248,6 @@ describe('runtime errors', () => {
     ${'{ (k): 1 }'}                    | ${'In record key `(k)`: Record key must be a value of type `string`; got `integer`.'}
     ${'#(1)(1)'}                       | ${'In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `integer`.'}
     ${'#("Abc@1")(1)'}                 | ${'In instance tag `("Abc@1")`: Instance tag must be a value of type `symbol`; got `string`.'}
-    ${'#0b64 [("fid1"): AQ]'}          | ${'In hash tag `("fid1")`: Hash tag must be a value of type `symbol`; got `string`.'}
     ${'[void * ("2")]'}                | ${'In hole count `("2")`: Hole count must be a value of type `integer`; got `string`.'}
     ${'[void * (2.0)]'}                | ${'In hole count `(2.0)`: Hole count must be a value of type `integer`; got `float`.'}
     ${'[void * (0)]'}                  | ${'In hole count `(0)`: Hole count must be a positive integer.'}
@@ -297,7 +292,6 @@ describe('free variables', () => {
     ${'{ (k): (v), b: [(w)] }'}                  | ${['k', 'v', 'w']}
     ${'#(t)((p))'}                               | ${['t', 'p']}
     ${'#(t)(p.length)'}                          | ${['t', 'p']}
-    ${'#0b64 [(t): AQ]'}                         | ${['t']}
     ${'[void * (n)]'}                            | ${['n']}
     ${'[[(a)], ((b))]'}                          | ${['a', 'b']}
     ${'[(a)].f([(b)], { x: (a), y: (c) })'}      | ${['a', 'b', 'c']}

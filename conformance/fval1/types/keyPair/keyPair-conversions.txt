@@ -17,8 +17,8 @@ source-2.fval:
 $ fvi --write-format=simple-indented < source-2.fval
 ##keyPair {
   algorithm: "Ed25519",
-  privateKey: #0x [02],
-  publicKey: #0x [01]
+  privateKey: #0x[02],
+  publicKey: #0x[01]
 }
 --
 

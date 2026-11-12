@@ -102,6 +102,7 @@ describe('LangValueParser', () => {
 
   test.each`
     text                 | message
+    ${'#1abc(1)'}        | ${'1:2: Invalid tag: `1abc`.'}
     ${'#a.1(1)'}         | ${'1:2: Invalid tag: `a.1`.'}
     ${'#Abc@0(1)'}       | ${'1:2: Invalid tag version: `Abc@0`.'}
     ${'#a.b@0(1)'}       | ${'1:2: Invalid tag version: `a.b@0`.'}

@@ -4,7 +4,7 @@
 #
 
 indented-1.fval:
-#0x []
+#0x[]
 --
 
 compact-1.fval:
@@ -24,7 +24,7 @@ $ fvi --write-format=compact < compact-1.fval
 -- < compact-1.fval
 
 indented-2.fval:
-#0x [12]
+#0x[12]
 --
 
 compact-2.fval:
@@ -44,7 +44,7 @@ $ fvi --write-format=compact < compact-2.fval
 -- < compact-2.fval
 
 indented-3.fval:
-#0x [1234]
+#0x[1234]
 --
 
 compact-3.fval:
@@ -64,7 +64,7 @@ $ fvi --write-format=compact < compact-3.fval
 -- < compact-3.fval
 
 indented-4.fval:
-#0x [123456]
+#0x[123456]
 --
 
 compact-4.fval:
@@ -84,7 +84,7 @@ $ fvi --write-format=compact < compact-4.fval
 -- < compact-4.fval
 
 indented-5.fval:
-#0x [12345678]
+#0x[12345678]
 --
 
 compact-5.fval:
@@ -104,7 +104,7 @@ $ fvi --write-format=compact < compact-5.fval
 -- < compact-5.fval
 
 indented-6.fval:
-#0x [12345678 9a]
+#0x[12345678 9a]
 --
 
 compact-6.fval:
@@ -124,7 +124,7 @@ $ fvi --write-format=compact < compact-6.fval
 -- < compact-6.fval
 
 indented-7.fval:
-#0x [12345678 9abc]
+#0x[12345678 9abc]
 --
 
 compact-7.fval:
@@ -144,7 +144,7 @@ $ fvi --write-format=compact < compact-7.fval
 -- < compact-7.fval
 
 indented-8.fval:
-#0x [12345678 9abcde]
+#0x[12345678 9abcde]
 --
 
 compact-8.fval:
@@ -164,7 +164,7 @@ $ fvi --write-format=compact < compact-8.fval
 -- < compact-8.fval
 
 indented-9.fval:
-#0x [12345678 9abcdef0]
+#0x[12345678 9abcdef0]
 --
 
 compact-9.fval:
@@ -184,7 +184,7 @@ $ fvi --write-format=compact < compact-9.fval
 -- < compact-9.fval
 
 indented-10.fval:
-#0x [12345678 9abcdef0 98765432 87654321]
+#0x[12345678 9abcdef0 98765432 87654321]
 --
 
 compact-10.fval:
@@ -204,7 +204,7 @@ $ fvi --write-format=compact < compact-10.fval
 -- < compact-10.fval
 
 indented-11.fval:
-#0x [12345678 9abcdef0 98765432 87654321]
+#0x[12345678 9abcdef0 98765432 87654321]
 --
 
 compact-11.fval:
@@ -224,7 +224,7 @@ $ fvi --write-format=compact < compact-11.fval
 -- < compact-11.fval
 
 indented-12.fval:
-#0x [12345678 9abcdef0 98765432 87654321 00]
+#0x[12345678 9abcdef0 98765432 87654321 00]
 --
 
 compact-12.fval:
@@ -244,7 +244,7 @@ $ fvi --write-format=compact < compact-12.fval
 -- < compact-12.fval
 
 indented-13.fval:
-#0x [12345678 9abcdef0 98765432 87654321 00112233 44556677]
+#0x[12345678 9abcdef0 98765432 87654321 00112233 44556677]
 --
 
 compact-13.fval:
@@ -264,7 +264,7 @@ $ fvi --write-format=compact < compact-13.fval
 -- < compact-13.fval
 
 indented-14.fval:
-#0x [12345678 9abcdef0 98765432 87654321 00112233 44556677 8899aabb ccddeeff]
+#0x[12345678 9abcdef0 98765432 87654321 00112233 44556677 8899aabb ccddeeff]
 --
 
 compact-14.fval:
@@ -284,7 +284,7 @@ $ fvi --write-format=compact < compact-14.fval
 -- < compact-14.fval
 
 indented-15.fval:
-#0x [
+#0x[
   12345678 9abcdef0 98765432 87654321 00112233 44556677 8899aabb ccddeeff
   db
 ]
@@ -312,7 +312,7 @@ $ fvi --write-format=compact < compact-15.fval
 #
 
 indented-16.fval:
-#0x [deadbeef cafe]
+#0x[deadbeef cafe]
 --
 
 compact-16.fval:
@@ -338,7 +338,7 @@ $ fvi --write-format=debug:compact < indented-16.fval
 -- < compact-16.fval
 
 indented-17.fval:
-#0x [abcdef]
+#0x[abcdef]
 --
 
 compact-17.fval:

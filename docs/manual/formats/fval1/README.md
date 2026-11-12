@@ -142,8 +142,8 @@ them:
 There are refinements to the "structured means multiple lines" rule of the
 simple indented form:
 
-* An empty array or record (`[]` or `{}`) is written the same way in both
-  forms, and an empty byte array on a single line (`#0x []` when indented).
+* An empty structured value (`[]`, `{}`, and `#0x[]`) is written the same way
+  in both forms.
 * A byte array of 32 or fewer bytes is written on a single line; see
   [`bytes`](../../data-model/bytes.md#canonical-output-syntax) for longer ones.
 * A hash, which has internal structure (a tag and a payload), is written on a

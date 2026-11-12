@@ -115,7 +115,7 @@ indented-5.fval:
   undefined,
   true,
   false,
-  #0x [],
+  #0x[],
   [],
   {}
 ]

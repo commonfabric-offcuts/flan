@@ -134,10 +134,10 @@ FVJ1 encoding's JSON reader) sets the pattern:
   a digit begins a `bytes` or `hash` value, whose base (`0x` or `0b64`, read
   from the text) chooses the tokenizer for what is inside the brackets. The
   first token there is read by that tokenizer (`nextLead()`), whose first run
-  takes in a `.` or `@` and what follows, as a tag may; a string or a `(` is a
-  tag, and a run is one if a `:` follows it (after any whitespace and comments,
-  skipped at the character level), and is otherwise the first run of digits,
-  read no further than it has been. So telling a hash from bytes takes one token
+  takes in a `.` or `@` and what follows, as a tag may; a string is a tag, and
+  a run is one if a `:` follows it (after any whitespace and comments, skipped
+  at the character level), and is otherwise the first run of digits, read no
+  further than it has been. So telling a hash from bytes takes one token
   of lookahead and reads no text twice, however long the first run. Beyond that,
   the parser reads tokens in order, with one-token lookahead (scan and rewind)
   in a few places, one of them the check that an instance's tag begins right

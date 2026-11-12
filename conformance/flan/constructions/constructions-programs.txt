@@ -112,21 +112,6 @@ fvi: stdin:1:14: Unexpected token `.`; expected `)`.
 --
 exit 1
 
-hashTag.flan:
-#0b64 [(@fid1): AQ]
--- no-newline
-
-$ fvi --no-read --write-format=compact --load-from=hashTag.flan
-#0b64[fid1:AQ]
---
-
-$ fvi --read-format=fval1:whole-file < hashTag.flan
---
-stderr:
-fvi: stdin:1:8: Unexpected token `(`; expected base64 digits, a tag, or `]`.
---
-exit 1
-
 nested.flan:
 [[{ a: [(1)] }]]
 -- no-newline

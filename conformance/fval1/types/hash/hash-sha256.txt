@@ -23,7 +23,7 @@ $ fvi --write-format=compact 'value.hashUsing(@sha256)' < abc.fval
 --
 
 $ fvi 'value.hashUsing(@sha256).bytes' < abc.fval
-#0x [ba7816bf 8f01cfea 414140de 5dae2223 b00361a3 96177a9c b410ff61 f20015ad]
+#0x[ba7816bf 8f01cfea 414140de 5dae2223 b00361a3 96177a9c b410ff61 f20015ad]
 --
 
 hello.fval:
@@ -31,7 +31,7 @@ hello.fval:
 --
 
 $ fvi 'value.hashUsing(@sha256)' < hello.fval
-#0b64 [sha256: LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ]
+#0b64[sha256: LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ]
 --
 
 binary.fval:

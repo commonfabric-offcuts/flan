@@ -111,7 +111,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-5.flan
 -- < compact-5.flan
 
 indented-6.flan:
-#0b64 ["abc def": AAECAwQFBgcI]
+#0b64["abc def": AAECAwQFBgcI]
 --
 
 compact-6.flan:
@@ -131,7 +131,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-6.flan
 -- < compact-6.flan
 
 indented-7.flan:
-#0b64 ["": AA]
+#0b64["": AA]
 --
 
 compact-7.flan:
@@ -151,7 +151,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-7.flan
 -- < compact-7.flan
 
 indented-8.flan:
-#0b64 [a.b: AA]
+#0b64[a.b: AA]
 --
 
 compact-8.flan:
@@ -171,7 +171,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-8.flan
 -- < compact-8.flan
 
 indented-9.flan:
-#0b64 ["x-y":
+#0b64["x-y":
   ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
   wA
 ]

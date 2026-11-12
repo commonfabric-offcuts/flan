@@ -7,9 +7,9 @@ indented-1.fval:
   #Tagged@1 {
     k: @sym
   },
-  #0x [0102],
+  #0x[0102],
   {
-    bytes: #0x [],
+    bytes: #0x[],
     empty: [],
     nested: [
       {

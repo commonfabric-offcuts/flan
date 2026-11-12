@@ -13,7 +13,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
  * is of a type the position takes: any value for an element, a record value,
  * an instance payload, or a primitive form payload (whose fit to its type the
  * construction checks); a `string` for a record key; a `symbol` for an
- * instance or hash tag; and a positive `integer` for a hole count.
+ * instance tag; and a positive `integer` for a hole count.
  */
 export class Part {
   /** @type {string} The position, one of {@link Part.POSITIONS}. */
@@ -115,7 +115,7 @@ export class Part {
    */
   static POSITIONS = Object.freeze([
     'element', 'holeCount', 'recordKey', 'recordValue', 'instanceTag',
-    'instancePayload', 'hashTag', 'primitivePayload'
+    'instancePayload', 'primitivePayload'
   ]);
 
   /** @type {Map<string, string>} Each position's name, in words. */
@@ -126,7 +126,6 @@ export class Part {
     ['recordValue',     'record value'],
     ['instanceTag',     'instance tag'],
     ['instancePayload', 'instance payload'],
-    ['hashTag',         'hash tag'],
     ['primitivePayload', 'primitive form payload']
   ]);
 
@@ -137,8 +136,7 @@ export class Part {
   static #TYPES = new Map([
     ['holeCount',   'integer'],
     ['recordKey',   'string'],
-    ['instanceTag', 'symbol'],
-    ['hashTag',     'symbol']
+    ['instanceTag', 'symbol']
   ]);
 
   /**

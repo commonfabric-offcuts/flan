@@ -6,8 +6,8 @@
 indented-1.fval:
 ##keyPair {
   algorithm: "Ed25519",
-  privateKey: #0x [9d61b19d effd5a60 ba844af4 92ec2cc4 4449c569 7b326919 703bac03 1cae7f60],
-  publicKey: #0x [d75a9801 82b10ab7 d54bfed3 c964073a 0ee172f3 daa62325 af021a68 f707511a]
+  privateKey: #0x[9d61b19d effd5a60 ba844af4 92ec2cc4 4449c569 7b326919 703bac03 1cae7f60],
+  publicKey: #0x[d75a9801 82b10ab7 d54bfed3 c964073a 0ee172f3 daa62325 af021a68 f707511a]
 }
 --
 
@@ -30,8 +30,8 @@ $ fvi --write-format=compact < compact-1.fval
 indented-2.fval:
 ##keyPair {
   algorithm: "x",
-  privateKey: #0x [02],
-  publicKey: #0x [01]
+  privateKey: #0x[02],
+  publicKey: #0x[01]
 }
 --
 
@@ -54,8 +54,8 @@ $ fvi --write-format=compact < compact-2.fval
 indented-3.fval:
 ##keyPair {
   algorithm: "RSA-PSS",
-  privateKey: #0x [],
-  publicKey: #0x []
+  privateKey: #0x[],
+  publicKey: #0x[]
 }
 --
 
@@ -79,8 +79,8 @@ indented-4.fval:
 [
   ##keyPair {
     algorithm: "Ed25519",
-    privateKey: #0x [02],
-    publicKey: #0x [01]
+    privateKey: #0x[02],
+    publicKey: #0x[01]
   }
 ]
 --

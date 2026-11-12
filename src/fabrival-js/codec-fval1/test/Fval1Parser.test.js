@@ -287,7 +287,7 @@ describe('parseOne()', () => {
     ${'[1 2]'}                  | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
     ${'{01: 1}'}                | ${'1:2: Invalid record key: `01`.'}
     ${'{a@0: 1}'}               | ${'1:2: Invalid record key: `a@0`.'}
-    ${'#a1bc@x(1)'}             | ${'1:2: Invalid tag version: `a1bc@x`.'}
+    ${'#1abc(1)'}               | ${'1:2: Invalid tag: `1abc`.'}
     ${'#Abc@0(1)'}              | ${'1:2: Invalid tag version: `Abc@0`.'}
     ${'#a.b@0(1)'}              | ${'1:2: Invalid tag version: `a.b@0`.'}
     ${'#0b64 [a@0: AA]'}        | ${'1:8: Invalid tag version: `a@0`.'}
@@ -394,15 +394,14 @@ describe('`bytes` and `hash` values', () => {
 
   test.each`
     text                        | message
-    ${'#0q[00]'}                | ${'1:2: Invalid base: `0q`.'}
-    ${'#0X[00]'}                | ${'1:2: Invalid base: `0X`.'}
-    ${'#0B64[AA]'}              | ${'1:2: Invalid base: `0B64`.'}
-    ${'#0[00]'}                 | ${'1:2: Invalid base: `0`.'}
-    ${'#0b[00]'}                | ${'1:2: Invalid base: `0b`.'}
-    ${'#0x1[]'}                 | ${'1:2: Invalid base: `0x1`.'}
-    ${'#0b64x[]'}               | ${'1:2: Invalid base: `0b64x`.'}
-    ${'#9[]'}                   | ${'1:2: Invalid base: `9`.'}
-    ${'#1abc(1)'}               | ${'1:2: Invalid base: `1abc`.'}
+    ${'#0q[00]'}                | ${'1:2: Invalid tag: `0q`.'}
+    ${'#0X[00]'}                | ${'1:2: Invalid tag: `0X`.'}
+    ${'#0B64[AA]'}              | ${'1:2: Invalid tag: `0B64`.'}
+    ${'#0[00]'}                 | ${'1:2: Invalid tag: `0`.'}
+    ${'#0b[00]'}                | ${'1:2: Invalid tag: `0b`.'}
+    ${'#0x1[]'}                 | ${'1:2: Invalid tag: `0x1`.'}
+    ${'#0b64x[]'}               | ${'1:2: Invalid tag: `0b64x`.'}
+    ${'#9[]'}                   | ${'1:2: Invalid tag: `9`.'}
     ${'# 0x[]'}                 | ${'1:2: Expected a tag.'}
     ${'#0x(00)'}                | ${'1:4: Unexpected token `(`; expected `[`.'}
     ${'#0x 01'}                 | ${'1:5: Unexpected token `01`; expected `[`.'}

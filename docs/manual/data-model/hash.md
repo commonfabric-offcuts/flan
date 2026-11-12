@@ -51,19 +51,19 @@ the digits follow the rules of a byte array (see
 Examples:
 
 ```
-#0b64 [sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg]
-#0b64 [md5: CY9rzUYh03PK3k6DJie09g]
-#0b64 [goodHash7: AAECAwQFBgcI]
-#0b64 [goodHash7: AAEC AwQF BgcI]
-#0x [goodHash7: 00010203 04050607 08]
-#0b64 [com.example.digest@2: AA]
+#0b64[sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg]
+#0b64[md5: CY9rzUYh03PK3k6DJie09g]
+#0b64[goodHash7: AAECAwQFBgcI]
+#0b64[goodHash7: AAEC AwQF BgcI]
+#0x[goodHash7: 00010203 04050607 08]
+#0b64[com.example.digest@2: AA]
 #0b64[x:AA]
 #0b64[fid1:]
 ```
 
 ```
-$ fvi <<<'#0b64 ["abc def": AA]'
-fvi: stdin:1:8: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
+$ fvi <<<'#0b64["abc def": AA]'
+fvi: stdin:1:7: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
 ```
 
 ## Canonical output syntax
@@ -77,30 +77,30 @@ fvi: stdin:1:8: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
   base is always `0b64`.
 * In compact form there is no whitespace: `#0b64[tag:payload]`, and
   `#0b64[tag:]` for a hash of no bytes.
-* In simple indented form, a space separates the base from the `[`, as for a
-  [`bytes`](bytes.md#canonical-output-syntax) value, and the `:` from the
-  payload, as a record's `:` from its value. With a payload of 48 characters
-  or fewer, the value is on a single line: `#0b64 [tag: payload]`, and
-  `#0b64 [tag:]` for a hash of no bytes.
+* In simple indented form, nothing comes between the base and the `[`, as
+  for a [`bytes`](bytes.md#canonical-output-syntax) value, and a space
+  separates the `:` from the payload, as a record's `:` from its value. With
+  a payload of 48 characters or fewer, the value is on a single line:
+  `#0b64[tag: payload]`, and `#0b64[tag:]` for a hash of no bytes.
 * In simple indented form, with a payload of more than 48 characters:
-  * `#0b64 [tag:` ending the first line.
+  * `#0b64[tag:` ending the first line.
   * Payload lines at one deeper indentation level, with up to 48 characters
     per line.
   * `]` on its own line.
 
 ```
 $ fvi <<<$'
-  #0b64 [goodHash7: AAECAwQFBgcI]
-  #0x [a.digest@1: 000102030405060708]
-  #0x [fid1:]'
-#0b64 [goodHash7: AAECAwQFBgcI]
-#0b64 [a.digest@1: AAECAwQFBgcI]
-#0b64 [fid1:]
+  #0b64[goodHash7: AAECAwQFBgcI]
+  #0x[a.digest@1: 000102030405060708]
+  #0x[fid1:]'
+#0b64[goodHash7: AAECAwQFBgcI]
+#0b64[a.digest@1: AAECAwQFBgcI]
+#0b64[fid1:]
 
-$ fvi --write-format=compact <<<'#0b64 [goodHash7: AAECAwQFBgcI]'
+$ fvi --write-format=compact <<<'#0b64[goodHash7: AAECAwQFBgcI]'
 #0b64[goodHash7:AAECAwQFBgcI]
 
-$ fvi --no-read '#0b64 ["abc def": AA]'
+$ fvi --no-read '#0b64["abc def": AA]'
 fvi: Cannot write the hash tag `abc def` as FVAL1.
 ```
 
@@ -109,7 +109,7 @@ fvi: Cannot write the hash tag `abc def` as FVAL1.
 Flan extends the FVAL1 syntax of a hash in its tag:
 
 ```
-hash ::= "#" base "[" (tag | part) ":" byteDigits "]"
+hash ::= "#" base "[" tag ":" byteDigits "]"
 tag  ::= (component ".")* component ("@" version)? | string
 ```
 
@@ -117,24 +117,21 @@ tag  ::= (component ".")* component ("@" version)? | string
   no version (`com.example.digest`), or an arbitrary double-quoted
   [`string`](string.md) (`"abc def"`, `""`), whose content is the tag. Such a
   hash is a value like any other, but FVAL1 cannot write it.
-* The tag may be a [part](../flan/README.md#expressions), a parenthesized
-  expression, which makes the hash a construction. It takes a
-  [`symbol`](symbol.md), whose string is the tag, and any symbol will do:
-  whether the tag fits the tag syntax matters only when the value is written
-  in a format that requires it. A part of another type is a runtime error.
-* The payload is digits, as in FVAL1: nothing among them is a value
-  position, and a `(` there is a syntax error. Flan has no form that makes a
-  hash from bytes computed by an expression.
+* Nothing in a hash literal is a value position: neither the tag nor the
+  digits may be a [part](../flan/README.md#expressions), and a `(` in either
+  place is a syntax error. Flan has no form that makes a hash from a tag or
+  bytes computed by an expression.
 * The payload of a `##hash` primitive form may be an expression, as for every
   [primitive form](../flan/README.md#expressions), whose result must be a
   `hash`.
 
 ```
-$ fvi --no-read --write-format=compact '#0x [(@sha256): 0102]'
-#0b64[sha256:AQI]
+$ fvi --no-read --write-format=debug '#0b64[com.example.digest: AA]'
+#0b64[com.example.digest: AA]
 
-$ fvi --no-read --write-format=debug '#0b64 [com.example.digest: AA]'
-#0b64 [com.example.digest: AA]
+$ fvi --no-read '#0x[(@sha256): 0102]'
+fvi: Invalid expression: 1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
+Try `fvi --help`.
 ```
 
 ## Accessors
@@ -147,16 +144,16 @@ a hash's `.type` is `@hash`, a hash has:
 * `.bytes` -- Gets the payload, as a byte array.
 
 ```
-$ fvi 'value.tag' <<<'#0b64 [goodHash7: AAECAwQFBgcI]'
+$ fvi 'value.tag' <<<'#0b64[goodHash7: AAECAwQFBgcI]'
 @goodHash7
 
-$ fvi 'value.tag.string' <<<'#0b64 [fid1: AAECAwQFBgcI]'
+$ fvi 'value.tag.string' <<<'#0b64[fid1: AAECAwQFBgcI]'
 "fid1"
 
-$ fvi 'value.bytes' <<<'#0b64 [goodHash7: AAECAwQFBgcI]'
-#0x [00010203 04050607 08]
+$ fvi 'value.bytes' <<<'#0b64[goodHash7: AAECAwQFBgcI]'
+#0x[00010203 04050607 08]
 
-$ fvi 'value.bytes.length' <<<'#0b64 [goodHash7: AAECAwQFBgcI]'
+$ fvi 'value.bytes.length' <<<'#0b64[goodHash7: AAECAwQFBgcI]'
 9
 ```
 

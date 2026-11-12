@@ -25,7 +25,7 @@ source-2.flan:
 --
 
 $ fvi --no-read --write-format=simple-indented --load-from=source-2.flan
-#0b64 [x: _w]
+#0b64[x: _w]
 --
 
 $ fvi < source-2.flan

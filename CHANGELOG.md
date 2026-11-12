@@ -9,16 +9,16 @@ Changelog
   `#0b64[AQID]`, `#0b64[fid1:AQID]`. Whitespace and comments may come
   between the base and the `[`, among the digits, and around the tag's `:`.
   Canonical output is hex for bytes and base64 for hashes, as before:
-  `#0x[01ab]` and `#0b64[fid1:AQID]` compact, `#0x [01ab]` and
-  `#0b64 [fid1: AQID]` indented. The `[: ... :]` form, its `0x`, `0X`, and
+  `#0x[01ab]` and `#0b64[fid1:AQID]` compact, `#0x[01ab]` and
+  `#0b64[fid1: AQID]` indented. The `[: ... :]` form, its `0x`, `0X`, and
   `base64` markers, and the default base for a hash payload are gone. This
   also fixes a round-trip bug: a hash whose base64 payload began with `0x`
   or `0X` was written in a form the reader refused.
 * **Empty hashes**: a hash's payload may be empty (`#0b64[fid1:]`), in FVAL1,
   in FVJ1 (`Hash@1` with `"hash":""`), in the data model, and in Flan.
-* **Flan hash literals**: a hash literal no longer takes a computed payload
-  (`[: fid1: (bytes) :]`); its payload is digits only. Its tag may still be a
-  part.
+* **Flan hash literals**: a hash literal takes no computed tag or payload
+  (`[: (tag): (bytes) :]`); its tag is written out and its payload is digits
+  only.
 * **FVJ1 hole counts**: a `/hole` count is checked as written. It must be a
   positive integer in digits alone, so `2.0`, `2e0`, and
   `4294967295.0000001` are refused (`` `/hole` must be a positive

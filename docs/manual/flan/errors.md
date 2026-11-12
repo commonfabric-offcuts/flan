@@ -142,8 +142,7 @@ between the backticks instead, so a string shows with its double quotes, as in
 `<what>` is one of the following, each used in the situation it describes:
   * `` `,` or `]` `` -- after an array element, when neither follows.
   * `` `,` or `}` `` -- after a record property, when neither follows.
-  * `` `:` `` -- after a record key, or after a hash tag which is a string
-    or a part.
+  * `` `:` `` -- after a record key, or after a hash tag which is a string.
   * `` `(`, `[`, or `{` `` -- after an instance tag or a primitive form's
     type name, where the payload begins.
   * `` `)` `` -- after the payload in parentheses of an instance or a
@@ -250,12 +249,12 @@ Each of these is located at the start of the offending token.
   instance, a word or number token; for a hash, the first run inside the
   brackets, which a `:` follows) whose name is not a `.`-joined sequence of
   identifiers, such as `a.1`, `x-y`, or, for a hash, a run of digits written
-  before a `:` (`#0x[01:02]`).
-* `Invalid base: `<base>`.` -- A `#` followed by a decimal digit, which
+  before a `:` (`#0x[01:02]`). Also a `#` followed by a decimal digit, which
   begins a [`bytes`](../data-model/bytes.md#fval1-syntax) or
   [`hash`](../data-model/hash.md#fval1-syntax) value, with a base other than
-  `0x` and `0b64` (`#0X[01]`, `#0b[01]`, `#1abc(1)`). `<base>` is the run of
-  letters, digits, and `_` after the `#`. Located just past the `#`.
+  `0x` and `0b64` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there `<word>` is the
+  run of letters, digits, and `_` after the `#`, located just past the
+  `#`.
 * `Invalid tag version: `<word>`.` -- An instance or hash tag whose
   `@<version>` is not a decimal integer of at least 1 with no leading zero,
   such as `Abc@0`, `Abc@01`, or `Abc@`.
@@ -436,9 +435,9 @@ In <part> `<text>`: <message>
 ```
 
 `<part>` says which position the part is at: `array element`, `hole count`,
-`record key`, `record value`, `instance tag`, `instance payload`, `hash tag`,
-or `primitive form payload`. `<text>` is the part's source text as written,
-from its `(` through its `)`. `<message>` is the error in the part's
+`record key`, `record value`, `instance tag`, `instance payload`, or
+`primitive form payload`. `<text>` is the part's source text as written, from
+its `(` through its `)`. `<message>` is the error in the part's
 expression, with its own `In step` or `In <part>` wrapper if it has one, or one
 of the part entries in the catalog below. So `[(value[5])]` against `[1]`
 reports `` In array element `(value[5])`: In step `[5]`: Index 5 out of range
@@ -495,7 +494,7 @@ error is wrapped in the step's as well.
   of a construction whose result is of a type its position does not take.
   `<Part>` is the position's name with its first letter capitalized, and
   `<expected>` is what it takes: `Record key` takes `string`, `Instance tag`
-  and `Hash tag` take `symbol`, and `Hole count` takes `integer`. So
+  takes `symbol`, and `Hole count` takes `integer`. So
   `{ (1): 1 }` reports `` In record key `(1)`:
   Record key must be a value of type `string`; got `integer`. ``
 * `Hole count must be a positive integer.` -- A construction's hole count
