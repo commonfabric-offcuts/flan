@@ -89,6 +89,16 @@ runtime files import (test-only and benchmark-only imports need no entry,
 since the built tree makes every package available to every test and
 benchmark).
 
+Registration across packages is explicit: one package hooks into another
+(as a hash algorithm registers with `BaseFabricValue`) during an `init()`
+call, never as a side effect of importing a module, and that call is also
+where a program supplies an implementation other than the default. For the
+library, the call is `Fabrival.init()` (with its `hashAlgorithms` option),
+which `fvi` makes at startup; a lower package's tests call the registration
+method itself. Registration within a package is a different matter: the value
+classes register their type names with `BaseFabricValue` from their own
+static blocks.
+
 `@this` is the development-time umbrella. A library distribution renames it by
 rewriting package names and import specifiers mechanically; nothing else in
 the source depends on the spelling. The build (`scripts/dev-build`) assembles
@@ -228,6 +238,14 @@ the freeze throws.
   the declared type of variables and properties.
 * `Type<Name>`: a `@typedef`, used to annotate arguments and properties.
 * `<Name>Util`: a utility class with only `static` methods, never instantiated.
+* `Fabric<Name>`: a data model class, that is a value type (`FabricInteger`,
+  `FabricRecord`), named as in the data model of the Common Fabric
+  [`labs`](https://github.com/commonfabric/labs) project.
+* `Fabrival<Name>`: a class of the library implementation itself, not a value
+  (`FabrivalError`, `FabrivalSyntaxError`). A machinery class (a parser, a
+  writer, an error) that wants a project prefix takes this one, and one that
+  does not want a prefix takes none (`BaseParser`, `TextSink`). The two
+  prefixes never mix.
 
 A piece of structured data is a class, not a `@typedef` describing a plain
 object's shape: its instances are always deep-frozen, its members are
@@ -294,11 +312,11 @@ outside could tell, and the code does neither.
 
 ## Testing
 
-Unit tests live in `tests/` directly under each JS tree, in files named
-`<Subject>.test.js`, and use Jest's `describe()`, `test()`, and `expect()`.
-Disabled (`.skip`) and focused (`.only`) tests are lint errors. The same test
-files are meant to run in Node and, via Playwright, in Chromium; how the browser
-run provides the Jest API is a build matter (see BL-004).
+Unit tests live in each package's `test/`, in files named `<Subject>.test.js`,
+and use Jest's `describe()`, `test()`, and `expect()`. Disabled (`.skip`) and
+focused (`.only`) tests are lint errors. The same test files are meant to run
+in Node and, via Playwright, in Chromium; how the browser run provides the
+Jest API is a build matter (see BL-004).
 
 ## Errors
 
@@ -331,9 +349,14 @@ layer's error is never passed through into a higher layer's message; the higher
 layer detects the condition itself (or asks the lower layer to describe it
 structurally) and uses its own factory.
 
-`Fabric<Name>` is the naming pattern for data-model classes (the value types),
-while `Fabrival<Name>` marks a class of the library implementation itself,
-such as the error classes. The two never mix.
+Rendering a value or a string for a person to read (in an error message, a
+log line, or anywhere else a value is shown) never uses `JSON.stringify()`.
+The project's own output forms can differ from JSON's, and even where they
+agree, the project is consistent with itself, not with JSON: render with the
+project's own writer, or quote a literal plainly in backticks, as the manual's
+[errors page](../../manual/flan/errors.md#syntax-error-catalog) says.
+Reading and writing actual JSON, such as a `package.json` or a report passed
+between tools, is a different matter.
 
 ## Ledger of arbitrary decisions
 

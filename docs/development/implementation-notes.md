@@ -22,7 +22,14 @@ The mapping from Flan's accessor names to the protocol happens in
 exactly one place, the language runtime, by name lookup and with no list of
 names anywhere, so the two sides cannot collide however the implementation names
 its own members, and the set of accessors a type supports is nothing but the
-members its class defines.
+members its class defines. The mapping's cost sits on the model side on
+purpose: the implementation's names appear all over the code, while the
+model's are mapped in that one place.
+
+The Rust implementation, as it grows its value model, takes the same design:
+an explicit value type with a variant per type and the accessors as methods,
+rather than host types passed around, and the same split between the accessor
+protocol and the implementation's own API.
 
 In the JS implementation (`src/fabrival-js/data-model/`, the `@this/data-model` package) the base is
 `BaseFabricValue`. One wrinkle: `.type` yields a string value, but the base
@@ -37,7 +44,8 @@ Every value hashes (`.hash`, `.hashUsing()`), but the base class cannot import
 the hasher any more than it can import `FabricString`: the hasher walks every
 concrete type. So `BaseFabricValue` keeps a registry of hash algorithm
 classes by name, and `hashUsing()` looks the implementation up there.
-Registration is explicit, not a side effect of loading a module:
+Registration is explicit, as the
+[JavaScript guidelines](./coding-guidelines/javascript.md#packages) require:
 `Fabrival.init()`, in the umbrella package, registers Flan's `Fid1`
 (from `@this/hash-fid1`) and `HashSha256` (from `@this/hash-sha256`), and is
 also where a program hooks up an algorithm of its own, by listing it in the
@@ -74,7 +82,13 @@ that bundling cannot change it).
 ## Parsers
 
 Parsers are hand-written recursive descent over tokens, with no parser
-generator (so no codegen step in the build and no runtime dependency). The JS
+generator (so no codegen step in the build and no runtime dependency). Input
+arrives incrementally, from stdin, a pipe, a socket, or a file read in chunks,
+so nothing in the parsing stack depends on having the whole text in memory or
+on moving to an arbitrary position in it: the character stream has no getter
+for the whole text and no setter for its position, a tokenizer takes a token's
+text as it scans, and the parser's lookahead at each decision point is a token
+or two. The JS
 implementation (the `@this/lexer` package for the stream, tokens, and
 tokenizer base; `@this/parser` for FVAL; `@this/codec-fvj1` for the
 FVJ1 encoding's JSON reader) sets the pattern:
@@ -101,8 +115,11 @@ FVJ1 encoding's JSON reader) sets the pattern:
   literal (`HexTokenizer`: the `0x` marker and hex runs), one for an unmarked
   hash payload (`Base64UrlTokenizer`), and one for the contents of a string
   literal (`StringTokenizer`: runs, escapes, continuations, and the closing
-  quote, so that a bad escape is reported at its backslash). The parser picks
-  the tokenizer for its context. A special-context tokenizer hands anything it does not
+  quote, so that a bad escape is reported at its backslash, and so that an
+  interpolated expression can become one more kind of token within a
+  string's context). The parser picks the tokenizer for its context, and a
+  new lexical context gets a tokenizer of its own over the same stream, where
+  that fits. A special-context tokenizer hands anything it does not
   recognize to the ordinary one, so that errors name a wrong token rather than
   a wrong character. Each token carries its source text and position, from
   which its location is worked out if an error needs it.

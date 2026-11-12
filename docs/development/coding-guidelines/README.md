@@ -6,6 +6,13 @@ style, layout, and other details. Some of these decisions are arbitrary, with
 the point being that _consistency_ across the codebase is important and helps
 with understanding and maintenance.
 
+This page holds the rules that apply in every language. Beside it are the
+guidelines for [JavaScript](./javascript.md) and for [Rust](./rust.md), and
+the conventions for documentation are in the
+[documentation guidelines](../documentation-guidelines.md). An AI coding agent
+working on the project also follows the [agent guidance](./agent-guidance.md),
+which covers what applies to an agent and not to a human contributor.
+
 ## File headers
 
 Source files carry no copyright or license header comments, in any language.
@@ -19,15 +26,110 @@ implementation in view and following its shape, carries a comment at the use
 site naming that source (and its license, where known). Each package's
 `README.md` lists its references: the specifications the code adheres to and the
 projects it draws on, including the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) project and `lactoserv`.
+[`labs`](https://github.com/commonfabric/labs) project and `lactoserv`. So does
+each manual page that rests on outside specifications.
 
-A passage that resembles a known public implementation without a source having
-been consulted (an agent can reproduce code from memory) is listed under a
-`### Possibly recalled` subsection of the package's References, in a bullet
-starting with the literal tag `POSSIBLY-RECALLED:` (so `grep -rn
-POSSIBLY-RECALLED` finds every one), naming the passage, what it resembles, and
-the reasoning. Resolving one either turns it into a "Based on" comment at the
-use site or removes the bullet.
+A package's References may also have a `### Possibly recalled` subsection. Each
+bullet there, tagged `POSSIBLY-RECALLED:`, names a passage of the package that
+resembles a known public implementation although no source was consulted in
+writing it, and is open until the passage is either attributed at its use site
+or found to be original (see
+[possibly recalled code](./agent-guidance.md#possibly-recalled-code)).
+
+## The project as it is, not as it was
+
+Code, comments, error messages, tests, and documentation describe and serve
+the project as it is. They do not argue with, guard against, explain, or
+commemorate what it used to be: a reader has the current system in front of
+them, and a check or a sentence that makes sense only against a superseded
+design costs them effort and tells them nothing about what is there. History
+has homes of its own: commit messages, pull request descriptions, and the
+historical records described below.
+
+Instances of the rule:
+
+* A retired syntax or option form gets no error message of its own. It is an
+  unrecognized form, or a value of the wrong type, and gets exactly the error
+  any other such input gets: if palette colors once written as bare integers
+  are now written `xterm<N>`, a bare integer is reported as any other
+  malformed color is.
+* No comment or documentation sentence says that something "used to be", "is
+  no longer", "was renamed from", or "replaces" something else, or justifies a
+  choice by contrast with a former one. "There is no `.payload`; the record is
+  a spelling, not a part" means something only to a reader who remembers a
+  `.payload`. Say what is there, and stop.
+* When a term changes, the documentation simply uses the new term. It does not
+  mention the old one, or explain why the old one is not used.
+* No test asserts that an old member or an old behavior is absent.
+  `expect('skip' in new CharStream(text)).toBe(false)` tests nothing that
+  anyone relies on. Test what the code does: that an unsupported accessor
+  reports the runtime error, that a bad constructor argument throws the
+  argument error.
+* Documentation is forward-looking: see "Live documentation" in the
+  [documentation guidelines](../documentation-guidelines.md#live-documentation).
+
+Two things are not litigation. A historical record (the changelog's entry for
+a past release, a dated log) is left as it was written; see "Historical
+records" in the
+[documentation guidelines](../documentation-guidelines.md#historical-records).
+And a compatibility path the project deliberately supports is current
+behavior, documented as such.
+
+For comments, the `labs` project's `docs/development/code-comment-style.md`
+("Not the code's own past") goes through the shapes this takes in more detail.
+Its check applies here too: search the added lines of a change for
+`before|used to|previously|no longer|formerly|the alternative|rather than the
+old`, and ask of each hit whether it describes the system in the file or one
+that is gone.
+
+## Naming
+
+* File and directory names match the code names they correspond to, unless a
+  tool or platform makes that infeasible: a class lives in `<ClassName>.js`, a
+  type's manual page is `<typeName>.md`, and a type's conformance area is its
+  lowerCamel name (`conformance/keyPair/`, not `key-pair`). Where one of the
+  project's own tools restricts names, the tool is loosened rather than the
+  name mangled.
+* Units are named in the singular, in every name that bears one: `day`, not
+  `days`; `sec`, not `secs`.
+* A data model type that wraps a single value exposes it through the accessor
+  `.value`, not one named for its unit: `.value` on an `epochDay`, not `.day`,
+  which reads as if it got something other than what the wrapper holds. A
+  type of several parts (`keyPair`, `regExp`, `unavailable`) has an accessor
+  per part instead.
+* Whitespace is called "whitespace" in names, never "space"
+  (`WhitespaceTokenizer`, `#whitespaceTokenizer`), since in `labs`, whose data
+  model this project shares, a "space" is a concept of its own.
+
+## Syntax and options
+
+The manual specifies the syntaxes, the semantics, and `fvi`'s options (see
+"Where things are stated" in the
+[documentation guidelines](../documentation-guidelines.md#where-things-are-stated)).
+Its divergences from JSON, from JavaScript, and from the `labs` data model's
+`value-debug` rendering are deliberate, so resemblance to one of them is never
+by itself a reason for a change; and where the manual is silent or
+contradicts itself, the question is settled on its own terms, not by
+defaulting to the JSON or JavaScript answer.
+
+* **New Flan syntax.** Flan has an operator-free base syntax, and every other
+  form is defined by a transformation into it (see
+  [base syntax and transformations](../../manual/flan/README.md#base-syntax-and-transformations)).
+  New syntax is added the same way: as a stated rewrite into the base syntax,
+  documented as that rewrite, not as a new primitive.
+* **Line breaks.** The manual's rule for a
+  [line break](../../manual/formats/fval1/README.md#tokens-whitespace-and-comments)
+  (`\n`, `\r`, or `\r\n`, each counting as one) applies wherever the project
+  reads a raw line break, and a line break that is content, in any string
+  form, is a single newline (`U+000A`), as it is in a
+  [`string`](../../manual/data-model/string.md#fval1-syntax) literal. This is
+  one rule, not a choice made per feature: a new feature that reads line
+  breaks follows it. Only the escape `\r` stands for a carriage return.
+* **Options.** A check on a combination of options looks at what was said,
+  not at what it would mean: an option given at its default value is still a
+  statement of intent. So `--read-value` with `--read-format=fval1:multi` is a
+  usage error, though `multi` is the default variant, since a variant
+  describes input and `--read-value` reads none.
 
 ## Checks that exist for the sake of an error message
 
@@ -44,3 +146,95 @@ underlying error show through.
 `docs/development/building.md`). A check that is needed for correctness (one
 without which the code would produce a wrong result rather than a worse
 message) is a different matter, and this rule does not weigh against it.
+
+## Guarantees and failure past a limit
+
+A guarantee describes the input and output that are handled correctly: the
+sizes, depths, and forms the implementation states, and then makes work. It
+does not describe how failure looks beyond them. Past a stated limit, a clean
+refusal is welcome where it is cheap, as where the size or depth is known
+before the work is done (see the section above), but nothing is added whose
+purpose is to shape, catch, relabel, or make uniform the failure beyond the
+limit: no `try`/`catch` around an engine operation to translate its error, no
+recognizer of engine errors (taking every regular expression error for a stack
+overflow, say), no translation layer. There the implementation shows through,
+and the engine's own error, as the engine reports it, is an acceptable
+outcome. Tests and documentation likewise neither pin nor promise the exact
+failure beyond a limit; the manual's [limits](../../manual/limits.md) page says
+what is promised.
+
+Guarantees of interchange grade (floors on depth and size, clean refusals at
+stated limits, canonical forms, agreement across implementations) are
+requirements on the interchange formats: FVAL1, FVJ1, and JSON. Flan is a
+programming language, not an interchange format. Its parser may be an ordinary
+recursive one, and a literal that FVAL1 is guaranteed to read may fail to parse
+as Flan, so effort spent giving Flan such guarantees is misplaced.
+
+## Recursion depth
+
+When recursion depth is the problem, the first recourses are the runtime's own
+means of adjusting its stack size, and reworking the traversal to be
+iterative, parsing first. Catching and translating the overflow is not one.
+
+* Nothing induces a stack overflow on purpose, to sample the engine's error or
+  for any other reason.
+* What a traversal knows as it goes, such as the nesting depth of what a
+  parser is reading, is not recorded in every value it produces: that costs
+  memory in every value and serves only the traversal.
+* Depth limits belong to encoding and decoding, the formats' readers and
+  writers, and a fixed limit at a format's stated floor is acceptable as a
+  stated limit. What is in memory is not limited by depth: a deep value can be
+  built and held (by a construction, say), and the traversals of values in
+  memory, such as equality and hashing, cope with it.
+* A limit holds given a reasonable amount of free stack, and the
+  documentation says so. A stack overflow under a deep caller (Flan code that
+  recurses and, deep inside, parses or decodes a value) is an unavoidable
+  consequence of how computers work, and the project does not pretend
+  otherwise: the engine's own error, platform-specific text and all, surfaces
+  as it is, neither caught nor made uniform across engines.
+
+## Engine-neutral code
+
+Code is not shaped to exploit an engine's undocumented behavior, which ties it
+to an implementation detail that can change without notice. A construct whose
+natural form happens to be fast is fine; one padded, reshaped, or reordered
+only to steer one engine's optimizer is not, however well it is commented
+(such as a regular expression's character class padded with an extra
+character only so that V8 matches it through a table). When speed matters, the
+tactic is an engine-neutral algorithm, such as a loop over character codes or
+a lookup table; otherwise it is the plain form, at the plain form's speed.
+Using a documented host facility where it exists, with a neutral fallback, is
+a different matter and is fine (`Uint8Array.fromBase64()`, `TextDecoder`; see
+"Runtime neutrality" in the [JavaScript guidelines](./javascript.md)).
+
+## Caching
+
+The project has no caches, for now: no cache of data derived from values (an
+encoding, a hash, a parsed form) is added as an optimization, even where
+`labs` has one and a benchmark shows the gap it makes. Where a cache accounts
+for a measured difference, the difference and its cause are noted instead, as
+the comparison of hashing with `labs` does ("Comparing hashing with `labs`"
+in `docs/development/building.md`).
+
+## Counterparts in `labs`
+
+Before writing or reworking a hot path that has a counterpart in `labs`, read
+the `labs` one first: much of it has been measured and tuned at length, and
+copying and adapting it is welcome, with the attribution described above. In a
+`labs` checkout:
+
+* Base64 and `bigint` parsing and stringifying: `base/bytes/`
+  (`src/base64url.ts`, `src/bigint.ts`, and `bench/bigint.bench.ts`), and
+  `base/data-model/src/codec-json/BigIntCodec.ts`.
+* Value hashing: `base/data-model/src/value-hash/`, and the incremental
+  hashers in `base/content-hash/src/`. It hashes incrementally wherever it
+  can, so it never builds up an array in order to hash it.
+
+## Tooling worth keeping
+
+A tool made along the way that would plausibly be wanted again (a measurement
+harness, a differential tester, a comparison against `labs`, a generator of
+probe inputs) is checked in rather than left as a scratch file: it goes in the
+test tooling, `src/tester/`, in the project's style, and is documented where
+it is run from (its `scripts/` command and `docs/development/building.md`, or
+`src/tester/README.md`). A one-off probe stays scratch.

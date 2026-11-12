@@ -376,10 +376,16 @@ The library has one external runtime dependency, `@noble/hashes`, which
 implementation of its own (under Node it uses `node:crypto`). It is allowed
 because cryptographic code should come from a well-tested, widely trusted
 source rather than be written here; the project otherwise keeps to the
-ECMAScript built-ins. Each package's `package.json` declares its own external
-dependencies, the tree manifest collects them, and the typechecker's install
-in `out/typecheck/` has the same ones beside the compiler so that the copied
-source resolves them.
+ECMAScript built-ins. A further cryptographic primitive takes the same shape,
+which is that of `base/content-hash` in the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project: a module that picks
+the best implementation available as it loads (the host's, such as
+`node:crypto` under Node) and otherwise falls back on the matching Noble
+package (`@noble/hashes`, `@noble/ed25519`, and so on).
+
+Each package's `package.json` declares its own external dependencies, the tree
+manifest collects them, and the typechecker's install in `out/typecheck/` has
+the same ones beside the compiler so that the copied source resolves them.
 
 `out/fabrival-js/bin/fvi.js` is a generated two-line runner that imports the
 CLI from `@this/fvi`; it is the stable path that `scripts/dev-conformance` and

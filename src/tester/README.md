@@ -89,7 +89,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   packages its runtime files import. It also checks that every file's
   `import` statements come first and fall into the sections the coding
   guidelines define (Node builtins, external, project packages,
-  intra-package), separated by single blank lines, with two after the last;
+  intra-package), separated by single blank lines, with one after the last;
   with `--sections` it runs only that check, which `scripts/dev-lint` does
   over this tooling and the lint configuration. `scripts/dev-lint` runs it.
 * The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
