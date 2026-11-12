@@ -228,10 +228,10 @@ const modelAccessMessage = 'Only access `_model_*` (value model protocol) on `th
 // promise the caller must keep: lending out what the value holds, to a
 // consumer that only reads it (`FabricBytes._unsafe_borrowBytes()`), or
 // taking over what the caller hands in and never uses again
-// (`FabricBytes._unsafe_adoptBytes()`). Only the files in `unsafeAccessFiles` may use them; that block, below,
-// repeats the library rules without this selector. A new use is a deliberate
-// act: add the file there, with a comment at the use saying what keeps it
-// safe.
+// (`FabricBytes._unsafe_adoptBytes()`). Only the files in
+// `unsafeAccessFiles` may use them; that block, below, repeats the library
+// rules without this selector. A new use is a deliberate act: add the file
+// there, with a comment at the use saying what keeps it safe.
 const unsafeAccessSelector = 'MemberExpression[property.name=/^_unsafe_/]';
 const unsafeAccessFiles    = [
   'codec-fval1/export/Fval1Stringifier.js',
