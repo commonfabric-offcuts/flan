@@ -1,8 +1,10 @@
 /**
  * Benchmark cases for arrays with holes, which `FabricArray` holds sparsely:
  * reading one (FVAL1 and FVJ1), writing it (FVAL1 and FVJ1), and hashing it
- * (`fid1`), by time per call; and reading one with a long run of holes by
- * memory, which should not grow with the run. The inputs are an array of
+ * (`fid1`), by time per call; reading one with a long run of holes by
+ * memory, which should not grow with the run; and reading one of many
+ * elements by the memory it retains per element, with many short runs or
+ * with none. The inputs are an array of
  * two elements around one long run, at several lengths up to the most an
  * array holds, and one with the run at its end, so that how the cost scales
  * with the length shows (it should not); and arrays of many elements, each
@@ -13,7 +15,8 @@
  */
 
 import {
-  Fabrival, Fid1, Fval1Parser, Fval1Stringifier, Fvj1Parser, Fvj1Stringifier
+  Fabrival, FabricArray, Fid1, Fval1Parser, Fval1Stringifier, Fvj1Parser,
+  Fvj1Stringifier
 } from '@this/fabrival';
 
 // The hash case needs `fid1` registered, which `Fabrival.init()` does.
@@ -173,6 +176,19 @@ export const CASES = Object.freeze([
       const value = Fval1Parser.parseOne(input.text);
       sample();
       return (value === null) ? 0 : input.text.length;
+    }
+  }),
+  Object.freeze({
+    name:     'array-holes-many-memory',
+    kind:     'memory',
+    unit:     'value',
+    retained: true,
+    inputs:   Object.freeze([MANY_RUNS[1], MANY_RUNS[3]]),
+    run:      (input, sample, keep) => {
+      const value = Fval1Parser.parseOne(input.text);
+      sample();
+      keep(value);
+      return (value instanceof FabricArray) ? value.size : 0;
     }
   })
 ]);

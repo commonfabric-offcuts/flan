@@ -1,8 +1,10 @@
 /**
  * Benchmark cases for `Fval1Parser`: reading text written in each FVAL1
  * form, with each `errors` read option, and reading bytes as `fvi` does (in
- * 64 KiB chunks, decoded as UTF-8 as they arrive). `scripts/dev-bench` times
- * them over its documents; see `src/tester/bench/`.
+ * 64 KiB chunks, decoded as UTF-8 as they arrive); and reading the compact
+ * text of the documents of many small values, by the memory the values
+ * retain, per value. `scripts/dev-bench` times and measures them over its
+ * documents; see `src/tester/bench/`.
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -55,11 +57,38 @@ function readAll(source, stream, options) {
 }
 
 /**
- * @type {ReadonlyArray<{ name: string, kind: string,
- *   write: (value: *) => string, prepare?: (text: string) => *,
- *   read: (input: *, stream: boolean) => number }>} The cases: each a name,
- *   the writing function that makes the text to read, what to make of the
- *   text first (if anything), and the reading function.
+ * Reads every value of a text, keeping them, and calling a function after
+ * each.
+ *
+ * @param {string} text The text.
+ * @param {boolean} stream Whether the text is a stream of values.
+ * @param {() => void} sample The function.
+ * @returns {Array<*>} The values.
+ */
+function keepAll(text, stream, sample) {
+  if (!stream) {
+    const value = Fval1Parser.parseOne(text);
+
+    sample();
+    return [value];
+  }
+
+  const values = [];
+
+  for (const value of Fval1Parser.parseStream(text)) {
+    values.push(value);
+    sample();
+  }
+
+  return values;
+}
+
+/**
+ * @type {ReadonlyArray<object>} The cases: each reading case a name, the
+ *   writing function that makes the text to read, what to make of the text
+ *   first (if anything), and the reading function; and the memory case,
+ *   which reads the text of the documents it names and keeps the values, so
+ *   that what they retain is measured.
  */
 export const CASES = Object.freeze([
   {
@@ -87,5 +116,17 @@ export const CASES = Object.freeze([
     write:   (v) => Fval1Stringifier.stringify(v, Fval1Stringifier.COMPACT),
     prepare: (text) => Utf8.encode(text),
     read:    (bytes, stream) => readAll(chunksOf(bytes), stream, {})
+  },
+  {
+    name:      'fval1-read-memory',
+    kind:      'memory',
+    documents: Object.freeze(['records', 'stream']),
+    unit:      'value',
+    retained:  true,
+    write:     (v) => Fval1Stringifier.stringify(v, Fval1Stringifier.COMPACT),
+    run:       ({ text, stream, count }, sample, keep) => {
+      keep(keepAll(text, stream, sample));
+      return count;
+    }
   }
 ].map((c) => Object.freeze(c)));

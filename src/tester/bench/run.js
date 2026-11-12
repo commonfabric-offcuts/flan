@@ -18,7 +18,12 @@
  * a `run` function that reads one input once, calling a sampling function
  * as it goes; each input is measured on its own, after a garbage
  * collection, and reported as the heap's peak growth while it was read, in
- * bytes per character of its text (and the time the read took). A case of
+ * bytes per character of its text (and the time the read took). A memory
+ * case may instead read some of the documents (`documents`, which names
+ * them, with `write` to make each one's text), and may report per value
+ * (`unit: 'value'`) rather than per character; one with `retained` also
+ * reports, on a line of its own, the heap in use after a collection forced
+ * once the read is done, with what it read still held. A case of
  * any kind which is not available where it runs (needing a host feature
  * that is absent, say) says why in its `skipped`, and is reported as
  * skipped. A writing or reading case whose text is JSON says so (`json`),
@@ -95,9 +100,10 @@ async function importFrom(treeDir, ...path) {
  *   write?: (value: *) => *, prepare?: (text: string) => *,
  *   read?: (input: *, stream: boolean) => void,
  *   inputs?: ReadonlyArray<{ name: string, input: * }>,
- *   run?: (input: *, arg: *) => number,
- *   callsPerRun?: number, skipped?: string }} TypeBenchCase A benchmark
- *   case, as a package's `bench/*.bench.js` exports it in `CASES`: a
+ *   run?: (input: *, arg: *, keep: (result: *) => void) => number,
+ *   callsPerRun?: number, documents?: ReadonlyArray<string>,
+ *   unit?: string, retained?: boolean, skipped?: string }} TypeBenchCase A
+ *   benchmark case, as a package's `bench/*.bench.js` exports it in `CASES`: a
  *   writing case (`write`), a
  *   reading case (`kind: 'read'`, with `write`, `read`, and optionally
  *   `prepare`), a call case (`kind: 'call'`, with `inputs` and `run`, which
@@ -108,7 +114,14 @@ async function importFrom(treeDir, ...path) {
  *   (`kind: 'memory'`, with `inputs`, optionally `prepare`, which makes what
  *   is read of an input before the measuring, and `run`, which reads it
  *   once, calling the sampling function it is given as it goes, and returns
- *   the length of its text). A case of any kind that is not available
+ *   the length of its text; or, with `unit: 'value'`, the count of values
+ *   it read). A memory case with `documents` has, in place of `inputs`, the
+ *   names of the documents it reads, and `write`, which makes each one's
+ *   text as a reading case's does; its input is then `{ text, stream,
+ *   count }`, `count` being the document's values. A memory case with
+ *   `retained` set hands what it read to `keep`, the third argument of
+ *   `run`, and is also reported as the heap in use after a collection, with
+ *   that still held. A case of any kind that is not available
  *   here has `skipped`, saying why, in place of what it would time; a
  *   writing or reading case whose text is JSON has `json` set, and is
  *   skipped for each document that JSON cannot carry.
@@ -242,32 +255,57 @@ function timeCallCase(benchCase, options) {
 
 /**
  * Measures a memory case over each of its inputs, reporting the heap's peak
- * growth while each is read, in bytes per character of its text: the most
- * heap in use at any sample (taken by the case as it reads, and once after)
- * less what was in use after a garbage collection before the read.
+ * growth while each is read, in bytes per unit of the input (per character
+ * of its text, or per value with `unit: 'value'`): the most heap in use at
+ * any sample (taken by the case as it reads, and once after) less what was
+ * in use after a garbage collection before the read. For a case with
+ * `retained` set, it also forces a collection after the read, while what
+ * the case read is still held (the case hands it to `keep`), and reports
+ * the heap in use then, less the same base, as the input's name with
+ * `/retained` after it. The collector is what Node exposes under
+ * `--expose-gc`; where there is none to call, each input is reported as
+ * skipped.
  *
- * @param {TypeBenchCase} benchCase The case, a memory case (so `inputs` and
- *   `run` are there).
+ * @param {TypeBenchCase} benchCase The case, a memory case (so `run`, and
+ *   `inputs` or `documents`, are there).
  * @param {{ only: string }} options The options.
+ * @param {ReadonlyArray<{ name: string, stream: boolean, count: number,
+ *   values: Array<*> }>} docs The documents.
  */
-function measureMemoryCase(benchCase, options) {
-  const run = /** @type {(input: *, sample: () => void) => number} */
+function measureMemoryCase(benchCase, options, docs) {
+  const run  = /** @type {NonNullable<TypeBenchCase['run']>} */
     (benchCase.run);
+  const unit = `B/${benchCase.unit ?? 'char'}`;
 
   // Node makes the collector callable only by a flag; this sets the flag
-  // and gets the function it exposes.
+  // and gets the function it exposes, in a context made after the setting.
   setFlagsFromString('--expose-gc');
-  const gc = runInNewContext('gc');
+  const gc = runInNewContext('globalThis.gc') ?? null;
 
-  for (const { name: inputName, input } of benchCase.inputs ?? []) {
+  const inputs = memoryInputsOf(benchCase, docs, options.only);
+
+  // What the case read, which it hands to `keep`. It lives outside the loop
+  // so that each input lets go of the one before when it starts: the
+  // engine's frame can keep a variable of a finished loop pass alive.
+  let   kept;
+  const keep = (result) => {
+    kept = result;
+  };
+
+  for (const { name: inputName, input } of inputs) {
     const name = `${benchCase.name}/${inputName}`;
 
     if (!name.includes(options.only)) {
+      continue;
+    } else if (typeof gc !== 'function') {
+      console.log(`${name.padEnd(40)} (skipped: no garbage collector to `
+        + 'call; Node exposes one with `--expose-gc`)');
       continue;
     }
 
     const prepared = benchCase.prepare ? benchCase.prepare(input) : input;
 
+    kept = null;
     gc();
 
     const base   = getHeapStatistics().used_heap_size;
@@ -276,12 +314,57 @@ function measureMemoryCase(benchCase, options) {
       peak = Math.max(peak, getHeapStatistics().used_heap_size);
     };
     const start  = performance.now();
-    const length = run(prepared, sample);
+    const length = run(prepared, sample, keep);
     const msec   = performance.now() - start;
 
     console.log(`${name.padEnd(40)} ${formatted((peak - base) / length)} `
-      + `B/char ${formatted(msec)} ms`);
+      + `${unit} ${formatted(msec)} ms`);
+
+    if (benchCase.retained) {
+      gc();
+
+      const retained = getHeapStatistics().used_heap_size - base;
+
+      console.log(`${`${name}/retained`.padEnd(40)} `
+        + `${formatted(retained / length)} ${unit}`
+        + ((kept === null) ? ' (nothing kept)' : ''));
+    }
   }
+}
+
+/**
+ * Gets a memory case's inputs: its own, or, for a case that reads
+ * documents, the documents it names that the run selects, each written as
+ * the case writes it (a stream document's values one per line).
+ *
+ * @param {TypeBenchCase} benchCase The case, a memory case.
+ * @param {ReadonlyArray<{ name: string, stream: boolean, count: number,
+ *   values: Array<*> }>} docs The documents.
+ * @param {string} only The text a selected input's name contains.
+ * @returns {Array<{ name: string, input: * }>} The inputs.
+ */
+function memoryInputsOf(benchCase, docs, only) {
+  if (benchCase.documents === undefined) {
+    return [...(benchCase.inputs ?? [])];
+  }
+
+  const write = /** @type {(value: *) => string} */ (benchCase.write);
+
+  return docs
+    .filter((doc) => benchCase.documents?.includes(doc.name)
+      && `${benchCase.name}/${doc.name}`.includes(only))
+    .map((doc) => {
+      const text = doc.values.map((v) => write(v)).join('\n');
+
+      // Made flat now, so that the read does not flatten it, and the pieces
+      // it frees then do not count against what the read retains.
+      consume(text);
+
+      return {
+        name:  doc.name,
+        input: { text, stream: doc.stream, count: doc.count }
+      };
+    });
 }
 
 /**
@@ -333,7 +416,7 @@ async function main() {
       timeCallCase(benchCase, options);
       continue;
     } else if (benchCase.kind === 'memory') {
-      measureMemoryCase(benchCase, options);
+      measureMemoryCase(benchCase, options, docs);
       continue;
     }
 

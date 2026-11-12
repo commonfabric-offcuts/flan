@@ -673,6 +673,13 @@ shows. Arrays with holes read from FVAL1 are another
 (`array-holes-read-memory`): a short text can stand for a long array.
 Hashing 16 MiB `bytes` and `integer` values with `fid1` is another
 (`hash-fid1-memory`), reported per byte of the payload.
+A memory case may also read some of the documents, report per value rather
+than per character, and report what the read retains (on a line of its own,
+`<case>/<input>/retained`), the heap in use after a collection forced once
+the read is done, with what it read still held: reading the `records` and
+`stream` documents' compact FVAL1 (`fval1-read-memory`) and an array of
+many elements, each after a short run of holes or after none
+(`array-holes-many-memory`), are such cases.
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
 (`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or

@@ -43,7 +43,7 @@ The quoted forms have no length limit of their own.
 | A JSON number too large in magnitude for a double is refused, and one too small rounds to zero. | [JSON reading](./formats/json.md#reading) |
 | An FVJ1 number too large for a double is refused, as is the number `-0`. | [FVJ1 reading](./formats/fvj1.md#reading) |
 | An FVJ1 integer state is the minimal two's-complement bytes: at least one byte, no needless sign byte. | [FVJ1 reading](./formats/fvj1.md#reading) |
-| An FVJ1 hole count is a positive integer. | [FVJ1 reading](./formats/fvj1.md#reading) |
+| An FVJ1 hole count is a positive integer written in digits alone, with no fraction or exponent. | [FVJ1 reading](./formats/fvj1.md#reading) |
 
 ### Text, strings, and symbols
 

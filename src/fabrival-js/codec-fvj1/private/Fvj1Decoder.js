@@ -52,6 +52,18 @@ export class Fvj1Decoder {
   ]);
 
   /**
+   * @type {RegExp} Matcher for a hole count as written: a positive integer
+   * in digits alone, with no fraction or exponent.
+   */
+  static #HOLE_COUNT_REGEX = /^[1-9][0-9]*$/;
+
+  /**
+   * @type {number} The most digits a hole count within
+   * `FabricArray.MAX_LENGTH` can have.
+   */
+  static #HOLE_COUNT_MAX_DIGITS = String(FabricArray.MAX_LENGTH).length;
+
+  /**
    * Decodes a node. Arrays, records, and instances are decoded by a loop over
    * a stack of the ones open, so that the depth decoded is bounded by memory,
    * not by the engine's call stack. The loop counts the value's levels as
@@ -535,8 +547,9 @@ export class Fvj1Decoder {
    * @param {number} lengthSoFar The length of the array before the item,
    *   holes included.
    * @returns {?number} The count, or `null` if the item is not a marker.
-   * @throws {FabrivalSyntaxError} Thrown if the count is not a positive
-   *   integer, or would make the array longer than `FabricArray.MAX_LENGTH`.
+   * @throws {FabrivalSyntaxError} Thrown if the count is not written as a
+   *   positive integer in digits alone, or would make the array longer than
+   *   `FabricArray.MAX_LENGTH`.
    */
   static #holeCountOf(item, lengthSoFar) {
     if ((item.kind !== 'object') || (item.entries.length !== 1)
@@ -546,10 +559,18 @@ export class Fvj1Decoder {
 
     const count = item.entries[0].value;
 
-    if ((count.kind !== 'number') || !Number.isInteger(count.value)
-        || (count.value < 1)) {
+    // We check the count as written, in its token's text, not its value: a
+    // fraction or an exponent is refused even where the value is a whole
+    // number, as in `2.0`.
+    if ((count.kind !== 'number')
+        || !Fvj1Decoder.#HOLE_COUNT_REGEX.test(count.token.text)) {
       throw FabrivalSyntaxError.fvj1HoleCountInvalid(count.location);
-    } else if (count.value > (FabricArray.MAX_LENGTH - lengthSoFar)) {
+    }
+
+    // A count of more digits than the limit has is past it, whatever double
+    // its text rounds to. One of no more digits is exact as a double.
+    if ((count.token.text.length > Fvj1Decoder.#HOLE_COUNT_MAX_DIGITS)
+        || (count.value > (FabricArray.MAX_LENGTH - lengthSoFar))) {
       throw FabrivalSyntaxError.arrayTooLong(
         FabricArray.MAX_LENGTH, count.location);
     }

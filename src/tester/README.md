@@ -130,7 +130,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   reading cases, which read back text written once), times them over the
   documents, and reports megabytes and values per second; and it times call
   cases, micro-benchmarks of a single function over their own inputs, in
-  nanoseconds per call.
+  nanoseconds per call; and it measures memory cases, reads whose heap
+  growth it reports at its peak and, for a case that asks, as what the read
+  retains after a forced collection.
   `scripts/dev-bench` wraps it.
   `run-cli.js` is the CLI bench (Node), which runs the built `fvi`
   executables as child processes over generated input files, through files,

@@ -32,7 +32,10 @@
 # over its own inputs, reporting nanoseconds per call; and the memory
 # cases (a long token read by each parser, arrays with holes, and `fid1` on
 # large `bytes` and integers), reporting the
-# heap's peak growth per character of text. `--build`
+# heap's peak growth per character of text, and, for the cases that ask (the
+# `records` and `stream` documents read as FVAL1, and arrays of many
+# elements), the heap a read retains after a forced collection, per value.
+# `--build`
 # runs
 # `scripts/dev-build --js` first. The other options pass through to the
 # runner, `src/tester/bench/run.js`, whose header says what they do.

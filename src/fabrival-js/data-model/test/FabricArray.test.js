@@ -400,9 +400,39 @@ describe('the length bound', () => {
     text                                                   | message
     ${'fvj1:[{"/hole":2147483648},{"/hole":2147483648}]'}  | ${'1:37: Array too long: more than 4294967295 elements.'}
     ${'fvj1:[{"/hole":4294967294},1,2]'}                   | ${'1:30: Array too long: more than 4294967295 elements.'}
-    ${'fvj1:[{"/hole":1e300}]'}                            | ${'1:16: Array too long: more than 4294967295 elements.'}
+    ${'fvj1:[{"/hole":4294967296}]'}                       | ${'1:16: Array too long: more than 4294967295 elements.'}
+    ${'fvj1:[{"/hole":9007199254740993}]'}                 | ${'1:16: Array too long: more than 4294967295 elements.'}
+    ${'fvj1:[{"/hole":99999999999999999999}]'}             | ${'1:16: Array too long: more than 4294967295 elements.'}
   `('FVJ1 refuses $text', ({ text, message }) => {
     expect(() => Fvj1Parser.parseOne(text)).toThrow(message);
+  });
+
+  test.each`
+    count
+    ${'2.0'}
+    ${'2e0'}
+    ${'1E1'}
+    ${'1e300'}
+    ${'4294967295.0000001'}
+    ${'1.5'}
+    ${'0'}
+    ${'-1'}
+    ${'-0'}
+    ${'"1"'}
+    ${'null'}
+  `('FVJ1 refuses the hole count $count, not written as a positive integer', ({ count }) => {
+    expect(() => Fvj1Parser.parseOne(`fvj1:[{"/hole":${count}}]`))
+      .toThrow('1:16: `/hole` must be a positive integer.');
+  });
+
+  test.each`
+    count
+    ${1}
+    ${4294967295}
+  `('FVJ1 reads the hole count $count', ({ count }) => {
+    const array = Fvj1Parser.parseOne(`fvj1:[{"/hole":${count}}]`);
+
+    expect(array.equals(Fval1Parser.parseOne(`[void * ${count}]`))).toBe(true);
   });
 });
 

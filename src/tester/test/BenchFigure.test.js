@@ -25,6 +25,18 @@ describe('parse()', () => {
       .toStrictEqual(['hash-fid1-memory/bytes-16MiB', 0.0123, 'B/char']);
   });
 
+  test('takes a memory case\'s bytes per value, and its retained figure', () => {
+    const peak = BenchFigure.parse(
+      'fval1-read-memory/stream                       512 B/value      12.5 ms');
+    const retained = BenchFigure.parse(
+      'fval1-read-memory/stream/retained              256 B/value');
+
+    expect([peak?.name, peak?.value, peak?.unit])
+      .toStrictEqual(['fval1-read-memory/stream', 512, 'B/value']);
+    expect([retained?.name, retained?.value, retained?.unit])
+      .toStrictEqual(['fval1-read-memory/stream/retained', 256, 'B/value']);
+  });
+
   test.each`
     line
     ${'case                                  MB/s  values/s    ms/doc'}

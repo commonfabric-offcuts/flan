@@ -1,0 +1,194 @@
+#
+# FVJ1 hole counts: a count is read as written, so it is a positive integer
+# in digits alone. Each other form is refused, whatever its value.
+#
+
+source-1.fvj1:
+fvj1:[{"/hole":1}]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-1.fvj1
+[void]
+--
+
+source-2.fvj1:
+fvj1:[1,{"/hole":16777216},"x"]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-2.fvj1
+[1.,void*16777216,"x"]
+--
+
+#
+# A count with a fraction or an exponent, zero, a negative count, and a count
+# that is not a number.
+#
+
+reject-1.fvj1:
+fvj1:[{"/hole":2.0}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-1.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-2.fvj1:
+fvj1:[{"/hole":2e0}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-2.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-3.fvj1:
+fvj1:[{"/hole":1E1}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-3.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-4.fvj1:
+fvj1:[{"/hole":2E+0}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-4.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-5.fvj1:
+fvj1:[{"/hole":1.5}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-5.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-6.fvj1:
+fvj1:[{"/hole":4294967295.0000001}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-6.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-7.fvj1:
+fvj1:[{"/hole":0}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-7.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-8.fvj1:
+fvj1:[{"/hole":-1}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-8.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-9.fvj1:
+fvj1:[{"/hole":-0}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-9.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-10.fvj1:
+fvj1:[{"/hole":"1"}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-10.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-11.fvj1:
+fvj1:[{"/hole":null}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-11.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-12.fvj1:
+fvj1:[{"/hole":true}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-12.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-13.fvj1:
+fvj1:[{"/hole":[1]}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-13.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+reject-14.fvj1:
+fvj1:[{"/hole":{}}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-14.fvj1
+--
+stderr:
+fvi: stdin:1:16: `/hole` must be a positive integer.
+--
+exit 1
+
+#
+# A count with a leading zero is not a JSON number.
+#
+
+reject-15.fvj1:
+fvj1:[{"/hole":01}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-15.fvj1
+--
+stderr:
+fvi: stdin:1:16: Invalid number: `01`.
+--
+exit 1

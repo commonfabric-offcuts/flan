@@ -105,6 +105,7 @@ describe('higherIsBetter()', () => {
     ${'ns/call'} | ${false}
     ${'ns/hash'} | ${false}
     ${'B/char'}  | ${false}
+    ${'B/value'} | ${false}
     ${'ms'}      | ${false}
     ${'parsecs'} | ${null}
   `('is $answer for $unit', ({ unit, answer }) => {
