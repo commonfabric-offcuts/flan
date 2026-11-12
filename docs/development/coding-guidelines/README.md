@@ -9,7 +9,9 @@ with understanding and maintenance.
 This page holds the rules that apply in every language. Beside it are the
 guidelines for [JavaScript](./javascript.md) and for [Rust](./rust.md), and
 the conventions for documentation are in the
-[documentation guidelines](../documentation-guidelines.md).
+[documentation guidelines](../documentation-guidelines.md). An AI coding agent
+working on the project also follows the [agent guidance](./agent-guidance.md),
+which covers what applies to an agent and not to a human contributor.
 
 ## File headers
 
@@ -27,16 +29,12 @@ projects it draws on, including the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project and `lactoserv`. So does
 each manual page that rests on outside specifications.
 
-Code that implements something well known (a decoder, a codec, a color table, a
-shim) is checked against the public implementations it resembles before it is
-taken to be original, and is then attributed, or listed as possibly recalled.
-A passage that resembles a known public implementation without a source having
-been consulted (an agent can reproduce code from memory) is listed under a
-`### Possibly recalled` subsection of the package's References, in a bullet
-starting with the literal tag `POSSIBLY-RECALLED:` (so `grep -rn
-POSSIBLY-RECALLED` finds every one), naming the passage, what it resembles, and
-the reasoning. Resolving one either turns it into a "Based on" comment at the
-use site or removes the bullet.
+A package's References may also have a `### Possibly recalled` subsection. Each
+bullet there, tagged `POSSIBLY-RECALLED:`, names a passage of the package that
+resembles a known public implementation although no source was consulted in
+writing it, and is open until the passage is either attributed at its use site
+or found to be original (see
+[possibly recalled code](./agent-guidance.md#possibly-recalled-code)).
 
 ## The project as it is, not as it was
 

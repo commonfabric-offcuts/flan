@@ -7,6 +7,7 @@ Various development documentation.
   and benchmarking.
 * [Coding guidelines](./coding-guidelines/README.md), with the guidelines for
   [JavaScript](./coding-guidelines/javascript.md) and
-  [Rust](./coding-guidelines/rust.md).
+  [Rust](./coding-guidelines/rust.md), and the
+  [agent guidance](./coding-guidelines/agent-guidance.md) for AI coding agents.
 * [Documentation guidelines](./documentation-guidelines.md).
 * [Implementation notes](./implementation-notes.md).

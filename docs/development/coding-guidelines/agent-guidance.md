@@ -1,0 +1,46 @@
+Agent Guidance
+==============
+
+Guidance for an AI coding agent working on this project, in addition to the
+[coding guidelines](./README.md) that apply to everyone. It covers what follows
+from an agent working differently from a human contributor, chiefly that an
+agent can reproduce text it has seen without knowing that it is doing so.
+
+## Possibly recalled code
+
+An agent can reproduce code from memory, verbatim or nearly, so for an agent a
+source "in view" includes one it recalls, not only one it has read while
+working. So when an agent writes an implementation of something well known (a
+decoder, a codec, a color table, a shim), it checks the result against the
+public implementations it resembles, and then either attributes it, as
+[attribution](./README.md#attribution) requires, or, where it cannot tell
+whether a passage is recalled, lists the passage as possibly recalled. It does
+not assert that such code is original.
+
+A possibly recalled passage is listed under a `### Possibly recalled`
+subsection of the package's References, in a bullet starting with the literal
+tag `POSSIBLY-RECALLED:` (so `grep -rn POSSIBLY-RECALLED` finds every one),
+naming the passage, what it resembles, and the reasoning. A maintainer resolves
+each one, either into a "Based on" comment at the use site or by removing the
+bullet; an agent does not resolve its own.
+
+## References come from the source
+
+The same goes for what a reference names: a section of a specification, a path
+in another project, a URL, a version. An agent writes one from the source
+itself, read while working, not from recall, which can be wrong or out of date
+while sounding right. A path into the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project that was right for an
+earlier state of it is the typical case.
+
+## Checks to run after writing
+
+Two shapes come easily to an agent and are hard to see while writing:
+restating a rule on every page where it is relevant, and describing a change
+(what the code or text used to be, or a test that the old form is gone) rather
+than the result. Both are rules for everyone, each with a mechanical check
+beside it: [one statement per
+rule](../documentation-guidelines.md#one-statement-per-rule) and [the project as
+it is, not as it was](./README.md#the-project-as-it-is-not-as-it-was). An agent
+runs those checks over its own change before calling it done, rather than
+trusting a reread to catch them.
