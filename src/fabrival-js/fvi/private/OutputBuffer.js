@@ -11,7 +11,8 @@ import { FabrivalArgumentError, StringUtil } from '@this/fabrival';
  * an error message come before it), and at the end of the run, however it
  * ends. A text which would make the held text longer than a string can be
  * (`StringUtil.MAX_LENGTH`) first flushes what is held, so that it is never
- * joined with it.
+ * joined with it; so does a text which reaches the limit by itself, so that
+ * it goes to the sink as it is rather than copied into a join.
  *
  * An instance is stateful, holding the text not yet flushed.
  */
@@ -91,7 +92,8 @@ export class OutputBuffer {
       throw FabrivalArgumentError.mustBe('text', 'string');
     } else if (text === '') {
       return;
-    } else if (text.length > (this.#maxLength - this.#length)) {
+    } else if ((text.length >= this.#limit)
+        || (text.length > (this.#maxLength - this.#length))) {
       this.flush();
     }
 
