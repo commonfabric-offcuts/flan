@@ -78,9 +78,6 @@ its own.
 * American English.
 * Markdown, wrapped at 80 columns, with `*` for bullets, `_underscores_` for
   italics, and backticks for paths and code.
-* Asides go in commas, colons, or parentheses, not dashes.
 * A fenced block whose first line begins with `$ ` is a command example, which
   `scripts/dev-lint --docs` runs: see "Command examples" in
-  [building](./building.md#command-examples). Such examples belong in the
-  manual; the development documents show commands in plain blocks, without
-  the `$ `.
+  [building](./building.md#command-examples).
