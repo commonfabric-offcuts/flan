@@ -111,7 +111,7 @@ property ::= (recordKey | part) ":" (value | part | "void")
   not, and `void` where a property's value is expected is a syntax error.
 * A record built this way may name a key more than once, by a literal key or
   a part, and its properties and `void` entries apply in order, so the last
-  one for a key decides: a property sets it, and a `void` entry removes it,
+  one for a key wins: a property sets it, and a `void` entry removes it,
   if it is there. `{ (k): 1, a: 2 }` is `{ a: 2 }` when `k` is `"a"`, and so is
   `{ a: (1), a: 2 }`; `{ a: 1, a: void }` is `{}`, `{ a: void, a: 1 }` is
   `{ a: 1 }`, and `{ a: 1, b: 2, (k): void }` is `{ b: 2 }` when `k` is

@@ -1022,7 +1022,7 @@ evaluated; 2 for a usage error.`;
         '`--read-from` can only be repeated with the `multi` variant.');
     }
 
-    // We read the program file once every option has been checked.
+    // Every option has now been checked; read the program file.
     const program = (loadFrom === null)
       ? (expression ?? 'value')
       : Fvi.#loadProgram(loadFrom, io);

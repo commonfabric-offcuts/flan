@@ -24,8 +24,9 @@
  * permission to read the checkout and this directory and nothing else: it
  * writes nothing, reaches no network (`--cached-only` fails rather than
  * fetching a dependency Deno has not cached), and leaves `labs`' lockfile
- * as it is (`--frozen`). We refuse a `labs` checkout with uncommitted
- * changes, since what we time would then be no commit of `labs`.
+ * as it is (`--frozen`). If the `labs` checkout has uncommitted changes, we
+ * print why and exit with status 2 without timing anything, since what we
+ * time would then be no commit of `labs`.
  *
  * Usage: `node compare-labs.js <tree-dir> --labs=<dir> [--deno=<path>]
  * [--rounds=<n>] [--time=<ms>] [--only=<text>]`, where `<tree-dir>` is a
@@ -129,8 +130,8 @@ function run(command, args, cwd = null) {
  * imports, and no uncommitted changes.
  *
  * @param {string} labsDir The checkout.
- * @returns {?string} Its commit, or `null` (after saying why) if it is
- *   refused.
+ * @returns {?string} Its commit, or `null` (after printing why to stderr)
+ *   if a module is missing or the checkout has uncommitted changes.
  */
 function labsCommitOf(labsDir) {
   const needed = [

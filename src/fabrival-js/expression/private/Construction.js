@@ -23,7 +23,7 @@ import { Part } from '#p/Part';
  * right, each once, in the environment, and builds the value. Its other parts
  * are values, made once when it was parsed. A record built this way may name
  * a key more than once (whether by a literal key or a part), and its entries
- * apply in order, so the last entry for a key decides: a value sets the
+ * apply in order, so the last entry for a key wins: a value sets the
  * property, and `void` ({@link Construction.VOID}) removes it, if it is
  * there. (A record literal with neither parts nor `void` entries may not
  * repeat a key; the parser refuses it.)

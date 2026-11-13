@@ -2,7 +2,7 @@
 # `void` entries: `void` as a record entry's value, `{ <key>: void }`, which
 # means the record has no property with that key. A record literal with one
 # is a construction, whose entries apply in order, the last entry for a key
-# deciding; a key that is not there is no error. The result is an ordinary
+# winning; a key that is not there is no error. The result is an ordinary
 # record, written as one.
 #
 
