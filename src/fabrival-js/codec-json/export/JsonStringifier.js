@@ -1,9 +1,8 @@
-import { BaseFabricValue, FabricArray } from '@this/data-model';
+import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, Span, SpanKind, SpanSink, TextSink } from '@this/output';
-import { FormatLimits } from '@this/util';
 
-import { JsonText } from '#x/JsonText';
+import { JsonWriter } from '#p/JsonWriter';
 
 /**
  * Converter from values to JSON text, as the manual's `json.md` specifies:
@@ -16,8 +15,9 @@ import { JsonText } from '#x/JsonText';
  * for both. The text comes either plain ({@link JsonStringifier.stringify})
  * or as a sequence of spans ({@link JsonStringifier.spans}), each a piece of
  * text with its kind, which a renderer may style. Both lay the value out with
- * the same code, which writes to an {@link IntfOutputSink}; the two differ
- * only in the sink they pass it, so the plain path builds no spans at all.
+ * the private `JsonWriter`, which writes to an {@link IntfOutputSink}; the two
+ * differ only in the sink they give it, so the plain path builds no spans at
+ * all.
  *
  * Only `null`, booleans, strings, finite floats, records, and hole-free
  * arrays have a JSON form. Anything else, an `integer` included, is a
@@ -26,207 +26,9 @@ import { JsonText } from '#x/JsonText';
  *
  * A value nested deeper than JSON is read (`FormatLimits.MAX_DEPTH` levels,
  * each array and object a level) is a runtime error, so that what is written
- * reads back: the layout counts the depth down as it descends, and throws at
- * the container that would pass the limit, before writing any of its text. The
- * layout is recursive, so it writes a value within the limit with the engine's
- * call stack.
+ * reads back.
  */
 export class JsonStringifier {
-  /** @type {IntfOutputSink} Where to write. */
-  #out;
-
-  /**
-   * Constructs an instance, the state of one write. Use the static methods,
-   * which make one.
-   *
-   * @param {IntfOutputSink} out Where to write.
-   */
-  constructor(out) {
-    this.#out = out;
-  }
-
-  //
-  // Instance members
-  //
-
-  /**
-   * Writes a value with no structure of its own, which is the same in both
-   * forms.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
-   */
-  #atom(value) {
-    const out = this.#out;
-
-    const type = value.typeName;
-
-    switch (type) {
-      case 'null': {
-        out.emit(SpanKind.NULL, 'null');
-        return;
-      }
-
-      case 'boolean': {
-        out.emit(SpanKind.BOOLEAN, value.value ? 'true' : 'false');
-        return;
-      }
-
-      case 'string': {
-        out.emit(SpanKind.STRING, JsonText.stringText(value.value));
-        return;
-      }
-
-      case 'float': {
-        out.emit(SpanKind.FLOAT, JsonStringifier.#floatText(value.value));
-        return;
-      }
-    }
-
-    // Every other type: no JSON form, no conversion. Death before confusion!
-    throw FabrivalRuntimeError.jsonCannotWriteType(type);
-  }
-
-  /**
-   * Writes a value in compact form: no whitespace anywhere.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {number} levels How many more levels of nesting may open here.
-   */
-  #compact(value, levels) {
-    const out = this.#out;
-
-    switch (value.typeName) {
-      case 'array': {
-        JsonStringifier.#checkLevels(levels);
-
-        const items = value.items();
-        out.emit(SpanKind.DELIMITER, '[');
-        while (items.next()) {
-          if (items.index !== 0) {
-            out.emit(SpanKind.PUNCTUATION, ',');
-          }
-          this.#compact(JsonStringifier.#elementOf(items), levels - 1);
-        }
-        out.emit(SpanKind.DELIMITER, ']');
-        return;
-      }
-
-      case 'record': {
-        JsonStringifier.#checkLevels(levels);
-
-        const keys = value.sortedKeys;
-        out.emit(SpanKind.DELIMITER, '{');
-        for (let i = 0; i < keys.length; i++) {
-          if (i !== 0) {
-            out.emit(SpanKind.PUNCTUATION, ',');
-          }
-          out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
-          out.emit(SpanKind.PUNCTUATION, ':');
-          this.#compact(value.getOrNull(keys[i]), levels - 1);
-        }
-        out.emit(SpanKind.DELIMITER, '}');
-        return;
-      }
-
-      default: {
-        this.#atom(value);
-        return;
-      }
-    }
-  }
-
-  /**
-   * Writes a value in the indented form, at the given indentation. The first
-   * line written carries no indentation (the caller places it); subsequent
-   * lines are indented relative to `indent`. A non-empty array or object has
-   * each element or member on its own line one level in, and its closing
-   * bracket on a line of its own; an empty one is both brackets alone.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {string} indent The indentation of the value's nesting level.
-   * @param {number} levels How many more levels of nesting may open here.
-   */
-  #indented(value, indent, levels) {
-    const out = this.#out;
-
-    switch (value.typeName) {
-      case 'array': {
-        JsonStringifier.#checkLevels(levels);
-
-        const items = value.items();
-        const inner = indent + JsonStringifier.#INDENT;
-        out.emit(SpanKind.DELIMITER, '[');
-        while (items.next()) {
-          if (items.index !== 0) {
-            out.emit(SpanKind.PUNCTUATION, ',');
-          }
-          out.newline(inner);
-          this.#indented(
-            JsonStringifier.#elementOf(items), inner, levels - 1);
-        }
-        if (items.index !== 0) {
-          out.newline(indent);
-        }
-        out.emit(SpanKind.DELIMITER, ']');
-        return;
-      }
-
-      case 'record': {
-        JsonStringifier.#checkLevels(levels);
-
-        const keys  = value.sortedKeys;
-        const inner = indent + JsonStringifier.#INDENT;
-        out.emit(SpanKind.DELIMITER, '{');
-        for (let i = 0; i < keys.length; i++) {
-          if (i !== 0) {
-            out.emit(SpanKind.PUNCTUATION, ',');
-          }
-          out.newline(inner);
-          out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
-          out.emit(SpanKind.PUNCTUATION, ':');
-          out.emit(SpanKind.WHITESPACE, ' ');
-          this.#indented(value.getOrNull(keys[i]), inner, levels - 1);
-        }
-        if (keys.length !== 0) {
-          out.newline(indent);
-        }
-        out.emit(SpanKind.DELIMITER, '}');
-        return;
-      }
-
-      default: {
-        this.#atom(value);
-        return;
-      }
-    }
-  }
-
-  /**
-   * Writes a value in the given form.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {string} form The form, one of {@link #FORMS}.
-   * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
-   */
-  #write(value, form) {
-    BaseFabricValue.mustBeValue(value);
-
-    switch (form) {
-      case JsonStringifier.SIMPLE_INDENTED: {
-        this.#indented(value, '', FormatLimits.MAX_DEPTH);
-        return;
-      }
-
-      case JsonStringifier.COMPACT: {
-        this.#compact(value, FormatLimits.MAX_DEPTH);
-        return;
-      }
-    }
-
-    throw FabrivalArgumentError.unknownFormat(form);
-  }
-
   //
   // Static members
   //
@@ -250,9 +52,6 @@ export class JsonStringifier {
    */
   static JSONC_MODE_LINE = '// -*- jsonc -*-';
 
-  /** @type {string} One level of indentation. */
-  static #INDENT = '  ';
-
   /**
    * Converts a value to JSON text.
    *
@@ -265,7 +64,7 @@ export class JsonStringifier {
   static stringify(value, form = JsonStringifier.SIMPLE_INDENTED) {
     const out = new TextSink();
 
-    new JsonStringifier(out).#write(value, form);
+    JsonStringifier.#write(value, form, out);
     return out.text;
   }
 
@@ -282,7 +81,7 @@ export class JsonStringifier {
   static spans(value, form = JsonStringifier.SIMPLE_INDENTED) {
     const out = new SpanSink();
 
-    new JsonStringifier(out).#write(value, form);
+    JsonStringifier.#write(value, form, out);
     return out.spans;
   }
 
@@ -299,56 +98,29 @@ export class JsonStringifier {
   }
 
   /**
-   * Checks that an array or object may open where the given number of levels
-   * may still open, throwing if none may.
+   * Writes a value in the given form.
    *
-   * @param {number} levels How many more levels of nesting may open.
-   * @throws {FabrivalRuntimeError} Thrown if none may.
+   * @param {BaseFabricValue} value The value.
+   * @param {string} form The form, one of {@link #FORMS}.
+   * @param {IntfOutputSink} out Where to write.
+   * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
    */
-  static #checkLevels(levels) {
-    if (levels === 0) {
-      throw FabrivalRuntimeError.cannotWriteTooDeep(FormatLimits.MAX_DEPTH);
-    }
-  }
+  static #write(value, form, out) {
+    BaseFabricValue.mustBeValue(value);
 
-  /**
-   * Gets the element of an array's current item, which must not be a run of
-   * holes: JSON has none.
-   *
-   * @param {InstanceType<typeof FabricArray.ItemCursor>} items The array's
-   *   items, at the one to write.
-   * @returns {BaseFabricValue} The element.
-   * @throws {FabrivalRuntimeError} Thrown if the item is a run of holes.
-   */
-  static #elementOf(items) {
-    const element = items.element;
-
-    if (element === null) {
-      throw FabrivalRuntimeError.jsonCannotWriteHoles();
-    }
-
-    return element;
-  }
-
-  /**
-   * Spells a float, which must be finite: JSON has no NaN and no
-   * infinities, and neither is converted to anything.
-   *
-   * @param {number} value The float.
-   * @returns {string} The text.
-   * @throws {FabrivalRuntimeError} Thrown if the float is not finite.
-   */
-  static #floatText(value) {
-    if (!Number.isFinite(value)) {
-      // Off the hot path: which one it is matters only to the message.
-      if (Number.isNaN(value)) {
-        throw FabrivalRuntimeError.jsonCannotWriteFloat('nan');
+    switch (form) {
+      case JsonStringifier.SIMPLE_INDENTED: {
+        new JsonWriter(out).writeIndented(value);
+        return;
       }
-      throw FabrivalRuntimeError.jsonCannotWriteFloat(
-        (value > 0) ? 'infinity' : '-infinity');
+
+      case JsonStringifier.COMPACT: {
+        new JsonWriter(out).writeCompact(value);
+        return;
+      }
     }
 
-    return JsonText.floatText(value);
+    throw FabrivalArgumentError.unknownFormat(form);
   }
 
   static {

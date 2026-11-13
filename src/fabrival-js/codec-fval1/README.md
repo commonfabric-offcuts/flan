@@ -17,8 +17,10 @@ piece of text, with its kind, to an `@this/output` `IntfOutputSink`, and the two
 entry points differ only in the sink they hand it (`TextSink` or `SpanSink`), so
 plain output builds no spans. FVAL1 is strict: a value with an instance or hash
 tag outside the tag syntax (`@this/util`'s `TagSyntax`) is a runtime error,
-never quoted. The layout is an instance's, with the writing of a tag its one
-overridable step, which is how `@this/debug`'s `DebugStringifier` shares it.
+never quoted. The layout is `Fval1Writer`'s, one instance per write, which the
+package exports so that another form can use it, given its own way of writing
+a tag and its own limit on depth: that is how `@this/debug` writes its form
+with FVAL1's layout.
 
 ## References
 

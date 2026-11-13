@@ -1,4 +1,4 @@
-import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { Fval1Parser, Fval1Stringifier, Fval1Writer } from '@this/codec-fval1';
 import {
   FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricHash,
   FabricInstance, FabricInteger, FabricKeyPair, FabricRecord, FabricString,
@@ -7,7 +7,7 @@ import {
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
-import { Span, SpanKind } from '@this/output';
+import { Span, SpanKind, TextSink } from '@this/output';
 import { Base64Url, FormatLimits, StringUtil } from '@this/util';
 
 // A value as Flan reads it, which may have tags FVAL1 cannot carry.
@@ -678,5 +678,31 @@ describe('nesting depth', () => {
   test('throws a runtime error for a value far past the limit as quickly', () => {
     expect(() => Fval1Stringifier.stringify(nest(array, ONE, 100_000)))
       .toThrow(TOO_DEEP);
+  });
+});
+
+describe('`Fval1Writer`', () => {
+  const one      = new FabricInteger(1n);
+  const instance = new FabricInstance(new FabricSymbol('Odd Tag'), one);
+
+  test('writes as FVAL1 does, given only a sink', () => {
+    const value = new FabricRecord([['a', new FabricArray([one])]]);
+    const out   = new TextSink();
+
+    new Fval1Writer(out).writeIndented(value);
+    expect(out.text).toBe(Fval1Stringifier.stringify(value));
+    expect(() => new Fval1Writer(new TextSink()).writeCompact(instance))
+      .toThrow(FabrivalRuntimeError);
+  });
+
+  test('writes tags with the function it is given, and to the depth it is given', () => {
+    const tagText = (tag, isHash) => `<${tag}:${isHash}>`;
+    const out     = new TextSink();
+
+    new Fval1Writer(out, 1, tagText).writeCompact(instance);
+    expect(out.text).toBe('#<Odd Tag:false>(1)');
+    expect(() => new Fval1Writer(new TextSink(), 1, tagText)
+      .writeCompact(new FabricArray([instance])))
+      .toThrow(FabrivalRuntimeError);
   });
 });

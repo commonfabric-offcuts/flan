@@ -8,7 +8,7 @@
 #     scripts/dev-bench --cli [--build] [--runs=<n>] [--size=<MB>] \
 #         [--only=<text>] [--keep]
 #     scripts/dev-bench --baseline=<tree-dir> [--build] [--rounds=<n>] \
-#         [--time=<ms>] [--warm=<text>] [--only=<text>]...
+#         [--time=<ms>] [--warm=<text>] [--styled] [--only=<text>]...
 #     scripts/dev-bench --labs[=<dir>] [--build] [--rounds=<n>] \
 #         [--time=<ms>] [--only=<text>]
 #

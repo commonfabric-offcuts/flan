@@ -235,9 +235,9 @@ const modelAccessMessage = 'Only access `_model_*` (value model protocol) on `th
 // there, with a comment at the use saying what keeps it safe.
 const unsafeAccessSelector = 'MemberExpression[property.name=/^_unsafe_/]';
 const unsafeAccessFiles    = [
-  'codec-fval1/export/Fval1Stringifier.js',
-  'codec-fvj1/export/Fvj1Stringifier.js',
+  'codec-fval1/export/Fval1Writer.js',
   'codec-fvj1/private/Fvj1Decoder.js',
+  'codec-fvj1/private/Fvj1Writer.js',
   'hash-fid1/private/ByteSink.js',
   'hash-sha256/export/HashSha256.js',
   'parser/export/BaseValueParser.js'

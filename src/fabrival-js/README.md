@@ -71,11 +71,12 @@ order, each depending only on those before it:
   throwing a syntax error for any tag outside the tag syntax, quoted tags
   included); `Fval1Stringifier` writes the output forms (compact and simple
   indented, optionally prefixed) as text or as spans, and throws a runtime error
-  for a value with a tag outside the tag syntax.
-* `debug/` (`@this/debug`): the `debug` output form, `DebugStringifier`, a
-  subclass of `Fval1Stringifier` which shares its layout and differs only in
-  writing every tag (quoting what the unquoted syntax cannot spell), so that
-  it never fails.
+  for a value with a tag outside the tag syntax; `Fval1Writer` is its layout,
+  exported for the debug writer, which gives it its own tag writing and depth.
+* `debug/` (`@this/debug`): the `debug` output form, `DebugStringifier`, which
+  writes with `Fval1Writer`, sharing FVAL1's layout and differing only in
+  writing every tag (quoting what the unquoted syntax cannot spell) and to any
+  depth, so that it never fails.
 * `codec-json/` (`@this/codec-json`): JSON and JSONC, `JsonParser` and
   `JsoncParser` (concrete subclasses of `BaseJsonParser`, which holds the
   shared grammar over `JsonReader` and the tokenizers) and `JsonStringifier`;

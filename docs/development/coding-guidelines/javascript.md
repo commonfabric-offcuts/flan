@@ -345,6 +345,15 @@ state, such as `StringUtil` (a `<Name>Util` class; see
 measurement showed that an instance costs too much, a comment at the class
 states that, with the measurement.
 
+Where the state of an operation is internal, the class whose instance holds it
+is private to its package, and the package offers the operation through static
+methods of an exported class, so that no public constructor takes internal
+state: `Fvj1Stringifier.stringify()` makes an instance of the private
+`Fvj1Writer`, one per write. A class exported for other packages to use
+directly is a different matter, public API documented as such: `Fval1Writer`
+is the FVAL1 layout over a sink, which `@this/debug` writes with, given its own
+way of writing a tag.
+
 ## Class naming
 
 * `Base<Name>`: an abstract base class. Methods for subclasses to fill in are

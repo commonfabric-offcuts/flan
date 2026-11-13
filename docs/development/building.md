@@ -802,7 +802,7 @@ node out/tester/bench/run-fvi-memory.js out/fabrival-js [--gc] \
 
 ```
 scripts/dev-bench --baseline=<tree-dir> [--build] [--rounds=<n>] \
-    [--time=<ms>] [--warm=<text>] [--only=<text>]...
+    [--time=<ms>] [--warm=<text>] [--styled] [--only=<text>]...
 ```
 
 Compares the built tree `out/fabrival-js` with a baseline tree: a copy of
@@ -810,8 +810,8 @@ Compares the built tree `out/fabrival-js` with a baseline tree: a copy of
 say. It runs the in-process bench over each tree alternately, each run in a
 fresh process, for `--rounds` rounds (default 3), with the first tree of
 each round alternating, so that both see the same load on the machine.
-`--time` and `--warm` pass to the runner; `--only` may be given more than
-once, to run each text's cases in turn. Each tree's cases are its own, so a
+`--time`, `--warm`, and `--styled` pass to the runner; `--only` may be given
+more than once, to run each text's cases in turn. Each tree's cases are its own, so a
 case added since the baseline shows for the tree under test alone. The
 report gives the load average at the start and at the end, then a line per
 case: its unit, each tree's median with its spread (least and greatest), the

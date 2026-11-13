@@ -1,4 +1,4 @@
-import { Fval1Stringifier } from '@this/codec-fval1';
+import { Fval1Stringifier, Fval1Writer } from '@this/codec-fval1';
 import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { IntfOutputSink, Span, SpanSink, TextSink } from '@this/output';
@@ -14,61 +14,37 @@ import { StringUtil, TagSyntax } from '@this/util';
  * is quoted as a string. So a runtime value such as `globals` is written as the
  * instance it is.
  *
- * The layout is FVAL1's own: this class is a {@link Fval1Stringifier} which
- * overrides only how a tag is written and how deep it writes (with no limit
- * on nesting, since the form is never read back), so the two cannot drift
- * apart, and the FVAL1 writer pays nothing for this one's existence.
+ * The layout is FVAL1's own: we write with `@this/codec-fval1`'s
+ * `Fval1Writer`, given our own way of writing a tag and no limit on nesting
+ * (the form is never read back), so the two cannot drift apart, and the FVAL1
+ * writer pays nothing for this one's existence. A value nested deep enough to
+ * exhaust the engine's call stack ends the write with the engine's own error.
  */
-export class DebugStringifier extends Fval1Stringifier {
-  // @defaultConstructor
-
-  //
-  // Instance members
-  //
-
-  /**
-   * Gets the most levels of nesting this writer writes: no limit, since the
-   * `debug` form is never read back. A value nested deep enough to exhaust
-   * the engine's call stack ends the write with the engine's own error.
-   *
-   * @override
-   * @returns {number} `Infinity`.
-   */
-  _impl_maxDepth() {
-    return Infinity;
-  }
-
-  /** @override */
-  _impl_tagText(tag, isHash_unused) {
-    return TagSyntax.isUnquoted(tag)
-      ? tag
-      : `"${StringUtil.escapeContent(tag)}"`;
-  }
-
+export class DebugStringifier {
   //
   // Static members
   //
 
+  /** @type {string} Format name: compact single-line form, FVAL1's. */
+  static COMPACT = Fval1Stringifier.COMPACT;
+
+  /** @type {string} Format name: simple indented form, FVAL1's. */
+  static SIMPLE_INDENTED = Fval1Stringifier.SIMPLE_INDENTED;
+
   /** @type {ReadonlyArray<string>} All the format names. */
   static FORMATS = Object.freeze([
-    Fval1Stringifier.COMPACT, Fval1Stringifier.SIMPLE_INDENTED
+    DebugStringifier.COMPACT, DebugStringifier.SIMPLE_INDENTED
   ]);
-
-  /**
-   * @type {DebugStringifier} The instance the static entry points write
-   * with.
-   */
-  static #INSTANCE = new DebugStringifier();
 
   /**
    * Converts a value to text in the given format.
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
-   *   Default {@link Fval1Stringifier.SIMPLE_INDENTED}.
+   *   Default {@link #SIMPLE_INDENTED}.
    * @returns {string} The text, with no trailing newline.
    */
-  static stringify(value, format = Fval1Stringifier.SIMPLE_INDENTED) {
+  static stringify(value, format = DebugStringifier.SIMPLE_INDENTED) {
     const out = new TextSink();
 
     DebugStringifier.#write(value, format, out);
@@ -81,10 +57,10 @@ export class DebugStringifier extends Fval1Stringifier {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} [format] The format name, one of {@link #FORMATS}.
-   *   Default {@link Fval1Stringifier.SIMPLE_INDENTED}.
+   *   Default {@link #SIMPLE_INDENTED}.
    * @returns {ReadonlyArray<Span>} The spans.
    */
-  static spans(value, format = Fval1Stringifier.SIMPLE_INDENTED) {
+  static spans(value, format = DebugStringifier.SIMPLE_INDENTED) {
     const out = new SpanSink();
 
     DebugStringifier.#write(value, format, out);
@@ -97,13 +73,35 @@ export class DebugStringifier extends Fval1Stringifier {
    * @param {BaseFabricValue} value The value.
    * @param {string} format The format name, one of {@link #FORMATS}.
    * @param {IntfOutputSink} out Where to write.
+   * @throws {FabrivalArgumentError} Thrown if the format is not one of
+   *   {@link #FORMATS}.
    */
   static #write(value, format, out) {
     if (!DebugStringifier.FORMATS.includes(format)) {
       throw FabrivalArgumentError.unknownFormat(format);
     }
 
-    DebugStringifier.#INSTANCE.write(value, format, out);
+    const writer = new Fval1Writer(out, Infinity, DebugStringifier.#tagText);
+
+    if (format === DebugStringifier.COMPACT) {
+      writer.writeCompact(value);
+    } else {
+      writer.writeIndented(value);
+    }
+  }
+
+  /**
+   * Makes the output text of a tag: the tag itself if it fits the unquoted
+   * syntax the value parser reads, and otherwise the tag quoted as a string.
+   *
+   * @param {string} tag The tag's text, its symbol's string.
+   * @param {boolean} isHash_unused Whether it is a hash algorithm tag.
+   * @returns {string} The text.
+   */
+  static #tagText(tag, isHash_unused) {
+    return TagSyntax.isUnquoted(tag)
+      ? tag
+      : `"${StringUtil.escapeContent(tag)}"`;
   }
 
   static {
