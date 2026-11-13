@@ -3,12 +3,12 @@
 # Runs the JavaScript writing and reading benchmarks. See
 # `docs/development/building.md`.
 #
-#     scripts/dev-bench [--build] [--time=<ms>] [--only=<text>] [--styled] \
-#         [--dump=<dir>]
+#     scripts/dev-bench [--build] [--time=<ms>] [--only=<text>] \
+#         [--warm=<text>] [--styled] [--dump=<dir>]
 #     scripts/dev-bench --cli [--build] [--runs=<n>] [--size=<MB>] \
 #         [--only=<text>] [--keep]
 #     scripts/dev-bench --baseline=<tree-dir> [--build] [--rounds=<n>] \
-#         [--time=<ms>] [--only=<text>]...
+#         [--time=<ms>] [--warm=<text>] [--only=<text>]...
 #     scripts/dev-bench --labs[=<dir>] [--build] [--rounds=<n>] \
 #         [--time=<ms>] [--only=<text>]
 #
@@ -89,7 +89,7 @@ for arg in "$@"; do
         --labs)       doLabs=1 ;;
         --labs=*)     doLabs=1; labsDir="${arg#--labs=}" ;;
         --baseline=*) baselineDir="${arg#--baseline=}" ;;
-        --time=*|--only=*|--styled|--dump=*)
+        --time=*|--only=*|--warm=*|--styled|--dump=*)
             benchArgs+=("${arg}")
             ;;
         --runs=*|--size=*|--keep|--rounds=*)

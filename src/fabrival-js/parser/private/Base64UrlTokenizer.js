@@ -1,7 +1,7 @@
 import { BaseTokenizer, CharStream, Token } from '@this/lexer';
 
-import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
+import { ValueTokenizer } from '#x/ValueTokenizer';
 
 /**
  * Tokenizer for the base64 digits of a digits form (`#0b64[...]`, a `bytes`

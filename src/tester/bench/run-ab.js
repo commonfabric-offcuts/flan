@@ -14,10 +14,11 @@
  * `SampleSummary`).
  *
  * Usage: `node run-ab.js <tree-dir> --baseline=<tree-dir> [--rounds=<n>]
- * [--time=<ms>] [--only=<text>]...`, where each `<tree-dir>` is a built
- * product tree (`out/fabrival-js` or a copy of one). `--rounds` is how many
- * times each tree is run (default 3); `--time` passes to the runner (how long
- * to time each case, default 1000); `--only` passes to the runner, and may be
+ * [--time=<ms>] [--warm=<text>] [--only=<text>]...`, where each `<tree-dir>`
+ * is a built product tree (`out/fabrival-js` or a copy of one). `--rounds` is
+ * how many times each tree is run (default 3); `--time` and `--warm` pass to
+ * the runner (how long to time each case, default 1000; and which cases to run
+ * untimed first, in every run); `--only` passes to the runner, and may be
  * given more than once, to run each text's cases in turn (default: every
  * case). The load average is reported at the start and at the end.
  * `scripts/dev-bench --baseline=<tree-dir>` wraps this.
@@ -45,14 +46,15 @@ const TREE = 'tree';
  * Parses the command line.
  *
  * @returns {?{ treeDir: string, baselineDir: string, rounds: number,
- *   time: ?string, only: Array<string> }} The options, or `null` if the
- *   command line is bad.
+ *   time: ?string, warm: ?string, only: Array<string> }} The options, or
+ *   `null` if the command line is bad.
  */
 function parseArgs() {
   let treeDir     = null;
   let baselineDir = null;
   let rounds      = 3;
   let time        = null;
+  let warm        = null;
   const only      = [];
 
   for (const arg of argv.slice(2)) {
@@ -62,6 +64,8 @@ function parseArgs() {
       rounds = Number(arg.slice('--rounds='.length));
     } else if (arg.startsWith('--time=')) {
       time = arg.slice('--time='.length);
+    } else if (arg.startsWith('--warm=')) {
+      warm = arg.slice('--warm='.length);
     } else if (arg.startsWith('--only=')) {
       only.push(arg.slice('--only='.length));
     } else if (!arg.startsWith('--') && (treeDir === null)) {
@@ -76,7 +80,7 @@ function parseArgs() {
     return null;
   }
 
-  return { treeDir, baselineDir, rounds, time, only };
+  return { treeDir, baselineDir, rounds, time, warm, only };
 }
 
 /**
@@ -124,7 +128,7 @@ function main() {
 
   if (options === null) {
     console.error('Usage: run-ab.js <tree-dir> --baseline=<tree-dir> '
-      + '[--rounds=<n>] [--time=<ms>] [--only=<text>]...');
+      + '[--rounds=<n>] [--time=<ms>] [--warm=<text>] [--only=<text>]...');
     return 2;
   }
 
@@ -134,7 +138,10 @@ function main() {
     [TREE, options.treeDir]
   ];
   const onlys      = (options.only.length === 0) ? [''] : options.only;
-  const timeArgs   = (options.time === null) ? [] : [`--time=${options.time}`];
+  const runnerArgs   = [
+    ...((options.time === null) ? [] : [`--time=${options.time}`]),
+    ...((options.warm === null) ? [] : [`--warm=${options.warm}`])
+  ];
 
   console.log(`load average at start: ${loadText()}`);
   console.log(`${BASELINE}: ${options.baselineDir}`);
@@ -148,7 +155,7 @@ function main() {
 
     for (const only of onlys) {
       for (const [side, treeDir] of order) {
-        runOnce(comparison, side, treeDir, [...timeArgs, `--only=${only}`]);
+        runOnce(comparison, side, treeDir, [...runnerArgs, `--only=${only}`]);
       }
     }
   }

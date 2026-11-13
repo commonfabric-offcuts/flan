@@ -422,12 +422,13 @@ export class Expression {
      * when inside parentheses, through the `)` that closes them. What ends
      * it (the `;`, the line break, or the `)`) is left unconsumed.
      *
-     * In a list, the tokenizer is in line mode wherever the expression is
-     * outside every delimiter, so that a line break there (one outside a
-     * comment) reads as the end of the text: after a complete expression it
-     * ends the expression, and anywhere else the expression is incomplete,
-     * the error for the end of the text. Inside a delimiter, and in an
-     * expression that is not in a list, a line break is whitespace.
+     * In a list, the tokenizer is in line mode (see `StatementTokenizer`)
+     * wherever the expression is outside every delimiter, so that a line break
+     * there (one outside a comment) reads as the end of the text: after a
+     * complete expression it ends the expression, and anywhere else the
+     * expression is incomplete, the error for the end of the text. Inside a
+     * delimiter, and in an expression that is not in a list, a line break is
+     * whitespace.
      *
      * @param {boolean} inList Whether the expression is one of a list, which
      *   a `;` or a line break may end.
@@ -437,10 +438,8 @@ export class Expression {
      *   steps: Array<Step> }} The base and the steps.
      */
     parseExpression(inList, inParens = false) {
-      const tokenizer = this._prot_tokenizer;
-
       if (inList) {
-        tokenizer.endAtLineBreaks();
+        this._prot_endAtLineBreaks();
       }
 
       const base  = this.#parseBase();
@@ -449,7 +448,7 @@ export class Expression {
 
       for (;;) {
         if (inList) {
-          tokenizer.endAtLineBreaks();
+          this._prot_endAtLineBreaks();
         }
 
         const next = this._prot_peek();

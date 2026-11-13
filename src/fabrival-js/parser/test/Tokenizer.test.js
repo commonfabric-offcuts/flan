@@ -10,8 +10,8 @@ import { Base64Url, IdentifierUtil, StringUtil } from '@this/util';
 import { Base64UrlTokenizer } from '#p/Base64UrlTokenizer';
 import { HexTokenizer } from '#p/HexTokenizer';
 import { StringTokenizer } from '#p/StringTokenizer';
-import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
+import { ValueTokenizer } from '#x/ValueTokenizer';
 
 const tokensOf = (text) => {
   const tokenizer = new ValueTokenizer(new CharStream(text));
@@ -249,93 +249,8 @@ describe('WhitespaceTokenizer', () => {
     expect(() => new WhitespaceTokenizer(bad).skip()).toThrow('1:3: Unterminated block comment.');
   });
 
-  test('skips within a line, stopping at a line break outside a comment, and tells where it stopped', () => {
-    const skipWithinLine = (text) => {
-      const stream    = new CharStream(chunkySource(text));
-      const stoppedAt = new WhitespaceTokenizer(stream).skipWithinLine();
-
-      return [stream.position, stoppedAt];
-    };
-
-    expect(skipWithinLine(' \t x')).toStrictEqual([3, 'x']);
-    expect(skipWithinLine('  \n x')).toStrictEqual([2, '\n']);
-    expect(skipWithinLine(' \r\n x')).toStrictEqual([1, '\r']);
-    expect(skipWithinLine(' // c\n x')).toStrictEqual([5, '\n']);
-    expect(skipWithinLine(' /* a\nb */ x')).toStrictEqual([11, 'x']);
-    expect(skipWithinLine(' /* a */ // b')).toStrictEqual([13, '']);
-    expect(skipWithinLine(' / x')).toStrictEqual([1, '/']);
-    expect(() => skipWithinLine(' /* a\n')).toThrow('1:2: Unterminated block comment.');
-  });
-
   test('requires a stream', () => {
     expect(() => new WhitespaceTokenizer('x')).toThrow(FabrivalArgumentError);
-  });
-});
-
-describe('ValueTokenizer in line mode', () => {
-  /**
-   * Reads every token, with line mode turned on at the start.
-   *
-   * @param {string} text The text.
-   * @returns {Array<string>} The tokens, summarized.
-   */
-  const lineTokensOf = (text) => {
-    const stream    = new CharStream(chunkySource(text));
-    const tokenizer = new ValueTokenizer(stream);
-    const result    = [];
-
-    tokenizer.endAtLineBreaks();
-    for (;;) {
-      const token = tokenizer.next();
-      result.push(`${token.kind}:${token.text}@${token.position}`);
-      if (token.kind === 'end') {
-        return result;
-      }
-    }
-  };
-
-  test('ends the text at a line break outside a comment, leaving it unconsumed', () => {
-    expect(lineTokensOf('a b\nc')).toStrictEqual(['word:a@0', 'word:b@2', 'end:@3']);
-    expect(lineTokensOf('a // c\r\nb')).toStrictEqual(['word:a@0', 'end:@6']);
-    expect(lineTokensOf('a /* c\n */ b\n')).toStrictEqual(['word:a@0', 'word:b@11', 'end:@12']);
-  });
-
-  test('peeks at the end of a line without consuming the line break', () => {
-    const stream    = new CharStream('a \n b');
-    const tokenizer = new ValueTokenizer(stream);
-
-    tokenizer.endAtLineBreaks();
-    tokenizer.next();
-    expect(tokenizer.peek().kind).toBe('end');
-    expect(tokenizer.next().kind).toBe('end');
-    expect(stream.peek()).toBe('\n');
-  });
-
-  test('is turned off by an opening delimiter', () => {
-    expect(lineTokensOf('a\n')).toStrictEqual(['word:a@0', 'end:@1']);
-    expect(lineTokensOf('( a\nb )\nc')).toStrictEqual(
-      ['punctuation:(@0', 'word:a@2', 'word:b@4', 'punctuation:)@6', 'word:c@8', 'end:@9']);
-    expect(lineTokensOf('{\n}')).toStrictEqual(['punctuation:{@0', 'punctuation:}@2', 'end:@3']);
-  });
-
-  test('reads as the ordinary tokenizer does outside line mode', () => {
-    const stream    = new CharStream('a\n(b)');
-    const tokenizer = new ValueTokenizer(stream);
-
-    expect([1, 2, 3, 4, 5].map(() => tokenizer.next().text))
-      .toStrictEqual(['a', '(', 'b', ')', '']);
-  });
-
-  test('is turned back on by the closer of the opener that turned it off, and only that one', () => {
-    const tokenizer = new ValueTokenizer(new CharStream('(a)\nb'));
-
-    tokenizer.endAtLineBreaks();
-    tokenizer.next();
-    tokenizer.resumeAtLineBreaks(1);
-    expect(tokenizer.next().text).toBe('a');
-    expect(tokenizer.next().text).toBe(')');
-    tokenizer.resumeAtLineBreaks(0);
-    expect(tokenizer.next().kind).toBe('end');
   });
 });
 

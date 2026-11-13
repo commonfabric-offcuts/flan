@@ -4,7 +4,9 @@ import { BaseValueParser } from '@this/parser';
 
 import { Construction } from '#p/Construction';
 import { Part } from '#p/Part';
+import { StatementTokenizer } from '#p/StatementTokenizer';
 
+/** @typedef {import('@this/lexer').CharStream} CharStream */
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {import('#x/Expression').Expression} Expression */
 
@@ -27,10 +29,36 @@ import { Part } from '#p/Part';
  * literals one value at a time, and never takes a format prefix.
  *
  * The expression grammar itself is a subclass's, which reads the expression
- * inside a part's parentheses ({@link #_impl_parseExpression}).
+ * inside a part's parentheses ({@link #_impl_parseExpression}). Its tokenizer
+ * for ordinary syntax is a {@link StatementTokenizer}, whose line mode the
+ * subclass turns on ({@link #_prot_endAtLineBreaks}) where a line break ends
+ * an expression of a list; a part's `)` turns it back on if the part's `(`
+ * turned it off.
  */
 export class LangValueParser extends BaseValueParser {
-  // @defaultConstructor
+  /**
+   * @type {?StatementTokenizer} The tokenizer for ordinary syntax, which
+   * {@link #_impl_newTokenizer} made; `null` if a subclass made another kind,
+   * which has no line mode.
+   */
+  #statementTokenizer;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {string|Iterator<string>} source The text to parse, or an iterator
+   *   of chunks delivering it; see `CharStream`.
+   * @param {?string} [path] The file path or other designation of the source,
+   *   carried into syntax errors' locations; `null` if the source has none.
+   */
+  constructor(source, path = null) {
+    super(source, path);
+
+    const tokenizer = this._prot_tokenizer;
+
+    this.#statementTokenizer =
+      (tokenizer instanceof StatementTokenizer) ? tokenizer : null;
+  }
 
   //
   // Subclass contract
@@ -76,6 +104,19 @@ export class LangValueParser extends BaseValueParser {
   }
 
   /**
+   * Makes the tokenizer for ordinary syntax: a {@link StatementTokenizer},
+   * which reads as the ordinary tokenizer does until its line mode is turned
+   * on.
+   *
+   * @override
+   * @param {CharStream} stream The stream.
+   * @returns {StatementTokenizer} The tokenizer.
+   */
+  _impl_newTokenizer(stream) {
+    return new StatementTokenizer(stream);
+  }
+
+  /**
    * Parses the payload in parentheses of an instance or a primitive form,
    * after the `(`: an expression, then the `)`. An expression which is a
    * literal with no steps is the value it spells; any other is a part, at
@@ -92,7 +133,7 @@ export class LangValueParser extends BaseValueParser {
     const expression = this._impl_parseExpression();
 
     this._prot_expectPunctuation(')');
-    this._prot_tokenizer.resumeAtLineBreaks(mark.position - 1);
+    this.#statementTokenizer?.resumeAtLineBreaks(mark.position - 1);
 
     if ((expression.stepCount === 0)
         && (expression.base instanceof BaseFabricValue)) {
@@ -105,8 +146,8 @@ export class LangValueParser extends BaseValueParser {
 
   /**
    * Parses a part, after its `(`: an expression, then the `)`. If the `(`
-   * turned the tokenizer's line mode off (see `ValueTokenizer`), the `)`
-   * turns it back on, since what follows is outside the part again.
+   * turned the tokenizer's line mode off (see {@link StatementTokenizer}),
+   * the `)` turns it back on, since what follows is outside the part again.
    *
    * @override
    * @param {string} position The position.
@@ -117,7 +158,7 @@ export class LangValueParser extends BaseValueParser {
     const expression = this._impl_parseExpression();
 
     this._prot_expectPunctuation(')');
-    this._prot_tokenizer.resumeAtLineBreaks(mark.position - 1);
+    this.#statementTokenizer?.resumeAtLineBreaks(mark.position - 1);
 
     return new Part(position, `(${mark.textSince()}`, expression);
   }
@@ -130,6 +171,15 @@ export class LangValueParser extends BaseValueParser {
    */
   _impl_voidEntry() {
     return Construction.VOID;
+  }
+
+  /**
+   * Turns on the tokenizer's line mode (see {@link StatementTokenizer}): from
+   * the next token on, a line break outside a comment ends the text, until an
+   * opening delimiter turns the mode off.
+   */
+  _prot_endAtLineBreaks() {
+    this.#statementTokenizer?.endAtLineBreaks();
   }
 
   //
