@@ -327,8 +327,8 @@ const holeyArraySyntax = [
 //
 // * JSDoc plugin for ESLint: <https://github.com/gajus/eslint-plugin-jsdoc>
 // * JSDoc: <https://jsdoc.app/>
-// * The Closure type system:
-//   <https://github.com/google/closure-compiler/wiki/Types-in-the-Closure-Type-System>
+// * TypeScript's JSDoc reference (the tags and type syntax it supports):
+//   <https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html>
 const jsdocRules = {
   // TypeScript's built-in utility and library types that the JSDoc uses; the
   // plugin does not define them itself.
