@@ -56,7 +56,20 @@ export class WhitespaceTokenizer {
       if (next === '/') {
         stream.skipRun(WhitespaceTokenizer.#LINE_COMMENT_RUN_REGEX);
       } else if (next === '*') {
-        this.#skipBlockComment();
+        const start = stream.position;
+
+        stream.advance(2);
+        for (;;) {
+          stream.skipRun(WhitespaceTokenizer.#NOT_STAR_RUN_REGEX);
+          if (stream.startsWith('*/')) {
+            break;
+          } else if (stream.atEnd) {
+            throw FabrivalSyntaxError.unterminatedBlockComment(
+              stream.locationAt(start));
+          }
+          stream.advance(); // A `*` not followed by `/`.
+        }
+        stream.advance(2);
       } else {
         return;
       }
@@ -70,52 +83,47 @@ export class WhitespaceTokenizer {
    * comment. A line break inside a block comment is skipped with the
    * comment. Throws on an unterminated block comment.
    *
+   * @returns {string} The character it stopped at (a line break's first
+   *   character, if it stopped at one), or `''` at the end of the text.
    * @throws {FabrivalSyntaxError} Thrown if a block comment never ends.
    */
   skipWithinLine() {
     const stream = this.#stream;
 
     for (;;) {
-      stream.skipRun(WhitespaceTokenizer.#LINE_WHITESPACE_RUN_REGEX);
+      const c = stream.peek();
 
-      if (stream.peek() !== '/') {
-        return;
+      if ((c === ' ') || (c === '\t')) {
+        stream.skipRun(WhitespaceTokenizer.#LINE_WHITESPACE_RUN_REGEX);
+        continue;
+      } else if (c !== '/') {
+        return c;
       }
 
       const next = stream.peek(1);
 
       if (next === '/') {
-        // The run stops at the line break, which the next round stops at.
+        // The run stops at the line break that ends the comment.
         stream.skipRun(WhitespaceTokenizer.#LINE_COMMENT_RUN_REGEX);
       } else if (next === '*') {
-        this.#skipBlockComment();
+        const start = stream.position;
+
+        stream.advance(2);
+        for (;;) {
+          stream.skipRun(WhitespaceTokenizer.#NOT_STAR_RUN_REGEX);
+          if (stream.startsWith('*/')) {
+            break;
+          } else if (stream.atEnd) {
+            throw FabrivalSyntaxError.unterminatedBlockComment(
+              stream.locationAt(start));
+          }
+          stream.advance(); // A `*` not followed by `/`.
+        }
+        stream.advance(2);
       } else {
-        return;
+        return c;
       }
     }
-  }
-
-  /**
-   * Skips a block comment, with the stream at its `/*`.
-   *
-   * @throws {FabrivalSyntaxError} Thrown if the comment never ends.
-   */
-  #skipBlockComment() {
-    const stream = this.#stream;
-    const start  = stream.position;
-
-    stream.advance(2);
-    for (;;) {
-      stream.skipRun(WhitespaceTokenizer.#NOT_STAR_RUN_REGEX);
-      if (stream.startsWith('*/')) {
-        break;
-      } else if (stream.atEnd) {
-        throw FabrivalSyntaxError.unterminatedBlockComment(
-          stream.locationAt(start));
-      }
-      stream.advance(); // A `*` not followed by `/`.
-    }
-    stream.advance(2);
   }
 
   //
@@ -128,10 +136,7 @@ export class WhitespaceTokenizer {
    */
   static #LINE_COMMENT_RUN_REGEX = /[^\n\r]*/y;
 
-  /**
-   * @type {RegExp} Run regex for whitespace other than a line break's
-   * characters.
-   */
+  /** @type {RegExp} Run regex for whitespace other than line breaks. */
   static #LINE_WHITESPACE_RUN_REGEX = /[ \t]*/y;
 
   /**

@@ -249,19 +249,21 @@ describe('WhitespaceTokenizer', () => {
     expect(() => new WhitespaceTokenizer(bad).skip()).toThrow('1:3: Unterminated block comment.');
   });
 
-  test('skips within a line, stopping at a line break outside a comment', () => {
+  test('skips within a line, stopping at a line break outside a comment, and tells where it stopped', () => {
     const skipWithinLine = (text) => {
-      const stream = new CharStream(chunkySource(text));
-      new WhitespaceTokenizer(stream).skipWithinLine();
-      return stream.position;
+      const stream    = new CharStream(chunkySource(text));
+      const stoppedAt = new WhitespaceTokenizer(stream).skipWithinLine();
+
+      return [stream.position, stoppedAt];
     };
 
-    expect(skipWithinLine(' \t x')).toBe(3);
-    expect(skipWithinLine('  \n x')).toBe(2);
-    expect(skipWithinLine(' \r\n x')).toBe(1);
-    expect(skipWithinLine(' // c\n x')).toBe(5);
-    expect(skipWithinLine(' /* a\nb */ x')).toBe(11);
-    expect(skipWithinLine(' /* a */ // b')).toBe(13);
+    expect(skipWithinLine(' \t x')).toStrictEqual([3, 'x']);
+    expect(skipWithinLine('  \n x')).toStrictEqual([2, '\n']);
+    expect(skipWithinLine(' \r\n x')).toStrictEqual([1, '\r']);
+    expect(skipWithinLine(' // c\n x')).toStrictEqual([5, '\n']);
+    expect(skipWithinLine(' /* a\nb */ x')).toStrictEqual([11, 'x']);
+    expect(skipWithinLine(' /* a */ // b')).toStrictEqual([13, '']);
+    expect(skipWithinLine(' / x')).toStrictEqual([1, '/']);
     expect(() => skipWithinLine(' /* a\n')).toThrow('1:2: Unterminated block comment.');
   });
 
@@ -314,6 +316,14 @@ describe('ValueTokenizer in line mode', () => {
     expect(lineTokensOf('( a\nb )\nc')).toStrictEqual(
       ['punctuation:(@0', 'word:a@2', 'word:b@4', 'punctuation:)@6', 'word:c@8', 'end:@9']);
     expect(lineTokensOf('{\n}')).toStrictEqual(['punctuation:{@0', 'punctuation:}@2', 'end:@3']);
+  });
+
+  test('reads as the ordinary tokenizer does outside line mode', () => {
+    const stream    = new CharStream('a\n(b)');
+    const tokenizer = new ValueTokenizer(stream);
+
+    expect([1, 2, 3, 4, 5].map(() => tokenizer.next().text))
+      .toStrictEqual(['a', '(', 'b', ')', '']);
   });
 
   test('is turned back on by the closer of the opener that turned it off, and only that one', () => {

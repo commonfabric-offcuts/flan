@@ -35,14 +35,16 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * scan went. The parser takes such a word as a record key or a tag without
  * testing its text again; only other words reach `TagSyntax`.
  *
- * For a statement of a program, which a line break ends, the parser turns on
- * the tokenizer's line mode ({@link #endAtLineBreaks}): a line break which is
- * not inside a comment then ends the text, yielding an `end` token at the
- * line break, which is left unconsumed. Inside a delimiter a line break is
- * whitespace, so an opening `(`, `[`, or `{` turns the mode off, and the
- * parser turns it back on where it is again outside every delimiter
- * ({@link #resumeAtLineBreaks} after a closing `)` that a parser of the value
- * grammar reads, and {@link #endAtLineBreaks} after anything else).
+ * For the statements of a program, which a line break can end, the parser
+ * turns on the tokenizer's **line mode** ({@link #endAtLineBreaks}): a line
+ * break which is not inside a comment then ends the text, so that the token
+ * there is an `end` token, at the line break, which is left unconsumed.
+ * Inside a delimiter a line break is whitespace, so an opening `(`, `[`, or
+ * `{` turns the mode off (noted as the whitespace before it is skipped, so
+ * peeking at the opener does too), and the parser turns it back on where it
+ * is again outside every delimiter ({@link #resumeAtLineBreaks} after a
+ * closing `)` that a parser of the value grammar reads, and
+ * {@link #endAtLineBreaks} after anything else).
  */
 export class ValueTokenizer extends BaseTokenizer {
   /**
@@ -92,6 +94,13 @@ export class ValueTokenizer extends BaseTokenizer {
    * line mode off, or `-1` if none did since {@link #endAtLineBreaks}.
    */
   #lineModeOpener = -1;
+
+  /**
+   * @type {boolean} Whether the whitespace and comments before the current
+   * token, skipped in line mode, ended at a line break. Only line mode ever
+   * sets it, and a line break leaves the mode on.
+   */
+  #atLineBreak = false;
 
   /**
    * Constructs an instance.
@@ -150,7 +159,7 @@ export class ValueTokenizer extends BaseTokenizer {
   /** @override */
   _impl_skipLeading() {
     if (this.#lineMode) {
-      this.#whitespaceTokenizer.skipWithinLine();
+      this.#skipInLineMode();
     } else {
       this.#whitespaceTokenizer.skip();
     }
@@ -158,44 +167,10 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /** @override */
   _impl_next() {
-    if (this.#lineMode) {
-      return this.#nextInLineMode();
-    }
-
-    return this.#nextToken();
-  }
-
-  /**
-   * Scans the next token in line mode: an `end` token at a line break, or
-   * else the token, turning the mode off if it is an opening delimiter.
-   *
-   * @returns {Token} The token.
-   */
-  #nextInLineMode() {
-    const c = this._prot_stream.peek();
-
-    if ((c === '\n') || (c === '\r')) {
+    if (this.#atLineBreak) {
       return this._prot_token('end', null);
     }
 
-    const token = this.#nextToken();
-
-    if ((token.kind === 'punctuation')
-        && ValueTokenizer.#OPENERS.includes(token.text)) {
-      this.#lineMode       = false;
-      this.#lineModeOpener = token.position;
-    }
-
-    return token;
-  }
-
-  /**
-   * Scans the next token, with the stream at its first character, keeping
-   * track of a tag's place.
-   *
-   * @returns {Token} The token.
-   */
-  #nextToken() {
     const position = this._prot_stream.tokenStart;
 
     if (this.#afterTagOpen) {
@@ -211,6 +186,23 @@ export class ValueTokenizer extends BaseTokenizer {
       && ((text === '#') || (text === '##'));
 
     return token;
+  }
+
+  /**
+   * Skips the whitespace and comments before a token in line mode, up to a
+   * line break outside a comment, noting whether it stopped at one, and
+   * turning the mode off if the token is an opening delimiter.
+   */
+  #skipInLineMode() {
+    const c = this.#whitespaceTokenizer.skipWithinLine();
+
+    this.#atLineBreak = (c === '\n') || (c === '\r');
+
+    if ((c === '(') || (c === '[') || (c === '{')) {
+      // Inside a delimiter, a line break is whitespace.
+      this.#lineMode       = false;
+      this.#lineModeOpener = this._prot_stream.position;
+    }
   }
 
   /**
@@ -425,9 +417,6 @@ export class ValueTokenizer extends BaseTokenizer {
    * of this package use it too.
    */
   static PUNCTUATION_SET = new PunctuationSet(ValueTokenizer.PUNCTUATION);
-
-  /** @type {ReadonlyArray<string>} The opening delimiters. */
-  static #OPENERS = Object.freeze(['(', '[', '{']);
 
   /** @type {RegExp} Run regex for the characters that can be in a number. */
   static #NUMBER_RUN_REGEX = /[0-9A-Za-z_.+-]*/y;

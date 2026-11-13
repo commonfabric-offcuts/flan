@@ -233,6 +233,8 @@ export class Expression {
     const parser = new Expression.#Parser(source, path);
     const result = [];
 
+    parser.skipToExpression();
+
     for (;;) {
       const { base, steps } = parser.parseExpression(true);
 
@@ -438,8 +440,6 @@ export class Expression {
       const tokenizer = this._prot_tokenizer;
 
       if (inList) {
-        // Line breaks before the expression are whitespace.
-        this._prot_skipWhitespace();
         tokenizer.endAtLineBreaks();
       }
 
@@ -496,9 +496,17 @@ export class Expression {
      */
     consumeSeparator() {
       this._prot_consumePunctuation(';');
-      this._prot_skipWhitespace();
+      this.skipToExpression();
 
       return this._prot_peek().kind !== 'end';
+    }
+
+    /**
+     * Skips the whitespace and comments before an expression of a list, line
+     * breaks included, which there end nothing.
+     */
+    skipToExpression() {
+      this._prot_skipWhitespace();
     }
 
     /**
