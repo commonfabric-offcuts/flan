@@ -1,7 +1,6 @@
 import { FabrivalRuntimeError } from '@this/error';
 import { StringUtil } from '@this/util';
 
-import { TextChunks } from '#p/TextChunks';
 import { IntfOutputSink } from '#x/IntfOutputSink';
 import { SpanKind } from '#x/SpanKind';
 
@@ -12,32 +11,41 @@ import { SpanKind } from '#x/SpanKind';
  * would be longer is refused, as a value that cannot be written, at the
  * piece that would make it so, before that piece is appended.
  *
- * While the text is shorter than {@link #LONG_LENGTH}, we append each piece
- * to it with `+=`, which costs least for the short texts of small values;
- * once it reaches that length, we gather the rest with a {@link TextChunks},
- * so that holding a long text as it grows costs about its own length,
- * however small its pieces.
+ * We append each piece to the end of the text, the tail, with `+=`. An
+ * engine holds the result of many such appends as a node per piece until
+ * the string is read, several times the size of the text itself for text of
+ * small pieces. So once the tail has about {@link #CHUNK_LENGTH} code units,
+ * we fold it: we flatten it into one string, a chunk, and append that to the
+ * chunks before it. A long text is then held at about its own size, a
+ * node per chunk; the text of a small value never reaches a fold, and costs
+ * what its appends do. The test that finds a full tail is the one that
+ * finds a piece that would make the text too long: each piece costs one
+ * comparison, and the fold does the rest.
  *
  * @implements {IntfOutputSink}
  */
 export class TextSink {
   /**
-   * @type {string} The text so far, while it is shorter than
-   * {@link #LONG_LENGTH}; then empty.
+   * @type {string} The text before {@link #tail}: the chunks folded so far,
+   * appended to one another.
    */
-  #text = '';
+  #chunks = '';
 
-  /**
-   * @type {?TextChunks} The text so far, once it has reached
-   * {@link #LONG_LENGTH}; until then `null`.
-   */
-  #chunks = null;
+  /** @type {string} The text appended since the last fold. */
+  #tail = '';
 
   /**
    * @type {number} The longest the text may be: `StringUtil.MAX_LENGTH` as
    * it was when this instance was made.
    */
   #maxLength = StringUtil.MAX_LENGTH;
+
+  /**
+   * @type {number} The longest {@link #tail} may be before it is folded:
+   * {@link #CHUNK_LENGTH}, or less where the text is near
+   * {@link #maxLength}.
+   */
+  #room = this.#roomAfter('');
 
   // @defaultConstructor
 
@@ -47,7 +55,7 @@ export class TextSink {
 
   /** @returns {string} The text so far. */
   get text() {
-    return this.#chunks?.text ?? this.#text;
+    return this.#chunks + this.#tail;
   }
 
   /**
@@ -61,7 +69,11 @@ export class TextSink {
    *   `StringUtil.MAX_LENGTH`.
    */
   emit(kind_unused, text) {
-    this.#append(text);
+    if (text.length <= (this.#room - this.#tail.length)) {
+      this.#tail += text;
+    } else {
+      this.#appendFolding(text);
+    }
   }
 
   /**
@@ -93,7 +105,11 @@ export class TextSink {
         ?? TextSink.#lines(text, start, end, lineLength, groupLength,
           indentation);
 
-      this.#append(slice);
+      if (slice.length <= (this.#room - this.#tail.length)) {
+        this.#tail += slice;
+      } else {
+        this.#appendFolding(slice);
+      }
     }
   }
 
@@ -106,43 +122,79 @@ export class TextSink {
    *   `StringUtil.MAX_LENGTH`.
    */
   newline(indentation) {
-    if ((1 + indentation.length)
-        > (this.#maxLength - (this.#chunks?.length ?? this.#text.length))) {
-      throw FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength);
+    if ((1 + indentation.length) > (this.#room - this.#tail.length)) {
+      this.#fold(1 + indentation.length);
     }
 
-    this.#append('\n');
-    this.#append(indentation);
+    this.#tail += '\n';
+    this.#tail += indentation;
   }
 
   /**
-   * Appends a piece of text, refusing it if it would make the text longer
-   * than `StringUtil.MAX_LENGTH`.
+   * Appends a piece of text for which the tail has too little room: refuses
+   * it if it would make the text longer than `StringUtil.MAX_LENGTH`, and
+   * otherwise folds the tail and appends the piece, to the new tail, or, if
+   * it is as long as a chunk by itself, to the chunks, as it is.
    *
    * @param {string} text The piece.
    * @throws {FabrivalRuntimeError} Thrown if the text would be too long.
    */
-  #append(text) {
+  #appendFolding(text) {
+    this.#fold(text.length);
+
+    if (text.length <= this.#room) {
+      this.#tail = text;
+    } else {
+      this.#chunks += text;
+      this.#room    = this.#roomAfter(this.#chunks);
+    }
+  }
+
+  /**
+   * Makes room for more text of the given length, once the tail has too
+   * little: refuses it if it would make the text longer than
+   * `StringUtil.MAX_LENGTH`, and otherwise folds the tail into the chunks.
+   * The more may be longer than {@link #room} even so (a long indentation,
+   * say); then the next append folds it.
+   *
+   * @param {number} length How long the more is.
+   * @throws {FabrivalRuntimeError} Thrown if the text would be too long.
+   */
+  #fold(length) {
+    const tail   = this.#tail;
     const chunks = this.#chunks;
 
-    if (chunks === null) {
-      if (text.length > (this.#maxLength - this.#text.length)) {
-        throw FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength);
-      }
-
-      const all = (this.#text += text);
-
-      if (all.length >= TextSink.#LONG_LENGTH) {
-        this.#chunks = new TextChunks(all);
-        this.#text   = '';
-      }
-    } else {
-      if (text.length > (this.#maxLength - chunks.length)) {
-        throw FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength);
-      }
-
-      chunks.add(text);
+    if (length > (this.#maxLength - chunks.length - tail.length)) {
+      throw FabrivalRuntimeError.cannotWriteTooLong(this.#maxLength);
     }
+
+    // We read the tail's first character, which makes the engine flatten
+    // the tail: copy it into one string, its pieces then garbage. On V8 14.6
+    // (Node 26), in 2026, a text of small pieces held as appended took 10 to
+    // 12 bytes per character, and held as flattened chunks, about 1. The
+    // read's result decides whether there is anything to fold (an empty
+    // tail has no first character), since an optimizing compiler drops a
+    // read whose result is unused, and the flattening with it. The plain
+    // form, which does not depend on how an engine holds strings, gathers
+    // the pieces in an array and joins them, at about three times the time
+    // per piece.
+    if (!Number.isNaN(tail.charCodeAt(0))) {
+      const all = chunks + tail;
+
+      this.#chunks = all;
+      this.#tail   = '';
+      this.#room   = this.#roomAfter(all);
+    }
+  }
+
+  /**
+   * Finds how long the tail may be after the given chunks.
+   *
+   * @param {string} chunks The chunks.
+   * @returns {number} How long the tail may be.
+   */
+  #roomAfter(chunks) {
+    return Math.min(TextSink.#CHUNK_LENGTH, this.#maxLength - chunks.length);
   }
 
   //
@@ -150,12 +202,19 @@ export class TextSink {
   //
 
   /**
-   * @type {number} The length, in UTF-16 code units, from which the text is
-   * long, and we gather the rest of it with a {@link TextChunks}: well past
-   * the text of a small value, and short enough that its string nodes cost
-   * little.
+   * @type {number} The length, in UTF-16 code units, at which the tail is
+   * folded: long enough that a fold's fixed cost is small, short enough that
+   * the tail's nodes cost little (at most about 1.5 MB). On V8 14.6 (Node
+   * 26), in 2026, a chunk about this long is past the size (128 KiB) from
+   * which the engine allocates a string apart from its young generation, so
+   * that a collection does not copy it as the text grows. Over compact FVAL1
+   * writing of the benchmark's documents, collections took 0.1 s with chunks
+   * of this length, 0.34 s with chunks of 16 Ki, and 0.52 s with the text
+   * appended and not folded; with 16 Ki, the record-heavy documents wrote up
+   * to 40 percent slower. The engine-neutral form is any length that makes a
+   * fold rare.
    */
-  static #LONG_LENGTH = 16 * 1024;
+  static #CHUNK_LENGTH = 128 * 1024;
 
   /**
    * @type {?{ decode: function(Uint8Array): string }} The host's
