@@ -40,6 +40,12 @@ Changelog
   (including `fvi`'s expression argument) are written one expression per
   line. `;` remains for expressions that share a line, and parentheses
   continue an expression across lines.
+* **Written text**: a value's written text is held at about a byte per
+  character while it is made, not 10 to 12, so reading and writing back the
+  manual's 9.5 MB array of records takes about 250 MiB compact and 260 MiB
+  indented (about 310 and 390 before), and writing large values of many
+  small parts is up to 38% faster. Documents of long strings write 1 to 4%
+  slower.
 
 ## 0.1.0 (2026-10-31)
 

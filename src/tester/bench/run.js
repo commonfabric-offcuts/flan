@@ -164,6 +164,13 @@ async function casesOf(treeDir) {
 }
 
 /**
+ * @type {number} The characters {@link consume} has read, combined: stored,
+ * so that an optimizing compiler does not drop the reads as unused, and the
+ * flattening with them, though nothing reads it.
+ */
+let consumed_unused = 0;
+
+/**
  * Consumes a writer's result as a caller would, so that work an engine
  * defers is counted: reading a character of a string built by concatenation
  * makes V8 flatten it, which writing it out would do anyway.
@@ -172,7 +179,7 @@ async function casesOf(treeDir) {
  */
 function consume(result) {
   if (typeof result === 'string') {
-    result.charCodeAt(result.length - 1);
+    consumed_unused ^= result.charCodeAt(result.length - 1);
   }
 }
 

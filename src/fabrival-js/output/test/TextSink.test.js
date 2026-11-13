@@ -29,6 +29,27 @@ describe('TextSink', () => {
     expect(out.text).toBe('{\n  a\n}');
   });
 
+  test('keeps every piece of a long text, in order, however often it is read', () => {
+    const out      = new TextSink();
+    const expected = [];
+
+    for (let i = 0; i < 100_000; i++) {
+      // Now and then a piece longer than a chunk.
+      const piece = ((i % 10_000) === 5) ? 'x'.repeat(5000 + i) : String(i);
+
+      out.emit(SpanKind.INTEGER, piece);
+      out.newline(' ');
+      expected.push(piece, '\n ');
+
+      if ((i % 30_000) === 0) {
+        expect(out.text).toBe(expected.join(''));
+      }
+    }
+
+    expect(out.text).toBe(expected.join(''));
+    expect(out.text).toBe(expected.join(''));
+  });
+
   test('refuses a piece that would make the text longer than a string can be, appending none of it', () => {
     StringUtil._testing_withMaxLength(10, () => {
       const out     = new TextSink();
@@ -42,6 +63,32 @@ describe('TextSink', () => {
       expect(() => out.emit(SpanKind.INTEGER, '2')).toThrow(tooLong);
       expect(() => out.newline('')).toThrow(tooLong);
       expect(out.text).toBe('"abcdef"\n1');
+    });
+  });
+
+  test('refuses a piece that would make a text of many chunks too long, appending none of it', () => {
+    StringUtil._testing_withMaxLength(100_000, () => {
+      const out     = new TextSink();
+      const tooLong =
+        'Cannot write the value: its text would be more than 100000 UTF-16 code units.';
+      const pieces  = ['x'.repeat(30_000)];
+
+      out.emit(SpanKind.STRING, pieces[0]);
+      for (let i = 0; i < 9_999; i++) {
+        out.emit(SpanKind.INTEGER, '1234567');
+        pieces.push('1234567');
+      }
+
+      expect(out.text.length).toBe(99_993);
+      expect(() => out.emit(SpanKind.INTEGER, '12345678')).toThrow(tooLong);
+      expect(() => out.newline('1234567')).toThrow(tooLong);
+      expect(() => out.emit(SpanKind.STRING, 'y'.repeat(20_000)))
+        .toThrow(tooLong);
+
+      out.emit(SpanKind.INTEGER, '1234567');
+      pieces.push('1234567');
+      expect(out.text).toBe(pieces.join(''));
+      expect(() => out.emit(SpanKind.INTEGER, '1')).toThrow(tooLong);
     });
   });
 });

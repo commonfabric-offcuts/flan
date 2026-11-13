@@ -227,6 +227,26 @@ A few measurements (with `scripts/dev-bench`) settled the details:
   the sink a slice of lines at a time (`emitLines()`), and `TextSink` lays a
   slice out in a buffer of bytes and decodes it as one string, while
   `SpanSink` makes the same spans as piece-by-piece writing would.
+* A rope costs V8 a node of 32 bytes per piece until the string is read:
+  for the text of a large value of small parts, 10 to 12 bytes per
+  character. So `TextSink` folds its text as it goes: once the part appended
+  since the last fold has about 128 Ki code units, it reads a character of
+  that part, which makes V8 flatten it into one string, a chunk, and appends
+  the chunk to those before it. A long text is then held at about a byte per
+  character (for text in Latin-1; two otherwise). Against appending without
+  folding, the record-heavy documents write up to 38 percent faster, since
+  the collector has a chunk to keep rather than many nodes, and a text made
+  mostly of long strings, which costs few nodes anyway, is copied once more
+  and writes 1 to 4 percent slower. A chunk of that length is one V8 allocates
+  outside its young generation, so that the collector does not copy it:
+  with chunks of 16 Ki, the record-heavy documents wrote up to 40 percent
+  slower. The comparison that finds a full tail is the one that refuses a
+  piece that would make the text too long, so the text of a small value,
+  which never reaches a fold, costs what its appends do.
+* The benchmark consumes each writer's result by reading its last
+  character, and keeps what it reads: an optimizing compiler drops a read
+  whose result is unused, and with it the flattening, whose cost the
+  measurement would then leave out.
 * The sink's method calls cost little: an FVJ1 writer that concatenated
   directly, with no sink, was faster by less than a tenth, which is about
   the benchmark's run-to-run variation.

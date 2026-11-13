@@ -193,17 +193,17 @@ value built through the library, on the same engine as the binary.
   a string keeps up to 64 KiB of the input, and one large value keeps about
   all of its text.
 * **One large value.** Reading one large value and writing it back takes,
-  at its peak, about 27 times the value's text beyond what `fvi` starts with
-  when written compact, and about 36 times when written indented: the array
+  at its peak, about 20 times the value's text beyond what `fvi` starts with
+  when written compact, and about 21 times when written indented: the array
   of records above, 9.5 MB of compact FVAL1, reads and writes back in about
-  310 MiB with `--write-format=compact`, and about 390 MiB indented. The
-  value's written text is made whole before any of it is written, and is
-  held, until it is written, as many small pieces joined together, at 10 to
-  12 bytes per character: about a third of what the run takes beyond the
-  start when written compact, and about half when written indented. The
-  value and the input text it keeps take about a third compact and a
-  quarter indented, and most of the rest is memory the engine has taken and
-  not yet reclaimed or used.
+  250 MiB with `--write-format=compact`, and about 260 MiB indented, as
+  measured with the standalone binary on Node 26.12. The value's written
+  text is made whole before any of it is written, and is held, until it is
+  written, at about a byte per character (two in a stretch of text with a
+  character outside Latin-1): about a twentieth of what the run takes beyond
+  the start when written compact, and about a fourteenth when written
+  indented. The value and the input text it keeps take about half, and most
+  of the rest is memory the engine has taken and not yet reclaimed or used.
 * **A single long token.** A string literal, a run of hex or base64 digits
   in a `bytes` or `hash` value or an FVJ1 state, or an integer literal is
   read in time and memory in proportion to its length: the heap grows by at
