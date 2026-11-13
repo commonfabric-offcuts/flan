@@ -22,16 +22,303 @@ import { Fvj1Util } from '#p/Fvj1Util';
  * Decoder from JSON nodes (the text's structure, as `JsonReader` reads it) to
  * values, per the manual's `fvj1.md`: tagged objects become the standard
  * types or instances, `/object` and `/quote` are unwrapped, `/hole` runs
- * become array holes, and everything else is itself.
+ * become array holes, and everything else is itself. Use the static method
+ * {@link Fvj1Decoder.decode}; an instance is the state of one decode.
  */
 export class Fvj1Decoder {
+  /**
+   * @type {Array<Fvj1DecodeFrame>} The arrays, records, and instances open,
+   * innermost last.
+   */
+  #stack = [];
+
+  // @defaultConstructor
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Decodes an open array's items from the next one, expanding `/hole` runs and
+   * decoding each scalar element in place, until an element is anything else
+   * (which the next step then decodes for the array) or the array is finished.
+   * Inside `/quote`, no item is a `/hole` run.
+   *
+   * @param {Fvj1DecodeFrame} frame The array.
+   * @returns {BaseFabricValue|symbol} The array, finished, or
+   *   {@link #DECODE_VALUE}.
+   */
+  #arrayNext(frame) {
+    const items   = frame.items;
+    const builder = /** @type {ArrayBuilder} */ (frame.builder);
+
+    while (frame.index < items.length) {
+      const item  = items[frame.index];
+      const count = frame.literal
+        ? null
+        : Fvj1Decoder.#holeCountOf(item, builder.length);
+
+      if (count !== null) {
+        builder.addHoles(count);
+        frame.index++;
+        continue;
+      } else if (!frame.literal
+          && (builder.length === FabricArray.MAX_LENGTH)) {
+        throw FabrivalSyntaxError.arrayTooLong(
+          FabricArray.MAX_LENGTH, item.location);
+      }
+
+      const scalar = Fvj1Decoder.#scalarFrom(item);
+
+      if (scalar === null) {
+        frame.next = item;
+        return Fvj1Decoder.#DECODE_VALUE;
+      }
+
+      builder.addElement(scalar);
+      frame.index++;
+    }
+
+    this.#stack.pop();
+    return builder.build();
+  }
+
+  /**
+   * Helper for {@link #valueFrom}, which begins decoding a node: decodes a
+   * scalar, an escaped scalar, or a standard type whole, and opens an array,
+   * record, or instance, decoding it whole if it holds nothing to decode and
+   * otherwise pushing it.
+   *
+   * @param {JsonNode} node The node.
+   * @param {boolean} literal Whether it is decoded literally, as inside
+   *   `/quote`.
+   * @returns {BaseFabricValue|symbol} The value, or {@link #DECODE_VALUE} if a
+   *   value opened and the next step decodes one of its contents.
+   */
+  #begin(node, literal) {
+    switch (node.kind) {
+      case 'array': {
+        const frame = this.#open('array', node, literal);
+
+        frame.items   = node.items;
+        frame.builder = new FabricArray.Builder();
+
+        return this.#arrayNext(frame);
+      }
+
+      case 'object': {
+        return literal
+          ? this.#beginRecord(node, node.entries, true)
+          : this.#beginObject(node);
+      }
+
+      default: {
+        return /** @type {BaseFabricValue} */ (Fvj1Decoder.#scalarFrom(node));
+      }
+    }
+  }
+
+  /**
+   * Begins decoding an object outside `/quote`: a record, an escape, a
+   * standard type, or an instance.
+   *
+   * @param {JsonNode} node The object node.
+   * @returns {BaseFabricValue|symbol} The value, or {@link #DECODE_VALUE} if a
+   *   record or instance opened and the next step decodes one of its contents.
+   */
+  #beginObject(node) {
+    const reserved = node.entries.find((e) => e.key.startsWith('/'));
+
+    if (reserved === undefined) {
+      return this.#beginRecord(node, node.entries, false);
+    } else if (node.entries.length !== 1) {
+      throw FabrivalSyntaxError.fvj1ReservedKeyAmongOthers(
+        Fvj1Decoder.#displayKey(reserved.key), reserved.keyLocation);
+    }
+
+    const { key, value } = reserved;
+    const tag = key.slice(1);
+
+    switch (key) {
+      case '/': {
+        throw FabrivalSyntaxError.fvj1EmptyTag(reserved.keyLocation);
+      }
+
+      case '/hole': {
+        throw FabrivalSyntaxError.fvj1HoleOutsideArray(reserved.keyLocation);
+      }
+
+      case '/object': {
+        if (value.kind !== 'object') {
+          throw FabrivalSyntaxError.fvj1EscapeNotObject(value.location);
+        }
+        return this.#beginRecord(node, value.entries, false);
+      }
+
+      case '/quote': {
+        return this.#begin(value, true);
+      }
+    }
+
+    if (!TagSyntax.isTypeTag(tag)) {
+      throw FabrivalSyntaxError.fvj1NotATypeTag(
+        Fvj1Decoder.#displayKey(key), reserved.keyLocation);
+    }
+
+    const standard = Fvj1Decoder.#decodeStandard(tag, value);
+
+    if (standard !== null) {
+      return standard;
+    }
+
+    const frame = this.#open('instance', node, false);
+
+    frame.tag  = new FabricSymbol(tag);
+    frame.next = value;
+    return Fvj1Decoder.#DECODE_VALUE;
+  }
+
+  /**
+   * Begins decoding a record, from its entries.
+   *
+   * @param {JsonNode} node The node where the record's text starts.
+   * @param {ReadonlyArray<JsonEntry>} entries The record's entries.
+   * @param {boolean} literal Whether its values are decoded literally.
+   * @returns {BaseFabricValue|symbol} The record, finished, or
+   *   {@link #DECODE_VALUE}.
+   */
+  #beginRecord(node, entries, literal) {
+    const frame = this.#open('record', node, literal);
+
+    frame.entries    = entries;
+    frame.properties = [];
+
+    return this.#recordNext(frame);
+  }
+
+  /**
+   * Helper for {@link #valueFrom}, which gives the innermost open value the
+   * value just decoded for it and decodes on.
+   *
+   * @param {Fvj1DecodeFrame} frame The open value.
+   * @param {BaseFabricValue} value The value.
+   * @returns {BaseFabricValue|symbol} The open value, finished, or
+   *   {@link #DECODE_VALUE}.
+   */
+  #feed(frame, value) {
+    switch (frame.kind) {
+      case 'array': {
+        /** @type {ArrayBuilder} */ (frame.builder).addElement(value);
+        frame.index++;
+        return this.#arrayNext(frame);
+      }
+
+      case 'record': {
+        /** @type {Array<[string, BaseFabricValue]>} */ (frame.properties)
+          .push([frame.entries[frame.index].key, value]);
+        frame.index++;
+        return this.#recordNext(frame);
+      }
+
+      default: {
+        this.#stack.pop();
+        return new FabricInstance(
+          /** @type {FabricSymbol} */ (frame.tag), value);
+      }
+    }
+  }
+
+  /**
+   * Opens an array, a record, or an instance, throwing a syntax error if it
+   * would be deeper than `FormatLimits.MAX_DEPTH`.
+   *
+   * @param {string} kind What opens: `array`, `record`, or `instance`.
+   * @param {JsonNode} node The node where its text starts, for the error.
+   * @param {boolean} literal Whether its contents are decoded literally.
+   * @returns {Fvj1DecodeFrame} Its frame, pushed.
+   * @throws {FabrivalSyntaxError} Thrown if it is too deep.
+   */
+  #open(kind, node, literal) {
+    const stack = this.#stack;
+    const outer = (stack.length === 0) ? 0 : stack[stack.length - 1].depth;
+    const depth = outer + 1;
+
+    if (depth > FormatLimits.MAX_DEPTH) {
+      throw FabrivalSyntaxError.nestingTooDeep(
+        FormatLimits.MAX_DEPTH, node.location);
+    }
+
+    const frame = new Fvj1DecodeFrame(kind, depth, literal);
+
+    stack.push(frame);
+    return frame;
+  }
+
+  /**
+   * Decodes an open record's entries from the next one: each scalar value in
+   * place, until a value is anything else (which the next step then decodes for
+   * the record) or the record is finished.
+   *
+   * @param {Fvj1DecodeFrame} frame The record.
+   * @returns {BaseFabricValue|symbol} The record, finished, or
+   *   {@link #DECODE_VALUE}.
+   */
+  #recordNext(frame) {
+    const entries    = frame.entries;
+    const properties =
+      /** @type {Array<[string, BaseFabricValue]>} */ (frame.properties);
+
+    while (frame.index < entries.length) {
+      const entry  = entries[frame.index];
+      const scalar = Fvj1Decoder.#scalarFrom(entry.value);
+
+      if (scalar === null) {
+        frame.next = entry.value;
+        return Fvj1Decoder.#DECODE_VALUE;
+      }
+
+      properties.push([entry.key, scalar]);
+      frame.index++;
+    }
+
+    this.#stack.pop();
+    return new FabricRecord(properties);
+  }
+
+  /**
+   * Decodes a node, by a loop over the stack of the open values: each step
+   * either finishes a value, which goes to the innermost open one (or is the
+   * result, when none is open), or opens one, one of whose contents the next
+   * step decodes.
+   *
+   * @param {JsonNode} node The node.
+   * @returns {BaseFabricValue} The value.
+   */
+  #valueFrom(node) {
+    const stack  = this.#stack;
+    let   result = this.#begin(node, false);
+
+    for (;;) {
+      if (result === Fvj1Decoder.#DECODE_VALUE) {
+        const top = stack[stack.length - 1];
+
+        result = this.#begin(/** @type {JsonNode} */ (top.next), top.literal);
+      } else if (stack.length === 0) {
+        return /** @type {BaseFabricValue} */ (result);
+      } else {
+        result = this.#feed(
+          stack[stack.length - 1], /** @type {BaseFabricValue} */ (result));
+      }
+    }
+  }
+
   //
   // Static members
   //
 
   /**
-   * @type {symbol} What a step of {@link #decode} yields when the next thing to
-   * do is to decode one of the contents of the innermost open value (its
+   * @type {symbol} What a step of {@link #valueFrom} yields when the next thing
+   * to do is to decode one of the contents of the innermost open value (its
    * frame's `next`), rather than a finished value.
    */
   static #DECODE_VALUE = Symbol('decodeValue');
@@ -64,183 +351,19 @@ export class Fvj1Decoder {
   static #HOLE_COUNT_MAX_DIGITS = String(FabricArray.MAX_LENGTH).length;
 
   /**
-   * Decodes a node. We decode arrays, records, and instances in a loop over a
-   * stack of the open ones, so that the depth decoded is bounded by memory, not
-   * by the engine's call stack. The loop counts the value's levels as the
-   * format does, each array, record, and instance a level (and an escape,
-   * `/hole` entry, or standard type's state none), and throws a syntax error
-   * for one past `FormatLimits.MAX_DEPTH`, located at the `[` or `{` where its
-   * text starts.
+   * Decodes a node, with a new instance. We decode arrays, records, and
+   * instances in a loop over a stack of the open ones, so that the depth
+   * decoded is bounded by memory, not by the engine's call stack. The loop
+   * counts the value's levels as the format does, each array, record, and
+   * instance a level (and an escape, `/hole` entry, or standard type's state
+   * none), and throws a syntax error for one past `FormatLimits.MAX_DEPTH`,
+   * located at the `[` or `{` where its text starts.
    *
    * @param {JsonNode} node The node.
    * @returns {BaseFabricValue} The value.
    */
   static decode(node) {
-    /** @type {Array<Fvj1DecodeFrame>} */
-    const stack  = [];
-    let   result = Fvj1Decoder.#begin(node, false, stack);
-
-    for (;;) {
-      if (result === Fvj1Decoder.#DECODE_VALUE) {
-        const top = stack[stack.length - 1];
-
-        result = Fvj1Decoder.#begin(
-          /** @type {JsonNode} */ (top.next),
-          top.literal, stack);
-      } else if (stack.length === 0) {
-        return /** @type {BaseFabricValue} */ (result);
-      } else {
-        result = Fvj1Decoder.#feed(
-          stack[stack.length - 1],
-          /** @type {BaseFabricValue} */ (result), stack);
-      }
-    }
-  }
-
-  /**
-   * Helper for {@link #decode}, which begins decoding a node: decodes a
-   * scalar, an escaped scalar, or a standard type whole, and opens an array,
-   * record, or instance, decoding it whole if it holds nothing to decode and
-   * otherwise pushing it.
-   *
-   * @param {JsonNode} node The node.
-   * @param {boolean} literal Whether it is decoded literally, as inside
-   *   `/quote`.
-   * @param {Array<Fvj1DecodeFrame>} stack The open values.
-   * @returns {BaseFabricValue|symbol} The value, or {@link #DECODE_VALUE} if a
-   *   value opened and the next step decodes one of its contents.
-   */
-  static #begin(node, literal, stack) {
-    switch (node.kind) {
-      case 'array': {
-        const frame = Fvj1Decoder.#open('array', node, literal, stack);
-
-        frame.items   = node.items;
-        frame.builder = new FabricArray.Builder();
-
-        return Fvj1Decoder.#arrayNext(frame, stack);
-      }
-
-      case 'object': {
-        return literal
-          ? Fvj1Decoder.#beginRecord(node, node.entries, true, stack)
-          : Fvj1Decoder.#beginObject(node, stack);
-      }
-
-      default: {
-        return /** @type {BaseFabricValue} */ (Fvj1Decoder.#scalarFrom(node));
-      }
-    }
-  }
-
-  /**
-   * Begins decoding a record, from its entries.
-   *
-   * @param {JsonNode} node The node where the record's text starts.
-   * @param {ReadonlyArray<JsonEntry>} entries The record's entries.
-   * @param {boolean} literal Whether its values are decoded literally.
-   * @param {Array<Fvj1DecodeFrame>} stack The open values.
-   * @returns {BaseFabricValue|symbol} The record, finished, or
-   *   {@link #DECODE_VALUE}.
-   */
-  static #beginRecord(node, entries, literal, stack) {
-    const frame = Fvj1Decoder.#open('record', node, literal, stack);
-
-    frame.entries    = entries;
-    frame.properties = [];
-
-    return Fvj1Decoder.#recordNext(frame, stack);
-  }
-
-  /**
-   * Helper for {@link #feed}, which gives an open value the value just decoded
-   * for it and decodes on.
-   *
-   * @param {Fvj1DecodeFrame} frame The open value.
-   * @param {BaseFabricValue} value The value.
-   * @param {Array<Fvj1DecodeFrame>} stack The open values.
-   * @returns {BaseFabricValue|symbol} The open value, finished, or
-   *   {@link #DECODE_VALUE}.
-   */
-  static #feed(frame, value, stack) {
-    switch (frame.kind) {
-      case 'array': {
-        /** @type {ArrayBuilder} */ (frame.builder).addElement(value);
-        frame.index++;
-        return Fvj1Decoder.#arrayNext(frame, stack);
-      }
-
-      case 'record': {
-        /** @type {Array<[string, BaseFabricValue]>} */ (frame.properties)
-          .push([frame.entries[frame.index].key, value]);
-        frame.index++;
-        return Fvj1Decoder.#recordNext(frame, stack);
-      }
-
-      default: {
-        stack.pop();
-        return new FabricInstance(
-          /** @type {FabricSymbol} */ (frame.tag), value);
-      }
-    }
-  }
-
-  /**
-   * Opens an array, a record, or an instance, throwing a syntax error if it
-   * would be deeper than `FormatLimits.MAX_DEPTH`.
-   *
-   * @param {string} kind What opens: `array`, `record`, or `instance`.
-   * @param {JsonNode} node The node where its text starts, for the error.
-   * @param {boolean} literal Whether its contents are decoded literally.
-   * @param {Array<Fvj1DecodeFrame>} stack The open values.
-   * @returns {Fvj1DecodeFrame} Its frame, pushed.
-   * @throws {FabrivalSyntaxError} Thrown if it is too deep.
-   */
-  static #open(kind, node, literal, stack) {
-    const outer = (stack.length === 0) ? 0 : stack[stack.length - 1].depth;
-    const depth = outer + 1;
-
-    if (depth > FormatLimits.MAX_DEPTH) {
-      throw FabrivalSyntaxError.nestingTooDeep(
-        FormatLimits.MAX_DEPTH, node.location);
-    }
-
-    const frame = new Fvj1DecodeFrame(kind, depth, literal);
-
-    stack.push(frame);
-    return frame;
-  }
-
-  /**
-   * Decodes an open record's entries from the next one: each scalar value in
-   * place, until a value is anything else (which the next step then decodes for
-   * the record) or the record is finished.
-   *
-   * @param {Fvj1DecodeFrame} frame The record.
-   * @param {Array<Fvj1DecodeFrame>} stack The open values.
-   * @returns {BaseFabricValue|symbol} The record, finished, or
-   *   {@link #DECODE_VALUE}.
-   */
-  static #recordNext(frame, stack) {
-    const entries    = frame.entries;
-    const properties =
-      /** @type {Array<[string, BaseFabricValue]>} */ (frame.properties);
-
-    while (frame.index < entries.length) {
-      const entry  = entries[frame.index];
-      const scalar = Fvj1Decoder.#scalarFrom(entry.value);
-
-      if (scalar === null) {
-        frame.next = entry.value;
-        return Fvj1Decoder.#DECODE_VALUE;
-      }
-
-      properties.push([entry.key, scalar]);
-      frame.index++;
-    }
-
-    stack.pop();
-    return new FabricRecord(properties);
+    return new Fvj1Decoder().#valueFrom(node);
   }
 
   /**
@@ -276,114 +399,6 @@ export class Fvj1Decoder {
 
     return new FabricFloat(node.value);
   }
-
-  /**
-   * Decodes an open array's items from the next one, expanding `/hole` runs and
-   * decoding each scalar element in place, until an element is anything else
-   * (which the next step then decodes for the array) or the array is finished.
-   * Inside `/quote`, no item is a `/hole` run.
-   *
-   * @param {Fvj1DecodeFrame} frame The array.
-   * @param {Array<Fvj1DecodeFrame>} stack The open values.
-   * @returns {BaseFabricValue|symbol} The array, finished, or
-   *   {@link #DECODE_VALUE}.
-   */
-  static #arrayNext(frame, stack) {
-    const items   = frame.items;
-    const builder = /** @type {ArrayBuilder} */ (frame.builder);
-
-    while (frame.index < items.length) {
-      const item  = items[frame.index];
-      const count = frame.literal
-        ? null
-        : Fvj1Decoder.#holeCountOf(item, builder.length);
-
-      if (count !== null) {
-        builder.addHoles(count);
-        frame.index++;
-        continue;
-      } else if (!frame.literal
-          && (builder.length === FabricArray.MAX_LENGTH)) {
-        throw FabrivalSyntaxError.arrayTooLong(
-          FabricArray.MAX_LENGTH, item.location);
-      }
-
-      const scalar = Fvj1Decoder.#scalarFrom(item);
-
-      if (scalar === null) {
-        frame.next = item;
-        return Fvj1Decoder.#DECODE_VALUE;
-      }
-
-      builder.addElement(scalar);
-      frame.index++;
-    }
-
-    stack.pop();
-    return builder.build();
-  }
-
-  /**
-   * Begins decoding an object outside `/quote`: a record, an escape, a
-   * standard type, or an instance.
-   *
-   * @param {JsonNode} node The object node.
-   * @param {Array<Fvj1DecodeFrame>} stack The open values.
-   * @returns {BaseFabricValue|symbol} The value, or {@link #DECODE_VALUE} if a
-   *   record or instance opened and the next step decodes one of its contents.
-   */
-  static #beginObject(node, stack) {
-    const reserved = node.entries.find((e) => e.key.startsWith('/'));
-
-    if (reserved === undefined) {
-      return Fvj1Decoder.#beginRecord(node, node.entries, false, stack);
-    } else if (node.entries.length !== 1) {
-      throw FabrivalSyntaxError.fvj1ReservedKeyAmongOthers(
-        Fvj1Decoder.#displayKey(reserved.key), reserved.keyLocation);
-    }
-
-    const { key, value } = reserved;
-    const tag = key.slice(1);
-
-    switch (key) {
-      case '/': {
-        throw FabrivalSyntaxError.fvj1EmptyTag(reserved.keyLocation);
-      }
-
-      case '/hole': {
-        throw FabrivalSyntaxError.fvj1HoleOutsideArray(reserved.keyLocation);
-      }
-
-      case '/object': {
-        if (value.kind !== 'object') {
-          throw FabrivalSyntaxError.fvj1EscapeNotObject(value.location);
-        }
-        return Fvj1Decoder.#beginRecord(node, value.entries, false, stack);
-      }
-
-      case '/quote': {
-        return Fvj1Decoder.#begin(value, true, stack);
-      }
-    }
-
-    if (!TagSyntax.isTypeTag(tag)) {
-      throw FabrivalSyntaxError.fvj1NotATypeTag(
-        Fvj1Decoder.#displayKey(key), reserved.keyLocation);
-    }
-
-    const standard = Fvj1Decoder.#decodeStandard(tag, value);
-
-    if (standard !== null) {
-      return standard;
-    }
-
-    const frame = Fvj1Decoder.#open('instance', node, false, stack);
-
-    frame.tag  = new FabricSymbol(tag);
-    frame.next = value;
-    return Fvj1Decoder.#DECODE_VALUE;
-  }
-
 
   /**
    * Decodes a standard type's state, if the tag is a standard type.

@@ -28,6 +28,12 @@ export class JsonReader {
   #maxDepth;
 
   /**
+   * @type {Array<JsonReadFrame>} The arrays and objects open in the value
+   * being read, innermost last.
+   */
+  #stack = [];
+
+  /**
    * Constructs an instance over a tokenizer, whose stream it shares with
    * whoever positions it.
    *
@@ -78,19 +84,18 @@ export class JsonReader {
    * it is empty and otherwise pushing it.
    *
    * @param {Token} token The first token.
-   * @param {Array<JsonReadFrame>} stack The open arrays and objects.
    * @returns {JsonNode|symbol} The value; or {@link #READ_VALUE} if an array or
    *   object opened and the next step reads a value for it.
    */
-  #begin(token, stack) {
+  #begin(token) {
     const scalar = JsonReader.#scalarFrom(token);
 
     if (scalar !== null) {
       return scalar;
     } else if (token.isPunctuation('[')) {
-      return this.#beginArray(token, stack);
+      return this.#beginArray(token);
     } else if (token.isPunctuation('{')) {
-      return this.#beginObject(token, stack);
+      return this.#beginObject(token);
     }
 
     throw this.#mismatch(token, 'a value');
@@ -101,11 +106,10 @@ export class JsonReader {
    * opened, wanting its first element.
    *
    * @param {Token} open The `[` token.
-   * @param {Array<JsonReadFrame>} stack The open arrays and objects.
    * @returns {JsonNode|symbol} The empty array, or {@link #READ_VALUE}.
    */
-  #beginArray(open, stack) {
-    this.#checkDepth(open, stack);
+  #beginArray(open) {
+    this.#checkDepth(open);
 
     const token = this.#tokenizer.next();
 
@@ -116,9 +120,9 @@ export class JsonReader {
     const frame = new JsonReadFrame('array', open);
 
     frame.items = [];
-    stack.push(frame);
+    this.#stack.push(frame);
 
-    return this.#arrayItemAt(frame, token, stack);
+    return this.#arrayItemAt(frame, token);
   }
 
   /**
@@ -126,11 +130,10 @@ export class JsonReader {
    * otherwise opened, wanting its first member's value.
    *
    * @param {Token} open The `{` token.
-   * @param {Array<JsonReadFrame>} stack The open arrays and objects.
    * @returns {JsonNode|symbol} The object, finished, or {@link #READ_VALUE}.
    */
-  #beginObject(open, stack) {
-    this.#checkDepth(open, stack);
+  #beginObject(open) {
+    this.#checkDepth(open);
 
     const token = this.#tokenizer.next();
 
@@ -142,9 +145,9 @@ export class JsonReader {
 
     frame.entries = [];
     frame.keys    = new Set();
-    stack.push(frame);
+    this.#stack.push(frame);
 
-    return this.#objectMemberAt(frame, token, stack);
+    return this.#objectMemberAt(frame, token);
   }
 
   /**
@@ -155,10 +158,9 @@ export class JsonReader {
    *
    * @param {JsonReadFrame} frame The array.
    * @param {Token} token The element's first token.
-   * @param {Array<JsonReadFrame>} stack The open arrays and objects.
    * @returns {JsonNode|symbol} The array, finished, or {@link #READ_VALUE}.
    */
-  #arrayItemAt(frame, token, stack) {
+  #arrayItemAt(frame, token) {
     const items = /** @type {Array<JsonNode>} */ (frame.items);
 
     for (;;) {
@@ -174,7 +176,7 @@ export class JsonReader {
       const next = this.#tokenizer.next();
 
       if (next.isPunctuation(']')) {
-        stack.pop();
+        this.#stack.pop();
         return new JsonNode('array', null, frame.open, items);
       } else if (!next.isPunctuation(',')) {
         throw this.#mismatch(next, '`,` or `]`');
@@ -189,11 +191,10 @@ export class JsonReader {
    * it would nest past the reader's depth.
    *
    * @param {Token} open The `[` or `{` token.
-   * @param {Array<JsonReadFrame>} stack The open arrays and objects.
    * @throws {FabrivalSyntaxError} Thrown if it would be too deep.
    */
-  #checkDepth(open, stack) {
-    if (stack.length >= this.#maxDepth) {
+  #checkDepth(open) {
+    if (this.#stack.length >= this.#maxDepth) {
       throw FabrivalSyntaxError.nestingTooDeep(
         FormatLimits.MAX_DEPTH, open.location);
     }
@@ -205,25 +206,24 @@ export class JsonReader {
    *
    * @param {JsonReadFrame} frame The array or object.
    * @param {JsonNode} value The value.
-   * @param {Array<JsonReadFrame>} stack The open arrays and objects.
    * @returns {JsonNode|symbol} The array or object, finished, or
    *   {@link #READ_VALUE}.
    */
-  #feed(frame, value, stack) {
+  #feed(frame, value) {
     const next = this.#tokenizer.next();
 
     if (frame.kind === 'array') {
       /** @type {Array<JsonNode>} */ (frame.items).push(value);
 
       if (next.isPunctuation(']')) {
-        stack.pop();
+        this.#stack.pop();
         return new JsonNode(
           'array', null, frame.open, /** @type {Array<JsonNode>} */ (frame.items));
       } else if (!next.isPunctuation(',')) {
         throw this.#mismatch(next, '`,` or `]`');
       }
 
-      return this.#arrayItemAt(frame, this.#tokenizer.next(), stack);
+      return this.#arrayItemAt(frame, this.#tokenizer.next());
     }
 
     /** @type {Array<JsonEntry>} */ (frame.entries).push(new JsonEntry(
@@ -232,14 +232,14 @@ export class JsonReader {
       value));
 
     if (next.isPunctuation('}')) {
-      stack.pop();
+      this.#stack.pop();
       return new JsonNode('object', null, frame.open, [],
         /** @type {Array<JsonEntry>} */ (frame.entries));
     } else if (!next.isPunctuation(',')) {
       throw this.#mismatch(next, '`,` or `}`');
     }
 
-    return this.#objectMemberAt(frame, this.#tokenizer.next(), stack);
+    return this.#objectMemberAt(frame, this.#tokenizer.next());
   }
 
   /**
@@ -264,10 +264,9 @@ export class JsonReader {
    *
    * @param {JsonReadFrame} frame The object.
    * @param {Token} token The key's token.
-   * @param {Array<JsonReadFrame>} stack The open arrays and objects.
    * @returns {JsonNode|symbol} The object, finished, or {@link #READ_VALUE}.
    */
-  #objectMemberAt(frame, token, stack) {
+  #objectMemberAt(frame, token) {
     const entries = /** @type {Array<JsonEntry>} */ (frame.entries);
     const keys    = /** @type {Set<string>} */ (frame.keys);
 
@@ -305,7 +304,7 @@ export class JsonReader {
       const next = this.#tokenizer.next();
 
       if (next.isPunctuation('}')) {
-        stack.pop();
+        this.#stack.pop();
         return new JsonNode('object', null, frame.open, [], entries);
       } else if (!next.isPunctuation(',')) {
         throw this.#mismatch(next, '`,` or `}`');
@@ -325,11 +324,14 @@ export class JsonReader {
    * @returns {JsonNode} The value.
    */
   #valueFrom(token) {
-    /** @type {Array<JsonReadFrame>} */
+    // A read that throws leaves its frames, so each read starts a stack of its
+    // own.
     const stack = [];
 
+    this.#stack = stack;
+
     for (;;) {
-      let result = this.#begin(token, stack);
+      let result = this.#begin(token);
 
       while (result !== JsonReader.#READ_VALUE) {
         if (stack.length === 0) {
@@ -337,7 +339,7 @@ export class JsonReader {
         }
 
         result = this.#feed(
-          stack[stack.length - 1], /** @type {JsonNode} */ (result), stack);
+          stack[stack.length - 1], /** @type {JsonNode} */ (result));
       }
 
       // The next step reads a value for the innermost frame, whose token

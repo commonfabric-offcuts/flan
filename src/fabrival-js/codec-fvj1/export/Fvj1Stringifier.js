@@ -27,6 +27,423 @@ import { Fvj1Util } from '#p/Fvj1Util';
  * within the limit with the engine's call stack.
  */
 export class Fvj1Stringifier {
+  /** @type {IntfOutputSink} Where to write. */
+  #out;
+
+  /**
+   * Constructs an instance, the state of one write. Use the static methods,
+   * which make one.
+   *
+   * @param {IntfOutputSink} out Where to write.
+   */
+  constructor(out) {
+    this.#out = out;
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Encodes an array, with runs of holes as `/hole` markers.
+   *
+   * @param {BaseFabricValue} array The array.
+   * @param {number} levels How many more levels of nesting may open here.
+   */
+  #array(array, levels) {
+    const out = this.#out;
+
+    Fvj1Stringifier.#checkLevels(levels);
+
+    const items = array.items();
+
+    out.emit(SpanKind.DELIMITER, '[');
+
+    while (items.next()) {
+      if (items.index !== 0) {
+        out.emit(SpanKind.PUNCTUATION, ',');
+      }
+
+      if (items.holeCount === 0) {
+        this.#encode(items.element, levels - 1);
+      } else {
+        this.#openTagged('/hole');
+        out.emit(SpanKind.INTEGER, String(items.holeCount));
+        out.emit(SpanKind.DELIMITER, '}');
+      }
+    }
+
+    out.emit(SpanKind.DELIMITER, ']');
+  }
+
+  /**
+   * Encodes a value as JSON.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {number} levels How many more levels of nesting may open here.
+   */
+  #encode(value, levels) {
+    const out = this.#out;
+
+    const type = value.typeName;
+
+    switch (type) {
+      case 'null': {
+        out.emit(SpanKind.NULL, 'null');
+        return;
+      }
+
+      case 'boolean': {
+        out.emit(SpanKind.BOOLEAN, value.value ? 'true' : 'false');
+        return;
+      }
+
+      case 'string': {
+        out.emit(SpanKind.STRING, JsonText.stringText(value.value));
+        return;
+      }
+
+      case 'float': {
+        this.#float(value.value);
+        return;
+      }
+
+      case 'integer': {
+        this.#integer('BigInt@1', value.value);
+        return;
+      }
+
+      case 'undefined': {
+        this.#openTagged('Undefined@1');
+        out.emit(SpanKind.NULL, 'null');
+        out.emit(SpanKind.DELIMITER, '}');
+        return;
+      }
+
+      case 'symbol': {
+        this.#openTagged('Symbol@1');
+        out.emit(SpanKind.SYMBOL, JsonText.stringText(value.string));
+        out.emit(SpanKind.DELIMITER, '}');
+        return;
+      }
+
+      case 'bytes': {
+        this.#openTagged('Bytes@1');
+        // The encoder only reads the storage, and does not keep it.
+        out.emit(SpanKind.BYTES,
+          Fvj1Stringifier.#base64urlText(value._unsafe_borrowBytes()));
+        out.emit(SpanKind.DELIMITER, '}');
+        return;
+      }
+
+      case 'hash': {
+        const tag = value.tag.string;
+        if (!TagSyntax.isTag(tag)) {
+          throw FabrivalRuntimeError.fvj1HashTagNotEncodable(tag);
+        }
+        // The encoder only reads the storage, and does not keep it.
+        this.#stringsTagged('Hash@1', [
+          ['hash', SpanKind.BYTES,
+            Base64Url.encode(value.bytes._unsafe_borrowBytes())],
+          ['tag', SpanKind.TYPE, tag]
+        ]);
+        return;
+      }
+
+      case 'keyPair': {
+        // The encoder only reads the storage, and does not keep it.
+        this.#stringsTagged('KeyPair@1', [
+          ['algorithm', SpanKind.STRING, value.algorithm],
+          ['privateKey', SpanKind.BYTES,
+            Base64Url.encode(value.privateKey._unsafe_borrowBytes())],
+          ['publicKey', SpanKind.BYTES,
+            Base64Url.encode(value.publicKey._unsafe_borrowBytes())]
+        ]);
+        return;
+      }
+
+      case 'regExp': {
+        this.#stringsTagged('RegExp@1', [
+          ['flags', SpanKind.STRING, value.flags],
+          ['flavor', SpanKind.STRING, value.flavor],
+          ['source', SpanKind.STRING, value.source]
+        ]);
+        return;
+      }
+
+      case 'unavailable': {
+        /** @type {Array<[string, SpanKind, string]>} */
+        const members = [];
+        if (value.errorKind !== null) {
+          members.push(['errorKind', SpanKind.STRING, value.errorKind]);
+        }
+        if (value.errorMessage !== null) {
+          members.push(['errorMessage', SpanKind.STRING, value.errorMessage]);
+        }
+        members.push(['reason', SpanKind.STRING, value.reason]);
+        this.#stringsTagged('Unavailable@1', members);
+        return;
+      }
+
+      case 'array': {
+        this.#array(value, levels);
+        return;
+      }
+
+      case 'record': {
+        this.#record(value, levels);
+        return;
+      }
+
+      case 'instance': {
+        this.#instance(value, levels);
+        return;
+      }
+    }
+
+    const temporalTag = Fvj1Stringifier.#TEMPORAL_TAGS.get(type);
+
+    if (temporalTag === undefined) {
+      throw FabrivalInternalError.unexpectedTypeName(type);
+    }
+
+    this.#integer(temporalTag, value.value);
+  }
+
+  /**
+   * Encodes a float: a JSON number, or `SpecialNumber@1` for the values JSON
+   * cannot write.
+   *
+   * @param {number} value The float.
+   */
+  #float(value) {
+    const out = this.#out;
+
+    if (Number.isFinite(value) && !Object.is(value, -0)) {
+      out.emit(SpanKind.FLOAT, JsonText.floatText(value));
+      return;
+    }
+
+    // Off the hot path: which special value it is.
+    let special = '-0';
+
+    if (Number.isNaN(value)) {
+      special = 'NaN';
+    } else if (value === Infinity) {
+      special = '+Infinity';
+    } else if (value === -Infinity) {
+      special = '-Infinity';
+    }
+
+    this.#openTagged('SpecialNumber@1');
+    out.emit(SpanKind.FLOAT, `"${special}"`);
+    out.emit(SpanKind.DELIMITER, '}');
+  }
+
+  /**
+   * Encodes an instance as a tagged object, if its tag can be written.
+   *
+   * @param {BaseFabricValue} instance The instance.
+   * @param {number} levels How many more levels of nesting may open here.
+   */
+  #instance(instance, levels) {
+    const out = this.#out;
+
+    const tag = instance.tag.string;
+
+    if (!TagSyntax.isTypeTag(tag)) {
+      throw FabrivalRuntimeError.fvj1TagNotEncodable(tag);
+    } else if (Fvj1Util.STANDARD_TAGS.includes(tag)) {
+      throw FabrivalRuntimeError.fvj1TagIsStandardType(tag);
+    }
+
+    Fvj1Stringifier.#checkLevels(levels);
+    this.#openTagged(tag);
+    this.#encode(instance.payload, levels - 1);
+    out.emit(SpanKind.DELIMITER, '}');
+  }
+
+  /**
+   * Encodes an integer under a tag, as minimal two's-complement bytes in
+   * base64url.
+   *
+   * @param {string} tag The tag.
+   * @param {bigint} value The integer.
+   */
+  #integer(tag, value) {
+    const out = this.#out;
+
+    this.#openTagged(tag);
+    out.emit(SpanKind.BYTES,
+      Fvj1Stringifier.#base64urlText(TwosComplement.fromBigint(value)));
+    out.emit(SpanKind.DELIMITER, '}');
+  }
+
+  /**
+   * Encodes a literal value (see {@link #isLiteral}) as plain JSON, with no
+   * key reserved and no tagged forms. Its depth is what {@link #isLiteral}
+   * checked in finding it literal, so it is not checked again here.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {number} levels How many more levels of nesting may open here.
+   */
+  #literal(value, levels) {
+    const out = this.#out;
+
+    switch (value.typeName) {
+      case 'array': {
+        // A literal array has no holes (see `#isLiteral()`).
+        const items = value.items();
+        out.emit(SpanKind.DELIMITER, '[');
+        while (items.next()) {
+          if (items.index !== 0) {
+            out.emit(SpanKind.PUNCTUATION, ',');
+          }
+          this.#literal(items.element, levels - 1);
+        }
+        out.emit(SpanKind.DELIMITER, ']');
+        return;
+      }
+
+      case 'record': {
+        this.#object(value, true, levels);
+        return;
+      }
+
+      default: {
+        this.#encode(value, levels);
+        return;
+      }
+    }
+  }
+
+  /**
+   * Writes a record's properties as a JSON object, in key order, each value
+   * written literally (see {@link #literal}) or encoded (see {@link #encode}).
+   *
+   * @param {BaseFabricValue} record The record.
+   * @param {boolean} literal Whether to write the values literally.
+   * @param {number} levels How many more levels of nesting may open in the
+   *   record's place (which the caller has checked).
+   */
+  #object(record, literal, levels) {
+    const out = this.#out;
+
+    const keys = record.sortedKeys;
+
+    out.emit(SpanKind.DELIMITER, '{');
+
+    for (let i = 0; i < keys.length; i++) {
+      if (i !== 0) {
+        out.emit(SpanKind.PUNCTUATION, ',');
+      }
+      out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
+      out.emit(SpanKind.PUNCTUATION, ':');
+      const value = record.getOrNull(keys[i]);
+
+      if (literal) {
+        this.#literal(value, levels - 1);
+      } else {
+        this.#encode(value, levels - 1);
+      }
+    }
+
+    out.emit(SpanKind.DELIMITER, '}');
+  }
+
+  /**
+   * Writes the start of a single-key object, the tagged form or an escape:
+   * the opening brace, the key (a piece of kind {@link SpanKind.TYPE}), and
+   * the colon. The caller writes the state and the closing brace.
+   *
+   * @param {string} key The tag (without its `/`) or an escape key (with).
+   */
+  #openTagged(key) {
+    const out = this.#out;
+
+    const fullKey = key.startsWith('/') ? key : `/${key}`;
+
+    out.emit(SpanKind.DELIMITER, '{');
+    out.emit(SpanKind.TYPE, JsonText.stringText(fullKey));
+    out.emit(SpanKind.PUNCTUATION, ':');
+  }
+
+  /**
+   * Encodes a record: a plain object, or one wrapped in `/quote` or `/object`
+   * if any of its keys begins with `/`.
+   *
+   * @param {BaseFabricValue} record The record.
+   * @param {number} levels How many more levels of nesting may open here.
+   */
+  #record(record, levels) {
+    const out = this.#out;
+
+    Fvj1Stringifier.#checkLevels(levels);
+
+    let reserved = false;
+
+    for (const key of record.sortedKeys) {
+      if (key.startsWith('/')) {
+        reserved = true;
+        break;
+      }
+    }
+
+    if (!reserved) {
+      this.#object(record, false, levels);
+    } else if (Fvj1Stringifier.#isLiteral(record, levels)) {
+      this.#openTagged('/quote');
+      this.#literal(record, levels);
+      out.emit(SpanKind.DELIMITER, '}');
+    } else {
+      this.#openTagged('/object');
+      this.#object(record, false, levels);
+      out.emit(SpanKind.DELIMITER, '}');
+    }
+  }
+
+  /**
+   * Encodes a tagged object whose state is an object of string-valued
+   * members, as the standard types with a fixed set of properties have.
+   *
+   * @param {string} tag The tag.
+   * @param {Array<[string, SpanKind, string]>} members Each member's key, the
+   *   kind of its value, and its value, in key order.
+   */
+  #stringsTagged(tag, members) {
+    const out = this.#out;
+
+    this.#openTagged(tag);
+    out.emit(SpanKind.DELIMITER, '{');
+
+    for (let i = 0; i < members.length; i++) {
+      const [key, kind, string] = members[i];
+      if (i !== 0) {
+        out.emit(SpanKind.PUNCTUATION, ',');
+      }
+      out.emit(SpanKind.KEY, JsonText.stringText(key));
+      out.emit(SpanKind.PUNCTUATION, ':');
+      out.emit(kind, JsonText.stringText(string));
+    }
+
+    out.emit(SpanKind.DELIMITER, '}');
+    out.emit(SpanKind.DELIMITER, '}');
+  }
+
+  /**
+   * Writes a value's encoding, prefix and all.
+   *
+   * @param {BaseFabricValue} value The value.
+   */
+  #write(value) {
+    const out = this.#out;
+
+    BaseFabricValue.mustBeValue(value);
+
+    out.emit(SpanKind.PREFIX, Fvj1Util.PREFIX);
+    this.#encode(value, FormatLimits.MAX_DEPTH);
+  }
+
   //
   // Static members
   //
@@ -50,7 +467,7 @@ export class Fvj1Stringifier {
   static stringify(value) {
     const out = new TextSink();
 
-    Fvj1Stringifier.#write(value, out);
+    new Fvj1Stringifier(out).#write(value);
     return out.text;
   }
 
@@ -65,52 +482,8 @@ export class Fvj1Stringifier {
   static spans(value) {
     const out = new SpanSink();
 
-    Fvj1Stringifier.#write(value, out);
+    new Fvj1Stringifier(out).#write(value);
     return out.spans;
-  }
-
-  /**
-   * Encodes an array, with runs of holes as `/hole` markers.
-   *
-   * @param {BaseFabricValue} array The array.
-   * @param {IntfOutputSink} out Where to write.
-   * @param {number} levels How many more levels of nesting may open here.
-   */
-  static #array(array, out, levels) {
-    Fvj1Stringifier.#checkLevels(levels);
-
-    const items = array.items();
-
-    out.emit(SpanKind.DELIMITER, '[');
-
-    while (items.next()) {
-      if (items.index !== 0) {
-        out.emit(SpanKind.PUNCTUATION, ',');
-      }
-
-      if (items.holeCount === 0) {
-        Fvj1Stringifier.#encode(items.element, out, levels - 1);
-      } else {
-        Fvj1Stringifier.#openTagged('/hole', out);
-        out.emit(SpanKind.INTEGER, String(items.holeCount));
-        out.emit(SpanKind.DELIMITER, '}');
-      }
-    }
-
-    out.emit(SpanKind.DELIMITER, ']');
-  }
-
-  /**
-   * Checks that a container may open where the given number of levels may still
-   * open, throwing if none may.
-   *
-   * @param {number} levels How many more levels of nesting may open.
-   * @throws {FabrivalRuntimeError} Thrown if none may.
-   */
-  static #checkLevels(levels) {
-    if (levels === 0) {
-      throw FabrivalRuntimeError.cannotWriteTooDeep(FormatLimits.MAX_DEPTH);
-    }
   }
 
   /**
@@ -125,202 +498,16 @@ export class Fvj1Stringifier {
   }
 
   /**
-   * Encodes a value as JSON.
+   * Checks that a container may open where the given number of levels may still
+   * open, throwing if none may.
    *
-   * @param {BaseFabricValue} value The value.
-   * @param {IntfOutputSink} out Where to write.
-   * @param {number} levels How many more levels of nesting may open here.
+   * @param {number} levels How many more levels of nesting may open.
+   * @throws {FabrivalRuntimeError} Thrown if none may.
    */
-  static #encode(value, out, levels) {
-    const type = value.typeName;
-
-    switch (type) {
-      case 'null': {
-        out.emit(SpanKind.NULL, 'null');
-        return;
-      }
-
-      case 'boolean': {
-        out.emit(SpanKind.BOOLEAN, value.value ? 'true' : 'false');
-        return;
-      }
-
-      case 'string': {
-        out.emit(SpanKind.STRING, JsonText.stringText(value.value));
-        return;
-      }
-
-      case 'float': {
-        Fvj1Stringifier.#float(value.value, out);
-        return;
-      }
-
-      case 'integer': {
-        Fvj1Stringifier.#integer('BigInt@1', value.value, out);
-        return;
-      }
-
-      case 'undefined': {
-        Fvj1Stringifier.#openTagged('Undefined@1', out);
-        out.emit(SpanKind.NULL, 'null');
-        out.emit(SpanKind.DELIMITER, '}');
-        return;
-      }
-
-      case 'symbol': {
-        Fvj1Stringifier.#openTagged('Symbol@1', out);
-        out.emit(SpanKind.SYMBOL, JsonText.stringText(value.string));
-        out.emit(SpanKind.DELIMITER, '}');
-        return;
-      }
-
-      case 'bytes': {
-        Fvj1Stringifier.#openTagged('Bytes@1', out);
-        // The encoder only reads the storage, and does not keep it.
-        out.emit(SpanKind.BYTES,
-          Fvj1Stringifier.#base64urlText(value._unsafe_borrowBytes()));
-        out.emit(SpanKind.DELIMITER, '}');
-        return;
-      }
-
-      case 'hash': {
-        const tag = value.tag.string;
-        if (!TagSyntax.isTag(tag)) {
-          throw FabrivalRuntimeError.fvj1HashTagNotEncodable(tag);
-        }
-        // The encoder only reads the storage, and does not keep it.
-        Fvj1Stringifier.#stringsTagged('Hash@1', [
-          ['hash', SpanKind.BYTES,
-            Base64Url.encode(value.bytes._unsafe_borrowBytes())],
-          ['tag', SpanKind.TYPE, tag]
-        ], out);
-        return;
-      }
-
-      case 'keyPair': {
-        // The encoder only reads the storage, and does not keep it.
-        Fvj1Stringifier.#stringsTagged('KeyPair@1', [
-          ['algorithm', SpanKind.STRING, value.algorithm],
-          ['privateKey', SpanKind.BYTES,
-            Base64Url.encode(value.privateKey._unsafe_borrowBytes())],
-          ['publicKey', SpanKind.BYTES,
-            Base64Url.encode(value.publicKey._unsafe_borrowBytes())]
-        ], out);
-        return;
-      }
-
-      case 'regExp': {
-        Fvj1Stringifier.#stringsTagged('RegExp@1', [
-          ['flags', SpanKind.STRING, value.flags],
-          ['flavor', SpanKind.STRING, value.flavor],
-          ['source', SpanKind.STRING, value.source]
-        ], out);
-        return;
-      }
-
-      case 'unavailable': {
-        /** @type {Array<[string, SpanKind, string]>} */
-        const members = [];
-        if (value.errorKind !== null) {
-          members.push(['errorKind', SpanKind.STRING, value.errorKind]);
-        }
-        if (value.errorMessage !== null) {
-          members.push(['errorMessage', SpanKind.STRING, value.errorMessage]);
-        }
-        members.push(['reason', SpanKind.STRING, value.reason]);
-        Fvj1Stringifier.#stringsTagged('Unavailable@1', members, out);
-        return;
-      }
-
-      case 'array': {
-        Fvj1Stringifier.#array(value, out, levels);
-        return;
-      }
-
-      case 'record': {
-        Fvj1Stringifier.#record(value, out, levels);
-        return;
-      }
-
-      case 'instance': {
-        Fvj1Stringifier.#instance(value, out, levels);
-        return;
-      }
+  static #checkLevels(levels) {
+    if (levels === 0) {
+      throw FabrivalRuntimeError.cannotWriteTooDeep(FormatLimits.MAX_DEPTH);
     }
-
-    const temporalTag = Fvj1Stringifier.#TEMPORAL_TAGS.get(type);
-
-    if (temporalTag === undefined) {
-      throw FabrivalInternalError.unexpectedTypeName(type);
-    }
-
-    Fvj1Stringifier.#integer(temporalTag, value.value, out);
-  }
-
-  /**
-   * Encodes a float: a JSON number, or `SpecialNumber@1` for the values JSON
-   * cannot write.
-   *
-   * @param {number} value The float.
-   * @param {IntfOutputSink} out Where to write.
-   */
-  static #float(value, out) {
-    if (Number.isFinite(value) && !Object.is(value, -0)) {
-      out.emit(SpanKind.FLOAT, JsonText.floatText(value));
-      return;
-    }
-
-    // Off the hot path: which special value it is.
-    let special = '-0';
-
-    if (Number.isNaN(value)) {
-      special = 'NaN';
-    } else if (value === Infinity) {
-      special = '+Infinity';
-    } else if (value === -Infinity) {
-      special = '-Infinity';
-    }
-
-    Fvj1Stringifier.#openTagged('SpecialNumber@1', out);
-    out.emit(SpanKind.FLOAT, `"${special}"`);
-    out.emit(SpanKind.DELIMITER, '}');
-  }
-
-  /**
-   * Encodes an instance as a tagged object, if its tag can be written.
-   *
-   * @param {BaseFabricValue} instance The instance.
-   * @param {IntfOutputSink} out Where to write.
-   * @param {number} levels How many more levels of nesting may open here.
-   */
-  static #instance(instance, out, levels) {
-    const tag = instance.tag.string;
-
-    if (!TagSyntax.isTypeTag(tag)) {
-      throw FabrivalRuntimeError.fvj1TagNotEncodable(tag);
-    } else if (Fvj1Util.STANDARD_TAGS.includes(tag)) {
-      throw FabrivalRuntimeError.fvj1TagIsStandardType(tag);
-    }
-
-    Fvj1Stringifier.#checkLevels(levels);
-    Fvj1Stringifier.#openTagged(tag, out);
-    Fvj1Stringifier.#encode(instance.payload, out, levels - 1);
-    out.emit(SpanKind.DELIMITER, '}');
-  }
-
-  /**
-   * Encodes an integer under a tag, as minimal two's-complement bytes in
-   * base64url.
-   *
-   * @param {string} tag The tag.
-   * @param {bigint} value The integer.
-   * @param {IntfOutputSink} out Where to write.
-   */
-  static #integer(tag, value, out) {
-    Fvj1Stringifier.#openTagged(tag, out);
-    out.emit(SpanKind.BYTES,
-      Fvj1Stringifier.#base64urlText(TwosComplement.fromBigint(value)));
-    out.emit(SpanKind.DELIMITER, '}');
   }
 
   /**
@@ -377,160 +564,6 @@ export class Fvj1Stringifier {
         return false;
       }
     }
-  }
-
-  /**
-   * Encodes a literal value (see {@link #isLiteral}) as plain JSON, with no
-   * key reserved and no tagged forms. Its depth is what {@link #isLiteral}
-   * checked in finding it literal, so it is not checked again here.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {IntfOutputSink} out Where to write.
-   * @param {number} levels How many more levels of nesting may open here.
-   */
-  static #literal(value, out, levels) {
-    switch (value.typeName) {
-      case 'array': {
-        // A literal array has no holes (see `#isLiteral()`).
-        const items = value.items();
-        out.emit(SpanKind.DELIMITER, '[');
-        while (items.next()) {
-          if (items.index !== 0) {
-            out.emit(SpanKind.PUNCTUATION, ',');
-          }
-          Fvj1Stringifier.#literal(items.element, out, levels - 1);
-        }
-        out.emit(SpanKind.DELIMITER, ']');
-        return;
-      }
-
-      case 'record': {
-        Fvj1Stringifier.#object(value, Fvj1Stringifier.#literal, out, levels);
-        return;
-      }
-
-      default: {
-        Fvj1Stringifier.#encode(value, out, levels);
-        return;
-      }
-    }
-  }
-
-  /**
-   * Writes a record's properties as a JSON object, in key order, each value
-   * written by the given function.
-   *
-   * @param {BaseFabricValue} record The record.
-   * @param {(value: BaseFabricValue, out: IntfOutputSink, levels: number) =>
-   *   void} writeValue Writes one value.
-   * @param {IntfOutputSink} out Where to write.
-   * @param {number} levels How many more levels of nesting may open in the
-   *   record's place (which the caller has checked).
-   */
-  static #object(record, writeValue, out, levels) {
-    const keys = record.sortedKeys;
-
-    out.emit(SpanKind.DELIMITER, '{');
-
-    for (let i = 0; i < keys.length; i++) {
-      if (i !== 0) {
-        out.emit(SpanKind.PUNCTUATION, ',');
-      }
-      out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
-      out.emit(SpanKind.PUNCTUATION, ':');
-      writeValue(record.getOrNull(keys[i]), out, levels - 1);
-    }
-
-    out.emit(SpanKind.DELIMITER, '}');
-  }
-
-  /**
-   * Writes the start of a single-key object, the tagged form or an escape:
-   * the opening brace, the key (a piece of kind {@link SpanKind.TYPE}), and
-   * the colon. The caller writes the state and the closing brace.
-   *
-   * @param {string} key The tag (without its `/`) or an escape key (with).
-   * @param {IntfOutputSink} out Where to write.
-   */
-  static #openTagged(key, out) {
-    const fullKey = key.startsWith('/') ? key : `/${key}`;
-
-    out.emit(SpanKind.DELIMITER, '{');
-    out.emit(SpanKind.TYPE, JsonText.stringText(fullKey));
-    out.emit(SpanKind.PUNCTUATION, ':');
-  }
-
-  /**
-   * Encodes a record: a plain object, or one wrapped in `/quote` or `/object`
-   * if any of its keys begins with `/`.
-   *
-   * @param {BaseFabricValue} record The record.
-   * @param {IntfOutputSink} out Where to write.
-   * @param {number} levels How many more levels of nesting may open here.
-   */
-  static #record(record, out, levels) {
-    Fvj1Stringifier.#checkLevels(levels);
-
-    let reserved = false;
-
-    for (const key of record.sortedKeys) {
-      if (key.startsWith('/')) {
-        reserved = true;
-        break;
-      }
-    }
-
-    if (!reserved) {
-      Fvj1Stringifier.#object(record, Fvj1Stringifier.#encode, out, levels);
-    } else if (Fvj1Stringifier.#isLiteral(record, levels)) {
-      Fvj1Stringifier.#openTagged('/quote', out);
-      Fvj1Stringifier.#literal(record, out, levels);
-      out.emit(SpanKind.DELIMITER, '}');
-    } else {
-      Fvj1Stringifier.#openTagged('/object', out);
-      Fvj1Stringifier.#object(record, Fvj1Stringifier.#encode, out, levels);
-      out.emit(SpanKind.DELIMITER, '}');
-    }
-  }
-
-  /**
-   * Encodes a tagged object whose state is an object of string-valued
-   * members, as the standard types with a fixed set of properties have.
-   *
-   * @param {string} tag The tag.
-   * @param {Array<[string, SpanKind, string]>} members Each member's key, the
-   *   kind of its value, and its value, in key order.
-   * @param {IntfOutputSink} out Where to write.
-   */
-  static #stringsTagged(tag, members, out) {
-    Fvj1Stringifier.#openTagged(tag, out);
-    out.emit(SpanKind.DELIMITER, '{');
-
-    for (let i = 0; i < members.length; i++) {
-      const [key, kind, string] = members[i];
-      if (i !== 0) {
-        out.emit(SpanKind.PUNCTUATION, ',');
-      }
-      out.emit(SpanKind.KEY, JsonText.stringText(key));
-      out.emit(SpanKind.PUNCTUATION, ':');
-      out.emit(kind, JsonText.stringText(string));
-    }
-
-    out.emit(SpanKind.DELIMITER, '}');
-    out.emit(SpanKind.DELIMITER, '}');
-  }
-
-  /**
-   * Writes a value's encoding, prefix and all.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {IntfOutputSink} out Where to write.
-   */
-  static #write(value, out) {
-    BaseFabricValue.mustBeValue(value);
-
-    out.emit(SpanKind.PREFIX, Fvj1Util.PREFIX);
-    Fvj1Stringifier.#encode(value, out, FormatLimits.MAX_DEPTH);
   }
 
   static {

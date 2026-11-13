@@ -22,9 +22,319 @@ import { StreamCollector } from '#p/StreamCollector';
  * {@link Fid1.streamOf}. Feeding one hash context as the walk goes is based
  * on `labs` `base/data-model/src/value-hash/ValueHasher.ts`. The walk keeps
  * its own stack of the containers it is within, so that a value of any depth
- * is hashed.
+ * is hashed. An instance is the state of one walk.
  */
 export class Fid1 {
+  /** @type {ByteSink} The sink the walk feeds. */
+  #sink;
+
+  /**
+   * @type {Array<*>} The containers the walk is within, innermost last: a
+   * `FabricRecord`, or the `FabricArray.ItemCursor` over an array's items.
+   */
+  #open;
+
+  /**
+   * @type {Array<number>} For each of {@link #open}, the index in a record's
+   * sorted keys of the next one to feed (unused for an array).
+   */
+  #keyAt;
+
+  /**
+   * Constructs an instance, the state of one walk. Use the static methods,
+   * which make one.
+   *
+   * @param {ByteSink} sink The sink to feed.
+   */
+  constructor(sink) {
+    this.#sink  = sink;
+    this.#open  = [];
+    this.#keyAt = [];
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Feeds a value, as a complete tagged encoding, walking it with a stack of
+   * the containers it is within: we feed an array's or record's opening tag
+   * as we reach it, then each of its items in turn, then its end tag; and an
+   * instance's tag, then its payload. No call recurses, so the depth of the
+   * value is bounded by memory alone.
+   *
+   * @param {BaseFabricValue} value The value.
+   */
+  #walk(value) {
+    const sink  = this.#sink;
+    const open  = this.#open;
+    const keyAt = this.#keyAt;
+
+    /** @type {?BaseFabricValue} The value to feed next, if known. */
+    let next = value;
+
+    for (;;) {
+      if (next !== null) {
+        next = this.#feedValue(next);
+        continue;
+      }
+
+      const depth = open.length;
+
+      if (depth === 0) {
+        return;
+      }
+
+      // Feeds the innermost container's items, until one is a container
+      // (which `#feedValue()` has pushed) or an instance (whose payload is
+      // `next`), or the items are used up.
+      const top = open[depth - 1];
+
+      if (top instanceof FabricRecord) {
+        // The keys are in code point order, which is the order of their
+        // UTF-8 (WTF-8) bytes, as the format requires.
+        const keys = top.sortedKeys;
+        let   at   = keyAt[depth - 1];
+
+        while (at < keys.length) {
+          const key = keys[at++];
+
+          this.#feedString(key);
+          next = this.#feedValue(top.getOrNull(key));
+
+          if ((next !== null) || (open.length !== depth)) {
+            break;
+          }
+        }
+
+        keyAt[depth - 1] = at;
+      } else {
+        // An array's items: each element, and each maximal run of holes.
+        while (top.next()) {
+          if (top.holeCount !== 0) {
+            sink.appendByte(Fid1.#TAG_HOLE);
+            sink.appendLeb128(top.holeCount);
+            continue;
+          }
+
+          next = this.#feedValue(top.element);
+
+          if ((next !== null) || (open.length !== depth)) {
+            break;
+          }
+        }
+      }
+
+      if ((next !== null) || (open.length !== depth)) {
+        // The walk goes into the item found.
+        continue;
+      }
+
+      // The container's items are used up.
+      sink.appendByte(Fid1.#TAG_END);
+      open.pop();
+      keyAt.pop();
+    }
+  }
+
+  /**
+   * Feeds one value as a complete tagged encoding, except for a container:
+   * of an array or record, feeds the opening tag and pushes it onto the
+   * walk's stack, for {@link #walk} to feed its items; of an instance, feeds
+   * the tag and returns the payload, for the walk to feed next.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @returns {?BaseFabricValue} The value to feed next (an instance's
+   *   payload), or `null` if the walk goes on from its stack.
+   */
+  #feedValue(value) {
+    const sink = this.#sink;
+
+    switch (value.typeName) {
+      case 'array': {
+        sink.appendByte(Fid1.#TAG_ARRAY);
+        this.#open.push(value.items());
+        this.#keyAt.push(0);
+        break;
+      }
+
+      case 'boolean': {
+        sink.appendByte(Fid1.#TAG_BOOLEAN);
+        sink.appendByte(value.value ? 0x01 : 0x00);
+        break;
+      }
+
+      case 'bytes': {
+        this.#feedBytes(value);
+        break;
+      }
+
+      case 'durationDay': {
+        this.#feedInteger(Fid1.#TAG_DURATION_DAY, value.value);
+        break;
+      }
+
+      case 'durationNsec': {
+        this.#feedInteger(Fid1.#TAG_DURATION_NSEC, value.value);
+        break;
+      }
+
+      case 'epochDay': {
+        this.#feedInteger(Fid1.#TAG_EPOCH_DAY, value.value);
+        break;
+      }
+
+      case 'epochNsec': {
+        this.#feedInteger(Fid1.#TAG_EPOCH_NSEC, value.value);
+        break;
+      }
+
+      case 'float': {
+        sink.appendByte(Fid1.#TAG_FLOAT);
+        sink.appendFloat64(value.value);
+        break;
+      }
+
+      case 'hash': {
+        const bytes = value.bytes;
+
+        sink.appendByte(Fid1.#TAG_HASH);
+        this.#feedString(value.tag.string);
+        sink.appendLeb128(bytes.length);
+        sink.appendFabricBytes(bytes);
+        break;
+      }
+
+      case 'instance': {
+        sink.appendByte(Fid1.#TAG_INSTANCE);
+        this.#feedString(value.tag.string);
+        return value.payload;
+      }
+
+      case 'integer': {
+        this.#feedInteger(Fid1.#TAG_INTEGER, value.value);
+        break;
+      }
+
+      case 'keyPair': {
+        sink.appendByte(Fid1.#TAG_KEY_PAIR);
+        this.#feedString(value.algorithm);
+        this.#feedBytes(value.publicKey);
+        this.#feedBytes(value.privateKey);
+        break;
+      }
+
+      case 'null': {
+        sink.appendByte(Fid1.#TAG_NULL);
+        break;
+      }
+
+      case 'record': {
+        sink.appendByte(Fid1.#TAG_RECORD);
+        this.#open.push(value);
+        this.#keyAt.push(0);
+        break;
+      }
+
+      case 'regExp': {
+        sink.appendByte(Fid1.#TAG_REG_EXP);
+        this.#feedString(value.source);
+        this.#feedString(value.flags);
+        this.#feedString(value.flavor);
+        break;
+      }
+
+      case 'string': {
+        this.#feedString(value.value);
+        break;
+      }
+
+      case 'symbol': {
+        sink.appendByte(Fid1.#TAG_SYMBOL);
+        this.#feedString(value.string);
+        break;
+      }
+
+      case 'unavailable': {
+        sink.appendByte(Fid1.#TAG_UNAVAILABLE);
+        this.#feedString(value.reason);
+        this.#feedStringOrNull(value.errorKind);
+        this.#feedStringOrNull(value.errorMessage);
+        break;
+      }
+
+      case 'undefined': {
+        sink.appendByte(Fid1.#TAG_UNDEFINED);
+        break;
+      }
+
+      default: {
+        throw FabrivalInternalError.unexpectedTypeName(value.typeName);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Feeds a `bytes` value, as a complete tagged `bytes` encoding.
+   *
+   * @param {FabricBytes} bytes The value.
+   */
+  #feedBytes(bytes) {
+    const sink = this.#sink;
+
+    sink.appendByte(Fid1.#TAG_BYTES);
+    sink.appendLeb128(bytes.length);
+    sink.appendFabricBytes(bytes);
+  }
+
+  /**
+   * Feeds an integer under the given tag: the tag, the byte length, and the
+   * minimal two's-complement bytes.
+   *
+   * @param {number} tag The tag byte.
+   * @param {bigint} value The integer.
+   */
+  #feedInteger(tag, value) {
+    const sink  = this.#sink;
+    const bytes = TwosComplement.fromBigint(value);
+
+    sink.appendByte(tag);
+    sink.appendLeb128(bytes.length);
+    sink.appendBytes(bytes);
+  }
+
+  /**
+   * Feeds a string, as a complete tagged `string` encoding: the direct form
+   * (tag, byte length, UTF-8 bytes) when the UTF-8 encoding is at most 64
+   * bytes, and the hashed form (tag, SHA-256 of the UTF-8 bytes) otherwise.
+   *
+   * @param {string} text The string.
+   */
+  #feedString(text) {
+    const sink = this.#sink;
+
+    if (!sink.appendShortText(
+      Fid1.#TAG_STRING, text, Fid1.#DIRECT_STRING_MAX)) {
+      sink.appendByte(Fid1.#TAG_STRING_HASH);
+      sink.appendBytes(Fid1.#digestOfText(text));
+    }
+  }
+
+  /**
+   * Feeds a string where the format allows a `null` in its place.
+   *
+   * @param {?string} text The string, or `null`.
+   */
+  #feedStringOrNull(text) {
+    if (text === null) {
+      this.#sink.appendByte(Fid1.#TAG_NULL);
+    } else {
+      this.#feedString(text);
+    }
+  }
+
   //
   // Static members
   //
@@ -95,7 +405,7 @@ export class Fid1 {
 
     const sink = new ByteSink(Sha256);
 
-    Fid1.#walk(sink, value);
+    new Fid1(sink).#walk(value);
 
     return sink.finish();
   }
@@ -111,284 +421,9 @@ export class Fid1 {
 
     const sink = new ByteSink(StreamCollector);
 
-    Fid1.#walk(sink, value);
+    new Fid1(sink).#walk(value);
 
     return sink.finish();
-  }
-
-  /**
-   * Feeds a value, as a complete tagged encoding, walking it with a stack of
-   * the containers it is within: we feed an array's or record's opening tag
-   * as we reach it, then each of its items in turn, then its end tag; and an
-   * instance's tag, then its payload. No call recurses, so the depth of the
-   * value is bounded by memory alone.
-   *
-   * @param {ByteSink} sink The sink.
-   * @param {BaseFabricValue} value The value.
-   */
-  static #walk(sink, value) {
-    /**
-     * @type {Array<*>} The containers the walk is within, innermost last:
-     *   a `FabricRecord`, or the `FabricArray.ItemCursor` over an array's
-     *   items.
-     */
-    const open = [];
-
-    /**
-     * @type {Array<number>} For each of `open`, the index in a record's
-     *   sorted keys of the next one to feed (unused for an array).
-     */
-    const keyAt = [];
-
-    /** @type {?BaseFabricValue} The value to feed next, if known. */
-    let next = value;
-
-    for (;;) {
-      if (next !== null) {
-        next = Fid1.#feedValue(sink, next, open, keyAt);
-        continue;
-      }
-
-      const depth = open.length;
-
-      if (depth === 0) {
-        return;
-      }
-
-      // Feeds the innermost container's items, until one is a container
-      // (which `#feedValue()` has pushed) or an instance (whose payload is
-      // `next`), or the items are used up.
-      const top = open[depth - 1];
-
-      if (top instanceof FabricRecord) {
-        // The keys are in code point order, which is the order of their
-        // UTF-8 (WTF-8) bytes, as the format requires.
-        const keys = top.sortedKeys;
-        let   at   = keyAt[depth - 1];
-
-        while (at < keys.length) {
-          const key = keys[at++];
-
-          Fid1.#feedString(sink, key);
-          next = Fid1.#feedValue(sink, top.getOrNull(key), open, keyAt);
-
-          if ((next !== null) || (open.length !== depth)) {
-            break;
-          }
-        }
-
-        keyAt[depth - 1] = at;
-      } else {
-        // An array's items: each element, and each maximal run of holes.
-        while (top.next()) {
-          if (top.holeCount !== 0) {
-            sink.appendByte(Fid1.#TAG_HOLE);
-            sink.appendLeb128(top.holeCount);
-            continue;
-          }
-
-          next = Fid1.#feedValue(sink, top.element, open, keyAt);
-
-          if ((next !== null) || (open.length !== depth)) {
-            break;
-          }
-        }
-      }
-
-      if ((next !== null) || (open.length !== depth)) {
-        // The walk goes into the item found.
-        continue;
-      }
-
-      // The container's items are used up.
-      sink.appendByte(Fid1.#TAG_END);
-      open.pop();
-      keyAt.pop();
-    }
-  }
-
-  /**
-   * Feeds one value as a complete tagged encoding, except for a container:
-   * of an array or record, feeds the opening tag and pushes it onto the
-   * walk's stack, for {@link #walk} to feed its items; of an instance, feeds
-   * the tag and returns the payload, for the walk to feed next.
-   *
-   * @param {ByteSink} sink The sink.
-   * @param {BaseFabricValue} value The value.
-   * @param {Array<*>} open The walk's stack of containers.
-   * @param {Array<number>} keyAt The walk's index of each record's next key.
-   * @returns {?BaseFabricValue} The value to feed next (an instance's
-   *   payload), or `null` if the walk goes on from its stack.
-   */
-  static #feedValue(sink, value, open, keyAt) {
-    switch (value.typeName) {
-      case 'array': {
-        sink.appendByte(Fid1.#TAG_ARRAY);
-        open.push(value.items());
-        keyAt.push(0);
-        break;
-      }
-
-      case 'boolean': {
-        sink.appendByte(Fid1.#TAG_BOOLEAN);
-        sink.appendByte(value.value ? 0x01 : 0x00);
-        break;
-      }
-
-      case 'bytes': {
-        Fid1.#feedBytes(sink, value);
-        break;
-      }
-
-      case 'durationDay': {
-        Fid1.#feedInteger(sink, Fid1.#TAG_DURATION_DAY, value.value);
-        break;
-      }
-
-      case 'durationNsec': {
-        Fid1.#feedInteger(sink, Fid1.#TAG_DURATION_NSEC, value.value);
-        break;
-      }
-
-      case 'epochDay': {
-        Fid1.#feedInteger(sink, Fid1.#TAG_EPOCH_DAY, value.value);
-        break;
-      }
-
-      case 'epochNsec': {
-        Fid1.#feedInteger(sink, Fid1.#TAG_EPOCH_NSEC, value.value);
-        break;
-      }
-
-      case 'float': {
-        sink.appendByte(Fid1.#TAG_FLOAT);
-        sink.appendFloat64(value.value);
-        break;
-      }
-
-      case 'hash': {
-        const bytes = value.bytes;
-
-        sink.appendByte(Fid1.#TAG_HASH);
-        Fid1.#feedString(sink, value.tag.string);
-        sink.appendLeb128(bytes.length);
-        sink.appendFabricBytes(bytes);
-        break;
-      }
-
-      case 'instance': {
-        sink.appendByte(Fid1.#TAG_INSTANCE);
-        Fid1.#feedString(sink, value.tag.string);
-        return value.payload;
-      }
-
-      case 'integer': {
-        Fid1.#feedInteger(sink, Fid1.#TAG_INTEGER, value.value);
-        break;
-      }
-
-      case 'keyPair': {
-        sink.appendByte(Fid1.#TAG_KEY_PAIR);
-        Fid1.#feedString(sink, value.algorithm);
-        Fid1.#feedBytes(sink, value.publicKey);
-        Fid1.#feedBytes(sink, value.privateKey);
-        break;
-      }
-
-      case 'null': {
-        sink.appendByte(Fid1.#TAG_NULL);
-        break;
-      }
-
-      case 'record': {
-        sink.appendByte(Fid1.#TAG_RECORD);
-        open.push(value);
-        keyAt.push(0);
-        break;
-      }
-
-      case 'regExp': {
-        sink.appendByte(Fid1.#TAG_REG_EXP);
-        Fid1.#feedString(sink, value.source);
-        Fid1.#feedString(sink, value.flags);
-        Fid1.#feedString(sink, value.flavor);
-        break;
-      }
-
-      case 'string': {
-        Fid1.#feedString(sink, value.value);
-        break;
-      }
-
-      case 'symbol': {
-        sink.appendByte(Fid1.#TAG_SYMBOL);
-        Fid1.#feedString(sink, value.string);
-        break;
-      }
-
-      case 'unavailable': {
-        sink.appendByte(Fid1.#TAG_UNAVAILABLE);
-        Fid1.#feedString(sink, value.reason);
-        Fid1.#feedStringOrNull(sink, value.errorKind);
-        Fid1.#feedStringOrNull(sink, value.errorMessage);
-        break;
-      }
-
-      case 'undefined': {
-        sink.appendByte(Fid1.#TAG_UNDEFINED);
-        break;
-      }
-
-      default: {
-        throw FabrivalInternalError.unexpectedTypeName(value.typeName);
-      }
-    }
-
-    return null;
-  }
-
-  /**
-   * Feeds a `bytes` value, as a complete tagged `bytes` encoding.
-   *
-   * @param {ByteSink} sink The sink.
-   * @param {FabricBytes} bytes The value.
-   */
-  static #feedBytes(sink, bytes) {
-    sink.appendByte(Fid1.#TAG_BYTES);
-    sink.appendLeb128(bytes.length);
-    sink.appendFabricBytes(bytes);
-  }
-
-  /**
-   * Feeds an integer under the given tag: the tag, the byte length, and the
-   * minimal two's-complement bytes.
-   *
-   * @param {ByteSink} sink The sink.
-   * @param {number} tag The tag byte.
-   * @param {bigint} value The integer.
-   */
-  static #feedInteger(sink, tag, value) {
-    const bytes = TwosComplement.fromBigint(value);
-
-    sink.appendByte(tag);
-    sink.appendLeb128(bytes.length);
-    sink.appendBytes(bytes);
-  }
-
-  /**
-   * Feeds a string, as a complete tagged `string` encoding: the direct form
-   * (tag, byte length, UTF-8 bytes) when the UTF-8 encoding is at most 64
-   * bytes, and the hashed form (tag, SHA-256 of the UTF-8 bytes) otherwise.
-   *
-   * @param {ByteSink} sink The sink.
-   * @param {string} text The string.
-   */
-  static #feedString(sink, text) {
-    if (!sink.appendShortText(
-      Fid1.#TAG_STRING, text, Fid1.#DIRECT_STRING_MAX)) {
-      sink.appendByte(Fid1.#TAG_STRING_HASH);
-      sink.appendBytes(Fid1.#digestOfText(text));
-    }
   }
 
   /**
@@ -426,20 +461,6 @@ export class Fid1 {
     }
 
     return hasher.digest();
-  }
-
-  /**
-   * Feeds a string where the format allows a `null` in its place.
-   *
-   * @param {ByteSink} sink The sink.
-   * @param {?string} text The string, or `null`.
-   */
-  static #feedStringOrNull(sink, text) {
-    if (text === null) {
-      sink.appendByte(Fid1.#TAG_NULL);
-    } else {
-      Fid1.#feedString(sink, text);
-    }
   }
 
   static {

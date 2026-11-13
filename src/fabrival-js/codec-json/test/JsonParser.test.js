@@ -426,4 +426,17 @@ describe('nesting depth', () => {
     expect(reader('1', 0).readValue().kind).toBe('number');
     expect(() => reader('1', -1)).toThrow('maxDepth');
   });
+
+  test('`JsonReader` reads the next value after a read that threw inside arrays, with none of those arrays open', () => {
+    const reader =
+      new JsonReader(new JsonTokenizer(new CharStream('[[1 } [2] [[3]]')), 2);
+
+    expect(() => reader.readValue()).toThrow('`,` or `]`');
+
+    const second = reader.readValue();
+    const third  = reader.readValue();
+
+    expect(second.items.map((item) => item.value)).toEqual([2]);
+    expect(third.items[0].items[0].value).toBe(3);
+  });
 });

@@ -56,9 +56,674 @@ class Exit {
  * implementation of the tool's option semantics.
  *
  * Exit status: 0 on success; 1 for a parse, evaluation, or input error; 2
- * for a usage error.
+ * for a usage error. An instance is the state of one run.
  */
 export class Fvi {
+  /**
+   * @type {object} The I/O environment, with stdout buffered (see
+   * {@link Fvi.#bufferedIo}).
+   */
+  #io;
+
+  /** @type {Options} The options. */
+  #options;
+
+  /** @type {Array<Expression>} The expressions. */
+  #expressions;
+
+  /** @type {?AnsiRenderer} The renderer, if coloring. */
+  #renderer;
+
+  /**
+   * @type {boolean} Whether anything has been written to stdout yet; the
+   * `jsonc` mode line goes before the first result.
+   */
+  #started = false;
+
+  /**
+   * Constructs an instance, the state of one run, from the command line:
+   * writes the usage for `--help` or the version for `--version`, and
+   * otherwise parses the options and the expressions and picks the renderer.
+   * Use {@link Fvi.run}, which makes one.
+   *
+   * @param {object} io The I/O environment, with stdout buffered.
+   * @param {Array<string>} args The arguments.
+   * @throws {Exit} Thrown to end the run: with status 0 after `--help` or
+   *   `--version`, and with status 2 for a usage error.
+   */
+  constructor(io, args) {
+    this.#io = io;
+
+    // `--help` and `--version` take precedence over everything else,
+    // including otherwise-invalid arguments. Only arguments before a `--`
+    // count.
+    const optionArgs =
+      args.slice(0, args.includes('--') ? args.indexOf('--') : args.length);
+
+    if (optionArgs.includes('--help')) {
+      io.write(1, `${Fvi.USAGE}\n`);
+      throw new Exit(0);
+    } else if (optionArgs.includes('--version')) {
+      io.write(1, `fvi ${io.version}\n`);
+      throw new Exit(0);
+    }
+
+    const options = this.#parseArgs(args);
+    const isTTY   = Boolean(io.isTTY);
+    const depth   = options.color.resolve({ isTTY, env: io.env ?? {} });
+
+    this.#options  = options;
+    this.#renderer = (depth === null)
+      ? null
+      : new AnsiRenderer(depth, this.#paletteFor(), {
+        width: options.width ?? this.#widthOf()
+      });
+
+    try {
+      this.#expressions =
+        Expression.parseList(options.expression, options.loadFrom);
+    } catch (e) {
+      if (e instanceof FabrivalError) {
+        this.#usageError(`Invalid expression: ${e.message}`);
+      }
+      throw e;
+    }
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Runs the tool, exiting by throwing {@link Exit}.
+   *
+   * @returns {number} The exit status, when the run gets to its natural end.
+   */
+  #run() {
+    const io      = this.#io;
+    const options = this.#options;
+
+    // The environment always binds `globals`, and binds `value` to each
+    // value read, or not at all with `--no-read`. Every variable the
+    // expressions mention must be one of those, which we check before
+    // reading any input.
+    const noRead = options.noRead;
+    const bound  = noRead ? ['globals'] : ['globals', 'value'];
+
+    for (const name of Fvi.#freeVariablesOf(this.#expressions)) {
+      if (!bound.includes(name)) {
+        const hint = (noRead && (name === 'value'))
+          ? ' (there is no input with `--no-read`)'
+          : '';
+        this.#usageError(`Unbound variable: \`${name}\`${hint}.`);
+      }
+    }
+
+    // We make the arguments after the expression into values before reading
+    // any input; one that does not parse is a usage error.
+    const baseEnv = Environment.EMPTY.with('globals', FabricGlobals.from({
+      env:  io.env ?? {},
+      argv: io.argv,
+      args: this.#argValues()
+    }));
+
+    // With `--no-read`, the list is evaluated exactly once.
+    if (noRead) {
+      this.#writeResults(baseEnv, null);
+      return 0;
+    }
+
+    // Sources to process. Each `--read-value` is exactly one value; each file
+    // is a series (the `multi` variant) or exactly one value (`whole-file`).
+    const readFormat = options.readFormat;
+    const sources    = (options.values !== null)
+      ? options.values.map((text, i) => Source.forValue(i + 1, text))
+      : ((options.readFrom.length === 0) ? ['-'] : options.readFrom)
+        .map((path) => Source.forPath(path, readFormat.wholeFile));
+
+    for (const source of sources) {
+      const text = this.#textOf(source);
+
+      try {
+        const values = Fvi.#valuesOf(text, source, readFormat);
+
+        for (const value of values) {
+          const env = baseEnv.with('value', value);
+          this.#writeResults(env, source.name);
+        }
+      } catch (e) {
+        if (e instanceof FabrivalError) {
+          io.write(2, `${Fvi.#formatError(e, source.name)}\n`);
+          throw new Exit(1);
+        }
+        throw e;
+      }
+    }
+
+    return 0;
+  }
+
+  /**
+   * Evaluates each expression in an environment, writing each result as it
+   * is produced. Reports a runtime error, which ends the run with status 1.
+   *
+   * @param {Environment} env The environment: `globals` bound, and `value`
+   *   bound to the value read (not with `--no-read`).
+   * @param {?string} sourceName The name of the value's source, for errors,
+   *   or `null` if there is no source.
+   */
+  #writeResults(env, sourceName) {
+    const io       = this.#io;
+    const options  = this.#options;
+    const renderer = this.#renderer;
+    const format   = options.writeFormat;
+
+    // The one check of whether output is styled: plain text never becomes
+    // spans at all.
+    const [textOf, modeLine] = (renderer === null)
+      ? [
+        (value) => Fvi.#plainTextOf(value, format),
+        () => JsonStringifier.JSONC_MODE_LINE
+      ]
+      : [
+        (value) => renderer.render(Fvi.#spansOf(value, format)),
+        () => renderer.render(JsonStringifier.modeLineSpans())
+      ];
+
+    try {
+      for (const expression of this.#expressions) {
+        const result = expression.evaluate(env, {
+          defaultHashAlgorithm: options.defaultHash
+        });
+        const text = textOf(result);
+
+        if (!this.#started) {
+          this.#started = true;
+          if ((format.format === WriteFormat.JSONC) && format.prefixed) {
+            io.write(1, `${modeLine()}\n`);
+          }
+        }
+
+        if (text.length < StringUtil.MAX_LENGTH) {
+          io.write(1, `${text}\n`);
+        } else {
+          // A text as long as a string can be, which the line end cannot
+          // be added to, goes apart from it.
+          io.write(1, text);
+          io.write(1, '\n');
+        }
+      }
+    } catch (e) {
+      if (e instanceof FabrivalError) {
+        io.write(2, `${Fvi.#formatError(e, sourceName)}\n`);
+        throw new Exit(1);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Translates the arguments after the expression into the values of
+   * `globals.args`, per `--arg-format`: each is one string as given, or is
+   * parsed as exactly one value of the format. One that does not parse is a
+   * usage error, naming the argument by its position.
+   *
+   * @returns {Array<BaseFabricValue>} The values.
+   */
+  #argValues() {
+    const options = this.#options;
+    const format  = options.argFormat;
+
+    if (format === ArgFormat.DEFAULT) {
+      return options.args.map((arg) => new FabricString(arg));
+    }
+
+    const parser = Fvi.#parserFor(format);
+
+    return options.args.map((arg, i) => {
+      try {
+        return parser.parseOne(arg, `argument #${i + 1}`);
+      } catch (e) {
+        if (e instanceof FabrivalError) {
+          return this.#usageError(e.message);
+        }
+        throw e;
+      }
+    });
+  }
+
+  /**
+   * Reports a usage error and exits with status 2.
+   *
+   * @param {string} message The message.
+   * @returns {never} Never returns.
+   */
+  #usageError(message) {
+    this.#io.write(2, `fvi: ${message}\nTry \`fvi --help\`.\n`);
+    throw new Exit(2);
+  }
+
+  /**
+   * Parses the command line.
+   *
+   * @param {Array<string>} args The arguments.
+   * @returns {Options} The parsed options.
+   */
+  #parseArgs(args) {
+    let   readFormat  = ReadFormat.DEFAULT;
+    let   writeFormat = WriteFormat.DEFAULT;
+    let   noRead      = false;
+    const readFrom    = [];
+    let   values      = null;
+    let   expression  = null;
+    let   loadFrom    = null;
+    let   argsStarted = false;
+    const extraArgs   = [];
+    let   argFormat  = ArgFormat.DEFAULT;
+    let   defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
+    let   color        = ColorChoice.DEFAULT;
+    let   colorPalette = null;
+    let   colorMode    = ColorMode.AUTO;
+    let   width        = null;
+
+    let doneWithOptions = false;
+
+    for (const arg of args) {
+      // Everything after the expression argument, options included, is an
+      // argument for `globals.args`; with `--load-from` there is no
+      // expression argument, and the arguments start at the first
+      // non-option.
+      if (argsStarted) {
+        extraArgs.push(arg);
+        continue;
+      } else if (doneWithOptions || !arg.startsWith('--')) {
+        argsStarted = true;
+        if (loadFrom === null) {
+          expression = arg;
+        } else {
+          extraArgs.push(arg);
+        }
+        continue;
+      }
+
+      if (arg === '--') {
+        doneWithOptions = true;
+        continue;
+      }
+
+      const match = /^--([a-z-]+)(?:=(.*))?$/s.exec(arg);
+      const name  = match?.[1];
+      const value = match?.[2];
+
+      switch (name) {
+        case 'read-format': {
+          if (value === undefined) {
+            this.#usageError('`--read-format` needs a format.');
+          }
+          try {
+            readFormat = ReadFormat.parse(value);
+          } catch (e) {
+            if (e instanceof FabrivalArgumentError) {
+              this.#usageError(e.message);
+            }
+            throw e;
+          }
+          break;
+        }
+
+        case 'write-format': {
+          if (value === undefined) {
+            this.#usageError('`--write-format` needs a format.');
+          }
+          try {
+            writeFormat = WriteFormat.parse(value);
+          } catch (e) {
+            if (e instanceof FabrivalArgumentError) {
+              this.#usageError(e.message);
+            }
+            throw e;
+          }
+          break;
+        }
+
+        case 'no-read': {
+          if (value !== undefined) {
+            this.#usageError('`--no-read` takes no value.');
+          }
+          noRead = true;
+          break;
+        }
+
+        case 'arg-format': {
+          if (value === undefined) {
+            this.#usageError('`--arg-format` needs a format.');
+          }
+          try {
+            argFormat = ArgFormat.parse(value);
+          } catch (e) {
+            if (e instanceof FabrivalArgumentError) {
+              this.#usageError(e.message);
+            }
+            throw e;
+          }
+          break;
+        }
+
+        case 'read-from': {
+          if (value === undefined) {
+            this.#usageError('`--read-from` needs a path.');
+          }
+          readFrom.push(value);
+          break;
+        }
+
+        case 'load-from': {
+          if (value === undefined) {
+            this.#usageError('`--load-from` needs a path.');
+          } else if (loadFrom !== null) {
+            this.#usageError('`--load-from` cannot be repeated.');
+          } else if (value === '-') {
+            this.#usageError('`--load-from` cannot be read from stdin.');
+          }
+          loadFrom = value;
+          break;
+        }
+
+        case 'read-value': {
+          if (value === undefined) {
+            this.#usageError('`--read-value` needs a value.');
+          }
+          (values ??= []).push(value);
+          break;
+        }
+
+        case 'default-hash': {
+          if ((value === undefined)
+              || !BaseFabricValue.HASH_ALGORITHMS.includes(value)) {
+            this.#usageError(`Unknown hash algorithm: ${value}`);
+          }
+          defaultHash = value;
+          break;
+        }
+
+        case 'tty-color': {
+          const choice =
+            (value === undefined) ? null : ColorChoice.parse(value);
+          if (choice === null) {
+            this.#usageError(`Unknown color mode: ${value}`);
+          }
+          color = choice;
+          break;
+        }
+
+        case 'tty-color-mode': {
+          if ((value === undefined)
+              || !ColorMode.OPTION_VALUES.includes(value)) {
+            this.#usageError(`Unknown color mode: ${value}`);
+          }
+          colorMode = value;
+          break;
+        }
+
+        case 'tty-color-palette': {
+          if (value === undefined) {
+            this.#usageError('`--tty-color-palette` needs a record.');
+          }
+          colorPalette = value.startsWith('@')
+            ? this.#readPalette(value.slice(1))
+            : this.#parsePalette(value, null);
+          break;
+        }
+
+        case 'tty-width': {
+          // A digit string too long to convert exactly is far out of range
+          // all the same.
+          width = /^[1-9][0-9]*$/.test(value ?? '') ? Number(value) : null;
+          if (!Options.isWidthInRange(width)) {
+            this.#usageError('`--tty-width` needs an integer from '
+              + `${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}.`);
+          }
+          break;
+        }
+
+        default: {
+          this.#usageError(`Unknown option: ${arg}`);
+        }
+      }
+    }
+
+    if (noRead) {
+      // `--read-format` is allowed here, though it has nothing to describe
+      // yet: it names the default format for whatever reading may later be
+      // done from an expression.
+      if (readFrom.length !== 0) {
+        this.#usageError(
+          '`--read-from` cannot be combined with `--no-read`.');
+      } else if (values !== null) {
+        this.#usageError('`--read-value` cannot be combined with `--no-read`.');
+      } else if ((expression === null) && (loadFrom === null)) {
+        this.#usageError('`--no-read` needs an expression.');
+      }
+    }
+
+    if (values !== null) {
+      if (readFrom.length !== 0) {
+        this.#usageError('`--read-value` cannot be combined with `--read-from`.');
+      } else if (readFormat.hasVariants) {
+        // The variants describe input, and `--read-value` reads none.
+        this.#usageError(
+          '`--read-value` cannot be combined with `--read-format` variants.');
+      }
+    }
+
+    if (readFormat.wholeFile && (readFrom.length > 1)) {
+      this.#usageError(
+        '`--read-from` can only be repeated with the `multi` variant.');
+    }
+
+    // Every option has now been checked; read the program file.
+    const program = (loadFrom === null)
+      ? (expression ?? 'value')
+      : this.#loadProgram(loadFrom);
+
+    return new Options({
+      readFormat,
+      writeFormat,
+      noRead,
+      readFrom,
+      values,
+      expression: program,
+      loadFrom,
+      args:       extraArgs,
+      argFormat,
+      defaultHash,
+      color,
+      colorPalette,
+      colorMode,
+      width
+    });
+  }
+
+  /**
+   * Gets the output width to render at when `--tty-width` does not say: the
+   * terminal's column count when stdout is a terminal and reports one,
+   * clamped to {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH},
+   * else the renderer's default.
+   *
+   * @returns {number} The width.
+   */
+  #widthOf() {
+    const io      = this.#io;
+    const columns = io.isTTY ? io.columns : null;
+
+    if (Number.isInteger(columns) && (columns > 0)) {
+      return Options.clampWidth(columns);
+    }
+
+    return AnsiRenderer.DEFAULT_WIDTH;
+  }
+
+  /**
+   * Picks the palette to color with: the default palette for the color mode,
+   * with any `--tty-color-palette` overrides laid over it. Mode `auto` asks
+   * the terminal for its background color when stdout is a terminal, and
+   * judges the mode from the answer; with no answer, the mode is `light`.
+   *
+   * @returns {Palette} The palette.
+   */
+  #paletteFor() {
+    const io      = this.#io;
+    const options = this.#options;
+    let   mode    = options.colorMode;
+
+    if (mode === ColorMode.AUTO) {
+      const background = io.isTTY ? (io.queryBackground?.() ?? null) : null;
+
+      mode = (background === null)
+        ? ColorMode.LIGHT
+        : ColorMode.modeOf(background);
+    }
+
+    const base     = DefaultPalette.forMode(mode);
+    const override = options.colorPalette?.forMode(mode) ?? null;
+
+    return (override === null) ? base : base.withOverrides(override);
+  }
+
+  /**
+   * Parses the text of a `--tty-color-palette` option, a palette record or
+   * a per-mode record. A malformed one is a usage error, naming the file it
+   * came from if it came from one.
+   *
+   * @param {string} text The palette text.
+   * @param {?string} path The file the text was read from, or `null` if it
+   *   was given on the command line.
+   * @returns {PaletteOverride} The override.
+   */
+  #parsePalette(text, path) {
+    try {
+      return PaletteOverride.fromValue(Fval1Parser.parseOne(text));
+    } catch (e) {
+      if (e instanceof FabrivalError) {
+        return this.#paletteError(path, e.message);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Reads the file named by a `--tty-color-palette=@<path>` option and
+   * parses it as a palette. Opens the file as an input source is opened,
+   * except that it does not accept stdin (`-`); a file that cannot be opened
+   * or read, or whose contents are not a palette, is a usage error naming
+   * the file.
+   *
+   * @param {string} path The path.
+   * @returns {PaletteOverride} The override.
+   */
+  #readPalette(path) {
+    if (path === '-') {
+      return this.#usageError(
+        '`--tty-color-palette` cannot be read from stdin.');
+    }
+
+    const input = this.#openOptionFile('tty-color-palette', path);
+    let   text;
+
+    try {
+      text = Fvi.#wholeTextOf(Fvi.#readChunks(input, path));
+    } catch (e) {
+      if (e instanceof FabrivalError) {
+        return this.#paletteError(path, e.message);
+      }
+      throw e;
+    }
+
+    return this.#parsePalette(text, path);
+  }
+
+  /**
+   * Reports a usage error in a `--tty-color-palette` option.
+   *
+   * @param {?string} path The file the palette came from, or `null`.
+   * @param {string} message What is wrong with it.
+   * @returns {never} Never returns.
+   */
+  #paletteError(path, message) {
+    const where = (path === null) ? '' : `${path}: `;
+
+    this.#usageError(`--tty-color-palette: ${where}${message}`);
+  }
+
+  /**
+   * Reads the file named by a `--load-from=<path>` option: the program. Opens
+   * the file as an input source is opened (stdin, `-`, is already a usage error
+   * before this); a file that cannot be opened is a usage error naming the
+   * option and the file, and text that is not valid UTF-8 is the usage error a
+   * program that does not parse is, located in the file.
+   *
+   * @param {string} path The path.
+   * @returns {string} The program text.
+   */
+  #loadProgram(path) {
+    const input = this.#openOptionFile('load-from', path);
+
+    try {
+      return Fvi.#wholeTextOf(Fvi.#readChunks(input, path));
+    } catch (e) {
+      if (e instanceof FabrivalRuntimeError) {
+        return this.#usageError(`--load-from: ${path}: ${e.message}`);
+      } else if (e instanceof FabrivalError) {
+        return this.#usageError(`Invalid expression: ${e.message}`);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Opens a file named by an option, as an input source is opened. A file
+   * that cannot be opened is a usage error naming the option and the file:
+   * `--<option>: <path>: <why>`.
+   *
+   * @param {string} option The option's name, without the `--`.
+   * @param {string} path The path.
+   * @returns {{ read: Function, close: Function }} The open input.
+   */
+  #openOptionFile(option, path) {
+    try {
+      return this.#io.openSource(path);
+    } catch (e) {
+      return this.#usageError(`--${option}: ${path}: ${e.message}`);
+    }
+  }
+
+  /**
+   * Gets the text of a source, for a parser: as given for a `--read-value`
+   * source, or, for a file or stdin, as an iterator of chunks of text, which
+   * reads and decodes the input incrementally as the parser consumes it, so
+   * that each value is processed as soon as it has been read. Reports a file
+   * that cannot be opened, and ends the run with status 1.
+   *
+   * @param {Source} source The source.
+   * @returns {string|Iterator<string>} The text, or the chunks.
+   */
+  #textOf(source) {
+    if (source.hasText) {
+      return source.text;
+    }
+
+    let input;
+
+    try {
+      input = this.#io.openSource(source.path);
+    } catch (e) {
+      this.#io.write(2, `fvi: ${source.name}: ${e.message}\n`);
+      throw new Exit(1);
+    }
+
+    return Fvi.#readChunks(input, source.name);
+  }
+
   //
   // Static members
   //
@@ -164,7 +829,7 @@ evaluated; 2 for a usage error.`;
       (text) => io.write(1, text), Fvi.OUTPUT_BUFFER_SIZE);
 
     try {
-      return Fvi.#run(args, Fvi.#bufferedIo(io, output));
+      return new Fvi(Fvi.#bufferedIo(io, output), args).#run();
     } catch (e) {
       if (e instanceof Exit) {
         return e.status;
@@ -181,7 +846,7 @@ evaluated; 2 for a usage error.`;
    * flush the held output before each read of an input, so that whoever
    * reads the output sees the results of all the input read so far, whether
    * or not more is on its way; and before writing anything to stderr, so
-   * that the results before an error message come before it. ({@link #run}
+   * that the results before an error message come before it. ({@link Fvi.run}
    * flushes it at the end, however the run ends.)
    *
    * @param {object} io The I/O environment.
@@ -211,204 +876,6 @@ evaluated; 2 for a usage error.`;
     };
 
     return Object.freeze({ ...io, write, openSource });
-  }
-
-  /**
-   * Runs the tool, exiting by throwing {@link Exit}.
-   *
-   * @param {Array<string>} args The arguments.
-   * @param {object} io The I/O environment.
-   * @returns {number} The exit status, when the run gets to its natural end.
-   */
-  static #run(args, io) {
-    // `--help` and `--version` take precedence over everything else,
-    // including otherwise-invalid arguments. Only arguments before a `--`
-    // count.
-    const optionArgs =
-      args.slice(0, args.includes('--') ? args.indexOf('--') : args.length);
-
-    if (optionArgs.includes('--help')) {
-      io.write(1, `${Fvi.USAGE}\n`);
-      return 0;
-    } else if (optionArgs.includes('--version')) {
-      io.write(1, `fvi ${io.version}\n`);
-      return 0;
-    }
-
-    const options  = Fvi.#parseArgs(args, io);
-    const output   = { started: false };
-    const isTTY    = Boolean(io.isTTY);
-    const depth    = options.color.resolve({ isTTY, env: io.env ?? {} });
-    const renderer = (depth === null)
-      ? null
-      : new AnsiRenderer(depth, Fvi.#paletteFor(options, io), {
-        width: options.width ?? Fvi.#widthOf(io)
-      });
-    let   expressions;
-
-    try {
-      expressions = Expression.parseList(options.expression, options.loadFrom);
-    } catch (e) {
-      if (e instanceof FabrivalError) {
-        Fvi.#usageError(io, `Invalid expression: ${e.message}`);
-      }
-      throw e;
-    }
-
-    // The environment always binds `globals`, and binds `value` to each
-    // value read, or not at all with `--no-read`. Every variable the
-    // expressions mention must be one of those, which we check before
-    // reading any input.
-    const noRead = options.noRead;
-    const bound  = noRead ? ['globals'] : ['globals', 'value'];
-
-    for (const name of Fvi.#freeVariablesOf(expressions)) {
-      if (!bound.includes(name)) {
-        const hint = (noRead && (name === 'value'))
-          ? ' (there is no input with `--no-read`)'
-          : '';
-        Fvi.#usageError(io, `Unbound variable: \`${name}\`${hint}.`);
-      }
-    }
-
-    // We make the arguments after the expression into values before reading
-    // any input; one that does not parse is a usage error.
-    const baseEnv = Environment.EMPTY.with('globals', FabricGlobals.from({
-      env:  io.env ?? {},
-      argv: io.argv,
-      args: Fvi.#argValues(options, io)
-    }));
-
-    // With `--no-read`, the list is evaluated exactly once.
-    if (noRead) {
-      Fvi.#writeResults(
-        expressions, baseEnv, null, options, renderer, output, io);
-      return 0;
-    }
-
-    // Sources to process. Each `--read-value` is exactly one value; each file
-    // is a series (the `multi` variant) or exactly one value (`whole-file`).
-    const readFormat = options.readFormat;
-    const sources    = (options.values !== null)
-      ? options.values.map((text, i) => Source.forValue(i + 1, text))
-      : ((options.readFrom.length === 0) ? ['-'] : options.readFrom)
-        .map((path) => Source.forPath(path, readFormat.wholeFile));
-
-    for (const source of sources) {
-      const text = Fvi.#textOf(source, io);
-
-      try {
-        const values = Fvi.#valuesOf(text, source, readFormat);
-
-        for (const value of values) {
-          const env = baseEnv.with('value', value);
-          Fvi.#writeResults(
-            expressions, env, source.name, options, renderer, output, io);
-        }
-      } catch (e) {
-        if (e instanceof FabrivalError) {
-          io.write(2, `${Fvi.#formatError(e, source.name)}\n`);
-          throw new Exit(1);
-        }
-        throw e;
-      }
-    }
-
-    return 0;
-  }
-
-  /**
-   * Evaluates each expression in an environment, writing each result as it
-   * is produced. Reports a runtime error, which ends the run with status 1.
-   *
-   * @param {Array<Expression>} expressions The expressions.
-   * @param {Environment} env The environment: `globals` bound, and `value`
-   *   bound to the value read (not with `--no-read`).
-   * @param {?string} sourceName The name of the value's source, for errors,
-   *   or `null` if there is no source.
-   * @param {Options} options The options.
-   * @param {?AnsiRenderer} renderer The renderer, if coloring.
-   * @param {{ started: boolean }} output Whether anything has been written
-   *   yet, updated here; the `jsonc` mode line goes before the first result.
-   * @param {object} io The I/O environment.
-   */
-  static #writeResults(
-      expressions, env, sourceName, options, renderer, output, io) {
-    const format = options.writeFormat;
-
-    // The one check of whether output is styled: plain text never becomes
-    // spans at all.
-    const [textOf, modeLine] = (renderer === null)
-      ? [
-        (value) => Fvi.#plainTextOf(value, format),
-        () => JsonStringifier.JSONC_MODE_LINE
-      ]
-      : [
-        (value) => renderer.render(Fvi.#spansOf(value, format)),
-        () => renderer.render(JsonStringifier.modeLineSpans())
-      ];
-
-    try {
-      for (const expression of expressions) {
-        const result = expression.evaluate(env, {
-          defaultHashAlgorithm: options.defaultHash
-        });
-        const text = textOf(result);
-
-        if (!output.started) {
-          output.started = true;
-          if ((format.format === WriteFormat.JSONC) && format.prefixed) {
-            io.write(1, `${modeLine()}\n`);
-          }
-        }
-
-        if (text.length < StringUtil.MAX_LENGTH) {
-          io.write(1, `${text}\n`);
-        } else {
-          // A text as long as a string can be, which the line end cannot
-          // be added to, goes apart from it.
-          io.write(1, text);
-          io.write(1, '\n');
-        }
-      }
-    } catch (e) {
-      if (e instanceof FabrivalError) {
-        io.write(2, `${Fvi.#formatError(e, sourceName)}\n`);
-        throw new Exit(1);
-      }
-      throw e;
-    }
-  }
-
-  /**
-   * Translates the arguments after the expression into the values of
-   * `globals.args`, per `--arg-format`: each is one string as given, or is
-   * parsed as exactly one value of the format. One that does not parse is a
-   * usage error, naming the argument by its position.
-   *
-   * @param {Options} options The options.
-   * @param {object} io The I/O environment, for reporting a usage error.
-   * @returns {Array<BaseFabricValue>} The values.
-   */
-  static #argValues(options, io) {
-    const format = options.argFormat;
-
-    if (format === ArgFormat.DEFAULT) {
-      return options.args.map((arg) => new FabricString(arg));
-    }
-
-    const parser = Fvi.#parserFor(format);
-
-    return options.args.map((arg, i) => {
-      try {
-        return parser.parseOne(arg, `argument #${i + 1}`);
-      } catch (e) {
-        if (e instanceof FabrivalError) {
-          return Fvi.#usageError(io, e.message);
-        }
-        throw e;
-      }
-    });
   }
 
   /**
@@ -789,448 +1256,6 @@ evaluated; 2 for a usage error.`;
     }
 
     return result;
-  }
-
-  /**
-   * Reports a usage error and exits with status 2.
-   *
-   * @param {object} io The I/O environment.
-   * @param {string} message The message.
-   * @returns {never} Never returns.
-   */
-  static #usageError(io, message) {
-    io.write(2, `fvi: ${message}\nTry \`fvi --help\`.\n`);
-    throw new Exit(2);
-  }
-
-  /**
-   * Parses the command line.
-   *
-   * @param {Array<string>} args The arguments.
-   * @param {object} io The I/O environment, for reporting a usage error.
-   * @returns {Options} The parsed options.
-   */
-  static #parseArgs(args, io) {
-    let   readFormat  = ReadFormat.DEFAULT;
-    let   writeFormat = WriteFormat.DEFAULT;
-    let   noRead      = false;
-    const readFrom    = [];
-    let   values      = null;
-    let   expression  = null;
-    let   loadFrom    = null;
-    let   argsStarted = false;
-    const extraArgs   = [];
-    let   argFormat  = ArgFormat.DEFAULT;
-    let   defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
-    let   color        = ColorChoice.DEFAULT;
-    let   colorPalette = null;
-    let   colorMode    = ColorMode.AUTO;
-    let   width        = null;
-
-    let doneWithOptions = false;
-
-    for (const arg of args) {
-      // Everything after the expression argument, options included, is an
-      // argument for `globals.args`; with `--load-from` there is no
-      // expression argument, and the arguments start at the first
-      // non-option.
-      if (argsStarted) {
-        extraArgs.push(arg);
-        continue;
-      } else if (doneWithOptions || !arg.startsWith('--')) {
-        argsStarted = true;
-        if (loadFrom === null) {
-          expression = arg;
-        } else {
-          extraArgs.push(arg);
-        }
-        continue;
-      }
-
-      if (arg === '--') {
-        doneWithOptions = true;
-        continue;
-      }
-
-      const match = /^--([a-z-]+)(?:=(.*))?$/s.exec(arg);
-      const name  = match?.[1];
-      const value = match?.[2];
-
-      switch (name) {
-        case 'read-format': {
-          if (value === undefined) {
-            Fvi.#usageError(io, '`--read-format` needs a format.');
-          }
-          try {
-            readFormat = ReadFormat.parse(value);
-          } catch (e) {
-            if (e instanceof FabrivalArgumentError) {
-              Fvi.#usageError(io, e.message);
-            }
-            throw e;
-          }
-          break;
-        }
-
-        case 'write-format': {
-          if (value === undefined) {
-            Fvi.#usageError(io, '`--write-format` needs a format.');
-          }
-          try {
-            writeFormat = WriteFormat.parse(value);
-          } catch (e) {
-            if (e instanceof FabrivalArgumentError) {
-              Fvi.#usageError(io, e.message);
-            }
-            throw e;
-          }
-          break;
-        }
-
-        case 'no-read': {
-          if (value !== undefined) {
-            Fvi.#usageError(io, '`--no-read` takes no value.');
-          }
-          noRead = true;
-          break;
-        }
-
-        case 'arg-format': {
-          if (value === undefined) {
-            Fvi.#usageError(io, '`--arg-format` needs a format.');
-          }
-          try {
-            argFormat = ArgFormat.parse(value);
-          } catch (e) {
-            if (e instanceof FabrivalArgumentError) {
-              Fvi.#usageError(io, e.message);
-            }
-            throw e;
-          }
-          break;
-        }
-
-        case 'read-from': {
-          if (value === undefined) {
-            Fvi.#usageError(io, '`--read-from` needs a path.');
-          }
-          readFrom.push(value);
-          break;
-        }
-
-        case 'load-from': {
-          if (value === undefined) {
-            Fvi.#usageError(io, '`--load-from` needs a path.');
-          } else if (loadFrom !== null) {
-            Fvi.#usageError(io, '`--load-from` cannot be repeated.');
-          } else if (value === '-') {
-            Fvi.#usageError(io, '`--load-from` cannot be read from stdin.');
-          }
-          loadFrom = value;
-          break;
-        }
-
-        case 'read-value': {
-          if (value === undefined) {
-            Fvi.#usageError(io, '`--read-value` needs a value.');
-          }
-          (values ??= []).push(value);
-          break;
-        }
-
-        case 'default-hash': {
-          if ((value === undefined)
-              || !BaseFabricValue.HASH_ALGORITHMS.includes(value)) {
-            Fvi.#usageError(io, `Unknown hash algorithm: ${value}`);
-          }
-          defaultHash = value;
-          break;
-        }
-
-        case 'tty-color': {
-          const choice =
-            (value === undefined) ? null : ColorChoice.parse(value);
-          if (choice === null) {
-            Fvi.#usageError(io, `Unknown color mode: ${value}`);
-          }
-          color = choice;
-          break;
-        }
-
-        case 'tty-color-mode': {
-          if ((value === undefined)
-              || !ColorMode.OPTION_VALUES.includes(value)) {
-            Fvi.#usageError(io, `Unknown color mode: ${value}`);
-          }
-          colorMode = value;
-          break;
-        }
-
-        case 'tty-color-palette': {
-          if (value === undefined) {
-            Fvi.#usageError(io, '`--tty-color-palette` needs a record.');
-          }
-          colorPalette = value.startsWith('@')
-            ? Fvi.#readPalette(value.slice(1), io)
-            : Fvi.#parsePalette(value, io, null);
-          break;
-        }
-
-        case 'tty-width': {
-          // A digit string too long to convert exactly is far out of range
-          // all the same.
-          width = /^[1-9][0-9]*$/.test(value ?? '') ? Number(value) : null;
-          if (!Options.isWidthInRange(width)) {
-            Fvi.#usageError(io, '`--tty-width` needs an integer from '
-              + `${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}.`);
-          }
-          break;
-        }
-
-        default: {
-          Fvi.#usageError(io, `Unknown option: ${arg}`);
-        }
-      }
-    }
-
-    if (noRead) {
-      // `--read-format` is allowed here, though it has nothing to describe
-      // yet: it names the default format for whatever reading may later be
-      // done from an expression.
-      if (readFrom.length !== 0) {
-        Fvi.#usageError(io,
-          '`--read-from` cannot be combined with `--no-read`.');
-      } else if (values !== null) {
-        Fvi.#usageError(io, '`--read-value` cannot be combined with `--no-read`.');
-      } else if ((expression === null) && (loadFrom === null)) {
-        Fvi.#usageError(io, '`--no-read` needs an expression.');
-      }
-    }
-
-    if (values !== null) {
-      if (readFrom.length !== 0) {
-        Fvi.#usageError(io, '`--read-value` cannot be combined with `--read-from`.');
-      } else if (readFormat.hasVariants) {
-        // The variants describe input, and `--read-value` reads none.
-        Fvi.#usageError(io,
-          '`--read-value` cannot be combined with `--read-format` variants.');
-      }
-    }
-
-    if (readFormat.wholeFile && (readFrom.length > 1)) {
-      Fvi.#usageError(io,
-        '`--read-from` can only be repeated with the `multi` variant.');
-    }
-
-    // Every option has now been checked; read the program file.
-    const program = (loadFrom === null)
-      ? (expression ?? 'value')
-      : Fvi.#loadProgram(loadFrom, io);
-
-    return new Options({
-      readFormat,
-      writeFormat,
-      noRead,
-      readFrom,
-      values,
-      expression: program,
-      loadFrom,
-      args:       extraArgs,
-      argFormat,
-      defaultHash,
-      color,
-      colorPalette,
-      colorMode,
-      width
-    });
-  }
-
-  /**
-   * Gets the output width to render at when `--tty-width` does not say: the
-   * terminal's column count when stdout is a terminal and reports one,
-   * clamped to {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH},
-   * else the renderer's default.
-   *
-   * @param {object} io The I/O environment.
-   * @returns {number} The width.
-   */
-  static #widthOf(io) {
-    const columns = io.isTTY ? io.columns : null;
-
-    if (Number.isInteger(columns) && (columns > 0)) {
-      return Options.clampWidth(columns);
-    }
-
-    return AnsiRenderer.DEFAULT_WIDTH;
-  }
-
-  /**
-   * Picks the palette to color with: the default palette for the color mode,
-   * with any `--tty-color-palette` overrides laid over it. Mode `auto` asks
-   * the terminal for its background color when stdout is a terminal, and
-   * judges the mode from the answer; with no answer, the mode is `light`.
-   *
-   * @param {Options} options The options.
-   * @param {object} io The I/O environment.
-   * @returns {Palette} The palette.
-   */
-  static #paletteFor(options, io) {
-    let mode = options.colorMode;
-
-    if (mode === ColorMode.AUTO) {
-      const background = io.isTTY ? (io.queryBackground?.() ?? null) : null;
-
-      mode = (background === null)
-        ? ColorMode.LIGHT
-        : ColorMode.modeOf(background);
-    }
-
-    const base     = DefaultPalette.forMode(mode);
-    const override = options.colorPalette?.forMode(mode) ?? null;
-
-    return (override === null) ? base : base.withOverrides(override);
-  }
-
-  /**
-   * Parses the text of a `--tty-color-palette` option, a palette record or
-   * a per-mode record. A malformed one is a usage error, naming the file it
-   * came from if it came from one.
-   *
-   * @param {string} text The palette text.
-   * @param {object} io The I/O environment, for reporting a usage error.
-   * @param {?string} path The file the text was read from, or `null` if it
-   *   was given on the command line.
-   * @returns {PaletteOverride} The override.
-   */
-  static #parsePalette(text, io, path) {
-    try {
-      return PaletteOverride.fromValue(Fval1Parser.parseOne(text));
-    } catch (e) {
-      if (e instanceof FabrivalError) {
-        return Fvi.#paletteError(io, path, e.message);
-      }
-      throw e;
-    }
-  }
-
-  /**
-   * Reads the file named by a `--tty-color-palette=@<path>` option and
-   * parses it as a palette. Opens the file as an input source is opened,
-   * except that it does not accept stdin (`-`); a file that cannot be opened
-   * or read, or whose contents are not a palette, is a usage error naming
-   * the file.
-   *
-   * @param {string} path The path.
-   * @param {object} io The I/O environment, for opening the file and for
-   *   reporting a usage error.
-   * @returns {PaletteOverride} The override.
-   */
-  static #readPalette(path, io) {
-    if (path === '-') {
-      return Fvi.#usageError(io,
-        '`--tty-color-palette` cannot be read from stdin.');
-    }
-
-    const input = Fvi.#openOptionFile(io, 'tty-color-palette', path);
-    let   text;
-
-    try {
-      text = Fvi.#wholeTextOf(Fvi.#readChunks(input, path));
-    } catch (e) {
-      if (e instanceof FabrivalError) {
-        return Fvi.#paletteError(io, path, e.message);
-      }
-      throw e;
-    }
-
-    return Fvi.#parsePalette(text, io, path);
-  }
-
-  /**
-   * Reports a usage error in a `--tty-color-palette` option.
-   *
-   * @param {object} io The I/O environment.
-   * @param {?string} path The file the palette came from, or `null`.
-   * @param {string} message What is wrong with it.
-   * @returns {never} Never returns.
-   */
-  static #paletteError(io, path, message) {
-    const where = (path === null) ? '' : `${path}: `;
-
-    Fvi.#usageError(io, `--tty-color-palette: ${where}${message}`);
-  }
-
-  /**
-   * Reads the file named by a `--load-from=<path>` option: the program. Opens
-   * the file as an input source is opened (stdin, `-`, is already a usage error
-   * before this); a file that cannot be opened is a usage error naming the
-   * option and the file, and text that is not valid UTF-8 is the usage error a
-   * program that does not parse is, located in the file.
-   *
-   * @param {string} path The path.
-   * @param {object} io The I/O environment, for opening the file and for
-   *   reporting a usage error.
-   * @returns {string} The program text.
-   */
-  static #loadProgram(path, io) {
-    const input = Fvi.#openOptionFile(io, 'load-from', path);
-
-    try {
-      return Fvi.#wholeTextOf(Fvi.#readChunks(input, path));
-    } catch (e) {
-      if (e instanceof FabrivalRuntimeError) {
-        return Fvi.#usageError(io, `--load-from: ${path}: ${e.message}`);
-      } else if (e instanceof FabrivalError) {
-        return Fvi.#usageError(io, `Invalid expression: ${e.message}`);
-      }
-      throw e;
-    }
-  }
-
-  /**
-   * Opens a file named by an option, as an input source is opened. A file
-   * that cannot be opened is a usage error naming the option and the file:
-   * `--<option>: <path>: <why>`.
-   *
-   * @param {object} io The I/O environment.
-   * @param {string} option The option's name, without the `--`.
-   * @param {string} path The path.
-   * @returns {{ read: Function, close: Function }} The open input.
-   */
-  static #openOptionFile(io, option, path) {
-    try {
-      return io.openSource(path);
-    } catch (e) {
-      return Fvi.#usageError(io, `--${option}: ${path}: ${e.message}`);
-    }
-  }
-
-  /**
-   * Gets the text of a source, for a parser: as given for a `--read-value`
-   * source, or, for a file or stdin, as an iterator of chunks of text, which
-   * reads and decodes the input incrementally as the parser consumes it, so
-   * that each value is processed as soon as it has been read. Reports a file
-   * that cannot be opened, and ends the run with status 1.
-   *
-   * @param {Source} source The source.
-   * @param {object} io The I/O environment.
-   * @returns {string|Iterator<string>} The text, or the chunks.
-   */
-  static #textOf(source, io) {
-    if (source.hasText) {
-      return source.text;
-    }
-
-    let input;
-
-    try {
-      input = io.openSource(source.path);
-    } catch (e) {
-      io.write(2, `fvi: ${source.name}: ${e.message}\n`);
-      throw new Exit(1);
-    }
-
-    return Fvi.#readChunks(input, source.name);
   }
 
   /**
