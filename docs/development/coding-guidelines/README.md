@@ -68,6 +68,20 @@ listed under
   class one getter for its tests, `accessForTestingOnly`, which its lint rule
   confines to test code. Here a prefix keeps the testing members consistent
   with the other members whose names state their use.
+* **State held in instances, not passed between functions.** Here, code that
+  works on some state over several steps is a class whose instances hold that
+  state (see [object-oriented style
+  first](./javascript.md#object-oriented-style-first) in the JavaScript
+  guidelines). `labs` prefers a class that holds its state too, and also
+  accepts a functional pattern, in which functions take the state as an
+  argument.
+* **An FVJ1 hole count as written.** The FVJ1 reader here takes a `/hole`
+  count only as a positive integer in digits alone, and reads `2.0`, `2e0`,
+  or `4294967295.0000001` there as a syntax error (see
+  [FVJ1](../../manual/formats/fvj1.md)). The `labs` specification states "a
+  positive integer" without stating its JSON form, and the `labs` decoder
+  checks the number's value, so that it accepts those three. The rule here
+  anticipates a change to the specification.
 
 ## File headers
 

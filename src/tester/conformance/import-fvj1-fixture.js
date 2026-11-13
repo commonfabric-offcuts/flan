@@ -469,7 +469,7 @@ function runFvi(fvi, args, input) {
  * @param {string} text The FVJ1 text.
  * @returns {?string} The stderr, or `null` if `fvi` accepted the text.
  */
-function refusalOf(fvi, text) {
+function errorOutputOf(fvi, text) {
   const result = runFvi(fvi,
     ['--read-format=fvj1:whole-file', '--write-format=compact'], text);
 
@@ -663,7 +663,7 @@ function main() {
 
         caseFiles.push(probedCaseOf(fvi, c, checks, reencoded));
       } else if ('refused' in c) {
-        const stderr = refusalOf(fvi, c.text);
+        const stderr = errorOutputOf(fvi, c.text);
         const reason = AHEAD_OF_SPEC.get(c.name);
 
         unseen.delete(c.name);

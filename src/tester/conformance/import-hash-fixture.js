@@ -52,7 +52,7 @@ const LABS_INSTANCE_TAGS = new Set(
  * fixture's texts: a value nested past this project's stated guarantee for
  * depth.
  */
-const KNOWN_REFUSAL_REGEX = /Nesting too deep: more than \d+ levels\.$/;
+const EXPECTED_ERROR_REGEX = /Nesting too deep: more than \d+ levels\.$/;
 
 /** Thrown to skip a case. */
 class Skip extends Error {}
@@ -65,7 +65,7 @@ class Skip extends Error {}
  * @param {string} text The text.
  * @returns {?string} The error line, or `null`.
  */
-function refusalOf(fvi, text) {
+function errorLineOf(fvi, text) {
   const result = spawnSync(
     'node', [fvi, '--read-format=fvj1:whole-file', '--write-format=compact'],
     { input: `${text}\n`, encoding: 'utf-8' });
@@ -95,13 +95,13 @@ function caseTextOf(fvi, entry) {
     }
   }
 
-  const refusal = refusalOf(fvi, entry.text);
+  const errorLine = errorLineOf(fvi, entry.text);
 
-  if (refusal !== null) {
-    if (KNOWN_REFUSAL_REGEX.test(refusal)) {
-      throw new Skip(`refused by design: ${refusal}`);
+  if (errorLine !== null) {
+    if (EXPECTED_ERROR_REGEX.test(errorLine)) {
+      throw new Skip(`an error by design: ${errorLine}`);
     }
-    throw new Error(`Finding: refused, but not by design: ${entry.name}\n  ${refusal}`);
+    throw new Error(`Finding: an error, but not by design: ${entry.name}\n  ${errorLine}`);
   }
 
   const match = /^fid1:([A-Za-z0-9_-]+)$/.exec(entry.hash.string);
