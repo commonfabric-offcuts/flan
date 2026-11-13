@@ -1,7 +1,7 @@
 #
 # The grammar of `--read-format` and `--write-format`: formats, variants, a
 # variant list alone meaning `fval1:` and the list (on writing only), and the
-# rejects.
+# usage errors (exit status 2).
 #
 
 value.fval:
@@ -140,9 +140,9 @@ fval1:{a:[1,2]}
 --
 
 #
-# Rejects: an unknown format or variant, an empty item, a repeat, both
-# indentation variants, variants on `fvj1`, `prefixed` on `json` or `debug`,
-# and a variant on `--read-format`.
+# Usage errors (exit status 2): an unknown format or variant, an empty item, a
+# repeat, both indentation variants, variants on `fvj1`, `prefixed` on `json` or
+# `debug`, and a variant on `--read-format`.
 #
 
 $ fvi --write-format=xml < value.fval

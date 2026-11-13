@@ -141,7 +141,7 @@ describe('constructor', () => {
     ${{ from: null }}            | ${'a way in without an input'}
     ${{ from: 'socket' }}        | ${'an unknown way in'}
     ${{ to: 'tty' }}             | ${'an unknown way out'}
-  `('rejects $why', ({ change }) => {
+  `('throws for $why', ({ change }) => {
     expect(() => new CliBenchCase({ ...parts, ...change })).toThrow();
   });
 });

@@ -33,7 +33,7 @@ describe('Utf8.decode()', () => {
     expect(Utf8.decode(input)).toBe(text);
   });
 
-  test('rejects a non-array', () => {
+  test('throws an argument error for a non-array', () => {
     expect(() => Utf8.decode('abc')).toThrow(FabrivalArgumentError);
     expect(() => Utf8.problemOf([0x61])).toThrow(FabrivalArgumentError);
   });
@@ -89,7 +89,7 @@ describe('invalid UTF-8', () => {
 });
 
 describe('Utf8Problem', () => {
-  test('rejects a negative or non-integer part', () => {
+  test('throws an argument error for a negative or non-integer part', () => {
     expect(() => new Utf8Problem(-1, 1, 1)).toThrow(FabrivalArgumentError);
     expect(() => new Utf8Problem(0, 1.5, 1)).toThrow(FabrivalArgumentError);
     expect(() => new Utf8Problem(0, 1, 'x')).toThrow(FabrivalArgumentError);
@@ -97,7 +97,7 @@ describe('Utf8Problem', () => {
 });
 
 describe('a byte order mark', () => {
-  test('decodes to U+FEFF, which FVAL then rejects', () => {
+  test('decodes to U+FEFF, which is then a syntax error in FVAL', () => {
     const text = Utf8.decode(bytes(0xef, 0xbb, 0xbf, 0x31));
 
     expect(() => Fval1Parser.parseOne(text))
@@ -143,7 +143,7 @@ describe('Utf8.encode()', () => {
     expect([...Utf8.encode('􏿿')]).toStrictEqual([0xf4, 0x8f, 0xbf, 0xbf]);
   });
 
-  test('rejects a non-string', () => {
+  test('throws an argument error for a non-string', () => {
     expect(() => Utf8.encode(bytes(0x61))).toThrow(FabrivalArgumentError);
   });
 });
@@ -322,7 +322,7 @@ describe('Utf8.encodeInto()', () => {
     label                 | text           | target
     ${'non-string text'}  | ${bytes(0x61)} | ${new Uint8Array(4)}
     ${'non-array target'} | ${'a'}         | ${[0, 0, 0, 0]}
-  `('rejects a $label', ({ text, target }) => {
+  `('throws an argument error for a $label', ({ text, target }) => {
     expect(() => Utf8.encodeInto(text, target, 0, 4))
       .toThrow(FabrivalArgumentError);
   });

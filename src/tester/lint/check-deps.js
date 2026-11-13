@@ -24,8 +24,8 @@
  * * Every such import resolves to a file that exists.
  * * No circular dependencies, at the file level (and so also at the package
  *   level).
- * * A file imports another package only as `@this/<pkg>`, never a deeper
- *   path. (`@this/<pkg>/...` is also rejected.)
+ * * A file imports another package only as `@this/<pkg>`, never a deeper path.
+ *   (`@this/<pkg>/...` is also reported as a problem.)
  * * A file imports its own package's entry point only from `test/` or
  *   `bench/`; code imports its siblings as `#x/` or `#p/`.
  * * A package's `index.js` re-exports only its own `export/` files, or (for

@@ -128,7 +128,7 @@ describe('parse()', () => {
     ${'stderr:\nx\n--\n$ fvi\n--\n'}               | ${'a/a-1.txt:1: A file section may not be named `stderr`.'}
     ${'f.txt:\nx\n--\n'}                           | ${'a/a-1.txt: No commands.'}
     ${'b: values\n1\n--\n$ fvi\n--\n'}             | ${'a/a-1.txt:1: In the values of `b`: Not bytes or a string.'}
-  `('rejects a malformed file: $message', ({ body, message }) => {
+  `('throws for a malformed file: $message', ({ body, message }) => {
     const decode = (t) => {
       if (t.trim() === '1') {
         throw new Error('Not bytes or a string.');
@@ -163,7 +163,7 @@ describe('parse()', () => {
     expect(second.span).toStrictEqual({ start: 9, end: 10 });
   });
 
-  test('rejects a command continued past the end of the file', () => {
+  test('throws for a command continued past the end of the file', () => {
     expect(() => CaseFile.parse('a/a-1.txt', 'v.txt:\n1\n--\n$ fvi \\\n', values))
       .toThrow('a/a-1.txt:4: The command continues past the end of the file.');
   });

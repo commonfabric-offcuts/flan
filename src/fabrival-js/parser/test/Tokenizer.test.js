@@ -177,7 +177,7 @@ describe('CharStream', () => {
     expect(stream.position).toBe(2);
   });
 
-  test('takes a string or an iterator of chunks, and rejects anything else', () => {
+  test('takes a string or an iterator of chunks, and throws an argument error for anything else', () => {
     expect(() => new CharStream(123)).toThrow(FabrivalArgumentError);
     expect(() => new CharStream(() => 'x')).toThrow(FabrivalArgumentError);
     // An iterable is not an iterator.
@@ -194,7 +194,7 @@ describe('CharStream', () => {
     expect(new CharStream(chunkySource('xyz')).peek(2)).toBe('z');
   });
 
-  test('takes the `errors` read option, and rejects anything else', () => {
+  test('takes the `errors` read option, and throws an argument error for anything else', () => {
     expect(CharStream.optionsFrom({})).toStrictEqual({ errors: 'located' });
     expect(CharStream.optionsFrom({ errors: 'minimal' }))
       .toStrictEqual({ errors: 'minimal' });

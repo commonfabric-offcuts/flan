@@ -97,12 +97,12 @@ describe('ReadFormat', () => {
     ${'string:whole-file,null-separated'}  | ${'`--read-format` cannot combine `whole-file` with `null-separated`.'}
     ${'string:newline-separated,null-separated'} | ${'`--read-format` cannot combine `newline-separated` with `null-separated`.'}
     ${'string:null-terminated,newline-terminated,null-separated'} | ${'`--read-format` cannot combine `null-terminated` with `newline-terminated`.'}
-  `('rejects `$text`', ({ text, message }) => {
+  `('throws an argument error for `$text`', ({ text, message }) => {
     expect(() => ReadFormat.parse(text)).toThrow(FabrivalArgumentError);
     expect(() => ReadFormat.parse(text)).toThrow(message);
   });
 
-  test('rejects a non-string', () => {
+  test('throws an argument error for a non-string', () => {
     expect(() => ReadFormat.parse(null)).toThrow(FabrivalArgumentError);
   });
 });

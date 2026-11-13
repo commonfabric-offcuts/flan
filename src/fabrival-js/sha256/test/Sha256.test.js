@@ -80,7 +80,7 @@ describe('Sha256', () => {
       expect(digest.length).toBe(32);
     });
 
-    test('rejects a non-byte-array', () => {
+    test('throws an argument error for a non-byte-array', () => {
       expect(() => Sha256.digest('abc')).toThrow(FabrivalArgumentError);
       expect(() => Sha256.create().update([1, 2]))
         .toThrow(FabrivalArgumentError);

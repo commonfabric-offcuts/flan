@@ -428,7 +428,7 @@ describe('--read-format=string', () => {
     ${'null-terminated'}    | ${'a\u0000b'}   | ${'"a"\n'}      | ${'1:4'}
     ${'null-terminated'}    | ${'a\nb'}       | ${''}           | ${'2:2'}
     ${'null-terminated'}    | ${'a\n\u0000b'} | ${'"a\\n"\n'}   | ${'2:3'}
-  `('rejects $text with `$variant`, after the complete strings', ({ variant, text, stdout, location }) => {
+  `('exits with status 1 for $text with `$variant`, after the complete strings', ({ variant, text, stdout, location }) => {
     const what = variant.startsWith('newline') ? 'a newline' : 'a null';
     const args = [`--read-format=string:${variant}`, ...compact];
 
@@ -715,7 +715,7 @@ describe('--write-format', () => {
     ${'--read-format=fval'}          | ${'Unknown read format: `fval`.'}
     ${'--read-format=fval1:compact'} | ${'Unknown read-format variant: `compact`.'}
     ${'--read-format'}               | ${'`--read-format` needs a format.'}
-  `('rejects `$option` as a usage error', ({ option, message }) => {
+  `('exits with status 2 for `$option`, a usage error', ({ option, message }) => {
     const result = run([option, '--read-from=in.fval'], { 'in.fval': '1' });
 
     expect(result.status).toBe(2);

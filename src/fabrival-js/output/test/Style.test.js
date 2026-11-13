@@ -82,7 +82,7 @@ describe('Style', () => {
     expect(() => base.layer(null)).toThrow(FabrivalArgumentError);
   });
 
-  test('rejects malformed parts', () => {
+  test('throws an argument error for malformed parts', () => {
     expect(() => new Style(null)).toThrow(FabrivalArgumentError);
     expect(() => new Style({ bold: 1 })).toThrow(FabrivalArgumentError);
     expect(() => new Style({ dim: 'yes' })).toThrow(FabrivalArgumentError);

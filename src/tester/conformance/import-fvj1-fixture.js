@@ -506,7 +506,7 @@ function reencodeOf(fvi, text) {
     ['--read-format=fvj1:whole-file', '--write-format=fvj1'], text);
 
   if (result.status !== 0) {
-    throw new Error(`fvi refused a probed text:\n${result.stderr}`);
+    throw new Error(`fvi reported an error for a probed text:\n${result.stderr}`);
   }
 
   return result.stdout.trimEnd();
@@ -523,7 +523,7 @@ function compactOf(fvi, text) {
   const result = runFvi(fvi, ['--read-format=fval1:whole-file', '--write-format=compact'], text);
 
   if (result.status !== 0) {
-    throw new Error(`fvi refused an expected value:\n${result.stderr}`);
+    throw new Error(`fvi reported an error for an expected value:\n${result.stderr}`);
   }
 
   return result.stdout;
@@ -638,7 +638,7 @@ function main() {
   const rejects   = new CaseWriter();
   const skipped   = [];
 
-  rejects.comment('Generated from the labs FVJ1 conformance fixture: the texts it refuses. Regenerate with scripts/dev-sync-labs-fixtures.');
+  rejects.comment('Generated from the labs FVJ1 conformance fixture: the texts it marks `refused`, whose reading is an error. Regenerate with scripts/dev-sync-labs-fixtures.');
   const notes     = [];
   const ahead     = [];
   const findings  = [];
@@ -689,15 +689,15 @@ function main() {
             ahead.push(`${c.name}: ${reason}`);
           } else {
             findings.push(
-              `allowance no longer needed: ${c.name} (fvi refuses it)`);
+              `allowance no longer needed: ${c.name} (fvi reports an error for it)`);
           }
           continue;
         } else if (stderr === null) {
           const tag = topLevelTag(c.text);
           if (tag && LABS_INSTANCE_TAGS.has(tag)) {
-            throw new Skip(`refused in labs for \`${tag}\`, an unknown tag here`);
+            throw new Skip(`an error in labs for \`${tag}\`, an unknown tag here`);
           }
-          findings.push(`${c.name}: the fixture refuses this text but fvi accepts it: ${c.text}`);
+          findings.push(`${c.name}: the fixture marks this text \`refused\` but fvi reads it without an error: ${c.text}`);
           continue;
         }
 
@@ -709,7 +709,7 @@ function main() {
           CaseWriter.fviCommand(['--read-format=fvj1:whole-file'], name),
           { stdout: '', stderr, status: 1 });
       } else {
-        throw new Error(`Entry with neither probes nor refused: ${c.name}`);
+        throw new Error(`Entry with neither \`probes\` nor \`refused\`: ${c.name}`);
       }
     } catch (e) {
       if (e instanceof Skip) {
@@ -722,7 +722,7 @@ function main() {
 
   for (const name of unseen) {
     findings.push(
-      `allowance no longer needed: ${name} (no such refused entry)`);
+      `allowance no longer needed: ${name} (no such \`refused\` entry)`);
   }
 
   mkdirSync(outDir, { recursive: true });

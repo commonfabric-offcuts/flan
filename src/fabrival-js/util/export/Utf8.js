@@ -39,15 +39,14 @@ export class Utf8 {
   }
 
   /**
-   * Encodes text as UTF-8, generalized to WTF-8: an unpaired surrogate (a
-   * code unit in the range `U+D800` through `U+DFFF` with no partner) is
-   * encoded as the three bytes UTF-8 would use for a code point of that
-   * value, rather than being replaced or rejected. Text with no unpaired
-   * surrogate encodes exactly as UTF-8. This is the encoding the `fid1`
-   * hash byte stream requires for strings. The host's `TextEncoder` does
-   * the encoding where there is one (`HostUtf8Encoder`), and a loop in plain
-   * ECMAScript does it elsewhere (`PortableUtf8Encoder`); both give the same
-   * bytes.
+   * Encodes text as UTF-8, generalized to WTF-8: an unpaired surrogate (a code
+   * unit in the range `U+D800` through `U+DFFF` with no partner) is encoded as
+   * the three bytes UTF-8 would use for a code point of that value, rather than
+   * being replaced or being an error. Text with no unpaired surrogate encodes
+   * exactly as UTF-8. This is the encoding the `fid1` hash byte stream requires
+   * for strings. The host's `TextEncoder` does the encoding where there is one
+   * (`HostUtf8Encoder`), and a loop in plain ECMAScript does it elsewhere
+   * (`PortableUtf8Encoder`); both give the same bytes.
    *
    * @param {string} text The text.
    * @returns {Uint8Array} The bytes.

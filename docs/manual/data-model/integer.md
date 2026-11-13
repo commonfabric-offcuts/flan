@@ -31,9 +31,9 @@ An integer is a token: no whitespace is allowed inside it.
   case are both accepted for the `b`.
 * A prefix must be followed by at least one digit (`0x` and `0b` alone are
   syntax errors).
-* Unnecessary leading zeros on decimal numbers are a syntax error: `007`, `00`,
-  and `-01` are rejected. Leading zeros after a `0x` or `0b` prefix are fine
-  (e.g. `0x00ff`).
+* Unnecessary leading zeros on decimal numbers are a syntax error, as in `007`,
+  `00`, and `-01`. Leading zeros after a `0x` or `0b` prefix are fine (e.g.
+  `0x00ff`).
 * `_` is accepted in the middle of a number (for spacing), but not at the start
   or the end. It is allowed directly after a `0x` or `0b` prefix (`0x_ff`), but
   the prefix must still be followed by at least one digit (`0x_` is a syntax

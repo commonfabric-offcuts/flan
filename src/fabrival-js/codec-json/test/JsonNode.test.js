@@ -26,7 +26,7 @@ describe('JsonNode and JsonEntry', () => {
     expect(Object.isFrozen(entry)).toBe(true);
   });
 
-  test('reject bad parts', () => {
+  test('throws an argument error for bad parts', () => {
     const one      = new JsonNode('number', 1, at);
     const notNodes = [1];
     const notEntry = [{ key: 'a' }];

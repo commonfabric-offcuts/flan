@@ -35,7 +35,7 @@ describe('PaletteOverride', () => {
     expect(override.light?.entries).toStrictEqual([]);
   });
 
-  test('rejects a mode key mixed with other keys, by message', () => {
+  test('throws an argument error for a mode key mixed with other keys, by message', () => {
     expect(() => read('{ light: {}, string: { color: "red" } }'))
       .toThrow('A per-mode palette record may only have the keys `light` and `dark`; got `string`.');
     expect(() => read('{ string: { color: "red" }, dark: {} }'))

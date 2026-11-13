@@ -154,7 +154,7 @@ describe('Fid1', () => {
     expect(hash.equals(value._model_hashUsing(sym('fid1')))).toBe(true);
   });
 
-  test('rejects a non-value', () => {
+  test('throws an argument error for a non-value', () => {
     expect(() => Fid1.streamOf('hello')).toThrow(FabrivalArgumentError);
     expect(() => Fid1.hash(null)).toThrow(FabrivalArgumentError);
   });

@@ -79,7 +79,7 @@ describe('FabricKeyPair', () => {
     expect(kp.equals(new FabricKeyPair('Ed25519', bytes(2), bytes(1)))).toBe(false);
   });
 
-  test('rejects bad parts', () => {
+  test('throws an argument error for bad parts', () => {
     expect(() => new FabricKeyPair('', bytes(1), bytes(2))).toThrow(FabrivalArgumentError);
     expect(() => new FabricKeyPair(1, bytes(1), bytes(2)))
       .toThrow(FabrivalArgumentError);
@@ -140,7 +140,7 @@ describe('FabricUnavailable', () => {
     ${['error', null, 'x']}
     ${['error', 'bogus']}
     ${[1]}
-  `('rejects $args', ({ args }) => {
+  `('throws an argument error for $args', ({ args }) => {
     expect(() => new FabricUnavailable(...args)).toThrow(FabrivalArgumentError);
   });
 });

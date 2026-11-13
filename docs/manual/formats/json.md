@@ -114,8 +114,8 @@ comments to write, with one exception: the `prefixed` variant, which only
 `jsonc` takes, starts the output with the mode-line comment `// -*- jsonc -*-`
 on a line of its own, once, before the first value (and not at all when there is
 no value to write). A `jsonc` reader takes that line as the comment it is, so
-`jsonc:prefixed` output round-trips through `--read-format=jsonc`; a `json`
-reader rejects it.
+`jsonc:prefixed` output round-trips through `--read-format=jsonc`; for a `json`
+reader it is a syntax error.
 
 ```
 $ fvi --write-format=json <<<'{ a: 1., b: "é\n", c: [true, null], d: {} }'

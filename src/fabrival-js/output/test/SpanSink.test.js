@@ -38,7 +38,7 @@ describe('SpanSink', () => {
     ]);
   });
 
-  test('rejects a piece with a newline in it', () => {
+  test('throws an argument error for a piece with a newline in it', () => {
     expect(() => new SpanSink().emit(SpanKind.STRING, 'a\nb')).toThrow();
   });
 

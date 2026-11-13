@@ -188,7 +188,7 @@ describe('SyncIoUtil.writeAll()', () => {
     expect(write.remaining()).toBe(0);
   });
 
-  test('rejects bad arguments', () => {
+  test('throws an argument error for bad arguments', () => {
     const noop = () => 0;
 
     expect(() => SyncIoUtil.writeAll('x', noop, noop))
@@ -235,7 +235,7 @@ describe('SyncIoUtil.readSome()', () => {
     expect(run).toThrow('EIO');
   });
 
-  test('rejects bad arguments', () => {
+  test('throws an argument error for bad arguments', () => {
     expect(() => SyncIoUtil.readSome(null, () => 0))
       .toThrow(FabrivalArgumentError);
     expect(() => SyncIoUtil.readSome(() => 0, null))

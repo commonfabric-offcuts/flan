@@ -66,7 +66,7 @@ describe('Color', () => {
     expect(new Color({ name: 'red', index: 200 }).rgb).toBe('ff00d7');
   });
 
-  test('rejects malformed parts', () => {
+  test('throws an argument error for malformed parts', () => {
     expect(() => new Color({})).toThrow('Invalid color: no depth given.');
     expect(() => new Color({ name: 'florp' }))
       .toThrow('Unknown color name: `florp`.');
@@ -96,7 +96,7 @@ describe('Color', () => {
     expect(Color.fromValue(parse('{ rgb: "#0c0" }')).name).toBe('green');
   });
 
-  test('rejects a value which is not a color, by message', () => {
+  test('throws an argument error for a value which is not a color, by message', () => {
     const bad = (text, message) => {
       expect(() => Color.fromValue(parse(text))).toThrow(message);
     };

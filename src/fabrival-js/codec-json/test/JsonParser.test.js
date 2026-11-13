@@ -149,7 +149,7 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
     ${'{"a": 1'}              | ${'1:8: Expected `,` or `}`.'}
     ${'fval1: 1'}             | ${'1:1: Unexpected word: `fval1`.'}
     ${'#0b64[x:AQID]'}        | ${'1:1: Unexpected character: `#`.'}
-  `('rejects $text', ({ text, message }) => {
+  `('throws a syntax error for $text', ({ text, message }) => {
     expect(() => Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
     expect(() => Parser.parseOne(text)).toThrow(message);
   });
@@ -233,7 +233,7 @@ describe('JsoncParser', () => {
     ${'[1,] // c'}     | ${'1:4: Unexpected token `]`; expected a value.'}
     ${'# c\n1'}        | ${'1:1: Unexpected character: `#`.'}
     ${'// c'}          | ${'1:5: Expected a value; found none.'}
-  `('rejects $text', ({ text, message }) => {
+  `('throws a syntax error for $text', ({ text, message }) => {
     expect(() => JsoncParser.parseOne(text)).toThrow(message);
   });
 
@@ -255,7 +255,7 @@ describe('JsonParser', () => {
     ${'1 // c'}        | ${'1:3: Unexpected character: `/`.'}
     ${'/* c */ 1'}     | ${'1:1: Unexpected character: `/`.'}
     ${'[1, /* c */ 2]'} | ${'1:5: Unexpected character: `/`.'}
-  `('rejects comments: $text', ({ text, message }) => {
+  `('throws a syntax error for comments: $text', ({ text, message }) => {
     expect(() => JsonParser.parseOne(text)).toThrow(message);
   });
 });

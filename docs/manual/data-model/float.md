@@ -44,8 +44,8 @@ A float is a token: no whitespace is allowed inside it.
   [`Number out of range`](../flan/errors.md#json-syntax-errors). Subnormal
   values are in range (`5e-324`, `1e-320`), and a literal with no nonzero
   digit before its exponent is zero whatever the exponent (`0.000e-400`).
-* Unnecessary leading zeros are a syntax error: `01.0` and `00.5` are rejected,
-  while `0.5` and `0.` are fine.
+* Unnecessary leading zeros are a syntax error, as in `01.0` and `00.5`, while
+  `0.5` and `0.` are fine.
 * `_` is accepted in the middle of a number (for spacing), but not at the start
   or the end. It may appear between any two characters of the number, not just
   between digits: `1_.5`, `1._5`, and `1_e5` are all accepted. This is looser

@@ -20,7 +20,7 @@ describe('Span', () => {
       .toThrow('A span of kind `indent` cannot hold a newline.');
   });
 
-  test('rejects a bad kind or text', () => {
+  test('throws an argument error for a bad kind or text', () => {
     expect(() => new Span('string', 'x')).toThrow(FabrivalArgumentError);
     expect(() => new Span(SpanKind.STRING, 1)).toThrow(FabrivalArgumentError);
   });

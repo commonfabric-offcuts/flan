@@ -22,7 +22,7 @@ describe('FabricBytes.copyInto()', () => {
     expect([...target]).toStrictEqual([0]);
   });
 
-  test('rejects a non-array target', () => {
+  test('throws an argument error for a non-array target', () => {
     expect(() => bytes.copyInto([])).toThrow(FabrivalArgumentError);
   });
 
@@ -34,7 +34,7 @@ describe('FabricBytes.copyInto()', () => {
     ${[new Uint8Array(4)]}
     ${[new Uint8Array(5), 1]}
     ${[new Uint8Array(5), 0.5]}
-  `('rejects out-of-range arguments $args', ({ args }) => {
+  `('throws an argument error for out-of-range arguments $args', ({ args }) => {
     expect(() => bytes.copyInto(...args)).toThrow(FabrivalArgumentError);
   });
 
@@ -127,7 +127,7 @@ describe('FabricBytes._unsafe_adoptBytes()', () => {
     expect(() => new Uint8Array(empty.buffer)).not.toThrow();
   });
 
-  test('rejects a non-array', () => {
+  test('throws an argument error for a non-array', () => {
     expect(() => FabricBytes._unsafe_adoptBytes([1, 2]))
       .toThrow(FabrivalArgumentError);
   });
@@ -141,7 +141,7 @@ describe('string-taking constructors', () => {
     expect(new FabricSymbol('Abc@1').equals(new FabricSymbol(tag))).toBe(true);
   });
 
-  test('reject other things', () => {
+  test('throws an argument error for other things', () => {
     expect(() => new FabricSymbol(123)).toThrow(FabrivalArgumentError);
   });
 });
@@ -155,7 +155,7 @@ describe('tag-taking constructors', () => {
     expect(new FabricHash(tag, bytes).tag).toBe(tag);
   });
 
-  test('reject any other tag, a string included', () => {
+  test('throws an argument error for any other tag, a string included', () => {
     const bytes = new FabricBytes(new Uint8Array([1]));
 
     for (const tag of [null, undefined, 'Abc@1', new FabricString('Abc@1')]) {

@@ -13,7 +13,7 @@ describe('Base64UrlProblem', () => {
     expect(Object.isFrozen(bad)).toBe(true);
   });
 
-  test('rejects an unknown kind or a mismatched character', () => {
+  test('throws an argument error for an unknown kind or a mismatched character', () => {
     expect(() => new Base64UrlProblem('bogus'))
       .toThrow(FabrivalArgumentError);
     expect(() => new Base64UrlProblem('badCharacter'))
