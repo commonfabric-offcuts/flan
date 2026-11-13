@@ -222,10 +222,13 @@ wrong `@param` type, a missing `@returns`, or a member used that the declared
 type lacks is reported. Type syntax inside the braces is TypeScript's:
 `typeof X` for a class as a value, `ReadonlyArray<T>` for a frozen array,
 `?T` for nullable, `import('#p/X').T` for a type from another module, and
-`@typedef` for a named shape. Closure's `function(new:X)` is not used. The
-source never carries inline type assertions or `@ts-` comments; the
-diagnostics whose only fix would be one of those are suppressed by policy in
-`src/tester/typecheck/filter-diagnostics.js`.
+`@typedef` for a named shape. Closure's `function(new:X)` is not used. An
+inline type assertion, `/** @type {X} */ (expr)`, is acceptable where the
+compiler cannot follow what the code establishes. The source carries no `@ts-`
+comments. A few patterns of diagnostic, each instance of which only an inline
+annotation would silence, are suppressed as a whole by policy in
+`src/tester/typecheck/filter-diagnostics.js`, rather than annotated at each
+instance.
 
 ## Canonical order of items in a class declaration
 

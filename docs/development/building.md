@@ -505,13 +505,15 @@ script touches nothing in `src/`, and no TypeScript syntax appears in the
 source.
 
 `src/tester/typecheck/filter-diagnostics.js` filters the diagnostics.
-A diagnostic is kept, and fails the check, unless its only possible fix would
-be an inline annotation in the source (a cast or a `@ts-expect-error`), which
-the project does not use. The suppressed categories, each explained in that
-script's header, are: the `typeName`-dispatch pattern (a member of a specific
-value class used after the type has been checked by name), deliberate misuse
-in tests (wrong argument types or counts passed to assert a rejection), and
-nullability the compiler cannot see past (a `catch` binding, `codePointAt()`).
+A diagnostic is kept, and fails the check, unless it is in a suppressed
+category: a pattern each instance of which only an inline annotation in the
+source (a cast or a `@ts-expect-error`) would fix, suppressed as a whole rather
+than annotated at each instance. The suppressed categories, each explained in
+that script's header, are: the `typeName`-dispatch pattern (a member of a
+specific value class used after the type has been checked by name), deliberate
+misuse in tests (wrong argument types or counts passed to assert a rejection),
+and nullability the compiler cannot see past (a `catch` binding,
+`codePointAt()`).
 A property that exists on no value class, a wrong argument in library code,
 and a wrong JSDoc annotation are all kept.
 

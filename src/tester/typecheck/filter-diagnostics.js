@@ -9,10 +9,11 @@
  * to find the value classes; `<baseline-file>` is the ratchet (see below). The
  * script reads the compiler's output from stdin.
  *
- * Policy. A diagnostic is kept, and fails the check, unless its only possible
- * fix would be an inline type annotation in the source (a cast comment or a
- * `@ts-expect-error`), which the source never carries. Each suppressed
- * category:
+ * Policy. A diagnostic is kept, and fails the check, unless it is in a
+ * suppressed category: a pattern each instance of which only an inline type
+ * annotation in the source (a cast comment or a `@ts-expect-error`) would fix,
+ * suppressed as a whole rather than annotated at each instance. Each
+ * suppressed category:
  *
  * * `dispatch`: TS2339/TS2551 "Property 'X' does not exist on type 'T'" where
  *   `X` is a member (getter, method, field, or static) of some value class in
