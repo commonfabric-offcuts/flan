@@ -7,7 +7,7 @@ const palette = new Palette([
   ['key',     new Style({ bold: true })],
   ['string',  new Style({ color: Color.GREEN })],
   ['symbol',  new Style({ bold: true, dim: true, color: Color.CYAN })],
-  ['bytes', new Style({ dim: true, color: new Color({ rgb: 'a6e22e' }) })]
+  ['blob', new Style({ dim: true, color: new Color({ rgb: 'a6e22e' }) })]
 ]);
 
 const spans = [
@@ -61,7 +61,7 @@ describe('AnsiRenderer', () => {
   });
 
   test('writes a derived color at each depth', () => {
-    const bytes = [new Span(SpanKind.BYTES, 'AQ')];
+    const bytes = [new Span(SpanKind.BLOB, 'AQ')];
 
     expect(new AnsiRenderer('ansi16', palette).render(bytes))
       .toBe(`${ESC}[2;33mAQ${ESC}[0m`);
@@ -106,7 +106,7 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, '['),
       new Span(SpanKind.WHITESPACE, '\n'),
       new Span(SpanKind.INDENT, '  '),
-      new Span(SpanKind.INTEGER, '1'),
+      new Span(SpanKind.INT, '1'),
       new Span(SpanKind.WHITESPACE, ' '),
       new Span(SpanKind.WHITESPACE, '\n'),
       new Span(SpanKind.PUNCTUATION, ']')
@@ -137,13 +137,13 @@ describe('AnsiRenderer', () => {
     expect(new AnsiRenderer('ansi16', margin).width).toBe(80);
     expect(new AnsiRenderer('ansi16', margin).render([]).length).toBe(0);
     expect(new AnsiRenderer('ansi16', margin, { width: 3 })
-      .render([new Span(SpanKind.INTEGER, '1')]))
+      .render([new Span(SpanKind.INT, '1')]))
       .toBe(`1${pad(2)}`);
   });
 
   test('pads nothing when the right margin has no background', () => {
     const bold = new Palette([['rightMargin', new Style({ bold: true })]]);
-    const one  = [new Span(SpanKind.INTEGER, '1')];
+    const one  = [new Span(SpanKind.INT, '1')];
 
     expect(new AnsiRenderer('ansi16', bold, { width: 10 }).render(one)).toBe('1');
     expect(new AnsiRenderer('ansi16', palette, { width: 10 }).render(one))
@@ -157,7 +157,7 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, '['),
       new Span(SpanKind.WHITESPACE, '\n'),
       new Span(SpanKind.INDENT, '  '),
-      new Span(SpanKind.INTEGER, '1'),
+      new Span(SpanKind.INT, '1'),
       new Span(SpanKind.WHITESPACE, '\n'),
       new Span(SpanKind.PUNCTUATION, ']')
     ];
@@ -188,7 +188,7 @@ describe('AnsiRenderer', () => {
       ['border',      new Style({ background: Color.WHITE })],
       ['rightMargin', new Style({ background: Color.CYAN })]
     ]);
-    const one  = [new Span(SpanKind.INTEGER, '1')];
+    const one  = [new Span(SpanKind.INT, '1')];
     const edge = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
 
     expect(new AnsiRenderer('ansi16', bordered, { width: 6 }).render(one)).toBe(
@@ -315,7 +315,7 @@ describe('AnsiRenderer', () => {
 
   test('draws no border for a `default` background alone', () => {
     const pal = new Palette([['default', new Style({ background: Color.WHITE })]]);
-    const one = [new Span(SpanKind.INTEGER, '1')];
+    const one = [new Span(SpanKind.INT, '1')];
 
     expect(new AnsiRenderer('ansi16', pal, { width: 3 }).render(one))
       .toBe(`${ESC}[47m1${ESC}[0m${ESC}[47m  ${ESC}[0m`);
@@ -360,7 +360,7 @@ describe('display width', () => {
 
 describe('wrapping at piece edges', () => {
   const pal     = new Palette([
-    ['integer', new Style({ color: Color.BLUE })],
+    ['int', new Style({ color: Color.BLUE })],
     ['string',  new Style({ color: Color.GREEN })]
   ]);
   const str     = (t) => new Span(SpanKind.STRING, t);
@@ -399,7 +399,7 @@ describe('wrapping at piece edges', () => {
     const array = [new Span(SpanKind.PUNCTUATION, '[')];
 
     for (const digit of ['1', '2', '3', '4', '5', '6']) {
-      array.push(new Span(SpanKind.INTEGER, digit),
+      array.push(new Span(SpanKind.INT, digit),
         new Span(SpanKind.PUNCTUATION, ','),
         new Span(SpanKind.WHITESPACE, ' '));
     }

@@ -7,24 +7,24 @@ one.fval:
 1
 --
 
-integer-bold-red.fval:
-{ integer: { bold: true, dim: null, color: "red", background: null } }
+int-bold-red.fval:
+{ int: { bold: true, dim: null, color: "red", background: null } }
 --
 
 prefixed.fval:
-fval1: { integer: { bold: true, dim: null, color: "red", background: null } }
+fval1: { int: { bold: true, dim: null, color: "red", background: null } }
 --
 
 per-mode.fval:
 {
-  light: { integer: { bold: null, dim: null, color: "green", background: null } },
-  dark: { integer: { bold: true, dim: null, color: "red", background: null } }
+  light: { int: { bold: null, dim: null, color: "green", background: null } },
+  dark: { int: { bold: true, dim: null, color: "red", background: null } }
 }
 --
 
 commented.fval:
 // a comment
-{ integer: { bold: true, dim: null, color: "red", background: null } } // another
+{ int: { bold: true, dim: null, color: "red", background: null } } // another
 --
 
 not-a-style.fval:
@@ -35,7 +35,7 @@ not-a-record.fval:
 [1, 2]
 --
 
-integer-color.fval:
+int-color.fval:
 { string: { color: 28 } }
 --
 
@@ -60,7 +60,7 @@ two-values.fval:
 #
 
 $ fvi --write-format=compact --tty-color=on:ansi16 \
-  --tty-color-palette=@integer-bold-red.fval < one.fval | quote
+  --tty-color-palette=@int-bold-red.fval < one.fval | quote
 "\e[1;31m1\e[0m\n"
 --
 
@@ -144,10 +144,10 @@ Try `fvi --help`.
 exit 2
 
 # A 256-color index is the string `xterm<N>`, with `<N>` at most 255.
-$ fvi --tty-color=on --tty-color-palette=@integer-color.fval < one.fval
+$ fvi --tty-color=on --tty-color-palette=@int-color.fval < one.fval
 --
 stderr:
-fvi: --tty-color-palette: integer-color.fval: Invalid color: a value of type `int` is not a color.
+fvi: --tty-color-palette: int-color.fval: Invalid color: a value of type `int` is not a color.
 Try `fvi --help`.
 --
 exit 2

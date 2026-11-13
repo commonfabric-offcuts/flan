@@ -28,7 +28,7 @@ describe('Span', () => {
   test('joins text', () => {
     const spans = [
       new Span(SpanKind.PUNCTUATION, '['),
-      new Span(SpanKind.INTEGER, '1'),
+      new Span(SpanKind.INT, '1'),
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 

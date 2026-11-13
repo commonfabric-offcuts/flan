@@ -204,7 +204,7 @@ value built through the library, on the same engine as the binary.
   indented. The value and the input text it keeps take about half, and most
   of the rest is memory the engine has taken and not yet reclaimed or used.
 * **A single long token.** A string literal, a run of hex or base64 digits in a
-  `blob` or `hash` value or an FVJ1 state, or an integer literal is read in
+  `blob` or `hash` value or an FVJ1 state, or an `int` literal is read in
   time and memory in proportion to its length: the heap grows by at most a few
   bytes per character of the text while it is read: about 1.5 for a string of
   ASCII characters and for the digits of a `blob` or `hash` value broken up by
@@ -212,7 +212,7 @@ value built through the library, on the same engine as the binary.
   to 6 otherwise (for a string dense with escapes, or for an FVJ1 `BigInt@1`
   state, which is converted through hex digits). A 64 MB token of any of these
   kinds reads in at most a few seconds and under 1 GiB. Every token is bounded
-  by the engine's strings, and an integer literal also by its `bigint`s (below).
+  by the engine's strings, and an `int` literal also by its `bigint`s (below).
   An unterminated string that runs on through a large input is reported as
   `Unterminated string.` at the end of the input if the input ends before the
   literal passes the bound on strings, and otherwise is a syntax error for its

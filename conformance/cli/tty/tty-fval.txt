@@ -108,13 +108,13 @@ test-palette.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -124,7 +124,7 @@ test-palette.fval:
 }
 --
 
-string-rgb-integer-index.fval:
+string-rgb-int-index.fval:
 // The test palette with an RGB string and a 256-color index.
 {
   default: { bold: null, dim: null, color: null, background: null },
@@ -134,13 +134,13 @@ string-rgb-integer-index.fval:
   // under test:
   string: { bold: null, dim: null, color: "#a6e22e", background: null },
   // under test:
-  integer: { bold: null, dim: null, color: "xterm200", background: null },
+  int: { bold: null, dim: null, color: "xterm200", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -150,7 +150,7 @@ string-rgb-integer-index.fval:
 }
 --
 
-string-bright-integer-index.fval:
+string-bright-int-index.fval:
 // The test palette with a bright name and a 256-color index.
 {
   default: { bold: null, dim: null, color: null, background: null },
@@ -160,13 +160,13 @@ string-bright-integer-index.fval:
   // under test:
   string: { bold: null, dim: null, color: "brightGreen", background: null },
   // under test:
-  integer: { bold: null, dim: null, color: "xterm200", background: null },
+  int: { bold: null, dim: null, color: "xterm200", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -186,13 +186,13 @@ per-depth.fval:
   // under test:
   string: { bold: null, dim: null, color: { ansi16: "red", rgb: "#00cd00" }, background: null },
   // under test:
-  integer: { bold: true, dim: true, color: "xterm7", background: null },
+  int: { bold: true, dim: true, color: "xterm7", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -211,13 +211,13 @@ key-red.fval:
   // under test:
   key: { bold: true, dim: null, color: "red", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -236,13 +236,13 @@ default-bg-white.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -261,13 +261,13 @@ default-black-on-gray.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -285,13 +285,13 @@ whitespace-cyan.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   // under test:
   whitespace: { bold: null, dim: null, color: null, background: "cyan" },
@@ -311,13 +311,13 @@ string-bg-white.fval:
   key: { bold: true, dim: null, color: "blue", background: null },
   // under test:
   string: { bold: null, dim: null, color: "green", background: "white" },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -337,13 +337,13 @@ key-string-unset.fval:
   key: { bold: true, dim: null, color: null, background: null },
   // under test:
   string: { bold: null, dim: null, color: null, background: "white" },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -353,7 +353,7 @@ key-string-unset.fval:
 }
 --
 
-default-dim-bg-integer-bold.fval:
+default-dim-bg-int-bold.fval:
 // The test palette with `default` properties layered per property.
 {
   // under test:
@@ -363,13 +363,13 @@ default-dim-bg-integer-bold.fval:
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
   // under test:
-  integer: { bold: true, dim: null, color: "red", background: null },
+  int: { bold: true, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -387,13 +387,13 @@ margin-white.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -412,13 +412,13 @@ indent-cyan-margin-250.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   // under test:
@@ -438,13 +438,13 @@ margin-bold.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -463,13 +463,13 @@ border-white.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -489,13 +489,13 @@ border-blue-margin-white.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -516,13 +516,13 @@ border-white-margin-cyan.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   indent: { bold: null, dim: null, color: null, background: null },
@@ -543,13 +543,13 @@ continuation-red-indent-cyan.fval:
   delimiter: { bold: true, dim: null, color: null, background: null },
   key: { bold: true, dim: null, color: "blue", background: null },
   string: { bold: null, dim: null, color: "green", background: null },
-  integer: { bold: null, dim: null, color: "red", background: null },
+  int: { bold: null, dim: null, color: "red", background: null },
   float: { bold: null, dim: null, color: "brightRed", background: null },
   boolean: { bold: null, dim: null, color: "cyan", background: null },
   null: { bold: null, dim: null, color: "brightBlack", background: null },
   keyword: { bold: true, dim: true, color: null, background: null },
   type: { bold: null, dim: null, color: "brightBlue", background: null },
-  bytes: { bold: null, dim: null, color: "#c0c", background: null },
+  blob: { bold: null, dim: null, color: "#c0c", background: null },
   symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
   whitespace: { bold: null, dim: null, color: null, background: null },
   // under test:
@@ -656,17 +656,17 @@ void\e[0m \e[2m*\e[0m \e[38;2;205;0;0m3\e[0m\n    \e[1m]\e[0m\n  \e[1m]\e[0m\
 #
 
 $ fvi --write-format=compact --tty-color=on:xterm256 \
-  --tty-color-palette=@string-rgb-integer-index.fval < string-int.fval | quote
+  --tty-color-palette=@string-rgb-int-index.fval < string-int.fval | quote
 "\e[1m[\e[0m\e[38;5;148m\"s\"\e[0m\e[2m,\e[0m\e[38;5;200m1\e[0m\e[1m]\e[0m\n"
 --
 
 $ fvi --write-format=compact --tty-color=on:ansi16 \
-  --tty-color-palette=@string-rgb-integer-index.fval < string-int.fval | quote
+  --tty-color-palette=@string-rgb-int-index.fval < string-int.fval | quote
 "\e[1m[\e[0m\e[33m\"s\"\e[0m\e[2m,\e[0m\e[95m1\e[0m\e[1m]\e[0m\n"
 --
 
 $ fvi --write-format=compact --tty-color=on:rgb \
-  --tty-color-palette=@string-bright-integer-index.fval \
+  --tty-color-palette=@string-bright-int-index.fval \
   < string-int.fval | quote
 "\e[1m[\e[0m\e[38;2;0;255;0m\"s\"\e[0m\e[2m,\e[0m\e[38;2;255;0;215m1\e[0m\e[1m\
 ]\e[0m\n"
@@ -833,7 +833,7 @@ $ fvi --write-format=compact --tty-color=on:rgb \
 --
 
 $ fvi --write-format=compact --tty-color=on:xterm256 \
-  --tty-color-palette=@default-dim-bg-integer-bold.fval < a-1.fval | quote
+  --tty-color-palette=@default-dim-bg-int-bold.fval < a-1.fval | quote
 "\e[1;2;48;5;255m{\e[0m\e[1;2;38;5;4;48;5;255ma\e[0m\e[2;48;5;255m:\e[0m\
 \e[1;2;38;5;1;48;5;255m1\e[0m\e[1;2;48;5;255m}\e[0m\e[2;48;5;255m\
                                                                            \
@@ -1172,12 +1172,12 @@ $ fvi --write-format=compact --tty-color=on:ansi16 '--tty-color-palette={default
 \e[32m\"s\"\e[0m\e[37m]\e[0m\e[37m}\e[0m\n"
 --
 
-$ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=light '--tty-color-palette={ light: { string: { color: "red" } }, dark: { string: { color: "blue" }, integer: { bold: true } } }' \
+$ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=light '--tty-color-palette={ light: { string: { color: "red" } }, dark: { string: { color: "blue" }, int: { bold: true } } }' \
   < a-pair.fval | quote
 "{\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[31m\"s\"\e[0m]}\n"
 --
 
-$ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=dark '--tty-color-palette={ light: { string: { color: "red" } }, dark: { string: { color: "blue" }, integer: { bold: true } } }' \
+$ fvi --write-format=compact --tty-color=on:ansi16 --tty-color-mode=dark '--tty-color-palette={ light: { string: { color: "red" } }, dark: { string: { color: "blue" }, int: { bold: true } } }' \
   < a-pair.fval | quote
 "{\e[1;31ma\e[0m:[\e[1;94m1\e[0m,\e[34m\"s\"\e[0m]}\n"
 --

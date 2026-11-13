@@ -129,7 +129,7 @@ export class Fval1Writer {
         out.emit(SpanKind.KEYWORD, Fval1Writer.#HEX_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
         if (buffer.length !== 0) {
-          out.emit(SpanKind.BYTES,
+          out.emit(SpanKind.BLOB,
             Fval1Writer.#hexOf(buffer, 0, buffer.length));
         }
         out.emit(SpanKind.DELIMITER, ']');
@@ -145,7 +145,7 @@ export class Fval1Writer {
         out.emit(SpanKind.TYPE, tag);
         out.emit(SpanKind.PUNCTUATION, ':');
         if (payload !== '') {
-          out.emit(SpanKind.BYTES, payload);
+          out.emit(SpanKind.BLOB, payload);
         }
         out.emit(SpanKind.DELIMITER, ']');
         break;
@@ -303,11 +303,11 @@ export class Fval1Writer {
 
     if (payload.length > perLine) {
       // Lines of one group each.
-      out.emitLines(SpanKind.BYTES, payload, perLine, perLine, inner);
+      out.emitLines(SpanKind.BLOB, payload, perLine, perLine, inner);
       out.newline(indent);
     } else if (payload !== '') {
       out.emit(SpanKind.WHITESPACE, ' ');
-      out.emit(SpanKind.BYTES, payload);
+      out.emit(SpanKind.BLOB, payload);
     }
 
     out.emit(SpanKind.DELIMITER, ']');
@@ -418,7 +418,7 @@ export class Fval1Writer {
       }
 
       case 'int': {
-        out.emit(SpanKind.INTEGER, value.value.toString());
+        out.emit(SpanKind.INT, value.value.toString());
         return;
       }
 
@@ -466,7 +466,7 @@ export class Fval1Writer {
       if (spaced) {
         out.emit(SpanKind.WHITESPACE, ' ');
       }
-      out.emit(SpanKind.INTEGER, String(holes));
+      out.emit(SpanKind.INT, String(holes));
     }
   }
 
@@ -496,7 +496,7 @@ export class Fval1Writer {
         if (i !== 0) {
           out.emit(SpanKind.WHITESPACE, ' ');
         }
-        out.emit(SpanKind.BYTES, hex.slice(i, i + 8));
+        out.emit(SpanKind.BLOB, hex.slice(i, i + 8));
       }
     } else {
       // Whole lines, no more of them than a string can hold the digits of
@@ -510,7 +510,7 @@ export class Fval1Writer {
         const hex = Fval1Writer.#hexOf(
           bytes, i, Math.min(i + slice, bytes.length));
 
-        out.emitLines(SpanKind.BYTES, hex, perLine * 2, 8, inner);
+        out.emitLines(SpanKind.BLOB, hex, perLine * 2, 8, inner);
       }
 
       out.newline(indent);

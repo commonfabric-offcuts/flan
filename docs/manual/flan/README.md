@@ -197,8 +197,8 @@ written out instead.
 * `[key]` is the **bracket form**, the operator form of `."[]"(key)`: it
   looks up an element or property by key or index, as the method named `[]`
   does, so `value[1]` and `value."[]"(1)` are the same call. `string` and
-  `integer` are the ordinary FVAL syntaxes of a `string` and an `int`, so
-  `value["x"]` and `value[2]` are both well-formed.
+  `int` are the ordinary FVAL syntaxes for those types, so `value["x"]` and
+  `value[2]` are both well-formed.
 * `.name` is the **getter form**. It retrieves a named property of the value
   itself, such as its length or its type. Which getters a value has is a matter
   of its type: each type's page in the [data model](../data-model/README.md)
@@ -208,7 +208,7 @@ written out instead.
   form.
 * `.name(arguments)` is the **method form**. It applies a named method to the
   value, with zero or more arguments, each a literal (any value, not just a
-  string or integer; the method decides what it accepts). An argument may be
+  string or `int`; the method decides what it accepts). An argument may be
   a construction, which is evaluated, in the same environment, before the
   method is applied; an argument is not otherwise an expression, so a bare
   `(` there is a syntax error. Methods are likewise a matter of the value's
@@ -429,7 +429,7 @@ text of every runtime error is specified in the
 ## Grammar
 
 The syntax, in the [notation](../formats/fval1/README.md#notation) of the
-FVAL1 chapter. `identifier`, `string`, `integer`, and `value` are those of
+FVAL1 chapter. `identifier`, `string`, `int`, and `value` are those of
 FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
 `value`, except that within it the productions below from `element` on are
 Flan's own, in place of FVAL1's: an array's `element` and `hole`, a record's
@@ -446,13 +446,13 @@ expression     ::= base step*
 base           ::= variable | literal | "(" expression ")"
 variable       ::= identifier
 step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
-key            ::= string | integer
+key            ::= string | int
 name           ::= identifier | string
 arguments      ::= literal ("," literal)*
 
 part           ::= "(" expression ")"
 element        ::= value | hole | part
-hole           ::= "void" | "void" "*" (integer | part)
+hole           ::= "void" | "void" "*" (int | part)
 property       ::= (recordKey | part) ":" (value | part | "void")
 instance       ::= "#" (tag | part) formPayload
 formPayload    ::= "(" expression ")" | array | record

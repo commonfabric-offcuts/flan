@@ -1,7 +1,7 @@
 /**
  * Benchmark cases for `CharStream` and the tokenizers over it, by memory: a
  * text that is one long token (a string literal, a run of hex or base64
- * digits, an integer literal), read as `fvi` reads a file (in 64 KiB chunks,
+ * digits, an `int` literal), read as `fvi` reads a file (in 64 KiB chunks,
  * decoded as UTF-8 as they arrive) by the FVAL1, JSON, and FVJ1 parsers,
  * reported as the heap's peak growth while it is read, in bytes per
  * character of the text. A token spans many chunks, so this is what shows
@@ -87,7 +87,7 @@ const INPUTS = Object.freeze([
   inputOf('fval1-base64',         Fval1Parser, () => textOf('#0b64[', 'AQID', ']')),
   inputOf('fval1-base64-lines',   Fval1Parser, () => textOf('#0b64 [', `\n  ${'AQID'.repeat(12)}`, '\n]')),
   inputOf('fval1-hash',           Fval1Parser, () => textOf('#0b64[fid1:', 'AQID', ']')),
-  inputOf('fval1-integer-hex',    Fval1Parser, () => textOf('0x', 'f', '')),
+  inputOf('fval1-int-hex',        Fval1Parser, () => textOf('0x', 'f', '')),
   inputOf('json-string',          JsonParser,  () => textOf('"', 'a', '"')),
   inputOf('json-string-escapes',  JsonParser,  () => textOf('"', '\\u00e9', '"')),
   inputOf('fvj1-bytes',           Fvj1Parser,  () => textOf('fvj1:{"/Bytes@1":"', 'AQID', '"}')),

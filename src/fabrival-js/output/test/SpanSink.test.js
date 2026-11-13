@@ -14,14 +14,14 @@ describe('SpanSink', () => {
     const out = new SpanSink();
 
     out.emit(SpanKind.DELIMITER, '[');
-    out.emit(SpanKind.INTEGER, '1');
+    out.emit(SpanKind.INT, '1');
     out.emit(SpanKind.DELIMITER, ']');
 
     const spans = out.spans;
     expect(Object.isFrozen(spans)).toBe(true);
     expect(spans.every((s) => s instanceof Span)).toBe(true);
     expect(kindsOf(spans))
-      .toStrictEqual(['delimiter:[', 'integer:1', 'delimiter:]']);
+      .toStrictEqual(['delimiter:[', 'int:1', 'delimiter:]']);
   });
 
   test('makes a line end a newline span, then an indentation span if any', () => {
@@ -72,7 +72,7 @@ describe('SpanSink.emitLines()', () => {
         if (g !== 0) {
           out.emit(SpanKind.WHITESPACE, ' ');
         }
-        out.emit(SpanKind.BYTES, lineText.slice(g, g + groupLength));
+        out.emit(SpanKind.BLOB, lineText.slice(g, g + groupLength));
       }
     }
   }
@@ -91,7 +91,7 @@ describe('SpanSink.emitLines()', () => {
     const out      = new SpanSink();
     const expected = new SpanSink();
 
-    out.emitLines(SpanKind.BYTES, text, lineLength, groupLength, indentation);
+    out.emitLines(SpanKind.BLOB, text, lineLength, groupLength, indentation);
     referenceLines(expected, text, lineLength, groupLength, indentation);
     expect(kindsOf(out.spans)).toStrictEqual(kindsOf(expected.spans));
   });

@@ -229,7 +229,7 @@ Each of these is located at the start of the offending token.
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected.
   Includes a keyword run together with more word characters, such as
   `truefalse`.
-* `Invalid number: `<token>`.` -- A number token which is not a valid integer
+* `Invalid number: `<token>`.` -- A number token which is not a valid `int`
   or float, such as `007`, `1e`, or `1.0_`, where a value or a hole count is
   expected.
 * `Not an identifier: `<word>`.` -- A word where an identifier is required
@@ -296,7 +296,7 @@ Each of these is located at the start of the offending token.
   `hash` value, taken together across whitespace and comments, with an odd
   count; `<run>` is all of them. Located at the first digit.
 * `Hole count must be a positive integer.` -- The `<N>` of `void * <N>` is not
-  an integer, or is zero or negative. Located at the start of `<N>`.
+  an `int`, or is zero or negative. Located at the start of `<N>`.
 * `Invalid base64 payload: <reason>` -- The base64 digits of a `blob` or
   `hash` value, taken together across whitespace and comments, which are not
   valid unpadded, canonical base64url. Located at the first digit. The checks

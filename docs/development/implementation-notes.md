@@ -166,7 +166,7 @@ Lexical points worth knowing when writing another implementation:
 
 * A number token is scanned greedily over `[0-9A-Za-z_.+-]` (starting with a
   digit, a sign, or `.` followed by a digit) and then classified, so `0x1e5`
-  is a hex integer, `1e5` is a float, and `1x` or `1.5-3` is one bad token
+  is a hex `int`, `1e5` is a float, and `1x` or `1.5-3` is one bad token
   rather than two values. A malformed number is still a token; what error it
   produces depends on where it appears (a bad value, a bad record key).
 * A word starts with a letter and may contain one `@` followed by more word

@@ -696,7 +696,7 @@ function that reads one of them once, sampling the heap as it goes; each
 input is measured on its own, after a garbage collection, and reported as
 the heap's peak growth while it was read, in bytes per character of its
 text. Those are texts of one long token, about 8 million characters (a
-string literal of each kind, runs of hex and base64 digits, a hex integer
+string literal of each kind, runs of hex and base64 digits, a hex `int`
 literal, and FVJ1 states), read as `fvi` reads them, in 64 KiB chunks
 through the UTF-8 decoder, by the FVAL1, JSON, and FVJ1 parsers
 (`@this/lexer`, as `long-token/<input>`): a token spanning many chunks is

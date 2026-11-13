@@ -57,8 +57,8 @@ export class SpanKind {
   /** @type {SpanKind} A string, quotes included. */
   static STRING = new SpanKind('string');
 
-  /** @type {SpanKind} An integer. */
-  static INTEGER = new SpanKind('integer');
+  /** @type {SpanKind} An `int`, or the count of a hole run. */
+  static INT = new SpanKind('int');
 
   /** @type {SpanKind} A float, including FVJ1's special-number states. */
   static FLOAT = new SpanKind('float');
@@ -86,11 +86,10 @@ export class SpanKind {
   static TYPE = new SpanKind('type');
 
   /**
-   * @type {SpanKind} The digits of a byte buffer or hash: the hex of a
-   * `blob` value, the base64 of a `hash` value, and FVJ1's base64url state
-   * strings.
+   * @type {SpanKind} The digits of a `blob` or hash: the hex of a `blob`, the
+   * base64 of a `hash` value, and FVJ1's base64url state strings.
    */
-  static BYTES = new SpanKind('bytes');
+  static BLOB = new SpanKind('blob');
 
   /** @type {SpanKind} A symbol, `@` included, or FVJ1's symbol state. */
   static SYMBOL = new SpanKind('symbol');
@@ -131,9 +130,9 @@ export class SpanKind {
   /** @type {ReadonlyArray<SpanKind>} All the kinds. */
   static ALL = Object.freeze([
     SpanKind.PUNCTUATION, SpanKind.DELIMITER, SpanKind.KEY, SpanKind.STRING,
-    SpanKind.INTEGER, SpanKind.FLOAT, SpanKind.BOOLEAN, SpanKind.NULL,
+    SpanKind.INT, SpanKind.FLOAT, SpanKind.BOOLEAN, SpanKind.NULL,
     SpanKind.KEYWORD,
-    SpanKind.TYPE, SpanKind.BYTES, SpanKind.SYMBOL, SpanKind.WHITESPACE,
+    SpanKind.TYPE, SpanKind.BLOB, SpanKind.SYMBOL, SpanKind.WHITESPACE,
     SpanKind.INDENT, SpanKind.RIGHT_MARGIN, SpanKind.BORDER, SpanKind.PREFIX,
     SpanKind.CONTINUATION
   ]);

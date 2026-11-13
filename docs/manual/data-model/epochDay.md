@@ -22,10 +22,10 @@ A `epochDay` has no direct syntax of its own. It is written in the
 payload:
 
 ```
-epochDay ::= "##" "epochDay" "(" integer ")"
+epochDay ::= "##" "epochDay" "(" int ")"
 ```
 
-* The payload may use any of the accepted integer syntaxes, including `_`
+* The payload may use any of the accepted `int` syntaxes, including `_`
   spacing and the `0x` and `0b` prefixes.
 * A payload that is not an `int` (a float, a string, and so on) is a syntax
   error.

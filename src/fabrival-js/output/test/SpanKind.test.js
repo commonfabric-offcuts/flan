@@ -6,8 +6,8 @@ describe('SpanKind', () => {
     const names = SpanKind.ALL.map((k) => k.name);
 
     expect(names).toStrictEqual([
-      'punctuation', 'delimiter', 'key', 'string', 'integer', 'float',
-      'boolean', 'null', 'keyword', 'type', 'bytes', 'symbol', 'whitespace',
+      'punctuation', 'delimiter', 'key', 'string', 'int', 'float',
+      'boolean', 'null', 'keyword', 'type', 'blob', 'symbol', 'whitespace',
       'indent', 'rightMargin', 'border', 'prefix', 'continuation'
     ]);
     expect(new Set(SpanKind.ALL).size).toBe(18);

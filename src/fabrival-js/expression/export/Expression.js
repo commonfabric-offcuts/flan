@@ -21,7 +21,7 @@ import { Environment } from '#x/Environment';
  * Flan, which is FVAL1's with the broad tag forms, and with no format prefix),
  * a construction (a compound literal with parenthesized expressions inside it),
  * or a parenthesized expression, followed by zero or more steps, each `[<key>]`
- * (a string or integer literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate
+ * (a string or `int` literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate
  * it in an {@link Environment} with {@link #evaluate}; {@link #freeVariables}
  * gives the names that environment must bind.
  */
@@ -635,7 +635,7 @@ export class Expression {
     }
 
     /**
-     * Parses a bracket key: a string literal or an integer literal.
+     * Parses a bracket key: a string literal or an `int` literal.
      *
      * @returns {FabricString|FabricInt} The key.
      */

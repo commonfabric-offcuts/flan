@@ -20,7 +20,7 @@ An array corresponds to the plain array of the Common Fabric
 ```
 array   ::= "[" "]" | "[" element ("," element)* "]"
 element ::= value | hole
-hole    ::= "void" | "void" "*" integer
+hole    ::= "void" | "void" "*" int
 ```
 
 * Square bracket-surrounded, with comma-separated elements. A trailing comma
@@ -82,7 +82,7 @@ at two positions of the FVAL1 syntax, which make the array a construction:
 
 ```
 element ::= value | hole | part
-hole    ::= "void" | "void" "*" (integer | part)
+hole    ::= "void" | "void" "*" (int | part)
 ```
 
 * An element may be a part, `[1, (value)]`, which takes a value of any type.

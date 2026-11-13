@@ -48,7 +48,7 @@ The output is a sequence of spans, each of one kind:
 |               | instance or a primitive form; in FVJ1, a bracket or brace.   |
 | `key`         | A record key, quoted or not; in FVJ1, an object key.         |
 | `string`      | A string, quotes included.                                   |
-| `integer`     | An integer, including the count of a `void * <N>` hole run.  |
+| `int`         | An `int`, including the count of a `void * <N>` hole run.    |
 | `float`       | A float; in FVJ1, a JSON number or a special-number state.   |
 | `boolean`     | `true` and `false`; in FVJ1, the same.                       |
 | `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
@@ -57,7 +57,7 @@ The output is a sequence of spans, each of one kind:
 | `type`        | A primitive form's `##` and type name, an instance's `#` and |
 |               | tag, and a hash algorithm tag; in FVJ1, a tag or escape key  |
 |               | such as `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state. |
-| `bytes`       | The hex of a blob, a hash's base64url; in FVJ1, a            |
+| `blob`        | The hex of a blob, a hash's base64url; in FVJ1, a            |
 |               | base64url state string.                                      |
 | `symbol`      | A symbol, `@` included; in FVJ1, a symbol's state.           |
 | `whitespace`  | Internal whitespace: the spaces inside forms and between     |
@@ -134,14 +134,14 @@ reads the same form. The `light` palette:
   default:      {},
   key:          { bold: true, color: "red" },
   string:       { color: "xterm28" },
-  integer:      { color: "blue" },
+  int:          { color: "blue" },
   float:        { color: "blue" },
   boolean:      { bold: true, color: { ansi16: "blue", rgb: "#5454b4" } },
   null:         { bold: true, color: { ansi16: "blue", rgb: "#5454b4" } },
   keyword:      { bold: true,
                 color: { ansi16: "brightBlack", rgb: "#8c7458" } },
   type:         { bold: true, color: "xterm28" },
-  bytes:        { color: { ansi16: "magenta", rgb: "#a000a0" } },
+  blob:         { color: { ansi16: "magenta", rgb: "#a000a0" } },
   symbol:       { color: "xterm28" },
   prefix:       { bold: true,
                 color: { ansi16: "brightBlack", rgb: "#8c7458" } },
@@ -156,14 +156,14 @@ The `dark` palette:
   default:      {},
   key:          { bold: true, color: { ansi16: "red", rgb: "#ee4444" } },
   string:       { color: "green" },
-  integer:      { color: { ansi16: "brightBlue", rgb: "#8484e0" } },
+  int:          { color: { ansi16: "brightBlue", rgb: "#8484e0" } },
   float:        { color: { ansi16: "brightBlue", rgb: "#8484e0" } },
   boolean:      { bold: true, color: { ansi16: "brightBlue", rgb: "#8484e0" } },
   null:         { bold: true, color: { ansi16: "brightBlue", rgb: "#8484e0" } },
   keyword:      { bold: true,
                 color: { ansi16: "brightBlack", rgb: "#a89060" } },
   type:         { bold: true, color: "green" },
-  bytes:        { color: { ansi16: "brightMagenta", rgb: "#e070e0" } },
+  blob:         { color: { ansi16: "brightMagenta", rgb: "#e070e0" } },
   symbol:       { color: "green" },
   prefix:       { bold: true,
                 color: { ansi16: "brightBlack", rgb: "#a89060" } },

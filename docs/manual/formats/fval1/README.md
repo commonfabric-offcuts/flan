@@ -193,7 +193,7 @@ after the grammar.
 ```
 document      ::= topValue*               (exactly one, where a reader asks)
 topValue      ::= "fval1:"? value
-value         ::= null | undefined | boolean | integer | float | string
+value         ::= null | undefined | boolean | int | float | string
                 | symbol | blob | hash | array | record | instance
                 | primitiveForm
 
@@ -219,7 +219,7 @@ null          ::= "null"
 undefined     ::= "undefined"
 boolean       ::= "true" | "false"
 
-integer       ::= sign? (decimal | hex | binary)
+int           ::= sign? (decimal | hex | binary)
 decimal       ::= "0" | nonzeroDigit digit*
 hex           ::= "0" ("x" | "X") hexDigit+
 binary        ::= "0" ("b" | "B") ("0" | "1")+
@@ -248,7 +248,7 @@ base64Digit   ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9"
 
 array         ::= "[" "]" | "[" element ("," element)* "]"
 element       ::= value | hole
-hole          ::= "void" | "void" "*" integer
+hole          ::= "void" | "void" "*" int
 
 record        ::= "{" "}" | "{" property ("," property)* "}"
 property      ::= recordKey ":" value
@@ -256,10 +256,10 @@ recordKey     ::= tag | wholeNumber | string
 
 instance      ::= "#" typeTag formPayload
 
-epochNsec     ::= "##" "epochNsec" "(" integer ")"
-epochDay      ::= "##" "epochDay" "(" integer ")"
-durationNsec  ::= "##" "durationNsec" "(" integer ")"
-durationDay   ::= "##" "durationDay" "(" integer ")"
+epochNsec     ::= "##" "epochNsec" "(" int ")"
+epochDay      ::= "##" "epochDay" "(" int ")"
+durationNsec  ::= "##" "durationNsec" "(" int ")"
+durationDay   ::= "##" "durationDay" "(" int ")"
 keyPair       ::= "##" "keyPair" (keyPairPayload | "(" keyPairPayload ")")
 keyPairPayload ::= "{" "algorithm" ":" string ","
                        "publicKey" ":" blob ","

@@ -14,15 +14,14 @@ is a `float`.
 ## FVAL1 syntax
 
 ```
-integer  ::= sign? (decimal | hex | binary)
+int      ::= sign? (decimal | hex | binary)
 decimal  ::= "0" | nonzeroDigit digit*
 hex      ::= "0" ("x" | "X") hexDigit+
 binary   ::= "0" ("b" | "B") ("0" | "1")+
 sign     ::= "+" | "-"
 ```
 
-An `int` is written as an `integer` literal, which is a token: no whitespace is
-allowed inside it.
+An `int` literal is a token: no whitespace is allowed inside it.
 
 * `-` prefix for negative numbers. Optional `+` prefix for positive numbers.
   Only one sign is allowed (`+-1` is a syntax error).
@@ -72,15 +71,15 @@ $ fvi <<<'-0b1010'
 
 ## Flan syntax
 
-An `integer` literal in a program is FVAL1's, a single token, and Flan adds
+An `int` literal in a program is FVAL1's, a single token, and Flan adds
 only what it adds for every primitive: the payload of a `##int` primitive form
 may be an expression, as for every
 [primitive form](../flan/README.md#expressions), whose result must be an
 `int`.
 
-Because an `integer` literal is a token, one followed by a getter needs care:
+Because an `int` literal is a token, one followed by a getter needs care:
 `1.type` is not a step on `1` but a single (invalid) number token, since `1.`
-is a float. To apply a step to an `integer` literal, parenthesize it, `(1).type`
+is a float. To apply a step to an `int` literal, parenthesize it, `(1).type`
 or `(-42).type`, or put whitespace before the `.`, `1 .type`.
 
 ```

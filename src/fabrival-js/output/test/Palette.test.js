@@ -11,7 +11,7 @@ describe('Palette', () => {
 
     expect(palette.styleFor(SpanKind.KEY)).toStrictEqual(bold);
     expect(palette.styleFor(SpanKind.STRING).isEmpty).toBe(true);
-    expect(palette.styleFor(SpanKind.INTEGER).isEmpty).toBe(true);
+    expect(palette.styleFor(SpanKind.INT).isEmpty).toBe(true);
     expect(palette.entries)
       .toStrictEqual([['key', bold], ['string', Style.EMPTY]]);
     expect(Object.isFrozen(palette)).toBe(true);
@@ -132,7 +132,7 @@ describe('Palette', () => {
     expect(palette.styleFor(SpanKind.SYMBOL).dim).toBe(true);
     expect(palette.styleFor(SpanKind.SYMBOL).color?.index).toBe(200);
     expect(palette.styleFor(SpanKind.FLOAT).isEmpty).toBe(true);
-    expect(palette.styleFor(SpanKind.INTEGER).isEmpty).toBe(true);
+    expect(palette.styleFor(SpanKind.INT).isEmpty).toBe(true);
     expect(palette.entries.map(([name]) => name))
       .toStrictEqual(['float', 'key', 'string', 'symbol', 'type']);
 

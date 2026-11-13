@@ -10,7 +10,7 @@ describe('TextSink', () => {
     const out = new TextSink();
 
     out.emit(SpanKind.DELIMITER, '[');
-    out.emit(SpanKind.INTEGER, '1');
+    out.emit(SpanKind.INT, '1');
     out.emit(SpanKind.PUNCTUATION, ',');
     out.emit(SpanKind.WHITESPACE, ' ');
     out.emit(SpanKind.STRING, '"a"');
@@ -37,7 +37,7 @@ describe('TextSink', () => {
       // Now and then a piece longer than a chunk.
       const piece = ((i % 10_000) === 5) ? 'x'.repeat(5000 + i) : String(i);
 
-      out.emit(SpanKind.INTEGER, piece);
+      out.emit(SpanKind.INT, piece);
       out.newline(' ');
       expected.push(piece, '\n ');
 
@@ -58,9 +58,9 @@ describe('TextSink', () => {
 
       out.emit(SpanKind.STRING, '"abcdef"');
       out.newline('');
-      out.emit(SpanKind.INTEGER, '1');
+      out.emit(SpanKind.INT, '1');
       expect(out.text).toBe('"abcdef"\n1');
-      expect(() => out.emit(SpanKind.INTEGER, '2')).toThrow(tooLong);
+      expect(() => out.emit(SpanKind.INT, '2')).toThrow(tooLong);
       expect(() => out.newline('')).toThrow(tooLong);
       expect(out.text).toBe('"abcdef"\n1');
     });
@@ -75,20 +75,20 @@ describe('TextSink', () => {
 
       out.emit(SpanKind.STRING, pieces[0]);
       for (let i = 0; i < 9_999; i++) {
-        out.emit(SpanKind.INTEGER, '1234567');
+        out.emit(SpanKind.INT, '1234567');
         pieces.push('1234567');
       }
 
       expect(out.text.length).toBe(99_993);
-      expect(() => out.emit(SpanKind.INTEGER, '12345678')).toThrow(tooLong);
+      expect(() => out.emit(SpanKind.INT, '12345678')).toThrow(tooLong);
       expect(() => out.newline('1234567')).toThrow(tooLong);
       expect(() => out.emit(SpanKind.STRING, 'y'.repeat(20_000)))
         .toThrow(tooLong);
 
-      out.emit(SpanKind.INTEGER, '1234567');
+      out.emit(SpanKind.INT, '1234567');
       pieces.push('1234567');
       expect(out.text).toBe(pieces.join(''));
-      expect(() => out.emit(SpanKind.INTEGER, '1')).toThrow(tooLong);
+      expect(() => out.emit(SpanKind.INT, '1')).toThrow(tooLong);
     });
   });
 });
@@ -112,7 +112,7 @@ describe('TextSink.emitLines()', () => {
         if (g !== 0) {
           out.emit(SpanKind.WHITESPACE, ' ');
         }
-        out.emit(SpanKind.BYTES, lineText.slice(g, g + groupLength));
+        out.emit(SpanKind.BLOB, lineText.slice(g, g + groupLength));
       }
     }
   }
@@ -150,7 +150,7 @@ describe('TextSink.emitLines()', () => {
     const expected = new TextSink();
 
     out.emit(SpanKind.DELIMITER, '[');
-    out.emitLines(SpanKind.BYTES, text, lineLength, groupLength, indentation);
+    out.emitLines(SpanKind.BLOB, text, lineLength, groupLength, indentation);
     out.newline('');
     expected.emit(SpanKind.DELIMITER, '[');
     referenceLines(expected, text, lineLength, groupLength, indentation);
@@ -167,7 +167,7 @@ describe('TextSink.emitLines()', () => {
     const out      = new TextSink();
     const expected = new TextSink();
 
-    out.emitLines(SpanKind.BYTES, text, 64, 8, indentation);
+    out.emitLines(SpanKind.BLOB, text, 64, 8, indentation);
     referenceLines(expected, text, 64, 8, indentation);
     expect(out.text).toBe(expected.text);
   });
@@ -176,9 +176,9 @@ describe('TextSink.emitLines()', () => {
     StringUtil._testing_withMaxLength(10, () => {
       const out = new TextSink();
 
-      out.emitLines(SpanKind.BYTES, 'abcdefgh', 64, 8, '');
+      out.emitLines(SpanKind.BLOB, 'abcdefgh', 64, 8, '');
       expect(out.text).toBe('\nabcdefgh');
-      expect(() => out.emitLines(SpanKind.BYTES, 'ab', 64, 8, '')).toThrow(
+      expect(() => out.emitLines(SpanKind.BLOB, 'ab', 64, 8, '')).toThrow(
         'Cannot write the value: its text would be more than 10 UTF-16 code units.');
       expect(out.text).toBe('\nabcdefgh');
     });

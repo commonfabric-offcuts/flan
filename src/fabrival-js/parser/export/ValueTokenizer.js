@@ -361,32 +361,32 @@ export class ValueTokenizer extends BaseTokenizer {
     /^[+-]?(?:0|[1-9][0-9]*)(?:\.[0-9]*(?:[eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)$/;
 
   /**
-   * @type {RegExp} Matcher for the common form of a decimal integer: no `_`
-   * and no unnecessary leading zero. Every text it matches is an integer
-   * with the value `BigInt()` gives it; a shortcut, as with
+   * @type {RegExp} Matcher for the common form of a decimal `int` literal: no
+   * `_` and no unnecessary leading zero. Every text it matches is an `int`
+   * literal with the value `BigInt()` gives it; a shortcut, as with
    * {@link #SIMPLE_FLOAT_REGEX}.
    */
-  static #SIMPLE_INTEGER_REGEX = /^[+-]?(?:0|[1-9][0-9]*)$/;
+  static #SIMPLE_INT_REGEX = /^[+-]?(?:0|[1-9][0-9]*)$/;
 
-  /** @type {RegExp} Matcher for a decimal integer, `_` allowed. */
-  static #DECIMAL_INTEGER_REGEX = /^[+-]?(?:0|[1-9](?:[0-9_]*[0-9])?)$/;
+  /** @type {RegExp} Matcher for a decimal `int` literal, `_` allowed. */
+  static #DECIMAL_INT_REGEX = /^[+-]?(?:0|[1-9](?:[0-9_]*[0-9])?)$/;
 
   /**
    * @type {Uint8Array} Whether each character code below 128 is a hex digit
-   * or `_` (`1`) or not (`0`), for {@link #isPrefixedInteger}.
+   * or `_` (`1`) or not (`0`), for {@link #isPrefixedInt}.
    */
   static #HEX_DIGIT_CODES = Uint8Array.from({ length: 128 },
     (_unused, c) => (/[_0-9A-Fa-f]/.test(String.fromCharCode(c)) ? 1 : 0));
 
   /**
    * @type {Uint8Array} Whether each character code below 128 is a binary
-   * digit or `_` (`1`) or not (`0`), for {@link #isPrefixedInteger}.
+   * digit or `_` (`1`) or not (`0`), for {@link #isPrefixedInt}.
    */
   static #BINARY_DIGIT_CODES = Uint8Array.from({ length: 128 },
     (_unused, c) => (/[_01]/.test(String.fromCharCode(c)) ? 1 : 0));
 
   /**
-   * @type {number} The fewest digits {@link #isPrefixedInteger} reads
+   * @type {number} The fewest digits {@link #isPrefixedInt} reads
    * through `AsciiCodes` rather than with `charCodeAt()`: about where that
    * costs less.
    */
@@ -403,14 +403,15 @@ export class ValueTokenizer extends BaseTokenizer {
     /^[+-]?(?:[0-9]+\.[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)$/;
 
   /**
-   * Indicates whether text, after any sign, is a hex or binary integer: `0x` or
-   * `0b` (in either case), then digits of that base and `_`, ending with a
-   * digit. Checks the digits a character code at a time, against a table.
+   * Indicates whether text, after any sign, is a hex or binary `int` literal:
+   * `0x` or `0b` (in either case), then digits of that base and `_`, ending
+   * with a digit. Checks the digits a character code at a time, against a
+   * table.
    *
    * @param {string} unsigned The text, after any sign.
    * @returns {boolean} `true` iff so.
    */
-  static #isPrefixedInteger(unsigned) {
+  static #isPrefixedInt(unsigned) {
     let codes;
 
     if (unsigned.startsWith('0x') || unsigned.startsWith('0X')) {
@@ -550,7 +551,7 @@ export class ValueTokenizer extends BaseTokenizer {
    * @returns {bigint|number|null} The value, or `null`.
    */
   static #numberFromText(text, toBigint = BigInt) {
-    if (ValueTokenizer.#SIMPLE_INTEGER_REGEX.test(text)) {
+    if (ValueTokenizer.#SIMPLE_INT_REGEX.test(text)) {
       return toBigint(text);
     } else if (ValueTokenizer.#SIMPLE_FLOAT_REGEX.test(text)) {
       return Number(text);
@@ -570,8 +571,8 @@ export class ValueTokenizer extends BaseTokenizer {
       return null;
     }
 
-    if (ValueTokenizer.#DECIMAL_INTEGER_REGEX.test(text)
-        || ValueTokenizer.#isPrefixedInteger(unsigned)) {
+    if (ValueTokenizer.#DECIMAL_INT_REGEX.test(text)
+        || ValueTokenizer.#isPrefixedInt(unsigned)) {
       // `BigInt()` takes only a lowercase prefix. Each step copies the text
       // only if it changes something.
       const digits = unsigned.includes('_')

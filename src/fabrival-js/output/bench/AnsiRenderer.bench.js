@@ -15,7 +15,7 @@ import {
 /** @type {AnsiRenderer} The renderer: the default width, a few styles. */
 const RENDERER = new AnsiRenderer(AnsiRenderer.DEPTH_ANSI16, new Palette([
   ['continuation', new Style({ dim: true, color: Color.YELLOW })],
-  ['integer',      new Style({ color: Color.BLUE })],
+  ['int',          new Style({ color: Color.BLUE })],
   ['string',       new Style({ color: Color.GREEN })]
 ]));
 
@@ -60,7 +60,7 @@ function arraySpans(length) {
         new Span(SpanKind.WHITESPACE, ' '));
     }
 
-    spans.push(new Span(SpanKind.INTEGER, `${i % 10}`));
+    spans.push(new Span(SpanKind.INT, `${i % 10}`));
   }
 
   spans.push(new Span(SpanKind.PUNCTUATION, ']'));
