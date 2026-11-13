@@ -4,7 +4,7 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 import { ValueTokenizer } from '#x/ValueTokenizer';
 
 /**
- * Tokenizer for the hex digits of a digits form (`#0x[...]`, a `bytes` or
+ * Tokenizer for the hex digits of a digits form (`#0x[...]`, a `blob` or
  * `hash` value in hex): runs of word characters (which the parser validates
  * as hex digits, taking the runs together), and punctuation (of which only
  * the closing `]` is valid there; the rest is recognized so that the parser

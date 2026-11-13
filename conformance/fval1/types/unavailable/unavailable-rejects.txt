@@ -130,7 +130,7 @@ reject-12.fval:
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-fvi: stdin:1:15: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `integer`.
+fvi: stdin:1:15: Bad payload for `unavailable`: `errorMessage` must be a value of type `string`; got `int`.
 --
 exit 1
 

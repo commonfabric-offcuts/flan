@@ -1,15 +1,15 @@
-Types: `integer`
-================
+Types: `int`
+============
 
 ## Overview and semantics
 
-An `integer` is a whole number of arbitrary size: there is no fixed bit width
-and no overflow. It corresponds to JavaScript's `BigInt`, which the Common
+An `int` is an integer of arbitrary size: there is no fixed bit width and no
+overflow. It corresponds to JavaScript's `BigInt`, which the Common
 Fabric [`labs`](https://github.com/commonfabric/labs) project's data model
 carries as `bigint`.
 
-Integers and [floats](float.md) are distinct types: `1` is an integer and `1.`
-is a float.
+`int` and [`float`](float.md) are distinct types: `1` is an `int` and `1.`
+is a `float`.
 
 ## FVAL1 syntax
 
@@ -21,7 +21,8 @@ binary   ::= "0" ("b" | "B") ("0" | "1")+
 sign     ::= "+" | "-"
 ```
 
-An integer is a token: no whitespace is allowed inside it.
+An `int` is written as an `integer` literal, which is a token: no whitespace is
+allowed inside it.
 
 * `-` prefix for negative numbers. Optional `+` prefix for positive numbers.
   Only one sign is allowed (`+-1` is a syntax error).
@@ -55,7 +56,7 @@ Examples:
 
 ## Canonical output syntax
 
-An integer is written the same way in every output form: always plain decimal,
+An `int` is written the same way in every output form: always plain decimal,
 with no `_`s and no `+` prefix.
 
 ```
@@ -71,28 +72,28 @@ $ fvi <<<'-0b1010'
 
 ## Flan syntax
 
-An integer literal in a program is FVAL1's, a single token, and Flan adds
-only what it adds for every primitive: the payload of a `##integer` primitive
-form may be an expression, as for every
+An `integer` literal in a program is FVAL1's, a single token, and Flan adds
+only what it adds for every primitive: the payload of a `##int` primitive form
+may be an expression, as for every
 [primitive form](../flan/README.md#expressions), whose result must be an
-`integer`.
+`int`.
 
-Because an integer is a token, an integer literal followed by a getter needs
-care: `1.type` is not a step on `1` but a single (invalid) number token,
-since `1.` is a float. To apply a step to an integer literal, parenthesize it,
-`(1).type` or `(-42).type`, or put whitespace before the `.`, `1 .type`.
+Because an `integer` literal is a token, one followed by a getter needs care:
+`1.type` is not a step on `1` but a single (invalid) number token, since `1.`
+is a float. To apply a step to an `integer` literal, parenthesize it, `(1).type`
+or `(-42).type`, or put whitespace before the `.`, `1 .type`.
 
 ```
-$ fvi --no-read '(1).type; (-42).type; ##integer([1, 2].length)'
-@integer
-@integer
+$ fvi --no-read '(1).type; (-42).type; ##int([1, 2].length)'
+@int
+@int
 2
 ```
 
 ## Accessors
 
-An `integer` has only the [universal accessors](README.md#universal-accessors),
-under which its `.type` is `@integer`.
+An `int` has only the [universal accessors](README.md#universal-accessors),
+under which its `.type` is `@int`.
 
 ## References
 

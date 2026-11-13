@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricInteger, FabricString, FabricSymbol
+  BaseFabricValue, FabricInt, FabricString, FabricSymbol
 } from '@this/data-model';
 import {
   FabrivalArgumentError, FabrivalRuntimeError,
@@ -554,7 +554,7 @@ export class Expression {
      * reserves it (`true`, `null`, and so on; `void` too, though it is not a
      * value on its own), and otherwise a variable, which must be an
      * identifier; a bare `(` opens a parenthesized expression (an instance,
-     * a `bytes` value, and a `hash` value open with `#`, and a primitive
+     * a `blob` value, and a `hash` value open with `#`, and a primitive
      * form with `##`); and anything else that can begin a value begins a
      * literal, which the value parser then reads in full (so an error inside
      * it is the value parser's error), and which is a construction if it has
@@ -637,7 +637,7 @@ export class Expression {
     /**
      * Parses a bracket key: a string literal or an integer literal.
      *
-     * @returns {FabricString|FabricInteger} The key.
+     * @returns {FabricString|FabricInt} The key.
      */
     #parseKey() {
       const token = this._prot_next();
@@ -645,7 +645,7 @@ export class Expression {
       if (token.kind === 'string') {
         return new FabricString(token.value);
       } else if ((token.kind === 'number') && (typeof token.value === 'bigint')) {
-        return new FabricInteger(token.value);
+        return new FabricInt(token.value);
       }
 
       throw this._prot_mismatch(token, 'a string or integer key');

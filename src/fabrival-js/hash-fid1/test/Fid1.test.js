@@ -1,7 +1,7 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricDurationDay,
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricDurationDay,
   FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
-  FabricGlobals, FabricHash, FabricInstance, FabricInteger, FabricKeyPair,
+  FabricGlobals, FabricHash, FabricInstance, FabricInt, FabricKeyPair,
   FabricNull, FabricRecord, FabricRegExp, FabricString, FabricSymbol,
   FabricUnavailable, FabricUndefined
 } from '@this/data-model';
@@ -14,10 +14,10 @@ import { ByteSink } from '#p/ByteSink';
 
 const hex    = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const stream = (value) => hex(Fid1.streamOf(value)).replace(/(..)/g, '$1 ').trim();
-const bytes  = (...b) => new FabricBytes(new Uint8Array(b));
+const blob   = (...b) => new FabricBlob(new Uint8Array(b));
 const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
-const int    = (n) => new FabricInteger(n);
+const int    = (n) => new FabricInt(n);
 const float  = (n) => new FabricFloat(n);
 const hole   = (count = 1) => ({ holeCount: count });
 const arr    = (...items) => {
@@ -60,9 +60,9 @@ describe('Fid1', () => {
     ${'7.8'}  | ${FabricUndefined.INSTANCE}                                      | ${'21'}
     ${'7.9'}  | ${new FabricEpochNsec(0n)}                                       | ${'27 01 00'}
     ${'7.10'} | ${new FabricEpochDay(42n)}                                       | ${'28 01 2a'}
-    ${'7.11'} | ${new FabricHash(sym('fid1'), bytes(0xde, 0xad, 0xbe, 0xef))}    | ${'29 24 04 66 69 64 31 04 de ad be ef'}
+    ${'7.11'} | ${new FabricHash(sym('fid1'), blob(0xde, 0xad, 0xbe, 0xef))}     | ${'29 24 04 66 69 64 31 04 de ad be ef'}
     ${'7.12'} | ${new FabricRegExp('abc', 'gi', 'es2025')}                       | ${'2b 24 03 61 62 63 24 02 67 69 24 06 65 73 32 30 32 35'}
-    ${'7.13'} | ${new FabricKeyPair('Ed25519', bytes(0xde, 0xad), bytes(0xbe, 0xef, 0x01))} | ${'2c 24 07 45 64 32 35 35 31 39 25 02 de ad 25 03 be ef 01'}
+    ${'7.13'} | ${new FabricKeyPair('Ed25519', blob(0xde, 0xad), blob(0xbe, 0xef, 0x01))}   | ${'2c 24 07 45 64 32 35 35 31 39 25 02 de ad 25 03 be ef 01'}
     ${'7.14'} | ${arr(float(1), hole(), float(3))}                                | ${'10 23 3f f0 00 00 00 00 00 00 01 01 23 40 08 00 00 00 00 00 00 00'}
     ${'7.15'} | ${arr()}                                                         | ${'10 00'}
     ${'7.16'} | ${rec({ a: float(1), b: float(2) })}                             | ${'11 24 01 61 23 3f f0 00 00 00 00 00 00 24 01 62 23 40 00 00 00 00 00 00 00 00'}
@@ -79,17 +79,17 @@ describe('Fid1', () => {
 
   test.each`
     label                    | value                                                     | expected
-    ${'integer 0'}           | ${int(0n)}                                                | ${'26 01 00'}
-    ${'integer 127'}         | ${int(127n)}                                              | ${'26 01 7f'}
-    ${'integer 128'}         | ${int(128n)}                                              | ${'26 02 00 80'}
-    ${'integer -1'}          | ${int(-1n)}                                               | ${'26 01 ff'}
-    ${'integer -129'}        | ${int(-129n)}                                             | ${'26 02 ff 7f'}
+    ${'int 0'}               | ${int(0n)}                                                | ${'26 01 00'}
+    ${'int 127'}             | ${int(127n)}                                              | ${'26 01 7f'}
+    ${'int 128'}             | ${int(128n)}                                              | ${'26 02 00 80'}
+    ${'int -1'}              | ${int(-1n)}                                               | ${'26 01 ff'}
+    ${'int -129'}            | ${int(-129n)}                                             | ${'26 02 ff 7f'}
     ${'float NaN'}           | ${float(NaN)}                                             | ${'23 7f f8 00 00 00 00 00 00'}
     ${'float +Infinity'}     | ${float(Infinity)}                                        | ${'23 7f f0 00 00 00 00 00 00'}
     ${'float -Infinity'}     | ${float(-Infinity)}                                       | ${'23 ff f0 00 00 00 00 00 00'}
-    ${'bytes empty'}         | ${bytes()}                                                | ${'25 00'}
-    ${'bytes'}               | ${bytes(1, 2, 3)}                                         | ${'25 03 01 02 03'}
-    ${'hash of no bytes'}    | ${new FabricHash(sym('fid1'), bytes())}                   | ${'29 24 04 66 69 64 31 00'}
+    ${'blob empty'}          | ${blob()}                                                 | ${'25 00'}
+    ${'blob'}                | ${blob(1, 2, 3)}                                          | ${'25 03 01 02 03'}
+    ${'hash of no bytes'}    | ${new FabricHash(sym('fid1'), blob())}                    | ${'29 24 04 66 69 64 31 00'}
     ${'symbol'}              | ${new FabricSymbol('foo')}                                | ${'2a 24 03 66 6f 6f'}
     ${'instance'}            | ${new FabricInstance(sym('Map@1'), arr())}                | ${'12 24 05 4d 61 70 40 31 10 00'}
     ${'unavailable no msg'}  | ${new FabricUnavailable('error', 'general')}              | ${'2d 24 05 65 72 72 6f 72 24 07 67 65 6e 65 72 61 6c 20'}
@@ -147,9 +147,9 @@ describe('Fid1', () => {
     expect(hash.tag).toBeInstanceOf(FabricSymbol);
     expect(hash.tag.string).toBe('fid1');
     expect(Fid1.hash(int(1n)).tag).toBe(hash.tag);
-    expect(hex(hash.bytes.value))
+    expect(hex(hash.blob.value))
       .toBe(hex(Sha256.digest(Fid1.streamOf(value))));
-    expect(hex(Fid1.digestOf(value))).toBe(hex(hash.bytes.value));
+    expect(hex(Fid1.digestOf(value))).toBe(hex(hash.blob.value));
     expect(hash.equals(value.hashUsing('fid1'))).toBe(true);
     expect(hash.equals(value._model_hashUsing(sym('fid1')))).toBe(true);
   });
@@ -322,7 +322,7 @@ function referenceStream(value) {
         break;
       }
 
-      case 'bytes': {
+      case 'blob': {
         byteValue(v);
         break;
       }
@@ -360,8 +360,8 @@ function referenceStream(value) {
       case 'hash': {
         out.push(0x29);
         text(v.tag.string);
-        leb(v.bytes.length);
-        raw(v.bytes.value);
+        leb(v.blob.length);
+        raw(v.blob.value);
         break;
       }
 
@@ -372,7 +372,7 @@ function referenceStream(value) {
         break;
       }
 
-      case 'integer': {
+      case 'int': {
         integer(0x26, v.value);
         break;
       }
@@ -481,7 +481,7 @@ const BOUNDARY_LENGTHS = [
  * @param {() => number} random The generator of numbers.
  * @returns {{ value: (depth: number) => BaseFabricValue,
  *   text: (length: number) => string,
- *   bytesValue: (length: number) => FabricBytes,
+ *   blobValue: (length: number) => FabricBlob,
  *   integer: (byteLength: number) => bigint,
  *   length: () => number }} The generators.
  */
@@ -506,8 +506,8 @@ function generatorsOf(random) {
     }
     return result.slice(0, n);
   };
-  const bytesValue = (n) =>
-    new FabricBytes(Uint8Array.from({ length: n }, () => below(256)));
+  const blobValue = (n) =>
+    new FabricBlob(Uint8Array.from({ length: n }, () => below(256)));
   const integer = (n) => {
     const digits = Array.from({ length: n },
       () => below(256).toString(16).padStart(2, '0')).join('');
@@ -549,7 +549,7 @@ function generatorsOf(random) {
       }
 
       case 7: {
-        return bytesValue(length());
+        return blobValue(length());
       }
 
       case 8: {
@@ -557,7 +557,7 @@ function generatorsOf(random) {
       }
 
       case 9: {
-        return new FabricHash(sym(text(below(10))), bytesValue(1 + below(40)));
+        return new FabricHash(sym(text(below(10))), blobValue(1 + below(40)));
       }
 
       case 10: {
@@ -581,8 +581,8 @@ function generatorsOf(random) {
       }
 
       case 15: {
-        return new FabricKeyPair(text(1 + below(10)), bytesValue(below(40)),
-          bytesValue(below(70)));
+        return new FabricKeyPair(text(1 + below(10)), blobValue(below(40)),
+          blobValue(below(70)));
       }
 
       case 16: {
@@ -628,7 +628,7 @@ function generatorsOf(random) {
     }
   };
 
-  return { value, text, bytesValue, integer, length };
+  return { value, text, blobValue, integer, length };
 }
 
 /**
@@ -661,7 +661,7 @@ describe('Fid1, against a reference built the plain way', () => {
   });
 
   test('agrees on values of every type at the boundary lengths', () => {
-    const { text, bytesValue, integer } = generatorsOf(randomFrom(0xb0b));
+    const { text, blobValue, integer } = generatorsOf(randomFrom(0xb0b));
 
     for (const length of [0, 1, ...BOUNDARY_LENGTHS]) {
       expectAsReference(str('x'.repeat(length)));
@@ -669,23 +669,23 @@ describe('Fid1, against a reference built the plain way', () => {
       expectAsReference(str('é'.repeat(Math.ceil(length / 2))));
       expectAsReference(str('\u{1f600}'.repeat(Math.ceil(length / 4))));
       expectAsReference(str('\ud800'.repeat(Math.ceil(length / 3))));
-      expectAsReference(bytesValue(length));
+      expectAsReference(blobValue(length));
       expectAsReference(int(integer(length)));
-      expectAsReference(new FabricHash(sym('t'), bytesValue(length + 1)));
+      expectAsReference(new FabricHash(sym('t'), blobValue(length + 1)));
       expectAsReference(arr(hole(length + 1), int(1n)));
     }
   });
 
   test('agrees on every piece straddling the end of the sink\'s buffer', () => {
-    const { bytesValue, text, integer } = generatorsOf(randomFrom(0x5eed));
+    const { blobValue, text, integer } = generatorsOf(randomFrom(0x5eed));
     const pieces = [
       float(-1.25), float(NaN), str(''), str('k'.repeat(64)),
       str('\u{1f600}'.repeat(16)), str('é'.repeat(40)), str('\ud800'),
-      str(text(500)), int(integer(3)), int(integer(SIZE + 2)), bytesValue(5),
-      bytesValue(SIZE + 3), arr(hole(300), int(-1n)),
+      str(text(500)), int(integer(3)), int(integer(SIZE + 2)), blobValue(5),
+      blobValue(SIZE + 3), arr(hole(300), int(-1n)),
       rec({ b: int(1n), a: str('x') }),
       new FabricInstance(sym('Map@1'), arr()),
-      new FabricHash(sym('fid1'), bytesValue(32))
+      new FabricHash(sym('fid1'), blobValue(32))
     ];
     const lebLength = (n) => Math.max(1, Math.ceil(Math.log2(n + 1) / 7));
 
@@ -696,8 +696,8 @@ describe('Fid1, against a reference built the plain way', () => {
 
     for (const [target, targetRooms] of rooms) {
       for (const room of targetRooms) {
-        // A leading `bytes` whose stream ends `room` bytes short of the
-        // target: the array's tag, the bytes' tag, its length, and its
+        // A leading `blob` whose stream ends `room` bytes short of the
+        // target: the array's tag, the blob's tag, its length, and its
         // payload.
         let payload = target - room - 4;
         while ((2 + lebLength(payload) + payload) > (target - room)) {
@@ -706,7 +706,7 @@ describe('Fid1, against a reference built the plain way', () => {
         while ((2 + lebLength(payload) + payload) < (target - room)) {
           payload++;
         }
-        const filler = bytesValue(payload);
+        const filler = blobValue(payload);
 
         for (const piece of pieces) {
           expectAsReference(arr(filler, piece, float(2)));
@@ -792,7 +792,7 @@ describe('Fid1, against a reference built the plain way', () => {
 
       expect(hex(Sha256.digest(Fid1.streamOf(value)))).toBe(wantDigest);
       expect(hex(Fid1.digestOf(value))).toBe(wantDigest);
-      expect(hex(value.hashUsing('fid1').bytes.value)).toBe(wantDigest);
+      expect(hex(value.hashUsing('fid1').blob.value)).toBe(wantDigest);
     }
   });
 

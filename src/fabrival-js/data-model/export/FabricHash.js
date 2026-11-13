@@ -1,46 +1,46 @@
 import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricBytes } from '#x/FabricBytes';
+import { FabricBlob } from '#x/FabricBlob';
 import { FabricSymbol } from '#x/FabricSymbol';
 
 /**
  * A `FabricValue` of type `hash`: an algorithm tag, a `symbol` whose string
- * names the algorithm, paired with a payload of bytes, which may be empty.
+ * names the algorithm, paired with a payload, a `blob`, which may be empty.
  */
 export class FabricHash extends BaseFabricValue {
   /** @type {FabricSymbol} The algorithm tag. */
   #tag;
 
-  /** @type {FabricBytes} The payload. */
-  #bytes;
+  /** @type {FabricBlob} The payload. */
+  #blob;
 
   /**
    * Constructs an instance.
    *
    * @param {FabricSymbol} tag The algorithm tag.
-   * @param {FabricBytes} bytes The payload.
+   * @param {FabricBlob} blob The payload.
    */
-  constructor(tag, bytes) {
+  constructor(tag, blob) {
     super();
 
     if (!(tag instanceof FabricSymbol)) {
       throw FabrivalArgumentError.mustBe('tag', 'FabricSymbol');
-    } else if (!(bytes instanceof FabricBytes)) {
-      throw FabrivalArgumentError.mustBe('bytes', 'FabricBytes');
+    } else if (!(blob instanceof FabricBlob)) {
+      throw FabrivalArgumentError.mustBe('blob', 'FabricBlob');
     }
 
-    this.#tag   = tag;
-    this.#bytes = bytes;
+    this.#tag  = tag;
+    this.#blob = blob;
   }
 
   //
   // Instance members
   //
 
-  /** @returns {FabricBytes} The payload. */
-  get bytes() {
-    return this.#bytes;
+  /** @returns {FabricBlob} The payload. */
+  get blob() {
+    return this.#blob;
   }
 
   /**
@@ -53,12 +53,12 @@ export class FabricHash extends BaseFabricValue {
 
   /** @override */
   _impl_equals(other) {
-    return this.#tag.equals(other.tag) && this.#bytes.equals(other.bytes);
+    return this.#tag.equals(other.tag) && this.#blob.equals(other.blob);
   }
 
-  /** @returns {FabricBytes} The model accessor `.bytes`: the bytes. */
-  get _model_bytes() {
-    return this.#bytes;
+  /** @returns {FabricBlob} The model accessor `.blob`: the payload. */
+  get _model_blob() {
+    return this.#blob;
   }
 
   /** @returns {FabricSymbol} The model accessor `.tag`: the tag. */

@@ -1,5 +1,5 @@
 #
-# The `sha256` hash algorithm: the raw SHA-256 digest of a `bytes` value's
+# The `sha256` hash algorithm: the raw SHA-256 digest of a `blob` value's
 # content, tagged `sha256`. The digests here were computed independently
 # (`printf ... | shasum -a 256`, then base64url); the empty one is also the
 # first entry of the `labs` content-hash fixtures. Hashing a value of any other
@@ -22,7 +22,7 @@ $ fvi --write-format=compact 'value.hashUsing(@sha256)' < abc.fval
 #0b64[sha256:ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 --
 
-$ fvi 'value.hashUsing(@sha256).bytes' < abc.fval
+$ fvi 'value.hashUsing(@sha256).blob' < abc.fval
 #0x[ba7816bf 8f01cfea 414140de 5dae2223 b00361a3 96177a9c b410ff61 f20015ad]
 --
 

@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
-  FabricHash, FabricInstance, FabricInteger, FabricNull, FabricRecord,
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
+  FabricHash, FabricInstance, FabricInt, FabricNull, FabricRecord,
   FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
@@ -88,9 +88,9 @@ describe('parseOne()', () => {
   });
 
   test('produces the expected representations', () => {
-    const integer = Fval1Parser.parseOne('123');
-    expect(integer).toBeInstanceOf(FabricInteger);
-    expect(integer.value).toBe(123n);
+    const int = Fval1Parser.parseOne('123');
+    expect(int).toBeInstanceOf(FabricInt);
+    expect(int.value).toBe(123n);
 
     const float = Fval1Parser.parseOne('1.');
     expect(float).toBeInstanceOf(FabricFloat);
@@ -115,9 +115,9 @@ describe('parseOne()', () => {
     expect(record).toBeInstanceOf(FabricRecord);
     expect(record.sortedKeys).toStrictEqual(['a']);
 
-    const bytes = Fval1Parser.parseOne('#0x[0102]');
-    expect(bytes).toBeInstanceOf(FabricBytes);
-    expect([...bytes.value]).toStrictEqual([1, 2]);
+    const blob = Fval1Parser.parseOne('#0x[0102]');
+    expect(blob).toBeInstanceOf(FabricBlob);
+    expect([...blob.value]).toStrictEqual([1, 2]);
   });
 
   test('keeps `__proto__` as an ordinary record key', () => {
@@ -204,7 +204,7 @@ describe('parseOne()', () => {
   test('reads a key in the tag syntax as its string', () => {
     const record   = Fval1Parser.parseOne('{ Tag@1: 1, a.b@2: 2 }');
     const expected = new FabricRecord([
-      ['Tag@1', new FabricInteger(1n)], ['a.b@2', new FabricInteger(2n)]
+      ['Tag@1', new FabricInt(1n)], ['a.b@2', new FabricInt(2n)]
     ]);
 
     expect(record.equals(expected)).toBe(true);
@@ -310,10 +310,10 @@ describe('parseOne()', () => {
     ${'#0b64 [x: A/B=]'}        | ${'1:11: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.'}
     ${'#0b64 [x: AB]'}          | ${'1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
     ${'= 1'}                     | ${'1:1: Unexpected character: `=`.'}
-    ${'##epochNsec(1.5)'}        | ${'1:13: Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.'}
-    ${'##epochNsec [1]'}         | ${'1:13: Bad payload for `epochNsec`: expected a value of type `integer`; got `array`.'}
+    ${'##epochNsec(1.5)'}        | ${'1:13: Bad payload for `epochNsec`: expected a value of type `int`; got `float`.'}
+    ${'##epochNsec [1]'}         | ${'1:13: Bad payload for `epochNsec`: expected a value of type `int`; got `array`.'}
     ${'##""(1)'}                 | ${'1:3: Not a primitive type name: ``.'}
-    ${'##"Integer"(1)'}          | ${'1:3: Not a primitive type name: `Integer`.'}
+    ${'##"Int"(1)'}              | ${'1:3: Not a primitive type name: `Int`.'}
     ${'## epochDay(1)'}          | ${'1:3: Expected a primitive type name.'}
     ${'##'}                      | ${'1:3: Expected a primitive type name.'}
     ${'##(1)'}                   | ${'1:3: Unexpected token `(`; expected a primitive type name.'}
@@ -340,7 +340,7 @@ describe('parseOne()', () => {
   });
 });
 
-describe('`bytes` and `hash` values', () => {
+describe('`blob` and `hash` values', () => {
   test.each`
     text                                 | expected
     ${'#0x[]'}                           | ${'#0x[]'}
@@ -382,14 +382,14 @@ describe('`bytes` and `hash` values', () => {
 
   test('reads an empty hash as a hash of no bytes', () => {
     const empty = new FabricHash(
-      new FabricSymbol('fid1'), new FabricBytes(new Uint8Array(0)));
+      new FabricSymbol('fid1'), new FabricBlob(new Uint8Array(0)));
 
     for (const text of ['#0x[fid1:]', '#0b64[fid1:]', '#0b64 [ fid1 : ]']) {
       expect(Fval1Parser.parseOne(text).equals(empty)).toBe(true);
     }
 
-    expect(Fval1Parser.parseOne('#0x[]')).toBeInstanceOf(FabricBytes);
-    expect(Fval1Parser.parseOne('#0b64[]')).toBeInstanceOf(FabricBytes);
+    expect(Fval1Parser.parseOne('#0x[]')).toBeInstanceOf(FabricBlob);
+    expect(Fval1Parser.parseOne('#0b64[]')).toBeInstanceOf(FabricBlob);
   });
 
   test.each`
@@ -498,15 +498,15 @@ describe('primitive form, over the type registry', () => {
   // A payload sample per type with the form; the registry drives the loop, so
   // a newly registered type without a sample here fails the test.
   const SAMPLES = {
+    blob:         '#0x[01]',
     boolean:      'true',
-    bytes:        '#0x[01]',
     durationDay:  '3',
     durationNsec: '4',
     epochDay:     '5',
     epochNsec:    '6',
     float:        '2.5',
     hash:         '#0b64 [fid1: AQID]',
-    integer:      '7',
+    int:          '7',
     keyPair:      '{ algorithm: "x", publicKey: #0x[], privateKey: #0x[] }',
     null:         'null',
     regExp:       '{ source: "a", flags: "", flavor: "es2025" }',
@@ -761,7 +761,7 @@ describe('the tag size limits', () => {
     ${'a type tag at every limit at once'} | ${max}
   `('reads an instance tag that is $label', ({ text }) => {
     const value =
-      new FabricInstance(new FabricSymbol(text), new FabricInteger(1n));
+      new FabricInstance(new FabricSymbol(text), new FabricInt(1n));
 
     expect(Fval1Parser.parseOne(`#${text}(1)`).equals(value)).toBe(true);
     expect(compact(`#${text}(1)`)).toBe(`#${text}(1)`);
@@ -796,7 +796,7 @@ describe('the tag size limits', () => {
 
     if (message === null) {
       const value = new FabricHash(
-        new FabricSymbol(text), new FabricBytes(new Uint8Array([0])));
+        new FabricSymbol(text), new FabricBlob(new Uint8Array([0])));
       expect(Fval1Parser.parseOne(hash).equals(value)).toBe(true);
     } else {
       expect(() => Fval1Parser.parseOne(hash))
@@ -1032,12 +1032,12 @@ describe('nesting depth', () => {
     const atLimit = nest('[', KEY_PAIR, ']', MAX);
 
     expect(compact(atLimit)).toBe(atLimit);
-    expect(compact(nest('[', '##integer(5)', ']', MAX)))
+    expect(compact(nest('[', '##int(5)', ']', MAX)))
       .toBe(nest('[', '5', ']', MAX));
   });
 
   test('reads a chain of primitive forms of any length, since none is a level', () => {
-    expect(compact(nest('##integer(', '5', ')', 100_000))).toBe('5');
+    expect(compact(nest('##int(', '5', ')', 100_000))).toBe('5');
   });
 
   test('counts a container inside a primitive form\'s payload from the form\'s level', () => {

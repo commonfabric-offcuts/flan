@@ -23,19 +23,20 @@ or reads one index with `getOrNull()`, and builds one with
 constructor also takes a JS array with holes, which it copies by its present
 indices.
 
-## Bytes and their storage
+## Blobs and their buffers
 
-A `FabricBytes` is immutable because nothing outside it can reach the array
+A `FabricBlob` is immutable because nothing outside it can reach the array
 that holds its bytes: the constructor copies the array it is given, and
 every ordinary accessor copies out (`value`, `copyInto()`). Two named
-exceptions skip a copy. `FabricBytes._unsafe_adoptBytes()` takes over the
-buffer of an array its caller hands over, detaching the caller's array (and
-any other view of that buffer), so the caller must have made the array
-itself, shared it with nothing, and be done with it; the readers use it for
-the arrays they decode into. `_unsafe_borrowBytes()` lends out the storage
-array itself, uncopied, to a consumer that only reads it during the call and
-neither keeps nor exposes it (the hashers and the writers' encoders); a
-write through it would change an immutable value. The linter allows
+exceptions skip a copy. `FabricBlob._unsafe_adoptBuffer()` adopts a buffer its
+caller hands over, taking over the array's `ArrayBuffer` and so detaching the
+caller's array (and any other view of that `ArrayBuffer`), so the caller must
+have made the array itself, shared it with nothing, and be done with it; the
+readers use it for the arrays they decode into. `_unsafe_borrowBuffer()` lends
+out the value's own buffer, the array that holds its bytes, uncopied, to a
+consumer that only reads it during the call and neither keeps nor exposes it
+(the hashers and the writers' encoders); a write through it would change an
+immutable value. The linter allows
 `_unsafe_*` members only in the files listed in `src/eslint.config.mjs`
 (`unsafeAccessFiles`), so that a new use is a deliberate one.
 
@@ -48,7 +49,7 @@ write through it would change an immutable value. The linter allows
   holes as JS arrays with absent indices, which `FabricArray` follows.
 * The `labs` project `base/bytes/src/buffers.ts`: `toOwnedUint8Array()`,
   whose conditions for taking over a ceded buffer
-  `FabricBytes._unsafe_adoptBytes()` follows.
+  `FabricBlob._unsafe_adoptBuffer()` follows.
 * IEEE 754 binary64: the `float` type's values.
 * The manual's `docs/manual/data-model/`: the authority on each type's
   accessors.

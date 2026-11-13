@@ -2,7 +2,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricInteger } from '#x/FabricInteger';
+import { FabricInt } from '#x/FabricInt';
 
 /**
  * A `FabricValue` of type `record`: an unordered collection of properties,
@@ -101,9 +101,9 @@ export class FabricRecord extends BaseFabricValue {
     return true;
   }
 
-  /** @returns {FabricInteger} The model accessor `.size`: the size. */
+  /** @returns {FabricInt} The model accessor `.size`: the size. */
   get _model_size() {
-    return FabricInteger.from(this.#properties.size);
+    return FabricInt.from(this.#properties.size);
   }
 
   /**

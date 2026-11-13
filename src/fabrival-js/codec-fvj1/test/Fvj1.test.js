@@ -2,8 +2,8 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import { JsonParser } from '@this/codec-json';
 import {
-  FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricHash,
-  FabricInstance, FabricInteger, FabricKeyPair, FabricRecord, FabricString,
+  FabricArray, FabricBlob, FabricFloat, FabricGlobals, FabricHash,
+  FabricInstance, FabricInt, FabricKeyPair, FabricRecord, FabricString,
   FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
@@ -381,17 +381,17 @@ describe('round trips', () => {
     }
   });
 
-  test('`bytes`, hashes, and key pairs of every size survive each form of FVAL1 and FVJ1', () => {
+  test('`blob` values, hashes, and key pairs of every size survive each form of FVAL1 and FVJ1', () => {
     // No bytes, sizes on both sides of a kilobyte, and one that FVAL1 writes
     // as many lines when indented.
     for (const length of [0, 1, 1023, 1024, 1025, 70_000]) {
       const payload = Uint8Array.from(
         { length }, (_unused, i) => (i * 7) ^ (i >> 8));
-      const bytes   = new FabricBytes(payload);
+      const blob    = new FabricBlob(payload);
       const values  = [
-        bytes,
-        new FabricHash(new FabricSymbol('t'), bytes),
-        new FabricKeyPair('a', bytes, new FabricBytes(payload.reverse()))
+        blob,
+        new FabricHash(new FabricSymbol('t'), blob),
+        new FabricKeyPair('a', blob, new FabricBlob(payload.reverse()))
       ];
 
       for (const value of values) {
@@ -413,8 +413,8 @@ describe('round trips', () => {
           .toBe(texts[0]);
       }
 
-      const base64 = `#0b64[${Base64Url.encode(bytes.value)}]`;
-      expect(Fval1Parser.parseOne(base64).equals(bytes)).toBe(true);
+      const base64 = `#0b64[${Base64Url.encode(blob.value)}]`;
+      expect(Fval1Parser.parseOne(base64).equals(blob)).toBe(true);
     }
   });
 
@@ -422,7 +422,7 @@ describe('round trips', () => {
     const text  = 'fvj1:{"/Hash@1":{"hash":"","tag":"fid1"}}';
     const value = Fvj1Parser.parseOne(text);
     const empty = new FabricHash(
-      new FabricSymbol('fid1'), new FabricBytes(new Uint8Array(0)));
+      new FabricSymbol('fid1'), new FabricBlob(new Uint8Array(0)));
 
     expect(value.equals(empty)).toBe(true);
     expect(Fvj1Stringifier.stringify(value)).toBe(text);
@@ -467,10 +467,10 @@ describe('round trips', () => {
     }
   });
 
-  test('a JSON number reads as a float, not an integer', () => {
+  test('a JSON number reads as a float, not an `int`', () => {
     const value = Fvj1Parser.parseOne('fvj1:5');
     expect(value.typeName).toBe('float');
-    expect(Fvj1Parser.parseOne('fvj1:{"/BigInt@1":"BQ"}')).toBeInstanceOf(FabricInteger);
+    expect(Fvj1Parser.parseOne('fvj1:{"/BigInt@1":"BQ"}')).toBeInstanceOf(FabricInt);
   });
 });
 
@@ -691,7 +691,7 @@ describe('Fvj1Stringifier nesting depth', () => {
   const escaped  = (v) => new FabricRecord([['/a', v]]);
   const instance = (v) => new FabricInstance(TAG, v);
   const keyPair  = new FabricKeyPair('A',
-    new FabricBytes(new Uint8Array([1])), new FabricBytes(new Uint8Array([2])));
+    new FabricBlob(new Uint8Array([1])), new FabricBlob(new Uint8Array([2])));
 
   // Each row's `make` is `levels` levels. Records with a `/` key and no
   // tagged value inside are written under `/quote`; with a tagged value

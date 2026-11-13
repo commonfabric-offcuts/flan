@@ -9,9 +9,9 @@ corresponds to the JavaScript `number` of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model, which
 likewise includes `-0`, the infinities, and NaN.
 
-Floats and [integers](integer.md) are distinct types: `1` is an integer and `1.`
-is a float. Every float is written in a way that cannot be mistaken for an
-integer, and vice versa.
+`float` and [`int`](int.md) are distinct types: `1` is an `int` and `1.` is a
+`float`. Every float is written in a way that cannot be mistaken for an `int`,
+and vice versa.
 
 ## FVAL1 syntax
 
@@ -29,7 +29,7 @@ A float is a token: no whitespace is allowed inside it.
 
 * Decimal representation only. There are no `0x` or `0b` prefixes for floats.
 * A finite float must include either a dot or an exponent. (Otherwise it is
-  either an integer or a syntax error.)
+  either an `int` or a syntax error.)
 * The dot may be at the start or the end of the number: `.5` and `5.` are both
   accepted. A lone `.` is not.
 * `eNNN`, `e+NNN`, or `e-NNN` for exponents. `e` and `E` are both accepted. The
@@ -89,7 +89,7 @@ A float is written the same way in every output form.
     range are represented with one, as `d.ddde+NNN` or `d.ddde-NNN`. A single
     digit has no dot (`5e-324`). There is _always_ a `+` or `-` on the exponent
     and no zero-padding of it.
-* The exception: a float is always distinguishable from an integer, so when the
+* The exception: a float is always distinguishable from an `int`, so when the
   ECMAScript conversion would produce only digits (an integral value below
   `10**21`), a dot is appended: `1.`, `100.`, `-0.`, and `1000000000000000.`,
   but `1e+21`. There is no requirement for a digit after the dot.

@@ -41,7 +41,7 @@ await library.Fabrival.init();
 const side = new HashCompareSide({
   runtime:  `fabrival on node ${version} (V8 ${versions.v8})`,
   valueOf:  (data) => valueFrom(library, data),
-  digestOf: (value) => value.hashUsing('fid1').bytes.value,
+  digestOf: (value) => value.hashUsing('fid1').blob.value,
   backends: [
     { name: 'fabrival-Sha256', digest: (b) => library.Sha256.digest(b) },
     { name: 'node-crypto-one-shot', digest: (b) => hash('sha256', b, 'buffer') },

@@ -1,5 +1,5 @@
 #
-# Accessors and methods on `bytes` values.
+# Accessors and methods on `blob` values.
 #
 
 #
@@ -13,7 +13,7 @@ value-1.fval:
 $ fvi --write-format=compact \
   'value.type; value.length; value.size; value[0]; value[0]; value[0]; value[1]; value[2]' \
   < value-1.fval
-@bytes
+@blob
 9
 9
 16
@@ -40,7 +40,7 @@ exit 1
 $ fvi value.tag < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `blob`.
 --
 exit 1
 
@@ -60,7 +60,7 @@ value-2.fval:
 $ fvi --write-format=compact \
   'value.type; value.length; value.size; value[0]; value[1]; value[2]; value[3]' \
   < value-2.fval
-@bytes
+@blob
 4
 4
 171

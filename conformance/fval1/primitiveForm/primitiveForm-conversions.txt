@@ -3,7 +3,7 @@
 #
 
 source-1.fval:
-##integer(1234)
+##int(1234)
 --
 
 $ fvi --write-format=compact < source-1.fval
@@ -11,7 +11,7 @@ $ fvi --write-format=compact < source-1.fval
 --
 
 source-2.fval:
-##integer(0x10)
+##int(0x10)
 --
 
 $ fvi --write-format=simple-indented < source-2.fval
@@ -83,7 +83,7 @@ $ fvi --write-format=compact < source-10.fval
 --
 
 source-11.fval:
-##bytes(#0x [01AB])
+##blob(#0x [01AB])
 --
 
 $ fvi --write-format=compact < source-11.fval
@@ -91,7 +91,7 @@ $ fvi --write-format=compact < source-11.fval
 --
 
 source-12.fval:
-##bytes(#0x[])
+##blob(#0x[])
 --
 
 $ fvi --write-format=simple-indented < source-12.fval
@@ -107,7 +107,7 @@ $ fvi --write-format=compact < source-13.fval
 --
 
 source-14.fval:
-##integer(5)
+##int(5)
 --
 
 $ fvi --write-format=compact < source-14.fval
@@ -115,7 +115,7 @@ $ fvi --write-format=compact < source-14.fval
 --
 
 source-15.fval:
-##integer
+##int
 (
   5
 )
@@ -126,7 +126,7 @@ $ fvi --write-format=compact < source-15.fval
 --
 
 source-16.fval:
-##integer /* comment */ ( /* comment */ 5 /* comment */ )
+##int /* comment */ ( /* comment */ 5 /* comment */ )
 --
 
 $ fvi --write-format=compact < source-16.fval
@@ -134,7 +134,7 @@ $ fvi --write-format=compact < source-16.fval
 --
 
 source-17.fval:
-[ ##integer(1), ##string("a") ]
+[ ##int(1), ##string("a") ]
 --
 
 $ fvi --write-format=compact < source-17.fval
@@ -152,7 +152,7 @@ $ fvi --write-format=simple-indented < source-18.fval
 --
 
 source-19.fval:
-#Tag@1(##integer(1))
+#Tag@1(##int(1))
 --
 
 $ fvi --write-format=compact < source-19.fval
@@ -160,7 +160,7 @@ $ fvi --write-format=compact < source-19.fval
 --
 
 source-20.fval:
-##integer(##integer(1))
+##int(##int(1))
 --
 
 $ fvi --write-format=compact < source-20.fval

@@ -45,7 +45,7 @@ $ fvi --write-format=compact --load-from=newExpressions.flan < value.fval
 "xy"
 ["b"]
 2
-@integer
+@int
 2
 0.5
 --
@@ -71,7 +71,7 @@ chain.flan:
   .length)
 (value
   .hashUsing(@fid1)
-  .bytes
+  .blob
   .length)
 --
 
@@ -118,7 +118,7 @@ value[
 )
 value.hashUsing(
   @fid1
-).bytes.length
+).blob.length
 --
 
 $ fvi --write-format=compact --load-from=delimiters.flan < value.fval

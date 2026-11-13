@@ -3,10 +3,10 @@ import { FabrivalArgumentError } from '@this/error';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
 /**
- * A `FabricValue` of type `integer`: a whole number of arbitrary size, held
+ * A `FabricValue` of type `int`: a whole number of arbitrary size, held
  * as a `bigint`.
  */
-export class FabricInteger extends BaseFabricValue {
+export class FabricInt extends BaseFabricValue {
   /** @type {bigint} The value. */
   #value;
 
@@ -44,7 +44,7 @@ export class FabricInteger extends BaseFabricValue {
   //
 
   /** @override */
-  static TYPE_NAME = 'integer';
+  static TYPE_NAME = 'int';
 
   /**
    * @type {number} The value of {@link #MAX_BITS}, which a unit test may
@@ -69,7 +69,7 @@ export class FabricInteger extends BaseFabricValue {
    * this large.)
    */
   static get MAX_BITS() {
-    return FabricInteger.#maxBits;
+    return FabricInt.#maxBits;
   }
 
   /**
@@ -80,7 +80,7 @@ export class FabricInteger extends BaseFabricValue {
    * engine's `bigint` holds.
    */
   static get SURE_BITS() {
-    return Math.min(FabricInteger.#ENGINE_SURE_BITS, FabricInteger.#maxBits);
+    return Math.min(FabricInt.#ENGINE_SURE_BITS, FabricInt.#maxBits);
   }
 
   /**
@@ -102,7 +102,7 @@ export class FabricInteger extends BaseFabricValue {
    * @returns {bigint} The value.
    */
   static convertWithin(convert, leastBits, mostBits, makeError) {
-    const maxBits = FabricInteger.#maxBits;
+    const maxBits = FabricInt.#maxBits;
 
     if (leastBits > maxBits) {
       throw makeError();
@@ -111,7 +111,7 @@ export class FabricInteger extends BaseFabricValue {
     const result = convert();
 
     if ((mostBits > maxBits)
-        && !FabricInteger.#isWithinBits(result, maxBits)) {
+        && !FabricInt.#isWithinBits(result, maxBits)) {
       throw makeError();
     }
 
@@ -122,10 +122,10 @@ export class FabricInteger extends BaseFabricValue {
    * Constructs an instance from a JS `number` or `bigint`.
    *
    * @param {number|bigint} value The value. A `number` must be an integer.
-   * @returns {FabricInteger} The instance.
+   * @returns {FabricInt} The instance.
    */
   static from(value) {
-    return new FabricInteger((typeof value === 'bigint') ? value : BigInt(value));
+    return new FabricInt((typeof value === 'bigint') ? value : BigInt(value));
   }
 
   /**
@@ -138,14 +138,14 @@ export class FabricInteger extends BaseFabricValue {
    * @returns {*} What the function returns.
    */
   static _testing_withMaxBits(maxBits, fn) {
-    const saved = FabricInteger.#maxBits;
+    const saved = FabricInt.#maxBits;
 
-    FabricInteger.#maxBits = maxBits;
+    FabricInt.#maxBits = maxBits;
 
     try {
       return fn();
     } finally {
-      FabricInteger.#maxBits = saved;
+      FabricInt.#maxBits = saved;
     }
   }
 

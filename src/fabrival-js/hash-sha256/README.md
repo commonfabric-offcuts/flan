@@ -2,7 +2,7 @@
 =================
 
 The `sha256` hash algorithm: `HashSha256`, the raw SHA-256 digest (through
-`Sha256`) of a `bytes` value's content, tagged `sha256`. It hashes `bytes`
+`Sha256`) of a `blob` value's content, tagged `sha256`. It hashes `blob`
 values only, and throws a runtime error for any other: a meaning for other
 values would just be `fid1` under another name. Importing this package registers
 nothing; `Fabrival.init()` (in `@this/fabrival`) registers `HashSha256` with

@@ -1,27 +1,27 @@
 #
 # Writing a value with no JSON form is an error, never a conversion: death
-# before confusion! An integer is the notable case, since JSON has only
+# before confusion! An `int` is the notable case, since JSON has only
 # floats.
 #
 
 $ fvi --write-format=json --read-value='1'
 --
 stderr:
-fvi: --read-value #1: Cannot write a value of type `integer` as JSON.
+fvi: --read-value #1: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 $ fvi --write-format=jsonc --read-value='1'
 --
 stderr:
-fvi: --read-value #1: Cannot write a value of type `integer` as JSON.
+fvi: --read-value #1: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
 $ fvi --write-format=json --read-value='{ a: [null, { b: 1 }] }'
 --
 stderr:
-fvi: --read-value #1: Cannot write a value of type `integer` as JSON.
+fvi: --read-value #1: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -42,7 +42,7 @@ exit 1
 $ fvi --write-format=json --read-value='#0x [01]'
 --
 stderr:
-fvi: --read-value #1: Cannot write a value of type `bytes` as JSON.
+fvi: --read-value #1: Cannot write a value of type `blob` as JSON.
 --
 exit 1
 
@@ -111,7 +111,7 @@ $ fvi --write-format=json --read-value='1.' --read-value='2' --read-value='3.'
 1
 --
 stderr:
-fvi: --read-value #2: Cannot write a value of type `integer` as JSON.
+fvi: --read-value #2: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -119,7 +119,7 @@ $ fvi --write-format=json --read-value='[1., 2.]' 'value[0]; value.length; value
 1
 --
 stderr:
-fvi: --read-value #1: Cannot write a value of type `integer` as JSON.
+fvi: --read-value #1: Cannot write a value of type `int` as JSON.
 --
 exit 1
 
@@ -130,7 +130,7 @@ exit 1
 $ fvi --read-format=fvj1 --write-format=json --read-value='fvj1:{"/BigInt@1":"AQ"}'
 --
 stderr:
-fvi: --read-value #1: Cannot write a value of type `integer` as JSON.
+fvi: --read-value #1: Cannot write a value of type `int` as JSON.
 --
 exit 1
 

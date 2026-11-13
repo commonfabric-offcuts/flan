@@ -641,10 +641,10 @@ numbers; an array of long strings; a stream of small values, written one
 at a time, and read as one text of one value per line; a record-heavy
 array like the first whose keys are tags (`Tag@1`, `com.example.Thing@2`)
 rather than identifiers; and an array of records as content-addressed,
-signed data has them (`binary`), each with hashes, `bytes` (32-byte keys, a
+signed data has them (`binary`), each with hashes, `blob`s (32-byte keys, a
 64-byte signature, a nonce of tens of bytes), and integers of 64 to 512
 bits, and one record in a hundred with an attachment of a few kilobytes.
-JSON has no form for `bytes`, hashes, or integers, so the JSON cases report
+JSON has no form for `blob`s, hashes, or integers, so the JSON cases report
 the last as skipped. Each case reports
 megabytes of text (UTF-8, written or read) per second, values per second
 (every value counts, however deeply nested), and milliseconds per document.
@@ -683,9 +683,9 @@ Hashing is another: SHA-256 by each implementation `@this/sha256` selects
 among (`sha256-node-<operation>` and `sha256-noble-<operation>`, skipped
 with the reason where it is not available), in one update, in 8-byte
 updates, and in 64 KiB updates, on 32 bytes, 1 KiB, and 1 MiB; the `sha256`
-algorithm on `bytes` values (`hash-sha256`); and `fid1` on `bytes` and
-`integer` values of 1 MiB and 16 MiB (`hash-fid1-bytes`,
-`hash-fid1-integer`), whose cost is per byte of the payload; on strings,
+algorithm on `blob` values (`hash-sha256`); and `fid1` on `blob` and
+`int` values of 1 MiB and 16 MiB (`hash-fid1-blobs`,
+`hash-fid1-ints`), whose cost is per byte of the payload; on strings,
 short and long, of ASCII, of other characters, and with unpaired surrogates
 (`hash-fid1-strings`); and on values hashed one at a time
 (`hash-fid1-values`): the small record, medium record, and tree of the
@@ -703,7 +703,7 @@ through the UTF-8 decoder, by the FVAL1, JSON, and FVJ1 parsers
 where holding text across chunks costs memory, which no throughput case
 shows. Arrays with holes read from FVAL1 are another
 (`array-holes-read-memory`): a short text can stand for a long array.
-Hashing 16 MiB `bytes` and `integer` values with `fid1` is another
+Hashing 16 MiB `blob` and `int` values with `fid1` is another
 (`hash-fid1-memory`), reported per byte of the payload.
 A memory case may also read some of the documents, report per value rather
 than per character, and report what the read retains (on a line of its own,
@@ -849,7 +849,7 @@ included; the values of `labs`' own hashing bench
 (`base/data-model/bench/hashing.bench.ts`, as `labs-<name>`); and strings,
 short and long, of ASCII, of other characters, and with unpaired surrogates
 (`string-<kind>`). Fabrival hashes with `.hashUsing('fid1')` under Node;
-`labs` with `ValueHasher.computeHash()` under Deno, its `bytes` and hashes
+`labs` with `ValueHasher.computeHash()` under Deno, its blobs and hashes
 made as its `FabricBytes` and `FabricHash`. First each side hashes every
 value once, and the runner compares the digests: it lists any difference and
 ends the run (status 1) before timing anything. Then it times the sides

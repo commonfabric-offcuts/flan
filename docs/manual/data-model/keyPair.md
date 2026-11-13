@@ -23,12 +23,12 @@ payload of exactly three properties:
 ```
 keyPair        ::= "##" "keyPair" (keyPairPayload | "(" keyPairPayload ")")
 keyPairPayload ::= "{" "algorithm" ":" string ","
-                       "publicKey" ":" bytes ","
-                       "privateKey" ":" bytes "}"       (in any order)
+                       "publicKey" ":" blob ","
+                       "privateKey" ":" blob "}"        (in any order)
 ```
 
 * `algorithm` is a non-empty [`string`](string.md).
-* `publicKey` and `privateKey` are each a [`bytes`](bytes.md) value, the raw
+* `publicKey` and `privateKey` are each a [`blob`](blob.md) value, the raw
   key material.
 * The three properties may be written in any order (it is an ordinary record
   payload), but all three are required, and no other properties are allowed.
@@ -50,7 +50,7 @@ Example:
 Always the primitive form, laid out as an instance with a record payload. The
 payload is written as a record, so its properties come out sorted by key
 (`algorithm`, `privateKey`, `publicKey`), and the bytes come out in the
-[`bytes`](bytes.md) type's own output form: in simple indented form, a key of
+[`blob`](blob.md) type's own output form: in simple indented form, a key of
 32 bytes or fewer stays on one line.
 
 ```
@@ -96,8 +96,8 @@ Besides the [universal accessors](README.md#universal-accessors), under which
 its `.type` is `@keyPair`, a `keyPair` has:
 
 * `.algorithm` -- Gets the algorithm name, as a string.
-* `.publicKey` -- Gets the public key, as a byte array.
-* `.privateKey` -- Gets the private key, as a byte array.
+* `.publicKey` -- Gets the public key, as a `blob`.
+* `.privateKey` -- Gets the private key, as a `blob`.
 
 ```
 $ fvi 'value.algorithm' <<<'##keyPair { algorithm: "Ed25519", publicKey: #0x[01], privateKey: #0x[02] }'

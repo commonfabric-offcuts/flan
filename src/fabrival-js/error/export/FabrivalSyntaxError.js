@@ -131,7 +131,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * The base64 digits of a `bytes` or `hash` value containing a
+   * The base64 digits of a `blob` or `hash` value containing a
    * standard-base64 character (`+` or `/`), where base64url is required.
    *
    * @param {string} char The character.
@@ -212,7 +212,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * The digits of a `bytes` or `hash` value, taken together, longer than this
+   * The digits of a `blob` or `hash` value, taken together, longer than this
    * implementation can hold as one string: an implementation limit, not a
    * rule of the formats.
    *
@@ -272,7 +272,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A run of characters among the hex digits of a `bytes` or `hash` value
+   * A run of characters among the hex digits of a `blob` or `hash` value
    * which are not all hex digits.
    *
    * @param {string} run The run as written.
@@ -465,7 +465,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * The hex digits of a `bytes` or `hash` value, taken together, with an odd
+   * The hex digits of a `blob` or `hash` value, taken together, with an odd
    * count.
    *
    * @param {string} run The run as written.

@@ -104,7 +104,7 @@ describe('Color', () => {
     bad('"florp"', 'Invalid color: `"florp"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
     bad('"a6e22e"', 'Invalid color: `"a6e22e"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
     bad('"#a6e2"', 'Invalid color: `"#a6e2"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
-    bad('28', 'Invalid color: a value of type `integer` is not a color.');
+    bad('28', 'Invalid color: a value of type `int` is not a color.');
     bad('"xterm256"', 'Invalid color: `"xterm256"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
     bad('"xterm028"', 'Invalid color: `"xterm028"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
     bad('"xterm"', 'Invalid color: `"xterm"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');

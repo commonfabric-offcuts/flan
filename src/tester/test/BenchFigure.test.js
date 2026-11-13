@@ -11,18 +11,18 @@ describe('parse()', () => {
 
   test('takes a call case\'s nanoseconds per call', () => {
     const f = BenchFigure.parse(
-      'hash-fid1-bytes/16MiB                     6.83e+6 ns/call');
+      'hash-fid1-blobs/16MiB                     6.83e+6 ns/call');
 
     expect([f?.name, f?.value, f?.unit])
-      .toStrictEqual(['hash-fid1-bytes/16MiB', 6.83e6, 'ns/call']);
+      .toStrictEqual(['hash-fid1-blobs/16MiB', 6.83e6, 'ns/call']);
   });
 
   test('takes a memory case\'s bytes per character, not its time', () => {
     const f = BenchFigure.parse(
-      'hash-fid1-memory/bytes-16MiB                 0.0123 B/char      7.51 ms');
+      'hash-fid1-memory/blob-16MiB                  0.0123 B/char      7.51 ms');
 
     expect([f?.name, f?.value, f?.unit])
-      .toStrictEqual(['hash-fid1-memory/bytes-16MiB', 0.0123, 'B/char']);
+      .toStrictEqual(['hash-fid1-memory/blob-16MiB', 0.0123, 'B/char']);
   });
 
   test('takes a memory case\'s bytes per value, and its retained figure', () => {
@@ -39,16 +39,16 @@ describe('parse()', () => {
 
   test('takes a memory case\'s bytes per element', () => {
     const f = BenchFigure.parse(
-      'fval1-element-memory/integer/retained         56.0 B/element');
+      'fval1-element-memory/int/retained             56.0 B/element');
 
     expect([f?.name, f?.value, f?.unit]).toStrictEqual(
-      ['fval1-element-memory/integer/retained', 56, 'B/element']);
+      ['fval1-element-memory/int/retained', 56, 'B/element']);
   });
 
   test.each`
     line
     ${'case                                  MB/s  values/s    ms/doc'}
-    ${'json-compact/binary                      (skipped: JSON has no form for its bytes, hashes, and integers)'}
+    ${'json-compact/binary                      (skipped: JSON has no form for its blobs, hashes, and integers)'}
     ${'sha256-noble-digest                      (skipped: not available here)'}
     ${'fvj1/records                     (cannot write: too deep)'}
     ${''}

@@ -145,5 +145,5 @@ $ fvi --write-format=json --read-value='{ a: [1., 2.] }' 'value["a"]; value["a"]
   1,
   2
 ]
-"integer"
+"int"
 --

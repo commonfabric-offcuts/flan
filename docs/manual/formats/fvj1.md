@@ -63,7 +63,7 @@ positive integer, and `/object` over anything but an object.
 The two escapes compose, and each is read on its own terms where it appears:
 inside `/object` the inner object's keys are literal but its values are read
 normally, so a value `{"/quote":...}` there is a quote, and `{"/Bytes@1":...}`
-there is a `bytes`; inside `/quote` nothing is a form, so `{"/object":{...}}`
+there is a `blob`; inside `/quote` nothing is a form, so `{"/object":{...}}`
 there is a record with the key `/object`, and `{"/Bytes@1":"AQ"}` there is a
 record with the key `/Bytes@1` and the string `"AQ"`. `{"/object":{}}` and
 `{"/quote":{}}` are both the empty record. The same rules apply inside the
@@ -79,9 +79,9 @@ The standard types and their states, exactly as the wire format defines them:
 | `Undefined@1` | `null`, and nothing else | `undefined` |
 | `Symbol@1` | a string | `symbol` |
 | `SpecialNumber@1` | one of `"-0"`, `"NaN"`, `"+Infinity"`, `"-Infinity"` | `float` |
-| `BigInt@1` | base64url of the minimal two's-complement big-endian bytes | `integer` |
+| `BigInt@1` | base64url of the minimal two's-complement big-endian bytes | `int` |
 | `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` | as `BigInt@1` | the temporal type |
-| `Bytes@1` | base64url, possibly empty | `bytes` |
+| `Bytes@1` | base64url, possibly empty | `blob` |
 | `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](../data-model/README.md#tags) and the hash possibly empty | `hash` |
 | `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":<base64url>,"privateKey":<base64url>}` | `keyPair` |
 | `RegExp@1` | `{"source":<string>,"flags":<string>,"flavor":<string>}`, all three required; see below | `regExp` |
@@ -135,7 +135,7 @@ key, and writes back without it.
 Section 12 of the wire-format specification has an implementation state how
 large a value it guarantees to encode and decode, by six measures, each with
 a floor. This implementation guarantees exactly the floors, and states one
-further guarantee of its own, for the size of an `integer`'s state, which it
+further guarantee of its own, for the size of an `int`'s state, which it
 intends for the specification as a seventh measure with the same floor:
 
 | Measure | Guarantee |
@@ -169,11 +169,11 @@ that specification requires, not a preference.
 | `string` | a JSON string; see below for the escaping |
 | `float`, finite and not negative zero | a JSON number, in the same shortest round-trip digits as [FVAL](../data-model/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324` |
 | `float`, otherwise | `{"/SpecialNumber@1":"-0"}`, `"NaN"`, `"+Infinity"`, or `"-Infinity"` |
-| `integer` | `{"/BigInt@1":<base64url>}`, unpadded |
+| `int` | `{"/BigInt@1":<base64url>}`, unpadded |
 | the temporal types | likewise, under `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` |
 | `undefined` | `{"/Undefined@1":null}` |
 | `symbol` | `{"/Symbol@1":<string>}` |
-| `bytes` | `{"/Bytes@1":<base64url>}` |
+| `blob` | `{"/Bytes@1":<base64url>}` |
 | `hash` | `{"/Hash@1":{"hash":<base64url>,"tag":<string>}}` |
 | `keyPair` | `{"/KeyPair@1":{"algorithm":...,"privateKey":...,"publicKey":...}}` |
 | `regExp` | `{"/RegExp@1":{"flags":...,"flavor":...,"source":...}}` |

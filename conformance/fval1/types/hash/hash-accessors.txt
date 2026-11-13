@@ -11,13 +11,13 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.type; value.tag; value.tag.type; value.bytes; value.bytes.type; value.bytes.length; value.bytes[8]' \
+  'value.type; value.tag; value.tag.type; value.blob; value.blob.type; value.blob.length; value.blob[8]' \
   < value-1.fval
 @hash
 @goodHash7
 @symbol
 #0x[000102030405060708]
-@bytes
+@blob
 9
 8
 --
@@ -70,10 +70,10 @@ fvi: stdin: In step `["tag"]`: Cannot index a value of type `hash`.
 --
 exit 1
 
-$ fvi value.bytes.tag < value-1.fval
+$ fvi value.blob.tag < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `bytes`.
+fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `blob`.
 --
 exit 1
 
@@ -91,7 +91,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.tag; value.bytes.length; value.bytes[0]; value.bytes[31]; value' < \
+  'value.tag; value.blob.length; value.blob[0]; value.blob[31]; value' < \
   value-2.fval
 @sha256
 32
@@ -108,7 +108,7 @@ value-3.fval:
 [#0x [fid1: 010203], #0b64 [fid1: AQ ID], #0b64 [base64: AQID]]
 --
 
-$ fvi --write-format=compact 'value[0].bytes; value[1].bytes; value[2].tag; value[2].bytes' < value-3.fval
+$ fvi --write-format=compact 'value[0].blob; value[1].blob; value[2].tag; value[2].blob' < value-3.fval
 #0x[010203]
 #0x[010203]
 @base64
@@ -126,7 +126,7 @@ value-4.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.tag; value.bytes; value.bytes.length; value.hashUsing(@fid1)' \
+  'value.tag; value.blob; value.blob.length; value.hashUsing(@fid1)' \
   < value-4.fval
 @fid1
 #0x[]

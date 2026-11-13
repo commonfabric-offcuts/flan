@@ -363,9 +363,10 @@ way of writing a tag.
   the declared type of variables and properties.
 * `Type<Name>`: a `@typedef`, used to annotate arguments and properties.
 * `<Name>Util`: a utility class with only `static` methods, never instantiated.
-* `Fabric<Name>`: a data model class, that is a value type (`FabricInteger`,
-  `FabricRecord`), named as in the data model of the Common Fabric
-  [`labs`](https://github.com/commonfabric/labs) project.
+* `Fabric<Name>`: a data model class, that is a value type, named for its type
+  (`FabricInt` for `int`, `FabricRecord` for `record`), with the prefix the
+  data model classes of the Common Fabric
+  [`labs`](https://github.com/commonfabric/labs) project have.
 * `Fabrival<Name>`: a class of the library implementation itself, not a value
   (`FabrivalError`, `FabrivalSyntaxError`). A machinery class (a parser, a
   writer, an error) that has a project prefix has this one, and one without
@@ -414,9 +415,9 @@ outside could tell, and the code does neither.
 * `_unsafe_<name>()`: skips a copy that keeps an immutable value safe, on a
   promise its caller must keep: lending out what the value holds, to a caller
   that only reads it and neither keeps nor exposes it
-  (`FabricBytes._unsafe_borrowBytes()`), or taking over what the caller hands
+  (`FabricBlob._unsafe_borrowBuffer()`), or taking over what the caller hands
   in, which the caller must never use again
-  (`FabricBytes._unsafe_adoptBytes()`). Only the files listed in
+  (`FabricBlob._unsafe_adoptBuffer()`). Only the files listed in
   `src/eslint.config.mjs` (`unsafeAccessFiles`) may use it, and the linter
   checks, so that each new use is a deliberate one.
 

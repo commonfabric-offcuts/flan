@@ -152,7 +152,7 @@ export class BaseFabricValue {
 
   /**
    * @returns {BaseFabricValue} The model accessor `.type`: this value's type
-   * name, as a `FabricValue` of type `symbol` (`@integer`), one per type.
+   * name, as a `FabricValue` of type `symbol` (`@int`), one per type.
    */
   get _model_type() {
     return BaseFabricValue.#typeValueFor(this.typeName);
@@ -248,14 +248,14 @@ export class BaseFabricValue {
    * @param {BaseFabricValue} key The key.
    * @param {number} length The length of the thing being indexed.
    * @returns {number} The index, in `0 <= index < length`.
-   * @throws {FabrivalRuntimeError} Thrown if `key` is not an integer or is out
+   * @throws {FabrivalRuntimeError} Thrown if `key` is not an `int` or is out
    *   of range (including negative).
    */
   _prot_indexFromKey(key, length) {
     BaseFabricValue.mustBeValue(key);
 
-    if (key.typeName !== 'integer') {
-      throw FabrivalRuntimeError.indexNotInteger(key.typeName);
+    if (key.typeName !== 'int') {
+      throw FabrivalRuntimeError.indexNotInt(key.typeName);
     }
 
     const index = key.value;

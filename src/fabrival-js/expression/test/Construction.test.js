@@ -1,6 +1,6 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricInteger, FabricString
+  BaseFabricValue, FabricArray, FabricInt, FabricString
 } from '@this/data-model';
 import {
   FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError
@@ -170,7 +170,7 @@ describe('evaluation', () => {
     ${'#(@T@1) [(1)]'}                      | ${'#T@1[1]'}
     ${'##epochDay(x[0])'}                   | ${'##epochDay(7)'}
     ${'##epochDay((x[1]))'}                 | ${'##epochDay(8)'}
-    ${'##integer(x.length)'}                | ${'2'}
+    ${'##int(x.length)'}                    | ${'2'}
     ${'##string(k)'}                        | ${'"key"'}
     ${'##unavailable { reason: ("pending") }'} | ${'##unavailable{reason:"pending"}'}
     ${'[##epochDay(x[0]), (x[1])]'}         | ${'[##epochDay(7),8]'}
@@ -265,7 +265,7 @@ describe('evaluation', () => {
       expect(() => run('{ (q): void, a: (r) }'))
         .toThrow('In record key `(q)`: Unbound variable: `q`.');
       expect(() => run('{ (1): void }'))
-        .toThrow('In record key `(1)`: Record key must be a value of type `string`; got `integer`.');
+        .toThrow('In record key `(1)`: Record key must be a value of type `string`; got `int`.');
     });
   });
 
@@ -285,9 +285,9 @@ describe('evaluation', () => {
     const bindings = new Map();
 
     bindings.set('k', new FabricString('a'));
-    bindings.set('x', new FabricInteger(1n));
-    bindings.set('y', new FabricInteger(2n));
-    bindings.set('z', new FabricInteger(3n));
+    bindings.set('x', new FabricInt(1n));
+    bindings.set('y', new FabricInt(2n));
+    bindings.set('z', new FabricInt(3n));
 
     const env = new TracingEnvironment(bindings);
 
@@ -301,29 +301,29 @@ describe('evaluation', () => {
 describe('runtime errors', () => {
   test.each`
     text                               | message
-    ${'{ (1): 1 }'}                    | ${'In record key `(1)`: Record key must be a value of type `string`; got `integer`.'}
-    ${'{ (k): 1 }'}                    | ${'In record key `(k)`: Record key must be a value of type `string`; got `integer`.'}
-    ${'#(1)(1)'}                       | ${'In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `integer`.'}
+    ${'{ (1): 1 }'}                    | ${'In record key `(1)`: Record key must be a value of type `string`; got `int`.'}
+    ${'{ (k): 1 }'}                    | ${'In record key `(k)`: Record key must be a value of type `string`; got `int`.'}
+    ${'#(1)(1)'}                       | ${'In instance tag `(1)`: Instance tag must be a value of type `symbol`; got `int`.'}
     ${'#("Abc@1")(1)'}                 | ${'In instance tag `("Abc@1")`: Instance tag must be a value of type `symbol`; got `string`.'}
-    ${'[void * ("2")]'}                | ${'In hole count `("2")`: Hole count must be a value of type `integer`; got `string`.'}
-    ${'[void * (2.0)]'}                | ${'In hole count `(2.0)`: Hole count must be a value of type `integer`; got `float`.'}
+    ${'[void * ("2")]'}                | ${'In hole count `("2")`: Hole count must be a value of type `int`; got `string`.'}
+    ${'[void * (2.0)]'}                | ${'In hole count `(2.0)`: Hole count must be a value of type `int`; got `float`.'}
     ${'[void * (0)]'}                  | ${'In hole count `(0)`: Hole count must be a positive integer.'}
     ${'[void * (-1)]'}                 | ${'In hole count `(-1)`: Hole count must be a positive integer.'}
     ${'[void * (4294967296)]'}         | ${'Array too long: more than 4294967295 elements.'}
     ${'[(k), void * (4294967295)]'}    | ${'Array too long: more than 4294967295 elements.'}
-    ${'[(k[5])]'}                      | ${'In array element `(k[5])`: In step `[5]`: Cannot index a value of type `integer`.'}
-    ${'{ a: (k.length) }'}             | ${'In record value `(k.length)`: In step `.length`: Cannot get `.length` of a value of type `integer`.'}
-    ${'#T@1(k.x)'}                     | ${'In instance payload `(k.x)`: In step `.x`: Cannot get `.x` of a value of type `integer`.'}
-    ${'##epochDay(k.x)'}               | ${'In primitive form payload `(k.x)`: In step `.x`: Cannot get `.x` of a value of type `integer`.'}
-    ${'##epochDay(k.type)'}            | ${'Bad payload for `epochDay`: expected a value of type `integer`; got `symbol`.'}
-    ${'##epochDay [(k)]'}              | ${'Bad payload for `epochDay`: expected a value of type `integer`; got `array`.'}
-    ${'##unavailable { reason: (k) }'} | ${'Bad payload for `unavailable`: `reason` must be a value of type `string`; got `integer`.'}
+    ${'[(k[5])]'}                      | ${'In array element `(k[5])`: In step `[5]`: Cannot index a value of type `int`.'}
+    ${'{ a: (k.length) }'}             | ${'In record value `(k.length)`: In step `.length`: Cannot get `.length` of a value of type `int`.'}
+    ${'#T@1(k.x)'}                     | ${'In instance payload `(k.x)`: In step `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'##epochDay(k.x)'}               | ${'In primitive form payload `(k.x)`: In step `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'##epochDay(k.type)'}            | ${'Bad payload for `epochDay`: expected a value of type `int`; got `symbol`.'}
+    ${'##epochDay [(k)]'}              | ${'Bad payload for `epochDay`: expected a value of type `int`; got `array`.'}
+    ${'##unavailable { reason: (k) }'} | ${'Bad payload for `unavailable`: `reason` must be a value of type `string`; got `int`.'}
     ${'##keyPair { algorithm: (""), publicKey: #0x[], privateKey: #0x[] }'} | ${'Bad payload for `keyPair`: `algorithm` must be non-empty.'}
-    ${'[[[(k[0])]]]'}                  | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
-    ${'[([(k[0])][0])]'}               | ${'In array element `([(k[0])][0])`: In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
-    ${'[(k[0]), (q)]'}                 | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `integer`.'}
+    ${'[[[(k[0])]]]'}                  | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `int`.'}
+    ${'[([(k[0])][0])]'}               | ${'In array element `([(k[0])][0])`: In array element `(k[0])`: In step `[0]`: Cannot index a value of type `int`.'}
+    ${'[(k[0]), (q)]'}                 | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `int`.'}
     ${'[(q), (k[0])]'}                 | ${'In array element `(q)`: Unbound variable: `q`.'}
-    ${'[(1)].length.x'}                | ${'In step `.x`: Cannot get `.x` of a value of type `integer`.'}
+    ${'[(1)].length.x'}                | ${'In step `.x`: Cannot get `.x` of a value of type `int`.'}
   `('$text fails with: $message', ({ text, message }) => {
     const caught = thrownBy(() => run(text, { k: '1' }));
 
@@ -336,7 +336,7 @@ describe('runtime errors', () => {
 
     expect(caught.cause).toBeInstanceOf(FabrivalRuntimeError);
     expect(caught.cause.message)
-      .toBe('In step `.x`: Cannot get `.x` of a value of type `integer`.');
+      .toBe('In step `.x`: Cannot get `.x` of a value of type `int`.');
   });
 });
 
@@ -364,7 +364,7 @@ describe('method arguments', () => {
     expect(() => run('[1]."[]"([(q)])'))
       .toThrow('In step `."[]"([(q)])`: In array element `(q)`: Unbound variable: `q`.');
     expect(() => run('[1]."[]"([(k)])', { k: '1' }))
-      .toThrow('In step `."[]"([(k)])`: Index must be an integer; got a value of type `array`.');
+      .toThrow('In step `."[]"([(k)])`: Index must be an `int`; got a value of type `array`.');
   });
 });
 
@@ -376,7 +376,7 @@ describe('Part', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new Part('element', 1, expression))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Part('element', '(1)', new FabricInteger(1n)))
+    expect(() => new Part('element', '(1)', new FabricInt(1n)))
       .toThrow(FabrivalArgumentError);
 
     const part = new Part('element', '(1)', expression);

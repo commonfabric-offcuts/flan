@@ -1,6 +1,6 @@
 #
 # Constructions that are syntax errors: an empty or malformed part, a part where
-# no value position is (anywhere in a `bytes` or `hash` value, its tag included,
+# no value position is (anywhere in a `blob` or `hash` value, its tag included,
 # as a primitive form's type name, as a bracket key, as a bare method argument),
 # a bare variable inside a literal, which is still not a reference, and a
 # duplicate key in a record literal with no parts, even one inside a

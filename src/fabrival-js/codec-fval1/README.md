@@ -26,7 +26,7 @@ with FVAL1's layout.
 
 * The manual's `docs/manual/formats/fval1/README.md` and the per-type pages
   under `docs/manual/data-model/` (each one's "Canonical output syntax"): the
-  output forms (compact and simple indented), the line layout of `bytes` and
+  output forms (compact and simple indented), the line layout of `blob` and
   `hash` values, record key order and quoting, primitive forms, and string
   escaping, which this package implements.
 * ECMA-262 `Number::toString(x, 10)`: the float digits, to which the writer

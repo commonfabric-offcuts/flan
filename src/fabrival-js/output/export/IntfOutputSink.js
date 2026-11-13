@@ -27,7 +27,7 @@ export class IntfOutputSink {
   }
 
   /**
-   * Appends text laid out in lines and groups, as a long `bytes` or `hash`
+   * Appends text laid out in lines and groups, as a long `blob` or `hash`
    * payload is: for each `lineLength` characters of the text (the last line
    * perhaps fewer), a line end and `indentation` (as {@link #newline}
    * writes them), and then the line's characters in groups of `groupLength`

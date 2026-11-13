@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricGlobals, FabricInstance, FabricInteger,
+  BaseFabricValue, FabricArray, FabricGlobals, FabricInstance, FabricInt,
   FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
@@ -88,7 +88,7 @@ describe('FabricGlobals', () => {
   test('is built from values too, and checks them', () => {
     const env  = new FabricRecord([['A', str('1')]]);
     const argv = new FabricArray([str('fvi')]);
-    const args = new FabricArray([new FabricInteger(1n)]);
+    const args = new FabricArray([new FabricInt(1n)]);
 
     const builder = new FabricArray.Builder();
     builder.addHoles(1);
@@ -165,10 +165,10 @@ describe('FabricGlobals', () => {
     expect(run('globals.tag.string').equals(str('core.Globals'))).toBe(true);
     expect(run('globals.payload.type').equals(new FabricSymbol('record'))).toBe(true);
     expect(run('globals.payload["env"]').equals(globals.env)).toBe(true);
-    expect(run('globals.payload.size').equals(new FabricInteger(3n))).toBe(true);
+    expect(run('globals.payload.size').equals(new FabricInt(3n))).toBe(true);
     expect(run('globals.env["HOME"]').equals(str('/home/x'))).toBe(true);
     expect(run('globals.argv[0]').equals(str('fvi'))).toBe(true);
-    expect(run('globals.argv.length').equals(new FabricInteger(4n))).toBe(true);
+    expect(run('globals.argv.length').equals(new FabricInt(4n))).toBe(true);
     expect(run('globals.args[0]').equals(str('a'))).toBe(true);
     expect(() => run('globals.length'))
       .toThrow('Cannot get `.length` of a value of type `instance`.');

@@ -82,7 +82,7 @@ $ fvi --write-format=compact '[ #T@1(1)][0]' < null.fval
 #T@1(1)
 --
 
-$ fvi --write-format=compact '#0x [0102].hash; [1].hashUsing(@fid1); #0b64 [x: AAEC].bytes.length' < null.fval
+$ fvi --write-format=compact '#0x [0102].hash; [1].hashUsing(@fid1); #0b64 [x: AAEC].blob.length' < null.fval
 #0b64[fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 #0b64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 3
@@ -93,10 +93,10 @@ $ fvi --write-format=compact '#0x [0102].hash; [1].hashUsing(@fid1); #0b64 [x: A
 # is a float; a bracket step does not.
 #
 $ fvi --write-format=compact '1 .type; 1.5 .type; 1. .type; -42 .type' < null.fval
-@integer
+@int
 @float
 @float
-@integer
+@int
 --
 
 #
@@ -111,7 +111,7 @@ $ fvi --write-format=compact '1.7976931348623157e308; 5e-324; 0.000e-400' < null
 $ fvi --write-format=compact '1[0]' < null.fval
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
+fvi: stdin: In step `[0]`: Cannot index a value of type `int`.
 --
 exit 1
 

@@ -1,26 +1,26 @@
-Types: `bytes`
-==============
+Types: `blob`
+=============
 
 ## Overview and semantics
 
-A `bytes` value (a/k/a byte array, byte buffer, or byte string) is an ordered
-sequence of zero or more bytes, each an integer in the range 0 through 255.
-Bytes are addressed by zero-based index. It corresponds to JavaScript's
-`Uint8Array`, and to `FabricBytes` in the Common Fabric
+A `blob` (a/k/a byte array, byte buffer, or byte string) is an ordered sequence
+of zero or more bytes, each an integer in the range 0 through 255. Bytes are
+addressed by zero-based index. It corresponds to JavaScript's `Uint8Array`, and
+to `FabricBytes` in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model.
 
 ## FVAL1 syntax
 
 ```
-bytes       ::= "#" base "[" byteDigits "]"
+blob        ::= "#" base "[" byteDigits "]"
 base        ::= "0x" | "0b64"
 byteDigits  ::= hexDigit* | base64Digit*
 hexDigit    ::= "0" | ... | "9" | "a" | ... | "f" | "A" | ... | "F"
 base64Digit ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9" | "-" | "_"
 ```
 
-A byte array is a `#`, a **base**, and the digits of the bytes in that base,
-in brackets: `#0x[01ab]` in hex, and `#0b64[AQID]` in base64. A
+A `blob` is written as a `#`, a **base**, and the digits of the bytes in that
+base, in brackets: `#0x[01ab]` in hex, and `#0b64[AQID]` in base64. A
 [`hash`](hash.md) is written in the same form, with its tag and a `:` before
 the digits, and these rules for the base and the digits are a hash's too.
 
@@ -45,7 +45,7 @@ the digits, and these rules for the base and the digits are a hash's too.
 * Whitespace and comments may come anywhere among the digits, before the
   first, and after the last; they are for clarity only. Nothing else may
   separate digits: `#0x[12,34]` and `#0x[12_34]` are syntax errors.
-* With no digits, the value is the empty byte array: `#0x[]` and `#0b64[]`.
+* With no digits, the value is the empty `blob`: `#0x[]` and `#0b64[]`.
 * A `:` after the first run of digits (and any whitespace and comments) makes
   that run a hash's tag, and the value a [`hash`](hash.md#fval1-syntax). A
   `:` anywhere else among the digits is a syntax error.
@@ -71,11 +71,11 @@ Examples:
 * Output is always in hex, whichever base the input used, with alpha hex
   digits in lower case.
 * In compact form there is no whitespace: `#0x[01ab99275678]`, and `#0x[]`
-  for the empty byte array.
+  for the empty `blob`.
 * In simple indented form, as in compact form, nothing comes between the
   base and the `[` or just inside the brackets. With 32 bytes or fewer, the
   value is on a single line, with a space every four bytes:
-  `#0x[01ab9927 5678]`, and `#0x[]` for the empty byte array.
+  `#0x[01ab9927 5678]`, and `#0x[]` for the empty `blob`.
 * In simple indented form, with more than 32 bytes:
   * `#0x[` ending the first line.
   * Content lines at one deeper indentation level, with up to 32 bytes per
@@ -98,26 +98,25 @@ $ fvi --write-format=compact <<<'#0x[01AB 99 27]'
 
 ## Flan syntax
 
-Flan adds one thing: the payload of a `##bytes` primitive form may be an
+Flan adds one thing: the payload of a `##blob` primitive form may be an
 expression, as for every [primitive form](../flan/README.md#expressions),
-which makes it a construction. Its result must be a `bytes` value, and
-anything else is a runtime error. Nothing inside the brackets of a byte array
-is a value position: its digits are never a part, and a `(` among them is a
-syntax error.
+which makes it a construction. Its result must be a `blob`, and anything else
+is a runtime error. Nothing inside the brackets of a `blob` is a value
+position: its digits are never a part, and a `(` among them is a syntax error.
 
 ```
-$ fvi '##bytes(value.bytes)' <<<'#0b64[fid1:AAEC]'
+$ fvi '##blob(value.blob)' <<<'#0b64[fid1:AAEC]'
 #0x[000102]
 ```
 
 ## Accessors
 
 Besides the [universal accessors](README.md#universal-accessors), under which
-a byte array's `.type` is `@bytes`, a byte array has:
+its `.type` is `@blob`, a `blob` has:
 
 * `[index]` -- Gets the byte at the given zero-based index, as an integer in
   the range 0 through 255. An index that is negative or at or beyond the length
-  is an error, and so is a key that is not an integer.
+  is an error, and so is a key that is not an `int`.
 * `.length` -- Gets the length in bytes.
 * `.size` -- Also gets the length in bytes (the same as `.length`).
 

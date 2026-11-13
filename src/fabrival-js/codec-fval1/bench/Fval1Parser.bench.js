@@ -147,7 +147,7 @@ function elementInput(name, count, elementText) {
  *   symbols ASCII, each element different from the others.
  */
 const ELEMENT_INPUTS = Object.freeze([
-  elementInput('integer', 100_000, (i) => String(i)),
+  elementInput('int', 100_000, (i) => String(i)),
   elementInput('float', 100_000, (i) => `${i}.5`),
   elementInput('string-8', 100_000, (i) => `"${padded(i, 8)}"`),
   elementInput('string-64', 100_000, (i) => `"${padded(i, 64)}"`),

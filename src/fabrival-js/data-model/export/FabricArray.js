@@ -1,7 +1,7 @@
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricInteger } from '#x/FabricInteger';
+import { FabricInt } from '#x/FabricInt';
 
 /**
  * A `FabricValue` of type `array`: an ordered sequence of elements, each a
@@ -141,20 +141,20 @@ export class FabricArray extends BaseFabricValue {
     return true;
   }
 
-  /** @returns {FabricInteger} The model accessor `.length`: the length. */
+  /** @returns {FabricInt} The model accessor `.length`: the length. */
   get _model_length() {
-    return FabricInteger.from(this.length);
+    return FabricInt.from(this.length);
   }
 
-  /** @returns {FabricInteger} The model accessor `.size`: the size. */
+  /** @returns {FabricInt} The model accessor `.size`: the size. */
   get _model_size() {
-    return FabricInteger.from(this.size);
+    return FabricInt.from(this.size);
   }
 
   /**
    * Gets the element at the given index.
    *
-   * @param {BaseFabricValue} key The index, an integer.
+   * @param {BaseFabricValue} key The index, an `int`.
    * @returns {BaseFabricValue} The element.
    * @throws {FabrivalRuntimeError} Thrown if the index is out of range or at a
    *   hole.

@@ -260,13 +260,13 @@ $ fvi --write-format=compact \
 $ fvi 'value["1"]' < value-7.fval
 --
 stderr:
-fvi: stdin: In step `["1"]`: Index must be an integer; got a value of type `string`.
+fvi: stdin: In step `["1"]`: Index must be an `int`; got a value of type `string`.
 --
 exit 1
 
 $ fvi 'value["0"]' < value-7.fval
 --
 stderr:
-fvi: stdin: In step `["0"]`: Index must be an integer; got a value of type `string`.
+fvi: stdin: In step `["0"]`: Index must be an `int`; got a value of type `string`.
 --
 exit 1

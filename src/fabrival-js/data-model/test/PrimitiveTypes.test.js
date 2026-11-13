@@ -1,14 +1,14 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricBytes, FabricDurationDay, FabricDurationNsec, FabricEpochDay,
-  FabricEpochNsec, FabricInteger, FabricKeyPair, FabricRegExp, FabricString,
+  FabricBlob, FabricDurationDay, FabricDurationNsec, FabricEpochDay,
+  FabricEpochNsec, FabricInt, FabricKeyPair, FabricRegExp, FabricString,
   FabricUnavailable
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { BaseTemporal } from '#p/BaseTemporal';
 
-const bytes = (...b) => new FabricBytes(new Uint8Array(b));
+const blob = (...b) => new FabricBlob(new Uint8Array(b));
 
 describe('temporal types', () => {
   test.each`
@@ -21,9 +21,9 @@ describe('temporal types', () => {
     const v = new cls(5n);
     expect(v.typeName).toBe(typeName);
     expect(v.value).toBe(5n);
-    expect(v._model_value).toBeInstanceOf(FabricInteger);
+    expect(v._model_value).toBeInstanceOf(FabricInt);
     expect(v._model_value.value).toBe(5n);
-    expect(new cls(new FabricInteger(5n)).equals(v)).toBe(true);
+    expect(new cls(new FabricInt(5n)).equals(v)).toBe(true);
     expect(new cls(6n).equals(v)).toBe(false);
     expect(Object.isFrozen(v)).toBe(true);
     expect(() => new cls(5)).toThrow(FabrivalArgumentError);
@@ -58,33 +58,33 @@ describe('FabricString', () => {
     expect(s._model_length.value).toBe(BigInt(codePoints.length));
 
     for (let i = 0; i < codePoints.length; i++) {
-      expect(s['_model_[]'](FabricInteger.from(i)).value).toBe(codePoints[i]);
+      expect(s['_model_[]'](FabricInt.from(i)).value).toBe(codePoints[i]);
     }
 
-    expect(() => s['_model_[]'](FabricInteger.from(codePoints.length)))
+    expect(() => s['_model_[]'](FabricInt.from(codePoints.length)))
       .toThrow(FabrivalRuntimeError);
   });
 });
 
 describe('FabricKeyPair', () => {
   test('holds its parts', () => {
-    const kp = new FabricKeyPair('Ed25519', bytes(1), bytes(2));
+    const kp = new FabricKeyPair('Ed25519', blob(1), blob(2));
     expect(kp.algorithm).toBe('Ed25519');
     expect(kp._model_algorithm.value).toBe('Ed25519');
-    expect(kp.publicKey.equals(bytes(1))).toBe(true);
+    expect(kp.publicKey.equals(blob(1))).toBe(true);
     expect(kp._model_publicKey).toBe(kp.publicKey);
-    expect(kp.privateKey.equals(bytes(2))).toBe(true);
+    expect(kp.privateKey.equals(blob(2))).toBe(true);
     expect(kp._model_privateKey).toBe(kp.privateKey);
-    expect(kp.equals(new FabricKeyPair(new FabricString('Ed25519'), bytes(1), bytes(2)))).toBe(true);
-    expect(kp.equals(new FabricKeyPair('Ed25519', bytes(2), bytes(1)))).toBe(false);
+    expect(kp.equals(new FabricKeyPair(new FabricString('Ed25519'), blob(1), blob(2)))).toBe(true);
+    expect(kp.equals(new FabricKeyPair('Ed25519', blob(2), blob(1)))).toBe(false);
   });
 
   test('throws an argument error for bad parts', () => {
-    expect(() => new FabricKeyPair('', bytes(1), bytes(2))).toThrow(FabrivalArgumentError);
-    expect(() => new FabricKeyPair(1, bytes(1), bytes(2)))
+    expect(() => new FabricKeyPair('', blob(1), blob(2))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricKeyPair(1, blob(1), blob(2)))
       .toThrow(FabrivalArgumentError);
-    expect(() => new FabricKeyPair('a', 'AQ', bytes(2))).toThrow(FabrivalArgumentError);
-    expect(() => new FabricKeyPair('a', bytes(1), null)).toThrow(FabrivalArgumentError);
+    expect(() => new FabricKeyPair('a', 'AQ', blob(2))).toThrow(FabrivalArgumentError);
+    expect(() => new FabricKeyPair('a', blob(1), null)).toThrow(FabrivalArgumentError);
   });
 });
 
@@ -147,7 +147,7 @@ describe('FabricUnavailable', () => {
 
 describe('primitive form through the parser and stringifier', () => {
   test('direct-syntax types collapse to themselves', () => {
-    expect(Fval1Parser.parseOne('##integer(5)').equals(new FabricInteger(5n))).toBe(true);
+    expect(Fval1Parser.parseOne('##int(5)').equals(new FabricInt(5n))).toBe(true);
     expect(Fval1Stringifier.stringify(Fval1Parser.parseOne('##string("x")'), 'compact')).toBe('"x"');
   });
 
@@ -158,7 +158,7 @@ describe('primitive form through the parser and stringifier', () => {
   });
 
   test('wrong payload types are syntax errors', () => {
-    for (const text of ['##integer(1.5)', '##epochNsec("1")', '##array []', '##Integer(1)']) {
+    for (const text of ['##int(1.5)', '##epochNsec("1")', '##array []', '##Int(1)']) {
       expect(() => Fval1Parser.parseOne(text)).toThrow();
     }
   });

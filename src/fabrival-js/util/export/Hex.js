@@ -6,7 +6,7 @@ import { StringUtil } from '#x/StringUtil';
 
 /**
  * Encoding and decoding of bytes as hex digits, two per byte, as the FVAL1
- * `bytes` form writes them (lowercase) and reads them (either case).
+ * `blob` form writes them (lowercase) and reads them (either case).
  * Runtime-neutral, in the way `Base64Url` is: where the host has the
  * `Uint8Array` hex methods, a value past a small size goes through them, and
  * otherwise through plain ECMAScript, with exactly the same results.

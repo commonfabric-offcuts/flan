@@ -145,8 +145,8 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   takes, as for a literal primitive form, and the error for one it does not
   take has the same text, reported as a runtime error (`##epochDay(value)`
   with a string `value` fails with ``Bad payload for `epochDay`: expected a
-  value of type `integer`; got `string`.``).
-* Nothing else in a literal is a value position: not the digits of a `bytes` or
+  value of type `int`; got `string`.``).
+* Nothing else in a literal is a value position: not the digits of a `blob` or
   `hash` value (`#0x[fid1: (b)]` is a syntax error), and not the text of a
   string or of a quoted symbol or tag (a string has no interpolation). A part is
   a single expression in parentheses, just as a parenthesized base is, so it may
@@ -159,7 +159,7 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   expression's result, and the steps after the `)` apply to that:
   `(value["a"]).length`, `((1)).type`. Inside the parentheses, a variable is the
   reference it is anywhere else. A `(` always opens a parenthesized expression;
-  an instance, a `bytes` value, and a `hash` value begin with a `#`, and a
+  an instance, a `blob` value, and a `hash` value begin with a `#`, and a
   primitive form with `##`, so a lone `[` always begins an array. A `/` begins
   nothing but a comment.
 * Steps after a literal apply to the literal's value, as a whole: after an
@@ -171,7 +171,7 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   unquoted symbol, and a `.` can belong to the token of a number or a symbol:
   `1.type` and `@sym.string` are each a single token, not a step on a
   literal. Parentheses, `(1).type` and `(@sym).string`, make the literal a
-  base, as the [`integer`](../data-model/integer.md#flan-syntax),
+  base, as the [`int`](../data-model/int.md#flan-syntax),
   [`float`](../data-model/float.md#flan-syntax), and
   [`symbol`](../data-model/symbol.md#flan-syntax) pages describe.
 
@@ -197,8 +197,8 @@ written out instead.
 * `[key]` is the **bracket form**, the operator form of `."[]"(key)`: it
   looks up an element or property by key or index, as the method named `[]`
   does, so `value[1]` and `value."[]"(1)` are the same call. `string` and
-  `integer` are the ordinary FVAL syntaxes for those types, so `value["x"]`
-  and `value[2]` are both well-formed.
+  `integer` are the ordinary FVAL syntaxes of a `string` and an `int`, so
+  `value["x"]` and `value[2]` are both well-formed.
 * `.name` is the **getter form**. It retrieves a named property of the value
   itself, such as its length or its type. Which getters a value has is a matter
   of its type: each type's page in the [data model](../data-model/README.md)
@@ -282,7 +282,7 @@ value["a"]; value["b"]
 [
   "c"
 ]
-@integer
+@int
 ```
 
 ### Examples
@@ -329,8 +329,8 @@ Parentheses make any expression a base:
 
 ```
 $ fvi '(1).type; (-42).type' <<<'null'
-@integer
-@integer
+@int
+@int
 
 $ fvi '(value["a"]).length
 ((value)["a"])[1]' <<<'{ a: [1, 2] }'
@@ -380,13 +380,13 @@ $ fvi --no-read '[void * (2), ([1, 2].length)]'
 * Steps are applied left to right. `value[1]["x"][2]` gets element 1 of the
   base, then property `"x"` of that, then element 2 of that.
 * The result of every step is itself an ordinary `FabricValue`: `.length`
-  yields an integer, `.type` yields a symbol, `[index]` on a byte array yields
-  an integer, and so on. So the result of any step can be the subject of a
+  yields an `int`, `.type` yields a symbol, `[index]` on a `blob` yields an
+  `int`, and so on. So the result of any step can be the subject of a
   further step: `value.tag.type` on an instance yields `@symbol`, and
-  `value.bytes.length` on a hash yields the payload length in bytes.
+  `value.blob.length` on a hash yields the payload length in bytes.
 * Which accessors a value supports depends only on its type. For example,
-  `.length` applies to every array, string, and byte array, and to nothing
-  else, and `.displayWidth` applies only to strings.
+  `.length` applies to every array, string, and `blob`, and to nothing else,
+  and `.displayWidth` applies only to strings.
 * A method step applies the method to the current value with its arguments
   and yields a `FabricValue`, which the next step applies to, like any other
   step. The methods Flan defines, and what each accepts, are listed on the
@@ -410,7 +410,7 @@ to `undefined` or `null`. The system reports a runtime error due to:
   if the value has no keys or indices). Negative indices and array holes count
   as nonexistent, and so does a key of the wrong type: record keys are always
   strings, so `value[1]` on a record is an error, and indices are always
-  integers, so `value["1"]` on an array is an error.
+  `int`s, so `value["1"]` on an array is an error.
 * An attempt to use a `.getter` form which the value's type does not have.
 * A method call which the value's type does not have, whose argument count is
   wrong, or whose arguments are not what the method accepts.

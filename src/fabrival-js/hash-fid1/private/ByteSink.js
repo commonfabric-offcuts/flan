@@ -22,7 +22,7 @@ import { Utf8 } from '@this/util';
  * lengths, floats, short strings) into a {@link ByteSink.BUFFER_SIZE}-byte
  * `Uint8Array`, which goes to the hasher's `update()` each time it fills. An
  * array of bytes which does not fit in the space left (a big integer's
- * bytes, or the storage of a large `bytes` value, say) goes to `update()` as
+ * bytes, or a large `blob` value's own buffer, say) goes to `update()` as
  * it is, after what is buffered. We make the hasher only when the buffer
  * first fills: we digest a stream which fits in the buffer in one call,
  * which costs less than making a hasher. So no array of a whole stream is
@@ -108,17 +108,17 @@ export class ByteSink {
   }
 
   /**
-   * Appends the bytes of a `bytes` value, as {@link #appendBytes} appends an
-   * array: from the value's own storage, uncopied, which is copied into the
-   * buffer if it fits in the space left there, and otherwise sent to the
-   * hasher as it is.
+   * Appends the bytes of a `blob` value, as {@link #appendBytes} appends an
+   * array: from the value's own buffer, uncopied, which is copied into this
+   * sink's buffer if it fits in the space left there, and otherwise sent to
+   * the hasher as it is.
    *
-   * @param {import('@this/data-model').FabricBytes} value The value.
+   * @param {import('@this/data-model').FabricBlob} value The value.
    */
-  appendFabricBytes(value) {
-    // This method and the hasher (during `update()`) only read the storage,
-    // and do not keep it.
-    this.appendBytes(value._unsafe_borrowBytes());
+  appendFabricBlob(value) {
+    // This method and the hasher (during `update()`) only read the value's
+    // buffer, and do not keep it.
+    this.appendBytes(value._unsafe_borrowBuffer());
   }
 
   /**

@@ -1,7 +1,7 @@
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricInteger} FabricInteger */
+/** @typedef {import('@this/data-model').FabricInt} FabricInt */
 /** @typedef {import('#x/Environment').Environment} Environment */
 /** @typedef {import('#x/Expression').Expression} Expression */
 
@@ -13,7 +13,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
  * is of a type the position takes: any value for an element, a record value,
  * an instance payload, or a primitive form payload (whose fit to its type the
  * construction checks); a `string` for a record key; a `symbol` for an
- * instance tag; and a positive `integer` for a hole count.
+ * instance tag; and a positive `int` for a hole count.
  */
 export class Part {
   /** @type {string} The position, one of {@link Part.POSITIONS}. */
@@ -134,7 +134,7 @@ export class Part {
    * requires; a position not here takes any value.
    */
   static #TYPES = new Map([
-    ['holeCount',   'integer'],
+    ['holeCount',   'int'],
     ['recordKey',   'string'],
     ['instanceTag', 'symbol']
   ]);
@@ -157,7 +157,7 @@ export class Part {
     }
 
     if ((position === 'holeCount')
-        && (/** @type {FabricInteger} */ (value).value < 1n)) {
+        && (/** @type {FabricInt} */ (value).value < 1n)) {
       throw FabrivalRuntimeError.holeCountNotPositive();
     }
   }

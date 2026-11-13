@@ -1,5 +1,5 @@
 #
-# Texts that fail to parse as `bytes` values, with their syntax errors.
+# Texts that fail to parse as `blob` values, with their syntax errors.
 #
 
 #

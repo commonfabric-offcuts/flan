@@ -158,7 +158,7 @@ describe('line breaks in an expression list', () => {
     ${'#T@1(\nvalue\n.size\n)'}                | ${['#T@1(2)']}
     ${'##epochDay(\nvalue.size\n)'}            | ${['##epochDay(2)']}
     ${'#T@1 [\n1\n]'}                          | ${['#T@1[1]']}
-    ${'value.hashUsing(\n@fid1\n).bytes.length'} | ${['32']}
+    ${'value.hashUsing(\n@fid1\n).blob.length'}  | ${['32']}
     ${'value /* a\nb */ .size'}                | ${['2']}
   `('a line break inside a delimiter or a block comment is whitespace: $text', ({ text, expected }) => {
     expect(results(text)).toStrictEqual(expected);
@@ -217,8 +217,8 @@ describe('line breaks in an expression list', () => {
 describe('literal bases', () => {
   test.each`
     text                               | typeName       | steps
-    ${'1'}                             | ${'integer'}   | ${0}
-    ${'-42'}                           | ${'integer'}   | ${0}
+    ${'1'}                             | ${'int'}       | ${0}
+    ${'-42'}                           | ${'int'}       | ${0}
     ${'1.5'}                           | ${'float'}     | ${0}
     ${'"abc"'}                         | ${'string'}    | ${0}
     ${'true'}                          | ${'boolean'}   | ${0}
@@ -229,17 +229,17 @@ describe('literal bases', () => {
     ${'{ a: 1 }'}                      | ${'record'}    | ${0}
     ${'#T@1(2)'}                       | ${'instance'}  | ${0}
     ${'##epochDay(7)'}             | ${'epochDay'}  | ${0}
-    ${'#0x [0102]'}                 | ${'bytes'}     | ${0}
+    ${'#0x [0102]'}                 | ${'blob'}      | ${0}
     ${'#0b64 [x: AAEC]'}                 | ${'hash'}      | ${0}
-    ${'[1, 2].length'}                 | ${'integer'}   | ${1}
-    ${'"漢字".displayWidth'}            | ${'integer'}   | ${1}
-    ${'{ a: [1] }["a"][0]'}            | ${'integer'}   | ${2}
-    ${'#T@1 { x: 2 }.payload["x"]'}    | ${'integer'} | ${2}
+    ${'[1, 2].length'}                 | ${'int'}       | ${1}
+    ${'"漢字".displayWidth'}            | ${'int'}       | ${1}
+    ${'{ a: [1] }["a"][0]'}            | ${'int'}       | ${2}
+    ${'#T@1 { x: 2 }.payload["x"]'}    | ${'int'}     | ${2}
     ${'#0x [0102].hash'}            | ${'hash'}      | ${1}
     ${'[1].hashUsing(@fid1)'}          | ${'hash'}      | ${1}
     ${'1 .type'}                       | ${'symbol'}    | ${1}
     ${'1. .type'}                      | ${'symbol'}    | ${1}
-    ${' /* c */ [ 1 /* d */ ] .length '} | ${'integer'} | ${1}
+    ${' /* c */ [ 1 /* d */ ] .length '} | ${'int'}     | ${1}
   `('parses $text as a literal base with $steps step(s)', ({ text, typeName, steps }) => {
     const expression = Expression.parse(text);
 
@@ -250,18 +250,18 @@ describe('literal bases', () => {
 
   test.each`
     text                         | steps | result
-    ${'(1).type'}                | ${1}  | ${'@integer'}
-    ${'(-42).type'}              | ${1}  | ${'@integer'}
+    ${'(1).type'}                | ${1}  | ${'@int'}
+    ${'(-42).type'}              | ${1}  | ${'@int'}
     ${'(1.5).type'}              | ${1}  | ${'@float'}
-    ${'((1)).type'}              | ${1}  | ${'@integer'}
-    ${'(((1))).type'}            | ${1}  | ${'@integer'}
+    ${'((1)).type'}              | ${1}  | ${'@int'}
+    ${'(((1))).type'}            | ${1}  | ${'@int'}
     ${'(1)'}                     | ${0}  | ${'1'}
     ${'( 1 )'}                   | ${0}  | ${'1'}
     ${'( /* c */ 1 /* d */ )'}   | ${0}  | ${'1'}
     ${'(value["a"]).length'}     | ${1}  | ${'2'}
     ${'((value)["a"])[1]'}       | ${1}  | ${'2'}
-    ${'(value["a"][0]).type'}    | ${1}  | ${'@integer'}
-    ${'([1, 2].length).type'}    | ${1}  | ${'@integer'}
+    ${'(value["a"][0]).type'}    | ${1}  | ${'@int'}
+    ${'([1, 2].length).type'}    | ${1}  | ${'@int'}
     ${'(value).type'}            | ${1}  | ${'@record'}
     ${'("x".displayWidth)'}      | ${0}  | ${'1'}
   `('parses $text as a parenthesized base with $steps step(s) after it',
@@ -306,7 +306,7 @@ describe('literal bases', () => {
     expect(() => evaluate('(value)[5]', '[1]'))
       .toThrow('In step `[5]`: Index 5 out of range (length 1).');
     expect(() => evaluate('("x".displayWidth)[0]', '[1]'))
-      .toThrow('In step `[0]`: Cannot index a value of type `integer`.');
+      .toThrow('In step `[0]`: Cannot index a value of type `int`.');
   });
 
   test('`value` is a variable like any other', () => {
@@ -335,7 +335,7 @@ describe('literal bases', () => {
     expect(() => evaluate('[1][5]', '1'))
       .toThrow('In step `[5]`: ');
     expect(() => evaluate('1[0]', '1'))
-      .toThrow('In step `[0]`: Cannot index a value of type `integer`.');
+      .toThrow('In step `[0]`: Cannot index a value of type `int`.');
   });
 
   test('lists mix literals and variables', () => {
@@ -471,10 +471,10 @@ describe('evaluate()', () => {
   test('yields ordinary values from getters', () => {
     expect(evaluate('value.tag.type', '#Abc@1(1)').string).toBe('symbol');
     expect(evaluate('value.tag.string', '#Abc@1(1)').value).toBe('Abc@1');
-    expect(evaluate('value.bytes.length', '#0b64 [x: AAEC]').value).toBe(3n);
+    expect(evaluate('value.blob.length', '#0b64 [x: AAEC]').value).toBe(3n);
     expect(evaluate('value.string', '@florp').value).toBe('florp');
-    expect(evaluate('value.type', '1').string).toBe('integer');
-    expect(evaluate('value.type.string', '1').value).toBe('integer');
+    expect(evaluate('value.type', '1').string).toBe('int');
+    expect(evaluate('value.type.string', '1').value).toBe('int');
     expect(evaluate('value.type.type.type', '1').string).toBe('symbol');
   });
 
@@ -550,7 +550,7 @@ describe('method steps', () => {
     expect(() => evaluate('value.hashUsing(@md5)', '1'))
       .toThrow('In step `.hashUsing(@md5)`: Unknown hash algorithm: `md5`.');
     expect(() => evaluate('value.hashUsing(1)', '"x"'))
-      .toThrow('Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `integer`.');
+      .toThrow('Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `int`.');
     expect(() => evaluate('value.hashUsing("fid1")', '"x"'))
       .toThrow('In step `.hashUsing("fid1")`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `string`.');
   });
@@ -568,11 +568,11 @@ describe('method steps', () => {
     expect(() => evaluate('value."no such"', '[1]'))
       .toThrow('In step `."no such"`: Cannot get `."no such"` of a value of type `array`.');
     expect(() => evaluate('value."[]"(1)', '1'))
-      .toThrow('In step `."[]"(1)`: Cannot call `."[]"()` on a value of type `integer`.');
+      .toThrow('In step `."[]"(1)`: Cannot call `."[]"()` on a value of type `int`.');
     expect(() => evaluate('value."[]"(1, 2)', '[1]'))
       .toThrow('In step `."[]"(1, 2)`: Method `."[]"()` takes 1 argument; got 2.');
     expect(() => evaluate('value[1]', '1'))
-      .toThrow('In step `[1]`: Cannot index a value of type `integer`.');
+      .toThrow('In step `[1]`: Cannot index a value of type `int`.');
     expect(() => Expression.parse('value.('))
       .toThrow('Unexpected token `(`; expected an identifier or a string.');
     expect(() => Expression.parse('value."x'))
@@ -608,7 +608,7 @@ describe('method steps', () => {
     expect(() => evaluate('value.hashUsing', '[1]'))
       .toThrow('In step `.hashUsing`: Cannot get `.hashUsing` of a value of type `array`.');
     expect(() => evaluate('value.bogus()', '1'))
-      .toThrow('In step `.bogus()`: Cannot call `.bogus()` on a value of type `integer`.');
+      .toThrow('In step `.bogus()`: Cannot call `.bogus()` on a value of type `int`.');
     expect(() => evaluate('value.hashUsing()', '[1]'))
       .toThrow('Method `.hashUsing()` takes 1 argument; got 0.');
     expect(() => evaluate('value.hashUsing(@a, @b, @c)', '[1]'))
@@ -619,7 +619,7 @@ describe('method steps', () => {
 
   test('the step text is the whole call as written', () => {
     expect(() => evaluate('value . hashUsing ( 1 )', 'null'))
-      .toThrow('In step `. hashUsing ( 1 )`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `integer`.');
+      .toThrow('In step `. hashUsing ( 1 )`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `int`.');
   });
 });
 

@@ -57,11 +57,11 @@ describe('JsonStringifier.stringify()', () => {
 
   test.each`
     literal                     | message
-    ${'1'}                      | ${'Cannot write a value of type `integer` as JSON.'}
-    ${'-1'}                     | ${'Cannot write a value of type `integer` as JSON.'}
+    ${'1'}                      | ${'Cannot write a value of type `int` as JSON.'}
+    ${'-1'}                     | ${'Cannot write a value of type `int` as JSON.'}
     ${'undefined'}              | ${'Cannot write a value of type `undefined` as JSON.'}
     ${'@sym'}                   | ${'Cannot write a value of type `symbol` as JSON.'}
-    ${'#0x [01]'}            | ${'Cannot write a value of type `bytes` as JSON.'}
+    ${'#0x [01]'}            | ${'Cannot write a value of type `blob` as JSON.'}
     ${'#0b64 [fid1: AQID]'}       | ${'Cannot write a value of type `hash` as JSON.'}
     ${'#T@1(null)'}             | ${'Cannot write a value of type `instance` as JSON.'}
     ${'##epochDay(7)'}      | ${'Cannot write a value of type `epochDay` as JSON.'}
@@ -71,7 +71,7 @@ describe('JsonStringifier.stringify()', () => {
     ${'-infinity'}              | ${'Cannot write the float `-infinity` as JSON.'}
     ${'[void, 1.]'}             | ${'Cannot write an array with holes as JSON.'}
     ${'[1., void * 2]'}         | ${'Cannot write an array with holes as JSON.'}
-    ${'{ a: [null, { b: 1 }] }'} | ${'Cannot write a value of type `integer` as JSON.'}
+    ${'{ a: [null, { b: 1 }] }'} | ${'Cannot write a value of type `int` as JSON.'}
     ${'{ a: [nan] }'}           | ${'Cannot write the float `nan` as JSON.'}
   `('throws a runtime error for $literal', ({ literal, message }) => {
     expect(() => write(literal)).toThrow(FabrivalRuntimeError);
@@ -203,7 +203,7 @@ describe('round trips', () => {
     expect(Object.is(back.value, -0)).toBe(true);
   });
 
-  test('a JSON number comes back as the same float, not an integer', () => {
+  test('a JSON number comes back as the same float, not an `int`', () => {
     const text = JsonStringifier.stringify(new FabricFloat(7));
     const back = JsonParser.parseOne(text);
     expect(back).toBeInstanceOf(FabricFloat);

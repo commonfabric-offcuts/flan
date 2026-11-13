@@ -1,7 +1,7 @@
 import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricBytes } from '#x/FabricBytes';
+import { FabricBlob } from '#x/FabricBlob';
 import { FabricString } from '#x/FabricString';
 
 /**
@@ -14,18 +14,18 @@ export class FabricKeyPair extends BaseFabricValue {
   /** @type {FabricString} The algorithm name. */
   #algorithm;
 
-  /** @type {FabricBytes} The public key. */
+  /** @type {FabricBlob} The public key. */
   #publicKey;
 
-  /** @type {FabricBytes} The private key. */
+  /** @type {FabricBlob} The private key. */
   #privateKey;
 
   /**
    * Constructs an instance.
    *
    * @param {string|FabricString} algorithm The algorithm name, non-empty.
-   * @param {FabricBytes} publicKey The public key.
-   * @param {FabricBytes} privateKey The private key.
+   * @param {FabricBlob} publicKey The public key.
+   * @param {FabricBlob} privateKey The private key.
    */
   constructor(algorithm, publicKey, privateKey) {
     super();
@@ -34,10 +34,10 @@ export class FabricKeyPair extends BaseFabricValue {
 
     if (this.#algorithm.value === '') {
       throw FabrivalArgumentError.mustBeNonEmpty('algorithm');
-    } else if (!(publicKey instanceof FabricBytes)) {
-      throw FabrivalArgumentError.mustBe('publicKey', 'FabricBytes');
-    } else if (!(privateKey instanceof FabricBytes)) {
-      throw FabrivalArgumentError.mustBe('privateKey', 'FabricBytes');
+    } else if (!(publicKey instanceof FabricBlob)) {
+      throw FabrivalArgumentError.mustBe('publicKey', 'FabricBlob');
+    } else if (!(privateKey instanceof FabricBlob)) {
+      throw FabrivalArgumentError.mustBe('privateKey', 'FabricBlob');
     }
 
     this.#publicKey  = publicKey;
@@ -53,12 +53,12 @@ export class FabricKeyPair extends BaseFabricValue {
     return this.#algorithm.value;
   }
 
-  /** @returns {FabricBytes} The private key. */
+  /** @returns {FabricBlob} The private key. */
   get privateKey() {
     return this.#privateKey;
   }
 
-  /** @returns {FabricBytes} The public key. */
+  /** @returns {FabricBlob} The public key. */
   get publicKey() {
     return this.#publicKey;
   }
@@ -76,14 +76,14 @@ export class FabricKeyPair extends BaseFabricValue {
   }
 
   /**
-   * @returns {FabricBytes} The model accessor `.privateKey`: the private
+   * @returns {FabricBlob} The model accessor `.privateKey`: the private
    * key.
    */
   get _model_privateKey() {
     return this.#privateKey;
   }
 
-  /** @returns {FabricBytes} The model accessor `.publicKey`: the public key. */
+  /** @returns {FabricBlob} The model accessor `.publicKey`: the public key. */
   get _model_publicKey() {
     return this.#publicKey;
   }

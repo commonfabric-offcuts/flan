@@ -5,7 +5,7 @@ Types: `epochNsec`
 
 A `epochNsec` is an instant in time, represented as the count of nanoseconds
 since the POSIX Epoch (1970-01-01T00:00:00Z), negative for instants before it.
-The count is an [`integer`](integer.md) of arbitrary size: there is no fixed
+The count is an [`int`](int.md) of arbitrary size: there is no fixed
 range.
 
 This is the primary temporal type. It corresponds to `FabricEpochNsec` in the
@@ -19,7 +19,7 @@ See also [`durationNsec`](./durationNsec.md) and [`epochDay`](./epochDay.md).
 ## FVAL1 syntax
 
 A `epochNsec` has no direct syntax of its own. It is written in the
-[primitive form](README.md#primitives-and-the-primitive-form), with an integer
+[primitive form](README.md#primitives-and-the-primitive-form), with an `int`
 payload:
 
 ```
@@ -28,7 +28,7 @@ epochNsec ::= "##" "epochNsec" "(" integer ")"
 
 * The payload may use any of the accepted integer syntaxes, including `_`
   spacing and the `0x` and `0b` prefixes.
-* A payload that is not an integer (a float, a string, and so on) is a syntax
+* A payload that is not an `int` (a float, a string, and so on) is a syntax
   error.
 
 Examples:
@@ -57,9 +57,9 @@ $ fvi --write-format=compact <<<'##epochNsec(1700000000000000000)'
 
 Flan adds one thing: the payload in the parentheses may be an expression, as
 for every [primitive form](../flan/README.md#expressions), which makes the
-form a construction. Its result must be an `integer`, and anything else is a
+form a construction. Its result must be an `int`, and anything else is a
 runtime error (``Bad payload for `epochNsec`: expected a value of type
-`integer`; got `string`.``).
+`int`; got `string`.``).
 
 ```
 $ fvi '##epochNsec(value["t"])' <<<'{ t: 1700000000000000000 }'
@@ -71,7 +71,7 @@ $ fvi '##epochNsec(value["t"])' <<<'{ t: 1700000000000000000 }'
 Besides the [universal accessors](README.md#universal-accessors), under which
 its `.type` is `@epochNsec`, a `epochNsec` has:
 
-* `.value` -- Gets the nanosecond count, as an integer.
+* `.value` -- Gets the nanosecond count, as an `int`.
 
 ```
 $ fvi 'value.value' <<<'##epochNsec(1700000000000000000)'

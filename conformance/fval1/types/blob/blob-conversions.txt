@@ -1,5 +1,5 @@
 #
-# Non-canonical `bytes` texts and the canonical output each produces.
+# Non-canonical `blob` texts and the canonical output each produces.
 #
 
 source-1.fval:

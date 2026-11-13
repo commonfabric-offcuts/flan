@@ -11,7 +11,7 @@ language's native types even where they line up (JS `bigint` for integers, and
 so on). Each accessor from the manual is a member of the value class, with the
 base class providing the "not supported by this type" error, and the bracket
 form is a method. Accessor results are themselves values, so `.length` yields
-an integer value, `.type` and `.tag` symbol values, and so on.
+an `int` value, `.type` and `.tag` symbol values, and so on.
 
 The accessor protocol lives in its own namespace, separate from the
 implementation's own API: in JS the accessors are `_model_<name>` getters and
@@ -112,7 +112,7 @@ FVJ1 encoding's JSON reader) sets the pattern:
   handle whitespace and comments.
 * Several tokenizers over that one stream, not one modal tokenizer: the ordinary
   one (`ValueTokenizer`: punctuation including the two-character `##`, numbers,
-  strings, words, symbols), one for the digits of a `bytes` or `hash` value in
+  strings, words, symbols), one for the digits of a `blob` or `hash` value in
   hex (`HexTokenizer`), one for them in base64 (`Base64UrlTokenizer`), and one
   for the contents of a string literal (`StringTokenizer`: runs, escapes,
   continuations, and the closing quote, so that a bad escape is reported at its
@@ -123,7 +123,7 @@ FVJ1 encoding's JSON reader) sets the pattern:
   not recognize to the ordinary one, so that errors name a wrong token rather
   than a wrong character. Each token carries its source text and position, from
   which its location is worked out if an error needs it.
-* `HexPayload` and `Base64UrlPayload` decode the digits of a `bytes` or `hash`
+* `HexPayload` and `Base64UrlPayload` decode the digits of a `blob` or `hash`
   value run by run as the parser reads them, into a buffer of bytes, gathering
   no text; only for an error do they make the digits it quotes again, from the
   bytes and from a record of which digits were uppercase. After
@@ -133,13 +133,13 @@ FVJ1 encoding's JSON reader) sets the pattern:
   buffer cuts off, a comment, and anything not a digit are left to the
   token-at-a-time path, which reports every error as it always does.
 * One place chooses a tokenizer by looking at the text itself: a `#` followed by
-  a digit begins a `bytes` or `hash` value, whose base (`0x` or `0b64`, read
+  a digit begins a `blob` or `hash` value, whose base (`0x` or `0b64`, read
   from the text) chooses the tokenizer for what is inside the brackets. That
   tokenizer reads the first token there (`nextLead()`), whose first run
   takes in a `.` or `@` and what follows, as a tag may; a string is a tag, and
   a run is one if a `:` follows it (after any whitespace and comments, skipped
   at the character level), and is otherwise the first run of digits, read no
-  further than it has been. So telling a hash from bytes takes one token
+  further than it has been. So telling a hash from a `blob` takes one token
   of lookahead and reads no text twice, however long the first run. Beyond that,
   the parser reads tokens in order, with one-token lookahead (scan and rewind)
   in a few places, one of them the check that an instance's tag begins right
@@ -223,7 +223,7 @@ A few measurements (with `scripts/dev-bench`) settled the details:
 * Appending with `+=` beats collecting pieces in an array and joining them,
   even counting the flattening of the resulting string; V8 builds the string
   as a rope. (Joining in batches of a thousand measured 30 to 80 percent
-  slower on every document.) The exception is a long `bytes` or hash
+  slower on every document.) The exception is a long `blob` or hash
   payload in indented form, whose groups of eight digits would each cost a
   string node of several times their size: the writer hands its digits to
   the sink a slice of lines at a time (`emitLines()`), and `TextSink` lays a
@@ -252,8 +252,8 @@ A few measurements (with `scripts/dev-bench`) settled the details:
 * The sink's method calls cost little: an FVJ1 writer that concatenated
   directly, with no sink, was faster by less than a tenth, which is about
   the benchmark's run-to-run variation.
-* The writers encode a `bytes` value from its own storage
-  (`_unsafe_borrowBytes()`) rather than from a copy. On the `binary` bench
+* The writers encode a `blob` value from its own buffer
+  (`_unsafe_borrowBuffer()`) rather than from a copy. On the `binary` bench
   document, indented FVAL1 writing measured about 12 percent slower that way
   in-process at the engine's default young-generation size, and 6 to 10
   percent faster at 8 or 64 MiB, with the same number of collections but

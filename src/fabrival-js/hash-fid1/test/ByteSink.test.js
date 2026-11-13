@@ -1,4 +1,4 @@
-import { FabricBytes } from '@this/data-model';
+import { FabricBlob } from '@this/data-model';
 import { Sha256 } from '@this/sha256';
 
 import { ByteSink } from '#p/ByteSink';
@@ -96,32 +96,32 @@ describe('ByteSink', () => {
     expect(recorder.updates[1]).toBe(large);
   });
 
-  test('sends a `bytes` value\'s storage on as it is, after what is buffered, when it does not fit', () => {
+  test('sends a `blob` value\'s buffer on as it is, after what is buffered, when it does not fit', () => {
     for (const length of [SIZE, SIZE + 1, (2 * SIZE) + 3]) {
       const recorder = new Recorder();
       const sink     = new ByteSink(recorder);
       const payload  = filled(length, 5);
-      const value    = new FabricBytes(payload);
+      const value    = new FabricBlob(payload);
 
       sink.appendByte(0x01);
-      sink.appendFabricBytes(value);
+      sink.appendFabricBlob(value);
       sink.appendByte(0x02);
 
       expect(hex(sink.finish())).toBe(hex([0x01, ...payload, 0x02]));
       expect(recorder.calls).toStrictEqual(
         ['create', 'update 1', `update ${length}`, 'update 1', 'digest']);
-      expect(recorder.updates[1]).toBe(value._unsafe_borrowBytes());
+      expect(recorder.updates[1]).toBe(value._unsafe_borrowBuffer());
     }
   });
 
-  test('copies a `bytes` value into the buffer when it fits in the space left', () => {
+  test('copies a `blob` value into the buffer when it fits in the space left', () => {
     for (const room of [1, 2, 100, SIZE - 1]) {
       const recorder = new Recorder();
       const sink     = new ByteSink(recorder);
       const payload  = filled(room, 9);
 
       sink.appendBytes(filled(SIZE - room));
-      sink.appendFabricBytes(new FabricBytes(payload));
+      sink.appendFabricBlob(new FabricBlob(payload));
 
       expect(hex(sink.finish()))
         .toBe(hex([...filled(SIZE - room), ...payload]));
@@ -129,21 +129,21 @@ describe('ByteSink', () => {
     }
   });
 
-  test('sends a `bytes` value one byte too long for the space left on as it is', () => {
+  test('sends a `blob` value one byte too long for the space left on as it is', () => {
     for (const room of [0, 1, 100, SIZE - 1]) {
       const recorder = new Recorder();
       const sink     = new ByteSink(recorder);
-      const value    = new FabricBytes(filled(room + 1, 3));
+      const value    = new FabricBlob(filled(room + 1, 3));
 
       sink.appendBytes(filled(SIZE - room));
-      sink.appendFabricBytes(value);
+      sink.appendFabricBlob(value);
 
       expect(hex(sink.finish()))
         .toBe(hex([...filled(SIZE - room), ...filled(room + 1, 3)]));
       expect(recorder.calls).toStrictEqual([
         'create', `update ${SIZE - room}`, `update ${room + 1}`, 'digest'
       ]);
-      expect(recorder.updates.at(-1)).toBe(value._unsafe_borrowBytes());
+      expect(recorder.updates.at(-1)).toBe(value._unsafe_borrowBuffer());
     }
   });
 

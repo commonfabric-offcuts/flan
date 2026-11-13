@@ -34,15 +34,15 @@ Contents:
   content, such as `0xff` and `255`, or `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`,
   spell the same value, and the value keeps no trace of which spelling it came
   from. Values that are equal have the same [hash](./hashing.md).
-* Values of different types are never equal: the integer `1` is not the float
-  `1.`, the symbol `@abc` is not the string `"abc"`, and an instance tagged
-  `Bytes@1` is not a `bytes` value, whatever its payload.
+* Values of different types are never equal: the int `1` is not the float `1.`,
+  the symbol `@abc` is not the string `"abc"`, and an instance tagged `Bytes@1`
+  is not a `blob`, whatever its payload.
 
 ## Types
 
 * [`array`](array.md) -- `[1, "x", null]`
+* [`blob`](blob.md) -- `#0x[01ab9927 5678]`
 * [`boolean`](boolean.md) -- `true`
-* [`bytes`](bytes.md) -- `#0x[01ab9927 5678]`
 * [`durationDay`](durationDay.md) -- `##durationDay(90)`
 * [`durationNsec`](durationNsec.md) -- `##durationNsec(1_500_000_000)`
 * [`epochDay`](epochDay.md) -- `##epochDay(20000)`
@@ -50,7 +50,7 @@ Contents:
 * [`float`](float.md) -- `3.14159`
 * [`hash`](hash.md) -- `#0b64[md5: CY9rzUYh03PK3k6DJie09g]`
 * [`instance`](instance.md) -- `#MyType@123 { x: 876 }`
-* [`integer`](integer.md) -- `76543`
+* [`int`](int.md) -- `76543`
 * [`keyPair`](keyPair.md) -- `##keyPair { algorithm: "Ed25519", ... }`
 * [`null`](null.md) -- `null`
 * [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
@@ -64,8 +64,8 @@ Taken together, these cover:
 
 * Everything representable in JSON: `array`, `boolean`, `float`, `null`,
   `record`, and `string`. (JSON's single number type is `float` here; a JSON
-  number is never an `integer`.)
-* Further territory available in JavaScript: `bytes`, `integer` (arbitrary
+  number is never an `int`.)
+* Further territory available in JavaScript: `blob`, `int` (arbitrary
   precision; equivalent to JavaScript `bigint`), `symbol`, and `undefined`.
 * A general `instance` type, which is meant to be a catch-all for type-tagged
   data (which isn't mistaken for any other type), and a `hash` type for the
@@ -235,8 +235,8 @@ explicitly and then gives a payload, in the same shape an
 ```
 primitiveForm ::= "##" typeName formPayload
 formPayload   ::= "(" value ")" | array | record
-typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
-                | "epochDay" | "epochNsec" | "float" | "hash" | "integer"
+typeName      ::= "blob" | "boolean" | "durationDay" | "durationNsec"
+                | "epochDay" | "epochNsec" | "float" | "hash" | "int"
                 | "keyPair" | "null" | "regExp" | "string" | "symbol"
                 | "unavailable" | "undefined"
 ```
@@ -258,10 +258,10 @@ typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
   between the name and the `(`, `[`, or `{` are optional.
 * For a type that has its own direct syntax, the payload is simply a value of
   that type, so the primitive form is a long-hand spelling of the same value:
-  `##integer(1234)` is `1234`, `##string("x")` is `"x"`, and
-  `##bytes(#0x[01])` is `#0x[01]`. A payload of the wrong type
-  (`##integer(1.5)`) is a syntax error. For the types that have no direct
-  syntax, each type's page states what its payload looks like.
+  `##int(1234)` is `1234`, `##string("x")` is `"x"`, and `##blob(#0x[01])` is
+  `#0x[01]`. A payload of the wrong type (`##int(1.5)`) is a syntax error. For
+  the types that have no direct syntax, each type's page states what its
+  payload looks like.
 
 The primitive form exists for two reasons. First, it is the only spelling of
 the primitive types that have no direct syntax. Second, it gives every
@@ -285,13 +285,13 @@ page lists the ones its type has, and an accessor the type does not have is a
 runtime error. An accessor means the same wherever it applies:
 
 * `[key]` gets an element or property by key or index: a record's by its
-  string key, and an array's, a string's, or a byte array's by zero-based
-  integer index. A key or index that does not exist is an error, and so is
+  string key, and an array's, a string's, or a `blob`'s by a zero-based index,
+  an `int`. A key or index that does not exist is an error, and so is
   one of the wrong type.
 * `.length` is the length of a value whose elements have a defined order: an
-  array, a string, or a byte array.
+  array, a string, or a `blob`.
 * `.size` is the count of elements in a value that has a variable number of
-  them, ordered or not: a record, an array, a string, or a byte array.
+  them, ordered or not: a record, an array, a string, or a `blob`.
 * `.tag` and `.payload` are the parts of a tagged value, and the types that
   have parts of their own get them through accessors named for the parts, as
   if they had a syntax of their own (`.value`, `.algorithm`, `.source`, and so
@@ -304,8 +304,8 @@ Every accessor yields a value, so a step can always be followed by another.
 Every type has these three:
 
 * `.type` -- The name of the value's type, as a [`symbol`](symbol.md): one of
-  `@array`, `@boolean`, `@bytes`, `@durationDay`, `@durationNsec`,
-  `@epochDay`, `@epochNsec`, `@float`, `@hash`, `@instance`, `@integer`,
+  `@array`, `@blob`, `@boolean`, `@durationDay`, `@durationNsec`,
+  `@epochDay`, `@epochNsec`, `@float`, `@hash`, `@instance`, `@int`,
   `@keyPair`, `@null`, `@record`, `@regExp`, `@string`, `@symbol`,
   `@unavailable`, or `@undefined`. `.type.string` gets the name as a string.
   The type of an instance is `@instance` and not its tag, and the type of a
@@ -327,16 +327,16 @@ default algorithm, and how each algorithm hashes each type.
 | Type           | `[key]` | `.length` | `.size` | Others                |
 |----------------|---------|-----------|---------|-----------------------|
 | `array`        | yes     | yes       | yes     |                       |
+| `blob`         | yes     | yes       | yes     |                       |
 | `boolean`      |         |           |         |                       |
-| `bytes`        | yes     | yes       | yes     |                       |
 | `durationDay`  |         |           |         | `.value`              |
 | `durationNsec` |         |           |         | `.value`              |
 | `epochDay`     |         |           |         | `.value`              |
 | `epochNsec`    |         |           |         | `.value`              |
 | `float`        |         |           |         |                       |
-| `hash`         |         |           |         | `.tag`, `.bytes`      |
+| `hash`         |         |           |         | `.tag`, `.blob`       |
 | `instance`     |         |           |         | `.tag`, `.payload`    |
-| `integer`      |         |           |         |                       |
+| `int`          |         |           |         |                       |
 | `keyPair`      |         |           |         | `.algorithm`, `.publicKey`, `.privateKey` |
 | `null`         |         |           |         |                       |
 | `record`       | yes     |           | yes     |                       |

@@ -4,7 +4,7 @@
  * and reported in megabytes of that text per second, so that hashing a
  * document sits beside writing and reading it; a stream document's values
  * are hashed one by one, as `fvi` hashes each value it reads. Then, by time
- * per call, hashing large `bytes` and `integer` values (1 MiB and 16 MiB),
+ * per call, hashing large `blob` and `int` values (1 MiB and 16 MiB),
  * where the cost is per byte of the payload; and, as a memory case, the
  * heap's peak growth while hashing the 16 MiB ones, reported per byte of the
  * payload (the runner's `B/char`). Then, by time per value hashed, strings
@@ -18,9 +18,9 @@
  */
 
 import {
-  BaseFabricValue, Fabrival, FabricArray, FabricBoolean, FabricBytes,
+  BaseFabricValue, Fabrival, FabricArray, FabricBlob, FabricBoolean,
   FabricDurationDay, FabricEpochNsec, FabricFloat, FabricHash, FabricInstance,
-  FabricInteger, FabricKeyPair, FabricNull, FabricRecord, FabricRegExp,
+  FabricInt, FabricKeyPair, FabricNull, FabricRecord, FabricRegExp,
   FabricString, FabricSymbol, FabricUnavailable, FabricUndefined, Fval1Parser,
   Fval1Stringifier, TwosComplement
 } from '@this/fabrival';
@@ -44,7 +44,7 @@ function hashOf(value) {
   const hash = /** @type {import('@this/fabrival').FabricHash} */
     (value.hashUsing(ALGORITHM));
 
-  return hash.bytes.value[0];
+  return hash.blob.value[0];
 }
 
 /**
@@ -113,47 +113,47 @@ class Input {
 }
 
 /**
- * Makes a `bytes` value.
+ * Makes a `blob` value.
  *
  * @param {Uint8Array} bytes The payload.
  * @returns {BaseFabricValue} The value.
  */
-function bytesValueOf(bytes) {
-  return new FabricBytes(bytes);
+function blobOf(bytes) {
+  return new FabricBlob(bytes);
 }
 
 /**
- * Makes a positive `integer` value whose minimal two's-complement encoding
+ * Makes a positive `int` value whose minimal two's-complement encoding
  * is the given bytes, with the top two bits of the first set to `01` (so
  * that the value is positive and needs every byte).
  *
  * @param {Uint8Array} bytes The payload.
  * @returns {BaseFabricValue} The value.
  */
-function integerValueOf(bytes) {
+function intOf(bytes) {
   bytes[0] = (bytes[0] & 0x7f) | 0x40;
-  return new FabricInteger(TwosComplement.toBigint(bytes));
+  return new FabricInt(TwosComplement.toBigint(bytes));
 }
 
 /** @type {number} One mebibyte. */
 const MIB = 1024 * 1024;
 
 /**
- * @type {ReadonlyArray<{ name: string, input: Input }>} The `bytes`
+ * @type {ReadonlyArray<{ name: string, input: Input }>} The `blob`
  *   inputs.
  */
-const BYTES = Object.freeze([
-  Object.freeze({ name: '1MiB', input: new Input(MIB, bytesValueOf) }),
-  Object.freeze({ name: '16MiB', input: new Input(16 * MIB, bytesValueOf) })
+const BLOBS = Object.freeze([
+  Object.freeze({ name: '1MiB', input: new Input(MIB, blobOf) }),
+  Object.freeze({ name: '16MiB', input: new Input(16 * MIB, blobOf) })
 ]);
 
 /**
- * @type {ReadonlyArray<{ name: string, input: Input }>} The `integer`
+ * @type {ReadonlyArray<{ name: string, input: Input }>} The `int`
  *   inputs.
  */
-const INTEGERS = Object.freeze([
-  Object.freeze({ name: '1MiB', input: new Input(MIB, integerValueOf) }),
-  Object.freeze({ name: '16MiB', input: new Input(16 * MIB, integerValueOf) })
+const INTS = Object.freeze([
+  Object.freeze({ name: '1MiB', input: new Input(MIB, intOf) }),
+  Object.freeze({ name: '16MiB', input: new Input(16 * MIB, intOf) })
 ]);
 
 /**
@@ -320,24 +320,24 @@ function labsShapes() {
  * @returns {BaseFabricValue} The value.
  */
 function mixedValue() {
-  const bytes =
-    new FabricBytes(Uint8Array.from({ length: 32 }, (_unused, i) => i));
+  const blob =
+    new FabricBlob(Uint8Array.from({ length: 32 }, (_unused, i) => i));
   const holes = new FabricArray.Builder();
 
-  holes.addElement(new FabricInteger(1n));
+  holes.addElement(new FabricInt(1n));
   holes.addHoles(1000);
   holes.addElement(FabricUndefined.INSTANCE);
 
   return new FabricRecord([
-    ['bytes', bytes],
+    ['blob', blob],
     ['durationDay', new FabricDurationDay(7n)],
     ['epochNsec', new FabricEpochNsec(1_700_000_000_000_000_000n)],
-    ['hash', new FabricHash(new FabricSymbol('fid1'), bytes)],
+    ['hash', new FabricHash(new FabricSymbol('fid1'), blob)],
     ['holes', holes.build()],
     ['instance', new FabricInstance(new FabricSymbol('Point@1'),
       valueOf({ x: 1, y: 2 }))],
-    ['integer', new FabricInteger(2n ** 100n)],
-    ['keyPair', new FabricKeyPair('Ed25519', bytes, bytes)],
+    ['int', new FabricInt(2n ** 100n)],
+    ['keyPair', new FabricKeyPair('Ed25519', blob, blob)],
     ['regExp', new FabricRegExp('^a+b?$', 'gi', 'es2025')],
     ['symbol', new FabricSymbol('com.example.Thing@2')],
     ['unavailable', new FabricUnavailable('error', 'network', 'timed out')]
@@ -398,16 +398,16 @@ export const CASES = Object.freeze([
       return result;
     }
   }),
-  largeCase('hash-fid1-bytes', BYTES),
-  largeCase('hash-fid1-integer', INTEGERS),
+  largeCase('hash-fid1-blobs', BLOBS),
+  largeCase('hash-fid1-ints', INTS),
   valuesCase('hash-fid1-strings', STRINGS),
   valuesCase('hash-fid1-values', VALUES),
   Object.freeze({
     name:    'hash-fid1-memory',
     kind:    'memory',
     inputs:  Object.freeze([
-      Object.freeze({ name: 'bytes-16MiB', input: BYTES[1].input }),
-      Object.freeze({ name: 'integer-16MiB', input: INTEGERS[1].input })
+      Object.freeze({ name: 'blob-16MiB', input: BLOBS[1].input }),
+      Object.freeze({ name: 'int-16MiB', input: INTS[1].input })
     ]),
     // We make the value here, before the measuring starts.
     prepare: (input) =>

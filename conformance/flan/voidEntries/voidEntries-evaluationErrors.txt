@@ -7,13 +7,13 @@
 $ fvi --no-read --write-format=compact '{ (1): void, a: (1 .x) }'
 --
 stderr:
-fvi: In record key `(1)`: Record key must be a value of type `string`; got `integer`.
+fvi: In record key `(1)`: Record key must be a value of type `string`; got `int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '{ a: (1 .x), (1): void }'
 --
 stderr:
-fvi: In record value `(1 .x)`: In step `.x`: Cannot get `.x` of a value of type `integer`.
+fvi: In record value `(1 .x)`: In step `.x`: Cannot get `.x` of a value of type `int`.
 --
 exit 1

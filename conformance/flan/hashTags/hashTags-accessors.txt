@@ -14,9 +14,9 @@ value-1.flan:
 
 value-1-steps.flan:
 #0x ["abc def": 00ff].tag;
-#0x ["abc def": 00ff].bytes;
-#0x ["abc def": 00ff].bytes.size;
-#0x ["abc def": 00ff].bytes[1];
+#0x ["abc def": 00ff].blob;
+#0x ["abc def": 00ff].blob.size;
+#0x ["abc def": 00ff].blob[1];
 #0x ["abc def": 00ff]
 --
 
@@ -49,7 +49,7 @@ value-2.flan:
 value-2-steps.flan:
 #0b64 ["": AA].tag;
 #0b64 ["": AA].tag.string.length;
-#0b64 ["": AA].bytes
+#0b64 ["": AA].blob
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-2-steps.flan

@@ -20,7 +20,7 @@ import { JsonWriter } from '#p/JsonWriter';
  * all.
  *
  * Only `null`, booleans, strings, finite floats, records, and hole-free
- * arrays have a JSON form. Anything else, an `integer` included, is a
+ * arrays have a JSON form. Anything else, an `int` included, is a
  * runtime error: JSON has one kind of number, and it is the float, so a
  * conversion would hide the type. Death before confusion!
  *

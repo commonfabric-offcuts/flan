@@ -88,7 +88,7 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
     expect(value.equals(expected)).toBe(true);
   });
 
-  test('reads every number as a float, never an integer', () => {
+  test('reads every number as a float, never an `int`', () => {
     for (const text of ['0', '1', '-1', '123456789012345678901234567890']) {
       const value = Parser.parseOne(text);
       expect(value).toBeInstanceOf(FabricFloat);

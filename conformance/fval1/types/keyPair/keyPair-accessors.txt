@@ -17,7 +17,7 @@ $ fvi --write-format=compact \
 "Ed25519"
 @string
 #0x[0102]
-@bytes
+@blob
 2
 2
 #0x[03]
@@ -59,10 +59,10 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `keyPair`.
 --
 exit 1
 
-$ fvi value.bytes < value-1.fval
+$ fvi value.blob < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.bytes`: Cannot get `.bytes` of a value of type `keyPair`.
+fvi: stdin: In step `.blob`: Cannot get `.blob` of a value of type `keyPair`.
 --
 exit 1
 

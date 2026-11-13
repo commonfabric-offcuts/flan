@@ -58,7 +58,7 @@ text-4.flan:
 -- no-newline
 
 $ fvi --no-read --load-from=text-4.flan
-@integer
+@int
 --
 
 $ fvi --read-format=fval1:whole-file < text-4.flan

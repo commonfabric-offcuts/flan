@@ -13,11 +13,11 @@ array.fval:
 --
 
 $ fvi --write-format=compact '(1).type; (-42).type; (1.5).type; ((1)).type; (((1))).type' < record.fval
-@integer
-@integer
+@int
+@int
 @float
-@integer
-@integer
+@int
+@int
 --
 
 $ fvi --write-format=compact '(1); ( 1 ); ( /* c */ [1, 2] /* d */ ).length' < record.fval
@@ -29,14 +29,14 @@ $ fvi --write-format=compact '(1); ( 1 ); ( /* c */ [1, 2] /* d */ ).length' < r
 $ fvi --write-format=compact '(value["a"]).length; ((value)["a"])[1]; (value["a"][0]).type; (value).type' < record.fval
 2
 2
-@integer
+@int
 @record
 --
 
 $ fvi --write-format=compact '([1, 2].length).type; ("x".displayWidth); (#T@1(2).payload).type' < record.fval
-@integer
+@int
 1
-@integer
+@int
 --
 
 #
@@ -60,7 +60,7 @@ exit 1
 $ fvi '("x".displayWidth)[0]' < array.fval
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
+fvi: stdin: In step `[0]`: Cannot index a value of type `int`.
 --
 exit 1
 
@@ -68,7 +68,7 @@ exit 1
 # Under `--no-read`, `value` inside parentheses is still a reference.
 #
 $ fvi --no-read '((1)).type'
-@integer
+@int
 --
 
 $ fvi --no-read '(value).type'
@@ -93,8 +93,8 @@ $ fvi --no-read --write-format=compact \
 
 $ fvi --no-read --write-format=compact \
   '(1).type; (1).type.string; (1).type.type; ("x").type.string.length'
-@integer
-"integer"
+@int
+"int"
 @symbol
 6
 --

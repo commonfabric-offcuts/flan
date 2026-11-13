@@ -16,7 +16,7 @@ $ fvi --read-format=fvj1 --write-format=compact \
 "instance"
 "Donut@2"
 1
-"integer"
+"int"
 true
 3
 --

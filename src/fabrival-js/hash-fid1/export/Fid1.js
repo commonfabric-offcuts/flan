@@ -1,4 +1,4 @@
-import { BaseFabricValue, FabricBytes, FabricHash, FabricSymbol } from '@this/data-model';
+import { BaseFabricValue, FabricBlob, FabricHash, FabricSymbol } from '@this/data-model';
 import { Sha256 } from '@this/sha256';
 
 import { ByteSink } from '#p/ByteSink';
@@ -40,7 +40,7 @@ export class Fid1 {
    */
   static hash(value) {
     return new FabricHash(
-      Fid1.#HASH_TAG, new FabricBytes(Fid1.digestOf(value)));
+      Fid1.#HASH_TAG, new FabricBlob(Fid1.digestOf(value)));
   }
 
   /**

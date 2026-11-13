@@ -107,15 +107,15 @@ Try `fvi --help`.
 --
 exit 2
 
-bytesDigits.flan:
+blobDigits.flan:
 #0x
   [00]
 --
 
-$ fvi --load-from=bytesDigits.flan < value.fval
+$ fvi --load-from=blobDigits.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: bytesDigits.flan:1:4: Expected `[`.
+fvi: Invalid expression: blobDigits.flan:1:4: Expected `[`.
 Try `fvi --help`.
 --
 exit 2

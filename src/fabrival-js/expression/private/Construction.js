@@ -7,7 +7,7 @@ import { PrimitiveFormUtil } from '@this/parser';
 import { Part } from '#p/Part';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricInteger} FabricInteger */
+/** @typedef {import('@this/data-model').FabricInt} FabricInt */
 /** @typedef {import('@this/data-model').FabricString} FabricString */
 /** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
 /** @typedef {import('#x/Environment').Environment} Environment */
@@ -120,7 +120,7 @@ export class Construction {
           } else if ((item instanceof Part)
               && (item.position === 'holeCount')) {
             const count =
-              /** @type {FabricInteger} */ (item.evaluate(env, options));
+              /** @type {FabricInt} */ (item.evaluate(env, options));
 
             Construction.#checkRoomFor(count.value, builder);
             builder.addHoles(Number(count.value));

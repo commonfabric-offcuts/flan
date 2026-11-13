@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricBytes, FabricFloat,
-  FabricHash, FabricInstance, FabricInteger, FabricNull, FabricRecord,
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
+  FabricHash, FabricInstance, FabricInt, FabricNull, FabricRecord,
   FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import {
@@ -35,7 +35,7 @@ import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
  * grammar does not admit.
  *
  * Ordinary syntax comes from the base class's tokenizer. The content of a
- * digits form (`#<base>[...]`, the form of a `bytes` or `hash` value) has
+ * digits form (`#<base>[...]`, the form of a `blob` or `hash` value) has
  * tokenizers of its own on the same stream, one per base:
  * {@link HexTokenizer} for hex and {@link Base64UrlTokenizer} for base64.
  * Just after a `#`, the parser looks at the stream itself to tell a base (a
@@ -183,7 +183,7 @@ export class BaseValueParser extends BaseParser {
    * count of a `void * <N>`), `recordKey`, `recordValue`, and `instanceTag`.
    * (The payload in parentheses of an instance or a primitive form has a
    * hook of its own, {@link #_impl_parseParenthesizedPayload}.) A primitive
-   * form's type name is not such a position, and nothing in a `bytes` or
+   * form's type name is not such a position, and nothing in a `blob` or
    * `hash` value is. A grammar which admits no parts leaves this
    * unimplemented: this default returns `null`, and the `(` is
    * then the syntax error it would be with no such hook.
@@ -703,7 +703,7 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {?Token} lead The first token of the digits, if it has been read
    *   already, or `null` if not.
-   * @returns {FabricBytes} The bytes.
+   * @returns {FabricBlob} The bytes.
    */
   #parseHexDigits(lead) {
     const payload = new HexPayload();
@@ -752,7 +752,7 @@ export class BaseValueParser extends BaseParser {
     }
 
     // The payload's buffer is its own, and the payload is used no further.
-    return FabricBytes._unsafe_adoptBytes(payload.bytes);
+    return FabricBlob._unsafe_adoptBuffer(payload.bytes);
   }
 
   /**
@@ -763,7 +763,7 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {?Token} lead The first token of the digits, if it has been read
    *   already, or `null` if not.
-   * @returns {FabricBytes} The bytes.
+   * @returns {FabricBlob} The bytes.
    */
   #parseBase64Digits(lead) {
     const payload = new Base64UrlPayload();
@@ -795,7 +795,7 @@ export class BaseValueParser extends BaseParser {
     }
 
     if (first === null) {
-      return new FabricBytes(new Uint8Array(0));
+      return new FabricBlob(new Uint8Array(0));
     }
 
     // Recognition rules, in this order: a standard-base64 character, then
@@ -827,12 +827,12 @@ export class BaseValueParser extends BaseParser {
     }
 
     // The payload's buffer is its own, and the payload is used no further.
-    return FabricBytes._unsafe_adoptBytes(payload.bytes);
+    return FabricBlob._unsafe_adoptBuffer(payload.bytes);
   }
 
   /**
    * Parses the rest of a digits form, `#<base>[<content>]`, after its `#`,
-   * which a decimal digit follows (a tag never begins with one): a `bytes`
+   * which a decimal digit follows (a tag never begins with one): a `blob`
    * value, or a `hash` value if the content begins with a tag and a `:`.
    * The base, `0x` (hex) or `0b64` (base64), comes right after the `#`, and
    * whitespace and comments may come between it and the `[`. The form is
@@ -846,7 +846,7 @@ export class BaseValueParser extends BaseParser {
    * digits, which are then read on from it. No part is admitted anywhere in
    * the form, in any grammar.
    *
-   * @returns {FabricBytes|FabricHash} The value.
+   * @returns {FabricBlob|FabricHash} The value.
    */
   #parseDigitsFormRest() {
     const stream = this._prot_stream;
@@ -1086,7 +1086,7 @@ export class BaseValueParser extends BaseParser {
    * the form (each class's `HAS_PRIMITIVE_FORM`, through the type registry);
    * there is no list here. For a type with a direct syntax, the payload must be
    * a value of that type and is the result; for the primitive-only types, the
-   * payload is an integer or a record of the shape the manual gives for that
+   * payload is an `int` or a record of the shape the manual gives for that
    * type (`PrimitiveFormUtil` defines which). The payload is read as an
    * instance's is, parts and all; the name is not a value position. A primitive
    * form with parts is a construction, whose payload is checked when it is
@@ -1628,13 +1628,13 @@ export class BaseValueParser extends BaseParser {
    * Converts a number token to its value.
    *
    * @param {object} token The number token.
-   * @returns {FabricInteger|FabricFloat} The value.
+   * @returns {FabricInt|FabricFloat} The value.
    */
   static #valueFromNumber(token) {
     const number = token.value;
 
     if (typeof number === 'bigint') {
-      return new FabricInteger(number);
+      return new FabricInt(number);
     } else if (number === null) {
       throw FabrivalSyntaxError.invalidNumber(token.text, token.location);
     } else if (((number === 0) || !Number.isFinite(number))

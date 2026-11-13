@@ -122,7 +122,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `documents.js` generates the documents they are timed over (a record-heavy
   array, an array of numbers, an array of long strings, a stream of small
   values, a record-heavy array with tags for keys, and an array of records
-  rich in hashes, `bytes`, and integers, which JSON cannot carry) as plain JS
+  rich in hashes, `blob`s, and integers, which JSON cannot carry) as plain JS
   data from a fixed seed, with `HashData.js` for a hash, importing nothing
   else, so that another implementation's benchmark can time the same ones;
   `run.js` finds every package's cases in a built tree (writing cases, and

@@ -2,7 +2,7 @@ import { FabrivalArgumentError } from '@this/error';
 import { TextWidth } from '@this/text-width';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricInteger } from '#x/FabricInteger';
+import { FabricInt } from '#x/FabricInt';
 
 /**
  * A `FabricValue` of type `string`: a sequence of Unicode code points, held
@@ -80,27 +80,27 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * @returns {FabricInteger} The model accessor `.displayWidth`: the display
+   * @returns {FabricInt} The model accessor `.displayWidth`: the display
    * width in columns.
    */
   get _model_displayWidth() {
-    return FabricInteger.from(this.displayWidth);
+    return FabricInt.from(this.displayWidth);
   }
 
-  /** @returns {FabricInteger} The model accessor `.length`: the length. */
+  /** @returns {FabricInt} The model accessor `.length`: the length. */
   get _model_length() {
-    return FabricInteger.from(this.length);
+    return FabricInt.from(this.length);
   }
 
-  /** @returns {FabricInteger} The model accessor `.size`: the size. */
+  /** @returns {FabricInt} The model accessor `.size`: the size. */
   get _model_size() {
-    return FabricInteger.from(this.length);
+    return FabricInt.from(this.length);
   }
 
   /**
    * Gets the code point at the given index, as a one-code-point string.
    *
-   * @param {BaseFabricValue} key The index, an integer.
+   * @param {BaseFabricValue} key The index, an `int`.
    * @returns {FabricString} The code point.
    */
   ['_model_[]'](key) {

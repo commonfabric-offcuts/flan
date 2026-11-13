@@ -492,7 +492,7 @@ The `.hash` accessor is `.hashUsing(@<default>)`, where the default hash
 algorithm is `fid1` unless `--default-hash=<name>` names another, `fid1` or
 `sha256`, by its name as plain text (`--default-hash=sha256`); see the
 [hashing](../data-model/hashing.md) page. Any other name is a
-usage error. (`sha256` hashes only `bytes` values, so with it, `.hash` on any
+usage error. (`sha256` hashes only `blob` values, so with it, `.hash` on any
 other value is an error.)
 
 ```
@@ -645,7 +645,7 @@ access error and stopping the run.
 form, and `json:compact` in a compact form with no whitespace at all;
 `--write-format=jsonc` writes exactly the same text, and `jsonc:prefixed`
 writes the mode-line comment `// -*- jsonc -*-` as the first line of the
-output, once. A result JSON has no form for, an `integer` included, is a
+output, once. A result JSON has no form for, an `int` included, is a
 runtime error, reported like an access error and stopping the run: death
 before confusion.
 
@@ -660,7 +660,7 @@ $ fvi --write-format=json <<<'{ a: 1., b: [true, "x"] }'
 }
 
 $ fvi --write-format=json <<<'{ a: 1 }'
-fvi: stdin: Cannot write a value of type `integer` as JSON.
+fvi: stdin: Cannot write a value of type `int` as JSON.
 ```
 
 ### Terminal output

@@ -31,13 +31,13 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A bracket-form key on an indexable value which is not an integer.
+   * A bracket-form key on an indexable value which is not an `int`.
    *
    * @param {string} keyTypeName Type name of the key that was given.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static indexNotInteger(keyTypeName) {
-    return new FabrivalRuntimeError(`Index must be an integer; got a value of type \`${keyTypeName}\`.`);
+  static indexNotInt(keyTypeName) {
+    return new FabrivalRuntimeError(`Index must be an \`int\`; got a value of type \`${keyTypeName}\`.`);
   }
 
   /**
@@ -250,7 +250,7 @@ export class FabrivalRuntimeError extends FabrivalError {
   /**
    * A value which a hash algorithm does not hash, because the algorithm is
    * not defined for values of its type (as `sha256` is defined only for
-   * `bytes`).
+   * `blob`).
    *
    * @param {string} typeName The type of the value given.
    * @param {string} name The algorithm name.

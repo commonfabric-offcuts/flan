@@ -426,7 +426,7 @@ async function runCases(cases, docs, options, warmOnly) {
       } else if (benchCase.json && !doc.json) {
         if (!warmOnly) {
           console.log(`${name.padEnd(40)} (skipped: JSON has no form for `
-            + 'its bytes, hashes, and integers)');
+            + 'its blobs, hashes, and integers)');
         }
         continue;
       }

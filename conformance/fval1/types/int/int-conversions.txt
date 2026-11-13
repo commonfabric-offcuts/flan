@@ -1,5 +1,5 @@
 #
-# Non-canonical `integer` texts and the canonical output each produces.
+# Non-canonical `int` texts and the canonical output each produces.
 #
 
 source-1.fval:

@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabricInteger } from '@this/data-model';
+import { FabricInt } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment } from '@this/expression';
 
@@ -31,8 +31,8 @@ describe('Environment', () => {
 
   test('`with()` of a bound name replaces the binding', () => {
     const env = Environment.EMPTY
-      .with('a', new FabricInteger(1n))
-      .with('a', new FabricInteger(2n));
+      .with('a', new FabricInt(1n))
+      .with('a', new FabricInt(2n));
 
     expect(env.names).toStrictEqual(['a']);
     expect(env.lookup('a').value).toBe(2n);
@@ -40,8 +40,8 @@ describe('Environment', () => {
 
   test('`names` is sorted and frozen', () => {
     const env = Environment.EMPTY
-      .with('zed', new FabricInteger(1n))
-      .with('alpha', new FabricInteger(2n));
+      .with('zed', new FabricInt(1n))
+      .with('alpha', new FabricInt(2n));
 
     expect(env.names).toStrictEqual(['alpha', 'zed']);
     expect(Object.isFrozen(env.names)).toBe(true);
@@ -49,13 +49,13 @@ describe('Environment', () => {
 
   test('instances are frozen', () => {
     expect(Object.isFrozen(Environment.EMPTY)).toBe(true);
-    expect(Object.isFrozen(Environment.EMPTY.with('a', new FabricInteger(1n))))
+    expect(Object.isFrozen(Environment.EMPTY.with('a', new FabricInt(1n))))
       .toBe(true);
   });
 
   test('throws an argument error for a name which is not an identifier, and a non-value', () => {
     for (const name of ['', 'a_b', '1a', 'Tag@1', 'a-b', 7, null]) {
-      expect(() => Environment.EMPTY.with(name, new FabricInteger(1n)))
+      expect(() => Environment.EMPTY.with(name, new FabricInt(1n)))
         .toThrow(FabrivalArgumentError);
       expect(() => Environment.EMPTY.has(name)).toThrow(FabrivalArgumentError);
       expect(() => Environment.EMPTY.lookup(name))

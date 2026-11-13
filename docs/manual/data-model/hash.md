@@ -24,12 +24,11 @@ interchange](README.md#tags-in-interchange)).
 hash ::= "#" base "[" tag ":" byteDigits "]"
 ```
 
-A hash is written in the form of a [`bytes`](bytes.md) value, with its
-algorithm tag and a `:` before the digits of its payload:
-`#0b64[fid1:AQID]` in base64, and `#0x[fid1:010203]` in hex. The base and
-the digits follow the rules of a byte array (see
-[`bytes`](bytes.md#fval1-syntax)), and the payload may be empty:
-`#0b64[fid1:]` is a hash of no bytes.
+A hash is written in the form of a [`blob`](blob.md), with its algorithm tag
+and a `:` before the digits of its payload: `#0b64[fid1:AQID]` in base64, and
+`#0x[fid1:010203]` in hex. The base and the digits follow the rules of a
+[`blob`](blob.md#fval1-syntax), and the payload may be empty: `#0b64[fid1:]` is
+a hash of no bytes.
 
 * The algorithm tag is in the [tag syntax](README.md#tags), written unquoted
   (`fid1`, `sha256`, `com.example.digest@2`). FVAL1 reads a hash only if its
@@ -39,13 +38,13 @@ the digits follow the rules of a byte array (see
 * Whitespace and comments may come between the `[` and the tag, and between
   the tag and the `:`, as between a [`record`](record.md)'s key and its `:`:
   `#0b64[fid1:AQID]` and `#0b64 [ fid1 : AQID ]` are the same.
-* What comes first inside the brackets tells a hash from a byte array: a quoted
+* What comes first inside the brackets tells a hash from a `blob`: a quoted
   tag, or a run of characters that a `:` follows (after any whitespace and
   comments), is a tag. Hex and base64 digits can also be the characters of a
   tag, so it is the `:` that decides: `#0b64[abcd:AQ]` is a hash tagged `abcd`,
-  while `#0b64[abcd AQ]` is the byte array whose base64 digits are `abcdAQ`. A
-  hash written without its `:` is read as a byte array, or is a syntax error if
-  its tag is not digits in the base (`#0x[fid1 0102]` is
+  while `#0b64[abcd AQ]` is the `blob` whose base64 digits are `abcdAQ`. A
+  hash written without its `:` is read as a `blob`, or is a syntax error if its
+  tag is not digits in the base (`#0x[fid1 0102]` is
   ``Invalid hex digits: `fid1`.``).
 
 Examples:
@@ -78,7 +77,7 @@ fvi: stdin:1:7: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
 * In compact form there is no whitespace: `#0b64[tag:payload]`, and
   `#0b64[tag:]` for a hash of no bytes.
 * In simple indented form, nothing comes between the base and the `[`, as
-  for a [`bytes`](bytes.md#canonical-output-syntax) value, and a space
+  for a [`blob`](blob.md#canonical-output-syntax), and a space
   separates the `:` from the payload, as a record's `:` from its value. With
   a payload of 48 characters or fewer, the value is on a single line:
   `#0b64[tag: payload]`, and `#0b64[tag:]` for a hash of no bytes.
@@ -141,7 +140,7 @@ a hash's `.type` is `@hash`, a hash has:
 
 * `.tag` -- Gets the algorithm tag, as a [`symbol`](symbol.md) whose string is
   the algorithm name; `.tag.string` gets that name as a string.
-* `.bytes` -- Gets the payload, as a byte array.
+* `.blob` -- Gets the payload, as a [`blob`](blob.md).
 
 ```
 $ fvi 'value.tag' <<<'#0b64[goodHash7: AAECAwQFBgcI]'
@@ -150,15 +149,15 @@ $ fvi 'value.tag' <<<'#0b64[goodHash7: AAECAwQFBgcI]'
 $ fvi 'value.tag.string' <<<'#0b64[fid1: AAECAwQFBgcI]'
 "fid1"
 
-$ fvi 'value.bytes' <<<'#0b64[goodHash7: AAECAwQFBgcI]'
+$ fvi 'value.blob' <<<'#0b64[goodHash7: AAECAwQFBgcI]'
 #0x[00010203 04050607 08]
 
-$ fvi 'value.bytes.length' <<<'#0b64[goodHash7: AAECAwQFBgcI]'
+$ fvi 'value.blob.length' <<<'#0b64[goodHash7: AAECAwQFBgcI]'
 9
 ```
 
-A hash has no `.length`, `.size`, `.payload`, or bracket access; use `.bytes`
-and then access the resulting byte array.
+A hash has no `.length`, `.size`, `.payload`, or bracket access; use `.blob`
+and then access the resulting `blob`.
 
 ## References
 

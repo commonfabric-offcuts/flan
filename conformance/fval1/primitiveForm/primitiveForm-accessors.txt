@@ -3,36 +3,36 @@
 #
 
 #
-# Value: ##integer(1234)
+# Value: ##int(1234)
 #
 
 value-1.fval:
-##integer(1234)
+##int(1234)
 --
 
 $ fvi --write-format=compact 'value.type; value' < value-1.fval
-@integer
+@int
 1234
 --
 
 $ fvi value.length < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `integer`.
+fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `int`.
 --
 exit 1
 
 $ fvi value.payload < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `integer`.
+fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `int`.
 --
 exit 1
 
 $ fvi value.value < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.value`: Cannot get `.value` of a value of type `integer`.
+fvi: stdin: In step `.value`: Cannot get `.value` of a value of type `int`.
 --
 exit 1
 

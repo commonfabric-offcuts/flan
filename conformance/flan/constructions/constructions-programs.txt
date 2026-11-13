@@ -87,7 +87,7 @@ instancePayload.flan:
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=instancePayload.flan
-#T@1(@integer)
+#T@1(@int)
 --
 
 $ fvi --read-format=fval1:whole-file < instancePayload.flan
@@ -102,7 +102,7 @@ primitivePayload.flan:
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=primitivePayload.flan
-##epochDay(7)
+##epochDay(3)
 --
 
 $ fvi --read-format=fval1:whole-file < primitivePayload.flan

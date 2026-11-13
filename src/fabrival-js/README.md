@@ -94,7 +94,7 @@ order, each depending only on those before it:
   over a private `ByteSink`. Nothing registers it on import; `Fabrival.init()`
   does.
 * `hash-sha256/` (`@this/hash-sha256`): `HashSha256`, the `sha256` hash
-  algorithm (the raw `Sha256` digest of a `bytes` value, throwing a runtime
+  algorithm (the raw `Sha256` digest of a `blob` value, throwing a runtime
   error for any other type). Nothing registers it on import; `Fabrival.init()`
   does.
 * `fabrival/` (`@this/fabrival`): the library's public API; re-exports every

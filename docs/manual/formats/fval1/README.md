@@ -26,7 +26,7 @@ FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
 spacing in numbers, `void` array holes, `#`-tagged instances, `##` primitive
-forms, or the `#0x[...]` and `#0b64[...]` forms of byte arrays and hashes),
+forms, or the `#0x[...]` and `#0b64[...]` forms of blobs and hashes),
 the divergence is by design rather than by accident.
 
 ## Documents
@@ -130,7 +130,7 @@ The types fall into three groups by the way the simple indented form treats
 them:
 
 * **Structured** types contain other values or elements: `array`, `record`,
-  `instance`, and `bytes`. In simple indented form these are spread across
+  `instance`, and `blob`. In simple indented form these are spread across
   multiple lines, unless empty. A primitive-form value with a record payload
   (`keyPair`, `regExp`, `unavailable`) is laid out as an instance is, with
   the payload spread out inside.
@@ -144,8 +144,8 @@ simple indented form:
 
 * An empty structured value (`[]`, `{}`, and `#0x[]`) is written the same way
   in both forms.
-* A byte array of 32 or fewer bytes is written on a single line; see
-  [`bytes`](../../data-model/bytes.md#canonical-output-syntax) for longer ones.
+* A `blob` of 32 or fewer bytes is written on a single line; see
+  [`blob`](../../data-model/blob.md#canonical-output-syntax) for longer ones.
 * A hash, which has internal structure (a tag and a payload), is written on a
   single line when its payload is 48 or fewer characters, in both forms; see
   [`hash`](../../data-model/hash.md#canonical-output-syntax) for longer ones.
@@ -194,7 +194,7 @@ after the grammar.
 document      ::= topValue*               (exactly one, where a reader asks)
 topValue      ::= "fval1:"? value
 value         ::= null | undefined | boolean | integer | float | string
-                | symbol | bytes | hash | array | record | instance
+                | symbol | blob | hash | array | record | instance
                 | primitiveForm
 
 identifier    ::= alpha (alpha | digit)*        (at most 100 characters)
@@ -210,8 +210,8 @@ typeTag       ::= (component ".")* component    (at most 10 components)
 component     ::= alpha (alpha | digit)*        (at most 100 characters)
 primitiveForm ::= "##" typeName formPayload
 formPayload   ::= "(" value ")" | array | record
-typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
-                | "epochDay" | "epochNsec" | "float" | "hash" | "integer"
+typeName      ::= "blob" | "boolean" | "durationDay" | "durationNsec"
+                | "epochDay" | "epochNsec" | "float" | "hash" | "int"
                 | "keyPair" | "null" | "regExp" | "string" | "symbol"
                 | "unavailable" | "undefined"
 
@@ -238,7 +238,7 @@ symbol        ::= "@" symbolName | "@" string
 symbolName    ::= identifier ("." identifier)*  (at most 10 identifiers)
                   ("@" version)?
 
-bytes         ::= "#" base "[" byteDigits "]"
+blob          ::= "#" base "[" byteDigits "]"
 hash          ::= "#" base "[" tag ":" byteDigits "]"
 base          ::= "0x" | "0b64"
 byteDigits    ::= hexDigit* | base64Digit*
@@ -262,8 +262,8 @@ durationNsec  ::= "##" "durationNsec" "(" integer ")"
 durationDay   ::= "##" "durationDay" "(" integer ")"
 keyPair       ::= "##" "keyPair" (keyPairPayload | "(" keyPairPayload ")")
 keyPairPayload ::= "{" "algorithm" ":" string ","
-                       "publicKey" ":" bytes ","
-                       "privateKey" ":" bytes "}"       (in any order)
+                       "publicKey" ":" blob ","
+                       "privateKey" ":" blob "}"        (in any order)
 regExp        ::= "##" "regExp" (regExpPayload | "(" regExpPayload ")")
 regExpPayload ::= "{" "source" ":" string ","
                       "flags" ":" string ","
@@ -291,7 +291,7 @@ Where each group's productions and rules are defined:
 * [`null`](../../data-model/null.md#fval1-syntax),
   [`undefined`](../../data-model/undefined.md#fval1-syntax), and
   [`boolean`](../../data-model/boolean.md#fval1-syntax).
-* [`integer`](../../data-model/integer.md#fval1-syntax): signs, prefixes,
+* [`int`](../../data-model/int.md#fval1-syntax): signs, prefixes,
   `_` spacing, and leading zeros.
 * [`float`](../../data-model/float.md#fval1-syntax): the dot, exponents, `_`
   spacing, and the non-finite values.
@@ -299,10 +299,10 @@ Where each group's productions and rules are defined:
   `stringChar` may be, escapes, and continuations.
 * [`symbol`](../../data-model/symbol.md#fval1-syntax): where an unquoted
   name ends.
-* [`bytes`](../../data-model/bytes.md#fval1-syntax): bases, digits, and
+* [`blob`](../../data-model/blob.md#fval1-syntax): bases, digits, and
   whitespace.
 * [`hash`](../../data-model/hash.md#fval1-syntax): the tag, its `:`, and
-  telling a hash from a byte array.
+  telling a hash from a `blob`.
 * [`array`](../../data-model/array.md#fval1-syntax): elements and holes.
 * [`record`](../../data-model/record.md#fval1-syntax): keys, quoting, and
   duplicates.

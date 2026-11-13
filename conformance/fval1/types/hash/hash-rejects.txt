@@ -3,7 +3,7 @@
 #
 
 #
-# Base64 digits after the tag's `:`, by the rules of a `bytes` value's.
+# Base64 digits after the tag's `:`, by the rules of a `blob` value's.
 #
 
 reject-1.fval:
@@ -128,7 +128,7 @@ fvi: stdin:1:15: Unexpected token `extra`; expected end of input after the value
 exit 1
 
 #
-# Hex digits after the tag's `:`, by the rules of a `bytes` value's.
+# Hex digits after the tag's `:`, by the rules of a `blob` value's.
 #
 
 reject-12.fval:

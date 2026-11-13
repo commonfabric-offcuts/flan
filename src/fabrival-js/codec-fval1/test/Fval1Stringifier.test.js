@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier, Fval1Writer } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBytes, FabricFloat, FabricGlobals, FabricHash,
-  FabricInstance, FabricInteger, FabricKeyPair, FabricRecord, FabricString,
+  FabricArray, FabricBlob, FabricFloat, FabricGlobals, FabricHash,
+  FabricInstance, FabricInt, FabricKeyPair, FabricRecord, FabricString,
   FabricSymbol
 } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
@@ -66,11 +66,11 @@ describe('stringify()', () => {
     ${123n}                   | ${'123'}
     ${-(2n ** 70n)}           | ${'-1180591620717411303424'}
   `('renders integer $value as $expected', ({ value, expected }) => {
-    const integer = new FabricInteger(value);
-    expect(Fval1Stringifier.stringify(integer, Fval1Stringifier.COMPACT))
+    const int = new FabricInt(value);
+    expect(Fval1Stringifier.stringify(int, Fval1Stringifier.COMPACT))
       .toBe(expected);
     expect(
-      Fval1Stringifier.stringify(integer, Fval1Stringifier.SIMPLE_INDENTED))
+      Fval1Stringifier.stringify(int, Fval1Stringifier.SIMPLE_INDENTED))
       .toBe(expected);
   });
 
@@ -78,7 +78,7 @@ describe('stringify()', () => {
     // U+FF5E (fullwidth tilde) is one code unit; U+1F600 is a surrogate pair
     // whose first unit (0xD83D) sorts before 0xFF5E, though the code point
     // sorts after.
-    const record = new FabricRecord([['\u{1f600}', new FabricInteger(1n)], ['～', new FabricInteger(2n)]]);
+    const record = new FabricRecord([['\u{1f600}', new FabricInt(1n)], ['～', new FabricInt(2n)]]);
     expect(Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT)).toBe('{"～":2,"\u{1f600}":1}');
   });
 
@@ -102,7 +102,7 @@ describe('stringify()', () => {
     ${'x y'}                  | ${'"x y"'}
     ${''}                     | ${'""'}
   `('writes the key $key as $expected, in both forms', ({ key, expected }) => {
-    const record = new FabricRecord([[key, new FabricInteger(1n)]]);
+    const record = new FabricRecord([[key, new FabricInt(1n)]]);
 
     expect(Fval1Stringifier.stringify(record, Fval1Stringifier.COMPACT))
       .toBe(`{${expected}:1}`);
@@ -132,8 +132,8 @@ describe('stringify()', () => {
   });
 
   test('lays out bytes 32 per line, spaced every 4', () => {
-    const bytes = new FabricBytes(new Uint8Array(38).map((b_unused, i) => i));
-    expect(Fval1Stringifier.stringify(bytes)).toBe('#0x[\n'
+    const blob = new FabricBlob(new Uint8Array(38).map((b_unused, i) => i));
+    expect(Fval1Stringifier.stringify(blob)).toBe('#0x[\n'
       + '  00010203 04050607 08090a0b 0c0d0e0f'
       + ' 10111213 14151617 18191a1b 1c1d1e1f\n'
       + '  20212223 2425\n]');
@@ -148,7 +148,7 @@ describe('stringify()', () => {
   ${(32 * 1024) + 1}
   ${(32 * 1024) + 33}
   ${100_003}
-  `('lays out a long bytes value as its lines one by one would be: $length bytes, nested', ({ length }) => {
+  `('lays out a long `blob` as its lines one by one would be: $length bytes, nested', ({ length }) => {
     const bytes = new Uint8Array(length).map((b_unused, i) => (i * 7) & 0xff);
     const hex   = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
     const lines = [];
@@ -164,19 +164,19 @@ describe('stringify()', () => {
     }
 
     expect(Fval1Stringifier.stringify(
-      new FabricArray([new FabricBytes(bytes)])))
+      new FabricArray([new FabricBlob(bytes)])))
       .toBe(`[\n  #0x[${lines.join('')}\n  ]\n]`);
   });
 
-  test('writes the spans of a long bytes value a line at a time, under a limit on strings lowered to a line\'s digits', () => {
-    const bytes = new FabricBytes(new Uint8Array(42));
+  test('writes the spans of a long `blob` a line at a time, under a limit on strings lowered to a line\'s digits', () => {
+    const blob = new FabricBlob(new Uint8Array(42));
     const text  = '#0x[\n  ' + '00000000 '.repeat(7) + '00000000\n'
       + '  00000000 00000000 0000\n]';
 
     StringUtil._testing_withMaxLength(64, () => {
-      expect(Fval1Stringifier.spans(bytes).map((s) => s.text).join(''))
+      expect(Fval1Stringifier.spans(blob).map((s) => s.text).join(''))
         .toBe(text);
-      expect(() => Fval1Stringifier.stringify(bytes)).toThrow(
+      expect(() => Fval1Stringifier.stringify(blob)).toThrow(
         'Cannot write the value: its text would be more than 64 UTF-16 code units.');
     });
   });
@@ -214,7 +214,7 @@ describe('stringify()', () => {
 
   test('lays out 32 bytes or fewer on one line, spaced every 4', () => {
     const of = (n) =>
-      new FabricBytes(new Uint8Array(n).map((b_unused, i) => i));
+      new FabricBlob(new Uint8Array(n).map((b_unused, i) => i));
     expect(Fval1Stringifier.stringify(of(1))).toBe('#0x[00]');
     expect(Fval1Stringifier.stringify(of(5))).toBe('#0x[00010203 04]');
     expect(Fval1Stringifier.stringify(of(16)))
@@ -262,7 +262,7 @@ describe('stringify()', () => {
   });
 
   test('throws an argument error for an unknown format', () => {
-    expect(() => Fval1Stringifier.stringify(new FabricInteger(1n), 'pretty')).toThrow(FabrivalArgumentError);
+    expect(() => Fval1Stringifier.stringify(new FabricInt(1n), 'pretty')).toThrow(FabrivalArgumentError);
   });
 
   test('throws an argument error for a non-value', () => {
@@ -340,7 +340,7 @@ describe('stringify()', () => {
   });
 });
 
-describe('`bytes` and `hash` values in every form', () => {
+describe('`blob` and `hash` values in every form', () => {
   const ALPHABET =
     'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
@@ -374,11 +374,11 @@ describe('`bytes` and `hash` values in every form', () => {
     const failures = [];
 
     for (let i = 0; i < 4000; i++) {
-      const bytes = new FabricBytes(
+      const blob = new FabricBlob(
         bytesStarting(random, PREFIXES[i % PREFIXES.length]));
       const tag   = new FabricSymbol(TAGS[i % TAGS.length]);
 
-      for (const value of [bytes, new FabricHash(tag, bytes)]) {
+      for (const value of [blob, new FabricHash(tag, blob)]) {
         const texts = [
           ...Fval1Stringifier.FORMATS.map(
             (f) => Fval1Stringifier.stringify(value, f)),
@@ -399,7 +399,7 @@ describe('`bytes` and `hash` values in every form', () => {
 
   test('writes a hash whose payload begins with what could be a base or a tag', () => {
     const hashOf = (text) => new FabricHash(
-      new FabricSymbol('fid1'), new FabricBytes(Base64Url.decode(text)));
+      new FabricSymbol('fid1'), new FabricBlob(Base64Url.decode(text)));
 
     for (const text of ['0xAB', '0XAB', '0b64', 'base64AA', 'fid1', '-_AA']) {
       const hash = hashOf(text);
@@ -542,7 +542,7 @@ describe('the tag size limits, on output', () => {
     ${'a ten-digit version'}      | ${'a@1234567890'}     | ${true}
     ${'an eleven-digit version'}  | ${'a@12345678901'}    | ${false}
   `('writes a record key of $label quoted only past a limit', ({ text, bare }) => {
-    const record = new FabricRecord([[text, new FabricInteger(1n)]]);
+    const record = new FabricRecord([[text, new FabricInt(1n)]]);
 
     for (const format of Fval1Stringifier.FORMATS) {
       const out = Fval1Stringifier.stringify(record, format);
@@ -615,12 +615,12 @@ describe('nesting depth', () => {
     return value;
   };
 
-  const ONE      = FabricInteger.from(1);
+  const ONE      = FabricInt.from(1);
   const array    = (v) => new FabricArray([v]);
   const record   = (v) => new FabricRecord([['a', v]]);
   const instance = (v) => new FabricInstance(TAG, v);
   const keyPair  = new FabricKeyPair('A',
-    new FabricBytes(new Uint8Array([1])), new FabricBytes(new Uint8Array([2])));
+    new FabricBlob(new Uint8Array([1])), new FabricBlob(new Uint8Array([2])));
 
   // Each row's `make` is `levels` levels.
   test.each`
@@ -682,7 +682,7 @@ describe('nesting depth', () => {
 });
 
 describe('`Fval1Writer`', () => {
-  const one      = new FabricInteger(1n);
+  const one      = new FabricInt(1n);
   const instance = new FabricInstance(new FabricSymbol('Odd Tag'), one);
 
   test('writes as FVAL1 does, given only a sink', () => {

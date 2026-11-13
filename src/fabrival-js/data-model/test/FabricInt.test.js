@@ -1,47 +1,47 @@
-import { FabricInteger } from '@this/data-model';
+import { FabricInt } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 
-describe('FabricInteger', () => {
+describe('FabricInt', () => {
   const tooLarge = () => new FabrivalSyntaxError('Too large.', {
     line: null, column: null
   });
 
   describe('.MAX_BITS', () => {
     test('is the bound of V8 on a `bigint`', () => {
-      expect(FabricInteger.MAX_BITS).toBe(2 ** 30);
+      expect(FabricInt.MAX_BITS).toBe(2 ** 30);
     });
 
     test('is lowered while a `_testing_withMaxBits()` function runs, and restored after', () => {
       const result =
-        FabricInteger._testing_withMaxBits(8, () => FabricInteger.MAX_BITS);
+        FabricInt._testing_withMaxBits(8, () => FabricInt.MAX_BITS);
 
       expect(result).toBe(8);
-      expect(FabricInteger.MAX_BITS).toBe(2 ** 30);
+      expect(FabricInt.MAX_BITS).toBe(2 ** 30);
     });
 
     test('is restored when a `_testing_withMaxBits()` function throws', () => {
-      expect(() => FabricInteger._testing_withMaxBits(8, () => {
+      expect(() => FabricInt._testing_withMaxBits(8, () => {
         throw new Error('boom');
       })).toThrow('boom');
-      expect(FabricInteger.MAX_BITS).toBe(2 ** 30);
+      expect(FabricInt.MAX_BITS).toBe(2 ** 30);
     });
   });
 
   describe('.SURE_BITS', () => {
     test('is a length every engine holds', () => {
-      expect(FabricInteger.SURE_BITS).toBe(2 ** 16);
+      expect(FabricInt.SURE_BITS).toBe(2 ** 16);
     });
 
     test('is no more than the limit', () => {
-      FabricInteger._testing_withMaxBits(8, () => {
-        expect(FabricInteger.SURE_BITS).toBe(8);
+      FabricInt._testing_withMaxBits(8, () => {
+        expect(FabricInt.SURE_BITS).toBe(8);
       });
     });
   });
 
   describe('.convertWithin()', () => {
     test('returns what the conversion makes', () => {
-      expect(FabricInteger.convertWithin(() => 255n, 8, 8, tooLarge))
+      expect(FabricInt.convertWithin(() => 255n, 8, 8, tooLarge))
         .toBe(255n);
     });
 
@@ -52,8 +52,8 @@ describe('FabricInteger', () => {
         return 0n;
       };
 
-      FabricInteger._testing_withMaxBits(8, () => {
-        expect(() => FabricInteger.convertWithin(convert, 9, 12, tooLarge))
+      FabricInt._testing_withMaxBits(8, () => {
+        expect(() => FabricInt.convertWithin(convert, 9, 12, tooLarge))
           .toThrow('Too large.');
       });
       expect(converted).toBe(false);
@@ -70,9 +70,9 @@ describe('FabricInteger', () => {
     ${-(1n << 100n)} | ${true}
     `('checks a result against the limit when the greatest length is past it: $value', ({ value, refused }) => {
       const convert =
-        () => FabricInteger.convertWithin(() => value, 0, 128, tooLarge);
+        () => FabricInt.convertWithin(() => value, 0, 128, tooLarge);
 
-      FabricInteger._testing_withMaxBits(8, () => {
+      FabricInt._testing_withMaxBits(8, () => {
         if (refused) {
           expect(convert).toThrow('Too large.');
         } else {

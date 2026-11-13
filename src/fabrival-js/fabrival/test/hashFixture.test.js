@@ -75,7 +75,7 @@ describe('hash fixture', () => {
     const hash = value.hashUsing('fid1');
     expect(hash.typeName).toBe('hash');
     expect(hash.tag.string).toBe('fid1');
-    expect(hex(hash.bytes.value)).toBe(entry.hash.digest);
+    expect(hex(hash.blob.value)).toBe(entry.hash.digest);
   });
 
   test('the `equals` notes hold: entries noted as equal hash alike', () => {

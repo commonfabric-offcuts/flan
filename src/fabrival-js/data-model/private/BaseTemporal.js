@@ -1,7 +1,7 @@
 import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricInteger } from '#x/FabricInteger';
+import { FabricInt } from '#x/FabricInt';
 
 /**
  * Abstract base for the temporal types (`epochNsec`, `epochDay`,
@@ -10,13 +10,13 @@ import { FabricInteger } from '#x/FabricInteger';
  * their `TYPE_NAME`.
  */
 export class BaseTemporal extends BaseFabricValue {
-  /** @type {FabricInteger} The count. */
+  /** @type {FabricInt} The count. */
   #value;
 
   /**
    * Constructs an instance.
    *
-   * @param {FabricInteger|bigint} value The count.
+   * @param {FabricInt|bigint} value The count.
    */
   constructor(value) {
     super();
@@ -25,12 +25,12 @@ export class BaseTemporal extends BaseFabricValue {
       throw FabrivalArgumentError.abstractClass('BaseTemporal');
     }
 
-    if (value instanceof FabricInteger) {
+    if (value instanceof FabricInt) {
       this.#value = value;
     } else if (typeof value === 'bigint') {
-      this.#value = new FabricInteger(value);
+      this.#value = new FabricInt(value);
     } else {
-      throw FabrivalArgumentError.mustBeOneOf('value', ['FabricInteger', 'bigint']);
+      throw FabrivalArgumentError.mustBeOneOf('value', ['FabricInt', 'bigint']);
     }
   }
 
@@ -44,7 +44,7 @@ export class BaseTemporal extends BaseFabricValue {
     return this.value === other.value;
   }
 
-  /** @returns {FabricInteger} The model accessor `.value`: the count. */
+  /** @returns {FabricInt} The model accessor `.value`: the count. */
   get _model_value() {
     return this.#value;
   }

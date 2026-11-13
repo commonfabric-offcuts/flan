@@ -1,5 +1,5 @@
 #
-# Texts that fail to parse as `integer` values, with their syntax errors.
+# Texts that fail to parse as `int` values, with their syntax errors.
 #
 
 reject-1.fval:

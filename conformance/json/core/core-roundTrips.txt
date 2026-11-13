@@ -74,5 +74,5 @@ $ fvi --no-read --write-format=json '[1., { a: "b" }]; "s".displayWidth.type.str
     "a": "b"
   }
 ]
-"integer"
+"int"
 --

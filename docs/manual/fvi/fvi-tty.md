@@ -43,7 +43,7 @@ The output is a sequence of spans, each of one kind:
 |---------------|--------------------------------------------------------------|
 | `punctuation` | A separator: a comma, a colon, or the `*` of a `void * <N>`  |
 |               | hole run; in FVJ1, a comma or a colon.                       |
-| `delimiter`   | A bracket or brace (the brackets of a bytes or hash value    |
+| `delimiter`   | A bracket or brace (the brackets of a blob or hash value     |
 |               | among them), or the parentheses around the payload of an     |
 |               | instance or a primitive form; in FVJ1, a bracket or brace.   |
 | `key`         | A record key, quoted or not; in FVJ1, an object key.         |
@@ -53,11 +53,11 @@ The output is a sequence of spans, each of one kind:
 | `boolean`     | `true` and `false`; in FVJ1, the same.                       |
 | `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
 | `keyword`     | A keyword of FVAL: `void`, and the `#` and base that begin a |
-|               | bytes or hash value, `#0x` and `#0b64`. More will come.      |
+|               | blob or hash value, `#0x` and `#0b64`. More will come.       |
 | `type`        | A primitive form's `##` and type name, an instance's `#` and |
 |               | tag, and a hash algorithm tag; in FVJ1, a tag or escape key  |
 |               | such as `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state. |
-| `bytes`       | The hex of a bytes value, a hash's base64url; in FVJ1, a     |
+| `bytes`       | The hex of a blob, a hash's base64url; in FVJ1, a            |
 |               | base64url state string.                                      |
 | `symbol`      | A symbol, `@` included; in FVJ1, a symbol's state.           |
 | `whitespace`  | Internal whitespace: the spaces inside forms and between     |

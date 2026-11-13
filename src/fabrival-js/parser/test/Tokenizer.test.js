@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser } from '@this/codec-fvj1';
 import { JsonParser } from '@this/codec-json';
-import { FabricInteger, FabricString } from '@this/data-model';
+import { FabricInt, FabricString } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { Expression } from '@this/expression';
 import { CharStream, Token } from '@this/lexer';
@@ -1471,7 +1471,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
   // We lower the limits, as no test can make strings or integers of the real
   // size; the checks are the same.
   const withMaxLength = (fn) => StringUtil._testing_withMaxLength(10, fn);
-  const withMaxBits   = (fn) => FabricInteger._testing_withMaxBits(8, fn);
+  const withMaxBits   = (fn) => FabricInt._testing_withMaxBits(8, fn);
   const TOKEN_TOO_LONG = 'Token too long: more than 10 UTF-16 code units.';
   const TOO_LARGE      = 'Integer too large: more than 8 bits.';
   const writtenOf      =
@@ -1569,7 +1569,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
   ${'#0x [abab abab abab]'}           | ${16}
   ${'#0b64 [AAAA AAAA AAAA]'}         | ${18}
   ${'#0b64 [x: AAAA AAAA AAAA]'}      | ${21}
-  `('a `bytes` or `hash` value whose digits, taken together, are too long is a syntax error at the run that passes the limit: `$text`', ({ text, at }) => {
+  `('a `blob` or `hash` value whose digits, taken together, are too long is a syntax error at the run that passes the limit: `$text`', ({ text, at }) => {
     withMaxLength(() => {
       expect(() => Fval1Parser.parseOne(text))
         .toThrow(`1:${at}: Payload too long: more than 10 digits.`);
@@ -1584,7 +1584,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
   ${'#0x [1 2 3 4 5 6 7 8 9 a b c d e f]'}   | ${26}
   ${'#0b64 [A A A A A A A A A A A A]'}       | ${28}
   ${'#0b64 [x: A A A A A A A A A A A A A A]'} | ${31}
-  `('a `bytes` or `hash` value of many runs is a syntax error at the run that passes the limit, however many are read at once: `$text`', ({ text, at }) => {
+  `('a `blob` or `hash` value of many runs is a syntax error at the run that passes the limit, however many are read at once: `$text`', ({ text, at }) => {
     withMaxLength(() => {
       for (const source of [text, chunkySource(text)]) {
         expect(() => Fval1Parser.parseOne(source))
@@ -1612,7 +1612,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
     const hex     = '1' + 'f'.repeat(length - 1);
     const bin     = '1' + '0'.repeat(length - 1);
     const valueOf = (text) =>
-      /** @type {FabricInteger} */ (Fval1Parser.parseOne(text)).value;
+      /** @type {FabricInt} */ (Fval1Parser.parseOne(text)).value;
 
     expect(valueOf(`0x${hex}`)).toBe(BigInt(`0x${hex}`));
     expect(valueOf(`-0X${hex.toUpperCase()}`)).toBe(-BigInt(`0x${hex}`));
@@ -1700,7 +1700,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
   });
 });
 
-describe('the digits of a `bytes` or `hash` value in many runs', () => {
+describe('the digits of a `blob` or `hash` value in many runs', () => {
   /**
    * Makes a deterministic pseudo-random number generator: Tommy Ettinger's
    * `mulberry32`, as in the benchmark documents.
@@ -1786,7 +1786,7 @@ describe('the digits of a `bytes` or `hash` value in many runs', () => {
     for (const source of [text, chunkySource(text), chunksOf(text, 7),
       chunksOf(text, 100), chunksOf(text, 1000)]) {
       const value = /** @type {*} */ (Fval1Parser.parseOne(source));
-      const read  = (value.typeName === 'hash') ? value.bytes.value : value.value;
+      const read  = (value.typeName === 'hash') ? value.blob.value : value.value;
 
       expect([...read]).toStrictEqual([...bytes]);
     }

@@ -1,5 +1,5 @@
 import {
-  FabricArray, FabricBytes, FabricHash, FabricInstance, FabricInteger,
+  FabricArray, FabricBlob, FabricHash, FabricInstance, FabricInt,
   FabricSymbol
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
@@ -92,7 +92,7 @@ describe('LangValueParser', () => {
     ${'#core.Globals [1]'}     | ${'core.Globals'}
   `('reads the instance tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
     const expected = new FabricInstance(
-      new FabricSymbol(tag), new FabricArray([new FabricInteger(1n)]));
+      new FabricSymbol(tag), new FabricArray([new FabricInt(1n)]));
 
     expect(parse(text).equals(expected)).toBe(true);
   });
@@ -106,7 +106,7 @@ describe('LangValueParser', () => {
     ${'#0x [a.b // c\n: 00]'} | ${'a.b'}
   `('reads the hash tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
     const expected = new FabricHash(
-      new FabricSymbol(tag), new FabricBytes(new Uint8Array([0])));
+      new FabricSymbol(tag), new FabricBlob(new Uint8Array([0])));
 
     expect(parse(text).equals(expected)).toBe(true);
   });

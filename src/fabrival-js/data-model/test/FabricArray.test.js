@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import {
-  BaseFabricValue, FabricArray, FabricInteger, FabricString
+  BaseFabricValue, FabricArray, FabricInt, FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -9,7 +9,7 @@ import { Sha256 } from '@this/sha256';
 
 const MAX = FabricArray.MAX_LENGTH;
 
-const int = (n) => new FabricInteger(BigInt(n));
+const int = (n) => new FabricInt(BigInt(n));
 const str = (s) => new FabricString(s);
 
 const textOf = (value) => ((value === null)

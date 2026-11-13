@@ -1,4 +1,4 @@
-import { BaseFabricValue, FabricInteger, FabricRecord, FabricString } from '@this/data-model';
+import { BaseFabricValue, FabricInt, FabricRecord, FabricString } from '@this/data-model';
 import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
 import {
@@ -123,14 +123,14 @@ export class Fval1Writer {
         break;
       }
 
-      case 'bytes': {
-        // The encoder only reads the storage, and does not keep it.
-        const bytes = value._unsafe_borrowBytes();
+      case 'blob': {
+        // The encoder only reads the buffer, and does not keep it.
+        const buffer = value._unsafe_borrowBuffer();
         out.emit(SpanKind.KEYWORD, Fval1Writer.#HEX_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
-        if (bytes.length !== 0) {
+        if (buffer.length !== 0) {
           out.emit(SpanKind.BYTES,
-            Fval1Writer.#hexOf(bytes, 0, bytes.length));
+            Fval1Writer.#hexOf(buffer, 0, buffer.length));
         }
         out.emit(SpanKind.DELIMITER, ']');
         break;
@@ -138,8 +138,8 @@ export class Fval1Writer {
 
       case 'hash': {
         const tag = this.#tagText(value.tag.string, true);
-        // The encoder only reads the storage, and does not keep it.
-        const payload = Base64Url.encode(value.bytes._unsafe_borrowBytes());
+        // The encoder only reads the buffer, and does not keep it.
+        const payload = Base64Url.encode(value.blob._unsafe_borrowBuffer());
         out.emit(SpanKind.KEYWORD, Fval1Writer.#BASE64_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
         out.emit(SpanKind.TYPE, tag);
@@ -229,10 +229,10 @@ export class Fval1Writer {
         break;
       }
 
-      case 'bytes': {
-        // The encoder only reads the storage, and does not keep it.
+      case 'blob': {
+        // The encoder only reads the buffer, and does not keep it.
         this.#indentedBytes(
-          value._unsafe_borrowBytes(), indent);
+          value._unsafe_borrowBuffer(), indent);
         break;
       }
 
@@ -291,8 +291,8 @@ export class Fval1Writer {
     const out = this.#out;
 
     const tag     = this.#tagText(hash.tag.string, true);
-    // The encoder only reads the storage, and does not keep it.
-    const payload = Base64Url.encode(hash.bytes._unsafe_borrowBytes());
+    // The encoder only reads the buffer, and does not keep it.
+    const payload = Base64Url.encode(hash.blob._unsafe_borrowBuffer());
     const perLine = Fval1Writer.#HASH_CHARS_PER_LINE;
     const inner   = indent + Fval1Writer.#INDENT;
 
@@ -417,7 +417,7 @@ export class Fval1Writer {
         return;
       }
 
-      case 'integer': {
+      case 'int': {
         out.emit(SpanKind.INTEGER, value.value.toString());
         return;
       }
@@ -471,7 +471,7 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes a `bytes` value in simple indented form: on one line if it is
+   * Writes a `blob` value in simple indented form: on one line if it is
    * short enough, otherwise broken into lines, each one level in. Either way
    * the bytes go in groups of four. We write the lines of a long value a
    * slice of them at a time, making each slice's digits at once and leaving
@@ -527,7 +527,7 @@ export class Fval1Writer {
   static #INDENT = '  ';
 
   /**
-   * @type {string} The `#` and base with which a `bytes` value is written,
+   * @type {string} The `#` and base with which a `blob` value is written,
    * always in hex.
    */
   static #HEX_MARKER = '#0x';
@@ -539,14 +539,14 @@ export class Fval1Writer {
   static #BASE64_MARKER = '#0b64';
 
   /**
-   * @type {number} How many bytes of a `bytes` value fit on one line in
+   * @type {number} How many bytes of a `blob` value fit on one line in
    * simple indented form: a value of this many or fewer is written on a
    * single line, and a longer one is broken into lines of this many.
    */
   static #BYTES_PER_LINE = 32;
 
   /**
-   * @type {number} How many lines of a `bytes` value broken into lines are
+   * @type {number} How many lines of a `blob` value broken into lines are
    * converted to digits at a time: enough that each slice's fixed cost is
    * small, few enough that its digits stay small.
    */
@@ -674,7 +674,7 @@ export class Fval1Writer {
       case 'epochDay':
       case 'durationNsec':
       case 'durationDay': {
-        return FabricInteger.from(value.value);
+        return FabricInt.from(value.value);
       }
 
       case 'keyPair': {

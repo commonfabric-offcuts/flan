@@ -111,7 +111,7 @@ $ fvi --write-format=compact \
   'value.tag; value.payload.type; value.payload.size; value.payload[1]; value.payload' \
   < value-4.fval
 @Ver@10
-@bytes
+@blob
 2
 255
 #0x[00ff]

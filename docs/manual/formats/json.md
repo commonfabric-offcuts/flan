@@ -14,7 +14,7 @@ confusion!"**: a value is read or written as exactly what it is, or not at all.
 JSON has no form for most `FabricValue` types, and none is invented for them. In
 particular JSON has one kind of number, and it is the
 [`float`](../data-model/float.md): every JSON number reads as a float, and
-an [`integer`](../data-model/integer.md) cannot be written as JSON at all,
+an [`int`](../data-model/int.md) cannot be written as JSON at all,
 because `1` on the way out would come back as `1.`, a different value.
 
 ## The grammars
@@ -54,7 +54,7 @@ A JSON value becomes a `FabricValue` by this mapping, and there is no other:
 | An array | `array`, with no holes (JSON has none). |
 | An object | `record`, with the keys as written. An object naming one key twice is a syntax error. |
 
-Nothing is read as an `integer`, `undefined`, `symbol`, `bytes`, `hash`,
+Nothing is read as an `int`, `undefined`, `symbol`, `blob`, `hash`,
 `instance`, a primitive type, or a hole, since JSON has no form for any of
 them. (The [FVJ1](./fvj1.md) encoding is JSON with forms for all of them, and
 is its own read format.)
@@ -93,8 +93,8 @@ a [runtime error](../flan/errors.md#json-encoding-errors), never converted:
 | `array`, with no holes | a JSON array |
 | `array`, with a hole | a runtime error |
 | `record` | a JSON object, keys in the record's order (code point order) |
-| `integer` | a runtime error: JSON has no integers, only floats, and `1` would read back as `1.` |
-| `undefined`, `symbol`, `bytes`, `hash`, `instance`, and the primitive types | a runtime error |
+| `int` | a runtime error: JSON has no integers, only floats, and `1` would read back as `1.` |
+| `undefined`, `symbol`, `blob`, `hash`, `instance`, and the primitive types | a runtime error |
 
 In a JSON string, `"` and `\` are escaped as `\"` and `\\`; the control
 characters U+0000 through U+001F as `\b`, `\f`, `\n`, `\r`, and `\t` where
@@ -130,14 +130,14 @@ $ fvi --write-format=json <<<'{ a: 1., b: "é\n", c: [true, null], d: {} }'
 }
 
 $ fvi --write-format=json <<<'{ a: 1 }'
-fvi: stdin: Cannot write a value of type `integer` as JSON.
+fvi: stdin: Cannot write a value of type `int` as JSON.
 ```
 
 Everything JSON can carry round-trips: a value written as JSON and read back
 is equal to the original, and a JSON text read and written back is the same
 JSON value (in this form's layout). A float written as JSON and read back
 is the same float, so `1.` survives, but it arrives as `1`, which FVAL would
-read as an integer: the trailing dot is FVAL1's distinction, and JSON
+read as an `int`: the trailing dot is FVAL1's distinction, and JSON
 has no way to carry it.
 
 ## References

@@ -5,7 +5,7 @@ Every value has a hash: a [`hash`](./hash.md) value which identifies it by
 content. Two values that are equal have the same hash, whatever their source
 text looked like, and a hash depends on nothing but the value. Flan defines
 two hash algorithms: `fid1`, which hashes every value, and `sha256`, which
-hashes a [`bytes`](./bytes.md) value's content alone.
+hashes a [`blob`](./blob.md) value's content alone.
 
 ```
 $ fvi 'value.hashUsing(@fid1)' <<<'{ a: 1, b: "two" }'
@@ -34,7 +34,7 @@ Two accessors expose hashing, and every type supports both:
   wherever it is read, as long as the same default is in force.
 
 Both yield an ordinary `hash` value, so `.hash.tag` is the algorithm's
-symbol (`@fid1`), `.hash.tag.string` its name, `.hash.bytes` the digest, and a
+symbol (`@fid1`), `.hash.tag.string` its name, `.hash.blob` the digest, and a
 hash can itself be hashed.
 
 An algorithm's name is the string of the symbol that names it and of the tag
@@ -86,14 +86,14 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | `boolean`      | `22` | `01` for `true`, `00` for `false`                            | 4.2     |
 | `float`        | `23` | the IEEE 754 binary64 bits, big-endian, 8 bytes              | 4.3     |
 | `string`       | `24` or `f0` | the string, as above                                 | 4.4     |
-| `bytes`        | `25` | the byte count as a length, then the bytes                   | 4.8     |
-| `integer`      | `26` | the integer payload                                          | 4.5     |
+| `blob`         | `25` | the byte count as a length, then the bytes                   | 4.8     |
+| `int`          | `26` | the integer payload                                          | 4.5     |
 | `epochNsec`    | `27` | the integer payload of `.value`                              | 4.9     |
 | `epochDay`     | `28` | the integer payload of `.value`                              | 4.10    |
-| `hash`         | `29` | `.tag.string` as a string, then `.bytes` as a length and the bytes | 4.11 |
+| `hash`         | `29` | `.tag.string` as a string, then `.blob` as a length and the bytes | 4.11 |
 | `symbol`       | `2a` | `.string` as a string                                        | 4.6     |
 | `regExp`       | `2b` | `.source`, `.flags`, and `.flavor`, each as a string         | 4.16    |
-| `keyPair`      | `2c` | `.algorithm` as a string, then `.publicKey` and `.privateKey` each as a complete `bytes` value | 4.17 |
+| `keyPair`      | `2c` | `.algorithm` as a string, then `.publicKey` and `.privateKey` each as a complete `blob` value | 4.17 |
 | `unavailable`  | `2d` | `.reason` as a string, then the error kind and the error message, each as a string when the value carries it and as the single byte `20` (a `null`) when it does not | 4.18 |
 | `durationNsec` | `2e` | the integer payload of `.value`                              | 4.20    |
 | `durationDay`  | `2f` | the integer payload of `.value`                              | 4.21    |
@@ -119,7 +119,7 @@ Details the table abbreviates:
 * **Instances** are all fed the same way, whatever their tag; Flan
   attaches no meaning to a tag, so none of the format's dedicated encodings
   applies through an instance. An instance tagged `Bytes@1` hashes as an
-  instance, not as a `bytes`.
+  instance, not as a `blob`.
 * **Tags**, of an instance or a hash, are fed as their text, the string of
   the tag's symbol, never as a `symbol` value: `#Map@1 []` is
   `12 24 05 4d 61 70 40 31 10 00`, with no `2a`.
@@ -160,12 +160,12 @@ format's section 7 examples.
 
 ## The `sha256` algorithm
 
-`sha256` is the SHA-256 digest (FIPS 180-4) of a `bytes` value's content,
+`sha256` is the SHA-256 digest (FIPS 180-4) of a `blob` value's content,
 with nothing added: the raw digest of exactly those bytes, as a `hash` tagged
-`sha256` with a 32-byte payload. It is defined for `bytes` values only:
+`sha256` with a 32-byte payload. It is defined for `blob` values only:
 hashing a value of any other type with it is an error, never an encoding of
 the value first, since such a meaning would just be `fid1` under another
-name. (A value that is not a `bytes` has a `fid1` hash, which is SHA-256 over
+name. (A value that is not a `blob` has a `fid1` hash, which is SHA-256 over
 the value's byte stream.) A `hash` tagged `sha256` is a valid value whatever
 produced it, `#0b64[sha256: <base64url>]` included.
 
@@ -183,7 +183,7 @@ fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `string` 
   symbol whose string names no algorithm.
 * `` Cannot hash a value of type `<type>` with `<name>`. `` -- The algorithm
   is not defined for the value's type, as `sha256` is defined only for
-  `bytes`.
+  `blob`.
 * The [general method errors](../flan/errors.md#runtime-error-catalog) apply to
   `.hashUsing()`: the wrong argument count or an argument that is not a
   symbol.

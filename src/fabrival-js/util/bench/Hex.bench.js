@@ -1,6 +1,6 @@
 /**
  * Benchmark cases for `Hex`: decoding and encoding, each over small values
- * (4 bytes, as one group of the FVAL1 `bytes` form, and 32 and 256 bytes,
+ * (4 bytes, as one group of the FVAL1 `blob` form, and 32 and 256 bytes,
  * so that the cost of a call shows) and, as a case of its own, a large one
  * (1 MiB, so that the cost per byte shows), reported in nanoseconds per
  * call. `scripts/dev-bench` runs them; see `src/tester/bench/`.

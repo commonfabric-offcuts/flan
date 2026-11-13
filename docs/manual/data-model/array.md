@@ -30,7 +30,7 @@ hole    ::= "void" | "void" "*" integer
   syntax error.
 * `void` by itself is a single hole. `void * <N>` is a run of `<N>` holes,
   where `<N>` is a positive integer in any of the accepted
-  [`integer`](integer.md) syntaxes (so, for example, `0x10` and `1_000` are
+  [`int`](int.md) syntaxes (so, for example, `0x10` and `1_000` are
   fine). `void * 0` and negative counts are syntax errors.
 
 Examples:
@@ -87,7 +87,7 @@ hole    ::= "void" | "void" "*" (integer | part)
 
 * An element may be a part, `[1, (value)]`, which takes a value of any type.
 * The count of a hole run may be a part, `[void * (n)]`, which takes an
-  `integer` of at least 1, as a literal count must be; there is no maximum.
+  `int` of at least 1, as a literal count must be; there is no maximum.
   Any other result is a runtime error: ``In hole count `(0)`: Hole count must
   be a positive integer.``
 * An element that is itself an array, a record, an instance, or a hash may
@@ -107,7 +107,7 @@ an array's `.type` is `@array`, an array has:
 
 * `[index]` -- Gets the element at the given zero-based index. An index that is
   negative, at or beyond the length, or at a hole is an error, and so is a key
-  that is not an integer.
+  that is not an `int`.
 * `.length` -- Gets the length, which includes holes.
 * `.size` -- Gets the count of elements, which _does not_ include holes.
 

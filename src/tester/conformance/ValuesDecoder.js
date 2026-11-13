@@ -16,7 +16,7 @@ export class ValuesDecoder {
    *   `Fval1Parser` and `Utf8` classes.
    * @returns {Function} A function from a `values` section's text to its
    *   bytes (a `Uint8Array`), which throws an `Error` for a text that is not
-   *   a sequence of bytes and string values.
+   *   a sequence of blob and string values.
    */
   static forLibrary(library) {
     const { Fval1Parser, Utf8 } = library;
@@ -26,7 +26,7 @@ export class ValuesDecoder {
 
       for (const value of Fval1Parser.parseStream(text)) {
         switch (value.typeName) {
-          case 'bytes': {
+          case 'blob': {
             parts.push(value.value);
             break;
           }
@@ -37,7 +37,7 @@ export class ValuesDecoder {
           }
 
           default: {
-            throw new Error(`A values section may hold only bytes and strings; got a ${value.typeName}.`);
+            throw new Error(`A values section may hold only blobs and strings; got a ${value.typeName}.`);
           }
         }
       }

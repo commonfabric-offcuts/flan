@@ -88,7 +88,7 @@ $ fvi '##regExp { source: (value), flags: "", flavor: "es2025" }' <<<'"a+b"'
 }
 
 $ fvi '##regExp { source: (value), flags: "", flavor: "es2025" }' <<<'1'
-fvi: stdin: Bad payload for `regExp`: `source` must be a value of type `string`; got `integer`.
+fvi: stdin: Bad payload for `regExp`: `source` must be a value of type `string`; got `int`.
 ```
 
 ## Accessors

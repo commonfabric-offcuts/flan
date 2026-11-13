@@ -159,7 +159,7 @@ export class PrimitivePayloadProblem {
 
   /**
    * A payload of the wrong type: not the type itself, for a type with a
-   * direct syntax, or not the integer or record the type takes.
+   * direct syntax, or not the `int` or record the type takes.
    *
    * @param {string} typeName The primitive type name.
    * @param {string} expectedTypeName The type the payload must have.

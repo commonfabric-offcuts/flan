@@ -1,4 +1,4 @@
-import { FabricInteger } from '@this/data-model';
+import { FabricInt } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream, PunctuationSet } from '@this/lexer';
 import { IdentifierUtil, TagSyntax } from '@this/util';
@@ -18,7 +18,7 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * valid integer or float still comes back as a `number` token, with a `null`
  * value, so that the parser can report it in whatever way fits the context (a
  * bad number where a value is expected, a bad record key, and so on). An
- * integer too large for this implementation (`FabricInteger.MAX_BITS`) is a
+ * integer too large for this implementation (`FabricInt.MAX_BITS`) is a
  * syntax error as the token is scanned, located at its start.
  *
  * A word in a tag's place may be hierarchical (`a.b.c@1`), where elsewhere a
@@ -68,9 +68,9 @@ export class ValueTokenizer extends BaseTokenizer {
   /**
    * @type {number} The longest text of a number token whose digits are
    * converted with no checks around them: four bits a character, within
-   * `FabricInteger.SURE_BITS`.
+   * `FabricInt.SURE_BITS`.
    */
-  #sureNumberLength = Math.floor(FabricInteger.SURE_BITS / 4);
+  #sureNumberLength = Math.floor(FabricInt.SURE_BITS / 4);
 
   /**
    * Constructs an instance.
@@ -189,7 +189,7 @@ export class ValueTokenizer extends BaseTokenizer {
   #longNumberFromText(text) {
     const stream   = this._prot_stream;
     const tooLarge = () => FabrivalSyntaxError.integerTooLarge(
-      FabricInteger.MAX_BITS, stream.locationAt(stream.tokenStart));
+      FabricInt.MAX_BITS, stream.locationAt(stream.tokenStart));
 
     return ValueTokenizer.#numberFromText(text,
       (digits) => ValueTokenizer.#checkedBigintFrom(digits, tooLarge));
@@ -506,7 +506,7 @@ export class ValueTokenizer extends BaseTokenizer {
    * Converts the digits of an integer to its value, as `BigInt()` does (a
    * decimal integer with an optional sign, or `0x` or `0b` and digits),
    * throwing the error `tooLarge` makes for an integer of more bits than
-   * `FabricInteger.MAX_BITS`: before it is converted, where its digits show it
+   * `FabricInt.MAX_BITS`: before it is converted, where its digits show it
    * to be too large.
    *
    * @param {string} digits The digits.
@@ -535,7 +535,7 @@ export class ValueTokenizer extends BaseTokenizer {
       most  = Math.ceil(body.length * ValueTokenizer.#LOG2_10);
     }
 
-    return FabricInteger.convertWithin(
+    return FabricInt.convertWithin(
       () => BigInt(digits), least, most, tooLarge);
   }
 

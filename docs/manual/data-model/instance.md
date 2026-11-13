@@ -17,7 +17,7 @@ the payload. It is up to the producer and consumer of a value to agree on
 those. The version that every type tag carries is a convention for evolving
 such agreements over time: the [tag syntax](README.md#tags) requires it, but
 gives no version a meaning. An instance tagged `Bytes@1` is an instance, not a
-[`bytes`](bytes.md) value, whatever its payload, and an instance's `.type` is
+[`blob`](blob.md) value, whatever its payload, and an instance's `.type` is
 `@instance`, never its tag.
 
 ### The `core.` namespace
@@ -69,7 +69,7 @@ written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
   the same shape with a primitive type name in place of the tag:
   `##epochDay(7)` is an `epochDay`, while `#epochDay(7)` is an instance tagged
   `epochDay` (which only a program can write, since the tag has no version).
-  A `#` followed by a digit begins a [`bytes`](bytes.md) or
+  A `#` followed by a digit begins a [`blob`](blob.md) or
   [`hash`](hash.md) value (`#0x[01]`), since a tag begins with a letter.
 
 Examples:

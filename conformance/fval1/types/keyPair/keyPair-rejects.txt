@@ -75,7 +75,7 @@ reject-7.fval:
 $ fvi --read-format=fval1:whole-file < reject-7.fval
 --
 stderr:
-fvi: stdin:1:11: Bad payload for `keyPair`: `algorithm` must be a value of type `string`; got `integer`.
+fvi: stdin:1:11: Bad payload for `keyPair`: `algorithm` must be a value of type `string`; got `int`.
 --
 exit 1
 
@@ -86,7 +86,7 @@ reject-8.fval:
 $ fvi --read-format=fval1:whole-file < reject-8.fval
 --
 stderr:
-fvi: stdin:1:11: Bad payload for `keyPair`: `publicKey` must be a value of type `bytes`; got `string`.
+fvi: stdin:1:11: Bad payload for `keyPair`: `publicKey` must be a value of type `blob`; got `string`.
 --
 exit 1
 
@@ -97,7 +97,7 @@ reject-9.fval:
 $ fvi --read-format=fval1:whole-file < reject-9.fval
 --
 stderr:
-fvi: stdin:1:11: Bad payload for `keyPair`: `privateKey` must be a value of type `bytes`; got `array`.
+fvi: stdin:1:11: Bad payload for `keyPair`: `privateKey` must be a value of type `blob`; got `array`.
 --
 exit 1
 
@@ -108,7 +108,7 @@ reject-10.fval:
 $ fvi --read-format=fval1:whole-file < reject-10.fval
 --
 stderr:
-fvi: stdin:1:11: Bad payload for `keyPair`: `privateKey` must be a value of type `bytes`; got `null`.
+fvi: stdin:1:11: Bad payload for `keyPair`: `privateKey` must be a value of type `blob`; got `null`.
 --
 exit 1
 

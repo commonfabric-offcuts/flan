@@ -1,7 +1,7 @@
 export { BaseFabricValue } from '#x/BaseFabricValue';
 export { FabricArray } from '#x/FabricArray';
+export { FabricBlob } from '#x/FabricBlob';
 export { FabricBoolean } from '#x/FabricBoolean';
-export { FabricBytes } from '#x/FabricBytes';
 export { FabricDurationDay } from '#x/FabricDurationDay';
 export { FabricDurationNsec } from '#x/FabricDurationNsec';
 export { FabricEpochDay } from '#x/FabricEpochDay';
@@ -10,7 +10,7 @@ export { FabricFloat } from '#x/FabricFloat';
 export { FabricGlobals } from '#x/FabricGlobals';
 export { FabricHash } from '#x/FabricHash';
 export { FabricInstance } from '#x/FabricInstance';
-export { FabricInteger } from '#x/FabricInteger';
+export { FabricInt } from '#x/FabricInt';
 export { FabricKeyPair } from '#x/FabricKeyPair';
 export { FabricNull } from '#x/FabricNull';
 export { FabricRecord } from '#x/FabricRecord';

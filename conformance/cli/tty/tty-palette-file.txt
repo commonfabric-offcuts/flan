@@ -147,7 +147,7 @@ exit 2
 $ fvi --tty-color=on --tty-color-palette=@integer-color.fval < one.fval
 --
 stderr:
-fvi: --tty-color-palette: integer-color.fval: Invalid color: a value of type `integer` is not a color.
+fvi: --tty-color-palette: integer-color.fval: Invalid color: a value of type `int` is not a color.
 Try `fvi --help`.
 --
 exit 2

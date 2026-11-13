@@ -127,11 +127,11 @@ describe('parse()', () => {
     ${'f.txt:\nx\n--\nf.txt:\ny\n--\n$ fvi\n--\n'} | ${'a/a-1.txt:4: Duplicate file section: f.txt'}
     ${'stderr:\nx\n--\n$ fvi\n--\n'}               | ${'a/a-1.txt:1: A file section may not be named `stderr`.'}
     ${'f.txt:\nx\n--\n'}                           | ${'a/a-1.txt: No commands.'}
-    ${'b: values\n1\n--\n$ fvi\n--\n'}             | ${'a/a-1.txt:1: In the values of `b`: Not bytes or a string.'}
+    ${'b: values\n1\n--\n$ fvi\n--\n'}             | ${'a/a-1.txt:1: In the values of `b`: Not a blob or a string.'}
   `('throws for a malformed file: $message', ({ body, message }) => {
     const decode = (t) => {
       if (t.trim() === '1') {
-        throw new Error('Not bytes or a string.');
+        throw new Error('Not a blob or a string.');
       }
       return values(t);
     };
@@ -146,7 +146,7 @@ describe('parse()', () => {
       '$ fvi --write-format=compact \\',
       '  \'value.type\' \\',
       '  < v.txt',
-      '"integer"',
+      '"int"',
       '--',
       '$ fvi < v.txt',
       '-- < v.txt',
@@ -157,7 +157,7 @@ describe('parse()', () => {
     expect(first.line).toBe(4);
     expect(first.text).toBe(
       'fvi --write-format=compact \\\n  \'value.type\' \\\n  < v.txt');
-    expect(text(first.stdout)).toBe('"integer"\n');
+    expect(text(first.stdout)).toBe('"int"\n');
     expect(first.span).toStrictEqual({ start: 6, end: 8 });
     expect(second.line).toBe(9);
     expect(second.span).toStrictEqual({ start: 9, end: 10 });

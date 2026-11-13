@@ -112,7 +112,7 @@ export class Fvj1Writer {
         return;
       }
 
-      case 'integer': {
+      case 'int': {
         this.#integer('BigInt@1', value.value);
         return;
       }
@@ -131,11 +131,11 @@ export class Fvj1Writer {
         return;
       }
 
-      case 'bytes': {
+      case 'blob': {
         this.#openTagged('Bytes@1');
-        // The encoder only reads the storage, and does not keep it.
+        // The encoder only reads the buffer, and does not keep it.
         out.emit(SpanKind.BYTES,
-          Fvj1Writer.#base64urlText(value._unsafe_borrowBytes()));
+          Fvj1Writer.#base64urlText(value._unsafe_borrowBuffer()));
         out.emit(SpanKind.DELIMITER, '}');
         return;
       }
@@ -145,23 +145,23 @@ export class Fvj1Writer {
         if (!TagSyntax.isTag(tag)) {
           throw FabrivalRuntimeError.fvj1HashTagNotEncodable(tag);
         }
-        // The encoder only reads the storage, and does not keep it.
+        // The encoder only reads the buffer, and does not keep it.
         this.#stringsTagged('Hash@1', [
           ['hash', SpanKind.BYTES,
-            Base64Url.encode(value.bytes._unsafe_borrowBytes())],
+            Base64Url.encode(value.blob._unsafe_borrowBuffer())],
           ['tag', SpanKind.TYPE, tag]
         ]);
         return;
       }
 
       case 'keyPair': {
-        // The encoder only reads the storage, and does not keep it.
+        // The encoder only reads the buffer, and does not keep it.
         this.#stringsTagged('KeyPair@1', [
           ['algorithm', SpanKind.STRING, value.algorithm],
           ['privateKey', SpanKind.BYTES,
-            Base64Url.encode(value.privateKey._unsafe_borrowBytes())],
+            Base64Url.encode(value.privateKey._unsafe_borrowBuffer())],
           ['publicKey', SpanKind.BYTES,
-            Base64Url.encode(value.publicKey._unsafe_borrowBytes())]
+            Base64Url.encode(value.publicKey._unsafe_borrowBuffer())]
         ]);
         return;
       }

@@ -4,7 +4,7 @@ Types: `durationDay`
 ## Overview and semantics
 
 A `durationDay` is a span of whole days, represented as a count of days,
-negative for a span running backwards. The count is an [`integer`](integer.md)
+negative for a span running backwards. The count is an [`int`](int.md)
 of arbitrary size: there is no fixed range.
 
 This is the companion to [`epochDay`](epochDay.md): the difference between
@@ -16,7 +16,7 @@ See also [`epochDay`](./epochDay.md) and [`durationNsec`](./durationNsec.md).
 ## FVAL1 syntax
 
 A `durationDay` has no direct syntax of its own. It is written in the
-[primitive form](README.md#primitives-and-the-primitive-form), with an integer
+[primitive form](README.md#primitives-and-the-primitive-form), with an `int`
 payload:
 
 ```
@@ -25,7 +25,7 @@ durationDay ::= "##" "durationDay" "(" integer ")"
 
 * The payload may use any of the accepted integer syntaxes, including `_`
   spacing and the `0x` and `0b` prefixes.
-* A payload that is not an integer (a float, a string, and so on) is a syntax
+* A payload that is not an `int` (a float, a string, and so on) is a syntax
   error.
 
 Examples:
@@ -54,9 +54,9 @@ $ fvi --write-format=compact <<<'##durationDay(90)'
 
 Flan adds one thing: the payload in the parentheses may be an expression, as
 for every [primitive form](../flan/README.md#expressions), which makes the
-form a construction. Its result must be an `integer`, and anything else is a
+form a construction. Its result must be an `int`, and anything else is a
 runtime error (``Bad payload for `durationDay`: expected a value of type
-`integer`; got `string`.``).
+`int`; got `string`.``).
 
 ```
 $ fvi '##durationDay(value["days"])' <<<'{ days: 90 }'
@@ -68,7 +68,7 @@ $ fvi '##durationDay(value["days"])' <<<'{ days: 90 }'
 Besides the [universal accessors](README.md#universal-accessors), under which
 its `.type` is `@durationDay`, a `durationDay` has:
 
-* `.value` -- Gets the day count, as an integer.
+* `.value` -- Gets the day count, as an `int`.
 
 ```
 $ fvi 'value.value' <<<'##durationDay(90)'

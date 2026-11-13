@@ -98,7 +98,7 @@ property ::= (recordKey | part) ":" (value | part | "void")
 * A key may be a part, `{ (k): 1 }`, which takes a `string`, whose content is
   the key. Nothing is converted to a key: `{ (1): 1 }` is a runtime error
   (``In record key `(1)`: Record key must be a value of type `string`; got
-  `integer`.``), not `{ 1: 1 }`.
+  `int`.``), not `{ 1: 1 }`.
 * A value may be a part, `{ n: (value.length) }`, which takes a value of any
   type.
 * A value may be `void`, `{ a: void }`, a **`void` entry**, which means that
@@ -148,7 +148,7 @@ a record's `.type` is `@record`, a record has:
 
 * `["key"]` -- Gets the value of the property with the given key, which must
   be a string. A key that isn't present is an error. Because keys are always
-  strings, an integer in the brackets is also an error: `value[10]` on a record
+  strings, an `int` in the brackets is also an error: `value[10]` on a record
   is not the same as `value["10"]`, it is an error.
 * `.size` -- Gets the count of properties.
 

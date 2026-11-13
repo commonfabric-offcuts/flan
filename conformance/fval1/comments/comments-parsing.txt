@@ -38,5 +38,5 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact value.type < value-2.fval
-@integer
+@int
 --

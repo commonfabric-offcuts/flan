@@ -18,7 +18,7 @@ default) or `minimal` (see `@this/lexer`); a node's location is worked out from
 its first token only when an error needs it.
 
 Nothing is converted: a JSON number is a float and nothing else, and a value
-with no JSON form (an `integer` included, since JSON has only floats) is a
+with no JSON form (an `int` included, since JSON has only floats) is a
 runtime error on writing. Death before confusion!
 
 ## References

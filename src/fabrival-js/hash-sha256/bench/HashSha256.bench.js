@@ -1,16 +1,16 @@
 /**
  * Benchmark cases for `HashSha256`, the `sha256` hash algorithm
- * (`.hashUsing(@sha256)`), which hashes `bytes` values only: hashing small
+ * (`.hashUsing(@sha256)`), which hashes `blob` values only: hashing small
  * values (32 bytes and 1 KiB, so that the cost of a call shows) and, as a
  * case of its own, a large one (1 MiB, so that the cost per byte shows),
  * reported in nanoseconds per call. Beside the raw SHA-256 cases (`sha256`)
  * they show what the value around the digest costs, and beside
- * `hash-fid1-bytes` what `fid1`'s byte stream costs. No value caches its
+ * `hash-fid1-blobs` what `fid1`'s byte stream costs. No value caches its
  * hash, so each call hashes the value afresh. `scripts/dev-bench` runs them;
  * see `src/tester/bench/`.
  */
 
-import { Fabrival, FabricBytes, HashSha256 } from '@this/fabrival';
+import { Fabrival, FabricBlob, HashSha256 } from '@this/fabrival';
 
 // Hashing needs the algorithms registered, which `Fabrival.init()` does, as
 // `fvi` does at startup. (Registering is synchronous; the promise is only for
@@ -38,15 +38,15 @@ function bytesOf(length) {
 }
 
 /**
- * Makes the named `bytes` values of the given sizes.
+ * Makes the named `blob` values of the given sizes.
  *
  * @param {ReadonlyArray<[string, number]>} sizes Each input's name and size.
- * @returns {ReadonlyArray<{ name: string, input: FabricBytes }>} The
+ * @returns {ReadonlyArray<{ name: string, input: FabricBlob }>} The
  *   inputs.
  */
 function inputsOf(sizes) {
   return Object.freeze(sizes.map(([name, length]) =>
-    Object.freeze({ name, input: new FabricBytes(bytesOf(length)) })));
+    Object.freeze({ name, input: new FabricBlob(bytesOf(length)) })));
 }
 
 /** @type {ReadonlyArray<{ name: string, input: * }>} The small inputs. */
@@ -58,7 +58,7 @@ const LARGE = inputsOf([['1MiB', 1024 * 1024]]);
 /**
  * Hashes a value `count` times, as `.hashUsing(@sha256)` does.
  *
- * @param {FabricBytes} value The value.
+ * @param {FabricBlob} value The value.
  * @param {number} count How many times.
  * @returns {number} The sum of the digests' first bytes, so that the hashing
  *   cannot be optimized away.
@@ -68,7 +68,7 @@ function hashAll(value, count) {
   for (let i = 0; i < count; i++) {
     const hash = /** @type {import('@this/fabrival').FabricHash} */
       (value.hashUsing(HashSha256.NAME));
-    result += hash.bytes.value[0];
+    result += hash.blob.value[0];
   }
   return result;
 }

@@ -65,7 +65,7 @@ punctuated.flan:
 --
 
 $ fvi --no-read --write-format=compact \
-  '#0b64 ["x-y": AA].tag; #0b64 ["x-y": AA].bytes; #0b64 ["x-y": AA]'
+  '#0b64 ["x-y": AA].tag; #0b64 ["x-y": AA].blob; #0b64 ["x-y": AA]'
 @"x-y"
 #0x[00]
 --

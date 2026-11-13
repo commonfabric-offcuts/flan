@@ -227,9 +227,9 @@ const modelAccessMessage = 'Only access `_model_*` (value model protocol) on `th
 
 // The `_unsafe_*` members skip a copy that keeps an immutable value safe, on a
 // promise the caller must keep: lending out what the value holds, to a
-// consumer that only reads it (`FabricBytes._unsafe_borrowBytes()`), or
+// consumer that only reads it (`FabricBlob._unsafe_borrowBuffer()`), or
 // taking over what the caller hands in and never uses again
-// (`FabricBytes._unsafe_adoptBytes()`). Only the files in
+// (`FabricBlob._unsafe_adoptBuffer()`). Only the files in
 // `unsafeAccessFiles` may use them; that block, below, repeats the library
 // rules without this selector. A new use is a deliberate act: add the file
 // there, with a comment at the use saying what keeps it safe.
@@ -268,7 +268,7 @@ const disallowedFunctionalityNonTesting = {
     },
     {
       selector: unsafeAccessSelector,
-      message:  'An `_unsafe_*` member (such as `FabricBytes._unsafe_borrowBytes()`) skips a copy that keeps an immutable value safe, on a promise its caller must keep; a new use must be added deliberately to `unsafeAccessFiles` in `src/eslint.config.mjs`.'
+      message:  'An `_unsafe_*` member (such as `FabricBlob._unsafe_borrowBuffer()`) skips a copy that keeps an immutable value safe, on a promise its caller must keep; a new use must be added deliberately to `unsafeAccessFiles` in `src/eslint.config.mjs`.'
     }
   ]
 };

@@ -35,14 +35,14 @@ null
 # The write errors are the indented form's.
 #
 
-integer.fval:
+int.fval:
 { a: [1., 2] }
 --
 
-$ fvi --write-format=json:compact < integer.fval
+$ fvi --write-format=json:compact < int.fval
 --
 stderr:
-fvi: stdin: Cannot write a value of type `integer` as JSON.
+fvi: stdin: Cannot write a value of type `int` as JSON.
 --
 exit 1
 

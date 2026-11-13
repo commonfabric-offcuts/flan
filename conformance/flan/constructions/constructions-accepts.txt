@@ -67,7 +67,7 @@ $ fvi --no-read --write-format=compact \
 #T@1(1)
 #T@1[1]
 #T@1{a:1}
-#T@1(@integer)
+#T@1(@int)
 --
 
 $ fvi --no-read --write-format=compact \
@@ -91,7 +91,7 @@ day.fval:
 --
 
 $ fvi --write-format=compact \
-  '##epochDay(value["day"]); ##durationDay((value["day"])); ##integer(value["day"])' \
+  '##epochDay(value["day"]); ##durationDay((value["day"])); ##int(value["day"])' \
   < day.fval
 ##epochDay(7)
 ##durationDay(7)
@@ -127,7 +127,7 @@ $ fvi --no-read --write-format=compact \
 ##epochDay(7)
 ##epochDay(7)
 "x"
-##epochDay(7)
+##epochDay(3)
 --
 
 $ fvi --no-read --write-format=compact '#(@"Odd Tag")((1)).tag; #(@widget)(1).tag'

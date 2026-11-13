@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabricInteger } from '@this/data-model';
+import { FabricInt } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalError, FabrivalInternalError, FabrivalRuntimeError, FabrivalSyntaxError, PrimitivePayloadProblem } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Base64Url } from '@this/util';
@@ -29,10 +29,10 @@ describe('FabrivalRuntimeError', () => {
   });
 
   test('`inStep()` prefixes the step and keeps the cause', () => {
-    const cause = FabrivalRuntimeError.unsupportedGetter('length', 'integer');
+    const cause = FabrivalRuntimeError.unsupportedGetter('length', 'int');
     const error = FabrivalRuntimeError.inStep('.length', cause);
 
-    expect(error.message).toBe('In step `.length`: Cannot get `.length` of a value of type `integer`.');
+    expect(error.message).toBe('In step `.length`: Cannot get `.length` of a value of type `int`.');
     expect(error.cause).toBe(cause);
   });
 
@@ -45,8 +45,8 @@ describe('FabrivalRuntimeError', () => {
   });
 
   test('`partWrongType()` names the part, capitalized', () => {
-    expect(FabrivalRuntimeError.partWrongType('record key', 'string', 'integer').message)
-      .toBe('Record key must be a value of type `string`; got `integer`.');
+    expect(FabrivalRuntimeError.partWrongType('record key', 'string', 'int').message)
+      .toBe('Record key must be a value of type `string`; got `int`.');
   });
 
   test('the runtime wraps the underlying error', () => {
@@ -54,14 +54,14 @@ describe('FabrivalRuntimeError', () => {
 
     try {
       Expression.parse('value[1]')
-        .evaluate(Environment.EMPTY.with('value', new FabricInteger(1n)));
+        .evaluate(Environment.EMPTY.with('value', new FabricInt(1n)));
     } catch (e) {
       caught = e;
     }
 
     expect(caught).toBeInstanceOf(FabrivalRuntimeError);
     expect(caught.cause).toBeInstanceOf(FabrivalRuntimeError);
-    expect(caught.cause.message).toBe('Cannot index a value of type `integer`.');
+    expect(caught.cause.message).toBe('Cannot index a value of type `int`.');
   });
 });
 
@@ -120,7 +120,7 @@ describe('FabrivalSyntaxError', () => {
     expect(() => Fval1Parser.parseOne('##regExp { source: "a", flags: "" }'))
       .toThrow('Bad payload for `regExp`: missing property `flavor`.');
     expect(() => Fval1Parser.parseOne('##epochNsec(1.5)'))
-      .toThrow('Bad payload for `epochNsec`: expected a value of type `integer`; got `float`.');
+      .toThrow('Bad payload for `epochNsec`: expected a value of type `int`; got `float`.');
   });
 });
 
@@ -171,8 +171,8 @@ describe('FabrivalArgumentError', () => {
 
 describe('PrimitivePayloadProblem', () => {
   test('is reported in the same words as a syntax error and as a runtime error', () => {
-    const problem = PrimitivePayloadProblem.wrongType('epochDay', 'integer', 'string');
-    const message = 'Bad payload for `epochDay`: expected a value of type `integer`; got `string`.';
+    const problem = PrimitivePayloadProblem.wrongType('epochDay', 'int', 'string');
+    const message = 'Bad payload for `epochDay`: expected a value of type `int`; got `string`.';
 
     expect(Object.isFrozen(problem)).toBe(true);
     expect(problem.typeName).toBe('epochDay');
@@ -203,11 +203,11 @@ describe('PrimitivePayloadProblem', () => {
 
 describe('FabrivalInternalError', () => {
   test('factories make instances of the class', () => {
-    const error = FabrivalInternalError.duplicateTypeName('integer');
+    const error = FabrivalInternalError.duplicateTypeName('int');
 
     expect(error).toBeInstanceOf(FabrivalInternalError);
     expect(error).toBeInstanceOf(FabrivalError);
-    expect(error.message).toBe('Duplicate registration of type `integer`.');
+    expect(error.message).toBe('Duplicate registration of type `int`.');
     expect(FabrivalInternalError.abstractMethod('_impl_equals').message)
       .toBe('Abstract method `_impl_equals` was not overridden.');
   });

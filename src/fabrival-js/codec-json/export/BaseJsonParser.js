@@ -22,7 +22,7 @@ import { JsonReader } from '#x/JsonReader';
  * instance is the state of one parse.
  *
  * Every JSON number becomes a `float`, since JSON has one kind of number and
- * that is it; nothing is ever read as an `integer`. Every object becomes a
+ * that is it; nothing is ever read as an `int`. Every object becomes a
  * `record` and every array an `array`. There is no mapping for any other
  * type, so none is attempted: death before confusion.
  *

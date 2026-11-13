@@ -1,8 +1,8 @@
 /**
  * The documents the writing benchmarks (`run.js`) time, as plain JS data:
  * objects, arrays, numbers (all of them floats), strings, booleans, `null`,
- * and, for the types JSON has no form for, `Uint8Array`s (`bytes`),
- * `bigint`s (integers), and instances of {@link HashData} (hashes). They are
+ * and, for the types JSON has no form for, `Uint8Array`s (`blob`s),
+ * `bigint`s (`int`s), and instances of {@link HashData} (hashes). They are
  * generated from a fixed seed, so every run (and any other implementation's
  * run over the same module) writes the same text. This module is
  * runtime-neutral and imports only `HashData.js` beside it, so that a
@@ -62,7 +62,7 @@ class DocumentMaker {
   /**
    * Makes a document rich in the types JSON has no form for: an array of
    * records as content-addressed, signed data has them (entries of a log or
-   * a ledger), each with hashes, keys and a signature as `bytes`, and integers
+   * a ledger), each with hashes, keys and a signature as `blob`s, and integers
    * past the range of a float. Its sizes are those such data tends to have:
    * mostly small (32-byte digests and keys, a 64-byte signature, a nonce of
    * tens of bytes, integers of 64 to 512 bits), and, in one record of a
@@ -368,7 +368,7 @@ export function documents() {
 
 /**
  * Converts plain JS data to library values: numbers become floats,
- * `bigint`s integers, `Uint8Array`s `bytes`, and {@link HashData}s hashes.
+ * `bigint`s `int`s, `Uint8Array`s `blob`s, and {@link HashData}s hashes.
  *
  * @param {object} library The `@this/data-model` exports.
  * @param {*} data The data.
@@ -376,8 +376,8 @@ export function documents() {
  */
 export function valueFrom(library, data) {
   const {
-    FabricArray, FabricBoolean, FabricBytes, FabricFloat, FabricHash,
-    FabricInteger, FabricNull, FabricRecord, FabricString, FabricSymbol
+    FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash,
+    FabricInt, FabricNull, FabricRecord, FabricString, FabricSymbol
   } = library;
 
   if (data === null) {
@@ -386,7 +386,7 @@ export function valueFrom(library, data) {
 
   switch (typeof data) {
     case 'bigint': {
-      return new FabricInteger(data);
+      return new FabricInt(data);
     }
 
     case 'boolean': {
@@ -403,10 +403,10 @@ export function valueFrom(library, data) {
   }
 
   if (data instanceof Uint8Array) {
-    return new FabricBytes(data);
+    return new FabricBlob(data);
   } else if (data instanceof HashData) {
     return new FabricHash(
-      new FabricSymbol(data.tag), new FabricBytes(data.bytes));
+      new FabricSymbol(data.tag), new FabricBlob(data.bytes));
   } else if (Array.isArray(data)) {
     return new FabricArray(data.map((d) => valueFrom(library, d)));
   }

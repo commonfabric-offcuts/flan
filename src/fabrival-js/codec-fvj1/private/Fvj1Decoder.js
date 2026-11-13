@@ -1,7 +1,7 @@
 import {
-  FabricArray, FabricBoolean, FabricBytes, FabricDurationDay,
+  FabricArray, FabricBlob, FabricBoolean, FabricDurationDay,
   FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
-  FabricHash, FabricInstance, FabricInteger, FabricKeyPair, FabricNull,
+  FabricHash, FabricInstance, FabricInt, FabricKeyPair, FabricNull,
   FabricRecord, FabricRegExp, FabricString, FabricSymbol, FabricUnavailable,
   FabricUndefined
 } from '@this/data-model';
@@ -330,7 +330,7 @@ export class Fvj1Decoder {
   static #SPECIAL_VALUES = Object.freeze([-0, NaN, Infinity, -Infinity]);
 
   /**
-   * @type {Map<string, function(new:*, FabricInteger)>} The temporal classes
+   * @type {Map<string, function(new:*, FabricInt)>} The temporal classes
    * by tag.
    */
   static #TEMPORAL_CLASSES = new Map([
@@ -437,13 +437,13 @@ export class Fvj1Decoder {
 
       case 'Bytes@1': {
         // A new array (see `#base64urlState()`), used no further.
-        return FabricBytes._unsafe_adoptBytes(
+        return FabricBlob._unsafe_adoptBuffer(
           Fvj1Decoder.#base64urlState(tag, state));
       }
 
       case 'Hash@1': {
         const parts = Fvj1Decoder.#objectState(tag, state, ['hash', 'tag'], []);
-        const bytes = Fvj1Decoder.#base64urlState(tag, parts.hash, 'hash');
+        const buffer = Fvj1Decoder.#base64urlState(tag, parts.hash, 'hash');
         const hashTag = Fvj1Decoder.#stringState(tag, parts.tag, 'tag');
         if (!TagSyntax.isTag(hashTag)) {
           throw FabrivalSyntaxError.fvj1StateHashTagOutsideSyntax(
@@ -451,7 +451,7 @@ export class Fvj1Decoder {
         }
         // A new array (see `#base64urlState()`), used no further.
         return new FabricHash(
-          new FabricSymbol(hashTag), FabricBytes._unsafe_adoptBytes(bytes));
+          new FabricSymbol(hashTag), FabricBlob._unsafe_adoptBuffer(buffer));
       }
 
       case 'KeyPair@1': {
@@ -469,8 +469,8 @@ export class Fvj1Decoder {
         // New arrays (see `#base64urlState()`), used no further.
         return new FabricKeyPair(
           algorithm,
-          FabricBytes._unsafe_adoptBytes(publicKey),
-          FabricBytes._unsafe_adoptBytes(privateKey));
+          FabricBlob._unsafe_adoptBuffer(publicKey),
+          FabricBlob._unsafe_adoptBuffer(privateKey));
       }
 
       case 'RegExp@1': {
@@ -595,7 +595,7 @@ export class Fvj1Decoder {
    *
    * @param {string} tag The tag, for errors.
    * @param {JsonNode} state The state node.
-   * @returns {FabricInteger} The integer.
+   * @returns {FabricInt} The integer.
    */
   static #integerState(tag, state) {
     const bytes = Fvj1Decoder.#base64urlState(tag, state);
@@ -606,11 +606,11 @@ export class Fvj1Decoder {
       throw FabrivalSyntaxError.fvj1StateIntegerNotMinimal(tag, state.location);
     }
 
-    const value = ((bytes.length * 8) <= FabricInteger.SURE_BITS)
+    const value = ((bytes.length * 8) <= FabricInt.SURE_BITS)
       ? TwosComplement.toBigint(bytes)
       : Fvj1Decoder.#largeIntegerFrom(bytes, state);
 
-    return new FabricInteger(value);
+    return new FabricInt(value);
   }
 
   /**
@@ -627,10 +627,10 @@ export class Fvj1Decoder {
     // `8 * (n - 1)` bits, and at most `8 * n`.
     const mostBits = bytes.length * 8;
 
-    return FabricInteger.convertWithin(
+    return FabricInt.convertWithin(
       () => TwosComplement.toBigint(bytes), mostBits - 8, mostBits,
       () => FabrivalSyntaxError.integerTooLarge(
-        FabricInteger.MAX_BITS, state.location));
+        FabricInt.MAX_BITS, state.location));
   }
 
   /**

@@ -107,7 +107,7 @@ the same text is not FVAL1.
 ```
 
 A `values` section gives its content as a sequence of values in the value
-syntax, each a `bytes` or a `string`, concatenated: the bytes as they are, a
+syntax, each a `blob` or a `string`, concatenated: the bytes as they are, a
 string as its UTF-8 encoding. This is how a case states input which is not
 text, such as a byte-order mark or an invalid UTF-8 sequence, in FVAL1's
 own syntax. The harness decodes these sections with its own
@@ -399,7 +399,7 @@ the same fixture copy.
 Skipped, and listed by the converter: entries with `patches` (a symbol with no
 registry key, which this language does not have), an entry that relies on a
 standard tag being unregistered in the fixture's decoder (an instance tagged
-`Bytes@1`, which this project's FVJ1 reader always reads as `bytes`; the
+`Bytes@1`, which this project's FVJ1 reader always reads as `blob`; the
 value-syntax form of that case is in the `instance` area instead), and an entry
 whose text is an error here by design (a value nested past this project's stated
 guarantee for depth). An entry marked as a divergence of the `labs`

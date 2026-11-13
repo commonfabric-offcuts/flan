@@ -14,7 +14,7 @@ $ fvi --write-format=compact 'value.type; value.value; value.value.type' < \
   value-1.fval
 @durationNsec
 1000
-@integer
+@int
 --
 
 $ fvi value.length < value-1.fval
@@ -52,10 +52,10 @@ fvi: stdin: In step `.string`: Cannot get `.string` of a value of type `duration
 --
 exit 1
 
-$ fvi value.bytes < value-1.fval
+$ fvi value.blob < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.bytes`: Cannot get `.bytes` of a value of type `durationNsec`.
+fvi: stdin: In step `.blob`: Cannot get `.blob` of a value of type `durationNsec`.
 --
 exit 1
 

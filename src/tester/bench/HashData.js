@@ -1,7 +1,7 @@
 /**
  * A hash, as document data: its algorithm's tag and its bytes. (Plain JS has
- * no type for it, as it has `Uint8Array` for `bytes` and `bigint` for
- * integers.)
+ * no type for it, as it has `Uint8Array` for `blob` and `bigint` for
+ * `int`.)
  */
 export class HashData {
   /** @type {string} The tag. */

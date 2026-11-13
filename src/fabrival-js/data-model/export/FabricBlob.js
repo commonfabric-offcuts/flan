@@ -1,22 +1,22 @@
 import { FabrivalArgumentError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
-import { FabricInteger } from '#x/FabricInteger';
+import { FabricInt } from '#x/FabricInt';
 
 /**
- * A `FabricValue` of type `bytes`: an ordered sequence of bytes. The
+ * A `FabricValue` of type `blob`: an ordered sequence of bytes. The
  * constructor copies the contents in, and {@link #value} and
  * {@link #copyInto} copy them out, so an instance is immutable no matter what
  * callers do with the arrays they pass in or get back. Two named exceptions
  * avoid a copy, each allowed only where the linter permits it:
- * {@link FabricBytes._unsafe_adoptBytes} takes over an array its caller
- * hands over and must never use again, and {@link #_unsafe_borrowBytes}
- * lends the storage itself to a consumer that only reads it.
+ * {@link FabricBlob._unsafe_adoptBuffer} adopts a buffer its caller hands
+ * over and must never use again, and {@link #_unsafe_borrowBuffer} lends
+ * this instance's own buffer to a consumer that only reads it.
  */
-export class FabricBytes extends BaseFabricValue {
+export class FabricBlob extends BaseFabricValue {
   /**
    * @type {Uint8Array} The bytes. Never exposed, except as
-   * {@link #_unsafe_borrowBytes} lends it.
+   * {@link #_unsafe_borrowBuffer} lends it.
    */
   #bytes;
 
@@ -125,30 +125,30 @@ export class FabricBytes extends BaseFabricValue {
     return true;
   }
 
-  /** @returns {FabricInteger} The model accessor `.length`: the length. */
+  /** @returns {FabricInt} The model accessor `.length`: the length. */
   get _model_length() {
-    return FabricInteger.from(this.#bytes.length);
+    return FabricInt.from(this.#bytes.length);
   }
 
-  /** @returns {FabricInteger} The model accessor `.size`: the size. */
+  /** @returns {FabricInt} The model accessor `.size`: the size. */
   get _model_size() {
-    return FabricInteger.from(this.#bytes.length);
+    return FabricInt.from(this.#bytes.length);
   }
 
   /**
    * Gets the byte at the given index.
    *
-   * @param {BaseFabricValue} key The index, an integer.
-   * @returns {FabricInteger} The byte, in the range 0 through 255.
+   * @param {BaseFabricValue} key The index, an `int`.
+   * @returns {FabricInt} The byte, in the range 0 through 255.
    */
   ['_model_[]'](key) {
     const index = this._prot_indexFromKey(key, this.#bytes.length);
 
-    return FabricInteger.from(this.#bytes[index]);
+    return FabricInt.from(this.#bytes[index]);
   }
 
   /**
-   * Lends out this instance's storage: the array that holds its bytes,
+   * Lends out this instance's buffer: the array that holds its bytes,
    * itself, not a copy. **Unsafe.** The array is writable (JS has no read-only
    * `Uint8Array`, and a `subarray()` of it would be just as writable), and
    * writing to it changes this value, which is meant to be immutable,
@@ -162,10 +162,10 @@ export class FabricBytes extends BaseFabricValue {
    * use of an `_unsafe_*` member outside the files it allows (see
    * `src/eslint.config.mjs`), so that each new use is a deliberate one.
    *
-   * @returns {Uint8Array} The storage, to be read during the caller's call
+   * @returns {Uint8Array} The buffer, to be read during the caller's call
    *   only: never written to, kept, or exposed.
    */
-  _unsafe_borrowBytes() {
+  _unsafe_borrowBuffer() {
     return this.#bytes;
   }
 
@@ -174,12 +174,12 @@ export class FabricBytes extends BaseFabricValue {
   //
 
   /** @override */
-  static TYPE_NAME = 'bytes';
+  static TYPE_NAME = 'blob';
 
   /**
-   * @type {number} The fewest bytes {@link FabricBytes._unsafe_adoptBytes}
-   * takes a buffer over for: below about this, making the new buffer object
-   * costs more than copying the bytes.
+   * @type {number} The fewest bytes {@link FabricBlob._unsafe_adoptBuffer}
+   * takes an `ArrayBuffer` over for: below about this, making the new
+   * `ArrayBuffer` costs more than copying the bytes.
    */
   static #TRANSFER_MIN = 1024;
 
@@ -191,68 +191,68 @@ export class FabricBytes extends BaseFabricValue {
     .transfer === 'function');
 
   /**
-   * @type {Uint8Array} An empty array, from which {@link #_unsafe_adoptBytes}
+   * @type {Uint8Array} An empty array, from which {@link #_unsafe_adoptBuffer}
    * constructs an instance before giving it the buffer it takes over.
    */
   static #NO_BYTES = new Uint8Array(0);
 
   /**
-   * Makes an instance from an array whose bytes the caller hands over, and
-   * so never uses again. **Unsafe**, for the caller: where it can, the
-   * instance takes the array's buffer over, uncopied, with
+   * Makes an instance by adopting a buffer, an array whose bytes the caller
+   * hands over, and so never uses again. **Unsafe**, for the caller: where it
+   * can, the instance takes the array's `ArrayBuffer` over, uncopied, with
    * `ArrayBuffer.prototype.transfer()`, which detaches the caller's array
    * (it then reads as empty, and is unusable afterwards, as is any other
-   * view of the same buffer). The instance itself stays immutable either
-   * way, since nothing but it can reach its storage afterwards; what the
-   * caller gives up is the array, and anything else that was looking at its
-   * buffer. This is for a caller that made the array itself, has shared it
-   * with nothing, and is done with it, such as a reader handing over the
-   * buffer it decoded into; anything else uses the constructor, which
+   * view of the same `ArrayBuffer`). The instance itself stays immutable
+   * either way, since nothing but it can reach its storage afterwards; what
+   * the caller gives up is the array, and anything else that was looking at
+   * its `ArrayBuffer`. This is for a caller that made the array itself, has
+   * shared it with nothing, and is done with it, such as a reader handing over
+   * the buffer it decoded into; anything else uses the constructor, which
    * copies. The linter reports a use of an `_unsafe_*` member outside the
    * files it allows (see `src/eslint.config.mjs`).
    *
    * It can when the array covers the whole of an `ArrayBuffer` (not a part,
    * whose rest may belong to others, nor a `SharedArrayBuffer`, which cannot
-   * be detached) of at least {@link FabricBytes.#TRANSFER_MIN} bytes;
+   * be detached) of at least {@link FabricBlob.#TRANSFER_MIN} bytes;
    * otherwise it copies, as the constructor does. An empty array, often a
    * constant shared by many users, is never taken over. Since the caller
    * cannot tell which happened, it must treat the array as gone either way.
-   * A buffer that can be neither detached nor told apart beforehand (a
+   * An `ArrayBuffer` that can be neither detached nor told apart beforehand (a
    * `WebAssembly.Memory`'s) makes this throw.
    *
    * Based on `labs` `base/bytes/src/buffers.ts` (the Common Fabric `labs`
    * project), whose `toOwnedUint8Array()` takes over a ceded buffer under the
    * same conditions.
    *
-   * @param {Uint8Array} bytes The bytes, handed over.
-   * @returns {FabricBytes} The instance.
+   * @param {Uint8Array} buffer The buffer, handed over.
+   * @returns {FabricBlob} The instance.
    */
-  static _unsafe_adoptBytes(bytes) {
-    if (!(bytes instanceof Uint8Array)) {
-      throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
+  static _unsafe_adoptBuffer(buffer) {
+    if (!(buffer instanceof Uint8Array)) {
+      throw FabrivalArgumentError.mustBe('buffer', 'Uint8Array');
     }
 
     // The length first: getting a small array's `buffer` costs more than
     // copying it.
-    if (!FabricBytes.#CAN_TRANSFER
-        || (bytes.length < FabricBytes.#TRANSFER_MIN)) {
-      return new FabricBytes(bytes);
+    if (!FabricBlob.#CAN_TRANSFER
+        || (buffer.length < FabricBlob.#TRANSFER_MIN)) {
+      return new FabricBlob(buffer);
     }
 
-    const buffer = bytes.buffer;
+    const arrayBuffer = buffer.buffer;
 
-    if ((buffer instanceof ArrayBuffer)
-        && (bytes.byteOffset === 0)
-        && (bytes.byteLength === buffer.byteLength)) {
-      const result = new FabricBytes(FabricBytes.#NO_BYTES);
+    if ((arrayBuffer instanceof ArrayBuffer)
+        && (buffer.byteOffset === 0)
+        && (buffer.byteLength === arrayBuffer.byteLength)) {
+      const result = new FabricBlob(FabricBlob.#NO_BYTES);
 
       result.#bytes = new Uint8Array(
-        /** @type {*} */ (buffer).transfer());
+        /** @type {*} */ (arrayBuffer).transfer());
 
       return result;
     }
 
-    return new FabricBytes(bytes);
+    return new FabricBlob(buffer);
   }
 
   static {

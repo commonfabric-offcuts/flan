@@ -27,7 +27,7 @@ export class PrimitiveFormUtil {
    * data model's to say (`BaseFabricValue.hasPrimitiveForm()`); the caller
    * has checked it. For a type with a direct syntax, the payload must be a
    * value of that type and is the result; for the primitive-only types, the
-   * payload is an integer or a record of the shape the manual gives for that
+   * payload is an `int` or a record of the shape the manual gives for that
    * type.
    *
    * @param {string} typeName The primitive type name.
@@ -41,16 +41,16 @@ export class PrimitiveFormUtil {
       case 'epochDay':
       case 'durationNsec':
       case 'durationDay': {
-        if (payload.typeName !== 'integer') {
+        if (payload.typeName !== 'int') {
           return PrimitivePayloadProblem.wrongType(
-            typeName, 'integer', payload.typeName);
+            typeName, 'int', payload.typeName);
         }
         return new (BaseFabricValue.classForTypeName(typeName))(payload);
       }
 
       case 'keyPair': {
         const parts = PrimitiveFormUtil.#recordParts(typeName, payload,
-          { algorithm: 'string', publicKey: 'bytes', privateKey: 'bytes' }, []);
+          { algorithm: 'string', publicKey: 'blob', privateKey: 'blob' }, []);
 
         if (parts instanceof PrimitivePayloadProblem) {
           return parts;

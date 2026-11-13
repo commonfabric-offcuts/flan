@@ -59,7 +59,7 @@ ordinary syntax are:
   (`@a.b.c@2` is one token). A `.` that ends the name or doubles another is
   not part of the symbol.
 
-The base of a [`bytes`](../data-model/bytes.md#fval1-syntax) or
+The base of a [`blob`](../data-model/blob.md#fval1-syntax) or
 [`hash`](../data-model/hash.md#fval1-syntax) value, `0x` or `0b64`, is read
 from the text itself, right after the `#`. Inside the brackets, the tokens are
 runs of digits and punctuation: for hex, runs of word characters (validated as
@@ -135,7 +135,7 @@ A literal taken from the text or the value (a token, a word, a name, a key)
 appears in a message between backticks, as is. Where a message shows a value
 whose type may vary, the value's rendering in Flan's own syntax goes
 between the backticks instead, so a string shows with its double quotes, as in
-`` `"x"` ``, and an integer as `` `5` ``.
+`` `"x"` ``, and an `int` as `` `5` ``.
 
 #### Something missing or out of place
 
@@ -186,7 +186,7 @@ between the backticks instead, so a string shows with its double quotes, as in
     whitespace or a comment comes next, it is `Expected a primitive type
     name.` located just past the `##`, whatever follows, since the name must
     immediately follow the `##`, as an instance's tag follows its `#`.
-  * `` `[` `` -- after the base of a `bytes` or `hash` value.
+  * `` `[` `` -- after the base of a `blob` or `hash` value.
   * `` hex digits, a tag, or `]` `` -- first inside the brackets of a value
     in hex (`#0x[...]`), when what is there begins none of those.
   * `` base64 digits, a tag, or `]` `` -- the same, in base64 (`#0b64[...]`).
@@ -257,7 +257,7 @@ Each of these is located at the start of the offending token.
   brackets, which a `:` follows) whose name is not a `.`-joined sequence of
   identifiers, such as `a.1`, `x-y`, or, for a hash, a run of digits written
   before a `:` (`#0x[01:02]`). Also a `#` followed by a decimal digit, which
-  begins a [`bytes`](../data-model/bytes.md#fval1-syntax) or
+  begins a [`blob`](../data-model/blob.md#fval1-syntax) or
   [`hash`](../data-model/hash.md#fval1-syntax) value, with a base other than
   `0x` and `0b64` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there `<word>` is the
   run of letters, digits, and `_` after the `#`, located just past the
@@ -290,14 +290,14 @@ Each of these is located at the start of the offending token.
 * `Code point out of range: `\u{<hex>}`.` -- A `\u{...}` escape beyond
   `10ffff`, with the digits as written.
 * `Invalid hex digits: `<run>`.` -- A run of word characters among the hex
-  digits of a `bytes` or `hash` value which are not all hex digits, such as
+  digits of a `blob` or `hash` value which are not all hex digits, such as
   `gg`, or a hash's tag left without its `:` (`#0x[fid1 0102]`).
-* `Odd number of hex digits: `<run>`.` -- The hex digits of a `bytes` or
+* `Odd number of hex digits: `<run>`.` -- The hex digits of a `blob` or
   `hash` value, taken together across whitespace and comments, with an odd
   count; `<run>` is all of them. Located at the first digit.
 * `Hole count must be a positive integer.` -- The `<N>` of `void * <N>` is not
   an integer, or is zero or negative. Located at the start of `<N>`.
-* `Invalid base64 payload: <reason>` -- The base64 digits of a `bytes` or
+* `Invalid base64 payload: <reason>` -- The base64 digits of a `blob` or
   `hash` value, taken together across whitespace and comments, which are not
   valid unpadded, canonical base64url. Located at the first digit. The checks
   run in this order, and the first that fails is the reason reported:
@@ -319,7 +319,7 @@ directly. `<type>` is the primitive type name as written.
 
 * `Bad payload for `<type>`: expected a value of type `<expected>`; got
   `<actual>`.` -- The payload is of the wrong type: not the type itself for a
-  type with direct syntax, not `integer` for a temporal type, not `record` for
+  type with direct syntax, not `int` for a temporal type, not `record` for
   `keyPair`, `regExp`, or `unavailable`.
 * `Bad payload for `<type>`: missing property `<key>`.` -- A required property
   of a record payload is absent.
@@ -456,18 +456,17 @@ error is wrapped in the step's as well.
 * `Cannot get `.<name>` of a value of type `<type>`.` -- A getter-form step
   whose `<name>` is not a getter the value's type has. (There is no separate
   notion of a name being "not an accessor at all": a getter exists only as a
-  type's getter, so `.bogus` and `.length` on an integer are the same error.)
+  type's getter, so `.bogus` and `.length` on an `int` are the same error.)
   In this and the method entries, `<name>` is spelled as an identifier when
   it is one and as a string literal otherwise: `."[]"`.
 * `Cannot index a value of type `<type>`.` -- A bracket-form step on a value
   whose type has no bracket form: the method `[]` is not one of its methods,
   reported in words for the bracket form. (The same call spelled `."[]"(key)`
   reports the method entry below instead.)
-* `Index must be an integer; got a value of type `<keyType>`.` -- A
-  bracket-form step on an array, string, or byte array whose key is not an
-  integer.
+* `Index must be an `int`; got a value of type `<keyType>`.` -- A
+  bracket-form step on an array, string, or `blob` whose key is not an `int`.
 * `Index <index> out of range (length <length>).` -- An integer index on an
-  array, string, or byte array which is negative or not less than the length.
+  array, string, or `blob` which is negative or not less than the length.
   `<index>` and `<length>` are plain decimal.
 * `Index <index> is a hole.` -- An in-range array index at which the array has
   a hole.
@@ -496,23 +495,23 @@ error is wrapped in the step's as well.
   `` Unknown hash algorithm: `md5`. ``
 * `Cannot hash a value of type `<type>` with `<name>`.` -- `.hashUsing()` (or
   `.hash`, with that default) on a value the algorithm is not defined for,
-  as `sha256` is defined only for `bytes`.
+  as `sha256` is defined only for `blob`.
 * `<Part> must be a value of type `<expected>`; got `<actual>`.` -- A part
   of a construction whose result is of a type its position does not take.
   `<Part>` is the position's name with its first letter capitalized, and
   `<expected>` is what it takes: `Record key` takes `string`, `Instance tag`
-  takes `symbol`, and `Hole count` takes `integer`. So
+  takes `symbol`, and `Hole count` takes `int`. So
   `{ (1): 1 }` reports `` In record key `(1)`:
-  Record key must be a value of type `string`; got `integer`. ``
+  Record key must be a value of type `string`; got `int`. ``
 * `Hole count must be a positive integer.` -- A construction's hole count
-  which is an integer less than 1. (The same text is the syntax error for a
+  which is an `int` less than 1. (The same text is the syntax error for a
   literal count.)
 * `Bad payload for `<type>`: ...` -- A primitive form with parts whose
   payload, once evaluated, is not one its type takes. The text is that of
   the syntax error a literal primitive form with the same payload has (see
   [Primitive form payloads](#primitive-form-payloads)), with no location:
   `##epochDay(value)` against `"x"` reports ``Bad payload for `epochDay`:
-  expected a value of type `integer`; got `string`.`` An error inside the
+  expected a value of type `int`; got `string`.`` An error inside the
   payload's own expression is wrapped as any part's is, as
   `` In primitive form payload `(...)`: ... ``.
 
@@ -553,7 +552,7 @@ JSON has no form for; nothing is converted (death before confusion). The message
 has no `In step` prefix:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
-  form: `integer` (JSON has only floats), `undefined`, `symbol`, `bytes`,
+  form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
   `hash`, `instance` (the [runtime library](../runtime)'s values included),
   and the primitive types.
 * `` Cannot write the float `<spelling>` as JSON. `` -- The float is `nan`,

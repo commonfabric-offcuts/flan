@@ -23,7 +23,7 @@ exit 2
 $ fvi 'value[0]' < value.fval
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
+fvi: stdin: In step `[0]`: Cannot index a value of type `int`.
 --
 exit 1
 
@@ -97,10 +97,10 @@ $ fvi --read-value='{ "a;b": 5 }' 'value["a;b"]; value.size'
 # then the error.
 #
 $ fvi 'value.type; value[0]' < value.fval
-@integer
+@int
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `integer`.
+fvi: stdin: In step `[0]`: Cannot index a value of type `int`.
 --
 exit 1
 

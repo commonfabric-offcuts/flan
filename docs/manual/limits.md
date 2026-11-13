@@ -35,10 +35,10 @@ The quoted forms have no length limit of their own.
 
 | Limit | Defined in |
 |-------|------------|
-| An `integer` has arbitrary precision: no fixed width and no overflow. | [`integer`](./data-model/integer.md#overview-and-semantics) |
+| An `int` has arbitrary precision: no fixed width and no overflow. | [`int`](./data-model/int.md#overview-and-semantics) |
 | A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to `1.7976931348623157e+308`, plus `-0.`, the infinities, and `nan`. | [`float`](./data-model/float.md#overview-and-semantics) |
 | An FVAL1 float literal that would round to an infinity, or a nonzero one that would round to zero, is a syntax error. | [`float`](./data-model/float.md#fval1-syntax) |
-| The four temporal types hold an `integer` count with no fixed range. | [`epochNsec`](./data-model/epochNsec.md#overview-and-semantics), [`epochDay`](./data-model/epochDay.md#overview-and-semantics), [`durationNsec`](./data-model/durationNsec.md#overview-and-semantics), [`durationDay`](./data-model/durationDay.md#overview-and-semantics) |
+| The four temporal types hold an `int` count with no fixed range. | [`epochNsec`](./data-model/epochNsec.md#overview-and-semantics), [`epochDay`](./data-model/epochDay.md#overview-and-semantics), [`durationNsec`](./data-model/durationNsec.md#overview-and-semantics), [`durationDay`](./data-model/durationDay.md#overview-and-semantics) |
 | A hole run `void * <N>` has `<N>` of at least 1, with no maximum. | [`array`](./data-model/array.md#fval1-syntax) |
 | A JSON number too large in magnitude for a double is a syntax error, and one too small rounds to zero. | [JSON reading](./formats/json.md#reading) |
 | An FVJ1 number too large for a double is a syntax error, as is the number `-0`. | [FVJ1 reading](./formats/fvj1.md#reading) |
@@ -57,13 +57,13 @@ The quoted forms have no length limit of their own.
 | A JSON `\u` escape has exactly four hex digits, and no character below U+0020 appears raw in a JSON string. | [JSON grammars](./formats/json.md#the-grammars) |
 | A `symbol`'s string is any string at all, the empty one included. | [`symbol`](./data-model/symbol.md#fval1-syntax) |
 
-### Bytes, hashes, and key pairs
+### Blobs, hashes, and key pairs
 
 | Limit | Defined in |
 |-------|------------|
-| Each byte of a `bytes` value is 0 through 255. | [`bytes`](./data-model/bytes.md#overview-and-semantics) |
-| Hex digits come in an even number. | [`bytes`](./data-model/bytes.md#fval1-syntax) |
-| Base64 digits are canonical: URL-safe alphabet, no padding, leftover bits zero, never one more than a multiple of four. | [`bytes`](./data-model/bytes.md#fval1-syntax), [`hash`](./data-model/hash.md#fval1-syntax) |
+| Each byte of a `blob` value is 0 through 255. | [`blob`](./data-model/blob.md#overview-and-semantics) |
+| Hex digits come in an even number. | [`blob`](./data-model/blob.md#fval1-syntax) |
+| Base64 digits are canonical: URL-safe alphabet, no padding, leftover bits zero, never one more than a multiple of four. | [`blob`](./data-model/blob.md#fval1-syntax), [`hash`](./data-model/hash.md#fval1-syntax) |
 | An FVJ1 base64url state may carry RFC 4648 padding, exactly as that RFC writes it, and is otherwise canonical. | [FVJ1 reading](./formats/fvj1.md#reading) |
 | A `hash` payload is at least one byte. | [`hash`](./data-model/hash.md#fval1-syntax) |
 | A `keyPair` algorithm is a non-empty string. | [`keyPair`](./data-model/keyPair.md#fval1-syntax) |
@@ -177,7 +177,7 @@ value built through the library, on the same engine as the binary.
   | Value | Bytes |
   |-------|-------|
   | `true`, `false`, or `null` | 8: each is one shared object |
-  | A small `integer` | 72 |
+  | A small `int` | 72 |
   | A `float` | 64 |
   | A `string` or `symbol` of up to 12 characters | 64, plus a byte per character if every character is in Latin-1 (`U+0000` through `U+00FF`), else two |
   | An `array` | 56 when empty; else 104, plus its elements |
@@ -204,10 +204,10 @@ value built through the library, on the same engine as the binary.
   indented. The value and the input text it keeps take about half, and most
   of the rest is memory the engine has taken and not yet reclaimed or used.
 * **A single long token.** A string literal, a run of hex or base64 digits in a
-  `bytes` or `hash` value or an FVJ1 state, or an integer literal is read in
+  `blob` or `hash` value or an FVJ1 state, or an integer literal is read in
   time and memory in proportion to its length: the heap grows by at most a few
   bytes per character of the text while it is read: about 1.5 for a string of
-  ASCII characters and for the digits of a `bytes` or `hash` value broken up by
+  ASCII characters and for the digits of a `blob` or `hash` value broken up by
   whitespace, 2.5 for an unbroken run of them or an FVJ1 `Bytes@1` state, and up
   to 6 otherwise (for a string dense with escapes, or for an FVJ1 `BigInt@1`
   state, which is converted through hex digits). A 64 MB token of any of these
@@ -224,7 +224,7 @@ value built through the library, on the same engine as the binary.
     literal, the text is the literal as written, quotes and escapes included, so
     the longest value of a literal dense with escapes is shorter: 268,435,443
     `\n` escapes read, and one more is that error.
-  * The digits of a `bytes` or `hash` value, which are taken together, are a
+  * The digits of a `blob` or `hash` value, which are taken together, are a
     syntax error past the same length, located at the run of digits that passes
     it: `Payload too long: more than 536870888 digits.`
   * Text read as one string (with `--read-format=string:whole-file`, a line with
@@ -236,7 +236,7 @@ value built through the library, on the same engine as the binary.
     more than 536870888 UTF-16 code units.` A string's escapes are made a
     slice at a time, so a string dense with them is written in time and memory
     in proportion to its length: 150 million newlines write as FVAL1 or JSON
-    in about 10 seconds and 1.8 GiB. A `bytes` value is written as two hex
+    in about 10 seconds and 1.8 GiB. A `blob` value is written as two hex
     digits per byte in FVAL1 and as four base64 digits per three bytes in
     FVJ1, so it is that error past about 268 million bytes as FVAL1 and about
     402 million as FVJ1: one of 150 million bytes writes as compact FVAL1 in
@@ -275,7 +275,7 @@ value built through the library, on the same engine as the binary.
   10 million digits reads in about 4 seconds and 150 MiB.
 * **Hashing.** `.hash` feeds a value's byte stream to SHA-256 as it walks
   the value, so beyond the value it takes memory of a fixed size, and time
-  in proportion to the stream: the bytes of a `bytes` value hash at about
+  in proportion to the stream: the bytes of a `blob` value hash at about
   2.4 GB per second, the speed of SHA-256 itself on the host above (one of
   64 MiB adds about 30 milliseconds to reading it), and
   a value of many small parts at about 150 MB per second of its compact FVAL1

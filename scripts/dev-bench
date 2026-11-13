@@ -18,7 +18,7 @@
 # per-value loop, in-process, and hashing with `.hash`) over a set of
 # generated documents (a record-heavy array, an array of numbers, an array of
 # long strings, a stream of small values, a record-heavy array with tags for
-# keys, and an array of records rich in hashes, `bytes`, and integers, which
+# keys, and an array of records rich in hashes, `blob`s, and integers, which
 # the JSON cases skip), and reports megabytes of text per second and values
 # per second; and the micro-benchmarks among them (the tag syntax
 # predicates, parsing an identifier-dense Flan program, and the terminal
@@ -26,10 +26,10 @@
 # lines and of unterminated control strings, the base64url, hex, and
 # two's-complement byte codecs, reading, writing, and hashing arrays with
 # holes, SHA-256 by each implementation, the `sha256` and `fid1` hash
-# algorithms on `bytes` and integers, and `fid1` on strings and on values one
+# algorithms on `blob`s and integers, and `fid1` on strings and on values one
 # at a time), each over its own inputs, reporting nanoseconds per call; and
 # the memory cases (a long token read by each parser, arrays with holes, and
-# `fid1` on large `bytes` and integers), reporting the heap's peak growth per
+# `fid1` on large `blob`s and integers), reporting the heap's peak growth per
 # character of text, and, for the cases with `retained` set (the `records`
 # and `stream` documents read as FVAL1, and arrays of many elements), the
 # heap a read retains after a forced collection, per value (or, for arrays

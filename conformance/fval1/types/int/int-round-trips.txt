@@ -1,5 +1,5 @@
 #
-# Canonical round trips of `integer` values: the compact and indented forms are
+# Canonical round trips of `int` values: the compact and indented forms are
 # each other's output.
 #
 

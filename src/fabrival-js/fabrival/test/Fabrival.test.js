@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricBytes, FabricHash, FabricInteger, FabricSymbol
+  BaseFabricValue, FabricBlob, FabricHash, FabricInt, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 import { Fabrival } from '@this/fabrival';
@@ -12,13 +12,13 @@ describe('Fabrival.init()', () => {
     await Fabrival.init();
     await Fabrival.init();
 
-    const one   = new FabricInteger(1n);
-    const bytes = new FabricBytes(new Uint8Array([1, 2, 3]));
+    const one   = new FabricInt(1n);
+    const blob  = new FabricBlob(new Uint8Array([1, 2, 3]));
 
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('sha256');
     expect(one.hashUsing('fid1').equals(Fid1.hash(one))).toBe(true);
-    expect(bytes.hashUsing('sha256').equals(HashSha256.hash(bytes)))
+    expect(blob.hashUsing('sha256').equals(HashSha256.hash(blob)))
       .toBe(true);
   });
 
@@ -35,13 +35,13 @@ describe('Fabrival.init()', () => {
       static NAME = 'test-rehashed';
       static hash(value) {
         return new FabricHash(
-          new FabricSymbol('test-rehashed'), Fid1.hash(Fid1.hash(value)).bytes);
+          new FabricSymbol('test-rehashed'), Fid1.hash(Fid1.hash(value)).blob);
       }
     }
 
     await Fabrival.init({ hashAlgorithms: [Fid1, Rehashed] });
 
-    const one = new FabricInteger(1n);
+    const one = new FabricInt(1n);
 
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('test-rehashed');

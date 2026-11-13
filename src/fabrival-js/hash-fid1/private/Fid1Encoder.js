@@ -6,7 +6,7 @@ import { TwosComplement, Utf8 } from '@this/util';
 import { ByteSink } from '#p/ByteSink';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricBytes} FabricBytes */
+/** @typedef {import('@this/data-model').FabricBlob} FabricBlob */
 
 /**
  * Encoder of a value as the `fid1` byte stream, for `Fid1`: we feed the
@@ -155,8 +155,8 @@ export class Fid1Encoder {
         break;
       }
 
-      case 'bytes': {
-        this.#feedBytes(value);
+      case 'blob': {
+        this.#feedBlob(value);
         break;
       }
 
@@ -187,12 +187,12 @@ export class Fid1Encoder {
       }
 
       case 'hash': {
-        const bytes = value.bytes;
+        const blob = value.blob;
 
         sink.appendByte(Fid1Encoder.#TAG_HASH);
         this.#feedString(value.tag.string);
-        sink.appendLeb128(bytes.length);
-        sink.appendFabricBytes(bytes);
+        sink.appendLeb128(blob.length);
+        sink.appendFabricBlob(blob);
         break;
       }
 
@@ -202,16 +202,16 @@ export class Fid1Encoder {
         return value.payload;
       }
 
-      case 'integer': {
-        this.#feedInteger(Fid1Encoder.#TAG_INTEGER, value.value);
+      case 'int': {
+        this.#feedInteger(Fid1Encoder.#TAG_INT, value.value);
         break;
       }
 
       case 'keyPair': {
         sink.appendByte(Fid1Encoder.#TAG_KEY_PAIR);
         this.#feedString(value.algorithm);
-        this.#feedBytes(value.publicKey);
-        this.#feedBytes(value.privateKey);
+        this.#feedBlob(value.publicKey);
+        this.#feedBlob(value.privateKey);
         break;
       }
 
@@ -268,16 +268,16 @@ export class Fid1Encoder {
   }
 
   /**
-   * Feeds a `bytes` value, as a complete tagged `bytes` encoding.
+   * Feeds a `blob`, as a complete tagged `blob` encoding.
    *
-   * @param {FabricBytes} bytes The value.
+   * @param {FabricBlob} blob The value.
    */
-  #feedBytes(bytes) {
+  #feedBlob(blob) {
     const sink = this.#sink;
 
-    sink.appendByte(Fid1Encoder.#TAG_BYTES);
-    sink.appendLeb128(bytes.length);
-    sink.appendFabricBytes(bytes);
+    sink.appendByte(Fid1Encoder.#TAG_BLOB);
+    sink.appendLeb128(blob.length);
+    sink.appendFabricBlob(blob);
   }
 
   /**
@@ -339,9 +339,10 @@ export class Fid1Encoder {
    */
   static #TEXT_CHUNK = 64 * 1024;
 
-  // The tag bytes: the names and values of `labs`
-  // `docs/specs/space-model-formal-spec/2-hash-byte-format.md` section 2; the
-  // feeding below follows that document section by section.
+  // The tag bytes: the values of `labs`
+  // `docs/specs/space-model-formal-spec/2-hash-byte-format.md` section 2, under
+  // this project's names for the types; the feeding below follows that
+  // document section by section.
   static #TAG_END           = 0x00;
   static #TAG_HOLE          = 0x01;
   static #TAG_ARRAY         = 0x10;
@@ -352,8 +353,8 @@ export class Fid1Encoder {
   static #TAG_BOOLEAN       = 0x22;
   static #TAG_FLOAT         = 0x23;
   static #TAG_STRING        = 0x24;
-  static #TAG_BYTES         = 0x25;
-  static #TAG_INTEGER       = 0x26;
+  static #TAG_BLOB          = 0x25;
+  static #TAG_INT           = 0x26;
   static #TAG_EPOCH_NSEC    = 0x27;
   static #TAG_EPOCH_DAY     = 0x28;
   static #TAG_HASH          = 0x29;

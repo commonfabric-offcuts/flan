@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBytes, FabricGlobals, FabricHash, FabricInstance,
-  FabricInteger, FabricRecord, FabricSymbol
+  FabricArray, FabricBlob, FabricGlobals, FabricHash, FabricInstance,
+  FabricInt, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
@@ -24,7 +24,7 @@ describe('DebugStringifier', () => {
     expect(DebugStringifier.SIMPLE_INDENTED)
       .toBe(Fval1Stringifier.SIMPLE_INDENTED);
 
-    const one = new FabricInteger(1n);
+    const one = new FabricInt(1n);
 
     for (const format of ['compact:prefixed', 'simple-indented:prefixed', 'x']) {
       expect(() => DebugStringifier.stringify(one, format))
@@ -79,9 +79,9 @@ describe('DebugStringifier', () => {
   test('writes an instance tag of any length or content', () => {
     const tag   = 'x'.repeat(300);
     const value =
-      new FabricInstance(new FabricSymbol(tag), new FabricInteger(1n));
+      new FabricInstance(new FabricSymbol(tag), new FabricInt(1n));
     const hash  = new FabricHash(
-      new FabricSymbol('a\u{1f600}'), new FabricBytes(new Uint8Array([1])));
+      new FabricSymbol('a\u{1f600}'), new FabricBlob(new Uint8Array([1])));
 
     expect(compact(value)).toBe(`#"${tag}"(1)`);
     expect(compact(hash)).toBe(`#0b64["a\u{1f600}":${Base64Url.encode(new Uint8Array([1]))}]`);
@@ -89,7 +89,7 @@ describe('DebugStringifier', () => {
 
   test('quotes a tag past a size limit, and only then', () => {
     const write = (tag) => compact(
-      new FabricInstance(new FabricSymbol(tag), new FabricInteger(1n)));
+      new FabricInstance(new FabricSymbol(tag), new FabricInt(1n)));
     const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
 
     expect(write('x'.repeat(100))).toBe(`#${'x'.repeat(100)}(1)`);
@@ -140,7 +140,7 @@ describe('DebugStringifier nesting depth', () => {
    * @returns {*} The value.
    */
   const arrays = (count) => {
-    let value = /** @type {*} */ (FabricInteger.from(1));
+    let value = /** @type {*} */ (FabricInt.from(1));
 
     for (let i = 0; i < count; i++) {
       value = new FabricArray([value]);
