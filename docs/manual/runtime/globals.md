@@ -4,8 +4,8 @@ Runtime library: `globals`
 `globals` is what the host of an evaluation makes available to it: the
 environment variables, the raw arguments of the invocation, and the arguments
 handed to the evaluation itself. `fvi` binds exactly one, as the variable
-`globals`, in every mode, and the [`fvi` manual](../fvi/README.md#expressions) says
-what it puts there. A program embedding the library builds its own.
+`globals`, in every mode, and the [`fvi` manual](../fvi/README.md#expressions)
+states what it puts there. A program embedding the library builds its own.
 
 ## The value
 

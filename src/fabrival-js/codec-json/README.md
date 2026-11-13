@@ -3,20 +3,19 @@
 
 JSON (RFC 8259) and JSONC (JSON with `//` and `/* */` comments), read into
 values and written from them, as the manual's `formats/json.md` specifies:
-`JsonParser` and `JsoncParser` read, and `JsonStringifier` writes (the same
-text for both, in an indented form or a compact one; it also supplies the
+`JsonParser` and `JsoncParser` read, and `JsonStringifier` writes (the same text
+for both, in an indented form or a compact one; it also supplies the
 `// -*- jsonc -*-` mode line that `fvi`'s `jsonc:prefixed` puts first). The
-reading grammar is shared: the
-abstract `BaseJsonParser` holds the whole of it over a `JsonReader`, and each
-concrete parser says only which tokenizer it reads with; likewise the private
-`BaseJsonTokenizer` holds JSON's token grammar, `JsonTokenizer` adds nothing
-(it is JSON), and `JsoncTokenizer` adds the comments. `JsonNode` and
-`JsonEntry` are the read text's structure, which `@this/codec-fvj1` decodes
-on its own terms (FVJ1 is JSON with reserved forms), and `JsonText` is the
-string escaping and float spelling both writers share. The parsers' entry
-points take the read options, of which `errors` is `located` (the default)
-or `minimal` (see `@this/lexer`); a node's location is worked out from its
-first token only when an error asks for it.
+reading grammar is shared: the abstract `BaseJsonParser` holds the whole of it
+over a `JsonReader`, and each concrete parser specifies only which tokenizer it
+reads with; likewise the private `BaseJsonTokenizer` holds JSON's token grammar,
+`JsonTokenizer` adds nothing (it is JSON), and `JsoncTokenizer` adds the
+comments. `JsonNode` and `JsonEntry` are the read text's structure, which
+`@this/codec-fvj1` decodes on its own terms (FVJ1 is JSON with reserved forms),
+and `JsonText` is the string escaping and float spelling both writers share. The
+parsers' entry points take the read options, of which `errors` is `located` (the
+default) or `minimal` (see `@this/lexer`); a node's location is worked out from
+its first token only when an error needs it.
 
 Nothing is converted: a JSON number is a float and nothing else, and a value
 with no JSON form (an `integer` included, since JSON has only floats) is a

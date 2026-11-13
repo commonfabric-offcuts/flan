@@ -5,11 +5,10 @@ import { PortableUtf8Encoder } from '#p/PortableUtf8Encoder';
  * through the host's `TextEncoder`, available where
  * {@link HostUtf8Encoder.isAvailable}. {@link HostUtf8Encoder.encode} gives
  * exactly what `PortableUtf8Encoder.encode()` does. `TextEncoder` writes an
- * unpaired surrogate as the replacement character U+FFFD, so text is first
- * checked for one, with `String.prototype.isWellFormed()` where the host
- * has it (ECMAScript 2024) and with `PortableUtf8Encoder.isWellFormed()`
- * where it does not, and text which has one is encoded by
- * `PortableUtf8Encoder`.
+ * unpaired surrogate as the replacement character U+FFFD, so we first check
+ * text for one, with `String.prototype.isWellFormed()` where the host has it
+ * (ECMAScript 2024) and with `PortableUtf8Encoder.isWellFormed()` where it
+ * does not, and encode text which has one with `PortableUtf8Encoder`.
  *
  * Based on `labs` `base/text/src/wtf8.ts` (the Common Fabric `labs`
  * project), `encodeWtf8()`: the check, and one call to `TextEncoder` for

@@ -80,7 +80,7 @@ The location is a 1-based line and column within the text being parsed.
   them: `\n`, `\r`, or the pair `\r\n`, which counts as one.
 * A column counts code points from the start of the line, so a character
   outside the Basic Multilingual Plane counts once, and a tab counts once.
-* The location of a problem is one of these, as the catalog says for each
+* The location of a problem is one of these, as the catalog states for each
   message:
   * **The start of the offending token**, when a token is present but is the
     wrong one, or is malformed: an unexpected token, a malformed number, an
@@ -128,7 +128,7 @@ two messages name the same things in the same words.
 ### Syntax error catalog
 
 Each entry gives the message template, with `<...>` standing for a part filled
-in from the text, and says when it arises and where it is located. Backticks
+in from the text, and states when it arises and where it is located. Backticks
 are part of the text. Every message ends with a period.
 
 A literal taken from the text or the value (a token, a word, a name, a key)
@@ -142,8 +142,8 @@ between the backticks instead, so a string shows with its double quotes, as in
 * `Unexpected token `<token>`; expected <what>.` -- A token which is not what
   is required where it is. Located at the start of the token.
 * `Expected <what>.` -- Something required is missing at the end of the text
-  (or, where a phrase below says so, right after a marker). Located at the
-  end of the text, or as the phrase says.
+  (or, where a phrase below states so, right after a marker). Located at the
+  end of the text, or as the phrase states.
 
 `<what>` is one of the following, each used in the situation it describes:
   * `` `,` or `]` `` -- after an array element, when neither follows.
@@ -441,7 +441,7 @@ same way:
 In <part> `<text>`: <message>
 ```
 
-`<part>` says which position the part is at: `array element`, `hole count`,
+`<part>` names the position the part is at: `array element`, `hole count`,
 `record key`, `record value`, `instance tag`, `instance payload`, or
 `primitive form payload`. `<text>` is the part's source text as written, from
 its `(` through its `)`. `<message>` is the error in the part's
@@ -460,9 +460,9 @@ error is wrapped in the step's as well.
   In this and the method entries, `<name>` is spelled as an identifier when
   it is one and as a string literal otherwise: `."[]"`.
 * `Cannot index a value of type `<type>`.` -- A bracket-form step on a value
-  whose type has no bracket form: the method `[]` is not one of its, said in
-  the bracket form's own words. (The same call spelled `."[]"(key)` reports
-  the method entry below instead.)
+  whose type has no bracket form: the method `[]` is not one of its methods,
+  reported in words for the bracket form. (The same call spelled `."[]"(key)`
+  reports the method entry below instead.)
 * `Index must be an integer; got a value of type `<keyType>`.` -- A
   bracket-form step on an array, string, or byte array whose key is not an
   integer.

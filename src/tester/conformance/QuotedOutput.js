@@ -30,7 +30,8 @@ export class QuotedOutput {
    *   `Error` if they are not exactly that; `compare(expected, actual)` takes
    *   two such byte arrays and returns `{ equal, expected, actual, problem }`,
    *   where `expected` and `actual` are the contents (`actual` is `null` if
-   *   the actual bytes do not read as a string, and `problem` then says why),
+   *   the actual bytes do not read as a string, and `problem` then gives the
+   *   reason),
    *   and an unreadable expectation throws, since that is a case-file error.
    */
   static forLibrary(library) {

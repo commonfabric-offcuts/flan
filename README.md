@@ -2,7 +2,7 @@
 ========================================
 
 The Fabric Value tools implement reading, writing, access, and modification of
-`FabricValue` data. It is delivered both as a library called `fabrival` and a
+`FabricValue` data. They come both as a library called `fabrival` and as a
 CLI tool called `fvi` ("Fabric Value Inspector"). `fvi` is notionally like `jq`
 but for `FabricValue`, though the modification syntax is not particularly
 related.
@@ -16,10 +16,11 @@ that is convenient and deliberately diverges where it isn't. The syntax, the
 canonical output forms, and the expression language, Flan, are all specified
 in the [manual](./docs/manual).
 
-The reference implementation is pure JavaScript (ECMAScript 2026). It also has
-an implementation in Rust. It can be built as both a standalone CLI and in
-library form for POSIX, WASM, and browser environments. (See the `README.md`
-files in the `src` subdirectories for more detail.)
+The reference implementation is pure JavaScript (ECMAScript 2026). The project
+also has the start of an implementation in Rust. The project can be built as
+both a standalone CLI and in library form for POSIX, WASM, and browser
+environments. (See the `README.md` files in the `src` subdirectories for more
+detail.)
 
 ## A taste
 

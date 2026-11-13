@@ -17,7 +17,7 @@
 # changes files only if the fixtures or their importers changed).
 #
 # Stops at the first step that fails, with that step's exit status. Each
-# step is one of the other `dev-*` scripts, which see for what each needs.
+# step is one of the other `dev-*` scripts; see each for what it needs.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

@@ -1,10 +1,10 @@
 /**
  * Checks the `labs` hash conformance fixture (the copy kept at
  * `conformance/labs/hash-fixture.json`, with `provenance.json`
- * beside it saying what was imported) in-process: for every entry whose
+ * beside it stating what was imported) in-process: for every entry whose
  * value this project can read, the `fid1` byte stream and digest must be
  * exactly the fixture's. The generated cases under `conformance/labs/
- * hashFixture/` check the same hashes through the CLI; this test sees the
+ * hashFixture/` check the same hashes through the CLI; this test checks the
  * byte stream itself, which a hash mismatch alone would not explain. The
  * entries skipped here are the ones `import-hash-fixture.js` skips, for the
  * same reasons (see its header).
@@ -28,7 +28,7 @@ const hex = (bytes) =>
   [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 /**
- * Says why an entry is skipped, or `null` if it is checked.
+ * Gets the reason an entry is skipped, or `null` if it is checked.
  *
  * @param {object} entry The fixture entry.
  * @returns {?string} The reason, or `null`.
@@ -78,7 +78,7 @@ describe('hash fixture', () => {
     expect(hex(hash.bytes.value)).toBe(entry.hash.digest);
   });
 
-  test('the `equals` notes hold: entries said to be equal hash alike', () => {
+  test('the `equals` notes hold: entries noted as equal hash alike', () => {
     const byName = new Map(fixture.cases.map((c) => [c.name, c]));
 
     for (const entry of fixture.cases) {

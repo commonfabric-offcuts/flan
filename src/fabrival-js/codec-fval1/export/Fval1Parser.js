@@ -40,8 +40,8 @@ export class Fval1Parser extends BaseValueParser {
 
   /**
    * Parses the whole text as a series of zero or more values, yielding each as
-   * it is parsed. A syntax error is thrown from the iterator at the point it
-   * is found, after all earlier values have been yielded.
+   * it is parsed. The iterator throws a syntax error at the point where it
+   * finds one, after yielding all earlier values.
    *
    * @yields {BaseFabricValue} Each value, in order.
    */
@@ -171,8 +171,8 @@ export class Fval1Parser extends BaseValueParser {
 
   /**
    * Parses text as a series of zero or more values, yielding each as it is
-   * parsed. A syntax error is thrown from the iterator at the point it is
-   * found, after all earlier values have been yielded.
+   * parsed. The iterator throws a syntax error at the point where it finds
+   * one, after yielding all earlier values.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).

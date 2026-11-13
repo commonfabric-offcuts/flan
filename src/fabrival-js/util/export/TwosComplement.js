@@ -17,9 +17,9 @@ import { Hex } from '#x/Hex';
  * pieces, and a large one through hex digits, which the host's `Uint8Array`
  * hex methods convert fast where there are some (see {@link Hex}); a
  * negative value's bytes are the complement of those of `~value`, which is
- * non-negative. Each private method says what it is based on. Reading a
- * large negative value as the signed reinterpretation of its unsigned one
- * (`BigInt.asIntN()`) is this class's own.
+ * non-negative. Each private method's doc comment names what it is based
+ * on. Reading a large negative value as the signed reinterpretation of its
+ * unsigned one (`BigInt.asIntN()`) is this class's own.
  */
 export class TwosComplement {
   //
@@ -251,7 +251,7 @@ export class TwosComplement {
    */
   static #toBigintByPieces(bytes, negative) {
     // Shifting a large negative `bigint` is slower than shifting a
-    // non-negative one, so a negative value is built as the complement of
+    // non-negative one, so we build a negative value as the complement of
     // its complement: the loop runs over complemented bytes.
     const mask   = negative ? 0xff : 0x00;
     const length = bytes.length;

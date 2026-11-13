@@ -13,8 +13,8 @@ function errorWithCode(code) {
 }
 
 /**
- * Makes a stand-in descriptor call that gives scripted results in turn: a
- * number is returned, and a string is thrown as an error with that code.
+ * Makes a stand-in descriptor call that gives scripted results in turn: it
+ * returns a number, and throws a string as an error with that code.
  *
  * @param {Array<number|string>} results The results, in order.
  * @returns {{ call: () => number, remaining: () => number }} The call, and

@@ -129,7 +129,7 @@ export class FabricInteger extends BaseFabricValue {
   /**
    * Runs a function with {@link #MAX_BITS} lowered, for a unit test of a
    * check against the limit, which cannot make integers of the real size.
-   * The limit is restored when the function returns or throws.
+   * Restores the limit when the function returns or throws.
    *
    * @param {number} maxBits The limit in effect while the function runs.
    * @param {() => *} fn The function.

@@ -16,7 +16,7 @@ import { JsonReader } from '#x/JsonReader';
 /**
  * Base class for the parsers of plain JSON text and its relatives into
  * values, as the manual's `json.md` specifies: the whole of the reading is
- * here, and a concrete subclass says only which tokenizer, and so which
+ * here, and a concrete subclass specifies only which tokenizer, and so which
  * grammar between tokens, it reads with. Use the static methods
  * {@link #parseOne} and {@link #parseStream} of a concrete subclass; an
  * instance is the state of one parse.
@@ -76,9 +76,9 @@ export class BaseJsonParser {
   /**
    * Parses the whole text as a series of zero or more values, one after
    * another with the grammar's whitespace (and comments, if it has them)
-   * between, yielding each as it is parsed. A syntax error is thrown from
-   * the iterator at the point it is found, after all earlier values have
-   * been yielded.
+   * between, yielding each as it is parsed. The iterator throws a syntax
+   * error at the point where it finds one, after yielding all earlier
+   * values.
    *
    * @yields {BaseFabricValue} Each value, in order.
    */
@@ -146,8 +146,8 @@ export class BaseJsonParser {
 
   /**
    * Parses text as a series of zero or more values, yielding each as it is
-   * parsed. A syntax error is thrown from the iterator at the point it is
-   * found, after all earlier values have been yielded.
+   * parsed. The iterator throws a syntax error at the point where it finds
+   * one, after yielding all earlier values.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it.
@@ -163,7 +163,7 @@ export class BaseJsonParser {
 
   /**
    * Converts a JSON node to the value it denotes, per the mapping in the
-   * class comment. Arrays and objects are decoded by a loop over a stack of
+   * class comment. We decode arrays and objects in a loop over a stack of
    * the ones being decoded, so that the depth decoded is bounded by memory,
    * not by the engine's call stack.
    *
@@ -187,8 +187,8 @@ export class BaseJsonParser {
       const count   = isArray ? node.items.length : node.entries.length;
       let   opened  = false;
 
-      // Each scalar element or member is decoded in place; an array or
-      // object is pushed, and decoded before the rest.
+      // We decode each scalar element or member in place, and push an array
+      // or object, to decode it before the rest.
       while (frame.index < count) {
         const child = isArray
           ? node.items[frame.index]

@@ -10,7 +10,8 @@ over that structure and the format's reserved forms. The tag syntax is
 `@this/util`'s `TagSyntax`, which FVAL1 shares. `Fvj1Parser`'s entry points
 take the read options, of which `errors` is `located` (the default) or
 `minimal` (see `@this/lexer`); the decoder's errors are located as the JSON
-layer's are, since each value is decoded while its text is still kept. The
+layer's are, since the parser decodes each value while its text is still
+kept. The
 manual's
 `formats/fvj1.md` is the specification of the mapping; the wire format itself
 is specified in the Common Fabric [`labs`](https://github.com/commonfabric/labs)

@@ -23,7 +23,7 @@ export class CaseWriter {
   /**
    * Adds a comment block: the text as `#` lines, bracketed by a bare `#`
    * line before and after, like the section-marker comments in the JS
-   * code. The text is wrapped at spaces so that each line stays within
+   * code. Wraps the text at spaces so that each line stays within
    * {@link CaseWriter.LINE_WIDTH}; a newline in the text forces a line
    * break.
    *

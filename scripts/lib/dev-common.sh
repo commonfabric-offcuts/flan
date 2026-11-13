@@ -81,7 +81,7 @@ function exit-if-missing-deps {
 # that the tree's checked-in lockfile pins (see `npm-tree-home`), with
 # `npm ci`. The install leaves copies of the manifest and the lockfile it was
 # made from as stamps, and a tree counts as installed exactly when both
-# stamps match the manifest and lockfile as they now stand and `npm` has not
+# stamps match the manifest and lockfile as they stand and `npm` has not
 # changed the install since. Lockfiles change only through
 # `scripts/dev-install-deps --update` or `--upgrade`. Based on the
 # `lactoserv` project's checked-in lockfiles, with installing and updating
@@ -186,7 +186,7 @@ function require-npm-tree {
 
 # Checks that the named `npm` tree's checked-in lockfile exists and was made
 # from its manifest (which must already be written), with
-# `src/tester/build/check-lockfile.js`. If not, says so, naming the update
+# `src/tester/build/check-lockfile.js`. If not, reports that, naming the update
 # step, and returns nonzero. Reaches nothing.
 function check-npm-tree-lockfile {
     local name="$1"
@@ -291,14 +291,14 @@ function update-npm-tree-lockfile {
 # Playwright's Chromium
 #
 # Playwright keeps its browsers in its own cache, outside this tree. Which
-# builds it wants depends on the installed Playwright, so the tester tree must
-# be installed to ask.
+# builds it needs depends on the installed Playwright, so the tester tree must
+# be installed to find out.
 #
 
 # The Playwright command-line entry point in the tester tree.
 playwrightCli="${outDir}/tester/node_modules/playwright/cli.js"
 
-# Prints the directories Playwright wants for its Chromium (the browser, its
+# Prints the directories Playwright needs for its Chromium (the browser, its
 # headless shell, and `ffmpeg`), one per line. A dry run of its installer
 # only reports them; it reaches nothing.
 function playwright-chromium-dirs {
@@ -306,7 +306,7 @@ function playwright-chromium-dirs {
     | sed -n 's/^ *Install location: *//p'
 }
 
-# Whether Playwright's Chromium is fully installed: every directory it wants
+# Whether Playwright's Chromium is fully installed: every directory it needs
 # is present and marked complete (as Playwright's installer marks them).
 function playwright-chromium-is-installed {
     local dirs dir
@@ -498,7 +498,7 @@ function sync-package-tree {
         rsync -a --delete "${pkgDir}" "${modulesOut}/${pkgName}/" || return "$?"
     done
 
-    # Drop packages that no longer exist in the source.
+    # Drop packages that the source does not have.
     for pkgDir in "${modulesOut}"/*/; do
         pkgName="$(basename "${pkgDir}")"
         if [[ ! -d ${treeSrc}/${pkgName} ]]; then

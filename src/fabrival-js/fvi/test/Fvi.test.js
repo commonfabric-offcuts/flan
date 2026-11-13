@@ -929,7 +929,7 @@ describe('--load-from', () => {
 });
 
 describe('text longer than a string can be', () => {
-  // The limit is lowered, as no test can make strings of the real length.
+  // We lower the limit, as no test can make strings of the real length.
   const withMaxLength = (fn) => StringUtil._testing_withMaxLength(10, fn);
   const TEXT_TOO_LONG = 'Text too long: more than 10 UTF-16 code units.';
 

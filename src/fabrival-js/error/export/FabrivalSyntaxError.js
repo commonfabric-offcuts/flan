@@ -491,9 +491,9 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A character which cannot begin a value. A character that is not graphic
-   * (a control, format, separator, or otherwise invisible character) is shown
-   * as its `\u{...}` escape, so that the message shows something.
+   * A character which cannot begin a value. The message shows a character
+   * that is not graphic (a control, format, separator, or otherwise invisible
+   * character) as its `\u{...}` escape, so that it shows something visible.
    *
    * @param {string} char The character.
    * @param {object} location Where.

@@ -9,8 +9,8 @@ import { FabrivalArgumentError } from '@this/fabrival';
  * each pause in a row twice as long as the one before, up to a bound, so that
  * a long wait is not a busy loop.
  *
- * The descriptor calls and the pause are passed in, so that this class stays
- * runtime-neutral and is tested without a descriptor; the CLI
+ * The caller passes in the descriptor calls and the pause, so that this
+ * class stays runtime-neutral and is tested without a descriptor; the CLI
  * (`bin/fvi.js`) supplies the real ones.
  */
 export class SyncIoUtil {

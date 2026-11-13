@@ -45,7 +45,7 @@
  * whose refusal this project deliberately does not share because it
  * implements a rule before the `labs` specification does. Such an entry is
  * reported as `AHEAD-OF-SPEC` and skipped; one on the allowance that the
- * fixture no longer has, no longer refuses, or that `fvi` refuses after all
+ * fixture does not have or does not refuse, or that `fvi` refuses after all,
  * is a finding, so the allowance cannot go stale silently. Likewise, the
  * re-encode step of a probed entry is checked against the given `fvi` at
  * generation time: where the texts differ and the top-level tag is a `labs`
@@ -380,8 +380,8 @@ function probeChecksOf(entry, notes) {
         const arrayExpr = expr.slice(0, expr.lastIndexOf('['));
         const last      = index + n - 1;
 
-        // The run's ends are probed as holes; its extent is fixed by the
-        // array's `.length` and `.size` checks (a run may be a million long).
+        // We probe the run's ends as holes; the array's `.length` and `.size`
+        // checks fix its extent (a run may be a million long).
         lines.push({ expr: `${arrayExpr}[${index}]`, error: true });
         if (last !== index) {
           lines.push({ expr: `${arrayExpr}[${last}]`, error: true });

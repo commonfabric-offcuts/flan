@@ -64,9 +64,9 @@ export class OutputBuffer {
   }
 
   /**
-   * Sends the held text, if there is any, to the sink. The buffer is empty
-   * before the sink is called, so that a sink which throws leaves nothing
-   * to be sent twice.
+   * Sends the held text, if there is any, to the sink. Empties the buffer
+   * before calling the sink, so that a sink which throws leaves nothing to
+   * be sent twice.
    */
   flush() {
     if (this.#length === 0) {

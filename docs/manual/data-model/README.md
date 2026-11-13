@@ -261,7 +261,7 @@ typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
   `##integer(1234)` is `1234`, `##string("x")` is `"x"`, and
   `##bytes(#0x[01])` is `#0x[01]`. A payload of the wrong type
   (`##integer(1.5)`) is a syntax error. For the types that have no direct
-  syntax, each type's page says what its payload looks like.
+  syntax, each type's page states what its payload looks like.
 
 The primitive form exists for two reasons. First, it is the only spelling of
 the primitive types that have no direct syntax. Second, it gives every

@@ -27,10 +27,10 @@ import {
  *
  * A value nested deeper than FVAL1 is read (`FormatLimits.MAX_DEPTH`
  * levels, counted as the reader counts them) is refused, so that what is
- * written reads back: the depth is counted down as the layout descends, and
- * the container that would pass the limit is refused before any of its text
- * is written. The layout is recursive, so a value within the limit is
- * written with the engine's call stack, about 200 bytes of it per level.
+ * written reads back: the layout counts the depth down as it descends, and
+ * refuses the container that would pass the limit before writing any of its
+ * text. The layout is recursive, so it writes a value within the limit with
+ * the engine's call stack, about 200 bytes of it per level.
  */
 export class Fval1Stringifier {
   /**
@@ -133,7 +133,7 @@ export class Fval1Stringifier {
       }
 
       case 'bytes': {
-        // The storage is only read, by the encoder, and not kept.
+        // The encoder only reads the storage, and does not keep it.
         const bytes = value._unsafe_borrowBytes();
         out.emit(SpanKind.KEYWORD, Fval1Stringifier.#HEX_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
@@ -147,7 +147,7 @@ export class Fval1Stringifier {
 
       case 'hash': {
         const tag = this._impl_tagText(value.tag.string, true);
-        // The storage is only read, by the encoder, and not kept.
+        // The encoder only reads the storage, and does not keep it.
         const payload = Base64Url.encode(value.bytes._unsafe_borrowBytes());
         out.emit(SpanKind.KEYWORD, Fval1Stringifier.#BASE64_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
@@ -239,7 +239,7 @@ export class Fval1Stringifier {
       }
 
       case 'bytes': {
-        // The storage is only read, by the encoder, and not kept.
+        // The encoder only reads the storage, and does not keep it.
         Fval1Stringifier.#indentedBytes(
           value._unsafe_borrowBytes(), indent, out);
         break;
@@ -300,7 +300,7 @@ export class Fval1Stringifier {
    */
   #indentedHash(hash, indent, out) {
     const tag     = this._impl_tagText(hash.tag.string, true);
-    // The storage is only read, by the encoder, and not kept.
+    // The encoder only reads the storage, and does not keep it.
     const payload = Base64Url.encode(hash.bytes._unsafe_borrowBytes());
     const perLine = Fval1Stringifier.#HASH_CHARS_PER_LINE;
     const inner   = indent + Fval1Stringifier.#INDENT;
@@ -471,7 +471,7 @@ export class Fval1Stringifier {
     Fval1Stringifier.COMPACT_PREFIXED, Fval1Stringifier.SIMPLE_INDENTED_PREFIXED
   ]);
 
-  /** @type {string} The format prefix, written only when a format asks. */
+  /** @type {string} The format prefix, written only by a prefixed format. */
   static #PREFIX = 'fval1:';
 
   /** @type {string} One level of indentation. */
@@ -676,9 +676,9 @@ export class Fval1Stringifier {
   /**
    * Writes a `bytes` value in simple indented form: on one line if it is
    * short enough, otherwise broken into lines, each one level in. Either way
-   * the bytes go in groups of four. The lines of a long value are written a
-   * slice of them at a time, each slice's digits made at once and laid out
-   * by the sink.
+   * the bytes go in groups of four. We write the lines of a long value a
+   * slice of them at a time, making each slice's digits at once and leaving
+   * the layout to the sink.
    *
    * @param {Uint8Array} bytes The bytes.
    * @param {string} indent The indentation of the value's nesting level.

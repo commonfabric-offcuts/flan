@@ -1,10 +1,12 @@
 /**
  * Base class for the errors this library reports on purpose: problems with
- * the text being parsed, and problems evaluating an expression against a
- * value. Anything else thrown from the library is a bug.
+ * the text being parsed, problems evaluating an expression against a value,
+ * a caller's misuse of the library's API (`FabrivalArgumentError`), and a
+ * violation of the library's own invariants (`FabrivalInternalError`, which
+ * is a bug). Anything else thrown from the library is a bug.
  *
- * The message text for every such error is composed by a `static` factory
- * method on the concrete error class, one per distinct situation, so that the
+ * A `static` factory method on the concrete error class, one per distinct
+ * situation, composes the message text for every such error, so that the
  * prose lives in one place and the code that detects a problem only passes
  * along the facts.
  */

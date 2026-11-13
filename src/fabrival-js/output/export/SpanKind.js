@@ -106,7 +106,7 @@ export class SpanKind {
 
   /**
    * @type {SpanKind} The spaces from the last character of a line through
-   * the output width. No stringifier emits this; a renderer which knows the
+   * the output width. No stringifier emits this; a renderer which has the
    * width synthesizes it, when the palette gives it a background.
    */
   static RIGHT_MARGIN = new SpanKind('rightMargin');

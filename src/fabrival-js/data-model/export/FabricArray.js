@@ -20,7 +20,7 @@ import { FabricInteger } from '#x/FabricInteger';
  * * Nothing here applies a JS builtin that walks every index (`forEach`,
  *   `slice`, spread, `for...of`, `Array.from`, and the like) to the storage,
  *   since those cost per slot or turn holes into `undefined`; the linter
- *   checks this file for them. The storage is visited by index while it is
+ *   checks this file for them. We visit the storage by index while it is
  *   dense, and through `Object.keys()` (present indices only) once it is
  *   sparse.
  * * An array with holes is built with {@link FabricArray.Builder}, which takes
@@ -207,8 +207,8 @@ export class FabricArray extends BaseFabricValue {
 
   /**
    * @type {number} How many slots, beyond {@link #SLOTS_PER_ELEMENT} per
-   * element, the storage is visited by index regardless, so that a short
-   * array is never enumerated.
+   * element, we visit the storage by index regardless, so that a short array
+   * is never enumerated.
    */
   static #SLOTS_SLACK = 64;
 
@@ -236,8 +236,8 @@ export class FabricArray extends BaseFabricValue {
 
   /**
    * Copies the present indices of a JS array into an empty one, checking
-   * that each holds a `FabricValue`, and gives the copy the same length. The
-   * source is visited by index while it is dense enough, and through
+   * that each holds a `FabricValue`, and gives the copy the same length. We
+   * visit the source by index while it is dense enough, and through
    * `Object.keys()` from the first point it is not, so the copy takes time
    * in proportion to the elements.
    *
@@ -492,7 +492,7 @@ export class FabricArray extends BaseFabricValue {
     /**
      * @type {?Array<string>} The present indices, as `Object.keys()` gives
      * them, if the array is sparse enough to be visited that way; else
-     * `null`, and the storage is visited by index.
+     * `null`, and we visit the storage by index.
      */
     #keys = null;
 

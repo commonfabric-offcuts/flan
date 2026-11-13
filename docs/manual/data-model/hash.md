@@ -4,7 +4,7 @@ Types: `hash`
 ## Overview and semantics
 
 A `hash` is the general form for cryptographic hashes and similar digests. It
-pairs an **algorithm tag**, which says what kind of hash it is (`sha256`,
+pairs an **algorithm tag**, which names what kind of hash it is (`sha256`,
 `md5`, and so on), with a **payload**, which is the hash value itself as a
 sequence of zero or more bytes. It corresponds to `FabricHash` in the Common
 Fabric [`labs`](https://github.com/commonfabric/labs) project's data model.

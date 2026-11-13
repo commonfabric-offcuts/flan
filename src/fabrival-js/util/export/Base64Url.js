@@ -111,8 +111,8 @@ export class Base64Url {
   /**
    * Checks whether a string is valid canonical unpadded base64url, reporting
    * the first problem found, if any. This is what {@link #decode} reports
-   * when it throws; a caller that wants to report the problem in its own
-   * terms (as the parser does) uses this directly.
+   * when it throws; a caller that reports the problem in its own terms (as
+   * the parser does) uses this directly.
    *
    * @param {string} text The text to check.
    * @returns {?Base64UrlProblem} `null` if `text` is valid; otherwise the

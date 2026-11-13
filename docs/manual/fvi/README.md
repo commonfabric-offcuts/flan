@@ -146,8 +146,8 @@ $ echo $?
 
 ### The read format and its variants
 
-`--read-format=<format>[:<variants>]` says how the input is written and how it
-is read:
+`--read-format=<format>[:<variants>]` specifies how the input is written and
+how it is read:
 
 * `<format>` is `fval1` (the default), `fvj1`, `json`, `jsonc`, or `string`.
   The first four are the value formats, each described in its own section
@@ -157,7 +157,7 @@ is read:
   of items, and `whole-file` reads the whole input as exactly one; the two are
   mutually exclusive. For `string` with `multi`, one of `newline-separated`
   (the default), `newline-terminated`, `null-separated`, and `null-terminated`
-  says how the text splits into strings; those four are mutually exclusive,
+  specifies how the text splits into strings; those four are mutually exclusive,
   belong to `string` only, and do not go with `whole-file`.
 * A variant never stands alone: a format is always named, so `whole-file` is
   a usage error and `fval1:whole-file` is the spelling. (This differs from
@@ -230,7 +230,7 @@ $ fvi --tty-color=on:ansi16 --write-format=compact <<<'[1]' | fvi --read-format=
 ```
 
 With `multi` (the default), the text splits into a series of strings, at
-newlines or at null characters, as the splitting variant says. A newline is
+newlines or at null characters, as the splitting variant specifies. A newline is
 `\n`, `\r`, or `\r\n`, each one newline; a null is the byte `0x00`.
 
 * `newline-separated` (the default) and `null-separated`: the strings are
@@ -293,7 +293,7 @@ them as [`globals.args`](../runtime/globals.md) (see
 [Expressions](#expressions) below): an array with one value per argument, in
 order. With no expression argument (and no `--load-from`) there are no
 arguments.
-`--arg-format=<format>` says how each raw argument becomes a value: with
+`--arg-format=<format>` specifies how each raw argument becomes a value: with
 `string`, the default, each is one `string` value, exactly as given; with
 `fval1`, `fvj1`, `json`, or `jsonc`, each is parsed as exactly one value of that
 format (for `fval1`, the `fval1:` prefix is allowed, as when reading one value).
@@ -326,8 +326,8 @@ is evaluated exactly once, with its results written as usual. Since nothing is
 read, the environment does not bind `value`: every expression must stand on a
 literal or on [`globals`](../runtime/globals.md) (see the
 [Flan](../flan/README.md) page), and an expression argument (or `--load-from`)
-is required. An expression that mentions `value` (the usage error
-says so: ``Unbound variable: `value` (there is no input with `--no-read`).``) or
+is required. An expression that mentions `value` (the usage error states the
+reason: ``Unbound variable: `value` (there is no input with `--no-read`).``) or
 any other variable, a missing expression, `--read-from`, and `--read-value` are
 each a usage error. `--read-format` is accepted alongside `--no-read`, though it
 has nothing to describe yet: it names the default format for whatever reading
@@ -683,8 +683,8 @@ fvi <version>
 
 ## Errors and exit status
 
-`fvi` reports every error on stderr, and its exit status says what kind it
-was:
+`fvi` reports every error on stderr, and its exit status indicates what kind
+it was:
 
 | Status | Meaning                                                           |
 |--------|-------------------------------------------------------------------|

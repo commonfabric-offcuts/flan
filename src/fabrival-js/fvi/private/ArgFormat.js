@@ -10,7 +10,7 @@ import { ReadFormat } from '#p/ReadFormat';
  * `string`), with `string` the default: each argument is one string, as
  * given. With a value format, each argument is parsed as exactly one value
  * of that format. The option takes no variants: an argument is a whole item,
- * so none of `--read-format`'s variants (which say how input is split up)
+ * so none of `--read-format`'s variants (which specify how input is split up)
  * applies.
  */
 export class ArgFormat {

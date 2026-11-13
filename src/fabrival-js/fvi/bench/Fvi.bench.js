@@ -6,9 +6,9 @@
  * through an I/O environment which encodes what is written to UTF-8 as the
  * CLI does but makes no system calls. So the cases time everything `fvi`
  * does per value except the reads and writes themselves; a stream document
- * is the series case, many small values each written on its own. The input
- * is written with every string that is an identifier written as a symbol
- * instead, so that symbols are read too (the documents, plain JS data, have
+ * is the series case, many small values each written on its own. We write
+ * the input with every string that is an identifier as a symbol instead,
+ * so that symbols are read too (the documents, plain JS data, have
  * none). `scripts/dev-bench` times them over its documents; see
  * `src/tester/bench/`. The CLI bench (`src/tester/bench/run-cli.js`) makes
  * its inputs with this module's {@link withSymbols} and {@link inputOf}, so

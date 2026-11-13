@@ -18,7 +18,7 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   them: a `_model_<name>` getter for each getter-form accessor a type
  *   supports (`.type`, `.length`, `.size`, `.tag`, and so on), a
  *   `_model_<name>()` method for each method-form accessor (`.hashUsing()`),
- *   the bracket form being the method named `[]` (the member `_model_[]`,
+ *   and for the bracket form the method named `[]` (the member `_model_[]`,
  *   a computed name, on the indexable types; since `[]` is not an identifier,
  *   only the bracket syntax reaches it). Every one of these yields a
  *   `FabricValue`. There is deliberately no list of the
@@ -44,9 +44,10 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  */
 export class BaseFabricValue {
   /**
-   * Constructs an instance. Only subclasses may be instantiated. The instance
-   * is frozen here, so subclasses need not do it; a subclass still sets its
-   * own private fields after `super()`, since freezing does not affect them.
+   * Constructs an instance. Only subclasses may be instantiated. This
+   * constructor freezes the instance, so subclasses need not do it; a
+   * subclass still sets its own private fields after `super()`, since
+   * freezing does not affect them.
    */
   constructor() {
     if (new.target === BaseFabricValue) {
@@ -87,7 +88,7 @@ export class BaseFabricValue {
    * @param {Array<BaseFabricValue>} pending_unused The pairs of containers
    *   still to compare, flat (`[a1, b1, a2, b2, ...]`), to push onto.
    * @returns {boolean} `false` if a difference was found at this level, and
-   *   otherwise `true` (the deferred pairs being still to compare).
+   *   otherwise `true`, with the deferred pairs still to compare.
    */
   _impl_equalsShallow(other_unused, pending_unused) {
     throw FabrivalInternalError.abstractMethod('_impl_equalsShallow');
@@ -109,10 +110,10 @@ export class BaseFabricValue {
    * Indicates whether this value is structurally equal to another. Values of
    * different types are never equal. Floats compare with `Object.is()`
    * semantics (`nan` equals `nan`, and `-0.` does not equal `0.`), matching
-   * their written forms. Values of any depth compare: the containers (arrays,
-   * records, and instances) are compared by a loop over a stack of the pairs
-   * still to compare, so the depth is bounded by memory, not by the engine's
-   * call stack.
+   * their written forms. Values of any depth compare: we compare the
+   * containers (arrays, records, and instances) in a loop over a stack of the
+   * pairs still to compare, so the depth is bounded by memory, not by the
+   * engine's call stack.
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {boolean} `true` iff the two are equal.
@@ -162,8 +163,8 @@ export class BaseFabricValue {
    * string names one of the hash algorithms Flan defines, and the
    * result is this value's hash under that algorithm, a `hash` value tagged
    * with that symbol. The algorithms are the classes registered through
-   * `registerHashAlgorithm()`, which `Fabrival.init()` does for the
-   * Flan's `fid1` (`Fid1`), so that this class need not import them.
+   * `registerHashAlgorithm()`, which `Fabrival.init()` calls for Flan's
+   * `fid1` (`Fid1`), so that this class need not import them.
    *
    * @param {BaseFabricValue} algorithm The algorithm, a symbol value.
    * @returns {BaseFabricValue} The hash.
@@ -183,9 +184,9 @@ export class BaseFabricValue {
 
   /**
    * Compares a pair of values held by two containers, for a container's
-   * {@link #_impl_equalsShallow}: a pair of containers of the same type is
-   * pushed onto `pending`, for {@link #_prot_containerEquals} to compare
-   * later; any other pair is compared here.
+   * {@link #_impl_equalsShallow}: pushes a pair of containers of the same
+   * type onto `pending`, for {@link #_prot_containerEquals} to compare later,
+   * and compares any other pair here.
    *
    * @param {BaseFabricValue} a The one value.
    * @param {BaseFabricValue} b The other value.
@@ -298,18 +299,18 @@ export class BaseFabricValue {
    * @type {string} The default hash algorithm: the one `.hash` uses unless
    * whatever evaluates an expression names another. (`.hash` is the one
    * accessor with no `_model_` member: the runtime applies it as
-   * `_model_hashUsing()` with the default, since the default is the
-   * runtime's to know.) Its implementation, `Fid1`, is registered by
-   * `Fabrival.init()`.
+   * `_model_hashUsing()` with the default, since only the runtime has the
+   * default in effect.) `Fabrival.init()` registers its implementation,
+   * `Fid1`.
    */
   static DEFAULT_HASH_ALGORITHM = 'fid1';
 
   /**
    * @type {boolean} Whether this class's values can be written in the
    * primitive form `##<type>(<payload>)`. `true` here, so every type has
-   * the form unless its class says otherwise; the structural types (array,
-   * record, instance) say otherwise, each in its own class. The value parser
-   * asks {@link BaseFabricValue.hasPrimitiveForm}; there is no list.
+   * the form unless its class overrides this; the structural types (array,
+   * record, instance) override it, each in its own class. The value parser
+   * calls {@link BaseFabricValue.hasPrimitiveForm}; there is no list.
    */
   static HAS_PRIMITIVE_FORM = true;
 

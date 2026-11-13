@@ -9,9 +9,10 @@ import { FormatSpec } from '#p/FormatSpec';
  * default) and `whole-file` are mutually exclusive: `multi` reads a series of
  * values (or strings), and `whole-file` reads the whole input as exactly one.
  * For `string` with `multi`, one of `newline-separated` (the default),
- * `newline-terminated`, `null-separated`, and `null-terminated` says how the
- * input is split into strings; those take no other format and do not go with
- * `whole-file`. A variant list never stands alone: a format is always named.
+ * `newline-terminated`, `null-separated`, and `null-terminated` specifies how
+ * the input is split into strings; those take no other format and do not go
+ * with `whole-file`. A variant list never stands alone: a format is always
+ * named.
  */
 export class ReadFormat {
   /** @type {string} The format, one of {@link ReadFormat.FORMATS}. */

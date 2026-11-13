@@ -419,9 +419,9 @@ class PartCursor {
 
   /**
    * Takes as many of the remaining parts (and cells of the first part which
-   * does not fit whole) as fit in a number of columns. Zero-width cells
-   * after the last cell which fits are taken with it. At least one cell is
-   * always taken, so that a cell wider than the room still makes progress.
+   * does not fit whole) as fit in a number of columns, taking the zero-width
+   * cells after the last cell which fits along with it. Always takes at
+   * least one cell, so that a cell wider than the room still makes progress.
    *
    * @param {number} room The columns available.
    * @returns {Array<LinePart>} What was taken.
@@ -451,7 +451,7 @@ class PartCursor {
       }
 
       if ((end === start) && (taken.length === 0) && (end < cells.length)) {
-        // Nothing fits, so the first cell is taken anyway.
+        // Nothing fits, so we take the first cell anyway.
         used = cells[end].width;
         end++;
       }
@@ -523,7 +523,7 @@ class RenderedLine {
    * in which case there is none. A cell is never split: a two-column cell
    * which would straddle a cut moves whole to the next line, leaving the
    * line before it a column short (a cell too wide to fit even a line of
-   * its own is placed anyway). A line within the width is returned as is.
+   * its own is placed anyway). Returns a line within the width as is.
    *
    * @param {number} width The width, a positive integer.
    * @param {{ continuation: Style, indent: Style }} styles The styles for

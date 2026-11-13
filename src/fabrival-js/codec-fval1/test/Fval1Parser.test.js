@@ -720,7 +720,7 @@ describe('the `errors` read option', () => {
     }
   });
 
-  test('in a stream, the error says which value was being read', () => {
+  test('in a stream, the error gives the index of the value being read', () => {
     for (const errors of ['located', 'minimal']) {
       const values = [];
       const error  = errorOf(() => {
@@ -854,11 +854,12 @@ describe('the tag size limits', () => {
       .toThrow(`1:3: Invalid record key: \`${text}\`.`);
   });
 
-  // An identifier key or tag is taken on the tokenizer's word that it is one
-  // (`Token`'s `isIdentifier`), with no test of its text; one past the length
-  // limit gets no such word, and is tested by `TagSyntax` and refused. A
-  // hash's tag, read as the first run of a digits form, is always tested by
-  // `TagSyntax`. In chunks too, since the length is counted across them.
+  // The parser takes an identifier key or tag as one when the tokenizer flags
+  // it as one (`Token`'s `isIdentifier`), with no test of its text; the
+  // tokenizer does not flag one past the length limit, so `TagSyntax` tests
+  // it and the parser refuses it. `TagSyntax` always tests a hash's tag, read
+  // as the first run of a digits form. In chunks too, since the length is
+  // counted across them.
   test.each`
     label                               | text                       | message
     ${'a 100-character record key'}     | ${`{ ${name(100)}: 1 }`}   | ${null}
@@ -946,7 +947,7 @@ describe('nesting depth', () => {
     expect(MAX).toBe(512);
   });
 
-  // Each row's `open` is one level; `levels` says how many levels each
+  // Each row's `open` is one level; `levels` gives how many levels each
   // `open` is.
   test.each`
     label                                  | open          | inner   | close   | levels

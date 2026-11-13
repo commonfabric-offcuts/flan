@@ -2,9 +2,9 @@ Coding Guidelines
 =================
 
 Coding guidelines for this project. This is the authoritative record for
-style, layout, and other details. Some of these decisions are arbitrary, with
-the point being that _consistency_ across the codebase is important and helps
-with understanding and maintenance.
+style, layout, and other details. Some of these decisions are arbitrary: the
+point is that _consistency_ across the codebase is important and helps with
+understanding and maintenance.
 
 This page holds the rules that apply in every language. Beside it are the
 guidelines for [JavaScript](./javascript.md) and for [Rust](./rust.md), and
@@ -39,6 +39,35 @@ listed under
   them: the deadline and the pauses with which `TerminalQuery` waits for the
   terminal's reply, and the pauses before `SyncIoUtil` retries a read or write
   that a non-blocking descriptor refused.
+* **Import maps and source layout.** A package here keeps the classes it
+  exports in `export/` and its private classes in `private/`, one class per
+  file, and a file imports a sibling through the package's import maps, as
+  `#x/<Name>` or `#p/<Name>` (see [packages](./javascript.md#packages) in the
+  JavaScript guidelines). This is `lactoserv`'s layout. `labs` lays a package
+  out under `src/`, in directories by topic, exports several entry points
+  through its `exports` map, and imports within a package by relative path.
+  The layout here is the right one for this project: a file's path follows
+  from its class's name and from whether the package exports it, and the
+  dependency checker enforces the import forms.
+* **`@override` rather than `@inheritDoc`.** An overriding method that needs
+  no further comment has the doc comment `/** @override */` here (see
+  [code comments](./javascript.md#code-comments) in the JavaScript
+  guidelines). `labs`, written in TypeScript, marks an override with the
+  `override` keyword and gives one that needs no further comment the doc
+  comment `/** @inheritDoc */`. This project's types are TypeScript-style
+  annotations in its JSDoc, and `@override` is the JSDoc tag for an override
+  in that system: `scripts/dev-typecheck` reports an `@override` on a member
+  that the base class does not declare.
+* **`_testing_<name>()` rather than one testing accessor.** A member that
+  exists only so that unit tests can break encapsulation is a method named
+  `_testing_<name>()`, which only test files may call (see
+  [prefixes](./javascript.md#prefixes) in the JavaScript guidelines). It is
+  one of this project's family of member-name prefixes (`_impl_`, `_prot_`,
+  `_model_`, `_unsafe_`, `_testing_`), of which `_impl_`, `_prot_`, and
+  `_testing_` come from `lactoserv`. `labs` has no such family, and gives a
+  class one getter for its tests, `accessForTestingOnly`, which its lint rule
+  confines to test code. Here a prefix keeps the testing members consistent
+  with the other members whose names state their use.
 
 ## File headers
 
@@ -80,7 +109,7 @@ Instances of the rule:
   any other such input gets: if palette colors once written as bare integers
   are now written `xterm<N>`, a bare integer is reported as any other
   malformed color is.
-* No comment or documentation sentence says that something "used to be", "is
+* No comment or documentation sentence states that something "used to be", "is
   no longer", "was renamed from", or "replaces" something else, or justifies a
   choice by contrast with a former one. "There is no `.payload`; the record is
   a spelling, not a part" means something only to a reader who remembers a
@@ -125,7 +154,7 @@ text are those of the `labs` project's `docs/development/code-comment-style.md`
 Project text (code, comments, and documentation) is self-contained: it does
 not refer to work-tracking items, logs, or notes kept outside the project,
 since such a reference means nothing to a reader who has only the project.
-Where a reader needs to know of pending or undecided work, the text says what
+Where a reader needs to know of pending or undecided work, the text states what
 that work is, in words. The check: `grep -rniE '\bbl-[0-9]+'` over the project
 finds nothing.
 
@@ -182,7 +211,7 @@ defaulting to the JSON or JavaScript answer.
 
 A check whose only purpose is a nicer error message must be free when nothing
 is wrong. Checks that improve an error at no measurable cost on the no-error
-path are welcome: a comparison against a size the code already knows, a test
+path are welcome: a comparison against a size the code already has, a test
 on a path that is already slow or rare, a count the code keeps anyway. A check
 that costs something measurable on ordinary input, and exists only so that a
 failure reads better, does not belong: make it free, or remove it and let the
@@ -207,8 +236,8 @@ recognizer of engine errors (taking every regular expression error for a stack
 overflow, say), no translation layer. There the implementation shows through,
 and the engine's own error, as the engine reports it, is an acceptable
 outcome. Tests and documentation likewise neither pin nor promise the exact
-failure beyond a limit; the manual's [limits](../../manual/limits.md) page says
-what is promised.
+failure beyond a limit; the manual's [limits](../../manual/limits.md) page
+states what is promised.
 
 Guarantees of interchange grade (floors on depth and size, clean refusals at
 stated limits, canonical forms, agreement across implementations) are
@@ -225,7 +254,7 @@ iterative, parsing first. Catching and translating the overflow is not one.
 
 * Nothing induces a stack overflow on purpose, to sample the engine's error or
   for any other reason.
-* What a traversal knows as it goes, such as the nesting depth of what a
+* What a traversal tracks as it goes, such as the nesting depth of what a
   parser is reading, is not recorded in every value it produces: that costs
   memory in every value and serves only the traversal.
 * Depth limits belong to encoding and decoding, the formats' readers and
@@ -234,8 +263,8 @@ iterative, parsing first. Catching and translating the overflow is not one.
   built and held (by a construction, say), and the traversals of values in
   memory, such as equality and hashing, cope with it.
 * A limit holds given a reasonable amount of free stack, and the
-  documentation says so. A stack overflow under a deep caller (Flan code that
-  recurses and, deep inside, parses or decodes a value) is an unavoidable
+  documentation states that. A stack overflow under a deep caller (Flan code
+  that recurses and, deep inside, parses or decodes a value) is an unavoidable
   consequence of how computers work, and the project does not pretend
   otherwise: the engine's own error, platform-specific text and all, surfaces
   as it is, neither caught nor made uniform across engines.

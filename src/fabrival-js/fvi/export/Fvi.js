@@ -18,9 +18,9 @@ import { DefaultPalette } from '#x/DefaultPalette';
 import { PaletteOverride } from '#x/PaletteOverride';
 
 /**
- * Thrown inside {@link Fvi.run} to end the run with a status, after whatever
- * needed saying has been written. Not a `FabrivalError`: it is control flow,
- * caught by `run()` itself.
+ * Thrown inside {@link Fvi.run} to end the run with a status, after any
+ * message for it has been written. Not a `FabrivalError`: it is control
+ * flow, caught by `run()` itself.
  */
 class Exit {
   /** @type {number} The status. */
@@ -177,10 +177,10 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Makes the I/O environment that a run does its I/O through: the given one,
-   * with stdout held in an {@link OutputBuffer} and written in batches. The
-   * held output is flushed before each read of an input, so that whoever
+   * with stdout held in an {@link OutputBuffer} and written in batches. We
+   * flush the held output before each read of an input, so that whoever
    * reads the output sees the results of all the input read so far, whether
-   * or not more is on its way; and before anything is written to stderr, so
+   * or not more is on its way; and before writing anything to stderr, so
    * that the results before an error message come before it. ({@link #run}
    * flushes it at the end, however the run ends.)
    *
@@ -257,8 +257,8 @@ evaluated; 2 for a usage error.`;
 
     // The environment always binds `globals`, and binds `value` to each
     // value read, or not at all with `--no-read`. Every variable the
-    // expressions mention must be one of those, found before any input is
-    // read.
+    // expressions mention must be one of those, which we check before
+    // reading any input.
     const noRead = options.noRead;
     const bound  = noRead ? ['globals'] : ['globals', 'value'];
 
@@ -271,8 +271,8 @@ evaluated; 2 for a usage error.`;
       }
     }
 
-    // The arguments after the expression become values before any input is
-    // read; one that does not parse is a usage error.
+    // We make the arguments after the expression into values before reading
+    // any input; one that does not parse is a usage error.
     const baseEnv = Environment.EMPTY.with('globals', FabricGlobals.from({
       env:  io.env ?? {},
       argv: io.argv,
@@ -319,7 +319,7 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Evaluates each expression in an environment, writing each result as it
-   * is produced. A runtime error is reported and ends the run with status 1.
+   * is produced. Reports a runtime error, which ends the run with status 1.
    *
    * @param {Array<Expression>} expressions The expressions.
    * @param {Environment} env The environment: `globals` bound, and `value`
@@ -412,7 +412,7 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Gets the values of a source, as the read format says to read them: the
+   * Gets the values of a source, as the read format specifies: the
    * whole text as one value (or one string) with `whole-file`, a series
    * with `multi`, each `--read-value` as exactly one value (or one string); and
    * for `string` with `multi`, the strings the input splits into.
@@ -551,8 +551,9 @@ evaluated; 2 for a usage error.`;
           }
         }
 
-        // Each search is made again only once it has been passed, so that
-        // the chunk is searched once for each kind of separator.
+        // We search again for a kind of separator only once `start` has
+        // passed the last one found, so that we search the chunk once for
+        // each kind of separator.
         if (nextNewline < start) {
           nextNewline = Fvi.#indexOf(chunk, newline ? '\n' : '\0', start);
         }
@@ -574,9 +575,8 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Checks the length of text that is to be one string (a whole input, one
-   * of its lines, or a program) as it is gathered, so that text which is
-   * too long is refused as soon as it is found to be, before more of it is
-   * read.
+   * of its lines, or a program) as it is gathered, so that we refuse text
+   * that is too long as soon as we find it to be, before reading more of it.
    *
    * @param {number} length The length of the text so far.
    * @throws {FabrivalRuntimeError} Thrown if it is longer than a string can
@@ -1022,7 +1022,7 @@ evaluated; 2 for a usage error.`;
         '`--read-from` can only be repeated with the `multi` variant.');
     }
 
-    // The program file is read once every option has been checked.
+    // We read the program file once every option has been checked.
     const program = (loadFrom === null)
       ? (expression ?? 'value')
       : Fvi.#loadProgram(loadFrom, io);
@@ -1115,9 +1115,10 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Reads the file named by a `--tty-color-palette=@<path>` option and
-   * parses it as a palette. The file is opened as an input source is, except
-   * that stdin (`-`) is not accepted; a file that cannot be opened or read,
-   * or whose contents are not a palette, is a usage error naming the file.
+   * parses it as a palette. Opens the file as an input source is opened,
+   * except that it does not accept stdin (`-`); a file that cannot be opened
+   * or read, or whose contents are not a palette, is a usage error naming
+   * the file.
    *
    * @param {string} path The path.
    * @param {object} io The I/O environment, for opening the file and for
@@ -1160,11 +1161,11 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Reads the file named by a `--load-from=<path>` option: the program. The
-   * file is opened as an input source is (stdin, `-`, has been refused
-   * already); a file that cannot be opened is a usage error naming the
-   * option and the file, and text that is not valid UTF-8 is the usage error
-   * a program that does not parse is, located in the file.
+   * Reads the file named by a `--load-from=<path>` option: the program.
+   * Opens the file as an input source is opened (stdin, `-`, has been
+   * refused already); a file that cannot be opened is a usage error naming
+   * the option and the file, and text that is not valid UTF-8 is the usage
+   * error a program that does not parse is, located in the file.
    *
    * @param {string} path The path.
    * @param {object} io The I/O environment, for opening the file and for
@@ -1208,8 +1209,8 @@ evaluated; 2 for a usage error.`;
    * Gets the text of a source, for a parser: as given for a `--read-value`
    * source, or, for a file or stdin, as an iterator of chunks of text, which
    * reads and decodes the input incrementally as the parser consumes it, so
-   * that each value is processed as soon as it has been read. A file that
-   * cannot be opened is reported here, and exits with status 1.
+   * that each value is processed as soon as it has been read. Reports a file
+   * that cannot be opened, and ends the run with status 1.
    *
    * @param {Source} source The source.
    * @param {object} io The I/O environment.
@@ -1234,8 +1235,9 @@ evaluated; 2 for a usage error.`;
 
   /**
    * Reads an input in chunks, decoding each as UTF-8 and yielding the text,
-   * until the input ends; then closes it. An invalid byte sequence is thrown
-   * as the decoder's syntax error, for the caller to report like any other.
+   * until the input ends; then closes it. For an invalid byte sequence,
+   * throws the decoder's syntax error, for the caller to report like any
+   * other.
    *
    * @param {{ read: Function, close: Function }} input The open input.
    * @param {string} name How the input is named in error messages.

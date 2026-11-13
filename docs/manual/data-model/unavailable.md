@@ -3,7 +3,8 @@ Types: `unavailable`
 
 ## Overview and semantics
 
-An `unavailable` value stands in for data that is not available, and says why.
+An `unavailable` value stands in for data that is not available, and records
+why.
 It corresponds to `FabricUnavailable` in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model. It is a
 marker rather than an error: a system can carry one where a value is

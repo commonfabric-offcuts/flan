@@ -33,7 +33,7 @@ tag. That puts them outside the interchange syntax, so FVAL1 neither reads
 nor writes them, by the type tag syntax alone; the
 [`debug` form](../formats/debug.md) shows them. A `core.` tag with a version
 (`core.Anything@1`) is a type tag like any other, which FVAL1 reads and
-writes, and which another implementation reads as a type it does not know.
+writes, and which another implementation reads as a type it does not define.
 The bare name `core` (with no `.`) has no special meaning.
 
 ## FVAL1 syntax

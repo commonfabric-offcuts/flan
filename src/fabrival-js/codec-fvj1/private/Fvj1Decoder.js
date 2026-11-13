@@ -64,11 +64,11 @@ export class Fvj1Decoder {
   static #HOLE_COUNT_MAX_DIGITS = String(FabricArray.MAX_LENGTH).length;
 
   /**
-   * Decodes a node. Arrays, records, and instances are decoded by a loop over
-   * a stack of the ones open, so that the depth decoded is bounded by memory,
+   * Decodes a node. We decode arrays, records, and instances in a loop over
+   * a stack of the open ones, so that the depth decoded is bounded by memory,
    * not by the engine's call stack. The loop counts the value's levels as
-   * the format does, each array, record, and instance a level (an escape,
-   * `/hole` entry, or standard type's state being none), and refuses one
+   * the format does, each array, record, and instance a level (and an
+   * escape, `/hole` entry, or standard type's state none), and refuses one
    * past `FormatLimits.MAX_DEPTH`, located at the `[` or `{` where its text
    * starts.
    *
@@ -98,10 +98,10 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Helper for {@link #decode}, which begins decoding a node: a scalar, an
-   * escaped scalar, or a standard type is decoded whole; an array, record,
-   * or instance opens, decoded whole if it holds nothing to decode, and
-   * otherwise pushed.
+   * Helper for {@link #decode}, which begins decoding a node: decodes a
+   * scalar, an escaped scalar, or a standard type whole, and opens an array,
+   * record, or instance, decoding it whole if it holds nothing to decode and
+   * otherwise pushing it.
    *
    * @param {JsonNode} node The node.
    * @param {boolean} literal Whether it is decoded literally, as inside

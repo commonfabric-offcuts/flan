@@ -97,8 +97,8 @@ export class BaseJsonTokenizer extends BaseTokenizer {
   }
 
   /**
-   * Scans a number token, with the stream at its first character. The
-   * maximal run of number-like characters is taken and then checked against
+   * Scans a number token, with the stream at its first character: takes the
+   * maximal run of number-like characters, and then checks it against
    * JSON's number grammar.
    *
    * @returns {Token} The token.

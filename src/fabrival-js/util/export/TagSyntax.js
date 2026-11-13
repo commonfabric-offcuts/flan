@@ -87,9 +87,8 @@ export class TagSyntax {
    * character after about 9 (`charCodeAt()` on strings of mixed
    * representations), so the scanner was the faster of the two up to about
    * this length. Measure again before relying on the figures or changing
-   * the length. The other
-   * predicates' regexes begin with the prefixes, which costs more on every
-   * text, so they ask the scanner about anything up to
+   * the length. The other predicates' regexes begin with the prefixes, which
+   * costs more on every text, so they ask the scanner about anything up to
    * {@link #MAX_FAST_LENGTH}.
    */
   static #MAX_FAST_TAG_LENGTH = 10;
@@ -376,7 +375,7 @@ export class TagSyntax {
    *   remains is answered for, and within those bounds and
    *   {@link #MAX_FAST_LENGTH} characters, every limit of the syntaxes (on
    *   components, on a component's length, and on version digits) holds, so
-   *   the bounded regexes accept it exactly as its shape says.
+   *   the bounded regexes accept it exactly as its shape indicates.
    *
    * A differential unit test checks the scanner's answers against the
    * regexes' on texts near every one of these bounds.
@@ -391,13 +390,13 @@ export class TagSyntax {
       return TagSyntax.#SHAPE_DEFER;
     }
 
-    // The character classes are tested with unsigned range checks, written
+    // We test the character classes with unsigned range checks, written
     // out rather than called, which measured faster: `((c | 0x20) - 0x61)
     // >>> 0 < 26` for an ASCII letter (setting bit `0x20` maps `A`-`Z` onto
     // `a`-`z` and moves no other code into that range), and `(c - 0x30) >>>
     // 0 < 10` for a digit. `charCodeAt()` past the end is `NaN`, which the
     // letter check refuses (`NaN | 0x20` is `0x20`) but the digit check
-    // would take (`NaN >>> 0` is `0`), so a digit is only ever tested at an
+    // would take (`NaN >>> 0` is `0`), so we test for a digit only at an
     // index known to be in the text.
     let c = text.charCodeAt(0);
 

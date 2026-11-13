@@ -15,14 +15,14 @@ import { TerminalReply } from '#p/TerminalReply';
 
 /**
  * The one conversation `fvi` has with the controlling terminal: asking it
- * for its background color. The query goes to `/dev/tty` and the replies are
- * read back from it, so neither stdin nor stdout need be the terminal. What
+ * for its background color. We send the query to `/dev/tty` and read the
+ * replies back from it, so neither stdin nor stdout need be the terminal. What
  * is sent, and how the bytes read back are sorted into replies and other
  * input, is {@link TerminalReply}; this class is the I/O around it.
  *
- * The terminal is put in raw mode for the exchange (a reply has no newline,
+ * We put the terminal in raw mode for the exchange (a reply has no newline,
  * so would never be delivered in line mode, and must not be echoed) and
- * restored after, reply or no reply. Nothing here ever reports a problem: a
+ * restore it after, reply or no reply. Nothing here ever reports a problem: a
  * terminal that cannot be opened, does not answer in time, or answers
  * unintelligibly is simply no answer.
  *
@@ -45,7 +45,7 @@ import { TerminalReply } from '#p/TerminalReply';
  * character arrive as ordinary bytes. The exchange is short when the
  * terminal answers (a round trip), so this matters little in practice. A
  * partial line typed before the exchange is delivered as typed so far, and
- * can no longer be edited.
+ * the user cannot edit it from then on.
  */
 export class TerminalQuery {
   //
@@ -108,7 +108,7 @@ export class TerminalQuery {
       writeSync(fd, TerminalReply.QUERY);
       bytes = TerminalQuery.#readReplies(fd);
     } catch {
-      // Whatever was read before the failure is still sorted, below.
+      // We still sort whatever was read before the failure, below.
     } finally {
       if (stream !== null) {
         try {
@@ -158,7 +158,7 @@ export class TerminalQuery {
 
       if (count > 0) {
         chunks.push(buffer.slice(0, count));
-        // Every chunk is re-scanned together with the earlier ones, since a
+        // We rescan every chunk together with the earlier ones, since a
         // reply can be split across reads. The total is small.
         if (TerminalReply.scan(TerminalQuery.#concat(chunks)).complete) {
           break;
@@ -201,11 +201,11 @@ export class TerminalQuery {
    * "this process's controlling terminal," not the device behind it. So
    * stdout stands in: the exchange happens only when stdout is a terminal,
    * and the answer is only meaningful when that terminal is the controlling
-   * one (the color is wanted for stdout's terminal but asked of `/dev/tty`),
-   * which is how a program run from a shell finds itself. Stdin is the
-   * terminal when it is the same device as stdout, as told by the device
-   * number (`rdev`) that identifies a terminal however it was opened. The
-   * one way to fool this, stdin and stdout both redirected to some other
+   * one (the color is for stdout's terminal, but the query goes to
+   * `/dev/tty`), which is the usual case for a program run from a shell.
+   * Stdin is the terminal when it is the same device as stdout, by the
+   * device number (`rdev`) that identifies a terminal however it was opened.
+   * The one way to fool this, stdin and stdout both redirected to some other
    * terminal than the controlling one, is exotic enough to ignore.
    *
    * @returns {boolean} Whether stdin is the terminal.

@@ -4,11 +4,11 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricInteger } from '#x/FabricInteger';
 
 /**
- * A `FabricValue` of type `bytes`: an ordered sequence of bytes. The contents
- * are copied in on construction and copied out by {@link #value} and
- * {@link #copyInto}, so an instance is immutable no matter what callers do
- * with the arrays they pass in or get back. Two named exceptions avoid a
- * copy, each allowed only where the linter permits it:
+ * A `FabricValue` of type `bytes`: an ordered sequence of bytes. The
+ * constructor copies the contents in, and {@link #value} and
+ * {@link #copyInto} copy them out, so an instance is immutable no matter what
+ * callers do with the arrays they pass in or get back. Two named exceptions
+ * avoid a copy, each allowed only where the linter permits it:
  * {@link FabricBytes._unsafe_adoptBytes} takes over an array its caller
  * hands over and must never use again, and {@link #_unsafe_borrowBytes}
  * lends the storage itself to a consumer that only reads it.

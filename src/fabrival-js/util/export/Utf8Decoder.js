@@ -21,10 +21,10 @@ import { Utf8Problem } from '#x/Utf8Problem';
  * **Speed.** The rule is implemented here, by {@link #sequenceLength}, and
  * this class's own scan is what finds and locates a problem. Where the host
  * has the Encoding Standard's `TextDecoder` (every browser, Node, and Deno),
- * a chunk is first decoded by it, in its `fatal` mode, which applies the same
- * rule (the WHATWG UTF-8 decoder, on which {@link #sequenceLength} is based)
- * many times faster; only if it refuses the bytes does the scan run, to
- * report the problem exactly as it would have anyway. So `TextDecoder` is an
+ * we first decode a chunk with it, in its `fatal` mode, which applies the
+ * same rule (the WHATWG UTF-8 decoder, on which {@link #sequenceLength} is
+ * based) many times faster; only if it refuses the bytes do we run the scan,
+ * to report the problem exactly as it would have anyway. So `TextDecoder` is an
  * optional, detected acceleration (as the coding guidelines' "Runtime
  * neutrality" allows): without it, the scan decodes everything.
  */
@@ -177,8 +177,8 @@ export class Utf8Decoder {
    * Decodes the pending bytes plus a chunk with the host's `TextDecoder`, if
    * there is one and the bytes are well-formed, holding back a sequence that
    * the chunk ends in the middle of (unless this is the end of the input),
-   * exactly as {@link #scan} would. The line and column are then counted
-   * from the decoded text.
+   * exactly as {@link #scan} would. We then count the line and column from
+   * the decoded text.
    *
    * @param {Uint8Array} chunk The bytes.
    * @param {boolean} final Whether this is the end of the input.
@@ -205,8 +205,8 @@ export class Utf8Decoder {
       return null;
     }
 
-    // The chunk is the caller's buffer, which it may reuse, so what is kept
-    // is a copy.
+    // The chunk is the caller's buffer, which it may reuse, so we keep a
+    // copy.
     this.#pending = (end === bytes.length)
       ? Utf8Decoder.#NO_BYTES
       : bytes.slice(end);
@@ -309,8 +309,8 @@ export class Utf8Decoder {
 
     flush();
 
-    // The chunk is the caller's buffer, which it may reuse, so what is kept
-    // is a copy.
+    // The chunk is the caller's buffer, which it may reuse, so we keep a
+    // copy.
     this.#pending = (at === bytes.length)
       ? Utf8Decoder.#NO_BYTES
       : bytes.slice(at);
@@ -370,9 +370,9 @@ export class Utf8Decoder {
    * Finds how many of the bytes form complete sequences, as far as can be
    * told from their end: all of them, unless they end in the first bytes of
    * a sequence that is well-formed so far (which {@link #sequenceLength}
-   * says by a negative length), in which case those are held back. Bytes
-   * that are not well-formed are not held back, so a decoder of the rest
-   * finds them.
+   * indicates by a negative length), in which case we hold those back. We
+   * do not hold back bytes that are not well-formed, so a decoder of the
+   * rest finds them.
    *
    * @param {Uint8Array} bytes The bytes.
    * @returns {number} The length of the complete part.

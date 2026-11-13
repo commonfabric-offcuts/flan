@@ -2,9 +2,9 @@
  * Runs the conformance cases through the library, in-process: the same case
  * files the CLI runner (`run-cli.js`) hands to a real shell, for the
  * commands of the one shape `CommandLine` recognizes (see
- * `conformance/README.md`, "The in-process run"). Each recognized command is
- * run through `Fvi.run()` with the case's file sections as its inputs, and
- * `| quote` as a second run; anything else is counted as skipped. Nearly
+ * `conformance/README.md`, "The in-process run"). We run each recognized
+ * command through `Fvi.run()` with the case's file sections as its inputs,
+ * and `| quote` as a second run, and count anything else as skipped. Nearly
  * every command in the suite is of that shape, so this run covers nearly the
  * whole suite, in Node and in the browser.
  */
@@ -162,7 +162,7 @@ describe('conformance suite', () => {
           const result = runCommand(file, recognized);
 
           if (recognized.quoted && command.stdoutIsLiteral) {
-            // A `| quote` expectation is compared as a string value.
+            // We compare a `| quote` expectation as a string value.
             expect(quotedOutput.contentOf(Utf8.encode(result.stdout)))
               .toBe(quotedOutput.contentOf(command.stdout));
           } else {

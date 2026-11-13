@@ -4,7 +4,7 @@
  * and over the tree under test, alternately, for several rounds, so that both
  * see the same load on the machine, and reports each case's median and
  * spread on each side, the ratio of the medians, and a verdict
- * (`FigureComparison` says how it is reached). Each round runs the runner
+ * (`FigureComparison` states how it is reached). Each round runs the runner
  * once per tree and per `--only` text, each run in a fresh process; the
  * rounds alternate which tree goes first, so that a drift in the machine's
  * load over a round favors neither. The bench cases come from each tree's

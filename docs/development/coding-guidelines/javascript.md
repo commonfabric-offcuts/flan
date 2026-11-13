@@ -11,8 +11,8 @@ document does not cover, see
 
 Basic style (indentation, quoting, semicolons, JSDoc shape, and so on) is
 enforced by `eslint` with the `@stylistic` plugin. See `src/eslint.config.mjs`
-for the rules and `scripts/dev-lint` to run them. Anything the linter complains
-about is a problem to be fixed before merging to `main`.
+for the rules and `scripts/dev-lint` to run them. Anything the linter reports
+is a problem to be fixed before merging to `main`.
 
 There is no separate formatter. The lint rules _are_ the layout rules, and they
 allow (and the code uses) column-aligned object values, which a formatter such
@@ -344,9 +344,8 @@ the freeze throws.
   [`labs`](https://github.com/commonfabric/labs) project.
 * `Fabrival<Name>`: a class of the library implementation itself, not a value
   (`FabrivalError`, `FabrivalSyntaxError`). A machinery class (a parser, a
-  writer, an error) that wants a project prefix takes this one, and one that
-  does not want a prefix takes none (`BaseParser`, `TextSink`). The two
-  prefixes never mix.
+  writer, an error) that has a project prefix has this one, and one without
+  a prefix has none (`BaseParser`, `TextSink`). The two prefixes never mix.
 
 A piece of structured data is a class, not a `@typedef` describing a plain
 object's shape: its instances are always deep-frozen, its members are
@@ -456,13 +455,13 @@ log line, or anywhere else a value is shown) never uses `JSON.stringify()`.
 The project's own output forms can differ from JSON's, and even where they
 agree, the project is consistent with itself, not with JSON: render with the
 project's own writer, or quote a literal plainly in backticks, as the manual's
-[errors page](../../manual/flan/errors.md#syntax-error-catalog) says.
+[errors page](../../manual/flan/errors.md#syntax-error-catalog) states.
 Reading and writing actual JSON, such as a `package.json` or a report passed
 between tools, is a different matter.
 
 ## Ledger of arbitrary decisions
 
-* Anything the linter complains about is fixed before merging to `main`.
+* Anything the linter reports is fixed before merging to `main`.
 * `'utf-8'` (with the hyphen) is the spelling of the UTF-8 encoding.
 * Methods that throw on trouble are not specially named; methods that return
   `null` on trouble carry the `ElseNull` suffix.

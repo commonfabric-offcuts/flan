@@ -117,8 +117,8 @@ with no leading `0x00` or `0xff` byte the sign does not need. `AAA` (`00 00`),
 A `RegExp@1` state names its pattern's dialect in `flavor`, and the format has
 no default flavor and requires no implementation to construct any. This
 implementation constructs no flavor: it stores every pattern and flag string as
-written and validates none, as the [`regExp`](../data-model/regExp.md) type
-says, so `{"source":"(","flags":"","flavor":"es2025"}` reads as a `regExp`. (A
+written and validates none, as the [`regExp`](../data-model/regExp.md) page
+states, so `{"source":"(","flags":"","flavor":"es2025"}` reads as a `regExp`. (A
 `labs` fixture entry that requires constructing a flavor does not apply here;
 see [Implementation guarantees](#implementation-guarantees).)
 
@@ -150,12 +150,13 @@ intends for the specification as a seventh measure with the same floor:
 | Depth, in containers | 2^9 (512) |
 | Size of an integer's minimal two's-complement state, in bytes | 2^21 (2,097,152) bytes (2^24 bits) |
 
-Past a guarantee the implementation may still handle the value, and says
-nothing either way, except for depth: a value nested deeper is refused as it
-is read and as it is written (see [nesting
-depth](../limits.md#nesting-depth)). A `labs` fixture entry whose `requires` names a figure
-past one of these, or names a regular-expression flavor, does not apply to
-this implementation, and the conformance tooling skips it.
+Past a guarantee the implementation may still handle the value, and the
+manual promises nothing either way, except for depth: a value nested deeper is
+refused as it is read and as it is written (see
+[nesting depth](../limits.md#nesting-depth)). A `labs` fixture entry whose
+`requires` names a figure past one of these, or names a regular-expression
+flavor, does not apply to this implementation, and the conformance tooling
+skips it.
 
 ## Writing
 

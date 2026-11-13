@@ -34,7 +34,7 @@ const IMPLEMENTATIONS = [
 describe('Sha256', () => {
   const isNode = Boolean(globalThis.process?.versions?.node);
 
-  // Under Node the implementation is chosen as `Sha256` loads, so this runs
+  // Under Node, `Sha256` chooses the implementation as it loads, so this runs
   // before the `init()` below; elsewhere, other suites of the bundle may
   // have run `init()` already, so readiness before it is not observable.
   test('is ready without `init()` under Node', () => {

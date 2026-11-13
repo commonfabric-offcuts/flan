@@ -12,7 +12,7 @@
 # and the Rust WASM CLI (`out/fabrival-rust/fvi.wasm`, under `wasmtime`).
 # `--sea` runs against the standalone binary (`out/node-sea/fvi`, which
 # `scripts/dev-build --sea` makes), and `--fvi` against the given executable.
-# `--build` runs `scripts/dev-build` first (with `--sea` when that is asked).
+# `--build` runs `scripts/dev-build` first (with `--sea` when that is given).
 # `--only` and `--jobs` pass through to the runner,
 # `src/tester/conformance/run-cli.js`, which runs each case's command line
 # through a real shell with the chosen implementation as `fvi`; see
@@ -22,7 +22,7 @@
 # expectations" there. Review the result with `git diff`.
 #
 # Reaches no network. With `--js`, checks first that the `npm` packages of
-# `out/fabrival-js` are installed; if not, says so and exits nonzero
+# `out/fabrival-js` are installed; if not, reports that and exits nonzero
 # (`scripts/dev-install-deps` installs them).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"

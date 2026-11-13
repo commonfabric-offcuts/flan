@@ -15,7 +15,7 @@ import { JsonNode } from '#x/JsonNode';
  * the reader's depth, and the number refusals come from the tokenizer. What
  * the values mean is a decoder's business.
  *
- * Arrays and objects are read by a loop over a stack of the ones open, so
+ * We read arrays and objects in a loop over a stack of the open ones, so
  * that the depth of what is read is bounded by memory, not by the engine's
  * call stack. The loop counts levels as they open, and refuses one past the
  * reader's depth at its opening token.
@@ -74,8 +74,8 @@ export class JsonReader {
 
   /**
    * Helper for {@link #valueFrom}, which begins a value at its first token:
-   * a scalar is read whole; an array or object opens, read whole if it is
-   * empty, and otherwise pushed.
+   * reads a scalar whole, and opens an array or object, reading it whole if
+   * it is empty and otherwise pushing it.
    *
    * @param {Token} token The first token.
    * @param {Array<JsonReadFrame>} stack The open arrays and objects.
@@ -321,7 +321,7 @@ export class JsonReader {
    * Reads a value, given its first token, by a loop over a stack of the
    * arrays and objects open: each step either finishes a value, which goes
    * to the innermost open one (or is the result, when none is open), or
-   * opens one and asks for the first value inside it.
+   * opens one, whose first value the next step reads.
    *
    * @param {Token} token The first token.
    * @returns {JsonNode} The value.
@@ -342,7 +342,8 @@ export class JsonReader {
           stack[stack.length - 1], /** @type {JsonNode} */ (result), stack);
       }
 
-      // The innermost frame wants a value, and says where it starts.
+      // The innermost frame wants a value, and its token records where the
+      // value starts.
       token = /** @type {Token} */ (stack[stack.length - 1].token);
     }
   }

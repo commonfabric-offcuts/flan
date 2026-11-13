@@ -54,9 +54,9 @@ limits", "like every primitive, it can also be written in the long-hand
 form"). After writing a sentence of that kind, search the documentation for
 its phrase, and keep only the statement where the rule is introduced.
 
-The motto is an example: the manual's front page introduces it and says where
-it comes from, and anywhere else it is simply named, with no attribution of
-its own.
+The motto is an example: the manual's front page introduces it and states
+where it comes from, and anywhere else it is simply named, with no attribution
+of its own.
 
 ## Naming things
 

@@ -17,8 +17,8 @@ import { Fvj1Util } from '#p/Fvj1Util';
  *
  * The entry points take the read options of `@this/lexer`'s `CharStream`, of
  * which `errors` chooses between `located` errors (the default) and
- * `minimal` ones; well-formed text is read the same way either way. The
- * decoding of the JSON structure into values happens per value, while that
+ * `minimal` ones; well-formed text is read the same way either way. We
+ * decode the JSON structure into values one value at a time, while that
  * value's text is still kept, so its errors are located as well as the JSON
  * layer's are.
  */
@@ -52,8 +52,8 @@ export class Fvj1Parser {
 
   /**
    * Parses the whole text as a series of zero or more encoded values,
-   * yielding each as it is parsed. A syntax error is thrown from the iterator
-   * at the point it is found, after all earlier values have been yielded.
+   * yielding each as it is parsed. The iterator throws a syntax error at the
+   * point where it finds one, after yielding all earlier values.
    *
    * @yields {BaseFabricValue} Each value, in order.
    */
@@ -157,8 +157,8 @@ export class Fvj1Parser {
 
   /**
    * Parses text as a series of zero or more encoded values, yielding each as
-   * it is parsed. A syntax error is thrown from the iterator at the point it
-   * is found, after all earlier values have been yielded.
+   * it is parsed. The iterator throws a syntax error at the point where it
+   * finds one, after yielding all earlier values.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it.

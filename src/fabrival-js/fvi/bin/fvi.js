@@ -45,8 +45,8 @@ const ENCODER = new TextEncoder();
 /**
  * @type {Uint8Array} Where {@link write} encodes text: big enough for a whole
  * batch of output (three bytes per UTF-16 code unit at most), and reused, so
- * that writing allocates nothing per write; longer text is encoded and
- * written a part at a time.
+ * that writing allocates nothing per write; {@link write} encodes and writes
+ * longer text a part at a time.
  */
 const WRITE_BUFFER = new Uint8Array(Fvi.OUTPUT_BUFFER_SIZE * 3);
 
@@ -66,7 +66,7 @@ function write(fd, text) {
 
   try {
     // `encodeInto()` encodes as much as fits, never half of a surrogate
-    // pair, and says how much of the text that was.
+    // pair, and returns how much of the text that was.
     for (let rest = text; rest !== '';) {
       const { read, written } = ENCODER.encodeInto(rest, WRITE_BUFFER);
 
@@ -125,8 +125,8 @@ function openSource(path) {
 }
 
 /**
- * Tells whether a descriptor is the same terminal as stdin, as told by the
- * device number (`rdev`) that identifies a terminal however it was opened.
+ * Tells whether a descriptor is the same terminal as stdin, by the device
+ * number (`rdev`) that identifies a terminal however it was opened.
  *
  * This does not recognize `/dev/tty`: a descriptor opened on it describes (to
  * `fstat()`) the `/dev/tty` node itself, not the terminal behind it (see

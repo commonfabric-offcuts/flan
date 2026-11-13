@@ -196,7 +196,7 @@ describe('PrimitivePayloadProblem', () => {
     ${PrimitivePayloadProblem.unavailableReasonTakesNoMessage('pending')}     | ${'Bad payload for `unavailable`: Unavailable reason `pending` does not take an error message.'}
     ${PrimitivePayloadProblem.unavailableUnknownErrorKind('x')}               | ${'Bad payload for `unavailable`: Unknown unavailable error kind: `x`.'}
     ${PrimitivePayloadProblem.unavailableUnknownReason('x')}                  | ${'Bad payload for `unavailable`: Unknown unavailable reason: `x`.'}
-  `('says $message', ({ problem, message }) => {
+  `('has the message $message', ({ problem, message }) => {
     expect(problem.message).toBe(message);
   });
 });

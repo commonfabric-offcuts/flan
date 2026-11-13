@@ -43,7 +43,7 @@ The top level groups the areas by what their cases are mostly about:
   `fvj1-fixture.json` and `hash-fixture.json` and the record of their import,
   `provenance.json`.
 
-The grouping is organizational only: every case says for itself how its
+The grouping is organizational only: every case states for itself how its
 input is read, and the tooling finds case files by their area directory and
 name wherever they sit.
 
@@ -51,7 +51,7 @@ Within a group, the cases are separated into directories named for the
 general area being tested, each `<area>/<area>-<what>.txt`; the area is a
 lowerCamel identifier, and the file name repeats it. Every such file is a
 case file in the one format below, and every file begins with a header
-comment saying what it demonstrates. `<what>` names that too. Five names
+comment stating what it demonstrates. `<what>` names that too. Five names
 recur: `round-trips` (canonical text is stable in both output forms),
 `conversions` (non-canonical input and the canonical output it produces),
 `rejects` (texts the parser refuses, with their errors), `refusals` (values
@@ -59,7 +59,7 @@ that read fine and that the writer refuses, with their errors), and
 `accessors`
 (accessors and methods evaluated against values of the area, successes and
 runtime errors together, one file section per value). Where an area tests
-something else, the name says what: `comments-parsing`, `method-calls`,
+something else, the name states what: `comments-parsing`, `method-calls`,
 `series-reading`, `tty-fvj1`, and so on. The generated areas under `labs/`
 are the exception: their files are numbered in fixture order, and each
 file's header names the fixture entry it came from.
@@ -223,10 +223,11 @@ $ fvi --tty-color=on:ansi16 --write-format=compact 'value["a"]' < value.fval | q
 
 ## The harness
 
-A command line is run by a real shell, so that a case can say anything the
-tool's manual allows, in the words a user would use. The contract, which the
-runner for every implementation (`src/tester/conformance/run-cli.js`)
-implements and a runner in another language must implement alike:
+A real shell runs each command line, so that a case can give any command line
+the tool's manual allows, written as a user would write it. The contract,
+which the runner for every implementation
+(`src/tester/conformance/run-cli.js`) implements and a runner in another
+language must implement alike:
 
 * Each case file gets a fresh temporary directory as the working directory,
   holding its file sections by name, so that `< value.fval` and
@@ -243,7 +244,7 @@ implements and a runner in another language must implement alike:
   character), with `\` at the end of a line continuing the string.
 * The environment holds only `PATH` (the harness's directory, then the
   runner's own) and `HOME` (the working directory). So the developer's
-  terminal never leaks into the suite: a case that wants `TERM` or
+  terminal never leaks into the suite: a case that needs `TERM` or
   `COLORTERM` sets it on its own command line, as `TERM=xterm-256color fvi
   ...`.
 * Stdout and stderr are compared bytewise with the expectations (stdout as
@@ -266,11 +267,10 @@ with arguments plain words or quoted the shell's way (`'...'` literal;
 `"..."` with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping
 the next character outside quotes; a backslash and line break joining a
 continued command dropped, as the shell drops them), and nothing of the shell
-beyond that: no expansion, no other command or pipe, no other redirect. A
-recognized command
-is run through the library's own `Fvi.run()`, the same code the CLI runs,
-with the file sections as its inputs. A command outside that shape is
-skipped by that run, and is checked only through the shell; the tools which
+beyond that: no expansion, no other command or pipe, no other redirect. That
+run passes a recognized command to the library's own `Fvi.run()`, the same
+code the CLI runs, with the file sections as its inputs. It skips a command
+outside that shape, which is checked only through the shell; the tools which
 generate case files write only recognized commands, so that run covers the
 whole generated suite.
 
@@ -284,7 +284,7 @@ above; `--only=<text>` restricts it to files whose path contains the text.
 
 `scripts/dev-conformance --update`, with exactly one implementation option,
 runs every command through that implementation and then rewrites each case
-file in place so that its expectations say what was observed: each command's
+file in place so that its expectations state what was observed: each command's
 expected output, `stderr:` block (present only when something was written to
 stderr), and `exit` line (present only for a nonzero status) are replaced,
 and nothing else in the file is touched. Two expectations are not rewritten:
@@ -323,10 +323,9 @@ the fixture in `labs` define that notation. The converter writes:
   * A fragment at a path becomes a command writing the accessed node as FVJ1
     (`--write-format=fvj1`) and expecting the fragment's text exactly: the
     second of the two ways `value-probes.md` allows a fragment to be checked
-    (encode the node and compare texts), which rests on the FVJ1 writer
-    being validated apart from these cases, as the FVJ1 unit tests under
-    `src/fabrival-js/codec-fvj1/test/` do by pinning the canonical text of
-    every type.
+    (encode the node and compare texts), which relies on the FVJ1 unit tests
+    under `src/fabrival-js/codec-fvj1/test/` validating the writer apart from
+    these cases, by pinning the canonical text of every type.
   * `{"array": n}` becomes `.type.string` expecting `"array"` and `.length`
     expecting `n`; `{"record": n}` becomes `.type.string` expecting
     `"record"` and `.size` expecting `n`; these are written compact.
@@ -344,8 +343,8 @@ the fixture in `labs` define that notation. The converter writes:
     are the payload's keys, its `extras` are the payload's remaining keys (so
     an `extras` record form becomes a `.size` check of the whole payload,
     counted from the wire), and its `name` is probed only where the wire
-    writes a name, the fixture stating the error's name even where the wire
-    holds `null`.
+    writes a name, since the fixture states the error's name even where the
+    wire holds `null`.
   * A path step that is a number becomes `[n]`; a string, or the fixture's
     `{"utf16": [...]}` form for a key holding a lone surrogate, becomes
     `["..."]` as a value-syntax string literal.
@@ -372,8 +371,8 @@ as `AHEAD-OF-SPEC` with its reason: a refusal on the converter's
 ahead-of-spec allowance, a list of refused entries, by name, whose refusal
 this project deliberately does not share, because it implements a rule before
 the `labs` specification does. The list is empty while the two agree, and is
-pruned when the specification lands; an entry on it that the fixture no
-longer refuses, or that this project refuses after all, is a finding. Any
+pruned when the specification lands; an entry on it that the fixture does
+not refuse, or that this project refuses after all, is a finding. Any
 other refusal this project does not share is a finding, and the converter
 fails. The re-encode step is likewise checked at generation time: where the
 reference implementation writes a different text and the top-level tag is a
@@ -392,10 +391,10 @@ the string form); the converter writes one case file per entry,
 `hashFixture-<N>.txt`, numbered in the fixture's order among the entries
 written, with the text as a `value.txt` section and two commands reading it
 as FVJ1 and expecting the entry's hash in compact form, `#0b64[fid1:...]`,
-one for `value.hashUsing(@fid1)` and one for `value.hash` (`fid1` being
-Flan's default algorithm). The byte streams themselves are checked by the
-reference implementation's unit tests (`src/fabrival-js/fabrival/test/`),
-which read the same fixture copy.
+one for `value.hashUsing(@fid1)` and one for `value.hash` (`fid1` is Flan's
+default algorithm). The reference implementation's unit tests
+(`src/fabrival-js/fabrival/test/`) check the byte streams themselves, reading
+the same fixture copy.
 
 Skipped, and listed by the converter: entries with `patches` (a symbol with
 no registry key, which this language does not have), an entry that relies on

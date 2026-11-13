@@ -124,7 +124,7 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
-   * A decoder given input after being told the input had ended.
+   * A decoder given input after a call that ended its input.
    *
    * @returns {FabrivalArgumentError} The error.
    */
@@ -232,7 +232,7 @@ export class FabrivalArgumentError extends FabrivalError {
 
   /**
    * A use of something which needs `Fabrival.init()` to have settled first,
-   * before it has: today, hashing with `Sha256` on a host where its
+   * before it has, such as hashing with `Sha256` on a host where its
    * implementation is loaded on demand.
    *
    * @param {string} what The thing used, e.g. `Sha256`.

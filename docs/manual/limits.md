@@ -87,7 +87,7 @@ only for such a host.
 
 What is guaranteed is that input and output within these bounds are
 handled. Past a bound, where the size is known before the work is done, the
-value or text is refused with an error of its own, as each entry below says;
+value or text is refused with an error of its own, as each entry below states;
 so are text nested past the limit on nesting and a value nested too deep to
 write. Otherwise the engine's own error may surface, as the engine reports
 it, and how it looks is not part of what is promised: past the other bounds

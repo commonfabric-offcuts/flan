@@ -1,13 +1,13 @@
 JSON and JSONC
 ==============
 
-JSON (RFC 8259) is the interchange format everything speaks, and JSONC is JSON
-with comments. `fvi` reads either with `--read-format=json` or
-`--read-format=jsonc`, and writes either with `--write-format=json` or
-`--write-format=jsonc`, which write the same text (except for the mode line
-`jsonc:prefixed` adds); the library has the same operations. This page
-specifies the two grammars, how JSON values map onto `FabricValue`s in both
-directions, and what is refused.
+JSON (RFC 8259) is the interchange format nearly every system reads and
+writes, and JSONC is JSON with comments. `fvi` reads either with
+`--read-format=json` or `--read-format=jsonc`, and writes either with
+`--write-format=json` or `--write-format=jsonc`, which write the same text
+(except for the mode line `jsonc:prefixed` adds); the library has the same
+operations. This page specifies the two grammars, how JSON values map onto
+`FabricValue`s in both directions, and what is refused.
 
 The guiding rule is the [project motto](../README.md), **"Death before
 confusion!"**: a value is read or written as exactly what it is, or not at all.

@@ -69,7 +69,7 @@ chapter specifies them. The additions:
   (`#Tag@1(value.length)`, `##epochDay(value["day"])`). Such a literal is a
   **construction**, which builds its value each time it is evaluated. In
   FVAL1, a `(` in any of these places is a syntax error, and a payload's
-  parentheses hold only a value. Each type's page says which of its
+  parentheses hold only a value. Each type's page states which of its
   positions take parts, and what each takes.
 * **`void` entries.** In a record literal, `void` may stand in place of a
   property's value, `{ a: 1, a: void }`, meaning that the record has no
@@ -131,7 +131,7 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   `formPayload` in the [grammar](#grammar), read the same way for both. In
   parentheses it is a part as it stands: the parentheses hold the expression,
   so `#Tag@1(value.length)`, `#Tag@1(x)`, and `##epochDay(value["day"])` are
-  constructions (and `#Tag@1((value))` is one too, its expression being a
+  constructions (and `#Tag@1((value))` is one too, since its expression is a
   parenthesized one), except that an expression which is a literal with no
   steps is just that value, so `#Tag@1(1)` and `##epochDay(7)` are values as
   they are in FVAL1. An array or record payload written directly is a literal
@@ -228,7 +228,7 @@ written out instead.
 
 An `expressionList` is one or more expressions, each ended by a line break or
 by a `;`; it is what a context that evaluates several expressions in one
-environment (such as `fvi`'s command line) accepts, each expression being
+environment (such as `fvi`'s command line) accepts, and its expressions are
 evaluated in order.
 
 Outside every unclosed delimiter (`(`, `[`, or `{`), a line break which is not

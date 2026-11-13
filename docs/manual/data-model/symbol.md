@@ -101,7 +101,7 @@ $ fvi --no-read '(@sym).string; @sym.string'
 
 A symbol is what a [part](../flan/README.md#expressions) at the tag position
 of an [instance](instance.md#flan-syntax) or a [hash](hash.md#flan-syntax)
-takes, its string being the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
+takes, and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 
 ## Accessors
 

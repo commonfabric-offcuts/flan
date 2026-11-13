@@ -6,7 +6,7 @@ import { documents } from './documents.js';
  * `documents.js` uses (numbers, strings, booleans, `null`, arrays, which may
  * have holes, plain objects, and, for the types JSON has no form for,
  * `Uint8Array`s, `bigint`s, and `HashData`s), which each side converts to
- * its own values. The values are made on first use, so that a run which
+ * its own values. A case makes its values on first use, so that a run which
  * selects a few cases makes only theirs. Runtime-neutral, and importing only
  * `documents.js`, so that both sides (Node and Deno) make the same values
  * from the same source.

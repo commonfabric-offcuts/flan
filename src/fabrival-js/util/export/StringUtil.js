@@ -109,9 +109,9 @@ export class StringUtil {
    * slice at a time if the string is long: the engine's `replace()` gathers
    * every match of one call before it builds the result, and past about
    * 2^27 matches it fails fatally, in a way nothing can catch. A slice
-   * never ends between the two halves of a surrogate pair. The escaped text
-   * is checked against {@link #MAX_LENGTH} as it is made, and refused as a
-   * value that cannot be written.
+   * never ends between the two halves of a surrogate pair. We check the
+   * escaped text against {@link #MAX_LENGTH} as we make it, and refuse it as
+   * a value that cannot be written.
    *
    * @param {string} string The string.
    * @param {(slice: string) => string} escape The escaper.
@@ -155,7 +155,7 @@ export class StringUtil {
   /**
    * Runs a function with {@link #MAX_LENGTH} lowered, for a unit test of a
    * check against the limit, which cannot make strings of the real length.
-   * The limit is restored when the function returns or throws.
+   * Restores the limit when the function returns or throws.
    *
    * @param {number} maxLength The limit in effect while the function runs.
    * @param {() => *} fn The function.

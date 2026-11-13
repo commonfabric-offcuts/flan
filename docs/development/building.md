@@ -26,7 +26,8 @@ Three steps, of which only the first two reach the network:
 3. **The build.** `scripts/dev-build`, and then any of the other dev scripts
    below.
 
-Re-run `scripts/dev-install-deps` whenever a dev script says so: after
+Re-run `scripts/dev-install-deps` whenever a dev script reports missing
+dependencies: after
 pulling a change to a lockfile or to a declared dependency, after a Node
 upgrade (for the standalone build's Node), and after `scripts/dev-clean`.
 
@@ -95,8 +96,8 @@ lockfile sits beside where its ranges are declared:
 * The Rust workspace: requirements in its `Cargo.toml` files; lockfile
   `src/fabrival-rust/Cargo.lock`.
 
-A generated manifest is written by `src/tester/build/make-tree-manifest.js`,
-which refuses two different ranges for one dependency.
+`src/tester/build/make-tree-manifest.js` writes each generated manifest, and
+refuses two different ranges for one dependency.
 
 ### Installing, checking, and updating
 
@@ -106,8 +107,8 @@ lockfile's integrity hash. Before that, `src/tester/build/check-lockfile.js`
 checks that the lockfile was made from the manifest (its root entry declares
 exactly the manifest's ranges), since `npm ci` accepts a lockfile whose
 versions merely satisfy the ranges; if not, the tree is not installed. The
-Rust crates are fetched with `cargo --locked`, which fails rather than change
-`Cargo.lock`.
+install fetches the Rust crates with `cargo --locked`, which fails rather than
+change `Cargo.lock`.
 
 The install leaves copies of the manifest and the lockfile it was made from
 in the tree's `node_modules/` (`.installed-package.json` and
@@ -130,7 +131,7 @@ Updating is the only operation that writes a checked-in lockfile:
   Rust workspace).
 
 Either reports each lockfile as updated or unchanged and then installs as
-usual. The `npm` lockfiles are resolved in a scratch directory,
+usual. An update resolves the `npm` lockfiles in a scratch directory,
 `out/npm-update/`, with `npm install --package-lock-only`, so a failed update
 leaves the checked-in lockfiles as they were. Commit changed lockfiles with
 the change that needed them; to take only some of an `--upgrade`, restore the
@@ -138,7 +139,8 @@ others with `git checkout`.
 
 In short:
 
-* After pulling: run `scripts/dev-install-deps` when a dev script says to.
+* After pulling: run `scripts/dev-install-deps` when a dev script reports
+  missing dependencies.
 * To add or change a dependency: edit its range where it is declared, run
   `scripts/dev-install-deps --update`, and commit the range and the
   lockfile together.
@@ -165,7 +167,7 @@ In short:
 
 ## Prerequisites
 
-Two platforms are covered: macOS with Homebrew, and Linux. The Linux notes
+These notes cover two platforms: macOS with Homebrew, and Linux. The Linux notes
 assume you know your distribution's package manager and do not enumerate
 alternatives.
 
@@ -178,9 +180,8 @@ version.
 * Linux: your distribution's package, or `nvm`/`fnm`, or NodeSource; whatever
   gets you a current Node and `npm` on `PATH`.
 
-Nothing global beyond that. The JS tooling (Jest, Playwright, esbuild,
-ESLint, the TypeScript compiler) is installed by `scripts/dev-install-deps`
-into `out/`.
+Nothing global beyond that. `scripts/dev-install-deps` installs the JS tooling
+(Jest, Playwright, esbuild, ESLint, the TypeScript compiler) into `out/`.
 
 Playwright needs a Chromium build, which `scripts/dev-install-deps` downloads
 to Playwright's own cache outside this tree (`~/Library/Caches/ms-playwright`
@@ -240,8 +241,8 @@ Install them:
 * Linux: `cargo install wasm-tools cargo-component` puts both in
   `~/.cargo/bin`. For `wasmtime`, either `cargo install wasmtime-cli` (same
   place, but a long build) or the installer from <https://wasmtime.dev>, which
-  puts it in `~/.wasmtime/bin`; the setup script knows about that directory
-  too.
+  puts it in `~/.wasmtime/bin`; the setup script puts that directory on
+  `PATH` too.
 
 ### Verify
 
@@ -270,8 +271,8 @@ cargo component --version
 
 ## Philosophy
 
-The only files touched when doing a build are in the `out` subdirectory, which
-is _not_ source-controlled. After building, `out` hermetically contains
+A build touches only files in the `out` subdirectory, which is _not_
+source-controlled. After building, `out` hermetically contains
 everything needed to run; that is, it does not refer back to the
 source-controlled directories of the project. The build itself never reaches
 the network; see "No networking" above. The two caches outside `out` that
@@ -379,8 +380,8 @@ scripts/dev-build [--clean] [--js] [--rust] [--sea]
 
 JavaScript: assembles `src/fabrival-js` as a Node-resolvable tree under
 `out/fabrival-js` and copies `src/tester` to `out/tester`. Nothing in `out/`
-points back at `src/`. The `npm` dependencies of both are installed by
-`scripts/dev-install-deps`, not by the build: before building, it writes each
+points back at `src/`. `scripts/dev-install-deps` installs the `npm`
+dependencies of both, not the build: before building, the build writes each
 tree's manifest and checks the install against it and the lockfile (see
 "Dependency versions"; a changed dependency is a prerequisite failure, not a
 stale tree), and checks that Playwright's Chromium is present.
@@ -422,10 +423,11 @@ CLI from `@this/fvi`; it is the stable path that `scripts/dev-conformance` and
 the manual's examples use.
 
 Rust: builds the workspace in `src/fabrival-rust` natively and for
-`wasm32-wasip2`. Cargo's own output goes to `out/rust-target` (the workspace's
-`.cargo/config.toml` says so), and the deliverables are collected in
-`out/fabrival-rust/`: `fvi` (native CLI), `fvi.wasm` (the CLI for `wasmtime`),
-and `fabrival.wasm` with its extracted `fabrival.wit`. Debug builds for now.
+`wasm32-wasip2`. Cargo's own output goes to `out/rust-target` (as the
+workspace's `.cargo/config.toml` sets), and the build collects the
+deliverables in `out/fabrival-rust/`: `fvi` (native CLI), `fvi.wasm` (the CLI
+for `wasmtime`), and `fabrival.wasm` with its extracted `fabrival.wit`. Debug
+builds for now.
 Cargo runs offline and with the workspace's checked-in `Cargo.lock` as it
 stands, using the crates that `scripts/dev-install-deps` fetched into its
 cache; the build checks for them first.
@@ -492,15 +494,16 @@ browser harness supports.
 scripts/dev-typecheck [--update-baseline]
 ```
 
-The JavaScript is plain JavaScript, but its JSDoc types are checked by the
-TypeScript compiler. The script copies `src/fabrival-js` and `src/tester` into
+The JavaScript is plain JavaScript, but the TypeScript compiler checks its
+JSDoc types. The script copies `src/fabrival-js` and `src/tester` into
 `out/src-for-typecheck/`, writes a `tsconfig.json` beside them (with the
 `@this/*` and `fabrival-tester/*` path mappings, and a declaration for the
 build-generated conformance module), and runs the compiler from its install
-in `out/typecheck/` (made by `scripts/dev-install-deps`) with `checkJs`. Nothing in `src/`
-is touched, and no TypeScript syntax appears in the source.
+in `out/typecheck/` (made by `scripts/dev-install-deps`) with `checkJs`. The
+script touches nothing in `src/`, and no TypeScript syntax appears in the
+source.
 
-The diagnostics are filtered by `src/tester/typecheck/filter-diagnostics.js`.
+`src/tester/typecheck/filter-diagnostics.js` filters the diagnostics.
 A diagnostic is kept, and fails the check, unless its only possible fix would
 be an inline annotation in the source (a cast or a `@ts-expect-error`), which
 the project does not use. The suppressed categories, each explained in that
@@ -536,7 +539,7 @@ The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
 `conformance/README.md` specifies, with the chosen implementation as `fvi`.
 It is the one judge for every implementation: one is complete when it
-passes every case. Any failing case is reported with its file
+passes every case. The runner reports any failing case with its file
 and line, the command line, the exit status, and the expected and actual
 stdout and stderr. Note that an `fvi` which fails every input with exit
 status 1 passes every case that expects exactly that status; the cases that
@@ -544,7 +547,7 @@ expect output are the positive controls.
 
 `--update`, with exactly one implementation option, rewrites the case files'
 expectations to what that implementation produced, touching nothing else in
-them; `conformance/README.md` ("Updating expectations") says exactly what is
+them; `conformance/README.md` ("Updating expectations") states exactly what is
 rewritten and what is kept for review. Use it when a code change warrants new
 expectations, and review the result with `git diff`.
 
@@ -584,15 +587,15 @@ scripts/dev-render-docs
 ```
 
 `scripts/dev-render-png` renders ANSI-colored text, such as `fvi
---tty-color=on` output piped in or given as a file, as a PNG: the SGR
-subset `fvi` emits at every depth is turned into HTML and screenshot by
-headless Chromium (`src/tester/docs/render-ansi-png.js`; the script checks
-that the tester's dependencies and Playwright's Chromium are installed). Options set the page background and
+--tty-color=on` output piped in or given as a file, as a PNG:
+`src/tester/docs/render-ansi-png.js` turns the SGR subset `fvi` emits at every
+depth into HTML and has headless Chromium take a screenshot of it (the script
+checks that the tester's dependencies and Playwright's Chromium are
+installed). Options set the page background and
 the color of unstyled text (`--background`, `--foreground`, as `#rrggbb`),
 the font size (`--font-size`, pixels), and the device scale factor
-(`--scale`). The manual's images of the style demo
-(`docs/manual/fvi/style-demo-*.png`) are made with it by
-`scripts/dev-render-docs`, which runs the built `fvi` on
+(`--scale`). `scripts/dev-render-docs` makes the manual's images of the style
+demo (`docs/manual/fvi/style-demo-*.png`) with it, running the built `fvi` on
 `docs/manual/fvi/style-demo.fval` once per default color mode with a
 `default` background added. The images are committed; re-run that after a
 change to a default palette, to the span kinds, or to the demo, and commit
@@ -751,7 +754,7 @@ the file (`file`), through `cat <file> |` (`pipe`), or by `--read-from`
 (`file`), or `| cat > /dev/null` (`pipe`); the writer is the default
 (`indented`) or `--write-format=compact`. The combinations are those with
 distinct code paths, not the whole product; `src/tester/bench/CliBenchCase.js`
-lists them and says what each is for. `<executable>/startup` runs `fvi`
+lists them and states what each is for. `<executable>/startup` runs `fvi`
 reading nothing: the fixed cost every other run includes. Each case runs
 `--runs` times (default 3), after one warm-up run per executable, and
 reports the median as megabytes of input per second, values per second
@@ -821,7 +824,7 @@ Compares fabrival's `fid1` hashing with that of the Common Fabric
 Deno. It needs Deno on the `PATH` and a `labs` checkout: by default `labs`
 beside this project's top-level repository (beside the main checkout, from a
 git worktree), or the one `--labs=<dir>` names. Without Deno, or without a
-checkout in the default place, it says so and does nothing; a checkout with
+checkout in the default place, it reports that and does nothing; a checkout with
 uncommitted changes is refused, since what it timed would be no commit of
 `labs`. It writes nothing into the checkout and reaches no network: the
 `labs` side runs as `deno run --frozen --cached-only --no-check` with the
@@ -839,8 +842,8 @@ short and long, of ASCII, of other characters, and with unpaired surrogates
 (`string-<kind>`). Fabrival hashes with `.hashUsing('fid1')` under Node;
 `labs` with `ValueHasher.computeHash()` under Deno, its `bytes` and hashes
 made as its `FabricBytes` and `FabricHash`. First each side hashes every
-value once, and the digests are compared: any difference is listed and ends
-the run (status 1) before anything is timed. Then the sides are timed
+value once, and the runner compares the digests: it lists any difference and
+ends the run (status 1) before timing anything. Then it times the sides
 alternately, `--rounds` times (default 3), each in a fresh process, for
 `--time` milliseconds per case (default 1000: a quarter of that to warm up,
 then five runs, whose median is the round's figure). `--only` restricts the

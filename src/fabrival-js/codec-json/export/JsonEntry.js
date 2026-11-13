@@ -5,7 +5,7 @@ import { JsonNode } from '#x/JsonNode';
 
 /**
  * One member of a JSON object as read from the text: its key, the key's
- * token (which says where it starts), and its value.
+ * token (which records where it starts), and its value.
  */
 export class JsonEntry {
   /** @type {string} The key. */

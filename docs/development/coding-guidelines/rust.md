@@ -10,13 +10,12 @@ These apply to the workspace under `src/fabrival-rust`.
 * `cargo clippy --workspace --all-targets` with warnings as errors must pass.
 * `scripts/dev-lint --rust` runs both; `--fix` applies `rustfmt`.
 
-Anything the linter complains about is a problem to be fixed before merging to
-`main`.
+Anything the linter reports is a problem to be fixed before merging to `main`.
 
 ## Documentation
 
 Every public item has a doc comment (`///`), and every crate and module has a
-`//!` header saying what it is for. Use Markdown in doc comments, with `*` for
+`//!` header stating what it is for. Use Markdown in doc comments, with `*` for
 unordered list items.
 
 ## Testing

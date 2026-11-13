@@ -119,7 +119,7 @@ describe('stringify()', () => {
       .toBe('{9:5,A@1:4,a:6,"a.b":3,a.b@1:2,b:1}');
   });
 
-  test('escapes exactly what the manual says', () => {
+  test('escapes exactly what the manual specifies', () => {
     const string = new FabricString('a"b\\c\nd\re\tf\u{0}g\u{7f}h\u{d800}i\u{e9}j\u{1f600}');
     expect(Fval1Stringifier.stringify(string)).toBe('"a\\"b\\\\c\\nd\\re\\tf\\u{0}g\\u{7f}h\\u{d800}i\u{e9}j\u{1f600}"');
     expect(Fval1Stringifier.stringify(new FabricString('\x1b[0m\x1c')))

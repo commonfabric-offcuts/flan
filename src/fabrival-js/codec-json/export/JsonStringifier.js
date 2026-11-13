@@ -26,9 +26,9 @@ import { JsonText } from '#x/JsonText';
  *
  * A value nested deeper than JSON is read (`FormatLimits.MAX_DEPTH` levels,
  * each array and object a level) is refused, so that what is written reads
- * back: the depth is counted down as the layout descends, and the container
- * that would pass the limit is refused before any of its text is written.
- * The layout is recursive, so a value within the limit is written with the
+ * back: the layout counts the depth down as it descends, and refuses the
+ * container that would pass the limit before writing any of its text. The
+ * layout is recursive, so it writes a value within the limit with the
  * engine's call stack.
  */
 export class JsonStringifier {

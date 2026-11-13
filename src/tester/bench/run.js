@@ -8,7 +8,7 @@
  * what it writes. A reading case (`kind: 'read'`) writes each document once,
  * with its own `write` function (a stream document's values one per line),
  * optionally converts that text with its `prepare` function (to bytes, say),
- * and is timed reading it back with its `read` function, which is told
+ * and is timed reading it back with its `read` function, which also takes
  * whether the document is a stream. A call case (`kind: 'call'`) is a
  * micro-benchmark, not timed over the documents: it has its own named
  * inputs, and a `run` function that calls the code under test on one input a
@@ -25,9 +25,9 @@
  * reports, on a line of its own, the heap in use after a collection forced
  * once the read is done, with what it read still held. A case of
  * any kind which is not available where it runs (needing a host feature
- * that is absent, say) says why in its `skipped`, and is reported as
- * skipped. A writing or reading case whose text is JSON says so (`json`),
- * and is reported as skipped for each document that JSON cannot carry (see
+ * that is absent, say) gives the reason in its `skipped`, and is reported
+ * as skipped. A writing or reading case whose text is JSON sets `json`, and
+ * is reported as skipped for each document that JSON cannot carry (see
  * `documents.js`).
  * Usage: `node run.js <tree-dir>
  * [--time=<ms>] [--only=<text>] [--styled] [--dump=<dir>]`, where
@@ -122,7 +122,7 @@ async function importFrom(treeDir, ...path) {
  *   `retained` set hands what it read to `keep`, the third argument of
  *   `run`, and is also reported as the heap in use after a collection, with
  *   that still held. A case of any kind that is not available
- *   here has `skipped`, saying why, in place of what it would time; a
+ *   here has `skipped`, giving the reason, in place of what it would time; a
  *   writing or reading case whose text is JSON has `json` set, and is
  *   skipped for each document that JSON cannot carry.
  */
@@ -217,7 +217,7 @@ function timeOf(fn, time) {
 
 /**
  * @type {number} How many calls each timed run of a call case makes, unless
- * the case says otherwise.
+ * the case gives its own `callsPerRun`.
  */
 const CALLS_PER_RUN = 1000;
 
@@ -363,8 +363,8 @@ function memoryInputsOf(benchCase, docs, only) {
     .map((doc) => {
       const text = doc.values.map((v) => write(v)).join('\n');
 
-      // Made flat now, so that the read does not flatten it, and the pieces
-      // it frees then do not count against what the read retains.
+      // We flatten the text here, so that the read does not, and so that the
+      // pieces flattening frees do not count against what the read retains.
       consume(text);
 
       return {

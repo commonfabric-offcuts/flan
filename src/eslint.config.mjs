@@ -171,7 +171,7 @@ const semanticRules = {
   'symbol-description': 'error'
 };
 
-// Specific modules, globals, etc. that we don't want to use in this project.
+// Modules, globals, and so on that this project does not use.
 
 const allNodeCoreModules = [
   'assert', 'async_hooks', 'buffer', 'child_process', 'cluster',
@@ -301,11 +301,11 @@ const disallowedSyntaxLibrary = {
 
 // `@this/data-model`'s `FabricArray` stores its elements in a JS array with
 // holes, which may be billions of slots long, and is the only code that
-// touches that storage (it is `#private`). In its file, none of the
-// constructs that walk every index (and so cost per slot) or read a hole as
-// `undefined`: array iteration and copying methods, `Array.from()`,
+// touches that storage (it is `#private`). In its file, these rules forbid
+// the constructs that walk every index (and so cost per slot) or read a hole
+// as `undefined`: array iteration and copying methods, `Array.from()`,
 // `Object.entries()` and `Object.values()`, spread, `for...of`, `for...in`,
-// and array destructuring. The storage is visited by index or through
+// and array destructuring. The class visits the storage by index or through
 // `Object.keys()`. See the class header.
 const holeyArrayMethods =
   'at|concat|copyWithin|entries|every|fill|filter|find|findIndex|findLast'
@@ -331,7 +331,7 @@ const holeyArraySyntax = [
 //   <https://github.com/google/closure-compiler/wiki/Types-in-the-Closure-Type-System>
 const jsdocRules = {
   // TypeScript's built-in utility and library types that the JSDoc uses; the
-  // plugin does not know them on its own.
+  // plugin does not define them itself.
   'jsdoc/no-undefined-types': [
     'warn',
     {
@@ -813,8 +813,8 @@ const localPlugin = {
 // each package: `export/` and `private/` (runtime-neutral library code) with an
 // `index.js` entry point, `bin/` (CLI entry points, Node), `test/` (Jest-style
 // unit tests), and `bench/` (benchmark cases, runtime-neutral like the library
-// files they exercise). `tester/` is test tooling, not a product tree; it is
-// covered separately below, though its own `test/` is treated like any other.
+// files they exercise). `tester/` is test tooling, not a product tree; a block
+// below covers it, and its own `test/` gets the rules of any other.
 const jsTrees = ['fabrival-js', 'fabrival-js-wasm'];
 const inTrees = (pattern) => jsTrees.map((tree) => `${tree}/${pattern}`);
 
@@ -939,8 +939,8 @@ export default [
     }
   },
 
-  // CLI and other Node-hosted files. A CLI writes to the console, so that is
-  // allowed here.
+  // CLI and other Node-hosted files. A CLI writes to the console, so these
+  // files may use it.
   {
     files: inTrees('*/bin/**/*.{js,mjs,cjs}'),
     languageOptions: {

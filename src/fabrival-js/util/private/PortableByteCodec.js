@@ -4,7 +4,8 @@
  * `Hex`, and `TwosComplement` use where the host has no `Uint8Array`
  * base64 and hex methods, and for values small enough that calling those
  * costs more than it saves (see `HostByteCodec`). Each decoder reports
- * text outside its syntax as `null`, and leaves saying why to its caller.
+ * text outside its syntax as `null`, and leaves the reason for its caller
+ * to report.
  *
  * Based on `labs` `base/bytes/src/base64url.ts` (the Common Fabric `labs`
  * project): the alphabet and its reverse-lookup table, and
@@ -14,9 +15,9 @@
  * a time.
  *
  * The decoders take a whole group (four base64url digits, or two hex
- * digits) per step: each digit is looked up in a table, the group's values
- * are combined with OR, and one test on the combination finds an invalid
- * digit anywhere in the group. That technique is the one of Nick
+ * digits) per step: they look each digit up in a table, combine the group's
+ * values with OR, and test the combination once to find an invalid digit
+ * anywhere in the group. That technique is the one of Nick
  * Galbreath's `modp_b64` and `modp_b16` decoders, in his `stringencoders`
  * library (https://github.com/client9/stringencoders, `src/modp_b64.c` and
  * `src/modp_b16.c`; MIT license). The code here is not a port of them: they
@@ -115,7 +116,7 @@ export class PortableByteCodec {
 
     // Four digits (24 bits, three bytes) at a time, with one validity test
     // for the group, as `modp_b64` does (see the class header). A code of
-    // 128 or more reads as `undefined` from the table, so codes are checked
+    // 128 or more reads as `undefined` from the table, so we check codes
     // along with values.
     for (; i < whole; i += 4) {
       const c0 = text.charCodeAt(i);
@@ -192,7 +193,7 @@ export class PortableByteCodec {
 
     // Two digits at a time, with one validity test for the pair, as
     // `modp_b16` does (see the class header). As in `decodeBase64url()`,
-    // codes of 128 or more are checked along with values.
+    // we check codes of 128 or more along with values.
     for (let at = 0, i = 0; i < length; at++, i += 2) {
       const c0 = text.charCodeAt(i);
       const c1 = text.charCodeAt(i + 1);

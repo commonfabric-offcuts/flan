@@ -344,7 +344,7 @@ describe('the hand scanner', () => {
 
     // The scanner answers for many of them itself, and the regexes for many
     // others (more than half of them start with something other than a
-    // letter): so both sides were tested.
+    // letter): so the test covers both sides.
     expect(answered).toBeGreaterThan(all.length / 3);
     expect(answered).toBeLessThan(all.length - 1000);
   });
