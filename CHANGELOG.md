@@ -46,6 +46,10 @@ Changelog
   indented (about 310 and 390 before), and writing large values of many
   small parts is up to 38% faster. Documents of long strings write 1 to 4%
   slower.
+* **Library**: the FVAL1 layout is `Fval1Writer`, a writer over an output
+  sink (optionally given a depth limit and a way of writing tags).
+  `Fval1Stringifier` and `DebugStringifier` are classes of static methods
+  only, and `DebugStringifier` is not a subclass of `Fval1Stringifier`.
 
 ## 0.1.0 (2026-10-31)
 
