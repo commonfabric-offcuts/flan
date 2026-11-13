@@ -145,7 +145,7 @@ describe('Options', () => {
       .toThrow(FabrivalArgumentError);
   });
 
-  test('rejects a bad part', () => {
+  test('throws an argument error for a bad part', () => {
     const good = {
       readFormat: ReadFormat.parse('fvj1'), writeFormat: WriteFormat.parse('fvj1'),
       readFrom: [], values: ['1'], expression: 'value'
@@ -186,7 +186,7 @@ describe('Source', () => {
     expect(Object.isFrozen(file)).toBe(true);
   });
 
-  test('rejects bad parts', () => {
+  test('throws an argument error for bad parts', () => {
     expect(() => new Source('x', 'a', 'b', true))
       .toThrow(FabrivalArgumentError);
     expect(() => new Source('x', null, null, true))

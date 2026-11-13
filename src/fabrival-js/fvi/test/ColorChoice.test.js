@@ -20,7 +20,7 @@ describe('ColorChoice', () => {
 
   test.each([
     'off:16', 'never', 'on:24', 'on:', ':rgb', 'ON', 'auto:truecolor', ''
-  ])('rejects the malformed form %j', (text) => {
+  ])('returns `null` for the malformed form %j', (text) => {
     expect(ColorChoice.parse(text)).toBeNull();
   });
 

@@ -42,7 +42,7 @@ describe('parse()', () => {
     ['a_b'],
     ['value.1abc'],
     ['value[1 2]']
-  ])('rejects %s', (text) => {
+  ])('throws a syntax error for %s', (text) => {
     expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
   });
 
@@ -87,7 +87,7 @@ describe('parseList()', () => {
       .toBe(5n);
   });
 
-  test('rejects an empty list or an empty element, with a location', () => {
+  test('throws a syntax error for an empty list or an empty element, with a location', () => {
     expect(() => Expression.parseList(''))
       .toThrow('1:1: Expected a variable or a literal.');
     expect(() => Expression.parseList(';value'))
@@ -284,7 +284,7 @@ describe('literal bases', () => {
     ${'(1).'}     | ${'1:5: Expected an identifier or a string.'}
     ${'((1)'}     | ${'1:5: Expected `[`, `.`, or `)`.'}
     ${'(1))'}     | ${'1:4: Unexpected token `)`; expected `[`, `.`, or end of expression.'}
-  `('rejects $text with $message', ({ text, message }) => {
+  `('throws a syntax error for $text: $message', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(FabrivalSyntaxError);
     expect(() => Expression.parse(text)).toThrow(message);
   });
@@ -491,7 +491,7 @@ describe('evaluate()', () => {
     expect(() => evaluate('value [ 5 ]', '[1]')).toThrow('In step `[ 5 ]`: Index 5 out of range (length 1).');
   });
 
-  test('rejects a non-value', () => {
+  test('throws an argument error for a non-value', () => {
     expect(() => Expression.parse('value').evaluate(1n)).toThrow(FabrivalArgumentError);
   });
 
@@ -657,7 +657,7 @@ describe('`.hash`', () => {
       .toThrow('In step `.hash()`: Cannot call `.hash()` on a value of type `array`.');
   });
 
-  test('rejects an unknown default algorithm as a caller error', () => {
+  test('throws an argument error for an unknown default algorithm', () => {
     expect(() => withDefault('value.hash', '1', 'md5'))
       .toThrow(FabrivalArgumentError);
     expect(() => withDefault('value.hash', '1', 'md5'))

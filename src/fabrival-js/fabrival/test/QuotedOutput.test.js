@@ -35,7 +35,7 @@ describe('QuotedOutput', () => {
     expect(different.actual).toBe('b');
   });
 
-  test('rejects an expectation that is not one string value', () => {
+  test('throws for an expectation that is not one string value', () => {
     expect(() => quoted.contentOf(bytes('123'))).toThrow('Not a string value');
     expect(() => quoted.contentOf(bytes('"a" "b"'))).toThrow('Not a single value');
     expect(() => quoted.contentOf(bytes('"unterminated'))).toThrow('Not a single value');

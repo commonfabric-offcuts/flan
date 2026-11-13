@@ -1,6 +1,7 @@
 #
-# Generated from the labs FVJ1 conformance fixture: the texts it refuses.
-# Regenerate with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture: the texts it marks
+# `refused`, whose reading is an error. Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 #

@@ -67,7 +67,7 @@ describe('wrap()', () => {
     expect(unwrap(lines)).toBe(`"${'ab '.repeat(20)}"`);
   });
 
-  test('rejects what is not a one-line literal', () => {
+  test('throws for what is not a one-line literal', () => {
     expect(() => QuotedOutput.wrap('abc')).toThrow('Not a string literal.');
     expect(() => QuotedOutput.wrap('"')).toThrow('Not a string literal.');
     expect(() => QuotedOutput.wrap('"x"', 3)).toThrow('at least 4');

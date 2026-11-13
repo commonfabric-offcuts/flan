@@ -15,7 +15,7 @@ describe('SpanKind', () => {
     expect(Object.isFrozen(SpanKind.ALL)).toBe(true);
   });
 
-  test('finds a kind by name, and rejects an unknown one', () => {
+  test('finds a kind by name, and throws an argument error for an unknown one', () => {
     expect(SpanKind.forName('string')).toBe(SpanKind.STRING);
     expect(SpanKind.forName('whitespace')).toBe(SpanKind.WHITESPACE);
     expect(() => SpanKind.forName('florp')).toThrow(FabrivalArgumentError);

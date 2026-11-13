@@ -20,12 +20,12 @@ describe('ArgFormat', () => {
     ${'fval1:'}        | ${'`--arg-format` takes no variants: `fval1:`.'}
     ${'fval1:compact'} | ${'`--arg-format` takes no variants: `fval1:compact`.'}
     ${'string:multi'}  | ${'`--arg-format` takes no variants: `string:multi`.'}
-  `('rejects `$text`', ({ text, message }) => {
+  `('throws an argument error for `$text`', ({ text, message }) => {
     expect(() => ArgFormat.parse(text)).toThrow(FabrivalArgumentError);
     expect(() => ArgFormat.parse(text)).toThrow(message);
   });
 
-  test('rejects a non-string', () => {
+  test('throws an argument error for a non-string', () => {
     expect(() => ArgFormat.parse(null)).toThrow(FabrivalArgumentError);
   });
 });

@@ -203,7 +203,7 @@ describe('TwosComplement', () => {
     expect(TwosComplement.isMinimal(bytes(...input))).toBe(minimal);
   });
 
-  test('rejects bad arguments', () => {
+  test('throws an argument error for bad arguments', () => {
     expect(() => TwosComplement.fromBigint(5)).toThrow(FabrivalArgumentError);
     expect(() => TwosComplement.toBigint([5])).toThrow(FabrivalArgumentError);
     expect(() => TwosComplement.toBigint(bytes()))

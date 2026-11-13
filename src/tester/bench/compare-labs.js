@@ -150,7 +150,7 @@ function labsCommitOf(labsDir) {
   const status = run('git', ['-C', labsDir, 'status', '--porcelain']);
 
   if (status !== '') {
-    console.error('Refusing a `labs` checkout with uncommitted changes '
+    console.error('Not timing a `labs` checkout with uncommitted changes '
       + `(what is timed would be no commit): ${labsDir}`);
     return null;
   }

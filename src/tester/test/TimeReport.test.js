@@ -99,7 +99,7 @@ describe('constructor', () => {
     ${1.5}
     ${Number.NaN}
     ${'12'}
-  `('rejects $maxRss', ({ maxRss }) => {
+  `('throws for $maxRss', ({ maxRss }) => {
     expect(() => new TimeReport(maxRss)).toThrow();
   });
 });

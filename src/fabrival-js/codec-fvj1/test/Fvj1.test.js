@@ -253,7 +253,7 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:"a\\tb"'}                          | ${'1:8: Control character in a string must be escaped.'}
     ${'fvj1:1 2'}                              | ${'1:8: Unexpected token `2`; expected end of input after the value.'}
     ${'fvj1:'}                                 | ${'1:6: Expected a value.'}
-  `('rejects $text', ({ text, message }) => {
+  `('throws a syntax error for $text', ({ text, message }) => {
     const unescaped = text.replace('\\t', '\t');
     const error = thrownBy(() => Fvj1Parser.parseOne(unescaped));
     expect(error).toBeInstanceOf(FabrivalSyntaxError);

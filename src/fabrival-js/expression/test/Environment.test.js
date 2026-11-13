@@ -53,7 +53,7 @@ describe('Environment', () => {
       .toBe(true);
   });
 
-  test('rejects a name which is not an identifier, and a non-value', () => {
+  test('throws an argument error for a name which is not an identifier, and a non-value', () => {
     for (const name of ['', 'a_b', '1a', 'Tag@1', 'a-b', 7, null]) {
       expect(() => Environment.EMPTY.with(name, new FabricInteger(1n)))
         .toThrow(FabrivalArgumentError);

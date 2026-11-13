@@ -126,7 +126,7 @@ describe('DebugStringifier', () => {
     }
   });
 
-  test('rejects a non-value', () => {
+  test('throws an argument error for a non-value', () => {
     expect(() => DebugStringifier.stringify(1n)).toThrow(FabrivalArgumentError);
     expect(() => DebugStringifier.spans('x')).toThrow(FabrivalArgumentError);
   });

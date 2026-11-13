@@ -121,7 +121,7 @@ describe('Utf8Decoder', () => {
     }
   });
 
-  test('`finish()` rejects a dangling partial sequence', () => {
+  test('`finish()` throws a syntax error for a dangling partial sequence', () => {
     const decoder = new Utf8Decoder();
 
     expect(decoder.decode(bytes(0xc3))).toBe('');
@@ -129,7 +129,7 @@ describe('Utf8Decoder', () => {
       .toThrow('1:1: Invalid UTF-8 byte sequence at byte 0.');
   });
 
-  test('rejects a non-array chunk', () => {
+  test('throws an argument error for a non-array chunk', () => {
     expect(() => new Utf8Decoder().decode('abc'))
       .toThrow(FabrivalArgumentError);
   });
@@ -143,7 +143,7 @@ describe('Utf8Decoder', () => {
     expect(() => decoder.finish()).toThrow(FabrivalArgumentError);
   });
 
-  test('rejects a non-string path', () => {
+  test('throws an argument error for a non-string path', () => {
     expect(() => new Utf8Decoder(5)).toThrow(FabrivalArgumentError);
   });
 });

@@ -45,7 +45,7 @@ describe('DefaultPalette', () => {
       .toStrictEqual(kindsOf(DefaultPalette.LIGHT));
   });
 
-  test('rejects an unknown mode', () => {
+  test('throws an argument error for an unknown mode', () => {
     expect(() => DefaultPalette.forMode('auto')).toThrow(FabrivalArgumentError);
     expect(() => DefaultPalette.forMode('')).toThrow(FabrivalArgumentError);
   });

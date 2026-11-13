@@ -57,7 +57,7 @@ describe('HashSha256', () => {
       `Cannot hash a value of type \`${typeName}\` with \`sha256\`.`);
   });
 
-  test('rejects a non-value', () => {
+  test('throws an argument error for a non-value', () => {
     expect(() => HashSha256.hash(null)).toThrow(FabrivalArgumentError);
     expect(() => HashSha256.hash(new Uint8Array(1)))
       .toThrow(FabrivalArgumentError);

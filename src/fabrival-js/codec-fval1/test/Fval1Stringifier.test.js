@@ -261,11 +261,11 @@ describe('stringify()', () => {
     expect(Fval1Parser.parseOne(indented).equals(value)).toBe(true);
   });
 
-  test('rejects an unknown format', () => {
+  test('throws an argument error for an unknown format', () => {
     expect(() => Fval1Stringifier.stringify(new FabricInteger(1n), 'pretty')).toThrow(FabrivalArgumentError);
   });
 
-  test('rejects a non-value', () => {
+  test('throws an argument error for a non-value', () => {
     expect(() => Fval1Stringifier.stringify(1n)).toThrow(FabrivalArgumentError);
     expect(() => Fval1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
   });
@@ -520,7 +520,7 @@ describe('spans()', () => {
     ]);
   });
 
-  test('rejects an unknown format', () => {
+  test('throws an argument error for an unknown format', () => {
     expect(() => Fval1Stringifier.spans(Fval1Parser.parseOne('1'), 'florp'))
       .toThrow(FabrivalArgumentError);
   });

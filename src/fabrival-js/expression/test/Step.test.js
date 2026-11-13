@@ -49,7 +49,7 @@ describe('Step.method()', () => {
     expect(() => Step.getter('.f', 'f').args).toThrow(FabrivalArgumentError);
   });
 
-  test('rejects non-value arguments and mismatched parts', () => {
+  test('throws an argument error for non-value arguments and mismatched parts', () => {
     const notValues = [1n];
 
     expect(() => Step.method('.f(1)', 'f', notValues))

@@ -53,14 +53,15 @@ one format below, and every file begins with a header comment stating what it
 demonstrates. `<what>` names that too. Five names recur: `round-trips`
 (canonical text is stable in both output forms), `conversions` (non-canonical
 input and the canonical output it produces), `rejects` (texts that are syntax
-errors, with the errors), `refusals` (values that read fine and that are an
-error to write, with the errors), and `accessors` (accessors and methods
-evaluated against values of the area, successes and runtime errors together, one
-file section per value). Where an area tests something else, the name states
-what: `comments-parsing`, `method-calls`, `series-reading`, `tty-fvj1`, and so
-on. The generated areas under `labs/` are the exception: their files are
-numbered in fixture order, and each file's header names the fixture entry it
-came from.
+errors: each command reading one expects the error on stderr and a nonzero exit
+status), `refusals` (values that read fine and that are an error to write, with
+the error on stderr and a nonzero exit status), and `accessors` (accessors and
+methods evaluated against values of the area, successes and runtime errors
+together, one file section per value). Where an area tests something else, the
+name states what: `comments-parsing`, `method-calls`, `series-reading`,
+`tty-fvj1`, and so on. The generated areas under `labs/` are the exception:
+their files are numbered in fixture order, and each file's header names the
+fixture entry it came from.
 
 ## Case files
 

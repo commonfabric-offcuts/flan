@@ -64,7 +64,7 @@ describe('constructor', () => {
     ${['a', NaN, 'MB/s']}
     ${['a', Infinity, 'MB/s']}
     ${['a', 1, '']}
-  `('rejects $args', ({ args }) => {
+  `('throws for $args', ({ args }) => {
     expect(() => new BenchFigure(args[0], args[1], args[2])).toThrow();
   });
 });

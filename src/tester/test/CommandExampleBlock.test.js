@@ -92,7 +92,7 @@ describe('allIn()', () => {
     ${'a marker before a non-example'}     | ${['<!-- examples: skip: x -->', '```', 'text', '```']}
     ${'output after a blank line'}         | ${['```', '$ fvi', 'a', '', 'b', '```']}
     ${'a command continuing past the end'} | ${['```', '$ fvi \'a', '```']}
-  `('rejects $what', ({ lines }) => {
+  `('throws for $what', ({ lines }) => {
     expect(() => blocksOf(lines)).toThrow(/^page\.md:\d+: /);
   });
 });

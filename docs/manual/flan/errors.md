@@ -10,9 +10,9 @@ located, and the exact text of every message.
 The texts are part of the specification. An implementation must produce them
 exactly, character for character, so that a user (or a test) sees the same
 report from every implementation. The [conformance suite](../../../conformance)
-checks them: a reject case may state the expected syntax error and an `error`
-access line may state the expected runtime error, and an implementation must
-match both.
+checks them: a case whose command must fail (a nonzero exit status) may state
+the expected syntax error on stderr, and an `error` access line may state the
+expected runtime error, and an implementation must match both.
 
 An implementation also reports misuse of its own programming interface, such as
 an argument of the wrong host-language type, in whatever way is idiomatic for

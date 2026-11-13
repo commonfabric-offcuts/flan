@@ -34,7 +34,7 @@ describe('of()', () => {
     ${[Number.POSITIVE_INFINITY]}
     ${['1']}
     ${null}
-  `('rejects $values', ({ values }) => {
+  `('throws for $values', ({ values }) => {
     expect(() => SampleSummary.of(values)).toThrow();
   });
 });

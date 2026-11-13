@@ -46,7 +46,7 @@ describe('non-graphic unexpected characters', () => {
 });
 
 describe('parseOne()', () => {
-  test('rejects empty input', () => {
+  test('throws a syntax error for empty input', () => {
     expect(() => Fval1Parser.parseOne('')).toThrow(FabrivalSyntaxError);
     expect(() => Fval1Parser.parseOne('  // just a comment\n')).toThrow(FabrivalSyntaxError);
   });
@@ -58,7 +58,7 @@ describe('parseOne()', () => {
     expect([...Fval1Parser.parseStream('fval1:1 fval1: 2 3')].length).toBe(3);
   });
 
-  test('rejects any other format prefix, and a prefix with no value', () => {
+  test('throws a syntax error for any other format prefix, and a prefix with no value', () => {
     expect(() => Fval1Parser.parseOne('fval2: 1'))
       .toThrow('1:1: Unknown format prefix `fval2:`.');
     expect(() => Fval1Parser.parseOne('fval:[1]'))
@@ -71,7 +71,7 @@ describe('parseOne()', () => {
       .toThrow(FabrivalSyntaxError);
   });
 
-  test('rejects more than one value', () => {
+  test('throws a syntax error for more than one value', () => {
     expect(() => Fval1Parser.parseOne('1 2')).toThrow(FabrivalSyntaxError);
     expect(() => Fval1Parser.parseOne('[1][2]')).toThrow(FabrivalSyntaxError);
   });
@@ -269,7 +269,7 @@ describe('parseOne()', () => {
     ['{ a @ 1: 2 }'],
     ['( : X: 1 ]'],
     ['#0b64 [x: AA =]']
-  ])('rejects %s', (text) => {
+  ])('throws a syntax error for %s', (text) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
 
@@ -516,7 +516,7 @@ describe('primitive form, over the type registry', () => {
     undefined:    'undefined'
   };
 
-  test('parses every type that has the form, and rejects every one that lacks it', () => {
+  test('parses every type that has the form, and throws a syntax error for every one that lacks it', () => {
     for (const typeName of BaseFabricValue.typeNames) {
       const text = `##${typeName}(${SAMPLES[typeName] ?? '1'})`;
 
@@ -586,7 +586,7 @@ describe('control characters in strings', () => {
     ${'"\x7f"'}          | ${'1:2: Unescaped control character `\\u{7f}` in string.'}
     ${'"ab\x00"'}        | ${'1:4: Unescaped control character `\\u{0}` in string.'}
     ${'[1,\n "x\x1fy"]'} | ${'2:4: Unescaped control character `\\u{1f}` in string.'}
-  `('rejects a raw control character: $message', ({ text, message }) => {
+  `('throws a syntax error for a raw control character: $message', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
   });
@@ -737,7 +737,7 @@ describe('the `errors` read option', () => {
     }
   });
 
-  test('rejects an unknown option or value', () => {
+  test('throws an argument error for an unknown option or value', () => {
     expect(() => Fval1Parser.parseOne('1', null, { errors: 'none' }))
       .toThrow('Option `errors` must be `located` or `minimal`; got `none`.');
     const unknown = /** @type {*} */ ({ colors: true });

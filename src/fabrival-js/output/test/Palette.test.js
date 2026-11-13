@@ -144,7 +144,7 @@ describe('Palette', () => {
     expect(type?.unsets('dim')).toBe(false);
   });
 
-  test('rejects a malformed palette record, by message', () => {
+  test('throws an argument error for a malformed palette record, by message', () => {
     const bad = (text, message) => {
       expect(() => Palette.fromValue(parse(text))).toThrow(message);
     };

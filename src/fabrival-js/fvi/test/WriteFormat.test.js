@@ -86,7 +86,7 @@ describe('WriteFormat', () => {
     ${'json:compact,prefixed'}        | ${'`json` does not take the `prefixed` variant (`jsonc` does).'}
     ${'debug:prefixed'}               | ${'`debug` does not take the `prefixed` variant.'}
     ${'debug:compact,prefixed'}       | ${'`debug` does not take the `prefixed` variant.'}
-  `('rejects `$text`', ({ text, message }) => {
+  `('throws an argument error for `$text`', ({ text, message }) => {
     expect(() => WriteFormat.parse(text)).toThrow(FabrivalArgumentError);
     expect(() => WriteFormat.parse(text)).toThrow(message);
   });
