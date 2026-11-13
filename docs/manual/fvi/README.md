@@ -88,9 +88,9 @@ Terminal output (see [terminal output](./fvi-tty.md) for all of these):
   absent, a width taken from the terminal is clamped to that range. See
   [the output width](./fvi-tty.md#the-output-width).
 
-The first non-option argument is an expression list (one or more expressions
-separated by `;`) to evaluate against each value, unless `--load-from` names
-a file holding it. Passing no expression is the same as passing `value`.
+The first non-option argument is an expression list (one or more expressions,
+one per line or separated by `;`) to evaluate against each value, unless
+`--load-from` names a file holding it. Passing no expression is the same as passing `value`.
 
 ## Input
 
@@ -338,7 +338,8 @@ from values written on the command line:
 $ fvi --no-read '[1, 2, 3].length'
 3
 
-$ fvi --no-read --write-format=compact '"漢字".displayWidth; { a: [1, 2] }["a"]'
+$ fvi --no-read --write-format=compact '"漢字".displayWidth
+{ a: [1, 2] }["a"]'
 4
 [1,2]
 ```
@@ -392,9 +393,10 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 ## Expressions
 
 The first non-option command-line argument is an expression list, one or more
-expressions separated by `;` (a single `;` is allowed at the end), to evaluate
-against each value that was read; the arguments after it are the expression's
-[arguments](#arguments). (With `--load-from`, the list comes from a file
+expressions, one per line or separated by `;` (as the Flan page's
+[expression lists](../flan/README.md#expression-lists) section describes), to
+evaluate against each value that was read; the arguments after it are the
+expression's [arguments](#arguments). (With `--load-from`, the list comes from a file
 instead; see [below](#loading-the-program-from-a-file).) The expression list is
 the program, written in [Flan](../flan/README.md): its literals are FVAL1's,
 plus the tags FVAL1 refuses, so a program can make a value that no FVAL1 input
@@ -470,7 +472,7 @@ suffix `.flan` by convention; `fvi` does not check it.
 ```
 $ cat prog.flan
 // The type of each value, then the arguments.
-value.type;
+value.type
 globals.args
 
 $ fvi --write-format=compact --load-from=prog.flan a --b <<<'[1, 2]'

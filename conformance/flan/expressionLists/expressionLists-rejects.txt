@@ -1,0 +1,261 @@
+#
+# Expression lists the parser refuses, where line breaks bear on it.
+#
+
+value.fval:
+{ a: [1, 2], b: "xy" }
+--
+
+#
+# A line that begins with `.` does not continue the expression before it:
+# that expression has ended, and a `.` cannot begin one.
+#
+
+leadingDot.flan:
+value
+  .size
+--
+
+$ fvi --load-from=leadingDot.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: leadingDot.flan:2:3: Unexpected token `.`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+leadingDotAfterLiteral.flan:
+[1, 2]
+.length
+--
+
+$ fvi --load-from=leadingDotAfterLiteral.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: leadingDotAfterLiteral.flan:2:1: Unexpected token `.`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# An expression that is incomplete at a line break outside every delimiter
+# is an error there, as at the end of the text.
+#
+
+trailingDot.flan:
+value.
+  size
+--
+
+$ fvi --load-from=trailingDot.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: trailingDot.flan:1:7: Expected an identifier or a string.
+Try `fvi --help`.
+--
+exit 2
+
+trailingDotComment.flan:
+value. // The name is on the next line.
+  size
+--
+
+$ fvi --load-from=trailingDotComment.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: trailingDotComment.flan:1:40: Expected an identifier or a string.
+Try `fvi --help`.
+--
+exit 2
+
+instancePayload.flan:
+#T@1
+  (1)
+--
+
+$ fvi --load-from=instancePayload.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: instancePayload.flan:1:5: Expected `(`, `[`, or `{`.
+Try `fvi --help`.
+--
+exit 2
+
+instancePartTag.flan:
+#(@T@1)
+  (1)
+--
+
+$ fvi --load-from=instancePartTag.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: instancePartTag.flan:1:8: Expected `(`, `[`, or `{`.
+Try `fvi --help`.
+--
+exit 2
+
+primitivePayload.flan:
+##epochDay
+  (1)
+--
+
+$ fvi --load-from=primitivePayload.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: primitivePayload.flan:1:11: Expected `(`, `[`, or `{`.
+Try `fvi --help`.
+--
+exit 2
+
+bytesDigits.flan:
+#0x
+  [00]
+--
+
+$ fvi --load-from=bytesDigits.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: bytesDigits.flan:1:4: Expected `[`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# A token that cannot begin an expression, at the start of a line, is an
+# error as the start of one.
+#
+
+closeParen.flan:
+value
+)
+--
+
+$ fvi --load-from=closeParen.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: closeParen.flan:2:1: Unexpected token `)`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# Two expressions on one line need a `;` between them, and a comment with
+# no line break in it does not separate them.
+#
+
+sameLine.flan:
+value.size value.type
+--
+
+$ fvi --load-from=sameLine.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: sameLine.flan:1:12: Unexpected token `value`; expected `[`, `.`, `;`, a line break, or end of expression.
+Try `fvi --help`.
+--
+exit 2
+
+blockComment.flan:
+value.size /* c */ value.type
+--
+
+$ fvi --load-from=blockComment.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: blockComment.flan:1:20: Unexpected token `value`; expected `[`, `.`, `;`, a line break, or end of expression.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# A `;` must follow an expression on its own line: one that begins a line
+# after an expression ended by a line break, a line holding only `;`, a
+# leading `;`, and `;;` are each an empty element.
+#
+
+leadingSemicolon.flan:
+value.size
+; value.type
+--
+
+$ fvi --load-from=leadingSemicolon.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: leadingSemicolon.flan:2:1: Unexpected token `;`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+emptyElement.flan:
+value.size;
+;
+value.type
+--
+
+$ fvi --load-from=emptyElement.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: emptyElement.flan:2:1: Unexpected token `;`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+leading.flan:
+;
+value
+--
+
+$ fvi --load-from=leading.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: leading.flan:1:1: Unexpected token `;`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+doubled.flan:
+value.size;;
+--
+
+$ fvi --load-from=doubled.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: doubled.flan:1:12: Unexpected token `;`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# A program of only comments and blank lines is an empty list.
+#
+
+empty.flan:
+// Nothing here.
+
+--
+
+$ fvi --load-from=empty.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: empty.flan:3:1: Expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# Parentheses hold one expression, never a list, so a line break inside them
+# ends nothing.
+#
+
+parenList.flan:
+(value.size
+value.type)
+--
+
+$ fvi --load-from=parenList.flan < value.fval
+--
+stderr:
+fvi: Invalid expression: parenList.flan:2:1: Unexpected token `value`; expected `[`, `.`, or `)`.
+Try `fvi --help`.
+--
+exit 2

@@ -10,7 +10,7 @@ value.fval:
 
 prog.flan:
 // The type of each value, then the arguments.
-value.type;
+value.type
 globals.args
 --
 
@@ -71,7 +71,7 @@ $ fvi --read-value='{ a: 1 }' --write-format=compact --load-from=prog.flan z
 #
 
 bad.flan:
-value.type;
+value.type
 value[
 --
 

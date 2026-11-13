@@ -1,0 +1,209 @@
+#
+# Line breaks in an expression list: outside every delimiter, a line break
+# that is not inside a comment ends the expression. Inside a delimiter, or
+# inside a block comment, a line break is whitespace, so an expression is
+# continued across lines by putting it in parentheses. Most programs here
+# are files, given with `--load-from`.
+#
+
+value.fval:
+{ a: [1, 2], b: "xy" }
+--
+
+#
+# One expression per line.
+#
+
+lines.flan:
+value["a"]
+value["b"]
+value.size
+--
+
+$ fvi --write-format=compact --load-from=lines.flan < value.fval
+[1,2]
+"xy"
+2
+--
+
+#
+# A line that begins with `[` or `(` begins a new expression: it is not a
+# bracket step, nor a call of the method named on the line before, which is
+# a getter here, and no type has it.
+#
+
+newExpressions.flan:
+value["b"]
+["b"]
+value.size
+(1).type
+value.size
+.5
+--
+
+$ fvi --write-format=compact --load-from=newExpressions.flan < value.fval
+"xy"
+["b"]
+2
+@integer
+2
+0.5
+--
+
+noCall.flan:
+value.hashUsing
+(@fid1)
+--
+
+$ fvi --load-from=noCall.flan < value.fval
+--
+stderr:
+fvi: stdin: In step `.hashUsing`: Cannot get `.hashUsing` of a value of type `record`.
+--
+exit 1
+
+#
+# Parentheses continue an expression across lines, one step per line.
+#
+
+chain.flan:
+(value["b"]
+  .length)
+(value
+  .hashUsing(@fid1)
+  .bytes
+  .length)
+--
+
+$ fvi --write-format=compact --load-from=chain.flan < value.fval
+2
+32
+--
+
+#
+# Inside every kind of delimiter a line break is whitespace: a bracket step's
+# key, a parenthesized expression, an array, a record, a part, an instance's
+# and a primitive form's payload, and a method's arguments.
+#
+
+delimiters.flan:
+value[
+  "a"
+][
+  1
+]
+(
+  value
+    ["b"]
+)
+[
+  1,
+  (value
+    .size)
+]
+{
+  n: (value
+    ["b"]),
+  m: void
+}
+#T@1(
+  value
+  .size
+)
+#T@1 [
+  1
+]
+##epochDay(
+  value.size
+)
+value.hashUsing(
+  @fid1
+).bytes.length
+--
+
+$ fvi --write-format=compact --load-from=delimiters.flan < value.fval
+2
+"xy"
+[1,2]
+{n:"xy"}
+#T@1(2)
+#T@1[1]
+##epochDay(2)
+32
+--
+
+#
+# Blank lines and comments may come before, between, and after the
+# expressions. A line break inside a block comment is not one that ends the
+# expression; the one that ends a `//` comment is.
+#
+
+comments.flan:
+// Leading comment.
+
+value.size // The size.
+
+/* A block
+   comment. */
+value /* spans
+lines */ .type
+value["a"] /* one line */ .length
+
+// Trailing comment.
+--
+
+$ fvi --write-format=compact --load-from=comments.flan < value.fval
+2
+@record
+2
+--
+
+#
+# `;` separates expressions that share a line, and may end a line; a single
+# `;` may end the list.
+#
+
+mixed.flan:
+value.size; value.type
+value["b"];
+value["a"]; value["b"].length;
+--
+
+$ fvi --write-format=compact --load-from=mixed.flan < value.fval
+2
+@record
+"xy"
+[1,2]
+2
+--
+
+#
+# Each line break FVAL1 recognizes: `\r\n`, `\r`, and `\n`.
+#
+
+crlf.txt: values
+"value.size\r\nvalue.type\rvalue[\"b\"]\r\n"
+--
+
+$ fvi --write-format=compact --load-from=crlf.txt < value.fval
+2
+@record
+"xy"
+--
+
+#
+# The expression argument may span lines too. (The shell's `$'...'` spells
+# each line break as `\n`; the in-process run does not take that quoting, so
+# these run only through the shell.)
+#
+
+$ fvi --write-format=compact $'value.size\n(value["b"]\n  .length)' < value.fval
+2
+2
+--
+
+$ fvi --no-read --write-format=compact $'[1, 2].length\n(3)\n[4]'
+2
+3
+[4]
+--

@@ -100,7 +100,7 @@ exit 2
 $ fvi '1 2' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:3: Unexpected token `2`; expected `[`, `.`, `;`, or end of expression.
+fvi: Invalid expression: 1:3: Unexpected token `2`; expected `[`, `.`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2
