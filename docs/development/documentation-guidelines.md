@@ -93,6 +93,16 @@ of its own.
   or measured does not describe what the code does, and is written without
   it, where the passive is fine ("The ratio is based on a measurement of
   ...", not "We chose the ratio from ...").
+* What happens, not only that something is turned down. "Refuses" and
+  "rejects" by themselves do not state whether the code throws, returns
+  `null`, or exits with an error status. State the outcome: "throws a syntax
+  error", "returns `null`", "is a runtime error", "exits with status 2".
+  "Rejects" with its manner stated is fine ("rejects it with an exception",
+  "rejects it by returning `null`").
+* A comment at a point in the code states what is true at that point, and
+  then the step: "Every option has now been checked; read the program file",
+  not "We read the program file once every option has been checked", which
+  also reads as a condition.
 * Markdown, wrapped at 80 columns, with `*` for bullets, `_underscores_` for
   italics, and backticks for paths and code.
 * A fenced block whose first line begins with `$ ` is a command example, which

@@ -1,27 +1,19 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "object escape nested
-# in a quote escape" (3-json-encoding.md section 6). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "object escape over
+# the empty record" (3-json-encoding.md section 6). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{"/object":{"/x":1}}}
+fvj1:{"/object":{}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.size; value["/object"].type.string; value["/object"].size' \
-  < value.fvj1
+  'value.type.string; value.size' < value.fvj1
 "record"
-1
-"record"
-1
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["/object"]["/x"]' < \
-  value.fvj1
-fvj1:1
+0
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/quote":{"/object":{"/x":1}}}
+fvj1:{}
 --

@@ -1,27 +1,26 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "problematic value
-# whose tag is not a tag" (3-json-encoding.md section 3, `Problematic@1`).
-# Regenerate with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag over a
+# state that needs decoding" (3-json-encoding.md section 8). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a tag"}}
+fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string' < value.fvj1
+  'value.type.string; value.tag.string; value.payload.type.string; value.payload.size' \
+  < value.fvj1
 "instance"
-"Problematic@1"
+"Future@2"
+"record"
+1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["tag"]; value.payload["state"]; value.payload["error"]' < \
-  value.fvj1
-fvj1:"not a tag"
-fvj1:{"/Undefined@1":null}
-fvj1:"e"
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["x"]' < value.fvj1
+fvj1:{"/Bytes@1":"AQ"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a tag"}}
+fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
 --

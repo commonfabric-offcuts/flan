@@ -1,17 +1,17 @@
 #
 # Generated from the labs FVJ1 conformance fixture, entry "FabricEpochNsec,
-# example 2" (3-json-encoding.md section 3, temporal quantities). Regenerate
+# example 3" (3-json-encoding.md section 3, temporal quantities). Regenerate
 # with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/EpochNsec@1":"AA"}
+fvj1:{"/EpochNsec@1":"_w"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
-fvj1:{"/EpochNsec@1":"AA"}
+fvj1:{"/EpochNsec@1":"_w"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/EpochNsec@1":"AA"}
+fvj1:{"/EpochNsec@1":"_w"}
 --

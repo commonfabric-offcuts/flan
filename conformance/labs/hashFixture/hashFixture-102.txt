@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "record shaped like a
-# quoted record" (2-hash-byte-format.md section 4.13). Regenerate with
+# Generated from the labs hash conformance fixture, entry "link"
+# (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{"/quote":{"/x":1}}}
+fvj1:{"/Link@1":{"id":"of:fid1:ccc"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:p6uzJGnpuTZi3d0zsNRZ8v63zdUG0JZH68l4swmJ92E]
-#0b64[fid1:p6uzJGnpuTZi3d0zsNRZ8v63zdUG0JZH68l4swmJ92E]
+#0b64[fid1:9NTVRIiLQF7rEdQYUJCCbZ5-H6lvypC2BNTimmIYnz0]
+#0b64[fid1:9NTVRIiLQF7rEdQYUJCCbZ5-H6lvypC2BNTimmIYnz0]
 --

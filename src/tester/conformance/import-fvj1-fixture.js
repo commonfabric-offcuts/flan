@@ -102,6 +102,18 @@ const AHEAD_OF_SPEC = new Map([
   // ['<fixture entry name>', '<reason>'],
 ]);
 
+/**
+ * @type {ReadonlyMap<string, string>} The behind-the-spec allowance: fixture
+ * entries, by name, that state a rule of the `labs` specification which this
+ * project does not implement, each with its reason. Each is skipped. Empty
+ * while the two agree; prune an entry when this project implements the rule.
+ */
+const BEHIND_SPEC = new Map([
+  ['regular expression, its type disabled for codecs',
+    '`RegExp@1` is the `regExp` type here, where `labs` reads it as an '
+    + 'instance of an unknown tag']
+]);
+
 /** Thrown to skip a case. */
 class Skip extends Error {}
 
@@ -469,7 +481,7 @@ function runFvi(fvi, args, input) {
  * @param {string} text The FVJ1 text.
  * @returns {?string} The stderr, or `null` if `fvi` accepted the text.
  */
-function refusalOf(fvi, text) {
+function errorOutputOf(fvi, text) {
   const result = runFvi(fvi,
     ['--read-format=fvj1:whole-file', '--write-format=compact'], text);
 
@@ -638,6 +650,10 @@ function main() {
     try {
       checkRequires(c);
 
+      if (BEHIND_SPEC.has(c.name)) {
+        throw new Skip(`behind the specification: ${BEHIND_SPEC.get(c.name)}`);
+      }
+
       if ('patches' in c) {
         throw new Skip('a patched value, which this language does not have');
       } else if ('reencode' in c) {
@@ -663,7 +679,7 @@ function main() {
 
         caseFiles.push(probedCaseOf(fvi, c, checks, reencoded));
       } else if ('refused' in c) {
-        const stderr = refusalOf(fvi, c.text);
+        const stderr = errorOutputOf(fvi, c.text);
         const reason = AHEAD_OF_SPEC.get(c.name);
 
         unseen.delete(c.name);

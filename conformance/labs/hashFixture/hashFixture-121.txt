@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "FabricDurationDay,
-# example 2" (2-hash-byte-format.md section 4.21). Regenerate with
+# Generated from the labs hash conformance fixture, entry "FabricDurationNsec,
+# example 3" (2-hash-byte-format.md section 4.20). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/DurationDay@1":"AA"}
+fvj1:{"/DurationNsec@1":"_w"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:eW4CwtQPtGgYpjyYoI51VrblB3G8gCdVbA5GGHuRCQs]
-#0b64[fid1:eW4CwtQPtGgYpjyYoI51VrblB3G8gCdVbA5GGHuRCQs]
+#0b64[fid1:Zc_s1bXuKLW1kklA8_RlVGRdmwa3FqpEoZMRoy65Tv0]
+#0b64[fid1:Zc_s1bXuKLW1kklA8_RlVGRdmwa3FqpEoZMRoy65Tv0]
 --
