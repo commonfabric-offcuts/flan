@@ -23,7 +23,7 @@
 # Reaches no network. Checks first that the compiler's `npm` packages (as the
 # manifest that `scripts/lib/dev-common.sh` generates and
 # `scripts/lib/typecheck/package-lock.json` pin them) are installed; if not,
-# says so and exits nonzero (`scripts/dev-install-deps` installs them).
+# reports that and exits nonzero (`scripts/dev-install-deps` installs them).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

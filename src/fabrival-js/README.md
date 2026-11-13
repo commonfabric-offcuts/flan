@@ -68,10 +68,10 @@ order, each depending only on those before it:
   manual's `fvi/fvi-tty.md` specifies.
 * `codec-fval1/` (`@this/codec-fval1`): FVAL1, the strict interchange syntax.
   `Fval1Parser` reads it (a `BaseValueParser` adding the document level and
-  refusing any tag outside the tag syntax, quoted tags included);
-  `Fval1Stringifier` writes the output forms (compact and simple indented,
-  optionally prefixed) as text or as spans, and refuses a value with a tag
-  outside the tag syntax.
+  throwing a syntax error for any tag outside the tag syntax, quoted tags
+  included); `Fval1Stringifier` writes the output forms (compact and simple
+  indented, optionally prefixed) as text or as spans, and throws a runtime error
+  for a value with a tag outside the tag syntax.
 * `debug/` (`@this/debug`): the `debug` output form, `DebugStringifier`, a
   subclass of `Fval1Stringifier` which shares its layout and differs only in
   writing every tag (quoting what the unquoted syntax cannot spell), so that
@@ -93,8 +93,9 @@ order, each depending only on those before it:
   over a private `ByteSink`. Nothing registers it on import; `Fabrival.init()`
   does.
 * `hash-sha256/` (`@this/hash-sha256`): `HashSha256`, the `sha256` hash
-  algorithm (the raw `Sha256` digest of a `bytes` value, refusing any other
-  type). Nothing registers it on import; `Fabrival.init()` does.
+  algorithm (the raw `Sha256` digest of a `bytes` value, throwing a runtime
+  error for any other type). Nothing registers it on import; `Fabrival.init()`
+  does.
 * `fabrival/` (`@this/fabrival`): the library's public API; re-exports every
   package above, plus `Fabrival`, whose `init()` a program calls once, and
   whose promise it awaits, before hashing: it registers the hash algorithms,

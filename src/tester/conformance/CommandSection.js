@@ -16,8 +16,8 @@ export class CommandSection {
   #stdout;
 
   /**
-   * @type {?Uint8Array} The expected stderr, or `null` if the case says
-   * nothing about it (in which case it must be empty).
+   * @type {?Uint8Array} The expected stderr, or `null` if the case gives
+   * none (in which case it must be empty).
    */
   #stderr;
 

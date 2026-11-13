@@ -30,11 +30,11 @@ export class Fvj1Decoder {
   //
 
   /**
-   * @type {symbol} What a step of {@link #decode} yields when the innermost
-   * open value wants one of its contents decoded, rather than a finished
-   * value.
+   * @type {symbol} What a step of {@link #decode} yields when the next thing to
+   * do is to decode one of the contents of the innermost open value (its
+   * frame's `next`), rather than a finished value.
    */
-  static #WANTS_VALUE = Symbol('wantsValue');
+  static #DECODE_VALUE = Symbol('decodeValue');
 
   /** @type {ReadonlyArray<string>} The `SpecialNumber@1` states, in order. */
   static #SPECIAL_NUMBERS = Object.freeze(['-0', 'NaN', '+Infinity', '-Infinity']);
@@ -64,13 +64,13 @@ export class Fvj1Decoder {
   static #HOLE_COUNT_MAX_DIGITS = String(FabricArray.MAX_LENGTH).length;
 
   /**
-   * Decodes a node. Arrays, records, and instances are decoded by a loop over
-   * a stack of the ones open, so that the depth decoded is bounded by memory,
-   * not by the engine's call stack. The loop counts the value's levels as
-   * the format does, each array, record, and instance a level (an escape,
-   * `/hole` entry, or standard type's state being none), and refuses one
-   * past `FormatLimits.MAX_DEPTH`, located at the `[` or `{` where its text
-   * starts.
+   * Decodes a node. We decode arrays, records, and instances in a loop over a
+   * stack of the open ones, so that the depth decoded is bounded by memory, not
+   * by the engine's call stack. The loop counts the value's levels as the
+   * format does, each array, record, and instance a level (and an escape,
+   * `/hole` entry, or standard type's state none), and throws a syntax error
+   * for one past `FormatLimits.MAX_DEPTH`, located at the `[` or `{` where its
+   * text starts.
    *
    * @param {JsonNode} node The node.
    * @returns {BaseFabricValue} The value.
@@ -81,7 +81,7 @@ export class Fvj1Decoder {
     let   result = Fvj1Decoder.#begin(node, false, stack);
 
     for (;;) {
-      if (result === Fvj1Decoder.#WANTS_VALUE) {
+      if (result === Fvj1Decoder.#DECODE_VALUE) {
         const top = stack[stack.length - 1];
 
         result = Fvj1Decoder.#begin(
@@ -98,17 +98,17 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Helper for {@link #decode}, which begins decoding a node: a scalar, an
-   * escaped scalar, or a standard type is decoded whole; an array, record,
-   * or instance opens, decoded whole if it holds nothing to decode, and
-   * otherwise pushed.
+   * Helper for {@link #decode}, which begins decoding a node: decodes a
+   * scalar, an escaped scalar, or a standard type whole, and opens an array,
+   * record, or instance, decoding it whole if it holds nothing to decode and
+   * otherwise pushing it.
    *
    * @param {JsonNode} node The node.
    * @param {boolean} literal Whether it is decoded literally, as inside
    *   `/quote`.
    * @param {Array<Fvj1DecodeFrame>} stack The open values.
-   * @returns {BaseFabricValue|symbol} The value, or {@link #WANTS_VALUE} if
-   *   a value opened and wants one of its contents.
+   * @returns {BaseFabricValue|symbol} The value, or {@link #DECODE_VALUE} if a
+   *   value opened and the next step decodes one of its contents.
    */
   static #begin(node, literal, stack) {
     switch (node.kind) {
@@ -141,7 +141,7 @@ export class Fvj1Decoder {
    * @param {boolean} literal Whether its values are decoded literally.
    * @param {Array<Fvj1DecodeFrame>} stack The open values.
    * @returns {BaseFabricValue|symbol} The record, finished, or
-   *   {@link #WANTS_VALUE}.
+   *   {@link #DECODE_VALUE}.
    */
   static #beginRecord(node, entries, literal, stack) {
     const frame = Fvj1Decoder.#open('record', node, literal, stack);
@@ -153,14 +153,14 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Helper for {@link #feed}, which gives an open value the value it wanted
-   * and decodes on.
+   * Helper for {@link #feed}, which gives an open value the value just decoded
+   * for it and decodes on.
    *
    * @param {Fvj1DecodeFrame} frame The open value.
    * @param {BaseFabricValue} value The value.
    * @param {Array<Fvj1DecodeFrame>} stack The open values.
    * @returns {BaseFabricValue|symbol} The open value, finished, or
-   *   {@link #WANTS_VALUE}.
+   *   {@link #DECODE_VALUE}.
    */
   static #feed(frame, value, stack) {
     switch (frame.kind) {
@@ -186,8 +186,8 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Opens an array, a record, or an instance, refusing it if it would be
-   * deeper than `FormatLimits.MAX_DEPTH`.
+   * Opens an array, a record, or an instance, throwing a syntax error if it
+   * would be deeper than `FormatLimits.MAX_DEPTH`.
    *
    * @param {string} kind What opens: `array`, `record`, or `instance`.
    * @param {JsonNode} node The node where its text starts, for the error.
@@ -213,13 +213,13 @@ export class Fvj1Decoder {
 
   /**
    * Decodes an open record's entries from the next one: each scalar value in
-   * place, until a value is anything else (which the record then wants) or
-   * the record is finished.
+   * place, until a value is anything else (which the next step then decodes for
+   * the record) or the record is finished.
    *
    * @param {Fvj1DecodeFrame} frame The record.
    * @param {Array<Fvj1DecodeFrame>} stack The open values.
    * @returns {BaseFabricValue|symbol} The record, finished, or
-   *   {@link #WANTS_VALUE}.
+   *   {@link #DECODE_VALUE}.
    */
   static #recordNext(frame, stack) {
     const entries    = frame.entries;
@@ -232,7 +232,7 @@ export class Fvj1Decoder {
 
       if (scalar === null) {
         frame.next = entry.value;
-        return Fvj1Decoder.#WANTS_VALUE;
+        return Fvj1Decoder.#DECODE_VALUE;
       }
 
       properties.push([entry.key, scalar]);
@@ -263,8 +263,8 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Decodes a number, refusing negative zero: the format writes that value
-   * only as `SpecialNumber@1`.
+   * Decodes a number, throwing a syntax error for negative zero: the format
+   * writes that value only as `SpecialNumber@1`.
    *
    * @param {JsonNode} node The number node.
    * @returns {FabricFloat} The float.
@@ -278,15 +278,15 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Decodes an open array's items from the next one, expanding `/hole` runs
-   * and decoding each scalar element in place, until an element is anything
-   * else (which the array then wants) or the array is finished. Inside
-   * `/quote`, no item is a `/hole` run.
+   * Decodes an open array's items from the next one, expanding `/hole` runs and
+   * decoding each scalar element in place, until an element is anything else
+   * (which the next step then decodes for the array) or the array is finished.
+   * Inside `/quote`, no item is a `/hole` run.
    *
    * @param {Fvj1DecodeFrame} frame The array.
    * @param {Array<Fvj1DecodeFrame>} stack The open values.
    * @returns {BaseFabricValue|symbol} The array, finished, or
-   *   {@link #WANTS_VALUE}.
+   *   {@link #DECODE_VALUE}.
    */
   static #arrayNext(frame, stack) {
     const items   = frame.items;
@@ -312,7 +312,7 @@ export class Fvj1Decoder {
 
       if (scalar === null) {
         frame.next = item;
-        return Fvj1Decoder.#WANTS_VALUE;
+        return Fvj1Decoder.#DECODE_VALUE;
       }
 
       builder.addElement(scalar);
@@ -329,8 +329,8 @@ export class Fvj1Decoder {
    *
    * @param {JsonNode} node The object node.
    * @param {Array<Fvj1DecodeFrame>} stack The open values.
-   * @returns {BaseFabricValue|symbol} The value, or {@link #WANTS_VALUE} if
-   *   a record or instance opened and wants one of its contents.
+   * @returns {BaseFabricValue|symbol} The value, or {@link #DECODE_VALUE} if a
+   *   record or instance opened and the next step decodes one of its contents.
    */
   static #beginObject(node, stack) {
     const reserved = node.entries.find((e) => e.key.startsWith('/'));
@@ -381,7 +381,7 @@ export class Fvj1Decoder {
 
     frame.tag  = new FabricSymbol(tag);
     frame.next = value;
-    return Fvj1Decoder.#WANTS_VALUE;
+    return Fvj1Decoder.#DECODE_VALUE;
   }
 
 
@@ -557,7 +557,7 @@ export class Fvj1Decoder {
     const count = item.entries[0].value;
 
     // We check the count as written, in its token's text, not its value: a
-    // fraction or an exponent is refused even where the value is a whole
+    // fraction or an exponent is a syntax error even where the value is a whole
     // number, as in `2.0`.
     if ((count.kind !== 'number')
         || !Fvj1Decoder.#HOLE_COUNT_REGEX.test(count.token.text)) {
@@ -600,8 +600,8 @@ export class Fvj1Decoder {
 
   /**
    * Converts the bytes of an integer state too many to be converted with no
-   * checks around them, refusing an integer too large for this
-   * implementation.
+   * checks around them, throwing a syntax error for an integer too large for
+   * this implementation.
    *
    * @param {Uint8Array} bytes The minimal two's-complement bytes.
    * @param {JsonNode} state The state node, for errors.

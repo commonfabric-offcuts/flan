@@ -13,20 +13,20 @@ import { Part } from '#p/Part';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
- * A construction, as the base of an expression (or within another
- * construction, or as a method argument), per the manual's Flan page: a
- * compound literal (an array, a record, an instance, or a primitive form) with
- * parenthesized expressions ({@link Part}s) at some of its value positions,
- * directly or within a nested compound literal, which is then a construction
- * itself. A record literal with a `void` entry, `{ <key>: void }`, at any
- * depth, is a construction too. Evaluating it evaluates its parts left to
- * right, each once, in the environment, and builds the value. Its other parts
- * are values, made once when it was parsed. A record built this way may name
- * a key more than once (whether by a literal key or a part), and its entries
- * apply in order, so the last entry for a key decides: a value sets the
- * property, and `void` ({@link Construction.VOID}) removes it, if it is
- * there. (A record literal with neither parts nor `void` entries may not
- * repeat a key; the parser refuses it.)
+ * A construction, as the base of an expression (or within another construction,
+ * or as a method argument), per the manual's Flan page: a compound literal (an
+ * array, a record, an instance, or a primitive form) with parenthesized
+ * expressions ({@link Part}s) at some of its value positions, directly or
+ * within a nested compound literal, which is then a construction itself. A
+ * record literal with a `void` entry, `{ <key>: void }`, at any depth, is a
+ * construction too. Evaluating it evaluates its parts left to right, each once,
+ * in the environment, and builds the value. Its other parts are values, made
+ * once when it was parsed. A record built this way may name a key more than
+ * once (whether by a literal key or a part), and its entries apply in order, so
+ * the last entry for a key wins: a value sets the property, and `void`
+ * ({@link Construction.VOID}) removes it, if it is there. (A record literal
+ * with neither parts nor `void` entries may not repeat a key; a repeat there is
+ * a syntax error.)
  *
  * The parts, by type, are as `@this/parser`'s `BaseValueParser` hands them
  * over (see its `_impl_construct()`): for `array`, the elements, each a value,

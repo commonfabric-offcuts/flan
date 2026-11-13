@@ -29,15 +29,15 @@ export class ValueFrame {
   depth;
 
   /**
-   * @type {?Token} The first token of the value this frame wants next, once
-   * it wants one.
+   * @type {?Token} The first token of the value to parse next for this frame,
+   * once there is one.
    */
   token = null;
 
   /**
-   * @type {?string} The value position of the value this frame wants next,
-   * as `BaseValueParser._impl_parsePart()` names them, or `null` if it is
-   * not one.
+   * @type {?string} The value position of the value to parse next for this
+   * frame, as `BaseValueParser._impl_parsePart()` names them, or `null` if it
+   * is not one.
    */
   position = null;
 
@@ -74,7 +74,7 @@ export class ValueFrame {
   entries = null;
 
   /**
-   * @type {*} The key of the entry whose value is wanted: a string, or a
+   * @type {*} The key of the entry whose value is parsed next: a string, or a
    * part. For a record.
    */
   key = null;

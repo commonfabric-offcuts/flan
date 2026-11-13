@@ -6,15 +6,16 @@
 #
 # JavaScript: ESLint with `src/eslint.config.mjs`, run from its install in
 # `out/lint/` (which `scripts/dev-install-deps` makes; per
-# `docs/development/building.md`, nothing lands outside `out/`). The config file
-# is copied next to that install so that its imports resolve, and ESLint runs
-# with `src/` as the working directory. <path>s are relative to `src/`; the
-# default is every JS tree that exists, plus the config file itself. `--fix`
-# passes through to ESLint. Also runs `src/tester/lint/check-deps.js` over each
-# product tree (no circular dependencies, cross-package imports only through
-# package entry points, declared dependencies that match the imports, and
-# `import` statements in their sections) and its import-section check alone
-# over the test tooling and the lint configuration.
+# `docs/development/building.md`, nothing lands outside `out/`). The script
+# copies the config file next to that install so that its imports resolve,
+# and runs ESLint with `src/` as the working directory. <path>s are relative
+# to `src/`; the default is every JS tree that exists, plus the config file
+# itself. `--fix` passes through to ESLint. Also runs
+# `src/tester/lint/check-deps.js` over each product tree (no circular
+# dependencies, cross-package imports only through package entry points,
+# declared dependencies that match the imports, and `import` statements in
+# their sections) and its import-section check alone over the test tooling
+# and the lint configuration.
 #
 # Docs: the checks in `src/tester/lint/` over the project's Markdown files:
 # `check-docs.js` (the manual restates code exactly where it quotes it),

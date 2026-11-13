@@ -1,6 +1,6 @@
 #
 # Values written as compact JSON (`json:compact` and `jsonc:compact`): no
-# whitespace at all, one value per line, the same refusals as the indented
+# whitespace at all, one value per line, the same write errors as the indented
 # form, and a round trip.
 #
 
@@ -32,7 +32,7 @@ null
 --
 
 #
-# The refusals are the indented form's.
+# The write errors are the indented form's.
 #
 
 integer.fval:

@@ -49,7 +49,7 @@ describe('StringUtil', () => {
       expect(StringUtil.escapeContent(string)).toBe(want);
     });
 
-    test('refuses an escaped text longer than the limit, as a value that cannot be written', () => {
+    test('throws a runtime error for an escaped text longer than the limit, as a value that cannot be written', () => {
       StringUtil._testing_withMaxLength(10, () => {
         expect(StringUtil.escapeContent('\n\n\n\n\n')).toBe('\\n\\n\\n\\n\\n');
         expect(() => StringUtil.escapeContent('\n\n\n\n\n\n')).toThrow(
@@ -57,7 +57,7 @@ describe('StringUtil', () => {
       });
     });
 
-    test('refuses a long string\'s escaped text as soon as it passes the limit', () => {
+    test('throws a runtime error for a long string\'s escaped text as soon as it passes the limit', () => {
       const string = '\n'.repeat(2 ** 21);
 
       StringUtil._testing_withMaxLength(2 ** 20, () => {
@@ -72,7 +72,7 @@ describe('StringUtil', () => {
       expect(StringUtil.quoted('a\\n')).toBe('"a\\n"');
     });
 
-    test('refuses a quoted text longer than the limit', () => {
+    test('throws a runtime error for a quoted text longer than the limit', () => {
       StringUtil._testing_withMaxLength(10, () => {
         expect(StringUtil.quoted('aaaaaaaa')).toBe('"aaaaaaaa"');
         expect(() => StringUtil.quoted('aaaaaaaaa')).toThrow(

@@ -241,8 +241,8 @@ typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
                 | "unavailable" | "undefined"
 ```
 
-* `##` is a token of its own, distinct from an instance's `#`: `#epochDay(7)`
-  is an instance tagged `epochDay` (which FVAL1 refuses, the tag having no
+* `##` is a token of its own, distinct from an instance's `#`: `#epochDay(7)` is
+  an instance tagged `epochDay` (a syntax error in FVAL1, since the tag has no
   version), and `##epochDay(7)` is an `epochDay`.
 * The type name immediately follows the `##`, with no whitespace or comment
   between, as an instance's tag follows its `#`: `## epochDay(1)` is a syntax
@@ -261,7 +261,7 @@ typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
   `##integer(1234)` is `1234`, `##string("x")` is `"x"`, and
   `##bytes(#0x[01])` is `#0x[01]`. A payload of the wrong type
   (`##integer(1.5)`) is a syntax error. For the types that have no direct
-  syntax, each type's page says what its payload looks like.
+  syntax, each type's page states what its payload looks like.
 
 The primitive form exists for two reasons. First, it is the only spelling of
 the primitive types that have no direct syntax. Second, it gives every

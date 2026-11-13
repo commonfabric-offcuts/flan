@@ -24,10 +24,10 @@ function bytesEqual(a, b) {
 
 /**
  * Rewriter of case files' expectations from observed command outcomes, for
- * `run-cli.js --update`: each command's expectation (its stdout block, its
- * `stderr:` block, and its `exit` line) is replaced by what the command
- * produced, and nothing else in the file is touched. `conformance/README.md`
- * ("Updating expectations") says what is rewritten and what is kept.
+ * `run-cli.js --update`: it replaces each command's expectation (its stdout
+ * block, its `stderr:` block, and its `exit` line) with what the command
+ * produced, and touches nothing else in the file. `conformance/README.md`
+ * ("Updating expectations") states what is rewritten and what is kept.
  */
 export class CaseUpdater {
   //
@@ -103,7 +103,7 @@ export class CaseUpdater {
 
   /**
    * Renders a command's observed outcome as the lines of its expectation,
-   * or says why the expectation is kept as written.
+   * or gives the reason the expectation is kept as written.
    *
    * @param {object} command The `CommandSection`.
    * @param {{ status: ?number, stdout: Uint8Array, stderr: Uint8Array }}
@@ -111,7 +111,7 @@ export class CaseUpdater {
    * @param {object} file The `CaseFile`, for a referenced section.
    * @param {{ contentOf: Function }} quoted The `QuotedOutput` comparer.
    * @returns {{ lines: ?Array<string>, note: ?string }} The new lines, or
-   *   `null` lines and a note saying why the expectation is kept.
+   *   `null` lines and a note giving the reason the expectation is kept.
    */
   static expectationOf(command, observed, file, quoted) {
     const kept = (why) => ({ lines: null, note: `kept: ${why}` });
@@ -176,7 +176,7 @@ export class CaseUpdater {
    * @returns {{ text: string, changed: number, kept: Array<{ command:
    *   object, note: string }> }} The new text (the same as the old when
    *   nothing changed), how many commands' expectations changed, and the
-   *   commands whose expectations were kept, with why.
+   *   commands whose expectations were kept, each with the reason.
    */
   static update(file, observations, quoted) {
     const { commands } = file;

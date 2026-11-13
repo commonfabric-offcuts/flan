@@ -6,8 +6,8 @@ import { Sha256 } from '@this/sha256';
 
 /**
  * Library setup. {@link Fabrival.init} wires together the parts of the
- * library that do not find each other on their own, which today means the
- * hash algorithms: the data model's `hashUsing()` looks an algorithm up by
+ * library that do not find each other on their own, which are the hash
+ * algorithms: the data model's `hashUsing()` looks an algorithm up by
  * name in a registry, and `init()` is what fills the registry (by default
  * with Flan's `fid1` and `sha256`). It also makes sure that `Sha256` has
  * its implementation, which outside Node is loaded on demand. A program

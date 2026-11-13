@@ -45,7 +45,7 @@ describe('FabricInteger', () => {
         .toBe(255n);
     });
 
-    test('refuses without converting when the least length is past the limit', () => {
+    test('throws without converting when the least length is past the limit', () => {
       let   converted = false;
       const convert   = () => {
         converted = true;

@@ -6,15 +6,15 @@
  *     node sync-labs-fixtures.js --labs=<dir> --ref=<git-ref> --fvi=<path> \
  *         <conformance-dir>
  *
- * Each fixture is read with `git show <ref>:<path>` from the `labs` checkout
- * (never from its working tree, so that what is imported is a committed
- * state) and written to its copy, named by `LabsFixtures.js`. Beside the
- * copies, `provenance.json` records the `labs` commit (full
- * hash, the ref it was named by, and its commit date) and, per copy, its
- * path within `labs`, its SHA-256, and its case count. Then the generated
- * areas, `labs/fvj1Fixture/` and `labs/hashFixture/`, are emptied of case
- * files and rebuilt by `import-fvj1-fixture.js` and `import-hash-fixture.js`
- * against the given `fvi`, so that renumbering can leave no stale file. A
+ * We read each fixture with `git show <ref>:<path>` from the `labs` checkout
+ * (never from its working tree, so that what we import is a committed state)
+ * and write it to its copy, named by `LabsFixtures.js`. Beside the copies,
+ * `provenance.json` records the `labs` commit (full hash, the ref it was
+ * named by, and its commit date) and, per copy, its path within `labs`, its
+ * SHA-256, and its case count. Then we empty the generated areas,
+ * `labs/fvj1Fixture/` and `labs/hashFixture/`, of case files and rebuild
+ * them with `import-fvj1-fixture.js` and `import-hash-fixture.js` against
+ * the given `fvi`, so that renumbering can leave no stale file. A
  * second run at the same ref changes nothing.
  * `scripts/dev-sync-labs-fixtures` wraps this.
  */

@@ -51,8 +51,8 @@ describe('wrap()', () => {
       expect((line.match(/\\e\[/g) ?? []).length)
         .toBe((line.match(/\\e\[[0-9;]*m/g) ?? []).length);
     }
-    // Every continuation falls right after an SGR end, as the preference
-    // says it should when one fits.
+    // Every continuation falls right after an SGR end or a space, the
+    // preferred split points, which the wrapper takes when one fits.
     for (const line of lines.slice(0, -1)) {
       expect(/(m|\s)\\$/.test(line)).toBe(true);
     }

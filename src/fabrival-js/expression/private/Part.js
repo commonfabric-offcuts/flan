@@ -76,9 +76,9 @@ export class Part {
   }
 
   /**
-   * Evaluates the expression in the given environment and checks the
-   * result's type against the position. A runtime error, from the
-   * expression or the check, is wrapped to say which part failed.
+   * Evaluates the expression in the given environment and checks the result's
+   * type against the position. Wraps a runtime error, from the expression or
+   * the check, in one that names the part that failed.
    *
    * @param {Environment} env The environment.
    * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation

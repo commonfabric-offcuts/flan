@@ -314,13 +314,13 @@ describe('the hand scanner', () => {
     return result;
   };
 
-  test('answers every predicate exactly as the regexes do', () => {
+  test('gives every predicate\'s result exactly as the regexes do', () => {
     const all        = texts();
     const mismatches = [];
-    let   answered   = 0;
+    let   decided    = 0;
 
     for (const text of all) {
-      const want = TagSyntax._testing_regexAnswers(text);
+      const want = TagSyntax._testing_regexResults(text);
       const got  = {
         isTag:         TagSyntax.isTag(text),
         isTypeTag:     TagSyntax.isTypeTag(text),
@@ -335,22 +335,22 @@ describe('the hand scanner', () => {
         mismatches.push({ text, want, got });
       }
 
-      if (TagSyntax._testing_scannerAnswers(text)) {
-        answered++;
+      if (TagSyntax._testing_scannerDecides(text)) {
+        decided++;
       }
     }
 
     expect(mismatches).toEqual([]);
 
-    // The scanner answers for many of them itself, and the regexes for many
-    // others (more than half of them start with something other than a
-    // letter): so both sides were tested.
-    expect(answered).toBeGreaterThan(all.length / 3);
-    expect(answered).toBeLessThan(all.length - 1000);
+    // The scanner decides many of them itself, and the regexes many others
+    // (more than half of them start with something other than a letter): so the
+    // test covers both sides.
+    expect(decided).toBeGreaterThan(all.length / 3);
+    expect(decided).toBeLessThan(all.length - 1000);
   });
 
   test.each`
-    text                         | answers
+    text                         | decides
     ${'a'}                       | ${true}
     ${name(49)}                  | ${true}
     ${name(50)}                  | ${false}
@@ -370,7 +370,7 @@ describe('the hand scanner', () => {
     ${'1'}                       | ${false}
     ${'.a'}                      | ${false}
     ${''}                        | ${false}
-  `('answers for $text itself: $answers', ({ text, answers }) => {
-    expect(TagSyntax._testing_scannerAnswers(text)).toBe(answers);
+  `('decides $text itself: $decides', ({ text, decides }) => {
+    expect(TagSyntax._testing_scannerDecides(text)).toBe(decides);
   });
 });

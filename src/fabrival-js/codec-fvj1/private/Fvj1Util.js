@@ -51,7 +51,7 @@ export class Fvj1Util {
    *
    * @param {string} text The state text.
    * @returns {?Uint8Array} The bytes, or `null` if `text` is not valid; then
-   *   {@link #base64urlProblemOf} says why.
+   *   {@link #base64urlProblemOf} gives the reason.
    */
   static decodeBase64url(text) {
     const unpadded = Fvj1Util.unpadBase64url(text);

@@ -4,16 +4,15 @@ import { IntfLocator } from '#p/IntfLocator';
 import { LineTally } from '#p/LineTally';
 
 /**
- * The locator for located errors (the default, `errors: 'located'`): it
- * works out a line and column only when one is asked for, by counting the
- * text from a point whose line and column it knows. To be able to, it keeps
+ * The locator for located errors (the default, `errors: 'located'`): it works
+ * out a line and column only when the stream asks for one, by counting the text
+ * from a point whose line and column it has recorded. To be able to, it keeps
  * the text of the current value that the stream has let go of, so memory is
- * bounded by the longest value rather than by the longest token. Text before
- * the current value's start is counted once, as the stream lets it go (or as
- * the value start passes it), and then dropped. Nothing is counted per
- * character or per token while reading, and for text given as one string
- * (which the stream never lets go of) nothing is counted at all until a
- * location is asked for.
+ * bounded by the longest value rather than by the longest token. It counts text
+ * before the current value's start once, as the stream lets it go (or as the
+ * value start passes it), and then drops it. It counts nothing per character or
+ * per token while reading, and for text given as one string (which the stream
+ * never lets go of) nothing at all until the stream asks for a location.
  *
  * @implements {IntfLocator}
  */
@@ -36,8 +35,8 @@ export class LineColumnLocator {
   // @defaultConstructor
 
   /**
-   * Notes that a top-level value starts at a position: no location before it
-   * will be asked for again.
+   * Notes that a top-level value starts at a position: from then on, the stream
+   * asks for no location before it.
    *
    * @param {number} position The absolute position.
    */

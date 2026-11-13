@@ -1,8 +1,8 @@
 #
 # Output through a pipe is written whole, however long. A pipe takes only so
-# much at a time (often 64 KiB), so each output here, over 200 KB, takes
-# several writes. A second `fvi` reads each one back through the pipe and
-# writes its length; an output cut short would be refused as unterminated.
+# much at a time (often 64 KiB), so each output here, over 200 KB, takes several
+# writes. A second `fvi` reads each one back through the pipe and writes its
+# length; an output cut short would be a syntax error, as unterminated.
 #
 
 #

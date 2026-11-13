@@ -79,9 +79,9 @@ export class TextWidth {
       throw FabrivalArgumentError.mustBe('text', 'string');
     }
 
-    // The cells as `cells()` finds them, summed as they are found rather
-    // than kept, so that this costs no memory however long the text is. An
-    // escape sequence's cell has no width.
+    // We sum the cells as `cells()` finds them rather than keeping them, so
+    // that this costs no memory however long the text is. An escape
+    // sequence's cell has no width.
     let result   = 0;
     let runStart = 0;
 

@@ -1,5 +1,5 @@
 #
-# Texts the parser refuses as `keyPair` values, with their errors.
+# Texts that fail to parse as `keyPair` values, with their syntax errors.
 #
 
 reject-1.fval:
@@ -190,7 +190,7 @@ fvi: stdin:1:3: Not a primitive type name: `KeyPair`.
 exit 1
 
 #
-# A duplicate key in the payload record is refused as in any record.
+# A duplicate key in the payload record is a syntax error, as in any record.
 #
 
 reject-18.fval:

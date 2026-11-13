@@ -4,9 +4,10 @@ Manual
 Manual for the `fabrival` library and `fvi` CLI tool.
 
 This project's motto, borrowed from the object-capability community, is
-**"Death before confusion!"**: when something cannot be done exactly, it is
-refused, never approximated. It is why a value is read or written as what it
-is or not at all, and why an error is reported rather than guessed around.
+**"Death before confusion!"**: when something cannot be done exactly, the
+outcome is an error, never an approximation. It is why a value is read or
+written as what it is or not at all, and why an error is reported rather than
+guessed around.
 
 Contents:
 

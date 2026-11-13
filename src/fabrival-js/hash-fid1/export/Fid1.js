@@ -118,10 +118,10 @@ export class Fid1 {
 
   /**
    * Feeds a value, as a complete tagged encoding, walking it with a stack of
-   * the containers it is within: an array's or record's opening tag is fed
-   * as it is reached, then each of its items in turn, then its end tag; an
-   * instance's tag is fed, then its payload. No call recurses, so the depth
-   * of the value is bounded by memory alone.
+   * the containers it is within: we feed an array's or record's opening tag
+   * as we reach it, then each of its items in turn, then its end tag; and an
+   * instance's tag, then its payload. No call recurses, so the depth of the
+   * value is bounded by memory alone.
    *
    * @param {ByteSink} sink The sink.
    * @param {BaseFabricValue} value The value.
@@ -393,9 +393,10 @@ export class Fid1 {
 
   /**
    * Computes the SHA-256 of a string's UTF-8 (WTF-8) bytes, for the hashed
-   * string form. A string of up to {@link Fid1.#TEXT_CHUNK} code units is
-   * encoded whole and digested in one call; a longer one is encoded and fed
-   * to a hasher a chunk at a time, so that its encoding is never held whole.
+   * string form. We encode a string of up to {@link Fid1.#TEXT_CHUNK} code
+   * units whole and digest it in one call, and encode a longer one and feed
+   * it to a hasher a chunk at a time, so that its encoding is never held
+   * whole.
    * A chunk never ends between the two halves of a surrogate pair, so each
    * encodes as it does within the whole.
    *

@@ -4,13 +4,13 @@
  * (`HashCompareCase`), hashed with `fid1` by fabrival under Node
  * (`compare-labs-node.js`, over a built tree) and by `labs`' value hasher
  * under Deno (`compare-labs-deno.js`, over a `labs` checkout). First each
- * side hashes every value of every selected case once, and the digests are
- * compared; any difference is reported and ends the run (status 1) before
- * anything is timed, since a comparison of different work means nothing.
- * Then the two sides are timed alternately, for several rounds, each side
- * in a fresh process per round, the rounds alternating which side goes
- * first; each round's figure for a case is the median of its runs
- * (`HashCompareSide` says how they are made). The report gives the load
+ * side hashes every value of every selected case once, and we compare the
+ * digests: we report any difference and end the run (status 1) before
+ * timing anything, since a comparison of different work means nothing.
+ * Then we time the two sides alternately, for several rounds, each side in
+ * a fresh process per round, the rounds alternating which side goes first;
+ * each round's figure for a case is the median of its runs
+ * (`HashCompareSide` states how they are made). The report gives the load
  * average at the start, each side's runtime and the `labs` commit, and one
  * table (`FigureComparison`): per case, nanoseconds per hash on each side,
  * the median over the rounds with its spread, the ratio of fabrival's
@@ -24,8 +24,9 @@
  * permission to read the checkout and this directory and nothing else: it
  * writes nothing, reaches no network (`--cached-only` fails rather than
  * fetching a dependency Deno has not cached), and leaves `labs`' lockfile
- * as it is (`--frozen`). A `labs` checkout with uncommitted changes is
- * refused, since what is timed would then be no commit of `labs`.
+ * as it is (`--frozen`). If the `labs` checkout has uncommitted changes, we
+ * print why and exit with status 2 without timing anything, since what we
+ * time would then be no commit of `labs`.
  *
  * Usage: `node compare-labs.js <tree-dir> --labs=<dir> [--deno=<path>]
  * [--rounds=<n>] [--time=<ms>] [--only=<text>]`, where `<tree-dir>` is a
@@ -129,8 +130,8 @@ function run(command, args, cwd = null) {
  * imports, and no uncommitted changes.
  *
  * @param {string} labsDir The checkout.
- * @returns {?string} Its commit, or `null` (after saying why) if it is
- *   refused.
+ * @returns {?string} Its commit, or `null` (after printing why to stderr)
+ *   if a module is missing or the checkout has uncommitted changes.
  */
 function labsCommitOf(labsDir) {
   const needed = [

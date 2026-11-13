@@ -20,17 +20,16 @@ The top level groups the areas by what their cases are mostly about:
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
   `fvj1/encodingErrors/`).
 * `json/` holds the areas for JSON and JSONC (`json/core/`, `json/jsonc/`).
-* `debug/` holds the areas for the `debug` output form: values FVAL1 refuses
-  to write, by their tags (`debug/tags/`, whose values come from programs,
-  since FVAL1 cannot express them), runtime values (`debug/runtime/`), and
-  its agreement with FVAL1 for everything else (`debug/core/`).
+* `debug/` holds the areas for the `debug` output form: values that are an error
+  to write as FVAL1, by their tags (`debug/tags/`, whose values come from
+  programs, since FVAL1 cannot express them), runtime values (`debug/runtime/`),
+  and its agreement with FVAL1 for everything else (`debug/core/`).
 * `flan/` holds the areas for Flan: the expression language itself, such as the
   method form in general (`flan/method/`) and constructions
   (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,
   such as quoted and unversioned tags (`flan/instanceTags/`, `flan/hashTags/`)
   and expression text (`flan/expressionInput/`). Such a text appears both as a
-  program, evaluated successfully, and as FVAL1 input, refused with the FVAL1
-  syntax error.
+  program, evaluated successfully, and as FVAL1 input, a syntax error.
 * `cli/` holds the areas for `fvi` as a program: read modes and sources,
   loading the program from a file (`cli/loadFrom/`), encoding errors, usage
   errors, source names in errors, `--help` and
@@ -43,26 +42,25 @@ The top level groups the areas by what their cases are mostly about:
   `fvj1-fixture.json` and `hash-fixture.json` and the record of their import,
   `provenance.json`.
 
-The grouping is organizational only: every case says for itself how its
+The grouping is organizational only: every case states for itself how its
 input is read, and the tooling finds case files by their area directory and
 name wherever they sit.
 
-Within a group, the cases are separated into directories named for the
-general area being tested, each `<area>/<area>-<what>.txt`; the area is a
-lowerCamel identifier, and the file name repeats it. Every such file is a
-case file in the one format below, and every file begins with a header
-comment saying what it demonstrates. `<what>` names that too. Five names
-recur: `round-trips` (canonical text is stable in both output forms),
-`conversions` (non-canonical input and the canonical output it produces),
-`rejects` (texts the parser refuses, with their errors), `refusals` (values
-that read fine and that the writer refuses, with their errors), and
-`accessors`
-(accessors and methods evaluated against values of the area, successes and
-runtime errors together, one file section per value). Where an area tests
-something else, the name says what: `comments-parsing`, `method-calls`,
-`series-reading`, `tty-fvj1`, and so on. The generated areas under `labs/`
-are the exception: their files are numbered in fixture order, and each
-file's header names the fixture entry it came from.
+Within a group, the cases are separated into directories named for the general
+area being tested, each `<area>/<area>-<what>.txt`; the area is a lowerCamel
+identifier, and the file name repeats it. Every such file is a case file in the
+one format below, and every file begins with a header comment stating what it
+demonstrates. `<what>` names that too. Five names recur: `round-trips`
+(canonical text is stable in both output forms), `conversions` (non-canonical
+input and the canonical output it produces), `rejects` (texts that are syntax
+errors, with the errors), `refusals` (values that read fine and that are an
+error to write, with the errors), and `accessors` (accessors and methods
+evaluated against values of the area, successes and runtime errors together, one
+file section per value). Where an area tests something else, the name states
+what: `comments-parsing`, `method-calls`, `series-reading`, `tty-fvj1`, and so
+on. The generated areas under `labs/` are the exception: their files are
+numbered in fixture order, and each file's header names the fixture entry it
+came from.
 
 ## Case files
 
@@ -223,10 +221,11 @@ $ fvi --tty-color=on:ansi16 --write-format=compact 'value["a"]' < value.fval | q
 
 ## The harness
 
-A command line is run by a real shell, so that a case can say anything the
-tool's manual allows, in the words a user would use. The contract, which the
-runner for every implementation (`src/tester/conformance/run-cli.js`)
-implements and a runner in another language must implement alike:
+A real shell runs each command line, so that a case can give any command line
+the tool's manual allows, written as a user would write it. The contract,
+which the runner for every implementation
+(`src/tester/conformance/run-cli.js`) implements and a runner in another
+language must implement alike:
 
 * Each case file gets a fresh temporary directory as the working directory,
   holding its file sections by name, so that `< value.fval` and
@@ -243,7 +242,7 @@ implements and a runner in another language must implement alike:
   character), with `\` at the end of a line continuing the string.
 * The environment holds only `PATH` (the harness's directory, then the
   runner's own) and `HOME` (the working directory). So the developer's
-  terminal never leaks into the suite: a case that wants `TERM` or
+  terminal never leaks into the suite: a case that needs `TERM` or
   `COLORTERM` sets it on its own command line, as `TERM=xterm-256color fvi
   ...`.
 * Stdout and stderr are compared bytewise with the expectations (stdout as
@@ -266,11 +265,10 @@ with arguments plain words or quoted the shell's way (`'...'` literal;
 `"..."` with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping
 the next character outside quotes; a backslash and line break joining a
 continued command dropped, as the shell drops them), and nothing of the shell
-beyond that: no expansion, no other command or pipe, no other redirect. A
-recognized command
-is run through the library's own `Fvi.run()`, the same code the CLI runs,
-with the file sections as its inputs. A command outside that shape is
-skipped by that run, and is checked only through the shell; the tools which
+beyond that: no expansion, no other command or pipe, no other redirect. That
+run passes a recognized command to the library's own `Fvi.run()`, the same
+code the CLI runs, with the file sections as its inputs. It skips a command
+outside that shape, which is checked only through the shell; the tools which
 generate case files write only recognized commands, so that run covers the
 whole generated suite.
 
@@ -284,7 +282,7 @@ above; `--only=<text>` restricts it to files whose path contains the text.
 
 `scripts/dev-conformance --update`, with exactly one implementation option,
 runs every command through that implementation and then rewrites each case
-file in place so that its expectations say what was observed: each command's
+file in place so that its expectations state what was observed: each command's
 expected output, `stderr:` block (present only when something was written to
 stderr), and `exit` line (present only for a nonzero status) are replaced,
 and nothing else in the file is touched. Two expectations are not rewritten:
@@ -312,9 +310,10 @@ count: the record of exactly what was imported), and regenerates both
 generated areas. The project's own FVJ1 cases are under `fvj1/core/`.
 
 The fixture states each entry as a text to decode and either the probes that
-describe the decoded value (each a path and what is found there) or the fact
-that the text is refused; `fvj1-conformance.md` and `value-probes.md` beside
-the fixture in `labs` define that notation. The converter writes:
+describe the decoded value (each a path and what is found there) or, as
+`refused`, the fact that decoding the text is an error; `fvj1-conformance.md`
+and `value-probes.md` beside the fixture in `labs` define that notation. The
+converter writes:
 
 * One case file per probed entry, `fvj1Fixture-<N>.txt`, numbered in the
   fixture's order among those entries, with the entry's text as a
@@ -323,10 +322,9 @@ the fixture in `labs` define that notation. The converter writes:
   * A fragment at a path becomes a command writing the accessed node as FVJ1
     (`--write-format=fvj1`) and expecting the fragment's text exactly: the
     second of the two ways `value-probes.md` allows a fragment to be checked
-    (encode the node and compare texts), which rests on the FVJ1 writer
-    being validated apart from these cases, as the FVJ1 unit tests under
-    `src/fabrival-js/codec-fvj1/test/` do by pinning the canonical text of
-    every type.
+    (encode the node and compare texts), which relies on the FVJ1 unit tests
+    under `src/fabrival-js/codec-fvj1/test/` validating the writer apart from
+    these cases, by pinning the canonical text of every type.
   * `{"array": n}` becomes `.type.string` expecting `"array"` and `.length`
     expecting `n`; `{"record": n}` becomes `.type.string` expecting
     `"record"` and `.size` expecting `n`; these are written compact.
@@ -344,42 +342,42 @@ the fixture in `labs` define that notation. The converter writes:
     are the payload's keys, its `extras` are the payload's remaining keys (so
     an `extras` record form becomes a `.size` check of the whole payload,
     counted from the wire), and its `name` is probed only where the wire
-    writes a name, the fixture stating the error's name even where the wire
-    holds `null`.
+    writes a name, since the fixture states the error's name even where the
+    wire holds `null`.
   * A path step that is a number becomes `[n]`; a string, or the fixture's
     `{"utf16": [...]}` form for a key holding a lone surrogate, becomes
     `["..."]` as a value-syntax string literal.
   * Last, the re-encode step: a command writing the value as FVJ1 and
     expecting the entry's `canonical` text where it has one and its `text`
     otherwise.
-* `fvj1Fixture-rejects.txt`: for each refused entry, a `reject-<N>.txt`
-  section holding the text without a trailing newline, and a command reading
-  it as one FVJ1 value, expecting the stderr the reference implementation
-  writes at generation time and exit 1.
+* `fvj1Fixture-rejects.txt`: for each `refused` entry, a `reject-<N>.txt`
+  section holding the text without a trailing newline, and a command reading it
+  as one FVJ1 value, expecting the stderr the reference implementation writes at
+  generation time and exit 1.
 
 Where the fixture notes a divergence of the `labs` implementation from the
-format, the entry's own fields are the format's outcome and are what is
-written. An entry with `requires` applies only to a reader that meets it
+format, the entry's own fields are the format's outcome and are what is written.
+An entry with `requires` applies only to a reader that meets it
 (`value-probes.md`, "Requirements"): the converter skips one that names a
 regular-expression flavor, since this project constructs none, and one that
 names a size past the guarantee the manual's [FVJ1
-page](../docs/manual/formats/fvj1.md#implementation-guarantees) states for
-that measure. Also skipped, and listed by the converter: entries with
-`patches` or `reencode`, which describe a symbol with no registry key, a
-value this language does not have; and a refusal of a text whose top-level
-tag is a `labs` instance type, an unknown tag here. Also skipped, and listed
-as `AHEAD-OF-SPEC` with its reason: a refusal on the converter's
-ahead-of-spec allowance, a list of refused entries, by name, whose refusal
-this project deliberately does not share, because it implements a rule before
-the `labs` specification does. The list is empty while the two agree, and is
-pruned when the specification lands; an entry on it that the fixture no
-longer refuses, or that this project refuses after all, is a finding. Any
-other refusal this project does not share is a finding, and the converter
-fails. The re-encode step is likewise checked at generation time: where the
-reference implementation writes a different text and the top-level tag is a
-`labs` instance type (whose state the format normalizes, writing `null` for
-an `Error@1` name the text omits), the re-encode command is left out with a
-note; any other difference is a finding.
+page](../docs/manual/formats/fvj1.md#implementation-guarantees) states for that
+measure. Also skipped, and listed by the converter: entries with `patches` or
+`reencode`, which describe a symbol with no registry key, a value this language
+does not have; and a `refused` entry that `fvi` reads without an error, if its
+top-level tag is a `labs` instance type, an unknown tag here. Also skipped, and
+listed as `AHEAD-OF-SPEC` with its reason: an entry on the converter's
+ahead-of-spec allowance, a list of `refused` entries, by name, that `fvi`
+deliberately reads without an error, because it implements a rule before the
+`labs` specification does. The list is empty while the two agree, and is pruned
+when the specification lands; an entry on it that the fixture does not have or
+does not mark `refused`, or that `fvi` reports an error for after all, is a
+finding. Any other `refused` entry that `fvi` reads without an error is a
+finding, and the converter exits with status 1. The re-encode step is likewise
+checked at generation time: where the reference implementation writes a
+different text and the top-level tag is a `labs` instance type (whose state the
+format normalizes, writing `null` for an `Error@1` name the text omits), the
+re-encode command is left out with a note; any other difference is a finding.
 
 ## The `labs/hashFixture` area
 
@@ -392,17 +390,17 @@ the string form); the converter writes one case file per entry,
 `hashFixture-<N>.txt`, numbered in the fixture's order among the entries
 written, with the text as a `value.txt` section and two commands reading it
 as FVJ1 and expecting the entry's hash in compact form, `#0b64[fid1:...]`,
-one for `value.hashUsing(@fid1)` and one for `value.hash` (`fid1` being
-Flan's default algorithm). The byte streams themselves are checked by the
-reference implementation's unit tests (`src/fabrival-js/fabrival/test/`),
-which read the same fixture copy.
+one for `value.hashUsing(@fid1)` and one for `value.hash` (`fid1` is Flan's
+default algorithm). The reference implementation's unit tests
+(`src/fabrival-js/fabrival/test/`) check the byte streams themselves, reading
+the same fixture copy.
 
-Skipped, and listed by the converter: entries with `patches` (a symbol with
-no registry key, which this language does not have), an entry that relies on
-a standard tag being unregistered in the fixture's decoder (an instance
-tagged `Bytes@1`, which this project's FVJ1 reader always reads as `bytes`;
-the value-syntax form of that case is in the `instance` area instead), and an
-entry whose text this project refuses by design (a `hash` with an empty
-payload). An entry marked as a divergence of the `labs` implementation keeps
-its own `hash`, the format's outcome; an `equals` note needs nothing, since
-the two entries carry the same hash.
+Skipped, and listed by the converter: entries with `patches` (a symbol with no
+registry key, which this language does not have), an entry that relies on a
+standard tag being unregistered in the fixture's decoder (an instance tagged
+`Bytes@1`, which this project's FVJ1 reader always reads as `bytes`; the
+value-syntax form of that case is in the `instance` area instead), and an entry
+whose text is an error here by design (a value nested past this project's stated
+guarantee for depth). An entry marked as a divergence of the `labs`
+implementation keeps its own `hash`, the format's outcome; an `equals` note
+needs nothing, since the two entries carry the same hash.

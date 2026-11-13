@@ -12,7 +12,7 @@ import { Sha256 } from '@this/sha256';
 const str   = (s) => new FabricString(s);
 const parse = (text) => Fval1Parser.parseOne(text);
 
-// A value as Flan reads it: FVAL1 refuses the tag `core.Globals`.
+// A value as Flan reads it: the tag `core.Globals` is a syntax error in FVAL1.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
 beforeAll(async () => {
@@ -106,7 +106,7 @@ describe('FabricGlobals', () => {
     bad(() => FabricGlobals.from({ ...plain(), env: null }));
   });
 
-  test('refuses a hole in `argv` or `args`', () => {
+  test('throws an argument error for a hole in `argv` or `args`', () => {
     const argv    = ['fvi'];
     const args    = [str('a')];
     const present = /** @type {*} */ ([undefined]);
@@ -122,7 +122,7 @@ describe('FabricGlobals', () => {
       .toThrow('Expected a `FabricValue`; got `undefined`.');
   });
 
-  test('refuses a hole in a long sparse `argv` or `args` without visiting each slot', () => {
+  test('throws an argument error for a hole in a long sparse `argv` or `args` without visiting each slot', () => {
     // Length 2^30 with two elements: visiting every slot would take about a
     // minute.
     const length = 2 ** 30;

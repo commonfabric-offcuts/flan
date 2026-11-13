@@ -121,7 +121,7 @@ fvi: --read-value #1:1:1: Unexpected character: `/`.
 exit 1
 
 #
-# The same text as JSON is refused at the first comment.
+# The same text as JSON is a syntax error at the first comment.
 #
 
 $ fvi --read-format=json --write-format=compact < value-1.jsonc

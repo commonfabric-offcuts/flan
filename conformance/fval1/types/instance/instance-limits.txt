@@ -1,6 +1,6 @@
 #
-# Instance tags at the tag size limits, read and written, and one past
-# each limit, refused.
+# Instance tags at the tag size limits, read and written, and one past each
+# limit, a syntax error.
 #
 # The tag size limits: at most ten components (the prefixes and the name
 # counted together), each of at most 100 characters, and a version of at most
@@ -41,7 +41,7 @@ $ fvi 'value.tag.string.length' < value-2.txt
 --
 
 #
-# One past each limit, refused.
+# One past each limit, a syntax error.
 #
 
 reject-1.fval:

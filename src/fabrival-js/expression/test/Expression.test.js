@@ -367,7 +367,7 @@ describe('record keys in the tag syntax', () => {
       .toBe('2');
   });
 
-  test('are refused in the generic ways when not in the tag syntax', () => {
+  test('are syntax errors in the generic ways when not in the tag syntax', () => {
     expect(() => Expression.parse('{ a.b: 1 }'))
       .toThrow('1:3: Invalid record key: `a.b`.');
     expect(() => Expression.parse('{ (value): 1, a .b@1: 1 }'))
@@ -416,7 +416,7 @@ describe('variables', () => {
     ${'x@0'}        | ${'1:1: Not an identifier: `x@0`.'}
     ${'(a1_b)'}     | ${'1:2: Not an identifier: `a1_b`.'}
     ${'value; a@1'} | ${'1:8: Not an identifier: `a@1`.'}
-  `('a word almost an identifier is refused where it is written: $text', ({ text, message }) => {
+  `('a word almost an identifier is a syntax error where it is written: $text', ({ text, message }) => {
     expect(() => Expression.parseList(text)).toThrow(message);
   });
 
@@ -598,7 +598,7 @@ describe('method steps', () => {
     ${'value.Tag@1'}    | ${'1:7: Not an identifier: `Tag@1`.'}
     ${'value.x@0()'}    | ${'1:7: Not an identifier: `x@0`.'}
     ${'value.type.a1_'} | ${'1:12: Not an identifier: `a1_`.'}
-  `('a word almost an identifier after `.` is refused: $text', ({ text, message }) => {
+  `('a word almost an identifier after `.` is a syntax error: $text', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(message);
   });
 

@@ -13,33 +13,29 @@
 #         [--time=<ms>] [--only=<text>]
 #
 # Runs every package's benchmark cases (`bench/*.bench.js` in each package of
-# the built tree `out/fabrival-js`: today, the FVAL1, FVJ1, and JSON writers
-# and readers, Flan's literals and constructions read as programs, and
-# `fvi`'s per-value loop, in-process, and hashing with `.hash`) over a set
-# of generated documents (a
-# record-heavy array, an array of numbers, an array of long strings, a stream
-# of small values, a record-heavy array with tags for keys, and an array of
-# records rich in hashes, `bytes`, and integers, which the JSON cases skip),
-# and reports
-# megabytes of text per second and values per second; and the
-# micro-benchmarks among them (the tag syntax predicates, parsing an
-# identifier-dense Flan program, and the terminal renderer wrapping very
-# long lines, measuring the display width of ordinary lines and of
-# unterminated control strings, the base64url, hex, and two's-complement
-# byte codecs, reading, writing, and hashing arrays with holes, SHA-256 by
-# each implementation, the `sha256` and `fid1` hash algorithms on `bytes`
-# and integers, and `fid1` on strings and on values one at a time), each
-# over its own inputs, reporting nanoseconds per call; and the memory
-# cases (a long token read by each parser, arrays with holes, and `fid1` on
-# large `bytes` and integers), reporting the
-# heap's peak growth per character of text, and, for the cases that ask (the
-# `records` and `stream` documents read as FVAL1, and arrays of many
-# elements), the heap a read retains after a forced collection, per value
-# (or, for arrays of many elements of one kind each, per element).
-# `--build`
-# runs
+# the built tree `out/fabrival-js`: the FVAL1, FVJ1, and JSON writers and
+# readers, Flan's literals and constructions read as programs, and `fvi`'s
+# per-value loop, in-process, and hashing with `.hash`) over a set of
+# generated documents (a record-heavy array, an array of numbers, an array of
+# long strings, a stream of small values, a record-heavy array with tags for
+# keys, and an array of records rich in hashes, `bytes`, and integers, which
+# the JSON cases skip), and reports megabytes of text per second and values
+# per second; and the micro-benchmarks among them (the tag syntax
+# predicates, parsing an identifier-dense Flan program, and the terminal
+# renderer wrapping very long lines, measuring the display width of ordinary
+# lines and of unterminated control strings, the base64url, hex, and
+# two's-complement byte codecs, reading, writing, and hashing arrays with
+# holes, SHA-256 by each implementation, the `sha256` and `fid1` hash
+# algorithms on `bytes` and integers, and `fid1` on strings and on values one
+# at a time), each over its own inputs, reporting nanoseconds per call; and
+# the memory cases (a long token read by each parser, arrays with holes, and
+# `fid1` on large `bytes` and integers), reporting the heap's peak growth per
+# character of text, and, for the cases with `retained` set (the `records`
+# and `stream` documents read as FVAL1, and arrays of many elements), the
+# heap a read retains after a forced collection, per value (or, for arrays
+# of many elements of one kind each, per element). `--build` runs
 # `scripts/dev-build --js` first. The other options pass through to the
-# runner, `src/tester/bench/run.js`, whose header says what they do.
+# runner, `src/tester/bench/run.js`, whose header states what they do.
 #
 # With `--cli`, runs the CLI bench instead: the built `fvi` executables
 # (`out/fabrival-js/bin/fvi.js` under Node, and the standalone
@@ -48,7 +44,7 @@
 # reporting throughput and peak memory per case, and the delay of each result
 # when values arrive slowly through a pipe. `--build` then runs
 # `scripts/dev-build --js --sea` first. The other options pass through to its
-# runner, `src/tester/bench/run-cli.js`, whose header says what they do.
+# runner, `src/tester/bench/run-cli.js`, whose header states what they do.
 #
 # With `--baseline`, compares the built tree with a baseline tree (a copy of
 # `out/fabrival-js` saved before a change, say): runs the in-process bench
@@ -57,18 +53,19 @@
 # the spreads are apart. `--only` may be given more than once, to run each
 # text's cases in turn. Its runner is `src/tester/bench/run-ab.js`.
 #
-# With `--labs`, compares hashing with the Common Fabric `labs` project's,
-# under Deno, over a `labs` checkout (by default `../labs` beside this
-# project's top-level repository; with `=<dir>`, that one): checks first
-# that both produce identical digests of every value, then times both
-# alternately, and reports each case's nanoseconds per hash on each side and
-# their ratio, and each side's SHA-256 backends. Without Deno, or without a
-# checkout at the default place, says so and does nothing; a checkout with
-# uncommitted changes is refused. It writes nothing into the checkout. Its
-# runner is `src/tester/bench/compare-labs.js`, whose header says more.
+# With `--labs`, compares hashing with the Common Fabric `labs` project's, under
+# Deno, over a `labs` checkout (by default `../labs` beside this project's
+# top-level repository; with `=<dir>`, that one): checks first that both produce
+# identical digests of every value, then times both alternately, and reports
+# each case's nanoseconds per hash on each side and their ratio, and each side's
+# SHA-256 backends. Without Deno, or without a checkout at the default place,
+# reports that and does nothing; with a checkout that has uncommitted changes,
+# reports that and exits with status 2 without timing anything. It writes
+# nothing into the checkout. Its runner is `src/tester/bench/compare-labs.js`,
+# whose header gives the details.
 #
 # Reaches no network. Checks first that the `npm` packages of
-# `out/fabrival-js` are installed; if not, says so and exits nonzero
+# `out/fabrival-js` are installed; if not, reports that and exits nonzero
 # (`scripts/dev-install-deps` installs them).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"

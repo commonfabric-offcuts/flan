@@ -9,8 +9,8 @@
 # (page background, default `#ffffff`), `--foreground=<#hex>` (color of
 # unstyled text, default `#000000`), `--font-size=<px>` (default `14`),
 # `--scale=<n>` (device scale factor, default `2`). Understands the SGR subset
-# `fvi` emits at every depth. The work is done by
-# `src/tester/docs/render-ansi-png.js`, from a fresh copy in `out/tester`.
+# `fvi` emits at every depth. `src/tester/docs/render-ansi-png.js`, run from a
+# fresh copy in `out/tester`, does the work.
 # Reaches no network: the tester's `npm` packages and Playwright's Chromium
 # must already be installed, by `scripts/dev-install-deps`; if either is
 # missing, lists what is and exits nonzero.

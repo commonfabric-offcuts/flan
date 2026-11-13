@@ -308,9 +308,9 @@ function smallValuesOf(random, count) {
  * it is a stream (an array whose elements are each written on their own)
  * rather than one document, whether JSON can carry it (whether it has only
  * floats, strings, booleans, `null`, arrays, and records), and the value.
- * They are made from one generator's sequence in a fixed order, with each
- * document added to the set made after the rest, so that adding one leaves
- * the others as they were.
+ * All of them come from one generator's sequence, in a fixed order, and a
+ * document added to the set is made after the rest, so that adding one
+ * leaves the others as they were.
  *
  * @returns {Array<{ name: string, stream: boolean, json: boolean,
  *   value: * }>} The documents.

@@ -3,7 +3,7 @@ import { FabrivalArgumentError } from '@this/fabrival';
 /**
  * One input for `fvi` to process: either text given on the command line, or
  * a path to read (with `-` meaning stdin). Every source has a name for error
- * messages and says whether it must hold exactly one value.
+ * messages and records whether it must hold exactly one value.
  */
 export class Source {
   /** @type {string} How the source is named in error messages. */

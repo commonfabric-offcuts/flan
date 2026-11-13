@@ -51,7 +51,7 @@ describe('HashSha256', () => {
     ${FabricNull.INSTANCE}                                  | ${'null'}
     ${new FabricArray([bytes(1)])}                          | ${'array'}
     ${new FabricHash(new FabricSymbol('sha256'), bytes(1))} | ${'hash'}
-  `('refuses a value of type `$typeName`', ({ value, typeName }) => {
+  `('throws a runtime error for a value of type `$typeName`', ({ value, typeName }) => {
     expect(() => HashSha256.hash(value)).toThrow(FabrivalRuntimeError);
     expect(() => value.hashUsing('sha256')).toThrow(
       `Cannot hash a value of type \`${typeName}\` with \`sha256\`.`);

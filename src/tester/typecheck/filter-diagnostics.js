@@ -7,11 +7,11 @@
  *
  * `<src-dir>` is the directory the compiler ran over (a copy of `src/`), used
  * to find the value classes; `<baseline-file>` is the ratchet (see below). The
- * compiler's output is read from stdin.
+ * script reads the compiler's output from stdin.
  *
  * Policy. A diagnostic is kept, and fails the check, unless its only possible
  * fix would be an inline type annotation in the source (a cast comment or a
- * `@ts-expect-error`), which the project does not want. Each suppressed
+ * `@ts-expect-error`), which the source never carries. Each suppressed
  * category:
  *
  * * `dispatch`: TS2339/TS2551 "Property 'X' does not exist on type 'T'" where

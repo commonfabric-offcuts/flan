@@ -3,10 +3,10 @@
  *
  *     node check-links.js <project-dir>
  *
- * Every Markdown file in the project (see `DocFiles`) is read for its links
- * (see `MarkdownDoc`, which also says what counts as a link: code spans and
- * fenced code are not prose). A link with a URL scheme (`https:`,
- * `mailto:`, ...) is left alone. Any other must name a file or directory that
+ * We read every Markdown file in the project (see `DocFiles`) for its links
+ * (see `MarkdownDoc`, which also states what counts as a link: code spans
+ * and fenced code are not prose), and leave alone a link with a URL scheme
+ * (`https:`, `mailto:`, ...). Any other must name a file or directory that
  * exists, relative to the linking file (or the linking file itself, for a
  * bare `#anchor`); a directory stands for its `README.md`, which must exist.
  * An anchor must be one the target Markdown file's headings make, by GitHub's

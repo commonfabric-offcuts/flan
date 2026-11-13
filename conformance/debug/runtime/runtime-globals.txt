@@ -1,8 +1,8 @@
 #
 # Runtime values in the `debug` form: `globals` is written as the instance it
-# is, tagged `core.Globals`, where FVAL1 refuses it. Its `argv` and `env`
-# vary by runner, so the cases with the real `globals` show only its start
-# (through the shell, not the in-process run); a parsed twin is written
+# is, tagged `core.Globals`, where writing it as FVAL1 is an error. Its `argv`
+# and `env` vary by runner, so the cases with the real `globals` show only its
+# start (through the shell, not the in-process run); a parsed twin is written
 # whole.
 #
 
@@ -37,7 +37,8 @@ $ fvi --no-read --write-format=debug \
 --
 
 #
-# FVAL1 refuses both, the real `globals` and its twin, by the tag.
+# Writing either as FVAL1 is an error (exit status 1), the real `globals` and
+# its twin, by the tag.
 #
 $ fvi --no-read '1; globals'
 1

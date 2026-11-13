@@ -164,9 +164,9 @@ $ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }["a"]; #T@1((
 --
 
 #
-# Duplicate record keys in a construction: the later wins, whether either
-# key is literal or computed. (A record literal with no parts refuses a
-# duplicate key; see `constructions-rejects.txt`.)
+# Duplicate record keys in a construction: the later wins, whether either key is
+# literal or computed. (In a record literal with no parts, a duplicate key is a
+# syntax error; see `constructions-rejects.txt`.)
 #
 $ fvi --no-read --write-format=compact '{ (("a")): 1, a: 2 }; { a: 1, ("a"): 2 }; { ("a"): 1, ("a"): (2) }'
 {a:2}

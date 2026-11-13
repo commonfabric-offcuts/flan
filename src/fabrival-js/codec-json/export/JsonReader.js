@@ -10,15 +10,15 @@ import { JsonNode } from '#x/JsonNode';
 /**
  * Reader of JSON text into {@link JsonNode}s, over a tokenizer of the JSON
  * token grammar, which is what decides whether comments may come between
- * tokens. It enforces the refusals that are purely about the JSON layer: an
- * object may not name one key twice, an array or object may not nest past
- * the reader's depth, and the number refusals come from the tokenizer. What
- * the values mean is a decoder's business.
+ * tokens. It throws the syntax errors that are purely about the JSON layer: an
+ * object may not name one key twice, an array or object may not nest past the
+ * reader's depth, and the number errors come from the tokenizer. What the
+ * values mean is a decoder's business.
  *
- * Arrays and objects are read by a loop over a stack of the ones open, so
- * that the depth of what is read is bounded by memory, not by the engine's
- * call stack. The loop counts levels as they open, and refuses one past the
- * reader's depth at its opening token.
+ * We read arrays and objects in a loop over a stack of the open ones, so that
+ * the depth of what is read is bounded by memory, not by the engine's call
+ * stack. The loop counts levels as they open, and throws a syntax error for one
+ * past the reader's depth, at its opening token.
  */
 export class JsonReader {
   /** @type {BaseJsonTokenizer} The tokenizer. */
@@ -32,13 +32,13 @@ export class JsonReader {
    * whoever positions it.
    *
    * @param {BaseJsonTokenizer} tokenizer The tokenizer.
-   * @param {number} [maxDepth] The most levels of nesting to read, each
-   *   array and object a level: `FormatLimits.MAX_DEPTH` for JSON whose
-   *   arrays and objects are values, and more for an encoding that spends
-   *   more than one JSON level on some values. Past it, an array or object is
-   *   refused with the error for nesting past `FormatLimits.MAX_DEPTH`, the
-   *   limit on values, since text that deep is past that limit (or is
-   *   malformed) whatever it encodes.
+   * @param {number} [maxDepth] The most levels of nesting to read, each array
+   *   and object a level: `FormatLimits.MAX_DEPTH` for JSON whose arrays and
+   *   objects are values, and more for an encoding that spends more than one
+   *   JSON level on some values. Past it, an array or object is the syntax
+   *   error for nesting past `FormatLimits.MAX_DEPTH`, the limit on values,
+   *   since text that deep is past that limit (or is malformed) whatever it
+   *   encodes.
    */
   constructor(tokenizer, maxDepth = FormatLimits.MAX_DEPTH) {
     if (!(tokenizer instanceof BaseJsonTokenizer)) {
@@ -74,13 +74,13 @@ export class JsonReader {
 
   /**
    * Helper for {@link #valueFrom}, which begins a value at its first token:
-   * a scalar is read whole; an array or object opens, read whole if it is
-   * empty, and otherwise pushed.
+   * reads a scalar whole, and opens an array or object, reading it whole if
+   * it is empty and otherwise pushing it.
    *
    * @param {Token} token The first token.
    * @param {Array<JsonReadFrame>} stack The open arrays and objects.
-   * @returns {JsonNode|symbol} The value; or {@link #WANTS_VALUE} if an array
-   *   or object opened and wants a value.
+   * @returns {JsonNode|symbol} The value; or {@link #READ_VALUE} if an array or
+   *   object opened and the next step reads a value for it.
    */
   #begin(token, stack) {
     const scalar = JsonReader.#scalarFrom(token);
@@ -102,7 +102,7 @@ export class JsonReader {
    *
    * @param {Token} open The `[` token.
    * @param {Array<JsonReadFrame>} stack The open arrays and objects.
-   * @returns {JsonNode|symbol} The empty array, or {@link #WANTS_VALUE}.
+   * @returns {JsonNode|symbol} The empty array, or {@link #READ_VALUE}.
    */
   #beginArray(open, stack) {
     this.#checkDepth(open, stack);
@@ -127,8 +127,7 @@ export class JsonReader {
    *
    * @param {Token} open The `{` token.
    * @param {Array<JsonReadFrame>} stack The open arrays and objects.
-   * @returns {JsonNode|symbol} The object, finished, or
-   *   {@link #WANTS_VALUE}.
+   * @returns {JsonNode|symbol} The object, finished, or {@link #READ_VALUE}.
    */
   #beginObject(open, stack) {
     this.#checkDepth(open, stack);
@@ -150,14 +149,14 @@ export class JsonReader {
 
   /**
    * Reads an open array's elements from the first token of one: each scalar,
-   * with the separator after it, until an element is an array or object
-   * (which the array then wants, starting at that token) or the array is
-   * finished.
+   * with the separator after it, until an element is an array or object (which
+   * the next step then reads for the array, starting at that token) or the
+   * array is finished.
    *
    * @param {JsonReadFrame} frame The array.
    * @param {Token} token The element's first token.
    * @param {Array<JsonReadFrame>} stack The open arrays and objects.
-   * @returns {JsonNode|symbol} The array, finished, or {@link #WANTS_VALUE}.
+   * @returns {JsonNode|symbol} The array, finished, or {@link #READ_VALUE}.
    */
   #arrayItemAt(frame, token, stack) {
     const items = /** @type {Array<JsonNode>} */ (frame.items);
@@ -167,7 +166,7 @@ export class JsonReader {
 
       if (scalar === null) {
         frame.token = token;
-        return JsonReader.#WANTS_VALUE;
+        return JsonReader.#READ_VALUE;
       }
 
       items.push(scalar);
@@ -186,8 +185,8 @@ export class JsonReader {
   }
 
   /**
-   * Checks that an array or object may open, inside the ones open, refusing
-   * it if it would nest past the reader's depth.
+   * Checks that an array or object may open, inside the ones open, throwing if
+   * it would nest past the reader's depth.
    *
    * @param {Token} open The `[` or `{` token.
    * @param {Array<JsonReadFrame>} stack The open arrays and objects.
@@ -201,14 +200,14 @@ export class JsonReader {
   }
 
   /**
-   * Gives the innermost open array or object the value it wanted, and reads
-   * on: the separator, and then the next element or member, or the end.
+   * Gives the innermost open array or object the value just read for it, and
+   * reads on: the separator, and then the next element or member, or the end.
    *
    * @param {JsonReadFrame} frame The array or object.
    * @param {JsonNode} value The value.
    * @param {Array<JsonReadFrame>} stack The open arrays and objects.
    * @returns {JsonNode|symbol} The array or object, finished, or
-   *   {@link #WANTS_VALUE}.
+   *   {@link #READ_VALUE}.
    */
   #feed(frame, value, stack) {
     const next = this.#tokenizer.next();
@@ -257,17 +256,16 @@ export class JsonReader {
   }
 
   /**
-   * Reads an open object's members from the first token of one: its key,
-   * `:`, and then, for each member whose value is a scalar, the value and the
-   * separator after it, until a member's value is an array or object (which
-   * the object then wants, starting at its first token) or the object is
-   * finished.
+   * Reads an open object's members from the first token of one: its key, `:`,
+   * and then, for each member whose value is a scalar, the value and the
+   * separator after it, until a member's value is an array or object (which the
+   * next step then reads for the object, starting at its first token) or the
+   * object is finished.
    *
    * @param {JsonReadFrame} frame The object.
    * @param {Token} token The key's token.
    * @param {Array<JsonReadFrame>} stack The open arrays and objects.
-   * @returns {JsonNode|symbol} The object, finished, or
-   *   {@link #WANTS_VALUE}.
+   * @returns {JsonNode|symbol} The object, finished, or {@link #READ_VALUE}.
    */
   #objectMemberAt(frame, token, stack) {
     const entries = /** @type {Array<JsonEntry>} */ (frame.entries);
@@ -299,7 +297,7 @@ export class JsonReader {
         frame.key      = key;
         frame.keyToken = token;
         frame.token    = first;
-        return JsonReader.#WANTS_VALUE;
+        return JsonReader.#READ_VALUE;
       }
 
       entries.push(new JsonEntry(key, token, scalar));
@@ -321,7 +319,7 @@ export class JsonReader {
    * Reads a value, given its first token, by a loop over a stack of the
    * arrays and objects open: each step either finishes a value, which goes
    * to the innermost open one (or is the result, when none is open), or
-   * opens one and asks for the first value inside it.
+   * opens one, whose first value the next step reads.
    *
    * @param {Token} token The first token.
    * @returns {JsonNode} The value.
@@ -333,7 +331,7 @@ export class JsonReader {
     for (;;) {
       let result = this.#begin(token, stack);
 
-      while (result !== JsonReader.#WANTS_VALUE) {
+      while (result !== JsonReader.#READ_VALUE) {
         if (stack.length === 0) {
           return /** @type {JsonNode} */ (result);
         }
@@ -342,7 +340,8 @@ export class JsonReader {
           stack[stack.length - 1], /** @type {JsonNode} */ (result), stack);
       }
 
-      // The innermost frame wants a value, and says where it starts.
+      // The next step reads a value for the innermost frame, whose token
+      // records where the value starts.
       token = /** @type {Token} */ (stack[stack.length - 1].token);
     }
   }
@@ -352,11 +351,11 @@ export class JsonReader {
   //
 
   /**
-   * @type {symbol} What a step of {@link #valueFrom} yields when the
-   * innermost open array or object wants a value, rather than a finished
-   * value.
+   * @type {symbol} What a step of {@link #valueFrom} yields when the next thing
+   * to do is to read a value for the innermost open array or object, rather
+   * than a finished value.
    */
-  static #WANTS_VALUE = Symbol('wantsValue');
+  static #READ_VALUE = Symbol('readValue');
 
   /**
    * Gets the node a token is by itself, if it is a scalar: a string, a

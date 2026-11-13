@@ -5,7 +5,7 @@ import { FileSection } from './FileSection.js';
  * A parsed conformance case file, as `conformance/README.md` specifies the
  * format: its file sections and its commands, each command with its
  * expectations resolved to bytes. Runtime-neutral (no file access): the
- * parser is handed the path and text of a file, plus a function which decodes
+ * parser takes the path and text of a file, plus a function which decodes
  * a `values` section's text into bytes (that takes the library's parser,
  * which this tooling does not import).
  */
@@ -145,7 +145,7 @@ export class CaseFile {
    * @param {string} text The file's text.
    * @param {Function} decodeValues Called with the text of a `values`
    *   section, returning its bytes as a `Uint8Array`, or throwing an
-   *   `Error` whose message says what is wrong with the text.
+   *   `Error` whose message states what is wrong with the text.
    * @returns {CaseFile} The parsed file.
    * @throws {Error} Thrown if the file is malformed, with the path and line.
    */
@@ -313,15 +313,15 @@ export class CaseFile {
     }
 
     /**
-     * Parses a block of content lines up to its terminator, which the block
-     * starts at the current line.
+     * Parses a block of content lines, from the current line up to its
+     * terminator.
      *
      * @param {number} startAt Index of the line introducing the block, for
      *   errors.
      * @param {string} what What the block is, for errors.
      * @returns {{ text: string, reference: ?string, terminatorAt: number }}
      *   The content as text (with a trailing newline unless the terminator
-     *   says `no-newline`; empty for an empty block), the name a `< <name>`
+     *   is `-- no-newline`; empty for an empty block), the name a `< <name>`
      *   terminator refers to (or `null`), and the terminator's line index.
      */
     #parseBlock(startAt, what) {

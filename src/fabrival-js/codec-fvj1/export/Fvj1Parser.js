@@ -17,8 +17,8 @@ import { Fvj1Util } from '#p/Fvj1Util';
  *
  * The entry points take the read options of `@this/lexer`'s `CharStream`, of
  * which `errors` chooses between `located` errors (the default) and
- * `minimal` ones; well-formed text is read the same way either way. The
- * decoding of the JSON structure into values happens per value, while that
+ * `minimal` ones; well-formed text is read the same way either way. We
+ * decode the JSON structure into values one value at a time, while that
  * value's text is still kept, so its errors are located as well as the JSON
  * layer's are.
  */
@@ -52,8 +52,8 @@ export class Fvj1Parser {
 
   /**
    * Parses the whole text as a series of zero or more encoded values,
-   * yielding each as it is parsed. A syntax error is thrown from the iterator
-   * at the point it is found, after all earlier values have been yielded.
+   * yielding each as it is parsed. The iterator throws a syntax error at the
+   * point where it finds one, after yielding all earlier values.
    *
    * @yields {BaseFabricValue} Each value, in order.
    */
@@ -126,12 +126,12 @@ export class Fvj1Parser {
   //
 
   /**
-   * @type {number} The most levels of JSON nesting read: as many as a value
-   * of `FormatLimits.MAX_DEPTH` levels can take, each level a record
-   * escaped with `/object` (two JSON levels), and at the bottom a standard
-   * type whose state is an object (two more). Deeper JSON encodes a deeper
-   * value, or is malformed, so it is refused as the JSON is read. A value
-   * within this but deeper than `FormatLimits.MAX_DEPTH` is refused as it is
+   * @type {number} The most levels of JSON nesting read: as many as a value of
+   * `FormatLimits.MAX_DEPTH` levels can take, each level a record escaped with
+   * `/object` (two JSON levels), and at the bottom a standard type whose state
+   * is an object (two more). Deeper JSON encodes a deeper value, or is
+   * malformed, so it is a syntax error as the JSON is read. A value within this
+   * but deeper than `FormatLimits.MAX_DEPTH` is a syntax error as it is
    * decoded.
    */
   static #MAX_JSON_DEPTH = (2 * FormatLimits.MAX_DEPTH) + 2;
@@ -157,8 +157,8 @@ export class Fvj1Parser {
 
   /**
    * Parses text as a series of zero or more encoded values, yielding each as
-   * it is parsed. A syntax error is thrown from the iterator at the point it
-   * is found, after all earlier values have been yielded.
+   * it is parsed. The iterator throws a syntax error at the point where it
+   * finds one, after yielding all earlier values.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it.

@@ -5,15 +5,15 @@
  * boundaries of the run's phases: at the start, at the first read of the
  * input, at the last read that delivered input, at the read that found its
  * end, before the first write of output, and at the end. For one large value,
- * the input is read and the value parsed by the read that finds the end of
- * the input, and its text is made by the first write. Each sample gives the
- * resident set size, the heap in use, the heap the engine has reserved, and
- * the memory outside the heap that Node counts (`external`, and of that,
- * `arrayBuffers`); the report ends with the process's peak resident set
- * size. With `--gc`, a garbage collection is forced before each sample, so
- * that the heap in use is what is live, at the cost of changing what the
- * run does; comparing a run with and without it separates live data from
- * garbage not yet collected. Node-only.
+ * the read that finds the end of the input also parses the value, and the
+ * first write makes its text. Each sample gives the resident set size, the
+ * heap in use, the heap the engine has reserved, and the memory outside the
+ * heap that Node counts (`external`, and of that, `arrayBuffers`); the
+ * report ends with the process's peak resident set size. With `--gc`, we
+ * force a garbage collection before each sample, so that the heap in use is
+ * what is live, at the cost of changing what the run does; comparing a run
+ * with and without it separates live data from garbage not yet collected.
+ * Node-only.
  *
  * Usage: `node run-fvi-memory.js <tree-dir> [--gc] <input-file>
  * [<fvi-arg>...]`, where `<tree-dir>` is a built product tree

@@ -18,8 +18,8 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * valid integer or float still comes back as a `number` token, with a `null`
  * value, so that the parser can report it in whatever way fits the context (a
  * bad number where a value is expected, a bad record key, and so on). An
- * integer too large for this implementation (`FabricInteger.MAX_BITS`) is
- * refused as the token is scanned, located at its start.
+ * integer too large for this implementation (`FabricInteger.MAX_BITS`) is a
+ * syntax error as the token is scanned, located at its start.
  *
  * A word in a tag's place may be hierarchical (`a.b.c@1`), where elsewhere a
  * `.` after a word is its own token. A tag's place is the token right after
@@ -27,13 +27,13 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * notes itself, and the token after a call to {@link #expectTag}, which is
  * how the parser marks a record key's place.
  *
- * A `word` token whose text is an identifier (`@this/util`'s
- * `IdentifierUtil`) says so (`Token`'s `isIdentifier`), and no other token
- * does. The scan shows it for free: the word's first run is scanned without
- * `_`, so the word is one identifier exactly when nothing (no `_`, no `.`
- * part, no `@` part) follows that run, and its length is the distance the
- * scan went. The parser takes such a word as a record key or a tag without
- * testing its text again; only other words reach `TagSyntax`.
+ * A `word` token whose text is an identifier (`@this/util`'s `IdentifierUtil`)
+ * is flagged as one (`Token`'s `isIdentifier`), and no other token is. The scan
+ * shows it at no cost: the word's first run is scanned without `_`, so the word
+ * is one identifier exactly when nothing (no `_`, no `.` part, no `@` part)
+ * follows that run, and its length is the distance the scan went. The parser
+ * takes such a word as a record key or a tag without testing its text again;
+ * only other words reach `TagSyntax`.
  */
 export class ValueTokenizer extends BaseTokenizer {
   /**
@@ -177,10 +177,10 @@ export class ValueTokenizer extends BaseTokenizer {
   }
 
   /**
-   * Converts the text of a number token too long for its digits to be
-   * converted with no checks around them, refusing an integer too large for
-   * this implementation, located at the token's start. (A method of its own
-   * so that the common case makes no closures.)
+   * Converts the text of a number token too long for its digits to be converted
+   * with no checks around them, throwing a syntax error for an integer too
+   * large for this implementation, located at the token's start. (A method of
+   * its own so that the common case makes no closures.)
    *
    * @param {string} text The text.
    * @returns {bigint|number|null} The value, or `null` if the text is not a
@@ -227,8 +227,8 @@ export class ValueTokenizer extends BaseTokenizer {
    * are part of the word). A `.` not followed by a word character, or
    * anywhere but in a tag, is not part of the word.
    *
-   * The first run is scanned in two steps, letters and digits first and then
-   * the rest of the word characters if a `_` follows, so that the scan shows
+   * We scan the first run in two steps, letters and digits first and then the
+   * rest of the word characters if a `_` follows, so that the scan shows
    * whether the word is a single run of letters and digits.
    *
    * @param {boolean} isTag Whether the word is in a tag's place, where it may
@@ -403,10 +403,9 @@ export class ValueTokenizer extends BaseTokenizer {
     /^[+-]?(?:[0-9]+\.[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)$/;
 
   /**
-   * Indicates whether text, after any sign, is a hex or binary integer: `0x`
-   * or `0b` (in either case), then digits of that base and `_`, ending with
-   * a digit. The digits are checked a character code at a time, against a
-   * table.
+   * Indicates whether text, after any sign, is a hex or binary integer: `0x` or
+   * `0b` (in either case), then digits of that base and `_`, ending with a
+   * digit. Checks the digits a character code at a time, against a table.
    *
    * @param {string} unsigned The text, after any sign.
    * @returns {boolean} `true` iff so.
@@ -429,9 +428,9 @@ export class ValueTokenizer extends BaseTokenizer {
       return false;
     }
 
-    // A long run of digits is read through `AsciiCodes` a slice at a time,
-    // and a short one with `charCodeAt()`, which costs less for a few. (A
-    // number token is all ASCII.)
+    // We read a long run of digits through `AsciiCodes` a slice at a time, and
+    // a short one with `charCodeAt()`, which costs less for a few. (A number
+    // token is all ASCII.)
     if (length < ValueTokenizer.#LONG_DIGITS) {
       for (let i = 2; i < length; i++) {
         const c = unsigned.charCodeAt(i);
@@ -506,8 +505,9 @@ export class ValueTokenizer extends BaseTokenizer {
   /**
    * Converts the digits of an integer to its value, as `BigInt()` does (a
    * decimal integer with an optional sign, or `0x` or `0b` and digits),
-   * refusing an integer of more bits than `FabricInteger.MAX_BITS`: before
-   * it is converted, where its digits show it to be too large.
+   * throwing the error `tooLarge` makes for an integer of more bits than
+   * `FabricInteger.MAX_BITS`: before it is converted, where its digits show it
+   * to be too large.
    *
    * @param {string} digits The digits.
    * @param {() => FabrivalSyntaxError} tooLarge Makes the error for an

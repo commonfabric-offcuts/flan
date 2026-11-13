@@ -104,7 +104,7 @@ Try `fvi --help`.
 exit 2
 
 #
-# With `--no-read`, `value` is unbound too, and the message says why.
+# With `--no-read`, `value` is unbound too, and the message states why.
 #
 $ fvi --no-read value
 --

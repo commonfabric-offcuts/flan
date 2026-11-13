@@ -5,14 +5,15 @@
  * where {@link HostByteCodec.isAvailable}. Each method takes and gives what
  * the same method of `PortableByteCodec` does, exactly: the host's decoders
  * are more lenient than the syntax (base64 padding and ASCII whitespace,
- * and nonzero bits past the last whole byte), so what they accept is checked
- * here against the strict rule.
+ * and nonzero bits past the last whole byte), so we check what they accept
+ * against the strict rule.
  *
- * The base64url decoder is based on `labs` `base/bytes/src/base64url.ts`
- * (the Common Fabric `labs` project), `fromBase64url()` and
+ * The base64url decoder is based on `labs` `base/bytes/src/base64url.ts` (the
+ * Common Fabric `labs` project), `fromBase64url()` and
  * `hasNonzeroTrailingBits()`: the host's decoder, then a check of the final
- * digit's spare bits. Where `labs` refuses whitespace by a scan of the text
- * and accepts padding, this refuses both by the decoded length.
+ * digit's spare bits. Where `labs` finds whitespace by a scan of the text and
+ * throws, and accepts padding, this finds both by the decoded length and
+ * returns `null`.
  */
 export class HostByteCodec {
   //

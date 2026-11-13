@@ -15,7 +15,7 @@ an integer value, `.type` and `.tag` symbol values, and so on.
 
 The accessor protocol lives in its own namespace, separate from the
 implementation's own API: in JS the accessors are `_model_<name>` getters and
-methods (the bracket form being the method `[]`, the member `_model_[]`), read
+methods (the bracket form is the method `[]`, the member `_model_[]`), read
 only by the language runtime, while plain-named members (`length`, `tag`,
 `value`, and so on) are for the implementation and return host-language values.
 The mapping from Flan's accessor names to the protocol happens in
@@ -54,15 +54,17 @@ on the base reports what is registered, which is what the runtime and the
 CLI validate a name against. The default algorithm that `.hash` uses is not
 state of the value or the expression: `DEFAULT_HASH_ALGORITHM` on the base is
 `fid1`, `Expression#evaluate()` takes an override as an option, and the CLI
-passes `--default-hash` through. The byte stream is produced whole and
-digested once, which is what the format calls for; `Fid1.streamOf()` exposes
-it so that tests can compare bytes, not just digests.
+passes `--default-hash` through. `Fid1` digests the byte stream with one
+SHA-256 context, as the format calls for, feeding the bytes to the hasher as
+its walk of the value goes (through `ByteSink`, which batches small pieces);
+only `Fid1.streamOf()` builds the stream whole, so that tests can compare
+bytes, not just digests.
 
 The digest itself is `@this/sha256`'s, which loads only the implementation it
 chooses and has no top-level `await` anywhere (see "Runtime neutrality" in
 the [JavaScript guidelines](./coding-guidelines/javascript.md#runtime-neutrality)).
 Under Node, `NodeHasher` gets `node:crypto` synchronously from
-`process.getBuiltinModule()`, so the choice is made as `Sha256` loads and
+`process.getBuiltinModule()`, so `Sha256` makes its choice as it loads and
 hashing works at once. Elsewhere `Sha256.init()` imports the Noble fallback;
 `Fabrival.init()` calls it and returns its promise, which a program awaits
 before hashing. `Sha256.digest()` stays synchronous either way.
@@ -95,19 +97,19 @@ FVJ1 encoding's JSON reader) sets the pattern:
 * A character stream (`CharStream`) over a source that delivers text
   incrementally (a string, or an iterator of chunks): consumption in order,
   bounded lookahead (two characters is all the grammar needs, and the stream
-  pulls no more than a lookup asks for, so that text which ends right after
-  a value is not waited on for more), runs scanned
+  pulls no more than a lookup asks for, so that it does not wait for more
+  text when the text ends right after a value), runs scanned
   by sticky regular expressions, marks for rewinding and for reading back the
   text consumed since, and a buffer that lets go of text as it pulls the next
-  chunk. Text that a mark or the current token still needs is held as the
-  chunks it came in, not joined into the buffer, and a token's runs and
+  chunk. The stream holds text that a mark or the current token still needs
+  as the chunks it came in, not joined into the buffer, and a token's runs and
   text are made of pieces of those chunks, so that a token of millions of
   characters reads in time and memory in proportion to its length; the
   string tokenizers likewise assemble a value with many escapes through a
-  `TextBuilder`, which joins short pieces in batches. It tracks positions
-  only; lines and columns are worked out when an error asks (see "Readers",
-  below). It knows nothing of the grammar; whitespace and comments are the
-  tokenizers' business.
+  `TextBuilder`, which joins short pieces in batches. The stream tracks
+  positions only; its locator works out lines and columns when an error needs
+  them (see "Readers", below). The stream has no grammar code: the tokenizers
+  handle whitespace and comments.
 * Several tokenizers over that one stream, not one modal tokenizer: the ordinary
   one (`ValueTokenizer`: punctuation including the two-character `##`, numbers,
   strings, words, symbols), one for the digits of a `bytes` or `hash` value in
@@ -121,10 +123,10 @@ FVJ1 encoding's JSON reader) sets the pattern:
   not recognize to the ordinary one, so that errors name a wrong token rather
   than a wrong character. Each token carries its source text and position, from
   which its location is worked out if an error needs it.
-* The digits of a `bytes` or `hash` value are decoded run by run as they are
-  read, into a buffer of bytes, with no text gathered (`HexPayload`,
-  `Base64UrlPayload`); the digits an error quotes are made again from the bytes,
-  and from a record of which digits were uppercase, only for the error. After
+* `HexPayload` and `Base64UrlPayload` decode the digits of a `bytes` or `hash`
+  value run by run as the parser reads them, into a buffer of bytes, gathering
+  no text; only for an error do they make the digits it quotes again, from the
+  bytes and from a record of which digits were uppercase. After
   its first few runs, the parser has the payload's tokenizer read as many whole
   runs as the stream has buffered as one token (`nextRuns()`), so that a long
   payload in groups reads at nearly the speed of one unbroken run; a run the
@@ -132,8 +134,8 @@ FVJ1 encoding's JSON reader) sets the pattern:
   token-at-a-time path, which reports every error as it always does.
 * One place chooses a tokenizer by looking at the text itself: a `#` followed by
   a digit begins a `bytes` or `hash` value, whose base (`0x` or `0b64`, read
-  from the text) chooses the tokenizer for what is inside the brackets. The
-  first token there is read by that tokenizer (`nextLead()`), whose first run
+  from the text) chooses the tokenizer for what is inside the brackets. That
+  tokenizer reads the first token there (`nextLead()`), whose first run
   takes in a `.` or `@` and what follows, as a tag may; a string is a tag, and
   a run is one if a `:` follows it (after any whitespace and comments, skipped
   at the character level), and is otherwise the first run of digits, read no
@@ -144,14 +146,14 @@ FVJ1 encoding's JSON reader) sets the pattern:
   after its `#`, and a primitive form's name right after its `##` (by the two
   tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
-  grammars: FVAL1 (`Fval1Parser`, which refuses any tag outside the tag syntax)
-  and Flan's literals (`LangValueParser`, which admits the broad tag forms, and
-  which the parser inside `Expression` extends for the accessor expressions).
-  They sit on a shared token-level base (`BaseParser`), which also implements
-  the one rule for syntax errors: a wrong token present is reported as
-  `Unexpected token ...; expected ...`, and the end of the text where something
-  is required as `Expected ...`. The manual's errors page is the specification
-  of the messages.
+  grammars: FVAL1 (`Fval1Parser`, for which any tag outside the tag syntax is a
+  syntax error) and Flan's literals (`LangValueParser`, which admits the broad
+  tag forms, and which the parser inside `Expression` extends for the accessor
+  expressions). They sit on a shared token-level base (`BaseParser`), which also
+  implements the one rule for syntax errors: a wrong token present is reported
+  as `Unexpected token ...; expected ...`, and the end of the text where
+  something is required as `Expected ...`. The manual's errors page is the
+  specification of the messages.
 * A primitive form's payload is checked against its type in one place,
   `PrimitiveFormUtil` (in `@this/parser`), which describes what is wrong as
   a `PrimitivePayloadProblem` (in `@this/error`) rather than throwing. The
@@ -227,22 +229,22 @@ A few measurements (with `scripts/dev-bench`) settled the details:
   the sink a slice of lines at a time (`emitLines()`), and `TextSink` lays a
   slice out in a buffer of bytes and decodes it as one string, while
   `SpanSink` makes the same spans as piece-by-piece writing would.
-* A rope costs V8 a node of 32 bytes per piece until the string is read:
-  for the text of a large value of small parts, 10 to 12 bytes per
-  character. So `TextSink` folds its text as it goes: once the part appended
-  since the last fold has about 128 Ki code units, it reads a character of
-  that part, which makes V8 flatten it into one string, a chunk, and appends
-  the chunk to those before it. A long text is then held at about a byte per
-  character (for text in Latin-1; two otherwise). Against appending without
-  folding, the record-heavy documents write up to 38 percent faster, since
-  the collector has a chunk to keep rather than many nodes, and a text made
-  mostly of long strings, which costs few nodes anyway, is copied once more
-  and writes 1 to 4 percent slower. A chunk of that length is one V8 allocates
-  outside its young generation, so that the collector does not copy it:
-  with chunks of 16 Ki, the record-heavy documents wrote up to 40 percent
-  slower. The comparison that finds a full tail is the one that refuses a
-  piece that would make the text too long, so the text of a small value,
-  which never reaches a fold, costs what its appends do.
+* A rope costs V8 a node of 32 bytes per piece until the string is read: for the
+  text of a large value of small parts, 10 to 12 bytes per character. So
+  `TextSink` folds its text as it goes: once the part appended since the last
+  fold has about 128 Ki code units, it reads a character of that part, which
+  makes V8 flatten it into one string, a chunk, and appends the chunk to those
+  before it. A long text is then held at about a byte per character (for text in
+  Latin-1; two otherwise). Against appending without folding, the record-heavy
+  documents write up to 38 percent faster, since the collector has a chunk to
+  keep rather than many nodes, and a text made mostly of long strings, which
+  costs few nodes anyway, is copied once more and writes 1 to 4 percent slower.
+  A chunk of that length is one V8 allocates outside its young generation, so
+  that the collector does not copy it: with chunks of 16 Ki, the record-heavy
+  documents wrote up to 40 percent slower. The comparison that finds a full tail
+  is the one that finds a piece that would make the text too long (and throws),
+  so the text of a small value, which never reaches a fold, costs what its
+  appends do.
 * The benchmark consumes each writer's result by reading its last
   character, and keeps what it reads: an optimizing compiler drops a read
   whose result is unused, and with it the flattening, whose cost the
@@ -266,40 +268,40 @@ A few measurements (with `scripts/dev-bench`) settled the details:
 ## Readers
 
 Every reader (FVAL1, FVJ1, JSON, and JSONC) reads well-formed text the same
-way, with the same code, whatever a caller wants from its errors; the
+way, with the same code, whatever error detail a caller requests; the
 `errors` read option (`located`, the default, or `minimal`) changes only
 what a syntax error carries. The design goal: no position
 tracking and no per-token bookkeeping that only errors need, while keeping
 the errors the manual specifies, to the character, for those who want them.
 
-* **Positions, not locations.** The stream counts nothing as it reads; it
-  knows the absolute position (in UTF-16 code units) and nothing else. A
-  token, a mark, and a JSON node hold a position (a node, through its first
-  token), and an error asks the stream for the location of one
-  (`locationAt()`), which the stream's locator works out. That is the one
-  place the two modes differ: `LineColumnLocator` (located) counts lines and
-  columns from a point it knows, and `MinimalLocator` (minimal) answers
-  "nowhere". Nothing in a tokenizer or a grammar asks for a location except
-  to make an error, and no grammar code knows which locator it has.
+* **Positions, not locations.** The stream counts nothing as it reads; it holds
+  the absolute position (in UTF-16 code units) and nothing else. A token, a
+  mark, and a JSON node hold a position (a node, through its first token), and
+  an error asks the stream for the location of one (`locationAt()`), which the
+  stream's locator works out. That is the one place the two modes differ:
+  `LineColumnLocator` (located) counts lines and columns from a point it has
+  recorded, and `MinimalLocator` (minimal) returns no location (`null`). Nothing
+  in a tokenizer or a grammar asks for a location except to make an error, and
+  no grammar code can tell which locator it has.
 * **What the located mode keeps.** To count from a known point, the locator
   keeps the text of the current top-level value that the stream's buffer has
   let go of, and counts (once) and drops the text before the value. The
-  value boundary is the document level's to say (`beginValue()`, called
-  before each value is read, which also numbers the values for the errors).
-  So in a stream of values, memory is bounded by the longest value, and a
-  value of several chunks costs its own text; the minimal mode keeps only
-  the buffer, which is bounded by a chunk plus the longest token. For text
-  given as one string, nothing is ever let go, and nothing is counted until
-  an error asks.
+  document level marks the value boundary (`beginValue()`, which it calls
+  before reading each value, and which also numbers the values for the
+  errors). So in a stream of values, memory is bounded by the longest value,
+  and a value of several chunks costs its own text; the minimal mode keeps
+  only the buffer, which is bounded by a chunk plus the longest token. For
+  text given as one string, the stream lets go of nothing, and the locator
+  counts nothing until an error needs a location.
 * **Errors are the same errors.** Since the same code finds a problem either
   way, the message is the same; the located error prefixes it with
   `<path>:<line>:<column>: `, as the manual's errors page specifies, and the
   minimal one does not. Both carry the index of the value being read when
   the document level was reading (`valueIndex`). The located mode's extra
   work on an error is the counting, over the text of the value, with one
-  exception: a duplicate key in an FVAL1 record literal is found only at the
-  record's `}` (a record with fewer properties than were written), with no
-  key positions kept along the way, so the located mode reads the record's
+  exception: the parser finds a duplicate key in an FVAL1 record literal only
+  at the record's `}` (a record with fewer properties than were written),
+  keeping no key positions along the way, so the located mode reads the record's
   text again from its `{` (`CharStream.retainedTextFrom()`, the text the
   locator keeps anyway) with a fresh parser to find the repeated key's
   position; the minimal mode, which has no position to report, skips that.
@@ -319,9 +321,9 @@ the errors the manual specifies, to the character, for those who want them.
 * **UTF-8.** `fvi` decodes input bytes as it reads, in 64 KiB chunks, with
   `Utf8Decoder`, whose own scan (about 70 MB/s) would add a third again to
   the time of reading a file. Where
-  the host has `TextDecoder` (about 1.3 GB/s here), each chunk is
-  decoded by it in its `fatal` mode (the same well-formedness rule), and the
-  decoder's own scan runs only to locate a problem; the line and column the
+  the host has `TextDecoder` (about 1.3 GB/s here), `Utf8Decoder` decodes
+  each chunk with it in its `fatal` mode (the same well-formedness rule), and
+  runs its own scan only to locate a problem; the line and column the
   decoder reports for one are counted from each decoded chunk with native
   string searches. The decoding is not fused into the character stream: the
   host decoder is far faster than a scanner written in JavaScript could be.
@@ -336,35 +338,35 @@ JSON nodes before decoding it.
 The bounded regexes of `TagSyntax` (in `@this/util`) are the definition of
 the tag syntaxes, and the record key check runs on every key read and
 written, so two fast paths sit in front of them. Each may only give
-the answer the regexes would, and leaves anything it is not sure of to them.
+the answer the regexes would, and leaves to them anything it cannot decide.
 
-* **The tokenizer vouches for identifiers.** `ValueTokenizer` scans a word's
-  first run without `_`, so it knows, at no extra cost, whether the word is
-  one run of letters and digits, and its length is how far the scan went. A
-  `word` token whose text is an identifier says so (`Token`'s
-  `isIdentifier`), and the parser takes it as a record key, an unquoted tag,
-  or a symbol's name without testing its text. Only other words (dotted,
-  versioned, with a `_`, or too long) reach `TagSyntax`.
-* **A hand scanner answers for common texts.** For callers that have only a
-  string (the writers' key quoting and symbols, FVJ1's tag checks, the
-  readers' other words), each predicate first asks one pass over the text's
-  character codes. It answers for a text that starts with a letter and has
-  at most 49 characters, four components, and three version digits; within
-  those bounds no limit of the syntaxes (ten components, 100 characters a
-  component, ten version digits) can bind, so the structure alone decides,
-  and the scanner's answer is the regexes'. Its "no" is only ever for a flaw
-  that no limit enters into (an empty component, a leading digit, a bad
-  version, a character outside the syntax), and a text that starts with a
-  letter cannot be a whole-number key. A differential unit test checks its
-  answers against the regexes' on texts at every one of these edges.
+* **The tokenizer flags identifiers.** `ValueTokenizer` scans a word's
+  first run without `_`, so it determines, at no extra cost, whether the word
+  is one run of letters and digits, and its length is how far the scan went.
+  A `word` token records whether its text is an identifier (`Token`'s
+  `isIdentifier`), and the parser takes an identifier token as a record key,
+  an unquoted tag, or a symbol's name without testing its text. Only other
+  words (dotted, versioned, with a `_`, or too long) reach `TagSyntax`.
+* **A hand scanner decides common texts.** For callers that have only a string
+  (the writers' key quoting and symbols, FVJ1's tag checks, the readers' other
+  words), each predicate first makes one pass over the text's character codes.
+  It decides a text that starts with a letter and has at most 49 characters,
+  four components, and three version digits; within those bounds no limit of the
+  syntaxes (ten components, 100 characters a component, ten version digits) can
+  bind, so the structure alone decides, and the scanner's result is the
+  regexes'. Its "no" is only ever for a flaw that no limit enters into (an empty
+  component, a leading digit, a bad version, a character outside the syntax),
+  and a text that starts with a letter cannot be a whole-number key. A
+  differential unit test checks its results against the regexes' on texts at
+  every one of these edges.
 
 Measured with interleaved runs against a build with the regexes alone: the
 predicates are two to three times faster on short texts, and up to twice as
 fast on long identifiers for the predicates whose regexes begin with the
 prefixes (`isUnquoted`, `isTypeTag`); reading and writing FVAL1 records are a
 few percent faster. The two predicates whose regexes begin with the
-single-component alternative (`isTag`, `isUnquotedKey`) ask the scanner only
-about texts of up to ten characters, a cutoff measured on V8 alone; the
+single-component alternative (`isTag`, `isUnquotedKey`) use the scanner only
+for texts of up to ten characters, a cutoff measured on V8 alone; the
 comment on `TagSyntax`'s `#MAX_FAST_TAG_LENGTH` gives the measurement, with
 the engine's version.
 

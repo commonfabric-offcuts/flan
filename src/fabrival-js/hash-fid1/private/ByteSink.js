@@ -18,21 +18,20 @@ import { Utf8 } from '@this/util';
 
 /**
  * Buffer through which a hash byte stream goes to an incremental hasher, with
- * appenders for the stream's primitive encodings. The pieces (tags, lengths,
- * floats, short strings) are written into a
- * {@link ByteSink.BUFFER_SIZE}-byte `Uint8Array`, which goes to the hasher's
- * `update()` each time it fills. An array of bytes which does not fit in the
- * space left (a big integer's bytes, or the storage of a large `bytes`
- * value, say) goes to `update()` as it is, after what is buffered. The
- * hasher is made only when the buffer
- * first fills: a stream which fits in the buffer is digested in one call,
+ * appenders for the stream's primitive encodings. We write the pieces (tags,
+ * lengths, floats, short strings) into a {@link ByteSink.BUFFER_SIZE}-byte
+ * `Uint8Array`, which goes to the hasher's `update()` each time it fills. An
+ * array of bytes which does not fit in the space left (a big integer's
+ * bytes, or the storage of a large `bytes` value, say) goes to `update()` as
+ * it is, after what is buffered. We make the hasher only when the buffer
+ * first fills: we digest a stream which fits in the buffer in one call,
  * which costs less than making a hasher. So no array of a whole stream is
  * built, and the memory a stream takes beyond the value is the buffer.
  *
  * An instance serves one stream: it is made, fed, and finished once, by
- * {@link #finish}. It is stateful, holding the bytes not yet sent on. Its
- * buffer is taken from a pool of them as it is made, and given back by
- * {@link #finish}; an instance which is never finished (because a value's
+ * {@link #finish}. It is stateful, holding the bytes not yet sent on. It
+ * takes its buffer from a pool of them as it is made, and {@link #finish}
+ * gives the buffer back; an instance which is never finished (because a value's
  * walk threw) gives none back, and the pool makes another when it runs out.
  *
  * Based on `labs` `base/content-hash/src/BaseSmallChunkUpdatingHasher.ts`
@@ -117,7 +116,8 @@ export class ByteSink {
    * @param {import('@this/data-model').FabricBytes} value The value.
    */
   appendFabricBytes(value) {
-    // Only read, here or by the hasher during `update()`, and not kept.
+    // This method and the hasher (during `update()`) only read the storage,
+    // and do not keep it.
     this.appendBytes(value._unsafe_borrowBytes());
   }
 

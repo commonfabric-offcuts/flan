@@ -18,8 +18,8 @@ export class JsonReadFrame {
   open;
 
   /**
-   * @type {?Token} The first token of the value this frame wants next, once
-   * it wants one.
+   * @type {?Token} The first token of the value to read next for this frame,
+   * once there is one.
    */
   token = null;
 
@@ -33,7 +33,7 @@ export class JsonReadFrame {
   keys = null;
 
   /**
-   * @type {?string} The key of the member whose value is wanted. For an
+   * @type {?string} The key of the member whose value is read next. For an
    * object.
    */
   key = null;

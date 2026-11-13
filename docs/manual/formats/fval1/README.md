@@ -88,7 +88,7 @@ and comments.
 * Whitespace is allowed between any two tokens. The recognized whitespace
   characters are space, newline (`\n`), carriage return (`\r`), and tab
   (`\t`).
-* A line break, wherever this manual speaks of one (the end of a `//`
+* A line break, wherever this manual refers to one (the end of a `//`
   comment, a string continuation, the lines of an error location), is a
   newline (`\n`), a carriage return (`\r`), or the pair `\r\n`, which
   counts as one.
@@ -178,7 +178,7 @@ use a lightweight BNF:
 * A parenthesized remark at the end of a line, such as `(in any order)`, is a
   rule stated in words.
 
-Unless a page says otherwise, whitespace and comments may appear between any
+Unless a page states otherwise, whitespace and comments may appear between any
 two adjacent items in a definition, but never inside an item that the page
 describes as a token.
 
@@ -325,7 +325,7 @@ See also:
 * [JSON and JSONC](../json.md): plain JSON, with and without comments, and
   how values map onto it, and what cannot.
 * [The `debug` output form](../debug.md): a way to write any value at all,
-  including those FVAL1 refuses, for a person to read.
+  including those FVAL1 cannot carry, for a person to read.
 * [Flan](../../flan/README.md): the language, and how it extends FVAL1.
 * [Errors](../../flan/errors.md): the text of every error, syntax errors
   included.

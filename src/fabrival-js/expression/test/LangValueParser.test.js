@@ -19,7 +19,7 @@ describe('LangValueParser', () => {
     text                    | message
     ${'{ a: 1, a: 2 }'}     | ${'1:9: Duplicate key: `a`.'}
     ${'[{ a: 1, "a": 2 }]'} | ${'1:10: Duplicate key: `a`.'}
-  `('refuses a duplicate key in a record literal: $text', ({ text, message }) => {
+  `('throws a syntax error for a duplicate key in a record literal: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FabrivalSyntaxError);
   });
@@ -37,8 +37,9 @@ describe('LangValueParser', () => {
   });
 
   test('reads an identifier record key within the length limit only', () => {
-    // The tokenizer vouches for the first (`Token`'s `isIdentifier`), and not
-    // for the second, which `TagSyntax` tests and refuses.
+    // The tokenizer flags the first as an identifier (`Token`'s
+    // `isIdentifier`), and not the second, which `TagSyntax` tests and finds
+    // too long, a syntax error.
     const name = (n) => 'a'.repeat(n);
 
     expect(parse(`{ ${name(100)}: 1 }`).sortedKeys).toStrictEqual([name(100)]);
@@ -119,7 +120,7 @@ describe('LangValueParser', () => {
     ${'#0b64 [a.b@0: AA]'} | ${'1:8: Invalid tag version: `a.b@0`.'}
     ${'#0b64 [a@01: AA]'}  | ${'1:8: Invalid tag version: `a@01`.'}
     ${'#Abc@(1)'}        | ${'1:2: Invalid tag version: `Abc@`.'}
-  `('still refuses a malformed unquoted tag: $text', ({ text, message }) => {
+  `('still throws a syntax error for a malformed unquoted tag: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FabrivalSyntaxError);
   });

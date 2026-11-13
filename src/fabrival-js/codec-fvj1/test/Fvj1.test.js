@@ -14,7 +14,7 @@ import { Base64Url, FormatLimits } from '@this/util';
 const compact = (value) =>
   Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
 
-// A value as Flan reads it, which may have tags FVAL1 refuses.
+// A value as Flan reads it, which may have tags FVAL1 cannot carry.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
 /**
@@ -107,7 +107,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     expect(Fvj1Stringifier.stringify(Fval1Parser.parseOne(literal))).toBe(text);
   });
 
-  test('refuses an instance whose tag is not a type tag', () => {
+  test('throws a runtime error writing an instance whose tag is not a type tag', () => {
     for (const [literal, tag] of [
       ['#"x y"(1)', 'x y'], ['#""(1)', ''],
       ['#widget(1)', 'widget'], ['#Abc(1)', 'Abc'],
@@ -127,7 +127,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     }
   });
 
-  test('refuses a hash whose tag is not a tag', () => {
+  test('throws a runtime error writing a hash whose tag is not a tag', () => {
     for (const [literal, tag] of [
       ['#0b64 ["a b": AQ]', 'a b'], ['#0b64 ["": AQ]', ''],
       ['#0b64 [a.b: AQ]', 'a.b'], ['#0b64 ["x-y": AQ]', 'x-y']
@@ -139,7 +139,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     }
   });
 
-  test('refuses an instance whose tag is a standard type', () => {
+  test('throws a runtime error writing an instance whose tag is a standard type', () => {
     const error = thrownBy(() => Fvj1Stringifier.stringify(Fval1Parser.parseOne('#Bytes@1("AQ")')));
     expect(error).toBeInstanceOf(FabrivalRuntimeError);
     expect(error.message).toBe('Instance tag `Bytes@1` is an FVJ1 standard type.');
@@ -149,7 +149,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     expect(() => Fvj1Stringifier.stringify('x')).toThrow(FabrivalArgumentError);
   });
 
-  test('refuses a `globals`, by its tag, alone or inside a value', () => {
+  test('throws a runtime error writing a `globals`, by its tag, alone or inside a value', () => {
     const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
 
     for (const value of [globals, new FabricArray([globals])]) {
@@ -589,7 +589,7 @@ describe('Fvj1Parser nesting depth', () => {
     ${'instances, scalar state'}            | ${'{"/T@1":'}          | ${'1'}         | ${'}'}  | ${1}   | ${(n) => nest('#T@1(', '1.0', ')', n)}
     ${'instances, array state'}             | ${'{"/T@1":['}         | ${''}          | ${']}'} | ${2}   | ${(n) => nest('#T@1[', '', ']', n)}
     ${'arrays with a hole'}                 | ${'[{"/hole":1},'}     | ${'1'}         | ${']'}  | ${1}   | ${(n) => nest('[void,', '1.0', ']', n)}
-  `('$label: read at the limit, and refused one level past it where its text starts, whole or in chunks', ({ open, inner, close, levels, fval1 }) => {
+  `('$label: read at the limit, and a syntax error one level past it where its text starts, whole or in chunks', ({ open, inner, close, levels, fval1 }) => {
     const count   = MAX / levels;
     const atLimit = `fvj1:${nest(open, inner, close, count)}`;
     const past    = `fvj1:${nest(open, inner, close, count + 1)}`;
@@ -624,7 +624,7 @@ describe('Fvj1Parser nesting depth', () => {
       .toThrow(tooDeepAt(((MAX / 2) * 17) + 1));
   });
 
-  test('refuses JSON nested past what any value within the limit takes', () => {
+  test('throws a syntax error for JSON nested past what any value within the limit takes', () => {
     // The JSON layer stops first here; the error is the same.
     for (const [open, inner, close] of [['[', '', ']'], ['{"/object":{"/a":', '1', '}}'], ['{"/T@1":', '1', '}']]) {
       expect(() => Fvj1Parser.parseOne(`fvj1:${nest(open, inner, close, 100_000)}`))
@@ -644,7 +644,7 @@ describe('Fvj1Parser nesting depth', () => {
       .toThrow(tooDeepAt(5 + sibling.length + 2 + MAX));
   });
 
-  test('with minimal errors, refuses with the bare message', () => {
+  test('with minimal errors, throws a syntax error with the bare message', () => {
     const error = thrownBy(() => Fvj1Parser.parseOne(
       `fvj1:${nest('[', '', ']', MAX + 1)}`, 'f', { errors: 'minimal' }));
 
@@ -705,7 +705,7 @@ describe('Fvj1Stringifier nesting depth', () => {
     ${'instances, scalar state'}           | ${instance}                   | ${ONE}     | ${1}
     ${'instances, array state'}            | ${(v) => instance(array(v))}  | ${ONE}     | ${2}
     ${'mixed, a key pair at the bottom'}   | ${(v) => record(escaped(instance(v)))} | ${keyPair} | ${3}
-  `('$label: written at the limit, and refused one level past it', ({ make, inner, levels }) => {
+  `('$label: written at the limit, and a runtime error one level past it', ({ make, inner, levels }) => {
     const count   = Math.floor(MAX / levels);
     const atLimit = nest(make, inner, count);
     const past    = nest(array, atLimit, (MAX - (count * levels)) + 1);
@@ -719,7 +719,7 @@ describe('Fvj1Stringifier nesting depth', () => {
     expect(() => Fvj1Stringifier.spans(past)).toThrow(TOO_DEEP);
   });
 
-  test('refuses a record that would go under `/quote` and nests past the limit, whatever is inside', () => {
+  test('throws a runtime error for a record that would go under `/quote` and nests past the limit, whatever is inside', () => {
     // The check that the record is literal descends no further than the
     // limit either.
     expect(() => Fvj1Stringifier.stringify(nest(escaped, ONE, 100_000)))
@@ -739,7 +739,7 @@ describe('Fvj1Stringifier nesting depth', () => {
       .toThrow(TOO_DEEP);
   });
 
-  test('refuses a value far past the limit as quickly', () => {
+  test('throws a runtime error for a value far past the limit as quickly', () => {
     expect(() => Fvj1Stringifier.stringify(nest(instance, ONE, 100_000)))
       .toThrow(TOO_DEEP);
   });

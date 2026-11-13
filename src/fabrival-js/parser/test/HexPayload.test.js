@@ -216,7 +216,7 @@ describe('HexPayload', () => {
   ${`${'0'.repeat(300)}g`}
   ${`g${'0'.repeat(300)}`}
   ${`${'0'.repeat(150)}_${'0'.repeat(150)}`}
-  `('refuses a run with a character that is not a hex digit: `$run`', ({ run }) => {
+  `('returns `false` for a run with a character that is not a hex digit: `$run`', ({ run }) => {
     expect(new HexPayload().add(run)).toBe(false);
 
     // After a digit over, too.

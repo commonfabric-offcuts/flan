@@ -36,10 +36,10 @@ export class LineTally {
   }
 
   /**
-   * Counts part of a string. The line breaks are found with `indexOf()`, and
-   * only the text after the last of them is counted for its column, since
-   * every column before it is reset by a line break; of that, only the text
-   * from its first surrogate on is looked at character by character.
+   * Counts part of a string. We find the line breaks with `indexOf()`, and
+   * count only the text after the last of them for its column, since a line
+   * break resets every column before it; of that, we look at only the text from
+   * its first surrogate on character by character.
    *
    * @param {string} text The string.
    * @param {number} start Index of the first character to count.
@@ -81,8 +81,9 @@ export class LineTally {
         lineStart++;
       }
 
-      // Each search is made again only once it has been passed, so that the
-      // text is searched once for each kind of break.
+      // We search again for a kind of break only once `lineStart` has passed
+      // the last one found, so that we search the text once for each kind of
+      // break.
       if (nextNewline < lineStart) {
         nextNewline = LineTally.#indexOf(text, '\n', lineStart);
       }
@@ -92,9 +93,9 @@ export class LineTally {
       }
     }
 
-    // Every character before the first surrogate is a column of its own,
-    // so only the text from there on is looked at character by character;
-    // in text with no surrogate at all, none is.
+    // Every character before the first surrogate is a column of its own, so we
+    // look at only the text from there on character by character, and at none
+    // of a text with no surrogate at all.
     const regex = LineTally.#SURROGATE_REGEX;
 
     regex.lastIndex = lineStart;

@@ -124,8 +124,8 @@ $ fvi --read-format=fvj1 --write-format=compact < source-15.fvj1
 --
 
 #
-# A hash tag with a prefix, and so a version. (A hash tag outside the tag
-# syntax is refused: see `fvj1/encodingErrors/`.)
+# A hash tag with a prefix, and so a version. (A hash tag outside the tag syntax
+# is an error to write: see `fvj1/encodingErrors/`.)
 #
 source-16.fval:
 #0b64 [a.b@1: AA]

@@ -251,7 +251,7 @@ describe('equality', () => {
 });
 
 describe('accessors', () => {
-  test('`[i]` gets an element, and refuses a hole or an index out of range', () => {
+  test('`[i]` gets an element, and throws a runtime error for a hole or an index out of range', () => {
     const array = build({ holes: 2 }, str('x'), { holes: 1 });
 
     expect(array['_model_[]'](int(2))).toBe(array.getOrNull(2));
@@ -264,7 +264,7 @@ describe('accessors', () => {
     expect(array._model_size.value).toBe(1n);
   });
 
-  test('`getOrNull()` refuses an index out of range', () => {
+  test('`getOrNull()` throws an argument error for an index out of range', () => {
     const array = build(int(1), { holes: 1 });
 
     expect(() => array.getOrNull(2)).toThrow(FabrivalArgumentError);
@@ -315,7 +315,7 @@ describe('construction', () => {
     ]);
   });
 
-  test('refuses an element that is not a value, present or `undefined`', () => {
+  test('throws an argument error for an element that is not a value, present or `undefined`', () => {
     const sparse = [];
     sparse.length = 10_000;
     sparse[9000]  = 1n;
@@ -327,7 +327,7 @@ describe('construction', () => {
     expect(() => new FabricArray('abc')).toThrow(FabrivalArgumentError);
   });
 
-  test('the builder refuses what is not an element or a count', () => {
+  test('the builder throws an argument error for what is not an element or a count', () => {
     const builder = new FabricArray.Builder();
 
     expect(() => builder.addElement(1n)).toThrow(FabrivalArgumentError);
@@ -376,7 +376,7 @@ describe('the length bound', () => {
     expect(() => array.getOrNull(MAX)).toThrow(FabrivalArgumentError);
   });
 
-  test('runs whose sum passes the bound are refused', () => {
+  test('runs whose sum passes the bound are an argument error', () => {
     const builder = new FabricArray.Builder();
 
     builder.addHoles(2 ** 31);
@@ -392,7 +392,7 @@ describe('the length bound', () => {
     ${'[void * 4294967294, 1, 2]'}               | ${'1:24: Array too long: more than 4294967295 elements.'}
     ${'[void * 4294967295, void]'}               | ${'1:21: Array too long: more than 4294967295 elements.'}
     ${'[1, void * 0x1_0000_0000_0000_0000]'}     | ${'1:12: Array too long: more than 4294967295 elements.'}
-  `('FVAL1 refuses $text', ({ text, message }) => {
+  `('FVAL1 throws a syntax error for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
   });
 
@@ -403,7 +403,7 @@ describe('the length bound', () => {
     ${'fvj1:[{"/hole":4294967296}]'}                       | ${'1:16: Array too long: more than 4294967295 elements.'}
     ${'fvj1:[{"/hole":9007199254740993}]'}                 | ${'1:16: Array too long: more than 4294967295 elements.'}
     ${'fvj1:[{"/hole":99999999999999999999}]'}             | ${'1:16: Array too long: more than 4294967295 elements.'}
-  `('FVJ1 refuses $text', ({ text, message }) => {
+  `('FVJ1 throws a syntax error for $text', ({ text, message }) => {
     expect(() => Fvj1Parser.parseOne(text)).toThrow(message);
   });
 
@@ -420,7 +420,7 @@ describe('the length bound', () => {
     ${'-0'}
     ${'"1"'}
     ${'null'}
-  `('FVJ1 refuses the hole count $count, not written as a positive integer', ({ count }) => {
+  `('FVJ1 throws a syntax error for the hole count $count, not written as a positive integer', ({ count }) => {
     expect(() => Fvj1Parser.parseOne(`fvj1:[{"/hole":${count}}]`))
       .toThrow('1:16: `/hole` must be a positive integer.');
   });

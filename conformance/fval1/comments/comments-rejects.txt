@@ -1,5 +1,5 @@
 #
-# Comment texts the parser refuses, with their errors.
+# Comment texts that fail to parse, with their syntax errors.
 #
 
 reject-1.fval:

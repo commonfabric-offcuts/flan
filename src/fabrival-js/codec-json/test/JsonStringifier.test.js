@@ -42,7 +42,7 @@ describe('JsonStringifier.stringify()', () => {
     expect(write(literal)).toBe(text);
   });
 
-  test('refuses a `globals`, as the instance it is, alone or inside a value', () => {
+  test('throws a runtime error for a `globals`, as the instance it is, alone or inside a value', () => {
     const globals = FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] });
 
     for (const value of [globals, new FabricArray([globals])]) {
@@ -73,7 +73,7 @@ describe('JsonStringifier.stringify()', () => {
     ${'[1., void * 2]'}         | ${'Cannot write an array with holes as JSON.'}
     ${'{ a: [null, { b: 1 }] }'} | ${'Cannot write a value of type `integer` as JSON.'}
     ${'{ a: [nan] }'}           | ${'Cannot write the float `nan` as JSON.'}
-  `('refuses $literal', ({ literal, message }) => {
+  `('throws a runtime error for $literal', ({ literal, message }) => {
     expect(() => write(literal)).toThrow(FabrivalRuntimeError);
     expect(() => write(literal)).toThrow(message);
   });
@@ -155,7 +155,7 @@ describe('compact form', () => {
     expect(kinds(spans)).toStrictEqual(kinds(JsonStringifier.spans(value)));
   });
 
-  test('refuses what the indented form refuses', () => {
+  test('throws for what the indented form throws for', () => {
     expect(() => compact('1')).toThrow(FabrivalRuntimeError);
     expect(() => compact('[1., void, 2.]')).toThrow(FabrivalRuntimeError);
     expect(() => compact('{ a: nan }')).toThrow(FabrivalRuntimeError);
@@ -230,7 +230,7 @@ describe('JsonText', () => {
 });
 
 describe('arrays with holes', () => {
-  test('are refused however the hole got there', () => {
+  test('are a runtime error however the hole got there', () => {
     const builder = new FabricArray.Builder();
     builder.addElement(new FabricString('a'));
     builder.addHoles(1);
@@ -270,7 +270,7 @@ describe('nesting depth', () => {
     ${'arrays'}  | ${array}                     | ${1}
     ${'objects'} | ${record}                    | ${1}
     ${'mixed'}   | ${(v) => array(record(v))}   | ${2}
-  `('$label: written at the limit in both forms, and refused one level past it', ({ make, levels }) => {
+  `('$label: written at the limit in both forms, and a runtime error one level past it', ({ make, levels }) => {
     const atLimit = nest(make, ONE, MAX / levels);
     const past    = array(atLimit);
 
@@ -297,7 +297,7 @@ describe('nesting depth', () => {
       new FabricArray([sibling, array(sibling)]))).toThrow(TOO_DEEP);
   });
 
-  test('refuses a value far past the limit as quickly', () => {
+  test('throws a runtime error for a value far past the limit as quickly', () => {
     expect(() => JsonStringifier.stringify(nest(record, ONE, 100_000)))
       .toThrow(TOO_DEEP);
   });

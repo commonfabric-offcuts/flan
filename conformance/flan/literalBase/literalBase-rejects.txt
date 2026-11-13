@@ -1,8 +1,8 @@
 #
-# Literal bases the expression parser refuses: a format prefix, a bare
-# `value` inside a literal (not a reference there; a parenthesized one is,
-# as `flan/constructions/` shows), a top-level `void`, a bad literal,
-# and what is required at the start of an expression.
+# Literal bases that are syntax errors in a program: a format prefix, a bare
+# `value` inside a literal (not a reference there; a parenthesized one is, as
+# `flan/constructions/` shows), a top-level `void`, a bad literal, and what is
+# required at the start of an expression.
 #
 
 null.fval:
@@ -106,7 +106,7 @@ Try `fvi --help`.
 exit 2
 
 #
-# A float literal out of a double's range, refused as in FVAL1.
+# A float literal out of a double's range, a syntax error as in FVAL1.
 #
 $ fvi '[1., 1e400]' < null.fval
 --

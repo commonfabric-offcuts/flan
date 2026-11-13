@@ -208,7 +208,7 @@ describe('Base64Url', () => {
       }
     });
 
-    test('refuses exactly what the reference refuses', () => {
+    test('returns `null` for exactly what the reference returns `null` for', () => {
       const random = randomFrom(0xbad64);
 
       for (const length of [1, 2, 3, 4, 5, 31, 32, 33, 96, 97, 98, 200]) {
@@ -278,7 +278,7 @@ describe('Base64Url', () => {
   });
 
   describe('.encode()', () => {
-    test('refuses bytes whose text would be longer than a string can be', () => {
+    test('throws a runtime error for bytes whose text would be longer than a string can be', () => {
       StringUtil._testing_withMaxLength(12, () => {
         expect(Base64Url.encode(new Uint8Array(9))).toBe('AAAAAAAAAAAA');
         expect(() => Base64Url.encode(new Uint8Array(10))).toThrow(

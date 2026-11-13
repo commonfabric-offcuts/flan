@@ -39,14 +39,14 @@ same results.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv)
   `src/net-util/export/Base64Url.js`: the shape of the `Base64Url` class.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `base/bytes/src/base64url.ts`: `PortableByteCodec`'s alphabet table and
-  its loop of three bytes to four base64url digits, and `HostByteCodec`'s
-  checks on the host's base64 decoder (refusing what it skips, and nonzero
-  bits past the last whole byte); `base/bytes/src/bigint-uint8-direct.ts`,
-  `bigint-uint8-hex-string.ts`, and `bigint-shared-impl.ts`:
-  `TwosComplement`'s methods by size (`number`s and a 64-bit `DataView`
-  field, 64-bit pieces, hex digits), its conversion of up to 8 bytes
-  (copied), and its complementing four bytes at a time.
+  `base/bytes/src/base64url.ts`: `PortableByteCodec`'s alphabet table and its
+  loop of three bytes to four base64url digits, and `HostByteCodec`'s checks on
+  the host's base64 decoder (finding what it skips, and nonzero bits past the
+  last whole byte); `base/bytes/src/bigint-uint8-direct.ts`,
+  `bigint-uint8-hex-string.ts`, and `bigint-shared-impl.ts`: `TwosComplement`'s
+  methods by size (`number`s and a 64-bit `DataView` field, 64-bit pieces, hex
+  digits), its conversion of up to 8 bytes (copied), and its complementing four
+  bytes at a time.
 * `labs` `base/text/src/wtf8.ts`, `encodeWtf8()`: `HostUtf8Encoder`'s check
   for an unpaired surrogate before it encodes text through `TextEncoder`.
 * ECMAScript 2024's `String.prototype.isWellFormed()`, which

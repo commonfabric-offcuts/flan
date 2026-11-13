@@ -43,18 +43,17 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `import-fvj1-fixture.js`: converts the Common Fabric
     [`labs`](https://github.com/commonfabric/labs) project's FVJ1 conformance
     fixture into case files for the `labs/fvj1Fixture` area; its header and
-    `conformance/README.md` say how the fixture's probes translate and what it
-    skips, including its ahead-of-spec allowance (the refused entries whose
-    refusal this project deliberately does not share, because it implements
-    a rule before the `labs` specification does, each reported as
-    `AHEAD-OF-SPEC`; one that stops diverging is a finding). A fragment probe
-    is checked by writing the accessed node as FVJ1 and comparing texts,
-    which is why the FVJ1 unit tests pin each type's canonical text apart from
-    the fixture.
+    `conformance/README.md` state how the fixture's probes translate and what it
+    skips, including its ahead-of-spec allowance (the `refused` entries that
+    `fvi` deliberately reads without an error, because it implements a rule
+    before the `labs` specification does, each reported as `AHEAD-OF-SPEC`; one
+    that stops diverging is a finding). A fragment probe is checked by writing
+    the accessed node as FVJ1 and comparing texts, which is why the FVJ1 unit
+    tests pin each type's canonical text apart from the fixture.
   * `import-hash-fixture.js`: converts the `labs` project's hash conformance
     fixture into case files for the `labs/hashFixture` area, each
     expecting the entry's `fid1` hash; its header and `conformance/README.md`
-    say what it skips. The unit test `fabrival/test/hashFixture.test.js`
+    state what it skips. The unit test `fabrival/test/hashFixture.test.js`
     checks the byte stream of every entry in-process.
   * `LabsFixtures.js`: the two `labs` fixtures (names, paths within `labs`,
     where their copies live), and the parsing and shape check of a copy and
@@ -96,7 +95,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   with `--sections` it runs only that check, which `scripts/dev-lint` does
   over this tooling and the lint configuration. `scripts/dev-lint` runs it.
 * The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
-  (`docs/development/building.md`, "Linting", says what each checks):
+  (`docs/development/building.md`, "Linting", states what each checks):
   * `check-docs.js`: the manual restates code exactly where it quotes it:
     the two default palette texts in `DefaultPalette.js` must appear verbatim
     in `docs/manual/fvi/fvi-tty.md`.
@@ -131,8 +130,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   documents, and reports megabytes and values per second; and it times call
   cases, micro-benchmarks of a single function over their own inputs, in
   nanoseconds per call; and it measures memory cases, reads whose heap
-  growth it reports at its peak and, for a case that asks, as what the read
-  retains after a forced collection.
+  growth it reports at its peak and, for a case with `retained` set, as what
+  the read retains after a forced collection.
   `scripts/dev-bench` wraps it.
   `run-cli.js` is the CLI bench (Node), which runs the built `fvi`
   executables as child processes over generated input files, through files,

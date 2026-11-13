@@ -1,10 +1,10 @@
 #
-# Constructions the parser refuses: an empty or malformed part, a part
-# where no value position is (anywhere in a `bytes` or `hash` value, its tag
-# included, as a primitive form's type name, as a bracket key, as a bare
-# method argument), a bare variable inside a literal, which is still not a
-# reference, and a duplicate key in a record literal with no parts, even one
-# inside a construction.
+# Constructions that are syntax errors: an empty or malformed part, a part where
+# no value position is (anywhere in a `bytes` or `hash` value, its tag included,
+# as a primitive form's type name, as a bracket key, as a bare method argument),
+# a bare variable inside a literal, which is still not a reference, and a
+# duplicate key in a record literal with no parts, even one inside a
+# construction.
 #
 
 null.fval:
@@ -124,9 +124,9 @@ Try `fvi --help`.
 exit 2
 
 #
-# An instance's array or record payload written directly is a literal, so a
-# bare variable in it is refused, as anywhere in a literal; only the
-# payload's parentheses, `#T@1(value)`, hold an expression.
+# An instance's array or record payload written directly is a literal, so a bare
+# variable in it is a syntax error, as anywhere in a literal; only the payload's
+# parentheses, `#T@1(value)`, hold an expression.
 #
 $ fvi '#T@1 [value]' < null.fval
 --
@@ -161,8 +161,8 @@ Try `fvi --help`.
 exit 2
 
 #
-# A literal key beside parts is FVAL1's, refused in the same generic ways: a
-# prefixed name with no version, whitespace inside a tag, a symbol.
+# A literal key beside parts is FVAL1's, a syntax error in the same generic
+# ways: a prefixed name with no version, whitespace inside a tag, a symbol.
 #
 
 $ fvi '{ (value): 1, a.b: 2 }' < null.fval

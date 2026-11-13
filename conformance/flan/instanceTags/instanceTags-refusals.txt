@@ -1,12 +1,12 @@
 #
 # Instances whose tags fall outside the type tag syntax,
-# `(<prefix>.)*<name>@<version>`: quoted tags, unversioned tags (`widget`,
-# and with a prefix `core.Globals`, the tag of a runtime value such as
-# `globals`), and version `0`, which only the quoted syntax can spell. Flan
-# reads each as a program, which evaluates fine; FVAL1 refuses to write the
-# result, and the `debug` form writes it. The same text as FVAL1
-# input is a syntax error. Unquoted, a version of `0` is a syntax error both
-# in a program and as FVAL1 input.
+# `(<prefix>.)*<name>@<version>`: quoted tags, unversioned tags (`widget`, and
+# with a prefix `core.Globals`, the tag of a runtime value such as `globals`),
+# and version `0`, which only the quoted syntax can spell. Flan reads each as a
+# program, which evaluates fine; writing the result as FVAL1 is an error, and
+# the `debug` form writes it. The same text as FVAL1 input is a syntax error.
+# Unquoted, a version of `0` is a syntax error both in a program and as FVAL1
+# input.
 #
 
 quoted.flan:

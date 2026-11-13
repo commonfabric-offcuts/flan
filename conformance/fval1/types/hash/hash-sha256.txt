@@ -2,8 +2,8 @@
 # The `sha256` hash algorithm: the raw SHA-256 digest of a `bytes` value's
 # content, tagged `sha256`. The digests here were computed independently
 # (`printf ... | shasum -a 256`, then base64url); the empty one is also the
-# first entry of the `labs` content-hash fixtures. A value of any other type
-# is refused.
+# first entry of the `labs` content-hash fixtures. Hashing a value of any other
+# type is a runtime error.
 #
 
 empty.fval:
@@ -52,7 +52,7 @@ $ fvi --default-hash=sha256 --write-format=compact \
 --
 
 #
-# Values of other types are refused, the string `"abc"` included, and a
+# Values of other types are a runtime error, the string `"abc"` included, and a
 # `hash` (even one tagged `sha256`) too.
 #
 string.fval:

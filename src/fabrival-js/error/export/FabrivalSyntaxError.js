@@ -491,9 +491,9 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A character which cannot begin a value. A character that is not graphic
-   * (a control, format, separator, or otherwise invisible character) is shown
-   * as its `\u{...}` escape, so that the message shows something.
+   * A character which cannot begin a value. The message shows a character
+   * that is not graphic (a control, format, separator, or otherwise invisible
+   * character) as its `\u{...}` escape, so that it shows something visible.
    *
    * @param {string} char The character.
    * @param {object} location Where.
@@ -888,7 +888,8 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * The JSON number literal for negative zero, which the format refuses.
+   * The JSON number literal for negative zero, read as FVJ1, which writes that
+   * value only as `SpecialNumber@1`.
    *
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.

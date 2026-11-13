@@ -409,12 +409,12 @@ export const CASES = Object.freeze([
       Object.freeze({ name: 'bytes-16MiB', input: BYTES[1].input }),
       Object.freeze({ name: 'integer-16MiB', input: INTEGERS[1].input })
     ]),
-    // The value is made here, before the measuring starts.
+    // We make the value here, before the measuring starts.
     prepare: (input) =>
       Object.freeze({ value: input.value, length: input.length }),
     run:     ({ value, length }, sample) => {
-      // Hashing offers no point to sample at partway, so the one sample is
-      // taken once the hash is made: a lower bound on the peak, which counts
+      // Hashing offers no point to sample at partway, so we take the one
+      // sample once the hash is made: a lower bound on the peak, which counts
       // the byte stream's garbage only as far as it is not yet collected.
       const result = hashOf(value);
       sample();

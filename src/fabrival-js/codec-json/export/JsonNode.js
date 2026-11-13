@@ -4,10 +4,10 @@ import { Token } from '@this/lexer';
 /**
  * One JSON value as read from the text: its kind, its scalar value if it has
  * one, its elements or members if it is a container, and its first token,
- * which says where it starts. Instances are deep-frozen: the element and
+ * which records where it starts. Instances are deep-frozen: the element and
  * member arrays are frozen, and what they hold is itself a `JsonNode` or
- * `JsonEntry`. The location is worked out only if it is asked for, which is
- * when an error is being made (see `@this/lexer`'s `Token`).
+ * `JsonEntry`. The location is worked out only if something needs it, which
+ * is when an error is being made (see `@this/lexer`'s `Token`).
  */
 export class JsonNode {
   /** @type {string} The kind, one of {@link JsonNode.KINDS}. */
@@ -31,7 +31,7 @@ export class JsonNode {
    * @param {string} kind The kind, one of {@link JsonNode.KINDS}.
    * @param {*} value For a scalar kind, the value; otherwise `null`.
    * @param {Token} token The value's first token (for a container, its
-   *   opening bracket), which says where it starts.
+   *   opening bracket), which records where it starts.
    * @param {ReadonlyArray<JsonNode>} [items] For an array, its elements.
    * @param {ReadonlyArray<object>} [entries] For an object, its members, each
    *   a `JsonEntry`.

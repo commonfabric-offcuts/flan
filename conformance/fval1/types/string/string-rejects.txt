@@ -1,5 +1,5 @@
 #
-# Texts the parser refuses as `string` values, with their errors.
+# Texts that fail to parse as `string` values, with their syntax errors.
 #
 
 reject-1.fval:

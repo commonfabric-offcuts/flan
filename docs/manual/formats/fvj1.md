@@ -9,7 +9,7 @@ specified by the Common Fabric [`labs`](https://github.com/commonfabric/labs)
 project, in `docs/specs/space-model-formal-spec/3-json-encoding.md`; that
 document is the authority on what the text means. This page specifies how
 `FabricValue`s map onto it in both directions, which texts an implementation
-writes, and which it refuses.
+writes, and which are errors.
 
 `fvi` reads FVJ1 with `--read-format=fvj1` and writes it with
 `--write-format=fvj1`; the library has the same two operations.
@@ -17,14 +17,13 @@ writes, and which it refuses.
 ## Reading
 
 An FVJ1 text is the prefix `fvj1:` and then one JSON value, carried as UTF-8
-under the same [text encoding](./fval1/README.md#text-encoding) rules as
-FVAL1. JSON whitespace
-(space, tab, newline, carriage return) may appear before the prefix, between
-the prefix and the JSON, inside the JSON wherever JSON allows it, and after.
-A series of values is simply one such text after another. Reading follows the
-wire format exactly, with these refusals the format calls for: a number
-written as `-0`, a number too large for an IEEE 754 double, an object naming
-one key twice, and every reserved-form violation listed below.
+under the same [text encoding](./fval1/README.md#text-encoding) rules as FVAL1.
+JSON whitespace (space, tab, newline, carriage return) may appear before the
+prefix, between the prefix and the JSON, inside the JSON wherever JSON allows
+it, and after. A series of values is simply one such text after another. Reading
+follows the wire format exactly, with these syntax errors, as the format calls
+for: a number written as `-0`, a number too large for an IEEE 754 double, an
+object naming one key twice, and every reserved-form violation listed below.
 
 The JSON value becomes a `FabricValue` by this mapping:
 
@@ -33,34 +32,33 @@ The JSON value becomes a `FabricValue` by this mapping:
 | `null`, `true`, `false` | `null`, `boolean` |
 | A number | `float`. JSON has one kind of number, and it is this one; `fvj1:42` reads as the float `42.`. |
 | A string | `string` |
-| An array | `array`. An element `{"/hole":<n>}` stands for `<n>` holes, `<n>` a positive integer written in digits alone: a count is checked as written, so zero, a negative count, and a count with a fraction or an exponent (`2.0`, `2e0`) are refused. Adjacent runs merge. |
+| An array | `array`. An element `{"/hole":<n>}` stands for `<n>` holes, `<n>` a positive integer written in digits alone: a count is checked as written, so zero, a negative count, and a count with a fraction or an exponent (`2.0`, `2e0`) are syntax errors. Adjacent runs merge. |
 | An object with no key beginning with `/` | `record`, with the keys as written. |
 | `{"/object":<object>}` | `record`, with the inner object's keys taken literally (even ones beginning with `/`) and its values read normally. |
 | `{"/quote":<value>}` | The value read literally: objects become records with their keys as written, arrays become arrays, and nothing is a tagged form or a hole marker. |
 | `{"/<Tag>":<state>}`, `<Tag>` a standard type | The corresponding type, from its state; see the next table. |
 | `{"/<Tag>":<state>}`, any other type tag | `instance` with that tag and the state, read normally, as its payload. |
 
-The key of a tagged form is a [type tag](../data-model/README.md#tags)
-with `/` in front, in the syntax every interchange format shares: zero or more
-prefixes, each followed by `.`, then a name, and then `@` and a version, with
-nothing before or after. Each prefix and the name is an ASCII letter followed
-by ASCII letters and digits, in any case, and a version is a decimal integer of
-at least 1 with no leading zero; a type tag always has a version. So
-`Bytes@1`, `bytes@1`, `Abc123@1234`, `core.Thing@1`, `Sys.Boop@1`,
-`sys.beep.Boop@1`, and `quote@1` are type tags. Neither a type tag's prefixes
-nor its case carry meaning of their own: a type tag which is not a standard
-type reads as an `instance` like any other. The escapes `/object` and `/quote`
-and the hole marker `/hole` are the format's own forms rather than types, and
-their names, having no version, are not type tags; each is read as its form,
-never as an instance. Any other key beginning with `/` is a reserved-form
-violation and is refused: a bare `/`, a key whose remainder is not a type tag
-(`/widget`, `/Bytes`, and `/fid1`, which have no version; `/sys.Boop`, which
-has a prefix and no version; `/Bytes@0`, `/Bytes@01`, `/ Bytes@1`, and
-`/By-tes@1`; and `/sys..Boop@1` and `/.Boop@1`, which have an empty prefix), a
-reserved key in an object that has
-other keys (`{"/object":{"a":1},"b":2}`, `{"/quote":1,"a":1}`), `/hole` anywhere
-but directly inside an array or with a count that is not a positive integer, and
-`/object` over anything but an object.
+The key of a tagged form is a [type tag](../data-model/README.md#tags) with `/`
+in front, in the syntax every interchange format shares: zero or more prefixes,
+each followed by `.`, then a name, and then `@` and a version, with nothing
+before or after. Each prefix and the name is an ASCII letter followed by ASCII
+letters and digits, in any case, and a version is a decimal integer of at least
+1 with no leading zero; a type tag always has a version. So `Bytes@1`,
+`bytes@1`, `Abc123@1234`, `core.Thing@1`, `Sys.Boop@1`, `sys.beep.Boop@1`, and
+`quote@1` are type tags. Neither a type tag's prefixes nor its case carry
+meaning of their own: a type tag which is not a standard type reads as an
+`instance` like any other. The escapes `/object` and `/quote` and the hole
+marker `/hole` are the format's own forms rather than types, and their names,
+having no version, are not type tags; each is read as its form, never as an
+instance. Any other key beginning with `/` is a reserved-form violation, a
+syntax error: a bare `/`, a key whose remainder is not a type tag (`/widget`,
+`/Bytes`, and `/fid1`, which have no version; `/sys.Boop`, which has a prefix
+and no version; `/Bytes@0`, `/Bytes@01`, `/ Bytes@1`, and `/By-tes@1`; and
+`/sys..Boop@1` and `/.Boop@1`, which have an empty prefix), a reserved key in an
+object that has other keys (`{"/object":{"a":1},"b":2}`, `{"/quote":1,"a":1}`),
+`/hole` anywhere but directly inside an array or with a count that is not a
+positive integer, and `/object` over anything but an object.
 
 The two escapes compose, and each is read on its own terms where it appears:
 inside `/object` the inner object's keys are literal but its values are read
@@ -69,8 +67,8 @@ there is a `bytes`; inside `/quote` nothing is a form, so `{"/object":{...}}`
 there is a record with the key `/object`, and `{"/Bytes@1":"AQ"}` there is a
 record with the key `/Bytes@1` and the string `"AQ"`. `{"/object":{}}` and
 `{"/quote":{}}` are both the empty record. The same rules apply inside the
-payload of an instance, which is read normally: `{"/Link@1":{"/x.y":1}}` is
-refused, since `/x.y` is not a type tag, while
+payload of an instance, which is read normally: `{"/Link@1":{"/x.y":1}}` is a
+syntax error, since `/x.y` is not a type tag, while
 `{"/Link@1":{"/object":{"/x.y":1}}}` is an instance whose payload has the key
 `/x.y`.
 
@@ -89,36 +87,36 @@ The standard types and their states, exactly as the wire format defines them:
 | `RegExp@1` | `{"source":<string>,"flags":<string>,"flavor":<string>}`, all three required; see below | `regExp` |
 | `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are the [`unavailable`](../data-model/unavailable.md) type's | `unavailable` |
 
-A state of the wrong shape (a string where an object is required, a number
-where a string is), with a missing or extra property, or with a value outside
-its vocabulary is refused. So an `Unavailable@1` whose `errorMessage` is
-`null`, or which pairs a message with a reason other than `"error"`, is
-refused, and so is a `SpecialNumber@1` whose state is a number.
+A state of the wrong shape (a string where an object is required, a number where
+a string is), with a missing or extra property, or with a value outside its
+vocabulary is a syntax error. So an `Unavailable@1` whose `errorMessage` is
+`null`, or which pairs a message with a reason other than `"error"`, is a syntax
+error, and so is a `SpecialNumber@1` whose state is a number.
 
 A base64url state is RFC 4648 section 5 text, with these rules:
 
-* Padding is accepted exactly as RFC 4648 section 3.2 writes it: `=` only at
-  the end, and exactly as many as complete the final group of characters to
-  four. `AQ==` and `AQI=` are accepted (and read the same as `AQ` and `AQI`);
-  `AA=`, `AAA==`, `AAAA=`, and `==` are refused.
+* Padding is accepted exactly as RFC 4648 section 3.2 writes it: `=` only at the
+  end, and exactly as many as complete the final group of characters to four.
+  `AQ==` and `AQI=` are accepted (and read the same as `AQ` and `AQI`); `AA=`,
+  `AAA==`, `AAAA=`, and `==` are syntax errors.
 * The characters before any padding never number one more than a multiple of
   four.
-* The standard base64 characters `+` and `/` are refused, as is any other
+* The standard base64 characters `+` and `/` are syntax errors, as is any other
   character outside the alphabet, whitespace included (`AQ I`).
-* The bits the characters carry past the last whole byte must be zero: `AQ`
-  is the one spelling of the byte `0x01`, and `AR` is refused.
+* The bits the characters carry past the last whole byte must be zero: `AQ` is
+  the one spelling of the byte `0x01`, and `AR` is a syntax error.
 
 An integer state (`BigInt@1` and the four temporal types) is the base64url of
 the value's minimal two's-complement big-endian bytes: at least one byte, and
 with no leading `0x00` or `0xff` byte the sign does not need. `AAA` (`00 00`),
-`AH8` (`00 7f`), `__8` (`ff ff`), and `_4A` (`ff 80`) are refused; `AA`,
+`AH8` (`00 7f`), `__8` (`ff ff`), and `_4A` (`ff 80`) are syntax errors; `AA`,
 `fw`, `_w`, and `gA` are the spellings of `0`, `127`, `-1`, and `-128`.
 
 A `RegExp@1` state names its pattern's dialect in `flavor`, and the format has
 no default flavor and requires no implementation to construct any. This
 implementation constructs no flavor: it stores every pattern and flag string as
-written and validates none, as the [`regExp`](../data-model/regExp.md) type
-says, so `{"source":"(","flags":"","flavor":"es2025"}` reads as a `regExp`. (A
+written and validates none, as the [`regExp`](../data-model/regExp.md) page
+states, so `{"source":"(","flags":"","flavor":"es2025"}` reads as a `regExp`. (A
 `labs` fixture entry that requires constructing a flavor does not apply here;
 see [Implementation guarantees](#implementation-guarantees).)
 
@@ -150,12 +148,12 @@ intends for the specification as a seventh measure with the same floor:
 | Depth, in containers | 2^9 (512) |
 | Size of an integer's minimal two's-complement state, in bytes | 2^21 (2,097,152) bytes (2^24 bits) |
 
-Past a guarantee the implementation may still handle the value, and says
-nothing either way, except for depth: a value nested deeper is refused as it
-is read and as it is written (see [nesting
-depth](../limits.md#nesting-depth)). A `labs` fixture entry whose `requires` names a figure
-past one of these, or names a regular-expression flavor, does not apply to
-this implementation, and the conformance tooling skips it.
+Past a guarantee the implementation may still handle the value, and the manual
+promises nothing either way, except for depth: a value nested deeper is a syntax
+error as it is read and a runtime error as it is written (see [nesting
+depth](../limits.md#nesting-depth)). A `labs` fixture entry whose `requires`
+names a figure past one of these, or names a regular-expression flavor, does not
+apply to this implementation, and the conformance tooling skips it.
 
 ## Writing
 
@@ -193,18 +191,18 @@ those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
 `\uxxxx` (lowercase hex); and every other character, including `/`, DEL, and
 U+2028, as itself.
 
-An instance can be written only if its tag is a type tag by the rule above
-and is not one of the standard types in the second table, and a hash only if
-its algorithm tag is in the tag syntax. Writing any other instance or hash (or
-a value containing one) is a [runtime error](../flan/errors.md#fvj1-encoding-errors).
-An instance FVAL1 can write, FVJ1 can too, but for those standard types:
-`#com.example.Widget@2(1.)` is written as
-`fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.)` as
-`fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the
-rule is refused: one with no version, such as `widget`, the special forms'
-names, and `core.Globals` (and so the [runtime library](../runtime)'s values),
-and one which only the quoted syntax can spell. The same goes for a hash: FVJ1
-writes one exactly when FVAL1 can.
+An instance can be written only if its tag is a type tag by the rule above and
+is not one of the standard types in the second table, and a hash only if its
+algorithm tag is in the tag syntax. Writing any other instance or hash (or a
+value containing one) is a [runtime
+error](../flan/errors.md#fvj1-encoding-errors). An instance FVAL1 can write,
+FVJ1 can too, but for those standard types: `#com.example.Widget@2(1.)` is
+written as `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.)` as
+`fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the rule
+is an error: one with no version, such as `widget`, the special forms' names,
+and `core.Globals` (and so the [runtime library](../runtime)'s values), and one
+which only the quoted syntax can spell. The same goes for a hash: FVJ1 writes
+one exactly when FVAL1 can.
 
 ## References
 

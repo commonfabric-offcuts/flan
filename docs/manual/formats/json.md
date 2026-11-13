@@ -1,13 +1,13 @@
 JSON and JSONC
 ==============
 
-JSON (RFC 8259) is the interchange format everything speaks, and JSONC is JSON
-with comments. `fvi` reads either with `--read-format=json` or
+JSON (RFC 8259) is the interchange format nearly every system reads and writes,
+and JSONC is JSON with comments. `fvi` reads either with `--read-format=json` or
 `--read-format=jsonc`, and writes either with `--write-format=json` or
 `--write-format=jsonc`, which write the same text (except for the mode line
-`jsonc:prefixed` adds); the library has the same operations. This page
-specifies the two grammars, how JSON values map onto `FabricValue`s in both
-directions, and what is refused.
+`jsonc:prefixed` adds); the library has the same operations. This page specifies
+the two grammars, how JSON values map onto `FabricValue`s in both directions,
+and what is an error.
 
 The guiding rule is the [project motto](../README.md), **"Death before
 confusion!"**: a value is read or written as exactly what it is, or not at all.
@@ -49,10 +49,10 @@ A JSON value becomes a `FabricValue` by this mapping, and there is no other:
 |------|---------------|
 | `null` | `null` |
 | `true`, `false` | `boolean` |
-| A number | `float`, always. `1` reads as the float `1.`, as does `1.0`, as does `1e0`. `-0` is the float negative zero. A number too large in magnitude for an IEEE 754 double (`1e400`) is refused; one too small (`1e-400`) rounds to zero as a double does. |
+| A number | `float`, always. `1` reads as the float `1.`, as does `1.0`, as does `1e0`. `-0` is the float negative zero. A number too large in magnitude for an IEEE 754 double (`1e400`) is a syntax error; one too small (`1e-400`) rounds to zero as a double does. |
 | A string | `string`. A `\uXXXX` escape is one UTF-16 code unit, so a surrogate pair written as two escapes is one character, and a lone surrogate is the [unpaired surrogate](../data-model/string.md) that FVAL writes as `\u{...}`. |
 | An array | `array`, with no holes (JSON has none). |
-| An object | `record`, with the keys as written. An object naming one key twice is refused. |
+| An object | `record`, with the keys as written. An object naming one key twice is a syntax error. |
 
 Nothing is read as an `integer`, `undefined`, `symbol`, `bytes`, `hash`,
 `instance`, a primitive type, or a hole, since JSON has no form for any of
@@ -88,13 +88,13 @@ a [runtime error](../flan/errors.md#json-encoding-errors), never converted:
 | `null` | `null` |
 | `boolean` | `true`, `false` |
 | `float`, finite | a JSON number, in the same shortest round-trip digits as [FVAL](../data-model/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`; negative zero as `-0` |
-| `float`, NaN or an infinity | refused; JSON has no number for them |
+| `float`, NaN or an infinity | a runtime error; JSON has no number for them |
 | `string` | a JSON string; see below for the escaping |
 | `array`, with no holes | a JSON array |
-| `array`, with a hole | refused |
+| `array`, with a hole | a runtime error |
 | `record` | a JSON object, keys in the record's order (code point order) |
-| `integer` | refused: JSON has no integers, only floats, and `1` would read back as `1.` |
-| `undefined`, `symbol`, `bytes`, `hash`, `instance`, and the primitive types | refused |
+| `integer` | a runtime error: JSON has no integers, only floats, and `1` would read back as `1.` |
+| `undefined`, `symbol`, `bytes`, `hash`, `instance`, and the primitive types | a runtime error |
 
 In a JSON string, `"` and `\` are escaped as `\"` and `\\`; the control
 characters U+0000 through U+001F as `\b`, `\f`, `\n`, `\r`, and `\t` where

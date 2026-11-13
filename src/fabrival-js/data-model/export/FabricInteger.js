@@ -61,12 +61,12 @@ export class FabricInteger extends BaseFabricValue {
   /**
    * @returns {number} The most bits the magnitude of an integer can have in
    * this implementation, and so of the count a temporal type holds: 2^30
-   * (1,073,741,824), the bound on a `bigint` of V8, the engine of Node and
-   * of Chromium. Not a rule of the data model. A reader refuses a larger
-   * integer with an error of its own, before making it where its digits or
-   * bytes show it to be too large; see {@link #convertWithin}. (A getter
-   * only so that a unit test can lower the limit in effect, as no test can
-   * make integers this large.)
+   * (1,073,741,824), the bound on a `bigint` of V8, the engine of Node and of
+   * Chromium. Not a rule of the data model. A reader throws a syntax error of
+   * its own for a larger integer, before making it where its digits or bytes
+   * show it to be too large; see {@link #convertWithin}. (A getter only so that
+   * a unit test can lower the limit in effect, as no test can make integers
+   * this large.)
    */
   static get MAX_BITS() {
     return FabricInteger.#maxBits;
@@ -85,18 +85,20 @@ export class FabricInteger extends BaseFabricValue {
 
   /**
    * Makes the value of an integer by converting its digits or bytes, whose
-   * count bounds the bit length of its magnitude, refusing an integer whose
-   * magnitude is longer than {@link #MAX_BITS}: before converting, if its
-   * least possible length is longer; and after converting, if its greatest
-   * possible length is longer and the result is. The conversion itself is
-   * the engine's, and an engine that refuses one within the limit (as V8
-   * refuses decimal digits past a count a little short of it) throws its
-   * own error, which is not caught here.
+   * count bounds the bit length of its magnitude, throwing the error
+   * `makeError` makes for an integer whose magnitude is longer than
+   * {@link #MAX_BITS}: before converting, if its least possible length is
+   * longer; and after converting, if its greatest possible length is longer and
+   * the result is. The conversion itself is the engine's, and an engine that
+   * cannot convert one within the limit (as V8 cannot convert decimal digits
+   * past a count a little short of it) throws its own error, which is not
+   * caught here.
    *
    * @param {() => bigint} convert The conversion.
    * @param {number} leastBits The least bit length the result can have.
    * @param {number} mostBits The greatest bit length the result can have.
-   * @param {() => Error} makeError Makes the error for a refusal.
+   * @param {() => Error} makeError Makes the error for an integer past the
+   *   limit.
    * @returns {bigint} The value.
    */
   static convertWithin(convert, leastBits, mostBits, makeError) {
@@ -129,7 +131,7 @@ export class FabricInteger extends BaseFabricValue {
   /**
    * Runs a function with {@link #MAX_BITS} lowered, for a unit test of a
    * check against the limit, which cannot make integers of the real size.
-   * The limit is restored when the function returns or throws.
+   * Restores the limit when the function returns or throws.
    *
    * @param {number} maxBits The limit in effect while the function runs.
    * @param {() => *} fn The function.

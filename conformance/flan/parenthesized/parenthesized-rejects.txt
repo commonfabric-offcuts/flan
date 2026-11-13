@@ -1,5 +1,5 @@
 #
-# Parenthesized expressions the parser refuses: empty parentheses, a list
+# Parenthesized expressions that are syntax errors: empty parentheses, a list
 # inside them, and unbalanced parentheses.
 #
 

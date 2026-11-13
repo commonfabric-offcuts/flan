@@ -70,7 +70,7 @@ async function main() {
     define:      { FVI_VERSION: JSON.stringify(manifest.version) }
   });
 
-  // `node --build-sea` refuses to overwrite an existing output.
+  // `node --build-sea` fails rather than overwrite an existing output.
   await rm(binaryPath, { force: true });
 
   await writeFile(configPath, JSON.stringify({

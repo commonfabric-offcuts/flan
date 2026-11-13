@@ -6,13 +6,13 @@ import { JsonStringTokenizer } from '#p/JsonStringTokenizer';
 /** @typedef {import('@this/lexer').Token} Token */
 
 /**
- * Base class for the tokenizers of JSON text (RFC 8259) and its relatives:
- * the punctuation `{`, `}`, `[`, `]`, `,`, and `:`; `string` tokens
- * (decoded); `number` tokens (decoded to a `number`, with a number too large
- * in magnitude for a double refused here); and `word` tokens for the literals
- * `true`, `false`, and `null` (decoded to those values). This class holds the
- * whole token grammar; a subclass defines only what may come between tokens
- * beyond JSON whitespace, by overriding {@link #_impl_skipComment}.
+ * Base class for the tokenizers of JSON text (RFC 8259) and its relatives: the
+ * punctuation `{`, `}`, `[`, `]`, `,`, and `:`; `string` tokens (decoded);
+ * `number` tokens (decoded to a `number`, with a number too large in magnitude
+ * for a double a syntax error here); and `word` tokens for the literals `true`,
+ * `false`, and `null` (decoded to those values). This class holds the whole
+ * token grammar; a subclass defines only what may come between tokens beyond
+ * JSON whitespace, by overriding {@link #_impl_skipComment}.
  */
 export class BaseJsonTokenizer extends BaseTokenizer {
   /** @type {JsonStringTokenizer} Tokenizer for string contents. */
@@ -97,8 +97,8 @@ export class BaseJsonTokenizer extends BaseTokenizer {
   }
 
   /**
-   * Scans a number token, with the stream at its first character. The
-   * maximal run of number-like characters is taken and then checked against
+   * Scans a number token, with the stream at its first character: takes the
+   * maximal run of number-like characters, and then checks it against
    * JSON's number grammar.
    *
    * @returns {Token} The token.

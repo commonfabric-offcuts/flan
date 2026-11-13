@@ -137,7 +137,7 @@ function item-install {
 }
 
 # Runs the step for the given item: reports it as in place, or installs it
-# (or, with `--dry-run`, says it would) and checks that it then is.
+# (or, with `--dry-run`, reports that it would) and checks that it then is.
 function run-step {
     local item="$1"
     local label

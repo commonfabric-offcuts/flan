@@ -111,7 +111,7 @@ export class TerminalReply {
    * user's input.
    *
    * The exchange is _complete_ once the DA1 reply has been read. The OSC 11
-   * reply, if there is one, precedes it, and is looked for only before it.
+   * reply, if there is one, precedes it, and we look for it only before it.
    * Neither reply is part of `input`. Everything else is, in the order read.
    *
    * When the exchange is not complete (the caller is still reading, or has
@@ -137,7 +137,7 @@ export class TerminalReply {
     const spans = [];
     let   color = null;
 
-    // The OSC 11 reply comes before the DA1 reply, so it is looked for only
+    // The OSC 11 reply comes before the DA1 reply, so we look for it only
     // there: anything after the DA1 reply arrived after the exchange was
     // over.
     const oscText = (da1 === null) ? text : text.slice(0, da1.index);

@@ -4,14 +4,14 @@ import { AsciiCodes } from '#p/AsciiCodes';
 
 /**
  * The hex digits of a digits form (`#0x[...]`), decoded run by run as the
- * parser reads them. The digits are taken together, so a run of an odd
- * number of them leaves a digit over, which pairs with the first digit of
- * the next run. The bytes go into a buffer that grows as it fills, and no
- * text is gathered, so a payload costs memory in proportion to its bytes
- * however many runs it is written in. The digits as they were
- * written, which an error may quote, can still be had ({@link #digits}):
- * they are the bytes' digits and the digit over, in the case each was
- * written in, of which a record is kept only once a digit is uppercase.
+ * parser reads them. The digits are taken together, so a run of an odd number
+ * of them leaves a digit over, which pairs with the first digit of the next
+ * run. The bytes go into a buffer that grows as it fills, and no text is
+ * gathered, so a payload costs memory in proportion to its bytes however many
+ * runs it is written in. {@link #digits} gives the digits as they were written,
+ * which an error may quote: the bytes' digits and the digit over, in the case
+ * each was written in, of which the instance keeps a record only once a digit
+ * is uppercase.
  *
  * Like a `CharStream`, an instance is a stateful accumulator, not a piece of
  * data, so it is not frozen.
@@ -91,8 +91,8 @@ export class HexPayload {
   }
 
   /**
-   * Adds a run of digits. A run with a character that is not a hex digit is
-   * refused, and the instance is not to be used after that: some of the
+   * Adds a run of digits. Returns `false` for a run with a character that is
+   * not a hex digit, and the instance is not to be used after that: some of the
    * run's digits may have been added.
    *
    * @param {string} run The run.
@@ -257,8 +257,8 @@ export class HexPayload {
 
   /**
    * Gets the digits so far as they were written, from their lowercase form,
-   * given that some are uppercase. A slice of digits all in one case is
-   * converted as a whole, and a slice of both, digit by digit.
+   * given that some are uppercase. Converts a slice of digits all in one case
+   * as a whole, and a slice of both, digit by digit.
    *
    * @param {string} lower The digits, lowercase.
    * @returns {string} The digits as they were written.

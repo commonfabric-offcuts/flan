@@ -19,14 +19,14 @@
  * `@this/fvi`'s `bench/Fvi.bench.js`, so that every identifier string is a
  * symbol): the stream of small values, repeated to the given size, in
  * compact FVAL1 and in FVJ1; and the record-heavy array, its records
- * repeated to about the same size, as one value. `CliBenchCase` says what
+ * repeated to about the same size, as one value. `CliBenchCase` states what
  * the cases are and what each one is for.
  *
- * Each case is run `--runs` times, through `bash -c` with `set -o pipefail`
- * and an environment of only `PATH`, as a process group of its own, which is
- * ended if a run takes longer than {@link RUN_TIMEOUT_MSEC}. Each
- * executable's first case is run once more before that, as a warm-up, not
- * reported (the first run of a new binary can take far longer than the
+ * We run each case `--runs` times, through `bash -c` with `set -o pipefail`
+ * and an environment of only `PATH`, as a process group of its own, which we
+ * end if a run takes longer than {@link RUN_TIMEOUT_MSEC}. We run each
+ * executable's first case once more before that, as a warm-up, and do not
+ * report it (the first run of a new binary can take far longer than the
  * rest, which is not the code under test). A run's time is the wall time of
  * the whole command line; its memory is the peak resident set size of the
  * `fvi` process alone, by `/usr/bin/time` (see `TimeReport`), or not
@@ -43,7 +43,7 @@
  * (default 3); `--size` is the approximate size of each input, in megabytes
  * (default 10); `--only` restricts the run to the cases whose name contains
  * the text (the latency cases are named `<executable>/latency`); `--keep`
- * leaves the inputs in place and says where. `scripts/dev-bench --cli` wraps
+ * leaves the inputs in place and reports where. `scripts/dev-bench --cli` wraps
  * this.
  */
 
@@ -63,8 +63,8 @@ import { TimeReport } from './TimeReport.js';
 import { countOf, documents, valueFrom } from './documents.js';
 
 /**
- * @type {number} The longest a run may take, in msec, before it is ended
- * and its case reported as failed: generous, so that only a run gone badly
+ * @type {number} The longest a run may take, in msec, before we end it and
+ * report its case as failed: generous, so that only a run gone badly
  * wrong (a cost per value that grows with the input, say) reaches it.
  */
 const RUN_TIMEOUT_MSEC = 60_000;

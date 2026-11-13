@@ -55,7 +55,7 @@ function formatOf(args) {
 
 /**
  * Collects the texts a command reads: stdin, `--read-from` files, and
- * `--read-value` texts. Inputs that are not valid UTF-8 are left out (their
+ * `--read-value` texts. Leaves out inputs that are not valid UTF-8 (their
  * errors come from decoding, before any parser).
  *
  * @param {object} file The `CaseFile`.

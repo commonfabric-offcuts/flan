@@ -31,7 +31,8 @@ import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
  * The one production they differ in is the tag of an instance or a hash: this
  * class reads the broad tag forms (a quoted string, or an unquoted `.`-joined
  * run of identifiers with an optional whole-number version) and leaves it to a
- * subclass's {@link #_impl_checkTag} to refuse what its grammar does not admit.
+ * subclass's {@link #_impl_checkTag} to throw a syntax error for what its
+ * grammar does not admit.
  *
  * Ordinary syntax comes from the base class's tokenizer. The content of a
  * digits form (`#<base>[...]`, the form of a `bytes` or `hash` value) has
@@ -51,18 +52,17 @@ import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
  * from the parts this class hands it ({@link #_impl_construct}). One with
  * neither is a value, made here exactly as it would be with no such grammar.
  *
- * Containers are read by a loop over a stack of the containers open (see
+ * We read containers in a loop over a stack of the open ones (see
  * {@link #valueFrom}), so text is read to `FormatLimits.MAX_DEPTH` levels of
- * nesting whatever room the engine's call stack has, and refused past that.
- * Reading recurses only into a part, which the concrete grammar reads.
+ * nesting whatever room the engine's call stack has, and is a syntax error past
+ * that. Reading recurses only into a part, which the concrete grammar reads.
  *
- * Every character and token this class reads comes through
- * {@link BaseParser}'s seams: the `CharStream` (`_prot_stream`), the
- * tokenizers built on it, and `_prot_next()` / `_prot_peek()`. Locations are
- * asked of tokens and the stream only to construct errors, never while
- * reading well-formed text, which is what lets the `errors` read option
- * (located or minimal; see `CharStream`) change what an error carries
- * without changing anything here.
+ * Every character and token this class reads comes through {@link BaseParser}'s
+ * seams: the `CharStream` (`_prot_stream`), the tokenizers built on it, and
+ * `_prot_next()` / `_prot_peek()`. This class asks tokens and the stream for
+ * locations only to construct errors, never while reading well-formed text,
+ * which is what lets the `errors` read option (located or minimal; see
+ * `CharStream`) change what an error carries without changing anything here.
  */
 export class BaseValueParser extends BaseParser {
   /** @type {HexTokenizer} Tokenizer for hex digits in a digits form. */
@@ -106,11 +106,11 @@ export class BaseValueParser extends BaseParser {
   //
 
   /**
-   * Checks a tag this grammar has read, for an instance or a hash, refusing
-   * it if the grammar does not admit it. The base class has already read
-   * the tag in one of the broad forms (a string literal, or an unquoted tag
-   * whose name is a `.`-joined run of identifiers and whose version, if
-   * any, is a minimal whole number); this says whether the concrete grammar
+   * Checks a tag this grammar has read, for an instance or a hash, throwing a
+   * syntax error if the grammar does not admit it. The base class has already
+   * read the tag in one of the broad forms (a string literal, or an unquoted
+   * tag whose name is a `.`-joined run of identifiers and whose version, if
+   * any, is a minimal whole number); this decides whether the concrete grammar
    * takes it.
    *
    * @abstract
@@ -119,7 +119,7 @@ export class BaseValueParser extends BaseParser {
    *   token for a quoted tag, else a `word` or `number` token.
    * @param {boolean} isHash_unused Whether it is a hash algorithm tag (else
    *   an instance type tag).
-   * @throws {FabrivalSyntaxError} Thrown if the grammar refuses the tag.
+   * @throws {FabrivalSyntaxError} Thrown if the grammar does not admit the tag.
    */
   _impl_checkTag(tag_unused, token_unused, isHash_unused) {
     throw FabrivalInternalError.abstractMethod('_impl_checkTag');
@@ -278,15 +278,15 @@ export class BaseValueParser extends BaseParser {
    * its tokens. At a value position of a compound literal, a part (see
    * {@link #_impl_parsePart}) is admitted in its place.
    *
-   * Containers are read by a loop over a stack of `ValueFrame`s, one per
-   * open container, so that the depth of what is read is bounded by memory,
-   * not by the engine's call stack. Each step either finishes a value, which
-   * goes to the innermost open container (or is the result, when none is
-   * open), or opens a container and asks for the first value inside it. The
-   * loop counts levels as containers open (see `ValueFrame`'s `depth`) and
-   * refuses one past `FormatLimits.MAX_DEPTH` at its opening token. A part
-   * is the concrete grammar's to read, and any value it reads is read by a
-   * loop of its own, whose count starts again from zero.
+   * We read containers in a loop over a stack of `ValueFrame`s, one per open
+   * container, so that the depth of what is read is bounded by memory, not by
+   * the engine's call stack. Each step either finishes a value, which goes to
+   * the innermost open container (or is the result, when none is open), or
+   * opens a container, whose first value the next step reads. The loop counts
+   * levels as containers open (see `ValueFrame`'s `depth`) and throws a syntax
+   * error for one past `FormatLimits.MAX_DEPTH` at its opening token. The
+   * concrete grammar reads a part, and any value it reads is read by a loop of
+   * its own, whose count starts again from zero.
    *
    * @param {Token} token The first token.
    * @param {?string} [position] The value position (as
@@ -301,7 +301,7 @@ export class BaseValueParser extends BaseParser {
     for (;;) {
       let result = this.#begin(token, position, stack);
 
-      while (result !== BaseValueParser.#WANTS_VALUE) {
+      while (result !== BaseValueParser.#PARSE_VALUE) {
         if (stack.length === 0) {
           return result;
         }
@@ -309,7 +309,8 @@ export class BaseValueParser extends BaseParser {
         result = this.#feed(stack[stack.length - 1], result, stack);
       }
 
-      // The innermost frame wants a value, and says where it starts.
+      // The next step parses a value for the innermost frame, whose token
+      // records where the value starts.
       const top = stack[stack.length - 1];
 
       token    = /** @type {Token} */ (top.token);
@@ -319,15 +320,16 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Helper for {@link #valueFrom}, which begins a value at its first token:
-   * a value that is a single token, or a digits form, is read whole; a
-   * container opens, read whole if it is empty, and otherwise pushed.
+   * reads a value that is a single token, or a digits form, whole, and opens a
+   * container, reading it whole if it is empty and otherwise pushing it.
    *
    * @param {Token} token The first token.
    * @param {?string} position The value position, or `null` if this is not
    *   one.
    * @param {Array<ValueFrame>} stack The open containers.
    * @returns {*} The value, the construction, or the part; or
-   *   {@link #WANTS_VALUE} if a container opened and wants a value.
+   *   {@link #PARSE_VALUE} if a container opened and the next step parses a
+   *   value for it.
    */
   #begin(token, position, stack) {
     const leaf = BaseValueParser.#leafFrom(token);
@@ -371,7 +373,7 @@ export class BaseValueParser extends BaseParser {
    * @param {*} value The value, construction, or part.
    * @param {Array<ValueFrame>} stack The open containers.
    * @returns {*} What the container then yields: the container itself,
-   *   finished, or {@link #WANTS_VALUE}.
+   *   finished, or {@link #PARSE_VALUE}.
    */
   #feed(frame, value, stack) {
     switch (frame.kind) {
@@ -390,10 +392,10 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Gets the depth of a container (an array, a record, or an instance) about
-   * to open inside the innermost open one, if any, refusing it if it would
-   * be deeper than `FormatLimits.MAX_DEPTH`. It is one level deeper than the
-   * container it is in, except that the payload of a primitive form adds
+   * Gets the depth of a container (an array, a record, or an instance) about to
+   * open inside the innermost open one, if any, throwing a syntax error if it
+   * would be deeper than `FormatLimits.MAX_DEPTH`. It is one level deeper than
+   * the container it is in, except that the payload of a primitive form adds
    * nothing.
    *
    * @param {Token} open The container's opening token.
@@ -467,7 +469,7 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {Token} open The `[` token.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The empty array, or {@link #WANTS_VALUE}.
+   * @returns {*} The empty array, or {@link #PARSE_VALUE}.
    */
   #beginArray(open, stack) {
     const depth = this.#depthOf(open, stack);
@@ -536,13 +538,14 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Gives an open array the element it wanted, and reads on: the separator,
-   * and then any holes, until the array wants another value or is finished.
+   * Gives an open array the element just parsed for it, and reads on: the
+   * separator, and then any holes, until the next step is to parse another
+   * value for the array, or the array is finished.
    *
    * @param {ValueFrame} frame The array.
    * @param {*} item The element: a value, a part, or a construction.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The array, finished, or {@link #WANTS_VALUE}.
+   * @returns {*} The array, finished, or {@link #PARSE_VALUE}.
    */
   #arrayFeed(frame, item, stack) {
     this.#arrayAdd(frame, item);
@@ -559,15 +562,15 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Reads an open array's items from the first token of one: each run of
-   * holes, and each value that is a single token, with the separator after
-   * it, until an item is any other value (which the array then wants,
+   * Reads an open array's items from the first token of one: each run of holes,
+   * and each value that is a single token, with the separator after it, until
+   * an item is any other value (which the next step then parses for the array,
    * starting at that token) or the array is finished.
    *
    * @param {ValueFrame} frame The array.
    * @param {Token} token The item's first token.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The array, finished, or {@link #WANTS_VALUE}.
+   * @returns {*} The array, finished, or {@link #PARSE_VALUE}.
    */
   #arrayItemAt(frame, token, stack) {
     for (;;) {
@@ -586,7 +589,7 @@ export class BaseValueParser extends BaseParser {
         if (item === null) {
           frame.token    = token;
           frame.position = 'element';
-          return BaseValueParser.#WANTS_VALUE;
+          return BaseValueParser.#PARSE_VALUE;
         }
       }
 
@@ -606,14 +609,14 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Makes the error for a record literal, just read through its `}`, which
-   * names a key twice: located at the first key which repeats an earlier
-   * one. Nothing was kept while reading the record to locate it; instead,
-   * the record's text, which the stream keeps for locating errors, is read
-   * again from its `{` by a fresh parser of this one's grammar, noting each
-   * key's position until one repeats. Reading with minimal errors, the
-   * stream keeps no text and the error has no line or column to report, so
-   * there is no reading again; nor is there for a record whose text is
-   * longer than a string can be, and the error is located at its `{`.
+   * names a key twice: located at the first key which repeats an earlier one.
+   * Reading the record kept nothing to locate it; instead, a fresh parser of
+   * this one's grammar reads the record's text, which the stream keeps for
+   * locating errors, again from its `{`, noting each key's position until one
+   * repeats. Reading with minimal errors, the stream keeps no text and the
+   * error has no line or column to report, so there is no reading again; nor is
+   * there for a record whose text is longer than a string can be, and the error
+   * is located at its `{`.
    *
    * @param {Array<Array<*>>} entries The `[key, value]` entries, in order,
    *   with a repeated key among them.
@@ -729,8 +732,8 @@ export class BaseValueParser extends BaseParser {
       first ??= token;
       runs++;
 
-      // A run that would make the digits too long is checked for what else
-      // is wrong with it, rather than added.
+      // We check a run that would make the digits too long for what else is
+      // wrong with it, rather than adding it.
       if ((payload.digitCount + run.length) > StringUtil.MAX_LENGTH) {
         if (!BaseValueParser.#HEX_DIGITS_REGEX.test(run)) {
           throw FabrivalSyntaxError.invalidHexDigits(run, token.location);
@@ -946,7 +949,7 @@ export class BaseValueParser extends BaseParser {
    *
    * @param {Token} hash The `#` token.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The instance, finished, or {@link #WANTS_VALUE}.
+   * @returns {*} The instance, finished, or {@link #PARSE_VALUE}.
    */
   #beginInstance(hash, stack) {
     const depth = this.#depthOf(hash, stack);
@@ -992,7 +995,7 @@ export class BaseValueParser extends BaseParser {
    *   `instancePayload` or `primitivePayload`.
    * @param {Array<ValueFrame>} stack The open containers.
    * @returns {*} The instance or primitive form, finished (when the grammar
-   *   admitted what is in the parentheses), or {@link #WANTS_VALUE}.
+   *   admitted what is in the parentheses), or {@link #PARSE_VALUE}.
    */
   #payloadAt(frame, position, stack) {
     const open = this._prot_next();
@@ -1000,7 +1003,7 @@ export class BaseValueParser extends BaseParser {
     if (open.isPunctuation('[') || open.isPunctuation('{')) {
       frame.first = open;
       frame.token = open;
-      return BaseValueParser.#WANTS_VALUE;
+      return BaseValueParser.#PARSE_VALUE;
     } else if (!open.isPunctuation('(')) {
       throw this._prot_mismatch(open, '`(`, `[`, or `{`');
     }
@@ -1021,7 +1024,7 @@ export class BaseValueParser extends BaseParser {
     frame.first      = first;
     frame.closeParen = true;
     frame.token      = first;
-    return BaseValueParser.#WANTS_VALUE;
+    return BaseValueParser.#PARSE_VALUE;
   }
 
   /**
@@ -1060,8 +1063,8 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Gives an open instance or primitive form the payload it wanted, after
-   * which only the `)` of a payload in parentheses remains.
+   * Gives an open instance or primitive form the payload just parsed for it,
+   * after which only the `)` of a payload in parentheses remains.
    *
    * @param {ValueFrame} frame The instance or primitive form.
    * @param {*} payload The payload: a value, a part, or a construction.
@@ -1077,23 +1080,22 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Begins a primitive form, `##<name>(<payload>)` (or with an array or
-   * record payload written directly, as an instance's may be), after its
-   * `##`, which the name must immediately follow. Which types have the form
-   * is the data model's to say (each class's `HAS_PRIMITIVE_FORM`, through
-   * the type registry), not a list here. For a type with a direct syntax,
-   * the payload must be a value of that type and is the result; for the
-   * primitive-only types, the payload is an integer or a record of the shape
-   * the manual gives for that type (`PrimitiveFormUtil` says which). The
-   * payload is read as an instance's is, parts and all; the name is not a
-   * value position. A primitive form with parts is a construction, whose
-   * payload is checked when it is evaluated. Neither the form nor the
-   * container that is its payload is a level of nesting.
+   * Begins a primitive form, `##<name>(<payload>)` (or with an array or record
+   * payload written directly, as an instance's may be), after its `##`, which
+   * the name must immediately follow. The data model decides which types have
+   * the form (each class's `HAS_PRIMITIVE_FORM`, through the type registry);
+   * there is no list here. For a type with a direct syntax, the payload must be
+   * a value of that type and is the result; for the primitive-only types, the
+   * payload is an integer or a record of the shape the manual gives for that
+   * type (`PrimitiveFormUtil` defines which). The payload is read as an
+   * instance's is, parts and all; the name is not a value position. A primitive
+   * form with parts is a construction, whose payload is checked when it is
+   * evaluated. Neither the form nor the container that is its payload is a
+   * level of nesting.
    *
    * @param {Token} marker The `##` token.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The value or construction, finished, or
-   *   {@link #WANTS_VALUE}.
+   * @returns {*} The value or construction, finished, or {@link #PARSE_VALUE}.
    */
   #beginPrimitiveForm(marker, stack) {
     const what = 'a primitive type name';
@@ -1136,16 +1138,16 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Begins a record, after its `{`: read whole if it is empty, and otherwise
-   * opened, wanting its first value. A record literal may not name a key
-   * twice; this is checked once the closing `}` is read, when it is known
-   * whether the record is a literal or a construction (which may), and costs
+   * opened, wanting its first value. A record literal may not name a key twice;
+   * we check that once the closing `}` is read, when it is known whether the
+   * record is a literal or a construction (which may), and the check costs
    * nothing more than building the record: a repeat shows as a record with
-   * fewer properties than were written, and only then is the repeat located
+   * fewer properties than were written, and only then do we locate the repeat
    * (see {@link #duplicateKeyError}).
    *
    * @param {Token} open The `{` token.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The empty record, or {@link #WANTS_VALUE}.
+   * @returns {*} The empty record, or {@link #PARSE_VALUE}.
    */
   #beginRecord(open, stack) {
     const depth     = this.#depthOf(open, stack);
@@ -1194,18 +1196,17 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Reads an open record's entries from the first token of one: its key (or
-   * a part in the key's place) and `:`, and then, for each entry whose value
-   * is a single token (or `void`, if the grammar admits it there; see
-   * {@link #_impl_voidEntry}), the value and the separator after it, until
-   * an entry's value is any other value (which the record then wants,
-   * starting at its first token) or the record is finished.
+   * Reads an open record's entries from the first token of one: its key (or a
+   * part in the key's place) and `:`, and then, for each entry whose value is a
+   * single token (or `void`, if the grammar admits it there; see
+   * {@link #_impl_voidEntry}), the value and the separator after it, until an
+   * entry's value is any other value (which the next step then parses for the
+   * record, starting at its first token) or the record is finished.
    *
    * @param {ValueFrame} frame The record.
    * @param {Token} token The key's token.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The record or construction, finished, or
-   *   {@link #WANTS_VALUE}.
+   * @returns {*} The record or construction, finished, or {@link #PARSE_VALUE}.
    */
   #recordEntryAt(frame, token, stack) {
     const entries = /** @type {Array<Array<*>>} */ (frame.entries);
@@ -1224,7 +1225,7 @@ export class BaseValueParser extends BaseParser {
         frame.key      = key;
         frame.token    = first;
         frame.position = 'recordValue';
-        return BaseValueParser.#WANTS_VALUE;
+        return BaseValueParser.#PARSE_VALUE;
       }
 
       entries.push([key, leaf]);
@@ -1242,14 +1243,13 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Gives an open record the value it wanted, and reads on: the separator,
-   * and then either the next entry or the record's end.
+   * Gives an open record the value just parsed for it, and reads on: the
+   * separator, and then either the next entry or the record's end.
    *
    * @param {ValueFrame} frame The record.
    * @param {*} value The value: a value, a part, or a construction.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The record or construction, finished, or
-   *   {@link #WANTS_VALUE}.
+   * @returns {*} The record or construction, finished, or {@link #PARSE_VALUE}.
    */
   #recordFeed(frame, value, stack) {
     /** @type {Array<Array<*>>} */ (frame.entries).push([frame.key, value]);
@@ -1293,13 +1293,13 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Interprets a token as a record key: a string literal, or an unquoted key
-   * (a tag or a minimal whole number, per `@this/util`'s `TagSyntax`, the
-   * one predicate the writers quote by too), which yields a string; or a
-   * `(`, which yields the part it begins if the grammar admits one. The
-   * token was read in a tag's place, so a hierarchical tag is one word. A
-   * word the tokenizer vouches is an identifier (`Token`'s `isIdentifier`)
-   * is a tag, and is taken without testing its text again.
+   * Interprets a token as a record key: a string literal, or an unquoted key (a
+   * tag or a minimal whole number, per `@this/util`'s `TagSyntax`, the one
+   * predicate the writers quote by too), which yields a string; or a `(`, which
+   * yields the part it begins if the grammar admits one. The token was read in
+   * a tag's place, so a hierarchical tag is one word. A word the tokenizer
+   * flags as an identifier (`Token`'s `isIdentifier`) is a tag, and is taken
+   * without testing its text again.
    *
    * @param {object} token The token.
    * @returns {string|object} The key, or the part.
@@ -1468,10 +1468,11 @@ export class BaseValueParser extends BaseParser {
   static #NONZERO_SIGNIFICAND_REGEX = /^[^eE]*[1-9]/;
 
   /**
-   * @type {symbol} What a step of {@link #valueFrom} yields when the
-   * innermost open container wants a value, rather than a finished value.
+   * @type {symbol} What a step of {@link #valueFrom} yields when the next thing
+   * to do is to parse a value for the innermost open container, rather than a
+   * finished value.
    */
-  static #WANTS_VALUE = Symbol('wantsValue');
+  static #PARSE_VALUE = Symbol('parseValue');
 
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
@@ -1522,9 +1523,9 @@ export class BaseValueParser extends BaseParser {
   /**
    * Indicates whether a float literal is out of range: its value, as the
    * conversion rounds it, is a zero or not finite, which the literal itself
-   * does not say. That is, a literal with a nonzero digit before any
-   * exponent became a zero, or a literal with digits (not `infinity` or
-   * `nan`) became an infinity.
+   * does not show. That is, a literal with a nonzero digit before any exponent
+   * became a zero, or a literal with digits (not `infinity` or `nan`) became an
+   * infinity.
    *
    * @param {number} number The value, a zero or not finite.
    * @param {string} text The literal.
@@ -1540,9 +1541,9 @@ export class BaseValueParser extends BaseParser {
    * Gets the tag an unquoted tag token spells, which must be in the unquoted
    * form (`@this/util`'s `TagSyntax`): the interchange tag syntax, or a
    * `.`-joined run of identifiers with an optional `@<version>` that is a
-   * decimal integer of at least 1 with no leading zero. A word the
-   * tokenizer vouches is an identifier (`Token`'s `isIdentifier`) is in that
-   * form, and is taken without testing its text again.
+   * decimal integer of at least 1 with no leading zero. A word the tokenizer
+   * flags as an identifier (`Token`'s `isIdentifier`) is in that form, and is
+   * taken without testing its text again.
    *
    * @param {Token} token The `word` or `number` token.
    * @returns {string} The tag.

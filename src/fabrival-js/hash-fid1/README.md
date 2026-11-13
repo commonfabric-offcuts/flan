@@ -11,15 +11,15 @@ umbrella on their own registers it the same way, through
 
 The walk writes the stream into a private `ByteSink`, a buffer of 4096 bytes
 which goes to the hasher each time it fills, so no array of the whole stream
-is built: tags, lengths, floats, and strings of up to 64 bytes are written into
-the buffer in place; and an array of bytes (an integer's, or a `bytes`
-value's own storage, which `FabricBytes._unsafe_borrowBytes()` lends uncopied)
-is copied into the buffer if it fits in the space left, and otherwise goes
-to the hasher as it is. A stream which fits in the
-buffer is digested in one call, which for a small value costs less than
-making a hasher. A string longer than 64 bytes is fed as the SHA-256 of its
-bytes, encoded a chunk at a time when it is long. `Fid1.streamOf()` builds the
-whole stream, for checking it against the format's examples and fixtures.
+is built: the sink writes tags, lengths, floats, and strings of up to 64 bytes
+into the buffer in place, and copies an array of bytes (an integer's, or a
+`bytes` value's own storage, which `FabricBytes._unsafe_borrowBytes()` lends
+uncopied) into the buffer if it fits in the space left, and otherwise sends it
+to the hasher as it is. The sink digests a stream which fits in the buffer in
+one call, which for a small value costs less than making a hasher. The walk
+feeds a string longer than 64 bytes as the SHA-256 of its bytes, encoded a
+chunk at a time when it is long. `Fid1.streamOf()` builds the whole stream,
+for checking it against the format's examples and fixtures.
 
 ## References
 

@@ -155,7 +155,7 @@ describe('parseOne()', () => {
     ${'#0x ["fid1": 01]'}        | ${'1:6: Hash tag `"fid1"` is outside the FVAL1 tag syntax.'}
     ${'#0b64 [a.b: AA]'}         | ${'1:8: Hash tag `a.b` is outside the FVAL1 tag syntax.'}
     ${'[#x.y(1)]'}               | ${'1:3: Instance tag `x.y` is outside the FVAL1 type tag syntax.'}
-  `('refuses $text, a tag outside its FVAL1 syntax', ({ text, message }) => {
+  `('throws a syntax error for $text, a tag outside its FVAL1 syntax', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
@@ -170,7 +170,7 @@ describe('parseOne()', () => {
     ${'[{ a: 1 },\n { b: 1, b: 2 }]'}    | ${'2:10: Duplicate key: `b`.'}
     ${'{ a: 1, a: { b: 1, b: 2 } }'}     | ${'1:20: Duplicate key: `b`.'}
     ${'{ a: 1, a: 2, b: }'}              | ${'1:18: Unexpected token `}`; expected a value.'}
-  `('refuses a duplicate record key, checked at the `}`: $text', ({ text, message }) => {
+  `('throws a syntax error for a duplicate record key, checked at the `}`: $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
@@ -227,7 +227,7 @@ describe('parseOne()', () => {
     ${'{ x: 1, @a.b@1: 1 }'} | ${'1:9: Unexpected token `@a.b@1`; expected a record key.'}
     ${'{ a.b@1: 1, a.b@1: 2 }'} | ${'1:13: Duplicate key: `a.b@1`.'}
     ${'{ "a.b@1": 1, a.b@1: 2 }'} | ${'1:15: Duplicate key: `a.b@1`.'}
-  `('refuses $text', ({ text, message }) => {
+  `('throws a syntax error for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
   });
@@ -720,7 +720,7 @@ describe('the `errors` read option', () => {
     }
   });
 
-  test('in a stream, the error says which value was being read', () => {
+  test('in a stream, the error gives the index of the value being read', () => {
     for (const errors of ['located', 'minimal']) {
       const values = [];
       const error  = errorOf(() => {
@@ -773,12 +773,12 @@ describe('the tag size limits', () => {
     ${'a 101-character component'}         | ${`${name(101)}@1`}   | ${'Invalid tag'}
     ${'a 101-character prefix'}            | ${`${name(101)}.b@1`} | ${'Invalid tag'}
     ${'an eleven-digit version'}           | ${'a@12345678901'}    | ${'Invalid tag version'}
-  `('refuses an instance tag with $label', ({ text, message }) => {
+  `('throws a syntax error for an instance tag with $label', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(`#${text}(1)`))
       .toThrow(`1:2: ${message}: \`${text}\`.`);
   });
 
-  test('refuses an instance tag of ten components with no version as not a type tag', () => {
+  test('throws a syntax error for an instance tag of ten components with no version, as not a type tag', () => {
     expect(() => Fval1Parser.parseOne(`#${parts(10)}(1)`)).toThrow(
       `1:2: Instance tag \`${parts(10)}\` is outside the FVAL1 type tag syntax.`);
   });
@@ -791,7 +791,7 @@ describe('the tag size limits', () => {
     ${'eleven components'}      | ${`${parts(11)}@1`} | ${'Invalid tag'}
     ${'101 characters'}         | ${name(101)}        | ${'Invalid tag'}
     ${'an eleven-digit version'} | ${'a@99999999999'} | ${'Invalid tag version'}
-  `('reads or refuses a hash tag of $label', ({ text, message }) => {
+  `('reads a hash tag of $label, or throws a syntax error for it', ({ text, message }) => {
     const hash = `#0b64 [${text}: AA]`;
 
     if (message === null) {
@@ -825,7 +825,7 @@ describe('the tag size limits', () => {
     ${'101 characters'}                   | ${name(101)}          | ${'Invalid symbol'}
     ${'a 101-character middle component'} | ${`a.${name(101)}.b`} | ${'Invalid symbol'}
     ${'an eleven-digit version'}          | ${'a@12345678901'}    | ${'Invalid symbol version'}
-  `('refuses an unquoted symbol of $label', ({ text, message }) => {
+  `('throws a syntax error for an unquoted symbol of $label', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(`@${text}`))
       .toThrow(`1:2: ${message}: \`@${text}\`.`);
   });
@@ -849,16 +849,17 @@ describe('the tag size limits', () => {
     ${'101 characters'}         | ${name(101)}
     ${'a 101-character prefix'} | ${`${name(101)}.b@1`}
     ${'an eleven-digit version'} | ${'a@12345678901'}
-  `('refuses an unquoted record key of $label', ({ text }) => {
+  `('throws a syntax error for an unquoted record key of $label', ({ text }) => {
     expect(() => Fval1Parser.parseOne(`{ ${text}: 1 }`))
       .toThrow(`1:3: Invalid record key: \`${text}\`.`);
   });
 
-  // An identifier key or tag is taken on the tokenizer's word that it is one
-  // (`Token`'s `isIdentifier`), with no test of its text; one past the length
-  // limit gets no such word, and is tested by `TagSyntax` and refused. A
-  // hash's tag, read as the first run of a digits form, is always tested by
-  // `TagSyntax`. In chunks too, since the length is counted across them.
+  // The parser takes an identifier key or tag as one when the tokenizer flags
+  // it as one (`Token`'s `isIdentifier`), with no test of its text; the
+  // tokenizer does not flag one past the length limit, so `TagSyntax` tests it
+  // and the parser throws a syntax error. `TagSyntax` always tests a hash's
+  // tag, read as the first run of a digits form. In chunks too, since the
+  // length is counted across them.
   test.each`
     label                               | text                       | message
     ${'a 100-character record key'}     | ${`{ ${name(100)}: 1 }`}   | ${null}
@@ -866,7 +867,7 @@ describe('the tag size limits', () => {
     ${'a 101-character key after another'} | ${`{ a: 1, ${name(101)}: 1 }`} | ${`1:9: Invalid record key: \`${name(101)}\`.`}
     ${'a 100-character hash tag'}       | ${`#0b64 [${name(100)}: AA]`} | ${null}
     ${'a 101-character hash tag'}       | ${`#0b64 [${name(101)}: AA]`} | ${`1:8: Invalid tag: \`${name(101)}\`.`}
-  `('reads or refuses $label the same through the tokenizer\'s word, whole or in chunks', ({ text, message }) => {
+  `('reads $label, or throws a syntax error for it, the same through the tokenizer\'s flag, whole or in chunks', ({ text, message }) => {
     const chunksOf = function* chunksOf() {
       for (let at = 0; at < text.length; at += 7) {
         yield text.slice(at, at + 7);
@@ -946,7 +947,7 @@ describe('nesting depth', () => {
     expect(MAX).toBe(512);
   });
 
-  // Each row's `open` is one level; `levels` says how many levels each
+  // Each row's `open` is one level; `levels` gives how many levels each
   // `open` is.
   test.each`
     label                                  | open          | inner   | close   | levels
@@ -956,7 +957,7 @@ describe('nesting depth', () => {
     ${'instances, array payload'}          | ${'#T@1['}    | ${''}   | ${']'}  | ${2}
     ${'instances, record payload'}         | ${'#T@1{a:'}  | ${'1'}  | ${'}'}  | ${2}
     ${'arrays with holes'}                 | ${'[void,'}   | ${'1'}  | ${']'}  | ${1}
-  `('$label: read at the limit, and refused one level past it at its opening token, whole or in chunks', ({ open, inner, close, levels }) => {
+  `('$label: read at the limit, and a syntax error one level past it at its opening token, whole or in chunks', ({ open, inner, close, levels }) => {
     const atLimit = nest(open, inner, close, MAX / levels);
     const past    = nest(open, inner, close, (MAX / levels) + 1);
     const message = tooDeepAt(((MAX / levels) * open.length) + 1);
@@ -979,7 +980,7 @@ describe('nesting depth', () => {
       .toThrow(tooDeepAt(MAX + 1));
   });
 
-  test('refuses the opening token of the level past the limit, even when what follows it is malformed', () => {
+  test('throws a syntax error at the opening token of the level past the limit, even when what follows it is malformed', () => {
     expect(() => Fval1Parser.parseOne('['.repeat(MAX) + '[,'))
       .toThrow(tooDeepAt(MAX + 1));
     expect(() => Fval1Parser.parseOne('['.repeat(MAX) + '# T@1(1)'))
@@ -1018,7 +1019,7 @@ describe('nesting depth', () => {
     expect(() => Fval1Parser.parseOne(after)).toThrow(tooDeepAt(column));
   });
 
-  test('refuses text far past the limit at the same opening token', () => {
+  test('throws a syntax error for text far past the limit at the same opening token', () => {
     for (const [open, inner, close] of [['[', '', ']'], ['{a:', '1', '}'], ['#T@1(', '1', ')']]) {
       const text = nest(open, inner, close, 100_000);
 
@@ -1042,14 +1043,14 @@ describe('nesting depth', () => {
   test('counts a container inside a primitive form\'s payload from the form\'s level', () => {
     const form = '##keyPair{algorithm:[1]}';
 
-    // In range, so the payload is what is refused.
+    // In range, so the syntax error is about the payload.
     expect(() => Fval1Parser.parseOne(nest('[', form, ']', MAX - 1)))
       .toThrow(`1:${MAX - 1 + 10}: Bad payload for \`keyPair\`: \`algorithm\` must be a value of type \`string\`; got \`array\`.`);
     expect(() => Fval1Parser.parseOne(nest('[', form, ']', MAX)))
       .toThrow(tooDeepAt(MAX + form.indexOf('[') + 1));
   });
 
-  test('locates the refusal by line and column through whitespace and comments', () => {
+  test('locates the syntax error by line and column through whitespace and comments', () => {
     const lines  = '[ // a level\n'.repeat(MAX) + '  /* one more: */ [ 1 ]';
     const blocks = '{ /* k */ a : '.repeat(MAX + 1) + '1' + ' }'.repeat(MAX + 1);
 
@@ -1061,7 +1062,7 @@ describe('nesting depth', () => {
       .toBe(nest('[', '', ']', MAX));
   });
 
-  test('with minimal errors, refuses with the bare message', () => {
+  test('with minimal errors, throws a syntax error with the bare message', () => {
     const error = thrownBy(() =>
       Fval1Parser.parseOne(nest('[', '', ']', MAX + 1), 'f', { errors: 'minimal' }));
 

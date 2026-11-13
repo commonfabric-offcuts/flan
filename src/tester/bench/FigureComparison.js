@@ -172,7 +172,7 @@ export class FigureComparison {
    *
    * @param {string} unit The unit.
    * @returns {?boolean} Whether a higher figure is better, or `null` if the
-   *   unit is not one this class knows.
+   *   unit is not one this class has a direction for.
    */
   static higherIsBetter(unit) {
     return FigureComparison.#DIRECTIONS.get(unit) ?? null;

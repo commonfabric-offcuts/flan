@@ -1,7 +1,7 @@
 #
-# A `void` entry in a program, and the same text fed as FVAL1 input (rather
-# than as the program), refused: FVAL1 has no `void` entry, so `void` where
-# a property's value is expected is the error any other word there is.
+# A `void` entry in a program, and the same text fed as FVAL1 input (rather than
+# as the program), a syntax error: FVAL1 has no `void` entry, so `void` where a
+# property's value is expected is the error any other word there is.
 #
 
 entry.flan:

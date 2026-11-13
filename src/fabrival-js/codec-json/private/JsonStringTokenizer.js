@@ -39,10 +39,10 @@ export class JsonStringTokenizer extends BaseTokenizer {
 
     stream.advance();
 
-    // Most strings are a few pieces (runs and escapes), and are built by
-    // appending to a string; a string of many pieces is built the rest of
-    // the way by a `TextBuilder`, which keeps its memory in proportion to its
-    // length.
+    // Most strings are a few pieces (runs and escapes), and we build them by
+    // appending to a string; we build a string of many pieces the rest of
+    // the way with a `TextBuilder`, which keeps its memory in proportion to
+    // its length.
     let result = '';
 
     for (let pieces = 0; pieces < TextBuilder.MIN_PIECES; pieces += 2) {

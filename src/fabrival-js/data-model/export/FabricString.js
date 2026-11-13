@@ -138,8 +138,7 @@ export class FabricString extends BaseFabricValue {
   /**
    * Gets an instance for the given value, which may be a JS `string` or
    * already a `FabricString` (in which case it is returned as is). This is
-   * the lenient form for constructors and factories which want to accept
-   * either.
+   * the lenient form for constructors and factories that accept either.
    *
    * @param {string|FabricString} value The value.
    * @returns {FabricString} The corresponding instance.

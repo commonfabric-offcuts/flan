@@ -16,21 +16,21 @@ import {
  * writes to an {@link IntfOutputSink}; the two differ only in the sink they
  * pass it, so the plain path builds no spans at all.
  *
- * FVAL1 is strict: a value with a tag outside its syntax (an instance
- * tagged `widget`, `core.Globals`, or `"Odd Tag"`, none a type tag; a hash
- * tagged `"x-y"`, not a tag) is refused, not quoted. The layout is an
+ * FVAL1 is strict: a value with a tag outside its syntax (an instance tagged
+ * `widget`, `core.Globals`, or `"Odd Tag"`, none a type tag; a hash tagged
+ * `"x-y"`, not a tag) is a runtime error, not quoted. The layout is an
  * instance's, so that a subclass can reuse it all and differ only in how it
  * writes a tag ({@link #_impl_tagText}) and how deep it writes
  * ({@link #_impl_maxDepth}): the `debug` writer (`@this/debug`'s
  * `DebugStringifier`) does so to write every value. The static entry points
  * write with one shared instance.
  *
- * A value nested deeper than FVAL1 is read (`FormatLimits.MAX_DEPTH`
- * levels, counted as the reader counts them) is refused, so that what is
- * written reads back: the depth is counted down as the layout descends, and
- * the container that would pass the limit is refused before any of its text
- * is written. The layout is recursive, so a value within the limit is
- * written with the engine's call stack, about 200 bytes of it per level.
+ * A value nested deeper than FVAL1 is read (`FormatLimits.MAX_DEPTH` levels,
+ * counted as the reader counts them) is a runtime error, so that what is
+ * written reads back: the layout counts the depth down as it descends, and
+ * throws at the container that would pass the limit, before writing any of its
+ * text. The layout is recursive, so it writes a value within the limit with the
+ * engine's call stack, about 200 bytes of it per level.
  */
 export class Fval1Stringifier {
   /**
@@ -49,9 +49,9 @@ export class Fval1Stringifier {
    * Gets the most levels of nesting this writer writes, counted as FVAL1's
    * reader counts them: each array, record, and instance is a level, and a
    * primitive form and the container that is its payload are none. A value
-   * nested deeper is refused. FVAL1 writes exactly what it reads,
-   * `FormatLimits.MAX_DEPTH`; a subclass writing a form that need not be
-   * read back may write deeper.
+   * nested deeper is a runtime error. FVAL1 writes exactly what it reads,
+   * `FormatLimits.MAX_DEPTH`; a subclass writing a form that need not be read
+   * back may write deeper.
    *
    * @returns {number} The most levels, or `Infinity` for no limit.
    */
@@ -60,12 +60,12 @@ export class Fval1Stringifier {
   }
 
   /**
-   * Converts a tag (an instance type tag or a hash algorithm tag) to its
-   * output text. FVAL1 writes an instance tag only if it fits the type tag
-   * syntax, and a hash tag only if it fits the tag syntax (both
-   * `@this/util`'s `TagSyntax`), as itself, and refuses any other. A
-   * subclass may write other tags some other way; this is the only
-   * difference the layout code allows.
+   * Converts a tag (an instance type tag or a hash algorithm tag) to its output
+   * text. FVAL1 writes an instance tag only if it fits the type tag syntax, and
+   * a hash tag only if it fits the tag syntax (both `@this/util`'s
+   * `TagSyntax`), as itself, and throws for any other. A subclass may write
+   * other tags some other way; this is the only difference the layout code
+   * allows.
    *
    * @param {string} tag The tag's text, its symbol's string.
    * @param {boolean} isHash Whether it is a hash algorithm tag (else an
@@ -96,7 +96,7 @@ export class Fval1Stringifier {
    * @param {string} format The format name, one of {@link #FORMATS}.
    * @param {IntfOutputSink} out Where to write.
    * @throws {FabrivalRuntimeError} Thrown if the value has a tag that
-   *   {@link #_impl_tagText} refuses.
+   *   {@link #_impl_tagText} throws for.
    */
   write(value, format, out) {
     this.#write(value, format, out);
@@ -133,7 +133,7 @@ export class Fval1Stringifier {
       }
 
       case 'bytes': {
-        // The storage is only read, by the encoder, and not kept.
+        // The encoder only reads the storage, and does not keep it.
         const bytes = value._unsafe_borrowBytes();
         out.emit(SpanKind.KEYWORD, Fval1Stringifier.#HEX_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
@@ -147,7 +147,7 @@ export class Fval1Stringifier {
 
       case 'hash': {
         const tag = this._impl_tagText(value.tag.string, true);
-        // The storage is only read, by the encoder, and not kept.
+        // The encoder only reads the storage, and does not keep it.
         const payload = Base64Url.encode(value.bytes._unsafe_borrowBytes());
         out.emit(SpanKind.KEYWORD, Fval1Stringifier.#BASE64_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
@@ -239,7 +239,7 @@ export class Fval1Stringifier {
       }
 
       case 'bytes': {
-        // The storage is only read, by the encoder, and not kept.
+        // The encoder only reads the storage, and does not keep it.
         Fval1Stringifier.#indentedBytes(
           value._unsafe_borrowBytes(), indent, out);
         break;
@@ -300,7 +300,7 @@ export class Fval1Stringifier {
    */
   #indentedHash(hash, indent, out) {
     const tag     = this._impl_tagText(hash.tag.string, true);
-    // The storage is only read, by the encoder, and not kept.
+    // The encoder only reads the storage, and does not keep it.
     const payload = Base64Url.encode(hash.bytes._unsafe_borrowBytes());
     const perLine = Fval1Stringifier.#HASH_CHARS_PER_LINE;
     const inner   = indent + Fval1Stringifier.#INDENT;
@@ -471,7 +471,7 @@ export class Fval1Stringifier {
     Fval1Stringifier.COMPACT_PREFIXED, Fval1Stringifier.SIMPLE_INDENTED_PREFIXED
   ]);
 
-  /** @type {string} The format prefix, written only when a format asks. */
+  /** @type {string} The format prefix, written only by a prefixed format. */
   static #PREFIX = 'fval1:';
 
   /** @type {string} One level of indentation. */
@@ -551,8 +551,8 @@ export class Fval1Stringifier {
   }
 
   /**
-   * Checks that a container may open where the given number of levels may
-   * still open, refusing it if none may.
+   * Checks that a container may open where the given number of levels may still
+   * open, throwing if none may.
    *
    * @param {number} levels How many more levels of nesting may open.
    * @throws {FabrivalRuntimeError} Thrown if none may.
@@ -676,9 +676,9 @@ export class Fval1Stringifier {
   /**
    * Writes a `bytes` value in simple indented form: on one line if it is
    * short enough, otherwise broken into lines, each one level in. Either way
-   * the bytes go in groups of four. The lines of a long value are written a
-   * slice of them at a time, each slice's digits made at once and laid out
-   * by the sink.
+   * the bytes go in groups of four. We write the lines of a long value a
+   * slice of them at a time, making each slice's digits at once and leaving
+   * the layout to the sink.
    *
    * @param {Uint8Array} bytes The bytes.
    * @param {string} indent The indentation of the value's nesting level.

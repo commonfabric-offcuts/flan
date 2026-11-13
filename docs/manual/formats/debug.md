@@ -10,7 +10,8 @@ It is FVAL1 wherever FVAL1 suffices: every value that FVAL1 can write is
 written exactly as FVAL1 writes it, in the same two layouts, simple indented
 (the default) and compact. It has no `fval1:` prefix, since it is not FVAL1.
 
-Where FVAL1 refuses a value, `debug` writes it anyway, in the same layout:
+Where writing a value as FVAL1 is an error, `debug` writes it anyway, in the
+same layout:
 
 * A tag outside its FVAL1 syntax (the
   [type tag syntax](../data-model/README.md#tags) for an instance, the
@@ -32,13 +33,13 @@ $ fvi --no-read --write-format=debug:compact 'globals' one
 
 (The second example's `argv` and `env` are elided; they depend on the host.)
 
-The form is for people, not for interchange or storage. It makes no promise
-of stability from one version to the next: what it writes for a value FVAL1
-refuses may change whenever that serves its readers better. It is held to the
+The form is for people, not for interchange or storage. It makes no promise of
+stability from one version to the next: what it writes for a value FVAL1 cannot
+carry may change whenever that serves its readers better. It is held to the
 [conformance suite](../../../conformance) all the same, so that every
-implementation writes the same text, and the suite's expectations change
-along with it. Text it writes need not read back, though today it does, as
-a Flan program (FVAL1 itself refuses its tags).
+implementation writes the same text, and the suite's expectations change along
+with it. Text it writes need not read back, though today it does, as a Flan
+program (in FVAL1 itself, its tags are a syntax error).
 
 When [terminal output](../fvi/fvi-tty.md) is colored, `debug` output is colored
 as FVAL is.

@@ -11,7 +11,7 @@ format; diagnostics on stderr never are.
 
 ## Color and depth
 
-`--tty-color=<mode>` says when to color, and at what depth:
+`--tty-color=<mode>` specifies when to color, and at what depth:
 
 | `<mode>`         | Meaning                                                   |
 |------------------|-----------------------------------------------------------|
@@ -23,12 +23,12 @@ format; diagnostics on stderr never are.
 | `auto:<depth>`   | As `auto`, at the given depth.                            |
 
 A depth is `ansi16` (the sixteen standard colors), `xterm256` (the 256-color
-palette xterm defined), or `rgb` (24-bit color). When the mode gives none, the
-depth is detected: `rgb` when `COLORTERM` is `truecolor` or `24bit`, `xterm256`
-when `TERM` contains `256color`, and `ansi16` otherwise. No other environment
-variable is consulted, and nothing in the environment defines the colors
-themselves. Diagnostics on stderr are never colored. A malformed `<mode>` is a
-usage error.
+palette xterm defined), or `rgb` (24-bit color). When the mode gives none,
+`fvi` detects the depth: `rgb` when `COLORTERM` is `truecolor` or `24bit`,
+`xterm256` when `TERM` contains `256color`, and `ansi16` otherwise. It
+consults no other environment variable, and nothing in the environment
+defines the colors themselves. Diagnostics on stderr are never colored. A
+malformed `<mode>` is a usage error.
 
 ```
 $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: [1, "x", true] }' | cat -v
@@ -75,7 +75,8 @@ The output is a sequence of spans, each of one kind:
 |               | output is wrapped, and only then.                            |
 
 The [`debug` form](../formats/debug.md) is laid out as FVAL is, so its spans are
-FVAL's: a tag FVAL1 refuses, quoted or not, is a `type` span like any other tag.
+FVAL's: a tag FVAL1 cannot carry, quoted or not, is a `type` span like any other
+tag.
 
 ## How a span is written
 
@@ -88,9 +89,9 @@ foreground color, then the background color. A foreground is, at depth `rgb`,
 color's code, `30` through `37` for the eight normal colors and `90` through
 `97` for the bright ones. A background is the same with `48` for `38`, and at
 `ansi16` with `40` through `47` and `100` through `107`. A span the palette
-leaves unstyled is written as its text alone, and so is a newline, whatever the
-palette says: a newline is always a `whitespace` span of its own, so every line
-of output ends reset. Spans are never merged.
+leaves unstyled is written as its text alone, and so is a newline, whatever
+style the palette gives `whitespace`: a newline is always a `whitespace` span
+of its own, so every line of output ends reset. Spans are never merged.
 
 ## The color mode and the default palettes
 
@@ -106,11 +107,11 @@ first two (a single digit doubled) are its 8-bit value; the mode is `light`
 when the color's luma, `0.299 R + 0.587 G + 0.114 B`, is at least 128, and
 `dark` otherwise. The second query is a sentinel: virtually every terminal
 answers it (`ESC [ ? <params> c`), and answers queries in order, so its
-reply means the terminal has said all it will, and `fvi` stops waiting. A
-terminal that answers neither is waited on for up to one second. With no
+reply means the terminal has sent all its replies, and `fvi` stops waiting.
+For a terminal that answers neither, `fvi` waits up to one second. With no
 reply to the first query, or when stdout is not a terminal, the mode is
-`light`. The exchange is silent: the terminal is put in raw mode for it and
-restored after, and no failure is reported. A `<mode>` other than those
+`light`. The exchange prints nothing: `fvi` puts the terminal in raw mode for
+it and restores it after, and reports no failure. A `<mode>` other than those
 three is a usage error.
 
 The replies arrive on the terminal's input, mixed with anything typed or
@@ -209,7 +210,7 @@ the terminal's own color. A `color` or `background` is one of:
 * A string naming a standard color: `black`, `red`, `green`, `yellow`, `blue`,
   `magenta`, `cyan`, or `white`, or the bright one of those, named with
   `bright` in front and the color capitalized, such as `brightGreen`.
-* A string `xterm<N>`, `<N>` being `0` through `255` with no leading zeros,
+* A string `xterm<N>`, where `<N>` is `0` through `255` with no leading zeros,
   such as `xterm28`: the 256-color index `<N>`.
 * A CSS-style RGB string: `#` and exactly six or exactly three hex digits, in
   either case, such as `"#a6e22e"` or `"#fff"`; three digits stand for six

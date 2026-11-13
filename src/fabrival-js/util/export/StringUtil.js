@@ -45,12 +45,12 @@ export class StringUtil {
   /**
    * @returns {number} The most UTF-16 code units a string can hold in this
    * implementation: 2^29 - 24 (536,870,888), the bound of V8, the engine of
-   * Node and of Chromium, which is lower than those of the other major
-   * engines. Not a rule of the data model. Whatever makes a string from
-   * input or for output checks against this first, and refuses with an
-   * error of its own a string that would be longer, before making it. (A
-   * getter only so that a unit test can lower the limit in effect, as no
-   * test can make strings this long.)
+   * Node and of Chromium, which is lower than those of the other major engines.
+   * Not a rule of the data model. Whatever makes a string from input or for
+   * output checks against this first, and throws an error of its own for a
+   * string that would be longer, before making it. (A getter only so that a
+   * unit test can lower the limit in effect, as no test can make strings this
+   * long.)
    */
   static get MAX_LENGTH() {
     return StringUtil.#maxLength;
@@ -105,12 +105,12 @@ export class StringUtil {
   }
 
   /**
-   * Escapes a string with an escaper that works character by character, a
-   * slice at a time if the string is long: the engine's `replace()` gathers
-   * every match of one call before it builds the result, and past about
-   * 2^27 matches it fails fatally, in a way nothing can catch. A slice
-   * never ends between the two halves of a surrogate pair. The escaped text
-   * is checked against {@link #MAX_LENGTH} as it is made, and refused as a
+   * Escapes a string with an escaper that works character by character, a slice
+   * at a time if the string is long: the engine's `replace()` gathers every
+   * match of one call before it builds the result, and past about 2^27 matches
+   * it fails fatally, in a way nothing can catch. A slice never ends between
+   * the two halves of a surrogate pair. We check the escaped text against
+   * {@link #MAX_LENGTH} as we make it, and throw a runtime error for it as a
    * value that cannot be written.
    *
    * @param {string} string The string.
@@ -155,7 +155,7 @@ export class StringUtil {
   /**
    * Runs a function with {@link #MAX_LENGTH} lowered, for a unit test of a
    * check against the limit, which cannot make strings of the real length.
-   * The limit is restored when the function returns or throws.
+   * Restores the limit when the function returns or throws.
    *
    * @param {number} maxLength The limit in effect while the function runs.
    * @param {() => *} fn The function.

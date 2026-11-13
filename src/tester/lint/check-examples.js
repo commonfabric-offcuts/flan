@@ -8,18 +8,18 @@
  *
  * The examples are as `CommandExampleBlock` reads them, from every Markdown
  * file in the project (see `DocFiles`); `docs/development/building.md`
- * ("Command examples") says how a page writes one, and how it marks a block
- * to skip.
+ * ("Command examples") states how a page writes one, and how it marks a
+ * block to skip.
  * `<command>` plus `<arg>`s is how to run `fvi`, as for the conformance
  * runner, whose harness (`ShellHarness`) this uses: `fvi` and `quote` first
  * on the `PATH`, an environment of just `PATH` and `HOME`, and `bash -c`.
  *
  * Each example block runs as one shell script, in a fresh empty working
  * directory (also `HOME`) with stdin empty, its commands in order, so that a
- * later command sees an earlier one's effects (`$?` included). Each command's
- * stdout and stderr together, as a terminal would show them, are compared
+ * later command sees an earlier one's effects (`$?` included). We compare
+ * each command's stdout and stderr together, as a terminal would show them,
  * with the lines the page shows (see `CommandExample.matches()`). `pipefail`
- * is off, as in an ordinary shell. An exit status is checked only where the
+ * is off, as in an ordinary shell. We check an exit status only where the
  * page shows it, as with `echo $?`. `--only` restricts the run to files whose
  * path contains the given text; `--jobs` sets how many blocks run at once
  * (default 8).

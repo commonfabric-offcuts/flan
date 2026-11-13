@@ -28,7 +28,7 @@ Changelog
   the first one, in time that does not depend on the array's length.
 * **Flan `void` entries**: a record literal may give `void` as a property's
   value, `{ <key>: void }`, meaning that the record has no property with
-  that key. Entries apply in order, the last for a key deciding, and such a
+  that key. Entries apply in order, and the last for a key wins; such a
   literal is a construction. FVAL1 does not accept it.
 * **Memory**: a symbol holds its string directly and an array's storage
   holds exactly its elements, so values take less memory (a symbol 40 bytes

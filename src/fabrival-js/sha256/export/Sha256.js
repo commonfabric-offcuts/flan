@@ -16,10 +16,10 @@ import { NodeHasher } from '#p/NodeHasher';
  * Only the chosen implementation is loaded, and no module in this package
  * has a top-level `await`. `NodeHasher` asks the host for `node:crypto`
  * synchronously, and imports nothing from Node, so it is always in the
- * module graph; where it is available the choice is made as this module
- * loads, and `Sha256` is ready at once. Elsewhere the Noble implementation
- * (and its dependency) is imported on demand, by {@link Sha256.init}, which
- * `Fabrival.init()` calls and whose promise it returns; until that settles,
+ * module graph; where it is available, this module makes the choice as it
+ * loads, and `Sha256` is ready at once. Elsewhere {@link Sha256.init}, which
+ * `Fabrival.init()` calls and whose promise it returns, imports the Noble
+ * implementation (and its dependency) on demand; until that settles,
  * hashing throws. Selecting an implementation once this way is based on
  * `labs` `base/content-hash/src/index.ts`.
  *

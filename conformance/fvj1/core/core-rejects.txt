@@ -1,5 +1,5 @@
 #
-# FVJ1 texts the reader refuses, with their errors.
+# FVJ1 texts that fail to parse, with their syntax errors.
 #
 
 reject-1.fvj1:
