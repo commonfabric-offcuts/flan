@@ -1,0 +1,113 @@
+import { CharStream } from '@this/lexer';
+
+import { StatementTokenizer } from '#p/StatementTokenizer';
+
+/**
+ * Delivers the text in small chunks of varying sizes (1 to 3 characters,
+ * cycling), so that chunk boundaries fall inside tokens.
+ *
+ * @param {string} text The text.
+ * @yields {string} The chunks.
+ */
+function* chunkySource(text) {
+  const sizes = [1, 3, 2, 1, 2, 3];
+  let   at    = 0;
+  let   n     = 0;
+
+  while (at < text.length) {
+    const size = sizes[n++ % sizes.length];
+    yield text.slice(at, at + size);
+    at += size;
+  }
+}
+
+/**
+ * Reads every token, through the end, with line mode on at the start or not.
+ *
+ * @param {string} text The text.
+ * @param {boolean} [lineMode] Whether to turn line mode on first.
+ * @returns {Array<string>} The tokens, summarized.
+ */
+function tokensOf(text, lineMode = true) {
+  const tokenizer = new StatementTokenizer(new CharStream(chunkySource(text)));
+  const result    = [];
+
+  if (lineMode) {
+    tokenizer.endAtLineBreaks();
+  }
+
+  for (;;) {
+    const token = tokenizer.next();
+    result.push(`${token.kind}:${token.text}@${token.position}`);
+    if (token.kind === 'end') {
+      return result;
+    }
+  }
+}
+
+describe('StatementTokenizer', () => {
+  test('in line mode, ends the text at a line break outside a comment', () => {
+    expect(tokensOf('a b\nc')).toStrictEqual(['word:a@0', 'word:b@2', 'end:@3']);
+    expect(tokensOf('a  \r\nb')).toStrictEqual(['word:a@0', 'end:@3']);
+    expect(tokensOf('a \rb')).toStrictEqual(['word:a@0', 'end:@2']);
+    expect(tokensOf('a // c\r\nb')).toStrictEqual(['word:a@0', 'end:@6']);
+    expect(tokensOf('a /* c\n */ b\n')).toStrictEqual(['word:a@0', 'word:b@11', 'end:@12']);
+    expect(tokensOf('a /* c */ // d')).toStrictEqual(['word:a@0', 'end:@14']);
+  });
+
+  test('in line mode, leaves the line break unconsumed, peeking or reading', () => {
+    const stream    = new CharStream('a \n b');
+    const tokenizer = new StatementTokenizer(stream);
+
+    tokenizer.endAtLineBreaks();
+    tokenizer.next();
+    expect(tokenizer.peek().kind).toBe('end');
+    expect(tokenizer.next().kind).toBe('end');
+    expect(stream.peek()).toBe('\n');
+  });
+
+  test('outside line mode, reads as the ordinary tokenizer does', () => {
+    expect(tokensOf('a\n(b) /* c\n */ // d\n e', false)).toStrictEqual([
+      'word:a@0', 'punctuation:(@2', 'word:b@3', 'punctuation:)@4', 'word:e@21',
+      'end:@22'
+    ]);
+  });
+
+  test('reads other text as the ordinary tokenizer does, in either mode', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('#T@1 "x" 1.5 @s ##epochDay', lineMode)).toStrictEqual([
+        'punctuation:#@0', 'word:T@1@1', 'string:"x"@5', 'number:1.5@9',
+        'symbol:@s@13', 'punctuation:##@16', 'word:epochDay@18', 'end:@26'
+      ]);
+      expect(() => tokensOf('a \'', lineMode)).toThrow('1:3: Unexpected character: `\'`.');
+      expect(() => tokensOf('a /* c\n', lineMode)).toThrow('1:3: Unterminated block comment.');
+    }
+  });
+
+  test('turns line mode off at an opening delimiter, peeking too', () => {
+    expect(tokensOf('a\n')).toStrictEqual(['word:a@0', 'end:@1']);
+    expect(tokensOf('( a\nb )\nc')).toStrictEqual(
+      ['punctuation:(@0', 'word:a@2', 'word:b@4', 'punctuation:)@6', 'word:c@8', 'end:@9']);
+    expect(tokensOf('{\n}')).toStrictEqual(['punctuation:{@0', 'punctuation:}@2', 'end:@3']);
+    expect(tokensOf('[\n]')).toStrictEqual(['punctuation:[@0', 'punctuation:]@2', 'end:@3']);
+
+    const tokenizer = new StatementTokenizer(new CharStream('(\na'));
+
+    tokenizer.endAtLineBreaks();
+    tokenizer.peek();
+    tokenizer.next();
+    expect(tokenizer.next().text).toBe('a');
+  });
+
+  test('turns line mode back on after the closer of the opener that turned it off, and only that one', () => {
+    const tokenizer = new StatementTokenizer(new CharStream('(a)\nb'));
+
+    tokenizer.endAtLineBreaks();
+    tokenizer.next();
+    tokenizer.resumeAtLineBreaks(1);
+    expect(tokenizer.next().text).toBe('a');
+    expect(tokenizer.next().text).toBe(')');
+    tokenizer.resumeAtLineBreaks(0);
+    expect(tokenizer.next().kind).toBe('end');
+  });
+});

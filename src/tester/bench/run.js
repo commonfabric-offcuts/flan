@@ -30,12 +30,15 @@
  * and is reported as skipped for each document that JSON cannot carry (see
  * `documents.js`).
  * Usage: `node run.js <tree-dir>
- * [--time=<ms>] [--only=<text>] [--styled] [--dump=<dir>]`, where
- * `<tree-dir>` is a built product tree under `out/` (so that its packages
- * resolve). `--time` is how long to time each case (default 1000), after a
- * warmup of a quarter of that; `--only` restricts the run to the cases whose
- * name (`<case>/<document>`, or `<case>/<input>` for a call case) contains
- * the text; `--styled` also times the
+ * [--time=<ms>] [--only=<text>] [--warm=<text>] [--styled] [--dump=<dir>]`,
+ * where `<tree-dir>` is a built product tree under `out/` (so that its
+ * packages resolve). `--time` is how long to time each case (default 1000),
+ * after a warmup of a quarter of that; `--only` restricts the run to the
+ * cases whose name (`<case>/<document>`, or `<case>/<input>` for a call case)
+ * contains the text; `--warm` first runs the writing, reading, and call cases
+ * whose names contain its text, for a quarter of `--time` each, timing and
+ * reporting nothing, so that the timed cases run in a process that has run
+ * those too (FVAL1 reading after Flan parsing, say); `--styled` also times the
  * writing cases marked as the styled path (spans, without rendering them);
  * `--dump` writes each case's text to a file in the given directory, for
  * comparing outputs across versions. `scripts/dev-bench` wraps this.
@@ -53,13 +56,15 @@ import { countOf, documents, valueFrom } from './documents.js';
 /**
  * Parses the command line.
  *
- * @returns {?{ treeDir: string, time: number, only: string, styled: boolean,
- *   dump: ?string }} The options, or `null` if the command line is bad.
+ * @returns {?{ treeDir: string, time: number, only: string, warm: ?string,
+ *   styled: boolean, dump: ?string }} The options, or `null` if the command
+ *   line is bad.
  */
 function parseArgs() {
   let treeDir = null;
   let time    = 1000;
   let only    = '';
+  let warm    = null;
   let styled  = false;
   let dump    = null;
 
@@ -68,6 +73,8 @@ function parseArgs() {
       time = Number(arg.slice('--time='.length));
     } else if (arg.startsWith('--only=')) {
       only = arg.slice('--only='.length);
+    } else if (arg.startsWith('--warm=')) {
+      warm = arg.slice('--warm='.length);
     } else if (arg === '--styled') {
       styled = true;
     } else if (arg.startsWith('--dump=')) {
@@ -81,7 +88,7 @@ function parseArgs() {
 
   return ((treeDir === null) || !(time > 0))
     ? null
-    : { treeDir, time, only, styled, dump };
+    : { treeDir, time, only, warm, styled, dump };
 }
 
 /**
@@ -222,8 +229,10 @@ const CALLS_PER_RUN = 1000;
  * @param {TypeBenchCase} benchCase The case, a call case (so `inputs` and
  *   `run` are there).
  * @param {{ time: number, only: string }} options The options.
+ * @param {boolean} warmOnly Whether to run the warmup only, reporting
+ *   nothing.
  */
-function timeCallCase(benchCase, options) {
+function timeCallCase(benchCase, options, warmOnly) {
   const run    = /** @type {(input: *, count: number) => number} */
     (benchCase.run);
   const inputs = benchCase.inputs ?? [];
@@ -242,6 +251,11 @@ function timeCallCase(benchCase, options) {
     };
 
     timeOf(fn, options.time / 4);
+
+    if (warmOnly) {
+      continue;
+    }
+
     const msec = timeOf(fn, options.time);
 
     console.log(`${name.padEnd(40)} ${formatted(msec * 1e6 / calls)} `
@@ -368,6 +382,95 @@ function memoryInputsOf(benchCase, docs, only) {
 }
 
 /**
+ * Runs the cases whose names contain the `only` text of the options: times
+ * and reports each, or, for a warmup, runs each for a quarter of the time,
+ * reporting nothing (and leaving out the memory cases).
+ *
+ * @param {Array<TypeBenchCase>} cases The cases.
+ * @param {ReadonlyArray<{ name: string, stream: boolean, json: boolean,
+ *   count: number, values: Array<*> }>} docs The documents.
+ * @param {{ time: number, only: string, dump: ?string }} options The
+ *   options.
+ * @param {boolean} warmOnly Whether this is a warmup.
+ */
+async function runCases(cases, docs, options, warmOnly) {
+  for (const benchCase of cases) {
+    if (benchCase.skipped !== undefined) {
+      if (!warmOnly && benchCase.name.includes(options.only)) {
+        console.log(`${benchCase.name.padEnd(40)} (skipped: `
+          + `${benchCase.skipped})`);
+      }
+      continue;
+    } else if (benchCase.kind === 'call') {
+      timeCallCase(benchCase, options, warmOnly);
+      continue;
+    } else if (benchCase.kind === 'memory') {
+      if (!warmOnly) {
+        measureMemoryCase(benchCase, options, docs);
+      }
+      continue;
+    }
+
+    for (const doc of docs) {
+      const name = `${benchCase.name}/${doc.name}`;
+
+      if (!name.includes(options.only)) {
+        continue;
+      } else if (benchCase.json && !doc.json) {
+        if (!warmOnly) {
+          console.log(`${name.padEnd(40)} (skipped: JSON has no form for `
+            + 'its bytes, hashes, and integers)');
+        }
+        continue;
+      }
+
+      let texts;
+
+      const write = /** @type {(value: *) => *} */ (benchCase.write);
+
+      try {
+        texts = doc.values.map((v) => write(v));
+      } catch (e) {
+        if (!warmOnly) {
+          console.log(`${name.padEnd(32)} (cannot write: ${e.message})`);
+        }
+        continue;
+      }
+
+      if (Array.isArray(texts[0])) {
+        texts = texts.map((spans) => spans.map((s) => s.text).join(''));
+      }
+
+      const text  = texts.join('\n');
+      const bytes = new TextEncoder().encode(text).length;
+      const run   = (benchCase.kind === 'read')
+        ? readerOf(benchCase, text, doc.stream)
+        : () => {
+          for (const v of doc.values) {
+            consume(write(v));
+          }
+        };
+
+      if (!warmOnly && (options.dump !== null)) {
+        await writeFile(join(options.dump, `${benchCase.name}-${doc.name}.txt`),
+          text);
+      }
+
+      timeOf(run, options.time / 4);
+
+      if (warmOnly) {
+        continue;
+      }
+
+      const msec = timeOf(run, options.time);
+
+      console.log(`${name.padEnd(32)} ${formatted(bytes / 1e3 / msec)} `
+        + `${formatted(doc.count * 1e3 / msec)} ${formatted(msec)}`);
+    }
+  }
+}
+
+/**
  * Formats a number for the report, with three significant digits.
  *
  * @param {number} n The number.
@@ -382,7 +485,7 @@ async function main() {
 
   if (options === null) {
     console.error('Usage: run.js <tree-dir> [--time=<ms>] [--only=<text>] '
-      + '[--styled] [--dump=<dir>]');
+      + '[--warm=<text>] [--styled] [--dump=<dir>]');
     return 2;
   }
 
@@ -405,69 +508,11 @@ async function main() {
   console.log(`${'case'.padEnd(32)} ${'MB/s'.padStart(9)} `
     + `${'values/s'.padStart(9)} ${'ms/doc'.padStart(9)}`);
 
-  for (const benchCase of cases) {
-    if (benchCase.skipped !== undefined) {
-      if (benchCase.name.includes(options.only)) {
-        console.log(`${benchCase.name.padEnd(40)} (skipped: `
-          + `${benchCase.skipped})`);
-      }
-      continue;
-    } else if (benchCase.kind === 'call') {
-      timeCallCase(benchCase, options);
-      continue;
-    } else if (benchCase.kind === 'memory') {
-      measureMemoryCase(benchCase, options, docs);
-      continue;
-    }
-
-    for (const doc of docs) {
-      const name = `${benchCase.name}/${doc.name}`;
-
-      if (!name.includes(options.only)) {
-        continue;
-      } else if (benchCase.json && !doc.json) {
-        console.log(`${name.padEnd(40)} (skipped: JSON has no form for `
-          + 'its bytes, hashes, and integers)');
-        continue;
-      }
-
-      let texts;
-
-      const write = /** @type {(value: *) => *} */ (benchCase.write);
-
-      try {
-        texts = doc.values.map((v) => write(v));
-      } catch (e) {
-        console.log(`${name.padEnd(32)} (cannot write: ${e.message})`);
-        continue;
-      }
-
-      if (Array.isArray(texts[0])) {
-        texts = texts.map((spans) => spans.map((s) => s.text).join(''));
-      }
-
-      const text  = texts.join('\n');
-      const bytes = new TextEncoder().encode(text).length;
-      const run   = (benchCase.kind === 'read')
-        ? readerOf(benchCase, text, doc.stream)
-        : () => {
-          for (const v of doc.values) {
-            consume(write(v));
-          }
-        };
-
-      if (options.dump !== null) {
-        await writeFile(join(options.dump, `${benchCase.name}-${doc.name}.txt`),
-          text);
-      }
-
-      timeOf(run, options.time / 4);
-      const msec = timeOf(run, options.time);
-
-      console.log(`${name.padEnd(32)} ${formatted(bytes / 1e3 / msec)} `
-        + `${formatted(doc.count * 1e3 / msec)} ${formatted(msec)}`);
-    }
+  if (options.warm !== null) {
+    await runCases(cases, docs, { ...options, only: options.warm }, true);
   }
+
+  await runCases(cases, docs, options, false);
 
   return 0;
 }

@@ -15,7 +15,10 @@ exactly so. The literals are read by `LangValueParser` (private), a subclass of
 `@this/parser`'s `BaseValueParser` that admits every tag the base reads and
 fills its part hooks: it reads a part's expression and makes a `Construction`
 (private) of a literal with parts. A literal with none is a value, as the base
-makes it.
+makes it. Its tokenizer is `StatementTokenizer` (private), `@this/parser`'s
+`ValueTokenizer` with a line mode, in which a line break outside every
+delimiter and comment ends the text, as it ends an expression of a list; the
+FVAL1 reader's tokenizer has no such mode.
 
 ## References
 

@@ -601,8 +601,8 @@ the result.
 ## Benchmarking
 
 ```
-scripts/dev-bench [--build] [--time=<ms>] [--only=<text>] [--styled] \
-    [--dump=<dir>]
+scripts/dev-bench [--build] [--time=<ms>] [--only=<text>] [--warm=<text>] \
+    [--styled] [--dump=<dir>]
 ```
 
 Runs the JavaScript benchmarks against the built tree `out/fabrival-js`. A
@@ -715,7 +715,12 @@ shows.
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
 (`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or
-`<case>/<input>` for a call case) contains the text; `--styled` adds the
+`<case>/<input>` for a call case) contains the text; `--warm` first runs the
+writing, reading, and call cases whose names contain its text, untimed and
+unreported (a quarter of `--time` each), so that the timed cases run in a
+process that has run those too, as `fvi` reads values after it has parsed
+its program (`--warm=lang- --only=fval1-read/` times FVAL1 reading after
+Flan parsing); `--styled` adds the
 styled path (each writer's spans, unrendered); `--dump` writes each case's
 text to a file in the given directory, so that two versions' outputs can be
 compared with `cmp`. `--build` runs
@@ -790,7 +795,7 @@ node out/tester/bench/run-fvi-memory.js out/fabrival-js [--gc] \
 
 ```
 scripts/dev-bench --baseline=<tree-dir> [--build] [--rounds=<n>] \
-    [--time=<ms>] [--only=<text>]...
+    [--time=<ms>] [--warm=<text>] [--only=<text>]...
 ```
 
 Compares the built tree `out/fabrival-js` with a baseline tree: a copy of
@@ -798,14 +803,15 @@ Compares the built tree `out/fabrival-js` with a baseline tree: a copy of
 say. It runs the in-process bench over each tree alternately, each run in a
 fresh process, for `--rounds` rounds (default 3), with the first tree of
 each round alternating, so that both see the same load on the machine.
-`--time` passes to the runner; `--only` may be given more than once, to run
-each text's cases in turn. Each tree's cases are its own, so a case added
-since the baseline shows for the tree under test alone. The report gives
-the load average at the start and at the end, then a line per case: its
-unit, each tree's median with its spread (least and greatest), the ratio of
-the tree's median to the baseline's, and a verdict, `better` or `worse`
-when the two spreads are apart (every measurement of one beat every one of
-the other) and `~` when they overlap, with none for fewer than three rounds.
+`--time` and `--warm` pass to the runner; `--only` may be given more than
+once, to run each text's cases in turn. Each tree's cases are its own, so a
+case added since the baseline shows for the tree under test alone. The
+report gives the load average at the start and at the end, then a line per
+case: its unit, each tree's median with its spread (least and greatest), the
+ratio of the tree's median to the baseline's, and a verdict, `better` or
+`worse` when the two spreads are apart (every measurement of one beat every
+one of the other) and `~` when they overlap, with none for fewer than three
+rounds.
 Which way is better follows from the unit: higher `MB/s` is, lower
 `ns/call` and `B/char` are. The runner is `src/tester/bench/run-ab.js`.
 

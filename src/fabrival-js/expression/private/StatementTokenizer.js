@@ -1,0 +1,163 @@
+import { FabrivalSyntaxError } from '@this/error';
+import { CharStream } from '@this/lexer';
+import { ValueTokenizer } from '@this/parser';
+
+import { LineEndTokenizer } from '#p/LineEndTokenizer';
+
+/**
+ * Tokenizer for a program's expression list, whose expressions a line break
+ * can end: the ordinary tokenizer ({@link ValueTokenizer}), with a **line
+ * mode** that the parser turns on ({@link #endAtLineBreaks}) where the
+ * expression is outside every delimiter. In line mode the whitespace and
+ * comments before a token are skipped only within the line, and a line break
+ * which is not inside a comment (one in the whitespace, or the one that ends
+ * a `//` comment) ends the text: the token there is an `end` token, at the
+ * line break, which is left unconsumed (made by the fallback tokenizer,
+ * {@link LineEndTokenizer}, which the ordinary tokenizer hands the line break
+ * as text it does not recognize). A line break inside a block comment
+ * is skipped with the comment. Inside a delimiter a line break is whitespace,
+ * so an opening `(`, `[`, or `{` turns the mode off (noted as the whitespace
+ * before it is skipped, so peeking at the opener does too), and the parser
+ * turns it back on where it is again outside every delimiter
+ * ({@link #resumeAtLineBreaks} after a closing `)` that `LangValueParser`
+ * reads, and {@link #endAtLineBreaks} after anything else). Outside line
+ * mode it reads exactly as the ordinary tokenizer does.
+ */
+export class StatementTokenizer extends ValueTokenizer {
+  /**
+   * @type {boolean} Whether line mode is on: a line break outside a comment
+   * ends the text.
+   */
+  #lineMode = false;
+
+  /**
+   * @type {number} The position of the opening delimiter that last turned
+   * line mode off, or `-1` if none did since {@link #endAtLineBreaks}.
+   */
+  #lineModeOpener = -1;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {CharStream} stream The stream to tokenize.
+   */
+  constructor(stream) {
+    super(stream, new LineEndTokenizer(stream));
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Turns line mode on (see the class header): from the next token on, a line
+   * break outside a comment ends the text, until an opening delimiter turns
+   * the mode off.
+   */
+  endAtLineBreaks() {
+    this.#lineMode       = true;
+    this.#lineModeOpener = -1;
+  }
+
+  /**
+   * Turns line mode back on after the closing delimiter that matches the
+   * opening one at the given position, if that opener is the one that turned
+   * it off; otherwise the delimiter was inside another, and the mode stays
+   * off.
+   *
+   * @param {number} openerPosition The position of the opening delimiter.
+   */
+  resumeAtLineBreaks(openerPosition) {
+    if (openerPosition === this.#lineModeOpener) {
+      this.endAtLineBreaks();
+    }
+  }
+
+  /** @override */
+  _impl_skipLeading() {
+    if (!this.#lineMode) {
+      super._impl_skipLeading();
+      return;
+    }
+
+    const c = StatementTokenizer.#skipWithinLine(this._prot_stream);
+
+    if ((c === '(') || (c === '[') || (c === '{')) {
+      // Inside a delimiter, a line break is whitespace.
+      this.#lineMode       = false;
+      this.#lineModeOpener = this._prot_stream.position;
+    }
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {RegExp} Run regex for the rest of a line comment: everything up to
+   * a line break.
+   */
+  static #LINE_COMMENT_RUN_REGEX = /[^\n\r]*/y;
+
+  /** @type {RegExp} Run regex for whitespace other than line breaks. */
+  static #LINE_WHITESPACE_RUN_REGEX = /[ \t]*/y;
+
+  /**
+   * @type {RegExp} Run regex for the inside of a block comment up to a `*`,
+   * which might start its end.
+   */
+  static #NOT_STAR_RUN_REGEX = /[^*]*/y;
+
+  /**
+   * Skips whitespace and comments at the stream's current position, as
+   * `ValueTokenizer` does before a token, except that it stops at a line
+   * break which is not inside a comment: one in the whitespace, or the one
+   * that ends a `//` comment. A line break inside a block comment is skipped
+   * with the comment.
+   *
+   * @param {CharStream} stream The stream.
+   * @returns {string} The character it stopped at (a line break's first
+   *   character, if it stopped at one), or `''` at the end of the text.
+   * @throws {FabrivalSyntaxError} Thrown if a block comment never ends.
+   */
+  static #skipWithinLine(stream) {
+    for (;;) {
+      const c = stream.peek();
+
+      if ((c === ' ') || (c === '\t')) {
+        stream.skipRun(StatementTokenizer.#LINE_WHITESPACE_RUN_REGEX);
+        continue;
+      } else if (c !== '/') {
+        return c;
+      }
+
+      const next = stream.peek(1);
+
+      if (next === '/') {
+        // The run stops at the line break that ends the comment.
+        stream.skipRun(StatementTokenizer.#LINE_COMMENT_RUN_REGEX);
+      } else if (next === '*') {
+        const start = stream.position;
+
+        stream.advance(2);
+        for (;;) {
+          stream.skipRun(StatementTokenizer.#NOT_STAR_RUN_REGEX);
+          if (stream.startsWith('*/')) {
+            break;
+          } else if (stream.atEnd) {
+            throw FabrivalSyntaxError.unterminatedBlockComment(
+              stream.locationAt(start));
+          }
+          stream.advance(); // A `*` not followed by `/`.
+        }
+        stream.advance(2);
+      } else {
+        return c;
+      }
+    }
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

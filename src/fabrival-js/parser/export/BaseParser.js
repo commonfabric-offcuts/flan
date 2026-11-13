@@ -1,16 +1,18 @@
 import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { CharStream, Token } from '@this/lexer';
 
-import { ValueTokenizer } from '#p/ValueTokenizer';
 import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
+import { ValueTokenizer } from '#x/ValueTokenizer';
 
 /** @typedef {import('@this/lexer').Mark} Mark */
 
 /**
  * Base class for the parsers: recursive descent over tokens. An instance owns
  * a {@link CharStream} over the text and a {@link ValueTokenizer} on it, which
- * is the tokenizer for ordinary syntax; a subclass attaches other tokenizers
- * to the same stream for the contexts that need them (see `BaseValueParser`).
+ * is the tokenizer for ordinary syntax (or an instance of a subclass of it,
+ * which a subclass of this class makes: see {@link #_impl_newTokenizer}); a
+ * subclass attaches other tokenizers to the same stream for the contexts that
+ * need them (see `BaseValueParser`).
  *
  * Tokens are read in order; the one lookahead the base class offers is
  * {@link #_prot_peek} (and {@link #_prot_consumePunctuation} on top of it),
@@ -46,9 +48,31 @@ export class BaseParser {
    */
   constructor(source, path = null, options = {}) {
     this.#stream    = new CharStream(source, path, options);
-    this.#tokenizer = new ValueTokenizer(this.#stream);
+    this.#tokenizer = this._impl_newTokenizer(this.#stream);
     this.#whitespaceTokenizer = new WhitespaceTokenizer(this.#stream);
   }
+
+  //
+  // Subclass contract
+  //
+
+  /**
+   * Makes the tokenizer for ordinary syntax, over the given stream, once,
+   * from the constructor (so before any field of a subclass is set). The
+   * default makes a {@link ValueTokenizer}; a grammar whose tokens differ
+   * from the value syntax's in some context makes an instance of a subclass
+   * of it.
+   *
+   * @param {CharStream} stream The stream.
+   * @returns {ValueTokenizer} The tokenizer.
+   */
+  _impl_newTokenizer(stream) {
+    return new ValueTokenizer(stream);
+  }
+
+  //
+  // Instance members
+  //
 
   /** @returns {CharStream} The stream. */
   get _prot_stream() {
@@ -178,6 +202,10 @@ export class BaseParser {
   _prot_peek() {
     return this.#tokenizer.peek();
   }
+
+  //
+  // Static members
+  //
 
   static {
     Object.freeze(this);
