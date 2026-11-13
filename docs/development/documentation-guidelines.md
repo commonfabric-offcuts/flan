@@ -41,6 +41,11 @@ not rewrite them, so the `0.1.0` entry of `CHANGELOG.md` keeps the syntax of
 its release; the changelog records the change in the next release's entry
 instead.
 
+The changelog gets an entry when the version number changes, and not before:
+it has no section for unreleased changes. The entry is written then, from the
+commit history since the release before, and lists the half-dozen or so most
+interesting changes, not every change.
+
 ## One statement per rule
 
 A rule is stated once, where it is introduced, and other pages link to it
