@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "record with key
-# __proto__" (2-hash-byte-format.md section 4.13). Regenerate with
+# Generated from the labs hash conformance fixture, entry "unknown value
+# preserving a link" (1-fabric-values.md section 6.7). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"__proto__":1}
+fvj1:{"/Link@1":{"id":"of:fid1:ccc"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:5C8EhN7KjYTLTxcQOTj5GkChbcIG6isQoeEGTroO_MU]
-#0b64[fid1:5C8EhN7KjYTLTxcQOTj5GkChbcIG6isQoeEGTroO_MU]
+#0b64[fid1:9NTVRIiLQF7rEdQYUJCCbZ5-H6lvypC2BNTimmIYnz0]
+#0b64[fid1:9NTVRIiLQF7rEdQYUJCCbZ5-H6lvypC2BNTimmIYnz0]
 --

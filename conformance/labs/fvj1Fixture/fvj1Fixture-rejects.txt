@@ -1281,126 +1281,14 @@ fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` doe
 exit 1
 
 #
-# Entry "regular expression with a string state" (3-json-encoding.md section 3,
-# `RegExp@1`).
-#
-
-reject-83.fvj1:
-fvj1:{"/RegExp@1":"a"}
--- no-newline
-
-$ fvi --read-format=fvj1:whole-file < reject-83.fvj1
---
-stderr:
-fvi: stdin:1:19: Bad state for `RegExp@1`: expected an object.
---
-exit 1
-
-#
-# Entry "regular expression with a numeric source" (3-json-encoding.md section
-# 3, `RegExp@1`).
-#
-
-reject-84.fvj1:
-fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":1}}
--- no-newline
-
-$ fvi --read-format=fvj1:whole-file < reject-84.fvj1
---
-stderr:
-fvi: stdin:1:58: Bad state for `RegExp@1`: `source` must be a string.
---
-exit 1
-
-#
-# Entry "regular expression with a numeric flavor" (3-json-encoding.md section
-# 3, `RegExp@1`).
-#
-
-reject-85.fvj1:
-fvj1:{"/RegExp@1":{"flags":"","flavor":1,"source":"a"}}
--- no-newline
-
-$ fvi --read-format=fvj1:whole-file < reject-85.fvj1
---
-stderr:
-fvi: stdin:1:40: Bad state for `RegExp@1`: `flavor` must be a string.
---
-exit 1
-
-#
-# Entry "regular expression with no flags" (3-json-encoding.md section 3,
-# `RegExp@1`).
-#
-
-reject-86.fvj1:
-fvj1:{"/RegExp@1":{"flavor":"es2025","source":"a"}}
--- no-newline
-
-$ fvi --read-format=fvj1:whole-file < reject-86.fvj1
---
-stderr:
-fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flags`.
---
-exit 1
-
-#
-# Entry "regular expression with no flavor" (3-json-encoding.md section 3,
-# `RegExp@1`).
-#
-
-reject-87.fvj1:
-fvj1:{"/RegExp@1":{"flags":"","source":"a"}}
--- no-newline
-
-$ fvi --read-format=fvj1:whole-file < reject-87.fvj1
---
-stderr:
-fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flavor`.
---
-exit 1
-
-#
-# Entry "regular expression with no source" (3-json-encoding.md section 3,
-# `RegExp@1`).
-#
-
-reject-88.fvj1:
-fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025"}}
--- no-newline
-
-$ fvi --read-format=fvj1:whole-file < reject-88.fvj1
---
-stderr:
-fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `source`.
---
-exit 1
-
-#
-# Entry "regular expression with the empty state" (3-json-encoding.md section 3,
-# `RegExp@1`).
-#
-
-reject-89.fvj1:
-fvj1:{"/RegExp@1":{}}
--- no-newline
-
-$ fvi --read-format=fvj1:whole-file < reject-89.fvj1
---
-stderr:
-fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flags`.
---
-exit 1
-
-#
 # Entry "tag with no version" (1-fabric-values.md section 2.5.1).
 #
 
-reject-90.fvj1:
+reject-83.fvj1:
 fvj1:{"/EpochNsec":"AA"}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-90.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-83.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/EpochNsec` is not a type tag.
@@ -1412,11 +1300,11 @@ exit 1
 # `SpecialNumber@1`).
 #
 
-reject-91.fvj1:
+reject-84.fvj1:
 fvj1:{"/SpecialNumber@1":0}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-91.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-84.fvj1
 --
 stderr:
 fvi: stdin:1:26: Bad state for `SpecialNumber@1`: expected a string.

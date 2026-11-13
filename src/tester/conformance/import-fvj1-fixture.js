@@ -102,6 +102,18 @@ const AHEAD_OF_SPEC = new Map([
   // ['<fixture entry name>', '<reason>'],
 ]);
 
+/**
+ * @type {ReadonlyMap<string, string>} The behind-the-spec allowance: fixture
+ * entries, by name, that state a rule of the `labs` specification which this
+ * project does not implement, each with its reason. Each is skipped. Empty
+ * while the two agree; prune an entry when this project implements the rule.
+ */
+const BEHIND_SPEC = new Map([
+  ['regular expression, its type disabled for codecs',
+    '`RegExp@1` is the `regExp` type here, where `labs` reads it as an '
+    + 'instance of an unknown tag']
+]);
+
 /** Thrown to skip a case. */
 class Skip extends Error {}
 
@@ -637,6 +649,10 @@ function main() {
   for (const c of fixture.cases) {
     try {
       checkRequires(c);
+
+      if (BEHIND_SPEC.has(c.name)) {
+        throw new Skip(`behind the specification: ${BEHIND_SPEC.get(c.name)}`);
+      }
 
       if ('patches' in c) {
         throw new Skip('a patched value, which this language does not have');

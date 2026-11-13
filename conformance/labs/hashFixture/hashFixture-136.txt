@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "FabricRegExp, example
-# 1" (2-hash-byte-format.md section 4.16). Regenerate with
+# Generated from the labs hash conformance fixture, entry "FabricError, example
+# 2" (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a+"}}
+fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:8nKg3YrAooKpy2JP4iUvQTbQD4gvKR9u7H9TQ-P6blM]
-#0b64[fid1:8nKg3YrAooKpy2JP4iUvQTbQD4gvKR9u7H9TQ-P6blM]
+#0b64[fid1:I_0KTU2KOYRzQBnU6CF18gsWjsZ1jBCBPSp__uKpajM]
+#0b64[fid1:I_0KTU2KOYRzQBnU6CF18gsWjsZ1jBCBPSp__uKpajM]
 --

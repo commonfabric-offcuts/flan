@@ -1,26 +1,26 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "unknown tag over a
-# state that needs decoding" (3-json-encoding.md section 8). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag over
+# null" (3-json-encoding.md section 8). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
+fvj1:[{"/Abc123@1234":null}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string; value.payload.type.string; value.payload.size' \
+  'value.type.string; value.length; value[0].type.string; value[0].tag.string' \
   < value.fvj1
-"instance"
-"Future@2"
-"record"
+"array"
 1
+"instance"
+"Abc123@1234"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["x"]' < value.fvj1
-fvj1:{"/Bytes@1":"AQ"}
+$ fvi --read-format=fvj1 --write-format=fvj1 'value[0].payload' < value.fvj1
+fvj1:null
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
+fvj1:[{"/Abc123@1234":null}]
 --

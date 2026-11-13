@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "record holding two
-# equal records" (2-hash-byte-format.md section 4.19). Regenerate with
+# Generated from the labs hash conformance fixture, entry "FabricBytes, example
+# 2" (2-hash-byte-format.md section 4.8). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"a":{"n":1},"b":{"n":1}}
+fvj1:{"/Bytes@1":""}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:SUQQwuOAjpKzKV8uEGvpL5ZuxeHRPYORf0ww34RCNZ0]
-#0b64[fid1:SUQQwuOAjpKzKV8uEGvpL5ZuxeHRPYORf0ww34RCNZ0]
+#0b64[fid1:u7OvoxrxrfLess03dPYt9YB6z0SWP8KW5i3hOwA4Cms]
+#0b64[fid1:u7OvoxrxrfLess03dPYt9YB6z0SWP8KW5i3hOwA4Cms]
 --

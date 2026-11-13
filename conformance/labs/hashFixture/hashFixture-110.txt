@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "error"
-# (2-hash-byte-format.md section 4.14). Regenerate with
+# Generated from the labs hash conformance fixture, entry "unknown value under a
+# tag with prefixes" (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Error@1":{"message":"m","name":null,"type":"Error"}}
+fvj1:{"/sys.beep.Boop@1":null}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:_OB3coGUwp2kYAu3mHvjjC3hYOYPErE2PidZ6uu0ayI]
-#0b64[fid1:_OB3coGUwp2kYAu3mHvjjC3hYOYPErE2PidZ6uu0ayI]
+#0b64[fid1:jo7xmayaf5-Oy9tXzcWyYSA9DY8yCgIbhH85SX7v9w0]
+#0b64[fid1:jo7xmayaf5-Oy9tXzcWyYSA9DY8yCgIbhH85SX7v9w0]
 --

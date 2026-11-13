@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "array ending in a
-# hole" (2-hash-byte-format.md section 4.15). Regenerate with
+# Generated from the labs hash conformance fixture, entry "empty record"
+# (2-hash-byte-format.md section 4.13). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:[1,{"/hole":1}]
+fvj1:{}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:fFtcgD2LSf6UN19VR1RnUVaxAZUM0qI66RzmwzNmTP4]
-#0b64[fid1:fFtcgD2LSf6UN19VR1RnUVaxAZUM0qI66RzmwzNmTP4]
+#0b64[fid1:2U5_Hpux-Km5CZa6EsRhuElW8OfyMBRcxZTC-AsGeqA]
+#0b64[fid1:2U5_Hpux-Km5CZa6EsRhuElW8OfyMBRcxZTC-AsGeqA]
 --

@@ -1,17 +1,17 @@
 #
 # Generated from the labs FVJ1 conformance fixture, entry "unknown tag with a
-# name of 100 characters" (1-fabric-values.md section 2.5.1). Regenerate with
+# version of ten digits" (1-fabric-values.md section 2.5.1). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1":1}
+fvj1:{"/Abc@1234567890":1}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.type.string; value.tag.string' < value.fvj1
 "instance"
-"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1"
+"Abc@1234567890"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 value.payload < value.fvj1
@@ -19,5 +19,5 @@ fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1":1}
+fvj1:{"/Abc@1234567890":1}
 --
