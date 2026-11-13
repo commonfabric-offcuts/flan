@@ -75,7 +75,8 @@ The output is a sequence of spans, each of one kind:
 |               | output is wrapped, and only then.                            |
 
 The [`debug` form](../formats/debug.md) is laid out as FVAL is, so its spans are
-FVAL's: a tag FVAL1 refuses, quoted or not, is a `type` span like any other tag.
+FVAL's: a tag FVAL1 cannot carry, quoted or not, is a `type` span like any other
+tag.
 
 ## How a span is written
 

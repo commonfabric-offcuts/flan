@@ -820,7 +820,7 @@ describe('globals', () => {
       .toStrictEqual({ status: 0, stdout: '[]\n', stderr: '' });
   });
 
-  test('writes as an instance in `debug`, and is refused by FVAL1 and FVJ1 (its tag) and JSON', () => {
+  test('writes as an instance in `debug`, and exits with status 1 for FVAL1 and FVJ1 (its tag) and JSON', () => {
     const written = run(['--no-read', '--write-format=debug:compact', 'globals'], {}, { A: 'x' });
 
     expect(written).toStrictEqual({
@@ -933,7 +933,7 @@ describe('text longer than a string can be', () => {
   const withMaxLength = (fn) => StringUtil._testing_withMaxLength(10, fn);
   const TEXT_TOO_LONG = 'Text too long: more than 10 UTF-16 code units.';
 
-  test('is refused as a whole input read as one string', () => {
+  test('exits with status 1 for a whole input read as one string', () => {
     withMaxLength(() => {
       const args = [
         '--read-format=string:whole-file', '--read-from=in.txt', 'value.length'
@@ -946,7 +946,7 @@ describe('text longer than a string can be', () => {
     });
   });
 
-  test('is refused as a line, after the lines before it', () => {
+  test('exits with status 1 for a line, after the lines before it', () => {
     withMaxLength(() => {
       const args = ['--read-format=string', '--read-from=in.txt'];
 
@@ -958,7 +958,7 @@ describe('text longer than a string can be', () => {
     });
   });
 
-  test('is refused as a program, as a usage error', () => {
+  test('exits with status 2 for a program, as a usage error', () => {
     withMaxLength(() => {
       expect(run(['--no-read', '--load-from=p.flan'], { 'p.flan': '1 ; 2 ; 3 ; 4' }))
         .toStrictEqual({
@@ -968,7 +968,7 @@ describe('text longer than a string can be', () => {
     });
   });
 
-  test('is refused as a token, as a syntax error at its start', () => {
+  test('exits with status 1 for a token, as a syntax error at its start', () => {
     withMaxLength(() => {
       expect(run(['--read-from=in.fval'], { 'in.fval': '1 "aaaaaaaaa"' }))
         .toStrictEqual({
@@ -1008,7 +1008,7 @@ describe('text longer than a string can be', () => {
 describe('a value nested too deep to write', () => {
   const deep = `${'['.repeat(512)}${']'.repeat(512)}`;
 
-  test('is refused as the format writes it, after the values before it', () => {
+  test('exits with status 1 as the format writes it, after the values before it', () => {
     const tooDeep = 'Cannot write the value: nesting too deep: more than 512 levels.';
 
     // `[(value)]` nests the value read one level deeper: past the limit for

@@ -1,8 +1,7 @@
 #
-# Expression syntax is not value syntax: each text here runs as a program,
-# and fed as FVAL1 input (rather than as the program), `value`, steps,
-# parentheses, and `;` lists are refused with the parser's errors. Not
-# exhaustive.
+# Expression syntax is not value syntax: each text here runs as a program, and
+# fed as FVAL1 input (rather than as the program), `value`, steps, parentheses,
+# and `;` lists are the parser's syntax errors. Not exhaustive.
 #
 
 value.fval:

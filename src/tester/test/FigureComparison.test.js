@@ -71,12 +71,12 @@ describe('rows()', () => {
 });
 
 describe('add()', () => {
-  test('refuses an unknown side', () => {
+  test('throws for an unknown side', () => {
     expect(() => new FigureComparison('a', 'b').add('c', 'x', 'MB/s', 1))
       .toThrow();
   });
 
-  test('refuses a second unit for a case', () => {
+  test('throws for a second unit for a case', () => {
     const c = new FigureComparison('a', 'b');
 
     c.add('a', 'x', 'MB/s', 1);
@@ -115,7 +115,7 @@ describe('higherIsBetter()', () => {
 });
 
 describe('constructor', () => {
-  test('refuses two sides of the same label', () => {
+  test('throws for two sides of the same label', () => {
     expect(() => new FigureComparison('a', 'a')).toThrow();
   });
 });

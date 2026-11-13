@@ -10,13 +10,13 @@ import { AsciiCodes } from '#p/AsciiCodes';
  * fills, and no text is gathered, so a payload costs memory in proportion to
  * its bytes however many runs it is written in.
  *
- * The runs are the tokenizer's, which may also hold `+`, `/`, and `=`, so
- * that the parser can report those topically. A payload with any of them is
- * not valid, so from the first such run on, the runs are only noted, not
- * decoded: for the first `+` or `/` ({@link #standardCharacter}), and
- * whether there was an `=` ({@link #padded}). What makes the rest of a
- * payload invalid ({@link #problem}) is found from the digit count and the
- * bits left over, as `Base64Url` finds it in a whole text.
+ * The runs are the tokenizer's, which may also hold `+`, `/`, and `=`, so that
+ * the parser can report those topically. A payload with any of them is not
+ * valid, so from the first such run on, we only note the runs, and do not
+ * decode them: for the first `+` or `/` ({@link #standardCharacter}), and
+ * whether there was an `=` ({@link #padded}). We find what makes the rest of a
+ * payload invalid ({@link #problem}) from the digit count and the bits left
+ * over, as `Base64Url` finds it in a whole text.
  *
  * Like a `CharStream`, an instance is a stateful accumulator, not a piece of
  * data, so it is not frozen.
@@ -132,7 +132,7 @@ export class Base64UrlPayload {
       return;
     }
 
-    // Not valid: from here on, only what the parser reports is noted.
+    // Not valid: from here on, we note only what the parser reports.
     if (this.#standardCharacter === null) {
       this.#standardCharacter =
         Base64UrlPayload.#STANDARD_REGEX.exec(run)?.[0] ?? null;

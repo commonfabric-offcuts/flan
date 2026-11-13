@@ -3,7 +3,7 @@ import { IntfLocator } from '#p/IntfLocator';
 /**
  * The locator for minimal errors (the `errors: 'minimal'` read option): it
  * keeps nothing and locates nothing, so that a stream reading with it holds
- * only the text of the token at hand, and a syntax error says what is wrong
+ * only the text of the token at hand, and a syntax error states what is wrong
  * but not where.
  *
  * @implements {IntfLocator}

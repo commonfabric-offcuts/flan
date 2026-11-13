@@ -34,8 +34,8 @@ export class Fvj1DecodeFrame {
   literal;
 
   /**
-   * @type {?JsonNode} The node of the value this frame wants decoded next,
-   * once it wants one.
+   * @type {?JsonNode} The node of the value to decode next for this frame, once
+   * there is one.
    */
   next = null;
 

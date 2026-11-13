@@ -1,11 +1,11 @@
 #
-# Canonical round trips, in the `debug` form, of values whose tags FVAL1
-# refuses: the compact and indented forms are each other's output, and the
-# text, loaded as a program (Flan reads such tags; FVAL1 does not), evaluates
-# to the same value. A tag that fits the unquoted syntax Flan reads
-# (`core.Globals`, `a.b`, and, as an instance tag, `widget`) is written as it
-# is; any other is quoted, `Abc@0` among them, since a version of `0` is not
-# in that syntax. Instance tags and hash tags are alike.
+# Canonical round trips, in the `debug` form, of values whose tags FVAL1 cannot
+# carry: the compact and indented forms are each other's output, and the text,
+# loaded as a program (Flan reads such tags; FVAL1 does not), evaluates to the
+# same value. A tag that fits the unquoted syntax Flan reads (`core.Globals`,
+# `a.b`, and, as an instance tag, `widget`) is written as it is; any other is
+# quoted, `Abc@0` among them, since a version of `0` is not in that syntax.
+# Instance tags and hash tags are alike.
 #
 
 indented-1.flan:

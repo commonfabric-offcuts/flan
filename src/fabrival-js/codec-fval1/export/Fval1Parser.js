@@ -95,9 +95,9 @@ export class Fval1Parser extends BaseValueParser {
   }
 
   /**
-   * Refuses a tag outside the FVAL1 tag rule: quoted, or unquoted but not in
-   * its syntax (the type tag syntax for an instance tag, the tag syntax for a
-   * hash tag).
+   * Throws a syntax error for a tag outside the FVAL1 tag rule: quoted, or
+   * unquoted but not in its syntax (the type tag syntax for an instance tag,
+   * the tag syntax for a hash tag).
    *
    * @override
    * @param {string} tag The tag.

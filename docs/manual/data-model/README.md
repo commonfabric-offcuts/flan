@@ -241,8 +241,8 @@ typeName      ::= "boolean" | "bytes" | "durationDay" | "durationNsec"
                 | "unavailable" | "undefined"
 ```
 
-* `##` is a token of its own, distinct from an instance's `#`: `#epochDay(7)`
-  is an instance tagged `epochDay` (which FVAL1 refuses, the tag having no
+* `##` is a token of its own, distinct from an instance's `#`: `#epochDay(7)` is
+  an instance tagged `epochDay` (a syntax error in FVAL1, since the tag has no
   version), and `##epochDay(7)` is an `epochDay`.
 * The type name immediately follows the `##`, with no whitespace or comment
   between, as an instance's tag follows its `#`: `## epochDay(1)` is a syntax

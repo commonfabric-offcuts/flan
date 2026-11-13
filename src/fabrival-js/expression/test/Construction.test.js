@@ -134,7 +134,7 @@ describe('parsing', () => {
     ${'{ a: void.size }'}        | ${'1:10: Unexpected token `.`; expected `,` or `}`.'}
     ${'void'}                    | ${'1:1: Unexpected word: `void`.'}
     ${'{ void }'}                 | ${'1:8: Unexpected token `}`; expected `:`.'}
-  `('parses or refuses $text', ({ text, message }) => {
+  `('parses $text, or throws a syntax error for it', ({ text, message }) => {
     if (message === null) {
       expect(() => Expression.parse(text)).not.toThrow();
     } else {

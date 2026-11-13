@@ -38,7 +38,7 @@ listed under
   specific to its own setting. They are used here where the task calls for
   them: the deadline and the pauses with which `TerminalQuery` waits for the
   terminal's reply, and the pauses before `SyncIoUtil` retries a read or write
-  that a non-blocking descriptor refused.
+  for which a non-blocking descriptor reported `EAGAIN`.
 * **Import maps and source layout.** A package here keeps the classes it
   exports in `export/` and its private classes in `private/`, one class per
   file, and a file imports a sibling through the package's import maps, as
@@ -226,20 +226,20 @@ message) is a different matter, and this rule does not weigh against it.
 ## Guarantees and failure past a limit
 
 A guarantee describes the input and output that are handled correctly: the
-sizes, depths, and forms the implementation states, and then makes work. It
-does not describe how failure looks beyond them. Past a stated limit, a clean
-refusal is welcome where it is cheap, as where the size or depth is known
-before the work is done (see the section above), but nothing is added whose
-purpose is to shape, catch, relabel, or make uniform the failure beyond the
-limit: no `try`/`catch` around an engine operation to translate its error, no
-recognizer of engine errors (taking every regular expression error for a stack
-overflow, say), no translation layer. There the implementation shows through,
-and the engine's own error, as the engine reports it, is an acceptable
+sizes, depths, and forms the implementation states, and then makes work. It does
+not describe how failure looks beyond them. Past a stated limit, a clean error
+of the implementation's own is welcome where it is cheap, as where the size or
+depth is known before the work is done (see the section above), but nothing is
+added whose purpose is to shape, catch, relabel, or make uniform the failure
+beyond the limit: no `try`/`catch` around an engine operation to translate its
+error, no recognizer of engine errors (taking every regular expression error for
+a stack overflow, say), no translation layer. There the implementation shows
+through, and the engine's own error, as the engine reports it, is an acceptable
 outcome. Tests and documentation likewise neither pin nor promise the exact
 failure beyond a limit; the manual's [limits](../../manual/limits.md) page
 states what is promised.
 
-Guarantees of interchange grade (floors on depth and size, clean refusals at
+Guarantees of interchange grade (floors on depth and size, clean errors at
 stated limits, canonical forms, agreement across implementations) are
 requirements on the interchange formats: FVAL1, FVJ1, and JSON. Flan is a
 programming language, not an interchange format. Its parser may be an ordinary

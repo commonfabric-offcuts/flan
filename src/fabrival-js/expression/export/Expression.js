@@ -16,15 +16,14 @@ import { Environment } from '#x/Environment';
 /** @typedef {import('@this/lexer').Token} Token */
 
 /**
- * A parsed expression, per the manual's Flan page: a base, which is a
- * variable (an identifier naming a binding in the environment), a literal
- * (a value in Flan, which is FVAL1's with the broad tag forms, and with no
- * format prefix), a construction (a compound literal with
- * parenthesized expressions inside it), or a parenthesized expression,
- * followed by zero or more steps, each `[<key>]` (a string or integer
- * literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate it in an
- * {@link Environment} with {@link #evaluate}; {@link #freeVariables} says
- * which names that environment must bind.
+ * A parsed expression, per the manual's Flan page: a base, which is a variable
+ * (an identifier naming a binding in the environment), a literal (a value in
+ * Flan, which is FVAL1's with the broad tag forms, and with no format prefix),
+ * a construction (a compound literal with parenthesized expressions inside it),
+ * or a parenthesized expression, followed by zero or more steps, each `[<key>]`
+ * (a string or integer literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate
+ * it in an {@link Environment} with {@link #evaluate}; {@link #freeVariables}
+ * gives the names that environment must bind.
  */
 export class Expression {
   /**
@@ -308,9 +307,8 @@ export class Expression {
    */
   static #applyGetter(value, name, defaultHashAlgorithm) {
     if (name === 'hash') {
-      // Flan's rule: `.hash` is `.hashUsing()` with the default
-      // algorithm, which only the runtime knows, so no value class defines
-      // a `_model_hash`.
+      // Flan's rule: `.hash` is `.hashUsing()` with the default algorithm,
+      // which only the runtime has, so no value class defines a `_model_hash`.
       return value._model_hashUsing(new FabricSymbol(defaultHashAlgorithm));
     }
 
@@ -329,8 +327,8 @@ export class Expression {
   /**
    * Applies a bracket (key or index) step: a call of the method `[]` with the
    * key as its one argument. A value class that supports the bracket form
-   * defines `_model_[]`; one that does not simply lacks it, which is reported
-   * in the bracket form's own words.
+   * defines `_model_[]`; one that does not simply lacks it, which this reports
+   * in words for the bracket form.
    *
    * @param {BaseFabricValue} value The value.
    * @param {BaseFabricValue} key The key or index.
@@ -666,11 +664,10 @@ export class Expression {
 
     /**
      * Indicates whether a `word` token's text is an identifier. A token the
-     * tokenizer vouches for (`Token`'s `isIdentifier`, which the value
-     * tokenizer sets on every word that is one) is taken without testing its
-     * text again; any other has its text tested (`@this/util`'s
-     * `IdentifierUtil`), since the flag being `false` says only that the
-     * tokenizer did not vouch for it.
+     * tokenizer flags (`Token`'s `isIdentifier`, which the value tokenizer sets
+     * on every word that is one) is taken without testing its text again; for
+     * any other, we test its text (`@this/util`'s `IdentifierUtil`), since a
+     * `false` flag means only that the tokenizer did not flag it.
      *
      * @param {Token} token The token.
      * @returns {boolean} `true` iff the token's text is an identifier.

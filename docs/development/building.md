@@ -96,8 +96,9 @@ lockfile sits beside where its ranges are declared:
 * The Rust workspace: requirements in its `Cargo.toml` files; lockfile
   `src/fabrival-rust/Cargo.lock`.
 
-`src/tester/build/make-tree-manifest.js` writes each generated manifest, and
-refuses two different ranges for one dependency.
+`src/tester/build/make-tree-manifest.js` writes each generated manifest; given
+two different ranges for one dependency, it reports each conflict and exits with
+status 1, writing nothing.
 
 ### Installing, checking, and updating
 
@@ -576,8 +577,9 @@ latest), writes the copies, writes `provenance.json` beside them (the `labs`
 commit and date, and each copy's path within `labs`, SHA-256, and case count),
 and regenerates both areas through the converters against a fresh `--js` build.
 It is idempotent at a given ref. The converters list what they skip and fail on
-a finding (a refusal or re-encoding this project does not share and that is not
-among the known differences); see `conformance/README.md`.
+a finding (an error or re-encoding of the reference implementation's that this
+project does not share and that is not among the known differences); see
+`conformance/README.md`.
 
 ### Rendering colored output as an image
 
@@ -826,18 +828,18 @@ scripts/dev-bench --labs[=<dir>] [--build] [--rounds=<n>] [--time=<ms>] \
 ```
 
 Compares fabrival's `fid1` hashing with that of the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) project, which runs under
-Deno. It needs Deno on the `PATH` and a `labs` checkout: by default `labs`
-beside this project's top-level repository (beside the main checkout, from a
-git worktree), or the one `--labs=<dir>` names. Without Deno, or without a
-checkout in the default place, it reports that and does nothing; a checkout with
-uncommitted changes is refused, since what it timed would be no commit of
-`labs`. It writes nothing into the checkout and reaches no network: the
-`labs` side runs as `deno run --frozen --cached-only --no-check` with the
-configuration of `labs`' `base/data-model` member (whose import map resolves
-the `labs` modules' imports), with permission to read only the checkout and
-the tooling, so a dependency Deno has not cached is an error rather than a
-fetch.
+[`labs`](https://github.com/commonfabric/labs) project, which runs under Deno.
+It needs Deno on the `PATH` and a `labs` checkout: by default `labs` beside this
+project's top-level repository (beside the main checkout, from a git worktree),
+or the one `--labs=<dir>` names. Without Deno, or without a checkout in the
+default place, it reports that and does nothing; with a checkout that has
+uncommitted changes, it reports that and exits with status 2 without timing
+anything, since what it timed would be no commit of `labs`. It writes nothing
+into the checkout and reaches no network: the `labs` side runs as
+`deno run --frozen --cached-only --no-check` with the configuration of `labs`'
+`base/data-model` member (whose import map resolves the `labs` modules'
+imports), with permission to read only the checkout and the tooling, so a
+dependency Deno has not cached is an error rather than a fetch.
 
 Both sides build the same values from one seeded source
 (`src/tester/bench/HashCompareCase.js`): the bench documents, each hashed

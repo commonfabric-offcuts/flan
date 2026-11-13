@@ -1,11 +1,11 @@
 #
-# Writing a value as FVJ1 fails when a tag in it cannot be carried: an
-# instance tag outside the type tag syntax (which always requires a version),
-# or a standard type; or a hash tag outside the tag syntax. The special forms'
-# names (`hole`, `object`, `quote`) have no version, so they are not type tags
-# and are refused like any other unversioned tag. A tag outside its syntax is
-# not FVAL1, so those values come from Flan programs (`.flan`), which read
-# such tags.
+# Writing a value as FVJ1 fails when a tag in it cannot be carried: an instance
+# tag outside the type tag syntax (which always requires a version), or a
+# standard type; or a hash tag outside the tag syntax. The special forms' names
+# (`hole`, `object`, `quote`) have no version, so they are not type tags and are
+# an error like any other unversioned tag. A tag outside its syntax is not
+# FVAL1, so those values come from Flan programs (`.flan`), which read such
+# tags.
 #
 
 notTag.flan:

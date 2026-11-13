@@ -10,7 +10,7 @@ import { Environment, Expression } from '@this/expression';
 import { Span, SpanKind } from '@this/output';
 import { Base64Url, FormatLimits, StringUtil } from '@this/util';
 
-// A value as Flan reads it, which may have tags FVAL1 refuses.
+// A value as Flan reads it, which may have tags FVAL1 cannot carry.
 const program = (text) => Expression.parse(text).evaluate(Environment.EMPTY);
 
 const kindsOf = (text, format) => Fval1Stringifier
@@ -318,7 +318,7 @@ describe('stringify()', () => {
     ${'#0b64["x-y": AQ]'}        | ${'Cannot write the hash tag `x-y` as FVAL1.'}
     ${'#0b64[a.b: AQ]'}          | ${'Cannot write the hash tag `a.b` as FVAL1.'}
     ${'#0x["": ]'}               | ${'Cannot write the hash tag `` as FVAL1.'}
-  `('refuses to write $text', ({ text, message }) => {
+  `('throws a runtime error writing $text', ({ text, message }) => {
     const value = program(text);
 
     for (const format of Fval1Stringifier.FORMATS) {
@@ -329,7 +329,7 @@ describe('stringify()', () => {
     }
   });
 
-  test('refuses a `globals`, alone or inside a value, by its tag', () => {
+  test('throws a runtime error for a `globals`, alone or inside a value, by its tag', () => {
     const globals = FabricGlobals.from({ env: { A: 'x' }, argv: ['fvi'], args: [] });
     const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
     const message = 'Cannot write the instance tag `core.Globals` as FVAL1.';
@@ -574,14 +574,14 @@ describe('the tag size limits, on output', () => {
     ${'eleven components'}        | ${`${parts(11)}@1`}
     ${'a 101-character name'}     | ${`${name(101)}@1`}
     ${'an eleven-digit version'}  | ${'a@12345678901'}
-  `('refuses to write an instance tag of $label', ({ text }) => {
+  `('throws a runtime error writing an instance tag of $label', ({ text }) => {
     const value = program(`#"${text}"(1)`);
 
     expect(() => Fval1Stringifier.stringify(value))
       .toThrow(`Cannot write the instance tag \`${text}\` as FVAL1.`);
   });
 
-  test('refuses to write a hash tag past a limit', () => {
+  test('throws a runtime error writing a hash tag past a limit', () => {
     const value = program(`#0b64["${name(101)}": AQ]`);
 
     expect(() => Fval1Stringifier.stringify(value))
@@ -630,7 +630,7 @@ describe('nesting depth', () => {
     ${'instances, scalar payload'}       | ${instance}                         | ${1}
     ${'instances, array payload'}        | ${(v) => instance(array(v))}        | ${2}
     ${'mixed'}                           | ${(v) => array(record(instance(v)))} | ${3}
-  `('$label: written at the limit, in every format, and refused one level past it', ({ make, levels }) => {
+  `('$label: written at the limit, in every format, and a runtime error one level past it', ({ make, levels }) => {
     const count   = Math.floor(MAX / levels);
     const atLimit = nest(make, ONE, count);
     const past    = nest(array, atLimit, (MAX - (count * levels)) + 1);
@@ -675,7 +675,7 @@ describe('nesting depth', () => {
       .toThrow(TOO_DEEP);
   });
 
-  test('refuses a value far past the limit as quickly', () => {
+  test('throws a runtime error for a value far past the limit as quickly', () => {
     expect(() => Fval1Stringifier.stringify(nest(array, ONE, 100_000)))
       .toThrow(TOO_DEEP);
   });

@@ -574,9 +574,9 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Checks the length of text that is to be one string (a whole input, one
-   * of its lines, or a program) as it is gathered, so that we refuse text
-   * that is too long as soon as we find it to be, before reading more of it.
+   * Checks the length of text that is to be one string (a whole input, one of
+   * its lines, or a program) as it is gathered, so that we throw for text that
+   * is too long as soon as we find it to be, before reading more of it.
    *
    * @param {number} length The length of the text so far.
    * @throws {FabrivalRuntimeError} Thrown if it is longer than a string can
@@ -1161,11 +1161,11 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Reads the file named by a `--load-from=<path>` option: the program.
-   * Opens the file as an input source is opened (stdin, `-`, has been
-   * refused already); a file that cannot be opened is a usage error naming
-   * the option and the file, and text that is not valid UTF-8 is the usage
-   * error a program that does not parse is, located in the file.
+   * Reads the file named by a `--load-from=<path>` option: the program. Opens
+   * the file as an input source is opened (stdin, `-`, is already a usage error
+   * before this); a file that cannot be opened is a usage error naming the
+   * option and the file, and text that is not valid UTF-8 is the usage error a
+   * program that does not parse is, located in the file.
    *
    * @param {string} path The path.
    * @param {object} io The I/O environment, for opening the file and for

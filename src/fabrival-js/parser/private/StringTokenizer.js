@@ -39,9 +39,9 @@ export class StringTokenizer extends BaseTokenizer {
 
     stream.advance();
 
-    // Most strings are a few pieces (runs, escapes, and line breaks), and
-    // are built by appending to a string; a string of many pieces is built
-    // the rest of the way by a `TextBuilder`, which keeps its memory in
+    // Most strings are a few pieces (runs, escapes, and line breaks), and we
+    // build them by appending to a string; we build a string of many pieces the
+    // rest of the way with a `TextBuilder`, which keeps its memory in
     // proportion to its length.
     let result = '';
 

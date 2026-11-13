@@ -1,6 +1,6 @@
 #
-# Unquoted symbols at the tag size limits, which also bound the unquoted
-# form, and one past each limit: refused unquoted, and written quoted.
+# Unquoted symbols at the tag size limits, which also bound the unquoted form,
+# and one past each limit: a syntax error unquoted, and written quoted.
 #
 # The tag size limits: at most ten components (the prefixes and the name
 # counted together), each of at most 100 characters, and a version of at most
@@ -53,7 +53,7 @@ $ fvi 'value.string.length' < value-3.txt
 --
 
 #
-# One past each limit, refused unquoted.
+# One past each limit, a syntax error unquoted.
 #
 
 reject-1.fval:

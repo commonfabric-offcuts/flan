@@ -16,21 +16,21 @@ import {
  * writes to an {@link IntfOutputSink}; the two differ only in the sink they
  * pass it, so the plain path builds no spans at all.
  *
- * FVAL1 is strict: a value with a tag outside its syntax (an instance
- * tagged `widget`, `core.Globals`, or `"Odd Tag"`, none a type tag; a hash
- * tagged `"x-y"`, not a tag) is refused, not quoted. The layout is an
+ * FVAL1 is strict: a value with a tag outside its syntax (an instance tagged
+ * `widget`, `core.Globals`, or `"Odd Tag"`, none a type tag; a hash tagged
+ * `"x-y"`, not a tag) is a runtime error, not quoted. The layout is an
  * instance's, so that a subclass can reuse it all and differ only in how it
  * writes a tag ({@link #_impl_tagText}) and how deep it writes
  * ({@link #_impl_maxDepth}): the `debug` writer (`@this/debug`'s
  * `DebugStringifier`) does so to write every value. The static entry points
  * write with one shared instance.
  *
- * A value nested deeper than FVAL1 is read (`FormatLimits.MAX_DEPTH`
- * levels, counted as the reader counts them) is refused, so that what is
+ * A value nested deeper than FVAL1 is read (`FormatLimits.MAX_DEPTH` levels,
+ * counted as the reader counts them) is a runtime error, so that what is
  * written reads back: the layout counts the depth down as it descends, and
- * refuses the container that would pass the limit before writing any of its
- * text. The layout is recursive, so it writes a value within the limit with
- * the engine's call stack, about 200 bytes of it per level.
+ * throws at the container that would pass the limit, before writing any of its
+ * text. The layout is recursive, so it writes a value within the limit with the
+ * engine's call stack, about 200 bytes of it per level.
  */
 export class Fval1Stringifier {
   /**
@@ -49,9 +49,9 @@ export class Fval1Stringifier {
    * Gets the most levels of nesting this writer writes, counted as FVAL1's
    * reader counts them: each array, record, and instance is a level, and a
    * primitive form and the container that is its payload are none. A value
-   * nested deeper is refused. FVAL1 writes exactly what it reads,
-   * `FormatLimits.MAX_DEPTH`; a subclass writing a form that need not be
-   * read back may write deeper.
+   * nested deeper is a runtime error. FVAL1 writes exactly what it reads,
+   * `FormatLimits.MAX_DEPTH`; a subclass writing a form that need not be read
+   * back may write deeper.
    *
    * @returns {number} The most levels, or `Infinity` for no limit.
    */
@@ -60,12 +60,12 @@ export class Fval1Stringifier {
   }
 
   /**
-   * Converts a tag (an instance type tag or a hash algorithm tag) to its
-   * output text. FVAL1 writes an instance tag only if it fits the type tag
-   * syntax, and a hash tag only if it fits the tag syntax (both
-   * `@this/util`'s `TagSyntax`), as itself, and refuses any other. A
-   * subclass may write other tags some other way; this is the only
-   * difference the layout code allows.
+   * Converts a tag (an instance type tag or a hash algorithm tag) to its output
+   * text. FVAL1 writes an instance tag only if it fits the type tag syntax, and
+   * a hash tag only if it fits the tag syntax (both `@this/util`'s
+   * `TagSyntax`), as itself, and throws for any other. A subclass may write
+   * other tags some other way; this is the only difference the layout code
+   * allows.
    *
    * @param {string} tag The tag's text, its symbol's string.
    * @param {boolean} isHash Whether it is a hash algorithm tag (else an
@@ -96,7 +96,7 @@ export class Fval1Stringifier {
    * @param {string} format The format name, one of {@link #FORMATS}.
    * @param {IntfOutputSink} out Where to write.
    * @throws {FabrivalRuntimeError} Thrown if the value has a tag that
-   *   {@link #_impl_tagText} refuses.
+   *   {@link #_impl_tagText} throws for.
    */
   write(value, format, out) {
     this.#write(value, format, out);
@@ -551,8 +551,8 @@ export class Fval1Stringifier {
   }
 
   /**
-   * Checks that a container may open where the given number of levels may
-   * still open, refusing it if none may.
+   * Checks that a container may open where the given number of levels may still
+   * open, throwing if none may.
    *
    * @param {number} levels How many more levels of nesting may open.
    * @throws {FabrivalRuntimeError} Thrown if none may.

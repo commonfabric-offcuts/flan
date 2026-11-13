@@ -185,11 +185,11 @@ export class FabricArray extends BaseFabricValue {
   static IS_CONTAINER = true;
 
   /**
-   * @type {number} The most elements, holes included, that an array can
-   * hold in this implementation: 2^32 - 1, the most a JS array can hold. Not
-   * a rule of the data model; a reader refuses a longer array (which a hole
-   * run can make cheaply) with an error of its own, before storing the run
-   * or element that would make it.
+   * @type {number} The most elements, holes included, that an array can hold in
+   * this implementation: 2^32 - 1, the most a JS array can hold. Not a rule of
+   * the data model; a reader throws a syntax error of its own for a longer
+   * array (which a hole run can make cheaply), before storing the run or
+   * element that would make it.
    */
   static MAX_LENGTH = 2 ** 32 - 1;
 
@@ -377,12 +377,12 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * Builder of an array from its elements and runs of holes, in order, in
-   * time and memory in proportion to the elements and runs however long the
-   * array. Not frozen: an instance is a stateful handle, not a piece of data.
-   * A reader checks a run against {@link FabricArray.MAX_LENGTH} before
-   * adding it, so as to report the error its own way; the builder refuses
-   * one that would pass the limit as an argument error.
+   * Builder of an array from its elements and runs of holes, in order, in time
+   * and memory in proportion to the elements and runs however long the array.
+   * Not frozen: an instance is a stateful handle, not a piece of data. A reader
+   * checks a run against {@link FabricArray.MAX_LENGTH} before adding it, so as
+   * to report the error its own way; the builder throws an argument error for
+   * one that would pass the limit.
    */
   static Builder = class Builder {
     /**

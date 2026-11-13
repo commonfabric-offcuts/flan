@@ -393,26 +393,26 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 ## Expressions
 
 The first non-option command-line argument is an expression list, one or more
-expressions, one per line or separated by `;` (as the Flan page's
-[expression lists](../flan/README.md#expression-lists) section describes), to
-evaluate against each value that was read; the arguments after it are the
-expression's [arguments](#arguments). (With `--load-from`, the list comes from a file
+expressions, one per line or separated by `;` (as the Flan page's [expression
+lists](../flan/README.md#expression-lists) section describes), to evaluate
+against each value that was read; the arguments after it are the expression's
+[arguments](#arguments). (With `--load-from`, the list comes from a file
 instead; see [below](#loading-the-program-from-a-file).) The expression list is
 the program, written in [Flan](../flan/README.md): its literals are FVAL1's,
-plus the tags FVAL1 refuses, so a program can make a value that no FVAL1 input
-can. Expressions are evaluated in an environment of variable bindings, and `fvi`
-binds exactly two variables:
+plus the tags FVAL1 cannot carry, so a program can make a value that no FVAL1
+input can. Expressions are evaluated in an environment of variable bindings, and
+`fvi` binds exactly two variables:
 
 * `value`, to the value that was read (with `--no-read`, it is not bound; see
   [Reading nothing](#reading-nothing)).
 * `globals`, to the [runtime library](../runtime)'s
-  [`globals`](../runtime/globals.md) value, always: `globals.env` is a record
-  of the environment variables, `globals.argv` an array of the raw
-  command-line arguments (the program as the host names it, then every
-  argument exactly as given), and `globals.args` the arguments after the
-  expression, translated per `--arg-format`. It is an instance tagged
-  `core.Globals`, hashed as one; FVAL1 refuses to write it for its tag, and
-  `--write-format=debug` writes it as the instance it is.
+  [`globals`](../runtime/globals.md) value, always: `globals.env` is a record of
+  the environment variables, `globals.argv` an array of the raw command-line
+  arguments (the program as the host names it, then every argument exactly as
+  given), and `globals.args` the arguments after the expression, translated per
+  `--arg-format`. It is an instance tagged `core.Globals`, hashed as one;
+  writing it as FVAL1 is an error, for its tag, and `--write-format=debug`
+  writes it as the instance it is.
 
 Any other variable in the expression list is a usage error, ``Unbound variable:
 `<name>`.``, naming the first such variable in the order written and found
@@ -605,8 +605,9 @@ another program line by line, or compared textually.
 
 `--write-format=debug` writes each result in the [`debug`
 form](../formats/debug.md), which never fails: FVAL1 for every value FVAL1 can
-write, and otherwise the same layout with the tags FVAL1 refuses written anyway.
-It takes `simple-indented` (the default) and `compact`, but not `prefixed`.
+write, and otherwise the same layout with the tags FVAL1 cannot carry written
+anyway. It takes `simple-indented` (the default) and `compact`, but not
+`prefixed`.
 
 ```
 $ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#0b64["x-y": AA])'

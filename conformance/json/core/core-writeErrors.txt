@@ -124,7 +124,7 @@ fvi: --read-value #1: Cannot write a value of type `integer` as JSON.
 exit 1
 
 #
-# The same values read from FVJ1 are refused the same way.
+# The same values read from FVJ1 are the same errors.
 #
 
 $ fvi --read-format=fvj1 --write-format=json --read-value='fvj1:{"/BigInt@1":"AQ"}'

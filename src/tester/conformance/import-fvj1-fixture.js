@@ -5,11 +5,11 @@
  *     node import-fvj1-fixture.js --fvi=<path> <fixture.json> <out-dir>
  *
  * The fixture (`fvj1-conformance.json` in `labs`, a copy of which is kept at
- * `conformance/labs/fvj1-fixture.json`) records, per case, a `text` and
- * either the `probes` that describe what decoding it yields or the fact that
- * it is `refused`; see `value-probes.md` and `fvj1-conformance.md` beside the
- * fixture in `labs`. This tool writes, into `<out-dir>` (whose name is the
- * area):
+ * `conformance/labs/fvj1-fixture.json`) records, per case, a `text` and either
+ * the `probes` that describe what decoding it yields or, as `refused`, the fact
+ * that decoding it is an error; see `value-probes.md` and `fvj1-conformance.md`
+ * beside the fixture in `labs`. This tool writes, into `<out-dir>` (whose name
+ * is the area):
  *
  * * `<area>-<N>.txt`, one case file per `probes` entry, numbered in fixture
  *   order among those entries: the entry's `text` as a `value.fvj1` section,
@@ -33,28 +33,28 @@
  * project's decoder is strict). An entry with `requires` applies only to a
  * reader that meets it (`value-probes.md`, "Requirements"): one naming a
  * regular-expression flavor is skipped, since this project constructs no
- * flavor, and one naming a size past this project's stated guarantee for
- * that measure (the floors of section 12 of the format, as `fvj1.md` states)
- * is skipped. An entry with `patches` describes a value this language does
- * not have (a symbol with no registry key) and is skipped; so is one with
- * `reencode`, whose value has no text. A `refused` entry that this project
- * does not refuse is skipped only if its top-level tag is a `labs` instance
- * type, an unknown tag here; any other such entry is reported as a finding
- * and fails the run, except one on the ahead-of-spec allowance
- * (`AHEAD_OF_SPEC` below): a `refused` entry, named there with a reason,
- * whose refusal this project deliberately does not share because it
- * implements a rule before the `labs` specification does. Such an entry is
- * reported as `AHEAD-OF-SPEC` and skipped; one on the allowance that the
- * fixture does not have or does not refuse, or that `fvi` refuses after all,
- * is a finding, so the allowance cannot go stale silently. Likewise, the
- * re-encode step of a probed entry is checked against the given `fvi` at
- * generation time: where the texts differ and the top-level tag is a `labs`
- * instance type (whose state the format normalizes, as it writes `null` for
- * an `Error@1` name the text omits), the conversion is skipped with a note;
- * any other difference is a finding. Within an `Error@1` instance, the
- * `name` probe is skipped where the wire holds `null` for the name or no name
- * at all (the fixture states the error's name even then, which this project
- * does not synthesize for an unknown tag). Every skip is listed on stderr.
+ * flavor, and one naming a size past this project's stated guarantee for that
+ * measure (the floors of section 12 of the format, as `fvj1.md` states) is
+ * skipped. An entry with `patches` describes a value this language does not
+ * have (a symbol with no registry key) and is skipped; so is one with
+ * `reencode`, whose value has no text. A `refused` entry that `fvi` reads
+ * without an error is skipped only if its top-level tag is a `labs` instance
+ * type, an unknown tag here; any other such entry is reported as a finding and
+ * fails the run, except one on the ahead-of-spec allowance (`AHEAD_OF_SPEC`
+ * below): a `refused` entry, named there with a reason, that `fvi` deliberately
+ * reads without an error because it implements a rule before the `labs`
+ * specification does. Such an entry is reported as `AHEAD-OF-SPEC` and skipped;
+ * one on the allowance that the fixture does not have or does not mark
+ * `refused`, or that `fvi` reports an error for after all, is a finding, so the
+ * allowance cannot go stale silently. Likewise, the re-encode step of a probed
+ * entry is checked against the given `fvi` at generation time: where the texts
+ * differ and the top-level tag is a `labs` instance type (whose state the
+ * format normalizes, as it writes `null` for an `Error@1` name the text omits),
+ * the conversion is skipped with a note; any other difference is a finding.
+ * Within an `Error@1` instance, the `name` probe is skipped where the wire
+ * holds `null` for the name or no name at all (the fixture states the error's
+ * name even then, which this project does not synthesize for an unknown tag).
+ * Every skip is listed on stderr.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -93,8 +93,8 @@ const GUARANTEES = new Map([
 
 /**
  * @type {ReadonlyMap<string, string>} The ahead-of-spec allowance: `refused`
- * fixture entries, by name, whose refusal this project deliberately does not
- * share, each with its reason, while it implements a rule before the `labs`
+ * fixture entries, by name, that `fvi` deliberately reads without an error,
+ * each with its reason, while it implements a rule before the `labs`
  * specification does. Empty while the two agree; prune an entry when the
  * specification lands.
  */
@@ -463,7 +463,7 @@ function runFvi(fvi, args, input) {
 }
 
 /**
- * Runs `fvi` on a text which must be refused, and returns its stderr.
+ * Runs `fvi` on a text whose reading must be an error, and returns its stderr.
  *
  * @param {string} fvi Path to `fvi`.
  * @param {string} text The FVJ1 text.

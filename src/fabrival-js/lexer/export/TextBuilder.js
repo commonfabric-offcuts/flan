@@ -3,10 +3,9 @@
  * proportion to its length however many pieces there are: for a tokenizer
  * assembling a token's value from its runs and escapes, of which a long token
  * can have millions. A string node costs several times the size of a short
- * piece, so short pieces are gathered and joined in batches, a node per
- * batch; a long piece (such as a run that a `CharStream` gives out, which may
- * be millions of characters) is appended as it is, uncopied, a node to
- * itself.
+ * piece, so we gather short pieces and join them in batches, a node per batch,
+ * and append a long piece (such as a run that a `CharStream` gives out, which
+ * may be millions of characters) as it is, uncopied, a node to itself.
  *
  * Gathering and joining cost more per piece than appending with `+`, whose
  * string nodes cost nothing until the string is read, so a tokenizer builds

@@ -7,12 +7,12 @@ import { Token } from '#x/Token';
 /**
  * Base class for the tokenizers. Each tokenizer attaches to a shared
  * {@link CharStream} and produces {@link Token}s from the stream's current
- * position; the parser picks the tokenizer for the lexical context it is in.
- * A token's source text is captured as it is scanned: {@link #next} tells the
+ * position; the parser picks the tokenizer for the lexical context it is in. A
+ * token's source text is captured as it is scanned: {@link #next} tells the
  * stream where the token starts (`startToken()`), which keeps the text from
- * there buffered, and the token is made from the text consumed since. Peeking
- * is by marking the stream, scanning one token, and resetting to the mark, so
- * the parser can peek with one tokenizer and then read with another.
+ * there buffered, and the token is made from the text consumed since. To peek,
+ * a tokenizer marks the stream, scans one token, and resets to the mark, so the
+ * parser can peek with one tokenizer and then read with another.
  *
  * A tokenizer for a special context may be given a fallback tokenizer (the
  * ordinary one), to which it hands anything it does not itself recognize, so
@@ -75,12 +75,12 @@ export class BaseTokenizer {
   //
 
   /**
-   * Indicates whether the text ends before the next token, consuming
-   * whatever the context allows before a token (see
-   * {@link #_impl_skipLeading}) but not the token itself. It says what
-   * `peek().kind === 'end'` would without scanning the next token, so that a
-   * long token (a string literal of millions of characters, say) is scanned
-   * once, to read it, rather than also to peek at it.
+   * Indicates whether the text ends before the next token, consuming whatever
+   * the context allows before a token (see {@link #_impl_skipLeading}) but not
+   * the token itself. It returns what `peek().kind === 'end'` would, without
+   * scanning the next token, so that a long token (a string literal of millions
+   * of characters, say) is scanned once, to read it, rather than also to peek
+   * at it.
    *
    * @returns {boolean} `true` iff the next token is the end.
    */
@@ -90,8 +90,8 @@ export class BaseTokenizer {
   }
 
   /**
-   * Reads the next token, consuming it. Whatever the context allows before a
-   * token (see {@link #_impl_skipLeading}) is consumed first.
+   * Reads the next token, consuming it. First consumes whatever the context
+   * allows before a token (see {@link #_impl_skipLeading}).
    *
    * @returns {Token} The token; an `end` token at the end of the text.
    */

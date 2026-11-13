@@ -127,7 +127,7 @@ describe('Hex', () => {
     ${'0x00'}
     ${'00 00'}
     ${'\u{1f600}'}
-  `('refuses `$text`', ({ text }) => {
+  `('returns `null` for `$text`', ({ text }) => {
     expect(Hex.decodeOrNull(text)).toBeNull();
   });
 
@@ -157,7 +157,7 @@ describe('Hex', () => {
       }
     });
 
-    test('refuses exactly what the reference refuses', () => {
+    test('returns `null` for exactly what the reference returns `null` for', () => {
       const random = randomFrom(0x4e9);
 
       for (const length of [1, 2, 3, 16, 39, 40, 41, 100]) {
@@ -207,7 +207,7 @@ describe('Hex', () => {
   });
 
   describe('.encode()', () => {
-    test('refuses bytes whose text would be longer than a string can be', () => {
+    test('throws a runtime error for bytes whose text would be longer than a string can be', () => {
       StringUtil._testing_withMaxLength(12, () => {
         expect(Hex.encode(new Uint8Array(6))).toBe('000000000000');
         expect(() => Hex.encode(new Uint8Array(7))).toThrow(

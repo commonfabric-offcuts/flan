@@ -50,7 +50,7 @@ describe('TextSink', () => {
     expect(out.text).toBe(expected.join(''));
   });
 
-  test('refuses a piece that would make the text longer than a string can be, appending none of it', () => {
+  test('throws a runtime error for a piece that would make the text longer than a string can be, appending none of it', () => {
     StringUtil._testing_withMaxLength(10, () => {
       const out     = new TextSink();
       const tooLong =
@@ -66,7 +66,7 @@ describe('TextSink', () => {
     });
   });
 
-  test('refuses a piece that would make a text of many chunks too long, appending none of it', () => {
+  test('throws a runtime error for a piece that would make a text of many chunks too long, appending none of it', () => {
     StringUtil._testing_withMaxLength(100_000, () => {
       const out     = new TextSink();
       const tooLong =
@@ -172,7 +172,7 @@ describe('TextSink.emitLines()', () => {
     expect(out.text).toBe(expected.text);
   });
 
-  test('refuses lines that would make the text longer than a string can be, appending none of them', () => {
+  test('throws a runtime error for lines that would make the text longer than a string can be, appending none of them', () => {
     StringUtil._testing_withMaxLength(10, () => {
       const out = new TextSink();
 

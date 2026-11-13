@@ -126,12 +126,12 @@ export class Fvj1Parser {
   //
 
   /**
-   * @type {number} The most levels of JSON nesting read: as many as a value
-   * of `FormatLimits.MAX_DEPTH` levels can take, each level a record
-   * escaped with `/object` (two JSON levels), and at the bottom a standard
-   * type whose state is an object (two more). Deeper JSON encodes a deeper
-   * value, or is malformed, so it is refused as the JSON is read. A value
-   * within this but deeper than `FormatLimits.MAX_DEPTH` is refused as it is
+   * @type {number} The most levels of JSON nesting read: as many as a value of
+   * `FormatLimits.MAX_DEPTH` levels can take, each level a record escaped with
+   * `/object` (two JSON levels), and at the bottom a standard type whose state
+   * is an object (two more). Deeper JSON encodes a deeper value, or is
+   * malformed, so it is a syntax error as the JSON is read. A value within this
+   * but deeper than `FormatLimits.MAX_DEPTH` is a syntax error as it is
    * decoded.
    */
   static #MAX_JSON_DEPTH = (2 * FormatLimits.MAX_DEPTH) + 2;

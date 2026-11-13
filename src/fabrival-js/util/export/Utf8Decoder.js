@@ -18,15 +18,15 @@ import { Utf8Problem } from '#x/Utf8Problem';
  * ends the input, which is when a sequence still waiting for its remaining
  * bytes becomes an error.
  *
- * **Speed.** The rule is implemented here, by {@link #sequenceLength}, and
- * this class's own scan is what finds and locates a problem. Where the host
- * has the Encoding Standard's `TextDecoder` (every browser, Node, and Deno),
- * we first decode a chunk with it, in its `fatal` mode, which applies the
- * same rule (the WHATWG UTF-8 decoder, on which {@link #sequenceLength} is
- * based) many times faster; only if it refuses the bytes do we run the scan,
- * to report the problem exactly as it would have anyway. So `TextDecoder` is an
- * optional, detected acceleration (as the coding guidelines' "Runtime
- * neutrality" allows): without it, the scan decodes everything.
+ * **Speed.** The rule is implemented here, by {@link #sequenceLength}, and this
+ * class's own scan is what finds and locates a problem. Where the host has the
+ * Encoding Standard's `TextDecoder` (every browser, Node, and Deno), we first
+ * decode a chunk with it, in its `fatal` mode, which applies the same rule (the
+ * WHATWG UTF-8 decoder, on which {@link #sequenceLength} is based) many times
+ * faster; only if it throws for the bytes do we run the scan, to report the
+ * problem exactly as it would have anyway. So `TextDecoder` is an optional,
+ * detected acceleration (as the coding guidelines' "Runtime neutrality"
+ * allows): without it, the scan decodes everything.
  */
 export class Utf8Decoder {
   /** @type {?string} The path (or other designation) of the source, if any. */
@@ -182,8 +182,8 @@ export class Utf8Decoder {
    *
    * @param {Uint8Array} chunk The bytes.
    * @param {boolean} final Whether this is the end of the input.
-   * @returns {?string} The text, or `null` if there is no `TextDecoder` or
-   *   it refuses the bytes, in which case nothing has changed.
+   * @returns {?string} The text, or `null` if there is no `TextDecoder` or it
+   *   throws for the bytes, in which case nothing has changed.
    */
   #decodeFast(chunk, final) {
     const decoder = Utf8Decoder.#FATAL_DECODER;

@@ -53,16 +53,16 @@
 # the spreads are apart. `--only` may be given more than once, to run each
 # text's cases in turn. Its runner is `src/tester/bench/run-ab.js`.
 #
-# With `--labs`, compares hashing with the Common Fabric `labs` project's,
-# under Deno, over a `labs` checkout (by default `../labs` beside this
-# project's top-level repository; with `=<dir>`, that one): checks first
-# that both produce identical digests of every value, then times both
-# alternately, and reports each case's nanoseconds per hash on each side and
-# their ratio, and each side's SHA-256 backends. Without Deno, or without a
-# checkout at the default place, reports that and does nothing; it refuses a
-# checkout with uncommitted changes. It writes nothing into the checkout. Its
-# runner is `src/tester/bench/compare-labs.js`, whose header gives the
-# details.
+# With `--labs`, compares hashing with the Common Fabric `labs` project's, under
+# Deno, over a `labs` checkout (by default `../labs` beside this project's
+# top-level repository; with `=<dir>`, that one): checks first that both produce
+# identical digests of every value, then times both alternately, and reports
+# each case's nanoseconds per hash on each side and their ratio, and each side's
+# SHA-256 backends. Without Deno, or without a checkout at the default place,
+# reports that and does nothing; with a checkout that has uncommitted changes,
+# reports that and exits with status 2 without timing anything. It writes
+# nothing into the checkout. Its runner is `src/tester/bench/compare-labs.js`,
+# whose header gives the details.
 #
 # Reaches no network. Checks first that the `npm` packages of
 # `out/fabrival-js` are installed; if not, reports that and exits nonzero

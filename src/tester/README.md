@@ -43,14 +43,13 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `import-fvj1-fixture.js`: converts the Common Fabric
     [`labs`](https://github.com/commonfabric/labs) project's FVJ1 conformance
     fixture into case files for the `labs/fvj1Fixture` area; its header and
-    `conformance/README.md` state how the fixture's probes translate and what
-    it skips, including its ahead-of-spec allowance (the refused entries whose
-    refusal this project deliberately does not share, because it implements
-    a rule before the `labs` specification does, each reported as
-    `AHEAD-OF-SPEC`; one that stops diverging is a finding). A fragment probe
-    is checked by writing the accessed node as FVJ1 and comparing texts,
-    which is why the FVJ1 unit tests pin each type's canonical text apart from
-    the fixture.
+    `conformance/README.md` state how the fixture's probes translate and what it
+    skips, including its ahead-of-spec allowance (the `refused` entries that
+    `fvi` deliberately reads without an error, because it implements a rule
+    before the `labs` specification does, each reported as `AHEAD-OF-SPEC`; one
+    that stops diverging is a finding). A fragment probe is checked by writing
+    the accessed node as FVJ1 and comparing texts, which is why the FVJ1 unit
+    tests pin each type's canonical text apart from the fixture.
   * `import-hash-fixture.js`: converts the `labs` project's hash conformance
     fixture into case files for the `labs/hashFixture` area, each
     expecting the entry's `fid1` hash; its header and `conformance/README.md`

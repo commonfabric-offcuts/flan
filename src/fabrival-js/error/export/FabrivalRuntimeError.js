@@ -225,8 +225,7 @@ export class FabrivalRuntimeError extends FabrivalError {
   /**
    * An instance whose tag does not fit the type tag syntax
    * (`(<prefix>.)*<name>@<version>`), and so cannot be written as FVAL1. A
-   * runtime value, such as `globals` (tagged `core.Globals`), is refused
-   * this way.
+   * runtime value, such as `globals` (tagged `core.Globals`), gets this error.
    *
    * @param {string} tag The tag.
    * @returns {FabrivalRuntimeError} The error.
@@ -263,8 +262,8 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A value of a type JSON has no form for, which the JSON writer therefore
-   * refuses rather than converts. Death before confusion!
+   * A value of a type JSON has no form for, for which the JSON writer therefore
+   * throws this error rather than converting the value. Death before confusion!
    *
    * @param {string} typeName The type name.
    * @returns {FabrivalRuntimeError} The error.
@@ -275,8 +274,8 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A float JSON has no number for (NaN or an infinity), which the JSON
-   * writer therefore refuses rather than converts.
+   * A float JSON has no number for (NaN or an infinity), for which the JSON
+   * writer therefore throws this error rather than converting the float.
    *
    * @param {string} spelling The float as Flan spells it.
    * @returns {FabrivalRuntimeError} The error.

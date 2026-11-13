@@ -2,21 +2,21 @@
 ===========
 
 Lexing infrastructure shared by the parsers: `CharStream` (a bounded-lookahead
-character stream over a chunk source, with marks), `Token`,
-`BaseTokenizer`, the base class of every tokenizer, and `TextBuilder`, which
-assembles a token's value from many pieces (the runs and escapes of a long
-string literal) in time and memory in proportion to its length. Knows
-nothing of any particular grammar.
+character stream over a chunk source, with marks), `Token`, `BaseTokenizer`, the
+base class of every tokenizer, and `TextBuilder`, which assembles a token's
+value from many pieces (the runs and escapes of a long string literal) in time
+and memory in proportion to its length. It has no code for any particular
+grammar.
 
 `CharStream` is also where the parsers' one read option is applied,
 `errors` (`CharStream.optionsFrom()` validates it, and every parser passes
 it through):
 
-* `located` (the default): a syntax error carries the line and column where
-  it was found, in its message (`<path>:<line>:<column>: <message>`) and as
-  `line` and `column`. To work them out when an error asks, the stream keeps
-  the text of the top-level value being read, so memory is bounded by the
-  longest value.
+* `located` (the default): a syntax error carries the line and column where it
+  was found, in its message (`<path>:<line>:<column>: <message>`) and as `line`
+  and `column`. To work them out when an error needs them, the stream keeps the
+  text of the top-level value being read, so memory is bounded by the longest
+  value.
 * `minimal`: a syntax error's message is the bare message text, and its
   `line` and `column` are `null`; the stream keeps only its buffer, bounded
   by a chunk plus the longest token.

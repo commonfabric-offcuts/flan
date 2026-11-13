@@ -1,10 +1,10 @@
 #
-# Each value position of a compound literal takes a parenthesized expression
-# in a program, and the same text fed as FVAL1 input (rather than as the
-# program) is refused, with the error a `(` has at that position in FVAL1.
-# The parentheses of the payload of an instance or a primitive form hold an
-# expression themselves, so FVAL1 refuses such a text where the expression
-# stops being a value.
+# Each value position of a compound literal takes a parenthesized expression in
+# a program, and the same text fed as FVAL1 input (rather than as the program)
+# is a syntax error, the one a `(` has at that position in FVAL1. The
+# parentheses of the payload of an instance or a primitive form hold an
+# expression themselves, so in FVAL1 such a text is a syntax error where the
+# expression stops being a value.
 #
 
 element.flan:

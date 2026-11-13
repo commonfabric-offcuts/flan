@@ -330,6 +330,18 @@ initializer. The linter flags any library class without such a block; a block
 in the wrong place reports itself, since a static initializer that runs after
 the freeze throws.
 
+## Object-oriented style first
+
+Code that works on some state over several steps is a class whose instances
+hold that state, as a `CharStream` holds its buffer and its position. Its
+methods are instance methods that use the instance's fields, not static
+methods or module-level functions that pass the state to one another as
+arguments. A class of only static methods is for functions that share no
+state, such as `StringUtil` (a `<Name>Util` class; see
+[class naming](#class-naming)). Where code uses another structure because a
+measurement showed that an instance costs too much, a comment at the class
+states that, with the measurement.
+
 ## Class naming
 
 * `Base<Name>`: an abstract base class. Methods for subclasses to fill in are

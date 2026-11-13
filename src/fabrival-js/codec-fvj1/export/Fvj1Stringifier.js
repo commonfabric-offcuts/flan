@@ -19,10 +19,10 @@ import { Fvj1Util } from '#p/Fvj1Util';
  * the plain path builds no spans at all.
  *
  * A value nested deeper than FVJ1 is read (`FormatLimits.MAX_DEPTH` levels,
- * counted as the reader counts them: each array, record, and instance a
- * level, and an escape or a standard type's state none) is refused, so that
+ * counted as the reader counts them: each array, record, and instance a level,
+ * and an escape or a standard type's state none) is a runtime error, so that
  * what is written reads back: the encoding counts the depth down as it
- * descends, and refuses the container that would pass the limit before
+ * descends, and throws at the container that would pass the limit, before
  * writing any of its text. The encoding is recursive, so it writes a value
  * within the limit with the engine's call stack.
  */
@@ -101,8 +101,8 @@ export class Fvj1Stringifier {
   }
 
   /**
-   * Checks that a container may open where the given number of levels may
-   * still open, refusing it if none may.
+   * Checks that a container may open where the given number of levels may still
+   * open, throwing if none may.
    *
    * @param {number} levels How many more levels of nesting may open.
    * @throws {FabrivalRuntimeError} Thrown if none may.
@@ -327,7 +327,7 @@ export class Fvj1Stringifier {
    * Indicates whether a value is literal: representable as plain JSON with
    * nothing needing a tagged form, so that a record containing it may be
    * written under `/quote`. A literal array or record nested past the given
-   * number of levels is refused here, as writing it would be.
+   * number of levels makes this throw, as writing it would.
    *
    * @param {BaseFabricValue} value The value.
    * @param {number} levels How many more levels of nesting may open here.

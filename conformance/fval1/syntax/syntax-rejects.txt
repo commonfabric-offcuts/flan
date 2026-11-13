@@ -1,6 +1,6 @@
 #
-# Texts refused at the top level of the syntax (stray tokens, two values), with
-# their errors.
+# Syntax errors at the top level of the syntax (stray tokens, two values), with
+# their messages.
 #
 
 reject-1.fval:

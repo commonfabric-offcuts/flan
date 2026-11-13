@@ -3,9 +3,9 @@ import { Base64Url } from '@this/util';
 import { Base64UrlPayload } from '#p/Base64UrlPayload';
 
 /**
- * Says what is wrong with base64 digits taken together, the way the parser
- * says it of a whole text, as the reference that a payload read run by run
- * is checked against: through `Base64Url`, on the text joined.
+ * Gets what is wrong with base64 digits taken together, as the parser reports
+ * it for a whole text, as the reference that a payload read run by run is
+ * checked against: through `Base64Url`, on the text joined.
  *
  * @param {string} text The digits.
  * @returns {{ bytes: ?Array<number>, standard: ?string, padded: boolean,

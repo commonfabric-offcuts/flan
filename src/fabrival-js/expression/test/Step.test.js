@@ -4,7 +4,7 @@ import { FabrivalArgumentError } from '@this/error';
 import { Step } from '#p/Step';
 
 describe('Step', () => {
-  test('a bracket step holds its key and refuses a name', () => {
+  test('a bracket step holds its key and throws an argument error for `.name`', () => {
     const step = Step.bracket('[5]', new FabricInteger(5n));
 
     expect(step.kind).toBe('bracket');
@@ -14,7 +14,7 @@ describe('Step', () => {
     expect(Object.isFrozen(step)).toBe(true);
   });
 
-  test('a getter step holds its name and refuses a key', () => {
+  test('a getter step holds its name and throws an argument error for `.key`', () => {
     const step = Step.getter('.length', 'length');
 
     expect(step.kind).toBe('getter');
@@ -22,7 +22,7 @@ describe('Step', () => {
     expect(() => step.key).toThrow(FabrivalArgumentError);
   });
 
-  test('rejects mismatched parts', () => {
+  test('throws an argument error for mismatched parts', () => {
     const one = new FabricInteger(1n);
 
     expect(() => new Step('bracket', '[1]', null, null))
@@ -36,7 +36,7 @@ describe('Step', () => {
 });
 
 describe('Step.method()', () => {
-  test('holds its name and frozen arguments and refuses a key', () => {
+  test('holds its name and frozen arguments and throws an argument error for `.key`', () => {
     const args = [new FabricInteger(1n), new FabricInteger(2n)];
     const step = Step.method('.f(1, 2)', 'f', args);
 

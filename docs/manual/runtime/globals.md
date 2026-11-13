@@ -46,9 +46,8 @@ shortcut accessor for each payload field:
 
 ### Output forms
 
-FVAL1 refuses to write a `globals`, since its tag `core.Globals`, having no
-version, is outside the
-[type tag syntax](../data-model/README.md#tags); the
+Writing a `globals` as FVAL1 is an error, since its tag `core.Globals`, having
+no version, is outside the [type tag syntax](../data-model/README.md#tags); the
 [`debug` form](../formats/debug.md) writes it as the instance it is, in either
 layout:
 
@@ -74,9 +73,10 @@ $ fvi --no-read --write-format=debug 'globals' one
 }
 ```
 
-(The second example's `argv[0]` and `env` are elided; they depend on the
-host.) [JSON](../formats/json.md) refuses it as it refuses every instance,
-and [FVJ1](../formats/fvj1.md) refuses its tag, as FVAL1 does.
+(The second example's `argv[0]` and `env` are elided; they depend on the host.)
+Writing it as [JSON](../formats/json.md) is an error, as it is for every
+instance, and so is writing it as [FVJ1](../formats/fvj1.md), for its tag, as it
+is for FVAL1.
 
 ## Examples
 

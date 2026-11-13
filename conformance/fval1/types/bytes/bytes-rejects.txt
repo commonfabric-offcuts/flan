@@ -1,5 +1,5 @@
 #
-# Texts the parser refuses as `bytes` values, with their errors.
+# Texts that fail to parse as `bytes` values, with their syntax errors.
 #
 
 #

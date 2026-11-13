@@ -350,7 +350,7 @@ describe('nesting depth', () => {
       ${'arrays'}  | ${'['}      | ${''}  | ${']'}
       ${'objects'} | ${'{"a":'}  | ${'1'} | ${'}'}
       ${'mixed'}   | ${'[1,{"a":'} | ${'2'} | ${'}]'}
-    `('$label: read at the limit, and refused one level past it at its opening token, whole or in chunks', ({ open, inner, close }) => {
+    `('$label: read at the limit, and a syntax error one level past it at its opening token, whole or in chunks', ({ open, inner, close }) => {
       // `mixed` opens two levels at a time.
       const per     = (open === '[1,{"a":') ? 2 : 1;
       const atLimit = nest(open, inner, close, MAX / per);
@@ -383,14 +383,14 @@ describe('nesting depth', () => {
         .toThrow(tooDeepAt(sibling.length + 2 + MAX));
     });
 
-    test('refuses text far past the limit at the same opening token', () => {
+    test('throws a syntax error for text far past the limit at the same opening token', () => {
       expect(() => Parser.parseOne(nest('[', '', ']', 100_000)))
         .toThrow(tooDeepAt(MAX + 1));
       expect(() => Parser.parseOne(nest('{"a":', '1', '}', 100_000)))
         .toThrow(tooDeepAt((MAX * 5) + 1));
     });
 
-    test('with minimal errors, refuses with the bare message', () => {
+    test('with minimal errors, throws a syntax error with the bare message', () => {
       const error = thrownBy(() =>
         Parser.parseOne(nest('[', '', ']', MAX + 1), 'f', { errors: 'minimal' }));
 
@@ -408,7 +408,7 @@ describe('nesting depth', () => {
     });
   });
 
-  test('JSONC: locates the refusal through comments', () => {
+  test('JSONC: locates the syntax error through comments', () => {
     const text = '[ /* a */ '.repeat(MAX) + '\n  // one more:\n  [1]'
       + ']'.repeat(MAX);
 
@@ -416,7 +416,7 @@ describe('nesting depth', () => {
       .toThrow(`3:3: Nesting too deep: more than ${MAX} levels.`);
   });
 
-  test('`JsonReader` reads to the depth it is given, and refuses past it with the error for the limit on values', () => {
+  test('`JsonReader` reads to the depth it is given, and past it throws the syntax error for the limit on values', () => {
     const reader = (text, maxDepth) =>
       new JsonReader(new JsonTokenizer(new CharStream(text)), maxDepth);
 

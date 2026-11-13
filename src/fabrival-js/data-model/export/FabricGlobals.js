@@ -20,12 +20,11 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * and `env` (the environment variables, a record of strings). The accessors
  * `.args`, `.argv`, and `.env` are shortcuts to those payload fields.
  *
- * As an instance it is hashed and compared like any other: an instance
- * parsed from `#core.Globals { ... }` is equal to a globals with the
- * same payload, and nothing distinguishes them afterward. Its tag has a
- * prefix and no version, so it is outside the interchange tag syntax: the
- * FVAL1 and FVJ1 writers refuse it, and the `debug` writer writes it as the
- * instance it is.
+ * As an instance it is hashed and compared like any other: an instance parsed
+ * from `#core.Globals { ... }` is equal to a globals with the same payload, and
+ * nothing distinguishes them afterward. Its tag has a prefix and no version, so
+ * it is outside the interchange tag syntax: the FVAL1 and FVJ1 writers throw a
+ * runtime error for it, and the `debug` writer writes it as the instance it is.
  */
 export class FabricGlobals extends FabricInstance {
   /**

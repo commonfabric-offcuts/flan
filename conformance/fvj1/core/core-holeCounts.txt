@@ -1,6 +1,6 @@
 #
-# FVJ1 hole counts: a count is read as written, so it is a positive integer
-# in digits alone. Each other form is refused, whatever its value.
+# FVJ1 hole counts: a count is read as written, so it is a positive integer in
+# digits alone. Each other form is a syntax error, whatever its value.
 #
 
 source-1.fvj1:

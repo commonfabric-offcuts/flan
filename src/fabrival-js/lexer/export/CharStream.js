@@ -7,9 +7,8 @@ import { MinimalLocator } from '#p/MinimalLocator';
 
 /**
  * A character stream over the text being parsed, shared by the tokenizers and
- * the parser. It is a plain character source with no knowledge of the
- * grammar: what is whitespace, a comment, or a token is the tokenizers'
- * business.
+ * the parser. It is a plain character source with no grammar code: the
+ * tokenizers decide what is whitespace, a comment, or a token.
  *
  * The stream reads from a **chunk source**, an iterator of strings which
  * delivers the text incrementally (as a pipe, a socket, or a file read in
@@ -34,12 +33,12 @@ import { MinimalLocator } from '#p/MinimalLocator';
  * start of the token) joins it back into the buffer.
  *
  * **Long tokens.** A token's text is a string, and no string is longer than
- * `@this/util`'s `StringUtil.MAX_LENGTH`. The stream refuses a token whose
- * text would be longer, as a syntax error located at the token's start, as
- * soon as {@link #scanRun} finds the token that long (or, for a token scanned
- * otherwise, when its text is asked for): so the token's runs and its text,
- * and whatever a tokenizer makes of them (such as a string literal's value,
- * which is never longer than its text), are strings within the limit.
+ * `@this/util`'s `StringUtil.MAX_LENGTH`. The stream throws a syntax error for
+ * a token whose text would be longer, located at the token's start, as soon as
+ * {@link #scanRun} finds the token that long (or, for a token scanned
+ * otherwise, when its text is asked for): so the token's runs and its text, and
+ * whatever a tokenizer makes of them (such as a string literal's value, which
+ * is never longer than its text), are strings within the limit.
  *
  * **Positions, not locations.** While reading, the stream tracks only the
  * absolute position (in UTF-16 code units from the start of the text); it
@@ -215,9 +214,9 @@ export class CharStream {
   /**
    * Notes that a top-level value starts at the current position: a parser's
    * document level calls this before each value it reads (after the previous
-   * one, before any whitespace or comments ahead of the next). Locations
-   * before this point are no longer available, and the locations of syntax
-   * errors from here on carry the value's index.
+   * one, before any whitespace or comments ahead of the next). From here on,
+   * locations before this point are not available, and the locations of syntax
+   * errors carry the value's index.
    */
   beginValue() {
     this.#valueIndex = (this.#valueIndex === null) ? 0 : this.#valueIndex + 1;
@@ -272,11 +271,11 @@ export class CharStream {
   }
 
   /**
-   * Consumes a token-sized match of a sticky regex at the current position,
-   * if there is one. The stream makes `length` characters available to the
-   * regex (or what is left of the text, if less), and no more: it reads no
-   * further ahead than the regex might match, so that text which ends right
-   * after a token is not waited on for more.
+   * Consumes a token-sized match of a sticky regex at the current position, if
+   * there is one. The stream makes `length` characters available to the regex
+   * (or what is left of the text, if less), and no more: it reads no further
+   * ahead than the regex might match, so that it does not wait for more text
+   * when the text ends right after a token.
    *
    * @param {RegExp} regex The regex, with the `y` flag.
    * @param {number} length The length of its longest match, at most
@@ -365,14 +364,14 @@ export class CharStream {
   }
 
   /**
-   * Gets the text from a position through the current position, as the
-   * stream keeps it for locating errors: for a parser which, having found an
-   * error, must look back at text it has already read to say where. Reading
-   * with located errors, any position at or after the start of the current
-   * value (see {@link #beginValue}) may be asked for; reading with minimal
-   * errors, no text is kept, and the answer is `null`, as it is for text
-   * longer than a string can be (`StringUtil.MAX_LENGTH`). Asking costs time
-   * in proportion to the text kept, so it is meant for errors only.
+   * Gets the text from a position through the current position, as the stream
+   * keeps it for locating errors: for a parser which, having found an error,
+   * must look back at text it has already read to locate it. Reading with
+   * located errors, a caller may give any position at or after the start of the
+   * current value (see {@link #beginValue}); reading with minimal errors, no
+   * text is kept, and the result is `null`, as it is for text longer than a
+   * string can be (`StringUtil.MAX_LENGTH`). Asking costs time in proportion to
+   * the text kept, so it is meant for errors only.
    *
    * @param {number} position The absolute position, at or after the start of
    *   the current value and at or before the current position.
@@ -404,7 +403,7 @@ export class CharStream {
   scanRun(regex) {
     const run = this.#scanRunHere(regex);
 
-    // A run that the buffer ends is continued in the chunks that follow.
+    // We continue a run that the buffer ends in the chunks that follow.
     return ((this.#index < this.#buffer.length) || !this.#pull())
       ? run
       : this.#scanRunOn(regex, run);
@@ -501,11 +500,11 @@ export class CharStream {
   }
 
   /**
-   * Consumes the maximal run of characters at the current position that a
-   * run regex matches, within the buffer, returning it: one step of
+   * Consumes the maximal run of characters at the current position that a run
+   * regex matches, within the buffer, returning it: one step of
    * {@link #scanRun}. The token's text, the run included, is checked against
-   * `StringUtil.MAX_LENGTH` at each step, so that a long token is refused
-   * within a chunk of passing the limit.
+   * `StringUtil.MAX_LENGTH` at each step, so that the stream throws for a long
+   * token within a chunk of passing the limit.
    *
    * @param {RegExp} regex The run regex.
    * @returns {string} The run, possibly empty.
@@ -779,12 +778,12 @@ export class CharStream {
 
   /**
    * Validates read options, filling in the defaults. The one option is
-   * `errors`, which says what a syntax error carries: `located` (the
-   * default) for the line and column where it was found, in its message and
-   * as properties, at the cost of keeping the current value's text; or
-   * `minimal` for the message alone (and, at a parser's document level, the
-   * index of the value being read), keeping nothing. Reading well-formed text
-   * is the same either way.
+   * `errors`, which selects what a syntax error carries: `located` (the
+   * default) for the line and column where it was found, in its message and as
+   * properties, at the cost of keeping the current value's text; or `minimal`
+   * for the message alone (and, at a parser's document level, the index of the
+   * value being read), keeping nothing. Reading well-formed text is the same
+   * either way.
    *
    * @param {{ errors?: string }} options The options.
    * @returns {{ errors: string }} The options, defaults filled in, frozen.
@@ -827,12 +826,12 @@ export class CharStream {
   }
 
   /**
-   * A position in a stream, for rewinding to and for reading the text
-   * consumed since. Made only by {@link CharStream#mark}, and used exactly
-   * once, by one of its three methods, before any mark taken before it.
-   * Like the stream, an instance is a stateful handle (it knows whether it
-   * has been used), not a piece of data, so it is not frozen; the
-   * tokenizers take one per token, so this matters.
+   * A position in a stream, for rewinding to and for reading the text consumed
+   * since. Made only by {@link CharStream#mark}, and used exactly once, by one
+   * of its three methods, before any mark taken before it. Like the stream, an
+   * instance is a stateful handle (it records whether it has been used), not a
+   * piece of data, so it is not frozen; the tokenizers take one per token, so
+   * this matters.
    */
   static Mark = class Mark {
     /** @type {CharStream} The stream. */

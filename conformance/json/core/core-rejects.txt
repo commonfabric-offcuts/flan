@@ -1,5 +1,5 @@
 #
-# JSON texts the reader refuses, with their errors: the strict grammar of
+# JSON texts that fail to parse, with their syntax errors: the strict grammar of
 # RFC 8259, and nothing beyond it.
 #
 

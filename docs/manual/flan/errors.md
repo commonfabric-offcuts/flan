@@ -521,11 +521,10 @@ error is wrapped in the step's as well.
 Writing a value as FVAL1 is a runtime error for a value with an instance tag
 outside the [type tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>@<version>`): one with no version, such as `widget` or
-`core.Globals`, or one which only the quoted syntax can spell; and for one
-with a hash tag outside the
-[tag syntax](../data-model/README.md#tags)
+`core.Globals`, or one which only the quoted syntax can spell; and for one with
+a hash tag outside the [tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
-prefix). The [runtime library](../runtime)'s values are refused this way. The
+prefix). The [runtime library](../runtime)'s values are errors this way. The
 [`debug` form](../formats/debug.md) writes all of them. The message has no
 `In step` prefix:
 
@@ -538,10 +537,9 @@ Writing a value as [FVJ1](../formats/fvj1.md) is a runtime error for a value
 with a tag the format cannot carry. The message has no `In step` prefix:
 
 * `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside the
-  [type tag syntax](../data-model/README.md#tags), as for FVAL1
-  above. The names of FVJ1's own forms (`hole`, `object`, `quote`), having no
-  version, are refused this way, and so are the
-  [runtime library](../runtime)'s values.
+  [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
+  of FVJ1's own forms (`hole`, `object`, `quote`), having no version, are errors
+  this way, and so are the [runtime library](../runtime)'s values.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types, which read back as that type rather than as an instance.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag

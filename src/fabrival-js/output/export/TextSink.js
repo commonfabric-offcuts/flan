@@ -6,10 +6,10 @@ import { SpanKind } from '#x/SpanKind';
 
 /**
  * An output sink that collects plain text: the unstyled path, which ignores
- * each piece's kind and appends its text to a single string. A string holds
- * at most `@this/util`'s `StringUtil.MAX_LENGTH` code units, and we refuse
- * text which would be longer, as a value that cannot be written, at the
- * piece that would make it so, before appending that piece.
+ * each piece's kind and appends its text to a single string. A string holds at
+ * most `@this/util`'s `StringUtil.MAX_LENGTH` code units, and we throw a
+ * runtime error for text which would be longer, as a value that cannot be
+ * written, at the piece that would make it so, before appending that piece.
  *
  * We append each piece to the end of the text, the tail, with `+=`. An
  * engine holds the result of many such appends as a node per piece until
@@ -132,10 +132,10 @@ export class TextSink {
   }
 
   /**
-   * Appends a piece of text for which the tail has too little room: refuses
-   * it if it would make the text longer than `StringUtil.MAX_LENGTH`, and
-   * otherwise folds the tail and appends the piece, to the new tail, or, if
-   * it is as long as a chunk by itself, to the chunks, as it is.
+   * Appends a piece of text for which the tail has too little room: throws if
+   * it would make the text longer than `StringUtil.MAX_LENGTH`, and otherwise
+   * folds the tail and appends the piece, to the new tail, or, if it is as long
+   * as a chunk by itself, to the chunks, as it is.
    *
    * @param {string} text The piece.
    * @throws {FabrivalRuntimeError} Thrown if the text would be too long.
@@ -152,11 +152,11 @@ export class TextSink {
   }
 
   /**
-   * Makes room for more text of the given length, once the tail has too
-   * little: refuses it if it would make the text longer than
-   * `StringUtil.MAX_LENGTH`, and otherwise folds the tail into the chunks.
-   * The more may be longer than {@link #room} even so (a long indentation,
-   * say); then the next append folds it.
+   * Makes room for more text of the given length, once the tail has too little:
+   * throws if it would make the text longer than `StringUtil.MAX_LENGTH`, and
+   * otherwise folds the tail into the chunks. The more may be longer than
+   * {@link #room} even so (a long indentation, say); then the next append folds
+   * it.
    *
    * @param {number} length How long the more is.
    * @throws {FabrivalRuntimeError} Thrown if the text would be too long.

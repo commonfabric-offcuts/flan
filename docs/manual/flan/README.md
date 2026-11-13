@@ -113,8 +113,8 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   is Flan's, which is FVAL1's with one extension: an instance or hash tag may be
   outside its FVAL1 syntax, quoted or unquoted (`#"Odd Tag"(1)`, `#widget(1)`,
   `#core.Globals {}`), as the
-  [`instance`](../data-model/instance.md#flan-syntax) page describes.
-  FVAL1 input refuses such tags. A bare word is not a reference inside a
+  [`instance`](../data-model/instance.md#flan-syntax) page describes. In FVAL1
+  input, such tags are a syntax error. A bare word is not a reference inside a
   literal, so `[value]` is a syntax error, as it is in any FVAL text; a
   parenthesized expression is, and makes the literal a construction, as does an
   expression in the payload parentheses of an instance or a primitive form

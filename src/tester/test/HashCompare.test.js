@@ -51,7 +51,7 @@ describe('HashCompareCase', () => {
     expect(Object.keys(a.values[0])).toHaveLength(34);
   });
 
-  test('refuses a case with no values', () => {
+  test('throws for a case with no values', () => {
     expect(() => new HashCompareCase('none', () => []).values).toThrow();
   });
 });

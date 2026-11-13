@@ -25,14 +25,14 @@
  * entries carry the same hash. An `unclaimed` note (the fixture decoded the
  * text with the named tags unregistered) needs nothing for a `labs` instance
  * tag, which is an unknown tag here anyway, but an entry that relies on a
- * standard tag (`Bytes@1` and the like) being unclaimed describes a value
- * this project's FVJ1 reader cannot produce and is skipped. An entry with
- * `patches` describes a value this language does not have (a symbol with no
- * registry key) and is skipped. An entry whose text the given `fvi` refuses
- * is skipped if the refusal is one this project makes by design (a value
- * nested past this project's stated guarantee for depth); any other refusal
- * is reported as a finding and fails the run. Every skip is listed on
- * stderr.
+ * standard tag (`Bytes@1` and the like) being unclaimed describes a value this
+ * project's FVJ1 reader cannot produce and is skipped. An entry with `patches`
+ * describes a value this language does not have (a symbol with no registry key)
+ * and is skipped. An entry whose text the given `fvi` reports an error for is
+ * skipped if the error is one this project makes by design (a value nested past
+ * this project's stated guarantee for depth); any other such error is a
+ * finding, thrown uncaught, so that the run ends with status 1. Every skip is
+ * listed on stderr.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -48,9 +48,9 @@ const LABS_INSTANCE_TAGS = new Set(
   ['Link@1', 'Map@1', 'Set@1', 'Error@1', 'Problematic@1']);
 
 /**
- * @type {RegExp} Matcher for the refusal this project makes by design among
- * the fixture's texts: a value nested past this project's stated guarantee
- * for depth.
+ * @type {RegExp} Matcher for the error this project makes by design among the
+ * fixture's texts: a value nested past this project's stated guarantee for
+ * depth.
  */
 const KNOWN_REFUSAL_REGEX = /Nesting too deep: more than \d+ levels\.$/;
 
@@ -58,8 +58,8 @@ const KNOWN_REFUSAL_REGEX = /Nesting too deep: more than \d+ levels\.$/;
 class Skip extends Error {}
 
 /**
- * Runs the given `fvi` on a text, read as FVJ1, and returns the error line
- * if it was refused, or `null` if it parsed.
+ * Runs the given `fvi` on a text, read as FVJ1, and returns the error line if
+ * it reported an error, or `null` if it parsed.
  *
  * @param {string} fvi Path to the `fvi` to run.
  * @param {string} text The text.

@@ -1,21 +1,21 @@
 import { FabrivalInternalError } from '@this/error';
 
 /**
- * The part of a `CharStream` that answers "where is this?": what turns an
- * absolute position in the text into a line and column, for a syntax error.
- * It is the one thing that differs between the two ways of reading (the
- * `errors` read option): `LineColumnLocator` for located errors and
- * `MinimalLocator` for minimal ones. The stream itself tracks nothing but
- * positions, and calls a locator only at value boundaries, when it lets text
- * go, and when an error is being constructed, never per character or per
- * token, so that well-formed text reads at the same speed either way.
+ * The part of a `CharStream` that turns an absolute position in the text into a
+ * line and column, for a syntax error. It is the one thing that differs between
+ * the two ways of reading (the `errors` read option): `LineColumnLocator` for
+ * located errors and `MinimalLocator` for minimal ones. The stream itself
+ * tracks nothing but positions, and calls a locator only at value boundaries,
+ * when it lets text go, and when an error is being constructed, never per
+ * character or per token, so that well-formed text reads at the same speed
+ * either way.
  *
  * @interface
  */
 export class IntfLocator {
   /**
-   * Notes that a top-level value starts at a position: no location before it
-   * will be asked for again.
+   * Notes that a top-level value starts at a position: from then on, the stream
+   * asks for no location before it.
    *
    * @param {number} position_unused The absolute position.
    */

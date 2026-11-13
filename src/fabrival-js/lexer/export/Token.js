@@ -8,13 +8,13 @@ import { FabrivalArgumentError } from '@this/error';
  * token from a tokenizer's fixed punctuation set, and `end` for the end of
  * the text.
  *
- * A token also says whether its text is an identifier (`@this/util`'s
- * `IdentifierUtil`), where the tokenizer knew so for free from how it scanned
- * the token ({@link #isIdentifier}), so that a parser can take such a token
- * where an identifier or a tag is allowed without testing its text again.
+ * A token also records whether its text is an identifier (`@this/util`'s
+ * `IdentifierUtil`), where the tokenizer found that out at no cost from how it
+ * scanned the token ({@link #isIdentifier}), so that a parser can take such a
+ * token where an identifier or a tag is allowed without testing its text again.
  *
- * A token's location (line and column) is not worked out when it is made,
- * only if it is asked for, which is when a syntax error is being made: see
+ * A token's location (line and column) is not worked out when it is made, only
+ * if something needs it, which is when a syntax error is being made: see
  * `CharStream`'s `locationAt()`.
  */
 export class Token {
@@ -68,24 +68,24 @@ export class Token {
     this.#locator      = locator;
     this.#isIdentifier = isIdentifier;
 
-    // Deliberately not frozen, where `Object.freeze(this)` would otherwise
-    // sit: a token is a transient of the lexer made once per token on the
-    // reading hot path, and freezing each one measured 12-18% slower on
-    // structured documents. The interface is as-if frozen all the same:
-    // every field is private and every member is a getter, so the state
-    // cannot be changed through the class. (What remains observable is only
-    // that `Object.isFrozen()` says no, and that a property could be added
+    // Deliberately not frozen, where `Object.freeze(this)` would otherwise sit:
+    // a token is a transient of the lexer made once per token on the reading
+    // hot path, and freezing each one measured 12-18% slower on structured
+    // documents. The interface is as-if frozen all the same: every field is
+    // private and every member is a getter, so the state cannot be changed
+    // through the class. (What remains observable is only that
+    // `Object.isFrozen()` returns `false`, and that a property could be added
     // from outside; the code does neither.)
   }
 
   /**
    * @returns {boolean} Whether the text is known to be an identifier
-   * (`@this/util`'s `IdentifierUtil`: one ASCII letter, then ASCII letters
-   * and digits, of at most `IdentifierUtil.MAX_LENGTH` characters in all).
-   * `true` only if it is one; a tokenizer says so where its scan of the token
-   * showed it, which `@this/parser`'s value tokenizer does for every `word`
-   * token whose text is an identifier. `false` says only that the tokenizer
-   * did not vouch for the text, which is then to be tested if it matters.
+   * (`@this/util`'s `IdentifierUtil`: one ASCII letter, then ASCII letters and
+   * digits, of at most `IdentifierUtil.MAX_LENGTH` characters in all). `true`
+   * only if it is one; a tokenizer sets it where its scan of the token showed
+   * it, which `@this/parser`'s value tokenizer does for every `word` token
+   * whose text is an identifier. `false` means only that the tokenizer did not
+   * flag the text, which a caller then tests if it matters.
    */
   get isIdentifier() {
     return this.#isIdentifier;
@@ -97,9 +97,9 @@ export class Token {
   }
 
   /**
-   * @returns {{ path: ?string, line: ?number, column: ?number,
-   * valueIndex: ?number }} The location of the first character, frozen. This
-   * is worked out when asked for, for an error.
+   * @returns {{ path: ?string, line: ?number, column: ?number, valueIndex:
+   * ?number }} The location of the first character, frozen. This is worked out
+   * on first use, for an error.
    */
   get location() {
     return this.#locator.locationAt(this.#position);

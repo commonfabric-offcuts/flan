@@ -7,12 +7,12 @@ import { StringUtil, TagSyntax } from '@this/util';
 /**
  * Converter from values to the `debug` output form, per the manual's
  * `debug.md`: a write-only stringification which never fails. It is FVAL1
- * wherever FVAL1 can write the value, in the same two forms (compact and
- * simple indented, never prefixed), and differs only in the tags FVAL1
- * refuses: a tag that still fits the broader unquoted syntax the value
- * parser reads (`core.Globals`, `a.b`) is written as it is, and any other
- * (`Odd Tag`, `x-y`) is quoted as a string. So a runtime value such as
- * `globals` is written as the instance it is.
+ * wherever FVAL1 can write the value, in the same two forms (compact and simple
+ * indented, never prefixed), and differs only in the tags FVAL1 cannot carry: a
+ * tag that still fits the broader unquoted syntax the value parser reads
+ * (`core.Globals`, `a.b`) is written as it is, and any other (`Odd Tag`, `x-y`)
+ * is quoted as a string. So a runtime value such as `globals` is written as the
+ * instance it is.
  *
  * The layout is FVAL1's own: this class is a {@link Fval1Stringifier} which
  * overrides only how a tag is written and how deep it writes (with no limit

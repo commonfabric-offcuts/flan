@@ -157,7 +157,7 @@ describe('CharStream', () => {
     expect(stream.matchBuffered(regex)).toBeNull();
     expect(stream.peek()).toBe('c');
     stream.advance();
-    // Nothing is buffered, so the next chunk is pulled.
+    // Nothing is buffered, so the stream pulls the next chunk.
     expect(stream.matchBuffered(regex)).toBe('d ');
     expect(stream.matchBuffered(/x/y)).toBeNull();
     expect(stream.scanRun(/[a-z]*/y)).toBe('ef');
@@ -445,7 +445,7 @@ describe('ValueTokenizer', () => {
     ${'@a.1'}    | ${'1:2: Invalid symbol: `@a.1`.'}
     ${'@a_b'}    | ${'1:2: Invalid symbol: `@a_b`.'}
     ${'@.a'}     | ${'1:2: Expected an identifier.'}
-  `('refuses the symbol $text', ({ text, message }) => {
+  `('throws a syntax error for the symbol $text', ({ text, message }) => {
     expect(() => tokensOf(text)).toThrow(message);
   });
 
@@ -475,7 +475,7 @@ describe('ValueTokenizer', () => {
   });
 });
 
-describe('ValueTokenizer, vouching for identifiers', () => {
+describe('ValueTokenizer, flagging identifiers', () => {
   const name = (n) => 'a'.repeat(n);
 
   /**
@@ -516,7 +516,7 @@ describe('ValueTokenizer, vouching for identifiers', () => {
     ${name(101)}       | ${false} | ${name(101)}       | ${false}
     ${name(101)}       | ${true}  | ${name(101)}       | ${false}
     ${`${name(100)} `} | ${false} | ${name(100)}       | ${true}
-  `('vouches for $word in $text (tag: $isTag): $expected', ({ text, isTag, word, expected }) => {
+  `('flags $word in $text (tag: $isTag): $expected', ({ text, isTag, word, expected }) => {
     for (const source of [text, chunkySource(text)]) {
       const token = firstOf(source, isTag);
 
@@ -525,7 +525,7 @@ describe('ValueTokenizer, vouching for identifiers', () => {
     }
   });
 
-  test('vouches exactly for the words that are identifiers, and no other token', () => {
+  test('flags exactly the words that are identifiers, and no other token', () => {
     const texts = [
       ...CORPUS,
       '{ a: 1, b_c: 2, Tag@1: x, d.e@2: y } @sym @"s" 0x1f 1e5 abc',
@@ -552,7 +552,7 @@ describe('ValueTokenizer, vouching for identifiers', () => {
     ${'@a1B2'}           | ${null}
     ${'@a_b'}            | ${'1:2: Invalid symbol: `@a_b`.'}
     ${'@1ab'}            | ${'1:2: Invalid symbol: `@1ab`.'}
-  `('takes or refuses the symbol $text as it did without the vouch', ({ text, message }) => {
+  `('reads the symbol $text, or throws a syntax error for it, as it did without the flag', ({ text, message }) => {
     for (const source of [text, chunkySource(text)]) {
       const read = () => new ValueTokenizer(new CharStream(source)).next();
 
@@ -583,7 +583,7 @@ describe('StringTokenizer', () => {
 
   /**
    * Makes a tokenizer positioned at the opening quote of the given literal
-   * text, as `readString()` wants.
+   * text, as `readString()` expects.
    *
    * @param {string} literal The literal, starting with `"`.
    * @returns {StringTokenizer} The tokenizer.
@@ -1079,7 +1079,7 @@ describe('CharStream over a chunk source', () => {
 });
 
 describe('BaseTokenizer.atEnd()', () => {
-  test('skips what precedes a token, and says whether one follows', () => {
+  test('skips what precedes a token, and indicates whether one follows', () => {
     const stream    = new CharStream('  /* c */ "abc" // d\n  ');
     const tokenizer = new ValueTokenizer(stream);
 
@@ -1468,8 +1468,8 @@ describe('error classes used by the tokenizers', () => {
 });
 
 describe('tokens and integers past this implementation\'s limits', () => {
-  // The limits are lowered, as no test can make strings or integers of the
-  // real size; the checks are the same.
+  // We lower the limits, as no test can make strings or integers of the real
+  // size; the checks are the same.
   const withMaxLength = (fn) => StringUtil._testing_withMaxLength(10, fn);
   const withMaxBits   = (fn) => FabricInteger._testing_withMaxBits(8, fn);
   const TOKEN_TOO_LONG = 'Token too long: more than 10 UTF-16 code units.';
@@ -1484,7 +1484,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
     ${'"\\n\\n\\n\\n"'} | ${'"\\n\\n\\n\\n"'}
     ${'@"aaaaaaa"'}             | ${'@aaaaaaa'}
     ${'0b11111111'}             | ${'255'}
-    `('is not refused at the limit: `$text`', ({ text, written }) => {
+    `('is not an error at the limit: `$text`', ({ text, written }) => {
       withMaxLength(() => {
         for (const source of [text, chunkySource(text)]) {
           expect(writtenOf(Fval1Parser.parseOne(source))).toBe(written);
@@ -1501,7 +1501,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
     ${'{"aaaaaaaaa": 1}'}
     ${'0b111111111'}
     ${'abcdefghijk'}
-    `('is refused, located at its start: `$text`', ({ text }) => {
+    `('is a syntax error, located at its start: `$text`', ({ text }) => {
       const at = text.startsWith('{') ? 2 : 1;
 
       withMaxLength(() => {
@@ -1512,7 +1512,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
       });
     });
 
-    test('is refused in JSON and FVJ1', () => {
+    test('is a syntax error in JSON and FVJ1', () => {
       withMaxLength(() => {
         expect(() => JsonParser.parseOne(chunkySource('\n "aaaaaaaaa"')))
           .toThrow(`2:2: ${TOKEN_TOO_LONG}`);
@@ -1521,7 +1521,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
       });
     });
 
-    test('is refused without a location with minimal errors', () => {
+    test('is a syntax error without a location with minimal errors', () => {
       withMaxLength(() => {
         const options = { errors: 'minimal' };
 
@@ -1530,7 +1530,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
       });
     });
 
-    test('is refused soon after it passes the limit, before the text ends', () => {
+    test('is a syntax error soon after it passes the limit, before the text ends', () => {
       function* endless() {
         yield '"';
         for (;;) {
@@ -1552,7 +1552,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
       });
     });
 
-    test('is refused by the stream for any tokenizer', () => {
+    test('is a syntax error from the stream for any tokenizer', () => {
       withMaxLength(() => {
         const stream = new CharStream(chunkySource(' abcdefghijk'));
 
@@ -1569,7 +1569,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
   ${'#0x [abab abab abab]'}           | ${16}
   ${'#0b64 [AAAA AAAA AAAA]'}         | ${18}
   ${'#0b64 [x: AAAA AAAA AAAA]'}      | ${21}
-  `('a `bytes` or `hash` value whose digits, taken together, are too long is refused at the run that passes the limit: `$text`', ({ text, at }) => {
+  `('a `bytes` or `hash` value whose digits, taken together, are too long is a syntax error at the run that passes the limit: `$text`', ({ text, at }) => {
     withMaxLength(() => {
       expect(() => Fval1Parser.parseOne(text))
         .toThrow(`1:${at}: Payload too long: more than 10 digits.`);
@@ -1584,7 +1584,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
   ${'#0x [1 2 3 4 5 6 7 8 9 a b c d e f]'}   | ${26}
   ${'#0b64 [A A A A A A A A A A A A]'}       | ${28}
   ${'#0b64 [x: A A A A A A A A A A A A A A]'} | ${31}
-  `('a `bytes` or `hash` value of many runs is refused at the run that passes the limit, however many are read at once: `$text`', ({ text, at }) => {
+  `('a `bytes` or `hash` value of many runs is a syntax error at the run that passes the limit, however many are read at once: `$text`', ({ text, at }) => {
     withMaxLength(() => {
       for (const source of [text, chunkySource(text)]) {
         expect(() => Fval1Parser.parseOne(source))
@@ -1608,7 +1608,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
   ${255}
   ${256}
   ${(64 * 1024) + 10}
-  `('reads a hex or binary literal of $length digits, short or long, and refuses one with anything else among them', ({ length }) => {
+  `('reads a hex or binary literal of $length digits, short or long, and throws a syntax error for one with anything else among them', ({ length }) => {
     const hex     = '1' + 'f'.repeat(length - 1);
     const bin     = '1' + '0'.repeat(length - 1);
     const valueOf = (text) =>
@@ -1648,7 +1648,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
     ${'0x000000000000000000ff'} | ${'255'}
     ${'0b1111_1111'}            | ${'255'}
     ${'2_5_5'}                  | ${'255'}
-    `('is not refused at the limit: `$text`', ({ text, written }) => {
+    `('is not an error at the limit: `$text`', ({ text, written }) => {
       withMaxBits(() => {
         expect(writtenOf(Fval1Parser.parseOne(text))).toBe(written);
       });
@@ -1664,14 +1664,14 @@ describe('tokens and integers past this implementation\'s limits', () => {
     ${'99999999999'}    | ${1}
     ${'[1, 0x1ff]'}     | ${5}
     ${'##epochNsec(-0x1_00)'} | ${13}
-    `('is refused, located at the literal: `$text`', ({ text, at }) => {
+    `('is a syntax error, located at the literal: `$text`', ({ text, at }) => {
       withMaxBits(() => {
         expect(() => Fval1Parser.parseOne(text, 'f'))
           .toThrow(`f:1:${at}: ${TOO_LARGE}`);
       });
     });
 
-    test('is refused without a location with minimal errors', () => {
+    test('is a syntax error without a location with minimal errors', () => {
       withMaxBits(() => {
         expect(() => Fval1Parser.parseOne('0x100', 'f', { errors: 'minimal' }))
           .toThrow(new RegExp(`^${TOO_LARGE.replaceAll('.', '\\.')}$`));
@@ -1685,7 +1685,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
     ${'AQA'} | ${null}
     ${'_wA'} | ${null}
     ${'_v8'} | ${null}
-    `('is refused in an FVJ1 state past the limit: `$state`', ({ state, written }) => {
+    `('is a syntax error in an FVJ1 state past the limit: `$state`', ({ state, written }) => {
       const text = `fvj1:{"/BigInt@1":"${state}"}`;
 
       withMaxBits(() => {

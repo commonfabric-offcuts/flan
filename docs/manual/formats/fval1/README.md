@@ -325,7 +325,7 @@ See also:
 * [JSON and JSONC](../json.md): plain JSON, with and without comments, and
   how values map onto it, and what cannot.
 * [The `debug` output form](../debug.md): a way to write any value at all,
-  including those FVAL1 refuses, for a person to read.
+  including those FVAL1 cannot carry, for a person to read.
 * [Flan](../../flan/README.md): the language, and how it extends FVAL1.
 * [Errors](../../flan/errors.md): the text of every error, syntax errors
   included.

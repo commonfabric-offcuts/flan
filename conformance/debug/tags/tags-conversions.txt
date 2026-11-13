@@ -1,9 +1,9 @@
 #
-# Non-canonical programs whose values have tags FVAL1 refuses (so they are
+# Non-canonical programs whose values have tags FVAL1 cannot carry (so they are
 # written in Flan, which reads such tags, and loaded as programs), and the
-# `debug` output each produces: unquoted where the tag fits the unquoted
-# syntax Flan reads (identifiers joined by `.`, with an optional whole number
-# version), quoted otherwise.
+# `debug` output each produces: unquoted where the tag fits the unquoted syntax
+# Flan reads (identifiers joined by `.`, with an optional whole number version),
+# quoted otherwise.
 #
 
 source-1.flan:

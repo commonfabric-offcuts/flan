@@ -888,7 +888,8 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * The JSON number literal for negative zero, which the format refuses.
+   * The JSON number literal for negative zero, read as FVJ1, which writes that
+   * value only as `SpecialNumber@1`.
    *
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.

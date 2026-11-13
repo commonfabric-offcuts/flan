@@ -25,11 +25,11 @@ import { JsonText } from '#x/JsonText';
  * conversion would hide the type. Death before confusion!
  *
  * A value nested deeper than JSON is read (`FormatLimits.MAX_DEPTH` levels,
- * each array and object a level) is refused, so that what is written reads
- * back: the layout counts the depth down as it descends, and refuses the
- * container that would pass the limit before writing any of its text. The
- * layout is recursive, so it writes a value within the limit with the
- * engine's call stack.
+ * each array and object a level) is a runtime error, so that what is written
+ * reads back: the layout counts the depth down as it descends, and throws at
+ * the container that would pass the limit, before writing any of its text. The
+ * layout is recursive, so it writes a value within the limit with the engine's
+ * call stack.
  */
 export class JsonStringifier {
   //
@@ -191,7 +191,7 @@ export class JsonStringifier {
 
   /**
    * Checks that an array or object may open where the given number of levels
-   * may still open, refusing it if none may.
+   * may still open, throwing if none may.
    *
    * @param {number} levels How many more levels of nesting may open.
    * @throws {FabrivalRuntimeError} Thrown if none may.

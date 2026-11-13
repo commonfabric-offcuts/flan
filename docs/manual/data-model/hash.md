@@ -39,14 +39,14 @@ the digits follow the rules of a byte array (see
 * Whitespace and comments may come between the `[` and the tag, and between
   the tag and the `:`, as between a [`record`](record.md)'s key and its `:`:
   `#0b64[fid1:AQID]` and `#0b64 [ fid1 : AQID ]` are the same.
-* What comes first inside the brackets tells a hash from a byte array: a
-  quoted tag, or a run of characters that a `:` follows (after any
-  whitespace and comments), is a tag. Hex and base64 digits can also be the
-  characters of a tag, so it is the `:` that decides: `#0b64[abcd:AQ]` is a
-  hash tagged `abcd`, while `#0b64[abcd AQ]` is the byte array whose base64
-  digits are `abcdAQ`. A hash written without its `:` is read as a byte
-  array, or refused if its tag is not digits in the base (`#0x[fid1 0102]`
-  is ``Invalid hex digits: `fid1`.``).
+* What comes first inside the brackets tells a hash from a byte array: a quoted
+  tag, or a run of characters that a `:` follows (after any whitespace and
+  comments), is a tag. Hex and base64 digits can also be the characters of a
+  tag, so it is the `:` that decides: `#0b64[abcd:AQ]` is a hash tagged `abcd`,
+  while `#0b64[abcd AQ]` is the byte array whose base64 digits are `abcdAQ`. A
+  hash written without its `:` is read as a byte array, or is a syntax error if
+  its tag is not digits in the base (`#0x[fid1 0102]` is
+  ``Invalid hex digits: `fid1`.``).
 
 Examples:
 
