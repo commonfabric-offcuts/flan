@@ -648,7 +648,7 @@ export class Expression {
         return new FabricInt(token.value);
       }
 
-      throw this._prot_mismatch(token, 'a string or integer key');
+      throw this._prot_mismatch(token, '`string` or `int` key');
     }
 
     //

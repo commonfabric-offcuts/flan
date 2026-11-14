@@ -629,7 +629,7 @@ export class Fvj1Decoder {
 
     return FabricInt.convertWithin(
       () => TwosComplement.toBigint(bytes), mostBits - 8, mostBits,
-      () => FabrivalSyntaxError.integerTooLarge(
+      () => FabrivalSyntaxError.intTooLarge(
         FabricInt.MAX_BITS, state.location));
   }
 

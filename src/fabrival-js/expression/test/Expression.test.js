@@ -60,8 +60,8 @@ describe('parse()', () => {
     ${'[1,'}      | ${'1:4: Expected a value.'}
     ${'value.'}   | ${'1:7: Expected an identifier or a string.'}
     ${'value.1'}  | ${'1:6: Unexpected token `.1`; expected `[`, `.`, or end of expression.'}
-    ${'value[a]'} | ${'1:7: Unexpected token `a`; expected a string or integer key.'}
-    ${'value['}   | ${'1:7: Expected a string or integer key.'}
+    ${'value[a]'} | ${'1:7: Unexpected token `a`; expected `string` or `int` key.'}
+    ${'value['}   | ${'1:7: Expected `string` or `int` key.'}
     ${'value 1'}  | ${'1:7: Unexpected token `1`; expected `[`, `.`, or end of expression.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(message);
@@ -97,7 +97,7 @@ describe('parseList()', () => {
     expect(() => Expression.parseList('value;;'))
       .toThrow('1:7: Unexpected token `;`; expected a variable or a literal.');
     expect(() => Expression.parseList('value.type; value['))
-      .toThrow('1:19: Expected a string or integer key.');
+      .toThrow('1:19: Expected `string` or `int` key.');
     expect(() => Expression.parseList('value value'))
       .toThrow('1:7: Unexpected token `value`; expected `[`, `.`, `;`, a line break, or end of expression.');
   });

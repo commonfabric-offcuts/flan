@@ -1473,7 +1473,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
   const withMaxLength = (fn) => StringUtil._testing_withMaxLength(10, fn);
   const withMaxBits   = (fn) => FabricInt._testing_withMaxBits(8, fn);
   const TOKEN_TOO_LONG = 'Token too long: more than 10 UTF-16 code units.';
-  const TOO_LARGE      = 'Integer too large: more than 8 bits.';
+  const TOO_LARGE      = '`int` too large: more than 8 bits.';
   const writtenOf      =
     (value) => Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
 

@@ -126,7 +126,7 @@ describe('parsing', () => {
     ${'##regExp { source: ("a"), flags: "", flavor: "es" }'} | ${null}
     ${'#"/x"(("y"))'}            | ${null}
     ${'value.f((1))'}            | ${'1:9: Unexpected token `(`; expected a value.'}
-    ${'value[(1)]'}              | ${'1:7: Unexpected token `(`; expected a string or integer key.'}
+    ${'value[(1)]'}              | ${'1:7: Unexpected token `(`; expected `string` or `int` key.'}
     ${'{ a: void }'}             | ${null}
     ${'{ (k): void }'}           | ${null}
     ${'{ a: (void) }'}           | ${'1:7: Unexpected word: `void`.'}

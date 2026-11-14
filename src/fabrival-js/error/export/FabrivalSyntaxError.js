@@ -195,8 +195,8 @@ export class FabrivalSyntaxError extends FabrivalError {
    * @param {object} location Where: the literal or state.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static integerTooLarge(max, location) {
-    return new FabrivalSyntaxError(`Integer too large: more than ${max} bits.`, location);
+  static intTooLarge(max, location) {
+    return new FabrivalSyntaxError(`\`int\` too large: more than ${max} bits.`, location);
   }
 
   /**

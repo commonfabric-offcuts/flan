@@ -12,7 +12,7 @@ value.fval:
 $ fvi 'value[' < value.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: Expected a string or integer key.
+fvi: Invalid expression: 1:7: Expected `string` or `int` key.
 Try `fvi --help`.
 --
 exit 2
@@ -110,7 +110,7 @@ exit 1
 $ fvi 'value.type; value[' < value.fval
 --
 stderr:
-fvi: Invalid expression: 1:19: Expected a string or integer key.
+fvi: Invalid expression: 1:19: Expected `string` or `int` key.
 Try `fvi --help`.
 --
 exit 2

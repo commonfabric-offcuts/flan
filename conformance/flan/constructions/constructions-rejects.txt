@@ -102,7 +102,7 @@ exit 2
 $ fvi 'value[(1)]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: Unexpected token `(`; expected a string or integer key.
+fvi: Invalid expression: 1:7: Unexpected token `(`; expected `string` or `int` key.
 Try `fvi --help`.
 --
 exit 2

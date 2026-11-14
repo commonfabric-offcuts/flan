@@ -263,7 +263,7 @@ value built through the library, on the same engine as the binary.
 * **Integers.** The engine's `bigint` holds at most 2^30 bits, about 323 million
   decimal digits, and every integer's magnitude here is held to that bound. A
   larger integer is a syntax error, located at its literal or FVJ1 state:
-  `Integer too large: more than 1073741824 bits.` A hex or binary literal or an
+  `` `int` too large: more than 1073741824 bits. `` A hex or binary literal or an
   FVJ1 state is that error before it is converted where its count of digits or
   bytes shows it to be too large, as a hex literal of more than 2^28 significant
   digits does; a binary literal meets the bound on tokens first, at about 537

@@ -188,7 +188,7 @@ export class ValueTokenizer extends BaseTokenizer {
    */
   #longNumberFromText(text) {
     const stream   = this._prot_stream;
-    const tooLarge = () => FabrivalSyntaxError.integerTooLarge(
+    const tooLarge = () => FabrivalSyntaxError.intTooLarge(
       FabricInt.MAX_BITS, stream.locationAt(stream.tokenStart));
 
     return ValueTokenizer.#numberFromText(text,

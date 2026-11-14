@@ -193,7 +193,7 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` hex digits or `]` `` -- among the hex digits of a value in hex, after
     the first run of digits or the tag's `:`.
   * `` base64 digits or `]` `` -- the same, among base64 digits.
-  * `a string or integer key` -- inside the brackets of an expression step.
+  * `` `string` or `int` key `` -- inside the brackets of an expression step.
   * `a string key` -- in FVJ1, where a JSON object member must begin.
   * `` `{` after `\u` `` -- in a string, when `\u` is not followed by `{`.
     Always the `Expected` form, located at the backslash.
