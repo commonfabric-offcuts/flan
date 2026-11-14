@@ -177,3 +177,59 @@ describe('parse()', () => {
       .toStrictEqual(['a/a-1.txt']);
   });
 });
+
+describe('isKnownOtherFile()', () => {
+  test.each`
+    path                         | expected
+    ${'README.md'}               | ${true}
+    ${'fval1/README.md'}         | ${true}
+    ${'labs/fvj1-fixture.json'}  | ${true}
+    ${'labs/hash-fixture.json'}  | ${true}
+    ${'labs/provenance.json'}    | ${true}
+    ${'readme.md'}               | ${false}
+    ${'labs/other.json'}         | ${false}
+    ${'fvj1-fixture.json'}       | ${false}
+    ${'x/labs/provenance.json'}  | ${false}
+    ${'array/array-1.txt'}       | ${false}
+  `('returns $expected for $path', ({ path, expected }) => {
+    expect(CaseFile.isKnownOtherFile(path)).toBe(expected);
+  });
+});
+
+describe('parseAll()', () => {
+  const CASE = '$ true\n--\n';
+
+  test('passes over every kind of known other file', () => {
+    const files = [
+      { path: 'README.md',                     text: 'x' },
+      { path: 'fval1/README.md',               text: 'x' },
+      { path: 'fval1/types/array/array-1.txt', text: CASE },
+      { path: 'labs/fvj1-fixture.json',        text: '{}' },
+      { path: 'labs/hash-fixture.json',        text: '{}' },
+      { path: 'labs/provenance.json',          text: '{}' }
+    ];
+    expect(CaseFile.parseAll(files, values).map((f) => f.path))
+      .toStrictEqual(['fval1/types/array/array-1.txt']);
+  });
+
+  test.each`
+    path                               | why
+    ${'fval1/KeyPair/KeyPair-1.txt'}   | ${'an area that is not lowerCamel'}
+    ${'fval1/key-pair/key-pair-1.txt'} | ${'an area that is not an identifier'}
+    ${'fvj1/core/other-1.txt'}         | ${'a name that does not repeat the area'}
+    ${'fvj1/core/core.txt'}            | ${'a name with no `-<what>`'}
+    ${'fvj1/core/core-1.md'}           | ${'a name not ending in `.txt`'}
+    ${'core-1.txt'}                    | ${'no area directory'}
+    ${'fval1/types/types-1.txt'}       | ${'a file directly in a grouping directory'}
+    ${'labs/other.json'}               | ${'a `labs` file other than the copies'}
+    ${'fval1/.DS_Store'}               | ${'a hidden file'}
+  `('throws for $why: $path', ({ path }) => {
+    const files = [
+      { path: 'fval1/types/array/array-1.txt', text: CASE },
+      { path: 'fvj1/core/core-1.txt',          text: CASE },
+      { path,                                  text: CASE }
+    ];
+    expect(() => CaseFile.parseAll(files, values)).toThrow(
+      `${path}: Not a case file path: expected <area>/<area>-<what>.txt, with <area> a lowerCamel directory holding no other area.`);
+  });
+});

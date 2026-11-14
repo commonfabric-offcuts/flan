@@ -443,6 +443,16 @@ focused (`.only`) tests are lint errors. The same test files run in Node and,
 via Playwright, in Chromium; see "Testing" in
 [building](../building.md#testing).
 
+Tests that are clearly about one class are in a file named for that class, in
+the package that defines it, and not combined with tests of other classes or
+things without a real reason to be. Tests that are genuinely about several
+classes together (a round trip through a reader and a writer, a property every
+error class has) are in a file named in lowerCamel for what they test
+(`roundTrips.test.js`), with the header comment described under
+[file header comments](#file-header-comments). A helper that tests in several
+packages share is a module of the test tooling, under `src/tester/unit/`,
+which tests import as `fabrival-tester/unit/<name>.js`.
+
 ## Errors
 
 Everything the library reports goes through its own error classes, all
@@ -482,7 +492,11 @@ agree, the project is consistent with itself, not with JSON: render with the
 project's own writer, or quote a literal plainly in backticks, as the manual's
 [errors page](../../manual/flan/errors.md#syntax-error-catalog) states.
 Reading and writing actual JSON, such as a `package.json` or a report passed
-between tools, is a different matter.
+between tools, is a different matter, and so is reproducing another tool's own
+output format, which is not rendering a value in this project's manner: the
+browser test harness's Jest shim (`src/tester/browser/shim.js`) renders the
+values in a test's name with `JSON.stringify()` because it reproduces what
+Jest prints.
 
 ## Ledger of arbitrary decisions
 

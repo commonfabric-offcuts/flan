@@ -56,6 +56,10 @@ test.skip = (name, fn) => {
 // references into object rows. Based on the behavior of Jest's `jest-each`
 // (<https://github.com/jestjs/jest/tree/main/packages/jest-each>, MIT): the
 // placeholder set and interpolation rules are its; the code is this file's.
+// A value shown by `%j`, `%o`, `%p`, or a `$key` reference is rendered with
+// `JSON.stringify()` (in `stringify()` below, for the last two), so that a
+// name reads as Jest prints it under Node: this reproduces Jest's own output,
+// and is not a rendering of the value in this project's manner.
 function formatName(name, args, row) {
   let argIndex = 0;
   let result = name.replace(/%[spdifjo%#]/g, (spec) => {
@@ -82,6 +86,9 @@ function formatName(name, args, row) {
   return result;
 }
 
+// Renders a value as Jest shows it in a test's name: a string quoted as JSON
+// text, a `bigint` with its `n`, and anything else as `JSON.stringify()` gives
+// it, or as `String()` does where that gives nothing or throws.
 function stringify(value) {
   switch (typeof value) {
     case 'string': {

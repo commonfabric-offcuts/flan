@@ -1,7 +1,6 @@
 import { FabrivalArgumentError } from '@this/error';
 import { Sha256 } from '@this/sha256';
 
-import { BaseHasher } from '#p/BaseHasher';
 import { NobleHasher } from '#p/NobleHasher';
 import { NodeHasher } from '#p/NodeHasher';
 
@@ -147,11 +146,5 @@ describe.each(IMPLEMENTATIONS)('$name implementation', ({ name, Hasher }) => {
     expect(() => hasher.digest()).toThrow(FabrivalArgumentError);
     expect(() => hasher.update(ascii('x'))).toThrow(FabrivalArgumentError);
     expect(Object.isFrozen(hasher)).toBe(true);
-  });
-});
-
-describe('BaseHasher', () => {
-  test('is abstract', () => {
-    expect(() => new BaseHasher()).toThrow(FabrivalArgumentError);
   });
 });

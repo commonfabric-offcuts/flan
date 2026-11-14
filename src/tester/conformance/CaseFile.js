@@ -1,5 +1,6 @@
 import { CommandSection } from './CommandSection.js';
 import { FileSection } from './FileSection.js';
+import { LabsFixtures } from './LabsFixtures.js';
 
 /**
  * A parsed conformance case file, as `conformance/README.md` specifies the
@@ -86,6 +87,17 @@ export class CaseFile {
    */
   static #PATH_REGEX = /^(?:.*\/)?([a-z][a-zA-Z0-9]*)\/\1-[a-zA-Z0-9-]+\.txt$/;
 
+  /** @type {RegExp} Matcher for the path of a `README.md`, in any directory. */
+  static #README_REGEX = /(?:^|\/)README\.md$/;
+
+  /**
+   * @type {ReadonlyArray<string>} The paths of the `labs` fixture copies and
+   * their provenance file.
+   */
+  static #LABS_PATHS = Object.freeze(
+    [...LabsFixtures.ALL, LabsFixtures.PROVENANCE_NAME]
+      .map((which) => LabsFixtures.relativePathOf(which)));
+
   /** @type {RegExp} Matcher for a file section header. */
   static #FILE_HEADER_REGEX = /^([^\s:#$][^\s:]*):( values)?$/;
 
@@ -108,7 +120,11 @@ export class CaseFile {
   static #ENCODER = new TextEncoder();
 
   /**
-   * Indicates whether the given path names a case file.
+   * Indicates whether the given path, relative to the conformance directory,
+   * has the form of a case file's: `<area>/<area>-<what>.txt`, under any
+   * grouping directories, with `<area>` lowerCamel. Whether `<area>` is an
+   * area, rather than a directory grouping areas, takes the whole set of
+   * files to tell; {@link CaseFile.parseAll} checks that.
    *
    * @param {string} path The path.
    * @returns {boolean} `true` iff it does.
@@ -118,24 +134,64 @@ export class CaseFile {
   }
 
   /**
-   * Parses all the given files, in order, skipping any that are not case
-   * files (notably `README.md` and the fixture copies).
+   * Indicates whether the given path, relative to the conformance directory,
+   * names one of the files kept there on purpose that are not case files: a
+   * `README.md` in any directory, and the `labs` fixture copies and their
+   * provenance file.
    *
-   * @param {Array<{ path: string, text: string }>} files The files.
+   * @param {string} path The path.
+   * @returns {boolean} `true` iff it does.
+   */
+  static isKnownOtherFile(path) {
+    return CaseFile.#README_REGEX.test(path)
+      || CaseFile.#LABS_PATHS.includes(path);
+  }
+
+  /**
+   * Parses all the files under the conformance directory, in order, after
+   * checking every path. A known other file (see
+   * {@link CaseFile.isKnownOtherFile}) is passed over; every other file must
+   * be a case file, in an area directory, which is one holding no other area.
+   *
+   * @param {Array<{ path: string, text: string }>} files The files, with
+   *   paths relative to the conformance directory.
    * @param {Function} decodeValues Decoder for `values` sections; see
    *   {@link CaseFile.parse}.
    * @returns {Array<CaseFile>} The parsed case files.
+   * @throws {Error} Thrown for the first file which is neither a known other
+   *   file nor a case file in an area directory, naming it.
    */
   static parseAll(files, decodeValues) {
-    const result = [];
-
-    for (const { path, text } of files) {
+    const cases = files.filter(({ path }) => {
       if (CaseFile.isCaseFile(path)) {
-        result.push(CaseFile.parse(path, text, decodeValues));
+        return true;
+      } else if (CaseFile.isKnownOtherFile(path)) {
+        return false;
+      }
+
+      throw CaseFile.#pathError(path);
+    });
+
+    // Every directory above an area directory groups areas, so a case file
+    // directly in one is misplaced.
+    const groups = new Set();
+
+    for (const { path } of cases) {
+      const dirs = path.split('/').slice(0, -2);
+
+      for (let i = 1; i <= dirs.length; i++) {
+        groups.add(dirs.slice(0, i).join('/'));
       }
     }
 
-    return result;
+    for (const { path } of cases) {
+      if (groups.has(path.slice(0, path.lastIndexOf('/')))) {
+        throw CaseFile.#pathError(path);
+      }
+    }
+
+    return cases.map(
+      ({ path, text }) => CaseFile.parse(path, text, decodeValues));
   }
 
   /**
@@ -151,6 +207,17 @@ export class CaseFile {
    */
   static parse(path, text, decodeValues) {
     return new CaseFile.#Parser(path, text, decodeValues).parse();
+  }
+
+  /**
+   * Makes the error for a path which is neither a known other file nor a
+   * case file in an area directory.
+   *
+   * @param {string} path The path.
+   * @returns {Error} The error.
+   */
+  static #pathError(path) {
+    return new Error(`${path}: Not a case file path: expected <area>/<area>-<what>.txt, with <area> a lowerCamel directory holding no other area.`);
   }
 
   /** The parsing state for one file. */

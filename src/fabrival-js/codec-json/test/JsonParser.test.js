@@ -1,10 +1,9 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  BaseJsonParser, JsonParser, JsonReader, JsonStringifier, JsonTokenizer,
-  JsoncParser
+  JsonParser, JsonReader, JsonStringifier, JsonTokenizer, JsoncParser
 } from '@this/codec-json';
 import { FabricFloat, FabricRecord } from '@this/data-model';
-import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
+import { FabrivalSyntaxError } from '@this/error';
 import { CharStream } from '@this/lexer';
 import { FormatLimits } from '@this/util';
 
@@ -202,52 +201,6 @@ describe.each(PARSERS)('$name.parseStream()', ({ Parser }) => {
   });
 });
 
-describe('JsoncParser', () => {
-  test.each`
-    text                                               | literal
-    ${'// c\n1'}                                       | ${'1.'}
-    ${'1 // c'}                                        | ${'1.'}
-    ${'1// c'}                                         | ${'1.'}
-    ${'/* c */ 1'}                                     | ${'1.'}
-    ${'1/* c */'}                                      | ${'1.'}
-    ${'/**/1/**/'}                                     | ${'1.'}
-    ${'[1,/* c */2 // d\n,3]'}                         | ${'[1., 2., 3.]'}
-    ${'{/* k */"a"/* c */:/* v */1/* e */}'}            | ${'{ a: 1. }'}
-    ${'{"a": 1 // one\n, "b": 2 /* two */}'}            | ${'{ a: 1., b: 2. }'}
-    ${'/* multi\nline\n*/ [ // x\n ]'}                 | ${'[]'}
-    ${'"// not a comment"'}                            | ${'"// not a comment"'}
-    ${'"/* nor this */"'}                              | ${'"/* nor this */"'}
-    ${'// a\r// b\r\n1'}                               | ${'1.'}
-  `('reads $text as $literal', ({ text, literal }) => {
-    const value    = JsoncParser.parseOne(text);
-    const expected = Fval1Parser.parseOne(literal);
-
-    expect(value.equals(expected)).toBe(true);
-  });
-
-  test.each`
-    text               | message
-    ${'/* c'}          | ${'1:1: Unterminated block comment.'}
-    ${'[1, /* c'}      | ${'1:5: Unterminated block comment.'}
-    ${'/ 1'}           | ${'1:1: Unexpected character: `/`.'}
-    ${'[1,] // c'}     | ${'1:4: Unexpected token `]`; expected a value.'}
-    ${'# c\n1'}        | ${'1:1: Unexpected character: `#`.'}
-    ${'// c'}          | ${'1:5: Expected a value; found none.'}
-  `('throws a syntax error for $text', ({ text, message }) => {
-    expect(() => JsoncParser.parseOne(text)).toThrow(message);
-  });
-
-  test('allows comments between the values of a stream', () => {
-    const values = [...JsoncParser.parseStream('// a\n1 /* b */ 2 // c')];
-    expect(values.map(compact)).toStrictEqual(['1.', '2.']);
-  });
-
-  test('allows a comment where the stream ends', () => {
-    expect([...JsoncParser.parseStream('// only')]).toStrictEqual([]);
-    expect([...JsoncParser.parseStream('/* only */')]).toStrictEqual([]);
-  });
-});
-
 describe('JsonParser', () => {
   test.each`
     text               | message
@@ -257,18 +210,6 @@ describe('JsonParser', () => {
     ${'[1, /* c */ 2]'} | ${'1:5: Unexpected character: `/`.'}
   `('throws a syntax error for comments: $text', ({ text, message }) => {
     expect(() => JsonParser.parseOne(text)).toThrow(message);
-  });
-});
-
-describe('BaseJsonParser', () => {
-  test('is abstract', () => {
-    expect(() => BaseJsonParser.parseOne('1')).toThrow(FabrivalInternalError);
-    expect(() => new BaseJsonParser('1')).toThrow('_impl_newTokenizer');
-  });
-
-  test('is the base of both concrete parsers', () => {
-    expect(new JsonParser('1')).toBeInstanceOf(BaseJsonParser);
-    expect(new JsoncParser('1')).toBeInstanceOf(BaseJsonParser);
   });
 });
 

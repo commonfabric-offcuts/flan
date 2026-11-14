@@ -8,7 +8,6 @@ import {
 import { Environment, Expression } from '@this/expression';
 
 import { Construction } from '#p/Construction';
-import { Part } from '#p/Part';
 
 /**
  * Makes an environment binding the given names to the values the given FVAL1
@@ -28,13 +27,6 @@ const envOf = (bindings = {}) => {
 };
 
 /**
- * Evaluates an expression and writes the result as compact FVAL1.
- *
- * @param {string} text The expression.
- * @param {object} [bindings] Map from name to FVAL1 text.
- * @returns {string} The result.
- */
-/**
  * Gets what a function throws.
  *
  * @param {() => *} fn The function.
@@ -50,6 +42,13 @@ const thrownBy = (fn) => {
   return null;
 };
 
+/**
+ * Evaluates an expression and writes the result as compact FVAL1.
+ *
+ * @param {string} text The expression.
+ * @param {object} [bindings] Map from name to FVAL1 text.
+ * @returns {string} The result.
+ */
 const run = (text, bindings = {}) =>
   Fval1Stringifier.stringify(
     Expression.parse(text).evaluate(envOf(bindings)),
@@ -365,25 +364,6 @@ describe('method arguments', () => {
       .toThrow('In step `."[]"([(q)])`: In array element `(q)`: Unbound variable: `q`.');
     expect(() => run('[1]."[]"([(k)])', { k: '1' }))
       .toThrow('In step `."[]"([(k)])`: Index must be an `int`; got a value of type `array`.');
-  });
-});
-
-describe('Part', () => {
-  test('checks its arguments', () => {
-    const expression = Expression.parse('1');
-
-    expect(() => new Part('bogus', '(1)', expression))
-      .toThrow(FabrivalArgumentError);
-    expect(() => new Part('element', 1, expression))
-      .toThrow(FabrivalArgumentError);
-    expect(() => new Part('element', '(1)', new FabricInt(1n)))
-      .toThrow(FabrivalArgumentError);
-
-    const part = new Part('element', '(1)', expression);
-
-    expect(part.position).toBe('element');
-    expect(part.text).toBe('(1)');
-    expect(part.expression).toBe(expression);
   });
 });
 

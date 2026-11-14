@@ -1,15 +1,9 @@
 import { CommandLine } from './CommandLine.js';
+import { Inexpressible } from './Inexpressible.js';
 import { QuotedOutput } from './QuotedOutput.js';
 
 /** Strict UTF-8 decoder. */
 const DECODER = new TextDecoder('utf-8', { fatal: true });
-
-/**
- * Thrown when an observation cannot be written as an expectation.
- */
-class Inexpressible extends Error {
-  // This class exists only for `instanceof`.
-}
 
 /**
  * Indicates whether two byte sequences are equal.

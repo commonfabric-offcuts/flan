@@ -28,9 +28,12 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     documents for it.
   * `CaseWriter.js`: writer of case files, for the tools that generate them.
   * `CaseUpdater.js`: rewrites a case file's expectations from the outcomes
-    `run-cli.js --update` observes.
-  * `loadFiles.js`: reads the case files from disk (Node).
-  * `generate-files.js`: writes the case files into a module,
+    `run-cli.js --update` observes. `Inexpressible.js` is the error it throws
+    and catches for an outcome that cannot be written as an expectation.
+  * `loadFiles.js`: reads every file under the conformance directory from
+    disk (Node), for `CaseFile.parseAll()` to tell the case files from the
+    others.
+  * `generate-files.js`: writes those files into a module,
     `conformance/generated/files.js` (build output; `scripts/dev-build` makes
     it), so that unit tests can get at them in the browser.
   * `run-cli.js`: the implementation-agnostic runner, which runs each case's
@@ -164,6 +167,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
   `MarkdownDoc`, `CommandExampleBlock`, and others), run the same way as a
   product tree's.
+* `unit/`: helpers that the unit tests of several product packages share,
+  such as `chunkySource.js`, which delivers a text in small chunks to a
+  reader. A helper here imports nothing of the product tree, which it cannot
+  reach.
 
 The same test files run in both places; write them to Jest's API and stay
 within what `shim.js` supports (see its header comment).

@@ -4,8 +4,7 @@ import {
   FabricHash, FabricInstance, FabricInt, FabricNull, FabricRecord,
   FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
-import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
-import { BaseValueParser } from '@this/parser';
+import { FabrivalSyntaxError } from '@this/error';
 import { FormatLimits } from '@this/util';
 
 const compact = (text) =>
@@ -602,30 +601,6 @@ describe('control characters in strings', () => {
     ${'"a\\u{1}b"'} | ${'"a\\u{1}b"'}
   `('accepts raw tab and line breaks (each one newline), and escapes: $expected', ({ text, expected }) => {
     expect(compact(text)).toBe(expected);
-  });
-});
-
-describe('BaseValueParser', () => {
-  test('is the base of the FVAL1 parser', () => {
-    expect(new Fval1Parser('1')).toBeInstanceOf(BaseValueParser);
-    expect(Fval1Parser.RESERVED_WORDS).toBe(BaseValueParser.RESERVED_WORDS);
-  });
-
-  test('is abstract in its tag check', () => {
-    expect(() => new BaseValueParser('#Abc(1)').parseValue())
-      .toThrow(FabrivalInternalError);
-    expect(new BaseValueParser('[1, "x"]').parseValue().typeName)
-      .toBe('array');
-  });
-
-  test('admits no parts by default', () => {
-    expect(() => new BaseValueParser('[(1)]').parseValue())
-      .toThrow('1:2: Unexpected token `(`; expected a value.');
-  });
-
-  test('admits no `void` record entry by default', () => {
-    expect(() => new BaseValueParser('{ a: void }').parseValue())
-      .toThrow('1:6: Unexpected word: `void`.');
   });
 });
 

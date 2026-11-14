@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { JsonParser, JsonStringifier, JsonText } from '@this/codec-json';
+import { JsonParser, JsonStringifier } from '@this/codec-json';
 import {
   FabricArray, FabricFloat, FabricGlobals, FabricRecord, FabricString
 } from '@this/data-model';
@@ -208,24 +208,6 @@ describe('round trips', () => {
     const back = JsonParser.parseOne(text);
     expect(back).toBeInstanceOf(FabricFloat);
     expect(JsonStringifier.stringify(back)).toBe('7');
-  });
-});
-
-describe('JsonText', () => {
-  test('floatText() spells negative zero and the rest as ECMA-262 does', () => {
-    expect(JsonText.floatText(-0)).toBe('-0');
-    expect(JsonText.floatText(0)).toBe('0');
-    expect(JsonText.floatText(1e21)).toBe('1e+21');
-    expect(JsonText.floatText(0.000001)).toBe('0.000001');
-    expect(JsonText.floatText(0.0000001)).toBe('1e-7');
-  });
-
-  test('stringText() quotes and escapes', () => {
-    expect(JsonText.stringText('')).toBe('""');
-    expect(JsonText.stringText('a"b\\c\u0000\u001f\u007f/ '))
-      .toBe('"a\\"b\\\\c\\u0000\\u001f\u007f/ "');
-    expect(JsonText.stringText('😀𐀀x')).toBe('"😀𐀀x"');
-    expect(JsonText.stringText('\udc00')).toBe('"\\udc00"');
   });
 });
 

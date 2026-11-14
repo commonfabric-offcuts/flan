@@ -1,0 +1,351 @@
+import { FabrivalSyntaxError } from '@this/error';
+import { CharStream, Token } from '@this/lexer';
+import { IdentifierUtil } from '@this/util';
+import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
+
+import { ValueTokenizer } from '#x/ValueTokenizer';
+
+const tokensOf = (text) => {
+  const tokenizer = new ValueTokenizer(new CharStream(text));
+  const result    = [];
+
+  for (;;) {
+    const token = tokenizer.next();
+    result.push(token);
+    if (token.kind === 'end') {
+      return result;
+    }
+  }
+};
+
+const summarize = (tokens) => tokens.map((t) => `${t.kind}:${t.text}@${t.location.line}:${t.location.column}`);
+
+const CORPUS = [
+  '#Abc@2 [1, "a\\nb\\u{41}", 1.5e-3, -0x1F, +infinity]',
+  '[#a.b@1(@x), #"q"{ k: 1 }]',
+  '/* c */ #0b64 [x: AAEC] // tail',
+  '#0x [0102 abCD]',
+  '{ "k": @sym, 10: ##epochNsec(1_000), a: void }',
+  '"\u{1f600}" [\n  1,\n  void * 2\n]',
+  '##unavailable { reason: "error", errorKind: "network" }',
+  '#0x ["a b": 01] ) ##x ]'
+];
+
+describe('ValueTokenizer', () => {
+  test('produces punctuation, including the two-character `##`, as single tokens', () => {
+    expect(summarize(tokensOf('[{,:*.}]## #'))).toStrictEqual([
+      'punctuation:[@1:1', 'punctuation:{@1:2', 'punctuation:,@1:3', 'punctuation::@1:4',
+      'punctuation:*@1:5', 'punctuation:.@1:6', 'punctuation:}@1:7', 'punctuation:]@1:8',
+      'punctuation:##@1:9', 'punctuation:#@1:12', 'end:@1:13'
+    ]);
+  });
+
+  test('scans a primitive form\'s `##` and the name after it as two tokens', () => {
+    expect(summarize(tokensOf('##epochDay(7)'))).toStrictEqual([
+      'punctuation:##@1:1', 'word:epochDay@1:3', 'punctuation:(@1:11',
+      'number:7@1:12', 'punctuation:)@1:13', 'end:@1:14'
+    ]);
+    expect(summarize(tokensOf('##"two words"(1)')).slice(0, 2)).toStrictEqual([
+      'punctuation:##@1:1', 'string:"two words"@1:3'
+    ]);
+    // `###` is `##` and then `#`.
+    expect(summarize(tokensOf('###')).slice(0, 2)).toStrictEqual([
+      'punctuation:##@1:1', 'punctuation:#@1:3'
+    ]);
+    // A `/` begins no token (a comment aside).
+    expect(() => tokensOf('/x')).toThrow('Unexpected character: `/`.');
+    expect(() => tokensOf('/"x"')).toThrow('Unexpected character: `/`.');
+    expect(() => tokensOf('/ x')).toThrow('Unexpected character: `/`.');
+    expect(summarize(tokensOf('// c\n/* d */x'))).toStrictEqual([
+      'word:x@2:8', 'end:@2:9'
+    ]);
+  });
+
+  test('scans a `[` before an instance or a primitive form as a token of its own', () => {
+    expect(summarize(tokensOf('[#T@1(1)]'))).toStrictEqual([
+      'punctuation:[@1:1', 'punctuation:#@1:2', 'word:T@1@1:3', 'punctuation:(@1:6',
+      'number:1@1:7', 'punctuation:)@1:8', 'punctuation:]@1:9', 'end:@1:10'
+    ]);
+    expect(summarize(tokensOf('[##x(1)]')).slice(0, 3)).toStrictEqual([
+      'punctuation:[@1:1', 'punctuation:##@1:2', 'word:x@1:4'
+    ]);
+  });
+
+  test('classifies numbers, keeping a malformed one as a token with no value', () => {
+    const [a, b, c, d, e, f] = tokensOf('12 1.5 -0x1f +infinity 007 .5');
+
+    expect([a.kind, a.value]).toStrictEqual(['number', 12n]);
+    expect([b.kind, b.value]).toStrictEqual(['number', 1.5]);
+    expect([c.kind, c.value]).toStrictEqual(['number', -31n]);
+    expect([d.kind, d.value]).toStrictEqual(['number', Infinity]);
+    expect([e.kind, e.text, e.value]).toStrictEqual(['number', '007', null]);
+    expect([f.kind, f.value]).toStrictEqual(['number', 0.5]);
+    expect(tokensOf('1e-5')[0].value).toBe(0.00001);
+    expect(tokensOf('.')[0].kind).toBe('punctuation');
+  });
+
+  test('decodes strings and keeps their source text', () => {
+    const [token] = tokensOf('"a\\nb\\u{41}"');
+
+    expect(token.kind).toBe('string');
+    expect(token.value).toBe('a\nbA');
+    expect(token.text).toBe('"a\\nb\\u{41}"');
+    expect(() => tokensOf('"\\q"')).toThrow('1:2: Invalid escape: `\\q`.');
+    expect(() => tokensOf('"abc')).toThrow('1:5: Unterminated string.');
+  });
+
+  test('reads words, with an instance tag version as part of the word', () => {
+    expect(summarize(tokensOf('true Abc@2 x_1'))).toStrictEqual([
+      'word:true@1:1', 'word:Abc@2@1:6', 'word:x_1@1:12', 'end:@1:15'
+    ]);
+  });
+
+  test('reads a hierarchical tag as one word, only right after `#` or `##`', () => {
+    expect(summarize(tokensOf('#a.b.c@2(1)'))).toStrictEqual([
+      'punctuation:#@1:1', 'word:a.b.c@2@1:2', 'punctuation:(@1:9',
+      'number:1@1:10', 'punctuation:)@1:11', 'end:@1:12'
+    ]);
+    expect(summarize(tokensOf('##a.b(1)')).slice(0, 2)).toStrictEqual([
+      'punctuation:##@1:1', 'word:a.b@1:3'
+    ]);
+    // A `.` not followed by a word character, or after the version, ends the
+    // word.
+    expect(summarize(tokensOf('#a..b(1)')).slice(1, 4)).toStrictEqual([
+      'word:a@1:2', 'punctuation:.@1:3', 'punctuation:.@1:4'
+    ]);
+    expect(summarize(tokensOf('#a@1.b(1)')).slice(1, 3)).toStrictEqual([
+      'word:a@1@1:2', 'punctuation:.@1:5'
+    ]);
+    expect(summarize(tokensOf('#a .b(1)')).slice(1, 3)).toStrictEqual([
+      'word:a@1:2', 'punctuation:.@1:4'
+    ]);
+    // Elsewhere a `.` after a word is its own token (a getter step), and a
+    // float is still a number.
+    expect(summarize(tokensOf('value.length a.b [1.5]'))).toStrictEqual([
+      'word:value@1:1', 'punctuation:.@1:6', 'word:length@1:7', 'word:a@1:14',
+      'punctuation:.@1:15', 'word:b@1:16', 'punctuation:[@1:18', 'number:1.5@1:19',
+      'punctuation:]@1:22', 'end:@1:23'
+    ]);
+    // Peeking at the tag does not use the context up.
+    const tokenizer = new ValueTokenizer(new CharStream('#a.b(1)'));
+    expect(tokenizer.next().text).toBe('#');
+    expect(tokenizer.peek().text).toBe('a.b');
+    expect(tokenizer.peek().text).toBe('a.b');
+    expect(tokenizer.next().text).toBe('a.b');
+    expect(tokenizer.next().text).toBe('(');
+  });
+
+  test('reads a hierarchical tag as one word after `expectTag()`, for that token only', () => {
+    const tokenizer = new ValueTokenizer(new CharStream('{ a.b@1: x.y, c.d@2: 1 }'));
+    const texts     = [];
+
+    texts.push(tokenizer.next().text); // `{`
+    tokenizer.expectTag();
+    for (let i = 0; i < 4; i++) {
+      texts.push(tokenizer.next().text); // `a.b@1`, `:`, `x`, `.`
+    }
+    texts.push(tokenizer.next().text); // `y`
+    texts.push(tokenizer.next().text); // `,`
+    tokenizer.expectTag();
+    texts.push(tokenizer.next().text); // `c.d@2`
+
+    expect(texts).toStrictEqual(
+      ['{', 'a.b@1', ':', 'x', '.', 'y', ',', 'c.d@2']);
+  });
+
+  test('scans a word as a tag after `expectTag()`, whether peeked first or not', () => {
+    // Peeked before the call: the peek scanned it as an ordinary word, and
+    // nothing of that scan is kept, so the read after the call is a tag.
+    const before = new ValueTokenizer(new CharStream('  a.b@1:'));
+    expect(before.peek().text).toBe('a');
+    before.expectTag();
+    expect(before.next().text).toBe('a.b@1');
+    expect(before.next().text).toBe(':');
+
+    // Peeked after the call, any number of times: the place is keyed by
+    // position, so the peeks and the read all see a tag.
+    const after = new ValueTokenizer(new CharStream('/* c */ a.b@1 .c'));
+    after.expectTag();
+    expect(after.peek().text).toBe('a.b@1');
+    expect(after.peek().text).toBe('a.b@1');
+    expect(after.next().text).toBe('a.b@1');
+    expect(after.next().text).toBe('.');
+    expect(after.next().text).toBe('c');
+
+    // Whitespace inside is not part of it, as for any tag.
+    const spaced = new ValueTokenizer(new CharStream('a .b@1'));
+    spaced.expectTag();
+    expect(spaced.next().text).toBe('a');
+    expect(spaced.next().text).toBe('.');
+
+    // Without the call, the same text is three tokens.
+    expect(tokensOf('a.b@1').map((t) => t.text))
+      .toStrictEqual(['a', '.', 'b@1', '']);
+  });
+
+  test('reads symbols as one token and requires the name to be adjacent', () => {
+    const [a, b] = tokensOf('@florp @"x y"');
+
+    expect([a.kind, a.value, a.text]).toStrictEqual(['symbol', 'florp', '@florp']);
+    expect([b.kind, b.value]).toStrictEqual(['symbol', 'x y']);
+    expect(() => tokensOf('@ florp')).toThrow('1:2: Expected an identifier.');
+    expect(() => tokensOf('@1abc')).toThrow('1:2: Invalid symbol: `@1abc`.');
+  });
+
+  test('reads an unquoted symbol in the unquoted tag form as one token', () => {
+    const names = [
+      'Tag@1', 'core.Globals', 'a.b.c@2', 'sym@1', 'sym.x@2'
+    ];
+    const texts = (text) => tokensOf(text).map((t) => t.text);
+
+    for (const name of names) {
+      const [token, end] = tokensOf(`@${name}`);
+
+      expect([token.kind, token.value, token.text])
+        .toStrictEqual(['symbol', name, `@${name}`]);
+      expect(end.kind).toBe('end');
+    }
+
+    // A `.` continues the name only before a word character, and the name
+    // ends at its version.
+    expect(texts('@a.(')).toStrictEqual(['@a', '.', '(', '']);
+    expect(texts('@a@1.b')).toStrictEqual(['@a@1', '.', 'b', '']);
+    expect(texts('@a..b')).toStrictEqual(['@a', '.', '.', 'b', '']);
+  });
+
+  test.each`
+    text         | message
+    ${'@sym@0'}  | ${'1:2: Invalid symbol version: `@sym@0`.'}
+    ${'@sym@01'} | ${'1:2: Invalid symbol version: `@sym@01`.'}
+    ${'@sym@'}   | ${'1:2: Invalid symbol version: `@sym@`.'}
+    ${'@sym@x'}  | ${'1:2: Invalid symbol version: `@sym@x`.'}
+    ${'@a.1'}    | ${'1:2: Invalid symbol: `@a.1`.'}
+    ${'@a_b'}    | ${'1:2: Invalid symbol: `@a_b`.'}
+    ${'@.a'}     | ${'1:2: Expected an identifier.'}
+  `('throws a syntax error for the symbol $text', ({ text, message }) => {
+    expect(() => tokensOf(text)).toThrow(message);
+  });
+
+  test('reports a character which begins no token', () => {
+    expect(() => tokensOf("'x'")).toThrow("1:1: Unexpected character: `'`.");
+    expect(() => tokensOf('~')).toThrow('1:1: Unexpected character: `~`.');
+    expect(() => tokensOf('\u{1f600}')).toThrow('1:1: Unexpected character: `\u{1f600}`.');
+  });
+
+  test('parentheses are tokens', () => {
+    expect(tokensOf('( )').map((t) => t.text)).toStrictEqual(['(', ')', '']);
+  });
+
+  test('locates tokens by code point across lines', () => {
+    expect(summarize(tokensOf('"\u{1f600}" [\n  1'))).toStrictEqual([
+      'string:"\u{1f600}"@1:1', 'punctuation:[@1:5', 'number:1@2:3', 'end:@2:4'
+    ]);
+  });
+
+  test('peeks without consuming', () => {
+    const tokenizer = new ValueTokenizer(new CharStream(' 1 , 2'));
+
+    expect(tokenizer.peek().text).toBe('1');
+    expect(tokenizer.peek().text).toBe('1');
+    expect(tokenizer.next().text).toBe('1');
+    expect(tokenizer.peek().text).toBe(',');
+  });
+});
+
+describe('ValueTokenizer, flagging identifiers', () => {
+  const name = (n) => 'a'.repeat(n);
+
+  /**
+   * Reads the first token of a text, in a tag's place or not.
+   *
+   * @param {string|Iterator<string>} source The text, or its chunks.
+   * @param {boolean} isTag Whether the token is in a tag's place.
+   * @returns {Token} The token.
+   */
+  const firstOf = (source, isTag) => {
+    const tokenizer = new ValueTokenizer(new CharStream(source));
+
+    if (isTag) {
+      tokenizer.expectTag();
+    }
+
+    return tokenizer.next();
+  };
+
+  test.each`
+    text               | isTag    | word               | expected
+    ${'a'}             | ${false} | ${'a'}             | ${true}
+    ${'someKey2'}      | ${false} | ${'someKey2'}      | ${true}
+    ${'true'}          | ${false} | ${'true'}          | ${true}
+    ${'Abc:'}          | ${true}  | ${'Abc'}           | ${true}
+    ${'a.b'}           | ${false} | ${'a'}             | ${true}
+    ${'a.b'}           | ${true}  | ${'a.b'}           | ${false}
+    ${'a.b@1'}         | ${true}  | ${'a.b@1'}         | ${false}
+    ${'a.(x'}          | ${true}  | ${'a'}             | ${true}
+    ${'Tag@1'}         | ${false} | ${'Tag@1'}         | ${false}
+    ${'Tag@1'}         | ${true}  | ${'Tag@1'}         | ${false}
+    ${'a@'}            | ${false} | ${'a@'}            | ${false}
+    ${'a_b'}           | ${false} | ${'a_b'}           | ${false}
+    ${'ab_'}           | ${true}  | ${'ab_'}           | ${false}
+    ${'a1_2b'}         | ${false} | ${'a1_2b'}         | ${false}
+    ${name(100)}       | ${false} | ${name(100)}       | ${true}
+    ${name(100)}       | ${true}  | ${name(100)}       | ${true}
+    ${name(101)}       | ${false} | ${name(101)}       | ${false}
+    ${name(101)}       | ${true}  | ${name(101)}       | ${false}
+    ${`${name(100)} `} | ${false} | ${name(100)}       | ${true}
+  `('flags $word in $text (tag: $isTag): $expected', ({ text, isTag, word, expected }) => {
+    for (const source of [text, chunkySource(text)]) {
+      const token = firstOf(source, isTag);
+
+      expect([token.kind, token.text]).toStrictEqual(['word', word]);
+      expect(token.isIdentifier).toBe(expected);
+    }
+  });
+
+  test('flags exactly the words that are identifiers, and no other token', () => {
+    const texts = [
+      ...CORPUS,
+      '{ a: 1, b_c: 2, Tag@1: x, d.e@2: y } @sym @"s" 0x1f 1e5 abc',
+      `${name(99)} ${name(100)} ${name(101)} x.y z`
+    ];
+
+    for (const text of texts) {
+      for (const source of [text, chunkySource(text)]) {
+        for (const token of tokensOf(source)) {
+          const expected = (token.kind === 'word')
+            && IdentifierUtil.isIdentifier(token.text);
+
+          expect([token.text, token.isIdentifier])
+            .toStrictEqual([token.text, expected]);
+        }
+      }
+    }
+  });
+
+  test.each`
+    text                 | message
+    ${`@${name(100)}`}   | ${null}
+    ${`@${name(101)}`}   | ${`1:2: Invalid symbol: \`@${name(101)}\`.`}
+    ${'@a1B2'}           | ${null}
+    ${'@a_b'}            | ${'1:2: Invalid symbol: `@a_b`.'}
+    ${'@1ab'}            | ${'1:2: Invalid symbol: `@1ab`.'}
+  `('reads the symbol $text, or throws a syntax error for it, as it did without the flag', ({ text, message }) => {
+    for (const source of [text, chunkySource(text)]) {
+      const read = () => new ValueTokenizer(new CharStream(source)).next();
+
+      if (message === null) {
+        const token = read();
+        expect([token.kind, token.value]).toStrictEqual(['symbol', text.slice(1)]);
+        expect(token.isIdentifier).toBe(false);
+      } else {
+        expect(read).toThrow(message);
+      }
+    }
+  });
+});
+
+describe('error classes used by the tokenizers', () => {
+  test('are the syntax error', () => {
+    expect(() => tokensOf('"\\u41"')).toThrow(FabrivalSyntaxError);
+  });
+});

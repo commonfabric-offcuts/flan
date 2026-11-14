@@ -1,25 +1,7 @@
 import { CharStream } from '@this/lexer';
+import { chunkySource } from 'fabrival-tester/unit/chunkySource.js';
 
 import { StatementTokenizer } from '#p/StatementTokenizer';
-
-/**
- * Delivers the text in small chunks of varying sizes (1 to 3 characters,
- * cycling), so that chunk boundaries fall inside tokens.
- *
- * @param {string} text The text.
- * @yields {string} The chunks.
- */
-function* chunkySource(text) {
-  const sizes = [1, 3, 2, 1, 2, 3];
-  let   at    = 0;
-  let   n     = 0;
-
-  while (at < text.length) {
-    const size = sizes[n++ % sizes.length];
-    yield text.slice(at, at + size);
-    at += size;
-  }
-}
 
 /**
  * Reads every token, through the end, with line mode on at the start or not.

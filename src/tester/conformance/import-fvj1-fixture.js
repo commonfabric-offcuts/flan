@@ -195,7 +195,17 @@ function keyOf(step) {
     return String.fromCharCode(...step.utf16);
   }
 
-  throw new Error(`Not a key step: ${JSON.stringify(step)}`);
+  let got = `a ${typeof step}`;
+
+  if (step === null) {
+    got = '`null`';
+  } else if (Array.isArray(step)) {
+    got = 'an array';
+  } else if (typeof step === 'object') {
+    got = 'an object with no `utf16` array';
+  }
+
+  throw new Error(`Not a key step: expected a string or \`{"utf16": [...]}\`; got ${got}.`);
 }
 
 /**

@@ -28,7 +28,8 @@
  * what it changed and what it kept for review. Review is `git diff`.
  *
  * Exits 0 if every case passes (or, with `--update`, once the files are
- * written), 1 if any fails, 2 on usage problems.
+ * written), 1 if any fails or if a file under the conformance directory is
+ * not a case file (by its path) or is malformed, 2 on usage problems.
  */
 
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -261,8 +262,21 @@ async function main() {
 
   const quoted       = QuotedOutput.forLibrary({ Fval1Parser, Utf8 });
   const sources      = await loadFiles(dir);
-  const files        = CaseFile.parseAll(sources, decodeValues)
-    .filter((f) => (only === null) || f.path.includes(only));
+  let   allFiles;
+
+  try {
+    allFiles = CaseFile.parseAll(sources, decodeValues);
+  } catch (e) {
+    if (!(e instanceof Error)) {
+      throw e;
+    }
+
+    console.error(e.message);
+    return 1;
+  }
+
+  const files =
+    allFiles.filter((f) => (only === null) || f.path.includes(only));
 
   if (files.length === 0) {
     console.error(`No conformance cases found under: ${dir}`);

@@ -76,10 +76,11 @@ of its own.
   English word is for the thing as such, not the type: "a positive integer"
   for a count, "a decimal integer" for a version number, "a byte array" for a
   JS `Uint8Array`. Error messages follow the same rule.
-* The first reference to `labs` in a file (or in a section of a long one)
-  names the organization and links the public home: "the Common Fabric
-  [`labs`](https://github.com/commonfabric/labs) project". After that, `labs`
-  alone does.
+* The first reference to `labs` in a documentation file (or in a section of a
+  long one) names the organization and links the public home: "the Common
+  Fabric [`labs`](https://github.com/commonfabric/labs) project". After that,
+  `labs` alone does. The rule is for documentation files only: in a source
+  file, its doc comments included, `labs` alone does throughout.
 * Flan, the language, is a proper noun, written plainly rather than in
   backticks (`flan` where a directory name is wanted). `fvi` is one tool that
   evaluates Flan. What evaluates Flan is the language runtime, or just the

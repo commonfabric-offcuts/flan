@@ -48,20 +48,30 @@ name wherever they sit.
 
 Within a group, the cases are separated into directories named for the general
 area being tested, each `<area>/<area>-<what>.txt`; the area is a lowerCamel
-identifier, and the file name repeats it. Every such file is a case file in the
-one format below, and every file begins with a header comment stating what it
-demonstrates. `<what>` names that too. Five names recur: `round-trips`
-(canonical text is stable in both output forms), `conversions` (non-canonical
-input and the canonical output it produces), `rejects` (texts that are syntax
-errors: each command reading one expects the error on stderr and a nonzero exit
-status), `refusals` (values that read fine and that are an error to write, with
-the error on stderr and a nonzero exit status), and `accessors` (accessors and
-methods evaluated against values of the area, successes and runtime errors
-together, one file section per value). Where an area tests something else, the
-name states what: `comments-parsing`, `method-calls`, `series-reading`,
-`tty-fvj1`, and so on. The generated areas under `labs/` are the exception:
-their files are numbered in fixture order, and each file's header names the
-fixture entry it came from.
+identifier, its directory holds no other area, and the file name repeats it.
+Every such file is a case file in the one format below, and every file begins
+with a header comment stating what it demonstrates. `<what>` names that too.
+Five names recur: `round-trips` (canonical text is stable in both output
+forms), `conversions` (non-canonical input and the canonical output it
+produces), `rejects` (texts that are syntax errors: each command reading one
+expects the error on stderr and a nonzero exit status), `refusals` (values that
+read fine and that are an error to write, with the error on stderr and a
+nonzero exit status), and `accessors` (accessors and methods evaluated against
+values of the area, successes and runtime errors together, one file section
+per value). Where an area tests something else, the name states what:
+`comments-parsing`, `method-calls`, `series-reading`, `tty-fvj1`, and so on.
+The generated areas under `labs/` are the exception: their files are numbered
+in fixture order, and each file's header names the fixture entry it came from.
+
+Every file here other than a `README.md` (in any directory) and the three
+files under `labs/` named above is read as a case file, and one whose path
+does not have that form is an error: every run of the suite (the runner and
+the in-process run, below) fails before running a case, with a message naming
+the file:
+
+```
+fval1/types/array/notes.txt: Not a case file path: expected <area>/<area>-<what>.txt, with <area> a lowerCamel directory holding no other area.
+```
 
 ## Case files
 

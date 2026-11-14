@@ -2,8 +2,9 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 /**
- * Reads all the case files under the given directory, and the fixture copies
- * (`.json`) kept beside them, in the shape that `CaseFile.parseAll()` takes.
+ * Reads every file under the given directory (every entry but the
+ * directories), in the shape that `CaseFile.parseAll()` takes, which tells
+ * the case files from the others.
  * Paths in the result are relative to that directory, using `/` as the
  * separator, and sorted. Node-only.
  *
@@ -15,7 +16,7 @@ export async function loadFiles(dir) {
   const paths   = [];
 
   for (const entry of entries) {
-    if (entry.isFile() && /\.(txt|json)$/.test(entry.name)) {
+    if (!entry.isDirectory()) {
       const full = join(entry.parentPath, entry.name);
       paths.push(relative(dir, full).split('\\').join('/'));
     }
