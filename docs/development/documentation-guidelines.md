@@ -69,6 +69,13 @@ of its own.
   backticks, rather than by a paraphrase: "called only by instances of
   `CharStream.Mark`", not "called only by a mark". This goes for classes,
   members, files, packages, and options alike, in comments as in documents.
+* A type of the data model is referred to by its name, in backticks, wherever
+  the text is about the type or a value of it and the name says so correctly
+  and unambiguously: "as an `int`", "a key that is not an `int`", "telling a
+  hash from a `blob`", not "an integer" or "a byte array" there. The plain
+  English word is for the thing as such, not the type: "a positive integer"
+  for a count, "a decimal integer" for a version number, "a byte array" for a
+  JS `Uint8Array`. Error messages follow the same rule.
 * The first reference to `labs` in a file (or in a section of a long one)
   names the organization and links the public home: "the Common Fabric
   [`labs`](https://github.com/commonfabric/labs) project". After that, `labs`
