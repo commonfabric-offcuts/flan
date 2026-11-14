@@ -34,9 +34,9 @@ Contents:
   content, such as `0xff` and `255`, or `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`,
   spell the same value, and the value keeps no trace of which spelling it came
   from. Values that are equal have the same [hash](./hashing.md).
-* Values of different types are never equal: the int `1` is not the float `1.`,
-  the symbol `@abc` is not the string `"abc"`, and an instance tagged `Bytes@1`
-  is not a `blob`, whatever its payload.
+* Values of different types are never equal: the integer `1` is not the float
+  `1.`, the symbol `@abc` is not the string `"abc"`, and an instance tagged
+  `Bytes@1` is not a `blob`, whatever its payload.
 
 ## Types
 

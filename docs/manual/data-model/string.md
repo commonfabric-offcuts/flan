@@ -111,7 +111,7 @@ a string's `.type` is `@string`, a string has:
 * `.length` -- Gets the length in code points (notably, not UTF-8 or UTF-16
   length).
 * `.size` -- Also gets the length in code points (the same as `.length`).
-* `.displayWidth` -- Gets the display width in columns, as an integer: the
+* `.displayWidth` -- Gets the display width in columns, as an `int`: the
   number of monospace cells the string occupies when written on one line,
   measured as the `fvi` manual's [terminal output
   page](../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme

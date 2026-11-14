@@ -114,7 +114,7 @@ $ fvi '##blob(value.blob)' <<<'#0b64[fid1:AAEC]'
 Besides the [universal accessors](README.md#universal-accessors), under which
 its `.type` is `@blob`, a `blob` has:
 
-* `[index]` -- Gets the byte at the given zero-based index, as an integer in
+* `[index]` -- Gets the byte at the given zero-based index, as an `int` in
   the range 0 through 255. An index that is negative or at or beyond the length
   is an error, and so is a key that is not an `int`.
 * `.length` -- Gets the length in bytes.

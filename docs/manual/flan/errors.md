@@ -465,7 +465,7 @@ error is wrapped in the step's as well.
   reports the method entry below instead.)
 * `Index must be an `int`; got a value of type `<keyType>`.` -- A
   bracket-form step on an array, string, or `blob` whose key is not an `int`.
-* `Index <index> out of range (length <length>).` -- An integer index on an
+* `Index <index> out of range (length <length>).` -- An `int` index on an
   array, string, or `blob` which is negative or not less than the length.
   `<index>` and `<length>` are plain decimal.
 * `Index <index> is a hole.` -- An in-range array index at which the array has
