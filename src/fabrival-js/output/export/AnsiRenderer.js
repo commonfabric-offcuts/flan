@@ -1,6 +1,6 @@
 import { FabrivalArgumentError } from '@this/error';
 
-import { RenderedLine } from '#p/RenderedLine';
+import { AnsiRendering } from '#p/AnsiRendering';
 import { Color } from '#x/Color';
 import { Palette } from '#x/Palette';
 import { Span } from '#x/Span';
@@ -92,82 +92,31 @@ export class AnsiRenderer {
   }
 
   /**
-   * Renders spans to text.
+   * Renders spans to text: the rendering an `AnsiPassSink` makes a line at a
+   * time, made whole. A span whose text is a newline ends a line.
    *
    * @param {Iterable<Span>} spans The spans.
    * @returns {string} The text.
    */
   render(spans) {
-    const border   = this.#borderStyle();
-    const margin   = this.#palette.styleFor(SpanKind.RIGHT_MARGIN);
-    const padded   = (border !== null) || (margin.background !== null);
-    const inner    = (border === null) ? this.#width : (this.#width - 2);
-    const unbroken = [new RenderedLine()];
-    let   any      = false;
+    const pieces    = [];
+    const rendering = new AnsiRendering(this, (text) => pieces.push(text));
 
     for (const span of spans) {
       if (!(span instanceof Span)) {
         throw FabrivalArgumentError.mustBe('spans', 'Iterable<Span>');
       }
 
-      any = true;
-
       if (span.text === AnsiRenderer.#NEWLINE) {
-        unbroken.push(new RenderedLine());
-        continue;
+        rendering.newline();
+      } else {
+        rendering.add(span.kind, span.text);
       }
-
-      unbroken[unbroken.length - 1]
-        .add(span.kind, this.#palette.styleFor(span.kind), span.text);
     }
 
-    if (!any) {
-      return '';
-    }
+    rendering.end();
 
-    const wrap = {
-      continuation: this.#palette.styleFor(SpanKind.CONTINUATION),
-      indent:       this.#palette.styleFor(SpanKind.INDENT),
-      marker:       AnsiRenderer.CONTINUATION_MARKER,
-      minRoom:      AnsiRenderer.HANGING_INDENT_MIN_ROOM
-    };
-    const lines = unbroken.flatMap((line) => line.wrapped(inner, wrap));
-    const parts = [];
-
-    if (border !== null) {
-      parts.push(this.#spaces(border, this.#width), AnsiRenderer.#NEWLINE);
-    }
-
-    parts.push(lines.map((line) => {
-      const lineParts = [];
-      const shortfall = inner - line.columns;
-
-      if (border !== null) {
-        lineParts.push(this.#spaces(border, 1));
-      }
-
-      for (const { style, text } of line.parts) {
-        lineParts.push(style.isEmpty
-          ? text
-          : `${this.sequenceFor(style)}${text}${AnsiRenderer.RESET}`);
-      }
-
-      if (padded && (shortfall > 0)) {
-        lineParts.push(this.#spaces(margin, shortfall));
-      }
-
-      if (border !== null) {
-        lineParts.push(this.#spaces(border, 1));
-      }
-
-      return lineParts.join('');
-    }).join(AnsiRenderer.#NEWLINE));
-
-    if (border !== null) {
-      parts.push(AnsiRenderer.#NEWLINE, this.#spaces(border, this.#width));
-    }
-
-    return parts.join('');
+    return pieces.join('');
   }
 
   /**
@@ -228,36 +177,6 @@ export class AnsiRenderer {
     }
   }
 
-  /**
-   * Gets the style to draw the border with, if there is a border: the
-   * palette's effective style for the border kind, when the palette names
-   * that kind at all (a `default` entry alone draws no border).
-   *
-   * @returns {?Style} The style (possibly empty), or `null` if there is no
-   *   border.
-   */
-  #borderStyle() {
-    return this.#palette.has(SpanKind.BORDER.name)
-      ? this.#palette.styleFor(SpanKind.BORDER)
-      : null;
-  }
-
-  /**
-   * Makes a run of spaces in a style: bare if the style is empty, otherwise
-   * as one styled span.
-   *
-   * @param {Style} style The style.
-   * @param {number} count How many spaces.
-   * @returns {string} The text.
-   */
-  #spaces(style, count) {
-    const spaces = ' '.repeat(count);
-
-    return style.isEmpty
-      ? spaces
-      : `${this.sequenceFor(style)}${spaces}${AnsiRenderer.RESET}`;
-  }
-
   //
   // Static members
   //
@@ -284,10 +203,10 @@ export class AnsiRenderer {
    * @type {number} The fewest columns a continuation piece may be left with
    * after a hanging indent; with fewer, the piece starts flush left instead.
    */
-  static HANGING_INDENT_MIN_ROOM = 20;
+  static HANGING_INDENT_MIN_ROOM = AnsiRendering.HANGING_INDENT_MIN_ROOM;
 
   /** @type {string} The continuation marker, which ends a continued piece. */
-  static CONTINUATION_MARKER = '\\';
+  static CONTINUATION_MARKER = AnsiRendering.CONTINUATION_MARKER;
 
   /** @type {string} The control sequence introducer, `ESC [`. */
   static #CSI = '\x1b[';
@@ -296,7 +215,7 @@ export class AnsiRenderer {
   static #NEWLINE = '\n';
 
   /** @type {string} The reset sequence, which ends every styled span. */
-  static RESET = `${AnsiRenderer.#CSI}0m`;
+  static RESET = AnsiRendering.RESET;
 
   static {
     Object.freeze(this);

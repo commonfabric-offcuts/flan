@@ -1,0 +1,118 @@
+#
+# An option that takes a value, given without one (no `=`), is a usage error
+# naming what it needs, in one form for every such option:
+# ``fvi: `--<option>` needs <what>.`` What it needs is what the option's
+# usage line calls its value.
+#
+
+$ fvi --read-format --read-value=1
+--
+stderr:
+fvi: `--read-format` needs a format.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format --read-value=1
+--
+stderr:
+fvi: `--write-format` needs a format.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --arg-format --read-value=1
+--
+stderr:
+fvi: `--arg-format` needs a format.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-from --read-value=1
+--
+stderr:
+fvi: `--read-from` needs a path.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-value --read-value=1
+--
+stderr:
+fvi: `--read-value` needs a value.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --load-from --read-value=1
+--
+stderr:
+fvi: `--load-from` needs a path.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-to --read-value=1
+--
+stderr:
+fvi: `--write-to` needs a path.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --append-to --read-value=1
+--
+stderr:
+fvi: `--append-to` needs a path.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --default-hash --read-value=1
+--
+stderr:
+fvi: `--default-hash` needs a name.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --atomic-writes --read-value=1
+--
+stderr:
+fvi: `--atomic-writes` needs a mode.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty-color --read-value=1
+--
+stderr:
+fvi: `--tty-color` needs a mode.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty-color-mode --read-value=1
+--
+stderr:
+fvi: `--tty-color-mode` needs a mode.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty-color-palette --read-value=1
+--
+stderr:
+fvi: `--tty-color-palette` needs a record.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --tty-width --read-value=1
+--
+stderr:
+fvi: `--tty-width` needs an integer from 50 through 1000.
+Try `fvi --help`.
+--
+exit 2

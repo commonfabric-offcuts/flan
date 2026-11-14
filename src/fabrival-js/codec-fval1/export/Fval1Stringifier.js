@@ -10,9 +10,11 @@ import { Fval1Writer } from '#x/Fval1Writer';
  * `fval1:` prefix. The text comes either plain
  * ({@link Fval1Stringifier.stringify}) or as a sequence of spans
  * ({@link Fval1Stringifier.spans}), each a piece of text with its kind, which a
- * renderer may style. Both lay the value out with an {@link Fval1Writer},
- * which writes to an {@link IntfOutputSink}; the two differ only in the sink
- * they give it, so the plain path builds no spans at all.
+ * renderer may style; or it goes into a sink the caller gives
+ * ({@link Fval1Stringifier.write}), such as one that passes it on as it is
+ * made. Each lays the value out with an {@link Fval1Writer}, which writes to an
+ * {@link IntfOutputSink}; they differ only in the sink they give it, so the
+ * plain path builds no spans at all.
  *
  * FVAL1 is strict: a value with a tag outside its syntax (an instance tagged
  * `widget`, `core.Globals`, or `"Odd Tag"`, none a type tag; a hash tagged
@@ -82,6 +84,28 @@ export class Fval1Stringifier {
 
     Fval1Stringifier.#write(value, format, out);
     return out.spans;
+  }
+
+  /**
+   * Writes a value in the given format into a sink: what
+   * {@link Fval1Stringifier.stringify} and {@link Fval1Stringifier.spans} make,
+   * written to the sink as it is made, with no trailing newline. With a sink
+   * that passes its text on (`TextPassSink`, `AnsiPassSink`), the text goes
+   * out as it is made, and a value that cannot be written has had the text
+   * before the point of failure written.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} format The format name, one of {@link #FORMATS}.
+   * @param {IntfOutputSink} out Where to write.
+   * @throws {FabrivalRuntimeError} Thrown if the value has a tag outside its
+   *   syntax, or nests too deep.
+   */
+  static write(value, format, out) {
+    if (typeof out?.emit !== 'function') {
+      throw FabrivalArgumentError.mustBe('out', 'IntfOutputSink');
+    }
+
+    Fval1Stringifier.#write(value, format, out);
   }
 
   /**

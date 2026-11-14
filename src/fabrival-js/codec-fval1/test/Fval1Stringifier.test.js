@@ -7,7 +7,7 @@ import {
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
-import { Span, SpanKind } from '@this/output';
+import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { Base64Url, FormatLimits, StringUtil } from '@this/util';
 
 // A value as Flan reads it, which may have tags FVAL1 cannot carry.
@@ -678,5 +678,61 @@ describe('nesting depth', () => {
   test('throws a runtime error for a value far past the limit as quickly', () => {
     expect(() => Fval1Stringifier.stringify(nest(array, ONE, 100_000)))
       .toThrow(TOO_DEEP);
+  });
+});
+
+describe('write()', () => {
+  const VALUES = [
+    '1', '"x\\ny"', '[]', '[1, [2, void * 3, 4], { a: @b }]',
+    '#Thing@1 { z: 1., a: [#0x[0102], #0b64[fid1: AAAA]] }',
+    `#0x[${'ab'.repeat(100)}]`
+  ];
+
+  test.each(Fval1Stringifier.FORMATS)('writes into a sink what `stringify()` and `spans()` make, in format %s', (format) => {
+    for (const text of VALUES) {
+      const value  = Fval1Parser.parseOne(text);
+      const whole  = new TextSink();
+      const spans  = new SpanSink();
+      const passed = [];
+      const pass   =
+        new TextPassSink((t) => passed.push(t), { batchLength: 5 });
+
+      Fval1Stringifier.write(value, format, whole);
+      Fval1Stringifier.write(value, format, spans);
+      Fval1Stringifier.write(value, format, pass);
+      pass.end();
+
+      expect(whole.text).toBe(Fval1Stringifier.stringify(value, format));
+      expect(spans.spans).toStrictEqual(Fval1Stringifier.spans(value, format));
+      expect(passed.join('')).toBe(whole.text);
+    }
+  });
+
+  test('checks its format', () => {
+    expect(() => Fval1Stringifier.write(new FabricInt(1n), 'florp', new TextSink()))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('has written the text before the point of failure, through a sink that passes it on', () => {
+    // The most levels FVAL1 reads, in one more.
+    const max  = FormatLimits.MAX_DEPTH;
+    const deep = new FabricArray(
+      [Fval1Parser.parseOne(`${'['.repeat(max)}${']'.repeat(max)}`)]);
+
+    const passed = [];
+    const pass   = new TextPassSink((t) => passed.push(t), { batchLength: 64 });
+
+    expect(() => Fval1Stringifier.write(deep, 'compact', pass))
+      .toThrow(FabrivalRuntimeError);
+    pass.flush();
+    expect(passed.join('')).toBe('['.repeat(FormatLimits.MAX_DEPTH));
+
+    const tagged = [];
+    const out    = new TextPassSink((t) => tagged.push(t));
+
+    expect(() => Fval1Stringifier.write(program('[1, #"Odd Tag"(2)]'),
+      'compact', out)).toThrow(FabrivalRuntimeError);
+    out.flush();
+    expect(tagged.join('')).toBe('[1,');
   });
 });

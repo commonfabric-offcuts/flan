@@ -630,8 +630,11 @@ record value parenthesized (`lang-construction-read`); and `fvi`'s
 per-value loop (`@this/fvi`), run in-process over a document's FVAL1 bytes as
 stdin, with every identifier string written as a symbol, evaluating `value`
 against each value and writing each result compact (`fvi-fval1-compact`) or
-indented (`fvi-fval1-indented`), timing all of `fvi`'s work but the system
-calls.
+indented (`fvi-fval1-indented`), each made whole and then written, and the
+same written as it is made (`--atomic-writes=off`; `fvi-incremental-compact`
+and `fvi-incremental-indented`, named apart so that a `--warm` or `--only` of
+`fval1-` does not run them beside the others), timing all of `fvi`'s work but
+the system calls.
 Hashing with `.hash` (`@this/hash-fid1`, as `hash-fid1`) is another, timed
 over the values read back from compact FVAL1 (whose megabytes it reports),
 each value of a stream hashed on its own, as `fvi` hashes them.
@@ -744,35 +747,39 @@ scripts/dev-bench --cli [--build] [--runs=<n>] [--size=<MB>] \
     [--only=<text>] [--keep]
 ```
 
-The CLI bench runs the built `fvi` executables as child processes, to show
-what the in-process cases cannot, since those make no system calls: what
-the reads and writes themselves cost, how many there are, and when results
-go out. The executables are `out/fabrival-js/bin/fvi.js` under Node (`node`)
-and the standalone `out/node-sea/fvi` (`sea`, skipped with a note if not
-built); `--build` runs `scripts/dev-build --js --sea` first. The inputs are
-generated once per run into `out/cli-bench-<random>/` (removed afterward
-unless `--keep`), written as the in-process `fvi` cases write theirs, every
-identifier string a symbol: the stream document's small values, repeated to
-about `--size` megabytes (default 10), in compact FVAL1 (`stream`) and in
-FVJ1 (`stream-fvj1`), and the record-heavy document's records, repeated to
-about the same size, as one value (`records`). A case is named
-`<executable>/<input>/<from>-<to>/<format>`: the input arrives on stdin from
-the file (`file`), through `cat <file> |` (`pipe`), or by `--read-from`
-(`readfrom`); the output goes to `/dev/null` (`null`), a regular file
-(`file`), or `| cat > /dev/null` (`pipe`); the writer is the default
-(`indented`) or `--write-format=compact`. The combinations are those with
+The CLI bench runs the built `fvi` executables as child processes, to show what
+the in-process cases cannot, since those make no system calls: what the reads
+and writes themselves cost, how many there are, and when results go out. The
+executables are `out/fabrival-js/bin/fvi.js` under Node (`node`) and the
+standalone `out/node-sea/fvi` (`sea`, skipped with a note if not built);
+`--build` runs `scripts/dev-build --js --sea` first. The inputs are generated
+once per run into `out/cli-bench-<random>/` (removed afterward unless `--keep`),
+written as the in-process `fvi` cases write theirs, every identifier string a
+symbol: the stream document's small values, repeated to about `--size` megabytes
+(default 10), in compact FVAL1 (`stream`) and in FVJ1 (`stream-fvj1`), and the
+record-heavy document's records, repeated to about the same size, as one value
+(`records`). A case is named `<executable>/<input>/<from>-<to>/<format>`: the
+input arrives on stdin from the file (`file`), through `cat <file> |` (`pipe`),
+or by `--read-from` (`readfrom`); the output goes to `/dev/null` (`null`), a
+regular file (`file`), or `| cat > /dev/null` (`pipe`); the writer is the
+default (`indented`) or `--write-format=compact`, each value made whole and then
+written (the default when the output is not a terminal) or, with `-incremental`
+(`--atomic-writes=off`), written as it is made. The combinations are those with
 distinct code paths, not the whole product; `src/tester/bench/CliBenchCase.js`
 lists them and states what each is for. `<executable>/startup` runs `fvi`
 reading nothing: the fixed cost every other run includes. Each case runs
-`--runs` times (default 3), after one warm-up run per executable, and
-reports the median as megabytes of input per second, values per second
-(every value counts, however deeply nested), and milliseconds per run, with
-the least and greatest time, and the median peak resident set size of the
-`fvi` process alone, measured by `/usr/bin/time` (`-l` on macOS, GNU `-v` on
-Linux; elsewhere it is not reported). Last, `<executable>/latency` feeds
-`cat | fvi --write-format=compact` five values, 200 milliseconds apart, and
-reports the milliseconds from writing each to reading its result. `--only`
-selects cases by name, as in the in-process bench.
+`--runs` times (default 3), after one warm-up run per executable, and reports
+the median as megabytes of input per second, values per second (every value
+counts, however deeply nested), and milliseconds per run, with the least and
+greatest time, and the median peak resident set size of the `fvi` process alone,
+measured by `/usr/bin/time` (`-l` on macOS, GNU `-v` on Linux; elsewhere it is
+not reported). Last, `<executable>/latency` feeds `cat | fvi
+--write-format=compact` five values, 200 milliseconds apart, and reports the
+milliseconds from writing each to reading its result. And
+`<executable>/first-byte/<format>` writes the `records` input's one value to a
+pipe in each format, made whole and incrementally, and reports the median
+milliseconds from starting `fvi` to reading the first byte of its output, and to
+its end. `--only` selects cases by name, as in the in-process bench.
 
 To read it: the first line is the load average at the start, and on a busy
 machine the numbers move together from run to run, so compare cases within
@@ -783,7 +790,9 @@ per megabyte means a cost per value, such as per-symbol work. A latency
 under a few milliseconds means each result goes out as soon as its value is
 read; tens to hundreds mean input is polled; delays that shrink by 200
 toward the last, with no startup result, mean results are held until the
-input ends.
+input ends. A first byte that comes at about the end means the value's text
+was made whole first; one well before it, that the text went out as it was
+made.
 
 To see where one run of `fvi` uses memory,
 `src/tester/bench/run-fvi-memory.js` runs `fvi` in-process over an input

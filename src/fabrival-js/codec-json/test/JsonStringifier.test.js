@@ -4,7 +4,7 @@ import {
   FabricArray, FabricFloat, FabricGlobals, FabricRecord, FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Span, SpanKind } from '@this/output';
+import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FormatLimits } from '@this/util';
 
 const write = (literal) =>
@@ -282,5 +282,44 @@ describe('nesting depth', () => {
   test('throws a runtime error for a value far past the limit as quickly', () => {
     expect(() => JsonStringifier.stringify(nest(record, ONE, 100_000)))
       .toThrow(TOO_DEEP);
+  });
+});
+
+describe('JsonStringifier.write()', () => {
+  test.each(JsonStringifier.FORMS)('writes into a sink what `stringify()` and `spans()` make, in form %s', (form) => {
+    for (const text of ['1.', '"x\\ny"', '[1., [true, null], { a: "b", c: [] }]']) {
+      const value  = Fval1Parser.parseOne(text);
+      const whole  = new TextSink();
+      const spans  = new SpanSink();
+      const passed = [];
+      const pass   =
+        new TextPassSink((t) => passed.push(t), { batchLength: 5 });
+
+      JsonStringifier.write(value, form, whole);
+      JsonStringifier.write(value, form, spans);
+      JsonStringifier.write(value, form, pass);
+      pass.end();
+
+      expect(whole.text).toBe(JsonStringifier.stringify(value, form));
+      expect(spans.spans).toStrictEqual(JsonStringifier.spans(value, form));
+      expect(passed.join('')).toBe(whole.text);
+    }
+  });
+
+  test('checks its form', () => {
+    const value = Fval1Parser.parseOne('1.');
+
+    expect(() => JsonStringifier.write(value, 'florp', new TextSink()))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('has written the text before the point of failure, through a sink that passes it on', () => {
+    const passed = [];
+    const pass   = new TextPassSink((t) => passed.push(t));
+
+    expect(() => JsonStringifier.write(Fval1Parser.parseOne('[1., 2]'),
+      'compact', pass)).toThrow(FabrivalRuntimeError);
+    pass.flush();
+    expect(passed.join('')).toBe('[1,');
   });
 });

@@ -26,6 +26,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `CommandLine.js`: the partial command recognizer for the in-process run,
     reading the one shape of command line that `conformance/README.md`
     documents for it.
+  * `InProcessRun.js`: the runner of a recognized command for the in-process
+    run, through the library's `Fvi.run()` with a case file's file sections as
+    its inputs, built over the library the caller has.
   * `CaseWriter.js`: writer of case files, for the tools that generate them.
   * `CaseUpdater.js`: rewrites a case file's expectations from the outcomes
     `run-cli.js --update` observes. `Inexpressible.js` is the error it throws

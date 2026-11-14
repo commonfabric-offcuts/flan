@@ -6,7 +6,7 @@ import {
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
-import { Span } from '@this/output';
+import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { Base64Url } from '@this/util';
 
 const compact = (value) =>
@@ -159,5 +159,34 @@ describe('DebugStringifier nesting depth', () => {
       .toBe((2 * count) + 1);
     expect(DebugStringifier.spans(value, DebugStringifier.COMPACT)
       .map((sp) => sp.text).join('')).toBe(compact(value));
+  });
+});
+
+describe('DebugStringifier.write()', () => {
+  test.each(DebugStringifier.FORMATS)('writes into a sink what `stringify()` and `spans()` make, in format %s', (format) => {
+    for (const text of ['1', '[1, #"Odd Tag"(2), { a: @b }]']) {
+      const value  = program(text);
+      const whole  = new TextSink();
+      const spans  = new SpanSink();
+      const passed = [];
+      const pass   =
+        new TextPassSink((t) => passed.push(t), { batchLength: 5 });
+
+      DebugStringifier.write(value, format, whole);
+      DebugStringifier.write(value, format, spans);
+      DebugStringifier.write(value, format, pass);
+      pass.end();
+
+      expect(whole.text).toBe(DebugStringifier.stringify(value, format));
+      expect(spans.spans).toStrictEqual(DebugStringifier.spans(value, format));
+      expect(passed.join('')).toBe(whole.text);
+    }
+  });
+
+  test('checks its format', () => {
+    const value = program('1');
+
+    expect(() => DebugStringifier.write(value, 'florp', new TextSink()))
+      .toThrow(FabrivalArgumentError);
   });
 });

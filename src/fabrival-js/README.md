@@ -62,7 +62,8 @@ order, each depending only on those before it:
 * `output/` (`@this/output`): the format-neutral writing machinery:
   `IntfOutputSink`, which every writer lays a value out through, with
   `TextSink` (plain text) and `SpanSink` (`Span`s, each a `SpanKind` plus
-  text) behind it; `AnsiRenderer`, which
+  text) behind it, and the sinks that pass the text on as it is made,
+  `TextPassSink` (plain) and `AnsiPassSink` (rendered); `AnsiRenderer`, which
   colors spans with ANSI SGR sequences at a depth of `ansi16`, `xterm256`, or
   `rgb` through a `Palette` of `Style`s (`Color` plus bold or dim), as the
   manual's `fvi/fvi-tty.md` specifies.

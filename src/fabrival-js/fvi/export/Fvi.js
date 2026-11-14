@@ -2,7 +2,6 @@ import { FabrivalArgumentError } from '@this/fabrival';
 
 import { Exit } from '#p/Exit';
 import { FviRunner } from '#p/FviRunner';
-import { OutputBuffer } from '#p/OutputBuffer';
 
 /**
  * The `fvi` command-line tool, per `docs/manual/fvi/README.md`, as a function
@@ -39,15 +38,20 @@ export class Fvi {
    *   (the terminal's width, or `null`); `env` (the environment variables,
    *   for color detection and `globals.env`); `queryBackground()` (asks the
    *   terminal for its background color, returning `{ r, g, b }` or `null`;
-   *   called only when
-   *   stdout is a terminal); `write(fd, text)` (writes to stdout, `1`, or
-   *   stderr, `2`); and `openSource(path)`, which opens an input (`-` for
-   *   stdin) as `{ read(buffer), close() }`, `read` filling the start of a
-   *   `Uint8Array` and returning how many bytes it read (`0` at the end), or
-   *   throws an `Error` whose message says why it could not be opened.
-   *   Stdout is written in batches, each `write()` carrying many results
-   *   (see {@link #bufferedIo}), and all of it before `run()` returns or
-   *   throws.
+   *   called only when stdout is the output and a terminal); `write(fd,
+   *   text)` (writes to stdout, `1`, or stderr, `2`); `openSource(path)`,
+   *   which opens an input (`-` for stdin) as `{ read(buffer), close() }`,
+   *   `read` filling the start of a `Uint8Array` and returning how many bytes
+   *   it read (`0` at the end), or throws an `Error` whose message says why it
+   *   could not be opened; and `openOutput(path, append)`, which opens a file
+   *   for the results of `--write-to` (emptied first) or, with `append`,
+   *   `--append-to` (its contents kept), creating it if absent, as `{
+   *   write(text), close(), isTTY, columns, queryBackground() }` (the last
+   *   three as for stdout, `queryBackground()` asking that terminal; all
+   *   three optional, for a file that is no terminal), or throws an `Error`
+   *   as `openSource()` does. The output is written in batches, each
+   *   `write()` carrying many results, and all of it before `run()` returns
+   *   or throws.
    * @returns {number} The exit status.
    */
   static run(args, io) {
@@ -60,57 +64,19 @@ export class Fvi {
       throw FabrivalArgumentError.mustBe('io.argv', 'Array<string>');
     }
 
-    const output = new OutputBuffer(
-      (text) => io.write(1, text), Fvi.OUTPUT_BUFFER_SIZE);
+    let runner = null;
 
     try {
-      return FviRunner.fromArgs(args, Fvi.#bufferedIo(io, output)).run();
+      runner = FviRunner.fromArgs(args, io, Fvi.OUTPUT_BUFFER_SIZE);
+      return runner.run();
     } catch (e) {
       if (e instanceof Exit) {
         return e.status;
       }
       throw e;
     } finally {
-      output.flush();
+      runner?.finish();
     }
-  }
-
-  /**
-   * Makes the I/O environment that a run does its I/O through: the given one,
-   * with stdout held in an {@link OutputBuffer} and written in batches. We
-   * flush the held output before each read of an input, so that whoever
-   * reads the output sees the results of all the input read so far, whether
-   * or not more is on its way; and before writing anything to stderr, so
-   * that the results before an error message come before it. ({@link Fvi.run}
-   * flushes it at the end, however the run ends.)
-   *
-   * @param {object} io The I/O environment.
-   * @param {OutputBuffer} output The buffer for stdout.
-   * @returns {object} The buffered I/O environment.
-   */
-  static #bufferedIo(io, output) {
-    const write = (fd, text) => {
-      if (fd === 1) {
-        output.write(text);
-      } else {
-        output.flush();
-        io.write(fd, text);
-      }
-    };
-
-    const openSource = (path) => {
-      const input = io.openSource(path);
-
-      return Object.freeze({
-        read: (buffer) => {
-          output.flush();
-          return input.read(buffer);
-        },
-        close: () => input.close()
-      });
-    };
-
-    return Object.freeze({ ...io, write, openSource });
   }
 
   static {

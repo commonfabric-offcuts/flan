@@ -10,7 +10,11 @@
  * `<executable>/startup`, for the run that reads nothing), where `<from>` is
  * `file` (stdin redirected from the input file), `pipe` (`cat <file> |`), or
  * `readfrom` (`--read-from=<file>`), and `<to>` is `null` (stdout to
- * `/dev/null`), `file` (to a regular file), or `pipe` (`| cat > /dev/null`).
+ * `/dev/null`), `file` (to a regular file), or `pipe` (`| cat > /dev/null`);
+ * and `<format>` is `indented` (the default writer), `compact`
+ * (`--write-format=compact`), or either with `-incremental`
+ * (`--atomic-writes=off`, so that each value's text is written as it is made
+ * rather than made whole first; the default, away from a terminal, is `on`).
  */
 export class CliBenchCase {
   /** @type {string} The name. */
@@ -199,6 +203,15 @@ export class CliBenchCase {
    * * `stream-fvj1/file-null/indented`: the FVJ1 reader.
    * * `records/file-null/indented` and `records/file-file/compact`: one large
    *   value, so that the cost per byte shows apart from the cost per value.
+   * * `stream/file-file/indented-incremental` and
+   *   `stream/file-file/compact-incremental`: each value written as it is
+   *   made, beside the `stream/file-file` cases, which make each whole first,
+   *   so that a cost per value of the incremental path shows.
+   * * `records/file-file/indented`, `records/file-file/indented-incremental`,
+   *   and `records/file-file/compact-incremental`: one large value written as
+   *   it is made, beside the same made whole, so that the cost per byte of the
+   *   incremental path shows (and, in the peak memory, the whole text it does
+   *   not hold).
    */
   static #COMBINATIONS = Object.freeze([
     ['stream', 'file', 'null', 'indented'],
@@ -208,8 +221,21 @@ export class CliBenchCase {
     ['stream', 'file', 'file', 'compact'],
     ['stream-fvj1', 'file', 'null', 'indented'],
     ['records', 'file', 'null', 'indented'],
-    ['records', 'file', 'file', 'compact']
+    ['records', 'file', 'file', 'compact'],
+    ['stream', 'file', 'file', 'indented-incremental'],
+    ['stream', 'file', 'file', 'compact-incremental'],
+    ['records', 'file', 'file', 'indented'],
+    ['records', 'file', 'file', 'indented-incremental'],
+    ['records', 'file', 'file', 'compact-incremental']
   ].map((c) => Object.freeze(c)));
+
+  /**
+   * @type {ReadonlyArray<string>} The write formats, each the name of a
+   * case's last part: see {@link CliBenchCase.writeArgsOf}.
+   */
+  static FORMATS = Object.freeze([
+    'indented', 'compact', 'indented-incremental', 'compact-incremental'
+  ]);
 
   /**
    * Gets the names of the inputs some cases read, in {@link
@@ -249,9 +275,7 @@ export class CliBenchCase {
         const readArgs  = (input === 'stream-fvj1')
           ? ['--read-format=fvj1']
           : [];
-        const writeArgs = (format === 'compact')
-          ? ['--write-format=compact']
-          : [];
+        const writeArgs = CliBenchCase.writeArgsOf(format);
 
         result.push(new CliBenchCase({
           name: `${executable}/${input}/${from}-${to}/${format}`,
@@ -276,6 +300,25 @@ export class CliBenchCase {
    */
   static selected(cases, only) {
     return cases.filter((c) => c.name.includes(only));
+  }
+
+  /**
+   * Gets the arguments to `fvi` that select a write format: `compact` adds
+   * `--write-format=compact` to the default (`indented`), and `-incremental`
+   * adds `--atomic-writes=off`.
+   *
+   * @param {string} format The format, one of {@link CliBenchCase.FORMATS}.
+   * @returns {Array<string>} The arguments.
+   */
+  static writeArgsOf(format) {
+    if (!CliBenchCase.FORMATS.includes(format)) {
+      throw new Error(`Unknown format: ${format}`);
+    }
+
+    return [
+      ...(format.startsWith('compact') ? ['--write-format=compact'] : []),
+      ...(format.endsWith('-incremental') ? ['--atomic-writes=off'] : [])
+    ];
   }
 
   /**

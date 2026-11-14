@@ -30,12 +30,13 @@ The top level groups the areas by what their cases are mostly about:
   such as quoted and unversioned tags (`flan/instanceTags/`, `flan/hashTags/`)
   and expression text (`flan/expressionInput/`). Such a text appears both as a
   program, evaluated successfully, and as FVAL1 input, a syntax error.
-* `cli/` holds the areas for `fvi` as a program: read modes and sources,
-  loading the program from a file (`cli/loadFrom/`), encoding errors, usage
-  errors, source names in errors, `--help` and
-  `--version`, output through a pipe (`cli/output/`), and the terminal as a device (`cli/tty/`: the `--tty-*`
-  options, so color at each depth and mode, palettes, width, the right
-  margin, the border, and wrapping).
+* `cli/` holds the areas for `fvi` as a program: read modes and sources, loading
+  the program from a file (`cli/loadFrom/`), encoding errors, usage errors,
+  source names in errors, `--help` and `--version`, output through a pipe
+  (`cli/output/`), results written to a file (`cli/outputFiles/`), each result
+  written whole or as it is made (`cli/atomicWrites/`), and the terminal as a
+  device (`cli/tty/`: the `--tty-*` options, so color at each depth and mode,
+  palettes, width, the right margin, the border, and wrapping).
 * `labs/` holds everything imported from the Common Fabric
   [`labs`](https://github.com/commonfabric/labs) project: the generated areas
   `labs/fvj1Fixture/` and `labs/hashFixture/`, beside the fixture copies
@@ -272,15 +273,17 @@ command lines of exactly this shape, and no other:
 [<NAME>=<value> ...] fvi [<argument> ...] [< <name>] [| quote]
 ```
 
-with arguments plain words or quoted the shell's way (`'...'` literal;
-`"..."` with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping
-the next character outside quotes; a backslash and line break joining a
-continued command dropped, as the shell drops them), and nothing of the shell
-beyond that: no expansion, no other command or pipe, no other redirect. That
-run passes a recognized command to the library's own `Fvi.run()`, the same
-code the CLI runs, with the file sections as its inputs. It skips a command
-outside that shape, which is checked only through the shell; the tools which
-generate case files write only recognized commands, so that run covers the
+with arguments plain words or quoted the shell's way (`'...'` literal; `"..."`
+with `\"`, `\\`, `\$`, and ``\` `` as escapes; a backslash escaping the next
+character outside quotes; a backslash and line break joining a continued command
+dropped, as the shell drops them), and nothing of the shell beyond that: no
+expansion, no other command or pipe, no other redirect. That run passes a
+recognized command to the library's own `Fvi.run()`, the same code the CLI runs,
+with the file sections as its inputs. It writes no files: a file named by
+`--write-to` or `--append-to` cannot be opened there, and a case that writes one
+shows its contents with `cat`, which is checked only through the shell. It skips
+a command outside that shape, which is checked only through the shell; the tools
+which generate case files write only recognized commands, so that run covers the
 whole generated suite.
 
 ## Running

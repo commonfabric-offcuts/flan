@@ -1,0 +1,168 @@
+#
+# `--atomic-writes=on` and `--atomic-writes=off` write the same text for every
+# value that is written: in every write format, in both layouts, plain and
+# colored, wrapped lines and their continuations included. With `off`,
+# colored output is rendered a line at a time, and each line comes out as the
+# whole value's rendering has it.
+#
+
+values.fval:
+{ a: [1, "x"], b: #0x[0102] }
+"two\nlines"
+["abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"]
+#Thing@1 {
+  blob: #0x[000102030405060708090a0b0c0d0e0f
+    101112131415161718191a1b1c1d1e1f2021],
+  h: #0b64[fid1: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gIQ],
+  s: @sym
+}
+--
+
+json.json:
+{ "a": [1.5, "x"], "b": null }
+"two\nlines"
+["abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij", true]
+--
+
+long.fval:
+["abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"]
+--
+
+framed.fval:
+{ rightMargin: { background: "white" }, border: {} }
+--
+
+pair.fval:
+{ a: [1, "x"], b: #0x[0102] }
+"two\nlines"
+--
+
+indented.fval:
+{
+  a: [
+    1,
+    "x"
+  ],
+  b: #0x[0102]
+}
+"two\nlines"
+--
+
+$ fvi --atomic-writes=on < pair.fval
+-- < indented.fval
+
+$ fvi --atomic-writes=off < pair.fval
+-- < indented.fval
+
+$ fvi --atomic-writes=on --write-format=compact < pair.fval
+{a:[1,"x"],b:#0x[0102]}
+"two\nlines"
+--
+
+$ fvi --atomic-writes=off --write-format=compact < pair.fval
+{a:[1,"x"],b:#0x[0102]}
+"two\nlines"
+--
+
+$ fvi --atomic-writes=on --tty-color=on:ansi16 --write-format=compact \
+  < pair.fval | quote
+"{\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m\"x\"\e[0m],\e[1;31mb\e[0m:\e[1;90m\
+#0x\e[0m[\e[35m0102\e[0m]}\n\e[32m\"two\\nlines\"\e[0m\n"
+--
+
+$ fvi --atomic-writes=off --tty-color=on:ansi16 --write-format=compact \
+  < pair.fval | quote
+"{\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m\"x\"\e[0m],\e[1;31mb\e[0m:\e[1;90m\
+#0x\e[0m[\e[35m0102\e[0m]}\n\e[32m\"two\\nlines\"\e[0m\n"
+--
+
+#
+# A line wrapped at the width, its continuation hung at its indentation.
+#
+$ fvi --atomic-writes=on --tty-color=on:ansi16 --tty-width=50 < long.fval \
+  | quote
+"[\n  \e[32m\"abcdefghijabcdefghijabcdefghijabcdefghijabcdef\e[0m\e[2;33m\
+\\\e[0m\n  \e[32mghijabcdefghij\"\e[0m\n]\n"
+--
+
+$ fvi --atomic-writes=off --tty-color=on:ansi16 --tty-width=50 < long.fval \
+  | quote
+"[\n  \e[32m\"abcdefghijabcdefghijabcdefghijabcdefghijabcdef\e[0m\e[2;33m\
+\\\e[0m\n  \e[32mghijabcdefghij\"\e[0m\n]\n"
+--
+
+#
+# Every write format, both layouts, plain and colored (with a right margin
+# and a border, at a width that wraps): the two settings write the same
+# bytes, as `cmp` finds.
+#
+$ for format in fval1 fval1:compact fval1:prefixed fval1:compact,prefixed \
+    fvj1 debug debug:compact; do \
+    for color in off on:ansi16 on:xterm256 on:rgb; do \
+      cmp <(fvi --atomic-writes=on --write-format=$format \
+              --tty-color=$color --tty-width=50 \
+              --tty-color-palette=@framed.fval \
+              < values.fval) \
+          <(fvi --atomic-writes=off --write-format=$format \
+              --tty-color=$color --tty-width=50 \
+              --tty-color-palette=@framed.fval \
+              < values.fval) \
+        && echo "same: $format $color"; \
+    done; \
+  done
+same: fval1 off
+same: fval1 on:ansi16
+same: fval1 on:xterm256
+same: fval1 on:rgb
+same: fval1:compact off
+same: fval1:compact on:ansi16
+same: fval1:compact on:xterm256
+same: fval1:compact on:rgb
+same: fval1:prefixed off
+same: fval1:prefixed on:ansi16
+same: fval1:prefixed on:xterm256
+same: fval1:prefixed on:rgb
+same: fval1:compact,prefixed off
+same: fval1:compact,prefixed on:ansi16
+same: fval1:compact,prefixed on:xterm256
+same: fval1:compact,prefixed on:rgb
+same: fvj1 off
+same: fvj1 on:ansi16
+same: fvj1 on:xterm256
+same: fvj1 on:rgb
+same: debug off
+same: debug on:ansi16
+same: debug on:xterm256
+same: debug on:rgb
+same: debug:compact off
+same: debug:compact on:ansi16
+same: debug:compact on:xterm256
+same: debug:compact on:rgb
+--
+
+$ for format in json json:compact jsonc jsonc:prefixed \
+    jsonc:compact,prefixed; do \
+    for color in off on:ansi16 on:rgb; do \
+      cmp <(fvi --atomic-writes=on --write-format=$format \
+              --tty-color=$color --tty-width=50 < json.json) \
+          <(fvi --atomic-writes=off --write-format=$format \
+              --tty-color=$color --tty-width=50 < json.json) \
+        && echo "same: $format $color"; \
+    done; \
+  done
+same: json off
+same: json on:ansi16
+same: json on:rgb
+same: json:compact off
+same: json:compact on:ansi16
+same: json:compact on:rgb
+same: jsonc off
+same: jsonc on:ansi16
+same: jsonc on:rgb
+same: jsonc:prefixed off
+same: jsonc:prefixed on:ansi16
+same: jsonc:prefixed on:rgb
+same: jsonc:compact,prefixed off
+same: jsonc:compact,prefixed on:ansi16
+same: jsonc:compact,prefixed on:rgb
+--

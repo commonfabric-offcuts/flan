@@ -131,15 +131,18 @@ alike (see [nesting depth](#nesting-depth)).
   construction.
 * **Writing text.** FVAL1, FVJ1, and JSON (and so JSONC) are written to the same
   512 levels, counted as each format's reader counts them, so that whatever is
-  written reads back. A value nested deeper is a runtime error, reported before
-  any of its text is written:
-  `Cannot write the value: nesting too deep: more than 512 levels.` (and `fvi`
-  ends with status `1`, after the results before it). The `debug` form, which is
-  never read back, has no limit. The writers are recursive: writing a value at
-  the limit takes up to about a third of the engine's default call stack (FVJ1,
-  for records it escapes with `/object`; FVAL1 and JSON, about a tenth), so the
-  limit holds when the writer is called with at least that much of the stack
-  free, as from a program's top level.
+  written reads back. A value nested deeper is a runtime error: `Cannot write
+  the value: nesting too deep: more than 512 levels.` (and `fvi` ends with
+  status `1`, after the results before it). With `--atomic-writes=on` (the
+  default when the output is not a terminal), it is reported before any of the value's text
+  is written; with `off`, after the text of the levels within the limit (see
+  [atomic and incremental
+  writing](./fvi/README.md#atomic-and-incremental-writing)). The `debug` form,
+  which is never read back, has no limit. The writers are recursive: writing a
+  value at the limit takes up to about a third of the engine's default call
+  stack (FVJ1, for records it escapes with `/object`; FVAL1 and JSON, about a
+  tenth), so the limit holds when the writer is called with at least that much
+  of the stack free, as from a program's top level.
 * **Flan programs.** A literal in a program is read as FVAL1 text is, so a
   literal whose containers nest past 512 levels within it is the same syntax
   error. Nesting through a construction's parts or through parentheses is not
@@ -153,7 +156,9 @@ alike (see [nesting depth](#nesting-depth)).
   so is a writer called with less of the stack free than it needs. Past the
   bound, the run ends with the engine's own error, as the engine reports it:
   V8's is usually `RangeError: Maximum call stack size exceeded`, and
-  sometimes a `SyntaxError` about a regular expression.
+  sometimes a `SyntaxError` about a regular expression. With
+  `--atomic-writes=off`, a value whose writing ends that way has had its
+  text before that point written, and a newline after it.
 
 | Nesting | Deepest that works |
 |---------|--------------------|
@@ -196,13 +201,18 @@ value built through the library, on the same engine as the binary.
   when written compact, and about 21 times when written indented: the array
   of records above, 9.5 MB of compact FVAL1, reads and writes back in about
   250 MiB with `--write-format=compact`, and about 260 MiB indented, as
-  measured with the standalone binary on Node 26.12. The value's written
-  text is made whole before any of it is written, and is held, until it is
-  written, at about a byte per character (two in a stretch of text with a
-  character outside Latin-1): about a twentieth of what the run takes beyond
+  measured with the standalone binary on Node 26.12, with
+  `--atomic-writes=on` (the default when the output is not a terminal). There the value's
+  written text is made whole before any of it is written, and is held, until
+  it is written, at about a byte per character (two in a stretch of text with
+  a character outside Latin-1): about a twentieth of what the run takes beyond
   the start when written compact, and about a fourteenth when written
   indented. The value and the input text it keeps take about half, and most
   of the rest is memory the engine has taken and not yet reclaimed or used.
+  With `--atomic-writes=off`, the text is written as it is made, in batches
+  of about 64 Ki characters, and is never held whole: the same value reads
+  and writes back in about 232 MiB written compact and 235 MiB indented,
+  about twice its text less than with `on`.
 * **A single long token.** A string literal, a run of hex or base64 digits in a
   `blob` or `hash` value or an FVJ1 state, or an `int` literal is read in
   time and memory in proportion to its length: the heap grows by at most a few
@@ -231,18 +241,30 @@ value built through the library, on the same engine as the binary.
     `string:multi`, or a program with `--load-from`) is an error as soon as that
     much has been read: `Text too long: more than 536870888 UTF-16 code units.`
     (for input, a value error; for a program, a usage error).
-  * A value whose written text would be longer is a runtime error, reported
-    before any of it is written: `Cannot write the value: its text would be
-    more than 536870888 UTF-16 code units.` A string's escapes are made a
-    slice at a time, so a string dense with them is written in time and memory
-    in proportion to its length: 150 million newlines write as FVAL1 or JSON
-    in about 10 seconds and 1.8 GiB. A `blob` value is written as two hex
-    digits per byte in FVAL1 and as four base64 digits per three bytes in
-    FVJ1, so it is that error past about 268 million bytes as FVAL1 and about
-    402 million as FVJ1: one of 150 million bytes writes as compact FVAL1 in
-    about a second and 1.3 GiB, and as indented FVAL1 in about 3 seconds and
-    1.4 GiB, and one of 300 million is that error as FVAL1 and writes as FVJ1
-    in about 2 seconds and 2.1 GiB.
+  * With `--atomic-writes=on` (the default when the output is not a terminal), a value
+    whose written text would be longer is a runtime error, reported before any
+    of it is written: `Cannot write the value: its text would be more than
+    536870888 UTF-16 code units.` With `off`, the whole text is never held,
+    and a value's text has no such bound; a single piece of it that is made as
+    one string is still held to the bound, and is that error, reported after
+    the text before it (see [atomic and incremental
+    writing](./fvi/README.md#atomic-and-incremental-writing)). A string's
+    quoted text is one such piece. Its escapes are made a slice at a time, so
+    a string dense with them is written in time and memory in proportion to
+    its length: 150 million newlines write as FVAL1 or JSON in about 10
+    seconds and 1.8 GiB. A `blob` value is written as two hex digits per byte
+    in FVAL1 and as four base64 digits per three bytes in FVJ1, so it is that
+    error past about 268 million bytes as FVAL1 and about 402 million as FVJ1:
+    one of 150 million bytes writes as compact FVAL1 in about a second and 1.3
+    GiB, and as indented FVAL1 in about 3 seconds and 1.4 GiB, and one of 300
+    million is that error as FVAL1 and writes as FVJ1 in about 2 seconds and
+    2.1 GiB. With `off`, a `blob` value's digits are still one piece in
+    compact FVAL1 and in FVJ1, so those bounds hold there; in indented FVAL1
+    they are made a slice of lines at a time, so that the one of 300 million
+    bytes writes as indented FVAL1 in about 2.5 seconds and 1.5 GiB. Likewise
+    with `off`, an array of 270 strings of 2 million characters each writes
+    as compact FVAL1 (540 million characters) in about 1.5 seconds and 1.3
+    GiB, where with `on` it is that error.
 
   A string literal of 536,870,886 ASCII characters reads in about a second and
   1.2 GiB, and one of 2^27 code points outside the Basic Multilingual Plane, in

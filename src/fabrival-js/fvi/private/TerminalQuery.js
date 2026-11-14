@@ -14,11 +14,11 @@ import { TerminalReply } from '#p/TerminalReply';
  */
 
 /**
- * The one conversation `fvi` has with the controlling terminal: asking it
- * for its background color. We send the query to `/dev/tty` and read the
- * replies back from it, so neither stdin nor stdout need be the terminal. What
- * is sent, and how the bytes read back are sorted into replies and other
- * input, is {@link TerminalReply}; this class is the I/O around it.
+ * The one conversation `fvi` has with the controlling terminal: asking it for
+ * its background color. We send the query to `/dev/tty` and read the replies
+ * back from it, so neither stdin nor the output need be the terminal. What is
+ * sent, and how the bytes read back are sorted into replies and other input, is
+ * {@link TerminalReply}; this class is the I/O around it.
  *
  * We put the terminal in raw mode for the exchange (a reply has no newline,
  * so would never be delivered in line mode, and must not be echoed) and
@@ -83,13 +83,15 @@ export class TerminalQuery {
   static #WAIT_CELL = new Int32Array(new SharedArrayBuffer(4));
 
   /**
-   * Asks the controlling terminal for its background color, keeping any of
-   * the user's input that the exchange read, for stdin if stdin is the
-   * terminal.
+   * Asks the controlling terminal for its background color, on behalf of the
+   * terminal that `fvi`'s output goes to, keeping any of the user's input
+   * that the exchange read, for stdin if stdin is the terminal.
    *
+   * @param {number} outputFd The descriptor of the output, a terminal: stdout,
+   *   or the file named by `--write-to` or `--append-to`.
    * @returns {QueryResult} The color, and input for stdin.
    */
-  static queryBackground() {
+  static queryBackground(outputFd) {
     let fd;
 
     try {
@@ -126,7 +128,7 @@ export class TerminalQuery {
     }
 
     const { color, input } = TerminalReply.scan(bytes);
-    const forStdin         = TerminalQuery.#stdinIsTerminal();
+    const forStdin         = TerminalQuery.#stdinIsTerminal(outputFd);
 
     return { color, stdinInput: forStdin ? input : TerminalQuery.#EMPTY };
   }
@@ -198,29 +200,33 @@ export class TerminalQuery {
    *
    * The direct comparison does not work: a descriptor opened on `/dev/tty`
    * describes (to `fstat()`) the `/dev/tty` node itself, an indirection to
-   * "this process's controlling terminal," not the device behind it. So
-   * stdout stands in: the exchange happens only when stdout is a terminal,
-   * and the answer is only meaningful when that terminal is the controlling
-   * one (the color is for stdout's terminal, but the query goes to
-   * `/dev/tty`), which is the usual case for a program run from a shell.
-   * Stdin is the terminal when it is the same device as stdout, by the
-   * device number (`rdev`) that identifies a terminal however it was opened.
-   * The one way to fool this, stdin and stdout both redirected to some other
-   * terminal than the controlling one, is exotic enough to ignore.
+   * "this process's controlling terminal," not the device behind it. So the
+   * output stands in: the exchange happens only when the output is a
+   * terminal, and the answer is only meaningful when that terminal is the
+   * controlling one (the color is for the output's terminal, but the query
+   * goes to `/dev/tty`), which is the usual case for a program run from a
+   * shell. Stdin is the terminal when it is the same device as the output,
+   * by the device number (`rdev`) that identifies a terminal however it was
+   * opened. Two cases fool this: stdin and the output both some other
+   * terminal than the controlling one, which is exotic enough to ignore; and
+   * an output opened as `/dev/tty` itself (`--write-to=/dev/tty`), which is
+   * that node and so never stdin's device, so that input the exchange reads
+   * is lost even when stdin is the terminal.
    *
+   * @param {number} outputFd The descriptor of the output.
    * @returns {boolean} Whether stdin is the terminal.
    */
-  static #stdinIsTerminal() {
+  static #stdinIsTerminal(outputFd) {
     try {
-      if (!isatty(0) || !isatty(1)) {
+      if (!isatty(0) || !isatty(outputFd)) {
         return false;
       }
 
       const stdinStat  = fstatSync(0);
-      const stdoutStat = fstatSync(1);
+      const outputStat = fstatSync(outputFd);
 
       return stdinStat.isCharacterDevice()
-        && (stdinStat.rdev === stdoutStat.rdev);
+        && (stdinStat.rdev === outputStat.rdev);
     } catch {
       return false;
     }

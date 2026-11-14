@@ -2,7 +2,7 @@ import { AnsiRenderer, FabrivalArgumentError } from '@this/fabrival';
 
 /**
  * The `--tty-color` option: its parsing, and the decision it leads to given the
- * facts about the output, which the CLI gathers (whether stdout is a
+ * facts about the output, which the CLI gathers (whether the output is a
  * terminal, and the environment) and this class judges, so that the
  * decision is testable without a terminal.
  */
@@ -54,13 +54,13 @@ export class ColorChoice {
   /**
    * Decides the depth to color at, given the facts, or that output is not
    * to be colored. Mode `off` is never color; `on` always is; `auto` is
-   * color exactly when stdout is a terminal, `TERM` is not `dumb`, and
+   * color exactly when the output is a terminal, `TERM` is not `dumb`, and
    * `NO_COLOR` is unset or empty. The depth is the one given to this
    * instance, or else the detected one: `rgb` when `COLORTERM` is
    * `truecolor` or `24bit`, `xterm256` when `TERM` contains `256color`, and
    * `ansi16` otherwise.
    *
-   * @param {{ isTTY: boolean, env: object }} facts Whether stdout is a
+   * @param {{ isTTY: boolean, env: object }} facts Whether the output is a
    *   terminal, and the environment variables.
    * @returns {?string} The depth to color at, or `null` for no color.
    */
@@ -107,7 +107,7 @@ export class ColorChoice {
   /** @type {string} Mode: always color. */
   static ON = 'on';
 
-  /** @type {string} Mode: color when stdout looks like a color terminal. */
+  /** @type {string} Mode: color when the output looks like a color terminal. */
   static AUTO = 'auto';
 
   /** @type {ReadonlyArray<string>} All the modes. */
