@@ -156,8 +156,12 @@ const ELEMENT_INPUTS = Object.freeze([
   elementInput('array-3', 100_000, (i) => `[${i},${i + 1},${i + 2}]`),
   elementInput('record-0', 100_000, () => '{}'),
   elementInput('record-1', 100_000, (i) => `{a:${i}}`),
+  elementInput('record-3', 50_000, (i) => `{a:${i},b:${i + 1},c:${i + 2}}`),
   elementInput('record-10', 20_000,
-    (i) => `{${[...'abcdefghij'].map((k, j) => `${k}:${i + j}`).join(',')}}`)
+    (i) => `{${[...'abcdefghij'].map((k, j) => `${k}:${i + j}`).join(',')}}`),
+  elementInput('record-100', 2_000,
+    (i) => `{${Array.from({ length: 100 },
+      (_unused, j) => `k${padded(j, 3)}:${i + j}`).join(',')}}`)
 ]);
 
 /**

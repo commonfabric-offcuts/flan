@@ -679,6 +679,17 @@ another: read from FVAL1 and FVJ1, written as both, and hashed, with one
 run of holes at 2^16 through 2^32 - 1 slots so that the cost's independence
 of the length shows, and with many elements, each after a short run, after
 a long one, or after none.
+Records (`@this/data-model`, as `record-<operation>`) are another: reading
+one from FVAL1, FVJ1, and JSON, of 1 through 10,000 properties, with its keys
+in code point order (as every writer writes them) and shuffled
+(`record-read-fval1`, `record-read-fvj1`, `record-read-json`); looking a
+property up through the library (`record-lookup`: the first key, the last,
+and an absent one) and as a Flan step (`record-lookup-step`), in records of
+1 through 2^20 properties; comparing two records, equal or differing in the
+last key's value (`record-equals`); and reading, writing, and hashing one
+record of 2^14, 2^16, and 2^20 properties, so that the scaling shows
+(`record-large-read-fval1`, `record-large-write-fval1`, and
+`record-large-hash`).
 Hashing is another: SHA-256 by each implementation `@this/sha256` selects
 among (`sha256-node-<operation>` and `sha256-noble-<operation>`, skipped
 with the reason where it is not available), in one update, in 8-byte
@@ -715,9 +726,9 @@ many elements, each after a short run of holes or after none
 elements of one kind each (`fval1-element-memory`), reported per element
 (`B/element`), each element's figure including the 8 bytes of its slot in
 the array: small integers, floats, strings and symbols of 8 and 64
-characters, arrays empty and of three integers, and records of no, one, and
-ten integer properties, so that what a value of each kind costs to hold
-shows.
+characters, arrays empty and of three integers, and records of no, one,
+three, ten, and a hundred integer properties, so that what a value of each
+kind costs to hold shows.
 `--time` sets how long each case is timed (default 1000), after a warmup of a
 quarter of that; `--only` restricts the run to the cases whose name
 (`<case>/<document>`, such as `fvj1/records` or `fvj1-read/records`, or
