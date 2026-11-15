@@ -42,33 +42,656 @@ function default-labs-dir {
 
 
 #
-# Networking rule
+# Dependencies and scopes
 #
-# Only `scripts/dev-install-deps` (and `scripts/dev-check-prerequisites
-# --install`) reach the network. Everything below that installs is called from
-# there alone; every other script calls the `require-*` functions instead,
-# which only look at what is already in place, and then
-# `exit-if-missing-deps`, which reports anything missing in one shared format
-# and exits.
+# The dev scripts depend on two layers: system tools, installed once per
+# machine (see "Prerequisites" in `docs/development/building.md`), and
+# project-local items, which `scripts/dev-install-deps` installs (into `out/`,
+# and into Playwright's and Cargo's caches). Both layers are grouped into
+# scopes, named as `scripts/dev-build` names what it builds:
+#
+# * `js`: Node and `npm`; the `npm` trees and Playwright's Chromium.
+# * `sea`: what `js` has, and the Node for the standalone build.
+# * `rust`: the `rustup`-managed Rust toolchain (with no Homebrew `rust`
+#   formula); the Rust workspace's crates.
+# * `wasm`: what `rust` has, and the `wasm32-wasip2` target, `wasm-tools`,
+#   and `wasmtime`.
+#
+# `scripts/dev-check-prerequisites` and `scripts/dev-install-deps` take the
+# scopes as options. Every other script states exactly what it needs, with
+# `require-tool` and the `require-<item>` functions, and then calls
+# `exit-if-missing-deps`. Those look only at what is already in place, and
+# cheaply: whether each tool is on `PATH`, and each item's files. Only when
+# something is missing does `exit-if-missing-deps` run the full checks (those
+# of `scripts/dev-check-prerequisites`) over the scopes of what is missing,
+# so that its one message lists everything that the command it names will
+# need, at both layers.
+#
+# Networking rule: only `scripts/dev-install-deps` and
+# `scripts/dev-check-prerequisites --install` reach the network. Everything
+# below that installs is called from there alone.
 #
 
-# What the `require-*` functions found missing, one description each.
+# Every scope, in order.
+allScopes=(js sea rust wasm)
+
+# The system tools, in the order they are checked and installed: each may be
+# a precondition of those after it.
+allTools=(node rust wasm-target wasm-tools wasmtime)
+
+# Labels of the project-local items that the `require-*` functions found
+# missing, and the scopes of those items.
 missingDeps=()
+missingItemScopes=' '
 
-# If anything was found missing, reports it on stderr, with the install step
-# to run, and exits nonzero. Otherwise does nothing.
+# The system tools this run needs, and those of them found absent.
+neededTools=' '
+missingTools=' '
+
+# The build that this run needs and does not find, as the command that makes
+# it, and how else to have it made, if the script found it missing (see
+# `note-not-built`).
+buildStep=''
+buildStepNote=''
+
+# Notes that this run needs the given build (a `scripts/dev-build` command
+# line) and does not find it, with an optional note on how else to have it
+# made, such as "or pass `--build`". `exit-if-missing-deps` then names it as
+# the step after the installs, and `exit-if-not-built` reports it if nothing
+# is missing.
+function note-not-built {
+    buildStep="$1"
+    buildStepNote="${2:+ ($2)}"
+}
+
+# Whether the JS build is complete: `scripts/dev-build --js` writes these two
+# files last, after the dependency check, so a build stopped by that check
+# leaves them absent.
+function js-is-built {
+    [[ -r ${outDir}/fabrival-js/bin/fvi.js \
+        && -r ${outDir}/tester/conformance/generated/files.js ]]
+}
+
+# If `note-not-built` was called, reports the build to run on stderr and
+# exits nonzero. Call after `exit-if-missing-deps`.
+function exit-if-not-built {
+    if [[ ${buildStep} != '' ]]; then
+        echo "Not built. Run \`${buildStep}\`${buildStepNote}." 1>&2
+        exit 1
+    fi
+}
+
+# Sets `scopeTools` and `scopeItems` to the system tools and the project-local
+# items of the named scope, space-separated. (It sets variables rather than
+# printing, as `npm-tree-home` does.)
+function scope-needs {
+    case "$1" in
+        js)
+            scopeTools='node'
+            scopeItems="${npmTrees[*]/#/npm:} playwright"
+            ;;
+        sea)
+            scopeTools='node'
+            scopeItems="${npmTrees[*]/#/npm:} playwright sea-node"
+            ;;
+        rust)
+            scopeTools='rust'
+            scopeItems='cargo'
+            ;;
+        wasm)
+            scopeTools='rust wasm-target wasm-tools wasmtime'
+            scopeItems='cargo'
+            ;;
+    esac
+}
+
+# Sets `needScope` to the smallest scope that has the given system tool or
+# project-local item, or to empty if no scope has it (Homebrew, which is only
+# a means of installing).
+function need-scope {
+    case "$1" in
+        node|npm:*|playwright)           needScope='js' ;;
+        sea-node)                        needScope='sea' ;;
+        rust|cargo)                      needScope='rust' ;;
+        wasm-target|wasm-tools|wasmtime) needScope='wasm' ;;
+        *)                               needScope='' ;;
+    esac
+}
+
+# Sets `scopeFlags` to the options that name the given scopes, leaving out a
+# scope that another one given includes (`js` with `sea`, `rust` with
+# `wasm`).
+function scope-flags {
+    local scope
+    scopeFlags=''
+
+    for scope in "${allScopes[@]}"; do
+        if [[ " $* " != *" ${scope} "* ]] \
+            || [[ ${scope} == 'js' && " $* " == *' sea '* ]] \
+            || [[ ${scope} == 'rust' && " $* " == *' wasm '* ]]; then
+            continue
+        fi
+        scopeFlags+=" --${scope}"
+    done
+}
+
+# Handles a scope option (`--js`, `--sea`, `--rust`, or `--wasm`) for the
+# scripts that take them, adding the scope to `scopes`. Returns nonzero if the
+# argument is not a scope option.
+function scope-option {
+    case "$1" in
+        --js|--sea|--rust|--wasm) scopes+=("${1#--}") ;;
+        *)                        return 1 ;;
+    esac
+}
+
+# Sets `scopes` to the given scopes (every scope if none), with the scopes
+# they include, in order.
+function expand-scopes {
+    local given=" $* "
+    local scope
+    scopes=()
+
+    if [[ ${given} == '  ' ]]; then
+        given=" ${allScopes[*]} "
+    fi
+
+    if [[ ${given} == *' sea '* ]]; then
+        given+='js '
+    fi
+
+    if [[ ${given} == *' wasm '* ]]; then
+        given+='rust '
+    fi
+
+    for scope in "${allScopes[@]}"; do
+        if [[ ${given} == *" ${scope} "* ]]; then
+            scopes+=("${scope}")
+        fi
+    done
+}
+
+# Puts the project's `PATH` additions into effect, once per run (see
+# `scripts/dev-setup.sh`).
+function use-dev-setup {
+    if [[ ${devSetupDone} != 1 ]]; then
+        . "${projectDir}/scripts/dev-setup.sh"
+        devSetupDone=1
+    fi
+}
+
+# Whether the given system tool is present, judged cheaply: by what is on
+# `PATH` (and, for the WASM target, a toolchain directory), without running
+# anything. The full checks are the `check-*` functions below.
+function tool-is-present {
+    case "$1" in
+        node)
+            command -v node > /dev/null && command -v npm > /dev/null
+            ;;
+        rust)
+            use-dev-setup
+            command -v rustup > /dev/null && command -v cargo > /dev/null
+            ;;
+        wasm-target)
+            local rustupHome="${RUSTUP_HOME:-${HOME}/.rustup}"
+            compgen -G \
+                "${rustupHome}/toolchains/*/lib/rustlib/wasm32-wasip2" \
+                > /dev/null
+            ;;
+        wasm-tools|wasmtime)
+            use-dev-setup
+            command -v "$1" > /dev/null
+            ;;
+    esac
+}
+
+# Notes that this run needs the given system tool (and, for the WASM target,
+# the Rust toolchain it is added to), and notes it as missing if it is not
+# present (see `tool-is-present`). Returns nonzero if it is not.
+function require-tool {
+    local tool="$1"
+
+    if [[ ${neededTools} == *" ${tool} "* ]]; then
+        [[ ${missingTools} != *" ${tool} "* ]]
+        return
+    fi
+
+    neededTools+="${tool} "
+
+    if [[ ${tool} == 'wasm-target' ]] && ! require-tool rust; then
+        # Without the toolchain, no target of it is usable.
+        missingTools+="${tool} "
+        return 1
+    fi
+
+    if ! tool-is-present "${tool}"; then
+        missingTools+="${tool} "
+        return 1
+    fi
+}
+
+# Notes the given project-local item, with the given label, as missing.
+function note-missing-item {
+    local item="$1"
+    local label="$2"
+
+    missingDeps+=("${label}")
+    need-scope "${item}"
+    if [[ ${missingItemScopes} != *" ${needScope} "* ]]; then
+        missingItemScopes+="${needScope} "
+    fi
+}
+
+# Notes everything that the given scope has, at both layers, as needed by this
+# run. Writes the `npm` trees' manifests first, so that their installs are
+# checked against them.
+function require-scope {
+    local tool item
+
+    scope-needs "$1"
+
+    for tool in ${scopeTools}; do
+        require-tool "${tool}"
+    done
+
+    for item in ${scopeItems}; do
+        case "${item}" in
+            npm:*)
+                if require-tool node; then
+                    write-npm-tree-manifest "${item#npm:}" || exit "$?"
+                fi
+                require-npm-tree "${item#npm:}"
+                ;;
+            playwright) require-playwright-chromium ;;
+            sea-node)   require-sea-node ;;
+            cargo)      require-cargo-crates ;;
+        esac
+    done
+}
+
+# If anything was found missing, reports it on stderr (see
+# `report-missing-deps`) and exits nonzero. Otherwise does nothing.
 function exit-if-missing-deps {
-    if (( ${#missingDeps[@]} == 0 )); then
+    local tool
+    local deepScopes=()
+
+    if (( ${#missingDeps[@]} == 0 )) && [[ ${missingTools} == ' ' ]]; then
         return 0
     fi
 
-    {
-        echo 'Missing development dependencies:'
-        printf '  * %s\n' "${missingDeps[@]}"
-        echo 'Run scripts/dev-install-deps first.'
-    } 1>&2
+    for tool in ${missingTools}; do
+        need-scope "${tool}"
+        deepScopes+=("${needScope}")
+    done
+
+    # A tool that the cheap look did not find may still pass the full checks
+    # (a toolchain directory elsewhere, say); then there is nothing to report.
+    if report-missing-deps ${missingItemScopes} "${deepScopes[@]}"; then
+        return 0
+    fi
 
     exit 1
+}
+
+# Runs the full checks of every system tool of the given scopes (and of the
+# scopes they include), and prints on stderr one message listing what those
+# checks found missing and the project-local items that the `require-*`
+# functions found missing, followed by what to run to install all of it, in
+# order. Returns nonzero if there was anything to report.
+function report-missing-deps {
+    local scope tool i verb
+    local tools=' '
+    local fixScopes="${missingItemScopes}"
+    local autoCount=0
+    local manualNames=''
+    local destructiveFixes=''
+    local lines=()
+
+    expand-scopes "$@"
+    if (( $# == 0 )); then
+        scopes=()
+    fi
+
+    for scope in "${scopes[@]}"; do
+        scope-needs "${scope}"
+        for tool in ${scopeTools}; do
+            tools+="${tool} "
+        done
+    done
+
+    collect-tool-checks ${tools}
+
+    for (( i = 0; i < ${#checkNames[@]}; i++ )); do
+        case "${checkStatuses[i]}" in
+            missing)
+                (( autoCount++ ))
+                if (( checkDestructive[i] )); then
+                    destructiveFixes+=", \`${checkFixes[i]}\`"
+                    verb='removes'
+                else
+                    verb='installs'
+                fi
+                lines+=("${checkNames[i]}: ${checkDetails[i]}
+    (\`${checkFixes[i]}\` ${verb} it)")
+                ;;
+            manual)
+                manualNames+=", ${checkNames[i]}"
+                lines+=("${checkNames[i]}: ${checkDetails[i]}")
+                ;;
+            *)
+                continue
+                ;;
+        esac
+
+        need-scope "${checkTools[i]}"
+        if [[ ${needScope} != '' && ${fixScopes} != *" ${needScope} "* ]]; then
+            fixScopes+="${needScope} "
+        fi
+    done
+
+    if (( ${#lines[@]} == 0 && ${#missingDeps[@]} == 0 )); then
+        return 0
+    fi
+
+    lines+=("${missingDeps[@]}")
+    scope-flags ${fixScopes}
+
+    {
+        echo 'Missing development dependencies:'
+        printf '  * %s\n' "${lines[@]}"
+
+        if [[ ${manualNames} != '' ]]; then
+            echo "Install by hand first: ${manualNames#, }" \
+                '(see `docs/development/building.md`, "Prerequisites").'
+            if (( autoCount > 0 || ${#missingDeps[@]} > 0 )); then
+                printf 'Then, to install the rest, run'
+            fi
+        else
+            printf 'To install them, run'
+        fi
+
+        if (( autoCount == 0 && ${#missingDeps[@]} == 0 )); then
+            : # Only what is installed by hand.
+        elif (( autoCount == 0 )); then
+            echo ':'
+            echo "  scripts/dev-install-deps${scopeFlags}"
+        elif (( ${#missingDeps[@]} == 0 )); then
+            echo ':'
+            echo "  scripts/dev-check-prerequisites --install${scopeFlags}"
+        else
+            echo ' (system tools first, then project-local items):'
+            echo "  scripts/dev-install-deps --prerequisites${scopeFlags}"
+        fi
+
+        if [[ ${destructiveFixes} != '' ]]; then
+            echo "It asks before it runs ${destructiveFixes#, }, so run it" \
+                'from a terminal.'
+        fi
+
+        if [[ ${buildStep} != '' ]]; then
+            echo "Then build${buildStepNote}:"
+            echo "  ${buildStep}"
+        fi
+    } 1>&2
+
+    return 1
+}
+
+
+#
+# System tools: full checks
+#
+# Each `check-*` function sets these globals:
+#
+# * `itemName` -- short name of the prerequisite.
+# * `itemStatus` -- `ok`, `missing` (installable by `itemFix`), `manual`
+#   (missing, and not something `scripts/dev-check-prerequisites --install`
+#   installs), or `skip` (does not apply here).
+# * `itemDetail` -- version or other detail for an `ok`; the reason otherwise.
+# * `itemFix` -- shell command that installs it, when `itemStatus` is
+#   `missing`. It may need an earlier item's fix first, as `itemDetail` then
+#   states.
+# * `itemDestructive` -- `1` if `itemFix` removes something; else `0`.
+#
+
+docPointer='see `docs/development/building.md`, "Prerequisites"'
+
+# The major version of Node the project uses, for running the tools and as
+# the Node that the standalone build copies.
+nodeMajor=26
+
+# The platform, from what `bash` itself records (no command run).
+if [[ ${OSTYPE} == darwin* ]]; then
+    platform='mac'
+else
+    platform='linux'
+fi
+
+# Sets `toolChecks` to the `check-*` functions of the given system tool,
+# space-separated, in order.
+function tool-checks {
+    case "$1" in
+        node)        toolChecks='check-node check-npm' ;;
+        rust)
+            toolChecks='check-no-brew-rust check-rustup check-toolchain'
+            ;;
+        wasm-target) toolChecks='check-wasm-target' ;;
+        wasm-tools)  toolChecks='check-wasm-tools' ;;
+        wasmtime)    toolChecks='check-wasmtime' ;;
+    esac
+}
+
+# Sets `checkFunctions` to the `check-*` functions of the given system tools,
+# and `checkFunctionTools` to the tool of each, in order.
+function tools-check-functions {
+    local tool fn
+    checkFunctions=()
+    checkFunctionTools=()
+
+    for tool in "${allTools[@]}"; do
+        if [[ " $* " == *" ${tool} "* ]]; then
+            tool-checks "${tool}"
+            for fn in ${toolChecks}; do
+                checkFunctions+=("${fn}")
+                checkFunctionTools+=("${tool}")
+            done
+        fi
+    done
+}
+
+# Runs the full checks of the given system tools, in order, and records each
+# result, other than a `skip`, in the arrays `checkNames`, `checkStatuses`,
+# `checkDetails`, `checkFixes`, `checkDestructive`, and `checkTools`. On
+# macOS, if a fix needs Homebrew and it is not installed, Homebrew comes
+# first, as a `manual` item.
+function collect-tool-checks {
+    local i needsBrew=0
+
+    checkNames=()
+    checkStatuses=()
+    checkDetails=()
+    checkFixes=()
+    checkDestructive=()
+    checkTools=()
+
+    use-dev-setup
+    tools-check-functions "$@"
+
+    for (( i = 0; i < ${#checkFunctions[@]}; i++ )); do
+        "${checkFunctions[i]}"
+        if [[ ${itemStatus} == 'skip' ]]; then
+            continue
+        fi
+        if [[ ${itemStatus} == 'missing' && ${itemFix} == 'brew '* ]]; then
+            needsBrew=1
+        fi
+        checkNames+=("${itemName}")
+        checkStatuses+=("${itemStatus}")
+        checkDetails+=("${itemDetail}")
+        checkFixes+=("${itemFix}")
+        checkDestructive+=("${itemDestructive}")
+        checkTools+=("${checkFunctionTools[i]}")
+    done
+
+    if (( needsBrew )) && ! command -v brew > /dev/null; then
+        checkNames=('homebrew' "${checkNames[@]}")
+        checkStatuses=('manual' "${checkStatuses[@]}")
+        checkDetails=("not found; install from https://brew.sh; ${docPointer}"
+            "${checkDetails[@]}")
+        checkFixes=('' "${checkFixes[@]}")
+        checkDestructive=(0 "${checkDestructive[@]}")
+        checkTools=('' "${checkTools[@]}")
+    fi
+}
+
+function reset-item {
+    itemName="$1"
+    itemStatus='ok'
+    itemDetail=''
+    itemFix=''
+    itemDestructive=0
+}
+
+function version-of {
+    "$@" 2>/dev/null | head -1
+}
+
+function check-node {
+    reset-item 'node'
+    if command -v node >/dev/null 2>&1; then
+        itemDetail="$(version-of node --version)"
+        if [[ ${itemDetail} != "v${nodeMajor}."* ]]; then
+            itemStatus='manual'
+            itemDetail+="; the project uses Node ${nodeMajor}; ${docPointer}"
+        fi
+    elif [[ ${platform} == 'mac' ]]; then
+        itemStatus='missing'
+        itemDetail='not found'
+        itemFix='brew install node'
+    else
+        itemStatus='manual'
+        itemDetail="install a current Node with npm; ${docPointer}"
+    fi
+}
+
+# Without Node, the check of Node covers `npm` too.
+function check-npm {
+    reset-item 'npm'
+    if ! command -v node >/dev/null 2>&1; then
+        itemStatus='skip'
+    elif command -v npm >/dev/null 2>&1; then
+        itemDetail="$(version-of npm --version)"
+    else
+        itemStatus='manual'
+        itemDetail="comes with Node; ${docPointer}"
+    fi
+}
+
+# Homebrew's `rust` formula conflicts with `rustup`; it must be absent.
+# Removing it is the one destructive fix.
+function check-no-brew-rust {
+    reset-item 'no homebrew rust'
+    if [[ ${platform} != 'mac' ]] || ! command -v brew >/dev/null 2>&1; then
+        itemStatus='skip'
+    elif brew list --formula 2>/dev/null | grep -qx 'rust'; then
+        itemStatus='missing'
+        itemDetail='the `rust` formula is installed, which conflicts with'
+        itemDetail+=' `rustup`'
+        itemFix='brew uninstall rust'
+        itemDestructive=1
+    else
+        itemDetail='the `rust` formula is not installed'
+    fi
+}
+
+function check-rustup {
+    reset-item 'rustup'
+    if command -v rustup >/dev/null 2>&1; then
+        itemDetail="$(version-of rustup --version)"
+    elif [[ ${platform} == 'mac' ]]; then
+        itemStatus='missing'
+        itemDetail='not found'
+        itemFix='brew install rustup'
+    else
+        itemStatus='manual'
+        itemDetail="install via https://rustup.rs; ${docPointer}"
+    fi
+}
+
+function check-toolchain {
+    reset-item 'rust toolchain'
+    if ! command -v rustup >/dev/null 2>&1; then
+        itemStatus='missing'
+        itemDetail='not installed; needs `rustup` first'
+        itemFix='rustup default stable'
+    elif ! rustup default >/dev/null 2>&1; then
+        itemStatus='missing'
+        itemDetail='no default toolchain'
+        itemFix='rustup default stable'
+    else
+        local cargoPath
+        cargoPath="$(command -v cargo)"
+        case "${cargoPath}" in
+            */.cargo/bin/cargo|*/rustup/bin/cargo)
+                itemDetail="$(version-of cargo --version) (${cargoPath})"
+                ;;
+            '')
+                itemStatus='manual'
+                itemDetail='no `cargo` on PATH; is `scripts/dev-setup.sh`'
+                itemDetail+=' sourced?'
+                ;;
+            *)
+                itemStatus='manual'
+                itemDetail="cargo at ${cargoPath} is not a rustup proxy;"
+                itemDetail+=" ${docPointer}"
+                ;;
+        esac
+    fi
+}
+
+function check-wasm-target {
+    reset-item 'wasm32-wasip2 target'
+    if ! command -v rustup >/dev/null 2>&1 \
+        || ! rustup default >/dev/null 2>&1; then
+        itemStatus='missing'
+        itemDetail='not installed; needs the Rust toolchain first'
+        itemFix='rustup target add wasm32-wasip2'
+    elif rustup target list --installed 2>/dev/null \
+        | grep -qx 'wasm32-wasip2'; then
+        itemDetail='installed'
+    else
+        itemStatus='missing'
+        itemDetail='not installed'
+        itemFix='rustup target add wasm32-wasip2'
+    fi
+}
+
+# Common shape for the WASM tools: `$1` is the command to probe, `$2` the
+# Homebrew formula, `$3` the `cargo install` crate.
+function check-wasm-tool {
+    local name="$1" formula="$2" crate="$3"
+    reset-item "${name}"
+    local versionText
+    versionText="$(version-of "${name}" --version)"
+    if [[ -n ${versionText} ]]; then
+        itemDetail="${versionText}"
+    elif [[ ${platform} == 'mac' ]]; then
+        itemStatus='missing'
+        itemDetail='not found'
+        itemFix="brew install ${formula}"
+    else
+        itemStatus='missing'
+        itemDetail='not found'
+        itemFix="cargo install ${crate}"
+    fi
+}
+
+function check-wasm-tools {
+    check-wasm-tool 'wasm-tools' 'wasm-tools' 'wasm-tools'
+}
+
+function check-wasmtime {
+    check-wasm-tool 'wasmtime' 'wasmtime' 'wasmtime-cli'
 }
 
 
@@ -174,13 +797,15 @@ function npm-tree-is-installed {
         ${stamp}-package-lock.json ]]
 }
 
-# Notes the named `npm` tree as missing if it is not installed from its
-# `out/<name>/package.json` and its checked-in lockfile.
+# Notes Node as needed, and the named `npm` tree as missing if it is not
+# installed from its `out/<name>/package.json` and its checked-in lockfile.
 function require-npm-tree {
     local name="$1"
 
+    require-tool node
+
     if ! npm-tree-is-installed "${name}"; then
-        missingDeps+=("npm packages in out/${name}")
+        note-missing-item "npm:${name}" "npm packages in out/${name}"
     fi
 }
 
@@ -320,14 +945,18 @@ function playwright-chromium-is-installed {
     done <<< "${dirs}"
 }
 
-# Notes Playwright's Chromium as missing if it is not installed.
+# Notes Node as needed, and Playwright's Chromium as missing if it is not
+# installed.
 function require-playwright-chromium {
-    if playwright-chromium-is-installed; then
+    if ! require-tool node; then
+        note-missing-item playwright $'Playwright\'s Chromium'
+    elif playwright-chromium-is-installed; then
         return 0
     elif [[ ! -r ${playwrightCli} ]]; then
-        missingDeps+=($'Playwright\'s Chromium (needs Playwright in out/tester)')
+        note-missing-item playwright \
+            $'Playwright\'s Chromium (needs Playwright in out/tester)'
     else
-        missingDeps+=($'Playwright\'s Chromium')
+        note-missing-item playwright $'Playwright\'s Chromium'
     fi
 }
 
@@ -353,17 +982,20 @@ function sea-node-is-installed {
         > /dev/null
 }
 
-# Notes the standalone build's Node as missing if it is not in place.
+# Notes Node as needed, and the standalone build's Node as missing if it is
+# not in place.
 function require-sea-node {
     local what
 
-    if what="$(
+    if ! require-tool node; then
+        note-missing-item sea-node 'Node for the standalone build'
+    elif what="$(
         node "${srcDir}/tester/build/sea-node.js" --check "${seaNodeDistDir}"
     )"; then
         return 0
+    else
+        note-missing-item sea-node "${what}"
     fi
-
-    missingDeps+=("${what}")
 }
 
 # Network: downloads the official Node build for the standalone build, unless
@@ -388,7 +1020,7 @@ function install-sea-node {
 # stands, with the project's `PATH` additions in effect (so that `cargo` is
 # the `rustup` proxy).
 function cargo-in-workspace {
-    . "${projectDir}/scripts/dev-setup.sh"
+    use-dev-setup
     (cd "${rustDir}" && cargo --frozen "$@")
 }
 
@@ -398,10 +1030,12 @@ function cargo-crates-are-installed {
     cargo-in-workspace fetch --quiet > /dev/null 2>&1
 }
 
-# Notes the Rust workspace's crates as missing if any is not in Cargo's cache.
+# Notes the Rust toolchain as needed, and the Rust workspace's crates as
+# missing if any is not in Cargo's cache.
 function require-cargo-crates {
-    if ! cargo-crates-are-installed; then
-        missingDeps+=($'Rust crates for src/fabrival-rust (in Cargo\'s cache)')
+    if ! require-tool rust || ! cargo-crates-are-installed; then
+        note-missing-item cargo \
+            $'Rust crates for src/fabrival-rust (in Cargo\'s cache)'
     fi
 }
 
@@ -409,7 +1043,7 @@ function require-cargo-crates {
 # the versions `Cargo.lock` pins, into Cargo's cache. Fails if `Cargo.lock`
 # does not satisfy `Cargo.toml`.
 function install-cargo-crates {
-    . "${projectDir}/scripts/dev-setup.sh"
+    use-dev-setup
 
     if ! (cd "${rustDir}" && cargo --locked fetch); then
         echo 'If `Cargo.lock` needs updating after a change to a `Cargo.toml`,'
@@ -427,7 +1061,7 @@ function update-cargo-lockfile {
     local lockfile="${rustDir}/Cargo.lock"
     local before
 
-    . "${projectDir}/scripts/dev-setup.sh"
+    use-dev-setup
     before="$(cat "${lockfile}")" || return "$?"
 
     if [[ ${how} == 'newest' ]]; then

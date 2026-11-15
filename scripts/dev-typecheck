@@ -20,10 +20,11 @@
 # `--update-baseline` records the current suppressed counts as the baseline.
 # Exits 0 if no diagnostic is kept and the ratchet holds.
 #
-# Reaches no network. Checks first that the compiler's `npm` packages (as the
-# manifest that `scripts/lib/dev-common.sh` generates and
-# `scripts/lib/typecheck/package-lock.json` pin them) are installed; if not,
-# reports that and exits nonzero (`scripts/dev-install-deps` installs them).
+# Reaches no network. Checks first that Node and `npm` and the compiler's
+# `npm` packages (as the manifest that `scripts/lib/dev-common.sh` generates
+# and `scripts/lib/typecheck/package-lock.json` pin them) are in place; if
+# not, lists what is missing, with the command that installs it, and exits
+# nonzero.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -57,7 +58,9 @@ done
 # Main script
 #
 
-write-npm-tree-manifest typecheck || exit "$?"
+if require-tool node; then
+    write-npm-tree-manifest typecheck || exit "$?"
+fi
 require-npm-tree typecheck
 exit-if-missing-deps
 

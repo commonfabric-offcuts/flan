@@ -5,49 +5,117 @@ Instructions for building this project.
 
 ## First-time setup
 
-Three steps, of which only the first two reach the network:
+The dev scripts depend on two layers: system tools, installed once per
+machine (see "Prerequisites" below), and project-local items, which
+`scripts/dev-install-deps` installs at the versions the checked-in lockfiles
+pin (see "Dependency versions" below): the `npm` packages of each `npm` tree
+under `out/`, Playwright's Chromium (into Playwright's own cache), the
+official Node build that the standalone binary is built with (when the
+installed Node cannot build it), and the Rust workspace's crates (into
+Cargo's cache). On a fresh machine, one command installs both layers, and a
+second builds:
 
-1. **The system toolchain.** `scripts/dev-check-prerequisites` checks for
-   everything under "Prerequisites" below and reports what is missing, with
-   the install command beside each miss; `--install` runs the automatable
-   ones.
-2. **The project-local dependencies.** `scripts/dev-install-deps` installs
-   everything the dev scripts need beyond the system toolchain, at the
-   versions the checked-in lockfiles pin (see "Dependency versions" below):
-   the `npm` packages of each `npm` tree under `out/` (the test tooling, the
-   library tree, the linter, and the typechecker), Playwright's Chromium
-   (into Playwright's own cache), the official Node build that the standalone
-   binary is built with (when the installed Node cannot build it), and the
-   Rust workspace's crates (into Cargo's cache). It runs the system check
-   first and stops if that fails. Each step runs only if what it installs is
-   not already in place, so a second run only verifies; `--dry-run` shows the
-   steps without running them, and `--reinstall` reinstalls the `npm` trees
-   from scratch.
-3. **The build.** `scripts/dev-build`, and then any of the other dev scripts
-   below.
+```
+scripts/dev-install-deps --prerequisites
+scripts/dev-build
+```
 
-Re-run `scripts/dev-install-deps` whenever a dev script reports missing
-dependencies: after
-pulling a change to a lockfile or to a declared dependency, after a Node
-upgrade (for the standalone build's Node), and after `scripts/dev-clean`.
+`--prerequisites` first runs `scripts/dev-check-prerequisites --install`,
+which installs the missing system tools that can be installed automatically,
+in order (on macOS through Homebrew; on Linux, what `rustup` and `cargo`
+install). It asks before anything destructive, and the one such step is
+removing Homebrew's `rust` formula, which conflicts with `rustup`; so run it
+from a terminal. What it does not install is installed by hand first:
+Homebrew itself on macOS, and Node and `rustup` on Linux.
+
+Without `--prerequisites`, `scripts/dev-install-deps` reports the system
+tools without installing any, then installs each project-local item whose
+own system tools are present (Node and `npm` for the `npm` trees,
+Playwright's Chromium, and the standalone build's Node; the Rust toolchain
+for the crates) and skips the others. Either way, it ends with one list of
+what is still missing, at both layers, and the command that installs it,
+and exits nonzero if anything is. Each step runs only if what it installs is
+not already in place, so a second run only verifies; `--dry-run` shows the
+steps without running them (at both layers), and `--reinstall` reinstalls
+the `npm` trees from scratch.
+
+### Scopes
+
+`scripts/dev-install-deps` and `scripts/dev-check-prerequisites` take the
+scopes that `scripts/dev-build` and `scripts/dev-conformance` take, as
+options, and with none, act on every scope:
+
+| Scope | System tools | Project-local items |
+|-------|--------------|---------------------|
+| `--js` | Node and `npm` | the `npm` trees (test tooling, library, linter, typechecker); Playwright's Chromium |
+| `--sea` | those of `--js` | those of `--js`; the Node for the standalone build |
+| `--rust` | the `rustup`-managed Rust toolchain, and no Homebrew `rust` formula | the Rust workspace's crates |
+| `--wasm` | those of `--rust`; the `wasm32-wasip2` target, `wasm-tools`, and `wasmtime` | those of `--rust` |
+
+`scripts/lib/dev-common.sh` defines the scopes and the checks, and each
+script states exactly what it needs of them:
+
+* `scripts/dev-build`: for `--js` and `--sea`, what those scopes have,
+  except the linter's and the typechecker's trees; for `--rust`, the Rust
+  toolchain, the crates, the `wasm32-wasip2` target, and `wasm-tools`.
+* `scripts/dev-test`: Node, `npm`, the tested trees' `npm` packages (and
+  Playwright's Chromium, for the browser runs); for `--rust`, the Rust
+  toolchain and the crates.
+* `scripts/dev-lint`: Node, `npm`, and the linter's tree (and for the docs,
+  the library tree); for the Rust, the Rust toolchain and the crates.
+* `scripts/dev-conformance`: Node, for the runner; the library tree with
+  `--js`; `wasmtime` with `--wasm`.
+* `scripts/dev-check`: everything of `--sea` and `--rust`, checked before its
+  first step; `--full` adds the `wasm32-wasip2` target and `wasm-tools`.
+* The others (`scripts/dev-typecheck`, `scripts/dev-bench`,
+  `scripts/dev-diff`, `scripts/dev-render-png`): Node, `npm`, and the `npm`
+  trees they run from.
+
+So `scripts/dev-build --js --sea` needs no Rust or WASM tools, and
+`scripts/dev-install-deps --sea` installs everything it needs on a machine
+with Node and `npm` alone.
+
+### What a dev script reports as missing
+
+A dev script that finds something it needs missing stops before its work,
+and exits with status 1 after one message, on stderr, that lists everything
+missing at both layers and then the commands to run, in order:
+
+```
+Missing development dependencies:
+  * wasm-tools: not found
+    (`brew install wasm-tools` installs it)
+  * npm packages in out/tester
+To install them, run (system tools first, then project-local items):
+  scripts/dev-install-deps --prerequisites --js --wasm
+```
+
+The command names the scopes of what is missing. With only project-local
+items missing, it is `scripts/dev-install-deps` with those scopes; with only
+system tools missing, `scripts/dev-check-prerequisites --install`. Before
+writing the message, the script runs the full checks of the system tools of
+those scopes (the version of Node, the conflicting Homebrew `rust` formula,
+and so on), so that the list covers everything the command will need. A step
+that needs a person's decision (removing Homebrew's `rust` formula) is named
+in the message. A tool that cannot be installed automatically is listed as one
+to install by hand first, and where the script also needs a build that is not
+there, the message ends with the `scripts/dev-build` command that makes it.
+
+Re-run `scripts/dev-install-deps` when a dev script names it: after pulling a
+change to a lockfile or to a declared dependency, after a Node upgrade (for
+the standalone build's Node), and after `scripts/dev-clean`.
 
 ### No networking
 
 No dev script other than `scripts/dev-install-deps` and
 `scripts/dev-check-prerequisites --install` reaches the network. Each of the
-others checks, before doing its work, that the project-local dependencies it
-needs are in place, by looking at files only (the `npm` trees' install stamps,
-Playwright's cache, the downloaded Node, and Cargo's cache, with `cargo`
-itself always run offline and with `Cargo.lock` as it stands). If anything
-is missing it fails with one message format, shared through
-`scripts/lib/dev-common.sh`:
-
-```
-Missing development dependencies:
-  * npm packages in out/tester
-  * Playwright's Chromium (needs Playwright in out/tester)
-Run scripts/dev-install-deps first.
-```
+others checks, before doing its work, that what it needs is in place, by
+looking only: at whether each system tool it needs is on `PATH`, and at the
+project-local items' files (the `npm` trees' install stamps, Playwright's
+cache, the downloaded Node, and Cargo's cache, with `cargo` itself always run
+offline and with `Cargo.lock` as it stands). Those looks cost nothing that
+shows in a script's run time; the full checks of the system tools run only
+once something is found missing, to write the message described above.
 
 That makes the intended way of working a split one: run the install step
 where the network is available, and run everything else (build, test,
@@ -228,32 +296,32 @@ rustup target add wasm32-wasip2
 
 ### WASM tooling
 
-* `wasm-tools`: validates components and extracts the `.wit` from a built
-  `.wasm`, for the matched-pair check.
-* `wasmtime`: runs the `wasip2` build of the `fvi` CLI and hosts the
-  component in tests.
-* `cargo-component`: builds a component that exports a custom WIT world.
-  (If the build ends up using `wit-bindgen` with the plain `wasm32-wasip2`
-  target instead, this one becomes unnecessary; harmless to have.)
+* `wasm-tools`: extracts the `.wit` from the built component, in
+  `scripts/dev-build --rust`.
+* `wasmtime`: runs the `wasip2` build of the `fvi` CLI, in
+  `scripts/dev-conformance --wasm`.
+
+The component is built with `wit-bindgen` for the plain `wasm32-wasip2`
+target, so it needs no tool beyond these and the target.
 
 Install them:
 
-* macOS: `brew install wasm-tools wasmtime cargo-component`.
-* Linux: `cargo install wasm-tools cargo-component` puts both in
-  `~/.cargo/bin`. For `wasmtime`, either `cargo install wasmtime-cli` (same
-  place, but a long build) or the installer from <https://wasmtime.dev>, which
-  puts it in `~/.wasmtime/bin`; the setup script puts that directory on
-  `PATH` too.
+* macOS: `brew install wasm-tools wasmtime`.
+* Linux: `cargo install wasm-tools` puts it in `~/.cargo/bin`. For
+  `wasmtime`, either `cargo install wasmtime-cli` (same place, but a long
+  build) or the installer from <https://wasmtime.dev>, which puts it in
+  `~/.wasmtime/bin`; the setup script puts that directory on `PATH` too.
 
 ### Verify
 
-`scripts/dev-check-prerequisites` checks all of the above and reports each item
-as present or missing, with the install command beside each miss. With
-`--install` it performs the automatable missing steps (asking before anything
-destructive); add `--dry-run` to see what it would do. On Linux it does not
-install Node or `rustup` itself, only what those two can then install.
-`scripts/dev-install-deps` runs the check (without `--install`) as its first
-step.
+`scripts/dev-check-prerequisites` checks all of the above, or with scope
+options (see "Scopes" above) the tools of those scopes, and reports each item
+as present or missing, with the reason and the install command beside each
+miss. With `--install` it performs the automatable missing steps (asking
+before anything destructive); add `--dry-run` to see what it would do. On
+Linux it does not install Node or `rustup` itself, only what those two can
+then install. `scripts/dev-install-deps` reports the same checks first, and
+with `--prerequisites` runs this script with `--install`.
 
 By hand, with `scripts/dev-setup.sh` sourced, each of these should print a
 version, and `cargo` should be a `rustup` proxy, not a distribution or Homebrew
@@ -267,7 +335,6 @@ cargo --version
 rustup target list --installed   # expect a line: wasm32-wasip2
 wasm-tools --version
 wasmtime --version
-cargo component --version
 ```
 
 ## Philosophy
@@ -287,7 +354,9 @@ scripts/dev-check [--full]
 ```
 
 Runs the checks that a change gets before it is merged, each of them one of
-the scripts described below, stopping at the first that fails.
+the scripts described below, stopping at the first that fails. Before the
+first, it checks that what all of them need is in place (see "Scopes"), so
+that one message lists anything missing.
 
 * Without `--full`, it runs the everyday set, which takes about two minutes:
   it builds the JS trees and the standalone binary, lints, typechecks, runs
@@ -385,7 +454,8 @@ points back at `src/`. `scripts/dev-install-deps` installs the `npm`
 dependencies of both, not the build: before building, the build writes each
 tree's manifest and checks the install against it and the lockfile (see
 "Dependency versions"; a changed dependency is a prerequisite failure, not a
-stale tree), and checks that Playwright's Chromium is present.
+stale tree), and checks that Playwright's Chromium is present (see "Scopes"
+for what each side needs).
 
 ### Package layout
 
@@ -485,7 +555,8 @@ Runs the unit tests three ways:
 * `cargo test` in the Rust workspace.
 
 `--node`, `--browser`, or `--rust` selects runs; `--tree=<name>` (repeatable)
-selects JS trees; `--build` builds first. The same JS test files run in Node
+selects JS trees; `--build` runs `scripts/dev-build --js` first, for the JS
+runs (`cargo test` builds what it tests). The same JS test files run in Node
 and in the browser, so write them to Jest's API and stay within what the
 browser harness supports.
 
@@ -535,7 +606,9 @@ the Rust `wasip2` CLI under `wasmtime`. `--fvi=<path>` runs against any other
 executable instead. `--only=<text>` restricts the run to case files whose path
 contains the text (an area path such as `fval1/types/float/` or a group such
 as `fvj1/` is the usual choice), and
-`--jobs=<n>` sets how many `fvi` processes run at once.
+`--jobs=<n>` sets how many `fvi` processes run at once. `--build` runs
+`scripts/dev-build` first, with `--js` (the runner is part of the JS build),
+and `--rust` and `--sea` as the chosen implementations need.
 
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that

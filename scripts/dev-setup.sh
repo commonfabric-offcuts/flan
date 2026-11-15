@@ -22,7 +22,7 @@ function fabrival-prepend-path {
     fi
 
     case ":${PATH}:" in
-        *":${dir}:")
+        *":${dir}:"*)
             # Already present.
             ;;
         *)

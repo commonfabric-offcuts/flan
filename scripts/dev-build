@@ -24,12 +24,14 @@
 # `--js` or `--rust` builds just that side. `--clean` first removes everything
 # in `out/` except what `scripts/dev-install-deps` installed there.
 #
-# Reaches no network. Before building, checks that the dependencies the
-# requested sides need are installed: the `npm` packages of `out/tester` and
-# `out/fabrival-js` (as their manifests and lockfiles stand), Playwright's
-# Chromium, the Node for the standalone build, and the Rust crates. If any is
-# missing, lists them and exits nonzero; `scripts/dev-install-deps` installs
-# them.
+# Reaches no network. Before building, checks that what the requested sides
+# need is in place: for the JavaScript, Node and `npm`, the `npm` packages of
+# `out/tester` and `out/fabrival-js` (as their manifests and lockfiles stand),
+# and Playwright's Chromium; for the standalone binary, also its Node; for
+# the Rust, the `rustup`-managed toolchain, the `wasm32-wasip2` target,
+# `wasm-tools`, and the Rust crates. If anything is missing, lists it, at
+# both layers, with the command that installs it, and exits nonzero (see "No
+# networking" in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -77,7 +79,9 @@ fi
 # Prerequisites, all checked before anything is built.
 if (( doJs )); then
     sync-tree tester || exit "$?"
-    write-npm-tree-manifest fabrival-js || exit "$?"
+    if require-tool node; then
+        write-npm-tree-manifest fabrival-js || exit "$?"
+    fi
     require-npm-tree tester
     require-npm-tree fabrival-js
     require-playwright-chromium
@@ -89,6 +93,8 @@ fi
 
 if (( doRust )); then
     require-cargo-crates
+    require-tool wasm-target
+    require-tool wasm-tools
 fi
 
 exit-if-missing-deps

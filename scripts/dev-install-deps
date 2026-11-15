@@ -3,45 +3,57 @@
 # Installs the project-local development dependencies, at the versions the
 # checked-in lockfiles pin, and is the one way to update those lockfiles. This
 # is the one dev script that reaches the network (besides
-# `scripts/dev-check-prerequisites --install`, for the system toolchain); after
+# `scripts/dev-check-prerequisites --install`, for the system tools); after
 # it has run, every other dev script works with networking blocked. See
 # "First-time setup" and "Dependency versions" in
 # `docs/development/building.md`.
 #
-#     scripts/dev-install-deps [--dry-run] [--reinstall] [--update | --upgrade]
+#     scripts/dev-install-deps [--js] [--sea] [--rust] [--wasm] \
+#         [--prerequisites] [--dry-run] [--reinstall] [--update | --upgrade]
 #
-# First checks the system toolchain with `scripts/dev-check-prerequisites`,
-# and stops if anything is missing (that script's `--install` installs the
-# automatable ones). Then installs each of these that is not already in place:
+# Installs what the given scopes need (see "First-time setup" in
+# `docs/development/building.md`), or every scope if none is given. Each of
+# these that the scopes have is installed, unless it is already in place:
 #
-# * The `npm` packages of each `npm` tree under `out/`: the test tooling
-#   (`out/tester`), the library tree (`out/fabrival-js`), the linter
-#   (`out/lint`), and the typechecker (`out/typecheck`). Each is installed with
-#   `npm ci`, exactly as the tree's checked-in `package-lock.json` pins it,
-#   against the same generated manifest that `scripts/dev-build`,
-#   `scripts/dev-lint`, and `scripts/dev-typecheck` check the install against.
-#   A lockfile that was not made from its manifest (a declared range changed
-#   without `--update`) is an error, and nothing is installed for that tree.
-# * Playwright's Chromium, into Playwright's own cache, at the revision the
-#   installed Playwright names.
-# * The official Node build that the standalone binary is built with, into
-#   `out/node-sea/node-dist/`, if the installed Node cannot build it.
-# * The crates of the Rust workspace, for every target, at the versions its
-#   `Cargo.lock` pins, into Cargo's cache.
+# * The `npm` packages of each `npm` tree under `out/` (`--js`, `--sea`): the
+#   test tooling (`out/tester`), the library tree (`out/fabrival-js`), the
+#   linter (`out/lint`), and the typechecker (`out/typecheck`). Each is
+#   installed with `npm ci`, exactly as the tree's checked-in
+#   `package-lock.json` pins it, against the same generated manifest that
+#   `scripts/dev-build`, `scripts/dev-lint`, and `scripts/dev-typecheck` check
+#   the install against. A lockfile that was not made from its manifest (a
+#   declared range changed without `--update`) is an error, and nothing is
+#   installed for that tree.
+# * Playwright's Chromium (`--js`, `--sea`), into Playwright's own cache, at
+#   the revision the installed Playwright names.
+# * The official Node build that the standalone binary is built with
+#   (`--sea`), into `out/node-sea/node-dist/`, if the installed Node cannot
+#   build it.
+# * The crates of the Rust workspace (`--rust`, `--wasm`), for every target,
+#   at the versions its `Cargo.lock` pins, into Cargo's cache.
+#
+# First, it reports the system tools of the scopes, as
+# `scripts/dev-check-prerequisites` does. With `--prerequisites`, it installs
+# the missing ones first, by running that script with `--install` (which asks
+# before anything destructive, so run it from a terminal). Either way it then
+# installs each item whose own system tools are present (Node and `npm` for
+# the first three, the Rust toolchain for the crates), skips the others, and
+# ends with one list of what is still missing at both layers and the command
+# that installs it, exiting nonzero if anything is.
 #
 # A second run finds everything in place and only verifies. `--dry-run`
-# reports each step and whether it would run, and installs nothing.
-# `--reinstall` reinstalls the `npm` trees from scratch. `scripts/dev-build
-# --clean` keeps what this installs into `out/`; `scripts/dev-clean` removes
-# it.
+# reports each step and whether it would run, and installs nothing (with
+# `--prerequisites`, nothing at either layer). `--reinstall` reinstalls the
+# `npm` trees from scratch. `scripts/dev-build --clean` keeps what this
+# installs into `out/`; `scripts/dev-clean` removes it.
 #
-# `--update` first rewrites each lockfile to agree with its manifest (the
-# `npm` trees' and the Rust workspace's), keeping every pinned version that
-# the manifest still allows; run it after changing a declared dependency.
-# `--upgrade` first rewrites each lockfile with every dependency at the newest
-# version its declared range allows. Either then installs as above. These are
-# the only operations that change a checked-in lockfile; commit the result.
-# Based on the `lactoserv` project's checked-in lockfiles
+# `--update` first rewrites each lockfile of the scopes to agree with its
+# manifest (the `npm` trees' and the Rust workspace's), keeping every pinned
+# version that the manifest still allows; run it after changing a declared
+# dependency. `--upgrade` first rewrites each lockfile with every dependency
+# at the newest version its declared range allows. Either then installs as
+# above. These are the only operations that change a checked-in lockfile;
+# commit the result. Based on the `lactoserv` project's checked-in lockfiles
 # (https://github.com/danfuzz/lactoserv), with installing and updating
 # separated.
 
@@ -53,15 +65,22 @@
 #
 
 dryRun=0
+doPrerequisites=0
 doReinstall=0
 updateHow=''
+scopes=()
 
 for arg in "$@"; do
+    if scope-option "${arg}"; then
+        continue
+    fi
+
     case "${arg}" in
-        --dry-run)   dryRun=1 ;;
-        --reinstall) doReinstall=1 ;;
-        --update)    updateHow='keep' ;;
-        --upgrade)   updateHow='newest' ;;
+        --dry-run)       dryRun=1 ;;
+        --prerequisites) doPrerequisites=1 ;;
+        --reinstall)     doReinstall=1 ;;
+        --update)        updateHow='keep' ;;
+        --upgrade)       updateHow='newest' ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -73,6 +92,9 @@ for arg in "$@"; do
     esac
 done
 
+givenScopeFlags=("${scopes[@]/#/--}")
+expand-scopes "${scopes[@]}"
+
 
 #
 # Steps
@@ -83,10 +105,25 @@ done
 #
 
 items=()
-for tree in "${npmTrees[@]}"; do
-    items+=("npm:${tree}")
+scopeTools=''
+tools=' '
+for scope in "${scopes[@]}"; do
+    scope-needs "${scope}"
+    tools+="${scopeTools} "
+    for item in ${scopeItems}; do
+        if [[ " ${items[*]} " != *" ${item} "* ]]; then
+            items+=("${item}")
+        fi
+    done
 done
-items+=(playwright sea-node cargo)
+
+# The `npm` trees among the items.
+trees=()
+for item in "${items[@]}"; do
+    if [[ ${item} == npm:* ]]; then
+        trees+=("${item#npm:}")
+    fi
+done
 
 # Prints what the given item is.
 function item-label {
@@ -95,6 +132,14 @@ function item-label {
         playwright) echo $'Playwright\'s Chromium' ;;
         sea-node)   echo 'Node for the standalone build' ;;
         cargo)      echo 'Rust crates for src/fabrival-rust' ;;
+    esac
+}
+
+# Sets `itemTool` to the system tool that installing the given item needs.
+function item-tool {
+    case "$1" in
+        cargo) itemTool='rust' ;;
+        *)     itemTool='node' ;;
     esac
 }
 
@@ -136,13 +181,25 @@ function item-install {
     esac
 }
 
-# Runs the step for the given item: reports it as in place, or installs it
-# (or, with `--dry-run`, reports that it would) and checks that it then is.
+# Runs the step for the given item: skips it if a system tool it needs is
+# missing (noting it as missing), reports it as in place, or installs it (or,
+# with `--dry-run`, reports that it would) and checks that it then is.
 function run-step {
     local item="$1"
     local label
 
     label="$(item-label "${item}")"
+    item-tool "${item}"
+
+    if ! require-tool "${itemTool}"; then
+        if [[ ${itemTool} == 'rust' ]]; then
+            printf 'SKIP     %s (needs the Rust toolchain)\n' "${label}"
+        else
+            printf 'SKIP     %s (needs Node and npm)\n' "${label}"
+        fi
+        note-missing-item "${item}" "${label}"
+        return 0
+    fi
 
     if item-is-installed "${item}"; then
         printf 'ok       %s\n' "${label}"
@@ -173,21 +230,31 @@ function run-step {
 # Main script
 #
 
-echo '=== System prerequisites'
-if ! "${projectDir}/scripts/dev-check-prerequisites"; then
-    echo ''
-    echo 'Install the missing system prerequisites first:'
-    echo '`scripts/dev-check-prerequisites --install` installs the automatable'
-    echo 'ones, and `docs/development/building.md` covers the rest.'
-    if (( !dryRun )); then
-        exit 1
+if (( doPrerequisites )); then
+    echo '=== System prerequisites (installing)'
+    prereqArgs=(--install "${givenScopeFlags[@]}")
+    if (( dryRun )); then
+        prereqArgs+=(--dry-run)
     fi
+    "${projectDir}/scripts/dev-check-prerequisites" "${prereqArgs[@]}"
+else
+    echo '=== System prerequisites'
+    collect-tool-checks ${tools}
+    for (( i = 0; i < ${#checkNames[@]}; i++ )); do
+        if [[ ${checkStatuses[i]} == 'ok' ]]; then
+            printf 'ok       %-22s %s\n' "${checkNames[i]}" "${checkDetails[i]}"
+        else
+            printf 'MISSING  %-22s %s\n' "${checkNames[i]}" "${checkDetails[i]}"
+        fi
+    done
 fi
 
-# The manifests that the installs are made against.
-for tree in "${npmTrees[@]}"; do
-    write-npm-tree-manifest "${tree}" || exit "$?"
-done
+# The manifests that the installs are made against, which Node writes.
+if require-tool node; then
+    for tree in "${trees[@]}"; do
+        write-npm-tree-manifest "${tree}" || exit "$?"
+    done
+fi
 
 if [[ ${updateHow} != '' ]]; then
     echo ''
@@ -200,10 +267,14 @@ if [[ ${updateHow} != '' ]]; then
     if (( dryRun )); then
         echo '(dry run; lockfiles not changed)'
     else
-        for tree in "${npmTrees[@]}"; do
-            update-npm-tree-lockfile "${tree}" "${updateHow}" || exit "$?"
-        done
-        update-cargo-lockfile "${updateHow}" || exit "$?"
+        if require-tool node; then
+            for tree in "${trees[@]}"; do
+                update-npm-tree-lockfile "${tree}" "${updateHow}" || exit "$?"
+            done
+        fi
+        if [[ " ${items[*]} " == *' cargo '* ]] && require-tool rust; then
+            update-cargo-lockfile "${updateHow}" || exit "$?"
+        fi
     fi
 fi
 
@@ -211,7 +282,7 @@ echo ''
 echo '=== Project dependencies'
 
 if (( doReinstall )); then
-    for tree in "${npmTrees[@]}"; do
+    for tree in "${trees[@]}"; do
         if (( dryRun )); then
             echo "(dry run; would remove out/${tree}/node_modules)"
         else
@@ -227,12 +298,25 @@ for item in "${items[@]}"; do
     run-step "${item}" || (( failures++ ))
 done
 
+# What is still missing: the system tools of the scopes, by their full
+# checks, and the items skipped for want of one.
+for tool in ${tools}; do
+    require-tool "${tool}"
+done
+
 echo ''
+if (( failures > 0 )); then
+    echo "${failures} step(s) failed; see above."
+fi
+
+if ! report-missing-deps "${scopes[@]}" 2>&1; then
+    (( failures++ ))
+fi
+
 if (( dryRun )); then
     echo 'Dry run complete.'
-elif (( failures == 0 )); then
-    echo 'All development dependencies installed.'
-else
-    echo "${failures} step(s) failed; see above."
+elif (( failures > 0 )); then
     exit 1
+else
+    echo 'All development dependencies installed.'
 fi

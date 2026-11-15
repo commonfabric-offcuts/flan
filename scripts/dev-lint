@@ -34,11 +34,12 @@
 #
 # `--js`, `--rust`, or `--docs` lints just that side; <path>s imply `--js`.
 #
-# Reaches no network. Checks first that the linter's `npm` packages (as
-# `scripts/lib/lint/` declares and locks them), the Rust crates, and (for the
-# docs) the built JS CLI and its `npm` packages are in place. If any is
-# missing, lists them and exits nonzero; `scripts/dev-install-deps` installs
-# the dependencies, and `scripts/dev-build --js` builds the CLI.
+# Reaches no network. Checks first that what the requested sides need is in
+# place: Node and `npm`, and the linter's `npm` packages (as
+# `scripts/lib/lint/` declares and locks them); the `rustup`-managed Rust
+# toolchain and the Rust crates; and, for the docs, the built JS CLI and its
+# `npm` packages. If anything is missing, lists it, at both layers, with the
+# commands that install it and build the CLI, and exits nonzero.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -95,7 +96,9 @@ fi
 #
 
 if (( doJs )); then
-    write-npm-tree-manifest lint || exit "$?"
+    if require-tool node; then
+        write-npm-tree-manifest lint || exit "$?"
+    fi
     require-npm-tree lint
 fi
 
@@ -107,14 +110,13 @@ fviJs="${outDir}/fabrival-js/bin/fvi.js"
 
 if (( doDocs )); then
     require-npm-tree fabrival-js
+    if [[ ! -r ${fviJs} ]]; then
+        note-not-built 'scripts/dev-build --js'
+    fi
 fi
 
 exit-if-missing-deps
-
-if (( doDocs )) && [[ ! -r ${fviJs} ]]; then
-    echo 'Not built. Run `scripts/dev-build --js` first.' 1>&2
-    exit 1
-fi
+exit-if-not-built
 
 errors=0
 

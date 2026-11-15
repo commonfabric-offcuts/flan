@@ -1,25 +1,33 @@
 #!/bin/bash
 #
-# Checks the development prerequisites described in
+# Checks the system tools described under "Prerequisites" in
 # `docs/development/building.md`, and optionally installs what is missing.
 #
-#     scripts/dev-check-prerequisites [--install] [--dry-run] [--help]
+#     scripts/dev-check-prerequisites [--js] [--sea] [--rust] [--wasm] \
+#         [--install] [--dry-run] [--help]
 #
-# Without options, reports each prerequisite as present or missing, with the
-# install command beside each miss, and exits nonzero if anything is missing.
-# `--install` performs the missing steps that can be automated, in order, and
-# asks before anything destructive. `--dry-run` with `--install` prints the
-# steps without running them.
+# Checks the tools of the given scopes (see "First-time setup" in
+# `docs/development/building.md`), or of every scope if none is given: for
+# `--js` and `--sea`, Node and `npm`; for `--rust`, the `rustup`-managed Rust
+# toolchain, with no Homebrew `rust` formula; for `--wasm`, the Rust toolchain
+# and the `wasm32-wasip2` target, `wasm-tools`, and `wasmtime`.
+#
+# Without `--install`, reports each tool as present or missing, with the
+# reason and the install command beside each miss, and exits nonzero if
+# anything is missing. `--install` performs the missing steps that can be
+# automated, in order, and asks before anything destructive (removing
+# Homebrew's `rust` formula), so it is run from a terminal. `--dry-run` with
+# `--install` prints the steps without running them.
 #
 # On macOS, installs go through Homebrew. On Linux, only the steps that
 # `rustup` and `cargo` can do are automated; Node and `rustup` itself are
 # reported with a pointer to the doc.
 #
-# Only `--install` reaches the network. The check alone is the first step of
-# `scripts/dev-install-deps`, which installs the project-local dependencies.
+# Only `--install` reaches the network. `scripts/dev-install-deps
+# --prerequisites` runs this with `--install` before it installs the
+# project-local dependencies.
 
-scriptDir="$(cd "$(dirname "$0")" && pwd)"
-projectDir="$(cd "${scriptDir}/.." && pwd)"
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
 
 #
@@ -28,8 +36,13 @@ projectDir="$(cd "${scriptDir}/.." && pwd)"
 
 doInstall=0
 dryRun=0
+scopes=()
 
 for arg in "$@"; do
+    if scope-option "${arg}"; then
+        continue
+    fi
+
     case "${arg}" in
         --install) doInstall=1 ;;
         --dry-run) dryRun=1 ;;
@@ -48,229 +61,14 @@ if (( dryRun && !doInstall )); then
     echo 'Note: `--dry-run` only matters with `--install`.' 1>&2
 fi
 
+expand-scopes "${scopes[@]}"
+scope-flags "${scopes[@]}"
 
-#
-# Platform
-#
-
-platform=''
-if [[ $(uname -s) == 'Darwin' ]]; then
-    platform='mac'
-else
-    platform='linux'
-fi
-
-# Make sure the project's `PATH` additions are in effect.
-function refresh-path {
-    . "${scriptDir}/dev-setup.sh"
-}
-
-refresh-path
-
-
-#
-# Checks
-#
-# Each `check-*` function sets these globals:
-#
-# * `itemName` -- short name of the prerequisite.
-# * `itemStatus` -- `ok`, `missing` (fixable by `itemFix`), or `manual`
-#   (missing, and not something this script will install).
-# * `itemDetail` -- version or other detail for an `ok`; advice otherwise.
-# * `itemFix` -- shell command that installs it, when `itemStatus` is `missing`.
-# * `itemDestructive` -- `1` if `itemFix` removes something; else `0`.
-
-docPointer='see docs/development/building.md, "Prerequisites"'
-
-# The major version of Node the project uses, for running the tools and as
-# the Node that the standalone build copies.
-nodeMajor=26
-
-function reset-item {
-    itemName="$1"
-    itemStatus='ok'
-    itemDetail=''
-    itemFix=''
-    itemDestructive=0
-}
-
-function version-of {
-    "$@" 2>/dev/null | head -1
-}
-
-function check-homebrew {
-    reset-item 'homebrew'
-    if [[ ${platform} != 'mac' ]]; then
-        itemStatus='skip'
-    elif command -v brew >/dev/null 2>&1; then
-        itemDetail="$(version-of brew --version)"
-    else
-        itemStatus='manual'
-        itemDetail="install from https://brew.sh; ${docPointer}"
-    fi
-}
-
-function check-node {
-    reset-item 'node'
-    if command -v node >/dev/null 2>&1; then
-        itemDetail="$(version-of node --version)"
-        if [[ ${itemDetail} != "v${nodeMajor}."* ]]; then
-            itemStatus='manual'
-            itemDetail+="; the project uses Node ${nodeMajor}; ${docPointer}"
-        fi
-    elif [[ ${platform} == 'mac' ]]; then
-        itemStatus='missing'
-        itemDetail='not found'
-        itemFix='brew install node'
-    else
-        itemStatus='manual'
-        itemDetail="install a current Node with npm; ${docPointer}"
-    fi
-}
-
-function check-npm {
-    reset-item 'npm'
-    if command -v npm >/dev/null 2>&1; then
-        itemDetail="$(version-of npm --version)"
-    else
-        itemStatus='manual'
-        itemDetail="comes with Node; ${docPointer}"
-    fi
-}
-
-# Homebrew's `rust` formula conflicts with `rustup`; it must be absent.
-function check-no-brew-rust {
-    reset-item 'no homebrew rust'
-    if [[ ${platform} != 'mac' ]] || ! command -v brew >/dev/null 2>&1; then
-        itemStatus='skip'
-    elif brew list --formula 2>/dev/null | grep -qx 'rust'; then
-        itemStatus='missing'
-        itemDetail='the `rust` formula is installed; it conflicts with `rustup`'
-        itemFix='brew uninstall rust'
-        itemDestructive=1
-    else
-        itemDetail='the `rust` formula is not installed'
-    fi
-}
-
-function check-rustup {
-    reset-item 'rustup'
-    if command -v rustup >/dev/null 2>&1; then
-        itemDetail="$(version-of rustup --version)"
-    elif [[ ${platform} == 'mac' ]]; then
-        itemStatus='missing'
-        itemDetail='not found'
-        itemFix='brew install rustup'
-    else
-        itemStatus='manual'
-        itemDetail="install via https://rustup.rs; ${docPointer}"
-    fi
-}
-
-function check-toolchain {
-    reset-item 'rust toolchain'
-    if ! command -v rustup >/dev/null 2>&1; then
-        itemStatus='manual'
-        itemDetail='needs rustup first'
-    elif ! rustup default >/dev/null 2>&1; then
-        itemStatus='missing'
-        itemDetail='no default toolchain'
-        itemFix='rustup default stable'
-    else
-        local cargoPath
-        cargoPath="$(command -v cargo)"
-        case "${cargoPath}" in
-            */.cargo/bin/cargo|*/rustup/bin/cargo)
-                itemDetail="$(version-of cargo --version) (${cargoPath})"
-                ;;
-            '')
-                itemStatus='manual'
-                itemDetail='no `cargo` on PATH; is `scripts/dev-setup.sh`'
-                itemDetail+=' sourced?'
-                ;;
-            *)
-                itemStatus='manual'
-                itemDetail="cargo at ${cargoPath} is not a rustup proxy;"
-                itemDetail+=" ${docPointer}"
-                ;;
-        esac
-    fi
-}
-
-function check-wasm-target {
-    reset-item 'wasm32-wasip2 target'
-    if ! command -v rustup >/dev/null 2>&1 \
-        || ! rustup default >/dev/null 2>&1; then
-        itemStatus='manual'
-        itemDetail='needs a rust toolchain first'
-    elif rustup target list --installed 2>/dev/null \
-        | grep -qx 'wasm32-wasip2'; then
-        itemDetail='installed'
-    else
-        itemStatus='missing'
-        itemDetail='not installed'
-        itemFix='rustup target add wasm32-wasip2'
-    fi
-}
-
-# Common shape for two of the WASM tools: `$1` is the command to probe, `$2`
-# the Homebrew formula, `$3` the `cargo install` crate.
-function check-wasm-tool {
-    local name="$1" formula="$2" crate="$3"
-    reset-item "${name}"
-    local versionText
-    versionText="$(version-of ${name} --version)"
-    if [[ -n ${versionText} ]]; then
-        itemDetail="${versionText}"
-    elif [[ ${platform} == 'mac' ]]; then
-        itemStatus='missing'
-        itemDetail='not found'
-        itemFix="brew install ${formula}"
-    else
-        itemStatus='missing'
-        itemDetail='not found'
-        itemFix="cargo install ${crate}"
-    fi
-}
-
-function check-wasm-tools {
-    check-wasm-tool 'wasm-tools' 'wasm-tools' 'wasm-tools'
-}
-
-function check-wasmtime {
-    check-wasm-tool 'wasmtime' 'wasmtime' 'wasmtime-cli'
-}
-
-function check-cargo-component {
-    reset-item 'cargo-component'
-    local versionText
-    versionText="$(version-of cargo component --version)"
-    if [[ -n ${versionText} ]]; then
-        itemDetail="${versionText}"
-    elif [[ ${platform} == 'mac' ]]; then
-        itemStatus='missing'
-        itemDetail='not found'
-        itemFix='brew install cargo-component'
-    else
-        itemStatus='missing'
-        itemDetail='not found'
-        itemFix='cargo install cargo-component'
-    fi
-}
-
-# In dependency order: each fix may be a precondition for the checks after it.
-allChecks=(
-    check-homebrew
-    check-node
-    check-npm
-    check-no-brew-rust
-    check-rustup
-    check-toolchain
-    check-wasm-target
-    check-wasm-tools
-    check-wasmtime
-    check-cargo-component
-)
+tools=' '
+for scope in "${scopes[@]}"; do
+    scope-needs "${scope}"
+    tools+="${scopeTools} "
+done
 
 
 #
@@ -278,26 +76,34 @@ allChecks=(
 #
 
 function report-item {
-    case "${itemStatus}" in
-        ok)      printf 'ok       %-22s %s\n' "${itemName}" "${itemDetail}" ;;
-        skip)    ;;
+    local status="$1" name="$2" detail="$3" fix="$4" destructive="$5"
+
+    case "${status}" in
+        ok)      printf 'ok       %-22s %s\n' "${name}" "${detail}" ;;
         missing)
-            printf 'MISSING  %-22s %s\n' "${itemName}" "${itemDetail}"
-            printf '         %-22s install: %s\n' '' "${itemFix}"
+            printf 'MISSING  %-22s %s\n' "${name}" "${detail}"
+            if (( destructive )); then
+                printf '         %-22s remove (asks first): %s\n' '' "${fix}"
+            else
+                printf '         %-22s install: %s\n' '' "${fix}"
+            fi
             ;;
-        manual)  printf 'MISSING  %-22s %s\n' "${itemName}" "${itemDetail}" ;;
+        manual)  printf 'MISSING  %-22s %s\n' "${name}" "${detail}" ;;
     esac
 }
 
-# Runs all checks, reporting each. Sets `missingCount` and `manualCount`.
+# Runs the checks, reporting each. Sets `missingCount` and `manualCount`.
 function run-checks {
+    local i
+
     missingCount=0
     manualCount=0
-    local c
-    for c in "${allChecks[@]}"; do
-        "${c}"
-        report-item
-        case "${itemStatus}" in
+    collect-tool-checks ${tools}
+
+    for (( i = 0; i < ${#checkNames[@]}; i++ )); do
+        report-item "${checkStatuses[i]}" "${checkNames[i]}" \
+            "${checkDetails[i]}" "${checkFixes[i]}" "${checkDestructive[i]}"
+        case "${checkStatuses[i]}" in
             missing) (( missingCount++ )) ;;
             manual)  (( manualCount++ )) ;;
         esac
@@ -322,29 +128,41 @@ function apply-fix {
         fi
     fi
     bash -c "${itemFix}" || return 1
-    refresh-path
+
+    # Make the project's `PATH` additions again, since what was just
+    # installed may have made one of their directories.
+    . "${projectDir}/scripts/dev-setup.sh"
 }
+
+
+#
+# Main script
+#
 
 echo "Platform: ${platform}"
 echo ''
 run-checks
 
-if (( !doInstall )); then
+if (( missingCount + manualCount == 0 )); then
     echo ''
-    if (( missingCount + manualCount == 0 )); then
-        echo 'All prerequisites present.'
-        exit 0
+    echo 'All prerequisites present.'
+    exit 0
+elif (( !doInstall )); then
+    echo ''
+    echo "Missing: $(( missingCount + manualCount ))."
+    if (( missingCount > 0 )); then
+        echo 'To install the ones with an install command, run:'
+        echo "  scripts/dev-check-prerequisites --install${scopeFlags}"
     fi
-    echo "Missing: $(( missingCount + manualCount )). Run with \`--install\`" \
-        'to install the automatable ones.'
     exit 1
 fi
 
 # Install mode. Walk the checks again, fixing as we go, since earlier fixes
 # change the outcome of later checks.
 failures=0
-for c in "${allChecks[@]}"; do
-    "${c}"
+tools-check-functions ${tools}
+for fn in "${checkFunctions[@]}"; do
+    "${fn}"
     if [[ ${itemStatus} == 'missing' ]]; then
         apply-fix || (( failures++ ))
     fi

@@ -12,7 +12,9 @@
 # and the Rust WASM CLI (`out/fabrival-rust/fvi.wasm`, under `wasmtime`).
 # `--sea` runs against the standalone binary (`out/node-sea/fvi`, which
 # `scripts/dev-build --sea` makes), and `--fvi` against the given executable.
-# `--build` runs `scripts/dev-build` first (with `--sea` when that is given).
+# `--build` runs `scripts/dev-build` first, building what the selected
+# implementations need: always `--js` (the runner is part of it), `--rust`
+# for the Rust CLIs, and `--sea` for the standalone binary.
 # `--only` and `--jobs` pass through to the runner,
 # `src/tester/conformance/run-cli.js`, which runs each case's command line
 # through a real shell with the chosen implementation as `fvi`; see
@@ -21,9 +23,11 @@
 # one of the implementation options must be given); see "Updating
 # expectations" there. Review the result with `git diff`.
 #
-# Reaches no network. With `--js`, checks first that the `npm` packages of
-# `out/fabrival-js` are installed; if not, reports that and exits nonzero
-# (`scripts/dev-install-deps` installs them).
+# Reaches no network. Checks first that what the run needs is in place:
+# Node, for the runner; with `--js`, the `npm` packages of `out/fabrival-js`;
+# with `--wasm`, `wasmtime`; and the build of the runner. If anything is
+# missing, lists it, at both layers, with the commands that install and build
+# it, and exits nonzero.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -93,26 +97,39 @@ fi
 # Main script
 #
 
+# What the selected implementations are built by. The runner is in the JS
+# build.
+buildArgs=(--js)
+if (( doRust || doWasm )); then
+    buildArgs+=(--rust)
+fi
+if (( doSea )); then
+    buildArgs+=(--sea)
+fi
+
 if (( doBuild )); then
-    buildArgs=()
-    if (( doSea )); then
-        buildArgs+=(--sea)
-    fi
     "${projectDir}/scripts/dev-build" "${buildArgs[@]}" || exit "$?"
 fi
 
 runner="${outDir}/tester/conformance/run-cli.js"
 
-if [[ ! -r ${runner} ]]; then
-    echo 'Not built. Run `scripts/dev-build` (or pass `--build`).' 1>&2
-    exit 1
+if ! js-is-built; then
+    note-not-built "scripts/dev-build ${buildArgs[*]}" 'or pass `--build`'
 fi
+
+# The runner runs under Node.
+require-tool node
 
 if (( doJs )); then
     require-npm-tree fabrival-js
 fi
 
+if (( doWasm )); then
+    require-tool wasmtime
+fi
+
 exit-if-missing-deps
+exit-if-not-built
 
 # Runs the runner against one implementation, given a label and a command.
 function run-against {
@@ -138,7 +155,7 @@ if (( doRust )); then
 fi
 
 if (( doWasm )); then
-    . "${projectDir}/scripts/dev-setup.sh"
+    use-dev-setup
     run-against 'Rust (WASM)' wasmtime run "${outDir}/fabrival-rust/fvi.wasm" \
     || (( errors++ ))
 fi

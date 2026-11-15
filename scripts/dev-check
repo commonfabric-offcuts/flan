@@ -16,8 +16,12 @@
 # update, and regenerates the cases made from the `labs` fixtures (which
 # changes files only if the fixtures or their importers changed).
 #
-# Stops at the first step that fails, with that step's exit status. Each
-# step is one of the other `dev-*` scripts; see each for what it needs.
+# Before the first step, checks that what all the steps need is in place,
+# at both layers (for the everyday set, the `sea` and `rust` scopes; the full
+# set adds the `wasm32-wasip2` target and `wasm-tools`, for the Rust build).
+# If anything is missing, lists it with the command that installs it, and
+# exits nonzero. Then stops at the first step that fails, with that step's
+# exit status. Each step is one of the other `dev-*` scripts.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -65,6 +69,18 @@ function run-step {
 #
 # Main script
 #
+
+# What the steps need, all checked before the first step, so that one message
+# lists all of it: the `sea` scope (the JS trees and the standalone binary,
+# and the linter's and typechecker's trees), the `rust` scope (the Rust lint
+# and tests), and for the full set, what the Rust build adds.
+require-scope sea
+require-scope rust
+if (( doFull )); then
+    require-tool wasm-target
+    require-tool wasm-tools
+fi
+exit-if-missing-deps
 
 if (( doFull )); then
     run-step dev-build

@@ -65,9 +65,9 @@
 # nothing into the checkout. Its runner is `src/tester/bench/compare-labs.js`,
 # whose header gives the details.
 #
-# Reaches no network. Checks first that the `npm` packages of
-# `out/fabrival-js` are installed; if not, reports that and exits nonzero
-# (`scripts/dev-install-deps` installs them).
+# Reaches no network. Checks first that Node and `npm`, the `npm` packages of
+# `out/fabrival-js`, and the JS build are in place; if not, lists what is
+# missing, with the commands that install and build it, and exits nonzero.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -126,13 +126,13 @@ if (( doBuild )); then
     fi
 fi
 
-if [[ ! -d ${outDir}/fabrival-js || ! -d ${outDir}/tester/bench ]]; then
-    echo 'Not built. Run `scripts/dev-build --js` (or pass `--build`).' 1>&2
-    exit 1
+if ! js-is-built; then
+    note-not-built 'scripts/dev-build --js' 'or pass `--build`'
 fi
 
 require-npm-tree fabrival-js
 exit-if-missing-deps
+exit-if-not-built
 
 if [[ ${baselineDir} != '' ]]; then
     if [[ ! -d ${baselineDir}/node_modules/@this ]]; then

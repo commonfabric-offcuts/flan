@@ -7,13 +7,15 @@
 # With none of `--node`, `--browser`, or `--rust`, runs all three: Jest under
 # Node and the bundled tests in headless Chromium (both from the built JS tree
 # under `out/`), and `cargo test` in the Rust workspace. `--build` runs
-# `scripts/dev-build` first. `--tree` selects a JS tree, and can be repeated;
-# the default is `fabrival-js` and `tester` (the test tooling's own tests).
+# `scripts/dev-build --js` first, for the JS runs (`cargo test` builds what
+# it tests). `--tree` selects a JS tree, and can be repeated; the default is
+# `fabrival-js` and `tester` (the test tooling's own tests).
 #
-# Reaches no network. Checks first that what the selected runs need is
-# installed: the `npm` packages of each JS tree, Playwright's Chromium, and
-# the Rust crates. If any is missing, lists them and exits nonzero;
-# `scripts/dev-install-deps` installs them.
+# Reaches no network. Checks first that what the selected runs need is in
+# place: Node and `npm`, the `npm` packages of each JS tree, and Playwright's
+# Chromium; the `rustup`-managed Rust toolchain and the Rust crates; and the
+# JS build. If anything is missing, lists it, at both layers, with the
+# commands that install and build it, and exits nonzero.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -61,17 +63,20 @@ fi
 # Main script
 #
 
-if (( doBuild )); then
-    "${projectDir}/scripts/dev-build" || exit "$?"
+# Only the JS runs test a build; `cargo test` builds what it tests.
+if (( doBuild && (doNode || doBrowser) )); then
+    "${projectDir}/scripts/dev-build" --js || exit "$?"
 fi
 
 testerDir="${outDir}/tester"
 
 if (( doNode || doBrowser )); then
+    if ! js-is-built; then
+        note-not-built 'scripts/dev-build --js' 'or pass `--build`'
+    fi
     for tree in "${trees[@]}"; do
-        if [[ ! -d ${outDir}/${tree} || ! -d ${testerDir} ]]; then
-            echo 'Not built. Run `scripts/dev-build` (or pass `--build`).' 1>&2
-            exit 1
+        if [[ ! -d ${outDir}/${tree} ]]; then
+            note-not-built 'scripts/dev-build --js' 'or pass `--build`'
         fi
     done
 
@@ -93,6 +98,7 @@ if (( doRust )); then
 fi
 
 exit-if-missing-deps
+exit-if-not-built
 
 errors=0
 
