@@ -118,8 +118,8 @@ export class LangValueParser extends BaseValueParser {
 
   /**
    * Parses the payload in parentheses of an instance, after the `(`: an
-   * expression, then the `)`. An expression which is a literal with no steps
-   * is the value it spells; any other is a part, at the position
+   * expression, then the `)`. An expression which is a literal with no steps is
+   * the value it denotes; any other is a part, at the position
    * `instancePayload`. The `)` turns the tokenizer's line mode back on as a
    * part's does (see {@link #_impl_parsePart}).
    *

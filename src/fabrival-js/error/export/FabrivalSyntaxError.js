@@ -785,7 +785,7 @@ export class FabrivalSyntaxError extends FabrivalError {
    * A record literal (FVAL1, or a literal in Flan) or a JSON object naming
    * one key twice.
    *
-   * @param {string} key The key, as a message spells it.
+   * @param {string} key The key, as a message writes it.
    * @param {object} location Where: the key's second occurrence.
    * @returns {FabrivalSyntaxError} The error.
    */

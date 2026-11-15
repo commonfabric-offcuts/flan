@@ -554,7 +554,7 @@ describe('method steps', () => {
       .toThrow('In step `.hashUsing("fid1")`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `string`.');
   });
 
-  test('a name after `.` may be a string, spelling any name', () => {
+  test('a name after `.` may be a string, standing for any name', () => {
     expect(evaluate('value."length"', '[1, 2]').value).toBe(2n);
     expect(evaluate('value."[]"(1)', '[1, 2]').value).toBe(2n);
     expect(evaluate('value."[]"("a")', '{ a: 3 }').value).toBe(3n);

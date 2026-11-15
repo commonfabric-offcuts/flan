@@ -217,9 +217,9 @@ function wireAt(json, wirePath) {
 }
 
 /**
- * Translates one fixture path into an accessor expression, given the
- * instance tags met along the way (which decide how the steps under an
- * instance map onto its payload).
+ * Translates one fixture path into an accessor expression, given the instance
+ * tags encountered along the way (which decide how the steps under an instance
+ * map onto its payload).
  *
  * @param {Array<*>} path The fixture path.
  * @param {Map<string, string>} instanceTags Map from the JSON text of a path

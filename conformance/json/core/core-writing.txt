@@ -115,8 +115,8 @@ $ fvi --write-format=json < keys.fval
 --
 
 #
-# Floats: the shortest round-trip spelling, with no trailing dot; negative
-# zero as `-0`.
+# Floats: the shortest round-trip digits, with no trailing dot; negative zero as
+# `-0`.
 #
 
 floats.fval:

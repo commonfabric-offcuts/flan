@@ -189,19 +189,19 @@ those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
 U+2028, as itself.
 
 An instance can be written only if its tag is a type tag by the rule above and
-is not one of the six standard types in the second table that stand for
-another type, and a hash only if its algorithm tag is in the tag syntax. An
-instance under a standard instance tag can be written only if its payload is
-one the [tag takes](../data-model/standard-instance-tags.md). Writing any
-other instance or hash (or a value containing one) is a [runtime
+is not one of the six standard types in the second table that stand for another
+type, and a hash only if its algorithm tag is in the tag syntax. An instance
+under a standard instance tag can be written only if its payload is one the [tag
+takes](../data-model/standard-instance-tags.md). Writing any other instance or
+hash (or a value containing one) is a [runtime
 error](../flan/errors.md#fvj1-encoding-errors). An instance FVAL1 can write,
-FVJ1 can too, but for those cases: `#com.example.Widget@2(1.)` is
-written as `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.)` as
-`fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the rule
-is an error: one with no version, such as `widget`, the special forms' names,
-and `core.Globals` (and so the [runtime library](../runtime)'s values), and one
-which only the quoted syntax can spell. The same goes for a hash: FVJ1 writes
-one exactly when FVAL1 can.
+FVJ1 can too, but for those cases: `#com.example.Widget@2(1.)` is written as
+`fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.)` as `fvj1:{"/quote@1":1}`,
+a type tag rather than the escape. A tag outside the rule is an error: one with
+no version, such as `widget`, the special forms' names, and `core.Globals` (and
+so the [runtime library](../runtime)'s values), and one which only the quoted
+syntax can write. The same goes for a hash: FVJ1 writes one exactly when FVAL1
+can.
 
 ## References
 
@@ -215,7 +215,7 @@ one exactly when FVAL1 can.
   there, the tag syntax of a `Hash@1` state's algorithm tag.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the layer under
   this format; the [JSON page](./json.md) specifies that layer on its own.
-* ECMA-262 `Number::toString(x, 10)`: the number spellings, the same as the
+* ECMA-262 `Number::toString(x, 10)`: the digits of a number, the same as the
   JSON page's.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
 * IEEE 754 binary64: the values of JSON numbers and `SpecialNumber@1`.

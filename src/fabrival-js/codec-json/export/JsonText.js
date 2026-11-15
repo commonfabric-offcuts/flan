@@ -2,7 +2,7 @@ import { StringUtil } from '@this/util';
 
 /**
  * The text forms JSON writers share: how a string is quoted and escaped, and
- * how a finite float is spelled.
+ * how a finite float is written.
  */
 export class JsonText {
   //
@@ -34,10 +34,10 @@ export class JsonText {
   static #NEEDS_ESCAPE_ALL = new RegExp(JsonText.#NEEDS_ESCAPE, 'gu');
 
   /**
-   * Spells a finite float as a JSON number: the shortest round-trip digits
-   * of ECMA-262 `Number::toString(x, 10)`, which JSON's number grammar
-   * accepts (`42`, `0.1`, `1e+21`, `5e-324`), and `-0` for negative zero,
-   * which that operation spells as `0`.
+   * Gets the JSON number text of a finite float: the shortest round-trip digits
+   * of ECMA-262 `Number::toString(x, 10)`, which JSON's number grammar accepts
+   * (`42`, `0.1`, `1e+21`, `5e-324`), and `-0` for negative zero, which that
+   * operation writes as `0`.
    *
    * @param {number} value The float, which must be finite.
    * @returns {string} The JSON number.

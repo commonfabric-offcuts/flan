@@ -275,12 +275,12 @@ export class FabrivalRuntimeError extends FabrivalError {
    * A float JSON has no number for (NaN or an infinity), for which the JSON
    * writer therefore throws this error rather than converting the float.
    *
-   * @param {string} spelling The float as Flan spells it.
+   * @param {string} text The float's text, as Flan writes it.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static jsonCannotWriteFloat(spelling) {
+  static jsonCannotWriteFloat(text) {
     return new FabrivalRuntimeError(
-      `Cannot write the float \`${spelling}\` as JSON.`);
+      `Cannot write the float \`${text}\` as JSON.`);
   }
 
   /**

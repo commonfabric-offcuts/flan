@@ -1,7 +1,7 @@
 import { JsonText } from '@this/codec-json';
 
 describe('JsonText', () => {
-  test('floatText() spells negative zero and the rest as ECMA-262 does', () => {
+  test('floatText() writes negative zero and the rest as ECMA-262 does', () => {
     expect(JsonText.floatText(-0)).toBe('-0');
     expect(JsonText.floatText(0)).toBe('0');
     expect(JsonText.floatText(1e21)).toBe('1e+21');

@@ -354,10 +354,10 @@ JSON nodes before decoding it.
 
 ## Tag validation
 
-The bounded regexes of `TagSyntax` (in `@this/util`) are the definition of
-the tag syntaxes, and the record key check runs on every key read and
-written, so two fast paths sit in front of them. Each may only give
-the answer the regexes would, and leaves to them anything it cannot decide.
+The bounded regexes of `TagSyntax` (in `@this/util`) are the definition of the
+tag syntaxes, and the record key check runs on every key read and written, so
+two fast paths sit in front of them. Each may only give the result the regexes
+would, and leaves to them anything it cannot decide.
 
 * **The tokenizer flags identifiers.** `ValueTokenizer` scans a word's
   first run without `_`, so it determines, at no extra cost, whether the word

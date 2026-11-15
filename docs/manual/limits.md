@@ -90,7 +90,7 @@ is an error of its own, as each entry below states; so are text nested past the
 limit on nesting and a value nested too deep to write. Otherwise the engine's
 own error may surface, as the engine reports it, and how it looks is not part of
 what is promised: past the other bounds on nesting depth, or where the engine
-meets a bound of its own first (as the entries below say), `fvi` ends with the
+reaches a bound of its own first (as the entries below say), `fvi` ends with the
 engine's error as a stack trace on stderr, and status `1`; and when the heap is
 exhausted, it ends with status `134`. Either way, output already written for
 earlier values stays written, as for any
@@ -285,16 +285,16 @@ value built through the library, on the same engine as the binary.
 * **Integers.** The engine's `bigint` holds at most 2^30 bits, about 323 million
   decimal digits, and every integer's magnitude here is held to that bound. A
   larger integer is a syntax error, located at its literal or FVJ1 state:
-  `` `int` too large: more than 1073741824 bits. `` A hex or binary literal or an
-  FVJ1 state is that error before it is converted where its count of digits or
-  bytes shows it to be too large, as a hex literal of more than 2^28 significant
-  digits does; a binary literal meets the bound on tokens first, at about 537
-  million bits. A decimal literal is that error likewise past about 323 million
-  digits; the engine converts it, and V8 converts one of at most 318,767,104
-  digits, a little short of the bound, so a longer one short of that error ends
-  with the engine's own error. A hex literal of 2^28 digits (2^30 bits) reads in
-  about a second and 1 GiB; a decimal literal is slower to convert, and one of
-  10 million digits reads in about 4 seconds and 150 MiB.
+  `` `int` too large: more than 1073741824 bits. `` A hex or binary literal or
+  an FVJ1 state is that error before it is converted where its count of digits
+  or bytes shows it to be too large, as a hex literal of more than 2^28
+  significant digits does; a binary literal reaches the bound on tokens first,
+  at about 537 million bits. A decimal literal is that error likewise past about
+  323 million digits; the engine converts it, and V8 converts one of at most
+  318,767,104 digits, a little short of the bound, so a longer one short of that
+  error ends with the engine's own error. A hex literal of 2^28 digits (2^30
+  bits) reads in about a second and 1 GiB; a decimal literal is slower to
+  convert, and one of 10 million digits reads in about 4 seconds and 150 MiB.
 * **Hashing.** `.hash` feeds a value's byte stream to SHA-256 as it walks
   the value, so beyond the value it takes memory of a fixed size, and time
   in proportion to the stream: the bytes of a `blob` value hash at about
@@ -302,12 +302,12 @@ value built through the library, on the same engine as the binary.
   64 MiB adds about 30 milliseconds to reading it), and
   a value of many small parts at about 150 MB per second of its compact FVAL1
   text.
-* **Heap and engine bounds met first.** A few paths meet other bounds
-  before these. Writing a string with color (`--tty-color=on`) takes about
-  100 bytes of heap per character, so that one of 64 million characters
-  exhausts the heap. And an error message that quotes a token in full
-  cannot be made for a token within a few dozen code units of the bound on
-  strings, and ends with `RangeError: Invalid string length`.
+* **Heap and engine bounds reached first.** A few paths reach other bounds
+  before these. Writing a string with color (`--tty-color=on`) takes about 100
+  bytes of heap per character, so that one of 64 million characters exhausts the
+  heap. And an error message that quotes a token in full cannot be made for a
+  token within a few dozen code units of the bound on strings, and ends with
+  `RangeError: Invalid string length`.
 
 ### `fvi` options and the terminal
 

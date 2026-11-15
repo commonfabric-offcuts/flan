@@ -17,18 +17,18 @@ import { Style } from '#x/Style';
  * with spaces through the output width, as a span of that kind. When the
  * palette names {@link SpanKind.BORDER}, the rendering is surrounded by a
  * one-space border at the output width, as spans of that kind, with each line
- * padded (bare, if the right margin is unstyled) to meet it. Every line is
+ * padded (bare, if the right margin is unstyled) to reach it. Every line is
  * wrapped at the content width (the output width, less two inside a border): a
  * line of more columns is cut into pieces at column boundaries, each a line of
  * its own, a span cut in two becoming two spans of the same style. Each piece
- * which is continued ends with a `\\` marker, a span of {@link
- * SpanKind.CONTINUATION}, and each continuation piece begins with the cut
- * line's own indentation (its leading {@link SpanKind.INDENT} span), as a span
- * of that kind, unless fewer than {@link AnsiRenderer.HANGING_INDENT_MIN_ROOM}
- * columns would remain after it, in which case the piece starts flush left.
- * Columns are display width, measured by `@this/text-width`: a cut never splits
- * a grapheme cluster, and a two-column cluster which would straddle a cut moves
- * whole to the next piece.
+ * which is continued ends with a `\\` marker, a span of
+ * {@link SpanKind.CONTINUATION}, and each continuation piece begins with the
+ * cut line's own indentation (its leading {@link SpanKind.INDENT} span), as a
+ * span of that kind, unless fewer than
+ * {@link AnsiRenderer.HANGING_INDENT_MIN_ROOM} columns would remain after it,
+ * in which case the piece starts flush left. Columns are display width,
+ * measured by `@this/text-width`: a cut never splits a grapheme cluster, and a
+ * two-column cluster which would straddle a cut moves whole to the next piece.
  */
 export class AnsiRenderer {
   /** @type {string} The depth, one of {@link AnsiRenderer.DEPTHS}. */

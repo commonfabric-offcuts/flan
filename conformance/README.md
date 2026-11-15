@@ -164,13 +164,12 @@ manual's [Flan](../docs/manual/flan/README.md#expression-lists) page). A
 program written one expression per line is a `.flan` file section, given with
 `--load-from`.
 
-When the command line ends in `| quote`, the expected output and the
-command's stdout are each read as one string value in FVAL1 and
-compared by content, so an expectation may be split across lines with the
-string syntax's `\`-continuation, and may spell an escape either way. (An
-expectation taken from a file section with `-- < <name>` is compared
-bytewise even then.) Stderr and the exit status are checked as for any other
-command.
+When the command line ends in `| quote`, the expected output and the command's
+stdout are each read as one string value in FVAL1 and compared by content, so an
+expectation may be split across lines with the string syntax's `\`-continuation,
+and may write an escape either way. (An expectation taken from a file section
+with `-- < <name>` is compared bytewise even then.) Stderr and the exit status
+are checked as for any other command.
 
 The expected output may be followed by
 

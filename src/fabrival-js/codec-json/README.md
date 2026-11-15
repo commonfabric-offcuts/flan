@@ -12,7 +12,7 @@ reads with; likewise the private `BaseJsonTokenizer` holds JSON's token grammar,
 `JsonTokenizer` adds nothing (it is JSON), and `JsoncTokenizer` adds the
 comments. `JsonNode` and `JsonEntry` are the read text's structure, which
 `@this/codec-fvj1` decodes on its own terms (FVJ1 is JSON with reserved forms),
-and `JsonText` is the string escaping and float spelling both writers share. The
+and `JsonText` is the string escaping and float text both writers share. The
 parsers' entry points take the read options, of which `errors` is `located` (the
 default) or `minimal` (see `@this/lexer`); a node's location is worked out from
 its first token only when an error needs it.
@@ -33,4 +33,4 @@ runtime error on writing. Death before confusion!
 * [jsonc.org](https://jsonc.org/): a community draft specification of JSONC
   (not a standards-body document); it credits Microsoft with the format and
   leaves trailing commas optional, which `JsoncTokenizer` does not accept.
-* ECMA-262 `Number::toString(x, 10)`: the float spellings `JsonText` produces.
+* ECMA-262 `Number::toString(x, 10)`: the float digits `JsonText` produces.

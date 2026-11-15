@@ -26,7 +26,7 @@ the mapping; the wire format itself is specified in the Common Fabric
   the suite.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, which
   `@this/codec-json` parses for this package.
-* ECMA-262 `Number::toString(x, 10)`: the float spellings the writer produces,
+* ECMA-262 `Number::toString(x, 10)`: the float digits the writer produces,
   through `@this/codec-json`'s `JsonText`.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, for
   `Bytes@1`, `Hash@1`, and `KeyPair@1` states.

@@ -12,7 +12,7 @@ const quoted  = QuotedOutput.forLibrary({ Fval1Parser, Utf8 });
 const bytes   = (text) => Utf8.encode(text);
 
 describe('QuotedOutput', () => {
-  test('reads one string value, however it is spelled or split', () => {
+  test('reads one string value, however it is written or split', () => {
     expect(quoted.contentOf(bytes('"a\\e[0m"'))).toBe('a\x1b[0m');
     expect(quoted.contentOf(bytes('"a\\u{1b}[0m"'))).toBe('a\x1b[0m');
     expect(quoted.contentOf(bytes('"ab\\\ncd"\n'))).toBe('abcd');

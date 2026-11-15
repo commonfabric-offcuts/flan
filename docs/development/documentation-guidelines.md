@@ -49,8 +49,8 @@ interesting changes, not every change.
 ## One statement per rule
 
 A rule is stated once, where it is introduced, and other pages link to it
-rather than restating it, so that a reader learning the system does not meet
-the same corner on every page. Collecting is not restating: the
+rather than restating it, so that a reader learning the system does not
+encounter the same corner on every page. Collecting is not restating: the
 [grammar](../manual/formats/fval1/README.md#grammar) gathers the productions
 each type's page gives, and the [limits](../manual/limits.md) page gathers
 limits, each with a link to where it is defined. What does not belong is a
@@ -90,12 +90,8 @@ of its own.
 ## Form
 
 * American English.
-* Plain, literal wording. A document, a comment, or a message does not
-  "speak", "say", "know", "want", or "talk about" anything, and is not
-  "silent": where a literal verb exists ("states", "covers", "has a rule
-  for", "does not cover"), use it rather than a figure of speech. This
-  applies to documentation, code comments, and other text recorded in the
-  project.
+* Plain, literal wording, with one word per concept: see
+  [word choice](#word-choice).
 * The active voice, and "we" for a process. Text that walks a reader through
   what the code does uses the first-person plural, in which "we" is the
   reader and the code together ("We make a longer run by storing at the last
@@ -106,12 +102,6 @@ of its own.
   or measured does not describe what the code does, and is written without
   it, where the passive is fine ("The ratio is based on a measurement of
   ...", not "We chose the ratio from ...").
-* What happens, not only that something is turned down. "Refuses" and
-  "rejects" by themselves do not state whether the code throws, returns
-  `null`, or exits with an error status. State the outcome: "throws a syntax
-  error", "returns `null`", "is a runtime error", "exits with status 2".
-  "Rejects" with its manner stated is fine ("rejects it with an exception",
-  "rejects it by returning `null`").
 * A comment at a point in the code states what is true at that point, and
   then the step: "Every option has now been checked; read the program file",
   not "We read the program file once every option has been checked", which
@@ -121,3 +111,40 @@ of its own.
 * A fenced block whose first line begins with `$ ` is a command example, which
   `scripts/dev-lint --docs` runs: see "Command examples" in
   [building](./building.md#command-examples).
+
+## Word choice
+
+Documentation, code comments, messages, test descriptions, and other text
+recorded in the project use one word for one concept, and a literal word over a
+figure of speech, so that a search for a word finds every use of it and two
+places stating the same kind of fact read alike. The list after the first two
+entries is that of the `labs` project's `docs/development/DEVELOPMENT.md` ("Word
+choice", "One word per concept").
+
+* **Literal verbs for documents.** A document, a comment, or a message does
+  not "speak", "say", "know", "want", or "talk about" anything, and is not
+  "silent": where a literal verb exists ("states", "covers", "has a rule for",
+  "does not cover"), use it rather than a figure of speech.
+* **What happens, not only that something is turned down.** "Refuses" and
+  "rejects" by themselves do not state whether the code throws, returns
+  `null`, or exits with an error status. State the outcome: "throws a syntax
+  error", "returns `null`", "is a runtime error", "exits with status 2".
+  "Rejects" with its manner stated is fine ("rejects it with an exception",
+  "rejects it by returning `null`").
+* **"Returns", not "answers",** for what a call evaluates to: "`isTag()`
+  returns `true`", and "the scanner's result", not its "answer". A terminal
+  that replies to a query answers it, which is the literal sense.
+* **"Denotes", "is written as", or "stands for", not "spells",** for the
+  relation between a text or a construct and what it means: "texts that denote
+  the same value", "a string literal, standing for any name", "a tag only
+  the quoted syntax can write". Three uses stay: the noun for a surface form,
+  where no word the manual already uses ("form", "text", "digits") fits
+  ("the one spelling of the byte `0x01`"); the verb where the claim is about
+  the form itself; and "spelled out", for something written in full
+  ("`--read-format=fval1` is the default, spelled out").
+* **"Encounters", "reads", "visits", "finds", or "reaches", not "meets",**
+  for coming across something during a walk, a read, or a computation: "a
+  reader may encounter adjacent hole runs", "a binary literal reaches the
+  bound on tokens first". Pick the verb the site calls for. Meeting a
+  requirement stays ("an entry with `requires` applies only to a reader that
+  meets it").

@@ -188,9 +188,9 @@ $ fvi --write-format=compact --load-from=crlf.txt < value.fval
 --
 
 #
-# The expression argument may span lines too. (The shell's `$'...'` spells
-# each line break as `\n`; the in-process run does not take that quoting, so
-# these run only through the shell.)
+# The expression argument may span lines too. (The shell's `$'...'` writes each
+# line break as `\n`; the in-process run does not take that quoting, so these
+# run only through the shell.)
 #
 
 $ fvi --write-format=compact $'value.size\n(value["b"]\n  .length)' < value.fval

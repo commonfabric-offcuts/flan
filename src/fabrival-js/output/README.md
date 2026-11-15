@@ -27,7 +27,7 @@ built-in palette here: `fvi` supplies its defaults (`@this/fvi`'s
   `38;5` and `48;5` indexed-color parameter forms.
 * xterm's 256-color extension (`256colres.pl`) and its `ctlseqs` document: the
   indexed color table.
-* CSS Color (`#rgb` and `#rrggbb`): the RGB spelling palettes accept.
+* CSS Color (`#rgb` and `#rrggbb`): the RGB forms palettes accept.
 * substack's [`node-x256`](https://github.com/substack/node-x256) (MIT) and
   Martin Garcia's [`python-x256`](https://github.com/magarcia/python-x256)
   (MIT): representative implementations of the nearest-indexed-color search

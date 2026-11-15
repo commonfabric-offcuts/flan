@@ -31,13 +31,13 @@ const INPUTS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
- * @type {ReadonlyArray<{ name: string, kind: string,
- *   inputs: ReadonlyArray<{ name: string, input: string }>,
- *   run: (text: string, count: number) => number }>} The cases: each a name,
- *   the texts, and the function that calls the predicate on one of them the
- *   given number of times and counts the `true` answers. Each case's loop is
- *   written out, rather than made by a shared helper, so that each predicate
- *   is called from a call site of its own.
+ * @type {ReadonlyArray<{ name: string, kind: string, inputs: ReadonlyArray<{
+ *   name: string, input: string }>, run: (text: string, count: number) =>
+ *   number }>} The cases: each a name, the texts, and the function that calls
+ *   the predicate on one of them the given number of times and counts the
+ *   `true` results. Each case's loop is written out, rather than made by a
+ *   shared helper, so that each predicate is called from a call site of its
+ *   own.
  */
 export const CASES = Object.freeze([
   {

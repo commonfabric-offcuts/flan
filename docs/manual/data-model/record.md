@@ -38,7 +38,7 @@ recordKey ::= tag | wholeNumber | string
 * Quoted [`string`](string.md) syntax for keys can be used to represent
   arbitrary string keys, including ones with spaces or other characters
   outside the unquoted syntax, and the empty string.
-* A key may appear only once, however it is spelled: `{ a: 1, a: 2 }` and
+* A key may appear only once, however it is written: `{ a: 1, a: 2 }` and
   `{ 10: 1, "10": 2 }` are syntax errors, as a duplicate key is in
   [FVJ1](../formats/fvj1.md) and [JSON](../formats/json.md) text.
 

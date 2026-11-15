@@ -131,13 +131,14 @@ the tag does not take, which the next section covers.
 
 ### FVAL1 forms and the stream
 
-The stream encodes the value, not its text: texts that spell the same value
-(`0xff` and `255`, a record's keys in another order) feed the same stream. As
-a rule, a value is fed by its type's row of the table above, and so each FVAL1
-form by the row of the type it spells. An instance, `#<tag>(<payload>)` or
-`#<tag>` with an array or record payload, is fed as an instance: `12`, its
-tag as a string, and its payload as a complete value, whatever the tag, so
-that `#Bytes@1(#0x[01])` hashes as an instance, not as a `blob`.
+The stream encodes the value, not its text: texts that denote the same value
+(`0xff` and `255`, a record's keys in another order) feed the same stream. As a
+rule, a value is fed by its type's row of the table above, and so each FVAL1
+form by the row of the type of the value it denotes. An instance,
+`#<tag>(<payload>)` or `#<tag>` with an array or record payload, is fed as an
+instance: `12`, its tag as a string, and its payload as a complete value,
+whatever the tag, so that `#Bytes@1(#0x[01])` hashes as an instance, not as a
+`blob`.
 
 The exceptions are the six [standard instance
 tags](./standard-instance-tags.md), `EpochNsec@1`, `EpochDay@1`,

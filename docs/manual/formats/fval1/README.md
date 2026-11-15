@@ -110,11 +110,11 @@ string is, of course, part of the string, not a separator.)
 
 Any value whose tags FVAL1 can carry can be converted back to text. Two output
 forms are defined. The output for a given value in a given form is fully
-determined, so every implementation produces exactly the same text, and the
-text does not depend on how the value was originally written (spacing,
-comments, quoting choices, and alternate number spellings are all normalized
-away). Each type's page gives the text of its type under the heading
-"Canonical output syntax".
+determined, so every implementation produces exactly the same text, and the text
+does not depend on how the value was originally written (spacing, comments,
+quoting choices, and alternate ways of writing a number are all normalized
+away). Each type's page gives the text of its type under the heading "Canonical
+output syntax".
 
 * **Compact single-line form** is always output as a single line, and omits
   all spaces other than those in quoted strings.

@@ -76,7 +76,7 @@ order, each depending only on those before it:
   exported for the debug writer, which gives it its own tag writing and depth.
 * `debug/` (`@this/debug`): the `debug` output form, `DebugStringifier`, which
   writes with `Fval1Writer`, sharing FVAL1's layout and differing only in
-  writing every tag (quoting what the unquoted syntax cannot spell) and to any
+  writing every tag (quoting what the unquoted syntax cannot write) and to any
   depth, so that it never fails.
 * `codec-json/` (`@this/codec-json`): JSON and JSONC, `JsonParser` and
   `JsoncParser` (concrete subclasses of `BaseJsonParser`, which holds the

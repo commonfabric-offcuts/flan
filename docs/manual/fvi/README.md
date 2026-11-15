@@ -169,8 +169,8 @@ how it is read:
   (the default), `newline-terminated`, `null-separated`, and `null-terminated`
   specifies how the text splits into strings; those four are mutually exclusive,
   belong to `string` only, and do not go with `whole-file`.
-* A variant never stands alone: a format is always named, so `whole-file` is
-  a usage error and `fval1:whole-file` is the spelling. (This differs from
+* A variant never stands alone: a format is always named, so `whole-file` is a
+  usage error and `fval1:whole-file` is the way to write it. (This differs from
   `--write-format`, where a variant alone means `fval1:` and the variant.)
 
 An unknown format or variant, an empty or repeated variant, or a combination
@@ -524,7 +524,7 @@ $ fvi --default-hash=sha256 'value.hash.tag' <<<'#0x[616263]'
 Each result is written to the output (stdout, unless `--write-to` or
 `--append-to` names a file; see [below](#writing-to-a-file)) in the selected
 output form, followed by a newline. The output is canonical: it does not depend
-on how the input was spelled, so `fvi` with no expression works as a
+on how the input was written, so `fvi` with no expression works as a
 pretty-printer or a normalizer.
 
 The form is selected with `--write-format=<format>[:<variants>]`:
@@ -895,7 +895,7 @@ page specifies; for a program loaded with `--load-from`, the location is
 
 ## Typical shell usage
 
-Pretty-print a value held in a file, or normalize it to a canonical spelling:
+Pretty-print a value held in a file, or normalize it to its canonical text:
 
 <!-- examples: skip: reads files the page does not provide -->
 ```

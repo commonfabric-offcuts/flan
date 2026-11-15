@@ -226,8 +226,8 @@ Each of these is located at the start of the offending token.
   expected.
 * `Not an identifier: `<word>`.` -- A word where an identifier is required
   (after `.` or as a variable in an expression) but which does not fit the
-  identifier syntax, such as `1abc` or `abc@1`. (After `.`, a string literal
-  is the way to spell such a name.)
+  identifier syntax, such as `1abc` or `abc@1`. (After `.`, a string literal is
+  the way to write such a name.)
 * `Invalid symbol: `@<name>`.` -- An unquoted symbol whose name is not a
   `.`-joined sequence of identifiers, such as `@1abc`, `@a.1`, or `@a_b`.
   Located just past the `@`.
@@ -238,12 +238,12 @@ Each of these is located at the start of the offending token.
   token) which is neither in the tag syntax nor a minimal whole number, such
   as `01`, `a.b` (a prefixed name with no version), or `a@0`.
 * `` Duplicate key: `<key>`. `` -- A record literal naming one key twice,
-  however it is spelled: `{ a: 1, "a": 2 }`. Located at the first key which
+  however it is written: `{ a: 1, "a": 2 }`. Located at the first key which
   repeats an earlier one. The check is made when the record's closing `}` is
   read, so any syntax error before that point, a duplicate key in a nested
-  record included, is the one reported. (A Flan construction may repeat a
-  key; see the [`record`](../data-model/record.md#flan-syntax) page.)
-  JSON and FVJ1 objects have the same message, [below](#json-syntax-errors).
+  record included, is the one reported. (A Flan construction may repeat a key;
+  see the [`record`](../data-model/record.md#flan-syntax) page.) JSON and FVJ1
+  objects have the same message, [below](#json-syntax-errors).
 * `Invalid tag: `<word>`.` -- An unquoted instance or hash tag (for an
   instance, a word or number token; for a hash, the first run inside the
   brackets, which a `:` follows) whose name is not a `.`-joined sequence of
@@ -417,12 +417,12 @@ error is wrapped in the step's as well.
 * `Cannot get `.<name>` of a value of type `<type>`.` -- A getter-form step
   whose `<name>` is not a getter the value's type has. (There is no separate
   notion of a name being "not an accessor at all": a getter exists only as a
-  type's getter, so `.bogus` and `.length` on an `int` are the same error.)
-  In this and the method entries, `<name>` is spelled as an identifier when
-  it is one and as a string literal otherwise: `."[]"`.
+  type's getter, so `.bogus` and `.length` on an `int` are the same error.) In
+  this and the method entries, `<name>` is written as an identifier when it is
+  one and as a string literal otherwise: `."[]"`.
 * `Cannot index a value of type `<type>`.` -- A bracket-form step on a value
   whose type has no bracket form: the method `[]` is not one of its methods,
-  reported in words for the bracket form. (The same call spelled `."[]"(key)`
+  reported in words for the bracket form. (The same call written `."[]"(key)`
   reports the method entry below instead.)
 * `Index must be an `int`; got a value of type `<keyType>`.` -- A
   bracket-form step on an array, string, or `blob` whose key is not an `int`.
@@ -475,7 +475,7 @@ error is wrapped in the step's as well.
 Writing a value as FVAL1 is a runtime error for a value with an instance tag
 outside the [type tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>@<version>`): one with no version, such as `widget` or
-`core.Globals`, or one which only the quoted syntax can spell; and for one with
+`core.Globals`, or one which only the quoted syntax can write; and for one with
 a hash tag outside the [tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
 prefix). The [runtime library](../runtime)'s values are errors this way. The
@@ -540,7 +540,7 @@ has no `In step` prefix:
   form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
   `hash`, and `instance` (the [runtime library](../runtime)'s values
   included).
-* `` Cannot write the float `<spelling>` as JSON. `` -- The float is `nan`,
+* `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
 * `Cannot write an array with holes as JSON.`
 

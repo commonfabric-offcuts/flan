@@ -141,5 +141,5 @@ under which its `.type` is `@float`.
   `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.3: the
   primitive types, `number` among them.
 * IEEE 754 binary64: the values.
-* ECMA-262 `Number::toString(x, 10)`: the canonical output spellings, with the
-  tie-breaking this page requires.
+* ECMA-262 `Number::toString(x, 10)`: the digits of the canonical output, with
+  the tie-breaking this page requires.

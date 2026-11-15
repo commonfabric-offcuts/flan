@@ -105,7 +105,7 @@ exit 1
 #
 # Value: { Tag@1: 1, com.example.Thing@2: 2, "a.b": 3 }
 #
-# A key written in the tag syntax is the string it spells.
+# A key written in the tag syntax is the string it denotes.
 #
 
 value-4.fval:

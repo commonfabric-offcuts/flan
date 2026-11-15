@@ -34,7 +34,7 @@ $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 --
 
 #
-# Floats in every input spelling: signs, exponents, separators, infinity, -0.
+# Floats in every input form: signs, exponents, separators, infinity, -0.
 #
 
 value-2.fval:

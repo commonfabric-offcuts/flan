@@ -247,7 +247,7 @@ export class JsonWriter {
   }
 
   /**
-   * Spells a float, which must be finite: JSON has no NaN and no
+   * Gets the text of a float, which must be finite: JSON has no NaN and no
    * infinities, and neither is converted to anything.
    *
    * @param {number} value The float.

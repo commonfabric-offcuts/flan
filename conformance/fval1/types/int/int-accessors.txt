@@ -48,7 +48,7 @@ $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
 --
 
 #
-# `int` values in every input spelling: hex, binary, separators, signs.
+# `int` values in every input form: hex, binary, separators, signs.
 #
 
 value-2.fval:

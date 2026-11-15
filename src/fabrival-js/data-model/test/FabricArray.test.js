@@ -86,8 +86,8 @@ describe('against a dense reference', () => {
   const HOLE = Symbol('hole');
 
   // A random shape, as the runs to build it from (adjacent hole runs left
-  // separate, as a reader may meet them) and its reference. Shapes run from
-  // dense with a few holes to a few elements among long runs, so that both
+  // separate, as a reader may encounter them) and its reference. Shapes run
+  // from dense with a few holes to a few elements among long runs, so that both
   // ways of visiting the storage are used.
   const shapeFrom = (random) => {
     const runs      = [];

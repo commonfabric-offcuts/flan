@@ -100,7 +100,7 @@ describe('format()', () => {
 
 describe('higherIsBetter()', () => {
   test.each`
-    unit         | answer
+    unit         | expected
     ${'MB/s'}    | ${true}
     ${'ns/call'} | ${false}
     ${'ns/hash'} | ${false}
@@ -109,8 +109,8 @@ describe('higherIsBetter()', () => {
     ${'B/element'} | ${false}
     ${'ms'}      | ${false}
     ${'parsecs'} | ${null}
-  `('is $answer for $unit', ({ unit, answer }) => {
-    expect(FigureComparison.higherIsBetter(unit)).toBe(answer);
+  `('returns $expected for $unit', ({ unit, expected }) => {
+    expect(FigureComparison.higherIsBetter(unit)).toBe(expected);
   });
 });
 

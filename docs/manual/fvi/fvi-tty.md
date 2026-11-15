@@ -348,7 +348,7 @@ background added:
 * xterm's `ctlseqs` document: the 256-color extension (depth `xterm256`) and OSC
   11, the background-color query of `--tty-color-mode=auto`.
 * [no-color.org](https://no-color.org/): the `NO_COLOR` convention.
-* CSS Color: the `#rgb` and `#rrggbb` spellings palettes accept.
+* CSS Color: the `#rgb` and `#rrggbb` forms palettes accept.
 * ITU-R BT.601: the luma coefficients that judge a background light or dark.
 * Unicode [UAX #11](https://www.unicode.org/reports/tr11/) (East Asian Width),
   [UTS #51](https://www.unicode.org/reports/tr51/) (Unicode Emoji), and

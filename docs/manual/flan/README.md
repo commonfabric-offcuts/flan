@@ -49,10 +49,10 @@ chapter specifies them. The additions:
 * **Parentheses.** `(` expression `)` makes any expression the base of
   further steps: `(1).type`, `(value["a"]).length`.
 * **Quoted member names.** The name after a `.` may be a quoted string, as a
-  record key may: `value."length"` is `value.length`, and a name which is not
-  an identifier is spelled this way.
-* **`[]` as a method.** The bracket form is not an operation of its own:
-  `a[k]` is a spelling of `a."[]"(k)`, a call of the method named `[]`.
+  record key may: `value."length"` is `value.length`, and a name which is not an
+  identifier is written this way.
+* **`[]` as a method.** The bracket form is not an operation of its own: `a[k]`
+  is another way to write `a."[]"(k)`, a call of the method named `[]`.
 * **Tags beyond the tag rule.** An instance or hash tag in a literal may be
   outside its FVAL1 [tag syntax](../data-model/README.md#tags), unquoted or
   quoted (`#widget(1)`, `#core.Globals {}`, `#"Odd Tag"(1)`), as the
@@ -210,10 +210,10 @@ written out instead.
 * In both the getter and the method forms, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
-  `value."length"` is `value.length`, and the quoted form is how a name which
-  is not an identifier, such as `[]`, is spelled. It reaches only Flan's
-  accessors, never anything of the implementation's: `value."constructor"` is
-  as much an error as `value.constructor`.
+  `value."length"` is `value.length`, and the quoted form is how a name which is
+  not an identifier, such as `[]`, is written. It reaches only Flan's accessors,
+  never anything of the implementation's: `value."constructor"` is as much an
+  error as `value.constructor`.
 
 ### Expression lists
 
@@ -452,13 +452,12 @@ tag            ::= (component ".")* component ("@" version)? | string
 a[k]  is defined as  a."[]"(k)
 ```
 
-Here `recordKey`, `component`, `version`, `base`, and `byteDigits` are
-FVAL1's, and so are `array` and `record`, made of the `element` and
-`property` above. As in FVAL1, an instance's tag immediately follows its `#`.
-A `literal` with any `part` or `void` entry in it, at any depth, is a
-construction, and so is an `instance` whose `formPayload` expression is
-anything other than a `literal` with no steps (which is the value it spells,
-as in FVAL1).
+Here `recordKey`, `component`, `version`, `base`, and `byteDigits` are FVAL1's,
+and so are `array` and `record`, made of the `element` and `property` above. As
+in FVAL1, an instance's tag immediately follows its `#`. A `literal` with any
+`part` or `void` entry in it, at any depth, is a construction, and so is an
+`instance` whose `formPayload` expression is anything other than a `literal`
+with no steps (which is the value it denotes, as in FVAL1).
 
 In an `expressionList`, a line break outside every unclosed delimiter and
 every comment ends the expression it follows and stands for a `;` (see

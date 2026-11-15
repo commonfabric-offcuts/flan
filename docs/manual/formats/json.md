@@ -153,5 +153,5 @@ has no way to carry it.
 * [jsonc.org](https://jsonc.org/): a community draft specification of JSONC,
   not a standards-body document. It credits Microsoft with the format and
   leaves trailing commas optional; `jsonc` does not accept them.
-* ECMA-262 `Number::toString(x, 10)`: the number spellings.
+* ECMA-262 `Number::toString(x, 10)`: the digits of a number.
 * IEEE 754 binary64: the values of JSON numbers.

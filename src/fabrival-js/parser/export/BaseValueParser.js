@@ -1437,7 +1437,7 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Gets the tag an unquoted tag token spells, which must be in the unquoted
+   * Gets the tag an unquoted tag token denotes, which must be in the unquoted
    * form (`@this/util`'s `TagSyntax`): the interchange tag syntax, or a
    * `.`-joined run of identifiers with an optional `@<version>` that is a
    * decimal integer of at least 1 with no leading zero. A word the tokenizer

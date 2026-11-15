@@ -80,7 +80,7 @@ fvi: stdin:1:7: Unexpected token `b`; expected `,` or `}`.
 exit 1
 
 #
-# A record names each key at most once: a repeat, however spelled, is a syntax
+# A record names each key at most once: a repeat, however written, is a syntax
 # error at its first repeated key, once the record's `}` is read (so a duplicate
 # in a nested record, which closes first, is the one reported).
 #

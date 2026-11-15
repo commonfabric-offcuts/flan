@@ -32,10 +32,10 @@ Contents:
   accessor `.type` names it.
 * A value is a tree. An `array`, a `record`, or an `instance` contains other
   values, which may contain values in turn; nothing contains itself.
-* A value is its content, and nothing else. Two texts which spell the same
-  content, such as `0xff` and `255`, or `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`,
-  spell the same value, and the value keeps no trace of which spelling it came
-  from. Values that are equal have the same [hash](./hashing.md).
+* A value is its content, and nothing else. Two texts with the same content,
+  such as `0xff` and `255`, or `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }`, denote the
+  same value, and the value keeps no trace of which text it came from. Values
+  that are equal have the same [hash](./hashing.md).
 * Values of different types are never equal: the integer `1` is not the float
   `1.`, the symbol `@abc` is not the string `"abc"`, and an instance tagged
   `Bytes@1` is not a `blob`, whatever its payload.
@@ -183,7 +183,7 @@ A tag's text is the string of the [`symbol`](symbol.md) that the accessor
 
 The tag syntax is also the unquoted syntax of a [record key](record.md), along
 with minimal whole numbers: `{ Tag@1: 1, com.example.Thing@2: 2, a: 3 }`. The
-key is the string the tag spells, and its place is a tag's place, so an
+key is the tag's text, as a string, and its place is a tag's place, so an
 unquoted key is one token like any other tag.
 
 ### Tags in interchange

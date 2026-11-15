@@ -8,8 +8,8 @@ outDir="${projectDir}/out"
 unset devCommonDir
 
 # The umbrella under which the project's own JS packages live, as in
-# `@this/parser`. The sources spell it literally; a library distribution
-# renames it by rewriting package names and import specifiers mechanically.
+# `@this/parser`. The sources write it literally; a library distribution renames
+# it by rewriting package names and import specifiers mechanically.
 umbrellaName='@this'
 
 # The Rust workspace, and where Cargo puts its output (see the workspace's

@@ -356,8 +356,8 @@ export class Expression {
   }
 
   /**
-   * Gets the text of a member name as an error message spells it: as is for
-   * an identifier, otherwise as the string literal that spells it.
+   * Gets the text of a member name as an error message writes it: as is for an
+   * identifier, otherwise as the string literal that denotes it.
    *
    * @param {string} name The name.
    * @returns {string} The text.
