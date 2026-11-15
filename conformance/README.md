@@ -351,8 +351,10 @@ converter writes:
     instance of a `labs` type and an unknown tag are the same thing here.
     The fields the fixture probes under an instance map onto the instance's
     payload: a `Link@1`'s `payload` is the payload; an unknown tag's `state`
-    is the payload; a `Problematic@1`'s `tag`, `state`, and `error` are the
-    payload's keys; an `Error@1`'s `type`, `message`, `stack`, and `cause`
+    is the payload; a `Problematic@1`'s `tag`, `state`, and `error`, a
+    `KeyPair@1`'s `algorithm`, `publicKey`, and `privateKey`, and an
+    `Unavailable@1`'s `reason`, `errorKind`, and `message` are the payload's
+    keys; an `Error@1`'s `type`, `message`, `stack`, and `cause`
     are the payload's keys, its `extras` are the payload's remaining keys (so
     an `extras` record form becomes a `.size` check of the whole payload,
     counted from the wire), and its `name` is probed only where the wire

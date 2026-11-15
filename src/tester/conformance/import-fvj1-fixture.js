@@ -74,6 +74,17 @@ const LABS_INSTANCE_TAGS = new Set(
 const ERROR_FIELDS = Object.freeze(['type', 'name', 'message', 'stack', 'cause']);
 
 /**
+ * @type {ReadonlyMap<string, ReadonlyArray<string>>} The fields of the
+ * `labs` instance types whose fields are exactly properties of the payload
+ * record, by tag, as `value-probes.md` lists them.
+ */
+const PAYLOAD_FIELDS = new Map([
+  ['Problematic@1', Object.freeze(['tag', 'state', 'error'])],
+  ['KeyPair@1',     Object.freeze(['algorithm', 'publicKey', 'privateKey'])],
+  ['Unavailable@1', Object.freeze(['reason', 'errorKind', 'message'])]
+]);
+
+/**
  * @type {Map<string, number>} This project's guarantees by each size measure
  * of section 12 of the format, keyed as `requires` names them: the floors,
  * including `bigintBytes` (the minimal two's-complement state of an integer,
@@ -267,9 +278,11 @@ function translatePath(path, instanceTags) {
           break;
         }
 
-        case 'Problematic@1': {
-          if (!['tag', 'state', 'error'].includes(field)) {
-            throw new Error(`Unknown Problematic@1 field: ${field}`);
+        case 'Problematic@1':
+        case 'KeyPair@1':
+        case 'Unavailable@1': {
+          if (!PAYLOAD_FIELDS.get(tag).includes(field)) {
+            throw new Error(`Unknown ${tag} field: ${field}`);
           }
           expr += `.payload[${stringLiteral(field)}]`;
           wirePath.push(field);

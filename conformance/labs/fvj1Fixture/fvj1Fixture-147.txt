@@ -8,8 +8,15 @@ value.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"syncing"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
-fvj1:{"/Unavailable@1":{"reason":"syncing"}}
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type.string; value.tag.string' < value.fvj1
+"instance"
+"Unavailable@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["reason"]' < \
+  value.fvj1
+fvj1:"syncing"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1

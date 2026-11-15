@@ -19,7 +19,7 @@ describe('round trips', () => {
       '#0b64 [h: AQ]', '#EpochNsec@1(-5)', '#EpochDay@1(1)',
       '#DurationNsec@1(0)', '#DurationDay@1(99)',
       '#KeyPair@1 { algorithm: "a", publicKey: #0x [01], privateKey: #0x [02] }',
-      '#Unavailable@1 { reason: "error", errorKind: "sync", errorMessage: "m" }',
+      '#Unavailable@1 { reason: "error", errorKind: "sync", message: "m" }',
       '[1, void * 2, [2.]]', '{ a: { b: [] } }', '{ "/q": [1.] }', '{ "/o": [1] }',
       '#Tag@7 { "/x": undefined }'
     ];

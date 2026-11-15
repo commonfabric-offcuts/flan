@@ -1077,18 +1077,18 @@ fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
 exit 1
 
 #
-# Entry "key pair with a key outside base64url" (3-json-encoding.md section 3,
-# `KeyPair@1`).
+# Entry "key pair whose keys are strings rather than `Bytes@1` values"
+# (3-json-encoding.md section 3, `KeyPair@1`).
 #
 
 reject-70.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AA","publicKey":"+"}}
+fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AA","publicKey":"AQ"}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-70.fvj1
 --
 stderr:
-fvi: stdin:1:67: Bad state for `KeyPair@1`: Invalid base64url length.
+fvi: stdin:1:50: Bad state for `KeyPair@1`: `privateKey` must be a `Bytes@1` value.
 --
 exit 1
 
@@ -1239,13 +1239,13 @@ exit 1
 #
 
 reject-80.fvj1:
-fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":5,"reason":"error"}}
+fvj1:{"/Unavailable@1":{"errorKind":"network","message":5,"reason":"error"}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-80.fvj1
 --
 stderr:
-fvi: stdin:1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.
+fvi: stdin:1:57: Bad state for `Unavailable@1`: `message` must be a string.
 --
 exit 1
 
@@ -1255,13 +1255,13 @@ exit 1
 #
 
 reject-81.fvj1:
-fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":null,"reason":"error"}}
+fvj1:{"/Unavailable@1":{"errorKind":"network","message":null,"reason":"error"}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-81.fvj1
 --
 stderr:
-fvi: stdin:1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.
+fvi: stdin:1:57: Bad state for `Unavailable@1`: `message` must be a string.
 --
 exit 1
 
@@ -1271,13 +1271,13 @@ exit 1
 #
 
 reject-82.fvj1:
-fvj1:{"/Unavailable@1":{"errorMessage":"m","reason":"pending"}}
+fvj1:{"/Unavailable@1":{"message":"m","reason":"pending"}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-82.fvj1
 --
 stderr:
-fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take a message.
 --
 exit 1
 

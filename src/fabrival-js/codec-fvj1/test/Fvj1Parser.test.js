@@ -138,10 +138,10 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a.b"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/SpecialNumber@1":0}'}           | ${'1:26: Bad state for `SpecialNumber@1`: expected a string.'}
     ${'fvj1:{"/KeyPair@1":"a"}'}               | ${'1:20: Bad state for `KeyPair@1`: expected an object.'}
-    ${'fvj1:{"/KeyPair@1":{"algorithm":"a","publicKey":"AQ"}}'} | ${'1:20: Bad state for `KeyPair@1`: missing property `privateKey`.'}
-    ${'fvj1:{"/KeyPair@1":{"algorithm":1,"privateKey":"AQ","publicKey":"AQ"}}'} | ${'1:33: Bad state for `KeyPair@1`: `algorithm` must be a string.'}
-    ${'fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":null,"reason":"error"}}'} | ${'1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.'}
-    ${'fvj1:{"/Unavailable@1":{"errorMessage":"m","reason":"pending"}}'} | ${'1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.'}
+    ${'fvj1:{"/KeyPair@1":{"algorithm":"a","publicKey":{"/Bytes@1":"AQ"}}}'} | ${'1:20: Bad state for `KeyPair@1`: missing property `privateKey`.'}
+    ${'fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AA","publicKey":"AQ"}}'} | ${'1:50: Bad state for `KeyPair@1`: `privateKey` must be a `Bytes@1` value.'}
+    ${'fvj1:{"/Unavailable@1":{"errorKind":"network","message":null,"reason":"error"}}'} | ${'1:57: Bad state for `Unavailable@1`: `message` must be a string.'}
+    ${'fvj1:{"/Unavailable@1":{"message":"m","reason":"pending"}}'} | ${'1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take a message.'}
     ${'fvj1:{"/object":{"a":1},"b":2}'}        | ${'1:7: Reserved key `/object` must be the only key of its object.'}
     ${'fvj1:{"/Link@1":{"/x.y":1}}'}           | ${'1:18: Reserved key `/x.y` is not a type tag.'}
     ${'fvj1:{"/Link@1":{"/x":1}}'}             | ${'1:18: Reserved key `/x` is not a type tag.'}
@@ -255,9 +255,6 @@ describe('Fvj1Parser nesting depth', () => {
   const tooDeepAt = (column) =>
     `1:${column}: Nesting too deep: more than ${MAX} levels.`;
 
-  const KEY_PAIR =
-    '{"/KeyPair@1":{"algorithm":"A","privateKey":"Ag","publicKey":"AQ"}}';
-
   // Each row's `open` is `levels` levels of the value. `fval1` is the same
   // value's FVAL1 text at the limit, to compare with.
   test.each`
@@ -302,12 +299,22 @@ describe('Fvj1Parser nesting depth', () => {
   });
 
   test('reads the state of a standard instance tag as no level, as any standard type\'s', () => {
-    const text  = `fvj1:${nest('[', KEY_PAIR, ']', MAX)}`;
+    const day   = '{"/EpochDay@1":"AQ"}';
+    const text  = `fvj1:${nest('[', day, ']', MAX)}`;
     const value = Fvj1Parser.parseOne(text);
 
     expect(Fvj1Stringifier.stringify(value)).toBe(text);
-    expect(() => Fvj1Parser.parseOne(`fvj1:${nest('[', KEY_PAIR, ']', MAX + 1)}`))
+    expect(() => Fvj1Parser.parseOne(`fvj1:${nest('[', day, ']', MAX + 1)}`))
       .toThrow(tooDeepAt(5 + MAX + 1));
+  });
+
+  test('reads a key pair as two levels, the instance and its record, and its keys as none', () => {
+    const keyPair = '{"/KeyPair@1":{"algorithm":"A","privateKey":{"/Bytes@1":"Ag"},"publicKey":{"/Bytes@1":"AQ"}}}';
+    const text    = `fvj1:${nest('[', keyPair, ']', MAX - 2)}`;
+
+    expect(Fvj1Stringifier.stringify(Fvj1Parser.parseOne(text))).toBe(text);
+    expect(() => Fvj1Parser.parseOne(`fvj1:${nest('[', keyPair, ']', MAX - 1)}`))
+      .toThrow(tooDeepAt(5 + (MAX - 1) + '{"/KeyPair@1":'.length + 1));
   });
 
   test('throws a syntax error for JSON nested past what any value within the limit takes', () => {

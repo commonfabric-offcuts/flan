@@ -155,15 +155,17 @@ FVJ1 encoding's JSON reader) sets the pattern:
   specification of the messages.
 * The six standard instance tags are known in one place,
   `StandardInstanceTag` (in `@this/standard-instances`): the payload each
-  takes, the fields of a record payload in the order of the hash stream, and
-  the tag byte of that stream. It describes what is wrong with a payload as a
+  takes, the fields of a record payload, and where the tag is recognized:
+  FVJ1 recognizes all six, and `fid1` the four counts, each with the tag byte
+  of its hash stream. It describes what is wrong with a payload as a
   `StandardPayloadProblem` (in `@this/error`) rather than throwing. Its users
   are the FVJ1 codec, which reads a state into such an instance (reporting a
-  problem as a syntax error, in the state's own terms) and writes the instance
-  as its state, and the `fid1` encoder, which feeds it in its tag's stream
-  form; each reports a payload the tag does not take as a runtime error. The
-  data model, the parsers, the FVAL1 writer, and Flan do not consult it, and
-  to them these tags are tags like any other.
+  problem as a syntax error, in the state's own terms) and writes the
+  instance as its state, and the `fid1` encoder, which feeds an instance
+  under one of the four in its tag's stream form; each reports a payload the
+  tag does not take as a runtime error. The data model, the parsers, the
+  FVAL1 writer, and Flan do not consult it, and to them these tags are tags
+  like any other.
 
 Lexical points worth knowing when writing another implementation:
 

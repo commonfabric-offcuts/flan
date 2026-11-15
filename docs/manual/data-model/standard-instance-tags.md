@@ -20,18 +20,23 @@ $ fvi --write-format=compact 'value.type; value.tag; value.payload' <<<'#EpochDa
 20000
 ```
 
-The tags are standard in two places, where the `labs` data model gives each
-kind a form of its own, and nowhere else: [FVJ1](../formats/fvj1.md) reads
-and writes such an instance as the state that the wire format defines for its
-tag, and [`fid1`](./hashing.md#the-fid1-algorithm) hashes it in the stream
-form that the hash byte format defines for its tag (see [FVAL1 forms and the
-stream](./hashing.md#fval1-forms-and-the-stream)). Both take the payload in
-the one shape that each tag's section below gives. FVAL1 and Flan do not
+The tags are standard where the `labs` data model gives each kind a form or a
+rule of its own, and nowhere else. [FVJ1](../formats/fvj1.md) reads and
+writes an instance under any of the six as the state that the wire format
+defines for its tag, and reading a state it does not define for the tag is a
+syntax error.
+[`fid1`](./hashing.md#the-fid1-algorithm) hashes an instance under one of the
+four counts in the stream form that the hash byte format defines for its tag
+(see [FVAL1 forms and the stream](./hashing.md#fval1-forms-and-the-stream)),
+and an instance under `KeyPair@1` or `Unavailable@1` as any instance, which is
+the hash `labs` gives those values. Where a tag is standard, the payload must
+have the one shape that the tag's section below gives. FVAL1 and Flan do not
 check it: `#EpochDay@1("x")` is an instance with a `string` payload, which
 FVAL1 reads and writes as it is. Writing an instance whose payload its tag
 does not take as FVJ1 is a [runtime
-error](../flan/errors.md#fvj1-encoding-errors), and so is hashing it with
-`fid1`, each naming the tag and what is wrong with the payload.
+error](../flan/errors.md#fvj1-encoding-errors), and so is hashing such an
+instance under one of the four counts with `fid1`, each naming the tag and
+what is wrong with the payload.
 
 ```
 $ fvi --write-format=compact <<<'#EpochDay@1("x")'
@@ -48,14 +53,14 @@ Only these six tags are standard instance tags: another version
 (`EpochDay@2`) or the same name under a prefix (`x.EpochDay@1`) is a tag like
 any other.
 
-| Tag              | Stands for                          | Payload  |
-|------------------|-------------------------------------|----------|
-| `EpochNsec@1`    | an instant, in nanoseconds          | `int`    |
-| `EpochDay@1`     | a day                               | `int`    |
-| `DurationNsec@1` | a span of time, in nanoseconds      | `int`    |
-| `DurationDay@1`  | a span of whole days                | `int`    |
-| `KeyPair@1`      | an asymmetric key pair              | `record` |
-| `Unavailable@1`  | data that is not available, and why | `record` |
+| Tag              | Stands for                          | Payload  | Standard in     |
+|------------------|-------------------------------------|----------|-----------------|
+| `EpochNsec@1`    | an instant, in nanoseconds          | `int`    | FVJ1 and `fid1` |
+| `EpochDay@1`     | a day                               | `int`    | FVJ1 and `fid1` |
+| `DurationNsec@1` | a span of time, in nanoseconds      | `int`    | FVJ1 and `fid1` |
+| `DurationDay@1`  | a span of whole days                | `int`    | FVJ1 and `fid1` |
+| `KeyPair@1`      | an asymmetric key pair              | `record` | FVJ1            |
+| `Unavailable@1`  | data that is not available, and why | `record` | FVJ1            |
 
 ## The counts
 
@@ -132,13 +137,13 @@ The payload is a [`record`](record.md) of exactly three properties:
 }
 ```
 
-Its FVJ1 state is an object of the same three properties, the keys in
-base64url; its hash is the tag's byte and then the algorithm, the public key,
-and the private key, in that order.
+Its FVJ1 state is the payload, written as any instance's is, so that each key
+is a `Bytes@1` of its own. FVJ1 checks the payload, on reading and on
+writing; nothing else does.
 
 ```
 $ fvi --write-format=fvj1 <<<'#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x[0102], privateKey: #0x[03] }'
-fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Aw","publicKey":"AQI"}}
+fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Aw"},"publicKey":{"/Bytes@1":"AQI"}}}
 ```
 
 ## `Unavailable@1`
@@ -157,20 +162,19 @@ The payload is a [`record`](record.md) of [`string`](string.md)s:
 * `errorKind` is present exactly when the reason is `"error"`, and is one of
   `"general"`, `"schemaMismatch"`, `"invalidInput"`, `"network"`, `"decode"`,
   `"compile"`, `"provider"`, and `"sync"`.
-* `errorMessage`, any string, may be present when the reason is `"error"`,
-  and not otherwise.
+* `message`, any string, may be present when the reason is `"error"`, and
+  not otherwise.
 
 No other property is allowed.
 
 ```
 #Unavailable@1 { reason: "pending" }
 #Unavailable@1 { reason: "error", errorKind: "network" }
-#Unavailable@1 { reason: "error", errorKind: "decode", errorMessage: "Bad byte at offset 12." }
+#Unavailable@1 { reason: "error", errorKind: "decode", message: "Bad byte at offset 12." }
 ```
 
-Its FVJ1 state is an object of the properties the payload has; its hash is
-the tag's byte and then the reason, the error kind, and the error message, in
-that order, with a `null` in the place of each that is absent.
+Its FVJ1 state is the payload, written as any instance's is. FVJ1 checks the
+payload, on reading and on writing; nothing else does.
 
 ```
 $ fvi --write-format=fvj1 <<<'#Unavailable@1 { reason: "error", errorKind: "network" }'
@@ -187,8 +191,9 @@ $ fvi --read-format=fvj1 'value.payload["reason"]' <<<'fvj1:{"/Unavailable@1":{"
   (`FabricEpochNsec`), 1.4.8 (`FabricEpochDay`), 1.4.11 (`FabricKeyPair`),
   1.4.12 (`FabricUnavailable`), 1.4.13 (`FabricDurationNsec`), and 1.4.14
   (`FabricDurationDay`): the kinds of value the six tags stand for;
-  `3-json-encoding.md` section 3: the FVJ1 state of each; and
-  `2-hash-byte-format.md` sections 4.9, 4.10, 4.17, 4.18, 4.20, and 4.21: the
-  hash stream of each.
+  `3-json-encoding.md` section 3: the FVJ1 state of each, and the states a
+  reader takes; and `2-hash-byte-format.md` sections 4.9, 4.10, 4.20, and
+  4.21: the hash stream of each count, and sections 4.17 and 4.18:
+  `KeyPair@1` and `Unavailable@1` hashed as instances.
 * The W3C Web Cryptography API: the normalized algorithm names that a
   `KeyPair@1`'s `algorithm` conventionally uses.

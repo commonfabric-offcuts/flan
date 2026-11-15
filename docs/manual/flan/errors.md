@@ -355,6 +355,7 @@ The messages particular to FVJ1, on top of JSON's:
   * `` missing property `<key>`. ``
   * `` unexpected property `<key>`. ``
   * `` `<key>` must be a string. ``
+  * `` `<key>` must be a `Bytes@1` value. `` -- a `KeyPair@1` key.
   * `` `<key>` must be non-empty. `` -- a `KeyPair@1` algorithm.
   * `` `tag` is outside the tag syntax. `` -- a `Hash@1` algorithm tag, such
     as `""` or `a.b`.
@@ -367,7 +368,7 @@ The messages particular to FVJ1, on top of JSON's:
     reason: `<reason>`. ``, `` Unknown unavailable error kind: `<kind>`. ``,
     `` Unavailable reason `error` requires an error kind. ``,
     `` Unavailable reason `<reason>` does not take an error kind. ``, and
-    `` Unavailable reason `<reason>` does not take an error message. ``.
+    `` Unavailable reason `<reason>` does not take a message. ``.
 
 In a message, a key is written as Flan's own string syntax writes
 its content (without the quotes), so a control character or unpaired
@@ -456,9 +457,11 @@ error is wrapped in the step's as well.
   as `sha256` is defined only for `blob`.
 * `Cannot hash an instance tagged `<tag>` with `fid1`: <problem>` --
   `.hashUsing(@fid1)` (or `.hash`, with that default) on a value which is, or
-  holds, an instance under a [standard instance
-  tag](../data-model/standard-instance-tags.md) whose payload the tag does
-  not take. `<problem>` is one of the [payload problems](#payload-problems).
+  holds, an instance under one of the [standard instance
+  tags](../data-model/standard-instance-tags.md) that `fid1` hashes in a form
+  of its own (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and
+  `DurationDay@1`) whose payload the tag does not take. `<problem>` is one of
+  the [payload problems](#payload-problems).
 * `<Part> must be a value of type `<expected>`; got `<actual>`.` -- A part
   of a construction whose result is of a type its position does not take.
   `<Part>` is the position's name with its first letter capitalized, and
@@ -528,7 +531,7 @@ which properties go with the reason. The problems:
 * `` Unavailable reason `error` requires an error kind. ``
 * `` Unknown unavailable error kind: `<kind>`. ``
 * `` Unavailable reason `<reason>` does not take an error kind. ``
-* `` Unavailable reason `<reason>` does not take an error message. ``
+* `` Unavailable reason `<reason>` does not take a message. ``
 
 ### JSON encoding errors
 

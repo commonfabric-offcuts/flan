@@ -95,15 +95,14 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | `instance`     | `12` | `.tag.string` as a string, then `.payload` as a complete value | 4.14 |
 | `instance` tagged `EpochNsec@1` | `27` | the integer payload of `.payload`   | 4.9     |
 | `instance` tagged `EpochDay@1` | `28` | the integer payload of `.payload`    | 4.10    |
-| `instance` tagged `KeyPair@1` | `2c` | `.payload["algorithm"]` as a string, then `.payload["publicKey"]` and `.payload["privateKey"]` each as a complete `blob` value | 4.17 |
-| `instance` tagged `Unavailable@1` | `2d` | `.payload["reason"]` as a string, then `.payload["errorKind"]` and `.payload["errorMessage"]`, each as a string when the payload has it and as the single byte `20` (a `null`) when it does not | 4.18 |
 | `instance` tagged `DurationNsec@1` | `2e` | the integer payload of `.payload` | 4.20    |
 | `instance` tagged `DurationDay@1` | `2f` | the integer payload of `.payload`  | 4.21    |
 
-The last six rows are the [standard instance
+The last four rows are four of the [standard instance
 tags](./standard-instance-tags.md), each with a payload the tag takes; see
 [FVAL1 forms and the stream](#fval1-forms-and-the-stream) below. An instance
-under any other tag is fed by the `instance` row.
+under any other tag, the other two standard instance tags, `KeyPair@1` and
+`Unavailable@1`, included, is fed by the `instance` row.
 
 Details the table abbreviates:
 
@@ -140,36 +139,20 @@ instance: `12`, its tag as a string, and its payload as a complete value,
 whatever the tag, so that `#Bytes@1(#0x[01])` hashes as an instance, not as a
 `blob`.
 
-The exceptions are the six [standard instance
-tags](./standard-instance-tags.md), `EpochNsec@1`, `EpochDay@1`,
-`DurationNsec@1`, `DurationDay@1`, `KeyPair@1`, and `Unavailable@1`. An
-instance under one of them, with a payload the tag takes, is not fed as an
-instance (`12`, the tag, the payload) but as the value of that kind the hash
-byte format defines, under the tag byte of its row of the table, so that its
-hash is the one `labs` gives that value. The stream holds neither the tag's
-text nor the payload's own framing:
-
-* `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1` take an
-  `int` payload, and are fed as `27`, `28`, `2e`, and `2f` respectively,
-  followed by the count's integer payload. `#EpochDay@1(42)` is `28 01 2a`,
-  where `#Day@1(42)` is `12 24 05 44 61 79 40 31 26 01 2a` and `42` is
-  `26 01 2a`.
-* `KeyPair@1` takes a record of exactly `algorithm`, a non-empty `string`,
-  and `publicKey` and `privateKey`, each a `blob`, and is fed as `2c`, the
-  algorithm as a string, and then the public key and the private key, in
-  that order, each as a complete `blob` value, with no record tag, keys, or
-  end byte. `#KeyPair@1 { algorithm: "A", publicKey: #0x[01], privateKey:
-  #0x[02] }` is `2c 24 01 41 25 01 01 25 01 02`.
-* `Unavailable@1` takes a record of `reason`, and of `errorKind` and
-  `errorMessage` as its [section](./standard-instance-tags.md#unavailable1)
-  allows, and is fed as `2d`, the reason as a string, and then the error kind
-  and the error message, each as a string when the payload has it and as
-  `20` (a `null`) when it does not. A reason other than `"error"` carries
-  neither, so its stream always ends `20 20`.
+The exceptions are four of the [standard instance
+tags](./standard-instance-tags.md), the counts `EpochNsec@1`, `EpochDay@1`,
+`DurationNsec@1`, and `DurationDay@1`. An instance under one of them, with a
+payload the tag takes, an `int`, is not fed as an instance (`12`, the tag, the
+payload) but as the value of that kind the hash byte format defines: the tag
+byte of its row of the table, `27`, `28`, `2e`, or `2f`, and then the count's
+integer payload, so that its hash is the one `labs` gives that value. The
+stream holds neither the tag's text nor the payload's own tag:
+`#EpochDay@1(42)` is `28 01 2a`, where `#Day@1(42)` is
+`12 24 05 44 61 79 40 31 26 01 2a` and `42` is `26 01 2a`.
 
 Hashing an instance under one of these tags whose payload the tag does not
-take, `#EpochDay@1("x")` or `#Unavailable@1 { reason: "later" }`, is a
-runtime error (``Cannot hash an instance tagged `EpochDay@1` with `fid1`:
+take, `#EpochDay@1("x")` or `#DurationDay@1 { days: 7 }`, is a runtime
+error (``Cannot hash an instance tagged `EpochDay@1` with `fid1`:
 expected a value of type `int`; got `string`.``), whether it is the value
 hashed or anywhere inside it. Writing such an instance as FVJ1 is an error
 too, as the [standard instance tags](./standard-instance-tags.md) page
@@ -231,7 +214,7 @@ fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `string` 
   is not defined for the value's type, as `sha256` is defined only for
   `blob`.
 * `` Cannot hash an instance tagged `<tag>` with `fid1`: <problem> `` -- The
-  value is, or holds, an instance under a standard instance tag whose payload
+  value is, or holds, an instance under one of the four counts whose payload
   the tag does not take; see [FVAL1 forms and the
   stream](#fval1-forms-and-the-stream). `<problem>` is one of the [payload
   problems](../flan/errors.md#payload-problems).

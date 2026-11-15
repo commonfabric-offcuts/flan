@@ -1,8 +1,8 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import {
-  FabricArray, FabricBlob, FabricFloat, FabricGlobals, FabricInstance,
-  FabricRecord, FabricString, FabricSymbol
+  FabricArray, FabricBlob, FabricFloat, FabricGlobals, FabricHash,
+  FabricInstance, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
@@ -103,20 +103,19 @@ describe('Fvj1Stringifier.stringify()', () => {
   });
 
   test.each`
-    text                                                                       | detail
-    ${'#EpochDay@1("x")'}                                                      | ${'expected a value of type `int`; got `string`.'}
-    ${'#DurationNsec@1 [1]'}                                                   | ${'expected a value of type `int`; got `array`.'}
-    ${'#KeyPair@1(#0x[01])'}                                                   | ${'expected a value of type `record`; got `blob`.'}
-    ${'#KeyPair@1 { algorithm: "A", publicKey: #0x[] }'}                       | ${'missing property `privateKey`.'}
-    ${'#KeyPair@1 { algorithm: "", publicKey: #0x[], privateKey: #0x[] }'}     | ${'`algorithm` must be non-empty.'}
-    ${'#KeyPair@1 { algorithm: @A, publicKey: #0x[], privateKey: #0x[] }'}     | ${'`algorithm` must be a value of type `string`; got `symbol`.'}
-    ${'#KeyPair@1 { algorithm: "A", publicKey: #0x[], privateKey: #0x[], x: 1 }'} | ${'unexpected property `x`.'}
-    ${'#Unavailable@1 { reason: "bogus" }'}                                    | ${'Unknown unavailable reason: `bogus`.'}
-    ${'#Unavailable@1 { reason: "error" }'}                                    | ${'Unavailable reason `error` requires an error kind.'}
-    ${'#Unavailable@1 { reason: "error", errorKind: "bogus" }'}                | ${'Unknown unavailable error kind: `bogus`.'}
-    ${'#Unavailable@1 { reason: "syncing", errorKind: "network" }'}            | ${'Unavailable reason `syncing` does not take an error kind.'}
-    ${'#Unavailable@1 { reason: "pending", errorMessage: "m" }'}               | ${'Unavailable reason `pending` does not take an error message.'}
-    ${'#Unavailable@1 { reason: "error", errorKind: "network", errorMessage: null }'} | ${'`errorMessage` must be a value of type `string`; got `null`.'}
+    text                          | detail
+    ${'#EpochDay@1("x")'}         | ${'expected a value of type `int`; got `string`.'}
+    ${'#DurationNsec@1 [1]'}      | ${'expected a value of type `int`; got `array`.'}
+    ${'#EpochNsec@1 { x: 1 }'}    | ${'expected a value of type `int`; got `record`.'}
+    ${'#DurationDay@1(1.)'}       | ${'expected a value of type `int`; got `float`.'}
+    ${'#KeyPair@1(#0x[01])'}      | ${'expected a value of type `record`; got `blob`.'}
+    ${'#KeyPair@1 { algorithm: "A", publicKey: #0x[] }'} | ${'missing property `privateKey`.'}
+    ${'#KeyPair@1 { algorithm: "", publicKey: #0x[], privateKey: #0x[] }'} | ${'`algorithm` must be non-empty.'}
+    ${'#KeyPair@1 { algorithm: "A", publicKey: "AQ", privateKey: #0x[] }'} | ${'`publicKey` must be a value of type `blob`; got `string`.'}
+    ${'#Unavailable@1 { reason: "bogus" }'} | ${'Unknown unavailable reason: `bogus`.'}
+    ${'#Unavailable@1 { reason: "error" }'} | ${'Unavailable reason `error` requires an error kind.'}
+    ${'#Unavailable@1 { reason: "pending", message: "m" }'} | ${'Unavailable reason `pending` does not take a message.'}
+    ${'#Unavailable@1 { reason: "pending", x: 1 }'} | ${'unexpected property `x`.'}
   `('throws a runtime error writing an instance under a standard instance tag whose payload the tag does not take: $text', ({ text, detail }) => {
     const value = Fval1Parser.parseOne(text);
     const tag   = value.tag.string;
@@ -179,10 +178,8 @@ describe('canonical text pins', () => {
     ${'#EpochNsec@1(-1)'}                                  | ${'fvj1:{"/EpochNsec@1":"_w"}'}
     ${'#DurationNsec@1(0)'}                                | ${'fvj1:{"/DurationNsec@1":"AA"}'}
     ${'#DurationDay@1(255)'}                               | ${'fvj1:{"/DurationDay@1":"AP8"}'}
-    ${'#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x [01], privateKey: #0x [02] }'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Ag","publicKey":"AQ"}}'}
-    ${'#Unavailable@1 { reason: "pending" }'}              | ${'fvj1:{"/Unavailable@1":{"reason":"pending"}}'}
-    ${'#Unavailable@1 { reason: "error", errorKind: "network" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}'}
-    ${'#Unavailable@1 { reason: "error", errorKind: "decode", errorMessage: "m" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"m","reason":"error"}}'}
+    ${'#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x [01], privateKey: #0x [02] }'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Ag"},"publicKey":{"/Bytes@1":"AQ"}}}'}
+    ${'#Unavailable@1 { reason: "error", errorKind: "decode", message: "m" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"decode","message":"m","reason":"error"}}'}
     ${'[void]'}                                            | ${'fvj1:[{"/hole":1}]'}
     ${'[1., void * 3]'}                                    | ${'fvj1:[1,{"/hole":3}]'}
     ${'[void, 1., void, void, 2.]'}                        | ${'fvj1:[{"/hole":1},1,{"/hole":2},2]'}
@@ -279,12 +276,8 @@ describe('Fvj1Stringifier nesting depth', () => {
   const record   = (v) => new FabricRecord([['a', v]]);
   const escaped  = (v) => new FabricRecord([['/a', v]]);
   const instance = (v) => new FabricInstance(TAG, v);
-  const keyPair  = new FabricInstance(new FabricSymbol('KeyPair@1'),
-    new FabricRecord([
-      ['algorithm', new FabricString('A')],
-      ['privateKey', new FabricBlob(new Uint8Array([2]))],
-      ['publicKey', new FabricBlob(new Uint8Array([1]))]
-    ]));
+  const hash     = new FabricHash(
+    new FabricSymbol('fid1'), new FabricBlob(new Uint8Array([1])));
 
   // Each row's `make` is `levels` levels. Records with a `/` key and no
   // tagged value inside are written under `/quote`; with a tagged value
@@ -294,10 +287,10 @@ describe('Fvj1Stringifier nesting depth', () => {
     ${'arrays'}                            | ${array}                      | ${ONE}     | ${1}
     ${'records'}                           | ${record}                     | ${ONE}     | ${1}
     ${'records written under `/quote`'}    | ${escaped}                    | ${ONE}     | ${1}
-    ${'records written under `/object`'}   | ${escaped}                    | ${keyPair} | ${1}
+    ${'records written under `/object`'}   | ${escaped}                    | ${hash}    | ${1}
     ${'instances, scalar state'}           | ${instance}                   | ${ONE}     | ${1}
     ${'instances, array state'}            | ${(v) => instance(array(v))}  | ${ONE}     | ${2}
-    ${'mixed, a key pair at the bottom'}   | ${(v) => record(escaped(instance(v)))} | ${keyPair} | ${3}
+    ${'mixed, a hash at the bottom'}       | ${(v) => record(escaped(instance(v)))} | ${hash}    | ${3}
   `('$label: written at the limit, and a runtime error one level past it', ({ make, inner, levels }) => {
     const count   = Math.floor(MAX / levels);
     const atLimit = nest(make, inner, count);

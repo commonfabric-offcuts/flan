@@ -86,18 +86,25 @@ as an instance under the tag, its payload made from the state:
 | `Bytes@1` | base64url, possibly empty | `blob` |
 | `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](../data-model/README.md#tags) and the hash possibly empty | `hash` |
 | `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` | as `BigInt@1` | `instance` under the tag, with the `int` as its payload |
-| `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":<base64url>,"privateKey":<base64url>}` | `instance` under the tag, with a record payload of `algorithm` as a `string` and `publicKey` and `privateKey` as `blob`s |
-| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are those of the [standard instance tag](../data-model/standard-instance-tags.md#unavailable1) | `instance` under the tag, with a record payload of the state's properties, each a `string` |
+| `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":{"/Bytes@1":<base64url>},"privateKey":{"/Bytes@1":<base64url>}}` | `instance` under the tag, with the state, read as any instance's, as its payload: a record of `algorithm` as a `string` and `publicKey` and `privateKey` as `blob`s |
+| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"message"` only then and optionally, each a string; the vocabularies are those of the [standard instance tag](../data-model/standard-instance-tags.md#unavailable1) | `instance` under the tag, with the state, read as any instance's, as its payload: a record of `string`s |
 
-In FVJ1, the state of a standard instance tag counts as no level of
-[nesting](../limits.md#nesting-depth), as every standard type's state does.
-In FVAL1, the instance read from it is a level, and so is a record payload.
+In FVJ1, the state of `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, or
+`DurationDay@1` is no level of [nesting](../limits.md#nesting-depth), as no
+standard type's state is. In FVAL1, the instance read from it is a level. The
+state of a `KeyPair@1` or `Unavailable@1` is read as any instance's payload
+is, so that the instance and its record are two levels, in FVJ1 as in FVAL1,
+and each key of a key pair, a `Bytes@1`, is none.
 
 A state of the wrong shape (a string where an object is required, a number where
 a string is), with a missing or extra property, or with a value outside its
-vocabulary is a syntax error. So an `Unavailable@1` whose `errorMessage` is
-`null`, or which pairs a message with a reason other than `"error"`, is a syntax
-error, and so is a `SpecialNumber@1` whose state is a number.
+vocabulary is a syntax error. So a `KeyPair@1` whose keys are strings rather
+than `Bytes@1` values, an `Unavailable@1` whose `message` is `null`, or which
+pairs a message with a reason other than `"error"`, is a syntax error, and so
+is a `SpecialNumber@1` whose state is a number. The state of a `KeyPair@1` or
+`Unavailable@1` is checked once it is read as a payload, and a problem is
+reported in the state's own terms (see [FVJ1 syntax
+errors](../flan/errors.md#fvj1-syntax-errors)).
 
 A base64url state is RFC 4648 section 5 text, with these rules:
 
@@ -178,7 +185,7 @@ that specification requires, not a preference.
 | `record`, some key beginning with `/`, and every value in it (recursively) a `null`, boolean, string, finite non-negative-zero float, record, or hole-free array | `{"/quote":<the record as plain JSON>}` |
 | `record`, some key beginning with `/`, otherwise | `{"/object":<the record as a JSON object, values written normally>}` |
 | `instance` under `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, or `DurationDay@1` | `{"/<tag>":<base64url>}`, the `int` payload's integer state, unpadded |
-| `instance` under `KeyPair@1` or `Unavailable@1` | `{"/<tag>":{...}}`, the record payload's properties, each a `string` as a JSON string and each `blob` in unpadded base64url, in key order |
+| `instance` under `KeyPair@1` or `Unavailable@1` | `{"/<tag>":<payload>}`, as for any other instance, so that each `blob` is a `Bytes@1` |
 | any other `instance` | `{"/<tag>":<payload>}` |
 
 Object keys are written in code point order, which is UTF-8 byte order. In a

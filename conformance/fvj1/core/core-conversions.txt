@@ -180,11 +180,11 @@ source-22.fval:
 --
 
 $ fvi --write-format=fvj1 < source-22.fval
-fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Ag","publicKey":"AQ"}}
+fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Ag"},"publicKey":{"/Bytes@1":"AQ"}}}
 --
 
 source-23.fvj1:
-fvj1:{"/KeyPair@1":{"publicKey":"AQ","algorithm":"Ed25519","privateKey":"Ag"}}
+fvj1:{"/KeyPair@1":{"publicKey":{"/Bytes@1":"AQ"},"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Ag"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-23.fvj1
@@ -200,11 +200,11 @@ fvj1:{"/Unavailable@1":{"reason":"pending"}}
 --
 
 source-25.fval:
-#Unavailable@1 { reason: "error", errorKind: "decode", errorMessage: "Bad byte." }
+#Unavailable@1 { reason: "error", errorKind: "decode", message: "Bad byte." }
 --
 
 $ fvi --write-format=fvj1 < source-25.fval
-fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"Bad byte.","reason":"error"}}
+fvj1:{"/Unavailable@1":{"errorKind":"decode","message":"Bad byte.","reason":"error"}}
 --
 
 source-26.fvj1:

@@ -9,11 +9,6 @@ import {
 import { Fvj1Util } from '#p/Fvj1Util';
 
 /**
- * @typedef {import('@this/standard-instances').StandardInstanceTag}
- *   StandardInstanceTag
- */
-
-/**
  * Writer of a value's FVJ1 encoding to an {@link IntfOutputSink}, for
  * `Fvj1Stringifier`. The encoding counts the depth down as it descends, and
  * throws at the container that would pass `FormatLimits.MAX_DEPTH`, before
@@ -212,18 +207,20 @@ export class Fvj1Writer {
 
   /**
    * Encodes an instance as a tagged object, if its tag can be written: under
-   * a standard instance tag, with the state the tag's description makes of
-   * the payload, which is no level of nesting (see
-   * {@link #standardInstance}); and under any other, with the payload
-   * encoded.
+   * a standard instance tag, only if the tag takes its payload, the count as
+   * its integer state, which is no level of nesting, and a record payload as
+   * any instance's; and under any other tag, with the payload encoded.
    *
    * @param {BaseFabricValue} instance The instance.
    * @param {number} levels How many more levels of nesting may open here.
+   * @throws {FabrivalRuntimeError} Thrown if the tag cannot be written, or is
+   *   a standard instance tag which does not take the payload.
    */
   #instance(instance, levels) {
     const out = this.#out;
 
-    const tag = instance.tag.string;
+    const tag     = instance.tag.string;
+    const payload = instance.payload;
 
     if (!TagSyntax.isTypeTag(tag)) {
       throw FabrivalRuntimeError.fvj1TagNotEncodable(tag);
@@ -234,13 +231,19 @@ export class Fvj1Writer {
     if (standard === null) {
       throw FabrivalRuntimeError.fvj1TagIsStandardType(tag);
     } else if (standard !== undefined) {
-      this.#standardInstance(standard, instance);
-      return;
+      const problem = standard.payloadProblemOf(payload);
+
+      if (problem !== null) {
+        throw FabrivalRuntimeError.fvj1BadPayload(problem);
+      } else if (standard.fields === null) {
+        this.#integer(tag, payload.value);
+        return;
+      }
     }
 
     Fvj1Writer.#checkLevels(levels);
     this.#openTagged(tag);
-    this.#encode(instance.payload, levels - 1);
+    this.#encode(payload, levels - 1);
     out.emit(SpanKind.DELIMITER, '}');
   }
 
@@ -385,44 +388,8 @@ export class Fvj1Writer {
   }
 
   /**
-   * Encodes an instance under a standard instance tag, as the tagged object
-   * of the tag's state: the count's integer state, or an object of the
-   * record payload's properties, in key order, each a string or a `blob` in
-   * base64url. Like any standard type's state, it is no level of nesting.
-   *
-   * @param {StandardInstanceTag} standard The tag's description.
-   * @param {BaseFabricValue} instance The instance.
-   * @throws {FabrivalRuntimeError} Thrown if the payload is not one the tag
-   *   takes.
-   */
-  #standardInstance(standard, instance) {
-    const payload = instance.payload;
-    const problem = standard.payloadProblemOf(payload);
-
-    if (problem !== null) {
-      throw FabrivalRuntimeError.fvj1BadPayload(problem);
-    } else if (standard.fields === null) {
-      this.#integer(standard.tag, payload.value);
-      return;
-    }
-
-    /** @type {Array<[string, SpanKind, string]>} */
-    const members = [];
-
-    for (const [key, value] of payload.entries()) {
-      members.push((value.typeName === 'blob')
-        // The encoder only reads the buffer, and does not keep it.
-        ? [key, SpanKind.BLOB, Base64Url.encode(value._unsafe_borrowBuffer())]
-        : [key, SpanKind.STRING, value.value]);
-    }
-
-    this.#stringsTagged(standard.tag, members);
-  }
-
-  /**
    * Encodes a tagged object whose state is an object of string-valued
-   * members, as `Hash@1` and the standard instance tags with a record
-   * payload have.
+   * members, as `Hash@1` has.
    *
    * @param {string} tag The tag.
    * @param {Array<[string, SpanKind, string]>} members Each member's key, the

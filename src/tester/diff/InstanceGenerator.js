@@ -50,7 +50,7 @@ export class InstanceGenerator extends BaseGenerator {
     for (const payload of [
       '{reason: "pending"}', '{reason: "syncing"}',
       '{reason: "error", errorKind: "network"}',
-      '{reason: "error", errorKind: "decode", errorMessage: "Bad byte."}'
+      '{reason: "error", errorKind: "decode", message: "Bad byte."}'
     ]) {
       result.push(this._prot_item('instance', `#Unavailable@1 ${payload}`));
     }
@@ -58,7 +58,7 @@ export class InstanceGenerator extends BaseGenerator {
     for (const payload of [
       '{}', '{reason: "later"}', '{reason: "pending", errorKind: "network"}',
       '{reason: "error"}', '{reason: "error", errorKind: "other"}',
-      '{reason: "pending", errorMessage: "x"}', '{reason: "pending", x: 1}',
+      '{reason: "pending", message: "x"}', '{reason: "pending", x: 1}',
       '("pending")'
     ]) {
       result.push(this._prot_item('any', `#Unavailable@1 ${payload}`));

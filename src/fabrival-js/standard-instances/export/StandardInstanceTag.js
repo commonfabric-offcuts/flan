@@ -7,8 +7,8 @@ import { StandardInstanceField } from '#x/StandardInstanceField';
 /**
  * @typedef {(tag: string, values: ReadonlyArray<?BaseFabricValue>) =>
  *   ?StandardPayloadProblem} RuleCheck A check of the rules on a record
- *   payload beyond each field's own, given the tag and the payload's values,
- *   as {@link StandardInstanceTag#valuesOf} gives them.
+ *   payload beyond each field's own, given the tag and the value of each of
+ *   the tag's fields, in order, `null` for one that is absent.
  */
 
 /**
@@ -16,26 +16,32 @@ import { StandardInstanceField } from '#x/StandardInstanceField';
  * `data-model/standard-instance-tags.md`: the six type tags of the `labs`
  * data model (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1`,
  * `KeyPair@1`, `Unavailable@1`) whose values this implementation holds as
- * plain `instance`s, and for which FVJ1 and `fid1` have forms of their own.
- * Each description states the payload its tag requires: an `int` (a count),
- * or a record of the fields it lists, with the rules on their values. The
- * FVJ1 codec and the `fid1` hasher are the two users, and each makes its own
- * form from the description: FVJ1's state is the count or the record's
- * properties, and the hash stream is the tag's byte and then the count, or
- * each field in the order listed. Nothing else consults these tags; to the
- * data model they are tags like any other. The descriptions are fixed, and
- * {@link StandardInstanceTag.forTag} finds one. Instances are frozen.
+ * plain `instance`s, and which FVJ1, and for four of them `fid1`, treat in a
+ * way of their own. Each description states the payload its tag requires: an
+ * `int` (a count), or a record of the fields it lists, with the rules on
+ * their values. The FVJ1 codec recognizes all six, and takes and writes only
+ * a payload the tag requires: a count as its integer state, and a record as
+ * the record it is. The `fid1` hasher recognizes the four whose payload is a
+ * count, for which the hash byte format has a tag byte of its own (see
+ * {@link #hashTagByte}); to it, `KeyPair@1` and `Unavailable@1` are tags like
+ * any other. Nothing else consults these tags; to the data model they are
+ * tags like any other. The descriptions are fixed, and
+ * {@link StandardInstanceTag.forFvj1} and {@link StandardInstanceTag.forFid1}
+ * find one. Instances are frozen.
  */
 export class StandardInstanceTag {
   /** @type {string} The tag. */
   #tag;
 
-  /** @type {number} The tag byte of the hash stream. */
+  /**
+   * @type {?number} The tag byte of the hash stream, or `null` if `fid1`
+   * hashes an instance under the tag as any instance.
+   */
   #hashTagByte;
 
   /**
    * @type {?ReadonlyArray<StandardInstanceField>} The fields of the record
-   * payload, in the order of the hash stream, or `null` for a count.
+   * payload, or `null` for a count.
    */
   #fields;
 
@@ -51,9 +57,6 @@ export class StandardInstanceTag {
    */
   #requiredKeys;
 
-  /** @type {ReadonlyArray<string>} The keys of the optional fields. */
-  #optionalKeys;
-
   /**
    * @type {?RuleCheck} Function that checks the rules on a record payload
    * beyond each field's own, or `null` if there are none.
@@ -64,12 +67,12 @@ export class StandardInstanceTag {
    * Constructs an instance.
    *
    * @param {string} tag The tag.
-   * @param {number} hashTagByte The tag byte of the hash stream.
+   * @param {?number} hashTagByte The tag byte of the hash stream, or `null`
+   *   if `fid1` hashes an instance under the tag as any instance.
    * @param {?Array<StandardInstanceField>} fields The fields of the record
-   *   payload, in the order of the hash stream, or `null` for a count.
+   *   payload, or `null` for a count.
    * @param {?RuleCheck} [ruleCheck] Function that checks the rules on a
-   *   record payload beyond each field's own, given the tag and the payload's
-   *   values.
+   *   record payload beyond each field's own.
    */
   constructor(tag, hashTagByte, fields, ruleCheck = null) {
     this.#tag         = tag;
@@ -80,14 +83,11 @@ export class StandardInstanceTag {
       this.#fields       = null;
       this.#fieldsByKey  = null;
       this.#requiredKeys = Object.freeze([]);
-      this.#optionalKeys = Object.freeze([]);
     } else {
       this.#fields       = Object.freeze([...fields]);
       this.#fieldsByKey  = new Map(fields.map((f) => [f.key, f]));
       this.#requiredKeys = Object.freeze(fields
         .filter((f) => !f.optional).map((f) => f.key).sort());
-      this.#optionalKeys = Object.freeze(fields
-        .filter((f) => f.optional).map((f) => f.key));
     }
 
     Object.freeze(this);
@@ -99,32 +99,18 @@ export class StandardInstanceTag {
 
   /**
    * @returns {?ReadonlyArray<StandardInstanceField>} The fields of the record
-   * payload, in the order of the hash stream, or `null` if the payload is a
-   * count.
+   * payload, or `null` if the payload is a count.
    */
   get fields() {
     return this.#fields;
   }
 
-  /** @returns {number} The tag byte of the hash stream. */
+  /**
+   * @returns {?number} The tag byte of the hash stream, or `null` if `fid1`
+   * hashes an instance under the tag as any instance.
+   */
   get hashTagByte() {
     return this.#hashTagByte;
-  }
-
-  /**
-   * @returns {ReadonlyArray<string>} The keys of the optional fields of the
-   * record payload.
-   */
-  get optionalKeys() {
-    return this.#optionalKeys;
-  }
-
-  /**
-   * @returns {ReadonlyArray<string>} The keys of the required fields of the
-   * record payload, in code point order.
-   */
-  get requiredKeys() {
-    return this.#requiredKeys;
   }
 
   /** @returns {string} The tag. */
@@ -135,10 +121,10 @@ export class StandardInstanceTag {
   /**
    * Checks a payload against the tag: its type, and for a record, each
    * property's key and type, the required ones' presence, the non-empty
-   * ones' content, and then the rules on the whole (see
-   * {@link #ruleProblemOf}), in that order. We check a record's properties in
-   * one pass, counting the required ones and noting the first empty one that
-   * must not be, and look for the missing one only when the count is short.
+   * ones' content, and then the rules on the whole, in that order. We check a
+   * record's properties in one pass, counting the required ones and noting
+   * the first empty one that must not be, and look for the missing one only
+   * when the count is short.
    *
    * @param {BaseFabricValue} payload The payload.
    * @returns {?StandardPayloadProblem} The first problem found, or `null` if
@@ -190,76 +176,15 @@ export class StandardInstanceTag {
       }
     }
 
-    return (emptyKey === null)
-      ? this.ruleProblemOf(this.#valuesOfRecord(record))
-      : StandardPayloadProblem.emptyProperty(tag, emptyKey);
-  }
+    if (emptyKey !== null) {
+      return StandardPayloadProblem.emptyProperty(tag, emptyKey);
+    }
 
-  /**
-   * Checks the rules on a record payload beyond each field's own: for
-   * `Unavailable@1`, the vocabularies of its reason and error kind, and which
-   * properties go with which reason. The payload is known to have the fields'
-   * keys and types.
-   *
-   * @param {ReadonlyArray<?BaseFabricValue>} values The payload's values, in
-   *   the order of {@link #fields}, `null` for one that is absent.
-   * @returns {?StandardPayloadProblem} The first problem found, or `null` if
-   *   there is none.
-   */
-  ruleProblemOf(values) {
     const ruleCheck = this.#ruleCheck;
 
-    return (ruleCheck === null) ? null : ruleCheck(this.#tag, values);
-  }
-
-  /**
-   * Gets the values of a payload the tag takes, in the order of the hash
-   * stream: for a count, the `int` alone; for a record, the value of each of
-   * {@link #fields}, `null` for one that is absent. This is the quick way to
-   * tell that a payload is one the tag takes; {@link #payloadProblemOf} says
-   * what is wrong with one that is not.
-   *
-   * @param {BaseFabricValue} payload The payload.
-   * @returns {?Array<?BaseFabricValue>} The values, or `null` if the payload
-   *   is not one the tag takes.
-   */
-  valuesOf(payload) {
-    const typeName = payload.typeName;
-    const fields   = this.#fields;
-
-    if (fields === null) {
-      return (typeName === 'int') ? [payload] : null;
-    } else if (typeName !== 'record') {
-      return null;
-    }
-
-    const record = /** @type {FabricRecord} */ (payload);
-    const values = [];
-    let   count  = 0;
-
-    for (let i = 0; i < fields.length; i++) {
-      const field = fields[i];
-      const value = record.getOrNull(field.key);
-
-      values.push(value);
-
-      if (value === null) {
-        if (!field.optional) {
-          return null;
-        }
-      } else if ((value.typeName !== field.typeName)
-          || (field.nonEmpty && (/** @type {*} */ (value).value === ''))) {
-        return null;
-      } else {
-        count++;
-      }
-    }
-
-    // Every property is one of the fields exactly when the count found is
-    // the record's size.
-    return ((count === record.size) && (this.ruleProblemOf(values) === null))
-      ? values
-      : null;
+    return (ruleCheck === null)
+      ? null
+      : ruleCheck(tag, this.#valuesOfRecord(record));
   }
 
   /**
@@ -297,42 +222,66 @@ export class StandardInstanceTag {
     'compile', 'provider', 'sync'
   ]);
 
-  /** @type {Map<string, StandardInstanceTag>} The descriptions, by tag. */
-  static #BY_TAG = new Map([
+  /**
+   * @type {Map<string, StandardInstanceTag>} The descriptions of all six
+   * tags, which FVJ1 recognizes, by tag.
+   */
+  static #FVJ1_BY_TAG = new Map([
     new StandardInstanceTag('EpochNsec@1', 0x27, null),
     new StandardInstanceTag('EpochDay@1', 0x28, null),
-    new StandardInstanceTag('KeyPair@1', 0x2c, [
+    new StandardInstanceTag('DurationNsec@1', 0x2e, null),
+    new StandardInstanceTag('DurationDay@1', 0x2f, null),
+    new StandardInstanceTag('KeyPair@1', null, [
       new StandardInstanceField('algorithm', 'string', { nonEmpty: true }),
       new StandardInstanceField('publicKey', 'blob'),
       new StandardInstanceField('privateKey', 'blob')
     ]),
-    new StandardInstanceTag('Unavailable@1', 0x2d, [
+    new StandardInstanceTag('Unavailable@1', null, [
       new StandardInstanceField('reason', 'string'),
       new StandardInstanceField('errorKind', 'string', { optional: true }),
-      new StandardInstanceField('errorMessage', 'string', { optional: true })
-    ], (tag, values) => StandardInstanceTag.#unavailableProblemOf(tag, values)),
-    new StandardInstanceTag('DurationNsec@1', 0x2e, null),
-    new StandardInstanceTag('DurationDay@1', 0x2f, null)
+      new StandardInstanceField('message', 'string', { optional: true })
+    ], (tag, values) => StandardInstanceTag.#unavailableProblemOf(tag, values))
   ].map((d) => [d.tag, d]));
 
   /**
-   * @returns {Array<StandardInstanceTag>} All the descriptions, in the order
-   * of their hash tag bytes.
+   * @type {Map<string, StandardInstanceTag>} The descriptions of the tags
+   * `fid1` recognizes, those with a tag byte of their own, by tag.
+   */
+  static #FID1_BY_TAG = new Map(
+    [...StandardInstanceTag.#FVJ1_BY_TAG]
+      .filter(([_unused, d]) => d.hashTagByte !== null));
+
+  /**
+   * @returns {Array<StandardInstanceTag>} All the descriptions: the four that
+   * `fid1` recognizes, in the order of their hash tag bytes, and then the
+   * two that only FVJ1 does.
    */
   static get ALL() {
-    return [...StandardInstanceTag.#BY_TAG.values()];
+    return [...StandardInstanceTag.#FVJ1_BY_TAG.values()];
   }
 
   /**
-   * Finds the description of a tag, if it is one of the standard instance
-   * tags.
+   * Finds the description of a tag, if `fid1` recognizes it: one of the
+   * standard instance tags with a tag byte of its own.
    *
    * @param {string} tag The tag.
    * @returns {?StandardInstanceTag} The description, or `null` if the tag is
    *   not one of them.
    */
-  static forTag(tag) {
-    return StandardInstanceTag.#BY_TAG.get(tag) ?? null;
+  static forFid1(tag) {
+    return StandardInstanceTag.#FID1_BY_TAG.get(tag) ?? null;
+  }
+
+  /**
+   * Finds the description of a tag, if FVJ1 recognizes it: any of the
+   * standard instance tags.
+   *
+   * @param {string} tag The tag.
+   * @returns {?StandardInstanceTag} The description, or `null` if the tag is
+   *   not one of them.
+   */
+  static forFvj1(tag) {
+    return StandardInstanceTag.#FVJ1_BY_TAG.get(tag) ?? null;
   }
 
   /**
@@ -340,7 +289,7 @@ export class StandardInstanceTag {
    *
    * @param {string} tag The tag.
    * @param {ReadonlyArray<?BaseFabricValue>} values The payload's values: the
-   *   reason, the error kind, and the error message.
+   *   reason, the error kind, and the message.
    * @returns {?StandardPayloadProblem} The first problem found, or `null` if
    *   there is none.
    */

@@ -9,7 +9,8 @@ uses) is `@this/codec-json`'s; what is FVJ1's own is the private `Fvj1Decoder`
 over that structure and the format's reserved forms. An instance under one of
 the standard instance tags is read from, and written as, the state that its
 tag's description (`@this/standard-instances`'s `StandardInstanceTag`)
-defines. The tag syntax is `@this/util`'s `TagSyntax`, which FVAL1 shares.
+defines, which is checked on reading and on writing. The tag syntax is
+`@this/util`'s `TagSyntax`, which FVAL1 shares.
 `Fvj1Parser`'s entry points take the read options, of which `errors` is
 `located` (the default) or `minimal` (see `@this/lexer`); the decoder's errors
 are located as the JSON layer's are, since the parser decodes each value while
@@ -29,4 +30,4 @@ the mapping; the wire format itself is specified in the Common Fabric
 * ECMA-262 `Number::toString(x, 10)`: the float digits the writer produces,
   through `@this/codec-json`'s `JsonText`.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url, for
-  `Bytes@1`, `Hash@1`, and `KeyPair@1` states.
+  `Bytes@1` and `Hash@1` states and the integer states.

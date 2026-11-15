@@ -9,6 +9,7 @@ describe('StandardPayloadProblem', () => {
 
     expect(Object.isFrozen(problem)).toBe(true);
     expect(problem.tag).toBe('Unavailable@1');
+    expect(problem.key).toBeNull();
     expect(problem.detail).toBe(detail);
     const location = { line: 1, column: 18 };
 
@@ -28,11 +29,24 @@ describe('StandardPayloadProblem', () => {
     ${StandardPayloadProblem.propertyWrongType('KeyPair@1', 'algorithm', 'string', 'null')} | ${'`algorithm` must be a value of type `string`; got `null`.'}
     ${StandardPayloadProblem.unavailableErrorNeedsKind('Unavailable@1')}                    | ${'Unavailable reason `error` requires an error kind.'}
     ${StandardPayloadProblem.unavailableReasonTakesNoKind('Unavailable@1', 'pending')}      | ${'Unavailable reason `pending` does not take an error kind.'}
-    ${StandardPayloadProblem.unavailableReasonTakesNoMessage('Unavailable@1', 'pending')}   | ${'Unavailable reason `pending` does not take an error message.'}
+    ${StandardPayloadProblem.unavailableReasonTakesNoMessage('Unavailable@1', 'pending')}   | ${'Unavailable reason `pending` does not take a message.'}
     ${StandardPayloadProblem.unavailableUnknownErrorKind('Unavailable@1', 'x')}             | ${'Unknown unavailable error kind: `x`.'}
     ${StandardPayloadProblem.unavailableUnknownReason('Unavailable@1', 'x')}                | ${'Unknown unavailable reason: `x`.'}
     ${StandardPayloadProblem.wrongType('EpochDay@1', 'int', 'string')}                      | ${'expected a value of type `int`; got `string`.'}
   `('has the detail $detail', ({ problem, detail }) => {
     expect(problem.detail).toBe(detail);
+  });
+
+  test('names the property at fault, where the problem is with one', () => {
+    expect(StandardPayloadProblem.emptyProperty('KeyPair@1', 'algorithm').key)
+      .toBe('algorithm');
+    expect(StandardPayloadProblem.extraProperty('KeyPair@1', 'x').key)
+      .toBe('x');
+    expect(StandardPayloadProblem.propertyWrongType('KeyPair@1', 'publicKey', 'blob', 'string').key)
+      .toBe('publicKey');
+    expect(StandardPayloadProblem.missingProperty('KeyPair@1', 'publicKey').key)
+      .toBeNull();
+    expect(StandardPayloadProblem.wrongType('EpochDay@1', 'int', 'string').key)
+      .toBeNull();
   });
 });

@@ -38,16 +38,16 @@ const keyPairInstance = (algorithm, publicKey, privateKey) => inst('KeyPair@1',
  *
  * @param {string} reason The reason.
  * @param {?string} [errorKind] The error kind, if any.
- * @param {?string} [errorMessage] The error message, if any.
+ * @param {?string} [message] The message, if any.
  * @returns {FabricInstance} The instance.
  */
-const unavailableInstance = (reason, errorKind = null, errorMessage = null) => {
+const unavailableInstance = (reason, errorKind = null, message = null) => {
   const entries = { reason: str(reason) };
   if (errorKind !== null) {
     entries.errorKind = str(errorKind);
   }
-  if (errorMessage !== null) {
-    entries.errorMessage = str(errorMessage);
+  if (message !== null) {
+    entries.message = str(message);
   }
   return inst('Unavailable@1', rec(entries));
 };
@@ -80,15 +80,15 @@ describe('Fid1', () => {
     ${'7.9'}  | ${inst('EpochNsec@1', int(0n))}                                  | ${'27 01 00'}
     ${'7.10'} | ${inst('EpochDay@1', int(42n))}                                  | ${'28 01 2a'}
     ${'7.11'} | ${new FabricHash(sym('fid1'), blob(0xde, 0xad, 0xbe, 0xef))}     | ${'29 24 04 66 69 64 31 04 de ad be ef'}
-    ${'7.13'} | ${keyPairInstance('Ed25519', blob(0xde, 0xad), blob(0xbe, 0xef, 0x01))} | ${'2c 24 07 45 64 32 35 35 31 39 25 02 de ad 25 03 be ef 01'}
+    ${'7.13'} | ${keyPairInstance('Ed25519', blob(0xde, 0xad), blob(0xbe, 0xef, 0x01))} | ${'12 24 09 4b 65 79 50 61 69 72 40 31 11 24 09 61 6c 67 6f 72 69 74 68 6d 24 07 45 64 32 35 35 31 39 24 0a 70 72 69 76 61 74 65 4b 65 79 25 03 be ef 01 24 09 70 75 62 6c 69 63 4b 65 79 25 02 de ad 00'}
     ${'7.14'} | ${arr(float(1), hole(), float(3))}                                | ${'10 23 3f f0 00 00 00 00 00 00 01 01 23 40 08 00 00 00 00 00 00 00'}
     ${'7.15'} | ${arr()}                                                         | ${'10 00'}
     ${'7.16'} | ${rec({ a: float(1), b: float(2) })}                             | ${'11 24 01 61 23 3f f0 00 00 00 00 00 00 24 01 62 23 40 00 00 00 00 00 00 00 00'}
     ${'7.17'} | ${rec({})}                                                       | ${'11 00'}
     ${'7.18'} | ${arr(float(1), FabricUndefined.INSTANCE, float(3))}             | ${'10 23 3f f0 00 00 00 00 00 00 21 23 40 08 00 00 00 00 00 00 00'}
     ${'7.18'} | ${arr(float(1), FabricNull.INSTANCE, float(3))}                  | ${'10 23 3f f0 00 00 00 00 00 00 20 23 40 08 00 00 00 00 00 00 00'}
-    ${'7.20'} | ${unavailableInstance('error', 'network', 'boom')}               | ${'2d 24 05 65 72 72 6f 72 24 07 6e 65 74 77 6f 72 6b 24 04 62 6f 6f 6d'}
-    ${'7.20'} | ${unavailableInstance('pending')}                                | ${'2d 24 07 70 65 6e 64 69 6e 67 20 20'}
+    ${'7.20'} | ${unavailableInstance('error', 'network', 'boom')}               | ${'12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 09 65 72 72 6f 72 4b 69 6e 64 24 07 6e 65 74 77 6f 72 6b 24 07 6d 65 73 73 61 67 65 24 04 62 6f 6f 6d 24 06 72 65 61 73 6f 6e 24 05 65 72 72 6f 72 00'}
+    ${'7.20'} | ${unavailableInstance('pending')}                                | ${'12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 06 72 65 61 73 6f 6e 24 07 70 65 6e 64 69 6e 67 00'}
     ${'7.22'} | ${inst('DurationNsec@1', int(42n))}                              | ${'2e 01 2a'}
     ${'7.23'} | ${inst('DurationDay@1', int(7n))}                                | ${'2f 01 07'}
   `('produces the stream of example $section', ({ value, expected }) => {
@@ -110,7 +110,6 @@ describe('Fid1', () => {
     ${'hash of no bytes'}    | ${new FabricHash(sym('fid1'), blob())}                    | ${'29 24 04 66 69 64 31 00'}
     ${'symbol'}              | ${new FabricSymbol('foo')}                                | ${'2a 24 03 66 6f 6f'}
     ${'instance'}            | ${new FabricInstance(sym('Map@1'), arr())}                | ${'12 24 05 4d 61 70 40 31 10 00'}
-    ${'unavailable no msg'}  | ${unavailableInstance('error', 'general')}                | ${'2d 24 05 65 72 72 6f 72 24 07 67 65 6e 65 72 61 6c 20'}
     ${'lone surrogate'}      | ${str('\ud800')}                                          | ${'24 03 ed a0 80'}
     ${'supplementary'}       | ${str('\u{1f600}')}                                       | ${'24 04 f0 9f 98 80'}
     ${'leading holes'}       | ${arr(hole(), hole(), int(1n))}                           | ${'10 01 02 26 01 01 00'}
@@ -179,10 +178,7 @@ describe('Fid1', () => {
 
   test('hashes an instance under a standard instance tag in its tag\'s form, not as an instance', () => {
     expect(stream(inst('DurationDay@1', int(-1n)))).toBe('2f 01 ff');
-    expect(stream(unavailableInstance('syncing')))
-      .toBe('2d 24 07 73 79 6e 63 69 6e 67 20 20');
-    expect(stream(arr(keyPairInstance('A', blob(), blob(1)))))
-      .toBe('10 2c 24 01 41 25 00 25 01 01 00');
+    expect(stream(arr(inst('EpochNsec@1', int(1n))))).toBe('10 27 01 01 00');
     // Any other tag, the other standard types' included, is an instance's.
     expect(stream(inst('Bytes@1', int(1n))))
       .toBe('12 24 07 42 79 74 65 73 40 31 26 01 01');
@@ -190,20 +186,19 @@ describe('Fid1', () => {
       .toBe('12 24 0a 45 70 6f 63 68 44 61 79 40 32 26 01 01');
   });
 
+  test('hashes an instance under `KeyPair@1` or `Unavailable@1` as any instance, whatever its payload', () => {
+    expect(stream(inst('KeyPair@1', int(1n))))
+      .toBe('12 24 09 4b 65 79 50 61 69 72 40 31 26 01 01');
+    expect(stream(inst('Unavailable@1', rec({ x: str('') }))))
+      .toBe('12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 01 78 24 00 00');
+  });
+
   test.each`
-    value                                                                 | detail
-    ${inst('EpochDay@1', str('x'))}                                       | ${'expected a value of type `int`; got `string`.'}
-    ${inst('EpochNsec@1', rec({}))}                                       | ${'expected a value of type `int`; got `record`.'}
-    ${inst('KeyPair@1', int(1n))}                                         | ${'expected a value of type `record`; got `int`.'}
-    ${inst('KeyPair@1', rec({ algorithm: str('A'), publicKey: blob() }))} | ${'missing property `privateKey`.'}
-    ${keyPairInstance('', blob(), blob())}                                        | ${'`algorithm` must be non-empty.'}
-    ${inst('KeyPair@1', rec({ algorithm: str('A'), publicKey: blob(), privateKey: str('') }))} | ${'`privateKey` must be a value of type `blob`; got `string`.'}
-    ${inst('Unavailable@1', rec({ reason: str('pending'), x: str('') }))} | ${'unexpected property `x`.'}
-    ${unavailableInstance('bogus')}                                               | ${'Unknown unavailable reason: `bogus`.'}
-    ${unavailableInstance('error')}                                               | ${'Unavailable reason `error` requires an error kind.'}
-    ${unavailableInstance('error', 'bogus')}                                      | ${'Unknown unavailable error kind: `bogus`.'}
-    ${unavailableInstance('pending', 'network')}                                  | ${'Unavailable reason `pending` does not take an error kind.'}
-    ${unavailableInstance('pending', null, 'x')}                                  | ${'Unavailable reason `pending` does not take an error message.'}
+    value                                  | detail
+    ${inst('EpochDay@1', str('x'))}        | ${'expected a value of type `int`; got `string`.'}
+    ${inst('EpochNsec@1', rec({}))}        | ${'expected a value of type `int`; got `record`.'}
+    ${inst('DurationNsec@1', float(1))}    | ${'expected a value of type `int`; got `float`.'}
+    ${inst('DurationDay@1', arr())}        | ${'expected a value of type `int`; got `array`.'}
   `('throws a runtime error for an instance under a standard instance tag whose payload the tag does not take: $detail', ({ value, detail }) => {
     const tag = value.tag.string;
 
@@ -298,8 +293,8 @@ function referenceIntegerBytes(n) {
 }
 
 /**
- * @type {object} The tag bytes of the standard instance tags whose payload is
- * a count, by tag, per the manual's hashing page.
+ * @type {object} The tag bytes of the standard instance tags, each of which
+ * takes a count, by tag, per the manual's hashing page.
  */
 const REFERENCE_COUNT_TAGS = Object.freeze({
   'EpochNsec@1':    0x27,
@@ -341,13 +336,6 @@ function referenceStream(value) {
     } else {
       out.push(0xf0);
       raw(Sha256.digest(Uint8Array.from(encoded)));
-    }
-  };
-  const textOrNull = (t) => {
-    if (t === null) {
-      out.push(0x20);
-    } else {
-      text(t);
     }
   };
   const integer = (tag, n) => {
@@ -418,16 +406,6 @@ function referenceStream(value) {
 
         if (count !== undefined) {
           integer(count, p.value);
-        } else if (tag === 'KeyPair@1') {
-          out.push(0x2c);
-          text(p.getOrNull('algorithm').value);
-          byteValue(p.getOrNull('publicKey'));
-          byteValue(p.getOrNull('privateKey'));
-        } else if (tag === 'Unavailable@1') {
-          out.push(0x2d);
-          text(p.getOrNull('reason').value);
-          textOrNull(p.getOrNull('errorKind')?.value ?? null);
-          textOrNull(p.getOrNull('errorMessage')?.value ?? null);
         } else {
           out.push(0x12);
           text(tag);

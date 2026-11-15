@@ -7,7 +7,6 @@ import { TwosComplement, Utf8 } from '@this/util';
 import { ByteSink } from '#p/ByteSink';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricBlob} FabricBlob */
 /** @typedef {import('@this/data-model').FabricInstance} FabricInstance */
 /**
  * @typedef {import('@this/error').StandardPayloadProblem}
@@ -18,12 +17,11 @@ import { ByteSink } from '#p/ByteSink';
  * Encoder of a value as the `fid1` byte stream, for `Fid1`: we feed the
  * stream to a `ByteSink` as we walk the value, keeping our own stack of the
  * containers we are within, so that a value of any depth is encoded. An
- * instance under one of the standard instance tags is fed in the stream
- * form of its tag's description (`StandardInstanceTag`), not as an
- * instance. Feeding
- * one hash context as the walk goes is based on `labs`
- * `base/data-model/src/value-hash/ValueHasher.ts`. An instance is the state of
- * one walk.
+ * instance under one of the standard instance tags that `fid1` recognizes
+ * (`StandardInstanceTag.forFid1()`) is fed in the stream form of its tag, not
+ * as an instance. Feeding one hash context as the walk goes is based on
+ * `labs` `base/data-model/src/value-hash/ValueHasher.ts`. An instance is the
+ * state of one walk.
  */
 export class Fid1Encoder {
   /** @type {ByteSink} The sink the walk feeds. */
@@ -147,7 +145,8 @@ export class Fid1Encoder {
    * of an array or record, feeds the opening tag and pushes it onto the
    * walk's stack, for {@link #encode} to feed its items; of an instance, feeds
    * the tag and returns the payload, for the walk to feed next, unless the
-   * instance is under a standard instance tag, which it feeds whole.
+   * instance is under a standard instance tag that `fid1` recognizes, which
+   * it feeds whole.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {?BaseFabricValue} The value to feed next (an instance's
@@ -171,7 +170,9 @@ export class Fid1Encoder {
       }
 
       case 'blob': {
-        this.#feedBlob(value);
+        sink.appendByte(Fid1Encoder.#TAG_BLOB);
+        sink.appendLeb128(value.length);
+        sink.appendFabricBlob(value);
         break;
       }
 
@@ -193,7 +194,7 @@ export class Fid1Encoder {
 
       case 'instance': {
         const tag      = value.tag.string;
-        const standard = StandardInstanceTag.forTag(tag);
+        const standard = StandardInstanceTag.forFid1(tag);
 
         return (standard === null)
           ? this.#feedInstance(tag, value)
@@ -240,19 +241,6 @@ export class Fid1Encoder {
     }
 
     return null;
-  }
-
-  /**
-   * Feeds a `blob`, as a complete tagged `blob` encoding.
-   *
-   * @param {FabricBlob} blob The value.
-   */
-  #feedBlob(blob) {
-    const sink = this.#sink;
-
-    sink.appendByte(Fid1Encoder.#TAG_BLOB);
-    sink.appendLeb128(blob.length);
-    sink.appendFabricBlob(blob);
   }
 
   /**
@@ -305,12 +293,10 @@ export class Fid1Encoder {
   }
 
   /**
-   * Feeds an instance under one of the standard instance tags, in the stream
-   * form of the tag: its tag byte, and then the count as an integer's length
-   * and bytes, or each field of the record payload in the description's
-   * order, each as a complete tagged value, and a `null` for an optional one
-   * that is absent. A payload the tag does not take goes to
-   * {@link #feedMalformedStandardInstance} instead.
+   * Feeds an instance under one of the standard instance tags that `fid1`
+   * recognizes, in the stream form of the tag: its tag byte, and then the
+   * count as an integer's length and bytes. A payload the tag does not take
+   * goes to {@link #feedMalformedStandardInstance} instead.
    *
    * @param {StandardInstanceTag} standard The tag's description.
    * @param {FabricInstance} instance The instance.
@@ -319,37 +305,14 @@ export class Fid1Encoder {
    */
   #feedStandardInstance(standard, instance) {
     const payload = instance.payload;
-    const values  = standard.valuesOf(payload);
+    const problem = standard.payloadProblemOf(payload);
 
-    if (values === null) {
-      return this.#feedMalformedStandardInstance(
-        /** @type {StandardPayloadProblem} */
-        (standard.payloadProblemOf(payload)), instance);
+    if (problem !== null) {
+      return this.#feedMalformedStandardInstance(problem, instance);
     }
 
-    const fields = standard.fields;
-
-    if (fields === null) {
-      this.#feedInteger(standard.hashTagByte, values[0].value);
-      return null;
-    }
-
-    const sink = this.#sink;
-
-    sink.appendByte(standard.hashTagByte);
-
-    for (let i = 0; i < fields.length; i++) {
-      const value = values[i];
-
-      if (value === null) {
-        sink.appendByte(Fid1Encoder.#TAG_NULL);
-      } else if (fields[i].typeName === 'blob') {
-        this.#feedBlob(/** @type {FabricBlob} */ (value));
-      } else {
-        this.#feedString(value.value);
-      }
-    }
-
+    this.#feedInteger(
+      /** @type {number} */ (standard.hashTagByte), payload.value);
     return null;
   }
 
