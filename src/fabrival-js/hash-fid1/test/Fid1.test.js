@@ -1,9 +1,7 @@
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricDurationDay,
-  FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
-  FabricGlobals, FabricHash, FabricInstance, FabricInt, FabricKeyPair,
-  FabricNull, FabricRecord, FabricString, FabricSymbol, FabricUnavailable,
-  FabricUndefined
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
+  FabricGlobals, FabricHash, FabricInstance, FabricInt, FabricNull,
+  FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -32,6 +30,27 @@ const arr    = (...items) => {
   return builder.build();
 };
 const rec    = (entries) => new FabricRecord(Object.entries(entries));
+const inst   = (tag, payload) => new FabricInstance(sym(tag), payload);
+const keyPairInstance = (algorithm, publicKey, privateKey) => inst('KeyPair@1',
+  rec({ algorithm: str(algorithm), privateKey, publicKey }));
+/**
+ * Makes an instance tagged `Unavailable@1`.
+ *
+ * @param {string} reason The reason.
+ * @param {?string} [errorKind] The error kind, if any.
+ * @param {?string} [errorMessage] The error message, if any.
+ * @returns {FabricInstance} The instance.
+ */
+const unavailableInstance = (reason, errorKind = null, errorMessage = null) => {
+  const entries = { reason: str(reason) };
+  if (errorKind !== null) {
+    entries.errorKind = str(errorKind);
+  }
+  if (errorMessage !== null) {
+    entries.errorMessage = str(errorMessage);
+  }
+  return inst('Unavailable@1', rec(entries));
+};
 
 beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -58,20 +77,20 @@ describe('Fid1', () => {
     ${'7.6'}  | ${str('hello')}                                                  | ${'24 05 68 65 6c 6c 6f'}
     ${'7.7'}  | ${str('')}                                                       | ${'24 00'}
     ${'7.8'}  | ${FabricUndefined.INSTANCE}                                      | ${'21'}
-    ${'7.9'}  | ${new FabricEpochNsec(0n)}                                       | ${'27 01 00'}
-    ${'7.10'} | ${new FabricEpochDay(42n)}                                       | ${'28 01 2a'}
+    ${'7.9'}  | ${inst('EpochNsec@1', int(0n))}                                  | ${'27 01 00'}
+    ${'7.10'} | ${inst('EpochDay@1', int(42n))}                                  | ${'28 01 2a'}
     ${'7.11'} | ${new FabricHash(sym('fid1'), blob(0xde, 0xad, 0xbe, 0xef))}     | ${'29 24 04 66 69 64 31 04 de ad be ef'}
-    ${'7.13'} | ${new FabricKeyPair('Ed25519', blob(0xde, 0xad), blob(0xbe, 0xef, 0x01))}   | ${'2c 24 07 45 64 32 35 35 31 39 25 02 de ad 25 03 be ef 01'}
+    ${'7.13'} | ${keyPairInstance('Ed25519', blob(0xde, 0xad), blob(0xbe, 0xef, 0x01))} | ${'2c 24 07 45 64 32 35 35 31 39 25 02 de ad 25 03 be ef 01'}
     ${'7.14'} | ${arr(float(1), hole(), float(3))}                                | ${'10 23 3f f0 00 00 00 00 00 00 01 01 23 40 08 00 00 00 00 00 00 00'}
     ${'7.15'} | ${arr()}                                                         | ${'10 00'}
     ${'7.16'} | ${rec({ a: float(1), b: float(2) })}                             | ${'11 24 01 61 23 3f f0 00 00 00 00 00 00 24 01 62 23 40 00 00 00 00 00 00 00 00'}
     ${'7.17'} | ${rec({})}                                                       | ${'11 00'}
     ${'7.18'} | ${arr(float(1), FabricUndefined.INSTANCE, float(3))}             | ${'10 23 3f f0 00 00 00 00 00 00 21 23 40 08 00 00 00 00 00 00 00'}
     ${'7.18'} | ${arr(float(1), FabricNull.INSTANCE, float(3))}                  | ${'10 23 3f f0 00 00 00 00 00 00 20 23 40 08 00 00 00 00 00 00 00'}
-    ${'7.20'} | ${new FabricUnavailable('error', 'network', 'boom')}             | ${'2d 24 05 65 72 72 6f 72 24 07 6e 65 74 77 6f 72 6b 24 04 62 6f 6f 6d'}
-    ${'7.20'} | ${new FabricUnavailable('pending')}                              | ${'2d 24 07 70 65 6e 64 69 6e 67 20 20'}
-    ${'7.22'} | ${new FabricDurationNsec(42n)}                                   | ${'2e 01 2a'}
-    ${'7.23'} | ${new FabricDurationDay(7n)}                                     | ${'2f 01 07'}
+    ${'7.20'} | ${unavailableInstance('error', 'network', 'boom')}               | ${'2d 24 05 65 72 72 6f 72 24 07 6e 65 74 77 6f 72 6b 24 04 62 6f 6f 6d'}
+    ${'7.20'} | ${unavailableInstance('pending')}                                | ${'2d 24 07 70 65 6e 64 69 6e 67 20 20'}
+    ${'7.22'} | ${inst('DurationNsec@1', int(42n))}                              | ${'2e 01 2a'}
+    ${'7.23'} | ${inst('DurationDay@1', int(7n))}                                | ${'2f 01 07'}
   `('produces the stream of example $section', ({ value, expected }) => {
     expect(stream(value)).toBe(expected);
   });
@@ -91,7 +110,7 @@ describe('Fid1', () => {
     ${'hash of no bytes'}    | ${new FabricHash(sym('fid1'), blob())}                    | ${'29 24 04 66 69 64 31 00'}
     ${'symbol'}              | ${new FabricSymbol('foo')}                                | ${'2a 24 03 66 6f 6f'}
     ${'instance'}            | ${new FabricInstance(sym('Map@1'), arr())}                | ${'12 24 05 4d 61 70 40 31 10 00'}
-    ${'unavailable no msg'}  | ${new FabricUnavailable('error', 'general')}              | ${'2d 24 05 65 72 72 6f 72 24 07 67 65 6e 65 72 61 6c 20'}
+    ${'unavailable no msg'}  | ${unavailableInstance('error', 'general')}                | ${'2d 24 05 65 72 72 6f 72 24 07 67 65 6e 65 72 61 6c 20'}
     ${'lone surrogate'}      | ${str('\ud800')}                                          | ${'24 03 ed a0 80'}
     ${'supplementary'}       | ${str('\u{1f600}')}                                       | ${'24 04 f0 9f 98 80'}
     ${'leading holes'}       | ${arr(hole(), hole(), int(1n))}                           | ${'10 01 02 26 01 01 00'}
@@ -156,6 +175,43 @@ describe('Fid1', () => {
   test('throws an argument error for a non-value', () => {
     expect(() => Fid1.streamOf('hello')).toThrow(FabrivalArgumentError);
     expect(() => Fid1.hash(null)).toThrow(FabrivalArgumentError);
+  });
+
+  test('hashes an instance under a standard instance tag in its tag\'s form, not as an instance', () => {
+    expect(stream(inst('DurationDay@1', int(-1n)))).toBe('2f 01 ff');
+    expect(stream(unavailableInstance('syncing')))
+      .toBe('2d 24 07 73 79 6e 63 69 6e 67 20 20');
+    expect(stream(arr(keyPairInstance('A', blob(), blob(1)))))
+      .toBe('10 2c 24 01 41 25 00 25 01 01 00');
+    // Any other tag, the other standard types' included, is an instance's.
+    expect(stream(inst('Bytes@1', int(1n))))
+      .toBe('12 24 07 42 79 74 65 73 40 31 26 01 01');
+    expect(stream(inst('EpochDay@2', int(1n))))
+      .toBe('12 24 0a 45 70 6f 63 68 44 61 79 40 32 26 01 01');
+  });
+
+  test.each`
+    value                                                                 | detail
+    ${inst('EpochDay@1', str('x'))}                                       | ${'expected a value of type `int`; got `string`.'}
+    ${inst('EpochNsec@1', rec({}))}                                       | ${'expected a value of type `int`; got `record`.'}
+    ${inst('KeyPair@1', int(1n))}                                         | ${'expected a value of type `record`; got `int`.'}
+    ${inst('KeyPair@1', rec({ algorithm: str('A'), publicKey: blob() }))} | ${'missing property `privateKey`.'}
+    ${keyPairInstance('', blob(), blob())}                                        | ${'`algorithm` must be non-empty.'}
+    ${inst('KeyPair@1', rec({ algorithm: str('A'), publicKey: blob(), privateKey: str('') }))} | ${'`privateKey` must be a value of type `blob`; got `string`.'}
+    ${inst('Unavailable@1', rec({ reason: str('pending'), x: str('') }))} | ${'unexpected property `x`.'}
+    ${unavailableInstance('bogus')}                                               | ${'Unknown unavailable reason: `bogus`.'}
+    ${unavailableInstance('error')}                                               | ${'Unavailable reason `error` requires an error kind.'}
+    ${unavailableInstance('error', 'bogus')}                                      | ${'Unknown unavailable error kind: `bogus`.'}
+    ${unavailableInstance('pending', 'network')}                                  | ${'Unavailable reason `pending` does not take an error kind.'}
+    ${unavailableInstance('pending', null, 'x')}                                  | ${'Unavailable reason `pending` does not take an error message.'}
+  `('throws a runtime error for an instance under a standard instance tag whose payload the tag does not take: $detail', ({ value, detail }) => {
+    const tag = value.tag.string;
+
+    for (const v of [value, arr(value), inst('T@1', value)]) {
+      expect(() => Fid1.hash(v)).toThrow(FabrivalRuntimeError);
+      expect(() => Fid1.streamOf(v))
+        .toThrow(`Cannot hash an instance tagged \`${tag}\` with \`fid1\`: ${detail}`);
+    }
   });
 
   test('hashes a `globals` as the instance it is', () => {
@@ -242,6 +298,17 @@ function referenceIntegerBytes(n) {
 }
 
 /**
+ * @type {object} The tag bytes of the standard instance tags whose payload is
+ * a count, by tag, per the manual's hashing page.
+ */
+const REFERENCE_COUNT_TAGS = Object.freeze({
+  'EpochNsec@1':    0x27,
+  'EpochDay@1':     0x28,
+  'DurationNsec@1': 0x2e,
+  'DurationDay@1':  0x2f
+});
+
+/**
  * Builds the whole `fid1` byte stream of a value, the plain way, by the
  * manual's hashing page: the reference that `Fid1` is checked against.
  *
@@ -326,26 +393,6 @@ function referenceStream(value) {
         break;
       }
 
-      case 'durationDay': {
-        integer(0x2f, v.value);
-        break;
-      }
-
-      case 'durationNsec': {
-        integer(0x2e, v.value);
-        break;
-      }
-
-      case 'epochDay': {
-        integer(0x28, v.value);
-        break;
-      }
-
-      case 'epochNsec': {
-        integer(0x27, v.value);
-        break;
-      }
-
       case 'float': {
         const view = new DataView(new ArrayBuffer(8));
         view.setFloat64(0, Number.isNaN(v.value) ? NaN : v.value);
@@ -365,22 +412,32 @@ function referenceStream(value) {
       }
 
       case 'instance': {
-        out.push(0x12);
-        text(v.tag.string);
-        walk(v.payload);
+        const tag   = v.tag.string;
+        const count = REFERENCE_COUNT_TAGS[tag];
+        const p     = v.payload;
+
+        if (count !== undefined) {
+          integer(count, p.value);
+        } else if (tag === 'KeyPair@1') {
+          out.push(0x2c);
+          text(p.getOrNull('algorithm').value);
+          byteValue(p.getOrNull('publicKey'));
+          byteValue(p.getOrNull('privateKey'));
+        } else if (tag === 'Unavailable@1') {
+          out.push(0x2d);
+          text(p.getOrNull('reason').value);
+          textOrNull(p.getOrNull('errorKind')?.value ?? null);
+          textOrNull(p.getOrNull('errorMessage')?.value ?? null);
+        } else {
+          out.push(0x12);
+          text(tag);
+          walk(p);
+        }
         break;
       }
 
       case 'int': {
         integer(0x26, v.value);
-        break;
-      }
-
-      case 'keyPair': {
-        out.push(0x2c);
-        text(v.algorithm);
-        byteValue(v.publicKey);
-        byteValue(v.privateKey);
         break;
       }
 
@@ -409,14 +466,6 @@ function referenceStream(value) {
       case 'symbol': {
         out.push(0x2a);
         text(v.string);
-        break;
-      }
-
-      case 'unavailable': {
-        out.push(0x2d);
-        text(v.reason);
-        textOrNull(v.errorKind);
-        textOrNull(v.errorMessage);
         break;
       }
 
@@ -552,30 +601,30 @@ function generatorsOf(random) {
       }
 
       case 10: {
-        return new FabricEpochNsec(integer(below(12)));
+        return inst('EpochNsec@1', int(integer(below(12))));
       }
 
       case 11: {
-        return new FabricEpochDay(integer(below(5)));
+        return inst('EpochDay@1', int(integer(below(5))));
       }
 
       case 12: {
-        return new FabricDurationNsec(integer(below(12)));
+        return inst('DurationNsec@1', int(integer(below(12))));
       }
 
       case 13: {
-        return new FabricDurationDay(integer(below(5)));
+        return inst('DurationDay@1', int(integer(below(5))));
       }
 
       case 14: {
-        return new FabricKeyPair(text(1 + below(10)), blobValue(below(40)),
+        return keyPairInstance(text(1 + below(10)), blobValue(below(40)),
           blobValue(below(70)));
       }
 
       case 15: {
         return (random() < 0.5)
-          ? new FabricUnavailable('pending')
-          : new FabricUnavailable('error', 'network',
+          ? unavailableInstance('pending')
+          : unavailableInstance('error', 'network',
             (random() < 0.5) ? null : text(below(80)));
       }
 

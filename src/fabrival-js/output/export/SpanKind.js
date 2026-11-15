@@ -47,7 +47,7 @@ export class SpanKind {
   /**
    * @type {SpanKind} A delimiter: a bracket or brace (including the brackets
    * of a `blob` or `hash` value), or the parentheses around the payload of
-   * an instance or a primitive form; in FVJ1, a bracket or brace.
+   * an instance; in FVJ1, a bracket or brace.
    */
   static DELIMITER = new SpanKind('delimiter');
 
@@ -79,9 +79,8 @@ export class SpanKind {
   static KEYWORD = new SpanKind('keyword');
 
   /**
-   * @type {SpanKind} A name: a primitive form's `##` and type name, an
-   * instance's `#` and tag, a hash algorithm tag, and FVJ1's tag and escape
-   * keys such as `"/Bytes@1"`.
+   * @type {SpanKind} A name: an instance's `#` and tag, a hash algorithm tag,
+   * and FVJ1's tag and escape keys such as `"/Bytes@1"`.
    */
   static TYPE = new SpanKind('type');
 

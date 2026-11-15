@@ -18,6 +18,7 @@
     "@this/error": "*",
     "@this/lexer": "*",
     "@this/output": "*",
+    "@this/standard-instances": "*",
     "@this/util": "*"
   }
 }

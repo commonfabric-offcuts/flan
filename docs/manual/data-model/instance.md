@@ -20,6 +20,13 @@ gives no version a meaning. An instance tagged `Bytes@1` is an instance, not a
 [`blob`](blob.md) value, whatever its payload, and an instance's `.type` is
 `@instance`, never its tag.
 
+Six tags of the `labs` data model, the [standard instance
+tags](standard-instance-tags.md) (`EpochNsec@1`, `EpochDay@1`,
+`DurationNsec@1`, `DurationDay@1`, `KeyPair@1`, and `Unavailable@1`), name
+kinds of value for which FVJ1 and the `fid1` hash have forms of their own. An
+instance under one of them is an instance like any other, and only those two
+treat its tag specially, as that page states.
+
 ### The `core.` namespace
 
 By convention, a tag whose first component is `core` is reserved for each
@@ -64,12 +71,7 @@ written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
   `#Abc@1` and `#Abc@1()` are syntax errors. A payload other than an array
   or a record takes the parentheses: `#Abc@1 1` and `#Abc@1 #0x[01]` are
   syntax errors, where `#Abc@1(1)` and `#Abc@1(#0x[01])` are not.
-* The `#` is a token of its own, distinct from the `##` of the
-  [primitive form](README.md#primitives-and-the-primitive-form), which takes
-  the same shape with a primitive type name in place of the tag:
-  `##epochDay(7)` is an `epochDay`, while `#epochDay(7)` is an instance tagged
-  `epochDay` (which only a program can write, since the tag has no version).
-  A `#` followed by a digit begins a [`blob`](blob.md) or
+* A `#` followed by a digit begins a [`blob`](blob.md) or
   [`hash`](hash.md) value (`#0x[01]`), since a tag begins with a letter.
 
 Examples:

@@ -2,9 +2,9 @@
 # Each value position of a compound literal takes a parenthesized expression in
 # a program, and the same text fed as FVAL1 input (rather than as the program)
 # is a syntax error, the one a `(` has at that position in FVAL1. The
-# parentheses of the payload of an instance or a primitive form hold an
-# expression themselves, so in FVAL1 such a text is a syntax error where the
-# expression stops being a value.
+# parentheses of the payload of an instance hold an expression themselves, so
+# in FVAL1 such a text is a syntax error where the expression stops being a
+# value.
 #
 
 element.flan:
@@ -94,21 +94,6 @@ $ fvi --read-format=fval1:whole-file < instancePayload.flan
 --
 stderr:
 fvi: stdin:1:8: Unexpected token `.`; expected `)`.
---
-exit 1
-
-primitivePayload.flan:
-##epochDay(1 .type.string.length)
--- no-newline
-
-$ fvi --no-read --write-format=compact --load-from=primitivePayload.flan
-##epochDay(3)
---
-
-$ fvi --read-format=fval1:whole-file < primitivePayload.flan
---
-stderr:
-fvi: stdin:1:14: Unexpected token `.`; expected `)`.
 --
 exit 1
 

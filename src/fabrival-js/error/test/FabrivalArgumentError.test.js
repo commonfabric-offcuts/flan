@@ -43,8 +43,5 @@ describe('FabrivalArgumentError', () => {
     expect(() => Fval1Parser.parseOne('#0b64 [x: AB]')).toThrow(FabrivalSyntaxError);
     expect(() => Fval1Parser.parseOne('#0b64 [x: AB]'))
       .toThrow('1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.');
-    expect(() => Fval1Parser.parseOne('##unavailable { reason: "bogus" }')).toThrow(FabrivalSyntaxError);
-    expect(() => Fval1Parser.parseOne('##unavailable { reason: "bogus" }'))
-      .toThrow('Bad payload for `unavailable`: Unknown unavailable reason: `bogus`.');
   });
 });

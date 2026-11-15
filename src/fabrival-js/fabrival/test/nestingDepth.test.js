@@ -6,10 +6,10 @@
  */
 
 import {
-  FabricArray, FabricBlob, FabricFloat, FabricInstance, FabricKeyPair,
-  FabricRecord, FabricSymbol, FabrivalRuntimeError, FabrivalSyntaxError,
-  FormatLimits, Fval1Parser, Fval1Stringifier, Fvj1Parser, Fvj1Stringifier,
-  JsonParser, JsonStringifier
+  FabricArray, FabricBlob, FabricFloat, FabricInstance, FabricRecord,
+  FabricSymbol, FabrivalRuntimeError, FabrivalSyntaxError, FormatLimits,
+  Fval1Parser, Fval1Stringifier, Fvj1Parser, Fvj1Stringifier, JsonParser,
+  JsonStringifier
 } from '@this/fabrival';
 
 const MAX = FormatLimits.MAX_DEPTH;
@@ -66,12 +66,10 @@ const LEAVES = {
     fvj1:  '1',
     json:  '1'
   },
-  keyPair: {
-    make:  () => new FabricKeyPair('A',
-      new FabricBlob(new Uint8Array([1])),
-      new FabricBlob(new Uint8Array([2]))),
-    fval1: '##keyPair{algorithm:"A",privateKey:#0x[02],publicKey:#0x[01]}',
-    fvj1:  '{"/KeyPair@1":{"algorithm":"A","privateKey":"Ag","publicKey":"AQ"}}',
+  blob: {
+    make:  () => new FabricBlob(new Uint8Array([1])),
+    fval1: '#0x[01]',
+    fvj1:  '{"/Bytes@1":"AQ"}',
     json:  null
   }
 };

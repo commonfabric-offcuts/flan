@@ -256,57 +256,6 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
-   * An `unavailable` with reason `error` but no error kind.
-   *
-   * @returns {FabrivalArgumentError} The error.
-   */
-  static unavailableErrorNeedsKind() {
-    return new FabrivalArgumentError('Unavailable reason `error` requires an error kind.');
-  }
-
-  /**
-   * An `unavailable` whose reason does not take an error kind, but was given
-   * one.
-   *
-   * @param {string} reason The reason.
-   * @returns {FabrivalArgumentError} The error.
-   */
-  static unavailableReasonTakesNoKind(reason) {
-    return new FabrivalArgumentError(`Unavailable reason \`${reason}\` does not take an error kind.`);
-  }
-
-  /**
-   * An `unavailable` whose reason does not take an error message, but was
-   * given one.
-   *
-   * @param {string} reason The reason.
-   * @returns {FabrivalArgumentError} The error.
-   */
-  static unavailableReasonTakesNoMessage(reason) {
-    return new FabrivalArgumentError(`Unavailable reason \`${reason}\` does not take an error message.`);
-  }
-
-  /**
-   * An `unavailable` error kind outside the allowed set.
-   *
-   * @param {string} kind The kind as given.
-   * @returns {FabrivalArgumentError} The error.
-   */
-  static unavailableUnknownErrorKind(kind) {
-    return new FabrivalArgumentError(`Unknown unavailable error kind: \`${kind}\`.`);
-  }
-
-  /**
-   * An `unavailable` reason outside the allowed set.
-   *
-   * @param {string} reason The reason as given.
-   * @returns {FabrivalArgumentError} The error.
-   */
-  static unavailableUnknownReason(reason) {
-    return new FabrivalArgumentError(`Unknown unavailable reason: \`${reason}\`.`);
-  }
-
-  /**
    * A malformed `--read-format` or `--write-format` option value, with the
    * message to report as given (the CLI's option parser composes it).
    *

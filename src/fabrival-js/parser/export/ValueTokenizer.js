@@ -10,9 +10,9 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 /** @typedef {import('@this/lexer').Token} Token */
 
 /**
- * Tokenizer for ordinary value and expression syntax: punctuation (including
- * the two-character marker `##`), numbers, strings (whose contents a
- * composed `StringTokenizer` reads), words, and symbols.
+ * Tokenizer for ordinary value and expression syntax: punctuation, numbers,
+ * strings (whose contents a composed `StringTokenizer` reads), words, and
+ * symbols.
  *
  * A number token is scanned greedily and then classified; one that is not a
  * valid integer or float still comes back as a `number` token, with a `null`
@@ -23,9 +23,9 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  *
  * A word in a tag's place may be hierarchical (`a.b.c@1`), where elsewhere a
  * `.` after a word is its own token. A tag's place is the token right after
- * an instance opener `#` or a primitive form opener `##`, which the tokenizer
- * notes itself, and the token after a call to {@link #expectTag}, which is
- * how the parser marks a record key's place.
+ * an instance opener `#`, which the tokenizer notes itself, and the token
+ * after a call to {@link #expectTag}, which is how the parser marks a record
+ * key's place.
  *
  * A `word` token whose text is an identifier (`@this/util`'s `IdentifierUtil`)
  * is flagged as one (`Token`'s `isIdentifier`), and no other token is. The scan
@@ -47,8 +47,8 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * @type {?number} The position of the token in a tag's place (right after
-   * an instance opener `#` or a primitive form opener `##`, or after
-   * {@link #expectTag}), once that token has been scanned,
+   * an instance opener `#`, or after {@link #expectTag}), once that token has
+   * been scanned,
    * or `null` when the token scanned last was neither in a tag's place nor
    * one that puts the next token there. A word scanned at this position is
    * a tag, which may be hierarchical (`a.b.c@1`); only there: elsewhere a
@@ -60,8 +60,8 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /**
    * @type {boolean} Whether the next token scanned is in a tag's place: the
-   * token scanned last was an instance opener `#` or a primitive form opener
-   * `##`, or {@link #expectTag} was called since.
+   * token scanned last was an instance opener `#`, or {@link #expectTag} was
+   * called since.
    */
   #afterTagOpen = false;
 
@@ -118,10 +118,11 @@ export class ValueTokenizer extends BaseTokenizer {
     }
 
     const token = this.#next(this.#tagPosition === position);
-    const text  = token.text;
 
+    // `#` is the one punctuation token that begins with `#`, so its first
+    // character code tells it, with no comparison of strings.
     this.#afterTagOpen = (token.kind === 'punctuation')
-      && ((text === '#') || (text === '##'));
+      && (token.text.charCodeAt(0) === 0x23); // `#`
 
     return token;
   }
@@ -130,7 +131,7 @@ export class ValueTokenizer extends BaseTokenizer {
    * Scans the next token, with the stream at its first character.
    *
    * @param {boolean} isTag Whether the token is in a tag's place (the token
-   *   right after `#` or `##`).
+   *   right after `#`).
    * @returns {Token} The token.
    */
   #next(isTag) {
@@ -324,12 +325,9 @@ export class ValueTokenizer extends BaseTokenizer {
   // Static members
   //
 
-  /**
-   * @type {ReadonlyArray<string>} The punctuation tokens of FVAL, longest
-   * first so that the longest match wins.
-   */
+  /** @type {ReadonlyArray<string>} The punctuation tokens of FVAL. */
   static PUNCTUATION = Object.freeze([
-    '##', '[', ']', '{', '}', '(', ')', ',', ':', '*', '.', ';', '#'
+    '[', ']', '{', '}', '(', ')', ',', ':', '*', '.', ';', '#'
   ]);
 
   /**

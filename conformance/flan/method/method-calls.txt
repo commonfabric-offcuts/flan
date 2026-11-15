@@ -207,15 +207,15 @@ $ fvi --write-format=compact 'value.hashUsing(/* a comment */ @fid1)' < \
 --
 
 #
-# On a `epochNsec` receiver: ##epochNsec(5)
+# On an instance under a standard instance tag: #EpochNsec@1(5)
 #
 
 value-6.fval:
-##epochNsec(5)
+#EpochNsec@1(5)
 --
 
 $ fvi --write-format=compact \
-  'value.hashUsing(@fid1); value.value.hashUsing(@fid1); value.hashUsing(@fid1).tag' \
+  'value.hashUsing(@fid1); value.payload.hashUsing(@fid1); value.hashUsing(@fid1).tag' \
   < value-6.fval
 #0b64[fid1:eOvLBYbjPo36bmpcVKCH8-AkbLybn0thJYpYyqEUyak]
 #0b64[fid1:t2XatPReZkGxksq1Vq4mmnPEQxLyc3VBDHxEoxrZLYo]

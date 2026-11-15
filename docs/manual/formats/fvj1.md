@@ -36,7 +36,7 @@ The JSON value becomes a `FabricValue` by this mapping:
 | An object with no key beginning with `/` | `record`, with the keys as written. |
 | `{"/object":<object>}` | `record`, with the inner object's keys taken literally (even ones beginning with `/`) and its values read normally. |
 | `{"/quote":<value>}` | The value read literally: objects become records with their keys as written, arrays become arrays, and nothing is a tagged form or a hole marker. |
-| `{"/<Tag>":<state>}`, `<Tag>` a standard type | The corresponding type, from its state; see the next table. |
+| `{"/<Tag>":<state>}`, `<Tag>` a standard type | The corresponding value, from its state; see the next table. |
 | `{"/<Tag>":<state>}`, any other type tag | `instance` with that tag and the state, read normally, as its payload. |
 
 The key of a tagged form is a [type tag](../data-model/README.md#tags) with `/`
@@ -72,7 +72,10 @@ syntax error, since `/x.y` is not a type tag, while
 `{"/Link@1":{"/object":{"/x.y":1}}}` is an instance whose payload has the key
 `/x.y`.
 
-The standard types and their states, exactly as the wire format defines them:
+The standard types and their states, exactly as the wire format defines them.
+Six of them stand for a type of this data model; the other six are the
+[standard instance tags](../data-model/standard-instance-tags.md), which read
+as an instance under the tag, its payload made from the state:
 
 | Tag | State | `FabricValue` |
 |-----|-------|---------------|
@@ -80,11 +83,15 @@ The standard types and their states, exactly as the wire format defines them:
 | `Symbol@1` | a string | `symbol` |
 | `SpecialNumber@1` | one of `"-0"`, `"NaN"`, `"+Infinity"`, `"-Infinity"` | `float` |
 | `BigInt@1` | base64url of the minimal two's-complement big-endian bytes | `int` |
-| `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` | as `BigInt@1` | the temporal type |
 | `Bytes@1` | base64url, possibly empty | `blob` |
 | `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](../data-model/README.md#tags) and the hash possibly empty | `hash` |
-| `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":<base64url>,"privateKey":<base64url>}` | `keyPair` |
-| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are the [`unavailable`](../data-model/unavailable.md) type's | `unavailable` |
+| `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` | as `BigInt@1` | `instance` under the tag, with the `int` as its payload |
+| `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":<base64url>,"privateKey":<base64url>}` | `instance` under the tag, with a record payload of `algorithm` as a `string` and `publicKey` and `privateKey` as `blob`s |
+| `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are those of the [standard instance tag](../data-model/standard-instance-tags.md#unavailable1) | `instance` under the tag, with a record payload of the state's properties, each a `string` |
+
+In FVJ1, the state of a standard instance tag counts as no level of
+[nesting](../limits.md#nesting-depth), as every standard type's state does.
+In FVAL1, the instance read from it is a level, and so is a record payload.
 
 A state of the wrong shape (a string where an object is required, a number where
 a string is), with a missing or extra property, or with a value outside its
@@ -105,7 +112,8 @@ A base64url state is RFC 4648 section 5 text, with these rules:
 * The bits the characters carry past the last whole byte must be zero: `AQ` is
   the one spelling of the byte `0x01`, and `AR` is a syntax error.
 
-An integer state (`BigInt@1` and the four temporal types) is the base64url of
+An integer state (`BigInt@1`, and the counts of `EpochNsec@1`, `EpochDay@1`,
+`DurationNsec@1`, and `DurationDay@1`) is the base64url of
 the value's minimal two's-complement big-endian bytes: at least one byte, and
 with no leading `0x00` or `0xff` byte the sign does not need. `AAA` (`00 00`),
 `AH8` (`00 7f`), `__8` (`ff ff`), and `_4A` (`ff 80`) are syntax errors; `AA`,
@@ -161,18 +169,17 @@ that specification requires, not a preference.
 | `float`, finite and not negative zero | a JSON number, in the same shortest round-trip digits as [FVAL](../data-model/float.md) writes, without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324` |
 | `float`, otherwise | `{"/SpecialNumber@1":"-0"}`, `"NaN"`, `"+Infinity"`, or `"-Infinity"` |
 | `int` | `{"/BigInt@1":<base64url>}`, unpadded |
-| the temporal types | likewise, under `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` |
 | `undefined` | `{"/Undefined@1":null}` |
 | `symbol` | `{"/Symbol@1":<string>}` |
 | `blob` | `{"/Bytes@1":<base64url>}` |
 | `hash` | `{"/Hash@1":{"hash":<base64url>,"tag":<string>}}` |
-| `keyPair` | `{"/KeyPair@1":{"algorithm":...,"privateKey":...,"publicKey":...}}` |
-| `unavailable` | `{"/Unavailable@1":{...}}` with `errorKind` and `errorMessage` present only when the value carries them, then `reason` |
 | `array` | a JSON array, each run of holes as one `{"/hole":<n>}` |
 | `record`, no key beginning with `/` | a JSON object |
 | `record`, some key beginning with `/`, and every value in it (recursively) a `null`, boolean, string, finite non-negative-zero float, record, or hole-free array | `{"/quote":<the record as plain JSON>}` |
 | `record`, some key beginning with `/`, otherwise | `{"/object":<the record as a JSON object, values written normally>}` |
-| `instance` | `{"/<tag>":<payload>}` |
+| `instance` under `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, or `DurationDay@1` | `{"/<tag>":<base64url>}`, the `int` payload's integer state, unpadded |
+| `instance` under `KeyPair@1` or `Unavailable@1` | `{"/<tag>":{...}}`, the record payload's properties, each a `string` as a JSON string and each `blob` in unpadded base64url, in key order |
+| any other `instance` | `{"/<tag>":<payload>}` |
 
 Object keys are written in code point order, which is UTF-8 byte order. In a
 JSON string, `"` and `\` are escaped as `\"` and `\\`; the control characters
@@ -182,11 +189,13 @@ those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
 U+2028, as itself.
 
 An instance can be written only if its tag is a type tag by the rule above and
-is not one of the standard types in the second table, and a hash only if its
-algorithm tag is in the tag syntax. Writing any other instance or hash (or a
-value containing one) is a [runtime
+is not one of the six standard types in the second table that stand for
+another type, and a hash only if its algorithm tag is in the tag syntax. An
+instance under a standard instance tag can be written only if its payload is
+one the [tag takes](../data-model/standard-instance-tags.md). Writing any
+other instance or hash (or a value containing one) is a [runtime
 error](../flan/errors.md#fvj1-encoding-errors). An instance FVAL1 can write,
-FVJ1 can too, but for those standard types: `#com.example.Widget@2(1.)` is
+FVJ1 can too, but for those cases: `#com.example.Widget@2(1.)` is
 written as `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.)` as
 `fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the rule
 is an error: one with no version, such as `widget`, the special forms' names,
@@ -198,12 +207,12 @@ one exactly when FVAL1 can.
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
-  the authority this page maps onto `FabricValue` types, and in particular
-  its sections 2 and 9, the key convention and the reservation of keys
-  beginning with `/`; and sections 2.5.1 through 2.5.3 of
-  `1-fabric-values.md`, the tag and type tag syntaxes the format shares with
-  every other interchange format, and section 1.4.9 there, the tag syntax of a
-  `Hash@1` state's algorithm tag.
+  the authority this page maps onto `FabricValue`s, and in particular its
+  section 3, the standard types' states, and sections 2 and 9, the key
+  convention and the reservation of keys beginning with `/`; and sections
+  2.5.1 through 2.5.3 of `1-fabric-values.md`, the tag and type tag syntaxes
+  the format shares with every other interchange format, and section 1.4.9
+  there, the tag syntax of a `Hash@1` state's algorithm tag.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the layer under
   this format; the [JSON page](./json.md) specifies that layer on its own.
 * ECMA-262 `Number::toString(x, 10)`: the number spellings, the same as the

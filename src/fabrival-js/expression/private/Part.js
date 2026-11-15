@@ -11,8 +11,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
  * It holds the expression, the position it is at, and its source text, for
  * errors. Evaluating it evaluates the expression and checks that the result
  * is of a type the position takes: any value for an element, a record value,
- * an instance payload, or a primitive form payload (whose fit to its type the
- * construction checks); a `string` for a record key; a `symbol` for an
+ * or an instance payload; a `string` for a record key; a `symbol` for an
  * instance tag; and a positive `int` for a hole count.
  */
 export class Part {
@@ -115,7 +114,7 @@ export class Part {
    */
   static POSITIONS = Object.freeze([
     'element', 'holeCount', 'recordKey', 'recordValue', 'instanceTag',
-    'instancePayload', 'primitivePayload'
+    'instancePayload'
   ]);
 
   /** @type {Map<string, string>} Each position's name, in words. */
@@ -125,8 +124,7 @@ export class Part {
     ['recordKey',       'record key'],
     ['recordValue',     'record value'],
     ['instanceTag',     'instance tag'],
-    ['instancePayload', 'instance payload'],
-    ['primitivePayload', 'primitive form payload']
+    ['instancePayload', 'instance payload']
   ]);
 
   /**

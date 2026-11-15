@@ -1,0 +1,326 @@
+#
+# FVJ1 states of the standard instance tags that are syntax errors: a state of
+# the wrong kind, an integer state that is empty or not minimal, base64url that
+# breaks its rules, a property missing, extra, or of the wrong kind, an empty
+# `algorithm`, and an `Unavailable@1` state outside its vocabulary or pairing a
+# kind or a message with the wrong reason.
+#
+
+reject-1.fvj1:
+fvj1:{"/EpochDay@1":12}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-1.fvj1
+--
+stderr:
+fvi: stdin:1:21: Bad state for `EpochDay@1`: expected a string.
+--
+exit 1
+
+reject-2.fvj1:
+fvj1:{"/EpochDay@1":""}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-2.fvj1
+--
+stderr:
+fvi: stdin:1:21: Bad state for `EpochDay@1`: an integer needs at least one byte.
+--
+exit 1
+
+reject-3.fvj1:
+fvj1:{"/EpochDay@1":"AAA"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-3.fvj1
+--
+stderr:
+fvi: stdin:1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
+--
+exit 1
+
+reject-4.fvj1:
+fvj1:{"/EpochDay@1":"_4A"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-4.fvj1
+--
+stderr:
+fvi: stdin:1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
+--
+exit 1
+
+reject-5.fvj1:
+fvj1:{"/DurationNsec@1":null}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-5.fvj1
+--
+stderr:
+fvi: stdin:1:25: Bad state for `DurationNsec@1`: expected a string.
+--
+exit 1
+
+reject-6.fvj1:
+fvj1:{"/DurationNsec@1":"AH8"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-6.fvj1
+--
+stderr:
+fvi: stdin:1:25: Bad state for `DurationNsec@1`: integer bytes are not minimal.
+--
+exit 1
+
+reject-7.fvj1:
+fvj1:{"/DurationDay@1":"A+"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-7.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `DurationDay@1`: Invalid base64url character: `+`.
+--
+exit 1
+
+reject-8.fvj1:
+fvj1:{"/DurationDay@1":"AR"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-8.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `DurationDay@1`: Non-canonical base64url: leftover bits are not zero.
+--
+exit 1
+
+reject-9.fvj1:
+fvj1:{"/EpochNsec@1":["AA"]}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-9.fvj1
+--
+stderr:
+fvi: stdin:1:22: Bad state for `EpochNsec@1`: expected a string.
+--
+exit 1
+
+reject-10.fvj1:
+fvj1:{"/EpochNsec@1":"AA="}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-10.fvj1
+--
+stderr:
+fvi: stdin:1:22: Bad state for `EpochNsec@1`: Invalid base64url padding.
+--
+exit 1
+
+reject-11.fvj1:
+fvj1:{"/KeyPair@1":"Ed25519"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-11.fvj1
+--
+stderr:
+fvi: stdin:1:20: Bad state for `KeyPair@1`: expected an object.
+--
+exit 1
+
+reject-12.fvj1:
+fvj1:{"/KeyPair@1":{"algorithm":"A","publicKey":"AQ"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-12.fvj1
+--
+stderr:
+fvi: stdin:1:20: Bad state for `KeyPair@1`: missing property `privateKey`.
+--
+exit 1
+
+reject-13.fvj1:
+fvj1:{"/KeyPair@1":{"privateKey":"AQ"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-13.fvj1
+--
+stderr:
+fvi: stdin:1:20: Bad state for `KeyPair@1`: missing property `algorithm`.
+--
+exit 1
+
+reject-14.fvj1:
+fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AQ","publicKey":"AQ","x":1}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-14.fvj1
+--
+stderr:
+fvi: stdin:1:72: Bad state for `KeyPair@1`: unexpected property `x`.
+--
+exit 1
+
+reject-15.fvj1:
+fvj1:{"/KeyPair@1":{"algorithm":1,"privateKey":"AQ","publicKey":"AQ"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-15.fvj1
+--
+stderr:
+fvi: stdin:1:33: Bad state for `KeyPair@1`: `algorithm` must be a string.
+--
+exit 1
+
+reject-16.fvj1:
+fvj1:{"/KeyPair@1":{"algorithm":"","privateKey":"AQ","publicKey":"AQ"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-16.fvj1
+--
+stderr:
+fvi: stdin:1:33: Bad state for `KeyPair@1`: `algorithm` must be non-empty.
+--
+exit 1
+
+reject-17.fvj1:
+fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":{"/Bytes@1":"AQ"},"publicKey":"AQ"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-17.fvj1
+--
+stderr:
+fvi: stdin:1:50: Bad state for `KeyPair@1`: `privateKey` must be a string.
+--
+exit 1
+
+reject-18.fvj1:
+fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AQ","publicKey":"A"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-18.fvj1
+--
+stderr:
+fvi: stdin:1:67: Bad state for `KeyPair@1`: Invalid base64url length.
+--
+exit 1
+
+reject-19.fvj1:
+fvj1:{"/Unavailable@1":[]}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-19.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: expected an object.
+--
+exit 1
+
+reject-20.fvj1:
+fvj1:{"/Unavailable@1":{}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-20.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: missing property `reason`.
+--
+exit 1
+
+reject-21.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"later"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-21.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable reason: `later`.
+--
+exit 1
+
+reject-22.fvj1:
+fvj1:{"/Unavailable@1":{"reason":7}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-22.fvj1
+--
+stderr:
+fvi: stdin:1:34: Bad state for `Unavailable@1`: `reason` must be a string.
+--
+exit 1
+
+reject-23.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"error"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-23.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `error` requires an error kind.
+--
+exit 1
+
+reject-24.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"oops"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-24.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable error kind: `oops`.
+--
+exit 1
+
+reject-25.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"pending","errorKind":"network"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-25.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error kind.
+--
+exit 1
+
+reject-26.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"syncing","errorMessage":"m"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-26.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `syncing` does not take an error message.
+--
+exit 1
+
+reject-27.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"network","errorMessage":null}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-27.fvj1
+--
+stderr:
+fvi: stdin:1:79: Bad state for `Unavailable@1`: `errorMessage` must be a string.
+--
+exit 1
+
+reject-28.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"pending","cause":"x"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-28.fvj1
+--
+stderr:
+fvi: stdin:1:44: Bad state for `Unavailable@1`: unexpected property `cause`.
+--
+exit 1
+
+reject-29.fvj1:
+fvj1:[1,{"/Unavailable@1":{"reason":"pending","errorMessage":"m"}}]
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-29.fvj1
+--
+stderr:
+fvi: stdin:1:27: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.
+--
+exit 1

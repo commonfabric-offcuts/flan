@@ -116,10 +116,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '##float(-1e-400)' < null.fval
+$ fvi '#T@1(-1e-400)' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:9: Number out of range: `-1e-400`.
+fvi: Invalid expression: 1:6: Number out of range: `-1e-400`.
 Try `fvi --help`.
 --
 exit 2

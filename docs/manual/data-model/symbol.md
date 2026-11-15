@@ -82,11 +82,7 @@ $ fvi --write-format=compact <<<'@"a..b"'
 
 ## Flan syntax
 
-A symbol literal in a program is FVAL1's, a single token, and Flan adds only
-what it adds for every primitive: the payload of a `##symbol` primitive form
-may be an expression, as for every
-[primitive form](../flan/README.md#expressions), whose result must be a
-`symbol`.
+A symbol literal in a program is FVAL1's, a single token.
 
 Because an unquoted symbol is a token whose name takes in each `.` that an
 identifier follows, `@sym.string` is the one symbol whose string is

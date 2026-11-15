@@ -25,8 +25,8 @@ which extends FVAL1.
 FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
-spacing in numbers, `void` array holes, `#`-tagged instances, `##` primitive
-forms, or the `#0x[...]` and `#0b64[...]` forms of blobs and hashes),
+spacing in numbers, `void` array holes, `#`-tagged instances, or the
+`#0x[...]` and `#0b64[...]` forms of blobs and hashes),
 the divergence is by design rather than by accident.
 
 ## Documents
@@ -131,9 +131,7 @@ them:
 
 * **Structured** types contain other values or elements: `array`, `record`,
   `instance`, and `blob`. In simple indented form these are spread across
-  multiple lines, unless empty. A primitive-form value with a record payload
-  (`keyPair`, `unavailable`) is laid out as an instance is, with the payload
-  spread out inside.
+  multiple lines, unless empty.
 * **Barely structured**: `symbol`, which has a name but no elements, and is
   written identically in both forms.
 * **Unstructured** types are everything else, also written identically in both
@@ -186,16 +184,14 @@ describes as a token.
 
 The whole of FVAL1's syntax, collected from the pages that define it. A
 production's rules, which the grammar alone does not state (which items are
-tokens, where `_` spacing is allowed, which payloads a primitive form takes,
-and so on), are on the page each group of productions comes from, listed
-after the grammar.
+tokens, where `_` spacing is allowed, and so on), are on the page each group
+of productions comes from, listed after the grammar.
 
 ```
 document      ::= topValue*               (exactly one, where a reader asks)
 topValue      ::= "fval1:"? value
 value         ::= null | undefined | boolean | int | float | string
                 | symbol | blob | hash | array | record | instance
-                | primitiveForm
 
 identifier    ::= alpha (alpha | digit)*        (at most 100 characters)
 alpha         ::= "a" | ... | "z" | "A" | ... | "Z"
@@ -208,12 +204,6 @@ tag           ::= component ("@" version)?      (at most 10 components)
 typeTag       ::= (component ".")* component    (at most 10 components)
                   "@" version
 component     ::= alpha (alpha | digit)*        (at most 100 characters)
-primitiveForm ::= "##" typeName formPayload
-formPayload   ::= "(" value ")" | array | record
-typeName      ::= "blob" | "boolean" | "durationDay" | "durationNsec"
-                | "epochDay" | "epochNsec" | "float" | "hash" | "int"
-                | "keyPair" | "null" | "string" | "symbol" | "unavailable"
-                | "undefined"
 
 null          ::= "null"
 undefined     ::= "undefined"
@@ -255,35 +245,16 @@ property      ::= recordKey ":" value
 recordKey     ::= tag | wholeNumber | string
 
 instance      ::= "#" typeTag formPayload
-
-epochNsec     ::= "##" "epochNsec" "(" int ")"
-epochDay      ::= "##" "epochDay" "(" int ")"
-durationNsec  ::= "##" "durationNsec" "(" int ")"
-durationDay   ::= "##" "durationDay" "(" int ")"
-keyPair       ::= "##" "keyPair" (keyPairPayload | "(" keyPairPayload ")")
-keyPairPayload ::= "{" "algorithm" ":" string ","
-                       "publicKey" ":" blob ","
-                       "privateKey" ":" blob "}"        (in any order)
-unavailable   ::= "##" "unavailable"
-                  (unavailablePayload | "(" unavailablePayload ")")
-unavailablePayload ::= "{" "reason" ":" string "}"
-                     | "{" "reason" ":" string "," "errorKind" ":" string
-                       ("," "errorMessage" ":" string)? "}"   (in any order)
+formPayload   ::= "(" value ")" | array | record
 ```
-
-The last group, from `epochNsec` on, is the primitive form as it is for each
-type that has no direct syntax; `value` reaches each of them through
-`primitiveForm`. Every other type may also be written in the primitive form,
-with a payload of its own type.
 
 Where each group's productions and rules are defined:
 
 * The document level and the format prefix: [Documents](#documents) above.
 * [Identifiers](../../data-model/README.md#identifiers),
   [minimal whole numbers](../../data-model/README.md#minimal-whole-numbers),
-  [tags](../../data-model/README.md#tags), and [the primitive
-  form](../../data-model/README.md#primitives-and-the-primitive-form): the
-  data model's common definitions.
+  and [tags](../../data-model/README.md#tags): the data model's common
+  definitions.
 * [`null`](../../data-model/null.md#fval1-syntax),
   [`undefined`](../../data-model/undefined.md#fval1-syntax), and
   [`boolean`](../../data-model/boolean.md#fval1-syntax).
@@ -303,13 +274,6 @@ Where each group's productions and rules are defined:
 * [`record`](../../data-model/record.md#fval1-syntax): keys, quoting, and
   duplicates.
 * [`instance`](../../data-model/instance.md#fval1-syntax): the tag and the
-  payload.
-* [`epochNsec`](../../data-model/epochNsec.md#fval1-syntax),
-  [`epochDay`](../../data-model/epochDay.md#fval1-syntax),
-  [`durationNsec`](../../data-model/durationNsec.md#fval1-syntax),
-  [`durationDay`](../../data-model/durationDay.md#fval1-syntax),
-  [`keyPair`](../../data-model/keyPair.md#fval1-syntax), and
-  [`unavailable`](../../data-model/unavailable.md#fval1-syntax): each type's
   payload.
 
 See also:

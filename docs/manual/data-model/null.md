@@ -22,10 +22,7 @@ A token, written in lower case only.
 
 ## Flan syntax
 
-Flan adds one thing: the payload of a `##null` primitive form may be an
-expression, as for every [primitive form](../flan/README.md#expressions),
-which makes it a construction. Its result must be `null`, and anything else
-is a runtime error.
+Flan adds nothing to the FVAL1 syntax of `null`.
 
 ## Accessors
 

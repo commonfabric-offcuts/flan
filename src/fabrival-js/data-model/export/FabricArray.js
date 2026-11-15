@@ -181,10 +181,6 @@ export class FabricArray extends BaseFabricValue {
   /** @override */
   static TYPE_NAME = 'array';
 
-  // A structural type: no primitive form.
-  /** @override */
-  static HAS_PRIMITIVE_FORM = false;
-
   /** @override */
   static IS_CONTAINER = true;
 

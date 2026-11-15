@@ -292,15 +292,22 @@ describe('Fvj1Parser nesting depth', () => {
   });
 
   test('counts value levels, not JSON levels: a value at the limit may take twice as many JSON levels, and a standard type at the bottom two more', () => {
-    const json = nest('{"/object":{"/a":', KEY_PAIR, '}}', MAX);
-    const fval = nest('{"/a":',
-      '##keyPair{algorithm:"A",privateKey:#0x[02],publicKey:#0x[01]}',
-      '}', MAX);
+    const json = nest('{"/object":{"/a":', '{"/Hash@1":{"hash":"AQ","tag":"t"}}', '}}', MAX);
+    const fval = nest('{"/a":', '#0b64[t:AQ]', '}', MAX);
 
     expect(Fvj1Parser.parseOne(`fvj1:${json}`)
       .equals(Fval1Parser.parseOne(fval))).toBe(true);
     expect(() => JsonParser.parseOne(json))
       .toThrow(tooDeepAt(((MAX / 2) * 17) + 1));
+  });
+
+  test('reads the state of a standard instance tag as no level, as any standard type\'s', () => {
+    const text  = `fvj1:${nest('[', KEY_PAIR, ']', MAX)}`;
+    const value = Fvj1Parser.parseOne(text);
+
+    expect(Fvj1Stringifier.stringify(value)).toBe(text);
+    expect(() => Fvj1Parser.parseOne(`fvj1:${nest('[', KEY_PAIR, ']', MAX + 1)}`))
+      .toThrow(tooDeepAt(5 + MAX + 1));
   });
 
   test('throws a syntax error for JSON nested past what any value within the limit takes', () => {

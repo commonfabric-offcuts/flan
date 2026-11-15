@@ -46,8 +46,8 @@ order, each depending only on those before it:
   [implementation notes](../../docs/development/implementation-notes.md#value-model)).
   The implementation API is `typeName`,
   `equals()`, and each class's plain-named getters returning natural JS values.
-  The twenty datatypes are its concrete subclasses, `FabricArray` through
-  `FabricUndefined`; the four temporal types share the private `BaseTemporal`.
+  The twelve datatypes are its concrete subclasses, `FabricArray` through
+  `FabricUndefined`.
   The base also holds the registry of hash algorithms that `hashUsing()`
   looks up by name; `registerHashAlgorithm()` fills it.
 * `parser/` (`@this/parser`): `BaseParser` (recursive descent over tokens) and
@@ -83,6 +83,12 @@ order, each depending only on those before it:
   shared grammar over `JsonReader` and the tokenizers) and `JsonStringifier`;
   `JsonNode` and `JsonEntry` are the read structure, and `JsonText` the
   shared escaping.
+* `standard-instances/` (`@this/standard-instances`): `StandardInstanceTag`,
+  the one description of each of the six standard instance tags
+  (`EpochNsec@1` and the rest), whose values are plain instances but which
+  FVJ1 and `fid1` give forms of their own: the payload each tag takes, and the
+  tag byte of its hash stream. `@this/codec-fvj1` and `@this/hash-fid1` use
+  it, and nothing else does.
 * `codec-fvj1/` (`@this/codec-fvj1`): the FVJ1 encoding, `Fvj1Parser` and
   `Fvj1Stringifier`, over `@this/codec-json`'s reader and a private decoder
   (`Fvj1Decoder`) of the format's reserved forms.

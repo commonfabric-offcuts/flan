@@ -156,7 +156,7 @@ describe('line breaks in an expression list', () => {
     ${'[\n1,\n(value\n.size)\n]'}              | ${['[1,2]']}
     ${'{\nn: (value\n["b"])\n}'}               | ${['{n:"xy"}']}
     ${'#T@1(\nvalue\n.size\n)'}                | ${['#T@1(2)']}
-    ${'##epochDay(\nvalue.size\n)'}            | ${['##epochDay(2)']}
+    ${'#EpochDay@1(\nvalue.size\n)'}          | ${['#EpochDay@1(2)']}
     ${'#T@1 [\n1\n]'}                          | ${['#T@1[1]']}
     ${'value.hashUsing(\n@fid1\n).blob.length'}  | ${['32']}
     ${'value /* a\nb */ .size'}                | ${['2']}
@@ -172,7 +172,6 @@ describe('line breaks in an expression list', () => {
     ${'value. // c\nsize'}    | ${'1:12: Expected an identifier or a string.'}
     ${'#T@1\n(1)'}            | ${'1:5: Expected `(`, `[`, or `{`.'}
     ${'#(@T@1)\n(1)'}         | ${'1:8: Expected `(`, `[`, or `{`.'}
-    ${'##epochDay\n(1)'}      | ${'1:11: Expected `(`, `[`, or `{`.'}
     ${'#0x\n[00]'}            | ${'1:4: Expected `[`.'}
     ${'value\n)'}             | ${'2:1: Unexpected token `)`; expected a variable or a literal.'}
   `('an expression incomplete at a line break is an error there: $text', ({ text, message }) => {
@@ -228,7 +227,7 @@ describe('literal bases', () => {
     ${'[1, 2]'}                        | ${'array'}     | ${0}
     ${'{ a: 1 }'}                      | ${'record'}    | ${0}
     ${'#T@1(2)'}                       | ${'instance'}  | ${0}
-    ${'##epochDay(7)'}             | ${'epochDay'}  | ${0}
+    ${'#EpochDay@1(7)'}                | ${'instance'}  | ${0}
     ${'#0x [0102]'}                 | ${'blob'}      | ${0}
     ${'#0b64 [x: AAEC]'}                 | ${'hash'}      | ${0}
     ${'[1, 2].length'}                 | ${'int'}       | ${1}

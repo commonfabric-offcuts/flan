@@ -21,11 +21,7 @@ Each is a token, written in lower case only.
 
 ## Flan syntax
 
-Flan adds one thing: the payload of a `##boolean` primitive form may be an
-expression, as for every [primitive form](../flan/README.md#expressions),
-which makes it a construction. Its result must be a `boolean`, and anything
-else is a runtime error (``Bad payload for `boolean`: expected a value of type
-`boolean`; got `int`.``).
+Flan adds nothing to the FVAL1 syntax of a `boolean`.
 
 ## Accessors
 

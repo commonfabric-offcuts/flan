@@ -40,7 +40,6 @@ describe('FabricGlobals', () => {
     expect(FabricGlobals.TAG.string).toBe('core.Globals');
     expect(BaseFabricValue.typeNames).not.toContain('globals');
     expect(() => BaseFabricValue.classForTypeName('globals')).toThrow(FabrivalArgumentError);
-    expect(BaseFabricValue.hasPrimitiveForm('globals')).toBe(false);
   });
 
   test('has a payload record of `args`, `argv`, and `env`', () => {

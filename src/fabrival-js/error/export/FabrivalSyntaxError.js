@@ -1,8 +1,8 @@
 import { FabrivalError } from '#x/FabrivalError';
 
 /**
- * @typedef {import('#x/PrimitivePayloadProblem').PrimitivePayloadProblem}
- *   PrimitivePayloadProblem
+ * @typedef {import('#x/StandardPayloadProblem').StandardPayloadProblem}
+ *   StandardPayloadProblem
  */
 
 /**
@@ -259,19 +259,6 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A primitive form's payload which does not fit its type, in a literal
-   * primitive form. (A primitive form with parts is checked when it is
-   * evaluated; see `FabrivalRuntimeError.badPrimitivePayload()`.)
-   *
-   * @param {PrimitivePayloadProblem} problem The problem.
-   * @param {object} location Where (the payload's first token).
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static badPrimitivePayload(problem, location) {
-    return new FabrivalSyntaxError(problem.message, location);
-  }
-
-  /**
    * A run of characters among the hex digits of a `blob` or `hash` value
    * which are not all hex digits.
    *
@@ -428,17 +415,6 @@ export class FabrivalSyntaxError extends FabrivalError {
    */
   static notIdentifier(word, location) {
     return new FabrivalSyntaxError(`Not an identifier: \`${word}\`.`, location);
-  }
-
-  /**
-   * A primitive form whose type name is not one of the primitive types.
-   *
-   * @param {string} name The name as written.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static notPrimitiveTypeName(name, location) {
-    return new FabrivalSyntaxError(`Not a primitive type name: \`${name}\`.`, location);
   }
 
   /**
@@ -688,19 +664,6 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A string-valued property of a state which must be non-empty but is empty.
-   *
-   * @param {string} tag The type tag.
-   * @param {string} key The property.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static fvj1StateEmptyProperty(tag, key, location) {
-    return FabrivalSyntaxError.#badState(
-      tag, `\`${key}\` must be non-empty.`, location);
-  }
-
-  /**
    * A state object with a property the type does not allow.
    *
    * @param {string} tag The type tag.
@@ -728,7 +691,8 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * An integer state (a `BigInt@1` or temporal quantity) with no bytes.
+   * An integer state (a `BigInt@1`, or the count under a standard instance
+   * tag) with no bytes.
    *
    * @param {string} tag The type tag.
    * @param {object} location Where.
@@ -779,64 +743,17 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * An `Unavailable@1` state with reason `error` but no error kind.
+   * A state of one of the standard instance tags which has the shape the tag
+   * requires but whose content breaks one of the tag's rules (an empty
+   * `algorithm`, an `Unavailable@1` reason outside its vocabulary).
    *
+   * @param {StandardPayloadProblem} problem The problem.
    * @param {object} location Where.
    * @returns {FabrivalSyntaxError} The error.
    */
-  static fvj1StateUnavailableErrorNeedsKind(location) {
-    return FabrivalSyntaxError.#badState('Unavailable@1',
-      'Unavailable reason `error` requires an error kind.', location);
-  }
-
-  /**
-   * An `Unavailable@1` state with an error kind but a reason other than
-   * `error`.
-   *
-   * @param {string} reason The reason.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static fvj1StateUnavailableReasonTakesNoKind(reason, location) {
-    return FabrivalSyntaxError.#badState('Unavailable@1',
-      `Unavailable reason \`${reason}\` does not take an error kind.`, location);
-  }
-
-  /**
-   * An `Unavailable@1` state with an error message but a reason other than
-   * `error`.
-   *
-   * @param {string} reason The reason.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static fvj1StateUnavailableReasonTakesNoMessage(reason, location) {
-    return FabrivalSyntaxError.#badState('Unavailable@1',
-      `Unavailable reason \`${reason}\` does not take an error message.`, location);
-  }
-
-  /**
-   * An `Unavailable@1` state whose error kind is not one of the kinds.
-   *
-   * @param {string} kind The error kind.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static fvj1StateUnavailableUnknownErrorKind(kind, location) {
-    return FabrivalSyntaxError.#badState('Unavailable@1',
-      `Unknown unavailable error kind: \`${kind}\`.`, location);
-  }
-
-  /**
-   * An `Unavailable@1` state whose reason is not one of the reasons.
-   *
-   * @param {string} reason The reason.
-   * @param {object} location Where.
-   * @returns {FabrivalSyntaxError} The error.
-   */
-  static fvj1StateUnavailableUnknownReason(reason, location) {
-    return FabrivalSyntaxError.#badState('Unavailable@1',
-      `Unknown unavailable reason: \`${reason}\`.`, location);
+  static fvj1StateProblem(problem, location) {
+    return FabrivalSyntaxError.#badState(
+      problem.tag, problem.detail, location);
   }
 
   /**

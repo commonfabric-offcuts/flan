@@ -1,8 +1,8 @@
-import { BaseFabricValue, FabricInt, FabricRecord, FabricString } from '@this/data-model';
+import { BaseFabricValue } from '@this/data-model';
 import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
 import {
-  Base64Url, FormatLimits, Hex, IdentifierUtil, StringUtil, TagSyntax
+  Base64Url, FormatLimits, Hex, StringUtil, TagSyntax
 } from '@this/util';
 
 /**
@@ -44,11 +44,10 @@ export class Fval1Writer {
    *
    * @param {IntfOutputSink} out Where to write.
    * @param {number} [maxDepth] The most levels of nesting to write, counted as
-   *   FVAL1's reader counts them: each array, record, and instance is a level,
-   *   and a primitive form and the container that is its payload are none. A
-   *   value nested deeper is a runtime error. Default `FormatLimits.MAX_DEPTH`,
-   *   what FVAL1 reads; `Infinity` for no limit, for a form that is never read
-   *   back.
+   *   FVAL1's reader counts them: each array, record, and instance is a
+   *   level. A value nested deeper is a runtime error. Default
+   *   `FormatLimits.MAX_DEPTH`, what FVAL1 reads; `Infinity` for no limit, for
+   *   a form that is never read back.
    * @param {TypeTagText} [tagText] Function that makes the output text of
    *   a tag (an instance type tag or a hash algorithm tag), the only
    *   difference in writing that the layout allows. Default FVAL1's, which
@@ -153,8 +152,7 @@ export class Fval1Writer {
 
       case 'instance': {
         Fval1Writer.#checkLevels(levels);
-        this.#compactTagged(
-          this.#instanceTagText(value), value.payload, levels - 1);
+        this.#compactInstance(value, levels - 1);
         break;
       }
 
@@ -177,15 +175,7 @@ export class Fval1Writer {
       }
 
       default: {
-        const payload = Fval1Writer.#primitivePayloadOf(value);
-        if (payload === null) {
-          this.#atom(value);
-          break;
-        }
-        // Neither the form nor the container that is its payload is a
-        // level: one more for the payload, which counts itself.
-        this.#compactTagged(
-          Fval1Writer.#primitiveTypeText(value), payload, levels + 1);
+        this.#atom(value);
         break;
       }
     }
@@ -244,8 +234,7 @@ export class Fval1Writer {
 
       case 'instance': {
         Fval1Writer.#checkLevels(levels);
-        this.#indentedTagged(
-          this.#instanceTagText(value), value.payload, indent, levels - 1);
+        this.#indentedInstance(value, indent, levels - 1);
         break;
       }
 
@@ -274,7 +263,7 @@ export class Fval1Writer {
       }
 
       default: {
-        this.#indentedPrimitive(value, indent, levels);
+        this.#atom(value);
         break;
       }
     }
@@ -328,40 +317,19 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes a value of a type with no structure of its own in simple indented
-   * form: an atom, or the primitive form of a type with no direct syntax.
+   * Writes an instance in compact form: the tag text (`#<tag>`), then the
+   * payload, directly if it is an array or a record and in parentheses
+   * otherwise.
    *
-   * @param {BaseFabricValue} value The value.
-   * @param {string} indent The indentation of the value's nesting level.
-   * @param {number} levels How many more levels of nesting may open here.
-   */
-  #indentedPrimitive(value, indent, levels) {
-    const payload = Fval1Writer.#primitivePayloadOf(value);
-
-    if (payload === null) {
-      this.#atom(value);
-    } else {
-      // Neither the form nor the container that is its payload is a level:
-      // one more for the payload, which counts itself.
-      this.#indentedTagged(
-        Fval1Writer.#primitiveTypeText(value), payload, indent, levels + 1);
-    }
-  }
-
-  /**
-   * Writes the tagged shape that instances and primitive forms share, in
-   * compact form: the tag text (`#<tag>` or `##<name>`), then the payload,
-   * directly if it is an array or a record and in parentheses otherwise.
-   *
-   * @param {string} tagText The tag text, marker included.
-   * @param {BaseFabricValue} payload The payload.
+   * @param {BaseFabricValue} instance The instance.
    * @param {number} levels How many more levels of nesting may open in the
    *   payload's place.
    */
-  #compactTagged(tagText, payload, levels) {
-    const out = this.#out;
+  #compactInstance(instance, levels) {
+    const out     = this.#out;
+    const payload = instance.payload;
 
-    out.emit(SpanKind.TYPE, tagText);
+    out.emit(SpanKind.TYPE, this.#instanceTagText(instance));
 
     if (Fval1Writer.#isBracketed(payload)) {
       this.#compact(payload, levels);
@@ -373,21 +341,20 @@ export class Fval1Writer {
   }
 
   /**
-   * Writes the tagged shape that instances and primitive forms share, in
-   * simple indented form: as {@link #compactTagged}, with a space between
-   * the tag text and an array or record payload, and the payload at the
-   * value's own level.
+   * Writes an instance in simple indented form: as {@link #compactInstance},
+   * with a space between the tag text and an array or record payload, and
+   * the payload at the value's own level.
    *
-   * @param {string} tagText The tag text, marker included.
-   * @param {BaseFabricValue} payload The payload.
+   * @param {BaseFabricValue} instance The instance.
    * @param {string} indent The indentation of the value's nesting level.
    * @param {number} levels How many more levels of nesting may open in the
    *   payload's place.
    */
-  #indentedTagged(tagText, payload, indent, levels) {
-    const out = this.#out;
+  #indentedInstance(instance, indent, levels) {
+    const out     = this.#out;
+    const payload = instance.payload;
 
-    out.emit(SpanKind.TYPE, tagText);
+    out.emit(SpanKind.TYPE, this.#instanceTagText(instance));
 
     if (Fval1Writer.#isBracketed(payload)) {
       out.emit(SpanKind.WHITESPACE, ' ');
@@ -663,61 +630,6 @@ export class Fval1Writer {
   }
 
   /**
-   * Gets the primitive-form payload of a value whose type has no direct syntax
-   * (the temporal types, `keyPair`, `unavailable`), or `null` for a value whose
-   * type has one and so never prints in primitive form.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @returns {?BaseFabricValue} The payload, or `null`.
-   */
-  static #primitivePayloadOf(value) {
-    switch (value.typeName) {
-      case 'epochNsec':
-      case 'epochDay':
-      case 'durationNsec':
-      case 'durationDay': {
-        return FabricInt.from(value.value);
-      }
-
-      case 'keyPair': {
-        return new FabricRecord([
-          ['algorithm', new FabricString(value.algorithm)],
-          ['publicKey', value.publicKey],
-          ['privateKey', value.privateKey]
-        ]);
-      }
-
-      case 'unavailable': {
-        const entries = [['reason', new FabricString(value.reason)]];
-        if (value.errorKind !== null) {
-          entries.push(['errorKind', new FabricString(value.errorKind)]);
-        }
-        if (value.errorMessage !== null) {
-          entries.push(['errorMessage', new FabricString(value.errorMessage)]);
-        }
-        return new FabricRecord(entries);
-      }
-
-      default: {
-        return null;
-      }
-    }
-  }
-
-  /**
-   * Makes the type text of a primitive form: the `##` marker and the type
-   * name, one piece (as a symbol's `@` is part of its piece). The name is
-   * quoted only if it does not fit the unquoted syntax, which no primitive
-   * type name fails to; the quoting is for the syntax's regularity.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @returns {string} The text.
-   */
-  static #primitiveTypeText(value) {
-    return `##${Fval1Writer.#nameText(value.typeName)}`;
-  }
-
-  /**
    * Converts a string to its quoted-and-escaped output text.
    *
    * @param {string} string The string.
@@ -740,19 +652,6 @@ export class Fval1Writer {
     return TagSyntax.isUnquoted(string)
       ? `@${string}`
       : `@${Fval1Writer.#stringText(string)}`;
-  }
-
-  /**
-   * Converts a primitive type name to its output text: unquoted if it is an
-   * identifier, quoted otherwise.
-   *
-   * @param {string} name The name.
-   * @returns {string} The text.
-   */
-  static #nameText(name) {
-    return IdentifierUtil.isIdentifier(name)
-      ? name
-      : Fval1Writer.#stringText(name);
   }
 
   static {

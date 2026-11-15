@@ -20,13 +20,13 @@ import { StatementTokenizer } from '#p/StatementTokenizer';
  * (`core.Globals`, `a.b`). And a parenthesized expression is admitted at each
  * value position of a compound literal (an element, a hole count, a record key
  * or value, or an instance tag), as a {@link Part}, which makes the literal a
- * {@link Construction}; and the parentheses of the payload of an instance or a
- * primitive form, `#<tag>(...)` or `##<name>(...)`, hold an expression rather
- * than a value: one which is a plain literal is that value, and any other is a
- * part. And a record entry's value may be `void`, `{ <key>: void }`, meaning
- * the record is without that key, which likewise makes the record a
- * construction. There is no document level here: an expression reads its
- * literals one value at a time, and never takes a format prefix.
+ * {@link Construction}; and the parentheses of the payload of an instance,
+ * `#<tag>(...)`, hold an expression rather than a value: one which is a plain
+ * literal is that value, and any other is a part. And a record entry's value
+ * may be `void`, `{ <key>: void }`, meaning the record is without that key,
+ * which likewise makes the record a construction. There is no document level
+ * here: an expression reads its literals one value at a time, and never takes
+ * a format prefix.
  *
  * The expression grammar itself is a subclass's, which reads the expression
  * inside a part's parentheses ({@link #_impl_parseExpression}). Its tokenizer
@@ -117,18 +117,16 @@ export class LangValueParser extends BaseValueParser {
   }
 
   /**
-   * Parses the payload in parentheses of an instance or a primitive form,
-   * after the `(`: an expression, then the `)`. An expression which is a
-   * literal with no steps is the value it spells; any other is a part, at
-   * the given position. The `)` turns the tokenizer's line mode back on as a
+   * Parses the payload in parentheses of an instance, after the `(`: an
+   * expression, then the `)`. An expression which is a literal with no steps
+   * is the value it spells; any other is a part, at the position
+   * `instancePayload`. The `)` turns the tokenizer's line mode back on as a
    * part's does (see {@link #_impl_parsePart}).
    *
    * @override
-   * @param {string} position The position: `instancePayload` or
-   *   `primitivePayload`.
    * @returns {BaseFabricValue|Part} The payload.
    */
-  _impl_parseParenthesizedPayload(position) {
+  _impl_parseParenthesizedPayload() {
     const mark       = this._prot_mark();
     const expression = this._impl_parseExpression();
 
@@ -141,7 +139,7 @@ export class LangValueParser extends BaseValueParser {
       return expression.base;
     }
 
-    return new Part(position, `(${mark.textSince()}`, expression);
+    return new Part('instancePayload', `(${mark.textSince()}`, expression);
   }
 
   /**

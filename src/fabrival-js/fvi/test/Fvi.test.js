@@ -1192,10 +1192,12 @@ describe('--atomic-writes', () => {
 
   test('writes a series a value at a time either way, in the same writes', () => {
     const args  = ['--write-format=compact', '--read-from=in'];
-    const files = { in: '[1] [2]\n{ a: 3 }' };
+    const files = { in: '[1] [2]\n3' };
     const on    = runLogged(['--atomic-writes=on', ...args], files);
 
-    expect(on.events).toStrictEqual(['1: [1]\n[2]\n', '1: {a:3}\n']);
+    // The number at the end of the input is known to end only once the read
+    // past it finds no more, before which the values so far are written.
+    expect(on.events).toStrictEqual(['1: [1]\n[2]\n', '1: 3\n']);
     expect(runLogged(['--atomic-writes=off', ...args], files)).toStrictEqual(on);
   });
 

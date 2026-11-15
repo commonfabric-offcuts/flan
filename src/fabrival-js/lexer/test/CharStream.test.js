@@ -36,10 +36,10 @@ const CORPUS = [
   '[#a.b@1(@x), #"q"{ k: 1 }]',
   '/* c */ #0b64 [x: AAEC] // tail',
   '#0x [0102 abCD]',
-  '{ "k": @sym, 10: ##epochNsec(1_000), a: void }',
+  '{ "k": @sym, 10: #EpochNsec@1(1_000), a: void }',
   '"\u{1f600}" [\n  1,\n  void * 2\n]',
-  '##unavailable { reason: "error", errorKind: "network" }',
-  '#0x ["a b": 01] ) ##x ]'
+  '#Unavailable@1 { reason: "error", errorKind: "network" }',
+  '#0x ["a b": 01] ) #x ]'
 ];
 
 describe('CharStream', () => {
@@ -140,14 +140,14 @@ describe('CharStream', () => {
   });
 
   test('scans and skips runs, and matches tokens, across chunks', () => {
-    const stream = new CharStream(chunkySource('aaaaaaab  ##x'));
+    const stream = new CharStream(chunkySource('aaaaaaab  #@x'));
 
     expect(stream.scanRun(/a*/y)).toBe('aaaaaaa');
     expect(stream.scanRun(/a*/y)).toBe('');
     stream.advance();
     stream.skipRun(/ */y);
-    expect(stream.match(/##|#/y, 2)).toBe('##');
-    expect(stream.match(/##|#/y, 2)).toBeNull();
+    expect(stream.match(/#@|#/y, 2)).toBe('#@');
+    expect(stream.match(/#@|#/y, 2)).toBeNull();
     expect(stream.peek()).toBe('x');
   });
 
@@ -252,7 +252,7 @@ describe('CharStream over a chunk source', () => {
   });
 
   test('parses the same in small chunks as in one', () => {
-    for (const text of ['[1, "x\\ty", #0x [0a0b], #0b64 [h: AQ], #0b64[], #T@1 { a: 1.5 }, @s, ##epochDay(2)]']) {
+    for (const text of ['[1, "x\\ty", #0x [0a0b], #0b64 [h: AQ], #0b64[], #T@1 { a: 1.5 }, @s, #EpochDay@1(2)]']) {
       const compact = (value) =>
         Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
       const whole   = compact(Fval1Parser.parseOne(text));

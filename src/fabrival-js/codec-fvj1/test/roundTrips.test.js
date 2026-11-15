@@ -7,7 +7,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
 import {
-  FabricBlob, FabricHash, FabricInstance, FabricInt, FabricKeyPair,
+  FabricBlob, FabricHash, FabricInstance, FabricInt, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { Base64Url } from '@this/util';
@@ -16,10 +16,10 @@ describe('round trips', () => {
   test('every type survives writing and reading back', () => {
     const literals = [
       'null', 'true', '1.5', '7', 'undefined', '@s', '"text"', '#0x [00ff]',
-      '#0b64 [h: AQ]', '##epochNsec(-5)', '##epochDay(1)',
-      '##durationNsec(0)', '##durationDay(99)',
-      '##keyPair { algorithm: "a", publicKey: #0x [01], privateKey: #0x [02] }',
-      '##unavailable { reason: "error", errorKind: "sync", errorMessage: "m" }',
+      '#0b64 [h: AQ]', '#EpochNsec@1(-5)', '#EpochDay@1(1)',
+      '#DurationNsec@1(0)', '#DurationDay@1(99)',
+      '#KeyPair@1 { algorithm: "a", publicKey: #0x [01], privateKey: #0x [02] }',
+      '#Unavailable@1 { reason: "error", errorKind: "sync", errorMessage: "m" }',
       '[1, void * 2, [2.]]', '{ a: { b: [] } }', '{ "/q": [1.] }', '{ "/o": [1] }',
       '#Tag@7 { "/x": undefined }'
     ];
@@ -41,7 +41,11 @@ describe('round trips', () => {
       const values  = [
         blob,
         new FabricHash(new FabricSymbol('t'), blob),
-        new FabricKeyPair('a', blob, new FabricBlob(payload.reverse()))
+        new FabricInstance(new FabricSymbol('KeyPair@1'), new FabricRecord([
+          ['algorithm', new FabricString('a')],
+          ['privateKey', new FabricBlob(payload.reverse())],
+          ['publicKey', blob]
+        ]))
       ];
 
       for (const value of values) {

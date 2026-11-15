@@ -94,19 +94,6 @@ Try `fvi --help`.
 --
 exit 2
 
-primitivePayload.flan:
-##epochDay
-  (1)
---
-
-$ fvi --load-from=primitivePayload.flan < value.fval
---
-stderr:
-fvi: Invalid expression: primitivePayload.flan:1:11: Expected `(`, `[`, or `{`.
-Try `fvi --help`.
---
-exit 2
-
 blobDigits.flan:
 #0x
   [00]

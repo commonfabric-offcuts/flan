@@ -209,7 +209,7 @@ describe('tokens and integers past this implementation\'s limits', () => {
     ${'0b1_0000_0000'}  | ${1}
     ${'99999999999'}    | ${1}
     ${'[1, 0x1ff]'}     | ${5}
-    ${'##epochNsec(-0x1_00)'} | ${13}
+    ${'#EpochNsec@1(-0x1_00)'} | ${14}
     `('is a syntax error, located at the literal: `$text`', ({ text, at }) => {
       withMaxBits(() => {
         expect(() => Fval1Parser.parseOne(text, 'f'))

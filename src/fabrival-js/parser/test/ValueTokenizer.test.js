@@ -25,34 +25,22 @@ const CORPUS = [
   '[#a.b@1(@x), #"q"{ k: 1 }]',
   '/* c */ #0b64 [x: AAEC] // tail',
   '#0x [0102 abCD]',
-  '{ "k": @sym, 10: ##epochNsec(1_000), a: void }',
+  '{ "k": @sym, 10: #EpochNsec@1(1_000), a: void }',
   '"\u{1f600}" [\n  1,\n  void * 2\n]',
-  '##unavailable { reason: "error", errorKind: "network" }',
-  '#0x ["a b": 01] ) ##x ]'
+  '#Unavailable@1 { reason: "error", errorKind: "network" }',
+  '#0x ["a b": 01] ) #x ]'
 ];
 
 describe('ValueTokenizer', () => {
-  test('produces punctuation, including the two-character `##`, as single tokens', () => {
-    expect(summarize(tokensOf('[{,:*.}]## #'))).toStrictEqual([
+  test('produces punctuation as single tokens', () => {
+    expect(summarize(tokensOf('[{,:*.};]# #'))).toStrictEqual([
       'punctuation:[@1:1', 'punctuation:{@1:2', 'punctuation:,@1:3', 'punctuation::@1:4',
-      'punctuation:*@1:5', 'punctuation:.@1:6', 'punctuation:}@1:7', 'punctuation:]@1:8',
-      'punctuation:##@1:9', 'punctuation:#@1:12', 'end:@1:13'
+      'punctuation:*@1:5', 'punctuation:.@1:6', 'punctuation:}@1:7', 'punctuation:;@1:8',
+      'punctuation:]@1:9', 'punctuation:#@1:10', 'punctuation:#@1:12', 'end:@1:13'
     ]);
   });
 
-  test('scans a primitive form\'s `##` and the name after it as two tokens', () => {
-    expect(summarize(tokensOf('##epochDay(7)'))).toStrictEqual([
-      'punctuation:##@1:1', 'word:epochDay@1:3', 'punctuation:(@1:11',
-      'number:7@1:12', 'punctuation:)@1:13', 'end:@1:14'
-    ]);
-    expect(summarize(tokensOf('##"two words"(1)')).slice(0, 2)).toStrictEqual([
-      'punctuation:##@1:1', 'string:"two words"@1:3'
-    ]);
-    // `###` is `##` and then `#`.
-    expect(summarize(tokensOf('###')).slice(0, 2)).toStrictEqual([
-      'punctuation:##@1:1', 'punctuation:#@1:3'
-    ]);
-    // A `/` begins no token (a comment aside).
+  test('begins no token with a `/`, a comment aside', () => {
     expect(() => tokensOf('/x')).toThrow('Unexpected character: `/`.');
     expect(() => tokensOf('/"x"')).toThrow('Unexpected character: `/`.');
     expect(() => tokensOf('/ x')).toThrow('Unexpected character: `/`.');
@@ -61,13 +49,10 @@ describe('ValueTokenizer', () => {
     ]);
   });
 
-  test('scans a `[` before an instance or a primitive form as a token of its own', () => {
+  test('scans a `[` before an instance as a token of its own', () => {
     expect(summarize(tokensOf('[#T@1(1)]'))).toStrictEqual([
       'punctuation:[@1:1', 'punctuation:#@1:2', 'word:T@1@1:3', 'punctuation:(@1:6',
       'number:1@1:7', 'punctuation:)@1:8', 'punctuation:]@1:9', 'end:@1:10'
-    ]);
-    expect(summarize(tokensOf('[##x(1)]')).slice(0, 3)).toStrictEqual([
-      'punctuation:[@1:1', 'punctuation:##@1:2', 'word:x@1:4'
     ]);
   });
 
@@ -100,13 +85,10 @@ describe('ValueTokenizer', () => {
     ]);
   });
 
-  test('reads a hierarchical tag as one word, only right after `#` or `##`', () => {
+  test('reads a hierarchical tag as one word, only right after `#`', () => {
     expect(summarize(tokensOf('#a.b.c@2(1)'))).toStrictEqual([
       'punctuation:#@1:1', 'word:a.b.c@2@1:2', 'punctuation:(@1:9',
       'number:1@1:10', 'punctuation:)@1:11', 'end:@1:12'
-    ]);
-    expect(summarize(tokensOf('##a.b(1)')).slice(0, 2)).toStrictEqual([
-      'punctuation:##@1:1', 'word:a.b@1:3'
     ]);
     // A `.` not followed by a word character, or after the version, ends the
     // word.

@@ -1,10 +1,9 @@
 #
 # Constructions that are syntax errors: an empty or malformed part, a part where
 # no value position is (anywhere in a `blob` or `hash` value, its tag included,
-# as a primitive form's type name, as a bracket key, as a bare method argument),
-# a bare variable inside a literal, which is still not a reference, and a
-# duplicate key in a record literal with no parts, even one inside a
-# construction.
+# as a bracket key, as a bare method argument), a bare variable inside a
+# literal, which is still not a reference, and a duplicate key in a record
+# literal with no parts, even one inside a construction.
 #
 
 null.fval:
@@ -83,18 +82,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '##(@epochDay)(1)' < null.fval
+$ fvi '#T@1()' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:3: Unexpected token `(`; expected a primitive type name.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi '##epochDay()' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:12: Unexpected token `)`; expected a variable or a literal.
+fvi: Invalid expression: 1:6: Unexpected token `)`; expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2

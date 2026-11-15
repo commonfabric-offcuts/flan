@@ -7,20 +7,20 @@ value.fval:
 {
   a: [1, 2.5, "x", @sym, null, undefined, true, void * 2, nan],
   b: #Donut@2 { filled: false },
-  c: #widget@1(##epochDay(7)),
+  c: #widget@1(#EpochDay@1(7)),
   d: #0b64 [fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],
   e: #0x [00010203],
-  f: ##unavailable { reason: "error", errorKind: "network" },
+  f: #Unavailable@1 { reason: "error", errorKind: "network" },
   "g h": #a.b.C@1 {}
 }
 --
 
 $ fvi --write-format=compact < value.fval
-{a:[1,2.5,"x",@sym,null,undefined,true,void*2,nan],b:#Donut@2{filled:false},c:#widget@1(##epochDay(7)),d:#0b64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:##unavailable{errorKind:"network",reason:"error"},"g h":#a.b.C@1{}}
+{a:[1,2.5,"x",@sym,null,undefined,true,void*2,nan],b:#Donut@2{filled:false},c:#widget@1(#EpochDay@1(7)),d:#0b64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:#Unavailable@1{errorKind:"network",reason:"error"},"g h":#a.b.C@1{}}
 --
 
 $ fvi --write-format=debug:compact < value.fval
-{a:[1,2.5,"x",@sym,null,undefined,true,void*2,nan],b:#Donut@2{filled:false},c:#widget@1(##epochDay(7)),d:#0b64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:##unavailable{errorKind:"network",reason:"error"},"g h":#a.b.C@1{}}
+{a:[1,2.5,"x",@sym,null,undefined,true,void*2,nan],b:#Donut@2{filled:false},c:#widget@1(#EpochDay@1(7)),d:#0b64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:#Unavailable@1{errorKind:"network",reason:"error"},"g h":#a.b.C@1{}}
 --
 
 $ fvi < value.fval
@@ -39,10 +39,10 @@ $ fvi < value.fval
   b: #Donut@2 {
     filled: false
   },
-  c: #widget@1(##epochDay(7)),
+  c: #widget@1(#EpochDay@1(7)),
   d: #0b64[fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],
   e: #0x[00010203],
-  f: ##unavailable {
+  f: #Unavailable@1 {
     errorKind: "network",
     reason: "error"
   },
@@ -66,10 +66,10 @@ $ fvi --write-format=debug < value.fval
   b: #Donut@2 {
     filled: false
   },
-  c: #widget@1(##epochDay(7)),
+  c: #widget@1(#EpochDay@1(7)),
   d: #0b64[fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],
   e: #0x[00010203],
-  f: ##unavailable {
+  f: #Unavailable@1 {
     errorKind: "network",
     reason: "error"
   },

@@ -12,13 +12,14 @@ The top level groups the areas by what their cases are mostly about:
 
 * `fval1/` holds the areas for FVAL1, the strict interchange syntax for
   values: the syntax-level areas directly (`comments/`, `nesting/`,
-  `primitiveForm/`, `syntax/`, `whitespace/`), and one area per datatype
-  under `fval1/types/` (`types/array/`, `types/string/`, and so on), each of
-  which also exercises the accessors and methods that apply to its type.
+  `syntax/`, `whitespace/`), and one area per datatype under `fval1/types/`
+  (`types/array/`, `types/string/`, and so on), each of which also exercises
+  the accessors and methods that apply to its type.
   Every input here is FVAL1 or an error in it; nothing of Flan beyond FVAL1
   appears, not even as an error case.
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
-  `fvj1/encodingErrors/`).
+  `fvj1/encodingErrors/`, and `fvj1/standardInstanceTags/`, the states of the
+  standard instance tags).
 * `json/` holds the areas for JSON and JSONC (`json/core/`, `json/jsonc/`).
 * `debug/` holds the areas for the `debug` output form: values that are an error
   to write as FVAL1, by their tags (`debug/tags/`, whose values come from

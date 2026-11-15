@@ -176,16 +176,17 @@ finds nothing.
 
 * File and directory names match the code names they correspond to, unless a
   tool or platform makes that infeasible: a class lives in `<ClassName>.js`, a
-  type's manual page is `<typeName>.md`, and a type's conformance area is its
-  lowerCamel name (`conformance/fval1/types/keyPair/`, not `key-pair`). Where
+  type's manual page is `<typeName>.md`, and a conformance area is named in
+  lowerCamel (`conformance/fvj1/standardInstanceTags/`, not
+  `standard-instance-tags`), a type's for the type. Where
   one of the project's own tools restricts names, the tool is loosened rather
   than the name mangled.
 * Units are named in the singular, in every name that bears one: `day`, not
   `days`; `sec`, not `secs`.
 * A data model type that wraps a single value exposes it through the accessor
-  `.value`, not one named for its unit: `.value` on an `epochDay`, not `.day`,
-  which reads as if it got something other than what the wrapper holds. A
-  type of several parts (`keyPair`, `unavailable`) has an accessor per part
+  `.value`, not one named for its unit: on a type wrapping a count of days,
+  `.value`, not `.day`, which reads as if it got something other than what
+  the wrapper holds. A type of several parts (`hash`) has an accessor per part
   instead.
 * Whitespace is called "whitespace" in names, never "space"
   (`WhitespaceTokenizer`, `#whitespaceTokenizer`), since in `labs`, whose data

@@ -80,35 +80,35 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# A primitive form's payload is read as an instance's is: its parentheses
-# hold an expression, and an array or record payload written directly has
-# value positions of its own. A primitive form with parts is a construction,
-# whose payload must fit the type once it is evaluated. Only the type name is
-# fixed syntax, never a part.
+# An instance under one of the standard instance tags is constructed as any
+# instance is: the parentheses of its payload hold an expression, and a record
+# payload written directly has value positions of its own, so a computed count
+# or reason makes such an instance. A construction takes the payload as it
+# comes, whether or not it is one the tag takes.
 #
 day.fval:
 { day: 7, reason: "pending", kind: "network" }
 --
 
 $ fvi --write-format=compact \
-  '##epochDay(value["day"]); ##durationDay((value["day"])); ##int(value["day"])' \
+  '#EpochDay@1(value["day"]); #DurationDay@1((value["day"])); #EpochDay@1(value["reason"])' \
   < day.fval
-##epochDay(7)
-##durationDay(7)
-7
+#EpochDay@1(7)
+#DurationDay@1(7)
+#EpochDay@1("pending")
 --
 
 $ fvi --write-format=compact \
-  '##unavailable { reason: (value["reason"]) }; [##epochDay(value["day"])]' \
+  '#Unavailable@1 { reason: (value["reason"]) }; [#EpochDay@1(value["day"])]' \
   < day.fval
-##unavailable{reason:"pending"}
-[##epochDay(7)]
+#Unavailable@1{reason:"pending"}
+[#EpochDay@1(7)]
 --
 
 $ fvi --write-format=compact \
-  '##unavailable { reason: "error", errorKind: (value["kind"]), errorMessage: ("m") }' \
+  '#Unavailable@1 { reason: "error", errorKind: (value["kind"]), errorMessage: ("m") }' \
   < day.fval
-##unavailable{errorKind:"network",errorMessage:"m",reason:"error"}
+#Unavailable@1{errorKind:"network",errorMessage:"m",reason:"error"}
 --
 
 triple.fval:
@@ -116,18 +116,17 @@ triple.fval:
 --
 
 $ fvi --write-format=compact \
-  '##epochDay(value.length); ##unavailable { reason: "error", errorKind: "network", errorMessage: (value[0]) }' \
+  '#EpochDay@1(value.length); #Unavailable@1 { reason: "error", errorKind: "network", errorMessage: (value[0]) }' \
   < triple.fval
-##epochDay(3)
-##unavailable{errorKind:"network",errorMessage:"a+",reason:"error"}
+#EpochDay@1(3)
+#Unavailable@1{errorKind:"network",errorMessage:"a+",reason:"error"}
 --
 
 $ fvi --no-read --write-format=compact \
-  '##epochDay(7); ##epochDay((7)); ##string(("x")); ##epochDay(7 .type.string.length)'
-##epochDay(7)
-##epochDay(7)
-"x"
-##epochDay(3)
+  '#EpochDay@1(7); #EpochDay@1((7)); #EpochDay@1(7 .type.string.length)'
+#EpochDay@1(7)
+#EpochDay@1(7)
+#EpochDay@1(3)
 --
 
 $ fvi --no-read --write-format=compact '#(@"Odd Tag")((1)).tag; #(@widget)(1).tag'

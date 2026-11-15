@@ -190,12 +190,12 @@ fvi: stdin:1:1: Number out of range: `2.4703282292062327e-324`.
 exit 1
 
 reject-18.fval:
-[1., ##float(-1e-400)]
+[1., #T@1(-1e-400)]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-fvi: stdin:1:14: Number out of range: `-1e-400`.
+fvi: stdin:1:11: Number out of range: `-1e-400`.
 --
 exit 1

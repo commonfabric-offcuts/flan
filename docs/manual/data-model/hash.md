@@ -120,9 +120,6 @@ tag  ::= (component ".")* component ("@" version)? | string
   digits may be a [part](../flan/README.md#expressions), and a `(` in either
   place is a syntax error. Flan has no form that makes a hash from a tag or
   bytes computed by an expression.
-* The payload of a `##hash` primitive form may be an expression, as for every
-  [primitive form](../flan/README.md#expressions), whose result must be a
-  `hash`.
 
 ```
 $ fvi --no-read --write-format=debug '#0b64[com.example.digest: AA]'

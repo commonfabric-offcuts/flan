@@ -1,8 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricBlob, FabricFloat, FabricGlobals, FabricHash,
-  FabricInstance, FabricInt, FabricKeyPair, FabricRecord, FabricString,
-  FabricSymbol
+  FabricInstance, FabricInt, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
@@ -248,9 +247,6 @@ describe('stringify()', () => {
     ${'[#T@1(1), #U@1(2)]'}      | ${'[#T@1(1),#U@1(2)]'}     | ${'[\n  #T@1(1),\n  #U@1(2)\n]'}
     ${'#T@1 [#U@1(1)]'}          | ${'#T@1[#U@1(1)]'}         | ${'#T@1 [\n  #U@1(1)\n]'}
     ${'[[ #T@1(1)]]'}            | ${'[[#T@1(1)]]'}           | ${'[\n  [\n    #T@1(1)\n  ]\n]'}
-    ${'##epochDay(1)'}           | ${'##epochDay(1)'}         | ${'##epochDay(1)'}
-    ${'[##epochDay(1)]'}         | ${'[##epochDay(1)]'}       | ${'[\n  ##epochDay(1)\n]'}
-    ${'##unavailable { reason: "pending" }'} | ${'##unavailable{reason:"pending"}'} | ${'##unavailable {\n  reason: "pending"\n}'}
   `('writes $text with the payload in parentheses or with its own brackets', ({ text, compact, indented }) => {
     const value = Fval1Parser.parseOne(text);
 
@@ -452,17 +448,12 @@ describe('spans()', () => {
       'delimiter:[', 'type:#Tag@1', 'delimiter:[',
       'int:1', 'delimiter:]', 'delimiter:]'
     ]);
-    expect(kindsOf('[#0x[0102], ##epochDay(7), #0x[]]', 'compact')).toStrictEqual([
+    expect(kindsOf('[#0x[0102], #EpochDay@1(7), #0x[]]', 'compact')).toStrictEqual([
       'delimiter:[', 'keyword:#0x', 'delimiter:[', 'blob:0102',
-      'delimiter:]', 'punctuation:,', 'type:##epochDay', 'delimiter:(',
+      'delimiter:]', 'punctuation:,', 'type:#EpochDay@1', 'delimiter:(',
       'int:7', 'delimiter:)', 'punctuation:,', 'keyword:#0x',
       'delimiter:[', 'delimiter:]', 'delimiter:]'
     ]);
-    expect(kindsOf('[##epochDay(7)]', 'compact'))
-      .toStrictEqual([
-        'delimiter:[', 'type:##epochDay', 'delimiter:(',
-        'int:7', 'delimiter:)', 'delimiter:]'
-      ]);
     expect(kindsOf('{ "a b": 1 }', 'compact'))
       .toStrictEqual(['delimiter:{', 'key:"a b"', 'punctuation::', 'int:1', 'delimiter:}']);
     expect(kindsOf('{ a.b@1: 1 }', 'compact'))
@@ -501,12 +492,9 @@ describe('spans()', () => {
         'blob:01010101', 'whitespace:\n', 'indent:  ', 'blob:01',
         'whitespace:\n', 'delimiter:]'
       ]);
-    expect(kindsOf('##epochDay(7)', 'simple-indented')).toStrictEqual([
-      'type:##epochDay', 'delimiter:(', 'int:7', 'delimiter:)'
-    ]);
-    expect(kindsOf('##unavailable { reason: "pending" }', 'simple-indented'))
+    expect(kindsOf('#Unavailable@1 { reason: "pending" }', 'simple-indented'))
       .toStrictEqual([
-        'type:##unavailable', 'whitespace: ', 'delimiter:{', 'whitespace:\n',
+        'type:#Unavailable@1', 'whitespace: ', 'delimiter:{', 'whitespace:\n',
         'indent:  ', 'key:reason', 'punctuation::', 'whitespace: ',
         'string:"pending"', 'whitespace:\n', 'delimiter:}'
       ]);
@@ -619,8 +607,6 @@ describe('nesting depth', () => {
   const array    = (v) => new FabricArray([v]);
   const record   = (v) => new FabricRecord([['a', v]]);
   const instance = (v) => new FabricInstance(TAG, v);
-  const keyPair  = new FabricKeyPair('A',
-    new FabricBlob(new Uint8Array([1])), new FabricBlob(new Uint8Array([2])));
 
   // Each row's `make` is `levels` levels.
   test.each`
@@ -645,22 +631,6 @@ describe('nesting depth', () => {
         .toThrow(FabrivalRuntimeError);
       expect(() => Fval1Stringifier.stringify(past, format)).toThrow(TOO_DEEP);
       expect(() => Fval1Stringifier.spans(past, format)).toThrow(TOO_DEEP);
-    }
-  });
-
-  test('writes a primitive form at the limit: neither the form nor its payload is a level', () => {
-    const atLimit = nest(array, keyPair, MAX);
-    const text    =
-      Fval1Stringifier.stringify(atLimit, Fval1Stringifier.COMPACT);
-
-    expect(text).toContain('##keyPair{');
-    expect(Fval1Parser.parseOne(text).equals(atLimit)).toBe(true);
-    expect(Fval1Parser.parseOne(Fval1Stringifier.stringify(atLimit))
-      .equals(atLimit)).toBe(true);
-
-    for (const format of Fval1Stringifier.FORMATS) {
-      expect(() => Fval1Stringifier.stringify(array(atLimit), format))
-        .toThrow(TOO_DEEP);
     }
   });
 

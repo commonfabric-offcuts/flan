@@ -98,16 +98,10 @@ $ fvi --write-format=compact <<<'#0x[01AB 99 27]'
 
 ## Flan syntax
 
-Flan adds one thing: the payload of a `##blob` primitive form may be an
-expression, as for every [primitive form](../flan/README.md#expressions),
-which makes it a construction. Its result must be a `blob`, and anything else
-is a runtime error. Nothing inside the brackets of a `blob` is a value
-position: its digits are never a part, and a `(` among them is a syntax error.
-
-```
-$ fvi '##blob(value.blob)' <<<'#0b64[fid1:AAEC]'
-#0x[000102]
-```
+Flan adds nothing to the FVAL1 syntax of a `blob`. Nothing inside its
+brackets is a value position: its digits are never a
+[part](../flan/README.md#expressions), and a `(` among them is a syntax
+error.
 
 ## Accessors
 

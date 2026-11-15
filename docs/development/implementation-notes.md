@@ -143,8 +143,7 @@ FVJ1 encoding's JSON reader) sets the pattern:
   of lookahead and reads no text twice, however long the first run. Beyond that,
   the parser reads tokens in order, with one-token lookahead (scan and rewind)
   in a few places, one of them the check that an instance's tag begins right
-  after its `#`, and a primitive form's name right after its `##` (by the two
-  tokens' positions).
+  after its `#` (by the two tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
   grammars: FVAL1 (`Fval1Parser`, for which any tag outside the tag syntax is a
   syntax error) and Flan's literals (`LangValueParser`, which admits the broad
@@ -154,13 +153,17 @@ FVJ1 encoding's JSON reader) sets the pattern:
   as `Unexpected token ...; expected ...`, and the end of the text where
   something is required as `Expected ...`. The manual's errors page is the
   specification of the messages.
-* A primitive form's payload is checked against its type in one place,
-  `PrimitiveFormUtil` (in `@this/parser`), which describes what is wrong as
-  a `PrimitivePayloadProblem` (in `@this/error`) rather than throwing. The
-  parser reports a problem in a literal primitive form as a syntax error;
-  a primitive form with parts is a construction (in `@this/expression`),
-  checked when it is evaluated, which reports the same problem, in the same
-  words, as a runtime error.
+* The six standard instance tags are known in one place,
+  `StandardInstanceTag` (in `@this/standard-instances`): the payload each
+  takes, the fields of a record payload in the order of the hash stream, and
+  the tag byte of that stream. It describes what is wrong with a payload as a
+  `StandardPayloadProblem` (in `@this/error`) rather than throwing. Its users
+  are the FVJ1 codec, which reads a state into such an instance (reporting a
+  problem as a syntax error, in the state's own terms) and writes the instance
+  as its state, and the `fid1` encoder, which feeds it in its tag's stream
+  form; each reports a payload the tag does not take as a runtime error. The
+  data model, the parsers, the FVAL1 writer, and Flan do not consult it, and
+  to them these tags are tags like any other.
 
 Lexical points worth knowing when writing another implementation:
 
@@ -175,8 +178,8 @@ Lexical points worth knowing when writing another implementation:
   keyword or identifier.
 * In a tag's place, a word may also be hierarchical: each `.` that a word
   character follows continues it, so `a.b.C@2` is one token, while `a .b@2`
-  and `a. b@2` are not. A tag's place is the token right after `#` or `##`,
-  which the tokenizer notes itself, and a record key's (after `{` and
+  and `a. b@2` are not. A tag's place is the token right after `#`, which
+  the tokenizer notes itself, and a record key's (after `{` and
   after each `,` in a record), which the parser marks by calling
   `ValueTokenizer.expectTag()` just before reading the key. Either way the
   place is keyed by the token's position, so a peek and the read after it
@@ -187,12 +190,11 @@ Lexical points worth knowing when writing another implementation:
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is
   an error at the character after the `@`.
-* An instance's `#` and a primitive form's `##` are tokens of their own,
-  and the tag or name must begin right after one, as a symbol's name must
-  follow its `@`: `# Abc@1(1)` is an error just past the `#`. The token
-  after the tag or name decides the payload's form, by one code path for
-  both: `(` for a payload in parentheses, `[` or `{` for an array or record
-  written directly.
+* An instance's `#` is a token of its own, and the tag must begin right
+  after it, as a symbol's name must follow its `@`: `# Abc@1(1)` is an error
+  just past the `#`. The token after the tag decides the payload's form: `(`
+  for a payload in parentheses, `[` or `{` for an array or record written
+  directly.
 * A `/` begins nothing but a comment.
 
 ## Writers

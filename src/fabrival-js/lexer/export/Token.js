@@ -123,7 +123,7 @@ export class Token {
   /**
    * Indicates whether this is a punctuation token with the given text.
    *
-   * @param {string} text The punctuation text, e.g. `,` or `##`.
+   * @param {string} text The punctuation text, e.g. `,` or `#`.
    * @returns {boolean} `true` iff so.
    */
   isPunctuation(text) {

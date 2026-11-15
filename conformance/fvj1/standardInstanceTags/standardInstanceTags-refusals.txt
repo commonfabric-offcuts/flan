@@ -1,0 +1,215 @@
+#
+# Instances under the standard instance tags whose payload is not one the tag
+# takes, which FVAL1 reads as it does any instance: writing one as FVJ1, which
+# has only the tag's state for it, is a runtime error naming the tag and what is
+# wrong with the payload, at any depth.
+#
+
+refusal-1.fval:
+#EpochDay@1("x")
+--
+
+$ fvi --write-format=fvj1 < refusal-1.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `EpochDay@1` as FVJ1: expected a value of type `int`; got `string`.
+--
+exit 1
+
+refusal-2.fval:
+#EpochNsec@1(1.5)
+--
+
+$ fvi --write-format=fvj1 < refusal-2.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `EpochNsec@1` as FVJ1: expected a value of type `int`; got `float`.
+--
+exit 1
+
+refusal-3.fval:
+#DurationNsec@1 [1]
+--
+
+$ fvi --write-format=fvj1 < refusal-3.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `DurationNsec@1` as FVJ1: expected a value of type `int`; got `array`.
+--
+exit 1
+
+refusal-4.fval:
+#DurationDay@1 { days: 7 }
+--
+
+$ fvi --write-format=fvj1 < refusal-4.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `DurationDay@1` as FVJ1: expected a value of type `int`; got `record`.
+--
+exit 1
+
+refusal-5.fval:
+#KeyPair@1(#0x [01])
+--
+
+$ fvi --write-format=fvj1 < refusal-5.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `blob`.
+--
+exit 1
+
+refusal-6.fval:
+#KeyPair@1 { algorithm: "A", publicKey: #0x [01] }
+--
+
+$ fvi --write-format=fvj1 < refusal-6.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: missing property `privateKey`.
+--
+exit 1
+
+refusal-7.fval:
+#KeyPair@1 { algorithm: "A", publicKey: #0x [01], privateKey: #0x [02], comment: "x" }
+--
+
+$ fvi --write-format=fvj1 < refusal-7.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: unexpected property `comment`.
+--
+exit 1
+
+refusal-8.fval:
+#KeyPair@1 { algorithm: @A, publicKey: #0x [01], privateKey: #0x [02] }
+--
+
+$ fvi --write-format=fvj1 < refusal-8.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: `algorithm` must be a value of type `string`; got `symbol`.
+--
+exit 1
+
+refusal-9.fval:
+#KeyPair@1 { algorithm: "A", publicKey: "AQ", privateKey: #0x [02] }
+--
+
+$ fvi --write-format=fvj1 < refusal-9.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: `publicKey` must be a value of type `blob`; got `string`.
+--
+exit 1
+
+refusal-10.fval:
+#KeyPair@1 { algorithm: "", publicKey: #0x [01], privateKey: #0x [02] }
+--
+
+$ fvi --write-format=fvj1 < refusal-10.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `KeyPair@1` as FVJ1: `algorithm` must be non-empty.
+--
+exit 1
+
+refusal-11.fval:
+#Unavailable@1("pending")
+--
+
+$ fvi --write-format=fvj1 < refusal-11.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: expected a value of type `record`; got `string`.
+--
+exit 1
+
+refusal-12.fval:
+#Unavailable@1 {}
+--
+
+$ fvi --write-format=fvj1 < refusal-12.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: missing property `reason`.
+--
+exit 1
+
+refusal-13.fval:
+#Unavailable@1 { reason: "later" }
+--
+
+$ fvi --write-format=fvj1 < refusal-13.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unknown unavailable reason: `later`.
+--
+exit 1
+
+refusal-14.fval:
+#Unavailable@1 { reason: "error" }
+--
+
+$ fvi --write-format=fvj1 < refusal-14.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unavailable reason `error` requires an error kind.
+--
+exit 1
+
+refusal-15.fval:
+#Unavailable@1 { reason: "error", errorKind: "oops" }
+--
+
+$ fvi --write-format=fvj1 < refusal-15.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unknown unavailable error kind: `oops`.
+--
+exit 1
+
+refusal-16.fval:
+#Unavailable@1 { reason: "pending", errorKind: "network" }
+--
+
+$ fvi --write-format=fvj1 < refusal-16.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unavailable reason `pending` does not take an error kind.
+--
+exit 1
+
+refusal-17.fval:
+#Unavailable@1 { reason: "syncing", errorMessage: "m" }
+--
+
+$ fvi --write-format=fvj1 < refusal-17.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unavailable reason `syncing` does not take an error message.
+--
+exit 1
+
+refusal-18.fval:
+#Unavailable@1 { reason: "error", errorKind: "network", errorMessage: null }
+--
+
+$ fvi --write-format=fvj1 < refusal-18.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: `errorMessage` must be a value of type `string`; got `null`.
+--
+exit 1
+
+refusal-19.fval:
+[1, #T@1(#EpochDay@1(undefined))]
+--
+
+$ fvi --write-format=fvj1 < refusal-19.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `EpochDay@1` as FVJ1: expected a value of type `int`; got `undefined`.
+--
+exit 1

@@ -18,7 +18,11 @@ uncopied) into the buffer if it fits in the space left, and otherwise sends it
 to the hasher as it is. The sink digests a stream which fits in the buffer in
 one call, which for a small value costs less than making a hasher. The walk
 feeds a string longer than 64 bytes as the SHA-256 of its bytes, encoded a
-chunk at a time when it is long. `Fid1.streamOf()` builds the whole stream,
+chunk at a time when it is long. An instance under one of the standard
+instance tags is fed in its tag's own stream form, from its description in
+`@this/standard-instances`, and one whose payload the tag does not take is a
+runtime error to hash, decided in one method of the private `Fid1Encoder`,
+`#feedMalformedStandardInstance()`. `Fid1.streamOf()` builds the whole stream,
 for checking it against the format's examples and fixtures.
 
 ## References

@@ -79,7 +79,7 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 
 ### Encoding by type
 
-| Type           | Tag  | Payload                                                      | Section |
+| Value          | Tag  | Payload                                                      | Section |
 |----------------|------|--------------------------------------------------------------|---------|
 | `null`         | `20` | none                                                         | 4.1     |
 | `undefined`    | `21` | none                                                         | 4.7     |
@@ -88,17 +88,22 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | `string`       | `24` or `f0` | the string, as above                                 | 4.4     |
 | `blob`         | `25` | the byte count as a length, then the bytes                   | 4.8     |
 | `int`          | `26` | the integer payload                                          | 4.5     |
-| `epochNsec`    | `27` | the integer payload of `.value`                              | 4.9     |
-| `epochDay`     | `28` | the integer payload of `.value`                              | 4.10    |
 | `hash`         | `29` | `.tag.string` as a string, then `.blob` as a length and the bytes | 4.11 |
 | `symbol`       | `2a` | `.string` as a string                                        | 4.6     |
-| `keyPair`      | `2c` | `.algorithm` as a string, then `.publicKey` and `.privateKey` each as a complete `blob` value | 4.17 |
-| `unavailable`  | `2d` | `.reason` as a string, then the error kind and the error message, each as a string when the value carries it and as the single byte `20` (a `null`) when it does not | 4.18 |
-| `durationNsec` | `2e` | the integer payload of `.value`                              | 4.20    |
-| `durationDay`  | `2f` | the integer payload of `.value`                              | 4.21    |
 | `array`        | `10` | each element as a complete value, in order, then `00`        | 4.12    |
 | `record`       | `11` | each entry as the key as a string and then the value as a complete value, in key order, then `00` | 4.13 |
 | `instance`     | `12` | `.tag.string` as a string, then `.payload` as a complete value | 4.14 |
+| `instance` tagged `EpochNsec@1` | `27` | the integer payload of `.payload`   | 4.9     |
+| `instance` tagged `EpochDay@1` | `28` | the integer payload of `.payload`    | 4.10    |
+| `instance` tagged `KeyPair@1` | `2c` | `.payload["algorithm"]` as a string, then `.payload["publicKey"]` and `.payload["privateKey"]` each as a complete `blob` value | 4.17 |
+| `instance` tagged `Unavailable@1` | `2d` | `.payload["reason"]` as a string, then `.payload["errorKind"]` and `.payload["errorMessage"]`, each as a string when the payload has it and as the single byte `20` (a `null`) when it does not | 4.18 |
+| `instance` tagged `DurationNsec@1` | `2e` | the integer payload of `.payload` | 4.20    |
+| `instance` tagged `DurationDay@1` | `2f` | the integer payload of `.payload`  | 4.21    |
+
+The last six rows are the [standard instance
+tags](./standard-instance-tags.md), each with a payload the tag takes; see
+[FVAL1 forms and the stream](#fval1-forms-and-the-stream) below. An instance
+under any other tag is fed by the `instance` row.
 
 Details the table abbreviates:
 
@@ -115,19 +120,59 @@ Details the table abbreviates:
   code unit's value. That is not the order of UTF-16 code units: a key
   starting with a supplementary character sorts after every key starting
   with a character of the Basic Multilingual Plane.
-* **Instances** are all fed the same way, whatever their tag; Flan
-  attaches no meaning to a tag, so none of the format's dedicated encodings
-  applies through an instance. An instance tagged `Bytes@1` hashes as an
-  instance, not as a `blob`.
 * **Tags**, of an instance or a hash, are fed as their text, the string of
   the tag's symbol, never as a `symbol` value: `#Map@1 []` is
   `12 24 05 4d 61 70 40 31 10 00`, with no `2a`.
-* **`unavailable`** carries an error kind and message only with reason
-  `error`, so a transient reason is always the reason followed by `20 20`.
 
 The format's cycle references (section 4.19) and refusals (section 8) do not
-arise: a value in this language is a tree, and every value it can represent
-has a `fid1` hash.
+arise: a value in this language is a tree. Every value it can represent has a
+`fid1` hash but one: an instance under a standard instance tag whose payload
+the tag does not take, which the next section covers.
+
+### FVAL1 forms and the stream
+
+The stream encodes the value, not its text: texts that spell the same value
+(`0xff` and `255`, a record's keys in another order) feed the same stream. As
+a rule, a value is fed by its type's row of the table above, and so each FVAL1
+form by the row of the type it spells. An instance, `#<tag>(<payload>)` or
+`#<tag>` with an array or record payload, is fed as an instance: `12`, its
+tag as a string, and its payload as a complete value, whatever the tag, so
+that `#Bytes@1(#0x[01])` hashes as an instance, not as a `blob`.
+
+The exceptions are the six [standard instance
+tags](./standard-instance-tags.md), `EpochNsec@1`, `EpochDay@1`,
+`DurationNsec@1`, `DurationDay@1`, `KeyPair@1`, and `Unavailable@1`. An
+instance under one of them, with a payload the tag takes, is not fed as an
+instance (`12`, the tag, the payload) but as the value of that kind the hash
+byte format defines, under the tag byte of its row of the table, so that its
+hash is the one `labs` gives that value. The stream holds neither the tag's
+text nor the payload's own framing:
+
+* `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1` take an
+  `int` payload, and are fed as `27`, `28`, `2e`, and `2f` respectively,
+  followed by the count's integer payload. `#EpochDay@1(42)` is `28 01 2a`,
+  where `#Day@1(42)` is `12 24 05 44 61 79 40 31 26 01 2a` and `42` is
+  `26 01 2a`.
+* `KeyPair@1` takes a record of exactly `algorithm`, a non-empty `string`,
+  and `publicKey` and `privateKey`, each a `blob`, and is fed as `2c`, the
+  algorithm as a string, and then the public key and the private key, in
+  that order, each as a complete `blob` value, with no record tag, keys, or
+  end byte. `#KeyPair@1 { algorithm: "A", publicKey: #0x[01], privateKey:
+  #0x[02] }` is `2c 24 01 41 25 01 01 25 01 02`.
+* `Unavailable@1` takes a record of `reason`, and of `errorKind` and
+  `errorMessage` as its [section](./standard-instance-tags.md#unavailable1)
+  allows, and is fed as `2d`, the reason as a string, and then the error kind
+  and the error message, each as a string when the payload has it and as
+  `20` (a `null`) when it does not. A reason other than `"error"` carries
+  neither, so its stream always ends `20 20`.
+
+Hashing an instance under one of these tags whose payload the tag does not
+take, `#EpochDay@1("x")` or `#Unavailable@1 { reason: "later" }`, is a
+runtime error (``Cannot hash an instance tagged `EpochDay@1` with `fid1`:
+expected a value of type `int`; got `string`.``), whether it is the value
+hashed or anywhere inside it. Writing such an instance as FVJ1 is an error
+too, as the [standard instance tags](./standard-instance-tags.md) page
+states; in everything else it is an instance like any other.
 
 ### Examples
 
@@ -152,8 +197,9 @@ The stream for `{ a: 1., b: 2. }` (section 7.16) is the record tag, the key
 00
 ```
 
-The conformance suite checks the hash of every type (each type's area) and
-every entry of the format's own fixture (`conformance/labs/hashFixture/`),
+The conformance suite checks the hash of every type (each type's area), of
+each standard instance tag (in the `instance` type's area), and of every
+entry of the format's own fixture (`conformance/labs/hashFixture/`),
 and the reference implementation's unit tests check the byte streams of the
 format's section 7 examples.
 
@@ -183,6 +229,11 @@ fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `string` 
 * `` Cannot hash a value of type `<type>` with `<name>`. `` -- The algorithm
   is not defined for the value's type, as `sha256` is defined only for
   `blob`.
+* `` Cannot hash an instance tagged `<tag>` with `fid1`: <problem> `` -- The
+  value is, or holds, an instance under a standard instance tag whose payload
+  the tag does not take; see [FVAL1 forms and the
+  stream](#fval1-forms-and-the-stream). `<problem>` is one of the [payload
+  problems](../flan/errors.md#payload-problems).
 * The [general method errors](../flan/errors.md#runtime-error-catalog) apply to
   `.hashUsing()`: the wrong argument count or an argument that is not a
   symbol.

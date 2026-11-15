@@ -83,7 +83,7 @@ $ fvi --write-format=compact --load-from=chain.flan < value.fval
 #
 # Inside every kind of delimiter a line break is whitespace: a bracket step's
 # key, a parenthesized expression, an array, a record, a part, an instance's
-# and a primitive form's payload, and a method's arguments.
+# payload, and a method's arguments.
 #
 
 delimiters.flan:
@@ -113,9 +113,6 @@ value[
 #T@1 [
   1
 ]
-##epochDay(
-  value.size
-)
 value.hashUsing(
   @fid1
 ).blob.length
@@ -128,7 +125,6 @@ $ fvi --write-format=compact --load-from=delimiters.flan < value.fval
 {n:"xy"}
 #T@1(2)
 #T@1[1]
-##epochDay(2)
 32
 --
 

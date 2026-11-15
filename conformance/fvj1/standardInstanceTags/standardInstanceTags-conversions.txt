@@ -1,0 +1,422 @@
+#
+# FVJ1 states of the standard instance tags, read as the instances they stand
+# for and written back: the count as an `int` payload, and the properties of a
+# `KeyPair@1` or `Unavailable@1` state as a record payload, a key as a `blob`
+# and every other property as a `string`. Written as FVJ1, each instance is its
+# tag's state again, in the canonical text; written as FVAL1, it is an instance
+# like any other.
+#
+
+state-1.fvj1:
+fvj1:{"/EpochNsec@1":"AA"}
+--
+
+value-1.fval:
+#EpochNsec@1(0)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-1.fvj1
+-- < value-1.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-1.fvj1
+-- < state-1.fvj1
+
+$ fvi --write-format=fvj1 < value-1.fval
+-- < state-1.fvj1
+
+state-2.fvj1:
+fvj1:{"/EpochNsec@1":"AQ"}
+--
+
+value-2.fval:
+#EpochNsec@1(1)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-2.fvj1
+-- < value-2.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-2.fvj1
+-- < state-2.fvj1
+
+$ fvi --write-format=fvj1 < value-2.fval
+-- < state-2.fvj1
+
+state-3.fvj1:
+fvj1:{"/EpochNsec@1":"_w"}
+--
+
+value-3.fval:
+#EpochNsec@1(-1)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-3.fvj1
+-- < value-3.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-3.fvj1
+-- < state-3.fvj1
+
+$ fvi --write-format=fvj1 < value-3.fval
+-- < state-3.fvj1
+
+state-4.fvj1:
+fvj1:{"/EpochNsec@1":"F5ec_jYqAAA"}
+--
+
+value-4.fval:
+#EpochNsec@1(1700000000000000000)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-4.fvj1
+-- < value-4.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-4.fvj1
+-- < state-4.fvj1
+
+$ fvi --write-format=fvj1 < value-4.fval
+-- < state-4.fvj1
+
+state-5.fvj1:
+fvj1:{"/EpochNsec@1":"f_________8"}
+--
+
+value-5.fval:
+#EpochNsec@1(9223372036854775807)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-5.fvj1
+-- < value-5.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-5.fvj1
+-- < state-5.fvj1
+
+$ fvi --write-format=fvj1 < value-5.fval
+-- < state-5.fvj1
+
+state-6.fvj1:
+fvj1:{"/EpochNsec@1":"_nEW8Ak8jB8RscD1Lg"}
+--
+
+value-6.fval:
+#EpochNsec@1(-123456789012345678901234567890)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-6.fvj1
+-- < value-6.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-6.fvj1
+-- < state-6.fvj1
+
+$ fvi --write-format=fvj1 < value-6.fval
+-- < state-6.fvj1
+
+state-7.fvj1:
+fvj1:{"/EpochDay@1":"AA"}
+--
+
+value-7.fval:
+#EpochDay@1(0)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-7.fvj1
+-- < value-7.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-7.fvj1
+-- < state-7.fvj1
+
+$ fvi --write-format=fvj1 < value-7.fval
+-- < state-7.fvj1
+
+state-8.fvj1:
+fvj1:{"/EpochDay@1":"_w"}
+--
+
+value-8.fval:
+#EpochDay@1(-1)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-8.fvj1
+-- < value-8.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-8.fvj1
+-- < state-8.fvj1
+
+$ fvi --write-format=fvj1 < value-8.fval
+-- < state-8.fvj1
+
+state-9.fvj1:
+fvj1:{"/EpochDay@1":"TiA"}
+--
+
+value-9.fval:
+#EpochDay@1(20000)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-9.fvj1
+-- < value-9.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-9.fvj1
+-- < state-9.fvj1
+
+$ fvi --write-format=fvj1 < value-9.fval
+-- < state-9.fvj1
+
+state-10.fvj1:
+fvj1:{"/DurationNsec@1":"AA"}
+--
+
+value-10.fval:
+#DurationNsec@1(0)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-10.fvj1
+-- < value-10.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-10.fvj1
+-- < state-10.fvj1
+
+$ fvi --write-format=fvj1 < value-10.fval
+-- < state-10.fvj1
+
+state-11.fvj1:
+fvj1:{"/DurationNsec@1":"_w"}
+--
+
+value-11.fval:
+#DurationNsec@1(-1)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-11.fvj1
+-- < value-11.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-11.fvj1
+-- < state-11.fvj1
+
+$ fvi --write-format=fvj1 < value-11.fval
+-- < state-11.fvj1
+
+state-12.fvj1:
+fvj1:{"/DurationNsec@1":"O5rKAA"}
+--
+
+value-12.fval:
+#DurationNsec@1(1000000000)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-12.fvj1
+-- < value-12.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-12.fvj1
+-- < state-12.fvj1
+
+$ fvi --write-format=fvj1 < value-12.fval
+-- < state-12.fvj1
+
+state-13.fvj1:
+fvj1:{"/DurationDay@1":"AA"}
+--
+
+value-13.fval:
+#DurationDay@1(0)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-13.fvj1
+-- < value-13.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-13.fvj1
+-- < state-13.fvj1
+
+$ fvi --write-format=fvj1 < value-13.fval
+-- < state-13.fvj1
+
+state-14.fvj1:
+fvj1:{"/DurationDay@1":"Bw"}
+--
+
+value-14.fval:
+#DurationDay@1(7)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-14.fvj1
+-- < value-14.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-14.fvj1
+-- < state-14.fvj1
+
+$ fvi --write-format=fvj1 < value-14.fval
+-- < state-14.fvj1
+
+state-15.fvj1:
+fvj1:{"/DurationDay@1":"AP8"}
+--
+
+value-15.fval:
+#DurationDay@1(255)
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-15.fvj1
+-- < value-15.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-15.fvj1
+-- < state-15.fvj1
+
+$ fvi --write-format=fvj1 < value-15.fval
+-- < state-15.fvj1
+
+state-16.fvj1:
+fvj1:{"/EpochDay@1":"Kg=="}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-16.fvj1
+#EpochDay@1(42)
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-16.fvj1
+fvj1:{"/EpochDay@1":"Kg"}
+--
+
+state-17.fvj1:
+fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Aw","publicKey":"AQI"}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-17.fvj1
+#KeyPair@1{algorithm:"Ed25519",privateKey:#0x[03],publicKey:#0x[0102]}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-17.fvj1
+-- < state-17.fvj1
+
+value-17.fval:
+#KeyPair@1{algorithm:"Ed25519",privateKey:#0x[03],publicKey:#0x[0102]}
+--
+
+$ fvi --write-format=fvj1 < value-17.fval
+-- < state-17.fvj1
+
+state-18.fvj1:
+fvj1:{"/KeyPair@1":{"publicKey":"AQI=","algorithm":"Ed25519","privateKey":"Aw=="}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-18.fvj1
+#KeyPair@1{algorithm:"Ed25519",privateKey:#0x[03],publicKey:#0x[0102]}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-18.fvj1
+fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Aw","publicKey":"AQI"}}
+--
+
+state-19.fvj1:
+fvj1:{"/KeyPair@1":{"algorithm":"X","privateKey":"","publicKey":""}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-19.fvj1
+#KeyPair@1{algorithm:"X",privateKey:#0x[],publicKey:#0x[]}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-19.fvj1
+-- < state-19.fvj1
+
+value-19.fval:
+#KeyPair@1{algorithm:"X",privateKey:#0x[],publicKey:#0x[]}
+--
+
+$ fvi --write-format=fvj1 < value-19.fval
+-- < state-19.fvj1
+
+state-20.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"pending"}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-20.fvj1
+#Unavailable@1{reason:"pending"}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-20.fvj1
+-- < state-20.fvj1
+
+value-20.fval:
+#Unavailable@1{reason:"pending"}
+--
+
+$ fvi --write-format=fvj1 < value-20.fval
+-- < state-20.fvj1
+
+state-21.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"syncing"}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-21.fvj1
+#Unavailable@1{reason:"syncing"}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-21.fvj1
+-- < state-21.fvj1
+
+value-21.fval:
+#Unavailable@1{reason:"syncing"}
+--
+
+$ fvi --write-format=fvj1 < value-21.fval
+-- < state-21.fvj1
+
+state-22.fvj1:
+fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-22.fvj1
+#Unavailable@1{errorKind:"network",reason:"error"}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-22.fvj1
+-- < state-22.fvj1
+
+value-22.fval:
+#Unavailable@1{errorKind:"network",reason:"error"}
+--
+
+$ fvi --write-format=fvj1 < value-22.fval
+-- < state-22.fvj1
+
+state-23.fvj1:
+fvj1:{"/Unavailable@1":{"reason":"error","errorMessage":"Bad byte.","errorKind":"decode"}}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-23.fvj1
+#Unavailable@1{errorKind:"decode",errorMessage:"Bad byte.",reason:"error"}
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-23.fvj1
+fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"Bad byte.","reason":"error"}}
+--
+
+state-24.fvj1:
+fvj1:[{"/EpochDay@1":"AA"},{"/T@1":{"/KeyPair@1":{"algorithm":"A","privateKey":"Ag","publicKey":"AQ"}}},{"/object":{"/a":{"/Unavailable@1":{"reason":"pending"}}}}]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-24.fvj1
+[#EpochDay@1(0),#T@1(#KeyPair@1{algorithm:"A",privateKey:#0x[02],publicKey:#0x[01]}),{"/a":#Unavailable@1{reason:"pending"}}]
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-24.fvj1
+-- < state-24.fvj1
+
+state-25.fvj1:
+fvj1:{"/Unavailable@1":{"errorKind":"decode","reason":"error"}}
+--
+
+$ fvi --read-format=fvj1 --write-format=simple-indented < state-25.fvj1
+#Unavailable@1 {
+  errorKind: "decode",
+  reason: "error"
+}
+--
+
+state-26.fvj1:
+fvj1:[{"/EpochDay@2":"AA"},{"/x.KeyPair@1":{"algorithm":1}}]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-26.fvj1
+[#EpochDay@2("AA"),#x.KeyPair@1{algorithm:1.}]
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-26.fvj1
+-- < state-26.fvj1

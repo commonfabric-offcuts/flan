@@ -20,7 +20,7 @@ describe('Token', () => {
     expect(() => new Token(null, 'x', null, 0, stream)).toThrow(FabrivalArgumentError);
     expect(new Token('word', 'x', null, 0, stream).isIdentifier).toBe(false);
     expect(new Token('word', 'x', null, 0, stream, true).isIdentifier).toBe(true);
-    expect(ValueTokenizer.PUNCTUATION).toContain('##');
+    expect(ValueTokenizer.PUNCTUATION).toContain('#');
   });
 
   test('is as-if frozen: getters only, with a frozen location', () => {

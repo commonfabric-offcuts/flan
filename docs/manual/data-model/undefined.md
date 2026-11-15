@@ -33,10 +33,7 @@ $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 
 ## Flan syntax
 
-Flan adds one thing: the payload of a `##undefined` primitive form may be an
-expression, as for every [primitive form](../flan/README.md#expressions),
-which makes it a construction. Its result must be `undefined`, and anything
-else is a runtime error.
+Flan adds nothing to the FVAL1 syntax of `undefined`.
 
 ## Accessors
 

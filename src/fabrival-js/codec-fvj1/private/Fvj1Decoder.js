@@ -1,10 +1,10 @@
 import {
-  FabricArray, FabricBlob, FabricBoolean, FabricDurationDay,
-  FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
-  FabricHash, FabricInstance, FabricInt, FabricKeyPair, FabricNull,
-  FabricRecord, FabricString, FabricSymbol, FabricUnavailable, FabricUndefined
+  FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash,
+  FabricInstance, FabricInt, FabricNull, FabricRecord, FabricString,
+  FabricSymbol, FabricUndefined
 } from '@this/data-model';
-import { FabrivalSyntaxError } from '@this/error';
+import { FabrivalSyntaxError, StandardPayloadProblem } from '@this/error';
+import { StandardInstanceTag } from '@this/standard-instances';
 import {
   Base64Url, FormatLimits, StringUtil, TagSyntax, TwosComplement
 } from '@this/util';
@@ -20,8 +20,10 @@ import { Fvj1Util } from '#p/Fvj1Util';
 /**
  * Decoder from JSON nodes (the text's structure, as `JsonReader` reads it) to
  * values, per the manual's `fvj1.md`: tagged objects become the standard
- * types or instances, `/object` and `/quote` are unwrapped, `/hole` runs
- * become array holes, and everything else is itself. Use the static method
+ * types or instances (an instance under a standard instance tag made from
+ * its state, per `StandardInstanceTag`), `/object` and `/quote` are
+ * unwrapped, `/hole` runs become array holes, and everything else is
+ * itself. Use the static method
  * {@link Fvj1Decoder.decode}; an instance is the state of one decode.
  */
 export class Fvj1Decoder {
@@ -329,15 +331,6 @@ export class Fvj1Decoder {
   static #SPECIAL_VALUES = Object.freeze([-0, NaN, Infinity, -Infinity]);
 
   /**
-   * @type {Map<string, function(new:*, FabricInt)>} The temporal classes
-   * by tag.
-   */
-  static #TEMPORAL_CLASSES = new Map([
-    ['DurationDay@1', FabricDurationDay], ['DurationNsec@1', FabricDurationNsec],
-    ['EpochDay@1', FabricEpochDay], ['EpochNsec@1', FabricEpochNsec]
-  ]);
-
-  /**
    * @type {RegExp} Matcher for a hole count as written: a positive integer
    * in digits alone, with no fraction or exponent.
    */
@@ -355,8 +348,9 @@ export class Fvj1Decoder {
    * decoded is bounded by memory, not by the engine's call stack. The loop
    * counts the value's levels as the format does, each array, record, and
    * instance a level (and an escape, `/hole` entry, or standard type's state
-   * none), and throws a syntax error for one past `FormatLimits.MAX_DEPTH`,
-   * located at the `[` or `{` where its text starts.
+   * none, the state of a standard instance tag included), and throws a syntax
+   * error for one past `FormatLimits.MAX_DEPTH`, located at the `[` or `{`
+   * where its text starts.
    *
    * @param {JsonNode} node The node.
    * @returns {BaseFabricValue} The value.
@@ -452,36 +446,13 @@ export class Fvj1Decoder {
         return new FabricHash(
           new FabricSymbol(hashTag), FabricBlob._unsafe_adoptBuffer(buffer));
       }
-
-      case 'KeyPair@1': {
-        const parts = Fvj1Decoder.#objectState(
-          tag, state, ['algorithm', 'privateKey', 'publicKey'], []);
-        const algorithm = Fvj1Decoder.#stringState(tag, parts.algorithm, 'algorithm');
-        if (algorithm === '') {
-          throw FabrivalSyntaxError.fvj1StateEmptyProperty(
-            tag, 'algorithm', parts.algorithm.location);
-        }
-        const publicKey =
-          Fvj1Decoder.#base64urlState(tag, parts.publicKey, 'publicKey');
-        const privateKey =
-          Fvj1Decoder.#base64urlState(tag, parts.privateKey, 'privateKey');
-        // New arrays (see `#base64urlState()`), used no further.
-        return new FabricKeyPair(
-          algorithm,
-          FabricBlob._unsafe_adoptBuffer(publicKey),
-          FabricBlob._unsafe_adoptBuffer(privateKey));
-      }
-
-      case 'Unavailable@1': {
-        return Fvj1Decoder.#unavailableState(tag, state);
-      }
     }
 
-    const temporal = Fvj1Decoder.#TEMPORAL_CLASSES.get(tag);
+    const standard = StandardInstanceTag.forTag(tag);
 
-    return temporal
-      ? new temporal(Fvj1Decoder.#integerState(tag, state))
-      : null;
+    return (standard === null)
+      ? null
+      : Fvj1Decoder.#standardInstanceState(standard, state);
   }
 
   /**
@@ -629,8 +600,8 @@ export class Fvj1Decoder {
    *
    * @param {string} tag The tag, for errors.
    * @param {JsonNode} state The state node.
-   * @param {Array<string>} required The required keys.
-   * @param {Array<string>} optional The allowed optional keys.
+   * @param {ReadonlyArray<string>} required The required keys.
+   * @param {ReadonlyArray<string>} optional The allowed optional keys.
    * @returns {object} The property nodes by key.
    */
   static #objectState(tag, state, required, optional) {
@@ -681,43 +652,66 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Decodes an `Unavailable@1` state.
+   * Decodes the state of a standard instance tag to the instance: under the
+   * tag, the count, or the record of the properties the description lists,
+   * each in the form its field takes, checked against the description's rules
+   * once it is whole.
    *
-   * @param {string} tag The tag.
+   * @param {StandardInstanceTag} standard The tag's description.
    * @param {JsonNode} state The state node.
-   * @returns {FabricUnavailable} The value.
+   * @returns {FabricInstance} The instance.
    */
-  static #unavailableState(tag, state) {
-    const parts  = Fvj1Decoder.#objectState(
-      tag, state, ['reason'], ['errorKind', 'errorMessage']);
-    const reason = Fvj1Decoder.#stringState(tag, parts.reason, 'reason');
-    const kind   = parts.errorKind
-      ? Fvj1Decoder.#stringState(tag, parts.errorKind, 'errorKind')
-      : null;
-    const message = parts.errorMessage
-      ? Fvj1Decoder.#stringState(tag, parts.errorMessage, 'errorMessage')
-      : null;
+  static #standardInstanceState(standard, state) {
+    const tag    = standard.tag;
+    const fields = standard.fields;
 
-    if (!FabricUnavailable.REASONS.includes(reason)) {
-      throw FabrivalSyntaxError.fvj1StateUnavailableUnknownReason(
-        reason, state.location);
-    } else if (reason === 'error') {
-      if (kind === null) {
-        throw FabrivalSyntaxError.fvj1StateUnavailableErrorNeedsKind(
-          state.location);
-      } else if (!FabricUnavailable.ERROR_KINDS.includes(kind)) {
-        throw FabrivalSyntaxError.fvj1StateUnavailableUnknownErrorKind(
-          kind, state.location);
-      }
-    } else if (kind !== null) {
-      throw FabrivalSyntaxError.fvj1StateUnavailableReasonTakesNoKind(
-        reason, state.location);
-    } else if (message !== null) {
-      throw FabrivalSyntaxError.fvj1StateUnavailableReasonTakesNoMessage(
-        reason, state.location);
+    if (fields === null) {
+      return new FabricInstance(
+        new FabricSymbol(tag), Fvj1Decoder.#integerState(tag, state));
     }
 
-    return new FabricUnavailable(reason, kind, message);
+    const parts = Fvj1Decoder.#objectState(
+      tag, state, standard.requiredKeys, standard.optionalKeys);
+    /** @type {Array<[string, BaseFabricValue]>} */
+    const properties = [];
+    /** @type {Array<?BaseFabricValue>} */
+    const values     = [];
+
+    for (const field of fields) {
+      const key  = field.key;
+      const node = parts[key];
+      let   value;
+
+      if (node === undefined) {
+        values.push(null);
+        continue;
+      } else if (field.typeName === 'blob') {
+        // A new array (see `#base64urlState()`), used no further.
+        value = FabricBlob._unsafe_adoptBuffer(
+          Fvj1Decoder.#base64urlState(tag, node, key));
+      } else {
+        const text = Fvj1Decoder.#stringState(tag, node, key);
+
+        if (field.nonEmpty && (text === '')) {
+          throw FabrivalSyntaxError.fvj1StateProblem(
+            StandardPayloadProblem.emptyProperty(tag, key), node.location);
+        }
+
+        value = new FabricString(text);
+      }
+
+      properties.push([key, value]);
+      values.push(value);
+    }
+
+    const problem = standard.ruleProblemOf(values);
+
+    if (problem !== null) {
+      throw FabrivalSyntaxError.fvj1StateProblem(problem, state.location);
+    }
+
+    return new FabricInstance(
+      new FabricSymbol(tag), new FabricRecord(properties));
   }
 
   static {

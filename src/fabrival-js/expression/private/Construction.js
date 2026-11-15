@@ -1,8 +1,5 @@
 import { FabricArray, FabricInstance, FabricRecord } from '@this/data-model';
-import {
-  FabrivalArgumentError, FabrivalRuntimeError, PrimitivePayloadProblem
-} from '@this/error';
-import { PrimitiveFormUtil } from '@this/parser';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { Part } from '#p/Part';
 
@@ -15,7 +12,7 @@ import { Part } from '#p/Part';
 /**
  * A construction, as the base of an expression (or within another construction,
  * or as a method argument), per the manual's Flan page: a compound literal (an
- * array, a record, an instance, or a primitive form) with parenthesized
+ * array, a record, or an instance) with parenthesized
  * expressions ({@link Part}s) at some of its value positions, directly or
  * within a nested compound literal, which is then a construction itself. A
  * record literal with a `void` entry, `{ <key>: void }`, at any depth, is a
@@ -32,11 +29,8 @@ import { Part } from '#p/Part';
  * over (see its `_impl_construct()`): for `array`, the elements, each a value,
  * a run of holes (its count), a part, or a construction, where a `holeCount`
  * part is a run of holes; for `record`, the `[key, value]` entries, a value
- * being {@link Construction.VOID} for a `void` entry; for
- * `instance`, `[tag, payload]`; and for `primitive` (a primitive form),
- * `[typeName, payload]`, whose evaluated payload must fit the type, as
- * `PrimitiveFormUtil` checks it (else a runtime error with the text a literal
- * primitive form's syntax error has).
+ * being {@link Construction.VOID} for a `void` entry; and for
+ * `instance`, `[tag, payload]`.
  */
 export class Construction {
   /** @type {string} The type, one of {@link Construction.TYPES}. */
@@ -159,17 +153,6 @@ export class Construction {
 
         return new FabricInstance(/** @type {FabricSymbol} */ (tag), payload);
       }
-
-      case 'primitive': {
-        const payload = Construction.#valueOf(parts[1], env, options);
-        const result  = PrimitiveFormUtil.valueFrom(parts[0], payload);
-
-        if (result instanceof PrimitivePayloadProblem) {
-          throw FabrivalRuntimeError.badPrimitivePayload(result);
-        }
-
-        return result;
-      }
     }
 
     throw FabrivalArgumentError.mustBeOneOf('type', Construction.TYPES);
@@ -180,8 +163,7 @@ export class Construction {
   //
 
   /** @type {ReadonlyArray<string>} The types. */
-  static TYPES =
-    Object.freeze(['array', 'record', 'instance', 'primitive']);
+  static TYPES = Object.freeze(['array', 'record', 'instance']);
 
   /**
    * @type {object} What stands for `void` as the value of a record entry,

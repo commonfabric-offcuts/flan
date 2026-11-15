@@ -90,12 +90,12 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-4.flan
 
 indented-5.flan:
 #a.b {
-  "a b": #"/epochDay"(7)
+  "a b": #"/x"(7)
 }
 --
 
 compact-5.flan:
-#a.b{"a b":#"/epochDay"(7)}
+#a.b{"a b":#"/x"(7)}
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-5.flan

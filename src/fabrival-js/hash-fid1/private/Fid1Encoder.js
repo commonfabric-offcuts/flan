@@ -1,17 +1,26 @@
 import { FabricRecord } from '@this/data-model';
-import { FabrivalInternalError } from '@this/error';
+import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { Sha256 } from '@this/sha256';
+import { StandardInstanceTag } from '@this/standard-instances';
 import { TwosComplement, Utf8 } from '@this/util';
 
 import { ByteSink } from '#p/ByteSink';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricBlob} FabricBlob */
+/** @typedef {import('@this/data-model').FabricInstance} FabricInstance */
+/**
+ * @typedef {import('@this/error').StandardPayloadProblem}
+ *   StandardPayloadProblem
+ */
 
 /**
  * Encoder of a value as the `fid1` byte stream, for `Fid1`: we feed the
  * stream to a `ByteSink` as we walk the value, keeping our own stack of the
- * containers we are within, so that a value of any depth is encoded. Feeding
+ * containers we are within, so that a value of any depth is encoded. An
+ * instance under one of the standard instance tags is fed in the stream
+ * form of its tag's description (`StandardInstanceTag`), not as an
+ * instance. Feeding
  * one hash context as the walk goes is based on `labs`
  * `base/data-model/src/value-hash/ValueHasher.ts`. An instance is the state of
  * one walk.
@@ -137,7 +146,8 @@ export class Fid1Encoder {
    * Feeds one value as a complete tagged encoding, except for a container:
    * of an array or record, feeds the opening tag and pushes it onto the
    * walk's stack, for {@link #encode} to feed its items; of an instance, feeds
-   * the tag and returns the payload, for the walk to feed next.
+   * the tag and returns the payload, for the walk to feed next, unless the
+   * instance is under a standard instance tag, which it feeds whole.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {?BaseFabricValue} The value to feed next (an instance's
@@ -165,26 +175,6 @@ export class Fid1Encoder {
         break;
       }
 
-      case 'durationDay': {
-        this.#feedInteger(Fid1Encoder.#TAG_DURATION_DAY, value.value);
-        break;
-      }
-
-      case 'durationNsec': {
-        this.#feedInteger(Fid1Encoder.#TAG_DURATION_NSEC, value.value);
-        break;
-      }
-
-      case 'epochDay': {
-        this.#feedInteger(Fid1Encoder.#TAG_EPOCH_DAY, value.value);
-        break;
-      }
-
-      case 'epochNsec': {
-        this.#feedInteger(Fid1Encoder.#TAG_EPOCH_NSEC, value.value);
-        break;
-      }
-
       case 'float': {
         sink.appendByte(Fid1Encoder.#TAG_FLOAT);
         sink.appendFloat64(value.value);
@@ -202,21 +192,16 @@ export class Fid1Encoder {
       }
 
       case 'instance': {
-        sink.appendByte(Fid1Encoder.#TAG_INSTANCE);
-        this.#feedString(value.tag.string);
-        return value.payload;
+        const tag      = value.tag.string;
+        const standard = StandardInstanceTag.forTag(tag);
+
+        return (standard === null)
+          ? this.#feedInstance(tag, value)
+          : this.#feedStandardInstance(standard, value);
       }
 
       case 'int': {
         this.#feedInteger(Fid1Encoder.#TAG_INT, value.value);
-        break;
-      }
-
-      case 'keyPair': {
-        sink.appendByte(Fid1Encoder.#TAG_KEY_PAIR);
-        this.#feedString(value.algorithm);
-        this.#feedBlob(value.publicKey);
-        this.#feedBlob(value.privateKey);
         break;
       }
 
@@ -241,14 +226,6 @@ export class Fid1Encoder {
       case 'symbol': {
         sink.appendByte(Fid1Encoder.#TAG_SYMBOL);
         this.#feedString(value.string);
-        break;
-      }
-
-      case 'unavailable': {
-        sink.appendByte(Fid1Encoder.#TAG_UNAVAILABLE);
-        this.#feedString(value.reason);
-        this.#feedStringOrNull(value.errorKind);
-        this.#feedStringOrNull(value.errorMessage);
         break;
       }
 
@@ -279,6 +256,20 @@ export class Fid1Encoder {
   }
 
   /**
+   * Feeds an instance as an instance: the tag byte and the tag, and then
+   * (by the walk) the payload.
+   *
+   * @param {string} tag The instance's tag.
+   * @param {FabricInstance} instance The instance.
+   * @returns {BaseFabricValue} The payload, for the walk to feed next.
+   */
+  #feedInstance(tag, instance) {
+    this.#sink.appendByte(Fid1Encoder.#TAG_INSTANCE);
+    this.#feedString(tag);
+    return instance.payload;
+  }
+
+  /**
    * Feeds an integer under the given tag: the tag, the byte length, and the
    * minimal two's-complement bytes.
    *
@@ -292,6 +283,74 @@ export class Fid1Encoder {
     sink.appendByte(tag);
     sink.appendLeb128(bytes.length);
     sink.appendBytes(bytes);
+  }
+
+  /**
+   * Handles an instance under one of the standard instance tags whose payload
+   * the tag does not take: the one place that decides what hashing such an
+   * instance does, which is a runtime error.
+   *
+   * @param {StandardPayloadProblem} problem What is wrong with the payload.
+   * @param {FabricInstance} instance_unused The instance.
+   * @returns {never} Nothing; it throws.
+   * @throws {FabrivalRuntimeError} Thrown always.
+   */
+  #feedMalformedStandardInstance(problem, instance_unused) {
+    // TODO(danfuzz): Settle whether hashing such an instance stays an error
+    // or hashes it as the plain instance it is. For the latter, this method
+    // returns `this.#feedInstance(problem.tag, instance)`, the payload for
+    // the walk to feed next, as `#feedValue()` returns it.
+    throw FabrivalRuntimeError.hashBadPayload(
+      problem, Fid1Encoder.#ALGORITHM_NAME);
+  }
+
+  /**
+   * Feeds an instance under one of the standard instance tags, in the stream
+   * form of the tag: its tag byte, and then the count as an integer's length
+   * and bytes, or each field of the record payload in the description's
+   * order, each as a complete tagged value, and a `null` for an optional one
+   * that is absent. A payload the tag does not take goes to
+   * {@link #feedMalformedStandardInstance} instead.
+   *
+   * @param {StandardInstanceTag} standard The tag's description.
+   * @param {FabricInstance} instance The instance.
+   * @returns {?BaseFabricValue} The value to feed next, as
+   *   {@link #feedValue} returns it.
+   */
+  #feedStandardInstance(standard, instance) {
+    const payload = instance.payload;
+    const values  = standard.valuesOf(payload);
+
+    if (values === null) {
+      return this.#feedMalformedStandardInstance(
+        /** @type {StandardPayloadProblem} */
+        (standard.payloadProblemOf(payload)), instance);
+    }
+
+    const fields = standard.fields;
+
+    if (fields === null) {
+      this.#feedInteger(standard.hashTagByte, values[0].value);
+      return null;
+    }
+
+    const sink = this.#sink;
+
+    sink.appendByte(standard.hashTagByte);
+
+    for (let i = 0; i < fields.length; i++) {
+      const value = values[i];
+
+      if (value === null) {
+        sink.appendByte(Fid1Encoder.#TAG_NULL);
+      } else if (fields[i].typeName === 'blob') {
+        this.#feedBlob(/** @type {FabricBlob} */ (value));
+      } else {
+        this.#feedString(value.value);
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -311,22 +370,15 @@ export class Fid1Encoder {
     }
   }
 
-  /**
-   * Feeds a string where the format allows a `null` in its place.
-   *
-   * @param {?string} text The string, or `null`.
-   */
-  #feedStringOrNull(text) {
-    if (text === null) {
-      this.#sink.appendByte(Fid1Encoder.#TAG_NULL);
-    } else {
-      this.#feedString(text);
-    }
-  }
-
   //
   // Static members
   //
+
+  /**
+   * @type {string} The algorithm's name, for errors: `Fid1.NAME`, which this
+   * class, imported by `Fid1`, does not import.
+   */
+  static #ALGORITHM_NAME = 'fid1';
 
   /** @type {number} Byte-length threshold for the direct string form. */
   static #DIRECT_STRING_MAX = 64;
@@ -339,29 +391,24 @@ export class Fid1Encoder {
 
   // The tag bytes: the values of `labs`
   // `docs/specs/space-model-formal-spec/2-hash-byte-format.md` section 2, under
-  // this project's names for the types; the feeding below follows that
+  // this project's names for the types, except those of the standard instance
+  // tags, which their descriptions give; the feeding below follows that
   // document section by section.
-  static #TAG_END           = 0x00;
-  static #TAG_HOLE          = 0x01;
-  static #TAG_ARRAY         = 0x10;
-  static #TAG_RECORD        = 0x11;
-  static #TAG_INSTANCE      = 0x12;
-  static #TAG_NULL          = 0x20;
-  static #TAG_UNDEFINED     = 0x21;
-  static #TAG_BOOLEAN       = 0x22;
-  static #TAG_FLOAT         = 0x23;
-  static #TAG_STRING        = 0x24;
-  static #TAG_BLOB          = 0x25;
-  static #TAG_INT           = 0x26;
-  static #TAG_EPOCH_NSEC    = 0x27;
-  static #TAG_EPOCH_DAY     = 0x28;
-  static #TAG_HASH          = 0x29;
-  static #TAG_SYMBOL        = 0x2a;
-  static #TAG_KEY_PAIR      = 0x2c;
-  static #TAG_UNAVAILABLE   = 0x2d;
-  static #TAG_DURATION_NSEC = 0x2e;
-  static #TAG_DURATION_DAY  = 0x2f;
-  static #TAG_STRING_HASH   = 0xf0;
+  static #TAG_END         = 0x00;
+  static #TAG_HOLE        = 0x01;
+  static #TAG_ARRAY       = 0x10;
+  static #TAG_RECORD      = 0x11;
+  static #TAG_INSTANCE    = 0x12;
+  static #TAG_NULL        = 0x20;
+  static #TAG_UNDEFINED   = 0x21;
+  static #TAG_BOOLEAN     = 0x22;
+  static #TAG_FLOAT       = 0x23;
+  static #TAG_STRING      = 0x24;
+  static #TAG_BLOB        = 0x25;
+  static #TAG_INT         = 0x26;
+  static #TAG_HASH        = 0x29;
+  static #TAG_SYMBOL      = 0x2a;
+  static #TAG_STRING_HASH = 0xf0;
 
   /**
    * Computes the SHA-256 of a string's UTF-8 (WTF-8) bytes, for the hashed

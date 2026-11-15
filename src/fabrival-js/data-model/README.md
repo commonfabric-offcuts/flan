@@ -2,7 +2,7 @@
 ================
 
 The in-memory representation of `FabricValue`s: `BaseFabricValue`, its
-eighteen concrete datatype classes, and `FabricGlobals` (the runtime
+twelve concrete datatype classes, and `FabricGlobals` (the runtime
 library's `globals`, an `instance` subclass tagged `core.Globals` rather than
 a type).
 

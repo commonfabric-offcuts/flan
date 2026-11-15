@@ -11,17 +11,17 @@
  * (`hash-fid1-strings`: short and long, of ASCII, of other characters, and
  * with unpaired surrogates) and values of a few shapes
  * (`hash-fid1-values`: the shapes of `labs`' own hashing bench, a float, and
- * a record holding a value of every type JSON has no form for). Long runs of
- * holes are hashed by `array-holes-hash`, in `data-model`. No value caches
+ * a record holding a value of every type JSON has no form for and instances
+ * under standard instance tags). Long runs of holes are hashed by
+ * `array-holes-hash`, in `data-model`. No value caches
  * its hash, so each call hashes the value afresh. `scripts/dev-bench` runs
  * them; see `src/tester/bench/`.
  */
 
 import {
   BaseFabricValue, Fabrival, FabricArray, FabricBlob, FabricBoolean,
-  FabricDurationDay, FabricEpochNsec, FabricFloat, FabricHash, FabricInstance,
-  FabricInt, FabricKeyPair, FabricNull, FabricRecord, FabricString,
-  FabricSymbol, FabricUnavailable, FabricUndefined, Fval1Parser,
+  FabricFloat, FabricHash, FabricInstance, FabricInt, FabricNull,
+  FabricRecord, FabricString, FabricSymbol, FabricUndefined, Fval1Parser,
   Fval1Stringifier, TwosComplement
 } from '@this/fabrival';
 
@@ -315,14 +315,18 @@ function labsShapes() {
 }
 
 /**
- * Makes a record holding a value of each type that JSON has no form for.
+ * Makes a record holding a value of each type that JSON has no form for, and
+ * an instance under each of three of the standard instance tags, which
+ * `fid1` hashes in forms of their own.
  *
  * @returns {BaseFabricValue} The value.
  */
 function mixedValue() {
   const blob =
     new FabricBlob(Uint8Array.from({ length: 32 }, (_unused, i) => i));
-  const holes = new FabricArray.Builder();
+  const holes    = new FabricArray.Builder();
+  const instance = (tag, payload) =>
+    new FabricInstance(new FabricSymbol(tag), payload);
 
   holes.addElement(new FabricInt(1n));
   holes.addHoles(1000);
@@ -330,16 +334,24 @@ function mixedValue() {
 
   return new FabricRecord([
     ['blob', blob],
-    ['durationDay', new FabricDurationDay(7n)],
-    ['epochNsec', new FabricEpochNsec(1_700_000_000_000_000_000n)],
+    ['DurationDay@1', instance('DurationDay@1', new FabricInt(7n))],
+    ['EpochNsec@1',
+      instance('EpochNsec@1', new FabricInt(1_700_000_000_000_000_000n))],
     ['hash', new FabricHash(new FabricSymbol('fid1'), blob)],
     ['holes', holes.build()],
-    ['instance', new FabricInstance(new FabricSymbol('Point@1'),
-      valueOf({ x: 1, y: 2 }))],
+    ['instance', instance('Point@1', valueOf({ x: 1, y: 2 }))],
     ['int', new FabricInt(2n ** 100n)],
-    ['keyPair', new FabricKeyPair('Ed25519', blob, blob)],
+    ['KeyPair@1', instance('KeyPair@1', new FabricRecord([
+      ['algorithm', new FabricString('Ed25519')],
+      ['privateKey', blob],
+      ['publicKey', blob]
+    ]))],
     ['symbol', new FabricSymbol('com.example.Thing@2')],
-    ['unavailable', new FabricUnavailable('error', 'network', 'timed out')]
+    ['Unavailable@1', instance('Unavailable@1', new FabricRecord([
+      ['errorKind', new FabricString('network')],
+      ['errorMessage', new FabricString('timed out')],
+      ['reason', new FabricString('error')]
+    ]))]
   ]);
 }
 

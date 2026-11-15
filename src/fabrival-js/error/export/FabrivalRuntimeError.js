@@ -1,8 +1,8 @@
 import { FabrivalError } from '#x/FabrivalError';
 
 /**
- * @typedef {import('#x/PrimitivePayloadProblem').PrimitivePayloadProblem}
- *   PrimitivePayloadProblem
+ * @typedef {import('#x/StandardPayloadProblem').StandardPayloadProblem}
+ *   StandardPayloadProblem
  */
 
 /**
@@ -154,27 +154,22 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A `.errorKind` access on an `unavailable` whose reason carries no kind.
+   * An instance under one of the standard instance tags whose payload is not
+   * one the tag takes, and so has no FVJ1 state.
    *
-   * @param {string} reason The value's reason.
+   * @param {StandardPayloadProblem} problem The problem.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static noErrorKind(reason) {
-    return new FabrivalRuntimeError(`Cannot get \`.errorKind\` of an \`unavailable\` with reason \`${reason}\`.`);
+  static fvj1BadPayload(problem) {
+    return new FabrivalRuntimeError(
+      `Cannot write an instance tagged \`${problem.tag}\` as FVJ1: `
+        + problem.detail);
   }
 
   /**
-   * A `.errorMessage` access on an `unavailable` which carries no message.
-   *
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static noErrorMessage() {
-    return new FabrivalRuntimeError('Cannot get `.errorMessage` of an `unavailable` that carries no message.');
-  }
-
-  /**
-   * An instance whose tag is one of the standard types the FVJ1 format
-   * defines, and so cannot be written as an instance.
+   * An instance whose tag is one of the FVJ1 standard types that stand for
+   * another of this implementation's types (`Bytes@1`, for a `blob`), and so
+   * cannot be written as an instance.
    *
    * @param {string} tag The tag.
    * @returns {FabrivalRuntimeError} The error.
@@ -236,18 +231,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A primitive form with parts whose payload, once evaluated, does not fit
-   * its type. The text is the one a literal primitive form's syntax error
-   * has for the same problem.
-   *
-   * @param {PrimitivePayloadProblem} problem The problem.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static badPrimitivePayload(problem) {
-    return new FabrivalRuntimeError(problem.message);
-  }
-
-  /**
    * A value which a hash algorithm does not hash, because the algorithm is
    * not defined for values of its type (as `sha256` is defined only for
    * `blob`).
@@ -259,6 +242,21 @@ export class FabrivalRuntimeError extends FabrivalError {
   static cannotHashType(typeName, name) {
     return new FabrivalRuntimeError(
       `Cannot hash a value of type \`${typeName}\` with \`${name}\`.`);
+  }
+
+  /**
+   * An instance under one of the standard instance tags whose payload is not
+   * one the tag takes, and so has no hash under an algorithm that gives the
+   * tag a form of its own.
+   *
+   * @param {StandardPayloadProblem} problem The problem.
+   * @param {string} name The algorithm name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static hashBadPayload(problem, name) {
+    return new FabrivalRuntimeError(
+      `Cannot hash an instance tagged \`${problem.tag}\` with \`${name}\`: `
+        + problem.detail);
   }
 
   /**

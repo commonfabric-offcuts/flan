@@ -116,11 +116,7 @@ $ fvi <<<'-0.0'
 
 ## Flan syntax
 
-A float literal in a program is FVAL1's, a single token, and Flan adds only
-what it adds for every primitive: the payload of a `##float` primitive form
-may be an expression, as for every
-[primitive form](../flan/README.md#expressions), whose result must be a
-`float`.
+A float literal in a program is FVAL1's, a single token.
 
 Because a float is a token, a float literal followed by a getter needs care.
 `1.5.type` is not a step on `1.5` but a single (invalid) number token, as is

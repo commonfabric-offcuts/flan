@@ -16,15 +16,13 @@
  */
 export class ValueFrame {
   /**
-   * @type {string} What is open: `array`, `record`, `instance`, or
-   * `primitive` (a primitive form).
+   * @type {string} What is open: `array`, `record`, or `instance`.
    */
   kind;
 
   /**
    * @type {number} The nesting depth of this container, as the reader counts
-   * it: one more than the frame below it, except that a primitive form and
-   * the container which is its payload count nothing.
+   * it: one more than the frame below it.
    */
   depth;
 
@@ -44,8 +42,8 @@ export class ValueFrame {
   /**
    * @type {number} The parser's count of parts and `void` record entries
    * when this container opened, for telling at its close whether it holds
-   * any, at any depth. For a record, an instance, or a primitive form (an
-   * array keeps {@link #items} instead).
+   * any, at any depth. For a record or an instance (an array keeps
+   * {@link #items} instead).
    */
   nonValues = 0;
 
@@ -88,19 +86,7 @@ export class ValueFrame {
    */
   tag = null;
 
-  /** @type {?string} The primitive type name. For a primitive form. */
-  typeName = null;
-
-  /**
-   * @type {?Token} The payload's first token, for errors: the token after a
-   * `(`, or else the `(`, `[`, or `{`. For an instance or a primitive form.
-   */
-  first = null;
-
-  /**
-   * @type {boolean} Whether a `)` closes the payload. For an instance or a
-   * primitive form.
-   */
+  /** @type {boolean} Whether a `)` closes the payload. For an instance. */
   closeParen = false;
 
   /**

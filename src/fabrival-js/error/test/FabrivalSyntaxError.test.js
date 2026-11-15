@@ -51,11 +51,4 @@ describe('FabrivalSyntaxError', () => {
     expect(caught.column).toBe(4);
     expect(caught.message).toBe('3:4: Expected `,` or `]`.');
   });
-
-  test('a primitive payload error names the type and the problem', () => {
-    expect(() => Fval1Parser.parseOne('##keyPair { algorithm: "a", publicKey: #0x[] }'))
-      .toThrow('Bad payload for `keyPair`: missing property `privateKey`.');
-    expect(() => Fval1Parser.parseOne('##epochNsec(1.5)'))
-      .toThrow('Bad payload for `epochNsec`: expected a value of type `int`; got `float`.');
-  });
 });

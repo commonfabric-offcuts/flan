@@ -214,7 +214,7 @@ describe('parseAll()', () => {
 
   test.each`
     path                               | why
-    ${'fval1/KeyPair/KeyPair-1.txt'}   | ${'an area that is not lowerCamel'}
+    ${'fval1/BigArea/BigArea-1.txt'}   | ${'an area that is not lowerCamel'}
     ${'fval1/key-pair/key-pair-1.txt'} | ${'an area that is not an identifier'}
     ${'fvj1/core/other-1.txt'}         | ${'a name that does not repeat the area'}
     ${'fvj1/core/core.txt'}            | ${'a name with no `-<what>`'}

@@ -57,9 +57,9 @@ describe('StatementTokenizer', () => {
 
   test('reads other text as the ordinary tokenizer does, in either mode', () => {
     for (const lineMode of [true, false]) {
-      expect(tokensOf('#T@1 "x" 1.5 @s ##epochDay', lineMode)).toStrictEqual([
+      expect(tokensOf('#T@1 "x" 1.5 @s #U@1', lineMode)).toStrictEqual([
         'punctuation:#@0', 'word:T@1@1', 'string:"x"@5', 'number:1.5@9',
-        'symbol:@s@13', 'punctuation:##@16', 'word:epochDay@18', 'end:@26'
+        'symbol:@s@13', 'punctuation:#@16', 'word:U@1@17', 'end:@20'
       ]);
       expect(() => tokensOf('a \'', lineMode)).toThrow('1:3: Unexpected character: `\'`.');
       expect(() => tokensOf('a /* c\n', lineMode)).toThrow('1:3: Unterminated block comment.');

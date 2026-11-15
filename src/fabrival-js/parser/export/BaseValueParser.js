@@ -3,9 +3,7 @@ import {
   FabricHash, FabricInstance, FabricInt, FabricNull, FabricRecord,
   FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
-import {
-  FabrivalInternalError, FabrivalSyntaxError, PrimitivePayloadProblem
-} from '@this/error';
+import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { FormatLimits, StringUtil, TagSyntax } from '@this/util';
 
 import { Base64UrlPayload } from '#p/Base64UrlPayload';
@@ -14,7 +12,6 @@ import { HexPayload } from '#p/HexPayload';
 import { HexTokenizer } from '#p/HexTokenizer';
 import { ValueFrame } from '#p/ValueFrame';
 import { BaseParser } from '#x/BaseParser';
-import { PrimitiveFormUtil } from '#x/PrimitiveFormUtil';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {InstanceType<typeof FabricArray.Builder>} ArrayBuilder */
@@ -141,14 +138,10 @@ export class BaseValueParser extends BaseParser {
    *   {@link #_impl_voidEntry} gives for `void`.
    * * `instance`: `[tag, payload]`, the tag a symbol or a part, the payload a
    *   value, a part, or a construction.
-   * * `primitive`: `[typeName, payload]`, the primitive type name a string
-   *   (never a part), the payload a part or a construction, which the
-   *   construction checks against the type (with `PrimitiveFormUtil`) once
-   *   it is evaluated.
    *
    * @abstract
-   * @param {string} type_unused The type: `array`, `record`, `instance`, or
-   *   `primitive`.
+   * @param {string} type_unused The type: `array`, `record`, or
+   *   `instance`.
    * @param {Array<*>} parts_unused The parts, as above.
    * @returns {object} The construction, which must not be a value.
    */
@@ -158,21 +151,17 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Parses what the grammar admits, beyond FVAL1, between the parentheses
-   * of the payload of an instance, `#<tag>(...)`, or a primitive form,
-   * `##<name>(...)`, after the `(`, which has just been read, through the
-   * `)`. A grammar which admits nothing more leaves this unimplemented: this
-   * default returns `null`, and the parentheses then hold a value, as in
-   * FVAL1.
+   * of the payload of an instance, `#<tag>(...)`, after the `(`, which has
+   * just been read, through the `)`. A grammar which admits nothing more
+   * leaves this unimplemented: this default returns `null`, and the
+   * parentheses then hold a value, as in FVAL1.
    *
-   * @param {string} position_unused The position: `instancePayload` or
-   *   `primitivePayload`.
    * @returns {?BaseFabricValue|object} The payload: a value, if what was
    *   read denotes one as it stands; else a part (see
-   *   {@link #_impl_parsePart}), which makes the instance or primitive form
-   *   a construction. Or `null` if the grammar admits nothing more, with
-   *   nothing more consumed.
+   *   {@link #_impl_parsePart}), which makes the instance a construction. Or
+   *   `null` if the grammar admits nothing more, with nothing more consumed.
    */
-  _impl_parseParenthesizedPayload(position_unused) {
+  _impl_parseParenthesizedPayload() {
     return null;
   }
 
@@ -181,10 +170,9 @@ export class BaseValueParser extends BaseParser {
    * of a compound literal where the next token is a `(`, which has just been
    * read. The positions: `element` (an array element), `holeCount` (the
    * count of a `void * <N>`), `recordKey`, `recordValue`, and `instanceTag`.
-   * (The payload in parentheses of an instance or a primitive form has a
-   * hook of its own, {@link #_impl_parseParenthesizedPayload}.) A primitive
-   * form's type name is not such a position, and nothing in a `blob` or
-   * `hash` value is. A grammar which admits no parts leaves this
+   * (The payload in parentheses of an instance has a hook of its own,
+   * {@link #_impl_parseParenthesizedPayload}.) Nothing in a `blob` or `hash`
+   * value is such a position. A grammar which admits no parts leaves this
    * unimplemented: this default returns `null`, and the `(` is
    * then the syntax error it would be with no such hook.
    *
@@ -352,10 +340,6 @@ export class BaseValueParser extends BaseParser {
             : this.#beginInstance(token, stack);
         }
 
-        case '##': {
-          return this.#beginPrimitiveForm(token, stack);
-        }
-
         case '(': {
           return this.#partOrMismatch(position, token, 'a value');
         }
@@ -395,8 +379,7 @@ export class BaseValueParser extends BaseParser {
    * Gets the depth of a container (an array, a record, or an instance) about to
    * open inside the innermost open one, if any, throwing a syntax error if it
    * would be deeper than `FormatLimits.MAX_DEPTH`. It is one level deeper than
-   * the container it is in, except that the payload of a primitive form adds
-   * nothing.
+   * the container it is in.
    *
    * @param {Token} open The container's opening token.
    * @param {Array<ValueFrame>} stack The open containers.
@@ -410,9 +393,7 @@ export class BaseValueParser extends BaseParser {
 
     const outer = stack[stack.length - 1];
 
-    if (outer.kind === 'primitive') {
-      return outer.depth;
-    } else if (outer.depth === FormatLimits.MAX_DEPTH) {
+    if (outer.depth === FormatLimits.MAX_DEPTH) {
       throw FabrivalSyntaxError.nestingTooDeep(
         FormatLimits.MAX_DEPTH, open.location);
     }
@@ -962,14 +943,13 @@ export class BaseValueParser extends BaseParser {
     frame.tag       = this.#tagFrom(this._prot_next(), false);
     stack.push(frame);
 
-    return this.#payloadAt(frame, 'instancePayload', stack);
+    return this.#payloadAt(frame, stack);
   }
 
   /**
-   * Checks that the token after a marker (an instance's `#` or a primitive
-   * form's `##`) begins right after it, with no whitespace or comment
-   * between, or throws the `Expected` error for what must follow, located
-   * just past the marker.
+   * Checks that the token after a marker (an instance's `#`) begins right
+   * after it, with no whitespace or comment between, or throws the `Expected`
+   * error for what must follow, located just past the marker.
    *
    * @param {Token} marker The marker token.
    * @param {string} what What must follow, for the error.
@@ -984,55 +964,46 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Reads the start of the payload that instances and primitive forms share,
-   * after the tag or name: either in parentheses, `(<payload>)` (a value, or
-   * what the grammar admits there instead; see
-   * {@link #_impl_parseParenthesizedPayload}), or an array or record literal
-   * written directly, with whitespace optional before the `(`, `[`, or `{`.
+   * Reads the start of an instance's payload, after the tag: either in
+   * parentheses, `(<payload>)` (a value, or what the grammar admits there
+   * instead; see {@link #_impl_parseParenthesizedPayload}), or an array or
+   * record literal written directly, with whitespace optional before the
+   * `(`, `[`, or `{`.
    *
-   * @param {ValueFrame} frame The instance or primitive form.
-   * @param {string} position The position, for the grammar's hook:
-   *   `instancePayload` or `primitivePayload`.
+   * @param {ValueFrame} frame The instance.
    * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The instance or primitive form, finished (when the grammar
-   *   admitted what is in the parentheses), or {@link #PARSE_VALUE}.
+   * @returns {*} The instance, finished (when the grammar admitted what is in
+   *   the parentheses), or {@link #PARSE_VALUE}.
    */
-  #payloadAt(frame, position, stack) {
+  #payloadAt(frame, stack) {
     const open = this._prot_next();
 
     if (open.isPunctuation('[') || open.isPunctuation('{')) {
-      frame.first = open;
       frame.token = open;
       return BaseValueParser.#PARSE_VALUE;
     } else if (!open.isPunctuation('(')) {
       throw this._prot_mismatch(open, '`(`, `[`, or `{`');
     }
 
-    const admitted = this._impl_parseParenthesizedPayload(position);
+    const admitted = this._impl_parseParenthesizedPayload();
 
     if (admitted !== null) {
       if (!(admitted instanceof BaseFabricValue)) {
         this.#nonValueCount++;
       }
 
-      frame.first = open;
       return this.#payloadEnd(frame, admitted, stack);
     }
 
-    const first = this._prot_next();
-
-    frame.first      = first;
     frame.closeParen = true;
-    frame.token      = first;
+    frame.token      = this._prot_next();
     return BaseValueParser.#PARSE_VALUE;
   }
 
   /**
-   * Finishes an instance or a primitive form, given its payload, closing it.
-   * A primitive form with no parts in it is the value its payload denotes,
-   * checked against its type with `PrimitiveFormUtil`.
+   * Finishes an instance, given its payload, closing it.
    *
-   * @param {ValueFrame} frame The instance or primitive form.
+   * @param {ValueFrame} frame The instance.
    * @param {*} payload The payload: a value, a part, or a construction.
    * @param {Array<ValueFrame>} stack The open containers.
    * @returns {BaseFabricValue|object} The value, or the construction.
@@ -1040,33 +1011,18 @@ export class BaseValueParser extends BaseParser {
   #payloadEnd(frame, payload, stack) {
     stack.pop();
 
-    if (frame.kind === 'instance') {
-      return (this.#nonValueCount === frame.nonValues)
-        ? new FabricInstance(
-          /** @type {FabricSymbol} */ (frame.tag),
-          /** @type {BaseFabricValue} */ (payload))
-        : this._impl_construct('instance', [frame.tag, payload]);
-    } else if (this.#nonValueCount !== frame.nonValues) {
-      return this._impl_construct('primitive', [frame.typeName, payload]);
-    }
-
-    const result = PrimitiveFormUtil.valueFrom(
-      /** @type {string} */ (frame.typeName),
-      /** @type {BaseFabricValue} */ (payload));
-
-    if (result instanceof PrimitivePayloadProblem) {
-      throw FabrivalSyntaxError.badPrimitivePayload(
-        result, /** @type {Token} */ (frame.first).location);
-    }
-
-    return result;
+    return (this.#nonValueCount === frame.nonValues)
+      ? new FabricInstance(
+        /** @type {FabricSymbol} */ (frame.tag),
+        /** @type {BaseFabricValue} */ (payload))
+      : this._impl_construct('instance', [frame.tag, payload]);
   }
 
   /**
-   * Gives an open instance or primitive form the payload just parsed for it,
-   * after which only the `)` of a payload in parentheses remains.
+   * Gives an open instance the payload just parsed for it, after which only
+   * the `)` of a payload in parentheses remains.
    *
-   * @param {ValueFrame} frame The instance or primitive form.
+   * @param {ValueFrame} frame The instance.
    * @param {*} payload The payload: a value, a part, or a construction.
    * @param {Array<ValueFrame>} stack The open containers.
    * @returns {BaseFabricValue|object} The value, or the construction.
@@ -1077,63 +1033,6 @@ export class BaseValueParser extends BaseParser {
     }
 
     return this.#payloadEnd(frame, payload, stack);
-  }
-
-  /**
-   * Begins a primitive form, `##<name>(<payload>)` (or with an array or record
-   * payload written directly, as an instance's may be), after its `##`, which
-   * the name must immediately follow. The data model decides which types have
-   * the form (each class's `HAS_PRIMITIVE_FORM`, through the type registry);
-   * there is no list here. For a type with a direct syntax, the payload must be
-   * a value of that type and is the result; for the primitive-only types, the
-   * payload is an `int` or a record of the shape the manual gives for that
-   * type (`PrimitiveFormUtil` defines which). The payload is read as an
-   * instance's is, parts and all; the name is not a value position. A primitive
-   * form with parts is a construction, whose payload is checked when it is
-   * evaluated. Neither the form nor the container that is its payload is a
-   * level of nesting.
-   *
-   * @param {Token} marker The `##` token.
-   * @param {Array<ValueFrame>} stack The open containers.
-   * @returns {*} The value or construction, finished, or {@link #PARSE_VALUE}.
-   */
-  #beginPrimitiveForm(marker, stack) {
-    const what = 'a primitive type name';
-
-    this.#expectAdjacent(marker, what);
-
-    const nameToken = this._prot_next();
-    let   typeName;
-
-    switch (nameToken.kind) {
-      case 'word': {
-        typeName = nameToken.text;
-        break;
-      }
-
-      case 'string': {
-        typeName = nameToken.value;
-        break;
-      }
-
-      default: {
-        throw this._prot_mismatch(nameToken, what);
-      }
-    }
-
-    if (!BaseFabricValue.hasPrimitiveForm(typeName)) {
-      throw FabrivalSyntaxError.notPrimitiveTypeName(
-        typeName, nameToken.location);
-    }
-
-    const depth = (stack.length === 0) ? 0 : stack[stack.length - 1].depth;
-    const frame = new ValueFrame('primitive', depth);
-
-    frame.nonValues = this.#nonValueCount;
-    frame.typeName  = typeName;
-    stack.push(frame);
-
-    return this.#payloadAt(frame, 'primitivePayload', stack);
   }
 
   /**

@@ -38,7 +38,6 @@ The quoted forms have no length limit of their own.
 | An `int` has arbitrary precision: no fixed width and no overflow. | [`int`](./data-model/int.md#overview-and-semantics) |
 | A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to `1.7976931348623157e+308`, plus `-0.`, the infinities, and `nan`. | [`float`](./data-model/float.md#overview-and-semantics) |
 | An FVAL1 float literal that would round to an infinity, or a nonzero one that would round to zero, is a syntax error. | [`float`](./data-model/float.md#fval1-syntax) |
-| The four temporal types hold an `int` count with no fixed range. | [`epochNsec`](./data-model/epochNsec.md#overview-and-semantics), [`epochDay`](./data-model/epochDay.md#overview-and-semantics), [`durationNsec`](./data-model/durationNsec.md#overview-and-semantics), [`durationDay`](./data-model/durationDay.md#overview-and-semantics) |
 | A hole run `void * <N>` has `<N>` of at least 1, with no maximum. | [`array`](./data-model/array.md#fval1-syntax) |
 | A JSON number too large in magnitude for a double is a syntax error, and one too small rounds to zero. | [JSON reading](./formats/json.md#reading) |
 | An FVJ1 number too large for a double is a syntax error, as is the number `-0`. | [FVJ1 reading](./formats/fvj1.md#reading) |
@@ -66,7 +65,7 @@ The quoted forms have no length limit of their own.
 | Base64 digits are canonical: URL-safe alphabet, no padding, leftover bits zero, never one more than a multiple of four. | [`blob`](./data-model/blob.md#fval1-syntax), [`hash`](./data-model/hash.md#fval1-syntax) |
 | An FVJ1 base64url state may carry RFC 4648 padding, exactly as that RFC writes it, and is otherwise canonical. | [FVJ1 reading](./formats/fvj1.md#reading) |
 | A `hash` payload is at least one byte. | [`hash`](./data-model/hash.md#fval1-syntax) |
-| A `keyPair` algorithm is a non-empty string. | [`keyPair`](./data-model/keyPair.md#fval1-syntax) |
+| A `KeyPair@1` algorithm is a non-empty string, where FVJ1 and `fid1` take one. | [Standard instance tags](./data-model/standard-instance-tags.md#keypair1) |
 
 ### Structures
 
@@ -115,12 +114,14 @@ alike (see [nesting depth](#nesting-depth)).
 
 * **Reading text.** FVAL1, FVJ1, JSON, and JSONC text is read to 512 levels of
   nesting, counted as levels of the value: each array, record, and instance is a
-  level, so an instance whose payload is an array or a record is two. In FVAL1,
-  a primitive form and the container that is its payload are none; in FVJ1, an
-  escape (`/object`, `/quote`), a `/hole` entry, and a standard type's state are
-  none, so a value's JSON can nest deeper than the value. Text nested deeper is
-  a syntax error, located at the token where the level past the limit begins (in
-  FVJ1, the `[` or `{` where that value's text starts):
+  level, so an instance whose payload is an array or a record is two. In FVJ1,
+  an escape (`/object`, `/quote`), a `/hole` entry, and a standard type's state
+  (that of a standard instance tag included) are none, so a value's JSON can
+  nest deeper than the value, and an instance under a standard instance tag
+  is no level of FVJ1 text, though it and a record payload are two of FVAL1.
+  Text nested deeper is a syntax error, located at the token where the level
+  past the limit begins (in FVJ1, the `[` or `{` where that value's text
+  starts):
   `Nesting too deep: more than 512 levels.` FVJ1 text whose JSON nests deeper
   than any value of 512 levels needs (1,026 levels) is the same syntax error,
   reported as the JSON is read and located where it passes that. The readers

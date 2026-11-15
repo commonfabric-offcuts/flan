@@ -90,10 +90,7 @@ $ fvi <<<'"\u{0}\u{7F}"'
 
 A string literal in a program is FVAL1's, a single token, and its text is
 never a value position: a string has no interpolation, and a `(` inside the
-quotes is just a character. Flan adds only what it adds for every primitive:
-the payload of a `##string` primitive form may be an expression, as for every
-[primitive form](../flan/README.md#expressions), whose result must be a
-`string`.
+quotes is just a character.
 
 Flan uses the string syntax in places of its own, each time with the
 string's content as what is meant: a quoted member name after a `.`

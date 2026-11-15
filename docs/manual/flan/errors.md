@@ -40,9 +40,7 @@ Text is read as a sequence of **tokens**, and a syntax error is about a token
 (or about the end of the text, where a token was required). The tokens of
 ordinary syntax are:
 
-* Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`,
-  and the two-character token `##`. It is one token wherever it appears, so
-  `###` is `##` and then `#`.
+* Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`.
 * A number: the longest run of digits, letters, `_`, `.`, `+`, and `-`
   starting with a digit, a sign, or a `.` followed by a digit (plus a sign
   right after a decimal exponent's `e`). It is classified afterward, so `1x`
@@ -118,9 +116,8 @@ it reports depends on whether a token is present in its place:
 * `Expected <what>.` -- Nothing is present: the text ends where something is
   required (or, in an expression list, a line break ends the expression
   there). Also used for the cases of something missing right after a
-  marker (after `@` in a symbol, after `#` in an instance, after `##` in a
-  primitive form, and after `\u`), where the text that follows is not what
-  the marker needs.
+  marker (after `@` in a symbol, after `#` in an instance, and after `\u`),
+  where the text that follows is not what the marker needs.
 
 `<what>` is drawn from one list of phrases, given in the catalog, so that the
 two messages name the same things in the same words.
@@ -149,12 +146,11 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` `,` or `]` `` -- after an array element, when neither follows.
   * `` `,` or `}` `` -- after a record property, when neither follows.
   * `` `:` `` -- after a record key, or after a hash tag which is a string.
-  * `` `(`, `[`, or `{` `` -- after an instance tag or a primitive form's
-    type name, where the payload begins.
-  * `` `)` `` -- after the payload in parentheses of an instance or a
-    primitive form, in FVAL1. (In a program, those parentheses hold an
-    expression, which ends as a parenthesized expression does, with
-    `` `[`, `.`, or `)` ``.)
+  * `` `(`, `[`, or `{` `` -- after an instance tag, where the payload
+    begins.
+  * `` `)` `` -- after the payload in parentheses of an instance, in FVAL1.
+    (In a program, those parentheses hold an expression, which ends as a
+    parenthesized expression does, with `` `[`, `.`, or `)` ``.)
   * `` `]` `` -- after a bracket-form key in an expression.
   * `` `,` or `)` `` -- after a method argument in an expression, when
     neither follows.
@@ -182,10 +178,6 @@ between the backticks instead, so a string shows with its double quotes, as in
     instance's `#`, it is `Expected a tag.` located just past the `#`
     whenever whitespace or a comment comes next, whatever follows, since the
     tag must immediately follow the `#` (as with the symbol case above).
-  * `a primitive type name` -- after a primitive form's `##`. Whenever
-    whitespace or a comment comes next, it is `Expected a primitive type
-    name.` located just past the `##`, whatever follows, since the name must
-    immediately follow the `##`, as an instance's tag follows its `#`.
   * `` `[` `` -- after the base of a `blob` or `hash` value.
   * `` hex digits, a tag, or `]` `` -- first inside the brackets of a value
     in hex (`#0x[...]`), when what is there begins none of those.
@@ -306,37 +298,6 @@ Each of these is located at the start of the offending token.
   * `Padding is not allowed.` -- the payload contains `=`.
   * `Invalid base64url length.` -- the length is 1 more than a multiple of 4.
   * `Non-canonical base64url: leftover bits are not zero.`
-* `Not a primitive type name: `<name>`.` -- The name after the `##` of a
-  primitive form (`##<name>(...)`) is not one of the sixteen primitive type
-  names (case matters; a version suffix such as `epochDay@1` is not a type
-  name). Located at the name.
-
-#### Primitive form payloads
-
-Each of these is located at the start of the payload: the first token inside
-its parentheses, or the `[` or `{` of an array or record payload written
-directly. `<type>` is the primitive type name as written.
-
-* `Bad payload for `<type>`: expected a value of type `<expected>`; got
-  `<actual>`.` -- The payload is of the wrong type: not the type itself for a
-  type with direct syntax, not `int` for a temporal type, not `record` for
-  `keyPair` or `unavailable`.
-* `Bad payload for `<type>`: missing property `<key>`.` -- A required property
-  of a record payload is absent.
-* `Bad payload for `<type>`: unexpected property `<key>`.` -- A record payload
-  has a property the type does not allow.
-* `Bad payload for `<type>`: `<key>` must be a value of type `<expected>`; got
-  `<actual>`.` -- A record payload property has the wrong type.
-* `Bad payload for `<type>`: `<key>` must be non-empty.` -- A `keyPair` whose
-  `algorithm` is the empty string.
-* `Bad payload for `<type>`: <reason>` -- The parts of an `unavailable` are
-  each well-formed but do not go together. `<reason>` is one of:
-  * `Unknown unavailable reason: `<reason>`.`
-  * `Unknown unavailable error kind: `<kind>`.`
-  * `Unavailable reason `error` requires an error kind.`
-  * `Unavailable reason `<reason>` does not take an error kind.`
-  * `Unavailable reason `<reason>` does not take an error message.`
-
 ## JSON syntax errors
 
 Text read as [JSON or JSONC](../formats/json.md), or as
@@ -401,10 +362,10 @@ The messages particular to FVJ1, on top of JSON's:
     `` Invalid base64url character: `<char>`. ``, and
     `Non-canonical base64url: leftover bits are not zero.`
   * `an integer needs at least one byte.` and `integer bytes are not minimal.`
-  * The `unavailable` vocabulary and pairing rules, in the same words as the
-    [primitive form payload](#primitive-form-payloads) reasons: `` Unknown
-    unavailable reason: `<reason>`. ``, `` Unknown unavailable error kind:
-    `<kind>`. ``, `` Unavailable reason `error` requires an error kind. ``,
+  * The `Unavailable@1` vocabulary and pairing rules, in the same words as
+    the [payload problems](#payload-problems): `` Unknown unavailable
+    reason: `<reason>`. ``, `` Unknown unavailable error kind: `<kind>`. ``,
+    `` Unavailable reason `error` requires an error kind. ``,
     `` Unavailable reason `<reason>` does not take an error kind. ``, and
     `` Unavailable reason `<reason>` does not take an error message. ``.
 
@@ -442,11 +403,11 @@ In <part> `<text>`: <message>
 ```
 
 `<part>` names the position the part is at: `array element`, `hole count`,
-`record key`, `record value`, `instance tag`, `instance payload`, or
-`primitive form payload`. `<text>` is the part's source text as written, from
-its `(` through its `)`. `<message>` is the error in the part's
-expression, with its own `In step` or `In <part>` wrapper if it has one, or one
-of the part entries in the catalog below. So `[(value[5])]` against `[1]`
+`record key`, `record value`, `instance tag`, or `instance payload`. `<text>`
+is the part's source text as written, from its `(` through its `)`.
+`<message>` is the error in the part's expression, with its own `In step` or
+`In <part>` wrapper if it has one, or one of the part entries in the catalog
+below. So `[(value[5])]` against `[1]`
 reports `` In array element `(value[5])`: In step `[5]`: Index 5 out of range
 (length 1). `` A construction as a method argument is part of that step, so its
 error is wrapped in the step's as well.
@@ -473,9 +434,6 @@ error is wrapped in the step's as well.
 * `Record keys are strings; got a key of type `<keyType>`.` -- A bracket-form
   step on a record whose key is not a string.
 * `No such key: `<key>`.` -- A string key not present in the record.
-* `Cannot get `.errorKind` of an `unavailable` with reason `<reason>`.` -- The
-  value's reason is not `error`, so it carries no kind.
-* `Cannot get `.errorMessage` of an `unavailable` that carries no message.`
 * `Cannot call `.<name>()` on a value of type `<type>`.` -- A method-form
   step whose `<name>` is not a method the value's type has. (As with getters,
   a method exists only as a type's method; a getter's name in method form,
@@ -496,6 +454,11 @@ error is wrapped in the step's as well.
 * `Cannot hash a value of type `<type>` with `<name>`.` -- `.hashUsing()` (or
   `.hash`, with that default) on a value the algorithm is not defined for,
   as `sha256` is defined only for `blob`.
+* `Cannot hash an instance tagged `<tag>` with `fid1`: <problem>` --
+  `.hashUsing(@fid1)` (or `.hash`, with that default) on a value which is, or
+  holds, an instance under a [standard instance
+  tag](../data-model/standard-instance-tags.md) whose payload the tag does
+  not take. `<problem>` is one of the [payload problems](#payload-problems).
 * `<Part> must be a value of type `<expected>`; got `<actual>`.` -- A part
   of a construction whose result is of a type its position does not take.
   `<Part>` is the position's name with its first letter capitalized, and
@@ -506,14 +469,6 @@ error is wrapped in the step's as well.
 * `Hole count must be a positive integer.` -- A construction's hole count
   which is an `int` less than 1. (The same text is the syntax error for a
   literal count.)
-* `Bad payload for `<type>`: ...` -- A primitive form with parts whose
-  payload, once evaluated, is not one its type takes. The text is that of
-  the syntax error a literal primitive form with the same payload has (see
-  [Primitive form payloads](#primitive-form-payloads)), with no location:
-  `##epochDay(value)` against `"x"` reports ``Bad payload for `epochDay`:
-  expected a value of type `int`; got `string`.`` An error inside the
-  payload's own expression is wrapped as any part's is, as
-  `` In primitive form payload `(...)`: ... ``.
 
 ### FVAL1 encoding errors
 
@@ -540,10 +495,40 @@ with a tag the format cannot carry. The message has no `In step` prefix:
   of FVJ1's own forms (`hole`, `object`, `quote`), having no version, are errors
   this way, and so are the [runtime library](../runtime)'s values.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
-  the standard types, which read back as that type rather than as an instance.
+  the standard types that stand for another type here (`BigInt@1`,
+  `Bytes@1`, `Hash@1`, `SpecialNumber@1`, `Symbol@1`, and `Undefined@1`),
+  which read back as a value of that type rather than as an instance.
+* `` Cannot write an instance tagged `<tag>` as FVJ1: <problem> `` -- The tag
+  is one of the [standard instance
+  tags](../data-model/standard-instance-tags.md), whose instances FVJ1 writes
+  as the tag's state, and the payload is not one the tag takes. `<problem>`
+  is one of the [payload problems](#payload-problems).
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
   outside the [tag syntax](../data-model/README.md#tags), as for
   FVAL1 above.
+
+#### Payload problems
+
+What is wrong with the payload of an instance under a [standard instance
+tag](../data-model/standard-instance-tags.md), as the FVJ1 encoding error and
+the [hashing error](#runtime-error-catalog) above state it. The payload is
+checked in this order, and the first problem found is the one reported: its
+type; each property, in key order, for whether the tag allows it and then for
+its type; each required property, for its presence; `algorithm`, for being
+non-empty; and then, for `Unavailable@1`, the reason, the error kind, and
+which properties go with the reason. The problems:
+
+* `` expected a value of type `<expected>`; got `<actual>`. `` -- The payload
+  is not of the type the tag takes, `int` or `record`.
+* `` unexpected property `<key>`. ``
+* `` `<key>` must be a value of type `<expected>`; got `<actual>`. ``
+* `` missing property `<key>`. ``
+* `` `<key>` must be non-empty. `` -- An empty `KeyPair@1` algorithm.
+* `` Unknown unavailable reason: `<reason>`. ``
+* `` Unavailable reason `error` requires an error kind. ``
+* `` Unknown unavailable error kind: `<kind>`. ``
+* `` Unavailable reason `<reason>` does not take an error kind. ``
+* `` Unavailable reason `<reason>` does not take an error message. ``
 
 ### JSON encoding errors
 
@@ -553,8 +538,8 @@ has no `In step` prefix:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
-  `hash`, `instance` (the [runtime library](../runtime)'s values included),
-  and the primitive types.
+  `hash`, and `instance` (the [runtime library](../runtime)'s values
+  included).
 * `` Cannot write the float `<spelling>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
 * `Cannot write an array with holes as JSON.`

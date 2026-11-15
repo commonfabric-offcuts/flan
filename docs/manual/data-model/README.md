@@ -21,6 +21,8 @@ each type's page lists.
 Contents:
 
 * The type pages, listed under [Types](#types).
+* [Standard instance tags](./standard-instance-tags.md): the six tags of the
+  `labs` data model whose instances FVJ1 and `fid1` give forms of their own.
 * [Hashing](./hashing.md): `.hash` and `.hashUsing()`, and the hash
   algorithms.
 
@@ -43,20 +45,14 @@ Contents:
 * [`array`](array.md) -- `[1, "x", null]`
 * [`blob`](blob.md) -- `#0x[01ab9927 5678]`
 * [`boolean`](boolean.md) -- `true`
-* [`durationDay`](durationDay.md) -- `##durationDay(90)`
-* [`durationNsec`](durationNsec.md) -- `##durationNsec(1_500_000_000)`
-* [`epochDay`](epochDay.md) -- `##epochDay(20000)`
-* [`epochNsec`](epochNsec.md) -- `##epochNsec(1700000000000000000)`
 * [`float`](float.md) -- `3.14159`
 * [`hash`](hash.md) -- `#0b64[md5: CY9rzUYh03PK3k6DJie09g]`
 * [`instance`](instance.md) -- `#MyType@123 { x: 876 }`
 * [`int`](int.md) -- `76543`
-* [`keyPair`](keyPair.md) -- `##keyPair { algorithm: "Ed25519", ... }`
 * [`null`](null.md) -- `null`
 * [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
 * [`string`](string.md) -- `"I am stringy!"`
 * [`symbol`](symbol.md) -- `@MySymbol`
-* [`unavailable`](unavailable.md) -- `##unavailable { reason: "pending" }`
 * [`undefined`](undefined.md) -- `undefined`
 
 Taken together, these cover:
@@ -69,11 +65,11 @@ Taken together, these cover:
 * A general `instance` type, which is meant to be a catch-all for type-tagged
   data (which isn't mistaken for any other type), and a `hash` type for the
   common special case of a tagged digest.
-* The remaining primitive types of the Fabric data model: the temporal
-  quantities `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`, plus
-  `keyPair` and `unavailable`. These have no syntax of their own; they are
-  written in the [primitive form](#primitives-and-the-primitive-form) described
-  below.
+* Through `instance`, the other kinds of value of the Fabric data model (the
+  temporal quantities, key pairs, and markers of unavailable data), each as
+  an instance under one of the [standard instance
+  tags](standard-instance-tags.md): `#EpochDay@1(20000)`,
+  `#Unavailable@1 { reason: "pending" }`.
 
 Other sensible basic types may be added over time. See
 [Future types](#future-types) below.
@@ -219,61 +215,12 @@ tag that departs from a convention like any other.
   with a version is still a type tag, and may reach an interchange format.
   This implementation's use of the prefix is
   [the `core.` namespace](instance.md#the-core-namespace).
-
-### Primitives and the primitive form
-
-Every type other than `array`, `record`, and `instance` is a **primitive**: a
-value with no elements or properties of its own, whatever its internal
-structure. (`hash` and `keyPair` have parts, but no accessor reaches into them
-the way `[key]` reaches into a record.)
-
-Any primitive can be written in the **primitive form**, which names the type
-explicitly and then gives a payload, in the same shape an
-[`instance`](instance.md) takes, with `##` where an instance has `#`:
-
-```
-primitiveForm ::= "##" typeName formPayload
-formPayload   ::= "(" value ")" | array | record
-typeName      ::= "blob" | "boolean" | "durationDay" | "durationNsec"
-                | "epochDay" | "epochNsec" | "float" | "hash" | "int"
-                | "keyPair" | "null" | "string" | "symbol" | "unavailable"
-                | "undefined"
-```
-
-* `##` is a token of its own, distinct from an instance's `#`: `#epochDay(7)` is
-  an instance tagged `epochDay` (a syntax error in FVAL1, since the tag has no
-  version), and `##epochDay(7)` is an `epochDay`.
-* The type name immediately follows the `##`, with no whitespace or comment
-  between, as an instance's tag follows its `#`: `## epochDay(1)` is a syntax
-  error. It is one of the names above, written exactly as shown; any other
-  name, including `array`, `record`, and `instance`, is a syntax error. For
-  regularity with tags, the name may also be a quoted string
-  (`##"epochDay"(1)`), though since every type name fits the unquoted syntax
-  there is never a reason to write it so, and output never does.
-* The payload is a value whose syntax depends on the type, in parentheses; or,
-  when it is an [`array`](array.md) or a [`record`](record.md), written right
-  after the name with its own brackets, as an instance's may be:
-  `##keyPair { ... }` is `##keyPair({ ... })`. Whitespace and comments
-  between the name and the `(`, `[`, or `{` are optional.
-* For a type that has its own direct syntax, the payload is simply a value of
-  that type, so the primitive form is a long-hand spelling of the same value:
-  `##int(1234)` is `1234`, `##string("x")` is `"x"`, and `##blob(#0x[01])` is
-  `#0x[01]`. A payload of the wrong type (`##int(1.5)`) is a syntax error. For
-  the types that have no direct syntax, each type's page states what its
-  payload looks like.
-
-The primitive form exists for two reasons. First, it is the only spelling of
-the primitive types that have no direct syntax. Second, it gives every
-primitive a spelling that names its type, which leaves room for alternative
-"spellings" of a type's values to be defined later inside the form, without
-touching the rest of the syntax.
-
-On output, a type that has a direct syntax is always written in that syntax,
-never in the primitive form, and a type that has only the primitive form is
-written in it, laid out as an instance is; each type's page gives the
-details. In a Flan program, a primitive form's payload is read as an
-instance's is, an expression in its parentheses, as the
-[Flan](../flan/README.md#expressions) chapter describes.
+* Six of the data model's type tags, the [standard instance
+  tags](standard-instance-tags.md) (`EpochNsec@1`, `EpochDay@1`,
+  `DurationNsec@1`, `DurationDay@1`, `KeyPair@1`, and `Unavailable@1`), name
+  kinds of value that are instances here. FVJ1 and the `fid1` hash give an
+  instance under one of them a form of its own; to every other format, and to
+  Flan, they are tags like any other.
 
 ## Accessors
 
@@ -291,10 +238,9 @@ runtime error. An accessor means the same wherever it applies:
   array, a string, or a `blob`.
 * `.size` is the count of elements in a value that has a variable number of
   them, ordered or not: a record, an array, a string, or a `blob`.
-* `.tag` and `.payload` are the parts of a tagged value, and the types that
-  have parts of their own get them through accessors named for the parts, as
-  if they had a syntax of their own (`.value`, `.algorithm`, `.source`, and so
-  on).
+* `.tag` and `.payload` are the parts of an instance, and the other types
+  that have parts get them through accessors named for the parts (a `hash`'s
+  `.tag` and `.blob`, a `symbol`'s `.string`).
 
 Every accessor yields a value, so a step can always be followed by another.
 
@@ -303,13 +249,10 @@ Every accessor yields a value, so a step can always be followed by another.
 Every type has these three:
 
 * `.type` -- The name of the value's type, as a [`symbol`](symbol.md): one of
-  `@array`, `@blob`, `@boolean`, `@durationDay`, `@durationNsec`,
-  `@epochDay`, `@epochNsec`, `@float`, `@hash`, `@instance`, `@int`,
-  `@keyPair`, `@null`, `@record`, `@string`, `@symbol`, `@unavailable`, or
-  `@undefined`. `.type.string` gets the name as a string.
-  The type of an instance is `@instance` and not its tag, and the type of a
-  primitive written in primitive form is the type named in the form
-  (`##epochDay(7).type` is `@epochDay`).
+  `@array`, `@blob`, `@boolean`, `@float`, `@hash`, `@instance`, `@int`,
+  `@null`, `@record`, `@string`, `@symbol`, or `@undefined`. `.type.string`
+  gets the name as a string. The type of an instance is `@instance` and not
+  its tag.
 * `.hash` -- The value's hash under the default hash algorithm, as a `hash`
   value.
 * `.hashUsing(<algorithm>)` -- The value's hash under the named algorithm, a
@@ -328,20 +271,14 @@ default algorithm, and how each algorithm hashes each type.
 | `array`        | yes     | yes       | yes     |                       |
 | `blob`         | yes     | yes       | yes     |                       |
 | `boolean`      |         |           |         |                       |
-| `durationDay`  |         |           |         | `.value`              |
-| `durationNsec` |         |           |         | `.value`              |
-| `epochDay`     |         |           |         | `.value`              |
-| `epochNsec`    |         |           |         | `.value`              |
 | `float`        |         |           |         |                       |
 | `hash`         |         |           |         | `.tag`, `.blob`       |
 | `instance`     |         |           |         | `.tag`, `.payload`    |
 | `int`          |         |           |         |                       |
-| `keyPair`      |         |           |         | `.algorithm`, `.publicKey`, `.privateKey` |
 | `null`         |         |           |         |                       |
 | `record`       | yes     |           | yes     |                       |
 | `string`       | yes     | yes       | yes     | `.displayWidth`       |
 | `symbol`       |         |           |         | `.string`             |
-| `unavailable`  |         |           |         | `.reason`, `.errorKind`, `.errorMessage` |
 | `undefined`    |         |           |         |                       |
 
 Every type additionally has the universal accessors `.type`, `.hash`, and

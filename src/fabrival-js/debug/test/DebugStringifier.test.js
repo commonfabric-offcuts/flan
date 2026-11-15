@@ -37,7 +37,7 @@ describe('DebugStringifier', () => {
   test('is FVAL1 wherever FVAL1 can write the value', () => {
     const value = Fval1Parser.parseOne(
       '{ a: [1, "x", #T@1(@s), void * 2], b: #0b64 [fid1: AQ],'
-      + ' c: ##epochDay(7), d: #0x [0102], e: #widget@1(1.) }');
+      + ' c: #EpochDay@1(7), d: #0x [0102], e: #widget@1(1.) }');
 
     for (const format of DebugStringifier.FORMATS) {
       expect(DebugStringifier.stringify(value, format))
@@ -58,7 +58,7 @@ describe('DebugStringifier', () => {
     expect(parsed('#"a@1.b"(1)')).toBe('#"a@1.b"(1)');
     expect(parsed('#"Odd Tag"(1)')).toBe('#"Odd Tag"(1)');
     expect(parsed('#""(1)')).toBe('#""(1)');
-    expect(parsed('#"/epochDay"(1)')).toBe('#"/epochDay"(1)');
+    expect(parsed('#"/x"(1)')).toBe('#"/x"(1)');
     expect(parsed('#0b64 ["x-y": AQ]')).toBe('#0b64["x-y":AQ]');
     expect(parsed('#0b64 ["a.b": AQ]')).toBe('#0b64[a.b:AQ]');
     expect(parsed('#0b64 ["a b\\n": AQ]')).toBe('#0b64["a b\\n":AQ]');

@@ -28,27 +28,13 @@ describe('BaseFabricValue', () => {
     expect(() => new BaseFabricValue()).toThrow(FabrivalArgumentError);
   });
 
-  test('knows all eighteen types', () => {
+  test('knows all twelve types', () => {
     expect(BaseFabricValue.typeNames).toStrictEqual([
-      'array', 'blob', 'boolean', 'durationDay', 'durationNsec', 'epochDay', 'epochNsec', 'float', 'hash',
-      'instance', 'int', 'keyPair', 'null', 'record', 'string', 'symbol', 'unavailable', 'undefined'
+      'array', 'blob', 'boolean', 'float', 'hash', 'instance', 'int', 'null',
+      'record', 'string', 'symbol', 'undefined'
     ]);
     expect(BaseFabricValue.classForTypeName('string')).toBe(FabricString);
     expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(FabrivalArgumentError);
-  });
-
-  test('every registered type has the primitive form unless its class opts out', () => {
-    // Derived from the registry: the three structural types opt out in their
-    // own classes; every other class inherits the base's `true`.
-    for (const typeName of BaseFabricValue.typeNames) {
-      const cls      = BaseFabricValue.classForTypeName(typeName);
-      const expected = !['array', 'record', 'instance'].includes(typeName);
-
-      expect(cls.HAS_PRIMITIVE_FORM).toBe(expected);
-      expect(BaseFabricValue.hasPrimitiveForm(typeName)).toBe(expected);
-    }
-    expect(BaseFabricValue.HAS_PRIMITIVE_FORM).toBe(true);
-    expect(BaseFabricValue.hasPrimitiveForm('florp')).toBe(false);
   });
 
   test('every value has a `_model_type` and a `typeName`', () => {
@@ -112,8 +98,6 @@ describe('BaseFabricValue', () => {
       int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('#T@1(1)'),
       parse('#0b64 [h: AA]'), parse('#0x[00]'), parse('@s'), parse('2.5'),
       parse('true'), FabricNull.INSTANCE, parse('undefined'),
-      parse('##epochDay(7)'),
-      parse('##keyPair { algorithm: "a", publicKey: #0x[], privateKey: #0x[] }'),
       FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] })
     ];
 

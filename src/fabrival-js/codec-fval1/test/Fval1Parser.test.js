@@ -1,8 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricHash, FabricInstance, FabricInt, FabricNull, FabricRecord,
-  FabricString, FabricSymbol, FabricUndefined
+  FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash,
+  FabricInstance, FabricInt, FabricNull, FabricRecord, FabricString,
+  FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import { FormatLimits } from '@this/util';
@@ -182,7 +182,6 @@ describe('parseOne()', () => {
     ${'{ "Tag@1": 1, "a.b@1": 2, "a.b": 3 }'}           | ${'{Tag@1:1,"a.b":3,a.b@1:2}'}
     ${'{ a.b@1: { c.d@2: [{ e@3: 1 }] } }'}             | ${'{a.b@1:{c.d@2:[{e@3:1}]}}'}
     ${'#T@1{ a.b@1: 1 }'}                               | ${'#T@1{a.b@1:1}'}
-    ${'##unavailable{ reason: "pending" }'}             | ${'##unavailable{reason:"pending"}'}
     ${'{ /* c */ a.b@1 /* c */ : 1 }'}                  | ${'{a.b@1:1}'}
     ${'{ true: 1, null@1: 2, void: 3 }'}                | ${'{null@1:2,true:1,void:3}'}
   `('reads and writes a key in the tag syntax unquoted: $text', ({ text, expected }) => {
@@ -309,19 +308,11 @@ describe('parseOne()', () => {
     ${'#0b64 [x: A/B=]'}        | ${'1:11: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.'}
     ${'#0b64 [x: AB]'}          | ${'1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.'}
     ${'= 1'}                     | ${'1:1: Unexpected character: `=`.'}
-    ${'##epochNsec(1.5)'}        | ${'1:13: Bad payload for `epochNsec`: expected a value of type `int`; got `float`.'}
-    ${'##epochNsec [1]'}         | ${'1:13: Bad payload for `epochNsec`: expected a value of type `int`; got `array`.'}
-    ${'##""(1)'}                 | ${'1:3: Not a primitive type name: ``.'}
-    ${'##"Int"(1)'}              | ${'1:3: Not a primitive type name: `Int`.'}
-    ${'## epochDay(1)'}          | ${'1:3: Expected a primitive type name.'}
-    ${'##'}                      | ${'1:3: Expected a primitive type name.'}
-    ${'##(1)'}                   | ${'1:3: Unexpected token `(`; expected a primitive type name.'}
-    ${'##epochDay@1(1)'}         | ${'1:3: Not a primitive type name: `epochDay@1`.'}
-    ${'##epochDay 1'}            | ${'1:12: Unexpected token `1`; expected `(`, `[`, or `{`.'}
-    ${'##epochDay((1))'}         | ${'1:12: Unexpected token `(`; expected a value.'}
-    ${'/epochDay(1)'}            | ${'1:1: Unexpected character: `/`.'}
-    ${'[= epochDay: 1 =]'}      | ${'1:2: Unexpected character: `=`.'}
-    ${'/epochDay: 1'}           | ${'1:1: Unexpected character: `/`.'}
+    ${'#T@1 1'}                  | ${'1:6: Unexpected token `1`; expected `(`, `[`, or `{`.'}
+    ${'#T@1((1))'}               | ${'1:6: Unexpected token `(`; expected a value.'}
+    ${'/x(1)'}                   | ${'1:1: Unexpected character: `/`.'}
+    ${'[= x: 1 =]'}              | ${'1:2: Unexpected character: `=`.'}
+    ${'/x: 1'}                   | ${'1:1: Unexpected character: `/`.'}
     ${'1 /'}                    | ${'1:3: Unexpected character: `/`.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
@@ -331,7 +322,6 @@ describe('parseOne()', () => {
     expect(compact('#Abc@2(1)')).toBe('#Abc@2(1)');
     expect(compact('[#Abc@2(1)]')).toBe('[#Abc@2(1)]');
     expect(compact('[ #Abc@2(1)]')).toBe('[#Abc@2(1)]');
-    expect(compact('[##epochDay(1)]')).toBe('[##epochDay(1)]');
     expect(compact('#0x[0102]')).toBe('#0x[0102]');
     expect(compact('#0x [x: 01]')).toBe('#0b64[x:AQ]');
     expect(compact('#0b64 [x: -w]')).toBe('#0b64[x:-w]');
@@ -463,7 +453,6 @@ describe('float literal range', () => {
     ${'2.4703282292062327e-324'} | ${'1:1: Number out of range: `2.4703282292062327e-324`.'}
     ${'[1., 1e400]'}             | ${'1:6: Number out of range: `1e400`.'}
     ${'{ a: [\n  1e-400 ] }'}    | ${'2:3: Number out of range: `1e-400`.'}
-    ${'##float(1e400)'}          | ${'1:9: Number out of range: `1e400`.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
   });
@@ -490,45 +479,6 @@ describe('float literal range', () => {
     ${'nan'}                     | ${'nan'}
   `('reads $text as $expected', ({ text, expected }) => {
     expect(compact(text)).toBe(expected);
-  });
-});
-
-describe('primitive form, over the type registry', () => {
-  // A payload sample per type with the form; the registry drives the loop, so
-  // a newly registered type without a sample here fails the test.
-  const SAMPLES = {
-    blob:         '#0x[01]',
-    boolean:      'true',
-    durationDay:  '3',
-    durationNsec: '4',
-    epochDay:     '5',
-    epochNsec:    '6',
-    float:        '2.5',
-    hash:         '#0b64 [fid1: AQID]',
-    int:          '7',
-    keyPair:      '{ algorithm: "x", publicKey: #0x[], privateKey: #0x[] }',
-    null:         'null',
-    string:       '"s"',
-    symbol:       '@s',
-    unavailable:  '{ reason: "pending" }',
-    undefined:    'undefined'
-  };
-
-  test('parses every type that has the form, and throws a syntax error for every one that lacks it', () => {
-    for (const typeName of BaseFabricValue.typeNames) {
-      const text = `##${typeName}(${SAMPLES[typeName] ?? '1'})`;
-
-      if (BaseFabricValue.hasPrimitiveForm(typeName)) {
-        expect(SAMPLES).toHaveProperty(typeName);
-        const value = Fval1Parser.parseOne(text);
-        expect(value.typeName).toBe(typeName);
-        expect(value)
-          .toBeInstanceOf(BaseFabricValue.classForTypeName(typeName));
-      } else {
-        expect(() => Fval1Parser.parseOne(text))
-          .toThrow(`Not a primitive type name: \`${typeName}\`.`);
-      }
-    }
   });
 });
 
@@ -559,7 +509,7 @@ describe('parseStream()', () => {
     const lines = [
       '1\n', '-1.5e3\n', '0x1F\n', '"s\\n"\n', 'true\n', 'null\n', '@sym\n',
       '[1, [2]]\n', '{ a: 1, "b c": {} }\n', '#Abc@1 { a: 1 }\n',
-      '##epochDay(2)\n', '#0x [01ff]\n', 'fval1: [3]\n', '[] // c\n'
+      '#EpochDay@1(2)\n', '#0x [01ff]\n', 'fval1: [3]\n', '[] // c\n'
     ];
     const source   = lineSource(lines);
     const iterator = Fval1Parser.parseStream(source.chunks);
@@ -914,9 +864,6 @@ describe('nesting depth', () => {
     throw new Error('Expected a throw.');
   };
 
-  const KEY_PAIR =
-    '##keyPair{algorithm:"A",privateKey:#0x[02],publicKey:#0x[01]}';
-
   test('is 512 levels', () => {
     expect(MAX).toBe(512);
   });
@@ -1000,28 +947,6 @@ describe('nesting depth', () => {
       expect(() => Fval1Parser.parseOne(text))
         .toThrow(tooDeepAt((MAX * open.length) + 1));
     }
-  });
-
-  test('reads a primitive form at the limit: neither the form nor the container that is its payload is a level', () => {
-    const atLimit = nest('[', KEY_PAIR, ']', MAX);
-
-    expect(compact(atLimit)).toBe(atLimit);
-    expect(compact(nest('[', '##int(5)', ']', MAX)))
-      .toBe(nest('[', '5', ']', MAX));
-  });
-
-  test('reads a chain of primitive forms of any length, since none is a level', () => {
-    expect(compact(nest('##int(', '5', ')', 100_000))).toBe('5');
-  });
-
-  test('counts a container inside a primitive form\'s payload from the form\'s level', () => {
-    const form = '##keyPair{algorithm:[1]}';
-
-    // In range, so the syntax error is about the payload.
-    expect(() => Fval1Parser.parseOne(nest('[', form, ']', MAX - 1)))
-      .toThrow(`1:${MAX - 1 + 10}: Bad payload for \`keyPair\`: \`algorithm\` must be a value of type \`string\`; got \`array\`.`);
-    expect(() => Fval1Parser.parseOne(nest('[', form, ']', MAX)))
-      .toThrow(tooDeepAt(MAX + form.indexOf('[') + 1));
   });
 
   test('locates the syntax error by line and column through whitespace and comments', () => {

@@ -1,11 +1,12 @@
+import { StandardInstanceTag } from '@this/standard-instances';
 import { Base64Url, Base64UrlProblem } from '@this/util';
 
 /**
  * Facts about the FVJ1 format shared by the decoder and the encoder: the
- * standard types that correspond to fabrival types, and the base64url
- * conventions. The tag syntaxes themselves are `@this/util`'s `TagSyntax`,
- * which FVAL1 shares; the special forms (`/hole`, `/object`, `/quote`) are
- * the format's own names, not type tags, so no instance can carry one.
+ * standard types, and the base64url conventions. The tag syntaxes themselves
+ * are `@this/util`'s `TagSyntax`, which FVAL1 shares; the special forms
+ * (`/hole`, `/object`, `/quote`) are the format's own names, not type tags,
+ * so no instance can carry one.
  */
 export class Fvj1Util {
   //
@@ -16,14 +17,20 @@ export class Fvj1Util {
   static PREFIX = 'fvj1:';
 
   /**
-   * @type {ReadonlyArray<string>} The standard type tags which correspond to
-   * fabrival types. An instance may not carry one of these.
+   * @type {Map<string, ?StandardInstanceTag>} The standard type tags, each
+   * mapped to what it is here, so that one lookup sorts an instance's tag:
+   * a standard instance tag, to its description; and a tag which stands for
+   * another of this implementation's types (`Bytes@1`, for a `blob`), to
+   * `null`, since an instance may not carry one of those.
    */
-  static STANDARD_TAGS = Object.freeze([
-    'BigInt@1', 'Bytes@1', 'DurationDay@1', 'DurationNsec@1', 'EpochDay@1',
-    'EpochNsec@1', 'Hash@1', 'KeyPair@1', 'SpecialNumber@1', 'Symbol@1',
-    'Unavailable@1', 'Undefined@1'
-  ]);
+  static STANDARD_TAGS = new Map(
+    /** @type {Array<[string, ?StandardInstanceTag]>} */ ([
+      ...[
+        'BigInt@1', 'Bytes@1', 'Hash@1', 'SpecialNumber@1', 'Symbol@1',
+        'Undefined@1'
+      ].map((tag) => [tag, null]),
+      ...StandardInstanceTag.ALL.map((standard) => [standard.tag, standard])
+    ]));
 
   /**
    * Checks a base64url state, padding included, reporting the first problem

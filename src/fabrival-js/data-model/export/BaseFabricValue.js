@@ -306,15 +306,6 @@ export class BaseFabricValue {
   static DEFAULT_HASH_ALGORITHM = 'fid1';
 
   /**
-   * @type {boolean} Whether this class's values can be written in the
-   * primitive form `##<type>(<payload>)`. `true` here, so every type has
-   * the form unless its class overrides this; the structural types (array,
-   * record, instance) override it, each in its own class. The value parser
-   * calls {@link BaseFabricValue.hasPrimitiveForm}; there is no list.
-   */
-  static HAS_PRIMITIVE_FORM = true;
-
-  /**
    * @type {boolean} Whether this class's values are containers, which hold
    * values of their own at any depth: arrays, records, and instances, each of
    * which overrides this, and implements {@link #_impl_equalsShallow}.
@@ -364,19 +355,6 @@ export class BaseFabricValue {
   /** @returns {Array<string>} The names of all the types, alphabetically. */
   static get typeNames() {
     return [...BaseFabricValue.#classes.keys()].sort();
-  }
-
-  /**
-   * Tells whether a type name is a registered type whose class has the
-   * primitive form, per its {@link BaseFabricValue.HAS_PRIMITIVE_FORM}.
-   *
-   * @param {string} typeName The type name.
-   * @returns {boolean} Whether it names a type with the primitive form.
-   */
-  static hasPrimitiveForm(typeName) {
-    const cls = BaseFabricValue.#classes.get(typeName);
-
-    return (cls !== undefined) && (cls.HAS_PRIMITIVE_FORM === true);
   }
 
   /**
