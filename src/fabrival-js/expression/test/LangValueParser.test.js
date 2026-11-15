@@ -27,7 +27,7 @@ describe('LangValueParser', () => {
   test('reads a record key in the tag syntax, as FVAL1 does', () => {
     const record = parse('{ Tag@1: 1, com.example.Thing@2: 2, a: 3, 10: 4 }');
 
-    expect(record.sortedKeys)
+    expect([...record.keys()])
       .toStrictEqual(['10', 'Tag@1', 'a', 'com.example.Thing@2']);
     expect(() => parse('{ a.b: 1 }')).toThrow('1:3: Invalid record key: `a.b`.');
     expect(() => parse('{ a .b@1: 1 }'))
@@ -42,7 +42,7 @@ describe('LangValueParser', () => {
     // too long, a syntax error.
     const name = (n) => 'a'.repeat(n);
 
-    expect(parse(`{ ${name(100)}: 1 }`).sortedKeys).toStrictEqual([name(100)]);
+    expect([...parse(`{ ${name(100)}: 1 }`).keys()]).toStrictEqual([name(100)]);
     expect(() => parse(`{ ${name(101)}: 1 }`))
       .toThrow(`1:3: Invalid record key: \`${name(101)}\`.`);
   });

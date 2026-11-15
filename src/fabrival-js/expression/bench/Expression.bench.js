@@ -58,10 +58,10 @@ function constructionOf(value) {
   } else if (value instanceof FabricRecord) {
     const properties = [];
 
-    for (const key of value.sortedKeys) {
+    for (const [key, member] of value.entries()) {
       const keyText = compactOf(new FabricString(key));
 
-      properties.push(`${keyText}:(${constructionOf(value.getOrNull(key))})`);
+      properties.push(`${keyText}:(${constructionOf(member)})`);
     }
 
     return `{${properties.join(',')}}`;

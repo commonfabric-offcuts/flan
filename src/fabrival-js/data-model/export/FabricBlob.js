@@ -32,7 +32,9 @@ export class FabricBlob extends BaseFabricValue {
       throw FabrivalArgumentError.mustBe('bytes', 'Uint8Array');
     }
 
-    this.#bytes = new Uint8Array(bytes);
+    this.#bytes = (bytes.length === 0)
+      ? FabricBlob.#NO_BYTES
+      : new Uint8Array(bytes);
   }
 
   //
@@ -191,10 +193,12 @@ export class FabricBlob extends BaseFabricValue {
     .transfer === 'function');
 
   /**
-   * @type {Uint8Array} An empty array, from which {@link #_unsafe_adoptBuffer}
-   * constructs an instance before giving it the buffer it takes over.
+   * @type {Uint8Array} The bytes of every empty instance, shared, and frozen
+   * (an empty array has no bytes to change). {@link #_unsafe_adoptBuffer}
+   * also constructs an instance from it before giving it the buffer it takes
+   * over.
    */
-  static #NO_BYTES = new Uint8Array(0);
+  static #NO_BYTES = Object.freeze(new Uint8Array(0));
 
   /**
    * Makes an instance by adopting a buffer, an array whose bytes the caller

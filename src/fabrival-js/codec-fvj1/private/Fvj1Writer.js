@@ -333,17 +333,18 @@ export class Fvj1Writer {
   #object(record, literal, levels) {
     const out = this.#out;
 
-    const keys = record.sortedKeys;
+    let first = true;
 
     out.emit(SpanKind.DELIMITER, '{');
 
-    for (let i = 0; i < keys.length; i++) {
-      if (i !== 0) {
+    for (const key of record.keys()) {
+      if (!first) {
         out.emit(SpanKind.PUNCTUATION, ',');
       }
-      out.emit(SpanKind.KEY, JsonText.stringText(keys[i]));
+      first = false;
+      out.emit(SpanKind.KEY, JsonText.stringText(key));
       out.emit(SpanKind.PUNCTUATION, ':');
-      const value = record.getOrNull(keys[i]);
+      const value = record.getOrNull(key);
 
       if (literal) {
         this.#literal(value, levels - 1);
@@ -386,7 +387,7 @@ export class Fvj1Writer {
 
     let reserved = false;
 
-    for (const key of record.sortedKeys) {
+    for (const key of record.keys()) {
       if (key.startsWith('/')) {
         reserved = true;
         break;
@@ -512,8 +513,8 @@ export class Fvj1Writer {
       case 'record': {
         Fvj1Writer.#checkLevels(levels);
 
-        for (const key of value.sortedKeys) {
-          if (!Fvj1Writer.#isLiteral(value.getOrNull(key), levels - 1)) {
+        for (const member of value.values()) {
+          if (!Fvj1Writer.#isLiteral(member, levels - 1)) {
             return false;
           }
         }

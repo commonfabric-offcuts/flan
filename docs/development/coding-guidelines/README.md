@@ -315,6 +315,13 @@ for a measured difference, the difference and its cause are noted instead, as
 the comparison of hashing with `labs` does ("Comparing hashing with `labs`"
 in `docs/development/building.md`).
 
+The one exception is shared empty storage: a class may keep one private
+object as the storage of every empty instance, as `FabricRecord` keeps one
+empty `Map` for every empty record, and `FabricArray` and `FabricBlob` one
+empty array each. It is a constant, made once and never grown or changed,
+and nothing selects it but the instance being empty: it is keyed by no
+input. Nothing else is shared this way.
+
 ## Counterparts in `labs`
 
 Before writing or reworking a hot path that has a counterpart in `labs`, read

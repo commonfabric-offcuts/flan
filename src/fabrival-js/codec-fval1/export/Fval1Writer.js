@@ -161,15 +161,16 @@ export class Fval1Writer {
       case 'record': {
         Fval1Writer.#checkLevels(levels);
 
-        const keys = value.sortedKeys;
+        let first = true;
         out.emit(SpanKind.DELIMITER, '{');
-        for (let i = 0; i < keys.length; i++) {
-          if (i !== 0) {
+        for (const key of value.keys()) {
+          if (!first) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
-          out.emit(SpanKind.KEY, Fval1Writer.#keyText(keys[i]));
+          first = false;
+          out.emit(SpanKind.KEY, Fval1Writer.#keyText(key));
           out.emit(SpanKind.PUNCTUATION, ':');
-          this.#compact(value.getOrNull(keys[i]), levels - 1);
+          this.#compact(value.getOrNull(key), levels - 1);
         }
         out.emit(SpanKind.DELIMITER, '}');
         break;
@@ -251,20 +252,21 @@ export class Fval1Writer {
       case 'record': {
         Fval1Writer.#checkLevels(levels);
 
-        const keys  = value.sortedKeys;
         const inner = indent + Fval1Writer.#INDENT;
+        let   first = true;
         out.emit(SpanKind.DELIMITER, '{');
-        for (let i = 0; i < keys.length; i++) {
-          if (i !== 0) {
+        for (const key of value.keys()) {
+          if (!first) {
             out.emit(SpanKind.PUNCTUATION, ',');
           }
+          first = false;
           out.newline(inner);
-          out.emit(SpanKind.KEY, Fval1Writer.#keyText(keys[i]));
+          out.emit(SpanKind.KEY, Fval1Writer.#keyText(key));
           out.emit(SpanKind.PUNCTUATION, ':');
           out.emit(SpanKind.WHITESPACE, ' ');
-          this.#indented(value.getOrNull(keys[i]), inner, levels - 1);
+          this.#indented(value.getOrNull(key), inner, levels - 1);
         }
-        if (keys.length !== 0) {
+        if (!first) {
           out.newline(indent);
         }
         out.emit(SpanKind.DELIMITER, '}');

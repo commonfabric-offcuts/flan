@@ -57,6 +57,10 @@ export class FabricArray extends BaseFabricValue {
       return;
     } else if (!Array.isArray(elements)) {
       throw FabrivalArgumentError.mustBe('elements', 'Array');
+    } else if (elements.length === 0) {
+      this.#elements = FabricArray.#EMPTY;
+      this.#size     = 0;
+      return;
     }
 
     const storage = [];
@@ -231,7 +235,10 @@ export class FabricArray extends BaseFabricValue {
   /** @type {number} The count of elements of {@link #adopted}. */
   static #adoptedSize = 0;
 
-  /** @type {ReadonlyArray<BaseFabricValue>} Empty storage, shared. */
+  /**
+   * @type {ReadonlyArray<BaseFabricValue>} The storage of every empty
+   * instance, shared.
+   */
   static #EMPTY = Object.freeze([]);
 
   /**

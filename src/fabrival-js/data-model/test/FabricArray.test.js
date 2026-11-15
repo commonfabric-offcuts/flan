@@ -274,6 +274,25 @@ describe('accessors', () => {
 });
 
 describe('construction', () => {
+  test('makes the same empty array from an empty JS array as the builder',
+    () => {
+      const array = new FabricArray([]);
+
+      expect(array.length).toBe(0);
+      expect(array.size).toBe(0);
+      expect(itemsOf(array)).toStrictEqual([]);
+      expect(array.equals(new FabricArray.Builder().build())).toBe(true);
+      expect(textOf(array)).toBe('[]');
+    });
+
+  test('keeps the length of a JS array of holes alone', () => {
+    const array = new FabricArray(new Array(3));
+
+    expect(array.length).toBe(3);
+    expect(array.size).toBe(0);
+    expect(textOf(array)).toBe('[void*3]');
+  });
+
   test('copies a JS array with holes, by its present indices', () => {
     const source = [];
     source.length = 10;
