@@ -85,6 +85,7 @@ describe('ReadFormat', () => {
     ${'fval'}                              | ${'Unknown read format: `fval`.'}
     ${'whole-file'}                        | ${'`whole-file` is a variant, not a format: write `fval1:whole-file`.'}
     ${'multi'}                             | ${'`multi` is a variant, not a format: write `fval1:multi`.'}
+    ${'fvj1,multi'}                        | ${'`--read-format` takes a colon between a format and its variants: write `fvj1:multi`.'}
     ${'fval:multi'}                        | ${'Unknown read format: `fval`.'}
     ${'fval1:'}                            | ${'`--read-format` has an empty variant: `fval1:`.'}
     ${'fval1:,multi'}                      | ${'`--read-format` has an empty variant: `fval1:,multi`.'}

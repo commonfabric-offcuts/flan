@@ -94,7 +94,15 @@ export class FormatSpec {
     if (text === '') {
       throw unknownFormat(text);
     } else if (colonAt === -1) {
-      if (formats.includes(text)) {
+      const commaAt = text.indexOf(',');
+
+      if ((commaAt !== -1) && formats.includes(text.slice(0, commaAt))) {
+        // A format name and then a comma: the likeliest intent is a format
+        // and its variants, which take a colon between them.
+        const fixed = `${text.slice(0, commaAt)}:${text.slice(commaAt + 1)}`;
+        throw problem(
+          `\`${option}\` takes a colon between a format and its variants: write \`${fixed}\`.`);
+      } else if (formats.includes(text)) {
         format      = text;
         variantText = null;
       } else if (variantsAlone) {

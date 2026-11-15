@@ -244,6 +244,17 @@ Try `fvi --help`.
 --
 exit 2
 
+#
+# A comma after a format name: the message gives the form with a colon.
+#
+$ fvi --no-read --write-format=jsonc,prefixed 1
+--
+stderr:
+fvi: `--write-format` takes a colon between a format and its variants: write `jsonc:prefixed`.
+Try `fvi --help`.
+--
+exit 2
+
 $ fvi --read-format=fval1:multi,whole-file < value.fval
 --
 stderr:

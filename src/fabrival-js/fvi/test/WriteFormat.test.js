@@ -70,6 +70,8 @@ describe('WriteFormat', () => {
     ${'fval'}                         | ${'Unknown write format: `fval`.'}
     ${'xml'}                          | ${'Unknown write format: `xml`.'}
     ${'xml:compact'}                  | ${'Unknown write format: `xml`.'}
+    ${'jsonc,prefixed'}               | ${'`--write-format` takes a colon between a format and its variants: write `jsonc:prefixed`.'}
+    ${'jsonc,compact,prefixed'}       | ${'`--write-format` takes a colon between a format and its variants: write `jsonc:compact,prefixed`.'}
     ${'fval1:tight'}                  | ${'Unknown write-format variant: `tight`.'}
     ${'json:compact,tight'}           | ${'Unknown write-format variant: `tight`.'}
     ${'fval1:'}                       | ${'`--write-format` has an empty variant: `fval1:`.'}
