@@ -142,17 +142,24 @@ Flan extends the FVAL1 syntax of an instance in its tag and its payload:
 ```
 instance    ::= "#" (tag | part) formPayload
 formPayload ::= "(" expression ")" | array | record
-tag         ::= (component ".")* component ("@" version)? | string
+tag         ::= (component ".")+ component ("@" version)?
+              | component "@" version
+              | string
 ```
 
 * The tag may be outside the type tag syntax, for values that are not for
-  interchange: an unquoted tag with no version, with prefixes or without
-  (`widget`, `core.Globals`), or an arbitrary double-quoted
+  interchange: an unquoted tag with prefixes and no version
+  (`core.Globals`, `a.b`), or an arbitrary double-quoted
   [`string`](string.md), whose content is the tag (including the empty
   string, and a string whose content is a type tag, which is then just that
   tag). Such an instance is a value like any other, but FVAL1 cannot write
   it. The rules of the unquoted [tag syntax](README.md#tags) still apply:
   `a..b` and `Abc@0` are syntax errors in Flan too.
+* An unquoted tag of a single component needs a version, as in FVAL1: a `#`
+  followed by an identifier, such as `#widget(1)` or `#widget` alone, is a
+  syntax error, whatever follows it
+  (`` `#widget` is not a form Flan has: for the instance tag `widget`, write
+  `#"widget"`. ``). Such a tag is written quoted: `#"widget"(1)`.
 * The tag may be a [part](../flan/README.md#expressions), a parenthesized
   expression, followed by the payload in either form: `#(t)(1)` or
   `#(t) [1]`. It takes a [`symbol`](symbol.md), whose string is the tag, and
@@ -171,7 +178,7 @@ tag         ::= (component ".")* component ("@" version)? | string
 Examples, which only a program can write:
 
 ```
-#widget(1)
+#"widget"(1)
 #core.Globals { args: [], argv: [], env: {} }
 #"not an identifier" [1, 2, 3]
 #""(null)
@@ -185,8 +192,12 @@ $ fvi '#Pair@1 { first: (value[0]), size: (value.size) }' <<<'[7, 8]'
   size: 2
 }
 
-$ fvi --no-read --write-format=debug:compact '[#widget(1), #"Odd Tag" [1], #(@Tag@1)([1, 2].length)]'
-[#widget(1),#"Odd Tag"[1],#Tag@1(2)]
+$ fvi --no-read --write-format=debug:compact '[#"widget"(1), #"Odd Tag" [1], #(@Tag@1)([1, 2].length)]'
+[#"widget"(1),#"Odd Tag"[1],#Tag@1(2)]
+
+$ fvi --no-read '#widget(1)'
+fvi: Invalid expression: 1:2: `#widget` is not a form Flan has: for the instance tag `widget`, write `#"widget"`.
+Try `fvi --help`.
 ```
 
 ## Accessors
@@ -203,7 +214,7 @@ has:
 $ fvi 'value.tag' <<<'#Donut@2 { filled: false, coated: true }'
 @Donut@2
 
-$ fvi --no-read '#widget(1).tag'
+$ fvi --no-read '#"widget"(1).tag'
 @widget
 
 $ fvi 'value.tag.string' <<<'#Donut@2 { filled: false, coated: true }'

@@ -175,7 +175,9 @@ component ::= alpha (alpha | digit)*                  (at most 100 characters)
   its tag is a type tag, and a hash only if its tag is in the tag syntax.
   [Flan](../flan/README.md) reads broader tags in a program's literals, as the
   [`instance`](instance.md#flan-syntax) and [`hash`](hash.md#flan-syntax) pages
-  describe; FVAL1 cannot write a value with such a tag, and the
+  describe: any quoted tag, and an unquoted tag with prefixes and no version,
+  though not an unquoted instance tag that is a single identifier with no
+  version. FVAL1 cannot write a value with such a tag, and the
   [`debug` form](../formats/debug.md) can.
 
 A tag's text is the string of the [`symbol`](symbol.md) that the accessor

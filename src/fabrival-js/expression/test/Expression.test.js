@@ -516,7 +516,7 @@ describe('method steps', () => {
     expect(Expression.parse('value.f()').stepCount).toBe(1);
     expect(Expression.parse('value.f(1, "a", [1, { b: 2 }], @s)').stepCount)
       .toBe(1);
-    expect(Expression.parse('value.f(#T(1)).g["x"].h(1)').stepCount)
+    expect(Expression.parse('value.f(#T@1(1)).g["x"].h(1)').stepCount)
       .toBe(4);
   });
 

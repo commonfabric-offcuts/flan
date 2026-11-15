@@ -5,7 +5,7 @@
 # (`hole`, `object`, `quote`) have no version, so they are not type tags and are
 # an error like any other unversioned tag. A tag outside its syntax is not
 # FVAL1, so those values come from Flan programs (`.flan`), which read such
-# tags.
+# tags (an instance tag that is a single identifier with no version, quoted).
 #
 
 notTag.flan:
@@ -17,7 +17,7 @@ standardType.fval:
 --
 
 unversioned.flan:
-#widget(1)
+#"widget"(1)
 --
 
 prefixUnversioned.flan:
@@ -33,15 +33,15 @@ zeroVersion.flan:
 --
 
 quote.flan:
-#quote { "/a": 1 }
+#"quote" { "/a": 1 }
 --
 
 object.flan:
-#object {}
+#"object" {}
 --
 
 hole.flan:
-#hole(1)
+#"hole"(1)
 --
 
 hashNotTag.flan:

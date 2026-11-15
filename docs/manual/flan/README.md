@@ -55,7 +55,7 @@ chapter specifies them. The additions:
   is another way to write `a."[]"(k)`, a call of the method named `[]`.
 * **Tags beyond the tag rule.** An instance or hash tag in a literal may be
   outside its FVAL1 [tag syntax](../data-model/README.md#tags), unquoted or
-  quoted (`#widget(1)`, `#core.Globals {}`, `#"Odd Tag"(1)`), as the
+  quoted (`#core.Globals {}`, `#"widget"(1)`, `#"Odd Tag"(1)`), as the
   [`instance`](../data-model/instance.md#flan-syntax) and
   [`hash`](../data-model/hash.md#flan-syntax) pages describe. Such a value is
   a value like any other, but FVAL1 cannot write it; the
@@ -110,7 +110,7 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   comments and whitespace inside it as that syntax allows, but without the
   `fval1:` format prefix (writing one is a syntax error). The value syntax here
   is Flan's, which is FVAL1's with one extension: an instance or hash tag may be
-  outside its FVAL1 syntax, quoted or unquoted (`#"Odd Tag"(1)`, `#widget(1)`,
+  outside its FVAL1 syntax, quoted or unquoted (`#"Odd Tag"(1)`, `#"widget"(1)`,
   `#core.Globals {}`), as the
   [`instance`](../data-model/instance.md#flan-syntax) page describes. In FVAL1
   input, such tags are a syntax error. A bare word is not a reference inside a

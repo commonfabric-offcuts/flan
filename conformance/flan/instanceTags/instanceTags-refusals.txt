@@ -1,12 +1,12 @@
 #
 # Instances whose tags fall outside the type tag syntax,
-# `(<prefix>.)*<name>@<version>`: quoted tags, unversioned tags (`widget`, and
-# with a prefix `core.Globals`, the tag of a runtime value such as `globals`),
-# and version `0`, which only the quoted syntax can write. Flan reads each as a
-# program, which evaluates fine; writing the result as FVAL1 is an error, and
-# the `debug` form writes it. The same text as FVAL1 input is a syntax error.
-# Unquoted, a version of `0` is a syntax error both in a program and as FVAL1
-# input.
+# `(<prefix>.)*<name>@<version>`: quoted tags, unversioned tags (`widget`,
+# which is quoted, and with a prefix `core.Globals`, the tag of a runtime value
+# such as `globals`), and version `0`, which only the quoted syntax can write.
+# Flan reads each as a program, which evaluates fine; writing the result as
+# FVAL1 is an error, and the `debug` form writes it. The same text as FVAL1
+# input is a syntax error. Unquoted, a version of `0` is a syntax error both in
+# a program and as FVAL1 input.
 #
 
 quoted.flan:
@@ -102,7 +102,7 @@ fvi: stdin:1:2: Invalid tag version: `Abc@0`.
 exit 1
 
 unversioned.flan:
-#widget(3)
+#"widget"(3)
 --
 
 $ fvi --no-read --load-from=unversioned.flan
@@ -113,13 +113,13 @@ fvi: Cannot write the instance tag `widget` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=unversioned.flan
-#widget(3)
+#"widget"(3)
 --
 
 $ fvi < unversioned.flan
 --
 stderr:
-fvi: stdin:1:2: Instance tag `widget` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Instance tag `"widget"` is outside the FVAL1 type tag syntax.
 --
 exit 1
 

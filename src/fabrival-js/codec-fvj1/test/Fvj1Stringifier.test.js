@@ -67,9 +67,9 @@ describe('Fvj1Stringifier.stringify()', () => {
   test('throws a runtime error writing an instance whose tag is not a type tag', () => {
     for (const [literal, tag] of [
       ['#"x y"(1)', 'x y'], ['#""(1)', ''],
-      ['#widget(1)', 'widget'], ['#Abc(1)', 'Abc'],
-      ['#fid1(1)', 'fid1'], ['#quote(1)', 'quote'],
-      ['#object(1)', 'object'], ['#hole(1)', 'hole'],
+      ['#"widget"(1)', 'widget'], ['#"Abc"(1)', 'Abc'],
+      ['#"fid1"(1)', 'fid1'], ['#"quote"(1)', 'quote'],
+      ['#"object"(1)', 'object'], ['#"hole"(1)', 'hole'],
       ['#"Abc@0"(1)', 'Abc@0'], ['#core.Globals(1)', 'core.Globals'],
       ['#a.widget(1)', 'a.widget'],
       ['#sys.Boop(1)', 'sys.Boop'], ['#"sys_x.Boop@1"(1)', 'sys_x.Boop@1'],

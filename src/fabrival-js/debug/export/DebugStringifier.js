@@ -9,10 +9,11 @@ import { StringUtil, TagSyntax } from '@this/util';
  * `debug.md`: a write-only stringification which never fails. It is FVAL1
  * wherever FVAL1 can write the value, in the same two forms (compact and simple
  * indented, never prefixed), and differs only in the tags FVAL1 cannot carry: a
- * tag that still fits the broader unquoted syntax the value parser reads
- * (`core.Globals`, `a.b`) is written as it is, and any other (`Odd Tag`, `x-y`)
- * is quoted as a string. So a runtime value such as `globals` is written as the
- * instance it is.
+ * tag that still fits the unquoted syntax Flan reads in its place
+ * (`core.Globals`, `a.b`) is written as it is, and any other (`Odd Tag`, `x-y`,
+ * and an instance tag that is a single identifier with no version, such as
+ * `widget`) is quoted as a string. So a runtime value such as `globals` is
+ * written as the instance it is, in text Flan reads back.
  *
  * The layout is FVAL1's own: we write with `@this/codec-fval1`'s
  * `Fval1Writer`, given our own way of writing a tag and no limit on nesting
@@ -112,14 +113,19 @@ export class DebugStringifier {
 
   /**
    * Makes the output text of a tag: the tag itself if it fits the unquoted
-   * syntax the value parser reads, and otherwise the tag quoted as a string.
+   * syntax Flan reads in its place, and otherwise the tag quoted as a string.
    *
    * @param {string} tag The tag's text, its symbol's string.
-   * @param {boolean} isHash_unused Whether it is a hash algorithm tag.
+   * @param {boolean} isHash Whether it is a hash algorithm tag (else an
+   *   instance type tag).
    * @returns {string} The text.
    */
-  static #tagText(tag, isHash_unused) {
-    return TagSyntax.isUnquoted(tag)
+  static #tagText(tag, isHash) {
+    const unquoted = isHash
+      ? TagSyntax.isUnquoted(tag)
+      : TagSyntax.isUnquotedInstanceTag(tag);
+
+    return unquoted
       ? tag
       : `"${StringUtil.escapeContent(tag)}"`;
   }

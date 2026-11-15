@@ -16,10 +16,11 @@ same layout:
 * A tag outside its FVAL1 syntax (the
   [type tag syntax](../data-model/README.md#tags) for an instance, the
   [tag syntax](../data-model/README.md#tags) for a hash) is written as it
-  is when it fits the unquoted syntax Flan reads (a `.`-joined sequence of
-  identifiers with an optional version of at least 1, such as `widget`,
-  `core.Globals`, or `a.b`), and quoted as a
-  [string](../data-model/string.md) otherwise (`"Odd Tag"`, `"x-y"`).
+  is when it fits the unquoted syntax Flan reads in its place (a `.`-joined
+  sequence of identifiers with an optional version of at least 1, such as
+  `core.Globals` or `a.b`, and for a hash also a single identifier such as
+  `fid1`), and quoted as a [string](../data-model/string.md) otherwise
+  (`"Odd Tag"`, `"x-y"`, and as an instance tag, `"widget"`).
 * A [runtime value](../runtime), such as `globals`, is written as the
   instance it is.
 

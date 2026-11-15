@@ -1,0 +1,142 @@
+#
+# Programs in which a `#` is followed by an identifier, an unquoted tag of a
+# single component with no version, whatever comes after it: Flan has no such
+# form, and such an instance tag is written quoted, as
+# `instanceTags-refusals.txt` shows. (With a prefix, or with a version, an
+# unquoted tag is an instance tag, as `instanceTags-conversions.txt` shows.)
+# The error is located at the tag. As FVAL1 input, the same text is the FVAL1
+# error for an instance tag outside the type tag syntax.
+#
+
+reject-1.flan:
+#Foo(1)
+--
+
+$ fvi --no-read --load-from=reject-1.flan
+--
+stderr:
+fvi: Invalid expression: reject-1.flan:1:2: `#Foo` is not a form Flan has: for the instance tag `Foo`, write `#"Foo"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:whole-file < reject-1.flan
+--
+stderr:
+fvi: stdin:1:2: Instance tag `Foo` is outside the FVAL1 type tag syntax.
+--
+exit 1
+
+reject-2.flan:
+#x1 { a: 1 }
+--
+
+$ fvi --no-read --load-from=reject-2.flan
+--
+stderr:
+fvi: Invalid expression: reject-2.flan:1:2: `#x1` is not a form Flan has: for the instance tag `x1`, write `#"x1"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:whole-file < reject-2.flan
+--
+stderr:
+fvi: stdin:1:2: Instance tag `x1` is outside the FVAL1 type tag syntax.
+--
+exit 1
+
+reject-3.flan:
+#Foo [1]
+--
+
+$ fvi --no-read --load-from=reject-3.flan
+--
+stderr:
+fvi: Invalid expression: reject-3.flan:1:2: `#Foo` is not a form Flan has: for the instance tag `Foo`, write `#"Foo"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:whole-file < reject-3.flan
+--
+stderr:
+fvi: stdin:1:2: Instance tag `Foo` is outside the FVAL1 type tag syntax.
+--
+exit 1
+
+reject-4.flan:
+#Foo
+--
+
+$ fvi --no-read --load-from=reject-4.flan
+--
+stderr:
+fvi: Invalid expression: reject-4.flan:1:2: `#Foo` is not a form Flan has: for the instance tag `Foo`, write `#"Foo"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:whole-file < reject-4.flan
+--
+stderr:
+fvi: stdin:1:2: Instance tag `Foo` is outside the FVAL1 type tag syntax.
+--
+exit 1
+
+reject-5.flan:
+#Foo + 1
+--
+
+$ fvi --no-read --load-from=reject-5.flan
+--
+stderr:
+fvi: Invalid expression: reject-5.flan:1:2: `#Foo` is not a form Flan has: for the instance tag `Foo`, write `#"Foo"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:whole-file < reject-5.flan
+--
+stderr:
+fvi: stdin:1:2: Instance tag `Foo` is outside the FVAL1 type tag syntax.
+--
+exit 1
+
+reject-6.flan:
+#foo-bar(1)
+--
+
+$ fvi --no-read --load-from=reject-6.flan
+--
+stderr:
+fvi: Invalid expression: reject-6.flan:1:2: `#foo` is not a form Flan has: for the instance tag `foo`, write `#"foo"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:whole-file < reject-6.flan
+--
+stderr:
+fvi: stdin:1:2: Instance tag `foo` is outside the FVAL1 type tag syntax.
+--
+exit 1
+
+reject-7.flan:
+[ 1, #widget(2) ]
+--
+
+$ fvi --no-read --load-from=reject-7.flan
+--
+stderr:
+fvi: Invalid expression: reject-7.flan:1:7: `#widget` is not a form Flan has: for the instance tag `widget`, write `#"widget"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:whole-file < reject-7.flan
+--
+stderr:
+fvi: stdin:1:7: Instance tag `widget` is outside the FVAL1 type tag syntax.
+--
+exit 1
