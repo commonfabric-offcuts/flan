@@ -586,7 +586,7 @@ evaluated; 2 for a usage error.`;
 
       switch (name) {
         case 'read-format': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--read-format` needs a format.');
           }
           try {
@@ -601,7 +601,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'write-format': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--write-format` needs a format.');
           }
           try {
@@ -616,7 +616,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'write-to': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--write-to` needs a path.');
           } else if (writeTo !== null) {
             FviRunner.#usageError(io, '`--write-to` cannot be repeated.');
@@ -626,7 +626,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'append-to': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--append-to` needs a path.');
           } else if (appendTo !== null) {
             FviRunner.#usageError(io, '`--append-to` cannot be repeated.');
@@ -636,7 +636,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'atomic-writes': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--atomic-writes` needs a mode.');
           }
           const choice = AtomicWrites.parse(value);
@@ -656,7 +656,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'arg-format': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--arg-format` needs a format.');
           }
           try {
@@ -671,7 +671,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'read-from': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--read-from` needs a path.');
           }
           readFrom.push(value);
@@ -679,7 +679,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'load-from': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--load-from` needs a path.');
           } else if (loadFrom !== null) {
             FviRunner.#usageError(io, '`--load-from` cannot be repeated.');
@@ -699,7 +699,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'default-hash': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--default-hash` needs a name.');
           } else if (!BaseFabricValue.HASH_ALGORITHMS.includes(value)) {
             FviRunner.#usageError(io, `Unknown hash algorithm: ${value}`);
@@ -709,7 +709,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'tty-color': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--tty-color` needs a mode.');
           }
           const choice = ColorChoice.parse(value);
@@ -721,7 +721,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'tty-color-mode': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--tty-color-mode` needs a mode.');
           } else if (!ColorMode.OPTION_VALUES.includes(value)) {
             FviRunner.#usageError(io, `Unknown color mode: ${value}`);

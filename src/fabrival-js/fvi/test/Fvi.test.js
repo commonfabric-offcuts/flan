@@ -804,7 +804,7 @@ describe('globals', () => {
   test('is a usage error for a malformed `--arg-format`', () => {
     for (const [arg, message] of [
       ['--arg-format', '`--arg-format` needs a format.'],
-      ['--arg-format=', 'Unknown arg format: ``.'],
+      ['--arg-format=', '`--arg-format` needs a format.'],
       ['--arg-format=bogus', 'Unknown arg format: `bogus`.'],
       ['--arg-format=fval1:compact', '`--arg-format` takes no variants: `fval1:compact`.'],
       ['--arg-format=string:multi', '`--arg-format` takes no variants: `string:multi`.']
