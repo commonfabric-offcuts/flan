@@ -1,27 +1,27 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "FabricUnavailable,
-# example 1" (3-json-encoding.md section 3, `Unavailable@1`). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "FabricKeyPair,
+# example 2" (3-json-encoding.md section 3, `KeyPair@1`). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Unavailable@1":{"errorKind":"general","message":"boom","reason":"error"}}
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":{"/Bytes@1":"Bwg"},"publicKey":{"/Bytes@1":"BQY"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.type.string; value.tag.string' < value.fvj1
 "instance"
-"Unavailable@1"
+"KeyPair@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["reason"]; value.payload["errorKind"]; value.payload["message"]' \
+  'value.payload["algorithm"]; value.payload["publicKey"]; value.payload["privateKey"]' \
   < value.fvj1
-fvj1:"error"
-fvj1:"general"
-fvj1:"boom"
+fvj1:"ExampleAlgorithm"
+fvj1:{"/Bytes@1":"BQY"}
+fvj1:{"/Bytes@1":"Bwg"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Unavailable@1":{"errorKind":"general","message":"boom","reason":"error"}}
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":{"/Bytes@1":"Bwg"},"publicKey":{"/Bytes@1":"BQY"}}}
 --

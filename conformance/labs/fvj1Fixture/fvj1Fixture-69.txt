@@ -1,31 +1,26 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "unknown tag
-# "RegExp@1", no longer a defined type, for alignment among implementations that
-# once recognized it" (3-json-encoding.md section 8). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag over
+# null" (3-json-encoding.md section 8). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a"}}
+fvj1:[{"/Abc123@1234":null}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string; value.payload.type.string; value.payload.size' \
+  'value.type.string; value.length; value[0].type.string; value[0].tag.string' \
   < value.fvj1
+"array"
+1
 "instance"
-"RegExp@1"
-"record"
-3
+"Abc123@1234"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 \
-  'value.payload["flags"]; value.payload["flavor"]; value.payload["source"]' < \
-  value.fvj1
-fvj1:"g"
-fvj1:"es2025"
-fvj1:"a"
+$ fvi --read-format=fvj1 --write-format=fvj1 'value[0].payload' < value.fvj1
+fvj1:null
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/RegExp@1":{"flags":"g","flavor":"es2025","source":"a"}}
+fvj1:[{"/Abc123@1234":null}]
 --

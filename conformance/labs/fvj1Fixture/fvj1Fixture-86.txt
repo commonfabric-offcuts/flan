@@ -1,17 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "hash under an
-# algorithm tag with ten components" (1-fabric-values.md section 1.4.9).
-# Regenerate with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "hash under the
+# algorithm tag "sys.sha@2"" (1-fabric-values.md section 1.4.9). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Hash@1":{"hash":"AQ","tag":"a.b.c.d.e.f.g.h.i.j@1"}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"sys.sha@2"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
-fvj1:{"/Hash@1":{"hash":"AQ","tag":"a.b.c.d.e.f.g.h.i.j@1"}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"sys.sha@2"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Hash@1":{"hash":"AQ","tag":"a.b.c.d.e.f.g.h.i.j@1"}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"sys.sha@2"}}
 --
