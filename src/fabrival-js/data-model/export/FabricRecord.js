@@ -9,37 +9,64 @@ import { FabricInt } from '#x/FabricInt';
  * each a string key mapped to a `FabricValue`. Keys are always strings, so the
  * bracket form requires a string key. Iteration order (and output order) is
  * by key, in code point order.
+ *
+ * The properties are stored in a `Map`, inserted in key order. A `Map`
+ * iterates in the order of insertion, as ECMAScript specifies, so iterating
+ * it visits the properties in key order, and no list of the keys is kept
+ * beside it. No instance's `Map` is changed after construction, and every
+ * empty record has the same one.
  */
 export class FabricRecord extends BaseFabricValue {
-  /** @type {Map<string, BaseFabricValue>} The properties. */
+  /**
+   * @type {Map<string, BaseFabricValue>} The properties, inserted in key
+   * order. Never changed.
+   */
   #properties;
-
-  /** @type {ReadonlyArray<string>} The keys, sorted, frozen. */
-  #sortedKeys;
 
   /**
    * Constructs an instance. If a key appears more than once, the last
    * occurrence wins.
    *
-   * @param {Array<Array<*>>} entries The `[key, value]` entries, each key a
-   *   string and each value a `FabricValue`. (Any iterable works.)
+   * @param {Iterable<Array<*>>} entries The `[key, value]` entries, each key
+   *   a string and each value a `FabricValue`.
    */
   constructor(entries) {
     super();
 
-    const properties = new Map();
+    const list   = Array.isArray(entries) ? entries : [...entries];
+    const count  = list.length;
+    let   sorted = true;
 
-    for (const [key, value] of entries) {
+    if (count === 0) {
+      this.#properties = FabricRecord.#EMPTY;
+      return;
+    }
+
+    for (let i = 0; i < count; i++) {
+      const key = list[i][0];
+
       if (typeof key !== 'string') {
         throw FabrivalArgumentError.mustBe('key', 'string');
       }
 
+      if (sorted && (i !== 0)
+          && (StringUtil.compareStrings(list[i - 1][0], key) >= 0)) {
+        sorted = false;
+      }
+    }
+
+    // A stable sort, so that the entries of one key stay in the order given,
+    // next to each other, and the last one's value is the one the map keeps.
+    const inOrder = sorted
+      ? list
+      : [...list].sort((a, b) => StringUtil.compareStrings(a[0], b[0]));
+    const properties = new Map();
+
+    for (const [key, value] of inOrder) {
       properties.set(key, BaseFabricValue.mustBeValue(value));
     }
 
     this.#properties = properties;
-    this.#sortedKeys =
-      Object.freeze([...properties.keys()].sort(StringUtil.compareStrings));
   }
 
   //
@@ -51,20 +78,14 @@ export class FabricRecord extends BaseFabricValue {
     return this.#properties.size;
   }
 
-  /** @returns {ReadonlyArray<string>} The keys in code point order, frozen. */
-  get sortedKeys() {
-    return this.#sortedKeys;
-  }
-
   /**
    * Iterates over the properties, in key order.
    *
-   * @yields {Array<*>} `[key, value]` pairs.
+   * @returns {IterableIterator<[string, BaseFabricValue]>} Iterator of `[key,
+   *   value]` pairs.
    */
-  *entries() {
-    for (const key of this.#sortedKeys) {
-      yield [key, this.#properties.get(key)];
-    }
+  entries() {
+    return this.#properties.entries();
   }
 
   /**
@@ -78,6 +99,24 @@ export class FabricRecord extends BaseFabricValue {
     return this.#properties.get(key) ?? null;
   }
 
+  /**
+   * Iterates over the keys, in key order.
+   *
+   * @returns {IterableIterator<string>} Iterator of the keys.
+   */
+  keys() {
+    return this.#properties.keys();
+  }
+
+  /**
+   * Iterates over the values, in key order.
+   *
+   * @returns {IterableIterator<BaseFabricValue>} Iterator of the values.
+   */
+  values() {
+    return this.#properties.values();
+  }
+
   /** @override */
   _impl_equals(other) {
     return this._prot_containerEquals(other);
@@ -85,14 +124,21 @@ export class FabricRecord extends BaseFabricValue {
 
   /** @override */
   _impl_equalsShallow(other, pending) {
-    if (this.#sortedKeys.length !== other.sortedKeys.length) {
+    const mine   = this.#properties;
+    const theirs = /** @type {FabricRecord} */ (other).#properties;
+
+    if (mine.size !== theirs.size) {
       return false;
     }
 
-    for (const [key, value] of this.#properties) {
-      const otherValue = other.getOrNull(key);
+    // Both are in key order, so equal records have equal keys in step.
+    const others = theirs.entries();
 
-      if ((otherValue === null)
+    for (const [key, value] of mine) {
+      const [otherKey, otherValue] =
+        /** @type {[string, BaseFabricValue]} */ (others.next().value);
+
+      if ((key !== otherKey)
           || !this._prot_equalsOrDefer(value, otherValue, pending)) {
         return false;
       }
@@ -143,6 +189,12 @@ export class FabricRecord extends BaseFabricValue {
 
   /** @override */
   static IS_CONTAINER = true;
+
+  /**
+   * @type {Map<string, BaseFabricValue>} The properties of every empty
+   * record, shared. Never changed.
+   */
+  static #EMPTY = new Map();
 
   static {
     this._prot_register();

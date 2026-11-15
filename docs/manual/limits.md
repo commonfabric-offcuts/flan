@@ -181,10 +181,10 @@ value built through the library, on the same engine as the binary.
   | A `float` | 64 |
   | A `string` or `symbol` of up to 12 characters | 64, plus a byte per character if every character is in Latin-1 (`U+0000` through `U+00FF`), else two |
   | An `array` | 56 when empty; else 104, plus its elements |
-  | A `record` | 270, plus its values, plus up to 40 per property |
+  | A `record` | 48 when empty; else 230 up to four properties, plus its values, plus 30 to 70 per property past the fourth |
 
   So a value of many small parts takes about 100 to 150 bytes per value: an
-  array of 35,000 small records (680,001 values in all) takes about 75 MiB.
+  array of 35,000 small records (680,001 values in all) takes about 66 MiB.
   A `string` or `symbol` of 13 or more characters read from text is held, on
   this engine, as a part of that text rather than as a copy: it takes 80
   bytes however long it is, and keeps the text it was read from in memory
@@ -192,10 +192,10 @@ value built through the library, on the same engine as the binary.
   a string keeps up to 64 KiB of the input, and one large value keeps about
   all of its text.
 * **One large value.** Reading one large value and writing it back takes,
-  at its peak, about 20 times the value's text beyond what `fvi` starts with
-  when written compact, and about 21 times when written indented: the array
+  at its peak, about 19 times the value's text beyond what `fvi` starts with
+  when written compact, and about 20 times when written indented: the array
   of records above, 9.5 MB of compact FVAL1, reads and writes back in about
-  250 MiB with `--write-format=compact`, and about 260 MiB indented, as
+  240 MiB with `--write-format=compact`, and about 250 MiB indented, as
   measured with the standalone binary on Node 26.12. The value's written
   text is made whole before any of it is written, and is held, until it is
   written, at about a byte per character (two in a stretch of text with a

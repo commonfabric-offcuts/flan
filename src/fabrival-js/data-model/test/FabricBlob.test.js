@@ -75,6 +75,19 @@ describe('FabricBlob._unsafe_borrowBuffer()', () => {
   });
 });
 
+describe('an empty blob', () => {
+  test('gives out a new empty array from `value` each time', () => {
+    const a = new FabricBlob(new Uint8Array(0));
+    const b = new FabricBlob(new Uint8Array(0));
+
+    expect(a.value).not.toBe(b.value);
+    expect(a.value).not.toBe(a.value);
+    expect(a.value.length).toBe(0);
+    expect(a.equals(b)).toBe(true);
+    expect(a.copyInto(new Uint8Array(4))).toBe(0);
+  });
+});
+
 describe('FabricBlob._unsafe_adoptBuffer()', () => {
   const filled = (length) =>
     Uint8Array.from({ length }, (_unused, i) => (i * 13) & 0xff);

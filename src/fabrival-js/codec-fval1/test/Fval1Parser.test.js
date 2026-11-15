@@ -112,7 +112,7 @@ describe('parseOne()', () => {
 
     const record = Fval1Parser.parseOne('{ a: 1 }');
     expect(record).toBeInstanceOf(FabricRecord);
-    expect(record.sortedKeys).toStrictEqual(['a']);
+    expect([...record.keys()]).toStrictEqual(['a']);
 
     const blob = Fval1Parser.parseOne('#0x[0102]');
     expect(blob).toBeInstanceOf(FabricBlob);
@@ -121,7 +121,7 @@ describe('parseOne()', () => {
 
   test('keeps `__proto__` as an ordinary record key', () => {
     const record = Fval1Parser.parseOne('{ "__proto__": 1, constructor: 2 }');
-    expect(record.sortedKeys).toStrictEqual(['__proto__', 'constructor']);
+    expect([...record.keys()]).toStrictEqual(['__proto__', 'constructor']);
     expect(compact('{ "__proto__": 1 }')).toBe('{"__proto__":1}');
   });
 
@@ -813,7 +813,7 @@ describe('the tag size limits', () => {
     ${'every limit at once'}    | ${max}
     ${'a 300-digit number'}     | ${'9'.repeat(300)}
   `('reads an unquoted record key of $label', ({ text }) => {
-    expect(Fval1Parser.parseOne(`{ ${text}: 1 }`).sortedKeys)
+    expect([...Fval1Parser.parseOne(`{ ${text}: 1 }`).keys()])
       .toStrictEqual([text]);
     expect(compact(`{ ${text}: 1 }`)).toBe(`{${text}:1}`);
   });

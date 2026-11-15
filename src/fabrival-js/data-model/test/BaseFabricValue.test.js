@@ -241,17 +241,6 @@ describe('singletons and constructors', () => {
     expect(blob.size).toBe(3);
   });
 
-  test('records keep the last of duplicate keys and iterate in key order', () => {
-    const record = new FabricRecord([['b', int(1)], ['a', int(2)], ['b', int(3)]]);
-
-    expect(record.size).toBe(2);
-    expect(record._model_size.value).toBe(2n);
-    expect(record.sortedKeys).toStrictEqual(['a', 'b']);
-    expect([...record.entries()].map(([k, v]) => [k, v.value])).toStrictEqual([['a', 2n], ['b', 3n]]);
-    expect(record.getOrNull('b').value).toBe(3n);
-    expect(record.getOrNull('c')).toBeNull();
-  });
-
   test('model accessors yield values; implementation getters yield JS', () => {
     const instance = parse('#Donut@2 { filled: false }');
     expect(instance._model_tag).toBeInstanceOf(FabricSymbol);

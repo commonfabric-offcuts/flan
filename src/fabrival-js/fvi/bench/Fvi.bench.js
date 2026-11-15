@@ -125,8 +125,8 @@ export function withSymbols(value) {
 
     return builder.build();
   } else if (value instanceof FabricRecord) {
-    return new FabricRecord(value.sortedKeys.map(
-      (k) => [k, withSymbols(value.getOrNull(k))]));
+    return new FabricRecord([...value.entries()].map(
+      ([k, v]) => [k, withSymbols(v)]));
   }
 
   return value;
