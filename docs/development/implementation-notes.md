@@ -160,12 +160,12 @@ FVJ1 encoding's JSON reader) sets the pattern:
   of its hash stream. It describes what is wrong with a payload as a
   `StandardPayloadProblem` (in `@this/error`) rather than throwing. Its users
   are the FVJ1 codec, which reads a state into such an instance (reporting a
-  problem as a syntax error, located at the property at fault where there is
-  one) and writes the instance as its state, and the `fid1` encoder, which
-  feeds an instance under one of the four in its tag's stream form; each
-  reports a payload the tag does not take as a runtime error. The
-  data model, the parsers, the FVAL1 writer, and Flan do not consult it, and
-  to them these tags are tags like any other.
+  problem as a syntax error, in the state's own terms) and writes the
+  instance as its state, and the `fid1` encoder, which feeds an instance
+  under one of the four in its tag's stream form; each reports a payload the
+  tag does not take as a runtime error. The data model, the parsers, the
+  FVAL1 writer, and Flan do not consult it, and to them these tags are tags
+  like any other.
 
 Lexical points worth knowing when writing another implementation:
 

@@ -102,8 +102,9 @@ vocabulary is a syntax error. So a `KeyPair@1` whose keys are strings rather
 than `Bytes@1` values, an `Unavailable@1` whose `message` is `null`, or which
 pairs a message with a reason other than `"error"`, is a syntax error, and so
 is a `SpecialNumber@1` whose state is a number. The state of a `KeyPair@1` or
-`Unavailable@1` is checked once it is read as a payload, in the terms of the
-[payload problems](../flan/errors.md#payload-problems).
+`Unavailable@1` is checked once it is read as a payload, and a problem is
+reported in the state's own terms (see [FVJ1 syntax
+errors](../flan/errors.md#fvj1-syntax-errors)).
 
 A base64url state is RFC 4648 section 5 text, with these rules:
 

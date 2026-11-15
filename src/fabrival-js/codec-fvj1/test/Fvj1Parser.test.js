@@ -137,10 +137,10 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":""}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a.b"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/SpecialNumber@1":0}'}           | ${'1:26: Bad state for `SpecialNumber@1`: expected a string.'}
-    ${'fvj1:{"/KeyPair@1":"a"}'}               | ${'1:20: Bad state for `KeyPair@1`: expected a value of type `record`; got `string`.'}
+    ${'fvj1:{"/KeyPair@1":"a"}'}               | ${'1:20: Bad state for `KeyPair@1`: expected an object.'}
     ${'fvj1:{"/KeyPair@1":{"algorithm":"a","publicKey":{"/Bytes@1":"AQ"}}}'} | ${'1:20: Bad state for `KeyPair@1`: missing property `privateKey`.'}
-    ${'fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AA","publicKey":"AQ"}}'} | ${'1:37: Bad state for `KeyPair@1`: `privateKey` must be a value of type `blob`; got `string`.'}
-    ${'fvj1:{"/Unavailable@1":{"errorKind":"network","message":null,"reason":"error"}}'} | ${'1:47: Bad state for `Unavailable@1`: `message` must be a value of type `string`; got `null`.'}
+    ${'fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AA","publicKey":"AQ"}}'} | ${'1:50: Bad state for `KeyPair@1`: `privateKey` must be a `Bytes@1` value.'}
+    ${'fvj1:{"/Unavailable@1":{"errorKind":"network","message":null,"reason":"error"}}'} | ${'1:57: Bad state for `Unavailable@1`: `message` must be a string.'}
     ${'fvj1:{"/Unavailable@1":{"message":"m","reason":"pending"}}'} | ${'1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take a message.'}
     ${'fvj1:{"/object":{"a":1},"b":2}'}        | ${'1:7: Reserved key `/object` must be the only key of its object.'}
     ${'fvj1:{"/Link@1":{"/x.y":1}}'}           | ${'1:18: Reserved key `/x.y` is not a type tag.'}

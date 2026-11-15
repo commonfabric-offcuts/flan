@@ -15,6 +15,10 @@ import { Fvj1Util } from '#p/Fvj1Util';
 /** @typedef {import('@this/codec-json').JsonEntry} JsonEntry */
 /** @typedef {import('@this/codec-json').JsonNode} JsonNode */
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/**
+ * @typedef {import('@this/standard-instances').StandardInstanceField}
+ *   StandardInstanceField
+ */
 /** @typedef {InstanceType<typeof FabricArray.Builder>} ArrayBuilder */
 
 /**
@@ -512,8 +516,11 @@ export class Fvj1Decoder {
   /**
    * Checks the state of a standard instance tag whose payload is a record,
    * read as an instance's payload is, against the tag, throwing a syntax
-   * error if the tag does not take it: located at the key of the property at
-   * fault, if the problem is with one, and otherwise at the state.
+   * error if the tag does not take it. The error states the problem in the
+   * state's own terms: a payload that is not a record is a state that is not
+   * an object, and a property of the wrong type is one that is not a string,
+   * or not a `Bytes@1`, located at its value; an extra property is located at
+   * its key, an empty one at its value, and any other problem at the state.
    *
    * @param {StandardInstanceTag} standard The tag's description.
    * @param {JsonNode} state The state node.
@@ -528,13 +535,35 @@ export class Fvj1Decoder {
       return;
     }
 
-    const key   = problem.key;
-    const entry = ((key === null) || (state.kind !== 'object'))
+    const tag = standard.tag;
+    const key = problem.key;
+
+    if (payload.typeName !== 'record') {
+      throw FabrivalSyntaxError.fvj1StateBadKind(
+        tag, 'an object', state.location);
+    }
+
+    const entry = (key === null)
       ? undefined
       : state.entries.find((e) => e.key === key);
 
-    throw FabrivalSyntaxError.fvj1StateProblem(problem,
-      (entry === undefined) ? state.location : entry.keyLocation);
+    if (entry === undefined) {
+      throw FabrivalSyntaxError.fvj1StateProblem(problem, state.location);
+    }
+
+    const field = /** @type {ReadonlyArray<StandardInstanceField>} */
+      (standard.fields).find((f) => f.key === key);
+
+    if (field === undefined) {
+      throw FabrivalSyntaxError.fvj1StateProblem(problem, entry.keyLocation);
+    } else if (/** @type {FabricRecord} */ (payload).getOrNull(entry.key)
+      ?.typeName !== field.typeName) {
+      throw FabrivalSyntaxError.fvj1StatePropertyBadKind(tag, entry.key,
+        (field.typeName === 'blob') ? 'a `Bytes@1` value' : 'a string',
+        entry.value.location);
+    }
+
+    throw FabrivalSyntaxError.fvj1StateProblem(problem, entry.value.location);
   }
 
   /**

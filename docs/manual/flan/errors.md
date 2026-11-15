@@ -355,16 +355,20 @@ The messages particular to FVJ1, on top of JSON's:
   * `` missing property `<key>`. ``
   * `` unexpected property `<key>`. ``
   * `` `<key>` must be a string. ``
+  * `` `<key>` must be a `Bytes@1` value. `` -- a `KeyPair@1` key.
+  * `` `<key>` must be non-empty. `` -- a `KeyPair@1` algorithm.
   * `` `tag` is outside the tag syntax. `` -- a `Hash@1` algorithm tag, such
     as `""` or `a.b`.
   * `Invalid base64url length.`, `Invalid base64url padding.`,
     `` Invalid base64url character: `<char>`. ``, and
     `Non-canonical base64url: leftover bits are not zero.`
   * `an integer needs at least one byte.` and `integer bytes are not minimal.`
-  * For `KeyPair@1` and `Unavailable@1`, whose state is read as an
-    instance's payload is and then checked, one of the [payload
-    problems](#payload-problems), located at the key of the property at
-    fault, or at the state when the problem is not with one property.
+  * The `Unavailable@1` vocabulary and pairing rules, in the same words as
+    the [payload problems](#payload-problems): `` Unknown unavailable
+    reason: `<reason>`. ``, `` Unknown unavailable error kind: `<kind>`. ``,
+    `` Unavailable reason `error` requires an error kind. ``,
+    `` Unavailable reason `<reason>` does not take an error kind. ``, and
+    `` Unavailable reason `<reason>` does not take a message. ``.
 
 In a message, a key is written as Flan's own string syntax writes
 its content (without the quotes), so a control character or unpaired
@@ -509,9 +513,8 @@ with a tag the format cannot carry. The message has no `In step` prefix:
 #### Payload problems
 
 What is wrong with the payload of an instance under a [standard instance
-tag](../data-model/standard-instance-tags.md), as the FVJ1 syntax and
-encoding errors and the [hashing error](#runtime-error-catalog) above state
-it. The payload is
+tag](../data-model/standard-instance-tags.md), as the FVJ1 encoding error and
+the [hashing error](#runtime-error-catalog) above state it. The payload is
 checked in this order, and the first problem found is the one reported: its
 type; each property, in key order, for whether the tag allows it and then for
 its type; each required property, for its presence; `algorithm`, for being
