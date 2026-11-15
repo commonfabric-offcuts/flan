@@ -3,12 +3,16 @@
 /** @typedef {import('./RunOutcome.js').RunOutcome} RunOutcome */
 
 /**
- * One difference that no rule explains: the corpus item, the mode, the input
- * each build read (which differ only under `--via` or `--map`), the
+ * One difference that no expectation explains: the corpus item, the mode,
+ * the input each build read (which differ from the item only under `--via`
+ * or `--map`), the
  * arguments each build ran with, each build's outcome, and the class of the
  * difference.
  */
 export class Difference {
+  /** @type {CorpusItem} The corpus item. */
+  #item;
+
   /** @type {CorpusItem} The input the baseline read. */
   #baselineInput;
 
@@ -37,6 +41,7 @@ export class Difference {
    * Constructs an instance.
    *
    * @param {object} parts The parts.
+   * @param {CorpusItem} parts.item The corpus item.
    * @param {CorpusItem} parts.baselineInput The input the baseline read.
    * @param {CorpusItem} parts.treeInput The input the tree read.
    * @param {Mode} parts.mode The mode.
@@ -48,9 +53,10 @@ export class Difference {
    * @param {string} parts.className The class.
    */
   constructor({
-    baselineInput, treeInput, mode, baselineArgs, treeArgs, baseline, tree,
-    className
+    item, baselineInput, treeInput, mode, baselineArgs, treeArgs, baseline,
+    tree, className
   }) {
+    this.#item          = item;
     this.#baselineInput = baselineInput;
     this.#treeInput     = treeInput;
     this.#mode          = mode;
@@ -80,6 +86,11 @@ export class Difference {
   /** @returns {string} The class. */
   get className() {
     return this.#className;
+  }
+
+  /** @returns {CorpusItem} The corpus item. */
+  get item() {
+    return this.#item;
   }
 
   /** @returns {Mode} The mode. */

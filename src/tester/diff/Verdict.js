@@ -1,20 +1,20 @@
-import { RewriteRule } from './RewriteRule.js';
-import { RunOutcome } from './RunOutcome.js';
+/** @typedef {import('./RunOutcome.js').RunOutcome} RunOutcome */
 
 /**
- * How two builds' outcomes of one run compare (see {@link Verdict.compare}):
- * identical; explained by rewrite rules, labeled with the names of the rules
- * that explain it; or unexplained, labeled with the class of the difference,
- * a normalized description such as `stdout differs` or `status 0 against 1`.
+ * How two builds' outcomes of one run compare (see `Expectations.compare()`):
+ * identical; explained by expectations, labeled with the names of those that
+ * explain it, joined by ` + `; or unexplained, labeled with the class of the
+ * difference, a normalized description such as `stdout differs` or `status 0
+ * against 1`.
  */
 export class Verdict {
   /** @type {string} The kind: `identical`, `explained`, or `unexplained`. */
   #kind;
 
   /**
-   * @type {string} For an explained difference, the names of the rules that
-   * explain it, joined by ` + `; for an unexplained one, its class; empty for
-   * identical outcomes.
+   * @type {string} For an explained difference, the names of the
+   * expectations that explain it, joined by ` + `; for an unexplained one,
+   * its class; empty for identical outcomes.
    */
   #label;
 
@@ -40,8 +40,8 @@ export class Verdict {
   }
 
   /**
-   * @returns {string} The rule names of an explained difference, the class
-   * of an unexplained one, or empty.
+   * @returns {string} The expectation names of an explained difference, the
+   * class of an unexplained one, or empty.
    */
   get label() {
     return this.#label;
@@ -59,38 +59,6 @@ export class Verdict {
    * `:<line>:<column>:`, as in `fvi: stdin:1:3: Expected ...`.
    */
   static #LOCATION_REGEX = /:(\d+):(\d+):/g;
-
-  /**
-   * Compares the outcomes of one run by the baseline and by the tree. They
-   * are identical when the status, stdout, and stderr are. Otherwise the
-   * rules, if any, rewrite the baseline's stdout and stderr, in turn, and if
-   * that makes them identical, the difference is explained, by the rules that
-   * changed something. Otherwise it is unexplained, and classed by what
-   * still differs after the rewrite (see {@link Verdict.classOf}).
-   *
-   * @param {RunOutcome} baseline The baseline's outcome.
-   * @param {RunOutcome} tree The tree's outcome.
-   * @param {ReadonlyArray<RewriteRule>} [rules] The rules.
-   * @returns {Verdict} The verdict.
-   */
-  static compare(baseline, tree, rules = []) {
-    if (baseline.equals(tree)) {
-      return Verdict.IDENTICAL;
-    }
-
-    const changedBy = new Set();
-    const rewritten = (rules.length === 0)
-      ? baseline
-      : new RunOutcome(baseline.status,
-        RewriteRule.applyAll(rules, baseline.stdout, changedBy),
-        RewriteRule.applyAll(rules, baseline.stderr, changedBy));
-
-    if (rewritten.equals(tree)) {
-      return new Verdict('explained', [...changedBy].join(' + '));
-    }
-
-    return new Verdict('unexplained', Verdict.classOf(rewritten, tree));
-  }
 
   /**
    * Gets the class of a difference between two outcomes, a description of

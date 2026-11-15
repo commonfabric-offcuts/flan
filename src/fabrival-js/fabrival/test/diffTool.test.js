@@ -14,10 +14,10 @@ import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
 import { ValuesDecoder } from 'fabrival-tester/conformance/ValuesDecoder.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
 import { Differ } from 'fabrival-tester/diff/Differ.js';
+import { Expectations } from 'fabrival-tester/diff/Expectations.js';
 import { Generators } from 'fabrival-tester/diff/Generators.js';
 import { InProcessBuild } from 'fabrival-tester/diff/InProcessBuild.js';
 import { Mode } from 'fabrival-tester/diff/Mode.js';
-import { RewriteRule } from 'fabrival-tester/diff/RewriteRule.js';
 import { SuiteCorpus } from 'fabrival-tester/diff/SuiteCorpus.js';
 
 const { Fval1Parser, Utf8 } = library;
@@ -141,7 +141,7 @@ describe('comparing builds', () => {
       baseline: new InProcessBuild('baseline', Fvi),
       tree:     new InProcessBuild('altered', ALTERED_FVI),
       modes:    [Mode.named('fval1'), Mode.named('fvj1')],
-      expect:   RewriteRule.parseFile('wanted: s/Expected/Wanted/g\n', 'r')
+      expect:   Expectations.parse('wanted: s/Expected/Wanted/g\n', 'r')
     }).run(items);
 
     expect(report.explainedCount).toBeGreaterThan(0);

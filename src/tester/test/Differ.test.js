@@ -1,6 +1,7 @@
 import { BaseBuild } from 'fabrival-tester/diff/BaseBuild.js';
 import { CorpusItem } from 'fabrival-tester/diff/CorpusItem.js';
 import { Differ } from 'fabrival-tester/diff/Differ.js';
+import { Expectations } from 'fabrival-tester/diff/Expectations.js';
 import { Mode } from 'fabrival-tester/diff/Mode.js';
 import { RewriteRule } from 'fabrival-tester/diff/RewriteRule.js';
 import { RunOutcome } from 'fabrival-tester/diff/RunOutcome.js';
@@ -131,7 +132,7 @@ describe('run()', () => {
       baseline: new FakeBuild(),
       tree:     new FakeBuild({ change: (v) => v.replace('x', 'y') }),
       modes:    [Mode.named('fval1')],
-      expect:   RewriteRule.parseFile('x-is-y: s/x/y/\n', 'r')
+      expect:   Expectations.parse('x-is-y: s/x/y/\n', 'r')
     }).run(items(['old:1', 'old:x']));
 
     expect(report.explainedCount).toBe(1);

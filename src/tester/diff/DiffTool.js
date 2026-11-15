@@ -13,6 +13,7 @@ import { DiffOptions } from './DiffOptions.js';
 import { Differ } from './Differ.js';
 import { DifferenceFiles } from './DifferenceFiles.js';
 import { ExecutableBuild } from './ExecutableBuild.js';
+import { Expectations } from './Expectations.js';
 import { Generators } from './Generators.js';
 import { InProcessBuild } from './InProcessBuild.js';
 import { Mode } from './Mode.js';
@@ -67,7 +68,7 @@ export class DiffTool {
     const options  = this.#options;
     const baseline = await this.#buildAt(options.baseline);
     const tree     = await this.#buildAt(options.tree);
-    const expect   = await DiffTool.#rulesIn(options.expect);
+    const expect   = await DiffTool.#expectationsIn(options.expect);
     const modes    = await this.#modes();
     const corpus   = await this.#corpus();
 
@@ -405,6 +406,27 @@ export class DiffTool {
 
     await library.Fabrival.init();
     return library;
+  }
+
+  /**
+   * Reads a file of expectations.
+   *
+   * @param {?string} path The file, or `null` for none.
+   * @returns {Promise<Expectations>} The expectations.
+   * @throws {DiffTool.UsageError} Thrown if it cannot be read or parsed.
+   */
+  static async #expectationsIn(path) {
+    if (path === null) {
+      return Expectations.NONE;
+    }
+
+    const text = await DiffTool.#readText(path);
+
+    try {
+      return Expectations.parse(text, path);
+    } catch (e) {
+      throw new DiffTool.UsageError(DiffTool.#messageOf(e));
+    }
   }
 
   /**

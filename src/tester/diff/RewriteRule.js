@@ -136,12 +136,56 @@ export class RewriteRule {
       throw new Error(`Expected \`<name>: s/<pattern>/<replacement>/<flags>\`: ${line}`);
     }
 
-    const name      = match[1];
-    const delimiter = match[2][0];
-    const parts     = RewriteRule.#split(match[2].slice(1), delimiter);
+    return RewriteRule.parseSubstitution(match[1], `s${match[2]}`);
+  }
+
+  /**
+   * Parses a pattern written as `/<pattern>/<flags>`: a JavaScript regular
+   * expression, with `/` inside it written as `\/`, and its flags, other than
+   * `g` and `y`, which a pattern that is only tested for a match has no use
+   * for.
+   *
+   * @param {string} text The pattern, as written.
+   * @returns {RegExp} The pattern.
+   * @throws {Error} Thrown if the text is not a pattern.
+   */
+  static parsePattern(text) {
+    const parts = text.startsWith('/')
+      ? RewriteRule.#split(text.slice(1), '/')
+      : [];
+
+    if (parts.length !== 2) {
+      throw new Error(`Expected \`/<pattern>/<flags>\`: ${text}`);
+    } else if (/[gy]/.test(parts[1])) {
+      throw new Error(`A pattern takes no \`g\` or \`y\` flag: ${text}`);
+    }
+
+    try {
+      return new RegExp(parts[0], parts[1]);
+    } catch (e) {
+      throw new Error(`Bad pattern or flags: ${RewriteRule.#messageOf(e)}`);
+    }
+  }
+
+  /**
+   * Parses a substitution, `s/<pattern>/<replacement>/<flags>`, as a rule of
+   * the given name.
+   *
+   * @param {string} name The name.
+   * @param {string} text The substitution.
+   * @returns {RewriteRule} The rule.
+   * @throws {Error} Thrown if the text is not a substitution.
+   */
+  static parseSubstitution(name, text) {
+    if (!/^s./s.test(text)) {
+      throw new Error(`Expected \`s/<pattern>/<replacement>/<flags>\`: ${text}`);
+    }
+
+    const delimiter = text[1];
+    const parts     = RewriteRule.#split(text.slice(2), delimiter);
 
     if (parts.length !== 3) {
-      throw new Error(`Expected three \`${delimiter}\`s after \`s\`: ${line}`);
+      throw new Error(`Expected three \`${delimiter}\`s after \`s\`: ${text}`);
     }
 
     const [pattern, replacement, flags] = parts;
