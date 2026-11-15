@@ -1,6 +1,7 @@
 import { FabrivalArgumentError, Palette } from '@this/fabrival';
 import { PaletteOverride } from '@this/fvi';
 
+import { AtomicWrites } from '#p/AtomicWrites';
 import { ColorChoice } from '#p/ColorChoice';
 import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
@@ -141,6 +142,22 @@ describe('Options', () => {
     expect(new Options({ ...parts, noRead: true }).noRead).toBe(true);
     expect(new Options({ ...parts, noRead: false }).noRead).toBe(false);
     expect(() => new Options({ ...parts, noRead: 'yes' }))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('holds `atomicWrites`, `auto` by default, and checks it', () => {
+    const parts = {
+      readFormat:  ReadFormat.DEFAULT,
+      writeFormat: WriteFormat.DEFAULT,
+      readFrom:    [],
+      values:      null,
+      expression:  'value'
+    };
+    const off   = AtomicWrites.parse('off');
+
+    expect(new Options(parts).atomicWrites).toBe(AtomicWrites.DEFAULT);
+    expect(new Options({ ...parts, atomicWrites: off }).atomicWrites).toBe(off);
+    expect(() => new Options({ ...parts, atomicWrites: 'off' }))
       .toThrow(FabrivalArgumentError);
   });
 

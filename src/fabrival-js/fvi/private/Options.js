@@ -1,6 +1,7 @@
 import { BaseFabricValue, FabrivalArgumentError } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
+import { AtomicWrites } from '#p/AtomicWrites';
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
 import { ReadFormat } from '#p/ReadFormat';
@@ -12,7 +13,8 @@ import { PaletteOverride } from '#x/PaletteOverride';
  * and write (and how to read, which is part of the read format), whether to
  * read at all, where to read from, the expression list to evaluate (and the
  * file it was loaded from, if it was), the arguments after it and how they
- * become values, and how to color the output.
+ * become values, where the results are written and whether each is written
+ * whole or as it is made, and how to color the output.
  */
 export class Options {
   /** @type {ReadFormat} The input format, including how to read. */
@@ -20,6 +22,21 @@ export class Options {
 
   /** @type {WriteFormat} The output format. */
   #writeFormat;
+
+  /** @type {AtomicWrites} The `--atomic-writes` choice. */
+  #atomicWrites;
+
+  /**
+   * @type {string} Where the results are written: the `--write-to` or
+   * `--append-to` path, `-` for stdout.
+   */
+  #outputPath;
+
+  /**
+   * @type {boolean} Whether the results are appended to the file at
+   * {@link #outputPath} (`--append-to`), rather than written to it emptied.
+   */
+  #appendOutput;
 
   /**
    * @type {boolean} Whether to read no input at all (`--no-read`): the
@@ -89,7 +106,9 @@ export class Options {
    *   `writeFormat`, `readFrom`, `values` (or `null`), `expression`, and
    *   optionally `loadFrom` (`null` when absent), `args` (empty when
    *   absent), `argFormat` (`string` when absent), `noRead` (`false` when
-   *   absent), `defaultHash` (Flan's default when absent),
+   *   absent), `defaultHash` (Flan's default when absent), `atomicWrites`
+   *   (`auto` when absent), `outputPath` (`-` when absent), `appendOutput`
+   *   (`false` when absent),
    *   `color` (`auto` at the detected depth when absent), `colorPalette`
    *   (`null`, no overrides, when absent), `colorMode` (`auto` when
    *   absent), and `width` (`null`, the terminal's, when absent).
@@ -102,6 +121,9 @@ export class Options {
       argFormat   = ArgFormat.DEFAULT,
       noRead       = false,
       defaultHash  = BaseFabricValue.DEFAULT_HASH_ALGORITHM,
+      atomicWrites = AtomicWrites.DEFAULT,
+      outputPath   = '-',
+      appendOutput = false,
       color        = ColorChoice.DEFAULT,
       colorPalette = null,
       colorMode    = ColorMode.AUTO,
@@ -128,6 +150,12 @@ export class Options {
       throw FabrivalArgumentError.mustBeOneOf('values', ['Array<string>', 'null']);
     } else if (typeof defaultHash !== 'string') {
       throw FabrivalArgumentError.mustBe('defaultHash', 'string');
+    } else if (!(atomicWrites instanceof AtomicWrites)) {
+      throw FabrivalArgumentError.mustBe('atomicWrites', 'AtomicWrites');
+    } else if (typeof outputPath !== 'string') {
+      throw FabrivalArgumentError.mustBe('outputPath', 'string');
+    } else if (typeof appendOutput !== 'boolean') {
+      throw FabrivalArgumentError.mustBe('appendOutput', 'boolean');
     } else if (!(color instanceof ColorChoice)) {
       throw FabrivalArgumentError.mustBe('color', 'ColorChoice');
     } else if ((colorPalette !== null)
@@ -146,6 +174,9 @@ export class Options {
 
     this.#readFormat   = readFormat;
     this.#writeFormat  = writeFormat;
+    this.#atomicWrites = atomicWrites;
+    this.#outputPath   = outputPath;
+    this.#appendOutput = appendOutput;
     this.#noRead       = noRead;
     this.#readFrom     = Object.freeze([...readFrom]);
     this.#values       = (values === null) ? null : Object.freeze([...values]);
@@ -179,6 +210,19 @@ export class Options {
    */
   get argFormat() {
     return this.#argFormat;
+  }
+
+  /**
+   * @returns {boolean} Whether the results are appended to the file at
+   * {@link #outputPath} (`--append-to`), rather than written to it emptied.
+   */
+  get appendOutput() {
+    return this.#appendOutput;
+  }
+
+  /** @returns {AtomicWrites} The `--atomic-writes` choice. */
+  get atomicWrites() {
+    return this.#atomicWrites;
   }
 
   /** @returns {ColorChoice} The `--tty-color` choice. */
@@ -236,6 +280,14 @@ export class Options {
   /** @returns {boolean} Whether to read no input at all. */
   get noRead() {
     return this.#noRead;
+  }
+
+  /**
+   * @returns {string} Where the results are written: the `--write-to` or
+   * `--append-to` path, `-` for stdout.
+   */
+  get outputPath() {
+    return this.#outputPath;
   }
 
   /** @returns {ReadFormat} The input format, including how to read. */

@@ -1,16 +1,20 @@
 /**
  * Benchmark cases for `fvi`'s per-value loop, run in-process: `Fvi.run()`
  * reading a document's text as stdin (FVAL1, in the chunks of bytes it reads
- * in, a stream document one value per line), evaluating the default
- * expression list (`value`) against each value, and writing each result,
- * through an I/O environment which encodes what is written to UTF-8 as the
- * CLI does but makes no system calls. So the cases time everything `fvi`
- * does per value except the reads and writes themselves; a stream document
- * is the series case, many small values each written on its own. We write
- * the input with every string that is an identifier as a symbol instead,
- * so that symbols are read too (the documents, plain JS data, have
- * none). `scripts/dev-bench` times them over its documents; see
- * `src/tester/bench/`. The CLI bench (`src/tester/bench/run-cli.js`) makes
+ * in, a stream document one value per line), evaluating the default expression
+ * list (`value`) against each value, and writing each result, through an I/O
+ * environment which encodes what is written to UTF-8 as the CLI does but makes
+ * no system calls. So the cases time everything `fvi` does per value except the
+ * reads and writes themselves; a stream document is the series case, many small
+ * values each written on its own. The `fvi-fval1-` cases make each result's
+ * text whole and then write it, as `fvi` does by default when the output is
+ * not a terminal; the `fvi-incremental-` cases write it as it is made
+ * (`--atomic-writes=off`), and are named apart so that `--warm=fval1-` does
+ * not run them (which would make the writers' calls of their sink see two
+ * kinds of sink). We write the input with every string that is an
+ * identifier as a symbol instead, so that symbols are read too (the documents,
+ * plain JS data, have none). `scripts/dev-bench` times them over its documents;
+ * see `src/tester/bench/`. The CLI bench (`src/tester/bench/run-cli.js`) makes
  * its inputs with this module's {@link withSymbols} and {@link inputOf}, so
  * that the two benches read the same text.
  */
@@ -165,5 +169,20 @@ export const CASES = Object.freeze([
     write:   inputOf,
     prepare: (text) => Utf8.encode(text),
     read:    (bytes) => runOver([], bytes)
+  },
+  {
+    name:    'fvi-incremental-compact',
+    kind:    'read',
+    write:   inputOf,
+    prepare: (text) => Utf8.encode(text),
+    read:    (bytes) =>
+      runOver(['--write-format=compact', '--atomic-writes=off'], bytes)
+  },
+  {
+    name:    'fvi-incremental-indented',
+    kind:    'read',
+    write:   inputOf,
+    prepare: (text) => Utf8.encode(text),
+    read:    (bytes) => runOver(['--atomic-writes=off'], bytes)
   }
 ].map((c) => Object.freeze(c)));

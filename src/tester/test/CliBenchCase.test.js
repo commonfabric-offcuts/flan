@@ -29,7 +29,7 @@ describe('matrix()', () => {
   test('makes each executable\'s cases, the startup run first', () => {
     const names = CliBenchCase.matrix(['node', 'sea']).map((c) => c.name);
 
-    expect(names.slice(0, 10)).toStrictEqual([
+    expect(names.slice(0, 15)).toStrictEqual([
       'node/startup',
       'node/stream/file-null/indented',
       'node/stream/file-file/indented',
@@ -39,10 +39,15 @@ describe('matrix()', () => {
       'node/stream-fvj1/file-null/indented',
       'node/records/file-null/indented',
       'node/records/file-file/compact',
+      'node/stream/file-file/indented-incremental',
+      'node/stream/file-file/compact-incremental',
+      'node/records/file-file/indented',
+      'node/records/file-file/indented-incremental',
+      'node/records/file-file/compact-incremental',
       'sea/startup'
     ]);
-    expect(names.length).toBe(18);
-    expect(new Set(names).size).toBe(18);
+    expect(names.length).toBe(28);
+    expect(new Set(names).size).toBe(28);
   });
 
   test('gives each case its parts and arguments', () => {
@@ -53,6 +58,10 @@ describe('matrix()', () => {
     expect(fvj1.args).toStrictEqual(['--read-format=fvj1']);
     expect(caseNamed('node/records/file-file/compact').args)
       .toStrictEqual(['--write-format=compact']);
+    expect(caseNamed('node/records/file-file/compact-incremental').args)
+      .toStrictEqual(['--write-format=compact', '--atomic-writes=off']);
+    expect(caseNamed('node/stream/file-file/indented-incremental').args)
+      .toStrictEqual(['--atomic-writes=off']);
 
     const startup = caseNamed('node/startup');
 
@@ -107,8 +116,11 @@ describe('selected()', () => {
   test('selects by any part of the name, in order', () => {
     expect(CliBenchCase.selected(cases, 'sea/records/').map((c) => c.name))
       .toStrictEqual(
-        ['sea/records/file-null/indented', 'sea/records/file-file/compact']);
-    expect(CliBenchCase.selected(cases, 'file-file/compact').length).toBe(4);
+        ['sea/records/file-null/indented', 'sea/records/file-file/compact',
+          'sea/records/file-file/indented',
+          'sea/records/file-file/indented-incremental',
+          'sea/records/file-file/compact-incremental']);
+    expect(CliBenchCase.selected(cases, 'file-file/compact').length).toBe(8);
     expect(CliBenchCase.selected(cases, 'nothing')).toStrictEqual([]);
   });
 });

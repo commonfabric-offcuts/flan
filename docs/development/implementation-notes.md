@@ -197,14 +197,14 @@ Lexical points worth knowing when writing another implementation:
 
 ## Writers
 
-Every writer (FVAL1 in both forms, FVJ1, and JSON) has two entry points over
-one layout: `stringify()`, which returns plain text, and `spans()`, which
-returns the same text as a sequence of `Span`s (a `SpanKind` plus text) for a
-renderer to style. The layout code (indentation, line breaking, the bytes
-and hash payload line lengths, record key order, string escaping, prefixes,
-and the FVJ1 encoding's tagged forms) is written once, and writes each piece
-of text with its kind to an `IntfOutputSink`. The entry points differ only in
-the sink they hand it:
+Every writer (FVAL1 in both forms, FVJ1, JSON, and `debug`) has three entry
+points over one layout: `stringify()`, which returns plain text; `spans()`,
+which returns the same text as a sequence of `Span`s (a `SpanKind` plus text)
+for a renderer to style; and `write()`, which writes it into a sink the caller
+gives. The layout code (indentation, line breaking, the bytes and hash payload
+line lengths, record key order, string escaping, prefixes, and the FVJ1
+encoding's tagged forms) is written once, and writes each piece of text with
+its kind to an `IntfOutputSink`. The entry points differ only in the sink:
 
 * `TextSink`, the plain path, appends each piece to a single string and
   ignores the kind. No `Span` is ever made, and the kind is a constant
@@ -213,10 +213,27 @@ the sink they hand it:
   newline span of its own followed by an indentation span, which is what lets
   a renderer wrap and border lines without parsing text.
 
+* `TextPassSink` and `AnsiPassSink`, the incremental paths, which `write()`
+  is given, pass the text on to a function as it is made, in batches of
+  about 64 Ki code units, rather than collect it: `TextPassSink` as plain
+  text, laid out as `TextSink` lays it out, and `AnsiPassSink` rendered.
+
 So the choice of styling is made once, at the start of an operation, and the
-two paths cannot disagree about layout. `fvi` makes the same choice once per
-write: without color it calls `stringify()`, and with it, `spans()` and the
-renderer.
+paths cannot disagree about layout. `fvi` makes the same choice once per
+write: atomically, without color it calls `stringify()`, and with it,
+`spans()` and the renderer; incrementally (`--atomic-writes=off`), it calls
+`write()` with a `TextPassSink` or an `AnsiPassSink` whose function writes to
+stdout.
+
+The renderer has one rendering path, a line at a time: the private
+`AnsiRendering` takes each span's text into the line in progress, and when a
+line ends, wraps it and renders its pieces (padding, border) and passes them
+on. `AnsiRenderer.render()` runs one over a whole value's spans and joins
+what it passes on; `AnsiPassSink` runs one as the writer makes the text. So a
+value rendered incrementally comes out byte for byte as it does whole: the
+unit tests check that over seeded random values in every write format, at
+widths from 50 through 200 and each color depth, and over the conformance
+suite.
 
 A few measurements (with `scripts/dev-bench`) settled the details:
 

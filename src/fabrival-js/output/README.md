@@ -7,7 +7,10 @@ value out once, writing each piece of text with its kind to an
 `IntfOutputSink`, and the sink decides what that makes: `TextSink` appends the
 text to one string and ignores the kinds, so plain output builds no spans,
 and `SpanSink` makes each piece a `Span` (a `SpanKind` plus text), which is
-what a renderer styles by.
+what a renderer styles by. Two sinks pass the text on to a function, in
+batches, as it is made, rather than collect it: `TextPassSink`, plain, and
+`AnsiPassSink`, rendered a line at a time by the same rendering
+`AnsiRenderer.render()` makes whole.
 `AnsiRenderer` renders spans with ANSI SGR color at a depth of `ansi16`,
 `xterm256`, or `rgb`, through a `Palette` of `Style`s (bold, dim, a `Color`,
 and a background `Color`), as the manual's `fvi/fvi-tty.md` specifies. There is no

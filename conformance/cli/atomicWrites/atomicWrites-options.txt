@@ -1,0 +1,87 @@
+#
+# The `--atomic-writes=<mode>` option: `auto`, `off`, or `on`, each a
+# statement of its own, and anything else a usage error.
+#
+
+#
+# Each mode is accepted; the value is written the same either way.
+#
+$ fvi --atomic-writes=auto --read-value='[1, 2]'
+[
+  1,
+  2
+]
+--
+
+$ fvi --atomic-writes=on --write-format=compact --read-value='[1, 2]'
+[1,2]
+--
+
+$ fvi --atomic-writes=off --write-format=compact --read-value='[1, 2]'
+[1,2]
+--
+
+#
+# A mode the option does not have, in any spelling, or none.
+#
+$ fvi --atomic-writes=sometimes --read-value='1'
+--
+stderr:
+fvi: Unknown atomic-writes mode: sometimes
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --atomic-writes=ON --read-value='1'
+--
+stderr:
+fvi: Unknown atomic-writes mode: ON
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --atomic-writes --read-value='1'
+--
+stderr:
+fvi: `--atomic-writes` needs a mode.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# With `--no-read`, and with several expressions, each result is written as
+# it is made, and the results are those of `on`.
+#
+$ fvi --no-read --atomic-writes=off '[1, 2]; "x"; { a: @b }'
+[
+  1,
+  2
+]
+"x"
+{
+  a: @b
+}
+--
+
+$ fvi --no-read --atomic-writes=on '[1, 2]; "x"; { a: @b }'
+[
+  1,
+  2
+]
+"x"
+{
+  a: @b
+}
+--
+
+#
+# A bad mode is a usage error before anything is read or written, with
+# `--no-read` as without.
+#
+$ fvi --no-read --atomic-writes=always '1'
+--
+stderr:
+fvi: Unknown atomic-writes mode: always
+Try `fvi --help`.
+--
+exit 2

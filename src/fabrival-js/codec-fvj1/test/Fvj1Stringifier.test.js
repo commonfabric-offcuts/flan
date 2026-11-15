@@ -6,7 +6,7 @@ import {
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
-import { Span, SpanKind } from '@this/output';
+import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FormatLimits } from '@this/util';
 
 // A value as Flan reads it, which may have tags FVAL1 cannot carry.
@@ -305,5 +305,39 @@ describe('Fvj1Stringifier nesting depth', () => {
   test('throws a runtime error for a value far past the limit as quickly', () => {
     expect(() => Fvj1Stringifier.stringify(nest(instance, ONE, 100_000)))
       .toThrow(TOO_DEEP);
+  });
+});
+
+describe('Fvj1Stringifier.write()', () => {
+  test('writes into a sink what `stringify()` and `spans()` make', () => {
+    const texts = ['1', '[1, [2, void * 3], { a: @b }]', '#Thing@1 { a: #0x[0102] }'];
+
+    for (const text of texts) {
+      const value  = Fval1Parser.parseOne(text);
+      const whole  = new TextSink();
+      const spans  = new SpanSink();
+      const passed = [];
+      const pass   =
+        new TextPassSink((t) => passed.push(t), { batchLength: 5 });
+
+      Fvj1Stringifier.write(value, whole);
+      Fvj1Stringifier.write(value, spans);
+      Fvj1Stringifier.write(value, pass);
+      pass.end();
+
+      expect(whole.text).toBe(Fvj1Stringifier.stringify(value));
+      expect(spans.spans).toStrictEqual(Fvj1Stringifier.spans(value));
+      expect(passed.join('')).toBe(whole.text);
+    }
+  });
+
+  test('has written the text before the point of failure, through a sink that passes it on', () => {
+    const passed = [];
+    const pass   = new TextPassSink((t) => passed.push(t));
+
+    expect(() => Fvj1Stringifier.write(program('[1, #"Odd Tag"(2)]'), pass))
+      .toThrow(FabrivalRuntimeError);
+    pass.flush();
+    expect(passed.join('')).toBe('fvj1:[{"/BigInt@1":"AQ"},');
   });
 });

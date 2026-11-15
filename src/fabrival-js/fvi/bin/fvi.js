@@ -10,12 +10,13 @@
  * puts a pipe in non-blocking mode. This file reads and writes the
  * descriptors itself, and a blocking stdin delivers input as soon as it
  * arrives, where a non-blocking one is polled, with pauses between tries (see
- * `SyncIoUtil`). The one stream made is stdout's when it is a terminal, for
- * its column count (see `main()`).
+ * `SyncIoUtil`). The one stream made of a standard descriptor is stdout's when
+ * it is a terminal, for its column count (see `main()`); an output file that
+ * is a terminal gets one too, for the same reason (see `openOutput()`).
  */
 
 import { closeSync, fstatSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
-import { isatty } from 'node:tty';
+import { WriteStream, isatty } from 'node:tty';
 
 import { Fabrival } from '@this/fabrival';
 
@@ -51,13 +52,14 @@ const ENCODER = new TextEncoder();
 const WRITE_BUFFER = new Uint8Array(Fvi.OUTPUT_BUFFER_SIZE * 3);
 
 /**
- * Writes text to stdout or stderr, synchronously, all of it: when the output
- * is a non-blocking pipe (as the process that made the pipe can leave it), a
- * single write takes only what the pipe has room for, so this writes until
- * every byte is taken, pausing while the pipe is full. If the reader has gone
- * away (`EPIPE`, as with `fvi ... | head`), exits quietly.
+ * Writes text to stdout, stderr, or an output file, synchronously, all of it:
+ * when the descriptor is a non-blocking pipe (as the process that made the pipe
+ * can leave it), a single write takes only what the pipe has room for, so this
+ * writes until every byte is taken, pausing while the pipe is full. If the
+ * reader has gone away (`EPIPE`, as with `fvi ... | head`), exits quietly.
  *
- * @param {number} fd The file descriptor, `1` or `2`.
+ * @param {number} fd The file descriptor: `1`, `2`, or one that
+ *   {@link openOutput} opened.
  * @param {string} text The text.
  */
 function write(fd, text) {
@@ -125,6 +127,38 @@ function openSource(path) {
 }
 
 /**
+ * Opens a file for the results, for `--write-to` (emptied first) or, with
+ * `append`, `--append-to` (its contents kept), creating it if absent; and
+ * finds out whether it is a terminal and, if so, its column count, by way of
+ * a terminal stream (which leaves its descriptor blocking, as stdout's does).
+ *
+ * @param {string} path The path.
+ * @param {boolean} append Whether to append.
+ * @returns {{ write: Function, close: Function, isTTY: boolean,
+ *   columns: ?number, queryBackground: Function }} The open output.
+ * @throws {Error} Thrown if the file cannot be opened.
+ */
+function openOutput(path, append) {
+  let fd;
+
+  try {
+    fd = openSync(path, append ? 'a' : 'w');
+  } catch {
+    throw new Error('Cannot open file.');
+  }
+
+  const stream = isatty(fd) ? new WriteStream(fd) : null;
+
+  return {
+    write:           (text) => write(fd, text),
+    close:           () => closeSync(fd),
+    isTTY:           stream !== null,
+    columns:         stream?.columns ?? null,
+    queryBackground: () => queryBackground(fd)
+  };
+}
+
+/**
  * Tells whether a descriptor is the same terminal as stdin, by the device
  * number (`rdev`) that identifies a terminal however it was opened.
  *
@@ -152,14 +186,17 @@ function isStdinTerminal(fd) {
 }
 
 /**
- * Asks the terminal for its background color, for `Fvi.run()`, keeping any
- * input the exchange read on stdin's behalf in {@link stdinPending}.
+ * Asks the terminal for its background color, for `Fvi.run()`, on behalf of
+ * the output's terminal, keeping any input the exchange read on stdin's behalf
+ * in {@link stdinPending}.
  *
+ * @param {number} outputFd The descriptor of the output: stdout, or a file
+ *   opened by {@link openOutput}.
  * @returns {?{ r: number, g: number, b: number }} The color, or `null` if
  *   there was no usable answer.
  */
-function queryBackground() {
-  const { color, stdinInput } = TerminalQuery.queryBackground();
+function queryBackground(outputFd) {
+  const { color, stdinInput } = TerminalQuery.queryBackground(outputFd);
 
   if (stdinInput.length !== 0) {
     const joined = new Uint8Array(stdinPending.length + stdinInput.length);
@@ -245,9 +282,10 @@ async function main() {
     // A terminal's stream leaves its descriptor blocking, and stdin as it was.
     columns:         isTTY ? (process.stdout.columns ?? null) : null,
     env,
-    queryBackground,
+    queryBackground: () => queryBackground(1),
     write,
-    openSource
+    openSource,
+    openOutput
   });
 
   process.exit(status);

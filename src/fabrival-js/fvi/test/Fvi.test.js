@@ -804,7 +804,7 @@ describe('globals', () => {
   test('is a usage error for a malformed `--arg-format`', () => {
     for (const [arg, message] of [
       ['--arg-format', '`--arg-format` needs a format.'],
-      ['--arg-format=', 'Unknown arg format: ``.'],
+      ['--arg-format=', '`--arg-format` needs a format.'],
       ['--arg-format=bogus', 'Unknown arg format: `bogus`.'],
       ['--arg-format=fval1:compact', '`--arg-format` takes no variants: `fval1:compact`.'],
       ['--arg-format=string:multi', '`--arg-format` takes no variants: `string:multi`.']
@@ -1032,5 +1032,381 @@ describe('a value nested too deep to write', () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toBe(`[1.5]\n[${deep}]\n[2.5]\n`);
+  });
+});
+
+describe('--atomic-writes', () => {
+  const deep    = `${'['.repeat(512)}${']'.repeat(512)}`;
+  const tooDeep = 'Cannot write the value: nesting too deep: more than 512 levels.';
+
+  /**
+   * Runs with stdout a terminal or not, logging each write in the order made.
+   *
+   * @param {Array<string>} args The arguments.
+   * @param {object} [files] The openable files, name to text.
+   * @param {boolean} [isTTY] Whether stdout is a terminal.
+   * @returns {{ status: number, events: Array<string> }} The status, and the
+   *   log: `<fd>: <text>` for each write.
+   */
+  function runLogged(args, files = {}, isTTY = false) {
+    const events = [];
+    const status = Fvi.run(args, {
+      version:         'test',
+      argv:            ['fvi', ...args],
+      isTTY,
+      columns:         isTTY ? 80 : null,
+      env:             {},
+      queryBackground: () => null,
+      write:           (fd, text) => events.push(`${fd}: ${text}`),
+      openSource:      (path) => {
+        if (!Object.hasOwn(files, path)) {
+          throw new Error('Cannot open file.');
+        }
+        return inputOver(new TextEncoder().encode(files[path]));
+      }
+    });
+
+    return { status, events };
+  }
+
+  /**
+   * Joins the writes of a logged run to one output.
+   *
+   * @param {Array<string>} events The log.
+   * @param {number} fd `1` or `2`.
+   * @returns {string} What was written to it.
+   */
+  const joined = (events, fd) => events
+    .filter((e) => e.startsWith(`${fd}: `))
+    .map((e) => e.slice(3))
+    .join('');
+
+  test('is a usage error for an unknown mode, or none', () => {
+    expect(run(['--atomic-writes=bogus'])).toStrictEqual({
+      status: 2, stdout: '',
+      stderr: 'fvi: Unknown atomic-writes mode: bogus\nTry `fvi --help`.\n'
+    });
+    expect(run(['--atomic-writes'])).toStrictEqual({
+      status: 2, stdout: '',
+      stderr: 'fvi: `--atomic-writes` needs a mode.\nTry `fvi --help`.\n'
+    });
+  });
+
+  test.each`
+    format
+    ${'fval1'}
+    ${'fval1:compact'}
+    ${'fval1:prefixed'}
+    ${'fvj1'}
+    ${'json'}
+    ${'json:compact'}
+    ${'jsonc:prefixed'}
+    ${'debug'}
+    ${'debug:compact'}
+  `('writes the same text either way, for values that succeed, in `$format`', ({ format }) => {
+    const input = (format.startsWith('json'))
+      ? '[1.5, { a: "x\\ny", b: [true, null] }] {} "z"'
+      : '[1, { a: "x\\ny", b: [@s, #0x[0102]] }] #Thing@1 { z: 2 } "z"';
+
+    for (const color of [[], ['--tty-color=on:rgb', '--tty-width=50']]) {
+      const args = [`--write-format=${format}`, ...color, '--read-from=in'];
+      const on   = run(['--atomic-writes=on', ...args], { in: input });
+      const off  = run(['--atomic-writes=off', ...args], { in: input });
+
+      expect(on.status).toBe(0);
+      expect(off).toStrictEqual(on);
+    }
+  });
+
+  test('with `off`, writes the text of a value that fails before the error, ending its line first on a terminal', () => {
+    const args  = ['--atomic-writes=off', '--tty-color=off',
+      '--write-format=compact', '--read-from=in', '[(value)]'];
+    const files = { in: `1.5\n${deep}\n2.5` };
+    const pipe  = runLogged(args, files, false);
+    const tty   = runLogged(args, files, true);
+
+    expect(pipe.status).toBe(1);
+    expect(joined(pipe.events, 1)).toBe(`[1.5]\n${'['.repeat(512)}`);
+    expect(tty.status).toBe(1);
+    expect(joined(tty.events, 1)).toBe(`[1.5]\n${'['.repeat(512)}\n`);
+
+    // Everything for stdout is written before the error.
+    for (const { events } of [pipe, tty]) {
+      expect(events.at(-1)).toBe(`2: fvi: in: ${tooDeep}\n`);
+      expect(events.slice(0, -1).every((e) => e.startsWith('1: '))).toBe(true);
+    }
+  });
+
+  test('with `on`, writes none of a value that fails', () => {
+    expect(run(['--atomic-writes=on', '--write-format=compact', '--read-from=in', '[(value)]'],
+      { in: `1.5\n${deep}\n2.5` })).toStrictEqual({
+      status: 1, stdout: '[1.5]\n', stderr: `fvi: in: ${tooDeep}\n`
+    });
+  });
+
+  test('with `off`, writes no newline after partial text that ends a line, or after none', () => {
+    // Nothing of an `int` is written as JSON.
+    expect(run(['--atomic-writes=off', '--write-format=json', '--read-from=in'],
+      { in: '1.5 2' })).toStrictEqual({
+      status: 1, stdout: '1.5\n',
+      stderr: 'fvi: in: Cannot write a value of type `int` as JSON.\n'
+    });
+
+    // Colored output goes out a line at a time, each line with its end.
+    expect(run(['--atomic-writes=off', '--tty-color=on:ansi16', '--write-format=json', '--read-from=in'],
+      { in: '[1.5, 2]' })).toStrictEqual({
+      status: 1, stdout: '[\n  \x1b[34m1.5\x1b[0m,\n',
+      stderr: 'fvi: in: Cannot write a value of type `int` as JSON.\n'
+    });
+  });
+
+  test('with `off`, writes the text that is there before an error partway through a JSON value', () => {
+    expect(run(['--atomic-writes=off', '--write-format=json:compact', '--read-from=in'],
+      { in: '[1.5, 2]' })).toStrictEqual({
+      status: 1, stdout: '[1.5,',
+      stderr: 'fvi: in: Cannot write a value of type `int` as JSON.\n'
+    });
+  });
+
+  test('with `off`, writes the `jsonc` mode line before the first text', () => {
+    expect(run(['--atomic-writes=off', '--write-format=jsonc:prefixed', '--read-from=in'],
+      { in: '[1.5, 2]' }).stdout).toBe('// -*- jsonc -*-\n[\n  1.5,\n  ');
+    expect(run(['--atomic-writes=off', '--write-format=jsonc:prefixed', '--read-from=in'],
+      { in: '2' }).stdout).toBe('');
+  });
+
+  test('is `off` by default when stdout, the output, is a terminal, and `on` otherwise', () => {
+    const args  = ['--tty-color=off', '--write-format=compact', '--read-from=in', '[(value)]'];
+    const files = { in: deep };
+
+    expect(joined(runLogged(args, files, true).events, 1))
+      .toBe(`${'['.repeat(512)}\n`);
+    expect(joined(runLogged(args, files, false).events, 1)).toBe('');
+    expect(joined(runLogged(['--atomic-writes=auto', ...args], files, true).events, 1))
+      .toBe(`${'['.repeat(512)}\n`);
+    expect(joined(runLogged(['--atomic-writes=on', ...args], files, true).events, 1))
+      .toBe('');
+    expect(joined(runLogged(['--atomic-writes=off', ...args], files, false).events, 1))
+      .toBe('['.repeat(512));
+  });
+
+  test('writes a series a value at a time either way, in the same writes', () => {
+    const args  = ['--write-format=compact', '--read-from=in'];
+    const files = { in: '[1] [2]\n{ a: 3 }' };
+    const on    = runLogged(['--atomic-writes=on', ...args], files);
+
+    expect(on.events).toStrictEqual(['1: [1]\n[2]\n', '1: {a:3}\n']);
+    expect(runLogged(['--atomic-writes=off', ...args], files)).toStrictEqual(on);
+  });
+
+  test('with `off`, writes a value whose text is longer than a string can be, without making that text', () => {
+    StringUtil._testing_withMaxLength(10, () => {
+      const args  = ['--write-format=compact', '--read-from=in'];
+      const files = { in: '["abc", "def", "ghi"]' };
+      const off   = runLogged(['--atomic-writes=off', ...args], files);
+
+      expect(off.status).toBe(0);
+      expect(joined(off.events, 1)).toBe('["abc","def","ghi"]\n');
+      expect(off.events.every((e) => e.length <= ('1: '.length + 10))).toBe(true);
+
+      expect(run(['--atomic-writes=on', ...args], files)).toStrictEqual({
+        status: 1, stdout: '',
+        stderr: 'fvi: in: Cannot write the value: its text would be more than 10 UTF-16 code units.\n'
+      });
+    });
+  });
+});
+
+describe('--write-to and --append-to', () => {
+  const deep    = `${'['.repeat(512)}${']'.repeat(512)}`;
+  const tooDeep = 'Cannot write the value: nesting too deep: more than 512 levels.';
+
+  /**
+   * Runs with output files, logging the I/O in the order done: `<fd>: <text>`
+   * for each write to stdout or stderr, `open <path> <mode>` and `<path>:
+   * <text>` and `close <path>` for an output file, `read` for each read of an
+   * input, and `query <where>` for each background query.
+   *
+   * @param {Array<string>} args The arguments.
+   * @param {object} [options] Options: `files`, the files that may be read,
+   *   name to text; `outputs`, the files that may be written, name to their
+   *   contents at the start (`''` for an absent file); `ttys`, the names of
+   *   the outputs that are terminals; `isTTY`, whether stdout is a terminal.
+   * @returns {{ status: number, events: Array<string>, contents: object }}
+   *   The status, the log, and each output's contents at the end.
+   */
+  function runWith(args, options = {}) {
+    const {
+      files = {}, outputs = {}, ttys = [], isTTY = false
+    } = options;
+    const events   = [];
+    const contents = { ...outputs };
+    const status   = Fvi.run(args, {
+      version:         'test',
+      argv:            ['fvi', ...args],
+      isTTY,
+      columns:         isTTY ? 80 : null,
+      env:             {},
+      queryBackground: () => {
+        events.push('query stdout');
+        return null;
+      },
+      write:      (fd, text) => events.push(`${fd}: ${text}`),
+      openSource: (path) => {
+        if (!Object.hasOwn(files, path)) {
+          throw new Error('Cannot open file.');
+        }
+        const input = inputOver(new TextEncoder().encode(files[path]));
+
+        return {
+          read: (buffer) => {
+            events.push('read');
+            return input.read(buffer);
+          },
+          close: () => null
+        };
+      },
+      openOutput: (path, append) => {
+        if (!Object.hasOwn(outputs, path)) {
+          throw new Error('Cannot open file.');
+        }
+
+        events.push(`open ${path} ${append ? 'append' : 'write'}`);
+
+        if (!append) {
+          contents[path] = '';
+        }
+
+        return {
+          write: (text) => {
+            events.push(`${path}: ${text}`);
+            contents[path] += text;
+          },
+          close:           () => events.push(`close ${path}`),
+          isTTY:           ttys.includes(path),
+          columns:         ttys.includes(path) ? 60 : null,
+          queryBackground: () => {
+            events.push(`query ${path}`);
+            return null;
+          }
+        };
+      }
+    });
+
+    return { status, events, contents };
+  }
+
+  test('writes the results to the file, opened before any input is read, and closes it', () => {
+    const result = runWith(['--write-format=compact', '--read-from=in', '--write-to=out'],
+      { files: { in: '[1] 2' }, outputs: { out: 'old text\n' } });
+
+    expect(result.status).toBe(0);
+    expect(result.contents.out).toBe('[1]\n2\n');
+    expect(result.events[0]).toBe('open out write');
+    expect(result.events.at(-1)).toBe('close out');
+    expect(result.events.some((e) => e.startsWith('1: '))).toBe(false);
+  });
+
+  test('appends the results to the file with `--append-to`, keeping what it holds', () => {
+    const result = runWith(['--write-format=compact', '--read-value=[1]', '--append-to=out'],
+      { outputs: { out: 'old text' } });
+
+    expect(result.status).toBe(0);
+    expect(result.contents.out).toBe('old text[1]\n');
+    expect(result.events[0]).toBe('open out append');
+  });
+
+  test('writes to stdout for `-`, as by default, with either option', () => {
+    for (const option of [[], ['--write-to=-'], ['--append-to=-']]) {
+      expect(runWith([...option, '--read-value=1']).events)
+        .toStrictEqual(['1: 1\n']);
+    }
+  });
+
+  test('is a usage error for a file that cannot be opened, before any input is read', () => {
+    for (const option of ['write-to', 'append-to']) {
+      expect(runWith([`--${option}=nowhere/out`, '--read-from=in'],
+        { files: { in: '1' } }).events).toStrictEqual([
+        `2: fvi: --${option}: nowhere/out: Cannot open file.\nTry \`fvi --help\`.\n`
+      ]);
+      expect(runWith([`--${option}=nowhere/out`]).status).toBe(2);
+    }
+  });
+
+  test('is a usage error for a missing path, a repeated option, or both options', () => {
+    const usage = (message) => [`2: fvi: ${message}\nTry \`fvi --help\`.\n`];
+
+    expect(runWith(['--write-to']).events).toStrictEqual(usage('`--write-to` needs a path.'));
+    expect(runWith(['--append-to']).events).toStrictEqual(usage('`--append-to` needs a path.'));
+    expect(runWith(['--write-to=a', '--write-to=a']).events)
+      .toStrictEqual(usage('`--write-to` cannot be repeated.'));
+    expect(runWith(['--append-to=a', '--append-to=b']).events)
+      .toStrictEqual(usage('`--append-to` cannot be repeated.'));
+    expect(runWith(['--append-to=a', '--write-to=b']).events)
+      .toStrictEqual(usage('`--write-to` cannot be combined with `--append-to`.'));
+  });
+
+  test('writes `--help` and `--version` to stdout, opening no file', () => {
+    expect(runWith(['--write-to=out', '--version'], { outputs: { out: '' } }).events)
+      .toStrictEqual(['1: fvi test\n']);
+  });
+
+  test('writes what is held to the file before an error on stderr', () => {
+    const result = runWith(['--write-format=compact', '--read-from=in', '--write-to=out'],
+      { files: { in: '[1] ]' }, outputs: { out: '' } });
+
+    expect(result.status).toBe(1);
+    expect(result.events.filter((e) => !e.startsWith('read'))).toStrictEqual([
+      'open out write',
+      'out: [1]\n',
+      '2: fvi: in:1:5: Unexpected token `]`; expected a value.\n',
+      'close out'
+    ]);
+  });
+
+  test('decides `--atomic-writes=auto` by the output, not by stdout', () => {
+    const args = ['--tty-color=off', '--write-format=compact', '--read-from=in', '[(value)]'];
+
+    // Stdout a terminal, the output a file: whole.
+    const toFile = runWith(['--write-to=out', ...args],
+      { files: { in: deep }, outputs: { out: '' }, isTTY: true });
+
+    expect(toFile.status).toBe(1);
+    expect(toFile.contents.out).toBe('');
+
+    // The output a terminal, stdout not: as it is made, and its line ended.
+    const toTty = runWith(['--write-to=tty', ...args],
+      { files: { in: deep }, outputs: { tty: '' }, ttys: ['tty'] });
+
+    expect(toTty.status).toBe(1);
+    expect(toTty.contents.tty).toBe(`${'['.repeat(512)}\n`);
+    expect(toTty.events.at(-2)).toBe(`2: fvi: in: ${tooDeep}\n`);
+
+    // With `off`, to a file: no newline after the partial text.
+    const offToFile = runWith(['--atomic-writes=off', '--append-to=out', ...args],
+      { files: { in: deep }, outputs: { out: 'x\n' } });
+
+    expect(offToFile.contents.out).toBe(`x\n${'['.repeat(512)}`);
+  });
+
+  test('colors by the output, takes its width from it, and asks its terminal for the background', () => {
+    const args   = ['--write-format=compact', '--read-value=[1]'];
+    const toTty  = runWith([...args, '--write-to=tty'],
+      { outputs: { tty: '' }, ttys: ['tty'] });
+    const toFile = runWith([...args, '--write-to=out'],
+      { outputs: { out: '' }, isTTY: true });
+
+    expect(toTty.contents.tty).toBe('[\x1b[34m1\x1b[0m]\n');
+    expect(toTty.events).toContain('query tty');
+    expect(toTty.events).not.toContain('query stdout');
+    expect(toFile.contents.out).toBe('[1]\n');
+    expect(toFile.events.some((e) => e.startsWith('query'))).toBe(false);
+
+    // The border's top line is as wide as the output's terminal.
+    const framed = runWith([...args, '--write-to=tty',
+      '--tty-color-palette={ border: {} }', '--tty-color-mode=light'],
+    { outputs: { tty: '' }, ttys: ['tty'] });
+
+    expect(framed.contents.tty.split('\n')[0]).toBe(' '.repeat(60));
   });
 });

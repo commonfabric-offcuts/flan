@@ -1,16 +1,19 @@
 import {
-  AnsiRenderer, BaseFabricValue, Environment, Expression, FabricGlobals,
-  FabricString, FabrivalArgumentError, FabrivalError, FabrivalRuntimeError,
-  FabrivalSyntaxError, DebugStringifier, Fval1Parser, Fval1Stringifier,
-  Fvj1Parser, Fvj1Stringifier, JsonParser, JsonStringifier, JsoncParser,
-  Span, StringUtil, Utf8Decoder
+  AnsiPassSink, AnsiRenderer, BaseFabricValue, Environment, Expression,
+  FabricGlobals, FabricString, FabrivalArgumentError, FabrivalError,
+  FabrivalRuntimeError, FabrivalSyntaxError, DebugStringifier, Fval1Parser,
+  Fval1Stringifier, Fvj1Parser, Fvj1Stringifier, IntfOutputSink, JsonParser,
+  JsonStringifier, JsoncParser, Span, StringUtil, TextPassSink, Utf8Decoder
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
+import { AtomicWrites } from '#p/AtomicWrites';
 import { ColorChoice } from '#p/ColorChoice';
 import { ColorMode } from '#p/ColorMode';
+import { Destination } from '#p/Destination';
 import { Exit } from '#p/Exit';
 import { Options } from '#p/Options';
+import { OutputBuffer } from '#p/OutputBuffer';
 import { ReadFormat } from '#p/ReadFormat';
 import { Source } from '#p/Source';
 import { WriteFormat } from '#p/WriteFormat';
@@ -20,15 +23,23 @@ import { PaletteOverride } from '#x/PaletteOverride';
 /**
  * One run of `fvi`, for `Fvi.run()`. An instance is the state of one run:
  * {@link FviRunner.fromArgs} makes one from the command line, settling
- * everything that comes before reading any input, and {@link #run} reads the
- * input and writes the results.
+ * everything that comes before reading any input (the output, the file named
+ * by `--write-to` or `--append-to`, opened included), {@link #run} reads the
+ * input and writes the results, and {@link #finish} writes what is held and
+ * closes the output.
  */
 export class FviRunner {
   /**
-   * @type {object} The I/O environment, with stdout buffered (see
-   * `Fvi.run()`).
+   * @type {object} The I/O environment, with `write(1, ...)` writing to the
+   * output through {@link #buffer} (see {@link FviRunner.#bufferedIo}).
    */
   #io;
+
+  /** @type {Destination} Where the results go. */
+  #output;
+
+  /** @type {OutputBuffer} The results not yet written to the output. */
+  #buffer;
 
   /** @type {Options} The options. */
   #options;
@@ -40,39 +51,79 @@ export class FviRunner {
   #renderer;
 
   /**
+   * @type {boolean} Whether each result's text is made whole before any of
+   * it is written (else it is written as it is made), as `--atomic-writes`
+   * decides.
+   */
+  #atomic;
+
+  /**
    * @type {Environment} The environment each evaluation starts from, with
    * `globals` bound.
    */
   #baseEnv;
 
   /**
-   * @type {boolean} Whether anything has been written to stdout yet; the
+   * @type {boolean} Whether anything has been written to the output yet; the
    * `jsonc` mode line goes before the first result.
    */
   #started = false;
+
+  /**
+   * @type {?TextPassSink} The sink through which plain results are written as
+   * they are made, made for the first such result and used for every one.
+   */
+  #textPassSink = null;
+
+  /**
+   * @type {boolean} Whether what has been written to the output ends a line
+   * (as it does when nothing has been), for a result written as it is made.
+   */
+  #lineEnded = true;
 
   /**
    * Constructs an instance, the state of one run, from what the command line
    * settles before any input is read. Use {@link FviRunner.fromArgs}, which
    * makes one.
    *
-   * @param {object} io The I/O environment, with stdout buffered.
+   * @param {object} io The I/O environment, with `write(1, ...)` writing to
+   *   the output through `buffer`.
+   * @param {Destination} output Where the results go.
+   * @param {OutputBuffer} buffer The results not yet written to the output.
    * @param {Options} options The options.
    * @param {Array<Expression>} expressions The expressions.
    * @param {?AnsiRenderer} renderer The renderer, if coloring.
+   * @param {boolean} atomic Whether each result's text is made whole before
+   *   any of it is written.
    * @param {Environment} baseEnv The environment each evaluation starts from.
    */
-  constructor(io, options, expressions, renderer, baseEnv) {
+  constructor(io, output, buffer, options, expressions, renderer, atomic,
+      baseEnv) {
     this.#io          = io;
+    this.#output      = output;
+    this.#buffer      = buffer;
     this.#options     = options;
     this.#expressions = expressions;
     this.#renderer    = renderer;
+    this.#atomic      = atomic;
     this.#baseEnv     = baseEnv;
   }
 
   //
   // Instance members
   //
+
+  /**
+   * Ends the run, however it ended: writes the results held, and closes the
+   * output.
+   */
+  finish() {
+    try {
+      this.#buffer.flush();
+    } finally {
+      this.#output.close();
+    }
+  }
 
   /**
    * Runs the tool over its input, exiting by throwing {@link Exit}.
@@ -122,7 +173,9 @@ export class FviRunner {
 
   /**
    * Evaluates each expression in an environment, writing each result as it
-   * is produced. Reports a runtime error, which ends the run with status 1.
+   * is produced: made whole and then written, or written as it is made (see
+   * {@link #writeIncrementally}). Reports a runtime error, which ends the run
+   * with status 1.
    *
    * @param {Environment} env The environment: `globals` bound, and `value`
    *   bound to the value read (not with `--no-read`).
@@ -134,32 +187,28 @@ export class FviRunner {
     const options  = this.#options;
     const renderer = this.#renderer;
     const format   = options.writeFormat;
+    const atomic   = this.#atomic;
 
     // The one check of whether output is styled: plain text never becomes
     // spans at all.
-    const [textOf, modeLine] = (renderer === null)
-      ? [
-        (value) => FviRunner.#plainTextOf(value, format),
-        () => JsonStringifier.JSONC_MODE_LINE
-      ]
-      : [
-        (value) => renderer.render(FviRunner.#spansOf(value, format)),
-        () => renderer.render(JsonStringifier.modeLineSpans())
-      ];
+    const textOf = (renderer === null)
+      ? (value) => FviRunner.#plainTextOf(value, format)
+      : (value) => renderer.render(FviRunner.#spansOf(value, format));
 
     try {
       for (const expression of this.#expressions) {
         const result = expression.evaluate(env, {
           defaultHashAlgorithm: options.defaultHash
         });
+
+        if (!atomic) {
+          this.#writeIncrementally(result);
+          continue;
+        }
+
         const text = textOf(result);
 
-        if (!this.#started) {
-          this.#started = true;
-          if ((format.format === WriteFormat.JSONC) && format.prefixed) {
-            io.write(1, `${modeLine()}\n`);
-          }
-        }
+        this.#startOutput();
 
         if (text.length < StringUtil.MAX_LENGTH) {
           io.write(1, `${text}\n`);
@@ -175,6 +224,87 @@ export class FviRunner {
         io.write(2, `${FviRunner.#formatError(e, sourceName)}\n`);
         throw new Exit(1);
       }
+      throw e;
+    }
+  }
+
+  /**
+   * Passes on a piece of a result's text written as it is made: writes it to
+   * the output, and notes whether it ends a line.
+   *
+   * @param {string} text The text.
+   */
+  #passOn(text) {
+    this.#startOutput();
+    this.#io.write(1, text);
+    this.#lineEnded = text.endsWith('\n');
+  }
+
+  /**
+   * Notes that a result is about to be written; before the first, writes the
+   * `jsonc` mode line, if the write format calls for it.
+   */
+  #startOutput() {
+    if (this.#started) {
+      return;
+    }
+
+    const format   = this.#options.writeFormat;
+    const renderer = this.#renderer;
+
+    this.#started = true;
+
+    if ((format.format === WriteFormat.JSONC) && format.prefixed) {
+      const modeLine = (renderer === null)
+        ? JsonStringifier.JSONC_MODE_LINE
+        : renderer.render(JsonStringifier.modeLineSpans());
+
+      this.#io.write(1, `${modeLine}\n`);
+    }
+  }
+
+  /**
+   * Writes a result as its text is made, followed by a newline: the text goes
+   * to the output through a sink that passes it on in batches, rendered a line
+   * at a time when styled. If the writer throws partway (the value cannot be
+   * written, or the engine fails), the text made before that point is written,
+   * then, when the output is a terminal, a newline if that text did not end
+   * with one, so that whatever is written there next, the error message
+   * included, starts on a fresh line; and then the error goes on to the caller
+   * as it was thrown.
+   *
+   * @param {BaseFabricValue} value The result.
+   */
+  #writeIncrementally(value) {
+    const renderer = this.#renderer;
+    const format   = this.#options.writeFormat;
+
+    // A rendering is of one result, its border and all, so a styled result
+    // gets a sink of its own; plain results share one.
+    const sink = (renderer === null)
+      ? (this.#textPassSink ??= new TextPassSink((text) => this.#passOn(text)))
+      : new AnsiPassSink(renderer, (text) => this.#passOn(text));
+
+    this.#lineEnded = true;
+
+    try {
+      FviRunner.#writeTo(sink, value, format);
+
+      if (renderer === null) {
+        // The result's line end goes with the last of its text.
+        sink.newline('');
+        sink.flush();
+      } else {
+        sink.end();
+        this.#io.write(1, '\n');
+      }
+    } catch (e) {
+      sink.flush();
+
+      if (!this.#lineEnded && this.#output.isTTY) {
+        this.#io.write(1, '\n');
+      }
+
       throw e;
     }
   }
@@ -250,6 +380,12 @@ Output:
                             \`jsonc\`, or \`debug\`. Variants, comma-separated:
                             \`simple-indented\` (default), \`compact\`, and
                             \`prefixed\`; variants alone mean \`fval1:\` and them.
+  --write-to=<path>         Write the results to this file instead of stdout
+                            (\`-\`), emptying it first.
+  --append-to=<path>        Append the results to this file instead.
+  --atomic-writes=<mode>    \`on\` (make each result whole, then write it),
+                            \`off\` (write it as it is made), or \`auto\`
+                            (default: \`off\` when the output is a terminal).
 
 Terminal output:
   --tty-color=<mode>        \`off\`, \`on\`, or \`auto\` (default), with an optional
@@ -271,18 +407,21 @@ evaluated; 2 for a usage error.`;
   /**
    * Makes the run a command line asks for, settling everything that comes
    * before reading any input: writes the usage for `--help` or the version
-   * for `--version`; and otherwise parses the options (reading the files
-   * they name), picks the renderer, parses the expressions and checks the
-   * variables they mention, and makes the arguments after the expression
-   * into values.
+   * for `--version`, to stdout; and otherwise parses the options (reading the
+   * files they name), parses the expressions and checks the variables they
+   * mention, makes the arguments after the expression into values, and then
+   * opens the output and, by what it is, picks the renderer and decides
+   * whether results are written whole or as they are made.
    *
    * @param {Array<string>} args The arguments.
-   * @param {object} io The I/O environment, with stdout buffered.
+   * @param {object} io The I/O environment (see `Fvi.run()`).
+   * @param {number} outputBufferSize How much output text, in UTF-16 code
+   *   units, to hold before writing it.
    * @returns {FviRunner} The run.
    * @throws {Exit} Thrown to end the run: with status 0 after `--help` or
    *   `--version`, and with status 2 for a usage error.
    */
-  static fromArgs(args, io) {
+  static fromArgs(args, io, outputBufferSize) {
     // `--help` and `--version` take precedence over everything else,
     // including otherwise-invalid arguments. Only arguments before a `--`
     // count.
@@ -297,8 +436,7 @@ evaluated; 2 for a usage error.`;
       throw new Exit(0);
     }
 
-    const options  = FviRunner.#parseArgs(args, io);
-    const renderer = FviRunner.#rendererFor(options, io);
+    const options = FviRunner.#parseArgs(args, io);
     let   expressions;
 
     try {
@@ -334,7 +472,59 @@ evaluated; 2 for a usage error.`;
       args: FviRunner.#argValues(options, io)
     }));
 
-    return new FviRunner(io, options, expressions, renderer, baseEnv);
+    // Every check of the command line has now been made; open the output,
+    // and settle what depends on it.
+    const { outputPath, appendOutput } = options;
+    const output = FviRunner.#openOptionFile(io,
+      appendOutput ? 'append-to' : 'write-to', outputPath,
+      () => Destination.open(io, outputPath, appendOutput));
+
+    const renderer = FviRunner.#rendererFor(options, io, output);
+    const atomic   = options.atomicWrites.resolve({ isTTY: output.isTTY });
+    const buffer   =
+      new OutputBuffer((text) => output.write(text), outputBufferSize);
+
+    return new FviRunner(FviRunner.#bufferedIo(io, buffer), output, buffer,
+      options, expressions, renderer, atomic, baseEnv);
+  }
+
+  /**
+   * Makes the I/O environment that a run does its I/O through after the
+   * command line is settled: the given one, with `write(1, ...)` writing to
+   * the output, held in an {@link OutputBuffer} and written in batches. We
+   * flush the held output before each read of an input, so that whoever
+   * reads the output sees the results of all the input read so far, whether
+   * or not more is on its way; and before writing anything to stderr, so
+   * that the results before an error message come before it. ({@link
+   * #finish} flushes it at the end, however the run ends.)
+   *
+   * @param {object} io The I/O environment.
+   * @param {OutputBuffer} buffer The buffer for the output.
+   * @returns {object} The buffered I/O environment.
+   */
+  static #bufferedIo(io, buffer) {
+    const write = (fd, text) => {
+      if (fd === 1) {
+        buffer.write(text);
+      } else {
+        buffer.flush();
+        io.write(fd, text);
+      }
+    };
+
+    const openSource = (path) => {
+      const input = io.openSource(path);
+
+      return Object.freeze({
+        read: (bytes) => {
+          buffer.flush();
+          return input.read(bytes);
+        },
+        close: () => input.close()
+      });
+    };
+
+    return Object.freeze({ ...io, write, openSource });
   }
 
   /**
@@ -357,6 +547,9 @@ evaluated; 2 for a usage error.`;
     const extraArgs   = [];
     let   argFormat  = ArgFormat.DEFAULT;
     let   defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
+    let   atomicWrites = AtomicWrites.DEFAULT;
+    let   writeTo      = null;
+    let   appendTo     = null;
     let   color        = ColorChoice.DEFAULT;
     let   colorPalette = null;
     let   colorMode    = ColorMode.AUTO;
@@ -393,7 +586,7 @@ evaluated; 2 for a usage error.`;
 
       switch (name) {
         case 'read-format': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--read-format` needs a format.');
           }
           try {
@@ -408,7 +601,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'write-format': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--write-format` needs a format.');
           }
           try {
@@ -422,6 +615,38 @@ evaluated; 2 for a usage error.`;
           break;
         }
 
+        case 'write-to': {
+          if ((value === undefined) || (value === '')) {
+            FviRunner.#usageError(io, '`--write-to` needs a path.');
+          } else if (writeTo !== null) {
+            FviRunner.#usageError(io, '`--write-to` cannot be repeated.');
+          }
+          writeTo = value;
+          break;
+        }
+
+        case 'append-to': {
+          if ((value === undefined) || (value === '')) {
+            FviRunner.#usageError(io, '`--append-to` needs a path.');
+          } else if (appendTo !== null) {
+            FviRunner.#usageError(io, '`--append-to` cannot be repeated.');
+          }
+          appendTo = value;
+          break;
+        }
+
+        case 'atomic-writes': {
+          if ((value === undefined) || (value === '')) {
+            FviRunner.#usageError(io, '`--atomic-writes` needs a mode.');
+          }
+          const choice = AtomicWrites.parse(value);
+          if (choice === null) {
+            FviRunner.#usageError(io, `Unknown atomic-writes mode: ${value}`);
+          }
+          atomicWrites = choice;
+          break;
+        }
+
         case 'no-read': {
           if (value !== undefined) {
             FviRunner.#usageError(io, '`--no-read` takes no value.');
@@ -431,7 +656,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'arg-format': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--arg-format` needs a format.');
           }
           try {
@@ -446,7 +671,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'read-from': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--read-from` needs a path.');
           }
           readFrom.push(value);
@@ -454,7 +679,7 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'load-from': {
-          if (value === undefined) {
+          if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--load-from` needs a path.');
           } else if (loadFrom !== null) {
             FviRunner.#usageError(io, '`--load-from` cannot be repeated.');
@@ -474,8 +699,9 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'default-hash': {
-          if ((value === undefined)
-              || !BaseFabricValue.HASH_ALGORITHMS.includes(value)) {
+          if ((value === undefined) || (value === '')) {
+            FviRunner.#usageError(io, '`--default-hash` needs a name.');
+          } else if (!BaseFabricValue.HASH_ALGORITHMS.includes(value)) {
             FviRunner.#usageError(io, `Unknown hash algorithm: ${value}`);
           }
           defaultHash = value;
@@ -483,8 +709,10 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'tty-color': {
-          const choice =
-            (value === undefined) ? null : ColorChoice.parse(value);
+          if ((value === undefined) || (value === '')) {
+            FviRunner.#usageError(io, '`--tty-color` needs a mode.');
+          }
+          const choice = ColorChoice.parse(value);
           if (choice === null) {
             FviRunner.#usageError(io, `Unknown color mode: ${value}`);
           }
@@ -493,8 +721,9 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'tty-color-mode': {
-          if ((value === undefined)
-              || !ColorMode.OPTION_VALUES.includes(value)) {
+          if ((value === undefined) || (value === '')) {
+            FviRunner.#usageError(io, '`--tty-color-mode` needs a mode.');
+          } else if (!ColorMode.OPTION_VALUES.includes(value)) {
             FviRunner.#usageError(io, `Unknown color mode: ${value}`);
           }
           colorMode = value;
@@ -550,6 +779,11 @@ evaluated; 2 for a usage error.`;
       }
     }
 
+    if ((writeTo !== null) && (appendTo !== null)) {
+      FviRunner.#usageError(io,
+        '`--write-to` cannot be combined with `--append-to`.');
+    }
+
     if (readFormat.wholeFile && (readFrom.length > 1)) {
       FviRunner.#usageError(io,
         '`--read-from` can only be repeated with the `multi` variant.');
@@ -571,6 +805,9 @@ evaluated; 2 for a usage error.`;
       args:       extraArgs,
       argFormat,
       defaultHash,
+      atomicWrites,
+      outputPath:   writeTo ?? appendTo ?? '-',
+      appendOutput: appendTo !== null,
       color,
       colorPalette,
       colorMode,
@@ -579,22 +816,23 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Makes the renderer for the color the options call for, or none. The
-   * palette is the default palette for the color mode, with any
-   * `--tty-color-palette` overrides laid over it; mode `auto` asks the
-   * terminal for its background color when stdout is a terminal, and judges
-   * the mode from the answer, and with no answer the mode is `light`. The
-   * width, when `--tty-width` does not give one, is the terminal's column
-   * count when stdout is a terminal and reports one, clamped to
+   * Makes the renderer for the color the options call for, or none, given
+   * the output. The palette is the default palette for the color mode, with
+   * any `--tty-color-palette` overrides laid over it; mode `auto` asks the
+   * terminal for its background color when the output is a terminal, and
+   * judges the mode from the answer, and with no answer the mode is `light`.
+   * The width, when `--tty-width` does not give one, is the terminal's column
+   * count when the output is a terminal and reports one, clamped to
    * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}, else the
    * renderer's default.
    *
    * @param {Options} options The options.
-   * @param {object} io The I/O environment.
+   * @param {object} io The I/O environment, for its environment variables.
+   * @param {Destination} output The output.
    * @returns {?AnsiRenderer} The renderer, or `null` for no color.
    */
-  static #rendererFor(options, io) {
-    const isTTY = Boolean(io.isTTY);
+  static #rendererFor(options, io, output) {
+    const isTTY = output.isTTY;
     const depth = options.color.resolve({ isTTY, env: io.env ?? {} });
 
     if (depth === null) {
@@ -604,7 +842,7 @@ evaluated; 2 for a usage error.`;
     let mode = options.colorMode;
 
     if (mode === ColorMode.AUTO) {
-      const background = io.isTTY ? (io.queryBackground?.() ?? null) : null;
+      const background = isTTY ? output.queryBackground() : null;
 
       mode = (background === null)
         ? ColorMode.LIGHT
@@ -614,7 +852,7 @@ evaluated; 2 for a usage error.`;
     const base     = DefaultPalette.forMode(mode);
     const override = options.colorPalette?.forMode(mode) ?? null;
     const palette  = (override === null) ? base : base.withOverrides(override);
-    const columns  = io.isTTY ? io.columns : null;
+    const columns  = output.columns ?? 0;
     const width    = options.width
       ?? ((Number.isInteger(columns) && (columns > 0))
         ? Options.clampWidth(columns)
@@ -686,18 +924,22 @@ evaluated; 2 for a usage error.`;
   }
 
   /**
-   * Opens a file named by an option, as an input source is opened. A file
-   * that cannot be opened is a usage error naming the option and the file:
-   * `--<option>: <path>: <why>`.
+   * Opens a file named by an option: by default, as an input source is
+   * opened. A file that cannot be opened is a usage error naming the option
+   * and the file: `--<option>: <path>: <why>`.
    *
+   * @template T
    * @param {object} io The I/O environment.
    * @param {string} option The option's name, without the `--`.
    * @param {string} path The path.
-   * @returns {{ read: Function, close: Function }} The open input.
+   * @param {() => T} [open] Function that opens it, throwing an `Error`
+   *   whose message states why it cannot; by default, `io.openSource()`.
+   * @returns {T} What `open` returns: by default, the open input.
    */
-  static #openOptionFile(io, option, path) {
+  static #openOptionFile(io, option, path,
+      open = () => io.openSource(path)) {
     try {
-      return io.openSource(path);
+      return open();
     } catch (e) {
       return FviRunner.#usageError(io, `--${option}: ${path}: ${e.message}`);
     }
@@ -1082,6 +1324,44 @@ evaluated; 2 for a usage error.`;
       default: {
         return Fval1Stringifier.spans(
           value, FviRunner.#fvalFormatName(indented, prefixed));
+      }
+    }
+  }
+
+  /**
+   * Writes a result into a sink, in the given write format.
+   *
+   * @param {IntfOutputSink} out Where to write.
+   * @param {BaseFabricValue} value The value.
+   * @param {WriteFormat} format The write format.
+   */
+  static #writeTo(out, value, format) {
+    const { indented, prefixed } = format;
+
+    switch (format.format) {
+      case WriteFormat.FVJ1: {
+        Fvj1Stringifier.write(value, out);
+        return;
+      }
+
+      case WriteFormat.JSON:
+      case WriteFormat.JSONC: {
+        JsonStringifier.write(value,
+          indented ? JsonStringifier.SIMPLE_INDENTED : JsonStringifier.COMPACT,
+          out);
+        return;
+      }
+
+      case WriteFormat.DEBUG: {
+        DebugStringifier.write(value, indented
+          ? Fval1Stringifier.SIMPLE_INDENTED
+          : Fval1Stringifier.COMPACT, out);
+        return;
+      }
+
+      default: {
+        Fval1Stringifier.write(
+          value, FviRunner.#fvalFormatName(indented, prefixed), out);
       }
     }
   }

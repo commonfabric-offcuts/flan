@@ -14,10 +14,11 @@ import { JsonWriter } from '#p/JsonWriter';
  * identically (a writer has no comments to write), so this is the one writer
  * for both. The text comes either plain ({@link JsonStringifier.stringify})
  * or as a sequence of spans ({@link JsonStringifier.spans}), each a piece of
- * text with its kind, which a renderer may style. Both lay the value out with
- * the private `JsonWriter`, which writes to an {@link IntfOutputSink}; the two
- * differ only in the sink they give it, so the plain path builds no spans at
- * all.
+ * text with its kind, which a renderer may style; or it goes into a sink the
+ * caller gives ({@link JsonStringifier.write}), such as one that passes it on
+ * as it is made. Each lays the value out with the private `JsonWriter`, which
+ * writes to an {@link IntfOutputSink}; they differ only in the sink they give
+ * it, so the plain path builds no spans at all.
  *
  * Only `null`, booleans, strings, finite floats, records, and hole-free
  * arrays have a JSON form. Anything else, an `int` included, is a
@@ -95,6 +96,27 @@ export class JsonStringifier {
   static modeLineSpans() {
     return Object.freeze(
       [new Span(SpanKind.PREFIX, JsonStringifier.JSONC_MODE_LINE)]);
+  }
+
+  /**
+   * Writes a value's JSON text in the given form into a sink: what
+   * {@link JsonStringifier.stringify} and {@link JsonStringifier.spans} make,
+   * written to the sink as it is made, with no trailing newline. With a sink
+   * that passes its text on (`TextPassSink`, `AnsiPassSink`), the text goes
+   * out as it is made, and a value that has no JSON form has had the text
+   * before the point of failure written.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} form The form, one of {@link #FORMS}.
+   * @param {IntfOutputSink} out Where to write.
+   * @throws {FabrivalRuntimeError} Thrown if the value has no JSON form.
+   */
+  static write(value, form, out) {
+    if (typeof out?.emit !== 'function') {
+      throw FabrivalArgumentError.mustBe('out', 'IntfOutputSink');
+    }
+
+    JsonStringifier.#write(value, form, out);
   }
 
   /**

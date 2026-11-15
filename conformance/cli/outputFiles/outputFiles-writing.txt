@@ -1,0 +1,199 @@
+#
+# `--write-to=<path>` and `--append-to=<path>`: the results go to a file
+# rather than to stdout, the file emptied first or appended to, created if
+# absent; `-` is stdout, as is the default. The file is opened once, after
+# every other check of the command line and before any input is read, and a
+# file that cannot be opened is a usage error. The commands show a file's
+# contents by `cat`.
+#
+
+values.fval:
+[1, 2]
+"x"
+--
+
+series.json:
+[1.5]
+[2.5, 3]
+[4.5]
+--
+
+full.txt:
+earlier text
+--
+
+appended.txt:
+earlier text
+--
+
+unended.txt:
+no newline here
+-- no-newline
+
+same.fval:
+[1, 2]
+--
+
+#
+# Written to a file, emptied first, with nothing on stdout.
+#
+$ fvi --write-format=compact --write-to=out.txt < values.fval \
+  && cat out.txt
+[1,2]
+"x"
+--
+
+$ fvi --write-format=compact --write-to=full.txt < values.fval > stdout.txt \
+  && cat stdout.txt full.txt
+[1,2]
+"x"
+--
+
+#
+# Appended to a file, its contents kept; and to an absent one, created. The
+# results go after what the file holds, whether or not it ends a line.
+#
+$ fvi --write-format=compact --append-to=appended.txt < values.fval \
+  && cat appended.txt
+earlier text
+[1,2]
+"x"
+--
+
+$ fvi --write-format=compact --append-to=unended.txt < values.fval \
+  && cat unended.txt
+no newline here[1,2]
+"x"
+--
+
+$ fvi --write-format=compact --append-to=absent.txt < values.fval \
+  && cat absent.txt
+[1,2]
+"x"
+--
+
+#
+# `-` is stdout, for either option.
+#
+$ fvi --write-format=compact --write-to=- < values.fval
+[1,2]
+"x"
+--
+
+$ fvi --write-format=compact --append-to=- < values.fval
+[1,2]
+"x"
+--
+
+#
+# A run that fails leaves the file as written: with `on`, the whole values
+# before the failure; with `off`, the partial text of the value that failed
+# too, with no newline after it, since the file is no terminal.
+#
+$ fvi --atomic-writes=on --write-format=json:compact --write-to=on.txt \
+  < series.json; status=$?; cat on.txt; exit $status
+[1.5]
+--
+stderr:
+fvi: stdin: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+$ fvi --atomic-writes=off --write-format=json:compact --write-to=off.txt \
+  < series.json; status=$?; cat off.txt; exit $status
+[1.5]
+[2.5,
+-- no-newline
+stderr:
+fvi: stdin: Cannot write a value of type `int` as JSON.
+--
+exit 1
+
+#
+# A file that cannot be opened is a usage error, found before any input is
+# read: here the input does not exist either, and that is not reported.
+#
+$ fvi --write-to=nowhere/out.txt < values.fval
+--
+stderr:
+fvi: --write-to: nowhere/out.txt: Cannot open file.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --append-to=. < values.fval
+--
+stderr:
+fvi: --append-to: .: Cannot open file.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-from=missing.fval --write-to=nowhere/out.txt
+--
+stderr:
+fvi: --write-to: nowhere/out.txt: Cannot open file.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# Any other usage error comes first, and leaves the file unopened.
+#
+$ fvi --write-to=never.txt --bogus < values.fval; status=$?; \
+  ls never.txt 2> /dev/null; exit $status
+--
+stderr:
+fvi: Unknown option: --bogus
+Try `fvi --help`.
+--
+exit 2
+
+#
+# Each option names one destination, and the two do not combine.
+#
+$ fvi --write-to=a.txt --write-to=b.txt < values.fval
+--
+stderr:
+fvi: `--write-to` cannot be repeated.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --append-to=a.txt --append-to=a.txt < values.fval
+--
+stderr:
+fvi: `--append-to` cannot be repeated.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --append-to=a.txt --write-to=b.txt < values.fval
+--
+stderr:
+fvi: `--write-to` cannot be combined with `--append-to`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-to < values.fval
+--
+stderr:
+fvi: `--write-to` needs a path.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# `--help` and `--version` write to stdout, and open no file.
+#
+$ fvi --write-to=help.txt --help > /dev/null; ls help.txt 2> /dev/null
+--
+exit 1
+
+#
+# There is no check that the output is not also an input: the file is
+# emptied before it is read.
+#
+$ fvi --read-from=same.fval --write-to=same.fval && cat same.fval
+--

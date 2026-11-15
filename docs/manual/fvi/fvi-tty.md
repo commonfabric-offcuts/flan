@@ -2,12 +2,15 @@ Manual: `fvi` terminal output
 =============================
 
 When `fvi` writes to a terminal, its output may be colored with ANSI escape
-sequences, laid out to the terminal's width, and wrapped by `fvi` itself.
-This page specifies all of that. The options about the terminal as a device
-share the prefix `--tty-`: `--tty-color`, `--tty-color-mode`,
-`--tty-color-palette`, and `--tty-width`; the [`fvi` manual](./README.md) covers
-everything else about the tool. Output to stdout may be colored in any write
-format; diagnostics on stderr never are.
+sequences, laid out to the terminal's width, and wrapped by `fvi` itself. This
+page specifies all of that. The options about the terminal as a device share the
+prefix `--tty-`: `--tty-color`, `--tty-color-mode`, `--tty-color-palette`, and
+`--tty-width`; the [`fvi` manual](./README.md) covers everything else about the
+tool. Results may be colored in any write format; diagnostics on stderr never
+are. Here, "the output" is where the results go: stdout, or the file
+`--write-to` or `--append-to` names (see [writing to a
+file](./README.md#writing-to-a-file)); what this page decides by whether the
+output is a terminal looks at that, not at stdout when it is not the output.
 
 ## Color and depth
 
@@ -16,8 +19,8 @@ format; diagnostics on stderr never are.
 | `<mode>`         | Meaning                                                   |
 |------------------|-----------------------------------------------------------|
 | `off`            | Never.                                                    |
-| `on`             | Always, even when stdout is not a terminal.               |
-| `auto`           | When stdout is a terminal, `TERM` is not `dumb`, and      |
+| `on`             | Always, even when the output is not a terminal.           |
+| `auto`           | When the output is a terminal, `TERM` is not `dumb`, and  |
 |                  | `NO_COLOR` is unset or empty. The default.                |
 | `on:<depth>`     | As `on`, at the given depth.                              |
 | `auto:<depth>`   | As `auto`, at the given depth.                            |
@@ -95,36 +98,39 @@ of its own, so every line of output ends reset. Spans are never merged.
 
 ## The color mode and the default palettes
 
-There are two default
-palettes, one for each color mode: `light`, for a light terminal background,
-and `dark`, for a dark one. `--tty-color-mode=<mode>` picks one; `auto`, the
-default, detects it: when stdout is a terminal, `fvi` asks the controlling
-terminal (`/dev/tty`) for its background color with the xterm query `ESC ]
-11 ; ? BEL`, immediately followed by the Primary Device Attributes query
-`ESC [ c`. The reply to the first is `ESC ] 11 ; rgb:<R>/<G>/<B>` terminated
-by `BEL` or by `ESC \`, each component one to four hex digits of which the
-first two (a single digit doubled) are its 8-bit value; the mode is `light`
-when the color's luma, `0.299 R + 0.587 G + 0.114 B`, is at least 128, and
-`dark` otherwise. The second query is a sentinel: virtually every terminal
-answers it (`ESC [ ? <params> c`), and answers queries in order, so its
-reply means the terminal has sent all its replies, and `fvi` stops waiting.
-For a terminal that answers neither, `fvi` waits up to one second. With no
-reply to the first query, or when stdout is not a terminal, the mode is
-`light`. The exchange prints nothing: `fvi` puts the terminal in raw mode for
-it and restores it after, and reports no failure. A `<mode>` other than those
-three is a usage error.
+There are two default palettes, one for each color mode: `light`, for a light
+terminal background, and `dark`, for a dark one. `--tty-color-mode=<mode>` picks
+one; `auto`, the default, detects it: when the output is a terminal, `fvi` asks
+the controlling terminal (`/dev/tty`) for its background color with the xterm
+query `ESC ] 11 ; ? BEL`, immediately followed by the Primary Device Attributes
+query `ESC [ c`. The reply to the first is `ESC ] 11 ; rgb:<R>/<G>/<B>`
+terminated by `BEL` or by `ESC \`, each component one to four hex digits of
+which the first two (a single digit doubled) are its 8-bit value; the mode is
+`light` when the color's luma, `0.299 R + 0.587 G + 0.114 B`, is at least 128,
+and `dark` otherwise. The second query is a sentinel: virtually every terminal
+answers it (`ESC [ ? <params> c`), and answers queries in order, so its reply
+means the terminal has sent all its replies, and `fvi` stops waiting. For a
+terminal that answers neither, `fvi` waits up to one second. With no reply to
+the first query, or when the output is not a terminal, the mode is `light`. The
+controlling terminal stands for the output's, which it is for a program run from
+a shell writing to stdout or to `/dev/tty`; for an output that is some other
+terminal, the answer is the controlling terminal's all the same. The exchange
+prints nothing: `fvi` puts the terminal in raw mode for it and restores it
+after, and reports no failure. A `<mode>` other than those three is a usage
+error.
 
-The replies arrive on the terminal's input, mixed with anything typed or
-pasted that has not been read yet. When stdin is the same terminal, that
-input is not lost: `fvi` reads it as the start of stdin, in order. Input
-that arrives during the exchange itself, while the terminal is in raw mode,
-is not echoed and gets no line editing (a backspace or end-of-file key
-arrives as an ordinary character); the exchange takes one round trip to the
-terminal, so this is seldom noticeable. When stdin is not the terminal, the
-input that the exchange reads (typed ahead for whatever runs next) is lost. A
-reply that arrives after `fvi` has stopped waiting is left on the terminal's
-input. To avoid the exchange altogether, give `--tty-color-mode=light` or
-`dark`.
+The replies arrive on the terminal's input, mixed with anything typed or pasted
+that has not been read yet. When stdin is the same terminal as the output, that
+input is not lost: `fvi` reads it as the start of stdin, in order. Input that
+arrives during the exchange itself, while the terminal is in raw mode, is not
+echoed and gets no line editing (a backspace or end-of-file key arrives as an
+ordinary character); the exchange takes one round trip to the terminal, so this
+is seldom noticeable. When stdin is not the terminal, the input that the
+exchange reads (typed ahead for whatever runs next) is lost. A reply that
+arrives after `fvi` has stopped waiting is left on the terminal's input. An
+output given as `/dev/tty` itself is not recognized as stdin's terminal, so with
+`--write-to=/dev/tty` that input is lost even when stdin is the terminal. To
+avoid the exchange altogether, give `--tty-color-mode=light` or `dark`.
 
 These records, in FVAL, are the two palettes; `--tty-color-palette`
 reads the same form. The `light` palette:
@@ -263,11 +269,11 @@ output width.
 
 ### The output width
 
-The output width is from 50 through 1000 columns. It is `--tty-width` when
-that is given, and any value of it outside that range is a usage error.
-Otherwise, when stdout is a terminal that reports its column count, the
-width is that count clamped to the range: a narrower terminal is taken to be
-50 columns wide, and a wider one 1000. Otherwise the width is 80.
+The output width is from 50 through 1000 columns. It is `--tty-width` when that
+is given, and any value of it outside that range is a usage error. Otherwise,
+when the output is a terminal that reports its column count, the width is that
+count clamped to the range: a narrower terminal is taken to be 50 columns wide,
+and a wider one 1000. Otherwise the width is 80.
 
 ### The right margin
 

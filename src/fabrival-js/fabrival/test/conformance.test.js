@@ -15,6 +15,7 @@ import { Fvi } from '@this/fvi';
 import { Utf8 } from '@this/util';
 import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
 import { CommandLine } from 'fabrival-tester/conformance/CommandLine.js';
+import { InProcessRun } from 'fabrival-tester/conformance/InProcessRun.js';
 import { QuotedOutput } from 'fabrival-tester/conformance/QuotedOutput.js';
 import { ValuesDecoder } from 'fabrival-tester/conformance/ValuesDecoder.js';
 import { CONFORMANCE_FILES } from 'fabrival-tester/conformance/generated/files.js';
@@ -24,117 +25,7 @@ const files = CaseFile.parseAll(
 
 const quotedOutput = QuotedOutput.forLibrary({ Fval1Parser, Utf8 });
 
-/** Collects what a run writes, as the CLI would send it on. */
-class Output {
-  /** @type {Array<string>} The stdout pieces. */
-  #stdout = [];
-
-  /** @type {Array<string>} The stderr pieces. */
-  #stderr = [];
-
-  /** @returns {string} All of stdout. */
-  get stdout() {
-    return this.#stdout.join('');
-  }
-
-  /** @returns {string} All of stderr. */
-  get stderr() {
-    return this.#stderr.join('');
-  }
-
-  /**
-   * Writes a piece.
-   *
-   * @param {number} fd `1` or `2`.
-   * @param {string} text The text.
-   */
-  write(fd, text) {
-    ((fd === 1) ? this.#stdout : this.#stderr).push(text);
-  }
-}
-
-/**
- * Makes an input over bytes, as `Fvi.run()` opens one.
- *
- * @param {Uint8Array} bytes The bytes.
- * @returns {{ read: Function, close: Function }} The input.
- */
-function inputOver(bytes) {
-  let at = 0;
-
-  return {
-    read: (buffer) => {
-      const count = Math.min(buffer.length, bytes.length - at);
-      buffer.set(bytes.subarray(at, at + count));
-      at += count;
-      return count;
-    },
-    close: () => null
-  };
-}
-
-/**
- * Runs `fvi` in-process with the given arguments, stdin, and environment,
- * reading file sections of the given case file as files.
- *
- * @param {object} file The `CaseFile`.
- * @param {Array<string>} args The arguments.
- * @param {Uint8Array} stdin What stdin holds.
- * @param {Map<string, string>} env The environment.
- * @returns {{ status: number, stdout: string, stderr: string }} The result.
- */
-function runFvi(file, args, stdin, env) {
-  const output = new Output();
-  const status = Fvi.run(args, {
-    version:         'test',
-    argv:            ['fvi', ...args],
-    isTTY:           false,
-    columns:         null,
-    env:             Object.fromEntries(env),
-    queryBackground: () => null,
-    write:           (fd, text) => output.write(fd, text),
-    openSource:      (path) => {
-      if (path === '-') {
-        return inputOver(stdin);
-      }
-      const section = file.fileNamed(path);
-      if (section === null) {
-        throw new Error('Cannot open file.');
-      }
-      return inputOver(section.bytes);
-    }
-  });
-
-  return { status, stdout: output.stdout, stderr: output.stderr };
-}
-
-/**
- * Runs a recognized command: `fvi` with its arguments, then `quote` if the
- * command pipes into it, as the shell would under `set -o pipefail`.
- *
- * @param {object} file The `CaseFile`.
- * @param {object} command The `CommandLine`.
- * @returns {{ status: number, stdout: string, stderr: string }} The result.
- */
-function runCommand(file, command) {
-  const stdin  = (command.stdinFile === null)
-    ? new Uint8Array(0)
-    : file.fileNamed(command.stdinFile)?.bytes ?? new Uint8Array(0);
-  const first  = runFvi(file, command.args, stdin, command.env);
-
-  if (!command.quoted) {
-    return first;
-  }
-
-  const second = runFvi(file, ['--read-format=string:whole-file', 'value'],
-    Utf8.encode(first.stdout), command.env);
-
-  return {
-    status: (first.status !== 0) ? first.status : second.status,
-    stdout: second.stdout,
-    stderr: first.stderr + second.stderr
-  };
-}
+const { runCommand } = InProcessRun.forLibrary({ Fvi, Utf8 });
 
 const text = (bytes) => Utf8.decode(bytes);
 

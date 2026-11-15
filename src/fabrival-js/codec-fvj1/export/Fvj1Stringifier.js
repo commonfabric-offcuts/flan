@@ -1,6 +1,6 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalRuntimeError } from '@this/error';
-import { Span, SpanSink, TextSink } from '@this/output';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { IntfOutputSink, Span, SpanSink, TextSink } from '@this/output';
 
 import { Fvj1Writer } from '#p/Fvj1Writer';
 
@@ -10,9 +10,11 @@ import { Fvj1Writer } from '#p/Fvj1Writer';
  * point order. The text comes either plain
  * ({@link Fvj1Stringifier.stringify}) or as a sequence of spans
  * ({@link Fvj1Stringifier.spans}), each a piece of text with its kind, which
- * a renderer may style. Both encode with the private `Fvj1Writer`, which
- * writes to an `IntfOutputSink`; the two differ only in the sink they give it,
- * so the plain path builds no spans at all.
+ * a renderer may style; or it goes into a sink the caller gives
+ * ({@link Fvj1Stringifier.write}), such as one that passes it on as it is
+ * made. Each encodes with the private `Fvj1Writer`, which writes to an
+ * `IntfOutputSink`; they differ only in the sink they give it, so the plain
+ * path builds no spans at all.
  *
  * A value nested deeper than FVJ1 is read (`FormatLimits.MAX_DEPTH` levels,
  * counted as the reader counts them: each array, record, and instance a level,
@@ -52,6 +54,26 @@ export class Fvj1Stringifier {
 
     new Fvj1Writer(out).write(value);
     return out.spans;
+  }
+
+  /**
+   * Writes a value's FVJ1 encoding into a sink: what
+   * {@link Fvj1Stringifier.stringify} and {@link Fvj1Stringifier.spans} make,
+   * written to the sink as it is made, with no trailing newline. With a sink
+   * that passes its text on (`TextPassSink`, `AnsiPassSink`), the text goes
+   * out as it is made, and a value that cannot be encoded has had the text
+   * before the point of failure written.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {IntfOutputSink} out Where to write.
+   * @throws {FabrivalRuntimeError} Thrown if the value cannot be encoded.
+   */
+  static write(value, out) {
+    if (typeof out?.emit !== 'function') {
+      throw FabrivalArgumentError.mustBe('out', 'IntfOutputSink');
+    }
+
+    new Fvj1Writer(out).write(value);
   }
 
   static {

@@ -2,8 +2,11 @@
  * Runs the CLI bench: the built `fvi` executables as child processes, over
  * generated input files, through real descriptors (files, pipes, and
  * `/dev/null`), reporting each case's throughput and its process's peak
- * memory; and a latency case, which feeds `fvi` a few values slowly through
- * a pipe and reports how long each one's result takes to come back. This is
+ * memory; a latency case, which feeds `fvi` a few values slowly through a
+ * pipe and reports how long each one's result takes to come back; and a
+ * first-byte case, which writes the one large value of the `records` input
+ * in each write format, made whole and as it is made, and reports how long
+ * the first byte of output takes to come, and the whole of it. This is
  * what the in-process bench (`run.js`, whose `fvi` cases make no system
  * calls) cannot show: the cost of the reads and writes themselves, how many
  * there are, and when they happen. Node-only; the logic with branches is in
@@ -42,7 +45,8 @@
  * tree `out/fabrival-js`. `--runs` is how many runs to report per case
  * (default 3); `--size` is the approximate size of each input, in megabytes
  * (default 10); `--only` restricts the run to the cases whose name contains
- * the text (the latency cases are named `<executable>/latency`); `--keep`
+ * the text (the latency cases are named `<executable>/latency`, and the
+ * first-byte cases `<executable>/first-byte/<format>`); `--keep`
  * leaves the inputs in place and reports where. `scripts/dev-bench --cli` wraps
  * this.
  */
@@ -83,6 +87,9 @@ const LATENCY_STARTUP_MSEC = 5000;
 
 /** @type {string} The arguments to `fvi` in the latency case. */
 const LATENCY_ARGS = '--write-format=compact';
+
+/** @type {string} The input the first-byte cases read. */
+const FIRST_BYTE_INPUT = 'records';
 
 /**
  * Parses the command line.
@@ -391,12 +398,12 @@ async function runCases(cases, runs, context) {
   const { inputs } = context;
   const warmed     = new Set();
 
-  console.log(`${'case'.padEnd(36)} ${'MB/s'.padStart(9)} `
+  console.log(`${'case'.padEnd(46)} ${'MB/s'.padStart(9)} `
     + `${'values/s'.padStart(9)} ${'ms/run'.padStart(9)} `
     + `${'(min-max)'.padStart(13)} ${'RSS MB'.padStart(9)}`);
 
   for (const benchCase of cases) {
-    const name = benchCase.name.padEnd(36);
+    const name = benchCase.name.padEnd(46);
 
     try {
       if (!warmed.has(benchCase.executable)) {
@@ -536,6 +543,92 @@ async function runLatency(names, executables) {
   }
 }
 
+/**
+ * Runs `fvi` once over an input file on stdin (through `bash -c`, which
+ * opens the file and then becomes `fvi`), with stdout a pipe, timing when its
+ * output starts and when it ends.
+ *
+ * @param {Array<string>} fvi How to run the executable.
+ * @param {Array<string>} args The arguments to `fvi`.
+ * @param {string} input The input file.
+ * @returns {Promise<{ firstMsec: number, endMsec: number }>} The msec from
+ *   starting `fvi` to reading its first byte of output, and to its exit.
+ * @throws {Error} Thrown if it fails or writes nothing.
+ */
+async function firstByteOnce(fvi, args, input) {
+  const words  = [...fvi, ...args, '<', input]
+    .map((w) => (w === '<') ? w : `'${w.replace(/'/g, '\'\\\'\'')}'`);
+  const start  = performance.now();
+  const child  = spawn('bash', ['-c', `exec ${words.join(' ')}`], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env:   { PATH: env.PATH ?? '' }
+  });
+  const errors = [];
+  let   first  = null;
+
+  child.stdout.on('data', () => {
+    first ??= performance.now();
+  });
+  child.stderr.on('data', (chunk) => errors.push(chunk));
+
+  const status = await new Promise((resolvePromise, reject) => {
+    child.on('error', reject);
+    child.on('close', resolvePromise);
+  });
+  const end    = performance.now();
+
+  if ((status !== 0) || (first === null)) {
+    throw new Error(
+      `status ${status}: ${Buffer.concat(errors).toString().trim()}`);
+  }
+
+  return { firstMsec: first - start, endMsec: end - start };
+}
+
+/**
+ * Runs the first-byte cases, reporting each: the median over the runs of the
+ * msec to the first byte of output and to the end of the run.
+ *
+ * @param {Array<string>} names The cases' names, each
+ *   `<executable>/first-byte/<format>`.
+ * @param {number} runs How many runs to report per case.
+ * @param {Map<string, Array<string>>} executables How to run each
+ *   executable.
+ * @param {{ path: string }} input The input.
+ */
+async function runFirstByte(names, runs, executables, input) {
+  console.log(`
+first byte: msec to the first byte of output and to the `
+    + `end, writing the \`${FIRST_BYTE_INPUT}\` input's one value to a pipe`);
+  console.log(`${'case'.padEnd(46)} ${'first'.padStart(9)} `
+    + `${'end'.padStart(9)}`);
+
+  for (const name of names) {
+    const [executable, , format] = name.split('/');
+    const fvi  = entryOf(executables, executable);
+    const args = CliBenchCase.writeArgsOf(format);
+
+    try {
+      // One run untimed, as a warm-up.
+      await firstByteOnce(fvi, args, input.path);
+
+      const results = [];
+
+      for (let i = 0; i < runs; i++) {
+        results.push(await firstByteOnce(fvi, args, input.path));
+      }
+
+      const first = SampleSummary.of(results.map((r) => r.firstMsec));
+      const end   = SampleSummary.of(results.map((r) => r.endMsec));
+
+      console.log(`${name.padEnd(46)} ${first.median.toFixed(0).padStart(9)} `
+        + `${end.median.toFixed(0).padStart(9)}`);
+    } catch (e) {
+      console.log(`${name.padEnd(46)} (failed: ${messageOf(e)})`);
+    }
+  }
+}
+
 async function main() {
   const options = parseArgs();
 
@@ -558,13 +651,21 @@ async function main() {
   const cases   = CliBenchCase.selected(
     CliBenchCase.matrix(names), options.only);
   const latency = names.filter((n) => `${n}/latency`.includes(options.only));
+  const first   = names
+    .flatMap((n) => CliBenchCase.FORMATS.map((f) => `${n}/first-byte/${f}`))
+    .filter((n) => n.includes(options.only));
   const dir     = await mkdtemp(join(dirname(options.treeDir), 'cli-bench-'));
 
   try {
     const flag   = timeFlag(dir);
     const load   = loadavg().map((n) => n.toFixed(2)).join(' ');
-    const inputs = await makeInputs(
-      options.treeDir, dir, CliBenchCase.inputsOf(cases), options.size);
+    const needed = CliBenchCase.inputsOf(cases);
+
+    if ((first.length !== 0) && !needed.includes(FIRST_BYTE_INPUT)) {
+      needed.push(FIRST_BYTE_INPUT);
+    }
+
+    const inputs = await makeInputs(options.treeDir, dir, needed, options.size);
 
     console.log(`load average at start: ${load} (1, 5, 15 min; `
       + `${cpus().length} CPUs)`);
@@ -587,6 +688,11 @@ async function main() {
 
     if (latency.length !== 0) {
       await runLatency(latency, executables);
+    }
+
+    if (first.length !== 0) {
+      await runFirstByte(first, options.runs, executables,
+        entryOf(inputs, FIRST_BYTE_INPUT));
     }
 
     console.log(`\ntotal: ${((performance.now() - begin) / 1e3).toFixed(1)} s`);

@@ -68,6 +68,26 @@ export class DebugStringifier {
   }
 
   /**
+   * Writes a value in the given format into a sink: what
+   * {@link DebugStringifier.stringify} and {@link DebugStringifier.spans}
+   * make, written to the sink as it is made, with no trailing newline. With a
+   * sink that passes its text on (`TextPassSink`, `AnsiPassSink`), the text
+   * goes out as it is made, so a value deep enough to exhaust the engine's
+   * call stack has had the text before that point written.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {string} format The format name, one of {@link #FORMATS}.
+   * @param {IntfOutputSink} out Where to write.
+   */
+  static write(value, format, out) {
+    if (typeof out?.emit !== 'function') {
+      throw FabrivalArgumentError.mustBe('out', 'IntfOutputSink');
+    }
+
+    DebugStringifier.#write(value, format, out);
+  }
+
+  /**
    * Writes a value in the given format.
    *
    * @param {BaseFabricValue} value The value.
