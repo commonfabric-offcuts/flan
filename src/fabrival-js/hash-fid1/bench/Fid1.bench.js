@@ -20,8 +20,8 @@
 import {
   BaseFabricValue, Fabrival, FabricArray, FabricBlob, FabricBoolean,
   FabricDurationDay, FabricEpochNsec, FabricFloat, FabricHash, FabricInstance,
-  FabricInt, FabricKeyPair, FabricNull, FabricRecord, FabricRegExp,
-  FabricString, FabricSymbol, FabricUnavailable, FabricUndefined, Fval1Parser,
+  FabricInt, FabricKeyPair, FabricNull, FabricRecord, FabricString,
+  FabricSymbol, FabricUnavailable, FabricUndefined, Fval1Parser,
   Fval1Stringifier, TwosComplement
 } from '@this/fabrival';
 
@@ -338,7 +338,6 @@ function mixedValue() {
       valueOf({ x: 1, y: 2 }))],
     ['int', new FabricInt(2n ** 100n)],
     ['keyPair', new FabricKeyPair('Ed25519', blob, blob)],
-    ['regExp', new FabricRegExp('^a+b?$', 'gi', 'es2025')],
     ['symbol', new FabricSymbol('com.example.Thing@2')],
     ['unavailable', new FabricUnavailable('error', 'network', 'timed out')]
   ]);

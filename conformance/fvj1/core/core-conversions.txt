@@ -192,295 +192,279 @@ $ fvi --read-format=fvj1 --write-format=compact < source-23.fvj1
 --
 
 source-24.fval:
-##regExp { source: "a+b", flags: "i", flavor: "es2025" }
---
-
-$ fvi --write-format=fvj1 < source-24.fval
-fvj1:{"/RegExp@1":{"flags":"i","flavor":"es2025","source":"a+b"}}
---
-
-source-25.fvj1:
-fvj1:{"/RegExp@1":{"source":"a+b","flags":"i","flavor":"es2025"}}
---
-
-$ fvi --read-format=fvj1 --write-format=compact < source-25.fvj1
-##regExp{flags:"i",flavor:"es2025",source:"a+b"}
---
-
-source-26.fval:
 ##unavailable { reason: "pending" }
 --
 
-$ fvi --write-format=fvj1 < source-26.fval
+$ fvi --write-format=fvj1 < source-24.fval
 fvj1:{"/Unavailable@1":{"reason":"pending"}}
 --
 
-source-27.fval:
+source-25.fval:
 ##unavailable { reason: "error", errorKind: "decode", errorMessage: "Bad byte." }
 --
 
-$ fvi --write-format=fvj1 < source-27.fval
+$ fvi --write-format=fvj1 < source-25.fval
 fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"Bad byte.","reason":"error"}}
 --
 
-source-28.fvj1:
+source-26.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"decode"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=simple-indented < source-28.fvj1
+$ fvi --read-format=fvj1 --write-format=simple-indented < source-26.fvj1
 ##unavailable {
   errorKind: "decode",
   reason: "error"
 }
 --
 
-source-29.fval:
+source-27.fval:
 [1, void * 2, 3.]
 --
 
-$ fvi --write-format=fvj1 < source-29.fval
+$ fvi --write-format=fvj1 < source-27.fval
 fvj1:[{"/BigInt@1":"AQ"},{"/hole":2},3]
 --
 
-source-30.fval:
+source-28.fval:
 [void, undefined]
 --
 
-$ fvi --write-format=fvj1 < source-30.fval
+$ fvi --write-format=fvj1 < source-28.fval
 fvj1:[{"/hole":1},{"/Undefined@1":null}]
 --
 
-source-31.fvj1:
+source-29.fvj1:
 fvj1:[{"/hole":1},{"/hole":1},{"/BigInt@1":"AQ"}]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-31.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-29.fvj1
 [void*2,1]
 --
 
-source-32.fval:
+source-30.fval:
 { b: 1, a: [2., "x"], c: { d: null } }
 --
 
-$ fvi --write-format=fvj1 < source-32.fval
+$ fvi --write-format=fvj1 < source-30.fval
 fvj1:{"a":[2,"x"],"b":{"/BigInt@1":"AQ"},"c":{"d":null}}
 --
 
-source-33.fvj1:
+source-31.fvj1:
 fvj1:{"b":1,"a":[2,"x"]}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-33.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-31.fvj1
 {a:[2.,"x"],b:1.}
 --
 
-source-34.fval:
+source-32.fval:
 { "/x": 1. }
 --
 
-$ fvi --write-format=fvj1 < source-34.fval
+$ fvi --write-format=fvj1 < source-32.fval
 fvj1:{"/quote":{"/x":1}}
 --
 
-source-35.fval:
+source-33.fval:
 { "/x": 1 }
 --
 
-$ fvi --write-format=fvj1 < source-35.fval
+$ fvi --write-format=fvj1 < source-33.fval
 fvj1:{"/object":{"/x":{"/BigInt@1":"AQ"}}}
 --
 
-source-36.fval:
+source-34.fval:
 { "/hole": 2. }
 --
 
-$ fvi --write-format=fvj1 < source-36.fval
+$ fvi --write-format=fvj1 < source-34.fval
 fvj1:{"/quote":{"/hole":2}}
 --
 
-source-37.fvj1:
+source-35.fvj1:
 fvj1:{"/quote":{"/Bytes@1":"AQ","x":[{"/hole":1}]}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-37.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-35.fvj1
 {"/Bytes@1":"AQ",x:[{"/hole":1.}]}
 --
 
-source-38.fvj1:
+source-36.fvj1:
 fvj1:{"/object":{"/Bytes@1":{"/Bytes@1":"AQ"}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-38.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-36.fvj1
 {"/Bytes@1":#0x[01]}
 --
 
-source-39.fval:
+source-37.fval:
 #Donut@2 { filled: false, coated: true }
 --
 
-$ fvi --write-format=fvj1 < source-39.fval
+$ fvi --write-format=fvj1 < source-37.fval
 fvj1:{"/Donut@2":{"coated":true,"filled":false}}
 --
 
-source-40.fvj1:
+source-38.fvj1:
 fvj1:{"/Donut@2":{"filled":false,"coated":true}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-40.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-38.fvj1
 #Donut@2{coated:true,filled:false}
 --
 
-source-41.fval:
+source-39.fval:
 #Future@99(null)
 --
 
-$ fvi --write-format=fvj1 < source-41.fval
+$ fvi --write-format=fvj1 < source-39.fval
 fvj1:{"/Future@99":null}
 --
 
-source-42.fvj1:
+source-40.fvj1:
 fvj1:{"/Abc123@1234":[{"/Symbol@1":"s"}]}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-42.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-40.fvj1
 #Abc123@1234[@s]
 --
 
-source-43.fvj1:
+source-41.fvj1:
 fvj1:{"/Link@1":{"id":"of:x","path":["a","1"]}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-43.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-41.fvj1
 #Link@1{id:"of:x",path:["a","1"]}
 --
 
-source-44.fval:
+source-42.fval:
 #Link@1 { id: "of:x" }
 --
 
-$ fvi --write-format=fvj1 < source-44.fval
+$ fvi --write-format=fvj1 < source-42.fval
 fvj1:{"/Link@1":{"id":"of:x"}}
 --
 
-source-45.fvj1:
+source-43.fvj1:
 fvj1:{"/Problematic@1":{"error":"e","tag":"x"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-45.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-43.fvj1
 #Problematic@1{error:"e",tag:"x"}
 --
 
-source-46.fval:
+source-44.fval:
 "\u{d800}\u{1f389}\u{0}\u{1f}\u{7f}\u{2028}\n\t\"\\/"
 --
 
-$ fvi --write-format=fvj1 < source-46.fval
+$ fvi --write-format=fvj1 < source-44.fval
 fvj1:"\ud800🎉\u0000\u001f \n\t\"\\/"
 --
 
-source-47.fvj1:
+source-45.fvj1:
 fvj1:"🎉\/A"
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-47.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-45.fvj1
 "🎉/A"
 --
 
-source-48.fvj1:
+source-46.fvj1:
 fvj1:  {  "a" :  [ 1 , 2 ]  }
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-48.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-46.fvj1
 {a:[1.,2.]}
 --
 
-source-49.fvj1:
+source-47.fvj1:
 fvj1:{"/Bytes@1":"AQID"}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 < source-49.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 < source-47.fvj1
 fvj1:{"/Bytes@1":"AQID"}
 --
 
-source-50.fval:
+source-48.fval:
 -0.
 --
 
-$ fvi --write-format=fvj1 < source-50.fval
+$ fvi --write-format=fvj1 < source-48.fval
 fvj1:{"/SpecialNumber@1":"-0"}
 --
 
-source-51.fval:
+source-49.fval:
 nan
 --
 
-$ fvi --write-format=fvj1 < source-51.fval
+$ fvi --write-format=fvj1 < source-49.fval
 fvj1:{"/SpecialNumber@1":"NaN"}
 --
 
-source-52.fval:
+source-50.fval:
 1e21
 --
 
-$ fvi --write-format=fvj1 < source-52.fval
+$ fvi --write-format=fvj1 < source-50.fval
 fvj1:1e+21
 --
 
-source-53.fval:
+source-51.fval:
 0.000001
 --
 
-$ fvi --write-format=fvj1 < source-53.fval
+$ fvi --write-format=fvj1 < source-51.fval
 fvj1:0.000001
 --
 
+source-52.fval:
+123456789012345678901234567890
+--
+
+$ fvi --write-format=fvj1 < source-52.fval
+fvj1:{"/BigInt@1":"AY7pD_bDc-DuTj8K0g"}
+--
+
+source-53.fvj1:
+fvj1:{"/BigInt@1":"AY7pD_bDc-DuTj8K0g"}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < source-53.fvj1
+123456789012345678901234567890
+--
+
 source-54.fval:
-123456789012345678901234567890
---
-
-$ fvi --write-format=fvj1 < source-54.fval
-fvj1:{"/BigInt@1":"AY7pD_bDc-DuTj8K0g"}
---
-
-source-55.fvj1:
-fvj1:{"/BigInt@1":"AY7pD_bDc-DuTj8K0g"}
---
-
-$ fvi --read-format=fvj1 --write-format=compact < source-55.fvj1
-123456789012345678901234567890
---
-
-source-56.fval:
 #com.example.Widget@2 { size: 3 }
 --
 
-$ fvi --write-format=fvj1 < source-56.fval
+$ fvi --write-format=fvj1 < source-54.fval
 fvj1:{"/com.example.Widget@2":{"size":{"/BigInt@1":"Aw"}}}
 --
 
-source-57.fvj1:
+source-55.fvj1:
 fvj1:{"/com.example.Widget@2":{"size":{"/BigInt@1":"Aw"}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-57.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-55.fvj1
 #com.example.Widget@2{size:3}
 --
 
 #
 # A hash of no bytes.
 #
-source-58.fval:
+source-56.fval:
 #0b64[fid1:]
 --
 
-$ fvi --write-format=fvj1 < source-58.fval
+$ fvi --write-format=fvj1 < source-56.fval
 fvj1:{"/Hash@1":{"hash":"","tag":"fid1"}}
 --
 
-source-59.fvj1:
+source-57.fvj1:
 fvj1:{"/Hash@1":{"hash":"","tag":"fid1"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact < source-59.fvj1
+$ fvi --read-format=fvj1 --write-format=compact < source-57.fvj1
 #0b64[fid1:]
 --

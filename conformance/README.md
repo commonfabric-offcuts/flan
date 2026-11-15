@@ -372,9 +372,8 @@ converter writes:
 Where the fixture notes a divergence of the `labs` implementation from the
 format, the entry's own fields are the format's outcome and are what is written.
 An entry with `requires` applies only to a reader that meets it
-(`value-probes.md`, "Requirements"): the converter skips one that names a
-regular-expression flavor, since this project constructs none, and one that
-names a size past the guarantee the manual's [FVJ1
+(`value-probes.md`, "Requirements"): the converter skips one that names a size
+past the guarantee the manual's [FVJ1
 page](../docs/manual/formats/fvj1.md#implementation-guarantees) states for that
 measure. Also skipped, and listed by the converter: entries with `patches` or
 `reencode`, which describe a symbol with no registry key, a value this language

@@ -185,8 +185,8 @@ finds nothing.
 * A data model type that wraps a single value exposes it through the accessor
   `.value`, not one named for its unit: `.value` on an `epochDay`, not `.day`,
   which reads as if it got something other than what the wrapper holds. A
-  type of several parts (`keyPair`, `regExp`, `unavailable`) has an accessor
-  per part instead.
+  type of several parts (`keyPair`, `unavailable`) has an accessor per part
+  instead.
 * Whitespace is called "whitespace" in names, never "space"
   (`WhitespaceTokenizer`, `#whitespaceTokenizer`), since in `labs`, whose data
   model this project shares, a "space" is a concept of its own.

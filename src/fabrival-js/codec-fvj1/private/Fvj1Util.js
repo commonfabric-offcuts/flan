@@ -21,8 +21,8 @@ export class Fvj1Util {
    */
   static STANDARD_TAGS = Object.freeze([
     'BigInt@1', 'Bytes@1', 'DurationDay@1', 'DurationNsec@1', 'EpochDay@1',
-    'EpochNsec@1', 'Hash@1', 'KeyPair@1', 'RegExp@1', 'SpecialNumber@1',
-    'Symbol@1', 'Unavailable@1', 'Undefined@1'
+    'EpochNsec@1', 'Hash@1', 'KeyPair@1', 'SpecialNumber@1', 'Symbol@1',
+    'Unavailable@1', 'Undefined@1'
   ]);
 
   /**

@@ -1,17 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "unknown tag with a
-# prefix of 100 characters" (1-fabric-values.md section 2.5.1). Regenerate with
+# Generated from the labs FVJ1 conformance fixture, entry "unknown tag with ten
+# components" (1-fabric-values.md section 2.5.1). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1":1}
+fvj1:{"/a.b.c.d.e.f.g.h.i.j@1":1}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.type.string; value.tag.string' < value.fvj1
 "instance"
-"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1"
+"a.b.c.d.e.f.g.h.i.j@1"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 value.payload < value.fvj1
@@ -19,5 +19,5 @@ fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.Boop@1":1}
+fvj1:{"/a.b.c.d.e.f.g.h.i.j@1":1}
 --

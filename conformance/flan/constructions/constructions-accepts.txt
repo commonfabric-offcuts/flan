@@ -87,7 +87,7 @@ $ fvi --no-read --write-format=compact \
 # fixed syntax, never a part.
 #
 day.fval:
-{ day: 7, reason: "pending", flags: "g" }
+{ day: 7, reason: "pending", kind: "network" }
 --
 
 $ fvi --write-format=compact \
@@ -106,9 +106,9 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  '##regExp { source: "a+", flags: (value["flags"]), flavor: ("es2025") }' \
+  '##unavailable { reason: "error", errorKind: (value["kind"]), errorMessage: ("m") }' \
   < day.fval
-##regExp{flags:"g",flavor:"es2025",source:"a+"}
+##unavailable{errorKind:"network",errorMessage:"m",reason:"error"}
 --
 
 triple.fval:
@@ -116,10 +116,10 @@ triple.fval:
 --
 
 $ fvi --write-format=compact \
-  '##epochDay(value.length); ##regExp { source: (value[0]), flags: "", flavor: "es2025" }' \
+  '##epochDay(value.length); ##unavailable { reason: "error", errorKind: "network", errorMessage: (value[0]) }' \
   < triple.fval
 ##epochDay(3)
-##regExp{flags:"",flavor:"es2025",source:"a+"}
+##unavailable{errorKind:"network",errorMessage:"a+",reason:"error"}
 --
 
 $ fvi --no-read --write-format=compact \

@@ -14,7 +14,6 @@ export { FabricInt } from '#x/FabricInt';
 export { FabricKeyPair } from '#x/FabricKeyPair';
 export { FabricNull } from '#x/FabricNull';
 export { FabricRecord } from '#x/FabricRecord';
-export { FabricRegExp } from '#x/FabricRegExp';
 export { FabricString } from '#x/FabricString';
 export { FabricSymbol } from '#x/FabricSymbol';
 export { FabricUnavailable } from '#x/FabricUnavailable';

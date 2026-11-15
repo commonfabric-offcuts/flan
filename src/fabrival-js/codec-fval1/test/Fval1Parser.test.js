@@ -182,7 +182,7 @@ describe('parseOne()', () => {
     ${'{ "Tag@1": 1, "a.b@1": 2, "a.b": 3 }'}           | ${'{Tag@1:1,"a.b":3,a.b@1:2}'}
     ${'{ a.b@1: { c.d@2: [{ e@3: 1 }] } }'}             | ${'{a.b@1:{c.d@2:[{e@3:1}]}}'}
     ${'#T@1{ a.b@1: 1 }'}                               | ${'#T@1{a.b@1:1}'}
-    ${'##regExp{ source: "x", flags: "", flavor: "ecma" }'} | ${'##regExp{flags:"",flavor:"ecma",source:"x"}'}
+    ${'##unavailable{ reason: "pending" }'}             | ${'##unavailable{reason:"pending"}'}
     ${'{ /* c */ a.b@1 /* c */ : 1 }'}                  | ${'{a.b@1:1}'}
     ${'{ true: 1, null@1: 2, void: 3 }'}                | ${'{null@1:2,true:1,void:3}'}
   `('reads and writes a key in the tag syntax unquoted: $text', ({ text, expected }) => {
@@ -508,7 +508,6 @@ describe('primitive form, over the type registry', () => {
     int:          '7',
     keyPair:      '{ algorithm: "x", publicKey: #0x[], privateKey: #0x[] }',
     null:         'null',
-    regExp:       '{ source: "a", flags: "", flavor: "es2025" }',
     string:       '"s"',
     symbol:       '@s',
     unavailable:  '{ reason: "pending" }',

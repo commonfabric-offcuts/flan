@@ -132,8 +132,8 @@ them:
 * **Structured** types contain other values or elements: `array`, `record`,
   `instance`, and `blob`. In simple indented form these are spread across
   multiple lines, unless empty. A primitive-form value with a record payload
-  (`keyPair`, `regExp`, `unavailable`) is laid out as an instance is, with
-  the payload spread out inside.
+  (`keyPair`, `unavailable`) is laid out as an instance is, with the payload
+  spread out inside.
 * **Barely structured**: `symbol`, which has a name but no elements, and is
   written identically in both forms.
 * **Unstructured** types are everything else, also written identically in both
@@ -212,8 +212,8 @@ primitiveForm ::= "##" typeName formPayload
 formPayload   ::= "(" value ")" | array | record
 typeName      ::= "blob" | "boolean" | "durationDay" | "durationNsec"
                 | "epochDay" | "epochNsec" | "float" | "hash" | "int"
-                | "keyPair" | "null" | "regExp" | "string" | "symbol"
-                | "unavailable" | "undefined"
+                | "keyPair" | "null" | "string" | "symbol" | "unavailable"
+                | "undefined"
 
 null          ::= "null"
 undefined     ::= "undefined"
@@ -264,10 +264,6 @@ keyPair       ::= "##" "keyPair" (keyPairPayload | "(" keyPairPayload ")")
 keyPairPayload ::= "{" "algorithm" ":" string ","
                        "publicKey" ":" blob ","
                        "privateKey" ":" blob "}"        (in any order)
-regExp        ::= "##" "regExp" (regExpPayload | "(" regExpPayload ")")
-regExpPayload ::= "{" "source" ":" string ","
-                      "flags" ":" string ","
-                      "flavor" ":" string "}"           (in any order)
 unavailable   ::= "##" "unavailable"
                   (unavailablePayload | "(" unavailablePayload ")")
 unavailablePayload ::= "{" "reason" ":" string "}"
@@ -312,8 +308,7 @@ Where each group's productions and rules are defined:
   [`epochDay`](../../data-model/epochDay.md#fval1-syntax),
   [`durationNsec`](../../data-model/durationNsec.md#fval1-syntax),
   [`durationDay`](../../data-model/durationDay.md#fval1-syntax),
-  [`keyPair`](../../data-model/keyPair.md#fval1-syntax),
-  [`regExp`](../../data-model/regExp.md#fval1-syntax), and
+  [`keyPair`](../../data-model/keyPair.md#fval1-syntax), and
   [`unavailable`](../../data-model/unavailable.md#fval1-syntax): each type's
   payload.
 

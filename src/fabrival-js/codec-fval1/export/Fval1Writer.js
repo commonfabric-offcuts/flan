@@ -662,8 +662,8 @@ export class Fval1Writer {
 
   /**
    * Gets the primitive-form payload of a value whose type has no direct syntax
-   * (the temporal types, `keyPair`, `regExp`, `unavailable`), or `null` for a
-   * value whose type has one and so never prints in primitive form.
+   * (the temporal types, `keyPair`, `unavailable`), or `null` for a value whose
+   * type has one and so never prints in primitive form.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {?BaseFabricValue} The payload, or `null`.
@@ -682,14 +682,6 @@ export class Fval1Writer {
           ['algorithm', new FabricString(value.algorithm)],
           ['publicKey', value.publicKey],
           ['privateKey', value.privateKey]
-        ]);
-      }
-
-      case 'regExp': {
-        return new FabricRecord([
-          ['source', new FabricString(value.source)],
-          ['flags', new FabricString(value.flags)],
-          ['flavor', new FabricString(value.flavor)]
         ]);
       }
 

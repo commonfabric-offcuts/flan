@@ -2,8 +2,7 @@ import {
   FabricArray, FabricBlob, FabricBoolean, FabricDurationDay,
   FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
   FabricHash, FabricInstance, FabricInt, FabricKeyPair, FabricNull,
-  FabricRecord, FabricRegExp, FabricString, FabricSymbol, FabricUnavailable,
-  FabricUndefined
+  FabricRecord, FabricString, FabricSymbol, FabricUnavailable, FabricUndefined
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import {
@@ -471,15 +470,6 @@ export class Fvj1Decoder {
           algorithm,
           FabricBlob._unsafe_adoptBuffer(publicKey),
           FabricBlob._unsafe_adoptBuffer(privateKey));
-      }
-
-      case 'RegExp@1': {
-        const parts = Fvj1Decoder.#objectState(
-          tag, state, ['flags', 'flavor', 'source'], []);
-        return new FabricRegExp(
-          Fvj1Decoder.#stringState(tag, parts.source, 'source'),
-          Fvj1Decoder.#stringState(tag, parts.flags, 'flags'),
-          Fvj1Decoder.#stringState(tag, parts.flavor, 'flavor'));
       }
 
       case 'Unavailable@1': {

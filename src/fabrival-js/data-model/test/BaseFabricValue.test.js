@@ -28,10 +28,10 @@ describe('BaseFabricValue', () => {
     expect(() => new BaseFabricValue()).toThrow(FabrivalArgumentError);
   });
 
-  test('knows all nineteen types', () => {
+  test('knows all eighteen types', () => {
     expect(BaseFabricValue.typeNames).toStrictEqual([
       'array', 'blob', 'boolean', 'durationDay', 'durationNsec', 'epochDay', 'epochNsec', 'float', 'hash',
-      'instance', 'int', 'keyPair', 'null', 'record', 'regExp', 'string', 'symbol', 'unavailable', 'undefined'
+      'instance', 'int', 'keyPair', 'null', 'record', 'string', 'symbol', 'unavailable', 'undefined'
     ]);
     expect(BaseFabricValue.classForTypeName('string')).toBe(FabricString);
     expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(FabrivalArgumentError);
@@ -112,7 +112,8 @@ describe('BaseFabricValue', () => {
       int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('#T@1(1)'),
       parse('#0b64 [h: AA]'), parse('#0x[00]'), parse('@s'), parse('2.5'),
       parse('true'), FabricNull.INSTANCE, parse('undefined'),
-      parse('##epochDay(7)'), parse('##regExp { source: "a", flags: "", flavor: "es2025" }'),
+      parse('##epochDay(7)'),
+      parse('##keyPair { algorithm: "a", publicKey: #0x[], privateKey: #0x[] }'),
       FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] })
     ];
 

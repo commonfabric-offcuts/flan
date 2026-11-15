@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricKeyPair, FabricRegExp, FabricUnavailable
+  BaseFabricValue, FabricKeyPair, FabricUnavailable
 } from '@this/data-model';
 import { PrimitivePayloadProblem } from '@this/error';
 
@@ -60,15 +60,6 @@ export class PrimitiveFormUtil {
 
         return new FabricKeyPair(
           parts.algorithm, parts.publicKey, parts.privateKey);
-      }
-
-      case 'regExp': {
-        const parts = PrimitiveFormUtil.#recordParts(typeName, payload,
-          { source: 'string', flags: 'string', flavor: 'string' }, []);
-
-        return (parts instanceof PrimitivePayloadProblem)
-          ? parts
-          : new FabricRegExp(parts.source, parts.flags, parts.flavor);
       }
 
       case 'unavailable': {

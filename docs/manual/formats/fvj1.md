@@ -84,7 +84,6 @@ The standard types and their states, exactly as the wire format defines them:
 | `Bytes@1` | base64url, possibly empty | `blob` |
 | `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](../data-model/README.md#tags) and the hash possibly empty | `hash` |
 | `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":<base64url>,"privateKey":<base64url>}` | `keyPair` |
-| `RegExp@1` | `{"source":<string>,"flags":<string>,"flavor":<string>}`, all three required; see below | `regExp` |
 | `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"errorMessage"` only then and optionally, each a string; the vocabularies are the [`unavailable`](../data-model/unavailable.md) type's | `unavailable` |
 
 A state of the wrong shape (a string where an object is required, a number where
@@ -111,14 +110,6 @@ the value's minimal two's-complement big-endian bytes: at least one byte, and
 with no leading `0x00` or `0xff` byte the sign does not need. `AAA` (`00 00`),
 `AH8` (`00 7f`), `__8` (`ff ff`), and `_4A` (`ff 80`) are syntax errors; `AA`,
 `fw`, `_w`, and `gA` are the spellings of `0`, `127`, `-1`, and `-128`.
-
-A `RegExp@1` state names its pattern's dialect in `flavor`, and the format has
-no default flavor and requires no implementation to construct any. This
-implementation constructs no flavor: it stores every pattern and flag string as
-written and validates none, as the [`regExp`](../data-model/regExp.md) page
-states, so `{"source":"(","flags":"","flavor":"es2025"}` reads as a `regExp`. (A
-`labs` fixture entry that requires constructing a flavor does not apply here;
-see [Implementation guarantees](#implementation-guarantees).)
 
 The Fabric data model's own instance types, `Link@1`, `Map@1`, `Set@1`,
 `Error@1`, and `Problematic@1`, are not standard types here: they read as
@@ -152,8 +143,8 @@ Past a guarantee the implementation may still handle the value, and the manual
 promises nothing either way, except for depth: a value nested deeper is a syntax
 error as it is read and a runtime error as it is written (see [nesting
 depth](../limits.md#nesting-depth)). A `labs` fixture entry whose `requires`
-names a figure past one of these, or names a regular-expression flavor, does not
-apply to this implementation, and the conformance tooling skips it.
+names a figure past one of these does not apply to this implementation, and the
+conformance tooling skips it.
 
 ## Writing
 
@@ -176,7 +167,6 @@ that specification requires, not a preference.
 | `blob` | `{"/Bytes@1":<base64url>}` |
 | `hash` | `{"/Hash@1":{"hash":<base64url>,"tag":<string>}}` |
 | `keyPair` | `{"/KeyPair@1":{"algorithm":...,"privateKey":...,"publicKey":...}}` |
-| `regExp` | `{"/RegExp@1":{"flags":...,"flavor":...,"source":...}}` |
 | `unavailable` | `{"/Unavailable@1":{...}}` with `errorKind` and `errorMessage` present only when the value carries them, then `reason` |
 | `array` | a JSON array, each run of holes as one `{"/hole":<n>}` |
 | `record`, no key beginning with `/` | a JSON object |

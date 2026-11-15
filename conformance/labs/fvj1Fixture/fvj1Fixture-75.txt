@@ -1,26 +1,23 @@
 #
 # Generated from the labs FVJ1 conformance fixture, entry "unknown tag
-# "quote@1"" (1-fabric-values.md section 2.5.1). Regenerate with
+# "SYS.BEEP.boop@7"" (1-fabric-values.md section 2.5.1). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:[{"/quote@1":1}]
+fvj1:{"/SYS.BEEP.boop@7":1}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.length; value[0].type.string; value[0].tag.string' \
-  < value.fvj1
-"array"
-1
+  'value.type.string; value.tag.string' < value.fvj1
 "instance"
-"quote@1"
+"SYS.BEEP.boop@7"
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value[0].payload' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 value.payload < value.fvj1
 fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:[{"/quote@1":1}]
+fvj1:{"/SYS.BEEP.boop@7":1}
 --

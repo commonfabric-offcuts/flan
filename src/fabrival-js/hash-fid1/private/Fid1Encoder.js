@@ -227,14 +227,6 @@ export class Fid1Encoder {
         break;
       }
 
-      case 'regExp': {
-        sink.appendByte(Fid1Encoder.#TAG_REG_EXP);
-        this.#feedString(value.source);
-        this.#feedString(value.flags);
-        this.#feedString(value.flavor);
-        break;
-      }
-
       case 'string': {
         this.#feedString(value.value);
         break;
@@ -359,7 +351,6 @@ export class Fid1Encoder {
   static #TAG_EPOCH_DAY     = 0x28;
   static #TAG_HASH          = 0x29;
   static #TAG_SYMBOL        = 0x2a;
-  static #TAG_REG_EXP       = 0x2b;
   static #TAG_KEY_PAIR      = 0x2c;
   static #TAG_UNAVAILABLE   = 0x2d;
   static #TAG_DURATION_NSEC = 0x2e;
