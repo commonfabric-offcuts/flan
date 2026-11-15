@@ -1,0 +1,142 @@
+import { CaseFile } from 'fabrival-tester/conformance/CaseFile.js';
+import { SuiteCorpus } from 'fabrival-tester/diff/SuiteCorpus.js';
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+/**
+ * Decodes a `values` section for the fixture: its text, trimmed, in angle
+ * brackets.
+ *
+ * @param {string} text The section's text.
+ * @returns {Uint8Array} The bytes.
+ */
+const values = (text) => encoder.encode(`<${text.trim()}>`);
+
+/** The fixture suite: two case files. */
+const SUITE = [
+  {
+    path: 'fval1/types/int/int-round-trips.txt',
+    text: `
+#
+# A fixture.
+#
+
+value.fval:
+1
+--
+
+other.fvj1:
+fvj1:1
+--
+
+data.json:
+[1]
+--
+
+loose.jsonc:
+// x
+1
+--
+
+read-as-fvj1.txt:
+{"a": 1}
+--
+
+read-twice.txt: values
+"bytes"
+--
+
+never-read.txt:
+1
+--
+
+program.flan:
+value + 1
+--
+
+as-string.txt:
+text
+--
+
+$ fvi < value.fval
+1
+--
+
+$ fvi --read-format=fvj1 'value' < read-as-fvj1.txt
+--
+
+$ fvi --read-format=json --read-from=read-twice.txt
+--
+
+$ fvi --read-format=fvj1:whole-file < read-twice.txt
+--
+
+$ fvi < program.flan
+--
+exit 1
+
+$ fvi --load-from=program.flan --no-read
+--
+
+$ fvi --read-format=string < as-string.txt
+--
+
+$ fvi --no-read < never-read.txt
+--
+
+$ cat never-read.txt | fvi
+--
+`
+  },
+  {
+    path: 'json/core/core-conversions.txt',
+    text: `
+same.fval:
+1
+--
+
+$ fvi < same.fval
+--
+`
+  }
+];
+
+/**
+ * Gets the items of the fixture suite, as `<source> <format> <text>`.
+ *
+ * @param {(section: *) => boolean} [skip] Which sections to leave out.
+ * @returns {Array<string>} The items.
+ */
+function itemsOf(skip) {
+  const files =
+    SUITE.map(({ path, text }) => CaseFile.parse(path, text, values));
+
+  return SuiteCorpus.itemsOf(files, skip).map(
+    (item) => `${item.source} ${item.format} ${decoder.decode(item.bytes)}`);
+}
+
+describe('itemsOf()', () => {
+  test('gets every section that holds values, in the format it is read in', () => {
+    const f = 'conformance fval1/types/int/int-round-trips.txt';
+
+    expect(itemsOf()).toStrictEqual([
+      `${f}: value.fval fval1 1\n`,
+      `${f}: other.fvj1 fvj1 fvj1:1\n`,
+      `${f}: data.json json [1]\n`,
+      `${f}: loose.jsonc jsonc // x\n1\n`,
+      `${f}: read-as-fvj1.txt (read as fvj1) fvj1 {"a": 1}\n`,
+      `${f}: read-twice.txt (read as json) json <"bytes">`,
+      `${f}: read-twice.txt (read as fvj1) fvj1 <"bytes">`,
+      `${f}: program.flan (read as fval1) fval1 value + 1\n`,
+      'conformance json/core/core-conversions.txt: same.fval fval1 1\n'
+    ]);
+  });
+
+  test('leaves out the sections the given function picks', () => {
+    const items = itemsOf((section) => section.name.endsWith('.txt'));
+
+    expect(items.some((i) => /\.txt \(read as/.test(i))).toBe(false);
+    expect(items.length).toBe(6);
+  });
+});

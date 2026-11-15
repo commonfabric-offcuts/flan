@@ -10,7 +10,10 @@
  * Deno) can import it directly and time the same documents. It also exports
  * what the runners share over the documents: {@link countOf}, which counts a
  * document's values, and {@link valueFrom}, which makes a document into
- * library values, given the library.
+ * library values, given the library; and what makes them, for the diff
+ * tool's generators (`../diff/`) to make documents of the same shapes from
+ * other seeds and in other sizes: {@link randomFrom}, the seeded generator,
+ * and {@link DocumentMaker}.
  */
 
 import { HashData } from './HashData.js';
@@ -22,7 +25,7 @@ import { HashData } from './HashData.js';
  * @param {number} seed The seed.
  * @returns {() => number} A function returning floats in `[0, 1)`.
  */
-function randomFrom(seed) {
+export function randomFrom(seed) {
   let state = seed >>> 0;
 
   return () => {
@@ -46,7 +49,7 @@ const WORDS = Object.freeze([
  * Maker of documents from one generator's sequence, each method taking what it
  * makes from the generator in turn.
  */
-class DocumentMaker {
+export class DocumentMaker {
   /** @type {() => number} The generator. */
   #random;
 
