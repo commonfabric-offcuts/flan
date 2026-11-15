@@ -1,10 +1,9 @@
 #
 # FVJ1 states of the standard instance tags, read as the instances they stand
-# for and written back: the count as an `int` payload, and the properties of a
-# `KeyPair@1` or `Unavailable@1` state as a record payload, a key as a `blob`
-# and every other property as a `string`. Written as FVJ1, each instance is its
-# tag's state again, in the canonical text; written as FVAL1, it is an instance
-# like any other.
+# for and written back: the count as an `int` payload, and the state of a
+# `KeyPair@1` or `Unavailable@1` read as any instance's payload is, a key as a
+# `blob`. Written as FVJ1, each instance is its tag's state again, in the
+# canonical text; written as FVAL1, it is an instance like any other.
 #
 
 state-1.fvj1:
@@ -275,148 +274,77 @@ fvj1:{"/EpochDay@1":"Kg"}
 --
 
 state-17.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Aw","publicKey":"AQI"}}
+fvj1:[{"/EpochDay@2":"AA"},{"/x.KeyPair@1":{"algorithm":1}}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < state-17.fvj1
-#KeyPair@1{algorithm:"Ed25519",privateKey:#0x[03],publicKey:#0x[0102]}
+[#EpochDay@2("AA"),#x.KeyPair@1{algorithm:1.}]
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < state-17.fvj1
 -- < state-17.fvj1
 
-value-17.fval:
-#KeyPair@1{algorithm:"Ed25519",privateKey:#0x[03],publicKey:#0x[0102]}
---
-
-$ fvi --write-format=fvj1 < value-17.fval
--- < state-17.fvj1
+#
+# A `KeyPair@1` or `Unavailable@1` state is an object, read and written as an
+# instance's payload is, each key of a key pair a `Bytes@1` of its own.
+#
 
 state-18.fvj1:
-fvj1:{"/KeyPair@1":{"publicKey":"AQI=","algorithm":"Ed25519","privateKey":"Aw=="}}
+fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Aw"},"publicKey":{"/Bytes@1":"AQI"}}}
+--
+
+value-18.fval:
+#KeyPair@1{algorithm:"Ed25519",privateKey:#0x[03],publicKey:#0x[0102]}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < state-18.fvj1
-#KeyPair@1{algorithm:"Ed25519",privateKey:#0x[03],publicKey:#0x[0102]}
---
+-- < value-18.fval
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < state-18.fvj1
-fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Aw","publicKey":"AQI"}}
---
+-- < state-18.fvj1
+
+$ fvi --write-format=fvj1 < value-18.fval
+-- < state-18.fvj1
 
 state-19.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":"X","privateKey":"","publicKey":""}}
+fvj1:[{"/Unavailable@1":{"reason":"pending"}},{"/Unavailable@1":{"errorKind":"network","reason":"error"}},{"/Unavailable@1":{"errorKind":"decode","message":"Bad byte.","reason":"error"}}]
+--
+
+value-19.fval:
+[#Unavailable@1{reason:"pending"},#Unavailable@1{errorKind:"network",reason:"error"},#Unavailable@1{errorKind:"decode",message:"Bad byte.",reason:"error"}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < state-19.fvj1
-#KeyPair@1{algorithm:"X",privateKey:#0x[],publicKey:#0x[]}
---
+-- < value-19.fval
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < state-19.fvj1
 -- < state-19.fvj1
-
-value-19.fval:
-#KeyPair@1{algorithm:"X",privateKey:#0x[],publicKey:#0x[]}
---
 
 $ fvi --write-format=fvj1 < value-19.fval
 -- < state-19.fvj1
 
 state-20.fvj1:
-fvj1:{"/Unavailable@1":{"reason":"pending"}}
---
-
-$ fvi --read-format=fvj1 --write-format=compact < state-20.fvj1
-#Unavailable@1{reason:"pending"}
+fvj1:{"/KeyPair@1":{"publicKey":{"/Bytes@1":"AQI="},"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Aw=="}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < state-20.fvj1
--- < state-20.fvj1
-
-value-20.fval:
-#Unavailable@1{reason:"pending"}
---
-
-$ fvi --write-format=fvj1 < value-20.fval
--- < state-20.fvj1
+-- < state-18.fvj1
 
 state-21.fvj1:
-fvj1:{"/Unavailable@1":{"reason":"syncing"}}
+fvj1:[{"/T@1":{"/KeyPair@1":{"algorithm":"A","privateKey":{"/Bytes@1":"Ag"},"publicKey":{"/Bytes@1":"AQ"}}}},{"/object":{"/a":{"/Unavailable@1":{"reason":"pending"}}}}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < state-21.fvj1
-#Unavailable@1{reason:"syncing"}
+[#T@1(#KeyPair@1{algorithm:"A",privateKey:#0x[02],publicKey:#0x[01]}),{"/a":#Unavailable@1{reason:"pending"}}]
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < state-21.fvj1
 -- < state-21.fvj1
 
-value-21.fval:
-#Unavailable@1{reason:"syncing"}
---
-
-$ fvi --write-format=fvj1 < value-21.fval
--- < state-21.fvj1
-
-state-22.fvj1:
-fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
---
-
-$ fvi --read-format=fvj1 --write-format=compact < state-22.fvj1
-#Unavailable@1{errorKind:"network",reason:"error"}
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 < state-22.fvj1
--- < state-22.fvj1
-
-value-22.fval:
-#Unavailable@1{errorKind:"network",reason:"error"}
---
-
-$ fvi --write-format=fvj1 < value-22.fval
--- < state-22.fvj1
-
-state-23.fvj1:
-fvj1:{"/Unavailable@1":{"reason":"error","errorMessage":"Bad byte.","errorKind":"decode"}}
---
-
-$ fvi --read-format=fvj1 --write-format=compact < state-23.fvj1
-#Unavailable@1{errorKind:"decode",errorMessage:"Bad byte.",reason:"error"}
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 < state-23.fvj1
-fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"Bad byte.","reason":"error"}}
---
-
-state-24.fvj1:
-fvj1:[{"/EpochDay@1":"AA"},{"/T@1":{"/KeyPair@1":{"algorithm":"A","privateKey":"Ag","publicKey":"AQ"}}},{"/object":{"/a":{"/Unavailable@1":{"reason":"pending"}}}}]
---
-
-$ fvi --read-format=fvj1 --write-format=compact < state-24.fvj1
-[#EpochDay@1(0),#T@1(#KeyPair@1{algorithm:"A",privateKey:#0x[02],publicKey:#0x[01]}),{"/a":#Unavailable@1{reason:"pending"}}]
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 < state-24.fvj1
--- < state-24.fvj1
-
-state-25.fvj1:
-fvj1:{"/Unavailable@1":{"errorKind":"decode","reason":"error"}}
---
-
-$ fvi --read-format=fvj1 --write-format=simple-indented < state-25.fvj1
-#Unavailable@1 {
-  errorKind: "decode",
-  reason: "error"
+$ fvi --read-format=fvj1 --write-format=simple-indented < state-18.fvj1
+#KeyPair@1 {
+  algorithm: "Ed25519",
+  privateKey: #0x[03],
+  publicKey: #0x[0102]
 }
 --
-
-state-26.fvj1:
-fvj1:[{"/EpochDay@2":"AA"},{"/x.KeyPair@1":{"algorithm":1}}]
---
-
-$ fvi --read-format=fvj1 --write-format=compact < state-26.fvj1
-[#EpochDay@2("AA"),#x.KeyPair@1{algorithm:1.}]
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 < state-26.fvj1
--- < state-26.fvj1

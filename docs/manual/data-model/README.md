@@ -22,7 +22,8 @@ Contents:
 
 * The type pages, listed under [Types](#types).
 * [Standard instance tags](./standard-instance-tags.md): the six tags of the
-  `labs` data model whose instances FVJ1 and `fid1` give forms of their own.
+  `labs` data model whose instances FVJ1, and for four of them `fid1`, give
+  forms of their own.
 * [Hashing](./hashing.md): `.hash` and `.hashUsing()`, and the hash
   algorithms.
 
@@ -218,9 +219,9 @@ tag that departs from a convention like any other.
 * Six of the data model's type tags, the [standard instance
   tags](standard-instance-tags.md) (`EpochNsec@1`, `EpochDay@1`,
   `DurationNsec@1`, `DurationDay@1`, `KeyPair@1`, and `Unavailable@1`), name
-  kinds of value that are instances here. FVJ1 and the `fid1` hash give an
-  instance under one of them a form of its own; to every other format, and to
-  Flan, they are tags like any other.
+  kinds of value that are instances here. FVJ1, and for four of them the
+  `fid1` hash, give an instance under one of them a form of its own; to every
+  other format, and to Flan, they are tags like any other.
 
 ## Accessors
 

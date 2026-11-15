@@ -743,9 +743,9 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * A state of one of the standard instance tags which has the shape the tag
-   * requires but whose content breaks one of the tag's rules (an empty
-   * `algorithm`, an `Unavailable@1` reason outside its vocabulary).
+   * A state of `KeyPair@1` or `Unavailable@1` which, read as a payload, is
+   * not one the tag takes (a property missing, extra, or of the wrong type, an
+   * empty `algorithm`, an `Unavailable@1` reason outside its vocabulary).
    *
    * @param {StandardPayloadProblem} problem The problem.
    * @param {object} location Where.

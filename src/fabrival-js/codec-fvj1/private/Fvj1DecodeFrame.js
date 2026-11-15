@@ -6,6 +6,10 @@
  */
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricSymbol} FabricSymbol */
+/**
+ * @typedef {import('@this/standard-instances').StandardInstanceTag}
+ *   StandardInstanceTag
+ */
 
 /**
  * One array, record, or instance being decoded in `Fvj1Decoder`'s decoding
@@ -65,6 +69,13 @@ export class Fvj1DecodeFrame {
 
   /** @type {?FabricSymbol} The tag. For an instance. */
   tag = null;
+
+  /**
+   * @type {?StandardInstanceTag} The description of the tag, if it is a
+   * standard instance tag, whose state the decoder checks once it is read.
+   * For an instance.
+   */
+  standard = null;
 
   /**
    * Constructs an instance.

@@ -1,9 +1,11 @@
 #
-# FVJ1 states of the standard instance tags that are syntax errors: a state of
-# the wrong kind, an integer state that is empty or not minimal, base64url that
-# breaks its rules, a property missing, extra, or of the wrong kind, an empty
-# `algorithm`, and an `Unavailable@1` state outside its vocabulary or pairing a
-# kind or a message with the wrong reason.
+# FVJ1 states of the standard instance tags that are syntax errors: a count
+# state of the wrong kind, empty, or not minimal, or base64url that breaks its
+# rules; and a `KeyPair@1` or `Unavailable@1` state which, read as a payload,
+# is not one the tag takes: of the wrong type, with a property missing, extra,
+# or of the wrong type (a key as a string rather than a `Bytes@1`), with an
+# empty `algorithm`, or with an `Unavailable@1` reason or kind outside its
+# vocabulary or a kind or a message with the wrong reason.
 #
 
 reject-1.fvj1:
@@ -123,12 +125,12 @@ fvj1:{"/KeyPair@1":"Ed25519"}
 $ fvi --read-format=fvj1:whole-file < reject-11.fvj1
 --
 stderr:
-fvi: stdin:1:20: Bad state for `KeyPair@1`: expected an object.
+fvi: stdin:1:20: Bad state for `KeyPair@1`: expected a value of type `record`; got `string`.
 --
 exit 1
 
 reject-12.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":"A","publicKey":"AQ"}}
+fvj1:{"/KeyPair@1":{"algorithm":"A","publicKey":{"/Bytes@1":"AQ"}}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-12.fvj1
@@ -139,7 +141,7 @@ fvi: stdin:1:20: Bad state for `KeyPair@1`: missing property `privateKey`.
 exit 1
 
 reject-13.fvj1:
-fvj1:{"/KeyPair@1":{"privateKey":"AQ"}}
+fvj1:{"/KeyPair@1":{"privateKey":{"/Bytes@1":"AQ"}}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-13.fvj1
@@ -150,57 +152,57 @@ fvi: stdin:1:20: Bad state for `KeyPair@1`: missing property `algorithm`.
 exit 1
 
 reject-14.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AQ","publicKey":"AQ","x":1}}
+fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":{"/Bytes@1":"AQ"},"publicKey":{"/Bytes@1":"AQ"},"x":1}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-14.fvj1
 --
 stderr:
-fvi: stdin:1:72: Bad state for `KeyPair@1`: unexpected property `x`.
+fvi: stdin:1:98: Bad state for `KeyPair@1`: unexpected property `x`.
 --
 exit 1
 
 reject-15.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":1,"privateKey":"AQ","publicKey":"AQ"}}
+fvj1:{"/KeyPair@1":{"algorithm":1,"privateKey":{"/Bytes@1":"AQ"},"publicKey":{"/Bytes@1":"AQ"}}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-15.fvj1
 --
 stderr:
-fvi: stdin:1:33: Bad state for `KeyPair@1`: `algorithm` must be a string.
+fvi: stdin:1:21: Bad state for `KeyPair@1`: `algorithm` must be a value of type `string`; got `float`.
 --
 exit 1
 
 reject-16.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":"","privateKey":"AQ","publicKey":"AQ"}}
+fvj1:{"/KeyPair@1":{"algorithm":"","privateKey":{"/Bytes@1":"AQ"},"publicKey":{"/Bytes@1":"AQ"}}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-16.fvj1
 --
 stderr:
-fvi: stdin:1:33: Bad state for `KeyPair@1`: `algorithm` must be non-empty.
+fvi: stdin:1:21: Bad state for `KeyPair@1`: `algorithm` must be non-empty.
 --
 exit 1
 
 reject-17.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":{"/Bytes@1":"AQ"},"publicKey":"AQ"}}
+fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AQ","publicKey":"AQ"}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-17.fvj1
 --
 stderr:
-fvi: stdin:1:50: Bad state for `KeyPair@1`: `privateKey` must be a string.
+fvi: stdin:1:37: Bad state for `KeyPair@1`: `privateKey` must be a value of type `blob`; got `string`.
 --
 exit 1
 
 reject-18.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":"AQ","publicKey":"A"}}
+fvj1:{"/KeyPair@1":{"algorithm":"A","privateKey":{"/Bytes@1":"AQ"},"publicKey":{"/Bytes@1":"A"}}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-18.fvj1
 --
 stderr:
-fvi: stdin:1:67: Bad state for `KeyPair@1`: Invalid base64url length.
+fvi: stdin:1:92: Bad state for `Bytes@1`: Invalid base64url length.
 --
 exit 1
 
@@ -211,7 +213,7 @@ fvj1:{"/Unavailable@1":[]}
 $ fvi --read-format=fvj1:whole-file < reject-19.fvj1
 --
 stderr:
-fvi: stdin:1:24: Bad state for `Unavailable@1`: expected an object.
+fvi: stdin:1:24: Bad state for `Unavailable@1`: expected a value of type `record`; got `array`.
 --
 exit 1
 
@@ -244,7 +246,7 @@ fvj1:{"/Unavailable@1":{"reason":7}}
 $ fvi --read-format=fvj1:whole-file < reject-22.fvj1
 --
 stderr:
-fvi: stdin:1:34: Bad state for `Unavailable@1`: `reason` must be a string.
+fvi: stdin:1:25: Bad state for `Unavailable@1`: `reason` must be a value of type `string`; got `float`.
 --
 exit 1
 
@@ -282,24 +284,24 @@ fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` doe
 exit 1
 
 reject-26.fvj1:
-fvj1:{"/Unavailable@1":{"reason":"syncing","errorMessage":"m"}}
+fvj1:{"/Unavailable@1":{"reason":"syncing","message":"m"}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-26.fvj1
 --
 stderr:
-fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `syncing` does not take an error message.
+fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `syncing` does not take a message.
 --
 exit 1
 
 reject-27.fvj1:
-fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"network","errorMessage":null}}
+fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"network","message":null}}
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-27.fvj1
 --
 stderr:
-fvi: stdin:1:79: Bad state for `Unavailable@1`: `errorMessage` must be a string.
+fvi: stdin:1:64: Bad state for `Unavailable@1`: `message` must be a value of type `string`; got `null`.
 --
 exit 1
 
@@ -315,12 +317,12 @@ fvi: stdin:1:44: Bad state for `Unavailable@1`: unexpected property `cause`.
 exit 1
 
 reject-29.fvj1:
-fvj1:[1,{"/Unavailable@1":{"reason":"pending","errorMessage":"m"}}]
+fvj1:[1,{"/Unavailable@1":{"reason":"pending","message":"m"}}]
 -- no-newline
 
 $ fvi --read-format=fvj1:whole-file < reject-29.fvj1
 --
 stderr:
-fvi: stdin:1:27: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.
+fvi: stdin:1:27: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take a message.
 --
 exit 1

@@ -8,8 +8,16 @@ value.fvj1:
 fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
-fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type.string; value.tag.string' < value.fvj1
+"instance"
+"Unavailable@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'value.payload["reason"]; value.payload["errorKind"]' < value.fvj1
+fvj1:"error"
+fvj1:"network"
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1

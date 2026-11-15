@@ -316,8 +316,9 @@ function labsShapes() {
 
 /**
  * Makes a record holding a value of each type that JSON has no form for, and
- * an instance under each of three of the standard instance tags, which
- * `fid1` hashes in forms of their own.
+ * an instance under each of four of the standard instance tags: two which
+ * `fid1` hashes in forms of their own, and `KeyPair@1` and `Unavailable@1`,
+ * which it hashes as any instance.
  *
  * @returns {BaseFabricValue} The value.
  */
@@ -349,7 +350,7 @@ function mixedValue() {
     ['symbol', new FabricSymbol('com.example.Thing@2')],
     ['Unavailable@1', instance('Unavailable@1', new FabricRecord([
       ['errorKind', new FabricString('network')],
-      ['errorMessage', new FabricString('timed out')],
+      ['message', new FabricString('timed out')],
       ['reason', new FabricString('error')]
     ]))]
   ]);

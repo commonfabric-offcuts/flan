@@ -23,9 +23,9 @@ gives no version a meaning. An instance tagged `Bytes@1` is an instance, not a
 Six tags of the `labs` data model, the [standard instance
 tags](standard-instance-tags.md) (`EpochNsec@1`, `EpochDay@1`,
 `DurationNsec@1`, `DurationDay@1`, `KeyPair@1`, and `Unavailable@1`), name
-kinds of value for which FVJ1 and the `fid1` hash have forms of their own. An
-instance under one of them is an instance like any other, and only those two
-treat its tag specially, as that page states.
+kinds of value for which FVJ1, and for four of them the `fid1` hash, have
+forms of their own. An instance under one of them is an instance like any
+other, and only those two treat its tag specially, as that page states.
 
 ### The `core.` namespace
 

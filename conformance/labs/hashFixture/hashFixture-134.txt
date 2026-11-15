@@ -10,6 +10,6 @@ fvj1:{"/Unavailable@1":{"reason":"syncing"}}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:ctaJC6nlbWQWakYDvKvybXdH8VBivImLnSeHR0v6fhg]
-#0b64[fid1:ctaJC6nlbWQWakYDvKvybXdH8VBivImLnSeHR0v6fhg]
+#0b64[fid1:YdBVDdSFP19q2BQJvbHrmiioeairxfHOTWvKAfubXCw]
+#0b64[fid1:YdBVDdSFP19q2BQJvbHrmiioeairxfHOTWvKAfubXCw]
 --

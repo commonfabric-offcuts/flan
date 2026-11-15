@@ -65,7 +65,7 @@ The quoted forms have no length limit of their own.
 | Base64 digits are canonical: URL-safe alphabet, no padding, leftover bits zero, never one more than a multiple of four. | [`blob`](./data-model/blob.md#fval1-syntax), [`hash`](./data-model/hash.md#fval1-syntax) |
 | An FVJ1 base64url state may carry RFC 4648 padding, exactly as that RFC writes it, and is otherwise canonical. | [FVJ1 reading](./formats/fvj1.md#reading) |
 | A `hash` payload is at least one byte. | [`hash`](./data-model/hash.md#fval1-syntax) |
-| A `KeyPair@1` algorithm is a non-empty string, where FVJ1 and `fid1` take one. | [Standard instance tags](./data-model/standard-instance-tags.md#keypair1) |
+| A `KeyPair@1` algorithm is a non-empty string, where FVJ1 takes one. | [Standard instance tags](./data-model/standard-instance-tags.md#keypair1) |
 
 ### Structures
 
@@ -117,8 +117,9 @@ alike (see [nesting depth](#nesting-depth)).
   level, so an instance whose payload is an array or a record is two. In FVJ1,
   an escape (`/object`, `/quote`), a `/hole` entry, and a standard type's state
   (that of a standard instance tag included) are none, so a value's JSON can
-  nest deeper than the value, and an instance under a standard instance tag
-  is no level of FVJ1 text, though it and a record payload are two of FVAL1.
+  nest deeper than the value, and an instance under `EpochNsec@1`,
+  `EpochDay@1`, `DurationNsec@1`, or `DurationDay@1` is no level of FVJ1
+  text, though it is one of FVAL1.
   Text nested deeper is a syntax error, located at the token where the level
   past the limit begins (in FVJ1, the `[` or `{` where that value's text
   starts):

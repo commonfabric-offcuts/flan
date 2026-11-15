@@ -3,7 +3,7 @@ import {
   FabricInstance, FabricInt, FabricNull, FabricRecord, FabricString,
   FabricSymbol, FabricUndefined
 } from '@this/data-model';
-import { FabrivalSyntaxError, StandardPayloadProblem } from '@this/error';
+import { FabrivalSyntaxError } from '@this/error';
 import { StandardInstanceTag } from '@this/standard-instances';
 import {
   Base64Url, FormatLimits, StringUtil, TagSyntax, TwosComplement
@@ -21,9 +21,9 @@ import { Fvj1Util } from '#p/Fvj1Util';
  * Decoder from JSON nodes (the text's structure, as `JsonReader` reads it) to
  * values, per the manual's `fvj1.md`: tagged objects become the standard
  * types or instances (an instance under a standard instance tag made from
- * its state, per `StandardInstanceTag`), `/object` and `/quote` are
- * unwrapped, `/hole` runs become array holes, and everything else is
- * itself. Use the static method
+ * its state, which is checked against the tag's description,
+ * `StandardInstanceTag`), `/object` and `/quote` are unwrapped, `/hole` runs
+ * become array holes, and everything else is itself. Use the static method
  * {@link Fvj1Decoder.decode}; an instance is the state of one decode.
  */
 export class Fvj1Decoder {
@@ -174,8 +174,9 @@ export class Fvj1Decoder {
 
     const frame = this.#open('instance', node, false);
 
-    frame.tag  = new FabricSymbol(tag);
-    frame.next = value;
+    frame.tag      = new FabricSymbol(tag);
+    frame.standard = StandardInstanceTag.forFvj1(tag);
+    frame.next     = value;
     return Fvj1Decoder.#DECODE_VALUE;
   }
 
@@ -223,6 +224,12 @@ export class Fvj1Decoder {
 
       default: {
         this.#stack.pop();
+
+        if (frame.standard !== null) {
+          Fvj1Decoder.#checkRecordState(
+            frame.standard, /** @type {JsonNode} */ (frame.next), value);
+        }
+
         return new FabricInstance(
           /** @type {FabricSymbol} */ (frame.tag), value);
       }
@@ -347,8 +354,9 @@ export class Fvj1Decoder {
    * instances in a loop over a stack of the open ones, so that the depth
    * decoded is bounded by memory, not by the engine's call stack. The loop
    * counts the value's levels as the format does, each array, record, and
-   * instance a level (and an escape, `/hole` entry, or standard type's state
-   * none, the state of a standard instance tag included), and throws a syntax
+   * instance a level, `KeyPair@1` and `Unavailable@1` included (and an
+   * escape, `/hole` entry, or standard type's state none, the count of a
+   * standard instance tag included), and throws a syntax
    * error for one past `FormatLimits.MAX_DEPTH`, located at the `[` or `{`
    * where its text starts.
    *
@@ -435,7 +443,7 @@ export class Fvj1Decoder {
       }
 
       case 'Hash@1': {
-        const parts = Fvj1Decoder.#objectState(tag, state, ['hash', 'tag'], []);
+        const parts = Fvj1Decoder.#objectState(tag, state, ['hash', 'tag']);
         const buffer = Fvj1Decoder.#base64urlState(tag, parts.hash, 'hash');
         const hashTag = Fvj1Decoder.#stringState(tag, parts.tag, 'tag');
         if (!TagSyntax.isTag(hashTag)) {
@@ -448,9 +456,9 @@ export class Fvj1Decoder {
       }
     }
 
-    const standard = StandardInstanceTag.forTag(tag);
+    const standard = StandardInstanceTag.forFvj1(tag);
 
-    return (standard === null)
+    return ((standard === null) || (standard.fields !== null))
       ? null
       : Fvj1Decoder.#standardInstanceState(standard, state);
   }
@@ -499,6 +507,34 @@ export class Fvj1Decoder {
           tag, state.location);
       }
     }
+  }
+
+  /**
+   * Checks the state of a standard instance tag whose payload is a record,
+   * read as an instance's payload is, against the tag, throwing a syntax
+   * error if the tag does not take it: located at the key of the property at
+   * fault, if the problem is with one, and otherwise at the state.
+   *
+   * @param {StandardInstanceTag} standard The tag's description.
+   * @param {JsonNode} state The state node.
+   * @param {BaseFabricValue} payload The payload read from it.
+   * @throws {FabrivalSyntaxError} Thrown if the tag does not take the
+   *   payload.
+   */
+  static #checkRecordState(standard, state, payload) {
+    const problem = standard.payloadProblemOf(payload);
+
+    if (problem === null) {
+      return;
+    }
+
+    const key   = problem.key;
+    const entry = ((key === null) || (state.kind !== 'object'))
+      ? undefined
+      : state.entries.find((e) => e.key === key);
+
+    throw FabrivalSyntaxError.fvj1StateProblem(problem,
+      (entry === undefined) ? state.location : entry.keyLocation);
   }
 
   /**
@@ -600,11 +636,10 @@ export class Fvj1Decoder {
    *
    * @param {string} tag The tag, for errors.
    * @param {JsonNode} state The state node.
-   * @param {ReadonlyArray<string>} required The required keys.
-   * @param {ReadonlyArray<string>} optional The allowed optional keys.
+   * @param {ReadonlyArray<string>} keys The keys.
    * @returns {object} The property nodes by key.
    */
-  static #objectState(tag, state, required, optional) {
+  static #objectState(tag, state, keys) {
     if (state.kind !== 'object') {
       throw FabrivalSyntaxError.fvj1StateBadKind(tag, 'an object', state.location);
     }
@@ -614,14 +649,14 @@ export class Fvj1Decoder {
     for (const entry of state.entries) {
       const key = entry.key;
 
-      if (!(required.includes(key) || optional.includes(key))) {
+      if (!keys.includes(key)) {
         throw FabrivalSyntaxError.fvj1StateExtraProperty(
           tag, key, entry.keyLocation);
       }
       result[key] = entry.value;
     }
 
-    for (const key of required) {
+    for (const key of keys) {
       if (!(key in result)) {
         throw FabrivalSyntaxError.fvj1StateMissingProperty(
           tag, key, state.location);
@@ -652,66 +687,18 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Decodes the state of a standard instance tag to the instance: under the
-   * tag, the count, or the record of the properties the description lists,
-   * each in the form its field takes, checked against the description's rules
-   * once it is whole.
+   * Decodes the state of a standard instance tag whose payload is a count to
+   * the instance: under the tag, the count.
    *
    * @param {StandardInstanceTag} standard The tag's description.
    * @param {JsonNode} state The state node.
    * @returns {FabricInstance} The instance.
    */
   static #standardInstanceState(standard, state) {
-    const tag    = standard.tag;
-    const fields = standard.fields;
-
-    if (fields === null) {
-      return new FabricInstance(
-        new FabricSymbol(tag), Fvj1Decoder.#integerState(tag, state));
-    }
-
-    const parts = Fvj1Decoder.#objectState(
-      tag, state, standard.requiredKeys, standard.optionalKeys);
-    /** @type {Array<[string, BaseFabricValue]>} */
-    const properties = [];
-    /** @type {Array<?BaseFabricValue>} */
-    const values     = [];
-
-    for (const field of fields) {
-      const key  = field.key;
-      const node = parts[key];
-      let   value;
-
-      if (node === undefined) {
-        values.push(null);
-        continue;
-      } else if (field.typeName === 'blob') {
-        // A new array (see `#base64urlState()`), used no further.
-        value = FabricBlob._unsafe_adoptBuffer(
-          Fvj1Decoder.#base64urlState(tag, node, key));
-      } else {
-        const text = Fvj1Decoder.#stringState(tag, node, key);
-
-        if (field.nonEmpty && (text === '')) {
-          throw FabrivalSyntaxError.fvj1StateProblem(
-            StandardPayloadProblem.emptyProperty(tag, key), node.location);
-        }
-
-        value = new FabricString(text);
-      }
-
-      properties.push([key, value]);
-      values.push(value);
-    }
-
-    const problem = standard.ruleProblemOf(values);
-
-    if (problem !== null) {
-      throw FabrivalSyntaxError.fvj1StateProblem(problem, state.location);
-    }
+    const tag = standard.tag;
 
     return new FabricInstance(
-      new FabricSymbol(tag), new FabricRecord(properties));
+      new FabricSymbol(tag), Fvj1Decoder.#integerState(tag, state));
   }
 
   static {

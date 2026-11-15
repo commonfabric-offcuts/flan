@@ -86,8 +86,8 @@ order, each depending only on those before it:
 * `standard-instances/` (`@this/standard-instances`): `StandardInstanceTag`,
   the one description of each of the six standard instance tags
   (`EpochNsec@1` and the rest), whose values are plain instances but which
-  FVJ1 and `fid1` give forms of their own: the payload each tag takes, and the
-  tag byte of its hash stream. `@this/codec-fvj1` and `@this/hash-fid1` use
+  FVJ1, and for four of them `fid1`, give forms of their own: the payload each
+  tag takes, and for those four the tag byte of the hash stream. `@this/codec-fvj1` and `@this/hash-fid1` use
   it, and nothing else does.
 * `codec-fvj1/` (`@this/codec-fvj1`): the FVJ1 encoding, `Fvj1Parser` and
   `Fvj1Stringifier`, over `@this/codec-json`'s reader and a private decoder

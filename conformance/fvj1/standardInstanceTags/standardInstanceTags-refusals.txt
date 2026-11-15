@@ -182,24 +182,24 @@ fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unavailable
 exit 1
 
 refusal-17.fval:
-#Unavailable@1 { reason: "syncing", errorMessage: "m" }
+#Unavailable@1 { reason: "syncing", message: "m" }
 --
 
 $ fvi --write-format=fvj1 < refusal-17.fval
 --
 stderr:
-fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unavailable reason `syncing` does not take an error message.
+fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: Unavailable reason `syncing` does not take a message.
 --
 exit 1
 
 refusal-18.fval:
-#Unavailable@1 { reason: "error", errorKind: "network", errorMessage: null }
+#Unavailable@1 { reason: "error", errorKind: "network", message: null }
 --
 
 $ fvi --write-format=fvj1 < refusal-18.fval
 --
 stderr:
-fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: `errorMessage` must be a value of type `string`; got `null`.
+fvi: stdin: Cannot write an instance tagged `Unavailable@1` as FVJ1: `message` must be a value of type `string`; got `null`.
 --
 exit 1
 

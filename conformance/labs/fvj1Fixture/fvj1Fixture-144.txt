@@ -5,13 +5,23 @@
 #
 
 value.fvj1:
-fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"Bwg","publicKey":"BQY"}}
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":{"/Bytes@1":"Bwg"},"publicKey":{"/Bytes@1":"BQY"}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
-fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"Bwg","publicKey":"BQY"}}
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value.type.string; value.tag.string' < value.fvj1
+"instance"
+"KeyPair@1"
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 \
+  'value.payload["algorithm"]; value.payload["publicKey"]; value.payload["privateKey"]' \
+  < value.fvj1
+fvj1:"ExampleAlgorithm"
+fvj1:{"/Bytes@1":"BQY"}
+fvj1:{"/Bytes@1":"Bwg"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":"Bwg","publicKey":"BQY"}}
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":{"/Bytes@1":"Bwg"},"publicKey":{"/Bytes@1":"BQY"}}}
 --
