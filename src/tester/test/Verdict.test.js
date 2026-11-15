@@ -1,41 +1,8 @@
-import { RewriteRule } from 'fabrival-tester/diff/RewriteRule.js';
 import { RunOutcome } from 'fabrival-tester/diff/RunOutcome.js';
 import { Verdict } from 'fabrival-tester/diff/Verdict.js';
 
 const out = (status, stdout, stderr = '') =>
   new RunOutcome(status, stdout, stderr);
-
-describe('compare()', () => {
-  test('finds identical outcomes identical', () => {
-    expect(Verdict.compare(out(0, '1\n'), out(0, '1\n'))).toBe(Verdict.IDENTICAL);
-  });
-
-  test('takes a lone surrogate as written to a process, as U+FFFD', () => {
-    expect(Verdict.compare(out(0, 'a\uD800'), out(0, 'a�')).kind)
-      .toBe('identical');
-  });
-
-  test('finds a difference that the rules remove explained, by the rules that changed something', () => {
-    const rules = RewriteRule.parseFile(
-      'type-name: s/@integer/@int/g\nunused: s/zzz/y/\ncase: s/Bad/bad/\n',
-      'r');
-    const verdict = Verdict.compare(
-      out(1, '@integer\n', 'fvi: Bad.\n'), out(1, '@int\n', 'fvi: bad.\n'),
-      rules);
-
-    expect(verdict.kind).toBe('explained');
-    expect(verdict.label).toBe('type-name + case');
-  });
-
-  test('classes what the rules leave, after rewriting', () => {
-    const rules   = RewriteRule.parseFile('type-name: s/@integer/@int/g\n', 'r');
-    const verdict = Verdict.compare(
-      out(0, '@integer\n', 'x'), out(0, '@int\n', 'y'), rules);
-
-    expect(verdict.kind).toBe('unexplained');
-    expect(verdict.label).toBe('stderr differs');
-  });
-});
 
 describe('classOf()', () => {
   test.each`
@@ -54,7 +21,5 @@ describe('classOf()', () => {
     ${out(1, '', 'fvi: stdin:1:2: Bad.\n')}     | ${out(1, '', 'fvi: stdin:2:2: Bad.\n')}     | ${'stderr differs only in line and column numbers'}
   `('classes a difference as `$expected`', ({ a, b, expected }) => {
     expect(Verdict.classOf(a, b)).toBe(expected);
-    expect(Verdict.compare(a, b)).toStrictEqual(
-      new Verdict('unexplained', expected));
   });
 });

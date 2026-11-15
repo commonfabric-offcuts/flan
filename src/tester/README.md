@@ -186,9 +186,13 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * The comparison: `Mode.js` (the ways each item is run), `Differ.js` (runs
     the items through both builds, in series for an executable, after
     `--via` or `--map`), `ItemInputs.js` (what each build reads for an
-    item), `Verdict.js` (identical, explained, or the class of the
-    difference), `RewriteRule.js` (the rules of `--expect` and `--map`), and
-    `Difference.js` (an unexplained one, in full).
+    item), `Expectations.js` (an `--expect` file, and the comparison of two
+    outcomes under it), `Expectation.js` (one block of it: a scope and
+    conditions), `RewriteRule.js` (a rewrite rule, of `--expect` and
+    `--map`), `Verdict.js` (identical, explained, or the class of the
+    difference), and `Difference.js` (an unexplained one, in full).
+  * `examples/`: an example `--expect` file, for a change to two standard
+    instance tags, and the `--map` file it was run with.
   * The output: `DiffReport.js` (the counts and the report's lines),
     `DifferenceFiles.js` (`--out`; Node), and `DiffOptions.js` (the
     arguments).

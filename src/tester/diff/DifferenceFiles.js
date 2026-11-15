@@ -11,9 +11,10 @@ import { join } from 'node:path';
  * The directory given gets `index.txt`, a line per difference (its number,
  * class, mode, and source), and a directory per difference, named
  * `<number>-<mode>`, holding `about.txt` (the source, the mode, the class,
- * and the arguments); the input, `input.<extension>`, or, where the builds
- * read different inputs, `baseline-input.<extension>` and
- * `tree-input.<extension>`; and each build's `<build>.stdout`,
+ * the arguments, and the input files); the corpus item, always as
+ * `input.<extension>`; for each build that read something other than the
+ * item (after `--via` or `--map`), what it read, as
+ * `<build>-input.<extension>`; and each build's `<build>.stdout`,
  * `<build>.stderr`, and `<build>.status`.
  */
 export class DifferenceFiles {
@@ -49,30 +50,40 @@ export class DifferenceFiles {
       const name = `${String(i + 1).padStart(5, '0')}-${d.mode.name}`;
       const dir  = join(this.#dir, name);
 
-      index.push(`${name}\t${d.className}\t${d.baselineInput.source}`);
+      index.push(`${name}\t${d.className}\t${d.item.source}`);
       await mkdir(dir);
 
-      const sameArgs = d.baselineArgs.join('\u0000') === d.treeArgs.join('\u0000');
-      const about    = [
-        `source: ${d.baselineInput.source}`,
+      const sameArgs  =
+        d.baselineArgs.join('\u0000') === d.treeArgs.join('\u0000');
+      const inputName = `input.${d.item.extension}`;
+      const inputs    = [`${inputName}: the corpus item`];
+
+      await writeFile(join(dir, inputName), d.item.bytes);
+
+      const sides = [
+        { build: 'baseline', input: d.baselineInput },
+        { build: 'tree', input: d.treeInput }
+      ];
+
+      for (const { build, input } of sides) {
+        if (input.key !== d.item.key) {
+          const file = `${build}-input.${input.extension}`;
+          await writeFile(join(dir, file), input.bytes);
+          inputs.push(`${file}: what the ${build} read, made from it`);
+        }
+      }
+
+      const about = [
+        `source: ${d.item.source}`,
         `mode: ${d.mode.name}`,
         `class: ${d.className}`,
         ...(sameArgs
           ? [`args: ${d.treeArgs.join(' ')}`]
           : [`baseline args: ${d.baselineArgs.join(' ')}`,
-            `tree args: ${d.treeArgs.join(' ')}`])
+            `tree args: ${d.treeArgs.join(' ')}`]),
+        ...inputs.map((line) => `input: ${line}`)
       ];
       await writeFile(join(dir, 'about.txt'), `${about.join('\n')}\n`);
-
-      if (d.baselineInput.key === d.treeInput.key) {
-        await writeFile(join(dir, `input.${d.treeInput.extension}`),
-          d.treeInput.bytes);
-      } else {
-        await writeFile(join(dir, `baseline-input.${d.baselineInput.extension}`),
-          d.baselineInput.bytes);
-        await writeFile(join(dir, `tree-input.${d.treeInput.extension}`),
-          d.treeInput.bytes);
-      }
 
       await DifferenceFiles.#writeOutcome(dir, 'baseline', d.baseline);
       await DifferenceFiles.#writeOutcome(dir, 'tree', d.tree);

@@ -30,17 +30,39 @@
 # modes), and each program given (`--program`, repeatable, and `--programs`,
 # a file of programs separated by blank lines, `#` lines left out) is a mode
 # of its own, `program-<n>`, written compact. Each run's status, stdout, and
-# stderr are compared. `--expect` names a file of rewrite rules, one per line,
-# `<name>: s/<pattern>/<replacement>/<flags>` (a JavaScript regular
-# expression and replacement), applied to the baseline's stdout and stderr
-# before comparing: a difference they remove counts as explained by them.
+# stderr are compared.
+#
+# `--expect` names a file of expected differences, each by name. A rewrite
+# rule, `<name>: s/<pattern>/<replacement>/<flags>` (a JavaScript regular
+# expression and replacement), rewrites the baseline's stdout and stderr
+# before comparing. A block, `expect <name>` and then indented `<key>:
+# <value>` lines, is scoped by `modes` (`hash, fvj1`, or `all`), `input`
+# (`baseline input`, `tree input`), and `source` (patterns, `/.../<flags>`),
+# and states conditions a difference meets: `status` (`same`, `both fail`,
+# `failure to success`, `success to failure`, `changed`, or `any`) and
+# patterns on `stdout` and `stderr` (or `baseline stdout`, `tree stderr`, and
+# so on). A block with `rewrite` lines is a scoped rewrite rule; one without
+# them explains every run it applies to:
+#
+#     expect hash-is-plain-instance-hash
+#       modes: hash
+#       input: /KeyPair@1/
+#       stdout: /^#0b64\[fid1:[-_A-Za-z0-9]{43}\]\n$/
+#
+# The rewrites (rules and rewrite blocks that apply) go first, together;
+# then the first other block, in file order, that applies explains the run.
+# The report gives each entry's count, each block's count of runs in its
+# scope that were identical anyway, and the entries that explained nothing,
+# as unused. `docs/development/building.md` states the format in full, and
+# `src/tester/diff/examples/` holds an example.
 #
 # When the two builds do not read the same text (a syntax change), the same
 # value reaches both by `--via=fvj1` (each item is written as FVJ1 by the
 # baseline, or by the tree if the baseline cannot read it, and both builds
 # read that; for when FVJ1 is unchanged) or `--via=fval1` (likewise, as
 # compact FVAL1), or by `--map=baseline:<file>` and `--map=tree:<file>`
-# (rules in the `--expect` form that rewrite the corpus text for that build).
+# (rewrite rules, in the `--expect` form, that rewrite the corpus text for
+# that build).
 #
 # The report gives the counts of runs, identical, explained (by rule), and
 # unexplained (by class, with the count in each mode); then the first

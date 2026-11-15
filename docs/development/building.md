@@ -1045,9 +1045,16 @@ Each item is run through both builds in each mode: `fval1`, `fval1-compact`,
 lines left out. `--only` selects modes. Each run's exit status, stdout, and
 stderr are compared.
 
-A difference is explained when rewriting the baseline's stdout and stderr by
-the rules of the `--expect` file makes them the tree's. The file has one rule
-per line, written as `sed` writes a substitution, with a name:
+### Expected differences
+
+`--expect=<file>` names the differences a change is expected to make, each by
+name, so that a comparison of a change that does what it should ends with no
+unexplained difference. The file holds two kinds of entry, in any order;
+blank lines and lines whose first non-blank character is `#` are ignored
+throughout.
+
+A rewrite rule is one line, written as `sed` writes a substitution, with a
+name:
 
 ```
 # Type names in the messages.
@@ -1055,17 +1062,93 @@ int-type: s/`integer`/`int`/g
 int-symbol: s/(?<![\w-])@integer(?![\w-])/@int/g
 ```
 
-The character after `s` is the delimiter; the pattern is a JavaScript regular
+The character after `s` is the delimiter (written with a `\` before it, it is
+part of the pattern or the replacement); the pattern is a JavaScript regular
 expression, the replacement is in the form `String.replace()` takes (`$1`),
-and the flags are a regular expression's (`g` for every match). Every rule
-applies, in order, and the difference counts under the names of the rules
-that changed something. A difference no rule explains is classed by what
-still differs: `status <a> against <b>`; `stdout differs`, `stderr differs`,
-or `stdout and stderr differ`, after `both fail; ` when both statuses are
-nonzero; `both fail with different messages`, when only stderr differs; and
-`stderr differs only in column number (shifted by <n>)`, `... only in column
-numbers`, or `... only in line and column numbers`, when it differs only in
-the numbers of its locations.
+and the flags are a regular expression's (`g` for every match). A rule
+applies to every run. Several rules may have one name.
+
+An expectation block is a line `expect <name>`, then its `<key>: <value>`
+lines, each indented; the block ends at the next line that is not indented.
+Its name is its own: no other entry has it. The keys:
+
+* `modes`: the modes of its scope, separated by commas, or `all` (the
+  default).
+* `input`: a pattern the item's text must match, as either build read it
+  (after `--via` or `--map`); `baseline input` and `tree input` name one
+  build's input.
+* `source`: a pattern the item's source must match, as the report gives it:
+  `conformance <path>: <section>`, `generated <generator> #<n>`, or
+  `file <path>`.
+* `status`: how the statuses compare, success being status 0 and failure any
+  other: `same` (the default), `both fail`, `failure to success`, `success to
+  failure` (from the baseline to the tree), `changed` (either of those), or
+  `any`.
+* `stdout` and `stderr`, and each with `baseline ` or `tree ` before it: a
+  pattern the output must match, on both sides or on the one named, as the
+  build wrote it.
+* `rewrite`: a substitution, `s/<pattern>/<replacement>/<flags>`, as in a
+  rewrite rule; there may be several.
+
+A pattern is written `/<pattern>/<flags>`, with `/` inside it written as `\/`,
+and is matched anywhere in the text unless it is anchored (`^`, `$`); it
+takes no `g` or `y` flag. A run is in a block's scope when its mode is one of
+the block's `modes` and its item matches the block's `input` and `source`
+patterns, each that the block has; the block applies to a run in its scope
+whose outcomes meet its `status` and its output patterns.
+
+A block with `rewrite` lines is a rewrite block, a rewrite rule with a scope
+and conditions: its status is `same`. A block without them is a condition
+block: it states that the outputs of the runs it applies to may differ in any
+way its patterns allow. So these state, in turn, that an error became a
+success, that a hash changed while staying a hash, and that both builds fail
+with the tree giving a message of its own:
+
+```
+expect state-in-the-new-form-now-reads
+  input: /KeyPair@1/
+  status: failure to success
+  baseline stderr: /Bad state for `KeyPair@1`/
+
+expect hash-is-plain-instance-hash
+  modes: hash
+  input: /KeyPair@1|Unavailable@1/
+  stdout: /^(#0b64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
+  stderr: /^$/
+
+expect state-checked-at-the-border
+  input: /KeyPair@1|Unavailable@1/
+  status: both fail
+  tree stderr: /Bad state for `(KeyPair|Unavailable|Bytes)@1`/
+```
+
+A run whose outcomes differ is compared in two steps. First, the rewrite
+rules, and the rewrite blocks that apply to the run, rewrite the baseline's
+stdout and stderr, each in turn, in file order; if that makes them the
+tree's and the statuses are equal, the run is explained, and counts under
+the name of each rule and block that changed something. Otherwise the first
+condition block, in file order, that applies to the run explains it, and it
+counts under that block's name alone. Otherwise the run is unexplained, and
+is classed by what still differs after the first step: `status <a> against
+<b>`; `stdout differs`, `stderr differs`, or `stdout and stderr differ`,
+after `both fail; ` when both statuses are nonzero; `both fail with
+different messages`, when only stderr differs; and `stderr differs only in
+column number (shifted by <n>)`, `... only in column numbers`, or `... only
+in line and column numbers`, when it differs only in the numbers of its
+locations. A file that does not parse is a usage error, reported with its
+line number.
+
+The report gives each entry's count, in file order: how many runs it
+explained, and, for a block, how many runs in its scope were identical
+anyway, which shows a scope that is wider than it needs to be. An entry that
+explained nothing is marked `unused`, and the unused entries are listed
+together: a file that has gone stale, or whose scopes reach none of the
+inputs it was written for, shows there. The file
+`src/tester/diff/examples/standardInstanceTags.txt` is a whole file of
+expectations, for a change to two standard instance tags, with the `--map`
+file it was run with beside it.
+
+### Inputs for builds that read different texts
 
 When the two builds do not read the same text, as after a change of syntax,
 the same value has to reach both, in one of two ways:
@@ -1077,20 +1160,31 @@ the same value has to reach both, in one of two ways:
   to FVJ1. The errors the builds report for the original texts are then not
   compared.
 * `--map=baseline:<file>` and `--map=tree:<file>` rewrite each item's text for
-  that build, by rules in the `--expect` form, such as
+  that build, by rewrite rules in the form of an `--expect` file's (and no
+  blocks), such as
   `long-hand: s/##epochDay\(([^)]*)\)/#EpochDay@1($1)/g`. They apply when the
   change is one of spelling that rules can state, and keep the original
   texts, errors included, in the comparison.
 
+### The report
+
 The report gives the builds, the corpus by source, the modes, the time, and
-the counts of runs (an item in a mode), identical, explained (by rule), and
-unexplained (by class, with the count in each mode); then the first `--show`
-(default 3, or `all`) of each class in full: the item's source, the mode,
-the input, the arguments, and each build's status, stdout, and stderr.
-`--out=<dir>` (empty or absent) writes every unexplained difference to a
-directory of its own there, holding the input, the arguments, and each
-build's three outputs, with an `index.txt` of them all. The exit status is 0
+the counts of runs (an item in a mode), identical, explained (by expectation,
+as above), and unexplained (by class, with the count in each mode); then the
+first `--show` (default 3, or `all`) of each class in full: the item's
+source, the mode, the item's text, what each build read where that is not
+the item (after `--via` or `--map`), the arguments, and each build's status,
+stdout, and stderr. `--out=<dir>` (empty or absent) writes every unexplained
+difference to a directory of its own there, with an `index.txt` of them all.
+A difference's directory holds `about.txt` (the source, the mode, the class,
+the arguments, and the input files); the item's text, always as
+`input.<extension>`; what a build read, as `baseline-input.<extension>` or
+`tree-input.<extension>`, for each build that read something other than the
+item; and each build's `<build>.stdout`, `<build>.stderr`, and
+`<build>.status`. The exit status is 0
 when no difference is unexplained, 1 when one is, and 2 for a usage error.
+
+### Running an executable
 
 An executable is run on many items at once where it can be: the items of one
 format are read in a series of `--read-from` files (up to 64 items and about

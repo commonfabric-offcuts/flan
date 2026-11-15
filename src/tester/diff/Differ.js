@@ -1,5 +1,6 @@
 import { DiffReport } from './DiffReport.js';
 import { Difference } from './Difference.js';
+import { Expectations } from './Expectations.js';
 import { ItemInputs } from './ItemInputs.js';
 import { RewriteRule } from './RewriteRule.js';
 import { Verdict } from './Verdict.js';
@@ -45,7 +46,7 @@ export class Differ {
   /** @type {ReadonlyArray<Mode>} The modes. */
   #modes;
 
-  /** @type {ReadonlyArray<RewriteRule>} The rules that explain differences. */
+  /** @type {Expectations} The expected differences. */
   #expect;
 
   /** @type {?string} The format items reach both builds in, or `null`. */
@@ -82,8 +83,7 @@ export class Differ {
    * @param {BaseBuild} options.baseline The baseline.
    * @param {BaseBuild} options.tree The build under test.
    * @param {ReadonlyArray<Mode>} options.modes The modes.
-   * @param {ReadonlyArray<RewriteRule>} [options.expect] The rules that
-   *   explain differences, applied to the baseline's outcome.
+   * @param {Expectations} [options.expect] The expected differences.
    * @param {?string} [options.via] The format items reach both builds in,
    *   `fvj1` or `fval1`, or `null` to give them the item itself.
    * @param {ReadonlyArray<RewriteRule>} [options.baselineMap] The rules for
@@ -97,8 +97,9 @@ export class Differ {
    *   reports progress, a line at a time.
    */
   constructor({
-    baseline, tree, modes, expect = [], via = null, baselineMap = [],
-    treeMap = [], jobs = 1, seriesSize = 64, onProgress = () => null
+    baseline, tree, modes, expect = Expectations.NONE, via = null,
+    baselineMap = [], treeMap = [], jobs = 1, seriesSize = 64,
+    onProgress = () => null
   }) {
     if ((via !== null) && !['fvj1', 'fval1'].includes(via)) {
       throw new Error(`Not a format to go via: ${via}`);
@@ -110,7 +111,7 @@ export class Differ {
     this.#baseline    = baseline;
     this.#tree        = tree;
     this.#modes       = Object.freeze([...modes]);
-    this.#expect      = Object.freeze([...expect]);
+    this.#expect      = expect;
     this.#via         = via;
     this.#baselineMap = Object.freeze([...baselineMap]);
     this.#treeMap     = Object.freeze([...treeMap]);
@@ -149,7 +150,7 @@ export class Differ {
    * @returns {Promise<DiffReport>} The report.
    */
   async run(items) {
-    const report = new DiffReport();
+    const report = new DiffReport(this.#expect);
     const pairs  = await this.#inputsOf(items);
     const series = this.#baseline.prefersSeries || this.#tree.prefersSeries;
 
@@ -281,14 +282,16 @@ export class Differ {
    */
   async #runOne(report, mode, pair) {
     const [baseline, tree] = await this.#bothRun(mode, [pair], false);
-    const verdict          = Verdict.compare(baseline, tree, this.#expect);
+    const verdict          =
+      this.#expect.compare(pair, mode, baseline, tree);
 
     if (verdict.kind !== 'unexplained') {
-      report.record(verdict, null);
+      report.record(verdict, null, pair, mode);
       return;
     }
 
     report.record(verdict, new Difference({
+      item:          pair.item,
       baselineInput: pair.baseline,
       treeInput:     pair.tree,
       mode,
@@ -297,7 +300,7 @@ export class Differ {
       baseline,
       tree,
       className:     verdict.label
-    }));
+    }), pair, mode);
   }
 
   /**
@@ -318,8 +321,8 @@ export class Differ {
       }
 
       if (baseline.status === 0) {
-        for (let i = 0; i < rest.length; i++) {
-          report.record(Verdict.IDENTICAL, null);
+        for (const pair of rest) {
+          report.record(Verdict.IDENTICAL, null, pair, mode);
         }
 
         return;
@@ -332,8 +335,8 @@ export class Differ {
         break;
       }
 
-      for (let i = 0; i <= at; i++) {
-        report.record(Verdict.IDENTICAL, null);
+      for (const pair of rest.slice(0, at + 1)) {
+        report.record(Verdict.IDENTICAL, null, pair, mode);
       }
 
       rest = rest.slice(at + 1);

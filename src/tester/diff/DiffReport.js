@@ -1,25 +1,46 @@
+import { Expectations } from './Expectations.js';
+
 /** @typedef {import('./CorpusItem.js').CorpusItem} CorpusItem */
 /** @typedef {import('./Difference.js').Difference} Difference */
+/** @typedef {import('./ItemInputs.js').ItemInputs} ItemInputs */
 /** @typedef {import('./Mode.js').Mode} Mode */
 /** @typedef {import('./RunOutcome.js').RunOutcome} RunOutcome */
 /** @typedef {import('./Verdict.js').Verdict} Verdict */
 
 /**
  * The tally of a diff run, and its report: how many runs (corpus item and
- * mode) were identical, how many each set of rules explained, and the
- * unexplained differences by class, with each class's count by mode; then,
- * for each class, the first few differences in full. Runtime-neutral: it
- * makes lines of text, and the caller prints them.
+ * mode) were identical; how many were explained, and by which expectations
+ * (a run that several rewrite rules explain together counting under each),
+ * with, for each expectation block, how many runs in its scope were
+ * identical anyway, and each expectation that explained nothing marked
+ * unused; and the unexplained differences by class, with each class's count
+ * by mode; then, for each class, the first few differences in full.
+ * Runtime-neutral: it makes lines of text, and the caller prints them.
  */
 export class DiffReport {
+  /** @type {Expectations} The expectations. */
+  #expectations;
+
   /** @type {number} How many runs were compared. */
   #runs = 0;
 
   /** @type {number} How many were identical. */
   #identical = 0;
 
-  /** @type {Map<string, number>} How many each set of rules explained. */
-  #explained = new Map();
+  /** @type {number} How many were explained. */
+  #explained = 0;
+
+  /**
+   * @type {Map<string, number>} How many runs each expectation explained, by
+   * name.
+   */
+  #explainedBy = new Map();
+
+  /**
+   * @type {Map<string, number>} How many identical runs were in the scope of
+   * each expectation block, by name.
+   */
+  #identicalInScope = new Map();
 
   /**
    * @type {Map<string, Array<Difference>>} The unexplained differences, by
@@ -27,7 +48,14 @@ export class DiffReport {
    */
   #unexplained = new Map();
 
-  // @defaultConstructor
+  /**
+   * Constructs an instance.
+   *
+   * @param {Expectations} [expectations] The expectations.
+   */
+  constructor(expectations = Expectations.NONE) {
+    this.#expectations = expectations;
+  }
 
   //
   // Instance members
@@ -38,15 +66,9 @@ export class DiffReport {
     return [...this.#unexplained.values()].flat();
   }
 
-  /** @returns {number} How many runs were explained by rules. */
+  /** @returns {number} How many runs were explained by expectations. */
   get explainedCount() {
-    let result = 0;
-
-    for (const n of this.#explained.values()) {
-      result += n;
-    }
-
-    return result;
+    return this.#explained;
   }
 
   /** @returns {number} How many runs were identical. */
@@ -59,7 +81,18 @@ export class DiffReport {
     return this.#runs;
   }
 
-  /** @returns {number} How many runs differed in a way no rule explains. */
+  /**
+   * @returns {Array<string>} The names of the expectations that explained
+   * nothing, in file order.
+   */
+  get unused() {
+    return this.#expectations.names.filter((n) => !this.#explainedBy.has(n));
+  }
+
+  /**
+   * @returns {number} How many runs differed in a way no expectation
+   * explains.
+   */
   get unexplainedCount() {
     return this.#runs - this.#identical - this.explainedCount;
   }
@@ -80,8 +113,30 @@ export class DiffReport {
       `explained:      ${count(this.explainedCount)}`
     ];
 
-    for (const [label, n] of this.#sorted(this.#explained, (x) => x)) {
-      result.push(`  ${count(n)}  ${label}`);
+    const blocks = new Set(this.#expectations.blocks.map((b) => b.name));
+    const others = this.#sorted(this.#explainedBy, (x) => x)
+      .map(([name]) => name)
+      .filter((name) => !this.#expectations.names.includes(name));
+
+    for (const name of [...this.#expectations.names, ...others]) {
+      const notes = [];
+
+      if (blocks.has(name)) {
+        notes.push(`in scope and identical: ${this.#identicalInScope.get(name) ?? 0}`);
+      }
+
+      if (!this.#explainedBy.has(name)) {
+        notes.push('unused');
+      }
+
+      const suffix = (notes.length === 0) ? '' : `  (${notes.join('; ')})`;
+      result.push(`  ${count(this.#explainedBy.get(name) ?? 0)}  ${name}${suffix}`);
+    }
+
+    const unused = this.unused;
+
+    if (unused.length !== 0) {
+      result.push(`unused:         ${count(unused.length)}  ${unused.join(', ')}`);
     }
 
     result.push(`unexplained:    ${count(this.unexplainedCount)}`);
@@ -144,19 +199,36 @@ export class DiffReport {
    * @param {Verdict} verdict The verdict.
    * @param {?Difference} difference The difference, for an unexplained one;
    *   otherwise `null`.
+   * @param {?ItemInputs} [pair] The run's inputs, for counting the identical
+   *   runs in each expectation block's scope; or `null`, to count none.
+   * @param {?Mode} [mode] The run's mode, likewise.
    */
-  record(verdict, difference) {
+  record(verdict, difference, pair = null, mode = null) {
     this.#runs++;
 
     switch (verdict.kind) {
       case 'identical': {
         this.#identical++;
+
+        if ((pair !== null) && (mode !== null)) {
+          for (const block of this.#expectations.blocks) {
+            if (block.inScope(pair, mode)) {
+              this.#identicalInScope.set(block.name,
+                (this.#identicalInScope.get(block.name) ?? 0) + 1);
+            }
+          }
+        }
+
         break;
       }
 
       case 'explained': {
-        this.#explained.set(verdict.label,
-          (this.#explained.get(verdict.label) ?? 0) + 1);
+        this.#explained++;
+
+        for (const name of verdict.label.split(' + ')) {
+          this.#explainedBy.set(name, (this.#explainedBy.get(name) ?? 0) + 1);
+        }
+
         break;
       }
 
@@ -201,7 +273,8 @@ export class DiffReport {
 
   /**
    * Makes the lines that show one difference in full: where its input came
-   * from, the mode, the input (each build's, where they differ), and each
+   * from, the mode, the input (and what each build read, where that is not
+   * the input, after `--via` or `--map`), and each
    * build's arguments (where they differ) and outcome.
    *
    * @param {Difference} difference The difference.
@@ -212,14 +285,15 @@ export class DiffReport {
   static linesOfDifference(difference, number, total) {
     const d      = difference;
     const result = [
-      `-- ${number} of ${total}: ${d.baselineInput.source}; mode ${d.mode.name}`
+      `-- ${number} of ${total}: ${d.item.source}; mode ${d.mode.name}`,
+      ...DiffReport.#inputLines('input', d.item)
     ];
-    const sameInput = d.baselineInput.key === d.treeInput.key;
 
-    if (sameInput) {
-      result.push(...DiffReport.#inputLines('input', d.baselineInput));
-    } else {
+    if (d.baselineInput.key !== d.item.key) {
       result.push(...DiffReport.#inputLines('baseline input', d.baselineInput));
+    }
+
+    if (d.treeInput.key !== d.item.key) {
       result.push(...DiffReport.#inputLines('tree input', d.treeInput));
     }
 
