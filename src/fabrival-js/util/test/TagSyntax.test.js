@@ -110,6 +110,26 @@ describe('isUnquoted() and unquotedFlaw()', () => {
   });
 });
 
+describe('isUnquotedInstanceTag()', () => {
+  test.each`
+    text                      | expected
+    ${'Tag@1'}                | ${true}
+    ${'a.b.c@2'}              | ${true}
+    ${'core.Globals@1'}       | ${true}
+    ${'a.b'}                  | ${true}
+    ${'core.Globals'}         | ${true}
+    ${'widget'}               | ${false}
+    ${'fid1'}                 | ${false}
+    ${'a'.repeat(100)}        | ${false}
+    ${'a..b'}                 | ${false}
+    ${'Abc@0'}                | ${false}
+    ${'Odd Tag'}              | ${false}
+    ${''}                     | ${false}
+  `('returns $expected for $text', ({ text, expected }) => {
+    expect(TagSyntax.isUnquotedInstanceTag(text)).toBe(expected);
+  });
+});
+
 describe('isUnquotedKey()', () => {
   test.each`
     text                         | expected

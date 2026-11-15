@@ -48,9 +48,11 @@ describe('DebugStringifier', () => {
       .toBe(Fval1Stringifier.stringify(value));
   });
 
-  test('writes a tag that fits the unquoted syntax as it is, and quotes the rest', () => {
+  test('writes a tag that fits the unquoted syntax Flan reads in its place as it is, and quotes the rest', () => {
     expect(parsed('#core.Globals {}')).toBe('#core.Globals{}');
     expect(parsed('#"a.b"(1)')).toBe('#a.b(1)');
+    expect(parsed('#"widget"(1)')).toBe('#"widget"(1)');
+    expect(parsed('#"widget@1"(1)')).toBe('#widget@1(1)');
     expect(parsed('#"Abc@0"(1)')).toBe('#"Abc@0"(1)');
     expect(parsed('#"a..b"(1)')).toBe('#"a..b"(1)');
     expect(parsed('#"a."(1)')).toBe('#"a."(1)');
@@ -61,6 +63,7 @@ describe('DebugStringifier', () => {
     expect(parsed('#"/x"(1)')).toBe('#"/x"(1)');
     expect(parsed('#0b64 ["x-y": AQ]')).toBe('#0b64["x-y":AQ]');
     expect(parsed('#0b64 ["a.b": AQ]')).toBe('#0b64[a.b:AQ]');
+    expect(parsed('#0b64 ["widget": AQ]')).toBe('#0b64[widget:AQ]');
     expect(parsed('#0b64 ["a b\\n": AQ]')).toBe('#0b64["a b\\n":AQ]');
   });
 
@@ -90,10 +93,14 @@ describe('DebugStringifier', () => {
   test('quotes a tag past a size limit, and only then', () => {
     const write = (tag) => compact(
       new FabricInstance(new FabricSymbol(tag), new FabricInt(1n)));
+    const writeHash = (tag) => compact(
+      new FabricHash(new FabricSymbol(tag), new FabricBlob(new Uint8Array())));
     const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
 
-    expect(write('x'.repeat(100))).toBe(`#${'x'.repeat(100)}(1)`);
-    expect(write('x'.repeat(101))).toBe(`#"${'x'.repeat(101)}"(1)`);
+    expect(write(`${'x'.repeat(100)}@1`)).toBe(`#${'x'.repeat(100)}@1(1)`);
+    expect(write(`${'x'.repeat(101)}@1`)).toBe(`#"${'x'.repeat(101)}@1"(1)`);
+    expect(writeHash('x'.repeat(100))).toBe(`#0b64[${'x'.repeat(100)}:]`);
+    expect(writeHash('x'.repeat(101))).toBe(`#0b64["${'x'.repeat(101)}":]`);
     expect(write(parts(10))).toBe(`#${parts(10)}(1)`);
     expect(write(parts(11))).toBe(`#"${parts(11)}"(1)`);
     expect(write('a@1234567890')).toBe('#a@1234567890(1)');

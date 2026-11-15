@@ -20,8 +20,14 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  * Beside them is the broader **unquoted form**,
  * `<identifier>(.<identifier>)*(@<version>)?` with the version as in the tag
  * syntax (`core.Globals`, `a.b`), of which the tag syntax is a part. It is
- * what Flan reads as an unquoted tag, and what every grammar reads as an
+ * what Flan reads as an unquoted hash tag, and what every grammar reads as an
  * unquoted symbol (`@core.Globals`), and so what the writers write unquoted.
+ *
+ * An unquoted instance tag in Flan is the unquoted form less a single
+ * identifier with no version (`widget`), which is left out so that `#`
+ * followed by an identifier is not an instance. That is the one predicate both
+ * for what Flan's reader takes as an unquoted instance tag and for what the
+ * `debug` writer leaves unquoted ({@link #isUnquotedInstanceTag}).
  *
  * Each of these syntaxes is bounded: a text has at most
  * {@link TagSyntax.MAX_COMPONENTS} (ten) components, the prefixes and the
@@ -240,6 +246,19 @@ export class TagSyntax {
     return (shape === TagSyntax.#SHAPE_DEFER)
       ? TagSyntax.#UNQUOTED_TEST(text)
       : (shape !== TagSyntax.#SHAPE_NONE);
+  }
+
+  /**
+   * Indicates whether a text may be written unquoted as an instance tag in
+   * Flan, and so in the `debug` form: a text in the unquoted form with a
+   * version or with prefixes (`Tag@1`, `core.Globals`), that is, any but a
+   * single identifier with no version (`widget`), which is written quoted.
+   *
+   * @param {string} text The text.
+   * @returns {boolean} `true` iff it may be an unquoted instance tag.
+   */
+  static isUnquotedInstanceTag(text) {
+    return TagSyntax.isUnquoted(text) && !IdentifierUtil.isIdentifier(text);
   }
 
   /**

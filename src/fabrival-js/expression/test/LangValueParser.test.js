@@ -47,14 +47,17 @@ describe('LangValueParser', () => {
       .toThrow(`1:3: Invalid record key: \`${name(101)}\`.`);
   });
 
-  test('reads an unquoted tag with no version within the size limits only', () => {
+  test('reads an unquoted tag within the size limits only', () => {
     const parts = (n) => Array.from({ length: n }, () => 'a').join('.');
     const name  = 'a'.repeat(101);
 
     expect(parse(`#${parts(10)}[1]`).tag.string).toBe(parts(10));
+    expect(parse(`#${parts(10)}@1[1]`).tag.string).toBe(`${parts(10)}@1`);
     expect(parse(`#0b64 [${parts(10)}: AQ]`).tag.string).toBe(parts(10));
     expect(() => parse(`#0b64 [${parts(11)}: AQ]`))
       .toThrow(`1:8: Invalid tag: \`${parts(11)}\`.`);
+    expect(() => parse(`#${parts(11)}@1[1]`))
+      .toThrow(`1:2: Invalid tag: \`${parts(11)}@1\`.`);
     expect(() => parse(`#${parts(11)}[1]`))
       .toThrow(`1:2: Invalid tag: \`${parts(11)}\`.`);
     expect(() => parse(`#${name}[1]`)).toThrow(`1:2: Invalid tag: \`${name}\`.`);
@@ -88,8 +91,10 @@ describe('LangValueParser', () => {
     ${'#"Odd Tag" [1]'}        | ${'Odd Tag'}
     ${'#"" [1]'}               | ${''}
     ${'#"0x" [1]'}             | ${'0x'}
-    ${'#widget [1]'}           | ${'widget'}
+    ${'#"Abc@1" [1]'}          | ${'Abc@1'}
+    ${'#"widget" [1]'}         | ${'widget'}
     ${'#core.Globals [1]'}     | ${'core.Globals'}
+    ${'#a.b.c [1]'}            | ${'a.b.c'}
   `('reads the instance tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
     const expected = new FabricInstance(
       new FabricSymbol(tag), new FabricArray([new FabricInt(1n)]));
@@ -109,6 +114,24 @@ describe('LangValueParser', () => {
       new FabricSymbol(tag), new FabricBlob(new Uint8Array([0])));
 
     expect(parse(text).equals(expected)).toBe(true);
+  });
+
+  test.each`
+    text                      | tag
+    ${'#widget [1]'}          | ${'widget'}
+    ${'#Foo(1)'}              | ${'Foo'}
+    ${'#x1 { a: 1 }'}         | ${'x1'}
+    ${'#Foo'}                 | ${'Foo'}
+    ${'#Foo + 1'}             | ${'Foo'}
+    ${'#foo-bar(1)'}          | ${'foo'}
+    ${`#${'a'.repeat(100)}`}  | ${'a'.repeat(100)}
+  `('throws a syntax error for an unquoted instance tag that is an identifier: $text', ({ text, tag }) => {
+    const message =
+      `1:2: \`#${tag}\` is not a form Flan has: for the instance tag \`${tag}\`, write \`#"${tag}"\`.`;
+
+    expect(() => parse(text)).toThrow(message);
+    expect(() => parse(text)).toThrow(FabrivalSyntaxError);
+    expect(() => parse(`[1, ${text}]`)).toThrow(message.replace('1:2:', '1:6:'));
   });
 
   test.each`

@@ -384,7 +384,8 @@ export class FabrivalSyntaxError extends FabrivalError {
   /**
    * An instance type tag which FVAL1 does not admit: quoted, or unquoted but
    * outside the type tag syntax (`(<prefix>.)*<name>@<version>`), such as
-   * `widget` or `core.Globals`. Flan admits it.
+   * `widget` or `core.Globals`. Flan admits it, quoted or (with a prefix)
+   * not.
    *
    * @param {string} text The tag as written, quotes included if quoted.
    * @param {object} location Where.
@@ -393,6 +394,21 @@ export class FabrivalSyntaxError extends FabrivalError {
   static fval1InstanceTagOutsideSyntax(text, location) {
     return new FabrivalSyntaxError(
       `Instance tag \`${text}\` is outside the FVAL1 type tag syntax.`,
+      location);
+  }
+
+  /**
+   * In Flan, a `#` followed by an identifier, an unquoted tag of one component
+   * with no version (`#widget`), which is not an instance: such an instance
+   * tag is written quoted.
+   *
+   * @param {string} text The identifier as written.
+   * @param {object} location Where.
+   * @returns {FabrivalSyntaxError} The error.
+   */
+  static identifierInstanceTag(text, location) {
+    return new FabrivalSyntaxError(
+      `\`#${text}\` is not a form Flan has: for the instance tag \`${text}\`, write \`#"${text}"\`.`,
       location);
   }
 

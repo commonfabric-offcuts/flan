@@ -2,17 +2,18 @@
 # Non-canonical programs whose values have tags FVAL1 cannot carry (so they are
 # written in Flan, which reads such tags, and loaded as programs), and the
 # `debug` output each produces: unquoted where the tag fits the unquoted syntax
-# Flan reads (identifiers joined by `.`, with an optional whole number version),
-# quoted otherwise.
+# Flan reads in its place (identifiers joined by `.`, with an optional whole
+# number version, which for an instance tag of a single identifier is
+# required), quoted otherwise.
 #
 
 source-1.flan:
 [ #a.b.c@2(1), #x.Y@3(2), #core.Globals(3), #"a.b"(4),
-  #"a..b"(5), #"a."(6), #"a@1.b"(7), #"a.b@1"(8) ]
+  #"a..b"(5), #"a."(6), #"a@1.b"(7), #"a.b@1"(8), #"widget"(9) ]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=source-1.flan
-[#a.b.c@2(1),#x.Y@3(2),#core.Globals(3),#a.b(4),#"a..b"(5),#"a."(6),#"a@1.b"(7),#a.b@1(8)]
+[#a.b.c@2(1),#x.Y@3(2),#core.Globals(3),#a.b(4),#"a..b"(5),#"a."(6),#"a@1.b"(7),#a.b@1(8),#"widget"(9)]
 --
 
 $ fvi --no-read --write-format=debug --load-from=source-1.flan
@@ -24,15 +25,16 @@ $ fvi --no-read --write-format=debug --load-from=source-1.flan
   #"a..b"(5),
   #"a."(6),
   #"a@1.b"(7),
-  #a.b@1(8)
+  #a.b@1(8),
+  #"widget"(9)
 ]
 --
 
 source-2.flan:
-[ #0b64 ["fid1": AA], #0b64 ["a.b": AA], #0b64 ["a b": AA], #0b64 ["a\n": AA],
+[ #0b64 ["widget": AA], #0b64 ["fid1": AA], #0b64 ["a.b": AA], #0b64 ["a b": AA], #0b64 ["a\n": AA],
   #0b64 ["x@01": AA] ]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=source-2.flan
-[#0b64[fid1:AA],#0b64[a.b:AA],#0b64["a b":AA],#0b64["a\n":AA],#0b64["x@01":AA]]
+[#0b64[widget:AA],#0b64[fid1:AA],#0b64[a.b:AA],#0b64["a b":AA],#0b64["a\n":AA],#0b64["x@01":AA]]
 --

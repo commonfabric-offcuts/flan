@@ -1,6 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FabrivalInternalError } from '@this/error';
+import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
+import { TagSyntax } from '@this/util';
 
 import { Construction } from '#p/Construction';
 import { Part } from '#p/Part';
@@ -17,16 +18,19 @@ import { StatementTokenizer } from '#p/StatementTokenizer';
  * errors in FVAL1, are admitted: an instance or hash tag may be any string
  * literal (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an
  * optional version of at least 1, including those the tag syntax leaves out
- * (`core.Globals`, `a.b`). And a parenthesized expression is admitted at each
- * value position of a compound literal (an element, a hole count, a record key
- * or value, or an instance tag), as a {@link Part}, which makes the literal a
- * {@link Construction}; and the parentheses of the payload of an instance,
- * `#<tag>(...)`, hold an expression rather than a value: one which is a plain
- * literal is that value, and any other is a part. And a record entry's value
- * may be `void`, `{ <key>: void }`, meaning the record is without that key,
- * which likewise makes the record a construction. There is no document level
- * here: an expression reads its literals one value at a time, and never takes
- * a format prefix.
+ * (`core.Globals`, `a.b`), except that an unquoted instance tag that is a
+ * single identifier with no version (`#widget`) is a syntax error
+ * (`@this/util`'s `TagSyntax.isUnquotedInstanceTag()`). And a parenthesized
+ * expression is admitted at each value position of a compound literal (an
+ * element, a hole count, a record key or value, or an instance tag), as a
+ * {@link Part}, which makes the literal a {@link Construction}; and the
+ * parentheses of the payload of an instance, `#<tag>(...)`, hold an expression
+ * rather than a value: one which is a plain literal is that value, and any
+ * other is a part. And a record entry's value may be `void`,
+ * `{ <key>: void }`, meaning the record is without that key, which likewise
+ * makes the record a construction. There is no document level here: an
+ * expression reads its literals one value at a time, and never takes a format
+ * prefix.
  *
  * The expression grammar itself is a subclass's, which reads the expression
  * inside a part's parentheses ({@link #_impl_parseExpression}). Its tokenizer
@@ -80,15 +84,23 @@ export class LangValueParser extends BaseValueParser {
   //
 
   /**
-   * Admits every tag the base class reads.
+   * Admits every tag the base class reads, except an unquoted instance tag
+   * outside what `TagSyntax.isUnquotedInstanceTag()` admits (a single
+   * identifier with no version), for which it throws a syntax error.
    *
    * @override
-   * @param {string} tag_unused The tag.
-   * @param {Token} token_unused The tag's token, as written.
-   * @param {boolean} isHash_unused Whether it is a hash algorithm tag.
+   * @param {string} tag The tag.
+   * @param {Token} token The tag's token, as written.
+   * @param {boolean} isHash Whether it is a hash algorithm tag.
    */
-  _impl_checkTag(tag_unused, token_unused, isHash_unused) {
-    // Nothing to check.
+  _impl_checkTag(tag, token, isHash) {
+    if (isHash || (token.kind === 'string')) {
+      return;
+    }
+
+    if (!TagSyntax.isUnquotedInstanceTag(tag)) {
+      throw FabrivalSyntaxError.identifierInstanceTag(tag, token.location);
+    }
   }
 
   /**

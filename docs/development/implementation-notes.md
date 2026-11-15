@@ -366,7 +366,8 @@ would, and leaves to them anything it cannot decide.
   is one run of letters and digits, and its length is how far the scan went.
   A `word` token records whether its text is an identifier (`Token`'s
   `isIdentifier`), and the parser takes an identifier token as a record key,
-  an unquoted tag, or a symbol's name without testing its text. Only other
+  an unquoted tag, or a symbol's name without testing its text (for an
+  instance tag in Flan, a syntax error without testing it). Only other
   words (dotted, versioned, with a `_`, or too long) reach `TagSyntax`.
 * **A hand scanner decides common texts.** For callers that have only a string
   (the writers' key quoting and symbols, FVJ1's tag checks, the readers' other

@@ -94,8 +94,8 @@ order, each depending only on those before it:
   (`Fvj1Decoder`) of the format's reserved forms.
 * `expression/` (`@this/expression`): `Expression`, accessor expression parsing
   and evaluation. Its literals are read by the private `LangValueParser`, Flan's
-  value grammar: FVAL1's, plus the broad tag forms (quoted, unversioned with a
-  prefix, version `0`).
+  value grammar: FVAL1's, plus the broad tag forms (any quoted tag, and an
+  unquoted tag with a prefix and no version).
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
   byte stream the manual's hashing page specifies, digested with `Sha256`),
   over a private `ByteSink`. Nothing registers it on import; `Fabrival.init()`

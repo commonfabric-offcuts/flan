@@ -258,12 +258,18 @@ Each of these is located at the start of the offending token.
   `@<version>` is not a decimal integer of at least 1 with no leading zero,
   such as `Abc@0`, `Abc@01`, or `Abc@`.
 * `Instance tag `<tag>` is outside the FVAL1 type tag syntax.` -- In FVAL1,
-  an instance tag which Flan reads but FVAL1 does not: any quoted tag
-  (`"Odd Tag"`, and `"Abc@1"` too), or an unquoted one outside the
-  [type tag syntax](../data-model/README.md#tags), such as `widget` or
-  `core.Globals` (with no version). `<tag>` is as written, quotes included.
-  A tag malformed in both syntaxes is `Invalid tag` or `Invalid tag version`
-  instead.
+  an instance tag outside the
+  [type tag syntax](../data-model/README.md#tags): any quoted tag
+  (`"Odd Tag"`, and `"Abc@1"` too), which Flan reads; or an unquoted one
+  with no version, such as `core.Globals`, which Flan reads too, or `widget`,
+  which Flan reports as the next entry states. `<tag>` is as written, quotes included. A tag malformed
+  in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
+* `` `#<word>` is not a form Flan has: for the instance tag `<word>`, write
+  `#"<word>"`. `` -- In Flan, a `#` followed by an identifier, an unquoted
+  tag of a single component with no version, whatever comes after it:
+  `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such an instance tag is written
+  quoted (see [`instance`](../data-model/instance.md#flan-syntax)). `<word>`
+  is as written.
 * `Hash tag `<tag>` is outside the FVAL1 tag syntax.` -- The same, for a
   hash's algorithm tag outside the
   [tag syntax](../data-model/README.md#tags), such as `"x-y"` or `a.b`.

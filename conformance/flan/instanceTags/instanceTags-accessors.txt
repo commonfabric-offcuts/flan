@@ -1,8 +1,8 @@
 #
-# Accessors on instances with tags beyond FVAL1, in programs: quoted, where
-# `.tag` is the symbol of the string's content whether or not it fits the
-# type tag syntax, and unversioned. The same texts as FVAL1 input are syntax
-# errors.
+# Accessors on instances with tags beyond FVAL1, in programs, where they are
+# quoted: `.tag` is the symbol of the string's content whether or not it fits
+# the type tag syntax, with a version or without. The same texts as FVAL1 input
+# are syntax errors.
 #
 
 #
@@ -64,18 +64,18 @@ fvi: stdin:1:2: Instance tag `""` is outside the FVAL1 type tag syntax.
 exit 1
 
 #
-# Value: #widget(null)
+# Value: #"widget"(null)
 #
 
 value-3.flan:
-#widget(null)
+#"widget"(null)
 --
 
 value-3-steps.flan:
-#widget(null).type;
-#widget(null).tag;
-#widget(null).tag.string;
-#widget(null).payload
+#"widget"(null).type;
+#"widget"(null).tag;
+#"widget"(null).tag.string;
+#"widget"(null).payload
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-3-steps.flan
@@ -88,6 +88,6 @@ null
 $ fvi --read-format=fval1:whole-file < value-3.flan
 --
 stderr:
-fvi: stdin:1:2: Instance tag `widget` is outside the FVAL1 type tag syntax.
+fvi: stdin:1:2: Instance tag `"widget"` is outside the FVAL1 type tag syntax.
 --
 exit 1

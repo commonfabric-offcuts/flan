@@ -32,3 +32,65 @@ stderr:
 fvi: stdin:1:28: Instance tag `"a.b@1"` is outside the FVAL1 type tag syntax.
 --
 exit 1
+
+#
+# Each payload form with a quoted tag, in the type tag syntax or not: the
+# `debug` form writes the tag unquoted where Flan reads it unquoted, a type tag
+# or one with a prefix.
+#
+source-2.flan:
+[ #"Foo"(1), #"Foo" [1], #"Foo" { a: 1 }, #"a.b"(1), #""(1), #"" [1], #"" {},
+  #"Foo@1"(1), #"Foo@1" [1], #"Foo@1" { a: 1 } ]
+--
+
+$ fvi --no-read --write-format=debug:compact --load-from=source-2.flan
+[#"Foo"(1),#"Foo"[1],#"Foo"{a:1},#a.b(1),#""(1),#""[1],#""{},#Foo@1(1),#Foo@1[1],#Foo@1{a:1}]
+--
+
+$ fvi < source-2.flan
+--
+stderr:
+fvi: stdin:1:4: Instance tag `"Foo"` is outside the FVAL1 type tag syntax.
+--
+exit 1
+
+#
+# An unquoted type tag, with each payload form, is read alike in a program and
+# as FVAL1 input.
+#
+source-3.flan:
+[ #Foo@1(1), #a.Foo@1 [1], #Foo@1 { a: 1 } ]
+--
+
+$ fvi --no-read --write-format=compact --load-from=source-3.flan
+[#Foo@1(1),#a.Foo@1[1],#Foo@1{a:1}]
+--
+
+$ fvi --write-format=compact < source-3.flan
+[#Foo@1(1),#a.Foo@1[1],#Foo@1{a:1}]
+--
+
+#
+# An unquoted tag with a prefix and no version, with each payload form, is an
+# instance tag in a program, outside the type tag syntax. As FVAL1 input, it is
+# a syntax error.
+#
+source-4.flan:
+[ #a.b(1), #a.b.c [1], #core.Globals { a: 1 } ]
+--
+
+$ fvi --no-read --write-format=debug:compact --load-from=source-4.flan
+[#a.b(1),#a.b.c[1],#core.Globals{a:1}]
+--
+
+$ fvi --no-read --write-format=compact '#a.b(1).tag; #a.b.c [1].payload'
+@a.b
+[1]
+--
+
+$ fvi < source-4.flan
+--
+stderr:
+fvi: stdin:1:4: Instance tag `a.b` is outside the FVAL1 type tag syntax.
+--
+exit 1

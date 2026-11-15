@@ -2,10 +2,11 @@
 # Canonical round trips, in the `debug` form, of values whose tags FVAL1 cannot
 # carry: the compact and indented forms are each other's output, and the text,
 # loaded as a program (Flan reads such tags; FVAL1 does not), evaluates to the
-# same value. A tag that fits the unquoted syntax Flan reads (`core.Globals`,
-# `a.b`, and, as an instance tag, `widget`) is written as it is; any other is
-# quoted, `Abc@0` among them, since a version of `0` is not in that syntax.
-# Instance tags and hash tags are alike.
+# same value. A tag that fits the unquoted syntax Flan reads in its place
+# (`core.Globals`, `a.b`) is written as it is; any other is quoted: `Abc@0`,
+# since a version of `0` is not in that syntax, and, as an instance tag,
+# `widget`, since an unquoted instance tag that is a single identifier needs a
+# version.
 #
 
 indented-1.flan:
@@ -194,11 +195,11 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-9.flan
 -- < compact-9.flan
 
 indented-10.flan:
-#widget(null)
+#"widget"(null)
 --
 
 compact-10.flan:
-#widget(null)
+#"widget"(null)
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-10.flan
@@ -219,7 +220,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-10.flan
 #
 indented-11.flan:
 [
-  #widget(1),
+  #"widget"(1),
   #"Odd Tag" [
     #core.Globals {}
   ]
@@ -227,7 +228,7 @@ indented-11.flan:
 --
 
 compact-11.flan:
-[#widget(1),#"Odd Tag"[#core.Globals{}]]
+[#"widget"(1),#"Odd Tag"[#core.Globals{}]]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-11.flan

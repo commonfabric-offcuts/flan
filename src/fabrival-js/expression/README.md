@@ -12,9 +12,10 @@ names an expression refers to. The syntax is a base of member forms (`.name`,
 `.name(args)`, with `name` an identifier or a string) plus operator forms
 defined by rewriting into it: `a[k]` is `a."[]"(k)`, and the runtime treats it
 exactly so. The literals are read by `LangValueParser` (private), a subclass of
-`@this/parser`'s `BaseValueParser` that admits every tag the base reads and
-fills its part hooks: it reads a part's expression and makes a `Construction`
-(private) of a literal with parts. A literal with none is a value, as the base
+`@this/parser`'s `BaseValueParser` that admits every tag the base reads but
+an unquoted instance tag that is a single identifier with no version, and fills its part hooks: it reads a
+part's expression and makes a `Construction` (private) of a literal with parts.
+A literal with none is a value, as the base
 makes it. Its tokenizer is `StatementTokenizer` (private), `@this/parser`'s
 `ValueTokenizer` with a line mode, in which a line break outside every delimiter
 and comment ends the text, as it ends an expression of a list; the FVAL1

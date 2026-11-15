@@ -304,8 +304,8 @@ describe('stringify()', () => {
   test.each`
     text                          | message
     ${'#core.Globals {}'}         | ${'Cannot write the instance tag `core.Globals` as FVAL1.'}
-    ${'#widget(1)'}               | ${'Cannot write the instance tag `widget` as FVAL1.'}
-    ${'#fid1(1)'}                 | ${'Cannot write the instance tag `fid1` as FVAL1.'}
+    ${'#"widget"(1)'}             | ${'Cannot write the instance tag `widget` as FVAL1.'}
+    ${'#"fid1"(1)'}               | ${'Cannot write the instance tag `fid1` as FVAL1.'}
     ${'#"a.b"(1)'}                | ${'Cannot write the instance tag `a.b` as FVAL1.'}
     ${'#"a..b"(1)'}               | ${'Cannot write the instance tag `a..b` as FVAL1.'}
     ${'#"Odd Tag"(1)'}            | ${'Cannot write the instance tag `Odd Tag` as FVAL1.'}
