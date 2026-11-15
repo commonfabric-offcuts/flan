@@ -104,7 +104,7 @@ describe.each(PARSERS)('$name.parseOne()', ({ Parser }) => {
     const value = Parser.parseOne('{"z": 1, "a": [true]}');
 
     expect(value).toBeInstanceOf(FabricRecord);
-    expect(value.sortedKeys).toStrictEqual(['a', 'z']);
+    expect([...value.keys()]).toStrictEqual(['a', 'z']);
   });
 
   test('reads from a chunked source identically', () => {

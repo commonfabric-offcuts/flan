@@ -390,7 +390,7 @@ function referenceStream(value) {
       }
 
       case 'record': {
-        const keys = [...v.sortedKeys]
+        const keys = [...v.keys()]
           .sort((a, b) => compareBytes(referenceWtf8(a), referenceWtf8(b)));
         out.push(0x11);
         for (const key of keys) {

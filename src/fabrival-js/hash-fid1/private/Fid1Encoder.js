@@ -27,10 +27,11 @@ export class Fid1Encoder {
   #open;
 
   /**
-   * @type {Array<number>} For each of {@link #open}, the index in a record's
-   * sorted keys of the next one to feed (unused for an array).
+   * @type {Array<?Iterator<[string, BaseFabricValue]>>} For each of {@link
+   * #open}, the iterator over a record's properties, in key order (`null` for
+   * an array).
    */
-  #keyAt;
+  #propertyIterators;
 
   /**
    * Constructs an instance, the state of one walk.
@@ -38,9 +39,9 @@ export class Fid1Encoder {
    * @param {ByteSink} sink The sink to feed.
    */
   constructor(sink) {
-    this.#sink  = sink;
-    this.#open  = [];
-    this.#keyAt = [];
+    this.#sink              = sink;
+    this.#open              = [];
+    this.#propertyIterators = [];
   }
 
   //
@@ -57,9 +58,9 @@ export class Fid1Encoder {
    * @param {BaseFabricValue} value The value.
    */
   encode(value) {
-    const sink  = this.#sink;
-    const open  = this.#open;
-    const keyAt = this.#keyAt;
+    const sink      = this.#sink;
+    const open      = this.#open;
+    const iterators = this.#propertyIterators;
 
     /** @type {?BaseFabricValue} The value to feed next, if known. */
     let next = value;
@@ -84,21 +85,25 @@ export class Fid1Encoder {
       if (top instanceof FabricRecord) {
         // The keys are in code point order, which is the order of their
         // UTF-8 (WTF-8) bytes, as the format requires.
-        const keys = top.sortedKeys;
-        let   at   = keyAt[depth - 1];
+        const properties = /** @type {Iterator<[string, BaseFabricValue]>} */
+          (iterators[depth - 1]);
 
-        while (at < keys.length) {
-          const key = keys[at++];
+        for (;;) {
+          const step = properties.next();
+
+          if (step.done) {
+            break;
+          }
+
+          const [key, member] = step.value;
 
           this.#feedString(key);
-          next = this.#feedValue(top.getOrNull(key));
+          next = this.#feedValue(member);
 
           if ((next !== null) || (open.length !== depth)) {
             break;
           }
         }
-
-        keyAt[depth - 1] = at;
       } else {
         // An array's items: each element, and each maximal run of holes.
         while (top.next()) {
@@ -124,7 +129,7 @@ export class Fid1Encoder {
       // The container's items are used up.
       sink.appendByte(Fid1Encoder.#TAG_END);
       open.pop();
-      keyAt.pop();
+      iterators.pop();
     }
   }
 
@@ -145,7 +150,7 @@ export class Fid1Encoder {
       case 'array': {
         sink.appendByte(Fid1Encoder.#TAG_ARRAY);
         this.#open.push(value.items());
-        this.#keyAt.push(0);
+        this.#propertyIterators.push(null);
         break;
       }
 
@@ -223,7 +228,8 @@ export class Fid1Encoder {
       case 'record': {
         sink.appendByte(Fid1Encoder.#TAG_RECORD);
         this.#open.push(value);
-        this.#keyAt.push(0);
+        this.#propertyIterators.push(
+          /** @type {FabricRecord} */ (value).entries());
         break;
       }
 

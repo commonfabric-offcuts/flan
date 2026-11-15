@@ -48,7 +48,7 @@ describe('FabricGlobals', () => {
     const payload = globals.payload;
 
     expect(payload.typeName).toBe('record');
-    expect(payload.sortedKeys).toStrictEqual(['args', 'argv', 'env']);
+    expect([...payload.keys()]).toStrictEqual(['args', 'argv', 'env']);
     expect(payload.getOrNull('args')).toBe(globals.args);
     expect(payload.getOrNull('argv')).toBe(globals.argv);
     expect(payload.getOrNull('env')).toBe(globals.env);
