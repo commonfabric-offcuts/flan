@@ -21,9 +21,9 @@ describe('PrimitivePayloadProblem', () => {
   test.each`
     problem                                                                   | message
     ${PrimitivePayloadProblem.emptyProperty('keyPair', 'algorithm')}          | ${'Bad payload for `keyPair`: `algorithm` must be non-empty.'}
-    ${PrimitivePayloadProblem.extraProperty('regExp', 'x')}                   | ${'Bad payload for `regExp`: unexpected property `x`.'}
-    ${PrimitivePayloadProblem.missingProperty('regExp', 'flags')}             | ${'Bad payload for `regExp`: missing property `flags`.'}
-    ${PrimitivePayloadProblem.propertyWrongType('regExp', 'flags', 'string', 'null')} | ${'Bad payload for `regExp`: `flags` must be a value of type `string`; got `null`.'}
+    ${PrimitivePayloadProblem.extraProperty('keyPair', 'x')}                  | ${'Bad payload for `keyPair`: unexpected property `x`.'}
+    ${PrimitivePayloadProblem.missingProperty('keyPair', 'publicKey')}        | ${'Bad payload for `keyPair`: missing property `publicKey`.'}
+    ${PrimitivePayloadProblem.propertyWrongType('keyPair', 'algorithm', 'string', 'null')} | ${'Bad payload for `keyPair`: `algorithm` must be a value of type `string`; got `null`.'}
     ${PrimitivePayloadProblem.unavailableErrorNeedsKind()}                    | ${'Bad payload for `unavailable`: Unavailable reason `error` requires an error kind.'}
     ${PrimitivePayloadProblem.unavailableReasonTakesNoKind('pending')}        | ${'Bad payload for `unavailable`: Unavailable reason `pending` does not take an error kind.'}
     ${PrimitivePayloadProblem.unavailableReasonTakesNoMessage('pending')}     | ${'Bad payload for `unavailable`: Unavailable reason `pending` does not take an error message.'}

@@ -31,30 +31,28 @@
  * format, the entry's own fields are the format's outcome and are what gets
  * written; the `divergence` block is ignored, as is `problematicAt` (this
  * project's decoder is strict). An entry with `requires` applies only to a
- * reader that meets it (`value-probes.md`, "Requirements"): one naming a
- * regular-expression flavor is skipped, since this project constructs no
- * flavor, and one naming a size past this project's stated guarantee for that
- * measure (the floors of section 12 of the format, as `fvj1.md` states) is
- * skipped. An entry with `patches` describes a value this language does not
- * have (a symbol with no registry key) and is skipped; so is one with
- * `reencode`, whose value has no text. A `refused` entry that `fvi` reads
- * without an error is skipped only if its top-level tag is a `labs` instance
- * type, an unknown tag here; any other such entry is reported as a finding and
- * fails the run, except one on the ahead-of-spec allowance (`AHEAD_OF_SPEC`
- * below): a `refused` entry, named there with a reason, that `fvi` deliberately
- * reads without an error because it implements a rule before the `labs`
- * specification does. Such an entry is reported as `AHEAD-OF-SPEC` and skipped;
- * one on the allowance that the fixture does not have or does not mark
- * `refused`, or that `fvi` reports an error for after all, is a finding, so the
- * allowance cannot go stale silently. Likewise, the re-encode step of a probed
- * entry is checked against the given `fvi` at generation time: where the texts
- * differ and the top-level tag is a `labs` instance type (whose state the
- * format normalizes, as it writes `null` for an `Error@1` name the text omits),
- * the conversion is skipped with a note; any other difference is a finding.
- * Within an `Error@1` instance, the `name` probe is skipped where the wire
- * holds `null` for the name or no name at all (the fixture states the error's
- * name even then, which this project does not synthesize for an unknown tag).
- * Every skip is listed on stderr.
+ * reader that meets it (`value-probes.md`, "Requirements"): one naming a size
+ * past this project's stated guarantee for that measure (the floors of section
+ * 12 of the format, as `fvj1.md` states) is skipped. An entry with `patches`
+ * describes a value this language does not have (a symbol with no registry key)
+ * and is skipped; so is one with `reencode`, whose value has no text. A
+ * `refused` entry that `fvi` reads without an error is skipped only if its
+ * top-level tag is a `labs` instance type, an unknown tag here; any other such
+ * entry is reported as a finding and fails the run, except one on the
+ * ahead-of-spec allowance (`AHEAD_OF_SPEC` below): a `refused` entry, named
+ * there with a reason, that `fvi` deliberately reads without an error because
+ * it implements a rule before the `labs` specification does. Such an entry is
+ * reported as `AHEAD-OF-SPEC` and skipped; one on the allowance that the
+ * fixture does not have or does not mark `refused`, or that `fvi` reports an
+ * error for after all, is a finding, so the allowance cannot go stale silently.
+ * Likewise, the re-encode step of a probed entry is checked against the given
+ * `fvi` at generation time: where the texts differ and the top-level tag is a
+ * `labs` instance type (whose state the format normalizes, as it writes `null`
+ * for an `Error@1` name the text omits), the conversion is skipped with a note;
+ * any other difference is a finding. Within an `Error@1` instance, the `name`
+ * probe is skipped where the wire holds `null` for the name or no name at all
+ * (the fixture states the error's name even then, which this project does not
+ * synthesize for an unknown tag). Every skip is listed on stderr.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -109,9 +107,7 @@ const AHEAD_OF_SPEC = new Map([
  * while the two agree; prune an entry when this project implements the rule.
  */
 const BEHIND_SPEC = new Map([
-  ['regular expression, its type disabled for codecs',
-    '`RegExp@1` is the `regExp` type here, where `labs` reads it as an '
-    + 'instance of an unknown tag']
+  // ['<fixture entry name>', '<reason>'],
 ]);
 
 /** Thrown to skip a case. */
@@ -131,13 +127,6 @@ function checkRequires(entry) {
   }
 
   for (const [measure, figure] of Object.entries(requires)) {
-    if (measure === 'flavors') {
-      if (figure.length !== 0) {
-        throw new Skip(`requires constructing the regular-expression flavor \`${figure[0]}\`, which this project does not`);
-      }
-      continue;
-    }
-
     const guarantee = GUARANTEES.get(measure);
 
     if (guarantee === undefined) {

@@ -137,9 +137,9 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":""}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a.b"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/SpecialNumber@1":0}'}           | ${'1:26: Bad state for `SpecialNumber@1`: expected a string.'}
-    ${'fvj1:{"/RegExp@1":"a"}'}                | ${'1:19: Bad state for `RegExp@1`: expected an object.'}
-    ${'fvj1:{"/RegExp@1":{"flags":"","source":"a"}}'} | ${'1:19: Bad state for `RegExp@1`: missing property `flavor`.'}
-    ${'fvj1:{"/RegExp@1":{"flags":"","flavor":1,"source":"a"}}'} | ${'1:40: Bad state for `RegExp@1`: `flavor` must be a string.'}
+    ${'fvj1:{"/KeyPair@1":"a"}'}               | ${'1:20: Bad state for `KeyPair@1`: expected an object.'}
+    ${'fvj1:{"/KeyPair@1":{"algorithm":"a","publicKey":"AQ"}}'} | ${'1:20: Bad state for `KeyPair@1`: missing property `privateKey`.'}
+    ${'fvj1:{"/KeyPair@1":{"algorithm":1,"privateKey":"AQ","publicKey":"AQ"}}'} | ${'1:33: Bad state for `KeyPair@1`: `algorithm` must be a string.'}
     ${'fvj1:{"/Unavailable@1":{"errorKind":"network","errorMessage":null,"reason":"error"}}'} | ${'1:62: Bad state for `Unavailable@1`: `errorMessage` must be a string.'}
     ${'fvj1:{"/Unavailable@1":{"errorMessage":"m","reason":"pending"}}'} | ${'1:24: Bad state for `Unavailable@1`: Unavailable reason `pending` does not take an error message.'}
     ${'fvj1:{"/object":{"a":1},"b":2}'}        | ${'1:7: Reserved key `/object` must be the only key of its object.'}

@@ -153,7 +153,6 @@ describe('canonical text pins', () => {
     ${'##durationNsec(0)'}                             | ${'fvj1:{"/DurationNsec@1":"AA"}'}
     ${'##durationDay(255)'}                            | ${'fvj1:{"/DurationDay@1":"AP8"}'}
     ${'##keyPair { algorithm: "Ed25519", publicKey: #0x [01], privateKey: #0x [02] }'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":"Ag","publicKey":"AQ"}}'}
-    ${'##regExp { source: "a+b", flags: "i", flavor: "es2025" }'} | ${'fvj1:{"/RegExp@1":{"flags":"i","flavor":"es2025","source":"a+b"}}'}
     ${'##unavailable { reason: "pending" }'}          | ${'fvj1:{"/Unavailable@1":{"reason":"pending"}}'}
     ${'##unavailable { reason: "error", errorKind: "network" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}'}
     ${'##unavailable { reason: "error", errorKind: "decode", errorMessage: "m" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"decode","errorMessage":"m","reason":"error"}}'}

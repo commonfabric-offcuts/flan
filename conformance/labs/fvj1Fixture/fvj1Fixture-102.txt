@@ -1,23 +1,27 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "quote escape over a
-# record with key __proto__" (3-json-encoding.md section 4). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "record with key
+# constructor nested in a record" (3-json-encoding.md section 4). Regenerate
+# with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{"__proto__":1}}
+fvj1:{"a":{"constructor":1}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.size' < value.fvj1
+  'value.type.string; value.size; value["a"].type.string; value["a"].size' < \
+  value.fvj1
+"record"
+1
 "record"
 1
 --
 
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["__proto__"]' < value.fvj1
+$ fvi --read-format=fvj1 --write-format=fvj1 'value["a"]["constructor"]' < \
+  value.fvj1
 fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"__proto__":1}
+fvj1:{"a":{"constructor":1}}
 --

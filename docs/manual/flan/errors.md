@@ -320,7 +320,7 @@ directly. `<type>` is the primitive type name as written.
 * `Bad payload for `<type>`: expected a value of type `<expected>`; got
   `<actual>`.` -- The payload is of the wrong type: not the type itself for a
   type with direct syntax, not `int` for a temporal type, not `record` for
-  `keyPair`, `regExp`, or `unavailable`.
+  `keyPair` or `unavailable`.
 * `Bad payload for `<type>`: missing property `<key>`.` -- A required property
   of a record payload is absent.
 * `Bad payload for `<type>`: unexpected property `<key>`.` -- A record payload

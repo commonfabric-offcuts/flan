@@ -54,7 +54,6 @@ Contents:
 * [`keyPair`](keyPair.md) -- `##keyPair { algorithm: "Ed25519", ... }`
 * [`null`](null.md) -- `null`
 * [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
-* [`regExp`](regExp.md) -- `##regExp { source: "a+b", flags: "i" }`
 * [`string`](string.md) -- `"I am stringy!"`
 * [`symbol`](symbol.md) -- `@MySymbol`
 * [`unavailable`](unavailable.md) -- `##unavailable { reason: "pending" }`
@@ -72,9 +71,9 @@ Taken together, these cover:
   common special case of a tagged digest.
 * The remaining primitive types of the Fabric data model: the temporal
   quantities `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`, plus
-  `keyPair`, `regExp`, and `unavailable`. These have no syntax of their own;
-  they are written in the [primitive form](#primitives-and-the-primitive-form)
-  described below.
+  `keyPair` and `unavailable`. These have no syntax of their own; they are
+  written in the [primitive form](#primitives-and-the-primitive-form) described
+  below.
 
 Other sensible basic types may be added over time. See
 [Future types](#future-types) below.
@@ -237,8 +236,8 @@ primitiveForm ::= "##" typeName formPayload
 formPayload   ::= "(" value ")" | array | record
 typeName      ::= "blob" | "boolean" | "durationDay" | "durationNsec"
                 | "epochDay" | "epochNsec" | "float" | "hash" | "int"
-                | "keyPair" | "null" | "regExp" | "string" | "symbol"
-                | "unavailable" | "undefined"
+                | "keyPair" | "null" | "string" | "symbol" | "unavailable"
+                | "undefined"
 ```
 
 * `##` is a token of its own, distinct from an instance's `#`: `#epochDay(7)` is
@@ -306,8 +305,8 @@ Every type has these three:
 * `.type` -- The name of the value's type, as a [`symbol`](symbol.md): one of
   `@array`, `@blob`, `@boolean`, `@durationDay`, `@durationNsec`,
   `@epochDay`, `@epochNsec`, `@float`, `@hash`, `@instance`, `@int`,
-  `@keyPair`, `@null`, `@record`, `@regExp`, `@string`, `@symbol`,
-  `@unavailable`, or `@undefined`. `.type.string` gets the name as a string.
+  `@keyPair`, `@null`, `@record`, `@string`, `@symbol`, `@unavailable`, or
+  `@undefined`. `.type.string` gets the name as a string.
   The type of an instance is `@instance` and not its tag, and the type of a
   primitive written in primitive form is the type named in the form
   (`##epochDay(7).type` is `@epochDay`).
@@ -340,7 +339,6 @@ default algorithm, and how each algorithm hashes each type.
 | `keyPair`      |         |           |         | `.algorithm`, `.publicKey`, `.privateKey` |
 | `null`         |         |           |         |                       |
 | `record`       | yes     |           | yes     |                       |
-| `regExp`       |         |           |         | `.source`, `.flags`, `.flavor` |
 | `string`       | yes     | yes       | yes     | `.displayWidth`       |
 | `symbol`       |         |           |         | `.string`             |
 | `unavailable`  |         |           |         | `.reason`, `.errorKind`, `.errorMessage` |

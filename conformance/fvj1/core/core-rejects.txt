@@ -355,164 +355,142 @@ fvi: stdin:1:33: Bad state for `KeyPair@1`: `algorithm` must be non-empty.
 exit 1
 
 reject-33.fvj1:
-fvj1:{"/RegExp@1":{"flags":"","source":"a"}}
--- no-newline
-
-$ fvi --read-format=fvj1:whole-file < reject-33.fvj1
---
-stderr:
-fvi: stdin:1:19: Bad state for `RegExp@1`: missing property `flavor`.
---
-exit 1
-
-reject-34.fvj1:
-fvj1:{"/RegExp@1":{"flags":"","flavor":1,"source":"a"}}
--- no-newline
-
-$ fvi --read-format=fvj1:whole-file < reject-34.fvj1
---
-stderr:
-fvi: stdin:1:40: Bad state for `RegExp@1`: `flavor` must be a string.
---
-exit 1
-
-reject-35.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"error"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-35.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-33.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `error` requires an error kind.
 --
 exit 1
 
-reject-36.fvj1:
+reject-34.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"error","errorKind":"bogus"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-36.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-34.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable error kind: `bogus`.
 --
 exit 1
 
-reject-37.fvj1:
+reject-35.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"syncing","errorMessage":"x"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-37.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-35.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unavailable reason `syncing` does not take an error message.
 --
 exit 1
 
-reject-38.fvj1:
+reject-36.fvj1:
 fvj1:{"/Unavailable@1":{"reason":"bogus"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-38.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-36.fvj1
 --
 stderr:
 fvi: stdin:1:24: Bad state for `Unavailable@1`: Unknown unavailable reason: `bogus`.
 --
 exit 1
 
-reject-39.fvj1:
+reject-37.fvj1:
 fvj1:{"/EpochNsec@1":"AAA"}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-39.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-37.fvj1
 --
 stderr:
 fvi: stdin:1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
 --
 exit 1
 
-reject-40.fvj1:
+reject-38.fvj1:
 fvj1:{"/EpochNsec@1":"__8"}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-40.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-38.fvj1
 --
 stderr:
 fvi: stdin:1:22: Bad state for `EpochNsec@1`: integer bytes are not minimal.
 --
 exit 1
 
-reject-41.fvj1:
+reject-39.fvj1:
 fvj1:{"/EpochNsec@1":12}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-41.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-39.fvj1
 --
 stderr:
 fvi: stdin:1:22: Bad state for `EpochNsec@1`: expected a string.
 --
 exit 1
 
-reject-42.fvj1:
+reject-40.fvj1:
 fvj1:{"/Symbol@1":null}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-42.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-40.fvj1
 --
 stderr:
 fvi: stdin:1:19: Bad state for `Symbol@1`: expected a string.
 --
 exit 1
 
-reject-43.fvj1:
+reject-41.fvj1:
 fvj1:[{"/hole":-1}]
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-43.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-41.fvj1
 --
 stderr:
 fvi: stdin:1:16: `/hole` must be a positive integer.
 --
 exit 1
 
-reject-44.fvj1:
+reject-42.fvj1:
 fvj1:[{"/hole":1,"x":2}]
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-44.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-42.fvj1
 --
 stderr:
 fvi: stdin:1:8: Reserved key `/hole` must be the only key of its object.
 --
 exit 1
 
-reject-45.fvj1:
+reject-43.fvj1:
 fvj1:{"/quote":{"/":1},"a":2}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-45.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-43.fvj1
 --
 stderr:
 fvi: stdin:1:7: Reserved key `/quote` must be the only key of its object.
 --
 exit 1
 
-reject-46.fvj1:
+reject-44.fvj1:
 fvj1:{"/Bytes@1":"AQ="}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-46.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-44.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
 --
 exit 1
 
-reject-47.fvj1:
+reject-45.fvj1:
 fvj1:{"/Bytes@1":"AQ==="}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-47.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-45.fvj1
 --
 stderr:
 fvi: stdin:1:18: Bad state for `Bytes@1`: Invalid base64url padding.
@@ -523,33 +501,33 @@ exit 1
 # A hash tag outside the tag syntax: empty, prefixed without a version, or
 # holding a character that is neither an ASCII letter nor a digit.
 #
-reject-48.fvj1:
+reject-46.fvj1:
 fvj1:{"/Hash@1":{"hash":"AA","tag":""}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-48.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-46.fvj1
 --
 stderr:
 fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
 --
 exit 1
 
-reject-49.fvj1:
+reject-47.fvj1:
 fvj1:{"/Hash@1":{"hash":"AA","tag":"a.b"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-49.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-47.fvj1
 --
 stderr:
 fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
 --
 exit 1
 
-reject-50.fvj1:
+reject-48.fvj1:
 fvj1:{"/Hash@1":{"hash":"AA","tag":"x-y"}}
 -- no-newline
 
-$ fvi --read-format=fvj1:whole-file < reject-50.fvj1
+$ fvi --read-format=fvj1:whole-file < reject-48.fvj1
 --
 stderr:
 fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.

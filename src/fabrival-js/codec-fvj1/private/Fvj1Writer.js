@@ -166,15 +166,6 @@ export class Fvj1Writer {
         return;
       }
 
-      case 'regExp': {
-        this.#stringsTagged('RegExp@1', [
-          ['flags', SpanKind.STRING, value.flags],
-          ['flavor', SpanKind.STRING, value.flavor],
-          ['source', SpanKind.STRING, value.source]
-        ]);
-        return;
-      }
-
       case 'unavailable': {
         /** @type {Array<[string, SpanKind, string]>} */
         const members = [];

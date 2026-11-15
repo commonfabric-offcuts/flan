@@ -2,8 +2,8 @@ import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricDurationDay,
   FabricDurationNsec, FabricEpochDay, FabricEpochNsec, FabricFloat,
   FabricGlobals, FabricHash, FabricInstance, FabricInt, FabricKeyPair,
-  FabricNull, FabricRecord, FabricRegExp, FabricString, FabricSymbol,
-  FabricUnavailable, FabricUndefined
+  FabricNull, FabricRecord, FabricString, FabricSymbol, FabricUnavailable,
+  FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -61,7 +61,6 @@ describe('Fid1', () => {
     ${'7.9'}  | ${new FabricEpochNsec(0n)}                                       | ${'27 01 00'}
     ${'7.10'} | ${new FabricEpochDay(42n)}                                       | ${'28 01 2a'}
     ${'7.11'} | ${new FabricHash(sym('fid1'), blob(0xde, 0xad, 0xbe, 0xef))}     | ${'29 24 04 66 69 64 31 04 de ad be ef'}
-    ${'7.12'} | ${new FabricRegExp('abc', 'gi', 'es2025')}                       | ${'2b 24 03 61 62 63 24 02 67 69 24 06 65 73 32 30 32 35'}
     ${'7.13'} | ${new FabricKeyPair('Ed25519', blob(0xde, 0xad), blob(0xbe, 0xef, 0x01))}   | ${'2c 24 07 45 64 32 35 35 31 39 25 02 de ad 25 03 be ef 01'}
     ${'7.14'} | ${arr(float(1), hole(), float(3))}                                | ${'10 23 3f f0 00 00 00 00 00 00 01 01 23 40 08 00 00 00 00 00 00 00'}
     ${'7.15'} | ${arr()}                                                         | ${'10 00'}
@@ -402,14 +401,6 @@ function referenceStream(value) {
         break;
       }
 
-      case 'regExp': {
-        out.push(0x2b);
-        text(v.source);
-        text(v.flags);
-        text(v.flavor);
-        break;
-      }
-
       case 'string': {
         text(v.value);
         break;
@@ -517,7 +508,7 @@ function generatorsOf(random) {
   const smallLength = () => ((random() < 0.95) ? below(20) : length());
 
   const value = (depth) => {
-    const kinds = (depth > 0) ? 22 : 18;
+    const kinds = (depth > 0) ? 21 : 17;
 
     switch (below(kinds)) {
       case 0: {
@@ -577,27 +568,23 @@ function generatorsOf(random) {
       }
 
       case 14: {
-        return new FabricRegExp(text(below(80)), text(below(4)), 'es2025');
-      }
-
-      case 15: {
         return new FabricKeyPair(text(1 + below(10)), blobValue(below(40)),
           blobValue(below(70)));
       }
 
-      case 16: {
+      case 15: {
         return (random() < 0.5)
           ? new FabricUnavailable('pending')
           : new FabricUnavailable('error', 'network',
             (random() < 0.5) ? null : text(below(80)));
       }
 
-      case 17: {
+      case 16: {
         return str(text(below(66)));
       }
 
-      case 18:
-      case 19: {
+      case 17:
+      case 18: {
         const builder = new FabricArray.Builder();
         const count   = below(12);
         for (let i = 0; i < count; i++) {
@@ -613,7 +600,7 @@ function generatorsOf(random) {
         return builder.build();
       }
 
-      case 20: {
+      case 19: {
         const entries = [];
         const count   = below(10);
         for (let i = 0; i < count; i++) {

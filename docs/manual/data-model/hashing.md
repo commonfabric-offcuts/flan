@@ -92,7 +92,6 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | `epochDay`     | `28` | the integer payload of `.value`                              | 4.10    |
 | `hash`         | `29` | `.tag.string` as a string, then `.blob` as a length and the bytes | 4.11 |
 | `symbol`       | `2a` | `.string` as a string                                        | 4.6     |
-| `regExp`       | `2b` | `.source`, `.flags`, and `.flavor`, each as a string         | 4.16    |
 | `keyPair`      | `2c` | `.algorithm` as a string, then `.publicKey` and `.privateKey` each as a complete `blob` value | 4.17 |
 | `unavailable`  | `2d` | `.reason` as a string, then the error kind and the error message, each as a string when the value carries it and as the single byte `20` (a `null`) when it does not | 4.18 |
 | `durationNsec` | `2e` | the integer payload of `.value`                              | 4.20    |

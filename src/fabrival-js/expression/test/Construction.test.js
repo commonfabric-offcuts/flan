@@ -122,7 +122,7 @@ describe('parsing', () => {
     ${'##(x)(1)'}                | ${'1:3: Unexpected token `(`; expected a primitive type name.'}
     ${'##epochDay()'}            | ${'1:12: Unexpected token `)`; expected a variable or a literal.'}
     ${'##string(("x"))'}         | ${null}
-    ${'##regExp { source: ("a"), flags: "", flavor: "es" }'} | ${null}
+    ${'##unavailable { reason: ("pending") }'} | ${null}
     ${'#"/x"(("y"))'}            | ${null}
     ${'value.f((1))'}            | ${'1:9: Unexpected token `(`; expected a value.'}
     ${'value[(1)]'}              | ${'1:7: Unexpected token `(`; expected `string` or `int` key.'}

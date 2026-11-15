@@ -53,8 +53,8 @@ describe('FabrivalSyntaxError', () => {
   });
 
   test('a primitive payload error names the type and the problem', () => {
-    expect(() => Fval1Parser.parseOne('##regExp { source: "a", flags: "" }'))
-      .toThrow('Bad payload for `regExp`: missing property `flavor`.');
+    expect(() => Fval1Parser.parseOne('##keyPair { algorithm: "a", publicKey: #0x[] }'))
+      .toThrow('Bad payload for `keyPair`: missing property `privateKey`.');
     expect(() => Fval1Parser.parseOne('##epochNsec(1.5)'))
       .toThrow('Bad payload for `epochNsec`: expected a value of type `int`; got `float`.');
   });

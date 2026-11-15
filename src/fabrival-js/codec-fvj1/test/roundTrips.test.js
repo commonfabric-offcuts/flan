@@ -19,7 +19,6 @@ describe('round trips', () => {
       '#0b64 [h: AQ]', '##epochNsec(-5)', '##epochDay(1)',
       '##durationNsec(0)', '##durationDay(99)',
       '##keyPair { algorithm: "a", publicKey: #0x [01], privateKey: #0x [02] }',
-      '##regExp { source: "x", flags: "g", flavor: "es2025" }',
       '##unavailable { reason: "error", errorKind: "sync", errorMessage: "m" }',
       '[1, void * 2, [2.]]', '{ a: { b: [] } }', '{ "/q": [1.] }', '{ "/o": [1] }',
       '#Tag@7 { "/x": undefined }'
@@ -105,17 +104,6 @@ describe('round trips', () => {
     expect(value.tag.string).toBe('Example@1');
     expect(value.payload).toBeInstanceOf(FabricString);
     expect(Fvj1Stringifier.stringify(value)).toBe('fvj1:{"/Example@1":"state"}');
-  });
-
-  test('a pattern under any flavor is stored, not constructed', () => {
-    const texts = [
-      'fvj1:{"/RegExp@1":{"flags":"","flavor":"es2025","source":"("}}',
-      'fvj1:{"/RegExp@1":{"flags":"z","flavor":"es2025","source":"a"}}'
-    ];
-
-    for (const text of texts) {
-      expect(Fvj1Stringifier.stringify(Fvj1Parser.parseOne(text))).toBe(text);
-    }
   });
 
   test('a JSON number reads as a float, not an `int`', () => {
