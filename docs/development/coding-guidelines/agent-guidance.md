@@ -47,4 +47,7 @@ trusting a reread to catch them.
 
 The checks for a change as a whole are `scripts/dev-check`'s everyday set
 (see [building](../building.md#checking-a-change)); the full set is for about
-once a day, not for each change.
+once a day, not for each change. A change to syntax, to types, or to output
+is also checked against a build made before it with `scripts/dev-diff` (see
+[comparing two builds' behavior](../building.md#comparing-two-builds-behavior)),
+not with a comparison written for the occasion.

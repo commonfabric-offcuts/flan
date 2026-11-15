@@ -167,6 +167,36 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `HashCompareCase.js` (the cases, as plain data from one seeded source) and
   `HashCompareSide.js` (the hashing, the timing, and the digest
   comparison).
+* `diff/`: the comparison of two builds' behavior over a corpus
+  (`docs/development/building.md`, "Comparing two builds' behavior", states
+  what it does); `scripts/dev-diff` wraps `run-diff.js`, which runs
+  `DiffTool.js` (Node), the program: it loads the builds, the corpus, and the
+  rule files, and prints the report. The rest is runtime-neutral, except
+  where noted:
+  * The builds: `BaseBuild.js`, with `InProcessBuild.js` (a built tree's
+    `Fvi.run()`, in process) and `ExecutableBuild.js` (an executable, as a
+    process; Node); `RunOutcome.js` is what a run produced.
+  * The corpus: `CorpusItem.js` (a text and the format it is read in),
+    `Corpus.js` (the items, deduplicated, by source), `SuiteCorpus.js` (the
+    items of a conformance suite's case files), and the generators,
+    `BaseGenerator.js` and a subclass per kind (`IntGenerator.js` and the
+    rest), listed in `Generators.js`, with `GeneratorRandom.js` (the seeded
+    source, over `bench/documents.js`'s) and `TextForm.js` (hex and base64
+    digits). A new generator is a subclass added to `Generators.ALL`.
+  * The comparison: `Mode.js` (the ways each item is run), `Differ.js` (runs
+    the items through both builds, in series for an executable, after
+    `--via` or `--map`), `ItemInputs.js` (what each build reads for an
+    item), `Verdict.js` (identical, explained, or the class of the
+    difference), `RewriteRule.js` (the rules of `--expect` and `--map`), and
+    `Difference.js` (an unexplained one, in full).
+  * The output: `DiffReport.js` (the counts and the report's lines),
+    `DifferenceFiles.js` (`--out`; Node), and `DiffOptions.js` (the
+    arguments).
+
+  The unit tests run the comparison with made-up builds, and
+  `fabrival/test/diffTool.test.js`, in the library tree, runs it over the
+  library: the generators' texts against the parser, and `fvi` against itself
+  and against an altered copy.
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
   `MarkdownDoc`, `CommandExampleBlock`, and others), run the same way as a
   product tree's.

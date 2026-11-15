@@ -901,6 +901,138 @@ for short inputs, which the backend table shows. The runner is
 `src/tester/bench/compare-labs.js`; the two sides are
 `compare-labs-node.js` and `compare-labs-deno.js` beside it.
 
+## Comparing two builds' behavior
+
+```
+scripts/dev-diff --baseline=<build> [--tree=<build>] [--build] \
+    [--corpus-from=<dir>|none] [--corpus=<dir>] [--read-format=<format>] \
+    [--generate=<kind>[,<kind>...]|all] [--seed=<n>] [--count=<n>] \
+    [--only=<mode>[,<mode>...]] [--program=<text>]... [--programs=<file>] \
+    [--expect=<file>] [--via=fvj1|fval1 | --map=<side>:<file>...] \
+    [--show=<n>|all] [--out=<dir>] [--jobs=<n>]
+```
+
+Runs a corpus through two builds of `fvi`, compares what they do, and
+reports where they differ. A change to syntax, to types, or to output is
+checked this way, against a build made before the change: save a copy of
+`out/fabrival-js` first (`cp -R out/fabrival-js <dir>/`), make the change,
+build, and compare, with `--baseline=<dir>/fabrival-js`.
+
+A build is a built JS tree (`out/fabrival-js`, or a copy of it), which is run
+in process: each run is a call of the tree's own `Fvi.run()`, with no process
+started, so a comparison of the whole corpus in every mode takes seconds. Or it
+is an `fvi` executable (the standalone `out/node-sea/fvi`, or the Rust CLI),
+which is run as a process, in a scratch directory under `out/` with an
+environment of just `PATH` and `HOME`, as the conformance harness runs it:
+slower, and the way to compare two implementations. `--baseline` names the
+build to compare against, and `--tree` the build under test, by default
+`out/fabrival-js`. `--build` runs `scripts/dev-build --js` first.
+
+The corpus has three sources, and an item with the same format and text as
+one before it counts once:
+
+* The conformance suite's values: every file section of every case file that
+  holds values. A section named `.fval`, `.fvj1`, `.json`, or `.jsonc` is
+  read in that format; any other section (a `values` section, decoded as the
+  harness decodes it, or a `.txt` or `.flan` one) is read in each format a
+  command of its case file reads it in, on stdin or by `--read-from`, with its
+  `--read-format`. The suite is this tree's `conformance/`, or the one
+  `--corpus-from` names (`none` for none): after a syntax change, the suite of
+  the tree before the change holds what the baseline reads. A case file that
+  does not parse, and a `values` section that this tree's library does not
+  decode, are left out, with a note.
+* The files under `--corpus=<dir>`, each read in the format its extension
+  names, or all in `--read-format`.
+* Generated items, from each generator `--generate` names (`all` for every
+  one): each generator's fixed items, and `--count` (default 20) more made
+  from `--seed` (default 1). The generators are `scalars` (`null`,
+  `undefined`, the booleans, symbols at their limits, the `fval1:` prefix),
+  `ints` (around 2^53, ±2^63, 2^64, and 2^256, of thousands of digits, every
+  literal form), `floats` (`-0.`, subnormals, the ends of the range, powers of
+  ten around the switch to exponent notation, `nan`, the infinities),
+  `strings` (every escape class, control characters, lone surrogates,
+  characters of every width), `blobs` (0, 1, 32, 33, and many bytes, base64
+  digits that begin `0x`, `0X`, or `0b64`), `hashes` (several tags, empty and
+  of 32 bytes, the same base64 digits), `arrays` (holes singly and in runs, up
+  to 2^32 - 1), `records` (keys in and out of identifier and tag form),
+  `instances` (the six standard instance tags with valid and malformed
+  payloads, and other tags), `nesting` (to the limit of 512 levels, past it,
+  and far past it), `documents` (the bench documents, and smaller ones of
+  their shapes), and `malformed` (valid texts of the others, truncated or with
+  one character replaced). Beside each valid form, a generator makes the
+  malformed forms near it, so that errors are compared too.
+
+Each item is run through both builds in each mode: `fval1`, `fval1-compact`,
+`fval1-prefixed`, `fvj1`, `json`, `json-compact`, `jsonc`, `jsonc-compact`,
+`debug`, and `debug-compact` (each write format and layout); `hash`
+(`value.hash`), `hash-sha256` (`value.hashUsing(@sha256)`), and `type`
+(`value.type`), written compact; and one mode per program given,
+`program-<n>`, written compact: `--program=<text>`, which may be repeated, and
+`--programs=<file>`, a file of programs separated by blank lines, with `#`
+lines left out. `--only` selects modes. Each run's exit status, stdout, and
+stderr are compared.
+
+A difference is explained when rewriting the baseline's stdout and stderr by
+the rules of the `--expect` file makes them the tree's. The file has one rule
+per line, written as `sed` writes a substitution, with a name:
+
+```
+# Type names in the messages.
+int-type: s/`integer`/`int`/g
+int-symbol: s/(?<![\w-])@integer(?![\w-])/@int/g
+```
+
+The character after `s` is the delimiter; the pattern is a JavaScript regular
+expression, the replacement is in the form `String.replace()` takes (`$1`),
+and the flags are a regular expression's (`g` for every match). Every rule
+applies, in order, and the difference counts under the names of the rules
+that changed something. A difference no rule explains is classed by what
+still differs: `status <a> against <b>`; `stdout differs`, `stderr differs`,
+or `stdout and stderr differ`, after `both fail; ` when both statuses are
+nonzero; `both fail with different messages`, when only stderr differs; and
+`stderr differs only in column number (shifted by <n>)`, `... only in column
+numbers`, or `... only in line and column numbers`, when it differs only in
+the numbers of its locations.
+
+When the two builds do not read the same text, as after a change of syntax,
+the same value has to reach both, in one of two ways:
+
+* `--via=fvj1` writes each item as FVJ1 with the baseline, or with the tree if
+  the baseline cannot read it, and gives both builds that FVJ1. It applies
+  whenever FVJ1 itself is unchanged. An item neither build reads is given to
+  both as it is. `--via=fval1` does the same with compact FVAL1, for a change
+  to FVJ1. The errors the builds report for the original texts are then not
+  compared.
+* `--map=baseline:<file>` and `--map=tree:<file>` rewrite each item's text for
+  that build, by rules in the `--expect` form, such as
+  `long-hand: s/##epochDay\(([^)]*)\)/#EpochDay@1($1)/g`. They apply when the
+  change is one of spelling that rules can state, and keep the original
+  texts, errors included, in the comparison.
+
+The report gives the builds, the corpus by source, the modes, the time, and
+the counts of runs (an item in a mode), identical, explained (by rule), and
+unexplained (by class, with the count in each mode); then the first `--show`
+(default 3, or `all`) of each class in full: the item's source, the mode,
+the input, the arguments, and each build's status, stdout, and stderr.
+`--out=<dir>` (empty or absent) writes every unexplained difference to a
+directory of its own there, holding the input, the arguments, and each
+build's three outputs, with an `index.txt` of them all. The exit status is 0
+when no difference is unexplained, 1 when one is, and 2 for a usage error.
+
+An executable is run on many items at once where it can be: the items of one
+format are read in a series of `--read-from` files (up to 64 items and about
+4 MiB), by both builds. Identical outcomes with status 0 count every item of
+the series as identical; identical outcomes that fail at a file `fvi` names
+in its error count the items up to it as identical, and the series goes on
+after it; any other outcome runs each remaining item of the series alone, on
+stdin. `--jobs` sets how many runs of an executable are under way at once
+(default: the number of CPUs). Comparing the conformance corpus and every
+generator (about 1,900 items, 25,000 runs) takes about 16 seconds between two
+JS trees, and about 4 minutes between a JS tree and the standalone binary.
+
+The tool is `src/tester/diff/run-diff.js`; `src/tester/README.md` lists its
+classes.
+
 ## Placeholder
 
 More to come!

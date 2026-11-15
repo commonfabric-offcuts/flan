@@ -1,0 +1,122 @@
+#!/bin/bash
+#
+# Compares the behavior of two builds of `fvi` over a corpus, and reports
+# where they differ. See `docs/development/building.md`.
+#
+#     scripts/dev-diff --baseline=<build> [--tree=<build>] [--build] \
+#         [--corpus-from=<dir>|none] [--corpus=<dir>] [--read-format=<format>] \
+#         [--generate=<kind>[,<kind>...]|all] [--seed=<n>] [--count=<n>] \
+#         [--only=<mode>[,<mode>...]] [--program=<text>]... \
+#         [--programs=<file>] [--expect=<file>] \
+#         [--via=fvj1|fval1 | --map=<side>:<file>...] \
+#         [--show=<n>|all] [--out=<dir>] [--jobs=<n>]
+#
+# A build is a built JS tree (`out/fabrival-js`, or a copy of it), which is
+# run in process, or an `fvi` executable (`out/node-sea/fvi`, the Rust CLI),
+# which is run as a process for each run. `--baseline` names the build to
+# compare against; `--tree` names the build under test, by default this
+# tree's `out/fabrival-js`. `--build` runs `scripts/dev-build --js` first.
+#
+# The corpus: the values of the conformance suite (every file section of
+# every case file that holds values, read in its format), from this tree's
+# `conformance/` or the one `--corpus-from` names (`none` for no suite); the
+# files under `--corpus=<dir>`, each read in the format its extension names
+# (`.fval`, `.fvj1`, `.json`, `.jsonc`), or all in `--read-format`; and the
+# items of each generator `--generate` names, the fixed ones and `--count`
+# (default 20) more from `--seed` (default 1). Items with the same format and
+# text count once.
+#
+# Each item is run through both builds in each mode (`--only` selects
+# modes), and each program given (`--program`, repeatable, and `--programs`,
+# a file of programs separated by blank lines, `#` lines left out) is a mode
+# of its own, `program-<n>`, written compact. Each run's status, stdout, and
+# stderr are compared. `--expect` names a file of rewrite rules, one per line,
+# `<name>: s/<pattern>/<replacement>/<flags>` (a JavaScript regular
+# expression and replacement), applied to the baseline's stdout and stderr
+# before comparing: a difference they remove counts as explained by them.
+#
+# When the two builds do not read the same text (a syntax change), the same
+# value reaches both by `--via=fvj1` (each item is written as FVJ1 by the
+# baseline, or by the tree if the baseline cannot read it, and both builds
+# read that; for when FVJ1 is unchanged) or `--via=fval1` (likewise, as
+# compact FVAL1), or by `--map=baseline:<file>` and `--map=tree:<file>`
+# (rules in the `--expect` form that rewrite the corpus text for that build).
+#
+# The report gives the counts of runs, identical, explained (by rule), and
+# unexplained (by class, with the count in each mode); then the first
+# `--show` (default 3; `all`) of each class in full. `--out` writes every
+# unexplained difference to a directory of its own under the given one,
+# which must be empty or absent. `--jobs` sets how many runs of an
+# executable are under way at once (default: the number of CPUs).
+#
+# Exit status: 0 when no difference is unexplained, 1 when one is, 2 for a
+# usage error.
+#
+# Reaches no network. Checks first that the `npm` packages of
+# `out/fabrival-js` are installed; if not, reports that and exits nonzero
+# (`scripts/dev-install-deps` installs them).
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+doBuild=0
+doHelp=0
+hasCorpusFrom=0
+diffArgs=()
+
+for arg in "$@"; do
+    case "${arg}" in
+        --build) doBuild=1 ;;
+        --help|-h) doHelp=1 ;;
+        --corpus-from=*)
+            hasCorpusFrom=1
+            diffArgs+=("${arg}")
+            ;;
+        --*=*)
+            diffArgs+=("${arg}")
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+runner="${outDir}/tester/diff/run-diff.js"
+
+if (( doHelp )); then
+    sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+    if [[ -r ${runner} ]]; then
+        node "${runner}" --list
+    else
+        echo '(`scripts/dev-build --js` makes the list of modes and generators.)'
+    fi
+    exit 0
+fi
+
+if (( !hasCorpusFrom )); then
+    diffArgs+=("--corpus-from=${projectDir}/conformance")
+fi
+
+
+#
+# Main script
+#
+
+if (( doBuild )); then
+    "${projectDir}/scripts/dev-build" --js || exit "$?"
+fi
+
+if [[ ! -d ${outDir}/fabrival-js || ! -r ${runner} ]]; then
+    echo 'Not built. Run `scripts/dev-build --js` (or pass `--build`).' 1>&2
+    exit 1
+fi
+
+require-npm-tree fabrival-js
+exit-if-missing-deps
+
+exec node "${runner}" "${outDir}/fabrival-js" "${diffArgs[@]}"

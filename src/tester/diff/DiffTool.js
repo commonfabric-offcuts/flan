@@ -1,0 +1,465 @@
+import { existsSync } from 'node:fs';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { CaseFile } from '../conformance/CaseFile.js';
+import { ValuesDecoder } from '../conformance/ValuesDecoder.js';
+import { loadFiles } from '../conformance/loadFiles.js';
+import { Corpus } from './Corpus.js';
+import { CorpusItem } from './CorpusItem.js';
+import { DiffOptions } from './DiffOptions.js';
+import { Differ } from './Differ.js';
+import { DifferenceFiles } from './DifferenceFiles.js';
+import { ExecutableBuild } from './ExecutableBuild.js';
+import { Generators } from './Generators.js';
+import { InProcessBuild } from './InProcessBuild.js';
+import { Mode } from './Mode.js';
+import { RewriteRule } from './RewriteRule.js';
+import { SuiteCorpus } from './SuiteCorpus.js';
+
+/** @typedef {import('./BaseBuild.js').BaseBuild} BaseBuild */
+
+/**
+ * The diff tool as a program: from its arguments (see {@link DiffOptions}),
+ * loads the two builds and the corpus from disk, compares the builds
+ * ({@link Differ}), prints the report, writes the differences to files if
+ * asked, and returns the exit status: 0 when no difference is unexplained, 1
+ * when one is, 2 for a usage error. Node-only; `run-diff.js` runs it.
+ */
+export class DiffTool {
+  /** @type {DiffOptions} The options. */
+  #options;
+
+  /** @type {object} The library of the tree directory (`@this/fabrival`). */
+  #library;
+
+  /** @type {string} The scratch directory of executable runs. */
+  #workDir;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {DiffOptions} options The options.
+   * @param {object} library The library of the tree directory.
+   * @param {string} workDir The scratch directory of executable runs.
+   */
+  constructor(options, library, workDir) {
+    this.#options = options;
+    this.#library = library;
+    this.#workDir = workDir;
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Runs the tool.
+   *
+   * @returns {Promise<number>} The exit status.
+   * @throws {DiffTool.UsageError} Thrown for a usage error found in a file
+   *   the options name.
+   */
+  async run() {
+    const options  = this.#options;
+    const baseline = await this.#buildAt(options.baseline);
+    const tree     = await this.#buildAt(options.tree);
+    const expect   = await DiffTool.#rulesIn(options.expect);
+    const modes    = await this.#modes();
+    const corpus   = await this.#corpus();
+
+    if (options.out !== null) {
+      await DiffTool.#checkOutDir(options.out);
+    }
+
+    const print = (line = '') => console.log(line);
+
+    print(`baseline: ${baseline.description}`);
+    print(`tree:     ${tree.description}`);
+    print(`corpus:   ${corpus.size} items`);
+
+    for (const line of corpus.summaryLines()) {
+      print(`  ${line}`);
+    }
+
+    print(`modes:    ${modes.map((m) => m.name).join(' ')}`);
+
+    for (const mode of modes.filter((m) => m.name.startsWith('program-'))) {
+      print(`  ${mode.name}: ${(mode.program ?? '').replaceAll('\n', '; ')}`);
+    }
+
+    const differ = new Differ({
+      baseline,
+      tree,
+      modes,
+      expect,
+      via:         options.via,
+      baselineMap: await DiffTool.#rulesIn(options.mapBaseline),
+      treeMap:     await DiffTool.#rulesIn(options.mapTree),
+      jobs:        options.jobs ?? availableParallelism(),
+      onProgress:  (text) => console.error(text)
+    });
+    const start  = Date.now();
+    const report = await differ.run(corpus.items);
+    const time   = ((Date.now() - start) / 1000).toFixed(1);
+
+    if (differ.viaSummary !== null) {
+      print(`via:      ${differ.viaSummary}`);
+    }
+
+    print(`time:     ${time} s (${differ.buildRuns} build runs)`);
+    print();
+
+    for (const line of report.lines(options.show)) {
+      print(line);
+    }
+
+    if (options.out !== null) {
+      await new DifferenceFiles(options.out).write(report.differences);
+      print();
+      print(`Wrote ${report.unexplainedCount} difference(s) to ${options.out}.`);
+    } else if (report.unexplainedCount > report.shownCount(options.show)) {
+      print();
+      print('(`--out=<dir>` writes every unexplained difference to files.)');
+    }
+
+    return (report.unexplainedCount === 0) ? 0 : 1;
+  }
+
+  /**
+   * Loads a build: a built JS tree, run in process, or an executable.
+   *
+   * @param {string} path Where it is.
+   * @returns {Promise<BaseBuild>} The build.
+   * @throws {DiffTool.UsageError} Thrown if it is neither.
+   */
+  async #buildAt(path) {
+    const full = resolve(path);
+    const info = await stat(full).catch(() => null);
+
+    if (info?.isDirectory()) {
+      const library = await DiffTool.#libraryAt(full);
+      return new InProcessBuild(path, library.Fvi);
+    } else if (info?.isFile() && ((info.mode & 0o111) !== 0)) {
+      return new ExecutableBuild(full, this.#workDir);
+    }
+
+    throw new DiffTool.UsageError(`Not a built tree or an executable: ${path}`);
+  }
+
+  /**
+   * Gathers the corpus: the conformance suite's values, the files of a
+   * directory, and generated items, as the options ask.
+   *
+   * @returns {Promise<Corpus>} The corpus.
+   */
+  async #corpus() {
+    const options = this.#options;
+    const corpus  = new Corpus();
+
+    if (options.corpusFrom !== null) {
+      const origin = `conformance ${options.corpusFrom}`;
+
+      for (const item of await this.#suiteItems(options.corpusFrom)) {
+        corpus.add(origin, item);
+      }
+    }
+
+    if (options.corpus !== null) {
+      await DiffTool.#addFiles(corpus, options.corpus, options.readFormat);
+    }
+
+    for (const generator of Generators.ALL) {
+      if (!options.generate.includes(generator.name)) {
+        continue;
+      }
+
+      const items =
+        generator.items(options.seed, options.count, this.#library);
+
+      for (const item of items) {
+        corpus.add(`generated ${generator.name}`, item);
+      }
+    }
+
+    if (corpus.size === 0) {
+      throw new DiffTool.UsageError('The corpus is empty.');
+    }
+
+    return corpus;
+  }
+
+  /**
+   * Gets the modes to run: the standard ones and one per program given, as
+   * `--only` narrows them.
+   *
+   * @returns {Promise<Array<Mode>>} The modes.
+   */
+  async #modes() {
+    const options  = this.#options;
+    const programs = [...options.programs];
+
+    if (options.programsFile !== null) {
+      programs.push(...DiffOptions.programsOf(
+        await DiffTool.#readText(options.programsFile)));
+    }
+
+    const all = [
+      ...Mode.ALL, ...programs.map((p, i) => Mode.program(i + 1, p))
+    ];
+
+    try {
+      return options.modesFrom(all);
+    } catch (e) {
+      throw new DiffTool.UsageError(DiffTool.#messageOf(e));
+    }
+  }
+
+  /**
+   * Gets the corpus items of a conformance suite. A case file that does not
+   * parse, and a `values` section the tree's library does not decode (as in
+   * a suite whose syntax differs from the tree's), are left out, with a note
+   * on stderr.
+   *
+   * @param {string} dir The suite's directory.
+   * @returns {Promise<Array<CorpusItem>>} The items.
+   */
+  async #suiteItems(dir) {
+    if (!existsSync(dir)) {
+      throw new DiffTool.UsageError(`No such directory: ${dir}`);
+    }
+
+    const decode     = ValuesDecoder.forLibrary(this.#library);
+    const undecoded  = new WeakSet();
+    const caseFiles  = [];
+    let   unparsed   = 0;
+    const decodeOrMark = (text) => {
+      try {
+        return decode(text);
+      } catch {
+        const marker = new Uint8Array(0);
+        undecoded.add(marker);
+        return marker;
+      }
+    };
+
+    for (const { path, text } of await loadFiles(dir)) {
+      if (!CaseFile.isCaseFile(path)) {
+        continue;
+      }
+
+      try {
+        caseFiles.push(CaseFile.parse(path, text, decodeOrMark));
+      } catch (e) {
+        unparsed++;
+        console.error(`Left out of the corpus: ${DiffTool.#messageOf(e)}`);
+      }
+    }
+
+    const items = SuiteCorpus.itemsOf(caseFiles,
+      (section) => undecoded.has(section.bytes));
+    const notes = [];
+
+    if (unparsed !== 0) {
+      notes.push(`${unparsed} case file(s) that did not parse`);
+    }
+
+    let skipped = 0;
+
+    for (const file of caseFiles) {
+      skipped += file.files.filter((s) => undecoded.has(s.bytes)).length;
+    }
+
+    if (skipped !== 0) {
+      notes.push(`${skipped} \`values\` section(s) the tree's library `
+        + 'did not decode');
+    }
+
+    if (notes.length !== 0) {
+      console.error(`Left out of the corpus: ${notes.join('; ')}.`);
+    }
+
+    return items;
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * Runs the tool from its arguments.
+   *
+   * @param {ReadonlyArray<string>} args The arguments.
+   * @returns {Promise<number>} The exit status.
+   */
+  static async main(args) {
+    let options;
+
+    try {
+      options = new DiffOptions(args);
+    } catch (e) {
+      console.error(DiffTool.#messageOf(e));
+      return 2;
+    }
+
+    const treeDir = resolve(options.treeDir);
+
+    if (!existsSync(join(treeDir, 'node_modules', '@this', 'fabrival'))) {
+      console.error(`Not a built tree: ${options.treeDir}`);
+      return 2;
+    }
+
+    const library = await DiffTool.#libraryAt(treeDir);
+    const workDir = await mkdtemp(join(dirname(treeDir), 'diff-'));
+
+    try {
+      return await new DiffTool(options, library, workDir).run();
+    } catch (e) {
+      if (e instanceof DiffTool.UsageError) {
+        console.error(DiffTool.#messageOf(e));
+        return 2;
+      }
+
+      throw e;
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Adds the files of a directory, and of its subdirectories, to the corpus,
+   * each read in the format its extension names, or in the one given.
+   *
+   * @param {Corpus} corpus The corpus.
+   * @param {string} dir The directory.
+   * @param {?string} readFormat The format to read every file in, or `null`
+   *   to go by extension (leaving out a file of any other extension).
+   */
+  static async #addFiles(corpus, dir, readFormat) {
+    let entries;
+
+    try {
+      entries = await readdir(dir, { withFileTypes: true, recursive: true });
+    } catch {
+      throw new DiffTool.UsageError(`No such directory: ${dir}`);
+    }
+
+    const paths = entries.filter((e) => e.isFile())
+      .map((e) => join(e.parentPath, e.name)).sort();
+    let   others = 0;
+
+    for (const path of paths) {
+      const dot    = path.lastIndexOf('.');
+      const ext    = (dot < 0) ? '' : path.slice(dot + 1);
+      const format = readFormat ?? CorpusItem.formatOfExtension(ext);
+
+      if (format === null) {
+        others++;
+        continue;
+      }
+
+      corpus.add(`files ${dir}`, new CorpusItem(
+        `file ${relative(dir, path)}`, format, await readFile(path)));
+    }
+
+    if (others !== 0) {
+      console.error(`Left out of the corpus: ${others} file(s) under ${dir} `
+        + 'of no value format\'s extension (`--read-format` reads them).');
+    }
+  }
+
+  /**
+   * Checks that a directory for the differences is empty or absent.
+   *
+   * @param {string} dir The directory.
+   * @throws {DiffTool.UsageError} Thrown if it has anything in it.
+   */
+  static async #checkOutDir(dir) {
+    const entries = await readdir(dir).catch(() => []);
+
+    if (entries.length !== 0) {
+      throw new DiffTool.UsageError(`Not empty: ${dir}`);
+    }
+  }
+
+  /**
+   * Loads and initializes the library of a built tree.
+   *
+   * @param {string} treeDir The tree.
+   * @returns {Promise<object>} The `@this/fabrival` exports, with `Fvi`.
+   * @throws {DiffTool.UsageError} Thrown if it is not a built tree.
+   */
+  static async #libraryAt(treeDir) {
+    const modules = join(treeDir, 'node_modules', '@this');
+
+    if (!existsSync(join(modules, 'fvi', 'index.js'))) {
+      throw new DiffTool.UsageError(`Not a built tree: ${treeDir}`);
+    }
+
+    const load    = (pkg) =>
+      import(pathToFileURL(join(modules, pkg, 'index.js')).href);
+    const library = { ...await load('fabrival'), Fvi: (await load('fvi')).Fvi };
+
+    await library.Fabrival.init();
+    return library;
+  }
+
+  /**
+   * Gets the message of a thrown value.
+   *
+   * @param {*} thrown The thrown value.
+   * @returns {string} Its message, or the value as a string if it is not an
+   *   `Error`.
+   */
+  static #messageOf(thrown) {
+    return (thrown instanceof Error) ? thrown.message : String(thrown);
+  }
+
+  /**
+   * Reads a file of text.
+   *
+   * @param {string} path The file.
+   * @returns {Promise<string>} The text.
+   * @throws {DiffTool.UsageError} Thrown if it cannot be read.
+   */
+  static async #readText(path) {
+    try {
+      return await readFile(path, 'utf-8');
+    } catch {
+      throw new DiffTool.UsageError(`Cannot read: ${path}`);
+    }
+  }
+
+  /**
+   * Reads a file of rewrite rules.
+   *
+   * @param {?string} path The file, or `null` for none.
+   * @returns {Promise<Array<RewriteRule>>} The rules.
+   * @throws {DiffTool.UsageError} Thrown if it cannot be read or parsed.
+   */
+  static async #rulesIn(path) {
+    if (path === null) {
+      return [];
+    }
+
+    const text = await DiffTool.#readText(path);
+
+    try {
+      return RewriteRule.parseFile(text, path);
+    } catch (e) {
+      throw new DiffTool.UsageError(DiffTool.#messageOf(e));
+    }
+  }
+
+  /** A usage error found after parsing the options. */
+  static UsageError = class UsageError extends Error {
+    // @defaultConstructor
+  };
+
+  static {
+    Object.freeze(this);
+  }
+}
