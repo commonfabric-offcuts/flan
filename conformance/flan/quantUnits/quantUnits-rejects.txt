@@ -1,0 +1,159 @@
+#
+# A program's `quant` is held to the rest of the `quant` syntax: `[` after
+# `#quant`, a unit (a tag or a string, never a part), the `:`, exactly one
+# number literal (never a part or another expression), and `]`. As FVAL1 input,
+# a quoted unit is the error, found first.
+#
+
+reject-1.flan:
+#quant ["x" 1]
+-- no-newline
+
+$ fvi --no-read --load-from=reject-1.flan
+--
+stderr:
+fvi: Invalid expression: reject-1.flan:1:13: Unexpected token `1`; expected `:`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --read-format=fval1:whole-file < reject-1.flan
+--
+stderr:
+fvi: stdin:1:9: Quant unit `"x"` is outside the FVAL1 tag syntax.
+--
+exit 1
+
+reject-2.flan:
+#quant [(@x): 1]
+-- no-newline
+
+$ fvi --no-read --load-from=reject-2.flan
+--
+stderr:
+fvi: Invalid expression: reject-2.flan:1:9: Unexpected token `(`; expected a unit.
+Try `fvi --help`.
+--
+exit 2
+
+reject-3.flan:
+#quant [x: (1)]
+-- no-newline
+
+$ fvi --no-read --load-from=reject-3.flan
+--
+stderr:
+fvi: Invalid expression: reject-3.flan:1:12: Unexpected token `(`; expected a number.
+Try `fvi --help`.
+--
+exit 2
+
+reject-4.flan:
+#quant [x: value]
+-- no-newline
+
+$ fvi --no-read --load-from=reject-4.flan
+--
+stderr:
+fvi: Invalid expression: reject-4.flan:1:12: Unexpected token `value`; expected a number.
+Try `fvi --help`.
+--
+exit 2
+
+reject-5.flan:
+#quant [x: 1 .type]
+-- no-newline
+
+$ fvi --no-read --load-from=reject-5.flan
+--
+stderr:
+fvi: Invalid expression: reject-5.flan:1:14: Unexpected token `.`; expected `]`.
+Try `fvi --help`.
+--
+exit 2
+
+reject-6.flan:
+#quant [x:]
+-- no-newline
+
+$ fvi --no-read --load-from=reject-6.flan
+--
+stderr:
+fvi: Invalid expression: reject-6.flan:1:11: Unexpected token `]`; expected a number.
+Try `fvi --help`.
+--
+exit 2
+
+reject-7.flan:
+#quant(1)
+-- no-newline
+
+$ fvi --no-read --load-from=reject-7.flan
+--
+stderr:
+fvi: Invalid expression: reject-7.flan:1:7: Unexpected token `(`; expected `[`.
+Try `fvi --help`.
+--
+exit 2
+
+reject-8.flan:
+#quant
+-- no-newline
+
+$ fvi --no-read --load-from=reject-8.flan
+--
+stderr:
+fvi: Invalid expression: reject-8.flan:1:7: Expected `[`.
+Try `fvi --help`.
+--
+exit 2
+
+#
+# A line break outside every delimiter ends an expression, so `#quant` at the
+# end of a line is incomplete there; inside the brackets, a line break is
+# whitespace.
+#
+
+reject-9.flan:
+#quant
+[x: 1]
+--
+
+$ fvi --no-read --load-from=reject-9.flan
+--
+stderr:
+fvi: Invalid expression: reject-9.flan:1:7: Expected `[`.
+Try `fvi --help`.
+--
+exit 2
+
+accept-1.flan:
+#quant [
+  x:
+  1
+].value
+--
+
+$ fvi --no-read --load-from=accept-1.flan
+1
+--
+
+#
+# `#quant` is one form; any other identifier after `#` is not a form Flan has.
+#
+
+$ fvi --no-read '#Quant[x: 1]'
+--
+stderr:
+fvi: Invalid expression: 1:2: `#Quant` is not a form Flan has: for the instance tag `Quant`, write `#"Quant"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#quants(1)'
+--
+stderr:
+fvi: Invalid expression: 1:2: `#quants` is not a form Flan has: for the instance tag `quants`, write `#"quants"`.
+Try `fvi --help`.
+--
+exit 2

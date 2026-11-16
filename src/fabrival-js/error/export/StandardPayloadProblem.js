@@ -3,11 +3,10 @@
  * instance tags (`@this/standard-instances`'s `StandardInstanceTag`), as a
  * piece of data: the tag, the property at fault if the problem is with one,
  * and the problem, which make the text of the error that reports it. One
- * problem is reported three ways, by the same words: as a syntax error when
- * an FVJ1 state is read (`FabrivalSyntaxError.fvj1StateProblem()`), and as a
+ * problem is reported two ways, by the same words: as a syntax error when an
+ * FVJ1 state is read (`FabrivalSyntaxError.fvj1StateProblem()`), and as a
  * runtime error when such an instance is written as FVJ1
- * (`FabrivalRuntimeError.fvj1BadPayload()`) or hashed
- * (`FabrivalRuntimeError.hashBadPayload()`). The check itself is
+ * (`FabrivalRuntimeError.fvj1BadPayload()`). The check itself is
  * `StandardInstanceTag`'s, which makes a problem with the static factory for
  * its situation and never writes message text. Instances are frozen.
  */
@@ -181,8 +180,7 @@ export class StandardPayloadProblem {
   }
 
   /**
-   * A payload of the wrong type: not the `int` or the `record` the tag
-   * takes.
+   * A payload of the wrong type: not the `record` the tag takes.
    *
    * @param {string} tag The tag.
    * @param {string} expectedTypeName The type the payload must have.

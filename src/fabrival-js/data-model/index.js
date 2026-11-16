@@ -8,6 +8,7 @@ export { FabricHash } from '#x/FabricHash';
 export { FabricInstance } from '#x/FabricInstance';
 export { FabricInt } from '#x/FabricInt';
 export { FabricNull } from '#x/FabricNull';
+export { FabricQuant } from '#x/FabricQuant';
 export { FabricRecord } from '#x/FabricRecord';
 export { FabricString } from '#x/FabricString';
 export { FabricSymbol } from '#x/FabricSymbol';

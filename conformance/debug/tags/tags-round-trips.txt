@@ -242,3 +242,32 @@ $ fvi --no-read --write-format=debug --load-from=indented-11.flan
 
 $ fvi --no-read --write-format=debug:compact --load-from=compact-11.flan
 -- < compact-11.flan
+
+#
+# A `quant` unit outside the tag syntax, quoted where the unquoted syntax does
+# not fit, as a hash tag is.
+#
+
+indented-12.flan:
+[
+  #quant["abc def": 1],
+  #quant[a.b: -0.],
+  #T@1(#quant["": nan])
+]
+--
+
+compact-12.flan:
+[#quant["abc def":1],#quant[a.b:-0.],#T@1(#quant["":nan])]
+--
+
+$ fvi --no-read --write-format=debug:compact --load-from=indented-12.flan
+-- < compact-12.flan
+
+$ fvi --no-read --write-format=debug --load-from=compact-12.flan
+-- < indented-12.flan
+
+$ fvi --no-read --write-format=debug --load-from=indented-12.flan
+-- < indented-12.flan
+
+$ fvi --no-read --write-format=debug:compact --load-from=compact-12.flan
+-- < compact-12.flan

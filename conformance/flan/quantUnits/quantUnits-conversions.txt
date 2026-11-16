@@ -1,0 +1,57 @@
+#
+# Programs with quoted `quant` units that fit the tag syntax, and what each
+# evaluates to: the unit is the symbol of the string's content, so FVAL1 writes
+# it, unquoted. FVAL1 itself has no quoted units: the same text as FVAL1 input
+# is a syntax error.
+#
+
+source-1.flan:
+#quant ["epochDay": 7]
+--
+
+$ fvi --no-read --write-format=compact --load-from=source-1.flan
+#quant[epochDay:7]
+--
+
+$ fvi --no-read --write-format=fvj1 --load-from=source-1.flan
+fvj1:{"/EpochDay@1":"Bw"}
+--
+
+$ fvi < source-1.flan
+--
+stderr:
+fvi: stdin:1:9: Quant unit `"epochDay"` is outside the FVAL1 tag syntax.
+--
+exit 1
+
+source-2.flan:
+#quant ["a.b@1": -0.0]
+--
+
+$ fvi --no-read --write-format=simple-indented --load-from=source-2.flan
+#quant[a.b@1: -0.]
+--
+
+$ fvi < source-2.flan
+--
+stderr:
+fvi: stdin:1:9: Quant unit `"a.b@1"` is outside the FVAL1 tag syntax.
+--
+exit 1
+
+#
+# A negative number, in a program as in FVAL1, is one number token: `-` is not
+# an operator.
+#
+
+source-3.flan:
+[#quant[x: -5], #quant[x: -infinity], #quant[x: -0b1]]
+--
+
+$ fvi --no-read --write-format=compact --load-from=source-3.flan
+[#quant[x:-5],#quant[x:-infinity],#quant[x:-1]]
+--
+
+$ fvi --write-format=compact < source-3.flan
+[#quant[x:-5],#quant[x:-infinity],#quant[x:-1]]
+--

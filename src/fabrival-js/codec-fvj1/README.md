@@ -9,7 +9,10 @@ uses) is `@this/codec-json`'s; what is FVJ1's own is the private `Fvj1Decoder`
 over that structure and the format's reserved forms. An instance under one of
 the standard instance tags is read from, and written as, the state that its
 tag's description (`@this/standard-instances`'s `StandardInstanceTag`)
-defines, which is checked on reading and on writing. The tag syntax is
+defines, which is checked on reading and on writing; and a `quant` under one
+of the standard quant units with an `int` value is read from, and written as,
+its unit's tagged state, by the unit's description (`StandardQuantUnit`
+there). The tag syntax is
 `@this/util`'s `TagSyntax`, which FVAL1 shares.
 `Fvj1Parser`'s entry points take the read options, of which `errors` is
 `located` (the default) or `minimal` (see `@this/lexer`); the decoder's errors

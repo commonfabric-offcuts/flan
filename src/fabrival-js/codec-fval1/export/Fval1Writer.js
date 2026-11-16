@@ -5,10 +5,12 @@ import {
   Base64Url, FormatLimits, Hex, StringUtil, TagSyntax
 } from '@this/util';
 
+/** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 /**
- * @typedef {(tag: string, isHash: boolean) => string} TypeTagText Function
- *   that makes the output text of a tag: an instance type tag, or a hash
- *   algorithm tag when `isHash` is `true`.
+ * @typedef {(tag: string, kind: string) => string} TypeTagText Function that
+ *   makes the output text of a tag of the given kind: `instance` for an
+ *   instance type tag, `hash` for a hash algorithm tag, or `quantUnit` for a
+ *   quant's unit.
  */
 
 /**
@@ -49,11 +51,11 @@ export class Fval1Writer {
    *   `FormatLimits.MAX_DEPTH`, what FVAL1 reads; `Infinity` for no limit, for
    *   a form that is never read back.
    * @param {TypeTagText} [tagText] Function that makes the output text of
-   *   a tag (an instance type tag or a hash algorithm tag), the only
-   *   difference in writing that the layout allows. Default FVAL1's, which
-   *   writes an instance tag only if it fits the type tag syntax, and a hash
-   *   tag only if it fits the tag syntax (both `@this/util`'s `TagSyntax`), as
-   *   itself, and throws a runtime error for any other.
+   *   a tag (an instance type tag, a hash algorithm tag, or a quant's unit),
+   *   the only difference in writing that the layout allows. Default FVAL1's,
+   *   which writes an instance tag only if it fits the type tag syntax, and a
+   *   hash tag or a unit only if it fits the tag syntax (both `@this/util`'s
+   *   `TagSyntax`), as itself, and throws a runtime error for any other.
    */
   constructor(out, maxDepth = FormatLimits.MAX_DEPTH,
       tagText = Fval1Writer.#fval1TagText) {
@@ -136,7 +138,7 @@ export class Fval1Writer {
       }
 
       case 'hash': {
-        const tag = this.#tagText(value.tag.string, true);
+        const tag = this.#tagText(value.tag.string, 'hash');
         // The encoder only reads the buffer, and does not keep it.
         const payload = Base64Url.encode(value.blob._unsafe_borrowBuffer());
         out.emit(SpanKind.KEYWORD, Fval1Writer.#BASE64_MARKER);
@@ -153,6 +155,11 @@ export class Fval1Writer {
       case 'instance': {
         Fval1Writer.#checkLevels(levels);
         this.#compactInstance(value, levels - 1);
+        break;
+      }
+
+      case 'quant': {
+        this.#quant(/** @type {FabricQuant} */ (value), false);
         break;
       }
 
@@ -238,6 +245,11 @@ export class Fval1Writer {
         break;
       }
 
+      case 'quant': {
+        this.#quant(/** @type {FabricQuant} */ (value), true);
+        break;
+      }
+
       case 'record': {
         Fval1Writer.#checkLevels(levels);
 
@@ -281,7 +293,7 @@ export class Fval1Writer {
   #indentedHash(hash, indent) {
     const out = this.#out;
 
-    const tag     = this.#tagText(hash.tag.string, true);
+    const tag     = this.#tagText(hash.tag.string, 'hash');
     // The encoder only reads the buffer, and does not keep it.
     const payload = Base64Url.encode(hash.blob._unsafe_borrowBuffer());
     const perLine = Fval1Writer.#HASH_CHARS_PER_LINE;
@@ -313,7 +325,7 @@ export class Fval1Writer {
    * @throws {FabrivalRuntimeError} Thrown if the tag cannot be written.
    */
   #instanceTagText(instance) {
-    return `#${this.#tagText(instance.tag.string, false)}`;
+    return `#${this.#tagText(instance.tag.string, 'instance')}`;
   }
 
   /**
@@ -364,6 +376,29 @@ export class Fval1Writer {
       this.#indented(payload, indent, levels);
       out.emit(SpanKind.DELIMITER, ')');
     }
+  }
+
+  /**
+   * Writes a `quant` value, always on one line: `#quant[<unit>:<value>]`,
+   * with a space after the `:` in simple indented form, as a record's `:`
+   * has.
+   *
+   * @param {FabricQuant} quant The quant.
+   * @param {boolean} spaced Whether to space after the `:`.
+   */
+  #quant(quant, spaced) {
+    const out  = this.#out;
+    const unit = this.#tagText(quant.unit.string, 'quantUnit');
+
+    out.emit(SpanKind.KEYWORD, Fval1Writer.#QUANT_MARKER);
+    out.emit(SpanKind.DELIMITER, '[');
+    out.emit(SpanKind.TYPE, unit);
+    out.emit(SpanKind.PUNCTUATION, ':');
+    if (spaced) {
+      out.emit(SpanKind.WHITESPACE, ' ');
+    }
+    this.#atom(quant.value);
+    out.emit(SpanKind.DELIMITER, ']');
   }
 
   /**
@@ -507,6 +542,9 @@ export class Fval1Writer {
    */
   static #BASE64_MARKER = '#0b64';
 
+  /** @type {string} The `#` and word with which a `quant` value is written. */
+  static #QUANT_MARKER = '#quant';
+
   /**
    * @type {number} How many bytes of a `blob` value fit on one line in
    * simple indented form: a value of this many or fewer is written on a
@@ -530,22 +568,37 @@ export class Fval1Writer {
 
   /**
    * Makes FVAL1's output text of a tag: the tag itself, if it fits the type
-   * tag syntax (an instance tag) or the tag syntax (a hash tag).
+   * tag syntax (an instance tag) or the tag syntax (a hash tag or a unit).
    *
    * @param {string} tag The tag's text, its symbol's string.
-   * @param {boolean} isHash Whether it is a hash algorithm tag (else an
-   *   instance type tag).
+   * @param {string} kind The kind of tag: `instance`, `hash`, or
+   *   `quantUnit`.
    * @returns {string} The text.
    * @throws {FabrivalRuntimeError} Thrown if the tag is outside the syntax.
    */
-  static #fval1TagText(tag, isHash) {
-    if (isHash ? TagSyntax.isTag(tag) : TagSyntax.isTypeTag(tag)) {
-      return tag;
-    }
+  static #fval1TagText(tag, kind) {
+    switch (kind) {
+      case 'instance': {
+        if (TagSyntax.isTypeTag(tag)) {
+          return tag;
+        }
+        throw FabrivalRuntimeError.fval1InstanceTagNotWritable(tag);
+      }
 
-    throw isHash
-      ? FabrivalRuntimeError.fval1HashTagNotWritable(tag)
-      : FabrivalRuntimeError.fval1InstanceTagNotWritable(tag);
+      case 'hash': {
+        if (TagSyntax.isTag(tag)) {
+          return tag;
+        }
+        throw FabrivalRuntimeError.fval1HashTagNotWritable(tag);
+      }
+
+      default: {
+        if (TagSyntax.isTag(tag)) {
+          return tag;
+        }
+        throw FabrivalRuntimeError.fval1QuantUnitNotWritable(tag);
+      }
+    }
   }
 
   /**

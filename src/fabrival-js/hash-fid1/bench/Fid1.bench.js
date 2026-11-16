@@ -10,19 +10,20 @@
  * payload (the runner's `B/char`). Then, by time per value hashed, strings
  * (`hash-fid1-strings`: short and long, of ASCII, of other characters, and
  * with unpaired surrogates) and values of a few shapes
- * (`hash-fid1-values`: the shapes of `labs`' own hashing bench, a float, and
- * a record holding a value of every type JSON has no form for and instances
- * under standard instance tags). Long runs of holes are hashed by
+ * (`hash-fid1-values`: the shapes of `labs`' own hashing bench, a float, a
+ * record holding a value of every type JSON has no form for and instances
+ * under the standard instance tags, and an array of the FVJ1 temporal values,
+ * read from FVJ1 text). Long runs of holes are hashed by
  * `array-holes-hash`, in `data-model`. No value caches
  * its hash, so each call hashes the value afresh. `scripts/dev-bench` runs
  * them; see `src/tester/bench/`.
  */
 
 import {
-  BaseFabricValue, Fabrival, FabricArray, FabricBlob, FabricBoolean,
+  Base64Url, BaseFabricValue, Fabrival, FabricArray, FabricBlob, FabricBoolean,
   FabricFloat, FabricHash, FabricInstance, FabricInt, FabricNull,
-  FabricRecord, FabricString, FabricSymbol, FabricUndefined, Fval1Parser,
-  Fval1Stringifier, TwosComplement
+  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined,
+  Fval1Parser, Fval1Stringifier, Fvj1Parser, TwosComplement
 } from '@this/fabrival';
 
 // Hashing needs the algorithms registered, which `Fabrival.init()` does, as
@@ -315,10 +316,32 @@ function labsShapes() {
 }
 
 /**
- * Makes a record holding a value of each type that JSON has no form for, and
- * an instance under each of four of the standard instance tags: two which
- * `fid1` hashes in forms of their own, and `KeyPair@1` and `Unavailable@1`,
- * which it hashes as any instance.
+ * Makes the FVJ1 text of an array of the four temporal values, a thousand of
+ * them in turn, of up to twelve bytes of state each: the same text in every
+ * build, whatever value it reads as there.
+ *
+ * @returns {string} The text.
+ */
+function fvj1TemporalText() {
+  const tags  = ['EpochNsec@1', 'EpochDay@1', 'DurationNsec@1', 'DurationDay@1'];
+  const items = [];
+
+  for (let i = 0; i < 1000; i++) {
+    const value = BigInt(i * 7919) ** BigInt(1 + (i % 4));
+    const state = Base64Url.encode(
+      TwosComplement.fromBigint((i % 2) ? -value : value));
+
+    items.push(`{"/${tags[i % 4]}":"${state}"}`);
+  }
+
+  return `fvj1:[${items.join(',')}]`;
+}
+
+/**
+ * Makes a record holding a value of each type that JSON has no form for (two
+ * `quant`s, under standard quant units, which `fid1` hashes in forms of their
+ * own), and an instance under each of the standard instance tags, `KeyPair@1`
+ * and `Unavailable@1`.
  *
  * @returns {BaseFabricValue} The value.
  */
@@ -335,9 +358,10 @@ function mixedValue() {
 
   return new FabricRecord([
     ['blob', blob],
-    ['DurationDay@1', instance('DurationDay@1', new FabricInt(7n))],
-    ['EpochNsec@1',
-      instance('EpochNsec@1', new FabricInt(1_700_000_000_000_000_000n))],
+    ['durationDay', new FabricQuant(
+      new FabricSymbol('durationDay'), new FabricInt(7n))],
+    ['epochNsec', new FabricQuant(new FabricSymbol('epochNsec'),
+      new FabricInt(1_700_000_000_000_000_000n))],
     ['hash', new FabricHash(new FabricSymbol('fid1'), blob)],
     ['holes', holes.build()],
     ['instance', instance('Point@1', valueOf({ x: 1, y: 2 }))],
@@ -366,7 +390,8 @@ const VALUES = Object.freeze([
   valuesInput('medium-record', () => [labsShapes().medium]),
   valuesInput('large-tree', () => [labsShapes().tree]),
   valuesInput('float', () => [42.5]),
-  valuesInput('mixed', () => [mixedValue()])
+  valuesInput('mixed', () => [mixedValue()]),
+  valuesInput('temporal', () => [Fvj1Parser.parseOne(fvj1TemporalText())])
 ]);
 
 /**

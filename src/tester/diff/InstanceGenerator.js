@@ -1,15 +1,16 @@
 import { BaseGenerator } from './BaseGenerator.js';
 
 /**
- * Generator of `instance`s: under each of the six standard instance tags
+ * Generator of `instance`s: under each of the two standard instance tags
  * with valid and malformed payloads, under tags of other types with each
- * payload form, and the malformed forms beside them.
+ * payload form, and the malformed forms beside them. (The instances under the
+ * FVJ1 tags of the standard quant units are `QuantGenerator`'s.)
  */
 export class InstanceGenerator extends BaseGenerator {
   /** Constructs an instance. */
   constructor() {
     super('instances',
-      '`instance`s of the six standard tags, with valid and malformed '
+      '`instance`s of the two standard tags, with valid and malformed '
       + 'payloads, and of other tags');
     Object.freeze(this);
   }
@@ -17,18 +18,6 @@ export class InstanceGenerator extends BaseGenerator {
   /** @override */
   _impl_fixed() {
     const result = [];
-
-    for (const tag of ['EpochNsec', 'EpochDay', 'DurationNsec', 'DurationDay']) {
-      for (const payload of [
-        '0', '-1', '1700000000000000000', String(2n ** 64n), String(-(2n ** 200n))
-      ]) {
-        result.push(this._prot_item('instance', `#${tag}@1(${payload})`));
-      }
-
-      for (const payload of ['"x"', '1.5', 'null', '[1]', '{a: 1}']) {
-        result.push(this._prot_item('any', `#${tag}@1(${payload})`));
-      }
-    }
 
     const key = 'privateKey: #0x[9d61], publicKey: #0x[d75a]';
 
@@ -84,11 +73,10 @@ export class InstanceGenerator extends BaseGenerator {
 
   /** @override */
   _impl_seeded(random) {
-    const tag = random.pick(['EpochNsec', 'EpochDay', 'DurationNsec',
-      'DurationDay']);
+    const tag  = random.pick(['Foo@1', 'com.example.Thing@2', 'KeyPair@1']);
     const sign = random.pick(['', '-']);
 
     return this._prot_item('instance',
-      `#${tag}@1(${sign}${random.digits(random.inRange(1, 30))})`);
+      `#${tag}(${sign}${random.digits(random.inRange(1, 30))})`);
   }
 }

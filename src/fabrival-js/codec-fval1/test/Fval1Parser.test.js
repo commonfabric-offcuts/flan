@@ -1,8 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash,
-  FabricInstance, FabricInt, FabricNull, FabricRecord, FabricString,
-  FabricSymbol, FabricUndefined
+  FabricInstance, FabricInt, FabricNull, FabricQuant, FabricRecord,
+  FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
 import { FormatLimits } from '@this/util';
@@ -436,6 +436,65 @@ describe('`blob` and `hash` values', () => {
     expect(readSplit('#0b64[fid1 /* c */ : AQI]')).toBe('#0b64[fid1:AQI]');
     expect(readSplit('#0b64[fid1 /* c */ AQI]')).toBe('#0x[7e27750102]');
     expect(readSplit('#0x[a.b@1\n:01]')).toBe('#0b64[a.b@1:AQ]');
+  });
+});
+
+describe('`quant` values', () => {
+  const quant = (unit, value) => new FabricQuant(new FabricSymbol(unit),
+    (typeof value === 'bigint') ? new FabricInt(value) : new FabricFloat(value));
+
+  test.each`
+    text                                  | unit                     | value
+    ${'#quant[epochDay: 7]'}              | ${'epochDay'}            | ${7n}
+    ${'#quant [ epochDay : 0x7 ]'}        | ${'epochDay'}            | ${7n}
+    ${'#quant/*c*/[//c\nx/*c*/:/*c*/-5]'} | ${'x'}                   | ${-5n}
+    ${'#quant[x: 7.]'}                    | ${'x'}                   | ${7}
+    ${'#quant[x: -0.0]'}                  | ${'x'}                   | ${-0}
+    ${'#quant[x: nan]'}                   | ${'x'}                   | ${NaN}
+    ${'#quant[x: -infinity]'}             | ${'x'}                   | ${-Infinity}
+    ${'#quant[x: +1_000]'}                | ${'x'}                   | ${1000n}
+    ${'#quant[com.example.Furlong@2: 3]'} | ${'com.example.Furlong@2'} | ${3n}
+    ${'#quant[quant: 0]'}                 | ${'quant'}               | ${0n}
+  `('reads $text', ({ text, unit, value }) => {
+    expect(Fval1Parser.parseOne(text).equals(quant(unit, value))).toBe(true);
+    expect(Fval1Parser.parseOne(text.split('')[Symbol.iterator]())
+      .equals(quant(unit, value))).toBe(true);
+  });
+
+  test('reads `#quant@1` and `#quant.x@1` as instances', () => {
+    expect(Fval1Parser.parseOne('#quant@1(1)').typeName).toBe('instance');
+    expect(Fval1Parser.parseOne('#quant.x@1(1)').typeName).toBe('instance');
+  });
+
+  test('reads a `quant` as no level of nesting', () => {
+    const MAX  = FormatLimits.MAX_DEPTH;
+    const text = `${'['.repeat(MAX)}#quant[x: 1]${']'.repeat(MAX)}`;
+
+    expect(compact(text)).toBe(text.replace('#quant[x: 1]', '#quant[x:1]'));
+  });
+
+  test.each`
+    text                         | message
+    ${'#quant'}                  | ${'1:7: Expected `[`.'}
+    ${'#quant(1)'}               | ${'1:7: Unexpected token `(`; expected `[`.'}
+    ${'#quant []'}               | ${'1:9: Unexpected token `]`; expected a unit.'}
+    ${'#quant[x]'}               | ${'1:9: Unexpected token `]`; expected `:`.'}
+    ${'#quant[x:]'}              | ${'1:10: Unexpected token `]`; expected a number.'}
+    ${'#quant[x: 1 2]'}          | ${'1:13: Unexpected token `2`; expected `]`.'}
+    ${'#quant[x: "1"]'}          | ${'1:11: Unexpected token `"1"`; expected a number.'}
+    ${'#quant[x: true]'}         | ${'1:11: Unexpected token `true`; expected a number.'}
+    ${'#quant[x: (1)]'}          | ${'1:11: Unexpected token `(`; expected a number.'}
+    ${'#quant[(x): 1]'}          | ${'1:8: Unexpected token `(`; expected a unit.'}
+    ${'#quant["x": 1]'}          | ${'1:8: Quant unit `"x"` is outside the FVAL1 tag syntax.'}
+    ${'#quant[a.b: 1]'}          | ${'1:8: Quant unit `a.b` is outside the FVAL1 tag syntax.'}
+    ${'#quant[x@0: 1]'}          | ${'1:8: Invalid tag version: `x@0`.'}
+    ${'#quant[x: 007]'}          | ${'1:11: Invalid number: `007`.'}
+    ${'#quant[x: 1e400]'}        | ${'1:11: Number out of range: `1e400`.'}
+    ${'# quant[x: 1]'}           | ${'1:2: Expected a tag.'}
+    ${'#Quant[x: 1]'}            | ${'1:2: Instance tag `Quant` is outside the FVAL1 type tag syntax.'}
+  `('throws a syntax error for $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
   });
 });
 

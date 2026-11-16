@@ -21,9 +21,8 @@ each type's page lists.
 Contents:
 
 * The type pages, listed under [Types](#types).
-* [Standard instance tags](./standard-instance-tags.md): the six tags of the
-  `labs` data model whose instances FVJ1, and for four of them `fid1`, give
-  forms of their own.
+* [Standard instance tags](./standard-instance-tags.md): the two tags of the
+  `labs` data model whose instances FVJ1 gives forms of its own.
 * [Hashing](./hashing.md): `.hash` and `.hashUsing()`, and the hash
   algorithms.
 
@@ -51,6 +50,7 @@ Contents:
 * [`instance`](instance.md) -- `#MyType@123 { x: 876 }`
 * [`int`](int.md) -- `76543`
 * [`null`](null.md) -- `null`
+* [`quant`](quant.md) -- `#quant[durationNsec: 123123456]`
 * [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
 * [`string`](string.md) -- `"I am stringy!"`
 * [`symbol`](symbol.md) -- `@MySymbol`
@@ -64,13 +64,15 @@ Taken together, these cover:
 * Further territory available in JavaScript: `blob`, `int` (arbitrary
   precision; equivalent to JavaScript `bigint`), `symbol`, and `undefined`.
 * A general `instance` type, which is meant to be a catch-all for type-tagged
-  data (which isn't mistaken for any other type), and a `hash` type for the
-  common special case of a tagged digest.
-* Through `instance`, the other kinds of value of the Fabric data model (the
-  temporal quantities, key pairs, and markers of unavailable data), each as
-  an instance under one of the [standard instance
-  tags](standard-instance-tags.md): `#EpochDay@1(20000)`,
-  `#Unavailable@1 { reason: "pending" }`.
+  data (which isn't mistaken for any other type), a `hash` type for the
+  common special case of a tagged digest, and a `quant` type for a number
+  with a unit.
+* The other kinds of value of the Fabric data model: the temporal quantities,
+  each as a `quant` under one of the [standard quant
+  units](quant.md#overview-and-semantics) (`#quant[epochDay: 20000]`), and
+  key pairs and markers of unavailable data, each as an instance under one of
+  the [standard instance tags](standard-instance-tags.md)
+  (`#Unavailable@1 { reason: "pending" }`).
 
 Other sensible basic types may be added over time. See
 [Future types](#future-types) below.
@@ -133,9 +135,10 @@ not.
 ### Tags
 
 A **tag** names a kind of thing: the tag of an [`instance`](instance.md)
-names the type of its payload, and the tag of a [`hash`](hash.md) names the
-algorithm that made it. Both are written in the **tag syntax** of the data
-model's interchange formats, `(<prefix>.)*<name>(@<version>)?`:
+names the type of its payload, the tag of a [`hash`](hash.md) names the
+algorithm that made it, and the unit of a [`quant`](quant.md) is a tag that
+names a unit. All are written in the **tag syntax** of the data model's
+interchange formats, `(<prefix>.)*<name>(@<version>)?`:
 
 ```
 tag       ::= component ("@" version)?                (at most 10 components)
@@ -155,7 +158,7 @@ component ::= alpha (alpha | digit)*                  (at most 100 characters)
   `widget@1`, `quote@1`, and `com.example.Widget@2` are type tags, while
   `Widget`, `widget`, and `fid1` are not. An instance's tag is a type tag; a
   hash's algorithm tag names an algorithm rather than a type, and needs no
-  version.
+  version, nor does a `quant`'s unit.
 * A tag is a token: no whitespace or comment anywhere in it, and no empty
   component. So `a .b`, `a. b`, `a..b`, `.a`, `a.`, and `a@1.b` are all syntax
   errors, as are `a.1`, `Abc@0`, and `Abc@01`, in Flan too.
@@ -170,11 +173,12 @@ component ::= alpha (alpha | digit)*                  (at most 100 characters)
 * Text past a limit is outside the syntax, like any other text that does not
   fit it: a syntax error where it is read unquoted, and written quoted where
   a quoted form exists, as for a long symbol or record key. FVAL1 cannot
-  write an instance or hash whose tag is past a limit.
+  write an instance, hash, or `quant` whose tag is past a limit.
 * A tag is never quoted in FVAL1, which reads and writes an instance only if
-  its tag is a type tag, and a hash only if its tag is in the tag syntax.
-  [Flan](../flan/README.md) reads broader tags in a program's literals, as the
-  [`instance`](instance.md#flan-syntax) and [`hash`](hash.md#flan-syntax) pages
+  its tag is a type tag, and a hash or a `quant` only if its tag is in the
+  tag syntax. [Flan](../flan/README.md) reads broader tags in a program's
+  literals, as the [`instance`](instance.md#flan-syntax),
+  [`hash`](hash.md#flan-syntax), and [`quant`](quant.md#flan-syntax) pages
   describe: any quoted tag, and an unquoted tag with prefixes and no version,
   though not an unquoted instance tag that is a single identifier with no
   version. FVAL1 cannot write a value with such a tag, and the
@@ -218,12 +222,13 @@ tag that departs from a convention like any other.
   with a version is still a type tag, and may reach an interchange format.
   This implementation's use of the prefix is
   [the `core.` namespace](instance.md#the-core-namespace).
-* Six of the data model's type tags, the [standard instance
-  tags](standard-instance-tags.md) (`EpochNsec@1`, `EpochDay@1`,
-  `DurationNsec@1`, `DurationDay@1`, `KeyPair@1`, and `Unavailable@1`), name
-  kinds of value that are instances here. FVJ1, and for four of them the
-  `fid1` hash, give an instance under one of them a form of its own; to every
-  other format, and to Flan, they are tags like any other.
+* Two of the data model's type tags, the [standard instance
+  tags](standard-instance-tags.md) (`KeyPair@1` and `Unavailable@1`), name
+  kinds of value that are instances here, which FVJ1 gives a form of its own.
+  Four more, `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and
+  `DurationDay@1`, are FVJ1's forms of the [standard quant
+  units](quant.md#overview-and-semantics). To every other format, and to
+  Flan, all six are tags like any other.
 
 ## Accessors
 
@@ -243,7 +248,8 @@ runtime error. An accessor means the same wherever it applies:
   them, ordered or not: a record, an array, a string, or a `blob`.
 * `.tag` and `.payload` are the parts of an instance, and the other types
   that have parts get them through accessors named for the parts (a `hash`'s
-  `.tag` and `.blob`, a `symbol`'s `.string`).
+  `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s
+  `.string`).
 
 Every accessor yields a value, so a step can always be followed by another.
 
@@ -253,7 +259,7 @@ Every type has these three:
 
 * `.type` -- The name of the value's type, as a [`symbol`](symbol.md): one of
   `@array`, `@blob`, `@boolean`, `@float`, `@hash`, `@instance`, `@int`,
-  `@null`, `@record`, `@string`, `@symbol`, or `@undefined`. `.type.string`
+  `@null`, `@quant`, `@record`, `@string`, `@symbol`, or `@undefined`. `.type.string`
   gets the name as a string. The type of an instance is `@instance` and not
   its tag.
 * `.hash` -- The value's hash under the default hash algorithm, as a `hash`
@@ -279,6 +285,7 @@ default algorithm, and how each algorithm hashes each type.
 | `instance`     |         |           |         | `.tag`, `.payload`    |
 | `int`          |         |           |         |                       |
 | `null`         |         |           |         |                       |
+| `quant`        |         |           |         | `.unit`, `.value`     |
 | `record`       | yes     |           | yes     |                       |
 | `string`       | yes     | yes       | yes     | `.displayWidth`       |
 | `symbol`       |         |           |         | `.string`             |

@@ -73,7 +73,9 @@ syntax error, since `/x.y` is not a type tag, while
 `/x.y`.
 
 The standard types and their states, exactly as the wire format defines them.
-Six of them stand for a type of this data model; the other six are the
+Ten of them stand for a type of this data model: four of those are the forms
+of a [`quant`](../data-model/quant.md) under the [standard quant
+units](../data-model/quant.md#overview-and-semantics). The other two are the
 [standard instance tags](../data-model/standard-instance-tags.md), which read
 as an instance under the tag, its payload made from the state:
 
@@ -85,15 +87,14 @@ as an instance under the tag, its payload made from the state:
 | `BigInt@1` | base64url of the minimal two's-complement big-endian bytes | `int` |
 | `Bytes@1` | base64url, possibly empty | `blob` |
 | `Hash@1` | `{"tag":<string>,"hash":<base64url>}`, the tag in the [tag syntax](../data-model/README.md#tags) and the hash possibly empty | `hash` |
-| `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` | as `BigInt@1` | `instance` under the tag, with the `int` as its payload |
+| `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1` | as `BigInt@1` | `quant` of the unit `epochNsec`, `epochDay`, `durationNsec`, or `durationDay` respectively, with the `int` as its value |
 | `KeyPair@1` | `{"algorithm":<non-empty string>,"publicKey":{"/Bytes@1":<base64url>},"privateKey":{"/Bytes@1":<base64url>}}` | `instance` under the tag, with the state, read as any instance's, as its payload: a record of `algorithm` as a `string` and `publicKey` and `privateKey` as `blob`s |
 | `Unavailable@1` | `{"reason":<string>}`, with `"errorKind"` exactly when the reason is `"error"` and `"message"` only then and optionally, each a string; the vocabularies are those of the [standard instance tag](../data-model/standard-instance-tags.md#unavailable1) | `instance` under the tag, with the state, read as any instance's, as its payload: a record of `string`s |
 
-In FVJ1, the state of `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, or
-`DurationDay@1` is no level of [nesting](../limits.md#nesting-depth), as no
-standard type's state is. In FVAL1, the instance read from it is a level. The
-state of a `KeyPair@1` or `Unavailable@1` is read as any instance's payload
-is, so that the instance and its record are two levels, in FVJ1 as in FVAL1,
+The state of a standard type is no level of
+[nesting](../limits.md#nesting-depth), and neither is the value read from
+one, a `quant` included. The state of a `KeyPair@1` or `Unavailable@1` is
+read as any instance's payload is, so that the instance and its record are two levels, in FVJ1 as in FVAL1,
 and each key of a key pair, a `Bytes@1`, is none.
 
 A state of the wrong shape (a string where an object is required, a number where
@@ -119,7 +120,7 @@ A base64url state is RFC 4648 section 5 text, with these rules:
 * The bits the characters carry past the last whole byte must be zero: `AQ` is
   the one spelling of the byte `0x01`, and `AR` is a syntax error.
 
-An integer state (`BigInt@1`, and the counts of `EpochNsec@1`, `EpochDay@1`,
+An integer state (`BigInt@1`, and the values of `EpochNsec@1`, `EpochDay@1`,
 `DurationNsec@1`, and `DurationDay@1`) is the base64url of
 the value's minimal two's-complement big-endian bytes: at least one byte, and
 with no leading `0x00` or `0xff` byte the sign does not need. `AAA` (`00 00`),
@@ -184,7 +185,7 @@ that specification requires, not a preference.
 | `record`, no key beginning with `/` | a JSON object |
 | `record`, some key beginning with `/`, and every value in it (recursively) a `null`, boolean, string, finite non-negative-zero float, record, or hole-free array | `{"/quote":<the record as plain JSON>}` |
 | `record`, some key beginning with `/`, otherwise | `{"/object":<the record as a JSON object, values written normally>}` |
-| `instance` under `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, or `DurationDay@1` | `{"/<tag>":<base64url>}`, the `int` payload's integer state, unpadded |
+| `quant` of unit `epochNsec`, `epochDay`, `durationNsec`, or `durationDay`, with an `int` value | `{"/EpochNsec@1":<base64url>}` and so on, the unit's tag and the `int` value's integer state, unpadded |
 | `instance` under `KeyPair@1` or `Unavailable@1` | `{"/<tag>":<payload>}`, as for any other instance, so that each `blob` is a `Bytes@1` |
 | any other `instance` | `{"/<tag>":<payload>}` |
 
@@ -196,12 +197,16 @@ those escapes and as `\u00xx` (lowercase hex) otherwise; a lone surrogate as
 U+2028, as itself.
 
 An instance can be written only if its tag is a type tag by the rule above and
-is not one of the six standard types in the second table that stand for another
-type, and a hash only if its algorithm tag is in the tag syntax. An instance
-under a standard instance tag can be written only if its payload is one the [tag
-takes](../data-model/standard-instance-tags.md). Writing any other instance or
-hash (or a value containing one) is a [runtime
-error](../flan/errors.md#fvj1-encoding-errors). An instance FVAL1 can write,
+is not one of the ten standard types in the second table that stand for another
+type, a hash only if its algorithm tag is in the tag syntax, and a `quant` only
+if its unit is one of the [standard quant
+units](../data-model/quant.md#overview-and-semantics) and its value is an
+`int`. An instance under a standard instance tag can be written only if its
+payload is one the [tag takes](../data-model/standard-instance-tags.md).
+Writing any other instance, hash, or `quant` (or a value containing one) is a
+[runtime error](../flan/errors.md#fvj1-encoding-errors). So `#EpochDay@1(7)`,
+an instance, is an error to write, since FVJ1's `EpochDay@1` is the form of
+`#quant[epochDay: 7]`, and FVJ1 never reads an instance under that tag. An instance FVAL1 can write,
 FVJ1 can too, but for those cases: `#com.example.Widget@2(1.)` is written as
 `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.)` as `fvj1:{"/quote@1":1}`,
 a type tag rather than the escape. A tag outside the rule is an error: one with

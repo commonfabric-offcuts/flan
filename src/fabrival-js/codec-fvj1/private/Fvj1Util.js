@@ -1,4 +1,6 @@
-import { StandardInstanceTag } from '@this/standard-instances';
+import {
+  StandardInstanceTag, StandardQuantUnit
+} from '@this/standard-instances';
 import { Base64Url, Base64UrlProblem } from '@this/util';
 
 /**
@@ -17,19 +19,22 @@ export class Fvj1Util {
   static PREFIX = 'fvj1:';
 
   /**
-   * @type {Map<string, ?StandardInstanceTag>} The standard type tags, each
-   * mapped to what it is here, so that one lookup sorts an instance's tag:
-   * a standard instance tag, to its description; and a tag which stands for
-   * another of this implementation's types (`Bytes@1`, for a `blob`), to
-   * `null`, since an instance may not carry one of those.
+   * @type {Map<string, ?(StandardInstanceTag|StandardQuantUnit)>} The
+   * standard type tags, each mapped to what it is here, so that one lookup
+   * sorts an instance's tag: a standard instance tag, to its description; the
+   * tag of a standard quant unit, to the unit's description, since an
+   * instance may not carry one of those; and a tag which stands for another
+   * of this implementation's types (`Bytes@1`, for a `blob`), to `null`,
+   * since an instance may not carry one of those either.
    */
   static STANDARD_TAGS = new Map(
-    /** @type {Array<[string, ?StandardInstanceTag]>} */ ([
+    /** @type {Array<[string, ?(StandardInstanceTag|StandardQuantUnit)]>} */ ([
       ...[
         'BigInt@1', 'Bytes@1', 'Hash@1', 'SpecialNumber@1', 'Symbol@1',
         'Undefined@1'
       ].map((tag) => [tag, null]),
-      ...StandardInstanceTag.ALL.map((standard) => [standard.tag, standard])
+      ...StandardInstanceTag.ALL.map((standard) => [standard.tag, standard]),
+      ...StandardQuantUnit.ALL.map((standard) => [standard.fvj1Tag, standard])
     ]));
 
   /**

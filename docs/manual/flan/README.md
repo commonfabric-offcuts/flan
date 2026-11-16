@@ -53,11 +53,13 @@ chapter specifies them. The additions:
   identifier is written this way.
 * **`[]` as a method.** The bracket form is not an operation of its own: `a[k]`
   is another way to write `a."[]"(k)`, a call of the method named `[]`.
-* **Tags beyond the tag rule.** An instance or hash tag in a literal may be
-  outside its FVAL1 [tag syntax](../data-model/README.md#tags), unquoted or
-  quoted (`#core.Globals {}`, `#"widget"(1)`, `#"Odd Tag"(1)`), as the
-  [`instance`](../data-model/instance.md#flan-syntax) and
-  [`hash`](../data-model/hash.md#flan-syntax) pages describe. Such a value is
+* **Tags beyond the tag rule.** An instance or hash tag, or a `quant` unit,
+  in a literal may be outside its FVAL1
+  [tag syntax](../data-model/README.md#tags), unquoted or quoted
+  (`#core.Globals {}`, `#"widget"(1)`, `#"Odd Tag"(1)`, `#quant["a b": 1]`),
+  as the [`instance`](../data-model/instance.md#flan-syntax),
+  [`hash`](../data-model/hash.md#flan-syntax), and
+  [`quant`](../data-model/quant.md#flan-syntax) pages describe. Such a value is
   a value like any other, but FVAL1 cannot write it; the
   [`debug` form](../formats/debug.md) can.
 * **Constructions.** Inside a compound literal, a parenthesized expression
@@ -109,9 +111,9 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the
   `fval1:` format prefix (writing one is a syntax error). The value syntax here
-  is Flan's, which is FVAL1's with one extension: an instance or hash tag may be
-  outside its FVAL1 syntax, quoted or unquoted (`#"Odd Tag"(1)`, `#"widget"(1)`,
-  `#core.Globals {}`), as the
+  is Flan's, which is FVAL1's with one extension: an instance or hash tag, or a
+  `quant` unit, may be outside its FVAL1 syntax, quoted or unquoted
+  (`#"Odd Tag"(1)`, `#"widget"(1)`, `#core.Globals {}`), as the
   [`instance`](../data-model/instance.md#flan-syntax) page describes. In FVAL1
   input, such tags are a syntax error. A bare word is not a reference inside a
   literal, so `[value]` is a syntax error, as it is in any FVAL text; a
@@ -139,7 +141,8 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   [standard instance tag](../data-model/standard-instance-tags.md) as under
   any other.
 * Nothing else in a literal is a value position: not the digits of a `blob` or
-  `hash` value (`#0x[fid1: (b)]` is a syntax error), and not the text of a
+  `hash` value (`#0x[fid1: (b)]` is a syntax error), not the unit or the
+  number of a `quant` (`#quant[x: (n)]` is a syntax error), and not the text of a
   string or of a quoted symbol or tag (a string has no interpolation). A part is
   a single expression in parentheses, just as a parenthesized base is, so it may
   refer to variables, have steps, and hold parentheses and constructions of its
@@ -151,7 +154,7 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   expression's result, and the steps after the `)` apply to that:
   `(value["a"]).length`, `((1)).type`. Inside the parentheses, a variable is the
   reference it is anywhere else. A `(` always opens a parenthesized expression;
-  an instance, a `blob` value, and a `hash` value begin with a `#`, so a lone
+  an instance and a `blob`, `hash`, or `quant` value begin with a `#`, so a lone
   `[` always begins an array. A `/` begins nothing but a comment.
 * Steps after a literal apply to the literal's value, as a whole: after an
   instance with an array or record payload, a step applies to the instance,
@@ -423,9 +426,9 @@ FVAL1 chapter. `identifier`, `string`, `int`, and `value` are those of
 FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
 `value`, except that within it the productions below from `element` on are
 Flan's own, in place of FVAL1's: an array's `element` and `hole`, a record's
-`property`, `instance`, `formPayload`, and `hash`, and `tag`, which in Flan is
-the tag of both an instance and a hash, in place of FVAL1's `typeTag` and
-`tag`. Each adds `part`, a parenthesized expression, at a value position;
+`property`, `instance`, `formPayload`, `hash`, and `quant`, and `tag`, which in
+Flan is the tag of an instance and of a hash and a `quant`'s unit, in place of
+FVAL1's `typeTag` and `tag`. Each adds `part`, a parenthesized expression, at a value position;
 `property` also takes `"void"` as its value, a `void` entry; and
 `formPayload`, an instance's payload, takes an `expression` between its
 parentheses.
@@ -447,14 +450,16 @@ property       ::= (recordKey | part) ":" (value | part | "void")
 instance       ::= "#" (tag | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
 hash           ::= "#" base "[" tag ":" byteDigits "]"
+quant          ::= "#" "quant" "[" tag ":" number "]"
 tag            ::= (component ".")* component ("@" version)? | string
 
 a[k]  is defined as  a."[]"(k)
 ```
 
-Here `recordKey`, `component`, `version`, `base`, and `byteDigits` are FVAL1's,
-and so are `array` and `record`, made of the `element` and `property` above. As
-in FVAL1, an instance's tag immediately follows its `#`. A `literal` with any
+Here `recordKey`, `component`, `version`, `base`, `byteDigits`, and `number`
+are FVAL1's, and so are `array` and `record`, made of the `element` and
+`property` above. As in FVAL1, an instance's tag, and the word `quant`,
+immediately follow the `#`. A `literal` with any
 `part` or `void` entry in it, at any depth, is a construction, and so is an
 `instance` whose `formPayload` expression is anything other than a `literal`
 with no steps (which is the value it denotes, as in FVAL1).

@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
   FabricGlobals, FabricHash, FabricInstance, FabricInt, FabricNull,
-  FabricRecord, FabricString, FabricSymbol, FabricUndefined
+  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -31,6 +31,7 @@ const arr    = (...items) => {
 };
 const rec    = (entries) => new FabricRecord(Object.entries(entries));
 const inst   = (tag, payload) => new FabricInstance(sym(tag), payload);
+const quant  = (unit, value) => new FabricQuant(sym(unit), value);
 const keyPairInstance = (algorithm, publicKey, privateKey) => inst('KeyPair@1',
   rec({ algorithm: str(algorithm), privateKey, publicKey }));
 /**
@@ -77,8 +78,8 @@ describe('Fid1', () => {
     ${'7.6'}  | ${str('hello')}                                                  | ${'24 05 68 65 6c 6c 6f'}
     ${'7.7'}  | ${str('')}                                                       | ${'24 00'}
     ${'7.8'}  | ${FabricUndefined.INSTANCE}                                      | ${'21'}
-    ${'7.9'}  | ${inst('EpochNsec@1', int(0n))}                                  | ${'27 01 00'}
-    ${'7.10'} | ${inst('EpochDay@1', int(42n))}                                  | ${'28 01 2a'}
+    ${'7.9'}  | ${quant('epochNsec', int(0n))}                                   | ${'27 01 00'}
+    ${'7.10'} | ${quant('epochDay', int(42n))}                                   | ${'28 01 2a'}
     ${'7.11'} | ${new FabricHash(sym('fid1'), blob(0xde, 0xad, 0xbe, 0xef))}     | ${'29 24 04 66 69 64 31 04 de ad be ef'}
     ${'7.13'} | ${keyPairInstance('Ed25519', blob(0xde, 0xad), blob(0xbe, 0xef, 0x01))} | ${'12 24 09 4b 65 79 50 61 69 72 40 31 11 24 09 61 6c 67 6f 72 69 74 68 6d 24 07 45 64 32 35 35 31 39 24 0a 70 72 69 76 61 74 65 4b 65 79 25 03 be ef 01 24 09 70 75 62 6c 69 63 4b 65 79 25 02 de ad 00'}
     ${'7.14'} | ${arr(float(1), hole(), float(3))}                                | ${'10 23 3f f0 00 00 00 00 00 00 01 01 23 40 08 00 00 00 00 00 00 00'}
@@ -89,8 +90,8 @@ describe('Fid1', () => {
     ${'7.18'} | ${arr(float(1), FabricNull.INSTANCE, float(3))}                  | ${'10 23 3f f0 00 00 00 00 00 00 20 23 40 08 00 00 00 00 00 00 00'}
     ${'7.20'} | ${unavailableInstance('error', 'network', 'boom')}               | ${'12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 09 65 72 72 6f 72 4b 69 6e 64 24 07 6e 65 74 77 6f 72 6b 24 07 6d 65 73 73 61 67 65 24 04 62 6f 6f 6d 24 06 72 65 61 73 6f 6e 24 05 65 72 72 6f 72 00'}
     ${'7.20'} | ${unavailableInstance('pending')}                                | ${'12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 06 72 65 61 73 6f 6e 24 07 70 65 6e 64 69 6e 67 00'}
-    ${'7.22'} | ${inst('DurationNsec@1', int(42n))}                              | ${'2e 01 2a'}
-    ${'7.23'} | ${inst('DurationDay@1', int(7n))}                                | ${'2f 01 07'}
+    ${'7.22'} | ${quant('durationNsec', int(42n))}                               | ${'2e 01 2a'}
+    ${'7.23'} | ${quant('durationDay', int(7n))}                                 | ${'2f 01 07'}
   `('produces the stream of example $section', ({ value, expected }) => {
     expect(stream(value)).toBe(expected);
   });
@@ -176,14 +177,69 @@ describe('Fid1', () => {
     expect(() => Fid1.hash(null)).toThrow(FabrivalArgumentError);
   });
 
-  test('hashes an instance under a standard instance tag in its tag\'s form, not as an instance', () => {
-    expect(stream(inst('DurationDay@1', int(-1n)))).toBe('2f 01 ff');
-    expect(stream(arr(inst('EpochNsec@1', int(1n))))).toBe('10 27 01 01 00');
-    // Any other tag, the other standard types' included, is an instance's.
+  test('hashes a `quant` under a standard quant unit with an `int` value in its unit\'s form', () => {
+    expect(stream(quant('durationDay', int(-1n)))).toBe('2f 01 ff');
+    expect(stream(quant('epochNsec', int(1n)))).toBe('27 01 01');
+    expect(stream(arr(quant('epochNsec', int(1n))))).toBe('10 27 01 01 00');
+    expect(stream(quant('durationNsec', int(128n)))).toBe('2e 02 00 80');
+  });
+
+  test.each`
+    value                                         | expected
+    ${quant('epochDay', float(7))}                | ${'30 24 08 65 70 6f 63 68 44 61 79 23 40 1c 00 00 00 00 00 00'}
+    ${quant('epochDay', float(NaN))}              | ${'30 24 08 65 70 6f 63 68 44 61 79 23 7f f8 00 00 00 00 00 00'}
+    ${quant('epochDay@1', int(7n))}               | ${'30 24 0a 65 70 6f 63 68 44 61 79 40 31 26 01 07'}
+    ${quant('EpochDay', int(7n))}                 | ${'30 24 08 45 70 6f 63 68 44 61 79 26 01 07'}
+    ${quant('x', int(-1n))}                       | ${'30 24 01 78 26 01 ff'}
+    ${quant('m', int(3n))}                        | ${'30 24 01 6d 26 01 03'}
+    ${quant('epochDay', float(42))}               | ${'30 24 08 65 70 6f 63 68 44 61 79 23 40 45 00 00 00 00 00 00'}
+    ${quant('x', float(0))}                       | ${'30 24 01 78 23 00 00 00 00 00 00 00 00'}
+    ${quant('x', float(-0))}                      | ${'30 24 01 78 23 80 00 00 00 00 00 00 00'}
+    ${quant('', float(Infinity))}                 | ${'30 24 00 23 7f f0 00 00 00 00 00 00'}
+    ${arr(quant('x', int(1n)), int(1n))}          | ${'10 30 24 01 78 26 01 01 26 01 01 00'}
+  `('hashes any other `quant` as its tag byte, its unit, and its value: $expected', ({ value, expected }) => {
+    expect(stream(value)).toBe(expected);
+  });
+
+  test('feeds the unit as a hash value\'s tag is fed: directly up to 64 UTF-8 bytes, and hashed past that', () => {
+    for (const unit of ['u'.repeat(64), '€'.repeat(21)]) {
+      const bytes = Utf8.encode(unit);
+
+      expect(hex(Fid1.streamOf(quant(unit, int(1n)))))
+        .toBe(`3024${hex([bytes.length])}${hex(bytes)}260101`);
+    }
+
+    for (const unit of ['u'.repeat(65), 'u'.repeat(100), '€'.repeat(22)]) {
+      const want = hex(Sha256.digest(Utf8.encode(unit)));
+
+      expect(hex(Fid1.streamOf(quant(unit, int(1n))))).toBe(`30f0${want}260101`);
+      expect(hex(Fid1.streamOf(new FabricHash(sym(unit), blob()))))
+        .toBe(`29f0${want}00`);
+    }
+  });
+
+  test('feeds a `float` value exactly as a `float` standing alone: one NaN, and a signed zero', () => {
+    // The stream of `#quant[x: <v>]` after its `30 24 01 78`.
+    const valueStream = (v) => hex(Fid1.streamOf(quant('x', v))).slice(8);
+    const otherNaN    =
+      new Float64Array(new BigUint64Array([0xfff8_0000_0000_0001n]).buffer)[0];
+
+    expect(valueStream(float(NaN))).toBe(hex(Fid1.streamOf(float(NaN))));
+    expect(valueStream(float(otherNaN))).toBe('237ff8000000000000');
+    expect(valueStream(float(-0))).toBe(hex(Fid1.streamOf(float(-0))));
+    expect(valueStream(float(-0))).toBe('238000000000000000');
+    expect(valueStream(float(0))).toBe('230000000000000000');
+  });
+
+  test('hashes an instance under any tag as an instance, the FVJ1 tags of the standard quant units included', () => {
+    expect(stream(inst('EpochDay@1', int(7n))))
+      .toBe('12 24 0a 45 70 6f 63 68 44 61 79 40 31 26 01 07');
+    expect(stream(inst('EpochDay@1', str('x'))))
+      .toBe('12 24 0a 45 70 6f 63 68 44 61 79 40 31 24 01 78');
+    expect(stream(inst('DurationNsec@1', arr())))
+      .toBe('12 24 0e 44 75 72 61 74 69 6f 6e 4e 73 65 63 40 31 10 00');
     expect(stream(inst('Bytes@1', int(1n))))
       .toBe('12 24 07 42 79 74 65 73 40 31 26 01 01');
-    expect(stream(inst('EpochDay@2', int(1n))))
-      .toBe('12 24 0a 45 70 6f 63 68 44 61 79 40 32 26 01 01');
   });
 
   test('hashes an instance under `KeyPair@1` or `Unavailable@1` as any instance, whatever its payload', () => {
@@ -191,22 +247,6 @@ describe('Fid1', () => {
       .toBe('12 24 09 4b 65 79 50 61 69 72 40 31 26 01 01');
     expect(stream(inst('Unavailable@1', rec({ x: str('') }))))
       .toBe('12 24 0d 55 6e 61 76 61 69 6c 61 62 6c 65 40 31 11 24 01 78 24 00 00');
-  });
-
-  test.each`
-    value                                  | detail
-    ${inst('EpochDay@1', str('x'))}        | ${'expected a value of type `int`; got `string`.'}
-    ${inst('EpochNsec@1', rec({}))}        | ${'expected a value of type `int`; got `record`.'}
-    ${inst('DurationNsec@1', float(1))}    | ${'expected a value of type `int`; got `float`.'}
-    ${inst('DurationDay@1', arr())}        | ${'expected a value of type `int`; got `array`.'}
-  `('throws a runtime error for an instance under a standard instance tag whose payload the tag does not take: $detail', ({ value, detail }) => {
-    const tag = value.tag.string;
-
-    for (const v of [value, arr(value), inst('T@1', value)]) {
-      expect(() => Fid1.hash(v)).toThrow(FabrivalRuntimeError);
-      expect(() => Fid1.streamOf(v))
-        .toThrow(`Cannot hash an instance tagged \`${tag}\` with \`fid1\`: ${detail}`);
-    }
   });
 
   test('hashes a `globals` as the instance it is', () => {
@@ -293,15 +333,21 @@ function referenceIntegerBytes(n) {
 }
 
 /**
- * @type {object} The tag bytes of the standard instance tags, each of which
- * takes a count, by tag, per the manual's hashing page.
+ * @type {object} The tag bytes of the standard quant units, by unit, per the
+ * manual's hashing page.
  */
-const REFERENCE_COUNT_TAGS = Object.freeze({
-  'EpochNsec@1':    0x27,
-  'EpochDay@1':     0x28,
-  'DurationNsec@1': 0x2e,
-  'DurationDay@1':  0x2f
+const REFERENCE_QUANT_UNITS = Object.freeze({
+  epochNsec:    0x27,
+  epochDay:     0x28,
+  durationNsec: 0x2e,
+  durationDay:  0x2f
 });
+
+/**
+ * @type {number} The tag byte of any other `quant`, per the manual's hashing
+ * page.
+ */
+const REFERENCE_QUANT_TAG = 0x30;
 
 /**
  * Builds the whole `fid1` byte stream of a value, the plain way, by the
@@ -400,17 +446,9 @@ function referenceStream(value) {
       }
 
       case 'instance': {
-        const tag   = v.tag.string;
-        const count = REFERENCE_COUNT_TAGS[tag];
-        const p     = v.payload;
-
-        if (count !== undefined) {
-          integer(count, p.value);
-        } else {
-          out.push(0x12);
-          text(tag);
-          walk(p);
-        }
+        out.push(0x12);
+        text(v.tag.string);
+        walk(v.payload);
         break;
       }
 
@@ -421,6 +459,22 @@ function referenceStream(value) {
 
       case 'null': {
         out.push(0x20);
+        break;
+      }
+
+      case 'quant': {
+        const unit = v.unit.string;
+        const byte = Object.hasOwn(REFERENCE_QUANT_UNITS, unit)
+          ? REFERENCE_QUANT_UNITS[unit]
+          : undefined;
+
+        if ((byte !== undefined) && (v.value.typeName === 'int')) {
+          integer(byte, v.value.value);
+        } else {
+          out.push(REFERENCE_QUANT_TAG);
+          text(unit);
+          walk(v.value);
+        }
         break;
       }
 
@@ -579,19 +633,27 @@ function generatorsOf(random) {
       }
 
       case 10: {
-        return inst('EpochNsec@1', int(integer(below(12))));
+        const units = ['epochNsec', 'epochDay', 'durationNsec', 'durationDay'];
+        return quant(units[below(units.length)], int(integer(below(12))));
       }
 
       case 11: {
-        return inst('EpochDay@1', int(integer(below(5))));
+        const units = ['epochDay', 'durationNsec', 'x', 'epochDay@1'];
+        return quant(units[below(units.length)],
+          float((random() - 0.5) * (2 ** below(80))));
       }
 
       case 12: {
-        return inst('DurationNsec@1', int(integer(below(12))));
+        return quant(text(below(70)), (random() < 0.5)
+          ? int(integer(below(12)))
+          : float(random()));
       }
 
       case 13: {
-        return inst('DurationDay@1', int(integer(below(5))));
+        const tags = ['EpochNsec@1', 'EpochDay@1', 'DurationNsec@1', 'DurationDay@1'];
+        return inst(tags[below(tags.length)], (random() < 0.5)
+          ? int(integer(below(5)))
+          : str(text(below(5))));
       }
 
       case 14: {

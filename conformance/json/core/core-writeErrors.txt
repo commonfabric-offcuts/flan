@@ -67,6 +67,13 @@ fvi: --read-value #1: Cannot write a value of type `instance` as JSON.
 --
 exit 1
 
+$ fvi --write-format=json --read-value='#quant[epochDay: 7]'
+--
+stderr:
+fvi: --read-value #1: Cannot write a value of type `quant` as JSON.
+--
+exit 1
+
 $ fvi --write-format=json --read-value='nan'
 --
 stderr:

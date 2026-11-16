@@ -145,7 +145,8 @@ between the backticks instead, so a string shows with its double quotes, as in
 `<what>` is one of the following, each used in the situation it describes:
   * `` `,` or `]` `` -- after an array element, when neither follows.
   * `` `,` or `}` `` -- after a record property, when neither follows.
-  * `` `:` `` -- after a record key, or after a hash tag which is a string.
+  * `` `:` `` -- after a record key, after a hash tag which is a string, or
+    after a `quant`'s unit.
   * `` `(`, `[`, or `{` `` -- after an instance tag, where the payload
     begins.
   * `` `)` `` -- after the payload in parentheses of an instance, in FVAL1.
@@ -172,13 +173,18 @@ between the backticks instead, so a string shows with its double quotes, as in
     `Expected an identifier.` located just past the `@`, whatever follows,
     since the name must immediately follow the `@` to be part of the
     symbol.
-  * `a number` -- where a number is required (the count in `void * <N>`).
+  * `a number` -- where a number is required: the count in `void * <N>`, and
+    the value of a `quant` (`#quant[x: "1"]`, `#quant[x: (1)]`).
+  * `a unit` -- where a `quant`'s unit is required, first inside its
+    brackets.
   * `a record key` -- where a record key is required.
   * `a tag` -- where an instance or hash tag is required. After an
     instance's `#`, it is `Expected a tag.` located just past the `#`
     whenever whitespace or a comment comes next, whatever follows, since the
     tag must immediately follow the `#` (as with the symbol case above).
-  * `` `[` `` -- after the base of a `blob` or `hash` value.
+  * `` `[` `` -- after the base of a `blob` or `hash` value, and after the
+    `#quant` of a `quant` value (`#quant(1)`).
+  * `` `]` `` -- after the value of a `quant` (`#quant[x: 1 2]`).
   * `` hex digits, a tag, or `]` `` -- first inside the brackets of a value
     in hex (`#0x[...]`), when what is there begins none of those.
   * `` base64 digits, a tag, or `]` `` -- the same, in base64 (`#0b64[...]`).
@@ -244,9 +250,9 @@ Each of these is located at the start of the offending token.
   record included, is the one reported. (A Flan construction may repeat a key;
   see the [`record`](../data-model/record.md#flan-syntax) page.) JSON and FVJ1
   objects have the same message, [below](#json-syntax-errors).
-* `Invalid tag: `<word>`.` -- An unquoted instance or hash tag (for an
-  instance, a word or number token; for a hash, the first run inside the
-  brackets, which a `:` follows) whose name is not a `.`-joined sequence of
+* `Invalid tag: `<word>`.` -- An unquoted instance or hash tag, or `quant`
+  unit (for an instance or a unit, a word or number token; for a hash, the
+  first run inside the brackets, which a `:` follows) whose name is not a `.`-joined sequence of
   identifiers, such as `a.1`, `x-y`, or, for a hash, a run of digits written
   before a `:` (`#0x[01:02]`). Also a `#` followed by a decimal digit, which
   begins a [`blob`](../data-model/blob.md#fval1-syntax) or
@@ -254,7 +260,8 @@ Each of these is located at the start of the offending token.
   `0x` and `0b64` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there `<word>` is the
   run of letters, digits, and `_` after the `#`, located just past the
   `#`.
-* `Invalid tag version: `<word>`.` -- An instance or hash tag whose
+* `Invalid tag version: `<word>`.` -- An instance or hash tag, or `quant`
+  unit, whose
   `@<version>` is not a decimal integer of at least 1 with no leading zero,
   such as `Abc@0`, `Abc@01`, or `Abc@`.
 * `Instance tag `<tag>` is outside the FVAL1 type tag syntax.` -- In FVAL1,
@@ -265,7 +272,8 @@ Each of these is located at the start of the offending token.
   which Flan reports as the next entry states. `<tag>` is as written, quotes included. A tag malformed
   in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
 * `` `#<word>` is not a form Flan has: for the instance tag `<word>`, write
-  `#"<word>"`. `` -- In Flan, a `#` followed by an identifier, an unquoted
+  `#"<word>"`. `` -- In Flan, a `#` followed by an identifier other than
+  `quant` (which begins a [`quant`](../data-model/quant.md)), an unquoted
   tag of a single component with no version, whatever comes after it:
   `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such an instance tag is written
   quoted (see [`instance`](../data-model/instance.md#flan-syntax)). `<word>`
@@ -273,6 +281,9 @@ Each of these is located at the start of the offending token.
 * `Hash tag `<tag>` is outside the FVAL1 tag syntax.` -- The same, for a
   hash's algorithm tag outside the
   [tag syntax](../data-model/README.md#tags), such as `"x-y"` or `a.b`.
+* `Quant unit `<unit>` is outside the FVAL1 tag syntax.` -- The same, for a
+  [`quant`](../data-model/quant.md#fval1-syntax)'s unit outside the tag
+  syntax, such as `"x-y"` or `a.b`.
 * `Unknown format prefix `<prefix>`.` -- An identifier immediately followed
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
@@ -461,13 +472,6 @@ error is wrapped in the step's as well.
 * `Cannot hash a value of type `<type>` with `<name>`.` -- `.hashUsing()` (or
   `.hash`, with that default) on a value the algorithm is not defined for,
   as `sha256` is defined only for `blob`.
-* `Cannot hash an instance tagged `<tag>` with `fid1`: <problem>` --
-  `.hashUsing(@fid1)` (or `.hash`, with that default) on a value which is, or
-  holds, an instance under one of the [standard instance
-  tags](../data-model/standard-instance-tags.md) that `fid1` hashes in a form
-  of its own (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and
-  `DurationDay@1`) whose payload the tag does not take. `<problem>` is one of
-  the [payload problems](#payload-problems).
 * `<Part> must be a value of type `<expected>`; got `<actual>`.` -- A part
   of a construction whose result is of a type its position does not take.
   `<Part>` is the position's name with its first letter capitalized, and
@@ -487,17 +491,20 @@ outside the [type tag syntax](../data-model/README.md#tags)
 `core.Globals`, or one which only the quoted syntax can write; and for one with
 a hash tag outside the [tag syntax](../data-model/README.md#tags)
 (`(<prefix>.)*<name>(@<version>)?`, the version required when there is a
-prefix). The [runtime library](../runtime)'s values are errors this way. The
+prefix), or with a `quant` unit outside the tag syntax. The [runtime
+library](../runtime)'s values are errors this way. The
 [`debug` form](../formats/debug.md) writes all of them. The message has no
 `In step` prefix:
 
 * `` Cannot write the instance tag `<tag>` as FVAL1. `` -- An instance's tag.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
+* `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit.
 
 ### FVJ1 encoding errors
 
 Writing a value as [FVJ1](../formats/fvj1.md) is a runtime error for a value
-with a tag the format cannot carry. The message has no `In step` prefix:
+with a tag the format cannot carry, and for a `quant` it has no form for. The
+message has no `In step` prefix:
 
 * `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside the
   [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
@@ -512,15 +519,27 @@ with a tag the format cannot carry. The message has no `In step` prefix:
   tags](../data-model/standard-instance-tags.md), whose instances FVJ1 writes
   as the tag's state, and the payload is not one the tag takes. `<problem>`
   is one of the [payload problems](#payload-problems).
+* `` Cannot write an instance tagged `<tag>` as FVJ1: the tag is FVJ1's form of
+  a `quant`, written `#quant[<unit>: <int>]`. `` -- The tag is FVJ1's tag of
+  one of the [standard quant units](../data-model/quant.md#overview-and-semantics)
+  (`EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`),
+  which reads back as a `quant` rather than as an instance. `<unit>` is the
+  unit whose tag it is.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
   outside the [tag syntax](../data-model/README.md#tags), as for
   FVAL1 above.
+* `` Cannot write a `quant` with the unit `<unit>` as FVJ1: FVJ1 has a form only
+  for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`. `` -- A
+  `quant` whose unit is not one of the standard quant units.
+* `` Cannot write a `quant` with the unit `<unit>` as FVJ1: expected a value of
+  type `int`; got `float`. `` -- A `quant` under one of the standard quant
+  units whose value is a `float`.
 
 #### Payload problems
 
 What is wrong with the payload of an instance under a [standard instance
-tag](../data-model/standard-instance-tags.md), as the FVJ1 encoding error and
-the [hashing error](#runtime-error-catalog) above state it. The payload is
+tag](../data-model/standard-instance-tags.md), as the FVJ1 encoding error
+above states it. The payload is
 checked in this order, and the first problem found is the one reported: its
 type; each property, in key order, for whether the tag allows it and then for
 its type; each required property, for its presence; `algorithm`, for being
@@ -528,7 +547,7 @@ non-empty; and then, for `Unavailable@1`, the reason, the error kind, and
 which properties go with the reason. The problems:
 
 * `` expected a value of type `<expected>`; got `<actual>`. `` -- The payload
-  is not of the type the tag takes, `int` or `record`.
+  is not of the type the tag takes, a `record`.
 * `` unexpected property `<key>`. ``
 * `` `<key>` must be a value of type `<expected>`; got `<actual>`. ``
 * `` missing property `<key>`. ``

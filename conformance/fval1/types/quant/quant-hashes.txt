@@ -1,0 +1,103 @@
+#
+# The hashes of `quant`s other than those under a standard quant unit with an
+# `int` value: each is the hash byte format's unit-and-number value, its own
+# tag byte, the unit as a string, and the value as it hashes alone.
+#
+
+hashes.fval:
+#quant[epochDay: 7.]
+#quant[epochDay: nan]
+#quant[epochDay@1: 7]
+#quant[EpochDay: 7]
+#quant[durationNsec@1: 7]
+#quant[meter: 1.5]
+#quant[meter: -0.]
+#quant[x: -1]
+#quant[x: 123456789012345678901234567890]
+#quant[com.example.Furlong@2: infinity]
+[#quant[x: 1], #quant[x: 1.]]
+--
+
+$ fvi --write-format=compact 'value.hash' < hashes.fval
+#0b64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
+#0b64[fid1:b6snR9W9EX-ic4i6PT6Xuo6Vc-F-juiJtg7pwwI8Qpw]
+#0b64[fid1:T2j-IaRY1BPlAXuw4IzihuMJbENuRoLHlH0tLuAC3fY]
+#0b64[fid1:nQFgTmZuStOGhsMFhTrv9ajNxP_r672bxHyvQkhuzI8]
+#0b64[fid1:7rTOuypT1JSABRxL4IbM5dhL0QpPSa09wImZ5wlhXdg]
+#0b64[fid1:XEgxLRIb_H5119fYZOrdnopsKZaphRL1No6waXefvWI]
+#0b64[fid1:zLx8Z2TbpaPtTF-PpokFhd4paXQn2mnC1tXbSabFFWY]
+#0b64[fid1:E9qddKLSbteBXY1MPafmu0EAs4sOraUCYWz5HF7YKNU]
+#0b64[fid1:FDM9jIBSjLxDJeE-LoJtfVLfHAR2r-A6f6I-TGwovKg]
+#0b64[fid1:hkYkZYj4qjTw-BGDG4jfuY3n3Pku2nCUuRDAEbQ75dc]
+#0b64[fid1:m2nXfywLElY48deJ66Sqou33kGL3dPX52Z0Xr6vKyMQ]
+--
+
+$ fvi --write-format=compact 'value.hashUsing(@fid1)' < hashes.fval
+#0b64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
+#0b64[fid1:b6snR9W9EX-ic4i6PT6Xuo6Vc-F-juiJtg7pwwI8Qpw]
+#0b64[fid1:T2j-IaRY1BPlAXuw4IzihuMJbENuRoLHlH0tLuAC3fY]
+#0b64[fid1:nQFgTmZuStOGhsMFhTrv9ajNxP_r672bxHyvQkhuzI8]
+#0b64[fid1:7rTOuypT1JSABRxL4IbM5dhL0QpPSa09wImZ5wlhXdg]
+#0b64[fid1:XEgxLRIb_H5119fYZOrdnopsKZaphRL1No6waXefvWI]
+#0b64[fid1:zLx8Z2TbpaPtTF-PpokFhd4paXQn2mnC1tXbSabFFWY]
+#0b64[fid1:E9qddKLSbteBXY1MPafmu0EAs4sOraUCYWz5HF7YKNU]
+#0b64[fid1:FDM9jIBSjLxDJeE-LoJtfVLfHAR2r-A6f6I-TGwovKg]
+#0b64[fid1:hkYkZYj4qjTw-BGDG4jfuY3n3Pku2nCUuRDAEbQ75dc]
+#0b64[fid1:m2nXfywLElY48deJ66Sqou33kGL3dPX52Z0Xr6vKyMQ]
+--
+
+#
+# A unit is fed as a string, in the direct form up to 64 bytes and in the
+# hashed form past that.
+#
+
+units.fval:
+#quant[u012345678901234567890123456789012345678901234567890123456789012: 1]
+#quant[u0123456789012345678901234567890123456789012345678901234567890123: 1]
+#quant[u0123456789012345678901234567890123456789012345678901234567890123456789: 1]
+--
+
+$ fvi --write-format=compact 'value.hash' < units.fval
+#0b64[fid1:RCb8APMX-YzKqVydKVIdbN19RwQefCFSfIQc7vKJMrw]
+#0b64[fid1:akP0LPVM2aVwhu_nsTjEf7OBUYugBsBLbI0hEiVEyag]
+#0b64[fid1:Of9Or6mDtCdFu-_CClQZxerMrqK8qnA-vgBwAtdnLXw]
+--
+
+#
+# Equality: equal `quant`s have equal hashes, and a `quant` with an `int` is
+# not equal to one with the equal `float`, as `7` is not `7.`, nor to one
+# with another unit, nor to the instance `#EpochDay@1(7)`.
+#
+
+equality.fval:
+#quant[epochDay: 7]
+#quant [ epochDay : 0x7 ]
+#quant[epochDay: 7.]
+#quant[epochDay: 7.0]
+#quant[epochNsec: 7]
+#EpochDay@1(7)
+--
+
+$ fvi --write-format=compact 'value.hash' < equality.fval
+#0b64[fid1:AY-P9z5W8x2EIyLNtpvar1yFEb-XcoZNJTAT7TUMkAs]
+#0b64[fid1:AY-P9z5W8x2EIyLNtpvar1yFEb-XcoZNJTAT7TUMkAs]
+#0b64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
+#0b64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
+#0b64[fid1:_GLUkiqSRyfQKZyoVaOp6uyi4hxEtMKWBu1N6sI_HF0]
+#0b64[fid1:EFAi2kcrzsmMpXbxfNCbX39nq9vgEAZuPqOFkNrMN9k]
+--
+
+#
+# `sha256` hashes only a `blob`, so not a `quant`.
+#
+
+sha256.fval:
+#quant[epochDay: 7]
+--
+
+$ fvi 'value.hashUsing(@sha256)' < sha256.fval
+--
+stderr:
+fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `quant` with `sha256`.
+--
+exit 1

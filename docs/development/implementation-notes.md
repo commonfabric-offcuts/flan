@@ -153,19 +153,25 @@ FVJ1 encoding's JSON reader) sets the pattern:
   as `Unexpected token ...; expected ...`, and the end of the text where
   something is required as `Expected ...`. The manual's errors page is the
   specification of the messages.
-* The six standard instance tags are known in one place,
-  `StandardInstanceTag` (in `@this/standard-instances`): the payload each
-  takes, the fields of a record payload, and where the tag is recognized:
-  FVJ1 recognizes all six, and `fid1` the four counts, each with the tag byte
-  of its hash stream. It describes what is wrong with a payload as a
-  `StandardPayloadProblem` (in `@this/error`) rather than throwing. Its users
-  are the FVJ1 codec, which reads a state into such an instance (reporting a
+* The two standard instance tags are known in one place,
+  `StandardInstanceTag` (in `@this/standard-instances`): the fields of the
+  record payload each takes. It describes what is wrong with a payload as a
+  `StandardPayloadProblem` (in `@this/error`) rather than throwing. Its user
+  is the FVJ1 codec, which reads a state into such an instance (reporting a
   problem as a syntax error, in the state's own terms) and writes the
-  instance as its state, and the `fid1` encoder, which feeds an instance
-  under one of the four in its tag's stream form; each reports a payload the
-  tag does not take as a runtime error. The data model, the parsers, the
-  FVAL1 writer, and Flan do not consult it, and to them these tags are tags
-  like any other.
+  instance as its state, reporting a payload the tag does not take as a
+  runtime error.
+* The four standard quant units are known in one place, `StandardQuantUnit`
+  (in `@this/standard-instances`): each unit, its FVJ1 tag, and the tag byte
+  of its hash stream. Its users are the FVJ1 codec, which reads a unit's
+  tagged state as a `quant` and writes such a `quant` (with an `int` value) as
+  that state, and reports an instance under the tag as a runtime error; and
+  the `fid1` encoder, which feeds such a `quant` in the hash byte format's
+  form of the unit's value, and any other `quant` as the format's
+  unit-and-number value.
+* The data model, the parsers, the FVAL1 writer, and Flan consult neither
+  description: to them the standard tags are tags like any other, and the
+  standard units units like any other.
 
 Lexical points worth knowing when writing another implementation:
 

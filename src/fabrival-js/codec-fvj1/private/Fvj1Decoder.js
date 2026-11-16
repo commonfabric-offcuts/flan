@@ -1,10 +1,12 @@
 import {
   FabricArray, FabricBlob, FabricBoolean, FabricFloat, FabricHash,
-  FabricInstance, FabricInt, FabricNull, FabricRecord, FabricString,
-  FabricSymbol, FabricUndefined
+  FabricInstance, FabricInt, FabricNull, FabricQuant, FabricRecord,
+  FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalSyntaxError } from '@this/error';
-import { StandardInstanceTag } from '@this/standard-instances';
+import {
+  StandardInstanceTag, StandardQuantUnit
+} from '@this/standard-instances';
 import {
   Base64Url, FormatLimits, StringUtil, TagSyntax, TwosComplement
 } from '@this/util';
@@ -15,18 +17,16 @@ import { Fvj1Util } from '#p/Fvj1Util';
 /** @typedef {import('@this/codec-json').JsonEntry} JsonEntry */
 /** @typedef {import('@this/codec-json').JsonNode} JsonNode */
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/**
- * @typedef {import('@this/standard-instances').StandardInstanceField}
- *   StandardInstanceField
- */
 /** @typedef {InstanceType<typeof FabricArray.Builder>} ArrayBuilder */
 
 /**
  * Decoder from JSON nodes (the text's structure, as `JsonReader` reads it) to
  * values, per the manual's `fvj1.md`: tagged objects become the standard
- * types or instances (an instance under a standard instance tag made from
- * its state, which is checked against the tag's description,
- * `StandardInstanceTag`), `/object` and `/quote` are unwrapped, `/hole` runs
+ * types (a `quant` under a standard quant unit among them, from its tag's
+ * description, `StandardQuantUnit`) or instances (one under a standard
+ * instance tag made from its state, which is checked against the tag's
+ * description, `StandardInstanceTag`), `/object` and `/quote` are unwrapped,
+ * `/hole` runs
  * become array holes, and everything else is itself. Use the static method
  * {@link Fvj1Decoder.decode}; an instance is the state of one decode.
  */
@@ -359,8 +359,7 @@ export class Fvj1Decoder {
    * decoded is bounded by memory, not by the engine's call stack. The loop
    * counts the value's levels as the format does, each array, record, and
    * instance a level, `KeyPair@1` and `Unavailable@1` included (and an
-   * escape, `/hole` entry, or standard type's state none, the count of a
-   * standard instance tag included), and throws a syntax
+   * escape, `/hole` entry, or standard type's state none), and throws a syntax
    * error for one past `FormatLimits.MAX_DEPTH`, located at the `[` or `{`
    * where its text starts.
    *
@@ -460,11 +459,12 @@ export class Fvj1Decoder {
       }
     }
 
-    const standard = StandardInstanceTag.forFvj1(tag);
+    const standard = StandardQuantUnit.forFvj1Tag(tag);
 
-    return ((standard === null) || (standard.fields !== null))
+    return (standard === null)
       ? null
-      : Fvj1Decoder.#standardInstanceState(standard, state);
+      : new FabricQuant(new FabricSymbol(standard.unit),
+        Fvj1Decoder.#integerState(tag, state));
   }
 
   /**
@@ -514,8 +514,8 @@ export class Fvj1Decoder {
   }
 
   /**
-   * Checks the state of a standard instance tag whose payload is a record,
-   * read as an instance's payload is, against the tag, throwing a syntax
+   * Checks the state of a standard instance tag, read as an instance's
+   * payload is, against the tag, throwing a syntax
    * error if the tag does not take it. The error states the problem in the
    * state's own terms: a payload that is not a record is a state that is not
    * an object, and a property of the wrong type is one that is not a string,
@@ -551,8 +551,7 @@ export class Fvj1Decoder {
       throw FabrivalSyntaxError.fvj1StateProblem(problem, state.location);
     }
 
-    const field = /** @type {ReadonlyArray<StandardInstanceField>} */
-      (standard.fields).find((f) => f.key === key);
+    const field = standard.fields.find((f) => f.key === key);
 
     if (field === undefined) {
       throw FabrivalSyntaxError.fvj1StateProblem(problem, entry.keyLocation);
@@ -713,21 +712,6 @@ export class Fvj1Decoder {
     }
 
     return state.value;
-  }
-
-  /**
-   * Decodes the state of a standard instance tag whose payload is a count to
-   * the instance: under the tag, the count.
-   *
-   * @param {StandardInstanceTag} standard The tag's description.
-   * @param {JsonNode} state The state node.
-   * @returns {FabricInstance} The instance.
-   */
-  static #standardInstanceState(standard, state) {
-    const tag = standard.tag;
-
-    return new FabricInstance(
-      new FabricSymbol(tag), Fvj1Decoder.#integerState(tag, state));
   }
 
   static {

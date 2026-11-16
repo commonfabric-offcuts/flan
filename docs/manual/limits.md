@@ -114,12 +114,11 @@ alike (see [nesting depth](#nesting-depth)).
 
 * **Reading text.** FVAL1, FVJ1, JSON, and JSONC text is read to 512 levels of
   nesting, counted as levels of the value: each array, record, and instance is a
-  level, so an instance whose payload is an array or a record is two. In FVJ1,
-  an escape (`/object`, `/quote`), a `/hole` entry, and a standard type's state
-  (that of a standard instance tag included) are none, so a value's JSON can
-  nest deeper than the value, and an instance under `EpochNsec@1`,
-  `EpochDay@1`, `DurationNsec@1`, or `DurationDay@1` is no level of FVJ1
-  text, though it is one of FVAL1.
+  level, so an instance whose payload is an array or a record is two, and no
+  other value is a level (a `quant` included). In FVJ1, an escape (`/object`,
+  `/quote`), a `/hole` entry, and a standard type's state (that of a standard
+  instance tag included) are none, so a value's JSON can nest deeper than the
+  value.
   Text nested deeper is a syntax error, located at the token where the level
   past the limit begins (in FVJ1, the `[` or `{` where that value's text
   starts):

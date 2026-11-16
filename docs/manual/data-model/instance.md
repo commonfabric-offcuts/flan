@@ -20,12 +20,14 @@ gives no version a meaning. An instance tagged `Bytes@1` is an instance, not a
 [`blob`](blob.md) value, whatever its payload, and an instance's `.type` is
 `@instance`, never its tag.
 
-Six tags of the `labs` data model, the [standard instance
-tags](standard-instance-tags.md) (`EpochNsec@1`, `EpochDay@1`,
-`DurationNsec@1`, `DurationDay@1`, `KeyPair@1`, and `Unavailable@1`), name
-kinds of value for which FVJ1, and for four of them the `fid1` hash, have
-forms of their own. An instance under one of them is an instance like any
-other, and only those two treat its tag specially, as that page states.
+Two tags of the `labs` data model, the [standard instance
+tags](standard-instance-tags.md) `KeyPair@1` and `Unavailable@1`, name kinds
+of value for which FVJ1 has forms of its own. An instance under one of them is
+an instance like any other, and only FVJ1 treats its tag specially, as that
+page states. FVJ1's tags of the temporal values (`EpochNsec@1`, `EpochDay@1`,
+`DurationNsec@1`, and `DurationDay@1`) are its forms of a
+[`quant`](quant.md): an instance under one of them is an instance like any
+other, which FVJ1 has no form for.
 
 ### The `core.` namespace
 
@@ -73,6 +75,8 @@ written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
   syntax errors, where `#Abc@1(1)` and `#Abc@1(#0x[01])` are not.
 * A `#` followed by a digit begins a [`blob`](blob.md) or
   [`hash`](hash.md) value (`#0x[01]`), since a tag begins with a letter.
+  A `#` followed by the word `quant` begins a [`quant`](quant.md) value
+  (`#quant[epochDay: 7]`), never an instance.
 
 Examples:
 
@@ -156,7 +160,8 @@ tag         ::= (component ".")+ component ("@" version)?
   it. The rules of the unquoted [tag syntax](README.md#tags) still apply:
   `a..b` and `Abc@0` are syntax errors in Flan too.
 * An unquoted tag of a single component needs a version, as in FVAL1: a `#`
-  followed by an identifier, such as `#widget(1)` or `#widget` alone, is a
+  followed by an identifier other than `quant` (which begins a
+  [`quant`](quant.md)), such as `#widget(1)` or `#widget` alone, is a
   syntax error, whatever follows it
   (`` `#widget` is not a form Flan has: for the instance tag `widget`, write
   `#"widget"`. ``). Such a tag is written quoted: `#"widget"(1)`.

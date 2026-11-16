@@ -1,6 +1,6 @@
 import {
   FabricArray, FabricBlob, FabricHash, FabricInstance, FabricInt,
-  FabricSymbol
+  FabricQuant, FabricSymbol
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { BaseValueParser } from '@this/parser';
@@ -117,6 +117,31 @@ describe('LangValueParser', () => {
   });
 
   test.each`
+    text                        | unit
+    ${'#quant [epochDay: 7]'}   | ${'epochDay'}
+    ${'#quant ["x-y": 7]'}      | ${'x-y'}
+    ${'#quant ["": 7]'}         | ${''}
+    ${'#quant [a.b: 7]'}        | ${'a.b'}
+    ${'#quant [a.b // c\n: 7]'} | ${'a.b'}
+  `('reads the `quant` unit of $text, beyond FVAL1 or not', ({ text, unit }) => {
+    const expected = new FabricQuant(new FabricSymbol(unit), new FabricInt(7n));
+
+    expect(parse(text).equals(expected)).toBe(true);
+  });
+
+  test.each`
+    text                  | message
+    ${'#quant [x: (1)]'}  | ${'1:12: Unexpected token `(`; expected a number.'}
+    ${'#quant [(x): 1]'}  | ${'1:9: Unexpected token `(`; expected a unit.'}
+    ${'#quant [x: v]'}    | ${'1:12: Unexpected token `v`; expected a number.'}
+    ${'#quant(1)'}        | ${'1:7: Unexpected token `(`; expected `[`.'}
+    ${'#quant'}           | ${'1:7: Expected `[`.'}
+  `('admits no part in a `quant`: $text', ({ text, message }) => {
+    expect(() => parse(text)).toThrow(message);
+    expect(() => parse(text)).toThrow(FabrivalSyntaxError);
+  });
+
+  test.each`
     text                      | tag
     ${'#widget [1]'}          | ${'widget'}
     ${'#Foo(1)'}              | ${'Foo'}
@@ -124,6 +149,8 @@ describe('LangValueParser', () => {
     ${'#Foo'}                 | ${'Foo'}
     ${'#Foo + 1'}             | ${'Foo'}
     ${'#foo-bar(1)'}          | ${'foo'}
+    ${'#Quant[x: 1]'}         | ${'Quant'}
+    ${'#quants(1)'}           | ${'quants'}
     ${`#${'a'.repeat(100)}`}  | ${'a'.repeat(100)}
   `('throws a syntax error for an unquoted instance tag that is an identifier: $text', ({ text, tag }) => {
     const message =

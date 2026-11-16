@@ -1,0 +1,110 @@
+#
+# Accessors on `quant`s with quoted units, in programs: `.unit` is the symbol
+# of the string's content, whether or not it fits the tag syntax. The same
+# texts as FVAL1 input are syntax errors.
+#
+
+#
+# Value: #quant ["abc def": -5]
+#
+
+value-1.flan:
+#quant ["abc def": -5]
+--
+
+value-1-steps.flan:
+#quant ["abc def": -5].type;
+#quant ["abc def": -5].unit;
+#quant ["abc def": -5].unit.string;
+#quant ["abc def": -5].value;
+#quant ["abc def": -5]
+--
+
+$ fvi --no-read --write-format=compact --load-from=value-1-steps.flan
+@quant
+@"abc def"
+"abc def"
+-5
+--
+stderr:
+fvi: Cannot write the quant unit `abc def` as FVAL1.
+--
+exit 1
+
+$ fvi --read-format=fval1:whole-file < value-1.flan
+--
+stderr:
+fvi: stdin:1:9: Quant unit `"abc def"` is outside the FVAL1 tag syntax.
+--
+exit 1
+
+#
+# Value: #quant ["": 1.5]
+#
+
+value-2.flan:
+#quant ["": 1.5]
+--
+
+$ fvi --no-read --write-format=compact \
+  '#quant ["": 1.5].unit; #quant ["": 1.5].unit.string.length; #quant ["": 1.5].value'
+@""
+0
+1.5
+--
+
+$ fvi --read-format=fval1:whole-file < value-2.flan
+--
+stderr:
+fvi: stdin:1:9: Quant unit `""` is outside the FVAL1 tag syntax.
+--
+exit 1
+
+#
+# Value: #quant [a.b: nan], a unit with a prefix and no version
+#
+
+value-3.flan:
+#quant [a.b: nan]
+--
+
+$ fvi --no-read --write-format=compact \
+  '#quant [a.b: nan].unit; #quant [a.b: nan].value.type'
+@a.b
+@float
+--
+
+$ fvi --read-format=fval1:whole-file < value-3.flan
+--
+stderr:
+fvi: stdin:1:9: Quant unit `a.b` is outside the FVAL1 tag syntax.
+--
+exit 1
+
+#
+# A `quant` literal as the base of an expression: a step after one applies to
+# it, and parenthesizing makes it a base too.
+#
+
+$ fvi --no-read --write-format=compact \
+  '#quant[epochDay: 7].value; #quant[epochDay: 7].unit.string; (#quant[x: 1]).type'
+7
+"epochDay"
+@quant
+--
+
+#
+# A quoted unit is hashed as any unit is: a string, in the hashed form when
+# its UTF-8 is more than 64 bytes (22 three-byte characters are 66 bytes, and
+# 21 are 63).
+#
+
+long-units.flan:
+#quant["€€€€€€€€€€€€€€€€€€€€€": 1].hash
+#quant["€€€€€€€€€€€€€€€€€€€€€€": 1].hash
+--
+
+$ fvi --no-read --write-format=compact --load-from=long-units.flan
+#0b64[fid1:ZsTqUWimRT40OipmjgHpCek_fp7fBYtXlU8Vo5grKn0]
+#0b64[fid1:eajcceaL_GRIoC0upEtXWHl9vMICXrfzi00kAGuGsoc]
+--

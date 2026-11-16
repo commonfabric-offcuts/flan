@@ -3,10 +3,16 @@ import { BaseFabricValue } from '@this/data-model';
 import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
 import {
+  StandardInstanceTag, StandardQuantUnit
+} from '@this/standard-instances';
+import {
   Base64Url, FormatLimits, StringUtil, TagSyntax, TwosComplement
 } from '@this/util';
 
 import { Fvj1Util } from '#p/Fvj1Util';
+
+/** @typedef {import('@this/data-model').FabricInt} FabricInt */
+/** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 
 /**
  * Writer of a value's FVJ1 encoding to an {@link IntfOutputSink}, for
@@ -38,8 +44,9 @@ export class Fvj1Writer {
    * @param {BaseFabricValue} value The value.
    * @throws {FabrivalRuntimeError} Thrown if the value cannot be encoded: an
    *   instance whose tag the format cannot carry, one under a standard
-   *   instance tag whose payload the tag does not take, or a value nested too
-   *   deep.
+   *   instance tag whose payload the tag does not take, a `quant` other than
+   *   one under a standard quant unit with an `int` value, or a value nested
+   *   too deep.
    */
   write(value) {
     const out = this.#out;
@@ -170,6 +177,11 @@ export class Fvj1Writer {
         this.#instance(value, levels);
         return;
       }
+
+      case 'quant': {
+        this.#quant(/** @type {FabricQuant} */ (value));
+        return;
+      }
     }
 
     throw FabrivalInternalError.unexpectedTypeName(type);
@@ -207,9 +219,9 @@ export class Fvj1Writer {
 
   /**
    * Encodes an instance as a tagged object, if its tag can be written: under
-   * a standard instance tag, only if the tag takes its payload, the count as
-   * its integer state, which is no level of nesting, and a record payload as
-   * any instance's; and under any other tag, with the payload encoded.
+   * a standard instance tag, only if the tag takes its payload; never under
+   * the tag of a standard quant unit or of another of the standard types; and
+   * under any other type tag, with the payload encoded.
    *
    * @param {BaseFabricValue} instance The instance.
    * @param {number} levels How many more levels of nesting may open here.
@@ -230,14 +242,13 @@ export class Fvj1Writer {
 
     if (standard === null) {
       throw FabrivalRuntimeError.fvj1TagIsStandardType(tag);
-    } else if (standard !== undefined) {
+    } else if (standard instanceof StandardQuantUnit) {
+      throw FabrivalRuntimeError.fvj1TagIsQuantForm(tag, standard.unit);
+    } else if (standard instanceof StandardInstanceTag) {
       const problem = standard.payloadProblemOf(payload);
 
       if (problem !== null) {
         throw FabrivalRuntimeError.fvj1BadPayload(problem);
-      } else if (standard.fields === null) {
-        this.#integer(tag, payload.value);
-        return;
       }
     }
 
@@ -351,6 +362,29 @@ export class Fvj1Writer {
     out.emit(SpanKind.DELIMITER, '{');
     out.emit(SpanKind.TYPE, JsonText.stringText(fullKey));
     out.emit(SpanKind.PUNCTUATION, ':');
+  }
+
+  /**
+   * Encodes a `quant`, if it is one the format has a form for: under a
+   * standard quant unit, with an `int` value, its unit's tagged form, whose
+   * state is the `int`'s.
+   *
+   * @param {FabricQuant} quant The quant.
+   * @throws {FabrivalRuntimeError} Thrown if the format has no form for it.
+   */
+  #quant(quant) {
+    const unit     = quant.unit.string;
+    const value    = quant.value;
+    const standard = StandardQuantUnit.forUnit(unit);
+
+    if (standard === null) {
+      throw FabrivalRuntimeError.fvj1QuantUnitNotEncodable(
+        unit, StandardQuantUnit.ALL.map((d) => d.unit));
+    } else if (value.typeName !== 'int') {
+      throw FabrivalRuntimeError.fvj1QuantValueNotInt(unit, value.typeName);
+    }
+
+    this.#integer(standard.fvj1Tag, /** @type {FabricInt} */ (value).value);
   }
 
   /**

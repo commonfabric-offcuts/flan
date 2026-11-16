@@ -1,11 +1,10 @@
 #
-# Instances under the standard instance tags (`EpochNsec@1`, `EpochDay@1`,
-# `DurationNsec@1`, `DurationDay@1`, `KeyPair@1`, and `Unavailable@1`): FVAL1
-# reads and writes each as it does any instance, whatever its payload, and Flan
-# reaches the payload through `.payload`. `.hash` and `.hashUsing(@fid1)` hash
-# an instance under one of the four counts whose payload the tag takes in the
-# tag's own form, the hash `labs` gives the value, and hashing one whose
-# payload the tag does not take is a runtime error.
+# Instances under the standard instance tags (`KeyPair@1` and `Unavailable@1`)
+# and under the FVJ1 tags of the standard quant units (`EpochNsec@1`,
+# `EpochDay@1`, `DurationNsec@1`, and `DurationDay@1`): FVAL1 reads and writes
+# each as it does any instance, whatever its payload, Flan reaches the payload
+# through `.payload`, and `.hash` and `.hashUsing(@fid1)` hash each as an
+# instance.
 #
 
 indented-1.fval:
@@ -133,87 +132,40 @@ $ fvi --write-format=compact 'value.type; value.payload' < compact-5.fval
 --
 
 #
-# The hash of each is the one its tag's own form gives, not an instance's: these
-# are the hashes of the same values in the `labs` data model.
+# Each hashes as an instance, whatever its payload: a tag and a payload, at
+# any depth. (The `quant` area has the hashes of the `quant`s that FVJ1 writes
+# under these tags.)
 #
 
 hashes.fval:
 #EpochNsec@1(1_000)
-#EpochDay@1(1_000)
-#DurationNsec@1(1_000)
-#DurationDay@1(1_000)
-#EpochNsec@1(42)
 #EpochDay@1(42)
 #DurationNsec@1(42)
 #DurationDay@1(42)
---
-
-$ fvi --write-format=compact 'value.hash' < hashes.fval
-#0b64[fid1:m3q150Hqy0fGoyW5sQNxFX-RRHyXV3zy_2uCPUj_5rQ]
-#0b64[fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY]
-#0b64[fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA]
-#0b64[fid1:GpjuvUb8uDZwubWq-PRkTtiSYqPVP_lwh84o5LCTvp0]
-#0b64[fid1:up8HgtQTFL5jSeruaxD2kSGbA6wHlxgjFpJ2TO3QbKc]
-#0b64[fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
-#0b64[fid1:FB6noqiuYF6iciFJC_TMo9vmlsg9efAJX0L9Kz3DlmU]
-#0b64[fid1:L6f4nIjie7rZeJr07vVIxENxLrFAr7cYb5Fmf4k7hTM]
---
-
-$ fvi --write-format=compact 'value.hashUsing(@fid1)' < hashes.fval
-#0b64[fid1:m3q150Hqy0fGoyW5sQNxFX-RRHyXV3zy_2uCPUj_5rQ]
-#0b64[fid1:T84TYgNru3VKQ8vlUKryFcsGT9DnC1K2Q7HLLJ5fKzY]
-#0b64[fid1:80dd9T3Zz8PZTVZiPla6HpRdXVgVHj1x63ivcBuZzwA]
-#0b64[fid1:GpjuvUb8uDZwubWq-PRkTtiSYqPVP_lwh84o5LCTvp0]
-#0b64[fid1:up8HgtQTFL5jSeruaxD2kSGbA6wHlxgjFpJ2TO3QbKc]
-#0b64[fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
-#0b64[fid1:FB6noqiuYF6iciFJC_TMo9vmlsg9efAJX0L9Kz3DlmU]
-#0b64[fid1:L6f4nIjie7rZeJr07vVIxENxLrFAr7cYb5Fmf4k7hTM]
---
-
-#
-# Hashing an instance under one of the tags whose payload the tag does not take
-# is a runtime error, at any depth.
-#
-
-malformed-1.fval:
 #EpochDay@1("x")
---
-
-$ fvi value.hash < malformed-1.fval
---
-stderr:
-fvi: stdin: In step `.hash`: Cannot hash an instance tagged `EpochDay@1` with `fid1`: expected a value of type `int`; got `string`.
---
-exit 1
-
-malformed-2.fval:
 #DurationNsec@1 [1]
---
-
-$ fvi value.hash < malformed-2.fval
---
-stderr:
-fvi: stdin: In step `.hash`: Cannot hash an instance tagged `DurationNsec@1` with `fid1`: expected a value of type `int`; got `array`.
---
-exit 1
-
-malformed-3.fval:
 { a: [#T@1(#EpochNsec@1(1.5))] }
 --
 
-$ fvi value.hash < malformed-3.fval
+$ fvi --write-format=compact 'value.hash' < hashes.fval
+#0b64[fid1:xgq15cl_cgDGfxO69ZSDo62jUhAi-LvJlEFq-2ClWdQ]
+#0b64[fid1:lUtgDrCuZP8hYcCCc9yDCSTMH_7O6edyOGtd0pfrkwQ]
+#0b64[fid1:wW_vm9-DUBna2GIx8McEXUlg3VLjuPzVpbFPjENOkmM]
+#0b64[fid1:1Yv5AekY19w7tBocAEWFYhbe1oXyuesNhU2uhFCrmwk]
+#0b64[fid1:x4yrZh0eWyLQ24yFttAoE_8X_oQa6GHuqjCqdVakNKQ]
+#0b64[fid1:Xi_dVcoD_bsoxcFr2YAZNau_QQd0ciHHV4qPacWPgBo]
+#0b64[fid1:jJ_Bx5z57rUucplmK4nwW0aGElItaeawvu_j7YPRKkQ]
 --
-stderr:
-fvi: stdin: In step `.hash`: Cannot hash an instance tagged `EpochNsec@1` with `fid1`: expected a value of type `int`; got `float`.
---
-exit 1
 
-$ fvi 'value.hashUsing(@fid1)' < malformed-1.fval
+$ fvi --write-format=compact 'value.hashUsing(@fid1)' < hashes.fval
+#0b64[fid1:xgq15cl_cgDGfxO69ZSDo62jUhAi-LvJlEFq-2ClWdQ]
+#0b64[fid1:lUtgDrCuZP8hYcCCc9yDCSTMH_7O6edyOGtd0pfrkwQ]
+#0b64[fid1:wW_vm9-DUBna2GIx8McEXUlg3VLjuPzVpbFPjENOkmM]
+#0b64[fid1:1Yv5AekY19w7tBocAEWFYhbe1oXyuesNhU2uhFCrmwk]
+#0b64[fid1:x4yrZh0eWyLQ24yFttAoE_8X_oQa6GHuqjCqdVakNKQ]
+#0b64[fid1:Xi_dVcoD_bsoxcFr2YAZNau_QQd0ciHHV4qPacWPgBo]
+#0b64[fid1:jJ_Bx5z57rUucplmK4nwW0aGElItaeawvu_j7YPRKkQ]
 --
-stderr:
-fvi: stdin: In step `.hashUsing(@fid1)`: Cannot hash an instance tagged `EpochDay@1` with `fid1`: expected a value of type `int`; got `string`.
---
-exit 1
 
 #
 # An instance under `KeyPair@1` or `Unavailable@1` hashes as any instance does,

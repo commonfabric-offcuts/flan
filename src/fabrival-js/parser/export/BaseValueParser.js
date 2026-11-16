@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricHash, FabricInstance, FabricInt, FabricNull, FabricRecord,
-  FabricString, FabricSymbol, FabricUndefined
+  FabricHash, FabricInstance, FabricInt, FabricNull, FabricQuant,
+  FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalInternalError, FabrivalSyntaxError } from '@this/error';
 import { FormatLimits, StringUtil, TagSyntax } from '@this/util';
@@ -103,22 +103,23 @@ export class BaseValueParser extends BaseParser {
   //
 
   /**
-   * Checks a tag this grammar has read, for an instance or a hash, throwing a
-   * syntax error if the grammar does not admit it. The base class has already
-   * read the tag in one of the broad forms (a string literal, or an unquoted
-   * tag whose name is a `.`-joined run of identifiers and whose version, if
-   * any, is a minimal whole number); this decides whether the concrete grammar
-   * takes it.
+   * Checks a tag this grammar has read, for an instance, a hash, or a quant,
+   * throwing a syntax error if the grammar does not admit it. The base class
+   * has already read the tag in one of the broad forms (a string literal, or
+   * an unquoted tag whose name is a `.`-joined run of identifiers and whose
+   * version, if any, is a minimal whole number); this decides whether the
+   * concrete grammar takes it.
    *
    * @abstract
    * @param {string} tag_unused The tag.
    * @param {Token} token_unused The tag's token, as written: a `string`
    *   token for a quoted tag, else a `word` or `number` token.
-   * @param {boolean} isHash_unused Whether it is a hash algorithm tag (else
-   *   an instance type tag).
+   * @param {string} kind_unused The kind of tag: `instance` for an instance
+   *   type tag, `hash` for a hash algorithm tag, or `quantUnit` for a quant's
+   *   unit.
    * @throws {FabrivalSyntaxError} Thrown if the grammar does not admit the tag.
    */
-  _impl_checkTag(tag_unused, token_unused, isHash_unused) {
+  _impl_checkTag(tag_unused, token_unused, kind_unused) {
     throw FabrivalInternalError.abstractMethod('_impl_checkTag');
   }
 
@@ -335,8 +336,12 @@ export class BaseValueParser extends BaseParser {
         }
 
         case '#': {
-          return BaseValueParser.#isDigit(this._prot_stream.peek())
-            ? this.#parseDigitsFormRest()
+          if (BaseValueParser.#isDigit(this._prot_stream.peek())) {
+            return this.#parseDigitsFormRest();
+          }
+
+          return this.#isQuantAfter(token)
+            ? this.#parseQuantRest()
             : this.#beginInstance(token, stack);
         }
 
@@ -854,13 +859,13 @@ export class BaseValueParser extends BaseParser {
 
         if (stream.peek() === ':') {
           stream.advance();
-          tag = this.#tagFrom(lead, true);
+          tag = this.#tagFrom(lead, 'hash');
         }
         break;
       }
 
       case 'string': {
-        tag = this.#tagFrom(lead, true);
+        tag = this.#tagFrom(lead, 'hash');
         this._prot_expectPunctuation(':');
         break;
       }
@@ -884,6 +889,44 @@ export class BaseValueParser extends BaseParser {
     return (tag === null)
       ? bytes
       : new FabricHash(/** @type {FabricSymbol} */ (tag), bytes);
+  }
+
+  /**
+   * Parses the rest of a `quant` value, `#quant[<unit>: <number>]`, after its
+   * `#`, which the word `quant` immediately follows: the word, then the `[`
+   * (after any whitespace and comments), the unit, the `:`, exactly one number
+   * (an `int` or a `float`, as a number literal or one of the words
+   * `infinity` and `nan`), and the `]`. The unit is read as a tag is, in a
+   * tag's place, and the concrete grammar checks it
+   * ({@link #_impl_checkTag}). No part is admitted anywhere in the form, in
+   * any grammar, and the form is no level of nesting.
+   *
+   * @returns {FabricQuant} The value.
+   */
+  #parseQuantRest() {
+    this._prot_next(); // The word `quant`.
+    this._prot_expectPunctuation('[');
+
+    const unit = this.#tagFrom(this._prot_nextInTagPlace(), 'quantUnit');
+
+    this._prot_expectPunctuation(':');
+
+    const token = this._prot_next();
+    let   value;
+
+    if (token.kind === 'number') {
+      value = BaseValueParser.#valueFromNumber(token);
+    } else if ((token.kind === 'word')
+        && ((token.text === 'infinity') || (token.text === 'nan'))) {
+      value = /** @type {FabricFloat} */
+        (BaseValueParser.#valueFromKeyword(token));
+    } else {
+      throw this._prot_mismatch(token, 'a number');
+    }
+
+    this._prot_expectPunctuation(']');
+
+    return new FabricQuant(/** @type {FabricSymbol} */ (unit), value);
   }
 
   /**
@@ -940,10 +983,25 @@ export class BaseValueParser extends BaseParser {
     const frame = new ValueFrame('instance', depth);
 
     frame.nonValues = this.#nonValueCount;
-    frame.tag       = this.#tagFrom(this._prot_next(), false);
+    frame.tag       = this.#tagFrom(this._prot_next(), 'instance');
     stack.push(frame);
 
     return this.#payloadAt(frame, stack);
+  }
+
+  /**
+   * Indicates whether a `#` begins a `quant` value: the word `quant` follows
+   * it immediately, with no whitespace or comment between.
+   *
+   * @param {Token} hash The `#` token.
+   * @returns {boolean} `true` iff so.
+   */
+  #isQuantAfter(hash) {
+    const next = this._prot_peek();
+
+    return (next.kind === 'word')
+      && (next.text === BaseValueParser.#QUANT_WORD)
+      && (next.position === (hash.position + hash.text.length));
   }
 
   /**
@@ -1229,10 +1287,10 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Interprets a token as a tag, for an instance or a hash, in one of the
-   * broad forms: a string literal, or an unquoted tag, one or more
-   * identifiers joined by `.` (`a.b.c`) with an optional `@<version>` (at
-   * least 1), or anything else the interchange tag syntax (`@this/util`'s
+   * Interprets a token as a tag, for an instance, a hash, or a quant's unit,
+   * in one of the broad forms: a string literal, or an unquoted tag, one or
+   * more identifiers joined by `.` (`a.b.c`) with an optional `@<version>`
+   * (at least 1), or anything else the interchange tag syntax (`@this/util`'s
    * `TagSyntax`) admits. Then the concrete grammar checks it
    * ({@link #_impl_checkTag}). Or, for an instance, a `(`, which begins a
    * part in the tag's place if the grammar admits one. A hash's unquoted tag
@@ -1241,12 +1299,13 @@ export class BaseValueParser extends BaseParser {
    * known to be a tag, and is taken as a `word` would be.
    *
    * @param {Token} token The token.
-   * @param {boolean} isHash Whether it is a hash algorithm tag (else an
-   *   instance type tag).
+   * @param {string} kind The kind of tag: `instance` for an instance type
+   *   tag, `hash` for a hash algorithm tag, or `quantUnit` for a quant's
+   *   unit.
    * @returns {FabricSymbol|object} The tag, or the part.
    */
-  #tagFrom(token, isHash) {
-    const what = 'a tag';
+  #tagFrom(token, kind) {
+    const what = (kind === 'quantUnit') ? 'a unit' : 'a tag';
     let   tag;
 
     switch (token.kind) {
@@ -1265,7 +1324,10 @@ export class BaseValueParser extends BaseParser {
       }
 
       case 'punctuation': {
-        return this.#partOrMismatch('instanceTag', token, what);
+        if (kind === 'instance') {
+          return this.#partOrMismatch('instanceTag', token, what);
+        }
+        throw this._prot_mismatch(token, what);
       }
 
       default: {
@@ -1273,7 +1335,7 @@ export class BaseValueParser extends BaseParser {
       }
     }
 
-    this._impl_checkTag(tag, token, isHash);
+    this._impl_checkTag(tag, token, kind);
 
     return new FabricSymbol(tag);
   }
@@ -1372,6 +1434,9 @@ export class BaseValueParser extends BaseParser {
    * finished value.
    */
   static #PARSE_VALUE = Symbol('parseValue');
+
+  /** @type {string} The word that after a `#` begins a `quant` value. */
+  static #QUANT_WORD = 'quant';
 
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;

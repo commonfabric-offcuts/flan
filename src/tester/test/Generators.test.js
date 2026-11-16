@@ -120,9 +120,21 @@ describe('the edge cases', () => {
   test('`instances` has each standard instance tag', () => {
     const texts = textsNamed('instances').join('\n');
 
-    for (const tag of ['EpochNsec@1', 'EpochDay@1', 'DurationNsec@1',
-      'DurationDay@1', 'KeyPair@1', 'Unavailable@1']) {
+    for (const tag of ['KeyPair@1', 'Unavailable@1']) {
       expect(texts).toContain(`#${tag}`);
+    }
+  });
+
+  test('`quants` has each standard unit, and an instance under its FVJ1 tag', () => {
+    const texts = textsNamed('quants').join('\n');
+
+    for (const [unit, tag] of [
+      ['epochNsec', 'EpochNsec@1'], ['epochDay', 'EpochDay@1'],
+      ['durationNsec', 'DurationNsec@1'], ['durationDay', 'DurationDay@1']
+    ]) {
+      expect(texts).toContain(`#quant[${unit}: 0]`);
+      expect(texts).toContain(`#quant[${unit}: 7.]`);
+      expect(texts).toContain(`#${tag}(0)`);
     }
   });
 

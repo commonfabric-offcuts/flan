@@ -1,0 +1,330 @@
+#
+# FVJ1 states of the standard quant units' tags (`EpochNsec@1`, `EpochDay@1`,
+# `DurationNsec@1`, and `DurationDay@1`), read as the `quant`s they stand for,
+# the unit and an `int`, and written back. Written as FVJ1, each `quant` is its
+# unit's state again, in the canonical text; written as FVAL1, it is a `quant`
+# like any other.
+#
+
+state-1.fvj1:
+fvj1:{"/EpochNsec@1":"AA"}
+--
+
+value-1.fval:
+#quant[epochNsec:0]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-1.fvj1
+-- < value-1.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-1.fvj1
+-- < state-1.fvj1
+
+$ fvi --write-format=fvj1 < value-1.fval
+-- < state-1.fvj1
+
+state-2.fvj1:
+fvj1:{"/EpochNsec@1":"AQ"}
+--
+
+value-2.fval:
+#quant[epochNsec:1]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-2.fvj1
+-- < value-2.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-2.fvj1
+-- < state-2.fvj1
+
+$ fvi --write-format=fvj1 < value-2.fval
+-- < state-2.fvj1
+
+state-3.fvj1:
+fvj1:{"/EpochNsec@1":"_w"}
+--
+
+value-3.fval:
+#quant[epochNsec:-1]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-3.fvj1
+-- < value-3.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-3.fvj1
+-- < state-3.fvj1
+
+$ fvi --write-format=fvj1 < value-3.fval
+-- < state-3.fvj1
+
+state-4.fvj1:
+fvj1:{"/EpochNsec@1":"F5ec_jYqAAA"}
+--
+
+value-4.fval:
+#quant[epochNsec:1700000000000000000]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-4.fvj1
+-- < value-4.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-4.fvj1
+-- < state-4.fvj1
+
+$ fvi --write-format=fvj1 < value-4.fval
+-- < state-4.fvj1
+
+state-5.fvj1:
+fvj1:{"/EpochNsec@1":"f_________8"}
+--
+
+value-5.fval:
+#quant[epochNsec:9223372036854775807]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-5.fvj1
+-- < value-5.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-5.fvj1
+-- < state-5.fvj1
+
+$ fvi --write-format=fvj1 < value-5.fval
+-- < state-5.fvj1
+
+state-6.fvj1:
+fvj1:{"/EpochNsec@1":"_nEW8Ak8jB8RscD1Lg"}
+--
+
+value-6.fval:
+#quant[epochNsec:-123456789012345678901234567890]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-6.fvj1
+-- < value-6.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-6.fvj1
+-- < state-6.fvj1
+
+$ fvi --write-format=fvj1 < value-6.fval
+-- < state-6.fvj1
+
+state-7.fvj1:
+fvj1:{"/EpochDay@1":"AA"}
+--
+
+value-7.fval:
+#quant[epochDay:0]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-7.fvj1
+-- < value-7.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-7.fvj1
+-- < state-7.fvj1
+
+$ fvi --write-format=fvj1 < value-7.fval
+-- < state-7.fvj1
+
+state-8.fvj1:
+fvj1:{"/EpochDay@1":"_w"}
+--
+
+value-8.fval:
+#quant[epochDay:-1]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-8.fvj1
+-- < value-8.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-8.fvj1
+-- < state-8.fvj1
+
+$ fvi --write-format=fvj1 < value-8.fval
+-- < state-8.fvj1
+
+state-9.fvj1:
+fvj1:{"/EpochDay@1":"TiA"}
+--
+
+value-9.fval:
+#quant[epochDay:20000]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-9.fvj1
+-- < value-9.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-9.fvj1
+-- < state-9.fvj1
+
+$ fvi --write-format=fvj1 < value-9.fval
+-- < state-9.fvj1
+
+state-10.fvj1:
+fvj1:{"/DurationNsec@1":"AA"}
+--
+
+value-10.fval:
+#quant[durationNsec:0]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-10.fvj1
+-- < value-10.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-10.fvj1
+-- < state-10.fvj1
+
+$ fvi --write-format=fvj1 < value-10.fval
+-- < state-10.fvj1
+
+state-11.fvj1:
+fvj1:{"/DurationNsec@1":"_w"}
+--
+
+value-11.fval:
+#quant[durationNsec:-1]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-11.fvj1
+-- < value-11.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-11.fvj1
+-- < state-11.fvj1
+
+$ fvi --write-format=fvj1 < value-11.fval
+-- < state-11.fvj1
+
+state-12.fvj1:
+fvj1:{"/DurationNsec@1":"O5rKAA"}
+--
+
+value-12.fval:
+#quant[durationNsec:1000000000]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-12.fvj1
+-- < value-12.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-12.fvj1
+-- < state-12.fvj1
+
+$ fvi --write-format=fvj1 < value-12.fval
+-- < state-12.fvj1
+
+state-13.fvj1:
+fvj1:{"/DurationDay@1":"AA"}
+--
+
+value-13.fval:
+#quant[durationDay:0]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-13.fvj1
+-- < value-13.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-13.fvj1
+-- < state-13.fvj1
+
+$ fvi --write-format=fvj1 < value-13.fval
+-- < state-13.fvj1
+
+state-14.fvj1:
+fvj1:{"/DurationDay@1":"Bw"}
+--
+
+value-14.fval:
+#quant[durationDay:7]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-14.fvj1
+-- < value-14.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-14.fvj1
+-- < state-14.fvj1
+
+$ fvi --write-format=fvj1 < value-14.fval
+-- < state-14.fvj1
+
+state-15.fvj1:
+fvj1:{"/DurationDay@1":"AP8"}
+--
+
+value-15.fval:
+#quant[durationDay:255]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-15.fvj1
+-- < value-15.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-15.fvj1
+-- < state-15.fvj1
+
+$ fvi --write-format=fvj1 < value-15.fval
+-- < state-15.fvj1
+
+state-16.fvj1:
+fvj1:{"/EpochDay@1":"Kg=="}
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-16.fvj1
+#quant[epochDay:42]
+--
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-16.fvj1
+fvj1:{"/EpochDay@1":"Kg"}
+--
+
+
+#
+# Inside other values, and with whitespace around the text, as anywhere.
+#
+
+state-17.fvj1:
+fvj1: [ {"/EpochDay@1":"Bw"} , {"a":{"/DurationNsec@1":"_w"}}, {"/T@1":{"/EpochNsec@1":"AA"}} ]
+--
+
+value-17.fval:
+[#quant[epochDay:7],{a:#quant[durationNsec:-1]},#T@1(#quant[epochNsec:0])]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact < state-17.fvj1
+-- < value-17.fval
+
+$ fvi --read-format=fvj1 --write-format=fvj1 < state-17.fvj1
+fvj1:[{"/EpochDay@1":"Bw"},{"a":{"/DurationNsec@1":"_w"}},{"/T@1":{"/EpochNsec@1":"AA"}}]
+--
+
+$ fvi --read-format=fvj1 < state-17.fvj1
+[
+  #quant[epochDay: 7],
+  {
+    a: #quant[durationNsec: -1]
+  },
+  #T@1(#quant[epochNsec: 0])
+]
+--
+
+$ fvi --read-format=fvj1 --write-format=compact \
+  'value[0].type; value[0].unit; value[0].value; value[0].value.type' < state-17.fvj1
+@quant
+@epochDay
+7
+@int
+--
+
+#
+# A `quant` with an integer value of any size.
+#
+
+value-18.fval:
+[#quant[epochNsec:170141183460469231731687303715884105728],#quant[durationDay:-170141183460469231731687303715884105729]]
+--
+
+state-18.fvj1:
+fvj1:[{"/EpochNsec@1":"AIAAAAAAAAAAAAAAAAAAAAA"},{"/DurationDay@1":"_3____________________8"}]
+--
+
+$ fvi --write-format=fvj1 < value-18.fval
+-- < state-18.fvj1
+
+$ fvi --read-format=fvj1 --write-format=compact < state-18.fvj1
+-- < value-18.fval

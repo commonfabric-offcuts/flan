@@ -91,10 +91,11 @@ export class LangValueParser extends BaseValueParser {
    * @override
    * @param {string} tag The tag.
    * @param {Token} token The tag's token, as written.
-   * @param {boolean} isHash Whether it is a hash algorithm tag.
+   * @param {string} kind The kind of tag: `instance`, `hash`, or
+   *   `quantUnit`.
    */
-  _impl_checkTag(tag, token, isHash) {
-    if (isHash || (token.kind === 'string')) {
+  _impl_checkTag(tag, token, kind) {
+    if ((kind !== 'instance') || (token.kind === 'string')) {
       return;
     }
 

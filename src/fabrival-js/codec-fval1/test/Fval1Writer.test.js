@@ -1,6 +1,7 @@
 import { Fval1Stringifier, Fval1Writer } from '@this/codec-fval1';
 import {
-  FabricArray, FabricInstance, FabricInt, FabricRecord, FabricSymbol
+  FabricArray, FabricBlob, FabricHash, FabricInstance, FabricInt,
+  FabricQuant, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalRuntimeError } from '@this/error';
 import { TextSink } from '@this/output';
@@ -20,11 +21,16 @@ describe('`Fval1Writer`', () => {
   });
 
   test('writes tags with the function it is given, and to the depth it is given', () => {
-    const tagText = (tag, isHash) => `<${tag}:${isHash}>`;
+    const tagText = (tag, kind) => `<${tag}:${kind}>`;
     const out     = new TextSink();
+    const sym     = (s) => new FabricSymbol(s);
 
-    new Fval1Writer(out, 1, tagText).writeCompact(instance);
-    expect(out.text).toBe('#<Odd Tag:false>(1)');
+    new Fval1Writer(out, 2, tagText).writeCompact(new FabricArray([
+      instance,
+      new FabricHash(sym('a b'), new FabricBlob(new Uint8Array([1]))),
+      new FabricQuant(sym('c d'), one)
+    ]));
+    expect(out.text).toBe('[#<Odd Tag:instance>(1),#0b64[<a b:hash>:AQ],#quant[<c d:quantUnit>:1]]');
     expect(() => new Fval1Writer(new TextSink(), 1, tagText)
       .writeCompact(new FabricArray([instance])))
       .toThrow(FabrivalRuntimeError);

@@ -46,7 +46,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'@sym'}                                          | ${'fvj1:{"/Symbol@1":"sym"}'}
     ${'#0x [ff]'}                                   | ${'fvj1:{"/Bytes@1":"_w"}'}
     ${'#0b64 [t: AA]'}                                   | ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"t"}}'}
-    ${'#EpochDay@1(20000)'}                            | ${'fvj1:{"/EpochDay@1":"TiA"}'}
+    ${'#quant[epochDay: 20000]'}                       | ${'fvj1:{"/EpochDay@1":"TiA"}'}
     ${'[void, void, 1]'}                               | ${'fvj1:[{"/hole":2},{"/BigInt@1":"AQ"}]'}
     ${'{ b: 1., a: 2. }'}                              | ${'fvj1:{"a":2,"b":1}'}
     ${'{ "/a": 1. }'}                                  | ${'fvj1:{"/quote":{"/a":1}}'}
@@ -103,11 +103,43 @@ describe('Fvj1Stringifier.stringify()', () => {
   });
 
   test.each`
+    text                          | unit
+    ${'#EpochNsec@1(1)'}          | ${'epochNsec'}
+    ${'#EpochDay@1("x")'}         | ${'epochDay'}
+    ${'#DurationNsec@1 [1]'}      | ${'durationNsec'}
+    ${'#DurationDay@1 { x: 1 }'}  | ${'durationDay'}
+  `('throws a runtime error writing an instance under the FVJ1 tag of a standard quant unit: $text', ({ text, unit }) => {
+    const value = Fval1Parser.parseOne(text);
+    const tag   = value.tag.string;
+
+    for (const v of [value, new FabricArray([value]), new FabricInstance(new FabricSymbol('T@1'), value)]) {
+      const error = thrownBy(() => Fvj1Stringifier.stringify(v));
+      expect(error).toBeInstanceOf(FabrivalRuntimeError);
+      expect(error.message)
+        .toBe(`Cannot write an instance tagged \`${tag}\` as FVJ1: the tag is FVJ1's form of a \`quant\`, written \`#quant[${unit}: <int>]\`.`);
+    }
+  });
+
+  test.each`
+    text                               | message
+    ${'#quant[epochDay: 7.]'}          | ${'Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.'}
+    ${'#quant[durationNsec: nan]'}     | ${'Cannot write a `quant` with the unit `durationNsec` as FVJ1: expected a value of type `int`; got `float`.'}
+    ${'#quant[epochDay@1: 7]'}         | ${'Cannot write a `quant` with the unit `epochDay@1` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.'}
+    ${'#quant[EpochDay: 7]'}           | ${'Cannot write a `quant` with the unit `EpochDay` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.'}
+    ${'#quant[x: 1.5]'}                | ${'Cannot write a `quant` with the unit `x` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.'}
+    ${'#quant["a b": 1]'}              | ${'Cannot write a `quant` with the unit `a b` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.'}
+  `('throws a runtime error writing a `quant` FVJ1 has no form for: $text', ({ text, message }) => {
+    const value = program(text);
+
+    for (const v of [value, new FabricArray([value]), new FabricRecord([['a', value]])]) {
+      const error = thrownBy(() => Fvj1Stringifier.stringify(v));
+      expect(error).toBeInstanceOf(FabrivalRuntimeError);
+      expect(error.message).toBe(message);
+    }
+  });
+
+  test.each`
     text                          | detail
-    ${'#EpochDay@1("x")'}         | ${'expected a value of type `int`; got `string`.'}
-    ${'#DurationNsec@1 [1]'}      | ${'expected a value of type `int`; got `array`.'}
-    ${'#EpochNsec@1 { x: 1 }'}    | ${'expected a value of type `int`; got `record`.'}
-    ${'#DurationDay@1(1.)'}       | ${'expected a value of type `int`; got `float`.'}
     ${'#KeyPair@1(#0x[01])'}      | ${'expected a value of type `record`; got `blob`.'}
     ${'#KeyPair@1 { algorithm: "A", publicKey: #0x[] }'} | ${'missing property `privateKey`.'}
     ${'#KeyPair@1 { algorithm: "", publicKey: #0x[], privateKey: #0x[] }'} | ${'`algorithm` must be non-empty.'}
@@ -174,10 +206,10 @@ describe('canonical text pins', () => {
     ${'"\u{1f389}\u{dabc}"'}                             | ${'fvj1:"\u{1f389}\\udabc"'}
     ${'@""'}                                               | ${'fvj1:{"/Symbol@1":""}'}
     ${'#0b64 [widget: AQ]'}                                  | ${'fvj1:{"/Hash@1":{"hash":"AQ","tag":"widget"}}'}
-    ${'#EpochNsec@1(1700)'}                                | ${'fvj1:{"/EpochNsec@1":"BqQ"}'}
-    ${'#EpochNsec@1(-1)'}                                  | ${'fvj1:{"/EpochNsec@1":"_w"}'}
-    ${'#DurationNsec@1(0)'}                                | ${'fvj1:{"/DurationNsec@1":"AA"}'}
-    ${'#DurationDay@1(255)'}                               | ${'fvj1:{"/DurationDay@1":"AP8"}'}
+    ${'#quant[epochNsec: 1700]'}                           | ${'fvj1:{"/EpochNsec@1":"BqQ"}'}
+    ${'#quant[epochNsec: -1]'}                             | ${'fvj1:{"/EpochNsec@1":"_w"}'}
+    ${'#quant[durationNsec: 0]'}                           | ${'fvj1:{"/DurationNsec@1":"AA"}'}
+    ${'#quant[durationDay: 255]'}                          | ${'fvj1:{"/DurationDay@1":"AP8"}'}
     ${'#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x [01], privateKey: #0x [02] }'} | ${'fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Ag"},"publicKey":{"/Bytes@1":"AQ"}}}'}
     ${'#Unavailable@1 { reason: "error", errorKind: "decode", message: "m" }'} | ${'fvj1:{"/Unavailable@1":{"errorKind":"decode","message":"m","reason":"error"}}'}
     ${'[void]'}                                            | ${'fvj1:[{"/hole":1}]'}

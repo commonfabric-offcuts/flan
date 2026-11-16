@@ -1,0 +1,115 @@
+#
+# FVJ1 states of the standard quant units' tags that are syntax errors: a state
+# of the wrong kind, empty, or not minimal, or base64url that breaks its rules.
+#
+
+reject-1.fvj1:
+fvj1:{"/EpochDay@1":12}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-1.fvj1
+--
+stderr:
+fvi: stdin:1:21: Bad state for `EpochDay@1`: expected a string.
+--
+exit 1
+
+reject-2.fvj1:
+fvj1:{"/EpochDay@1":""}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-2.fvj1
+--
+stderr:
+fvi: stdin:1:21: Bad state for `EpochDay@1`: an integer needs at least one byte.
+--
+exit 1
+
+reject-3.fvj1:
+fvj1:{"/EpochDay@1":"AAA"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-3.fvj1
+--
+stderr:
+fvi: stdin:1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
+--
+exit 1
+
+reject-4.fvj1:
+fvj1:{"/EpochDay@1":"_4A"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-4.fvj1
+--
+stderr:
+fvi: stdin:1:21: Bad state for `EpochDay@1`: integer bytes are not minimal.
+--
+exit 1
+
+reject-5.fvj1:
+fvj1:{"/DurationNsec@1":null}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-5.fvj1
+--
+stderr:
+fvi: stdin:1:25: Bad state for `DurationNsec@1`: expected a string.
+--
+exit 1
+
+reject-6.fvj1:
+fvj1:{"/DurationNsec@1":"AH8"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-6.fvj1
+--
+stderr:
+fvi: stdin:1:25: Bad state for `DurationNsec@1`: integer bytes are not minimal.
+--
+exit 1
+
+reject-7.fvj1:
+fvj1:{"/DurationDay@1":"A+"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-7.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `DurationDay@1`: Invalid base64url character: `+`.
+--
+exit 1
+
+reject-8.fvj1:
+fvj1:{"/DurationDay@1":"AR"}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-8.fvj1
+--
+stderr:
+fvi: stdin:1:24: Bad state for `DurationDay@1`: Non-canonical base64url: leftover bits are not zero.
+--
+exit 1
+
+reject-9.fvj1:
+fvj1:{"/EpochNsec@1":["AA"]}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-9.fvj1
+--
+stderr:
+fvi: stdin:1:22: Bad state for `EpochNsec@1`: expected a string.
+--
+exit 1
+
+reject-10.fvj1:
+fvj1:{"/EpochNsec@1":"AA="}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-10.fvj1
+--
+stderr:
+fvi: stdin:1:22: Bad state for `EpochNsec@1`: Invalid base64url padding.
+--
+exit 1
+

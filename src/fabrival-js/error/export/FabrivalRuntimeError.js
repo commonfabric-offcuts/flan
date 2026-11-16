@@ -180,6 +180,52 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * An instance whose tag is the FVJ1 tag of one of the standard quant units
+   * (`EpochDay@1`, for `epochDay`), which FVJ1 gives to a `quant`, and so
+   * cannot be written as an instance.
+   *
+   * @param {string} tag The tag.
+   * @param {string} unit The unit whose tag it is.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fvj1TagIsQuantForm(tag, unit) {
+    return new FabrivalRuntimeError(
+      `Cannot write an instance tagged \`${tag}\` as FVJ1: the tag is FVJ1's`
+        + ` form of a \`quant\`, written \`#quant[${unit}: <int>]\`.`);
+  }
+
+  /**
+   * A `quant` whose unit is not one of the standard quant units, and so has no
+   * FVJ1 form.
+   *
+   * @param {string} unit The unit.
+   * @param {ReadonlyArray<string>} units The standard quant units.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fvj1QuantUnitNotEncodable(unit, units) {
+    const quoted = units.map((u) => `\`${u}\``);
+    const list   = `${quoted.slice(0, -1).join(', ')}, and ${quoted.at(-1)}`;
+
+    return new FabrivalRuntimeError(
+      `Cannot write a \`quant\` with the unit \`${unit}\` as FVJ1: FVJ1 has`
+        + ` a form only for ${list}.`);
+  }
+
+  /**
+   * A `quant` under one of the standard quant units whose value is not an
+   * `int`, and so has no FVJ1 form.
+   *
+   * @param {string} unit The unit.
+   * @param {string} typeName The type of the value.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fvj1QuantValueNotInt(unit, typeName) {
+    return new FabrivalRuntimeError(
+      `Cannot write a \`quant\` with the unit \`${unit}\` as FVJ1: expected`
+        + ` a value of type \`int\`; got \`${typeName}\`.`);
+  }
+
+  /**
    * An instance whose tag does not fit the type tag syntax
    * (`(<prefix>.)*<name>@<version>`), and so cannot be written as FVJ1.
    *
@@ -218,6 +264,19 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A `quant` whose unit does not fit the tag syntax
+   * (`(<prefix>.)*<name>(@<version>)?`, the version required when there is
+   * a prefix), and so cannot be written as FVAL1.
+   *
+   * @param {string} unit The unit.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fval1QuantUnitNotWritable(unit) {
+    return new FabrivalRuntimeError(
+      `Cannot write the quant unit \`${unit}\` as FVAL1.`);
+  }
+
+  /**
    * An instance whose tag does not fit the type tag syntax
    * (`(<prefix>.)*<name>@<version>`), and so cannot be written as FVAL1. A
    * runtime value, such as `globals` (tagged `core.Globals`), gets this error.
@@ -242,21 +301,6 @@ export class FabrivalRuntimeError extends FabrivalError {
   static cannotHashType(typeName, name) {
     return new FabrivalRuntimeError(
       `Cannot hash a value of type \`${typeName}\` with \`${name}\`.`);
-  }
-
-  /**
-   * An instance under one of the standard instance tags whose payload is not
-   * one the tag takes, and so has no hash under an algorithm that gives the
-   * tag a form of its own.
-   *
-   * @param {StandardPayloadProblem} problem The problem.
-   * @param {string} name The algorithm name.
-   * @returns {FabrivalRuntimeError} The error.
-   */
-  static hashBadPayload(problem, name) {
-    return new FabrivalRuntimeError(
-      `Cannot hash an instance tagged \`${problem.tag}\` with \`${name}\`: `
-        + problem.detail);
   }
 
   /**

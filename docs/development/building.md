@@ -1029,9 +1029,11 @@ one before it counts once:
   `strings` (every escape class, control characters, lone surrogates,
   characters of every width), `blobs` (0, 1, 32, 33, and many bytes, base64
   digits that begin `0x`, `0X`, or `0b64`), `hashes` (several tags, empty and
-  of 32 bytes, the same base64 digits), `arrays` (holes singly and in runs, up
-  to 2^32 - 1), `records` (keys in and out of identifier and tag form),
-  `instances` (the six standard instance tags with valid and malformed
+  of 32 bytes, the same base64 digits), `quants` (the standard quant units
+  with `int` and `float` values, other units, every number form, and
+  instances under the standard units' FVJ1 tags), `arrays` (holes singly and
+  in runs, up to 2^32 - 1), `records` (keys in and out of identifier and tag
+  form), `instances` (the two standard instance tags with valid and malformed
   payloads, and other tags), `nesting` (to the limit of 512 levels, past it,
   and far past it), `documents` (the bench documents, and smaller ones of
   their shapes), and `malformed` (valid texts of the others, truncated or with
@@ -1146,10 +1148,11 @@ explained, and, for a block, how many runs in its scope were identical
 anyway, which shows a scope that is wider than it needs to be. An entry that
 explained nothing is marked `unused`, and the unused entries are listed
 together: a file that has gone stale, or whose scopes reach none of the
-inputs it was written for, shows there. The file
-`src/tester/diff/examples/standardInstanceTags.txt` is a whole file of
-expectations, for a change to two standard instance tags, with the `--map`
-file it was run with beside it.
+inputs it was written for, shows there. The directory
+`src/tester/diff/examples/` holds whole files of expectations:
+`standardInstanceTags.txt`, for a change to two standard instance tags, with
+the `--map` file it was run with beside it, and `quant.txt`, for the addition
+of the `quant` type, which made the FVJ1 temporal values `quant`s.
 
 ### Inputs for builds that read different texts
 

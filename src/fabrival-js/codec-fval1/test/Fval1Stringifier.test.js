@@ -1,7 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricBlob, FabricFloat, FabricGlobals, FabricHash,
-  FabricInstance, FabricInt, FabricRecord, FabricString, FabricSymbol
+  FabricInstance, FabricInt, FabricQuant, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
@@ -211,6 +212,18 @@ describe('stringify()', () => {
     expect(indented('[#0x[x:]]')).toBe('[\n  #0b64[x:]\n]');
   });
 
+  test('lays out a `quant` on one line in both forms, spaced after the `:` when indented', () => {
+    const value = Fval1Parser.parseOne(
+      '[#quant [ epochDay : +0x2a ], #quant[x.y@2: -1_000.5e3], #quant[q: -infinity]]');
+
+    expect(Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT))
+      .toBe('[#quant[epochDay:42],#quant[x.y@2:-1000500.],#quant[q:-infinity]]');
+    expect(Fval1Stringifier.stringify(value))
+      .toBe('[\n  #quant[epochDay: 42],\n  #quant[x.y@2: -1000500.],\n  #quant[q: -infinity]\n]');
+    expect(Fval1Stringifier.stringify(Fval1Parser.parseOne('#quant[x: 1]')))
+      .toBe('#quant[x: 1]');
+  });
+
   test('lays out 32 bytes or fewer on one line, spaced every 4', () => {
     const of = (n) =>
       new FabricBlob(new Uint8Array(n).map((b_unused, i) => i));
@@ -299,6 +312,8 @@ describe('stringify()', () => {
     expect(compact('#0b64[a.b@1: AQ]')).toBe('#0b64[a.b@1:AQ]');
     expect(compact('#0b64["sha256": AQ]')).toBe('#0b64[sha256:AQ]');
     expect(compact('#0b64[widget: AQ]')).toBe('#0b64[widget:AQ]');
+    expect(compact('#quant["epochDay": 1]')).toBe('#quant[epochDay:1]');
+    expect(compact('#quant[a.b@1: 1]')).toBe('#quant[a.b@1:1]');
   });
 
   test.each`
@@ -314,6 +329,9 @@ describe('stringify()', () => {
     ${'#0b64["x-y": AQ]'}        | ${'Cannot write the hash tag `x-y` as FVAL1.'}
     ${'#0b64[a.b: AQ]'}          | ${'Cannot write the hash tag `a.b` as FVAL1.'}
     ${'#0x["": ]'}               | ${'Cannot write the hash tag `` as FVAL1.'}
+    ${'#quant["x-y": 1]'}        | ${'Cannot write the quant unit `x-y` as FVAL1.'}
+    ${'#quant[a.b: 1]'}          | ${'Cannot write the quant unit `a.b` as FVAL1.'}
+    ${'[#quant["": 1.5]]'}       | ${'Cannot write the quant unit `` as FVAL1.'}
   `('throws a runtime error writing $text', ({ text, message }) => {
     const value = program(text);
 
@@ -454,6 +472,12 @@ describe('spans()', () => {
       'int:7', 'delimiter:)', 'punctuation:,', 'keyword:#0x',
       'delimiter:[', 'delimiter:]', 'delimiter:]'
     ]);
+    expect(kindsOf('[#quant[epochDay: 7], #quant[x: -1.5]]', 'compact')).toStrictEqual([
+      'delimiter:[', 'keyword:#quant', 'delimiter:[', 'type:epochDay',
+      'punctuation::', 'int:7', 'delimiter:]', 'punctuation:,',
+      'keyword:#quant', 'delimiter:[', 'type:x', 'punctuation::',
+      'float:-1.5', 'delimiter:]', 'delimiter:]'
+    ]);
     expect(kindsOf('{ "a b": 1 }', 'compact'))
       .toStrictEqual(['delimiter:{', 'key:"a b"', 'punctuation::', 'int:1', 'delimiter:}']);
     expect(kindsOf('{ a.b@1: 1 }', 'compact'))
@@ -498,6 +522,16 @@ describe('spans()', () => {
         'indent:  ', 'key:reason', 'punctuation::', 'whitespace: ',
         'string:"pending"', 'whitespace:\n', 'delimiter:}'
       ]);
+    expect(kindsOf('#quant[a.b@1: nan]', 'simple-indented')).toStrictEqual([
+      'keyword:#quant', 'delimiter:[', 'type:a.b@1', 'punctuation::',
+      'whitespace: ', 'float:nan', 'delimiter:]'
+    ]);
+    expect(kindsOf('{ q: #quant[x: -0.] }', 'simple-indented')).toStrictEqual([
+      'delimiter:{', 'whitespace:\n', 'indent:  ', 'key:q', 'punctuation::',
+      'whitespace: ', 'keyword:#quant', 'delimiter:[', 'type:x',
+      'punctuation::', 'whitespace: ', 'float:-0.', 'delimiter:]',
+      'whitespace:\n', 'delimiter:}'
+    ]);
     expect(kindsOf('#T@1(1)', 'simple-indented')).toStrictEqual([
       'type:#T@1', 'delimiter:(', 'int:1', 'delimiter:)'
     ]);
@@ -604,6 +638,7 @@ describe('nesting depth', () => {
   };
 
   const ONE      = FabricInt.from(1);
+  const QUANT    = new FabricQuant(new FabricSymbol('x'), ONE);
   const array    = (v) => new FabricArray([v]);
   const record   = (v) => new FabricRecord([['a', v]]);
   const instance = (v) => new FabricInstance(TAG, v);
@@ -631,6 +666,17 @@ describe('nesting depth', () => {
         .toThrow(FabrivalRuntimeError);
       expect(() => Fval1Stringifier.stringify(past, format)).toThrow(TOO_DEEP);
       expect(() => Fval1Stringifier.spans(past, format)).toThrow(TOO_DEEP);
+    }
+  });
+
+  test('counts a `quant` as no level, as a scalar', () => {
+    const atLimit = nest(array, QUANT, MAX);
+
+    for (const format of Fval1Stringifier.FORMATS) {
+      expect(Fval1Parser.parseOne(Fval1Stringifier.stringify(atLimit, format))
+        .equals(atLimit)).toBe(true);
+      expect(() => Fval1Stringifier.stringify(array(atLimit), format))
+        .toThrow(TOO_DEEP);
     }
   });
 

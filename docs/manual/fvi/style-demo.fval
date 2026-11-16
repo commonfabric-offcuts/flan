@@ -6,6 +6,7 @@
   strings: ["short", "wide: 漢字 and ｶﾞ, emoji: 👍🏽 👨‍👩‍👧, accent mark: é", "a much longer string 🎉 long enough to be wrapped even at the manual's rendering width, with the continuation marker 🚀 and hanging indent on show, and emoji 😀 counting two columns each"],
   symbols: [@sym, @"two words"],
   instances: [#Tag@1 { x: 1 }, #odd.Tag@1 [1, 2], #Tag@2(@sym), #EpochDay@1(7), #Unavailable@1 { reason: "pending" }],
+  quants: [#quant[epochDay: 20000], #quant[durationNsec: -1500000000], #quant[meter: 1.5]],
   hashes: [#0b64[fid1: AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA], #0b64[x.y@1: AQID], #0b64[sha512: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUQ]],
   blobs: [#0x[], #0x[01020304 05], #0b64[AQID], #0x[00112233 44556677 8899aabb ccddeeff 00112233 44556677 8899aabb ccddeeff 00112233 4455]],
   holes: [void, 1, void * 3, 2],

@@ -81,6 +81,11 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Error@1":{"message":"m","type":"TypeError"}}'} | ${'#Error@1 { message: "m", type: "TypeError" }'}
     ${'  fvj1:  [ 1 ]  '}                             | ${'[1.]'}
     ${'fvj1:{"/EpochNsec@2":"AA"}'}                   | ${'#EpochNsec@2("AA")'}
+    ${'fvj1:{"/EpochNsec@1":"_w"}'}                   | ${'#quant[epochNsec: -1]'}
+    ${'fvj1:{"/EpochDay@1":"TiA"}'}                   | ${'#quant[epochDay: 20000]'}
+    ${'fvj1:{"/DurationNsec@1":"AA"}'}                | ${'#quant[durationNsec: 0]'}
+    ${'fvj1:{"/DurationDay@1":"AP8"}'}                | ${'#quant[durationDay: 255]'}
+    ${'fvj1:[{"/EpochDay@1":"Bw"}]'}                  | ${'[#quant[epochDay: 7]]'}
     ${'fvj1:{"/widget@1":1}'}                         | ${'#widget@1(1.)'}
     ${'fvj1:{"/quote@1":{"a":1}}'}                    | ${'#quote@1 { a: 1. }'}
     ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'#Sys.Boop@1(1.)'}
@@ -298,7 +303,7 @@ describe('Fvj1Parser nesting depth', () => {
       .toThrow(tooDeepAt(((MAX / 2) * 17) + 1));
   });
 
-  test('reads the state of a standard instance tag as no level, as any standard type\'s', () => {
+  test('reads the state of a standard quant unit\'s tag as no level, as any standard type\'s', () => {
     const day   = '{"/EpochDay@1":"AQ"}';
     const text  = `fvj1:${nest('[', day, ']', MAX)}`;
     const value = Fvj1Parser.parseOne(text);

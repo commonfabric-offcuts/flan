@@ -16,7 +16,7 @@ const int    = (n) => new FabricInt(BigInt(n));
 const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
-const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, #0x[01], @sym, #T@1(1), #0b64 [h: AA]]');
+const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, #0x[01], @sym, #T@1(1), #0b64 [h: AA], #quant[u: 1]]');
 
 beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -28,10 +28,10 @@ describe('BaseFabricValue', () => {
     expect(() => new BaseFabricValue()).toThrow(FabrivalArgumentError);
   });
 
-  test('knows all twelve types', () => {
+  test('knows all thirteen types', () => {
     expect(BaseFabricValue.typeNames).toStrictEqual([
       'array', 'blob', 'boolean', 'float', 'hash', 'instance', 'int', 'null',
-      'record', 'string', 'symbol', 'undefined'
+      'quant', 'record', 'string', 'symbol', 'undefined'
     ]);
     expect(BaseFabricValue.classForTypeName('string')).toBe(FabricString);
     expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(FabrivalArgumentError);
@@ -79,6 +79,7 @@ describe('BaseFabricValue', () => {
       [parse('[]'),             ['blob', 'displayWidth', 'payload', 'string', 'tag']],
       [parse('#T@1(1)'),   ['blob', 'displayWidth', 'length', 'size', 'string']],
       [parse('#0b64 [h: AA]'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
+      [parse('#quant[u: 1]'),   ['blob', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag']],
       [parse('@s'),             ['blob', 'displayWidth', 'length', 'payload', 'size', 'tag']],
       [FabricNull.INSTANCE,     ['blob', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']]
     ];
@@ -96,7 +97,8 @@ describe('BaseFabricValue', () => {
     // getters a value's class (or its ancestors) define, `.name` reaches.
     const samples = [
       int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('#T@1(1)'),
-      parse('#0b64 [h: AA]'), parse('#0x[00]'), parse('@s'), parse('2.5'),
+      parse('#0b64 [h: AA]'), parse('#quant[u: 1]'), parse('#0x[00]'),
+      parse('@s'), parse('2.5'),
       parse('true'), FabricNull.INSTANCE, parse('undefined'),
       FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] })
     ];

@@ -1,0 +1,113 @@
+#
+# Non-canonical `quant` texts and the canonical output each produces: spacing
+# and comments inside the brackets, and before the `[`; and the number in any
+# of the forms of an `int` or a `float` literal.
+#
+
+source-1.fval:
+#quant [ epochDay : 7 ]
+--
+
+$ fvi --write-format=compact < source-1.fval
+#quant[epochDay:7]
+--
+
+source-2.fval:
+#quant/* c */[/* c */epochDay/* c */:/* c */7/* c */]
+--
+
+$ fvi --write-format=compact < source-2.fval
+#quant[epochDay:7]
+--
+
+source-3.fval:
+#quant // c
+[
+  epochDay // c
+  : 7
+]
+--
+
+$ fvi --write-format=compact < source-3.fval
+#quant[epochDay:7]
+--
+
+source-4.fval:
+#quant[x: +7]
+--
+
+$ fvi --write-format=compact < source-4.fval
+#quant[x:7]
+--
+
+source-5.fval:
+#quant[x: 0x_ff]
+--
+
+$ fvi --write-format=compact < source-5.fval
+#quant[x:255]
+--
+
+source-6.fval:
+#quant[x: -0b1010]
+--
+
+$ fvi --write-format=compact < source-6.fval
+#quant[x:-10]
+--
+
+source-7.fval:
+#quant[x: 1_000_000]
+--
+
+$ fvi --write-format=compact < source-7.fval
+#quant[x:1000000]
+--
+
+source-8.fval:
+#quant[x: +1_000.000]
+--
+
+$ fvi --write-format=compact < source-8.fval
+#quant[x:1000.]
+--
+
+source-9.fval:
+#quant[x: .5]
+--
+
+$ fvi --write-format=compact < source-9.fval
+#quant[x:0.5]
+--
+
+source-10.fval:
+#quant[x: -0.0]
+--
+
+$ fvi --write-format=compact < source-10.fval
+#quant[x:-0.]
+--
+
+source-11.fval:
+#quant[x: +infinity]
+--
+
+$ fvi --write-format=compact < source-11.fval
+#quant[x:infinity]
+--
+
+source-12.fval:
+#quant[x: 1E3]
+--
+
+$ fvi --write-format=compact < source-12.fval
+#quant[x:1000.]
+--
+
+source-13.fval:
+#quant[epochDay:7]
+--
+
+$ fvi --write-format=simple-indented < source-13.fval
+#quant[epochDay: 7]
+--

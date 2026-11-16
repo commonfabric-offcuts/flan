@@ -46,8 +46,8 @@ export class SpanKind {
 
   /**
    * @type {SpanKind} A delimiter: a bracket or brace (including the brackets
-   * of a `blob` or `hash` value), or the parentheses around the payload of
-   * an instance; in FVJ1, a bracket or brace.
+   * of a `blob`, `hash`, or `quant` value), or the parentheses around the
+   * payload of an instance; in FVJ1, a bracket or brace.
    */
   static DELIMITER = new SpanKind('delimiter');
 
@@ -57,10 +57,16 @@ export class SpanKind {
   /** @type {SpanKind} A string, quotes included. */
   static STRING = new SpanKind('string');
 
-  /** @type {SpanKind} An `int`, or the count of a hole run. */
+  /**
+   * @type {SpanKind} An `int`, including the count of a hole run and the
+   * value of a `quant`.
+   */
   static INT = new SpanKind('int');
 
-  /** @type {SpanKind} A float, including FVJ1's special-number states. */
+  /**
+   * @type {SpanKind} A float, including the value of a `quant` and FVJ1's
+   * special-number states.
+   */
   static FLOAT = new SpanKind('float');
 
   /** @type {SpanKind} A boolean, `true` or `false`; FVJ1's too. */
@@ -74,13 +80,14 @@ export class SpanKind {
 
   /**
    * @type {SpanKind} A keyword of FVAL: `void`, and the `#` and base that
-   * begin a `blob` or `hash` value (`#0x`, `#0b64`).
+   * begin a `blob` or `hash` value (`#0x`, `#0b64`), and the `#quant` that
+   * begins a `quant` value.
    */
   static KEYWORD = new SpanKind('keyword');
 
   /**
    * @type {SpanKind} A name: an instance's `#` and tag, a hash algorithm tag,
-   * and FVJ1's tag and escape keys such as `"/Bytes@1"`.
+   * a `quant`'s unit, and FVJ1's tag and escape keys such as `"/Bytes@1"`.
    */
   static TYPE = new SpanKind('type');
 

@@ -7,6 +7,7 @@ import { InstanceGenerator } from './InstanceGenerator.js';
 import { IntGenerator } from './IntGenerator.js';
 import { MalformedGenerator } from './MalformedGenerator.js';
 import { NestingGenerator } from './NestingGenerator.js';
+import { QuantGenerator } from './QuantGenerator.js';
 import { RecordGenerator } from './RecordGenerator.js';
 import { ScalarGenerator } from './ScalarGenerator.js';
 import { StringGenerator } from './StringGenerator.js';
@@ -30,6 +31,7 @@ export class Generators {
     new StringGenerator(),
     new BlobGenerator(),
     new HashGenerator(),
+    new QuantGenerator(),
     new ArrayGenerator(),
     new RecordGenerator(),
     new InstanceGenerator(),

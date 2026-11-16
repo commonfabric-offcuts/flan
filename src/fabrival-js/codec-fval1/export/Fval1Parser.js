@@ -97,25 +97,40 @@ export class Fval1Parser extends BaseValueParser {
   /**
    * Throws a syntax error for a tag outside the FVAL1 tag rule: quoted, or
    * unquoted but not in its syntax (the type tag syntax for an instance tag,
-   * the tag syntax for a hash tag).
+   * the tag syntax for a hash tag or a quant's unit).
    *
    * @override
    * @param {string} tag The tag.
    * @param {Token} token The tag's token, as written.
-   * @param {boolean} isHash Whether it is a hash algorithm tag.
+   * @param {string} kind The kind of tag: `instance`, `hash`, or
+   *   `quantUnit`.
    */
-  _impl_checkTag(tag, token, isHash) {
-    const fits = isHash ? TagSyntax.isTag(tag) : TagSyntax.isTypeTag(tag);
+  _impl_checkTag(tag, token, kind) {
+    const isInstance = (kind === 'instance');
+    const fits       = isInstance
+      ? TagSyntax.isTypeTag(tag)
+      : TagSyntax.isTag(tag);
 
     if ((token.kind !== 'string') && fits) {
       return;
     }
 
-    throw isHash
-      ? FabrivalSyntaxError.fval1HashTagOutsideSyntax(
-        token.text, token.location)
-      : FabrivalSyntaxError.fval1InstanceTagOutsideSyntax(
-        token.text, token.location);
+    switch (kind) {
+      case 'instance': {
+        throw FabrivalSyntaxError.fval1InstanceTagOutsideSyntax(
+          token.text, token.location);
+      }
+
+      case 'hash': {
+        throw FabrivalSyntaxError.fval1HashTagOutsideSyntax(
+          token.text, token.location);
+      }
+
+      default: {
+        throw FabrivalSyntaxError.fval1QuantUnitOutsideSyntax(
+          token.text, token.location);
+      }
+    }
   }
 
   /**

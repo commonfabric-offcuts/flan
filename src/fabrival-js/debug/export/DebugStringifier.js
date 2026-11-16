@@ -116,14 +116,14 @@ export class DebugStringifier {
    * syntax Flan reads in its place, and otherwise the tag quoted as a string.
    *
    * @param {string} tag The tag's text, its symbol's string.
-   * @param {boolean} isHash Whether it is a hash algorithm tag (else an
-   *   instance type tag).
+   * @param {string} kind The kind of tag: `instance`, `hash`, or
+   *   `quantUnit`.
    * @returns {string} The text.
    */
-  static #tagText(tag, isHash) {
-    const unquoted = isHash
-      ? TagSyntax.isUnquoted(tag)
-      : TagSyntax.isUnquotedInstanceTag(tag);
+  static #tagText(tag, kind) {
+    const unquoted = (kind === 'instance')
+      ? TagSyntax.isUnquotedInstanceTag(tag)
+      : TagSyntax.isUnquoted(tag);
 
     return unquoted
       ? tag

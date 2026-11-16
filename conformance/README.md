@@ -18,8 +18,9 @@ The top level groups the areas by what their cases are mostly about:
   Every input here is FVAL1 or an error in it; nothing of Flan beyond FVAL1
   appears, not even as an error case.
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
-  `fvj1/encodingErrors/`, and `fvj1/standardInstanceTags/`, the states of the
-  standard instance tags).
+  `fvj1/encodingErrors/`, `fvj1/standardInstanceTags/`, the states of the
+  standard instance tags, and `fvj1/quant/`, the states of the standard quant
+  units).
 * `json/` holds the areas for JSON and JSONC (`json/core/`, `json/jsonc/`).
 * `debug/` holds the areas for the `debug` output form: values that are an error
   to write as FVAL1, by their tags (`debug/tags/`, whose values come from
@@ -28,7 +29,8 @@ The top level groups the areas by what their cases are mostly about:
 * `flan/` holds the areas for Flan: the expression language itself, such as the
   method form in general (`flan/method/`) and constructions
   (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,
-  such as quoted and unversioned tags (`flan/instanceTags/`, `flan/hashTags/`)
+  such as quoted and unversioned tags (`flan/instanceTags/`, `flan/hashTags/`,
+  `flan/quantUnits/`)
   and expression text (`flan/expressionInput/`). Such a text appears both as a
   program, evaluated successfully, and as FVAL1 input, a syntax error.
 * `cli/` holds the areas for `fvi` as a program: read modes and sources, loading

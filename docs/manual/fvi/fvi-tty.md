@@ -44,22 +44,26 @@ The output is a sequence of spans, each of one kind:
 
 | Kind          | Text                                                         |
 |---------------|--------------------------------------------------------------|
-| `punctuation` | A separator: a comma, a colon, or the `*` of a `void * <N>`  |
-|               | hole run; in FVJ1, a comma or a colon.                       |
-| `delimiter`   | A bracket or brace (the brackets of a blob or hash value     |
-|               | among them), or the parentheses around the payload of an     |
-|               | instance; in FVJ1, a bracket or brace.                       |
+| `punctuation` | A separator: a comma, a colon (that of a hash or quant value |
+|               | among them), or the `*` of a `void * <N>` hole run; in FVJ1, |
+|               | a comma or a colon.                                          |
+| `delimiter`   | A bracket or brace (the brackets of a blob, hash, or quant   |
+|               | value among them), or the parentheses around the payload of  |
+|               | an instance; in FVJ1, a bracket or brace.                    |
 | `key`         | A record key, quoted or not; in FVJ1, an object key.         |
 | `string`      | A string, quotes included.                                   |
-| `int`         | An `int`, including the count of a `void * <N>` hole run.    |
-| `float`       | A float; in FVJ1, a JSON number or a special-number state.   |
+| `int`         | An `int`, including the count of a `void * <N>` hole run and |
+|               | the value of a quant.                                        |
+| `float`       | A float, including the value of a quant; in FVJ1, a JSON     |
+|               | number or a special-number state.                            |
 | `boolean`     | `true` and `false`; in FVJ1, the same.                       |
 | `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
-| `keyword`     | A keyword of FVAL: `void`, and the `#` and base that begin a |
-|               | blob or hash value, `#0x` and `#0b64`. More will come.       |
-| `type`        | An instance's `#` and tag, and a hash algorithm tag; in      |
-|               | FVJ1, a tag or escape key such as `"/Bytes@1"` or `"/hole"`, |
-|               | and a hash's `tag` state.                                    |
+| `keyword`     | A keyword of FVAL: `void`; the `#` and base that begin a     |
+|               | blob or hash value, `#0x` and `#0b64`; and the `#quant` that |
+|               | begins a quant value. More will come.                        |
+| `type`        | An instance's `#` and tag, a hash algorithm tag, and a       |
+|               | quant's unit; in FVJ1, a tag or escape key such as           |
+|               | `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.         |
 | `blob`        | The hex of a blob, a hash's base64url; in FVJ1, a            |
 |               | base64url state string.                                      |
 | `symbol`      | A symbol, `@` included; in FVJ1, a symbol's state.           |

@@ -25,8 +25,9 @@ which extends FVAL1.
 FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
-spacing in numbers, `void` array holes, `#`-tagged instances, or the
-`#0x[...]` and `#0b64[...]` forms of blobs and hashes),
+spacing in numbers, `void` array holes, `#`-tagged instances, the
+`#0x[...]` and `#0b64[...]` forms of blobs and hashes, or the `#quant[...]`
+form of a `quant`),
 the divergence is by design rather than by accident.
 
 ## Documents
@@ -147,6 +148,9 @@ simple indented form:
 * A hash, which has internal structure (a tag and a payload), is written on a
   single line when its payload is 48 or fewer characters, in both forms; see
   [`hash`](../../data-model/hash.md#canonical-output-syntax) for longer ones.
+* A `quant`, which has internal structure too (a unit and a value), is always
+  written on a single line, in both forms; see
+  [`quant`](../../data-model/quant.md#canonical-output-syntax).
 
 Neither form writes the [format prefix](#format-prefix) by default. Either may
 be asked to (`fvi --write-format=compact,prefixed` or `--write-format=prefixed`
@@ -155,9 +159,9 @@ for the simple indented form), in which case each value's text is preceded by
 single space in simple indented form (`fval1: [` and then the indented lines,
 or `fval1: 1` for a scalar).
 
-A value with an instance tag outside the type tag syntax, or a hash tag
-outside the tag syntax (see [tags](../../data-model/README.md#tags)), has no
-FVAL1 text: writing it is an error, and the [`debug` form](../debug.md)
+A value with an instance tag outside the type tag syntax, or a hash tag or a
+`quant` unit outside the tag syntax (see
+[tags](../../data-model/README.md#tags)), has no FVAL1 text: writing it is an error, and the [`debug` form](../debug.md)
 writes it.
 
 ## Notation
@@ -191,7 +195,8 @@ of productions comes from, listed after the grammar.
 document      ::= topValue*               (exactly one, where a reader asks)
 topValue      ::= "fval1:"? value
 value         ::= null | undefined | boolean | int | float | string
-                | symbol | blob | hash | array | record | instance
+                | symbol | blob | hash | quant | array | record
+                | instance
 
 identifier    ::= alpha (alpha | digit)*        (at most 100 characters)
 alpha         ::= "a" | ... | "z" | "A" | ... | "Z"
@@ -236,6 +241,9 @@ hexDigit      ::= "0" | ... | "9" | "a" | ... | "f" | "A" | ... | "F"
 base64Digit   ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9"
                 | "-" | "_"
 
+quant         ::= "#" "quant" "[" tag ":" number "]"
+number        ::= int | float
+
 array         ::= "[" "]" | "[" element ("," element)* "]"
 element       ::= value | hole
 hole          ::= "void" | "void" "*" int
@@ -270,6 +278,8 @@ Where each group's productions and rules are defined:
   whitespace.
 * [`hash`](../../data-model/hash.md#fval1-syntax): the tag, its `:`, and
   telling a hash from a `blob`.
+* [`quant`](../../data-model/quant.md#fval1-syntax): the word `quant`, the
+  unit, and the one number.
 * [`array`](../../data-model/array.md#fval1-syntax): elements and holes.
 * [`record`](../../data-model/record.md#fval1-syntax): keys, quoting, and
   duplicates.

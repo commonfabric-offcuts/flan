@@ -1,0 +1,107 @@
+#
+# Values that FVAL1 reads and FVJ1 has no form for, so that writing one as FVJ1
+# is a runtime error, at any depth: a `quant` whose unit is not one of the
+# standard quant units (`epochNsec`, `epochDay`, `durationNsec`, and
+# `durationDay`, each exactly so, with no version), a `quant` under one of
+# them whose value is a `float`, and an instance under one of their FVJ1 tags,
+# which FVJ1 gives to the `quant`.
+#
+
+refusal-1.fval:
+#quant[epochDay: 7.]
+--
+
+$ fvi --write-format=fvj1 < refusal-1.fval
+--
+stderr:
+fvi: stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.
+--
+exit 1
+
+refusal-2.fval:
+#quant[durationNsec: nan]
+--
+
+$ fvi --write-format=fvj1 < refusal-2.fval
+--
+stderr:
+fvi: stdin: Cannot write a `quant` with the unit `durationNsec` as FVJ1: expected a value of type `int`; got `float`.
+--
+exit 1
+
+refusal-3.fval:
+#quant[durationNsec@1: 7]
+--
+
+$ fvi --write-format=fvj1 < refusal-3.fval
+--
+stderr:
+fvi: stdin: Cannot write a `quant` with the unit `durationNsec@1` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.
+--
+exit 1
+
+refusal-4.fval:
+#quant[EpochDay: 7]
+--
+
+$ fvi --write-format=fvj1 < refusal-4.fval
+--
+stderr:
+fvi: stdin: Cannot write a `quant` with the unit `EpochDay` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.
+--
+exit 1
+
+refusal-5.fval:
+[{ a: #quant[meter: 1.5] }]
+--
+
+$ fvi --write-format=fvj1 < refusal-5.fval
+--
+stderr:
+fvi: stdin: Cannot write a `quant` with the unit `meter` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.
+--
+exit 1
+
+refusal-6.fval:
+#EpochDay@1(7)
+--
+
+$ fvi --write-format=fvj1 < refusal-6.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `EpochDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[epochDay: <int>]`.
+--
+exit 1
+
+refusal-7.fval:
+#EpochNsec@1("x")
+--
+
+$ fvi --write-format=fvj1 < refusal-7.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `EpochNsec@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[epochNsec: <int>]`.
+--
+exit 1
+
+refusal-8.fval:
+#DurationNsec@1 [1]
+--
+
+$ fvi --write-format=fvj1 < refusal-8.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `DurationNsec@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[durationNsec: <int>]`.
+--
+exit 1
+
+refusal-9.fval:
+[1, #T@1(#DurationDay@1 { days: 7 })]
+--
+
+$ fvi --write-format=fvj1 < refusal-9.fval
+--
+stderr:
+fvi: stdin: Cannot write an instance tagged `DurationDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant[durationDay: <int>]`.
+--
+exit 1

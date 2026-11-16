@@ -1,27 +1,26 @@
 import { FabricRecord } from '@this/data-model';
-import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
+import { FabrivalInternalError } from '@this/error';
 import { Sha256 } from '@this/sha256';
-import { StandardInstanceTag } from '@this/standard-instances';
+import { StandardQuantUnit } from '@this/standard-instances';
 import { TwosComplement, Utf8 } from '@this/util';
 
 import { ByteSink } from '#p/ByteSink';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricInstance} FabricInstance */
-/**
- * @typedef {import('@this/error').StandardPayloadProblem}
- *   StandardPayloadProblem
- */
+/** @typedef {import('@this/data-model').FabricInt} FabricInt */
+/** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 
 /**
  * Encoder of a value as the `fid1` byte stream, for `Fid1`: we feed the
  * stream to a `ByteSink` as we walk the value, keeping our own stack of the
- * containers we are within, so that a value of any depth is encoded. An
- * instance under one of the standard instance tags that `fid1` recognizes
- * (`StandardInstanceTag.forFid1()`) is fed in the stream form of its tag, not
- * as an instance. Feeding one hash context as the walk goes is based on
- * `labs` `base/data-model/src/value-hash/ValueHasher.ts`. An instance is the
- * state of one walk.
+ * containers we are within, so that a value of any depth is encoded. A
+ * `quant` under one of the standard quant units with an `int` value
+ * (`StandardQuantUnit.forUnit()`) is fed in the stream form of its unit's
+ * value, and any other `quant` in the form of a unit-and-number value.
+ * Feeding one hash context as the walk goes is based on `labs`
+ * `base/data-model/src/value-hash/ValueHasher.ts`. An instance is the state
+ * of one walk.
  */
 export class Fid1Encoder {
   /** @type {ByteSink} The sink the walk feeds. */
@@ -144,9 +143,7 @@ export class Fid1Encoder {
    * Feeds one value as a complete tagged encoding, except for a container:
    * of an array or record, feeds the opening tag and pushes it onto the
    * walk's stack, for {@link #encode} to feed its items; of an instance, feeds
-   * the tag and returns the payload, for the walk to feed next, unless the
-   * instance is under a standard instance tag that `fid1` recognizes, which
-   * it feeds whole.
+   * the tag and returns the payload, for the walk to feed next.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {?BaseFabricValue} The value to feed next (an instance's
@@ -193,12 +190,7 @@ export class Fid1Encoder {
       }
 
       case 'instance': {
-        const tag      = value.tag.string;
-        const standard = StandardInstanceTag.forFid1(tag);
-
-        return (standard === null)
-          ? this.#feedInstance(tag, value)
-          : this.#feedStandardInstance(standard, value);
+        return this.#feedInstance(value);
       }
 
       case 'int': {
@@ -208,6 +200,11 @@ export class Fid1Encoder {
 
       case 'null': {
         sink.appendByte(Fid1Encoder.#TAG_NULL);
+        break;
+      }
+
+      case 'quant': {
+        this.#feedQuant(/** @type {FabricQuant} */ (value));
         break;
       }
 
@@ -244,16 +241,15 @@ export class Fid1Encoder {
   }
 
   /**
-   * Feeds an instance as an instance: the tag byte and the tag, and then
-   * (by the walk) the payload.
+   * Feeds an instance: the tag byte and the tag, and then (by the walk) the
+   * payload.
    *
-   * @param {string} tag The instance's tag.
    * @param {FabricInstance} instance The instance.
    * @returns {BaseFabricValue} The payload, for the walk to feed next.
    */
-  #feedInstance(tag, instance) {
+  #feedInstance(instance) {
     this.#sink.appendByte(Fid1Encoder.#TAG_INSTANCE);
-    this.#feedString(tag);
+    this.#feedString(instance.tag.string);
     return instance.payload;
   }
 
@@ -274,46 +270,28 @@ export class Fid1Encoder {
   }
 
   /**
-   * Handles an instance under one of the standard instance tags whose payload
-   * the tag does not take: the one place that decides what hashing such an
-   * instance does, which is a runtime error.
+   * Feeds a `quant`. Under one of the standard quant units, with an `int`
+   * value, it is fed as the hash byte format's value of that kind: the unit's
+   * tag byte, and then the `int` as an integer's length and bytes. Any other
+   * is fed as the format's unit-and-number value: the `quant` tag byte, the
+   * unit as a string, and the value as a complete value.
    *
-   * @param {StandardPayloadProblem} problem What is wrong with the payload.
-   * @param {FabricInstance} instance_unused The instance.
-   * @returns {never} Nothing; it throws.
-   * @throws {FabrivalRuntimeError} Thrown always.
+   * @param {FabricQuant} quant The quant.
    */
-  #feedMalformedStandardInstance(problem, instance_unused) {
-    // TODO(danfuzz): Settle whether hashing such an instance stays an error
-    // or hashes it as the plain instance it is. For the latter, this method
-    // returns `this.#feedInstance(problem.tag, instance)`, the payload for
-    // the walk to feed next, as `#feedValue()` returns it.
-    throw FabrivalRuntimeError.hashBadPayload(
-      problem, Fid1Encoder.#ALGORITHM_NAME);
-  }
+  #feedQuant(quant) {
+    const unit     = quant.unit.string;
+    const value    = quant.value;
+    const standard = StandardQuantUnit.forUnit(unit);
 
-  /**
-   * Feeds an instance under one of the standard instance tags that `fid1`
-   * recognizes, in the stream form of the tag: its tag byte, and then the
-   * count as an integer's length and bytes. A payload the tag does not take
-   * goes to {@link #feedMalformedStandardInstance} instead.
-   *
-   * @param {StandardInstanceTag} standard The tag's description.
-   * @param {FabricInstance} instance The instance.
-   * @returns {?BaseFabricValue} The value to feed next, as
-   *   {@link #feedValue} returns it.
-   */
-  #feedStandardInstance(standard, instance) {
-    const payload = instance.payload;
-    const problem = standard.payloadProblemOf(payload);
-
-    if (problem !== null) {
-      return this.#feedMalformedStandardInstance(problem, instance);
+    if ((standard !== null) && (value.typeName === 'int')) {
+      this.#feedInteger(standard.hashTagByte,
+        /** @type {FabricInt} */ (value).value);
+      return;
     }
 
-    this.#feedInteger(
-      /** @type {number} */ (standard.hashTagByte), payload.value);
-    return null;
+    this.#sink.appendByte(Fid1Encoder.#TAG_QUANT);
+    this.#feedString(unit);
+    this.#feedValue(value);
   }
 
   /**
@@ -337,12 +315,6 @@ export class Fid1Encoder {
   // Static members
   //
 
-  /**
-   * @type {string} The algorithm's name, for errors: `Fid1.NAME`, which this
-   * class, imported by `Fid1`, does not import.
-   */
-  static #ALGORITHM_NAME = 'fid1';
-
   /** @type {number} Byte-length threshold for the direct string form. */
   static #DIRECT_STRING_MAX = 64;
 
@@ -354,8 +326,8 @@ export class Fid1Encoder {
 
   // The tag bytes: the values of `labs`
   // `docs/specs/space-model-formal-spec/2-hash-byte-format.md` section 2, under
-  // this project's names for the types, except those of the standard instance
-  // tags, which their descriptions give; the feeding below follows that
+  // this project's names for the types, except those of the standard quant
+  // units, which their descriptions give; the feeding below follows that
   // document section by section.
   static #TAG_END         = 0x00;
   static #TAG_HOLE        = 0x01;
@@ -371,6 +343,7 @@ export class Fid1Encoder {
   static #TAG_INT         = 0x26;
   static #TAG_HASH        = 0x29;
   static #TAG_SYMBOL      = 0x2a;
+  static #TAG_QUANT       = 0x30;
   static #TAG_STRING_HASH = 0xf0;
 
   /**
