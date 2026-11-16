@@ -673,9 +673,12 @@ the font size (`--font-size`, pixels), and the device scale factor
 (`--scale`). `scripts/dev-render-docs` makes the manual's images of the style
 demo (`docs/manual/fvi/style-demo-*.png`) with it, running the built `fvi` on
 `docs/manual/fvi/style-demo.fval` once per default color mode with a
-`default` background added. The images are committed; re-run that after a
-change to a default palette, to the span kinds, or to the demo, and commit
-the result.
+`default` background added. It also evaluates the Flan program
+`docs/manual/fvi/style-demo-debug.flan`, whose value holds forms that FVAL1
+cannot write, and renders it in `debug` form
+(`docs/manual/fvi/style-demo-debug-*.png`). The images are committed; re-run
+that after a change to a default palette, to the span kinds, or to a demo, and
+commit the result.
 
 ## Benchmarking
 

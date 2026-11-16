@@ -1,0 +1,12 @@
+{
+  hashes: [
+    #0b64["Odd Tag": AQID],
+    #0b64[com.example.digest: AQID]
+  ],
+  instances: [
+    #core.Widget { x: 1 },
+    #"widget"(@sym),
+    #"Odd Tag" [1, 2],
+    #""(null)
+  ]
+}

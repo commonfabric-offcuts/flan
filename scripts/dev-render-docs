@@ -8,8 +8,11 @@
 # simple indented form, so the `prefix` style shows), once
 # in each default color mode with a `default` background added, into
 # `docs/manual/fvi/style-demo-light.png` and `style-demo-dark.png`,
-# through `scripts/dev-render-png`, against a fresh `--js` build. Re-run it
-# after a change to a default palette, to the span kinds, or to the demo.
+# through `scripts/dev-render-png`, against a fresh `--js` build. Likewise
+# evaluates the Flan program `docs/manual/fvi/style-demo-debug.flan`, whose
+# value holds forms that FVAL1 cannot write, and renders it in `debug` form
+# into `style-demo-debug-light.png` and `style-demo-debug-dark.png`. Re-run it
+# after a change to a default palette, to the span kinds, or to a demo.
 # Reaches no network; those two scripts check that their dependencies are
 # installed (by `scripts/dev-install-deps`).
 
@@ -47,20 +50,34 @@ fvi="${outDir}/fabrival-js/bin/fvi.js"
 demo="${projectDir}/docs/manual/fvi/style-demo.fval"
 imagesDir="${projectDir}/docs/manual/fvi"
 
+debugDemo="${projectDir}/docs/manual/fvi/style-demo-debug.flan"
+
 # Renders one mode: `$1` is the mode, `$2` the page background, `$3` the color
 # of unstyled text.
 function render-mode {
     local mode="$1"
     local background="$2"
     local foreground="$3"
+    local palette="{ default: { background: \"${background}\" } }"
 
     echo "=== Rendering the style demo (${mode})"
     node "${fvi}" "--read-from=${demo}" \
         --write-format=prefixed \
         --tty-color=on:rgb "--tty-color-mode=${mode}" --tty-width=80 \
-        "--tty-color-palette={ default: { background: \"${background}\" } }" \
+        "--tty-color-palette=${palette}" \
     | "${projectDir}/scripts/dev-render-png" \
         "--out=${imagesDir}/style-demo-${mode}.png" \
+        "--background=${background}" "--foreground=${foreground}" \
+    || return "$?"
+
+    echo "=== Rendering the \`debug\` style demo (${mode})"
+    node "${fvi}" --no-read \
+        --write-format=debug \
+        --tty-color=on:rgb "--tty-color-mode=${mode}" --tty-width=80 \
+        "--tty-color-palette=${palette}" \
+        "$(< "${debugDemo}")" \
+    | "${projectDir}/scripts/dev-render-png" \
+        "--out=${imagesDir}/style-demo-debug-${mode}.png" \
         "--background=${background}" "--foreground=${foreground}"
 }
 
