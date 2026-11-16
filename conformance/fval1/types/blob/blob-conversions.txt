@@ -90,7 +90,7 @@ $ fvi --write-format=compact < source-9.fval
 #
 
 source-10.fval:
-#0b64 [AauZJ1Z4]
+#base64 [AauZJ1Z4]
 --
 
 $ fvi --write-format=compact < source-10.fval
@@ -98,7 +98,7 @@ $ fvi --write-format=compact < source-10.fval
 --
 
 source-11.fval:
-#0b64 [Aau ZJ1 Z4]
+#base64 [Aau ZJ1 Z4]
 --
 
 $ fvi --write-format=compact < source-11.fval
@@ -106,7 +106,7 @@ $ fvi --write-format=compact < source-11.fval
 --
 
 source-12.fval:
-#0b64[0xAB]
+#base64[0xAB]
 --
 
 $ fvi --write-format=compact < source-12.fval
@@ -114,7 +114,7 @@ $ fvi --write-format=compact < source-12.fval
 --
 
 source-13.fval:
-#0b64[fid1]
+#base64[fid1]
 --
 
 $ fvi --write-format=compact < source-13.fval
@@ -126,7 +126,7 @@ $ fvi --write-format=compact < source-13.fval
 #
 
 source-14.fval:
-#0b64 []
+#base64 []
 --
 
 $ fvi --write-format=simple-indented < source-14.fval
@@ -142,9 +142,30 @@ $ fvi --write-format=compact < source-15.fval
 --
 
 source-16.fval:
-#0b64 [AAECAwQFBgcICQoLDA0ODxAREhM]
+#base64 [AAECAwQFBgcICQoLDA0ODxAREhM]
 --
 
 $ fvi --write-format=simple-indented < source-16.fval
 #0x[00010203 04050607 08090a0b 0c0d0e0f 10111213]
+--
+
+#
+# Whitespace and comments between the word `base64` and the `[`.
+#
+
+source-17.fval:
+#base64 /* c */ [AQID]
+--
+
+$ fvi --write-format=compact < source-17.fval
+#0x[010203]
+--
+
+source-18.fval:
+#base64 // c
+[AQID]
+--
+
+$ fvi --write-format=compact < source-18.fval
+#0x[010203]
 --

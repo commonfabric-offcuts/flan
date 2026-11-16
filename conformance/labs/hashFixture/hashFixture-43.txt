@@ -10,6 +10,6 @@ fvj1:{"/BigInt@1":"Kg"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:vqPvkS5_kwyk82qUQMFEBX4HgJHFrzhnt1cv48QPCj4]
-#0b64[fid1:vqPvkS5_kwyk82qUQMFEBX4HgJHFrzhnt1cv48QPCj4]
+#base64[fid1:vqPvkS5_kwyk82qUQMFEBX4HgJHFrzhnt1cv48QPCj4]
+#base64[fid1:vqPvkS5_kwyk82qUQMFEBX4HgJHFrzhnt1cv48QPCj4]
 --

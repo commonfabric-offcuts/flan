@@ -5,13 +5,13 @@
 #
 
 reject-1.flan:
-#0b64 ["x" AA]
+#base64 ["x" AA]
 -- no-newline
 
 $ fvi --no-read --load-from=reject-1.flan
 --
 stderr:
-fvi: Invalid expression: reject-1.flan:1:12: Unexpected token `AA`; expected `:`.
+fvi: Invalid expression: reject-1.flan:1:14: Unexpected token `AA`; expected `:`.
 Try `fvi --help`.
 --
 exit 2
@@ -19,7 +19,7 @@ exit 2
 $ fvi --read-format=fval1:whole-file < reject-1.flan
 --
 stderr:
-fvi: stdin:1:8: Hash tag `"x"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:10: Hash tag `"x"` is outside the FVAL1 tag syntax.
 --
 exit 1
 
@@ -41,3 +41,75 @@ stderr:
 fvi: stdin:1:6: Hash tag `"x"` is outside the FVAL1 tag syntax.
 --
 exit 1
+
+#
+# `#base64` is one form, of a `blob` or `hash` value in base64, as `#0x` is in
+# hex; any other identifier after `#` is not a form Flan has, and a `#` and a
+# digit begin no form but `#0x`.
+#
+
+$ fvi --no-read '#0b64[AQID]'
+--
+stderr:
+fvi: Invalid expression: 1:2: Invalid tag: `0b64`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#Base64[AQID]'
+--
+stderr:
+fvi: Invalid expression: 1:2: `#Base64` is not a form Flan has: for the instance tag `Base64`, write `#"Base64"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#base64s(1)'
+--
+stderr:
+fvi: Invalid expression: 1:2: `#base64s` is not a form Flan has: for the instance tag `base64s`, write `#"base64s"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#base64(1)'
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `(`; expected `[`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#base64'
+--
+stderr:
+fvi: Invalid expression: 1:8: Expected `[`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact '#base64 /* c */ [AQID]'
+#0x[010203]
+--
+
+$ fvi --no-read --write-format=compact '#base64@1(1)'
+#base64@1(1)
+--
+
+#
+# A line break outside every delimiter ends an expression, so `#base64` at the
+# end of a line is incomplete there.
+#
+
+reject-3.flan:
+#base64
+[AQID]
+--
+
+$ fvi --no-read --load-from=reject-3.flan
+--
+stderr:
+fvi: Invalid expression: reject-3.flan:1:8: Expected `[`.
+Try `fvi --help`.
+--
+exit 2

@@ -108,7 +108,7 @@ fvj1:{"/Bytes@1":""}
 --
 
 source-14.fval:
-#0b64 [sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg]
+#base64 [sha256: n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg]
 --
 
 $ fvi --write-format=fvj1 < source-14.fval
@@ -120,7 +120,7 @@ fvj1:{"/Hash@1":{"tag":"sha256","hash":"n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDw
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-15.fvj1
-#0b64[sha256:n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg]
+#base64[sha256:n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg]
 --
 
 #
@@ -128,7 +128,7 @@ $ fvi --read-format=fvj1 --write-format=compact < source-15.fvj1
 # is an error to write: see `fvj1/encodingErrors/`.)
 #
 source-16.fval:
-#0b64 [a.b@1: AA]
+#base64 [a.b@1: AA]
 --
 
 $ fvi --write-format=fvj1 < source-16.fval
@@ -454,7 +454,7 @@ $ fvi --read-format=fvj1 --write-format=compact < source-55.fvj1
 # A hash of no bytes.
 #
 source-56.fval:
-#0b64[fid1:]
+#base64[fid1:]
 --
 
 $ fvi --write-format=fvj1 < source-56.fval
@@ -466,5 +466,5 @@ fvj1:{"/Hash@1":{"hash":"","tag":"fid1"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact < source-57.fvj1
-#0b64[fid1:]
+#base64[fid1:]
 --

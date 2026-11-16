@@ -134,85 +134,85 @@ exit 1
 #
 
 reject-12.fval:
-#0b64 [AB]
+#base64 [AB]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-12.fval
 --
 stderr:
-fvi: stdin:1:8: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
+fvi: stdin:1:10: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.
 --
 exit 1
 
 reject-13.fval:
-#0b64 [A]
+#base64 [A]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-13.fval
 --
 stderr:
-fvi: stdin:1:8: Invalid base64 payload: Invalid base64url length.
+fvi: stdin:1:10: Invalid base64 payload: Invalid base64url length.
 --
 exit 1
 
 reject-14.fval:
-#0b64 [AQ ID A]
+#base64 [AQ ID A]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-14.fval
 --
 stderr:
-fvi: stdin:1:8: Invalid base64 payload: Invalid base64url length.
+fvi: stdin:1:10: Invalid base64 payload: Invalid base64url length.
 --
 exit 1
 
 reject-15.fval:
-#0b64 [AQ==]
+#base64 [AQ==]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-15.fval
 --
 stderr:
-fvi: stdin:1:8: Invalid base64 payload: Padding is not allowed.
+fvi: stdin:1:10: Invalid base64 payload: Padding is not allowed.
 --
 exit 1
 
 reject-16.fval:
-#0b64 [A+]
+#base64 [A+]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-16.fval
 --
 stderr:
-fvi: stdin:1:8: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
+fvi: stdin:1:10: Invalid base64 payload: `+` is a standard base64 character; base64url uses `-` and `_`.
 --
 exit 1
 
 reject-17.fval:
-#0b64 [AQ/I]
+#base64 [AQ/I]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-17.fval
 --
 stderr:
-fvi: stdin:1:8: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.
+fvi: stdin:1:10: Invalid base64 payload: `/` is a standard base64 character; base64url uses `-` and `_`.
 --
 exit 1
 
 reject-18.fval:
-#0b64[AQ,ID]
+#base64[AQ,ID]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-18.fval
 --
 stderr:
-fvi: stdin:1:9: Unexpected token `,`; expected base64 digits or `]`.
+fvi: stdin:1:11: Unexpected token `,`; expected base64 digits or `]`.
 --
 exit 1
 
 #
-# A base other than `0x` and `0b64`, which are lowercase only: what follows a
-# `#` and a digit, when it is no base, is reported as an invalid tag.
+# A `#` and a digit begin the base `0x`, which is lowercase only: anything
+# else that follows a `#` and a digit is reported as an invalid tag.
 #
 
 reject-19.fval:
@@ -227,13 +227,13 @@ fvi: stdin:1:2: Invalid tag: `0X`.
 exit 1
 
 reject-20.fval:
-#0B64[AQ]
+#0b64[AQ]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-20.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `0B64`.
+fvi: stdin:1:2: Invalid tag: `0b64`.
 --
 exit 1
 
@@ -282,13 +282,13 @@ fvi: stdin:1:2: Invalid tag: `0x01`.
 exit 1
 
 reject-25.fval:
-#0b64AQ[]
+#0xAQ[]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-25.fval
 --
 stderr:
-fvi: stdin:1:2: Invalid tag: `0b64AQ`.
+fvi: stdin:1:2: Invalid tag: `0xAQ`.
 --
 exit 1
 
@@ -414,13 +414,13 @@ fvi: stdin:1:5: Unexpected token `a.b`; expected hex digits or `]`.
 exit 1
 
 reject-36.fval:
-#0b64[a@1 AQ]
+#base64[a@1 AQ]
 -- no-newline
 
 $ fvi --read-format=fval1:whole-file < reject-36.fval
 --
 stderr:
-fvi: stdin:1:7: Unexpected token `a@1`; expected base64 digits or `]`.
+fvi: stdin:1:9: Unexpected token `a@1`; expected base64 digits or `]`.
 --
 exit 1
 
@@ -432,5 +432,66 @@ $ fvi --read-format=fval1:whole-file < reject-37.fval
 --
 stderr:
 fvi: stdin:1:5: Invalid hex digits: `fid1`.
+--
+exit 1
+
+#
+# The word `base64` begins a value in base64 only in lowercase, right after
+# the `#`, and with a `[` after it (after any whitespace and comments). Any
+# other word after a `#` is an instance's tag.
+#
+
+reject-38.fval:
+#Base64[AQID]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-38.fval
+--
+stderr:
+fvi: stdin:1:2: Instance tag `Base64` is outside the FVAL1 type tag syntax.
+--
+exit 1
+
+reject-39.fval:
+#base64(1)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-39.fval
+--
+stderr:
+fvi: stdin:1:8: Unexpected token `(`; expected `[`.
+--
+exit 1
+
+reject-40.fval:
+#base64
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-40.fval
+--
+stderr:
+fvi: stdin:1:8: Expected `[`.
+--
+exit 1
+
+reject-41.fval:
+#base64s[AQID]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-41.fval
+--
+stderr:
+fvi: stdin:1:2: Instance tag `base64s` is outside the FVAL1 type tag syntax.
+--
+exit 1
+
+reject-42.fval:
+# base64[AQID]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-42.fval
+--
+stderr:
+fvi: stdin:1:2: Expected a tag.
 --
 exit 1

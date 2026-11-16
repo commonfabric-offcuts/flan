@@ -76,7 +76,7 @@ describe('FabricQuant', () => {
     ${'#quant[x: 7]'}           | ${'#quant[x: 8]'}           | ${false}
     ${'#quant[epochDay: 7]'}    | ${'#EpochDay@1(7)'}         | ${false}
     ${'#quant[x: 7]'}           | ${'7'}                      | ${false}
-    ${'#quant[x: 7]'}           | ${'#0b64[x: AA]'}           | ${false}
+    ${'#quant[x: 7]'}           | ${'#base64[x: AA]'}         | ${false}
   `('`$a` equals `$b`: $equal', ({ a, b, equal }) => {
     expect(parse(a).equals(parse(b))).toBe(equal);
     expect(parse(b).equals(parse(a))).toBe(equal);

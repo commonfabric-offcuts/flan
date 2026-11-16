@@ -7,15 +7,15 @@ source-1.fval:
 --
 
 $ fvi --write-format=compact < source-1.fval
-#0b64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
+#base64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
 --
 
 source-2.fval:
-#0b64[x:AA]
+#base64[x:AA]
 --
 
 $ fvi --write-format=simple-indented < source-2.fval
-#0b64[x: AA]
+#base64[x: AA]
 --
 
 source-3.fval:
@@ -23,16 +23,16 @@ source-3.fval:
 --
 
 $ fvi --write-format=simple-indented < source-3.fval
-#0b64[x: _w]
+#base64[x: _w]
 --
 
 source-4.fval:
-[#0b64 [x: AA]]
+[#base64 [x: AA]]
 --
 
 $ fvi --write-format=simple-indented < source-4.fval
 [
-  #0b64[x: AA]
+  #base64[x: AA]
 ]
 --
 
@@ -45,15 +45,15 @@ source-5.fval:
 --
 
 $ fvi --write-format=compact < source-5.fval
-#0b64[fid1:AQID]
+#base64[fid1:AQID]
 --
 
 source-6.fval:
-#0b64 [fid1: AQ ID]
+#base64 [fid1: AQ ID]
 --
 
 $ fvi --write-format=compact < source-6.fval
-#0b64[fid1:AQID]
+#base64[fid1:AQID]
 --
 
 #
@@ -62,29 +62,29 @@ $ fvi --write-format=compact < source-6.fval
 #
 
 source-7.fval:
-#0b64 [fid1 : AQID]
+#base64 [fid1 : AQID]
 --
 
 $ fvi --write-format=compact < source-7.fval
-#0b64[fid1:AQID]
+#base64[fid1:AQID]
 --
 
 source-8.fval:
-#0b64[fid1/* c */:AQID]
+#base64[fid1/* c */:AQID]
 --
 
 $ fvi --write-format=compact < source-8.fval
-#0b64[fid1:AQID]
+#base64[fid1:AQID]
 --
 
 source-9.fval:
-#0b64 /* c */ [ /* c */ fid1 // c
+#base64 /* c */ [ /* c */ fid1 // c
   : AQ // c
   ID ]
 --
 
 $ fvi --write-format=compact < source-9.fval
-#0b64[fid1:AQID]
+#base64[fid1:AQID]
 --
 
 source-10.fval:
@@ -96,7 +96,7 @@ source-10.fval:
 --
 
 $ fvi --write-format=compact < source-10.fval
-#0b64[fid1:AQID]
+#base64[fid1:AQID]
 --
 
 #
@@ -108,15 +108,15 @@ source-11.fval:
 --
 
 $ fvi --write-format=compact < source-11.fval
-#0b64[fid1:]
+#base64[fid1:]
 --
 
 source-12.fval:
-#0b64 [ fid1 : ]
+#base64 [ fid1 : ]
 --
 
 $ fvi --write-format=simple-indented < source-12.fval
-#0b64[fid1:]
+#base64[fid1:]
 --
 
 #
@@ -129,13 +129,13 @@ source-13.fval:
 --
 
 $ fvi --write-format=compact < source-13.fval
-#0b64[abcd:AQ]
+#base64[abcd:AQ]
 --
 
 source-14.fval:
-#0b64 [base64: AQID]
+#base64 [base64: AQID]
 --
 
 $ fvi --write-format=compact < source-14.fval
-#0b64[base64:AQID]
+#base64[base64:AQID]
 --

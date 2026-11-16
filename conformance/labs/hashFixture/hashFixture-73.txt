@@ -10,6 +10,6 @@ fvj1:{"/Unavailable@1":{"errorKind":"network","message":"boom","reason":"error"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:4bJZ557ymr8slLFeJBsm5UzDf7Q0FSbHyPwvxB6YvMM]
-#0b64[fid1:4bJZ557ymr8slLFeJBsm5UzDf7Q0FSbHyPwvxB6YvMM]
+#base64[fid1:4bJZ557ymr8slLFeJBsm5UzDf7Q0FSbHyPwvxB6YvMM]
+#base64[fid1:4bJZ557ymr8slLFeJBsm5UzDf7Q0FSbHyPwvxB6YvMM]
 --

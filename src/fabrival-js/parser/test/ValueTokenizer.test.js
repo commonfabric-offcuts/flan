@@ -23,7 +23,7 @@ const summarize = (tokens) => tokens.map((t) => `${t.kind}:${t.text}@${t.locatio
 const CORPUS = [
   '#Abc@2 [1, "a\\nb\\u{41}", 1.5e-3, -0x1F, +infinity]',
   '[#a.b@1(@x), #"q"{ k: 1 }]',
-  '/* c */ #0b64 [x: AAEC] // tail',
+  '/* c */ #base64 [x: AAEC] // tail',
   '#0x [0102 abCD]',
   '{ "k": @sym, 10: #EpochNsec@1(1_000), a: void }',
   '"\u{1f600}" [\n  1,\n  void * 2\n]',

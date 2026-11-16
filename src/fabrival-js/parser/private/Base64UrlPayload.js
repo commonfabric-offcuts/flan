@@ -3,7 +3,7 @@ import { Base64Url } from '@this/util';
 import { AsciiCodes } from '#p/AsciiCodes';
 
 /**
- * The base64 digits of a digits form (`#0b64[...]`), decoded run by run as
+ * The base64 digits of a digits form (`#base64[...]`), decoded run by run as
  * the parser reads them. The digits are taken together, so a run need not end
  * on a group of four: the bits of the digits since the last whole byte are
  * carried into the next run. The bytes go into a buffer that grows as it

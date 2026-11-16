@@ -10,6 +10,6 @@ fvj1:{"/BigInt@1":"_38"}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:SyTfKdmT7LhDeCc4Dx0SprgOKzpiItS8pxCBlLP-Hhs]
-#0b64[fid1:SyTfKdmT7LhDeCc4Dx0SprgOKzpiItS8pxCBlLP-Hhs]
+#base64[fid1:SyTfKdmT7LhDeCc4Dx0SprgOKzpiItS8pxCBlLP-Hhs]
+#base64[fid1:SyTfKdmT7LhDeCc4Dx0SprgOKzpiItS8pxCBlLP-Hhs]
 --

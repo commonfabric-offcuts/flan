@@ -10,6 +10,6 @@ fvj1:{"/Hash@1":{"hash":"q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s","tag":"sha
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:hrPokzpBENwXrAxv22IX4Jkxw4B_2kKq_Y0FGqhuCmA]
-#0b64[fid1:hrPokzpBENwXrAxv22IX4Jkxw4B_2kKq_Y0FGqhuCmA]
+#base64[fid1:hrPokzpBENwXrAxv22IX4Jkxw4B_2kKq_Y0FGqhuCmA]
+#base64[fid1:hrPokzpBENwXrAxv22IX4Jkxw4B_2kKq_Y0FGqhuCmA]
 --

@@ -295,8 +295,7 @@ export class FabrivalSyntaxError extends FabrivalError {
 
   /**
    * An unquoted instance or hash tag which does not fit the tag syntax, or
-   * a `#` and a run beginning with a digit which is not a base (`0x` or
-   * `0b64`).
+   * a `#` and a run beginning with a digit which is not the base `0x`.
    *
    * @param {string} word The tag as written.
    * @param {object} location Where.
@@ -412,7 +411,8 @@ export class FabrivalSyntaxError extends FabrivalError {
   }
 
   /**
-   * In Flan, a `#` followed by an identifier, an unquoted tag of one component
+   * In Flan, a `#` followed by an identifier other than the words that begin
+   * forms of their own (`base64`, `quant`), an unquoted tag of one component
    * with no version (`#widget`), which is not an instance: such an instance
    * tag is written quoted.
    *

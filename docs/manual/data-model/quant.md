@@ -76,7 +76,8 @@ brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
   `#quant` followed by anything other than a `[` (after any whitespace and
   comments) is a syntax error: `#quant(1)` is
   ``Unexpected token `(`; expected `[`.``. Any other word after a `#`
-  (`#Quant`, `#quants`) is an instance's tag.
+  (`#Quant`, `#quants`) is an instance's tag, except `base64`, which begins
+  a [`blob`](blob.md#fval1-syntax) or [`hash`](hash.md) value in base64.
 * The unit is in the [tag syntax](README.md#tags), written unquoted
   (`epochDay`, `si.meter@1`, `com.example.Furlong@2`), as a hash's algorithm tag
   is. FVAL1 reads a `quant` only if its unit is in the tag syntax: any other

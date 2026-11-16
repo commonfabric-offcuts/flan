@@ -10,6 +10,6 @@ fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":{"/Bytes@1":"AwQ
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:55pygUuO5t8NpBbRpESm7o5EtLu01W5iYjSeS-hMcf4]
-#0b64[fid1:55pygUuO5t8NpBbRpESm7o5EtLu01W5iYjSeS-hMcf4]
+#base64[fid1:55pygUuO5t8NpBbRpESm7o5EtLu01W5iYjSeS-hMcf4]
+#base64[fid1:55pygUuO5t8NpBbRpESm7o5EtLu01W5iYjSeS-hMcf4]
 --

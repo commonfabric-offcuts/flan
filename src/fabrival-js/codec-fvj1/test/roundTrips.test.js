@@ -16,7 +16,7 @@ describe('round trips', () => {
   test('every type survives writing and reading back', () => {
     const literals = [
       'null', 'true', '1.5', '7', 'undefined', '@s', '"text"', '#0x [00ff]',
-      '#0b64 [h: AQ]', '#quant[epochNsec: -5]', '#quant[epochDay: 1]',
+      '#base64 [h: AQ]', '#quant[epochNsec: -5]', '#quant[epochDay: 1]',
       '#quant[durationNsec: 0]', '#quant[durationDay: 99]',
       '#KeyPair@1 { algorithm: "a", publicKey: #0x [01], privateKey: #0x [02] }',
       '#Unavailable@1 { reason: "error", errorKind: "sync", message: "m" }',
@@ -67,7 +67,7 @@ describe('round trips', () => {
           .toBe(texts[0]);
       }
 
-      const base64 = `#0b64[${Base64Url.encode(blob.value)}]`;
+      const base64 = `#base64[${Base64Url.encode(blob.value)}]`;
       expect(Fval1Parser.parseOne(base64).equals(blob)).toBe(true);
     }
   });
@@ -81,7 +81,7 @@ describe('round trips', () => {
     expect(value.equals(empty)).toBe(true);
     expect(Fvj1Stringifier.stringify(value)).toBe(text);
     expect(Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT))
-      .toBe('#0b64[fid1:]');
+      .toBe('#base64[fid1:]');
   });
 
   test('a hash tag decodes to a symbol and encodes as its string', () => {

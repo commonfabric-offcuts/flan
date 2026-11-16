@@ -47,7 +47,7 @@
 #     expect hash-is-plain-instance-hash
 #       modes: hash
 #       input: /KeyPair@1/
-#       stdout: /^#0b64\[fid1:[-_A-Za-z0-9]{43}\]\n$/
+#       stdout: /^#base64\[fid1:[-_A-Za-z0-9]{43}\]\n$/
 #
 # The rewrites (rules and rewrite blocks that apply) go first, together;
 # then the first other block, in file order, that applies explains the run.

@@ -9,10 +9,10 @@ hashes a [`blob`](./blob.md) value's content alone.
 
 ```
 $ fvi 'value.hashUsing(@fid1)' <<<'{ a: 1, b: "two" }'
-#0b64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
+#base64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
 
 $ fvi 'value.hash' <<<'{ a: 1, b: "two" }'
-#0b64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
+#base64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
 ```
 
 ## Accessors
@@ -153,7 +153,7 @@ the unit's text nor the value's own tag: `#quant[epochDay: 42]` is
 
 ```
 $ fvi 'value.hash' <<<'#quant[epochDay: 42]'
-#0b64[fid1: exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
+#base64[fid1: exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
 ```
 
 ### Other `quant`s
@@ -183,10 +183,10 @@ for `42.` is `23 40 45 00 00 00 00 00 00` (section 7.4), so:
 
 ```
 $ fvi 'value.hashUsing(@fid1)' <<<'"hello"'
-#0b64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
+#base64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
 
 $ fvi 'value.hashUsing(@fid1)' <<<'42.'
-#0b64[fid1: 3oNNy39dLGS2oBIidY0nagVH6ltJPTq82PUZlHDilws]
+#base64[fid1: 3oNNy39dLGS2oBIidY0nagVH6ltJPTq82PUZlHDilws]
 ```
 
 The stream for `{ a: 1., b: 2. }` (section 7.16) is the record tag, the key
@@ -215,11 +215,11 @@ hashing a value of any other type with it is an error, never an encoding of
 the value first, since such a meaning would just be `fid1` under another
 name. (A value that is not a `blob` has a `fid1` hash, which is SHA-256 over
 the value's byte stream.) A `hash` tagged `sha256` is a valid value whatever
-produced it, `#0b64[sha256: <base64url>]` included.
+produced it, `#base64[sha256: <base64url>]` included.
 
 ```
 $ fvi 'value.hashUsing(@sha256)' <<<'#0x[616263]'
-#0b64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
+#base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 
 $ fvi 'value.hashUsing(@sha256)' <<<'"abc"'
 fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `string` with `sha256`.

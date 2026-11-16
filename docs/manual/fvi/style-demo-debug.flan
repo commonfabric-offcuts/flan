@@ -1,7 +1,7 @@
 {
   hashes: [
-    #0b64["Odd Tag": AQID],
-    #0b64[com.example.digest: AQID]
+    #base64["Odd Tag": AQID],
+    #base64[com.example.digest: AQID]
   ],
   quants: [
     #quant["square meter": 2.5],

@@ -10,6 +10,6 @@ fvj1:{"/Hash@1":{"hash":"AQ","tag":"tttttttttttttttttttttttttttttttttttttttttttt
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:266morrourtid73NWlY681O-sT2DTPLQh3WisVvuiwA]
-#0b64[fid1:266morrourtid73NWlY681O-sT2DTPLQh3WisVvuiwA]
+#base64[fid1:266morrourtid73NWlY681O-sT2DTPLQh3WisVvuiwA]
+#base64[fid1:266morrourtid73NWlY681O-sT2DTPLQh3WisVvuiwA]
 --

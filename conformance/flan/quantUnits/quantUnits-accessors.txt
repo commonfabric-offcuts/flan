@@ -105,6 +105,6 @@ long-units.flan:
 --
 
 $ fvi --no-read --write-format=compact --load-from=long-units.flan
-#0b64[fid1:ZsTqUWimRT40OipmjgHpCek_fp7fBYtXlU8Vo5grKn0]
-#0b64[fid1:eajcceaL_GRIoC0upEtXWHl9vMICXrfzi00kAGuGsoc]
+#base64[fid1:ZsTqUWimRT40OipmjgHpCek_fp7fBYtXlU8Vo5grKn0]
+#base64[fid1:eajcceaL_GRIoC0upEtXWHl9vMICXrfzi00kAGuGsoc]
 --

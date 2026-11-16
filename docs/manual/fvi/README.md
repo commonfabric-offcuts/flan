@@ -507,13 +507,13 @@ other value is an error.)
 
 ```
 $ fvi 'value.hash' <<<'"hello"'
-#0b64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
+#base64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
 
 $ fvi --default-hash=fid1 'value.hashUsing(@fid1)' <<<'"hello"'
-#0b64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
+#base64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
 
 $ fvi --default-hash=sha256 'value.hash' <<<'#0x[616263]'
-#0b64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
+#base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 
 $ fvi --default-hash=sha256 'value.hash.tag' <<<'#0x[616263]'
 @sha256
@@ -566,10 +566,10 @@ $ fvi <<<'#0x[1234 5678]'
 #0x[12345678]
 
 $ fvi <<<$'
-  #0b64[goodHash7: AAECAwQFBgcI]
+  #base64[goodHash7: AAECAwQFBgcI]
   #0x[a.digest@1: 000102030405060708]'
-#0b64[goodHash7: AAECAwQFBgcI]
-#0b64[a.digest@1: AAECAwQFBgcI]
+#base64[goodHash7: AAECAwQFBgcI]
+#base64[a.digest@1: AAECAwQFBgcI]
 
 $ fvi <<<'["x", "y"]'
 [
@@ -622,8 +622,8 @@ anyway. It takes `simple-indented` (the default) and `compact`, but not
 `prefixed`.
 
 ```
-$ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#0b64["x-y": AA])'
-#"Odd Tag"(#0b64["x-y":AA])
+$ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#base64["x-y": AA])'
+#"Odd Tag"(#base64["x-y":AA])
 
 $ fvi --no-read --write-format=debug 'globals' one
 #core.Globals {

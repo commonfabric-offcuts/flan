@@ -90,7 +90,7 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/quote@1":{"a":1}}'}                    | ${'#quote@1 { a: 1. }'}
     ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'#Sys.Boop@1(1.)'}
     ${'fvj1:{"/Link@1":{"/x@1":1}}'}                  | ${'#Link@1(#x@1(1.))'}
-    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"sha256"}}'} | ${'#0b64 [sha256: AA]'}
+    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"sha256"}}'} | ${'#base64 [sha256: AA]'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value = Fvj1Parser.parseOne(text);
     expect(compact(value)).toBe(compact(Fval1Parser.parseOne(literal)));
@@ -295,7 +295,7 @@ describe('Fvj1Parser nesting depth', () => {
 
   test('counts value levels, not JSON levels: a value at the limit may take twice as many JSON levels, and a standard type at the bottom two more', () => {
     const json = nest('{"/object":{"/a":', '{"/Hash@1":{"hash":"AQ","tag":"t"}}', '}}', MAX);
-    const fval = nest('{"/a":', '#0b64[t:AQ]', '}', MAX);
+    const fval = nest('{"/a":', '#base64[t:AQ]', '}', MAX);
 
     expect(Fvj1Parser.parseOne(`fvj1:${json}`)
       .equals(Fval1Parser.parseOne(fval))).toBe(true);

@@ -76,14 +76,14 @@ expect off-shape-instance-now-hashes
   input: /KeyPair@1|Unavailable@1/
   status: failure to success
   baseline stderr: /Cannot hash an instance tagged `(KeyPair|Unavailable)@1` with `fid1`/
-  tree stdout: /^(#0b64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
+  tree stdout: /^(#base64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
 
 # E: the `fid1` hash of a value holding either tag is the plain instance
 # hash. Any digest may change; both are still `fid1` hashes.
 expect hash-is-plain-instance-hash
   modes: hash
   input: /KeyPair@1|Unavailable@1/
-  stdout: /^(#0b64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
+  stdout: /^(#base64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
   stderr: /^$/
 
 # F: writing an `Unavailable@1` with `message` as FVJ1, an error before, now

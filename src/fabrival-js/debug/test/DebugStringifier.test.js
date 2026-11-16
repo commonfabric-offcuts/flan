@@ -36,7 +36,7 @@ describe('DebugStringifier', () => {
 
   test('is FVAL1 wherever FVAL1 can write the value', () => {
     const value = Fval1Parser.parseOne(
-      '{ a: [1, "x", #T@1(@s), void * 2], b: #0b64 [fid1: AQ],'
+      '{ a: [1, "x", #T@1(@s), void * 2], b: #base64 [fid1: AQ],'
       + ' c: #EpochDay@1(7), d: #0x [0102], e: #widget@1(1.) }');
 
     for (const format of DebugStringifier.FORMATS) {
@@ -61,10 +61,10 @@ describe('DebugStringifier', () => {
     expect(parsed('#"Odd Tag"(1)')).toBe('#"Odd Tag"(1)');
     expect(parsed('#""(1)')).toBe('#""(1)');
     expect(parsed('#"/x"(1)')).toBe('#"/x"(1)');
-    expect(parsed('#0b64 ["x-y": AQ]')).toBe('#0b64["x-y":AQ]');
-    expect(parsed('#0b64 ["a.b": AQ]')).toBe('#0b64[a.b:AQ]');
-    expect(parsed('#0b64 ["widget": AQ]')).toBe('#0b64[widget:AQ]');
-    expect(parsed('#0b64 ["a b\\n": AQ]')).toBe('#0b64["a b\\n":AQ]');
+    expect(parsed('#base64 ["x-y": AQ]')).toBe('#base64["x-y":AQ]');
+    expect(parsed('#base64 ["a.b": AQ]')).toBe('#base64[a.b:AQ]');
+    expect(parsed('#base64 ["widget": AQ]')).toBe('#base64[widget:AQ]');
+    expect(parsed('#base64 ["a b\\n": AQ]')).toBe('#base64["a b\\n":AQ]');
   });
 
   test('writes record keys as FVAL1 does: a tag or a whole number unquoted', () => {
@@ -87,7 +87,7 @@ describe('DebugStringifier', () => {
       new FabricSymbol('a\u{1f600}'), new FabricBlob(new Uint8Array([1])));
 
     expect(compact(value)).toBe(`#"${tag}"(1)`);
-    expect(compact(hash)).toBe(`#0b64["a\u{1f600}":${Base64Url.encode(new Uint8Array([1]))}]`);
+    expect(compact(hash)).toBe(`#base64["a\u{1f600}":${Base64Url.encode(new Uint8Array([1]))}]`);
   });
 
   test('quotes a tag past a size limit, and only then', () => {
@@ -99,8 +99,8 @@ describe('DebugStringifier', () => {
 
     expect(write(`${'x'.repeat(100)}@1`)).toBe(`#${'x'.repeat(100)}@1(1)`);
     expect(write(`${'x'.repeat(101)}@1`)).toBe(`#"${'x'.repeat(101)}@1"(1)`);
-    expect(writeHash('x'.repeat(100))).toBe(`#0b64[${'x'.repeat(100)}:]`);
-    expect(writeHash('x'.repeat(101))).toBe(`#0b64["${'x'.repeat(101)}":]`);
+    expect(writeHash('x'.repeat(100))).toBe(`#base64[${'x'.repeat(100)}:]`);
+    expect(writeHash('x'.repeat(101))).toBe(`#base64["${'x'.repeat(101)}":]`);
     expect(write(parts(10))).toBe(`#${parts(10)}(1)`);
     expect(write(parts(11))).toBe(`#"${parts(11)}"(1)`);
     expect(write('a@1234567890')).toBe('#a@1234567890(1)');
@@ -121,7 +121,7 @@ describe('DebugStringifier', () => {
 
   test('has spans whose text is what stringify() writes', () => {
     const value =
-      program('[#"Odd Tag"(#0b64 ["x-y": AQ]), #core.Globals(1)]');
+      program('[#"Odd Tag"(#base64 ["x-y": AQ]), #core.Globals(1)]');
 
     for (const format of DebugStringifier.FORMATS) {
       const spans = DebugStringifier.spans(value, format);

@@ -45,8 +45,8 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `blob`.
 exit 1
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-#0b64[fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA]
-#0b64[fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA]
+#base64[fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA]
+#base64[fid1:2pXQEJkCZCqJlTf61L2MvQYlKLoODXhaweRdIoeoJZA]
 --
 
 #
@@ -92,7 +92,7 @@ $ fvi --write-format=compact \
 #
 
 value-4.fval:
-[#0b64 [AQID], #0x [0 1 0 2 03], #0b64 []]
+[#base64 [AQID], #0x [0 1 0 2 03], #base64 []]
 --
 
 $ fvi --write-format=compact 'value[0]; value[0].length; value[1]; value[2]' < value-4.fval

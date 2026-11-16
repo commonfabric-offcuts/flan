@@ -4,7 +4,7 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 import { ValueTokenizer } from '#x/ValueTokenizer';
 
 /**
- * Tokenizer for the base64 digits of a digits form (`#0b64[...]`, a `blob`
+ * Tokenizer for the base64 digits of a digits form (`#base64[...]`, a `blob`
  * or `hash` value in base64): runs over the base64url alphabet plus the
  * characters a standard-base64 or padded text would have (`+`, `/`, `=`), so
  * that the parser can report those topically rather than as stray

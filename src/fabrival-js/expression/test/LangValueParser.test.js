@@ -53,9 +53,9 @@ describe('LangValueParser', () => {
 
     expect(parse(`#${parts(10)}[1]`).tag.string).toBe(parts(10));
     expect(parse(`#${parts(10)}@1[1]`).tag.string).toBe(`${parts(10)}@1`);
-    expect(parse(`#0b64 [${parts(10)}: AQ]`).tag.string).toBe(parts(10));
-    expect(() => parse(`#0b64 [${parts(11)}: AQ]`))
-      .toThrow(`1:8: Invalid tag: \`${parts(11)}\`.`);
+    expect(parse(`#base64 [${parts(10)}: AQ]`).tag.string).toBe(parts(10));
+    expect(() => parse(`#base64 [${parts(11)}: AQ]`))
+      .toThrow(`1:10: Invalid tag: \`${parts(11)}\`.`);
     expect(() => parse(`#${parts(11)}@1[1]`))
       .toThrow(`1:2: Invalid tag: \`${parts(11)}@1\`.`);
     expect(() => parse(`#${parts(11)}[1]`))
@@ -104,10 +104,10 @@ describe('LangValueParser', () => {
 
   test.each`
     text                      | tag
-    ${'#0b64 [fid1: AA]'}     | ${'fid1'}
-    ${'#0b64 ["x-y": AA]'}    | ${'x-y'}
+    ${'#base64 [fid1: AA]'}   | ${'fid1'}
+    ${'#base64 ["x-y": AA]'}  | ${'x-y'}
     ${'#0x ["x-y" : 00]'}     | ${'x-y'}
-    ${'#0b64 [a.b: AA]'}      | ${'a.b'}
+    ${'#base64 [a.b: AA]'}    | ${'a.b'}
     ${'#0x [a.b // c\n: 00]'} | ${'a.b'}
   `('reads the hash tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
     const expected = new FabricHash(
@@ -151,6 +151,8 @@ describe('LangValueParser', () => {
     ${'#foo-bar(1)'}          | ${'foo'}
     ${'#Quant[x: 1]'}         | ${'Quant'}
     ${'#quants(1)'}           | ${'quants'}
+    ${'#Base64[AA]'}          | ${'Base64'}
+    ${'#base64s(1)'}          | ${'base64s'}
     ${`#${'a'.repeat(100)}`}  | ${'a'.repeat(100)}
   `('throws a syntax error for an unquoted instance tag that is an identifier: $text', ({ text, tag }) => {
     const message =
@@ -162,14 +164,14 @@ describe('LangValueParser', () => {
   });
 
   test.each`
-    text                 | message
-    ${'#1abc(1)'}        | ${'1:2: Invalid tag: `1abc`.'}
-    ${'#a.1(1)'}         | ${'1:2: Invalid tag: `a.1`.'}
-    ${'#Abc@0(1)'}       | ${'1:2: Invalid tag version: `Abc@0`.'}
-    ${'#a.b@0(1)'}       | ${'1:2: Invalid tag version: `a.b@0`.'}
-    ${'#0b64 [a.b@0: AA]'} | ${'1:8: Invalid tag version: `a.b@0`.'}
-    ${'#0b64 [a@01: AA]'}  | ${'1:8: Invalid tag version: `a@01`.'}
-    ${'#Abc@(1)'}        | ${'1:2: Invalid tag version: `Abc@`.'}
+    text                     | message
+    ${'#1abc(1)'}            | ${'1:2: Invalid tag: `1abc`.'}
+    ${'#a.1(1)'}             | ${'1:2: Invalid tag: `a.1`.'}
+    ${'#Abc@0(1)'}           | ${'1:2: Invalid tag version: `Abc@0`.'}
+    ${'#a.b@0(1)'}           | ${'1:2: Invalid tag version: `a.b@0`.'}
+    ${'#base64 [a.b@0: AA]'} | ${'1:10: Invalid tag version: `a.b@0`.'}
+    ${'#base64 [a@01: AA]'}  | ${'1:10: Invalid tag version: `a@01`.'}
+    ${'#Abc@(1)'}            | ${'1:2: Invalid tag version: `Abc@`.'}
   `('still throws a syntax error for a malformed unquoted tag: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FabrivalSyntaxError);

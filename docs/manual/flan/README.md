@@ -316,7 +316,7 @@ value' <<<'"x"'
 "x"
 
 $ fvi '#0x[0102].hash' <<<'null'
-#0b64[fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
+#base64[fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 ```
 
 Parentheses make any expression a base:
@@ -458,8 +458,8 @@ a[k]  is defined as  a."[]"(k)
 
 Here `recordKey`, `component`, `version`, `base`, `byteDigits`, and `number`
 are FVAL1's, and so are `array` and `record`, made of the `element` and
-`property` above. As in FVAL1, an instance's tag, and the word `quant`,
-immediately follow the `#`. A `literal` with any
+`property` above. As in FVAL1, an instance's tag, a `base`, and the word
+`quant` immediately follow the `#`. A `literal` with any
 `part` or `void` entry in it, at any depth, is a construction, and so is an
 `instance` whose `formPayload` expression is anything other than a `literal`
 with no steps (which is the value it denotes, as in FVAL1).

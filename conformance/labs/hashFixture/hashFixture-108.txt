@@ -10,6 +10,6 @@ fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"C
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU]
-#0b64[fid1:2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU]
+#base64[fid1:2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU]
+#base64[fid1:2WhrD3MOrhxTZIk3To-BwW1hnMs76xA_jnZ3B2IYmMU]
 --

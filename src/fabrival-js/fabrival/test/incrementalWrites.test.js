@@ -163,7 +163,7 @@ class TextMaker {
       }
 
       case 7: {
-        return `#0b64[fid1: ${'AAEC'.repeat(1 + this.#int(30))}]`;
+        return `#base64[fid1: ${'AAEC'.repeat(1 + this.#int(30))}]`;
       }
 
       default: {

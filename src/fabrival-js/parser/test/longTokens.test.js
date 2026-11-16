@@ -116,7 +116,7 @@ describe('long tokens across chunk boundaries', () => {
           result.push(
             `"${piecesOf(random, FVAL1_STRING_PIECES, count)}"`,
             `#0x [${piecesOf(random, HEX_PIECES, count)}]`,
-            `#0b64 [${piecesOf(random, BASE64_PIECES, count)}]`,
+            `#base64 [${piecesOf(random, BASE64_PIECES, count)}]`,
             `-${digits('123456789', 1)}${digits('0123456789_', count)}1`,
             `0x${digits('0123456789abcdefABCDEF_', count)}f`);
           break;

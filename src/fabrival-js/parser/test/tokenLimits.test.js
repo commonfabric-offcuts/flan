@@ -113,8 +113,8 @@ describe('tokens and integers past this implementation\'s limits', () => {
   test.each`
   text                                 | at
   ${'#0x [abab abab abab]'}           | ${16}
-  ${'#0b64 [AAAA AAAA AAAA]'}         | ${18}
-  ${'#0b64 [x: AAAA AAAA AAAA]'}      | ${21}
+  ${'#base64 [AAAA AAAA AAAA]'}       | ${20}
+  ${'#base64 [x: AAAA AAAA AAAA]'}    | ${23}
   `('a `blob` or `hash` value whose digits, taken together, are too long is a syntax error at the run that passes the limit: `$text`', ({ text, at }) => {
     withMaxLength(() => {
       expect(() => Fval1Parser.parseOne(text))
@@ -125,11 +125,11 @@ describe('tokens and integers past this implementation\'s limits', () => {
   });
 
   test.each`
-  text                                        | at
-  ${'#0x [1 2 3 4 5 6 7 8 9 a b]'}           | ${26}
-  ${'#0x [1 2 3 4 5 6 7 8 9 a b c d e f]'}   | ${26}
-  ${'#0b64 [A A A A A A A A A A A A]'}       | ${28}
-  ${'#0b64 [x: A A A A A A A A A A A A A A]'} | ${31}
+  text                                          | at
+  ${'#0x [1 2 3 4 5 6 7 8 9 a b]'}              | ${26}
+  ${'#0x [1 2 3 4 5 6 7 8 9 a b c d e f]'}      | ${26}
+  ${'#base64 [A A A A A A A A A A A A]'}        | ${30}
+  ${'#base64 [x: A A A A A A A A A A A A A A]'} | ${33}
   `('a `blob` or `hash` value of many runs is a syntax error at the run that passes the limit, however many are read at once: `$text`', ({ text, at }) => {
     withMaxLength(() => {
       for (const source of [text, chunkySource(text)]) {

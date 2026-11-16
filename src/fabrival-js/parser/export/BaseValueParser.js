@@ -15,6 +15,11 @@ import { BaseParser } from '#x/BaseParser';
 
 /** @typedef {import('@this/lexer').Token} Token */
 /** @typedef {InstanceType<typeof FabricArray.Builder>} ArrayBuilder */
+/**
+ * @typedef {(parser: BaseValueParser) => (FabricBlob|FabricHash|FabricQuant)}
+ *   WordFormParser Function that parses the rest of a form that a `#` and a
+ *   word begin, after the word.
+ */
 
 /**
  * Base class for the parsers of `FabricValue` literal text: the productions the
@@ -35,8 +40,10 @@ import { BaseParser } from '#x/BaseParser';
  * digits form (`#<base>[...]`, the form of a `blob` or `hash` value) has
  * tokenizers of its own on the same stream, one per base:
  * {@link HexTokenizer} for hex and {@link Base64UrlTokenizer} for base64.
- * Just after a `#`, the parser looks at the stream itself to tell a base (a
- * digits form) from a tag (an instance).
+ * Just after a `#`, the parser looks at the stream itself: for a digit, which
+ * begins the hex base `0x`, and otherwise for one of the words that begin a
+ * form of their own (`base64`, `quant`; see {@link #WORD_FORMS}). Anything
+ * else after a `#` begins an instance.
  *
  * A grammar may also admit **parts** at the value positions of a compound
  * literal (FVAL1 admits none): each begins with a `(` where FVAL1 would
@@ -337,12 +344,14 @@ export class BaseValueParser extends BaseParser {
 
         case '#': {
           if (BaseValueParser.#isDigit(this._prot_stream.peek())) {
-            return this.#parseDigitsFormRest();
+            return this.#parseHexFormRest();
           }
 
-          return this.#isQuantAfter(token)
-            ? this.#parseQuantRest()
-            : this.#beginInstance(token, stack);
+          const parseRest = this.#wordFormHere();
+
+          return (parseRest === null)
+            ? this.#beginInstance(token, stack)
+            : parseRest(this);
         }
 
         case '(': {
@@ -666,9 +675,9 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Makes the error for a `#` which a decimal digit follows, where no base
-   * is: an invalid tag, naming the run of word characters after the `#`, and
-   * consuming it.
+   * Makes the error for a `#` which a decimal digit follows, where the base
+   * `0x` is not: an invalid tag, naming the run of word characters after the
+   * `#`, and consuming it.
    *
    * @returns {FabrivalSyntaxError} The error.
    */
@@ -817,12 +826,43 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a digits form, `#<base>[<content>]`, after its `#`,
-   * which a decimal digit follows (a tag never begins with one): a `blob`
-   * value, or a `hash` value if the content begins with a tag and a `:`.
-   * The base, `0x` (hex) or `0b64` (base64), comes right after the `#`, and
-   * whitespace and comments may come between it and the `[`. The form is
-   * not a container, and is no level of nesting.
+   * Parses the rest of a digits form in base64, `#base64[<content>]`, after
+   * its `#` and the word `base64`, as {@link #parseDigitsFormRest} reads it.
+   *
+   * @returns {FabricBlob|FabricHash} The value.
+   */
+  #parseBase64FormRest() {
+    return this.#parseDigitsFormRest(false);
+  }
+
+  /**
+   * Parses the rest of a digits form in hex, `#0x[<content>]`, after its `#`,
+   * which a decimal digit follows (a tag never begins with one): the base
+   * `0x`, which comes right after the `#`, then the rest as
+   * {@link #parseDigitsFormRest} reads it. A `#` and a digit begin no other
+   * form, so anything other than `0x` there is an invalid tag.
+   *
+   * @returns {FabricBlob|FabricHash} The value.
+   */
+  #parseHexFormRest() {
+    const stream = this._prot_stream;
+
+    if (!stream.startsWith('0x')
+        || BaseValueParser.#WORD_CHAR_REGEX.test(stream.peek(2))) {
+      throw this.#noBaseError();
+    }
+
+    stream.advance(2);
+
+    return this.#parseDigitsFormRest(true);
+  }
+
+  /**
+   * Parses the rest of a digits form, `#<base>[<content>]`, after its base,
+   * `0x` (hex) or `base64`: a `blob` value, or a `hash` value if the content
+   * begins with a tag and a `:`. Whitespace and comments may come between the
+   * base and the `[`. The form is not a container, and is no level of
+   * nesting.
    *
    * Telling a hash from bytes takes no more lookahead than one token, and
    * reads no text twice: the content's first token is read by the base's
@@ -832,19 +872,12 @@ export class BaseValueParser extends BaseParser {
    * digits, which are then read on from it. No part is admitted anywhere in
    * the form, in any grammar.
    *
+   * @param {boolean} isHex Whether the base is hex, rather than base64.
    * @returns {FabricBlob|FabricHash} The value.
    */
-  #parseDigitsFormRest() {
+  #parseDigitsFormRest(isHex) {
     const stream = this._prot_stream;
-    const isHex  = stream.startsWith('0x');
-    const length = isHex ? 2 : 4;
 
-    if ((!isHex && !stream.startsWith('0b64'))
-        || BaseValueParser.#WORD_CHAR_REGEX.test(stream.peek(length))) {
-      throw this.#noBaseError();
-    }
-
-    stream.advance(length);
     this._prot_expectPunctuation('[');
 
     const tokenizer = isHex ? this.#hexTokenizer : this.#base64UrlTokenizer;
@@ -893,8 +926,8 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Parses the rest of a `quant` value, `#quant[<unit>: <number>]`, after its
-   * `#`, which the word `quant` immediately follows: the word, then the `[`
-   * (after any whitespace and comments), the unit, the `:`, exactly one number
+   * `#` and the word `quant`: the `[` (after any whitespace and comments),
+   * the unit, the `:`, exactly one number
    * (an `int` or a `float`, as a number literal or one of the words
    * `infinity` and `nan`), and the `]`. The unit is read as a tag is, in a
    * tag's place, and the concrete grammar checks it
@@ -904,7 +937,6 @@ export class BaseValueParser extends BaseParser {
    * @returns {FabricQuant} The value.
    */
   #parseQuantRest() {
-    this._prot_next(); // The word `quant`.
     this._prot_expectPunctuation('[');
 
     const unit = this.#tagFrom(this._prot_nextInTagPlace(), 'quantUnit');
@@ -990,18 +1022,34 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Indicates whether a `#` begins a `quant` value: the word `quant` follows
-   * it immediately, with no whitespace or comment between.
+   * Finds the form other than an instance that a `#` begins, if any, with the
+   * stream right after the `#`: one of {@link #WORD_FORMS}, whose word is
+   * there, and is the whole of the tag that would be read there (so neither
+   * a word character, nor a `@`, nor a `.` and a word character follows it).
+   * If so, consumes the word. We look at the stream itself rather than at the
+   * next token, which a form other than an instance would never use.
    *
-   * @param {Token} hash The `#` token.
-   * @returns {boolean} `true` iff so.
+   * @returns {?WordFormParser} Function that parses the rest of the form,
+   *   or `null` if the `#` begins no such form.
    */
-  #isQuantAfter(hash) {
-    const next = this._prot_peek();
+  #wordFormHere() {
+    const stream = this._prot_stream;
 
-    return (next.kind === 'word')
-      && (next.text === BaseValueParser.#QUANT_WORD)
-      && (next.position === (hash.position + hash.text.length));
+    for (const [word, parseRest] of BaseValueParser.#WORD_FORMS) {
+      if (stream.startsWith(word)) {
+        const after = stream.peek(word.length);
+
+        if (!BaseValueParser.#WORD_CHAR_REGEX.test(after) && (after !== '@')
+            && ((after !== '.')
+              || !BaseValueParser.#WORD_CHAR_REGEX.test(
+                stream.peek(word.length + 1)))) {
+          stream.advance(word.length);
+          return parseRest;
+        }
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -1435,11 +1483,21 @@ export class BaseValueParser extends BaseParser {
    */
   static #PARSE_VALUE = Symbol('parseValue');
 
-  /** @type {string} The word that after a `#` begins a `quant` value. */
-  static #QUANT_WORD = 'quant';
-
   /** @type {RegExp} Matcher for a single word character. */
   static #WORD_CHAR_REGEX = /[0-9A-Za-z_]/;
+
+  /**
+   * @type {Map<string, WordFormParser>} The words which, right after a `#`,
+   * begin a form other than an instance, each with the function that parses
+   * the rest of its form, after the word: `base64` begins a `blob` or
+   * `hash` value in base64, and `quant` a `quant` value. Any other word after
+   * a `#` is an instance's tag.
+   */
+  static #WORD_FORMS = new Map(
+    /** @type {Array<[string, WordFormParser]>} */ ([
+      ['base64', (parser) => parser.#parseBase64FormRest()],
+      ['quant',  (parser) => parser.#parseQuantRest()]
+    ]));
 
   /**
    * Checks the length of a digits form's digits so far, which are taken

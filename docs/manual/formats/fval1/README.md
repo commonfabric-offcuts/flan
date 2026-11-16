@@ -26,7 +26,7 @@ FVAL1 looks a lot like JSON and JavaScript, and the resemblance is
 intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
 spacing in numbers, `void` array holes, `#`-tagged instances, the
-`#0x[...]` and `#0b64[...]` forms of blobs and hashes, or the `#quant[...]`
+`#0x[...]` and `#base64[...]` forms of blobs and hashes, or the `#quant[...]`
 form of a `quant`),
 the divergence is by design rather than by accident.
 
@@ -235,7 +235,7 @@ symbolName    ::= identifier ("." identifier)*  (at most 10 identifiers)
 
 blob          ::= "#" base "[" byteDigits "]"
 hash          ::= "#" base "[" tag ":" byteDigits "]"
-base          ::= "0x" | "0b64"
+base          ::= "0x" | "base64"
 byteDigits    ::= hexDigit* | base64Digit*
 hexDigit      ::= "0" | ... | "9" | "a" | ... | "f" | "A" | ... | "F"
 base64Digit   ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9"

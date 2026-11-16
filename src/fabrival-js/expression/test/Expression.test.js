@@ -229,7 +229,7 @@ describe('literal bases', () => {
     ${'#T@1(2)'}                       | ${'instance'}  | ${0}
     ${'#EpochDay@1(7)'}                | ${'instance'}  | ${0}
     ${'#0x [0102]'}                 | ${'blob'}      | ${0}
-    ${'#0b64 [x: AAEC]'}                 | ${'hash'}      | ${0}
+    ${'#base64 [x: AAEC]'}          | ${'hash'}      | ${0}
     ${'[1, 2].length'}                 | ${'int'}       | ${1}
     ${'"漢字".displayWidth'}            | ${'int'}       | ${1}
     ${'{ a: [1] }["a"][0]'}            | ${'int'}       | ${2}
@@ -470,7 +470,7 @@ describe('evaluate()', () => {
   test('yields ordinary values from getters', () => {
     expect(evaluate('value.tag.type', '#Abc@1(1)').string).toBe('symbol');
     expect(evaluate('value.tag.string', '#Abc@1(1)').value).toBe('Abc@1');
-    expect(evaluate('value.blob.length', '#0b64 [x: AAEC]').value).toBe(3n);
+    expect(evaluate('value.blob.length', '#base64 [x: AAEC]').value).toBe(3n);
     expect(evaluate('value.string', '@florp').value).toBe('florp');
     expect(evaluate('value.type', '1').string).toBe('int');
     expect(evaluate('value.type.string', '1').value).toBe('int');

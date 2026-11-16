@@ -10,6 +10,6 @@ fvj1:"é😀￿"
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:-O02fNvBkdHOpcM9t7a8hA8yyzbelVoRsDciyWzo__4]
-#0b64[fid1:-O02fNvBkdHOpcM9t7a8hA8yyzbelVoRsDciyWzo__4]
+#base64[fid1:-O02fNvBkdHOpcM9t7a8hA8yyzbelVoRsDciyWzo__4]
+#base64[fid1:-O02fNvBkdHOpcM9t7a8hA8yyzbelVoRsDciyWzo__4]
 --

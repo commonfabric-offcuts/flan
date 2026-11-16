@@ -10,6 +10,6 @@ fvj1:"\"\\/\b\f\n\r\t\u0000\u001f "
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:q0zHICGgYWPGvnuLPZIbjyzKSB7EYIUj9dqDJU04caA]
-#0b64[fid1:q0zHICGgYWPGvnuLPZIbjyzKSB7EYIUj9dqDJU04caA]
+#base64[fid1:q0zHICGgYWPGvnuLPZIbjyzKSB7EYIUj9dqDJU04caA]
+#base64[fid1:q0zHICGgYWPGvnuLPZIbjyzKSB7EYIUj9dqDJU04caA]
 --

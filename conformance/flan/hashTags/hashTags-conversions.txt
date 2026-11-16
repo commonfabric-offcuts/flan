@@ -10,7 +10,7 @@ source-1.flan:
 --
 
 $ fvi --no-read --write-format=compact --load-from=source-1.flan
-#0b64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
+#base64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
 --
 
 $ fvi < source-1.flan
@@ -25,7 +25,7 @@ source-2.flan:
 --
 
 $ fvi --no-read --write-format=simple-indented --load-from=source-2.flan
-#0b64[x: _w]
+#base64[x: _w]
 --
 
 $ fvi < source-2.flan

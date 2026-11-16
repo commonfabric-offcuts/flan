@@ -7,7 +7,7 @@
 #
 
 quoted.flan:
-#0b64 ["abc def": AAECAwQFBgcI]
+#base64 ["abc def": AAECAwQFBgcI]
 --
 
 $ fvi --no-read --load-from=quoted.flan
@@ -25,18 +25,18 @@ fvi: Cannot write the hash tag `abc def` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=quoted.flan
-#0b64["abc def":AAECAwQFBgcI]
+#base64["abc def":AAECAwQFBgcI]
 --
 
 $ fvi < quoted.flan
 --
 stderr:
-fvi: stdin:1:8: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
+fvi: stdin:1:10: Hash tag `"abc def"` is outside the FVAL1 tag syntax.
 --
 exit 1
 
 empty.flan:
-#0b64 ["": AA]
+#base64 ["": AA]
 --
 
 $ fvi --no-read --load-from=empty.flan
@@ -47,13 +47,13 @@ fvi: Cannot write the hash tag `` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=empty.flan
-#0b64["":AA]
+#base64["":AA]
 --
 
 $ fvi < empty.flan
 --
 stderr:
-fvi: stdin:1:8: Hash tag `""` is outside the FVAL1 tag syntax.
+fvi: stdin:1:10: Hash tag `""` is outside the FVAL1 tag syntax.
 --
 exit 1
 
@@ -61,11 +61,11 @@ exit 1
 # The tag reads fine: only the writing fails, after the results before it.
 #
 punctuated.flan:
-#0b64 ["x-y": AA]
+#base64 ["x-y": AA]
 --
 
 $ fvi --no-read --write-format=compact \
-  '#0b64 ["x-y": AA].tag; #0b64 ["x-y": AA].blob; #0b64 ["x-y": AA]'
+  '#base64 ["x-y": AA].tag; #base64 ["x-y": AA].blob; #base64 ["x-y": AA]'
 @"x-y"
 #0x[00]
 --
@@ -75,18 +75,18 @@ fvi: Cannot write the hash tag `x-y` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=punctuated.flan
-#0b64["x-y":AA]
+#base64["x-y":AA]
 --
 
-$ fvi --read-value='#0b64 ["x-y": AA]'
+$ fvi --read-value='#base64 ["x-y": AA]'
 --
 stderr:
-fvi: --read-value #1:1:8: Hash tag `"x-y"` is outside the FVAL1 tag syntax.
+fvi: --read-value #1:1:10: Hash tag `"x-y"` is outside the FVAL1 tag syntax.
 --
 exit 1
 
 unversioned.flan:
-#0b64 [a.b: AA]
+#base64 [a.b: AA]
 --
 
 $ fvi --no-read --load-from=unversioned.flan
@@ -97,12 +97,12 @@ fvi: Cannot write the hash tag `a.b` as FVAL1.
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=unversioned.flan
-#0b64[a.b:AA]
+#base64[a.b:AA]
 --
 
 $ fvi < unversioned.flan
 --
 stderr:
-fvi: stdin:1:8: Hash tag `a.b` is outside the FVAL1 tag syntax.
+fvi: stdin:1:10: Hash tag `a.b` is outside the FVAL1 tag syntax.
 --
 exit 1

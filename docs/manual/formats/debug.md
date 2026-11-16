@@ -26,8 +26,8 @@ same layout:
   instance it is.
 
 ```
-$ fvi --no-read --write-format=debug:compact '[#"Odd Tag"(1), #0b64["x-y": AA], #quant["a b": 1]]'
-[#"Odd Tag"(1),#0b64["x-y":AA],#quant["a b":1]]
+$ fvi --no-read --write-format=debug:compact '[#"Odd Tag"(1), #base64["x-y": AA], #quant["a b": 1]]'
+[#"Odd Tag"(1),#base64["x-y":AA],#quant["a b":1]]
 
 $ fvi --no-read --write-format=debug:compact 'globals' one
 #core.Globals{args:["one"],argv:[...],env:{...}}

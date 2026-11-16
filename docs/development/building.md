@@ -1028,7 +1028,7 @@ one before it counts once:
   ten around the switch to exponent notation, `nan`, the infinities),
   `strings` (every escape class, control characters, lone surrogates,
   characters of every width), `blobs` (0, 1, 32, 33, and many bytes, base64
-  digits that begin `0x`, `0X`, or `0b64`), `hashes` (several tags, empty and
+  digits that begin `0x`, `0X`, or `base64`), `hashes` (several tags, empty and
   of 32 bytes, the same base64 digits), `quants` (the standard quant units
   with `int` and `float` values, other units, every number form, and
   instances under the standard units' FVJ1 tags), `arrays` (holes singly and
@@ -1118,7 +1118,7 @@ expect state-in-the-new-form-now-reads
 expect hash-is-plain-instance-hash
   modes: hash
   input: /KeyPair@1|Unavailable@1/
-  stdout: /^(#0b64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
+  stdout: /^(#base64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
   stderr: /^$/
 
 expect state-checked-at-the-border

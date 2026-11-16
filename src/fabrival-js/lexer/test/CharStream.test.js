@@ -34,7 +34,7 @@ const locationOf = (path, line, column) =>
 const CORPUS = [
   '#Abc@2 [1, "a\\nb\\u{41}", 1.5e-3, -0x1F, +infinity]',
   '[#a.b@1(@x), #"q"{ k: 1 }]',
-  '/* c */ #0b64 [x: AAEC] // tail',
+  '/* c */ #base64 [x: AAEC] // tail',
   '#0x [0102 abCD]',
   '{ "k": @sym, 10: #EpochNsec@1(1_000), a: void }',
   '"\u{1f600}" [\n  1,\n  void * 2\n]',
@@ -252,7 +252,7 @@ describe('CharStream over a chunk source', () => {
   });
 
   test('parses the same in small chunks as in one', () => {
-    for (const text of ['[1, "x\\ty", #0x [0a0b], #0b64 [h: AQ], #0b64[], #T@1 { a: 1.5 }, @s, #EpochDay@1(2)]']) {
+    for (const text of ['[1, "x\\ty", #0x [0a0b], #base64 [h: AQ], #base64[], #T@1 { a: 1.5 }, @s, #EpochDay@1(2)]']) {
       const compact = (value) =>
         Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
       const whole   = compact(Fval1Parser.parseOne(text));
@@ -374,12 +374,12 @@ describe('CharStream over a chunk source', () => {
 
   test('locates a duplicate record key the same in small chunks as in one', () => {
     const text = '{\n  "k\\n": [{ a: 1 }, "}, a:"],\n  b: #Abc@1 { c: 1 },'
-      + ' /* a: */ c: #0b64[x:AQ], "k\\n": 2\n}';
+      + ' /* a: */ c: #base64[x:AQ], "k\\n": 2\n}';
 
     expect(() => Fval1Parser.parseOne(text))
-      .toThrow('3:48: Duplicate key: `k\\n`.');
+      .toThrow('3:50: Duplicate key: `k\\n`.');
     expect(() => Fval1Parser.parseOne(chunkySource(text)))
-      .toThrow('3:48: Duplicate key: `k\\n`.');
+      .toThrow('3:50: Duplicate key: `k\\n`.');
   });
 
   test('counts lines and columns the same however the text is split', () => {

@@ -80,7 +80,7 @@ export class SpanKind {
 
   /**
    * @type {SpanKind} A keyword of FVAL: `void`, and the `#` and base that
-   * begin a `blob` or `hash` value (`#0x`, `#0b64`), and the `#quant` that
+   * begin a `blob` or `hash` value (`#0x`, `#base64`), and the `#quant` that
    * begins a `quant` value.
    */
   static KEYWORD = new SpanKind('keyword');

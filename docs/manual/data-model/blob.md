@@ -13,23 +13,30 @@ to `FabricBytes` in the Common Fabric
 
 ```
 blob        ::= "#" base "[" byteDigits "]"
-base        ::= "0x" | "0b64"
+base        ::= "0x" | "base64"
 byteDigits  ::= hexDigit* | base64Digit*
 hexDigit    ::= "0" | ... | "9" | "a" | ... | "f" | "A" | ... | "F"
 base64Digit ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9" | "-" | "_"
 ```
 
 A `blob` is written as a `#`, a **base**, and the digits of the bytes in that
-base, in brackets: `#0x[01ab]` in hex, and `#0b64[AQID]` in base64. A
+base, in brackets: `#0x[01ab]` in hex, and `#base64[AQID]` in base64. A
 [`hash`](hash.md) is written in the same form, with its tag and a `:` before
 the digits, and these rules for the base and the digits are a hash's too.
 
-* The base is `0x` for hex or `0b64` for base64, in lowercase, right after
+* The base is `0x` for hex or `base64` for base64, in lowercase, right after
   the `#` with no whitespace or comment between, as an instance's tag follows
-  its `#`. A tag begins with a letter, so a `#` followed by a digit always
-  begins a base, and a base other than these two is a syntax error, reported
-  as an invalid tag: `#0X[01]` is ``Invalid tag: `0X`.``, and `#0B64[AQ]` and
-  `#0b[01]` are errors too.
+  its `#`. The hex base is the prefix of a hex [`int`](int.md#fval1-syntax)
+  literal; base64, for which number literals have no prefix, has a word
+  instead.
+* A tag begins with a letter, so a `#` followed by a digit begins no tag,
+  and anything there other than the base `0x` is a syntax error, reported as
+  an invalid tag: `#0X[01]` is ``Invalid tag: `0X`.``, and `#0b[01]` and
+  `#0o[01]` are errors too.
+* The word `base64` begins a base only as itself: any other word after a `#`
+  (`#Base64`, `#base64s`, and `#base64@1` too) is an instance's tag. `#base64`
+  followed by anything other than a `[` (after any whitespace and comments) is
+  a syntax error: `#base64(AQ)` is ``Unexpected token `(`; expected `[`.``.
 * Whitespace and comments between the base and the `[` are optional, as
   between an instance's tag and its bracket: `#0x[01]` and `#0x [01]` are
   the same.
@@ -45,7 +52,7 @@ the digits, and these rules for the base and the digits are a hash's too.
 * Whitespace and comments may come anywhere among the digits, before the
   first, and after the last; they are for clarity only. Nothing else may
   separate digits: `#0x[12,34]` and `#0x[12_34]` are syntax errors.
-* With no digits, the value is the empty `blob`: `#0x[]` and `#0b64[]`.
+* With no digits, the value is the empty `blob`: `#0x[]` and `#base64[]`.
 * A `:` after the first run of digits (and any whitespace and comments) makes
   that run a hash's tag, and the value a [`hash`](hash.md#fval1-syntax). A
   `:` anywhere else among the digits is a syntax error.
@@ -58,8 +65,8 @@ Examples:
 #0x [12345678]
 #0x[01ab9927 5678]
 #0x[01AB9927 5678]
-#0b64[AauZJ1Z4]
-#0b64[Aau ZJ1 Z4]
+#base64[AauZJ1Z4]
+#base64[Aau ZJ1 Z4]
 #0x[
   01ab9927 // Some bytes.
   5678
@@ -86,7 +93,7 @@ Examples:
 $ fvi <<<'#0x[1234 5678 9a]'
 #0x[12345678 9a]
 
-$ fvi <<<'#0b64[AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCU]'
+$ fvi <<<'#base64[AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCU]'
 #0x[
   00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f
   20212223 2425
@@ -128,4 +135,4 @@ $ fvi 'value.length' <<<'#0x[00ff10]'
   `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.4.10:
   `FabricBytes`.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: the base64url
-  alphabet the `0b64` base uses, unpadded.
+  alphabet the `base64` base uses, unpadded.

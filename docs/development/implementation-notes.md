@@ -132,18 +132,20 @@ FVJ1 encoding's JSON reader) sets the pattern:
   payload in groups reads at nearly the speed of one unbroken run; a run the
   buffer cuts off, a comment, and anything not a digit are left to the
   token-at-a-time path, which reports every error as it always does.
-* One place chooses a tokenizer by looking at the text itself: a `#` followed by
-  a digit begins a `blob` or `hash` value, whose base (`0x` or `0b64`, read
-  from the text) chooses the tokenizer for what is inside the brackets. That
-  tokenizer reads the first token there (`nextLead()`), whose first run
-  takes in a `.` or `@` and what follows, as a tag may; a string is a tag, and
-  a run is one if a `:` follows it (after any whitespace and comments, skipped
-  at the character level), and is otherwise the first run of digits, read no
-  further than it has been. So telling a hash from a `blob` takes one token
-  of lookahead and reads no text twice, however long the first run. Beyond that,
-  the parser reads tokens in order, with one-token lookahead (scan and rewind)
-  in a few places, one of them the check that an instance's tag begins right
-  after its `#` (by the two tokens' positions).
+* One place chooses a tokenizer by what follows a `#`: a digit begins a
+  `blob` or `hash` value in hex, whose base `0x` is read from the text itself,
+  and the word `base64` (one of the words that begin a form of their own, with
+  `quant`) begins one in base64. The base chooses the tokenizer for what is
+  inside the brackets. That tokenizer reads the first token there
+  (`nextLead()`), whose first run takes in a `.` or `@` and what follows, as
+  a tag may; a string is a tag, and a run is one if a `:` follows it (after
+  any whitespace and comments, skipped at the character level), and is
+  otherwise the first run of digits, read no further than it has been. So
+  telling a hash from a `blob` takes one token of lookahead and reads no text
+  twice, however long the first run. Beyond that, the parser reads tokens in
+  order, with one-token lookahead (scan and rewind) in a few places, one of
+  them the check that an instance's tag begins right after its `#` (by the
+  two tokens' positions).
 * The value productions are `BaseValueParser`'s, shared by the two value
   grammars: FVAL1 (`Fval1Parser`, for which any tag outside the tag syntax is a
   syntax error) and Flan's literals (`LangValueParser`, which admits the broad

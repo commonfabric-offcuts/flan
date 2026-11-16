@@ -40,8 +40,8 @@ describe('FabrivalArgumentError', () => {
   });
 
   test('the parser turns payload problems into syntax errors, not argument errors', () => {
-    expect(() => Fval1Parser.parseOne('#0b64 [x: AB]')).toThrow(FabrivalSyntaxError);
-    expect(() => Fval1Parser.parseOne('#0b64 [x: AB]'))
-      .toThrow('1:11: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.');
+    expect(() => Fval1Parser.parseOne('#base64 [x: AB]')).toThrow(FabrivalSyntaxError);
+    expect(() => Fval1Parser.parseOne('#base64 [x: AB]'))
+      .toThrow('1:13: Invalid base64 payload: Non-canonical base64url: leftover bits are not zero.');
   });
 });

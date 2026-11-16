@@ -58,12 +58,13 @@ ordinary syntax are:
   not part of the symbol.
 
 The base of a [`blob`](../data-model/blob.md#fval1-syntax) or
-[`hash`](../data-model/hash.md#fval1-syntax) value, `0x` or `0b64`, is read
-from the text itself, right after the `#`. Inside the brackets, the tokens are
-runs of digits and punctuation: for hex, runs of word characters (validated as
-hex digits, the runs taken together); for base64, runs of base64url
-characters, extended with `+`, `/` (where it begins no comment), and `=` so
-that digits written in standard base64 or with padding are reported as such.
+[`hash`](../data-model/hash.md#fval1-syntax) value comes right after the
+`#`: `0x` is read from the text itself, and `base64` is a word. Inside the
+brackets, the tokens are runs of digits and punctuation: for hex, runs of word
+characters (validated as hex digits, the runs taken together); for base64,
+runs of base64url characters, extended with `+`, `/` (where it begins no
+comment), and `=` so that digits written in standard base64 or with padding
+are reported as such.
 The first run inside the brackets also takes in a `.` or `@` and what follows
 it, as a tag would, and is a hash's tag if a `:` follows it. Whitespace and
 comments between tokens are not tokens. A character which begins no token at
@@ -182,12 +183,12 @@ between the backticks instead, so a string shows with its double quotes, as in
     instance's `#`, it is `Expected a tag.` located just past the `#`
     whenever whitespace or a comment comes next, whatever follows, since the
     tag must immediately follow the `#` (as with the symbol case above).
-  * `` `[` `` -- after the base of a `blob` or `hash` value, and after the
-    `#quant` of a `quant` value (`#quant(1)`).
+  * `` `[` `` -- after the base of a `blob` or `hash` value (`#base64(1)`),
+    and after the `#quant` of a `quant` value (`#quant(1)`).
   * `` `]` `` -- after the value of a `quant` (`#quant[si.meter@1: 1 2]`).
   * `` hex digits, a tag, or `]` `` -- first inside the brackets of a value
     in hex (`#0x[...]`), when what is there begins none of those.
-  * `` base64 digits, a tag, or `]` `` -- the same, in base64 (`#0b64[...]`).
+  * `` base64 digits, a tag, or `]` `` -- the same, in base64 (`#base64[...]`).
   * `` hex digits or `]` `` -- among the hex digits of a value in hex, after
     the first run of digits or the tag's `:`.
   * `` base64 digits or `]` `` -- the same, among base64 digits.
@@ -256,9 +257,9 @@ Each of these is located at the start of the offending token.
   identifiers, such as `a.1`, `x-y`, or, for a hash, a run of digits written
   before a `:` (`#0x[01:02]`). Also a `#` followed by a decimal digit, which
   begins a [`blob`](../data-model/blob.md#fval1-syntax) or
-  [`hash`](../data-model/hash.md#fval1-syntax) value, with a base other than
-  `0x` and `0b64` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there `<word>` is the
-  run of letters, digits, and `_` after the `#`, located just past the
+  [`hash`](../data-model/hash.md#fval1-syntax) value in hex, with something
+  other than its base `0x` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there `<word>`
+  is the run of letters, digits, and `_` after the `#`, located just past the
   `#`.
 * `Invalid tag version: `<word>`.` -- An instance or hash tag, or `quant`
   unit, whose
@@ -273,8 +274,10 @@ Each of these is located at the start of the offending token.
   in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
 * `` `#<word>` is not a form Flan has: for the instance tag `<word>`, write
   `#"<word>"`. `` -- In Flan, a `#` followed by an identifier other than
-  `quant` (which begins a [`quant`](../data-model/quant.md)), an unquoted
-  tag of a single component with no version, whatever comes after it:
+  `base64` and `quant` (which begin a [`blob`](../data-model/blob.md) or
+  [`hash`](../data-model/hash.md) value in base64 and a
+  [`quant`](../data-model/quant.md)), an unquoted tag of a single component
+  with no version, whatever comes after it:
   `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such an instance tag is written
   quoted (see [`instance`](../data-model/instance.md#flan-syntax)). `<word>`
   is as written.

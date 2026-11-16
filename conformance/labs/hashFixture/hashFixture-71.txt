@@ -10,6 +10,6 @@ fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"vu8B"},"publ
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:eOuk6vo14CljIp6cQYAnvy_nE8WLvf3RP6-JDmwmsCM]
-#0b64[fid1:eOuk6vo14CljIp6cQYAnvy_nE8WLvf3RP6-JDmwmsCM]
+#base64[fid1:eOuk6vo14CljIp6cQYAnvy_nE8WLvf3RP6-JDmwmsCM]
+#base64[fid1:eOuk6vo14CljIp6cQYAnvy_nE8WLvf3RP6-JDmwmsCM]
 --

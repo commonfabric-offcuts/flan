@@ -58,7 +58,7 @@ describe('parsing', () => {
   test('a literal with no parts is a value, as it always was', () => {
     for (const text of ['[1, [2], { a: 3 }]', '#Abc@1 [1]', '#Abc@1(1)',
       '#Abc@1(@s)', '#Abc@1([1, { a: 2 }])', '#Abc@1(#Def@1(1))',
-      '#0b64 [fid1: AQ]', '[void * 2, 1]', '{ a: 1, b: 2 }']) {
+      '#base64 [fid1: AQ]', '[void * 2, 1]', '{ a: 1, b: 2 }']) {
       expect(Expression.parse(text).base).toBeInstanceOf(BaseFabricValue);
     }
   });
@@ -107,10 +107,10 @@ describe('parsing', () => {
     ${'[(x) (y)]'}               | ${'1:6: Unexpected token `(`; expected `,` or `]`.'}
     ${'(1)'}                     | ${null}
     ${'[void * ()]'}             | ${'1:10: Unexpected token `)`; expected a variable or a literal.'}
-    ${'#0b64 [fid1: (e)]'}       | ${'1:14: Unexpected token `(`; expected base64 digits or `]`.'}
+    ${'#base64 [fid1: (e)]'}     | ${'1:16: Unexpected token `(`; expected base64 digits or `]`.'}
     ${'#0x [fid1: 01 (e)]'}      | ${'1:15: Unexpected token `(`; expected hex digits or `]`.'}
     ${'#0x [(t): 01]'}           | ${'1:6: Unexpected token `(`; expected hex digits, a tag, or `]`.'}
-    ${'#0b64[(t):]'}             | ${'1:7: Unexpected token `(`; expected base64 digits, a tag, or `]`.'}
+    ${'#base64[(t):]'}           | ${'1:9: Unexpected token `(`; expected base64 digits, a tag, or `]`.'}
     ${'#T@1()'}                  | ${'1:6: Unexpected token `)`; expected a variable or a literal.'}
     ${'#T@1(1; 2)'}              | ${'1:7: Unexpected token `;`; expected `[`, `.`, or `)`.'}
     ${'#T@1 [x]'}                | ${'1:7: Unexpected word: `x`.'}
@@ -189,7 +189,7 @@ describe('evaluation', () => {
 
   test('a tag is not checked against the FVAL1 tag syntax', () => {
     expect(run('#(@"Odd Tag")(1).tag')).toBe('@"Odd Tag"');
-    expect(run('#0b64 [a.b: AQ].tag')).toBe('@a.b');
+    expect(run('#base64 [a.b: AQ].tag')).toBe('@a.b');
   });
 
   describe('duplicate record keys', () => {

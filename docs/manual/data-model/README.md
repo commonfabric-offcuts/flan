@@ -46,7 +46,7 @@ Contents:
 * [`blob`](blob.md) -- `#0x[01ab9927 5678]`
 * [`boolean`](boolean.md) -- `true`
 * [`float`](float.md) -- `3.14159`
-* [`hash`](hash.md) -- `#0b64[md5: CY9rzUYh03PK3k6DJie09g]`
+* [`hash`](hash.md) -- `#base64[md5: CY9rzUYh03PK3k6DJie09g]`
 * [`instance`](instance.md) -- `#MyType@123 { x: 876 }`
 * [`int`](int.md) -- `76543`
 * [`null`](null.md) -- `null`

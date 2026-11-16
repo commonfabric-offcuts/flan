@@ -112,11 +112,11 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-5.flan
 -- < compact-5.flan
 
 indented-6.flan:
-#0b64["abc def": AAECAwQFBgcI]
+#base64["abc def": AAECAwQFBgcI]
 --
 
 compact-6.flan:
-#0b64["abc def":AAECAwQFBgcI]
+#base64["abc def":AAECAwQFBgcI]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-6.flan
@@ -132,11 +132,11 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-6.flan
 -- < compact-6.flan
 
 indented-7.flan:
-#0b64["": AA]
+#base64["": AA]
 --
 
 compact-7.flan:
-#0b64["":AA]
+#base64["":AA]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-7.flan
@@ -152,11 +152,11 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-7.flan
 -- < compact-7.flan
 
 indented-8.flan:
-#0b64[a.b: AA]
+#base64[a.b: AA]
 --
 
 compact-8.flan:
-#0b64[a.b:AA]
+#base64[a.b:AA]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-8.flan
@@ -172,14 +172,14 @@ $ fvi --no-read --write-format=debug:compact --load-from=compact-8.flan
 -- < compact-8.flan
 
 indented-9.flan:
-#0b64["x-y":
+#base64["x-y":
   ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
   wA
 ]
 --
 
 compact-9.flan:
-#0b64["x-y":ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA]
+#base64["x-y":ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=indented-9.flan

@@ -540,7 +540,7 @@ export class Fval1Writer {
    * @type {string} The `#` and base with which a `hash` value is written,
    * always in base64.
    */
-  static #BASE64_MARKER = '#0b64';
+  static #BASE64_MARKER = '#base64';
 
   /** @type {string} The `#` and word with which a `quant` value is written. */
   static #QUANT_MARKER = '#quant';

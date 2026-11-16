@@ -74,9 +74,11 @@ written right after the tag with its own brackets: `#Tag@1 [1, 2]` and
   or a record takes the parentheses: `#Abc@1 1` and `#Abc@1 #0x[01]` are
   syntax errors, where `#Abc@1(1)` and `#Abc@1(#0x[01])` are not.
 * A `#` followed by a digit begins a [`blob`](blob.md) or
-  [`hash`](hash.md) value (`#0x[01]`), since a tag begins with a letter.
-  A `#` followed by the word `quant` begins a [`quant`](quant.md) value
-  (`#quant[epochDay: 7]`), never an instance.
+  [`hash`](hash.md) value in hex (`#0x[01]`), since a tag begins with a
+  letter. Two words right after a `#` begin forms of their own, never an
+  instance: `base64` begins a `blob` or `hash` value in base64
+  (`#base64[AQID]`), and `quant` a [`quant`](quant.md) value
+  (`#quant[epochDay: 7]`).
 
 Examples:
 
@@ -160,8 +162,8 @@ tag         ::= (component ".")+ component ("@" version)?
   it. The rules of the unquoted [tag syntax](README.md#tags) still apply:
   `a..b` and `Abc@0` are syntax errors in Flan too.
 * An unquoted tag of a single component needs a version, as in FVAL1: a `#`
-  followed by an identifier other than `quant` (which begins a
-  [`quant`](quant.md)), such as `#widget(1)` or `#widget` alone, is a
+  followed by an identifier other than `base64` and `quant` (which begin
+  forms of their own), such as `#widget(1)` or `#widget` alone, is a
   syntax error, whatever follows it
   (`` `#widget` is not a form Flan has: for the instance tag `widget`, write
   `#"widget"`. ``). Such a tag is written quoted: `#"widget"(1)`.

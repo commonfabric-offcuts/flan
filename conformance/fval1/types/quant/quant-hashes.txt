@@ -19,31 +19,31 @@ hashes.fval:
 --
 
 $ fvi --write-format=compact 'value.hash' < hashes.fval
-#0b64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
-#0b64[fid1:b6snR9W9EX-ic4i6PT6Xuo6Vc-F-juiJtg7pwwI8Qpw]
-#0b64[fid1:T2j-IaRY1BPlAXuw4IzihuMJbENuRoLHlH0tLuAC3fY]
-#0b64[fid1:nQFgTmZuStOGhsMFhTrv9ajNxP_r672bxHyvQkhuzI8]
-#0b64[fid1:7rTOuypT1JSABRxL4IbM5dhL0QpPSa09wImZ5wlhXdg]
-#0b64[fid1:XEgxLRIb_H5119fYZOrdnopsKZaphRL1No6waXefvWI]
-#0b64[fid1:zLx8Z2TbpaPtTF-PpokFhd4paXQn2mnC1tXbSabFFWY]
-#0b64[fid1:E9qddKLSbteBXY1MPafmu0EAs4sOraUCYWz5HF7YKNU]
-#0b64[fid1:FDM9jIBSjLxDJeE-LoJtfVLfHAR2r-A6f6I-TGwovKg]
-#0b64[fid1:hkYkZYj4qjTw-BGDG4jfuY3n3Pku2nCUuRDAEbQ75dc]
-#0b64[fid1:m2nXfywLElY48deJ66Sqou33kGL3dPX52Z0Xr6vKyMQ]
+#base64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
+#base64[fid1:b6snR9W9EX-ic4i6PT6Xuo6Vc-F-juiJtg7pwwI8Qpw]
+#base64[fid1:T2j-IaRY1BPlAXuw4IzihuMJbENuRoLHlH0tLuAC3fY]
+#base64[fid1:nQFgTmZuStOGhsMFhTrv9ajNxP_r672bxHyvQkhuzI8]
+#base64[fid1:7rTOuypT1JSABRxL4IbM5dhL0QpPSa09wImZ5wlhXdg]
+#base64[fid1:XEgxLRIb_H5119fYZOrdnopsKZaphRL1No6waXefvWI]
+#base64[fid1:zLx8Z2TbpaPtTF-PpokFhd4paXQn2mnC1tXbSabFFWY]
+#base64[fid1:E9qddKLSbteBXY1MPafmu0EAs4sOraUCYWz5HF7YKNU]
+#base64[fid1:FDM9jIBSjLxDJeE-LoJtfVLfHAR2r-A6f6I-TGwovKg]
+#base64[fid1:hkYkZYj4qjTw-BGDG4jfuY3n3Pku2nCUuRDAEbQ75dc]
+#base64[fid1:m2nXfywLElY48deJ66Sqou33kGL3dPX52Z0Xr6vKyMQ]
 --
 
 $ fvi --write-format=compact 'value.hashUsing(@fid1)' < hashes.fval
-#0b64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
-#0b64[fid1:b6snR9W9EX-ic4i6PT6Xuo6Vc-F-juiJtg7pwwI8Qpw]
-#0b64[fid1:T2j-IaRY1BPlAXuw4IzihuMJbENuRoLHlH0tLuAC3fY]
-#0b64[fid1:nQFgTmZuStOGhsMFhTrv9ajNxP_r672bxHyvQkhuzI8]
-#0b64[fid1:7rTOuypT1JSABRxL4IbM5dhL0QpPSa09wImZ5wlhXdg]
-#0b64[fid1:XEgxLRIb_H5119fYZOrdnopsKZaphRL1No6waXefvWI]
-#0b64[fid1:zLx8Z2TbpaPtTF-PpokFhd4paXQn2mnC1tXbSabFFWY]
-#0b64[fid1:E9qddKLSbteBXY1MPafmu0EAs4sOraUCYWz5HF7YKNU]
-#0b64[fid1:FDM9jIBSjLxDJeE-LoJtfVLfHAR2r-A6f6I-TGwovKg]
-#0b64[fid1:hkYkZYj4qjTw-BGDG4jfuY3n3Pku2nCUuRDAEbQ75dc]
-#0b64[fid1:m2nXfywLElY48deJ66Sqou33kGL3dPX52Z0Xr6vKyMQ]
+#base64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
+#base64[fid1:b6snR9W9EX-ic4i6PT6Xuo6Vc-F-juiJtg7pwwI8Qpw]
+#base64[fid1:T2j-IaRY1BPlAXuw4IzihuMJbENuRoLHlH0tLuAC3fY]
+#base64[fid1:nQFgTmZuStOGhsMFhTrv9ajNxP_r672bxHyvQkhuzI8]
+#base64[fid1:7rTOuypT1JSABRxL4IbM5dhL0QpPSa09wImZ5wlhXdg]
+#base64[fid1:XEgxLRIb_H5119fYZOrdnopsKZaphRL1No6waXefvWI]
+#base64[fid1:zLx8Z2TbpaPtTF-PpokFhd4paXQn2mnC1tXbSabFFWY]
+#base64[fid1:E9qddKLSbteBXY1MPafmu0EAs4sOraUCYWz5HF7YKNU]
+#base64[fid1:FDM9jIBSjLxDJeE-LoJtfVLfHAR2r-A6f6I-TGwovKg]
+#base64[fid1:hkYkZYj4qjTw-BGDG4jfuY3n3Pku2nCUuRDAEbQ75dc]
+#base64[fid1:m2nXfywLElY48deJ66Sqou33kGL3dPX52Z0Xr6vKyMQ]
 --
 
 #
@@ -58,9 +58,9 @@ units.fval:
 --
 
 $ fvi --write-format=compact 'value.hash' < units.fval
-#0b64[fid1:RCb8APMX-YzKqVydKVIdbN19RwQefCFSfIQc7vKJMrw]
-#0b64[fid1:akP0LPVM2aVwhu_nsTjEf7OBUYugBsBLbI0hEiVEyag]
-#0b64[fid1:Of9Or6mDtCdFu-_CClQZxerMrqK8qnA-vgBwAtdnLXw]
+#base64[fid1:RCb8APMX-YzKqVydKVIdbN19RwQefCFSfIQc7vKJMrw]
+#base64[fid1:akP0LPVM2aVwhu_nsTjEf7OBUYugBsBLbI0hEiVEyag]
+#base64[fid1:Of9Or6mDtCdFu-_CClQZxerMrqK8qnA-vgBwAtdnLXw]
 --
 
 #
@@ -79,12 +79,12 @@ equality.fval:
 --
 
 $ fvi --write-format=compact 'value.hash' < equality.fval
-#0b64[fid1:AY-P9z5W8x2EIyLNtpvar1yFEb-XcoZNJTAT7TUMkAs]
-#0b64[fid1:AY-P9z5W8x2EIyLNtpvar1yFEb-XcoZNJTAT7TUMkAs]
-#0b64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
-#0b64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
-#0b64[fid1:_GLUkiqSRyfQKZyoVaOp6uyi4hxEtMKWBu1N6sI_HF0]
-#0b64[fid1:EFAi2kcrzsmMpXbxfNCbX39nq9vgEAZuPqOFkNrMN9k]
+#base64[fid1:AY-P9z5W8x2EIyLNtpvar1yFEb-XcoZNJTAT7TUMkAs]
+#base64[fid1:AY-P9z5W8x2EIyLNtpvar1yFEb-XcoZNJTAT7TUMkAs]
+#base64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
+#base64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
+#base64[fid1:_GLUkiqSRyfQKZyoVaOp6uyi4hxEtMKWBu1N6sI_HF0]
+#base64[fid1:EFAi2kcrzsmMpXbxfNCbX39nq9vgEAZuPqOFkNrMN9k]
 --
 
 #

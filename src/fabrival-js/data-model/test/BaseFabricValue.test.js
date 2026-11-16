@@ -16,7 +16,7 @@ const int    = (n) => new FabricInt(BigInt(n));
 const str    = (s) => new FabricString(s);
 const sym    = (s) => new FabricSymbol(s);
 const parse  = (text) => Fval1Parser.parseOne(text);
-const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, #0x[01], @sym, #T@1(1), #0b64 [h: AA], #quant[u: 1]]');
+const sample = () => parse('[1, "two", 3., true, null, undefined, [void], {}, #0x[01], @sym, #T@1(1), #base64 [h: AA], #quant[u: 1]]');
 
 beforeAll(async () => {
   BaseFabricValue.registerHashAlgorithm(Fid1);
@@ -78,7 +78,7 @@ describe('BaseFabricValue', () => {
       [parse('{}'),             ['blob', 'displayWidth', 'length', 'payload', 'string', 'tag']],
       [parse('[]'),             ['blob', 'displayWidth', 'payload', 'string', 'tag']],
       [parse('#T@1(1)'),   ['blob', 'displayWidth', 'length', 'size', 'string']],
-      [parse('#0b64 [h: AA]'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
+      [parse('#base64 [h: AA]'),    ['displayWidth', 'length', 'payload', 'size', 'string']],
       [parse('#quant[u: 1]'),   ['blob', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag']],
       [parse('@s'),             ['blob', 'displayWidth', 'length', 'payload', 'size', 'tag']],
       [FabricNull.INSTANCE,     ['blob', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']]
@@ -97,7 +97,7 @@ describe('BaseFabricValue', () => {
     // getters a value's class (or its ancestors) define, `.name` reaches.
     const samples = [
       int(1), str('x'), parse('{ a: 1 }'), parse('[1]'), parse('#T@1(1)'),
-      parse('#0b64 [h: AA]'), parse('#quant[u: 1]'), parse('#0x[00]'),
+      parse('#base64 [h: AA]'), parse('#quant[u: 1]'), parse('#0x[00]'),
       parse('@s'), parse('2.5'),
       parse('true'), FabricNull.INSTANCE, parse('undefined'),
       FabricGlobals.from({ env: {}, argv: ['fvi'], args: [] })
@@ -237,7 +237,7 @@ describe('singletons and constructors', () => {
     expect(instance._model_payload).toBeInstanceOf(FabricRecord);
     expect(instance.payload).toBe(instance._model_payload);
 
-    const hash = parse('#0b64 [h: AAEC]');
+    const hash = parse('#base64 [h: AAEC]');
     expect(hash._model_tag).toBeInstanceOf(FabricSymbol);
     expect(hash._model_tag.string).toBe('h');
     expect(hash.tag).toBe(hash._model_tag);

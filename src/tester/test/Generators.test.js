@@ -90,11 +90,11 @@ describe('the edge cases', () => {
     }
   });
 
-  test('`hashes` has base64 digits beginning `0x`, `0X`, and `0b64`', () => {
+  test('`hashes` has base64 digits beginning `0x`, `0X`, and `base64`', () => {
     const texts = textsNamed('hashes');
 
-    for (const prefix of ['0x', '0X', '0b64']) {
-      expect(texts.some((t) => t.startsWith(`fval1 hash #0b64[fid1:${prefix}`)))
+    for (const prefix of ['0x', '0X', 'base64']) {
+      expect(texts.some((t) => t.startsWith(`fval1 hash #base64[fid1:${prefix}`)))
         .toBe(true);
     }
   });

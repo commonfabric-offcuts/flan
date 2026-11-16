@@ -57,7 +57,7 @@ function compare(file, baseline, tree, where = {}) {
 const explainedBy = (verdict) =>
   (verdict.kind === 'explained') ? verdict.label : null;
 
-const HASH = (digit) => `#0b64[fid1:${digit.repeat(43)}]\n`;
+const HASH = (digit) => `#base64[fid1:${digit.repeat(43)}]\n`;
 
 describe('compare(), with rewrite rules', () => {
   test('finds identical outcomes identical', () => {
@@ -180,7 +180,7 @@ describe('compare(), with a condition block', () => {
       'expect fid1-hash',
       '  modes: hash',
       '  input: /KeyPair@1|Unavailable@1/',
-      '  stdout: /^(#0b64\\[fid1:[-_A-Za-z0-9]{43}\\]\\n)+$/',
+      '  stdout: /^(#base64\\[fid1:[-_A-Za-z0-9]{43}\\]\\n)+$/',
       '  stderr: /^$/',
       ''
     ].join('\n');

@@ -45,7 +45,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     ${'undefined'}                                     | ${'fvj1:{"/Undefined@1":null}'}
     ${'@sym'}                                          | ${'fvj1:{"/Symbol@1":"sym"}'}
     ${'#0x [ff]'}                                   | ${'fvj1:{"/Bytes@1":"_w"}'}
-    ${'#0b64 [t: AA]'}                                   | ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"t"}}'}
+    ${'#base64 [t: AA]'}                            | ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"t"}}'}
     ${'#quant[epochDay: 20000]'}                       | ${'fvj1:{"/EpochDay@1":"TiA"}'}
     ${'[void, void, 1]'}                               | ${'fvj1:[{"/hole":2},{"/BigInt@1":"AQ"}]'}
     ${'{ b: 1., a: 2. }'}                              | ${'fvj1:{"a":2,"b":1}'}
@@ -86,8 +86,8 @@ describe('Fvj1Stringifier.stringify()', () => {
 
   test('throws a runtime error writing a hash whose tag is not a tag', () => {
     for (const [literal, tag] of [
-      ['#0b64 ["a b": AQ]', 'a b'], ['#0b64 ["": AQ]', ''],
-      ['#0b64 [a.b: AQ]', 'a.b'], ['#0b64 ["x-y": AQ]', 'x-y']
+      ['#base64 ["a b": AQ]', 'a b'], ['#base64 ["": AQ]', ''],
+      ['#base64 [a.b: AQ]', 'a.b'], ['#base64 ["x-y": AQ]', 'x-y']
     ]) {
       const value = program(literal);
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
@@ -205,7 +205,7 @@ describe('canonical text pins', () => {
     ${'"\\u{7f}\\u{2028}\\u{2029}/"'}                      | ${'fvj1:"\u{7f}\u{2028}\u{2029}/"'}
     ${'"\u{1f389}\u{dabc}"'}                             | ${'fvj1:"\u{1f389}\\udabc"'}
     ${'@""'}                                               | ${'fvj1:{"/Symbol@1":""}'}
-    ${'#0b64 [widget: AQ]'}                                  | ${'fvj1:{"/Hash@1":{"hash":"AQ","tag":"widget"}}'}
+    ${'#base64 [widget: AQ]'}                              | ${'fvj1:{"/Hash@1":{"hash":"AQ","tag":"widget"}}'}
     ${'#quant[epochNsec: 1700]'}                           | ${'fvj1:{"/EpochNsec@1":"BqQ"}'}
     ${'#quant[epochNsec: -1]'}                             | ${'fvj1:{"/EpochNsec@1":"_w"}'}
     ${'#quant[durationNsec: 0]'}                           | ${'fvj1:{"/DurationNsec@1":"AA"}'}
@@ -260,7 +260,7 @@ describe('Fvj1Stringifier.spans()', () => {
       'delimiter:{', 'type:"/SpecialNumber@1"', 'punctuation::', 'float:"NaN"', 'delimiter:}',
       'delimiter:]'
     ]);
-    expect(kindsOf('{ a: #0b64 [fid1: AQID], "/q": [void, void] }')).toStrictEqual([
+    expect(kindsOf('{ a: #base64 [fid1: AQID], "/q": [void, void] }')).toStrictEqual([
       'prefix:fvj1:',
       'delimiter:{', 'type:"/object"', 'punctuation::',
       'delimiter:{', 'key:"/q"', 'punctuation::',

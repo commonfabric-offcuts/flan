@@ -59,8 +59,8 @@ The output is a sequence of spans, each of one kind:
 | `boolean`     | `true` and `false`; in FVJ1, the same.                       |
 | `null`        | `null` and `undefined`; in FVJ1, `null`.                     |
 | `keyword`     | A keyword of FVAL: `void`; the `#` and base that begin a     |
-|               | blob or hash value, `#0x` and `#0b64`; and the `#quant` that |
-|               | begins a quant value. More will come.                        |
+|               | blob or hash value, `#0x` and `#base64`; and the `#quant`    |
+|               | that begins a quant value. More will come.                   |
 | `type`        | An instance's `#` and tag, a hash algorithm tag, and a       |
 |               | quant's unit; in FVJ1, a tag or escape key such as           |
 |               | `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.         |

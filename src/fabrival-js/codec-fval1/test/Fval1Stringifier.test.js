@@ -203,13 +203,13 @@ describe('stringify()', () => {
     const p48 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv';
     const p50 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwA';
 
-    expect(indented(`#0b64[x: ${p48}]`)).toBe(`#0b64[x: ${p48}]`);
-    expect(indented(`#0b64[x: ${p50}]`))
-      .toBe(`#0b64[x:\n  ${p50.slice(0, 48)}\n  ${p50.slice(48)}\n]`);
-    expect(indented(`[#0b64[x: ${p50}]]`))
-      .toBe(`[\n  #0b64[x:\n    ${p50.slice(0, 48)}\n    ${p50.slice(48)}\n  ]\n]`);
-    expect(indented('#0b64[x:]')).toBe('#0b64[x:]');
-    expect(indented('[#0x[x:]]')).toBe('[\n  #0b64[x:]\n]');
+    expect(indented(`#base64[x: ${p48}]`)).toBe(`#base64[x: ${p48}]`);
+    expect(indented(`#base64[x: ${p50}]`))
+      .toBe(`#base64[x:\n  ${p50.slice(0, 48)}\n  ${p50.slice(48)}\n]`);
+    expect(indented(`[#base64[x: ${p50}]]`))
+      .toBe(`[\n  #base64[x:\n    ${p50.slice(0, 48)}\n    ${p50.slice(48)}\n  ]\n]`);
+    expect(indented('#base64[x:]')).toBe('#base64[x:]');
+    expect(indented('[#0x[x:]]')).toBe('[\n  #base64[x:]\n]');
   });
 
   test('lays out a `quant` on one line in both forms, spaced after the `:` when indented', () => {
@@ -309,9 +309,9 @@ describe('stringify()', () => {
     expect(compact('#quote@1(1)')).toBe('#quote@1(1)');
     expect(compact('#"Donut@2"(1)')).toBe('#Donut@2(1)');
     expect(compact('#"a.b@1"(1)')).toBe('#a.b@1(1)');
-    expect(compact('#0b64[a.b@1: AQ]')).toBe('#0b64[a.b@1:AQ]');
-    expect(compact('#0b64["sha256": AQ]')).toBe('#0b64[sha256:AQ]');
-    expect(compact('#0b64[widget: AQ]')).toBe('#0b64[widget:AQ]');
+    expect(compact('#base64[a.b@1: AQ]')).toBe('#base64[a.b@1:AQ]');
+    expect(compact('#base64["sha256": AQ]')).toBe('#base64[sha256:AQ]');
+    expect(compact('#base64[widget: AQ]')).toBe('#base64[widget:AQ]');
     expect(compact('#quant["epochDay": 1]')).toBe('#quant[epochDay:1]');
     expect(compact('#quant[a.b@1: 1]')).toBe('#quant[a.b@1:1]');
   });
@@ -326,8 +326,8 @@ describe('stringify()', () => {
     ${'#"Odd Tag"(1)'}            | ${'Cannot write the instance tag `Odd Tag` as FVAL1.'}
     ${'#""(1)'}                   | ${'Cannot write the instance tag `` as FVAL1.'}
     ${'[#"x y"(1)]'}              | ${'Cannot write the instance tag `x y` as FVAL1.'}
-    ${'#0b64["x-y": AQ]'}        | ${'Cannot write the hash tag `x-y` as FVAL1.'}
-    ${'#0b64[a.b: AQ]'}          | ${'Cannot write the hash tag `a.b` as FVAL1.'}
+    ${'#base64["x-y": AQ]'}       | ${'Cannot write the hash tag `x-y` as FVAL1.'}
+    ${'#base64[a.b: AQ]'}         | ${'Cannot write the hash tag `a.b` as FVAL1.'}
     ${'#0x["": ]'}               | ${'Cannot write the hash tag `` as FVAL1.'}
     ${'#quant["x-y": 1]'}        | ${'Cannot write the quant unit `x-y` as FVAL1.'}
     ${'#quant[a.b: 1]'}          | ${'Cannot write the quant unit `a.b` as FVAL1.'}
@@ -360,7 +360,7 @@ describe('`blob` and `hash` values in every form', () => {
 
   // Texts that begin a payload's base64 and could be taken for something
   // else at the start of a digits form's content.
-  const PREFIXES = ['', '0x', '0X', '0b64', 'base64', 'fid1', '-', '_'];
+  const PREFIXES = ['', '0x', '0X', 'base64', 'fid1', '-', '_'];
   const TAGS     = ['fid1', 'sha256', 'x', 'com.example.digest@2', 'a@1'];
 
   /**
@@ -415,13 +415,13 @@ describe('`blob` and `hash` values in every form', () => {
     const hashOf = (text) => new FabricHash(
       new FabricSymbol('fid1'), new FabricBlob(Base64Url.decode(text)));
 
-    for (const text of ['0xAB', '0XAB', '0b64', 'base64AA', 'fid1', '-_AA']) {
+    for (const text of ['0xAB', '0XAB', 'base64AA', 'fid1', '-_AA']) {
       const hash = hashOf(text);
 
       expect(Fval1Stringifier.stringify(hash, Fval1Stringifier.COMPACT))
-        .toBe(`#0b64[fid1:${text}]`);
-      expect(Fval1Stringifier.stringify(hash)).toBe(`#0b64[fid1: ${text}]`);
-      expect(Fval1Parser.parseOne(`#0b64[fid1:${text}]`).equals(hash))
+        .toBe(`#base64[fid1:${text}]`);
+      expect(Fval1Stringifier.stringify(hash)).toBe(`#base64[fid1: ${text}]`);
+      expect(Fval1Parser.parseOne(`#base64[fid1:${text}]`).equals(hash))
         .toBe(true);
     }
   });
@@ -429,7 +429,7 @@ describe('`blob` and `hash` values in every form', () => {
 
 describe('spans()', () => {
   test('is what stringify() joins, frozen, with no newline outside whitespace', () => {
-    const value = Fval1Parser.parseOne('{ a: [1, "x", #T@1(@s)], "b c": #0b64[h: AQ] }');
+    const value = Fval1Parser.parseOne('{ a: [1, "x", #T@1(@s)], "b c": #base64[h: AQ] }');
 
     for (const format of Fval1Stringifier.FORMATS) {
       const spans = Fval1Stringifier.spans(value, format);
@@ -453,13 +453,13 @@ describe('spans()', () => {
         'symbol:@s', 'punctuation:,', 'keyword:void', 'punctuation:*',
         'int:3', 'delimiter:]', 'delimiter:}'
       ]);
-    expect(kindsOf('#Tag@1(#0b64[fid1: AQID])', 'compact')).toStrictEqual([
-      'type:#Tag@1', 'delimiter:(', 'keyword:#0b64', 'delimiter:[',
+    expect(kindsOf('#Tag@1(#base64[fid1: AQID])', 'compact')).toStrictEqual([
+      'type:#Tag@1', 'delimiter:(', 'keyword:#base64', 'delimiter:[',
       'type:fid1', 'punctuation::', 'blob:AQID', 'delimiter:]',
       'delimiter:)'
     ]);
     expect(kindsOf('#0x[fid1:]', 'compact')).toStrictEqual([
-      'keyword:#0b64', 'delimiter:[', 'type:fid1', 'punctuation::',
+      'keyword:#base64', 'delimiter:[', 'type:fid1', 'punctuation::',
       'delimiter:]'
     ]);
     expect(kindsOf('[#Tag@1 [1]]', 'compact')).toStrictEqual([
@@ -485,7 +485,7 @@ describe('spans()', () => {
   });
 
   test('gives each piece its kind, indented', () => {
-    expect(kindsOf('{ a: [void, void], b: #0b64[h: AQ] }', 'simple-indented'))
+    expect(kindsOf('{ a: [void, void], b: #base64[h: AQ] }', 'simple-indented'))
       .toStrictEqual([
         'delimiter:{', 'whitespace:\n', 'indent:  ', 'key:a',
         'punctuation::', 'whitespace: ', 'delimiter:[', 'whitespace:\n',
@@ -493,7 +493,7 @@ describe('spans()', () => {
         'whitespace: ', 'int:2', 'whitespace:\n', 'indent:  ',
         'delimiter:]', 'punctuation:,', 'whitespace:\n', 'indent:  ',
         'key:b', 'punctuation::', 'whitespace: ',
-        'keyword:#0b64', 'delimiter:[', 'type:h',
+        'keyword:#base64', 'delimiter:[', 'type:h',
         'punctuation::', 'whitespace: ', 'blob:AQ', 'delimiter:]',
         'whitespace:\n', 'delimiter:}'
       ]);
@@ -504,8 +504,8 @@ describe('spans()', () => {
     expect(kindsOf('#0x[]', 'simple-indented')).toStrictEqual([
       'keyword:#0x', 'delimiter:[', 'delimiter:]'
     ]);
-    expect(kindsOf('#0b64[h:]', 'simple-indented')).toStrictEqual([
-      'keyword:#0b64', 'delimiter:[', 'type:h',
+    expect(kindsOf('#base64[h:]', 'simple-indented')).toStrictEqual([
+      'keyword:#base64', 'delimiter:[', 'type:h',
       'punctuation::', 'delimiter:]'
     ]);
     expect(kindsOf(`#0x[${'01'.repeat(33)}]`, 'simple-indented'))
@@ -604,13 +604,13 @@ describe('the tag size limits, on output', () => {
   });
 
   test('throws a runtime error writing a hash tag past a limit', () => {
-    const value = program(`#0b64["${name(101)}": AQ]`);
+    const value = program(`#base64["${name(101)}": AQ]`);
 
     expect(() => Fval1Stringifier.stringify(value))
       .toThrow(`Cannot write the hash tag \`${name(101)}\` as FVAL1.`);
     expect(Fval1Stringifier.stringify(
-      program(`#0b64[${name(100)}: AQ]`), Fval1Stringifier.COMPACT))
-      .toBe(`#0b64[${name(100)}:AQ]`);
+      program(`#base64[${name(100)}: AQ]`), Fval1Stringifier.COMPACT))
+      .toBe(`#base64[${name(100)}:AQ]`);
   });
 });
 
@@ -700,7 +700,7 @@ describe('nesting depth', () => {
 describe('write()', () => {
   const VALUES = [
     '1', '"x\\ny"', '[]', '[1, [2, void * 3, 4], { a: @b }]',
-    '#Thing@1 { z: 1., a: [#0x[0102], #0b64[fid1: AAAA]] }',
+    '#Thing@1 { z: 1., a: [#0x[0102], #base64[fid1: AAAA]] }',
     `#0x[${'ab'.repeat(100)}]`
   ];
 

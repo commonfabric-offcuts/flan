@@ -10,6 +10,6 @@ fvj1:{"/quote":{"/Link@1":{"id":"of:fid1:ccc"}}}
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#0b64[fid1:mk_RSZ66m9TKgrQls9VbiyCzTmA7Sz79zbvhZBgDarE]
-#0b64[fid1:mk_RSZ66m9TKgrQls9VbiyCzTmA7Sz79zbvhZBgDarE]
+#base64[fid1:mk_RSZ66m9TKgrQls9VbiyCzTmA7Sz79zbvhZBgDarE]
+#base64[fid1:mk_RSZ66m9TKgrQls9VbiyCzTmA7Sz79zbvhZBgDarE]
 --

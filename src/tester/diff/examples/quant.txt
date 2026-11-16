@@ -53,7 +53,7 @@ expect temporal-instance-hashes-as-instance
   modes: hash
   input: /#(Epoch|Duration)(Nsec|Day)@1[\s(\[{]/
   status: same
-  stdout: /^(#0b64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
+  stdout: /^(#base64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
   stderr: /^$/
 
 expect malformed-temporal-instance-now-hashes
@@ -61,7 +61,7 @@ expect malformed-temporal-instance-now-hashes
   input: /#(Epoch|Duration)(Nsec|Day)@1[\s(\[{]/
   status: failure to success
   baseline stderr: /Cannot hash an instance tagged `(Epoch|Duration)(Nsec|Day)@1` with `fid1`/
-  tree stdout: /^(#0b64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
+  tree stdout: /^(#base64\[fid1:[-_A-Za-z0-9]{43}\]\n)+$/
 
 # C: writing such an instance as FVJ1 is a runtime error: where the baseline
 # wrote the tag's state, and, with the tree's message, where the baseline's

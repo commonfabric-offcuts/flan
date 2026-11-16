@@ -46,7 +46,7 @@ fvi: --read-value #1: Cannot write a value of type `blob` as JSON.
 --
 exit 1
 
-$ fvi --write-format=json --read-value='#0b64 [fid1: AQID]'
+$ fvi --write-format=json --read-value='#base64 [fid1: AQID]'
 --
 stderr:
 fvi: --read-value #1: Cannot write a value of type `hash` as JSON.

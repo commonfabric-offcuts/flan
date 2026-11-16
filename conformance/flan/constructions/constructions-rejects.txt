@@ -58,18 +58,18 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi '#0b64 [fid1: (value)]' < null.fval
+$ fvi '#base64 [fid1: (value)]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:14: Unexpected token `(`; expected base64 digits or `]`.
+fvi: Invalid expression: 1:16: Unexpected token `(`; expected base64 digits or `]`.
 Try `fvi --help`.
 --
 exit 2
 
-$ fvi '#0b64 [(@fid1): AQ]' < null.fval
+$ fvi '#base64 [(@fid1): AQ]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:8: Unexpected token `(`; expected base64 digits, a tag, or `]`.
+fvi: Invalid expression: 1:10: Unexpected token `(`; expected base64 digits, a tag, or `]`.
 Try `fvi --help`.
 --
 exit 2
