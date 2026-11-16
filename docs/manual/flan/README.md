@@ -142,7 +142,7 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   any other.
 * Nothing else in a literal is a value position: not the digits of a `blob` or
   `hash` value (`#0x[fid1: (b)]` is a syntax error), not the unit or the
-  number of a `quant` (`#quant[x: (n)]` is a syntax error), and not the text of a
+  number of a `quant` (`#quant[si.meter@1: (n)]` is a syntax error), and not the text of a
   string or of a quoted symbol or tag (a string has no interpolation). A part is
   a single expression in parentheses, just as a parenthesized base is, so it may
   refer to variables, have steps, and hold parentheses and constructions of its

@@ -174,7 +174,7 @@ between the backticks instead, so a string shows with its double quotes, as in
     since the name must immediately follow the `@` to be part of the
     symbol.
   * `a number` -- where a number is required: the count in `void * <N>`, and
-    the value of a `quant` (`#quant[x: "1"]`, `#quant[x: (1)]`).
+    the value of a `quant` (`#quant[si.meter@1: "1"]`, `#quant[si.meter@1: (1)]`).
   * `a unit` -- where a `quant`'s unit is required, first inside its
     brackets.
   * `a record key` -- where a record key is required.
@@ -184,7 +184,7 @@ between the backticks instead, so a string shows with its double quotes, as in
     tag must immediately follow the `#` (as with the symbol case above).
   * `` `[` `` -- after the base of a `blob` or `hash` value, and after the
     `#quant` of a `quant` value (`#quant(1)`).
-  * `` `]` `` -- after the value of a `quant` (`#quant[x: 1 2]`).
+  * `` `]` `` -- after the value of a `quant` (`#quant[si.meter@1: 1 2]`).
   * `` hex digits, a tag, or `]` `` -- first inside the brackets of a value
     in hex (`#0x[...]`), when what is there begins none of those.
   * `` base64 digits, a tag, or `]` `` -- the same, in base64 (`#0b64[...]`).

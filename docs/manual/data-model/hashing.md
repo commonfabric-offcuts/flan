@@ -166,8 +166,8 @@ worked examples of section 7.24): the tag byte, then the unit as a
 in the hashed form when its UTF-8 is more than 64 bytes), and then
 the value as a complete value, exactly as it is fed standing alone (its own
 tag byte, `26` or `23`, and its payload, a `float` by the rules above: every
-NaN as the one canonical NaN, and `-0.` with its sign bit). So `#quant[x: 1]`
-is `30 24 01 78 26 01 01`, and `#quant[epochDay: 7.]` is
+NaN as the one canonical NaN, and `-0.` with its sign bit). So `#quant[si.m@1: 1]`
+is `30 24 06 73 69 2e 6d 40 31 26 01 01`, and `#quant[epochDay: 7.]` is
 `30 24 08 65 70 6f 63 68 44 61 79 23 40 1c 00 00 00 00 00 00`.
 
 The set of units hashed in a form of their own is fixed: exactly the four

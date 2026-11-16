@@ -4,8 +4,8 @@ Types: `quant`
 ## Overview and semantics
 
 A `quant` ("quantity") is a number with a unit. It pairs a **unit**, which
-names what is being counted or measured (`durationNsec`, `epochDay`, `meter`,
-and so on), with a **value**, which is the number itself, an [`int`](int.md)
+names what is being counted or measured (`durationNsec`, `epochDay`, and so
+on), with a **value**, which is the number itself, an [`int`](int.md)
 or a [`float`](float.md). Any `float` will do, `nan`, the infinities, and
 `-0.` included.
 
@@ -78,7 +78,7 @@ brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
   ``Unexpected token `(`; expected `[`.``. Any other word after a `#`
   (`#Quant`, `#quants`) is an instance's tag.
 * The unit is in the [tag syntax](README.md#tags), written unquoted
-  (`epochDay`, `meter`, `com.example.Furlong@2`), as a hash's algorithm tag
+  (`epochDay`, `si.meter@1`, `com.example.Furlong@2`), as a hash's algorithm tag
   is. FVAL1 reads a `quant` only if its unit is in the tag syntax: any other
   unit, quoted or not, is a syntax error
   (``Quant unit `<unit>` is outside the FVAL1 tag syntax.``).
@@ -86,7 +86,7 @@ brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
   a [`float`](float.md#fval1-syntax), in any of the forms those types have:
   `0x2a`, `-1_000`, `.5`, `-0.0`, `nan`, and `-infinity` are all values. A
   `quant` with no value, or with more than one, is a syntax error, and so is
-  one whose value is not a number (`#quant[x: "1"]`).
+  one whose value is not a number (`#quant[si.meter@1: "1"]`).
 * Whitespace and comments may come between the `quant` and the `[`, and
   anywhere among the brackets, the unit, the `:`, and the value, but not
   inside the unit or the number, each of which is a token:
@@ -98,10 +98,16 @@ Examples:
 #quant[durationNsec: 123123456]
 #quant[epochDay: 20000]
 #quant[epochNsec: -1]
-#quant[meter: 1.5]
+#quant[si.meter@1: 1.5]
 #quant[com.example.Furlong@2: 3]
-#quant [ x : nan ]
+#quant [ si.meter@1 : nan ]
 ```
+
+The units `si.meter@1` and `com.example.Furlong@2`, like every unit in this
+manual other than the four [standard quant units](#overview-and-semantics), are
+made up for the examples: nothing defines them. They have a prefix because a
+unit with no prefix is [reserved](README.md#tags-in-interchange) for what the
+data model's specifications define.
 
 ```
 $ fvi <<<'#quant(1)'
@@ -129,8 +135,8 @@ fvi: stdin:1:8: Quant unit `"a b"` is outside the FVAL1 tag syntax.
 $ fvi <<<'#quant [ durationNsec : 0x10 ]'
 #quant[durationNsec: 16]
 
-$ fvi --write-format=compact <<<'[#quant[epochDay: 7], #quant[meter: -1_000.5]]'
-[#quant[epochDay:7],#quant[meter:-1000.5]]
+$ fvi --write-format=compact <<<'[#quant[epochDay: 7], #quant[si.meter@1: -1_000.5]]'
+[#quant[epochDay:7],#quant[si.meter@1:-1000.5]]
 ```
 
 ## Flan syntax
@@ -150,15 +156,15 @@ tag   ::= (component ".")* component ("@" version)? | string
 * Nothing in a `quant` is a value position: neither the unit nor the value
   may be a [part](../flan/README.md#expressions), and a `(` in either place is
   a syntax error. The value is a number literal, a single token, so
-  `#quant[x: -5]` is the number `-5`, not an operation on `5`. Flan has no form
+  `#quant[si.meter@1: -5]` is the number `-5`, not an operation on `5`. Flan has no form
   that makes a `quant` from a unit or a number computed by an expression.
 
 ```
 $ fvi --no-read --write-format=debug '#quant["abc def": -5]'
 #quant["abc def": -5]
 
-$ fvi --no-read '#quant[x: (1)]'
-fvi: Invalid expression: 1:11: Unexpected token `(`; expected a number.
+$ fvi --no-read '#quant[si.meter@1: (1)]'
+fvi: Invalid expression: 1:20: Unexpected token `(`; expected a number.
 Try `fvi --help`.
 ```
 
