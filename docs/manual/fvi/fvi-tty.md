@@ -344,7 +344,7 @@ A smaller companion, `style-demo-debug.flan`, is a Flan program whose value
 holds forms that FVAL1 cannot write: hashes and instances whose tags are
 outside the FVAL1 tag syntaxes. These are its renderings in
 [`debug`](../formats/debug.md) form, which is colored as FVAL1 is:
-`fvi --no-read --write-format=debug "$(< <that file>)"`.
+`fvi --no-read --load-from=<that file> --write-format=debug`.
 
 | <img src="style-demo-debug-light.png" width="100%" alt="The debug form in the default light palette"> | <img src="style-demo-debug-dark.png" width="100%" alt="The debug form in the default dark palette"> |
 |:--:|:--:|

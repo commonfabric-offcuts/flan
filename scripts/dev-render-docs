@@ -71,11 +71,10 @@ function render-mode {
     || return "$?"
 
     echo "=== Rendering the \`debug\` style demo (${mode})"
-    node "${fvi}" --no-read \
+    node "${fvi}" --no-read "--load-from=${debugDemo}" \
         --write-format=debug \
         --tty-color=on:rgb "--tty-color-mode=${mode}" --tty-width=80 \
         "--tty-color-palette=${palette}" \
-        "$(< "${debugDemo}")" \
     | "${projectDir}/scripts/dev-render-png" \
         "--out=${imagesDir}/style-demo-debug-${mode}.png" \
         "--background=${background}" "--foreground=${foreground}"
