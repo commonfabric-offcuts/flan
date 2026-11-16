@@ -51,10 +51,13 @@ import { BaseParser } from '#x/BaseParser';
  * grammar reads it ({@link #_impl_parsePart}). A grammar may also admit
  * `void` as the value of a record entry, `{ <key>: void }`, meaning the
  * record is without that key ({@link #_impl_voidEntry}; FVAL1 admits none).
- * A compound literal with any part or `void` entry inside it, at any depth,
- * is not a value but a **construction**, which the concrete grammar makes
- * from the parts this class hands it ({@link #_impl_construct}). One with
- * neither is a value, made here exactly as it would be with no such grammar.
+ * And a grammar may admit a **spread entry** as an array element or a record
+ * entry, beginning with a punctuation token where FVAL1 has none
+ * ({@link #_impl_parseSpread}; FVAL1 admits none). A compound literal with
+ * any part, `void` entry, or spread entry inside it, at any depth, is not a
+ * value but a **construction**, which the concrete grammar makes from the
+ * parts this class hands it ({@link #_impl_construct}). One with none of them
+ * is a value, made here exactly as it would be with no such grammar.
  *
  * We read containers in a loop over a stack of the open ones (see
  * {@link #valueFrom}), so text is read to `FormatLimits.MAX_DEPTH` levels of
@@ -78,10 +81,11 @@ export class BaseValueParser extends BaseParser {
   #base64UrlTokenizer;
 
   /**
-   * @type {number} How many parts (see {@link #_impl_parsePart}) and `void`
-   * record entries (see {@link #_impl_voidEntry}) have been read so far,
-   * neither of which is a value. A compound literal compares the count
-   * before and after its contents to tell whether it is a construction.
+   * @type {number} How many parts (see {@link #_impl_parsePart}), `void`
+   * record entries (see {@link #_impl_voidEntry}), and spread entries (see
+   * {@link #_impl_parseSpread}) have been read so far, none of which is a
+   * value. A compound literal compares the count before and after its
+   * contents to tell whether it is a construction.
    */
   #nonValueCount = 0;
 
@@ -132,18 +136,20 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Makes a construction: what a compound literal is when it has parts (see
-   * {@link #_impl_parsePart}) or `void` record entries (see
-   * {@link #_impl_voidEntry}) inside it, directly or within a nested
+   * {@link #_impl_parsePart}), `void` record entries (see
+   * {@link #_impl_voidEntry}), or spread entries (see
+   * {@link #_impl_parseSpread}) inside it, directly or within a nested
    * compound literal, which is then a construction itself. This class calls
-   * it only once a part or a `void` entry has been read, so a grammar which
-   * admits neither need not implement it. The parts, by type:
+   * it only once one of them has been read, so a grammar which admits none
+   * need not implement it. The parts, by type:
    *
    * * `array`: the elements in order, each a value, a run of holes (its
    *   count, a positive `number`), a part (the count's, for a
-   *   `void * (...)`), or a construction.
-   * * `record`: the `[key, value]` entries in order, each key a string or a
-   *   part, each value a value, a part, a construction, or what
-   *   {@link #_impl_voidEntry} gives for `void`.
+   *   `void * (...)`), a spread entry, or a construction.
+   * * `record`: the entries in order, each a spread entry or a
+   *   `[key, value]` pair, each key a string or a part, each value a value,
+   *   a part, a construction, or what {@link #_impl_voidEntry} gives for
+   *   `void`.
    * * `instance`: `[tag, payload]`, the tag a symbol or a part, the payload a
    *   value, a part, or a construction.
    *
@@ -155,6 +161,48 @@ export class BaseValueParser extends BaseParser {
    */
   _impl_construct(type_unused, parts_unused) {
     throw FabrivalInternalError.abstractMethod('_impl_construct');
+  }
+
+  /**
+   * Continues a value at an array element or a record value, given the
+   * token that follows it, if the grammar admits more there than FVAL1
+   * does: the token is neither the `,` nor the closing bracket that FVAL1
+   * requires after the value, and has just been read. A grammar which admits
+   * nothing more leaves this unimplemented: this default returns `null`, and
+   * the token is then the syntax error it would be with no such hook. The
+   * value is a literal value or a construction, never a part, a spread entry,
+   * a run of holes, or a `void` entry.
+   *
+   * @param {BaseFabricValue|object} value_unused The value.
+   * @param {number} start_unused The position of the value's first token.
+   * @param {string} position_unused The position: `element` or
+   *   `recordValue`.
+   * @returns {?object} What the value and its continuation make, which must
+   *   not be a value, consumed up to the `,` or closing bracket after it; or
+   *   `null` if the grammar admits nothing more, with nothing more consumed.
+   */
+  _impl_continueValue(value_unused, start_unused, position_unused) {
+    return null;
+  }
+
+  /**
+   * Parses what the grammar admits, beyond FVAL1, at a value position of a
+   * compound literal, beginning with the given token, which has just been
+   * read there and begins no value of FVAL1: a word other than the reserved
+   * ones, a `(`, or, for a hole count, anything but a number. The positions:
+   * `element` (an array element), `recordValue`, and `holeCount` (the count
+   * of a `void * <N>`). A grammar which admits nothing more leaves this
+   * unimplemented: this default returns `null`, and the token is then the
+   * syntax error it would be with no such hook.
+   *
+   * @param {Token} token_unused The token.
+   * @param {string} position_unused The position, as above.
+   * @returns {?object} What the grammar makes of it, which must not be a
+   *   value, consumed up to the `,` or closing bracket after it; or `null` if
+   *   the grammar admits nothing there, with nothing more consumed.
+   */
+  _impl_parseAtValuePosition(token_unused, position_unused) {
+    return null;
   }
 
   /**
@@ -174,11 +222,11 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses a part: what the grammar admits, beyond FVAL1, at a value position
+   * Parses a part: what the grammar admits, beyond FVAL1, at a key position
    * of a compound literal where the next token is a `(`, which has just been
-   * read. The positions: `element` (an array element), `holeCount` (the
-   * count of a `void * <N>`), `recordKey`, `recordValue`, and `instanceTag`.
-   * (The payload in parentheses of an instance has a hook of its own,
+   * read. The positions: `recordKey` and `instanceTag`. (The value positions
+   * have a hook of their own, {@link #_impl_parseAtValuePosition}, and so does
+   * the payload in parentheses of an instance,
    * {@link #_impl_parseParenthesizedPayload}.) Nothing in a `blob` or `hash`
    * value is such a position. A grammar which admits no parts leaves this
    * unimplemented: this default returns `null`, and the `(` is
@@ -190,6 +238,28 @@ export class BaseValueParser extends BaseParser {
    *   more consumed.
    */
   _impl_parsePart(position_unused) {
+    return null;
+  }
+
+  /**
+   * Parses a spread entry, if the grammar admits one beginning with the
+   * given token, which has just been read at the start of an array element
+   * or a record entry: a punctuation token that begins no element or entry
+   * there in FVAL1 (or a `(`, at the start of a record entry, where it may
+   * begin a key's part instead). A grammar which admits no spread entry
+   * leaves this unimplemented: this default returns `null`, and the token is
+   * then the syntax error it would be with no such hook (or the part it
+   * begins).
+   *
+   * @param {Token} token_unused The token.
+   * @param {string} type_unused The type of the literal: `array` or
+   *   `record`.
+   * @returns {?object} The spread entry, which must not be a value, consumed
+   *   through the end of its expression, before the `,` or closing bracket
+   *   after it; or `null` if the token begins none, with nothing more
+   *   consumed.
+   */
+  _impl_parseSpread(token_unused, type_unused) {
     return null;
   }
 
@@ -317,7 +387,11 @@ export class BaseValueParser extends BaseParser {
   /**
    * Helper for {@link #valueFrom}, which begins a value at its first token:
    * reads a value that is a single token, or a digits form, whole, and opens a
-   * container, reading it whole if it is empty and otherwise pushing it.
+   * container, reading it whole if it is empty and otherwise pushing it. At an
+   * array element, a punctuation token that begins no value may begin a spread
+   * entry instead (see {@link #_impl_parseSpread}); and at a value position, a
+   * word other than the reserved ones, or a `(`, may begin what the grammar
+   * admits there (see {@link #_impl_parseAtValuePosition}).
    *
    * @param {Token} token The first token.
    * @param {?string} position The value position, or `null` if this is not
@@ -355,9 +429,26 @@ export class BaseValueParser extends BaseParser {
         }
 
         case '(': {
-          return this.#partOrMismatch(position, token, 'a value');
+          return this.#atValuePositionOr(token, position, 'a value');
         }
       }
+
+      if (position === 'element') {
+        const spread = this.#spreadAt(token, 'array');
+
+        if (spread !== null) {
+          return spread;
+        }
+      }
+    } else if (token.kind === 'word') {
+      // A word which is not one of the reserved ones.
+      const parsed = this.#atValuePosition(token, position);
+
+      if (parsed === null) {
+        throw FabrivalSyntaxError.unexpectedWord(token.text, token.location);
+      }
+
+      return parsed;
     }
 
     throw this._prot_mismatch(token, 'a value');
@@ -416,10 +507,82 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses a part at a value position, after its `(`, if the grammar admits
+   * Parses what the grammar admits at a value position, beginning with the
+   * given token, if anything (see {@link #_impl_parseAtValuePosition}),
+   * counting it.
+   *
+   * @param {Token} token The token, just read.
+   * @param {?string} position The value position, or `null` if this is not
+   *   one.
+   * @returns {?object} What the grammar makes of it, or `null` if it admits
+   *   nothing there.
+   */
+  #atValuePosition(token, position) {
+    if (position === null) {
+      return null;
+    }
+
+    const parsed = this._impl_parseAtValuePosition(token, position);
+
+    if (parsed !== null) {
+      this.#nonValueCount++;
+    }
+
+    return parsed;
+  }
+
+  /**
+   * Parses what the grammar admits at a value position, beginning with the
+   * given token (see {@link #_impl_parseAtValuePosition}); or, if it admits
+   * nothing there, throws the syntax error the token is.
+   *
+   * @param {Token} token The token, just read.
+   * @param {?string} position The value position, or `null` if this is not
+   *   one.
+   * @param {string} what What is required in its place, for the error.
+   * @returns {object} What the grammar makes of it.
+   */
+  #atValuePositionOr(token, position, what) {
+    const parsed = this.#atValuePosition(token, position);
+
+    if (parsed === null) {
+      throw this._prot_mismatch(token, what);
+    }
+
+    return parsed;
+  }
+
+  /**
+   * Continues a value at an array element or a record value, given the token
+   * after it, which is neither a `,` nor the closing bracket, if the grammar
+   * admits that (see {@link #_impl_continueValue}), counting what it makes;
+   * or, if not, throws the syntax error the token is.
+   *
+   * @param {*} value The value.
+   * @param {number} start The position of the value's first token.
+   * @param {string} position The position: `element` or `recordValue`.
+   * @param {Token} token The token after the value, just read.
+   * @param {string} what What is required in its place, for the error.
+   * @returns {object} What the grammar makes of the value and what follows
+   *   it.
+   */
+  #continueOr(value, start, position, token, what) {
+    const continued = this._impl_continueValue(value, start, position);
+
+    if (continued === null) {
+      throw this._prot_mismatch(token, what);
+    }
+
+    this.#nonValueCount++;
+
+    return continued;
+  }
+
+  /**
+   * Parses a part at a key position, after its `(`, if the grammar admits
    * one there (see {@link #_impl_parsePart}), counting it.
    *
-   * @param {?string} position The value position, or `null` if this is not
+   * @param {?string} position The key position, or `null` if this is not
    *   one.
    * @returns {?object} The part, or `null` if none is admitted.
    */
@@ -438,11 +601,11 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses a part at a value position, given the token just read there: if
+   * Parses a part at a key position, given the token just read there: if
    * it is a `(` and the grammar admits a part there, the part it begins;
    * otherwise, throws the syntax error the token is.
    *
-   * @param {?string} position The value position, or `null` if this is not
+   * @param {?string} position The key position, or `null` if this is not
    *   one.
    * @param {Token} open The token.
    * @param {string} what What is required in its place, for the error.
@@ -543,9 +706,16 @@ export class BaseValueParser extends BaseParser {
    * @returns {*} The array, finished, or {@link #PARSE_VALUE}.
    */
   #arrayFeed(frame, item, stack) {
-    this.#arrayAdd(frame, item);
+    let separator = this._prot_next();
 
-    const separator = this._prot_next();
+    if (!separator.isPunctuation(',') && !separator.isPunctuation(']')) {
+      item = this.#continueOr(item,
+        /** @type {Token} */ (frame.token).position, 'element', separator,
+        '`,` or `]`');
+      separator = this._prot_next();
+    }
+
+    this.#arrayAdd(frame, item);
 
     if (separator.isPunctuation(']')) {
       return this.#arrayEnd(frame, stack);
@@ -575,9 +745,11 @@ export class BaseValueParser extends BaseParser {
       }
 
       let item;
+      let separator;
 
       if ((token.kind === 'word') && (token.text === 'void')) {
-        item = this.#parseHoleRunRest(frame.length);
+        item      = this.#parseHoleRunRest(frame.length);
+        separator = this._prot_next();
       } else {
         item = BaseValueParser.#leafFrom(token);
 
@@ -586,11 +758,17 @@ export class BaseValueParser extends BaseParser {
           frame.position = 'element';
           return BaseValueParser.#PARSE_VALUE;
         }
+
+        separator = this._prot_next();
+
+        if (!separator.isPunctuation(',') && !separator.isPunctuation(']')) {
+          item = this.#continueOr(
+            item, token.position, 'element', separator, '`,` or `]`');
+          separator = this._prot_next();
+        }
       }
 
       this.#arrayAdd(frame, item);
-
-      const separator = this._prot_next();
 
       if (separator.isPunctuation(']')) {
         return this.#arrayEnd(frame, stack);
@@ -951,7 +1129,7 @@ export class BaseValueParser extends BaseParser {
     } else if ((token.kind === 'word')
         && ((token.text === 'infinity') || (token.text === 'nan'))) {
       value = /** @type {FabricFloat} */
-        (BaseValueParser.#valueFromKeyword(token));
+        (BaseValueParser.#valueOrNullFromKeyword(token));
     } else {
       throw this._prot_mismatch(token, 'a number');
     }
@@ -963,12 +1141,14 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Parses the rest of a run of holes in an array, after its `void`: nothing
-   * more for one hole, or `* <N>` for `N` of them, or `* (...)`, a part in
-   * the count's place.
+   * more for one hole, or `* <N>` for `N` of them, or `*` and what the
+   * grammar admits in the count's place (see
+   * {@link #_impl_parseAtValuePosition}).
    *
    * @param {number} length The array's length so far, holes included, a
-   *   part counting as one.
-   * @returns {number|object} The count, or the part.
+   *   part or a spread entry counting as one.
+   * @returns {number|object} The count, or what the grammar made of the
+   *   count.
    */
   #parseHoleRunRest(length) {
     if (!this._prot_consumePunctuation('*')) {
@@ -977,10 +1157,8 @@ export class BaseValueParser extends BaseParser {
 
     const countToken = this._prot_next();
 
-    if (countToken.isPunctuation('(')) {
-      return this.#partOrMismatch('holeCount', countToken, 'a number');
-    } else if (countToken.kind !== 'number') {
-      throw this._prot_mismatch(countToken, 'a number');
+    if (countToken.kind !== 'number') {
+      return this.#atValuePositionOr(countToken, 'holeCount', 'a number');
     } else if (countToken.value === null) {
       throw FabrivalSyntaxError.invalidNumber(
         countToken.text, countToken.location);
@@ -1181,7 +1359,7 @@ export class BaseValueParser extends BaseParser {
    * @returns {FabricRecord|object} The record value, or the construction.
    */
   #recordEnd(frame, stack) {
-    const entries = /** @type {Array<Array<*>>} */ (frame.entries);
+    const entries = /** @type {Array<*>} */ (frame.entries);
 
     stack.pop();
 
@@ -1201,12 +1379,14 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Reads an open record's entries from the first token of one: its key (or a
-   * part in the key's place) and `:`, and then, for each entry whose value is a
-   * single token (or `void`, if the grammar admits it there; see
-   * {@link #_impl_voidEntry}), the value and the separator after it, until an
-   * entry's value is any other value (which the next step then parses for the
-   * record, starting at its first token) or the record is finished.
+   * Reads an open record's entries from the first token of one: a spread
+   * entry, if the grammar admits one there (see {@link #_impl_parseSpread}),
+   * or else its key (or a part in the key's place) and `:`, and then, for each
+   * spread entry and each entry whose value is a single token (or `void`, if
+   * the grammar admits it there; see {@link #_impl_voidEntry}), the entry and
+   * the separator after it, until an entry's value is any other value (which
+   * the next step then parses for the record, starting at its first token) or
+   * the record is finished.
    *
    * @param {ValueFrame} frame The record.
    * @param {Token} token The key's token.
@@ -1214,28 +1394,47 @@ export class BaseValueParser extends BaseParser {
    * @returns {*} The record or construction, finished, or {@link #PARSE_VALUE}.
    */
   #recordEntryAt(frame, token, stack) {
-    const entries = /** @type {Array<Array<*>>} */ (frame.entries);
+    const entries = /** @type {Array<*>} */ (frame.entries);
 
     for (;;) {
-      const key = this.#recordKeyFrom(token);
+      const spread = (token.kind === 'punctuation')
+        ? this.#spreadAt(token, 'record')
+        : null;
 
-      this._prot_expectPunctuation(':');
+      let separator;
 
-      const first = this._prot_next();
-      const leaf  = ((first.kind === 'word') && (first.text === 'void'))
-        ? this.#voidEntryFrom(first)
-        : BaseValueParser.#leafFrom(first);
+      if (spread !== null) {
+        entries.push(spread);
+        separator = this._prot_next();
+      } else {
+        const key = this.#recordKeyFrom(token);
 
-      if (leaf === null) {
-        frame.key      = key;
-        frame.token    = first;
-        frame.position = 'recordValue';
-        return BaseValueParser.#PARSE_VALUE;
+        this._prot_expectPunctuation(':');
+
+        const first  = this._prot_next();
+        const isVoid = (first.kind === 'word') && (first.text === 'void');
+        let   leaf   = isVoid
+          ? this.#voidEntryFrom(first)
+          : BaseValueParser.#leafFrom(first);
+
+        if (leaf === null) {
+          frame.key      = key;
+          frame.token    = first;
+          frame.position = 'recordValue';
+          return BaseValueParser.#PARSE_VALUE;
+        }
+
+        separator = this._prot_next();
+
+        if (!isVoid && !separator.isPunctuation(',')
+            && !separator.isPunctuation('}')) {
+          leaf = this.#continueOr(
+            leaf, first.position, 'recordValue', separator, '`,` or `}`');
+          separator = this._prot_next();
+        }
+
+        entries.push([key, leaf]);
       }
-
-      entries.push([key, leaf]);
-
-      const separator = this._prot_next();
 
       if (separator.isPunctuation('}')) {
         return this.#recordEnd(frame, stack);
@@ -1257,9 +1456,16 @@ export class BaseValueParser extends BaseParser {
    * @returns {*} The record or construction, finished, or {@link #PARSE_VALUE}.
    */
   #recordFeed(frame, value, stack) {
-    /** @type {Array<Array<*>>} */ (frame.entries).push([frame.key, value]);
+    let separator = this._prot_next();
 
-    const separator = this._prot_next();
+    if (!separator.isPunctuation(',') && !separator.isPunctuation('}')) {
+      value = this.#continueOr(value,
+        /** @type {Token} */ (frame.token).position, 'recordValue', separator,
+        '`,` or `}`');
+      separator = this._prot_next();
+    }
+
+    /** @type {Array<*>} */ (frame.entries).push([frame.key, value]);
 
     if (separator.isPunctuation('}')) {
       return this.#recordEnd(frame, stack);
@@ -1332,6 +1538,25 @@ export class BaseValueParser extends BaseParser {
         throw this._prot_mismatch(token, 'a record key');
       }
     }
+  }
+
+  /**
+   * Parses a spread entry beginning with the given token, if the grammar
+   * admits one (see {@link #_impl_parseSpread}), counting it.
+   *
+   * @param {Token} token The token, just read at the start of an array
+   *   element or a record entry.
+   * @param {string} type The type of the literal: `array` or `record`.
+   * @returns {?object} The spread entry, or `null` if the token begins none.
+   */
+  #spreadAt(token, type) {
+    const spread = this._impl_parseSpread(token, type);
+
+    if (spread !== null) {
+      this.#nonValueCount++;
+    }
+
+    return spread;
   }
 
   /**
@@ -1595,12 +1820,11 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Gets the value a token is by itself, if it is one: a string, a symbol, a
-   * number, or a keyword (whose word must be one; see
-   * {@link #valueFromKeyword}).
+   * number, or a keyword (see {@link #valueOrNullFromKeyword}).
    *
    * @param {Token} token The token.
    * @returns {?BaseFabricValue} The value, or `null` if the token is not of
-   *   a kind that is a value by itself.
+   *   a kind that is a value by itself, or is a word other than a keyword.
    */
   static #leafFrom(token) {
     switch (token.kind) {
@@ -1617,7 +1841,7 @@ export class BaseValueParser extends BaseParser {
       }
 
       case 'word': {
-        return BaseValueParser.#valueFromKeyword(token);
+        return BaseValueParser.#valueOrNullFromKeyword(token);
       }
 
       default: {
@@ -1631,9 +1855,10 @@ export class BaseValueParser extends BaseParser {
    * `infinity`, `nan`) to its value.
    *
    * @param {object} token The word token.
-   * @returns {BaseFabricValue} The value.
+   * @returns {?BaseFabricValue} The value, or `null` if the word is not a
+   *   keyword.
    */
-  static #valueFromKeyword(token) {
+  static #valueOrNullFromKeyword(token) {
     switch (token.text) {
       case 'true':      return FabricBoolean.TRUE;
       case 'false':     return FabricBoolean.FALSE;
@@ -1643,7 +1868,7 @@ export class BaseValueParser extends BaseParser {
       case 'nan':       return new FabricFloat(NaN);
     }
 
-    throw FabrivalSyntaxError.unexpectedWord(token.text, token.location);
+    return null;
   }
 
   /**

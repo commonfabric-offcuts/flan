@@ -5,6 +5,7 @@ import { TagSyntax } from '@this/util';
 
 import { Construction } from '#p/Construction';
 import { Part } from '#p/Part';
+import { Spread } from '#p/Spread';
 import { StatementTokenizer } from '#p/StatementTokenizer';
 
 /** @typedef {import('@this/lexer').CharStream} CharStream */
@@ -20,20 +21,25 @@ import { StatementTokenizer } from '#p/StatementTokenizer';
  * optional version of at least 1, including those the tag syntax leaves out
  * (`core.Globals`, `a.b`), except that an unquoted instance tag that is a
  * single identifier with no version (`#widget`) is a syntax error
- * (`@this/util`'s `TagSyntax.isUnquotedInstanceTag()`). And a parenthesized
- * expression is admitted at each value position of a compound literal (an
- * element, a hole count, a record key or value, or an instance tag), as a
- * {@link Part}, which makes the literal a {@link Construction}; and the
- * parentheses of the payload of an instance, `#<tag>(...)`, hold an expression
- * rather than a value: one which is a plain literal is that value, and any
- * other is a part. And a record entry's value may be `void`,
+ * (`@this/util`'s `TagSyntax.isUnquotedInstanceTag()`). And an expression
+ * is admitted at each value position of a compound literal, as a {@link Part},
+ * which makes the literal a {@link Construction}: written as it stands at an
+ * array element, a record value, or a hole count, wherever it is anything
+ * other than a literal value with no steps; and in parentheses at a record
+ * key or an instance tag, where a word is a literal key or tag. The
+ * parentheses of the payload of an instance, `#<tag>(...)`, hold an
+ * expression rather than a value: one which is a plain literal is that value,
+ * and any other is a part. And a record entry's value may be `void`,
  * `{ <key>: void }`, meaning the record is without that key, which likewise
- * makes the record a construction. There is no document level here: an
- * expression reads its literals one value at a time, and never takes a format
- * prefix.
+ * makes the record a construction. And an array element or a record entry
+ * may be a {@link Spread}, `...` and an expression, which makes the literal a
+ * construction too. There is no document level here: an expression reads its
+ * literals one value at a time, and never takes a format prefix.
  *
  * The expression grammar itself is a subclass's, which reads the expression
- * inside a part's parentheses ({@link #_impl_parseExpression}). Its tokenizer
+ * inside a part's parentheses ({@link #_impl_parseExpression}) and the one at
+ * an element, a record value, a hole count, or after a spread's `...`
+ * ({@link #_impl_parseEntryExpression}). Its tokenizer
  * for ordinary syntax is a {@link StatementTokenizer}, whose line mode the
  * subclass turns on ({@link #_prot_endAtLineBreaks}) where a line break ends
  * an expression of a list; a part's `)` turns it back on if the part's `(`
@@ -67,6 +73,24 @@ export class LangValueParser extends BaseValueParser {
   //
   // Subclass contract
   //
+
+  /**
+   * Parses one expression among the entries of a compound literal (an array
+   * element, a record value, a hole count, or a spread's operand), from the
+   * next token, up to the `,` or the closing bracket that ends it, which is
+   * left unconsumed. Given a base, which has been read already, it parses
+   * the steps after it.
+   *
+   * @abstract
+   * @param {string} closer_unused The closing bracket of the literal the
+   *   expression is in: `]` for an array, `}` for a record.
+   * @param {?(BaseFabricValue|Construction|Expression)} [base_unused] The
+   *   base, if it has been read already.
+   * @returns {Expression} The expression.
+   */
+  _impl_parseEntryExpression(closer_unused, base_unused = null) {
+    throw FabrivalInternalError.abstractMethod('_impl_parseEntryExpression');
+  }
 
   /**
    * Parses one expression, after a `(` (which has been read), up to the `)`
@@ -117,6 +141,49 @@ export class LangValueParser extends BaseValueParser {
   }
 
   /**
+   * Continues a literal value, or a parenthesized expression, at an array
+   * element or a record value with the steps that follow it, which make it an
+   * expression with that value or expression as its base, as a {@link Part} at
+   * that position. The token after it (which the base class has read) must
+   * begin a step; anything else is the syntax error for what may follow a
+   * step.
+   *
+   * @override
+   * @param {BaseFabricValue|object} value The value: a literal value, a
+   *   construction, or a part holding a parenthesized expression.
+   * @param {number} start The position of the value's first token.
+   * @param {string} position The position: `element` or `recordValue`.
+   * @returns {?Part} The part, or `null` if the value is none of those.
+   */
+  _impl_continueValue(value, start, position) {
+    let base;
+
+    if ((value instanceof BaseFabricValue) || (value instanceof Construction)) {
+      base = value;
+    } else if (value instanceof Part) {
+      base = value.expression;
+    } else {
+      return null;
+    }
+
+    const stream = this._prot_stream;
+
+    stream.resetToken();
+
+    const mark       = this._prot_mark();
+    const expression = this._impl_parseEntryExpression(
+      LangValueParser.#closerAt(position), base);
+    const steps      = mark.textSince();
+
+    // The value's own text is kept for locating errors, from which we take
+    // it: we have no mark from the value's start, since an ordinary literal
+    // value is read without one.
+    const text = stream.retainedTextFrom(start) ?? `…${steps}`;
+
+    return new Part(position, text.trimEnd(), expression);
+  }
+
+  /**
    * Makes the tokenizer for ordinary syntax: a {@link StatementTokenizer},
    * which reads as the ordinary tokenizer does until its line mode is turned
    * on.
@@ -127,6 +194,49 @@ export class LangValueParser extends BaseValueParser {
    */
   _impl_newTokenizer(stream) {
     return new StatementTokenizer(stream);
+  }
+
+  /**
+   * Parses an expression at a value position, beginning with the given token,
+   * if the token can begin one there (see {@link #beginsExpressionAt}): the
+   * expression, a base and its steps, up to the `,` or the closing bracket
+   * that ends it, as a {@link Part} at that position.
+   *
+   * @override
+   * @param {Token} token The token.
+   * @param {string} position The position: `element`, `recordValue`, or
+   *   `holeCount`.
+   * @returns {?Part} The part, or `null` if the token begins no expression
+   *   there.
+   */
+  _impl_parseAtValuePosition(token, position) {
+    if (!LangValueParser.#beginsExpressionAt(token, position)) {
+      return null;
+    }
+
+    if (token.isPunctuation('(') && (position !== 'holeCount')) {
+      // We read the parenthesized expression here, as a key's part is read,
+      // and leave any steps after it to `_impl_continueValue()`, which the
+      // base class calls only if a step follows (as it does at an element or
+      // a record value, not at a hole count). Read through the expression
+      // grammar's base, it would nest one more expression in the call stack
+      // for each such level of a program, and cost a look at the token after
+      // the `)` besides.
+      const mark       = this._prot_mark();
+      const expression = this._impl_parseExpression();
+
+      this._prot_expectPunctuation(')');
+
+      return new Part(position, `(${mark.textSince()}`, expression);
+    }
+
+    this._prot_stream.resetToken();
+
+    const mark       = this._prot_mark();
+    const expression =
+      this._impl_parseEntryExpression(LangValueParser.#closerAt(position));
+
+    return new Part(position, mark.textSince().trimEnd(), expression);
   }
 
   /**
@@ -175,6 +285,28 @@ export class LangValueParser extends BaseValueParser {
   }
 
   /**
+   * Parses a spread entry, if the token is a `...`: the expression after it,
+   * a base and its steps, up to the `,` or the closing bracket that ends it.
+   *
+   * @override
+   * @param {Token} token The token.
+   * @param {string} type The type of the literal: `array` or `record`.
+   * @returns {?Spread} The spread entry, or `null` if the token is not a
+   *   `...`.
+   */
+  _impl_parseSpread(token, type) {
+    if (!token.isPunctuation('...')) {
+      return null;
+    }
+
+    const mark       = this._prot_mark();
+    const expression =
+      this._impl_parseEntryExpression((type === 'array') ? ']' : '}');
+
+    return new Spread(type, `...${mark.textSince()}`.trimEnd(), expression);
+  }
+
+  /**
    * Admits `void` as the value of a record entry.
    *
    * @override
@@ -196,6 +328,61 @@ export class LangValueParser extends BaseValueParser {
   //
   // Static members
   //
+
+  /**
+   * @type {ReadonlyArray<string>} The punctuation tokens that can begin the
+   * base of an expression.
+   */
+  static #BASE_OPENERS = Object.freeze(['(', '[', '{', '#']);
+
+  /**
+   * Indicates whether a token, at the start of a value position, begins an
+   * expression which this grammar reads there, where the base class reads no
+   * value: a word other than the reserved ones, or a `(`, at an array element
+   * or a record value (where the base class asks about no other token); and,
+   * at a hole count, which this grammar takes as an expression written as it
+   * stands, as an element is, any token that can begin a base other than a
+   * number (which the base class reads as a literal count): a word, a
+   * string, a symbol, or a `(`, `[`, `{`, or `#`. To take only a part there,
+   * this would admit only a `(` at a hole count.
+   *
+   * @param {Token} token The token.
+   * @param {string} position The position: `element`, `recordValue`, or
+   *   `holeCount`.
+   * @returns {boolean} `true` iff the token begins an expression there.
+   */
+  static #beginsExpressionAt(token, position) {
+    if (position !== 'holeCount') {
+      return true;
+    }
+
+    switch (token.kind) {
+      case 'word':
+      case 'string':
+      case 'symbol': {
+        return true;
+      }
+
+      case 'punctuation': {
+        return LangValueParser.#BASE_OPENERS.includes(token.text);
+      }
+
+      default: {
+        return false;
+      }
+    }
+  }
+
+  /**
+   * Gets the closing bracket of the literal a value position is in.
+   *
+   * @param {string} position The position: `element`, `holeCount`, or
+   *   `recordValue`.
+   * @returns {string} The closing bracket: `]` or `}`.
+   */
+  static #closerAt(position) {
+    return (position === 'recordValue') ? '}' : ']';
+  }
 
   static {
     Object.freeze(this);

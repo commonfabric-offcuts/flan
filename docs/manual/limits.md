@@ -146,8 +146,10 @@ alike (see [nesting depth](#nesting-depth)).
   of the stack free, as from a program's top level.
 * **Flan programs.** A literal in a program is read as FVAL1 text is, so a
   literal whose containers nest past 512 levels within it is the same syntax
-  error. Nesting through a construction's parts or through parentheses is not
-  counted; it recurses, and is bounded by the engine's call stack, as below.
+  error. Nesting through what the expression grammar reads inside a literal
+  (an expression that begins with a variable or a `(`, a spread's operand, a
+  method's arguments) is not counted; it recurses, and is bounded by the
+  engine's call stack, as below.
 * **Comparing and hashing values.** The library's equality of values
   (`equals()`) and hashing (`.hash` and `.hashUsing()`) handle values of any
   depth, bounded only by memory: each keeps what it has still to visit in

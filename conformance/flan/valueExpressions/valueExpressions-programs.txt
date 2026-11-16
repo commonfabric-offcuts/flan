@@ -1,0 +1,78 @@
+#
+# Expressions at value positions in a program, and the same text fed as FVAL1
+# input (rather than as the program), a syntax error: in FVAL1 a word other than
+# a keyword is no value, and a value takes no steps.
+#
+
+element.flan:
+[globals.args, "abc".length]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=element.flan
+[[],3]
+--
+
+$ fvi --read-format=fval1:whole-file < element.flan
+--
+stderr:
+fvi: stdin:1:2: Unexpected word: `globals`.
+--
+exit 1
+
+record.flan:
+{ a: "abc".length }
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=record.flan
+{a:3}
+--
+
+$ fvi --read-format=fval1:whole-file < record.flan
+--
+stderr:
+fvi: stdin:1:11: Unexpected token `.`; expected `,` or `}`.
+--
+exit 1
+
+holes.flan:
+[void * "ab".length]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=holes.flan
+[void*2]
+--
+
+$ fvi --read-format=fval1:whole-file < holes.flan
+--
+stderr:
+fvi: stdin:1:9: Unexpected token `"ab"`; expected a number.
+--
+exit 1
+
+#
+# Inside brackets a line break ends nothing, so an element's expression may
+# continue on the next line, and ends at the `,` or `]` after it, wherever that
+# is.
+#
+
+lines.flan:
+[
+  value["list"]
+    [0],
+  value["list"]
+  ,
+  value
+  ["list"].length
+]
+{ a: value["list"]
+  .length }
+--
+
+input.fval:
+{ list: [7, 8] }
+--
+
+$ fvi --write-format=compact --load-from=lines.flan < input.fval
+[7,[7,8],2]
+{a:2}
+--

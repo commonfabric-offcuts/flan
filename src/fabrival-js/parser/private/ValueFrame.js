@@ -40,10 +40,10 @@ export class ValueFrame {
   position = null;
 
   /**
-   * @type {number} The parser's count of parts and `void` record entries
-   * when this container opened, for telling at its close whether it holds
-   * any, at any depth. For a record or an instance (an array keeps
-   * {@link #items} instead).
+   * @type {number} The parser's count of parts, `void` record entries, and
+   * spread entries when this container opened, for telling at its close
+   * whether it holds any, at any depth. For a record or an instance (an array
+   * keeps {@link #items} instead).
    */
   nonValues = 0;
 
@@ -60,14 +60,14 @@ export class ValueFrame {
   items = null;
 
   /**
-   * @type {number} The array's length so far, holes included, a part
-   * counting as one. For an array.
+   * @type {number} The array's length so far, holes included, a part or a
+   * spread entry counting as one. For an array.
    */
   length = 0;
 
   /**
-   * @type {?Array<Array<*>>} The `[key, value]` entries so far. For a
-   * record.
+   * @type {?Array<*>} The entries so far: `[key, value]` pairs, and any
+   * spread entries. For a record.
    */
   entries = null;
 

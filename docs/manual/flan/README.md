@@ -62,22 +62,32 @@ chapter specifies them. The additions:
   [`quant`](../data-model/quant.md#flan-syntax) pages describe. Such a value is
   a value like any other, but FVAL1 cannot write it; the
   [`debug` form](../formats/debug.md) can.
-* **Constructions.** Inside a compound literal, a parenthesized expression
-  may stand at a value position: an array element (`[1, (value)]`), a hole
-  count (`[void * (n)]`), a record key or value
-  (`{ (k): (value.length) }`), or an instance's tag (`#(t)(1)`); and the
-  parentheses of the payload of an instance hold an expression themselves
-  (`#Tag@1(value.length)`, `#EpochDay@1(value["day"])`). Such a literal is a
-  **construction**, which builds its value each time it is evaluated. In
-  FVAL1, a `(` in any of these places is a syntax error, and a payload's
-  parentheses hold only a value. Each type's page states which of its
-  positions take parts, and what each takes.
+* **Constructions.** Inside a compound literal, an array element, a record
+  value, and the count of a hole run each hold an expression, written as it
+  stands: `[value, 1]`, `{ n: value.length }`, `[void * n]`. A record key and
+  an instance's tag hold an expression only in parentheses, `{ (k): 1 }`,
+  `#(t)(1)`, since a word there is the key or the tag itself; and the
+  parentheses of the payload of an instance hold an expression
+  (`#Tag@1(value.length)`, `#EpochDay@1(value["day"])`). A literal with any
+  expression in it other than a literal value is a **construction**, which
+  builds its value each time it is evaluated. In FVAL1, a word other than the
+  reserved ones is a syntax error inside a literal, a value is never followed
+  by a step there, a `(` in any of these places is a syntax error, and a
+  payload's parentheses hold only a value. Each type's page states what each
+  of its positions takes.
 * **`void` entries.** In a record literal, `void` may stand in place of a
   property's value, `{ a: 1, a: void }`, meaning that the record has no
   property with that key, as the
   [`record`](../data-model/record.md#flan-syntax) page describes. A record
   literal with one is a construction too. In FVAL1, `void` there is a syntax
   error.
+* **Spread entries.** In an array or record literal, `...` and an expression
+  may stand among the elements or the entries: `[...value, 1]`,
+  `{ ...value, a: 1 }`. A spread entry places the elements of an array, or
+  the properties of a record, where it stands, as the
+  [`array`](../data-model/array.md#flan-syntax) and
+  [`record`](../data-model/record.md#flan-syntax) pages describe, and a
+  literal with one is a construction too. In FVAL1, `...` is a syntax error.
 * **Expression lists.** Several expressions, one per line or separated by
   `;`, are evaluated in order, in one environment, each yielding its own
   result: `value.type; value.length`. In a list, a line break outside every
@@ -85,9 +95,7 @@ chapter specifies them. The additions:
   [expression lists](#expression-lists) section describes; everywhere else,
   it is whitespace, as in FVAL1.
 
-A word inside a literal is still never a variable: `[value]` is a syntax
-error, as it is in FVAL1, and the construction `[(value)]` is how to say it.
-And a literal never carries the `fval1:` format prefix, which names a text of
+A literal never carries the `fval1:` format prefix, which names a text of
 FVAL1 rather than a part of a program.
 
 ## Expressions
@@ -115,39 +123,58 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   `quant` unit, may be outside its FVAL1 syntax, quoted or unquoted
   (`#"Odd Tag"(1)`, `#"widget"(1)`, `#core.Globals {}`), as the
   [`instance`](../data-model/instance.md#flan-syntax) page describes. In FVAL1
-  input, such tags are a syntax error. A bare word is not a reference inside a
-  literal, so `[value]` is a syntax error, as it is in any FVAL text; a
-  parenthesized expression is, and makes the literal a construction, as does an
-  expression in the payload parentheses of an instance (`#Tag@1(value)`).
-* A **construction** is a literal (an array, a record, or an instance) with
-  a parenthesized expression, a **part**, at one or
-  more of its value positions, or with a record's `void` entry, directly or
-  within a nested compound literal (which is then a construction itself):
-  `[1, (value)]`, `{ n: (value.length) }`, `[[(value)]]`, `[{ a: void }]`.
-  The value positions are an array element, the count of a hole run
-  (`void * (n)`), a record key, a record value, and an instance's tag and
-  payload.
+  input, such tags are a syntax error.
+* The **value positions** of a compound literal are an array element, the
+  count of a hole run, and a record value, and each holds an expression,
+  written as it stands, which ends at the `,` or the closing bracket after it:
+  `[value, value.length]`, `[void * n]`, `{ a: value["x"], n: "abc".length }`.
+  A word there is a variable, as anywhere else in an expression, and a literal
+  there may be followed by steps, which apply to it: `[[1, 2][0]]` is `[1]`.
+  A literal count with no steps, as in `void * 3`, is a hole run's count as in
+  FVAL1; a number literal with steps is not a count (`[void * 3 .type]` is a
+  syntax error).
+* The **key positions** are a record key and an instance's tag. A word there
+  is the key or the tag itself, as in FVAL1 (`{ value: 1 }` has the key
+  `"value"`), so an expression there is written in parentheses, as a
+  **part**: `{ (k): 1 }`, `#(t)(1)`, `#(t) [1]`.
 * The payload of an instance, `formPayload` in the [grammar](#grammar), in
-  parentheses is a part as it stands: the parentheses hold the expression, so
-  `#Tag@1(value.length)` and `#Tag@1(x)` are constructions (and
-  `#Tag@1((value))` is one too, since its expression is a parenthesized one),
-  except that an expression which is a literal with no steps is just that
-  value, so `#Tag@1(1)` is a value as it is in FVAL1. An array or record
-  payload written directly is a literal with value positions of its own,
-  `#Tag@1 [(value)]` or `#Unavailable@1 { reason: (r) }`, in which a bare word
-  is the syntax error it is in any literal. An instance's tag may be a part,
-  followed by the payload in either form, `#(t)(1)` or `#(t) [1]`. A
-  construction takes its payload as it comes, whatever the tag, under a
+  parentheses holds an expression: `#Tag@1(value.length)`, `#Tag@1(x)`. An
+  array or record payload written directly is a compound literal with value
+  positions of its own, `#Tag@1 [value]` or `#Unavailable@1 { reason: r }`.
+  A construction takes its payload as it comes, whatever the tag, under a
   [standard instance tag](../data-model/standard-instance-tags.md) as under
   any other.
-* Nothing else in a literal is a value position: not the digits of a `blob` or
-  `hash` value (`#0x[fid1: (b)]` is a syntax error), not the unit or the
-  number of a `quant` (`#quant[si.meter@1: (n)]` is a syntax error), and not the text of a
-  string or of a quoted symbol or tag (a string has no interpolation). A part is
-  a single expression in parentheses, just as a parenthesized base is, so it may
-  refer to variables, have steps, and hold parentheses and constructions of its
-  own: `[((value)), [(value[0]), ([1, (value[1])])]]`. A literal with neither
-  parts nor `void` entries is not a construction but a value.
+* A **spread entry** is `...` and an expression, as an element of an array
+  literal or an entry of a record literal, anywhere among them and any number
+  of times: `[...value, 1, ...value]`, `{ a: 1, ...value["b"], c: 2 }`. The
+  `...` is one token, three dots with nothing between them, and whitespace and
+  comments may follow it. Its expression ends as an element's does. A spread
+  entry stands only among an array's elements or a record's entries, an
+  instance's array or record payload written directly included
+  (`#Tag@1 [...value]`): not as a record's key or value (`{ a: ...value }` is
+  a syntax error), not in a hole count, not between the parentheses of an
+  instance's payload, not in a `blob`, `hash`, or `quant` value, and not as
+  an expression of its own.
+* Nothing else in a literal holds an expression: not the digits of a `blob`
+  or `hash` value (`#0x[fid1: (b)]` is a syntax error), not the unit or the
+  number of a `quant` (`#quant[si.meter@1: (n)]` is a syntax error), and not
+  the text of a string or of a quoted symbol or tag (a string has no
+  interpolation).
+* A compound literal (an array, a record, or an instance) is a **value** when
+  each of its value positions holds a literal value with no steps (a nested
+  compound literal being a value by this same rule), its key positions hold
+  literal keys and tags, and it has no `void` entry and no spread entry; it
+  then denotes that value, as in FVAL1, and a repeated key in a record is a
+  syntax error. Otherwise it is a **construction**: one with a variable, a
+  step, or a parenthesized expression at a value position, a part at a key
+  position, a `void` entry, or a spread entry, directly or within a nested
+  compound literal (which is then a construction itself): `[value]`,
+  `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: void }]`, `[...value]`. An
+  instance's payload in parentheses is the payload's own syntax, not a value
+  position: an expression there which is a literal with no steps is just that
+  value, so `#Tag@1(1)` is a value as it is in FVAL1, and any other makes the
+  instance a construction (`#Tag@1((1))` too, its expression being a
+  parenthesized one).
 * A base may also be a **parenthesized expression**: `(` then a single
   expression (a base and its steps, not a list, so a `;` inside the parentheses
   is a syntax error, as is an empty `()`) then `)`. It evaluates to that
@@ -176,9 +203,9 @@ operators as can be managed: a base is a variable, a literal, or a
 parenthesized expression, and a step is one of the two **member forms**,
 `.name` and `.name(arguments)`, where `name` is an identifier or a string.
 A construction is base syntax too, not an operator: it is the literal's own
-syntax, with expressions where values would be, or `void` where a
-property's value would be, and it means the value it builds, as the
-[evaluation](#evaluation) rules say.
+syntax, with expressions where values would be, `void` where a property's
+value would be, or spread entries among its elements or entries, and it means
+the value it builds, as the [evaluation](#evaluation) rules say.
 Everything else is an **operator form**, defined by a transformation into the
 base syntax rather than by a meaning of its own. Today there is one: the
 bracket form `a[k]` is defined as `a."[]"(k)`, a call of the method named
@@ -336,20 +363,34 @@ $ fvi --no-read '(@sym).string; @sym.string'
 @sym.string
 ```
 
-Parts make a literal a construction, built from each value read:
+Expressions in a literal make it a construction, built from each value read:
 
 ```
-$ fvi '{ n: (value.length), first: (value[0]) }' <<<'[10, 20]'
+$ fvi '{ n: value.length, first: value[0] }' <<<'[10, 20]'
 {
   first: 10,
   n: 2
 }
 
-$ fvi --no-read '[void * (2), ([1, 2].length)]'
+$ fvi --no-read '[void * 2, [1, 2].length]'
 [
   void * 2,
   2
 ]
+```
+
+Spread entries place an array's elements, or a record's properties, among the
+literal's own:
+
+```
+$ fvi --write-format=compact '[...value["a"], 3, ...value["a"]]' <<<'{ a: [1, void] }'
+[1,void,3,1,void]
+
+$ fvi --write-format=compact '{ ...value, b: 3, c: void }' <<<'{ a: 1, b: 2, c: 3 }'
+{a:1,b:3}
+
+$ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
+#Pair@1[1,2]
 ```
 
 ## Evaluation
@@ -360,14 +401,17 @@ $ fvi --no-read '[void * (2), ([1, 2].length)]'
   a literal, the literal itself (parsed once, when the expression is); for a
   construction, the value it builds (below); and for a parenthesized
   expression, that expression's result, in the same environment.
-* A construction is built anew each time it is evaluated. Its parts are
-  evaluated in the environment the construction is, left to right as
-  written, each once, and the value is the literal's with each part's
-  result in that part's place. Each position takes values of its own kind,
-  which the page of the type it belongs to gives under "Flan syntax": an
-  [array](../data-model/array.md#flan-syntax)'s elements and hole counts, a
+* A construction is built anew each time it is evaluated. Its expressions
+  (at value positions, in parts, and in spread entries) are evaluated in the
+  environment the construction is, left to right as written, each once, and
+  the value is the literal's with each expression's result in its place, and
+  the elements or properties of each spread entry's result in that entry's
+  place. Each position takes values of
+  its own kind, which the page of the type it belongs to gives under "Flan
+  syntax": an [array](../data-model/array.md#flan-syntax)'s elements, hole
+  counts, and spread entries, a
   [record](../data-model/record.md#flan-syntax)'s keys and values (including
-  what a repeated key and a `void` entry mean), an
+  what a repeated key, a `void` entry, and a spread entry mean), an
   [instance](../data-model/instance.md#flan-syntax)'s tag and payload, and a
   [hash](../data-model/hash.md#flan-syntax)'s tag.
 * Steps are applied left to right. `value[1]["x"][2]` gets element 1 of the
@@ -407,16 +451,19 @@ to `undefined` or `null`. The system reports a runtime error due to:
 * An attempt to use a `.getter` form which the value's type does not have.
 * A method call which the value's type does not have, whose argument count is
   wrong, or whose arguments are not what the method accepts.
-* A part of a construction whose result is not what its position takes (a
-  record key which is not a string, a tag which is not a symbol, a hole count
-  which is not a positive integer), or whose own evaluation fails. The error
-  names the part.
+* An expression of a construction, at a value position or in a part, whose
+  result is not what its position takes (a record key which is not a string,
+  a tag which is not a symbol, a hole count which is not a positive integer),
+  or whose own evaluation fails. The error names the position and the
+  expression. Likewise, a spread entry whose result is not of the type of
+  the literal it is in (an array's, an `array`; a record's, a `record`), or
+  whose own evaluation fails. The error names the spread entry.
 
-An error in the base, in any part of a construction, or in any step is an
-error for the whole expression; nothing after it is evaluated. In an
-expression list, evaluation stops at the failing expression: the results of
-the expressions before it stand, and none after it is evaluated. The exact
-text of every runtime error is specified in the
+An error in the base, in any expression or spread entry of a construction, or
+in any step is an error for the whole expression; nothing after it is evaluated.
+In an expression list, evaluation stops at the failing expression: the
+results of the expressions before it stand, and none after it is evaluated.
+The exact text of every runtime error is specified in the
 [errors](./errors.md#runtime-errors) page.
 
 ## Grammar
@@ -428,8 +475,11 @@ FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
 Flan's own, in place of FVAL1's: an array's `element` and `hole`, a record's
 `property`, `instance`, `formPayload`, `hash`, and `quant`, and `tag`, which in
 Flan is the tag of an instance and of a hash and a `quant`'s unit, in place of
-FVAL1's `typeTag` and `tag`. Each adds `part`, a parenthesized expression, at a value position;
-`property` also takes `"void"` as its value, a `void` entry; and
+FVAL1's `typeTag` and `tag`. An `element`, a `hole`'s count, and a
+`property`'s value take an `expression`, which the `,` or the closing bracket
+after it ends; a `property`'s key and an `instance`'s tag take a `part`, a
+parenthesized expression; `property` also takes `"void"` as its value, a
+`void` entry; `element` and `property` each also take a `spread`; and
 `formPayload`, an instance's payload, takes an `expression` between its
 parentheses.
 
@@ -444,9 +494,10 @@ name           ::= identifier | string
 arguments      ::= literal ("," literal)*
 
 part           ::= "(" expression ")"
-element        ::= value | hole | part
-hole           ::= "void" | "void" "*" (int | part)
-property       ::= (recordKey | part) ":" (value | part | "void")
+spread         ::= "..." expression
+element        ::= expression | hole | spread
+hole           ::= "void" | "void" "*" expression
+property       ::= (recordKey | part) ":" (expression | "void") | spread
 instance       ::= "#" (tag | part) formPayload
 formPayload    ::= "(" expression ")" | array | record
 hash           ::= "#" base "[" tag ":" byteDigits "]"
@@ -459,10 +510,9 @@ a[k]  is defined as  a."[]"(k)
 Here `recordKey`, `component`, `version`, `base`, `byteDigits`, and `number`
 are FVAL1's, and so are `array` and `record`, made of the `element` and
 `property` above. As in FVAL1, an instance's tag, a `base`, and the word
-`quant` immediately follow the `#`. A `literal` with any
-`part` or `void` entry in it, at any depth, is a construction, and so is an
-`instance` whose `formPayload` expression is anything other than a `literal`
-with no steps (which is the value it denotes, as in FVAL1).
+`quant` immediately follow the `#`. A hole's count which is an `int` literal
+with no steps is a literal count. Which `literal`s are values and which are
+constructions is as the [expressions](#expressions) section states.
 
 In an `expressionList`, a line break outside every unclosed delimiter and
 every comment ends the expression it follows and stands for a `;` (see

@@ -40,6 +40,13 @@ describe('ValueTokenizer', () => {
     ]);
   });
 
+  test('reads a run of dots as one `.` each, since FVAL has no `...`', () => {
+    expect(summarize(tokensOf('[...x]'))).toStrictEqual([
+      'punctuation:[@1:1', 'punctuation:.@1:2', 'punctuation:.@1:3', 'punctuation:.@1:4',
+      'word:x@1:5', 'punctuation:]@1:6', 'end:@1:7'
+    ]);
+  });
+
   test('begins no token with a `/`, a comment aside', () => {
     expect(() => tokensOf('/x')).toThrow('Unexpected character: `/`.');
     expect(() => tokensOf('/"x"')).toThrow('Unexpected character: `/`.');

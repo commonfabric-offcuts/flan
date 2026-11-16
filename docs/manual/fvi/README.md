@@ -356,7 +356,7 @@ $ fvi --no-read --write-format=compact '"漢字".displayWidth
 
 A runtime error in this mode is reported without a source name, since there
 is none: ``fvi: In step `<step>`: <message>``, or ``fvi: In <part> `<text>`:
-<message>`` for one in a part of a construction.
+<message>`` for one in an expression of a construction.
 
 ### Reading FVJ1
 
@@ -884,7 +884,7 @@ fvi: <source>: In step `<step>`: <message>   (a runtime error)
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
 `--read-value #<N>` for the N-th `--read-value` option; with `--no-read` there
 is no source, and the runtime-error form is `fvi: In step ...` with no
-`<source>:` part. A runtime error in a part of a construction begins
+`<source>:` part. A runtime error in an expression of a construction begins
 ``In <part> `<text>`:`` where the other begins ``In step `<step>`:``. The
 rest is the error's message, which the manual's [errors page](../flan/errors.md)
 specifies exactly, so every implementation of `fvi` reports the same text. An

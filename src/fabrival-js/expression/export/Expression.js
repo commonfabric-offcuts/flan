@@ -19,11 +19,12 @@ import { Environment } from '#x/Environment';
  * A parsed expression, per the manual's Flan page: a base, which is a variable
  * (an identifier naming a binding in the environment), a literal (a value in
  * Flan, which is FVAL1's with the broad tag forms, and with no format prefix),
- * a construction (a compound literal with parenthesized expressions inside it),
- * or a parenthesized expression, followed by zero or more steps, each `[<key>]`
- * (a string or `int` literal), `.<name>`, or `.<name>(<arguments>)`. Evaluate
- * it in an {@link Environment} with {@link #evaluate}; {@link #freeVariables}
- * gives the names that environment must bind.
+ * a construction (a compound literal with expressions, `void` entries, or
+ * spread entries inside it), or a parenthesized expression,
+ * followed by zero or more steps, each `[<key>]` (a string or `int` literal),
+ * `.<name>`, or `.<name>(<arguments>)`. Evaluate it in an {@link Environment}
+ * with {@link #evaluate}; {@link #freeVariables} gives the names that
+ * environment must bind.
  */
 export class Expression {
   /**
@@ -417,8 +418,11 @@ export class Expression {
     /**
      * Parses one expression: through the end of the text; or, when in a
      * list, through the `;`, line break, or end of text that ends it; or,
-     * when inside parentheses, through the `)` that closes them. What ends
-     * it (the `;`, the line break, or the `)`) is left unconsumed.
+     * when inside parentheses, through the `)` that closes them; or, when
+     * among the entries of a compound literal (an array element, a record
+     * value, a hole count, or a spread's operand), through the `,` or the
+     * closing bracket that ends it. What ends it (the `;`, the line break,
+     * the `)`, the `,`, or the bracket) is left unconsumed.
      *
      * In a list, the tokenizer is in line mode (see `StatementTokenizer`)
      * wherever the expression is outside every delimiter, so that a line break
@@ -430,19 +434,25 @@ export class Expression {
      *
      * @param {boolean} inList Whether the expression is one of a list, which
      *   a `;` or a line break may end.
-     * @param {boolean} [inParens] Whether a `)` ends the expression (and
-     *   the end of the text is an error).
+     * @param {?string} [closer] What closing delimiter ends the expression
+     *   (and makes the end of the text an error): `)` inside parentheses, and
+     *   among the entries of a compound literal, the closing bracket of the
+     *   literal (`]` or `}`), which a `,` ends too; or `null` if none does.
+     * @param {?(BaseFabricValue|Construction|Expression)} [givenBase] The
+     *   base, if it has been read already, in which case the steps are read
+     *   from the next token.
      * @returns {{ base: Variable|BaseFabricValue|Construction|Expression,
      *   steps: Array<Step> }} The base and the steps.
      */
-    parseExpression(inList, inParens = false) {
+    parseExpression(inList, closer = null, givenBase = null) {
       if (inList) {
         this._prot_endAtLineBreaks();
       }
 
-      const base  = this.#parseBase();
-      const steps = [];
-      const ends  = Parser.#stepEnds(inList, inParens);
+      const base   = givenBase ?? this.#parseBase();
+      const steps  = [];
+      const ends   = Parser.#stepEnds(inList, closer);
+      const spread = (closer !== null) && (closer !== ')');
 
       for (;;) {
         if (inList) {
@@ -452,7 +462,8 @@ export class Expression {
         const next = this._prot_peek();
 
         if ((inList && next.isPunctuation(';'))
-            || (inParens && next.isPunctuation(')'))) {
+            || ((closer !== null) && next.isPunctuation(closer))
+            || (spread && next.isPunctuation(','))) {
           return { base, steps };
         }
 
@@ -461,7 +472,7 @@ export class Expression {
 
         if (token.kind === 'end') {
           mark.release();
-          if (inParens) {
+          if (closer !== null) {
             throw this._prot_mismatch(token, ends);
           }
           return { base, steps };
@@ -514,7 +525,23 @@ export class Expression {
      * @returns {Expression} The expression.
      */
     _impl_parseExpression() {
-      const { base, steps } = this.parseExpression(false, true);
+      const { base, steps } = this.parseExpression(false, ')');
+
+      return new Expression(base, steps);
+    }
+
+    /**
+     * Parses an expression among the entries of a compound literal, up to the
+     * `,` or the closing bracket that ends it, which is left unconsumed.
+     *
+     * @override
+     * @param {string} closer The closing bracket of the literal: `]` or `}`.
+     * @param {?(BaseFabricValue|Construction|Expression)} [givenBase] The
+     *   base, if it has been read already.
+     * @returns {Expression} The expression.
+     */
+    _impl_parseEntryExpression(closer, givenBase = null) {
+      const { base, steps } = this.parseExpression(false, closer, givenBase);
 
       return new Expression(base, steps);
     }
@@ -557,7 +584,7 @@ export class Expression {
      * a `blob` value, and a `hash` value open with `#`); and anything else
      * that can begin a value begins a literal, which the value parser then
      * reads in full (so an error inside it is the value parser's error), and
-     * which is a construction if it has parenthesized parts inside it. A
+     * which is a construction if it has expressions inside it. A
      * format prefix is not allowed on a literal here.
      *
      * @returns {Variable|BaseFabricValue|Construction|Expression} The base.
@@ -678,12 +705,15 @@ export class Expression {
      * Describes what may follow a step, for error messages.
      *
      * @param {boolean} inList Whether a `;` may end the expression.
-     * @param {boolean} inParens Whether a `)` ends the expression.
+     * @param {?string} closer What closing delimiter ends the expression, as
+     *   {@link #parseExpression} takes it.
      * @returns {string} The description.
      */
-    static #stepEnds(inList, inParens) {
-      if (inParens) {
+    static #stepEnds(inList, closer) {
+      if (closer === ')') {
         return '`[`, `.`, or `)`';
+      } else if (closer !== null) {
+        return `\`[\`, \`.\`, \`,\`, or \`${closer}\``;
       } else if (inList) {
         return '`[`, `.`, `;`, a line break, or end of expression';
       } else {

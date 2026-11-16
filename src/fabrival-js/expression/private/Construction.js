@@ -2,6 +2,7 @@ import { FabricArray, FabricInstance, FabricRecord } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 
 import { Part } from '#p/Part';
+import { Spread } from '#p/Spread';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricInt} FabricInt */
@@ -12,25 +13,28 @@ import { Part } from '#p/Part';
 /**
  * A construction, as the base of an expression (or within another construction,
  * or as a method argument), per the manual's Flan page: a compound literal (an
- * array, a record, or an instance) with parenthesized
- * expressions ({@link Part}s) at some of its value positions, directly or
- * within a nested compound literal, which is then a construction itself. A
+ * array, a record, or an instance) with expressions ({@link Part}s) at some of
+ * its positions, other than literal values, directly or within a nested
+ * compound literal, which is then a construction itself. A
  * record literal with a `void` entry, `{ <key>: void }`, at any depth, is a
- * construction too. Evaluating it evaluates its parts left to right, each once,
- * in the environment, and builds the value. Its other parts are values, made
- * once when it was parsed. A record built this way may name a key more than
- * once (whether by a literal key or a part), and its entries apply in order, so
- * the last entry for a key wins: a value sets the property, and `void`
- * ({@link Construction.VOID}) removes it, if it is there. (A record literal
- * with neither parts nor `void` entries may not repeat a key; a repeat there is
- * a syntax error.)
+ * construction too, and so is an array or record literal with a
+ * {@link Spread} entry, `...` and an expression. Evaluating it evaluates its
+ * parts left to right, each once, in the environment, and builds the value.
+ * Its other parts are values, made once when it was parsed. A record built
+ * this way may name a key more than once (whether by a literal key, a part,
+ * or a spread), and its entries apply in order, so the last entry for a key
+ * wins: a value sets the property, `void` ({@link Construction.VOID}) removes
+ * it, if it is there, and a spread sets each property of its record. (A
+ * record literal with none of these may not repeat a key; a repeat there is a
+ * syntax error.) An array's spread places its array's elements and runs of
+ * holes, as they are, where it stands.
  *
  * The parts, by type, are as `@this/parser`'s `BaseValueParser` hands them
  * over (see its `_impl_construct()`): for `array`, the elements, each a value,
- * a run of holes (its count), a part, or a construction, where a `holeCount`
- * part is a run of holes; for `record`, the `[key, value]` entries, a value
- * being {@link Construction.VOID} for a `void` entry; and for
- * `instance`, `[tag, payload]`.
+ * a run of holes (its count), a part, a spread, or a construction, where a
+ * `holeCount` part is a run of holes; for `record`, the entries, each a spread
+ * or a `[key, value]` pair, a value being {@link Construction.VOID} for a
+ * `void` entry; and for `instance`, `[tag, payload]`.
  */
 export class Construction {
   /** @type {string} The type, one of {@link Construction.TYPES}. */
@@ -54,7 +58,8 @@ export class Construction {
 
     this.#type  = type;
     this.#parts = Object.freeze((type === 'record')
-      ? parts.map((entry) => Object.freeze([...entry]))
+      ? parts.map((entry) =>
+        ((entry instanceof Spread) ? entry : Object.freeze([...entry])))
       : [...parts]);
     Object.freeze(this);
   }
@@ -73,7 +78,8 @@ export class Construction {
     const names = new Set();
 
     for (const item of items) {
-      if ((item instanceof Part) || (item instanceof Construction)) {
+      if ((item instanceof Part) || (item instanceof Construction)
+          || (item instanceof Spread)) {
         for (const name of item.freeVariables) {
           names.add(name);
         }
@@ -96,9 +102,9 @@ export class Construction {
    * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
    *   options, as `Expression.evaluate()` takes them.
    * @returns {BaseFabricValue} The value.
-   * @throws {Error} Thrown (as a `FabrivalRuntimeError`) if a part fails,
-   *   or its result is not of a type its position takes, or an array would
-   *   be longer than `FabricArray.MAX_LENGTH`.
+   * @throws {Error} Thrown (as a `FabrivalRuntimeError`) if a part or a
+   *   spread fails, or its result is not of a type its position takes, or an
+   *   array would be longer than `FabricArray.MAX_LENGTH`.
    */
   evaluate(env, options = null) {
     const parts = this.#parts;
@@ -118,6 +124,12 @@ export class Construction {
 
             Construction.#checkRoomFor(count.value, builder);
             builder.addHoles(Number(count.value));
+          } else if (item instanceof Spread) {
+            const array =
+              /** @type {FabricArray} */ (item.evaluate(env, options));
+
+            Construction.#checkRoomFor(array.length, builder);
+            builder.addArray(array);
           } else {
             Construction.#checkRoomFor(1, builder);
             builder.addElement(Construction.#valueOf(item, env, options));
@@ -131,7 +143,18 @@ export class Construction {
         /** @type {Map<string, BaseFabricValue>} */
         const properties = new Map();
 
-        for (const [key, value] of parts) {
+        for (const entry of parts) {
+          if (entry instanceof Spread) {
+            const record =
+              /** @type {FabricRecord} */ (entry.evaluate(env, options));
+
+            for (const [key, value] of record.entries()) {
+              properties.set(key, value);
+            }
+            continue;
+          }
+
+          const [key, value] = entry;
           const keyString = (key instanceof Part)
             ? /** @type {FabricString} */ (key.evaluate(env, options)).value
             : key;

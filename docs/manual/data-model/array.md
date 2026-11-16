@@ -77,27 +77,42 @@ $ fvi <<<'[void * 1, 2, void * 0x2, void]'
 
 ## Flan syntax
 
-Flan adds [parts](../flan/README.md#expressions), parenthesized expressions,
-at two positions of the FVAL1 syntax, which make the array a construction:
+In Flan, an element and the count of a hole run are
+[value positions](../flan/README.md#expressions), each holding an
+expression, and an element may also be a
+[spread entry](../flan/README.md#expressions):
 
 ```
-element ::= value | hole | part
-hole    ::= "void" | "void" "*" (int | part)
+element ::= expression | hole | spread
+hole    ::= "void" | "void" "*" expression
+spread  ::= "..." expression
 ```
 
-* An element may be a part, `[1, (value)]`, which takes a value of any type.
-* The count of a hole run may be a part, `[void * (n)]`, which takes an
+* An element may be any expression, `[1, value, value.length]`, which takes
+  a value of any type.
+* The count of a hole run may be any expression, `[void * n]`, which takes an
   `int` of at least 1, as a literal count must be; there is no maximum.
-  Any other result is a runtime error: ``In hole count `(0)`: Hole count must
+  Any other result is a runtime error: ``In hole count `n`: Hole count must
   be a positive integer.``
-* An element that is itself an array, a record, an instance, or a hash may
-  have parts of its own, at any depth: `[[(value)]]`.
+* An element may be a spread entry, `[...value, 1]`, which takes an
+  `array` and stands for its elements and its holes, in order, as they are:
+  a hole stays a hole, and is neither dropped nor made a value. So
+  `[...[1, void, 2], 3]` is `[1, void, 2, 3]`, `[...[void * 3]]` is
+  `[void * 3]`, and holes that come together from either side of a spread
+  entry are one run, as adjacent holes always are: `[void, ...[void], void]`
+  is `[void * 3]`. Any other result is a runtime error: ``In array spread
+  `..."abc"`: Array spread must be a value of type `array`; got `string`.``
+* An element that is itself an array, a record, or an instance may hold
+  expressions of its own, at any depth: `[[value]]`.
 * Outside an array, `void` has one other use in Flan: a record's
   [`void` entry](record.md#flan-syntax).
 
 ```
-$ fvi --no-read --write-format=compact '[(1), void * ([1, 2].length), "x"]'
-[1,void*2,"x"]
+$ fvi --no-read --write-format=compact '[1 .type, void * [1, 2].length, "x"]'
+[@int,void*2,"x"]
+
+$ fvi --write-format=compact '[...value, ...value, void]' <<<'[void, 1, void]'
+[void,1,void*2,1,void*2]
 ```
 
 ## Accessors

@@ -1,0 +1,242 @@
+#
+# Evaluation errors in spread entries. A spread in an array takes an `array`
+# and one in a record a `record`; any other result is a runtime error naming
+# the spread, by its text from its `...` through the end of its expression. An
+# instance is not its payload, so an instance with an array or record payload is
+# an error too.
+#
+
+values.fval:
+{
+  s: "abc", r: { a: 1 }, a: [1], b: #0x[01], i: #Tag@1 [1],
+  j: #Tag@1 { a: 1 }, n: null, u: undefined, x: 1, f: 1.5, y: @sym
+}
+--
+
+$ fvi '[...value["s"]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["s"]`: Array spread must be a value of type `array`; got `string`.
+--
+exit 1
+
+$ fvi '[...value["r"]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["r"]`: Array spread must be a value of type `array`; got `record`.
+--
+exit 1
+
+$ fvi '[...value["b"]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["b"]`: Array spread must be a value of type `array`; got `blob`.
+--
+exit 1
+
+$ fvi '[...value["i"]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["i"]`: Array spread must be a value of type `array`; got `instance`.
+--
+exit 1
+
+$ fvi '[...value["n"]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["n"]`: Array spread must be a value of type `array`; got `null`.
+--
+exit 1
+
+$ fvi '[...value["u"]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["u"]`: Array spread must be a value of type `array`; got `undefined`.
+--
+exit 1
+
+$ fvi '[...value["x"]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["x"]`: Array spread must be a value of type `array`; got `int`.
+--
+exit 1
+
+$ fvi '[...value["y"]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["y"]`: Array spread must be a value of type `array`; got `symbol`.
+--
+exit 1
+
+$ fvi '{ ...value["a"] }' < values.fval
+--
+stderr:
+fvi: stdin: In record spread `...value["a"]`: Record spread must be a value of type `record`; got `array`.
+--
+exit 1
+
+$ fvi '{ ...value["j"] }' < values.fval
+--
+stderr:
+fvi: stdin: In record spread `...value["j"]`: Record spread must be a value of type `record`; got `instance`.
+--
+exit 1
+
+$ fvi '{ ...value["s"] }' < values.fval
+--
+stderr:
+fvi: stdin: In record spread `...value["s"]`: Record spread must be a value of type `record`; got `string`.
+--
+exit 1
+
+$ fvi '{ ...value["n"] }' < values.fval
+--
+stderr:
+fvi: stdin: In record spread `...value["n"]`: Record spread must be a value of type `record`; got `null`.
+--
+exit 1
+
+$ fvi '{ ...value["u"] }' < values.fval
+--
+stderr:
+fvi: stdin: In record spread `...value["u"]`: Record spread must be a value of type `record`; got `undefined`.
+--
+exit 1
+
+$ fvi '{ ...value["f"] }' < values.fval
+--
+stderr:
+fvi: stdin: In record spread `...value["f"]`: Record spread must be a value of type `record`; got `float`.
+--
+exit 1
+
+#
+# A spread's literal operand, and three dots run into a number, `....5`, which
+# is `...` and the number `.5`: an error when evaluated, not when parsed.
+#
+
+$ fvi --no-read '[...{}]; [...[]]'
+--
+stderr:
+fvi: In array spread `...{}`: Array spread must be a value of type `array`; got `record`.
+--
+exit 1
+
+$ fvi --no-read '{ ...[] }'
+--
+stderr:
+fvi: In record spread `...[]`: Record spread must be a value of type `record`; got `array`.
+--
+exit 1
+
+$ fvi --no-read '[....5]'
+--
+stderr:
+fvi: In array spread `....5`: Array spread must be a value of type `array`; got `float`.
+--
+exit 1
+
+#
+# An error in the spread's expression is wrapped in the spread's, and a part's
+# error inside it in both. The spreads and parts are evaluated in order, and
+# the first error stops the construction.
+#
+
+$ fvi '[...value["q"]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["q"]`: In step `["q"]`: No such key: `q`.
+--
+exit 1
+
+$ fvi '[...value["a"][1]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["a"][1]`: In step `[1]`: Index 1 out of range (length 1).
+--
+exit 1
+
+$ fvi '{ ...value["r"].x }' < values.fval
+--
+stderr:
+fvi: stdin: In record spread `...value["r"].x`: In step `.x`: Cannot get `.x` of a value of type `record`.
+--
+exit 1
+
+$ fvi '[...[(value["q"])]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...[(value["q"])]`: In array element `(value["q"])`: In step `["q"]`: No such key: `q`.
+--
+exit 1
+
+$ fvi '{ a: (value["q"]), ...value["a"] }' < values.fval
+--
+stderr:
+fvi: stdin: In record value `(value["q"])`: In step `["q"]`: No such key: `q`.
+--
+exit 1
+
+$ fvi '{ ...value["a"], a: (value["q"]) }' < values.fval
+--
+stderr:
+fvi: stdin: In record spread `...value["a"]`: Record spread must be a value of type `record`; got `array`.
+--
+exit 1
+
+$ fvi '[[...value["r"]]]' < values.fval
+--
+stderr:
+fvi: stdin: In array spread `...value["r"]`: Array spread must be a value of type `array`; got `record`.
+--
+exit 1
+
+#
+# Limits: an array made with spreads may be no longer than any other, and its
+# length is checked as each spread or hole run is added.
+#
+
+half.fval:
+[void * 2147483648]
+--
+
+most.fval:
+[void * 4294967295]
+--
+
+$ fvi '[...value, ...value]' < half.fval
+--
+stderr:
+fvi: stdin: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ fvi '[...value, 1]' < most.fval
+--
+stderr:
+fvi: stdin: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ fvi '[1, ...value]' < most.fval
+--
+stderr:
+fvi: stdin: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ fvi '[...value, void * (1)]' < most.fval
+--
+stderr:
+fvi: stdin: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+oneShort.fval:
+[void * 4294967294]
+--
+
+$ fvi --write-format=compact '[...value, 1]' < oneShort.fval
+[void*4294967294,1]
+--

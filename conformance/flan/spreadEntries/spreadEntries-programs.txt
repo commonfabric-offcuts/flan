@@ -1,0 +1,99 @@
+#
+# Spread entries in a program, and the same text fed as FVAL1 input (rather
+# than as the program), a syntax error: FVAL1 has no `...` token, so the first
+# `.` is the error a `.` is where a value or a record key is expected.
+#
+
+array.flan:
+[...[1]]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=array.flan
+[1]
+--
+
+$ fvi --read-format=fval1:whole-file < array.flan
+--
+stderr:
+fvi: stdin:1:2: Unexpected token `.`; expected a value.
+--
+exit 1
+
+record.flan:
+{ ...{} }
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=record.flan
+{}
+--
+
+$ fvi --read-format=fval1:whole-file < record.flan
+--
+stderr:
+fvi: stdin:1:3: Unexpected token `.`; expected a record key.
+--
+exit 1
+
+nested.flan:
+[1, #T@1 { b: [...[void]], ...{ c: 2 } }]
+-- no-newline
+
+$ fvi --no-read --write-format=compact --load-from=nested.flan
+[1,#T@1{b:[void],c:2}]
+--
+
+$ fvi --read-format=fval1:whole-file < nested.flan
+--
+stderr:
+fvi: stdin:1:16: Unexpected token `.`; expected a value.
+--
+exit 1
+
+#
+# A spread's expression continues across line breaks, which inside brackets
+# end nothing, as everywhere inside a delimiter.
+#
+
+program.flan:
+[
+  ...
+  value["list"]
+  ,
+  ...value["list"]
+]
+{ ...value
+  ["rec"], b: void }
+[...value["list"]].length
+--
+
+input.fval:
+{ list: [1, void], rec: { a: 1, b: 2 } }
+--
+
+$ fvi --write-format=compact --load-from=program.flan < input.fval
+[1,void,1,void]
+{a:1}
+2
+--
+
+#
+# The result of a spread is an ordinary array or record, which FVAL1 and FVJ1
+# write as any other.
+#
+
+$ fvi --write-format=fval1 '[...value["list"], 3]; { ...value["rec"] }' \
+  < input.fval
+[
+  1,
+  void,
+  3
+]
+{
+  a: 1,
+  b: 2
+}
+--
+
+$ fvi --write-format=fvj1 '[...value["list"], 3]' < input.fval
+fvj1:[{"/BigInt@1":"AQ"},{"/hole":1},{"/BigInt@1":"Aw"}]
+--

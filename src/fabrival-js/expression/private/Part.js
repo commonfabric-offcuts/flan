@@ -6,19 +6,22 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('#x/Expression').Expression} Expression */
 
 /**
- * One part of a construction: a parenthesized expression at a value
- * position of a compound literal, per the manual's Flan page.
- * It holds the expression, the position it is at, and its source text, for
- * errors. Evaluating it evaluates the expression and checks that the result
- * is of a type the position takes: any value for an element, a record value,
- * or an instance payload; a `string` for a record key; a `symbol` for an
- * instance tag; and a positive `int` for a hole count.
+ * One part of a construction: an expression at a position of a compound
+ * literal, per the manual's Flan page, written as it stands at a value
+ * position (an array element, a record value, or a hole count) and in
+ * parentheses at a key position (a record key or an instance tag) or as an
+ * instance's payload in parentheses. It holds the expression, the position it
+ * is at, and its source text, for errors. Evaluating it evaluates the
+ * expression and checks that the result is of a type the position takes: any
+ * value for an element, a record value, or an instance payload; a `string` for
+ * a record key; a `symbol` for an instance tag; and a positive `int` for a hole
+ * count.
  */
 export class Part {
   /** @type {string} The position, one of {@link Part.POSITIONS}. */
   #position;
 
-  /** @type {string} The source text, parentheses included. */
+  /** @type {string} The source text, any parentheses included. */
   #text;
 
   /** @type {Expression} The expression. */
@@ -28,7 +31,7 @@ export class Part {
    * Constructs an instance.
    *
    * @param {string} position The position, one of {@link Part.POSITIONS}.
-   * @param {string} text The source text, parentheses included.
+   * @param {string} text The source text, any parentheses included.
    * @param {Expression} expression The expression.
    */
   constructor(position, text, expression) {
@@ -69,7 +72,7 @@ export class Part {
     return this.#position;
   }
 
-  /** @returns {string} The source text, parentheses included. */
+  /** @returns {string} The source text, any parentheses included. */
   get text() {
     return this.#text;
   }

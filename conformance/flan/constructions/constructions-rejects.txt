@@ -1,8 +1,7 @@
 #
 # Constructions that are syntax errors: an empty or malformed part, a part where
 # no value position is (anywhere in a `blob` or `hash` value, its tag included,
-# as a bracket key, as a bare method argument), a bare variable inside a
-# literal, which is still not a reference, and a duplicate key in a record
+# as a bracket key, as a bare method argument), and a duplicate key in a record
 # literal with no parts, even one inside a construction.
 #
 
@@ -37,7 +36,7 @@ exit 2
 $ fvi '[(1) (2)]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:6: Unexpected token `(`; expected `,` or `]`.
+fvi: Invalid expression: 1:6: Unexpected token `(`; expected `[`, `.`, `,`, or `]`.
 Try `fvi --help`.
 --
 exit 2
@@ -102,35 +101,6 @@ $ fvi 'value.hashUsing((@fid1))' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:17: Unexpected token `(`; expected a value.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi '[value, (value)]' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:2: Unexpected word: `value`.
-Try `fvi --help`.
---
-exit 2
-
-#
-# An instance's array or record payload written directly is a literal, so a bare
-# variable in it is a syntax error, as anywhere in a literal; only the payload's
-# parentheses, `#T@1(value)`, hold an expression.
-#
-$ fvi '#T@1 [value]' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:7: Unexpected word: `value`.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi '#T@1 { a: value }' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:11: Unexpected word: `value`.
 Try `fvi --help`.
 --
 exit 2

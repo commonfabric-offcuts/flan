@@ -86,49 +86,63 @@ $ fvi --write-format=compact <<<'{ "Tag@1": 1, "a.b@1": 2, "a.b": 3 }'
 
 ## Flan syntax
 
-Flan adds [parts](../flan/README.md#expressions), parenthesized expressions,
-at both positions of a property, and `void` as a property's value, each of
-which makes the record a construction:
+In Flan, a property's value is a [value
+position](../flan/README.md#expressions), holding an expression, and its key
+is a key position, holding a literal key or a part; a value may also be
+`void`, and an entry may be a [spread entry](../flan/README.md#expressions):
 
 ```
-property ::= (recordKey | part) ":" (value | part | "void")
+property ::= (recordKey | part) ":" (expression | "void") | spread
+spread   ::= "..." expression
 ```
 
-* A literal key is FVAL1's, in any of its forms: `{ Tag@1: (v) }`.
+* A literal key is FVAL1's, in any of its forms: `{ Tag@1: v }`. A word there
+  is the key itself, `{ value: 1 }` having the key `"value"`, so a key
+  computed by an expression is written in parentheses.
 * A key may be a part, `{ (k): 1 }`, which takes a `string`, whose content is
   the key. Nothing is converted to a key: `{ (1): 1 }` is a runtime error
   (``In record key `(1)`: Record key must be a value of type `string`; got
   `int`.``), not `{ 1: 1 }`.
-* A value may be a part, `{ n: (value.length) }`, which takes a value of any
-  type.
+* A value may be any expression, `{ n: value.length, first: value[0] }`,
+  which takes a value of any type.
 * A value may be `void`, `{ a: void }`, a **`void` entry**, which means that
   the record has no property with that key. Its key may be of any form, a
   part included: `{ (k): void }`. Here `void` is part of the record's
   syntax, not a value, as it is in an array [hole](array.md#fval1-syntax):
-  no part yields it, so `{ a: (void) }` is a syntax error, as `void` is
+  no expression yields it, so `{ a: (void) }` is a syntax error, as `void` is
   anywhere a value is expected, and so is `{ a: void * 2 }`. The `void`
   entry is Flan's alone: in FVAL1, a record either has a property or does
   not, and `void` where a property's value is expected is a syntax error.
-* A record built this way may name a key more than once, by a literal key or
-  a part, and its properties and `void` entries apply in order, so the last
-  one for a key wins: a property sets it, and a `void` entry removes it,
-  if it is there. `{ (k): 1, a: 2 }` is `{ a: 2 }` when `k` is `"a"`, and so is
-  `{ a: (1), a: 2 }`; `{ a: 1, a: void }` is `{}`, `{ a: void, a: 1 }` is
+* An entry may be a spread entry, `{ ...value, a: 1 }`, which takes a
+  `record` and stands for its properties, each a property at the spread
+  entry's place. Any other result, an instance with a record payload
+  included, is a runtime error: ``In record spread `...[]`: Record spread
+  must be a value of type `record`; got `array`.``
+* A record built this way may name a key more than once, by a literal key, a
+  part, or a spread entry, and its entries apply in order, so the last one
+  for a key wins: a property sets it, a `void` entry removes it, if it is
+  there, and a spread entry sets each of its record's properties.
+  `{ (k): 1, a: 2 }` is `{ a: 2 }` when `k` is `"a"`, and so is
+  `{ a: k, a: 2 }`; `{ a: 1, a: void }` is `{}`, `{ a: void, a: 1 }` is
   `{ a: 1 }`, and `{ a: 1, b: 2, (k): void }` is `{ b: 2 }` when `k` is
-  `"a"`. A record literal with neither parts nor `void` entries is
-  different: a repeated key in one is a syntax error, as in FVAL1.
+  `"a"`. With `r` bound to `{ a: 1, b: 2 }`: `{ a: 3, ...r }` is `r`, and
+  `{ ...r, a: 3 }` is `{ a: 3, b: 2 }`; `{ ...r, a: void }` is `r` without
+  `a`, `{ b: 2 }`, and `{ a: void, ...r }` is `r`. A record has no `void`
+  values, so a spread entry never removes a property. A record literal which
+  is a value, not a construction, is different: a repeated key in one is a
+  syntax error, as in FVAL1.
 * The result is an ordinary record, the same as one written without the
   `void` entries: `{ a: void }` is `{}`. No output form writes a `void`
   entry.
 
 ```
-$ fvi '{ n: (value.length), first: (value[0]) }' <<<'[10, 20]'
+$ fvi '{ n: value.length, first: value[0] }' <<<'[10, 20]'
 {
   first: 10,
   n: 2
 }
 
-$ fvi --no-read --write-format=compact '{ a: (1), a: 2 }'
+$ fvi --no-read --write-format=compact '{ a: [1][0], a: 2 }'
 {a:2}
 
 $ fvi --no-read --write-format=compact '{ a: 1, b: 2, a: void }'
@@ -139,6 +153,10 @@ $ fvi --no-read --write-format=compact '{ a: void, a: 1 }'
 
 $ fvi --write-format=compact '{ a: 1, b: 2, (value): void }' <<<'"b"'
 {a:1}
+
+$ fvi --write-format=compact '{ ...value, a: void }; { a: 3, ...value }' <<<'{ a: 1, b: 2 }'
+{b:2}
+{a:1,b:2}
 ```
 
 ## Accessors

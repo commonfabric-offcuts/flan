@@ -1,8 +1,7 @@
 #
-# Literal bases that are syntax errors in a program: a format prefix, a bare
-# `value` inside a literal (not a reference there; a parenthesized one is, as
-# `flan/constructions/` shows), a top-level `void`, a bad literal, and what is
-# required at the start of an expression.
+# Literal bases that are syntax errors in a program: a format prefix, a
+# top-level `void`, a bad literal, and what is required at the start of an
+# expression.
 #
 
 null.fval:
@@ -29,22 +28,6 @@ $ fvi 'fval2: 1' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:1: Format prefix `fval2:` is not allowed in an expression.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi '[value]' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:2: Unexpected word: `value`.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi '{ a: value }' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:6: Unexpected word: `value`.
 Try `fvi --help`.
 --
 exit 2

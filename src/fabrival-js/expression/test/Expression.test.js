@@ -32,7 +32,7 @@ describe('parse()', () => {
     [''],
     [';'],
     ['fval1: 1'],
-    ['[value]'],
+    ['[a_b]'],
     ['value.'],
     ['value['],
     ['value[1.5]'],
@@ -53,7 +53,8 @@ describe('parse()', () => {
     ${'fval1: 1'} | ${'1:1: Format prefix `fval1:` is not allowed in an expression.'}
     ${'fval1:1'}  | ${'1:1: Format prefix `fval1:` is not allowed in an expression.'}
     ${'fval2: 1'} | ${'1:1: Format prefix `fval2:` is not allowed in an expression.'}
-    ${'[value]'}  | ${'1:2: Unexpected word: `value`.'}
+    ${'[a_b]'}    | ${'1:2: Not an identifier: `a_b`.'}
+    ${'[Tag@1]'}  | ${'1:2: Not an identifier: `Tag@1`.'}
     ${'1.type'}   | ${'1:1: Invalid number: `1.type`.'}
     ${'[1e400]'}  | ${'1:2: Number out of range: `1e400`.'}
     ${'1e-400'}   | ${'1:1: Number out of range: `1e-400`.'}
@@ -160,6 +161,12 @@ describe('line breaks in an expression list', () => {
     ${'#T@1 [\n1\n]'}                          | ${['#T@1[1]']}
     ${'value.hashUsing(\n@fid1\n).blob.length'}  | ${['32']}
     ${'value /* a\nb */ .size'}                | ${['2']}
+    ${'[...\nvalue\n["a"]\n, 3\n]'}            | ${['[1,2,3]']}
+    ${'{\n...\nvalue\n,\nc: 1\n}'}            | ${['{a:[1,2],b:"xy",c:1}']}
+    ${'[...value["a"]\n]\n[...[]]'}           | ${['[1,2]', '[]']}
+    ${'[\nvalue["b"]\n,\nvalue\n.size\n]'}     | ${['["xy",2]']}
+    ${'{ a: value\n["b"], b: "x"\n.length\n}'} | ${['{a:"xy",b:1}']}
+    ${'[void *\nvalue.size\n]'}               | ${['[void*2]']}
   `('a line break inside a delimiter or a block comment is whitespace: $text', ({ text, expected }) => {
     expect(results(text)).toStrictEqual(expected);
   });
@@ -174,6 +181,8 @@ describe('line breaks in an expression list', () => {
     ${'#(@T@1)\n(1)'}         | ${'1:8: Expected `(`, `[`, or `{`.'}
     ${'#0x\n[00]'}            | ${'1:4: Expected `[`.'}
     ${'value\n)'}             | ${'2:1: Unexpected token `)`; expected a variable or a literal.'}
+    ${'...value'}             | ${'1:1: Unexpected token `...`; expected a variable or a literal.'}
+    ${'value\n...value'}      | ${'2:1: Unexpected token `...`; expected a variable or a literal.'}
   `('an expression incomplete at a line break is an error there: $text', ({ text, message }) => {
     expect(() => Expression.parseList(text)).toThrow(message);
   });

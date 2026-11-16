@@ -407,6 +407,40 @@ export class FabricArray extends BaseFabricValue {
     }
 
     /**
+     * Appends an array's elements and runs of holes, in order: a hole stays a
+     * hole. It takes time in proportion to the array's elements and runs,
+     * however long the array.
+     *
+     * @param {FabricArray} array The array.
+     */
+    addArray(array) {
+      if (!(array instanceof FabricArray)) {
+        throw FabrivalArgumentError.mustBe('array', 'FabricArray');
+      } else if (array.length > (FabricArray.MAX_LENGTH - this.#length)) {
+        throw FabrivalArgumentError.mustBeAtMost(
+          'length', FabricArray.MAX_LENGTH, this.#length + array.length);
+      }
+
+      const items  = array.items();
+      let   length = this.#length;
+
+      while (items.next()) {
+        const element = items.element;
+
+        if (element === null) {
+          length      += items.holeCount;
+          this.#holes += items.holeCount;
+        } else {
+          // Assigned past the end, as in `addElement()`.
+          (this.#storage ??= [])[length] = element;
+          length++;
+        }
+      }
+
+      this.#length = length;
+    }
+
+    /**
      * Appends an element.
      *
      * @param {BaseFabricValue} element The element.

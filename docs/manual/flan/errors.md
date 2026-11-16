@@ -40,7 +40,12 @@ Text is read as a sequence of **tokens**, and a syntax error is about a token
 (or about the end of the text, where a token was required). The tokens of
 ordinary syntax are:
 
-* Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`.
+* Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
+  and, in a program, `...`, which begins a [spread
+  entry](./README.md#expressions): three dots in a row are one `...` token,
+  tried ahead of a `.`, so `....x` is `...` and `.x`, and `....5` is `...`
+  and the number `.5`. In FVAL1 text there is no `...` token, and three dots
+  are three `.` tokens.
 * A number: the longest run of digits, letters, `_`, `.`, `+`, and `-`
   starting with a digit, a sign, or a `.` followed by a digit (plus a sign
   right after a decimal exponent's `e`). It is classified afterward, so `1x`
@@ -144,8 +149,12 @@ between the backticks instead, so a string shows with its double quotes, as in
   end of the text, or as the phrase states.
 
 `<what>` is one of the following, each used in the situation it describes:
-  * `` `,` or `]` `` -- after an array element, when neither follows.
-  * `` `,` or `}` `` -- after a record property, when neither follows.
+  * `` `,` or `]` `` -- after an array element, when neither follows; in a
+    program, only after a run of holes, the other elements being expressions
+    (below).
+  * `` `,` or `}` `` -- after a record property, when neither follows; in a
+    program, only after a `void` entry, the other values being expressions
+    (below).
   * `` `:` `` -- after a record key, after a hash tag which is a string, or
     after a `quant`'s unit.
   * `` `(`, `[`, or `{` `` -- after an instance tag, where the payload
@@ -163,8 +172,11 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` `[`, `.`, or end of expression `` -- after a step in an expression,
     when what follows begins none of those; in an expression list, `` `[`,
     `.`, `;`, a line break, or end of expression ``; inside parentheses,
-    `` `[`, `.`, or `)` `` (where the end of the text is the `Expected`
-    form).
+    `` `[`, `.`, or `)` ``; and after an expression among the entries of a
+    compound literal (an array element, a hole count, a record value, or a
+    spread entry's expression), `` `[`, `.`, `,`, or `]` `` in an array and
+    `` `[`, `.`, `,`, or `}` `` in a record (where, in these last three, the
+    end of the text is the `Expected` form).
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
   * `an identifier or a string` -- after `.` in an expression, where the
@@ -174,7 +186,8 @@ between the backticks instead, so a string shows with its double quotes, as in
     `Expected an identifier.` located just past the `@`, whatever follows,
     since the name must immediately follow the `@` to be part of the
     symbol.
-  * `a number` -- where a number is required: the count in `void * <N>`, and
+  * `a number` -- where a number is required: the count in `void * <N>` (in
+    a program, where what follows the `*` can begin no expression), and
     the value of a `quant` (`#quant[si.meter@1: "1"]`, `#quant[si.meter@1: (1)]`).
   * `a unit` -- where a `quant`'s unit is required, first inside its
     brackets.
@@ -225,9 +238,10 @@ Each of these is located at the start of the offending token.
   carriage return, or tab, appearing raw inside a string literal. `<hex>` is
   the code point in minimal lower case hex. Located at the character.
 * `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,
-  `null`, `undefined`, `infinity`, or `nan`, where a value was expected.
-  Includes a keyword run together with more word characters, such as
-  `truefalse`.
+  `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
+  FVAL1 text, and in a program where an expression is not admitted, as for a
+  method's argument (`value.f(x)`) and for `void`. Includes a keyword run
+  together with more word characters, such as `truefalse`.
 * `Invalid number: `<token>`.` -- A number token which is not a valid `int`
   or float, such as `007`, `1e`, or `1.0_`, where a value or a hole count is
   expected.
@@ -415,23 +429,24 @@ reported without the `In step` wrapper, is an unbound variable:
   the environment does not bind. (`fvi` finds this before evaluating anything
   and reports it as a usage error instead.)
 
-An error in a part of a [construction](./README.md#expressions) (a
-parenthesized expression inside a compound literal) names that part in the
-same way:
+An error in an expression of a [construction](./README.md#expressions) (at
+a value position, in a part, or in a spread entry) names the position and the
+expression in the same way:
 
 ```
 In <part> `<text>`: <message>
 ```
 
-`<part>` names the position the part is at: `array element`, `hole count`,
-`record key`, `record value`, `instance tag`, or `instance payload`. `<text>`
-is the part's source text as written, from its `(` through its `)`.
-`<message>` is the error in the part's expression, with its own `In step` or
-`In <part>` wrapper if it has one, or one of the part entries in the catalog
-below. So `[(value[5])]` against `[1]`
-reports `` In array element `(value[5])`: In step `[5]`: Index 5 out of range
-(length 1). `` A construction as a method argument is part of that step, so its
-error is wrapped in the step's as well.
+`<part>` names the position: `array element`, `hole count`, `record key`,
+`record value`, `instance tag`, or `instance payload`; or, for a spread
+entry, `array spread` or `record spread`. `<text>` is the expression's
+source text as written, through the end of its last step: for a part, from
+its `(`, and for a spread entry, from its `...`. `<message>` is the error in
+the expression, with its own `In step` or `In <part>` wrapper if it has one,
+or one of the part entries in the catalog below. So `[value[5]]` against
+`[1]` reports `` In array element `value[5]`: In step `[5]`: Index 5 out of
+range (length 1). `` A construction as a method argument is part of that
+step, so its error is wrapped in the step's as well.
 
 ### Runtime error catalog
 
@@ -475,13 +490,16 @@ error is wrapped in the step's as well.
 * `Cannot hash a value of type `<type>` with `<name>`.` -- `.hashUsing()` (or
   `.hash`, with that default) on a value the algorithm is not defined for,
   as `sha256` is defined only for `blob`.
-* `<Part> must be a value of type `<expected>`; got `<actual>`.` -- A part
-  of a construction whose result is of a type its position does not take.
-  `<Part>` is the position's name with its first letter capitalized, and
-  `<expected>` is what it takes: `Record key` takes `string`, `Instance tag`
-  takes `symbol`, and `Hole count` takes `int`. So
+* `<Part> must be a value of type `<expected>`; got `<actual>`.` -- An
+  expression of a construction whose result is of a type its position does
+  not take. `<Part>` is the position's name with its first
+  letter capitalized, and `<expected>` is what it takes: `Record key` takes
+  `string`, `Instance tag` takes `symbol`, `Hole count` takes `int`,
+  `Array spread` takes `array`, and `Record spread` takes `record`. So
   `{ (1): 1 }` reports `` In record key `(1)`:
-  Record key must be a value of type `string`; got `int`. ``
+  Record key must be a value of type `string`; got `int`. ``, and
+  `{ ...[] }` reports `` In record spread `...[]`: Record spread must be a
+  value of type `record`; got `array`. ``
 * `Hole count must be a positive integer.` -- A construction's hole count
   which is an `int` less than 1. (The same text is the syntax error for a
   literal count.)
@@ -581,7 +599,7 @@ The `fvi` tool names each input (`stdin`, a file path, or `--read-value #<N>`)
 as the source path, and reports a language-level error on stderr as one line:
 for a syntax error, `fvi: <source>:<line>:<column>: <message>`, and for a
 runtime error, `fvi: <source>: In step ...` (or `In <part> ...`, for one in
-a construction). A program that does not parse is
+an expression of a construction). A program that does not parse is
 a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with
 `<path>:` before the line when the program is loaded from a file
 (`--load-from`). See the [`fvi` manual](../fvi/README.md).

@@ -66,6 +66,34 @@ describe('StatementTokenizer', () => {
     }
   });
 
+  test('reads three dots as one `...` token, in either mode', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('[...x, ... y.z]', lineMode)).toStrictEqual([
+        'punctuation:[@0', 'punctuation:...@1', 'word:x@4', 'punctuation:,@5',
+        'punctuation:...@7', 'word:y@11', 'punctuation:.@12', 'word:z@13',
+        'punctuation:]@14', 'end:@15'
+      ]);
+    }
+  });
+
+  test('reads a `...` before any `.`, and a number or a symbol before a `...`', () => {
+    expect(tokensOf('..x')).toStrictEqual(
+      ['punctuation:.@0', 'punctuation:.@1', 'word:x@2', 'end:@3']);
+    expect(tokensOf('....x')).toStrictEqual(
+      ['punctuation:...@0', 'punctuation:.@3', 'word:x@4', 'end:@5']);
+    expect(tokensOf('......')).toStrictEqual(
+      ['punctuation:...@0', 'punctuation:...@3', 'end:@6']);
+    expect(tokensOf('....5 ...5 .5')).toStrictEqual([
+      'punctuation:...@0', 'number:.5@3', 'punctuation:...@6', 'number:5@9',
+      'number:.5@11', 'end:@13'
+    ]);
+    expect(tokensOf('1... @a...b')).toStrictEqual(
+      ['number:1...@0', 'symbol:@a@5', 'punctuation:...@7', 'word:b@10', 'end:@11']);
+    expect(tokensOf('#a...b')).toStrictEqual([
+      'punctuation:#@0', 'word:a@1', 'punctuation:...@2', 'word:b@5', 'end:@6'
+    ]);
+  });
+
   test('turns line mode off at an opening delimiter, peeking too', () => {
     expect(tokensOf('a\n')).toStrictEqual(['word:a@0', 'end:@1']);
     expect(tokensOf('( a\nb )\nc')).toStrictEqual(

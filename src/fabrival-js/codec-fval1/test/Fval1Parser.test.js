@@ -634,6 +634,39 @@ describe('`void` as a record entry\'s value', () => {
   });
 });
 
+describe('`...` in a compound literal', () => {
+  test.each`
+    text                     | message
+    ${'[...[1]]'}            | ${'1:2: Unexpected token `.`; expected a value.'}
+    ${'[1, ...x]'}           | ${'1:5: Unexpected token `.`; expected a value.'}
+    ${'{ ...{} }'}           | ${'1:3: Unexpected token `.`; expected a record key.'}
+    ${'{ a: 1, ...r }'}      | ${'1:9: Unexpected token `.`; expected a record key.'}
+    ${'#T@1 [...x]'}         | ${'1:7: Unexpected token `.`; expected a value.'}
+    ${'[1 ...x]'}            | ${'1:4: Unexpected token `.`; expected `,` or `]`.'}
+  `('is a syntax error in FVAL1, at its first `.`: $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
+  });
+});
+
+describe('what Flan reads as an expression at a value position', () => {
+  test.each`
+    text                     | message
+    ${'[value]'}             | ${'1:2: Unexpected word: `value`.'}
+    ${'{ a: value }'}        | ${'1:6: Unexpected word: `value`.'}
+    ${'#T@1 [value]'}        | ${'1:7: Unexpected word: `value`.'}
+    ${'[1 .type]'}           | ${'1:4: Unexpected token `.`; expected `,` or `]`.'}
+    ${'[[1][0]]'}            | ${'1:5: Unexpected token `[`; expected `,` or `]`.'}
+    ${'{ a: "x".length }'}   | ${'1:9: Unexpected token `.`; expected `,` or `}`.'}
+    ${'[void * n]'}          | ${'1:9: Unexpected token `n`; expected a number.'}
+    ${'[void * "x"]'}        | ${'1:9: Unexpected token `"x"`; expected a number.'}
+    ${'[1 2]'}               | ${'1:4: Unexpected token `2`; expected `,` or `]`.'}
+  `('is the syntax error it is in FVAL1: $text', ({ text, message }) => {
+    expect(() => Fval1Parser.parseOne(text)).toThrow(message);
+    expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);
+  });
+});
+
 describe('a `(` at a value position of a compound literal', () => {
   test.each`
     text                     | message

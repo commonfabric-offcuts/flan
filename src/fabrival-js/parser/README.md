@@ -3,9 +3,12 @@
 
 Parsing of `FabricValue` text: `BaseParser`, recursive descent over tokens, and
 `BaseValueParser` on it, which holds every value production and leaves to a
-subclass whether a tag is admitted (`_impl_checkTag()`) and whether a `(` at a
-value position of a compound literal begins a part (`_impl_parsePart()`,
-unimplemented by default), with the constructions such parts make
+subclass whether a tag is admitted (`_impl_checkTag()`) and what, beyond
+FVAL1, a compound literal admits (each such hook unimplemented by default): an
+expression at a value position (`_impl_parseAtValuePosition()`), steps after a
+value there (`_impl_continueValue()`), a part at a key position
+(`_impl_parsePart()`), a `void` entry (`_impl_voidEntry()`), and a spread
+entry (`_impl_parseSpread()`), with the constructions they make
 (`_impl_construct()`). The concrete value grammars live with their users: FVAL1
 in `@this/codec-fval1` (`Fval1Parser`), and Flan's literals in
 `@this/expression`. The tokenizers for the value syntax are private to this

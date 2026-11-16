@@ -1,0 +1,122 @@
+#
+# Expressions written as they stand at the value positions of a compound
+# literal: an array element, a record value, and a hole count each take an
+# expression, a base and its steps, as a parenthesized expression does, and
+# mean what the parenthesized expression means. A literal with one that is
+# anything other than a literal value with no steps is a construction.
+#
+
+value.fval:
+{ list: [7, 8], name: "abc", n: 2, rec: { a: 1 } }
+--
+
+#
+# Array elements: variables, steps, and literal bases with steps.
+#
+
+$ fvi --write-format=compact \
+  '[value["list"], 1]; [value["list"][0], value["name"].length]' < value.fval
+[[7,8],1]
+[7,3]
+--
+
+$ fvi --write-format=compact \
+  '[[1, 2][0], "abc".length, { a: 1 }["a"], #T@1 [1, 2].payload[1]]' \
+  < value.fval
+[1,3,1,2]
+--
+
+$ fvi --write-format=compact '[globals.args, value.type]' < value.fval
+[[],@record]
+--
+
+#
+# Record values. A record key stays a literal key, written as it stands; a key
+# computed from an expression is a part, `(k)`, since a word there is the key
+# itself.
+#
+
+$ fvi --write-format=compact \
+  '{ a: value["list"], b: value["rec"]["a"], c: globals.args }' < value.fval
+{a:[7,8],b:1,c:[]}
+--
+
+$ fvi --write-format=compact \
+  '{ value: value["n"], (value["name"]): value["n"] }' < value.fval
+{abc:2,value:2}
+--
+
+$ fvi --write-format=compact '{ n: "abc".length, a: [1][0] }' < value.fval
+{a:1,n:3}
+--
+
+#
+# A parenthesized expression is an expression like any other, so the two forms
+# mean the same, and a parenthesized base may take steps.
+#
+
+$ fvi --write-format=compact \
+  '[value["n"], (value["n"])]; { a: value["n"], b: (value["n"]) }' < value.fval
+[2,2]
+{a:2,b:2}
+--
+
+$ fvi --write-format=compact \
+  '[(value["list"]).length, ((value))["n"]]' < value.fval
+[2,2]
+--
+
+#
+# Hole counts: an expression as it stands, or in parentheses, takes a positive
+# `int`, as a part there does. A literal count stays a literal hole run.
+#
+
+$ fvi --write-format=compact \
+  '[void * value["n"], 1]; [void * value["list"].length, void * (value["n"])]' \
+  < value.fval
+[void*2,1]
+[void*4]
+--
+
+$ fvi --write-format=compact \
+  '[void * "abc".length]; [void * [3][0]]; [void * 3]' < value.fval
+[void*3]
+[void*3]
+[void*3]
+--
+
+#
+# Instances: an array or record payload written directly is a literal like any
+# other, so its elements and values are expressions too.
+#
+
+$ fvi --write-format=compact \
+  '#T@1 [value["n"], 1]; #T@1 { r: value["rec"] }' < value.fval
+#T@1[2,1]
+#T@1{r:{a:1}}
+--
+
+#
+# Literal values with no steps make a literal value, not a construction: a
+# repeated key in one is a syntax error, and a construction may repeat a key.
+#
+
+$ fvi --write-format=compact \
+  '[1, "a", null, true, infinity, [2], { b: 3 }]' < value.fval
+[1,"a",null,true,infinity,[2],{b:3}]
+--
+
+$ fvi --write-format=compact \
+  '{ a: value["n"], a: 1 }; { a: 1, a: [1][0] }' < value.fval
+{a:1}
+{a:1}
+--
+
+#
+# Spread entries, holes, and expressions together.
+#
+
+$ fvi --write-format=compact \
+  '[value["list"], ...value["list"], void, value["list"][1]]' < value.fval
+[[7,8],7,8,void,8]
+--

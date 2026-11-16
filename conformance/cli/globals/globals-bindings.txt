@@ -199,8 +199,8 @@ $ fvi --no-read --arg-format=json --write-format=compact 'globals.args'
 # or FVJ1 (its tag is outside the tag syntax) and as JSON (as every instance
 # is), after the results before it, and written as an instance in the `debug`
 # form (its `argv` and `env` vary by runner, so these write pieces, and the
-# start of the whole through the shell). (A literal cannot contain a variable,
-# so `[globals]` is a syntax error rather than a value holding one.)
+# start of the whole through the shell). An array holding it, `[globals]`, is
+# the same error to write.
 #
 $ fvi --no-read '1; globals'
 1
@@ -254,10 +254,9 @@ exit 1
 $ fvi --no-read '[globals]'
 --
 stderr:
-fvi: Invalid expression: 1:2: Unexpected word: `globals`.
-Try `fvi --help`.
+fvi: Cannot write the instance tag `core.Globals` as FVAL1.
 --
-exit 2
+exit 1
 
 #
 # Hashing: as an instance. The hash itself depends on `env`, so only its

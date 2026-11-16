@@ -169,15 +169,16 @@ tag         ::= (component ".")+ component ("@" version)?
   `#"widget"`. ``). Such a tag is written quoted: `#"widget"(1)`.
 * The tag may be a [part](../flan/README.md#expressions), a parenthesized
   expression, followed by the payload in either form: `#(t)(1)` or
-  `#(t) [1]`. It takes a [`symbol`](symbol.md), whose string is the tag, and
+  `#(t) [1]`. The parentheses are required, since a word there is the tag
+  itself. It takes a [`symbol`](symbol.md), whose string is the tag, and
   any symbol will do: whether the tag is a type tag matters only when the
   value is written in a format that requires one.
 * The parentheses of the payload hold an expression, so `#Tag@1(value.length)`
   is a construction, built each time it is evaluated, except that an
   expression which is a literal with no steps is just that value:
   `#Tag@1(1)` is a value, as in FVAL1. An array or record payload written
-  directly is a literal with value positions of its own, `#Tag@1 [(value)]`,
-  in which a bare word is the syntax error it is in any literal.
+  directly is a literal with value positions of its own, each holding an
+  expression: `#Tag@1 [value]`, `#Tag@1 { size: value.length }`.
 * A step written after an instance applies to the instance, whichever form
   its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
   `#Bag@1 [1, 2][0]` is an error, since an instance has no bracket access.
@@ -193,7 +194,7 @@ Examples, which only a program can write:
 ```
 
 ```
-$ fvi '#Pair@1 { first: (value[0]), size: (value.size) }' <<<'[7, 8]'
+$ fvi '#Pair@1 { first: value[0], size: value.size }' <<<'[7, 8]'
 #Pair@1 {
   first: 7,
   size: 2

@@ -357,6 +357,38 @@ describe('construction', () => {
     expect(builder.length).toBe(0);
   });
 
+  test('the builder appends an array\'s elements and runs of holes as they are', () => {
+    const builder = new FabricArray.Builder();
+
+    builder.addHoles(1);
+    builder.addArray(build({ holes: 2 }, int(1), { holes: 3 }));
+    builder.addArray(build());
+    builder.addArray(build({ holes: 4 }));
+    builder.addArray(build(int(2), int(3)));
+    builder.addArray(build({ holes: MAX - 13 }));
+    expect(builder.length).toBe(MAX);
+
+    const array = builder.build();
+
+    expect(itemsOf(array)).toStrictEqual([
+      [0, { holes: 3 }], [3, '1'], [4, { holes: 7 }], [11, '2'], [12, '3'],
+      [13, { holes: MAX - 13 }]
+    ]);
+    expect(array.size).toBe(3);
+  });
+
+  test('the builder throws an argument error for an array that is not one or would pass the bound', () => {
+    const builder = new FabricArray.Builder();
+
+    expect(() => builder.addArray([int(1)])).toThrow(FabrivalArgumentError);
+    builder.addHoles(MAX - 1);
+    expect(() => builder.addArray(build(int(1), int(2))))
+      .toThrow(FabrivalArgumentError);
+    expect(builder.length).toBe(MAX - 1);
+    builder.addArray(build(int(1)));
+    expect(builder.length).toBe(MAX);
+  });
+
   test('the builder starts over after building', () => {
     const builder = new FabricArray.Builder();
 

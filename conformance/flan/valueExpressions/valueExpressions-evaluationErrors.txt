@@ -1,0 +1,57 @@
+#
+# Evaluation errors in expressions at value positions: the error names the
+# position and the expression's text as written, as for a part.
+#
+
+value.fval:
+{ list: [7, 8], name: "abc" }
+--
+
+$ fvi '[value["list"][5]]' < value.fval
+--
+stderr:
+fvi: stdin: In array element `value["list"][5]`: In step `[5]`: Index 5 out of range (length 2).
+--
+exit 1
+
+$ fvi '{ a: value["name"].payload }' < value.fval
+--
+stderr:
+fvi: stdin: In record value `value["name"].payload`: In step `.payload`: Cannot get `.payload` of a value of type `string`.
+--
+exit 1
+
+$ fvi '[[1, 2][5]]' < value.fval
+--
+stderr:
+fvi: stdin: In array element `[1, 2][5]`: In step `[5]`: Index 5 out of range (length 2).
+--
+exit 1
+
+$ fvi '[void * value["name"]]' < value.fval
+--
+stderr:
+fvi: stdin: In hole count `value["name"]`: Hole count must be a value of type `int`; got `string`.
+--
+exit 1
+
+$ fvi '[void * value["list"][0].type]' < value.fval
+--
+stderr:
+fvi: stdin: In hole count `value["list"][0].type`: Hole count must be a value of type `int`; got `symbol`.
+--
+exit 1
+
+$ fvi '[void * "x"]' < value.fval
+--
+stderr:
+fvi: stdin: In hole count `"x"`: Hole count must be a value of type `int`; got `string`.
+--
+exit 1
+
+$ fvi '[void * (value["list"][0] .type)]' < value.fval
+--
+stderr:
+fvi: stdin: In hole count `(value["list"][0] .type)`: Hole count must be a value of type `int`; got `symbol`.
+--
+exit 1

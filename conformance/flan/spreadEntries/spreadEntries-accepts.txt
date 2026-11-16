@@ -1,0 +1,239 @@
+#
+# Spread entries: `...` and an expression, among the entries of a record
+# literal or the elements of an array literal. A literal with one is a
+# construction. In a record, the spread's properties are entries at its place,
+# and the last entry for a key wins; in an array, the spread's elements and
+# holes are placed where it stands, as they are.
+#
+
+#
+# Records: the order of entries decides which value a key ends with.
+#
+
+$ fvi --no-read --write-format=compact \
+  '{ ...{ a: 1, b: 2 }, b: 3 }; { b: 3, ...{ a: 1, b: 2 } }'
+{a:1,b:3}
+{a:1,b:2}
+--
+
+$ fvi --no-read --write-format=compact \
+  '{ ...{ a: 1 }, ...{ a: 2, b: 2 } }; { ...{ a: 2, b: 2 }, ...{ a: 1 } }'
+{a:2,b:2}
+{a:1,b:2}
+--
+
+$ fvi --no-read --write-format=compact \
+  '{ ...{} }; { a: 1, ...{} }; { ...{}, ...{} }'
+{}
+{a:1}
+{}
+--
+
+record.fval:
+{ a: 1, b: 2 }
+--
+
+$ fvi --write-format=compact \
+  '{ ...value }; { ...value, ...value }; { ...value }.size' < record.fval
+{a:1,b:2}
+{a:1,b:2}
+2
+--
+
+#
+# The pairing with the `void` entry: a `void` entry after a spread removes the
+# spread's property, and one before it removes nothing the spread brings. A
+# record holds no `void`, so a spread never removes a property.
+#
+
+$ fvi --write-format=compact \
+  '{ ...value, a: void }; { a: void, ...value }' < record.fval
+{b:2}
+{a:1,b:2}
+--
+
+$ fvi --write-format=compact '{ ...value, a: void, b: void }' < record.fval
+{}
+--
+
+$ fvi --write-format=compact \
+  '{ a: 9, c: 3, ...value }; { ...value, a: 9, c: 3 }' < record.fval
+{a:1,b:2,c:3}
+{a:9,b:2,c:3}
+--
+
+$ fvi --write-format=compact \
+  '{ ...value, (value["a"].type.string): 1 }' < record.fval
+{a:1,b:2,int:1}
+--
+
+#
+# The expression after `...` is a base and its steps: a variable, a literal, or
+# a parenthesized expression, with any steps. Whitespace and comments may
+# follow the `...`.
+#
+
+nested.fval:
+{ inner: { x: 1 }, list: [{ y: 2 }] }
+--
+
+$ fvi --write-format=compact \
+  '{ ...value["inner"] }; { ...value["list"][0], z: 3 }; { ...(value) }' \
+  < nested.fval
+{x:1}
+{y:2,z:3}
+{inner:{x:1},list:[{y:2}]}
+--
+
+$ fvi --write-format=compact '{ ... /* c */ value["inner"], ... { w: 4 } }' \
+  < nested.fval
+{w:4,x:1}
+--
+
+#
+# Nested records, records in arrays, and an instance's record payload, written
+# directly or in parentheses.
+#
+
+$ fvi --write-format=compact \
+  '{ x: { ...value, c: 3 }, ...value }; [{ ...value }, { ...{} }]' \
+  < record.fval
+{a:1,b:2,x:{a:1,b:2,c:3}}
+[{a:1,b:2},{}]
+--
+
+$ fvi --write-format=compact \
+  '#Tag@1 { ...value, c: 3 }; #Tag@1({ ...value }); #(@Tag@2) { ...value }' \
+  < record.fval
+#Tag@1{a:1,b:2,c:3}
+#Tag@1{a:1,b:2}
+#Tag@2{a:1,b:2}
+--
+
+$ fvi --write-format=compact \
+  '#Unavailable@1 { ...{ reason: "pending" } }' < record.fval
+#Unavailable@1{reason:"pending"}
+--
+
+#
+# Arrays: elements and holes are placed as they are. A hole stays a hole, at
+# the start, at the end, or alone, and holes that come together across a
+# spread are one run, as adjacent holes always are.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[...[1, void, 2], ...[void, void], 3]; [...[void * 3]]'
+[1,void,2,void*2,3]
+[void*3]
+--
+
+$ fvi --no-read --write-format=compact '[void, ...[void], void]'
+[void*3]
+--
+
+$ fvi --no-read --write-format=debug:compact \
+  '[...[1, void, 2], ...[void, void], 3]; [...[void * 3]]'
+[1,void,2,void*2,3]
+[void*3]
+--
+
+$ fvi --no-read --write-format=debug:compact '[void, ...[void], void]'
+[void*3]
+--
+
+$ fvi --no-read \
+  '[...[void, 1, void], ...[void * 2, 2]]'
+[
+  void,
+  1,
+  void * 3,
+  2
+]
+--
+
+$ fvi --no-read --write-format=compact \
+  '[...[]]; [1, ...[], 2]; [...[], ...[void]]; [...[1], ...[2]]'
+[]
+[1,2]
+[void]
+[1,2]
+--
+
+holes.fval:
+[void, 1, void * 2]
+--
+
+$ fvi --write-format=compact \
+  '[...value]; [0, ...value]; [...value, 3]; [...value, ...value]' < holes.fval
+[void,1,void*2]
+[0,void,1,void*2]
+[void,1,void*2,3]
+[void,1,void*3,1,void*2]
+--
+
+$ fvi --write-format=debug:compact \
+  '[...value]; [0, ...value]; [...value, 3]; [...value, ...value]' < holes.fval
+[void,1,void*2]
+[0,void,1,void*2]
+[void,1,void*2,3]
+[void,1,void*3,1,void*2]
+--
+
+$ fvi --write-format=compact \
+  '[...value].length; [...value].size; [...value, ...value].size' < holes.fval
+4
+1
+2
+--
+
+#
+# A spread beside hole counts, literal and from a part, and beside parts.
+#
+
+$ fvi --write-format=compact \
+  '[void * 2, ...value, void * (value.length)]; [(value.size), ...value, (0)]' \
+  < holes.fval
+[void*3,1,void*6]
+[1,void,1,void*2,0]
+--
+
+#
+# Nested arrays, and an instance's array payload.
+#
+
+$ fvi --write-format=compact \
+  '[[...value], ...[[...value]]]; #Tag@1 [...value]; #Tag@1([...value, 1])' \
+  < holes.fval
+[[void,1,void*2],[void,1,void*2]]
+#Tag@1[void,1,void*2]
+#Tag@1[void,1,void*2,1]
+--
+
+pair.fval:
+#Pair@1 [1, 2]
+--
+
+$ fvi --write-format=compact \
+  '[...value.payload]; #(value.tag) [...value.payload, 3]' < pair.fval
+[1,2]
+#Pair@1[1,2,3]
+--
+
+$ fvi --no-read --write-format=compact '[...globals.args]; [1, ...globals.args]'
+[]
+[1]
+--
+
+#
+# A spread of a long run of holes copies the run, at no cost per hole.
+#
+
+long.fval:
+[void * 2000000000]
+--
+
+$ fvi --write-format=compact \
+  '[...value, 1, ...value]; [...value, ...value].length' < long.fval
+[void*2000000000,1,void*2000000000]
+4000000000
+--

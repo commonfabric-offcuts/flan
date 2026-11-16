@@ -1,5 +1,5 @@
 import { FabricInt } from '@this/data-model';
-import { FabrivalSyntaxError } from '@this/error';
+import { FabrivalArgumentError, FabrivalSyntaxError } from '@this/error';
 import { BaseTokenizer, CharStream, PunctuationSet } from '@this/lexer';
 import { IdentifierUtil, TagSyntax } from '@this/util';
 
@@ -12,7 +12,8 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
 /**
  * Tokenizer for ordinary value and expression syntax: punctuation, numbers,
  * strings (whose contents a composed `StringTokenizer` reads), words, and
- * symbols.
+ * symbols. The punctuation is FVAL's ({@link #PUNCTUATION}), unless the
+ * grammar gives a set of its own, as Flan's does to add `...`.
  *
  * A number token is scanned greedily and then classified; one that is not a
  * valid integer or float still comes back as a `number` token, with a `null`
@@ -44,6 +45,9 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /** @type {StringTokenizer} Tokenizer for string literals. */
   #stringTokenizer;
+
+  /** @type {PunctuationSet} The punctuation tokens this tokenizer makes. */
+  #punctuationSet;
 
   /**
    * @type {?number} The position of the token in a tag's place (right after
@@ -78,11 +82,21 @@ export class ValueTokenizer extends BaseTokenizer {
    * @param {CharStream} stream The stream to tokenize.
    * @param {?BaseTokenizer} [fallback] Tokenizer for text this one does not
    *   recognize; see {@link BaseTokenizer}.
+   * @param {PunctuationSet} [punctuationSet] The punctuation tokens to make:
+   *   {@link #PUNCTUATION_SET}, FVAL's, unless a grammar with more of them
+   *   gives its own.
    */
-  constructor(stream, fallback = null) {
+  constructor(stream, fallback = null,
+      punctuationSet = ValueTokenizer.PUNCTUATION_SET) {
     super(stream, fallback);
+
+    if (!(punctuationSet instanceof PunctuationSet)) {
+      throw FabrivalArgumentError.mustBe('punctuationSet', 'PunctuationSet');
+    }
+
     this.#whitespaceTokenizer = new WhitespaceTokenizer(stream);
     this.#stringTokenizer     = new StringTokenizer(stream);
+    this.#punctuationSet      = punctuationSet;
   }
 
   //
@@ -152,8 +166,7 @@ export class ValueTokenizer extends BaseTokenizer {
       return this._prot_token('word', null, isId);
     }
 
-    const punctuation =
-      this._prot_punctuation(ValueTokenizer.PUNCTUATION_SET);
+    const punctuation = this._prot_punctuation(this.#punctuationSet);
 
     if (punctuation !== null) {
       return punctuation;
