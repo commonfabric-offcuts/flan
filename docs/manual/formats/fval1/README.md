@@ -229,6 +229,12 @@ exponent      ::= ("e" | "E") sign? digits
 digits        ::= digit+
 
 string        ::= '"' stringChar* '"'
+stringChar    ::= plainChar | escape | continuation
+plainChar     ::= (any character but '"', "\", and an ASCII control
+                  character; a tab or a line break is allowed)
+escape        ::= "\" ("\" | '"' | "n" | "t" | "r" | "e")
+                | "\u{" hexDigit+ "}"           (a code point through 10ffff)
+continuation  ::= "\" (a line break)
 
 symbol        ::= "@" symbolName | "@" string
 symbolName    ::= identifier ("." identifier)*  (at most 10 identifiers)
@@ -271,8 +277,8 @@ Where each group's productions and rules are defined:
   `_` spacing, and leading zeros.
 * [`float`](../../data-model/float.md#fval1-syntax): the dot, exponents, `_`
   spacing, and the non-finite values.
-* [`string`](../../data-model/string.md#fval1-syntax): the characters a
-  `stringChar` may be, escapes, and continuations.
+* [`string`](../../data-model/string.md#fval1-syntax): the characters that
+  stand for themselves, what each escape means, and continuations.
 * [`symbol`](../../data-model/symbol.md#fval1-syntax): where an unquoted
   name ends.
 * [`blob`](../../data-model/blob.md#fval1-syntax): bases, digits, and

@@ -14,14 +14,21 @@ code unit.
 ## FVAL1 syntax
 
 ```
-string ::= '"' stringChar* '"'
+string       ::= '"' stringChar* '"'
+stringChar   ::= plainChar | escape | continuation
+plainChar    ::= (any character but '"', "\", and an ASCII control
+                 character; a tab or a line break is allowed)
+escape       ::= "\" ("\" | '"' | "n" | "t" | "r" | "e")
+               | "\u{" hexDigit+ "}"           (a code point through 10ffff)
+continuation ::= "\" (a line break)
 ```
 
 A string is a token: it is always double-quote-delimited, and everything between
 the quotes is content (whitespace included). Single-quote delimiters are not
 accepted.
 
-Each `stringChar` is one of:
+Each `stringChar` is one of the following; `hexDigit` is a hex digit of either
+case.
 
 * Any character other than `"`, `\`, and an ASCII control character, which
   stands for itself. This allows arbitrary Unicode content to be written
