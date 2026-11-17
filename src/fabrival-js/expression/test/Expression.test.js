@@ -32,14 +32,14 @@ describe('parse()', () => {
     [''],
     [';'],
     ['fval1: 1'],
-    ['[a_b]'],
+    ['[a@b]'],
     ['value.'],
     ['value['],
     ['value[1.5]'],
     ['value[a]'],
     ['value.1'],
     ['value 1'],
-    ['a_b'],
+    ['a@b'],
     ['value.1abc'],
     ['value[1 2]']
   ])('throws a syntax error for %s', (text) => {
@@ -53,7 +53,7 @@ describe('parse()', () => {
     ${'fval1: 1'} | ${'1:1: Format prefix `fval1:` is not allowed in an expression.'}
     ${'fval1:1'}  | ${'1:1: Format prefix `fval1:` is not allowed in an expression.'}
     ${'fval2: 1'} | ${'1:1: Format prefix `fval2:` is not allowed in an expression.'}
-    ${'[a_b]'}    | ${'1:2: Not an identifier: `a_b`.'}
+    ${'[a@b]'}    | ${'1:2: Not an identifier: `a@b`.'}
     ${'[Tag@1]'}  | ${'1:2: Not an identifier: `Tag@1`.'}
     ${'1.type'}   | ${'1:1: Invalid number: `1.type`.'}
     ${'[1e400]'}  | ${'1:2: Number out of range: `1e400`.'}
@@ -387,7 +387,9 @@ describe('record keys in the tag syntax', () => {
 
 describe('variables', () => {
   test.each([
-    ['value'], ['x'], ['value1'], ['v'], ['Value'], ['a1b2'], ['foo']
+    ['value'], ['x'], ['value1'], ['v'], ['Value'], ['a1b2'], ['foo'],
+    ['a_b'], ['_'], ['__'], ['_x'], ['_1'], ['x_'], ['a__b'], ['_true'],
+    ['true_'], ['__proto__']
   ])('parses %s as a variable', (name) => {
     const expression = Expression.parse(`${name}.type`);
 
@@ -414,15 +416,15 @@ describe('variables', () => {
   });
 
   test('a word which is not an identifier is a syntax error', () => {
-    expect(() => Expression.parse('a_b')).toThrow('Not an identifier: `a_b`.');
+    expect(() => Expression.parse('a@b')).toThrow('Not an identifier: `a@b`.');
     expect(() => Expression.parse('Tag@1')).toThrow('Not an identifier: `Tag@1`.');
   });
 
   test.each`
     text            | message
-    ${'a_.type'}    | ${'1:1: Not an identifier: `a_`.'}
+    ${'a@.type'}    | ${'1:1: Not an identifier: `a@`.'}
     ${'x@0'}        | ${'1:1: Not an identifier: `x@0`.'}
-    ${'(a1_b)'}     | ${'1:2: Not an identifier: `a1_b`.'}
+    ${'(_1@b)'}     | ${'1:2: Not an identifier: `_1@b`.'}
     ${'value; a@1'} | ${'1:8: Not an identifier: `a@1`.'}
   `('a word almost an identifier is a syntax error where it is written: $text', ({ text, message }) => {
     expect(() => Expression.parseList(text)).toThrow(message);
@@ -600,14 +602,38 @@ describe('method steps', () => {
       .toThrow(`1:7: Not an identifier: \`${name}n\`.`);
   });
 
+  test('a variable name of up to 100 characters may have `_` in it', () => {
+    const name  = `_${'_'.repeat(98)}x`;
+    const value = Fval1Parser.parseOne('[1]');
+
+    expect(name.length).toBe(100);
+    expect(Fval1Stringifier.stringify(Expression.parse(`${name}.type`)
+      .evaluate(Environment.EMPTY.with(name, value)), Fval1Stringifier.COMPACT))
+      .toBe('@array');
+    expect(() => Expression.parse(`_${name}`))
+      .toThrow(`1:1: Not an identifier: \`_${name}\`.`);
+    expect(() => Expression.parse(`value._${name}`))
+      .toThrow(`1:7: Not an identifier: \`_${name}\`.`);
+  });
+
   test.each`
     text                | message
-    ${'value.a_b'}      | ${'1:7: Not an identifier: `a_b`.'}
+    ${'value.a@b'}      | ${'1:7: Not an identifier: `a@b`.'}
     ${'value.Tag@1'}    | ${'1:7: Not an identifier: `Tag@1`.'}
     ${'value.x@0()'}    | ${'1:7: Not an identifier: `x@0`.'}
-    ${'value.type.a1_'} | ${'1:12: Not an identifier: `a1_`.'}
+    ${'value.type.a1@'} | ${'1:12: Not an identifier: `a1@`.'}
   `('a word almost an identifier after `.` is a syntax error: $text', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(message);
+  });
+
+  test.each`
+    text              | message
+    ${'value.a_b'}    | ${'In step `.a_b`: Cannot get `.a_b` of a value of type `array`.'}
+    ${'value._'}      | ${'In step `._`: Cannot get `._` of a value of type `array`.'}
+    ${'value._x()'}   | ${'In step `._x()`: Cannot call `._x()` on a value of type `array`.'}
+    ${'value.__proto__'} | ${'In step `.__proto__`: Cannot get `.__proto__` of a value of type `array`.'}
+  `('a getter or method name with `_` in it is a name like any other: $text', ({ text, message }) => {
+    expect(() => evaluate(text, '[1]')).toThrow(message);
   });
 
   test('resolves a method on the value, then checks the arity', () => {

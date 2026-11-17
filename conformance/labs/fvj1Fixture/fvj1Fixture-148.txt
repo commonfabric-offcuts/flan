@@ -1,24 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "FabricUnavailable,
-# example 3" (3-json-encoding.md section 3, `Unavailable@1`). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "FabricEpochNsec,
+# example 3" (3-json-encoding.md section 3, temporal quantities). Regenerate
+# with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Unavailable@1":{"reason":"syncing"}}
+fvj1:{"/EpochNsec@1":"_w"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.tag.string' < value.fvj1
-"instance"
-"Unavailable@1"
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value.payload["reason"]' < \
-  value.fvj1
-fvj1:"syncing"
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
+fvj1:{"/EpochNsec@1":"_w"}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Unavailable@1":{"reason":"syncing"}}
+fvj1:{"/EpochNsec@1":"_w"}
 --

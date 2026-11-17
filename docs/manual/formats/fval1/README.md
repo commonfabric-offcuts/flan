@@ -198,7 +198,8 @@ value         ::= null | undefined | boolean | int | float | string
                 | symbol | blob | hash | quant | array | record
                 | instance
 
-identifier    ::= alpha (alpha | digit)*        (at most 100 characters)
+identifier    ::= (alpha | "_") (alpha | digit | "_")*
+                                                (at most 100 characters)
 alpha         ::= "a" | ... | "z" | "A" | ... | "Z"
 digit         ::= "0" | ... | "9"
 wholeNumber   ::= "0" | nonzeroDigit digit*
@@ -208,7 +209,7 @@ tag           ::= component ("@" version)?      (at most 10 components)
                 | (component ".")+ component "@" version
 typeTag       ::= (component ".")* component    (at most 10 components)
                   "@" version
-component     ::= alpha (alpha | digit)*        (at most 100 characters)
+component     ::= identifier
 
 null          ::= "null"
 undefined     ::= "undefined"

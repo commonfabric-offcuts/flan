@@ -28,13 +28,14 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * after a call to {@link #expectTag}, which is how the parser marks a record
  * key's place.
  *
- * A `word` token whose text is an identifier (`@this/util`'s `IdentifierUtil`)
- * is flagged as one (`Token`'s `isIdentifier`), and no other token is. The scan
- * shows it at no cost: the word's first run is scanned without `_`, so the word
- * is one identifier exactly when nothing (no `_`, no `.` part, no `@` part)
- * follows that run, and its length is the distance the scan went. The parser
- * takes such a word as a record key or a tag without testing its text again;
- * only other words reach `TagSyntax`.
+ * A word begins with an ASCII letter or `_`, the characters an identifier
+ * (`@this/util`'s `IdentifierUtil`) begins with. A `word` token whose text is
+ * an identifier is flagged as one (`Token`'s `isIdentifier`), and no other
+ * token is. The scan shows it at no cost: the word is one identifier exactly
+ * when nothing (no `.` part, no `@` part) follows its first run of word
+ * characters, and its length is the distance the scan went. The parser takes
+ * such a word as a record key or a tag without testing its text again; only
+ * other words reach `TagSyntax`.
  */
 export class ValueTokenizer extends BaseTokenizer {
   /**
@@ -158,7 +159,7 @@ export class ValueTokenizer extends BaseTokenizer {
       return this.#scanSymbol();
     } else if (ValueTokenizer.#isNumberStart(c, stream)) {
       return this._prot_token('number', this.#scanNumber());
-    } else if (ValueTokenizer.#isLetter(c)) {
+    } else if (ValueTokenizer.#isLetter(c) || (c === '_')) {
       const isRun = this.#scanWordRest(isTag);
       const isId  = isRun
         && ((stream.position - stream.tokenStart) <= IdentifierUtil.MAX_LENGTH);
@@ -241,28 +242,18 @@ export class ValueTokenizer extends BaseTokenizer {
    * are part of the word). A `.` not followed by a word character, or
    * anywhere but in a tag, is not part of the word.
    *
-   * We scan the first run in two steps, letters and digits first and then the
-   * rest of the word characters if a `_` follows, so that the scan shows
-   * whether the word is a single run of letters and digits.
-   *
    * @param {boolean} isTag Whether the word is in a tag's place, where it may
    *   be hierarchical.
-   * @returns {boolean} Whether the word is a single run of ASCII letters and
-   *   digits: no `_`, and no `.` or `@` part.
+   * @returns {boolean} Whether the word is a single run of word characters:
+   *   no `.` or `@` part.
    */
   #scanWordRest(isTag) {
     const stream = this._prot_stream;
     let   isRun  = true;
 
-    stream.skipRun(ValueTokenizer.#ALPHANUMERIC_RUN_REGEX);
+    stream.skipRun(ValueTokenizer.#WORD_RUN_REGEX);
 
     let c = stream.peek();
-
-    if (c === '_') {
-      isRun = false;
-      stream.skipRun(ValueTokenizer.#WORD_RUN_REGEX);
-      c = stream.peek();
-    }
 
     while (isTag && (c === '.')
         && ValueTokenizer.#isWordChar(stream.peek(1))) {
@@ -312,7 +303,7 @@ export class ValueTokenizer extends BaseTokenizer {
 
     // A name that is an identifier, as the scan shows, is in the unquoted
     // form without testing it again.
-    if (isRun && ValueTokenizer.#isLetter(first)
+    if (isRun && (ValueTokenizer.#isLetter(first) || (first === '_'))
         && (name.length <= IdentifierUtil.MAX_LENGTH)) {
       return this._prot_token('symbol', name);
     }
@@ -352,12 +343,6 @@ export class ValueTokenizer extends BaseTokenizer {
 
   /** @type {RegExp} Run regex for the characters that can be in a number. */
   static #NUMBER_RUN_REGEX = /[0-9A-Za-z_.+-]*/y;
-
-  /**
-   * @type {RegExp} Run regex for ASCII letters and digits, the "word"
-   * characters other than `_`.
-   */
-  static #ALPHANUMERIC_RUN_REGEX = /[0-9A-Za-z]*/y;
 
   /** @type {RegExp} Run regex for "word" characters. */
   static #WORD_RUN_REGEX = /[0-9A-Za-z_]*/y;
@@ -470,7 +455,6 @@ export class ValueTokenizer extends BaseTokenizer {
 
     return true;
   }
-
 
   /**
    * Indicates whether a character is an ASCII letter.

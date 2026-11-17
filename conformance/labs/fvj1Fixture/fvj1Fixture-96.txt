@@ -1,19 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "object escape over
-# the empty record" (3-json-encoding.md section 6). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "hash under an
+# algorithm tag with a name of 100 characters" (1-fabric-values.md section
+# 1.4.9). Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/object":{}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.size' < value.fvj1
-"record"
-0
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN@1"}}
 --

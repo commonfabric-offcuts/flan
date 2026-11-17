@@ -29,14 +29,15 @@ the digits, and these rules for the base and the digits are a hash's too.
   its `#`. The hex base is the prefix of a hex [`int`](int.md#fval1-syntax)
   literal; base64, for which number literals have no prefix, has a word
   instead.
-* A tag begins with a letter, so a `#` followed by a digit begins no tag,
-  and anything there other than the base `0x` is a syntax error, reported as
-  an invalid tag: `#0X[01]` is ``Invalid tag: `0X`.``, and `#0b[01]` and
-  `#0o[01]` are errors too.
+* A tag begins with a letter or `_`, so a `#` followed by a digit begins no
+  tag, and anything there other than the base `0x` is a syntax error,
+  reported as an invalid tag: `#0X[01]` is ``Invalid tag: `0X`.``, and
+  `#0b[01]` and `#0o[01]` are errors too.
 * The word `base64` begins a base only as itself: any other word after a `#`
-  (`#Base64`, `#base64s`, and `#base64@1` too) is an instance's tag. `#base64`
-  followed by anything other than a `[` (after any whitespace and comments) is
-  a syntax error: `#base64(AQ)` is ``Unexpected token `(`; expected `[`.``.
+  (`#Base64`, `#base64s`, `#base64_x`, and `#base64@1` too) is an instance's
+  tag. `#base64` followed by anything other than a `[` (after any whitespace
+  and comments) is a syntax error: `#base64(AQ)` is
+  ``Unexpected token `(`; expected `[`.``.
 * Whitespace and comments between the base and the `[` are optional, as
   between an instance's tag and its bracket: `#0x[01]` and `#0x [01]` are
   the same.

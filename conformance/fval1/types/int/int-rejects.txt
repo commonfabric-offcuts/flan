@@ -42,7 +42,7 @@ _1
 $ fvi --read-format=fval1:whole-file < reject-4.fval
 --
 stderr:
-fvi: stdin:1:1: Unexpected character: `_`.
+fvi: stdin:1:1: Unexpected word: `_1`.
 --
 exit 1
 

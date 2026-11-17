@@ -1,0 +1,61 @@
+#
+# Expected differences for making `_` an identifier character, in FVAL1 and
+# Flan alike: an identifier is `(alpha | "_") (alpha | digit | "_")*`, and so
+# is each component of a tag, in FVJ1 too. Run against the build before the
+# change, on the suite of either tree:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --expect=src/tester/diff/examples/underscore.txt
+#
+# Every input in scope has a `_` that is not between two digits (a `_` between
+# digits is a number's spacing, which is unchanged). The baseline's error for
+# each is the one it gave for `_` in an identifier's place: `_` as a character
+# that begins no token, or a key, symbol, or tag whose quoted text has a `_`;
+# in FVJ1, a reserved key or a `Hash@1` state's tag with `_` in it.
+#
+
+#
+# A key or symbol name with `_` in it that fits the unquoted syntax, which the
+# baseline wrote quoted, is written unquoted.
+#
+underscore-key-written-unquoted: s/"(?=[^"]*_)((?:[A-Za-z_][A-Za-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*(?:@[1-9][0-9]*)?)"(?=:)/$1/g
+underscore-symbol-written-unquoted: s/@"(?=[^"]*_)((?:[A-Za-z_][A-Za-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*(?:@[1-9][0-9]*)?)"/@$1/g
+
+#
+# A text the baseline took to have `_` in an identifier's place, and reported
+# for it, now reads.
+#
+expect underscore-input-now-reads
+  input: /(?<![0-9])_|_(?![0-9])/
+  status: failure to success
+  baseline stderr: /^fvi: stdin:\d+:\d+: (Unexpected character: `_`|Invalid (record key|symbol|tag): `[^`]*_[^`]*`)\.\n$/
+
+#
+# The same texts, where the tree reports another error: a word that begins
+# with `_` where a value is required, an instance tag with no version, a tag
+# with a bad version, a key outside the tag syntax for another reason, or a
+# value read fine that this mode cannot write or hash (JSON has no form for
+# it, FVJ1 none for a `quant` of that unit, SHA-256 hashes only a `blob`).
+#
+expect underscore-input-other-error
+  input: /(?<![0-9])_|_(?![0-9])/
+  status: both fail
+  baseline stderr: /^fvi: stdin:\d+:\d+: (Unexpected character: `_`|Invalid (record key|symbol|tag): `[^`]*_[^`]*`)\.\n$/
+  tree stderr: /^fvi: stdin(:\d+:\d+)?: (Unexpected word: `_|Instance tag `[^`]*` is outside the FVAL1 type tag syntax\.|Invalid (record key|tag version): `|Cannot write a value of type `|Cannot write a `quant` with the unit `[^`]*_|In step `\.hashUsing\(@sha256\)`: Cannot hash )/
+
+#
+# An FVJ1 text whose instance tag or `Hash@1` state's tag has `_` in it, which
+# the baseline reported as outside the tag syntax, now reads; or, where this
+# mode cannot write or hash the value read (JSON has no form for it, SHA-256
+# hashes only a `blob`), fails with that error.
+#
+expect underscore-fvj1-tag-now-reads
+  input: /"\/[^"]*_[^"]*@[1-9]|"tag":"[^"]*_/
+  status: failure to success
+  baseline stderr: /^fvi: stdin:\d+:\d+: (Reserved key `\/[^`]*_[^`]*` is not a type tag|Bad state for `Hash@1`: `tag` is outside the tag syntax)\.\n$/
+
+expect underscore-fvj1-tag-other-error
+  input: /"\/[^"]*_[^"]*@[1-9]|"tag":"[^"]*_/
+  status: both fail
+  baseline stderr: /^fvi: stdin:\d+:\d+: (Reserved key `\/[^`]*_[^`]*` is not a type tag|Bad state for `Hash@1`: `tag` is outside the tag syntax)\.\n$/
+  tree stderr: /^fvi: stdin: (Cannot write a value of type `|In step `\.hashUsing\(@sha256\)`: Cannot hash )/

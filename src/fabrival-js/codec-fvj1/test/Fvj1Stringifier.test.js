@@ -72,7 +72,7 @@ describe('Fvj1Stringifier.stringify()', () => {
       ['#"object"(1)', 'object'], ['#"hole"(1)', 'hole'],
       ['#"Abc@0"(1)', 'Abc@0'], ['#core.Globals(1)', 'core.Globals'],
       ['#a.widget(1)', 'a.widget'],
-      ['#sys.Boop(1)', 'sys.Boop'], ['#"sys_x.Boop@1"(1)', 'sys_x.Boop@1'],
+      ['#sys.Boop(1)', 'sys.Boop'], ['#"sys$x.Boop@1"(1)', 'sys$x.Boop@1'],
       ['#"sys..Boop@1"(1)', 'sys..Boop@1'], ['#".Boop@1"(1)', '.Boop@1'],
       ['#"Abc@12345678901"(1)', 'Abc@12345678901'],
       [`#"${'a'.repeat(101)}@1"(1)`, `${'a'.repeat(101)}@1`]
@@ -81,6 +81,22 @@ describe('Fvj1Stringifier.stringify()', () => {
       const error = thrownBy(() => Fvj1Stringifier.stringify(value));
       expect(error).toBeInstanceOf(FabrivalRuntimeError);
       expect(error.message).toBe(`Cannot write the instance tag \`${tag}\` as FVJ1.`);
+    }
+  });
+
+  test('writes an instance or a hash whose tag has `_` in it, as any other', () => {
+    for (const tag of [
+      'a_b@1', '_x@1', '_@1', 'x__y@1', 'A.b_c.D_@2', '_sys.beep_x.Boop_@1',
+      'sys_x.Boop@1'
+    ]) {
+      expect(Fvj1Stringifier.stringify(Fval1Parser.parseOne(`#${tag}(1.)`)))
+        .toBe(`fvj1:{"/${tag}":1}`);
+    }
+
+    for (const tag of ['my_hash', '_', '_x.y_@1']) {
+      expect(Fvj1Stringifier.stringify(
+        Fval1Parser.parseOne(`#base64[${tag}: AQ]`)))
+        .toBe(`fvj1:{"/Hash@1":{"hash":"AQ","tag":"${tag}"}}`);
     }
   });
 

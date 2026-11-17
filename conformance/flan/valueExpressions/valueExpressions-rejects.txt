@@ -9,10 +9,10 @@ null.fval:
 null
 --
 
-$ fvi '[a_b]' < null.fval
+$ fvi '[a@b]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:2: Not an identifier: `a_b`.
+fvi: Invalid expression: 1:2: Not an identifier: `a@b`.
 Try `fvi --help`.
 --
 exit 2

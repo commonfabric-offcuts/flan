@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "FabricUnavailable,
-# example 2" (2-hash-byte-format.md section 4.18). Regenerate with
+# Generated from the labs hash conformance fixture, entry "FabricKeyPair,
+# example 2" (2-hash-byte-format.md section 4.17). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Unavailable@1":{"reason":"pending"}}
+fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":{"/Bytes@1":"Bwg"},"publicKey":{"/Bytes@1":"BQY"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:vBhF-aVL8hbZAV146bGaKlLKGP8h7PbcjYUZv8GlSXU]
-#base64[fid1:vBhF-aVL8hbZAV146bGaKlLKGP8h7PbcjYUZv8GlSXU]
+#base64[fid1:l-pfALYbcu0zIOOzLczzlf24aIu7JNBw7G8nR5kckUI]
+#base64[fid1:l-pfALYbcu0zIOOzLczzlf24aIu7JNBw7G8nR5kckUI]
 --

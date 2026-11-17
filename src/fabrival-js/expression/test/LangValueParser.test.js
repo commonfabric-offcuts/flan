@@ -153,7 +153,14 @@ describe('LangValueParser', () => {
     ${'#quants(1)'}           | ${'quants'}
     ${'#Base64[AA]'}          | ${'Base64'}
     ${'#base64s(1)'}          | ${'base64s'}
+    ${'#_x(1)'}               | ${'_x'}
+    ${'#_ [1]'}               | ${'_'}
+    ${'#a_b(1)'}              | ${'a_b'}
+    ${'#base64_x[AQ]'}        | ${'base64_x'}
+    ${'#base64_[AQ]'}         | ${'base64_'}
+    ${'#quant_[x: 1]'}        | ${'quant_'}
     ${`#${'a'.repeat(100)}`}  | ${'a'.repeat(100)}
+    ${`#_${'_'.repeat(99)}`}  | ${'_'.repeat(100)}
   `('throws a syntax error for an unquoted instance tag that is an identifier: $text', ({ text, tag }) => {
     const message =
       `1:2: \`#${tag}\` is not a form Flan has: for the instance tag \`${tag}\`, write \`#"${tag}"\`.`;
@@ -172,6 +179,8 @@ describe('LangValueParser', () => {
     ${'#base64 [a.b@0: AA]'} | ${'1:10: Invalid tag version: `a.b@0`.'}
     ${'#base64 [a@01: AA]'}  | ${'1:10: Invalid tag version: `a@01`.'}
     ${'#Abc@(1)'}            | ${'1:2: Invalid tag version: `Abc@`.'}
+    ${'#a.1_(1)'}            | ${'1:2: Invalid tag: `a.1_`.'}
+    ${'#_x@0(1)'}            | ${'1:2: Invalid tag version: `_x@0`.'}
   `('still throws a syntax error for a malformed unquoted tag: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FabrivalSyntaxError);

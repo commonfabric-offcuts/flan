@@ -1,23 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "slash key that is a
-# tag with a prefix, over a literal" (3-json-encoding.md section 6, encoder
-# dispatch). Regenerate with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "hash under the
+# algorithm tag "_"" (1-fabric-values.md section 1.4.9). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/quote":{"/sys.Boop@1":1}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"_"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.type.string; value.size' < value.fvj1
-"record"
-1
---
-
-$ fvi --read-format=fvj1 --write-format=fvj1 'value["/sys.Boop@1"]' < value.fvj1
-fvj1:1
+$ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"_"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/quote":{"/sys.Boop@1":1}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"_"}}
 --

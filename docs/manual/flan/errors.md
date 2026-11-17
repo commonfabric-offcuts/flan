@@ -53,9 +53,9 @@ ordinary syntax are:
 * A string: from `"` through the matching `"`. Its contents are tokenized as
   runs of ordinary characters, escape sequences, and line continuations, so an
   invalid escape is located at its backslash.
-* A word: the longest run of letters, digits, and `_` starting with a letter,
-  optionally continued by one `@` and more word characters (an instance tag
-  with a version is one word).
+* A word: the longest run of letters, digits, and `_` starting with a letter
+  or `_`, optionally continued by one `@` and more word characters (an
+  instance tag with a version is one word). So `_1` is a word, not a number.
 * A symbol: `@` immediately followed by a string, or by a word with the
   continuation an unquoted tag has: each `.` that a word character follows,
   with the run after it, and then one `@` and more word characters
@@ -247,10 +247,10 @@ Each of these is located at the start of the offending token.
   expected.
 * `Not an identifier: `<word>`.` -- A word where an identifier is required
   (after `.` or as a variable in an expression) but which does not fit the
-  identifier syntax, such as `1abc` or `abc@1`. (After `.`, a string literal is
-  the way to write such a name.)
+  identifier syntax, such as `abc@1`, `a@b`, or a word of more than 100
+  characters. (After `.`, a string literal is the way to write such a name.)
 * `Invalid symbol: `@<name>`.` -- An unquoted symbol whose name is not a
-  `.`-joined sequence of identifiers, such as `@1abc`, `@a.1`, or `@a_b`.
+  `.`-joined sequence of identifiers, such as `@1abc`, `@a.1`, or `@1_`.
   Located just past the `@`.
 * `Invalid symbol version: `@<name>`.` -- An unquoted symbol whose
   `@<version>` is not a decimal integer of at least 1 with no leading zero,
@@ -267,10 +267,11 @@ Each of these is located at the start of the offending token.
   objects have the same message, [below](#json-syntax-errors).
 * `Invalid tag: `<word>`.` -- An unquoted instance or hash tag, or `quant`
   unit (for an instance or a unit, a word or number token; for a hash, the
-  first run inside the brackets, which a `:` follows) whose name is not a `.`-joined sequence of
-  identifiers, such as `a.1`, `x-y`, or, for a hash, a run of digits written
-  before a `:` (`#0x[01:02]`). Also a `#` followed by a decimal digit, which
-  begins a [`blob`](../data-model/blob.md#fval1-syntax) or
+  first run inside the brackets, which a `:` follows) whose name is not a
+  `.`-joined sequence of identifiers, such as `a.1` or `a.1_`, or, for a
+  hash, `x-y` or a run of digits written before a `:` (`#0x[01:02]`). Also a
+  `#` followed by a decimal digit, which begins a
+  [`blob`](../data-model/blob.md#fval1-syntax) or
   [`hash`](../data-model/hash.md#fval1-syntax) value in hex, with something
   other than its base `0x` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there `<word>`
   is the run of letters, digits, and `_` after the `#`, located just past the

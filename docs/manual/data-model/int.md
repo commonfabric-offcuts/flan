@@ -37,7 +37,10 @@ An `int` literal is a token: no whitespace is allowed inside it.
 * `_` is accepted in the middle of a number (for spacing), but not at the start
   or the end. It is allowed directly after a `0x` or `0b` prefix (`0x_ff`), but
   the prefix must still be followed by at least one digit (`0x_` is a syntax
-  error).
+  error). After a sign, `_` is at the start (`-_1` is a syntax error). A text
+  that begins with `_` is no number at all, but an
+  [identifier](README.md#identifiers): `_1` and `_1_000` are words, which are
+  a syntax error where a value is required.
 
 Examples:
 

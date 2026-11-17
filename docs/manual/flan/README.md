@@ -104,18 +104,19 @@ An expression is a **base** followed by zero or more **steps**. The names in
 backticks below are those of the [grammar](#grammar) at the end of this page.
 
 * A `variable` is an [identifier](../data-model/README.md#identifiers) (a
-  letter followed by letters and digits), which names a binding in the
-  environment the expression is evaluated in. Which names are bound is the
-  evaluating context's business: `fvi` binds `value` to the value that was read
-  (not with `--no-read`) and [`globals`](../runtime/globals.md) to what the host
-  provides, as its [manual](../fvi/README.md#expressions) describes. The words
-  the value syntax reserves (`true`, `false`, `null`, `undefined`, `infinity`,
-  `nan`, and `void`) are never variables: the first six are literals, and `void`
+  letter or `_` followed by letters, digits, and `_`, such as `value`, `x_1`,
+  or `_`), which names a binding in the environment the expression is
+  evaluated in. Which names are bound is the evaluating context's business:
+  `fvi` binds `value` to the value that was read (not with `--no-read`) and
+  [`globals`](../runtime/globals.md) to what the host provides, as its
+  [manual](../fvi/README.md#expressions) describes. The words the value syntax
+  reserves (`true`, `false`, `null`, `undefined`, `infinity`, `nan`, and
+  `void`) are never variables: the first six are literals, and `void`
   is not a value at all, but syntax of two compound literals: an array
   [hole](../data-model/array.md#fval1-syntax), and a record's
   [`void` entry](../data-model/record.md#flan-syntax). Anywhere a value is
   expected, `void` is a syntax error. A word which is not an identifier
-  (`a_b`, `Tag@1`) is a syntax error.
+  (`Tag@1`, `a@b`) is a syntax error.
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the
   `fval1:` format prefix (writing one is a syntax error). The value syntax here

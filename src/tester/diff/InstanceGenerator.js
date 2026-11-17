@@ -56,14 +56,16 @@ export class InstanceGenerator extends BaseGenerator {
     for (const text of [
       '#Foo@1(1)', '#Foo@1 [1, 2]', '#Foo@1 {a: 1}', '#Foo@1({})',
       '#com.example.Thing@2 {a: #Bar@1(null)}', '#EpochNsec@2(0)',
-      '#Foo@4294967295(0)'
+      '#Foo@4294967295(0)', '#a_b@1(1)', '#_@1(1)', '#_x.y_@2 [1]',
+      '#A.b_c.D_@2 {a_b: @_}'
     ]) {
       result.push(this._prot_item('instance', text));
     }
 
     for (const text of [
       '#Foo(1)', '#Foo@0(1)', '#Foo@1', '#Foo@1 1', '#"Foo@1"(1)',
-      '#1Foo@1(1)', '#Foo@1(1, 2)'
+      '#1Foo@1(1)', '#Foo@1(1, 2)', '#_x(1)', '#_x@0(1)', '#base64_x[AQ]',
+      '#quant_[x: 1]'
     ]) {
       result.push(this._prot_item('error', text));
     }
@@ -73,7 +75,8 @@ export class InstanceGenerator extends BaseGenerator {
 
   /** @override */
   _impl_seeded(random) {
-    const tag  = random.pick(['Foo@1', 'com.example.Thing@2', 'KeyPair@1']);
+    const tag  = random.pick(
+      ['Foo@1', 'com.example.Thing@2', 'KeyPair@1', 'my_ns.Foo_@1']);
     const sign = random.pick(['', '-']);
 
     return this._prot_item('instance',

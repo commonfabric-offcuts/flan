@@ -97,14 +97,21 @@ Each type's page has the same five sections, in the same order:
 
 ### Identifiers
 
-An **identifier** is a non-empty sequence of ASCII-alphanumeric characters of
-length up to 100, which must start with an alpha (non-numeric) character.
+An **identifier** is a non-empty sequence of ASCII letters, digits, and `_`,
+of length up to 100, which must start with a letter or `_` (not a digit).
 
 ```
-identifier ::= alpha (alpha | digit)*        (at most 100 characters)
+identifier ::= (alpha | "_") (alpha | digit | "_")*   (at most 100 characters)
 alpha      ::= "a" | ... | "z" | "A" | ... | "Z"
 digit      ::= "0" | ... | "9"
 ```
+
+A `_` is an identifier character on the same terms as a letter: an identifier
+may start or end with `_`, have several in a row, or be nothing but `_`. So
+`a`, `florp2`, `a_b`, `_x`, `x_`, `a__b`, and `_` are identifiers, while `1a`,
+`1_`, and `a-b` are not. The `_` counts toward the length limit like any other
+character. A word the value syntax reserves, such as `true`, is an identifier
+too, and so is one with `_` added, such as `_true` or `true_`.
 
 An identifier is a token: it cannot contain whitespace or comments.
 
@@ -144,16 +151,17 @@ interchange formats, `(<prefix>.)*<name>(@<version>)?`:
 tag       ::= component ("@" version)?                (at most 10 components)
             | (component ".")+ component "@" version
 typeTag   ::= (component ".")* component "@" version  (at most 10 components)
-component ::= alpha (alpha | digit)*                  (at most 100 characters)
+component ::= identifier
 ```
 
-* Each prefix and the name is a **component**: an ASCII letter followed by
-  ASCII letters and digits, in any case. The version is a
+* Each prefix and the name is a **component**: an
+  [identifier](#identifiers), an ASCII letter or `_` followed by ASCII
+  letters, digits, and `_`, in any case. The version is a
   [version](#minimal-whole-numbers), a whole number of at least 1 in minimal
   form.
 * The version is optional on a tag with no prefix, and required on one with a
-  prefix: `fid1`, `sha256`, `Donut@2`, and `com.example.Digest@2` are tags,
-  while `com.example.Digest` is not.
+  prefix: `fid1`, `sha256`, `my_hash`, `Donut@2`, `_x@1`, and
+  `com.example.Digest@2` are tags, while `com.example.Digest` is not.
 * A **type tag** is a tag with a version, whatever its prefixes: `Donut@2`,
   `widget@1`, `quote@1`, and `com.example.Widget@2` are type tags, while
   `Widget`, `widget`, and `fid1` are not. An instance's tag is a type tag; a
@@ -196,9 +204,8 @@ unquoted key is one token like any other tag.
 ### Tags in interchange
 
 The Common Fabric `labs` project's data model defines both syntaxes above,
-and sets conventions for the tags that travel between implementations. The
-conventions are not syntax: a reader sorts tags by syntax alone, and treats a
-tag that departs from a convention like any other.
+and sets conventions for the tags that travel between implementations. The conventions are not syntax: a reader sorts tags by syntax
+alone, and treats a tag that departs from a convention like any other.
 
 * Its interchange formats, FVAL1 and [FVJ1](../formats/fvj1.md), carry an
   instance's tag only if it is a type tag, and a hash's algorithm tag only if
@@ -206,7 +213,9 @@ tag that departs from a convention like any other.
   is an error, and so is reading one.
 * The name of a type tag starts with a capital letter, as in `Bytes@1` and
   `com.example.Widget@2`. This is convention, not syntax: `widget@1` is a
-  type tag like any other.
+  type tag like any other. The convention gives a leading `_` no meaning of
+  its own: `_Widget@1` and `_widget@1` are type tags like any other, and the
+  `_` marks nothing about either.
 * A tag with no prefix is reserved for what the data model's own
   specifications define: the types they define, whose type tags are
   versioned (`Bytes@1`, `Map@1`), and the names they give without a version,

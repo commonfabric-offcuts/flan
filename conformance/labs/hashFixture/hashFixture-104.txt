@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "link with a path and
-# a space" (2-hash-byte-format.md section 4.14). Regenerate with
+# Generated from the labs hash conformance fixture, entry "unknown value
+# preserving a link" (1-fabric-values.md section 6.7). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Link@1":{"id":"of:fid1:ccc","path":["a","1"],"space":"did:x"}}
+fvj1:{"/Link@1":{"id":"of:fid1:ccc"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:TYGqDbLo3kRqzJU3l5qVYIBBGOO8L2ZuHzQ91_Ki7x8]
-#base64[fid1:TYGqDbLo3kRqzJU3l5qVYIBBGOO8L2ZuHzQ91_Ki7x8]
+#base64[fid1:9NTVRIiLQF7rEdQYUJCCbZ5-H6lvypC2BNTimmIYnz0]
+#base64[fid1:9NTVRIiLQF7rEdQYUJCCbZ5-H6lvypC2BNTimmIYnz0]
 --

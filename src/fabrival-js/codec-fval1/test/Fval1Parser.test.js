@@ -122,7 +122,9 @@ describe('parseOne()', () => {
   test('keeps `__proto__` as an ordinary record key', () => {
     const record = Fval1Parser.parseOne('{ "__proto__": 1, constructor: 2 }');
     expect([...record.keys()]).toStrictEqual(['__proto__', 'constructor']);
-    expect(compact('{ "__proto__": 1 }')).toBe('{"__proto__":1}');
+    expect(compact('{ "__proto__": 1 }')).toBe('{__proto__:1}');
+    expect(Fval1Parser.parseOne('{ __proto__: 1 }')
+      .equals(Fval1Parser.parseOne('{ "__proto__": 1 }'))).toBe(true);
   });
 
   test('reads a tag in its syntax as the symbol of itself', () => {
@@ -137,6 +139,21 @@ describe('parseOne()', () => {
     expect(tagOf('#base64 [a.b@1: AA]')).toBe('a.b@1');
     expect(tagOf(`#${'x'.repeat(100)}@1(1)`))
       .toBe(`${'x'.repeat(100)}@1`);
+    expect(tagOf('#a_b@1(1)')).toBe('a_b@1');
+    expect(tagOf('#_@1(1)')).toBe('_@1');
+    expect(tagOf('#A.b_c.D_@2 [1]')).toBe('A.b_c.D_@2');
+    expect(tagOf('#base64 [my_hash: AA]')).toBe('my_hash');
+    expect(tagOf('#0x [_: 00]')).toBe('_');
+    expect(compact('#quant[si.meter_x@1: 1]')).toBe('#quant[si.meter_x@1:1]');
+    expect(tagOf(`#_${'_'.repeat(99)}@1(1)`)).toBe(`${'_'.repeat(100)}@1`);
+  });
+
+  test('reads a key, a symbol, or a tag with `_` in it, as an identifier', () => {
+    expect(Fval1Parser.parseOne('{ _: 1, a_b: @_x, _1: @_x.y_@1 }')
+      .equals(Fval1Parser.parseOne('{ "_": 1, "a_b": @"_x", "_1": @"_x.y_@1" }')))
+      .toBe(true);
+    expect(compact('{ _: 1, a_b: @_x, _1: @_x.y_@1 }'))
+      .toBe('{_:1,_1:@_x.y_@1,a_b:@_x}');
   });
 
   test.each`
@@ -154,6 +171,10 @@ describe('parseOne()', () => {
     ${'#0x ["fid1": 01]'}        | ${'1:6: Hash tag `"fid1"` is outside the FVAL1 tag syntax.'}
     ${'#base64 [a.b: AA]'}       | ${'1:10: Hash tag `a.b` is outside the FVAL1 tag syntax.'}
     ${'[#x.y(1)]'}               | ${'1:3: Instance tag `x.y` is outside the FVAL1 type tag syntax.'}
+    ${'#_x(1)'}                  | ${'1:2: Instance tag `_x` is outside the FVAL1 type tag syntax.'}
+    ${'#base64_x[AA]'}           | ${'1:2: Instance tag `base64_x` is outside the FVAL1 type tag syntax.'}
+    ${'#quant_[x: 1]'}           | ${'1:2: Instance tag `quant_` is outside the FVAL1 type tag syntax.'}
+    ${'#base64 [_x.y: AA]'}      | ${'1:10: Hash tag `_x.y` is outside the FVAL1 tag syntax.'}
   `('throws a syntax error for $text, a tag outside its FVAL1 syntax', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(message);
     expect(() => Fval1Parser.parseOne(text)).toThrow(FabrivalSyntaxError);

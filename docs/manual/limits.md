@@ -19,7 +19,7 @@ and points to where it is defined or where it comes from.
 
 | Limit | Defined in |
 |-------|------------|
-| An identifier is 1 to 100 characters: an ASCII letter, then ASCII letters and digits. | [Identifiers](./data-model/README.md#identifiers) |
+| An identifier is 1 to 100 characters: an ASCII letter or `_`, then ASCII letters, digits, and `_`. | [Identifiers](./data-model/README.md#identifiers) |
 | A tag has at most 10 components, the prefixes and the name counted together. | [Tags](./data-model/README.md#tags) |
 | Each component of a tag is at most 100 characters, the identifier limit. | [Tags](./data-model/README.md#tags) |
 | A version is a whole number of at least 1, in minimal form, of at most 10 digits. | [Minimal whole numbers](./data-model/README.md#minimal-whole-numbers), [Tags](./data-model/README.md#tags) |

@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "record keys that read
-# as integers" (2-hash-byte-format.md section 5). Regenerate with
-# scripts/dev-sync-labs-fixtures.
+# Generated from the labs hash conformance fixture, entry "record keys of a
+# supplementary and a private-use character" (2-hash-byte-format.md section 5).
+# Regenerate with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"10":"ten","2":"two","a":"a"}
+fvj1:{"":2,"𐀀":1}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:nlU3mipv9WBOptS4VgGYb1W72NqgSO_q--M-vZM_tSw]
-#base64[fid1:nlU3mipv9WBOptS4VgGYb1W72NqgSO_q--M-vZM_tSw]
+#base64[fid1:u06k4BEpWVE34NKwkBzDiSTd2FgvIdgbJR2BcGelD2U]
+#base64[fid1:u06k4BEpWVE34NKwkBzDiSTd2FgvIdgbJR2BcGelD2U]
 --

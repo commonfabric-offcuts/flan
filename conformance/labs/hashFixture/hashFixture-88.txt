@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "record"
+# Generated from the labs hash conformance fixture, entry "empty record"
 # (2-hash-byte-format.md section 4.13). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"a":1,"b":2}
+fvj1:{}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:mrsKFz7OV2jKsYemZpanpR4fGkkAZuKUyYBY_LMb48s]
-#base64[fid1:mrsKFz7OV2jKsYemZpanpR4fGkkAZuKUyYBY_LMb48s]
+#base64[fid1:2U5_Hpux-Km5CZa6EsRhuElW8OfyMBRcxZTC-AsGeqA]
+#base64[fid1:2U5_Hpux-Km5CZa6EsRhuElW8OfyMBRcxZTC-AsGeqA]
 --

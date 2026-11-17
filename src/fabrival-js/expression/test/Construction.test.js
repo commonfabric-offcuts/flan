@@ -387,7 +387,7 @@ describe('expressions written as they stand at value positions', () => {
 
   test.each`
     text                    | message
-    ${'[a_b]'}              | ${'1:2: Not an identifier: `a_b`.'}
+    ${'[a@b]'}              | ${'1:2: Not an identifier: `a@b`.'}
     ${'{ a: Tag@1 }'}       | ${'1:6: Not an identifier: `Tag@1`.'}
     ${'[x y]'}              | ${'1:4: Unexpected token `y`; expected `[`, `.`, `,`, or `]`.'}
     ${'[1 2]'}              | ${'1:4: Unexpected token `2`; expected `[`, `.`, `,`, or `]`.'}

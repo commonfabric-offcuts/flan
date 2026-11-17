@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "FabricError, example
-# 2" (2-hash-byte-format.md section 4.14). Regenerate with
+# Generated from the labs hash conformance fixture, entry "FabricUnavailable,
+# example 3" (2-hash-byte-format.md section 4.18). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
+fvj1:{"/Unavailable@1":{"reason":"syncing"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:I_0KTU2KOYRzQBnU6CF18gsWjsZ1jBCBPSp__uKpajM]
-#base64[fid1:I_0KTU2KOYRzQBnU6CF18gsWjsZ1jBCBPSp__uKpajM]
+#base64[fid1:YdBVDdSFP19q2BQJvbHrmiioeairxfHOTWvKAfubXCw]
+#base64[fid1:YdBVDdSFP19q2BQJvbHrmiioeairxfHOTWvKAfubXCw]
 --

@@ -125,10 +125,10 @@ exit 2
 #
 # A word which is not an identifier is a syntax error, not a variable.
 #
-$ fvi a_b < array.fval
+$ fvi 'a@b' < array.fval
 --
 stderr:
-fvi: Invalid expression: 1:1: Not an identifier: `a_b`.
+fvi: Invalid expression: 1:1: Not an identifier: `a@b`.
 Try `fvi --help`.
 --
 exit 2

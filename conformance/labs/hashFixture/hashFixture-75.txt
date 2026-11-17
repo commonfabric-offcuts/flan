@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "unavailable with an
-# error kind and no message" (2-hash-byte-format.md section 4.18). Regenerate
-# with scripts/dev-sync-labs-fixtures.
+# Generated from the labs hash conformance fixture, entry "unavailable and
+# pending" (2-hash-byte-format.md section 4.18). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Unavailable@1":{"errorKind":"network","reason":"error"}}
+fvj1:{"/Unavailable@1":{"reason":"pending"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:BxNfTljZjyUiSBvKX14X8mWRWGtMs3MwDNvHyErykMw]
-#base64[fid1:BxNfTljZjyUiSBvKX14X8mWRWGtMs3MwDNvHyErykMw]
+#base64[fid1:vBhF-aVL8hbZAV146bGaKlLKGP8h7PbcjYUZv8GlSXU]
+#base64[fid1:vBhF-aVL8hbZAV146bGaKlLKGP8h7PbcjYUZv8GlSXU]
 --

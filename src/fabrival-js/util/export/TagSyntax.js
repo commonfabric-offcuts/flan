@@ -5,11 +5,12 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
 /**
  * The tag syntaxes of the interchange formats (FVAL1 and FVJ1). The general
  * **tag** syntax is `(<prefix>.)*<name>(@<version>)?`, each prefix and the
- * name an ASCII letter followed by ASCII letters and digits (any case), and
- * the version a decimal integer of at least 1 with no leading zero. The
- * version is optional on a tag with no prefix (`fid1`, `Bytes@1`) and
- * required on one with a prefix (`a.b.Widget@2`, but not `core.Globals`). A
- * hash algorithm tag is a tag in this syntax.
+ * name an identifier (`IdentifierUtil`: an ASCII letter or `_`, followed by
+ * ASCII letters, digits, and `_`, in any case), and the version a decimal
+ * integer of at least 1 with no leading zero. The version is optional on a
+ * tag with no prefix (`fid1`, `Bytes@1`, `my_hash`) and required on one with
+ * a prefix (`a.b.Widget@2`, but not `core.Globals`). A hash algorithm tag is
+ * a tag in this syntax.
  *
  * A **type tag** is a tag that always has a version, whatever its prefixes
  * and case: `(<prefix>.)*<name>@<version>` (`Bytes@1`, `quote@1`,
@@ -49,7 +50,7 @@ import { IdentifierUtil } from '#x/IdentifierUtil';
  * The regexes are the definition of these syntaxes. In front of them, each
  * predicate first calls a hand scanner ({@link #shapeOf}), one pass over the
  * text's character codes, which decides the common texts itself and defers the
- * rest to the regexes: a text that starts with a letter and is at most
+ * rest to the regexes: a text that starts with a letter or `_` and is at most
  * {@link #MAX_FAST_LENGTH} characters long, with at most
  * {@link #MAX_FAST_COMPONENTS} components and a version of at most
  * {@link #MAX_FAST_VERSION_DIGITS} digits. Within those bounds none of the
@@ -273,8 +274,8 @@ export class TagSyntax {
       ? TagSyntax.#shapeOf(text)
       : TagSyntax.#SHAPE_DEFER;
 
-    // A text the scanner decides starts with a letter, so it is not a whole
-    // number, and is an unquoted key exactly when it is a tag.
+    // A text the scanner decides starts with a letter or `_`, so it is not a
+    // whole number, and is an unquoted key exactly when it is a tag.
     return (shape === TagSyntax.#SHAPE_DEFER)
       ? TagSyntax.#UNQUOTED_KEY_TEST(text)
       : TagSyntax.#isTagShape(shape);
@@ -375,17 +376,19 @@ export class TagSyntax {
    *
    * The result is exact, that is the regexes' own, by these steps:
    *
-   * * A text that does not start with an ASCII letter, or is longer than
-   *   {@link #MAX_FAST_LENGTH}, is deferred. So every text decided starts with
-   *   a letter, which rules out the whole number of an unquoted key.
+   * * A text that does not start with an ASCII letter or `_`, or is longer
+   *   than {@link #MAX_FAST_LENGTH}, is deferred. So every text decided starts
+   *   with a letter or `_`, which rules out the whole number of an unquoted
+   *   key.
    * * {@link #SHAPE_NONE} is the result only on finding a flaw that keeps the
    *   text out of every syntax whatever the rest of it is: an empty component,
    *   a component that starts with a digit, a version that is empty or starts
    *   with `0` or has a character other than a digit, or a character that is
-   *   not an ASCII letter or digit, `.`, or `@` in the name. None of them
+   *   not an ASCII letter or digit, `_`, `.`, or `@` in the name. None of them
    *   depends on a limit.
    * * Otherwise the text is a `.`-joined run of components, each an ASCII
-   *   letter and then letters and digits, with an optional `@` and a version
+   *   letter or `_` and then letters, digits, and `_`, with an optional `@` and
+   *   a version
    *   that is a decimal integer of at least 1 with no leading zero. A text of
    *   more than {@link #MAX_FAST_COMPONENTS} components, or with more than
    *   {@link #MAX_FAST_VERSION_DIGITS} version digits, is deferred. What
@@ -411,26 +414,28 @@ export class TagSyntax {
     // rather than called, which measured faster:
     // `((c | 0x20) - 0x61) >>> 0 < 26` for an ASCII letter (setting bit `0x20`
     // maps `A`-`Z` onto `a`-`z` and moves no other code into that range), and
-    // `(c - 0x30) >>> 0 < 10` for a digit. `charCodeAt()` past the end is
-    // `NaN`, which fails the letter check (`NaN | 0x20` is `0x20`) but would
-    // pass the digit check (`NaN >>> 0` is `0`), so we test for a digit only at
-    // an index known to be in the text.
+    // `(c - 0x30) >>> 0 < 10` for a digit, with `_` (`0x5f`) compared on its
+    // own. `charCodeAt()` past the end is `NaN`, which fails the letter check
+    // (`NaN | 0x20` is `0x20`) and the `_` comparison but would pass the digit
+    // check (`NaN >>> 0` is `0`), so we test for a digit only at an index known
+    // to be in the text.
     let c = text.charCodeAt(0);
 
-    if ((((c | 0x20) - 0x61) >>> 0) >= 26) {
+    if (((((c | 0x20) - 0x61) >>> 0) >= 26) && (c !== 0x5f)) {
       return TagSyntax.#SHAPE_DEFER;
     }
 
     let at         = 1;
     let components = 1;
 
-    // The name: each component's first letter has been seen; scan the rest.
+    // The name: each component's first character has been seen; scan the
+    // rest.
     for (;;) {
       for (; at < length; at++) {
         c = text.charCodeAt(at);
 
         if (((((c | 0x20) - 0x61) >>> 0) >= 26)
-            && (((c - 0x30) >>> 0) >= 10)) {
+            && (((c - 0x30) >>> 0) >= 10) && (c !== 0x5f)) {
           break;
         }
       }
@@ -443,11 +448,11 @@ export class TagSyntax {
         break;
       }
 
-      // A `.`, which a component starting with a letter must follow.
+      // A `.`, which a component starting with a letter or `_` must follow.
       at++;
       c = text.charCodeAt(at);
 
-      if ((((c | 0x20) - 0x61) >>> 0) >= 26) {
+      if (((((c | 0x20) - 0x61) >>> 0) >= 26) && (c !== 0x5f)) {
         return TagSyntax.#SHAPE_NONE;
       } else if (components === TagSyntax.#MAX_FAST_COMPONENTS) {
         return TagSyntax.#SHAPE_DEFER;

@@ -1151,8 +1151,9 @@ together: a file that has gone stale, or whose scopes reach none of the
 inputs it was written for, shows there. The directory
 `src/tester/diff/examples/` holds whole files of expectations:
 `standardInstanceTags.txt`, for a change to two standard instance tags, with
-the `--map` file it was run with beside it, and `quant.txt`, for the addition
-of the `quant` type, which made the FVJ1 temporal values `quant`s.
+the `--map` file it was run with beside it; `quant.txt`, for the addition of
+the `quant` type, which made the FVJ1 temporal values `quant`s; and
+`underscore.txt`, for making `_` an identifier character.
 
 ### Inputs for builds that read different texts
 

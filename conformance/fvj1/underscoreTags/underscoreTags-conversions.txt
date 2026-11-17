@@ -1,0 +1,56 @@
+#
+# Values with `_` in an instance tag, a hash's algorithm tag, a record key, or a
+# symbol's string, written as FVJ1 and read back: a tag component in FVJ1 is an
+# identifier, as in FVAL1, so `_` may lead, trail, double, or stand alone.
+#
+value-1.fval:
+[#a_b@1(1), #_x@1(1.5), #_@1(null), #x__y@1 [], #A.b_c.D_@2 { a_b: @_ }]
+--
+
+$ fvi --write-format=fvj1 < value-1.fval
+fvj1:[{"/a_b@1":{"/BigInt@1":"AQ"}},{"/_x@1":1.5},{"/_@1":null},{"/x__y@1":[]},{"/A.b_c.D_@2":{"a_b":{"/Symbol@1":"_"}}}]
+--
+
+$ fvi --write-format=fvj1 < value-1.fval \
+  | fvi --read-format=fvj1 --write-format=compact
+[#a_b@1(1),#_x@1(1.5),#_@1(null),#x__y@1[],#A.b_c.D_@2{a_b:@_}]
+--
+
+value-2.fval:
+[#_sys.beep_x.Boop_@1(1), #sys_x.Boop@1("s")]
+--
+
+$ fvi --write-format=fvj1 < value-2.fval
+fvj1:[{"/_sys.beep_x.Boop_@1":{"/BigInt@1":"AQ"}},{"/sys_x.Boop@1":"s"}]
+--
+
+$ fvi --write-format=fvj1 < value-2.fval \
+  | fvi --read-format=fvj1 --write-format=compact
+[#_sys.beep_x.Boop_@1(1),#sys_x.Boop@1("s")]
+--
+
+value-3.fval:
+[#base64[my_hash: AQ], #base64[_: AQ], #0x[_x.y_@1: 01]]
+--
+
+$ fvi --write-format=fvj1 < value-3.fval
+fvj1:[{"/Hash@1":{"hash":"AQ","tag":"my_hash"}},{"/Hash@1":{"hash":"AQ","tag":"_"}},{"/Hash@1":{"hash":"AQ","tag":"_x.y_@1"}}]
+--
+
+$ fvi --write-format=fvj1 < value-3.fval \
+  | fvi --read-format=fvj1 --write-format=compact
+[#base64[my_hash:AQ],#base64[_:AQ],#base64[_x.y_@1:AQ]]
+--
+
+value-4.fval:
+{ a_b: 1, _: @_x, x_: [@a_b.c@1] }
+--
+
+$ fvi --write-format=fvj1 < value-4.fval
+fvj1:{"_":{"/Symbol@1":"_x"},"a_b":{"/BigInt@1":"AQ"},"x_":[{"/Symbol@1":"a_b.c@1"}]}
+--
+
+$ fvi --write-format=fvj1 < value-4.fval \
+  | fvi --read-format=fvj1 --write-format=compact
+{_:@_x,a_b:1,x_:[@a_b.c@1]}
+--

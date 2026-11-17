@@ -4,8 +4,7 @@ import {
   FabricGlobals, FabricHash, FabricInstance, FabricInt, FabricNull,
   FabricRecord, FabricString, FabricSymbol, FabricUndefined
 } from '@this/data-model';
-import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError }
-  from '@this/error';
+import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
 import { Sha256 } from '@this/sha256';
@@ -127,15 +126,13 @@ describe('BaseFabricValue', () => {
   test('host-object members are not accessors', () => {
     const value = parse('[1]');
 
-    for (const name of ['constructor', 'toString', 'hasOwnProperty', 'valueOf', 'length', 'elements']) {
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', 'valueOf', 'length', 'elements', '__proto__', '_impl_typeName']) {
       if (name === 'length') {
         continue; // An array does have `.length`.
       }
       expect(() => Expression.parse(`value.${name}`).evaluate(env(value)))
         .toThrow(`Cannot get \`.${name}\` of a value of type \`array\`.`);
     }
-    expect(() => Expression.parse('value.__proto__').evaluate(env(value)))
-      .toThrow(FabrivalSyntaxError);
     for (const name of ['constructor', 'toString', 'hasOwnProperty', 'get', 'equals', 'bracket']) {
       expect(() => Expression.parse(`value.${name}()`).evaluate(env(value)))
         .toThrow(`Cannot call \`.${name}()\` on a value of type \`array\`.`);

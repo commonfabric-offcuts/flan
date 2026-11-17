@@ -1,0 +1,187 @@
+#
+# Canonical round trips of values with `_` in an identifier: record keys,
+# symbols, instance tags, hash tags, and `quant` units, the `_` leading,
+# trailing, doubled, and alone, written unquoted: the compact and indented forms
+# are each other's output. A word the value syntax reserves is a key or symbol
+# name like any other with `_` before or after it, and an identifier of 100
+# characters may be mostly `_`.
+#
+
+indented-1.fval:
+{
+  _: 1,
+  _1: 3,
+  __: 2,
+  _a: 4,
+  a_: 5,
+  a__b: 6,
+  a_b: 7
+}
+--
+
+compact-1.fval:
+{_:1,_1:3,__:2,_a:4,a_:5,a__b:6,a_b:7}
+--
+
+$ fvi --write-format=compact < indented-1.fval
+-- < compact-1.fval
+
+$ fvi < compact-1.fval
+-- < indented-1.fval
+
+$ fvi < indented-1.fval
+-- < indented-1.fval
+
+$ fvi --write-format=compact < compact-1.fval
+-- < compact-1.fval
+
+indented-2.fval:
+[
+  @_,
+  @__,
+  @_x,
+  @a_b,
+  @x_,
+  @_x.y_,
+  @_x.y_@1,
+  @_true,
+  @null_
+]
+--
+
+compact-2.fval:
+[@_,@__,@_x,@a_b,@x_,@_x.y_,@_x.y_@1,@_true,@null_]
+--
+
+$ fvi --write-format=compact < indented-2.fval
+-- < compact-2.fval
+
+$ fvi < compact-2.fval
+-- < indented-2.fval
+
+$ fvi < indented-2.fval
+-- < indented-2.fval
+
+$ fvi --write-format=compact < compact-2.fval
+-- < compact-2.fval
+
+indented-3.fval:
+[
+  #_@1(1),
+  #_x@1(1),
+  #a_b@1(1),
+  #x__y@1(1),
+  #A.b_c.D_@2(1),
+  #_sys.beep_x.Boop_@1(1)
+]
+--
+
+compact-3.fval:
+[#_@1(1),#_x@1(1),#a_b@1(1),#x__y@1(1),#A.b_c.D_@2(1),#_sys.beep_x.Boop_@1(1)]
+--
+
+$ fvi --write-format=compact < indented-3.fval
+-- < compact-3.fval
+
+$ fvi < compact-3.fval
+-- < indented-3.fval
+
+$ fvi < indented-3.fval
+-- < indented-3.fval
+
+$ fvi --write-format=compact < compact-3.fval
+-- < compact-3.fval
+
+indented-4.fval:
+[
+  #base64[my_hash: AQ],
+  #base64[_: AQ],
+  #base64[_x.y_@1: AQ]
+]
+--
+
+compact-4.fval:
+[#base64[my_hash:AQ],#base64[_:AQ],#base64[_x.y_@1:AQ]]
+--
+
+$ fvi --write-format=compact < indented-4.fval
+-- < compact-4.fval
+
+$ fvi < compact-4.fval
+-- < indented-4.fval
+
+$ fvi < indented-4.fval
+-- < indented-4.fval
+
+$ fvi --write-format=compact < compact-4.fval
+-- < compact-4.fval
+
+indented-5.fval:
+[
+  #quant[_: 1],
+  #quant[si.meter_x@1: 1],
+  #quant[a_b: 1.5]
+]
+--
+
+compact-5.fval:
+[#quant[_:1],#quant[si.meter_x@1:1],#quant[a_b:1.5]]
+--
+
+$ fvi --write-format=compact < indented-5.fval
+-- < compact-5.fval
+
+$ fvi < compact-5.fval
+-- < indented-5.fval
+
+$ fvi < indented-5.fval
+-- < indented-5.fval
+
+$ fvi --write-format=compact < compact-5.fval
+-- < compact-5.fval
+
+indented-6.fval:
+{
+  _true: true,
+  _x.y_@1: null,
+  true_: false
+}
+--
+
+compact-6.fval:
+{_true:true,_x.y_@1:null,true_:false}
+--
+
+$ fvi --write-format=compact < indented-6.fval
+-- < compact-6.fval
+
+$ fvi < compact-6.fval
+-- < indented-6.fval
+
+$ fvi < indented-6.fval
+-- < indented-6.fval
+
+$ fvi --write-format=compact < compact-6.fval
+-- < compact-6.fval
+
+indented-7.fval:
+{
+  a__________________________________________________________________________________________________z: @a__________________________________________________________________________________________________z
+}
+--
+
+compact-7.fval:
+{a__________________________________________________________________________________________________z:@a__________________________________________________________________________________________________z}
+--
+
+$ fvi --write-format=compact < indented-7.fval
+-- < compact-7.fval
+
+$ fvi < compact-7.fval
+-- < indented-7.fval
+
+$ fvi < indented-7.fval
+-- < indented-7.fval
+
+$ fvi --write-format=compact < compact-7.fval
+-- < compact-7.fval

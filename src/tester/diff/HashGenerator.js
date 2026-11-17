@@ -21,7 +21,9 @@ export class HashGenerator extends BaseGenerator {
     const result = [];
     const bytes  = Uint8Array.from({ length: 32 }, (_unused, i) => i * 7);
 
-    for (const tag of ['fid1', 'sha256', 'md5', 'x', 'com.example.digest@2']) {
+    for (const tag of [
+      'fid1', 'sha256', 'md5', 'x', 'com.example.digest@2', 'my_hash', '_'
+    ]) {
       result.push(this._prot_item('hash', `#base64[${tag}:]`));
       result.push(this._prot_item('hash',
         `#base64[${tag}:${TextForm.base64(bytes)}]`));
@@ -54,7 +56,8 @@ export class HashGenerator extends BaseGenerator {
 
   /** @override */
   _impl_seeded(random) {
-    const tag    = random.pick(['fid1', 'sha256', 'blake3', 'org.x.h@3']);
+    const tag    = random.pick(
+      ['fid1', 'sha256', 'blake3', 'org.x.h@3', 'my_hash']);
     const digits = TextForm.base64(random.bytes(random.pick([0, 16, 32, 64])));
 
     return this._prot_item('hash', `#base64[${tag}:${digits}]`);

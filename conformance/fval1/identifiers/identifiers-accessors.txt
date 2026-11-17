@@ -1,0 +1,33 @@
+#
+# Accessors on values with `_` in an identifier: a key with `_` is reached by
+# the bracket form, a tag's text and a symbol's string have the `_` as written,
+# and hashing takes the tag as text.
+#
+
+value-1.fval:
+{ a_b: [@_x, #_x@1(1)], _: #quant[a_b: 1] }
+--
+
+$ fvi --write-format=compact \
+  'value["a_b"][0].string; value["a_b"][1].tag; value["_"].unit; value.size' \
+  < value-1.fval
+"_x"
+@_x@1
+@a_b
+2
+--
+
+$ fvi --write-format=compact 'value["a_b"][1].hash; value.hash' < value-1.fval
+#base64[fid1:J34fEjpu0YaPs-D_7BP5dcq0XxR-z_tR-UL0znnQEjA]
+#base64[fid1:c3BO47PpQgNGeh_O87GNqjmkv2A7nOr1BtIobMi4hAI]
+--
+
+value-2.fval:
+#base64[my_hash: AQ]
+--
+
+$ fvi --write-format=compact 'value.tag; value.tag.string; value.blob' < value-2.fval
+@my_hash
+"my_hash"
+#0x[01]
+--

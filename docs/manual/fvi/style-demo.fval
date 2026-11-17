@@ -4,7 +4,7 @@
   ints: [0, 1, -42, 12345678901234567890],
   floats: [2.5, -0.5, 1e300, 1.5e-7, infinity, nan],
   strings: ["short", "wide: 漢字 and ｶﾞ, emoji: 👍🏽 👨‍👩‍👧, accent mark: é", "a much longer string 🎉 long enough to be wrapped even at the manual's rendering width, with the continuation marker 🚀 and hanging indent on show, and emoji 😀 counting two columns each"],
-  symbols: [@sym, @"two words"],
+  symbols: [@sym, @snake_case, @"two words"],
   instances: [#Tag@1 { x: 1 }, #odd.Tag@1 [1, 2], #Tag@2(@sym), #EpochDay@1(7), #Unavailable@1 { reason: "pending" }],
   quants: [#quant[epochDay: 20000], #quant[durationNsec: -1500000000], #quant[si.meter@1: 1.5]],
   hashes: [#base64[fid1: AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA], #base64[x.y@1: AQID], #base64[sha512: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUQ]],

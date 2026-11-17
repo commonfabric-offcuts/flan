@@ -209,10 +209,25 @@ describe('ValueTokenizer', () => {
     ${'@sym@'}   | ${'1:2: Invalid symbol version: `@sym@`.'}
     ${'@sym@x'}  | ${'1:2: Invalid symbol version: `@sym@x`.'}
     ${'@a.1'}    | ${'1:2: Invalid symbol: `@a.1`.'}
-    ${'@a_b'}    | ${'1:2: Invalid symbol: `@a_b`.'}
+    ${'@1_'}     | ${'1:2: Invalid symbol: `@1_`.'}
+    ${'@a._1.2'} | ${'1:2: Invalid symbol: `@a._1.2`.'}
     ${'@.a'}     | ${'1:2: Expected an identifier.'}
   `('throws a syntax error for the symbol $text', ({ text, message }) => {
     expect(() => tokensOf(text)).toThrow(message);
+  });
+
+  test('reads a word that begins with `_`, which no number does', () => {
+    expect(summarize(tokensOf('_ _1 __ _a_ 1_0 -_1'))).toStrictEqual([
+      'word:_@1:1', 'word:_1@1:3', 'word:__@1:6', 'word:_a_@1:9',
+      'number:1_0@1:13', 'number:-_1@1:17', 'end:@1:20'
+    ]);
+  });
+
+  test('reads a symbol whose name has `_` in it', () => {
+    expect(tokensOf('@_ @a_b @_x.y_@1').map((t) => [t.kind, t.value]))
+      .toStrictEqual([
+        ['symbol', '_'], ['symbol', 'a_b'], ['symbol', '_x.y_@1'], ['end', null]
+      ]);
   });
 
   test('reports a character which begins no token', () => {
@@ -274,14 +289,20 @@ describe('ValueTokenizer, flagging identifiers', () => {
     ${'Tag@1'}         | ${false} | ${'Tag@1'}         | ${false}
     ${'Tag@1'}         | ${true}  | ${'Tag@1'}         | ${false}
     ${'a@'}            | ${false} | ${'a@'}            | ${false}
-    ${'a_b'}           | ${false} | ${'a_b'}           | ${false}
-    ${'ab_'}           | ${true}  | ${'ab_'}           | ${false}
-    ${'a1_2b'}         | ${false} | ${'a1_2b'}         | ${false}
+    ${'a_b'}           | ${false} | ${'a_b'}           | ${true}
+    ${'ab_'}           | ${true}  | ${'ab_'}           | ${true}
+    ${'a1_2b'}         | ${false} | ${'a1_2b'}         | ${true}
+    ${'_'}             | ${false} | ${'_'}             | ${true}
+    ${'_1'}            | ${true}  | ${'_1'}            | ${true}
+    ${'_a.b'}          | ${true}  | ${'_a.b'}          | ${false}
+    ${'_a@1'}          | ${false} | ${'_a@1'}          | ${false}
     ${name(100)}       | ${false} | ${name(100)}       | ${true}
     ${name(100)}       | ${true}  | ${name(100)}       | ${true}
     ${name(101)}       | ${false} | ${name(101)}       | ${false}
     ${name(101)}       | ${true}  | ${name(101)}       | ${false}
     ${`${name(100)} `} | ${false} | ${name(100)}       | ${true}
+    ${`_${name(99)}`}  | ${false} | ${`_${name(99)}`}  | ${true}
+    ${`_${name(100)}`} | ${true}  | ${`_${name(100)}`} | ${false}
   `('flags $word in $text (tag: $isTag): $expected', ({ text, isTag, word, expected }) => {
     for (const source of [text, chunkySource(text)]) {
       const token = firstOf(source, isTag);
@@ -295,6 +316,7 @@ describe('ValueTokenizer, flagging identifiers', () => {
     const texts = [
       ...CORPUS,
       '{ a: 1, b_c: 2, Tag@1: x, d.e@2: y } @sym @"s" 0x1f 1e5 abc',
+      '{ _: 1, _1: 2, a_.b_@1: x } @_ _ __ _x.y 1_0',
       `${name(99)} ${name(100)} ${name(101)} x.y z`
     ];
 
@@ -316,8 +338,13 @@ describe('ValueTokenizer, flagging identifiers', () => {
     ${`@${name(100)}`}   | ${null}
     ${`@${name(101)}`}   | ${`1:2: Invalid symbol: \`@${name(101)}\`.`}
     ${'@a1B2'}           | ${null}
-    ${'@a_b'}            | ${'1:2: Invalid symbol: `@a_b`.'}
+    ${'@a_b'}            | ${null}
+    ${'@_'}              | ${null}
+    ${'@_1'}             | ${null}
+    ${`@_${name(99)}`}   | ${null}
+    ${`@_${name(100)}`}  | ${`1:2: Invalid symbol: \`@_${name(100)}\`.`}
     ${'@1ab'}            | ${'1:2: Invalid symbol: `@1ab`.'}
+    ${'@1_'}             | ${'1:2: Invalid symbol: `@1_`.'}
   `('reads the symbol $text, or throws a syntax error for it, as it did without the flag', ({ text, message }) => {
     for (const source of [text, chunkySource(text)]) {
       const read = () => new ValueTokenizer(new CharStream(source)).next();

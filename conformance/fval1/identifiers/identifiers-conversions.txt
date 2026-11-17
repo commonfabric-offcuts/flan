@@ -1,0 +1,60 @@
+#
+# Non-canonical texts with `_` in an identifier, and the canonical output each
+# produces: a quoted key or symbol name that is an identifier, or a tag, is
+# written unquoted; one that is neither stays quoted. A hash written in hex is
+# written in base64, its tag as it is.
+#
+
+source-1.fval:
+{ "a_b": 1, "_": 2, "__proto__": 3, "_x.y_@1": 4 }
+--
+
+$ fvi --write-format=compact < source-1.fval
+{_:2,__proto__:3,_x.y_@1:4,a_b:1}
+--
+
+source-2.fval:
+[@"a_b", @"_", @"_x.y_", @"x_@1"]
+--
+
+$ fvi --write-format=compact < source-2.fval
+[@a_b,@_,@_x.y_,@x_@1]
+--
+
+source-3.fval:
+{ "_x.y": 1, "1_": 2, "a$b": 3, "a___________________________________________________________________________________________________z": 4 }
+--
+
+$ fvi --write-format=compact < source-3.fval
+{"1_":2,"_x.y":1,"a$b":3,"a___________________________________________________________________________________________________z":4}
+--
+
+source-4.fval:
+[@"1_", @"a$b", @"_x..y", @"a___________________________________________________________________________________________________z"]
+--
+
+$ fvi --write-format=compact < source-4.fval
+[@"1_",@"a$b",@"_x..y",@"a___________________________________________________________________________________________________z"]
+--
+
+source-5.fval:
+#0x[my_hash: 01]
+--
+
+$ fvi --write-format=compact < source-5.fval
+#base64[my_hash:AQ]
+--
+
+#
+# A number literal may have `_` between its characters, after a sign or a
+# `0x` or `0b` prefix too; it starts with a digit, a sign, or a `.` and a digit,
+# never with `_`.
+#
+
+numbers.fval:
+[1_000, 1__0, 0x_ff, 0b_1, 1e_5, 1_e5, 1._5, 1_.5, -1_0]
+--
+
+$ fvi --write-format=compact < numbers.fval
+[1000,10,255,1,100000.,100000.,1.5,1.5,-10]
+--

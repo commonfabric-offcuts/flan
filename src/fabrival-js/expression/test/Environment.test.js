@@ -53,8 +53,17 @@ describe('Environment', () => {
       .toBe(true);
   });
 
+  test('binds a name with `_` in it, as any identifier', () => {
+    for (const name of ['_', '__', '_x', 'a_b', 'x_', '_1']) {
+      const environment = Environment.EMPTY.with(name, new FabricInt(1n));
+
+      expect(environment.has(name)).toBe(true);
+      expect(environment.lookup(name).equals(new FabricInt(1n))).toBe(true);
+    }
+  });
+
   test('throws an argument error for a name which is not an identifier, and a non-value', () => {
-    for (const name of ['', 'a_b', '1a', 'Tag@1', 'a-b', 7, null]) {
+    for (const name of ['', 'a$b', '1a', '1_', 'Tag@1', 'a-b', 7, null]) {
       expect(() => Environment.EMPTY.with(name, new FabricInt(1n)))
         .toThrow(FabrivalArgumentError);
       expect(() => Environment.EMPTY.has(name)).toThrow(FabrivalArgumentError);

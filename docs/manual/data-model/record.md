@@ -26,7 +26,8 @@ recordKey ::= tag | wholeNumber | string
 * A key may be unquoted if it is in the [tag syntax](README.md#tags) _or_ is
   a whole number in [minimal form](README.md#minimal-whole-numbers) (so
   `{01: 1}` is a syntax error). The tag syntax covers an
-  [identifier](README.md#identifiers) (`a`, `florp`), a name with a version
+  [identifier](README.md#identifiers) (`a`, `florp`, `a_b`, `_`), a name with
+  a version
   (`Tag@1`), and a prefixed name with a version (`com.example.Thing@2`); a
   prefixed name with no version is not a tag, so `{ a.b: 1 }` is a syntax
   error. An unquoted key is one token, as a tag always is: `{ a .b@1: 1 }` is

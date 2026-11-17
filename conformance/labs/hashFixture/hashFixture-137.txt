@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "FabricLink, example
+# Generated from the labs hash conformance fixture, entry "FabricError, example
 # 1" (2-hash-byte-format.md section 4.14). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Link@1":{"id":"of:fid1:aaa"}}
+fvj1:{"/Error@1":{"message":"boom","name":null,"type":"Error"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:FqjOODWu5atU1M_QdINnRf2r5j0s7GjDZoAimxV852c]
-#base64[fid1:FqjOODWu5atU1M_QdINnRf2r5j0s7GjDZoAimxV852c]
+#base64[fid1:55Z-v9jJpTLUEnQBK3ZV6Bxc1I87wxLSopArTwAz4EI]
+#base64[fid1:55Z-v9jJpTLUEnQBK3ZV6Bxc1I87wxLSopArTwAz4EI]
 --

@@ -18,9 +18,17 @@ describe('isTag()', () => {
     ${'com.example.Widget@2'} | ${true}
     ${'A.b.c@1'}              | ${true}
     ${'a.widget@99'}          | ${true}
+    ${'a_b'}                  | ${true}
+    ${'_'}                    | ${true}
+    ${'__'}                   | ${true}
+    ${'my_hash'}              | ${true}
+    ${'_x@1'}                 | ${true}
+    ${'x__y@1'}               | ${true}
+    ${'A.b_c.D_@2'}           | ${true}
     ${''}                     | ${false}
     ${'core.Globals'}         | ${false}
     ${'a.b'}                  | ${false}
+    ${'_.x'}                  | ${false}
     ${'Donut@0'}              | ${false}
     ${'Donut@01'}             | ${false}
     ${'Donut@'}               | ${false}
@@ -34,7 +42,8 @@ describe('isTag()', () => {
     ${'a@1.b@1'}              | ${false}
     ${'x-y'}                  | ${false}
     ${'Odd Tag'}              | ${false}
-    ${'a_b'}                  | ${false}
+    ${'a$b'}                  | ${false}
+    ${'1_'}                   | ${false}
     ${'é'}                    | ${false}
     ${'a\n'}                  | ${false}
   `('returns $expected for $text', ({ text, expected }) => {
@@ -53,6 +62,10 @@ describe('isTypeTag()', () => {
     ${'sys.beep.Boop@1'}      | ${true}
     ${'a.widget@99'}          | ${true}
     ${'core.Globals@1'}       | ${true}
+    ${'sys_x.Boop@1'}         | ${true}
+    ${'a_b@1'}                | ${true}
+    ${'_@1'}                  | ${true}
+    ${'_sys.beep_x.Boop_@1'}  | ${true}
     ${''}                     | ${false}
     ${'Bytes'}                | ${false}
     ${'widget'}               | ${false}
@@ -61,9 +74,10 @@ describe('isTypeTag()', () => {
     ${'sha256'}               | ${false}
     ${'sys.Boop'}             | ${false}
     ${'core.Globals'}         | ${false}
-    ${'sys_x.Boop@1'}         | ${false}
+    ${'sys$x.Boop@1'}         | ${false}
     ${'By-tes@1'}             | ${false}
     ${'1Bytes@1'}             | ${false}
+    ${'1_@1'}                 | ${false}
     ${'.Boop@1'}              | ${false}
     ${'sys..Boop@1'}          | ${false}
     ${'Bytes@0'}              | ${false}
@@ -88,13 +102,18 @@ describe('isUnquoted() and unquotedFlaw()', () => {
     ${'core.Globals'}         | ${null}
     ${'a.b'}                  | ${null}
     ${'sym.x@2'}              | ${null}
+    ${'a_b'}                  | ${null}
+    ${'_'}                    | ${null}
+    ${'_.x_'}                 | ${null}
+    ${'_x.y_@1'}              | ${null}
     ${''}                     | ${'name'}
     ${'1abc'}                 | ${'name'}
     ${'a..b'}                 | ${'name'}
     ${'.a'}                   | ${'name'}
     ${'a.'}                   | ${'name'}
     ${'a.1'}                  | ${'name'}
-    ${'a_b'}                  | ${'name'}
+    ${'a.1_'}                 | ${'name'}
+    ${'a$b'}                  | ${'name'}
     ${'x-y'}                  | ${'name'}
     ${'@1'}                   | ${'name'}
     ${'Abc@0'}                | ${'version'}
@@ -102,6 +121,8 @@ describe('isUnquoted() and unquotedFlaw()', () => {
     ${'Abc@01'}               | ${'version'}
     ${'Abc@'}                 | ${'version'}
     ${'Abc@x'}                | ${'version'}
+    ${'Abc@_1'}               | ${'version'}
+    ${'Abc@1_0'}              | ${'version'}
     ${'a@1@2'}                | ${'version'}
     ${'a@1.b'}                | ${'version'}
   `('finds $flaw for $text', ({ text, flaw }) => {
@@ -118,7 +139,11 @@ describe('isUnquotedInstanceTag()', () => {
     ${'core.Globals@1'}       | ${true}
     ${'a.b'}                  | ${true}
     ${'core.Globals'}         | ${true}
+    ${'_x@1'}                 | ${true}
+    ${'_.x'}                  | ${true}
     ${'widget'}               | ${false}
+    ${'_x'}                   | ${false}
+    ${'_'}                    | ${false}
     ${'fid1'}                 | ${false}
     ${'a'.repeat(100)}        | ${false}
     ${'a..b'}                 | ${false}
@@ -141,6 +166,11 @@ describe('isUnquotedKey()', () => {
     ${'0'}                       | ${true}
     ${'10'}                      | ${true}
     ${'1234567890123456789012'}  | ${true}
+    ${'a_b'}                     | ${true}
+    ${'_'}                       | ${true}
+    ${'_1'}                      | ${true}
+    ${'__proto__'}               | ${true}
+    ${'_x.y@1'}                  | ${true}
     ${''}                        | ${false}
     ${'a.b'}                     | ${false}
     ${'core.Globals'}            | ${false}
@@ -154,7 +184,9 @@ describe('isUnquotedKey()', () => {
     ${'1_000'}                   | ${false}
     ${'1.5'}                     | ${false}
     ${'1a'}                      | ${false}
-    ${'a_b'}                     | ${false}
+    ${'1_'}                      | ${false}
+    ${'_x.y'}                    | ${false}
+    ${'a$b'}                     | ${false}
     ${'x y'}                     | ${false}
     ${'10\n'}                    | ${false}
     ${'a\n'}                     | ${false}
@@ -163,7 +195,8 @@ describe('isUnquotedKey()', () => {
   });
 
   test('agrees with isTag() on every tag', () => {
-    for (const text of ['a', 'Tag@1', 'a.b@1', 'a.b', 'a@0', '1a', '']) {
+    for (const text of
+      ['a', 'Tag@1', 'a.b@1', 'a.b', 'a@0', '1a', '', '_', 'a_b.c_@1']) {
       expect(TagSyntax.isUnquotedKey(text)).toBe(TagSyntax.isTag(text));
     }
   });
@@ -184,6 +217,10 @@ describe('the size limits', () => {
     ${'eleven unversioned components'}  | ${parts(11)}                      | ${false} | ${false} | ${'name'}    | ${false}
     ${'a 100-character name'}           | ${name(100)}                      | ${true}  | ${false} | ${null}      | ${true}
     ${'a 101-character name'}           | ${name(101)}                      | ${false} | ${false} | ${'name'}    | ${false}
+    ${'a 100-character name with `_`'}  | ${`a${'_'.repeat(99)}`}           | ${true}  | ${false} | ${null}      | ${true}
+    ${'a 101-character name with `_`'}  | ${`a${'_'.repeat(100)}`}          | ${false} | ${false} | ${'name'}    | ${false}
+    ${'100 characters of `_`'}          | ${'_'.repeat(100)}                | ${true}  | ${false} | ${null}      | ${true}
+    ${'101 characters of `_`'}          | ${'_'.repeat(101)}                | ${false} | ${false} | ${'name'}    | ${false}
     ${'a 100-character versioned name'} | ${`${name(100)}@1`}               | ${true}  | ${true}  | ${null}      | ${true}
     ${'a 101-character versioned name'} | ${`${name(101)}@1`}               | ${false} | ${false} | ${'name'}    | ${false}
     ${'a 100-character prefix'}         | ${`${name(100)}.b@1`}             | ${true}  | ${true}  | ${null}      | ${true}
@@ -227,7 +264,8 @@ describe('the size limits', () => {
   });
 
   test('keep an identifier exactly a tag of one component and no version', () => {
-    for (const text of [name(100), name(101), 'a1', '1a', 'a@1', 'a.b@1']) {
+    for (const text of [name(100), name(101), 'a1', '1a', 'a@1', 'a.b@1',
+      '_', 'a_b', '_1', '1_', `_${name(99)}`, `_${name(100)}`]) {
       expect(IdentifierUtil.isIdentifier(text))
         .toBe(TagSyntax.isTag(text) && !/[.@]/.test(text));
     }
@@ -236,15 +274,17 @@ describe('the size limits', () => {
 
 describe('the hand scanner', () => {
   // Components and versions that the generated texts are built from: good
-  // ones, and each kind of flaw (an empty component, a leading digit, `_`,
-  // other ASCII, non-ASCII, a space; an empty version, a leading zero, a
-  // non-digit, a second `@` or a `.` after one).
+  // ones (`_` included, leading, trailing, doubled, and alone), and each kind
+  // of flaw (an empty component, a leading digit, other ASCII, non-ASCII, a
+  // space; an empty version, a leading zero, a non-digit, a second `@` or a
+  // `.` after one).
   const COMPONENTS = [
-    'a', 'Z', 'ab1', 'x9Y', '1a', '9', '', 'a_b', 'a-b', 'é', 'aé', 'a b'
+    'a', 'Z', 'ab1', 'x9Y', 'a_b', '_', '_1', 'a__', '1a', '1_', '9', '',
+    'a-b', 'é', 'aé', 'a b'
   ];
   const VERSIONS = [
     '', '@', '@0', '@1', '@9', '@01', '@10', '@99', '@123', '@999', '@1000',
-    '@0123', '@1234', '@1a', '@a', '@1.2', '@1@2', '@-1', '@1 '
+    '@0123', '@1234', '@1a', '@a', '@1.2', '@1@2', '@-1', '@1 ', '@_1', '@1_'
   ];
 
   // A deterministic generator (`mulberry32`, as `src/tester/bench/` uses).
@@ -316,12 +356,13 @@ describe('the hand scanner', () => {
 
     // Whole numbers and number-like texts, the other half of a key.
     result.push('0', '00', '01', '1', '10', '-1', '+1', '1.0', '1e5', '0x1',
-      '1'.repeat(49), '1'.repeat(50), '1'.repeat(300), '1a', '1@1', '');
+      '1'.repeat(49), '1'.repeat(50), '1'.repeat(300), '1a', '1@1', '', '1_0',
+      '_1', '_');
 
     // Random texts over the syntax's alphabet and a few characters outside
     // it, weighted toward the alphabet.
     const random   = randomFrom(0x7a65);
-    const alphabet = 'aaaZZZ000111999....@@@_-é ';
+    const alphabet = 'aaaZZZ000111999....@@@___-é ';
     for (let i = 0; i < 20_000; i++) {
       const length = Math.floor(random() * 16);
       let   text   = '';
@@ -363,8 +404,8 @@ describe('the hand scanner', () => {
     expect(mismatches).toEqual([]);
 
     // The scanner decides many of them itself, and the regexes many others
-    // (more than half of them start with something other than a letter): so the
-    // test covers both sides.
+    // (more than half of them start with something other than a letter or
+    // `_`): so the test covers both sides.
     expect(decided).toBeGreaterThan(all.length / 3);
     expect(decided).toBeLessThan(all.length - 1000);
   });
@@ -372,6 +413,9 @@ describe('the hand scanner', () => {
   test.each`
     text                         | decides
     ${'a'}                       | ${true}
+    ${'_'}                       | ${true}
+    ${'_a.b_@1'}                 | ${true}
+    ${'a._'}                     | ${true}
     ${name(49)}                  | ${true}
     ${name(50)}                  | ${false}
     ${`${name(45)}@123`}         | ${true}
@@ -384,10 +428,13 @@ describe('the hand scanner', () => {
     ${'a..b'}                    | ${true}
     ${'a.1'}                     | ${true}
     ${'a-b'}                     | ${true}
+    ${'_-b'}                     | ${true}
     ${'a@'}                      | ${true}
+    ${'a@_'}                     | ${true}
     ${'a@0'}                     | ${true}
     ${'a@01234'}                 | ${true}
     ${'1'}                       | ${false}
+    ${'1_'}                      | ${false}
     ${'.a'}                      | ${false}
     ${''}                        | ${false}
   `('decides $text itself: $decides', ({ text, decides }) => {

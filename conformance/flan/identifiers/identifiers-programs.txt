@@ -1,0 +1,193 @@
+#
+# Identifiers with `_` in programs. A variable may have `_` anywhere in its
+# name, and is unbound unless the context binds it (`fvi` binds `value` and
+# `globals`); `true_` and `_true` are variables, not the literal. A getter or
+# method name may have `_` in it, and is a name the value's type does not have.
+# An identifier of 101 characters is not a variable. In a literal, a key,
+# symbol, or tag with `_` is read as in FVAL1.
+#
+
+$ fvi --no-read '_x'
+--
+stderr:
+fvi: Unbound variable: `_x`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '_'
+--
+stderr:
+fvi: Unbound variable: `_`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '__'
+--
+stderr:
+fvi: Unbound variable: `__`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '_1_000'
+--
+stderr:
+fvi: Unbound variable: `_1_000`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read 'true_'
+--
+stderr:
+fvi: Unbound variable: `true_`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '_true'
+--
+stderr:
+fvi: Unbound variable: `_true`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '[1, x_]'
+--
+stderr:
+fvi: Unbound variable: `x_`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read 'a__________________________________________________________________________________________________z'
+--
+stderr:
+fvi: Unbound variable: `a__________________________________________________________________________________________________z`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read 'a___________________________________________________________________________________________________z'
+--
+stderr:
+fvi: Invalid expression: 1:1: Not an identifier: `a___________________________________________________________________________________________________z`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '[1]._x'
+--
+stderr:
+fvi: In step `._x`: Cannot get `._x` of a value of type `array`.
+--
+exit 1
+
+$ fvi --no-read '[1].len_gth'
+--
+stderr:
+fvi: In step `.len_gth`: Cannot get `.len_gth` of a value of type `array`.
+--
+exit 1
+
+$ fvi --no-read '"x".a_b()'
+--
+stderr:
+fvi: In step `.a_b()`: Cannot call `.a_b()` on a value of type `string`.
+--
+exit 1
+
+$ fvi --no-read '[1].__proto__'
+--
+stderr:
+fvi: In step `.__proto__`: Cannot get `.__proto__` of a value of type `array`.
+--
+exit 1
+
+$ fvi --no-read 'globals._x'
+--
+stderr:
+fvi: In step `._x`: Cannot get `._x` of a value of type `instance`.
+--
+exit 1
+
+$ fvi --read-value='{ a_b: 1 }' --write-format=compact 'value["a_b"]; value._'
+1
+--
+stderr:
+fvi: --read-value #1: In step `._`: Cannot get `._` of a value of type `record`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '{ _: @_x, a_b: #_x@1 [1] }["_"]'
+@_x
+--
+
+$ fvi --no-read --write-format=compact '#quant[a_b: 1].unit; #base64[_: AQ].tag'
+@a_b
+@_
+--
+
+#
+# A `#` followed by an identifier is no form Flan has, `_` or not: neither an
+# instance (its tag is written quoted) nor, when the word only begins with
+# `base64` or `quant`, a `blob`, `hash`, or `quant` value. The `debug` form
+# writes such a tag quoted, and one with a prefix as it is.
+#
+
+$ fvi --no-read '#_x(1)'
+--
+stderr:
+fvi: Invalid expression: 1:2: `#_x` is not a form Flan has: for the instance tag `_x`, write `#"_x"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#_ [1]'
+--
+stderr:
+fvi: Invalid expression: 1:2: `#_` is not a form Flan has: for the instance tag `_`, write `#"_"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#a_b(1)'
+--
+stderr:
+fvi: Invalid expression: 1:2: `#a_b` is not a form Flan has: for the instance tag `a_b`, write `#"a_b"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#base64_x[AQ]'
+--
+stderr:
+fvi: Invalid expression: 1:2: `#base64_x` is not a form Flan has: for the instance tag `base64_x`, write `#"base64_x"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#base64_[AQ]'
+--
+stderr:
+fvi: Invalid expression: 1:2: `#base64_` is not a form Flan has: for the instance tag `base64_`, write `#"base64_"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read '#quant_[si: 1]'
+--
+stderr:
+fvi: Invalid expression: 1:2: `#quant_` is not a form Flan has: for the instance tag `quant_`, write `#"quant_"`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --no-read --write-format=debug:compact '#"_x"(1); #_x.y(1); #"_"(1)'
+#"_x"(1)
+#_x.y(1)
+#"_"(1)
+--

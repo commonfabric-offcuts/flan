@@ -1,7 +1,8 @@
 /**
  * Utilities for "identifiers," as the manual's data model chapter defines
- * them: a non-empty sequence of ASCII alphanumerics, of length up to
- * {@link IdentifierUtil.MAX_LENGTH} (100), which starts with a letter. An
+ * them: a non-empty sequence of ASCII letters, digits, and `_`, of length up
+ * to {@link IdentifierUtil.MAX_LENGTH} (100), which starts with a letter or
+ * `_` (so `_`, `_x`, and `a__b_` are identifiers, and `1a` is not). An
  * identifier is exactly a tag (`TagSyntax`) of one component and no version,
  * and the tag syntax builds its components from {@link IdentifierUtil.PATTERN}
  * (and {@link IdentifierUtil.UNBOUNDED_PATTERN}) so that the two cannot drift
@@ -24,7 +25,8 @@ export class IdentifierUtil {
    * length limit is a bounded quantifier, so a matcher built from it needs no
    * separate length check.
    */
-  static PATTERN = `[A-Za-z][A-Za-z0-9]{0,${IdentifierUtil.MAX_LENGTH - 1}}`;
+  static PATTERN =
+    `[A-Za-z_][A-Za-z0-9_]{0,${IdentifierUtil.MAX_LENGTH - 1}}`;
 
   /**
    * @type {string} Pattern source for the identifier syntax without its
@@ -37,7 +39,7 @@ export class IdentifierUtil {
    * characters at under a nanosecond a character, and the bounded form at
    * nearly two. Measure again before relying on the figures.
    */
-  static UNBOUNDED_PATTERN = '[A-Za-z][A-Za-z0-9]*';
+  static UNBOUNDED_PATTERN = '[A-Za-z_][A-Za-z0-9_]*';
 
   /** @type {RegExp} Matcher for the identifier syntax. */
   static #IDENTIFIER_REGEX = new RegExp(`^${IdentifierUtil.PATTERN}$`);

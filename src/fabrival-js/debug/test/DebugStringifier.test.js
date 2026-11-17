@@ -67,6 +67,18 @@ describe('DebugStringifier', () => {
     expect(parsed('#base64 ["a b\\n": AQ]')).toBe('#base64["a b\\n":AQ]');
   });
 
+  test('writes a tag with `_` in it as any other, in or out of its FVAL1 syntax', () => {
+    expect(parsed('#a_b@1(1)')).toBe('#a_b@1(1)');
+    expect(parsed('#_@1(1)')).toBe('#_@1(1)');
+    expect(parsed('#_x.y_ [1]')).toBe('#_x.y_[1]');
+    expect(parsed('#"_x"(1)')).toBe('#"_x"(1)');
+    expect(parsed('#"1_"(1)')).toBe('#"1_"(1)');
+    expect(parsed('#base64 [my_hash: AQ]')).toBe('#base64[my_hash:AQ]');
+    expect(parsed('#base64 ["_x.y_": AQ]')).toBe('#base64[_x.y_:AQ]');
+    expect(parsed('#quant [_: 1]')).toBe('#quant[_:1]');
+    expect(parsed('{ a_b: @_x, "_": @"1_" }')).toBe('{_:@"1_",a_b:@_x}');
+  });
+
   test('writes record keys as FVAL1 does: a tag or a whole number unquoted', () => {
     const value = Fval1Parser.parseOne(
       '{ Tag@1: 1, "a.b": 2, a.b@1: 3, 10: 4, "01": 5, "x y": 6 }');

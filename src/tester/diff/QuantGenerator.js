@@ -43,7 +43,8 @@ export class QuantGenerator extends BaseGenerator {
       '#quant[quant: 0]', '#quant [ epochDay : 0x2a ]',
       '#quant/* c */[ // c\n  x /* c */ : /* c */ -1_000 // c\n]',
       '#quant[x: +7]', '#quant[x: -0b101]', '#quant[x: .5]',
-      '#quant[x: +infinity]', '#quant[x: 1E3]', '#quant[x: 5e-324]'
+      '#quant[x: +infinity]', '#quant[x: 1E3]', '#quant[x: 5e-324]',
+      '#quant[si.meter_x@1: 1]', '#quant[_: 1_000]'
     ]) {
       result.push(this._prot_item('quant', text));
     }
@@ -70,7 +71,8 @@ export class QuantGenerator extends BaseGenerator {
   /** @override */
   _impl_seeded(random) {
     const unit = random.pick([
-      'epochNsec', 'epochDay', 'durationNsec', 'durationDay', 'x', 'org.x.u@3'
+      'epochNsec', 'epochDay', 'durationNsec', 'durationDay', 'x', 'org.x.u@3',
+      'x_u'
     ]);
     const sign = random.pick(['', '-']);
     const text = random.chance(0.5)

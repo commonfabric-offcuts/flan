@@ -1,6 +1,6 @@
 #
-# Generated from the labs hash conformance fixture, entry "record with its keys
-# made in another order" (1-fabric-values.md section 6.7). Regenerate with
+# Generated from the labs hash conformance fixture, entry "record"
+# (2-hash-byte-format.md section 4.13). Regenerate with
 # scripts/dev-sync-labs-fixtures.
 #
 

@@ -1,17 +1,17 @@
 #
-# Generated from the labs FVJ1 conformance fixture, entry "hash under an
-# algorithm tag with a version of ten digits" (1-fabric-values.md section
-# 1.4.9). Regenerate with scripts/dev-sync-labs-fixtures.
+# Generated from the labs FVJ1 conformance fixture, entry "hash under the
+# algorithm tag "SHA256"" (1-fabric-values.md section 1.4.9). Regenerate with
+# scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Hash@1":{"hash":"AQ","tag":"Abc@1234567890"}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"SHA256"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 value < value.fvj1
-fvj1:{"/Hash@1":{"hash":"AQ","tag":"Abc@1234567890"}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"SHA256"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=fvj1 < value.fvj1
-fvj1:{"/Hash@1":{"hash":"AQ","tag":"Abc@1234567890"}}
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"SHA256"}}
 --

@@ -91,6 +91,13 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/Sys.Boop@1":1}'}                       | ${'#Sys.Boop@1(1.)'}
     ${'fvj1:{"/Link@1":{"/x@1":1}}'}                  | ${'#Link@1(#x@1(1.))'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"sha256"}}'} | ${'#base64 [sha256: AA]'}
+    ${'fvj1:{"/a_b@1":1}'}                            | ${'#a_b@1(1.)'}
+    ${'fvj1:{"/_@1":null}'}                           | ${'#_@1(null)'}
+    ${'fvj1:{"/A.b_c.D_@2":[]}'}                      | ${'#A.b_c.D_@2 []'}
+    ${'fvj1:{"/_sys.beep_x.Boop_@1":1}'}              | ${'#_sys.beep_x.Boop_@1(1.)'}
+    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"my_hash"}}'} | ${'#base64 [my_hash: AA]'}
+    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"_"}}'}     | ${'#base64 [_: AA]'}
+    ${'fvj1:{"a_b":{"/Symbol@1":"_x"}}'}              | ${'{ a_b: @_x }'}
   `('reads $text as $literal', ({ text, literal }) => {
     const value = Fvj1Parser.parseOne(text);
     expect(compact(value)).toBe(compact(Fval1Parser.parseOne(literal)));
@@ -138,6 +145,10 @@ describe('Fvj1Parser.parseOne()', () => {
     ${'fvj1:{"/widget":1}'}                    | ${'1:7: Reserved key `/widget` is not a type tag.'}
     ${'fvj1:{"/fid1":1}'}                      | ${'1:7: Reserved key `/fid1` is not a type tag.'}
     ${'fvj1:{"/EpochNsec":"AA"}'}              | ${'1:7: Reserved key `/EpochNsec` is not a type tag.'}
+    ${'fvj1:{"/sys$x.Boop@1":1}'}              | ${'1:7: Reserved key `/sys$x.Boop@1` is not a type tag.'}
+    ${'fvj1:{"/1_@1":1}'}                      | ${'1:7: Reserved key `/1_@1` is not a type tag.'}
+    ${'fvj1:{"/_.x":1}'}                       | ${'1:7: Reserved key `/_.x` is not a type tag.'}
+    ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"_.x"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a b"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":""}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}
     ${'fvj1:{"/Hash@1":{"hash":"AA","tag":"a.b"}}'} | ${'1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.'}

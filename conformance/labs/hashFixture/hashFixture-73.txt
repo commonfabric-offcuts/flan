@@ -1,15 +1,15 @@
 #
-# Generated from the labs hash conformance fixture, entry "unavailable with an
-# error kind and a message" (2-hash-byte-format.md section 4.18). Regenerate
+# Generated from the labs hash conformance fixture, entry "key pair with its
+# keys the other way round" (2-hash-byte-format.md section 4.17). Regenerate
 # with scripts/dev-sync-labs-fixtures.
 #
 
 value.fvj1:
-fvj1:{"/Unavailable@1":{"errorKind":"network","message":"boom","reason":"error"}}
+fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"3q0"},"publicKey":{"/Bytes@1":"vu8B"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
   'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:4bJZ557ymr8slLFeJBsm5UzDf7Q0FSbHyPwvxB6YvMM]
-#base64[fid1:4bJZ557ymr8slLFeJBsm5UzDf7Q0FSbHyPwvxB6YvMM]
+#base64[fid1:Er5E5D24fasoTTbU4M9C3U8B9iVL4WLnu5QqP5tnLIk]
+#base64[fid1:Er5E5D24fasoTTbU4M9C3U8B9iVL4WLnu5QqP5tnLIk]
 --

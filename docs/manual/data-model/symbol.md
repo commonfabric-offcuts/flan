@@ -42,7 +42,7 @@ symbolName ::= identifier ("." identifier)* ("@" version)?
   the name ends after its version. `@` by itself, or followed by something
   that doesn't begin a name (`@-`, `@.a`), is a syntax error, as is
   whitespace between the `@` and the name (`@ florp`). So is a name that does
-  not fit the syntax (`@1abc`, `@a.1`, `@a_b`), or a version that is not a
+  not fit the syntax (`@1abc`, `@a.1`, `@1_`), or a version that is not a
   whole number of at least 1 with no leading zero (`@sym@0`, `@sym@01`,
   `@sym@`). A `.` that ends the name or doubles another (`@a.`, `@a..b`) is
   not part of the symbol, so it is whatever comes after the symbol `@a`: a
@@ -55,6 +55,8 @@ Examples:
 ```
 @MySymbol
 @florp
+@snake_case
+@_
 @Tag@1
 @core.Globals
 @"not an identifier"

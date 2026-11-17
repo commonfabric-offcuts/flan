@@ -1,0 +1,59 @@
+#
+# FVJ1 texts whose tags are outside the tag syntax although they have `_` in
+# them, which are syntax errors: a component that starts with a digit, a `$`,
+# and a prefix with no version.
+#
+reject-1.fvj1:
+fvj1:{"/1_@1":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-1.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/1_@1` is not a type tag.
+--
+exit 1
+
+reject-2.fvj1:
+fvj1:{"/sys$x.Boop@1":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-2.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/sys$x.Boop@1` is not a type tag.
+--
+exit 1
+
+reject-3.fvj1:
+fvj1:{"/_.x":1}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-3.fvj1
+--
+stderr:
+fvi: stdin:1:7: Reserved key `/_.x` is not a type tag.
+--
+exit 1
+
+reject-4.fvj1:
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"_.x"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-4.fvj1
+--
+stderr:
+fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
+--
+exit 1
+
+reject-5.fvj1:
+fvj1:{"/Hash@1":{"hash":"AQ","tag":"1_"}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-5.fvj1
+--
+stderr:
+fvi: stdin:1:36: Bad state for `Hash@1`: `tag` is outside the tag syntax.
+--
+exit 1
