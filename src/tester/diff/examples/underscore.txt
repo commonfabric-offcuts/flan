@@ -41,7 +41,7 @@ expect underscore-input-other-error
   input: /(?<![0-9])_|_(?![0-9])/
   status: both fail
   baseline stderr: /^fvi: stdin:\d+:\d+: (Unexpected character: `_`|Invalid (record key|symbol|tag): `[^`]*_[^`]*`)\.\n$/
-  tree stderr: /^fvi: stdin(:\d+:\d+)?: (Unexpected word: `_|Instance tag `[^`]*` is outside the FVAL1 type tag syntax\.|Invalid (record key|tag version): `|Cannot write a value of type `|Cannot write a `quant` with the unit `[^`]*_|In step `\.hashUsing\(@sha256\)`: Cannot hash )/
+  tree stderr: /^fvi: stdin(:\d+:\d+)?: (Unexpected word: `_|Instance tag `[^`]*` is outside the FVAL1 type tag syntax\.|Invalid (record key|tag version): `|Cannot write a value of type `|Cannot write a `quant` with the unit `[^`]*_|In step `\.hash\(@sha256\)`: Cannot hash )/
 
 #
 # An FVJ1 text whose instance tag or `Hash@1` state's tag has `_` in it, which
@@ -58,4 +58,4 @@ expect underscore-fvj1-tag-other-error
   input: /"\/[^"]*_[^"]*@[1-9]|"tag":"[^"]*_/
   status: both fail
   baseline stderr: /^fvi: stdin:\d+:\d+: (Reserved key `\/[^`]*_[^`]*` is not a type tag|Bad state for `Hash@1`: `tag` is outside the tag syntax)\.\n$/
-  tree stderr: /^fvi: stdin: (Cannot write a value of type `|In step `\.hashUsing\(@sha256\)`: Cannot hash )/
+  tree stderr: /^fvi: stdin: (Cannot write a value of type `|In step `\.hash\(@sha256\)`: Cannot hash )/

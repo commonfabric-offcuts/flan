@@ -13,13 +13,13 @@ value[0]
 
 value["a"]
 
-value.hashUsing(@fid1)
+value.hash(@fid1)
 
 value."[]"(0)
 
 value."[]"("a")
 
-value.hashUsing([value])
+value.hash([value])
 
 [1, 2, 3][1]
 
@@ -38,11 +38,11 @@ value[{ k: "a" }["k"]]
 
 value."[]"((0))
 
-value.hashUsing((@fid1))
+value.hash((@fid1))
 
-value.hashUsing([@fid1][0])
+value.hash([@fid1][0])
 
-value.hashUsing(value.type)
+value.hash(value.type)
 
 value[1.5]
 
@@ -60,7 +60,7 @@ value.f(,)
 # Argument spreads.
 value."[]"(...[0])
 
-value.hashUsing(...[@fid1])
+value.hash(...[@fid1])
 
 value."[]"(...value)
 
