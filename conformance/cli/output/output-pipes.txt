@@ -22,7 +22,7 @@ $ printf '%0200000d' 0 | fvi --read-format=string:whole-file value \
 $ printf '[%s0]' "$(printf '%s,' {1..30000})" \
     | fvi --write-format=compact --tty-color=on:ansi16 value \
     | quote | fvi value.length
-479081
+438907
 --
 
 #

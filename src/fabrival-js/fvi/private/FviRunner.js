@@ -3,7 +3,8 @@ import {
   FabricGlobals, FabricString, FabrivalArgumentError, FabrivalError,
   FabrivalRuntimeError, FabrivalSyntaxError, DebugStringifier, Fval1Parser,
   Fval1Stringifier, Fvj1Parser, Fvj1Stringifier, IntfOutputSink, JsonParser,
-  JsonStringifier, JsoncParser, Span, StringUtil, TextPassSink, Utf8Decoder
+  JsonStringifier, JsoncParser, Span, SpanKind, StringUtil, TextPassSink,
+  Utf8Decoder
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -395,8 +396,10 @@ Terminal output:
   --tty-color-palette=<record>
                             Palette overrides, as a record in FVAL, or
                             \`@<path>\` to read the record from a file.
-  --tty-width=<columns>     Output width, ${Options.MIN_WIDTH} through ${Options.MAX_WIDTH} (default: the
-                            terminal's, clamped to that range, else 80).
+  --tty-width=<columns>     Output width, ${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}, or \`none\` for
+                            no limit (default: the terminal's, clamped to
+                            that range; \`none\` when the output is not a
+                            terminal).
 
 Exit status: 0 on success; 1 if a value could not be read, parsed, or
 evaluated; 2 for a usage error.`;
@@ -739,12 +742,17 @@ evaluated; 2 for a usage error.`;
         }
 
         case 'tty-width': {
+          if (value === 'none') {
+            width = Options.UNLIMITED_WIDTH;
+            break;
+          }
+
           // A digit string too long to convert exactly is far out of range
           // all the same.
           width = /^[1-9][0-9]*$/.test(value ?? '') ? Number(value) : null;
           if (!Options.isWidthInRange(width)) {
-            FviRunner.#usageError(io, '`--tty-width` needs an integer from '
-              + `${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}.`);
+            FviRunner.#usageError(io, '`--tty-width` needs `none` or an integer '
+              + `from ${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}.`);
           }
           break;
         }
@@ -789,6 +797,16 @@ evaluated; 2 for a usage error.`;
         '`--read-from` can only be repeated with the `multi` variant.');
     }
 
+    // The check is on what the options give, whichever mode's palette ends up
+    // in effect and whether or not the output ends up colored.
+    if ((width === Options.UNLIMITED_WIDTH) && (colorPalette !== null)
+        && PaletteOverride.MODE_KEYS.some((mode) => {
+          return colorPalette.forMode(mode)?.has(SpanKind.BORDER.name) ?? false;
+        })) {
+      FviRunner.#usageError(io,
+        '`--tty-width=none` cannot be combined with a `border` palette entry.');
+    }
+
     // Every option has now been checked; read the program file.
     const program = (loadFrom === null)
       ? (expression ?? 'value')
@@ -821,10 +839,7 @@ evaluated; 2 for a usage error.`;
    * any `--tty-color-palette` overrides laid over it; mode `auto` asks the
    * terminal for its background color when the output is a terminal, and
    * judges the mode from the answer, and with no answer the mode is `light`.
-   * The width, when `--tty-width` does not give one, is the terminal's column
-   * count when the output is a terminal and reports one, clamped to
-   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}, else the
-   * renderer's default.
+   * The width is as {@link #widthFor} gives it.
    *
    * @param {Options} options The options.
    * @param {object} io The I/O environment, for its environment variables.
@@ -852,13 +867,40 @@ evaluated; 2 for a usage error.`;
     const base     = DefaultPalette.forMode(mode);
     const override = options.colorPalette?.forMode(mode) ?? null;
     const palette  = (override === null) ? base : base.withOverrides(override);
-    const columns  = output.columns ?? 0;
-    const width    = options.width
-      ?? ((Number.isInteger(columns) && (columns > 0))
-        ? Options.clampWidth(columns)
-        : AnsiRenderer.DEFAULT_WIDTH);
+    const width    = FviRunner.#widthFor(options, output, palette);
 
     return new AnsiRenderer(depth, palette, { width });
+  }
+
+  /**
+   * Gets the output width for colored output, by the manual's rule: the
+   * `--tty-width` value when the option is given. Otherwise, for a terminal,
+   * the terminal's column count when it reports one, clamped to
+   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}, else
+   * {@link AnsiRenderer.DEFAULT_WIDTH}. Otherwise, no limit, unless the
+   * palette names `border`, which needs a width, and then
+   * {@link AnsiRenderer.DEFAULT_WIDTH}.
+   *
+   * @param {Options} options The options.
+   * @param {Destination} output The output.
+   * @param {import('@this/fabrival').Palette} palette The palette in
+   *   effect.
+   * @returns {number} The width, possibly {@link Options.UNLIMITED_WIDTH}.
+   */
+  static #widthFor(options, output, palette) {
+    if (options.width !== null) {
+      return options.width;
+    } else if (output.isTTY) {
+      const columns = output.columns ?? 0;
+
+      return (Number.isInteger(columns) && (columns > 0))
+        ? Options.clampWidth(columns)
+        : AnsiRenderer.DEFAULT_WIDTH;
+    }
+
+    return palette.has(SpanKind.BORDER.name)
+      ? AnsiRenderer.DEFAULT_WIDTH
+      : Options.UNLIMITED_WIDTH;
   }
 
   /**

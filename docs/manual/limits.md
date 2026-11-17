@@ -315,7 +315,7 @@ value built through the library, on the same engine as the binary.
 
 ### `fvi` options and the terminal
 
-* **`--tty-width`.** 50 through 1000 columns: see [the output
+* **`--tty-width`.** 50 through 1000000 columns, or `none`: see [the output
   width](./fvi/fvi-tty.md#the-output-width).
 * **Colors.** A palette's `xterm<N>` index is `0` through `255`, and an RGB
   color has exactly three or six hex digits: see [palette

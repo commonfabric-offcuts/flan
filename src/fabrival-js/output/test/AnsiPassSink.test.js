@@ -91,6 +91,7 @@ describe('AnsiPassSink', () => {
     ${'ansi16'}   | ${FRAMED} | ${80}
     ${'xterm256'} | ${FRAMED} | ${50}
     ${'rgb'}      | ${FRAMED} | ${30}
+    ${'ansi16'}   | ${PLAIN}  | ${Infinity}
   `('passes on what `AnsiRenderer.render()` makes of the same spans, at $depth and width $width', ({ depth, palette, width }) => {
     const renderer = new AnsiRenderer(depth, palette, { width });
 

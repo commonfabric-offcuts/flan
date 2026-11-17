@@ -321,8 +321,45 @@ describe('AnsiRenderer', () => {
       .toBe(`${ESC}[47m1${ESC}[0m${ESC}[47m  ${ESC}[0m`);
   });
 
+  test('neither wraps nor pads at an unlimited width', () => {
+    const margin = new Palette([
+      ['rightMargin',  new Style({ background: Color.WHITE })],
+      ['continuation', new Style({ bold: true })]
+    ]);
+    const text     = 'abcdefghij'.repeat(500);
+    const lines    = [
+      new Span(SpanKind.INDENT, '  '),
+      new Span(SpanKind.PUNCTUATION, text),
+      new Span(SpanKind.WHITESPACE, '\n'),
+      new Span(SpanKind.INT, '1')
+    ];
+    const renderer =
+      new AnsiRenderer('ansi16', margin, { width: AnsiRenderer.UNLIMITED_WIDTH });
+
+    expect(AnsiRenderer.UNLIMITED_WIDTH).toBe(Infinity);
+    expect(renderer.width).toBe(Infinity);
+    expect(renderer.render(lines)).toBe(`  ${text}\n1`);
+  });
+
+  test('takes no palette with a border at an unlimited width', () => {
+    const width = AnsiRenderer.UNLIMITED_WIDTH;
+
+    for (const style of [Style.EMPTY, new Style({ background: Color.WHITE })]) {
+      const bordered = new Palette([['border', style]]);
+
+      expect(() => new AnsiRenderer('ansi16', bordered, { width }))
+        .toThrow(FabrivalArgumentError);
+      expect(() => new AnsiRenderer('ansi16', bordered, { width }))
+        .toThrow('A palette with a `border` entry needs a limited width.');
+    }
+  });
+
   test('checks its width option', () => {
     expect(() => new AnsiRenderer('ansi16', palette, { width: 0 }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new AnsiRenderer('ansi16', palette, { width: -Infinity }))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new AnsiRenderer('ansi16', palette, { width: NaN }))
       .toThrow(FabrivalArgumentError);
     expect(() => new AnsiRenderer('ansi16', palette, { width: '80' }))
       .toThrow(FabrivalArgumentError);

@@ -268,23 +268,41 @@ $ fvi --tty-color=on:ansi16 --write-format=compact <<<'{ a: "x" }' \
 
 ## Layout
 
-The layout rules below apply only when output is colored. Each needs the
-output width.
+The layout rules below apply only when output is colored. Each depends on
+the output width.
 
 ### The output width
 
-The output width is from 50 through 1000 columns. It is `--tty-width` when that
-is given, and any value of it outside that range is a usage error. Otherwise,
-when the output is a terminal that reports its column count, the width is that
-count clamped to the range: a narrower terminal is taken to be 50 columns wide,
-and a wider one 1000. Otherwise the width is 80.
+The output width is a number of columns, from 50 through 1000000, or it is
+unlimited.
+
+`--tty-width=<columns>` gives it, as an integer in that range, in decimal
+with no leading zero, or as `none`, for unlimited. Any other value is a usage
+error. So is `--tty-width=none` with a `--tty-color-palette` record that has
+a `border` entry, in either mode of a per-mode record, since
+[the border](#the-border) is drawn at the output width; this is so whether
+or not the output is colored.
+
+Without `--tty-width`, the width depends on the output:
+
+* When the output is a terminal that reports its column count, the width is
+  that count clamped to the range: a narrower terminal is taken to be 50
+  columns wide, and a wider one 1000000.
+* When the output is a terminal that reports no column count, the width
+  is 80.
+* When the output is not a terminal, the width is unlimited, unless the
+  palette names `border`, in which case it is 80.
+
+At an unlimited width, no line is [wrapped](#wrapping) and
+[the right margin](#the-right-margin) is not written.
 
 ### The right margin
 
-When the palette gives `rightMargin` a background, each line of output is
-padded with spaces from its last character through the output width, written
-as a span of that kind, so that the rendering has that background across the
-whole line. Otherwise no padding is written at all. A line's columns are its
+When the palette gives `rightMargin` a background and the output width is a
+number of columns, each line of output is padded with spaces from its last
+character through the output width, written as a span of that kind, so that
+the rendering has that background across the whole line. Otherwise no padding
+is written at all. A line's columns are its
 display width as this implementation measures it: one
 column for most characters, two for East Asian wide and fullwidth characters
 and for emoji presentation, and none for combining marks and other
@@ -309,7 +327,8 @@ Without `border` in the palette, nothing of this happens.
 
 ### Wrapping
 
-Whenever output is colored, `fvi` wraps it itself rather than
+Whenever output is colored and the output width is a number of columns, `fvi`
+wraps the output itself rather than
 leaving that to the terminal, so that the right margin and the border keep
 their place: each line of the rendering is cut into pieces of at most the
 content width (the output width, or the width less two inside a border),

@@ -24,7 +24,10 @@ export class AnsiRendering {
   /** @type {Palette} The renderer's palette. */
   #palette;
 
-  /** @type {number} The output width, in columns. */
+  /**
+   * @type {number} The output width, in columns, or
+   * `AnsiRenderer.UNLIMITED_WIDTH`.
+   */
   #width;
 
   /**
@@ -38,7 +41,8 @@ export class AnsiRendering {
 
   /**
    * @type {boolean} Whether each line is padded through the content width:
-   * with a border, or with a right margin that has a background.
+   * with a border, or with a right margin that has a background, and never
+   * at an unlimited width.
    */
   #padded;
 
@@ -82,7 +86,8 @@ export class AnsiRendering {
     this.#width    = renderer.width;
     this.#border   = border;
     this.#margin   = margin;
-    this.#padded   = (border !== null) || (margin.background !== null);
+    this.#padded   = Number.isFinite(renderer.width)
+      && ((border !== null) || (margin.background !== null));
     this.#inner    = (border === null) ? renderer.width : (renderer.width - 2);
     this.#wrap     = {
       continuation: palette.styleFor(SpanKind.CONTINUATION),

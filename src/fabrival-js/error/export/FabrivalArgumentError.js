@@ -378,6 +378,16 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
+   * A renderer of unlimited width whose palette has a `border` entry: a
+   * border is drawn at the output width.
+   *
+   * @returns {FabrivalArgumentError} The error.
+   */
+  static borderNeedsWidth() {
+    return new FabrivalArgumentError('A palette with a `border` entry needs a limited width.');
+  }
+
+  /**
    * A span of a kind other than whitespace whose text holds a newline.
    *
    * @param {string} kindName The kind's name.

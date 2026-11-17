@@ -1,4 +1,6 @@
-import { BaseFabricValue, FabrivalArgumentError } from '@this/fabrival';
+import {
+  AnsiRenderer, BaseFabricValue, FabrivalArgumentError
+} from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
 import { AtomicWrites } from '#p/AtomicWrites';
@@ -93,9 +95,10 @@ export class Options {
   #colorMode;
 
   /**
-   * @type {?number} The `--tty-width` value, an integer from
-   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}, or `null`
-   * for the terminal's width (else the renderer's default).
+   * @type {?number} The `--tty-width` value: an integer from
+   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH},
+   * {@link Options.UNLIMITED_WIDTH} for `none`, or `null` when the option is
+   * not given.
    */
   #width;
 
@@ -111,7 +114,7 @@ export class Options {
    *   (`false` when absent),
    *   `color` (`auto` at the detected depth when absent), `colorPalette`
    *   (`null`, no overrides, when absent), `colorMode` (`auto` when
-   *   absent), and `width` (`null`, the terminal's, when absent).
+   *   absent), and `width` (`null`, not given, when absent).
    */
   constructor(parts) {
     const {
@@ -162,10 +165,11 @@ export class Options {
         && !(colorPalette instanceof PaletteOverride)) {
       throw FabrivalArgumentError.mustBeOneOf(
         'colorPalette', ['PaletteOverride', 'null']);
-    } else if ((width !== null) && !Options.isWidthInRange(width)) {
+    } else if ((width !== null) && (width !== Options.UNLIMITED_WIDTH)
+        && !Options.isWidthInRange(width)) {
       throw FabrivalArgumentError.mustBeOneOf('width', [
         `integer from ${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}`,
-        'null'
+        'Infinity', 'null'
       ]);
     } else if (!ColorMode.OPTION_VALUES.includes(colorMode)) {
       throw FabrivalArgumentError.mustBeOneOf(
@@ -247,9 +251,10 @@ export class Options {
   }
 
   /**
-   * @returns {?number} The `--tty-width` value, an integer from
-   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}, or `null`
-   * for the terminal's width (else the renderer's default).
+   * @returns {?number} The `--tty-width` value: an integer from
+   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH},
+   * {@link Options.UNLIMITED_WIDTH} for `none`, or `null` when the option is
+   * not given.
    */
   get width() {
     return this.#width;
@@ -318,16 +323,23 @@ export class Options {
   //
 
   /**
-   * @type {number} The widest output width, in columns: the most
-   * `--tty-width` accepts, and what a wider terminal is taken to be.
+   * @type {number} The widest output width which is a number of columns: the
+   * most `--tty-width` accepts as one, and what a wider terminal is taken to
+   * be.
    */
-  static MAX_WIDTH = 1000;
+  static MAX_WIDTH = 1_000_000;
 
   /**
    * @type {number} The narrowest output width, in columns: the least
    * `--tty-width` accepts, and what a narrower terminal is taken to be.
    */
   static MIN_WIDTH = 50;
+
+  /**
+   * @type {number} The output width `--tty-width=none` gives, which is no
+   * limit: the renderer's `AnsiRenderer.UNLIMITED_WIDTH`.
+   */
+  static UNLIMITED_WIDTH = AnsiRenderer.UNLIMITED_WIDTH;
 
   /**
    * Clamps a terminal's column count to the output width range,

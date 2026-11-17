@@ -29,6 +29,9 @@ import { Style } from '#x/Style';
  * in which case the piece starts flush left. Columns are display width,
  * measured by `@this/text-width`: a cut never splits a grapheme cluster, and a
  * two-column cluster which would straddle a cut moves whole to the next piece.
+ * At {@link AnsiRenderer.UNLIMITED_WIDTH} there is no width to wrap at or to
+ * pad through: no line is cut, the right margin is not written, and the
+ * palette may not name {@link SpanKind.BORDER}.
  */
 export class AnsiRenderer {
   /** @type {string} The depth, one of {@link AnsiRenderer.DEPTHS}. */
@@ -37,7 +40,10 @@ export class AnsiRenderer {
   /** @type {Palette} The palette. */
   #palette;
 
-  /** @type {number} The output width, in columns. */
+  /**
+   * @type {number} The output width, in columns, or
+   * {@link AnsiRenderer.UNLIMITED_WIDTH}.
+   */
   #width;
 
   /**
@@ -46,7 +52,11 @@ export class AnsiRenderer {
    * @param {string} depth The depth, one of {@link AnsiRenderer.DEPTHS}.
    * @param {Palette} palette The palette.
    * @param {object} [options] Options: `width`, the output width in columns,
-   *   a positive integer; {@link AnsiRenderer.DEFAULT_WIDTH} when absent.
+   *   a positive integer or {@link AnsiRenderer.UNLIMITED_WIDTH};
+   *   {@link AnsiRenderer.DEFAULT_WIDTH} when absent.
+   * @throws {FabrivalArgumentError} Thrown if an argument is not as
+   *   described, or if the width is unlimited and the palette names
+   *   {@link SpanKind.BORDER}.
    */
   constructor(depth, palette, options = {}) {
     if (!AnsiRenderer.DEPTHS.includes(depth)) {
@@ -62,8 +72,13 @@ export class AnsiRenderer {
 
     if (unknown.length !== 0) {
       throw FabrivalArgumentError.unknownOption('options', unknown[0]);
-    } else if (!Number.isInteger(width) || (width < 1)) {
-      throw FabrivalArgumentError.mustBe('options.width', 'positive integer');
+    } else if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
+        && (!Number.isInteger(width) || (width < 1))) {
+      throw FabrivalArgumentError.mustBeOneOf(
+        'options.width', ['positive integer', 'Infinity']);
+    } else if ((width === AnsiRenderer.UNLIMITED_WIDTH)
+        && palette.has(SpanKind.BORDER.name)) {
+      throw FabrivalArgumentError.borderNeedsWidth();
     }
 
     this.#depth   = depth;
@@ -86,7 +101,10 @@ export class AnsiRenderer {
     return this.#palette;
   }
 
-  /** @returns {number} The output width, in columns. */
+  /**
+   * @returns {number} The output width, in columns, or
+   * {@link AnsiRenderer.UNLIMITED_WIDTH}.
+   */
   get width() {
     return this.#width;
   }
@@ -198,6 +216,12 @@ export class AnsiRenderer {
 
   /** @type {number} The output width when none is given. */
   static DEFAULT_WIDTH = 80;
+
+  /**
+   * @type {number} The output width which is no limit: `Infinity`, so that
+   * every line is within it.
+   */
+  static UNLIMITED_WIDTH = Infinity;
 
   /**
    * @type {number} The fewest columns a continuation piece may be left with

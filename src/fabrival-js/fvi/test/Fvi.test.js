@@ -584,8 +584,9 @@ describe('the output width', () => {
     width
     ${'50'}
     ${'51'}
-    ${'999'}
     ${'1000'}
+    ${'999999'}
+    ${'1000000'}
   `('accepts `--tty-width=$width` and renders at it', ({ width }) => {
     const result = run([...ARGS, `--tty-width=${width}`, '1']);
 
@@ -597,7 +598,7 @@ describe('the output width', () => {
   test.each`
     value
     ${'49'}
-    ${'1001'}
+    ${'1000001'}
     ${'0'}
     ${'-80'}
     ${'99999999999999999999'}
@@ -608,6 +609,8 @@ describe('the output width', () => {
     ${'080'}
     ${' 80'}
     ${'eighty'}
+    ${'None'}
+    ${'unlimited'}
     ${''}
   `('is a usage error for `--tty-width=$value`', ({ value }) => {
     const result = run([...ARGS, `--tty-width=${value}`, '1']);
@@ -615,7 +618,7 @@ describe('the output width', () => {
     expect(result).toStrictEqual({
       status: 2,
       stdout: '',
-      stderr: 'fvi: `--tty-width` needs an integer from 50 through 1000.\n'
+      stderr: 'fvi: `--tty-width` needs `none` or an integer from 50 through 1000000.\n'
         + 'Try `fvi --help`.\n'
     });
   });
@@ -624,19 +627,19 @@ describe('the output width', () => {
     const result = run([...ARGS, '--tty-width', '1']);
 
     expect(result.status).toBe(2);
-    expect(result.stderr).toMatch(/^fvi: `--tty-width` needs an integer /);
+    expect(result.stderr).toMatch(/^fvi: `--tty-width` needs `none` or an integer /);
   });
 
   test.each`
-    columns | width
-    ${1}    | ${50}
-    ${49}   | ${50}
-    ${50}   | ${50}
-    ${51}   | ${51}
-    ${999}  | ${999}
-    ${1000} | ${1000}
-    ${1001} | ${1000}
-    ${5000} | ${1000}
+    columns    | width
+    ${1}       | ${50}
+    ${49}      | ${50}
+    ${50}      | ${50}
+    ${51}      | ${51}
+    ${999}     | ${999}
+    ${1000000} | ${1000000}
+    ${1000001} | ${1000000}
+    ${5000000} | ${1000000}
   `('clamps a terminal of $columns columns to $width', ({ columns, width }) => {
     const result = run([...ARGS, '1'], {}, {}, { isTTY: true, columns });
 
@@ -648,13 +651,83 @@ describe('the output width', () => {
     terminal
     ${{ isTTY: true, columns: null }}
     ${{ isTTY: true, columns: 0 }}
-    ${{ isTTY: false, columns: 49 }}
-    ${{ isTTY: false, columns: 120 }}
-  `('renders at 80 with no width from a terminal: $terminal', ({ terminal }) => {
+  `('renders at 80 for a terminal that reports no width: $terminal', ({ terminal }) => {
     const result = run([...ARGS, '1'], {}, {}, terminal);
 
     expect(result.status).toBe(0);
     expect(widthOf(result)).toBe(80);
+  });
+
+  test.each`
+    terminal
+    ${{ isTTY: false, columns: 49 }}
+    ${{ isTTY: false, columns: 120 }}
+  `('renders a border at 80 when the output is not a terminal: $terminal', ({ terminal }) => {
+    const result = run([...ARGS, '1'], {}, {}, terminal);
+
+    expect(result.status).toBe(0);
+    expect(widthOf(result)).toBe(80);
+  });
+
+  describe('with no limit', () => {
+    // No border: a right margin with a background, which pads each line
+    // through a limited width.
+    const PLAIN = ['--no-read', '--write-format=compact',
+      '--tty-color=on:ansi16',
+      '--tty-color-palette={ rightMargin: { background: "white" } }'];
+    const LONG  = `"${'x'.repeat(2000)}"`;
+    const WHOLE = `\x1b[32m${LONG}\x1b[0m\n`;
+
+    test('neither wraps nor pads with `--tty-width=none`', () => {
+      const result = run([...PLAIN, '--tty-width=none', LONG], {}, {},
+        { isTTY: true, columns: 60 });
+
+      expect(result).toStrictEqual({ status: 0, stdout: WHOLE, stderr: '' });
+    });
+
+    test('neither wraps nor pads when the output is not a terminal', () => {
+      const result =
+        run([...PLAIN, LONG], {}, {}, { isTTY: false, columns: 60 });
+
+      expect(result).toStrictEqual({ status: 0, stdout: WHOLE, stderr: '' });
+    });
+
+    test('wraps and pads at `--tty-width` when the output is not a terminal', () => {
+      const result = run([...PLAIN, '--tty-width=60', '"x"'], {}, {},
+        { isTTY: false, columns: null });
+
+      expect(result.stdout)
+        .toBe(`\x1b[32m"x"\x1b[0m\x1b[47m${' '.repeat(57)}\x1b[0m\n`);
+    });
+
+    test.each`
+      palette
+      ${'{ border: { background: "white" } }'}
+      ${'{ border: {} }'}
+      ${'{ border: { background: null } }'}
+      ${'{ light: { border: {} } }'}
+      ${'{ dark: { border: {} }, light: { string: { bold: true } } }'}
+    `('is a usage error for `--tty-width=none` with the palette $palette', ({ palette }) => {
+      const args = ['--no-read', `--tty-color-palette=${palette}`,
+        '--tty-width=none', '1'];
+      const want = {
+        status: 2,
+        stdout: '',
+        stderr: 'fvi: `--tty-width=none` cannot be combined with a `border` '
+          + 'palette entry.\nTry `fvi --help`.\n'
+      };
+
+      expect(run(args)).toStrictEqual(want);
+      expect(run(['--tty-color=off', '--tty-color-mode=dark', ...args]))
+        .toStrictEqual(want);
+    });
+
+    test('accepts `--tty-width=none` with a palette that has no `border`', () => {
+      const result = run(['--no-read', '--tty-color=off', '--tty-width=none',
+        '--tty-color-palette={ light: { string: { bold: true } } }', '1']);
+
+      expect(result).toStrictEqual({ status: 0, stdout: '1\n', stderr: '' });
+    });
   });
 
   test('takes `--tty-width` over the terminal\'s width', () => {

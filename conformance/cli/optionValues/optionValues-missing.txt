@@ -112,7 +112,7 @@ exit 2
 $ fvi --tty-width --read-value=1
 --
 stderr:
-fvi: `--tty-width` needs an integer from 50 through 1000.
+fvi: `--tty-width` needs `none` or an integer from 50 through 1000000.
 Try `fvi --help`.
 --
 exit 2
