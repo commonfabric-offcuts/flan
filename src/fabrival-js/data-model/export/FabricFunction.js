@@ -12,10 +12,10 @@ import { FabricString } from '#x/FabricString';
 
 /**
  * A value of type `function`, per the manual's runtime chapter: something
- * that can be called, which is to say a value with the method `()`. It has a
- * name, an `iota` of its own, which is its identity (a function is equal only
- * to itself), and an arity, the number of arguments a call must give. What a
- * call does is a JS function, the body.
+ * that can be called, which is to say a value with the method `op ()`. It
+ * has a name, an `iota` of its own, which is its identity (a function is
+ * equal only to itself), and an arity, the number of arguments a call must
+ * give. What a call does is a JS function, the body.
  */
 export class FabricFunction extends BaseFabricValue {
   /** @type {string} The name. */
@@ -105,25 +105,25 @@ export class FabricFunction extends BaseFabricValue {
   }
 
   /**
-   * Applies the method `()`, which a call `f(...)` calls: calls this
-   * function with the arguments. This is the one model method that takes
+   * Applies the model method `op ()`, which a call `f(...)` calls: calls
+   * this function with the arguments. This is the one model method that takes
    * any number of arguments, since how many a call takes is a matter of the
    * function, which checks the count itself.
    *
    * @param {...BaseFabricValue} args The arguments.
    * @returns {BaseFabricValue} The result.
    */
-  ['_model_()'](...args) {
+  ['_model_op ()'](...args) {
     return this.call(args);
   }
 
-  /** @returns {FabricIota} The model accessor `.iota`: the function's. */
-  get _model_iota() {
+  /** @returns {FabricIota} The model method `get iota`: the function's. */
+  ['_model_get iota']() {
     return this.#iota;
   }
 
-  /** @returns {FabricString} The model accessor `.name`: the name. */
-  get _model_name() {
+  /** @returns {FabricString} The model method `get name`: the name. */
+  ['_model_get name']() {
     return new FabricString(this.#name);
   }
 

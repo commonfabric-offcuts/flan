@@ -433,7 +433,7 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A call of a value whose type does not have the method `()`.
+   * A call of a value whose type does not have the method `op ()`.
    *
    * @param {string} typeName The value's type name.
    * @returns {FabrivalRuntimeError} The error.

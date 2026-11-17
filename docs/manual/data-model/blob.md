@@ -113,7 +113,7 @@ error.
 
 ## Methods
 
-Besides the [universal accessors](README.md#universal-methods), under which
+Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@blob`, a `blob` has:
 
 * `[index]` -- Gets the byte at the given zero-based index, as an `int` in

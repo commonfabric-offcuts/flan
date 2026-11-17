@@ -62,16 +62,16 @@ export class FabricQuant extends BaseFabricValue {
     return this.#unit.equals(other.unit) && this.#value.equals(other.value);
   }
 
-  /** @returns {FabricSymbol} The model accessor `.unit`: the unit. */
-  get _model_unit() {
+  /** @returns {FabricSymbol} The model method `get unit`: the unit. */
+  ['_model_get unit']() {
     return this.#unit;
   }
 
   /**
-   * @returns {FabricInt|FabricFloat} The model accessor `.value`: the
+   * @returns {FabricInt|FabricFloat} The model method `get value`: the
    * number.
    */
-  get _model_value() {
+  ['_model_get value']() {
     return this.#value;
   }
 

@@ -17,6 +17,10 @@ describe('Access', () => {
     expect(access.argsAreValues).toBe(true);
     expect(access.freeVariables).toStrictEqual([]);
     expect(() => access.name).toThrow(FabrivalArgumentError);
+    expect(access.methodName).toBe(Access.BRACKET_METHOD);
+    expect(access.methodName).toBe('op []');
+    expect(access.member).toBe('_model_op []');
+    expect(access.isVariadic).toBe(false);
     expect(Object.isFrozen(access)).toBe(true);
   });
 
@@ -39,6 +43,17 @@ describe('Access', () => {
     expect(() => access.args).toThrow(FabrivalArgumentError);
   });
 
+  test('an accessor calls the method `get <name>` with no arguments', () => {
+    const access = Access.accessor('.length', 'length');
+
+    expect(Access.GETTER_PREFIX).toBe('get ');
+    expect(access.methodName).toBe('get length');
+    expect(access.member).toBe('_model_get length');
+    expect(access.isVariadic).toBe(false);
+    expect(access.argValues(Environment.EMPTY)).toStrictEqual([]);
+    expect(Access.accessor('."get x"', 'get x').methodName).toBe('get get x');
+  });
+
   test('throws an argument error for mismatched parts', () => {
     const one = new FabricInt(1n);
 
@@ -52,6 +67,10 @@ describe('Access', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new Access('accessor', '.x', 'x', [one]))
       .toThrow(FabrivalArgumentError);
+    expect(() => new Access('call', '()', 'op ()', []))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Access('method', '.f()', null, []))
+      .toThrow(FabrivalArgumentError);
     expect(() => new Access('other', '', null, null))
       .toThrow(FabrivalArgumentError);
     expect(() => Access.accessor(5, 'x')).toThrow(FabrivalArgumentError);
@@ -59,15 +78,18 @@ describe('Access', () => {
 });
 
 describe('Access.call()', () => {
-  test('a call holds its arguments and the name `()`', () => {
+  test('a call holds its arguments and calls the method `op ()`', () => {
     const one  = new FabricInt(1n);
     const part = new Part('callArgument', 'k', Expression.parse('k'));
     const access = Access.call('(1, k)', [one, part]);
 
     expect(access.kind).toBe('call');
     expect(access.text).toBe('(1, k)');
-    expect(access.name).toBe(Access.CALL_NAME);
-    expect(access.name).toBe('()');
+    expect(() => access.name).toThrow(FabrivalArgumentError);
+    expect(access.methodName).toBe(Access.CALL_METHOD);
+    expect(access.methodName).toBe('op ()');
+    expect(access.member).toBe('_model_op ()');
+    expect(access.isVariadic).toBe(true);
     expect(access.args).toStrictEqual([one, part]);
     expect(access.argsAreValues).toBe(false);
     expect(access.hasSpread).toBe(false);
@@ -84,10 +106,9 @@ describe('Access.call()', () => {
     expect(Access.call('(...a)', [spread]).hasSpread).toBe(true);
   });
 
-  test('the constructor takes only `()` as a call\'s name', () => {
+  test('the constructor takes no name for a call, and needs its arguments', () => {
     expect(() => new Access('call', '()', 'f', [])).toThrow(FabrivalArgumentError);
-    expect(() => new Access('call', '()', null, [])).toThrow(FabrivalArgumentError);
-    expect(() => new Access('call', '()', '()', null)).toThrow(FabrivalArgumentError);
+    expect(() => new Access('call', '()', null, null)).toThrow(FabrivalArgumentError);
   });
 });
 
@@ -98,6 +119,10 @@ describe('Access.method()', () => {
 
     expect(access.kind).toBe('method');
     expect(access.name).toBe('f');
+    expect(access.methodName).toBe('f');
+    expect(access.member).toBe('_model_f');
+    expect(access.isVariadic).toBe(false);
+    expect(Access.method('."op ()"()', 'op ()', []).isVariadic).toBe(true);
     expect(access.args).toHaveLength(2);
     expect(Object.isFrozen(access.args)).toBe(true);
     expect(access.args).not.toBe(args);

@@ -1,5 +1,5 @@
 #
-# A call, `f(arguments)`: a call of the method named `()`, which a
+# A call, `f(arguments)`: a call of the method `op ()`, which a
 # function has. The cases call the built-in function `iota`, which takes no
 # arguments, and show each result in the `debug` form.
 #
@@ -24,7 +24,7 @@ $ fvi --no-read --write-format=debug:compact '(iota)()'
 #iota(0)
 --
 
-$ fvi --no-read --write-format=debug:compact 'iota."()"()'
+$ fvi --no-read --write-format=debug:compact 'iota."op ()"()'
 #iota(0)
 --
 
@@ -113,10 +113,10 @@ fvi: In call `(...[1, 2, 3])`: Function `iota` takes 0 arguments; got 3.
 --
 exit 1
 
-$ fvi --no-read 'iota."()"(1)'
+$ fvi --no-read 'iota."op ()"(1)'
 --
 stderr:
-fvi: In method call `."()"(1)`: Function `iota` takes 0 arguments; got 1.
+fvi: In method call `."op ()"(1)`: Function `iota` takes 0 arguments; got 1.
 --
 exit 1
 
@@ -173,10 +173,10 @@ fvi: In call `()`: Cannot call a value of type `int`.
 --
 exit 1
 
-$ fvi 'value."()"()' < value.fval
+$ fvi 'value."op ()"()' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."()"()`: Cannot call `."()"()` on a value of type `array`.
+fvi: stdin: In method call `."op ()"()`: Cannot call `."op ()"()` on a value of type `array`.
 --
 exit 1
 

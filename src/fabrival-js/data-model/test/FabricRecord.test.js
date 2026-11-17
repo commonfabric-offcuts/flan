@@ -100,13 +100,13 @@ describe('constructor', () => {
   });
 });
 
-describe('size and _model_size', () => {
+describe('size and the model method `get size`', () => {
   test('are the count of properties, each key counted once', () => {
     const record =
       new FabricRecord([['b', int(1)], ['a', int(2)], ['b', int(3)]]);
 
     expect(record.size).toBe(2);
-    expect(record._model_size.value).toBe(2n);
+    expect(record['_model_get size']().value).toBe(2n);
   });
 });
 

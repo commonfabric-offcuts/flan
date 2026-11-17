@@ -99,7 +99,7 @@ string's content as what is meant: a quoted member name after a `.`
 
 ## Methods
 
-Besides the [universal accessors](README.md#universal-methods), under which
+Besides the [universal methods](README.md#universal-methods), under which
 a string's `.type` is `@string`, a string has:
 
 * `[index]` -- Gets the code point at the given zero-based index, as a

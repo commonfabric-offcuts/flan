@@ -307,7 +307,7 @@ export class FabrivalSyntaxError extends FabrivalError {
 
   /**
    * A spread in a bracket form, which holds one expression; a spread argument
-   * is written in a method call of `[]` instead.
+   * is written in a method call of `op []` instead.
    *
    * @param {object} location Where: the `...`.
    * @returns {FabrivalSyntaxError} The error.
@@ -315,7 +315,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   static spreadInBracketForm(location) {
     return new FabrivalSyntaxError(
       'A bracket form holds one expression, not a spread; write a spread'
-      + ' argument in a method call, `."[]"(...)`.', location);
+      + ' argument in a method call, `."op []"(...)`.', location);
   }
 
   /**

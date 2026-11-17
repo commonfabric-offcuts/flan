@@ -43,8 +43,8 @@ export class FabricSymbol extends BaseFabricValue {
     return this.string === other.string;
   }
 
-  /** @returns {FabricString} The model accessor `.string`: the string. */
-  get _model_string() {
+  /** @returns {FabricString} The model method `get string`: the string. */
+  ['_model_get string']() {
     return new FabricString(this.#string);
   }
 

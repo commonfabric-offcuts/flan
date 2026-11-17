@@ -127,13 +127,13 @@ export class FabricBlob extends BaseFabricValue {
     return true;
   }
 
-  /** @returns {FabricInt} The model accessor `.length`: the length. */
-  get _model_length() {
+  /** @returns {FabricInt} The model method `get length`: the length. */
+  ['_model_get length']() {
     return FabricInt.from(this.#bytes.length);
   }
 
-  /** @returns {FabricInt} The model accessor `.size`: the size. */
-  get _model_size() {
+  /** @returns {FabricInt} The model method `get size`: the size. */
+  ['_model_get size']() {
     return FabricInt.from(this.#bytes.length);
   }
 
@@ -143,7 +143,7 @@ export class FabricBlob extends BaseFabricValue {
    * @param {BaseFabricValue} key The index, an `int`.
    * @returns {FabricInt} The byte, in the range 0 through 255.
    */
-  ['_model_[]'](key) {
+  ['_model_op []'](key) {
     const index = this._prot_indexFromKey(key, this.#bytes.length);
 
     return FabricInt.from(this.#bytes[index]);

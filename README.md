@@ -50,7 +50,7 @@ true
 
 * [`docs/manual`](./docs/manual): the manual, covering the
   [data model](./docs/manual/data-model/README.md) (each type's syntax,
-  output, and accessors, and hashing), the formats
+  output, and methods, and hashing), the formats
   ([FVAL1](./docs/manual/formats/fval1/README.md) with its lexical structure,
   output forms, and grammar; [FVJ1](./docs/manual/formats/fvj1.md);
   [JSON](./docs/manual/formats/json.md);

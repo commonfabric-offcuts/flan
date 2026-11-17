@@ -48,8 +48,8 @@ export class FabricIota extends BaseFabricValue {
     return false;
   }
 
-  /** @returns {FabricInt} The model accessor `.sequence`: the number. */
-  get _model_sequence() {
+  /** @returns {FabricInt} The model method `get sequence`: the number. */
+  ['_model_get sequence']() {
     return new FabricInt(this.#sequence);
   }
 

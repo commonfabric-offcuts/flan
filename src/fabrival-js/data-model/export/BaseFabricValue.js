@@ -16,28 +16,28 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *
  * Each value has members in two namespaces:
  *
- * * The **model protocol** is Flan's accessors, as the manual defines
- *   them: a `_model_<name>` getter for each accessor a type supports
- *   (`.type`, `.length`, `.size`, `.tag`, and so on), a `_model_<name>()`
- *   method for each method (`.hash()`),
- *   and for the bracket form the method named `[]` (the member `_model_[]`,
- *   a computed name, on the indexable types; since `[]` is not an identifier,
- *   only the bracket syntax reaches it). Every one of these yields a
- *   `FabricValue`. There is deliberately no list of the
- *   names anywhere: the language runtime resolves `.name` and `.name()`
- *   by looking the like-named member up on the value, so each class's
- *   definitions _are_ the set of accessors and methods it supports, and
- *   one whose member a value lacks is a runtime error. A `_model_<name>()`
- *   method declares exactly the parameters Flan's method takes (no optional
- *   or rest parameters), since the runtime takes its arity from the
- *   function's own `length`. The one exception is the method named `()` (the
- *   member `_model_()`, which a call reaches), which takes its
+ * * The **model protocol** is the type's table of Flan's methods, as the
+ *   manual defines them: for each method the type has, a member named
+ *   `_model_` and then the method's name, which is a JS method. A method's
+ *   name is any text, so most of these members have computed names: the
+ *   method `get length`, which the accessor `.length` calls, is the member
+ *   `['_model_get length']()`; the method `op []`, which the bracket form
+ *   calls, is `['_model_op []'](key)`; and the method `hash` is
+ *   `_model_hash(algorithm)`. Every one of them takes `FabricValue`s and
+ *   yields a `FabricValue`. There is deliberately no other list of the names
+ *   anywhere: the language runtime finds a method by looking the like-named
+ *   member up on the value, so each class's definitions _are_ the table of
+ *   the methods its type has, a subclass's with its superclass's, and a
+ *   method whose member a value lacks is a runtime error. A member declares
+ *   exactly the parameters Flan's method takes (no optional or rest
+ *   parameters), since the runtime takes the method's arity from the
+ *   function's own `length`. The one exception is the method `op ()` (the
+ *   member `['_model_op ()']()`, which a call calls), which takes its
  *   arguments as rest parameters and checks their count itself, since how
  *   many a call takes is a matter of the value called. This base class
- *   defines only `_model_type` and
- *   `_model_hash()`, which every value supports. The runtime is the one
- *   reader of these members on a value other than `this`, which the linter
- *   checks.
+ *   defines only `['_model_get type']()` and `_model_hash()`, the methods
+ *   every value has. The runtime is the one reader of these members on a
+ *   value other than `this`, which the linter checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
  *   each class's plain-named getters and methods, which are free to return
  *   host-language values (a JS `number` for an array's `length`, a JS
@@ -45,8 +45,8 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *
  * Every instance is frozen, and every subclass has a static `TYPE_NAME` and
  * registers itself with this class (via `_prot_register()`) in its static
- * block, so that `_model_type` values can be constructed without this module
- * having to import any subclass.
+ * block, so that the values of `get type` can be constructed without this
+ * module having to import any subclass.
  */
 export class BaseFabricValue {
   /**
@@ -157,15 +157,15 @@ export class BaseFabricValue {
   }
 
   /**
-   * @returns {BaseFabricValue} The model accessor `.type`: this value's type
-   * name, as a `FabricValue` of type `symbol` (`@int`), one per type.
+   * @returns {BaseFabricValue} The model method `get type`: this value's
+   * type name, as a `FabricValue` of type `symbol` (`@int`), one per type.
    */
-  get _model_type() {
+  ['_model_get type']() {
     return BaseFabricValue.#typeValueFor(this.typeName);
   }
 
   /**
-   * Applies the `.hash()` method: the argument must be a symbol whose
+   * Applies the model method `hash`: the argument must be a symbol whose
    * string names one of the hash algorithms Flan defines, and the
    * result is this value's hash under that algorithm, a `hash` value tagged
    * with that symbol. The algorithms are the classes registered through

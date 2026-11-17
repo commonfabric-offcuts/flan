@@ -9,7 +9,7 @@ value under one of them is an [`instance`](instance.md) like any other: its
 `.type` is `@instance`, its parts are its `.tag` and its `.payload`, FVAL1
 reads and writes it as it does every instance, and it is equal to an instance
 with the same tag and an equal payload, and to nothing else. Flan gives such
-an instance no accessors of its own: `value.payload["reason"]` is the reason
+an instance no methods of its own: `value.payload["reason"]` is the reason
 of an `Unavailable@1`. It [hashes](./hashing.md) as any instance does, which
 is the hash `labs` gives the value.
 

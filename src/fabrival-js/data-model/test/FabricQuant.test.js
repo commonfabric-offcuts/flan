@@ -20,9 +20,9 @@ describe('FabricQuant', () => {
     expect(q.typeName).toBe('quant');
     expect(q.unit).toBe(unit);
     expect(q.value).toBe(value);
-    expect(q._model_unit).toBe(unit);
-    expect(q._model_value).toBe(value);
-    expect(q._model_type.string).toBe('quant');
+    expect(q['_model_get unit']()).toBe(unit);
+    expect(q['_model_get value']()).toBe(value);
+    expect(q['_model_get type']().string).toBe('quant');
     expect(Object.isFrozen(q)).toBe(true);
   });
 

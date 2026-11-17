@@ -27,6 +27,6 @@ value[value.florp]
 
 value . hash ( 1 )
 
-value."[]"(0, 1)
+value."op []"(0, 1)
 
 value[...value]

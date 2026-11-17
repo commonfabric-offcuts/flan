@@ -80,20 +80,20 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * @returns {FabricInt} The model accessor `.displayWidth`: the display
+   * @returns {FabricInt} The model method `get displayWidth`: the display
    * width in columns.
    */
-  get _model_displayWidth() {
+  ['_model_get displayWidth']() {
     return FabricInt.from(this.displayWidth);
   }
 
-  /** @returns {FabricInt} The model accessor `.length`: the length. */
-  get _model_length() {
+  /** @returns {FabricInt} The model method `get length`: the length. */
+  ['_model_get length']() {
     return FabricInt.from(this.length);
   }
 
-  /** @returns {FabricInt} The model accessor `.size`: the size. */
-  get _model_size() {
+  /** @returns {FabricInt} The model method `get size`: the size. */
+  ['_model_get size']() {
     return FabricInt.from(this.length);
   }
 
@@ -103,7 +103,7 @@ export class FabricString extends BaseFabricValue {
    * @param {BaseFabricValue} key The index, an `int`.
    * @returns {FabricString} The code point.
    */
-  ['_model_[]'](key) {
+  ['_model_op []'](key) {
     const value = this.#value;
     const index = this._prot_indexFromKey(key, this.length);
 

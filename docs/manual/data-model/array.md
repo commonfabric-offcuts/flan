@@ -117,7 +117,7 @@ $ fvi --write-format=compact '[...value, ...value, void]' <<<'[void, 1, void]'
 
 ## Methods
 
-Besides the [universal accessors](README.md#universal-methods), under which
+Besides the [universal methods](README.md#universal-methods), under which
 an array's `.type` is `@array`, an array has:
 
 * `[index]` -- Gets the element at the given zero-based index. An index that is

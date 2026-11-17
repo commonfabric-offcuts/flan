@@ -26,7 +26,7 @@ Flan adds nothing to the FVAL1 syntax of `null`.
 
 ## Methods
 
-`null` has only the [universal accessors](README.md#universal-methods),
+`null` has only the [universal methods](README.md#universal-methods),
 under which its `.type` is `@null`.
 
 ## References

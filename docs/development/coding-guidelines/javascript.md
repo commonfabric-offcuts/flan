@@ -262,7 +262,6 @@ export class BaseFlorp {
 
   _impl_overriddenMethod() { ... }
   ...
-  get _model_accessor() { ... }
   _model_method() { ... }
   ...
   _prot_method() { ... }
@@ -391,24 +390,26 @@ outside could tell, and the code does neither.
 * `_impl_<name>()`: declared by a base class, either abstract or with a default
   implementation, for subclasses to override. Called only by the defining base
   class. Members _not_ so marked are effectively `final`.
-* `_model_<name>`: Flan's accessor protocol, as the manual defines it. A value
-  class defines one `_model_<name>` getter per accessor it supports
-  (`_model_length`, `_model_tag`, and so on) and one `_model_<name>()` method
-  per method (declaring exactly the parameters Flan's method takes, since the
-  runtime takes the arity from the function's `length`); the bracket form is
-  the method named `[]`, the computed member `['_model_[]'](key)`, on the
-  types that support it, and a call is the method named `()`, the member
-  `['_model_()'](...args)`, which alone takes rest parameters and checks the
-  argument count itself. `BaseFabricValue` defines only `_model_type` and
-  `_model_hash()`, which every value has. Every one of these members yields a
-  `FabricValue`. There is no list of the names anywhere: the language runtime
-  resolves an accessor or a method call by looking the like-named member up
-  on the value, so a class's definitions _are_ its set of accessors and
-  methods, and it reports a member a value lacks as a runtime error. The language runtime is
-  the only code that reads these members on a value other than `this`; the
-  linter checks. Plain-named members on the value classes are the implementation
-  API, and may return host-language values (a JS `number` for `length`, a
-  `string` for `tag`, and so on).
+* `_model_<name>()`: a type's table of Flan's methods, as the manual defines
+  them. A value class defines one method member per method its type has,
+  named `_model_` and then the method's name, and declaring exactly the
+  parameters Flan's method takes, since the runtime takes the arity from the
+  function's `length`. A method's name is any text, so most of these members
+  have computed names: the method `get length`, which the accessor `.length`
+  calls, is `['_model_get length']()`; the method `op []`, which the bracket
+  form calls, is `['_model_op []'](key)`, on the types that have it; the
+  method `hash` is `_model_hash(algorithm)`; and the method `op ()`, which a
+  call calls, is `['_model_op ()'](...args)`, which alone takes rest
+  parameters and checks the argument count itself. `BaseFabricValue` defines
+  only `['_model_get type']()` and `_model_hash()`, which every value has.
+  Every one of these members yields a `FabricValue`. There is no other list
+  of the names anywhere: the language runtime finds a method by looking the
+  like-named member up on the value, so a class's definitions _are_ the table
+  of its type's methods, and it reports a member a value lacks as a runtime
+  error. The language runtime is the only code that reads these members on a
+  value other than `this`; the linter checks. Plain-named members on the
+  value classes are the implementation API, and may return host-language
+  values (a JS `number` for `length`, a `string` for `tag`, and so on).
 * `_prot_<name>()`: defined by a base class for subclasses to call; neither
   overridden nor used outside the class hierarchy. Effectively `protected
   final`.

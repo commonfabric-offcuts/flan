@@ -169,7 +169,7 @@ alike (see [nesting depth](#nesting-depth)).
 | A value of nested arrays, written in the `debug` form | about 4,900 levels |
 | A Flan program: nested parentheses | about 1,600 levels |
 | A Flan program: nested constructions, as in `[([(...)])]` | about 650 levels |
-| A Flan program: nested method calls, as in `[0]."[]"([0]."[]"(...))` | about 650 levels |
+| A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 650 levels |
 | A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 650 levels |
 
 Text is read only to 512 levels, so the figure for the `debug` form is for a

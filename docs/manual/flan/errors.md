@@ -305,7 +305,7 @@ Each of these is located at the start of the offending token.
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
   included. Located at the identifier.
 * ``A bracket form holds one expression, not a spread; write a spread
-  argument in a method call, `."[]"(...)`.`` -- A `...` at the start of a
+  argument in a method call, `."op []"(...)`.`` -- A `...` at the start of a
   bracket form's key (`value[...k]`), where an
   [argument spread](./README.md#expressions) is not allowed. Located at the
   `...`.
@@ -473,16 +473,19 @@ array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length
 
 ### Runtime error catalog
 
-* `Cannot get `.<name>` of a value of type `<type>`.` -- An accessor whose
-  `<name>` is not one the value's type has. (There is no separate notion of
-  a name being "not an accessor at all": an accessor exists only as a type's
-  accessor, so `.bogus` and `.length` on an `int` are the same error.) In
-  this and the method entries, `<name>` is written as an identifier when it is
-  one and as a string literal otherwise: `."[]"`.
+* `Cannot get `.<name>` of a value of type `<type>`.` -- An accessor on a
+  value whose type has no getter of that `<name>`: the method `get <name>`
+  is not one of its methods, reported in words for an accessor. (There is no
+  separate notion of a name being "not an accessor at all": a getter exists
+  only as a type's method, so `.bogus` and `.length` on an `int` are the same
+  error. The same method call written `."get <name>"()` reports the method
+  entry below instead.) In this and the method entries, `<name>` is written
+  as an identifier when it is one and as a string literal otherwise:
+  `."op []"`.
 * `Cannot index a value of type `<type>`.` -- A bracket form on a value
-  whose type does not take one: the method `[]` is not one of its methods,
+  whose type does not take one: the method `op []` is not one of its methods,
   reported in words for the bracket form. (The same method call written
-  `."[]"(key)` reports the method entry below instead.)
+  `."op []"(key)` reports the method entry below instead.)
 * `Index must be an `int`; got a value of type `<keyType>`.` -- A
   bracket form on an array, string, or `blob` whose key is not an `int`.
 * `Index <index> out of range (length <length>).` -- An `int` index on an
@@ -494,20 +497,22 @@ array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length
   on a record whose key is not a string.
 * `No such key: `<key>`.` -- A string key not present in the record.
 * `Cannot call `.<name>()` on a value of type `<type>`.` -- A method call
-  whose `<name>` is not a method the value's type has. (As with accessors,
-  a method exists only as a type's method; an accessor's name in a method
-  call, such as `.length()`, is this error.)
+  whose `<name>` is not a method the value's type has. (A method exists only
+  as a type's method, under its whole name: an accessor's name in a method
+  call, such as `.length()`, is this error, since the type's method is
+  `get length`.)
 * `Cannot call a value of type `<type>`.` -- A call of a value whose
-  type cannot be called: the method `()` is not one of its methods, reported
-  in words for a call. (The same method call written `."()"(...)` reports the
-  method entry above instead.)
+  type cannot be called: the method `op ()` is not one of its methods,
+  reported in words for a call. (The same method call written
+  `."op ()"(...)` reports the method entry above instead.)
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
   `<name>` is the function's name, and the rest is as in the next entry.
 * `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
   method call with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts
-  are plain decimal.
+  are plain decimal. A getter takes none, so `."get length"(1)` is
+  `` Method `."get length"()` takes 0 arguments; got 1. ``
 * `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
   `<actual>`.` -- A method argument of the wrong type. `<index>` is the
   argument's position, counting from 1. `.hash()` expects a `symbol`, so

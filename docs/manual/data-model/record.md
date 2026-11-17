@@ -162,7 +162,7 @@ $ fvi --write-format=compact '{ ...value, a: void }; { a: 3, ...value }' <<<'{ a
 
 ## Methods
 
-Besides the [universal accessors](README.md#universal-methods), under which
+Besides the [universal methods](README.md#universal-methods), under which
 a record's `.type` is `@record`, a record has:
 
 * `["key"]` -- Gets the value of the property with the given key, which must
@@ -172,7 +172,7 @@ a record's `.type` is `@record`, a record has:
 * `.size` -- Gets the count of properties.
 
 Properties are always accessed with bracket syntax (`["key"]`), not dot syntax
-(not `.key`). The dot syntax is reserved for the fixed set of accessors, so
+(not `.key`). The dot syntax is reserved for the methods of the type, so
 `value.size` is the count of properties even if the record happens to have a
 property named `size`; that property is `value["size"]`. A record has no
 `.length`, since its properties are unordered.

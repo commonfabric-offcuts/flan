@@ -164,7 +164,10 @@ const STEP_ENVIRONMENT = Environment.EMPTY
  */
 const ACCESS_EXPRESSIONS = Object.freeze([
   { name: 'literal-keys', input: 'value["a"][0]["b"][1]' },
-  { name: 'literal-args', input: 'value."[]"("a")."[]"(0)."[]"("b")."[]"(1)' },
+  {
+    name:  'literal-args',
+    input: 'value."op []"("a")."op []"(0)."op []"("b")."op []"(1)'
+  },
   { name: 'variable-keys', input: 'value[k][i]["b"][value["n"]]' }
 ].map((i) => Object.freeze(i)));
 

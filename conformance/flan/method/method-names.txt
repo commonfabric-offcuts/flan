@@ -1,0 +1,186 @@
+#
+# Method names: everything a value responds to is a method of its type. An
+# accessor `.name` is a call of the method `get name` with no arguments, the
+# bracket form `[key]` a call of the method `op []`, and a call `(arguments)`
+# a call of the method `op ()`; each may be written as that method call.
+#
+
+array.fval:
+[10, 20, 30]
+--
+
+#
+# An accessor, and the method call it stands for.
+#
+
+$ fvi --write-format=compact \
+  'value.length; value."get length"(); value.type; value."get type"()' \
+  < array.fval
+3
+3
+@array
+@array
+--
+
+$ fvi --no-read --write-format=compact \
+  'iota."get name"(); iota."get iota"().sequence; iota()."get sequence"()'
+"iota"
+-1
+0
+--
+
+$ fvi --no-read --write-format=compact \
+  '"abc"."get length"()."get type"(); #T@1(1)."get payload"()'
+@int
+1
+--
+
+#
+# The bracket form and the call, and the method calls they stand for.
+#
+
+$ fvi --write-format=compact \
+  'value[1]; value."op []"(1); value."op []"(...[2])' < array.fval
+20
+20
+30
+--
+
+$ fvi --no-read --write-format=compact \
+  'iota().sequence; iota."op ()"().sequence; iota."op ()"(...[]).sequence'
+0
+1
+2
+--
+
+#
+# A `get` method takes no arguments.
+#
+
+$ fvi 'value."get length"(1)' < array.fval
+--
+stderr:
+fvi: stdin: In method call `."get length"(1)`: Method `."get length"()` takes 0 arguments; got 1.
+--
+exit 1
+
+$ fvi 'value."get type"(...[1, 2])' < array.fval
+--
+stderr:
+fvi: stdin: In method call `."get type"(...[1, 2])`: Method `."get type"()` takes 0 arguments; got 2.
+--
+exit 1
+
+#
+# The correspondence is by name, with nothing else to it: an accessor whose
+# name begins with `get ` is a call of the method `get get ...`, and the
+# name of an operator method is not an accessor's.
+#
+
+$ fvi 'value."get length"' < array.fval
+--
+stderr:
+fvi: stdin: In accessor `."get length"`: Cannot get `."get length"` of a value of type `array`.
+--
+exit 1
+
+$ fvi 'value."op []"' < array.fval
+--
+stderr:
+fvi: stdin: In accessor `."op []"`: Cannot get `."op []"` of a value of type `array`.
+--
+exit 1
+
+$ fvi 'value.""' < array.fval
+--
+stderr:
+fvi: stdin: In accessor `.""`: Cannot get `.""` of a value of type `array`.
+--
+exit 1
+
+#
+# A method the receiver's type lacks, by its name as written: the `get`
+# method of an accessor no type has, a `get` method of another type, and
+# names that differ from a method's by a space or by case.
+#
+
+$ fvi 'value."get bogus"()' < array.fval
+--
+stderr:
+fvi: stdin: In method call `."get bogus"()`: Cannot call `."get bogus"()` on a value of type `array`.
+--
+exit 1
+
+$ fvi 'value."get tag"()' < array.fval
+--
+stderr:
+fvi: stdin: In method call `."get tag"()`: Cannot call `."get tag"()` on a value of type `array`.
+--
+exit 1
+
+$ fvi 'value."get  length"()' < array.fval
+--
+stderr:
+fvi: stdin: In method call `."get  length"()`: Cannot call `."get  length"()` on a value of type `array`.
+--
+exit 1
+
+$ fvi 'value."Get length"()' < array.fval
+--
+stderr:
+fvi: stdin: In method call `."Get length"()`: Cannot call `."Get length"()` on a value of type `array`.
+--
+exit 1
+
+$ fvi 'value."get"()' < array.fval
+--
+stderr:
+fvi: stdin: In method call `."get"()`: Cannot call `.get()` on a value of type `array`.
+--
+exit 1
+
+#
+# An accessor and a method are different methods, whatever their names: the
+# method `hash` is not the method `get hash`, and the method `get length` is
+# not a method `length`.
+#
+
+$ fvi 'value.hash' < array.fval
+--
+stderr:
+fvi: stdin: In accessor `.hash`: Cannot get `.hash` of a value of type `array`.
+--
+exit 1
+
+$ fvi 'value."get hash"()' < array.fval
+--
+stderr:
+fvi: stdin: In method call `."get hash"()`: Cannot call `."get hash"()` on a value of type `array`.
+--
+exit 1
+
+$ fvi 'value.length()' < array.fval
+--
+stderr:
+fvi: stdin: In method call `.length()`: Cannot call `.length()` on a value of type `array`.
+--
+exit 1
+
+#
+# The method `op ()` takes any number of arguments, and the function checks
+# the count, however the method is called.
+#
+
+$ fvi --no-read 'iota."op ()"(1, 2)'
+--
+stderr:
+fvi: In method call `."op ()"(1, 2)`: Function `iota` takes 0 arguments; got 2.
+--
+exit 1
+
+$ fvi --no-read '(1)."op ()"()'
+--
+stderr:
+fvi: In method call `."op ()"()`: Cannot call `."op ()"()` on a value of type `int`.
+--
+exit 1

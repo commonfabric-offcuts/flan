@@ -1160,10 +1160,12 @@ the `quant` type, which made the FVJ1 temporal values `quant`s;
 `--programs` file it was run with beside it; `hashMethod.txt`, for making
 hashing the one method `.hash()`, likewise with its `--programs` file;
 `call.txt`, for adding calls, the built-in function `iota`, and the
-`flan` hash algorithm, likewise with its `--programs` file; and
+`flan` hash algorithm, likewise with its `--programs` file;
 `formContexts.txt`, for naming what a runtime error's context is (an
 accessor, a method call, a bracket form, or a call), likewise with its
-`--programs` file.
+`--programs` file; and `methodNames.txt`, for making an accessor, the bracket
+form, and a call each a call of a method of its own name (`get <name>`,
+`op []`, `op ()`), likewise with its `--programs` file.
 
 ### Inputs for builds that read different texts
 

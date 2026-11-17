@@ -12,9 +12,12 @@ import { Spread } from '#p/Spread';
  * One of the forms which follow an expression and apply to its value, the
  * receiver: an accessor, holding its name; a method call, holding the method
  * name and its arguments; the bracket form, holding the key or index; or a
- * call, holding its arguments. The bracket form is a call of the method `[]`
- * with the key as its one argument, and holds it as that argument; a call is
- * a call of the method `()` with its arguments, and holds that name.
+ * call, holding its arguments. Each is a call of a method, which
+ * {@link #methodName} names: a method call, of the method it names; an
+ * accessor `.<name>`, of the method `get <name>` with no arguments; the
+ * bracket form, of the method `op []` with the key as its one argument,
+ * which it holds as that argument; and a call, of the method `op ()` with
+ * its arguments.
  * Each argument is a value (a literal with nothing applied to it), a
  * {@link Construction} (a compound literal with expressions inside it, with
  * nothing applied to it), or a {@link Part} at the position `methodArgument`,
@@ -33,11 +36,23 @@ export class Access {
   /** @type {string} The source text, whitespace trimmed. */
   #text;
 
-  /**
-   * @type {?string} For an accessor and a method call, the name; for a
-   * call, {@link Access.CALL_NAME}.
-   */
+  /** @type {?string} For an accessor and a method call, the name. */
   #name;
+
+  /** @type {string} The name of the method this calls. */
+  #methodName;
+
+  /**
+   * @type {string} The name of the member which is that method in a value's
+   * model protocol.
+   */
+  #member;
+
+  /**
+   * @type {boolean} Whether the method takes any number of arguments, as
+   * {@link Access.CALL_METHOD} alone does.
+   */
+  #isVariadic;
 
   /**
    * @type {?(BaseFabricValue|Construction|Part)} For the bracket form, the
@@ -64,25 +79,23 @@ export class Access {
    *
    * @param {string} kind The kind, one of {@link Access.KINDS}.
    * @param {string} text The source text.
-   * @param {?string} name For an accessor and a method call, the name; for
-   *   a call, {@link Access.CALL_NAME}.
+   * @param {?string} name For an accessor and a method call, the name.
    * @param {?Array<BaseFabricValue|Construction|Part|Spread>} args For a
    *   method call and a call, the arguments; for the bracket form, the key,
    *   as the one argument.
    */
   constructor(kind, text, name, args) {
     const isBracket = (kind === 'bracket');
-    const hasArgs   = isBracket || (kind === 'method') || (kind === 'call');
+    const isNamed   = (kind === 'accessor') || (kind === 'method');
+    const hasArgs   = (kind !== 'accessor');
     const argList   = Array.isArray(args) ? args : [];
 
     if (!Access.KINDS.includes(kind)) {
       throw FabrivalArgumentError.mustBeOneOf('kind', Access.KINDS);
     } else if (typeof text !== 'string') {
       throw FabrivalArgumentError.mustBe('text', 'string');
-    } else if (isBracket === (typeof name === 'string')) {
-      throw FabrivalArgumentError.mustBe('name', 'string for `accessor`, `call`, or `method`');
-    } else if ((kind === 'call') && (name !== Access.CALL_NAME)) {
-      throw FabrivalArgumentError.mustBe('name', '`()` for `call`');
+    } else if (isNamed !== (typeof name === 'string')) {
+      throw FabrivalArgumentError.mustBe('name', 'string for `accessor` or `method`');
     } else if (hasArgs !== Array.isArray(args)) {
       throw FabrivalArgumentError.mustBe('args', 'Array for `bracket`, `call`, or `method`');
     } else if (isBracket && (argList.length !== 1)) {
@@ -93,9 +106,14 @@ export class Access {
       throw FabrivalArgumentError.mustBe('args', 'one key, not a spread, for `bracket`');
     }
 
-    this.#kind = kind;
-    this.#text = text;
-    this.#name = name;
+    const methodName = Access.#methodNameOf(kind, name);
+
+    this.#kind       = kind;
+    this.#text       = text;
+    this.#name       = name;
+    this.#methodName = methodName;
+    this.#member     = `${Access.#MEMBER_PREFIX}${methodName}`;
+    this.#isVariadic = (methodName === Access.CALL_METHOD);
     // The bracket form's key is checked above not to be a spread.
     this.#key  = isBracket
       ? /** @type {BaseFabricValue|Construction|Part} */ (argList[0])
@@ -135,6 +153,15 @@ export class Access {
   /** @returns {boolean} Whether any argument is a spread. */
   get hasSpread() {
     return this.#hasSpread;
+  }
+
+  /**
+   * @returns {boolean} Whether the method this calls takes any number of
+   * arguments, and checks their count itself: so for
+   * {@link Access.CALL_METHOD}, whichever form calls it, and for no other.
+   */
+  get isVariadic() {
+    return this.#isVariadic;
   }
 
   /**
@@ -186,13 +213,32 @@ export class Access {
   }
 
   /**
-   * @returns {string} For an accessor and a method call, the name; for a
-   * call, {@link Access.CALL_NAME}.
-   * @throws {FabrivalArgumentError} Thrown if this is the bracket form.
+   * @returns {string} The name of the member which is the method this calls
+   * in a value's model protocol: `_model_` and then {@link #methodName}.
+   */
+  get member() {
+    return this.#member;
+  }
+
+  /**
+   * @returns {string} The name of the method this calls: for a method call,
+   * its name; for an accessor, {@link Access.GETTER_PREFIX} and then its
+   * name; for the bracket form, {@link Access.BRACKET_METHOD}; for a call,
+   * {@link Access.CALL_METHOD}.
+   */
+  get methodName() {
+    return this.#methodName;
+  }
+
+  /**
+   * @returns {string} For an accessor and a method call, the name as
+   * written.
+   * @throws {FabrivalArgumentError} Thrown if this is the bracket form or a
+   *   call.
    */
   get name() {
     if (this.#name === null) {
-      throw FabrivalArgumentError.mustBe('access', 'accessor, call, or method call');
+      throw FabrivalArgumentError.mustBe('access', 'accessor or method call');
     }
 
     return this.#name;
@@ -204,20 +250,25 @@ export class Access {
   }
 
   /**
-   * Gets the values of the arguments of a method call or a call, for
-   * applying it: each argument as it is, if it is a value, or else
-   * evaluated, left to right. A spread's value is its array, in the spread's
-   * place; see {@link #spreadCount} and {@link #spreadValues}.
+   * Gets the values of the arguments of the method this calls, for applying
+   * it: none for an accessor, and otherwise each argument as it is, if it is
+   * a value, or else evaluated, left to right. A spread's value is its
+   * array, in the spread's place; see {@link #spreadCount} and
+   * {@link #spreadValues}.
    *
    * @param {Environment} env The environment the whole expression is
    *   evaluated in.
    * @returns {ReadonlyArray<BaseFabricValue>} The values.
    */
   argValues(env) {
-    const args = /** @type {ReadonlyArray<*>} */ (this.#args);
+    const args = this.#args;
+
+    if (args === null) {
+      return Access.#NO_ARGUMENTS;
+    }
 
     return this.#argsAreValues
-      ? args
+      ? /** @type {ReadonlyArray<*>} */ (args)
       : args.map((arg) => Access.#valueOf(arg, env));
   }
 
@@ -291,8 +342,17 @@ export class Access {
   // Static members
   //
 
+  /** @type {string} The name of the method which the bracket form calls. */
+  static BRACKET_METHOD = 'op []';
+
   /** @type {string} The name of the method which a call calls. */
-  static CALL_NAME = '()';
+  static CALL_METHOD = 'op ()';
+
+  /**
+   * @type {string} What the name of the method which an accessor calls
+   * begins with, before the accessor's own name.
+   */
+  static GETTER_PREFIX = 'get ';
 
   /** @type {ReadonlyArray<string>} The kinds. */
   static KINDS = Object.freeze(['accessor', 'bracket', 'call', 'method']);
@@ -307,6 +367,18 @@ export class Access {
     call:     'call',
     method:   'method call'
   });
+
+  /**
+   * @type {string} What the name of a member of a value's model protocol
+   * begins with, before the method's name (see `BaseFabricValue`). This is
+   * the one place where a method's name becomes a member's.
+   */
+  static #MEMBER_PREFIX = '_model_';
+
+  /**
+   * @type {ReadonlyArray<BaseFabricValue>} Empty, for {@link #argValues}.
+   */
+  static #NO_ARGUMENTS = Object.freeze([]);
 
   /** @type {ReadonlyArray<string>} Empty, for {@link #freeVariables}. */
   static #NO_VARIABLES = Object.freeze([]);
@@ -342,7 +414,7 @@ export class Access {
    * @returns {Access} The instance.
    */
   static call(text, args) {
-    return new Access('call', text, Access.CALL_NAME, args);
+    return new Access('call', text, null, args);
   }
 
   /**
@@ -368,6 +440,33 @@ export class Access {
   static #isArgument(arg) {
     return (arg instanceof BaseFabricValue) || (arg instanceof Construction)
       || (arg instanceof Part) || (arg instanceof Spread);
+  }
+
+  /**
+   * Gets the name of the method which an instance of a kind calls.
+   *
+   * @param {string} kind The kind, one of {@link Access.KINDS}.
+   * @param {?string} name For an accessor and a method call, the name.
+   * @returns {string} The method name.
+   */
+  static #methodNameOf(kind, name) {
+    switch (kind) {
+      case 'accessor': {
+        return `${Access.GETTER_PREFIX}${name}`;
+      }
+
+      case 'bracket': {
+        return Access.BRACKET_METHOD;
+      }
+
+      case 'call': {
+        return Access.CALL_METHOD;
+      }
+
+      default: {
+        return /** @type {string} */ (name);
+      }
+    }
   }
 
   /**

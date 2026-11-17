@@ -254,14 +254,14 @@ describe('accessors', () => {
   test('`[i]` gets an element, and throws a runtime error for a hole or an index out of range', () => {
     const array = build({ holes: 2 }, str('x'), { holes: 1 });
 
-    expect(array['_model_[]'](int(2))).toBe(array.getOrNull(2));
-    expect(() => array['_model_[]'](int(0)))
+    expect(array['_model_op []'](int(2))).toBe(array.getOrNull(2));
+    expect(() => array['_model_op []'](int(0)))
       .toThrow(new FabrivalRuntimeError('Index 0 is a hole.'));
-    expect(() => array['_model_[]'](int(3)))
+    expect(() => array['_model_op []'](int(3)))
       .toThrow(new FabrivalRuntimeError('Index 3 is a hole.'));
-    expect(() => array['_model_[]'](int(4))).toThrow(FabrivalRuntimeError);
-    expect(array._model_length.value).toBe(4n);
-    expect(array._model_size.value).toBe(1n);
+    expect(() => array['_model_op []'](int(4))).toThrow(FabrivalRuntimeError);
+    expect(array['_model_get length']().value).toBe(4n);
+    expect(array['_model_get size']().value).toBe(1n);
   });
 
   test('`getOrNull()` throws an argument error for an index out of range', () => {

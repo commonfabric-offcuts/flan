@@ -56,13 +56,13 @@ export class FabricHash extends BaseFabricValue {
     return this.#tag.equals(other.tag) && this.#blob.equals(other.blob);
   }
 
-  /** @returns {FabricBlob} The model accessor `.blob`: the payload. */
-  get _model_blob() {
+  /** @returns {FabricBlob} The model method `get blob`: the payload. */
+  ['_model_get blob']() {
     return this.#blob;
   }
 
-  /** @returns {FabricSymbol} The model accessor `.tag`: the tag. */
-  get _model_tag() {
+  /** @returns {FabricSymbol} The model method `get tag`: the tag. */
+  ['_model_get tag']() {
     return this.#tag;
   }
 

@@ -15,7 +15,7 @@ terms. The other formats, [FVJ1](../formats/fvj1.md),
 [JSON and JSONC](../formats/json.md), and the [`debug`
 form](../formats/debug.md), map values onto syntaxes of their own.
 [Flan](../flan/README.md), the language, extends FVAL1's syntax so that a
-program can compute values, and reaches into values through the accessors
+program can compute values, and reaches into values through the methods
 each type's page lists.
 
 Contents:
@@ -89,8 +89,8 @@ Each type's page has the same five sections, in the same order:
   [output forms](../formats/fval1/README.md#output-forms).
 * **Flan syntax**: what [Flan](../flan/README.md) adds to the type's FVAL1
   syntax.
-* **Accessors**: the accessors and methods the type has, besides the
-  [universal accessors](#universal-methods).
+* **Methods**: the methods the type has, besides the
+  [universal methods](#universal-methods).
 
 ## Common definitions
 
@@ -243,21 +243,28 @@ alone, and treats a tag that departs from a convention like any other.
 
 ## Methods
 
-[Flan](../flan/README.md) reaches into a value with an accessor (`.name`), a
-method call (`.name(arguments)`), or the bracket form (`[key]`), each
-written after an expression and applying to its value. FVAL1 has none of
-them. Each type's page lists the accessors and methods its type has and what
-its bracket form takes, and one the type does not have is a runtime error.
-Each means the same wherever it applies:
+[Flan](../flan/README.md) reaches into a value by calling a **method** of
+the value's type, written after an expression and applying to its value: a
+method call (`.name(arguments)`), or one of the forms that stand for one, an
+accessor (`.name`), the bracket form (`[key]`), or a call (`(arguments)`).
+FVAL1 has none of them. Everything a value responds to is a method, and the
+form says which: an accessor `.name` calls the method `get name`, the
+bracket form the method `op []`, and a call the method `op ()`, as Flan's
+[core syntax](../flan/README.md#core-syntax-and-transformations) defines.
 
-* `[key]` gets an element or property by key or index: a record's by its
-  string key, and an array's, a string's, or a `blob`'s by a zero-based index,
-  an `int`. A key or index that does not exist is an error, and so is
-  one of the wrong type.
-* `.length` is the length of a value whose elements have a defined order: an
-  array, a string, or a `blob`.
-* `.size` is the count of elements in a value that has a variable number of
-  them, ordered or not: a record, an array, a string, or a `blob`.
+Each type's page lists the methods its type has, each in the form a program
+writes, and a method the type does not have is a runtime error. A method
+means the same wherever it applies:
+
+* `[key]`, the method `op []`, gets an element or property by key or index:
+  a record's by its string key, and an array's, a string's, or a `blob`'s by
+  a zero-based index, an `int`. A key or index that does not exist is an
+  error, and so is one of the wrong type.
+* `.length`, the method `get length`, is the length of a value whose
+  elements have a defined order: an array, a string, or a `blob`.
+* `.size`, the method `get size`, is the count of elements in a value that
+  has a variable number of them, ordered or not: a record, an array, a
+  string, or a `blob`.
 * `.tag` and `.payload` are the parts of an instance, and the other types
   that have parts get them through accessors named for the parts (a `hash`'s
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s
@@ -269,13 +276,13 @@ Each of them yields a value, so one can always be followed by another.
 
 Every type has these two:
 
-* `.type` -- The name of the value's type, as a [`symbol`](symbol.md): one of
-  `@array`, `@blob`, `@boolean`, `@float`, `@hash`, `@instance`, `@int`,
-  `@null`, `@quant`, `@record`, `@string`, `@symbol`, or `@undefined`. `.type.string`
-  gets the name as a string. The type of an instance is `@instance` and not
-  its tag.
-* `.hash(<algorithm>)` -- The value's hash under the named algorithm, a
-  method whose one argument is a `symbol` naming an algorithm
+* `.type` -- The method `get type`: the name of the value's type, as a
+  [`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
+  `@hash`, `@instance`, `@int`, `@null`, `@quant`, `@record`, `@string`,
+  `@symbol`, or `@undefined`. `.type.string` gets the name as a string. The
+  type of an instance is `@instance` and not its tag.
+* `.hash(<algorithm>)` -- The value's hash under the named algorithm, the
+  method `hash`, whose one argument is a `symbol` naming an algorithm
   (`.hash(@fid1)`), yielding a `hash` value whose tag is that symbol.
   Any other name, or an argument of another type (a string included), is an
   error.
@@ -301,7 +308,7 @@ hashes each type.
 | `symbol`       |         |           |         | `.string`             |
 | `undefined`    |         |           |         |                       |
 
-Every type additionally has the universal accessors `.type` and `.hash()`.
+Every type additionally has the universal methods `.type` and `.hash()`.
 
 ## Future types
 

@@ -19,13 +19,13 @@ describe('FabricString', () => {
 
     expect(s.length).toBe(codePoints.length);
     expect(s.size).toBe(codePoints.length);
-    expect(s._model_length.value).toBe(BigInt(codePoints.length));
+    expect(s['_model_get length']().value).toBe(BigInt(codePoints.length));
 
     for (let i = 0; i < codePoints.length; i++) {
-      expect(s['_model_[]'](FabricInt.from(i)).value).toBe(codePoints[i]);
+      expect(s['_model_op []'](FabricInt.from(i)).value).toBe(codePoints[i]);
     }
 
-    expect(() => s['_model_[]'](FabricInt.from(codePoints.length)))
+    expect(() => s['_model_op []'](FabricInt.from(codePoints.length)))
       .toThrow(FabrivalRuntimeError);
   });
 });

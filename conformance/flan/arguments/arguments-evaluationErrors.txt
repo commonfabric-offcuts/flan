@@ -1,7 +1,8 @@
 #
 # Runtime errors with arguments and keys. A key of the wrong type is the error
-# of the method `[]`, the same for a literal key and a computed one. An error in
-# an argument names the argument, as an error in a construction names its
+# of the method `op []`, the same for a literal key and a computed one. An
+# error in an argument names the argument, as an error in a construction names
+# its
 # position. The receiver is evaluated first, then the arguments, left to right,
 # and then the method is applied, so the error reported is the first of these to
 # fail.
@@ -64,10 +65,10 @@ fvi: stdin: In bracket form `[value["k"].type]`: Record keys are strings; got a 
 --
 exit 1
 
-$ fvi 'value["items"]."[]"(value["k"])' < value.fval
+$ fvi 'value["items"]."op []"(value["k"])' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."[]"(value["k"])`: Index must be an `int`; got a value of type `string`.
+fvi: stdin: In method call `."op []"(value["k"])`: Index must be an `int`; got a value of type `string`.
 --
 exit 1
 
@@ -207,59 +208,59 @@ exit 1
 # checked by the method as for any call.
 #
 
-$ fvi 'value["items"]."[]"(...value)' < value.fval
+$ fvi 'value["items"]."op []"(...value)' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."[]"(...value)`: In argument spread `...value`: Argument spread must be a value of type `array`; got `record`.
+fvi: stdin: In method call `."op []"(...value)`: In argument spread `...value`: Argument spread must be a value of type `array`; got `record`.
 --
 exit 1
 
-$ fvi 'value["items"]."[]"(...value["n"])' < value.fval
+$ fvi 'value["items"]."op []"(...value["n"])' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."[]"(...value["n"])`: In argument spread `...value["n"]`: Argument spread must be a value of type `array`; got `int`.
+fvi: stdin: In method call `."op []"(...value["n"])`: In argument spread `...value["n"]`: Argument spread must be a value of type `array`; got `int`.
 --
 exit 1
 
-$ fvi 'value["items"]."[]"(...[void])' < value.fval
+$ fvi 'value["items"]."op []"(...[void])' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."[]"(...[void])`: In argument spread `...[void]`: Argument spread must not have holes; index 0 is a hole.
+fvi: stdin: In method call `."op []"(...[void])`: In argument spread `...[void]`: Argument spread must not have holes; index 0 is a hole.
 --
 exit 1
 
-$ fvi 'value["items"]."[]"(...[1, void * 4000000000])' < value.fval
+$ fvi 'value["items"]."op []"(...[1, void * 4000000000])' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."[]"(...[1, void * 4000000000])`: In argument spread `...[1, void * 4000000000]`: Argument spread must not have holes; index 1 is a hole.
+fvi: stdin: In method call `."op []"(...[1, void * 4000000000])`: In argument spread `...[1, void * 4000000000]`: Argument spread must not have holes; index 1 is a hole.
 --
 exit 1
 
-$ fvi 'value["items"]."[]"(...[...value["items"], void])' < value.fval
+$ fvi 'value["items"]."op []"(...[...value["items"], void])' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."[]"(...[...value["items"], void])`: In argument spread `...[...value["items"], void]`: Argument spread must not have holes; index 3 is a hole.
+fvi: stdin: In method call `."op []"(...[...value["items"], void])`: In argument spread `...[...value["items"], void]`: Argument spread must not have holes; index 3 is a hole.
 --
 exit 1
 
-$ fvi 'value["items"]."[]"(...[])' < value.fval
+$ fvi 'value["items"]."op []"(...[])' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."[]"(...[])`: Method `."[]"()` takes 1 argument; got 0.
+fvi: stdin: In method call `."op []"(...[])`: Method `."op []"()` takes 1 argument; got 0.
 --
 exit 1
 
-$ fvi 'value["items"]."[]"(...value["items"])' < value.fval
+$ fvi 'value["items"]."op []"(...value["items"])' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."[]"(...value["items"])`: Method `."[]"()` takes 1 argument; got 3.
+fvi: stdin: In method call `."op []"(...value["items"])`: Method `."op []"()` takes 1 argument; got 3.
 --
 exit 1
 
-$ fvi 'value["items"]."[]"(0, ...[1])' < value.fval
+$ fvi 'value["items"]."op []"(0, ...[1])' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."[]"(0, ...[1])`: Method `."[]"()` takes 1 argument; got 2.
+fvi: stdin: In method call `."op []"(0, ...[1])`: Method `."op []"()` takes 1 argument; got 2.
 --
 exit 1
 
@@ -270,10 +271,10 @@ fvi: stdin: In method call `.hash(...[1])`: Argument 1 of `.hash()` must be a va
 --
 exit 1
 
-$ fvi 'value["items"]."[]"(...value["items"][5])' < value.fval
+$ fvi 'value["items"]."op []"(...value["items"][5])' < value.fval
 --
 stderr:
-fvi: stdin: In method call `."[]"(...value["items"][5])`: In argument spread `...value["items"][5]`: In bracket form `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In method call `."op []"(...value["items"][5])`: In argument spread `...value["items"][5]`: In bracket form `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 

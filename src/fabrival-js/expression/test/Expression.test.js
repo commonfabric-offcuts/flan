@@ -170,9 +170,9 @@ describe('line breaks in an expression list', () => {
     ${'{ a: value\n["b"], b: "x"\n.length\n}'} | ${['{a:"xy",b:1}']}
     ${'[void *\nvalue.size\n]'}               | ${['[void*2]']}
     ${'value["a"][\n[0, 1]\n[1]\n]'}           | ${['2']}
-    ${'value["a"]."[]"(\n[1, 0]\n[1]\n)'}      | ${['1']}
-    ${'value["a"]."[]"(\n[0]\n[0]\n)\nvalue.size'} | ${['1', '2']}
-    ${'value["a"]."[]"(\n...\n[1]\n)\nvalue.size'} | ${['2', '2']}
+    ${'value["a"]."op []"(\n[1, 0]\n[1]\n)'}   | ${['1']}
+    ${'value["a"]."op []"(\n[0]\n[0]\n)\nvalue.size'} | ${['1', '2']}
+    ${'value["a"]."op []"(\n...\n[1]\n)\nvalue.size'} | ${['2', '2']}
   `('a line break inside a delimiter or a block comment is whitespace: $text', ({ text, expected }) => {
     expect(results(text)).toStrictEqual(expected);
   });
@@ -555,8 +555,8 @@ describe('method calls', () => {
     ${'value.f(... ...a)'} | ${'1:13: Unexpected token `...`; expected a variable or a literal.'}
     ${'value.f(...a b)'}  | ${'1:14: Unexpected token `b`; expected `[`, `.`, `(`, `,`, or `)`.'}
     ${'value.f(...a'}     | ${'1:13: Expected `[`, `.`, `(`, `,`, or `)`.'}
-    ${'value[...a]'}      | ${'1:7: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."[]"(...)`.'}
-    ${'value[ ... a]'}    | ${'1:8: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."[]"(...)`.'}
+    ${'value[...a]'}      | ${'1:7: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."op []"(...)`.'}
+    ${'value[ ... a]'}    | ${'1:8: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."op []"(...)`.'}
     ${'value.f(a.)'}      | ${'1:11: Unexpected token `)`; expected an identifier or a string.'}
     ${'value.f([1,)'}     | ${'1:12: Unexpected token `)`; expected a value.'}
     ${'value.f(1)x'}      | ${'1:11: Unexpected token `x`; expected `[`, `.`, `(`, or end of expression.'}
@@ -584,26 +584,73 @@ describe('method calls', () => {
 
   test('a name after `.` may be a string, standing for any name', () => {
     expect(evaluate('value."length"', '[1, 2]').value).toBe(2n);
-    expect(evaluate('value."[]"(1)', '[1, 2]').value).toBe(2n);
-    expect(evaluate('value."[]"("a")', '{ a: 3 }').value).toBe(3n);
+    expect(evaluate('value."op []"(1)', '[1, 2]').value).toBe(2n);
+    expect(evaluate('value."op []"("a")', '{ a: 3 }').value).toBe(3n);
     expect(evaluate('value."hash"(@fid1).tag', '[1]').string).toBe('fid1');
     expect(evaluate('value."hash"(@fid1).type', '[1]').string).toBe('hash');
     expect(() => evaluate('value."constructor"', '[1]'))
       .toThrow('In accessor `."constructor"`: Cannot get `.constructor` of a value of type `array`.');
-    expect(() => evaluate('value."[]"', '[1]'))
-      .toThrow('In accessor `."[]"`: Cannot get `."[]"` of a value of type `array`.');
+    expect(() => evaluate('value."op []"', '[1]'))
+      .toThrow('In accessor `."op []"`: Cannot get `."op []"` of a value of type `array`.');
     expect(() => evaluate('value."no such"', '[1]'))
       .toThrow('In accessor `."no such"`: Cannot get `."no such"` of a value of type `array`.');
-    expect(() => evaluate('value."[]"(1)', '1'))
-      .toThrow('In method call `."[]"(1)`: Cannot call `."[]"()` on a value of type `int`.');
-    expect(() => evaluate('value."[]"(1, 2)', '[1]'))
-      .toThrow('In method call `."[]"(1, 2)`: Method `."[]"()` takes 1 argument; got 2.');
+    expect(() => evaluate('value."op []"(1)', '1'))
+      .toThrow('In method call `."op []"(1)`: Cannot call `."op []"()` on a value of type `int`.');
+    expect(() => evaluate('value."op []"(1, 2)', '[1]'))
+      .toThrow('In method call `."op []"(1, 2)`: Method `."op []"()` takes 1 argument; got 2.');
     expect(() => evaluate('value[1]', '1'))
       .toThrow('In bracket form `[1]`: Cannot index a value of type `int`.');
     expect(() => Expression.parse('value.('))
       .toThrow('Unexpected token `(`; expected an identifier or a string.');
     expect(() => Expression.parse('value."x'))
       .toThrow(FabrivalSyntaxError);
+  });
+
+  test('an accessor is a call of the method `get <name>`', () => {
+    expect(evaluate('value."get length"()', '[1, 2]').value).toBe(2n);
+    expect(evaluate('value."get type"()', '[1, 2]').string).toBe('array');
+    expect(evaluate('value."get length"()."get type"()', '"x"').string)
+      .toBe('int');
+    expect(() => evaluate('value."get length"', '[1]'))
+      .toThrow('In accessor `."get length"`: Cannot get `."get length"` of a value of type `array`.');
+    expect(() => evaluate('value."get length"(1)', '[1]'))
+      .toThrow('In method call `."get length"(1)`: Method `."get length"()` takes 0 arguments; got 1.');
+    expect(() => evaluate('value."get bogus"()', '[1]'))
+      .toThrow('In method call `."get bogus"()`: Cannot call `."get bogus"()` on a value of type `array`.');
+  });
+
+  test('a method and a `get` method of the same name are different methods', () => {
+    expect(() => evaluate('value.hash', '[1]'))
+      .toThrow('In accessor `.hash`: Cannot get `.hash` of a value of type `array`.');
+    expect(() => evaluate('value."get hash"()', '[1]'))
+      .toThrow('In method call `."get hash"()`: Cannot call `."get hash"()` on a value of type `array`.');
+    expect(() => evaluate('value.length()', '[1]'))
+      .toThrow('In method call `.length()`: Cannot call `.length()` on a value of type `array`.');
+  });
+
+  test('a getter and a method of the same name are both reached, each by its form', () => {
+    /** A value whose type has a getter `get twice` and a method `twice`. */
+    class Both extends FabricIota {
+      // @defaultConstructor
+
+      ['_model_get twice']() {
+        return new FabricArray([this, this]);
+      }
+
+      _model_twice(value) {
+        return new FabricArray([value, value]);
+      }
+    }
+
+    const both     = new Both(7n);
+    const bindings = Environment.EMPTY.with('value', both);
+    const run      = (text) => Expression.parse(text).evaluate(bindings);
+
+    expect(run('value.twice[0]')).toBe(both);
+    expect(run('value."get twice"()[1]')).toBe(both);
+    expect(run('value.twice(value.sequence)[1].type').string).toBe('int');
+    expect(() => run('value.twice()'))
+      .toThrow('In method call `.twice()`: Method `.twice()` takes 1 argument; got 0.');
   });
 
   test('a name after `.` is an identifier of up to 100 characters', () => {
@@ -768,7 +815,7 @@ describe('calls', () => {
     ${'pair(1, 2)'}                   | ${'[1,2]'}
     ${'pair( value[0] , value )'}     | ${'[1,[1,2,3]]'}
     ${'(pair)(1, 2)'}                 | ${'[1,2]'}
-    ${'pair."()"(1, 2)'}              | ${'[1,2]'}
+    ${'pair."op ()"(1, 2)'}           | ${'[1,2]'}
     ${'pair(1, 2)[1]'}                | ${'2'}
     ${'pair(1, 2).length'}            | ${'2'}
     ${'self()(1, 2)'}                 | ${'[1,2]'}
@@ -802,12 +849,12 @@ describe('calls', () => {
     ${'value[0](1)'}        | ${'In call `(1)`: Cannot call a value of type `int`.'}
     ${'pair(1, 2)(3)'}      | ${'In call `(3)`: Cannot call a value of type `array`.'}
     ${'#T@1(1)(2)'}         | ${'In call `(2)`: Cannot call a value of type `instance`.'}
-    ${'value."()"()'}       | ${'In method call `."()"()`: Cannot call `."()"()` on a value of type `array`.'}
+    ${'value."op ()"()'}    | ${'In method call `."op ()"()`: Cannot call `."op ()"()` on a value of type `array`.'}
     ${'pair()'}             | ${'In call `()`: Function `pair` takes 2 arguments; got 0.'}
     ${'pair(1)'}            | ${'In call `(1)`: Function `pair` takes 2 arguments; got 1.'}
     ${'pair( 1, 2, 3 )'}    | ${'In call `( 1, 2, 3 )`: Function `pair` takes 2 arguments; got 3.'}
     ${'pair(...value)'}     | ${'In call `(...value)`: Function `pair` takes 2 arguments; got 3.'}
-    ${'pair."()"(1)'}       | ${'In method call `."()"(1)`: Function `pair` takes 2 arguments; got 1.'}
+    ${'pair."op ()"(1)'}    | ${'In method call `."op ()"(1)`: Function `pair` takes 2 arguments; got 1.'}
     ${'self(1)'}            | ${'In call `(1)`: Function `self` takes 0 arguments; got 1.'}
     ${'note()'}             | ${'In call `()`: Function `note` takes 1 argument; got 0.'}
     ${'pair(value[5], 1)'}  | ${'In call `(value[5], 1)`: In call argument `value[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
@@ -876,13 +923,13 @@ describe('arguments and keys', () => {
     ${'arr[(i)]'}                     | ${'20'}
     ${'r[(k)]'}                       | ${'[7,8]'}
     ${'r[((k))]'}                     | ${'[7,8]'}
-    ${'arr."[]"(i)'}                  | ${'20'}
-    ${'arr."[]"(r["a"].size)'}        | ${'30'}
-    ${'r."[]"(k)'}                    | ${'[7,8]'}
-    ${'r."[]"((k))'}                  | ${'[7,8]'}
-    ${'arr."[]"([1, 0][i])'}          | ${'10'}
-    ${'arr."[]"([i][0])'}             | ${'20'}
-    ${'[0, 1, 2, 3]."[]"(arr."[]"(0) .type.string.length)'} | ${'3'}
+    ${'arr."op []"(i)'}               | ${'20'}
+    ${'arr."op []"(r["a"].size)'}     | ${'30'}
+    ${'r."op []"(k)'}                 | ${'[7,8]'}
+    ${'r."op []"((k))'}               | ${'[7,8]'}
+    ${'arr."op []"([1, 0][i])'}       | ${'10'}
+    ${'arr."op []"([i][0])'}          | ${'20'}
+    ${'[0, 1, 2, 3]."op []"(arr."op []"(0) .type.string.length)'} | ${'3'}
     ${'[0, 1, 2, 3][arr[0] .type.string.length]'} | ${'3'}
   `('$text evaluates to $result', ({ text, result }) => {
     expect(run(text, bindings)).toBe(result);
@@ -914,17 +961,17 @@ describe('arguments and keys', () => {
     const z     = { z: '[0]' };
 
     expect(run(`${'z['.repeat(depth)}0${']'.repeat(depth)}`, z)).toBe('0');
-    expect(run(`${'z."[]"('.repeat(depth)}0${')'.repeat(depth)}`, z))
+    expect(run(`${'z."op []"('.repeat(depth)}0${')'.repeat(depth)}`, z))
       .toBe('0');
-    expect(run(`${'z[z."[]"('.repeat(depth)}0${')]'.repeat(depth)}`, z))
+    expect(run(`${'z[z."op []"('.repeat(depth)}0${')]'.repeat(depth)}`, z))
       .toBe('0');
   });
 
   test('the bracket form means what its method call means, errors included', () => {
     const pairs = [
-      ['arr[i]', 'arr."[]"(i)'],
-      ['r[k]', 'r."[]"(k)'],
-      ['arr[[0, 2][i]]', 'arr."[]"([0, 2][i])']
+      ['arr[i]', 'arr."op []"(i)'],
+      ['r[k]', 'r."op []"(k)'],
+      ['arr[[0, 2][i]]', 'arr."op []"([0, 2][i])']
     ];
 
     for (const [bracket, method] of pairs) {
@@ -933,8 +980,8 @@ describe('arguments and keys', () => {
 
     expect(() => run('arr[k]', bindings))
       .toThrow('In bracket form `[k]`: Index must be an `int`; got a value of type `string`.');
-    expect(() => run('arr."[]"(k)', bindings))
-      .toThrow('In method call `."[]"(k)`: Index must be an `int`; got a value of type `string`.');
+    expect(() => run('arr."op []"(k)', bindings))
+      .toThrow('In method call `."op []"(k)`: Index must be an `int`; got a value of type `string`.');
   });
 
   test.each`
@@ -989,15 +1036,15 @@ describe('arguments and keys', () => {
   describe('spreads among a method\'s arguments', () => {
     test.each`
       text                                     | result
-      ${'arr."[]"(...[i])'}                    | ${'20'}
-      ${'arr."[]"(...[], i, ...[])'}           | ${'20'}
-      ${'arr."[]"(...[[2][0]])'}               | ${'30'}
-      ${'arr."[]"(... /* c */ [r["a"].size])'} | ${'30'}
-      ${'arr."[]"(...(r["a"]))'}               | ${null}
+      ${'arr."op []"(...[i])'}                 | ${'20'}
+      ${'arr."op []"(...[], i, ...[])'}        | ${'20'}
+      ${'arr."op []"(...[[2][0]])'}            | ${'30'}
+      ${'arr."op []"(... /* c */ [r["a"].size])'} | ${'30'}
+      ${'arr."op []"(...(r["a"]))'}            | ${null}
     `('$text evaluates to $result', ({ text, result }) => {
       if (result === null) {
         expect(() => run(text, bindings))
-          .toThrow('Method `."[]"()` takes 1 argument; got 2.');
+          .toThrow('Method `."op []"()` takes 1 argument; got 2.');
       } else {
         expect(run(text, bindings)).toBe(result);
       }

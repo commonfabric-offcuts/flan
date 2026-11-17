@@ -121,21 +121,22 @@ export class Expression {
    * literal), to the value it builds (a construction, whose parts are
    * evaluated in the same environment), or to its own result (a
    * parenthesized expression), and what follows it is applied to that in
-   * order, each to the result of the one before, its receiver. An accessor
-   * reads the like-named `_model_<name>` getter on the receiver; a bracket
-   * form is a call of the method `[]` (the member `_model_[]`) with the key
-   * as its one argument; a method call calls the like-named
-   * `_model_<name>()` method with its arguments; a call is a call of the
-   * method `()` (the member `_model_()`) with its arguments. The arguments
-   * of a bracket form, a method call, or a call (any that is not a value)
-   * are evaluated first, left to right, in the same environment, and then
-   * the method is looked up and called. A value's class defines exactly the
-   * members for the accessors and methods it supports, so one whose member
-   * the receiver lacks is a runtime error here, and the value classes do the
-   * rest of the checking and throw the other runtime errors; this method
-   * also checks a method's argument count (against the member's declared
-   * arity; the method `()` checks its own) and reports which accessor,
-   * method call, bracket form, or call failed.
+   * order, each to the result of the one before, its receiver. Each of
+   * those is a call of a method of the receiver: a method call, of the
+   * method it names, with its arguments; an accessor `.<name>`, of the
+   * method `get <name>` with no arguments; a bracket form, of the method
+   * `op []` with the key as its one argument; and a call, of the method
+   * `op ()` with its arguments. The arguments (any that is not a value) are
+   * evaluated first, left to right, in the same environment, and then the
+   * method is looked up, as the receiver's member named `_model_` and then
+   * the method's name, and called. A value's class defines exactly the
+   * members for the methods its type has, so a method whose member the
+   * receiver lacks is a runtime error here, which each form reports in its
+   * own words; and the value classes do the rest of the checking and throw
+   * the other runtime errors. This method also checks a method's argument
+   * count (against the member's declared arity; the method `op ()` checks
+   * its own) and reports which accessor, method call, bracket form, or call
+   * failed.
    *
    * @param {Environment} env The environment, which must bind every name in
    *   {@link #freeVariables}.
@@ -236,7 +237,14 @@ export class Expression {
 
   /**
    * Applies an accessor, a method call, a bracket form, or a call to a
-   * value, its receiver.
+   * value, its receiver: calls the method which the form calls, with the
+   * values of the form's arguments. The receiver's member for the method
+   * must exist, and the argument count must match the member's declared
+   * arity, except for the method `op ()`, which takes any number of arguments
+   * and checks the count itself. With spreads among the arguments, the count
+   * is that of the arguments they stand for, which we compare with the arity
+   * before placing any spread's elements, so that an array of any length
+   * costs no more than a short one when the count is wrong.
    *
    * @param {BaseFabricValue} value The receiver.
    * @param {Access} access What to apply.
@@ -244,103 +252,65 @@ export class Expression {
    * @returns {BaseFabricValue} The result.
    */
   static #applyAccess(value, access, env) {
+    const args   = access.argValues(env);
+    const method = value[access.member];
+
+    // Every member of the model protocol is a method.
+    if (typeof method !== 'function') {
+      throw Expression.#missingMethod(value, access);
+    }
+
+    const hasSpread = access.hasSpread;
+
+    if (!access.isVariadic) {
+      const arity = method.length;
+      const count = hasSpread ? access.spreadCount(args) : args.length;
+
+      if (count !== arity) {
+        throw FabrivalRuntimeError.methodArgumentCount(
+          Expression.#nameText(access.methodName), arity, count);
+      }
+    }
+
+    return method.apply(value, hasSpread ? access.spreadValues(args) : args);
+  }
+
+  /**
+   * Makes the error for applying a form to a receiver whose type lacks the
+   * method the form calls, in the words of the form.
+   *
+   * @param {BaseFabricValue} value The receiver.
+   * @param {Access} access What was applied.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static #missingMethod(value, access) {
+    const typeName = value.typeName;
+
     switch (access.kind) {
       case 'accessor': {
-        return Expression.#applyAccessor(value, access.name);
+        return FabrivalRuntimeError.unsupportedAccessor(
+          Expression.#nameText(access.name), typeName);
       }
 
       case 'bracket': {
-        return Expression.#applyIndex(value, access.keyValue(env));
+        return FabrivalRuntimeError.notIndexable(typeName);
       }
 
       case 'call': {
-        return Expression.#applyCall(value, access, access.argValues(env));
+        return FabrivalRuntimeError.notCallable(typeName);
       }
 
-      case 'method': {
-        return Expression.#applyMethod(
-          value, access, access.argValues(env));
+      default: {
+        return FabrivalRuntimeError.unsupportedMethod(
+          Expression.#nameText(access.name), typeName);
       }
     }
-
-    throw FabrivalArgumentError.mustBeOneOf('access.kind', Access.KINDS);
   }
 
   /**
-   * Applies a call: a call of the method `()` with the call's arguments. A
-   * value class that supports calls defines `_model_()`; one that does not
-   * simply lacks it, which this reports in words for a call.
-   *
-   * @param {BaseFabricValue} value The receiver.
-   * @param {Access} access The call.
-   * @param {ReadonlyArray<BaseFabricValue>} args The values of its
-   *   arguments, as `Access.argValues()` gives them.
-   * @returns {BaseFabricValue} The result.
-   */
-  static #applyCall(value, access, args) {
-    return Expression.#callMethod(value, Access.CALL_NAME, args,
-      () => FabrivalRuntimeError.notCallable(value.typeName),
-      access.hasSpread ? access : null);
-  }
-
-  /**
-   * Applies an accessor.
-   *
-   * @param {BaseFabricValue} value The receiver.
-   * @param {string} name The accessor name.
-   * @returns {BaseFabricValue} The result.
-   */
-  static #applyAccessor(value, name) {
-    const member = `_model_${name}`;
-
-    // An accessor's member is not a function; a `_model_` function is a
-    // method, which an accessor does not reach.
-    if (!(member in value) || (typeof value[member] === 'function')) {
-      throw FabrivalRuntimeError.unsupportedAccessor(
-        Expression.#nameText(name), value.typeName);
-    }
-
-    return value[member];
-  }
-
-  /**
-   * Applies a bracket form: a call of the method `[]` with the key or index
-   * as its one argument. A value class that supports the bracket form
-   * defines `_model_[]`; one that does not simply lacks it, which this reports
-   * in words for the bracket form.
-   *
-   * @param {BaseFabricValue} value The receiver.
-   * @param {BaseFabricValue} key The key or index.
-   * @returns {BaseFabricValue} The result.
-   */
-  static #applyIndex(value, key) {
-    return Expression.#callMethod(value, '[]', [key],
-      () => FabrivalRuntimeError.notIndexable(value.typeName));
-  }
-
-  /**
-   * Applies a method call: checks that the receiver has the method and that
-   * the argument count matches its declared arity, then calls the receiver's
-   * `_model_<name>()`, which checks the arguments themselves.
-   *
-   * @param {BaseFabricValue} value The receiver.
-   * @param {Access} access The method call.
-   * @param {ReadonlyArray<BaseFabricValue>} args The values of its
-   *   arguments, as `Access.argValues()` gives them.
-   * @returns {BaseFabricValue} The result.
-   */
-  static #applyMethod(value, access, args) {
-    const name = access.name;
-
-    return Expression.#callMethod(value, name, args,
-      () => FabrivalRuntimeError.unsupportedMethod(
-        Expression.#nameText(name), value.typeName),
-      access.hasSpread ? access : null);
-  }
-
-  /**
-   * Gets the text of a member name as an error message writes it: as is for an
-   * identifier, otherwise as the string literal that denotes it.
+   * Gets the text of a method or accessor name as an error message writes
+   * it: as is for an identifier, otherwise as the string literal that denotes
+   * it.
    *
    * @param {string} name The name.
    * @returns {string} The text.
@@ -349,53 +319,6 @@ export class Expression {
     return IdentifierUtil.isIdentifier(name)
       ? name
       : `"${StringUtil.escapeContent(name)}"`;
-  }
-
-  /**
-   * Calls the model method of the given name on a value: the member
-   * `_model_<name>` must be a function, and the argument count must match
-   * its declared arity, except for the method `()`, which takes any number of
-   * arguments and checks the count itself. With spreads among the arguments,
-   * the count is that of the arguments they stand for, which we compare with
-   * the arity before placing any spread's elements, so that an array of any
-   * length costs no more than a short one when the count is wrong.
-   *
-   * @param {BaseFabricValue} value The receiver.
-   * @param {string} name The method name (any text; `[]` for the bracket
-   *   form, `()` for a call).
-   * @param {ReadonlyArray<BaseFabricValue>} args The arguments; or, with
-   *   `spreadAccess`, the values of its arguments, a spread's being its
-   *   array.
-   * @param {() => FabrivalRuntimeError} missing Makes the error for a value
-   *   whose type lacks the method.
-   * @param {?Access} [spreadAccess] The method call or call, if it has
-   *   spreads among its arguments; else `null`.
-   * @returns {BaseFabricValue} The result.
-   */
-  static #callMethod(value, name, args, missing, spreadAccess = null) {
-    const member = `_model_${name}`;
-
-    // A method is a function member; an accessor's member is not callable.
-    if (!(member in value) || (typeof value[member] !== 'function')) {
-      throw missing();
-    }
-
-    const method = value[member];
-
-    if (name !== Access.CALL_NAME) {
-      const arity = method.length;
-      const count = (spreadAccess === null)
-        ? args.length
-        : spreadAccess.spreadCount(args);
-
-      if (count !== arity) {
-        throw FabrivalRuntimeError.methodArgumentCount(
-          Expression.#nameText(name), arity, count);
-      }
-    }
-
-    return method.apply(value,
-      (spreadAccess === null) ? args : spreadAccess.spreadValues(args));
   }
 
   /**
@@ -763,7 +686,7 @@ export class Expression {
 
     /**
      * Parses a bracket form's key, after the `[`, through the `]`: the one
-     * argument of the method `[]`, which the bracket form calls, read as a
+     * argument of the method `op []`, which the bracket form calls, read as a
      * method's argument is (see {@link #parseArgumentInto}).
      *
      * @returns {BaseFabricValue|Construction|Part} The key.

@@ -210,7 +210,7 @@ Try `fvi --help`.
 
 ## Methods
 
-Besides the [universal accessors](README.md#universal-methods), under which
+Besides the [universal methods](README.md#universal-methods), under which
 an instance's `.type` is `@instance` (and notably not its tag), an instance
 has:
 

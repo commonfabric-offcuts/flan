@@ -41,7 +41,7 @@ order, each depending only on those before it:
   source, with marks), `Token`, and `BaseTokenizer`.
 * `data-model/` (`@this/data-model`): the in-memory representation of values.
   `BaseFabricValue` is the abstract base of every value. Each class defines the
-  manual's accessors it supports as the model protocol, `_model_<name>` (see
+  manual's methods its type has as the model protocol, `_model_<name>()` (see
   "Value model" in the
   [implementation notes](../../docs/development/implementation-notes.md#value-model)).
   The implementation API is `typeName`,

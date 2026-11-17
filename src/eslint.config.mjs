@@ -215,11 +215,11 @@ const disallowedFunctionalityLibrary = {
   ]
 };
 
-// The `_model_*` members are the value model's accessor protocol (see the
-// coding guidelines), whether written as a plain name (`x._model_length`) or
-// as a computed string (`x['_model_[]']`). Only the language runtime reads
-// them on a value other than `this`; its directories get their own block
-// below, without this selector.
+// The `_model_*` members are the value model's protocol, a type's table of
+// Flan's methods (see the coding guidelines), whether written as a plain name
+// (`x._model_hash`) or as a computed string (`x['_model_op []']`). Only the
+// language runtime reads them on a value other than `this`; its directories
+// get their own block below, without this selector.
 const modelAccessSelector =
   ':not(AssignmentExpression) > MemberExpression[object.type!=ThisExpression][object.type!=Super]'
   + ':matches([computed=false][property.name=/^_model_/], [computed=true][property.value=/^_model_/])';

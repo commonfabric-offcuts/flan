@@ -16,9 +16,9 @@ value["a"]
 
 value.hash(@fid1)
 
-value."[]"(0)
+value."op []"(0)
 
-value."[]"("a")
+value."op []"("a")
 
 value.hash([value])
 
@@ -37,7 +37,7 @@ value[("a")]
 
 value[{ k: "a" }["k"]]
 
-value."[]"((0))
+value."op []"((0))
 
 value.hash((@fid1))
 
@@ -59,11 +59,11 @@ value.f(1 2)
 value.f(,)
 
 # Argument spreads.
-value."[]"(...[0])
+value."op []"(...[0])
 
 value.hash(...[@fid1])
 
-value."[]"(...value)
+value."op []"(...value)
 
 # A spread in a bracket form.
 value[...[0]]

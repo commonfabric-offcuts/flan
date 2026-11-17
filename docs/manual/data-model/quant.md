@@ -172,7 +172,7 @@ Try `fvi --help`.
 
 ## Methods
 
-Besides the [universal accessors](README.md#universal-methods), under which
+Besides the [universal methods](README.md#universal-methods), under which
 its `.type` is `@quant`, a `quant` has:
 
 * `.unit` -- Gets the unit, as a [`symbol`](symbol.md) whose string is the

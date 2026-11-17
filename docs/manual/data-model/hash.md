@@ -133,7 +133,7 @@ Try `fvi --help`.
 
 ## Methods
 
-Besides the [universal accessors](README.md#universal-methods), under which
+Besides the [universal methods](README.md#universal-methods), under which
 a hash's `.type` is `@hash`, a hash has:
 
 * `.tag` -- Gets the algorithm tag, as a [`symbol`](symbol.md) whose string is

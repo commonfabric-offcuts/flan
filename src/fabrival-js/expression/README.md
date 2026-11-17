@@ -12,12 +12,13 @@ with no format prefix), a construction (a compound literal with expressions,
 built anew by each evaluation), or a parenthesized expression; or an
 expression followed by an accessor, a method call, a bracket form, or a call
 (each an `Access`, private), which applies to that expression's value;
-`freeVariables` lists the names an expression refers to. The syntax is the two
-member forms (`.name`, `.name(args)`, with `name` an identifier or a string and
-each argument an expression) plus operator forms defined by rewriting into
-them: `a[k]` is `a."[]"(k)`, and the runtime treats it exactly so, its key read
-and evaluated as the one argument of that method call; and `f(x)` is
-`f."()"(x)`, the method a `function` value has. An argument that is anything
+`freeVariables` lists the names an expression refers to. The syntax is the
+method call (`.name(args)`, with `name` an identifier or a string and each
+argument an expression) plus the forms defined by rewriting into it, which the
+runtime treats exactly so, each as a call of its method: the accessor `a.name`
+is `a."get name"()`; `a[k]` is `a."op []"(k)`, its key read and evaluated as
+the one argument of that method call; and `f(x)` is `f."op ()"(x)`, the method
+a `function` value has. An argument that is anything
 but a literal is a `Part` (private) of the `Access`, as an expression in a
 construction is. The literals are read by `LangValueParser` (private), a
 subclass of

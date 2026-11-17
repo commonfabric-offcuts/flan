@@ -90,26 +90,26 @@ export class FabricGlobals extends FabricInstance {
   }
 
   /**
-   * @returns {FabricArray} The model accessor `.args`: a shortcut to the
+   * @returns {FabricArray} The model method `get args`: a shortcut to the
    * payload's `args`.
    */
-  get _model_args() {
+  ['_model_get args']() {
     return this.args;
   }
 
   /**
-   * @returns {FabricArray} The model accessor `.argv`: a shortcut to the
+   * @returns {FabricArray} The model method `get argv`: a shortcut to the
    * payload's `argv`.
    */
-  get _model_argv() {
+  ['_model_get argv']() {
     return this.argv;
   }
 
   /**
-   * @returns {FabricRecord} The model accessor `.env`: a shortcut to the
+   * @returns {FabricRecord} The model method `get env`: a shortcut to the
    * payload's `env`.
    */
-  get _model_env() {
+  ['_model_get env']() {
     return this.env;
   }
 

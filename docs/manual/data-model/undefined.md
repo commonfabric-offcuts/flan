@@ -37,7 +37,7 @@ Flan adds nothing to the FVAL1 syntax of `undefined`.
 
 ## Methods
 
-`undefined` has only the [universal accessors](README.md#universal-methods),
+`undefined` has only the [universal methods](README.md#universal-methods),
 under which its `.type` is `@undefined`.
 
 ## References

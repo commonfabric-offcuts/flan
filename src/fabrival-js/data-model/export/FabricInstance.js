@@ -60,13 +60,13 @@ export class FabricInstance extends BaseFabricValue {
       && this._prot_equalsOrDefer(this.#payload, other.payload, pending);
   }
 
-  /** @returns {BaseFabricValue} The model accessor `.payload`: the payload. */
-  get _model_payload() {
+  /** @returns {BaseFabricValue} The model method `get payload`: the payload. */
+  ['_model_get payload']() {
     return this.#payload;
   }
 
-  /** @returns {FabricSymbol} The model accessor `.tag`: the tag. */
-  get _model_tag() {
+  /** @returns {FabricSymbol} The model method `get tag`: the tag. */
+  ['_model_get tag']() {
     return this.#tag;
   }
 

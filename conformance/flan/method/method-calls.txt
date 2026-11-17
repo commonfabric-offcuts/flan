@@ -283,14 +283,15 @@ exit 1
 
 #
 # A name after `.` may be a string literal, standing for any name: the bracket
-# form `a[k]` is `a."[]"(k)`, and a quoted name reaches only Flan's accessors.
+# form `a[k]` is `a."op []"(k)`, and a quoted name reaches only Flan's
+# methods.
 #
 
 value-10.fval:
 [1, 2]
 --
 
-$ fvi --write-format=compact 'value."[]"(0); value[0]; value."length"; value.length' < value-10.fval
+$ fvi --write-format=compact 'value."op []"(0); value[0]; value."length"; value.length' < value-10.fval
 1
 1
 2
@@ -304,10 +305,10 @@ fvi: stdin: In accessor `."constructor"`: Cannot get `.constructor` of a value o
 --
 exit 1
 
-$ fvi 'value."[]"' < value-10.fval
+$ fvi 'value."op []"' < value-10.fval
 --
 stderr:
-fvi: stdin: In accessor `."[]"`: Cannot get `."[]"` of a value of type `array`.
+fvi: stdin: In accessor `."op []"`: Cannot get `."op []"` of a value of type `array`.
 --
 exit 1
 
@@ -318,10 +319,10 @@ fvi: stdin: In accessor `."no such"`: Cannot get `."no such"` of a value of type
 --
 exit 1
 
-$ fvi --no-read '(1)."[]"(0)'
+$ fvi --no-read '(1)."op []"(0)'
 --
 stderr:
-fvi: In method call `."[]"(0)`: Cannot call `."[]"()` on a value of type `int`.
+fvi: In method call `."op []"(0)`: Cannot call `."op []"()` on a value of type `int`.
 --
 exit 1
 

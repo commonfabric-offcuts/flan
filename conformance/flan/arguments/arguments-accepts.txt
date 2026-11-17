@@ -89,30 +89,30 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  'value["items"]."[]"(value["n"]); [0, 1, 2, 3]."[]"(value["items"]."[]"(0) .type.string.length)' \
+  'value["items"]."op []"(value["n"]); [0, 1, 2, 3]."op []"(value["items"]."op []"(0) .type.string.length)' \
   < value.fval
 8
 3
 --
 
 $ fvi --write-format=compact \
-  'value["items"]."[]"([0, 2, 1]."[]"(value["n"]))' < value.fval
+  'value["items"]."op []"([0, 2, 1]."op []"(value["n"]))' < value.fval
 9
 --
 
 #
-# The bracket form is the operator form of a call of the method `[]`, and
-# means what that call means, with an expression as with a literal.
+# The bracket form stands for a call of the method `op []`, and means what
+# that call means, with an expression as with a literal.
 #
 
 $ fvi --write-format=compact \
-  'value["items"][value["n"]]; value["items"]."[]"(value["n"])' < value.fval
+  'value["items"][value["n"]]; value["items"]."op []"(value["n"])' < value.fval
 8
 8
 --
 
 $ fvi --write-format=compact \
-  'value[value["k"]]; value."[]"(value."[]"("k"))' < value.fval
+  'value[value["k"]]; value."op []"(value."op []"("k"))' < value.fval
 [7,8,9]
 [7,8,9]
 --
@@ -127,11 +127,11 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  '[0]."[]"([0]."[]"([0]."[]"([0]."[]"([0]."[]"(0)))))'
+  '[0]."op []"([0]."op []"([0]."op []"([0]."op []"([0]."op []"(0)))))'
 0
 --
 
-$ fvi --no-read --write-format=compact '[0][[0]."[]"([0][[0]."[]"(0)])]'
+$ fvi --no-read --write-format=compact '[0][[0]."op []"([0][[0]."op []"(0)])]'
 0
 --
 
@@ -142,7 +142,7 @@ $ fvi --no-read --write-format=compact '[0][[0]."[]"([0][[0]."[]"(0)])]'
 #
 
 $ fvi --write-format=compact \
-  'value["items"]."[]"(...[value["n"]]); value["items"]."[]"(...[], 2, ...[])' \
+  'value["items"]."op []"(...[value["n"]]); value["items"]."op []"(...[], 2, ...[])' \
   < value.fval
 8
 9
@@ -156,7 +156,7 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  'value[value["k"]]."[]"(... /* c */ [[2], [0]][value["n"]])' < value.fval
+  'value[value["k"]]."op []"(... /* c */ [[2], [0]][value["n"]])' < value.fval
 7
 --
 
@@ -166,7 +166,7 @@ $ fvi --write-format=compact \
 #
 
 $ fvi --write-format=compact \
-  'value["items"][value["n"]]; value["items"]."[]"(...[value["n"]])' \
+  'value["items"][value["n"]]; value["items"]."op []"(...[value["n"]])' \
   < value.fval
 8
 8

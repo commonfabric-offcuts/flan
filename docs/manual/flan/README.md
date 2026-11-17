@@ -19,10 +19,11 @@ runtime decides what the environment binds.
 
 This page is the specification of Flan: how it extends FVAL1, its
 syntax, how expressions are evaluated, and how they fail. What it adds to the
-syntax of each type, and the accessors each type has, are on that type's page
+syntax of each type, and the methods each type has, are on that type's page
 in the [data model](../data-model/README.md) chapter, under "Flan syntax" and
-"Accessors"; the chapter's overview gives the meaning of each accessor name
-and the [universal accessors](../data-model/README.md#universal-methods).
+"Methods"; the chapter's overview gives the meaning of each method that more
+than one type has and the
+[universal methods](../data-model/README.md#universal-methods).
 The `fvi` tool's use of expressions, including how a list of them is
 evaluated against each value read, is described in the
 [`fvi` manual](../fvi/README.md#expressions).
@@ -34,14 +35,14 @@ FVAL1's: the text encoding, the tokens, whitespace, and comments, and the
 syntax of every literal value, as the [FVAL1](../formats/fval1/README.md)
 chapter specifies them. The additions:
 
-* **Accessors and method calls.** A value may be followed by an accessor
-  (`.name`), a method call (`.name(arguments)`), a bracket form (`[key]`),
-  or a call (`(arguments)`), each of which picks out something about the
-  value before it, and may itself be followed by another:
-  `[1, 2, 3].length`, `value["x"][2]`. A method call's or a call's arguments
-  and a bracket form's key are expressions: `value["items"][value["n"]]`.
-  FVAL1 has none of these; the accessors and methods are Flan's, and each
-  type's page lists the ones its type has.
+* **Method calls.** A value may be followed by a method call
+  (`.name(arguments)`), or by one of the forms that stand for one, an
+  accessor (`.name`), a bracket form (`[key]`), or a call (`(arguments)`),
+  each of which picks out something about the value before it, and may
+  itself be followed by another: `[1, 2, 3].length`, `value["x"][2]`. A
+  method call's or a call's arguments and a bracket form's key are
+  expressions: `value["items"][value["n"]]`. FVAL1 has none of these; the
+  methods are Flan's, and each type's page lists the ones its type has.
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves, is a variable: a reference to a binding, such as
   `value` or `globals`. In FVAL1, such a word is a syntax error.
@@ -56,11 +57,13 @@ chapter specifies them. The additions:
 * **Quoted member names.** The name after a `.` may be a quoted string, as a
   record key may: `value."length"` is `value.length`, and a name which is not an
   identifier is written this way.
-* **`[]` as a method.** The bracket form is not an operation of its own: `a[k]`
-  is another way to write `a."[]"(k)`, a call of the method named `[]`.
-* **Calls.** A call is not an operation of its own either: `f(x, y)`
-  is another way to write `f."()"(x, y)`, a call of the method named `()`,
-  which a [function](../runtime/function.md) has.
+* **Everything applied to a value is a method call.** An accessor, a bracket
+  form, and a call are not operations of their own: `a.name` is another way
+  to write `a."get name"()`, `a[k]` is another way to write `a."op []"(k)`,
+  and `f(x, y)` is another way to write `f."op ()"(x, y)`, each a call of
+  the method so named (see
+  [core syntax and transformations](#core-syntax-and-transformations)). A
+  [function](../runtime/function.md) is what has the method `op ()`.
 * **Tags beyond the tag rule.** An instance or hash tag, or a `quant` unit,
   in a literal may be outside its FVAL1
   [tag syntax](../data-model/README.md#tags), unquoted or quoted
@@ -165,7 +168,7 @@ call, which applies to the value of the expression before it, its
   string it is, `value["a"]`. That is the opposite of a record literal's key
   position, and for a reason: a record entry's key position holds a key,
   which a word can write, while a bracket form holds an argument of the
-  method `[]`, which may be any value, as any method's argument may. A
+  method `op []`, which may be any value, as any method's argument may. A
   literal there may be followed by an accessor or any of the other forms,
   which applies to it, and parentheses there are allowed, not needed:
   `value[(k)]` is `value[k]`.
@@ -189,7 +192,7 @@ call, which applies to the value of the expression before it, its
   `blob`,
   `hash`, or `quant` value, not as an expression of its own, and not in a
   bracket form, whose brackets hold one expression (`value[...k]` is a
-  syntax error; the method call takes a spread, `value."[]"(...k)`).
+  syntax error; the method call takes a spread, `value."op []"(...k)`).
 * Among a method call's or a call's arguments, a spread entry is an
   **argument spread**, anywhere among them and any number of times:
   `value.f(...args)`, `value.f(1, ...a, 2, ...b)`. It spreads an array only:
@@ -244,22 +247,42 @@ call, which applies to the value of the expression before it, its
 
 Flan is designed around a small **core syntax** which is as free of
 operators as can be managed: a variable, a literal, or a parenthesized
-expression, and the two **member forms** applied to an expression, the
-accessor `.name` and the method call `.name(arguments)`, where `name` is an
-identifier or a string and each argument is an expression or an argument
-spread.
+expression, and the method call `.name(arguments)` applied to an expression,
+where `name` is an identifier or a string and each argument is an expression
+or an argument spread.
 A construction is core syntax too, not an operator: it is the literal's own
 syntax, with expressions where values would be, `void` where a property's
 value would be, or spread entries among its elements or entries, and it means
 the value it builds, as the [evaluation](#evaluation) rules say.
-Everything else is an **operator form**, defined by a transformation into the
-core syntax rather than by a meaning of its own. There are two: the
-bracket form `a[k]` is defined as `a."[]"(k)`, a call of the method named
-`[]` with the key as its one argument; and the call `f(x, y)` is
-defined as `f."()"(x, y)`, a call of the method named `()` with the same
-arguments. An operator form means what its core form means, and the core
-form may always be written out instead. Where a value's type lacks the
-method, the operator form reports that in its own words (see the
+Every other form is defined by a transformation into the core syntax rather
+than by a meaning of its own, as a call of a method whose name the form
+gives:
+
+* The accessor `a.name` is defined as `a."get name"()`: a call, with no
+  arguments, of the method whose name is `get`, one space, and the accessor's
+  name. A method so named is a **getter**.
+* The bracket form `a[k]` is defined as `a."op []"(k)`: a call of the method
+  `op []` with the key as its one argument.
+* The call `f(x, y)` is defined as `f."op ()"(x, y)`: a call of the method
+  `op ()` with the same arguments.
+
+The bracket form and the call are the **operator forms**. The method of an
+operator form is named `op`, one space, and the operator, which is how such
+methods are named and not a rule that derives a name from a form: the name of
+each operator form's method is the one stated here.
+
+A form means what its core form means, and the core form may always be
+written out instead: `value.length` and `value."get length"()` are the same
+method call. So everything a value responds to is a method of its type, and a
+method is identified by its whole name. A type may have a getter and another
+method whose names differ only by the `get `, and they are two methods: the
+accessor `.hash` calls a method `get hash`, not the method `hash`, and the
+method call `.length()` calls a method `length`, not the getter `get length`.
+The transformations apply to a form as it is written, whatever its name: the
+accessor `."get length"` calls a method `get get length`.
+
+Where a value's type lacks the method, each of the three forms reports that in
+its own words (see the
 [runtime error catalog](./errors.md#runtime-error-catalog)); every other
 error is the core form's.
 
@@ -268,51 +291,53 @@ error is the core form's.
 Each of these four forms follows an expression and applies to its value, the
 receiver.
 
-* `.name` is an **accessor**. It retrieves a named property of the receiver
-  itself, such as its length or its type. Which accessors a value has is a
-  matter of its type: each type's page in the
-  [data model](../data-model/README.md) chapter lists the accessors the type
-  supports, and an accessor the receiver's type does not have is a runtime
-  error. In particular, `.name` is never a way to get at a record property;
-  records are always accessed with the bracket form.
 * `.name(arguments)` is a **method call**. It applies a named method to the
   receiver, with zero or more arguments, each an expression or an argument
   spread (see [expressions](#expressions)), whose result may be any value
   (the method decides what it accepts): `value.hash(@fid1)`,
-  `value.hash(value["algorithm"])`, `value.hash(...value["args"])`. Methods
-  are likewise a matter of the receiver's type, and a name is an accessor or
-  a method, never both: `.hash` without parentheses is an accessor no type
-  has, and `.length()` is a method no type has, each a runtime error. A
+  `value.hash(value["algorithm"])`, `value.hash(...value["args"])`. Which
+  methods a value has is a matter of its type: each type's page in the
+  [data model](../data-model/README.md) chapter lists the methods the type
+  has, and a method the receiver's type does not have is a runtime error. A
   trailing comma in the argument list is a syntax error.
-* `[key]` is the **bracket form**, the operator form of `."[]"(key)`: it
-  looks up an element or property by key or index, as the method named `[]`
-  does, so `value[1]` and `value."[]"(1)` are the same method call. The key
-  is one expression, as a method's argument is (see
+* `.name` is an **accessor**, which stands for `."get name"()`: it retrieves
+  a named property of the receiver itself, such as its length or its type,
+  as the getter of that name yields it. An accessor whose getter the
+  receiver's type does not have is a runtime error, and since a getter is a
+  method of its own name, so is a method call with an accessor's name:
+  `.hash` without parentheses calls a getter no type has, and `.length()`
+  calls a method `length`, which no type has either. In particular, `.name`
+  is never a way to get at a record property; records are always accessed
+  with the bracket form.
+* `[key]` is the **bracket form**, which stands for `."op []"(key)`: it
+  looks up an element or property by key or index, as the method `op []`
+  does, so `value[1]` and `value."op []"(1)` are the same method call. The
+  key is one expression, as a method's argument is (see
   [expressions](#expressions)): `value["x"]`, `value[2]`, `value[k]`, and
   `value[value["n"]]` are all well-formed. The brackets hold exactly one, so
-  a spread argument is written in the method call: `value."[]"(...k)`. Which
-  keys a value takes is a matter of its type, checked when the bracket form
-  is applied: a key of the wrong type, such as the `float` in `value[1.5]` or
-  a string on an array, is a runtime error, whether it is a literal or the
-  result of an expression.
-* `(arguments)` is a **call**, the operator form of `."()"(arguments)`: it
-  calls the receiver, as the method named `()` does, so `iota()` and
-  `iota."()"()` are the same method call. The arguments are a method's: zero
-  or more, each an expression or an argument spread, with no trailing comma.
-  A [function](../runtime/function.md) is what has the method `()`, and
-  calling a value of any other type is a runtime error. A call may follow
-  any expression, and any of the four forms may follow it: `(f)(1)`,
-  `value["f"](1)`, `f(1)(2)`, `f(1).length`. In an
+  a spread argument is written in the method call: `value."op []"(...k)`.
+  Which keys a value takes is a matter of its type, checked when the bracket
+  form is applied: a key of the wrong type, such as the `float` in
+  `value[1.5]` or a string on an array, is a runtime error, whether it is a
+  literal or the result of an expression.
+* `(arguments)` is a **call**, which stands for `."op ()"(arguments)`: it
+  calls the receiver, as the method `op ()` does, so `iota()` and
+  `iota."op ()"()` are the same method call. The arguments are a method's:
+  zero or more, each an expression or an argument spread, with no trailing
+  comma. A [function](../runtime/function.md) is what has the method
+  `op ()`, and calling a value of any other type is a runtime error. A call
+  may follow any expression, and any of the four forms may follow it:
+  `(f)(1)`, `value["f"](1)`, `f(1)(2)`, `f(1).length`. In an
   [expression list](#expression-lists), a `(` at the start of a line begins a
   new expression, as anything at the start of a line does, so a call's `(`
   is on the line of what it calls.
-* In an accessor and in a method call, the `name` after the `.` is an
+* In a method call and in an accessor, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
-  `value."length"` is `value.length`, and the quoted form is how a name which is
-  not an identifier, such as `[]`, is written. It reaches only Flan's accessors
-  and methods, never anything of the implementation's: `value."constructor"`
-  is as much an error as `value.constructor`.
+  `value."length"` is `value.length`, and the quoted form is how a name which
+  is not an identifier, such as `op []` or `get length`, is written. It
+  reaches only Flan's methods, never anything of the implementation's:
+  `value."constructor"` is as much an error as `value.constructor`.
 
 ### Expression lists
 
@@ -412,6 +437,21 @@ value["data"].hash(...[value["algorithm"]]).tag' <<<'{ algorithm: @fid1, data: [
 @fid1
 ```
 
+An accessor, a bracket form, and a call are each the method call they stand
+for:
+
+```
+$ fvi --write-format=compact 'value.length; value."get length"()
+value[1]; value."op []"(1)
+iota().sequence; iota."op ()"().sequence' <<<'["a", "b"]'
+2
+2
+"b"
+"b"
+0
+1
+```
+
 An accessor or a bracket form applies to a literal as to any expression, and
 `value` need not appear at all:
 
@@ -507,7 +547,7 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
   `int`, and so on. So any result can be the receiver of another:
   `value.tag.type` on an instance yields `@symbol`, and `value.blob.length`
   on a hash yields the payload length in bytes.
-* Which accessors a value supports depends only on its type. For example,
+* Which methods a value has depends only on its type. For example,
   `.length` applies to every array, string, and `blob`, and to nothing else,
   and `.displayWidth` applies only to strings.
 * A method call's or a call's arguments (each argument spread's expression
@@ -522,10 +562,10 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
   such as a method the receiver's type does not have, a receiver which takes
   no bracket form or cannot be called, or the wrong number of arguments.
 * A method call applies the method to the receiver with its arguments and
-  yields a value, like each of the other forms. The methods Flan defines,
-  and what each accepts, are listed on the type pages, and the one every type
-  has, `.hash()`, among the
-  [universal accessors](../data-model/README.md#universal-methods).
+  yields a value, and so does each of the other forms, being a method call.
+  The methods Flan defines, and what each accepts, are listed on the type
+  pages, and the ones every type has, `.type` and `.hash()`, among the
+  [universal methods](../data-model/README.md#universal-methods).
 * In an expression list, the expressions are evaluated in order, each in the
   same environment, and each yields its own result.
 
@@ -542,9 +582,9 @@ to `undefined` or `null`. The system reports a runtime error due to:
   as nonexistent, and so does a key of the wrong type: record keys are always
   strings, so `value[1]` on a record is an error, and indices are always
   `int`s, so `value["1"]` on an array is an error.
-* An accessor which the value's type does not have.
-* A method call which the value's type does not have, whose argument count is
-  wrong, or whose arguments are not what the method accepts.
+* A method call whose method the value's type does not have, whose argument
+  count is wrong, or whose arguments are not what the method accepts.
+* An accessor whose getter the value's type does not have.
 * A call of a value which is not a function, or of a function with the wrong
   number of arguments, or with arguments which are not what it accepts.
 * A method call's or a call's argument, or a bracket form's key, whose own
@@ -610,8 +650,9 @@ hash           ::= "#" base "[" tag ":" byteDigits "]"
 quant          ::= "#" "quant" "[" tag ":" number "]"
 tag            ::= (component ".")* component ("@" version)? | string
 
-a[k]     is defined as  a."[]"(k)
-f(x, y)  is defined as  f."()"(x, y)
+a.name   is defined as  a."get name"()
+a[k]     is defined as  a."op []"(k)
+f(x, y)  is defined as  f."op ()"(x, y)
 ```
 
 A `key` ends at the `]` after it, and each `argument` at the `,` or the `)`

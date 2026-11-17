@@ -147,8 +147,8 @@ export class FabricRecord extends BaseFabricValue {
     return true;
   }
 
-  /** @returns {FabricInt} The model accessor `.size`: the size. */
-  get _model_size() {
+  /** @returns {FabricInt} The model method `get size`: the size. */
+  ['_model_get size']() {
     return FabricInt.from(this.#properties.size);
   }
 
@@ -160,7 +160,7 @@ export class FabricRecord extends BaseFabricValue {
    * @throws {FabrivalRuntimeError} Thrown if `key` is not a string or if there
    *   is no such property.
    */
-  ['_model_[]'](key) {
+  ['_model_op []'](key) {
     BaseFabricValue.mustBeValue(key);
 
     if (key.typeName !== 'string') {

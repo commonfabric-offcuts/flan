@@ -25,7 +25,7 @@ Flan adds nothing to the FVAL1 syntax of a `boolean`.
 
 ## Methods
 
-A `boolean` has only the [universal accessors](README.md#universal-methods),
+A `boolean` has only the [universal methods](README.md#universal-methods),
 under which its `.type` is `@boolean`.
 
 ## References

@@ -339,7 +339,7 @@ describe('free variables', () => {
     ${'[void * (n)]'}                            | ${['n']}
     ${'[[(a)], ((b))]'}                          | ${['a', 'b']}
     ${'[(a)].f([(b)], { x: (a), y: (c) })'}      | ${['a', 'b', 'c']}
-    ${'x."[]"([(y)])'}                           | ${['x', 'y']}
+    ${'x."op []"([(y)])'}                        | ${['x', 'y']}
   `('$text has $names', ({ text, names }) => {
     expect(Expression.parse(text).freeVariables).toStrictEqual(names);
   });
@@ -567,7 +567,7 @@ describe('spread entries', () => {
     ${'[(...a)]'}           | ${'1:3: Unexpected token `...`; expected a variable or a literal.'}
     ${'a.f(...b)'}          | ${null}
     ${'a.f(1, ...b)'}       | ${null}
-    ${'a[...b]'}            | ${'1:3: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."[]"(...)`.'}
+    ${'a[...b]'}            | ${'1:3: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."op []"(...)`.'}
     ${'a...b'}              | ${'1:2: Unexpected token `...`; expected `[`, `.`, `(`, or end of expression.'}
     ${'[...value]'}         | ${null}
     ${'[... value, ]'}      | ${'1:13: Unexpected token `]`; expected a value.'}
@@ -768,10 +768,10 @@ describe('spread entries', () => {
 
 describe('method arguments', () => {
   test('may be constructions, evaluated before the call', () => {
-    expect(() => run('[1]."[]"([(q)])'))
-      .toThrow('In method call `."[]"([(q)])`: In array element `(q)`: Unbound variable: `q`.');
-    expect(() => run('[1]."[]"([(k)])', { k: '1' }))
-      .toThrow('In method call `."[]"([(k)])`: Index must be an `int`; got a value of type `array`.');
+    expect(() => run('[1]."op []"([(q)])'))
+      .toThrow('In method call `."op []"([(q)])`: In array element `(q)`: Unbound variable: `q`.');
+    expect(() => run('[1]."op []"([(k)])', { k: '1' }))
+      .toThrow('In method call `."op []"([(k)])`: Index must be an `int`; got a value of type `array`.');
   });
 });
 

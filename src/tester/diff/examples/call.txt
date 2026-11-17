@@ -1,6 +1,6 @@
 #
 # Expected differences for adding calls (`f(x)`, defined as
-# `f."()"(x)`), the built-in function `iota` in the standard global
+# `f."op ()"(x)`), the built-in function `iota` in the standard global
 # environment, and the `flan` hash algorithm. Run against the build before
 # the change, on the suite of either tree, with the programs beside this
 # file:

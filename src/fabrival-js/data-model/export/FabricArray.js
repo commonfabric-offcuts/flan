@@ -145,13 +145,13 @@ export class FabricArray extends BaseFabricValue {
     return true;
   }
 
-  /** @returns {FabricInt} The model accessor `.length`: the length. */
-  get _model_length() {
+  /** @returns {FabricInt} The model method `get length`: the length. */
+  ['_model_get length']() {
     return FabricInt.from(this.length);
   }
 
-  /** @returns {FabricInt} The model accessor `.size`: the size. */
-  get _model_size() {
+  /** @returns {FabricInt} The model method `get size`: the size. */
+  ['_model_get size']() {
     return FabricInt.from(this.size);
   }
 
@@ -163,7 +163,7 @@ export class FabricArray extends BaseFabricValue {
    * @throws {FabrivalRuntimeError} Thrown if the index is out of range or at a
    *   hole.
    */
-  ['_model_[]'](key) {
+  ['_model_op []'](key) {
     const index  = this._prot_indexFromKey(key, this.#elements.length);
     const result = this.#elements[index];
 

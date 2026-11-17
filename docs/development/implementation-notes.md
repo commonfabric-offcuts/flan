@@ -8,28 +8,30 @@ Implementation notes for this project.
 A reference implementation models every one of the data model's types as
 its own class, inheriting from a common base; it does not "pun" types onto the host
 language's native types even where they line up (JS `bigint` for integers, and
-so on). Each accessor from the manual is a member of the value class, with the
-base class providing the "not supported by this type" error, and the bracket
-form is a method. Accessor results are themselves values, so `.length` yields
-an `int` value, `.type` and `.tag` symbol values, and so on.
+so on). Each method from the manual is a member of the value class: the
+type's table of methods is its class's members, one per method, whatever form
+calls the method (a method call, an accessor, the bracket form, or a call).
+A method's results are themselves values, so `.length` yields an `int` value,
+`.type` and `.tag` symbol values, and so on.
 
-The accessor protocol lives in its own namespace, separate from the
-implementation's own API: in JS the accessors are `_model_<name>` getters and
-methods (the bracket form is the method `[]`, the member `_model_[]`), read
-only by the language runtime, while plain-named members (`length`, `tag`,
-`value`, and so on) are for the implementation and return host-language values.
-The mapping from Flan's accessor names to the protocol happens in
-exactly one place, the language runtime, by name lookup and with no list of
-names anywhere, so the two sides cannot collide however the implementation names
-its own members, and the set of accessors a type supports is nothing but the
-members its class defines. The mapping's cost sits on the model side on
-purpose: the implementation's names appear all over the code, while the
-model's are mapped in that one place.
+The table of methods lives in its own namespace, the model protocol, separate
+from the implementation's own API: in JS a method is the member named
+`_model_` and then the method's name (the accessor `.length` calls the method
+`get length`, the member `['_model_get length']()`; the bracket form calls
+`op []`, the member `['_model_op []']()`), read only by the language runtime,
+while plain-named members (`length`, `tag`, `value`, and so on) are for the
+implementation and return host-language values. The mapping from Flan's
+method names to the protocol happens in exactly one place, the language
+runtime, by name lookup and with no list of names anywhere, so the two sides
+cannot collide however the implementation names its own members, and the set
+of methods a type has is nothing but the members its class defines. The
+mapping's cost sits on the model side on purpose: the implementation's names
+appear all over the code, while the model's are mapped in that one place.
 
 The Rust implementation, as it grows its value model, takes the same design:
-an explicit value type with a variant per type and the accessors as methods,
-rather than host types passed around, and the same split between the accessor
-protocol and the implementation's own API.
+an explicit value type with a variant per type and one table of methods per
+type, rather than host types passed around, and the same split between the
+model protocol and the implementation's own API.
 
 In the JS implementation (`src/fabrival-js/data-model/`, the `@this/data-model` package) the base is
 `BaseFabricValue`. One wrinkle: `.type` yields a string value, but the base
@@ -147,7 +149,7 @@ FVJ1 encoding's JSON reader) sets the pattern:
 * The value productions are `BaseValueParser`'s, shared by the two value
   grammars: FVAL1 (`Fval1Parser`, for which any tag outside the tag syntax is a
   syntax error) and Flan's literals (`LangValueParser`, which admits the broad
-  tag forms, and which the parser inside `Expression` extends for the accessor
+  tag forms, and which the parser inside `Expression` extends for
   expressions). They sit on a shared token-level base (`BaseParser`), which also
   implements the one rule for syntax errors: a wrong token present is reported
   as `Unexpected token ...; expected ...`, and the end of the text where

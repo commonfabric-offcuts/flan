@@ -103,7 +103,7 @@ takes, and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 
 ## Methods
 
-Besides the [universal accessors](README.md#universal-methods), under which
+Besides the [universal methods](README.md#universal-methods), under which
 a symbol's `.type` is `@symbol`, a symbol has:
 
 * `.string` -- Gets the symbol's string (its "key string").

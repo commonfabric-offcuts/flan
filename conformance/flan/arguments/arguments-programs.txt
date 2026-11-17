@@ -31,7 +31,7 @@ value[
   value
     ["n"]
 ]
-value["items"]."[]"(
+value["items"]."op []"(
   value["n"]
 )
 value.type
@@ -44,7 +44,7 @@ $ fvi --write-format=compact --load-from=lines.flan < input.fval
 --
 
 broken.flan:
-value["items"]."[]"(value["n"]
+value["items"]."op []"(value["n"]
   value["n"])
 -- no-newline
 

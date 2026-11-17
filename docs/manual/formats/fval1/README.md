@@ -290,7 +290,7 @@ Where each group's productions and rules are defined:
 See also:
 
 * [Data model](../../data-model/README.md): the types, with each one's
-  syntax, output, and accessors.
+  syntax, output, and methods.
 * [FVJ1](../fvj1.md): the JSON-based wire format, and how values map onto it.
 * [JSON and JSONC](../json.md): plain JSON, with and without comments, and
   how values map onto it, and what cannot.

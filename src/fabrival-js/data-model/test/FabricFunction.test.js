@@ -23,9 +23,9 @@ describe('FabricFunction', () => {
     expect(func.name).toBe('f');
     expect(func.iota).toBe(iota);
     expect(func.arity).toBe(0);
-    expect(func._model_name.equals(new FabricString('f'))).toBe(true);
-    expect(func._model_iota).toBe(iota);
-    expect(func._model_type.equals(new FabricSymbol('function'))).toBe(true);
+    expect(func['_model_get name']().equals(new FabricString('f'))).toBe(true);
+    expect(func['_model_get iota']()).toBe(iota);
+    expect(func['_model_get type']().equals(new FabricSymbol('function'))).toBe(true);
     expect(Object.isFrozen(func)).toBe(true);
   });
 
@@ -34,7 +34,7 @@ describe('FabricFunction', () => {
   });
 
   test('the method `()` calls the function with its arguments', () => {
-    expect(second()['_model_()'](ONE, TWO)).toBe(TWO);
+    expect(second()['_model_op ()'](ONE, TWO)).toBe(TWO);
   });
 
   test.each`
@@ -45,7 +45,7 @@ describe('FabricFunction', () => {
   `('a call with $args.length argument(s) is a runtime error', ({ args, message }) => {
     expect(() => second().call(args)).toThrow(FabrivalRuntimeError);
     expect(() => second().call(args)).toThrow(message);
-    expect(() => second()['_model_()'](...args)).toThrow(message);
+    expect(() => second()['_model_op ()'](...args)).toThrow(message);
   });
 
   test('names one argument in the singular', () => {
