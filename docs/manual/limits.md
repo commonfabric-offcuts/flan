@@ -146,10 +146,10 @@ alike (see [nesting depth](#nesting-depth)).
   of the stack free, as from a program's top level.
 * **Flan programs.** A literal in a program is read as FVAL1 text is, so a
   literal whose containers nest past 512 levels within it is the same syntax
-  error. Nesting through what the expression grammar reads inside a literal
-  (an expression that begins with a variable or a `(`, a spread's operand, a
-  method's arguments) is not counted; it recurses, and is bounded by the
-  engine's call stack, as below.
+  error. Nesting through what the expression grammar reads, inside a literal
+  or a step (an expression that begins with a variable or a `(`, a spread's
+  operand, a method's arguments, a bracket step's key), is not counted; it
+  recurses, and is bounded by the engine's call stack, as below.
 * **Comparing and hashing values.** The library's equality of values
   (`equals()`) and hashing (`.hash` and `.hashUsing()`) handle values of any
   depth, bounded only by memory: each keeps what it has still to visit in
@@ -166,8 +166,10 @@ alike (see [nesting depth](#nesting-depth)).
 | Nesting | Deepest that works |
 |---------|--------------------|
 | A value of nested arrays, written in the `debug` form | about 4,900 levels |
-| A Flan program: nested parentheses | about 1,400 levels |
-| A Flan program: nested constructions, as in `[([(...)])]` | about 600 levels |
+| A Flan program: nested parentheses | about 1,600 levels |
+| A Flan program: nested constructions, as in `[([(...)])]` | about 650 levels |
+| A Flan program: nested method calls, as in `[0]."[]"([0]."[]"(...))` | about 650 levels |
+| A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 650 levels |
 
 Text is read only to 512 levels, so the figure for the `debug` form is for a
 value built through the library, on the same engine as the binary.

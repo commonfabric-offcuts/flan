@@ -6,16 +6,18 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 /** @typedef {import('#x/Expression').Expression} Expression */
 
 /**
- * One part of a construction: an expression at a position of a compound
- * literal, per the manual's Flan page, written as it stands at a value
- * position (an array element, a record value, or a hole count) and in
+ * An expression at a position, per the manual's Flan page: one part of a
+ * construction, at a position of a compound literal, written as it stands at a
+ * value position (an array element, a record value, or a hole count) and in
  * parentheses at a key position (a record key or an instance tag) or as an
- * instance's payload in parentheses. It holds the expression, the position it
- * is at, and its source text, for errors. Evaluating it evaluates the
- * expression and checks that the result is of a type the position takes: any
- * value for an element, a record value, or an instance payload; a `string` for
- * a record key; a `symbol` for an instance tag; and a positive `int` for a hole
- * count.
+ * instance's payload in parentheses; or an argument of a step, written as it
+ * stands among a method's arguments or as a bracket step's key, where it is
+ * anything other than a literal with no steps. It holds the expression, the
+ * position it is at, and its source text, for errors. Evaluating it evaluates
+ * the expression and checks that the result is of a type the position takes:
+ * any value for an element, a record value, an instance payload, a method
+ * argument, or a bracket key (whose method checks it); a `string` for a record
+ * key; a `symbol` for an instance tag; and a positive `int` for a hole count.
  */
 export class Part {
   /** @type {string} The position, one of {@link Part.POSITIONS}. */
@@ -112,12 +114,12 @@ export class Part {
   //
 
   /**
-   * @type {ReadonlyArray<string>} The positions, as `@this/parser`'s
-   * `BaseValueParser` names them.
+   * @type {ReadonlyArray<string>} The positions: those of a compound literal,
+   * as `@this/parser`'s `BaseValueParser` names them, and those of a step.
    */
   static POSITIONS = Object.freeze([
     'element', 'holeCount', 'recordKey', 'recordValue', 'instanceTag',
-    'instancePayload'
+    'instancePayload', 'methodArgument', 'bracketKey'
   ]);
 
   /** @type {Map<string, string>} Each position's name, in words. */
@@ -127,7 +129,9 @@ export class Part {
     ['recordKey',       'record key'],
     ['recordValue',     'record value'],
     ['instanceTag',     'instance tag'],
-    ['instancePayload', 'instance payload']
+    ['instancePayload', 'instance payload'],
+    ['methodArgument',  'method argument'],
+    ['bracketKey',      'bracket key']
   ]);
 
   /**

@@ -1,0 +1,36 @@
+#
+# Expected differences for making a step's arguments expressions: each of a
+# method's arguments, and a bracket step's key, is an expression, where it was
+# a literal; and an array's elements may be spread among a method's
+# arguments. Run against the build before the change, on the suite of either
+# tree, with the programs beside this file:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --programs=src/tester/diff/examples/stepArguments-programs.txt \
+#     --expect=src/tester/diff/examples/stepArguments.txt
+#
+# The controls (programs 1 to 7) and the modes with no program have no entry:
+# they are identical.
+#
+
+# A key or an argument which is an expression other than a literal: a syntax
+# error in the build before the change, and a value or a runtime error after
+# it.
+expect bare-argument-reads
+  modes: program-8,program-9,program-10,program-11,program-12,program-13,program-14,program-15,program-16,program-17,program-18,program-19,program-20,program-24,program-25,program-26
+  status: any
+  baseline stderr: /^fvi: Invalid expression: 1:\d+: (Unexpected token `[^`]*`; expected (`string` or `int` key|a value|`,` or `\)`)\.|Unexpected word: `value`\.)\nTry `fvi --help`\.\n$/
+  tree stderr: /^(?![\s\S]*Invalid expression)/
+
+# What may begin a key or an argument is what may begin any expression, and
+# what may follow one is a step or what ends it.
+expect changed-syntax-messages
+  modes: program-21,program-22,program-23
+  rewrite: s/expected `string` or `int` key/expected a variable or a literal/
+  rewrite: s/expected `,` or `\)`/expected `[`, `.`, `,`, or `)`/
+  rewrite: s/(`,`); expected a value/$1; expected a variable or a literal/
+
+# A spread in a bracket step has a message of its own.
+expect spread-in-bracket-step
+  modes: program-27
+  rewrite: s/Unexpected token `\.\.\.`; expected `string` or `int` key\./A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`./

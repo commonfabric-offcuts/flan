@@ -9,13 +9,17 @@
  * `scripts/dev-bench` times them over its documents; see
  * `src/tester/bench/`.
  *
- * One call case, `lang-identifier-parse`, parses (without evaluating) a
+ * Two call cases. `lang-identifier-parse` parses (without evaluating) a
  * program that is mostly identifiers: variables, getter steps, and method
  * steps, with names of a few lengths, up to the longest an identifier may
- * be. It reports nanoseconds per program parsed.
+ * be. It reports nanoseconds per program parsed. `lang-step-eval` evaluates
+ * (without parsing) an expression of bracket and method steps on a
+ * variable, with literal keys and arguments, the common case, and with keys
+ * and arguments computed from variables, in an environment binding them. It
+ * reports nanoseconds per evaluation.
  */
 
-import { Fval1Stringifier } from '@this/codec-fval1';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   FabricArray, FabricRecord, FabricString
 } from '@this/data-model';
@@ -144,6 +148,27 @@ const IDENTIFIER_PROGRAMS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {Environment} The environment `lang-step-eval` evaluates in.
+ */
+const STEP_ENVIRONMENT = Environment.EMPTY
+  .with('value', Fval1Parser.parseOne(
+    '{ a: [{ b: [1, 2], c: "x" }], k: "a", n: 1 }'))
+  .with('k', Fval1Parser.parseOne('"a"'))
+  .with('i', Fval1Parser.parseOne('0'));
+
+/**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The expressions
+ *   `lang-step-eval` evaluates, each with its name for the report: literal
+ *   keys in brackets, the same calls written in the method form with literal
+ *   arguments, and keys computed from variables and from other steps.
+ */
+const STEP_EXPRESSIONS = Object.freeze([
+  { name: 'literal-keys', input: 'value["a"][0]["b"][1]' },
+  { name: 'literal-args', input: 'value."[]"("a")."[]"(0)."[]"("b")."[]"(1)' },
+  { name: 'variable-keys', input: 'value[k][i]["b"][value["n"]]' }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -176,6 +201,20 @@ export const CASES = Object.freeze([
       let result = 0;
       for (let i = 0; i < count; i++) {
         result += Expression.parseList(text).length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-step-eval',
+    kind:   'call',
+    inputs: STEP_EXPRESSIONS,
+    run:    (text, count) => {
+      const expression = Expression.parse(text);
+      let   result     = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += expression.evaluate(STEP_ENVIRONMENT).typeName.length;
       }
       return result;
     }

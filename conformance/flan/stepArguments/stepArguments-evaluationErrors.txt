@@ -1,0 +1,310 @@
+#
+# Runtime errors with step arguments. A key of the wrong type is the error of
+# the method `[]`, the same for a literal key and a computed one. An error in
+# an argument names the argument, as an error in a construction names its
+# position. The value a step applies to is evaluated first, then its
+# arguments, left to right, and then the method is applied, so the error
+# reported is the first of these to fail.
+#
+
+value.fval:
+{ items: [7, 8, 9], k: "items", n: 1, x: 1.5 }
+--
+
+#
+# Keys of the wrong type, literal and computed.
+#
+
+$ fvi 'value["items"][1.5]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[1.5]`: Index must be an `int`; got a value of type `float`.
+--
+exit 1
+
+$ fvi 'value["items"][value["x"]]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[value["x"]]`: Index must be an `int`; got a value of type `float`.
+--
+exit 1
+
+$ fvi 'value["items"][null]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[null]`: Index must be an `int`; got a value of type `null`.
+--
+exit 1
+
+$ fvi 'value["items"][value["k"]]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[value["k"]]`: Index must be an `int`; got a value of type `string`.
+--
+exit 1
+
+$ fvi 'value[1]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[1]`: Record keys are strings; got a key of type `int`.
+--
+exit 1
+
+$ fvi 'value[value["n"]]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[value["n"]]`: Record keys are strings; got a key of type `int`.
+--
+exit 1
+
+$ fvi 'value[value["k"].type]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[value["k"].type]`: Record keys are strings; got a key of type `symbol`.
+--
+exit 1
+
+$ fvi 'value["items"]."[]"(value["k"])' < value.fval
+--
+stderr:
+fvi: stdin: In step `."[]"(value["k"])`: Index must be an `int`; got a value of type `string`.
+--
+exit 1
+
+#
+# An error inside an argument: `In method argument` or `In bracket key`, with
+# the argument's text, inside the step's own `In step`.
+#
+
+$ fvi 'value["items"][value["items"][5]]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[value["items"][5]]`: In bracket key `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value["items"].hashUsing(value["items"][5])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.hashUsing(value["items"][5])`: In method argument `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value["items"].hashUsing(@fid1, (value["items"][5]))' < value.fval
+--
+stderr:
+fvi: stdin: In step `.hashUsing(@fid1, (value["items"][5]))`: In method argument `(value["items"][5])`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value[value[value["k"]][5]]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[value[value["k"]][5]]`: In bracket key `value[value["k"]][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value[[value["items"][5]][0]]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[[value["items"][5]][0]]`: In bracket key `[value["items"][5]][0]`: In array element `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value.hashUsing(value["nope"].type)' < value.fval
+--
+stderr:
+fvi: stdin: In step `.hashUsing(value["nope"].type)`: In method argument `value["nope"].type`: In step `["nope"]`: No such key: `nope`.
+--
+exit 1
+
+#
+# A construction as an argument reports an error inside it as the
+# construction does, within the step's wrapper.
+#
+
+$ fvi 'value.hashUsing([value["items"][5]])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.hashUsing([value["items"][5]])`: In array element `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+#
+# Order: the value a step applies to, then the arguments left to right, then
+# the call. A method or bracket form the type does not have, and a wrong
+# argument count, are found after the arguments are evaluated.
+#
+
+$ fvi 'value["nope"][value["items"][5]]' < value.fval
+--
+stderr:
+fvi: stdin: In step `["nope"]`: No such key: `nope`.
+--
+exit 1
+
+$ fvi 'value.f(value["items"][5], value["items"][6])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.f(value["items"][5], value["items"][6])`: In method argument `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value.f(value["n"], value["items"][6])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.f(value["n"], value["items"][6])`: In method argument `value["items"][6]`: In step `[6]`: Index 6 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value.f(value["items"][5])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.f(value["items"][5])`: In method argument `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value["n"][value["items"][5]]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[value["items"][5]]`: In bracket key `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value.hashUsing(@fid1, value["items"][5])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.hashUsing(@fid1, value["items"][5])`: In method argument `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value.f(value["n"])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.f(value["n"])`: Cannot call `.f()` on a value of type `record`.
+--
+exit 1
+
+$ fvi 'value["n"][value["n"]]' < value.fval
+--
+stderr:
+fvi: stdin: In step `[value["n"]]`: Cannot index a value of type `int`.
+--
+exit 1
+
+$ fvi 'value.hashUsing(@fid1, value["n"])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.hashUsing(@fid1, value["n"])`: Method `.hashUsing()` takes 1 argument; got 2.
+--
+exit 1
+
+#
+# Argument spreads: the operand must be an `array`, with no hole (an argument
+# is a value, and a hole is never made one; the hole named is the first, even
+# in a long run), and the count of arguments is what the spreads make it,
+# checked by the method as for any call.
+#
+
+$ fvi 'value["items"]."[]"(...value)' < value.fval
+--
+stderr:
+fvi: stdin: In step `."[]"(...value)`: In argument spread `...value`: Argument spread must be a value of type `array`; got `record`.
+--
+exit 1
+
+$ fvi 'value["items"]."[]"(...value["n"])' < value.fval
+--
+stderr:
+fvi: stdin: In step `."[]"(...value["n"])`: In argument spread `...value["n"]`: Argument spread must be a value of type `array`; got `int`.
+--
+exit 1
+
+$ fvi 'value["items"]."[]"(...[void])' < value.fval
+--
+stderr:
+fvi: stdin: In step `."[]"(...[void])`: In argument spread `...[void]`: Argument spread must not have holes; index 0 is a hole.
+--
+exit 1
+
+$ fvi 'value["items"]."[]"(...[1, void * 4000000000])' < value.fval
+--
+stderr:
+fvi: stdin: In step `."[]"(...[1, void * 4000000000])`: In argument spread `...[1, void * 4000000000]`: Argument spread must not have holes; index 1 is a hole.
+--
+exit 1
+
+$ fvi 'value["items"]."[]"(...[...value["items"], void])' < value.fval
+--
+stderr:
+fvi: stdin: In step `."[]"(...[...value["items"], void])`: In argument spread `...[...value["items"], void]`: Argument spread must not have holes; index 3 is a hole.
+--
+exit 1
+
+$ fvi 'value["items"]."[]"(...[])' < value.fval
+--
+stderr:
+fvi: stdin: In step `."[]"(...[])`: Method `."[]"()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi 'value["items"]."[]"(...value["items"])' < value.fval
+--
+stderr:
+fvi: stdin: In step `."[]"(...value["items"])`: Method `."[]"()` takes 1 argument; got 3.
+--
+exit 1
+
+$ fvi 'value["items"]."[]"(0, ...[1])' < value.fval
+--
+stderr:
+fvi: stdin: In step `."[]"(0, ...[1])`: Method `."[]"()` takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi 'value["items"].hashUsing(...[1])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.hashUsing(...[1])`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `int`.
+--
+exit 1
+
+$ fvi 'value["items"]."[]"(...value["items"][5])' < value.fval
+--
+stderr:
+fvi: stdin: In step `."[]"(...value["items"][5])`: In argument spread `...value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+#
+# Order with spreads: each argument and each spread's operand, left to right,
+# then the call.
+#
+
+$ fvi 'value.f(...value["items"][5], value["items"][6])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.f(...value["items"][5], value["items"][6])`: In argument spread `...value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value.f(value["items"][5], ...value["items"][6])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.f(value["items"][5], ...value["items"][6])`: In method argument `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+--
+exit 1
+
+$ fvi 'value.f(1, ...[void], value["items"][6])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.f(1, ...[void], value["items"][6])`: In argument spread `...[void]`: Argument spread must not have holes; index 0 is a hole.
+--
+exit 1
+
+$ fvi 'value.f(...value["items"])' < value.fval
+--
+stderr:
+fvi: stdin: In step `.f(...value["items"])`: Cannot call `.f()` on a value of type `record`.
+--
+exit 1

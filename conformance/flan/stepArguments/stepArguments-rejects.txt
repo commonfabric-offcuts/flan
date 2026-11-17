@@ -1,0 +1,237 @@
+#
+# Step arguments that are syntax errors. An argument begins as any expression
+# does, or, among a method's arguments, as a spread, so what can begin neither
+# is the error for the start of an expression: a missing argument, a trailing
+# comma, a spread with no expression. A bracket step holds one expression, and
+# a spread there is an error of its own. `void` is no value. After an
+# argument, only a step, or what ends it (a `,` or the `)` among a method's
+# arguments, the `]` in brackets), may follow.
+#
+
+null.fval:
+null
+--
+
+$ fvi 'value[...value]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value[1, ...value]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `,`; expected `[`, `.`, or `]`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(...)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:12: Unexpected token `)`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(1, ...)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:15: Unexpected token `)`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(... ...value)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:13: Unexpected token `...`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(...value value)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:18: Unexpected token `value`; expected `[`, `.`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(...void)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:12: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(...value' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:17: Expected `[`, `.`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value[...[0]]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(void)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:9: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value[void]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: Unexpected word: `void`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(1,)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:11: Unexpected token `)`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(,1)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:9: Unexpected token `,`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(1,,2)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:11: Unexpected token `,`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value[]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: Unexpected token `]`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(1 2)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:11: Unexpected token `2`; expected `[`, `.`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(value value)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:15: Unexpected token `value`; expected `[`, `.`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(value; 1)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:14: Unexpected token `;`; expected `[`, `.`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(value]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:14: Unexpected token `]`; expected `[`, `.`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value[1, 2]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `,`; expected `[`, `.`, or `]`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value[value value]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:13: Unexpected token `value`; expected `[`, `.`, or `]`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value[value)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:12: Unexpected token `)`; expected `[`, `.`, or `]`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(value.)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:15: Unexpected token `)`; expected an identifier or a string.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value[a@b]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: Not an identifier: `a@b`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:9: Expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value.f(value' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:14: Expected `[`, `.`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value[' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: Expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value[value' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:12: Expected `[`, `.`, or `]`.
+Try `fvi --help`.
+--
+exit 2

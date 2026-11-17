@@ -65,11 +65,11 @@ export class FabrivalRuntimeError extends FabrivalError {
 
   /**
    * A runtime error which occurred while evaluating one part of a
-   * construction (a parenthesized expression inside a compound literal),
-   * wrapped to say which part.
+   * construction (an expression inside a compound literal) or one argument
+   * of a step, wrapped to say which.
    *
    * @param {string} partName What the part is, in words, such as `array
-   *   element` or `record key`.
+   *   element`, `record key`, or `method argument`.
    * @param {string} partText Source text of the part, parentheses included.
    * @param {FabrivalRuntimeError} cause The underlying error.
    * @returns {FabrivalRuntimeError} The error, with `cause` set.
@@ -133,6 +133,22 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static holeCountNotPositive() {
     return new FabrivalRuntimeError('Hole count must be a positive integer.');
+  }
+
+  /**
+   * A spread whose array has a hole, where the elements it places may not be
+   * holes, as among a method's arguments.
+   *
+   * @param {string} spreadName What the spread is, in words, such as
+   *   `argument spread`; its first letter is capitalized in the message.
+   * @param {number} index The index of the array's first hole.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static spreadHasHole(spreadName, index) {
+    const name = spreadName[0].toUpperCase() + spreadName.slice(1);
+
+    return new FabrivalRuntimeError(
+      `${name} must not have holes; index ${index} is a hole.`);
   }
 
   /**

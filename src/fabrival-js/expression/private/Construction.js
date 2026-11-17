@@ -11,13 +11,13 @@ import { Spread } from '#p/Spread';
 /** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
- * A construction, as the base of an expression (or within another construction,
- * or as a method argument), per the manual's Flan page: a compound literal (an
- * array, a record, or an instance) with expressions ({@link Part}s) at some of
- * its positions, other than literal values, directly or within a nested
- * compound literal, which is then a construction itself. A
- * record literal with a `void` entry, `{ <key>: void }`, at any depth, is a
- * construction too, and so is an array or record literal with a
+ * A construction, as the base of an expression (or within another
+ * construction, or as an argument of a step), per the manual's Flan page: a
+ * compound literal (an array, a record, or an instance) with expressions
+ * ({@link Part}s) at some of its positions, other than literal values,
+ * directly or within a nested compound literal, which is then a construction
+ * itself. A record literal with a `void` entry, `{ <key>: void }`, at any
+ * depth, is a construction too, and so is an array or record literal with a
  * {@link Spread} entry, `...` and an expression. Evaluating it evaluates its
  * parts left to right, each once, in the environment, and builds the value.
  * Its other parts are values, made once when it was parsed. A record built

@@ -162,9 +162,6 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` `)` `` -- after the payload in parentheses of an instance, in FVAL1.
     (In a program, those parentheses hold an expression, which ends as a
     parenthesized expression does, with `` `[`, `.`, or `)` ``.)
-  * `` `]` `` -- after a bracket-form key in an expression.
-  * `` `,` or `)` `` -- after a method argument in an expression, when
-    neither follows.
   * `` a variable or a literal `` -- at the start of an expression, when the
     text ends or what is there can begin neither (a word is a variable or a
     reserved word, so this arises only for punctuation that opens no value,
@@ -172,11 +169,13 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` `[`, `.`, or end of expression `` -- after a step in an expression,
     when what follows begins none of those; in an expression list, `` `[`,
     `.`, `;`, a line break, or end of expression ``; inside parentheses,
-    `` `[`, `.`, or `)` ``; and after an expression among the entries of a
-    compound literal (an array element, a hole count, a record value, or a
-    spread entry's expression), `` `[`, `.`, `,`, or `]` `` in an array and
-    `` `[`, `.`, `,`, or `}` `` in a record (where, in these last three, the
-    end of the text is the `Expected` form).
+    `` `[`, `.`, or `)` ``; after a bracket step's key, `` `[`, `.`, or `]` ``;
+    after a method's argument, `` `[`, `.`, `,`, or `)` ``; and after an
+    expression among the entries of a compound literal (an array element, a
+    hole count, a record value, or a spread entry's expression), `` `[`, `.`,
+    `,`, or `]` `` in an array and `` `[`, `.`, `,`, or `}` `` in a record
+    (where, in all but the first two, the end of the text is the `Expected`
+    form).
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
   * `an identifier or a string` -- after `.` in an expression, where the
@@ -205,7 +204,6 @@ between the backticks instead, so a string shows with its double quotes, as in
   * `` hex digits or `]` `` -- among the hex digits of a value in hex, after
     the first run of digits or the tag's `:`.
   * `` base64 digits or `]` `` -- the same, among base64 digits.
-  * `` `string` or `int` key `` -- inside the brackets of an expression step.
   * `a string key` -- in FVJ1, where a JSON object member must begin.
   * `` `{` after `\u` `` -- in a string, when `\u` is not followed by `{`.
     Always the `Expected` form, located at the backslash.
@@ -239,9 +237,9 @@ Each of these is located at the start of the offending token.
   the code point in minimal lower case hex. Located at the character.
 * `Unexpected word: `<word>`.` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
-  FVAL1 text, and in a program where an expression is not admitted, as for a
-  method's argument (`value.f(x)`) and for `void`. Includes a keyword run
-  together with more word characters, such as `truefalse`.
+  FVAL1 text, and in a program for `void` (`value.f(void)`), which is a
+  reserved word and not a variable. Includes a keyword run together with
+  more word characters, such as `truefalse`.
 * `Invalid number: `<token>`.` -- A number token which is not a valid `int`
   or float, such as `007`, `1e`, or `1.0_`, where a value or a hole count is
   expected.
@@ -306,6 +304,11 @@ Each of these is located at the start of the offending token.
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
   included. Located at the identifier.
+* ``A bracket step holds one expression, not a spread; write a spread
+  argument in the call form, `."[]"(...)`.`` -- A `...` at the start of a
+  bracket step's key (`value[...k]`), where an
+  [argument spread](./README.md#expressions) is not allowed. Located at the
+  `...`.
 * `Format prefix `<prefix>` is not allowed in an expression.` -- An
   identifier immediately followed by `:` at the start of an expression, where
   a literal base takes no format prefix (recognized or not). `<prefix>` is as
@@ -431,7 +434,9 @@ reported without the `In step` wrapper, is an unbound variable:
   and reports it as a usage error instead.)
 
 An error in an expression of a [construction](./README.md#expressions) (at
-a value position, in a part, or in a spread entry) names the position and the
+a value position, in a part, or in a spread entry), or in an
+[argument](./README.md#expressions) of a step (a method's argument, an
+argument spread, or a bracket step's key), names the position and the
 expression in the same way:
 
 ```
@@ -439,15 +444,28 @@ In <part> `<text>`: <message>
 ```
 
 `<part>` names the position: `array element`, `hole count`, `record key`,
-`record value`, `instance tag`, or `instance payload`; or, for a spread
-entry, `array spread` or `record spread`. `<text>` is the expression's
-source text as written, through the end of its last step: for a part, from
-its `(`, and for a spread entry, from its `...`. `<message>` is the error in
-the expression, with its own `In step` or `In <part>` wrapper if it has one,
-or one of the part entries in the catalog below. So `[value[5]]` against
-`[1]` reports `` In array element `value[5]`: In step `[5]`: Index 5 out of
-range (length 1). `` A construction as a method argument is part of that
-step, so its error is wrapped in the step's as well.
+`record value`, `instance tag`, or `instance payload`; for a spread entry,
+`array spread` or `record spread`; and for an argument of a step,
+`method argument`, `argument spread`, or `bracket key`. `<text>` is the expression's source text
+as written, through the end of its last step: for a part, from its `(`, and
+for a spread entry, from its `...`. `<message>` is the error in the
+expression, with its own `In step` or `In <part>` wrapper if it has one, or
+one of the part entries in the catalog below. So `[value[5]]` against `[1]`
+reports `` In array element `value[5]`: In step `[5]`: Index 5 out of range
+(length 1). ``
+
+An argument of a step is part of that step, so its error is wrapped in the
+step's as well: `value.hashUsing(value[5])` against `[1]` reports
+``In step `.hashUsing(value[5])`: In method argument `value[5]`: In step
+`[5]`: Index 5 out of range (length 1).``, and `value[value[5]]`, ``In step
+`[value[5]]`: In bracket key `value[5]`: In step `[5]`: Index 5 out of range
+(length 1).`` An argument spread is wrapped the same way:
+`value.f(...value[5])` reports ``In step `.f(...value[5])`: In argument
+spread `...value[5]`: In step `[5]`: Index 5 out of range (length 1).`` An
+argument which is a literal with no steps has no wrapper of its own: one
+which is a construction reports an error inside it as the construction does,
+within the step's wrapper, so `value.hashUsing([value[5]])` reports ``In step `.hashUsing([value[5]])`: In array element `value[5]`: In
+step `[5]`: Index 5 out of range (length 1).``
 
 ### Runtime error catalog
 
@@ -496,7 +514,8 @@ step, so its error is wrapped in the step's as well.
   not take. `<Part>` is the position's name with its first
   letter capitalized, and `<expected>` is what it takes: `Record key` takes
   `string`, `Instance tag` takes `symbol`, `Hole count` takes `int`,
-  `Array spread` takes `array`, and `Record spread` takes `record`. So
+  `Array spread` and `Argument spread` take `array`, and `Record spread`
+  takes `record`. So
   `{ (1): 1 }` reports `` In record key `(1)`:
   Record key must be a value of type `string`; got `int`. ``, and
   `{ ...[] }` reports `` In record spread `...[]`: Record spread must be a
@@ -504,6 +523,12 @@ step, so its error is wrapped in the step's as well.
 * `Hole count must be a positive integer.` -- A construction's hole count
   which is an `int` less than 1. (The same text is the syntax error for a
   literal count.)
+* `Argument spread must not have holes; index <index> is a hole.` -- An
+  argument spread whose array has a hole, which no argument can be.
+  `<index>` is that of the array's first hole, in plain decimal: so
+  `value.f(...[1, void * 3])` reports ``In step `.f(...[1, void * 3])`: In
+  argument spread `...[1, void * 3]`: Argument spread must not have holes;
+  index 1 is a hole.``
 
 ### FVAL1 encoding errors
 

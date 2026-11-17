@@ -104,11 +104,3 @@ fvi: Invalid expression: 1:3: Invalid record key: `value.x`.
 Try `fvi --help`.
 --
 exit 2
-
-$ fvi 'value.f(value)' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:9: Unexpected word: `value`.
-Try `fvi --help`.
---
-exit 2

@@ -118,8 +118,8 @@ describe('parsing', () => {
     ${'#EpochDay@1((1))'}        | ${null}
     ${'#Unavailable@1 { reason: ("pending") }'} | ${null}
     ${'#"/x"(("y"))'}            | ${null}
-    ${'value.f((1))'}            | ${'1:9: Unexpected token `(`; expected a value.'}
-    ${'value[(1)]'}              | ${'1:7: Unexpected token `(`; expected `string` or `int` key.'}
+    ${'value.f((1))'}            | ${null}
+    ${'value[(1)]'}              | ${null}
     ${'{ a: void }'}             | ${null}
     ${'{ (k): void }'}           | ${null}
     ${'{ a: (void) }'}           | ${'1:7: Unexpected word: `void`.'}
@@ -397,7 +397,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'[x'}                 | ${'1:3: Expected `[`, `.`, `,`, or `]`.'}
     ${'[1'}                 | ${'1:3: Expected `[`, `.`, `,`, or `]`.'}
     ${'[x,]'}               | ${'1:4: Unexpected token `]`; expected a value.'}
-    ${'[x[a]]'}             | ${'1:4: Unexpected token `a`; expected `string` or `int` key.'}
+    ${'[x[a]]'}             | ${null}
     ${'[x; 1]'}             | ${'1:3: Unexpected token `;`; expected `[`, `.`, `,`, or `]`.'}
     ${'[void * ]'}          | ${'1:9: Unexpected token `]`; expected a number.'}
     ${'[void * 3 .x]'}      | ${'1:11: Unexpected token `.`; expected `,` or `]`.'}
@@ -408,7 +408,9 @@ describe('expressions written as they stand at value positions', () => {
     ${'{ x }'}              | ${'1:5: Unexpected token `}`; expected `:`.'}
     ${'{ x.y: 1 }'}         | ${'1:3: Invalid record key: `x.y`.'}
     ${'#x [1]'}             | ${'1:2: `#x` is not a form Flan has: for the instance tag `x`, write `#"x"`.'}
-    ${'[x.f(y)]'}           | ${'1:6: Unexpected word: `y`.'}
+    ${'[x.f(y)]'}           | ${null}
+    ${'[x.f(y z)]'}         | ${'1:8: Unexpected token `z`; expected `[`, `.`, `,`, or `)`.'}
+    ${'[x[y,]]'}            | ${'1:5: Unexpected token `,`; expected `[`, `.`, or `]`.'}
     ${'[x]'}                | ${null}
     ${'[x\n,\nx\n]'}        | ${null}
     ${'[x /* c */ .length]'} | ${null}
@@ -563,8 +565,9 @@ describe('spread entries', () => {
     ${'...a'}               | ${'1:1: Unexpected token `...`; expected a variable or a literal.'}
     ${'(...a)'}             | ${'1:2: Unexpected token `...`; expected a variable or a literal.'}
     ${'[(...a)]'}           | ${'1:3: Unexpected token `...`; expected a variable or a literal.'}
-    ${'a.f(...b)'}          | ${'1:5: Unexpected token `...`; expected a value.'}
-    ${'a[...b]'}            | ${'1:3: Unexpected token `...`; expected `string` or `int` key.'}
+    ${'a.f(...b)'}          | ${null}
+    ${'a.f(1, ...b)'}       | ${null}
+    ${'a[...b]'}            | ${'1:3: A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`.'}
     ${'a...b'}              | ${'1:2: Unexpected token `...`; expected `[`, `.`, or end of expression.'}
     ${'[...value]'}         | ${null}
     ${'[... value, ]'}      | ${'1:13: Unexpected token `]`; expected a value.'}

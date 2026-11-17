@@ -1152,8 +1152,10 @@ inputs it was written for, shows there. The directory
 `src/tester/diff/examples/` holds whole files of expectations:
 `standardInstanceTags.txt`, for a change to two standard instance tags, with
 the `--map` file it was run with beside it; `quant.txt`, for the addition of
-the `quant` type, which made the FVJ1 temporal values `quant`s; and
-`underscore.txt`, for making `_` an identifier character.
+the `quant` type, which made the FVJ1 temporal values `quant`s;
+`underscore.txt`, for making `_` an identifier character; and
+`stepArguments.txt`, for making a step's arguments expressions, with the
+`--programs` file it was run with beside it.
 
 ### Inputs for builds that read different texts
 

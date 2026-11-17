@@ -2,14 +2,26 @@ import { BaseFabricValue } from '@this/data-model';
 import { FabrivalArgumentError } from '@this/error';
 
 import { Construction } from '#p/Construction';
+import { Part } from '#p/Part';
+import { Spread } from '#p/Spread';
+
+/** @typedef {import('@this/data-model').FabricArray} FabricArray */
+/** @typedef {import('#x/Environment').Environment} Environment */
 
 /**
  * One step of an accessor expression: the bracket form, holding the key or
- * index as a value; the getter form, holding the accessor name; or the method
- * form, holding the method name and its arguments, each a value or a
- * {@link Construction} (which is evaluated each time the step is applied).
- * Every step also carries its source text, for error messages. Make one with
- * {@link Step.bracket}, {@link Step.getter}, or {@link Step.method}.
+ * index; the getter form, holding the accessor name; or the method form,
+ * holding the method name and its arguments. The bracket form is a call of the
+ * method `[]` with the key as its one argument, and holds it as that argument.
+ * Each argument is a value (a literal with no steps), a {@link Construction}
+ * (a compound literal with expressions inside it, with no steps), or a
+ * {@link Part} at the position `methodArgument` or `bracketKey` (any other
+ * expression); and among a method's arguments, an argument may also be a
+ * {@link Spread} at the position `argument`, which stands for the elements of
+ * its array. A construction, a part, or a spread is evaluated each time the
+ * step is applied. Every step also carries its source text, for error
+ * messages. Make one with {@link Step.bracket}, {@link Step.getter}, or
+ * {@link Step.method}.
  */
 export class Step {
   /** @type {string} The kind, one of {@link Step.KINDS}. */
@@ -18,20 +30,27 @@ export class Step {
   /** @type {string} The step's source text, whitespace trimmed. */
   #text;
 
-  /** @type {?BaseFabricValue} For the bracket form, the key or index. */
-  #key;
-
   /** @type {?string} For the getter and method forms, the name. */
   #name;
 
   /**
-   * @type {?ReadonlyArray<BaseFabricValue|Construction>} For the method
-   * form, the arguments.
+   * @type {?(BaseFabricValue|Construction|Part)} For the bracket form, the
+   * key or index, its one argument.
+   */
+  #key;
+
+  /**
+   * @type {?ReadonlyArray<BaseFabricValue|Construction|Part|Spread>} For the
+   * method form, the arguments; for the bracket form, the key, as the one
+   * argument.
    */
   #args;
 
   /** @type {boolean} Whether every argument is a value (or there are none). */
   #argsAreValues;
+
+  /** @type {boolean} Whether any argument is a spread. */
+  #hasSpread;
 
   /**
    * Constructs an instance. Use the static factories rather than calling
@@ -39,36 +58,42 @@ export class Step {
    *
    * @param {string} kind The kind, one of {@link Step.KINDS}.
    * @param {string} text The step's source text.
-   * @param {?BaseFabricValue} key For the bracket form, the key or index.
    * @param {?string} name For the getter and method forms, the name.
-   * @param {?Array<BaseFabricValue|Construction>} args For the method form,
-   *   the arguments.
+   * @param {?Array<BaseFabricValue|Construction|Part|Spread>} args For the
+   *   method form, the arguments; for the bracket form, the key, as the one
+   *   argument.
    */
-  constructor(kind, text, key, name, args) {
+  constructor(kind, text, name, args) {
     const isBracket = (kind === 'bracket');
-    const isMethod  = (kind === 'method');
+    const hasArgs   = isBracket || (kind === 'method');
     const argList   = Array.isArray(args) ? args : [];
 
     if (!Step.KINDS.includes(kind)) {
       throw FabrivalArgumentError.mustBeOneOf('kind', Step.KINDS);
     } else if (typeof text !== 'string') {
       throw FabrivalArgumentError.mustBe('text', 'string');
-    } else if (isBracket !== (key instanceof BaseFabricValue)) {
-      throw FabrivalArgumentError.mustBe('key', 'BaseFabricValue for `bracket`');
     } else if (isBracket === (typeof name === 'string')) {
       throw FabrivalArgumentError.mustBe('name', 'string for `getter` or `method`');
-    } else if (isMethod !== Array.isArray(args)) {
-      throw FabrivalArgumentError.mustBe('args', 'Array<BaseFabricValue|Construction> for `method`');
+    } else if (hasArgs !== Array.isArray(args)) {
+      throw FabrivalArgumentError.mustBe('args', 'Array for `bracket` or `method`');
+    } else if (isBracket && (argList.length !== 1)) {
+      throw FabrivalArgumentError.mustBe('args', 'one key for `bracket`');
     } else if (!argList.every(Step.#isArgument)) {
-      throw FabrivalArgumentError.mustBe('args', 'Array<BaseFabricValue|Construction>');
+      throw FabrivalArgumentError.mustBe('args', 'Array<BaseFabricValue|Construction|Part|Spread>');
+    } else if (isBracket && (argList[0] instanceof Spread)) {
+      throw FabrivalArgumentError.mustBe('args', 'one key, not a spread, for `bracket`');
     }
 
     this.#kind = kind;
     this.#text = text;
-    this.#key  = key;
     this.#name = name;
-    this.#args = isMethod ? Object.freeze([...argList]) : null;
+    // A bracket step's key is checked above not to be a spread.
+    this.#key  = isBracket
+      ? /** @type {BaseFabricValue|Construction|Part} */ (argList[0])
+      : null;
+    this.#args = hasArgs ? Object.freeze([...argList]) : null;
     this.#argsAreValues = argList.every((a) => a instanceof BaseFabricValue);
+    this.#hasSpread     = argList.some((a) => a instanceof Spread);
     Object.freeze(this);
   }
 
@@ -77,13 +102,14 @@ export class Step {
   //
 
   /**
-   * @returns {ReadonlyArray<BaseFabricValue|Construction>} For the method
-   * form, the arguments.
-   * @throws {FabrivalArgumentError} Thrown if this is not a method-form step.
+   * @returns {ReadonlyArray<BaseFabricValue|Construction|Part|Spread>} For
+   * the method form, the arguments; for the bracket form, the key, as the one
+   * argument.
+   * @throws {FabrivalArgumentError} Thrown if this is a getter-form step.
    */
   get args() {
     if (this.#args === null) {
-      throw FabrivalArgumentError.mustBe('step', 'method-form step');
+      throw FabrivalArgumentError.mustBe('step', 'bracket- or method-form step');
     }
 
     return this.#args;
@@ -91,14 +117,43 @@ export class Step {
 
   /**
    * @returns {boolean} Whether every argument is a value, and none a
-   * construction which needs evaluating (`true` for a step of another form).
+   * construction or a part which needs evaluating (`true` for a getter-form
+   * step).
    */
   get argsAreValues() {
     return this.#argsAreValues;
   }
 
+  /** @returns {boolean} Whether any argument is a spread. */
+  get hasSpread() {
+    return this.#hasSpread;
+  }
+
   /**
-   * @returns {BaseFabricValue} For the bracket form, the key or index.
+   * @returns {ReadonlyArray<string>} The names of the variables this step's
+   * arguments refer to, each once, in order of first appearance; frozen.
+   */
+  get freeVariables() {
+    if (this.#argsAreValues) {
+      return Step.#NO_VARIABLES;
+    }
+
+    const names = new Set();
+
+    for (const arg of /** @type {ReadonlyArray<*>} */ (this.#args)) {
+      if (!(arg instanceof BaseFabricValue)) {
+        for (const name of arg.freeVariables) {
+          names.add(name);
+        }
+      }
+    }
+
+    return Object.freeze([...names]);
+  }
+
+  /**
+   * @returns {BaseFabricValue|Construction|Part} For the bracket form, the
+   * key or index.
    * @throws {FabrivalArgumentError} Thrown if this is not a bracket-form step.
    */
   get key() {
@@ -131,6 +186,94 @@ export class Step {
     return this.#text;
   }
 
+  /**
+   * Gets the values of the arguments of a method-form step, for applying the
+   * step: each argument as it is, if it is a value, or else evaluated, left
+   * to right. A spread's value is its array, in the spread's place; see
+   * {@link #spreadCount} and {@link #spreadValues}.
+   *
+   * @param {Environment} env The environment the whole expression is
+   *   evaluated in.
+   * @param {?{ defaultHashAlgorithm?: ?string }} options The evaluation
+   *   options, as `Expression.evaluate()` takes them.
+   * @returns {ReadonlyArray<BaseFabricValue>} The values.
+   */
+  argValues(env, options) {
+    const args = /** @type {ReadonlyArray<*>} */ (this.#args);
+
+    return this.#argsAreValues
+      ? args
+      : args.map((arg) => Step.#valueOf(arg, env, options));
+  }
+
+  /**
+   * Gets the count of the arguments that the values of this step's
+   * arguments, as {@link #argValues} gives them, stand for: one for each
+   * argument, except that a spread stands for its array's elements.
+   *
+   * @param {ReadonlyArray<BaseFabricValue>} values The values.
+   * @returns {number} The count.
+   */
+  spreadCount(values) {
+    const args  = /** @type {ReadonlyArray<*>} */ (this.#args);
+    let   count = 0;
+
+    for (let i = 0; i < args.length; i++) {
+      count += (args[i] instanceof Spread)
+        ? /** @type {FabricArray} */ (values[i]).length
+        : 1;
+    }
+
+    return count;
+  }
+
+  /**
+   * Gets the arguments that the values of this step's arguments, as
+   * {@link #argValues} gives them, stand for: each value in order, with each
+   * spread's array's elements in its place.
+   *
+   * @param {ReadonlyArray<BaseFabricValue>} values The values.
+   * @returns {Array<BaseFabricValue>} The arguments.
+   */
+  spreadValues(values) {
+    const args   = /** @type {ReadonlyArray<*>} */ (this.#args);
+    const result = [];
+
+    for (let i = 0; i < args.length; i++) {
+      if (!(args[i] instanceof Spread)) {
+        result.push(values[i]);
+        continue;
+      }
+
+      // A spread among arguments has no holes (see `Spread`).
+      const items = /** @type {FabricArray} */ (values[i]).items();
+
+      while (items.next()) {
+        result.push(/** @type {BaseFabricValue} */ (items.element));
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets the value of the key of a bracket-form step, its one argument, for
+   * applying the step, as {@link #argValues} gets an argument's value.
+   *
+   * @param {Environment} env The environment the whole expression is
+   *   evaluated in.
+   * @param {?{ defaultHashAlgorithm?: ?string }} options The evaluation
+   *   options, as `Expression.evaluate()` takes them.
+   * @returns {BaseFabricValue} The value.
+   */
+  keyValue(env, options) {
+    const key = /** @type {BaseFabricValue|Construction|Part} */ (this.#key);
+
+    return this.#argsAreValues
+      ? /** @type {BaseFabricValue} */ (key)
+      : Step.#valueOf(key, env, options);
+  }
+
   //
   // Static members
   //
@@ -138,15 +281,18 @@ export class Step {
   /** @type {ReadonlyArray<string>} The kinds. */
   static KINDS = Object.freeze(['bracket', 'getter', 'method']);
 
+  /** @type {ReadonlyArray<string>} Empty, for {@link #freeVariables}. */
+  static #NO_VARIABLES = Object.freeze([]);
+
   /**
    * Makes a bracket-form step.
    *
    * @param {string} text The step's source text.
-   * @param {BaseFabricValue} key The key or index.
+   * @param {BaseFabricValue|Construction|Part} key The key or index.
    * @returns {Step} The step.
    */
   static bracket(text, key) {
-    return new Step('bracket', text, key, null, null);
+    return new Step('bracket', text, null, [key]);
   }
 
   /**
@@ -157,7 +303,7 @@ export class Step {
    * @returns {Step} The step.
    */
   static getter(text, name) {
-    return new Step('getter', text, null, name, null);
+    return new Step('getter', text, name, null);
   }
 
   /**
@@ -165,21 +311,38 @@ export class Step {
    *
    * @param {string} text The step's source text.
    * @param {string} name The method name.
-   * @param {Array<BaseFabricValue|Construction>} args The arguments.
+   * @param {Array<BaseFabricValue|Construction|Part|Spread>} args The
+   *   arguments.
    * @returns {Step} The step.
    */
   static method(text, name, args) {
-    return new Step('method', text, null, name, args);
+    return new Step('method', text, name, args);
   }
 
   /**
-   * Tells whether something is a method argument: a value or a construction.
+   * Tells whether something is an argument of a step: a value, a
+   * construction, a part, or a spread.
    *
    * @param {*} arg The thing.
    * @returns {boolean} Whether it is.
    */
   static #isArgument(arg) {
-    return (arg instanceof BaseFabricValue) || (arg instanceof Construction);
+    return (arg instanceof BaseFabricValue) || (arg instanceof Construction)
+      || (arg instanceof Part) || (arg instanceof Spread);
+  }
+
+  /**
+   * Gets the value of one argument: a value as it is, or a construction, a
+   * part, or a spread evaluated.
+   *
+   * @param {BaseFabricValue|Construction|Part|Spread} arg The argument.
+   * @param {Environment} env The environment.
+   * @param {?{ defaultHashAlgorithm?: ?string }} options The evaluation
+   *   options.
+   * @returns {BaseFabricValue} The value.
+   */
+  static #valueOf(arg, env, options) {
+    return (arg instanceof BaseFabricValue) ? arg : arg.evaluate(env, options);
   }
 
   static {

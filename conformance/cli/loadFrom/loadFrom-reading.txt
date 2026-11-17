@@ -78,7 +78,7 @@ value[
 $ fvi --load-from=bad.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: bad.flan:3:1: Expected `string` or `int` key.
+fvi: Invalid expression: bad.flan:3:1: Expected a variable or a literal.
 Try `fvi --help`.
 --
 exit 2

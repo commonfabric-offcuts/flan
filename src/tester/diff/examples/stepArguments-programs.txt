@@ -1,0 +1,68 @@
+#
+# Programs for checking the change that makes a step's arguments expressions
+# (each of a method's arguments, and a bracket step's key), with the expected
+# differences in `stepArguments.txt` beside this file. The first seven are
+# controls, which the build before the change reads too and which behave the
+# same; the thirteen after them are new forms; the three after those are
+# syntax errors in both builds whose messages change; then three new forms
+# with an argument spread, and a spread in a bracket step, a syntax error in
+# both builds whose message changes.
+#
+
+value[0]
+
+value["a"]
+
+value.hashUsing(@fid1)
+
+value."[]"(0)
+
+value."[]"("a")
+
+value.hashUsing([value])
+
+[1, 2, 3][1]
+
+# New forms: a key or an argument that is an expression other than a literal.
+[1, 2, 3][value.size]
+
+value[value.size]
+
+value[(0)]
+
+value[[0][0]]
+
+value[("a")]
+
+value[{ k: "a" }["k"]]
+
+value."[]"((0))
+
+value.hashUsing((@fid1))
+
+value.hashUsing([@fid1][0])
+
+value.hashUsing(value.type)
+
+value[1.5]
+
+value[value]
+
+{ a: 1, b: 2 }[value.type.string]
+
+# Syntax errors in both, with messages that change.
+value[]
+
+value.f(1 2)
+
+value.f(,)
+
+# Argument spreads.
+value."[]"(...[0])
+
+value.hashUsing(...[@fid1])
+
+value."[]"(...value)
+
+# A spread in a bracket step.
+value[...[0]]

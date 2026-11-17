@@ -1,5 +1,5 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
-import { BaseFabricValue } from '@this/data-model';
+import { BaseFabricValue, FabricArray } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError, FabrivalSyntaxError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 import { Fid1 } from '@this/hash-fid1';
@@ -35,8 +35,6 @@ describe('parse()', () => {
     ['[a@b]'],
     ['value.'],
     ['value['],
-    ['value[1.5]'],
-    ['value[a]'],
     ['value.1'],
     ['value 1'],
     ['a@b'],
@@ -61,8 +59,10 @@ describe('parse()', () => {
     ${'[1,'}      | ${'1:4: Expected a value.'}
     ${'value.'}   | ${'1:7: Expected an identifier or a string.'}
     ${'value.1'}  | ${'1:6: Unexpected token `.1`; expected `[`, `.`, or end of expression.'}
-    ${'value[a]'} | ${'1:7: Unexpected token `a`; expected `string` or `int` key.'}
-    ${'value['}   | ${'1:7: Expected `string` or `int` key.'}
+    ${'value[]'}  | ${'1:7: Unexpected token `]`; expected a variable or a literal.'}
+    ${'value['}   | ${'1:7: Expected a variable or a literal.'}
+    ${'value[a'}  | ${'1:8: Expected `[`, `.`, or `]`.'}
+    ${'value[1 2]'} | ${'1:9: Unexpected token `2`; expected `[`, `.`, or `]`.'}
     ${'value 1'}  | ${'1:7: Unexpected token `1`; expected `[`, `.`, or end of expression.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => Expression.parse(text)).toThrow(message);
@@ -98,7 +98,7 @@ describe('parseList()', () => {
     expect(() => Expression.parseList('value;;'))
       .toThrow('1:7: Unexpected token `;`; expected a variable or a literal.');
     expect(() => Expression.parseList('value.type; value['))
-      .toThrow('1:19: Expected `string` or `int` key.');
+      .toThrow('1:19: Expected a variable or a literal.');
     expect(() => Expression.parseList('value value'))
       .toThrow('1:7: Unexpected token `value`; expected `[`, `.`, `;`, a line break, or end of expression.');
   });
@@ -167,6 +167,10 @@ describe('line breaks in an expression list', () => {
     ${'[\nvalue["b"]\n,\nvalue\n.size\n]'}     | ${['["xy",2]']}
     ${'{ a: value\n["b"], b: "x"\n.length\n}'} | ${['{a:"xy",b:1}']}
     ${'[void *\nvalue.size\n]'}               | ${['[void*2]']}
+    ${'value["a"][\n[0, 1]\n[1]\n]'}           | ${['2']}
+    ${'value["a"]."[]"(\n[1, 0]\n[1]\n)'}      | ${['1']}
+    ${'value["a"]."[]"(\n[0]\n[0]\n)\nvalue.size'} | ${['1', '2']}
+    ${'value["a"]."[]"(\n...\n[1]\n)\nvalue.size'} | ${['2', '2']}
   `('a line break inside a delimiter or a block comment is whitespace: $text', ({ text, expected }) => {
     expect(results(text)).toStrictEqual(expected);
   });
@@ -205,6 +209,8 @@ describe('line breaks in an expression list', () => {
     ${'value /* c */ value'}     | ${'1:15: Unexpected token `value`; expected `[`, `.`, `;`, a line break, or end of expression.'}
     ${'value["a"] (1)'}          | ${'1:12: Unexpected token `(`; expected `[`, `.`, `;`, a line break, or end of expression.'}
     ${'(value\nvalue)'}          | ${'2:1: Unexpected token `value`; expected `[`, `.`, or `)`.'}
+    ${'value.f(value\nvalue)'}   | ${'2:1: Unexpected token `value`; expected `[`, `.`, `,`, or `)`.'}
+    ${'value[value\nvalue]'}     | ${'2:1: Unexpected token `value`; expected `[`, `.`, or `]`.'}
   `('two expressions on one line need a `;`: $text', ({ text, message }) => {
     expect(() => Expression.parseList(text)).toThrow(message);
   });
@@ -533,14 +539,24 @@ describe('method steps', () => {
 
   test.each`
     text                  | message
-    ${'value.f('}         | ${'1:9: Expected a value.'}
-    ${'value.f(1'}        | ${'1:10: Expected `,` or `)`.'}
-    ${'value.f(1,'}       | ${'1:11: Expected a value.'}
-    ${'value.f(1,)'}      | ${'1:11: Unexpected token `)`; expected a value.'}
-    ${'value.f(,)'}       | ${'1:9: Unexpected token `,`; expected a value.'}
-    ${'value.f(1 2)'}     | ${'1:11: Unexpected token `2`; expected `,` or `)`.'}
+    ${'value.f('}         | ${'1:9: Expected a variable or a literal.'}
+    ${'value.f(1'}        | ${'1:10: Expected `[`, `.`, `,`, or `)`.'}
+    ${'value.f(1,'}       | ${'1:11: Expected a variable or a literal.'}
+    ${'value.f(1,)'}      | ${'1:11: Unexpected token `)`; expected a variable or a literal.'}
+    ${'value.f(,)'}       | ${'1:9: Unexpected token `,`; expected a variable or a literal.'}
+    ${'value.f(1 2)'}     | ${'1:11: Unexpected token `2`; expected `[`, `.`, `,`, or `)`.'}
+    ${'value.f(a b)'}     | ${'1:11: Unexpected token `b`; expected `[`, `.`, `,`, or `)`.'}
+    ${'value.f(a;)'}      | ${'1:10: Unexpected token `;`; expected `[`, `.`, `,`, or `)`.'}
+    ${'value.f(a]'}       | ${'1:10: Unexpected token `]`; expected `[`, `.`, `,`, or `)`.'}
     ${'value.f(1)x'}      | ${'1:11: Unexpected token `x`; expected `[`, `.`, or end of expression.'}
-    ${'value.f(a)'}       | ${'1:9: Unexpected word: `a`.'}
+    ${'value.f(void)'}    | ${'1:9: Unexpected word: `void`.'}
+    ${'value.f(...)'}     | ${'1:12: Unexpected token `)`; expected a variable or a literal.'}
+    ${'value.f(... ...a)'} | ${'1:13: Unexpected token `...`; expected a variable or a literal.'}
+    ${'value.f(...a b)'}  | ${'1:14: Unexpected token `b`; expected `[`, `.`, `,`, or `)`.'}
+    ${'value.f(...a'}     | ${'1:13: Expected `[`, `.`, `,`, or `)`.'}
+    ${'value[...a]'}      | ${'1:7: A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`.'}
+    ${'value[ ... a]'}    | ${'1:8: A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`.'}
+    ${'value.f(a.)'}      | ${'1:11: Unexpected token `)`; expected an identifier or a string.'}
     ${'value.f([1,)'}     | ${'1:12: Unexpected token `)`; expected a value.'}
     ${'value.f(1)('}      | ${'1:11: Unexpected token `(`; expected `[`, `.`, or end of expression.'}
   `('reports $message for $text', ({ text, message }) => {
@@ -654,6 +670,250 @@ describe('method steps', () => {
   test('the step text is the whole call as written', () => {
     expect(() => evaluate('value . hashUsing ( 1 )', 'null'))
       .toThrow('In step `. hashUsing ( 1 )`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `int`.');
+  });
+});
+
+describe('step arguments', () => {
+  /**
+   * Makes an environment binding the given names to the values the given FVAL1
+   * texts denote.
+   *
+   * @param {object} bindings Map from name to FVAL1 text.
+   * @returns {Environment} The environment.
+   */
+  const envOf = (bindings) => {
+    let environment = Environment.EMPTY;
+
+    for (const [name, text] of Object.entries(bindings)) {
+      environment = environment.with(name, Fval1Parser.parseOne(text));
+    }
+
+    return environment;
+  };
+
+  /**
+   * Evaluates an expression in an environment of the given bindings and
+   * writes the result as compact FVAL1.
+   *
+   * @param {string} text The expression.
+   * @param {object} bindings Map from name to FVAL1 text.
+   * @returns {string} The result.
+   */
+  const run = (text, bindings) =>
+    Fval1Stringifier.stringify(
+      Expression.parse(text).evaluate(envOf(bindings)),
+      Fval1Stringifier.COMPACT);
+
+  const bindings = {
+    arr: '[10, 20, 30]',
+    i:   '1',
+    k:   '"a"',
+    r:   '{ a: [7, 8], k: "no" }',
+    s:   '@fid1'
+  };
+
+  test.each`
+    text                              | result
+    ${'arr[i]'}                       | ${'20'}
+    ${'arr[r["a"].size]'}             | ${'30'}
+    ${'r[k]'}                         | ${'[7,8]'}
+    ${'r[k][i]'}                      | ${'8'}
+    ${'r[k][0]'}                      | ${'7'}
+    ${'arr[[0, 2][1]]'}               | ${'30'}
+    ${'[1, 0][[1, 0][i]]'}            | ${'1'}
+    ${'arr[(i)]'}                     | ${'20'}
+    ${'r[(k)]'}                       | ${'[7,8]'}
+    ${'r[((k))]'}                     | ${'[7,8]'}
+    ${'arr."[]"(i)'}                  | ${'20'}
+    ${'arr."[]"(r["a"].size)'}        | ${'30'}
+    ${'r."[]"(k)'}                    | ${'[7,8]'}
+    ${'r."[]"((k))'}                  | ${'[7,8]'}
+    ${'arr."[]"([1, 0][i])'}          | ${'10'}
+    ${'arr."[]"([i][0])'}             | ${'20'}
+    ${'[0, 1, 2, 3]."[]"(arr."[]"(0) .type.string.length)'} | ${'3'}
+    ${'[0, 1, 2, 3][arr[0] .type.string.length]'} | ${'3'}
+  `('$text evaluates to $result', ({ text, result }) => {
+    expect(run(text, bindings)).toBe(result);
+  });
+
+  test('a variable in brackets is a reference to a binding, not a literal key', () => {
+    expect(run('r[k]', bindings)).toBe('[7,8]');
+    expect(run('r["k"]', bindings)).toBe('"no"');
+  });
+
+  test('an argument is evaluated in the environment of the whole expression', () => {
+    expect(() => run('arr[value]', bindings))
+      .toThrow('In step `[value]`: In bracket key `value`: Unbound variable: `value`.');
+    expect(run('r[k]', { ...bindings, k: '"k"' })).toBe('"no"');
+  });
+
+  test('a method argument may be any expression', () => {
+    const hash = run('arr.hashUsing(@fid1)', bindings);
+
+    expect(run('arr.hashUsing(s)', bindings)).toBe(hash);
+    expect(run('arr.hashUsing((s))', bindings)).toBe(hash);
+    expect(run('arr.hashUsing([s][0])', bindings)).toBe(hash);
+    expect(run('arr.hashUsing({ x: s }["x"])', bindings)).toBe(hash);
+    expect(run('arr.hashUsing(arr.hashUsing(s).tag)', bindings)).toBe(hash);
+  });
+
+  test('arguments nest, as parenthesized expressions do', () => {
+    const depth = 100;
+    const z     = { z: '[0]' };
+
+    expect(run(`${'z['.repeat(depth)}0${']'.repeat(depth)}`, z)).toBe('0');
+    expect(run(`${'z."[]"('.repeat(depth)}0${')'.repeat(depth)}`, z))
+      .toBe('0');
+    expect(run(`${'z[z."[]"('.repeat(depth)}0${')]'.repeat(depth)}`, z))
+      .toBe('0');
+  });
+
+  test('the bracket form means what its base form means, errors included', () => {
+    const pairs = [
+      ['arr[i]', 'arr."[]"(i)'],
+      ['r[k]', 'r."[]"(k)'],
+      ['arr[[0, 2][i]]', 'arr."[]"([0, 2][i])']
+    ];
+
+    for (const [bracket, method] of pairs) {
+      expect(run(bracket, bindings)).toBe(run(method, bindings));
+    }
+
+    expect(() => run('arr[k]', bindings))
+      .toThrow('In step `[k]`: Index must be an `int`; got a value of type `string`.');
+    expect(() => run('arr."[]"(k)', bindings))
+      .toThrow('In step `."[]"(k)`: Index must be an `int`; got a value of type `string`.');
+  });
+
+  test.each`
+    text            | message
+    ${'arr[1.5]'}   | ${'In step `[1.5]`: Index must be an `int`; got a value of type `float`.'}
+    ${'arr[null]'}  | ${'In step `[null]`: Index must be an `int`; got a value of type `null`.'}
+    ${'arr[s]'}     | ${'In step `[s]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'r[1]'}       | ${'In step `[1]`: Record keys are strings; got a key of type `int`.'}
+    ${'r[i]'}       | ${'In step `[i]`: Record keys are strings; got a key of type `int`.'}
+    ${'r[[k]]'}     | ${'In step `[[k]]`: Record keys are strings; got a key of type `array`.'}
+    ${'r[k.type]'}  | ${'In step `[k.type]`: Record keys are strings; got a key of type `symbol`.'}
+    ${'arr[i.type]'} | ${'In step `[i.type]`: Index must be an `int`; got a value of type `symbol`.'}
+  `('a key of the wrong type is a runtime error, literal or computed: $text', ({ text, message }) => {
+    expect(() => run(text, bindings)).toThrow(FabrivalRuntimeError);
+    expect(() => run(text, bindings)).toThrow(message);
+  });
+
+  test.each`
+    text                         | message
+    ${'arr[arr[5]]'}             | ${'In step `[arr[5]]`: In bracket key `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hashUsing(arr[5])'}   | ${'In step `.hashUsing(arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hashUsing(s, arr[5])'} | ${'In step `.hashUsing(s, arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hashUsing((arr[5]))'} | ${'In step `.hashUsing((arr[5]))`: In method argument `(arr[5])`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hashUsing( arr /* c */ [5] )'} | ${'In step `.hashUsing( arr /* c */ [5] )`: In method argument `arr /* c */ [5]`: In step `/* c */ [5]`: Index 5 out of range (length 3).'}
+    ${'arr[q]'}                  | ${'In step `[q]`: In bracket key `q`: Unbound variable: `q`.'}
+    ${'arr.f(q)'}                | ${'In step `.f(q)`: In method argument `q`: Unbound variable: `q`.'}
+    ${'arr[[arr[5]]]'}           | ${'In step `[[arr[5]]]`: In array element `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr[[arr[5]][0]]'}        | ${'In step `[[arr[5]][0]]`: In bracket key `[arr[5]][0]`: In array element `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr[arr[arr[5]]]'}        | ${'In step `[arr[arr[5]]]`: In bracket key `arr[arr[5]]`: In step `[arr[5]]`: In bracket key `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr[1 .type]'}            | ${'In step `[1 .type]`: Index must be an `int`; got a value of type `symbol`.'}
+  `('an error in an argument names the argument: $text', ({ text, message }) => {
+    expect(() => run(text, bindings)).toThrow(message);
+  });
+
+  test.each`
+    text                         | message
+    ${'q.f(z)'}                  | ${'Unbound variable: `q`.'}
+    ${'q[z]'}                    | ${'Unbound variable: `q`.'}
+    ${'arr[5].f(arr[6])'}        | ${'In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.f(arr[5], arr[6])'}   | ${'In step `.f(arr[5], arr[6])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.f(1, arr[6])'}        | ${'In step `.f(1, arr[6])`: In method argument `arr[6]`: In step `[6]`: Index 6 out of range (length 3).'}
+    ${'arr.f(arr[5])'}           | ${'In step `.f(arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hashUsing(s, arr[5])'} | ${'In step `.hashUsing(s, arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'(1)[arr[5]]'}             | ${'In step `[arr[5]]`: In bracket key `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.f(arr[0])'}           | ${'In step `.f(arr[0])`: Cannot call `.f()` on a value of type `array`.'}
+    ${'(1)[i]'}                  | ${'In step `[i]`: Cannot index a value of type `int`.'}
+    ${'arr.hashUsing(s, s)'}     | ${'In step `.hashUsing(s, s)`: Method `.hashUsing()` takes 1 argument; got 2.'}
+  `('the receiver, then the arguments left to right, then the call: $text', ({ text, message }) => {
+    expect(() => run(text, bindings)).toThrow(message);
+  });
+
+  describe('spreads among a method\'s arguments', () => {
+    test.each`
+      text                                     | result
+      ${'arr."[]"(...[i])'}                    | ${'20'}
+      ${'arr."[]"(...[], i, ...[])'}           | ${'20'}
+      ${'arr."[]"(...[[2][0]])'}               | ${'30'}
+      ${'arr."[]"(... /* c */ [r["a"].size])'} | ${'30'}
+      ${'arr."[]"(...(r["a"]))'}               | ${null}
+    `('$text evaluates to $result', ({ text, result }) => {
+      if (result === null) {
+        expect(() => run(text, bindings))
+          .toThrow('Method `."[]"()` takes 1 argument; got 2.');
+      } else {
+        expect(run(text, bindings)).toBe(result);
+      }
+    });
+
+    test('a spread\'s elements are the arguments, in its place', () => {
+      const hash = run('arr.hashUsing(@fid1)', bindings);
+
+      expect(run('arr.hashUsing(...[s])', bindings)).toBe(hash);
+      expect(run('arr.hashUsing(...[], s)', bindings)).toBe(hash);
+      expect(run('arr.hashUsing(...[], ...[s], ...[])', bindings)).toBe(hash);
+      expect(run('arr.hashUsing(...[arr.hashUsing(s).tag])', bindings))
+        .toBe(hash);
+    });
+
+    test.each`
+      text                              | message
+      ${'arr.f(...r)'}                  | ${'In step `.f(...r)`: In argument spread `...r`: Argument spread must be a value of type `array`; got `record`.'}
+      ${'arr.f(...i)'}                  | ${'In step `.f(...i)`: In argument spread `...i`: Argument spread must be a value of type `array`; got `int`.'}
+      ${'arr.f(...[void])'}             | ${'In step `.f(...[void])`: In argument spread `...[void]`: Argument spread must not have holes; index 0 is a hole.'}
+      ${'arr.f(1, ...[1, void * 9])'}   | ${'In step `.f(1, ...[1, void * 9])`: In argument spread `...[1, void * 9]`: Argument spread must not have holes; index 1 is a hole.'}
+      ${'arr.f(...[...arr, void])'}     | ${'In step `.f(...[...arr, void])`: In argument spread `...[...arr, void]`: Argument spread must not have holes; index 3 is a hole.'}
+      ${'arr.f(...arr[5])'}             | ${'In step `.f(...arr[5])`: In argument spread `...arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+      ${'arr.f(...q)'}                  | ${'In step `.f(...q)`: In argument spread `...q`: Unbound variable: `q`.'}
+      ${'arr.hashUsing(...[])'}         | ${'In step `.hashUsing(...[])`: Method `.hashUsing()` takes 1 argument; got 0.'}
+      ${'arr.hashUsing(...arr)'}        | ${'In step `.hashUsing(...arr)`: Method `.hashUsing()` takes 1 argument; got 3.'}
+      ${'arr.hashUsing(s, ...[s])'}     | ${'In step `.hashUsing(s, ...[s])`: Method `.hashUsing()` takes 1 argument; got 2.'}
+      ${'arr.hashUsing(...[1])'}        | ${'In step `.hashUsing(...[1])`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `int`.'}
+    `('reports $message for $text', ({ text, message }) => {
+      expect(() => run(text, bindings)).toThrow(message);
+    });
+
+    test.each`
+      text                                | message
+      ${'arr.f(...arr[5], arr[6])'}       | ${'In argument spread `...arr[5]`: In step `[5]`'}
+      ${'arr.f(arr[5], ...arr[6])'}       | ${'In method argument `arr[5]`: In step `[5]`'}
+      ${'arr.f(1, ...[void], arr[6])'}    | ${'Argument spread must not have holes; index 0 is a hole.'}
+      ${'arr.f(...r, ...[void])'}         | ${'Argument spread must be a value of type `array`; got `record`.'}
+      ${'arr.f(...arr)'}                  | ${'Cannot call `.f()` on a value of type `array`.'}
+      ${'(1).hashUsing(...[1, void])'}    | ${'Argument spread must not have holes; index 1 is a hole.'}
+    `('spreads are evaluated in order with the other arguments, before the call: $text', ({ text, message }) => {
+      expect(() => run(text, bindings)).toThrow(message);
+    });
+
+    test('a long spread is the wrong count, and a long run of holes a hole', () => {
+      const one = Fval1Parser.parseOne('1');
+      const big = new FabricArray(new Array(1_000_000).fill(one));
+      const environment = Environment.EMPTY.with('big', big);
+
+      expect(() => Expression.parse('[1].hashUsing(...big)')
+        .evaluate(environment))
+        .toThrow('Method `.hashUsing()` takes 1 argument; got 1000000.');
+      expect(() => run('arr.hashUsing(1, ...[void * 4000000000])', bindings))
+        .toThrow('Argument spread must not have holes; index 0 is a hole.');
+    });
+  });
+
+  test.each`
+    text                           | names
+    ${'a.f(b, c.g(d))'}            | ${['a', 'b', 'c', 'd']}
+    ${'a[b][c[d]]'}                | ${['a', 'b', 'c', 'd']}
+    ${'a.f([b], (c), { k: d })'}   | ${['a', 'b', 'c', 'd']}
+    ${'a[a].f(a)'}                 | ${['a']}
+    ${'a.f(1, "x")["y"]'}          | ${['a']}
+    ${'[1][b]'}                    | ${['b']}
+    ${'a.f(...b, c, ...[d])'}      | ${['a', 'b', 'c', 'd']}
+  `('free variables of $text are $names', ({ text, names }) => {
+    expect(Expression.parse(text).freeVariables).toStrictEqual(names);
   });
 });
 

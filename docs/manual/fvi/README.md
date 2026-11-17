@@ -322,6 +322,9 @@ Try `fvi --help`.
 
 $ fvi --no-read --arg-format=fval1 --write-format=compact 'globals.args' '"one"' '[2]'
 ["one",[2]]
+
+$ fvi 'value[globals.args[0]]' port <<<'{ host: "localhost", port: 8080 }'
+8080
 ```
 
 Since everything after the expression is an argument, an option meant for

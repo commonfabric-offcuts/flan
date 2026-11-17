@@ -1,0 +1,57 @@
+#
+# Step arguments in a program, and the same text fed as FVAL1 input (rather
+# than as the program), a syntax error: in FVAL1 a value takes no steps. In a
+# program, inside the brackets of a key or the parentheses of an argument
+# list, a line break ends nothing.
+#
+
+input.fval:
+{ items: [7, 8, 9], k: "items", n: 1 }
+--
+
+keys.flan:
+["a", "b"][[0, 1][1]]
+-- no-newline
+
+$ fvi --write-format=compact --load-from=keys.flan < input.fval
+"b"
+--
+
+$ fvi --read-format=fval1:whole-file < keys.flan
+--
+stderr:
+fvi: stdin:1:11: Unexpected token `[`; expected end of input after the value.
+--
+exit 1
+
+lines.flan:
+value[
+  value["k"]
+][
+  value
+    ["n"]
+]
+value["items"]."[]"(
+  value["n"]
+)
+value.type
+-- no-newline
+
+$ fvi --write-format=compact --load-from=lines.flan < input.fval
+8
+8
+@record
+--
+
+broken.flan:
+value["items"]."[]"(value["n"]
+  value["n"])
+-- no-newline
+
+$ fvi --load-from=broken.flan < input.fval
+--
+stderr:
+fvi: Invalid expression: broken.flan:2:3: Unexpected token `value`; expected `[`, `.`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2

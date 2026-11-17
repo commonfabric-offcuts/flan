@@ -1,8 +1,8 @@
 #
 # Spread entries that are syntax errors. `...` is one token, followed by an
-# expression; it stands only among an array's elements or a record's entries,
-# and is a syntax error anywhere else, as is a run of two dots, or of four
-# before anything but a number.
+# expression; it stands only among an array's elements, a record's entries, or
+# a method's arguments, and is a syntax error anywhere else, as is a run of two
+# dots, or of four before anything but a number.
 #
 
 null.fval:
@@ -208,18 +208,10 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi 'value.f(...value)' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:9: Unexpected token `...`; expected a value.
-Try `fvi --help`.
---
-exit 2
-
 $ fvi 'value[...value]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: Unexpected token `...`; expected `string` or `int` key.
+fvi: Invalid expression: 1:7: A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`.
 Try `fvi --help`.
 --
 exit 2

@@ -1,8 +1,8 @@
 #
 # Constructions that are syntax errors: an empty or malformed part, a part where
-# no value position is (anywhere in a `blob` or `hash` value, its tag included,
-# as a bracket key, as a bare method argument), and a duplicate key in a record
-# literal with no parts, even one inside a construction.
+# no value position is (anywhere in a `blob` or `hash` value, its tag
+# included), and a duplicate key in a record literal with no parts, even one
+# inside a construction.
 #
 
 null.fval:
@@ -85,22 +85,6 @@ $ fvi '#T@1()' < null.fval
 --
 stderr:
 fvi: Invalid expression: 1:6: Unexpected token `)`; expected a variable or a literal.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi 'value[(1)]' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:7: Unexpected token `(`; expected `string` or `int` key.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi 'value.hashUsing((@fid1))' < null.fval
---
-stderr:
-fvi: Invalid expression: 1:17: Unexpected token `(`; expected a value.
 Try `fvi --help`.
 --
 exit 2

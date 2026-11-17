@@ -1,4 +1,4 @@
-import { BaseFabricValue, FabricInt } from '@this/data-model';
+import { BaseFabricValue, FabricArray, FabricInt } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Environment, Expression } from '@this/expression';
 
@@ -17,14 +17,14 @@ describe('Spread', () => {
 
     const spread = new Spread('array', '...[1]', expression);
 
-    expect(spread.type).toBe('array');
+    expect(spread.position).toBe('array');
     expect(spread.text).toBe('...[1]');
     expect(spread.expression).toBe(expression);
     expect(spread).not.toBeInstanceOf(BaseFabricValue);
     expect(Object.isFrozen(spread)).toBe(true);
   });
 
-  test('evaluates to its expression\'s result, of its type', () => {
+  test('evaluates to its expression\'s result, of the type its position takes', () => {
     const spread = new Spread('record', '...x', Expression.parse('x'));
     const env    = Environment.EMPTY.with('x', new FabricInt(1n));
 
@@ -33,5 +33,31 @@ describe('Spread', () => {
     expect(() => spread.evaluate(env)).toThrow('In record spread `...x`: Record spread must be a value of type `record`; got `int`.');
     expect(new Spread('array', '...[1]', Expression.parse('[1]'))
       .evaluate(env).typeName).toBe('array');
+    expect(() => new Spread('argument', '...x', Expression.parse('x'))
+      .evaluate(env))
+      .toThrow('In argument spread `...x`: Argument spread must be a value of type `array`; got `int`.');
+  });
+
+  test.each`
+    array                           | index
+    ${'[void]'}                     | ${0}
+    ${'[1, 2, void]'}               | ${2}
+    ${'[1, void * 3, 2]'}           | ${1}
+    ${'[1, 2, void * 4000000000]'}  | ${2}
+  `('as an argument, has no holes: $array has one at $index', ({ array, index }) => {
+    const spread = new Spread('argument', `...${array}`, Expression.parse(array));
+
+    expect(() => spread.evaluate(Environment.EMPTY))
+      .toThrow(`In argument spread \`...${array}\`: Argument spread must not have holes; index ${index} is a hole.`);
+  });
+
+  test('as an array entry, may have holes', () => {
+    const spread = new Spread('array', '...[void]', Expression.parse('[void]'));
+    const result =
+      /** @type {FabricArray} */ (spread.evaluate(Environment.EMPTY));
+
+    expect(result).toBeInstanceOf(FabricArray);
+    expect(result.length).toBe(1);
+    expect(result.size).toBe(0);
   });
 });
