@@ -111,7 +111,7 @@ $ fvi --write-format=compact --tty-color=on:ansi16 \
   --tty-color-palette=@not-a-style.fval < one.fval
 --
 stderr:
-fvi: --tty-color-palette: not-a-style.fval: `style` must be of type `record`.
+fvi: --tty-color-palette: not-a-style.fval: `style` must be of type `record` or `null`.
 Try `fvi --help`.
 --
 exit 2

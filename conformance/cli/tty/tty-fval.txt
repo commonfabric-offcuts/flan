@@ -941,6 +941,22 @@ $ fvi --write-format=compact --tty-color=off --tty-width=none \
 --
 
 #
+# A kind given as `null` has no entry: `border: null` is no border, and
+# `string: null` leaves strings to `default`.
+#
+
+$ fvi --write-format=compact --tty-color=on:ansi16 --tty-width=none \
+  '--tty-color-palette={ border: null, string: null }' < a-list.fval | quote
+"{\e[1;31ma\e[0m:[\e[34m1\e[0m,\"x\"]}\n"
+--
+
+$ fvi --write-format=compact --tty-color=on:ansi16 --tty-width=none \
+  '--tty-color-palette={ light: { border: null }, dark: { border: null } }' \
+  < a-list.fval | quote
+"{\e[1;31ma\e[0m:[\e[34m1\e[0m,\e[32m\"x\"\e[0m]}\n"
+--
+
+#
 # With no `--tty-width`, output that is not a terminal has no width limit:
 # no line is wrapped and no right margin is written. A palette that names
 # `border` is then a usage error when the output is colored, since the

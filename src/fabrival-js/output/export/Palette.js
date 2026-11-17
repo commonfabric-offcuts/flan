@@ -11,24 +11,31 @@ import { Style } from '#x/Style';
  * takes each property from the kind's own entry when that entry gives it,
  * else from the `default` entry, else leaves it unset. There is no built-in
  * palette: `fvi` defines its defaults as records in FVAL1, read
- * through {@link Palette.fromValue} like a user's.
+ * through {@link Palette.fromValue} like a user's. A name may also be given
+ * as removed, with `null` in place of a style: such a name has no entry in
+ * this palette, and as an override ({@link Palette#withOverrides}) it removes
+ * the overridden palette's entry.
  */
 export class Palette {
-  /** @type {Map<string, Style>} The styles, by name, for the names given. */
+  /**
+   * @type {Map<string, ?Style>} The styles, by name, for the names given;
+   * `null` for a name given as removed.
+   */
   #styles = new Map();
 
   /**
    * Constructs an instance.
    *
-   * @param {Iterable<[string, Style]>} entries The names and their styles.
-   *   A name is a span kind name or {@link Palette.DEFAULT_KEY}.
+   * @param {Iterable<[string, ?Style]>} entries The names and their styles.
+   *   A name is a span kind name or {@link Palette.DEFAULT_KEY}; a style of
+   *   `null` gives the name as removed.
    */
   constructor(entries) {
     for (const [name, style] of entries) {
       if (typeof name !== 'string') {
         throw FabrivalArgumentError.mustBe('name', 'string');
-      } else if (!(style instanceof Style)) {
-        throw FabrivalArgumentError.mustBe('style', 'Style');
+      } else if ((style !== null) && !(style instanceof Style)) {
+        throw FabrivalArgumentError.mustBeOneOf('style', ['Style', 'null']);
       } else if (name !== Palette.DEFAULT_KEY) {
         SpanKind.forName(name);
       }
@@ -44,7 +51,8 @@ export class Palette {
   //
 
   /**
-   * @returns {Array<[string, Style]>} The names given, with their styles.
+   * @returns {Array<[string, ?Style]>} The names given, with their styles;
+   * `null` for a name given as removed.
    */
   get entries() {
     return [...this.#styles.entries()];
@@ -52,7 +60,7 @@ export class Palette {
 
   /**
    * Indicates whether this palette has an entry of the given name, whatever
-   * its style.
+   * its style. A name given as removed has none.
    *
    * @param {string} name The name: a span kind name or
    *   {@link Palette.DEFAULT_KEY}.
@@ -63,7 +71,7 @@ export class Palette {
       throw FabrivalArgumentError.mustBe('name', 'string');
     }
 
-    return this.#styles.has(name);
+    return (this.#styles.get(name) ?? null) !== null;
   }
 
   /**
@@ -89,7 +97,8 @@ export class Palette {
    * Makes a palette which is this one with another's entries laid over it,
    * name by name and property by property: an entry the other gives is
    * {@link Style#layer}ed over this one's entry of the same name (or over
-   * the empty style), and every name it leaves out keeps this one's entry.
+   * the empty style), a name the other gives as removed has no entry in the
+   * result, and every name it leaves out keeps this one's entry.
    *
    * @param {Palette} overrides The overriding palette.
    * @returns {Palette} The combined palette.
@@ -102,7 +111,11 @@ export class Palette {
     const entries = new Map(this.#styles);
 
     for (const [name, style] of overrides.entries) {
-      entries.set(name, (entries.get(name) ?? Style.EMPTY).layer(style));
+      if (style === null) {
+        entries.delete(name);
+      } else {
+        entries.set(name, (entries.get(name) ?? Style.EMPTY).layer(style));
+      }
     }
 
     return new Palette(entries);
@@ -124,9 +137,10 @@ export class Palette {
    * `default`, and each member is a style record with optional `bold` and
    * `dim` (booleans), `color`, and `background` (each as
    * {@link Color.fromValue} takes it), any of which may be `null` to
-   * explicitly unset it; an empty style record gives nothing. Names the
-   * record leaves out are not given, so the result is an override for
-   * {@link Palette#withOverrides}.
+   * explicitly unset it; an empty style record gives nothing. A member
+   * which is `null` in place of a style record gives the name as removed.
+   * Names the record leaves out are not given, so the result is an override
+   * for {@link Palette#withOverrides}.
    *
    * @param {BaseFabricValue} value The record.
    * @returns {Palette} The palette.
@@ -143,7 +157,9 @@ export class Palette {
     const entries = new Map();
 
     for (const [key, member] of value.entries()) {
-      entries.set(key, Palette.#styleFromValue(member));
+      entries.set(key, (member.typeName === 'null')
+        ? null
+        : Palette.#styleFromValue(member));
     }
 
     return new Palette(entries);
@@ -157,7 +173,7 @@ export class Palette {
    */
   static #styleFromValue(value) {
     if (value.typeName !== 'record') {
-      throw FabrivalArgumentError.mustBe('style', 'record');
+      throw FabrivalArgumentError.mustBeOneOf('style', ['record', 'null']);
     }
 
     const parts = {};

@@ -39,7 +39,7 @@ describe('Palette', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new Palette([['key', 'bold']]))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Palette([['key', null]]))
+    expect(() => new Palette([['key', undefined]]))
       .toThrow(FabrivalArgumentError);
     expect(() => new Palette([]).styleFor('key'))
       .toThrow(FabrivalArgumentError);
@@ -63,6 +63,33 @@ describe('Palette', () => {
     expect(mixed.entries.map(([name]) => name))
       .toStrictEqual(['key', 'string', 'type']);
     expect(() => base.withOverrides(null)).toThrow(FabrivalArgumentError);
+  });
+
+  test('takes `null` for a name as its removal', () => {
+    const red  = new Style({ color: Color.RED });
+    const base = new Palette([
+      ['default', red], ['string', new Style({ bold: true })],
+      ['border', Style.EMPTY]
+    ]);
+    const over = Palette.fromValue(parse('{ string: null, border: null }'));
+
+    expect(over.has('string')).toBe(false);
+    expect(over.has('border')).toBe(false);
+    expect(over.entries).toStrictEqual([['border', null], ['string', null]]);
+    expect(over.styleFor(SpanKind.STRING).isEmpty).toBe(true);
+
+    const mixed = base.withOverrides(over);
+
+    expect(mixed.has('border')).toBe(false);
+    expect(mixed.has('string')).toBe(false);
+    expect(mixed.styleFor(SpanKind.STRING)).toStrictEqual(red);
+    expect(mixed.entries.map(([name]) => name)).toStrictEqual(['default']);
+    expect(base.has('border')).toBe(true);
+
+    const none = base.withOverrides(new Palette([['default', null]]));
+
+    expect(none.styleFor(SpanKind.KEY).isEmpty).toBe(true);
+    expect(none.styleFor(SpanKind.STRING).bold).toBe(true);
   });
 
   test('resolves each property from the own entry, else `default`', () => {
@@ -152,7 +179,7 @@ describe('Palette', () => {
     bad('[1]', '`palette` must be of type `record`.');
     bad('{ florp: {} }', 'Unknown span kind: `florp`.');
     bad('{ key: { background: 1.5 } }', 'Invalid color: a value of type `float` is not a color.');
-    bad('{ key: 1 }', '`style` must be of type `record`.');
+    bad('{ key: 1 }', '`style` must be of type `record` or `null`.');
     bad('{ key: { bold: 1 } }', '`bold` must be of type `boolean` or `null`.');
     bad('{ key: { dim: "yes" } }', '`dim` must be of type `boolean` or `null`.');
     bad('{ key: { florp: 1 } }', '`style` has unrecognized option `florp`.');

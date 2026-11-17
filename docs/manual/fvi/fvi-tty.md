@@ -212,8 +212,10 @@ palette record overrides kind by kind and property by property: each key is
 a kind or `default`, each member a style record, and for each entry given,
 each property it gives replaces the palette entry's, each it leaves out is
 kept, and each it gives as `null` is removed (so that resolution falls
-through to `default`, or leaves it unset). A kind not mentioned keeps the
-palette's entry. So `{ string: { background: "white" } }` keeps strings green
+through to `default`, or leaves it unset). A member which is `null` in place
+of a style record removes the palette's entry for that key altogether: the
+kind then takes everything from `default`, and `border: null` is a palette
+with no border. A kind not mentioned keeps the palette's entry. So `{ string: { background: "white" } }` keeps strings green
 and adds the background, and `{ key: { color: null } }` leaves keys bold in
 the terminal's own color. A `color` or `background` is one of:
 
@@ -253,7 +255,8 @@ white    7 e5e5e5   brightWhite   15 ffffff
 ```
 
 A `<record>` that does not parse, is not a record, names an unknown kind or
-style key, or gives a malformed color is a usage error. With `@<path>`, the
+style key, gives a kind anything but a style record or `null`, or gives a
+malformed color is a usage error. With `@<path>`, the
 file is read as an input source is, except that `-` is not accepted (stdin is
 for values); a file that cannot be opened or read is a usage error, and one
 whose contents are not a valid palette is the same usage error the inline
@@ -279,7 +282,8 @@ unlimited.
 `--tty-width=<columns>` gives it, as an integer in that range, in decimal
 with no leading zero, or as `none`, for unlimited. Any other value is a usage
 error. So is `--tty-width=none` with a `--tty-color-palette` record that has
-a `border` entry, in either mode of a per-mode record, since
+a `border` entry (other than `border: null`), in either mode of a per-mode
+record, since
 [the border](#the-border) is drawn at the output width; this is so whether
 or not the output is colored.
 
