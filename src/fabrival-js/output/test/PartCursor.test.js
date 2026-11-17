@@ -7,15 +7,15 @@ const part   = (text) => new LinePart(SpanKind.STRING, Style.EMPTY, text);
 const textOf = (parts) => parts.map((p) => p.text);
 
 describe('PartCursor', () => {
-  test('takes one cell when none fits the room, so that wrapping progresses', () => {
+  test('takes at least one cell from a room of two columns', () => {
     const parts  = [part('字字'), part('ab')];
     const cursor = new PartCursor(parts, 6);
 
-    expect(textOf(cursor.take(1))).toStrictEqual(['字']);
+    expect(textOf(cursor.take(2))).toStrictEqual(['字']);
     expect(cursor.columns).toBe(4);
-    expect(textOf(cursor.take(0))).toStrictEqual(['字']);
-    expect(cursor.columns).toBe(2);
-    expect(textOf(cursor.takeAll()).join('')).toBe('ab');
+    expect(textOf(cursor.take(3))).toStrictEqual(['字', 'a']);
+    expect(cursor.columns).toBe(1);
+    expect(textOf(cursor.takeAll()).join('')).toBe('b');
     expect(cursor.columns).toBe(0);
   });
 });

@@ -87,10 +87,10 @@ describe('AnsiPassSink', () => {
     depth         | palette   | width
     ${'ansi16'}   | ${PLAIN}  | ${80}
     ${'xterm256'} | ${PLAIN}  | ${50}
-    ${'rgb'}      | ${PLAIN}  | ${30}
+    ${'rgb'}      | ${PLAIN}  | ${60}
     ${'ansi16'}   | ${FRAMED} | ${80}
     ${'xterm256'} | ${FRAMED} | ${50}
-    ${'rgb'}      | ${FRAMED} | ${30}
+    ${'rgb'}      | ${FRAMED} | ${60}
     ${'ansi16'}   | ${PLAIN}  | ${Infinity}
   `('passes on what `AnsiRenderer.render()` makes of the same spans, at $depth and width $width', ({ depth, palette, width }) => {
     const renderer = new AnsiRenderer(depth, palette, { width });
@@ -127,14 +127,16 @@ describe('AnsiPassSink', () => {
   test('passes on the top border with the first piece, and the bottom one at the end', () => {
     const writes = [];
     const border = new Palette([['border', new Style({})]]);
-    const out    = new AnsiPassSink(new AnsiRenderer('ansi16', border, { width: 6 }),
+    const out    = new AnsiPassSink(new AnsiRenderer('ansi16', border, { width: 50 }),
       (text) => writes.push(text), { batchLength: 1 });
+    const across = ' '.repeat(50);
 
     out.emit(SpanKind.INT, '1');
-    expect(writes).toStrictEqual(['      \n']);
+    expect(writes).toStrictEqual([`${across}\n`]);
 
     out.end();
-    expect(writes).toStrictEqual(['      \n', ' 1    \n      ']);
+    expect(writes)
+      .toStrictEqual([`${across}\n`, ` 1${' '.repeat(48)}\n${across}`]);
   });
 
   test('passes on nothing at all for nothing written', () => {
@@ -147,7 +149,7 @@ describe('AnsiPassSink', () => {
   });
 
   test('passes on batches of the rendered text, one per line when the batch length is short', () => {
-    const renderer = new AnsiRenderer('rgb', FRAMED, { width: 40 });
+    const renderer = new AnsiRenderer('rgb', FRAMED, { width: 50 });
     const batched  = passedSample(renderer);
     const short    = passedSample(renderer, { batchLength: 1 });
 

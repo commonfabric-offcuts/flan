@@ -38,11 +38,15 @@ export class RenderedLine {
    * line before it a column short (a cell too wide to fit even a line of its
    * own is placed anyway). Returns a line within the width as is.
    *
-   * @param {number} width The width, a positive integer.
+   * @param {number} width The width: an integer of at least 3, or
+   *   `Infinity`.
    * @param {{ continuation: Style, indent: Style, marker: string,
    *   minRoom: number }} wrap How to wrap: the styles for the marker and the
    *   hanging indent, the marker's text (one column wide), and the fewest
-   *   columns a line may be left with after a hanging indent.
+   *   columns a line may be left with after a hanging indent, at least 3.
+   *   With the width and `minRoom` each at least 3, every continued piece
+   *   has room for the marker and two more columns, and no cell is wider
+   *   than two, so each piece takes some text and the wrapping ends.
    * @returns {Array<RenderedLine>} The lines.
    */
   wrapped(width, wrap) {
@@ -74,8 +78,8 @@ export class RenderedLine {
       }
 
       // More follows, so the line ends with the marker, which takes a
-      // column of the room (when there is one to give).
-      line.#addParts(rest.take((room >= 2) ? (room - 1) : room));
+      // column of the room.
+      line.#addParts(rest.take(room - 1));
       line.#addPart(
         new LinePart(SpanKind.CONTINUATION, wrap.continuation, wrap.marker));
       lines.push(line);

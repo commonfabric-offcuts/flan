@@ -396,7 +396,7 @@ Terminal output:
   --tty-color-palette=<record>
                             Palette overrides, as a record in FVAL, or
                             \`@<path>\` to read the record from a file.
-  --tty-width=<columns>     Output width, ${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}, or \`none\` for
+  --tty-width=<columns>     Output width, ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH}, or \`none\` for
                             no limit (default: the terminal's, clamped to
                             that range; \`none\` when the output is not a
                             terminal).
@@ -743,16 +743,16 @@ evaluated; 2 for a usage error.`;
 
         case 'tty-width': {
           if (value === 'none') {
-            width = Options.UNLIMITED_WIDTH;
+            width = AnsiRenderer.UNLIMITED_WIDTH;
             break;
           }
 
           // A digit string too long to convert exactly is far out of range
           // all the same.
           width = /^[1-9][0-9]*$/.test(value ?? '') ? Number(value) : null;
-          if (!Options.isWidthInRange(width)) {
+          if (!AnsiRenderer.isWidthInRange(width)) {
             FviRunner.#usageError(io, '`--tty-width` needs `none` or an integer '
-              + `from ${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}.`);
+              + `from ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH}.`);
           }
           break;
         }
@@ -799,7 +799,7 @@ evaluated; 2 for a usage error.`;
 
     // The check is on what the options give, whichever mode's palette ends up
     // in effect and whether or not the output ends up colored.
-    if ((width === Options.UNLIMITED_WIDTH) && (colorPalette !== null)
+    if ((width === AnsiRenderer.UNLIMITED_WIDTH) && (colorPalette !== null)
         && PaletteOverride.MODE_KEYS.some((mode) => {
           return colorPalette.forMode(mode)?.has(SpanKind.BORDER.name) ?? false;
         })) {
@@ -872,7 +872,7 @@ evaluated; 2 for a usage error.`;
 
     // The output had to be open to tell; `--tty-width=none` itself was
     // checked with the options.
-    if ((width === Options.UNLIMITED_WIDTH)
+    if ((width === AnsiRenderer.UNLIMITED_WIDTH)
         && palette.has(SpanKind.BORDER.name)) {
       FviRunner.#usageError(io, 'A `border` palette entry needs '
         + '`--tty-width=<columns>` when the output is not a terminal.');
@@ -885,12 +885,12 @@ evaluated; 2 for a usage error.`;
    * Gets the output width for colored output, by the manual's rule: the
    * `--tty-width` value when the option is given. Otherwise, for a terminal,
    * the terminal's column count when it reports one, clamped to
-   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}, else
+   * {@link AnsiRenderer.MIN_WIDTH} through {@link AnsiRenderer.MAX_WIDTH}, else
    * {@link AnsiRenderer.DEFAULT_WIDTH}. Otherwise, no limit.
    *
    * @param {Options} options The options.
    * @param {Destination} output The output.
-   * @returns {number} The width, possibly {@link Options.UNLIMITED_WIDTH}.
+   * @returns {number} The width, possibly {@link AnsiRenderer.UNLIMITED_WIDTH}.
    */
   static #widthFor(options, output) {
     if (options.width !== null) {
@@ -899,11 +899,11 @@ evaluated; 2 for a usage error.`;
       const columns = output.columns ?? 0;
 
       return (Number.isInteger(columns) && (columns > 0))
-        ? Options.clampWidth(columns)
+        ? AnsiRenderer.clampWidth(columns)
         : AnsiRenderer.DEFAULT_WIDTH;
     }
 
-    return Options.UNLIMITED_WIDTH;
+    return AnsiRenderer.UNLIMITED_WIDTH;
   }
 
   /**

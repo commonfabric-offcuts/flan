@@ -96,9 +96,9 @@ export class Options {
 
   /**
    * @type {?number} The `--tty-width` value: an integer from
-   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH},
-   * {@link Options.UNLIMITED_WIDTH} for `none`, or `null` when the option is
-   * not given.
+   * {@link AnsiRenderer.MIN_WIDTH} through {@link AnsiRenderer.MAX_WIDTH},
+   * {@link AnsiRenderer.UNLIMITED_WIDTH} for `none`, or `null` when the
+   * option is not given.
    */
   #width;
 
@@ -165,10 +165,10 @@ export class Options {
         && !(colorPalette instanceof PaletteOverride)) {
       throw FabrivalArgumentError.mustBeOneOf(
         'colorPalette', ['PaletteOverride', 'null']);
-    } else if ((width !== null) && (width !== Options.UNLIMITED_WIDTH)
-        && !Options.isWidthInRange(width)) {
+    } else if ((width !== null) && (width !== AnsiRenderer.UNLIMITED_WIDTH)
+        && !AnsiRenderer.isWidthInRange(width)) {
       throw FabrivalArgumentError.mustBeOneOf('width', [
-        `integer from ${Options.MIN_WIDTH} through ${Options.MAX_WIDTH}`,
+        `integer from ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH}`,
         'Infinity', 'null'
       ]);
     } else if (!ColorMode.OPTION_VALUES.includes(colorMode)) {
@@ -252,9 +252,9 @@ export class Options {
 
   /**
    * @returns {?number} The `--tty-width` value: an integer from
-   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH},
-   * {@link Options.UNLIMITED_WIDTH} for `none`, or `null` when the option is
-   * not given.
+   * {@link AnsiRenderer.MIN_WIDTH} through {@link AnsiRenderer.MAX_WIDTH},
+   * {@link AnsiRenderer.UNLIMITED_WIDTH} for `none`, or `null` when the
+   * option is not given.
    */
   get width() {
     return this.#width;
@@ -321,48 +321,6 @@ export class Options {
   //
   // Static members
   //
-
-  /**
-   * @type {number} The widest output width which is a number of columns: the
-   * most `--tty-width` accepts as one, and what a wider terminal is taken to
-   * be.
-   */
-  static MAX_WIDTH = 10_000;
-
-  /**
-   * @type {number} The narrowest output width, in columns: the least
-   * `--tty-width` accepts, and what a narrower terminal is taken to be.
-   */
-  static MIN_WIDTH = 50;
-
-  /**
-   * @type {number} The output width `--tty-width=none` gives, which is no
-   * limit: the renderer's `AnsiRenderer.UNLIMITED_WIDTH`.
-   */
-  static UNLIMITED_WIDTH = AnsiRenderer.UNLIMITED_WIDTH;
-
-  /**
-   * Clamps a terminal's column count to the output width range,
-   * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}.
-   *
-   * @param {number} columns The column count, a positive integer.
-   * @returns {number} The clamped width.
-   */
-  static clampWidth(columns) {
-    return Math.min(Math.max(columns, Options.MIN_WIDTH), Options.MAX_WIDTH);
-  }
-
-  /**
-   * Indicates whether the given thing is an output width in range: an
-   * integer from {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}.
-   *
-   * @param {*} value The thing in question.
-   * @returns {boolean} `true` iff it is.
-   */
-  static isWidthInRange(value) {
-    return Number.isInteger(value)
-      && (value >= Options.MIN_WIDTH) && (value <= Options.MAX_WIDTH);
-  }
 
   /**
    * Indicates whether the given thing is an array of strings.
