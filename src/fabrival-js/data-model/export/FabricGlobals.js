@@ -17,7 +17,7 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * fields: `args` (the arguments handed to the evaluation, an array of
  * values, each translated from a raw argument as the host chose), `argv`
  * (the invocation's raw arguments, an array of strings, the program first),
- * and `env` (the environment variables, a record of strings). The accessors
+ * and `env` (the environment variables, a record of strings). The getter calls
  * `.args`, `.argv`, and `.env` are shortcuts to those payload fields.
  *
  * As an instance it is hashed and compared like any other: an instance parsed

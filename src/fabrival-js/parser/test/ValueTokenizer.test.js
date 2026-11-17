@@ -108,8 +108,8 @@ describe('ValueTokenizer', () => {
     expect(summarize(tokensOf('#a .b(1)')).slice(1, 3)).toStrictEqual([
       'word:a@1:2', 'punctuation:.@1:4'
     ]);
-    // Elsewhere a `.` after a word is its own token (as in an accessor), and a
-    // float is still a number.
+    // Elsewhere a `.` after a word is its own token (as in a getter call), and
+    // a float is still a number.
     expect(summarize(tokensOf('value.length a.b [1.5]'))).toStrictEqual([
       'word:value@1:1', 'punctuation:.@1:6', 'word:length@1:7', 'word:a@1:14',
       'punctuation:.@1:15', 'word:b@1:16', 'punctuation:[@1:18', 'number:1.5@1:19',

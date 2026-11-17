@@ -31,21 +31,21 @@ $ fvi --write-format=compact \
 $ fvi value.size < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.size`: Cannot get `.size` of a value of type `instance`.
+fvi: stdin: In getter call `.size`: Cannot get `.size` of a value of type `instance`.
 --
 exit 1
 
 $ fvi value.length < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.length`: Cannot get `.length` of a value of type `instance`.
+fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `instance`.
 --
 exit 1
 
 $ fvi value.string < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.string`: Cannot get `.string` of a value of type `instance`.
+fvi: stdin: In getter call `.string`: Cannot get `.string` of a value of type `instance`.
 --
 exit 1
 

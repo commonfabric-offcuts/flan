@@ -395,8 +395,8 @@ outside could tell, and the code does neither.
   named `_model_` and then the method's name, and declaring exactly the
   parameters Flan's method takes, since the runtime takes the arity from the
   function's `length`. A method's name is any text, so most of these members
-  have computed names: the method `get length`, which the accessor `.length`
-  calls, is `['_model_get length']()`; the method `op []`, which the bracket
+  have computed names: the method `get length`, which the getter call
+  `.length` calls, is `['_model_get length']()`; the method `op []`, which the bracket
   form calls, is `['_model_op []'](key)`, on the types that have it; the
   method `hash` is `_model_hash(algorithm)`; and the method `op ()`, which a
   call calls, is `['_model_op ()'](...args)`, which alone takes rest

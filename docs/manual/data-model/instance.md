@@ -179,7 +179,7 @@ tag         ::= (component ".")+ component ("@" version)?
   `#Tag@1(1)` is a value, as in FVAL1. An array or record payload written
   directly is a literal with value positions of its own, each holding an
   expression: `#Tag@1 [value]`, `#Tag@1 { size: value.length }`.
-* An accessor or a bracket form written after an instance applies to the
+* A getter call or a bracket form written after an instance applies to the
   instance, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
   `#Bag@1 [1, 2][0]` is an error, since an instance has no bracket form.
 

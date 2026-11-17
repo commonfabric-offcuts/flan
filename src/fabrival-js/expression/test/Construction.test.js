@@ -303,13 +303,13 @@ describe('runtime errors', () => {
     ${'[void * (4294967296)]'}         | ${'Array too long: more than 4294967295 elements.'}
     ${'[(k), void * (4294967295)]'}    | ${'Array too long: more than 4294967295 elements.'}
     ${'[(k[5])]'}                      | ${'In array element `(k[5])`: In bracket form `[5]`: Cannot index a value of type `int`.'}
-    ${'{ a: (k.length) }'}             | ${'In record value `(k.length)`: In accessor `.length`: Cannot get `.length` of a value of type `int`.'}
-    ${'#T@1(k.x)'}                     | ${'In instance payload `(k.x)`: In accessor `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'{ a: (k.length) }'}             | ${'In record value `(k.length)`: In getter call `.length`: Cannot get `.length` of a value of type `int`.'}
+    ${'#T@1(k.x)'}                     | ${'In instance payload `(k.x)`: In getter call `.x`: Cannot get `.x` of a value of type `int`.'}
     ${'[[[(k[0])]]]'}                  | ${'In array element `(k[0])`: In bracket form `[0]`: Cannot index a value of type `int`.'}
     ${'[([(k[0])][0])]'}               | ${'In array element `([(k[0])][0])`: In array element `(k[0])`: In bracket form `[0]`: Cannot index a value of type `int`.'}
     ${'[(k[0]), (q)]'}                 | ${'In array element `(k[0])`: In bracket form `[0]`: Cannot index a value of type `int`.'}
     ${'[(q), (k[0])]'}                 | ${'In array element `(q)`: Unbound variable: `q`.'}
-    ${'[(1)].length.x'}                | ${'In accessor `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'[(1)].length.x'}                | ${'In getter call `.x`: Cannot get `.x` of a value of type `int`.'}
   `('$text fails with: $message', ({ text, message }) => {
     const caught = thrownBy(() => run(text, { k: '1' }));
 
@@ -322,7 +322,7 @@ describe('runtime errors', () => {
 
     expect(caught.cause).toBeInstanceOf(FabrivalRuntimeError);
     expect(caught.cause.message)
-      .toBe('In accessor `.x`: Cannot get `.x` of a value of type `int`.');
+      .toBe('In getter call `.x`: Cannot get `.x` of a value of type `int`.');
   });
 });
 
@@ -471,8 +471,8 @@ describe('expressions written as they stand at value positions', () => {
     ${'[x[5]]'}             | ${'In array element `x[5]`: In bracket form `[5]`: Index 5 out of range (length 2).'}
     ${'[x /* c */ [5]]'}    | ${'In array element `x /* c */ [5]`: In bracket form `/* c */ [5]`: Index 5 out of range (length 2).'}
     ${'[[1, 2][5]]'}        | ${'In array element `[1, 2][5]`: In bracket form `[5]`: Index 5 out of range (length 2).'}
-    ${'{ a: s.payload }'}   | ${'In record value `s.payload`: In accessor `.payload`: Cannot get `.payload` of a value of type `string`.'}
-    ${'{ a: 1 .x }'}        | ${'In record value `1 .x`: In accessor `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'{ a: s.payload }'}   | ${'In record value `s.payload`: In getter call `.payload`: Cannot get `.payload` of a value of type `string`.'}
+    ${'{ a: 1 .x }'}        | ${'In record value `1 .x`: In getter call `.x`: Cannot get `.x` of a value of type `int`.'}
     ${'[void * s]'}         | ${'In hole count `s`: Hole count must be a value of type `int`; got `string`.'}
     ${'[void * "x"]'}       | ${'In hole count `"x"`: Hole count must be a value of type `int`; got `string`.'}
     ${'[void * x[0].type]'} | ${'In hole count `x[0].type`: Hole count must be a value of type `int`; got `symbol`.'}
@@ -707,7 +707,7 @@ describe('spread entries', () => {
     ${'{ ...v["items"][0].type }'}           | ${'In record spread `...v["items"][0].type`: Record spread must be a value of type `record`; got `symbol`.'}
     ${'[...[(a[1])]]'}                       | ${'In array spread `...[(a[1])]`: In array element `(a[1])`: In bracket form `[1]`: Index 1 is a hole.'}
     ${'[[...r]]'}                            | ${'In array spread `...r`: Array spread must be a value of type `array`; got `record`.'}
-    ${'{ x: (1 .x), ...a }'}                 | ${'In record value `(1 .x)`: In accessor `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'{ x: (1 .x), ...a }'}                 | ${'In record value `(1 .x)`: In getter call `.x`: Cannot get `.x` of a value of type `int`.'}
     ${'{ ...a, x: (1 .x) }'}                 | ${'In record spread `...a`: Record spread must be a value of type `record`; got `array`.'}
     ${'[...b, ...b]'}                        | ${'Array too long: more than 4294967295 elements.'}
     ${'[1, ...c]'}                           | ${'Array too long: more than 4294967295 elements.'}

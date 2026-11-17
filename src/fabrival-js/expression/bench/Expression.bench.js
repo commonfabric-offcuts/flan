@@ -10,7 +10,7 @@
  * `src/tester/bench/`.
  *
  * Two call cases. `lang-identifier-parse` parses (without evaluating) a
- * program that is mostly identifiers: variables, accessors, and method
+ * program that is mostly identifiers: variables, getter calls, and method
  * calls, with names of a few lengths, up to the longest an identifier may
  * be. It reports nanoseconds per program parsed. `lang-access-eval` evaluates
  * (without parsing) an expression of bracket forms and method calls on a
@@ -93,7 +93,7 @@ function readAll(text) {
 
 /**
  * Writes an identifier-dense program: an expression list of 100
- * expressions, each a variable followed by accessors and method calls, every
+ * expressions, each a variable followed by getter calls and method calls, every
  * name taken in turn from the given ones.
  *
  * @param {ReadonlyArray<string>} names The names, each an identifier.

@@ -29,7 +29,7 @@ $ fvi --write-format=compact --load-from=lines.flan < value.fval
 #
 # A line that begins with `[` or `(` begins a new expression: it is not a
 # bracket form, nor a call of the method named on the line before, which is
-# an accessor here, and no type has it.
+# a getter call here, and no type has it.
 #
 
 newExpressions.flan:
@@ -58,12 +58,12 @@ value.hash
 $ fvi --load-from=noCall.flan < value.fval
 --
 stderr:
-fvi: stdin: In accessor `.hash`: Cannot get `.hash` of a value of type `record`.
+fvi: stdin: In getter call `.hash`: Cannot get `.hash` of a value of type `record`.
 --
 exit 1
 
 #
-# Parentheses continue an expression across lines, with an accessor, a
+# Parentheses continue an expression across lines, with a getter call, a
 # bracket form, or a method call on each line.
 #
 

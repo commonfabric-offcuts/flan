@@ -118,9 +118,9 @@ $ fvi <<<'-0.0'
 
 A float literal in a program is FVAL1's, a single token.
 
-Because a float is a token, a float literal followed by an accessor needs
-care. `1.5.type` is not an accessor on `1.5` but a single (invalid) number
-token, as is `1.type`, since `1.` is itself a float. To apply an accessor to
+Because a float is a token, a float literal followed by a getter call needs
+care. `1.5.type` is not a getter call on `1.5` but a single (invalid) number
+token, as is `1.type`, since `1.` is itself a float. To apply a getter call to
 a number literal,
 parenthesize it, `(1.5).type`, or put whitespace before the `.`,
 `1.5 .type`.

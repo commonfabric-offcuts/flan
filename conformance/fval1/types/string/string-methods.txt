@@ -40,7 +40,7 @@ exit 1
 $ fvi value.payload < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.payload`: Cannot get `.payload` of a value of type `string`.
+fvi: stdin: In getter call `.payload`: Cannot get `.payload` of a value of type `string`.
 --
 exit 1
 

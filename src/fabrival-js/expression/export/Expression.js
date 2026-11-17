@@ -21,7 +21,7 @@ import { Environment } from '#x/Environment';
  * FVAL1's with the broad tag forms, and with no format prefix), a
  * construction (a compound literal with expressions, `void` entries, or
  * spread entries inside it), or a parenthesized expression; or an expression
- * followed by an accessor (`.<name>`), a method call
+ * followed by a getter call (`.<name>`), a method call
  * (`.<name>(<arguments>)`), a bracket form (`[<key>]`), or a call
  * (`(<arguments>)`), where the key and each argument are expressions. An
  * instance holds the first of those, the grammar's `primary`, and the
@@ -108,7 +108,7 @@ export class Expression {
   }
 
   /**
-   * @returns {number} The number of accessors, method calls, bracket forms,
+   * @returns {number} The number of getter calls, method calls, bracket forms,
    * and calls which follow the `primary`.
    */
   get accessCount() {
@@ -123,7 +123,7 @@ export class Expression {
    * parenthesized expression), and what follows it is applied to that in
    * order, each to the result of the one before, its receiver. Each of
    * those is a call of a method of the receiver: a method call, of the
-   * method it names, with its arguments; an accessor `.<name>`, of the
+   * method it names, with its arguments; a getter call `.<name>`, of the
    * method `get <name>` with no arguments; a bracket form, of the method
    * `op []` with the key as its one argument; and a call, of the method
    * `op ()` with its arguments. The arguments (any that is not a value) are
@@ -135,7 +135,7 @@ export class Expression {
    * own words; and the value classes do the rest of the checking and throw
    * the other runtime errors. This method also checks a method's argument
    * count (against the member's declared arity; the method `op ()` checks
-   * its own) and reports which accessor, method call, bracket form, or call
+   * its own) and reports which getter call, method call, bracket form, or call
    * failed.
    *
    * @param {Environment} env The environment, which must bind every name in
@@ -236,7 +236,7 @@ export class Expression {
   }
 
   /**
-   * Applies an accessor, a method call, a bracket form, or a call to a
+   * Applies a getter call, a method call, a bracket form, or a call to a
    * value, its receiver: calls the method which the form calls, with the
    * values of the form's arguments. The receiver's member for the method
    * must exist, and the argument count must match the member's declared
@@ -287,8 +287,8 @@ export class Expression {
     const typeName = value.typeName;
 
     switch (access.kind) {
-      case 'accessor': {
-        return FabrivalRuntimeError.unsupportedAccessor(
+      case 'getter': {
+        return FabrivalRuntimeError.unsupportedGetter(
           Expression.#nameText(access.name), typeName);
       }
 
@@ -308,9 +308,9 @@ export class Expression {
   }
 
   /**
-   * Gets the text of a method or accessor name as an error message writes
-   * it: as is for an identifier, otherwise as the string literal that denotes
-   * it.
+   * Gets the text of a method name, or of the name in a getter call, as an
+   * error message writes it: as is for an identifier, otherwise as the string
+   * literal that denotes it.
    *
    * @param {string} name The name.
    * @returns {string} The text.
@@ -412,7 +412,7 @@ export class Expression {
             accesses.push(
               Access.method(mark.textSince().trim(), name, args));
           } else {
-            accesses.push(Access.accessor(mark.textSince().trim(), name));
+            accesses.push(Access.getter(mark.textSince().trim(), name));
           }
         } else if (token.isPunctuation('(')) {
           const args = this.#parseArguments('callArgument');

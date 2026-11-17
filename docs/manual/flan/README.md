@@ -8,7 +8,7 @@ syntax: every FVAL1 value is an expression of Flan, which evaluates to that
 value. Flan is only ever evaluated; no read format names it.
 
 An expression names a part of a value. It starts from a value, and each
-accessor, method call, bracket form, or call written after it picks out
+getter call, method call, bracket form, or call written after it picks out
 something about the value it is applied to (an element, a property, a
 payload, a count, and so on), yielding the value that the next one applies
 to. The part of an implementation that evaluates
@@ -37,7 +37,7 @@ chapter specifies them. The additions:
 
 * **Method calls.** A value may be followed by a method call
   (`.name(arguments)`), or by one of the forms that stand for one, an
-  accessor (`.name`), a bracket form (`[key]`), or a call (`(arguments)`),
+  getter call (`.name`), a bracket form (`[key]`), or a call (`(arguments)`),
   each of which picks out something about the value before it, and may
   itself be followed by another: `[1, 2, 3].length`, `value["x"][2]`. A
   method call's or a call's arguments and a bracket form's key are
@@ -52,12 +52,12 @@ chapter specifies them. The additions:
   environment](../runtime/README.md#the-standard-global-environment), which
   binds the built-in functions: `fvi` binds `value` to the value read and
   `globals` to what the host provides.
-* **Parentheses.** `(` expression `)` is an expression, which an accessor
+* **Parentheses.** `(` expression `)` is an expression, which a getter call
   or any of the other forms may follow: `(1).type`, `(value["a"]).length`.
 * **Quoted member names.** The name after a `.` may be a quoted string, as a
   record key may: `value."length"` is `value.length`, and a name which is not an
   identifier is written this way.
-* **Everything applied to a value is a method call.** An accessor, a bracket
+* **Everything applied to a value is a method call.** A getter call, a bracket
   form, and a call are not operations of their own: `a.name` is another way
   to write `a."get name"()`, `a[k]` is another way to write `a."op []"(k)`,
   and `f(x, y)` is another way to write `f."op ()"(x, y)`, each a call of
@@ -116,7 +116,7 @@ FVAL1 rather than a part of a program.
 ## Expressions
 
 An expression is a variable, a literal, or a parenthesized expression; or it
-is an expression followed by an accessor, a method call, a bracket form, or a
+is an expression followed by a getter call, a method call, a bracket form, or a
 call, which applies to the value of the expression before it, its
 **receiver**. The names in backticks below are those of the
 [grammar](#grammar) at the end of this page.
@@ -148,7 +148,7 @@ call, which applies to the value of the expression before it, its
   written as it stands, which ends at the `,` or the closing bracket after it:
   `[value, value.length]`, `[void * n]`, `{ a: value["x"], n: "abc".length }`.
   A word there is a variable, as anywhere else in an expression, and a literal
-  there may be followed by an accessor or any of the other forms, which
+  there may be followed by a getter call or any of the other forms, which
   applies to it: `[[1, 2][0]]` is `[1]`. A literal count by itself, as in
   `void * 3`, is a hole run's count as in FVAL1; a number literal with
   anything applied to it is not a count (`[void * 3 .type]` is a syntax
@@ -169,7 +169,7 @@ call, which applies to the value of the expression before it, its
   position, and for a reason: a record entry's key position holds a key,
   which a word can write, while a bracket form holds an argument of the
   method `op []`, which may be any value, as any method's argument may. A
-  literal there may be followed by an accessor or any of the other forms,
+  literal there may be followed by a getter call or any of the other forms,
   which applies to it, and parentheses there are allowed, not needed:
   `value[(k)]` is `value[k]`.
 * The payload of an instance, `formPayload` in the [grammar](#grammar), in
@@ -230,16 +230,16 @@ call, which applies to the value of the expression before it, its
   instance and a `blob`, `hash`, or `quant` value begin with a `#`, so a lone
   `[` there always begins an array. A `/` begins nothing but a comment.
 * What follows a literal applies to the literal's value, as a whole: after an
-  instance with an array or record payload, an accessor applies to the
+  instance with an array or record payload, a getter call applies to the
   instance, not the payload (see
   [`instance`](../data-model/instance.md#flan-syntax)).
 * Whitespace is allowed between any two tokens of an expression, so `value [1]`
   and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
   or a number is a single token and cannot contain whitespace. So is an
   unquoted symbol, and a `.` can belong to the token of a number or a symbol:
-  `1.type` and `@sym.string` are each a single token, not an accessor on a
+  `1.type` and `@sym.string` are each a single token, not a getter call on a
   literal. Parentheses, `(1).type` and `(@sym).string`, set the literal apart
-  from the accessor, as the [`int`](../data-model/int.md#flan-syntax),
+  from the getter call, as the [`int`](../data-model/int.md#flan-syntax),
   [`float`](../data-model/float.md#flan-syntax), and
   [`symbol`](../data-model/symbol.md#flan-syntax) pages describe.
 
@@ -258,9 +258,9 @@ Every other form is defined by a transformation into the core syntax rather
 than by a meaning of its own, as a call of a method whose name the form
 gives:
 
-* The accessor `a.name` is defined as `a."get name"()`: a call, with no
-  arguments, of the method whose name is `get`, one space, and the accessor's
-  name. A method so named is a **getter**.
+* The getter call `a.name` is defined as `a."get name"()`: a call, with no
+  arguments, of the method whose name is `get`, one space, and the name
+  written after the `.`. A method so named is a **getter**.
 * The bracket form `a[k]` is defined as `a."op []"(k)`: a call of the method
   `op []` with the key as its one argument.
 * The call `f(x, y)` is defined as `f."op ()"(x, y)`: a call of the method
@@ -276,17 +276,17 @@ written out instead: `value.length` and `value."get length"()` are the same
 method call. So everything a value responds to is a method of its type, and a
 method is identified by its whole name. A type may have a getter and another
 method whose names differ only by the `get `, and they are two methods: the
-accessor `.hash` calls a method `get hash`, not the method `hash`, and the
+getter call `.hash` calls a method `get hash`, not the method `hash`, and the
 method call `.length()` calls a method `length`, not the getter `get length`.
 The transformations apply to a form as it is written, whatever its name: the
-accessor `."get length"` calls a method `get get length`.
+getter call `."get length"` calls a method `get get length`.
 
 Where a value's type lacks the method, each of the three forms reports that in
 its own words (see the
 [runtime error catalog](./errors.md#runtime-error-catalog)); every other
 error is the core form's.
 
-### Accessors, method calls, bracket forms, and calls
+### Getter calls, method calls, bracket forms, and calls
 
 Each of these four forms follows an expression and applies to its value, the
 receiver.
@@ -300,11 +300,11 @@ receiver.
   [data model](../data-model/README.md) chapter lists the methods the type
   has, and a method the receiver's type does not have is a runtime error. A
   trailing comma in the argument list is a syntax error.
-* `.name` is an **accessor**, which stands for `."get name"()`: it retrieves
-  a named property of the receiver itself, such as its length or its type,
-  as the getter of that name yields it. An accessor whose getter the
-  receiver's type does not have is a runtime error, and since a getter is a
-  method of its own name, so is a method call with an accessor's name:
+* `.name` is a **getter call**, which stands for `."get name"()`: it
+  retrieves a named property of the receiver itself, such as its length or
+  its type, as the getter of that name yields it. A getter call whose getter
+  the receiver's type does not have is a runtime error, and since a getter is
+  a method of its own name, so is a method call with the same name:
   `.hash` without parentheses calls a getter no type has, and `.length()`
   calls a method `length`, which no type has either. In particular, `.name`
   is never a way to get at a record property; records are always accessed
@@ -331,7 +331,7 @@ receiver.
   [expression list](#expression-lists), a `(` at the start of a line begins a
   new expression, as anything at the start of a line does, so a call's `(`
   is on the line of what it calls.
-* In a method call and in an accessor, the `name` after the `.` is an
+* In a method call and in a getter call, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
   `value."length"` is `value.length`, and the quoted form is how a name which
@@ -437,7 +437,7 @@ value["data"].hash(...[value["algorithm"]]).tag' <<<'{ algorithm: @fid1, data: [
 @fid1
 ```
 
-An accessor, a bracket form, and a call are each the method call they stand
+A getter call, a bracket form, and a call are each the method call they stand
 for:
 
 ```
@@ -452,7 +452,7 @@ iota().sequence; iota."op ()"().sequence' <<<'["a", "b"]'
 1
 ```
 
-An accessor or a bracket form applies to a literal as to any expression, and
+A getter call or a bracket form applies to a literal as to any expression, and
 `value` need not appear at all:
 
 ```
@@ -470,7 +470,7 @@ $ fvi '#0x[0102].hash(@fid1)' <<<'null'
 #base64[fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 ```
 
-An accessor applies to a parenthesized expression:
+A getter call applies to a parenthesized expression:
 
 ```
 $ fvi '(1).type; (-42).type' <<<'null'
@@ -538,7 +538,7 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
   what a repeated key, a `void` entry, and a spread entry mean), an
   [instance](../data-model/instance.md#flan-syntax)'s tag and payload, and a
   [hash](../data-model/hash.md#flan-syntax)'s tag.
-* An expression followed by an accessor, a method call, a bracket form, or a
+* An expression followed by a getter call, a method call, a bracket form, or a
   call evaluates the expression first, and the form applies to its result,
   the receiver. So a chain is applied left to right: `value[1]["x"][2]` gets
   element 1 of `value`, then property `"x"` of that, then element 2 of that.
@@ -584,7 +584,7 @@ to `undefined` or `null`. The system reports a runtime error due to:
   `int`s, so `value["1"]` on an array is an error.
 * A method call whose method the value's type does not have, whose argument
   count is wrong, or whose arguments are not what the method accepts.
-* An accessor whose getter the value's type does not have.
+* A getter call whose getter the value's type does not have.
 * A call of a value which is not a function, or of a function with the wrong
   number of arguments, or with arguments which are not what it accepts.
 * A method call's or a call's argument, or a bracket form's key, whose own
@@ -600,7 +600,7 @@ to `undefined` or `null`. The system reports a runtime error due to:
   whose own evaluation fails. The error names the spread entry.
 
 An error anywhere in an expression (in a variable, in any expression or
-spread entry of a construction, or in any accessor, method call, bracket
+spread entry of a construction, or in any getter call, method call, bracket
 form, or call) is an error for the whole expression; nothing after it is
 evaluated.
 In an expression list, evaluation stops at the failing expression: the

@@ -17,7 +17,7 @@ exit 1
 $ fvi '{ a: value["name"].payload }' < value.fval
 --
 stderr:
-fvi: stdin: In record value `value["name"].payload`: In accessor `.payload`: Cannot get `.payload` of a value of type `string`.
+fvi: stdin: In record value `value["name"].payload`: In getter call `.payload`: Cannot get `.payload` of a value of type `string`.
 --
 exit 1
 

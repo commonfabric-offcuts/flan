@@ -37,7 +37,7 @@ $ fvi --no-read --write-format=debug:compact 'iota(...[], ...[])'
 --
 
 #
-# A call applies to any expression, and accessors, bracket forms, and other
+# A call applies to any expression, and getter calls, bracket forms, and other
 # calls apply to a call.
 #
 

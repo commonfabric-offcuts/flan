@@ -33,25 +33,25 @@ describe('Access', () => {
     expect(access.freeVariables).toStrictEqual(['k']);
   });
 
-  test('an accessor holds its name and throws an argument error for `.key` and `.args`', () => {
-    const access = Access.accessor('.length', 'length');
+  test('a getter call holds its name and throws an argument error for `.key` and `.args`', () => {
+    const access = Access.getter('.length', 'length');
 
-    expect(access.kind).toBe('accessor');
+    expect(access.kind).toBe('getter');
     expect(access.name).toBe('length');
     expect(access.freeVariables).toStrictEqual([]);
     expect(() => access.key).toThrow(FabrivalArgumentError);
     expect(() => access.args).toThrow(FabrivalArgumentError);
   });
 
-  test('an accessor calls the method `get <name>` with no arguments', () => {
-    const access = Access.accessor('.length', 'length');
+  test('a getter call calls the method `get <name>` with no arguments', () => {
+    const access = Access.getter('.length', 'length');
 
     expect(Access.GETTER_PREFIX).toBe('get ');
     expect(access.methodName).toBe('get length');
     expect(access.member).toBe('_model_get length');
     expect(access.isVariadic).toBe(false);
     expect(access.argValues(Environment.EMPTY)).toStrictEqual([]);
-    expect(Access.accessor('."get x"', 'get x').methodName).toBe('get get x');
+    expect(Access.getter('."get x"', 'get x').methodName).toBe('get get x');
   });
 
   test('throws an argument error for mismatched parts', () => {
@@ -65,7 +65,7 @@ describe('Access', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new Access('bracket', '[1]', 'x', [one]))
       .toThrow(FabrivalArgumentError);
-    expect(() => new Access('accessor', '.x', 'x', [one]))
+    expect(() => new Access('getter', '.x', 'x', [one]))
       .toThrow(FabrivalArgumentError);
     expect(() => new Access('call', '()', 'op ()', []))
       .toThrow(FabrivalArgumentError);
@@ -73,7 +73,7 @@ describe('Access', () => {
       .toThrow(FabrivalArgumentError);
     expect(() => new Access('other', '', null, null))
       .toThrow(FabrivalArgumentError);
-    expect(() => Access.accessor(5, 'x')).toThrow(FabrivalArgumentError);
+    expect(() => Access.getter(5, 'x')).toThrow(FabrivalArgumentError);
   });
 });
 
@@ -190,7 +190,7 @@ describe('Access.method()', () => {
     expect(() => Access.method('.f(1)', 'f', notValues))
       .toThrow(FabrivalArgumentError);
     expect(() => Access.method('.f()', 'f', null)).toThrow(FabrivalArgumentError);
-    expect(() => new Access('accessor', '.f', 'f', []))
+    expect(() => new Access('getter', '.f', 'f', []))
       .toThrow(FabrivalArgumentError);
   });
 });

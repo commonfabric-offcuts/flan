@@ -82,7 +82,7 @@ fvi: stdin:1:9: Quant unit `a.b` is outside the FVAL1 tag syntax.
 exit 1
 
 #
-# A `quant` literal in an expression: an accessor after one applies to it,
+# A `quant` literal in an expression: a getter call after one applies to it,
 # parenthesized or not.
 #
 

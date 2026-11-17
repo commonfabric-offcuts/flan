@@ -132,7 +132,7 @@ Instances of the rule:
   mention the old one, or explain why the old one is not used.
 * No test asserts that an old member or an old behavior is absent.
   `expect('skip' in new CharStream(text)).toBe(false)` tests nothing that
-  anyone relies on. Test what the code does: that an unsupported accessor
+  anyone relies on. Test what the code does: that an unsupported getter
   reports the runtime error, that a bad constructor argument throws the
   argument error.
 * Documentation is forward-looking: see "Live documentation" in the
@@ -183,10 +183,10 @@ finds nothing.
   than the name mangled.
 * Units are named in the singular, in every name that bears one: `day`, not
   `days`; `sec`, not `secs`.
-* A data model type that wraps a single value exposes it through the accessor
-  `.value`, not one named for its unit: on a type wrapping a count of days,
+* A data model type that wraps a single value exposes it through the getter
+  `value`, written `.value`, not one named for its unit: on a type wrapping a count of days,
   `.value`, not `.day`, which reads as if it got something other than what
-  the wrapper holds. A type of several parts (`hash`) has an accessor per part
+  the wrapper holds. A type of several parts (`hash`) has a getter per part
   instead.
 * Whitespace is called "whitespace" in names, never "space"
   (`WhitespaceTokenizer`, `#whitespaceTokenizer`), since in `labs`, whose data

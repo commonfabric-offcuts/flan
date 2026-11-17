@@ -92,7 +92,7 @@ bracketed by a line holding just `#` before and after its text:
 
 ```
 #
-# Accessors and methods on `array` values.
+# Methods on `array` values.
 #
 ```
 

@@ -1,7 +1,7 @@
 #
-# Parenthesized expressions: a single expression in parentheses, with accessors
-# and bracket forms applied to its result; nesting; `value` inside parentheses
-# is a reference; whitespace and comments inside.
+# Parenthesized expressions: a single expression in parentheses, with getter
+# calls and bracket forms applied to its result; nesting; `value` inside
+# parentheses is a reference; whitespace and comments inside.
 #
 
 record.fval:
@@ -80,8 +80,8 @@ Try `fvi --help`.
 exit 2
 
 #
-# An accessor on a symbol literal: an unquoted symbol's name takes in a `.`
-# that a word character follows, so the accessor needs parentheses.
+# A getter call on a symbol literal: an unquoted symbol's name takes in a `.`
+# that a word character follows, so the getter call needs parentheses.
 #
 $ fvi --no-read --write-format=compact \
   '(@sym).string; @sym.string; (@a.b@1).string; (@sym.string).string'

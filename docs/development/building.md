@@ -733,7 +733,7 @@ calls the code under test a given number of times on one of them (1000 per
 timed run, unless the case sets fewer as `callsPerRun`); each input is timed
 on its own, and reported in nanoseconds per call. Those are the tag syntax
 predicates (`@this/util`'s `TagSyntax`, as `tag-syntax-<predicate>`);
-parsing a Flan program dense with identifiers (variables, accessors, and
+parsing a Flan program dense with identifiers (variables, getter calls, and
 method calls, with names of one or two characters, of typical lengths, and
 of the longest an identifier may be), without evaluating it
 (`lang-identifier-parse`); and the terminal renderer (`@this/output`'s
@@ -1161,11 +1161,13 @@ the `quant` type, which made the FVJ1 temporal values `quant`s;
 hashing the one method `.hash()`, likewise with its `--programs` file;
 `call.txt`, for adding calls, the built-in function `iota`, and the
 `flan` hash algorithm, likewise with its `--programs` file;
-`formContexts.txt`, for naming what a runtime error's context is (an
-accessor, a method call, a bracket form, or a call), likewise with its
-`--programs` file; and `methodNames.txt`, for making an accessor, the bracket
+`formContexts.txt`, for naming what a runtime error's context is (a
+getter call, a method call, a bracket form, or a call), likewise with its
+`--programs` file; `methodNames.txt`, for making a getter call, the bracket
 form, and a call each a call of a method of its own name (`get <name>`,
-`op []`, `op ()`), likewise with its `--programs` file.
+`op []`, `op ()`), likewise with its `--programs` file; and
+`getterCalls.txt`, for naming the form `.name` a getter call in a runtime
+error's context, likewise with its `--programs` file.
 
 ### Inputs for builds that read different texts
 

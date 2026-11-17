@@ -1,6 +1,6 @@
 #
-# Method names: everything a value responds to is a method of its type. An
-# accessor `.name` is a call of the method `get name` with no arguments, the
+# Method names: everything a value responds to is a method of its type. A
+# getter call `.name` is a call of the method `get name` with no arguments, the
 # bracket form `[key]` a call of the method `op []`, and a call `(arguments)`
 # a call of the method `op ()`; each may be written as that method call.
 #
@@ -10,7 +10,7 @@ array.fval:
 --
 
 #
-# An accessor, and the method call it stands for.
+# A getter call, and the method call it stands for.
 #
 
 $ fvi --write-format=compact \
@@ -72,35 +72,35 @@ fvi: stdin: In method call `."get type"(...[1, 2])`: Method `."get type"()` take
 exit 1
 
 #
-# The correspondence is by name, with nothing else to it: an accessor whose
+# The correspondence is by name, with nothing else to it: a getter call whose
 # name begins with `get ` is a call of the method `get get ...`, and the
-# name of an operator method is not an accessor's.
+# name of an operator method is not a getter's.
 #
 
 $ fvi 'value."get length"' < array.fval
 --
 stderr:
-fvi: stdin: In accessor `."get length"`: Cannot get `."get length"` of a value of type `array`.
+fvi: stdin: In getter call `."get length"`: Cannot get `."get length"` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'value."op []"' < array.fval
 --
 stderr:
-fvi: stdin: In accessor `."op []"`: Cannot get `."op []"` of a value of type `array`.
+fvi: stdin: In getter call `."op []"`: Cannot get `."op []"` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'value.""' < array.fval
 --
 stderr:
-fvi: stdin: In accessor `.""`: Cannot get `.""` of a value of type `array`.
+fvi: stdin: In getter call `.""`: Cannot get `.""` of a value of type `array`.
 --
 exit 1
 
 #
 # A method the receiver's type lacks, by its name as written: the `get`
-# method of an accessor no type has, a `get` method of another type, and
+# method of a getter no type has, a `get` method of another type, and
 # names that differ from a method's by a space or by case.
 #
 
@@ -140,7 +140,7 @@ fvi: stdin: In method call `."get"()`: Cannot call `.get()` on a value of type `
 exit 1
 
 #
-# An accessor and a method are different methods, whatever their names: the
+# A getter and a method are different methods, whatever their names: the
 # method `hash` is not the method `get hash`, and the method `get length` is
 # not a method `length`.
 #
@@ -148,7 +148,7 @@ exit 1
 $ fvi 'value.hash' < array.fval
 --
 stderr:
-fvi: stdin: In accessor `.hash`: Cannot get `.hash` of a value of type `array`.
+fvi: stdin: In getter call `.hash`: Cannot get `.hash` of a value of type `array`.
 --
 exit 1
 

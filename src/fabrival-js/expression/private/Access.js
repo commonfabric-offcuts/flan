@@ -10,11 +10,11 @@ import { Spread } from '#p/Spread';
 
 /**
  * One of the forms which follow an expression and apply to its value, the
- * receiver: an accessor, holding its name; a method call, holding the method
+ * receiver: a getter call, holding its name; a method call, holding the method
  * name and its arguments; the bracket form, holding the key or index; or a
  * call, holding its arguments. Each is a call of a method, which
  * {@link #methodName} names: a method call, of the method it names; an
- * accessor `.<name>`, of the method `get <name>` with no arguments; the
+ * getter call `.<name>`, of the method `get <name>` with no arguments; the
  * bracket form, of the method `op []` with the key as its one argument,
  * which it holds as that argument; and a call, of the method `op ()` with
  * its arguments.
@@ -26,7 +26,7 @@ import { Spread } from '#p/Spread';
  * {@link Spread} at the position `argument`, which stands for the elements
  * of its array. A construction, a part, or a spread is evaluated each time
  * the instance is applied. Every instance also carries its source text, for
- * error messages. Make one with {@link Access.accessor},
+ * error messages. Make one with {@link Access.getter},
  * {@link Access.bracket}, {@link Access.call}, or {@link Access.method}.
  */
 export class Access {
@@ -36,7 +36,7 @@ export class Access {
   /** @type {string} The source text, whitespace trimmed. */
   #text;
 
-  /** @type {?string} For an accessor and a method call, the name. */
+  /** @type {?string} For a getter call and a method call, the name. */
   #name;
 
   /** @type {string} The name of the method this calls. */
@@ -79,15 +79,15 @@ export class Access {
    *
    * @param {string} kind The kind, one of {@link Access.KINDS}.
    * @param {string} text The source text.
-   * @param {?string} name For an accessor and a method call, the name.
+   * @param {?string} name For a getter call and a method call, the name.
    * @param {?Array<BaseFabricValue|Construction|Part|Spread>} args For a
    *   method call and a call, the arguments; for the bracket form, the key,
    *   as the one argument.
    */
   constructor(kind, text, name, args) {
     const isBracket = (kind === 'bracket');
-    const isNamed   = (kind === 'accessor') || (kind === 'method');
-    const hasArgs   = (kind !== 'accessor');
+    const isNamed   = (kind === 'getter') || (kind === 'method');
+    const hasArgs   = (kind !== 'getter');
     const argList   = Array.isArray(args) ? args : [];
 
     if (!Access.KINDS.includes(kind)) {
@@ -95,7 +95,7 @@ export class Access {
     } else if (typeof text !== 'string') {
       throw FabrivalArgumentError.mustBe('text', 'string');
     } else if (isNamed !== (typeof name === 'string')) {
-      throw FabrivalArgumentError.mustBe('name', 'string for `accessor` or `method`');
+      throw FabrivalArgumentError.mustBe('name', 'string for `getter` or `method`');
     } else if (hasArgs !== Array.isArray(args)) {
       throw FabrivalArgumentError.mustBe('args', 'Array for `bracket`, `call`, or `method`');
     } else if (isBracket && (argList.length !== 1)) {
@@ -132,7 +132,7 @@ export class Access {
    * @returns {ReadonlyArray<BaseFabricValue|Construction|Part|Spread>} For
    * a method call and a call, the arguments; for the bracket form, the key,
    * as the one argument.
-   * @throws {FabrivalArgumentError} Thrown if this is an accessor.
+   * @throws {FabrivalArgumentError} Thrown if this is a getter call.
    */
   get args() {
     if (this.#args === null) {
@@ -144,7 +144,7 @@ export class Access {
 
   /**
    * @returns {boolean} Whether every argument is a value, and none a
-   * construction or a part which needs evaluating (`true` for an accessor).
+   * construction or a part which needs evaluating (`true` for a getter call).
    */
   get argsAreValues() {
     return this.#argsAreValues;
@@ -206,7 +206,7 @@ export class Access {
 
   /**
    * @returns {string} What this is, in the words an error message's context
-   * uses: `accessor`, `bracket form`, `call`, or `method call`.
+   * uses: `getter call`, `bracket form`, `call`, or `method call`.
    */
   get kindName() {
     return Access.#KIND_NAMES[this.#kind];
@@ -222,7 +222,7 @@ export class Access {
 
   /**
    * @returns {string} The name of the method this calls: for a method call,
-   * its name; for an accessor, {@link Access.GETTER_PREFIX} and then its
+   * its name; for a getter call, {@link Access.GETTER_PREFIX} and then its
    * name; for the bracket form, {@link Access.BRACKET_METHOD}; for a call,
    * {@link Access.CALL_METHOD}.
    */
@@ -231,14 +231,14 @@ export class Access {
   }
 
   /**
-   * @returns {string} For an accessor and a method call, the name as
+   * @returns {string} For a getter call and a method call, the name as
    * written.
    * @throws {FabrivalArgumentError} Thrown if this is the bracket form or a
    *   call.
    */
   get name() {
     if (this.#name === null) {
-      throw FabrivalArgumentError.mustBe('access', 'accessor or method call');
+      throw FabrivalArgumentError.mustBe('access', 'getter call or method call');
     }
 
     return this.#name;
@@ -251,7 +251,7 @@ export class Access {
 
   /**
    * Gets the values of the arguments of the method this calls, for applying
-   * it: none for an accessor, and otherwise each argument as it is, if it is
+   * it: none for a getter call, and otherwise each argument as it is, if it is
    * a value, or else evaluated, left to right. A spread's value is its
    * array, in the spread's place; see {@link #spreadCount} and
    * {@link #spreadValues}.
@@ -349,23 +349,23 @@ export class Access {
   static CALL_METHOD = 'op ()';
 
   /**
-   * @type {string} What the name of the method which an accessor calls
-   * begins with, before the accessor's own name.
+   * @type {string} What the name of the method which a getter call calls
+   * begins with, before the getter call's own name.
    */
   static GETTER_PREFIX = 'get ';
 
   /** @type {ReadonlyArray<string>} The kinds. */
-  static KINDS = Object.freeze(['accessor', 'bracket', 'call', 'method']);
+  static KINDS = Object.freeze(['getter', 'bracket', 'call', 'method']);
 
   /**
    * @type {Readonly<Record<string, string>>} For each kind, its name in an
    * error message's context.
    */
   static #KIND_NAMES = Object.freeze({
-    accessor: 'accessor',
-    bracket:  'bracket form',
-    call:     'call',
-    method:   'method call'
+    getter:  'getter call',
+    bracket: 'bracket form',
+    call:    'call',
+    method:  'method call'
   });
 
   /**
@@ -384,14 +384,14 @@ export class Access {
   static #NO_VARIABLES = Object.freeze([]);
 
   /**
-   * Makes an accessor.
+   * Makes a getter call.
    *
    * @param {string} text The source text.
-   * @param {string} name The accessor name.
+   * @param {string} name The name after the dot.
    * @returns {Access} The instance.
    */
-  static accessor(text, name) {
-    return new Access('accessor', text, name, null);
+  static getter(text, name) {
+    return new Access('getter', text, name, null);
   }
 
   /**
@@ -446,12 +446,12 @@ export class Access {
    * Gets the name of the method which an instance of a kind calls.
    *
    * @param {string} kind The kind, one of {@link Access.KINDS}.
-   * @param {?string} name For an accessor and a method call, the name.
+   * @param {?string} name For a getter call and a method call, the name.
    * @returns {string} The method name.
    */
   static #methodNameOf(kind, name) {
     switch (kind) {
-      case 'accessor': {
+      case 'getter': {
         return `${Access.GETTER_PREFIX}${name}`;
       }
 

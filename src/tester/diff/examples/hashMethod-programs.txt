@@ -1,9 +1,9 @@
 #
 # Programs for checking the change that makes hashing one method,
 # `.hash(<algorithm>)`, with no default algorithm: the method is renamed, and
-# the accessor `.hash` is gone. The expected differences are in
+# the getter `hash` is gone. The expected differences are in
 # `hashMethod.txt` beside this file. The first is a control; the next two are
-# the method under its new name; then the accessor, which the build before the
+# the method under its new name; then the getter, which the build before the
 # change has and the build after it does not; then the method with no
 # argument, an error in both builds whose message changes.
 #

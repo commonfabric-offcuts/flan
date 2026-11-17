@@ -93,7 +93,7 @@ $ fvi --no-read --write-format=compact '{ a: [void, 1], b: void }'
 --
 
 #
-# The result is an ordinary record, and bracket forms and accessors apply to
+# The result is an ordinary record, and bracket forms and getter calls apply to
 # it.
 #
 

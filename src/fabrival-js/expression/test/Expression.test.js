@@ -149,7 +149,7 @@ describe('line breaks in an expression list', () => {
   test('a `(` on the line after a method name is not its call', () => {
     expect(Expression.parseList('value.hash\n(@fid1)').length).toBe(2);
     expect(() => results('value.hash // c\n(@fid1)'))
-      .toThrow('In accessor `.hash`: Cannot get `.hash` of a value of type `record`.');
+      .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `record`.');
   });
 
   test.each`
@@ -485,7 +485,7 @@ describe('evaluate()', () => {
     expect(evaluate('value[1]["x"][2]', '[null, { x: [0, 10, 20] }]').value).toBe(20n);
   });
 
-  test('yields ordinary values from accessors', () => {
+  test('yields ordinary values from getter calls', () => {
     expect(evaluate('value.tag.type', '#Abc@1(1)').string).toBe('symbol');
     expect(evaluate('value.tag.string', '#Abc@1(1)').value).toBe('Abc@1');
     expect(evaluate('value.blob.length', '#base64 [x: AAEC]').value).toBe(3n);
@@ -504,7 +504,7 @@ describe('evaluate()', () => {
   });
 
   test('names what failed in the error, with its inner whitespace', () => {
-    expect(() => evaluate('value[0].florp', '[1]')).toThrow(/In accessor `\.florp`/);
+    expect(() => evaluate('value[0].florp', '[1]')).toThrow(/In getter call `\.florp`/);
     expect(() => evaluate('value [ 5 ]', '[1]')).toThrow('In bracket form `[ 5 ]`: Index 5 out of range (length 1).');
   });
 
@@ -589,11 +589,11 @@ describe('method calls', () => {
     expect(evaluate('value."hash"(@fid1).tag', '[1]').string).toBe('fid1');
     expect(evaluate('value."hash"(@fid1).type', '[1]').string).toBe('hash');
     expect(() => evaluate('value."constructor"', '[1]'))
-      .toThrow('In accessor `."constructor"`: Cannot get `.constructor` of a value of type `array`.');
+      .toThrow('In getter call `."constructor"`: Cannot get `.constructor` of a value of type `array`.');
     expect(() => evaluate('value."op []"', '[1]'))
-      .toThrow('In accessor `."op []"`: Cannot get `."op []"` of a value of type `array`.');
+      .toThrow('In getter call `."op []"`: Cannot get `."op []"` of a value of type `array`.');
     expect(() => evaluate('value."no such"', '[1]'))
-      .toThrow('In accessor `."no such"`: Cannot get `."no such"` of a value of type `array`.');
+      .toThrow('In getter call `."no such"`: Cannot get `."no such"` of a value of type `array`.');
     expect(() => evaluate('value."op []"(1)', '1'))
       .toThrow('In method call `."op []"(1)`: Cannot call `."op []"()` on a value of type `int`.');
     expect(() => evaluate('value."op []"(1, 2)', '[1]'))
@@ -606,13 +606,13 @@ describe('method calls', () => {
       .toThrow(FabrivalSyntaxError);
   });
 
-  test('an accessor is a call of the method `get <name>`', () => {
+  test('a getter call is a call of the method `get <name>`', () => {
     expect(evaluate('value."get length"()', '[1, 2]').value).toBe(2n);
     expect(evaluate('value."get type"()', '[1, 2]').string).toBe('array');
     expect(evaluate('value."get length"()."get type"()', '"x"').string)
       .toBe('int');
     expect(() => evaluate('value."get length"', '[1]'))
-      .toThrow('In accessor `."get length"`: Cannot get `."get length"` of a value of type `array`.');
+      .toThrow('In getter call `."get length"`: Cannot get `."get length"` of a value of type `array`.');
     expect(() => evaluate('value."get length"(1)', '[1]'))
       .toThrow('In method call `."get length"(1)`: Method `."get length"()` takes 0 arguments; got 1.');
     expect(() => evaluate('value."get bogus"()', '[1]'))
@@ -621,7 +621,7 @@ describe('method calls', () => {
 
   test('a method and a `get` method of the same name are different methods', () => {
     expect(() => evaluate('value.hash', '[1]'))
-      .toThrow('In accessor `.hash`: Cannot get `.hash` of a value of type `array`.');
+      .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `array`.');
     expect(() => evaluate('value."get hash"()', '[1]'))
       .toThrow('In method call `."get hash"()`: Cannot call `."get hash"()` on a value of type `array`.');
     expect(() => evaluate('value.length()', '[1]'))
@@ -657,7 +657,7 @@ describe('method calls', () => {
     const name = 'n'.repeat(100);
 
     expect(() => evaluate(`value.${name}`, '[1]'))
-      .toThrow(`In accessor \`.${name}\`: Cannot get \`.${name}\` of a value of type \`array\`.`);
+      .toThrow(`In getter call \`.${name}\`: Cannot get \`.${name}\` of a value of type \`array\`.`);
     expect(() => evaluate(`value.${name}()`, '[1]'))
       .toThrow(`In method call \`.${name}()\`: Cannot call \`.${name}()\` on a value of type \`array\`.`);
     expect(() => Expression.parse(`value.${name}n`))
@@ -692,11 +692,11 @@ describe('method calls', () => {
 
   test.each`
     text              | message
-    ${'value.a_b'}    | ${'In accessor `.a_b`: Cannot get `.a_b` of a value of type `array`.'}
-    ${'value._'}      | ${'In accessor `._`: Cannot get `._` of a value of type `array`.'}
+    ${'value.a_b'}    | ${'In getter call `.a_b`: Cannot get `.a_b` of a value of type `array`.'}
+    ${'value._'}      | ${'In getter call `._`: Cannot get `._` of a value of type `array`.'}
     ${'value._x()'}   | ${'In method call `._x()`: Cannot call `._x()` on a value of type `array`.'}
-    ${'value.__proto__'} | ${'In accessor `.__proto__`: Cannot get `.__proto__` of a value of type `array`.'}
-  `('an accessor or method name with `_` in it is a name like any other: $text', ({ text, message }) => {
+    ${'value.__proto__'} | ${'In getter call `.__proto__`: Cannot get `.__proto__` of a value of type `array`.'}
+  `('a name with `_` in it, in a getter call or a method call, is a name like any other: $text', ({ text, message }) => {
     expect(() => evaluate(text, '[1]')).toThrow(message);
   });
 
@@ -704,7 +704,7 @@ describe('method calls', () => {
     expect(() => evaluate('value.length()', '[1]'))
       .toThrow('In method call `.length()`: Cannot call `.length()` on a value of type `array`.');
     expect(() => evaluate('value.hash', '[1]'))
-      .toThrow('In accessor `.hash`: Cannot get `.hash` of a value of type `array`.');
+      .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `array`.');
     expect(() => evaluate('value.bogus()', '1'))
       .toThrow('In method call `.bogus()`: Cannot call `.bogus()` on a value of type `int`.');
     expect(() => evaluate('value.hash()', '[1]'))
@@ -863,8 +863,8 @@ describe('calls', () => {
     ${'pair([value[5]], 1)'} | ${'In call `([value[5]], 1)`: In array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length 3).'}
     ${'pair(...1)'}         | ${'In call `(...1)`: In argument spread `...1`: Argument spread must be a value of type `array`; got `int`.'}
     ${'pair(...[1, void])'} | ${'In call `(...[1, void])`: In argument spread `...[1, void]`: Argument spread must not have holes; index 1 is a hole.'}
-    ${'pair(1, 2).pair'}    | ${'In accessor `.pair`: Cannot get `.pair` of a value of type `array`.'}
-    ${'pair.length'}        | ${'In accessor `.length`: Cannot get `.length` of a value of type `function`.'}
+    ${'pair(1, 2).pair'}    | ${'In getter call `.pair`: Cannot get `.pair` of a value of type `array`.'}
+    ${'pair.length'}        | ${'In getter call `.length`: Cannot get `.length` of a value of type `function`.'}
     ${'pair[0]'}            | ${'In bracket form `[0]`: Cannot index a value of type `function`.'}
   `('reports $message for $text', ({ text, message }) => {
     expect(() => run(text)).toThrow(FabrivalRuntimeError);
@@ -1117,7 +1117,7 @@ describe('arguments and keys', () => {
 });
 
 describe('`.hash`', () => {
-  test('is a method, with no accessor of the name and no default algorithm', () => {
+  test('is a method, with no getter of the name and no default algorithm', () => {
     const value = Fval1Parser.parseOne('{ a: [1, "two"] }');
     const want  = value.hash('fid1');
 
@@ -1128,7 +1128,7 @@ describe('`.hash`', () => {
     expect(evaluate('value.hash(@fid1).hash(@fid1)', '1')
       .equals(Fval1Parser.parseOne('1').hash('fid1').hash('fid1'))).toBe(true);
     expect(() => evaluate('value.hash', '[1]'))
-      .toThrow('In accessor `.hash`: Cannot get `.hash` of a value of type `array`.');
+      .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `array`.');
     expect(() => evaluate('value.hash()', '[1]'))
       .toThrow('In method call `.hash()`: Method `.hash()` takes 1 argument; got 0.');
   });

@@ -28,7 +28,7 @@ Contents:
 ## Values
 
 * Every value has exactly one type, one of those listed below, and the
-  accessor `.type` names it.
+  getter call `.type` names it.
 * A value is a tree. An `array`, a `record`, or an `instance` contains other
   values, which may contain values in turn; nothing contains itself.
 * A value is its content, and nothing else. Two texts with the same content,
@@ -191,7 +191,7 @@ component ::= identifier
   version. FVAL1 cannot write a value with such a tag, and the
   [`debug` form](../formats/debug.md) can.
 
-A tag's text is the string of the [`symbol`](symbol.md) that the accessor
+A tag's text is the string of the [`symbol`](symbol.md) that the getter call
 `.tag` yields, and a symbol whose string is a tag is written unquoted:
 `@Donut@2`, `@fid1`.
 
@@ -246,9 +246,9 @@ alone, and treats a tag that departs from a convention like any other.
 [Flan](../flan/README.md) reaches into a value by calling a **method** of
 the value's type, written after an expression and applying to its value: a
 method call (`.name(arguments)`), or one of the forms that stand for one, an
-accessor (`.name`), the bracket form (`[key]`), or a call (`(arguments)`).
+getter call (`.name`), the bracket form (`[key]`), or a call (`(arguments)`).
 FVAL1 has none of them. Everything a value responds to is a method, and the
-form says which: an accessor `.name` calls the method `get name`, the
+form says which: a getter call `.name` calls the method `get name`, the
 bracket form the method `op []`, and a call the method `op ()`, as Flan's
 [core syntax](../flan/README.md#core-syntax-and-transformations) defines.
 
@@ -266,7 +266,7 @@ means the same wherever it applies:
   has a variable number of them, ordered or not: a record, an array, a
   string, or a `blob`.
 * `.tag` and `.payload` are the parts of an instance, and the other types
-  that have parts get them through accessors named for the parts (a `hash`'s
+  that have parts get them through getters named for the parts (a `hash`'s
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s
   `.string`).
 

@@ -7,7 +7,7 @@ import { FabrivalError } from '#x/FabrivalError';
 
 /**
  * Error reported when an expression cannot be evaluated against a value: a
- * key or index that does not exist, or an accessor the value does not have.
+ * key or index that does not exist, or a getter the value does not have.
  * Construct instances with the static factories, one per situation.
  */
 export class FabrivalRuntimeError extends FabrivalError {
@@ -52,10 +52,10 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A runtime error which occurred while applying an accessor, a method
+   * A runtime error which occurred while applying a getter call, a method
    * call, a bracket form, or a call of an expression, wrapped to say which.
    *
-   * @param {string} kindName What it is, in words: `accessor`, `method
+   * @param {string} kindName What it is, in words: `getter call`, `method
    *   call`, `bracket form`, or `call`.
    * @param {string} text Its source text.
    * @param {FabrivalRuntimeError} cause The underlying error.
@@ -484,13 +484,13 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * An accessor which the value's type does not have.
+   * A getter call whose getter the value's type does not have.
    *
-   * @param {string} name The accessor name, without the dot.
+   * @param {string} name The name in the getter call, without the dot.
    * @param {string} typeName The value's type name.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static unsupportedAccessor(name, typeName) {
+  static unsupportedGetter(name, typeName) {
     return new FabrivalRuntimeError(`Cannot get \`.${name}\` of a value of type \`${typeName}\`.`);
   }
 

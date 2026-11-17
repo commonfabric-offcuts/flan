@@ -31,28 +31,28 @@ $ fvi --write-format=compact 'value.tag.string; value.tag.string.type' \
 $ fvi value.length < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.length`: Cannot get `.length` of a value of type `hash`.
+fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `hash`.
 --
 exit 1
 
 $ fvi value.size < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.size`: Cannot get `.size` of a value of type `hash`.
+fvi: stdin: In getter call `.size`: Cannot get `.size` of a value of type `hash`.
 --
 exit 1
 
 $ fvi value.payload < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.payload`: Cannot get `.payload` of a value of type `hash`.
+fvi: stdin: In getter call `.payload`: Cannot get `.payload` of a value of type `hash`.
 --
 exit 1
 
 $ fvi value.string < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.string`: Cannot get `.string` of a value of type `hash`.
+fvi: stdin: In getter call `.string`: Cannot get `.string` of a value of type `hash`.
 --
 exit 1
 
@@ -73,7 +73,7 @@ exit 1
 $ fvi value.blob.tag < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.tag`: Cannot get `.tag` of a value of type `blob`.
+fvi: stdin: In getter call `.tag`: Cannot get `.tag` of a value of type `blob`.
 --
 exit 1
 

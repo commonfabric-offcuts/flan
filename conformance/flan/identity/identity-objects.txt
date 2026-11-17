@@ -68,20 +68,20 @@ $ fvi --no-read --write-format=compact 'iota().sequence'
 --
 
 #
-# The accessors the two types do not have.
+# The getters the two types do not have.
 #
 
 $ fvi --no-read 'iota().iota'
 --
 stderr:
-fvi: In accessor `.iota`: Cannot get `.iota` of a value of type `iota`.
+fvi: In getter call `.iota`: Cannot get `.iota` of a value of type `iota`.
 --
 exit 1
 
 $ fvi --no-read 'iota().name'
 --
 stderr:
-fvi: In accessor `.name`: Cannot get `.name` of a value of type `iota`.
+fvi: In getter call `.name`: Cannot get `.name` of a value of type `iota`.
 --
 exit 1
 
@@ -95,14 +95,14 @@ exit 1
 $ fvi --no-read 'iota.sequence'
 --
 stderr:
-fvi: In accessor `.sequence`: Cannot get `.sequence` of a value of type `function`.
+fvi: In getter call `.sequence`: Cannot get `.sequence` of a value of type `function`.
 --
 exit 1
 
 $ fvi --no-read 'iota.length'
 --
 stderr:
-fvi: In accessor `.length`: Cannot get `.length` of a value of type `function`.
+fvi: In getter call `.length`: Cannot get `.length` of a value of type `function`.
 --
 exit 1
 

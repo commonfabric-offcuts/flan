@@ -10,13 +10,13 @@ expression is a variable (an identifier the environment must bind), a literal
 with no format prefix), a construction (a compound literal with expressions,
 `Part`s, at some of its positions, or with `void` entries or `Spread` entries,
 built anew by each evaluation), or a parenthesized expression; or an
-expression followed by an accessor, a method call, a bracket form, or a call
+expression followed by a getter call, a method call, a bracket form, or a call
 (each an `Access`, private), which applies to that expression's value;
 `freeVariables` lists the names an expression refers to. The syntax is the
 method call (`.name(args)`, with `name` an identifier or a string and each
 argument an expression) plus the forms defined by rewriting into it, which the
-runtime treats exactly so, each as a call of its method: the accessor `a.name`
-is `a."get name"()`; `a[k]` is `a."op []"(k)`, its key read and evaluated as
+runtime treats exactly so, each as a call of its method: the getter call
+`a.name` is `a."get name"()`; `a[k]` is `a."op []"(k)`, its key read and evaluated as
 the one argument of that method call; and `f(x)` is `f."op ()"(x)`, the method
 a `function` value has. An argument that is anything
 but a literal is a `Part` (private) of the `Access`, as an expression in a

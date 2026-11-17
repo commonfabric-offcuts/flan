@@ -160,7 +160,7 @@ exit 1
 $ fvi '{ ...value["r"].x }' < values.fval
 --
 stderr:
-fvi: stdin: In record spread `...value["r"].x`: In accessor `.x`: Cannot get `.x` of a value of type `record`.
+fvi: stdin: In record spread `...value["r"].x`: In getter call `.x`: Cannot get `.x` of a value of type `record`.
 --
 exit 1
 

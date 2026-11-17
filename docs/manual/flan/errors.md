@@ -416,14 +416,14 @@ line.
 ## Runtime errors
 
 A runtime error arises while evaluating an [expression](./README.md) in an
-environment. Evaluation stops at the first accessor, method call, bracket
+environment. Evaluation stops at the first getter call, method call, bracket
 form, or call that fails, and the message names it:
 
 ```
 In <form> `<text>`: <message>
 ```
 
-`<form>` is `accessor`, `method call`, `bracket form`, or `call`, and
+`<form>` is `getter call`, `method call`, `bracket form`, or `call`, and
 `<text>` is the source text of the one that failed (such as `.length`;
 `.hash(@fid1)`, the whole method call as written; `[5]` or `["x"]`; or `(1)`,
 a call with its arguments) with any whitespace around it removed. `<message>`
@@ -473,10 +473,10 @@ array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length
 
 ### Runtime error catalog
 
-* `Cannot get `.<name>` of a value of type `<type>`.` -- An accessor on a
+* `Cannot get `.<name>` of a value of type `<type>`.` -- A getter call on a
   value whose type has no getter of that `<name>`: the method `get <name>`
-  is not one of its methods, reported in words for an accessor. (There is no
-  separate notion of a name being "not an accessor at all": a getter exists
+  is not one of its methods, reported in words for a getter call. (There is no
+  separate notion of a name being "not a getter at all": a getter exists
   only as a type's method, so `.bogus` and `.length` on an `int` are the same
   error. The same method call written `."get <name>"()` reports the method
   entry below instead.) In this and the method entries, `<name>` is written
@@ -498,8 +498,8 @@ array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length
 * `No such key: `<key>`.` -- A string key not present in the record.
 * `Cannot call `.<name>()` on a value of type `<type>`.` -- A method call
   whose `<name>` is not a method the value's type has. (A method exists only
-  as a type's method, under its whole name: an accessor's name in a method
-  call, such as `.length()`, is this error, since the type's method is
+  as a type's method, under its whole name: a method call with the name from
+  a getter call, such as `.length()`, is this error, since the type's method is
   `get length`.)
 * `Cannot call a value of type `<type>`.` -- A call of a value whose
   type cannot be called: the method `op ()` is not one of its methods,

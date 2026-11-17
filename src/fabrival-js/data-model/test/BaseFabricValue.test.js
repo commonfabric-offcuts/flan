@@ -71,7 +71,7 @@ describe('BaseFabricValue', () => {
     expect(str('\u{6f22}')['_model_get displayWidth']().value).toBe(2n);
   });
 
-  test('unsupported model accessors throw runtime errors', () => {
+  test('unsupported model getters throw runtime errors', () => {
     const cases = [
       [int(1),   ['blob', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']],
       [str('x'), ['blob', 'payload', 'string', 'tag', 'value']],
@@ -92,7 +92,7 @@ describe('BaseFabricValue', () => {
     }
   });
 
-  test('every `get` method a class defines is reachable as that accessor', () => {
+  test('every `get` method a class defines is reachable as that getter call', () => {
     // Derived from the classes, not from a list: whatever members named
     // `_model_get <name>` a value's class (or its ancestors) define, `.name`
     // reaches, and so does the method call `."get <name>"()`.
@@ -127,7 +127,7 @@ describe('BaseFabricValue', () => {
     }
   });
 
-  test('host-object members are not accessors', () => {
+  test('host-object members are not getters', () => {
     const value = parse('[1]');
 
     for (const name of ['constructor', 'toString', 'hasOwnProperty', 'valueOf', 'length', 'elements', '__proto__', '_impl_typeName']) {
@@ -249,7 +249,7 @@ describe('singletons and constructors', () => {
     expect(blob.size).toBe(3);
   });
 
-  test('model accessors yield values; implementation getters yield JS', () => {
+  test('model getters yield values; implementation getters yield JS', () => {
     const instance = parse('#Donut@2 { filled: false }');
     expect(instance['_model_get tag']()).toBeInstanceOf(FabricSymbol);
     expect(instance['_model_get tag']().string).toBe('Donut@2');
@@ -322,7 +322,7 @@ describe('methods', () => {
     expect(Expression.parse('value.hash(@fid1)').evaluate(env(value))
       .equals(Fid1.hash(value))).toBe(true);
     expect(() => Expression.parse('value.hash').evaluate(env(value)))
-      .toThrow('In accessor `.hash`: Cannot get `.hash` of a value of type `int`.');
+      .toThrow('In getter call `.hash`: Cannot get `.hash` of a value of type `int`.');
   });
 
   test('`_model_hash()` checks its argument, then hashes', () => {

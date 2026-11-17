@@ -40,7 +40,7 @@ exit 1
 $ fvi value.tag < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.tag`: Cannot get `.tag` of a value of type `blob`.
+fvi: stdin: In getter call `.tag`: Cannot get `.tag` of a value of type `blob`.
 --
 exit 1
 

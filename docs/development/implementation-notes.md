@@ -10,14 +10,14 @@ its own class, inheriting from a common base; it does not "pun" types onto the h
 language's native types even where they line up (JS `bigint` for integers, and
 so on). Each method from the manual is a member of the value class: the
 type's table of methods is its class's members, one per method, whatever form
-calls the method (a method call, an accessor, the bracket form, or a call).
+calls the method (a method call, a getter call, the bracket form, or a call).
 A method's results are themselves values, so `.length` yields an `int` value,
 `.type` and `.tag` symbol values, and so on.
 
 The table of methods lives in its own namespace, the model protocol, separate
 from the implementation's own API: in JS a method is the member named
-`_model_` and then the method's name (the accessor `.length` calls the method
-`get length`, the member `['_model_get length']()`; the bracket form calls
+`_model_` and then the method's name (the getter call `.length` calls the
+method `get length`, the member `['_model_get length']()`; the bracket form calls
 `op []`, the member `['_model_op []']()`), read only by the language runtime,
 while plain-named members (`length`, `tag`, `value`, and so on) are for the
 implementation and return host-language values. The mapping from Flan's
@@ -195,7 +195,7 @@ Lexical points worth knowing when writing another implementation:
   place is keyed by the token's position, so a peek and the read after it
   scan the token alike, and it lasts for that one token: the value after a
   key's `:` is read as usual. Elsewhere a `.` after a word is its own token,
-  as in an expression's accessor.
+  as in an expression's getter call.
 * A keyword followed directly by word characters (`truefalse`, `true_`) is one
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is

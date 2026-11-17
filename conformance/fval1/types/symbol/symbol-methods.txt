@@ -18,14 +18,14 @@ $ fvi --write-format=compact 'value.type; value.string' < value-1.fval
 $ fvi value.length < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.length`: Cannot get `.length` of a value of type `symbol`.
+fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `symbol`.
 --
 exit 1
 
 $ fvi value.size < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.size`: Cannot get `.size` of a value of type `symbol`.
+fvi: stdin: In getter call `.size`: Cannot get `.size` of a value of type `symbol`.
 --
 exit 1
 
@@ -39,7 +39,7 @@ exit 1
 $ fvi value.payload < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.payload`: Cannot get `.payload` of a value of type `symbol`.
+fvi: stdin: In getter call `.payload`: Cannot get `.payload` of a value of type `symbol`.
 --
 exit 1
 

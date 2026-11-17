@@ -1,0 +1,29 @@
+#
+# Programs for checking the change that names the form `.name` a getter call
+# in a runtime error's context. The expected differences are in
+# `getterCalls.txt` beside this file. The first is a control; then a getter
+# call which fails on most values, alone, inside a method call's argument,
+# inside a bracket form's key, and inside a construction; then one written
+# with whitespace and one with a quoted name; then a method call, a bracket
+# form, and a call which fail, whose contexts do not change.
+#
+
+value.type
+
+value.florp
+
+value.hash(value.florp)
+
+value[value.florp]
+
+[value.florp, { a: value.florp }]
+
+value . florp
+
+value."no such"
+
+value.florp(1)
+
+value[0]
+
+value(1)

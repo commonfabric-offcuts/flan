@@ -28,7 +28,7 @@ indices.
 
 A `FabricBlob` is immutable because nothing outside it can reach the array
 that holds its bytes: the constructor copies the array it is given, and
-every ordinary accessor copies out (`value`, `copyInto()`). Two named
+every ordinary way of reading it copies out (`value`, `copyInto()`). Two named
 exceptions skip a copy. `FabricBlob._unsafe_adoptBuffer()` adopts a buffer its
 caller hands over, taking over the array's `ArrayBuffer` and so detaching the
 caller's array (and any other view of that `ArrayBuffer`), so the caller must

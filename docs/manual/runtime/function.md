@@ -3,7 +3,7 @@ Runtime library: `function`
 
 A `function` is a value that can be called: `f(1, 2)` calls the function
 `f` with two arguments and yields its result (see
-[calls](../flan/README.md#accessors-method-calls-bracket-forms-and-calls)).
+[calls](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)).
 The functions there are today are the built-in ones, which the
 [standard global environment](./README.md#the-standard-global-environment)
 binds.

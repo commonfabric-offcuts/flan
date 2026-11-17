@@ -27,7 +27,7 @@ convention (see [the `core.`
 namespace](../data-model/instance.md#the-core-namespace)), and whose payload is
 a record of what it describes. It is an instance so that it
 needs no type of its own: `.type` is `@instance`, and `.tag` and `.payload`
-work as for any instance. Each page here also names shortcut accessors for the
+work as for any instance. Each page here also names shortcut getters for the
 payload's fields.
 
 Being an instance, a runtime value is hashed and compared like any other: it has

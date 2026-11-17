@@ -74,7 +74,7 @@ exit 1
 $ fvi '{ a: (value.x) }' < value.fval
 --
 stderr:
-fvi: stdin: In record value `(value.x)`: In accessor `.x`: Cannot get `.x` of a value of type `array`.
+fvi: stdin: In record value `(value.x)`: In getter call `.x`: Cannot get `.x` of a value of type `array`.
 --
 exit 1
 

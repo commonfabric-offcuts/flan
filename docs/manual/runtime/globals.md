@@ -38,7 +38,7 @@ to it, written the same way in the `debug` form, and with the same hash.
 ## Methods
 
 Beyond an instance's `.type`, `.tag`, and `.payload`, a `globals` has a
-shortcut accessor for each payload field:
+shortcut getter for each payload field:
 
 * `.args` -- The same as `.payload["args"]`.
 * `.argv` -- The same as `.payload["argv"]`.

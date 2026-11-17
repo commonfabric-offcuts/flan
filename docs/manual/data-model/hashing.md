@@ -21,7 +21,7 @@ One method exposes hashing, and every type supports it:
 
 * `.hash(<algorithm>)` -- Computes the value's hash with the named
   algorithm, a
-  [method call](../flan/README.md#accessors-method-calls-bracket-forms-and-calls)
+  [method call](../flan/README.md#getter-calls-method-calls-bracket-forms-and-calls)
   whose one argument is a [`symbol`](./symbol.md) whose string is the algorithm's name, as in
   `.hash(@fid1)`. The result is a `hash` whose
   tag is that symbol and whose payload is the digest. A name that is not an

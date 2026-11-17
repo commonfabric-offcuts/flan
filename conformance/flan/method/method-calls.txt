@@ -54,7 +54,7 @@ exit 1
 $ fvi value.hash < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.hash`: Cannot get `.hash` of a value of type `array`.
+fvi: stdin: In getter call `.hash`: Cannot get `.hash` of a value of type `array`.
 --
 exit 1
 
@@ -237,9 +237,9 @@ $ fvi --write-format=compact \
 --
 
 #
-# Resolution: an accessor or method exists only as a value's type's. A name a
-# type lacks is the same error whether or not any other type has it, and a
-# host-language member of the implementation is not an accessor.
+# Resolution: a method, a getter included, exists only as a value's type's. A
+# name a type lacks is the same error whether or not any other type has it,
+# and a host-language member of the implementation is not a getter.
 #
 
 value-9.fval:
@@ -249,7 +249,7 @@ value-9.fval:
 $ fvi value.constructor < value-9.fval
 --
 stderr:
-fvi: stdin: In accessor `.constructor`: Cannot get `.constructor` of a value of type `array`.
+fvi: stdin: In getter call `.constructor`: Cannot get `.constructor` of a value of type `array`.
 --
 exit 1
 
@@ -270,7 +270,7 @@ exit 1
 $ fvi value.bogus < value-9.fval
 --
 stderr:
-fvi: stdin: In accessor `.bogus`: Cannot get `.bogus` of a value of type `array`.
+fvi: stdin: In getter call `.bogus`: Cannot get `.bogus` of a value of type `array`.
 --
 exit 1
 
@@ -301,21 +301,21 @@ $ fvi --write-format=compact 'value."op []"(0); value[0]; value."length"; value.
 $ fvi 'value."constructor"' < value-10.fval
 --
 stderr:
-fvi: stdin: In accessor `."constructor"`: Cannot get `.constructor` of a value of type `array`.
+fvi: stdin: In getter call `."constructor"`: Cannot get `.constructor` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'value."op []"' < value-10.fval
 --
 stderr:
-fvi: stdin: In accessor `."op []"`: Cannot get `."op []"` of a value of type `array`.
+fvi: stdin: In getter call `."op []"`: Cannot get `."op []"` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'value."no such"' < value-10.fval
 --
 stderr:
-fvi: stdin: In accessor `."no such"`: Cannot get `."no such"` of a value of type `array`.
+fvi: stdin: In getter call `."no such"`: Cannot get `."no such"` of a value of type `array`.
 --
 exit 1
 

@@ -142,7 +142,7 @@ export class LangValueParser extends BaseValueParser {
 
   /**
    * Continues a literal value, or a parenthesized expression, at an array
-   * element or a record value with the accessors, method calls, bracket
+   * element or a record value with the getter calls, method calls, bracket
    * forms, and calls that follow it, which make it an expression beginning
    * with that value or expression, as a {@link Part} at that position. The
    * token after it (which the base class has read) must begin one of those;

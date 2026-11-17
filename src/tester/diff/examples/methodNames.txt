@@ -1,6 +1,6 @@
 #
 # Expected differences for making everything a value responds to a method of
-# its type: an accessor `.name` is a call of the method `get name`, the
+# its type: a getter call `.name` is a call of the method `get name`, the
 # bracket form a call of the method `op []`, and a call a call of the method
 # `op ()`. Run against the build before the change, on the suite of either
 # tree, with the programs beside this file:

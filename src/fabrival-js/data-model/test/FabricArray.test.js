@@ -250,7 +250,7 @@ describe('equality', () => {
   });
 });
 
-describe('accessors', () => {
+describe('getters', () => {
   test('`[i]` gets an element, and throws a runtime error for a hole or an index out of range', () => {
     const array = build({ holes: 2 }, str('x'), { holes: 1 });
 

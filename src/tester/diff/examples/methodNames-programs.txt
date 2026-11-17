@@ -1,10 +1,10 @@
 #
 # Programs for checking the change that makes everything a value responds to
-# a method of its type: an accessor `.name` is a call of the method
+# a method of its type: a getter call `.name` is a call of the method
 # `get name`, the bracket form a call of the method `op []`, and a call a
 # call of the method `op ()`. The expected differences are in
 # `methodNames.txt` beside this file. The first three are controls, an
-# accessor, a bracket form, and a call; the next three are the same written
+# getter call, a bracket form, and a call; the next three are the same written
 # as the method calls they stand for; then a getter given an argument; then
 # a spread in a bracket form, a syntax error whose message names the method.
 #

@@ -154,7 +154,7 @@ describe('FabricGlobals', () => {
     expect(asParsed.equals(a)).toBe(true);
   });
 
-  test('has the instance accessors and the three shortcuts, no others', () => {
+  test('has the instance getters and the three shortcuts, no others', () => {
     const globals = FabricGlobals.from(plain());
     const env     = Environment.EMPTY.with('globals', globals);
     const run     = (text) => Expression.parse(text).evaluate(env);

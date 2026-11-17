@@ -20,7 +20,7 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   manual defines them: for each method the type has, a member named
  *   `_model_` and then the method's name, which is a JS method. A method's
  *   name is any text, so most of these members have computed names: the
- *   method `get length`, which the accessor `.length` calls, is the member
+ *   method `get length`, which the getter call `.length` calls, is the member
  *   `['_model_get length']()`; the method `op []`, which the bracket form
  *   calls, is `['_model_op []'](key)`; and the method `hash` is
  *   `_model_hash(algorithm)`. Every one of them takes `FabricValue`s and

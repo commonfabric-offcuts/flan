@@ -1,8 +1,8 @@
 #
 # Programs for checking the change that names what a runtime error's context
-# is: an accessor, a method call, a bracket form, or a call. The expected
+# is: a getter call, a method call, a bracket form, or a call. The expected
 # differences are in `formContexts.txt` beside this file. The first is a
-# control; then an accessor, a method call, a bracket form, and a call which
+# control; then a getter call, a method call, a bracket form, and a call which
 # fail on most values, each alone, then one inside another's argument or key
 # and inside a construction; then a method call written with whitespace and
 # with a quoted name; then a spread in a bracket form, a syntax error whose

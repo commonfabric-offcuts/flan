@@ -28,14 +28,14 @@ exit 1
 $ fvi value.length < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.length`: Cannot get `.length` of a value of type `record`.
+fvi: stdin: In getter call `.length`: Cannot get `.length` of a value of type `record`.
 --
 exit 1
 
 $ fvi value.tag < value-1.fval
 --
 stderr:
-fvi: stdin: In accessor `.tag`: Cannot get `.tag` of a value of type `record`.
+fvi: stdin: In getter call `.tag`: Cannot get `.tag` of a value of type `record`.
 --
 exit 1
 

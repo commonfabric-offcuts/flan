@@ -432,7 +432,7 @@ Any other variable in the expression list is a usage error, ``Unbound variable:
 `<name>`.``, naming the first such variable in the order written and found
 before any input is read. Passing no expression argument is the same as just
 passing `value`, which is why the examples above simply echo their input back in
-canonical form. Flan itself (variables, literals, accessors, method calls,
+canonical form. Flan itself (variables, literals, getter calls, method calls,
 bracket forms, and calls, and what each yields) is specified in the
 [Flan](../flan/README.md) page, and each type's page in the
 [data model](../data-model/README.md) chapter lists the methods that type
@@ -457,9 +457,9 @@ the expression and then its arguments, even if it begins with `--`. (Only
 arguments beginning with `--` are options, so a negative number such as
 `(-42).type` needs no `--`; it is there for shell users who expect it.)
 
-An expression that fails on a value (a missing key, an index out of range, an
-accessor the value doesn't support) is an error for that value, and processing
-stops there: with a list, the results of the expressions before it in the list
+An expression that fails on a value (a missing key, an index out of range, a
+getter the value's type doesn't have) is an error for that value, and
+processing stops there: with a list, the results of the expressions before it in the list
 are written, and nothing after. An expression list that does not parse, in any
 of its expressions, is a usage error, found before any input is read.
 
@@ -866,7 +866,7 @@ fvi: <source>: In <form> `<text>`: <message>   (a runtime error)
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
 `--read-value #<N>` for the N-th `--read-value` option; with `--no-read` there
 is no source, and the runtime-error form is `fvi: In <form> ...` with no
-`<source>:` part. `<form>` is `accessor`, `method call`, `bracket form`, or
+`<source>:` part. `<form>` is `getter call`, `method call`, `bracket form`, or
 `call`. A runtime error in an expression of a construction begins
 ``In <part> `<text>`:`` where the other begins ``In <form> `<text>`:``. The
 rest is the error's message, which the manual's [errors page](../flan/errors.md)

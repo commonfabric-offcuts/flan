@@ -2,7 +2,8 @@
 # Arguments and keys: each of a method call's arguments, and a bracket form's
 # key, is an expression, written as it stands. A word there is a variable, in
 # brackets as among a method call's arguments; a literal there may have
-# accessors and bracket forms applied; and parentheses are allowed, not needed.
+# getter calls and bracket forms applied; and parentheses are allowed, not
+# needed.
 #
 
 value.fval:
@@ -63,7 +64,7 @@ $ fvi --write-format=compact 'value["items"][0]; value["items"][2]' \
 --
 
 #
-# Method arguments: accessors and bracket forms on a variable and on a
+# Method arguments: getter calls and bracket forms on a variable and on a
 # literal, a construction, a parenthesized expression, and a nested call.
 #
 
