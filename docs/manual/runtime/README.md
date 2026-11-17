@@ -120,4 +120,6 @@ differs where data is required:
 * It has no syntax: a program gets one from the environment or from a call.
 * The [`fid1`](../data-model/hashing.md#the-fid1-algorithm) hash algorithm
   hashes data, so hashing an identity-bearing object with it, or a value
-  with one inside, is a runtime error.
+  with one inside, is a runtime error. The
+  [`flan`](../data-model/hashing.md#the-flan-algorithm) algorithm hashes
+  one, by its sequence number.

@@ -4,8 +4,11 @@ Hashing
 Every value has a hash: a [`hash`](./hash.md) value which identifies it by
 content. Two values that are equal have the same hash, whatever their source
 text looked like, and a hash depends on nothing but the value. Flan defines
-two hash algorithms: `fid1`, which hashes every value, and `sha256`, which
-hashes a [`blob`](./blob.md) value's content alone.
+three hash algorithms: `fid1`, which hashes every value of the data model;
+`flan`, which hashes those and the
+[identity-bearing objects](../runtime/README.md#identity-bearing-objects) of
+the runtime library as well; and `sha256`, which hashes a
+[`blob`](./blob.md) value's content alone.
 
 ```
 $ fvi 'value.hash(@fid1)' <<<'{ a: 1, b: "two" }'
@@ -123,8 +126,19 @@ Details the table abbreviates:
   `#Map@1 []` is `12 24 05 4d 61 70 40 31 10 00`, with no `2a`.
 
 The format's cycle references (section 4.19) and refusals (section 8) do not
-arise: a value in this language is a tree. Every value it can represent has a
-`fid1` hash.
+arise: a value in this language is a tree. Every value of the data model has
+a `fid1` hash.
+
+`fid1` hashes data. An
+[identity-bearing object](../runtime/README.md#identity-bearing-objects) is
+not data and has no row above, so hashing one with `fid1`, or a value with
+one anywhere inside it, is a runtime error naming the object's type; [the
+`flan` algorithm](#the-flan-algorithm) hashes those.
+
+```
+$ fvi --no-read '[1, { a: iota() }].hash(@fid1)'
+fvi: In step `.hash(@fid1)`: Cannot hash a value of type `iota` with `fid1`.
+```
 
 ### FVAL1 forms and the stream
 
@@ -201,6 +215,55 @@ every entry of the format's own fixture (`conformance/labs/hashFixture/`),
 and the reference implementation's unit tests check the byte streams of the
 format's section 7 examples.
 
+## The `flan` algorithm
+
+`flan` hashes every value Flan has: data, an identity-bearing object, and a
+value with identity-bearing objects inside it. Its result is a `hash` tagged
+`flan` with a 32-byte payload, the SHA-256 digest (FIPS 180-4) of this byte
+stream:
+
+1. The five bytes `66 6c 61 6e 3a`, which are `flan:` in ASCII.
+2. The value's stream as [`fid1`](#the-fid1-algorithm) defines it, with two
+   more rows in its table of types:
+
+| Type       | Tag byte | Payload                                              |
+|:-----------|:---------|:-----------------------------------------------------|
+| `iota`     | `80`     | the integer payload of `.sequence`                   |
+| `function` | `81`     | `.iota` as a complete value (`80` and its payload)   |
+
+Everything else in the stream is `fid1`'s, the hashed form of a string longer
+than 64 bytes included, whose inner digest is of the string's bytes alone.
+The five bytes come once, before the whole stream, not before each value
+inside it.
+
+So the stream of `1` is `66 6c 61 6e 3a 26 01 01`; that of the first `iota` a
+program makes is `66 6c 61 6e 3a 80 01 00`; and that of the function `iota`
+is `66 6c 61 6e 3a 81 80 01 ff`.
+
+```
+$ fvi --no-read 'iota().hash(@flan)'
+#base64[flan: eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
+```
+
+What follows from the definition:
+
+* **A `flan` hash is never a `fid1` hash.** The tag differs, and so does the
+  digest, for every value, data included: the five bytes are there so that a
+  `flan` digest relabeled `fid1` matches nothing.
+* **The hash of an identity-bearing object is the hash of its sequence
+  number.** It means something only within the
+  [vat](../runtime/README.md#vats) the object is of, and for as long as that
+  vat runs: another vat, or another run, gives the same number, and so the
+  same hash, to an unrelated object.
+* **A function and its `iota` hash differently,** as the two are different
+  values.
+* **The algorithm has no version, and no promise across versions.** The
+  stream may change from one release to the next: the bytes `80` and `81`
+  are ones the hash byte format leaves unassigned, and they change if it
+  assigns them. Every implementation of one release computes the same
+  hashes, which the conformance suite checks. A hash meant to be kept, or
+  compared with one made elsewhere, is a `fid1` hash.
+
 ## The `sha256` algorithm
 
 `sha256` is the SHA-256 digest (FIPS 180-4) of a `blob` value's content,
@@ -226,7 +289,7 @@ fvi: stdin: In step `.hash(@sha256)`: Cannot hash a value of type `string` with 
   symbol whose string names no algorithm.
 * `` Cannot hash a value of type `<type>` with `<name>`. `` -- The algorithm
   is not defined for the value's type, as `sha256` is defined only for
-  `blob`.
+  `blob`, and `fid1` only for data.
 * The [general method errors](../flan/errors.md#runtime-error-catalog) apply to
   `.hash()`: the wrong argument count or an argument that is not a
   symbol.

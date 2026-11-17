@@ -33,4 +33,4 @@ expect changed-syntax-messages
 # A spread in a bracket step has a message of its own.
 expect spread-in-bracket-step
   modes: program-27
-  rewrite: s/Unexpected token `\.\.\.`; expected `string` or `int` key\./A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`./
+  rewrite: s/Unexpected token `\.\.\.`; expected `string` or `int` key\./A bracket step holds one expression, not a spread; write a spread argument in the method form, `."[]"(...)`./

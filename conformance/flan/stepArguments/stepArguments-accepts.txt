@@ -160,8 +160,8 @@ $ fvi --write-format=compact \
 --
 
 #
-# The bracket form holds one expression; the call form it stands for takes a
-# spread like any call.
+# The bracket form holds one expression; the method form it stands for takes
+# a spread like any method call.
 #
 
 $ fvi --write-format=compact \

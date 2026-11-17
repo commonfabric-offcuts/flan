@@ -315,7 +315,7 @@ export class FabrivalSyntaxError extends FabrivalError {
   static spreadInBracketStep(location) {
     return new FabrivalSyntaxError(
       'A bracket step holds one expression, not a spread; write a spread'
-      + ' argument in the call form, `."[]"(...)`.', location);
+      + ' argument in the method form, `."[]"(...)`.', location);
   }
 
   /**

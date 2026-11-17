@@ -8,6 +8,7 @@ export * from '@this/debug';
 export * from '@this/error';
 export * from '@this/expression';
 export * from '@this/hash-fid1';
+export * from '@this/hash-flan';
 export * from '@this/hash-sha256';
 export * from '@this/output';
 export * from '@this/parser';

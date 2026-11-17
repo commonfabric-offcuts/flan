@@ -218,7 +218,7 @@ alone, and treats a tag that departs from a convention like any other.
 * A tag with no prefix is reserved for what the data model's own
   specifications define: the types they define, whose type tags are
   versioned (`Bytes@1`, `Map@1`), and the names they give without a version,
-  which are the hash algorithm tags (`fid1`, `sha256`), the
+  which are the hash algorithm tags (`fid1`, `sha256`, and Flan's `flan`), the
   [standard quant units](quant.md#overview-and-semantics) (`epochDay`), and
   FVJ1's names for its own forms (`quote`, `object`, `hole`). Anyone else defining a tag gives
   it a prefix.

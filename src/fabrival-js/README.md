@@ -103,7 +103,13 @@ order, each depending only on those before it:
   unquoted tag with a prefix and no version).
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the
   byte stream the manual's hashing page specifies, digested with `Sha256`),
-  over a private `ByteSink`. Nothing registers it on import; `Fabrival.init()`
+  over a private `ByteSink`; and `Fid1Stream`, that stream with a prefix and
+  an encoding of identity, for an algorithm built on it. Nothing registers it on import; `Fabrival.init()`
+  does.
+* `hash-flan/` (`@this/hash-flan`): `Flan`, the `flan` hash algorithm, which
+  hashes identity-bearing objects too: SHA-256 over `flan:` and then the
+  stream `@this/hash-fid1`'s `Fid1Stream` makes, the `fid1` stream with an
+  encoding of identity. Nothing registers it on import; `Fabrival.init()`
   does.
 * `hash-sha256/` (`@this/hash-sha256`): `HashSha256`, the `sha256` hash
   algorithm (the raw `Sha256` digest of a `blob` value, throwing a runtime
@@ -112,7 +118,7 @@ order, each depending only on those before it:
 * `fabrival/` (`@this/fabrival`): the library's public API; re-exports every
   package above, plus `Fabrival`, whose `init()` a program calls once, and
   whose promise it awaits, before hashing: it registers the hash algorithms,
-  `Fid1` and `HashSha256` by default, or the list it is given, and makes sure
+  `Fid1`, `Flan`, and `HashSha256` by default, or the list it is given, and makes sure
   `Sha256` has its implementation. This is what a library distribution
   ships.
 * `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`. The only place that touches

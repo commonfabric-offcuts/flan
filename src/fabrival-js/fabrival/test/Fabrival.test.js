@@ -4,11 +4,12 @@ import {
 import { FabrivalArgumentError } from '@this/error';
 import { Fabrival } from '@this/fabrival';
 import { Fid1 } from '@this/hash-fid1';
+import { Flan } from '@this/hash-flan';
 import { HashSha256 } from '@this/hash-sha256';
 import { Sha256 } from '@this/sha256';
 
 describe('Fabrival.init()', () => {
-  test('registers `fid1` and `sha256` by default, and may be called again', async () => {
+  test('registers `fid1`, `flan`, and `sha256` by default, and may be called again', async () => {
     await Fabrival.init();
     await Fabrival.init();
 
@@ -16,8 +17,10 @@ describe('Fabrival.init()', () => {
     const blob  = new FabricBlob(new Uint8Array([1, 2, 3]));
 
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
+    expect(BaseFabricValue.HASH_ALGORITHMS).toContain('flan');
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('sha256');
     expect(one.hash('fid1').equals(Fid1.hash(one))).toBe(true);
+    expect(one.hash('flan').equals(Flan.hash(one))).toBe(true);
     expect(blob.hash('sha256').equals(HashSha256.hash(blob)))
       .toBe(true);
   });

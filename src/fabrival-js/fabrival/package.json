@@ -20,6 +20,7 @@
     "@this/error": "*",
     "@this/expression": "*",
     "@this/hash-fid1": "*",
+    "@this/hash-flan": "*",
     "@this/hash-sha256": "*",
     "@this/output": "*",
     "@this/parser": "*",

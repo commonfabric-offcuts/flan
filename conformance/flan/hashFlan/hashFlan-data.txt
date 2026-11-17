@@ -1,0 +1,101 @@
+#
+# The `flan` hash algorithm on data: a hash tagged `flan`, whose digest
+# differs from the `fid1` digest of the same value, and which, like `fid1`,
+# depends on the value and not on its text.
+#
+
+values.fval:
+null true 1 1. "hello" @sym #0x[0102] [1, void * 2, 3] { b: 2, a: 1 }
+#T@1(1) #quant[epochDay: 42] #base64[fid1: AAEC]
+--
+
+$ fvi --write-format=compact 'value.hash(@flan)' < values.fval
+#base64[flan:_0lzX4ZApckNmUs1YJRVFYLLwKJlRujeWyXer-Go_xQ]
+#base64[flan:aECZsvdjwL3u0QWkSRt4BULQTtwjmK3T18OifKrwe94]
+#base64[flan:MJqsg5yLqCVil1A8r8w85C8obGG2ZMeAflJkt_LAD2k]
+#base64[flan:Z3yC9BXVfhMpX5lAMmQsjnNpslSoO8odM_9Wi5e1Jp4]
+#base64[flan:h8O40s2gAWDQpYfNabXBd_kjCAijW_OaBifQ8tBhlMg]
+#base64[flan:MMP3Q1snpKZwq0k9BYf78aH3e54RcuXUVDV0x1gdfWU]
+#base64[flan:jEY0jM-ziGDEEL94CF42CChK7wjBbmyxDyfz2V438Qw]
+#base64[flan:eMoLChOFwVtF46vrxaia3cEA9S-lyeDFABgrYi7eMJY]
+#base64[flan:tARgmKzZfrCoZvQm9UpMKIFwPQJ2bHOwpCH4oiBmIsI]
+#base64[flan:Wuo3d4w696dqnnmet3C9hkhBZMi3OwzbBj6L0UgH6cE]
+#base64[flan:PxEvCZEkGQkofkO7b5sx3CRyq0TEhPsZJCKE2_x6nWo]
+#base64[flan:1_tokj3Wb-Hx76irtiEegYoan_2LLVs8PDh-56y_23c]
+--
+
+$ fvi --write-format=compact 'value.hash(@fid1)' < values.fval
+#base64[fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg]
+#base64[fid1:VQWcJ5a4ygb0a5HXNPG0-biukpt9wkprsUMVzUZR64c]
+#base64[fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c]
+#base64[fid1:wRfqlo_Kp8F2He60FqF_epIehlwYOit5fPLiXNaMAkU]
+#base64[fid1:2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
+#base64[fid1:wTD3q6Q2d9Dzmk85MuKq66FQ86AKK9T1tIBvpNU9AL8]
+#base64[fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
+#base64[fid1:chJlD6-9dcepXI3XU5nw8ELiylNoIRgDuy5rPm6FTB8]
+#base64[fid1:8WmMFZTR26-dfqWg1-T5i18yDaTMclgJtcFkwjyNHtc]
+#base64[fid1:fKd6j7tzfXmbeYgRJvZ6Zj_5Fzt574smGLO-Nh4rm9Q]
+#base64[fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
+#base64[fid1:Cu6aizS6BvOkBPCql-GUMK_yk0FKe8zIdPWZu6d1V50]
+--
+
+#
+# The result is a `hash` like any other.
+#
+
+$ fvi --no-read --write-format=compact \
+  '(1).hash(@flan).type; (1).hash(@flan).tag; (1).hash(@flan).blob.length'
+@hash
+@flan
+32
+--
+
+$ fvi --no-read --write-format=compact \
+  '(1).hash(@flan).hash(@flan); (1).hash(@flan).hash(@fid1)'
+#base64[flan:zDT1as1T5dcP1SDXPIUCwjii49dHp3PldoU2wdQZglc]
+#base64[fid1:fYAeN2KqLCE7vRFIcfT04cASJBlH7GHozbMhfTB-ypY]
+--
+
+#
+# Texts that denote the same value have the same hash.
+#
+
+$ fvi --no-read --write-format=compact \
+  '(0xff).hash(@flan); (255).hash(@flan); { a: 1, b: 2 }.hash(@flan); { b: 2, a: 1 }.hash(@flan)'
+#base64[flan:FIDxzHZr1A0U0n8xXWT_3l-yV9nI20M4uzsfLvkIZlw]
+#base64[flan:FIDxzHZr1A0U0n8xXWT_3l-yV9nI20M4uzsfLvkIZlw]
+#base64[flan:tARgmKzZfrCoZvQm9UpMKIFwPQJ2bHOwpCH4oiBmIsI]
+#base64[flan:tARgmKzZfrCoZvQm9UpMKIFwPQJ2bHOwpCH4oiBmIsI]
+--
+
+#
+# A string longer than 64 bytes, and a value built by a program.
+#
+
+long.fval:
+"0123456789012345678901234567890123456789012345678901234567890123456789"
+--
+
+$ fvi --write-format=compact 'value.hash(@flan); [value, value.length].hash(@flan)' \
+  < long.fval
+#base64[flan:HBjaWNkT4XxSQUvdJPbaQAakTXTDyWt7autlauzJ69M]
+#base64[flan:K6Yhcube55lQVcwAemOR3hMcXmrwiOL7rpaMMYgfxT0]
+--
+
+#
+# The algorithm's name is `flan`, in that case, as a symbol.
+#
+
+$ fvi --no-read '(1).hash(@Flan)'
+--
+stderr:
+fvi: In step `.hash(@Flan)`: Unknown hash algorithm: `Flan`.
+--
+exit 1
+
+$ fvi --no-read '(1).hash("flan")'
+--
+stderr:
+fvi: In step `.hash("flan")`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.
+--
+exit 1

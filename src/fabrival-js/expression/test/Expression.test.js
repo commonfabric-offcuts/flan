@@ -555,8 +555,8 @@ describe('method steps', () => {
     ${'value.f(... ...a)'} | ${'1:13: Unexpected token `...`; expected a variable or a literal.'}
     ${'value.f(...a b)'}  | ${'1:14: Unexpected token `b`; expected `[`, `.`, `(`, `,`, or `)`.'}
     ${'value.f(...a'}     | ${'1:13: Expected `[`, `.`, `(`, `,`, or `)`.'}
-    ${'value[...a]'}      | ${'1:7: A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`.'}
-    ${'value[ ... a]'}    | ${'1:8: A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`.'}
+    ${'value[...a]'}      | ${'1:7: A bracket step holds one expression, not a spread; write a spread argument in the method form, `."[]"(...)`.'}
+    ${'value[ ... a]'}    | ${'1:8: A bracket step holds one expression, not a spread; write a spread argument in the method form, `."[]"(...)`.'}
     ${'value.f(a.)'}      | ${'1:11: Unexpected token `)`; expected an identifier or a string.'}
     ${'value.f([1,)'}     | ${'1:12: Unexpected token `)`; expected a value.'}
     ${'value.f(1)x'}      | ${'1:11: Unexpected token `x`; expected `[`, `.`, `(`, or end of expression.'}

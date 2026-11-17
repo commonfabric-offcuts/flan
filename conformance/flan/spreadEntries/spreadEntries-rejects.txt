@@ -211,7 +211,7 @@ exit 2
 $ fvi 'value[...value]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`.
+fvi: Invalid expression: 1:7: A bracket step holds one expression, not a spread; write a spread argument in the method form, `."[]"(...)`.
 Try `fvi --help`.
 --
 exit 2

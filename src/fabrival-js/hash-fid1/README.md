@@ -9,6 +9,12 @@ the value. Importing this package registers nothing; `Fabrival.init()` (in
 umbrella on their own registers it the same way, through
 `BaseFabricValue.registerHashAlgorithm(Fid1)`.
 
+`Fid1Stream` is the same walk as a part for another algorithm: it feeds a
+prefix before the value's stream, and can feed an identity-bearing object (an
+`iota` as the tag byte `80` and its sequence number as an integer payload, a
+`function` as `81` and then its `iota`), where `Fid1` throws a runtime error
+for one. `@this/hash-flan`'s `Flan` is made of it.
+
 The walk writes the stream into a private `ByteSink`, a buffer of 4096 bytes
 which goes to the hasher each time it fills, so no array of the whole stream
 is built: the sink writes tags, lengths, floats, and strings of up to 64 bytes

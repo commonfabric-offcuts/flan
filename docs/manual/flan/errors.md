@@ -305,7 +305,7 @@ Each of these is located at the start of the offending token.
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
   included. Located at the identifier.
 * ``A bracket step holds one expression, not a spread; write a spread
-  argument in the call form, `."[]"(...)`.`` -- A `...` at the start of a
+  argument in the method form, `."[]"(...)`.`` -- A `...` at the start of a
   bracket step's key (`value[...k]`), where an
   [argument spread](./README.md#expressions) is not allowed. Located at the
   `...`.

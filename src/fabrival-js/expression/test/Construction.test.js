@@ -567,7 +567,7 @@ describe('spread entries', () => {
     ${'[(...a)]'}           | ${'1:3: Unexpected token `...`; expected a variable or a literal.'}
     ${'a.f(...b)'}          | ${null}
     ${'a.f(1, ...b)'}       | ${null}
-    ${'a[...b]'}            | ${'1:3: A bracket step holds one expression, not a spread; write a spread argument in the call form, `."[]"(...)`.'}
+    ${'a[...b]'}            | ${'1:3: A bracket step holds one expression, not a spread; write a spread argument in the method form, `."[]"(...)`.'}
     ${'a...b'}              | ${'1:2: Unexpected token `...`; expected `[`, `.`, `(`, or end of expression.'}
     ${'[...value]'}         | ${null}
     ${'[... value, ]'}      | ${'1:13: Unexpected token `]`; expected a value.'}

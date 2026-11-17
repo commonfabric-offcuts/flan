@@ -1155,8 +1155,10 @@ the `--map` file it was run with beside it; `quant.txt`, for the addition of
 the `quant` type, which made the FVJ1 temporal values `quant`s;
 `underscore.txt`, for making `_` an identifier character;
 `stepArguments.txt`, for making a step's arguments expressions, with the
-`--programs` file it was run with beside it; and `hashMethod.txt`, for making
-hashing the one method `.hash()`, likewise with its `--programs` file.
+`--programs` file it was run with beside it; `hashMethod.txt`, for making
+hashing the one method `.hash()`, likewise with its `--programs` file; and
+`call.txt`, for adding the call form, the built-in function `iota`, and the
+`flan` hash algorithm, likewise with its `--programs` file.
 
 ### Inputs for builds that read different texts
 

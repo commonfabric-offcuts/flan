@@ -179,8 +179,9 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   not between the parentheses of an instance's payload, not in a `blob`,
   `hash`, or `quant` value, not as an expression of its own, and not in a
   bracket step, whose brackets hold one expression (`value[...k]` is a
-  syntax error; the call form takes a spread, `value."[]"(...k)`).
-* Among a method's arguments, a spread entry is an **argument spread**,
+  syntax error; the method form takes a spread, `value."[]"(...k)`).
+* Among a method's or a call's arguments, a spread entry is an **argument
+  spread**,
   anywhere among them and any number of times:
   `value.f(...args)`, `value.f(1, ...a, 2, ...b)`. It spreads an array only:
   its expression's result must be an `array`, whose elements are arguments

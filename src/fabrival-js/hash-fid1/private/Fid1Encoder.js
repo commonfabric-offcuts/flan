@@ -7,8 +7,10 @@ import { TwosComplement, Utf8 } from '@this/util';
 import { ByteSink } from '#p/ByteSink';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').FabricInstance} FabricInstance */
 /** @typedef {import('@this/data-model').FabricInt} FabricInt */
+/** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 
 /**
@@ -21,6 +23,12 @@ import { ByteSink } from '#p/ByteSink';
  * Feeding one hash context as the walk goes is based on `labs`
  * `base/data-model/src/value-hash/ValueHasher.ts`. An instance is the state
  * of one walk.
+ *
+ * The `fid1` stream encodes data, and so an identity-bearing object (an
+ * `iota` or a `function`), anywhere in the value, is a runtime error. An
+ * encoder made to feed identity encodes those two as well, under two tag
+ * bytes of this project's own, for the stream of the `flan` algorithm (see
+ * `Fid1Stream`).
  */
 export class Fid1Encoder {
   /** @type {ByteSink} The sink the walk feeds. */
@@ -40,12 +48,22 @@ export class Fid1Encoder {
   #propertyIterators;
 
   /**
+   * @type {boolean} Whether the walk feeds an identity-bearing object (else
+   * it throws a runtime error for one).
+   */
+  #identity;
+
+  /**
    * Constructs an instance, the state of one walk.
    *
    * @param {ByteSink} sink The sink to feed.
+   * @param {boolean} [identity] Whether to feed an identity-bearing object,
+   *   where the `fid1` stream has no encoding and the walk otherwise throws
+   *   a runtime error.
    */
-  constructor(sink) {
+  constructor(sink, identity = false) {
     this.#sink              = sink;
+    this.#identity          = identity;
     this.#open              = [];
     this.#propertyIterators = [];
   }
@@ -232,10 +250,19 @@ export class Fid1Encoder {
         break;
       }
 
-      case 'function':
+      case 'function': {
+        this.#checkIdentity(value);
+        sink.appendByte(Fid1Encoder.#TAG_FUNCTION);
+        this.#feedInteger(Fid1Encoder.#TAG_IOTA,
+          /** @type {FabricFunction} */ (value).iota.sequence);
+        break;
+      }
+
       case 'iota': {
-        // An identity-bearing object is not data, and `fid1` hashes data.
-        throw FabrivalRuntimeError.cannotHashType(value.typeName, 'fid1');
+        this.#checkIdentity(value);
+        this.#feedInteger(Fid1Encoder.#TAG_IOTA,
+          /** @type {FabricIota} */ (value).sequence);
+        break;
       }
 
       default: {
@@ -244,6 +271,19 @@ export class Fid1Encoder {
     }
 
     return null;
+  }
+
+  /**
+   * Checks that this walk feeds an identity-bearing object, given one.
+   *
+   * @param {BaseFabricValue} value The object.
+   * @throws {FabrivalRuntimeError} Thrown if this walk does not: an
+   *   identity-bearing object is not data, and `fid1` hashes data.
+   */
+  #checkIdentity(value) {
+    if (!this.#identity) {
+      throw FabrivalRuntimeError.cannotHashType(value.typeName, 'fid1');
+    }
   }
 
   /**
@@ -351,6 +391,12 @@ export class Fid1Encoder {
   static #TAG_SYMBOL      = 0x2a;
   static #TAG_QUANT       = 0x30;
   static #TAG_STRING_HASH = 0xf0;
+
+  // The tag bytes of the identity-bearing objects, which are this project's
+  // own: values the format leaves unassigned, which change if it assigns
+  // them.
+  static #TAG_IOTA     = 0x80;
+  static #TAG_FUNCTION = 0x81;
 
   /**
    * Computes the SHA-256 of a string's UTF-8 (WTF-8) bytes, for the hashed
