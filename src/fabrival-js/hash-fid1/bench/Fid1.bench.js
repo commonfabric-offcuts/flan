@@ -1,7 +1,7 @@
 /**
- * Benchmark cases for `Fid1`, the default hash algorithm (`.hash`): hashing
- * each generated document's value, read back from its compact FVAL1 text,
- * and reported in megabytes of that text per second, so that hashing a
+ * Benchmark cases for `Fid1`, the `fid1` hash algorithm (`.hash(@fid1)`):
+ * hashing each generated document's value, read back from its compact FVAL1
+ * text, and reported in megabytes of that text per second, so that hashing a
  * document sits beside writing and reading it; a stream document's values
  * are hashed one by one, as `fvi` hashes each value it reads. Then, by time
  * per call, hashing large `blob` and `int` values (1 MiB and 16 MiB),
@@ -31,11 +31,11 @@ import {
 // a fallback hasher, which nothing here uses.)
 Fabrival.init();
 
-/** @type {string} The algorithm `.hash` uses. */
-const ALGORITHM = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
+/** @type {string} The algorithm's name. */
+const ALGORITHM = 'fid1';
 
 /**
- * Hashes a value as `.hash` does.
+ * Hashes a value as `.hash(@fid1)` does.
  *
  * @param {BaseFabricValue} value The value.
  * @returns {number} The first byte of the digest, so that the hashing cannot
@@ -43,7 +43,7 @@ const ALGORITHM = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
  */
 function hashOf(value) {
   const hash = /** @type {import('@this/fabrival').FabricHash} */
-    (value.hashUsing(ALGORITHM));
+    (value.hash(ALGORITHM));
 
   return hash.blob.value[0];
 }

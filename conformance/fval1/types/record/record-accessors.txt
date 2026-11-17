@@ -39,8 +39,7 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `record`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-#base64[fid1:sjG3ddUYgY-hsinlXJHDi7X_YW720ROPpTDmqa96eac]
+$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
 #base64[fid1:sjG3ddUYgY-hsinlXJHDi7X_YW720ROPpTDmqa96eac]
 --
 

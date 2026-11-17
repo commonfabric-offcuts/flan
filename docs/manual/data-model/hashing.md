@@ -8,34 +8,29 @@ two hash algorithms: `fid1`, which hashes every value, and `sha256`, which
 hashes a [`blob`](./blob.md) value's content alone.
 
 ```
-$ fvi 'value.hashUsing(@fid1)' <<<'{ a: 1, b: "two" }'
-#base64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
-
-$ fvi 'value.hash' <<<'{ a: 1, b: "two" }'
+$ fvi 'value.hash(@fid1)' <<<'{ a: 1, b: "two" }'
 #base64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
 ```
 
 ## Accessors
 
-Two accessors expose hashing, and every type supports both:
+One accessor exposes hashing, and every type supports it:
 
-* `.hashUsing(<algorithm>)` -- Computes the value's hash with the named
+* `.hash(<algorithm>)` -- Computes the value's hash with the named
   algorithm, a [method form](../flan/README.md#steps) step whose one argument
   is a [`symbol`](./symbol.md) whose string is the algorithm's name, as in
-  `.hashUsing(@fid1)`. The result is a `hash` whose
+  `.hash(@fid1)`. The result is a `hash` whose
   tag is that symbol and whose payload is the digest. A name that is not an
   algorithm Flan defines is an error
   (`` Unknown hash algorithm: `<name>`. ``), and so is an argument that is not
   a symbol, a string included.
-* `.hash` -- The same, with the **default hash algorithm**, which is `fid1`
-  unless whatever evaluates the expression names another (`fvi` takes one from
-  its [`--default-hash`](../fvi/README.md#hashing) option, and the library from
-  its caller). So a value written down with `.hash` means the same thing
-  wherever it is read, as long as the same default is in force.
 
-Both yield an ordinary `hash` value, so `.hash.tag` is the algorithm's
-symbol (`@fid1`), `.hash.tag.string` its name, `.hash.blob` the digest, and a
-hash can itself be hashed.
+There is no default algorithm: the step always names one, so a hash written
+down with it means the same thing wherever it is read.
+
+The result is an ordinary `hash` value, so `.hash(@fid1).tag` is the
+algorithm's symbol (`@fid1`), `.hash(@fid1).tag.string` its name,
+`.hash(@fid1).blob` the digest, and a hash can itself be hashed.
 
 An algorithm's name is the string of the symbol that names it and of the tag
 of the hashes it makes. The names are case-sensitive: `@fid1` names `fid1`,
@@ -152,7 +147,7 @@ the unit's text nor the value's own tag: `#quant[epochDay: 42]` is
 31 26 01 2a` and `42` is `26 01 2a`.
 
 ```
-$ fvi 'value.hash' <<<'#quant[epochDay: 42]'
+$ fvi 'value.hash(@fid1)' <<<'#quant[epochDay: 42]'
 #base64[fid1: exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
 ```
 
@@ -182,10 +177,10 @@ The stream for `"hello"` is `24 05 68 65 6c 6c 6f` (format section 7.6), and
 for `42.` is `23 40 45 00 00 00 00 00 00` (section 7.4), so:
 
 ```
-$ fvi 'value.hashUsing(@fid1)' <<<'"hello"'
+$ fvi 'value.hash(@fid1)' <<<'"hello"'
 #base64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
 
-$ fvi 'value.hashUsing(@fid1)' <<<'42.'
+$ fvi 'value.hash(@fid1)' <<<'42.'
 #base64[fid1: 3oNNy39dLGS2oBIidY0nagVH6ltJPTq82PUZlHDilws]
 ```
 
@@ -218,22 +213,22 @@ the value's byte stream.) A `hash` tagged `sha256` is a valid value whatever
 produced it, `#base64[sha256: <base64url>]` included.
 
 ```
-$ fvi 'value.hashUsing(@sha256)' <<<'#0x[616263]'
+$ fvi 'value.hash(@sha256)' <<<'#0x[616263]'
 #base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 
-$ fvi 'value.hashUsing(@sha256)' <<<'"abc"'
-fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `string` with `sha256`.
+$ fvi 'value.hash(@sha256)' <<<'"abc"'
+fvi: stdin: In step `.hash(@sha256)`: Cannot hash a value of type `string` with `sha256`.
 ```
 
 ## Errors
 
-* `` Unknown hash algorithm: `<name>`. `` -- `.hashUsing()` was given a
+* `` Unknown hash algorithm: `<name>`. `` -- `.hash()` was given a
   symbol whose string names no algorithm.
 * `` Cannot hash a value of type `<type>` with `<name>`. `` -- The algorithm
   is not defined for the value's type, as `sha256` is defined only for
   `blob`.
 * The [general method errors](../flan/errors.md#runtime-error-catalog) apply to
-  `.hashUsing()`: the wrong argument count or an argument that is not a
+  `.hash()`: the wrong argument count or an argument that is not a
   symbol.
 
 ## References

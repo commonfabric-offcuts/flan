@@ -1,5 +1,5 @@
 #
-# Method calls in expressions: `.hashUsing()` on each receiver type, with the
+# Method calls in expressions: `.hash()` on each receiver type, with the
 # arity and argument errors.
 #
 
@@ -11,50 +11,50 @@ value-1.fval:
 [1, 2]
 --
 
-$ fvi --write-format=compact 'value.type; value.hashUsing(@fid1)' < value-1.fval
+$ fvi --write-format=compact 'value.type; value.hash(@fid1)' < value-1.fval
 @array
 #base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
 --
 
-$ fvi 'value.hashUsing(@md5)' < value-1.fval
+$ fvi 'value.hash(@md5)' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(@md5)`: Unknown hash algorithm: `md5`.
+fvi: stdin: In step `.hash(@md5)`: Unknown hash algorithm: `md5`.
 --
 exit 1
 
-$ fvi 'value.hashUsing()' < value-1.fval
+$ fvi 'value.hash()' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing()`: Method `.hashUsing()` takes 1 argument; got 0.
+fvi: stdin: In step `.hash()`: Method `.hash()` takes 1 argument; got 0.
 --
 exit 1
 
-$ fvi 'value.hashUsing(@a, @b)' < value-1.fval
+$ fvi 'value.hash(@a, @b)' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(@a, @b)`: Method `.hashUsing()` takes 1 argument; got 2.
+fvi: stdin: In step `.hash(@a, @b)`: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi 'value.hashUsing(1)' < value-1.fval
+$ fvi 'value.hash(1)' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(1)`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `int`.
+fvi: stdin: In step `.hash(1)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
 --
 exit 1
 
-$ fvi 'value.hashUsing({ a: 1 })' < value-1.fval
+$ fvi 'value.hash({ a: 1 })' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing({ a: 1 })`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `record`.
+fvi: stdin: In step `.hash({ a: 1 })`: Argument 1 of `.hash()` must be a value of type `symbol`; got `record`.
 --
 exit 1
 
-$ fvi value.hashUsing < value-1.fval
+$ fvi value.hash < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing`: Cannot get `.hashUsing` of a value of type `array`.
+fvi: stdin: In step `.hash`: Cannot get `.hash` of a value of type `array`.
 --
 exit 1
 
@@ -73,12 +73,10 @@ fvi: stdin: In step `.type()`: Cannot call `.type()` on a value of type `array`.
 exit 1
 
 $ fvi --write-format=compact \
-  'value[0].hashUsing(@fid1); value . hashUsing ( @fid1 ); value.hash; value[0].hash; value.hash.tag; value.hash.blob.length; value.hashUsing(@fid1).type' \
+  'value[0].hash(@fid1); value . hash ( @fid1 ); value.hash(@fid1).tag; value.hash(@fid1).blob.length; value.hash(@fid1).type' \
   < value-1.fval
 #base64[fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c]
 #base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
-#base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
-#base64[fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c]
 @fid1
 32
 @hash
@@ -93,45 +91,45 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.size; value.hashUsing(@fid1); value["b"].hashUsing(@fid1)' < \
+  'value.size; value.hash(@fid1); value["b"].hash(@fid1)' < \
   value-2.fval
 2
 #base64[fid1:x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
 #base64[fid1:O7SMvq28uS4NsxflB-zZIA8613vrDTlE9pTr-X1Tkz0]
 --
 
-$ fvi 'value.hashUsing("fid1")' < value-2.fval
+$ fvi 'value.hash("fid1")' < value-2.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing("fid1")`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `string`.
+fvi: stdin: In step `.hash("fid1")`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.
 --
 exit 1
 
-$ fvi 'value.hashUsing([1])' < value-2.fval
+$ fvi 'value.hash([1])' < value-2.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing([1])`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `array`.
+fvi: stdin: In step `.hash([1])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `array`.
 --
 exit 1
 
-$ fvi 'value.hashUsing(null)' < value-2.fval
+$ fvi 'value.hash(null)' < value-2.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(null)`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `null`.
+fvi: stdin: In step `.hash(null)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `null`.
 --
 exit 1
 
-$ fvi 'value.hashUsing(@"")' < value-2.fval
+$ fvi 'value.hash(@"")' < value-2.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(@"")`: Unknown hash algorithm: ``.
+fvi: stdin: In step `.hash(@"")`: Unknown hash algorithm: ``.
 --
 exit 1
 
-$ fvi 'value.hashUsing(@FID1)' < value-2.fval
+$ fvi 'value.hash(@FID1)' < value-2.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(@FID1)`: Unknown hash algorithm: `FID1`.
+fvi: stdin: In step `.hash(@FID1)`: Unknown hash algorithm: `FID1`.
 --
 exit 1
 
@@ -143,21 +141,21 @@ value-3.fval:
 "stringy"
 --
 
-$ fvi --write-format=compact 'value.hashUsing(@fid1)' < value-3.fval
+$ fvi --write-format=compact 'value.hash(@fid1)' < value-3.fval
 #base64[fid1:FNDNHpsOECxMGlbqCcWXPb7T4LimvFdFCOA04qPh9DI]
 --
 
-$ fvi 'value.hashUsing(@fid1, 1)' < value-3.fval
+$ fvi 'value.hash(@fid1, 1)' < value-3.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(@fid1, 1)`: Method `.hashUsing()` takes 1 argument; got 2.
+fvi: stdin: In step `.hash(@fid1, 1)`: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi 'value.hashUsing(#0x [ff])' < value-3.fval
+$ fvi 'value.hash(#0x [ff])' < value-3.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(#0x [ff])`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `blob`.
+fvi: stdin: In step `.hash(#0x [ff])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `blob`.
 --
 exit 1
 
@@ -170,15 +168,15 @@ value-4.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.hashUsing(@fid1); value.payload.hashUsing(@fid1)' < value-4.fval
+  'value.hash(@fid1); value.payload.hash(@fid1)' < value-4.fval
 #base64[fid1:KhSbcRcOYwsIl6hJxAodCR0G4YJuwNDKEB6Cq9segyo]
 #base64[fid1:Jtw2Ld9R16e72A1UXYFEdn8jyX1oV4921qDPPDUy5PE]
 --
 
-$ fvi 'value.hashUsing(#T@1(1))' < value-4.fval
+$ fvi 'value.hash(#T@1(1))' < value-4.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(#T@1(1))`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `instance`.
+fvi: stdin: In step `.hash(#T@1(1))`: Argument 1 of `.hash()` must be a value of type `symbol`; got `instance`.
 --
 exit 1
 
@@ -190,18 +188,18 @@ value-5.fval:
 null
 --
 
-$ fvi --write-format=compact 'value.hashUsing(@fid1)' < value-5.fval
+$ fvi --write-format=compact 'value.hash(@fid1)' < value-5.fval
 #base64[fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg]
 --
 
-$ fvi 'value.hashUsing(1.5)' < value-5.fval
+$ fvi 'value.hash(1.5)' < value-5.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(1.5)`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `float`.
+fvi: stdin: In step `.hash(1.5)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `float`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing(/* a comment */ @fid1)' < \
+$ fvi --write-format=compact 'value.hash(/* a comment */ @fid1)' < \
   value-5.fval
 #base64[fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg]
 --
@@ -215,7 +213,7 @@ value-6.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.hashUsing(@fid1); value.value.hashUsing(@fid1); value.hashUsing(@fid1).tag' \
+  'value.hash(@fid1); value.value.hash(@fid1); value.hash(@fid1).tag' \
   < value-6.fval
 #base64[fid1:eOvLBYbjPo36bmpcVKCH8-AkbLybn0thJYpYyqEUyak]
 #base64[fid1:t2XatPReZkGxksq1Vq4mmnPEQxLyc3VBDHxEoxrZLYo]
@@ -231,55 +229,10 @@ value-7.fval:
 --
 
 $ fvi --write-format=compact \
-  'value.hashUsing(@fid1); value.hash; value[0].hash; value.hashUsing(@fid1).hash' \
+  'value.hash(@fid1); value[0].hash(@fid1); value.hash(@fid1).hash(@fid1)' \
   < value-7.fval
 #base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
-#base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
 #base64[fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c]
-#base64[fid1:1Zgq9UurFMGr-hil8vrdQX72rb4hzM0lZf9xF-CVvpA]
---
-
-$ fvi 'value.hash()' < value-7.fval
---
-stderr:
-fvi: stdin: In step `.hash()`: Cannot call `.hash()` on a value of type `array`.
---
-exit 1
-
-$ fvi 'value.hash("fid1")' < value-7.fval
---
-stderr:
-fvi: stdin: In step `.hash("fid1")`: Cannot call `.hash()` on a value of type `array`.
---
-exit 1
-
-#
-# On a `array` receiver: [1, 2]
-#
-
-value-8.fval:
-[1, 2]
---
-
-$ fvi --write-format=compact value.hash < value-8.fval
-#base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
---
-
-$ fvi 'value.hashUsing(@md5)' < value-8.fval
---
-stderr:
-fvi: stdin: In step `.hashUsing(@md5)`: Unknown hash algorithm: `md5`.
---
-exit 1
-
-$ fvi 'value.hash()' < value-8.fval
---
-stderr:
-fvi: stdin: In step `.hash()`: Cannot call `.hash()` on a value of type `array`.
---
-exit 1
-
-$ fvi --write-format=compact value.hash.hash < value-8.fval
 #base64[fid1:1Zgq9UurFMGr-hil8vrdQX72rb4hzM0lZf9xF-CVvpA]
 --
 

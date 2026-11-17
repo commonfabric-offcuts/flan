@@ -8,8 +8,6 @@ value.fvj1:
 fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:I_0KTU2KOYRzQBnU6CF18gsWjsZ1jBCBPSp__uKpajM]
+$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
 #base64[fid1:I_0KTU2KOYRzQBnU6CF18gsWjsZ1jBCBPSp__uKpajM]
 --

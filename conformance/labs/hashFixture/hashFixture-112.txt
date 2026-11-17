@@ -8,8 +8,6 @@ value.fvj1:
 fvj1:{"/_sys.beep_x.Boop_@1":null}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:Is5Sy8JlJfv4sTjOFYrYqfUrnGAQc_e20RiURh_ICnE]
+$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
 #base64[fid1:Is5Sy8JlJfv4sTjOFYrYqfUrnGAQc_e20RiURh_ICnE]
 --

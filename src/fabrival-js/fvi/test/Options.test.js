@@ -78,18 +78,9 @@ describe('Options', () => {
     expect(options.noRead).toBe(false);
     expect(options.readFrom).toStrictEqual(['a.txt']);
     expect(options.values).toBeNull();
-    expect(options.defaultHash).toBe('fid1');
     expect(options.color).toBe(ColorChoice.DEFAULT);
     expect(options.colorPalette).toBeNull();
     expect(options.colorMode).toBe('auto');
-    expect(new Options({
-      readFormat:  ReadFormat.DEFAULT,
-      writeFormat: WriteFormat.DEFAULT,
-      readFrom:    [],
-      values:      null,
-      expression:  'value',
-      defaultHash: 'fid1'
-    }).defaultHash).toBe('fid1');
     expect(Object.isFrozen(options)).toBe(true);
     expect(Object.isFrozen(options.readFrom)).toBe(true);
   });
@@ -157,8 +148,6 @@ describe('Options', () => {
     expect(() => new Options({ ...good, readFrom: 'a' }))
       .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...good, values: [1] }))
-      .toThrow(FabrivalArgumentError);
-    expect(() => new Options({ ...good, defaultHash: 1 }))
       .toThrow(FabrivalArgumentError);
     expect(() => new Options({ ...good, writeFormat: 'compact' }))
       .toThrow(FabrivalArgumentError);

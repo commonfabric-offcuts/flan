@@ -711,7 +711,7 @@ same written as it is made (`--atomic-writes=off`; `fvi-incremental-compact`
 and `fvi-incremental-indented`, named apart so that a `--warm` or `--only` of
 `fval1-` does not run them beside the others), timing all of `fvi`'s work but
 the system calls.
-Hashing with `.hash` (`@this/hash-fid1`, as `hash-fid1`) is another, timed
+Hashing with `.hash(@fid1)` (`@this/hash-fid1`, as `hash-fid1`) is another, timed
 over the values read back from compact FVAL1 (whose megabytes it reports),
 each value of a stream hashed on its own, as `fvi` hashes them.
 Each case
@@ -944,7 +944,7 @@ whole (`doc-<name>`, the stream's values one by one), the `binary` one
 included; the values of `labs`' own hashing bench
 (`base/data-model/bench/hashing.bench.ts`, as `labs-<name>`); and strings,
 short and long, of ASCII, of other characters, and with unpaired surrogates
-(`string-<kind>`). Fabrival hashes with `.hashUsing('fid1')` under Node;
+(`string-<kind>`). Fabrival hashes with `.hash('fid1')` under Node;
 `labs` with `ValueHasher.computeHash()` under Deno, its blobs and hashes
 made as its `FabricBytes` and `FabricHash`. First each side hashes every
 value once, and the runner compares the digests: it lists any difference and
@@ -1043,7 +1043,7 @@ one before it counts once:
 Each item is run through both builds in each mode: `fval1`, `fval1-compact`,
 `fval1-prefixed`, `fvj1`, `json`, `json-compact`, `jsonc`, `jsonc-compact`,
 `debug`, and `debug-compact` (each write format and layout); `hash`
-(`value.hash`), `hash-sha256` (`value.hashUsing(@sha256)`), and `type`
+(`value.hash(@fid1)`), `hash-sha256` (`value.hash(@sha256)`), and `type`
 (`value.type`), written compact; and one mode per program given,
 `program-<n>`, written compact: `--program=<text>`, which may be repeated, and
 `--programs=<file>`, a file of programs separated by blank lines, with `#`
@@ -1153,9 +1153,10 @@ inputs it was written for, shows there. The directory
 `standardInstanceTags.txt`, for a change to two standard instance tags, with
 the `--map` file it was run with beside it; `quant.txt`, for the addition of
 the `quant` type, which made the FVJ1 temporal values `quant`s;
-`underscore.txt`, for making `_` an identifier character; and
+`underscore.txt`, for making `_` an identifier character;
 `stepArguments.txt`, for making a step's arguments expressions, with the
-`--programs` file it was run with beside it.
+`--programs` file it was run with beside it; and `hashMethod.txt`, for making
+hashing the one method `.hash()`, likewise with its `--programs` file.
 
 ### Inputs for builds that read different texts
 

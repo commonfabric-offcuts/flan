@@ -99,14 +99,12 @@ export class Construction {
    * to right, each once, then the value they make.
    *
    * @param {Environment} env The environment.
-   * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
-   *   options, as `Expression.evaluate()` takes them.
    * @returns {BaseFabricValue} The value.
    * @throws {Error} Thrown (as a `FabrivalRuntimeError`) if a part or a
    *   spread fails, or its result is not of a type its position takes, or an
    *   array would be longer than `FabricArray.MAX_LENGTH`.
    */
-  evaluate(env, options = null) {
+  evaluate(env) {
     const parts = this.#parts;
 
     switch (this.#type) {
@@ -120,19 +118,19 @@ export class Construction {
           } else if ((item instanceof Part)
               && (item.position === 'holeCount')) {
             const count =
-              /** @type {FabricInt} */ (item.evaluate(env, options));
+              /** @type {FabricInt} */ (item.evaluate(env));
 
             Construction.#checkRoomFor(count.value, builder);
             builder.addHoles(Number(count.value));
           } else if (item instanceof Spread) {
             const array =
-              /** @type {FabricArray} */ (item.evaluate(env, options));
+              /** @type {FabricArray} */ (item.evaluate(env));
 
             Construction.#checkRoomFor(array.length, builder);
             builder.addArray(array);
           } else {
             Construction.#checkRoomFor(1, builder);
-            builder.addElement(Construction.#valueOf(item, env, options));
+            builder.addElement(Construction.#valueOf(item, env));
           }
         }
 
@@ -146,7 +144,7 @@ export class Construction {
         for (const entry of parts) {
           if (entry instanceof Spread) {
             const record =
-              /** @type {FabricRecord} */ (entry.evaluate(env, options));
+              /** @type {FabricRecord} */ (entry.evaluate(env));
 
             for (const [key, value] of record.entries()) {
               properties.set(key, value);
@@ -156,14 +154,14 @@ export class Construction {
 
           const [key, value] = entry;
           const keyString = (key instanceof Part)
-            ? /** @type {FabricString} */ (key.evaluate(env, options)).value
+            ? /** @type {FabricString} */ (key.evaluate(env)).value
             : key;
 
           if (value === Construction.VOID) {
             properties.delete(keyString);
           } else {
             properties.set(keyString,
-              Construction.#valueOf(value, env, options));
+              Construction.#valueOf(value, env));
           }
         }
 
@@ -171,8 +169,8 @@ export class Construction {
       }
 
       case 'instance': {
-        const tag     = Construction.#valueOf(parts[0], env, options);
-        const payload = Construction.#valueOf(parts[1], env, options);
+        const tag     = Construction.#valueOf(parts[0], env);
+        const payload = Construction.#valueOf(parts[1], env);
 
         return new FabricInstance(/** @type {FabricSymbol} */ (tag), payload);
       }
@@ -219,12 +217,11 @@ export class Construction {
    *
    * @param {*} item The part.
    * @param {Environment} env The environment.
-   * @param {?{ defaultHashAlgorithm?: ?string }} options Evaluation options.
    * @returns {*} The value.
    */
-  static #valueOf(item, env, options) {
+  static #valueOf(item, env) {
     return ((item instanceof Part) || (item instanceof Construction))
-      ? item.evaluate(env, options)
+      ? item.evaluate(env)
       : item;
   }
 

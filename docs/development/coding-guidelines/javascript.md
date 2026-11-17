@@ -398,7 +398,7 @@ outside could tell, and the code does neither.
   takes, since the runtime takes the arity from the function's `length`); the
   bracket form is the method named `[]`, the computed member
   `['_model_[]'](key)`, on the types that support it. `BaseFabricValue` defines
-  only `_model_type` and `_model_hashUsing()`, which every value has. Every one
+  only `_model_type` and `_model_hash()`, which every value has. Every one
   of these members yields a `FabricValue`. There is no list of the names
   anywhere: the language runtime resolves a step by looking the like-named
   member up on the value, so a class's definitions _are_ its accessor set, and

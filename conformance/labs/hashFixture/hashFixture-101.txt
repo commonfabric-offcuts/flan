@@ -8,8 +8,6 @@ value.fvj1:
 fvj1:{"constructor":1}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:PaFlFk5im2KGXQDFTsB4cIvC6l8mNtvAgYwnnT7JcoE]
+$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
 #base64[fid1:PaFlFk5im2KGXQDFTsB4cIvC6l8mNtvAgYwnnT7JcoE]
 --

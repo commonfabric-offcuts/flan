@@ -1,6 +1,4 @@
-import {
-  AnsiRenderer, BaseFabricValue, FabrivalArgumentError
-} from '@this/fabrival';
+import { AnsiRenderer, FabrivalArgumentError } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
 import { AtomicWrites } from '#p/AtomicWrites';
@@ -77,9 +75,6 @@ export class Options {
    */
   #args;
 
-  /** @type {string} The default hash algorithm name. */
-  #defaultHash;
-
   /** @type {ColorChoice} The `--tty-color` choice. */
   #color;
 
@@ -109,9 +104,8 @@ export class Options {
    *   `writeFormat`, `readFrom`, `values` (or `null`), `expression`, and
    *   optionally `loadFrom` (`null` when absent), `args` (empty when
    *   absent), `argFormat` (`string` when absent), `noRead` (`false` when
-   *   absent), `defaultHash` (Flan's default when absent), `atomicWrites`
-   *   (`auto` when absent), `outputPath` (`-` when absent), `appendOutput`
-   *   (`false` when absent),
+   *   absent), `atomicWrites` (`auto` when absent), `outputPath` (`-` when
+   *   absent), `appendOutput` (`false` when absent),
    *   `color` (`auto` at the detected depth when absent), `colorPalette`
    *   (`null`, no overrides, when absent), `colorMode` (`auto` when
    *   absent), and `width` (`null`, not given, when absent).
@@ -123,7 +117,6 @@ export class Options {
       args         = [],
       argFormat   = ArgFormat.DEFAULT,
       noRead       = false,
-      defaultHash  = BaseFabricValue.DEFAULT_HASH_ALGORITHM,
       atomicWrites = AtomicWrites.DEFAULT,
       outputPath   = '-',
       appendOutput = false,
@@ -151,8 +144,6 @@ export class Options {
       throw FabrivalArgumentError.mustBe('readFrom', 'Array<string>');
     } else if ((values !== null) && !Options.#isStringArray(values)) {
       throw FabrivalArgumentError.mustBeOneOf('values', ['Array<string>', 'null']);
-    } else if (typeof defaultHash !== 'string') {
-      throw FabrivalArgumentError.mustBe('defaultHash', 'string');
     } else if (!(atomicWrites instanceof AtomicWrites)) {
       throw FabrivalArgumentError.mustBe('atomicWrites', 'AtomicWrites');
     } else if (typeof outputPath !== 'string') {
@@ -188,7 +179,6 @@ export class Options {
     this.#loadFrom     = loadFrom;
     this.#args         = Object.freeze([...args]);
     this.#argFormat   = argFormat;
-    this.#defaultHash  = defaultHash;
     this.#color        = color;
     this.#colorPalette = colorPalette;
     this.#colorMode    = colorMode;
@@ -258,11 +248,6 @@ export class Options {
    */
   get width() {
     return this.#width;
-  }
-
-  /** @returns {string} The default hash algorithm name. */
-  get defaultHash() {
-    return this.#defaultHash;
   }
 
   /**

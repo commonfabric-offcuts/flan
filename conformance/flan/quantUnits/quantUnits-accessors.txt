@@ -100,8 +100,8 @@ $ fvi --no-read --write-format=compact \
 #
 
 long-units.flan:
-#quant["€€€€€€€€€€€€€€€€€€€€€": 1].hash
-#quant["€€€€€€€€€€€€€€€€€€€€€€": 1].hash
+#quant["€€€€€€€€€€€€€€€€€€€€€": 1].hash(@fid1)
+#quant["€€€€€€€€€€€€€€€€€€€€€€": 1].hash(@fid1)
 --
 
 $ fvi --no-read --write-format=compact --load-from=long-units.flan

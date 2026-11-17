@@ -85,17 +85,15 @@ export class Part {
    * the check, in one that names the part that failed.
    *
    * @param {Environment} env The environment.
-   * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
-   *   options, as {@link Expression#evaluate} takes them.
    * @returns {BaseFabricValue} The result.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails or its
    *   result is not of a type the position takes.
    */
-  evaluate(env, options = null) {
+  evaluate(env) {
     const position = this.#position;
 
     try {
-      const value = this.#expression.evaluate(env, options);
+      const value = this.#expression.evaluate(env);
 
       Part.#check(position, value);
 

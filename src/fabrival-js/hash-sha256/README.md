@@ -6,7 +6,7 @@ The `sha256` hash algorithm: `HashSha256`, the raw SHA-256 digest (through
 values only, and throws a runtime error for any other: a meaning for other
 values would just be `fid1` under another name. Importing this package registers
 nothing; `Fabrival.init()` (in `@this/fabrival`) registers `HashSha256` with
-`BaseFabricValue`, beside `Fid1`, which is what makes `.hashUsing(@sha256)`
+`BaseFabricValue`, beside `Fid1`, which is what makes `.hash(@sha256)`
 work. A program using the packages below the umbrella on their own registers it
 the same way, through `BaseFabricValue.registerHashAlgorithm(HashSha256)`.
 

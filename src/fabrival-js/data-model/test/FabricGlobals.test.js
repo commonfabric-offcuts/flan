@@ -64,7 +64,7 @@ describe('FabricGlobals', () => {
     expect(globals.equals(parsed)).toBe(true);
     expect(DebugStringifier.stringify(globals, DebugStringifier.COMPACT))
       .toBe(DebugStringifier.stringify(parsed, DebugStringifier.COMPACT));
-    expect(globals.hashUsing('fid1').equals(parsed.hashUsing('fid1'))).toBe(true);
+    expect(globals.hash('fid1').equals(parsed.hash('fid1'))).toBe(true);
   });
 
   test('is built from plain JS parts', () => {
@@ -179,10 +179,10 @@ describe('FabricGlobals', () => {
     const globals = FabricGlobals.from(plain());
     const env     = Environment.EMPTY.with('globals', globals);
 
-    expect(Expression.parse('globals.hash.type').evaluate(env)
+    expect(Expression.parse('globals.hash(@fid1).type').evaluate(env)
       .equals(new FabricSymbol('hash')))
       .toBe(true);
-    expect(Expression.parse('globals.hashUsing(@fid1)').evaluate(env)
-      .equals(globals.hashUsing('fid1'))).toBe(true);
+    expect(Expression.parse('globals.hash(@fid1)').evaluate(env)
+      .equals(globals.hash('fid1'))).toBe(true);
   });
 });

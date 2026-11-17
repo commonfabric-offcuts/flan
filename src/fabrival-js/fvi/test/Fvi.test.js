@@ -932,7 +932,7 @@ describe('globals', () => {
   });
 
   test('hashes, as an instance', () => {
-    const result = run(['--no-read', 'globals.hash.type']);
+    const result = run(['--no-read', 'globals.hash(@fid1).type']);
 
     expect(result).toStrictEqual({ status: 0, stdout: '@hash\n', stderr: '' });
   });

@@ -8,8 +8,6 @@ value.fvj1:
 fvj1:[1,[2,[3,[]]]]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:M-bg2zmQRCaA8L2I9eT78iBnChCtHec0YBi89w_Mxdw]
+$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
 #base64[fid1:M-bg2zmQRCaA8L2I9eT78iBnChCtHec0YBi89w_Mxdw]
 --

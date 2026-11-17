@@ -99,7 +99,7 @@ $ FOO=bar fvi --no-read 'globals.env["FOO"]'
 $ fvi --no-read 'globals.argv[1]'
 "--no-read"
 
-$ fvi --no-read 'globals.hash.type'
+$ fvi --no-read 'globals.hash(@fid1).type'
 @hash
 
 $ fvi --no-read --write-format=fvj1 'globals'

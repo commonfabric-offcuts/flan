@@ -168,8 +168,8 @@ describe('Fid1', () => {
     expect(hex(hash.blob.value))
       .toBe(hex(Sha256.digest(Fid1.streamOf(value))));
     expect(hex(Fid1.digestOf(value))).toBe(hex(hash.blob.value));
-    expect(hash.equals(value.hashUsing('fid1'))).toBe(true);
-    expect(hash.equals(value._model_hashUsing(sym('fid1')))).toBe(true);
+    expect(hash.equals(value.hash('fid1'))).toBe(true);
+    expect(hash.equals(value._model_hash(sym('fid1')))).toBe(true);
   });
 
   test('throws an argument error for a non-value', () => {
@@ -255,15 +255,15 @@ describe('Fid1', () => {
       args: arr(int(1n)), argv: arr(str('fvi')), env: rec({ A: str('x') })
     }));
 
-    expect(globals.hashUsing('fid1').equals(twin.hashUsing('fid1'))).toBe(true);
-    expect(arr(globals).hashUsing('fid1').equals(arr(twin).hashUsing('fid1'))).toBe(true);
+    expect(globals.hash('fid1').equals(twin.hash('fid1'))).toBe(true);
+    expect(arr(globals).hash('fid1').equals(arr(twin).hash('fid1'))).toBe(true);
     expect(hex(Fid1.digestOf(globals))).toBe(hex(Fid1.digestOf(twin)));
   });
 
-  test('`hashUsing()` checks the algorithm name', () => {
-    expect(() => str('x').hashUsing('md5')).toThrow(FabrivalRuntimeError);
-    expect(() => str('x').hashUsing('md5')).toThrow('Unknown hash algorithm: `md5`.');
-    expect(() => str('x').hashUsing(1)).toThrow(FabrivalArgumentError);
+  test('`hash()` checks the algorithm name', () => {
+    expect(() => str('x').hash('md5')).toThrow(FabrivalRuntimeError);
+    expect(() => str('x').hash('md5')).toThrow('Unknown hash algorithm: `md5`.');
+    expect(() => str('x').hash(1)).toThrow(FabrivalArgumentError);
   });
 });
 
@@ -868,7 +868,7 @@ describe('Fid1, against a reference built the plain way', () => {
 
       expect(hex(Sha256.digest(Fid1.streamOf(value)))).toBe(wantDigest);
       expect(hex(Fid1.digestOf(value))).toBe(wantDigest);
-      expect(hex(value.hashUsing('fid1').blob.value)).toBe(wantDigest);
+      expect(hex(value.hash('fid1').blob.value)).toBe(wantDigest);
     }
   });
 

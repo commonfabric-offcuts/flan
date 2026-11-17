@@ -277,16 +277,6 @@ export class FabrivalArgumentError extends FabrivalError {
   }
 
   /**
-   * A hash algorithm name which Flan does not define.
-   *
-   * @param {string} name The name.
-   * @returns {FabrivalArgumentError} The error.
-   */
-  static unknownHashAlgorithm(name) {
-    return new FabrivalArgumentError(`Unknown hash algorithm: \`${name}\`.`);
-  }
-
-  /**
    * A type name which names no `FabricValue` type.
    *
    * @param {*} typeName The name as given.

@@ -151,7 +151,7 @@ alike (see [nesting depth](#nesting-depth)).
   operand, a method's arguments, a bracket step's key), is not counted; it
   recurses, and is bounded by the engine's call stack, as below.
 * **Comparing and hashing values.** The library's equality of values
-  (`equals()`) and hashing (`.hash` and `.hashUsing()`) handle values of any
+  (`equals()`) and hashing (`.hash()`) handle values of any
   depth, bounded only by memory: each keeps what it has still to visit in
   memory, not on the engine's call stack.
 * **Everything else.** Writing the `debug` form and evaluation are
@@ -299,8 +299,8 @@ value built through the library, on the same engine as the binary.
   error ends with the engine's own error. A hex literal of 2^28 digits (2^30
   bits) reads in about a second and 1 GiB; a decimal literal is slower to
   convert, and one of 10 million digits reads in about 4 seconds and 150 MiB.
-* **Hashing.** `.hash` feeds a value's byte stream to SHA-256 as it walks
-  the value, so beyond the value it takes memory of a fixed size, and time
+* **Hashing.** `.hash(@fid1)` feeds a value's byte stream to SHA-256 as it
+  walks the value, so beyond the value it takes memory of a fixed size, and time
   in proportion to the stream: the bytes of a `blob` value hash at about
   2.4 GB per second, the speed of SHA-256 itself on the host above (one of
   64 MiB adds about 30 milliseconds to reading it), and

@@ -8,8 +8,6 @@ value.fvj1:
 fvj1:{"/EpochNsec@1":"_w"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:vV6twj77OsHAQpw559ptNSG83yT1aRKboBjRkAd1wTc]
+$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
 #base64[fid1:vV6twj77OsHAQpw559ptNSG83yT1aRKboBjRkAd1wTc]
 --

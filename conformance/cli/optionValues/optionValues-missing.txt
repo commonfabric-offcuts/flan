@@ -69,14 +69,6 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --default-hash --read-value=1
---
-stderr:
-fvi: `--default-hash` needs a name.
-Try `fvi --help`.
---
-exit 2
-
 $ fvi --atomic-writes --read-value=1
 --
 stderr:
@@ -197,14 +189,6 @@ $ fvi --tty-color-mode= --read-value=1
 --
 stderr:
 fvi: `--tty-color-mode` needs a mode.
-Try `fvi --help`.
---
-exit 2
-
-$ fvi --default-hash= --read-value=1
---
-stderr:
-fvi: `--default-hash` needs a name.
 Try `fvi --help`.
 --
 exit 2

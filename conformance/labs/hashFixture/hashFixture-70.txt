@@ -8,8 +8,6 @@ value.fvj1:
 fvj1:{"/Hash@1":{"hash":"AQ","tag":"my_hash"}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:rcBTUsOFvlfo46CJALNwNqTIKtycR34fMDtVt4KU4ac]
+$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
 #base64[fid1:rcBTUsOFvlfo46CJALNwNqTIKtycR34fMDtVt4KU4ac]
 --

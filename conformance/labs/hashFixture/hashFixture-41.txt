@@ -8,8 +8,6 @@ value.fvj1:
 fvj1:{"/BigInt@1":"gA"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:OoJ79_NUfzAX4Hao4PfWO3Kj1XOyEu2-6ZPkMQkwv0c]
+$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
 #base64[fid1:OoJ79_NUfzAX4Hao4PfWO3Kj1XOyEu2-6ZPkMQkwv0c]
 --

@@ -87,20 +87,18 @@ export class Spread {
    * checks, in one that names the spread.
    *
    * @param {Environment} env The environment.
-   * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
-   *   options, as {@link Expression#evaluate} takes them.
    * @returns {BaseFabricValue} The result, an `array`, or for a record
    *   literal's spread a `record`.
    * @throws {FabrivalRuntimeError} Thrown if the expression fails or its
    *   result is not what this spread's position takes.
    */
-  evaluate(env, options = null) {
+  evaluate(env) {
     const position = this.#position;
     const type     = (position === 'record') ? 'record' : 'array';
     const name     = `${position} spread`;
 
     try {
-      const value = this.#expression.evaluate(env, options);
+      const value = this.#expression.evaluate(env);
 
       if (value.typeName !== type) {
         throw FabrivalRuntimeError.partWrongType(name, type, value.typeName);

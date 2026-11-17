@@ -145,7 +145,7 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   a bracket step, each hold an expression (or, among a method's arguments, a
   spread entry, below), written as it stands, which ends
   at the `,` or the `)` after it among a method's arguments, and at the `]`
-  in brackets: `value.hashUsing(value["algorithm"])`, `value[value["k"]]`,
+  in brackets: `value.hash(value["algorithm"])`, `value[value["k"]]`,
   `value["items"][value["n"]]`, `value[[0, 1][1]]`. A word there is a
   variable, as anywhere else in an expression, so `value[a]` looks up the
   key or index that `a` is bound to, and the key `"a"` is written as the
@@ -263,9 +263,9 @@ written out instead.
 * `.name(arguments)` is the **method form**. It applies a named method to the
   value, with zero or more arguments, each an expression or an argument
   spread (see [expressions](#expressions)), whose result may be any value
-  (the method decides what it accepts): `value.hashUsing(@fid1)`,
-  `value.hashUsing(value["algorithm"])`, `value.hashUsing(...value["args"])`. Methods are likewise a matter of the
-  value's type, and a name is a getter or a method, never both: `.hashUsing`
+  (the method decides what it accepts): `value.hash(@fid1)`,
+  `value.hash(value["algorithm"])`, `value.hash(...value["args"])`. Methods are likewise a matter of the
+  value's type, and a name is a getter or a method, never both: `.hash`
   without parentheses is a getter no type has, and `.length()` is a method
   no type has, each a runtime error. A trailing comma in the argument list
   is a syntax error.
@@ -366,8 +366,8 @@ environment:
 ```
 $ fvi 'value["items"][value["n"]]
 value[value["k"]].length
-value["data"].hashUsing(value["algorithm"]).tag
-value["data"].hashUsing(...[value["algorithm"]]).tag' <<<'{ algorithm: @fid1, data: [1], items: [7, 8, 9], k: "items", n: 1 }'
+value["data"].hash(value["algorithm"]).tag
+value["data"].hash(...[value["algorithm"]]).tag' <<<'{ algorithm: @fid1, data: [1], items: [7, 8, 9], k: "items", n: 1 }'
 8
 3
 @fid1
@@ -388,7 +388,7 @@ value' <<<'"x"'
 4
 "x"
 
-$ fvi '#0x[0102].hash' <<<'null'
+$ fvi '#0x[0102].hash(@fid1)' <<<'null'
 #base64[fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 ```
 
@@ -484,11 +484,8 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
 * A method step applies the method to the current value with its arguments
   and yields a `FabricValue`, which the next step applies to, like any other
   step. The methods Flan defines, and what each accepts, are listed on the
-  type pages, and the one every type has, `.hashUsing()`, among the
+  type pages, and the one every type has, `.hash()`, among the
   [universal accessors](../data-model/README.md#universal-accessors).
-* One getter, `.hash`, depends on something besides the value: the default
-  hash algorithm, which whatever evaluates the expression supplies. See the
-  [hashing](../data-model/hashing.md) page.
 * In an expression list, the expressions are evaluated in order, each in the
   same environment, and each yields its own result.
 

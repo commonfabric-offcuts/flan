@@ -7,7 +7,7 @@ import { Sha256 } from '@this/sha256';
 /**
  * The `sha256` hash algorithm: the raw SHA-256 digest of a `blob` value's
  * content, as the manual's hashing page specifies. {@link HashSha256.hash} is
- * the operation `.hashUsing(@sha256)` performs. A value of any other type is a
+ * the operation `.hash(@sha256)` performs. A value of any other type is a
  * runtime error, never encoded first: a meaning for those would just be `fid1`
  * under another name.
  */

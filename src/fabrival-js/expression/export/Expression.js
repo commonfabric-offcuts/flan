@@ -1,4 +1,4 @@
-import { BaseFabricValue, FabricSymbol } from '@this/data-model';
+import { BaseFabricValue } from '@this/data-model';
 import {
   FabrivalArgumentError, FabrivalRuntimeError,
   FabrivalSyntaxError
@@ -123,29 +123,17 @@ export class Expression {
    * this method also checks a method's argument count (against the member's
    * declared arity) and reports which step failed.
    *
-   * The one getter that is not a `_model_` getter is `.hash`: it is
-   * `.hashUsing()` with the default hash algorithm,
-   * {@link BaseFabricValue.DEFAULT_HASH_ALGORITHM} unless the caller names
-   * another here (`fvi` takes it from `--default-hash`).
-   *
    * @param {Environment} env The environment, which must bind every name in
    *   {@link #freeVariables}.
-   * @param {?{ defaultHashAlgorithm?: ?string }} [options] Evaluation
-   *   options: `defaultHashAlgorithm` is the algorithm `.hash` uses, which
-   *   must be registered (one of {@link BaseFabricValue.HASH_ALGORITHMS});
-   *   `null` or absent means Flan's default, whose registration is
-   *   `Fabrival.init()`'s business, so a `.hash` step without it fails as a
-   *   runtime error naming the default.
    * @returns {BaseFabricValue} The result.
    * @throws {FabrivalRuntimeError} Thrown if a variable is unbound or any step
    *   cannot be applied.
    */
-  evaluate(env, options = null) {
+  evaluate(env) {
     if (!(env instanceof Environment)) {
       throw FabrivalArgumentError.mustBe('env', 'Environment');
     }
 
-    const given = options?.defaultHashAlgorithm ?? null;
     const base  = this.#base;
     let   current;
 
@@ -154,20 +142,12 @@ export class Expression {
     } else if (base instanceof BaseFabricValue) {
       current = base;
     } else {
-      current = base.evaluate(env, options);
+      current = base.evaluate(env);
     }
-
-    if ((given !== null) && !BaseFabricValue.HASH_ALGORITHMS.includes(given)) {
-      throw FabrivalArgumentError.unknownHashAlgorithm(given);
-    }
-
-    const defaultHashAlgorithm =
-      given ?? BaseFabricValue.DEFAULT_HASH_ALGORITHM;
 
     for (const step of this.#steps) {
       try {
-        current = Expression.#applyStep(
-          current, step, env, options, defaultHashAlgorithm);
+        current = Expression.#applyStep(current, step, env);
       } catch (e) {
         if (e instanceof FabrivalRuntimeError) {
           throw FabrivalRuntimeError.inStep(step.text, e);
@@ -245,24 +225,21 @@ export class Expression {
    * @param {BaseFabricValue} value The value.
    * @param {Step} step The step.
    * @param {Environment} env The environment, for the step's arguments.
-   * @param {?{ defaultHashAlgorithm?: ?string }} options The evaluation
-   *   options, likewise.
-   * @param {string} defaultHashAlgorithm The default hash algorithm.
    * @returns {BaseFabricValue} The result.
    */
-  static #applyStep(value, step, env, options, defaultHashAlgorithm) {
+  static #applyStep(value, step, env) {
     switch (step.kind) {
       case 'bracket': {
-        return Expression.#applyIndex(value, step.keyValue(env, options));
+        return Expression.#applyIndex(value, step.keyValue(env));
       }
 
       case 'getter': {
-        return Expression.#applyGetter(value, step.name, defaultHashAlgorithm);
+        return Expression.#applyGetter(value, step.name);
       }
 
       case 'method': {
         return Expression.#applyMethod(
-          value, step, step.argValues(env, options));
+          value, step, step.argValues(env));
       }
     }
 
@@ -274,16 +251,9 @@ export class Expression {
    *
    * @param {BaseFabricValue} value The value.
    * @param {string} name The getter name.
-   * @param {string} defaultHashAlgorithm The default hash algorithm.
    * @returns {BaseFabricValue} The result.
    */
-  static #applyGetter(value, name, defaultHashAlgorithm) {
-    if (name === 'hash') {
-      // Flan's rule: `.hash` is `.hashUsing()` with the default algorithm,
-      // which only the runtime has, so no value class defines a `_model_hash`.
-      return value._model_hashUsing(new FabricSymbol(defaultHashAlgorithm));
-    }
-
+  static #applyGetter(value, name) {
     const member = `_model_${name}`;
 
     // A getter is a non-function member; a `_model_` function is a method,

@@ -39,8 +39,8 @@ describe('HashSha256', () => {
     expect(hash).toBeInstanceOf(FabricHash);
     expect(hash.tag.equals(new FabricSymbol('sha256'))).toBe(true);
     expect(b64(hash)).toBe(expected);
-    expect(hash.equals(value.hashUsing('sha256'))).toBe(true);
-    expect(hash.equals(value._model_hashUsing(new FabricSymbol('sha256'))))
+    expect(hash.equals(value.hash('sha256'))).toBe(true);
+    expect(hash.equals(value._model_hash(new FabricSymbol('sha256'))))
       .toBe(true);
   });
 
@@ -53,7 +53,7 @@ describe('HashSha256', () => {
     ${new FabricHash(new FabricSymbol('sha256'), blob(1))}  | ${'hash'}
   `('throws a runtime error for a value of type `$typeName`', ({ value, typeName }) => {
     expect(() => HashSha256.hash(value)).toThrow(FabrivalRuntimeError);
-    expect(() => value.hashUsing('sha256')).toThrow(
+    expect(() => value.hash('sha256')).toThrow(
       `Cannot hash a value of type \`${typeName}\` with \`sha256\`.`);
   });
 

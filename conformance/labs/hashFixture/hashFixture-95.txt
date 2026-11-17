@@ -8,8 +8,6 @@ value.fvj1:
 fvj1:{"k":2,"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk":1}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:M32EodMcikXKBDWUSnV_gDzWdzILfMWHvksDAMJ3OqI]
+$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
 #base64[fid1:M32EodMcikXKBDWUSnV_gDzWdzILfMWHvksDAMJ3OqI]
 --

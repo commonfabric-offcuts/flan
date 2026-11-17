@@ -424,7 +424,7 @@ In step `<step>`: <message>
 ```
 
 `<step>` is the source text of the failing step (such as `[5]`, `["x"]`,
-`.length`, or `.hashUsing(@fid1)`, the whole method call as written) with any
+`.length`, or `.hash(@fid1)`, the whole method call as written) with any
 whitespace around it removed, and `<message>` is one of the texts in the
 catalog below. The one runtime error that arises before any step, and so is
 reported without the `In step` wrapper, is an unbound variable:
@@ -455,8 +455,8 @@ reports `` In array element `value[5]`: In step `[5]`: Index 5 out of range
 (length 1). ``
 
 An argument of a step is part of that step, so its error is wrapped in the
-step's as well: `value.hashUsing(value[5])` against `[1]` reports
-``In step `.hashUsing(value[5])`: In method argument `value[5]`: In step
+step's as well: `value.hash(value[5])` against `[1]` reports
+``In step `.hash(value[5])`: In method argument `value[5]`: In step
 `[5]`: Index 5 out of range (length 1).``, and `value[value[5]]`, ``In step
 `[value[5]]`: In bracket key `value[5]`: In step `[5]`: Index 5 out of range
 (length 1).`` An argument spread is wrapped the same way:
@@ -464,7 +464,7 @@ step's as well: `value.hashUsing(value[5])` against `[1]` reports
 spread `...value[5]`: In step `[5]`: Index 5 out of range (length 1).`` An
 argument which is a literal with no steps has no wrapper of its own: one
 which is a construction reports an error inside it as the construction does,
-within the step's wrapper, so `value.hashUsing([value[5]])` reports ``In step `.hashUsing([value[5]])`: In array element `value[5]`: In
+within the step's wrapper, so `value.hash([value[5]])` reports ``In step `.hash([value[5]])`: In array element `value[5]`: In
 step `[5]`: Index 5 out of range (length 1).``
 
 ### Runtime error catalog
@@ -499,16 +499,16 @@ step `[5]`: Index 5 out of range (length 1).``
   are plain decimal.
 * `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
   `<actual>`.` -- A method argument of the wrong type. `<index>` is the
-  argument's position, counting from 1. `.hashUsing()` expects a `symbol`, so
-  `.hashUsing("fid1")` is `` Argument 1 of `.hashUsing()` must be a value of
+  argument's position, counting from 1. `.hash()` expects a `symbol`, so
+  `.hash("fid1")` is `` Argument 1 of `.hash()` must be a value of
   type `symbol`; got `string`. ``
-* `Unknown hash algorithm: `<name>`.` -- The argument of `.hashUsing()` is a
+* `Unknown hash algorithm: `<name>`.` -- The argument of `.hash()` is a
   symbol whose string names no algorithm Flan defines. `<name>` is
-  that string, not the symbol's syntax: `.hashUsing(@md5)` reports
+  that string, not the symbol's syntax: `.hash(@md5)` reports
   `` Unknown hash algorithm: `md5`. ``
-* `Cannot hash a value of type `<type>` with `<name>`.` -- `.hashUsing()` (or
-  `.hash`, with that default) on a value the algorithm is not defined for,
-  as `sha256` is defined only for `blob`.
+* `Cannot hash a value of type `<type>` with `<name>`.` -- `.hash()` on a
+  value the algorithm is not defined for, as `sha256` is defined only for
+  `blob`.
 * `<Part> must be a value of type `<expected>`; got `<actual>`.` -- An
   expression of a construction whose result is of a type its position does
   not take. `<Part>` is the position's name with its first

@@ -1,6 +1,6 @@
 /**
  * Benchmark cases for `HashSha256`, the `sha256` hash algorithm
- * (`.hashUsing(@sha256)`), which hashes `blob` values only: hashing small
+ * (`.hash(@sha256)`), which hashes `blob` values only: hashing small
  * values (32 bytes and 1 KiB, so that the cost of a call shows) and, as a
  * case of its own, a large one (1 MiB, so that the cost per byte shows),
  * reported in nanoseconds per call. Beside the raw SHA-256 cases (`sha256`)
@@ -56,7 +56,7 @@ const SMALL = inputsOf([['32B', 32], ['1KiB', 1024]]);
 const LARGE = inputsOf([['1MiB', 1024 * 1024]]);
 
 /**
- * Hashes a value `count` times, as `.hashUsing(@sha256)` does.
+ * Hashes a value `count` times, as `.hash(@sha256)` does.
  *
  * @param {FabricBlob} value The value.
  * @param {number} count How many times.
@@ -67,7 +67,7 @@ function hashAll(value, count) {
   let result = 0;
   for (let i = 0; i < count; i++) {
     const hash = /** @type {import('@this/fabrival').FabricHash} */
-      (value.hashUsing(HashSha256.NAME));
+      (value.hash(HashSha256.NAME));
     result += hash.blob.value[0];
   }
   return result;

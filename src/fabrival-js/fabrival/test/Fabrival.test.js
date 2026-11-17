@@ -17,8 +17,8 @@ describe('Fabrival.init()', () => {
 
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('sha256');
-    expect(one.hashUsing('fid1').equals(Fid1.hash(one))).toBe(true);
-    expect(blob.hashUsing('sha256').equals(HashSha256.hash(blob)))
+    expect(one.hash('fid1').equals(Fid1.hash(one))).toBe(true);
+    expect(blob.hash('sha256').equals(HashSha256.hash(blob)))
       .toBe(true);
   });
 
@@ -45,7 +45,7 @@ describe('Fabrival.init()', () => {
 
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('test-rehashed');
-    expect(one.hashUsing('test-rehashed').equals(Rehashed.hash(one)))
+    expect(one.hash('test-rehashed').equals(Rehashed.hash(one)))
       .toBe(true);
   });
 

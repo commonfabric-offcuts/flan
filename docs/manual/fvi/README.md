@@ -61,8 +61,6 @@ Evaluation:
   argument for the expressions. Not `-`: stdin is for values. Satisfies
   `--no-read`'s need for an expression. See
   [Loading the program from a file](#loading-the-program-from-a-file).
-* `--default-hash=<name>`: The hash algorithm `.hash` uses: `fid1` (the
-  default) or `sha256`. See [Hashing](#hashing).
 
 Output:
 
@@ -498,29 +496,6 @@ without a path, the option repeated, and a file that cannot be opened:
 is the usage error an expression argument would give, located in the file:
 ``fvi: Invalid expression: <path>:<line>:<column>: <message>``.
 
-### Hashing
-
-The `.hash` accessor is `.hashUsing(@<default>)`, where the default hash
-algorithm is `fid1` unless `--default-hash=<name>` names another, `fid1` or
-`sha256`, by its name as plain text (`--default-hash=sha256`); see the
-[hashing](../data-model/hashing.md) page. Any other name is a
-usage error. (`sha256` hashes only `blob` values, so with it, `.hash` on any
-other value is an error.)
-
-```
-$ fvi 'value.hash' <<<'"hello"'
-#base64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
-
-$ fvi --default-hash=fid1 'value.hashUsing(@fid1)' <<<'"hello"'
-#base64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
-
-$ fvi --default-hash=sha256 'value.hash' <<<'#0x[616263]'
-#base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
-
-$ fvi --default-hash=sha256 'value.hash.tag' <<<'#0x[616263]'
-@sha256
-```
-
 ## Output
 
 Each result is written to the output (stdout, unless `--write-to` or
@@ -835,7 +810,6 @@ A usage error (status `2`) is any of:
   option (such as `--read-value` with `--read-from`, with `--no-read`, or with a
   `--read-format` variant; a repeated `--read-from` with `whole-file`; or
   `--read-from` with `--no-read`),
-  `--default-hash` names an unknown algorithm,
   `--read-format` or `--write-format` is malformed (an unknown format or
   variant, a variant alone on `--read-format`, an empty or repeated variant,
   `simple-indented` with `compact`, `multi` with `whole-file`, two splitting

@@ -48,7 +48,7 @@ order, each depending only on those before it:
   `equals()`, and each class's plain-named getters returning natural JS values.
   The thirteen datatypes are its concrete subclasses, `FabricArray` through
   `FabricUndefined`.
-  The base also holds the registry of hash algorithms that `hashUsing()`
+  The base also holds the registry of hash algorithms that `hash()`
   looks up by name; `registerHashAlgorithm()` fills it.
 * `parser/` (`@this/parser`): `BaseParser` (recursive descent over tokens) and
   `BaseValueParser`, the abstract base of the value grammars: every value

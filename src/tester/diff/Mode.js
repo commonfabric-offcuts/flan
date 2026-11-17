@@ -102,10 +102,10 @@ export class Mode {
       'the `debug` form, simple indented'),
     new Mode('debug-compact', ['--write-format=debug:compact'], null,
       'the `debug` form, compact'),
-    new Mode('hash', ['--write-format=compact'], 'value.hash',
-      '`value.hash` (`fid1`), compact'),
+    new Mode('hash', ['--write-format=compact'], 'value.hash(@fid1)',
+      '`value.hash(@fid1)`, compact'),
     new Mode('hash-sha256', ['--write-format=compact'],
-      'value.hashUsing(@sha256)', '`value.hashUsing(@sha256)`, compact'),
+      'value.hash(@sha256)', '`value.hash(@sha256)`, compact'),
     new Mode('type', ['--write-format=compact'], 'value.type',
       '`value.type`, compact')
   ]);

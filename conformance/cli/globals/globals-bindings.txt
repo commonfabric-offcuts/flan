@@ -262,11 +262,11 @@ exit 1
 # Hashing: as an instance. The hash itself depends on `env`, so only its
 # type is pinned here; the parsed twin's hash is pinned in full.
 #
-$ fvi --no-read 'globals.hash.type; globals.hashUsing(@fid1).tag'
+$ fvi --no-read 'globals.hash(@fid1).type; globals.hash(@fid1).tag'
 @hash
 @fid1
 --
 
-$ fvi --no-read --write-format=compact '#core.Globals { args: [], argv: ["fvi"], env: {} }.hash'
+$ fvi --no-read --write-format=compact '#core.Globals { args: [], argv: ["fvi"], env: {} }.hash(@fid1)'
 #base64[fid1:fhCla7_onnqhz6X1_094XV4CpxUOl_-rq2yDLWF42WM]
 --

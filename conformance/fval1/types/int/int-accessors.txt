@@ -42,8 +42,7 @@ fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `int`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-#base64[fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs]
+$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
 #base64[fid1:pjQBAGfF1h6uPkUdQMswz34W8JK-83dGh57R5V7K0Vs]
 --
 

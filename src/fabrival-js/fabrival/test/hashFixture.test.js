@@ -72,7 +72,7 @@ describe('hash fixture', () => {
     expect(hex(Sha256.digest(stream))).toBe(entry.hash.digest);
     expect(hex(Fid1.digestOf(value))).toBe(entry.hash.digest);
 
-    const hash = value.hashUsing('fid1');
+    const hash = value.hash('fid1');
     expect(hash.typeName).toBe('hash');
     expect(hash.tag.string).toBe('fid1');
     expect(hex(hash.blob.value)).toBe(entry.hash.digest);

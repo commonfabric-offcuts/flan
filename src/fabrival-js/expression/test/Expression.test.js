@@ -145,9 +145,9 @@ describe('line breaks in an expression list', () => {
   });
 
   test('a `(` on the line after a method name is not its call', () => {
-    expect(Expression.parseList('value.hashUsing\n(@fid1)').length).toBe(2);
-    expect(() => results('value.hashUsing // c\n(@fid1)'))
-      .toThrow('In step `.hashUsing`: Cannot get `.hashUsing` of a value of type `record`.');
+    expect(Expression.parseList('value.hash\n(@fid1)').length).toBe(2);
+    expect(() => results('value.hash // c\n(@fid1)'))
+      .toThrow('In step `.hash`: Cannot get `.hash` of a value of type `record`.');
   });
 
   test.each`
@@ -159,7 +159,7 @@ describe('line breaks in an expression list', () => {
     ${'#T@1(\nvalue\n.size\n)'}                | ${['#T@1(2)']}
     ${'#EpochDay@1(\nvalue.size\n)'}          | ${['#EpochDay@1(2)']}
     ${'#T@1 [\n1\n]'}                          | ${['#T@1[1]']}
-    ${'value.hashUsing(\n@fid1\n).blob.length'}  | ${['32']}
+    ${'value.hash(\n@fid1\n).blob.length'}  | ${['32']}
     ${'value /* a\nb */ .size'}                | ${['2']}
     ${'[...\nvalue\n["a"]\n, 3\n]'}            | ${['[1,2,3]']}
     ${'{\n...\nvalue\n,\nc: 1\n}'}            | ${['{a:[1,2],b:"xy",c:1}']}
@@ -224,7 +224,7 @@ describe('line breaks in an expression list', () => {
 
   test('`parse()` takes a line break as whitespace', () => {
     expect(Expression.parse('value\n["a"]\n.length').stepCount).toBe(2);
-    expect(Expression.parse('value.hashUsing\n(@fid1)').stepCount).toBe(1);
+    expect(Expression.parse('value.hash\n(@fid1)').stepCount).toBe(1);
   });
 });
 
@@ -249,8 +249,8 @@ describe('literal bases', () => {
     ${'"漢字".displayWidth'}            | ${'int'}       | ${1}
     ${'{ a: [1] }["a"][0]'}            | ${'int'}       | ${2}
     ${'#T@1 { x: 2 }.payload["x"]'}    | ${'int'}     | ${2}
-    ${'#0x [0102].hash'}            | ${'hash'}      | ${1}
-    ${'[1].hashUsing(@fid1)'}          | ${'hash'}      | ${1}
+    ${'#0x [0102].hash(@fid1)'}     | ${'hash'}      | ${1}
+    ${'[1].hash(@fid1)'}          | ${'hash'}      | ${1}
     ${'1 .type'}                       | ${'symbol'}    | ${1}
     ${'1. .type'}                      | ${'symbol'}    | ${1}
     ${' /* c */ [ 1 /* d */ ] .length '} | ${'int'}     | ${1}
@@ -528,8 +528,8 @@ describe('evaluate()', () => {
 
 describe('method steps', () => {
   test('parse with any value as an argument, and whitespace', () => {
-    expect(Expression.parse('value.hashUsing(@fid1)').stepCount).toBe(1);
-    expect(Expression.parse('value . hashUsing ( @fid1 )').stepCount).toBe(1);
+    expect(Expression.parse('value.hash(@fid1)').stepCount).toBe(1);
+    expect(Expression.parse('value . hash ( @fid1 )').stepCount).toBe(1);
     expect(Expression.parse('value.f()').stepCount).toBe(1);
     expect(Expression.parse('value.f(1, "a", [1, { b: 2 }], @s)').stepCount)
       .toBe(1);
@@ -565,28 +565,28 @@ describe('method steps', () => {
   });
 
   test('hashes with the named algorithm after checking the argument', () => {
-    const hash = evaluate('value.hashUsing(@fid1)', '[1]');
+    const hash = evaluate('value.hash(@fid1)', '[1]');
 
     expect(hash.typeName).toBe('hash');
     expect(hash.tag.typeName).toBe('symbol');
     expect(hash.tag.string).toBe('fid1');
     expect(hash.equals(Fid1.hash(Fval1Parser.parseOne('[1]')))).toBe(true);
-    expect(evaluate('value.hashUsing(@fid1).tag', '[1]').string).toBe('fid1');
-    expect(evaluate('value.hashUsing(@"fid1")', '[1]').equals(hash)).toBe(true);
-    expect(() => evaluate('value.hashUsing(@md5)', '1'))
-      .toThrow('In step `.hashUsing(@md5)`: Unknown hash algorithm: `md5`.');
-    expect(() => evaluate('value.hashUsing(1)', '"x"'))
-      .toThrow('Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `int`.');
-    expect(() => evaluate('value.hashUsing("fid1")', '"x"'))
-      .toThrow('In step `.hashUsing("fid1")`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `string`.');
+    expect(evaluate('value.hash(@fid1).tag', '[1]').string).toBe('fid1');
+    expect(evaluate('value.hash(@"fid1")', '[1]').equals(hash)).toBe(true);
+    expect(() => evaluate('value.hash(@md5)', '1'))
+      .toThrow('In step `.hash(@md5)`: Unknown hash algorithm: `md5`.');
+    expect(() => evaluate('value.hash(1)', '"x"'))
+      .toThrow('Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.');
+    expect(() => evaluate('value.hash("fid1")', '"x"'))
+      .toThrow('In step `.hash("fid1")`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.');
   });
 
   test('a name after `.` may be a string, standing for any name', () => {
     expect(evaluate('value."length"', '[1, 2]').value).toBe(2n);
     expect(evaluate('value."[]"(1)', '[1, 2]').value).toBe(2n);
     expect(evaluate('value."[]"("a")', '{ a: 3 }').value).toBe(3n);
-    expect(evaluate('value."hashUsing"(@fid1).tag', '[1]').string).toBe('fid1');
-    expect(evaluate('value."hash".type', '[1]').string).toBe('hash');
+    expect(evaluate('value."hash"(@fid1).tag', '[1]').string).toBe('fid1');
+    expect(evaluate('value."hash"(@fid1).type', '[1]').string).toBe('hash');
     expect(() => evaluate('value."constructor"', '[1]'))
       .toThrow('In step `."constructor"`: Cannot get `.constructor` of a value of type `array`.');
     expect(() => evaluate('value."[]"', '[1]'))
@@ -655,21 +655,21 @@ describe('method steps', () => {
   test('resolves a method on the value, then checks the arity', () => {
     expect(() => evaluate('value.length()', '[1]'))
       .toThrow('In step `.length()`: Cannot call `.length()` on a value of type `array`.');
-    expect(() => evaluate('value.hashUsing', '[1]'))
-      .toThrow('In step `.hashUsing`: Cannot get `.hashUsing` of a value of type `array`.');
+    expect(() => evaluate('value.hash', '[1]'))
+      .toThrow('In step `.hash`: Cannot get `.hash` of a value of type `array`.');
     expect(() => evaluate('value.bogus()', '1'))
       .toThrow('In step `.bogus()`: Cannot call `.bogus()` on a value of type `int`.');
-    expect(() => evaluate('value.hashUsing()', '[1]'))
-      .toThrow('Method `.hashUsing()` takes 1 argument; got 0.');
-    expect(() => evaluate('value.hashUsing(@a, @b, @c)', '[1]'))
-      .toThrow('Method `.hashUsing()` takes 1 argument; got 3.');
-    expect(() => evaluate('value.hashUsing(@a)', '[1]'))
+    expect(() => evaluate('value.hash()', '[1]'))
+      .toThrow('Method `.hash()` takes 1 argument; got 0.');
+    expect(() => evaluate('value.hash(@a, @b, @c)', '[1]'))
+      .toThrow('Method `.hash()` takes 1 argument; got 3.');
+    expect(() => evaluate('value.hash(@a)', '[1]'))
       .toThrow(FabrivalRuntimeError);
   });
 
   test('the step text is the whole call as written', () => {
-    expect(() => evaluate('value . hashUsing ( 1 )', 'null'))
-      .toThrow('In step `. hashUsing ( 1 )`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `int`.');
+    expect(() => evaluate('value . hash ( 1 )', 'null'))
+      .toThrow('In step `. hash ( 1 )`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.');
   });
 });
 
@@ -748,13 +748,13 @@ describe('step arguments', () => {
   });
 
   test('a method argument may be any expression', () => {
-    const hash = run('arr.hashUsing(@fid1)', bindings);
+    const hash = run('arr.hash(@fid1)', bindings);
 
-    expect(run('arr.hashUsing(s)', bindings)).toBe(hash);
-    expect(run('arr.hashUsing((s))', bindings)).toBe(hash);
-    expect(run('arr.hashUsing([s][0])', bindings)).toBe(hash);
-    expect(run('arr.hashUsing({ x: s }["x"])', bindings)).toBe(hash);
-    expect(run('arr.hashUsing(arr.hashUsing(s).tag)', bindings)).toBe(hash);
+    expect(run('arr.hash(s)', bindings)).toBe(hash);
+    expect(run('arr.hash((s))', bindings)).toBe(hash);
+    expect(run('arr.hash([s][0])', bindings)).toBe(hash);
+    expect(run('arr.hash({ x: s }["x"])', bindings)).toBe(hash);
+    expect(run('arr.hash(arr.hash(s).tag)', bindings)).toBe(hash);
   });
 
   test('arguments nest, as parenthesized expressions do', () => {
@@ -803,10 +803,10 @@ describe('step arguments', () => {
   test.each`
     text                         | message
     ${'arr[arr[5]]'}             | ${'In step `[arr[5]]`: In bracket key `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hashUsing(arr[5])'}   | ${'In step `.hashUsing(arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hashUsing(s, arr[5])'} | ${'In step `.hashUsing(s, arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hashUsing((arr[5]))'} | ${'In step `.hashUsing((arr[5]))`: In method argument `(arr[5])`: In step `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hashUsing( arr /* c */ [5] )'} | ${'In step `.hashUsing( arr /* c */ [5] )`: In method argument `arr /* c */ [5]`: In step `/* c */ [5]`: Index 5 out of range (length 3).'}
+    ${'arr.hash(arr[5])'}   | ${'In step `.hash(arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hash(s, arr[5])'} | ${'In step `.hash(s, arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hash((arr[5]))'} | ${'In step `.hash((arr[5]))`: In method argument `(arr[5])`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hash( arr /* c */ [5] )'} | ${'In step `.hash( arr /* c */ [5] )`: In method argument `arr /* c */ [5]`: In step `/* c */ [5]`: Index 5 out of range (length 3).'}
     ${'arr[q]'}                  | ${'In step `[q]`: In bracket key `q`: Unbound variable: `q`.'}
     ${'arr.f(q)'}                | ${'In step `.f(q)`: In method argument `q`: Unbound variable: `q`.'}
     ${'arr[[arr[5]]]'}           | ${'In step `[[arr[5]]]`: In array element `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
@@ -825,11 +825,11 @@ describe('step arguments', () => {
     ${'arr.f(arr[5], arr[6])'}   | ${'In step `.f(arr[5], arr[6])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
     ${'arr.f(1, arr[6])'}        | ${'In step `.f(1, arr[6])`: In method argument `arr[6]`: In step `[6]`: Index 6 out of range (length 3).'}
     ${'arr.f(arr[5])'}           | ${'In step `.f(arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
-    ${'arr.hashUsing(s, arr[5])'} | ${'In step `.hashUsing(s, arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
+    ${'arr.hash(s, arr[5])'} | ${'In step `.hash(s, arr[5])`: In method argument `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
     ${'(1)[arr[5]]'}             | ${'In step `[arr[5]]`: In bracket key `arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
     ${'arr.f(arr[0])'}           | ${'In step `.f(arr[0])`: Cannot call `.f()` on a value of type `array`.'}
     ${'(1)[i]'}                  | ${'In step `[i]`: Cannot index a value of type `int`.'}
-    ${'arr.hashUsing(s, s)'}     | ${'In step `.hashUsing(s, s)`: Method `.hashUsing()` takes 1 argument; got 2.'}
+    ${'arr.hash(s, s)'}     | ${'In step `.hash(s, s)`: Method `.hash()` takes 1 argument; got 2.'}
   `('the receiver, then the arguments left to right, then the call: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(message);
   });
@@ -852,12 +852,12 @@ describe('step arguments', () => {
     });
 
     test('a spread\'s elements are the arguments, in its place', () => {
-      const hash = run('arr.hashUsing(@fid1)', bindings);
+      const hash = run('arr.hash(@fid1)', bindings);
 
-      expect(run('arr.hashUsing(...[s])', bindings)).toBe(hash);
-      expect(run('arr.hashUsing(...[], s)', bindings)).toBe(hash);
-      expect(run('arr.hashUsing(...[], ...[s], ...[])', bindings)).toBe(hash);
-      expect(run('arr.hashUsing(...[arr.hashUsing(s).tag])', bindings))
+      expect(run('arr.hash(...[s])', bindings)).toBe(hash);
+      expect(run('arr.hash(...[], s)', bindings)).toBe(hash);
+      expect(run('arr.hash(...[], ...[s], ...[])', bindings)).toBe(hash);
+      expect(run('arr.hash(...[arr.hash(s).tag])', bindings))
         .toBe(hash);
     });
 
@@ -870,10 +870,10 @@ describe('step arguments', () => {
       ${'arr.f(...[...arr, void])'}     | ${'In step `.f(...[...arr, void])`: In argument spread `...[...arr, void]`: Argument spread must not have holes; index 3 is a hole.'}
       ${'arr.f(...arr[5])'}             | ${'In step `.f(...arr[5])`: In argument spread `...arr[5]`: In step `[5]`: Index 5 out of range (length 3).'}
       ${'arr.f(...q)'}                  | ${'In step `.f(...q)`: In argument spread `...q`: Unbound variable: `q`.'}
-      ${'arr.hashUsing(...[])'}         | ${'In step `.hashUsing(...[])`: Method `.hashUsing()` takes 1 argument; got 0.'}
-      ${'arr.hashUsing(...arr)'}        | ${'In step `.hashUsing(...arr)`: Method `.hashUsing()` takes 1 argument; got 3.'}
-      ${'arr.hashUsing(s, ...[s])'}     | ${'In step `.hashUsing(s, ...[s])`: Method `.hashUsing()` takes 1 argument; got 2.'}
-      ${'arr.hashUsing(...[1])'}        | ${'In step `.hashUsing(...[1])`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `int`.'}
+      ${'arr.hash(...[])'}         | ${'In step `.hash(...[])`: Method `.hash()` takes 1 argument; got 0.'}
+      ${'arr.hash(...arr)'}        | ${'In step `.hash(...arr)`: Method `.hash()` takes 1 argument; got 3.'}
+      ${'arr.hash(s, ...[s])'}     | ${'In step `.hash(s, ...[s])`: Method `.hash()` takes 1 argument; got 2.'}
+      ${'arr.hash(...[1])'}        | ${'In step `.hash(...[1])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.'}
     `('reports $message for $text', ({ text, message }) => {
       expect(() => run(text, bindings)).toThrow(message);
     });
@@ -885,7 +885,7 @@ describe('step arguments', () => {
       ${'arr.f(1, ...[void], arr[6])'}    | ${'Argument spread must not have holes; index 0 is a hole.'}
       ${'arr.f(...r, ...[void])'}         | ${'Argument spread must be a value of type `array`; got `record`.'}
       ${'arr.f(...arr)'}                  | ${'Cannot call `.f()` on a value of type `array`.'}
-      ${'(1).hashUsing(...[1, void])'}    | ${'Argument spread must not have holes; index 1 is a hole.'}
+      ${'(1).hash(...[1, void])'}    | ${'Argument spread must not have holes; index 1 is a hole.'}
     `('spreads are evaluated in order with the other arguments, before the call: $text', ({ text, message }) => {
       expect(() => run(text, bindings)).toThrow(message);
     });
@@ -895,10 +895,10 @@ describe('step arguments', () => {
       const big = new FabricArray(new Array(1_000_000).fill(one));
       const environment = Environment.EMPTY.with('big', big);
 
-      expect(() => Expression.parse('[1].hashUsing(...big)')
+      expect(() => Expression.parse('[1].hash(...big)')
         .evaluate(environment))
-        .toThrow('Method `.hashUsing()` takes 1 argument; got 1000000.');
-      expect(() => run('arr.hashUsing(1, ...[void * 4000000000])', bindings))
+        .toThrow('Method `.hash()` takes 1 argument; got 1000000.');
+      expect(() => run('arr.hash(1, ...[void * 4000000000])', bindings))
         .toThrow('Argument spread must not have holes; index 0 is a hole.');
     });
   });
@@ -918,47 +918,19 @@ describe('step arguments', () => {
 });
 
 describe('`.hash`', () => {
-  const withDefault = (expr, text, defaultHashAlgorithm) =>
-    Expression.parse(expr).evaluate(env(text), { defaultHashAlgorithm });
-
-  test('is `.hashUsing()` with the default algorithm', () => {
+  test('is a method, with no getter form and no default algorithm', () => {
     const value = Fval1Parser.parseOne('{ a: [1, "two"] }');
-    const want  = value.hashUsing('fid1');
+    const want  = value.hash('fid1');
 
-    expect(withDefault('value.hash', '{ a: [1, "two"] }', 'fid1').equals(want))
+    expect(evaluate('value.hash(@fid1)', '{ a: [1, "two"] }').equals(want))
       .toBe(true);
-    expect(withDefault('value["a"][0].hash.tag', '{ a: [1] }', 'fid1').string)
+    expect(evaluate('value["a"][0].hash(@fid1).tag', '{ a: [1] }').string)
       .toBe('fid1');
-    expect(withDefault('value.hash.hash', '1', 'fid1')
-      .equals(Fval1Parser.parseOne('1').hashUsing('fid1').hashUsing('fid1'))).toBe(true);
-  });
-
-  test('uses the Flan default when the caller names none', () => {
-    const noDefaults = [undefined, null, {}, { defaultHashAlgorithm: null }];
-    const value      = Fval1Parser.parseOne('[1]');
-    const want       = value.hashUsing(BaseFabricValue.DEFAULT_HASH_ALGORITHM);
-
-    expect(BaseFabricValue.DEFAULT_HASH_ALGORITHM).toBe('fid1');
-
-    for (const options of noDefaults) {
-      expect(Expression.parse('value.hash')
-        .evaluate(Environment.EMPTY.with('value', value), options)
-        .equals(want)).toBe(true);
-    }
-    expect(withDefault('value[0].hash', '[1]', null)
-      .equals(Fval1Parser.parseOne('1').hashUsing('fid1'))).toBe(true);
-    expect(() => withDefault('value.hash()', '[1]', 'fid1'))
-      .toThrow('In step `.hash()`: Cannot call `.hash()` on a value of type `array`.');
-  });
-
-  test('throws an argument error for an unknown default algorithm', () => {
-    expect(() => withDefault('value.hash', '1', 'md5'))
-      .toThrow(FabrivalArgumentError);
-    expect(() => withDefault('value.hash', '1', 'md5'))
-      .toThrow('Unknown hash algorithm: `md5`.');
-    expect(() => withDefault('value.type', '1', 'md5'))
-      .toThrow(FabrivalArgumentError);
-    expect(() => withDefault('value.hash', '1', 1))
-      .toThrow(FabrivalArgumentError);
+    expect(evaluate('value.hash(@fid1).hash(@fid1)', '1')
+      .equals(Fval1Parser.parseOne('1').hash('fid1').hash('fid1'))).toBe(true);
+    expect(() => evaluate('value.hash', '[1]'))
+      .toThrow('In step `.hash`: Cannot get `.hash` of a value of type `array`.');
+    expect(() => evaluate('value.hash()', '[1]'))
+      .toThrow('In step `.hash()`: Method `.hash()` takes 1 argument; got 0.');
   });
 });

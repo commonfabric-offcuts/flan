@@ -17,7 +17,7 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  * * The **model protocol** is Flan's accessors, as the manual defines
  *   them: a `_model_<name>` getter for each getter-form accessor a type
  *   supports (`.type`, `.length`, `.size`, `.tag`, and so on), a
- *   `_model_<name>()` method for each method-form accessor (`.hashUsing()`),
+ *   `_model_<name>()` method for each method-form accessor (`.hash()`),
  *   and for the bracket form the method named `[]` (the member `_model_[]`,
  *   a computed name, on the indexable types; since `[]` is not an identifier,
  *   only the bracket syntax reaches it). Every one of these yields a
@@ -29,7 +29,7 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   declares exactly the parameters Flan's method takes (no optional
  *   or rest parameters), since the runtime takes its arity from the
  *   function's own `length`. This base class defines only `_model_type` and
- *   `_model_hashUsing()`, which every value supports. The runtime is the one
+ *   `_model_hash()`, which every value supports. The runtime is the one
  *   reader of these members on a value other than `this`, which the linter
  *   checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
@@ -126,8 +126,8 @@ export class BaseFabricValue {
 
   /**
    * Hashes this value with the named algorithm. This is the implementation
-   * API behind `.hashUsing()` and `.hash`, which takes the name as a plain JS
-   * string, the key the algorithms are registered under.
+   * API behind `.hash()`, which takes the name as a plain JS string, the key
+   * the algorithms are registered under.
    *
    * @param {string} name The algorithm name, one of the registered ones,
    *   {@link BaseFabricValue.HASH_ALGORITHMS}.
@@ -136,7 +136,7 @@ export class BaseFabricValue {
    * @throws {FabrivalRuntimeError} Thrown if `name` names no registered
    *   algorithm.
    */
-  hashUsing(name) {
+  hash(name) {
     if (typeof name !== 'string') {
       throw FabrivalArgumentError.mustBe('name', 'string');
     }
@@ -159,7 +159,7 @@ export class BaseFabricValue {
   }
 
   /**
-   * Applies the `.hashUsing()` method: the argument must be a symbol whose
+   * Applies the `.hash()` method: the argument must be a symbol whose
    * string names one of the hash algorithms Flan defines, and the
    * result is this value's hash under that algorithm, a `hash` value tagged
    * with that symbol. The algorithms are the classes registered through
@@ -171,15 +171,15 @@ export class BaseFabricValue {
    * @throws {FabrivalRuntimeError} Thrown if the argument is not a symbol, or
    *   names no algorithm.
    */
-  _model_hashUsing(algorithm) {
+  _model_hash(algorithm) {
     BaseFabricValue.mustBeValue(algorithm);
 
     if (algorithm.typeName !== 'symbol') {
       throw FabrivalRuntimeError.methodArgumentType(
-        'hashUsing', 1, 'symbol', algorithm.typeName);
+        'hash', 1, 'symbol', algorithm.typeName);
     }
 
-    return this.hashUsing(algorithm.string);
+    return this.hash(algorithm.string);
   }
 
   /**
@@ -294,16 +294,6 @@ export class BaseFabricValue {
   //
   // Static members
   //
-
-  /**
-   * @type {string} The default hash algorithm: the one `.hash` uses unless
-   * whatever evaluates an expression names another. (`.hash` is the one
-   * accessor with no `_model_` member: the runtime applies it as
-   * `_model_hashUsing()` with the default, since only the runtime has the
-   * default in effect.) `Fabrival.init()` registers its implementation,
-   * `Fid1`.
-   */
-  static DEFAULT_HASH_ALGORITHM = 'fid1';
 
   /**
    * @type {boolean} Whether this class's values are containers, which hold

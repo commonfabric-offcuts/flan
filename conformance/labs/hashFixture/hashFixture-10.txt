@@ -8,8 +8,6 @@ value.fvj1:
 fvj1:{"/SpecialNumber@1":"NaN"}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:MB3ZRR1nHe2fnW_QB49NPLv12h3T8K9RFwpbDFZexjY]
+$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
 #base64[fid1:MB3ZRR1nHe2fnW_QB49NPLv12h3T8K9RFwpbDFZexjY]
 --

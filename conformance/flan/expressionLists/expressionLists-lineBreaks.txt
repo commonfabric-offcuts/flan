@@ -51,14 +51,14 @@ $ fvi --write-format=compact --load-from=newExpressions.flan < value.fval
 --
 
 noCall.flan:
-value.hashUsing
+value.hash
 (@fid1)
 --
 
 $ fvi --load-from=noCall.flan < value.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing`: Cannot get `.hashUsing` of a value of type `record`.
+fvi: stdin: In step `.hash`: Cannot get `.hash` of a value of type `record`.
 --
 exit 1
 
@@ -70,7 +70,7 @@ chain.flan:
 (value["b"]
   .length)
 (value
-  .hashUsing(@fid1)
+  .hash(@fid1)
   .blob
   .length)
 --
@@ -113,7 +113,7 @@ value[
 #T@1 [
   1
 ]
-value.hashUsing(
+value.hash(
   @fid1
 ).blob.length
 --

@@ -10,7 +10,7 @@ empty.fval:
 #0x []
 --
 
-$ fvi --write-format=compact 'value.hashUsing(@sha256)' < empty.fval
+$ fvi --write-format=compact 'value.hash(@sha256)' < empty.fval
 #base64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
 --
 
@@ -18,11 +18,11 @@ abc.fval:
 #0x [616263]
 --
 
-$ fvi --write-format=compact 'value.hashUsing(@sha256)' < abc.fval
+$ fvi --write-format=compact 'value.hash(@sha256)' < abc.fval
 #base64[sha256:ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 --
 
-$ fvi 'value.hashUsing(@sha256).blob' < abc.fval
+$ fvi 'value.hash(@sha256).blob' < abc.fval
 #0x[ba7816bf 8f01cfea 414140de 5dae2223 b00361a3 96177a9c b410ff61 f20015ad]
 --
 
@@ -30,7 +30,7 @@ hello.fval:
 #0x [68656c6c 6f]
 --
 
-$ fvi 'value.hashUsing(@sha256)' < hello.fval
+$ fvi 'value.hash(@sha256)' < hello.fval
 #base64[sha256: LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ]
 --
 
@@ -38,16 +38,14 @@ binary.fval:
 #0x [000102ff]
 --
 
-$ fvi --write-format=compact 'value.hashUsing(@sha256)' < binary.fval
+$ fvi --write-format=compact 'value.hash(@sha256)' < binary.fval
 #base64[sha256:PR9XyYSXjvmKGDeMgWbBy47eAsA-62rufi8SHf7uPlY]
 --
 
 #
-# `--default-hash=sha256` makes it what `.hash` uses.
+# The hash's tag is the algorithm's symbol.
 #
-$ fvi --default-hash=sha256 --write-format=compact \
-  'value.hash; value.hash.tag' < abc.fval
-#base64[sha256:ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
+$ fvi --write-format=compact 'value.hash(@sha256).tag' < abc.fval
 @sha256
 --
 
@@ -59,23 +57,16 @@ string.fval:
 "abc"
 --
 
-$ fvi 'value.hashUsing(@sha256)' < string.fval
+$ fvi 'value.hash(@sha256)' < string.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `string` with `sha256`.
+fvi: stdin: In step `.hash(@sha256)`: Cannot hash a value of type `string` with `sha256`.
 --
 exit 1
 
-$ fvi --default-hash=sha256 'value.hash' < string.fval
+$ fvi 'value.hash(@sha256).hash(@sha256)' < abc.fval
 --
 stderr:
-fvi: stdin: In step `.hash`: Cannot hash a value of type `string` with `sha256`.
---
-exit 1
-
-$ fvi 'value.hashUsing(@sha256).hashUsing(@sha256)' < abc.fval
---
-stderr:
-fvi: stdin: In step `.hashUsing(@sha256)`: Cannot hash a value of type `hash` with `sha256`.
+fvi: stdin: In step `.hash(@sha256)`: Cannot hash a value of type `hash` with `sha256`.
 --
 exit 1

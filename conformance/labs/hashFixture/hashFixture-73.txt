@@ -8,8 +8,6 @@ value.fvj1:
 fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"3q0"},"publicKey":{"/Bytes@1":"vu8B"}}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.fvj1
-#base64[fid1:Er5E5D24fasoTTbU4M9C3U8B9iVL4WLnu5QqP5tnLIk]
+$ fvi --read-format=fvj1 --write-format=compact 'value.hash(@fid1)' < value.fvj1
 #base64[fid1:Er5E5D24fasoTTbU4M9C3U8B9iVL4WLnu5QqP5tnLIk]
 --

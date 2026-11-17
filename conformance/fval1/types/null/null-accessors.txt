@@ -35,7 +35,6 @@ fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `null`.
 --
 exit 1
 
-$ fvi --write-format=compact 'value.hashUsing(@fid1); value.hash' < value-1.fval
-#base64[fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg]
+$ fvi --write-format=compact 'value.hash(@fid1)' < value-1.fval
 #base64[fid1:Nqnn8clbgv-5l0PgxcTOldg8mkMKrFn4TvPL-rYUUGg]
 --

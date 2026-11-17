@@ -156,7 +156,7 @@ here keep command lines within 80 columns this way:
 <!-- examples: skip: case-file syntax, not a terminal session -->
 ```
 $ fvi --read-format=fvj1 --write-format=compact \
-  'value.hashUsing(@fid1); value.hash' < value.txt
+  'value.hash(@fid1); value.hash(@fid1).tag' < value.txt
 ```
 
 This joining is the harness's and the shell's, not Flan's: it leaves no line
@@ -405,10 +405,9 @@ edit, as for `labs/fvj1Fixture/` (see there for how). The fixture states,
 per entry, an FVJ1 text and its `fid1` hash (the byte stream, the digest, and
 the string form); the converter writes one case file per entry,
 `hashFixture-<N>.txt`, numbered in the fixture's order among the entries
-written, with the text as a `value.txt` section and two commands reading it
-as FVJ1 and expecting the entry's hash in compact form, `#base64[fid1:...]`,
-one for `value.hashUsing(@fid1)` and one for `value.hash` (`fid1` is Flan's
-default algorithm). The reference implementation's unit tests
+written, with the text as a `value.fvj1` section and a command reading it
+as FVJ1 and evaluating `value.hash(@fid1)`, expecting the entry's hash in
+compact form, `#base64[fid1:...]`. The reference implementation's unit tests
 (`src/fabrival-js/fabrival/test/`) check the byte streams themselves, reading
 the same fixture copy.
 

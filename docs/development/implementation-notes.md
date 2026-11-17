@@ -40,21 +40,18 @@ name the first time it needs one. The `type` values are cached and shared.
 
 ## Hashing
 
-Every value hashes (`.hash`, `.hashUsing()`), but the base class cannot import
+Every value hashes (`.hash()`), but the base class cannot import
 the hasher any more than it can import `FabricString`: the hasher walks every
 concrete type. So `BaseFabricValue` keeps a registry of hash algorithm
-classes by name, and `hashUsing()` looks the implementation up there.
+classes by name, and `hash()` looks the implementation up there.
 Registration is explicit, as the
 [JavaScript guidelines](./coding-guidelines/javascript.md#packages) require:
 `Fabrival.init()`, in the umbrella package, registers Flan's `Fid1`
 (from `@this/hash-fid1`) and `HashSha256` (from `@this/hash-sha256`), and is
 also where a program hooks up an algorithm of its own, by listing it in the
 `hashAlgorithms` option. `HASH_ALGORITHMS`
-on the base reports what is registered, which is what the runtime and the
-CLI validate a name against. The default algorithm that `.hash` uses is not
-state of the value or the expression: `DEFAULT_HASH_ALGORITHM` on the base is
-`fid1`, `Expression#evaluate()` takes an override as an option, and the CLI
-passes `--default-hash` through. `Fid1` digests the byte stream with one
+on the base reports what is registered. There is no default algorithm:
+`.hash()` always names one. `Fid1` digests the byte stream with one
 SHA-256 context, as the format calls for, feeding the bytes to the hasher as
 its walk of the value goes (through `ByteSink`, which batches small pieces);
 only `Fid1.streamOf()` builds the stream whole, so that tests can compare

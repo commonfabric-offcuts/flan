@@ -106,10 +106,10 @@ fvi: stdin: In array element `(value[5])`: In step `[5]`: Index 5 out of range (
 --
 exit 1
 
-$ fvi '[1].hashUsing([(value[5])])' < value.fval
+$ fvi '[1].hash([(value[5])])' < value.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing([(value[5])])`: In array element `(value[5])`: In step `[5]`: Index 5 out of range (length 1).
+fvi: stdin: In step `.hash([(value[5])])`: In array element `(value[5])`: In step `[5]`: Index 5 out of range (length 1).
 --
 exit 1
 

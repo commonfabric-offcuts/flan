@@ -18,7 +18,7 @@ Tags and type names are symbols: the `.tag` of an [`instance`](instance.md)
 (its type tag) and of a [`hash`](hash.md) (its algorithm tag) is a symbol
 whose string is the tag's text, the `.type` of every value is a symbol whose
 string is the type's name (`@int`), and
-[`.hashUsing()`](./hashing.md#accessors) names its algorithm with a
+[`.hash()`](./hashing.md#accessors) names its algorithm with a
 symbol. A tag is written in its own syntax after an instance's `#` and
 before a hash's `:`, never as a symbol literal there.
 

@@ -194,16 +194,14 @@ export class Step {
    *
    * @param {Environment} env The environment the whole expression is
    *   evaluated in.
-   * @param {?{ defaultHashAlgorithm?: ?string }} options The evaluation
-   *   options, as `Expression.evaluate()` takes them.
    * @returns {ReadonlyArray<BaseFabricValue>} The values.
    */
-  argValues(env, options) {
+  argValues(env) {
     const args = /** @type {ReadonlyArray<*>} */ (this.#args);
 
     return this.#argsAreValues
       ? args
-      : args.map((arg) => Step.#valueOf(arg, env, options));
+      : args.map((arg) => Step.#valueOf(arg, env));
   }
 
   /**
@@ -262,16 +260,14 @@ export class Step {
    *
    * @param {Environment} env The environment the whole expression is
    *   evaluated in.
-   * @param {?{ defaultHashAlgorithm?: ?string }} options The evaluation
-   *   options, as `Expression.evaluate()` takes them.
    * @returns {BaseFabricValue} The value.
    */
-  keyValue(env, options) {
+  keyValue(env) {
     const key = /** @type {BaseFabricValue|Construction|Part} */ (this.#key);
 
     return this.#argsAreValues
       ? /** @type {BaseFabricValue} */ (key)
-      : Step.#valueOf(key, env, options);
+      : Step.#valueOf(key, env);
   }
 
   //
@@ -337,12 +333,10 @@ export class Step {
    *
    * @param {BaseFabricValue|Construction|Part|Spread} arg The argument.
    * @param {Environment} env The environment.
-   * @param {?{ defaultHashAlgorithm?: ?string }} options The evaluation
-   *   options.
    * @returns {BaseFabricValue} The value.
    */
-  static #valueOf(arg, env, options) {
-    return (arg instanceof BaseFabricValue) ? arg : arg.evaluate(env, options);
+  static #valueOf(arg, env) {
+    return (arg instanceof BaseFabricValue) ? arg : arg.evaluate(env);
   }
 
   static {

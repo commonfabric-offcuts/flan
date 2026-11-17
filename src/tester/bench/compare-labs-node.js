@@ -1,7 +1,7 @@
 /**
  * The fabrival side of the hashing comparison with `labs`, under Node:
  * makes each case's values from its plain data with `documents.js`'s
- * `valueFrom()`, hashes them with `.hashUsing('fid1')`, and times the SHA-256
+ * `valueFrom()`, hashes them with `.hash('fid1')`, and times the SHA-256
  * backends it has here (`Sha256.digest()`, and `node:crypto`'s one-shot
  * `hash()` and its hasher). Prints the result of `HashCompareSide`'s
  * `digests()` or `times()` to stdout, as JSON. `compare-labs.js` runs this;
@@ -41,7 +41,7 @@ await library.Fabrival.init();
 const side = new HashCompareSide({
   runtime:  `fabrival on node ${version} (V8 ${versions.v8})`,
   valueOf:  (data) => valueFrom(library, data),
-  digestOf: (value) => value.hashUsing('fid1').blob.value,
+  digestOf: (value) => value.hash('fid1').blob.value,
   backends: [
     { name: 'fabrival-Sha256', digest: (b) => library.Sha256.digest(b) },
     { name: 'node-crypto-one-shot', digest: (b) => hash('sha256', b, 'buffer') },

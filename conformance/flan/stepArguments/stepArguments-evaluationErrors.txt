@@ -83,17 +83,17 @@ fvi: stdin: In step `[value["items"][5]]`: In bracket key `value["items"][5]`: I
 --
 exit 1
 
-$ fvi 'value["items"].hashUsing(value["items"][5])' < value.fval
+$ fvi 'value["items"].hash(value["items"][5])' < value.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(value["items"][5])`: In method argument `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In step `.hash(value["items"][5])`: In method argument `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
-$ fvi 'value["items"].hashUsing(@fid1, (value["items"][5]))' < value.fval
+$ fvi 'value["items"].hash(@fid1, (value["items"][5]))' < value.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(@fid1, (value["items"][5]))`: In method argument `(value["items"][5])`: In step `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In step `.hash(@fid1, (value["items"][5]))`: In method argument `(value["items"][5])`: In step `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
@@ -111,10 +111,10 @@ fvi: stdin: In step `[[value["items"][5]][0]]`: In bracket key `[value["items"][
 --
 exit 1
 
-$ fvi 'value.hashUsing(value["nope"].type)' < value.fval
+$ fvi 'value.hash(value["nope"].type)' < value.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(value["nope"].type)`: In method argument `value["nope"].type`: In step `["nope"]`: No such key: `nope`.
+fvi: stdin: In step `.hash(value["nope"].type)`: In method argument `value["nope"].type`: In step `["nope"]`: No such key: `nope`.
 --
 exit 1
 
@@ -123,10 +123,10 @@ exit 1
 # construction does, within the step's wrapper.
 #
 
-$ fvi 'value.hashUsing([value["items"][5]])' < value.fval
+$ fvi 'value.hash([value["items"][5]])' < value.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing([value["items"][5]])`: In array element `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In step `.hash([value["items"][5]])`: In array element `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
@@ -171,10 +171,10 @@ fvi: stdin: In step `[value["items"][5]]`: In bracket key `value["items"][5]`: I
 --
 exit 1
 
-$ fvi 'value.hashUsing(@fid1, value["items"][5])' < value.fval
+$ fvi 'value.hash(@fid1, value["items"][5])' < value.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(@fid1, value["items"][5])`: In method argument `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In step `.hash(@fid1, value["items"][5])`: In method argument `value["items"][5]`: In step `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
@@ -192,10 +192,10 @@ fvi: stdin: In step `[value["n"]]`: Cannot index a value of type `int`.
 --
 exit 1
 
-$ fvi 'value.hashUsing(@fid1, value["n"])' < value.fval
+$ fvi 'value.hash(@fid1, value["n"])' < value.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(@fid1, value["n"])`: Method `.hashUsing()` takes 1 argument; got 2.
+fvi: stdin: In step `.hash(@fid1, value["n"])`: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
@@ -262,10 +262,10 @@ fvi: stdin: In step `."[]"(0, ...[1])`: Method `."[]"()` takes 1 argument; got 2
 --
 exit 1
 
-$ fvi 'value["items"].hashUsing(...[1])' < value.fval
+$ fvi 'value["items"].hash(...[1])' < value.fval
 --
 stderr:
-fvi: stdin: In step `.hashUsing(...[1])`: Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `int`.
+fvi: stdin: In step `.hash(...[1])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
 --
 exit 1
 

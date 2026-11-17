@@ -67,21 +67,21 @@ $ fvi --write-format=compact 'value["items"][0]; value["items"][2]' \
 #
 
 $ fvi --write-format=compact \
-  'value["data"].hashUsing(@fid1); value["data"].hashUsing(value["algorithm"])' \
+  'value["data"].hash(@fid1); value["data"].hash(value["algorithm"])' \
   < value.fval
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 --
 
 $ fvi --write-format=compact \
-  'value["data"].hashUsing((value["algorithm"])); value["data"].hashUsing([value["algorithm"]][0])' \
+  'value["data"].hash((value["algorithm"])); value["data"].hash([value["algorithm"]][0])' \
   < value.fval
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 --
 
 $ fvi --write-format=compact \
-  'value["data"].hashUsing({ a: value["algorithm"] }["a"]); value["data"].hashUsing(value["data"].hashUsing(@fid1).tag)' \
+  'value["data"].hash({ a: value["algorithm"] }["a"]); value["data"].hash(value["data"].hash(@fid1).tag)' \
   < value.fval
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
@@ -148,7 +148,7 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  'value["data"].hashUsing(...[value["algorithm"]]); value["data"].hashUsing(@fid1)' \
+  'value["data"].hash(...[value["algorithm"]]); value["data"].hash(@fid1)' \
   < value.fval
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]

@@ -17,7 +17,7 @@ $ fvi --write-format=compact \
 2
 --
 
-$ fvi --write-format=compact 'value["a_b"][1].hash; value.hash' < value-1.fval
+$ fvi --write-format=compact 'value["a_b"][1].hash(@fid1); value.hash(@fid1)' < value-1.fval
 #base64[fid1:J34fEjpu0YaPs-D_7BP5dcq0XxR-z_tR-UL0znnQEjA]
 #base64[fid1:c3BO47PpQgNGeh_O87GNqjmkv2A7nOr1BtIobMi4hAI]
 --

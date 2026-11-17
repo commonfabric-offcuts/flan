@@ -1,6 +1,6 @@
 #
 # The four standard quant units, `epochNsec`, `epochDay`, `durationNsec`, and
-# `durationDay`, with an `int` value: `.hash` and `.hashUsing(@fid1)` hash each
+# `durationDay`, with an `int` value: `.hash(@fid1)` hashes each
 # as the hash byte format's value of that kind (its own tag byte, and then the
 # integer), the hash `labs` gives the value. These are the hashes of the
 # `labs` fixture's entries for the same values.
@@ -18,19 +18,7 @@ hashes.fval:
 #quant[epochDay: -1]
 --
 
-$ fvi --write-format=compact 'value.hash' < hashes.fval
-#base64[fid1:L5Jj9Sv8gqGM3i46EfTcn-EXxcRGzr61nr805Jtb2C4]
-#base64[fid1:up8HgtQTFL5jSeruaxD2kSGbA6wHlxgjFpJ2TO3QbKc]
-#base64[fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
-#base64[fid1:FB6noqiuYF6iciFJC_TMo9vmlsg9efAJX0L9Kz3DlmU]
-#base64[fid1:L6f4nIjie7rZeJr07vVIxENxLrFAr7cYb5Fmf4k7hTM]
-#base64[fid1:layJOlOB_1PPCDUAlHICoUXcH4fRG_cY1zKGR80F0yE]
-#base64[fid1:PrCdeyhlbbgpcD-LxPx9ov6zvyUnibvz-7KRJpy9kiE]
-#base64[fid1:A3p-I_YBYp8ALcjFMt3VB7u_R86tcFEaCPmRcHmzcEw]
-#base64[fid1:XkkKkHaxOu2I6xD4WeFTODN6J0AaNjX8UyDTR7U6FYY]
---
-
-$ fvi --write-format=compact 'value.hashUsing(@fid1)' < hashes.fval
+$ fvi --write-format=compact 'value.hash(@fid1)' < hashes.fval
 #base64[fid1:L5Jj9Sv8gqGM3i46EfTcn-EXxcRGzr61nr805Jtb2C4]
 #base64[fid1:up8HgtQTFL5jSeruaxD2kSGbA6wHlxgjFpJ2TO3QbKc]
 #base64[fid1:exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]

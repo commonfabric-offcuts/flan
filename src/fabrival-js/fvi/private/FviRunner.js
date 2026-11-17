@@ -198,9 +198,7 @@ export class FviRunner {
 
     try {
       for (const expression of this.#expressions) {
-        const result = expression.evaluate(env, {
-          defaultHashAlgorithm: options.defaultHash
-        });
+        const result = expression.evaluate(env);
 
         if (!atomic) {
           this.#writeIncrementally(result);
@@ -372,8 +370,6 @@ Input:
 Evaluation:
   --load-from=<path>        Load the expression list from this file instead
                             of taking it from the arguments.
-  --default-hash=<name>     What \`.hash\` uses: \`fid1\` (default) or
-                            \`sha256\`.
 
 Output:
   --write-format=<format>[:<variants>]
@@ -549,7 +545,6 @@ evaluated; 2 for a usage error.`;
     let   argsStarted = false;
     const extraArgs   = [];
     let   argFormat  = ArgFormat.DEFAULT;
-    let   defaultHash = BaseFabricValue.DEFAULT_HASH_ALGORITHM;
     let   atomicWrites = AtomicWrites.DEFAULT;
     let   writeTo      = null;
     let   appendTo     = null;
@@ -701,16 +696,6 @@ evaluated; 2 for a usage error.`;
           break;
         }
 
-        case 'default-hash': {
-          if ((value === undefined) || (value === '')) {
-            FviRunner.#usageError(io, '`--default-hash` needs a name.');
-          } else if (!BaseFabricValue.HASH_ALGORITHMS.includes(value)) {
-            FviRunner.#usageError(io, `Unknown hash algorithm: ${value}`);
-          }
-          defaultHash = value;
-          break;
-        }
-
         case 'tty-color': {
           if ((value === undefined) || (value === '')) {
             FviRunner.#usageError(io, '`--tty-color` needs a mode.');
@@ -822,7 +807,6 @@ evaluated; 2 for a usage error.`;
       loadFrom,
       args:       extraArgs,
       argFormat,
-      defaultHash,
       atomicWrites,
       outputPath:   writeTo ?? appendTo ?? '-',
       appendOutput: appendTo !== null,

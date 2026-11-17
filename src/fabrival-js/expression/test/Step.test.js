@@ -81,12 +81,12 @@ describe('Step.method()', () => {
     const key     = Step.bracket('[a]', new Part('bracketKey', 'a',
       Expression.parse('a')));
 
-    expect(literal.argValues(Environment.EMPTY, null)).toBe(literal.args);
-    expect(Step.bracket('[1]', one).keyValue(Environment.EMPTY, null))
+    expect(literal.argValues(Environment.EMPTY)).toBe(literal.args);
+    expect(Step.bracket('[1]', one).keyValue(Environment.EMPTY))
       .toBe(one);
-    expect(mixed.argValues(env, null).map((v) => v.value))
+    expect(mixed.argValues(env).map((v) => v.value))
       .toStrictEqual([1n, 2n]);
-    expect(/** @type {FabricInt} */ (key.keyValue(env, null)).value)
+    expect(/** @type {FabricInt} */ (key.keyValue(env)).value)
       .toBe(2n);
   });
 
@@ -96,7 +96,7 @@ describe('Step.method()', () => {
       [new FabricInt(1n), spread, new FabricInt(4n)]);
     const env    = Environment.EMPTY.with('a', Expression.parse('[2, 3]')
       .evaluate(Environment.EMPTY));
-    const values = step.argValues(env, null);
+    const values = step.argValues(env);
 
     expect(step.hasSpread).toBe(true);
     expect(step.freeVariables).toStrictEqual(['a']);

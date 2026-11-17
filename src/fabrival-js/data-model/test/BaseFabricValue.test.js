@@ -143,7 +143,7 @@ describe('BaseFabricValue', () => {
     const modelNames = Object.getOwnPropertyNames(BaseFabricValue.prototype)
       .filter((n) => n.startsWith('_model_'))
       .sort();
-    expect(modelNames).toStrictEqual(['_model_hashUsing', '_model_type']);
+    expect(modelNames).toStrictEqual(['_model_hash', '_model_type']);
   });
 
   test('bracket access checks the key type', () => {
@@ -259,9 +259,8 @@ describe('singletons and constructors', () => {
 
 describe('methods', () => {
   test('declare their arity as their parameter count', () => {
-    expect(BaseFabricValue.prototype._model_hashUsing.length).toBe(1);
+    expect(BaseFabricValue.prototype._model_hash.length).toBe(1);
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
-    expect(BaseFabricValue.DEFAULT_HASH_ALGORITHM).toBe('fid1');
   });
 
   test('hash algorithms register by class, once per name', () => {
@@ -289,37 +288,37 @@ describe('methods', () => {
     const one = new FabricInt(1n);
 
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('test-twice');
-    expect(one.hashUsing('test-twice').equals(Twice.hash(one))).toBe(true);
+    expect(one.hash('test-twice').equals(Twice.hash(one))).toBe(true);
   });
 
-  test('`.hash` is applied by the runtime with its default, with no member of its own', () => {
+  test('`.hash()` is a method the runtime reaches, and no getter', () => {
     const value = new FabricInt(1n);
 
-    expect('_model_hash' in value).toBe(false);
-    expect(Expression.parse('value.hash').evaluate(env(value), { defaultHashAlgorithm: 'fid1' })
+    expect(typeof value._model_hash).toBe('function');
+    expect(Expression.parse('value.hash(@fid1)').evaluate(env(value))
       .equals(Fid1.hash(value))).toBe(true);
-    expect(Expression.parse('value.hash').evaluate(env(value))
-      .equals(Fid1.hash(value))).toBe(true);
+    expect(() => Expression.parse('value.hash').evaluate(env(value)))
+      .toThrow('In step `.hash`: Cannot get `.hash` of a value of type `int`.');
   });
 
-  test('`_model_hashUsing()` checks its argument, then hashes', () => {
+  test('`_model_hash()` checks its argument, then hashes', () => {
     const value = new FabricInt(1n);
-    const hash  = value._model_hashUsing(sym('fid1'));
+    const hash  = value._model_hash(sym('fid1'));
 
     expect(hash).toBeInstanceOf(FabricHash);
     expect(hash.tag.equals(sym('fid1'))).toBe(true);
     expect(hash.blob.length).toBe(32);
-    expect(hash.equals(value.hashUsing('fid1'))).toBe(true);
-    expect(hash.equals(new FabricInt(2n).hashUsing('fid1'))).toBe(false);
-    expect(() => value._model_hashUsing(sym('md5')))
+    expect(hash.equals(value.hash('fid1'))).toBe(true);
+    expect(hash.equals(new FabricInt(2n).hash('fid1'))).toBe(false);
+    expect(() => value._model_hash(sym('md5')))
       .toThrow('Unknown hash algorithm: `md5`.');
-    expect(() => value._model_hashUsing(str('fid1')))
-      .toThrow('Argument 1 of `.hashUsing()` must be a value of type `symbol`; got `string`.');
-    expect(() => value._model_hashUsing(str('fid1')))
+    expect(() => value._model_hash(str('fid1')))
+      .toThrow('Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.');
+    expect(() => value._model_hash(str('fid1')))
       .toThrow(FabrivalRuntimeError);
-    expect(() => value._model_hashUsing(FabricNull.INSTANCE))
+    expect(() => value._model_hash(FabricNull.INSTANCE))
       .toThrow(FabrivalRuntimeError);
-    expect(() => value._model_hashUsing('fid1')).toThrow(FabrivalArgumentError);
+    expect(() => value._model_hash('fid1')).toThrow(FabrivalArgumentError);
   });
 });
 

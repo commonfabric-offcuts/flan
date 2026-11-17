@@ -81,7 +81,7 @@ $ fvi --write-format=compact '[ #T@1(1)][0]' < null.fval
 #T@1(1)
 --
 
-$ fvi --write-format=compact '#0x [0102].hash; [1].hashUsing(@fid1); #base64 [x: AAEC].blob.length' < null.fval
+$ fvi --write-format=compact '#0x [0102].hash(@fid1); [1].hash(@fid1); #base64 [x: AAEC].blob.length' < null.fval
 #base64[fid1:KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 #base64[fid1:j-kdg9mV43CA9fTxBTTRS3v2RUbtXOJgvR5LBaLccdk]
 3

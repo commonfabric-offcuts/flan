@@ -23,8 +23,7 @@ Contents:
 * The type pages, listed under [Types](#types).
 * [Standard instance tags](./standard-instance-tags.md): the two tags of the
   `labs` data model whose instances FVJ1 gives forms of its own.
-* [Hashing](./hashing.md): `.hash` and `.hashUsing()`, and the hash
-  algorithms.
+* [Hashing](./hashing.md): `.hash()` and the hash algorithms.
 
 ## Values
 
@@ -265,23 +264,21 @@ Every accessor yields a value, so a step can always be followed by another.
 
 ### Universal accessors
 
-Every type has these three:
+Every type has these two:
 
 * `.type` -- The name of the value's type, as a [`symbol`](symbol.md): one of
   `@array`, `@blob`, `@boolean`, `@float`, `@hash`, `@instance`, `@int`,
   `@null`, `@quant`, `@record`, `@string`, `@symbol`, or `@undefined`. `.type.string`
   gets the name as a string. The type of an instance is `@instance` and not
   its tag.
-* `.hash` -- The value's hash under the default hash algorithm, as a `hash`
-  value.
-* `.hashUsing(<algorithm>)` -- The value's hash under the named algorithm, a
+* `.hash(<algorithm>)` -- The value's hash under the named algorithm, a
   method whose one argument is a `symbol` naming an algorithm
-  (`.hashUsing(@fid1)`), yielding a `hash` value whose tag is that symbol.
+  (`.hash(@fid1)`), yielding a `hash` value whose tag is that symbol.
   Any other name, or an argument of another type (a string included), is an
   error.
 
-The [hashing](./hashing.md) page specifies `.hash` and `.hashUsing()`, the
-default algorithm, and how each algorithm hashes each type.
+The [hashing](./hashing.md) page specifies `.hash()` and how each algorithm
+hashes each type.
 
 ### Accessors by type
 
@@ -301,8 +298,7 @@ default algorithm, and how each algorithm hashes each type.
 | `symbol`       |         |           |         | `.string`             |
 | `undefined`    |         |           |         |                       |
 
-Every type additionally has the universal accessors `.type`, `.hash`, and
-`.hashUsing()`.
+Every type additionally has the universal accessors `.type` and `.hash()`.
 
 ## Future types
 

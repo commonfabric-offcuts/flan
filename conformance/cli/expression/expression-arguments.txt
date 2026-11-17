@@ -35,14 +35,6 @@ Try `fvi --help`.
 --
 exit 2
 
-$ fvi --default-hash=md5 < value.fval
---
-stderr:
-fvi: Unknown hash algorithm: md5
-Try `fvi --help`.
---
-exit 2
-
 $ fvi --tty-color=bogus < value.fval
 --
 stderr:
