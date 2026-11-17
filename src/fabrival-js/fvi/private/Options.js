@@ -327,7 +327,7 @@ export class Options {
    * most `--tty-width` accepts as one, and what a wider terminal is taken to
    * be.
    */
-  static MAX_WIDTH = 1_000_000;
+  static MAX_WIDTH = 10_000;
 
   /**
    * @type {number} The narrowest output width, in columns: the least

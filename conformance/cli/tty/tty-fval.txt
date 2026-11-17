@@ -829,7 +829,7 @@ $ fvi --write-format=compact --tty-color=on:xterm256 \
 --
 
 #
-# The width is 50 through 1000000 columns, or `none`: either end of the
+# The width is 50 through 10000 columns, or `none`: either end of the
 # range is accepted, a width within it wraps there, and anything else is a
 # usage error. With `none`, no line is wrapped and no right margin is
 # written, and a palette that gives `border` (in either mode of a per-mode
@@ -840,7 +840,7 @@ $ fvi --write-format=compact --tty-color=on:ansi16 --tty-width=49 \
   --tty-color-palette=@test-palette.fval < digits-60.fval
 --
 stderr:
-fvi: `--tty-width` needs `none` or an integer from 50 through 1000000.
+fvi: `--tty-width` needs `none` or an integer from 50 through 10000.
 Try `fvi --help`.
 --
 exit 2
@@ -870,15 +870,15 @@ $ fvi --write-format=compact --tty-color=on:ansi16 --tty-width=1000 \
 \n\e[32m890123456789\"\e[0m\n"
 --
 
-$ fvi --write-format=compact --tty-color=off --tty-width=1000000 < digits-60.fval
+$ fvi --write-format=compact --tty-color=off --tty-width=10000 < digits-60.fval
 "012345678901234567890123456789012345678901234567890123456789"
 --
 
-$ fvi --write-format=compact --tty-color=on:ansi16 --tty-width=1000001 \
+$ fvi --write-format=compact --tty-color=on:ansi16 --tty-width=10001 \
   --tty-color-palette=@test-palette.fval < digits-1010.fval
 --
 stderr:
-fvi: `--tty-width` needs `none` or an integer from 50 through 1000000.
+fvi: `--tty-width` needs `none` or an integer from 50 through 10000.
 Try `fvi --help`.
 --
 exit 2
@@ -887,7 +887,7 @@ $ fvi --write-format=compact --tty-color=on:ansi16 --tty-width=None \
   --tty-color-palette=@test-palette.fval < digits-60.fval
 --
 stderr:
-fvi: `--tty-width` needs `none` or an integer from 50 through 1000000.
+fvi: `--tty-width` needs `none` or an integer from 50 through 10000.
 Try `fvi --help`.
 --
 exit 2

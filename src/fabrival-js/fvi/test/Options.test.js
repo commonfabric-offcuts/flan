@@ -32,22 +32,22 @@ describe('Options', () => {
       .toThrow(FabrivalArgumentError);
     expect(new Options(base).width).toBeNull();
     expect(new Options({ ...base, width: 50 }).width).toBe(50);
-    expect(new Options({ ...base, width: 1000000 }).width).toBe(1000000);
+    expect(new Options({ ...base, width: 10000 }).width).toBe(10000);
     expect(new Options({ ...base, width: Options.UNLIMITED_WIDTH }).width)
       .toBe(Infinity);
 
-    for (const width of [0, 49, 1000001, 2 ** 60, 50.5, NaN, -Infinity, '50']) {
+    for (const width of [0, 49, 10001, 2 ** 60, 50.5, NaN, -Infinity, '50']) {
       expect(() => new Options({ ...base, width }))
         .toThrow(FabrivalArgumentError);
     }
   });
 
-  test('bounds the output width at 50 through 1000000', () => {
+  test('bounds the output width at 50 through 10000', () => {
     expect(Options.MIN_WIDTH).toBe(50);
-    expect(Options.MAX_WIDTH).toBe(1000000);
+    expect(Options.MAX_WIDTH).toBe(10000);
 
     for (const [width, inRange] of [
-      [49, false], [50, true], [1000000, true], [1000001, false], [50.5, false],
+      [49, false], [50, true], [10000, true], [10001, false], [50.5, false],
       ['50', false], [null, false], [Options.UNLIMITED_WIDTH, false]
     ]) {
       expect(Options.isWidthInRange(width)).toBe(inRange);
@@ -56,8 +56,8 @@ describe('Options', () => {
 
   test('clamps a column count to the output width range', () => {
     for (const [columns, width] of [
-      [1, 50], [49, 50], [50, 50], [51, 51], [999999, 999999],
-      [1000000, 1000000], [1000001, 1000000], [2 ** 60, 1000000]
+      [1, 50], [49, 50], [50, 50], [51, 51], [9999, 9999],
+      [10000, 10000], [10001, 10000], [2 ** 60, 10000]
     ]) {
       expect(Options.clampWidth(columns)).toBe(width);
     }

@@ -585,8 +585,8 @@ describe('the output width', () => {
     ${'50'}
     ${'51'}
     ${'1000'}
-    ${'999999'}
-    ${'1000000'}
+    ${'9999'}
+    ${'10000'}
   `('accepts `--tty-width=$width` and renders at it', ({ width }) => {
     const result = run([...ARGS, `--tty-width=${width}`, '1']);
 
@@ -598,7 +598,7 @@ describe('the output width', () => {
   test.each`
     value
     ${'49'}
-    ${'1000001'}
+    ${'10001'}
     ${'0'}
     ${'-80'}
     ${'99999999999999999999'}
@@ -618,7 +618,7 @@ describe('the output width', () => {
     expect(result).toStrictEqual({
       status: 2,
       stdout: '',
-      stderr: 'fvi: `--tty-width` needs `none` or an integer from 50 through 1000000.\n'
+      stderr: 'fvi: `--tty-width` needs `none` or an integer from 50 through 10000.\n'
         + 'Try `fvi --help`.\n'
     });
   });
@@ -631,15 +631,15 @@ describe('the output width', () => {
   });
 
   test.each`
-    columns    | width
-    ${1}       | ${50}
-    ${49}      | ${50}
-    ${50}      | ${50}
-    ${51}      | ${51}
-    ${999}     | ${999}
-    ${1000000} | ${1000000}
-    ${1000001} | ${1000000}
-    ${5000000} | ${1000000}
+    columns  | width
+    ${1}     | ${50}
+    ${49}    | ${50}
+    ${50}    | ${50}
+    ${51}    | ${51}
+    ${999}   | ${999}
+    ${10000} | ${10000}
+    ${10001} | ${10000}
+    ${50000} | ${10000}
   `('clamps a terminal of $columns columns to $width', ({ columns, width }) => {
     const result = run([...ARGS, '1'], {}, {}, { isTTY: true, columns });
 

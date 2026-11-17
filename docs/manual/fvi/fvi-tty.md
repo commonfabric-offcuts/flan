@@ -273,7 +273,7 @@ the output width.
 
 ### The output width
 
-The output width is a number of columns, from 50 through 1000000, or it is
+The output width is a number of columns, from 50 through 10000, or it is
 unlimited.
 
 `--tty-width=<columns>` gives it, as an integer in that range, in decimal
@@ -287,7 +287,7 @@ Without `--tty-width`, the width depends on the output:
 
 * When the output is a terminal that reports its column count, the width is
   that count clamped to the range: a narrower terminal is taken to be 50
-  columns wide, and a wider one 1000000.
+  columns wide, and a wider one 10000.
 * When the output is a terminal that reports no column count, the width
   is 80.
 * When the output is not a terminal, the width is unlimited, unless the

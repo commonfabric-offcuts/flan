@@ -94,7 +94,7 @@ Terminal output (see [terminal output](./fvi-tty.md) for all of these):
   or with `@<path>`, a file holding one. See
   [palette overrides](./fvi-tty.md#palette-overrides).
 * `--tty-width=<columns>`: The output width for the terminal layout rules,
-  an integer from 50 through 1000000, or `none` for no limit. See
+  an integer from 50 through 10000, or `none` for no limit. See
   [the output width](./fvi-tty.md#the-output-width).
 
 The first non-option argument is an expression list (one or more expressions,
