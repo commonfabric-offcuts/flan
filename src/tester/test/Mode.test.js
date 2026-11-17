@@ -8,7 +8,7 @@ describe('Mode', () => {
     expect(names).toStrictEqual([
       'fval1', 'fval1-compact', 'fval1-prefixed', 'fvj1', 'json',
       'json-compact', 'jsonc', 'jsonc-compact', 'debug', 'debug-compact',
-      'hash', 'hash-sha256', 'type'
+      'hash', 'hash-sha256', 'hash-flan', 'type'
     ]);
   });
 

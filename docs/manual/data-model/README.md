@@ -215,13 +215,15 @@ alone, and treats a tag that departs from a convention like any other.
   type tag like any other. The convention gives a leading `_` no meaning of
   its own: `_Widget@1` and `_widget@1` are type tags like any other, and the
   `_` marks nothing about either.
-* A tag with no prefix is reserved for what the data model's own
-  specifications define: the types they define, whose type tags are
-  versioned (`Bytes@1`, `Map@1`), and the names they give without a version,
-  which are the hash algorithm tags (`fid1`, `sha256`, and Flan's `flan`), the
-  [standard quant units](quant.md#overview-and-semantics) (`epochDay`), and
-  FVJ1's names for its own forms (`quote`, `object`, `hole`). Anyone else defining a tag gives
-  it a prefix.
+* A tag with no prefix is reserved for the data model and for
+  implementation-specific use. The data model's own specifications define
+  types, whose type tags are versioned (`Bytes@1`, `Map@1`), and names
+  without a version, which are the hash algorithm tags (`fid1`, `sha256`),
+  the [standard quant units](quant.md#overview-and-semantics) (`epochDay`),
+  and FVJ1's names for its own forms (`quote`, `object`, `hole`). An
+  implementation-specific name is one an implementation defines for itself,
+  as Flan defines the hash algorithm tag `flan`. Anyone else defining a tag
+  gives it a prefix.
 * A tag with a prefix and no version, such as `core.Globals`, is the
   recommended form for an implementation's use of tags outside interchange.
   It is outside the interchange syntax, so it never reaches an interchange

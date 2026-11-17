@@ -1043,9 +1043,10 @@ one before it counts once:
 Each item is run through both builds in each mode: `fval1`, `fval1-compact`,
 `fval1-prefixed`, `fvj1`, `json`, `json-compact`, `jsonc`, `jsonc-compact`,
 `debug`, and `debug-compact` (each write format and layout); `hash`
-(`value.hash(@fid1)`), `hash-sha256` (`value.hash(@sha256)`), and `type`
-(`value.type`), written compact; and one mode per program given,
-`program-<n>`, written compact: `--program=<text>`, which may be repeated, and
+(`value.hash(@fid1)`), `hash-sha256` (`value.hash(@sha256)`), `hash-flan`
+(`value.hash(@flan)`), and `type` (`value.type`), written compact; and one
+mode per program given, `program-<n>`, written compact: `--program=<text>`,
+which may be repeated, and
 `--programs=<file>`, a file of programs separated by blank lines, with `#`
 lines left out. `--only` selects modes. Each run's exit status, stdout, and
 stderr are compared.

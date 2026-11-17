@@ -108,8 +108,8 @@ Examples:
 The units `si.meter@1` and `com.example.Furlong@2`, like every unit in this
 manual other than the four [standard quant units](#overview-and-semantics), are
 made up for the examples: nothing defines them. They have a prefix because a
-unit with no prefix is [reserved](README.md#tags-in-interchange) for what the
-data model's specifications define.
+unit with no prefix is [reserved](README.md#tags-in-interchange) for the
+data model and for implementation-specific use.
 
 ```
 $ fvi <<<'#quant(1)'

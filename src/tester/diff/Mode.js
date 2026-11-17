@@ -106,6 +106,8 @@ export class Mode {
       '`value.hash(@fid1)`, compact'),
     new Mode('hash-sha256', ['--write-format=compact'],
       'value.hash(@sha256)', '`value.hash(@sha256)`, compact'),
+    new Mode('hash-flan', ['--write-format=compact'], 'value.hash(@flan)',
+      '`value.hash(@flan)`, compact'),
     new Mode('type', ['--write-format=compact'], 'value.type',
       '`value.type`, compact')
   ]);

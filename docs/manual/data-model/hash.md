@@ -13,9 +13,10 @@ The data model attaches no meaning to a tag as such: a hash with any tag is a
 value. The tags of the algorithms that [hashing](./hashing.md) defines,
 `fid1`, `flan`, and `sha256`, are what it produces; for any other tag, it is
 up to the producer and consumer of a value to agree on what it denotes. By
-convention a tag with no prefix is reserved for the algorithms the data
-model's specifications define (`fid1`, `sha256`) and the one Flan defines
-(`flan`), so any other algorithm's tag has a prefix, and with it a version (see [tags in
+convention a tag with no prefix is reserved for the data model and for
+implementation-specific use: the algorithms the data model's specifications
+define (`fid1`, `sha256`) and the one Flan defines (`flan`). So any other
+algorithm's tag has a prefix, and with it a version (see [tags in
 interchange](README.md#tags-in-interchange)).
 
 ## FVAL1 syntax
