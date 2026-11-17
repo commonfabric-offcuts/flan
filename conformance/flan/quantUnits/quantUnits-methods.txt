@@ -1,5 +1,5 @@
 #
-# Accessors on `quant`s with quoted units, in programs: `.unit` is the symbol
+# Methods on `quant`s with quoted units, in programs: `.unit` is the symbol
 # of the string's content, whether or not it fits the tag syntax. The same
 # texts as FVAL1 input are syntax errors.
 #

@@ -1,5 +1,5 @@
 #
-# Accessors and methods on `int` values.
+# Methods on `int` values.
 #
 
 #

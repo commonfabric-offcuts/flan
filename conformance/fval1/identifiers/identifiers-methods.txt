@@ -1,5 +1,5 @@
 #
-# Accessors on values with `_` in an identifier: a key with `_` is reached by
+# Methods on values with `_` in an identifier: a key with `_` is reached by
 # the bracket form, a tag's text and a symbol's string have the `_` as written,
 # and hashing takes the tag as text.
 #

@@ -1,5 +1,5 @@
 #
-# Accessors on instances with tags beyond FVAL1, in programs, where they are
+# Methods on instances with tags beyond FVAL1, in programs, where they are
 # quoted: `.tag` is the symbol of the string's content whether or not it fits
 # the type tag syntax, with a version or without. The same texts as FVAL1 input
 # are syntax errors.

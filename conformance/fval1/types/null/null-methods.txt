@@ -1,5 +1,5 @@
 #
-# Accessors and methods on `null` values.
+# Methods on `null` values.
 #
 
 #

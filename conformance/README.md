@@ -14,7 +14,7 @@ The top level groups the areas by what their cases are mostly about:
   values: the syntax-level areas directly (`comments/`, `nesting/`,
   `syntax/`, `whitespace/`), and one area per datatype under `fval1/types/`
   (`types/array/`, `types/string/`, and so on), each of which also exercises
-  the accessors and methods that apply to its type.
+  the methods that apply to its type.
   Every input here is FVAL1 or an error in it; nothing of Flan beyond FVAL1
   appears, not even as an error case.
 * `fvj1/` holds the project's own areas for the FVJ1 encoding (`fvj1/core/`,
@@ -63,8 +63,8 @@ forms), `conversions` (non-canonical input and the canonical output it
 produces), `rejects` (texts that are syntax errors: each command reading one
 expects the error on stderr and a nonzero exit status), `refusals` (values that
 read fine and that are an error to write, with the error on stderr and a
-nonzero exit status), and `accessors` (accessors and methods evaluated against
-values of the area, successes and runtime errors together, one file section
+nonzero exit status), and `methods` (methods evaluated against values of the
+area, successes and runtime errors together, one file section
 per value). Where an area tests something else, the name states what:
 `comments-parsing`, `method-calls`, `series-reading`, `tty-fvj1`, and so on.
 The generated areas under `labs/` are the exception: their files are numbered

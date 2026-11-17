@@ -1,5 +1,5 @@
 #
-# Accessors and methods on `instance` values.
+# Methods on `instance` values.
 #
 
 #

@@ -1,5 +1,5 @@
 #
-# Accessors and methods on `blob` values.
+# Methods on `blob` values.
 #
 
 #
