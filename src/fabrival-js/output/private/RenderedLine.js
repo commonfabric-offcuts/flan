@@ -35,8 +35,7 @@ export class RenderedLine {
    * leading indentation, unless fewer than `wrap.minRoom` columns would then
    * remain, in which case there is none. A cell is never split: a two-column
    * cell which would straddle a cut moves whole to the next line, leaving the
-   * line before it a column short (a cell too wide to fit even a line of its
-   * own is placed anyway). Returns a line within the width as is.
+   * line before it a column short. Returns a line within the width as is.
    *
    * @param {number} width The width: an integer of at least 3, or
    *   `Infinity`.
