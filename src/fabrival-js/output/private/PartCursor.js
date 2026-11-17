@@ -58,10 +58,11 @@ export class PartCursor {
   /**
    * Takes as many of the remaining parts (and cells of the first part which
    * does not fit whole) as fit in a number of columns, taking the zero-width
-   * cells after the last cell which fits along with it. Always takes at
-   * least one cell, so that a cell wider than the room still makes progress.
+   * cells after the last cell which fits along with it. No cell is wider
+   * than two columns, so with the room at least that, this takes at least
+   * one cell whenever any remain.
    *
-   * @param {number} room The columns available.
+   * @param {number} room The columns available, at least 2.
    * @returns {Array<LinePart>} What was taken.
    */
   take(room) {
@@ -85,12 +86,6 @@ export class PartCursor {
 
       while ((end < cells.length) && (used + cells[end].width <= left)) {
         used += cells[end].width;
-        end++;
-      }
-
-      if ((end === start) && (taken.length === 0) && (end < cells.length)) {
-        // Nothing fits, so we take the first cell anyway.
-        used = cells[end].width;
         end++;
       }
 

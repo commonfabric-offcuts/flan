@@ -52,7 +52,8 @@ export class AnsiRenderer {
    * @param {string} depth The depth, one of {@link AnsiRenderer.DEPTHS}.
    * @param {Palette} palette The palette.
    * @param {object} [options] Options: `width`, the output width in columns,
-   *   a positive integer or {@link AnsiRenderer.UNLIMITED_WIDTH};
+   *   an integer from {@link AnsiRenderer.MIN_WIDTH} through
+   *   {@link AnsiRenderer.MAX_WIDTH}, or {@link AnsiRenderer.UNLIMITED_WIDTH};
    *   {@link AnsiRenderer.DEFAULT_WIDTH} when absent.
    * @throws {FabrivalArgumentError} Thrown if an argument is not as
    *   described, or if the width is unlimited and the palette names
@@ -73,9 +74,11 @@ export class AnsiRenderer {
     if (unknown.length !== 0) {
       throw FabrivalArgumentError.unknownOption('options', unknown[0]);
     } else if ((width !== AnsiRenderer.UNLIMITED_WIDTH)
-        && (!Number.isInteger(width) || (width < 1))) {
-      throw FabrivalArgumentError.mustBeOneOf(
-        'options.width', ['positive integer', 'Infinity']);
+        && !AnsiRenderer.isWidthInRange(width)) {
+      throw FabrivalArgumentError.mustBeOneOf('options.width', [
+        `integer from ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH}`,
+        'Infinity'
+      ]);
     } else if ((width === AnsiRenderer.UNLIMITED_WIDTH)
         && palette.has(SpanKind.BORDER.name)) {
       throw FabrivalArgumentError.borderNeedsWidth();
@@ -218,6 +221,23 @@ export class AnsiRenderer {
   static DEFAULT_WIDTH = 80;
 
   /**
+   * @type {number} The widest output width which is a number of columns.
+   * With a border or a right margin that has a background, a rendering
+   * takes about this many characters per line.
+   */
+  static MAX_WIDTH = 10_000;
+
+  /**
+   * @type {number} The narrowest output width, in columns. It keeps wrapping
+   * clear of the widths at which a piece could hold no text: the content
+   * width is at least this less two for a border, and a piece keeps at least
+   * {@link AnsiRenderer.HANGING_INDENT_MIN_ROOM} columns after a hanging
+   * indent, either of which is more than the marker's column and a
+   * two-column cluster.
+   */
+  static MIN_WIDTH = 50;
+
+  /**
    * @type {number} The output width which is no limit: `Infinity`, so that
    * every line is within it.
    */
@@ -240,6 +260,33 @@ export class AnsiRenderer {
 
   /** @type {string} The reset sequence, which ends every styled span. */
   static RESET = AnsiRendering.RESET;
+
+  /**
+   * Clamps a column count, such as a terminal reports, to the range of
+   * output widths, {@link AnsiRenderer.MIN_WIDTH} through
+   * {@link AnsiRenderer.MAX_WIDTH}.
+   *
+   * @param {number} columns The column count, a positive integer.
+   * @returns {number} The clamped width.
+   */
+  static clampWidth(columns) {
+    return Math.min(
+      Math.max(columns, AnsiRenderer.MIN_WIDTH), AnsiRenderer.MAX_WIDTH);
+  }
+
+  /**
+   * Indicates whether the given thing is an output width which is a number
+   * of columns: an integer from {@link AnsiRenderer.MIN_WIDTH} through
+   * {@link AnsiRenderer.MAX_WIDTH}. {@link AnsiRenderer.UNLIMITED_WIDTH} is
+   * not one.
+   *
+   * @param {*} value The thing in question.
+   * @returns {boolean} `true` iff it is.
+   */
+  static isWidthInRange(value) {
+    return Number.isInteger(value)
+      && (value >= AnsiRenderer.MIN_WIDTH) && (value <= AnsiRenderer.MAX_WIDTH);
+  }
 
   static {
     Object.freeze(this);

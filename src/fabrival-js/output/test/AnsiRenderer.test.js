@@ -3,6 +3,9 @@ import { AnsiRenderer, Color, Palette, Span, SpanKind, Style } from '@this/outpu
 
 const ESC = '\x1b';
 
+/** Text of distinct neighbors, for lines long enough to wrap. */
+const LONG = 'abcdefghijklmnopqrstuvwxyz0123456789'.repeat(5);
+
 const palette = new Palette([
   ['key',     new Style({ bold: true })],
   ['string',  new Style({ color: Color.GREEN })],
@@ -112,7 +115,7 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 
-    expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(lines)).toBe(
+    expect(new AnsiRenderer('ansi16', pal, { width: 50 }).render(lines)).toBe(
       `[\n${ESC}[47m  ${ESC}[0m1${ESC}[46m ${ESC}[0m\n]`);
   });
 
@@ -130,23 +133,30 @@ describe('AnsiRenderer', () => {
     ];
     const pad = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
 
-    expect(new AnsiRenderer('ansi16', margin, { width: 6 }).render(lines))
-      .toBe(`[${pad(5)}\n  "a"${pad(1)}\n]${pad(5)}`);
-    expect(new AnsiRenderer('ansi16', margin, { width: 5 }).render(lines))
-      .toBe(`[${pad(4)}\n  "a"\n]${pad(4)}`);
+    // A line of exactly the width gets no padding.
+    const full = [
+      new Span(SpanKind.PUNCTUATION, 'x'.repeat(50)),
+      new Span(SpanKind.WHITESPACE, '\n'),
+      new Span(SpanKind.PUNCTUATION, ']')
+    ];
+
+    expect(new AnsiRenderer('ansi16', margin, { width: 50 }).render(lines))
+      .toBe(`[${pad(49)}\n  "a"${pad(45)}\n]${pad(49)}`);
+    expect(new AnsiRenderer('ansi16', margin, { width: 50 }).render(full))
+      .toBe(`${'x'.repeat(50)}\n]${pad(49)}`);
     expect(new AnsiRenderer('ansi16', margin).width).toBe(80);
     expect(new AnsiRenderer('ansi16', margin).render([]).length).toBe(0);
-    expect(new AnsiRenderer('ansi16', margin, { width: 3 })
+    expect(new AnsiRenderer('ansi16', margin, { width: 51 })
       .render([new Span(SpanKind.INT, '1')]))
-      .toBe(`1${pad(2)}`);
+      .toBe(`1${pad(50)}`);
   });
 
   test('pads nothing when the right margin has no background', () => {
     const bold = new Palette([['rightMargin', new Style({ bold: true })]]);
     const one  = [new Span(SpanKind.INT, '1')];
 
-    expect(new AnsiRenderer('ansi16', bold, { width: 10 }).render(one)).toBe('1');
-    expect(new AnsiRenderer('ansi16', palette, { width: 10 }).render(one))
+    expect(new AnsiRenderer('ansi16', bold, { width: 50 }).render(one)).toBe('1');
+    expect(new AnsiRenderer('ansi16', palette, { width: 50 }).render(one))
       .toBe('1');
   });
 
@@ -163,12 +173,12 @@ describe('AnsiRenderer', () => {
     ];
     const edge = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
 
-    expect(new AnsiRenderer('ansi16', bordered, { width: 8 }).render(lines)).toBe(
-      `${edge(8)}\n`
-      + `${edge(1)}[     ${edge(1)}\n`
-      + `${edge(1)}  1   ${edge(1)}\n`
-      + `${edge(1)}]     ${edge(1)}\n`
-      + edge(8));
+    expect(new AnsiRenderer('ansi16', bordered, { width: 50 }).render(lines)).toBe(
+      `${edge(50)}\n`
+      + `${edge(1)}[${' '.repeat(47)}${edge(1)}\n`
+      + `${edge(1)}  1${' '.repeat(45)}${edge(1)}\n`
+      + `${edge(1)}]${' '.repeat(47)}${edge(1)}\n`
+      + edge(50));
   });
 
   test('draws a bare border when its style is empty', () => {
@@ -179,8 +189,11 @@ describe('AnsiRenderer', () => {
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 
-    expect(new AnsiRenderer('ansi16', bordered, { width: 5 }).render(lines))
-      .toBe('     \n [   \n ]   \n     ');
+    const across = ' '.repeat(50);
+    const rest   = ' '.repeat(48);
+
+    expect(new AnsiRenderer('ansi16', bordered, { width: 50 }).render(lines))
+      .toBe(`${across}\n [${rest}\n ]${rest}\n${across}`);
   });
 
   test('pads inside a border with the right margin style', () => {
@@ -191,134 +204,154 @@ describe('AnsiRenderer', () => {
     const one  = [new Span(SpanKind.INT, '1')];
     const edge = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
 
-    expect(new AnsiRenderer('ansi16', bordered, { width: 6 }).render(one)).toBe(
-      `${edge(6)}\n${edge(1)}1${ESC}[46m   ${ESC}[0m${edge(1)}\n${edge(6)}`);
+    expect(new AnsiRenderer('ansi16', bordered, { width: 50 }).render(one)).toBe(
+      `${edge(50)}\n${edge(1)}1${ESC}[46m${' '.repeat(47)}${ESC}[0m${edge(1)}\n`
+      + edge(50));
   });
 
   test('wraps a long line at the width, marking each continued piece', () => {
-    const long = [new Span(SpanKind.PUNCTUATION, 'abcdefghij')];
+    const text = LONG.slice(0, 148);
+    const long = [new Span(SpanKind.PUNCTUATION, text)];
 
     // The last piece may fill the width; the others give a column to the
     // marker.
-    expect(new AnsiRenderer('ansi16', new Palette([]), { width: 4 }).render(long))
-      .toBe('abc\\\ndef\\\nghij');
+    expect(new AnsiRenderer('ansi16', new Palette([]), { width: 50 }).render(long))
+      .toBe(`${text.slice(0, 49)}\\\n${text.slice(49, 98)}\\\n${text.slice(98)}`);
   });
 
   test('pads each wrapped piece when the right margin has a background', () => {
     const pal  = new Palette([['rightMargin', new Style({ background: Color.WHITE })]]);
-    const long = [new Span(SpanKind.PUNCTUATION, 'abcdefghij')];
+    const text = LONG.slice(0, 140);
+    const long = [new Span(SpanKind.PUNCTUATION, text)];
+    const pad  = `${ESC}[47m${' '.repeat(8)}${ESC}[0m`;
 
-    expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(long))
-      .toBe('abc\\\ndef\\\nghij');
+    expect(new AnsiRenderer('ansi16', pal, { width: 50 }).render(long))
+      .toBe(`${text.slice(0, 49)}\\\n${text.slice(49, 98)}\\\n${text.slice(98)}${pad}`);
   });
 
   test('borders each wrapped piece', () => {
     const bordered = new Palette([['border', Style.EMPTY]]);
-    const long     = [new Span(SpanKind.PUNCTUATION, 'abcde')];
+    const text     = LONG.slice(0, 142);
+    const long     = [new Span(SpanKind.PUNCTUATION, text)];
+    const across   = ' '.repeat(50);
 
-    expect(new AnsiRenderer('ansi16', bordered, { width: 4 }).render(long))
-      .toBe('    \n a\\ \n b\\ \n c\\ \n de \n    ');
+    // The content width is 48: 47 columns and the marker, and 48 at the last.
+    expect(new AnsiRenderer('ansi16', bordered, { width: 50 }).render(long))
+      .toBe(`${across}\n ${text.slice(0, 47)}\\ \n ${text.slice(47, 94)}\\ \n`
+        + ` ${text.slice(94)} \n${across}`);
   });
 
   test('re-styles a span cut by a wrap on its continuation', () => {
-    const pal  = new Palette([['string', new Style({ color: Color.GREEN })]]);
-    const long = [
+    const pal    = new Palette([['string', new Style({ color: Color.GREEN })]]);
+    const string = `"${LONG.slice(0, 98)}"`;
+    const long   = [
       new Span(SpanKind.PUNCTUATION, '['),
-      new Span(SpanKind.STRING, '"abcde"'),
+      new Span(SpanKind.STRING, string),
       new Span(SpanKind.PUNCTUATION, ']')
     ];
+    const green = (t) => `${ESC}[32m${t}${ESC}[0m`;
 
-    expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(long))
-      .toBe(`[${ESC}[32m"a${ESC}[0m\\\n${ESC}[32mbcd${ESC}[0m\\\n`
-        + `${ESC}[32me"${ESC}[0m]`);
+    expect(new AnsiRenderer('ansi16', pal, { width: 50 }).render(long))
+      .toBe(`[${green(string.slice(0, 48))}\\\n${green(string.slice(48, 97))}\\\n`
+        + `${green(string.slice(97))}]`);
   });
 
   test('gives the marker a column even when the text alone would fit', () => {
     const pal   = new Palette([['string', new Style({ color: Color.GREEN })]]);
+    const body  = LONG.slice(0, 47);
     const exact = [
       new Span(SpanKind.PUNCTUATION, '['),
-      new Span(SpanKind.STRING, '"ab"'),
+      new Span(SpanKind.STRING, `"${body}"`),
       new Span(SpanKind.PUNCTUATION, ']')
     ];
 
-    // `["ab"` is exactly five columns, but `]` still follows.
-    expect(new AnsiRenderer('ansi16', pal, { width: 5 }).render(exact))
-      .toBe(`[${ESC}[32m"ab${ESC}[0m\\\n${ESC}[32m"${ESC}[0m]`);
+    // `[` and the string are exactly fifty columns, but `]` still follows.
+    expect(new AnsiRenderer('ansi16', pal, { width: 50 }).render(exact))
+      .toBe(`[${ESC}[32m"${body}${ESC}[0m\\\n${ESC}[32m"${ESC}[0m]`);
   });
 
   test('styles the continuation marker by the palette', () => {
     const pal  = new Palette([['continuation', new Style({ dim: true, color: Color.YELLOW })]]);
-    const long = [new Span(SpanKind.PUNCTUATION, 'abcdef')];
+    const text = LONG.slice(0, 60);
+    const long = [new Span(SpanKind.PUNCTUATION, text)];
 
-    expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(long))
-      .toBe(`abc${ESC}[2;33m\\${ESC}[0m\ndef`);
+    expect(new AnsiRenderer('ansi16', pal, { width: 50 }).render(long))
+      .toBe(`${text.slice(0, 49)}${ESC}[2;33m\\${ESC}[0m\n${text.slice(49)}`);
   });
 
   test('hangs continuation pieces at the cut line\'s indentation', () => {
-    const pal  = new Palette([['indent', new Style({ background: Color.WHITE })]]);
-    const long = [
+    const pal    = new Palette([['indent', new Style({ background: Color.WHITE })]]);
+    const string = `"${LONG.slice(0, 60)}"`;
+    const long   = [
       new Span(SpanKind.INDENT, '    '),
-      new Span(SpanKind.STRING, '"abcdefghijklmnopqrstuvwxyz0123456789"')
+      new Span(SpanKind.STRING, string)
     ];
     const hang = `${ESC}[47m    ${ESC}[0m`;
 
-    // Width 30 leaves 26 columns after the indent, so the indent hangs: 25
+    // Width 50 leaves 46 columns after the indent, so the indent hangs: 45
     // columns of text and the marker per continued piece.
-    expect(new AnsiRenderer('ansi16', pal, { width: 30 }).render(long))
-      .toBe(`${hang}"abcdefghijklmnopqrstuvwx\\\n${hang}yz0123456789"`);
+    expect(new AnsiRenderer('ansi16', pal, { width: 50 }).render(long))
+      .toBe(`${hang}${string.slice(0, 45)}\\\n${hang}${string.slice(45)}`);
   });
 
   test('starts continuation pieces flush left when the hang leaves under 20 columns', () => {
-    const long = [
-      new Span(SpanKind.INDENT, '    '),
-      new Span(SpanKind.STRING, '"abcdefghijklmnopqrstuvwxyz"')
+    const indent = ' '.repeat(31);
+    const string = `"${LONG.slice(0, 38)}"`;
+    const long   = [
+      new Span(SpanKind.INDENT, indent),
+      new Span(SpanKind.STRING, string)
     ];
 
-    // Width 23 would leave 19 columns after the indent.
-    expect(new AnsiRenderer('ansi16', new Palette([]), { width: 23 }).render(long))
-      .toBe(`    "abcdefghijklmnopq\\\nrstuvwxyz"`);
+    // Width 50 would leave 19 columns after the indent.
+    expect(new AnsiRenderer('ansi16', new Palette([]), { width: 50 }).render(long))
+      .toBe(`${indent}${string.slice(0, 18)}\\\n${string.slice(18)}`);
   });
 
   test('borders and marks a wrapped indented line', () => {
     const bordered = new Palette([['border', Style.EMPTY]]);
+    const string   = `"${LONG.slice(0, 58)}"`;
     const long     = [
       new Span(SpanKind.INDENT, '  '),
-      new Span(SpanKind.STRING, '"abcdefghijklmnopqrstuvwxyz"')
+      new Span(SpanKind.STRING, string)
     ];
+    const across   = ' '.repeat(50);
 
-    // Width 26 is 24 inside the border, 22 after the hang.
-    expect(new AnsiRenderer('ansi16', bordered, { width: 26 }).render(long))
-      .toBe('                          \n'
-        + '   "abcdefghijklmnopqrst\\ \n'
-        + '   uvwxyz"                \n'
-        + '                          ');
+    // Width 50 is 48 inside the border, 46 after the hang.
+    expect(new AnsiRenderer('ansi16', bordered, { width: 50 }).render(long))
+      .toBe(`${across}\n`
+        + `   ${string.slice(0, 45)}\\ \n`
+        + `   ${string.slice(45)}${' '.repeat(31)} \n`
+        + across);
   });
 
   test('leaves a line of exactly the width alone', () => {
-    const line = [new Span(SpanKind.PUNCTUATION, 'abcd')];
+    const text = LONG.slice(0, 50);
+    const line = [new Span(SpanKind.PUNCTUATION, text)];
 
-    expect(new AnsiRenderer('ansi16', new Palette([]), { width: 4 }).render(line))
-      .toBe('abcd');
+    expect(new AnsiRenderer('ansi16', new Palette([]), { width: 50 }).render(line))
+      .toBe(text);
   });
 
   test('shortens a whitespace span cut by a wrap', () => {
     const pal   = new Palette([['whitespace', new Style({ background: Color.WHITE })]]);
+    const start = LONG.slice(0, 46);
     const cut   = [
-      new Span(SpanKind.PUNCTUATION, 'ab'),
-      new Span(SpanKind.WHITESPACE, '    '),
+      new Span(SpanKind.PUNCTUATION, start),
+      new Span(SpanKind.WHITESPACE, ' '.repeat(52)),
       new Span(SpanKind.PUNCTUATION, 'cd')
     ];
+    const white = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
 
-    expect(new AnsiRenderer('ansi16', pal, { width: 4 }).render(cut))
-      .toBe(`ab${ESC}[47m ${ESC}[0m\\\n${ESC}[47m   ${ESC}[0m\\\ncd`);
+    expect(new AnsiRenderer('ansi16', pal, { width: 50 }).render(cut))
+      .toBe(`${start}${white(3)}\\\n${white(49)}\\\ncd`);
   });
 
   test('draws no border for a `default` background alone', () => {
     const pal = new Palette([['default', new Style({ background: Color.WHITE })]]);
     const one = [new Span(SpanKind.INT, '1')];
 
-    expect(new AnsiRenderer('ansi16', pal, { width: 3 }).render(one))
-      .toBe(`${ESC}[47m1${ESC}[0m${ESC}[47m  ${ESC}[0m`);
+    expect(new AnsiRenderer('ansi16', pal, { width: 50 }).render(one))
+      .toBe(`${ESC}[47m1${ESC}[0m${ESC}[47m${' '.repeat(49)}${ESC}[0m`);
   });
 
   test('neither wraps nor pads at an unlimited width', () => {
@@ -354,6 +387,41 @@ describe('AnsiRenderer', () => {
     }
   });
 
+  test('takes a width from 50 through 10000, or no limit', () => {
+    expect(AnsiRenderer.MIN_WIDTH).toBe(50);
+    expect(AnsiRenderer.MAX_WIDTH).toBe(10000);
+    expect(new AnsiRenderer('ansi16', palette, { width: 50 }).width).toBe(50);
+    expect(new AnsiRenderer('ansi16', palette, { width: 10000 }).width)
+      .toBe(10000);
+    expect(new AnsiRenderer('ansi16', palette, { width: Infinity }).width)
+      .toBe(Infinity);
+
+    for (const width of [49, 1, 0, -50, 50.5, 10001, 2 ** 60]) {
+      expect(() => new AnsiRenderer('ansi16', palette, { width }))
+        .toThrow(FabrivalArgumentError);
+      expect(() => new AnsiRenderer('ansi16', palette, { width })).toThrow(
+        '`options.width` must be of type `integer from 50 through 10000` or `Infinity`.');
+    }
+  });
+
+  test('tells whether a width is a number of columns in range', () => {
+    for (const [width, inRange] of [
+      [49, false], [50, true], [10000, true], [10001, false], [50.5, false],
+      ['50', false], [null, false], [AnsiRenderer.UNLIMITED_WIDTH, false]
+    ]) {
+      expect(AnsiRenderer.isWidthInRange(width)).toBe(inRange);
+    }
+  });
+
+  test('clamps a column count to the range of widths', () => {
+    for (const [columns, width] of [
+      [1, 50], [49, 50], [50, 50], [51, 51], [9999, 9999],
+      [10000, 10000], [10001, 10000], [2 ** 60, 10000]
+    ]) {
+      expect(AnsiRenderer.clampWidth(columns)).toBe(width);
+    }
+  });
+
   test('checks its width option', () => {
     expect(() => new AnsiRenderer('ansi16', palette, { width: 0 }))
       .toThrow(FabrivalArgumentError);
@@ -377,21 +445,29 @@ describe('display width', () => {
   const pad   = (n) => `${ESC}[47m${' '.repeat(n)}${ESC}[0m`;
 
   test('counts a wide character as two columns when padding', () => {
-    expect(at(5).render(text('a字'))).toBe(`a字${pad(2)}`);
-    expect(at(5).render(text('e\u0301ab'))).toBe(`e\u0301ab${pad(2)}`);
-    expect(at(5).render(text('\u{1F468}\u200D\u{1F469}\u200D\u{1F467}')))
-      .toBe(`\u{1F468}\u200D\u{1F469}\u200D\u{1F467}${pad(3)}`);
+    expect(at(50).render(text('a字'))).toBe(`a字${pad(47)}`);
+    expect(at(50).render(text('e\u0301ab'))).toBe(`e\u0301ab${pad(47)}`);
+    expect(at(50).render(text('\u{1F468}\u200D\u{1F469}\u200D\u{1F467}')))
+      .toBe(`\u{1F468}\u200D\u{1F469}\u200D\u{1F467}${pad(48)}`);
   });
 
   test('never splits a cluster when wrapping', () => {
-    expect(at(5).render(text('ab字cd'))).toBe(`ab字\\\ncd${pad(3)}`);
-    expect(at(3).render(text('ab字'))).toBe(`ab\\\n字${pad(1)}`);
-    expect(at(2).render(text('e\u0301e\u0301e\u0301')))
-      .toBe(`e\u0301\\\ne\u0301e\u0301`);
+    const a47    = 'a'.repeat(47);
+    const a48    = 'a'.repeat(48);
+    const accent = 'e\u0301';
+
+    expect(at(50).render(text(`${a47}字cd`))).toBe(`${a47}字\\\ncd${pad(48)}`);
+
+    // The wide character would straddle the cut, so the piece ends a column
+    // short, which the padding fills.
+    expect(at(50).render(text(`${a48}字字`)))
+      .toBe(`${a48}\\${pad(1)}\n字字${pad(46)}`);
+    expect(at(50).render(text(accent.repeat(60))))
+      .toBe(`${accent.repeat(49)}\\\n${accent.repeat(11)}${pad(39)}`);
   });
 
   test('writes zero-width text even though it takes no room', () => {
-    expect(at(4).render(text('\u200b'))).toBe(`\u200b${pad(4)}`);
+    expect(at(50).render(text('\u200b'))).toBe(`\u200b${pad(50)}`);
   });
 });
 
@@ -404,38 +480,53 @@ describe('wrapping at piece edges', () => {
   const at      = (width) => new AnsiRenderer('ansi16', pal, { width });
   const green   = (t) => `${ESC}[32m${t}${ESC}[0m`;
   const blue    = (t) => `${ESC}[34m${t}${ESC}[0m`;
+  const A49     = 'a'.repeat(49);
+  const A48     = 'a'.repeat(48);
 
   test('cuts between spans when a piece is full at a span\'s end', () => {
-    expect(at(4).render([str('abc'), str('def'), str('ghi')]))
-      .toBe(`${green('abc')}\\\n${green('def')}\\\n${green('ghi')}`);
+    const b49 = 'b'.repeat(49);
+    const c49 = 'c'.repeat(49);
+
+    expect(at(50).render([str(A49), str(b49), str(c49)]))
+      .toBe(`${green(A49)}\\\n${green(b49)}\\\n${green(c49)}`);
   });
 
   test('keeps zero-width text at a cut with the text before it', () => {
-    expect(at(4).render([str('abc\u200bdef')]))
-      .toBe(`${green('abc\u200b')}\\\n${green('def')}`);
-    expect(at(4).render([str('abc'), str('\u200b'), str('def')]))
-      .toBe(`${green('abc')}${green('\u200b')}\\\n${green('def')}`);
+    expect(at(50).render([str(`${A49}\u200bdef`)]))
+      .toBe(`${green(`${A49}\u200b`)}\\\n${green('def')}`);
+    expect(at(50).render([str(A49), str('\u200b'), str('def')]))
+      .toBe(`${green(A49)}${green('\u200b')}\\\n${green('def')}`);
   });
 
   test('moves a cluster which would straddle a cut whole to the next piece', () => {
-    expect(at(4).render([str('abce\u0301f')]))
-      .toBe(`${green('abc')}\\\n${green('e\u0301f')}`);
+    expect(at(50).render([str(`${A49}e\u0301f`)]))
+      .toBe(`${green(A49)}\\\n${green('e\u0301f')}`);
   });
 
   test('moves a wide character at the start of a span whole to the next piece', () => {
-    expect(at(4).render([str('ab'), str('\u5b57cd')]))
-      .toBe(`${green('ab')}\\\n${green('\u5b57cd')}`);
+    expect(at(50).render([str(A48), str('\u5b57cd')]))
+      .toBe(`${green(A48)}\\\n${green('\u5b57cd')}`);
   });
 
   test('leaves each piece a column short where a wide character would straddle', () => {
-    expect(at(4).render([str('a\u5b57\u5b57\u5b57\u5b57')]))
-      .toBe(`${green('a\u5b57')}\\\n${green('\u5b57')}\\\n${green('\u5b57\u5b57')}`);
+    const wide = (n) => '\u5b57'.repeat(n);
+
+    // The first piece is full at 49 columns and the marker; the second has
+    // room for 49 and holds 48.
+    expect(at(50).render([str(`a${wide(73)}`)]))
+      .toBe(`${green(`a${wide(24)}`)}\\\n${green(wide(24))}\\\n${green(wide(25))}`);
   });
 
   test('wraps a line of many spans, cutting between and within them', () => {
     const array = [new Span(SpanKind.PUNCTUATION, '[')];
 
-    for (const digit of ['1', '2', '3', '4', '5', '6']) {
+    const digits   =
+      Array.from({ length: 40 }, (_unused, i) => String((i % 9) + 1));
+    const elements = (from, to) => {
+      return digits.slice(from, to).map((d) => `${blue(d)}, `).join('');
+    };
+
+    for (const digit of digits) {
       array.push(new Span(SpanKind.INT, digit),
         new Span(SpanKind.PUNCTUATION, ','),
         new Span(SpanKind.WHITESPACE, ' '));
@@ -443,37 +534,39 @@ describe('wrapping at piece edges', () => {
 
     array.push(new Span(SpanKind.PUNCTUATION, ']'));
 
-    expect(at(8).render(array)).toBe(
-      `[${blue('1')}, ${blue('2')}, \\\n`
-      + `${blue('3')}, ${blue('4')}, ${blue('5')}\\\n`
-      + `, ${blue('6')}, ]`);
+    // Sixteen elements fill the first piece after the bracket, and the
+    // second piece is cut inside its seventeenth.
+    expect(at(50).render(array)).toBe(
+      `[${elements(0, 16)}\\\n`
+      + `${elements(16, 32)}${blue(digits[32])}\\\n`
+      + `, ${elements(33, 40)}]`);
   });
 
   test('cuts one span into many pieces, the last filling the width', () => {
-    const plain = new AnsiRenderer('ansi16', new Palette([]), { width: 10 });
-    const lines = plain.render([str('abcdefghij'.repeat(100))]).split('\n');
+    const plain = new AnsiRenderer('ansi16', new Palette([]), { width: 50 });
+    const lines = plain.render([str('abcdefghij'.repeat(103))]).split('\n');
 
-    // 110 pieces of nine columns and the marker take 990 of the 1000
-    // columns, and the last piece holds the remaining ten.
-    expect(lines).toHaveLength(111);
-    expect(lines.slice(0, -1).every((l) => /^[a-j]{9}\\$/.test(l))).toBe(true);
-    expect(lines.at(-1)).toBe('abcdefghij');
+    // Twenty pieces of 49 columns and the marker take 980 of the 1030
+    // columns, and the last piece holds the remaining fifty.
+    expect(lines).toHaveLength(21);
+    expect(lines.slice(0, -1).every((l) => /^[a-j]{49}\\$/.test(l))).toBe(true);
+    expect(lines.at(-1)).toBe('abcdefghij'.repeat(5));
     expect(lines.map((l) => l.replace(/\\$/, '')).join(''))
-      .toBe('abcdefghij'.repeat(100));
+      .toBe('abcdefghij'.repeat(103));
   });
 
   test('hangs every continuation piece of a long indented line', () => {
-    const plain = new AnsiRenderer('ansi16', new Palette([]), { width: 30 });
+    const plain = new AnsiRenderer('ansi16', new Palette([]), { width: 50 });
     const lines = plain.render([
       new Span(SpanKind.INDENT, '    '),
       str('x'.repeat(200))
     ]).split('\n');
 
-    // Each piece is the indentation (or, continued, the hang), 25 columns of
+    // Each piece is the indentation (or, continued, the hang), 45 columns of
     // text, and the marker; the last piece has no marker.
-    expect(lines[0]).toBe(`    ${'x'.repeat(25)}\\`);
-    expect(lines.slice(1, -1).every((l) => l === `    ${'x'.repeat(25)}\\`))
+    expect(lines[0]).toBe(`    ${'x'.repeat(45)}\\`);
+    expect(lines.slice(1, -1).every((l) => l === `    ${'x'.repeat(45)}\\`))
       .toBe(true);
-    expect(lines.at(-1)).toBe(`    ${'x'.repeat(200 - (25 * (lines.length - 1)))}`);
+    expect(lines.at(-1)).toBe(`    ${'x'.repeat(200 - (45 * (lines.length - 1)))}`);
   });
 });
