@@ -1,0 +1,96 @@
+#
+# An identity-bearing object is not data: writing one, alone or inside a
+# value, is an error in FVAL1, FVJ1, and JSON, and hashing one with `fid1`
+# is a runtime error.
+#
+
+$ fvi --no-read 'iota()'
+--
+stderr:
+fvi: Cannot write a value of type `iota` as FVAL1.
+--
+exit 1
+
+$ fvi --no-read iota
+--
+stderr:
+fvi: Cannot write a value of type `function` as FVAL1.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact '[1, { a: iota() }]'
+--
+stderr:
+fvi: Cannot write a value of type `iota` as FVAL1.
+--
+exit 1
+
+$ fvi --no-read --write-format=prefixed '#T@1(iota)'
+--
+stderr:
+fvi: Cannot write a value of type `function` as FVAL1.
+--
+exit 1
+
+$ fvi --no-read --write-format=fvj1 'iota()'
+--
+stderr:
+fvi: Cannot write a value of type `iota` as FVJ1.
+--
+exit 1
+
+$ fvi --no-read --write-format=fvj1 '[iota]'
+--
+stderr:
+fvi: Cannot write a value of type `function` as FVJ1.
+--
+exit 1
+
+$ fvi --no-read --write-format=json 'iota()'
+--
+stderr:
+fvi: Cannot write a value of type `iota` as JSON.
+--
+exit 1
+
+$ fvi --no-read --write-format=json '{ a: iota }'
+--
+stderr:
+fvi: Cannot write a value of type `function` as JSON.
+--
+exit 1
+
+$ fvi --no-read 'iota().hash(@fid1)'
+--
+stderr:
+fvi: In step `.hash(@fid1)`: Cannot hash a value of type `iota` with `fid1`.
+--
+exit 1
+
+$ fvi --no-read 'iota.hash(@fid1)'
+--
+stderr:
+fvi: In step `.hash(@fid1)`: Cannot hash a value of type `function` with `fid1`.
+--
+exit 1
+
+$ fvi --no-read '[1, { a: [iota()] }].hash(@fid1)'
+--
+stderr:
+fvi: In step `.hash(@fid1)`: Cannot hash a value of type `iota` with `fid1`.
+--
+exit 1
+
+$ fvi --no-read '#T@1(iota).hash(@fid1)'
+--
+stderr:
+fvi: In step `.hash(@fid1)`: Cannot hash a value of type `function` with `fid1`.
+--
+exit 1
+
+$ fvi --no-read 'iota().hash(@sha256)'
+--
+stderr:
+fvi: In step `.hash(@sha256)`: Cannot hash a value of type `iota` with `sha256`.
+--
+exit 1

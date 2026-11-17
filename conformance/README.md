@@ -25,9 +25,11 @@ The top level groups the areas by what their cases are mostly about:
 * `debug/` holds the areas for the `debug` output form: values that are an error
   to write as FVAL1, by their tags (`debug/tags/`, whose values come from
   programs, since FVAL1 cannot express them), runtime values (`debug/runtime/`),
-  and its agreement with FVAL1 for everything else (`debug/core/`).
+  identity-bearing objects (`debug/identity/`), and its agreement with FVAL1
+  for everything else (`debug/core/`).
 * `flan/` holds the areas for Flan: the expression language itself, such as the
-  method form in general (`flan/method/`) and constructions
+  method form in general (`flan/method/`), the call form (`flan/call/`),
+  identity-bearing objects (`flan/identity/`), and constructions
   (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,
   such as quoted and unversioned tags (`flan/instanceTags/`, `flan/hashTags/`,
   `flan/quantUnits/`)

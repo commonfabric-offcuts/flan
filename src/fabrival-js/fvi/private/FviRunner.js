@@ -4,7 +4,7 @@ import {
   FabrivalRuntimeError, FabrivalSyntaxError, DebugStringifier, Fval1Parser,
   Fval1Stringifier, Fvj1Parser, Fvj1Stringifier, IntfOutputSink, JsonParser,
   JsonStringifier, JsoncParser, Span, SpanKind, StringUtil, TextPassSink,
-  Utf8Decoder
+  Utf8Decoder, Vat
 } from '@this/fabrival';
 
 import { ArgFormat } from '#p/ArgFormat';
@@ -59,8 +59,8 @@ export class FviRunner {
   #atomic;
 
   /**
-   * @type {Environment} The environment each evaluation starts from, with
-   * `globals` bound.
+   * @type {Environment} The environment each evaluation starts from: the
+   * standard global environment of the run's one vat, with `globals` bound.
    */
   #baseEnv;
 
@@ -178,8 +178,9 @@ export class FviRunner {
    * {@link #writeIncrementally}). Reports a runtime error, which ends the run
    * with status 1.
    *
-   * @param {Environment} env The environment: `globals` bound, and `value`
-   *   bound to the value read (not with `--no-read`).
+   * @param {Environment} env The environment: the standard global
+   *   environment, with `globals` bound, and `value` bound to the value read
+   *   (not with `--no-read`).
    * @param {?string} sourceName The name of the value's source, for errors,
    *   or `null` if there is no source.
    */
@@ -447,12 +448,16 @@ evaluated; 2 for a usage error.`;
       throw e;
     }
 
-    // The environment always binds `globals`, and binds `value` to each
-    // value read, or not at all with `--no-read`. Every variable the
+    // The whole run is one vat. The environment is its standard global
+    // environment, in which we always bind `globals`, and bind `value` to
+    // each value read, or not at all with `--no-read`. Every variable the
     // expressions mention must be one of those, which we check before
     // reading any input.
-    const noRead = options.noRead;
-    const bound  = noRead ? ['globals'] : ['globals', 'value'];
+    const noRead    = options.noRead;
+    const globalEnv = new Vat().globalEnvironment;
+    const bound     = [
+      ...globalEnv.names, 'globals', ...(noRead ? [] : ['value'])
+    ];
 
     for (const name of FviRunner.#freeVariablesOf(expressions)) {
       if (!bound.includes(name)) {
@@ -465,7 +470,7 @@ evaluated; 2 for a usage error.`;
 
     // We make the arguments after the expression into values before reading
     // any input; one that does not parse is a usage error.
-    const baseEnv = Environment.EMPTY.with('globals', FabricGlobals.from({
+    const baseEnv = globalEnv.with('globals', FabricGlobals.from({
       env:  io.env ?? {},
       argv: io.argv,
       args: FviRunner.#argValues(options, io)

@@ -1,0 +1,104 @@
+#
+# Texts that are syntax errors in a call's argument list, which is a method's:
+# expressions and spreads, separated by `,`, with no trailing `,`.
+#
+
+null.fval:
+null
+--
+
+$ fvi 'value(' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: Expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value(1' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:8: Expected `[`, `.`, `(`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value(1,' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:9: Expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value(1,)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:9: Unexpected token `)`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value(,)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:7: Unexpected token `,`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value(1 2)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:9: Unexpected token `2`; expected `[`, `.`, `(`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value(1; 2)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `;`; expected `[`, `.`, `(`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value(1]' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `]`; expected `[`, `.`, `(`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value(...)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:10: Unexpected token `)`; expected a variable or a literal.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value(...value value)' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:16: Unexpected token `value`; expected `[`, `.`, `(`, `,`, or `)`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value()value' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `value`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi 'value())' < null.fval
+--
+stderr:
+fvi: Invalid expression: 1:8: Unexpected token `)`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
+Try `fvi --help`.
+--
+exit 2

@@ -161,21 +161,21 @@ between the backticks instead, so a string shows with its double quotes, as in
     begins.
   * `` `)` `` -- after the payload in parentheses of an instance, in FVAL1.
     (In a program, those parentheses hold an expression, which ends as a
-    parenthesized expression does, with `` `[`, `.`, or `)` ``.)
+    parenthesized expression does, with `` `[`, `.`, `(`, or `)` ``.)
   * `` a variable or a literal `` -- at the start of an expression, when the
     text ends or what is there can begin neither (a word is a variable or a
     reserved word, so this arises only for punctuation that opens no value,
     such as `;` or `)`).
-  * `` `[`, `.`, or end of expression `` -- after a step in an expression,
-    when what follows begins none of those; in an expression list, `` `[`,
-    `.`, `;`, a line break, or end of expression ``; inside parentheses,
-    `` `[`, `.`, or `)` ``; after a bracket step's key, `` `[`, `.`, or `]` ``;
-    after a method's argument, `` `[`, `.`, `,`, or `)` ``; and after an
-    expression among the entries of a compound literal (an array element, a
-    hole count, a record value, or a spread entry's expression), `` `[`, `.`,
-    `,`, or `]` `` in an array and `` `[`, `.`, `,`, or `}` `` in a record
-    (where, in all but the first two, the end of the text is the `Expected`
-    form).
+  * `` `[`, `.`, `(`, or end of expression `` -- after a step in an
+    expression, when what follows begins none of those; in an expression
+    list, `` `[`, `.`, `(`, `;`, a line break, or end of expression ``; inside
+    parentheses, `` `[`, `.`, `(`, or `)` ``; after a bracket step's key,
+    `` `[`, `.`, `(`, or `]` ``; after a method's or a call's argument,
+    `` `[`, `.`, `(`, `,`, or `)` ``; and after an expression among the
+    entries of a compound literal (an array element, a hole count, a record
+    value, or a spread entry's expression), `` `[`, `.`, `(`, `,`, or `]` ``
+    in an array and `` `[`, `.`, `(`, `,`, or `}` `` in a record (where, in
+    all but the first two, the end of the text is the `Expected` form).
   * `a value` -- where a value is required (for example after `:` in a record
     property) but the text ends.
   * `an identifier or a string` -- after `.` in an expression, where the
@@ -424,7 +424,8 @@ In step `<step>`: <message>
 ```
 
 `<step>` is the source text of the failing step (such as `[5]`, `["x"]`,
-`.length`, or `.hash(@fid1)`, the whole method call as written) with any
+`.length`, `.hash(@fid1)`, the whole method call as written, or `(1)`, a call
+step with its arguments) with any
 whitespace around it removed, and `<message>` is one of the texts in the
 catalog below. The one runtime error that arises before any step, and so is
 reported without the `In step` wrapper, is an unbound variable:
@@ -435,8 +436,9 @@ reported without the `In step` wrapper, is an unbound variable:
 
 An error in an expression of a [construction](./README.md#expressions) (at
 a value position, in a part, or in a spread entry), or in an
-[argument](./README.md#expressions) of a step (a method's argument, an
-argument spread, or a bracket step's key), names the position and the
+[argument](./README.md#expressions) of a step (a method's or a call's
+argument, an argument spread, or a bracket step's key), names the position
+and the
 expression in the same way:
 
 ```
@@ -446,8 +448,8 @@ In <part> `<text>`: <message>
 `<part>` names the position: `array element`, `hole count`, `record key`,
 `record value`, `instance tag`, or `instance payload`; for a spread entry,
 `array spread` or `record spread`; and for an argument of a step,
-`method argument`, `argument spread`, or `bracket key`. `<text>` is the expression's source text
-as written, through the end of its last step: for a part, from its `(`, and
+`method argument`, `call argument`, `argument spread`, or `bracket key`.
+`<text>` is the expression's source text as written, through the end of its last step: for a part, from its `(`, and
 for a spread entry, from its `...`. `<message>` is the error in the
 expression, with its own `In step` or `In <part>` wrapper if it has one, or
 one of the part entries in the catalog below. So `[value[5]]` against `[1]`
@@ -493,6 +495,13 @@ step `[5]`: Index 5 out of range (length 1).``
   step whose `<name>` is not a method the value's type has. (As with getters,
   a method exists only as a type's method; a getter's name in method form,
   such as `.length()`, is this error.)
+* `Cannot call a value of type `<type>`.` -- A call step on a value whose
+  type has no call form: the method `()` is not one of its methods, reported
+  in words for the call form. (The same call written `."()"(...)` reports the
+  method entry above instead.)
+* `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
+  of a [function](../runtime/function.md) with the wrong number of arguments.
+  `<name>` is the function's name, and the rest is as in the next entry.
 * `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
   method-form step with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts
@@ -508,7 +517,9 @@ step `[5]`: Index 5 out of range (length 1).``
   `` Unknown hash algorithm: `md5`. ``
 * `Cannot hash a value of type `<type>` with `<name>`.` -- `.hash()` on a
   value the algorithm is not defined for, as `sha256` is defined only for
-  `blob`.
+  `blob`, and `fid1` only for data: `<type>` is then the type of the
+  [identity-bearing object](../runtime/README.md#identity-bearing-objects)
+  the walk reached, which may be inside the value hashed.
 * `<Part> must be a value of type `<expected>`; got `<actual>`.` -- An
   expression of a construction whose result is of a type its position does
   not take. `<Part>` is the position's name with its first
@@ -546,6 +557,9 @@ library](../runtime)'s values are errors this way. The
 * `` Cannot write the instance tag `<tag>` as FVAL1. `` -- An instance's tag.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
 * `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit.
+* `` Cannot write a value of type `<type>` as FVAL1. `` -- An
+  [identity-bearing object](../runtime/README.md#identity-bearing-objects),
+  which is not data: `<type>` is `function` or `iota`.
 
 ### FVJ1 encoding errors
 
@@ -557,6 +571,9 @@ message has no `In step` prefix:
   [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
   of FVJ1's own forms (`hole`, `object`, `quote`), having no version, are errors
   this way, and so are the [runtime library](../runtime)'s values.
+* `` Cannot write a value of type `<type>` as FVJ1. `` -- An
+  [identity-bearing object](../runtime/README.md#identity-bearing-objects),
+  as for FVAL1 above.
 * `` Instance tag `<tag>` is an FVJ1 standard type. `` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
   `Bytes@1`, `Hash@1`, `SpecialNumber@1`, `Symbol@1`, and `Undefined@1`),
@@ -613,8 +630,8 @@ has no `In step` prefix:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
-  `hash`, and `instance` (the [runtime library](../runtime)'s values
-  included).
+  `hash`, `instance` (the [runtime library](../runtime)'s values
+  included), `function`, and `iota`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
 * `Cannot write an array with holes as JSON.`

@@ -137,7 +137,7 @@ value.size value.type
 $ fvi --load-from=sameLine.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: sameLine.flan:1:12: Unexpected token `value`; expected `[`, `.`, `;`, a line break, or end of expression.
+fvi: Invalid expression: sameLine.flan:1:12: Unexpected token `value`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2
@@ -149,7 +149,7 @@ value.size /* c */ value.type
 $ fvi --load-from=blockComment.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: blockComment.flan:1:20: Unexpected token `value`; expected `[`, `.`, `;`, a line break, or end of expression.
+fvi: Invalid expression: blockComment.flan:1:20: Unexpected token `value`; expected `[`, `.`, `(`, `;`, a line break, or end of expression.
 Try `fvi --help`.
 --
 exit 2
@@ -242,7 +242,7 @@ value.type)
 $ fvi --load-from=parenList.flan < value.fval
 --
 stderr:
-fvi: Invalid expression: parenList.flan:2:1: Unexpected token `value`; expected `[`, `.`, or `)`.
+fvi: Invalid expression: parenList.flan:2:1: Unexpected token `value`; expected `[`, `.`, `(`, or `)`.
 Try `fvi --help`.
 --
 exit 2

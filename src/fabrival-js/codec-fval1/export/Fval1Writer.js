@@ -5,6 +5,8 @@ import {
   Base64Url, FormatLimits, Hex, StringUtil, TagSyntax
 } from '@this/util';
 
+/** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
+/** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 /**
  * @typedef {(tag: string, kind: string) => string} TypeTagText Function that
@@ -18,9 +20,10 @@ import {
  * manual's FVAL1 chapter, to an {@link IntfOutputSink}. An instance is the
  * state of one write. `Fval1Stringifier` is the entry point for FVAL1 text and
  * spans; this class is exported so that another form can use the layout and
- * differ only in how it writes a tag and how deep it writes (see the
- * constructor), as the `debug` writer (`@this/debug`'s `DebugStringifier`)
- * does to write every value.
+ * differ only in how it writes a tag, how deep it writes, and whether it
+ * writes the values FVAL1 has no form for (see the constructor), as the
+ * `debug` writer (`@this/debug`'s `DebugStringifier`) does to write every
+ * value.
  *
  * A value nested deeper than the writer's limit (counted as FVAL1's reader
  * counts them) is a runtime error: the layout counts the depth
@@ -40,6 +43,13 @@ export class Fval1Writer {
   #tagText;
 
   /**
+   * @type {boolean} Whether a value FVAL1 has no form for (an `iota` or a
+   * `function`) is written, in a form of the layout's own, or is a runtime
+   * error.
+   */
+  #writesIdentity;
+
+  /**
    * Constructs an instance, the state of one write. By default it writes as
    * FVAL1 does; a form that differs only in how it writes a tag and how deep
    * it writes gives its own.
@@ -56,12 +66,17 @@ export class Fval1Writer {
    *   which writes an instance tag only if it fits the type tag syntax, and a
    *   hash tag or a unit only if it fits the tag syntax (both `@this/util`'s
    *   `TagSyntax`), as itself, and throws a runtime error for any other.
+   * @param {boolean} [writesIdentity] Whether to write a value FVAL1 has no
+   *   form for: an `iota` as `#iota(<sequence>)`, and a `function` as
+   *   `#function(<name>)`. Default `false`, FVAL1's, which throws a runtime
+   *   error for one.
    */
   constructor(out, maxDepth = FormatLimits.MAX_DEPTH,
-      tagText = Fval1Writer.#fval1TagText) {
-    this.#out      = out;
-    this.#maxDepth = maxDepth;
-    this.#tagText  = tagText;
+      tagText = Fval1Writer.#fval1TagText, writesIdentity = false) {
+    this.#out            = out;
+    this.#maxDepth       = maxDepth;
+    this.#tagText        = tagText;
+    this.#writesIdentity = writesIdentity;
   }
 
   //
@@ -73,7 +88,8 @@ export class Fval1Writer {
    *
    * @param {BaseFabricValue} value The value.
    * @throws {FabrivalRuntimeError} Thrown if the value has a tag that the
-   *   writer's tag function throws for, or nests deeper than its limit.
+   *   writer's tag function throws for, nests deeper than its limit, or holds
+   *   a value which this writer does not write.
    */
   writeCompact(value) {
     BaseFabricValue.mustBeValue(value);
@@ -86,7 +102,8 @@ export class Fval1Writer {
    *
    * @param {BaseFabricValue} value The value.
    * @throws {FabrivalRuntimeError} Thrown if the value has a tag that the
-   *   writer's tag function throws for, or nests deeper than its limit.
+   *   writer's tag function throws for, nests deeper than its limit, or holds
+   *   a value which this writer does not write.
    */
   writeIndented(value) {
     BaseFabricValue.mustBeValue(value);
@@ -445,9 +462,48 @@ export class Fval1Writer {
         out.emit(SpanKind.NULL, 'undefined');
         return;
       }
+
+      case 'function': {
+        const name = /** @type {FabricFunction} */ (value).name;
+
+        this.#identity(value, Fval1Writer.#keyText(name), SpanKind.SYMBOL);
+        return;
+      }
+
+      case 'iota': {
+        const sequence = /** @type {FabricIota} */ (value).sequence;
+
+        this.#identity(value, sequence.toString(), SpanKind.INT);
+        return;
+      }
     }
 
     throw FabrivalInternalError.unexpectedTypeName(value.typeName);
+  }
+
+  /**
+   * Writes a value FVAL1 has no form for, if this writer writes them: `#`
+   * and the type's name, and in parentheses what tells the value from others
+   * of its type.
+   *
+   * @param {BaseFabricValue} value The value, an `iota` or a `function`.
+   * @param {string} text The text in the parentheses: an `iota`'s sequence
+   *   number, or a function's name.
+   * @param {SpanKind} kind The span kind of that text.
+   * @throws {FabrivalRuntimeError} Thrown if this writer does not write
+   *   them.
+   */
+  #identity(value, text, kind) {
+    const out = this.#out;
+
+    if (!this.#writesIdentity) {
+      throw FabrivalRuntimeError.fval1CannotWriteType(value.typeName);
+    }
+
+    out.emit(SpanKind.TYPE, `#${value.typeName}`);
+    out.emit(SpanKind.DELIMITER, '(');
+    out.emit(kind, text);
+    out.emit(SpanKind.DELIMITER, ')');
   }
 
   /**

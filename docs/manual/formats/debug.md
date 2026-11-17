@@ -24,6 +24,8 @@ same layout:
   an instance tag, `"widget"`).
 * A [runtime value](../runtime), such as `globals`, is written as the
   instance it is.
+* An [identity-bearing object](#identity-bearing-objects) is written in a
+  form of its own.
 
 ```
 $ fvi --no-read --write-format=debug:compact '[#"Odd Tag"(1), #base64["x-y": AA], #quant["a b": 1]]'
@@ -35,13 +37,39 @@ $ fvi --no-read --write-format=debug:compact 'globals' one
 
 (The second example's `argv` and `env` are elided; they depend on the host.)
 
+## Identity-bearing objects
+
+An [identity-bearing
+object](../runtime/README.md#identity-bearing-objects) is written as `#`,
+its type's name, and in parentheses what tells it from others of its type:
+
+* An [`iota`](../runtime/iota.md) is `#iota(<sequence>)`, with its sequence
+  number in decimal: `#iota(0)`, `#iota(-1)`.
+* A [`function`](../runtime/function.md) is `#function(<name>)`, with its
+  name written as a record key is: as it is when it is an identifier
+  (`#function(iota)`), and quoted as a string otherwise.
+
+```
+$ fvi --no-read --write-format=debug:compact '[iota, iota(), { a: iota() }]'
+[#function(iota),#iota(0),{a:#iota(1)}]
+```
+
+Flan reads neither form: an unquoted instance tag which is a single
+identifier with no version is a
+[syntax error](../data-model/instance.md#flan-syntax), and the form writes
+an instance with such a tag quoted (`#"iota"(0)`), so the two cannot be
+confused.
+
+## Stability
+
 The form is for people, not for interchange or storage. It makes no promise of
 stability from one version to the next: what it writes for a value FVAL1 cannot
 carry may change whenever that serves its readers better. It is held to the
 [conformance suite](../../../conformance) all the same, so that every
 implementation writes the same text, and the suite's expectations change along
-with it. Text it writes need not read back, though today it does, as a Flan
-program (in FVAL1 itself, its tags are a syntax error).
+with it. Text it writes need not read back. Today it does, as a Flan program,
+except for an identity-bearing object (in FVAL1 itself, its tags are a
+syntax error).
 
 When [terminal output](../fvi/fvi-tty.md) is colored, `debug` output is colored
 as FVAL is.

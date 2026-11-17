@@ -1,11 +1,11 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricGlobals, FabricHash, FabricInstance,
-  FabricInt, FabricRecord, FabricSymbol
+  FabricArray, FabricBlob, FabricFunction, FabricGlobals, FabricHash,
+  FabricInstance, FabricInt, FabricIota, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { DebugStringifier } from '@this/debug';
 import { FabrivalArgumentError } from '@this/error';
-import { Environment, Expression } from '@this/expression';
+import { Environment, Expression, Vat } from '@this/expression';
 import { Span, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { Base64Url } from '@this/util';
 
@@ -207,5 +207,30 @@ describe('DebugStringifier.write()', () => {
 
     expect(() => DebugStringifier.write(value, 'florp', new TextSink()))
       .toThrow(FabrivalArgumentError);
+  });
+
+  test('writes an `iota` by its sequence number and a function by its name', () => {
+    // Each in a vat of its own, so that every count starts at 0.
+    const result = (text) =>
+      Expression.parse(text).evaluate(new Vat().globalEnvironment);
+
+    for (const format of DebugStringifier.FORMATS) {
+      expect(DebugStringifier.stringify(result('iota()'), format))
+        .toBe('#iota(0)');
+      expect(DebugStringifier.stringify(result('iota'), format))
+        .toBe('#function(iota)');
+      expect(DebugStringifier.stringify(result('iota.iota'), format))
+        .toBe('#iota(-1)');
+    }
+
+    expect(compact(result('[iota, { a: iota() }, #T@1(iota())]')))
+      .toBe('[#function(iota),{a:#iota(0)},#T@1(#iota(1))]');
+    expect(compact(new FabricFunction(
+      'odd name', new FabricIota(5n), 0, () => new FabricInt(0n))))
+      .toBe('#function("odd name")');
+    expect(DebugStringifier.spans(result('iota()'), 'compact')
+      .map((span) => [span.kind.name, span.text])).toStrictEqual([
+      ['type', '#iota'], ['delimiter', '('], ['int', '0'], ['delimiter', ')']
+    ]);
   });
 });

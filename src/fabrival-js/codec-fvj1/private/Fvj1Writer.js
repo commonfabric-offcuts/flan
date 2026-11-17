@@ -182,6 +182,11 @@ export class Fvj1Writer {
         this.#quant(/** @type {FabricQuant} */ (value));
         return;
       }
+
+      case 'function':
+      case 'iota': {
+        throw FabrivalRuntimeError.fvj1CannotWriteType(type);
+      }
     }
 
     throw FabrivalInternalError.unexpectedTypeName(type);

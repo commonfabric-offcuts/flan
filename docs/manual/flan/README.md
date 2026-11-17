@@ -36,17 +36,19 @@ chapter specifies them. The additions:
 * **Steps.** A value may be followed by steps, each of which picks out
   something about the value before it: `[1, 2, 3].length`,
   `value["x"][2]`. A step is a getter (`.name`), a method call
-  (`.name(arguments)`), or the bracket form (`[key]`), and a method's
-  arguments and a bracket step's key are expressions:
-  `value["items"][value["n"]]`. FVAL1 has no steps; the accessors are
-  Flan's, and each type's page lists the ones its type has.
+  (`.name(arguments)`), the bracket form (`[key]`), or the call form
+  (`(arguments)`), and a method's or a call's arguments and a bracket step's
+  key are expressions: `value["items"][value["n"]]`. FVAL1 has no steps; the
+  accessors are Flan's, and each type's page lists the ones its type has.
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves, is a variable: a reference to a binding, such as
   `value` or `globals`. In FVAL1, such a word is a syntax error.
 * **Environments.** An expression is evaluated in an environment, which binds
-  names to values. The context running the evaluation decides what it binds:
-  `fvi` binds `value` to the value read and `globals` to what the host
-  provides.
+  names to values. The context running the evaluation decides what it binds,
+  over the [standard global
+  environment](../runtime/README.md#the-standard-global-environment), which
+  binds the built-in functions: `fvi` binds `value` to the value read and
+  `globals` to what the host provides.
 * **Parentheses.** `(` expression `)` makes any expression the base of
   further steps: `(1).type`, `(value["a"]).length`.
 * **Quoted member names.** The name after a `.` may be a quoted string, as a
@@ -54,6 +56,9 @@ chapter specifies them. The additions:
   identifier is written this way.
 * **`[]` as a method.** The bracket form is not an operation of its own: `a[k]`
   is another way to write `a."[]"(k)`, a call of the method named `[]`.
+* **Calls.** The call form is not an operation of its own either: `f(x, y)`
+  is another way to write `f."()"(x, y)`, a call of the method named `()`,
+  which a [function](../runtime/function.md) has.
 * **Tags beyond the tag rule.** An instance or hash tag, or a `quant` unit,
   in a literal may be outside its FVAL1
   [tag syntax](../data-model/README.md#tags), unquoted or quoted
@@ -235,11 +240,15 @@ syntax, with expressions where values would be, `void` where a property's
 value would be, or spread entries among its elements or entries, and it means
 the value it builds, as the [evaluation](#evaluation) rules say.
 Everything else is an **operator form**, defined by a transformation into the
-base syntax rather than by a meaning of its own. Today there is one: the
+base syntax rather than by a meaning of its own. There are two: the
 bracket form `a[k]` is defined as `a."[]"(k)`, a call of the method named
-`[]` with the key as its one argument. An operator form means exactly what
-its base form means, errors included, and the base form may always be
-written out instead.
+`[]` with the key as its one argument; and the call form `f(x, y)` is
+defined as `f."()"(x, y)`, a call of the method named `()` with the same
+arguments. An operator form means what its base form means, and the base
+form may always be written out instead. Where a value's type lacks the
+method, the operator form reports that in its own words (see the
+[runtime error catalog](./errors.md#runtime-error-catalog)); every other
+error is the base form's.
 
 ### Steps
 
@@ -249,8 +258,8 @@ written out instead.
   expression, as a method's argument is (see [expressions](#expressions)):
   `value["x"]`, `value[2]`, `value[k]`, and `value[value["n"]]` are all
   well-formed. The brackets hold exactly one, so a spread argument is
-  written in the call form: `value."[]"(...k)`. Which keys a value takes is a matter of its type, checked
-  when the step is applied: a key of the wrong type, such as the `float` in
+  written in the method form: `value."[]"(...k)`. Which keys a value takes
+  is a matter of its type, checked when the step is applied: a key of the wrong type, such as the `float` in
   `value[1.5]` or a string on an array, is a runtime error, whether it is a
   literal or the result of an expression.
 * `.name` is the **getter form**. It retrieves a named property of the value
@@ -269,6 +278,17 @@ written out instead.
   without parentheses is a getter no type has, and `.length()` is a method
   no type has, each a runtime error. A trailing comma in the argument list
   is a syntax error.
+* `(arguments)` is the **call form**, the operator form of
+  `."()"(arguments)`: it calls the value, as the method named `()` does, so
+  `iota()` and `iota."()"()` are the same call. The arguments are a
+  method's: zero or more, each an expression or an argument spread, with no
+  trailing comma. A [function](../runtime/function.md) is what has the
+  method `()`, and calling a value of any other type is a runtime error. A
+  call is a step like any other, so it may follow any base or step, and
+  steps may follow it: `(f)(1)`, `value["f"](1)`, `f(1)(2)`, `f(1).length`.
+  In an [expression list](#expression-lists), a `(` at the start of a line
+  begins a new expression, as anything at the start of a line does, so a
+  call's `(` is on the line of what it calls.
 * In both the getter and the method forms, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
@@ -470,8 +490,9 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
 * Which accessors a value supports depends only on its type. For example,
   `.length` applies to every array, string, and `blob`, and to nothing else,
   and `.displayWidth` applies only to strings.
-* A step's arguments (a method's arguments, each argument spread's
-  expression among them, or a bracket step's key) are evaluated after the
+* A step's arguments (a method's or a call's arguments, each argument
+  spread's expression among them, or a bracket step's key) are evaluated
+  after the
   value the step applies to, left to right as written, each once, in the
   environment the whole expression is evaluated in. Nothing binds the value
   the step applies to for its arguments: `value["items"][value["n"]]` takes
@@ -479,8 +500,8 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
   to the value with the arguments' results, each argument spread's elements
   in its place, and the number of those is the argument count the method
   checks. So an error in an argument is reported before what is wrong with
-  the call itself, such as a method or a bracket form the value's type does
-  not have, or the wrong number of arguments.
+  the call itself, such as a method, a bracket form, or a call form the
+  value's type does not have, or the wrong number of arguments.
 * A method step applies the method to the current value with its arguments
   and yields a `FabricValue`, which the next step applies to, like any other
   step. The methods Flan defines, and what each accepts, are listed on the
@@ -505,7 +526,10 @@ to `undefined` or `null`. The system reports a runtime error due to:
 * An attempt to use a `.getter` form which the value's type does not have.
 * A method call which the value's type does not have, whose argument count is
   wrong, or whose arguments are not what the method accepts.
-* An argument of a step (a method's argument, or a bracket step's key) whose
+* A call of a value which is not a function, or of a function with the wrong
+  number of arguments, or with arguments which are not what it accepts.
+* An argument of a step (a method's or a call's argument, or a bracket
+  step's key) whose
   own evaluation fails, and an argument spread whose result is not an
   `array`, has a hole, or whose own evaluation fails. The error names the
   argument or the spread, and its expression.
@@ -547,6 +571,7 @@ expression     ::= base step*
 base           ::= variable | literal | "(" expression ")"
 variable       ::= identifier
 step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
+                 | "(" arguments? ")"
 key            ::= expression
 name           ::= identifier | string
 arguments      ::= argument ("," argument)*
@@ -563,7 +588,8 @@ hash           ::= "#" base "[" tag ":" byteDigits "]"
 quant          ::= "#" "quant" "[" tag ":" number "]"
 tag            ::= (component ".")* component ("@" version)? | string
 
-a[k]  is defined as  a."[]"(k)
+a[k]     is defined as  a."[]"(k)
+f(x, y)  is defined as  f."()"(x, y)
 ```
 
 A `key` ends at the `]` after it, and each `argument` at the `,` or the `)`

@@ -397,7 +397,9 @@ outside could tell, and the code does neither.
   per method-form accessor (declaring exactly the parameters Flan's method
   takes, since the runtime takes the arity from the function's `length`); the
   bracket form is the method named `[]`, the computed member
-  `['_model_[]'](key)`, on the types that support it. `BaseFabricValue` defines
+  `['_model_[]'](key)`, on the types that support it, and the call form is
+  the method named `()`, the member `['_model_()'](...args)`, which alone
+  takes rest parameters and checks the argument count itself. `BaseFabricValue` defines
   only `_model_type` and `_model_hash()`, which every value has. Every one
   of these members yields a `FabricValue`. There is no list of the names
   anywhere: the language runtime resolves a step by looking the like-named

@@ -2,9 +2,10 @@
 ================
 
 The in-memory representation of `FabricValue`s: `BaseFabricValue`, its
-thirteen concrete datatype classes, and `FabricGlobals` (the runtime
+thirteen concrete datatype classes, `FabricGlobals` (the runtime
 library's `globals`, an `instance` subclass tagged `core.Globals` rather than
-a type).
+a type), and the classes of the two types of identity-bearing object, which
+are values and are not data: `FabricIota` and `FabricFunction`.
 
 ## Arrays and their holes
 
@@ -52,5 +53,5 @@ immutable value. The linter allows
   `FabricBlob._unsafe_adoptBuffer()` follows.
 * IEEE 754 binary64: the `float` type's values.
 * The manual's `docs/manual/data-model/`: the authority on each type's
-  accessors.
+  accessors; and `docs/manual/runtime/`, on those of `function` and `iota`.
 * `@this/text-width`: the measure behind a string's `.displayWidth`.

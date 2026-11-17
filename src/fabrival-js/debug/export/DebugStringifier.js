@@ -102,7 +102,8 @@ export class DebugStringifier {
       throw FabrivalArgumentError.unknownFormat(format);
     }
 
-    const writer = new Fval1Writer(out, Infinity, DebugStringifier.#tagText);
+    const writer =
+      new Fval1Writer(out, Infinity, DebugStringifier.#tagText, true);
 
     if (format === DebugStringifier.COMPACT) {
       writer.writeCompact(value);

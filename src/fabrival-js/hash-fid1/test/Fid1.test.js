@@ -1,7 +1,8 @@
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricGlobals, FabricHash, FabricInstance, FabricInt, FabricNull,
-  FabricQuant, FabricRecord, FabricString, FabricSymbol, FabricUndefined
+  FabricFunction, FabricGlobals, FabricHash, FabricInstance, FabricInt,
+  FabricIota, FabricNull, FabricQuant, FabricRecord, FabricString,
+  FabricSymbol, FabricUndefined
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
 import { Fid1 } from '@this/hash-fid1';
@@ -886,5 +887,20 @@ describe('Fid1, against a reference built the plain way', () => {
     }
 
     expectAsReference(value);
+  });
+
+  test.each`
+    name                                | make                                         | type
+    ${'an `iota`'}                      | ${() => new FabricIota(0n)}                  | ${'iota'}
+    ${'a function'}                     | ${() => new FabricFunction('f', new FabricIota(-1n), 0, () => int(0n))} | ${'function'}
+    ${'an array holding an `iota`'}     | ${() => arr(int(1n), new FabricIota(0n))}    | ${'iota'}
+    ${'a record holding one, deep'}     | ${() => rec({ a: arr(rec({ b: new FabricIota(3n) })) })} | ${'iota'}
+    ${'an instance whose payload is one'} | ${() => new FabricInstance(sym('T@1'), new FabricIota(0n))} | ${'iota'}
+  `('hashing $name is a runtime error', ({ make, type }) => {
+    const message = `Cannot hash a value of type \`${type}\` with \`fid1\`.`;
+
+    expect(() => Fid1.hash(make())).toThrow(FabrivalRuntimeError);
+    expect(() => Fid1.hash(make())).toThrow(message);
+    expect(() => Fid1.streamOf(make())).toThrow(message);
   });
 });

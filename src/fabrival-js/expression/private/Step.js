@@ -10,17 +10,20 @@ import { Spread } from '#p/Spread';
 
 /**
  * One step of an accessor expression: the bracket form, holding the key or
- * index; the getter form, holding the accessor name; or the method form,
- * holding the method name and its arguments. The bracket form is a call of the
- * method `[]` with the key as its one argument, and holds it as that argument.
+ * index; the getter form, holding the accessor name; the method form,
+ * holding the method name and its arguments; or the call form, holding its
+ * arguments. The bracket form is a call of the method `[]` with the key as
+ * its one argument, and holds it as that argument; the call form is a call of
+ * the method `()` with its arguments, and holds that name.
  * Each argument is a value (a literal with no steps), a {@link Construction}
  * (a compound literal with expressions inside it, with no steps), or a
- * {@link Part} at the position `methodArgument` or `bracketKey` (any other
- * expression); and among a method's arguments, an argument may also be a
- * {@link Spread} at the position `argument`, which stands for the elements of
- * its array. A construction, a part, or a spread is evaluated each time the
- * step is applied. Every step also carries its source text, for error
- * messages. Make one with {@link Step.bracket}, {@link Step.getter}, or
+ * {@link Part} at the position `methodArgument`, `callArgument`, or
+ * `bracketKey` (any other expression); and among a method's or a call's
+ * arguments, an argument may also be a {@link Spread} at the position
+ * `argument`, which stands for the elements of its array. A construction, a
+ * part, or a spread is evaluated each time the step is applied. Every step
+ * also carries its source text, for error messages. Make one with
+ * {@link Step.bracket}, {@link Step.call}, {@link Step.getter}, or
  * {@link Step.method}.
  */
 export class Step {
@@ -30,7 +33,10 @@ export class Step {
   /** @type {string} The step's source text, whitespace trimmed. */
   #text;
 
-  /** @type {?string} For the getter and method forms, the name. */
+  /**
+   * @type {?string} For the getter and method forms, the name; for the call
+   * form, {@link Step.CALL_NAME}.
+   */
   #name;
 
   /**
@@ -41,8 +47,8 @@ export class Step {
 
   /**
    * @type {?ReadonlyArray<BaseFabricValue|Construction|Part|Spread>} For the
-   * method form, the arguments; for the bracket form, the key, as the one
-   * argument.
+   * method and call forms, the arguments; for the bracket form, the key, as
+   * the one argument.
    */
   #args;
 
@@ -58,14 +64,15 @@ export class Step {
    *
    * @param {string} kind The kind, one of {@link Step.KINDS}.
    * @param {string} text The step's source text.
-   * @param {?string} name For the getter and method forms, the name.
+   * @param {?string} name For the getter and method forms, the name; for
+   *   the call form, {@link Step.CALL_NAME}.
    * @param {?Array<BaseFabricValue|Construction|Part|Spread>} args For the
-   *   method form, the arguments; for the bracket form, the key, as the one
-   *   argument.
+   *   method and call forms, the arguments; for the bracket form, the key, as
+   *   the one argument.
    */
   constructor(kind, text, name, args) {
     const isBracket = (kind === 'bracket');
-    const hasArgs   = isBracket || (kind === 'method');
+    const hasArgs   = isBracket || (kind === 'method') || (kind === 'call');
     const argList   = Array.isArray(args) ? args : [];
 
     if (!Step.KINDS.includes(kind)) {
@@ -73,9 +80,11 @@ export class Step {
     } else if (typeof text !== 'string') {
       throw FabrivalArgumentError.mustBe('text', 'string');
     } else if (isBracket === (typeof name === 'string')) {
-      throw FabrivalArgumentError.mustBe('name', 'string for `getter` or `method`');
+      throw FabrivalArgumentError.mustBe('name', 'string for `call`, `getter`, or `method`');
+    } else if ((kind === 'call') && (name !== Step.CALL_NAME)) {
+      throw FabrivalArgumentError.mustBe('name', '`()` for `call`');
     } else if (hasArgs !== Array.isArray(args)) {
-      throw FabrivalArgumentError.mustBe('args', 'Array for `bracket` or `method`');
+      throw FabrivalArgumentError.mustBe('args', 'Array for `bracket`, `call`, or `method`');
     } else if (isBracket && (argList.length !== 1)) {
       throw FabrivalArgumentError.mustBe('args', 'one key for `bracket`');
     } else if (!argList.every(Step.#isArgument)) {
@@ -103,13 +112,13 @@ export class Step {
 
   /**
    * @returns {ReadonlyArray<BaseFabricValue|Construction|Part|Spread>} For
-   * the method form, the arguments; for the bracket form, the key, as the one
-   * argument.
+   * the method and call forms, the arguments; for the bracket form, the key,
+   * as the one argument.
    * @throws {FabrivalArgumentError} Thrown if this is a getter-form step.
    */
   get args() {
     if (this.#args === null) {
-      throw FabrivalArgumentError.mustBe('step', 'bracket- or method-form step');
+      throw FabrivalArgumentError.mustBe('step', 'bracket-, call-, or method-form step');
     }
 
     return this.#args;
@@ -170,12 +179,13 @@ export class Step {
   }
 
   /**
-   * @returns {string} For the getter and method forms, the name.
+   * @returns {string} For the getter and method forms, the name; for the
+   * call form, {@link Step.CALL_NAME}.
    * @throws {FabrivalArgumentError} Thrown if this is a bracket-form step.
    */
   get name() {
     if (this.#name === null) {
-      throw FabrivalArgumentError.mustBe('step', 'getter- or method-form step');
+      throw FabrivalArgumentError.mustBe('step', 'call-, getter-, or method-form step');
     }
 
     return this.#name;
@@ -187,10 +197,10 @@ export class Step {
   }
 
   /**
-   * Gets the values of the arguments of a method-form step, for applying the
-   * step: each argument as it is, if it is a value, or else evaluated, left
-   * to right. A spread's value is its array, in the spread's place; see
-   * {@link #spreadCount} and {@link #spreadValues}.
+   * Gets the values of the arguments of a method- or call-form step, for
+   * applying the step: each argument as it is, if it is a value, or else
+   * evaluated, left to right. A spread's value is its array, in the spread's
+   * place; see {@link #spreadCount} and {@link #spreadValues}.
    *
    * @param {Environment} env The environment the whole expression is
    *   evaluated in.
@@ -274,8 +284,11 @@ export class Step {
   // Static members
   //
 
+  /** @type {string} The name of the method which a call-form step calls. */
+  static CALL_NAME = '()';
+
   /** @type {ReadonlyArray<string>} The kinds. */
-  static KINDS = Object.freeze(['bracket', 'getter', 'method']);
+  static KINDS = Object.freeze(['bracket', 'call', 'getter', 'method']);
 
   /** @type {ReadonlyArray<string>} Empty, for {@link #freeVariables}. */
   static #NO_VARIABLES = Object.freeze([]);
@@ -289,6 +302,18 @@ export class Step {
    */
   static bracket(text, key) {
     return new Step('bracket', text, null, [key]);
+  }
+
+  /**
+   * Makes a call-form step.
+   *
+   * @param {string} text The step's source text.
+   * @param {Array<BaseFabricValue|Construction|Part|Spread>} args The
+   *   arguments.
+   * @returns {Step} The step.
+   */
+  static call(text, args) {
+    return new Step('call', text, Step.CALL_NAME, args);
   }
 
   /**

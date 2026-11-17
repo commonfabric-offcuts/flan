@@ -4,6 +4,7 @@ import {
   FabricArray, FabricFloat, FabricGlobals, FabricRecord, FabricString
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
+import { Expression, Vat } from '@this/expression';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FormatLimits } from '@this/util';
 
@@ -320,5 +321,21 @@ describe('JsonStringifier.write()', () => {
       'compact', pass)).toThrow(FabrivalRuntimeError);
     pass.flush();
     expect(passed.join('')).toBe('[1,');
+  });
+
+  test.each`
+    text                 | type
+    ${'iota()'}          | ${'iota'}
+    ${'iota'}            | ${'function'}
+    ${'[1., iota()]'}    | ${'iota'}
+    ${'{ a: [iota] }'}   | ${'function'}
+  `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
+    const value =
+      Expression.parse(text).evaluate(new Vat().globalEnvironment);
+
+    expect(() => JsonStringifier.stringify(value))
+      .toThrow(FabrivalRuntimeError);
+    expect(() => JsonStringifier.stringify(value))
+      .toThrow(`Cannot write a value of type \`${type}\` as JSON.`);
   });
 });

@@ -14,6 +14,10 @@ Contents:
 
 * [`globals`](./globals.md): the environment variables, the raw arguments of
   the invocation, and the arguments handed to the evaluation.
+* [`function`](./function.md): the type of a value that can be called, and
+  the built-in functions.
+* [`iota`](./iota.md): the type of the least thing that has identity, and the
+  function `iota`, which makes one.
 
 ## Runtime values
 
@@ -39,3 +43,81 @@ can write it, since Flan reads such tags. The `core.` convention is only that:
 Flan accepts a `core.` tag like any other, a `core.` tag with a version is a
 type tag that FVAL1 and FVJ1 carry, and the bare name `core` has no special
 meaning.
+
+## Vats
+
+A **vat** is where a program runs: one thread of control, and the
+[identity-bearing objects](#identity-bearing-objects) made in it. Evaluation
+in a vat is deterministic: nothing in a vat varies from one run of the same
+program to another but what comes in from outside it as explicit input, such
+as the values `fvi` reads and the [`globals`](./globals.md) the host builds.
+So the order in which a program makes its objects is the same in every run
+and in every implementation, and so are their
+[sequence numbers](#identity-bearing-objects).
+
+One run of `fvi` is one vat, however many values it reads. A program
+embedding the library makes a vat (`Vat`) and evaluates in environments made
+from the vat's standard global environment.
+
+An object means something only in its own vat. Nothing tells the objects of
+two vats apart, or says which vat an object is of: two vats give the same
+sequence numbers to unrelated objects. Keeping vats apart, and identifying
+one durably, is the business of whatever runs them.
+
+## The standard global environment
+
+Every vat has a **standard global environment**: the bindings of the built-in
+functions, each under its name. An evaluating context binds its own names
+over it, as `fvi` binds `value` and `globals`. Flan has no way to bind a
+name, so a program cannot replace a binding.
+
+The built-in functions, with the sequence numbers of their `iota`s:
+
+| Name | Sequence number | Page |
+|:--|--:|:--|
+| `iota` | `-1` | [`iota`](./iota.md#the-function-iota) |
+
+The table is added to only at its end, each new function taking the next
+number down, so that a function's number never changes.
+
+## Identity-bearing objects
+
+A value of the [data model](../data-model) is data: it is what it holds, two
+of them with the same content are equal, and there is nothing else to tell
+them apart. An **identity-bearing object** is a value that is not data: it is
+equal only to itself. There are two types of them:
+
+* An [`iota`](./iota.md) is an identity and nothing more. It has a **sequence
+  number**, an [`int`](../data-model/int.md), which `.sequence` yields.
+* A [`function`](./function.md) has an `iota` of its own, which `.iota`
+  yields, and the function's sequence number is that `iota`'s:
+  `iota.iota.sequence` is `-1`.
+
+Sequence numbers are given out by the vat. Each object a program makes takes
+the next number, counting up from `0`, at the moment it is made; a call of
+the function `iota` is the one operation that makes an object. The built-in
+functions are made with the vat, before any program runs, and their `iota`s
+have the negative numbers the table above gives. Within a vat, no two `iota`s
+have the same number.
+
+```
+$ fvi --no-read --write-format=compact 'iota().sequence; iota().sequence; iota.iota.sequence'
+0
+1
+-1
+```
+
+An identity-bearing object is a value like any other in most respects: it
+can be an array element, a record value, an instance's payload, or an
+argument, `.type` yields its type's symbol, and it takes `.hash()`. It
+differs where data is required:
+
+* It cannot be written as [FVAL1](../formats/fval1/README.md),
+  [FVJ1](../formats/fvj1.md), or [JSON](../formats/json.md), alone or inside
+  another value: each is a
+  [runtime error](../flan/errors.md#fval1-encoding-errors). The
+  [`debug` form](../formats/debug.md) writes it.
+* It has no syntax: a program gets one from the environment or from a call.
+* The [`fid1`](../data-model/hashing.md#the-fid1-algorithm) hash algorithm
+  hashes data, so hashing an identity-bearing object with it, or a value
+  with one inside, is a runtime error.

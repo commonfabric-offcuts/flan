@@ -5,7 +5,7 @@ import {
   FabricInstance, FabricRecord, FabricSymbol
 } from '@this/data-model';
 import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
-import { Environment, Expression } from '@this/expression';
+import { Environment, Expression, Vat } from '@this/expression';
 import { Span, SpanKind, SpanSink, TextPassSink, TextSink } from '@this/output';
 import { FormatLimits } from '@this/util';
 
@@ -410,5 +410,22 @@ describe('Fvj1Stringifier.write()', () => {
       .toThrow(FabrivalRuntimeError);
     pass.flush();
     expect(passed.join('')).toBe('fvj1:[{"/BigInt@1":"AQ"},');
+  });
+
+  test.each`
+    text                 | type
+    ${'iota()'}          | ${'iota'}
+    ${'iota'}            | ${'function'}
+    ${'[1, iota()]'}     | ${'iota'}
+    ${'{ a: [iota] }'}   | ${'function'}
+    ${'#T@1(iota())'}    | ${'iota'}
+  `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
+    const value =
+      Expression.parse(text).evaluate(new Vat().globalEnvironment);
+
+    expect(() => Fvj1Stringifier.stringify(value))
+      .toThrow(FabrivalRuntimeError);
+    expect(() => Fvj1Stringifier.stringify(value))
+      .toThrow(`Cannot write a value of type \`${type}\` as FVJ1.`);
   });
 });

@@ -306,6 +306,28 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A value of a type FVAL1 has no form for.
+   *
+   * @param {string} typeName The type name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fval1CannotWriteType(typeName) {
+    return new FabrivalRuntimeError(
+      `Cannot write a value of type \`${typeName}\` as FVAL1.`);
+  }
+
+  /**
+   * A value of a type FVJ1 has no form for.
+   *
+   * @param {string} typeName The type name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static fvj1CannotWriteType(typeName) {
+    return new FabrivalRuntimeError(
+      `Cannot write a value of type \`${typeName}\` as FVJ1.`);
+  }
+
+  /**
    * A value which a hash algorithm does not hash, because the algorithm is
    * not defined for values of its type (as `sha256` is defined only for
    * `blob`).
@@ -353,6 +375,21 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
+   * A function called with the wrong number of arguments.
+   *
+   * @param {string} name The function's name.
+   * @param {number} expected How many arguments it takes.
+   * @param {number} actual How many it was given.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static functionArgumentCount(name, expected, actual) {
+    const noun = (expected === 1) ? 'argument' : 'arguments';
+
+    return new FabrivalRuntimeError(
+      `Function \`${name}\` takes ${expected} ${noun}; got ${actual}.`);
+  }
+
+  /**
    * A method called with the wrong number of arguments.
    *
    * @param {string} name The method name, without the dot.
@@ -390,6 +427,16 @@ export class FabrivalRuntimeError extends FabrivalError {
    */
   static noSuchKey(key) {
     return new FabrivalRuntimeError(`No such key: \`${key}\`.`);
+  }
+
+  /**
+   * A call of a value whose type has no call form.
+   *
+   * @param {string} typeName The value's type name.
+   * @returns {FabrivalRuntimeError} The error.
+   */
+  static notCallable(typeName) {
+    return new FabrivalRuntimeError(`Cannot call a value of type \`${typeName}\`.`);
   }
 
   /**

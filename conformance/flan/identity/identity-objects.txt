@@ -1,0 +1,132 @@
+#
+# Identity-bearing objects: the built-in function `iota` and the `iota`s it
+# makes. Each has a sequence number: an `iota` made by a call counts up from
+# 0 within the run, and the function's own `iota` is numbered -1.
+#
+
+series.fval:
+"a" "b" "c"
+--
+
+#
+# The function `iota`: its type, its name, and its own `iota`.
+#
+
+$ fvi --no-read --write-format=compact \
+  'iota.type; iota.name; iota.iota.type; iota.iota.sequence'
+@function
+"iota"
+@iota
+-1
+--
+
+#
+# An `iota`: its type and its sequence number. The count goes on from one
+# call to the next and from one expression of the list to the next.
+#
+
+$ fvi --no-read --write-format=compact \
+  'iota().type; iota().sequence; [iota().sequence, iota().sequence]'
+@iota
+1
+[2,3]
+--
+
+#
+# Reading the function, or its `iota`, makes nothing, so it does not count.
+#
+
+$ fvi --no-read --write-format=compact \
+  'iota.name; iota.iota.sequence; iota().sequence; iota.iota.sequence; iota().sequence'
+"iota"
+-1
+0
+-1
+1
+--
+
+#
+# The run is one vat: the count goes on from one input value to the next.
+#
+
+$ fvi --write-format=compact '[value, iota().sequence]; iota().sequence' \
+  < series.fval
+["a",0]
+1
+["b",2]
+3
+["c",4]
+5
+--
+
+#
+# Each run counts from 0.
+#
+
+$ fvi --no-read --write-format=compact 'iota().sequence'
+0
+--
+
+#
+# The accessors the two types do not have.
+#
+
+$ fvi --no-read 'iota().iota'
+--
+stderr:
+fvi: In step `.iota`: Cannot get `.iota` of a value of type `iota`.
+--
+exit 1
+
+$ fvi --no-read 'iota().name'
+--
+stderr:
+fvi: In step `.name`: Cannot get `.name` of a value of type `iota`.
+--
+exit 1
+
+$ fvi --no-read 'iota()[0]'
+--
+stderr:
+fvi: In step `[0]`: Cannot index a value of type `iota`.
+--
+exit 1
+
+$ fvi --no-read 'iota.sequence'
+--
+stderr:
+fvi: In step `.sequence`: Cannot get `.sequence` of a value of type `function`.
+--
+exit 1
+
+$ fvi --no-read 'iota.length'
+--
+stderr:
+fvi: In step `.length`: Cannot get `.length` of a value of type `function`.
+--
+exit 1
+
+$ fvi --no-read 'iota[0]'
+--
+stderr:
+fvi: In step `[0]`: Cannot index a value of type `function`.
+--
+exit 1
+
+$ fvi --no-read 'iota.name()'
+--
+stderr:
+fvi: In step `.name()`: Cannot call `.name()` on a value of type `function`.
+--
+exit 1
+
+#
+# `iota` is bound with and without input, and `value` and `globals` beside
+# it.
+#
+
+$ fvi --write-format=compact '[value, iota.name, globals.type]' < series.fval
+["a","iota",@instance]
+["b","iota",@instance]
+["c","iota",@instance]
+--

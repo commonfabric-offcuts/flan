@@ -51,7 +51,7 @@ value["items"]."[]"(value["n"]
 $ fvi --load-from=broken.flan < input.fval
 --
 stderr:
-fvi: Invalid expression: broken.flan:2:3: Unexpected token `value`; expected `[`, `.`, `,`, or `)`.
+fvi: Invalid expression: broken.flan:2:3: Unexpected token `value`; expected `[`, `.`, `(`, `,`, or `)`.
 Try `fvi --help`.
 --
 exit 2

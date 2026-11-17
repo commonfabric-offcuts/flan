@@ -1,5 +1,5 @@
 import { FabricRecord } from '@this/data-model';
-import { FabrivalInternalError } from '@this/error';
+import { FabrivalInternalError, FabrivalRuntimeError } from '@this/error';
 import { Sha256 } from '@this/sha256';
 import { StandardQuantUnit } from '@this/standard-instances';
 import { TwosComplement, Utf8 } from '@this/util';
@@ -230,6 +230,12 @@ export class Fid1Encoder {
       case 'undefined': {
         sink.appendByte(Fid1Encoder.#TAG_UNDEFINED);
         break;
+      }
+
+      case 'function':
+      case 'iota': {
+        // An identity-bearing object is not data, and `fid1` hashes data.
+        throw FabrivalRuntimeError.cannotHashType(value.typeName, 'fid1');
       }
 
       default: {

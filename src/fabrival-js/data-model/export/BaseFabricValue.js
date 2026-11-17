@@ -8,7 +8,9 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
 
 /**
  * Abstract base class for all `FabricValue`s. Every one of the types of the
- * manual's data model is a concrete subclass, and nothing else is a
+ * manual's data model is a concrete subclass, and so is each type of
+ * identity-bearing object of the manual's runtime chapter (`function` and
+ * `iota`), which is a value and is not data; nothing else is a
  * `FabricValue`. (A hole in an array is not a value; it is an index with
  * none.)
  *
@@ -28,7 +30,11 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  *   member a value lacks is a runtime error. A `_model_<name>()` method
  *   declares exactly the parameters Flan's method takes (no optional
  *   or rest parameters), since the runtime takes its arity from the
- *   function's own `length`. This base class defines only `_model_type` and
+ *   function's own `length`. The one exception is the method named `()` (the
+ *   member `_model_()`, which the call form reaches), which takes its
+ *   arguments as rest parameters and checks their count itself, since how
+ *   many a call takes is a matter of the value called. This base class
+ *   defines only `_model_type` and
  *   `_model_hash()`, which every value supports. The runtime is the one
  *   reader of these members on a value other than `this`, which the linter
  *   checks.

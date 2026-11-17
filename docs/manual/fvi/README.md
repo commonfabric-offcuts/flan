@@ -410,8 +410,12 @@ against each value that was read; the arguments after it are the expression's
 instead; see [below](#loading-the-program-from-a-file).) The expression list is
 the program, written in [Flan](../flan/README.md): its literals are FVAL1's,
 plus the tags FVAL1 cannot carry, so a program can make a value that no FVAL1
-input can. Expressions are evaluated in an environment of variable bindings, and
-`fvi` binds exactly two variables:
+input can. Expressions are evaluated in an environment of variable bindings:
+the [standard global
+environment](../runtime/README.md#the-standard-global-environment), which
+binds the built-in functions, and over it the two variables `fvi` binds. One
+run of `fvi` is one [vat](../runtime/README.md#vats), whatever it reads.
+`fvi` binds:
 
 * `value`, to the value that was read (with `--no-read`, it is not bound; see
   [Reading nothing](#reading-nothing)).

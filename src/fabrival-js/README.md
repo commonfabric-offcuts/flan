@@ -95,7 +95,10 @@ order, each depending only on those before it:
   `Fvj1Stringifier`, over `@this/codec-json`'s reader and a private decoder
   (`Fvj1Decoder`) of the format's reserved forms.
 * `expression/` (`@this/expression`): `Expression`, accessor expression parsing
-  and evaluation. Its literals are read by the private `LangValueParser`, Flan's
+  and evaluation, in an `Environment`; and `Vat`, which makes the standard
+  global environment and numbers the identity-bearing objects made in it. A
+  program evaluates in environments made from `new Vat().globalEnvironment`.
+  An expression's literals are read by the private `LangValueParser`, Flan's
   value grammar: FVAL1's, plus the broad tag forms (any quoted tag, and an
   unquoted tag with a prefix and no version).
 * `hash-fid1/` (`@this/hash-fid1`): `Fid1`, the `fid1` hash algorithm (the

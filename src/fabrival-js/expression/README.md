@@ -2,7 +2,9 @@
 ================
 
 `Expression`: parsing and evaluation of expressions in an `Environment`, an
-immutable set of bindings of variable names to values. An expression's base is a
+immutable set of bindings of variable names to values; and `Vat`, which makes
+the standard global environment (the bindings of the built-in functions) and
+gives the identity-bearing objects made in it their sequence numbers. An expression's base is a
 variable (an identifier the environment must bind), a literal (a value in Flan,
 which is FVAL1's plus the broad tag forms FVAL1 cannot carry, with no format
 prefix), a construction (a compound literal with expressions, `Part`s, at
@@ -13,7 +15,8 @@ names an expression refers to. The syntax is a base of member forms (`.name`,
 `.name(args)`, with `name` an identifier or a string and each argument an
 expression) plus operator forms defined by rewriting into it: `a[k]` is
 `a."[]"(k)`, and the runtime treats it exactly so, its key read and evaluated
-as the one argument of that call. An argument that is anything but a literal
+as the one argument of that call; and `f(x)` is `f."()"(x)`, the method a
+`function` value has. An argument that is anything but a literal
 is a `Part` (private) of the step, as an expression in a construction is. The literals are read by `LangValueParser` (private), a subclass of
 `@this/parser`'s `BaseValueParser` that admits every tag the base reads but
 an unquoted instance tag that is a single identifier with no version, and fills
@@ -31,3 +34,5 @@ expression of a list; the FVAL1 reader's tokenizer has neither.
 
 * The manual's `docs/manual/flan/README.md`: the expression syntax and
   evaluation rules this package implements.
+* The manual's `docs/manual/runtime/README.md`: vats, the standard global
+  environment, and identity-bearing objects, which `Vat` implements.

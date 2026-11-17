@@ -58,6 +58,39 @@ describe('Step', () => {
   });
 });
 
+describe('Step.call()', () => {
+  test('a call step holds its arguments and the name `()`', () => {
+    const one  = new FabricInt(1n);
+    const part = new Part('callArgument', 'k', Expression.parse('k'));
+    const step = Step.call('(1, k)', [one, part]);
+
+    expect(step.kind).toBe('call');
+    expect(step.text).toBe('(1, k)');
+    expect(step.name).toBe(Step.CALL_NAME);
+    expect(step.name).toBe('()');
+    expect(step.args).toStrictEqual([one, part]);
+    expect(step.argsAreValues).toBe(false);
+    expect(step.hasSpread).toBe(false);
+    expect(step.freeVariables).toStrictEqual(['k']);
+    expect(() => step.key).toThrow(FabrivalArgumentError);
+    expect(Object.isFrozen(step)).toBe(true);
+  });
+
+  test('a call step may have no arguments, or a spread among them', () => {
+    const spread = new Spread('argument', '...a', Expression.parse('a'));
+
+    expect(Step.call('()', []).args).toStrictEqual([]);
+    expect(Step.call('()', []).argsAreValues).toBe(true);
+    expect(Step.call('(...a)', [spread]).hasSpread).toBe(true);
+  });
+
+  test('the constructor takes only `()` as a call step\'s name', () => {
+    expect(() => new Step('call', '()', 'f', [])).toThrow(FabrivalArgumentError);
+    expect(() => new Step('call', '()', null, [])).toThrow(FabrivalArgumentError);
+    expect(() => new Step('call', '()', '()', null)).toThrow(FabrivalArgumentError);
+  });
+});
+
 describe('Step.method()', () => {
   test('holds its name and frozen arguments and throws an argument error for `.key`', () => {
     const args = [new FabricInt(1n), new FabricInt(2n)];
