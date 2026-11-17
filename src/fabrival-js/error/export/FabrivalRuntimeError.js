@@ -52,21 +52,24 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A runtime error which occurred while evaluating one step of an
-   * expression, wrapped to say which step.
+   * A runtime error which occurred while applying an accessor, a method
+   * call, a bracket form, or a call of an expression, wrapped to say which.
    *
-   * @param {string} stepText Source text of the step.
+   * @param {string} kindName What it is, in words: `accessor`, `method
+   *   call`, `bracket form`, or `call`.
+   * @param {string} text Its source text.
    * @param {FabrivalRuntimeError} cause The underlying error.
    * @returns {FabrivalRuntimeError} The error, with `cause` set.
    */
-  static inStep(stepText, cause) {
-    return new FabrivalRuntimeError(`In step \`${stepText}\`: ${cause.message}`, { cause });
+  static inAccess(kindName, text, cause) {
+    return new FabrivalRuntimeError(
+      `In ${kindName} \`${text}\`: ${cause.message}`, { cause });
   }
 
   /**
    * A runtime error which occurred while evaluating one part of a
    * construction (an expression inside a compound literal) or one argument
-   * of a step, wrapped to say which.
+   * or key, wrapped to say which.
    *
    * @param {string} partName What the part is, in words, such as `array
    *   element`, `record key`, or `method argument`.
@@ -430,7 +433,7 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A call of a value whose type has no call form.
+   * A call of a value whose type does not have the method `()`.
    *
    * @param {string} typeName The value's type name.
    * @returns {FabrivalRuntimeError} The error.
@@ -481,18 +484,18 @@ export class FabrivalRuntimeError extends FabrivalError {
   }
 
   /**
-   * A getter-form accessor which the value's type does not have.
+   * An accessor which the value's type does not have.
    *
    * @param {string} name The accessor name, without the dot.
    * @param {string} typeName The value's type name.
    * @returns {FabrivalRuntimeError} The error.
    */
-  static unsupportedGetter(name, typeName) {
+  static unsupportedAccessor(name, typeName) {
     return new FabrivalRuntimeError(`Cannot get \`.${name}\` of a value of type \`${typeName}\`.`);
   }
 
   /**
-   * A method-form accessor which the value's type does not have.
+   * A method which the value's type does not have.
    *
    * @param {string} name The method name, without the dot.
    * @param {string} typeName The value's type name.

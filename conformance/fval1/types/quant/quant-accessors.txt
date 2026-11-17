@@ -24,56 +24,56 @@ $ fvi --write-format=compact \
 $ fvi value.tag < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.tag`: Cannot get `.tag` of a value of type `quant`.
+fvi: stdin: In accessor `.tag`: Cannot get `.tag` of a value of type `quant`.
 --
 exit 1
 
 $ fvi value.payload < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `quant`.
+fvi: stdin: In accessor `.payload`: Cannot get `.payload` of a value of type `quant`.
 --
 exit 1
 
 $ fvi value.length < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `quant`.
+fvi: stdin: In accessor `.length`: Cannot get `.length` of a value of type `quant`.
 --
 exit 1
 
 $ fvi value.size < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `quant`.
+fvi: stdin: In accessor `.size`: Cannot get `.size` of a value of type `quant`.
 --
 exit 1
 
 $ fvi value.blob < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.blob`: Cannot get `.blob` of a value of type `quant`.
+fvi: stdin: In accessor `.blob`: Cannot get `.blob` of a value of type `quant`.
 --
 exit 1
 
 $ fvi 'value[0]' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `quant`.
+fvi: stdin: In bracket form `[0]`: Cannot index a value of type `quant`.
 --
 exit 1
 
 $ fvi value.unit.length < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `symbol`.
+fvi: stdin: In accessor `.length`: Cannot get `.length` of a value of type `symbol`.
 --
 exit 1
 
 $ fvi 'value.unit()' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.unit()`: Cannot call `.unit()` on a value of type `quant`.
+fvi: stdin: In method call `.unit()`: Cannot call `.unit()` on a value of type `quant`.
 --
 exit 1
 

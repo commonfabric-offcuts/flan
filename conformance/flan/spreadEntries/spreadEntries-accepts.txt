@@ -68,9 +68,9 @@ $ fvi --write-format=compact \
 --
 
 #
-# The expression after `...` is a base and its steps: a variable, a literal, or
-# a parenthesized expression, with any steps. Whitespace and comments may
-# follow the `...`.
+# The expression after `...` is any expression: a variable, a literal, or a
+# parenthesized expression, with anything applied to it. Whitespace and
+# comments may follow the `...`.
 #
 
 nested.fval:

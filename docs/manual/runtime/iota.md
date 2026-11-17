@@ -32,7 +32,7 @@ $ fvi --no-read --write-format=compact 'iota().type; [iota().sequence, iota().se
 [1,2]
 
 $ fvi --no-read 'iota(1)'
-fvi: In step `(1)`: Function `iota` takes 0 arguments; got 1.
+fvi: In call `(1)`: Function `iota` takes 0 arguments; got 1.
 ```
 
 ## Output forms

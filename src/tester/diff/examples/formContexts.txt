@@ -1,0 +1,22 @@
+#
+# Expected differences for naming what a runtime error's context is: the
+# context `In step` of the build before the change is `In accessor`,
+# `In method call`, `In bracket form`, or `In call`, by what failed; and the
+# syntax error for a spread in a bracket form is reworded to match. Run
+# against the build before the change, on the suite of either tree, with the
+# programs beside this file:
+#
+#   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
+#     --programs=src/tester/diff/examples/formContexts-programs.txt \
+#     --expect=src/tester/diff/examples/formContexts.txt
+#
+# Nothing else differs: every run is identical once these rules have rewritten
+# the baseline's messages. A method call is told from an accessor by the `(`
+# after its name, so its rule comes first.
+#
+
+context-method-call: s/In step (`\.\s*(?:[A-Za-z_][A-Za-z0-9_]*|"(?:[^"\\]|\\.)*")\s*\()/In method call $1/g
+context-accessor: s/In step (`\.)/In accessor $1/g
+context-bracket-form: s/In step (`(?:\/\*[^`]*?\*\/\s*)?\[)/In bracket form $1/g
+context-call: s/In step (`\()/In call $1/g
+spread-in-bracket-form: s/A bracket step holds one expression, not a spread; write a spread argument in the method form/A bracket form holds one expression, not a spread; write a spread argument in a method call/

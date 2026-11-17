@@ -228,7 +228,7 @@ function wireAt(json, wirePath) {
 }
 
 /**
- * Translates one fixture path into an accessor expression, given the instance
+ * Translates one fixture path into an expression, given the instance
  * tags encountered along the way (which decide how the steps under an instance
  * map onto its payload).
  *

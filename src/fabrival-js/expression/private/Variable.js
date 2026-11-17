@@ -2,8 +2,9 @@ import { FabrivalArgumentError } from '@this/error';
 import { IdentifierUtil } from '@this/util';
 
 /**
- * A variable reference, as the base of an expression: an identifier which
- * names a binding in the environment the expression is evaluated in.
+ * A variable reference, as an expression or what one begins with: an
+ * identifier which names a binding in the environment the expression is
+ * evaluated in.
  */
 export class Variable {
   /** @type {string} The name. */

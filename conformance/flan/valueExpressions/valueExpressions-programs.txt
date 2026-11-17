@@ -1,7 +1,7 @@
 #
 # Expressions at value positions in a program, and the same text fed as FVAL1
 # input (rather than as the program), a syntax error: in FVAL1 a word other than
-# a keyword is no value, and a value takes no steps.
+# a keyword is no value, and nothing applies to a value.
 #
 
 element.flan:

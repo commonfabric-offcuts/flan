@@ -23,7 +23,7 @@ exit 2
 $ fvi 'value[0]' < value.fval
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `int`.
+fvi: stdin: In bracket form `[0]`: Cannot index a value of type `int`.
 --
 exit 1
 
@@ -92,7 +92,7 @@ $ fvi 'value.type; value[0]' < value.fval
 @int
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `int`.
+fvi: stdin: In bracket form `[0]`: Cannot index a value of type `int`.
 --
 exit 1
 

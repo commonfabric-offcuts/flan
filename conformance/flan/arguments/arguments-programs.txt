@@ -1,7 +1,7 @@
 #
-# Step arguments in a program, and the same text fed as FVAL1 input (rather
-# than as the program), a syntax error: in FVAL1 a value takes no steps. In a
-# program, inside the brackets of a key or the parentheses of an argument
+# Arguments and keys in a program, and the same text fed as FVAL1 input (rather
+# than as the program), a syntax error: in FVAL1 nothing applies to a value. In
+# a program, inside the brackets of a key or the parentheses of an argument
 # list, a line break ends nothing.
 #
 

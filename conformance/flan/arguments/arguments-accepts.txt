@@ -1,8 +1,8 @@
 #
-# The arguments of a step: each of a method's arguments, and a bracket step's
-# key, is an expression, a base and its steps, written as it stands. A word
-# there is a variable, in brackets as among a method's arguments; a literal
-# there may take steps; and parentheses are allowed, not needed.
+# Arguments and keys: each of a method call's arguments, and a bracket form's
+# key, is an expression, written as it stands. A word there is a variable, in
+# brackets as among a method call's arguments; a literal there may have
+# accessors and bracket forms applied; and parentheses are allowed, not needed.
 #
 
 value.fval:
@@ -11,7 +11,8 @@ value.fval:
 
 #
 # Bracket keys: a variable key into a record, a computed index into an array,
-# nested brackets, a literal base with steps, and a parenthesized expression.
+# nested brackets, a literal with a bracket form applied, and a parenthesized
+# expression.
 #
 
 $ fvi --write-format=compact \
@@ -62,8 +63,8 @@ $ fvi --write-format=compact 'value["items"][0]; value["items"][2]' \
 --
 
 #
-# Method arguments: a variable's steps, a step on a literal, a construction, a
-# parenthesized expression, and a nested call.
+# Method arguments: accessors and bracket forms on a variable and on a
+# literal, a construction, a parenthesized expression, and a nested call.
 #
 
 $ fvi --write-format=compact \
@@ -160,7 +161,7 @@ $ fvi --write-format=compact \
 --
 
 #
-# The bracket form holds one expression; the method form it stands for takes
+# The bracket form holds one expression; the method call it stands for takes
 # a spread like any method call.
 #
 

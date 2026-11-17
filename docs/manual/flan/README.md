@@ -7,10 +7,11 @@ superset of [FVAL1](../formats/fval1/README.md), in both its values and its
 syntax: every FVAL1 value is an expression of Flan, which evaluates to that
 value. Flan is only ever evaluated; no read format names it.
 
-An expression names a part of a value. Starting from a base value, each step
-picks out something about the value it is applied to (an element, a property,
-a payload, a count, and so on), and the result of one step is the value that
-the next step applies to. The part of an implementation that evaluates
+An expression names a part of a value. It starts from a value, and each
+accessor, method call, bracket form, or call written after it picks out
+something about the value it is applied to (an element, a property, a
+payload, a count, and so on), yielding the value that the next one applies
+to. The part of an implementation that evaluates
 expressions is the **language runtime**. The runtime evaluates an expression
 in an **environment**, a set of bindings of names to values, which is how the
 expression gets at the value being operated on: the context that invokes the
@@ -33,13 +34,14 @@ FVAL1's: the text encoding, the tokens, whitespace, and comments, and the
 syntax of every literal value, as the [FVAL1](../formats/fval1/README.md)
 chapter specifies them. The additions:
 
-* **Steps.** A value may be followed by steps, each of which picks out
-  something about the value before it: `[1, 2, 3].length`,
-  `value["x"][2]`. A step is a getter (`.name`), a method call
-  (`.name(arguments)`), the bracket form (`[key]`), or the call form
-  (`(arguments)`), and a method's or a call's arguments and a bracket step's
-  key are expressions: `value["items"][value["n"]]`. FVAL1 has no steps; the
-  accessors are Flan's, and each type's page lists the ones its type has.
+* **Accessors and method calls.** A value may be followed by an accessor
+  (`.name`), a method call (`.name(arguments)`), a bracket form (`[key]`),
+  or a call (`(arguments)`), each of which picks out something about the
+  value before it, and may itself be followed by another:
+  `[1, 2, 3].length`, `value["x"][2]`. A method call's or a call's arguments
+  and a bracket form's key are expressions: `value["items"][value["n"]]`.
+  FVAL1 has none of these; the accessors and methods are Flan's, and each
+  type's page lists the ones its type has.
 * **Variables.** An identifier where a value could begin, other than a word
   the value syntax reserves, is a variable: a reference to a binding, such as
   `value` or `globals`. In FVAL1, such a word is a syntax error.
@@ -49,14 +51,14 @@ chapter specifies them. The additions:
   environment](../runtime/README.md#the-standard-global-environment), which
   binds the built-in functions: `fvi` binds `value` to the value read and
   `globals` to what the host provides.
-* **Parentheses.** `(` expression `)` makes any expression the base of
-  further steps: `(1).type`, `(value["a"]).length`.
+* **Parentheses.** `(` expression `)` is an expression, which an accessor
+  or any of the other forms may follow: `(1).type`, `(value["a"]).length`.
 * **Quoted member names.** The name after a `.` may be a quoted string, as a
   record key may: `value."length"` is `value.length`, and a name which is not an
   identifier is written this way.
 * **`[]` as a method.** The bracket form is not an operation of its own: `a[k]`
   is another way to write `a."[]"(k)`, a call of the method named `[]`.
-* **Calls.** The call form is not an operation of its own either: `f(x, y)`
+* **Calls.** A call is not an operation of its own either: `f(x, y)`
   is another way to write `f."()"(x, y)`, a call of the method named `()`,
   which a [function](../runtime/function.md) has.
 * **Tags beyond the tag rule.** An instance or hash tag, or a `quant` unit,
@@ -77,8 +79,9 @@ chapter specifies them. The additions:
   (`#Tag@1(value.length)`, `#EpochDay@1(value["day"])`). A literal with any
   expression in it other than a literal value is a **construction**, which
   builds its value each time it is evaluated. In FVAL1, a word other than the
-  reserved ones is a syntax error inside a literal, a value is never followed
-  by a step there, a `(` in any of these places is a syntax error, and a
+  reserved ones is a syntax error inside a literal, nothing follows a value
+  there but a `,` or the closing bracket, a `(` in any of these places is a
+  syntax error, and a
   payload's parentheses hold only a value. Each type's page states what each
   of its positions takes.
 * **`void` entries.** In a record literal, `void` may stand in place of a
@@ -93,8 +96,9 @@ chapter specifies them. The additions:
   the properties of a record, where it stands, as the
   [`array`](../data-model/array.md#flan-syntax) and
   [`record`](../data-model/record.md#flan-syntax) pages describe, and a
-  literal with one is a construction too. Among a method's arguments, the
-  elements of an array may be spread the same way: `value.f(...args)`. In
+  literal with one is a construction too. Among a method call's or a call's
+  arguments, the elements of an array may be spread the same way:
+  `value.f(...args)`. In
   FVAL1, `...` is a syntax error.
 * **Expression lists.** Several expressions, one per line or separated by
   `;`, are evaluated in order, in one environment, each yielding its own
@@ -108,8 +112,11 @@ FVAL1 rather than a part of a program.
 
 ## Expressions
 
-An expression is a **base** followed by zero or more **steps**. The names in
-backticks below are those of the [grammar](#grammar) at the end of this page.
+An expression is a variable, a literal, or a parenthesized expression; or it
+is an expression followed by an accessor, a method call, a bracket form, or a
+call, which applies to the value of the expression before it, its
+**receiver**. The names in backticks below are those of the
+[grammar](#grammar) at the end of this page.
 
 * A `variable` is an [identifier](../data-model/README.md#identifiers) (a
   letter or `_` followed by letters, digits, and `_`, such as `value`, `x_1`,
@@ -138,28 +145,30 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   written as it stands, which ends at the `,` or the closing bracket after it:
   `[value, value.length]`, `[void * n]`, `{ a: value["x"], n: "abc".length }`.
   A word there is a variable, as anywhere else in an expression, and a literal
-  there may be followed by steps, which apply to it: `[[1, 2][0]]` is `[1]`.
-  A literal count with no steps, as in `void * 3`, is a hole run's count as in
-  FVAL1; a number literal with steps is not a count (`[void * 3 .type]` is a
-  syntax error).
+  there may be followed by an accessor or any of the other forms, which
+  applies to it: `[[1, 2][0]]` is `[1]`. A literal count by itself, as in
+  `void * 3`, is a hole run's count as in FVAL1; a number literal with
+  anything applied to it is not a count (`[void * 3 .type]` is a syntax
+  error).
 * The **key positions** are a record key and an instance's tag. A word there
   is the key or the tag itself, as in FVAL1 (`{ value: 1 }` has the key
   `"value"`), so an expression there is written in parentheses, as a
   **part**: `{ (k): 1 }`, `#(t)(1)`, `#(t) [1]`.
-* The **arguments** of a step, each of a method's arguments and the key of
-  a bracket step, each hold an expression (or, among a method's arguments, a
-  spread entry, below), written as it stands, which ends
-  at the `,` or the `)` after it among a method's arguments, and at the `]`
-  in brackets: `value.hash(value["algorithm"])`, `value[value["k"]]`,
+* The **arguments** of a method call or a call, and the key of a bracket
+  form, each hold an expression (or, among arguments, a spread entry, below),
+  written as it stands, which ends at the `,` or the `)` after it among
+  arguments, and at the `]` in brackets: `value.hash(value["algorithm"])`,
+  `value[value["k"]]`,
   `value["items"][value["n"]]`, `value[[0, 1][1]]`. A word there is a
   variable, as anywhere else in an expression, so `value[a]` looks up the
   key or index that `a` is bound to, and the key `"a"` is written as the
   string it is, `value["a"]`. That is the opposite of a record literal's key
   position, and for a reason: a record entry's key position holds a key,
-  which a word can write, while a bracket step holds an argument of the
+  which a word can write, while a bracket form holds an argument of the
   method `[]`, which may be any value, as any method's argument may. A
-  literal there may be followed by steps, which apply to it, and
-  parentheses there are allowed, not needed: `value[(k)]` is `value[k]`.
+  literal there may be followed by an accessor or any of the other forms,
+  which applies to it, and parentheses there are allowed, not needed:
+  `value[(k)]` is `value[k]`.
 * The payload of an instance, `formPayload` in the [grammar](#grammar), in
   parentheses holds an expression: `#Tag@1(value.length)`, `#Tag@1(x)`. An
   array or record payload written directly is a compound literal with value
@@ -174,15 +183,15 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   comments may follow it. Its expression ends as an element's does. A spread
   entry stands only among an array's elements or a record's entries, an
   instance's array or record payload written directly included
-  (`#Tag@1 [...value]`), and among a method's arguments: not as a record's
-  key or value (`{ a: ...value }` is a syntax error), not in a hole count,
-  not between the parentheses of an instance's payload, not in a `blob`,
+  (`#Tag@1 [...value]`), and among a method call's or a call's arguments: not
+  as a record's key or value (`{ a: ...value }` is a syntax error), not in a
+  hole count, not between the parentheses of an instance's payload, not in a
+  `blob`,
   `hash`, or `quant` value, not as an expression of its own, and not in a
-  bracket step, whose brackets hold one expression (`value[...k]` is a
-  syntax error; the method form takes a spread, `value."[]"(...k)`).
-* Among a method's or a call's arguments, a spread entry is an **argument
-  spread**,
-  anywhere among them and any number of times:
+  bracket form, whose brackets hold one expression (`value[...k]` is a
+  syntax error; the method call takes a spread, `value."[]"(...k)`).
+* Among a method call's or a call's arguments, a spread entry is an
+  **argument spread**, anywhere among them and any number of times:
   `value.f(...args)`, `value.f(1, ...a, 2, ...b)`. It spreads an array only:
   its expression's result must be an `array`, whose elements are arguments
   in its place, in order. An argument is a value, and a hole is never made
@@ -194,48 +203,51 @@ backticks below are those of the [grammar](#grammar) at the end of this page.
   the text of a string or of a quoted symbol or tag (a string has no
   interpolation).
 * A compound literal (an array, a record, or an instance) is a **value** when
-  each of its value positions holds a literal value with no steps (a nested
+  each of its value positions holds a literal value by itself (a nested
   compound literal being a value by this same rule), its key positions hold
   literal keys and tags, and it has no `void` entry and no spread entry; it
   then denotes that value, as in FVAL1, and a repeated key in a record is a
   syntax error. Otherwise it is a **construction**: one with a variable, a
-  step, or a parenthesized expression at a value position, a part at a key
+  literal with something applied to it, or a parenthesized expression at a
+  value position, a part at a key
   position, a `void` entry, or a spread entry, directly or within a nested
   compound literal (which is then a construction itself): `[value]`,
   `[[1, 2][0]]`, `[(1)]`, `{ (k): 1 }`, `[{ a: void }]`, `[...value]`. An
   instance's payload in parentheses is the payload's own syntax, not a value
-  position: an expression there which is a literal with no steps is just that
+  position: an expression there which is a literal by itself is just that
   value, so `#Tag@1(1)` is a value as it is in FVAL1, and any other makes the
   instance a construction (`#Tag@1((1))` too, its expression being a
   parenthesized one).
-* A base may also be a **parenthesized expression**: `(` then a single
-  expression (a base and its steps, not a list, so a `;` inside the parentheses
-  is a syntax error, as is an empty `()`) then `)`. It evaluates to that
-  expression's result, and the steps after the `)` apply to that:
-  `(value["a"]).length`, `((1)).type`. Inside the parentheses, a variable is the
-  reference it is anywhere else. A `(` always opens a parenthesized expression;
-  an instance and a `blob`, `hash`, or `quant` value begin with a `#`, so a lone
-  `[` always begins an array. A `/` begins nothing but a comment.
-* Steps after a literal apply to the literal's value, as a whole: after an
-  instance with an array or record payload, a step applies to the instance,
-  not the payload (see [`instance`](../data-model/instance.md#flan-syntax)).
+* A **parenthesized expression** is `(` then a single expression (not a
+  list, so a `;` inside the parentheses is a syntax error, as is an empty
+  `()`) then `)`. It evaluates to that expression's result, and what follows
+  the `)` applies to that: `(value["a"]).length`, `((1)).type`. Inside the
+  parentheses, a variable is the reference it is anywhere else. Where an
+  expression may begin, a `(` always opens a parenthesized expression; an
+  instance and a `blob`, `hash`, or `quant` value begin with a `#`, so a lone
+  `[` there always begins an array. A `/` begins nothing but a comment.
+* What follows a literal applies to the literal's value, as a whole: after an
+  instance with an array or record payload, an accessor applies to the
+  instance, not the payload (see
+  [`instance`](../data-model/instance.md#flan-syntax)).
 * Whitespace is allowed between any two tokens of an expression, so `value [1]`
   and `value[ 1 ]` mean the same as `value[1]`. As with values, a quoted string
   or a number is a single token and cannot contain whitespace. So is an
   unquoted symbol, and a `.` can belong to the token of a number or a symbol:
-  `1.type` and `@sym.string` are each a single token, not a step on a
-  literal. Parentheses, `(1).type` and `(@sym).string`, make the literal a
-  base, as the [`int`](../data-model/int.md#flan-syntax),
+  `1.type` and `@sym.string` are each a single token, not an accessor on a
+  literal. Parentheses, `(1).type` and `(@sym).string`, set the literal apart
+  from the accessor, as the [`int`](../data-model/int.md#flan-syntax),
   [`float`](../data-model/float.md#flan-syntax), and
   [`symbol`](../data-model/symbol.md#flan-syntax) pages describe.
 
 ### Base syntax and transformations
 
 Flan is designed around a small **base syntax** which is as free of
-operators as can be managed: a base is a variable, a literal, or a
-parenthesized expression, and a step is one of the two **member forms**,
-`.name` and `.name(arguments)`, where `name` is an identifier or a string
-and each argument is an expression or an argument spread.
+operators as can be managed: a variable, a literal, or a parenthesized
+expression, and the two **member forms** applied to an expression, the
+accessor `.name` and the method call `.name(arguments)`, where `name` is an
+identifier or a string and each argument is an expression or an argument
+spread.
 A construction is base syntax too, not an operator: it is the literal's own
 syntax, with expressions where values would be, `void` where a property's
 value would be, or spread entries among its elements or entries, and it means
@@ -243,7 +255,7 @@ the value it builds, as the [evaluation](#evaluation) rules say.
 Everything else is an **operator form**, defined by a transformation into the
 base syntax rather than by a meaning of its own. There are two: the
 bracket form `a[k]` is defined as `a."[]"(k)`, a call of the method named
-`[]` with the key as its one argument; and the call form `f(x, y)` is
+`[]` with the key as its one argument; and the call `f(x, y)` is
 defined as `f."()"(x, y)`, a call of the method named `()` with the same
 arguments. An operator form means what its base form means, and the base
 form may always be written out instead. Where a value's type lacks the
@@ -251,52 +263,56 @@ method, the operator form reports that in its own words (see the
 [runtime error catalog](./errors.md#runtime-error-catalog)); every other
 error is the base form's.
 
-### Steps
+### Accessors, method calls, bracket forms, and calls
 
-* `[key]` is the **bracket form**, the operator form of `."[]"(key)`: it
-  looks up an element or property by key or index, as the method named `[]`
-  does, so `value[1]` and `value."[]"(1)` are the same call. The key is one
-  expression, as a method's argument is (see [expressions](#expressions)):
-  `value["x"]`, `value[2]`, `value[k]`, and `value[value["n"]]` are all
-  well-formed. The brackets hold exactly one, so a spread argument is
-  written in the method form: `value."[]"(...k)`. Which keys a value takes
-  is a matter of its type, checked when the step is applied: a key of the wrong type, such as the `float` in
-  `value[1.5]` or a string on an array, is a runtime error, whether it is a
-  literal or the result of an expression.
-* `.name` is the **getter form**. It retrieves a named property of the value
-  itself, such as its length or its type. Which getters a value has is a matter
-  of its type: each type's page in the [data model](../data-model/README.md)
-  chapter lists the accessors the type supports, and a getter the value's type
-  does not have is a runtime error. In particular, `.name` is never a way to
-  get at a record property; records are always accessed with the bracket
-  form.
-* `.name(arguments)` is the **method form**. It applies a named method to the
-  value, with zero or more arguments, each an expression or an argument
+Each of these four forms follows an expression and applies to its value, the
+receiver.
+
+* `.name` is an **accessor**. It retrieves a named property of the receiver
+  itself, such as its length or its type. Which accessors a value has is a
+  matter of its type: each type's page in the
+  [data model](../data-model/README.md) chapter lists the accessors the type
+  supports, and an accessor the receiver's type does not have is a runtime
+  error. In particular, `.name` is never a way to get at a record property;
+  records are always accessed with the bracket form.
+* `.name(arguments)` is a **method call**. It applies a named method to the
+  receiver, with zero or more arguments, each an expression or an argument
   spread (see [expressions](#expressions)), whose result may be any value
   (the method decides what it accepts): `value.hash(@fid1)`,
-  `value.hash(value["algorithm"])`, `value.hash(...value["args"])`. Methods are likewise a matter of the
-  value's type, and a name is a getter or a method, never both: `.hash`
-  without parentheses is a getter no type has, and `.length()` is a method
-  no type has, each a runtime error. A trailing comma in the argument list
-  is a syntax error.
-* `(arguments)` is the **call form**, the operator form of
-  `."()"(arguments)`: it calls the value, as the method named `()` does, so
-  `iota()` and `iota."()"()` are the same call. The arguments are a
-  method's: zero or more, each an expression or an argument spread, with no
-  trailing comma. A [function](../runtime/function.md) is what has the
-  method `()`, and calling a value of any other type is a runtime error. A
-  call is a step like any other, so it may follow any base or step, and
-  steps may follow it: `(f)(1)`, `value["f"](1)`, `f(1)(2)`, `f(1).length`.
-  In an [expression list](#expression-lists), a `(` at the start of a line
-  begins a new expression, as anything at the start of a line does, so a
-  call's `(` is on the line of what it calls.
-* In both the getter and the method forms, the `name` after the `.` is an
+  `value.hash(value["algorithm"])`, `value.hash(...value["args"])`. Methods
+  are likewise a matter of the receiver's type, and a name is an accessor or
+  a method, never both: `.hash` without parentheses is an accessor no type
+  has, and `.length()` is a method no type has, each a runtime error. A
+  trailing comma in the argument list is a syntax error.
+* `[key]` is the **bracket form**, the operator form of `."[]"(key)`: it
+  looks up an element or property by key or index, as the method named `[]`
+  does, so `value[1]` and `value."[]"(1)` are the same method call. The key
+  is one expression, as a method's argument is (see
+  [expressions](#expressions)): `value["x"]`, `value[2]`, `value[k]`, and
+  `value[value["n"]]` are all well-formed. The brackets hold exactly one, so
+  a spread argument is written in the method call: `value."[]"(...k)`. Which
+  keys a value takes is a matter of its type, checked when the bracket form
+  is applied: a key of the wrong type, such as the `float` in `value[1.5]` or
+  a string on an array, is a runtime error, whether it is a literal or the
+  result of an expression.
+* `(arguments)` is a **call**, the operator form of `."()"(arguments)`: it
+  calls the receiver, as the method named `()` does, so `iota()` and
+  `iota."()"()` are the same method call. The arguments are a method's: zero
+  or more, each an expression or an argument spread, with no trailing comma.
+  A [function](../runtime/function.md) is what has the method `()`, and
+  calling a value of any other type is a runtime error. A call may follow
+  any expression, and any of the four forms may follow it: `(f)(1)`,
+  `value["f"](1)`, `f(1)(2)`, `f(1).length`. In an
+  [expression list](#expression-lists), a `(` at the start of a line begins a
+  new expression, as anything at the start of a line does, so a call's `(`
+  is on the line of what it calls.
+* In an accessor and in a method call, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
   `value."length"` is `value.length`, and the quoted form is how a name which is
-  not an identifier, such as `[]`, is written. It reaches only Flan's accessors,
-  never anything of the implementation's: `value."constructor"` is as much an
-  error as `value.constructor`.
+  not an identifier, such as `[]`, is written. It reaches only Flan's accessors
+  and methods, never anything of the implementation's: `value."constructor"`
+  is as much an error as `value.constructor`.
 
 ### Expression lists
 
@@ -317,13 +333,14 @@ parentheses. So:
   expression. `(value` and then `.length)` on the next line is one
   expression.
 * A line that begins with `[` or `(` begins a new expression (an array
-  literal, or a parenthesized expression), not a bracket step, nor the
+  literal, or a parenthesized expression), not a bracket form, a call, or the
   arguments of a method named on the line before.
 * An expression that is incomplete at the line break is a syntax error there,
   as it would be at the end of the text: `value.` at the end of a line has no
   name after its `.`, and `#Tag@1` no payload.
 * Inside a delimiter, which takes in a parenthesized expression, a part, a
-  bracket step's key, a method's arguments, a form's payload, and every array
+  bracket form's key, a method call's or a call's arguments, a form's payload,
+  and every array
   and record literal, a line break ends nothing. A parenthesized expression or
   a part holds one expression, never a list.
 * A line break inside a `/* ... */` comment is inside the comment, and ends
@@ -395,8 +412,8 @@ value["data"].hash(...[value["algorithm"]]).tag' <<<'{ algorithm: @fid1, data: [
 @fid1
 ```
 
-With a literal as the base, the steps apply to it, and `value` need not
-appear at all:
+An accessor or a bracket form applies to a literal as to any expression, and
+`value` need not appear at all:
 
 ```
 $ fvi '[1, 2, 3].length' <<<'null'
@@ -413,7 +430,7 @@ $ fvi '#0x[0102].hash(@fid1)' <<<'null'
 #base64[fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 ```
 
-Parentheses make any expression a base:
+An accessor applies to a parenthesized expression:
 
 ```
 $ fvi '(1).type; (-42).type' <<<'null'
@@ -462,12 +479,12 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
 
 ## Evaluation
 
-* An expression is evaluated in an environment. The base evaluates to the
-  value it names: for a variable, the value the environment binds to its
-  name, and it is a runtime error if the environment binds no such name; for
-  a literal, the literal itself (parsed once, when the expression is); for a
-  construction, the value it builds (below); and for a parenthesized
-  expression, that expression's result, in the same environment.
+* An expression is evaluated in an environment. A variable evaluates to the
+  value the environment binds to its name, and it is a runtime error if the
+  environment binds no such name; a literal, to the literal itself (parsed
+  once, when the expression is); a construction, to the value it builds
+  (below); and a parenthesized expression, to that expression's result, in
+  the same environment.
 * A construction is built anew each time it is evaluated. Its expressions
   (at value positions, in parts, and in spread entries) are evaluated in the
   environment the construction is, left to right as written, each once, and
@@ -481,32 +498,33 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
   what a repeated key, a `void` entry, and a spread entry mean), an
   [instance](../data-model/instance.md#flan-syntax)'s tag and payload, and a
   [hash](../data-model/hash.md#flan-syntax)'s tag.
-* Steps are applied left to right. `value[1]["x"][2]` gets element 1 of the
-  base, then property `"x"` of that, then element 2 of that.
-* The result of every step is itself an ordinary `FabricValue`: `.length`
+* An expression followed by an accessor, a method call, a bracket form, or a
+  call evaluates the expression first, and the form applies to its result,
+  the receiver. So a chain is applied left to right: `value[1]["x"][2]` gets
+  element 1 of `value`, then property `"x"` of that, then element 2 of that.
+* The result of each of the four forms is itself an ordinary value: `.length`
   yields an `int`, `.type` yields a symbol, `[index]` on a `blob` yields an
-  `int`, and so on. So the result of any step can be the subject of a
-  further step: `value.tag.type` on an instance yields `@symbol`, and
-  `value.blob.length` on a hash yields the payload length in bytes.
+  `int`, and so on. So any result can be the receiver of another:
+  `value.tag.type` on an instance yields `@symbol`, and `value.blob.length`
+  on a hash yields the payload length in bytes.
 * Which accessors a value supports depends only on its type. For example,
   `.length` applies to every array, string, and `blob`, and to nothing else,
   and `.displayWidth` applies only to strings.
-* A step's arguments (a method's or a call's arguments, each argument
-  spread's expression among them, or a bracket step's key) are evaluated
-  after the
-  value the step applies to, left to right as written, each once, in the
-  environment the whole expression is evaluated in. Nothing binds the value
-  the step applies to for its arguments: `value["items"][value["n"]]` takes
-  `"n"` from `value`, not from `value["items"]`. Then the method is applied
-  to the value with the arguments' results, each argument spread's elements
-  in its place, and the number of those is the argument count the method
-  checks. So an error in an argument is reported before what is wrong with
-  the call itself, such as a method, a bracket form, or a call form the
-  value's type does not have, or the wrong number of arguments.
-* A method step applies the method to the current value with its arguments
-  and yields a `FabricValue`, which the next step applies to, like any other
-  step. The methods Flan defines, and what each accepts, are listed on the
-  type pages, and the one every type has, `.hash()`, among the
+* A method call's or a call's arguments (each argument spread's expression
+  among them) and a bracket form's key are evaluated after the receiver,
+  left to right as written, each once, in the environment the whole
+  expression is evaluated in. Nothing binds the receiver for the arguments:
+  `value["items"][value["n"]]` takes `"n"` from `value`, not from
+  `value["items"]`. Then the method is applied to the receiver with the
+  arguments' results, each argument spread's elements in its place, and the
+  number of those is the argument count the method checks. So an error in an
+  argument is reported before what is wrong with the method call itself,
+  such as a method the receiver's type does not have, a receiver which takes
+  no bracket form or cannot be called, or the wrong number of arguments.
+* A method call applies the method to the receiver with its arguments and
+  yields a value, like each of the other forms. The methods Flan defines,
+  and what each accepts, are listed on the type pages, and the one every type
+  has, `.hash()`, among the
   [universal accessors](../data-model/README.md#universal-accessors).
 * In an expression list, the expressions are evaluated in order, each in the
   same environment, and each yields its own result.
@@ -524,14 +542,13 @@ to `undefined` or `null`. The system reports a runtime error due to:
   as nonexistent, and so does a key of the wrong type: record keys are always
   strings, so `value[1]` on a record is an error, and indices are always
   `int`s, so `value["1"]` on an array is an error.
-* An attempt to use a `.getter` form which the value's type does not have.
+* An accessor which the value's type does not have.
 * A method call which the value's type does not have, whose argument count is
   wrong, or whose arguments are not what the method accepts.
 * A call of a value which is not a function, or of a function with the wrong
   number of arguments, or with arguments which are not what it accepts.
-* An argument of a step (a method's or a call's argument, or a bracket
-  step's key) whose
-  own evaluation fails, and an argument spread whose result is not an
+* A method call's or a call's argument, or a bracket form's key, whose own
+  evaluation fails, and an argument spread whose result is not an
   `array`, has a hole, or whose own evaluation fails. The error names the
   argument or the spread, and its expression.
 * An expression of a construction, at a value position or in a part, whose
@@ -542,8 +559,10 @@ to `undefined` or `null`. The system reports a runtime error due to:
   the literal it is in (an array's, an `array`; a record's, a `record`), or
   whose own evaluation fails. The error names the spread entry.
 
-An error in the base, in any expression or spread entry of a construction, or
-in any step is an error for the whole expression; nothing after it is evaluated.
+An error anywhere in an expression (in a variable, in any expression or
+spread entry of a construction, or in any accessor, method call, bracket
+form, or call) is an error for the whole expression; nothing after it is
+evaluated.
 In an expression list, evaluation stops at the failing expression: the
 results of the expressions before it stand, and none after it is evaluated.
 The exact text of every runtime error is specified in the
@@ -568,11 +587,13 @@ parentheses.
 
 ```
 expressionList ::= expression (";" expression)* ";"?
-expression     ::= base step*
-base           ::= variable | literal | "(" expression ")"
+expression     ::= primary
+                 | expression "." name
+                 | expression "." name "(" arguments? ")"
+                 | expression "[" key "]"
+                 | expression "(" arguments? ")"
+primary        ::= variable | literal | "(" expression ")"
 variable       ::= identifier
-step           ::= "[" key "]" | "." name | "." name "(" arguments? ")"
-                 | "(" arguments? ")"
 key            ::= expression
 name           ::= identifier | string
 arguments      ::= argument ("," argument)*
@@ -596,9 +617,9 @@ f(x, y)  is defined as  f."()"(x, y)
 A `key` ends at the `]` after it, and each `argument` at the `,` or the `)`
 after it. Here `recordKey`, `component`, `version`, `base`,
 `byteDigits`, and `number` are FVAL1's, and so are `array` and `record`, made
-of the `element` and `property` above. As in FVAL1, an instance's tag, a `base`, and the word
-`quant` immediately follow the `#`. A hole's count which is an `int` literal
-with no steps is a literal count. Which `literal`s are values and which are
+of the `element` and `property` above. As in FVAL1, an instance's tag, a
+`base`, and the word `quant` immediately follow the `#`. A hole's count which
+is an `int` literal by itself is a literal count. Which `literal`s are values and which are
 constructions is as the [expressions](#expressions) section states.
 
 In an `expressionList`, a line break outside every unclosed delimiter and

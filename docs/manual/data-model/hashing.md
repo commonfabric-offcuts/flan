@@ -17,19 +17,20 @@ $ fvi 'value.hash(@fid1)' <<<'{ a: 1, b: "two" }'
 
 ## Accessors
 
-One accessor exposes hashing, and every type supports it:
+One method exposes hashing, and every type supports it:
 
 * `.hash(<algorithm>)` -- Computes the value's hash with the named
-  algorithm, a [method form](../flan/README.md#steps) step whose one argument
-  is a [`symbol`](./symbol.md) whose string is the algorithm's name, as in
+  algorithm, a
+  [method call](../flan/README.md#accessors-method-calls-bracket-forms-and-calls)
+  whose one argument is a [`symbol`](./symbol.md) whose string is the algorithm's name, as in
   `.hash(@fid1)`. The result is a `hash` whose
   tag is that symbol and whose payload is the digest. A name that is not an
   algorithm Flan defines is an error
   (`` Unknown hash algorithm: `<name>`. ``), and so is an argument that is not
   a symbol, a string included.
 
-There is no default algorithm: the step always names one, so a hash written
-down with it means the same thing wherever it is read.
+There is no default algorithm: the method call always names one, so a hash
+written down with it means the same thing wherever it is read.
 
 The result is an ordinary `hash` value, so `.hash(@fid1).tag` is the
 algorithm's symbol (`@fid1`), `.hash(@fid1).tag.string` its name,
@@ -137,7 +138,7 @@ one anywhere inside it, is a runtime error naming the object's type; [the
 
 ```
 $ fvi --no-read '[1, { a: iota() }].hash(@fid1)'
-fvi: In step `.hash(@fid1)`: Cannot hash a value of type `iota` with `fid1`.
+fvi: In method call `.hash(@fid1)`: Cannot hash a value of type `iota` with `fid1`.
 ```
 
 ### FVAL1 forms and the stream
@@ -280,7 +281,7 @@ $ fvi 'value.hash(@sha256)' <<<'#0x[616263]'
 #base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 
 $ fvi 'value.hash(@sha256)' <<<'"abc"'
-fvi: stdin: In step `.hash(@sha256)`: Cannot hash a value of type `string` with `sha256`.
+fvi: stdin: In method call `.hash(@sha256)`: Cannot hash a value of type `string` with `sha256`.
 ```
 
 ## Errors

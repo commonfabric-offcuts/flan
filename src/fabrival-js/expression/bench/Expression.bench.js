@@ -10,10 +10,10 @@
  * `src/tester/bench/`.
  *
  * Two call cases. `lang-identifier-parse` parses (without evaluating) a
- * program that is mostly identifiers: variables, getter steps, and method
- * steps, with names of a few lengths, up to the longest an identifier may
- * be. It reports nanoseconds per program parsed. `lang-step-eval` evaluates
- * (without parsing) an expression of bracket and method steps on a
+ * program that is mostly identifiers: variables, accessors, and method
+ * calls, with names of a few lengths, up to the longest an identifier may
+ * be. It reports nanoseconds per program parsed. `lang-access-eval` evaluates
+ * (without parsing) an expression of bracket forms and method calls on a
  * variable, with literal keys and arguments, the common case, and with keys
  * and arguments computed from variables, in an environment binding them. It
  * reports nanoseconds per evaluation.
@@ -93,7 +93,7 @@ function readAll(text) {
 
 /**
  * Writes an identifier-dense program: an expression list of 100
- * expressions, each a variable followed by getter and method steps, every
+ * expressions, each a variable followed by accessors and method calls, every
  * name taken in turn from the given ones.
  *
  * @param {ReadonlyArray<string>} names The names, each an identifier.
@@ -148,7 +148,7 @@ const IDENTIFIER_PROGRAMS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
- * @type {Environment} The environment `lang-step-eval` evaluates in.
+ * @type {Environment} The environment `lang-access-eval` evaluates in.
  */
 const STEP_ENVIRONMENT = Environment.EMPTY
   .with('value', Fval1Parser.parseOne(
@@ -158,11 +158,11 @@ const STEP_ENVIRONMENT = Environment.EMPTY
 
 /**
  * @type {ReadonlyArray<{ name: string, input: string }>} The expressions
- *   `lang-step-eval` evaluates, each with its name for the report: literal
- *   keys in brackets, the same calls written in the method form with literal
- *   arguments, and keys computed from variables and from other steps.
+ *   `lang-access-eval` evaluates, each with its name for the report: literal
+ *   keys in brackets, the same calls written as method calls with literal
+ *   arguments, and keys computed from variables and from other expressions.
  */
-const STEP_EXPRESSIONS = Object.freeze([
+const ACCESS_EXPRESSIONS = Object.freeze([
   { name: 'literal-keys', input: 'value["a"][0]["b"][1]' },
   { name: 'literal-args', input: 'value."[]"("a")."[]"(0)."[]"("b")."[]"(1)' },
   { name: 'variable-keys', input: 'value[k][i]["b"][value["n"]]' }
@@ -206,9 +206,9 @@ export const CASES = Object.freeze([
     }
   },
   {
-    name:   'lang-step-eval',
+    name:   'lang-access-eval',
     kind:   'call',
-    inputs: STEP_EXPRESSIONS,
+    inputs: ACCESS_EXPRESSIONS,
     run:    (text, count) => {
       const expression = Expression.parse(text);
       let   result     = 0;

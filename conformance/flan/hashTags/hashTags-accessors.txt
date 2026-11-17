@@ -12,7 +12,7 @@ value-1.flan:
 #0x ["abc def": 00ff]
 --
 
-value-1-steps.flan:
+value-1-parts.flan:
 #0x ["abc def": 00ff].tag;
 #0x ["abc def": 00ff].blob;
 #0x ["abc def": 00ff].blob.size;
@@ -20,7 +20,7 @@ value-1-steps.flan:
 #0x ["abc def": 00ff]
 --
 
-$ fvi --no-read --write-format=compact --load-from=value-1-steps.flan
+$ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
 @"abc def"
 #0x[00ff]
 2
@@ -46,13 +46,13 @@ value-2.flan:
 #base64 ["": AA]
 --
 
-value-2-steps.flan:
+value-2-parts.flan:
 #base64 ["": AA].tag;
 #base64 ["": AA].tag.string.length;
 #base64 ["": AA].blob
 --
 
-$ fvi --no-read --write-format=compact --load-from=value-2-steps.flan
+$ fvi --no-read --write-format=compact --load-from=value-2-parts.flan
 @""
 0
 #0x[00]

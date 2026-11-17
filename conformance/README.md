@@ -28,7 +28,7 @@ The top level groups the areas by what their cases are mostly about:
   identity-bearing objects (`debug/identity/`), and its agreement with FVAL1
   for everything else (`debug/core/`).
 * `flan/` holds the areas for Flan: the expression language itself, such as the
-  method form in general (`flan/method/`), the call form (`flan/call/`),
+  method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), the `flan` hash algorithm
   (`flan/hashFlan/`), and constructions
   (`flan/constructions/`), and the syntax that is nearly FVAL1 but not FVAL1,

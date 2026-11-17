@@ -25,7 +25,7 @@ import { StatementTokenizer } from '#p/StatementTokenizer';
  * is admitted at each value position of a compound literal, as a {@link Part},
  * which makes the literal a {@link Construction}: written as it stands at an
  * array element, a record value, or a hole count, wherever it is anything
- * other than a literal value with no steps; and in parentheses at a record
+ * other than a literal value by itself; and in parentheses at a record
  * key or an instance tag, where a word is a literal key or tag. The
  * parentheses of the payload of an instance, `#<tag>(...)`, hold an
  * expression rather than a value: one which is a plain literal is that value,
@@ -78,17 +78,17 @@ export class LangValueParser extends BaseValueParser {
    * Parses one expression among the entries of a compound literal (an array
    * element, a record value, a hole count, or a spread's operand), from the
    * next token, up to the `,` or the closing bracket that ends it, which is
-   * left unconsumed. Given a base, which has been read already, it parses
-   * the steps after it.
+   * left unconsumed. Given the expression's `primary` (as the grammar names
+   * it), which has been read already, it parses what follows that.
    *
    * @abstract
    * @param {string} closer_unused The closing bracket of the literal the
    *   expression is in: `]` for an array, `}` for a record.
-   * @param {?(BaseFabricValue|Construction|Expression)} [base_unused] The
-   *   base, if it has been read already.
+   * @param {?(BaseFabricValue|Construction|Expression)} [primary_unused]
+   *   The `primary`, if it has been read already.
    * @returns {Expression} The expression.
    */
-  _impl_parseEntryExpression(closer_unused, base_unused = null) {
+  _impl_parseEntryExpression(closer_unused, primary_unused = null) {
     throw FabrivalInternalError.abstractMethod('_impl_parseEntryExpression');
   }
 
@@ -142,11 +142,11 @@ export class LangValueParser extends BaseValueParser {
 
   /**
    * Continues a literal value, or a parenthesized expression, at an array
-   * element or a record value with the steps that follow it, which make it an
-   * expression with that value or expression as its base, as a {@link Part} at
-   * that position. The token after it (which the base class has read) must
-   * begin a step; anything else is the syntax error for what may follow a
-   * step.
+   * element or a record value with the accessors, method calls, bracket
+   * forms, and calls that follow it, which make it an expression beginning
+   * with that value or expression, as a {@link Part} at that position. The
+   * token after it (which the base class has read) must begin one of those;
+   * anything else is the syntax error for what may follow an expression.
    *
    * @override
    * @param {BaseFabricValue|object} value The value: a literal value, a
@@ -156,12 +156,12 @@ export class LangValueParser extends BaseValueParser {
    * @returns {?Part} The part, or `null` if the value is none of those.
    */
   _impl_continueValue(value, start, position) {
-    let base;
+    let primary;
 
     if ((value instanceof BaseFabricValue) || (value instanceof Construction)) {
-      base = value;
+      primary = value;
     } else if (value instanceof Part) {
-      base = value.expression;
+      primary = value.expression;
     } else {
       return null;
     }
@@ -172,13 +172,13 @@ export class LangValueParser extends BaseValueParser {
 
     const mark       = this._prot_mark();
     const expression = this._impl_parseEntryExpression(
-      LangValueParser.#closerAt(position), base);
-    const steps      = mark.textSince();
+      LangValueParser.#closerAt(position), primary);
+    const rest       = mark.textSince();
 
     // The value's own text is kept for locating errors, from which we take
     // it: we have no mark from the value's start, since an ordinary literal
     // value is read without one.
-    const text = stream.retainedTextFrom(start) ?? `…${steps}`;
+    const text = stream.retainedTextFrom(start) ?? `…${rest}`;
 
     return new Part(position, text.trimEnd(), expression);
   }
@@ -199,8 +199,8 @@ export class LangValueParser extends BaseValueParser {
   /**
    * Parses an expression at a value position, beginning with the given token,
    * if the token can begin one there (see {@link #beginsExpressionAt}): the
-   * expression, a base and its steps, up to the `,` or the closing bracket
-   * that ends it, as a {@link Part} at that position.
+   * expression, up to the `,` or the closing bracket that ends it, as a
+   * {@link Part} at that position.
    *
    * @override
    * @param {Token} token The token.
@@ -216,12 +216,12 @@ export class LangValueParser extends BaseValueParser {
 
     if (token.isPunctuation('(') && (position !== 'holeCount')) {
       // We read the parenthesized expression here, as a key's part is read,
-      // and leave any steps after it to `_impl_continueValue()`, which the
-      // base class calls only if a step follows (as it does at an element or
-      // a record value, not at a hole count). Read through the expression
-      // grammar's base, it would nest one more expression in the call stack
-      // for each such level of a program, and cost a look at the token after
-      // the `)` besides.
+      // and leave anything applied to it to `_impl_continueValue()`, which
+      // the base class calls only if something follows (as it does at an
+      // element or a record value, not at a hole count). Read through the
+      // expression grammar's `primary`, it would nest one more expression in
+      // the call stack for each such level of a program, and cost a look at
+      // the token after the `)` besides.
       const mark       = this._prot_mark();
       const expression = this._impl_parseExpression();
 
@@ -241,7 +241,7 @@ export class LangValueParser extends BaseValueParser {
 
   /**
    * Parses the payload in parentheses of an instance, after the `(`: an
-   * expression, then the `)`. An expression which is a literal with no steps is
+   * expression, then the `)`. An expression which is a literal by itself is
    * the value it denotes; any other is a part, at the position
    * `instancePayload`. The `)` turns the tokenizer's line mode back on as a
    * part's does (see {@link #_impl_parsePart}).
@@ -256,10 +256,10 @@ export class LangValueParser extends BaseValueParser {
     this._prot_expectPunctuation(')');
     this.#statementTokenizer?.resumeAtLineBreaks(mark.position - 1);
 
-    if ((expression.stepCount === 0)
-        && (expression.base instanceof BaseFabricValue)) {
+    if ((expression.accessCount === 0)
+        && (expression.primary instanceof BaseFabricValue)) {
       mark.release();
-      return expression.base;
+      return expression.primary;
     }
 
     return new Part('instancePayload', `(${mark.textSince()}`, expression);
@@ -286,7 +286,7 @@ export class LangValueParser extends BaseValueParser {
 
   /**
    * Parses a spread entry, if the token is a `...`: the expression after it,
-   * a base and its steps, up to the `,` or the closing bracket that ends it.
+   * up to the `,` or the closing bracket that ends it.
    *
    * @override
    * @param {Token} token The token.
@@ -330,10 +330,10 @@ export class LangValueParser extends BaseValueParser {
   //
 
   /**
-   * @type {ReadonlyArray<string>} The punctuation tokens that can begin the
-   * base of an expression.
+   * @type {ReadonlyArray<string>} The punctuation tokens that can begin an
+   * expression.
    */
-  static #BASE_OPENERS = Object.freeze(['(', '[', '{', '#']);
+  static #EXPRESSION_OPENERS = Object.freeze(['(', '[', '{', '#']);
 
   /**
    * Indicates whether a token, at the start of a value position, begins an
@@ -341,8 +341,8 @@ export class LangValueParser extends BaseValueParser {
    * value: a word other than the reserved ones, or a `(`, at an array element
    * or a record value (where the base class asks about no other token); and,
    * at a hole count, which this grammar takes as an expression written as it
-   * stands, as an element is, any token that can begin a base other than a
-   * number (which the base class reads as a literal count): a word, a
+   * stands, as an element is, any token that can begin an expression other
+   * than a number (which the base class reads as a literal count): a word, a
    * string, a symbol, or a `(`, `[`, `{`, or `#`. To take only a part there,
    * this would admit only a `(` at a hole count.
    *
@@ -364,7 +364,7 @@ export class LangValueParser extends BaseValueParser {
       }
 
       case 'punctuation': {
-        return LangValueParser.#BASE_OPENERS.includes(token.text);
+        return LangValueParser.#EXPRESSION_OPENERS.includes(token.text);
       }
 
       default: {

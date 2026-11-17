@@ -12,7 +12,7 @@ value-1.flan:
 #quant ["abc def": -5]
 --
 
-value-1-steps.flan:
+value-1-parts.flan:
 #quant ["abc def": -5].type;
 #quant ["abc def": -5].unit;
 #quant ["abc def": -5].unit.string;
@@ -20,7 +20,7 @@ value-1-steps.flan:
 #quant ["abc def": -5]
 --
 
-$ fvi --no-read --write-format=compact --load-from=value-1-steps.flan
+$ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
 @quant
 @"abc def"
 "abc def"
@@ -82,8 +82,8 @@ fvi: stdin:1:9: Quant unit `a.b` is outside the FVAL1 tag syntax.
 exit 1
 
 #
-# A `quant` literal as the base of an expression: a step after one applies to
-# it, and parenthesizing makes it a base too.
+# A `quant` literal in an expression: an accessor after one applies to it,
+# parenthesized or not.
 #
 
 $ fvi --no-read --write-format=compact \

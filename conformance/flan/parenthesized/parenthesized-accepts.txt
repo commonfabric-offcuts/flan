@@ -1,7 +1,7 @@
 #
-# Parenthesized expressions as bases: a single expression in parentheses,
-# with steps applied to its result; nesting; `value` inside parentheses is a
-# reference; whitespace and comments inside.
+# Parenthesized expressions: a single expression in parentheses, with accessors
+# and bracket forms applied to its result; nesting; `value` inside parentheses
+# is a reference; whitespace and comments inside.
 #
 
 record.fval:
@@ -40,27 +40,27 @@ $ fvi --write-format=compact '([1, 2].length).type; ("x".displayWidth); (#T@1(2)
 --
 
 #
-# A runtime error in a step inside the parentheses is reported once, for
-# that step; one after the `)` names its own step.
+# A runtime error in a bracket form inside the parentheses is reported once,
+# for that bracket form; one after the `)` names its own.
 #
 $ fvi '(value[5])[0]' < array.fval
 --
 stderr:
-fvi: stdin: In step `[5]`: Index 5 out of range (length 1).
+fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi '(value)[5]' < array.fval
 --
 stderr:
-fvi: stdin: In step `[5]`: Index 5 out of range (length 1).
+fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1
 
 $ fvi '("x".displayWidth)[0]' < array.fval
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `int`.
+fvi: stdin: In bracket form `[0]`: Cannot index a value of type `int`.
 --
 exit 1
 
@@ -80,8 +80,8 @@ Try `fvi --help`.
 exit 2
 
 #
-# A step on a symbol literal: an unquoted symbol's name takes in a `.` that a
-# word character follows, so the step needs parentheses.
+# An accessor on a symbol literal: an unquoted symbol's name takes in a `.`
+# that a word character follows, so the accessor needs parentheses.
 #
 $ fvi --no-read --write-format=compact \
   '(@sym).string; @sym.string; (@a.b@1).string; (@sym.string).string'

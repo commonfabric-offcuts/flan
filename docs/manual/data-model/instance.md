@@ -175,13 +175,13 @@ tag         ::= (component ".")+ component ("@" version)?
   value is written in a format that requires one.
 * The parentheses of the payload hold an expression, so `#Tag@1(value.length)`
   is a construction, built each time it is evaluated, except that an
-  expression which is a literal with no steps is just that value:
+  expression which is a literal by itself is just that value:
   `#Tag@1(1)` is a value, as in FVAL1. An array or record payload written
   directly is a literal with value positions of its own, each holding an
   expression: `#Tag@1 [value]`, `#Tag@1 { size: value.length }`.
-* A step written after an instance applies to the instance, whichever form
-  its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
-  `#Bag@1 [1, 2][0]` is an error, since an instance has no bracket access.
+* An accessor or a bracket form written after an instance applies to the
+  instance, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
+  `#Bag@1 [1, 2][0]` is an error, since an instance has no bracket form.
 
 Examples, which only a program can write:
 
@@ -232,7 +232,7 @@ $ fvi 'value.payload["filled"]' <<<'#Donut@2 { filled: false, coated: true }'
 false
 ```
 
-An instance has no `.length`, `.size`, or bracket access of its own; use
+An instance has no `.length`, `.size`, or bracket form of its own; use
 `.payload` and then access the resulting value.
 
 ## References

@@ -94,8 +94,8 @@ order, each depending only on those before it:
 * `codec-fvj1/` (`@this/codec-fvj1`): the FVJ1 encoding, `Fvj1Parser` and
   `Fvj1Stringifier`, over `@this/codec-json`'s reader and a private decoder
   (`Fvj1Decoder`) of the format's reserved forms.
-* `expression/` (`@this/expression`): `Expression`, accessor expression parsing
-  and evaluation, in an `Environment`; and `Vat`, which makes the standard
+* `expression/` (`@this/expression`): `Expression`, expression parsing and
+  evaluation, in an `Environment`; and `Vat`, which makes the standard
   global environment and numbers the identity-bearing objects made in it. A
   program evaluates in environments made from `new Vat().globalEnvironment`.
   An expression's literals are read by the private `LangValueParser`, Flan's

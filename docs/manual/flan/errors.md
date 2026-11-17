@@ -166,11 +166,11 @@ between the backticks instead, so a string shows with its double quotes, as in
     text ends or what is there can begin neither (a word is a variable or a
     reserved word, so this arises only for punctuation that opens no value,
     such as `;` or `)`).
-  * `` `[`, `.`, `(`, or end of expression `` -- after a step in an
-    expression, when what follows begins none of those; in an expression
+  * `` `[`, `.`, `(`, or end of expression `` -- after an expression, when
+    what follows neither continues it nor ends it; in an expression
     list, `` `[`, `.`, `(`, `;`, a line break, or end of expression ``; inside
-    parentheses, `` `[`, `.`, `(`, or `)` ``; after a bracket step's key,
-    `` `[`, `.`, `(`, or `]` ``; after a method's or a call's argument,
+    parentheses, `` `[`, `.`, `(`, or `)` ``; after a bracket form's key,
+    `` `[`, `.`, `(`, or `]` ``; after a method call's or a call's argument,
     `` `[`, `.`, `(`, `,`, or `)` ``; and after an expression among the
     entries of a compound literal (an array element, a hole count, a record
     value, or a spread entry's expression), `` `[`, `.`, `(`, `,`, or `]` ``
@@ -304,14 +304,14 @@ Each of these is located at the start of the offending token.
   by `:` at the top level of a text, where only the format prefix `fval1:` is
   recognized, such as `fval2:` or `fval:`. `<prefix>` is as written, colon
   included. Located at the identifier.
-* ``A bracket step holds one expression, not a spread; write a spread
-  argument in the method form, `."[]"(...)`.`` -- A `...` at the start of a
-  bracket step's key (`value[...k]`), where an
+* ``A bracket form holds one expression, not a spread; write a spread
+  argument in a method call, `."[]"(...)`.`` -- A `...` at the start of a
+  bracket form's key (`value[...k]`), where an
   [argument spread](./README.md#expressions) is not allowed. Located at the
   `...`.
 * `Format prefix `<prefix>` is not allowed in an expression.` -- An
   identifier immediately followed by `:` at the start of an expression, where
-  a literal base takes no format prefix (recognized or not). `<prefix>` is as
+  a literal takes no format prefix (recognized or not). `<prefix>` is as
   written, colon included. Located at the identifier.
 * `Invalid escape: `\<char>`.` -- A backslash followed by a character that is
   not one of the recognized escapes, such as `\q`.
@@ -415,30 +415,30 @@ line.
 
 ## Runtime errors
 
-A runtime error arises while evaluating an [accessor
-expression](./README.md) in an environment. Evaluation stops at the
-first step that fails, and the message names that step:
+A runtime error arises while evaluating an [expression](./README.md) in an
+environment. Evaluation stops at the first accessor, method call, bracket
+form, or call that fails, and the message names it:
 
 ```
-In step `<step>`: <message>
+In <form> `<text>`: <message>
 ```
 
-`<step>` is the source text of the failing step (such as `[5]`, `["x"]`,
-`.length`, `.hash(@fid1)`, the whole method call as written, or `(1)`, a call
-step with its arguments) with any
-whitespace around it removed, and `<message>` is one of the texts in the
-catalog below. The one runtime error that arises before any step, and so is
-reported without the `In step` wrapper, is an unbound variable:
+`<form>` is `accessor`, `method call`, `bracket form`, or `call`, and
+`<text>` is the source text of the one that failed (such as `.length`;
+`.hash(@fid1)`, the whole method call as written; `[5]` or `["x"]`; or `(1)`,
+a call with its arguments) with any whitespace around it removed. `<message>`
+is one of the texts in the catalog below. The one runtime error that arises
+outside any of the four, and so is reported without that context, is an
+unbound variable:
 
-* `Unbound variable: `<name>`.` -- The expression's base is a variable which
-  the environment does not bind. (`fvi` finds this before evaluating anything
-  and reports it as a usage error instead.)
+* `Unbound variable: `<name>`.` -- A variable which the environment does not
+  bind. (`fvi` finds this before evaluating anything and reports it as a
+  usage error instead.)
 
 An error in an expression of a [construction](./README.md#expressions) (at
 a value position, in a part, or in a spread entry), or in an
-[argument](./README.md#expressions) of a step (a method's or a call's
-argument, an argument spread, or a bracket step's key), names the position
-and the
+[argument](./README.md#expressions) (a method call's or a call's argument,
+an argument spread, or a bracket form's key), names the position and the
 expression in the same way:
 
 ```
@@ -447,63 +447,65 @@ In <part> `<text>`: <message>
 
 `<part>` names the position: `array element`, `hole count`, `record key`,
 `record value`, `instance tag`, or `instance payload`; for a spread entry,
-`array spread` or `record spread`; and for an argument of a step,
+`array spread` or `record spread`; and for an argument or a key,
 `method argument`, `call argument`, `argument spread`, or `bracket key`.
-`<text>` is the expression's source text as written, through the end of its last step: for a part, from its `(`, and
-for a spread entry, from its `...`. `<message>` is the error in the
-expression, with its own `In step` or `In <part>` wrapper if it has one, or
-one of the part entries in the catalog below. So `[value[5]]` against `[1]`
-reports `` In array element `value[5]`: In step `[5]`: Index 5 out of range
-(length 1). ``
+`<text>` is the expression's source text as written, through its end: for a
+part, from its `(`, and for a spread entry, from its `...`. `<message>` is
+the error in the expression, with its own `In <form>` or `In <part>` context
+if it has one, or one of the part entries in the catalog below. So
+`[value[5]]` against `[1]` reports `` In array element `value[5]`: In bracket
+form `[5]`: Index 5 out of range (length 1). ``
 
-An argument of a step is part of that step, so its error is wrapped in the
-step's as well: `value.hash(value[5])` against `[1]` reports
-``In step `.hash(value[5])`: In method argument `value[5]`: In step
-`[5]`: Index 5 out of range (length 1).``, and `value[value[5]]`, ``In step
-`[value[5]]`: In bracket key `value[5]`: In step `[5]`: Index 5 out of range
-(length 1).`` An argument spread is wrapped the same way:
-`value.f(...value[5])` reports ``In step `.f(...value[5])`: In argument
-spread `...value[5]`: In step `[5]`: Index 5 out of range (length 1).`` An
-argument which is a literal with no steps has no wrapper of its own: one
-which is a construction reports an error inside it as the construction does,
-within the step's wrapper, so `value.hash([value[5]])` reports ``In step `.hash([value[5]])`: In array element `value[5]`: In
-step `[5]`: Index 5 out of range (length 1).``
+An argument is part of the method call, bracket form, or call it is in, so
+its error has that one's context as well: `value.hash(value[5])` against
+`[1]` reports ``In method call `.hash(value[5])`: In method argument
+`value[5]`: In bracket form `[5]`: Index 5 out of range (length 1).``, and
+`value[value[5]]`, ``In bracket form `[value[5]]`: In bracket key `value[5]`:
+In bracket form `[5]`: Index 5 out of range (length 1).`` An argument spread
+is treated the same way: `value.f(...value[5])` reports ``In method call
+`.f(...value[5])`: In argument spread `...value[5]`: In bracket form `[5]`:
+Index 5 out of range (length 1).`` An argument which is a literal by itself
+has no context of its own: one which is a construction reports an error
+inside it as the construction does, within the method call's context, so
+`value.hash([value[5]])` reports ``In method call `.hash([value[5]])`: In
+array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length
+1).``
 
 ### Runtime error catalog
 
-* `Cannot get `.<name>` of a value of type `<type>`.` -- A getter-form step
-  whose `<name>` is not a getter the value's type has. (There is no separate
-  notion of a name being "not an accessor at all": a getter exists only as a
-  type's getter, so `.bogus` and `.length` on an `int` are the same error.) In
+* `Cannot get `.<name>` of a value of type `<type>`.` -- An accessor whose
+  `<name>` is not one the value's type has. (There is no separate notion of
+  a name being "not an accessor at all": an accessor exists only as a type's
+  accessor, so `.bogus` and `.length` on an `int` are the same error.) In
   this and the method entries, `<name>` is written as an identifier when it is
   one and as a string literal otherwise: `."[]"`.
-* `Cannot index a value of type `<type>`.` -- A bracket-form step on a value
-  whose type has no bracket form: the method `[]` is not one of its methods,
-  reported in words for the bracket form. (The same call written `."[]"(key)`
-  reports the method entry below instead.)
+* `Cannot index a value of type `<type>`.` -- A bracket form on a value
+  whose type does not take one: the method `[]` is not one of its methods,
+  reported in words for the bracket form. (The same method call written
+  `."[]"(key)` reports the method entry below instead.)
 * `Index must be an `int`; got a value of type `<keyType>`.` -- A
-  bracket-form step on an array, string, or `blob` whose key is not an `int`.
+  bracket form on an array, string, or `blob` whose key is not an `int`.
 * `Index <index> out of range (length <length>).` -- An `int` index on an
   array, string, or `blob` which is negative or not less than the length.
   `<index>` and `<length>` are plain decimal.
 * `Index <index> is a hole.` -- An in-range array index at which the array has
   a hole.
-* `Record keys are strings; got a key of type `<keyType>`.` -- A bracket-form
-  step on a record whose key is not a string.
+* `Record keys are strings; got a key of type `<keyType>`.` -- A bracket form
+  on a record whose key is not a string.
 * `No such key: `<key>`.` -- A string key not present in the record.
-* `Cannot call `.<name>()` on a value of type `<type>`.` -- A method-form
-  step whose `<name>` is not a method the value's type has. (As with getters,
-  a method exists only as a type's method; a getter's name in method form,
-  such as `.length()`, is this error.)
-* `Cannot call a value of type `<type>`.` -- A call step on a value whose
-  type has no call form: the method `()` is not one of its methods, reported
-  in words for the call form. (The same call written `."()"(...)` reports the
+* `Cannot call `.<name>()` on a value of type `<type>`.` -- A method call
+  whose `<name>` is not a method the value's type has. (As with accessors,
+  a method exists only as a type's method; an accessor's name in a method
+  call, such as `.length()`, is this error.)
+* `Cannot call a value of type `<type>`.` -- A call of a value whose
+  type cannot be called: the method `()` is not one of its methods, reported
+  in words for a call. (The same method call written `."()"(...)` reports the
   method entry above instead.)
 * `Function `<name>` takes <expected> argument(s); got <actual>.` -- A call
   of a [function](../runtime/function.md) with the wrong number of arguments.
   `<name>` is the function's name, and the rest is as in the next entry.
 * `Method `.<name>()` takes <expected> argument(s); got <actual>.` -- A
-  method-form step with the wrong number of arguments. The word is
+  method call with the wrong number of arguments. The word is
   `argument` when `<expected>` is 1 and `arguments` otherwise; both counts
   are plain decimal.
 * `Argument <index> of `.<name>()` must be a value of type `<expected>`; got
@@ -537,7 +539,7 @@ step `[5]`: Index 5 out of range (length 1).``
 * `Argument spread must not have holes; index <index> is a hole.` -- An
   argument spread whose array has a hole, which no argument can be.
   `<index>` is that of the array's first hole, in plain decimal: so
-  `value.f(...[1, void * 3])` reports ``In step `.f(...[1, void * 3])`: In
+  `value.f(...[1, void * 3])` reports ``In method call `.f(...[1, void * 3])`: In
   argument spread `...[1, void * 3]`: Argument spread must not have holes;
   index 1 is a hole.``
 
@@ -552,7 +554,7 @@ a hash tag outside the [tag syntax](../data-model/README.md#tags)
 prefix), or with a `quant` unit outside the tag syntax. The [runtime
 library](../runtime)'s values are errors this way. The
 [`debug` form](../formats/debug.md) writes all of them. The message has no
-`In step` prefix:
+`In <form>` context:
 
 * `` Cannot write the instance tag `<tag>` as FVAL1. `` -- An instance's tag.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
@@ -565,7 +567,7 @@ library](../runtime)'s values are errors this way. The
 
 Writing a value as [FVJ1](../formats/fvj1.md) is a runtime error for a value
 with a tag the format cannot carry, and for a `quant` it has no form for. The
-message has no `In step` prefix:
+message has no `In <form>` context:
 
 * `` Cannot write the instance tag `<tag>` as FVJ1. `` -- The tag is outside the
   [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
@@ -626,7 +628,7 @@ which properties go with the reason. The problems:
 
 Writing a value as [JSON](../formats/json.md) is a runtime error for a value
 JSON has no form for; nothing is converted (death before confusion). The message
-has no `In step` prefix:
+has no `In <form>` context:
 
 * `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
   form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`,
@@ -641,8 +643,8 @@ has no `In step` prefix:
 The `fvi` tool names each input (`stdin`, a file path, or `--read-value #<N>`)
 as the source path, and reports a language-level error on stderr as one line:
 for a syntax error, `fvi: <source>:<line>:<column>: <message>`, and for a
-runtime error, `fvi: <source>: In step ...` (or `In <part> ...`, for one in
-an expression of a construction). A program that does not parse is
+runtime error, `fvi: <source>: In <form> ...` (or `In <part> ...`, for one
+in an expression of a construction). A program that does not parse is
 a usage error, `fvi: Invalid expression: <line>:<column>: <message>`, with
 `<path>:` before the line when the program is loaded from a file
 (`--load-from`). See the [`fvi` manual](../fvi/README.md).

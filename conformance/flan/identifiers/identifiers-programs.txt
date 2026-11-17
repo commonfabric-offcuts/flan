@@ -1,7 +1,7 @@
 #
 # Identifiers with `_` in programs. A variable may have `_` anywhere in its
 # name, and is unbound unless the context binds it (`fvi` binds `value` and
-# `globals`); `true_` and `_true` are variables, not the literal. A getter or
+# `globals`); `true_` and `_true` are variables, not the literal. An accessor or
 # method name may have `_` in it, and is a name the value's type does not have.
 # An identifier of 101 characters is not a variable. In a literal, a key,
 # symbol, or tag with `_` is read as in FVAL1.
@@ -82,35 +82,35 @@ exit 2
 $ fvi --no-read '[1]._x'
 --
 stderr:
-fvi: In step `._x`: Cannot get `._x` of a value of type `array`.
+fvi: In accessor `._x`: Cannot get `._x` of a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read '[1].len_gth'
 --
 stderr:
-fvi: In step `.len_gth`: Cannot get `.len_gth` of a value of type `array`.
+fvi: In accessor `.len_gth`: Cannot get `.len_gth` of a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read '"x".a_b()'
 --
 stderr:
-fvi: In step `.a_b()`: Cannot call `.a_b()` on a value of type `string`.
+fvi: In method call `.a_b()`: Cannot call `.a_b()` on a value of type `string`.
 --
 exit 1
 
 $ fvi --no-read '[1].__proto__'
 --
 stderr:
-fvi: In step `.__proto__`: Cannot get `.__proto__` of a value of type `array`.
+fvi: In accessor `.__proto__`: Cannot get `.__proto__` of a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read 'globals._x'
 --
 stderr:
-fvi: In step `._x`: Cannot get `._x` of a value of type `instance`.
+fvi: In accessor `._x`: Cannot get `._x` of a value of type `instance`.
 --
 exit 1
 
@@ -118,7 +118,7 @@ $ fvi --read-value='{ a_b: 1 }' --write-format=compact 'value["a_b"]; value._'
 1
 --
 stderr:
-fvi: --read-value #1: In step `._`: Cannot get `._` of a value of type `record`.
+fvi: --read-value #1: In accessor `._`: Cannot get `._` of a value of type `record`.
 --
 exit 1
 

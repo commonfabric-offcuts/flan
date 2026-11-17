@@ -146,35 +146,35 @@ exit 1
 $ fvi '[...value["q"]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["q"]`: In step `["q"]`: No such key: `q`.
+fvi: stdin: In array spread `...value["q"]`: In bracket form `["q"]`: No such key: `q`.
 --
 exit 1
 
 $ fvi '[...value["a"][1]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...value["a"][1]`: In step `[1]`: Index 1 out of range (length 1).
+fvi: stdin: In array spread `...value["a"][1]`: In bracket form `[1]`: Index 1 out of range (length 1).
 --
 exit 1
 
 $ fvi '{ ...value["r"].x }' < values.fval
 --
 stderr:
-fvi: stdin: In record spread `...value["r"].x`: In step `.x`: Cannot get `.x` of a value of type `record`.
+fvi: stdin: In record spread `...value["r"].x`: In accessor `.x`: Cannot get `.x` of a value of type `record`.
 --
 exit 1
 
 $ fvi '[...[(value["q"])]]' < values.fval
 --
 stderr:
-fvi: stdin: In array spread `...[(value["q"])]`: In array element `(value["q"])`: In step `["q"]`: No such key: `q`.
+fvi: stdin: In array spread `...[(value["q"])]`: In array element `(value["q"])`: In bracket form `["q"]`: No such key: `q`.
 --
 exit 1
 
 $ fvi '{ a: (value["q"]), ...value["a"] }' < values.fval
 --
 stderr:
-fvi: stdin: In record value `(value["q"])`: In step `["q"]`: No such key: `q`.
+fvi: stdin: In record value `(value["q"])`: In bracket form `["q"]`: No such key: `q`.
 --
 exit 1
 

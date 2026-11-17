@@ -15,7 +15,7 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
  * Evaluating it evaluates the expression and checks that the result is of the
  * type the position takes (an `array`, or for a record literal a `record`),
  * and, among a method's arguments, that the array has no hole; the
- * `Construction` or the step it is in places what the result holds.
+ * `Construction` or the `Access` it is in places what the result holds.
  */
 export class Spread {
   /** @type {string} The position, one of {@link Spread.POSITIONS}. */

@@ -20,7 +20,7 @@ exit 1
 $ fvi --no-read --write-format=compact '1; 2; [1][5]; 3' 2>&1
 1
 2
-fvi: In step `[5]`: Index 5 out of range (length 1).
+fvi: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1
 

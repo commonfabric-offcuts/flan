@@ -41,7 +41,7 @@ $ fvi --read-format=fvj1 --write-format=compact \
 $ fvi --read-format=fvj1 'value[1]' < value-2.fvj1
 --
 stderr:
-fvi: stdin: In step `[1]`: Index 1 is a hole.
+fvi: stdin: In bracket form `[1]`: Index 1 is a hole.
 --
 exit 1
 

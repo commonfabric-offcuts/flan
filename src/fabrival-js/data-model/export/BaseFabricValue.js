@@ -17,21 +17,21 @@ import { FabrivalArgumentError, FabrivalInternalError, FabrivalRuntimeError } fr
  * Each value has members in two namespaces:
  *
  * * The **model protocol** is Flan's accessors, as the manual defines
- *   them: a `_model_<name>` getter for each getter-form accessor a type
- *   supports (`.type`, `.length`, `.size`, `.tag`, and so on), a
- *   `_model_<name>()` method for each method-form accessor (`.hash()`),
+ *   them: a `_model_<name>` getter for each accessor a type supports
+ *   (`.type`, `.length`, `.size`, `.tag`, and so on), a `_model_<name>()`
+ *   method for each method (`.hash()`),
  *   and for the bracket form the method named `[]` (the member `_model_[]`,
  *   a computed name, on the indexable types; since `[]` is not an identifier,
  *   only the bracket syntax reaches it). Every one of these yields a
  *   `FabricValue`. There is deliberately no list of the
  *   names anywhere: the language runtime resolves `.name` and `.name()`
  *   by looking the like-named member up on the value, so each class's
- *   definitions _are_ the set of accessors it supports, and a step whose
- *   member a value lacks is a runtime error. A `_model_<name>()` method
- *   declares exactly the parameters Flan's method takes (no optional
+ *   definitions _are_ the set of accessors and methods it supports, and
+ *   one whose member a value lacks is a runtime error. A `_model_<name>()`
+ *   method declares exactly the parameters Flan's method takes (no optional
  *   or rest parameters), since the runtime takes its arity from the
  *   function's own `length`. The one exception is the method named `()` (the
- *   member `_model_()`, which the call form reaches), which takes its
+ *   member `_model_()`, which a call reaches), which takes its
  *   arguments as rest parameters and checks their count itself, since how
  *   many a call takes is a matter of the value called. This base class
  *   defines only `_model_type` and

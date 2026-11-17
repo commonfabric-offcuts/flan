@@ -5,57 +5,62 @@ import {
 } from '@this/error';
 import { IdentifierUtil, StringUtil } from '@this/util';
 
+import { Access } from '#p/Access';
 import { Construction } from '#p/Construction';
 import { LangValueParser } from '#p/LangValueParser';
 import { Part } from '#p/Part';
 import { Spread } from '#p/Spread';
-import { Step } from '#p/Step';
 import { Variable } from '#p/Variable';
 import { Environment } from '#x/Environment';
 
 /** @typedef {import('@this/lexer').Token} Token */
 
 /**
- * A parsed expression, per the manual's Flan page: a base, which is a variable
- * (an identifier naming a binding in the environment), a literal (a value in
- * Flan, which is FVAL1's with the broad tag forms, and with no format prefix),
- * a construction (a compound literal with expressions, `void` entries, or
- * spread entries inside it), or a parenthesized expression,
- * followed by zero or more steps, each `[<key>]`, `.<name>`,
- * `.<name>(<arguments>)`, or `(<arguments>)`, where the key and each argument
- * are expressions.
+ * A parsed expression, per the manual's Flan page: a variable (an identifier
+ * naming a binding in the environment), a literal (a value in Flan, which is
+ * FVAL1's with the broad tag forms, and with no format prefix), a
+ * construction (a compound literal with expressions, `void` entries, or
+ * spread entries inside it), or a parenthesized expression; or an expression
+ * followed by an accessor (`.<name>`), a method call
+ * (`.<name>(<arguments>)`), a bracket form (`[<key>]`), or a call
+ * (`(<arguments>)`), where the key and each argument are expressions. An
+ * instance holds the first of those, the grammar's `primary`, and the
+ * {@link Access}es which follow it, in order, each applying to the value of
+ * the expression before it, its receiver.
  * Evaluate it in an {@link Environment} with {@link #evaluate};
  * {@link #freeVariables} gives the names that environment must bind.
  */
 export class Expression {
   /**
-   * @type {Variable|BaseFabricValue|Construction|Expression} The base: a
-   * variable, a literal, a construction, or a parenthesized expression.
+   * @type {Variable|BaseFabricValue|Construction|Expression} The `primary`:
+   * a variable, a literal, a construction, or a parenthesized expression.
    */
-  #base;
+  #primary;
 
-  /** @type {ReadonlyArray<Step>} The steps. */
-  #steps;
+  /** @type {ReadonlyArray<Access>} What follows the `primary`, in order. */
+  #accesses;
 
   /**
    * Constructs an instance. Use {@link #parse} rather than calling this
    * directly.
    *
-   * @param {Variable|BaseFabricValue|Construction|Expression} base The base:
-   *   a variable, a literal, a construction, or a parenthesized expression.
-   * @param {Array<Step>} steps The steps.
+   * @param {Variable|BaseFabricValue|Construction|Expression} primary The
+   *   `primary`: a variable, a literal, a construction, or a parenthesized
+   *   expression.
+   * @param {Array<Access>} accesses What follows it, in order.
    */
-  constructor(base, steps) {
-    if (!(base instanceof Variable) && !(base instanceof BaseFabricValue)
-        && !(base instanceof Construction) && !(base instanceof Expression)) {
+  constructor(primary, accesses) {
+    if (!(primary instanceof Variable) && !(primary instanceof BaseFabricValue)
+        && !(primary instanceof Construction)
+        && !(primary instanceof Expression)) {
       throw FabrivalArgumentError.mustBe(
-        'base', 'Variable, BaseFabricValue, Construction, or Expression');
-    } else if (!steps.every((step) => step instanceof Step)) {
-      throw FabrivalArgumentError.mustBe('steps', 'Array<Step>');
+        'primary', 'Variable, BaseFabricValue, Construction, or Expression');
+    } else if (!accesses.every((access) => access instanceof Access)) {
+      throw FabrivalArgumentError.mustBe('accesses', 'Array<Access>');
     }
 
-    this.#base  = base;
-    this.#steps = Object.freeze([...steps]);
+    this.#primary  = primary;
+    this.#accesses = Object.freeze([...accesses]);
     Object.freeze(this);
   }
 
@@ -64,35 +69,35 @@ export class Expression {
   //
 
   /**
-   * @returns {Variable|BaseFabricValue|Construction|Expression} The base: a
-   * variable, a literal, a construction, or a parenthesized expression.
+   * @returns {Variable|BaseFabricValue|Construction|Expression} The
+   * `primary`: a variable, a literal, a construction, or a parenthesized
+   * expression.
    */
-  get base() {
-    return this.#base;
+  get primary() {
+    return this.#primary;
   }
 
   /**
    * @returns {ReadonlyArray<string>} The names of the variables this expression
-   * refers to, directly, inside parentheses, inside a construction, or in a
-   * step's arguments (a method's or a call's arguments, or a bracket step's
-   * key), each
-   * once, in order of first appearance; frozen. The environment it is
-   * evaluated in must bind them all.
+   * refers to, directly, inside parentheses, inside a construction, or in
+   * arguments (a method call's or a call's arguments, or a bracket form's
+   * key), each once, in order of first appearance; frozen. The environment
+   * it is evaluated in must bind them all.
    */
   get freeVariables() {
-    const base  = this.#base;
-    const names = new Set();
+    const primary = this.#primary;
+    const names   = new Set();
 
-    if (base instanceof Variable) {
-      names.add(base.name);
-    } else if (!(base instanceof BaseFabricValue)) {
-      for (const name of base.freeVariables) {
+    if (primary instanceof Variable) {
+      names.add(primary.name);
+    } else if (!(primary instanceof BaseFabricValue)) {
+      for (const name of primary.freeVariables) {
         names.add(name);
       }
     }
 
-    for (const step of this.#steps) {
-      for (const name of step.freeVariables) {
+    for (const access of this.#accesses) {
+      for (const name of access.freeVariables) {
         names.add(name);
       }
     }
@@ -102,60 +107,65 @@ export class Expression {
       : Object.freeze([...names]);
   }
 
-  /** @returns {number} The number of steps. */
-  get stepCount() {
-    return this.#steps.length;
+  /**
+   * @returns {number} The number of accessors, method calls, bracket forms,
+   * and calls which follow the `primary`.
+   */
+  get accessCount() {
+    return this.#accesses.length;
   }
 
   /**
-   * Evaluates this expression in the given environment: the base evaluates to
-   * the value bound to its name (a variable), to itself (a literal), to the
-   * value it builds (a construction, whose parts are evaluated in the same
-   * environment), or to its own result (a parenthesized expression), and the
-   * steps are applied to that in order. A getter step reads
-   * the like-named `_model_<name>` getter on the current value; a bracket step
-   * is a call of the method `[]` (the member `_model_[]`) with the key as its
-   * one argument; a method step calls the like-named `_model_<name>()` method
-   * with the step's arguments; a call step is a call of the method `()` (the
-   * member `_model_()`) with the step's arguments. The arguments of a
-   * bracket, method, or call step (any that is not a value) are evaluated
-   * first, left to right, in the same environment, and then the method is
-   * looked up and called. A value's class
-   * defines exactly the members for the accessors it supports, so a step
-   * whose member the value lacks is a runtime error here, and the value
-   * classes do the rest of the checking and throw the other runtime errors;
-   * this method also checks a method's argument count (against the member's
-   * declared arity; the method `()` checks its own) and reports which step
-   * failed.
+   * Evaluates this expression in the given environment: the `primary`
+   * evaluates to the value bound to its name (a variable), to itself (a
+   * literal), to the value it builds (a construction, whose parts are
+   * evaluated in the same environment), or to its own result (a
+   * parenthesized expression), and what follows it is applied to that in
+   * order, each to the result of the one before, its receiver. An accessor
+   * reads the like-named `_model_<name>` getter on the receiver; a bracket
+   * form is a call of the method `[]` (the member `_model_[]`) with the key
+   * as its one argument; a method call calls the like-named
+   * `_model_<name>()` method with its arguments; a call is a call of the
+   * method `()` (the member `_model_()`) with its arguments. The arguments
+   * of a bracket form, a method call, or a call (any that is not a value)
+   * are evaluated first, left to right, in the same environment, and then
+   * the method is looked up and called. A value's class defines exactly the
+   * members for the accessors and methods it supports, so one whose member
+   * the receiver lacks is a runtime error here, and the value classes do the
+   * rest of the checking and throw the other runtime errors; this method
+   * also checks a method's argument count (against the member's declared
+   * arity; the method `()` checks its own) and reports which accessor,
+   * method call, bracket form, or call failed.
    *
    * @param {Environment} env The environment, which must bind every name in
    *   {@link #freeVariables}.
    * @returns {BaseFabricValue} The result.
-   * @throws {FabrivalRuntimeError} Thrown if a variable is unbound or any step
-   *   cannot be applied.
+   * @throws {FabrivalRuntimeError} Thrown if a variable is unbound or
+   *   anything which follows the `primary` cannot be applied.
    */
   evaluate(env) {
     if (!(env instanceof Environment)) {
       throw FabrivalArgumentError.mustBe('env', 'Environment');
     }
 
-    const base  = this.#base;
+    const primary = this.#primary;
     let   current;
 
-    if (base instanceof Variable) {
-      current = env.lookup(base.name);
-    } else if (base instanceof BaseFabricValue) {
-      current = base;
+    if (primary instanceof Variable) {
+      current = env.lookup(primary.name);
+    } else if (primary instanceof BaseFabricValue) {
+      current = primary;
     } else {
-      current = base.evaluate(env);
+      current = primary.evaluate(env);
     }
 
-    for (const step of this.#steps) {
+    for (const access of this.#accesses) {
       try {
-        current = Expression.#applyStep(current, step, env);
+        current = Expression.#applyAccess(current, access, env);
       } catch (e) {
         if (e instanceof FabrivalRuntimeError) {
-          throw FabrivalRuntimeError.inStep(step.text, e);
+          throw FabrivalRuntimeError.inAccess(
+            access.kindName, access.text, e);
         }
         throw e;
       }
@@ -187,9 +197,9 @@ export class Expression {
   static parse(source, path = null) {
     const parser = new Expression.#Parser(source, path);
 
-    const { base, steps } = parser.parseExpression(false);
+    const { primary, accesses } = parser.parseExpression(false);
 
-    return new Expression(base, steps);
+    return new Expression(primary, accesses);
   }
 
   /**
@@ -214,9 +224,9 @@ export class Expression {
     parser.skipToExpression();
 
     for (;;) {
-      const { base, steps } = parser.parseExpression(true);
+      const { primary, accesses } = parser.parseExpression(true);
 
-      result.push(new Expression(base, steps));
+      result.push(new Expression(primary, accesses));
 
       if (!parser.consumeSeparator()) {
         return result;
@@ -225,68 +235,68 @@ export class Expression {
   }
 
   /**
-   * Applies one step to a value.
+   * Applies an accessor, a method call, a bracket form, or a call to a
+   * value, its receiver.
    *
-   * @param {BaseFabricValue} value The value.
-   * @param {Step} step The step.
-   * @param {Environment} env The environment, for the step's arguments.
+   * @param {BaseFabricValue} value The receiver.
+   * @param {Access} access What to apply.
+   * @param {Environment} env The environment, for the arguments.
    * @returns {BaseFabricValue} The result.
    */
-  static #applyStep(value, step, env) {
-    switch (step.kind) {
+  static #applyAccess(value, access, env) {
+    switch (access.kind) {
+      case 'accessor': {
+        return Expression.#applyAccessor(value, access.name);
+      }
+
       case 'bracket': {
-        return Expression.#applyIndex(value, step.keyValue(env));
+        return Expression.#applyIndex(value, access.keyValue(env));
       }
 
       case 'call': {
-        return Expression.#applyCall(value, step, step.argValues(env));
-      }
-
-      case 'getter': {
-        return Expression.#applyGetter(value, step.name);
+        return Expression.#applyCall(value, access, access.argValues(env));
       }
 
       case 'method': {
         return Expression.#applyMethod(
-          value, step, step.argValues(env));
+          value, access, access.argValues(env));
       }
     }
 
-    throw FabrivalArgumentError.mustBeOneOf('step.kind', Step.KINDS);
+    throw FabrivalArgumentError.mustBeOneOf('access.kind', Access.KINDS);
   }
 
   /**
-   * Applies a call step: a call of the method `()` with the step's
-   * arguments. A value class that supports the call form defines `_model_()`;
-   * one that does not simply lacks it, which this reports in words for the
-   * call form.
+   * Applies a call: a call of the method `()` with the call's arguments. A
+   * value class that supports calls defines `_model_()`; one that does not
+   * simply lacks it, which this reports in words for a call.
    *
-   * @param {BaseFabricValue} value The value.
-   * @param {Step} step The step.
+   * @param {BaseFabricValue} value The receiver.
+   * @param {Access} access The call.
    * @param {ReadonlyArray<BaseFabricValue>} args The values of its
-   *   arguments, as `Step.argValues()` gives them.
+   *   arguments, as `Access.argValues()` gives them.
    * @returns {BaseFabricValue} The result.
    */
-  static #applyCall(value, step, args) {
-    return Expression.#callMethod(value, Step.CALL_NAME, args,
+  static #applyCall(value, access, args) {
+    return Expression.#callMethod(value, Access.CALL_NAME, args,
       () => FabrivalRuntimeError.notCallable(value.typeName),
-      step.hasSpread ? step : null);
+      access.hasSpread ? access : null);
   }
 
   /**
-   * Applies a getter step.
+   * Applies an accessor.
    *
-   * @param {BaseFabricValue} value The value.
-   * @param {string} name The getter name.
+   * @param {BaseFabricValue} value The receiver.
+   * @param {string} name The accessor name.
    * @returns {BaseFabricValue} The result.
    */
-  static #applyGetter(value, name) {
+  static #applyAccessor(value, name) {
     const member = `_model_${name}`;
 
-    // A getter is a non-function member; a `_model_` function is a method,
-    // which the getter form does not reach.
+    // An accessor's member is not a function; a `_model_` function is a
+    // method, which an accessor does not reach.
     if (!(member in value) || (typeof value[member] === 'function')) {
-      throw FabrivalRuntimeError.unsupportedGetter(
+      throw FabrivalRuntimeError.unsupportedAccessor(
         Expression.#nameText(name), value.typeName);
     }
 
@@ -294,12 +304,12 @@ export class Expression {
   }
 
   /**
-   * Applies a bracket (key or index) step: a call of the method `[]` with the
-   * key as its one argument. A value class that supports the bracket form
+   * Applies a bracket form: a call of the method `[]` with the key or index
+   * as its one argument. A value class that supports the bracket form
    * defines `_model_[]`; one that does not simply lacks it, which this reports
    * in words for the bracket form.
    *
-   * @param {BaseFabricValue} value The value.
+   * @param {BaseFabricValue} value The receiver.
    * @param {BaseFabricValue} key The key or index.
    * @returns {BaseFabricValue} The result.
    */
@@ -309,23 +319,23 @@ export class Expression {
   }
 
   /**
-   * Applies a method step: checks that the value has the method and that the
-   * argument count matches its declared arity, then calls the value's
+   * Applies a method call: checks that the receiver has the method and that
+   * the argument count matches its declared arity, then calls the receiver's
    * `_model_<name>()`, which checks the arguments themselves.
    *
-   * @param {BaseFabricValue} value The value.
-   * @param {Step} step The step.
+   * @param {BaseFabricValue} value The receiver.
+   * @param {Access} access The method call.
    * @param {ReadonlyArray<BaseFabricValue>} args The values of its
-   *   arguments, as `Step.argValues()` gives them.
+   *   arguments, as `Access.argValues()` gives them.
    * @returns {BaseFabricValue} The result.
    */
-  static #applyMethod(value, step, args) {
-    const name = step.name;
+  static #applyMethod(value, access, args) {
+    const name = access.name;
 
     return Expression.#callMethod(value, name, args,
       () => FabrivalRuntimeError.unsupportedMethod(
         Expression.#nameText(name), value.typeName),
-      step.hasSpread ? step : null);
+      access.hasSpread ? access : null);
   }
 
   /**
@@ -346,38 +356,37 @@ export class Expression {
    * `_model_<name>` must be a function, and the argument count must match
    * its declared arity, except for the method `()`, which takes any number of
    * arguments and checks the count itself. With spreads among the arguments,
-   * the count is that
-   * of the arguments they stand for, which we compare with the arity before
-   * placing any spread's elements, so that an array of any length costs no
-   * more than a short one when the count is wrong.
+   * the count is that of the arguments they stand for, which we compare with
+   * the arity before placing any spread's elements, so that an array of any
+   * length costs no more than a short one when the count is wrong.
    *
-   * @param {BaseFabricValue} value The value.
+   * @param {BaseFabricValue} value The receiver.
    * @param {string} name The method name (any text; `[]` for the bracket
-   *   form, `()` for the call form).
+   *   form, `()` for a call).
    * @param {ReadonlyArray<BaseFabricValue>} args The arguments; or, with
-   *   `spreadStep`, the values of that step's arguments, a spread's being
-   *   its array.
+   *   `spreadAccess`, the values of its arguments, a spread's being its
+   *   array.
    * @param {() => FabrivalRuntimeError} missing Makes the error for a value
    *   whose type lacks the method.
-   * @param {?Step} [spreadStep] The step, if it has spreads among its
-   *   arguments; else `null`.
+   * @param {?Access} [spreadAccess] The method call or call, if it has
+   *   spreads among its arguments; else `null`.
    * @returns {BaseFabricValue} The result.
    */
-  static #callMethod(value, name, args, missing, spreadStep = null) {
+  static #callMethod(value, name, args, missing, spreadAccess = null) {
     const member = `_model_${name}`;
 
-    // A method is a function member; a `_model_` getter is not callable.
+    // A method is a function member; an accessor's member is not callable.
     if (!(member in value) || (typeof value[member] !== 'function')) {
       throw missing();
     }
 
     const method = value[member];
 
-    if (name !== Step.CALL_NAME) {
+    if (name !== Access.CALL_NAME) {
       const arity = method.length;
-      const count = (spreadStep === null)
+      const count = (spreadAccess === null)
         ? args.length
-        : spreadStep.spreadCount(args);
+        : spreadAccess.spreadCount(args);
 
       if (count !== arity) {
         throw FabrivalRuntimeError.methodArgumentCount(
@@ -386,15 +395,15 @@ export class Expression {
     }
 
     return method.apply(value,
-      (spreadStep === null) ? args : spreadStep.spreadValues(args));
+      (spreadAccess === null) ? args : spreadAccess.spreadValues(args));
   }
 
   /**
    * Parser for expression text. It is Flan's value parser
-   * ({@link LangValueParser}), so that a literal base can be parsed as a value
+   * ({@link LangValueParser}), so that a literal can be parsed as a value
    * with the same tokenizer over the same stream, with Flan's broad tag forms
    * and its constructions; and it reads the expressions inside a
-   * construction, and those of a step's arguments.
+   * construction, and those among arguments.
    */
   static #Parser = class Parser extends LangValueParser {
     // @defaultConstructor
@@ -407,11 +416,11 @@ export class Expression {
      * Parses one expression: through the end of the text; or, when in a
      * list, through the `;`, line break, or end of text that ends it; or,
      * when inside a delimiter, through the closing delimiter that ends it
-     * (the `)` of a parenthesized expression, the `]` of a bracket step's
+     * (the `)` of a parenthesized expression, the `]` of a bracket form's
      * key), or the `,` or the closing delimiter that ends it where a `,` ends
      * one too (among the entries of a compound literal, as an array element,
      * a record value, a hole count, or a spread's operand; and among a
-     * method's or a call's arguments). What ends it (the `;`, the line
+     * method call's or a call's arguments). What ends it (the `;`, the line
      * break, the `,`, or the closing delimiter) is left unconsumed.
      *
      * In a list, the tokenizer is in line mode (see `StatementTokenizer`)
@@ -426,26 +435,26 @@ export class Expression {
      *   a `;` or a line break may end.
      * @param {?string} [closer] What closing delimiter ends the expression
      *   (and makes the end of the text an error): `)` inside parentheses or
-     *   an argument list, `]` inside a bracket step, and among the entries of
+     *   an argument list, `]` inside a bracket form, and among the entries of
      *   a compound literal, the closing bracket of the literal (`]` or `}`);
      *   or `null` if none does.
      * @param {boolean} [commaEnds] Whether a `,` ends the expression too, as
-     *   it does among the entries of a compound literal and among a method's
-     *   or a call's arguments.
+     *   it does among the entries of a compound literal and among a method
+     *   call's or a call's arguments.
      * @param {?(Variable|BaseFabricValue|Construction|Expression)}
-     *   [givenBase] The base, if it has been read already, in which case the
-     *   steps are read from the next token.
-     * @returns {{ base: Variable|BaseFabricValue|Construction|Expression,
-     *   steps: Array<Step> }} The base and the steps.
+     *   [givenPrimary] The `primary`, if it has been read already, in which
+     *   case what follows it is read from the next token.
+     * @returns {{ primary: Variable|BaseFabricValue|Construction|Expression,
+     *   accesses: Array<Access> }} The `primary` and what follows it.
      */
     parseExpression(inList, closer = null, commaEnds = false,
-        givenBase = null) {
+        givenPrimary = null) {
       if (inList) {
         this._prot_endAtLineBreaks();
       }
 
-      const base  = givenBase ?? this.#parseBase();
-      const steps = [];
+      const primary  = givenPrimary ?? this.#parsePrimary();
+      const accesses = [];
 
       for (;;) {
         if (inList) {
@@ -457,7 +466,7 @@ export class Expression {
         if ((inList && next.isPunctuation(';'))
             || ((closer !== null) && next.isPunctuation(closer))
             || (commaEnds && next.isPunctuation(','))) {
-          return { base, steps };
+          return { primary, accesses };
         }
 
         const mark  = this._prot_mark();
@@ -467,26 +476,27 @@ export class Expression {
           mark.release();
           if (closer !== null) {
             throw this._prot_mismatch(token,
-              Parser.#stepEnds(inList, closer, commaEnds));
+              Parser.#expressionEnds(inList, closer, commaEnds));
           }
-          return { base, steps };
+          return { primary, accesses };
         } else if (token.isPunctuation('[')) {
           const key = this.#parseKey();
-          steps.push(Step.bracket(mark.textSince().trim(), key));
+          accesses.push(Access.bracket(mark.textSince().trim(), key));
         } else if (token.isPunctuation('.')) {
           const name = this.#parseName();
           if (this._prot_consumePunctuation('(') !== null) {
             const args = this.#parseArguments('methodArgument');
-            steps.push(Step.method(mark.textSince().trim(), name, args));
+            accesses.push(
+              Access.method(mark.textSince().trim(), name, args));
           } else {
-            steps.push(Step.getter(mark.textSince().trim(), name));
+            accesses.push(Access.accessor(mark.textSince().trim(), name));
           }
         } else if (token.isPunctuation('(')) {
           const args = this.#parseArguments('callArgument');
-          steps.push(Step.call(mark.textSince().trim(), args));
+          accesses.push(Access.call(mark.textSince().trim(), args));
         } else {
           throw this._prot_mismatch(token,
-            Parser.#stepEnds(inList, closer, commaEnds));
+            Parser.#expressionEnds(inList, closer, commaEnds));
         }
       }
     }
@@ -522,9 +532,9 @@ export class Expression {
      * @returns {Expression} The expression.
      */
     _impl_parseExpression() {
-      const { base, steps } = this.parseExpression(false, ')');
+      const { primary, accesses } = this.parseExpression(false, ')');
 
-      return new Expression(base, steps);
+      return new Expression(primary, accesses);
     }
 
     /**
@@ -533,15 +543,15 @@ export class Expression {
      *
      * @override
      * @param {string} closer The closing bracket of the literal: `]` or `}`.
-     * @param {?(BaseFabricValue|Construction|Expression)} [givenBase] The
-     *   base, if it has been read already.
+     * @param {?(BaseFabricValue|Construction|Expression)} [givenPrimary] The
+     *   `primary`, if it has been read already.
      * @returns {Expression} The expression.
      */
-    _impl_parseEntryExpression(closer, givenBase = null) {
-      const { base, steps } =
-        this.parseExpression(false, closer, true, givenBase);
+    _impl_parseEntryExpression(closer, givenPrimary = null) {
+      const { primary, accesses } =
+        this.parseExpression(false, closer, true, givenPrimary);
 
-      return new Expression(base, steps);
+      return new Expression(primary, accesses);
     }
 
     /**
@@ -573,7 +583,7 @@ export class Expression {
     }
 
     /**
-     * Parses the base of an expression: a variable, a literal (or a
+     * Parses the `primary` of an expression: a variable, a literal (or a
      * construction), or a parenthesized expression. The one token of
      * lookahead decides which: a word is a literal if the value syntax
      * reserves it (`true`, `null`, and so on; `void` too, though it is not a
@@ -585,20 +595,22 @@ export class Expression {
      * which is a construction if it has expressions inside it. A
      * format prefix is not allowed on a literal here.
      *
-     * @returns {Variable|BaseFabricValue|Construction|Expression} The base.
+     * @returns {Variable|BaseFabricValue|Construction|Expression} The
+     *   `primary`.
      */
-    #parseBase() {
-      return this.#baseFrom(this._prot_next());
+    #parsePrimary() {
+      return this.#primaryFrom(this._prot_next());
     }
 
     /**
-     * Parses the base of an expression whose first token has been read, as
-     * {@link #parseBase} does.
+     * Parses the `primary` of an expression whose first token has been read,
+     * as {@link #parsePrimary} does.
      *
      * @param {Token} token The first token.
-     * @returns {Variable|BaseFabricValue|Construction|Expression} The base.
+     * @returns {Variable|BaseFabricValue|Construction|Expression} The
+     *   `primary`.
      */
-    #baseFrom(token) {
+    #primaryFrom(token) {
       const what = 'a variable or a literal';
 
       switch (token.kind) {
@@ -641,20 +653,20 @@ export class Expression {
     }
 
     /**
-     * Parses one argument of a step, through what ends it: an expression, a
-     * base and its steps, then the `,` or the closing delimiter after it, which
-     * is consumed. One which is a literal with no steps is that literal itself,
-     * a value or a construction, which applying the step uses as is (a value)
-     * or evaluates (a construction), as at a value position of a compound
-     * literal; any other is a {@link Part} at the given position. Among a
-     * method's or a call's arguments (where a `,` ends one), an argument may
-     * also be a
-     * {@link Spread}, `...` and an expression; in a bracket step, a `...` is a
-     * syntax error of its own.
+     * Parses one argument, through what ends it: an expression, then the `,`
+     * or the closing delimiter after it, which is consumed. One which is a
+     * literal with nothing applied to it is that literal itself, a value or a
+     * construction, which is used as is (a value) or evaluated (a
+     * construction), as at a value position of a compound literal; any other
+     * is a {@link Part} at the given position. Among a method call's or a
+     * call's arguments (where a `,` ends one), an argument may also be a
+     * {@link Spread}, `...` and an expression; in a bracket form, a `...` is
+     * a syntax error of its own.
      *
      * @param {Array<BaseFabricValue|Construction|Part|Spread>} args The
      *   arguments so far, to which this one is added.
-     * @param {string} closer The closing delimiter of the step: `)` or `]`.
+     * @param {string} closer The closing delimiter of the argument list or
+     *   the bracket form: `)` or `]`.
      * @param {boolean} commaEnds Whether a `,` ends the argument too.
      * @param {string} position The position: `methodArgument`,
      *   `callArgument`, or `bracketKey`.
@@ -671,48 +683,53 @@ export class Expression {
 
       if (token.isPunctuation('...')) {
         if (!commaEnds) {
-          // A bracket step holds one expression.
-          throw FabrivalSyntaxError.spreadInBracketStep(token.location);
+          // A bracket form holds one expression.
+          throw FabrivalSyntaxError.spreadInBracketForm(token.location);
         }
 
-        const { base, steps } = this.parseExpression(false, closer, true);
+        const { primary, accesses } =
+          this.parseExpression(false, closer, true);
 
         args.push(new Spread('argument', mark.textSince().trimEnd(),
-          new Expression(base, steps)));
+          new Expression(primary, accesses)));
 
         // The expression ended at a `,` or the closing delimiter.
         return this._prot_next().isPunctuation(closer);
       }
 
-      const base = this.#baseFrom(token);
+      const primary = this.#primaryFrom(token);
 
-      if ((base instanceof BaseFabricValue) || (base instanceof Construction)) {
+      if ((primary instanceof BaseFabricValue)
+          || (primary instanceof Construction)) {
         // A literal: if what ends the argument follows it, the literal is the
         // argument.
         const next = this._prot_next();
 
         if (next.isPunctuation(closer)) {
           mark.release();
-          args.push(base);
+          args.push(primary);
           return true;
         } else if (commaEnds && next.isPunctuation(',')) {
           mark.release();
-          args.push(base);
+          args.push(primary);
           return false;
         }
 
-        // Steps follow, which the expression grammar reads from that token.
+        // More of the expression follows, which the expression grammar reads
+        // from that token.
         this._prot_stream.resetToken();
       }
 
-      const { steps } = this.parseExpression(false, closer, commaEnds, base);
-      const text      = mark.textSince().trimEnd();
+      const { accesses } =
+        this.parseExpression(false, closer, commaEnds, primary);
+      const text         = mark.textSince().trimEnd();
 
-      // A parenthesized expression with no steps after it is the argument's
+      // A parenthesized expression with nothing after it is the argument's
       // expression as it stands.
-      const expression = ((steps.length === 0) && (base instanceof Expression))
-        ? base
-        : new Expression(base, steps);
+      const expression =
+        ((accesses.length === 0) && (primary instanceof Expression))
+          ? primary
+          : new Expression(primary, accesses);
 
       args.push(new Part(position, text, expression));
 
@@ -721,7 +738,7 @@ export class Expression {
     }
 
     /**
-     * Parses a method's or a call's argument list, after the `(`, through
+     * Parses a method call's or a call's argument list, after the `(`, through
      * the `)`. Each argument is an expression or a spread (see
      * {@link #parseArgumentInto}), which a `,` or the `)` ends.
      *
@@ -745,7 +762,7 @@ export class Expression {
     }
 
     /**
-     * Parses a bracket step's key, after the `[`, through the `]`: the one
+     * Parses a bracket form's key, after the `[`, through the `]`: the one
      * argument of the method `[]`, which the bracket form calls, read as a
      * method's argument is (see {@link #parseArgumentInto}).
      *
@@ -784,7 +801,7 @@ export class Expression {
     }
 
     /**
-     * Describes what may follow a step, for error messages.
+     * Describes what may follow an expression, for error messages.
      *
      * @param {boolean} inList Whether a `;` may end the expression.
      * @param {?string} closer What closing delimiter ends the expression, as
@@ -792,7 +809,7 @@ export class Expression {
      * @param {boolean} commaEnds Whether a `,` ends the expression too.
      * @returns {string} The description.
      */
-    static #stepEnds(inList, closer, commaEnds) {
+    static #expressionEnds(inList, closer, commaEnds) {
       if (commaEnds) {
         return `\`[\`, \`.\`, \`(\`, \`,\`, or \`${closer}\``;
       } else if (closer !== null) {

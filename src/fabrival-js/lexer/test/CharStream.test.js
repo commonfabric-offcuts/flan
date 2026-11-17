@@ -259,7 +259,7 @@ describe('CharStream over a chunk source', () => {
       const chunky  = compact(Fval1Parser.parseOne(chunkySource(text)));
       expect(chunky).toBe(whole);
     }
-    expect(Expression.parse(chunkySource('value [ 1 ] . length')).stepCount).toBe(2);
+    expect(Expression.parse(chunkySource('value [ 1 ] . length')).accessCount).toBe(2);
   });
 
   test('peeks and resets across chunk boundaries', () => {

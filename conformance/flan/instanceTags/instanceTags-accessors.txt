@@ -13,7 +13,7 @@ value-1.flan:
 #"Abc" [1, 2]
 --
 
-value-1-steps.flan:
+value-1-parts.flan:
 #"Abc" [1, 2].type;
 #"Abc" [1, 2].tag;
 #"Abc" [1, 2].payload.type;
@@ -21,7 +21,7 @@ value-1-steps.flan:
 #"Abc" [1, 2].payload[1]
 --
 
-$ fvi --no-read --write-format=compact --load-from=value-1-steps.flan
+$ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
 @instance
 @Abc
 @array
@@ -44,13 +44,13 @@ value-2.flan:
 #""(1)
 --
 
-value-2-steps.flan:
+value-2-parts.flan:
 #""(1).type;
 #""(1).tag;
 #""(1).payload
 --
 
-$ fvi --no-read --write-format=compact --load-from=value-2-steps.flan
+$ fvi --no-read --write-format=compact --load-from=value-2-parts.flan
 @instance
 @""
 1
@@ -71,14 +71,14 @@ value-3.flan:
 #"widget"(null)
 --
 
-value-3-steps.flan:
+value-3-parts.flan:
 #"widget"(null).type;
 #"widget"(null).tag;
 #"widget"(null).tag.string;
 #"widget"(null).payload
 --
 
-$ fvi --no-read --write-format=compact --load-from=value-3-steps.flan
+$ fvi --no-read --write-format=compact --load-from=value-3-parts.flan
 @instance
 @widget
 "widget"

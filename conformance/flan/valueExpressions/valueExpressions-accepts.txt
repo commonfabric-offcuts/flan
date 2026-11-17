@@ -1,9 +1,9 @@
 #
 # Expressions written as they stand at the value positions of a compound
 # literal: an array element, a record value, and a hole count each take an
-# expression, a base and its steps, as a parenthesized expression does, and
-# mean what the parenthesized expression means. A literal with one that is
-# anything other than a literal value with no steps is a construction.
+# expression, as a parenthesized expression does, and mean what the
+# parenthesized expression means. A literal with one that is anything other
+# than a literal value by itself is a construction.
 #
 
 value.fval:
@@ -11,7 +11,8 @@ value.fval:
 --
 
 #
-# Array elements: variables, steps, and literal bases with steps.
+# Array elements: variables, accessors and bracket forms on them, and
+# literals with those applied.
 #
 
 $ fvi --write-format=compact \
@@ -52,7 +53,8 @@ $ fvi --write-format=compact '{ n: "abc".length, a: [1][0] }' < value.fval
 
 #
 # A parenthesized expression is an expression like any other, so the two forms
-# mean the same, and a parenthesized base may take steps.
+# mean the same, and a parenthesized expression may have an accessor or a
+# bracket form applied.
 #
 
 $ fvi --write-format=compact \
@@ -97,7 +99,7 @@ $ fvi --write-format=compact \
 --
 
 #
-# Literal values with no steps make a literal value, not a construction: a
+# Literal values by themselves make a literal value, not a construction: a
 # repeated key in one is a syntax error, and a construction may repeat a key.
 #
 

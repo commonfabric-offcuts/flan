@@ -1,0 +1,32 @@
+#
+# Programs for checking the change that names what a runtime error's context
+# is: an accessor, a method call, a bracket form, or a call. The expected
+# differences are in `formContexts.txt` beside this file. The first is a
+# control; then an accessor, a method call, a bracket form, and a call which
+# fail on most values, each alone, then one inside another's argument or key
+# and inside a construction; then a method call written with whitespace and
+# with a quoted name; then a spread in a bracket form, a syntax error whose
+# message changes.
+#
+
+value.type
+
+value.florp
+
+value.florp(1)
+
+value[0]
+
+value(1)
+
+value.hash(value[0])
+
+value[value.florp]
+
+[value.florp, value[0]]
+
+value . hash ( 1 )
+
+value."[]"(0, 1)
+
+value[...value]

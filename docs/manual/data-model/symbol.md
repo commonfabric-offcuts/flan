@@ -88,8 +88,8 @@ A symbol literal in a program is FVAL1's, a single token.
 
 Because an unquoted symbol is a token whose name takes in each `.` that an
 identifier follows, `@sym.string` is the one symbol whose string is
-`sym.string`, not the step `.string` applied to `@sym`. To apply a step to a
-symbol literal, parenthesize it:
+`sym.string`, not the accessor `.string` applied to `@sym`. To apply an
+accessor to a symbol literal, parenthesize it:
 
 ```
 $ fvi --no-read '(@sym).string; @sym.string'
@@ -113,7 +113,7 @@ $ fvi 'value.string' <<<'@florp'
 "florp"
 ```
 
-A symbol has no `.length`, `.size`, or bracket access; use `.string` and then
+A symbol has no `.length`, `.size`, or bracket form; use `.string` and then
 access the resulting string.
 
 ## References

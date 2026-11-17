@@ -63,34 +63,34 @@ exit 1
 $ fvi --no-read 'iota().hash(@fid1)'
 --
 stderr:
-fvi: In step `.hash(@fid1)`: Cannot hash a value of type `iota` with `fid1`.
+fvi: In method call `.hash(@fid1)`: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'iota.hash(@fid1)'
 --
 stderr:
-fvi: In step `.hash(@fid1)`: Cannot hash a value of type `function` with `fid1`.
+fvi: In method call `.hash(@fid1)`: Cannot hash a value of type `function` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read '[1, { a: [iota()] }].hash(@fid1)'
 --
 stderr:
-fvi: In step `.hash(@fid1)`: Cannot hash a value of type `iota` with `fid1`.
+fvi: In method call `.hash(@fid1)`: Cannot hash a value of type `iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read '#T@1(iota).hash(@fid1)'
 --
 stderr:
-fvi: In step `.hash(@fid1)`: Cannot hash a value of type `function` with `fid1`.
+fvi: In method call `.hash(@fid1)`: Cannot hash a value of type `function` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'iota().hash(@sha256)'
 --
 stderr:
-fvi: In step `.hash(@sha256)`: Cannot hash a value of type `iota` with `sha256`.
+fvi: In method call `.hash(@sha256)`: Cannot hash a value of type `iota` with `sha256`.
 --
 exit 1

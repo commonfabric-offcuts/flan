@@ -60,13 +60,13 @@ string.fval:
 $ fvi 'value.hash(@sha256)' < string.fval
 --
 stderr:
-fvi: stdin: In step `.hash(@sha256)`: Cannot hash a value of type `string` with `sha256`.
+fvi: stdin: In method call `.hash(@sha256)`: Cannot hash a value of type `string` with `sha256`.
 --
 exit 1
 
 $ fvi 'value.hash(@sha256).hash(@sha256)' < abc.fval
 --
 stderr:
-fvi: stdin: In step `.hash(@sha256)`: Cannot hash a value of type `hash` with `sha256`.
+fvi: stdin: In method call `.hash(@sha256)`: Cannot hash a value of type `hash` with `sha256`.
 --
 exit 1

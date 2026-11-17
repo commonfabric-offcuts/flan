@@ -355,7 +355,7 @@ $ fvi --no-read --write-format=compact '"漢字".displayWidth
 ```
 
 A runtime error in this mode is reported without a source name, since there
-is none: ``fvi: In step `<step>`: <message>``, or ``fvi: In <part> `<text>`:
+is none: ``fvi: In <form> `<text>`: <message>``, or ``fvi: In <part> `<text>`:
 <message>`` for one in an expression of a construction.
 
 ### Reading FVJ1
@@ -432,8 +432,8 @@ Any other variable in the expression list is a usage error, ``Unbound variable:
 `<name>`.``, naming the first such variable in the order written and found
 before any input is read. Passing no expression argument is the same as just
 passing `value`, which is why the examples above simply echo their input back in
-canonical form. Flan itself (variables, literals, the bracket, getter, and
-method steps, and what each yields) is specified in the
+canonical form. Flan itself (variables, literals, accessors, method calls,
+bracket forms, and calls, and what each yields) is specified in the
 [Flan](../flan/README.md) page, and each type's page in the
 [data model](../data-model/README.md) chapter lists the accessors that apply
 to that type.
@@ -457,8 +457,8 @@ the expression and then its arguments, even if it begins with `--`. (Only
 arguments beginning with `--` are options, so a negative number such as
 `(-42).type` needs no `--`; it is there for shell users who expect it.)
 
-An expression that fails on a value (a missing key, an index out of range, a
-getter the value doesn't support) is an error for that value, and processing
+An expression that fails on a value (a missing key, an index out of range, an
+accessor the value doesn't support) is an error for that value, and processing
 stops there: with a list, the results of the expressions before it in the list
 are written, and nothing after. An expression list that does not parse, in any
 of its expressions, is a usage error, found before any input is read.
@@ -467,7 +467,7 @@ of its expressions, is a usage error, found before any input is read.
 $ fvi 'value[0]' <<<$'[1]\n[2]\n[]\n[4]'
 1
 2
-fvi: stdin: In step `[0]`: Index 0 out of range (length 0).
+fvi: stdin: In bracket form `[0]`: Index 0 out of range (length 0).
 ```
 
 ### Loading the program from a file
@@ -860,14 +860,15 @@ expression that cannot be evaluated) is reported as one line on stderr:
 
 ```
 fvi: <source>:<line>:<column>: <message>     (a syntax error)
-fvi: <source>: In step `<step>`: <message>   (a runtime error)
+fvi: <source>: In <form> `<text>`: <message>   (a runtime error)
 ```
 
 `<source>` names the input: `stdin`, the path given to `--read-from`, or
 `--read-value #<N>` for the N-th `--read-value` option; with `--no-read` there
-is no source, and the runtime-error form is `fvi: In step ...` with no
-`<source>:` part. A runtime error in an expression of a construction begins
-``In <part> `<text>`:`` where the other begins ``In step `<step>`:``. The
+is no source, and the runtime-error form is `fvi: In <form> ...` with no
+`<source>:` part. `<form>` is `accessor`, `method call`, `bracket form`, or
+`call`. A runtime error in an expression of a construction begins
+``In <part> `<text>`:`` where the other begins ``In <form> `<text>`:``. The
 rest is the error's message, which the manual's [errors page](../flan/errors.md)
 specifies exactly, so every implementation of `fvi` reports the same text. An
 expression that does not parse is reported as a usage error, `fvi: Invalid

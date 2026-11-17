@@ -94,6 +94,6 @@ $ fvi --no-read '1; [1][5]; 2'
 1
 --
 stderr:
-fvi: In step `[5]`: Index 5 out of range (length 1).
+fvi: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1

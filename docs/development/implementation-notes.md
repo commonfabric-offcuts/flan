@@ -193,7 +193,7 @@ Lexical points worth knowing when writing another implementation:
   place is keyed by the token's position, so a peek and the read after it
   scan the token alike, and it lasts for that one token: the value after a
   key's `:` is read as usual. Elsewhere a `.` after a word is its own token,
-  an expression's getter step.
+  as in an expression's accessor.
 * A keyword followed directly by word characters (`truefalse`, `true_`) is one
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is

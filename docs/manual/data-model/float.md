@@ -118,9 +118,10 @@ $ fvi <<<'-0.0'
 
 A float literal in a program is FVAL1's, a single token.
 
-Because a float is a token, a float literal followed by a getter needs care.
-`1.5.type` is not a step on `1.5` but a single (invalid) number token, as is
-`1.type`, since `1.` is itself a float. To apply a step to a number literal,
+Because a float is a token, a float literal followed by an accessor needs
+care. `1.5.type` is not an accessor on `1.5` but a single (invalid) number
+token, as is `1.type`, since `1.` is itself a float. To apply an accessor to
+a number literal,
 parenthesize it, `(1.5).type`, or put whitespace before the `.`,
 `1.5 .type`.
 

@@ -189,7 +189,7 @@ $ fvi 'value.value.type' <<<'#quant[epochDay: 7.]'
 @float
 ```
 
-A `quant` has no `.length`, `.size`, `.tag`, `.payload`, or bracket access.
+A `quant` has no `.length`, `.size`, `.tag`, `.payload`, or bracket form.
 
 ## References
 

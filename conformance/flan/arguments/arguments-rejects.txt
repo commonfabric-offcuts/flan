@@ -1,11 +1,12 @@
 #
-# Step arguments that are syntax errors. An argument begins as any expression
-# does, or, among a method's arguments, as a spread, so what can begin neither
-# is the error for the start of an expression: a missing argument, a trailing
-# comma, a spread with no expression. A bracket step holds one expression, and
-# a spread there is an error of its own. `void` is no value. After an
-# argument, only a step, or what ends it (a `,` or the `)` among a method's
-# arguments, the `]` in brackets), may follow.
+# Arguments and keys that are syntax errors. An argument begins as any
+# expression does, or, among a method's arguments, as a spread, so what can
+# begin neither is the error for the start of an expression: a missing argument,
+# a trailing comma, a spread with no expression. A bracket form holds one
+# expression, and a spread there is an error of its own. `void` is no value.
+# After an argument, only more of its expression (`[`, `.`, or `(`), or what
+# ends it (a `,` or the `)` among a method call's arguments, the `]` in
+# brackets), may follow.
 #
 
 null.fval:
@@ -15,7 +16,7 @@ null
 $ fvi 'value[...value]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: A bracket step holds one expression, not a spread; write a spread argument in the method form, `."[]"(...)`.
+fvi: Invalid expression: 1:7: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."[]"(...)`.
 Try `fvi --help`.
 --
 exit 2
@@ -79,7 +80,7 @@ exit 2
 $ fvi 'value[...[0]]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: A bracket step holds one expression, not a spread; write a spread argument in the method form, `."[]"(...)`.
+fvi: Invalid expression: 1:7: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."[]"(...)`.
 Try `fvi --help`.
 --
 exit 2

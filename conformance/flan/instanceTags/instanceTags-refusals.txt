@@ -176,14 +176,14 @@ nested.flan:
 [ #a.b.c@2(1), #"a..b"(5) ]
 --
 
-nested-steps.flan:
+nested-parts.flan:
 [ #a.b.c@2(1), #"a..b"(5) ][0];
 [ #a.b.c@2(1), #"a..b"(5) ][1].tag;
 [ #a.b.c@2(1), #"a..b"(5) ][1].payload;
 [ #a.b.c@2(1), #"a..b"(5) ]
 --
 
-$ fvi --no-read --write-format=compact --load-from=nested-steps.flan
+$ fvi --no-read --write-format=compact --load-from=nested-parts.flan
 #a.b.c@2(1)
 @"a..b"
 5

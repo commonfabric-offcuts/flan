@@ -1,7 +1,7 @@
 #
-# A literal of every type as the base of an expression, with and without
-# steps, and a list mixing literals and `value`. A literal is evaluated once
-# per value read, like any expression.
+# A literal of every type as an expression, by itself and with accessors and
+# bracket forms applied, and a list mixing literals and `value`. A literal is
+# evaluated once per value read, like any expression.
 #
 
 null.fval:
@@ -39,7 +39,7 @@ $ fvi --write-format=compact '[1, 2]; { a: 1 }; #T@1(2); #0x [0102]; #base64 [x:
 --
 
 #
-# With steps.
+# With accessors and bracket forms applied.
 #
 $ fvi --write-format=compact '[1, 2, 3].length; "漢字".displayWidth; { a: [1] }["a"][0]; #T@1 { x: 2 }.payload["x"]' < null.fval
 3
@@ -49,8 +49,8 @@ $ fvi --write-format=compact '[1, 2, 3].length; "漢字".displayWidth; { a: [1] 
 --
 
 #
-# After an instance's payload, steps apply to the instance, whichever form
-# the payload takes.
+# After an instance's payload, an accessor applies to the instance, whichever
+# form the payload takes.
 #
 $ fvi --write-format=compact \
   '#T@1 [1, 2].payload[1]; #T@1(1).tag; #T@1 { x: 2 }.payload; #T@1(@a).payload' \
@@ -64,7 +64,7 @@ $ fvi --write-format=compact \
 $ fvi --write-format=compact '#T@1 [1, 2][0]' < null.fval
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `instance`.
+fvi: stdin: In bracket form `[0]`: Cannot index a value of type `instance`.
 --
 exit 1
 
@@ -88,8 +88,8 @@ $ fvi --write-format=compact '#0x [0102].hash(@fid1); [1].hash(@fid1); #base64 [
 --
 
 #
-# A number followed by a getter needs whitespace before the `.`, since `1.`
-# is a float; a bracket step does not.
+# A number followed by an accessor needs whitespace before the `.`, since
+# `1.` is a float; a bracket form does not.
 #
 $ fvi --write-format=compact '1 .type; 1.5 .type; 1. .type; -42 .type' < null.fval
 @int
@@ -110,7 +110,7 @@ $ fvi --write-format=compact '1.7976931348623157e308; 5e-324; 0.000e-400' < null
 $ fvi --write-format=compact '1[0]' < null.fval
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `int`.
+fvi: stdin: In bracket form `[0]`: Cannot index a value of type `int`.
 --
 exit 1
 
@@ -146,11 +146,12 @@ $ fvi --write-format=compact '[1, 2].length' < empty.fval
 --
 
 #
-# A runtime error in a step on a literal reports as usual.
+# A runtime error in a bracket form or an accessor on a literal reports as
+# usual.
 #
 $ fvi '[1][5]' < null.fval
 --
 stderr:
-fvi: stdin: In step `[5]`: Index 5 out of range (length 1).
+fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 1).
 --
 exit 1

@@ -1,5 +1,5 @@
 #
-# The call form, `f(arguments)`: a call of the method named `()`, which a
+# A call, `f(arguments)`: a call of the method named `()`, which a
 # function has. The cases call the built-in function `iota`, which takes no
 # arguments, and show each result in the `debug` form.
 #
@@ -37,7 +37,8 @@ $ fvi --no-read --write-format=debug:compact 'iota(...[], ...[])'
 --
 
 #
-# A call is a step like any other: steps follow it, and it follows them.
+# A call applies to any expression, and accessors, bracket forms, and other
+# calls apply to a call.
 #
 
 $ fvi --no-read --write-format=debug:compact 'iota().sequence; iota().type'
@@ -94,141 +95,141 @@ $ fvi --no-read --write-format=debug:compact --load-from=inBrackets.flan
 $ fvi --no-read 'iota(1)'
 --
 stderr:
-fvi: In step `(1)`: Function `iota` takes 0 arguments; got 1.
+fvi: In call `(1)`: Function `iota` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi --no-read 'iota( 1, 2 )'
 --
 stderr:
-fvi: In step `( 1, 2 )`: Function `iota` takes 0 arguments; got 2.
+fvi: In call `( 1, 2 )`: Function `iota` takes 0 arguments; got 2.
 --
 exit 1
 
 $ fvi --no-read 'iota(...[1, 2, 3])'
 --
 stderr:
-fvi: In step `(...[1, 2, 3])`: Function `iota` takes 0 arguments; got 3.
+fvi: In call `(...[1, 2, 3])`: Function `iota` takes 0 arguments; got 3.
 --
 exit 1
 
 $ fvi --no-read 'iota."()"(1)'
 --
 stderr:
-fvi: In step `."()"(1)`: Function `iota` takes 0 arguments; got 1.
+fvi: In method call `."()"(1)`: Function `iota` takes 0 arguments; got 1.
 --
 exit 1
 
 $ fvi 'iota(...value, 4)' < value.fval
 --
 stderr:
-fvi: stdin: In step `(...value, 4)`: Function `iota` takes 0 arguments; got 4.
+fvi: stdin: In call `(...value, 4)`: Function `iota` takes 0 arguments; got 4.
 --
 exit 1
 
 #
-# A value which is not a function has no call form.
+# A value which is not a function cannot be called.
 #
 
 $ fvi 'value()' < value.fval
 --
 stderr:
-fvi: stdin: In step `()`: Cannot call a value of type `array`.
+fvi: stdin: In call `()`: Cannot call a value of type `array`.
 --
 exit 1
 
 $ fvi 'value[0](1)' < value.fval
 --
 stderr:
-fvi: stdin: In step `(1)`: Cannot call a value of type `int`.
+fvi: stdin: In call `(1)`: Cannot call a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '"f"(1)'
 --
 stderr:
-fvi: In step `(1)`: Cannot call a value of type `string`.
+fvi: In call `(1)`: Cannot call a value of type `string`.
 --
 exit 1
 
 $ fvi --no-read 'iota()()'
 --
 stderr:
-fvi: In step `()`: Cannot call a value of type `iota`.
+fvi: In call `()`: Cannot call a value of type `iota`.
 --
 exit 1
 
 $ fvi --no-read '#T@1(1)(2)'
 --
 stderr:
-fvi: In step `(2)`: Cannot call a value of type `instance`.
+fvi: In call `(2)`: Cannot call a value of type `instance`.
 --
 exit 1
 
 $ fvi --no-read '{ f: 1 }["f"]()'
 --
 stderr:
-fvi: In step `()`: Cannot call a value of type `int`.
+fvi: In call `()`: Cannot call a value of type `int`.
 --
 exit 1
 
 $ fvi 'value."()"()' < value.fval
 --
 stderr:
-fvi: stdin: In step `."()"()`: Cannot call `."()"()` on a value of type `array`.
+fvi: stdin: In method call `."()"()`: Cannot call `."()"()` on a value of type `array`.
 --
 exit 1
 
 #
 # The arguments are evaluated before the call is checked, so an error in one
-# is reported first, wrapped in the step's.
+# is reported first, within the call's context.
 #
 
 $ fvi 'value(value[5])' < value.fval
 --
 stderr:
-fvi: stdin: In step `(value[5])`: In call argument `value[5]`: In step `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In call `(value[5])`: In call argument `value[5]`: In bracket form `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
 $ fvi 'iota((value[5]), 1)' < value.fval
 --
 stderr:
-fvi: stdin: In step `((value[5]), 1)`: In call argument `(value[5])`: In step `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In call `((value[5]), 1)`: In call argument `(value[5])`: In bracket form `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
 $ fvi 'iota([value[5]])' < value.fval
 --
 stderr:
-fvi: stdin: In step `([value[5]])`: In array element `value[5]`: In step `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In call `([value[5]])`: In array element `value[5]`: In bracket form `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
 $ fvi 'iota(...value[5])' < value.fval
 --
 stderr:
-fvi: stdin: In step `(...value[5])`: In argument spread `...value[5]`: In step `[5]`: Index 5 out of range (length 3).
+fvi: stdin: In call `(...value[5])`: In argument spread `...value[5]`: In bracket form `[5]`: Index 5 out of range (length 3).
 --
 exit 1
 
 $ fvi 'iota(...1)' < value.fval
 --
 stderr:
-fvi: stdin: In step `(...1)`: In argument spread `...1`: Argument spread must be a value of type `array`; got `int`.
+fvi: stdin: In call `(...1)`: In argument spread `...1`: Argument spread must be a value of type `array`; got `int`.
 --
 exit 1
 
 $ fvi 'iota(...[1, void])' < value.fval
 --
 stderr:
-fvi: stdin: In step `(...[1, void])`: In argument spread `...[1, void]`: Argument spread must not have holes; index 1 is a hole.
+fvi: stdin: In call `(...[1, void])`: In argument spread `...[1, void]`: Argument spread must not have holes; index 1 is a hole.
 --
 exit 1
 
 $ fvi 'iota(iota(1))' < value.fval
 --
 stderr:
-fvi: stdin: In step `(iota(1))`: In call argument `iota(1)`: In step `(1)`: Function `iota` takes 0 arguments; got 1.
+fvi: stdin: In call `(iota(1))`: In call argument `iota(1)`: In call `(1)`: Function `iota` takes 0 arguments; got 1.
 --
 exit 1

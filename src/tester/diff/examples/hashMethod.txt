@@ -1,7 +1,7 @@
 #
 # Expected differences for making hashing one method, `.hash(<algorithm>)`,
-# with no default algorithm: the method is renamed, and the getter `.hash`
-# is gone. Run against the build before the change, on the
+# with no default algorithm: the method is renamed, and the accessor
+# `.hash` is gone. Run against the build before the change, on the
 # suite of either tree, with the programs beside this file:
 #
 #   scripts/dev-diff --baseline=<before>/fabrival-js --generate=all \
@@ -13,27 +13,27 @@
 #
 
 # The method under its new name, which is also what the two hash modes now
-# evaluate: in the build before the change `.hash` was a getter, so calling it
-# was a runtime error, and after it the call hashes (or reports why it
-# cannot).
+# evaluate: in the build before the change `.hash` was an accessor, so
+# calling it was a runtime error, and after it the call hashes (or reports why
+# it cannot).
 expect hash-is-a-method
   modes: hash, hash-sha256, program-2, program-3
   status: any
-  baseline stderr: /In step `\.hash\(@(fid1|sha256)\)`: Cannot call `\.hash\(\)` on a value of type `/
+  baseline stderr: /In method call `\.hash\(@(fid1|sha256)\)`: Cannot call `\.hash\(\)` on a value of type `/
   tree stderr: /^(?![\s\S]*Cannot call)/
 
-# The getter is gone. (Both builds fail on a text with an error after its
+# The accessor is gone. (Both builds fail on a text with an error after its
 # first value, the build before the change having hashed the values before
 # it.)
-expect hash-getter-gone
+expect hash-accessor-gone
   modes: program-4
   status: any
-  tree stderr: /In step `\.hash`: Cannot get `\.hash` of a value of type `/
+  tree stderr: /In accessor `\.hash`: Cannot get `\.hash` of a value of type `/
 
-# With no argument, the error is the method's arity where it was the getter's
-# refusal of a call.
+# With no argument, the error is the method's arity where it was the
+# accessor's refusal of a call.
 expect hash-arity
   modes: program-5
   status: both fail
-  baseline stderr: /In step `\.hash\(\)`: Cannot call `\.hash\(\)` on a value of type `/
-  tree stderr: /In step `\.hash\(\)`: Method `\.hash\(\)` takes 1 argument; got 0\./
+  baseline stderr: /In method call `\.hash\(\)`: Cannot call `\.hash\(\)` on a value of type `/
+  tree stderr: /In method call `\.hash\(\)`: Method `\.hash\(\)` takes 1 argument; got 0\./

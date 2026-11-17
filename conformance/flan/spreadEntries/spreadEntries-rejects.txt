@@ -133,7 +133,7 @@ exit 2
 # Places that are not among the elements or entries: a record's key or value,
 # a hole count, an instance's tag or its payload in parentheses, the inside of
 # a `blob`, `hash`, or `quant` value, a part, a method argument, a bracket key,
-# a step, and an expression of its own.
+# after an expression, and an expression of its own.
 #
 
 $ fvi '{ a: ...value }' < null.fval
@@ -211,7 +211,7 @@ exit 2
 $ fvi 'value[...value]' < null.fval
 --
 stderr:
-fvi: Invalid expression: 1:7: A bracket step holds one expression, not a spread; write a spread argument in the method form, `."[]"(...)`.
+fvi: Invalid expression: 1:7: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."[]"(...)`.
 Try `fvi --help`.
 --
 exit 2

@@ -17,14 +17,14 @@ $ fvi --write-format=compact value.type < value-1.fval
 $ fvi value.length < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.length`: Cannot get `.length` of a value of type `boolean`.
+fvi: stdin: In accessor `.length`: Cannot get `.length` of a value of type `boolean`.
 --
 exit 1
 
 $ fvi 'value[0]' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `boolean`.
+fvi: stdin: In bracket form `[0]`: Cannot index a value of type `boolean`.
 --
 exit 1
 

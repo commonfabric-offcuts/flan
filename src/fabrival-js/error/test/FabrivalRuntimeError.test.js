@@ -11,11 +11,11 @@ describe('FabrivalRuntimeError', () => {
     expect(error.message).toBe('Index 5 out of range (length 2).');
   });
 
-  test('`inStep()` prefixes the step and keeps the cause', () => {
-    const cause = FabrivalRuntimeError.unsupportedGetter('length', 'int');
-    const error = FabrivalRuntimeError.inStep('.length', cause);
+  test('`inAccess()` prefixes what was applied and keeps the cause', () => {
+    const cause = FabrivalRuntimeError.unsupportedAccessor('length', 'int');
+    const error = FabrivalRuntimeError.inAccess('accessor', '.length', cause);
 
-    expect(error.message).toBe('In step `.length`: Cannot get `.length` of a value of type `int`.');
+    expect(error.message).toBe('In accessor `.length`: Cannot get `.length` of a value of type `int`.');
     expect(error.cause).toBe(cause);
   });
 

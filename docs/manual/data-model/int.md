@@ -76,9 +76,10 @@ $ fvi <<<'-0b1010'
 
 An `int` literal in a program is FVAL1's, a single token.
 
-Because an `int` literal is a token, one followed by a getter needs care:
-`1.type` is not a step on `1` but a single (invalid) number token, since `1.`
-is a float. To apply a step to an `int` literal, parenthesize it, `(1).type`
+Because an `int` literal is a token, one followed by an accessor needs care:
+`1.type` is not an accessor on `1` but a single (invalid) number token, since
+`1.` is a float. To apply an accessor to an `int` literal, parenthesize it,
+`(1).type`
 or `(-42).type`, or put whitespace before the `.`, `1 .type`.
 
 ```

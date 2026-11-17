@@ -26,21 +26,21 @@ $ fvi --write-format=compact \
 $ fvi 'value[5]' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `[5]`: Index 5 out of range (length 5).
+fvi: stdin: In bracket form `[5]`: Index 5 out of range (length 5).
 --
 exit 1
 
 $ fvi 'value[-1]' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `[-1]`: Index -1 out of range (length 5).
+fvi: stdin: In bracket form `[-1]`: Index -1 out of range (length 5).
 --
 exit 1
 
 $ fvi value.payload < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.payload`: Cannot get `.payload` of a value of type `string`.
+fvi: stdin: In accessor `.payload`: Cannot get `.payload` of a value of type `string`.
 --
 exit 1
 

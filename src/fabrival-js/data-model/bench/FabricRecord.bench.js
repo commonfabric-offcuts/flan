@@ -2,10 +2,10 @@
  * Benchmark cases for records, by time per call: reading one record from
  * FVAL1, FVJ1, and JSON, with its keys in code point order (as every writer
  * writes them) and in a shuffled order; looking a property up, through the
- * library (`getOrNull()`) and as a Flan step (`value["key"]`), at the first
- * key, at the last, and at a key that is absent; comparing two records that
- * are equal, and two that differ only in the value of the last key; and, at
- * sizes up to a million properties, so that how the cost scales shows,
+ * library (`getOrNull()`) and as a Flan bracket form (`value["key"]`), at the
+ * first key, at the last, and at a key that is absent; comparing two records
+ * that are equal, and two that differ only in the value of the last key; and,
+ * at sizes up to a million properties, so that how the cost scales shows,
  * reading, writing, and hashing one record. Each record's keys are a letter
  * and a zero-padded number (`k0000042`), and its values small integers.
  * `scripts/dev-bench` runs them; see `src/tester/bench/`.
@@ -372,7 +372,7 @@ export const CASES = Object.freeze([
     lookupInputs(LOOKUP_SIZES, ['first', 'last', 'miss'],
       (record, key) => ({ value: record.value, key })),
     ({ value, key }) => ((value.getOrNull(key) === null) ? 0 : 1)),
-  callCase('record-lookup-step', 1000,
+  callCase('record-lookup-bracket', 1000,
     lookupInputs(LOOKUP_SIZES, ['first', 'last'], (record, key) => ({
       expression: Expression.parse(`value["${key}"]`),
       env:        Environment.EMPTY.with('value', record.value)

@@ -733,8 +733,8 @@ calls the code under test a given number of times on one of them (1000 per
 timed run, unless the case sets fewer as `callsPerRun`); each input is timed
 on its own, and reported in nanoseconds per call. Those are the tag syntax
 predicates (`@this/util`'s `TagSyntax`, as `tag-syntax-<predicate>`);
-parsing a Flan program dense with identifiers (variables, getter steps, and
-method steps, with names of one or two characters, of typical lengths, and
+parsing a Flan program dense with identifiers (variables, accessors, and
+method calls, with names of one or two characters, of typical lengths, and
 of the longest an identifier may be), without evaluating it
 (`lang-identifier-parse`); and the terminal renderer (`@this/output`'s
 `AnsiRenderer`) wrapping one line far longer than the width, at 25k
@@ -763,7 +763,8 @@ one from FVAL1, FVJ1, and JSON, of 1 through 10,000 properties, with its keys
 in code point order (as every writer writes them) and shuffled
 (`record-read-fval1`, `record-read-fvj1`, `record-read-json`); looking a
 property up through the library (`record-lookup`: the first key, the last,
-and an absent one) and as a Flan step (`record-lookup-step`), in records of
+and an absent one) and as a Flan bracket form (`record-lookup-bracket`), in
+records of
 1 through 2^20 properties; comparing two records, equal or differing in the
 last key's value (`record-equals`); and reading, writing, and hashing one
 record of 2^14, 2^16, and 2^20 properties, so that the scaling shows
@@ -1155,11 +1156,14 @@ inputs it was written for, shows there. The directory
 the `--map` file it was run with beside it; `quant.txt`, for the addition of
 the `quant` type, which made the FVJ1 temporal values `quant`s;
 `underscore.txt`, for making `_` an identifier character;
-`stepArguments.txt`, for making a step's arguments expressions, with the
+`argumentExpressions.txt`, for making arguments and keys expressions, with the
 `--programs` file it was run with beside it; `hashMethod.txt`, for making
-hashing the one method `.hash()`, likewise with its `--programs` file; and
-`call.txt`, for adding the call form, the built-in function `iota`, and the
-`flan` hash algorithm, likewise with its `--programs` file.
+hashing the one method `.hash()`, likewise with its `--programs` file;
+`call.txt`, for adding calls, the built-in function `iota`, and the
+`flan` hash algorithm, likewise with its `--programs` file; and
+`formContexts.txt`, for naming what a runtime error's context is (an
+accessor, a method call, a bracket form, or a call), likewise with its
+`--programs` file.
 
 ### Inputs for builds that read different texts
 

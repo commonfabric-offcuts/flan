@@ -172,7 +172,7 @@ a record's `.type` is `@record`, a record has:
 * `.size` -- Gets the count of properties.
 
 Properties are always accessed with bracket syntax (`["key"]`), not dot syntax
-(not `.key`). The dot syntax is reserved for the fixed set of getters, so
+(not `.key`). The dot syntax is reserved for the fixed set of accessors, so
 `value.size` is the count of properties even if the record happens to have a
 property named `size`; that property is `value["size"]`. A record has no
 `.length`, since its properties are unordered.

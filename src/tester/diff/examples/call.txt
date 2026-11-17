@@ -1,5 +1,5 @@
 #
-# Expected differences for adding the call form (`f(x)`, defined as
+# Expected differences for adding calls (`f(x)`, defined as
 # `f."()"(x)`), the built-in function `iota` in the standard global
 # environment, and the `flan` hash algorithm. Run against the build before
 # the change, on the suite of either tree, with the programs beside this
@@ -13,10 +13,10 @@
 # entry: they are identical.
 #
 
-# A `(` after a value begins a call step, where it was a syntax error; what
+# A `(` after a value begins a call, where it was a syntax error; what
 # is read is not a function, so the call is a runtime error (or nothing at
 # all, for an input with no values).
-expect call-is-a-step
+expect call-is-read
   modes: program-3
   status: any
   baseline stderr: /^fvi: Invalid expression: 1:6: Unexpected token `\(`; expected `\[`, `\.`, `;`, a line break, or end of expression\.\n/
@@ -34,16 +34,10 @@ expect iota-is-bound
 expect flan-is-an-algorithm
   modes: program-6
   status: any
-  baseline stderr: /In step `\.hash\(@flan\)`: Unknown hash algorithm: `flan`\./
+  baseline stderr: /In method call `\.hash\(@flan\)`: Unknown hash algorithm: `flan`\./
   tree stderr: /^(?![\s\S]*Unknown hash algorithm)/
 
-# What may follow a step includes a `(`.
-expect step-ends-name-the-call
+# What may follow an expression includes a `(`.
+expect expression-ends-name-the-call
   modes: program-7, program-8, program-9
   rewrite: s/expected `\[`, `\.`, /expected `[`, `.`, `(`, /
-
-# The form that takes a spread is named the method form, "call form" being
-# the name of `f(x)`.
-expect spread-in-bracket-step-names-the-method-form
-  modes: program-10
-  rewrite: s/argument in the call form/argument in the method form/

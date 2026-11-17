@@ -4,25 +4,29 @@
 `Expression`: parsing and evaluation of expressions in an `Environment`, an
 immutable set of bindings of variable names to values; and `Vat`, which makes
 the standard global environment (the bindings of the built-in functions) and
-gives the identity-bearing objects made in it their sequence numbers. An expression's base is a
-variable (an identifier the environment must bind), a literal (a value in Flan,
-which is FVAL1's plus the broad tag forms FVAL1 cannot carry, with no format
-prefix), a construction (a compound literal with expressions, `Part`s, at
-some of its positions, or with `void` entries or `Spread` entries, built anew
-by each evaluation), or a
-parenthesized expression, followed by accessor steps; `freeVariables` lists the
-names an expression refers to. The syntax is a base of member forms (`.name`,
-`.name(args)`, with `name` an identifier or a string and each argument an
-expression) plus operator forms defined by rewriting into it: `a[k]` is
-`a."[]"(k)`, and the runtime treats it exactly so, its key read and evaluated
-as the one argument of that call; and `f(x)` is `f."()"(x)`, the method a
-`function` value has. An argument that is anything but a literal
-is a `Part` (private) of the step, as an expression in a construction is. The literals are read by `LangValueParser` (private), a subclass of
+gives the identity-bearing objects made in it their sequence numbers. An
+expression is a variable (an identifier the environment must bind), a literal
+(a value in Flan, which is FVAL1's plus the broad tag forms FVAL1 cannot carry,
+with no format prefix), a construction (a compound literal with expressions,
+`Part`s, at some of its positions, or with `void` entries or `Spread` entries,
+built anew by each evaluation), or a parenthesized expression; or an
+expression followed by an accessor, a method call, a bracket form, or a call
+(each an `Access`, private), which applies to that expression's value;
+`freeVariables` lists the names an expression refers to. The syntax is the two
+member forms (`.name`, `.name(args)`, with `name` an identifier or a string and
+each argument an expression) plus operator forms defined by rewriting into
+them: `a[k]` is `a."[]"(k)`, and the runtime treats it exactly so, its key read
+and evaluated as the one argument of that method call; and `f(x)` is
+`f."()"(x)`, the method a `function` value has. An argument that is anything
+but a literal is a `Part` (private) of the `Access`, as an expression in a
+construction is. The literals are read by `LangValueParser` (private), a
+subclass of
 `@this/parser`'s `BaseValueParser` that admits every tag the base reads but
 an unquoted instance tag that is a single identifier with no version, and fills
 its hooks for what Flan admits beyond FVAL1: it reads the expression at each
 value position (an element, a record value, a hole count) where the base reads
-no literal value, and the steps after a literal value there, the part in a key
+no literal value, and what is applied to a literal value there, the part in a
+key
 or tag position, the `void` entry, and the spread entry, and makes a
 `Construction` (private) of a literal with any of them. A literal with none is
 a value, as the base makes it. Its tokenizer is `StatementTokenizer` (private),

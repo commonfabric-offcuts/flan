@@ -89,7 +89,7 @@ Each type's page has the same five sections, in the same order:
   [output forms](../formats/fval1/README.md#output-forms).
 * **Flan syntax**: what [Flan](../flan/README.md) adds to the type's FVAL1
   syntax.
-* **Accessors**: the getters and methods the type has, besides the
+* **Accessors**: the accessors and methods the type has, besides the
   [universal accessors](#universal-accessors).
 
 ## Common definitions
@@ -243,11 +243,12 @@ alone, and treats a tag that departs from a convention like any other.
 
 ## Accessors
 
-The accessors are how [Flan](../flan/README.md) reaches into a value: a
-getter (`.name`), a method (`.name(arguments)`), or the bracket form
-(`[key]`), each a step of an expression. FVAL1 has no accessors. Each type's
-page lists the ones its type has, and an accessor the type does not have is a
-runtime error. An accessor means the same wherever it applies:
+[Flan](../flan/README.md) reaches into a value with an accessor (`.name`), a
+method call (`.name(arguments)`), or the bracket form (`[key]`), each
+written after an expression and applying to its value. FVAL1 has none of
+them. Each type's page lists the accessors and methods its type has and what
+its bracket form takes, and one the type does not have is a runtime error.
+Each means the same wherever it applies:
 
 * `[key]` gets an element or property by key or index: a record's by its
   string key, and an array's, a string's, or a `blob`'s by a zero-based index,
@@ -262,7 +263,7 @@ runtime error. An accessor means the same wherever it applies:
   `.tag` and `.blob`, a `quant`'s `.unit` and `.value`, a `symbol`'s
   `.string`).
 
-Every accessor yields a value, so a step can always be followed by another.
+Each of them yields a value, so one can always be followed by another.
 
 ### Universal accessors
 

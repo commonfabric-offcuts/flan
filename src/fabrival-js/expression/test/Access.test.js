@@ -1,0 +1,171 @@
+import { FabricInt } from '@this/data-model';
+import { FabrivalArgumentError } from '@this/error';
+import { Environment, Expression } from '@this/expression';
+
+import { Access } from '#p/Access';
+import { Part } from '#p/Part';
+import { Spread } from '#p/Spread';
+
+describe('Access', () => {
+  test('a bracket form holds its key as its one argument and throws an argument error for `.name`', () => {
+    const access = Access.bracket('[5]', new FabricInt(5n));
+
+    expect(access.kind).toBe('bracket');
+    expect(access.text).toBe('[5]');
+    expect(/** @type {FabricInt} */ (access.key).value).toBe(5n);
+    expect(access.args).toStrictEqual([access.key]);
+    expect(access.argsAreValues).toBe(true);
+    expect(access.freeVariables).toStrictEqual([]);
+    expect(() => access.name).toThrow(FabrivalArgumentError);
+    expect(Object.isFrozen(access)).toBe(true);
+  });
+
+  test('a bracket form may hold a part as its key', () => {
+    const key  = new Part('bracketKey', 'k', Expression.parse('k'));
+    const access = Access.bracket('[k]', key);
+
+    expect(access.key).toBe(key);
+    expect(access.argsAreValues).toBe(false);
+    expect(access.freeVariables).toStrictEqual(['k']);
+  });
+
+  test('an accessor holds its name and throws an argument error for `.key` and `.args`', () => {
+    const access = Access.accessor('.length', 'length');
+
+    expect(access.kind).toBe('accessor');
+    expect(access.name).toBe('length');
+    expect(access.freeVariables).toStrictEqual([]);
+    expect(() => access.key).toThrow(FabrivalArgumentError);
+    expect(() => access.args).toThrow(FabrivalArgumentError);
+  });
+
+  test('throws an argument error for mismatched parts', () => {
+    const one = new FabricInt(1n);
+
+    expect(() => new Access('bracket', '[1]', null, null))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Access('bracket', '[1]', null, []))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Access('bracket', '[1]', null, [one, one]))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Access('bracket', '[1]', 'x', [one]))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Access('accessor', '.x', 'x', [one]))
+      .toThrow(FabrivalArgumentError);
+    expect(() => new Access('other', '', null, null))
+      .toThrow(FabrivalArgumentError);
+    expect(() => Access.accessor(5, 'x')).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('Access.call()', () => {
+  test('a call holds its arguments and the name `()`', () => {
+    const one  = new FabricInt(1n);
+    const part = new Part('callArgument', 'k', Expression.parse('k'));
+    const access = Access.call('(1, k)', [one, part]);
+
+    expect(access.kind).toBe('call');
+    expect(access.text).toBe('(1, k)');
+    expect(access.name).toBe(Access.CALL_NAME);
+    expect(access.name).toBe('()');
+    expect(access.args).toStrictEqual([one, part]);
+    expect(access.argsAreValues).toBe(false);
+    expect(access.hasSpread).toBe(false);
+    expect(access.freeVariables).toStrictEqual(['k']);
+    expect(() => access.key).toThrow(FabrivalArgumentError);
+    expect(Object.isFrozen(access)).toBe(true);
+  });
+
+  test('a call may have no arguments, or a spread among them', () => {
+    const spread = new Spread('argument', '...a', Expression.parse('a'));
+
+    expect(Access.call('()', []).args).toStrictEqual([]);
+    expect(Access.call('()', []).argsAreValues).toBe(true);
+    expect(Access.call('(...a)', [spread]).hasSpread).toBe(true);
+  });
+
+  test('the constructor takes only `()` as a call\'s name', () => {
+    expect(() => new Access('call', '()', 'f', [])).toThrow(FabrivalArgumentError);
+    expect(() => new Access('call', '()', null, [])).toThrow(FabrivalArgumentError);
+    expect(() => new Access('call', '()', '()', null)).toThrow(FabrivalArgumentError);
+  });
+});
+
+describe('Access.method()', () => {
+  test('holds its name and frozen arguments and throws an argument error for `.key`', () => {
+    const args = [new FabricInt(1n), new FabricInt(2n)];
+    const access = Access.method('.f(1, 2)', 'f', args);
+
+    expect(access.kind).toBe('method');
+    expect(access.name).toBe('f');
+    expect(access.args).toHaveLength(2);
+    expect(Object.isFrozen(access.args)).toBe(true);
+    expect(access.args).not.toBe(args);
+    expect(access.argsAreValues).toBe(true);
+    expect(() => access.key).toThrow(FabrivalArgumentError);
+  });
+
+  test('gets its arguments\' values: values as they are, others evaluated', () => {
+    const one     = new FabricInt(1n);
+    const literal = Access.method('.f(1)', 'f', [one]);
+    const env     = Environment.EMPTY.with('a', new FabricInt(2n));
+    const part    = new Part('methodArgument', 'a', Expression.parse('a'));
+    const mixed   = Access.method('.f(1, a)', 'f', [one, part]);
+    const key     = Access.bracket('[a]', new Part('bracketKey', 'a',
+      Expression.parse('a')));
+
+    expect(literal.argValues(Environment.EMPTY)).toBe(literal.args);
+    expect(Access.bracket('[1]', one).keyValue(Environment.EMPTY))
+      .toBe(one);
+    expect(mixed.argValues(env).map((v) => v.value))
+      .toStrictEqual([1n, 2n]);
+    expect(/** @type {FabricInt} */ (key.keyValue(env)).value)
+      .toBe(2n);
+  });
+
+  test('places a spread\'s elements among the arguments', () => {
+    const spread = new Spread('argument', '...a', Expression.parse('a'));
+    const access   = Access.method('.f(1, ...a, 4)', 'f',
+      [new FabricInt(1n), spread, new FabricInt(4n)]);
+    const env    = Environment.EMPTY.with('a', Expression.parse('[2, 3]')
+      .evaluate(Environment.EMPTY));
+    const values = access.argValues(env);
+
+    expect(access.hasSpread).toBe(true);
+    expect(access.freeVariables).toStrictEqual(['a']);
+    expect(values).toHaveLength(3);
+    expect(access.spreadCount(values)).toBe(4);
+    expect(access.spreadValues(values).map((v) =>
+      /** @type {FabricInt} */ (v).value)).toStrictEqual([1n, 2n, 3n, 4n]);
+    expect(Access.method('.f(1)', 'f', [new FabricInt(1n)]).hasSpread)
+      .toBe(false);
+  });
+
+  test('a bracket form\'s key is not a spread', () => {
+    const spread = new Spread('argument', '...a', Expression.parse('a'));
+
+    expect(() => Access.bracket('[...a]', spread))
+      .toThrow(FabrivalArgumentError);
+  });
+
+  test('lists the free variables of its arguments, each once', () => {
+    const part = (text) =>
+      new Part('methodArgument', text, Expression.parse(text));
+    const access = Access.method('.f(a, 1, b.g(a))', 'f',
+      [part('a'), new FabricInt(1n), part('b.g(a)')]);
+
+    expect(access.argsAreValues).toBe(false);
+    expect(access.freeVariables).toStrictEqual(['a', 'b']);
+    expect(Object.isFrozen(access.freeVariables)).toBe(true);
+  });
+
+  test('throws an argument error for non-value arguments and mismatched parts', () => {
+    const notValues = [1n];
+
+    expect(() => Access.method('.f(1)', 'f', notValues))
+      .toThrow(FabrivalArgumentError);
+    expect(() => Access.method('.f()', 'f', null)).toThrow(FabrivalArgumentError);
+    expect(() => new Access('accessor', '.f', 'f', []))
+      .toThrow(FabrivalArgumentError);
+  });
+});

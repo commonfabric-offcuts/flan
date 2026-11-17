@@ -154,7 +154,8 @@ $ fvi --no-read --write-format=compact '[( /* c */ 1 /* d */ ), (  [2]  [0]  )]'
 --
 
 #
-# A construction is a base like any other, so steps apply to its value.
+# A construction is an expression like any other, so accessors and bracket
+# forms apply to its value.
 #
 $ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }["a"]; #T@1((2)).payload'
 2

@@ -1,11 +1,12 @@
 #
-# Programs for checking the change that makes a step's arguments expressions
-# (each of a method's arguments, and a bracket step's key), with the expected
-# differences in `stepArguments.txt` beside this file. The first seven are
+# Programs for checking the change that makes arguments and keys expressions
+# (each of a method call's arguments, and a bracket form's key), with the
+# expected
+# differences in `argumentExpressions.txt` beside this file. The first seven are
 # controls, which the build before the change reads too and which behave the
 # same; the thirteen after them are new forms; the three after those are
 # syntax errors in both builds whose messages change; then three new forms
-# with an argument spread, and a spread in a bracket step, a syntax error in
+# with an argument spread, and a spread in a bracket form, a syntax error in
 # both builds whose message changes.
 #
 
@@ -64,5 +65,5 @@ value.hash(...[@fid1])
 
 value."[]"(...value)
 
-# A spread in a bracket step.
+# A spread in a bracket form.
 value[...[0]]

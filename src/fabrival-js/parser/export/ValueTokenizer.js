@@ -57,7 +57,7 @@ export class ValueTokenizer extends BaseTokenizer {
    * or `null` when the token scanned last was neither in a tag's place nor
    * one that puts the next token there. A word scanned at this position is
    * a tag, which may be hierarchical (`a.b.c@1`); only there: elsewhere a
-   * `.` after a word is its own token (an expression's getter step). Keyed
+   * `.` after a word is its own token (as in an expression's accessor). Keyed
    * by position, not by order, so that peeking at the tag (which scans it
    * and then rewinds) does not use the context up.
    */

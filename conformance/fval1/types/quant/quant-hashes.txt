@@ -84,6 +84,6 @@ sha256.fval:
 $ fvi 'value.hash(@sha256)' < sha256.fval
 --
 stderr:
-fvi: stdin: In step `.hash(@sha256)`: Cannot hash a value of type `quant` with `sha256`.
+fvi: stdin: In method call `.hash(@sha256)`: Cannot hash a value of type `quant` with `sha256`.
 --
 exit 1

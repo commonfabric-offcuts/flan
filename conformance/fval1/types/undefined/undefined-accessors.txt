@@ -17,14 +17,14 @@ $ fvi --write-format=compact value.type < value-1.fval
 $ fvi value.size < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.size`: Cannot get `.size` of a value of type `undefined`.
+fvi: stdin: In accessor `.size`: Cannot get `.size` of a value of type `undefined`.
 --
 exit 1
 
 $ fvi 'value[0]' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `[0]`: Cannot index a value of type `undefined`.
+fvi: stdin: In bracket form `[0]`: Cannot index a value of type `undefined`.
 --
 exit 1
 

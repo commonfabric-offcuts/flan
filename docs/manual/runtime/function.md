@@ -2,8 +2,8 @@ Runtime library: `function`
 ===========================
 
 A `function` is a value that can be called: `f(1, 2)` calls the function
-`f` with two arguments and yields its result (see the
-[call form](../flan/README.md#steps)). The functions there are today are the
+`f` with two arguments and yields its result (see
+[calls](../flan/README.md#accessors-method-calls-bracket-forms-and-calls)). The functions there are today are the
 built-in ones, which the
 [standard global environment](./README.md#the-standard-global-environment)
 binds.
@@ -27,7 +27,7 @@ function's own business, stated where the function is described.
 * `.name` -- The function's name, a [`string`](../data-model/string.md). A
   built-in function's name is the name the standard global environment binds
   it under.
-* `."()"(<arguments>)` -- The method the call form calls: `f(1, 2)` is
+* `."()"(<arguments>)` -- The method a call calls: `f(1, 2)` is
   `f."()"(1, 2)`. It takes as many arguments as the function does.
 
 ```

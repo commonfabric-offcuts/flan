@@ -28,8 +28,8 @@ $ fvi --write-format=compact --load-from=lines.flan < value.fval
 
 #
 # A line that begins with `[` or `(` begins a new expression: it is not a
-# bracket step, nor a call of the method named on the line before, which is
-# a getter here, and no type has it.
+# bracket form, nor a call of the method named on the line before, which is
+# an accessor here, and no type has it.
 #
 
 newExpressions.flan:
@@ -58,12 +58,13 @@ value.hash
 $ fvi --load-from=noCall.flan < value.fval
 --
 stderr:
-fvi: stdin: In step `.hash`: Cannot get `.hash` of a value of type `record`.
+fvi: stdin: In accessor `.hash`: Cannot get `.hash` of a value of type `record`.
 --
 exit 1
 
 #
-# Parentheses continue an expression across lines, one step per line.
+# Parentheses continue an expression across lines, with an accessor, a
+# bracket form, or a method call on each line.
 #
 
 chain.flan:
@@ -81,7 +82,7 @@ $ fvi --write-format=compact --load-from=chain.flan < value.fval
 --
 
 #
-# Inside every kind of delimiter a line break is whitespace: a bracket step's
+# Inside every kind of delimiter a line break is whitespace: a bracket form's
 # key, a parenthesized expression, an array, a record, a part, an instance's
 # payload, and a method's arguments.
 #

@@ -147,8 +147,9 @@ alike (see [nesting depth](#nesting-depth)).
 * **Flan programs.** A literal in a program is read as FVAL1 text is, so a
   literal whose containers nest past 512 levels within it is the same syntax
   error. Nesting through what the expression grammar reads, inside a literal
-  or a step (an expression that begins with a variable or a `(`, a spread's
-  operand, a method's arguments, a bracket step's key), is not counted; it
+  or outside one (an expression that begins with a variable or a `(`, a
+  spread's operand, a method call's or a call's arguments, a bracket form's
+  key), is not counted; it
   recurses, and is bounded by the engine's call stack, as below.
 * **Comparing and hashing values.** The library's equality of values
   (`equals()`) and hashing (`.hash()`) handle values of any

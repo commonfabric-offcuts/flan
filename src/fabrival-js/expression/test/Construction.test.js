@@ -59,7 +59,7 @@ describe('parsing', () => {
     for (const text of ['[1, [2], { a: 3 }]', '#Abc@1 [1]', '#Abc@1(1)',
       '#Abc@1(@s)', '#Abc@1([1, { a: 2 }])', '#Abc@1(#Def@1(1))',
       '#base64 [fid1: AQ]', '[void * 2, 1]', '{ a: 1, b: 2 }']) {
-      expect(Expression.parse(text).base).toBeInstanceOf(BaseFabricValue);
+      expect(Expression.parse(text).primary).toBeInstanceOf(BaseFabricValue);
     }
   });
 
@@ -85,16 +85,16 @@ describe('parsing', () => {
     ${'#Abc@1 { a: void }'}              | ${'instance'}
     ${'#Abc@1({ a: void })'}             | ${'instance'}
   `('a literal with a part or a `void` entry inside is a construction: $text', ({ text, type }) => {
-    const base = Expression.parse(text).base;
+    const primary = Expression.parse(text).primary;
 
-    expect(base).toBeInstanceOf(Construction);
-    expect(/** @type {Construction} */ (base).type).toBe(type);
+    expect(primary).toBeInstanceOf(Construction);
+    expect(/** @type {Construction} */ (primary).type).toBe(type);
   });
 
   test('a nested literal with no parts stays a value inside a construction', () => {
-    const base = /** @type {Construction} */ (Expression.parse('[(1), [2]]').base);
+    const primary = /** @type {Construction} */ (Expression.parse('[(1), [2]]').primary);
     const result =
-      /** @type {FabricArray} */ (base.evaluate(Environment.EMPTY));
+      /** @type {FabricArray} */ (primary.evaluate(Environment.EMPTY));
 
     expect(result.getOrNull(1)).toBeInstanceOf(FabricArray);
   });
@@ -138,7 +138,7 @@ describe('parsing', () => {
 
   test('a part keeps its source text, comments and whitespace included', () => {
     expect(() => run('[( x /* c */ [5] )]', { x: '[1]' }))
-      .toThrow('In array element `( x /* c */ [5] )`: In step `/* c */ [5]`: Index 5 out of range (length 1).');
+      .toThrow('In array element `( x /* c */ [5] )`: In bracket form `/* c */ [5]`: Index 5 out of range (length 1).');
   });
 });
 
@@ -302,14 +302,14 @@ describe('runtime errors', () => {
     ${'[void * (-1)]'}                 | ${'In hole count `(-1)`: Hole count must be a positive integer.'}
     ${'[void * (4294967296)]'}         | ${'Array too long: more than 4294967295 elements.'}
     ${'[(k), void * (4294967295)]'}    | ${'Array too long: more than 4294967295 elements.'}
-    ${'[(k[5])]'}                      | ${'In array element `(k[5])`: In step `[5]`: Cannot index a value of type `int`.'}
-    ${'{ a: (k.length) }'}             | ${'In record value `(k.length)`: In step `.length`: Cannot get `.length` of a value of type `int`.'}
-    ${'#T@1(k.x)'}                     | ${'In instance payload `(k.x)`: In step `.x`: Cannot get `.x` of a value of type `int`.'}
-    ${'[[[(k[0])]]]'}                  | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `int`.'}
-    ${'[([(k[0])][0])]'}               | ${'In array element `([(k[0])][0])`: In array element `(k[0])`: In step `[0]`: Cannot index a value of type `int`.'}
-    ${'[(k[0]), (q)]'}                 | ${'In array element `(k[0])`: In step `[0]`: Cannot index a value of type `int`.'}
+    ${'[(k[5])]'}                      | ${'In array element `(k[5])`: In bracket form `[5]`: Cannot index a value of type `int`.'}
+    ${'{ a: (k.length) }'}             | ${'In record value `(k.length)`: In accessor `.length`: Cannot get `.length` of a value of type `int`.'}
+    ${'#T@1(k.x)'}                     | ${'In instance payload `(k.x)`: In accessor `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'[[[(k[0])]]]'}                  | ${'In array element `(k[0])`: In bracket form `[0]`: Cannot index a value of type `int`.'}
+    ${'[([(k[0])][0])]'}               | ${'In array element `([(k[0])][0])`: In array element `(k[0])`: In bracket form `[0]`: Cannot index a value of type `int`.'}
+    ${'[(k[0]), (q)]'}                 | ${'In array element `(k[0])`: In bracket form `[0]`: Cannot index a value of type `int`.'}
     ${'[(q), (k[0])]'}                 | ${'In array element `(q)`: Unbound variable: `q`.'}
-    ${'[(1)].length.x'}                | ${'In step `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'[(1)].length.x'}                | ${'In accessor `.x`: Cannot get `.x` of a value of type `int`.'}
   `('$text fails with: $message', ({ text, message }) => {
     const caught = thrownBy(() => run(text, { k: '1' }));
 
@@ -322,7 +322,7 @@ describe('runtime errors', () => {
 
     expect(caught.cause).toBeInstanceOf(FabrivalRuntimeError);
     expect(caught.cause.message)
-      .toBe('In step `.x`: Cannot get `.x` of a value of type `int`.');
+      .toBe('In accessor `.x`: Cannot get `.x` of a value of type `int`.');
   });
 });
 
@@ -376,12 +376,12 @@ describe('expressions written as they stand at value positions', () => {
     ${'[...x]'}                    | ${false}
     ${'{ a: void }'}               | ${false}
   `('$text is a value: $isValue', ({ text, isValue }) => {
-    const base = Expression.parse(text).base;
+    const primary = Expression.parse(text).primary;
 
     if (isValue) {
-      expect(base).toBeInstanceOf(BaseFabricValue);
+      expect(primary).toBeInstanceOf(BaseFabricValue);
     } else {
-      expect(base).toBeInstanceOf(Construction);
+      expect(primary).toBeInstanceOf(Construction);
     }
   });
 
@@ -468,16 +468,16 @@ describe('expressions written as they stand at value positions', () => {
   test.each`
     text                    | message
     ${'[q]'}                | ${'In array element `q`: Unbound variable: `q`.'}
-    ${'[x[5]]'}             | ${'In array element `x[5]`: In step `[5]`: Index 5 out of range (length 2).'}
-    ${'[x /* c */ [5]]'}    | ${'In array element `x /* c */ [5]`: In step `/* c */ [5]`: Index 5 out of range (length 2).'}
-    ${'[[1, 2][5]]'}        | ${'In array element `[1, 2][5]`: In step `[5]`: Index 5 out of range (length 2).'}
-    ${'{ a: s.payload }'}   | ${'In record value `s.payload`: In step `.payload`: Cannot get `.payload` of a value of type `string`.'}
-    ${'{ a: 1 .x }'}        | ${'In record value `1 .x`: In step `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'[x[5]]'}             | ${'In array element `x[5]`: In bracket form `[5]`: Index 5 out of range (length 2).'}
+    ${'[x /* c */ [5]]'}    | ${'In array element `x /* c */ [5]`: In bracket form `/* c */ [5]`: Index 5 out of range (length 2).'}
+    ${'[[1, 2][5]]'}        | ${'In array element `[1, 2][5]`: In bracket form `[5]`: Index 5 out of range (length 2).'}
+    ${'{ a: s.payload }'}   | ${'In record value `s.payload`: In accessor `.payload`: Cannot get `.payload` of a value of type `string`.'}
+    ${'{ a: 1 .x }'}        | ${'In record value `1 .x`: In accessor `.x`: Cannot get `.x` of a value of type `int`.'}
     ${'[void * s]'}         | ${'In hole count `s`: Hole count must be a value of type `int`; got `string`.'}
     ${'[void * "x"]'}       | ${'In hole count `"x"`: Hole count must be a value of type `int`; got `string`.'}
     ${'[void * x[0].type]'} | ${'In hole count `x[0].type`: Hole count must be a value of type `int`; got `symbol`.'}
     ${'[void * (n - 1)]'}   | ${null}
-    ${'[[x[9]]]'}           | ${'In array element `x[9]`: In step `[9]`: Index 9 out of range (length 2).'}
+    ${'[[x[9]]]'}           | ${'In array element `x[9]`: In bracket form `[9]`: Index 9 out of range (length 2).'}
   `('$text fails with: $message', ({ text, message }) => {
     if (message === null) {
       expect(() => run(text, bindings)).toThrow(FabrivalSyntaxError);
@@ -526,10 +526,10 @@ describe('spread entries', () => {
     ${'[...[1, 2]]'}              | ${'array'}
     ${'{ ...{ a: 1 } }'}          | ${'record'}
   `('a literal with a spread entry inside is a construction: $text', ({ text, type }) => {
-    const base = Expression.parse(text).base;
+    const primary = Expression.parse(text).primary;
 
-    expect(base).toBeInstanceOf(Construction);
-    expect(/** @type {Construction} */ (base).type).toBe(type);
+    expect(primary).toBeInstanceOf(Construction);
+    expect(/** @type {Construction} */ (primary).type).toBe(type);
   });
 
   test.each`
@@ -567,7 +567,7 @@ describe('spread entries', () => {
     ${'[(...a)]'}           | ${'1:3: Unexpected token `...`; expected a variable or a literal.'}
     ${'a.f(...b)'}          | ${null}
     ${'a.f(1, ...b)'}       | ${null}
-    ${'a[...b]'}            | ${'1:3: A bracket step holds one expression, not a spread; write a spread argument in the method form, `."[]"(...)`.'}
+    ${'a[...b]'}            | ${'1:3: A bracket form holds one expression, not a spread; write a spread argument in a method call, `."[]"(...)`.'}
     ${'a...b'}              | ${'1:2: Unexpected token `...`; expected `[`, `.`, `(`, or end of expression.'}
     ${'[...value]'}         | ${null}
     ${'[... value, ]'}      | ${'1:13: Unexpected token `]`; expected a value.'}
@@ -590,7 +590,7 @@ describe('spread entries', () => {
 
   test('a spread keeps its source text, from its `...` to its expression\'s end', () => {
     expect(() => run('[... /* c */ x [5] /* d */ ]', { x: '[1]' }))
-      .toThrow('In array spread `... /* c */ x [5]`: In step `[5]`: Index 5 out of range (length 1).');
+      .toThrow('In array spread `... /* c */ x [5]`: In bracket form `[5]`: Index 5 out of range (length 1).');
     expect(() => run('{ ...x }', { x: '1' }))
       .toThrow('In record spread `...x`: Record spread must be a value of type `record`; got `int`.');
   });
@@ -665,7 +665,7 @@ describe('spread entries', () => {
 
     test('a hole stays a hole: reading it is the error a hole is', () => {
       expect(() => run('[0, ...a][2]', bindings))
-        .toThrow('In step `[2]`: Index 2 is a hole.');
+        .toThrow('In bracket form `[2]`: Index 2 is a hole.');
     });
 
     test('`[...x]` equals `x`', () => {
@@ -702,12 +702,12 @@ describe('spread entries', () => {
     ${'{ ...undefined }'}                    | ${'In record spread `...undefined`: Record spread must be a value of type `record`; got `undefined`.'}
     ${'{ ..."x" }'}                          | ${'In record spread `..."x"`: Record spread must be a value of type `record`; got `string`.'}
     ${'[...q]'}                              | ${'In array spread `...q`: Unbound variable: `q`.'}
-    ${'[...a[1]]'}                           | ${'In array spread `...a[1]`: In step `[1]`: Index 1 is a hole.'}
-    ${'{ ...r["x"] }'}                       | ${'In record spread `...r["x"]`: In step `["x"]`: No such key: `x`.'}
+    ${'[...a[1]]'}                           | ${'In array spread `...a[1]`: In bracket form `[1]`: Index 1 is a hole.'}
+    ${'{ ...r["x"] }'}                       | ${'In record spread `...r["x"]`: In bracket form `["x"]`: No such key: `x`.'}
     ${'{ ...v["items"][0].type }'}           | ${'In record spread `...v["items"][0].type`: Record spread must be a value of type `record`; got `symbol`.'}
-    ${'[...[(a[1])]]'}                       | ${'In array spread `...[(a[1])]`: In array element `(a[1])`: In step `[1]`: Index 1 is a hole.'}
+    ${'[...[(a[1])]]'}                       | ${'In array spread `...[(a[1])]`: In array element `(a[1])`: In bracket form `[1]`: Index 1 is a hole.'}
     ${'[[...r]]'}                            | ${'In array spread `...r`: Array spread must be a value of type `array`; got `record`.'}
-    ${'{ x: (1 .x), ...a }'}                 | ${'In record value `(1 .x)`: In step `.x`: Cannot get `.x` of a value of type `int`.'}
+    ${'{ x: (1 .x), ...a }'}                 | ${'In record value `(1 .x)`: In accessor `.x`: Cannot get `.x` of a value of type `int`.'}
     ${'{ ...a, x: (1 .x) }'}                 | ${'In record spread `...a`: Record spread must be a value of type `record`; got `array`.'}
     ${'[...b, ...b]'}                        | ${'Array too long: more than 4294967295 elements.'}
     ${'[1, ...c]'}                           | ${'Array too long: more than 4294967295 elements.'}
@@ -769,9 +769,9 @@ describe('spread entries', () => {
 describe('method arguments', () => {
   test('may be constructions, evaluated before the call', () => {
     expect(() => run('[1]."[]"([(q)])'))
-      .toThrow('In step `."[]"([(q)])`: In array element `(q)`: Unbound variable: `q`.');
+      .toThrow('In method call `."[]"([(q)])`: In array element `(q)`: Unbound variable: `q`.');
     expect(() => run('[1]."[]"([(k)])', { k: '1' }))
-      .toThrow('In step `."[]"([(k)])`: Index must be an `int`; got a value of type `array`.');
+      .toThrow('In method call `."[]"([(k)])`: Index must be an `int`; got a value of type `array`.');
   });
 });
 

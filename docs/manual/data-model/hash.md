@@ -154,7 +154,7 @@ $ fvi 'value.blob.length' <<<'#base64[goodHash7: AAECAwQFBgcI]'
 9
 ```
 
-A hash has no `.length`, `.size`, `.payload`, or bracket access; use `.blob`
+A hash has no `.length`, `.size`, `.payload`, or bracket form; use `.blob`
 and then access the resulting `blob`.
 
 ## References

@@ -299,7 +299,7 @@ describe('methods', () => {
     expect(Expression.parse('value.hash(@fid1)').evaluate(env(value))
       .equals(Fid1.hash(value))).toBe(true);
     expect(() => Expression.parse('value.hash').evaluate(env(value)))
-      .toThrow('In step `.hash`: Cannot get `.hash` of a value of type `int`.');
+      .toThrow('In accessor `.hash`: Cannot get `.hash` of a value of type `int`.');
   });
 
   test('`_model_hash()` checks its argument, then hashes', () => {

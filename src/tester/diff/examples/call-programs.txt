@@ -1,10 +1,10 @@
 #
-# Programs for checking the change that adds the call form, the built-in
+# Programs for checking the change that adds calls, the built-in
 # function `iota`, and the `flan` hash algorithm. The expected differences
 # are in `call.txt` beside this file. The first two are controls; then a call
 # of the value read, a call of `iota`, and `iota` itself; then `flan`
-# hashing; then three texts whose syntax error states what may follow a
-# step, and one whose message names the method form.
+# hashing; then three texts whose syntax error states what may follow an
+# expression.
 #
 
 value.type
@@ -24,5 +24,3 @@ value value
 value.f(1 2)
 
 [value value]
-
-value[...value]

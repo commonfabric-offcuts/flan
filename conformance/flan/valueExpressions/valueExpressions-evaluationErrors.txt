@@ -10,21 +10,21 @@ value.fval:
 $ fvi '[value["list"][5]]' < value.fval
 --
 stderr:
-fvi: stdin: In array element `value["list"][5]`: In step `[5]`: Index 5 out of range (length 2).
+fvi: stdin: In array element `value["list"][5]`: In bracket form `[5]`: Index 5 out of range (length 2).
 --
 exit 1
 
 $ fvi '{ a: value["name"].payload }' < value.fval
 --
 stderr:
-fvi: stdin: In record value `value["name"].payload`: In step `.payload`: Cannot get `.payload` of a value of type `string`.
+fvi: stdin: In record value `value["name"].payload`: In accessor `.payload`: Cannot get `.payload` of a value of type `string`.
 --
 exit 1
 
 $ fvi '[[1, 2][5]]' < value.fval
 --
 stderr:
-fvi: stdin: In array element `[1, 2][5]`: In step `[5]`: Index 5 out of range (length 2).
+fvi: stdin: In array element `[1, 2][5]`: In bracket form `[5]`: Index 5 out of range (length 2).
 --
 exit 1
 

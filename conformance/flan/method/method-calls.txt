@@ -19,56 +19,56 @@ $ fvi --write-format=compact 'value.type; value.hash(@fid1)' < value-1.fval
 $ fvi 'value.hash(@md5)' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hash(@md5)`: Unknown hash algorithm: `md5`.
+fvi: stdin: In method call `.hash(@md5)`: Unknown hash algorithm: `md5`.
 --
 exit 1
 
 $ fvi 'value.hash()' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hash()`: Method `.hash()` takes 1 argument; got 0.
+fvi: stdin: In method call `.hash()`: Method `.hash()` takes 1 argument; got 0.
 --
 exit 1
 
 $ fvi 'value.hash(@a, @b)' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hash(@a, @b)`: Method `.hash()` takes 1 argument; got 2.
+fvi: stdin: In method call `.hash(@a, @b)`: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi 'value.hash(1)' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hash(1)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
+fvi: stdin: In method call `.hash(1)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
 --
 exit 1
 
 $ fvi 'value.hash({ a: 1 })' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hash({ a: 1 })`: Argument 1 of `.hash()` must be a value of type `symbol`; got `record`.
+fvi: stdin: In method call `.hash({ a: 1 })`: Argument 1 of `.hash()` must be a value of type `symbol`; got `record`.
 --
 exit 1
 
 $ fvi value.hash < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.hash`: Cannot get `.hash` of a value of type `array`.
+fvi: stdin: In accessor `.hash`: Cannot get `.hash` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'value.length()' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.length()`: Cannot call `.length()` on a value of type `array`.
+fvi: stdin: In method call `.length()`: Cannot call `.length()` on a value of type `array`.
 --
 exit 1
 
 $ fvi 'value.type()' < value-1.fval
 --
 stderr:
-fvi: stdin: In step `.type()`: Cannot call `.type()` on a value of type `array`.
+fvi: stdin: In method call `.type()`: Cannot call `.type()` on a value of type `array`.
 --
 exit 1
 
@@ -101,35 +101,35 @@ $ fvi --write-format=compact \
 $ fvi 'value.hash("fid1")' < value-2.fval
 --
 stderr:
-fvi: stdin: In step `.hash("fid1")`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.
+fvi: stdin: In method call `.hash("fid1")`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.
 --
 exit 1
 
 $ fvi 'value.hash([1])' < value-2.fval
 --
 stderr:
-fvi: stdin: In step `.hash([1])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `array`.
+fvi: stdin: In method call `.hash([1])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `array`.
 --
 exit 1
 
 $ fvi 'value.hash(null)' < value-2.fval
 --
 stderr:
-fvi: stdin: In step `.hash(null)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `null`.
+fvi: stdin: In method call `.hash(null)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `null`.
 --
 exit 1
 
 $ fvi 'value.hash(@"")' < value-2.fval
 --
 stderr:
-fvi: stdin: In step `.hash(@"")`: Unknown hash algorithm: ``.
+fvi: stdin: In method call `.hash(@"")`: Unknown hash algorithm: ``.
 --
 exit 1
 
 $ fvi 'value.hash(@FID1)' < value-2.fval
 --
 stderr:
-fvi: stdin: In step `.hash(@FID1)`: Unknown hash algorithm: `FID1`.
+fvi: stdin: In method call `.hash(@FID1)`: Unknown hash algorithm: `FID1`.
 --
 exit 1
 
@@ -148,14 +148,14 @@ $ fvi --write-format=compact 'value.hash(@fid1)' < value-3.fval
 $ fvi 'value.hash(@fid1, 1)' < value-3.fval
 --
 stderr:
-fvi: stdin: In step `.hash(@fid1, 1)`: Method `.hash()` takes 1 argument; got 2.
+fvi: stdin: In method call `.hash(@fid1, 1)`: Method `.hash()` takes 1 argument; got 2.
 --
 exit 1
 
 $ fvi 'value.hash(#0x [ff])' < value-3.fval
 --
 stderr:
-fvi: stdin: In step `.hash(#0x [ff])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `blob`.
+fvi: stdin: In method call `.hash(#0x [ff])`: Argument 1 of `.hash()` must be a value of type `symbol`; got `blob`.
 --
 exit 1
 
@@ -176,7 +176,7 @@ $ fvi --write-format=compact \
 $ fvi 'value.hash(#T@1(1))' < value-4.fval
 --
 stderr:
-fvi: stdin: In step `.hash(#T@1(1))`: Argument 1 of `.hash()` must be a value of type `symbol`; got `instance`.
+fvi: stdin: In method call `.hash(#T@1(1))`: Argument 1 of `.hash()` must be a value of type `symbol`; got `instance`.
 --
 exit 1
 
@@ -195,7 +195,7 @@ $ fvi --write-format=compact 'value.hash(@fid1)' < value-5.fval
 $ fvi 'value.hash(1.5)' < value-5.fval
 --
 stderr:
-fvi: stdin: In step `.hash(1.5)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `float`.
+fvi: stdin: In method call `.hash(1.5)`: Argument 1 of `.hash()` must be a value of type `symbol`; got `float`.
 --
 exit 1
 
@@ -237,7 +237,7 @@ $ fvi --write-format=compact \
 --
 
 #
-# Resolution: a getter or method exists only as a value's type's. A name a
+# Resolution: an accessor or method exists only as a value's type's. A name a
 # type lacks is the same error whether or not any other type has it, and a
 # host-language member of the implementation is not an accessor.
 #
@@ -249,35 +249,35 @@ value-9.fval:
 $ fvi value.constructor < value-9.fval
 --
 stderr:
-fvi: stdin: In step `.constructor`: Cannot get `.constructor` of a value of type `array`.
+fvi: stdin: In accessor `.constructor`: Cannot get `.constructor` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'value.get(0)' < value-9.fval
 --
 stderr:
-fvi: stdin: In step `.get(0)`: Cannot call `.get()` on a value of type `array`.
+fvi: stdin: In method call `.get(0)`: Cannot call `.get()` on a value of type `array`.
 --
 exit 1
 
 $ fvi 'value.toString()' < value-9.fval
 --
 stderr:
-fvi: stdin: In step `.toString()`: Cannot call `.toString()` on a value of type `array`.
+fvi: stdin: In method call `.toString()`: Cannot call `.toString()` on a value of type `array`.
 --
 exit 1
 
 $ fvi value.bogus < value-9.fval
 --
 stderr:
-fvi: stdin: In step `.bogus`: Cannot get `.bogus` of a value of type `array`.
+fvi: stdin: In accessor `.bogus`: Cannot get `.bogus` of a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read '(1).length()'
 --
 stderr:
-fvi: In step `.length()`: Cannot call `.length()` on a value of type `int`.
+fvi: In method call `.length()`: Cannot call `.length()` on a value of type `int`.
 --
 exit 1
 
@@ -300,28 +300,28 @@ $ fvi --write-format=compact 'value."[]"(0); value[0]; value."length"; value.len
 $ fvi 'value."constructor"' < value-10.fval
 --
 stderr:
-fvi: stdin: In step `."constructor"`: Cannot get `.constructor` of a value of type `array`.
+fvi: stdin: In accessor `."constructor"`: Cannot get `.constructor` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'value."[]"' < value-10.fval
 --
 stderr:
-fvi: stdin: In step `."[]"`: Cannot get `."[]"` of a value of type `array`.
+fvi: stdin: In accessor `."[]"`: Cannot get `."[]"` of a value of type `array`.
 --
 exit 1
 
 $ fvi 'value."no such"' < value-10.fval
 --
 stderr:
-fvi: stdin: In step `."no such"`: Cannot get `."no such"` of a value of type `array`.
+fvi: stdin: In accessor `."no such"`: Cannot get `."no such"` of a value of type `array`.
 --
 exit 1
 
 $ fvi --no-read '(1)."[]"(0)'
 --
 stderr:
-fvi: In step `."[]"(0)`: Cannot call `."[]"()` on a value of type `int`.
+fvi: In method call `."[]"(0)`: Cannot call `."[]"()` on a value of type `int`.
 --
 exit 1
 

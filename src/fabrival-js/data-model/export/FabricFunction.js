@@ -105,7 +105,7 @@ export class FabricFunction extends BaseFabricValue {
   }
 
   /**
-   * Applies the method `()`, which the call form `f(...)` calls: calls this
+   * Applies the method `()`, which a call `f(...)` calls: calls this
    * function with the arguments. This is the one model method that takes
    * any number of arguments, since how many a call takes is a matter of the
    * function, which checks the count itself.

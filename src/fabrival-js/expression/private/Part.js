@@ -10,9 +10,9 @@ import { FabrivalArgumentError, FabrivalRuntimeError } from '@this/error';
  * construction, at a position of a compound literal, written as it stands at a
  * value position (an array element, a record value, or a hole count) and in
  * parentheses at a key position (a record key or an instance tag) or as an
- * instance's payload in parentheses; or an argument of a step, written as it
- * stands among a method's or a call's arguments or as a bracket step's key,
- * where it is anything other than a literal with no steps. It holds the
+ * instance's payload in parentheses; or an argument, written as it stands
+ * among a method call's or a call's arguments or as a bracket form's key,
+ * where it is anything other than a literal by itself. It holds the
  * expression, the position it is at, and its source text, for errors.
  * Evaluating it evaluates the expression and checks that the result is of a
  * type the position takes: any value for an element, a record value, an
@@ -114,7 +114,8 @@ export class Part {
 
   /**
    * @type {ReadonlyArray<string>} The positions: those of a compound literal,
-   * as `@this/parser`'s `BaseValueParser` names them, and those of a step.
+   * as `@this/parser`'s `BaseValueParser` names them, and those of an
+   * argument or a key.
    */
   static POSITIONS = Object.freeze([
     'element', 'holeCount', 'recordKey', 'recordValue', 'instanceTag',
