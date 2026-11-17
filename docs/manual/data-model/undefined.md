@@ -35,9 +35,9 @@ $ fvi --write-format=compact <<<'{ "a": [1, 2], "b": undefined }'
 
 Flan adds nothing to the FVAL1 syntax of `undefined`.
 
-## Accessors
+## Methods
 
-`undefined` has only the [universal accessors](README.md#universal-accessors),
+`undefined` has only the [universal accessors](README.md#universal-methods),
 under which its `.type` is `@undefined`.
 
 ## References

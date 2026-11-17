@@ -111,9 +111,9 @@ brackets is a value position: its digits are never a
 [part](../flan/README.md#expressions), and a `(` among them is a syntax
 error.
 
-## Accessors
+## Methods
 
-Besides the [universal accessors](README.md#universal-accessors), under which
+Besides the [universal accessors](README.md#universal-methods), under which
 its `.type` is `@blob`, a `blob` has:
 
 * `[index]` -- Gets the byte at the given zero-based index, as an `int` in

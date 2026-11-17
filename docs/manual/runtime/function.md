@@ -20,7 +20,7 @@ number is a
 What a function accepts as each argument, and what it yields, is the
 function's own business, stated where the function is described.
 
-## Accessors
+## Methods
 
 * `.iota` -- The function's [`iota`](./iota.md), which is its identity:
   `.iota.sequence` is the function's sequence number.

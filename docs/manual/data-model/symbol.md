@@ -18,7 +18,7 @@ Tags and type names are symbols: the `.tag` of an [`instance`](instance.md)
 (its type tag) and of a [`hash`](hash.md) (its algorithm tag) is a symbol
 whose string is the tag's text, the `.type` of every value is a symbol whose
 string is the type's name (`@int`), and
-[`.hash()`](./hashing.md#accessors) names its algorithm with a
+[`.hash()`](./hashing.md#methods) names its algorithm with a
 symbol. A tag is written in its own syntax after an instance's `#` and
 before a hash's `:`, never as a symbol literal there.
 
@@ -101,9 +101,9 @@ A symbol is what a [part](../flan/README.md#expressions) at the tag position
 of an [instance](instance.md#flan-syntax) or a [hash](hash.md#flan-syntax)
 takes, and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 
-## Accessors
+## Methods
 
-Besides the [universal accessors](README.md#universal-accessors), under which
+Besides the [universal accessors](README.md#universal-methods), under which
 a symbol's `.type` is `@symbol`, a symbol has:
 
 * `.string` -- Gets the symbol's string (its "key string").

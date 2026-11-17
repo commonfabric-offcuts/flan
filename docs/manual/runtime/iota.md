@@ -11,7 +11,7 @@ something that is equal to itself and to nothing else.
 An `iota` is equal only to itself: two `iota`s are never equal, whatever
 their numbers. `.type` yields `@iota`.
 
-## Accessors
+## Methods
 
 * `.sequence` -- The sequence number, an [`int`](../data-model/int.md): `0`
   or more for an `iota` a program made, counting up in the order they were

@@ -131,9 +131,9 @@ fvi: Invalid expression: 1:5: Unexpected token `(`; expected hex digits, a tag, 
 Try `fvi --help`.
 ```
 
-## Accessors
+## Methods
 
-Besides the [universal accessors](README.md#universal-accessors), under which
+Besides the [universal accessors](README.md#universal-methods), under which
 a hash's `.type` is `@hash`, a hash has:
 
 * `.tag` -- Gets the algorithm tag, as a [`symbol`](symbol.md) whose string is

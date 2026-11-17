@@ -160,9 +160,9 @@ $ fvi --write-format=compact '{ ...value, a: void }; { a: 3, ...value }' <<<'{ a
 {a:1,b:2}
 ```
 
-## Accessors
+## Methods
 
-Besides the [universal accessors](README.md#universal-accessors), under which
+Besides the [universal accessors](README.md#universal-methods), under which
 a record's `.type` is `@record`, a record has:
 
 * `["key"]` -- Gets the value of the property with the given key, which must

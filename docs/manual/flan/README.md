@@ -22,7 +22,7 @@ syntax, how expressions are evaluated, and how they fail. What it adds to the
 syntax of each type, and the accessors each type has, are on that type's page
 in the [data model](../data-model/README.md) chapter, under "Flan syntax" and
 "Accessors"; the chapter's overview gives the meaning of each accessor name
-and the [universal accessors](../data-model/README.md#universal-accessors).
+and the [universal accessors](../data-model/README.md#universal-methods).
 The `fvi` tool's use of expressions, including how a list of them is
 evaluated against each value read, is described in the
 [`fvi` manual](../fvi/README.md#expressions).
@@ -240,28 +240,28 @@ call, which applies to the value of the expression before it, its
   [`float`](../data-model/float.md#flan-syntax), and
   [`symbol`](../data-model/symbol.md#flan-syntax) pages describe.
 
-### Base syntax and transformations
+### Core syntax and transformations
 
-Flan is designed around a small **base syntax** which is as free of
+Flan is designed around a small **core syntax** which is as free of
 operators as can be managed: a variable, a literal, or a parenthesized
 expression, and the two **member forms** applied to an expression, the
 accessor `.name` and the method call `.name(arguments)`, where `name` is an
 identifier or a string and each argument is an expression or an argument
 spread.
-A construction is base syntax too, not an operator: it is the literal's own
+A construction is core syntax too, not an operator: it is the literal's own
 syntax, with expressions where values would be, `void` where a property's
 value would be, or spread entries among its elements or entries, and it means
 the value it builds, as the [evaluation](#evaluation) rules say.
 Everything else is an **operator form**, defined by a transformation into the
-base syntax rather than by a meaning of its own. There are two: the
+core syntax rather than by a meaning of its own. There are two: the
 bracket form `a[k]` is defined as `a."[]"(k)`, a call of the method named
 `[]` with the key as its one argument; and the call `f(x, y)` is
 defined as `f."()"(x, y)`, a call of the method named `()` with the same
-arguments. An operator form means what its base form means, and the base
+arguments. An operator form means what its core form means, and the core
 form may always be written out instead. Where a value's type lacks the
 method, the operator form reports that in its own words (see the
 [runtime error catalog](./errors.md#runtime-error-catalog)); every other
-error is the base form's.
+error is the core form's.
 
 ### Accessors, method calls, bracket forms, and calls
 
@@ -525,7 +525,7 @@ $ fvi --write-format=compact '#Pair@1 [...value, ...globals.args]' <<<'[1, 2]'
   yields a value, like each of the other forms. The methods Flan defines,
   and what each accepts, are listed on the type pages, and the one every type
   has, `.hash()`, among the
-  [universal accessors](../data-model/README.md#universal-accessors).
+  [universal accessors](../data-model/README.md#universal-methods).
 * In an expression list, the expressions are evaluated in order, each in the
   same environment, and each yields its own result.
 

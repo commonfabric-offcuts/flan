@@ -208,9 +208,9 @@ fvi: Invalid expression: 1:2: `#widget` is not a form Flan has: for the instance
 Try `fvi --help`.
 ```
 
-## Accessors
+## Methods
 
-Besides the [universal accessors](README.md#universal-accessors), under which
+Besides the [universal accessors](README.md#universal-methods), under which
 an instance's `.type` is `@instance` (and notably not its tag), an instance
 has:
 

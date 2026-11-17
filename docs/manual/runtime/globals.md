@@ -35,7 +35,7 @@ instances are, and an instance written in a program as
 `#core.Globals { ... }` with the same payload is the same value: equal
 to it, written the same way in the `debug` form, and with the same hash.
 
-## Accessors
+## Methods
 
 Beyond an instance's `.type`, `.tag`, and `.payload`, a `globals` has a
 shortcut accessor for each payload field:

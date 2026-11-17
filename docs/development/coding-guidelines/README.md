@@ -203,10 +203,10 @@ by itself a reason for a change; and where the manual does not cover a
 point or contradicts itself, the question is settled on its own terms, not by
 defaulting to the JSON or JavaScript answer.
 
-* **New Flan syntax.** Flan has an operator-free base syntax, and every other
+* **New Flan syntax.** Flan has an operator-free core syntax, and every other
   form is defined by a transformation into it (see
-  [base syntax and transformations](../../manual/flan/README.md#base-syntax-and-transformations)).
-  New syntax is added the same way: as a stated rewrite into the base syntax,
+  [core syntax and transformations](../../manual/flan/README.md#core-syntax-and-transformations)).
+  New syntax is added the same way: as a stated rewrite into the core syntax,
   documented as that rewrite, not as a new primitive.
 * **Line breaks.** The manual's rule for a
   [line break](../../manual/formats/fval1/README.md#tokens-whitespace-and-comments)

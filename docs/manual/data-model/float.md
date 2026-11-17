@@ -131,9 +131,9 @@ $ fvi --no-read '(1.5).type; (-0.).type'
 @float
 ```
 
-## Accessors
+## Methods
 
-A `float` has only the [universal accessors](README.md#universal-accessors),
+A `float` has only the [universal accessors](README.md#universal-methods),
 under which its `.type` is `@float`.
 
 ## References

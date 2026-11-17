@@ -15,7 +15,7 @@ $ fvi 'value.hash(@fid1)' <<<'{ a: 1, b: "two" }'
 #base64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
 ```
 
-## Accessors
+## Methods
 
 One method exposes hashing, and every type supports it:
 

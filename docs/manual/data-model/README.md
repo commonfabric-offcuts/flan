@@ -90,7 +90,7 @@ Each type's page has the same five sections, in the same order:
 * **Flan syntax**: what [Flan](../flan/README.md) adds to the type's FVAL1
   syntax.
 * **Accessors**: the accessors and methods the type has, besides the
-  [universal accessors](#universal-accessors).
+  [universal accessors](#universal-methods).
 
 ## Common definitions
 
@@ -241,7 +241,7 @@ alone, and treats a tag that departs from a convention like any other.
   units](quant.md#overview-and-semantics). To every other format, and to
   Flan, all six are tags like any other.
 
-## Accessors
+## Methods
 
 [Flan](../flan/README.md) reaches into a value with an accessor (`.name`), a
 method call (`.name(arguments)`), or the bracket form (`[key]`), each
@@ -265,7 +265,7 @@ Each means the same wherever it applies:
 
 Each of them yields a value, so one can always be followed by another.
 
-### Universal accessors
+### Universal methods
 
 Every type has these two:
 
@@ -283,7 +283,7 @@ Every type has these two:
 The [hashing](./hashing.md) page specifies `.hash()` and how each algorithm
 hashes each type.
 
-### Accessors by type
+### Methods by type
 
 | Type           | `[key]` | `.length` | `.size` | Others                |
 |----------------|---------|-----------|---------|-----------------------|

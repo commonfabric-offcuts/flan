@@ -23,9 +23,9 @@ Each is a token, written in lower case only.
 
 Flan adds nothing to the FVAL1 syntax of a `boolean`.
 
-## Accessors
+## Methods
 
-A `boolean` has only the [universal accessors](README.md#universal-accessors),
+A `boolean` has only the [universal accessors](README.md#universal-methods),
 under which its `.type` is `@boolean`.
 
 ## References

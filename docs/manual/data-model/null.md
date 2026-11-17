@@ -24,9 +24,9 @@ A token, written in lower case only.
 
 Flan adds nothing to the FVAL1 syntax of `null`.
 
-## Accessors
+## Methods
 
-`null` has only the [universal accessors](README.md#universal-accessors),
+`null` has only the [universal accessors](README.md#universal-methods),
 under which its `.type` is `@null`.
 
 ## References

@@ -170,9 +170,9 @@ fvi: Invalid expression: 1:20: Unexpected token `(`; expected a number.
 Try `fvi --help`.
 ```
 
-## Accessors
+## Methods
 
-Besides the [universal accessors](README.md#universal-accessors), under which
+Besides the [universal accessors](README.md#universal-methods), under which
 its `.type` is `@quant`, a `quant` has:
 
 * `.unit` -- Gets the unit, as a [`symbol`](symbol.md) whose string is the

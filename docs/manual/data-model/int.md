@@ -88,9 +88,9 @@ $ fvi --no-read '(1).type; (-42).type'
 @int
 ```
 
-## Accessors
+## Methods
 
-An `int` has only the [universal accessors](README.md#universal-accessors),
+An `int` has only the [universal accessors](README.md#universal-methods),
 under which its `.type` is `@int`.
 
 ## References
