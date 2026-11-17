@@ -662,11 +662,16 @@ describe('the output width', () => {
     terminal
     ${{ isTTY: false, columns: 49 }}
     ${{ isTTY: false, columns: 120 }}
-  `('renders a border at 80 when the output is not a terminal: $terminal', ({ terminal }) => {
+  `('is a usage error for a border when the output is not a terminal: $terminal', ({ terminal }) => {
     const result = run([...ARGS, '1'], {}, {}, terminal);
 
-    expect(result.status).toBe(0);
-    expect(widthOf(result)).toBe(80);
+    expect(result).toStrictEqual({
+      status: 2,
+      stdout: '',
+      stderr: 'fvi: A `border` palette entry needs `--tty-width=<columns>` '
+        + 'when the output is not a terminal.\n'
+        + 'Try `fvi --help`.\n'
+    });
   });
 
   describe('with no limit', () => {

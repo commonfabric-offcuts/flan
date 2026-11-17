@@ -843,8 +843,9 @@ A usage error (status `2`) is any of:
   variants on `fvj1`, or `prefixed` on `json` or `debug`), or
   `--atomic-writes`, `--tty-color`, `--tty-color-mode`,
   `--tty-color-palette`, or `--tty-width` has a malformed value, or
-  `--tty-width` is outside [its range](./fvi-tty.md#the-output-width) or is
-  `none` with a palette that has a `border` entry, or
+  `--tty-width` is outside [its range](./fvi-tty.md#the-output-width), or
+  the palette has a `border` entry where [the output
+  width](./fvi-tty.md#the-output-width) is unlimited, or
   `--tty-color-palette=@<path>` names stdin (`-`) or a file that cannot be
   read, or `--arg-format` names an unknown format or has variants.
 * `--load-from` has no path, is repeated, names stdin (`-`), or names a file

@@ -165,7 +165,10 @@ if (( doSea )); then
 fi
 
 echo ''
-if (( doUpdate )); then
+if (( doUpdate && (errors != 0) )); then
+    echo 'Update failed. Alas.'
+    exit 1
+elif (( doUpdate )); then
     echo 'Update complete. Review with `git diff`.'
 elif (( errors == 0 )); then
     echo 'All conformant! Yay!'

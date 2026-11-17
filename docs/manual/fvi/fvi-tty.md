@@ -290,8 +290,9 @@ Without `--tty-width`, the width depends on the output:
   columns wide, and a wider one 10000.
 * When the output is a terminal that reports no column count, the width
   is 80.
-* When the output is not a terminal, the width is unlimited, unless the
-  palette names `border`, in which case it is 80.
+* When the output is not a terminal, the width is unlimited. Colored output
+  with a palette that names `border` is then a usage error: give
+  `--tty-width=<columns>` for the border's width.
 
 At an unlimited width, no line is [wrapped](#wrapping) and
 [the right margin](#the-right-margin) is not written.

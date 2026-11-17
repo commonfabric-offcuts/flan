@@ -839,7 +839,8 @@ evaluated; 2 for a usage error.`;
    * any `--tty-color-palette` overrides laid over it; mode `auto` asks the
    * terminal for its background color when the output is a terminal, and
    * judges the mode from the answer, and with no answer the mode is `light`.
-   * The width is as {@link #widthFor} gives it.
+   * The width is as {@link #widthFor} gives it; a palette that names `border`
+   * at no width limit is a usage error.
    *
    * @param {Options} options The options.
    * @param {object} io The I/O environment, for its environment variables.
@@ -867,7 +868,15 @@ evaluated; 2 for a usage error.`;
     const base     = DefaultPalette.forMode(mode);
     const override = options.colorPalette?.forMode(mode) ?? null;
     const palette  = (override === null) ? base : base.withOverrides(override);
-    const width    = FviRunner.#widthFor(options, output, palette);
+    const width    = FviRunner.#widthFor(options, output);
+
+    // The output had to be open to tell; `--tty-width=none` itself was
+    // checked with the options.
+    if ((width === Options.UNLIMITED_WIDTH)
+        && palette.has(SpanKind.BORDER.name)) {
+      FviRunner.#usageError(io, 'A `border` palette entry needs '
+        + '`--tty-width=<columns>` when the output is not a terminal.');
+    }
 
     return new AnsiRenderer(depth, palette, { width });
   }
@@ -877,17 +886,13 @@ evaluated; 2 for a usage error.`;
    * `--tty-width` value when the option is given. Otherwise, for a terminal,
    * the terminal's column count when it reports one, clamped to
    * {@link Options.MIN_WIDTH} through {@link Options.MAX_WIDTH}, else
-   * {@link AnsiRenderer.DEFAULT_WIDTH}. Otherwise, no limit, unless the
-   * palette names `border`, which needs a width, and then
-   * {@link AnsiRenderer.DEFAULT_WIDTH}.
+   * {@link AnsiRenderer.DEFAULT_WIDTH}. Otherwise, no limit.
    *
    * @param {Options} options The options.
    * @param {Destination} output The output.
-   * @param {import('@this/fabrival').Palette} palette The palette in
-   *   effect.
    * @returns {number} The width, possibly {@link Options.UNLIMITED_WIDTH}.
    */
-  static #widthFor(options, output, palette) {
+  static #widthFor(options, output) {
     if (options.width !== null) {
       return options.width;
     } else if (output.isTTY) {
@@ -898,9 +903,7 @@ evaluated; 2 for a usage error.`;
         : AnsiRenderer.DEFAULT_WIDTH;
     }
 
-    return palette.has(SpanKind.BORDER.name)
-      ? AnsiRenderer.DEFAULT_WIDTH
-      : Options.UNLIMITED_WIDTH;
+    return Options.UNLIMITED_WIDTH;
   }
 
   /**

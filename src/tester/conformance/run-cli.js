@@ -304,7 +304,11 @@ async function main() {
         total++;
         tasks.push(async () => {
           const result  = await harness.run(cmd.text, workDir);
-          const problem = problemOf(cmd, result, quoted);
+
+          // An update does not judge: the expectation as written is about
+          // to be replaced, and need not even be readable (a new case's is
+          // typically empty).
+          const problem = update ? null : problemOf(cmd, result, quoted);
           return { file, cmd, problem, result };
         });
       }
