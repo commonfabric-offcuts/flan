@@ -327,7 +327,34 @@ allScopes=(js sea rust wasm)
 
 # The system tools, in the order they are checked and installed: each may be
 # a precondition of those after it.
-allTools=(node rust wasm-target wasm-tools wasmtime)
+allTools=(node node-sea rust wasm-target wasm-tools wasmtime)
+
+# The versions of Node the project supports, as a pattern for what
+# `node --version` prints, and as words: the release lines that Node itself
+# supports (22, 24, and 26, as of 2026-11), and anything newer than the
+# newest of them, which is accepted untested. A line that Node has dropped is
+# not supported, whether or not the code would run on it. (See "Node" under
+# "Prerequisites" in `docs/development/building.md`, which gives the reasons
+# and says how to change these.) After the `lactoserv` project's version
+# check, except that this one sets no upper bound.
+nodeVersionRegex='^v(22|24|2[6-9]|[3-9][0-9])\.'
+nodeVersionLabel='22, 24, or 26 or later'
+
+# Likewise, the versions of Node that build the standalone binary: those of
+# the above that have `node --build-sea` (which arrived in Node 25.5).
+nodeSeaVersionRegex='^v(2[6-9]|[3-9][0-9])\.'
+nodeSeaVersionLabel='26 or later'
+
+# Prints what `node --version` prints, or nothing if there is no `node`. It
+# is run at most once per run of a script.
+function running-node-version {
+    if [[ ${runningNodeVersionKnown} != 1 ]]; then
+        runningNodeVersion="$(node --version 2>/dev/null)"
+        runningNodeVersionKnown=1
+    fi
+
+    echo "${runningNodeVersion}"
+}
 
 # Labels of the project-local items that the `require-*` functions found
 # missing, and the scopes of those items.
@@ -381,7 +408,7 @@ function scope-needs {
             scopeItems="${npmTrees[*]/#/npm:} playwright"
             ;;
         sea)
-            scopeTools='node'
+            scopeTools='node node-sea'
             scopeItems="${npmTrees[*]/#/npm:} playwright sea-node"
             ;;
         rust)
@@ -401,7 +428,7 @@ function scope-needs {
 function need-scope {
     case "$1" in
         node|npm:*|playwright)           needScope='js' ;;
-        sea-node)                        needScope='sea' ;;
+        node-sea|sea-node)               needScope='sea' ;;
         rust|cargo)                      needScope='rust' ;;
         wasm-target|wasm-tools|wasmtime) needScope='wasm' ;;
         *)                               needScope='' ;;
@@ -471,12 +498,18 @@ function use-dev-setup {
 }
 
 # Whether the given system tool is present, judged cheaply: by what is on
-# `PATH` (and, for the WASM target, a toolchain directory), without running
-# anything. The full checks are the `check-*` functions below.
+# `PATH` (and, for the WASM target, a toolchain directory), running nothing
+# but `node --version` (once per run), since a Node of a version the project
+# does not support counts as not present. The full checks are the `check-*`
+# functions below.
 function tool-is-present {
     case "$1" in
         node)
-            command -v node > /dev/null && command -v npm > /dev/null
+            command -v node > /dev/null && command -v npm > /dev/null \
+                && [[ $(running-node-version) =~ ${nodeVersionRegex} ]]
+            ;;
+        node-sea)
+            [[ $(running-node-version) =~ ${nodeSeaVersionRegex} ]]
             ;;
         rust)
             use-dev-setup
@@ -706,9 +739,6 @@ function report-missing-deps {
 
 docPointer='see `docs/development/building.md`, "Prerequisites"'
 
-# The major version of Node the project uses, for running the tools and as
-# the Node that the standalone build copies.
-nodeMajor=26
 
 # The platform, from what `bash` itself records (no command run).
 if [[ ${OSTYPE} == darwin* ]]; then
@@ -722,6 +752,7 @@ fi
 function tool-checks {
     case "$1" in
         node)        toolChecks='check-node check-npm' ;;
+        node-sea)    toolChecks='check-node-sea' ;;
         rust)
             toolChecks='check-no-brew-rust check-rustup check-toolchain'
             ;;
@@ -810,9 +841,10 @@ function check-node {
     reset-item 'node'
     if command -v node >/dev/null 2>&1; then
         itemDetail="$(version-of node --version)"
-        if [[ ${itemDetail} != "v${nodeMajor}."* ]]; then
+        if ! [[ ${itemDetail} =~ ${nodeVersionRegex} ]]; then
             itemStatus='manual'
-            itemDetail+="; the project uses Node ${nodeMajor}; ${docPointer}"
+            itemDetail+="; Node must be version ${nodeVersionLabel};"
+            itemDetail+=" ${docPointer}"
         fi
     elif [[ ${platform} == 'mac' ]]; then
         itemStatus='missing'
@@ -821,6 +853,25 @@ function check-node {
     else
         itemStatus='manual'
         itemDetail="install a current Node with npm; ${docPointer}"
+    fi
+}
+
+# The Node that builds the standalone binary: a supported one that has
+# `node --build-sea`. Without a supported Node, the check of Node covers it.
+function check-node-sea {
+    local version
+
+    reset-item 'node (standalone)'
+    version="$(version-of node --version)"
+    if ! [[ ${version} =~ ${nodeVersionRegex} ]]; then
+        itemStatus='skip'
+    elif [[ ${version} =~ ${nodeSeaVersionRegex} ]]; then
+        itemDetail="${version} has \`--build-sea\`"
+    else
+        itemStatus='manual'
+        itemDetail="${version}; Node must be version ${nodeSeaVersionLabel}"
+        itemDetail+=' to build the standalone binary (`node --build-sea`);'
+        itemDetail+=" ${docPointer}"
     fi
 }
 

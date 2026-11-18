@@ -271,10 +271,10 @@ In short:
 * Playwright's Chromium: the browser revision is the one the installed
   `playwright-core` names, so the test tooling's lockfile pins it.
 * Rust crates: their versions and checksums, in `Cargo.lock`.
-* Node: the major version, which `scripts/dev-check-prerequisites` requires
-  (see "Node" below); the minor and patch versions are whatever is installed.
-  The standalone build's official Node is the same version as the installed
-  one (see "Standalone binary" below).
+* Node: not pinned, but bounded from below: it is one of the release lines
+  the project supports (see "Node" below), at whatever minor and patch
+  version is installed. The standalone build's official Node is the same
+  version as the installed one (see "Standalone binary" below).
 * Not pinned: `npm`, the Rust toolchain (`rustup`'s `stable`), and the WASM
   tooling, whose presence `scripts/dev-check-prerequisites` checks but not
   their versions.
@@ -287,8 +287,47 @@ alternatives.
 
 ### Node
 
-Node 26 and `npm`. `scripts/dev-check-prerequisites` checks the major
-version.
+Node 22, 24, or 26 or later, with the `npm` it comes with; and Node 26 or
+later to build the standalone binary. `scripts/dev-check-prerequisites`
+checks the version, and so does every dev script that runs Node.
+
+The supported versions are the release lines that Node itself supports (see
+Node's [release schedule](https://github.com/nodejs/Release#release-schedule)):
+as of November 2026, the maintenance line 22 and the long-term-support lines
+24 and 26. A line that Node has dropped is not supported here, whether or
+not the code would run on it; so 23 and 25, which have reached their end of
+life, are refused. A version newer than 26 is accepted, untested. Within
+that, what the project uses sets these floors:
+
+* The standalone binary is built with `node --build-sea`, which arrived in
+  Node 25.5, and holds a copy of the Node that built it: so Node 26 or
+  later for `scripts/dev-build --sea` and what follows from it
+  (`scripts/dev-conformance --sea`, and so `scripts/dev-check`).
+* Nothing else the project uses is newer than line 22:
+  `process.getBuiltinModule()` arrived in 22.3, and the linter (ESLint)
+  takes 22.13 or later of that line. `Uint8Array`'s base64 and hex methods,
+  which arrived in Node 25, are used where the host has them and are not
+  required: the library has a portable codec for a host without them.
+
+The checks that need no standalone binary (build, lint, typecheck, the unit
+tests under Node and in the browser, and the conformance suite against the
+JS build) are run on each supported line; the versions they last ran on are
+22.23.5, 24.22.3, and 26.12.1.
+
+#### Updating the supported Node versions
+
+The versions are two patterns in `scripts/lib/dev-common.sh`,
+`nodeVersionRegex` and `nodeSeaVersionRegex`, each with a label in words
+beside it, plus the text of this section and the version check in
+`src/tester/build/sea-node.js` (for `--build-sea`).
+
+* When Node drops a release line, take it out of the pattern: that it is
+  no longer supported upstream is reason enough.
+* When Node starts a release line, there is nothing to change for it to be
+  accepted; run the checks on it and add it to the versions named above.
+* When the project comes to use a feature that some supported line lacks,
+  take the lines without it out of the pattern, and name the feature in the
+  list above as what sets the floor.
 
 * macOS: `brew install node`.
 * Linux: your distribution's package, or `nvm`/`fnm`, or NodeSource; whatever
@@ -570,8 +609,9 @@ package manifest), writes the SEA configuration, has Node build the
 executable, and on macOS re-signs it. It is opt-in (`--sea` implies `--js`)
 because the result is the size of Node itself, about 140 MiB.
 
-The `node` that builds the SEA is the one copied into it, and it must have
-been compiled with SEA support. The Homebrew build of Node is not, so on a
+The `node` that builds the SEA is the one copied into it: the running Node's
+version, which must be 26 or later (see "Node" under "Prerequisites"), and
+in a build compiled with SEA support. The Homebrew build of Node is not, so on a
 host whose Node lacks it, `scripts/dev-install-deps` fetches the official
 build of the same version for the host platform and architecture from
 `nodejs.org`, checks it against the published SHA-256 sums, and keeps it under

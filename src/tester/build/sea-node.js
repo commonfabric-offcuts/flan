@@ -72,6 +72,20 @@ function runningNodeHasSea() {
 }
 
 /**
+ * Whether the running Node's version can make a single executable with
+ * `node --build-sea`, which arrived in Node 25.5. The standalone binary is
+ * built with, and holds a copy of, the running Node's version, so an older
+ * one cannot build it, whichever build of that version it is.
+ *
+ * @returns {boolean} Whether it can.
+ */
+function runningNodeBuildsSea() {
+  const [major, minor] = version.slice(1).split('.').map(Number);
+
+  return (major > 25) || ((major === 25) && (minor >= 5));
+}
+
+/**
  * The official build that stands in for the running Node, by name (as in its
  * tarball's name) and by the path of its `node` once unpacked.
  *
@@ -91,10 +105,13 @@ function officialBuild(distDir) {
  *
  * @param {string} distDir Where downloaded builds are kept.
  * @returns {Promise<string | null>} Path to the `node` executable, or `null`
- *   if the official build is needed and not there.
+ *   if the official build is needed and not there, or if the running Node's
+ *   version cannot build a single executable at all.
  */
 export async function findSeaNode(distDir) {
-  if (runningNodeHasSea()) {
+  if (!runningNodeBuildsSea()) {
+    return null;
+  } else if (runningNodeHasSea()) {
     return execPath;
   }
 
@@ -110,6 +127,11 @@ export async function findSeaNode(distDir) {
  * @returns {string} The description.
  */
 export function describeMissingSeaNode(distDir) {
+  if (!runningNodeBuildsSea()) {
+    return `Node 26 or later, for the standalone build (\`node --build-sea\`); `
+      + `the running Node is ${version}`;
+  }
+
   const { name } = officialBuild(distDir);
 
   return `${name} from nodejs.org, for the standalone build (in ${distDir})`;
@@ -128,6 +150,10 @@ async function fetchSeaNode(distDir) {
 
   if (found) {
     return found;
+  } else if (!runningNodeBuildsSea()) {
+    throw new Error(
+      `Cannot build the standalone binary with Node ${version}: `
+      + '`node --build-sea` needs Node 26 or later.');
   }
 
   const { name, nodePath } = officialBuild(distDir);
