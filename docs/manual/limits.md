@@ -213,7 +213,11 @@ value built through the library, on the same engine as the binary.
   held, until it is written, at about a byte per character (two in a stretch
   of text with a character outside Latin-1): about a twentieth of what the run
   takes beyond the start when written compact, and about a fourteenth when
-  written indented. The value and the input text it keeps take about half, and most
+  written indented. The text is put together from pieces, and writing it makes
+  it one string first, so while it is written it is held twice: for a value
+  whose text is one long token, such as a `blob` value of 64 MiB written as
+  compact FVAL1 (128 MiB of text), that second copy is about a quarter of the
+  540 MiB the run takes. The value and the input text it keeps take about half, and most
   of the rest is memory the engine has taken and not yet reclaimed or used.
   With `--atomic-writes=off`, the text is written as it is made, in batches
   of about 64 Ki characters, and is never held whole: reading and writing
