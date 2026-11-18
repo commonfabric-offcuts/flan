@@ -381,3 +381,119 @@ describe('nesting depth', () => {
     expect(third.items[0].items[0].value).toBe(3);
   });
 });
+
+describe.each(PARSERS)('$name on objects by size', ({ Parser }) => {
+  /**
+   * Makes the text of an object with the given keys, in order, each with a
+   * value from `valueOf`.
+   *
+   * @param {Array<string>} keys The keys.
+   * @param {(index: number) => string} [valueOf] Function giving the text of
+   *   the value of the member at an index.
+   * @returns {string} The text.
+   */
+  const objectOf = (keys, valueOf = (i) => String(i)) =>
+    `{${keys.map((k, i) => `"${k}":${valueOf(i)}`).join(',')}}`;
+
+  // The member counts either side of where the reader stops comparing keys
+  // one by one, and well past it.
+  const COUNTS = [1, 2, 3, 7, 8, 9, 10, 11, 12, 20, 40];
+
+  test.each(COUNTS)('reads %d distinct keys', (count) => {
+    // Keys of one length, so that their order as written is the order a
+    // record is written back in.
+    const keys = Array.from({ length: count }, (_unused, i) => `k${10 + i}`);
+    const text = objectOf(keys);
+
+    expect(JsonStringifier.stringify(
+      Parser.parseOne(text), JsonStringifier.COMPACT)).toBe(text);
+  });
+
+  test.each(COUNTS.slice(1))('throws for a key named twice among %d members, wherever the two are', (count) => {
+    for (let first = 0; first < count; first++) {
+      for (let second = first + 1; second < count; second++) {
+        const keys = Array.from({ length: count }, (_unused, i) => `k${i}`);
+
+        keys[second] = keys[first];
+
+        const text   = objectOf(keys);
+        const column = objectOf(keys.slice(0, second)).length + 1;
+
+        expect(() => Parser.parseOne(text))
+          .toThrow(`1:${column}: Duplicate key: \`k${first}\`.`);
+        expect(() => Parser.parseOne(chunky(text)))
+          .toThrow(`1:${column}: Duplicate key: \`k${first}\`.`);
+      }
+    }
+  });
+
+  test.each(COUNTS.slice(1))('throws for a key named twice among %d members with arrays and objects for values', (count) => {
+    const valueOf = (i) => ['[1]', '{"x":1}', '2', '{}', '[]'][i % 5];
+
+    const pairs   = [[0, count - 1], [0, 1], [count - 2, count - 1]];
+
+    for (const [first, second] of pairs) {
+      if (first === second) {
+        continue;
+      }
+
+      const keys = Array.from({ length: count }, (_unused, i) => `k${i}`);
+
+      keys[second] = keys[first];
+
+      const text   = objectOf(keys, valueOf);
+      const column = objectOf(keys.slice(0, second), valueOf).length + 1;
+
+      expect(() => Parser.parseOne(text))
+        .toThrow(`1:${column}: Duplicate key: \`k${first}\`.`);
+    }
+  });
+
+  test('does not take a key of an inner object for one of the outer', () => {
+    const text = '{"a":{"a":{"a":1}},"b":[{"a":2},{"b":3}],"c":{"b":4}}';
+
+    expect(JsonStringifier.stringify(
+      Parser.parseOne(text), JsonStringifier.COMPACT)).toBe(text);
+  });
+
+  test.each`
+    text
+    ${'{"a":1}'}
+    ${'{"a":"x"}'}
+    ${'{"a":null}'}
+    ${'{"a":true}'}
+    ${'{"a":[1]}'}
+    ${'{"a":{}}'}
+    ${'{"a":{"b":1}}'}
+    ${'{"a":1,"b":2}'}
+    ${'{"a":1,"b":[2],"c":3}'}
+    ${'{"a":[1],"b":2}'}
+    ${'[{"a":1},{"b":2},{"c":[{"d":3}]}]'}
+  `('reads $text, whole or in chunks', ({ text }) => {
+    const write = (value) =>
+      JsonStringifier.stringify(value, JsonStringifier.COMPACT);
+
+    expect(write(Parser.parseOne(text))).toBe(text);
+    expect(write(Parser.parseOne(chunky(text)))).toBe(text);
+  });
+
+  test.each`
+    text                 | message
+    ${'{'}               | ${'1:2: Expected a string key.'}
+    ${'{1:2}'}           | ${'1:2: Unexpected token `1`; expected a string key.'}
+    ${'{"a"'}            | ${'1:5: Expected `:`.'}
+    ${'{"a",1}'}         | ${'1:5: Unexpected token `,`; expected `:`.'}
+    ${'{"a":'}           | ${'1:6: Expected a value.'}
+    ${'{"a":}'}          | ${'1:6: Unexpected token `}`; expected a value.'}
+    ${'{"a":1'}          | ${'1:7: Expected `,` or `}`.'}
+    ${'{"a":1 "b":2}'}   | ${'1:8: Unexpected token `"b"`; expected `,` or `}`.'}
+    ${'{"a":1]'}         | ${'1:7: Unexpected token `]`; expected `,` or `}`.'}
+    ${'{"a":1,'}         | ${'1:8: Expected a string key.'}
+    ${'{"a":1,2}'}       | ${'1:8: Unexpected token `2`; expected a string key.'}
+    ${'{"a":[1] "b":2}'} | ${'1:10: Unexpected token `"b"`; expected `,` or `}`.'}
+    ${'{"a":[1],"a":2}'} | ${'1:10: Duplicate key: `a`.'}
+  `('throws for $text', ({ text, message }) => {
+    expect(() => Parser.parseOne(text)).toThrow(message);
+    expect(() => Parser.parseOne(chunky(text))).toThrow(message);
+  });
+});

@@ -38,13 +38,17 @@ export class JsonNode {
    */
   constructor(kind, value, token, items = JsonNode.#NONE,
       entries = JsonNode.#NONE) {
+    // Most nodes are scalars, with no items and no entries, so we check
+    // those only where there are some, which spares a scalar the cost.
     if (!JsonNode.KINDS.includes(kind)) {
       throw FabrivalArgumentError.mustBeOneOf('kind', JsonNode.KINDS);
     } else if (!(token instanceof Token)) {
       throw FabrivalArgumentError.mustBe('token', 'Token');
-    } else if (!items.every((item) => item instanceof JsonNode)) {
+    } else if ((items.length !== 0)
+        && !items.every((item) => item instanceof JsonNode)) {
       throw FabrivalArgumentError.mustBe('items', 'Array<JsonNode>');
-    } else if (!entries.every((e) => JsonNode.#isEntry(e))) {
+    } else if ((entries.length !== 0)
+        && !entries.every((e) => JsonNode.#isEntry(e))) {
       throw FabrivalArgumentError.mustBe('entries', 'Array<JsonEntry>');
     }
 

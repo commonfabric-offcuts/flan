@@ -132,9 +132,9 @@ export class Fvj1Decoder {
    *   record or instance opened and the next step decodes one of its contents.
    */
   #beginObject(node) {
-    const reserved = node.entries.find((e) => e.key.startsWith('/'));
+    const reserved = Fvj1Decoder.#reservedEntryOf(node.entries);
 
-    if (reserved === undefined) {
+    if (reserved === null) {
       return this.#beginRecord(node, node.entries, false);
     } else if (node.entries.length !== 1) {
       throw FabrivalSyntaxError.fvj1ReservedKeyAmongOthers(
@@ -165,15 +165,16 @@ export class Fvj1Decoder {
       }
     }
 
-    if (!TagSyntax.isTypeTag(tag)) {
-      throw FabrivalSyntaxError.fvj1NotATypeTag(
-        Fvj1Decoder.#displayKey(key), reserved.keyLocation);
-    }
-
+    // A standard type first: its tag is a type tag, which a comparison with
+    // it shows at less cost than the check of the syntax, and most reserved
+    // keys in most texts are standard types.
     const standard = Fvj1Decoder.#decodeStandard(tag, value);
 
     if (standard !== null) {
       return standard;
+    } else if (!TagSyntax.isTypeTag(tag)) {
+      throw FabrivalSyntaxError.fvj1NotATypeTag(
+        Fvj1Decoder.#displayKey(key), reserved.keyLocation);
     }
 
     const frame = this.#open('instance', node, false);
@@ -402,6 +403,25 @@ export class Fvj1Decoder {
     }
 
     return new FabricFloat(node.value);
+  }
+
+  /**
+   * Finds the first of an object's entries whose key is reserved, which is
+   * to say begins with `/`.
+   *
+   * @param {ReadonlyArray<JsonEntry>} entries The entries.
+   * @returns {?JsonEntry} The entry, or `null` if no key is reserved.
+   */
+  static #reservedEntryOf(entries) {
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+
+      if (entry.key.charCodeAt(0) === 0x2f) { // `/`
+        return entry;
+      }
+    }
+
+    return null;
   }
 
   /**

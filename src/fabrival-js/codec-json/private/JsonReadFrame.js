@@ -29,8 +29,15 @@ export class JsonReadFrame {
   /** @type {?Array<JsonEntry>} The members so far. For an object. */
   entries = null;
 
-  /** @type {?Set<string>} The keys so far. For an object. */
+  /**
+   * @type {?Set<string>} The keys of the first {@link #keyCount} members,
+   * once there are enough members for a set to be worth making. For an
+   * object.
+   */
   keys = null;
+
+  /** @type {number} How many members' keys {@link #keys} holds. */
+  keyCount = 0;
 
   /**
    * @type {?string} The key of the member whose value is read next. For an

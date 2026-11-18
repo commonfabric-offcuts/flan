@@ -126,8 +126,9 @@ export class JsonReader {
   }
 
   /**
-   * Begins an object, after its `{`: read whole if it is empty, and
-   * otherwise opened, wanting its first member's value.
+   * Begins an object, after its `{`: read whole if it is empty or has one
+   * member whose value is a scalar, and otherwise opened, either wanting its
+   * first member's value or read on from its second member.
    *
    * @param {Token} open The `{` token.
    * @returns {JsonNode|symbol} The object, finished, or {@link #READ_VALUE}.
@@ -141,13 +142,50 @@ export class JsonReader {
       return new JsonNode('object', null, open);
     }
 
+    // The first member, read before a frame is made for the object: an
+    // object of one member whose value is a scalar is then finished with no
+    // frame at all, and that is most objects where each value of a type JSON
+    // lacks is written as one, as in FVJ1.
+    if (token.kind !== 'string') {
+      throw this.#mismatch(token, 'a string key');
+    }
+
+    const colon = this.#tokenizer.next();
+
+    if (!colon.isPunctuation(':')) {
+      throw this.#mismatch(colon, '`:`');
+    }
+
+    const first  = this.#tokenizer.next();
+    const scalar = JsonReader.#scalarFrom(first);
+
+    if (scalar === null) {
+      const frame = new JsonReadFrame('object', open);
+
+      frame.entries  = [];
+      frame.key      = token.value;
+      frame.keyToken = token;
+      frame.token    = first;
+      this.#stack.push(frame);
+
+      return JsonReader.#READ_VALUE;
+    }
+
+    const entry = new JsonEntry(token.value, token, scalar);
+    const next  = this.#tokenizer.next();
+
+    if (next.isPunctuation('}')) {
+      return new JsonNode('object', null, open, [], [entry]);
+    } else if (!next.isPunctuation(',')) {
+      throw this.#mismatch(next, '`,` or `}`');
+    }
+
     const frame = new JsonReadFrame('object', open);
 
-    frame.entries = [];
-    frame.keys    = new Set();
+    frame.entries = [entry];
     this.#stack.push(frame);
 
-    return this.#objectMemberAt(frame, token);
+    return this.#objectMemberAt(frame, this.#tokenizer.next());
   }
 
   /**
@@ -268,7 +306,6 @@ export class JsonReader {
    */
   #objectMemberAt(frame, token) {
     const entries = /** @type {Array<JsonEntry>} */ (frame.entries);
-    const keys    = /** @type {Set<string>} */ (frame.keys);
 
     for (;;) {
       if (token.kind !== 'string') {
@@ -277,11 +314,9 @@ export class JsonReader {
 
       const key = token.value;
 
-      if (keys.has(key)) {
+      if (JsonReader.#hasKey(frame, entries, key)) {
         throw FabrivalSyntaxError.duplicateKey(key, token.location);
       }
-
-      keys.add(key);
 
       const colon = this.#tokenizer.next();
 
@@ -358,6 +393,58 @@ export class JsonReader {
    * than a finished value.
    */
   static #READ_VALUE = Symbol('readValue');
+
+  /**
+   * @type {number} The most members an object's keys are compared one by one
+   * for, to find a key named twice: past this many, the keys go into a set
+   * (see {@link #hasKey}).
+   */
+  static #KEY_SCAN_MAX = 8;
+
+  /**
+   * Indicates whether an open object already has a member with the given
+   * key, among the members read so far (every one before the member whose
+   * key this is). Most objects have few members, and for those we compare
+   * the keys one by one, which costs less than making a set; an object with
+   * more gets a set, made when it passes {@link #KEY_SCAN_MAX} members and
+   * added to from then on, so that reading stays linear in the member count.
+   *
+   * @param {JsonReadFrame} frame The object.
+   * @param {Array<JsonEntry>} entries Its members so far.
+   * @param {string} key The key.
+   * @returns {boolean} `true` iff a member has it.
+   */
+  static #hasKey(frame, entries, key) {
+    const count = entries.length;
+
+    if (count <= JsonReader.#KEY_SCAN_MAX) {
+      for (let i = 0; i < count; i++) {
+        if (entries[i].key === key) {
+          return true;
+        }
+      }
+
+      return false;
+    }
+
+    let keys = frame.keys;
+
+    if (keys === null) {
+      keys = new Set();
+      frame.keys = keys;
+    }
+
+    // The set holds the keys of the members before `frame.keyCount`; the
+    // members read since then, by this point all but the one in question,
+    // are added now.
+    for (let i = frame.keyCount; i < count; i++) {
+      keys.add(entries[i].key);
+    }
+
+    frame.keyCount = count;
+
+    return keys.has(key);
+  }
 
   /**
    * Gets the node a token is by itself, if it is a scalar: a string, a
