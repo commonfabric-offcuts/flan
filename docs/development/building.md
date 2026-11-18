@@ -323,6 +323,11 @@ beside it, plus the text of this section and the version check in
 
 * When Node drops a release line, take it out of the pattern: that it is
   no longer supported upstream is reason enough.
+* The typechecker's declarations of Node's API (`@types/node`, whose range
+  is in `scripts/lib/typecheck/package.json`) are those of the oldest
+  supported line, so that the typecheck reports a use of anything newer.
+  When the oldest line changes, change that range to its major version and
+  run `scripts/dev-install-deps --update`.
 * When Node starts a release line, there is nothing to change for it to be
   accepted; run the checks on it and add it to the versions named above.
 * When the project comes to use a feature that some supported line lacks,
