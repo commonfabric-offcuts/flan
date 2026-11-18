@@ -1178,6 +1178,24 @@ function install-npm-tree {
     && cp "${lockfile}" "${stamp}-package-lock.json"
 }
 
+# Network: exits with a message if the given URL cannot be fetched within
+# ten seconds. An update of a lockfile checks its registry with this first,
+# since `npm` otherwise retries for minutes before it reports that it cannot
+# reach one. The second argument says what the URL is, for the message.
+function exit-if-unreachable {
+    local url="$1"
+    local what="$2"
+
+    if ! node -e '
+        fetch(process.argv[1], { signal: AbortSignal.timeout(10_000) })
+            .then(() => process.exit(0), () => process.exit(1));
+    ' "${url}"; then
+        echo "Cannot reach the ${what} (${url}); updating a lockfile needs" \
+            'the network.' 1>&2
+        exit 1
+    fi
+}
+
 # Network: rewrites the named `npm` tree's checked-in lockfile from its
 # manifest (which must already be written), with `npm install
 # --package-lock-only` in a scratch directory under `out/`, which resolves

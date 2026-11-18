@@ -252,6 +252,9 @@ Updating is the only operation that writes a checked-in lockfile:
   dependency at the newest version its range allows (`cargo update`, for the
   Rust workspace).
 
+Either takes the name of one lockfile to rewrite in place of all of them
+(`--upgrade=lint`, say): an `npm` tree's name, or `cargo`. Either checks
+first that its registry can be reached, and stops at once if it cannot.
 Either reports each lockfile as updated or unchanged and then installs as
 usual. An update resolves the `npm` lockfiles in a scratch directory,
 `out/npm-update/`, with `npm install --package-lock-only`, so a failed update

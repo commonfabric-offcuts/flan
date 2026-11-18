@@ -9,7 +9,8 @@
 # `docs/development/building.md`.
 #
 #     scripts/dev-install-deps [--js] [--sea] [--rust] [--wasm] \
-#         [--prerequisites] [--dry-run] [--reinstall] [--update | --upgrade]
+#         [--prerequisites] [--dry-run] [--reinstall] \
+#         [--update[=<lockfile>] | --upgrade[=<lockfile>]]
 #
 # Installs what the given scopes need (see "First-time setup" in
 # `docs/development/building.md`), or every scope if none is given. Each of
@@ -52,7 +53,11 @@
 # manifest (the `npm` trees' and the Rust workspace's), keeping every pinned
 # version that the manifest still allows; run it after changing a declared
 # dependency. `--upgrade` first rewrites each lockfile with every dependency
-# at the newest version its declared range allows. Either then installs as
+# at the newest version its declared range allows. Either takes the name of
+# one lockfile to rewrite, in place of all of them: an `npm` tree's (`tester`,
+# `fabrival-js`, `lint`, or `typecheck`), or `cargo` for the Rust workspace's.
+# Either checks first that the registry it resolves versions from can be
+# reached, and stops at once if not. Either then installs as
 # above. These are the only operations that change a checked-in lockfile;
 # commit the result. Based on the `lactoserv` project's checked-in lockfiles
 # (https://github.com/danfuzz/lactoserv), with installing and updating
@@ -73,6 +78,7 @@ dryRun=0
 doPrerequisites=0
 doReinstall=0
 updateHow=''
+updateOnly=''
 scopes=()
 
 for arg in "$@"; do
@@ -86,6 +92,8 @@ for arg in "$@"; do
         --reinstall)     doReinstall=1 ;;
         --update)        updateHow='keep' ;;
         --upgrade)       updateHow='newest' ;;
+        --update=?*)     updateHow='keep';   updateOnly="${arg#*=}" ;;
+        --upgrade=?*)    updateHow='newest'; updateOnly="${arg#*=}" ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -129,6 +137,23 @@ for item in "${items[@]}"; do
         trees+=("${item#npm:}")
     fi
 done
+
+# The one lockfile that `--update=` or `--upgrade=` names must be one that the
+# scopes have.
+if [[ ${updateOnly} != '' ]]; then
+    if [[ ${updateOnly} == 'cargo' ]]; then
+        if [[ " ${items[*]} " != *' cargo '* ]]; then
+            echo 'Cannot update `cargo`: the given scopes do not have the' \
+                'Rust workspace.' 1>&2
+            exit 2
+        fi
+    elif [[ " ${trees[*]} " != *" ${updateOnly} "* ]]; then
+        echo "Unknown lockfile: ${updateOnly}" 1>&2
+        echo "The lockfiles of the given scopes: ${trees[*]}" \
+            "$([[ " ${items[*]} " == *' cargo '* ]] && echo 'cargo')" 1>&2
+        exit 2
+    fi
+fi
 
 # Prints what the given item is.
 function item-label {
@@ -270,15 +295,32 @@ if [[ ${updateHow} != '' ]]; then
         echo '=== Lockfiles (upgrade to the newest versions in range)'
     fi
 
+    # The lockfiles to rewrite: every one of the scopes, or the one named.
+    updateTrees=("${trees[@]}")
+    updateCargo=0
+    if [[ " ${items[*]} " == *' cargo '* ]]; then
+        updateCargo=1
+    fi
+
+    if [[ ${updateOnly} == 'cargo' ]]; then
+        updateTrees=()
+    elif [[ ${updateOnly} != '' ]]; then
+        updateTrees=("${updateOnly}")
+        updateCargo=0
+    fi
+
     if (( dryRun )); then
         echo '(dry run; lockfiles not changed)'
     else
-        if require-tool node; then
-            for tree in "${trees[@]}"; do
+        if (( ${#updateTrees[@]} > 0 )) && require-tool node; then
+            exit-if-unreachable "$(npm config get registry)" 'npm registry'
+            for tree in "${updateTrees[@]}"; do
                 update-npm-tree-lockfile "${tree}" "${updateHow}" || exit "$?"
             done
         fi
-        if [[ " ${items[*]} " == *' cargo '* ]] && require-tool rust; then
+        if (( updateCargo )) && require-tool rust; then
+            exit-if-unreachable 'https://index.crates.io/config.json' \
+                'crates.io index'
             update-cargo-lockfile "${updateHow}" || exit "$?"
         fi
     fi
