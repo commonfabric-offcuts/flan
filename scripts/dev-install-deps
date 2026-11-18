@@ -18,7 +18,8 @@
 # * The `npm` packages of each `npm` tree under `out/` (`--js`, `--sea`): the
 #   test tooling (`out/tester`), the library tree (`out/fabrival-js`), the
 #   linter (`out/lint`), and the typechecker (`out/typecheck`). Each is
-#   installed with `npm ci`, exactly as the tree's checked-in
+#   installed with `npm ci --ignore-scripts` (no package's install script is
+#   run), exactly as the tree's checked-in
 #   `package-lock.json` pins it, against the same generated manifest that
 #   `scripts/dev-build`, `scripts/dev-lint`, and `scripts/dev-typecheck` check
 #   the install against. A lockfile that was not made from its manifest (a
@@ -151,7 +152,8 @@ function item-tool {
 function item-command {
     case "$1" in
         npm:*)
-            echo "cd out/${1#npm:} && npm ci --no-audit --no-fund"
+            echo "cd out/${1#npm:} &&" \
+                'npm ci --ignore-scripts --no-audit --no-fund'
             ;;
         playwright)
             echo 'node out/tester/node_modules/playwright/cli.js install chromium'

@@ -1007,7 +1007,11 @@ function check-wasmtime {
 # made from as stamps, and a tree counts as installed exactly when both
 # stamps match the manifest and lockfile as they stand and `npm` has not
 # changed the install since. Lockfiles change only through
-# `scripts/dev-install-deps --update` or `--upgrade`. Based on the
+# `scripts/dev-install-deps --update` or `--upgrade`. No package's install
+# script is run (`--ignore-scripts`), as in `lactoserv`: the scripts are a
+# way for a package to run code on the machine of whoever installs it, and
+# nothing installed here needs its own (see "Installing, checking, and
+# updating" in the doc). Based on the
 # `lactoserv` project's checked-in lockfiles, with installing and updating
 # separated; see "Dependency versions" in `docs/development/building.md`.
 #
@@ -1162,7 +1166,10 @@ function install-npm-tree {
 
     rm -f "${stamp}-package.json" "${stamp}-package-lock.json" \
     && cp "${lockfile}" "${dir}/package-lock.json" \
-    && (cd "${dir}" && npm ci --no-audit --no-fund --loglevel=error) \
+    && (
+        cd "${dir}" \
+        && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+    ) \
     || return "$?"
 
     # With no dependencies, `npm ci` makes no `node_modules` at all.
@@ -1197,8 +1204,8 @@ function update-npm-tree-lockfile {
 
     (
         cd "${workDir}" \
-        && npm install --package-lock-only --no-audit --no-fund \
-            --loglevel=error > /dev/null
+        && npm install --package-lock-only --ignore-scripts --no-audit \
+            --no-fund --loglevel=error > /dev/null
     ) \
     || return "$?"
 

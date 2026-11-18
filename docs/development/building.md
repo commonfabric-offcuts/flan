@@ -217,7 +217,15 @@ status 1, writing nothing.
 
 `scripts/dev-install-deps` installs each `npm` tree with `npm ci`, which
 installs exactly the lockfile's versions and checks each package against the
-lockfile's integrity hash. Before that, `src/tester/build/check-lockfile.js`
+lockfile's integrity hash. It runs no package's install script
+(`--ignore-scripts`, as `lactoserv` does), since those scripts are a way for
+a package to run code on the machine of whoever installs it. Two installed
+packages have one, and neither needs it: esbuild's checks its platform
+binary, and `@parcel/watcher`'s (a dependency of Jest's) builds a native
+module from source where no prebuilt one fits; each gets its binary as a
+platform-specific package that the lockfile pins. Playwright has none, and
+its browser is fetched by an explicit step. Before the install,
+`src/tester/build/check-lockfile.js`
 checks that the lockfile was made from the manifest (its root entry declares
 exactly the manifest's ranges), since `npm ci` accepts a lockfile whose
 versions merely satisfy the ranges; if not, the tree is not installed. The
