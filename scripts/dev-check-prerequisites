@@ -10,7 +10,9 @@
 # `docs/development/building.md`), or of every scope if none is given: for
 # `--js` and `--sea`, Node and `npm`; for `--rust`, the `rustup`-managed Rust
 # toolchain, with no Homebrew `rust` formula; for `--wasm`, the Rust toolchain
-# and the `wasm32-wasip2` target, `wasm-tools`, and `wasmtime`.
+# and the `wasm32-wasip2` target, `wasm-tools`, and `wasmtime`. Each tool must
+# be at least the oldest version the project supports (a supported release
+# line, for Node); a tool that is too old is reported as missing.
 #
 # Without `--install`, reports each tool as present or missing, with the
 # reason and the install command beside each miss, and exits nonzero if

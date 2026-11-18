@@ -345,6 +345,41 @@ nodeVersionLabel='22, 24, or 26 or later'
 nodeSeaVersionRegex='^v(2[6-9]|[3-9][0-9])\.'
 nodeSeaVersionLabel='26 or later'
 
+# The oldest supported versions of the other system tools: for each, the
+# oldest that its own project still supports, or a newer one where that is
+# as far back as the checks here have been run. None has an upper bound.
+# ("Prerequisites" in the doc gives the reason for each.)
+npmMinVersion='10'
+rustMinVersion='1.99'
+wasmToolsMinVersion='1.262'
+wasmtimeMinVersion='50'
+
+# Whether the first dotted version number in the given text is at least the
+# given one, comparing number by number (a number the text's version lacks
+# counts as zero). False if the text has no version number.
+function version-at-least {
+    local text="$1"
+    local least="$2"
+    local have i
+    local haveParts leastParts
+
+    [[ ${text} =~ ([0-9]+(\.[0-9]+)*) ]] || return 1
+    have="${BASH_REMATCH[1]}"
+
+    IFS='.' read -r -a haveParts <<< "${have}"
+    IFS='.' read -r -a leastParts <<< "${least}"
+
+    for (( i = 0; i < ${#leastParts[@]}; i++ )); do
+        if (( ${haveParts[i]:-0} > leastParts[i] )); then
+            return 0
+        elif (( ${haveParts[i]:-0} < leastParts[i] )); then
+            return 1
+        fi
+    done
+
+    return 0
+}
+
 # Prints what `node --version` prints, or nothing if there is no `node`. It
 # is run at most once per run of a script.
 function running-node-version {
@@ -513,7 +548,9 @@ function tool-is-present {
             ;;
         rust)
             use-dev-setup
-            command -v rustup > /dev/null && command -v cargo > /dev/null
+            command -v rustup > /dev/null && command -v cargo > /dev/null \
+                && version-at-least "$(cargo --version 2>/dev/null)" \
+                    "${rustMinVersion}"
             ;;
         wasm-target)
             local rustupHome="${RUSTUP_HOME:-${HOME}/.rustup}"
@@ -521,9 +558,15 @@ function tool-is-present {
                 "${rustupHome}/toolchains/*/lib/rustlib/wasm32-wasip2" \
                 > /dev/null
             ;;
-        wasm-tools|wasmtime)
+        wasm-tools)
             use-dev-setup
-            command -v "$1" > /dev/null
+            version-at-least "$(wasm-tools --version 2>/dev/null)" \
+                "${wasmToolsMinVersion}"
+            ;;
+        wasmtime)
+            use-dev-setup
+            version-at-least "$(wasmtime --version 2>/dev/null)" \
+                "${wasmtimeMinVersion}"
             ;;
     esac
 }
@@ -882,6 +925,11 @@ function check-npm {
         itemStatus='skip'
     elif command -v npm >/dev/null 2>&1; then
         itemDetail="$(version-of npm --version)"
+        if ! version-at-least "${itemDetail}" "${npmMinVersion}"; then
+            itemStatus='manual'
+            itemDetail+="; \`npm\` must be version ${npmMinVersion} or later"
+            itemDetail+=" (it comes with Node); ${docPointer}"
+        fi
     else
         itemStatus='manual'
         itemDetail="comes with Node; ${docPointer}"
@@ -934,7 +982,15 @@ function check-toolchain {
         cargoPath="$(command -v cargo)"
         case "${cargoPath}" in
             */.cargo/bin/cargo|*/rustup/bin/cargo)
-                itemDetail="$(version-of cargo --version) (${cargoPath})"
+                itemDetail="$(version-of cargo --version)"
+                if version-at-least "${itemDetail}" "${rustMinVersion}"; then
+                    itemDetail+=" (${cargoPath})"
+                else
+                    itemStatus='missing'
+                    itemDetail+="; Rust must be version ${rustMinVersion}"
+                    itemDetail+=' or later'
+                    itemFix='rustup update stable'
+                fi
                 ;;
             '')
                 itemStatus='manual'
@@ -968,14 +1024,25 @@ function check-wasm-target {
 }
 
 # Common shape for the WASM tools: `$1` is the command to probe, `$2` the
-# Homebrew formula, `$3` the `cargo install` crate.
+# Homebrew formula, `$3` the `cargo install` crate, `$4` the oldest supported
+# version.
 function check-wasm-tool {
-    local name="$1" formula="$2" crate="$3"
+    local name="$1" formula="$2" crate="$3" least="$4"
     reset-item "${name}"
     local versionText
     versionText="$(version-of "${name}" --version)"
-    if [[ -n ${versionText} ]]; then
+    if [[ -n ${versionText} ]] && version-at-least "${versionText}" "${least}"
+    then
         itemDetail="${versionText}"
+    elif [[ -n ${versionText} ]]; then
+        itemStatus='missing'
+        itemDetail="${versionText}; \`${name}\` must be version ${least} or"
+        itemDetail+=' later'
+        if [[ ${platform} == 'mac' ]]; then
+            itemFix="brew upgrade ${formula}"
+        else
+            itemFix="cargo install ${crate}"
+        fi
     elif [[ ${platform} == 'mac' ]]; then
         itemStatus='missing'
         itemDetail='not found'
@@ -988,11 +1055,13 @@ function check-wasm-tool {
 }
 
 function check-wasm-tools {
-    check-wasm-tool 'wasm-tools' 'wasm-tools' 'wasm-tools'
+    check-wasm-tool 'wasm-tools' 'wasm-tools' 'wasm-tools' \
+        "${wasmToolsMinVersion}"
 }
 
 function check-wasmtime {
-    check-wasm-tool 'wasmtime' 'wasmtime' 'wasmtime-cli'
+    check-wasm-tool 'wasmtime' 'wasmtime' 'wasmtime-cli' \
+        "${wasmtimeMinVersion}"
 }
 
 

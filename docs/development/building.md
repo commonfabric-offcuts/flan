@@ -286,9 +286,10 @@ In short:
   the project supports (see "Node" below), at whatever minor and patch
   version is installed. The standalone build's official Node is the same
   version as the installed one (see "Standalone binary" below).
-* Not pinned: `npm`, the Rust toolchain (`rustup`'s `stable`), and the WASM
-  tooling, whose presence `scripts/dev-check-prerequisites` checks but not
-  their versions.
+* Not pinned, but bounded from below: `npm`, the Rust toolchain (`rustup`'s
+  `stable`), and the WASM tooling. `scripts/dev-check-prerequisites` checks
+  that each is at least the oldest version the project supports (see
+  "Prerequisites"), and so does every dev script that uses one.
 
 ## Prerequisites
 
@@ -296,9 +297,16 @@ These notes cover two platforms: macOS with Homebrew, and Linux. The Linux notes
 assume you know your distribution's package manager and do not enumerate
 alternatives.
 
+Each tool has an oldest supported version and no newest one: a version newer
+than any the checks have been run on is accepted. The oldest is never older
+than what the tool's own project still supports, and is newer than that
+where a feature the project uses needs it, or where the checks have not been
+run on anything older; each section says which.
+
 ### Node
 
-Node 22, 24, or 26 or later, with the `npm` it comes with; and Node 26 or
+Node 22, 24, or 26 or later, with the `npm` it comes with (version 10 or
+later, which is what the oldest supported Node carries); and Node 26 or
 later to build the standalone binary. `scripts/dev-check-prerequisites`
 checks the version, and so does every dev script that runs Node.
 
@@ -330,7 +338,8 @@ JS build) are run on each supported line; the versions they last ran on are
 The versions are two patterns in `scripts/lib/dev-common.sh`,
 `nodeVersionRegex` and `nodeSeaVersionRegex`, each with a label in words
 beside it, plus the text of this section and the version check in
-`src/tester/build/sea-node.js` (for `--build-sea`).
+`src/tester/build/sea-node.js` (for `--build-sea`). `npmMinVersion`, in the
+same file, follows the oldest supported Node.
 
 * When Node drops a release line, take it out of the pattern: that it is
   no longer supported upstream is reason enough.
@@ -394,12 +403,25 @@ rustup default stable
 rustup target add wasm32-wasip2
 ```
 
+Rust 1.99 or later. Rust supports only its current stable release, which is
+1.100 as of November 2026; the project also takes the release before it,
+since a `stable` toolchain stays at the release it was installed at until
+`rustup update` is run. That is what sets the oldest supported version:
+nothing the crates use needs it (the 2024 edition arrived in 1.85, and the
+newest release any dependency asks for is 1.88). The checks have been run
+on 1.99.1.
+
 ### WASM tooling
 
 * `wasm-tools`: extracts the `.wit` from the built component, in
-  `scripts/dev-build --rust`.
+  `scripts/dev-build --rust`. Version 1.262 or later. The tool states no
+  support period and has a new release every few weeks; 1.262 (October
+  2026) is the oldest the checks have been run on.
 * `wasmtime`: runs the `wasip2` build of the `fvi` CLI, in
-  `scripts/dev-conformance --wasm`.
+  `scripts/dev-conformance --wasm`. Version 50 or later. Wasmtime supports
+  its two newest releases and its long-term-support releases (36 and 48, as
+  of November 2026); 50, the current release, is the oldest the checks have
+  been run on.
 
 The component is built with `wit-bindgen` for the plain `wasm32-wasip2`
 target, so it needs no tool beyond these and the target.
@@ -411,6 +433,23 @@ Install them:
   `wasmtime`, either `cargo install wasmtime-cli` (same place, but a long
   build) or the installer from <https://wasmtime.dev>, which puts it in
   `~/.wasmtime/bin`; the setup script puts that directory on `PATH` too.
+
+### Updating the supported versions of Rust and the WASM tools
+
+The oldest supported versions are `rustMinVersion`, `wasmToolsMinVersion`,
+and `wasmtimeMinVersion` in `scripts/lib/dev-common.sh`, plus the text of
+the two sections above.
+
+* When a tool's own project drops a version, raise the oldest supported
+  version past it: that it is no longer supported upstream is reason enough.
+  For Rust that is every six weeks, with each stable release: the oldest
+  supported version becomes the release before the new one.
+* When the project comes to use a feature that the oldest supported version
+  lacks, raise it to the version with the feature, and name the feature in
+  the tool's section as what sets it.
+* To lower one, run the checks that use the tool on the older version
+  first (`scripts/dev-check --full`), and only to a version its own project
+  still supports.
 
 ### Verify
 
