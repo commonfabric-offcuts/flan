@@ -62,6 +62,15 @@ export class TwosComplement {
 
     // Through hex digits: those of the magnitude for a non-negative `n`, or
     // of `~n` for a negative one, complemented byte by byte after.
+    //
+    // A limit of the language, as of ECMAScript 2026 and Node 26 (V8 14.6):
+    // there is no conversion from a `bigint` to bytes, so the digits are
+    // made as a string first, which costs about 2 bytes of heap per byte of
+    // the value while both exist, and is about 60% of the time of hashing a
+    // 16 MiB `int`. Splitting the value with shifts instead copies it at
+    // every split, and the callers need the byte count before the first
+    // byte, which only the digits give cheaply. Should the language gain
+    // such a conversion (or a bit-length query), this is the place for it.
     const negative = n < 0n;
     const bytes    = /** @type {Uint8Array} */ (Hex.decodeOrNull(
       TwosComplement.#hexOfMagnitude(negative ? ~n : n)));
@@ -99,6 +108,13 @@ export class TwosComplement {
 
     // Through hex digits, a linear conversion: the unsigned value, then
     // reinterpreted as signed, in as many bits as there are.
+    //
+    // A limit of the language, as of ECMAScript 2026 and Node 26 (V8 14.6):
+    // a `bigint` is made from bytes only by way of a flat string of digits,
+    // so two copies of the digits exist at once (reading a 64 MB FVJ1
+    // `BigInt@1` peaks at 704 to 800 MiB). Six other routes measured no
+    // better (2026-11), and `labs` takes this one too. Should the language
+    // gain a conversion from bytes, this is the place for it.
     const unsigned = BigInt(`0x${Hex.encode(bytes)}`);
 
     return negative ? BigInt.asIntN(length * 8, unsigned) : unsigned;

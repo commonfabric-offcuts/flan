@@ -531,6 +531,12 @@ export class ValueTokenizer extends BaseTokenizer {
       most  = Math.ceil(body.length * ValueTokenizer.#LOG2_10);
     }
 
+    // A limit of the engine, as of Node 26 (V8 14.6): `BigInt()` on decimal
+    // digits is the one conversion there is, and its time grows faster than
+    // the digit count, so that a literal of 10 million digits takes about
+    // 4 seconds (hex and binary digits convert in linear time). `labs` has
+    // no way around it either. Should the engine's conversion improve, the
+    // figure in the manual's limits page is what to re-measure.
     return FabricInt.convertWithin(
       () => BigInt(digits), least, most, tooLarge);
   }
