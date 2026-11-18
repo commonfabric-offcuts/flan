@@ -51,3 +51,10 @@ once a day, not for each change. A change to syntax, to types, or to output
 is also checked against a build made before it with `scripts/dev-diff` (see
 [comparing two builds' behavior](../building.md#comparing-two-builds-behavior)),
 not with a comparison written for the occasion.
+
+The dev scripts run with networking denied (see [no
+networking](../building.md#no-networking)). In a new checkout or worktree,
+`scripts/dev-install-deps` comes first, run directly, since it is the script
+that fetches. A script that fails for want of the network is reporting
+something missing or a rule broken: the answer is the install step or a fix,
+not `--unrestricted`.

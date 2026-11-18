@@ -2,7 +2,7 @@
 #
 # Runs the checks that a change gets before it is merged.
 #
-#     scripts/dev-check [--full]
+#     scripts/dev-check [--full] [--unrestricted]
 #
 # Without `--full`, runs the everyday set, which takes about two minutes:
 # builds the JS trees and the standalone binary, then lints, typechecks,
@@ -22,6 +22,12 @@
 # If anything is missing, lists it with the command that installs it, and
 # exits nonzero. Then stops at the first step that fails, with that step's
 # exit status. Each step is one of the other `dev-*` scripts.
+#
+# The steps run with networking denied, as every dev script but the
+# installing ones does (see "No networking" in
+# `docs/development/building.md`): the first line of output says by what
+# means, and the first step, `scripts/dev-check-network`, checks that the
+# denial holds. `--unrestricted` runs them with networking allowed.
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
@@ -81,6 +87,11 @@ if (( doFull )); then
     require-tool wasm-tools
 fi
 exit-if-missing-deps
+
+describe-restriction
+echo ''
+
+run-step dev-check-network
 
 if (( doFull )); then
     run-step dev-build

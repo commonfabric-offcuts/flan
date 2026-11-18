@@ -17,6 +17,9 @@
 #
 # Reaches no network: it reads `labs` with local `git` commands only (never a
 # fetch), and the build checks its own dependencies.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

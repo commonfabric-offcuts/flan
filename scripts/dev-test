@@ -16,6 +16,9 @@
 # Chromium; the `rustup`-managed Rust toolchain and the Rust crates; and the
 # JS build. If anything is missing, lists it, at both layers, with the
 # commands that install and build it, and exits nonzero.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

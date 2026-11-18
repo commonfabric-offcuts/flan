@@ -15,6 +15,9 @@
 # after a change to a default palette, to the span kinds, or to a demo.
 # Reaches no network; those two scripts check that their dependencies are
 # installed (by `scripts/dev-install-deps`).
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

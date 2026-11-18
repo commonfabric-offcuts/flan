@@ -14,6 +14,9 @@
 # Reaches no network: the tester's `npm` packages and Playwright's Chromium
 # must already be installed, by `scripts/dev-install-deps`; if either is
 # missing, lists what is and exits nonzero.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

@@ -77,6 +77,9 @@
 # Reaches no network. Checks first that the `npm` packages of
 # `out/fabrival-js` are installed; if not, reports that and exits nonzero
 # (`scripts/dev-install-deps` installs them).
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

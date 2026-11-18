@@ -32,6 +32,9 @@
 # `wasm-tools`, and the Rust crates. If anything is missing, lists it, at
 # both layers, with the command that installs it, and exits nonzero (see "No
 # networking" in `docs/development/building.md`).
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

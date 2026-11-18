@@ -27,6 +27,14 @@
 # --prerequisites` runs this with `--install` before it installs the
 # project-local dependencies.
 
+# With `--install`, this script is for reaching the network, so it is not
+# restricted (see "No networking" in `scripts/lib/dev-common.sh`).
+for arg in "$@"; do
+    if [[ ${arg} == '--install' ]]; then
+        devNeedsNetwork=1
+    fi
+done
+
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
 

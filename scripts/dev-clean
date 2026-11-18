@@ -4,6 +4,9 @@
 # do; see `docs/development/building.md`. This includes what
 # `scripts/dev-install-deps` installed there, so run that again afterward
 # (`scripts/dev-build --clean` keeps it instead). Reaches no network.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

@@ -57,6 +57,10 @@
 # (https://github.com/danfuzz/lactoserv), with installing and updating
 # separated.
 
+# This script is for reaching the network, so it is not restricted (see "No
+# networking" in `scripts/lib/dev-common.sh`).
+devNeedsNetwork=1
+
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
 

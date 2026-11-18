@@ -117,18 +117,63 @@ offline and with `Cargo.lock` as it stands). Those looks cost nothing that
 shows in a script's run time; the full checks of the system tools run only
 once something is found missing, to write the message described above.
 
-That makes the intended way of working a split one: run the install step
-where the network is available, and run everything else (build, test,
-conformance, benchmarks, rendering, typechecking, linting) in a restricted
-environment with no network access at all. On macOS, `sandbox-exec` with a
-profile that denies networking is one such environment:
+That makes the way of working a split one: the install step runs where the
+network is available, and everything else (build, test, conformance,
+benchmarks, rendering, typechecking, linting) runs with networking denied.
+The scripts do the denying themselves. A dev script other than the two above,
+before it does anything else, runs itself again inside an environment with
+no network access, by the mechanism of the platform:
 
-```
-sandbox-exec -p '(version 1)(allow default)(deny network*)' scripts/dev-test
-```
+* On macOS, `sandbox-exec`, with a profile that denies networking
+  (`(deny network*)`) and also denies writing, as below. (Its manual page
+  marks `sandbox-exec` deprecated; it is what macOS has for this, and works
+  as of macOS 27.)
+* On Linux, `bwrap --unshare-net`, or else `unshare -rn`, whichever is
+  installed and permitted. These deny networking only.
 
-A dev script that tries the network under it fails rather than quietly
-fetching, so a run there doubles as a check of the rule.
+Everything the script runs, the other dev scripts included, is inside that
+environment with it, so nothing is restricted twice. Connections to the
+machine itself are denied along with the rest: nothing the scripts run
+listens on or connects to a port.
+
+On macOS, writing is denied too, everywhere but in these places: the
+project's directory; the temporary directories (`/tmp`, and the user's own
+under `/var/folders`, where `TMPDIR` points); `/dev`; and wherever the
+script's own `--out=<path>` or `--dump=<dir>` option names. Everything the
+scripts write is in one of those: the caches outside the project
+(Playwright's and Cargo's) are only read once the install step has run. So a
+script that would leave something in the home directory, or anywhere else it
+was not told to, fails there instead. Reading is not restricted anywhere.
+
+A script that tries the network there fails rather than quietly fetching, so
+every run doubles as a check of the rule, and `scripts/dev-check-network`
+checks the restriction itself: that a connection is in fact denied (and, on
+macOS, a write to the home directory), that the two installing scripts
+refuse to run where it is, and that the option below does what it says. It
+is the first step of `scripts/dev-check`, whose first line of output says how
+the run is restricted.
+
+Three cases are not the default one:
+
+* **`--unrestricted`.** Every dev script takes this option, which runs it,
+  and the scripts it runs, with nothing denied. It is for a machine where
+  no mechanism works (a container which forbids both of Linux's, say): there,
+  a script without the option stops with a message naming it, rather than run
+  unrestricted unasked.
+* **Networking already denied.** A script first tries a connection to a
+  loopback port. If that is denied, something outside the scripts has already
+  restricted the run (a sandbox the scripts were started in), and the script
+  goes on as it is, adding no restriction of its own. An outer restriction
+  which denies the network but allows loopback connections is not found this
+  way; setting `FABRIVAL_DEV_RESTRICTION=outside` in the environment says it
+  is there.
+* **The installing scripts.** `scripts/dev-install-deps` and
+  `scripts/dev-check-prerequisites --install` are never restricted, and stop
+  with a message if they are run where networking is denied, as from another
+  dev script: run them directly.
+
+`FABRIVAL_DEV_RESTRICTION` is how a script tells the scripts it runs that the
+run is settled: the name of the mechanism, `outside`, or `unrestricted`.
 
 ## Dependency versions
 
@@ -354,9 +399,10 @@ scripts/dev-check [--full]
 ```
 
 Runs the checks that a change gets before it is merged, each of them one of
-the scripts described below, stopping at the first that fails. Before the
-first, it checks that what all of them need is in place (see "Scopes"), so
-that one message lists anything missing.
+the scripts described below, stopping at the first that fails. The first,
+in either set, is `scripts/dev-check-network` (see "No networking" above).
+Before the first, it checks that what all of them need is in place (see
+"Scopes"), so that one message lists anything missing.
 
 * Without `--full`, it runs the everyday set, which takes about two minutes:
   it builds the JS trees and the standalone binary, lints, typechecks, runs

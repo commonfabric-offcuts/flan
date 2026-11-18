@@ -42,6 +42,256 @@ function default-labs-dir {
 
 
 #
+# No networking
+#
+# A dev script runs with networking denied, and on macOS with writing denied
+# outside a few places, unless it is one of the two that install things (see
+# "No networking" in `docs/development/building.md`). The
+# code at the end of this section does it, as this file is sourced: a script
+# that is not yet restricted runs itself again under the platform's mechanism,
+# and `FABRIVAL_DEV_RESTRICTION`, exported, says how the run is restricted, so
+# that the script, once run again, and every script it runs in turn, goes
+# straight on. Its values:
+#
+# * `sandbox-exec`, `bwrap`, `unshare`: networking is denied, by that
+#   mechanism, which a script here applied. `sandbox-exec` denies writing
+#   too, outside the places `sandbox-profile` lists.
+# * `outside`: networking is denied by something outside the scripts, which a
+#   script found by trying a connection (or which whoever set the variable
+#   vouches for).
+# * `unrestricted`: networking is allowed, because a script was given
+#   `--unrestricted`.
+#
+# A script that needs the network sets `devNeedsNetwork=1` before sourcing
+# this file. It is never run again; it fails if the run is restricted, and it
+# leaves the variable alone otherwise, so that the scripts it runs restrict
+# themselves.
+
+# The `sandbox-exec` profile which denies networking and nothing else, which
+# is what trying the mechanism takes. (`sandbox-exec` is marked deprecated in
+# its manual page; it is still what macOS has for this, and works as of
+# macOS 27.)
+devSandboxProfile='(version 1)(allow default)(deny network*)'
+
+# Prints the given path as a string of a `sandbox-exec` profile.
+function sandbox-string {
+    local text="$1"
+
+    text="${text//\\/\\\\}"
+    text="${text//\"/\\\"}"
+    echo "\"${text}\""
+}
+
+# Prints the `sandbox-exec` profile a script runs under: networking denied,
+# and writing denied but in the project's directory, the temporary
+# directories (the system's, and the user's own, which is where `TMPDIR`
+# points and Jest's and the browser's scratch files go), `/dev`, and the
+# places the script's own output options name (`devOutputPaths`). Everything
+# the scripts write is in one of those; the caches outside the project
+# (Playwright's and Cargo's) are only read once the install step has run. A
+# profile's later rules take precedence over its earlier ones.
+function sandbox-profile {
+    local realProjectDir
+    local path
+
+    realProjectDir="$(cd -P "${projectDir}" && pwd -P)"
+
+    echo "${devSandboxProfile}"
+    echo '(deny file-write*)'
+    echo '(allow file-write*'
+    echo "    (subpath $(sandbox-string "${realProjectDir}"))"
+    echo '    (subpath "/private/tmp")'
+    echo '    (subpath "/private/var/folders")'
+    echo '    (subpath "/dev")'
+    if [[ ${TMPDIR} != '' && -d ${TMPDIR} ]]; then
+        echo "    (subpath $(sandbox-string "$(cd -P "${TMPDIR}" && pwd -P)"))"
+    fi
+    for path in "${devOutputPaths[@]}"; do
+        echo "    (subpath $(sandbox-string "${path}"))"
+    done
+    echo ')'
+}
+
+# Prints the given path of an output option as the path to allow writing at:
+# absolute, and with its directory as the file system has it (no symbolic
+# links), since that is the form a profile is matched against.
+function output-path {
+    local path="$1"
+    local dir
+    local base
+
+    if [[ -d ${path} ]]; then
+        (cd -P "${path}" && pwd -P)
+        return
+    fi
+
+    dir="$(dirname "${path}")"
+    base="$(basename "${path}")"
+
+    if [[ -d ${dir} ]]; then
+        echo "$(cd -P "${dir}" && pwd -P)/${base}"
+    elif [[ ${path} == /* ]]; then
+        echo "${path}"
+    else
+        echo "${PWD}/${path}"
+    fi
+}
+
+# Whether networking is denied in this process, judged by trying to connect
+# to a loopback port: the attempt is refused outright where networking is
+# denied (`sandbox-exec` denies the connection itself; a network namespace has
+# no loopback address to reach), and otherwise fails for want of a listener,
+# or succeeds. Reaches no host but this one.
+function network-is-denied {
+    local message
+
+    message="$( (exec 3<>/dev/tcp/127.0.0.1/9) 2>&1 )"
+
+    [[ ${message} == *'Operation not permitted'* \
+        || ${message} == *'Permission denied'* \
+        || ${message} == *'Network is unreachable'* \
+        || ${message} == *'Cannot assign requested address'* ]]
+}
+
+# Whether this run has networking denied, as `FABRIVAL_DEV_RESTRICTION`
+# records it.
+function run-is-restricted {
+    case "${FABRIVAL_DEV_RESTRICTION}" in
+        sandbox-exec|bwrap|unshare|outside) return 0 ;;
+    esac
+
+    return 1
+}
+
+# Prints one line saying how this run is restricted, or that it is not.
+function describe-restriction {
+    case "${FABRIVAL_DEV_RESTRICTION}" in
+        sandbox-exec)
+            echo 'Networking is denied, and writing outside the project and' \
+                'the temporary directories, by `sandbox-exec`.'
+            ;;
+        bwrap|unshare)
+            echo "Networking is denied, by \`${FABRIVAL_DEV_RESTRICTION}\`."
+            ;;
+        outside)
+            echo 'Networking is denied, from outside the dev scripts.'
+            ;;
+        unrestricted)
+            echo 'Networking is not restricted (`--unrestricted`).'
+            ;;
+        *)
+            echo 'Networking is not restricted.'
+            ;;
+    esac
+}
+
+# Sets `devRestrictionMechanism` to the mechanism that denies networking on
+# this machine, having tried it: `sandbox-exec` on macOS; on Linux `bwrap`,
+# or else `unshare`. Empty if none works here (a container commonly forbids
+# both of Linux's).
+function find-restriction-mechanism {
+    devRestrictionMechanism=''
+
+    if [[ ${OSTYPE} == darwin* ]]; then
+        if command -v sandbox-exec > /dev/null \
+            && sandbox-exec -p "${devSandboxProfile}" /usr/bin/true \
+                > /dev/null 2>&1; then
+            devRestrictionMechanism='sandbox-exec'
+        fi
+    elif command -v bwrap > /dev/null \
+        && bwrap --unshare-net --dev-bind / / true > /dev/null 2>&1; then
+        devRestrictionMechanism='bwrap'
+    elif command -v unshare > /dev/null \
+        && unshare -rn true > /dev/null 2>&1; then
+        devRestrictionMechanism='unshare'
+    fi
+}
+
+# Runs the given command with networking denied, in place of this process,
+# by the mechanism `devRestrictionMechanism` names.
+function exec-restricted {
+    export FABRIVAL_DEV_RESTRICTION="${devRestrictionMechanism}"
+
+    case "${devRestrictionMechanism}" in
+        sandbox-exec)
+            exec sandbox-exec -p "$(sandbox-profile)" "$@"
+            ;;
+        bwrap)
+            exec bwrap --unshare-net --dev-bind / / "$@"
+            ;;
+        unshare)
+            # `-r` because an unprivileged process may make a network
+            # namespace only inside a user namespace of its own.
+            exec unshare -rn "$@"
+            ;;
+    esac
+}
+
+# The arguments without `--unrestricted`, which every script takes and none
+# parses for itself; and the paths of the options with which a script is told
+# where to write (`--out=<path>` and `--dump=<dir>`, whichever script takes
+# them), for `sandbox-profile`. This is not in a function because it is the
+# script's own arguments that `set` must replace.
+devUnrestricted=0
+devWantsHelp=0
+devArgs=()
+devOutputPaths=()
+for devArg in "$@"; do
+    case "${devArg}" in
+        --unrestricted) devUnrestricted=1 ;;
+        --help|-h)      devWantsHelp=1; devArgs+=("${devArg}") ;;
+        --out=?*|--dump=?*)
+            devOutputPaths+=("$(output-path "${devArg#*=}")")
+            devArgs+=("${devArg}")
+            ;;
+        *)              devArgs+=("${devArg}") ;;
+    esac
+done
+set -- "${devArgs[@]}"
+unset devArg devArgs
+
+if (( devUnrestricted )); then
+    if run-is-restricted; then
+        echo 'This run already has networking denied, so `--unrestricted`' \
+            'cannot apply.' 1>&2
+        echo 'Run the script directly, outside the restricted one.' 1>&2
+        exit 1
+    fi
+    export FABRIVAL_DEV_RESTRICTION='unrestricted'
+fi
+
+if (( devWantsHelp )); then
+    # The usage message needs nothing.
+    :
+elif [[ ${devNeedsNetwork} == 1 ]]; then
+    if run-is-restricted || network-is-denied; then
+        echo "$(basename "$0") needs the network, and this run has" \
+            'networking denied.' 1>&2
+        echo 'Run it directly, not from a restricted script or' \
+            'environment.' 1>&2
+        exit 1
+    fi
+elif [[ ${FABRIVAL_DEV_RESTRICTION} == '' ]]; then
+    if network-is-denied; then
+        export FABRIVAL_DEV_RESTRICTION='outside'
+    else
+        find-restriction-mechanism
+        if [[ ${devRestrictionMechanism} == '' ]]; then
+            echo 'Cannot deny networking on this machine: no mechanism for' \
+                'it works here' 1>&2
+            echo '(`sandbox-exec` on macOS; `bwrap` or `unshare` on Linux).' \
+                'See "No networking" in' 1>&2
+            echo '`docs/development/building.md`. To run without the' \
+                'restriction, pass `--unrestricted`.' 1>&2
+            exit 1
+        fi
+        exec-restricted "$0" "$@"
+    fi
+fi
+unset devUnrestricted devWantsHelp
+
+
+#
 # Dependencies and scopes
 #
 # The dev scripts depend on two layers: system tools, installed once per

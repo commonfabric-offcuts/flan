@@ -40,6 +40,9 @@
 # toolchain and the Rust crates; and, for the docs, the built JS CLI and its
 # `npm` packages. If anything is missing, lists it, at both layers, with the
 # commands that install it and build the CLI, and exits nonzero.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 

@@ -69,6 +69,9 @@
 # Reaches no network. Checks first that Node and `npm`, the `npm` packages of
 # `out/fabrival-js`, and the JS build are in place; if not, lists what is
 # missing, with the commands that install and build it, and exits nonzero.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
 
 . "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
 
